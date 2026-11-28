@@ -1,13 +1,6 @@
 import { Platform } from 'react-native'
 
 import { readConsent } from '@/utils/consent'
-import {
-  INTERNAL_TRAFFIC_SESSION_KEY,
-  INTERNAL_TRAFFIC_TYPE,
-  INTERNAL_TRAFFIC_WINDOW_FLAG,
-  isInternalStaffIdentity,
-  isInternalTestCampaignHref,
-} from '@/utils/internalTraffic'
 
 /**
  * Общие измерения, которыми размечается любое событие воронки.
@@ -276,39 +269,6 @@ export const getAnalyticsTrafficSource = (): AnalyticsTrafficSource | undefined 
   return source
 }
 
-const isStaffSession = (): boolean => {
-  try {
-    const store = require('@/stores/authStore')?.useAuthStore
-    return isInternalStaffIdentity(store?.getState?.() ?? {})
-  } catch {
-    return false
-  }
-}
-
-/**
- * Внутренний ли визит (#3506): наша приёмка с `utm_campaign=test` на входной
- * странице или сессия staff. Признак, раз появившись, держится до закрытия
- * вкладки: после SPA-перехода метки в адресе уже нет, а после выхода staff
- * остаётся тем же человеком. Флаг окна ставит и инлайн-скрипт — тогда первый
- * page_view уже помечен, и здесь достаточно его прочитать.
- */
-export const getAnalyticsTrafficType = (): typeof INTERNAL_TRAFFIC_TYPE | undefined => {
-  if (!isAnalyticsAllowed()) return undefined
-  const w = getWindow() as (Window & Record<string, unknown>) | undefined
-  if (!w) return undefined
-
-  const internal =
-    w[INTERNAL_TRAFFIC_WINDOW_FLAG] === true ||
-    readStored('session', INTERNAL_TRAFFIC_SESSION_KEY) === '1' ||
-    isInternalTestCampaignHref(landingHref(w)) ||
-    isStaffSession()
-  if (!internal) return undefined
-
-  w[INTERNAL_TRAFFIC_WINDOW_FLAG] = true
-  writeStored('session', INTERNAL_TRAFFIC_SESSION_KEY, '1')
-  return INTERNAL_TRAFFIC_TYPE
-}
-
 export const getAnalyticsDevice = (): AnalyticsDevice => {
   const w = getWindow()
   return classifyDevice({
@@ -349,7 +309,6 @@ export const clearAnalyticsIdentity = () => {
     w.localStorage?.removeItem(CLIENT_ID_KEY)
     w.sessionStorage?.removeItem(SESSION_ID_KEY)
     w.sessionStorage?.removeItem(SESSION_SOURCE_KEY)
-    w.sessionStorage?.removeItem(INTERNAL_TRAFFIC_SESSION_KEY)
   } catch {
     // Заблокированное хранилище: чистить нечего.
   }
