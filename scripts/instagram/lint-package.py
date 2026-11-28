@@ -32,8 +32,8 @@
   R18 — в package.md чек-лист раздела 18: строка на каждый номер V1–V11 и F1–F13
         с отметкой («- V1 да: …», «V10 не применяется»);
   V15 — ритм рассказа в подписи (владелец 28.11.2026: «читаются какие-то короткие фразы»):
-        в рассказе подписи (без первой строки-хука, блока «Если соберётесь», строк-пунктов,
-        «Музыка:» и хештегов) при 8+ предложениях коротких (до 7 слов) не больше 25 %, а
+        в рассказе подписи (без первой строки-хука, блока «Если соберётесь», строк-пунктов
+        «—», «•», номеров «1.», «Музыка:» и хештегов; улыбка «)))» — конец фразы, сокращение «в.» — нет) при 8+ предложениях коротких (до 7 слов) не больше 25 %, а
         длинных (от 15 слов) не меньше трети; ориентир — её статьи: 15–20 % и 40–67 %
         (docs/INSTAGRAM_VOICE_SAMPLES.md);
   R16 — в package.md есть строка «Состав поездки: …» (кто ходил — «мы с Сергеем», «я одна»,
@@ -205,24 +205,44 @@ RHYTHM_SHORT_WORDS = 7
 RHYTHM_LONG_WORDS = 15
 RHYTHM_SHORT_MAX = 0.25
 RHYTHM_LONG_MIN = 1 / 3
-# Конец предложения — знак .!?… или улыбка «)))» перед заглавной буквой: у Юли скобки часто
-# заканчивают фразу без точки («и угораздило же))) Когда кончился асфальт…»).
-SENTENCE_SPLIT_RE = re.compile(r'(?<=[.!?…])\s+(?=[«"(]?[А-ЯЁA-Z0-9])|(?<=\))\s+(?=[«"]?[А-ЯЁ])')
+# Кандидат на конец предложения — пробел после .!?… (можно с закрывающей кавычкой) или после
+# скобки перед заглавной буквой: у Юли улыбка «)))» часто заканчивает фразу без точки («и
+# угораздило же))) Когда кончился асфальт…»). Скобка режет только когда она лишняя, то есть
+# улыбка, а не конец пояснения «(маленькая Прага) Вроцлав»; точка не режет после сокращения.
+SENTENCE_GAP_RE = re.compile(r'(?:(?<=[.!?…])|(?<=[.!?…][»"])|(?<=\)))\s+(?=[«"(]?[А-ЯЁA-Z0-9])')
+ABBREVIATION_END_RE = re.compile(r'(?:^|[\s(«"])(?:в|вв|ул|св|им|т\.\s?е|т\.\s?д|т\.\s?п)\.$',
+                                 re.IGNORECASE)
 WORD_RE = re.compile(r'[\wёЁ]+(?:-[\wёЁ]+)*')
 PRACTICAL_BLOCK_RE = re.compile(r'^\s*если\s+соберётесь', re.IGNORECASE)
-LIST_LINE_RE = re.compile(r'^\s*[—–-]\s')
+LIST_LINE_RE = re.compile(r'^\s*[—–\-•·*]\s')
+NUMBERED_MARKER_RE = re.compile(r'^\s*\d{1,2}[.)]\s+')
+
+
+def split_sentences(text):
+    """Делит абзац на предложения с учётом улыбок «)))», сокращений и кавычек."""
+    sentences, start = [], 0
+    for gap in SENTENCE_GAP_RE.finditer(text):
+        piece = text[start:gap.start()]
+        if piece.endswith(')') and piece.count(')') <= piece.count('(') and piece[-2:-1] not in '.!?…':
+            continue
+        if piece.endswith('.') and ABBREVIATION_END_RE.search(piece):
+            continue
+        sentences.append(piece)
+        start = gap.end()
+    sentences.append(text[start:])
+    return [s.strip() for s in sentences if WORD_RE.search(s)]
 
 
 def caption_story_sentences(caption):
     """Предложения рассказа подписи: без первой строки-хука, справки, пунктов, музыки и хештегов."""
-    paragraphs = re.split(r'\n\s*\n', caption.strip())[1:]
+    body = '\n'.join(caption.strip().split('\n')[1:])
     sentences = []
-    for paragraph in paragraphs:
+    for paragraph in re.split(r'\n\s*\n', body):
         block = paragraph.strip()
         if not block or HASHTAG_RE.match(block) or PRACTICAL_BLOCK_RE.match(block) or block.startswith('Музыка:'):
             continue
-        text = ' '.join(line for line in block.split('\n') if not LIST_LINE_RE.match(line))
-        sentences += [s for s in SENTENCE_SPLIT_RE.split(text) if WORD_RE.search(s)]
+        lines = [NUMBERED_MARKER_RE.sub('', line) for line in block.split('\n') if not LIST_LINE_RE.match(line)]
+        sentences += split_sentences(' '.join(lines))
     return sentences
 
 
