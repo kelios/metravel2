@@ -115,28 +115,38 @@ cron-строку хоста с той, что записала бы устан�
 ## Автобан веб-сканеров (#3502)
 
 С 28.11.2026 на хосте работает jail `metravel-nginx-scanner`: адрес, который за
-сутки трижды запросил путь, существующий только у чужих стеков (`.env*`, `.git/`,
-`.aws/`, `id_rsa`, `*.php`, `wp-*`, `cgi-bin/`, дампы `*.sql`/`*.bak`,
-`docker-compose.yml`, `settings.py` и т.п.), банится навсегда на всех портах
+сутки трижды запросил путь, существующий только у чужих стеков (файлы `.env*`,
+`id_rsa`, `*.php`, `wp-*`, дампы `*.sql`/`*.bak`, `docker-compose.yml`,
+`settings.py`; любой путь внутри `.git/`, `.svn/`, `.aws/`, `.ssh/`, `.idea/`,
+`.vscode/`, `cgi-bin/`, `actuator/` и т.п.), банится навсегда на всех портах
 (nftables, цепочки input и forward — forward закрывает опубликованные docker-порты
-80/443). Роботы поисковиков по User-Agent не банятся, наши адреса — в `ignoreip`.
+80/443). Роботы поисковиков по User-Agent не банятся. Свои адреса jail берёт из
+`[DEFAULT] ignoreip` в `jail.local` и добавляет docker-подсети и IPv6 хоста.
 В отчёте баны видны строкой «Другие jail».
 
 - Источник: `scripts/ops/fail2ban/` (фильтр, jail, синхронизатор пути лога,
-  таймер systemd, `install.sh`).
+  таймер systemd, drop-in `fail2ban.service.d`, `install.sh`).
 - Залить и проверить фильтр на живом логе без root:
   `bash scripts/enable-prod-nginx-scanner-ban.sh --test`.
-- Установить или обновить (root, пароль вводит владелец):
-  `ssh -t sx3@178.172.137.129 'sudo bash ~/metravel-f2b-install/install.sh'`.
-  Установщик дописывает текущий адрес владельца в `[DEFAULT] ignoreip`
-  (бэкап `jail.local.bak-3502-*`), кладёт файлы, проверяет фильтр
-  `fail2ban-regex`, конфиг `fail2ban-client -t`, перезагружает fail2ban и сразу
-  банит адреса с ≥3 запросами сканера в текущем логе.
+- Установить или обновить: `bash scripts/enable-prod-nginx-scanner-ban.sh` заливает
+  файлы и печатает команду `ssh -t <host> 'sudo bash ~/metravel-f2b-install/install.sh <адрес>'`,
+  её владелец выполняет сам (root, пароль sudo). `<адрес>` — тот, с которого хост
+  видит машину владельца; в репозитории его нет. Установщик собирает конфиг в
+  копии `/etc/fail2ban`: дописывает адрес в `[DEFAULT] ignoreip` (бэкап
+  `jail.local.bak-3502-*`, только если строка изменилась), кладёт файлы,
+  проверяет фильтр `fail2ban-regex` и конфиг `fail2ban-client -c <копия> -t`.
+  Только после этого переносит файлы в `/etc`, перезагружает fail2ban и банит
+  адреса с ≥3 запросами сканера в текущем логе, кроме действующего `ignoreip`
+  jail'а (`banip` сам `ignoreip` не проверяет).
 - Лог nginx — json-file Docker; при пересоздании контейнера путь меняется.
   Таймер `metravel-f2b-nginx-logpath.timer` раз в 5 минут переписывает
-  `jail.d/metravel-nginx-scanner.local` и перезагружает jail.
+  `jail.d/metravel-nginx-scanner.local` и перезагружает jail. Jail включает
+  только этот `.local` и только при существующем файле лога: logpath без файла
+  в fail2ban 1.0.2 валит разбор всего конфига, и при старте не поднялись бы
+  sshd-jail'ы. Лог исчез — jail выключается до появления контейнера; тот же
+  синхронизатор в режиме `--offline` стоит `ExecStartPre` у `fail2ban.service`.
 - Снять ложный бан: `sudo fail2ban-client set metravel-nginx-scanner unbanip <ip>`.
-  При смене домашнего адреса владельца — сначала `ignoreip` в `jail.local` и в
-  `scripts/ops/fail2ban/jail.d/metravel-nginx-scanner.conf`, затем переустановка.
-- Новый путь сканера добавлять в `_path` фильтра и проверять `--test` на прод-логе:
-  ноль совпадений у наших адресов и у настоящих посетителей.
+  При смене домашнего адреса владельца — переустановка с машины владельца:
+  новый адрес допишется в `[DEFAULT] ignoreip`.
+- Новый путь сканера добавлять в `_dir` или `_file` фильтра и проверять `--test`
+  на прод-логе: ноль совпадений у наших адресов и у настоящих посетителей.
