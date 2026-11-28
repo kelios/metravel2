@@ -98,7 +98,14 @@ const deliverWebAnalyticsEvent = async (w: any, event: WebAnalyticsEvent) => {
         return;
     }
 
-    const { eventName, eventParams } = event;
+    const { eventName } = event;
+    // #3506: внутренний визит (приёмка с utm_campaign=test, staff) размечает
+    // инлайн-загрузчик (utils/analyticsInlineScript.ts) — правила только там, в
+    // бандл они не попадают. Признак спрашивается при доставке, а не при
+    // постановке в очередь: событие из очереди уходит уже с пометкой, если staff
+    // вошёл, пока счётчики грузились. В очередь кладутся исходные параметры.
+    const trafficType = w?.metravelTrafficType?.();
+    const eventParams = trafficType ? { ...event.eventParams, traffic_type: trafficType } : event.eventParams;
     const gtag = w?.gtag;
     const ym = w?.ym;
     const metrikaId = Number(w?.__metravelMetrikaId || 0);
@@ -140,7 +147,7 @@ const deliverWebAnalyticsEvent = async (w: any, event: WebAnalyticsEvent) => {
         return;
     }
 
-    getWebEventQueue(w).push({ eventName, eventParams, providers: pending });
+    getWebEventQueue(w).push({ eventName, eventParams: event.eventParams, providers: pending });
 
     if (typeof w.metravelLoadAnalytics === 'function') {
         try {

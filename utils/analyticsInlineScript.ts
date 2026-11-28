@@ -8,6 +8,19 @@ import { SECRET_LINK_QUERY_PARAMS } from '@/utils/secretLinkRoutes';
 import { ANALYTICS_ORIGINS } from '@/utils/webResourceHints';
 import { serializeForInlineScript } from '@/utils/webViewBridge';
 
+/**
+ * Служебные входы, которые не staff на бэкенде, но и не читатели (#3506).
+ * Совпадает с `EXCLUDED_USER_IDS` серверной воронки `scripts/quest-funnel.js` —
+ * равенство держит analyticsInlineScript.test.ts.
+ */
+export const SERVICE_ACCOUNT_USER_IDS: readonly number[] = [120];
+
+/**
+ * Пометка вкладки в sessionStorage; `clearAnalyticsIdentity`
+ * (`utils/analyticsContext.ts`) стирает её при отзыве согласия.
+ */
+export const INTERNAL_TRAFFIC_SESSION_KEY = 'metravel_traffic_internal_v1';
+
 export const getAnalyticsInlineScript = (metrikaId: number, gaId: string) => {
   const metrikaWebvisorEnabled =
     String(process.env.EXPO_PUBLIC_YANDEX_WEBVISOR || '').toLowerCase() ===
@@ -61,6 +74,49 @@ export const getAnalyticsInlineScript = (metrikaId: number, gaId: string) => {
     return !!c.analytics;
   }
 
+  // #3506: внутренний визит — наша приёмка (utm_campaign=test на входе) или
+  // staff: суперпользователь либо служебный вход (ключи профиля isSuperuser и
+  // userId, которые stores/authStore.ts держит в localStorage только вошедшему).
+  // Правила живут только здесь: бандл (utils/analytics.ts) спрашивает
+  // window.metravelTrafficType() при доставке события и в стартовый граф их не
+  // тянет. Только при согласии; признак держится до конца вкладки. Пометка
+  // уходит в gtag('set') до config и в параметр визита Метрики, поэтому её
+  // получают и page_view, и автоматические события GA4.
+  var INTERNAL_KEY = ${serializeForInlineScript(INTERNAL_TRAFFIC_SESSION_KEY)};
+  var SERVICE_USER_IDS = ${serializeForInlineScript(SERVICE_ACCOUNT_USER_IDS.map(String))};
+
+  function readStorage(kind, key){
+    try { return String(window[kind].getItem(key) || ''); } catch(_e) { return ''; }
+  }
+
+  function trafficType(){
+    try {
+      if (!isAnalyticsAllowed()) return '';
+      if (!window.__metravelInternal) {
+        var campaign = '';
+        try { campaign = new URL(entryUrl).searchParams.get('utm_campaign') || ''; } catch(_e) {}
+        var userId = readStorage('localStorage', 'userId').trim();
+        if (readStorage('sessionStorage', INTERNAL_KEY) !== '1' &&
+          campaign.trim().toLowerCase() !== 'test' &&
+          !(userId && (readStorage('localStorage', 'isSuperuser') === 'true' || SERVICE_USER_IDS.indexOf(userId) !== -1))) return '';
+        window.__metravelInternal = true;
+        try { window.sessionStorage.setItem(INTERNAL_KEY, '1'); } catch(_e) {}
+      }
+      var marker = { traffic_type: 'internal' };
+      if (window.gtag && !window.__metravelGaInternal) {
+        window.gtag('set', marker);
+        window.__metravelGaInternal = true;
+      }
+      if (HAS_METRIKA && window.__metravelMetrikaReady && window.ym && !window.__metravelYmInternal) {
+        window.ym(${metrikaId || 0}, 'params', marker);
+        window.__metravelYmInternal = true;
+      }
+      return 'internal';
+    } catch(_e) { return ''; }
+  }
+
+  window.metravelTrafficType = trafficType;
+
   function bootstrapGa(){
     if (!HAS_GA || !GA_ID) return;
     // Respect explicit user opt-out.
@@ -80,6 +136,8 @@ export const getAnalyticsInlineScript = (metrikaId: number, gaId: string) => {
     // Seed acquisition before config, without pinning per-stream page fields
     // above later SPA set updates used by automatic engagement events.
     window.gtag('set', { page_location: entryUrl, page_referrer: entryReferrer });
+    // Пометка внутреннего визита — до config и первого page_view (#3506).
+    trafficType();
     // We send page_view manually in trackPage() for SPA navigation,
     // so disable GA automatic page_view to avoid duplicates.
     // (transport_type:'beacon' is the GA4 default; do not pass it explicitly.)
@@ -130,6 +188,7 @@ export const getAnalyticsInlineScript = (metrikaId: number, gaId: string) => {
       defer: true,
       triggerEvent: true,
     });
+    trafficType();
     try { window.dispatchEvent(new CustomEvent('metravel:analytics-ready')); } catch(_e) {}
   }
 
@@ -237,6 +296,8 @@ export const getAnalyticsInlineScript = (metrikaId: number, gaId: string) => {
         if (!hasSecretParams(window.location.href)) loadAnalytics();
         return;
       }
+      // Staff мог войти посреди сессии: пометка до следующего хита (#3506).
+      trafficType();
       var url = stripSecretParams(window.location.href);
       // For SPA navigations report the previous in-app URL as referer,
       // so Metrika/GA4 reports show the real funnel between pages.

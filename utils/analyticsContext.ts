@@ -309,6 +309,8 @@ export const clearAnalyticsIdentity = () => {
     w.localStorage?.removeItem(CLIENT_ID_KEY)
     w.sessionStorage?.removeItem(SESSION_ID_KEY)
     w.sessionStorage?.removeItem(SESSION_SOURCE_KEY)
+    // Пометка внутреннего визита инлайн-загрузчика (#3506).
+    w.sessionStorage?.removeItem('metravel_traffic_internal_v1')
   } catch {
     // Заблокированное хранилище: чистить нечего.
   }

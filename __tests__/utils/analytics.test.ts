@@ -13,6 +13,7 @@ const installWindow = (props: Record<string, unknown>): any => {
     __metravelMetrikaFailed: undefined,
     __metravelAnalyticsEventQueue: undefined,
     __metravelAnalyticsQueueListenerAttached: undefined,
+    metravelTrafficType: undefined,
     ...props,
   })
   return window
@@ -486,6 +487,96 @@ describe('utils/analytics', () => {
 
       expect(gtag).toHaveBeenCalledTimes(1)
       expect(w.__metravelAnalyticsEventQueue).toEqual([])
+    })
+  })
+
+  // #3506: правила внутреннего визита живут в инлайн-загрузчике
+  // (__tests__/app/analyticsInlineScript.test.ts); бандл только спрашивает
+  // window.metravelTrafficType() при доставке и добавляет штатный параметр.
+  describe('internal traffic marker (#3506)', () => {
+    const CONSENT = JSON.stringify({ necessary: true, analytics: true })
+    const METRIKA_ID = 62803912
+
+    const setup = ({
+      trafficType,
+      ready = true,
+      webdriver = false,
+    }: { trafficType?: jest.Mock; ready?: boolean; webdriver?: boolean } = {}) => {
+      jest.doMock('react-native', () => ({ Platform: { OS: 'web' } }))
+      stubWindowProperty('navigator', { webdriver })
+      const listeners: Record<string, Array<() => void>> = {}
+      const gtag = jest.fn()
+      const ym = jest.fn()
+      installWindow({
+        ...(ready ? { gtag, ym } : {}),
+        addEventListener: jest.fn((name: string, handler: () => void) => {
+          ;(listeners[name] = listeners[name] || []).push(handler)
+        }),
+        metravelLoadAnalytics: jest.fn(),
+        localStorage: { getItem: jest.fn(() => CONSENT), setItem: jest.fn() },
+        metravelTrafficType: trafficType,
+        __metravelGaId: 'G-TEST123',
+        __metravelMetrikaId: METRIKA_ID,
+        __metravelMetrikaReady: ready,
+      })
+      const { sendAnalyticsEvent } = require('@/utils/analytics')
+      const becomeReady = async () => {
+        ;(global as any).window.gtag = gtag
+        ;(global as any).window.ym = ym
+        ;(global as any).window.__metravelMetrikaReady = true
+        for (const handler of listeners['metravel:analytics-ready'] || []) handler()
+        await Promise.resolve()
+      }
+      return { gtag, ym, sendAnalyticsEvent, becomeReady }
+    }
+
+    it('adds traffic_type to GA4 and Metrika events of an internal visit', async () => {
+      const trafficType = jest.fn(() => 'internal')
+      const { gtag, ym, sendAnalyticsEvent } = setup({ trafficType })
+
+      await sendAnalyticsEvent('quest_view', { quest_id: 1 })
+
+      expect(gtag).toHaveBeenCalledWith('event', 'quest_view', { quest_id: 1, traffic_type: 'internal' })
+      expect(ym).toHaveBeenCalledWith(METRIKA_ID, 'reachGoal', 'quest_view', { quest_id: 1, traffic_type: 'internal' })
+    })
+
+    it.each([
+      ['the loader reports an external visit', jest.fn(() => '')],
+      ['the loader is absent (non-prod host)', undefined],
+    ])('leaves the event unmarked when %s', async (_label, trafficType) => {
+      const { gtag, ym, sendAnalyticsEvent } = setup({ trafficType })
+
+      await sendAnalyticsEvent('quest_view', { quest_id: 1 })
+
+      expect(gtag.mock.calls).toEqual([['event', 'quest_view', { quest_id: 1 }]])
+      expect(ym.mock.calls).toEqual([[METRIKA_ID, 'reachGoal', 'quest_view', { quest_id: 1 }]])
+    })
+
+    it('decides at delivery: a queued event leaves marked if staff signed in while counters loaded', async () => {
+      const trafficType = jest.fn(() => '')
+      const { gtag, sendAnalyticsEvent, becomeReady } = setup({ trafficType, ready: false })
+
+      await sendAnalyticsEvent('quest_view', { quest_id: 1 })
+      expect((global as any).window.__metravelAnalyticsEventQueue).toEqual([
+        { eventName: 'quest_view', eventParams: { quest_id: 1 }, providers: ['ga', 'metrika'] },
+      ])
+
+      trafficType.mockReturnValue('internal')
+      await becomeReady()
+
+      expect(gtag).toHaveBeenCalledWith('event', 'quest_view', { quest_id: 1, traffic_type: 'internal' })
+    })
+
+    it('does not change web automation suppression (#2192): nothing is asked or sent under webdriver', async () => {
+      const trafficType = jest.fn(() => 'internal')
+      const { gtag, ym, sendAnalyticsEvent } = setup({ trafficType, webdriver: true })
+
+      await sendAnalyticsEvent('quest_view', { quest_id: 1 })
+
+      expect(trafficType).not.toHaveBeenCalled()
+      expect(gtag).not.toHaveBeenCalled()
+      expect(ym).not.toHaveBeenCalled()
+      expect((global as any).window.__metravelAnalyticsEventQueue).toBeUndefined()
     })
   })
 })
