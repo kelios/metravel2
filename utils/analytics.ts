@@ -2,6 +2,12 @@ import { Platform } from 'react-native';
 import { readConsent } from '@/utils/consent';
 import { isWebAutomation } from '@/utils/isWebAutomation';
 import { ANALYTICS_INTENT_EVENT, type AnalyticsIntent } from '@/utils/analyticsIntent';
+import { getAnalyticsTrafficType } from '@/utils/analyticsContext';
+import {
+    INTERNAL_TRAFFIC_GA_APPLIED_FLAG,
+    INTERNAL_TRAFFIC_METRIKA_APPLIED_FLAG,
+    INTERNAL_TRAFFIC_PARAM,
+} from '@/utils/internalTraffic';
 
 let hasWarnedMissingConfig = false;
 const WEB_ANALYTICS_QUEUE_KEY = '__metravelAnalyticsEventQueue';
@@ -64,6 +70,37 @@ const areWebProvidersSettled = (w: any) => {
     return gaReady && metrikaSettled;
 };
 
+// #3506: пометка внутреннего визита на уровне провайдера. `gtag('set')` кладёт
+// `traffic_type` во ВСЕ последующие события GA4, включая автоматические
+// (page_view инлайн-скрипта, user_engagement, scroll), а параметр визита
+// Метрики размечает весь визит. Инлайн-скрипт делает то же самое до первого
+// page_view, если признак известен при загрузке; здесь — когда он появился позже
+// (staff вошёл посреди сессии). Флаги окна общие, повтора нет.
+const applyInternalTrafficToProviders = (w: any, metrikaId: number, trafficType: string) => {
+    const marker = { [INTERNAL_TRAFFIC_PARAM]: trafficType };
+    if (typeof w?.gtag === 'function' && !w[INTERNAL_TRAFFIC_GA_APPLIED_FLAG]) {
+        try {
+            w.gtag('set', marker);
+            w[INTERNAL_TRAFFIC_GA_APPLIED_FLAG] = true;
+        } catch {
+            // Событие ниже всё равно несёт параметр.
+        }
+    }
+    if (
+        metrikaId > 0 &&
+        typeof w?.ym === 'function' &&
+        w.__metravelMetrikaReady &&
+        !w[INTERNAL_TRAFFIC_METRIKA_APPLIED_FLAG]
+    ) {
+        try {
+            w.ym(metrikaId, 'params', marker);
+            w[INTERNAL_TRAFFIC_METRIKA_APPLIED_FLAG] = true;
+        } catch {
+            // reachGoal ниже всё равно несёт параметр.
+        }
+    }
+};
+
 let isFlushing = false;
 
 const flushQueuedWebAnalyticsEvents = async (w: any) => {
@@ -98,10 +135,17 @@ const deliverWebAnalyticsEvent = async (w: any, event: WebAnalyticsEvent) => {
         return;
     }
 
-    const { eventName, eventParams } = event;
+    const { eventName } = event;
+    const metrikaId = Number(w?.__metravelMetrikaId || 0);
+    // Признак считается при доставке, а не при постановке в очередь: событие из
+    // очереди уходит уже с пометкой, если staff вошёл, пока счётчики грузились.
+    const trafficType = getAnalyticsTrafficType();
+    const eventParams = trafficType
+        ? { ...event.eventParams, [INTERNAL_TRAFFIC_PARAM]: trafficType }
+        : event.eventParams;
+    if (trafficType) applyInternalTrafficToProviders(w, metrikaId, trafficType);
     const gtag = w?.gtag;
     const ym = w?.ym;
-    const metrikaId = Number(w?.__metravelMetrikaId || 0);
     const yandexGoalName = toYandexGoalName(eventName);
     const pending: WebAnalyticsProvider[] = [];
     let sentAnyEvent = false;
@@ -140,7 +184,7 @@ const deliverWebAnalyticsEvent = async (w: any, event: WebAnalyticsEvent) => {
         return;
     }
 
-    getWebEventQueue(w).push({ eventName, eventParams, providers: pending });
+    getWebEventQueue(w).push({ eventName, eventParams: event.eventParams, providers: pending });
 
     if (typeof w.metravelLoadAnalytics === 'function') {
         try {

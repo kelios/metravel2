@@ -1,6 +1,7 @@
 import { getAnalyticsInlineScript } from '@/utils/analyticsInlineScript'
 import { SECRET_LINK_ROUTES } from '@/utils/secretLinkRoutes'
 import { isWebAutomationNavigator } from '@/utils/isWebAutomation'
+import { isInternalStaffIdentity, isInternalTestCampaignHref } from '@/utils/internalTraffic'
 import { buildQuestQrPrintModel } from '../../scripts/quests/qr-kit-model'
 import qrQuest from '../fixtures/questQrPrintKit/krakow-dragon.json'
 
@@ -8,8 +9,12 @@ type Consent = { necessary: boolean; analytics: boolean }
 
 type SetupOptions = {
   host?: string
+  href?: string
   consent?: Consent | null
   navigator?: Record<string, unknown>
+  /** Ключи localStorage помимо согласия (профиль authStore). */
+  storage?: Record<string, string>
+  sessionStorage?: Record<string, string>
 }
 
 const TEST_METRIKA_ID = '12345678'
@@ -17,8 +22,11 @@ const TEST_GA_ID = 'G-TEST'
 
 const setupDomEnv = ({
   host = 'metravel.by',
+  href,
   consent = { necessary: true, analytics: true },
   navigator = {},
+  storage = {},
+  sessionStorage,
 }: SetupOptions = {}) => {
   const headMock = {
     appendChild: jest.fn(),
@@ -67,12 +75,25 @@ const setupDomEnv = ({
   const ymSpy = jest.fn()
 
   const windowMock: Record<string, any> = {
-    location: { hostname: host, href: `https://${host}` },
+    location: { hostname: host, href: href ?? `https://${host}` },
     document: documentMock,
     history: historyMock,
     localStorage: {
-      getItem: jest.fn(() => (consent ? JSON.stringify(consent) : null)),
+      getItem: jest.fn((key: string) => {
+        if (key === 'metravel_consent_v1') return consent ? JSON.stringify(consent) : null
+        return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null
+      }),
     },
+    ...(sessionStorage
+      ? {
+          sessionStorage: {
+            getItem: jest.fn((key: string) => (key in sessionStorage ? sessionStorage[key] : null)),
+            setItem: jest.fn((key: string, value: string) => {
+              sessionStorage[key] = String(value)
+            }),
+          },
+        }
+      : {}),
     addEventListener: jest.fn(),
     requestIdleCallback: jest.fn((cb: any) => cb()),
     dataLayer: [],
@@ -609,6 +630,163 @@ describe('analytics inline script', () => {
 
       const inlineSeesAutomation = windowMock.__metravelAnalyticsLoaded !== true
       expect(inlineSeesAutomation).toBe(isWebAutomationNavigator(navigatorValue))
+    })
+  })
+
+  // #3506: внутренний визит (приёмка с utm_campaign=test или staff) помечается
+  // до config и первого page_view, чтобы `traffic_type` получили и
+  // автоматические события GA4; у гостя пометки нет.
+  describe('internal traffic (#3506): same rules as utils/internalTraffic.ts', () => {
+    const gaCommands = (windowMock: Record<string, any>) =>
+      (windowMock.dataLayer as ArrayLike<unknown>[]).map((entry) => Array.from(entry))
+    const internalSetIndex = (windowMock: Record<string, any>) =>
+      gaCommands(windowMock).findIndex(
+        (args) => args[0] === 'set' && (args[1] as any)?.traffic_type === 'internal'
+      )
+    const loadBoth = (windowMock: Record<string, any>, createdScripts: Array<Record<string, any>>) => {
+      windowMock.metravelLoadAnalytics()
+      createdScripts.find((entry) => entry.src === 'https://mc.yandex.ru/metrika/tag.js')?.onload?.()
+    }
+
+    it('marks a utm_campaign=test landing before GA config and the first page_view, and Metrika visit params', () => {
+      const session: Record<string, string> = {}
+      const { windowMock, createdScripts, ymSpy } = setupDomEnv({
+        href: 'https://metravel.by/?utm_source=instagram&utm_medium=social&utm_campaign=test',
+        sessionStorage: session,
+      })
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      loadBoth(windowMock, createdScripts)
+
+      const commands = gaCommands(windowMock)
+      const setIndex = internalSetIndex(windowMock)
+      const configIndex = commands.findIndex((args) => args[0] === 'config')
+      const pageViewIndex = commands.findIndex((args) => args[0] === 'event' && args[1] === 'page_view')
+      expect(setIndex).toBeGreaterThanOrEqual(0)
+      expect(setIndex).toBeLessThan(configIndex)
+      expect(setIndex).toBeLessThan(pageViewIndex)
+      expect(commands.filter((args) => (args[1] as any)?.traffic_type === 'internal')).toHaveLength(1)
+      expect(ymSpy).toHaveBeenCalledWith(parseInt(TEST_METRIKA_ID, 10), 'params', { traffic_type: 'internal' })
+      expect(session.metravel_traffic_internal_v1).toBe('1')
+      expect(windowMock.__metravelGaInternalTrafficApplied).toBe(true)
+      expect(windowMock.__metravelMetrikaInternalTrafficApplied).toBe(true)
+    })
+
+    it('keeps the mark on the next page of the tab session without the tag in the URL', () => {
+      const { windowMock, createdScripts } = setupDomEnv({
+        href: 'https://metravel.by/quests/1/krakow-dragon',
+        sessionStorage: { metravel_traffic_internal_v1: '1' },
+      })
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      loadBoth(windowMock, createdScripts)
+
+      expect(internalSetIndex(windowMock)).toBeGreaterThanOrEqual(0)
+    })
+
+    it.each([
+      ['superuser profile', { userId: '1', isSuperuser: 'true' }],
+      ['service account «Редакция metravel»', { userId: '120', isSuperuser: 'false' }],
+    ])('marks a stored staff session: %s', (_label, storage) => {
+      const { windowMock, createdScripts } = setupDomEnv({ storage })
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      loadBoth(windowMock, createdScripts)
+
+      expect(internalSetIndex(windowMock)).toBeGreaterThanOrEqual(0)
+    })
+
+    it('leaves a guest unmarked in GA4 and Metrika', () => {
+      const session: Record<string, string> = {}
+      const { windowMock, createdScripts, ymSpy } = setupDomEnv({
+        href: 'https://metravel.by/?utm_source=instagram&utm_campaign=profile',
+        storage: { userId: '7', isSuperuser: 'false' },
+        sessionStorage: session,
+      })
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      loadBoth(windowMock, createdScripts)
+
+      expect(gaCommands(windowMock).some((args) => JSON.stringify(args).includes('traffic_type'))).toBe(false)
+      expect(ymSpy.mock.calls.some((call) => call[1] === 'params')).toBe(false)
+      expect(session).toEqual({})
+      expect(windowMock.__metravelInternalTraffic).toBeUndefined()
+    })
+
+    it('marks GA before the next page_view when staff signs in mid-session', () => {
+      const storage: Record<string, string> = {}
+      const { windowMock, createdScripts } = setupDomEnv({ storage })
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      loadBoth(windowMock, createdScripts)
+      expect(internalSetIndex(windowMock)).toBe(-1)
+
+      storage.userId = '1'
+      storage.isSuperuser = 'true'
+      windowMock.location.href = 'https://metravel.by/profile'
+      windowMock.history.pushState({}, '', '/profile')
+
+      const commands = gaCommands(windowMock)
+      const setIndex = internalSetIndex(windowMock)
+      const profileViewIndex = commands.findIndex(
+        (args) => args[0] === 'event' && args[1] === 'page_view' && (args[2] as any)?.page_location === 'https://metravel.by/profile'
+      )
+      expect(setIndex).toBeGreaterThanOrEqual(0)
+      expect(setIndex).toBeLessThan(profileViewIndex)
+    })
+
+    it('under webdriver nothing starts even for a test campaign (#2192 unchanged)', () => {
+      const { windowMock, createdScripts } = setupDomEnv({
+        href: 'https://metravel.by/?utm_campaign=test',
+        navigator: { webdriver: true },
+      })
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      windowMock.metravelLoadAnalytics()
+
+      expect(windowMock.__metravelAnalyticsHeldByAutomation).toBe(true)
+      expect(windowMock.dataLayer).toEqual([])
+      expect(createdScripts).toHaveLength(0)
+    })
+
+    it.each([
+      'https://metravel.by/?utm_campaign=test',
+      'https://metravel.by/?utm_campaign=%20Test%20',
+      'https://metravel.by/?utm_campaign=TEST&utm_source=facebook',
+      'https://metravel.by/?utm_campaign=latest',
+      'https://metravel.by/?utm_campaign=test2680',
+      'https://metravel.by/?utm_source=test',
+      'https://metravel.by/',
+    ])('inline campaign check matches isInternalTestCampaignHref for %s', (href) => {
+      const { windowMock, createdScripts } = setupDomEnv({ href })
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      loadBoth(windowMock, createdScripts)
+
+      expect(internalSetIndex(windowMock) >= 0).toBe(isInternalTestCampaignHref(href))
+    })
+
+    it.each([
+      [{ userId: '1', isSuperuser: 'true' }],
+      [{ userId: '120', isSuperuser: 'false' }],
+      [{ userId: ' 120 ', isSuperuser: 'false' }],
+      [{ userId: '7', isSuperuser: 'false' }],
+      [{ userId: '1200', isSuperuser: 'false' }],
+      [{ isSuperuser: 'true' }],
+      [{}],
+    ])('inline staff check matches isInternalStaffIdentity for stored profile %j', (storage: Record<string, string>) => {
+      const { windowMock, createdScripts } = setupDomEnv({ storage })
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      loadBoth(windowMock, createdScripts)
+
+      // authStore пишет ключи профиля только вошедшему: наличие userId = вход.
+      const expected = isInternalStaffIdentity({
+        isAuthenticated: Boolean(storage.userId),
+        isSuperuser: storage.isSuperuser === 'true',
+        userId: storage.userId,
+      })
+      expect(internalSetIndex(windowMock) >= 0).toBe(expected)
     })
   })
 
