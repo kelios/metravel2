@@ -2,7 +2,7 @@ import isEqual from 'fast-deep-equal';
 
 import type { TravelFormData } from '@/types/types';
 import { normalizeTravelId } from '@/utils/travelFormUtils';
-import { isBlankTravelContent } from '@/utils/travelFormNormalization';
+import { isBlankOrDraftPlaceholderText, isBlankTravelContent } from '@/utils/travelFormNormalization';
 
 /**
  * Поля, которые принимает узкий `PATCH /travels/{id}/content/` (#1513).
@@ -23,15 +23,14 @@ const CONTENT_FIELD_SET = new Set<string>(TRAVEL_CONTENT_SAVE_FIELDS);
 /**
  * Очистка текстового поля обслуживается только полным путём.
  *
- * `ensureRequiredDraftFields` подставляет черновику плейсхолдер вместо пустого
- * значения (имя короче трёх символов, пустые description/plus/minus/
- * recommendation), и узкий эндпоинт такой подмены не делает: его сериализатор
- * принимает у этих полей `null`, но не пустую строку. Отправить «стало пусто»
- * узким путём — это 400 вместо сохранения, поэтому опустошение отдаём полному
- * пути вместе с его draft-семантикой.
+ * Узкий эндпоинт принимает у этих полей `null`, но не пустую строку, а узкий путь
+ * передаёт только строки: «стало пусто» здесь — это 400 вместо сохранения. Пустое
+ * значение и сентинел черновика (#3507) отдаём полному пути, где
+ * `ensureRequiredDraftFields` превращает их в `null`, а короткому имени черновика
+ * подставляет заглушку.
  */
 const isClearedContentValue = (field: TravelContentSaveField, value: string): boolean =>
-    field === 'name' ? value.trim().length < 3 : value.trim().length === 0;
+    isBlankOrDraftPlaceholderText(value) || (field === 'name' && value.trim().length < 3);
 
 export type TravelContentSavePlan =
     | { kind: 'content'; travelId: number; fields: Partial<Record<TravelContentSaveField, string>> }

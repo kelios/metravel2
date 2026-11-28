@@ -201,13 +201,50 @@ describe('travelFormNormalization', () => {
       expect(result.moderation).toBe(true);
     });
 
-    it('fills blank string fields with placeholder for drafts', () => {
+    // #3507: сентинел черновика переживал публикацию и попадал в текст статьи.
+    const TEXT_FIELDS = ['plus', 'minus', 'recommendation', 'description', 'youtube_link'] as const;
+
+    it('sends blank string fields of a draft as null, not the placeholder', () => {
       const result = ensureRequiredDraftFields({
         publish: false,
         moderation: false,
+        plus: '',
+        minus: '   ',
+        recommendation: null,
         description: '',
+        youtube_link: undefined,
       } as any);
-      expect(result.description).toBe(DRAFT_PLACEHOLDER_PREFIX);
+      TEXT_FIELDS.forEach((field) => expect(result[field]).toBeNull());
+    });
+
+    it('replaces an existing draft placeholder with null', () => {
+      const result = ensureRequiredDraftFields({
+        publish: false,
+        moderation: false,
+        plus: DRAFT_PLACEHOLDER_PREFIX,
+        minus: ` ${DRAFT_PLACEHOLDER_PREFIX} `,
+        recommendation: `${DRAFT_PLACEHOLDER_PREFIX}legacy`,
+        description: DRAFT_PLACEHOLDER_PREFIX,
+        youtube_link: DRAFT_PLACEHOLDER_PREFIX,
+      } as any);
+      TEXT_FIELDS.forEach((field) => expect(result[field]).toBeNull());
+    });
+
+    it('sends blank and placeholder fields of a published travel as null', () => {
+      const result = ensureRequiredDraftFields({
+        publish: true,
+        moderation: true,
+        plus: DRAFT_PLACEHOLDER_PREFIX,
+        minus: '',
+        recommendation: DRAFT_PLACEHOLDER_PREFIX,
+        description: '<p>Текст статьи</p>',
+        youtube_link: DRAFT_PLACEHOLDER_PREFIX,
+      } as any);
+      expect(result.plus).toBeNull();
+      expect(result.minus).toBeNull();
+      expect(result.recommendation).toBeNull();
+      expect(result.youtube_link).toBeNull();
+      expect(result.description).toBe('<p>Текст статьи</p>');
     });
 
     it('fills blank draft name with generated placeholder', () => {

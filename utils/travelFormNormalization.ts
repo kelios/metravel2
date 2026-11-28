@@ -164,11 +164,14 @@ export function mergeMarkersPreserveImages(
 }
 
 /**
- * Гарантирует наличие обязательных полей для черновика
+ * Гарантирует наличие обязательных полей для черновика.
+ *
+ * Пустой текст и сентинел черновика уходят в upsert как `null` при любом статусе
+ * (#3507): сериализатор принимает `null`, а сентинел, однажды записанный, переживал
+ * публикацию и попадал в текст статьи.
  */
 export function ensureRequiredDraftFields(payload: TravelFormData): TravelFormData {
     const normalized: TravelFormData = { ...payload };
-    const draftPlaceholder = DRAFT_PLACEHOLDER_PREFIX;
 
     const arrayFields: Array<keyof TravelFormData> = [
         'categories', 'transports', 'month', 'complexity',
@@ -207,17 +210,20 @@ export function ensureRequiredDraftFields(payload: TravelFormData): TravelFormDa
         normalized.name = getDraftNamePlaceholder() as any;
     }
 
+    const record = normalized as unknown as Record<string, unknown>;
     stringFields.forEach(field => {
-        const value = normalized[field];
-        const isBlank =
-            value == null ||
-            (typeof value === 'string' && value.trim().length === 0);
-        if (isBlank) {
-            (normalized as any)[field] = isDraft ? draftPlaceholder : null;
+        const value = record[field];
+        if (value == null || (typeof value === 'string' && isBlankOrDraftPlaceholderText(value))) {
+            record[field] = null;
         }
     });
 
     return normalized;
+}
+
+export function isBlankOrDraftPlaceholderText(value: string): boolean {
+    const trimmed = value.trim();
+    return trimmed.length === 0 || trimmed.startsWith(DRAFT_PLACEHOLDER_PREFIX);
 }
 
 /**
