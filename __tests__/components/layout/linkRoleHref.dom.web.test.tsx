@@ -12,6 +12,7 @@ let createRoot: typeof import('react-dom/client').createRoot
 let SkipLinks: React.ComponentType<any>
 let FooterDesktop: React.ComponentType<any>
 let Logo: React.ComponentType<any>
+let HomeHeroBookLayout: React.ComponentType<any>
 
 beforeAll(() => {
   jest.resetModules()
@@ -31,6 +32,9 @@ beforeAll(() => {
   SkipLinks = require('@/components/layout/SkipLinks').default
   FooterDesktop = require('@/components/layout/FooterDesktop').default
   Logo = require('@/components/layout/Logo').default
+  jest.doMock('@/components/ui/ImageCardMedia', () => ({ __esModule: true, default: () => null }))
+  jest.doMock('@/components/home/HomeHeroSearchBar', () => ({ __esModule: true, default: () => null }))
+  HomeHeroBookLayout = require('@/components/home/HomeHeroBookLayout').default
 })
 
 describe('role=link carries a real href (#3500)', () => {
@@ -94,5 +98,33 @@ describe('role=link carries a real href (#3500)', () => {
     })
     expect(modified.defaultPrevented).toBe(false)
     expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('home slider is a link, but its arrows are not inside it and only switch the slide', async () => {
+    const slide = { source: { uri: 'https://example.test/a.jpg' }, alt: 'a', title: 'Озеро', subtitle: 'Италия', href: '/travels/ozero' }
+    const onOpenArticle = jest.fn()
+    const onNextSlide = jest.fn()
+    await renderInto(createElement(HomeHeroBookLayout, {
+      colors: new Proxy({}, { get: () => '#000' }),
+      styles: new Proxy({}, { get: () => ({}) }),
+      isWeb: true, isNarrowLayout: false, isTabletLayout: false, bookHeight: 820, showSideSlider: true,
+      width: 2200, sliderHeight: 300, sliderMediaWidth: 400, sliderIconColor: '#fff', disableHeroSliderBlur: true,
+      heroSubtitle: 'x', moodCards: [], heroHighlights: [], bookImages: [slide, slide], currentSlide: slide,
+      renderedSlideIndices: [0], visibleSlide: 0, loadedSlides: new Set<number>(), useStackedCtas: false,
+      topWaveAnimatedStyle: {}, bottomWaveAnimatedStyle: {}, onQuickFilterPress: jest.fn(), onHighlightPress: jest.fn(),
+      onOpenArticle, onOpenSearch: jest.fn(), onSearchSubmit: jest.fn(), isMobile: false, pendingAction: null,
+      onPrevSlide: jest.fn(), onNextSlide, onMarkSlideLoaded: jest.fn(),
+    }))
+    const sliderLink = container.querySelector('[data-testid="home-hero-slider-container"]') as HTMLAnchorElement
+    expect(sliderLink.tagName).toBe('A')
+    expect(sliderLink.getAttribute('href')).toBe('/travels/ozero')
+    const buttons = Array.from(container.querySelectorAll('[role="button"]')) as HTMLElement[]
+    expect(buttons.length).toBeGreaterThanOrEqual(2)
+    expect(buttons.every((b) => b.closest('a') === null)).toBe(true)
+    await act(async () => {
+      buttons[buttons.length - 1].click()
+    })
+    expect(onNextSlide).toHaveBeenCalledTimes(1)
+    expect(onOpenArticle).not.toHaveBeenCalled()
   })
 })

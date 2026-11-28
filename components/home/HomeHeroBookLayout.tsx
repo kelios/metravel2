@@ -12,6 +12,8 @@ import type { HeroHighlight, HeroHighlightPressEvent } from './homeHeroContent'
 import type { QuickFilterParams } from './homeHeroShared'
 import { translate as i18nT } from '@/i18n'
 import { webDataSetProps } from '@/utils/webProps'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
+import { resolveSitePath } from '@/utils/siteLinks'
 
 
 type MoodCard = {
@@ -259,7 +261,8 @@ function TabletFeaturedRoute({
   const tabletMediaWidth = width * 0.45
   return (
     <Pressable
-      onPress={() => onOpenArticle(bookImage.href)}
+      // #3500: настоящий `<a href>` вместо `<div role="link">`; переход по-прежнему через onOpenArticle.
+      {...webLinkPressProps({ href: resolveSitePath(bookImage.href) ?? bookImage.href ?? '/search', navigate: () => onOpenArticle(bookImage.href) })}
       style={({ focused }: any) => [
         styles.tabletHeroRight,
         focused && {
@@ -348,7 +351,7 @@ function HeroSlider({
 
       <View testID="home-hero-slider-frame" style={styles.sliderFrame} {...(responsiveWeb ? webDataSetProps({ homeBookMedia: true }) : {})}>
         <Pressable
-          onPress={() => onOpenArticle(currentSlide.href)}
+          {...webLinkPressProps({ href: resolveSitePath(currentSlide.href) ?? currentSlide.href ?? '/search', navigate: () => onOpenArticle(currentSlide.href) })}
           testID="home-hero-slider-container"
           style={({ focused }: any) => [
             styles.sliderContainer,
@@ -437,73 +440,75 @@ function HeroSlider({
             </>
           )}
 
-          <View
-            style={styles.sliderNav}
-            {...(responsiveWeb ? webDataSetProps({ homeBookSliderNav: true }) : {})}
-            role="group"
-            {...({ 'aria-label': i18nT('home:components.home.HomeHeroBookLayout.navigatsiya_po_slaydam_9bc3e838') } as any)}
-          >
-            <Pressable
-              onPress={onPrevSlide}
-              style={({ focused }: any) => [
-                styles.sliderNavBtnHitArea,
-                isWeb && focused && {
-                  outlineWidth: 2,
-                  outlineStyle: 'solid',
-                  outlineColor: sliderIconColor,
-                  outlineOffset: 2,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.predyduschiy_slayd_9dd70d5f')}
-            >
-              {({ hovered }: any) => (
-                <View style={[styles.sliderNavBtn, hovered && styles.sliderNavBtnHover]}>
-                  <Feather
-                    name="chevron-left"
-                    size={14}
-                    color={sliderIconColor}
-                    {...({ 'aria-hidden': true, focusable: false } as any)}
-                  />
-                </View>
-              )}
-            </Pressable>
-            <Text
-              style={[
-                styles.sliderNavIndicator ?? { ...SLIDER_NAV_INDICATOR_FALLBACK, color: sliderIconColor },
-              ]}
-              accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.slayd_value1_iz_value2_91fd59a1', { value1: visibleSlide + 1, value2: bookImages.length })}
-              {...({ 'aria-live': 'polite', 'aria-atomic': true } as any)}
-            >
-              {visibleSlide + 1}/{bookImages.length}
-            </Text>
-            <Pressable
-              onPress={onNextSlide}
-              style={({ focused }: any) => [
-                styles.sliderNavBtnHitArea,
-                isWeb && focused && {
-                  outlineWidth: 2,
-                  outlineStyle: 'solid',
-                  outlineColor: sliderIconColor,
-                  outlineOffset: 2,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.sleduyuschiy_slayd_83547ab9')}
-            >
-              {({ hovered }: any) => (
-                <View style={[styles.sliderNavBtn, hovered && styles.sliderNavBtnHover]}>
-                  <Feather
-                    name="chevron-right"
-                    size={14}
-                    color={sliderIconColor}
-                    {...({ 'aria-hidden': true, focusable: false } as any)}
-                  />
-                </View>
-              )}
-            </Pressable>
-          </View>
         </Pressable>
+        {/* #3500: стрелки — соседи ссылки, а не её потомки: слайд стал `<a href>`,
+            и клик по кнопке внутри ссылки уходил бы браузеру по адресу слайда. */}
+        <View
+          style={styles.sliderNav}
+          {...(responsiveWeb ? webDataSetProps({ homeBookSliderNav: true }) : {})}
+          role="group"
+          {...({ 'aria-label': i18nT('home:components.home.HomeHeroBookLayout.navigatsiya_po_slaydam_9bc3e838') } as any)}
+        >
+          <Pressable
+            onPress={onPrevSlide}
+            style={({ focused }: any) => [
+              styles.sliderNavBtnHitArea,
+              isWeb && focused && {
+                outlineWidth: 2,
+                outlineStyle: 'solid',
+                outlineColor: sliderIconColor,
+                outlineOffset: 2,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.predyduschiy_slayd_9dd70d5f')}
+          >
+            {({ hovered }: any) => (
+              <View style={[styles.sliderNavBtn, hovered && styles.sliderNavBtnHover]}>
+                <Feather
+                  name="chevron-left"
+                  size={14}
+                  color={sliderIconColor}
+                  {...({ 'aria-hidden': true, focusable: false } as any)}
+                />
+              </View>
+            )}
+          </Pressable>
+          <Text
+            style={[
+              styles.sliderNavIndicator ?? { ...SLIDER_NAV_INDICATOR_FALLBACK, color: sliderIconColor },
+            ]}
+            accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.slayd_value1_iz_value2_91fd59a1', { value1: visibleSlide + 1, value2: bookImages.length })}
+            {...({ 'aria-live': 'polite', 'aria-atomic': true } as any)}
+          >
+            {visibleSlide + 1}/{bookImages.length}
+          </Text>
+          <Pressable
+            onPress={onNextSlide}
+            style={({ focused }: any) => [
+              styles.sliderNavBtnHitArea,
+              isWeb && focused && {
+                outlineWidth: 2,
+                outlineStyle: 'solid',
+                outlineColor: sliderIconColor,
+                outlineOffset: 2,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.sleduyuschiy_slayd_83547ab9')}
+          >
+            {({ hovered }: any) => (
+              <View style={[styles.sliderNavBtn, hovered && styles.sliderNavBtnHover]}>
+                <Feather
+                  name="chevron-right"
+                  size={14}
+                  color={sliderIconColor}
+                  {...({ 'aria-hidden': true, focusable: false } as any)}
+                />
+              </View>
+            )}
+          </Pressable>
+        </View>
       </View>
     </View>
   )

@@ -11,6 +11,7 @@ import { sendAnalyticsEvent } from '@/utils/analytics'
 import { openAppStoreListing } from '@/utils/openAppStoreListing'
 import { translate as i18nT } from '@/i18n'
 import { isPhoneLayout } from '@/utils/phoneLayout'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 const IS_WEB = Platform.OS === 'web'
@@ -53,7 +54,8 @@ function HomeAppPromoSection() {
     <View style={[styles.band, isMobile && styles.bandMobile]}>
       <ResponsiveContainer maxWidth="xl" padding>
         <Pressable
-          onPress={handleInstall}
+          // #3500: `<a href="/app">`; на телефоне клик по-прежнему открывает стор.
+          {...webLinkPressProps({ href: '/app', navigate: handleInstall })}
           accessibilityRole={'link' as any}
           accessibilityLabel={i18nT('homeStatic:homePromo.app.a11y')}
           style={[styles.card, isMobile && styles.cardMobile, hovered && styles.cardHover]}

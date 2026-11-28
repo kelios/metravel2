@@ -11,6 +11,7 @@ import { translate as i18nT } from '@/i18n'
 import { resolveSitePath } from '@/utils/siteLinks'
 import { webDataSetProps } from '@/utils/webProps'
 import type { BookImage } from './homeHeroContent'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 type RouteImage = Pick<BookImage, 'source' | 'compactSource' | 'alt' | 'title' | 'subtitle' | 'href' | 'dominantColor'>
 
@@ -77,7 +78,8 @@ function HomeCardLink({ href, onOpenArticle, style, hoverStyle, focusColor, chil
     return (
       <Pressable
         {...rest}
-        onPress={() => onOpenArticle(href)}
+        // #3500: и внешний адрес — настоящий `<a href>`; клик идёт через onOpenArticle.
+        {...webLinkPressProps({ href: href || '/search', navigate: () => onOpenArticle(href) })}
         style={({ pressed, hovered: isHovered, focused: isFocused }: any) =>
           cardStyle(Boolean(pressed || isHovered), Boolean(isFocused))}
         accessibilityRole="link"

@@ -14,6 +14,7 @@ import { translate as i18nT } from '@/i18n'
 import { isPhoneLayout } from '@/utils/phoneLayout';
 import { useQuestDiscovery } from '@/components/quests/runtime/QuestDiscoveryContext'
 import { webDataSetProps } from '@/utils/webProps'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { buildQuestPath } from '@/utils/routePaths'
 import { buildCanonicalUrl } from '@/utils/seo'
 import { jsonLdScript } from '@/components/seo/jsonLdScript'
@@ -157,7 +158,8 @@ function HomeQuestsPromoSection({ enabled = true }: { enabled?: boolean }) {
 
         <View style={styles.ctaRow}>
           <Pressable
-            onPress={handleViewAll}
+            // #3500: `<a href="/quests">` вместо `<div role="link">`.
+            {...webLinkPressProps({ href: '/quests', navigate: handleViewAll })}
             accessibilityRole={IS_WEB ? ('link' as any) : 'button'}
             accessibilityLabel={i18nT('quests:components.home.HomeQuestsPromoSection.otkryt_vse_gorodskie_kvesty_24fef732')}
             style={[styles.ctaButton, hovered && styles.ctaButtonHover]}
