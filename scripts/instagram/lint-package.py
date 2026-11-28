@@ -31,6 +31,11 @@
         scripts/content-source-denylist.json (тот же, что у scan-content-sources.js);
   R18 — в package.md чек-лист раздела 18: строка на каждый номер V1–V11 и F1–F13
         с отметкой («- V1 да: …», «V10 не применяется»);
+  V15 — ритм рассказа в подписи (владелец 28.11.2026: «читаются какие-то короткие фразы»):
+        в рассказе подписи (без первой строки-хука, блока «Если соберётесь», строк-пунктов,
+        «Музыка:» и хештегов) при 8+ предложениях коротких (до 7 слов) не больше 25 %, а
+        длинных (от 15 слов) не меньше трети; ориентир — её статьи: 15–20 % и 40–67 %
+        (docs/INSTAGRAM_VOICE_SAMPLES.md);
   R16 — в package.md есть строка «Состав поездки: …» (кто ходил — «мы с Сергеем», «я одна»,
         с Тимом/Джери; раздел 25) — голос «я/мы» в тексте сверяется с ней глазами.
 
@@ -192,6 +197,51 @@ def check_caption(caption):
     for number, line in enumerate(lines[:tail_start], 1):
         if HASHTAG_RE.search(line):
             hits.append(finding('caption.txt', number, 'F8', 'хештег не в конце подписи: «%s»' % line[:50]))
+    return hits
+
+
+RHYTHM_MIN_SENTENCES = 8
+RHYTHM_SHORT_WORDS = 7
+RHYTHM_LONG_WORDS = 15
+RHYTHM_SHORT_MAX = 0.25
+RHYTHM_LONG_MIN = 1 / 3
+# Конец предложения — знак .!?… или улыбка «)))» перед заглавной буквой: у Юли скобки часто
+# заканчивают фразу без точки («и угораздило же))) Когда кончился асфальт…»).
+SENTENCE_SPLIT_RE = re.compile(r'(?<=[.!?…])\s+(?=[«"(]?[А-ЯЁA-Z0-9])|(?<=\))\s+(?=[«"]?[А-ЯЁ])')
+WORD_RE = re.compile(r'[\wёЁ]+(?:-[\wёЁ]+)*')
+PRACTICAL_BLOCK_RE = re.compile(r'^\s*если\s+соберётесь', re.IGNORECASE)
+LIST_LINE_RE = re.compile(r'^\s*[—–-]\s')
+
+
+def caption_story_sentences(caption):
+    """Предложения рассказа подписи: без первой строки-хука, справки, пунктов, музыки и хештегов."""
+    paragraphs = re.split(r'\n\s*\n', caption.strip())[1:]
+    sentences = []
+    for paragraph in paragraphs:
+        block = paragraph.strip()
+        if not block or HASHTAG_RE.match(block) or PRACTICAL_BLOCK_RE.match(block) or block.startswith('Музыка:'):
+            continue
+        text = ' '.join(line for line in block.split('\n') if not LIST_LINE_RE.match(line))
+        sentences += [s for s in SENTENCE_SPLIT_RE.split(text) if WORD_RE.search(s)]
+    return sentences
+
+
+def check_rhythm(caption):
+    """V15: рубленый ритм подписи — много коротких утверждений и мало живых длинных фраз."""
+    sentences = caption_story_sentences(caption)
+    if len(sentences) < RHYTHM_MIN_SENTENCES:
+        return []
+    lengths = [len(WORD_RE.findall(s)) for s in sentences]
+    short = sum(1 for n in lengths if n <= RHYTHM_SHORT_WORDS) / len(lengths)
+    long_ = sum(1 for n in lengths if n >= RHYTHM_LONG_WORDS) / len(lengths)
+    hits = []
+    if short > RHYTHM_SHORT_MAX:
+        hits.append(finding('caption.txt', 0, 'V15', 'рубленый ритм: коротких предложений (до %d слов) %d %% из %d, '
+                            'предел %d %% — связать в живые фразы по docs/INSTAGRAM_VOICE_SAMPLES.md'
+                            % (RHYTHM_SHORT_WORDS, round(short * 100), len(lengths), round(RHYTHM_SHORT_MAX * 100))))
+    if long_ < RHYTHM_LONG_MIN:
+        hits.append(finding('caption.txt', 0, 'V15', 'рубленый ритм: длинных предложений (от %d слов) %d %% из %d, '
+                            'нужно не меньше трети — у Юли 40–67 %%' % (RHYTHM_LONG_WORDS, round(long_ * 100), len(lengths))))
     return hits
 
 
@@ -580,6 +630,7 @@ def lint_package(package, spec_path=SPEC_PATH, denylist_path=DENYLIST_PATH, data
     story_path = os.path.join(package, 'story.md')
     story = [('story.md', n, line) for n, line in enumerate(read(story_path).splitlines(), 1)] if os.path.exists(story_path) else []
     hits = check_caption(caption)
+    hits += check_rhythm(caption)
     if not os.path.exists(story_path):
         # Шаблон 18.1, проверка 4 (владелец 26.10.2026 о слайде катка: «что даёт эта информация
         # пользователю, где наша история?»): пост без story.md собран из описаний кадров.

@@ -115,6 +115,12 @@ describe('TravelsForQuestSection', () => {
       allowCriticalWebBlur: true,
     })
   })
+
+  // #3500: слой карточки — `<a href>` по slug, а не `<div role="link">` без адреса.
+  it('passes the slug travel path as the card web href', async () => {
+    await render(<TravelsForQuestSection cityName="Ошмяны" countryName="Беларусь" />)
+    expect(mockUnifiedTravelCard.mock.calls.at(-1)?.[0].webHref).toBe('/travels/oshmyany-route')
+  })
 })
 
 

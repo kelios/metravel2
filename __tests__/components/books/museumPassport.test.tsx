@@ -12,6 +12,7 @@ it('downloads four distinct exact files and exposes print geometry without embed
   const passport=museumPassportFixture(),{container}=render(<MuseumPassportDetails passport={passport}/>);
   const downloads=Array.from(container.querySelectorAll('a[download]'));
   expect(downloads.map(anchor=>anchor.getAttribute('href'))).toEqual([passport.read.uri,passport.booklet.uri,passport.wrapCover.uri,passport.stickers.uri]);
+  expect(downloads.map(anchor=>anchor.getAttribute('download'))).toEqual(['read.pdf','booklet-a3.pdf','cover-a3.pdf','stickers-a4.pdf']);
   expect(container.querySelector('iframe,object,embed')).toBeNull();
   expect(screen.getByText(translate('books:museumBookletHint'))).toBeTruthy();
   expect(screen.getByText(translate('books:museumWrapHint'))).toBeTruthy();

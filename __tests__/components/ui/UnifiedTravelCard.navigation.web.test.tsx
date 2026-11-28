@@ -45,6 +45,21 @@ describe('UnifiedTravelCard web navigation ownership', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('gives the link overlay a real href when the caller passes webHref (#3500)', async () => {
+    let tree: renderer.Root;
+    await act(() => {
+      tree = renderer.createRoot();
+      roots.add(tree)
+      tree.render(<UnifiedTravelCard title="Linked route" onPress={() => {}} webHref="/travels/linked-route" />)
+    });
+
+    const overlays = tree!.container.queryAll(
+      (node: any) => node.props?.role === 'link' && node.props?.tabIndex === 0,
+    )
+    expect(overlays.length).toBeGreaterThan(0)
+    expect(overlays.every((node: any) => node.props.href === '/travels/linked-route')).toBe(true)
+  });
+
   it('leaves primary semantics and activation to an external anchor', async () => {
     const onCardPress = jest.fn();
     const onActionPress = jest.fn();

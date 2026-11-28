@@ -100,6 +100,7 @@ const PRE_PUSH_GUARDS = Object.freeze([
   prePush('guard:text-row-sizing', [SOURCE_LINT, SOURCE_GOVERNANCE], 'NATIVE-TEXT-ROW-001.'),
   prePush('guard:themed-colors', [SOURCE_LINT], 'Цвет тематической поверхности — через `useThemedColors()`.'),
   prePush('guard:tab-roles', [SOURCE_LINT], 'Роли вкладок.'),
+  prePush('guard:link-role-href', [SOURCE_LINT], 'Роль «ссылка» без href (#3500).'),
   prePush('guard:sheet-backdrop', [SOURCE_LINT], 'Подложка нижних листов.'),
   prePush('guard:modal-safe-area', [SOURCE_LINT], 'Safe area модальных окон.'),
   prePush('guard:touch-targets', [SOURCE_LINT], 'Минимальный размер тач-таргета.'),

@@ -10,7 +10,7 @@ import { useTravelsForQuest } from '@/hooks/useTravelsForQuest'
 import type { TravelLocationQuery } from '@/utils/travelForLocation'
 import { resolveTravelCityName } from '@/utils/travelDisplayLocation'
 import { translate as i18nT } from '@/i18n'
-import { buildTravelPathFromTravel } from '@/utils/routePaths'
+import { buildTravelPath, buildTravelPathFromTravel } from '@/utils/routePaths'
 
 
 const MAX_TRAVELS = 4
@@ -92,6 +92,9 @@ export function TravelsForQuestSection({ cityName, countryName, countryCode, coo
                   const path = buildTravelPathFromTravel(travel, { encode: false })
                   if (path) router.push(path as Href)
                 }}
+                // #3500: `<a href>` у слоя карточки вместо `<div role="link">`, который краулер
+                // превращал в `<страница>/null`. Только slug: прямой заход на `/travels/<id>` — 404 (#1512).
+                webHref={buildTravelPath(travel.slug) ?? undefined}
                 imageHeight={170}
                 mediaFit="contain"
                 mediaProps={{

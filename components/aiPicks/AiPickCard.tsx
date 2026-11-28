@@ -60,6 +60,7 @@ export function AiPickCard({ item, showSnippet = false, slotWidth, actionSlot, a
           if (analyticsBlock) void sendAnalyticsEvent('AiPick_Click', { block: analyticsBlock, type: item.type, id: item.source_id })
           router.push(item.path as never)
         }}
+        webHref={item.path || undefined}
         imageHeight={compact ? AI_PICK_CARD_COMPACT_IMAGE_HEIGHT : AI_PICK_CARD_IMAGE_HEIGHT}
         mediaAspectRatio={compact ? AI_PICK_CARD_COMPACT_MEDIA_RATIO : CARD_MEDIA_SLOT_RATIO}
         mediaSlotWidth={slotWidth}

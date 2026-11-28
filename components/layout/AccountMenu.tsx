@@ -36,6 +36,7 @@ import { buildLoginHref } from '@/utils/authNavigation'
 import { buildAccountMenuModel, runAccountMenuTarget, type AccountMenuEntry } from './accountMenuModel'
 import type { NavigationIconName } from '@/constants/navigationIcons'
 import { translate as i18nT } from '@/i18n'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 const IS_WEB = Platform.OS === 'web'
@@ -385,7 +386,8 @@ function AccountMenu({ initialOpenKey = 0 }: AccountMenuProps) {
     <View style={wrapperStyles.ctaWrapper}>
       {!isAuthenticated && (
         <Pressable
-          onPress={handleLogin}
+          // #3500: настоящий `<a href>`; `redirect` текущей страницы добавляет `handleLogin`.
+          {...webLinkPressProps({ href: '/login', navigate: handleLogin })}
           accessibilityRole="link"
           accessibilityLabel={i18nT('navigation:components.layout.AccountMenu.voyti_v_akkaunt_db700823')}
           style={({ pressed }) => [

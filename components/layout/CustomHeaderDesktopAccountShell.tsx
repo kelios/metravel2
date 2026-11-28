@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import UserAvatar from './UserAvatar'
 import { translate as i18nT } from '@/i18n'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 type DesktopAccountShellProps = {
@@ -57,7 +58,8 @@ export default function CustomHeaderDesktopAccountShell({
     <View style={shellStyles.wrapper}>
       {!isAuthenticated ? (
         <Pressable
-          onPress={onLoginPress}
+          // #3500: настоящий `<a href>`; `redirect` текущей страницы добавляет `onLoginPress`.
+          {...webLinkPressProps({ href: '/login', navigate: onLoginPress })}
           accessibilityRole="link"
           accessibilityLabel={i18nT('navigation:components.layout.CustomHeaderDesktopAccountShell.voyti_v_akkaunt_aff337b8')}
           style={({ pressed }) => [

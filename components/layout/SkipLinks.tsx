@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 interface SkipLink {
@@ -54,7 +55,8 @@ export default function SkipLinks({
 	            createLinkStyle(colors) as any,
 	            focusedIndex === index && (createLinkFocusedStyle(colors) as any),
 	          ]}
-	          onPress={() => handleSkip(link.targetId)}
+	          // #3500: in-page `<a href="#…">`, а не `<div role="link">` без адреса.
+	          {...webLinkPressProps({ href: `#${link.targetId}`, navigate: () => handleSkip(link.targetId) })}
 	          onFocus={() => setFocusedIndex(index)}
           onBlur={() => {
             setTimeout(() => {

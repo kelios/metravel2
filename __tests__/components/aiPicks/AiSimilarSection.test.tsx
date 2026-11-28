@@ -123,6 +123,8 @@ describe('AiSimilarSection (#2459)', () => {
     const { getByTestId } = await renderSection({ type })
     await waitFor(() => expect(getByTestId('ai-similar-grid')).toBeTruthy())
     expect(mockUnifiedTravelCard).toHaveBeenLastCalledWith(expect.objectContaining({ layoutClientOnly: clientOnly }))
+    // #3500: слой карточки — `<a href>` по пути подборки, а не `<div role="link">` без адреса.
+    expect(mockUnifiedTravelCard).toHaveBeenLastCalledWith(expect.objectContaining({ webHref: '/travels/slug-1' }))
   })
 
   it('keeps the hydration gate for the quest block rendered by the quest page', async () => {

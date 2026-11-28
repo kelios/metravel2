@@ -9,6 +9,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { METRAVEL_SOCIAL_LINKS } from '@/constants/socialLinks'
 import { globalFocusStyles } from '@/styles/globalFocus'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
+import { webLinkPressProps, type WebLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { translate as i18nT } from '@/i18n'
 import { useLocalizedNavHref } from '@/hooks/useLocalizedNavHref'
 import { SITE_OWNER_LEGAL_NAME } from '@/constants/legal'
@@ -248,15 +249,13 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
 
   const renderItemContent = ({
     children,
-    onPress,
-    href,
+    link,
     label,
     testID: itemTestID,
     showLabel = true,
   }: {
     children?: React.ReactNode
-    onPress?: () => void
-    href?: Href
+    link: WebLinkPressProps
     label: string
     testID?: string
     showLabel?: boolean
@@ -284,7 +283,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
 
     return (
       <Pressable
-        onPress={href ? () => router.push(href as any) : onPress}
+        {...link}
         accessibilityRole="link"
         accessibilityLabel={label}
         testID={itemTestID}
@@ -344,10 +343,12 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
     <React.Fragment key={item.key}>
       {renderItemContent({
         testID: `footer-item-${item.key}`,
-        onPress: item.externalUrl
-          ? () => openURL(item.externalUrl!)
-          : undefined,
-        href: item.route,
+        // #3500: настоящий `<a href>` вместо `<div role="link">` — и для краулера, и для средней кнопки.
+        link: item.externalUrl
+          ? webLinkPressProps({ href: item.externalUrl, external: true, openNative: (url) => void openURL(url) })
+          : item.route
+            ? webLinkPressProps({ href: String(item.route), navigate: () => router.push(item.route as any) })
+            : {},
         label: item.label,
         showLabel: opts?.showLabel,
         children: item.icon,

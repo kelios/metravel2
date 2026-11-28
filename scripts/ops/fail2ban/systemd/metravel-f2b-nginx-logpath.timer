@@ -1,0 +1,10 @@
+[Unit]
+Description=metravel: re-check fail2ban nginx-scanner logpath every 5 minutes (#3502)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=metravel-f2b-nginx-logpath.service
+
+[Install]
+WantedBy=timers.target

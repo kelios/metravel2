@@ -5,6 +5,7 @@ import { useTheme, useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { webDataSetProps } from '@/utils/webProps';
 import { HEADER_LOGO_WEB_SRC } from '@/components/layout/headerLayoutContract';
 import { translate as i18nT } from '@/i18n'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { lazyWithRetry } from '@/utils/chunkReload';
 
 const ChristmasLogoDecoration = lazyWithRetry(() => import('./ChristmasLogoDecoration'), {
@@ -44,7 +45,8 @@ export default React.memo(function Logo({
 
     return (
         <TouchableOpacity
-            onPress={() => router.push('/')}
+            // #3500: `<a href="/">` для браузера и краулера; переход остаётся SPA.
+            {...webLinkPressProps({ href: '/', navigate: () => router.push('/') })}
             style={styles.logoContainer}
             accessibilityRole="link"
             accessibilityHint={i18nT('navigation:components.layout.Logo.pereyti_na_glavnuyu_stranitsu_98203dd9')}

@@ -1,0 +1,8 @@
+[Unit]
+Description=metravel: sync fail2ban nginx-scanner logpath with the nginx container (#3502)
+After=docker.service fail2ban.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/metravel-f2b-nginx-logpath

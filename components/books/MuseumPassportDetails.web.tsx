@@ -49,7 +49,7 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
         <p className="rbe-lead">{t('museumFilesLead')}</p>
         <ul className="rbe-paths">{files.map(([key,title,hint])=><li className="rbe-path" key={key}>
           <h3>{t(title)}</h3><p>{t(hint)}</p>
-          <a className="rbe-btn rbe-btn-secondary" href={passport[key].uri} download={`${passport.slug}-${key}.pdf`} onClick={()=>download(key)}>
+          <a className="rbe-btn rbe-btn-secondary" href={passport[key].uri} download={passport[key].uri.split('/').pop()} onClick={()=>download(key)}>
             <EditionIcon name="download"/>{t('download')} · {formatArtifactSize(passport[key].bytes,t)}<span className="rbe-sr"> · {t(title)}</span>
           </a>
         </li>)}</ul>

@@ -127,6 +127,12 @@ type Props = {
    * and must not cancel the anchor's modifier/middle-click behavior.
    */
   webNavigationOwner?: 'card' | 'external';
+  /**
+   * #3500: адрес карточки для web. Слой основного действия (`role="link"`) тогда
+   * рендерится настоящим `<a href>`, а не `<div role="link">` без адреса, на
+   * котором краулеры собирают `<страница>/null`. Переход остаётся за `onPress`.
+   */
+  webHref?: string;
   visualVariant?: 'default' | 'featured';
   webHoverScale?: boolean;
   webTouchAction?: string;
@@ -170,6 +176,7 @@ function UnifiedTravelCard({
   webPressableProps,
   webAsView = false,
   webNavigationOwner = 'card',
+  webHref,
   visualVariant = 'default',
   webHoverScale = true,
   webTouchAction,
@@ -530,6 +537,7 @@ function UnifiedTravelCard({
     const actionProps = { ...defaultWebProps, ...webPressableProps };
     return {
       ...actionProps,
+      ...(webHref ? { href: webHref } : null),
       onClick: (event: any) => {
         event?.stopPropagation?.();
         actionProps.onClick?.(event);
@@ -540,7 +548,7 @@ function UnifiedTravelCard({
         pointerEvents: 'none',
       },
     };
-  }, [defaultWebProps, isWeb, webNavigationOwner, webPressableProps]);
+  }, [defaultWebProps, isWeb, webHref, webNavigationOwner, webPressableProps]);
 
   const containerProps = useMemo(() => {
     if (!isWeb) return { onPress, ...(onLongPress ? { onLongPress: handleLongPress } : {}) };
