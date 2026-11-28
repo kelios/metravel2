@@ -3,14 +3,15 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { ResponsiveContainer } from '@/components/layout'
 import AdventWindowCrop from '@/components/advent/AdventWindowCrop'
+import { doorName, formatDoorDate } from '@/components/advent/adventDoorVisuals'
 import Button from '@/components/ui/Button'
-import { ADVENT_MAIN_DOORS, ADVENT_ROUTE, isoDateToLocalMidnight } from '@/constants/advent'
+import { ADVENT_MAIN_DOORS, ADVENT_ROUTE } from '@/constants/advent'
 import { ADVENT_FACADE_BANNER_SOURCES } from '@/constants/adventFacadeBannerSources'
 import { ADVENT_ART_COLORS } from '@/constants/adventVisuals'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useAdventCampaign } from '@/hooks/useAdventCampaign'
 import { useResponsive } from '@/hooks/useResponsive'
-import { formatDate, formatInteger } from '@/i18n/format'
+import { formatInteger } from '@/i18n/format'
 import { translate as i18nT } from '@/i18n'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import { isPhoneLayout } from '@/utils/phoneLayout'
@@ -45,12 +46,12 @@ function HomeAdventPromoSection({ enabled = true, topGap }: { enabled?: boolean;
   const doorLine = isAnnounce
     ? nextDoor
       ? i18nT('adventStatic:home.announce', {
-          value1: formatDate(isoDateToLocalMidnight(nextDoor.date), { day: 'numeric', month: 'long' }),
+          value1: formatDoorDate(nextDoor.date),
         })
       : null
     : door
       ? i18nT('adventStatic:home.today', {
-          value1: door.day,
+          value1: doorName(door),
           value2: door.secret && door.state === 'locked' ? i18nT('adventStatic:tile.secret') : door.gift.title,
         })
       : null

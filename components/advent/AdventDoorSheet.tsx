@@ -20,8 +20,7 @@ import { useAdventRegion } from '@/hooks/useAdventRegion'
 import { buildLoginHref, buildRegistrationHref } from '@/utils/authNavigation'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { sendAnalyticsEvent } from '@/utils/analytics'
-import { formatDoorDate } from './AdventDoorTile'
-import { ADVENT_POSTCARD_DAY } from './adventDoorVisuals'
+import { ADVENT_POSTCARD_DAY, doorName, formatDoorDate } from './adventDoorVisuals'
 import AdventCelebration from './AdventCelebration'
 import AdventRiddleTask from './AdventRiddleTask'
 import AdventGeoTask from './AdventGeoTask'
@@ -226,7 +225,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
             />
             <View style={styles.dayChip}>
               <Feather name="gift" size={13} color={paper.gold} />
-              <Text style={styles.dayChipText}>{i18nT('adventStatic:tile.day', { value1: door.day })}</Text>
+              <Text style={styles.dayChipText}>{doorName(door)}</Text>
             </View>
             <AdventSparkles burstKey={door.day} count={10} radius={90} />
           </View>

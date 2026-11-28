@@ -5,8 +5,7 @@ import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { ADVENT_ART_COLORS, ADVENT_FROST_OPACITY, ADVENT_VISUAL_ASSETS } from '@/constants/adventVisuals'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import type { AdventDoorView } from '@/hooks/useAdventCampaign'
-import { formatDoorDate } from './AdventDoorTile'
-import { stateLabel } from './adventDoorVisuals'
+import { formatDoorDate, stateLabel } from './adventDoorVisuals'
 import { ADVENT_WINDOW_GLASS } from './adventHouseLayout'
 
 type Props = {

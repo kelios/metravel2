@@ -2,10 +2,12 @@ import { memo, useCallback, useState, type ReactNode } from 'react'
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { webStyle } from '@/utils/webProps'
 import { ADVENT_HOUSE_ASPECT_RATIO, ADVENT_HOUSE_MAX_WIDTH } from './adventHouseLayout'
+import { ADVENT_SCREEN_LAYOUT } from './adventScreenLayout'
 
-type Props = { children: ReactNode }
+type Props = { children: ReactNode; isWide: boolean }
 
 /**
  * Свободная область экрана, в которую дом вписан целиком: ширина дома —
@@ -13,7 +15,7 @@ type Props = { children: ReactNode }
  * статический HTML уже верного размера, без замера и сдвига после гидратации.
  * На native размеры области приходят из `onLayout`.
  */
-function AdventStage({ children }: Props) {
+function AdventStage({ children, isWide }: Props) {
   const [nativeWidth, setNativeWidth] = useState<number | null>(null)
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout
@@ -23,14 +25,14 @@ function AdventStage({ children }: Props) {
 
   if (Platform.OS === 'web') {
     return (
-      <View style={[styles.stage, WEB_STAGE]} testID="advent-stage">
+      <View style={[styles.stage, breakpointStyle(ADVENT_SCREEN_LAYOUT, 'stage', isWide), WEB_STAGE]} testID="advent-stage" {...breakpointLayoutProps(ADVENT_SCREEN_LAYOUT, 'stage')}>
         <View style={[styles.fit, WEB_FIT]}>{children}</View>
       </View>
     )
   }
 
   return (
-    <View style={styles.stage} onLayout={handleLayout} testID="advent-stage">
+    <View style={[styles.stage, breakpointStyle(ADVENT_SCREEN_LAYOUT, 'stage', isWide)]} onLayout={handleLayout} testID="advent-stage">
       {/* До первого замера — прежняя ширина по области: окна доступны сразу, без пустого кадра. */}
       <View style={[styles.fit, { width: nativeWidth ?? '100%' }]}>{children}</View>
     </View>

@@ -1,14 +1,14 @@
 import { memo, useEffect, useState } from 'react'
 import { StyleSheet, Text } from 'react-native'
 
-import { readDevTodayOverride } from '@/constants/advent'
+import { ADVENT_MAIN_DOORS, readDevTodayOverride } from '@/constants/advent'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatRelativeTime } from '@/i18n/format'
 import { translate as i18nT } from '@/i18n'
 import type { AdventDoorView } from '@/hooks/useAdventCampaign'
 import { millisecondsUntilDoor } from '@/utils/advent/adventCalendar'
 import { subscribeAppResume } from '@/utils/appResume'
-import { formatDoorDate } from './AdventDoorTile'
+import { doorName, formatDoorDate } from './adventDoorVisuals'
 
 type Props = {
   nextDoor: AdventDoorView | null
@@ -16,6 +16,8 @@ type Props = {
   now: Date
   /** До гидратации на web — дата дверцы вместо относительного времени (детерминированный HTML). */
   hydrated: boolean
+  /** Открыто основных дверец: «все открыты» — только когда открыты все, иначе «все уже доступны». */
+  openedCount: number
 }
 
 const MINUTE = 60_000
@@ -39,7 +41,7 @@ export const formatUntil = (ms: number): string => {
   return formatRelativeTime(Math.max(1, Math.ceil(ms / MINUTE)), 'minute', { numeric: 'always' })
 }
 
-function AdventCountdown({ nextDoor, now, hydrated }: Props) {
+function AdventCountdown({ nextDoor, now, hydrated, openedCount }: Props) {
   const colors = useThemedColors()
   const [elapsed, setElapsed] = useState(() => (hydrated ? elapsedSince(now, Date.now()) : 0))
 
@@ -64,12 +66,14 @@ function AdventCountdown({ nextDoor, now, hydrated }: Props) {
 
   const text = nextDoor
     ? i18nT('adventStatic:countdown.next', {
-        value1: nextDoor.day,
+        value1: doorName(nextDoor),
         value2: hydrated
           ? formatUntil(millisecondsUntilDoor(nextDoor, new Date(now.getTime() + elapsed)))
           : formatDoorDate(nextDoor.date),
       })
-    : i18nT('adventStatic:countdown.allOpen')
+    : openedCount >= ADVENT_MAIN_DOORS
+      ? i18nT('adventStatic:countdown.allOpen')
+      : i18nT('adventStatic:countdown.allAvailable')
 
   return (
     <Text testID="advent-countdown" accessibilityLiveRegion="polite" style={[styles.text, { color: colors.textSecondary }]}>

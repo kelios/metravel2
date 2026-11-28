@@ -6,7 +6,7 @@ import type { AdventDoorView } from '@/hooks/useAdventCampaign'
 import { useAdventRegionStore } from '@/stores/adventRegionStore'
 
 import AdventFortuneTask from '@/components/advent/tasks/AdventFortuneTask'
-import AdventMatchTask from '@/components/advent/tasks/AdventMatchTask'
+import AdventMatchTask, { matchLeftShare } from '@/components/advent/tasks/AdventMatchTask'
 import AdventPickTask from '@/components/advent/tasks/AdventPickTask'
 import AdventSelfcheckTask from '@/components/advent/tasks/AdventSelfcheckTask'
 import { applyAdventOverlay } from '@/services/advent/applyOverlay'
@@ -196,6 +196,17 @@ describe('компоненты игр', () => {
     }
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('advent-match-celebration')).toBeTruthy()
+  })
+
+  // #3508: короткие слова слева, длинные фразы справа — колонки не делят ширину поровну.
+  it('пары: ширина колонок по длине текстов в пределах 35–65 %', async () => {
+    expect(matchLeftShare([{ left: 'аа', right: 'бб' }])).toBe(0.5)
+    expect(matchLeftShare([{ left: 'Каза', right: 'Ряженый в кожухе мехом наружу' }])).toBe(0.35)
+    expect(matchLeftShare([{ left: 'Двенадцать виноградин под бой курантов', right: 'Испания' }])).toBe(0.65)
+    expect(matchLeftShare([])).toBe(0.5)
+    const screen = await render(<AdventMatchTask game={{ kind: 'match', pairs: [{ left: 'Каза', right: 'Ряженый в кожухе мехом наружу' }] }} onComplete={jest.fn()} />)
+    expect(screen.getByTestId('advent-match-left-column').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ flexGrow: 0.35 })]))
+    expect(screen.getByText('Нажмите на карточку слева, затем на её пару справа.')).toBeTruthy()
   })
 
   it('рюкзак: лишняя вещь получает пояснение, верный набор — зачёт', async () => {

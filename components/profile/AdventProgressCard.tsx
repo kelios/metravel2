@@ -1,22 +1,41 @@
 import { memo, useCallback, useMemo } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useIsFocused, useRouter } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 
 import { ADVENT_MAIN_DOORS, ADVENT_ROUTE } from '@/constants/advent'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { useAdventServerSync } from '@/hooks/useAdventApi'
 import { useAdventCampaign } from '@/hooks/useAdventCampaign'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n/format'
 import { translate as i18nT } from '@/i18n'
 import { globalFocusStyles } from '@/styles/globalFocus'
+import { selectServerCreditedDays } from '@/utils/advent/adventCalendar'
 
-/** Карточка «Обзора» профиля: прогресс и серия адвента, возврат к дверце дня (#2866). Вне окна кампании не рендерится. */
+/**
+ * Карточка «Обзора» профиля: прогресс и серия адвента, возврат к дверце дня (#2866).
+ * Вне окна кампании не рендерится. Прогресс аккаунта — та же синхронизация, что на
+ * `/advent` (#3508): без неё новый браузер показывал «0 из 24», пока не откроешь календарь.
+ */
 function AdventProgressCard() {
   const router = useRouter()
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
-  const { isInWindow, openedCount, streak } = useAdventCampaign({ content: false })
+  const isFocused = useIsFocused()
+  const campaign = useAdventCampaign({ content: false })
+  const { isInWindow, openedCount } = campaign
+  const serverCreditedDays = useMemo(() => selectServerCreditedDays(campaign.campaign.doors), [campaign.campaign])
+  const sync = useAdventServerSync({
+    ownerKey: campaign.ownerKey,
+    localProgress: campaign.progress,
+    // Табы остаются смонтированными: без фокуса карточка не синхронизирует, иначе
+    // каждая открытая на `/advent` дверца уходила бы вторым `POST` отсюда.
+    enabled: campaign.hydrated && isInWindow && isFocused,
+    isFocused,
+    serverCreditedDays,
+  })
+  const streak = sync.serverStreak ?? campaign.streak
 
   const handlePress = useCallback(() => {
     router.push(ADVENT_ROUTE as never)

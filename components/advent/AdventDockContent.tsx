@@ -10,7 +10,7 @@ import { translate as i18nT } from '@/i18n'
 import AdventHeader from './AdventHeader'
 import AdventBonusDoors from './AdventBonusDoors'
 import AdventShareCard from './AdventShareCard'
-import { formatDoorDate } from './AdventDoorTile'
+import { doorName, formatDoorDate, todayDoorGiftTitle } from './adventDoorVisuals'
 
 type Props = {
   campaign: AdventCampaignView
@@ -35,10 +35,8 @@ function AdventDockContent({ campaign, streak, syncState, preview, disabled, onP
           <Text style={styles.todayDate}>{formatDoorDate(todayDoor.date)}</Text>
           <Text style={styles.todayTitle}>
             {i18nT('adventStatic:home.today', {
-              value1: todayDoor.day,
-              value2: todayDoor.secret && todayDoor.state !== 'opened' && todayDoor.state !== 'done'
-                ? i18nT('adventStatic:tile.secret')
-                : todayDoor.gift.title,
+              value1: doorName(todayDoor),
+              value2: todayDoorGiftTitle(todayDoor),
             })}
           </Text>
           <Button

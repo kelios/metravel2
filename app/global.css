@@ -390,6 +390,15 @@ select:focus-visible {
   box-shadow: 0 0 0 1000px var(--color-background) inset !important;
 }
 
+/* Advent «pairs» cards (#3508): a long word wraps with a hyphen by the page
+   language (html[lang]) instead of breaking between letters. react-native-web's
+   `overflow-wrap: break-word` stays as the last resort where the browser has no
+   hyphenation dictionary for the language — otherwise the word overflows the card. */
+[data-advent-match-text="true"] {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
 /* Ensure cards don't overflow */
 [data-testid*="travel"],
 [class*="card"],

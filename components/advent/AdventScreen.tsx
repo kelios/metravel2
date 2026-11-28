@@ -28,6 +28,7 @@ import AdventDockContent from './AdventDockContent'
 import AdventDoorSheet from './AdventDoorSheet'
 import AdventHouseFacade from './AdventHouseFacade'
 import AdventStage from './AdventStage'
+import AdventTodayBar from './AdventTodayBar'
 import { ADVENT_UNWRAP_MS } from './AdventWindowUnwrap'
 import { ADVENT_DOCK_MIN_WIDTH, ADVENT_DOCK_WIDTH, ADVENT_SCREEN_LAYOUT } from './adventScreenLayout'
 import { adventTaskCreditsOnOpen } from '@/utils/advent/adventGames'
@@ -184,7 +185,13 @@ export default function AdventScreen() {
         testID="advent-screen"
         {...breakpointLayoutProps(ADVENT_SCREEN_LAYOUT, 'body')}
       >
-        <AdventStage>
+        {/* Узкий экран: дверца дня перед домом; широкий — в колонке панели (до гидратации прячет critical CSS). */}
+        {isWide ? null : (
+          <View style={breakpointStyle(ADVENT_SCREEN_LAYOUT, 'todayBar', isWide)} {...breakpointLayoutProps(ADVENT_SCREEN_LAYOUT, 'todayBar')}>
+            <AdventTodayBar todayDoor={campaign.todayDoor} disabled={disabled} onPressDoor={pressDoor} />
+          </View>
+        )}
+        <AdventStage isWide={isWide}>
           <AdventHouseFacade
             doors={preview.doors}
             todayDay={campaign.todayDoor?.day}

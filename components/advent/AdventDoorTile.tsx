@@ -4,11 +4,9 @@ import Feather from '@expo/vector-icons/Feather'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
-import { formatDate } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import { isoDateToLocalMidnight } from '@/constants/advent'
 import type { AdventDoorView } from '@/hooks/useAdventCampaign'
-import { KIND_ICONS, STATE_ICONS, stateLabel } from './adventDoorVisuals'
+import { KIND_ICONS, STATE_ICONS, doorName, formatDoorDate, stateLabel } from './adventDoorVisuals'
 
 type Props = {
   door: AdventDoorView
@@ -16,9 +14,6 @@ type Props = {
   disabled?: boolean
   onPress: (door: AdventDoorView) => void
 }
-
-export const formatDoorDate = (iso: string): string =>
-  formatDate(isoDateToLocalMidnight(iso), { day: 'numeric', month: 'long' })
 
 /**
  * Бонусная дверца в док-панели — строкой на всю ширину: в узкой панели три
@@ -41,7 +36,9 @@ function AdventDoorTile({ door, disabled = false, onPress }: Props) {
     <Pressable
       testID={`advent-door-${door.day}`}
       accessibilityRole="button"
-      accessibilityLabel={t('adventStatic:tile.windowA11y', { value1: door.day, value2: formatDoorDate(door.date), value3: stateLabel(door.state) })}
+      accessibilityLabel={door.bonus
+        ? t('adventStatic:tile.a11y', { value1: doorName(door), value2: stateLabel(door.state) })
+        : t('adventStatic:tile.windowA11y', { value1: door.day, value2: formatDoorDate(door.date), value3: stateLabel(door.state) })}
       accessibilityState={{ disabled: locked || disabled }}
       disabled={locked || disabled}
       onPress={() => onPress(door)}

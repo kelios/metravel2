@@ -18,5 +18,13 @@ export const ADVENT_SCREEN_LAYOUT = defineBreakpointLayout({
     body: { narrow: { flexDirection: 'column' }, wide: { flexDirection: 'row' } },
     dock: { narrow: { display: 'none' }, wide: { display: 'flex' } },
     dockBar: { narrow: { display: 'flex' }, wide: { display: 'none' } },
+    /** Дверца дня перед домом на узком экране (#3508); на широком она в колонке панели. */
+    todayBar: { narrow: { display: 'flex' }, wide: { display: 'none' } },
+    /**
+     * Узкий экран: дом прижат к низу области (#3508). Плашка дня появляется после
+     * гидратации (дата клиента) и встаёт в свободную полосу над домом — дом не
+     * сдвигается. По центру он уезжал бы вниз на половину высоты плашки (CLS).
+     */
+    stage: { narrow: { justifyContent: 'flex-end' }, wide: { justifyContent: 'center' } },
   },
 })

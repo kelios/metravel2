@@ -115,6 +115,34 @@ describe('AdventScreen (#2861)', () => {
     expect(screen.queryByText('Открыто 0 из 24')).toBeNull()
   })
 
+  // #3508: бонусы называются датой, «все открыты» — только когда открыты все.
+  it('names the next bonus door by its date in the countdown', async () => {
+    const screen = await renderAt(new Date(2026, 11, 27, 12))
+    expect(screen.getByTestId('advent-countdown').props.children).toMatch(/^Бонусная дверца 31 декабря откроется/)
+  })
+
+  it('after the last door says every door is available while some stay unopened', async () => {
+    useAdventProgressStore.setState({ byOwner: { u7: { opened: { '1': '2026-12-01', '2': '2026-12-02' }, tasksDone: {} } } })
+    const screen = await renderAt(new Date(2027, 0, 8, 12))
+    expect(screen.getByTestId('advent-countdown').props.children).toBe('Все дверцы уже доступны — пропущенные можно открыть в любой момент')
+  })
+
+  it('on a phone puts today’s door before the house and opens it from there', async () => {
+    mockWidth = 390
+    const screen = await renderAt(new Date(2026, 11, 5, 12))
+    expect(screen.getByTestId('advent-today-bar')).toBeTruthy()
+    expect(screen.getByText(/^Дверца 5: /)).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('advent-today-bar-open'))
+    expect(screen.getByTestId('advent-door-sheet-5')).toBeTruthy()
+  })
+
+  it('has no today bar on a phone before launch and none on a wide screen', async () => {
+    mockWidth = 390
+    expect((await renderAt(new Date(2026, 10, 28, 12))).queryByTestId('advent-today-bar')).toBeNull()
+    mockWidth = 1280
+    expect((await renderAt(new Date(2026, 11, 5, 12))).queryByTestId('advent-today-bar')).toBeNull()
+  })
+
   it('renders 27 doors with 1–3 available on 03.12 and the rest locked', async () => {
     const screen = await renderAt(new Date(2026, 11, 3, 12))
     for (let day = 1; day <= 27; day += 1) expect(screen.getByTestId(`advent-door-${day}`)).toBeTruthy()
@@ -160,13 +188,14 @@ describe('AdventScreen (#2861)', () => {
     mockAuth = { isAuthenticated, userId: isAuthenticated ? '7' : null as unknown as string, authReady: true }
     const secret = getAdventCampaign().doors.find((door) => door.secret)!
     const screen = await renderAt(new Date(2027, 0, 7, 12))
-    expect(screen.getByText(`Дверца ${secret.day}: Секрет`)).toBeTruthy()
+    // #3508: бонус называется датой, а не внутренним номером.
+    expect(screen.getByText('Бонусная дверца 7 января: Секрет')).toBeTruthy()
     expect(screen.queryByText(secret.gift.title, { exact: false })).toBeNull()
 
     await fireEvent.press(screen.getByTestId('advent-today-open'))
     expect(screen.getByTestId(`advent-door-sheet-${secret.day}`)).toBeTruthy()
     expect(screen.getByText(secret.gift.title)).toBeTruthy()
-    expect(screen.getByText(`Дверца ${secret.day}: ${secret.gift.title}`)).toBeTruthy()
+    expect(screen.getByText(`Бонусная дверца 7 января: ${secret.gift.title}`)).toBeTruthy()
   })
 
   it('opens a door into the sheet, marks the task done and updates progress', async () => {

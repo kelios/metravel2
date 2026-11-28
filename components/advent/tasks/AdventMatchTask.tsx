@@ -7,6 +7,7 @@ import { translate as i18nT } from '@/i18n'
 import { ANIMATION_NATIVE_DRIVER, useReduceMotion } from '@/hooks/useReduceMotion'
 import type { AdventMatchGame } from '@/types/advent'
 import { adventMatchOrder } from '@/utils/advent/adventGames'
+import { webDataSetProps } from '@/utils/webProps'
 import AdventCelebration from '../AdventCelebration'
 import { useAdventPaper } from '../useAdventPaper'
 import { createAdventGameStyles } from './adventGameStyles'
@@ -20,6 +21,21 @@ type Props = {
 type Feedback = { kind: 'fact'; text: string } | { kind: 'miss' } | null
 
 /**
+ * Доля ширины левой колонки по длине текстов (#3508). Поровну делить нельзя:
+ * в «Словаре Каляд» слева «Каза», справа «Щедрый вечер на Берестейщине» — правая
+ * колонка рвала длинные слова посреди. Границы 35–65 % держат обе колонки читаемыми.
+ */
+export const matchLeftShare = (pairs: readonly { left: string; right: string }[]): number => {
+  const left = pairs.reduce((sum, pair) => sum + pair.left.length, 0)
+  const right = pairs.reduce((sum, pair) => sum + pair.right.length, 0)
+  if (left + right === 0) return 0.5
+  return Math.min(0.65, Math.max(0.35, left / (left + right)))
+}
+
+/** Перенос с дефисом по языку страницы вместо разрыва слова (web, правило в app/global.css). */
+const MATCH_TEXT_PROPS = webDataSetProps({ adventMatchText: 'true' })
+
+/**
  * Игра «пары» (#3487): тап по карточке слева, затем по паре справа. Верная пара
  * гаснет и показывает факт, промах мягко качает карточку. Все пары — зачёт.
  */
@@ -28,6 +44,7 @@ function AdventMatchTask({ game, xp, onComplete }: Props) {
   const styles = useMemo(() => createAdventGameStyles(paper), [paper])
   const reduceMotion = useReduceMotion()
   const order = useMemo(() => adventMatchOrder(game.pairs.length), [game.pairs.length])
+  const leftShare = useMemo(() => matchLeftShare(game.pairs), [game.pairs])
   const [active, setActive] = useState<number | null>(null)
   const [matched, setMatched] = useState<ReadonlySet<number>>(() => new Set())
   const [feedback, setFeedback] = useState<Feedback>(null)
@@ -73,7 +90,7 @@ function AdventMatchTask({ game, xp, onComplete }: Props) {
     <View style={styles.wrap} testID="advent-match">
       <Text style={styles.lead}>{i18nT('adventStatic:game.match.lead')}</Text>
       <View style={styles.columns}>
-        <View style={styles.column}>
+        <View style={[styles.column, { flexGrow: leftShare, flexBasis: 0 }]} testID="advent-match-left-column">
           {game.pairs.map((pair, index) => {
             const done = matched.has(index)
             const isActive = active === index
@@ -92,13 +109,13 @@ function AdventMatchTask({ game, xp, onComplete }: Props) {
                 style={[styles.card, styles.cardInColumn, isActive && styles.cardSelected, done && styles.cardDone]}
                 testID={`advent-match-left-${index}`}
               >
-                <Text style={styles.cardText}>{pair.left}</Text>
+                <Text style={styles.cardText} {...MATCH_TEXT_PROPS}>{pair.left}</Text>
                 {done ? <Feather name="check" size={16} color={paper.success} /> : null}
               </Pressable>
             )
           })}
         </View>
-        <View style={styles.column}>
+        <View style={[styles.column, { flexGrow: 1 - leftShare, flexBasis: 0 }]} testID="advent-match-right-column">
           {order.map((pairIndex) => {
             const pair = game.pairs[pairIndex]
             if (!pair) return null
@@ -115,7 +132,7 @@ function AdventMatchTask({ game, xp, onComplete }: Props) {
                   style={[styles.card, styles.cardInColumn, done && styles.cardDone, missed && { borderColor: paper.gold }]}
                   testID={`advent-match-right-${pairIndex}`}
                 >
-                  <Text style={styles.cardText}>{pair.right}</Text>
+                  <Text style={styles.cardText} {...MATCH_TEXT_PROPS}>{pair.right}</Text>
                   {done ? <Feather name="check" size={16} color={paper.success} /> : null}
                 </Pressable>
               </Animated.View>

@@ -56,7 +56,7 @@ function AdventHeader({ openedCount, doneCount, streak, nextDoor, now, hydrated,
           </View>
         </>
       )}
-      <AdventCountdown nextDoor={nextDoor} now={now} hydrated={hydrated} />
+      <AdventCountdown nextDoor={nextDoor} now={now} hydrated={hydrated} openedCount={openedCount} />
       {hydrated && syncState !== 'guest' ? (
         <View style={styles.stat} testID={`advent-sync-${syncState}`}>
           <Feather name={SYNC_VISUALS[syncState].icon} size={14} color={colors.textMuted} />

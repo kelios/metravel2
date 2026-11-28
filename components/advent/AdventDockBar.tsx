@@ -36,7 +36,7 @@ function AdventDockBar({ openedCount, nextDoor, now, hydrated, streak, renderCon
       <View style={styles.bar} testID="advent-dock-bar">
         <View style={styles.summary}>
           {isAdventPrelaunch(openedCount, nextDoor) ? (
-            <AdventCountdown nextDoor={nextDoor} now={now} hydrated={hydrated} />
+            <AdventCountdown nextDoor={nextDoor} now={now} hydrated={hydrated} openedCount={openedCount} />
           ) : (
             <>
               <Text style={styles.progress} numberOfLines={1}>

@@ -3,13 +3,15 @@
  * вне окна её нет (и на web не грузится её чанк), в окне — есть после монтирования.
  */
 import { render } from '@testing-library/react-native'
+import { QueryClientProvider } from '@tanstack/react-query'
 
 import { ProfileOverviewTab } from '@/components/screens/profile/ProfileOverviewTab'
 import { useAdventProgressStore } from '@/stores/adventProgressStore'
 import { i18n } from '@/i18n'
+import { createTestQueryClient } from '../helpers/testQueryClient'
 import { fakeToday } from './fakeToday'
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }), useIsFocused: () => true }))
 jest.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ isAuthenticated: true, userId: '7', authReady: true }),
 }))
@@ -28,14 +30,16 @@ jest.mock('@/components/screens/profile/ProfileSectionsHub', () => ({ ProfileSec
 
 const renderTab = () =>
   render(
-    <ProfileOverviewTab
-      userProp={{ name: 'Юля', email: 'u@example.com', hasDisplayName: true }}
-      profile={{} as never}
-      travelsCount={0}
-      userId="7"
-      onCreateRoute={jest.fn()}
-      onStartQuest={jest.fn()}
-    />,
+    <QueryClientProvider client={createTestQueryClient()}>
+      <ProfileOverviewTab
+        userProp={{ name: 'Юля', email: 'u@example.com', hasDisplayName: true }}
+        profile={{} as never}
+        travelsCount={0}
+        userId="7"
+        onCreateRoute={jest.fn()}
+        onStartQuest={jest.fn()}
+      />
+    </QueryClientProvider>,
   )
 
 describe('ProfileOverviewTab — карточка адвента по окну кампании (#2866)', () => {

@@ -60,13 +60,14 @@ describe('HomeAdventPromoSection visibility window (#2866)', () => {
   it('shows the secret door title on its own day and reads the owner progress', async () => {
     useAdventProgressStore.setState({ byOwner: { u7: { opened: { '1': '2026-12-01', '2': '2026-12-02' }, tasksDone: {} } } })
     const screen = await renderAt(new Date(2027, 0, 7, 12))
-    expect(screen.getByText('Дверца 27: Святочное гадание')).toBeTruthy()
+    // #3508: бонус называется датой, а не внутренним номером 27.
+    expect(screen.getByText('Бонусная дверца 7 января: Святочное гадание')).toBeTruthy()
     expect(screen.getByText('Открыто 2 из 24')).toBeTruthy()
   })
 
   it('hides the secret door title while it is still locked', async () => {
     const screen = await renderAt(new Date(2027, 0, 3, 12))
-    expect(screen.getByText('Дверца 27: Секрет')).toBeTruthy()
+    expect(screen.getByText('Бонусная дверца 7 января: Секрет')).toBeTruthy()
   })
 
   it('renders the mobile layout on a phone', async () => {
