@@ -81,12 +81,27 @@ systemctl enable --now metravel-f2b-nginx-logpath.timer
 sleep 2
 fail2ban-client status "$JAIL"
 
-echo "== 6. первичный бан: адреса с ≥3 запросами сканера в текущем логе"
+echo "== 6. первичный бан: адреса с ≥3 запросами сканера за всю историю лога nginx"
 # Список своих адресов — ровно тот, что действует в jail: `banip` ignoreip не
 # проверяет и забанил бы и своих.
 mapfile -t ignore < <(fail2ban-client get "$JAIL" ignoreip | sed -n 's/^[|`]- //p')
 (( ${#ignore[@]} > 0 )) || fail "не прочитан ignoreip jail'а — первичный бан пропущен"
-mapfile -t seed < <(fail2ban-regex -o ip "$logpath" "$ETC/filter.d/$JAIL.conf" \
+# Вся история, а не только текущий файл: json-file Docker ротирует лог
+# (-json.log.1…), и после ротации текущий файл держит лишь последние часы —
+# первая установка 28.11.2026 так увидела 39 тыс. строк из 350 тыс. `docker logs`
+# отдаёт все сохранённые файлы; строки заворачиваются в формат json-file.
+history=$(mktemp)
+trap 'rm -rf "$STAGE"; rm -f "$history"' EXIT
+# Тот же контейнер, что у jail'а: id берётся из его logpath (…/containers/<id>/<id>-json.log).
+container=$(basename "$(dirname "$logpath")")
+[[ -n "$container" ]] || fail "не определён контейнер nginx по logpath — первичный бан пропущен"
+docker logs "$container" 2>/dev/null | python3 -c '
+import json, sys
+for line in sys.stdin:
+    sys.stdout.write(json.dumps({"log": line, "stream": "stdout", "time": "1970-01-01T00:00:00Z"}, separators=(",", ":"), ensure_ascii=False) + "\n")
+' > "$history" || fail "docker logs $container не прочитан — первичный бан пропущен (jail уже установлен)"
+echo "строк в истории: $(wc -l < "$history")"
+mapfile -t seed < <(fail2ban-regex -o ip "$history" "$ETC/filter.d/$JAIL.conf" \
   | sort | uniq -c | awk '$1 >= 3 {print $2}' \
   | python3 -c '
 import ipaddress, sys
@@ -109,8 +124,31 @@ if (( ${#seed[@]} > 0 )); then
   fail2ban-client set "$JAIL" banip "${seed[@]}"
 fi
 
+# Самолечение: баны, попавшие в ignoreip позже (новая сеть в исключениях), снимаются.
+mapfile -t banned < <(fail2ban-client get "$JAIL" banip 2>/dev/null | tr ' ' '\n' | grep -v '^$' || true)
+mapfile -t unban < <(printf '%s\n' "${banned[@]}" | python3 -c '
+import ipaddress, sys
+nets = []
+for n in sys.argv[1:]:
+    try:
+        nets.append(ipaddress.ip_network(n, strict=False))
+    except ValueError:
+        pass
+for line in sys.stdin:
+    try:
+        a = ipaddress.ip_address(line.strip())
+    except ValueError:
+        continue
+    if any(a.version == n.version and a in n for n in nets):
+        print(a)
+' "${ignore[@]}")
+if (( ${#unban[@]} > 0 )); then
+  echo "снимаю баны с адресов из ignoreip: ${unban[*]}"
+  fail2ban-client set "$JAIL" unbanip "${unban[@]}"
+fi
+
 echo "== 7. итог"
 fail2ban-client status "$JAIL"
-nft list ruleset | grep -E 'f2b-nginx-scanner|addr-set-nginx-scanner' | head -6 || true
+nft list ruleset 2>/dev/null | grep -E 'addr6?-set-nginx-scanner' | head -8 || true
 systemctl list-timers metravel-f2b-nginx-logpath.timer --no-pager | head -3
 echo "DONE #3502"
