@@ -1,4 +1,7 @@
-const { runNodeCli } = require('./cli-test-utils')
+import path from 'node:path'
+
+import { runNodeCli } from './cli-test-utils'
+
 const { findViolationsInSource } = require('../../scripts/guard-link-role-href')
 
 const lines = (src: string) => findViolationsInSource('components/x/Demo.tsx', src).map((v: { line: number }) => v.line)
@@ -41,7 +44,7 @@ describe('guard-link-role-href', () => {
   })
 
   it('реальное дерево проходит с baseline', () => {
-    const result = runNodeCli(['scripts/guard-link-role-href.js'])
+    const result = runNodeCli([path.join(__dirname, '../../scripts/guard-link-role-href.js')])
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('guard-link-role-href: OK')
   })
