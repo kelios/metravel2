@@ -34,6 +34,17 @@ export const GROWTH_FUNNEL_EVENTS = {
   appDownloadClick: 'app_download_click',
   peerBadgePromptImpression: 'peer_badge_prompt_impression',
   peerBadgePromptClick: 'peer_badge_prompt_click',
+  relatedLinksImpression: 'related_links_impression',
+  relatedLinksClick: 'related_links_click',
+} as const;
+
+/**
+ * Блок смыслового подбора «Похожие статьи» (#3292, #3505). Имя клика `AiPick_Click`
+ * историческое — его читают отчёты с #3292, поэтому не переименовываем.
+ */
+export const AI_PICK_EVENTS = {
+  impression: 'AiPick_Impression',
+  click: 'AiPick_Click',
 } as const;
 
 export type GrowthContentType = 'route' | 'article';
@@ -486,4 +497,69 @@ export const trackArticleEditorAutosaveFailed = (params: ArticleEditorParams = {
 
 export const trackArticleEditorPreviewClicked = (params: ArticleEditorParams = {}) => {
   emitGrowthFunnelEvent(GROWTH_FUNNEL_EVENTS.articleEditorPreviewClick, articleBaseParams(params));
+};
+
+/**
+ * Блоки «что читать дальше» под статьёй (#3505): показ и клик, чтобы отличать
+ * «блок не видят» от «блок не интересен». Источник — статья (`travel_id`) или квест
+ * (`quest_id`); у ассистента источника нет. Клики уходят сразу (`sendAnalyticsEvent`),
+ * как у `AiPick_Click` до #3505: следом идёт переход.
+ */
+export type RelatedSourceType = 'travel' | 'quest';
+
+type RelatedSourceParams = {
+  sourceType?: RelatedSourceType;
+  sourceId?: unknown;
+};
+
+const relatedSourceParams = ({ sourceType, sourceId }: RelatedSourceParams) => {
+  if (sourceType === 'quest') return { quest_id: safeString(sourceId) };
+  if (sourceType === 'travel') return { travel_id: safeString(sourceId) };
+  return {};
+};
+
+type RelatedLinksImpressionParams = { travelId: unknown; items: number };
+type RelatedLinksClickParams = { travelId: unknown; position: number; targetPath: unknown };
+
+/** Список «Похожие маршруты» из графа ссылок статьи (`TravelSelectedLinks.web.tsx`). */
+export const trackRelatedLinksImpression = ({ travelId, items }: RelatedLinksImpressionParams) => {
+  emitGrowthFunnelEvent(GROWTH_FUNNEL_EVENTS.relatedLinksImpression, {
+    travel_id: safeString(travelId),
+    items: safeNumber(items),
+  });
+};
+
+export const trackRelatedLinksClicked = ({ travelId, position, targetPath }: RelatedLinksClickParams) => {
+  void sendAnalyticsEvent(GROWTH_FUNNEL_EVENTS.relatedLinksClick, compactParams({
+    travel_id: safeString(travelId),
+    position: safeNumber(position),
+    target_path: safePath(targetPath),
+  }));
+};
+
+type AiPickImpressionParams = RelatedSourceParams & { block: string; items: number };
+type AiPickClickParams = RelatedSourceParams & {
+  block: string;
+  targetType: unknown;
+  targetId: unknown;
+  position?: number;
+};
+
+export const trackAiPickImpression = ({ block, items, ...source }: AiPickImpressionParams) => {
+  queueAnalyticsEvent(AI_PICK_EVENTS.impression, compactParams({
+    block: safeString(block),
+    items: safeNumber(items),
+    ...relatedSourceParams(source),
+  }));
+};
+
+/** Параметры `block`/`type`/`id` — прежний контракт `AiPick_Click`; источник и позиция добавлены в #3505. */
+export const trackAiPickClicked = ({ block, targetType, targetId, position, ...source }: AiPickClickParams) => {
+  void sendAnalyticsEvent(AI_PICK_EVENTS.click, compactParams({
+    block: safeString(block),
+    type: safeString(targetType),
+    id: safeNumber(targetId) ?? safeString(targetId),
+    position: safeNumber(position),
+    ...relatedSourceParams(source),
+  }));
 };

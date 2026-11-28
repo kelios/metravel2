@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react'
+import React, { useCallback, useMemo } from 'react'
 import { Link, type Href } from 'expo-router'
 import type { Travel } from '@/types/types'
 import type { TravelLinkGraph } from '@/utils/travelLinkGraph'
 import { adaptMeta } from '@/utils/questAdapters'
 import { translate as i18nT } from '@/i18n'
+import { useTrackedImpression } from '@/hooks/useTrackedImpression'
+import { trackRelatedLinksClicked, trackRelatedLinksImpression } from '@/utils/growthFunnelAnalytics'
 import { QuestForCityMatches } from './QuestForCityMatches'
 import { QUEST_TILE_MEDIA_SIZE, QUEST_TILE_MEDIA_SIZE_COMPACT } from '@/components/quests/questCoverTileGeometry'
 
@@ -18,13 +20,20 @@ export default function TravelSelectedLinks({ travel, styles, graph }: { travel:
     quest: adaptMeta(match.quest), distanceKm: match.distance_km ?? Number.POSITIVE_INFINITY,
   })), [graph.quests])
   const heading = i18nT('travel:components.listTravel.parts.ListTravelTopContent.pohozhie_marshruty_f6f509b4')
+  const relatedCount = graph.related.length
+  // #3505: показ и клик списка — без них нельзя отличить «блок не видят» от «не интересен».
+  const impression = useTrackedImpression(
+    `related_links:${String(travel.id)}`,
+    useCallback(() => trackRelatedLinksImpression({ travelId: travel.id, items: relatedCount }), [relatedCount, travel.id]),
+  )
   return <>
     <style>{RESPONSIVE_CARDS_CSS}</style>
     <QuestForCityMatches travel={travel} styles={styles} matches={matches} responsiveWeb />
-    {graph.related.length ? <nav aria-label={heading} data-travel-related-links style={{ margin: '24px 0', color: 'var(--color-text)' }}>
+    {graph.related.length ? <nav ref={impression.ref} aria-label={heading} data-travel-related-links style={{ margin: '24px 0', color: 'var(--color-text)' }}>
       <h2 style={{ fontSize: 22, lineHeight: 1.3 }}>{heading}</h2>
       <ul style={{ paddingInlineStart: 22, lineHeight: 1.65 }}>
-        {graph.related.map((link) => <li key={link.path}><Link href={link.path as Href} style={{ color: 'var(--color-primary)' }}>{link.name}</Link></li>)}
+        {graph.related.map((link, index) => <li key={link.path}><Link href={link.path as Href} style={{ color: 'var(--color-primary)' }}
+          onPress={() => trackRelatedLinksClicked({ travelId: travel.id, position: index + 1, targetPath: link.path })}>{link.name}</Link></li>)}
       </ul>
     </nav> : null}
   </>

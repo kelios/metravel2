@@ -39,6 +39,23 @@ jest.mock('@/components/ui/UnifiedTravelCard', () => ({
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 
+// #3505: the real hook observes only on web; here we keep the last armed node and callback.
+const mockImpression: { key?: string; node?: unknown; fire?: () => void } = {}
+jest.mock('@/hooks/useTrackedImpression', () => ({
+  useTrackedImpression: (key: string, onImpression: () => void) => {
+    mockImpression.key = key
+    mockImpression.fire = onImpression
+    return { ref: (node: unknown) => { mockImpression.node = node }, onLayout: () => {} }
+  },
+}))
+
+const mockQueueAnalyticsEvent = jest.fn()
+const mockSendAnalyticsEvent = jest.fn()
+jest.mock('@/utils/analytics', () => ({
+  queueAnalyticsEvent: (...args: unknown[]) => mockQueueAnalyticsEvent(...args),
+  sendAnalyticsEvent: (...args: unknown[]) => mockSendAnalyticsEvent(...args),
+}))
+
 const item = (id: number, title: string): AiPickItem => ({
   type: 'travel',
   source_id: id,
@@ -72,6 +89,12 @@ describe('AiSimilarSection (#2459)', () => {
     process.env.EXPO_PUBLIC_AI_SIMILAR_SOURCE = ''
     mockFetchAiSimilar.mockReset()
     mockFirstFrame = null
+    mockQueueAnalyticsEvent.mockClear()
+    mockSendAnalyticsEvent.mockClear()
+    mockUnifiedTravelCard.mockClear()
+    delete mockImpression.key
+    delete mockImpression.node
+    delete mockImpression.fire
   })
   afterAll(() => {
     process.env.EXPO_PUBLIC_AI_PICKS = env
@@ -104,6 +127,33 @@ describe('AiSimilarSection (#2459)', () => {
     expect(getAllByText('Kraków, Польша')).toHaveLength(2)
     expect(mockFetchAiSimilar).toHaveBeenCalledTimes(1)
     expect(mockFetchAiSimilar.mock.calls[0][0]).toMatchObject({ type: 'travel', id: 816, limit: 6, resultType: 'travel' })
+  })
+
+  // #3505: the block's impression is armed only for real cards, never for the skeleton,
+  // and a card click carries the source article and the position in the block.
+  it('measures the block impression for loaded cards and the card click with source and position', async () => {
+    let resolve: (value: AiPickItem[]) => void = () => {}
+    mockFetchAiSimilar.mockReturnValue(new Promise<AiPickItem[]>((r) => { resolve = r }))
+    const { getByTestId } = await renderSection()
+
+    expect(getByTestId('ai-similar-skeleton')).toBeTruthy()
+    expect(mockImpression.node).toBeNull()
+
+    resolve([item(1, 'Пескова Скала'), item(2, 'Ойцув')])
+    await waitFor(() => expect(getByTestId('ai-similar-grid')).toBeTruthy())
+    expect(mockImpression.node).toBeTruthy()
+    expect(mockImpression.key).toBe('similar_travel:816')
+
+    mockImpression.fire?.()
+    expect(mockQueueAnalyticsEvent).toHaveBeenCalledWith('AiPick_Impression', {
+      block: 'similar_travel', items: 2, travel_id: '816',
+    })
+
+    const second = mockUnifiedTravelCard.mock.calls.map(([props]) => props).filter((props) => props.title === 'Ойцув').pop()
+    second.onPress()
+    expect(mockSendAnalyticsEvent).toHaveBeenCalledWith('AiPick_Click', {
+      block: 'similar_travel', type: 'travel', id: 2, position: 2, travel_id: '816',
+    })
   })
 
   // #3430: the travel block mounts in the deferred sidebar after hydration. Its

@@ -1,10 +1,12 @@
-import React, { useMemo } from 'react'
+import React, { useCallback, useMemo } from 'react'
 import { Platform, View } from 'react-native'
 
 import type { AiPickType } from '@/api/aiPicks'
 import { useAiSimilar } from '@/hooks/useAiPicks'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
+import { useTrackedImpression } from '@/hooks/useTrackedImpression'
+import { trackAiPickImpression } from '@/utils/growthFunnelAnalytics'
 import { isAiSimilarEnabled } from '@/utils/aiPicksConfig'
 
 import { AiPickCard } from './AiPickCard'
@@ -75,6 +77,29 @@ function AiSimilarSectionContent({
   const visibleLimit = aiSimilarVisibleLimit(limit, isNarrowLayout)
   const items = (query.data ?? []).slice(0, visibleLimit)
   const isLoading = query.isFetching && !query.data
+  const block = `similar_${type}`
+  const shownCount = isLoading ? 0 : items.length
+
+  // #3505: показ блока — один раз на источник, только когда пришли карточки (не каркас).
+  // На native хук без onLayout ничего не шлёт: аналитика там выключена.
+  const impression = useTrackedImpression(
+    `${block}:${String(id ?? '')}`,
+    useCallback(
+      () => trackAiPickImpression({ block, items: shownCount, sourceType: type, sourceId: id }),
+      [block, id, shownCount, type],
+    ),
+  )
+  const impressionRef = impression.ref
+  // Зависимость — факт наличия карточек, а не их число: 6 → 3 после гидратации
+  // не переподключает ни якорь (#3395), ни наблюдатель.
+  const hasCards = shownCount > 0
+  const setSectionRef = useCallback(
+    (node: React.ComponentRef<typeof View> | null) => {
+      assignRef(anchorRef, node)
+      impressionRef(hasCards ? node : null)
+    },
+    [anchorRef, impressionRef, hasCards],
+  )
 
   if (!isLoading && items.length === 0) return null
 
@@ -82,7 +107,7 @@ function AiSimilarSectionContent({
 
   return (
     <View
-      ref={anchorRef}
+      ref={setSectionRef}
       style={styles.section}
       testID={testID}
       collapsable={false}
@@ -97,14 +122,26 @@ function AiSimilarSectionContent({
                 <AiPickCardSkeleton />
               </View>
             ))
-          : items.map((item) => (
+          : items.map((item, index) => (
               <View key={`${item.type}-${item.source_id}`} style={styles.cardWrapper}>
-                <AiPickCard item={item} slotWidth={CARD_SLOT_WIDTH} analyticsBlock={`similar_${type}`} layoutClientOnly={clientOnly} />
+                <AiPickCard
+                  item={item}
+                  slotWidth={CARD_SLOT_WIDTH}
+                  analyticsBlock={block}
+                  analyticsSource={{ sourceType: type, sourceId: id }}
+                  analyticsPosition={index + 1}
+                  layoutClientOnly={clientOnly}
+                />
               </View>
             ))}
       </AiSimilarFrame>
     </View>
   )
+}
+
+function assignRef<T>(ref: React.Ref<T> | undefined, node: T | null) {
+  if (typeof ref === 'function') ref(node)
+  else if (ref) (ref as React.MutableRefObject<T | null>).current = node
 }
 
 export default React.memo(AiSimilarSection)

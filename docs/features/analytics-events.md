@@ -164,9 +164,13 @@
 
 | Событие | Где | Параметры | Смысл |
 |---|---|---|---|
-| `AiPick_Click` | `components/aiPicks/AiPickCard.tsx` (проп `analyticsBlock`; задаёт `AiSimilarSection`) | `block` (`similar_travel` — «Похожие статьи» на странице статьи, `similar_quest` — «Статьи по городу» на странице квеста), `type` (`travel`), `id` статьи-соседа | клик по карточке блока, до перехода на статью; показов блока событие не считает — доля переходов меряется к просмотрам страницы |
+| `AiPick_Impression` | `components/aiPicks/AiSimilarSection.tsx` (`useTrackedImpression`, #3505) | `block`, `items` (сколько карточек показано), `travel_id` или `quest_id` источника | ≥50 % блока с карточками (не каркасом) во вьюпорте; один раз на источник; только web |
+| `AiPick_Click` | `components/aiPicks/AiPickCard.tsx` (проп `analyticsBlock`; задаёт `AiSimilarSection`) | `block` (`similar_travel` — «Похожие статьи» на странице статьи, `similar_quest` — «Статьи по городу» на странице квеста), `type` (`travel`), `id` статьи-соседа; с #3505 — `position` (с 1) и `travel_id`/`quest_id` источника | клик по карточке блока, до перехода на статью |
+| `related_links_impression` | `components/travel/details/sections/TravelSelectedLinks.web.tsx` (#3505) | `travel_id`, `items` | ≥50 % списка «Похожие маршруты» графа ссылок во вьюпорте; один раз на статью |
+| `related_links_click` | там же | `travel_id`, `position` (с 1), `target_path` | клик по ссылке списка, до перехода |
 
-Чтобы отчёт делился по блокам, параметр `block` регистрируется пользовательским
+Показ и клик у каждого блока — отдельные имена событий (#3505): так блоки
+различимы в отчёте по имени, даже без измерения `block`. Чтобы отчёт делился по блокам, параметр `block` регистрируется пользовательским
 измерением GA4 в день выката: регистрация задним числом не действует. Карточки в
 панели подбора на `/search` и в «Рядом с маршрутом» события не шлют (`analyticsBlock`
 не задан).

@@ -60,7 +60,8 @@
   `.env.<env>` или в окружении выката. Проверка на живой сборке: в чанке с `getAiSimilarSource`
   стоит `'static'===String('static')`, а не `String('')`.
 - Клик по карточке блока уходит событием аналитики `AiPick_Click {block: similar_travel |
-  similar_quest, type, id}`.
+  similar_quest, type, id, position, travel_id | quest_id}`, показ блока с карточками —
+  `AiPick_Impression {block, items, travel_id | quest_id}` (#3505, только web).
 
 ## Ключевые компоненты
 

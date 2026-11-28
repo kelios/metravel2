@@ -1,6 +1,8 @@
 import { queueAnalyticsEvent, sendAnalyticsEvent } from '@/utils/analytics';
 import {
   GROWTH_FUNNEL_EVENTS,
+  trackAiPickClicked,
+  trackAiPickImpression,
   trackAppDownloadClicked,
   trackAuthGateSucceeded,
   trackAuthGateViewed,
@@ -15,6 +17,8 @@ import {
   trackContextualNextStepClicked,
   trackQuestCardClicked,
   trackRegisterCtaImpression,
+  trackRelatedLinksClicked,
+  trackRelatedLinksImpression,
   trackRegisterCtaClicked,
   trackRegistrationFailed,
   trackRegistrationSucceeded,
@@ -426,6 +430,22 @@ describe('growthFunnelAnalytics', () => {
       ['login_success', { method: 'email', intent: '' }],
       ['AuthSuccess', { source: 'share-trip', intent: 'share-trip', flow: 'registration', method: 'apple' }],
       ['AuthViewed', { source: 'share-trip', intent: 'share-trip' }],
+    ]);
+  });
+
+  it('measures the article "read next" blocks: impression queued, click sent at once (#3505)', () => {
+    trackRelatedLinksImpression({ travelId: 816, items: 3 });
+    trackRelatedLinksClicked({ travelId: 816, position: 2, targetPath: '/travels/torun?x=1#a' });
+    trackAiPickImpression({ block: 'similar_quest', items: 4, sourceType: 'quest', sourceId: 'q-7' });
+    trackAiPickClicked({ block: 'assistant', targetType: 'travel', targetId: 12 });
+
+    expect(mockedQueueAnalyticsEvent.mock.calls).toEqual([
+      ['related_links_impression', { travel_id: '816', items: 3 }],
+      ['AiPick_Impression', { block: 'similar_quest', items: 4, quest_id: 'q-7' }],
+    ]);
+    expect(mockedSendAnalyticsEvent.mock.calls).toEqual([
+      ['related_links_click', { travel_id: '816', position: 2, target_path: '/travels/torun' }],
+      ['AiPick_Click', { block: 'assistant', type: 'travel', id: 12 }],
     ]);
   });
 });

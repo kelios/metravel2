@@ -7,7 +7,7 @@ import UnifiedTravelCard from '@/components/ui/UnifiedTravelCard'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import type { AiPickItem } from '@/api/aiPicks'
 import { translate as i18nT } from '@/i18n'
-import { sendAnalyticsEvent } from '@/utils/analytics'
+import { trackAiPickClicked, type RelatedSourceType } from '@/utils/growthFunnelAnalytics'
 
 import { AI_PICK_CARD_SNIPPET_HEIGHT } from './AiSimilarSkeleton'
 
@@ -35,6 +35,10 @@ type Props = {
   actionSlot?: React.ReactNode
   /** Блок, в котором стоит карточка (#3292): с ним клик уходит событием `AiPick_Click` — доля переходов из блока. */
   analyticsBlock?: string
+  /** Источник блока и место карточки в нём (#3505): уходят с `AiPick_Click`. */
+  analyticsSource?: { sourceType: RelatedSourceType; sourceId: number | null | undefined }
+  /** Позиция карточки в блоке, с 1. */
+  analyticsPosition?: number
   /** Компактный вид (#3295): обложка ниже — карточка стоит под ответом ассистента, а не в ленте. */
   compact?: boolean
   /** Отметка в углу обложки (#3295: «Из ответа» у карточки, которую ассистент назвал в тексте). */
@@ -44,7 +48,7 @@ type Props = {
   testID?: string
 }
 
-export function AiPickCard({ item, showSnippet = false, slotWidth, actionSlot, analyticsBlock, compact = false, markerLabel, layoutClientOnly, testID }: Props) {
+export function AiPickCard({ item, showSnippet = false, slotWidth, actionSlot, analyticsBlock, analyticsSource, analyticsPosition, compact = false, markerLabel, layoutClientOnly, testID }: Props) {
   const router = useRouter()
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
@@ -57,7 +61,15 @@ export function AiPickCard({ item, showSnippet = false, slotWidth, actionSlot, a
         imageUrl={item.cover}
         metaText={aiPickMetaText(item)}
         onPress={() => {
-          if (analyticsBlock) void sendAnalyticsEvent('AiPick_Click', { block: analyticsBlock, type: item.type, id: item.source_id })
+          if (analyticsBlock) {
+            trackAiPickClicked({
+              block: analyticsBlock,
+              targetType: item.type,
+              targetId: item.source_id,
+              position: analyticsPosition,
+              ...analyticsSource,
+            })
+          }
           router.push(item.path as never)
         }}
         webHref={item.path || undefined}
