@@ -188,13 +188,15 @@ npm run stats:summary -- --store-reports-dir .codex-temp/store-reports --json
 ### Роли по расписанию, которые кормят дайджест
 
 Роли только читают и готовят предложения (аудит роста 09.11.2026, §6). Правки
-сайта, статей и борда — после «да» владельца на пункт дайджеста; карточку по
-находке заводит `problem-memory` → `ticket-board`.
+сайта и борда — после «да» владельца на пункт дайджеста; карточку по находке
+заводит `problem-memory` → `ticket-board`. Исключение — изменившиеся факты в
+статьях автора 1: их актуализирует `travel-writer` по списку детектора без
+отдельного «да» (правило владельца 19.10.2026), рассказ о нас не меняется.
 
 | Роль | Ритм | Отчёт | В дайджест |
 | --- | --- | --- | --- |
 | [`site-watcher`](../.claude/agents/site-watcher.md) (#3249) | понедельник; быстрый прогон после каждого выката | `.codex-temp/site-watch/*-weekly.md`, `*-post-deploy.md` | находки, повторившиеся в чистом контексте; Δ Lighthouse |
-| [`stale-facts-detector`](../.claude/agents/stale-facts-detector.md) (#3252) | 2-е число; сезон — за 60 дней | `.codex-temp/stale-facts/YYYY-MM.md` | устаревшие факты с источником — «да / нет / позже» |
+| [`stale-facts-detector`](../.claude/agents/stale-facts-detector.md) (#3252) | 2-е число; сезон — за 60 дней | `.codex-temp/stale-facts/YYYY-MM.md` | применённые правки фактов; «да / нет / позже» — только где задет рассказ о нас |
 | [`topic-scout`](../.claude/agents/topic-scout.md) (#3253) | 1-е и 15-е число | `.codex-temp/topic-scout/YYYY-MM-DD.md` | 5 тем со спросом и своими материалами |
 | [`competitor-watcher`](../.claude/agents/competitor-watcher.md) (#3254) | 5-е число | `.codex-temp/competitor-watch/YYYY-MM.md` | 3 строки: изменения у 7 проектов, кого цитирует AI-поиск |
 
