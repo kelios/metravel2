@@ -105,6 +105,7 @@
     "stats:ga4:json": "node scripts/fetch-ga4-stats.js --json",
     "stats:summary": "node scripts/summarize-metrics.js",
     "seo:audit": "node scripts/seo-audit.js --user-id 1",
+    "seo:ctr": "node scripts/seo-ctr-report.js",
     "seo:edit": "node scripts/seo-edit.js",
     "seo:404": "node scripts/report-travel-404.js",
     "guard:chunk-closure": "node scripts/guard-chunk-closure.js",
