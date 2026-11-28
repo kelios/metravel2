@@ -15,6 +15,11 @@
 //   node scripts/instagram-insights.js [--since YYYY-MM-DD --until YYYY-MM-DD]
 //       statistics for the window (default: previous Monday–Sunday), Markdown summary
 //       to stdout, raw data to .cache/instagram/insights-<since>_<until>.json.
+//       The summary carries the growth metrics of the 30.11–27.12 experiment
+//       (saves/shares per reach, follows and profile visits per post, Reels average watch
+//       time, non-follower views, net follower change) against the EXPERIMENT targets.
+//       Net change comes from follows_and_unfollows; when Meta refuses it, from the
+//       followers_count of the saved snapshot closest to the window start («по снимкам»).
 //
 // Required token permissions: instagram_basic, instagram_manage_insights,
 // pages_show_list, pages_read_engagement. A metric Meta refuses is recorded under
@@ -38,6 +43,24 @@ const OUT_DIR = path.join(process.cwd(), '.cache', 'instagram')
 const DAY_MS = 86400000
 const ACCOUNT_METRICS = ['views', 'reach', 'accounts_engaged', 'total_interactions', 'profile_views', 'website_clicks']
 const MEDIA_METRICS = ['views', 'reach', 'saved', 'shares', 'likes', 'comments', 'total_interactions']
+// Asked one by one: Meta refuses a whole request when one metric does not fit the media type.
+const MEDIA_EXTRA_METRICS = ['follows', 'profile_visits']
+const REEL_EXTRA_METRICS = ['ig_reels_avg_watch_time']
+
+// Growth experiment 30.11–27.12, owner decision 28.11.2026
+// (.codex-temp/instagram/audit-2026-11/REPORT.md, section 4). Weekly targets.
+const EXPERIMENT = {
+  title: 'Эксперимент 30.11–27.12',
+  targets: [
+    { key: 'nonFollowerViews', label: 'Просмотры неподписчиков в неделю', target: 3000, unit: 'count', weekly: true },
+    { key: 'nonFollowerShare', label: 'Доля неподписчиков', target: 30, unit: 'pct' },
+    { key: 'netFollowers', label: 'Чистый прирост за неделю', target: 30, unit: 'signed', weekly: true },
+    { key: 'reelReachMedian', label: 'Медиана охвата Reel', target: 1500, unit: 'count' },
+    { key: 'carouselSaveRateMedian', label: 'Медиана сохр/охват карусели', target: 1.5, unit: 'pct' },
+    { key: 'bestShareRate', label: 'Пересылки/охват лучшего поста', target: 1, unit: 'pct' },
+    { key: 'storyShare', label: 'Доля историй', target: 10, unit: 'pct' },
+  ],
+}
 
 function isoDate(d) {
   return d.toISOString().slice(0, 10)
@@ -59,6 +82,109 @@ function median(values) {
   if (!v.length) return null
   const mid = Math.floor(v.length / 2)
   return v.length % 2 ? v[mid] : Math.round((v[mid - 1] + v[mid]) / 2)
+}
+
+/** Median without rounding — for ratios. */
+function medianRaw(values) {
+  const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b)
+  if (!v.length) return null
+  const mid = Math.floor(v.length / 2)
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2
+}
+
+/** part / reach in percent; null when either is missing or reach is 0. */
+function ratePct(part, reach) {
+  if (!Number.isFinite(part) || !Number.isFinite(reach) || reach <= 0) return null
+  return (100 * part) / reach
+}
+
+function windowDays(window) {
+  return Math.round((Date.parse(`${window.until}T00:00:00Z`) - Date.parse(`${window.since}T00:00:00Z`)) / DAY_MS) + 1
+}
+
+/** follows_and_unfollows by follow_type: FOLLOWER = followed, NON_FOLLOWER = unfollowed. */
+function netFromFollowsAndUnfollows(values) {
+  if (!values) return null
+  const follows = values.FOLLOWER
+  const unfollows = values.NON_FOLLOWER
+  if (!Number.isFinite(follows) && !Number.isFinite(unfollows)) return null
+  const f = Number.isFinite(follows) ? follows : 0
+  const u = Number.isFinite(unfollows) ? unfollows : 0
+  return { source: 'follows_and_unfollows', follows: f, unfollows: u, net: f - u }
+}
+
+/**
+ * Net follower change from saved snapshots: the snapshot fetched closest to the window start
+ * (and not after the window end) against the current followers_count.
+ */
+function snapshotGrowth(snapshots, window, current) {
+  if (!Number.isFinite(current?.followers_count) || !current.fetched_at) return null
+  const start = Date.parse(`${window.since}T00:00:00Z`)
+  const end = Date.parse(`${window.until}T00:00:00Z`) + DAY_MS
+  const fetchedNow = Date.parse(current.fetched_at)
+  const candidates = (snapshots || []).filter((s) => {
+    const t = Date.parse(s?.fetched_at)
+    return Number.isFinite(t) && Number.isFinite(s?.profile?.followers_count) && t < end && t < fetchedNow
+  })
+  if (!candidates.length) return null
+  const base = candidates.reduce((best, s) =>
+    Math.abs(Date.parse(s.fetched_at) - start) < Math.abs(Date.parse(best.fetched_at) - start) ? s : best
+  )
+  const spanDays = Math.max(1, Math.round((fetchedNow - Date.parse(base.fetched_at)) / DAY_MS))
+  return {
+    source: 'snapshots',
+    from: base.fetched_at.slice(0, 10),
+    to: current.fetched_at.slice(0, 10),
+    from_followers: base.profile.followers_count,
+    to_followers: current.followers_count,
+    net: current.followers_count - base.profile.followers_count,
+    span_days: spanDays,
+  }
+}
+
+function loadSnapshots(dir) {
+  let files = []
+  try {
+    files = fs.readdirSync(dir).filter((f) => /^insights-.*\.json$/.test(f))
+  } catch {
+    return []
+  }
+  const out = []
+  for (const f of files) {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
+      out.push({ fetched_at: j.fetched_at, profile: { followers_count: j.profile?.followers_count } })
+    } catch {
+      // a broken snapshot is skipped, not guessed
+    }
+  }
+  return out
+}
+
+/** Values for the experiment block; null = Meta did not give the inputs. */
+function experimentValues({ window, account, breakdowns, media, growth }) {
+  const days = windowDays(window)
+  const perWeek = (v) => (v == null ? null : (v * 7) / days)
+  // An empty breakdown (Meta answered without results) is «нет данных», not 0 % of the views.
+  const filled = (shares) => (shares && Object.keys(shares).length ? shares : null)
+  const followType = filled(breakdowns?.follow_type)
+  const productType = filled(breakdowns?.media_product_type)
+  const nonShare = followType ? followType.NON_FOLLOWER ?? followType.NON_FOLLOWERS ?? 0 : null
+  const nonViews = Number.isFinite(account?.views) && nonShare != null ? Math.round((account.views * nonShare) / 100) : null
+  const reels = media.filter((m) => m.media_product_type === 'REELS')
+  const carousels = media.filter((m) => m.media_type === 'CAROUSEL_ALBUM')
+  const shareRates = media.map((m) => ratePct(m.shares, m.reach)).filter((x) => x != null)
+  const growthWeekly = growth ? (growth.net * 7) / (growth.source === 'snapshots' ? growth.span_days : days) : null
+  return {
+    days,
+    nonFollowerViews: { value: nonViews, weekly: perWeek(nonViews) },
+    nonFollowerShare: { value: nonShare },
+    netFollowers: { value: growth ? growth.net : null, weekly: growthWeekly },
+    reelReachMedian: { value: medianRaw(reels.map((m) => m.reach)) },
+    carouselSaveRateMedian: { value: medianRaw(carousels.map((m) => ratePct(m.saved, m.reach))) },
+    bestShareRate: { value: shareRates.length ? Math.max(...shareRates) : null },
+    storyShare: { value: productType ? productType.STORY ?? 0 : null },
+  }
 }
 
 /** Leader = views at least 2× the median of the week's reels; outsider = fewest views. */
@@ -186,6 +312,14 @@ function breakdownShares(entry) {
   return out
 }
 
+function breakdownValues(entry) {
+  const results = entry?.total_value?.breakdowns?.[0]?.results
+  if (!results) return null
+  const out = {}
+  for (const r of results) out[(r.dimension_values || []).join('/')] = r.value
+  return out
+}
+
 function toWarsawHours(day) {
   if (!day) return null
   const dayStart = Date.parse(day.end_time) - DAY_MS
@@ -226,6 +360,17 @@ async function collect(window) {
     )
     breakdowns[breakdown] = j ? breakdownShares(j.data?.[0]) : null
   }
+  const fu = await tryGet(
+    errors,
+    'account.follows_and_unfollows',
+    graphUrl(
+      `${igId}/insights`,
+      { metric: 'follows_and_unfollows', metric_type: 'total_value', period: 'day', breakdown: 'follow_type', since, until },
+      token
+    )
+  )
+  account.follows_and_unfollows = fu ? breakdownValues(fu.data?.[0]) : null
+  if (fu && !account.follows_and_unfollows) errors['account.follows_and_unfollows'] = 'ответ без разбивки follow_type'
   const audience = {}
   for (const breakdown of ['country', 'city']) {
     const j = await tryGet(
@@ -280,18 +425,79 @@ async function collect(window) {
     for (const entry of j?.data || []) m[entry.name] = entry.values?.[0]?.value ?? totalValue(entry)
     if (m.likes == null) m.likes = m.like_count
     if (m.comments == null) m.comments = m.comments_count
+    const extras = [...MEDIA_EXTRA_METRICS, ...(m.media_product_type === 'REELS' ? REEL_EXTRA_METRICS : [])]
+    for (const metric of extras) {
+      const e = await tryGet(
+        errors,
+        `media.${metric} (${m.media_product_type})`,
+        graphUrl(`${m.id}/insights`, { metric }, token)
+      )
+      const entry = e?.data?.find((d) => d.name === metric)
+      m[metric] = entry ? entry.values?.[0]?.value ?? totalValue(entry) ?? null : null
+    }
   }
-  return { window, fetched_at: new Date().toISOString(), profile, account, breakdowns, audience, media, errors }
+  const fetchedAt = new Date().toISOString()
+  const growth =
+    netFromFollowsAndUnfollows(account.follows_and_unfollows) ||
+    snapshotGrowth(loadSnapshots(OUT_DIR), window, { followers_count: profile.followers_count, fetched_at: fetchedAt })
+  return { window, fetched_at: fetchedAt, profile, account, breakdowns, growth, audience, media, errors }
 }
 
 const fmt = (v) => (v == null ? 'нет данных' : typeof v === 'number' ? v.toLocaleString('ru-RU') : String(v))
+const fmtNum = (v, digits = 0) =>
+  v == null ? 'нет данных' : v.toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: 0 })
+const fmtPct = (v) => (v == null ? 'нет данных' : `${fmtNum(v, v < 1 ? 2 : 1)} %`)
+const fmtSigned = (v) => (v == null ? 'нет данных' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtNum(Math.abs(v), 1)}`)
+/** Reels average watch time comes in milliseconds. */
+const fmtWatch = (m) =>
+  m.media_product_type !== 'REELS' ? '—' : Number.isFinite(m.ig_reels_avg_watch_time) ? fmtNum(m.ig_reels_avg_watch_time / 1000, 1) : 'нет данных'
+
+function fmtTarget(t) {
+  if (t.unit === 'pct') return `≥ ${fmtNum(t.target, 1)} %`
+  if (t.unit === 'signed') return `≥ +${fmtNum(t.target)}`
+  return `≥ ${fmtNum(t.target)}`
+}
+
+function renderExperiment(values) {
+  const lines = [
+    '',
+    `### ${EXPERIMENT.title}`,
+    '',
+    '| Метрика | Сейчас | Цель | Достигнута |',
+    '| --- | --- | --- | --- |',
+  ]
+  const show = (unit, v) => (unit === 'pct' ? fmtPct(v) : unit === 'signed' ? fmtSigned(v) : fmtNum(v))
+  for (const t of EXPERIMENT.targets) {
+    const v = values[t.key]
+    const compared = t.weekly ? v.weekly : v.value
+    let now = show(t.unit, v.value)
+    if (t.weekly && v.value != null && v.weekly != null && Math.abs(v.weekly - v.value) > 0.05) {
+      now += ` (≈ ${show(t.unit, v.weekly)} в неделю)`
+    }
+    if (t.key === 'netFollowers' && v.note) now += `, ${v.note}`
+    const done = compared == null ? '—' : compared >= t.target ? 'да' : 'нет'
+    lines.push(`| ${t.label} | ${now} | ${fmtTarget(t)} | ${done} |`)
+  }
+  return lines
+}
+
+function growthLine(growth) {
+  if (!growth) return 'нет данных'
+  if (growth.source === 'follows_and_unfollows') {
+    return `${fmtSigned(growth.net)} (подписались ${fmtNum(growth.follows)}, отписались ${fmtNum(growth.unfollows)})`
+  }
+  return `${fmtSigned(growth.net)} — по снимкам ${growth.from} → ${growth.to}, ${growth.span_days} дн. (${fmtNum(growth.from_followers)} → ${fmtNum(growth.to_followers)})`
+}
 
 function renderMarkdown(data) {
   const { window, profile, account, breakdowns, audience, media, errors } = data
+  const growth = data.growth ?? null
   const reels = media.filter((m) => m.media_product_type === 'REELS')
   const { median: med, leader, outsider } = pickLeaderAndOutsider(reels)
   const followerShare = breakdowns.follow_type?.FOLLOWER ?? breakdowns.follow_type?.FOLLOWERS
   const storyShare = breakdowns.media_product_type ? breakdowns.media_product_type.STORY ?? 0 : null
+  const exp = experimentValues({ window, account, breakdowns, media, growth })
+  if (growth?.source === 'snapshots') exp.netFollowers.note = `по снимкам ${growth.from} → ${growth.to}`
   const title = (m) => (m.caption || '').split('\n')[0].slice(0, 60)
   const lines = [
     `## Instagram @${profile.username}: ${window.since} … ${window.until}`,
@@ -301,6 +507,8 @@ function renderMarkdown(data) {
     `| Просмотры | ${fmt(account.views)} |`,
     `| Охват (зрители) | ${fmt(account.reach)} |`,
     `| Доля подписчиков в просмотрах | ${followerShare == null ? 'нет данных' : `${followerShare}%`} |`,
+    `| Просмотры от неподписчиков | ${fmtNum(exp.nonFollowerViews.value)}${exp.nonFollowerShare.value == null ? '' : ` (${fmtNum(exp.nonFollowerShare.value, 1)}% от просмотров)`} |`,
+    `| Чистый прирост подписчиков | ${growthLine(growth)} |`,
     `| Взаимодействия | ${fmt(account.total_interactions)} |`,
     `| Вовлечённые аккаунты | ${fmt(account.accounts_engaged)} |`,
     `| Визиты профиля | ${fmt(account.profile_views)} |`,
@@ -309,14 +517,15 @@ function renderMarkdown(data) {
     `| Подписчики | ${fmt(profile.followers_count)} |`,
     `| Медиана ролика | ${fmt(med)} (${reels.length} шт.) |`,
     '',
-    '| Дата | Тип | Публикация | Просмотры | Охват | Лайки | Комм. | Сохр. | Репосты |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
-    ...media
+    '| Дата | Тип | Публикация | Просмотры | Охват | Лайки | Комм. | Сохр. | Репосты | Сохр./охват | Пересл./охват | Подписки | Визиты профиля | Ср. просмотр, с |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...[...media]
       .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
       .map(
         (m) =>
-          `| ${m.timestamp.slice(0, 10)} | ${m.media_product_type} | [${title(m) || m.id}](${m.permalink}) | ${fmt(m.views)} | ${fmt(m.reach)} | ${fmt(m.likes)} | ${fmt(m.comments)} | ${fmt(m.saved)} | ${fmt(m.shares)} |`
+          `| ${m.timestamp.slice(0, 10)} | ${m.media_product_type} | [${title(m) || m.id}](${m.permalink}) | ${fmt(m.views)} | ${fmt(m.reach)} | ${fmt(m.likes)} | ${fmt(m.comments)} | ${fmt(m.saved)} | ${fmt(m.shares)} | ${fmtPct(ratePct(m.saved, m.reach))} | ${fmtPct(ratePct(m.shares, m.reach))} | ${fmt(m.follows)} | ${fmt(m.profile_visits)} | ${fmtWatch(m)} |`
       ),
+    ...renderExperiment(exp),
     '',
     `Лидер (≥2× медианы): ${leader ? `${title(leader)} — ${fmt(leader.views)}` : 'нет'}`,
     `Аутсайдер: ${outsider ? `${title(outsider)} — ${fmt(outsider.views)}` : 'нет'}`,
@@ -357,4 +566,20 @@ if (require.main === module) {
   })
 }
 
-module.exports = { buildAuthUrl, toWarsawHours, extractCode, median, parseArgs, pickLeaderAndOutsider, previousWeekWindow, renderMarkdown }
+module.exports = {
+  EXPERIMENT,
+  buildAuthUrl,
+  experimentValues,
+  extractCode,
+  median,
+  medianRaw,
+  netFromFollowsAndUnfollows,
+  parseArgs,
+  pickLeaderAndOutsider,
+  previousWeekWindow,
+  ratePct,
+  renderMarkdown,
+  snapshotGrowth,
+  toWarsawHours,
+  windowDays,
+}

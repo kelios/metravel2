@@ -418,14 +418,14 @@ describe('instagram lint-package', () => {
     expect(lint(solo).rules).toEqual([])
   })
 
-  it('flags carousel slides denser than 4 sentences or 50 body words (F2)', () => {
-    const long = Array.from({ length: 51 }, (_, i) => `слово${i}`).join(' ') + '.'
+  it('flags carousel slides denser than 2 sentences or 25 body words (F2)', () => {
+    const long = Array.from({ length: 26 }, (_, i) => `слово${i}`).join(' ') + '.'
     const dir = makePackage('dense', {
       'caption.txt': CLEAN_CAPTION,
       'spec.json': JSON.stringify({ slides: [
         { type: 'list', kicker: 'Старт', title: 'Парковка в Kolonia — длинный заголовок не считается', items: [long] },
-        { type: 'list', title: 'Лес', text: 'Раз. Два. Три. Четыре. Пять.' },
-        { type: 'list', title: 'Норма', text: 'Раз. Два. Три. Четыре.' },
+        { type: 'list', title: 'Лес', text: 'Раз. Два. Три.' },
+        { type: 'list', title: 'Норма', text: 'Раз. Два.' },
         { type: 'map', title: 'Карта', points: [{ name: 'Kolonia' }, { name: 'Приют PTTK, 1290 м' }] },
         { type: 'story', kicker: 'Сцена', title: 'Гродно', body: long },
       ] }),
@@ -434,8 +434,82 @@ describe('instagram lint-package', () => {
     expect(rules).toEqual(['F2', 'F2', 'F2'])
     expect(hits.map((h: { source: string }) => h.source))
       .toEqual(['spec.json слайд 01', 'spec.json слайд 02', 'spec.json слайд 05'])
-    expect(hits[0].message).toMatch(/51 слов на слайде, предел 50/)
-    expect(hits[1].message).toMatch(/5 предложений на слайде, предел 4/)
+    expect(hits[0].message).toMatch(/26 слов на слайде, предел 25/)
+    expect(hits[1].message).toMatch(/3 предложений на слайде, предел 2/)
+  })
+
+  it('flags a long or list-like hook (F3) and a caption over 900 chars (F4) unless lint-allow keeps a pre-28.11 package', () => {
+    const listHook = CLEAN_CAPTION.replace('Касина-Велька из Кракова: круг 11,5 км с видом на Татры',
+      'Из Кракова в горы без машины, Польша: перевал Брона, Щавница и Косяж')
+    expect(lint(makePackage('hook-list', { 'caption.txt': listHook })).rules).toEqual(['F3'])
+    // десятичная запятая в числе крючка — не перечень
+    const decimalHook = CLEAN_CAPTION.replace('Касина-Велька из Кракова: круг 11,5 км с видом на Татры',
+      'Касина-Велька из Кракова: круг 11,5 км и вид на Татры')
+    expect(lint(makePackage('hook-decimal', { 'caption.txt': decimalHook })).rules).toEqual([])
+
+    // крючок на числах — не перечень; перечень названий без двоеточия — перечень
+    for (const [name, hook, rules] of [
+      ['hook-numbers', 'Из Кракова без машины: 2 часа автобусом, 11 км и вид на Татры', []],
+      ['hook-numbers-2', 'Лысая гора от Минска: 40 минут, 3 км и смотровая', []],
+      ['hook-names', 'Перевал Брона, Щавница и Косяж за один день', ['F3']],
+    ] as const) {
+      const caption = CLEAN_CAPTION.replace('Касина-Велька из Кракова: круг 11,5 км с видом на Татры', hook)
+      expect(lint(makePackage(name, { 'caption.txt': caption })).rules).toEqual(rules)
+    }
+
+    const longHook = CLEAN_CAPTION.replace('Касина-Велька из Кракова: круг 11,5 км с видом на Татры', 'Касина-Велька '.repeat(10).trim())
+    expect(lint(makePackage('hook-long', { 'caption.txt': longHook })).rules).toEqual(['F3'])
+
+    const longCaption = CLEAN_CAPTION.replace('Я давно хотела пройти этот круг осенью.',
+      'Я давно хотела пройти этот круг осенью. ' + 'Тропа шла лесом вдоль ручья. '.repeat(30))
+    expect(lint(makePackage('caption-long', { 'caption.txt': longCaption })).rules).toContain('F4')
+    const legacy = makePackage('caption-legacy', {
+      'caption.txt': longCaption,
+      'package.md': CHECKLIST + '\nlint-allow: F4 длина — пакет поставлен до 28.11.2026',
+      'published.md': '- Поставлено 24.11.2026, вт 01.12.2026 16:00',
+    })
+    expect(lint(legacy).rules).not.toContain('F4')
+    // lint-allow возвращает прежний предел 1800, а не снимает проверку
+    const huge = CLEAN_CAPTION.replace('Я давно хотела пройти этот круг осенью.',
+      'Я давно хотела пройти этот круг осенью. ' + 'Тропа шла лесом вдоль ручья. '.repeat(70))
+    const legacyHuge = lint(makePackage('caption-legacy-huge', {
+      'caption.txt': huge,
+      'package.md': CHECKLIST + '\nlint-allow: F4 длина — пакет поставлен до 28.11.2026',
+      'published.md': '- Поставлено 24.11.2026, вт 01.12.2026 16:00',
+    }))
+    expect(legacyHuge.rules).toContain('F4')
+    expect(legacyHuge.hits.find((h: { rule: string }) => h.rule === 'F4').message).toMatch(/предел 1800/)
+  })
+
+  it('keeps the pre-28.11 slide limits of 50 words and 4 sentences under lint-allow: F2 (F2)', () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => `слово${i}`).join(' ') + '.'
+    const spec = JSON.stringify({ slides: [
+      { type: 'list', title: 'Норма до 28.11', text: words(40) },
+      { type: 'list', title: 'Четыре', text: 'Раз. Два. Три. Четыре.' },
+      { type: 'list', title: 'Стена', text: words(51) },
+    ] })
+    const legacy = lint(makePackage('slides-legacy', {
+      'caption.txt': CLEAN_CAPTION,
+      'spec.json': spec,
+      'package.md': CHECKLIST + '\nlint-allow: F2 слайды — пакет поставлен до 28.11.2026',
+      'published.md': '- Поставлено 24.11.2026',
+    }))
+    expect(legacy.rules).toEqual(['F2'])
+    expect(legacy.hits[0].message).toMatch(/51 слов на слайде, предел 50/)
+    expect(lint(makePackage('slides-new', { 'caption.txt': CLEAN_CAPTION, 'spec.json': spec })).rules)
+      .toEqual(['F2', 'F2', 'F2'])
+  })
+
+  it('refuses lint-allow F2/F3/F4 for a package not scheduled before 28.11.2026 (LA)', () => {
+    const longCaption = CLEAN_CAPTION.replace('Я давно хотела пройти этот круг осенью.',
+      'Я давно хотела пройти этот круг осенью. ' + 'Тропа шла лесом вдоль ручья. '.repeat(30))
+    const allow = CHECKLIST + '\nlint-allow: F4 длина — хочу старый лимит'
+    const noDate = lint(makePackage('allow-no-date', { 'caption.txt': longCaption, 'package.md': allow }))
+    expect(noDate.rules.filter((r: string) => r !== 'V15')).toEqual(['F4', 'LA'])
+    const late = lint(makePackage('allow-late', {
+      'caption.txt': longCaption, 'package.md': allow, 'published.md': '- Поставлено 30.11.2026',
+    }))
+    expect(late.rules.filter((r: string) => r !== 'V15')).toEqual(['F4', 'LA'])
   })
 
   it('requires rights evidence even for otherwise clean packages', () => {

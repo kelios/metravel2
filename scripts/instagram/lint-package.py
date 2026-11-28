@@ -5,22 +5,26 @@
   V*  — шаблоны голоса (служебная речь, клише, «Юля прошла» в третьем лице);
         регулярки читаются из блока lint-patterns в docs/INSTAGRAM_CONTENT_SPEC.md,
         отдельной копии правил здесь нет;
-  F3  — первая строка подписи;
-  F4  — длина подписи через len() (не `wc -m`: при пустой локали он считает байты);
+  F3  — первая строка подписи: не приветствие, до 125 знаков и не перечень мест через запятую;
+  F4  — длина подписи через len() (не `wc -m`: при пустой локали он считает байты), до 900;
+        пакет, поставленный до 28.11.2026 (самая ранняя дата в published.md), держится прежних
+        правил строкой `lint-allow: F3|F4 <что> — <причина>`: F3 — без проверки длины и перечня,
+        F4 — до 1800; без такой даты строка — находка LA, лимиты канона действуют;
   F5  — не больше 2 эмодзи;
   F8  — 3–5 хештегов, все в конце подписи;
   F10 — ответы на задания квеста не раскрыты (если в пакете есть quest_id или адрес квеста и
         локальный scripts/*-quest-data.js с answer_pattern — его читает node); совпадение, которое не
         ответ, снимается строкой `lint-allow: F10 <слово> — <причина>` в package.md;
-  F11 — reel.mp4 длится 15–40 с и несёт аудиопоток (если есть ffprobe): тихий Reel — находка,
+  F11 — reel.mp4 длится 7–40 с и несёт аудиопоток (если есть ffprobe): тихий Reel — находка,
         трек Epidemic Sound агент скачивает сам (раздел 27); тишина, заказанная владельцем,
         снимается строкой `lint-allow: F11 тишина — <чьё решение и когда>` в package.md;
   F2  — сцена Reel (кикер, заголовок и подзаголовок вместе) держится не меньше
         max(1,5 с + 0,3 с × слов, слов/3). Сцена с подзаголовком держится не меньше 4 с.
         Строка заголовка не длиннее ~7 слов.
-        слайд карусели (spec.json) — не больше 4 предложений и 50 слов тела (без кикера и
+        слайд карусели (spec.json) — не больше 2 предложений и 25 слов тела (без кикера и
         заголовка): длиннее — текстовая стена, которую с телефона не читают (замер 18.10.2026:
-        принятые слайды 28–49 слов, отвергнутые редактором 60–82);
+        принятые слайды 28–49 слов, отвергнутые редактором 60–82); пакет, поставленный до 28.11.2026,
+        держится прежних 50 слов и 4 предложений строкой `lint-allow: F2 слайды — <причина>`;
   V3  — при строке «Состав поездки: мы …» глагол похода в единственном числе («я прошла»,
         «стартовала», «ночевала») на слайдах, в подписи и story.md — поход вдвоём рассказан от
         «я»; снимается строкой `lint-allow: V3 <слово> — <причина>` (Юля реально была одна в
@@ -61,10 +65,12 @@ SPEC_PATH = os.path.join(ROOT, 'docs', 'INSTAGRAM_CONTENT_SPEC.md')
 DENYLIST_PATH = os.path.join(ROOT, 'scripts', 'content-source-denylist.json')
 QUEST_DATA_GLOB = os.path.join(ROOT, 'scripts', '*-quest-data.js')
 
-CAPTION_MAX = 1800
+CAPTION_MAX = 900  # канон §6, 28.11.2026
+CAPTION_MAX_LEGACY = 1800  # пакет, поставленный до 28.11.2026, с lint-allow: F4
+FIRST_LINE_MAX = 125  # до «ещё» в ленте, канон §6–7
 EMOJI_MAX = 2
 HASHTAGS_MIN, HASHTAGS_MAX = 3, 5
-REEL_MIN_S, REEL_MAX_S = 15, 40
+REEL_MIN_S, REEL_MAX_S = 7, 40  # канон §4: 12–25 с по умолчанию, до 40 — маршрут целиком
 SLIDE_TEXT_KEYS = ('kicker', 'title', 'subtitle', 'text', 'body', 'note', 'items', 'points')
 SOURCE_FILES = ('brief.md', 'sources.md', 'package.md', 'article-edits.md')
 
@@ -78,10 +84,11 @@ HASHTAG_RE = re.compile(r'(?<![\w#])#[\w]+', re.U)
 QUEST_ID_RE = re.compile(r'(?:quest_id\s*[=:]\s*[`"\']?|by-quest-id/)([a-z0-9][a-z0-9-]+)', re.I)
 # Адрес квеста по F7 — metravel.by/quests/<city_id>/<quest_id>: квест в пакете находится и без строки quest_id.
 QUEST_URL_RE = re.compile(r'\bquests/\d+/([a-z0-9][a-z0-9-]+)', re.I)
-ALLOW_RE = re.compile(r'^\s*lint-allow:\s*(F10|F11|V3)\s+(.+?)\s+—\s+\S', re.M)
+ALLOW_RE = re.compile(r'^\s*lint-allow:\s*(F2|F3|F4|F10|F11|V3)\s+(.+?)\s+—\s+\S', re.M)
 SLIDE_BODY_KEYS = ('subtitle', 'text', 'body', 'note', 'items', 'points')
-SLIDE_WORDS_MAX = 50
-SLIDE_SENTENCES_MAX = 4
+SLIDE_WORDS_MAX = 25  # канон §5, 28.11.2026
+SLIDE_SENTENCES_MAX = 2
+SLIDE_WORDS_MAX_LEGACY, SLIDE_SENTENCES_MAX_LEGACY = 50, 4  # пакет до 28.11.2026 с lint-allow: F2
 SENTENCE_END_RE = re.compile(r'[.!?…]+(?:\s+|$)')
 # Состав «мы …» без пометки соло: тогда поход, рассказанный от «я», — находка V3.
 TRIP_PARTY_WE_RE = re.compile(r'^\s*[-*]?\s*\**Состав поездки\**\s*:\s*\**\s*мы\b', re.M | re.I)
@@ -176,14 +183,37 @@ def finding(source, line, rule, message):
     return {'source': source, 'line': line, 'rule': rule, 'message': message}
 
 
-def check_caption(caption):
+# Перечень мест в крючке — оглавление, а не крючок (канон §7): после двоеточия (или во всей строке,
+# если двоеточия нет) три и больше пунктов через «, » и «и», каждый — название (есть слово с
+# заглавной буквы), и ни одной цифры («перевал Брона, Щавница и Косяж»). Крючок с числами
+# («2 часа автобусом, 11 км и вид на Татры») и десятичная «11,5 км» перечнем не считаются.
+LIST_ITEM_SPLIT_RE = re.compile(r',\s+|\s+и\s+')
+
+
+def is_place_list(first_line):
+    segment = first_line.rsplit(':', 1)[1] if ':' in first_line else first_line
+    if re.search(r'\d', segment):
+        return False
+    items = [item.strip(' —–-«»"') for item in LIST_ITEM_SPLIT_RE.split(segment.strip())]
+    items = [item for item in items if item]
+    # Пункт — название: в нём есть слово с заглавной («перевал Брона», «Щавница»).
+    return len(items) >= 3 and all(re.search(r'(?:^|\s)[A-ZА-ЯЁŁŚŻŹĆŃÓ]', item) for item in items)
+
+
+def check_caption(caption, allowed=frozenset()):
     hits = []
     text = caption.strip()
     lines = text.split('\n')
     if BAD_FIRST_LINE_RE.search(lines[0]):
         hits.append(finding('caption.txt', 1, 'F3', 'первая строка начинается не с места: «%s»' % lines[0][:40]))
-    if len(text) > CAPTION_MAX:
-        hits.append(finding('caption.txt', 0, 'F4', 'подпись %d знаков, предел %d' % (len(text), CAPTION_MAX)))
+    if 'F3' not in allowed:
+        if len(lines[0]) > FIRST_LINE_MAX:
+            hits.append(finding('caption.txt', 1, 'F3', 'крючок %d знаков, предел %d (до «ещё» в ленте)' % (len(lines[0]), FIRST_LINE_MAX)))
+        if is_place_list(lines[0]):
+            hits.append(finding('caption.txt', 1, 'F3', 'крючок — перечень мест через запятую: «%s»' % lines[0][:60]))
+    caption_max = CAPTION_MAX_LEGACY if 'F4' in allowed else CAPTION_MAX
+    if len(text) > caption_max:
+        hits.append(finding('caption.txt', 0, 'F4', 'подпись %d знаков, предел %d' % (len(text), caption_max)))
     emoji = EMOJI_RE.findall(text)
     if len(emoji) > EMOJI_MAX:
         hits.append(finding('caption.txt', 0, 'F5', 'эмодзи %d (%s), предел %d' % (len(emoji), ' '.join(emoji), EMOJI_MAX)))
@@ -330,6 +360,32 @@ def allowed_answers(package):
     return {normalize_answer_text(word.strip('«»"\' ')) for rule, word in ALLOW_RE.findall(read(path)) if rule == 'F10'}
 
 
+LEGACY_RULES = ('F2', 'F3', 'F4')
+LEGACY_CUTOFF = (2026, 11, 28)  # канон от 28.11.2026: прежние лимиты — только у пакетов, поставленных раньше
+DATE_RE = re.compile(r'\b(\d{1,2})\.(\d{1,2})\.(20\d\d)\b')
+SCHEDULED_LINE_RE = re.compile(r'^\s*[-*]?\s*(?:Поставлено|Путь:)')
+
+
+def legacy_allows(package):
+    """`lint-allow: F2|F3|F4` возвращает прежние лимиты только пакету, который уже стоял в расписании
+    до 28.11.2026: самая ранняя дата в published.md — раньше этого дня. Иначе строка сама — находка LA,
+    а лимиты канона действуют."""
+    asked = {rule for rule in LEGACY_RULES if lint_allows(package, rule)}
+    if not asked:
+        return set(), None
+    path = os.path.join(package, 'published.md')
+    dates = []
+    if os.path.exists(path):
+        # Дата постановки — только из строк «Поставлено …» и «Путь: … <дата>», а не любая дата файла
+        # («как в посте 20.11.2026» не делает новый пакет старым).
+        lines = [line for line in read(path).splitlines() if SCHEDULED_LINE_RE.match(line)]
+        dates = [(int(y), int(m), int(d)) for line in lines for d, m, y in DATE_RE.findall(line)]
+    if dates and min(dates) < LEGACY_CUTOFF:
+        return asked, None
+    return set(), finding('package.md', 0, 'LA', 'lint-allow %s — только для пакета, поставленного до 28.11.2026 '
+                          '(дата постановки в published.md); лимиты канона действуют' % '/'.join(sorted(asked)))
+
+
 def lint_allows(package, rule):
     """Слова из строк `lint-allow: <rule> <слово> — <причина>` в package.md."""
     path = os.path.join(package, 'package.md')
@@ -388,12 +444,15 @@ def check_sergei_repeat(package, caption):
     return hits
 
 
-def check_slide_density(package):
+def check_slide_density(package, legacy=False):
     """F2 для карусели: слайд spec.json — не больше SLIDE_SENTENCES_MAX предложений и
-    SLIDE_WORDS_MAX слов тела (subtitle/text/body/note/items/points; кикер и заголовок не считаются)."""
+    SLIDE_WORDS_MAX слов тела (subtitle/text/body/note/items/points; кикер и заголовок не считаются);
+    legacy — пакет до 28.11.2026 с lint-allow: F2, прежние 50 слов и 4 предложения."""
     spec = os.path.join(package, 'spec.json')
     if not os.path.exists(spec):
         return []
+    words_max = SLIDE_WORDS_MAX_LEGACY if legacy else SLIDE_WORDS_MAX
+    sentences_max = SLIDE_SENTENCES_MAX_LEGACY if legacy else SLIDE_SENTENCES_MAX
     data = json.loads(read(spec))
     hits = []
     for index, slide in enumerate(data.get('slides', []) if isinstance(data, dict) else [], 1):
@@ -411,11 +470,11 @@ def check_slide_density(package):
         words = len(body.split())
         sentences = len([part for part in SENTENCE_END_RE.split(body) if part.strip()])
         where = 'spec.json слайд %02d' % index
-        if words > SLIDE_WORDS_MAX:
+        if words > words_max:
             hits.append(finding(where, 0, 'F2', '%d слов на слайде, предел %d — разнести на два слайда или '
-                                'убрать лишнее в подпись' % (words, SLIDE_WORDS_MAX)))
-        if sentences > SLIDE_SENTENCES_MAX:
-            hits.append(finding(where, 0, 'F2', '%d предложений на слайде, предел %d' % (sentences, SLIDE_SENTENCES_MAX)))
+                                'убрать лишнее в подпись' % (words, words_max)))
+        if sentences > sentences_max:
+            hits.append(finding(where, 0, 'F2', '%d предложений на слайде, предел %d' % (sentences, sentences_max)))
     return hits
 
 
@@ -649,7 +708,9 @@ def lint_package(package, spec_path=SPEC_PATH, denylist_path=DENYLIST_PATH, data
             sources += [(name, n, line) for n, line in enumerate(read(path).splitlines(), 1)]
     story_path = os.path.join(package, 'story.md')
     story = [('story.md', n, line) for n, line in enumerate(read(story_path).splitlines(), 1)] if os.path.exists(story_path) else []
-    hits = check_caption(caption)
+    allowed, refused = legacy_allows(package)
+    hits_allow = [refused] if refused else []
+    hits = hits_allow + check_caption(caption, allowed)
     hits += check_rhythm(caption)
     if not os.path.exists(story_path):
         # Шаблон 18.1, проверка 4 (владелец 26.10.2026 о слайде катка: «что даёт эта информация
@@ -657,7 +718,7 @@ def lint_package(package, spec_path=SPEC_PATH, denylist_path=DENYLIST_PATH, data
         hits.append(finding('story.md', 0, 'S1', 'нет story.md: пост собран без нашей истории (шаблон 18.1, проверка 4)'))
     hits += scan(public, voice)
     hits += check_voice_party(package, public + story)
-    hits += check_slide_density(package)
+    hits += check_slide_density(package, legacy='F2' in allowed)
     hits += check_sergei_repeat(package, caption)
     hits += scan(public + sources, belarus)
     hits += check_quest_answers(package, public, data_glob)

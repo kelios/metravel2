@@ -13,10 +13,20 @@ F — наш день: снимок в белой рамке с датой на 
   {"type": "f", "image", "date", "kicker", "title", "body", "focus"?, "angle"?}
   Оба типа: "crop"?: [x0, y0, x1, y1] — явный кроп исходника.
 Линия маршрута длиннее или короче length_km больше чем на 25 % — сборка падает: карта не должна врать.
+
+Фото-шаблон (решение владельца 28.11.2026, аудит audit-2026-11, раздел 2, п. 4–5: в октябре сохраняли посты
+с фото на весь кадр и коротким заголовком, а не плашку E + F с 50–70 словами):
+  {"type": "photo", "image", "title" (до 8 слов), "kicker"?, "body"? (одна фраза до 15 слов),
+   "role"?: "cover" (заголовок 84→72 px, без счётчика в подвале) | "scene" (60→56 px), "focus"?, "crop"?,
+   "theme"?: "dark" (по умолчанию: тёмный градиент, белый текст) | "light" (кремовый градиент, тёмный текст)}
+  {"type": "bare", "image", "focus"?, "crop"?} — только фото и подвал на лёгком затемнении.
+  Текст photo — только в нижней трети: блок выше PHOTO_TEXT_TOP или больше 8/15 слов — сборка падает.
+  Объект кадра держать в верхних двух третях: "focus" двигает окно по вертикали, "crop" — по горизонтали.
 """
 import json
 import math
 import os
+import re
 import urllib.request
 from pathlib import Path
 
@@ -56,11 +66,12 @@ def source(spec):
     return img.crop(tuple(spec["crop"])) if spec.get("crop") else img
 
 
-def wrap(draw, text, fnt, width):
+def wrap(draw, text, fnt, width, keep_nbsp=False):
+    """Перенос по словам; keep_nbsp — неразрывный пробел (\u00a0) строку не рвёт."""
     lines = []
     for para in str(text).split("\n"):
         cur = ""
-        for word in para.split():
+        for word in (w for w in para.split(" ") if w.strip()) if keep_nbsp else para.split():
             test = (cur + " " + word).strip()
             if draw.textlength(test, font=fnt) <= width or not cur:
                 cur = test
@@ -280,6 +291,146 @@ def slide_f(spec):
     y = block(d, (x, y), spec["title"], title_f, INK, width, 1.12)
     block(d, (x, y + 14), spec["body"], body_f, MUTED, width, 1.36)
     return im, None
+
+
+PHOTO_TITLE_MAX, PHOTO_BODY_MAX = 8, 15
+PHOTO_TEXT_TOP = 900      # верх заголовка photo: не выше нижней трети кадра (1350 / 3 * 2)
+PHOTO_KICKER_ALLOWANCE = 30  # кикер над заголовком может выступить на строку выше трети
+PHOTO_TEXT_BOTTOM = 1226  # низ текста: над подвалом footer_c (птичка на y 1262)
+PHOTO_THEMES = {
+    "dark": {"shade": (12, 14, 20), "alpha": 0.86, "title": (255, 255, 255), "body": (234, 230, 224),
+             "kicker": AMBER, "footer": (255, 255, 255), "shadow": True},
+    "light": {"shade": (247, 240, 227), "alpha": 0.93, "title": (36, 30, 26), "body": (74, 64, 56),
+              "kicker": (172, 84, 26), "footer": (36, 30, 26), "shadow": False},
+}
+
+
+def count_words(text):
+    """Слова для лимита photo: токены с буквой или цифрой («—» не слово, «10:20» — одно)."""
+    return len([t for t in str(text or "").split() if any(ch.isalnum() for ch in t)])
+
+
+def photo_limits(spec):
+    """Жёсткие лимиты photo (стена текста — главный дефект аудита 11.2026): падение, не предупреждение."""
+    title = str(spec.get("title") or "").strip()
+    name = f"photo «{title or spec.get('image', '?')}»"
+    if not title:
+        raise SystemExit(f"{name}: нет title — у слайда photo заголовок обязателен (для кадра без текста тип bare)")
+    theme = spec.get("theme", "dark")
+    if theme not in PHOTO_THEMES:
+        raise SystemExit(f"{name}: theme «{theme}» не поддерживается — dark или light")
+    n = count_words(title)
+    if n > PHOTO_TITLE_MAX:
+        raise SystemExit(f"{name}: в title {n} слов, максимум {PHOTO_TITLE_MAX} — сократить заголовок, подробности в подпись")
+    n = count_words(spec.get("body"))
+    if n > PHOTO_BODY_MAX:
+        raise SystemExit(f"{name}: в body {n} слов, максимум {PHOTO_BODY_MAX} — одна короткая фраза, остальное в подпись")
+    return photo_fit(spec)
+
+
+def photo_canvas(spec):
+    """Фото на весь кадр 4:5; "focus" — вертикаль окна (0 верх, 1 низ), "crop" — явное окно исходника."""
+    return ImageOps.fit(source(spec), (W, H), Image.LANCZOS, centering=(0.5, spec.get("focus", 0.45)))
+
+
+def soft_gradient(img, start, full, color, alpha):
+    """Мягкий градиент снизу: прозрачно выше start, плавно (smoothstep) до alpha к full, ниже — ровно."""
+    w, h = img.size
+    a = np.clip((np.arange(h) - start) / max(1, full - start), 0, 1)
+    a = a * a * (3 - 2 * a) * alpha
+    mask = Image.fromarray((np.repeat(a[:, None], w, 1) * 255).astype("uint8"), "L")
+    return Image.composite(Image.new("RGB", (w, h), color), img, mask)
+
+
+def glue(text):
+    """Типографика photo: однобуквенные и двухбуквенные слова («в», «не», «до») не висят в конце строки,
+    тире не начинает строку."""
+    text = re.sub(r"(?<!\S)(\w{1,2}) ", "\\1\u00a0", str(text))
+    return text.replace(" —", "\u00a0—")
+
+
+def photo_layout(d, spec, tsize, bsize, width):
+    """Строки и высота текстового блока photo при заданных кеглях."""
+    rows, h = [], 0
+    if spec.get("kicker"):
+        rows.append(("kicker", [spec["kicker"].upper()], font("bold", 30 if spec.get("role") == "cover" else 28), 46))
+        h += 46
+    lines = wrap(d, glue(spec["title"]), font("serif_b", tsize), width, keep_nbsp=True)
+    rows.append(("title", lines, font("serif_b", tsize), int(tsize * 1.1)))
+    h += len(lines) * int(tsize * 1.1)
+    if spec.get("body"):
+        h += 20
+        lines = wrap(d, glue(spec["body"]), font("sans", bsize), width, keep_nbsp=True)
+        rows.append(("body", lines, font("sans", bsize), int(bsize * 1.3)))
+        h += len(lines) * int(bsize * 1.3)
+    return rows, h
+
+
+def draw_rows(im, rows, x, y, theme):
+    """Рисует кикер, заголовок и тело; на тёмной теме — мягкая тень под буквами (пёстрый кадр под градиентом)."""
+    plan = []
+    for kind, lines, fnt, step in rows:
+        if kind == "body":
+            y += 20
+        for line in lines:
+            plan.append(((x, y), line, fnt, theme[kind]))
+            y += step
+    if theme["shadow"]:
+        layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        for (px, py), line, fnt, _ in plan:
+            ld.text((px + 2, py + 3), line, font=fnt, fill=(0, 0, 0, 150))
+        layer = layer.filter(ImageFilter.GaussianBlur(5))
+        im.paste(Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB"))
+    d = ImageDraw.Draw(im)
+    for xy, line, fnt, fill in plan:
+        d.text(xy, line, font=fnt, fill=fill)
+    return y
+
+
+PHOTO_TEXT_X = 72
+
+
+def photo_fit(spec):
+    """Самый крупный кегль, при котором текст photo помещается в нижнюю треть; не помещается — падение.
+    Считается и в предпроверке make-carousel.py: длинные слова в 8/15 не должны ронять сборку на середине."""
+    d = ImageDraw.Draw(Image.new("RGB", (W, H)))
+    width = W - 2 * PHOTO_TEXT_X
+    for tsize in ((84, 80, 76, 72) if spec.get("role") == "cover" else (64, 60, 56)):
+        for bsize in (40, 38, 36):
+            rows, h = photo_layout(d, spec, tsize, bsize, width)
+            top = PHOTO_TEXT_TOP - (PHOTO_KICKER_ALLOWANCE if spec.get("kicker") else 0)
+            if PHOTO_TEXT_BOTTOM - h >= top:
+                return rows, h
+    raise SystemExit(f"photo «{spec['title']}»: текст поднимается выше нижней трети ({PHOTO_TEXT_BOTTOM - h} < {top}) "
+                     "даже на минимальном кегле — сократить заголовок или тело")
+
+
+def slide_photo(spec):
+    """Фото на весь кадр, короткий текст в нижней трети на мягком градиенте, без плашки."""
+    rows, h = photo_limits(spec)
+    theme = PHOTO_THEMES[spec.get("theme", "dark")]
+    cover = spec.get("role") == "cover"
+    im = photo_canvas(spec)
+    top = PHOTO_TEXT_BOTTOM - h
+    im = soft_gradient(im, top - 300, top + 40, theme["shade"], theme["alpha"])
+    draw_rows(im, rows, PHOTO_TEXT_X, top, theme)
+    return im, {"fill": theme["footer"], "counter": not cover}
+
+
+def bare_limits(spec):
+    if spec.get("title") or spec.get("body") or spec.get("kicker"):
+        raise SystemExit(f"bare «{spec.get('image', '?')}»: у bare нет текста — для заголовка тип photo")
+
+
+LIMITS = {"photo": photo_limits, "bare": bare_limits}  # make-carousel.py проверяет их до записи первого слайда
+
+
+def slide_bare(spec):
+    """Только фото на весь кадр; подвал (птичка, @metravelby, счётчик) на лёгком затемнении у низа."""
+    bare_limits(spec)
+    im = soft_gradient(photo_canvas(spec), H - 260, H - 40, PHOTO_THEMES["dark"]["shade"], 0.62)
+    return im, {"fill": (255, 255, 255), "counter": True}
 
 
 def brouter_line(waypoints, out_path, profile="hiking-mountain"):

@@ -11,6 +11,9 @@
            притемнён целиком, текст по центру, "top"?: y начала текста, по умолчанию 430)}
   e, f  — стиль E + F (владелец 26.10.2026, основной для новых каруселей): e — место (фото уходит в тёмный фон, для маршрута
            карточка цифр и карта тропы), f — наш день (снимок в рамке с датой). Поля — в scripts/instagram/carousel_ef.py.
+  photo — фото на весь кадр, короткий заголовок (до 8 слов) и фраза (до 15 слов) в нижней трети на мягком градиенте
+           (владелец 28.11.2026); "theme": "light" — кремовый градиент и тёмный текст. bare — только фото и подвал.
+           Поля и лимиты — в scripts/instagram/carousel_ef.py; превышение лимита роняет сборку до записи слайдов.
   story — MeTravel C (раздел 17 ТЗ, владелец 23.10.2026; шаблон 18.1): {"type": "story", "image", "kicker", "title", "body",
            "role"?: "cover" (заголовок крупнее) | "scene" (по умолчанию) | "final",
            "layout"?: "below" (по умолчанию для сцен, владелец 25.10.2026: фото НЕ перекрывается текстом — фото занимает верх до текстового блока,
@@ -363,15 +366,18 @@ def fade_c(img, top, bottom, strength=220):
     img.paste(Image.new("RGB", (W, H), C_FADE), (0, 0), overlay.resize((W, H)))
 
 
-def footer_c(img, index, total):
+def footer_c(img, index, total, fill=WHITE, counter=True):
+    """Подвал C/E/F/photo: птичка, @metravelby и «NN / TT»; counter=False — без счётчика (обложка photo)."""
     draw = ImageDraw.Draw(img)
     bird = Image.open(BRAND_BIRD).convert("RGBA")
     bird.thumbnail((40, 40))
     img.paste(bird, (58, 1262), bird)
-    draw.text((112, 1265), "@metravelby", font=font("bold", 28), fill=WHITE)
+    draw.text((112, 1265), "@metravelby", font=font("bold", 28), fill=fill)
+    if not counter:
+        return
     label = f"{index:02d} / {total:02d}"
     lw = draw.textlength(label, font=font("sans", 28))
-    draw.text((1022 - lw, 1266), label, font=font("sans", 28), fill=WHITE)
+    draw.text((1022 - lw, 1266), label, font=font("sans", 28), fill=fill)
     draw.line((1022 - lw - 52, 1285, 1022 - lw - 15, 1285), fill=C_LINE, width=3)
 
 
@@ -445,12 +451,20 @@ def main():
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import carousel_ef
     builders = {"cover": slide_cover, "list": slide_list, "map": slide_map, "cta": slide_cta, "story": slide_story,
-                "e": carousel_ef.slide_e, "f": carousel_ef.slide_f}
+                "e": carousel_ef.slide_e, "f": carousel_ef.slide_f, "photo": carousel_ef.slide_photo,
+                "bare": carousel_ef.slide_bare}
     total = len(spec["slides"])
+    for index, slide in enumerate(spec["slides"], 1):  # лимиты до записи: упавшая сборка не оставляет полкарусели
+        if slide.get("type") not in builders:
+            raise SystemExit(f"make-carousel: слайд {index:02d} — неизвестный type «{slide.get('type')}» ({', '.join(builders)})")
+        if slide["type"] in carousel_ef.LIMITS:
+            carousel_ef.LIMITS[slide["type"]](slide)
     for index, slide in enumerate(spec["slides"], 1):
         img, footer_fill = builders[slide["type"]](slide)
         if footer_fill is None:
             footer_c(img, index, total)
+        elif isinstance(footer_fill, dict):
+            footer_c(img, index, total, **footer_fill)
         else:
             footer(ImageDraw.Draw(img), index, total, footer_fill)
         img.save(out_dir / f"{index:02d}.jpg", quality=92)
