@@ -25,6 +25,13 @@
 - Имя цели Метрики — имя события, приведённое к `[A-Za-z0-9_]{1,64}`.
 - Каждое событие один раз публикуется в окно как `metravel:analytics-intent` ещё
   до проверки согласия — на этом держатся e2e-пробы (`e2e/helpers/analytics.ts`).
+- **Правило показа.** События показа на web считает общий хук
+  `hooks/useTrackedImpression.ts`: показ засчитан один раз на ключ, когда видна
+  половина элемента **или** его видимая часть занимает половину высоты экрана
+  (#3505). Второе условие — для элементов выше экрана: на телефоне блок «Похожие
+  статьи» (1 369 px при экране 664 px) виден максимум на 48 % и по одной доле
+  элемента не засчитывался никогда. Ниже «≥50 % в видимой области» означает это
+  правило.
 
 ## Согласие и автоматизация — правило чтения нуля
 
@@ -51,7 +58,7 @@
 
 | Событие | Где | Параметры | Смысл |
 |---|---|---|---|
-| `content_create_cta_impression` | `TravelArticleShareTripCta`, `ContributionBanner` (все варианты) | `content_type`, `source`, `intent`, `auth_state`, `source_travel_id?` | показ призыва «рассказать о поездке», ≥50 % в видимой области, один раз на ключ; обе поверхности ждут восстановления сессии (`authReady`), чтобы вошедший не считался ещё и гостем |
+| `content_create_cta_impression` | `TravelArticleShareTripCta`, `ContributionBanner` (все варианты) | `content_type`, `source`, `intent`, `auth_state`, `source_travel_id?` | показ призыва «рассказать о поездке» по правилу показа (см. выше), один раз на ключ; обе поверхности ждут восстановления сессии (`authReady`), чтобы вошедший не считался ещё и гостем |
 | `content_create_cta_click` | те же поверхности + вкладки `search`, `travelsby`, `BecomeAuthorScreen`, `UpsertTravelView` | как у показа + `action`, `variant?`, `mode?` | клик по призыву; CTR считать только по поверхностям, где есть и показ (`source` совпадает) |
 | `route_create_started` | `UpsertTravelView` | `mode`, `source`, `travel_id?` | открыт мастер создания |
 | `route_create_publish_attempt` / `_blocked` / `_error` | `useTravelPublishModeration`, `useTravelNoteFlow` | `mode`, `step`, `missing_fields_count`, `first_missing_field`, `error_type` | попытка отправить на модерацию и её исход |
@@ -164,9 +171,9 @@
 
 | Событие | Где | Параметры | Смысл |
 |---|---|---|---|
-| `AiPick_Impression` | `components/aiPicks/AiSimilarSection.tsx` (`useTrackedImpression`, #3505) | `block`, `items` (сколько карточек показано), `travel_id` или `quest_id` источника | ≥50 % блока с карточками (не каркасом) во вьюпорте; один раз на источник; только web |
+| `AiPick_Impression` | `components/aiPicks/AiSimilarSection.tsx` (`useTrackedImpression`, #3505) | `block`, `items` (сколько карточек показано), `travel_id` или `quest_id` источника | блок с карточками (не каркасом) виден по правилу показа (см. выше); один раз на источник; только web |
 | `AiPick_Click` | `components/aiPicks/AiPickCard.tsx` (проп `analyticsBlock`; задаёт `AiSimilarSection`) | `block` (`similar_travel` — «Похожие статьи» на странице статьи, `similar_quest` — «Статьи по городу» на странице квеста), `type` (`travel`), `id` статьи-соседа; с #3505 — `position` (с 1) и `travel_id`/`quest_id` источника | клик по карточке блока, до перехода на статью |
-| `related_links_impression` | `components/travel/details/sections/TravelSelectedLinks.web.tsx` (#3505) | `travel_id`, `items` | ≥50 % списка «Похожие маршруты» графа ссылок во вьюпорте; один раз на статью |
+| `related_links_impression` | `components/travel/details/sections/TravelSelectedLinks.web.tsx` (#3505) | `travel_id`, `items` | список «Похожие маршруты» графа ссылок виден по правилу показа (см. выше); один раз на статью |
 | `related_links_click` | там же | `travel_id`, `position` (с 1), `target_path` | клик по ссылке списка, до перехода |
 
 Показ и клик у каждого блока — отдельные имена событий (#3505): так блоки
@@ -230,7 +237,7 @@ Session storage используется только при согласии н
 
 | Событие | Исход | Когда фиксируется |
 | --- | --- | --- |
-| `trip_planner_impression` | `visible` | ≥50% существующей кнопки планировщика в статье или помощнике; покрытие частичное |
+| `trip_planner_impression` | `visible` | существующая кнопка планировщика в статье или помощнике видна по правилу показа (см. выше); покрытие частичное |
 | `trip_planner_entry` | `opened` / `auth_required` | один переход, включая направление гостя на вход |
 | `trip_planner_form_view` | `ready` / `auth_required` | форма действительно доступна после восстановления сессии и чтения черновика либо показан гейт гостя |
 | `trip_created` | `success` | подтверждённый ответ создания, один раз на вход; прежнее имя результата сохранено |

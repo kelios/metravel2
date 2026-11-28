@@ -11,7 +11,7 @@ import React from 'react'
 import { Platform, View } from 'react-native'
 import { render } from '@testing-library/react-native'
 
-import { useTrackedImpression } from '@/hooks/useTrackedImpression'
+import { isImpressionEntryVisible, useTrackedImpression } from '@/hooks/useTrackedImpression'
 
 type Entry = { isIntersecting: boolean; intersectionRatio: number }
 
@@ -111,5 +111,22 @@ describe('useTrackedImpression', () => {
 
     expect(observer.disconnected).toBe(true)
     expect(onImpression).not.toHaveBeenCalled()
+  })
+
+  // #3505: на телефоне блок «Похожие статьи» (1 369 px) при экране 664 px виден
+  // максимум на 48 % своей высоты — по одной доле элемента показа не было никогда.
+  it('counts a tall block that fills half of the viewport, but not a sliver of it', () => {
+    const tall = (visible: number) => ({
+      isIntersecting: true,
+      intersectionRatio: visible / 1369,
+      intersectionRect: { height: visible },
+      rootBounds: { height: 664 },
+    })
+    expect(isImpressionEntryVisible(tall(664))).toBe(true)
+    expect(isImpressionEntryVisible(tall(340))).toBe(true)
+    expect(isImpressionEntryVisible(tall(300))).toBe(false)
+    expect(isImpressionEntryVisible({ isIntersecting: true, intersectionRatio: 0.6 })).toBe(true)
+    expect(isImpressionEntryVisible({ isIntersecting: true, intersectionRatio: 0.3, rootBounds: null })).toBe(false)
+    expect(isImpressionEntryVisible({ ...tall(664), isIntersecting: false })).toBe(false)
   })
 })

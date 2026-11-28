@@ -6,8 +6,39 @@ type TrackedImpression = {
   onLayout: () => void
 }
 
+/** Доля, начиная с которой показ засчитан: половина элемента или половина экрана. */
+const IMPRESSION_SHARE = 0.5
 /**
- * Fires an analytics impression once when at least half of a web element is visible.
+ * Пороги через 5 %: колбэк наблюдателя срабатывает только на пересечении порога,
+ * а высокий блок никогда не доходит до 50 % своей площади — условие по доле
+ * экрана проверяется на промежуточных порогах (#3505).
+ */
+const IMPRESSION_THRESHOLDS = Array.from({ length: 21 }, (_, index) => index / 20)
+
+type ImpressionEntry = Pick<IntersectionObserverEntry, 'isIntersecting' | 'intersectionRatio'> & {
+  intersectionRect?: Pick<DOMRectReadOnly, 'height'>
+  rootBounds?: Pick<DOMRectReadOnly, 'height'> | null
+}
+
+/**
+ * Показ засчитан, если видна половина элемента или элемент занимает половину
+ * высоты экрана. У любого элемента выше экрана второе условие наступает раньше
+ * первого, а у элемента выше двух высот экрана оно единственно достижимое: на
+ * телефоне «Похожие статьи» в 1 369 px при экране 664 px видны максимум на 48 %,
+ * и по одной доле элемента показ не засчитывался никогда (#3505). Правило
+ * описано в docs/features/analytics-events.md → «Правило показа».
+ */
+export function isImpressionEntryVisible(entry: ImpressionEntry): boolean {
+  if (!entry.isIntersecting) return false
+  if (entry.intersectionRatio >= IMPRESSION_SHARE) return true
+  const rootHeight = entry.rootBounds?.height ?? 0
+  const visibleHeight = entry.intersectionRect?.height ?? 0
+  return rootHeight > 0 && visibleHeight >= rootHeight * IMPRESSION_SHARE
+}
+
+/**
+ * Fires an analytics impression once when at least half of a web element is visible
+ * (or, for a tall element, when it fills at least half of the viewport).
  * Native analytics is currently disabled, so onLayout is only a parity-safe fallback.
  */
 export function useTrackedImpression(
@@ -42,12 +73,12 @@ export function useTrackedImpression(
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5)) {
+        if (entries.some(isImpressionEntryVisible)) {
           fireOnce()
           observer.disconnect()
         }
       },
-      { threshold: 0.5 },
+      { threshold: IMPRESSION_THRESHOLDS },
     )
 
     observer.observe(node as Element)
