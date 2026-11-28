@@ -185,6 +185,22 @@ npm run stats:summary -- --store-reports-dir .codex-temp/store-reports --json
   завершившиеся недели выпуска с запуска расписания, включая пропущенные.
   «Позже» остаётся отсрочкой.
 
+### Роли по расписанию, которые кормят дайджест
+
+Роли только читают и готовят предложения (аудит роста 09.11.2026, §6). Правки
+сайта, статей и борда — после «да» владельца на пункт дайджеста; карточку по
+находке заводит `problem-memory` → `ticket-board`.
+
+| Роль | Ритм | Отчёт | В дайджест |
+| --- | --- | --- | --- |
+| [`site-watcher`](../.claude/agents/site-watcher.md) (#3249) | понедельник; быстрый прогон после каждого выката | `.codex-temp/site-watch/*-weekly.md`, `*-post-deploy.md` | находки, повторившиеся в чистом контексте; Δ Lighthouse |
+| [`stale-facts-detector`](../.claude/agents/stale-facts-detector.md) (#3252) | 2-е число; сезон — за 60 дней | `.codex-temp/stale-facts/YYYY-MM.md` | устаревшие факты с источником — «да / нет / позже» |
+| [`topic-scout`](../.claude/agents/topic-scout.md) (#3253) | 1-е и 15-е число | `.codex-temp/topic-scout/YYYY-MM-DD.md` | 5 тем со спросом и своими материалами |
+| [`competitor-watcher`](../.claude/agents/competitor-watcher.md) (#3254) | 5-е число | `.codex-temp/competitor-watch/YYYY-MM.md` | 3 строки: изменения у 7 проектов, кого цитирует AI-поиск |
+
+Отчёт берётся в выпуск, только если его окно попадает в период выпуска; иначе
+строка «ожидаем данные».
+
 ## Monthly review
 
 Ревью проводится около 8-го числа каждого месяца:

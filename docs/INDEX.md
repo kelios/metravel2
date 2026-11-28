@@ -151,7 +151,10 @@
   cookies/ATT: факты, почему пропустили, архитектурное решение, план, черновики;
 - `docs/IOS_APP_REVIEW_DEVICE_EVIDENCE_20260912.md` — протокол #1889:
   физические устройства, сценарий видео, история проверок и оставшиеся шаги;
-- `docs/ANDROID_STORE_LISTING.md` — текущий store listing draft.
+- `docs/ANDROID_STORE_LISTING.md` — текущий store listing draft;
+- `docs/RUSTORE_PUBLICATION.md` — подготовка публикации Android в RuStore (#3260):
+  аккаунт, требования к сборке и подписи, зависимость от GMS, листинг RU,
+  действия владельца; пакет решения, публикации нет.
 
 Android EAS build/submit запрещены; Android production использует local Gradle и
 production-only Play API, а Android-specific QA — локальную USB-сборку. Общий

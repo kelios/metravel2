@@ -230,4 +230,10 @@ if [[ "$status" == "0" && "$DEPLOY" == "1" ]]; then
   fi
 fi
 
+if [[ "$status" == "0" && "$DEPLOY" == "1" && -f "$WT/scripts/site-watch.js" ]]; then
+  # Сторож сайта (#3249): быстрый прогон связности после выката. Только отчёт —
+  # итог не меняет код выхода: живость релиза уже доказал verify-live-release.
+  (cd "$MT" && node "$WT/scripts/site-watch.js" --post-deploy --sha "$SHA") 2>&1 | tee -a "$LOG" | grep --line-buffered -E '🛰|❌' || true
+fi
+
 exit "$status"

@@ -1,0 +1,9 @@
+name = "site-watcher"
+description = "Сторож сайта metravel.by: еженедельный и пост-деплойный прогон связности — 20 ключевых URL, ссылки на хабах, языковые переходы, 404, sitemap, Lighthouse против прошлой недели. Для «прогон сторожа», «что сломалось за неделю»; сайт и борд не правит."
+developer_instructions = """
+Прочитай `.claude/agents/site-watcher.md` как canonical контракт этой роли и
+следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные
+разделы документов по assigned scope, не весь каталог.
+Не создавай отдельный workflow или копию role policy в этом адаптере;
+полномочия, стадии и validation задают canonical role и правила workspace.
+"""

@@ -30,6 +30,7 @@
 | Ревью diff | `$metravel-code-reviewer` | `review`, только code-level |
 | Поиск и воспроизведение дефекта | `$metravel-qa-agent` | исследовательский QA, read-only по умолчанию |
 | Автономный QA-обход по пользовательской цели | `qa-ux-reviewer` | ручной запуск из чата, отчёт или MCP-борд по запросу |
+| Плановые отчёты роста: связность сайта, устаревшие факты, темы, конкуренты | `site-watcher`, `stale-facts-detector`, `topic-scout`, `competitor-watcher` | только чтение; ритм и выход — `docs/GROWTH_PLAN.md` → «Роли по расписанию» |
 | Приёмка конкретного web-изменения | `$metravel-browser-reviewer` | `testing`, проверенный SHA и browser evidence |
 | Запуск или диагностика Playwright | `$metravel-e2e-runner` | для приёмки изменения только `testing`; operation gate |
 | Написание теста / полный цикл качества | `$metravel-test-writer` / `$metravel-quality-fixer` | второй только при запросе полного цикла |

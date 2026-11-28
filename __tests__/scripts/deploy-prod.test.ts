@@ -368,6 +368,30 @@ describe('scripts/deploy-prod.sh', () => {
     } finally { removeDir(fixture.root) }
   })
 
+  it('runs the post-deploy site watch after the live check as a report only (#3249)', () => {
+    const fixture = makeFixture()
+    try {
+      const live = git(fixture.repo, ['rev-parse', 'HEAD'])
+      writeFile(path.join(fixture.repo, 'scripts/site-watch.js'), [
+        "console.log('🛰  stub watch ' + process.argv.slice(2).join(' ') + ' cwd=' + process.cwd())",
+        "console.log('   ❌ /stub: HTTP 500')",
+        "console.log('noise from watch')",
+        'process.exit(1)',
+      ].join('\n'))
+      const deployEnv = addDeployStubs(fixture)
+      const sha = git(fixture.repo, ['rev-parse', 'HEAD'])
+      const result = runDeploy(fixture, [sha], { ...deployEnv, ...liveOriginEnv(fixture.root, live) })
+      // A confirmed finding is reported, never turned into a failed rollout.
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain(`🛰  stub watch --post-deploy --sha ${sha} cwd=${fixture.repo}`)
+      expect(result.stdout).toContain('❌ /stub: HTTP 500')
+      expect(result.stdout).not.toContain('noise from watch')
+      expect(result.stdout.indexOf('stub live check')).toBeLessThan(result.stdout.indexOf('🛰  stub watch'))
+      const logs = fs.readdirSync(path.join(fixture.repo, '.codex-temp/deploy')).filter((name) => name.endsWith('.log'))
+      expect(fs.readFileSync(path.join(fixture.repo, '.codex-temp/deploy', logs[0]), 'utf8')).toContain('noise from watch')
+    } finally { removeDir(fixture.root) }
+  })
+
   it.each(['0', '1'].flatMap(deploy => [
     { deploy, label: 'malformed', capability: 'not-json', exit: '0' },
     { deploy, label: 'disabled', capability: '{"schema_version":1,"available":false,"enabled":false}', exit: '0' },
