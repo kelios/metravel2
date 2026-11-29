@@ -358,6 +358,23 @@ describe('AdventScreen (#2861)', () => {
     expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['5']).toBe('2026-12-05')
   })
 
+  // #3520: у прошлой дверцы задание «дверцы», а не «на сегодня»; вишлист — одна инструкция.
+  it('names a past door’s task without “today” and keeps today’s wording', async () => {
+    const screen = await renderAt(new Date(2026, 11, 8, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-3'))
+    expect(screen.getByText('Задание дверцы')).toBeTruthy()
+    expect(screen.queryByText('Маленькое задание на сегодня')).toBeNull()
+    await fireEvent.press(screen.getByTestId('advent-door-8'))
+    expect(screen.getByText('Маленькое задание на сегодня')).toBeTruthy()
+  })
+
+  it('shows the wishlist instruction once for a signed-in user', async () => {
+    const screen = await renderAt(new Date(2026, 11, 2, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-2'))
+    expect(screen.getByText(/^Отметьте «Был здесь» или «Хочу поехать»/)).toBeTruthy()
+    expect(screen.queryByText(/^Отметьте три места/)).toBeNull()
+  })
+
   it('keeps the wishlist game behind sign-in: it writes to account lists', async () => {
     mockAuth = { isAuthenticated: false, userId: null as unknown as string, authReady: true }
     const screen = await renderAt(new Date(2026, 11, 2, 12))

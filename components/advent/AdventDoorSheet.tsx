@@ -149,8 +149,8 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
       </Text>
       <Text style={styles.body}>{i18nT(solved ? 'adventStatic:sheet.guest.solvedText' : 'adventStatic:sheet.guest.text')}</Text>
       <View style={styles.buttonRow}>
-        <Button label={i18nT('adventStatic:sheet.guest.login')} onPress={handleLogin} style={styles.rowButton} labelNumberOfLines={2} testID="advent-guest-login" />
-        <Button label={i18nT('adventStatic:sheet.guest.register')} variant="outline" onPress={handleRegister} style={styles.rowButton} labelNumberOfLines={2} testID="advent-guest-register" />
+        <Button label={i18nT('adventStatic:sheet.guest.login')} onPress={handleLogin} style={styles.pairButton} labelNumberOfLines={2} testID="advent-guest-login" />
+        <Button label={i18nT('adventStatic:sheet.guest.register')} variant="outline" onPress={handleRegister} style={styles.pairButton} labelNumberOfLines={2} testID="advent-guest-register" />
       </View>
     </View>
   )
@@ -309,9 +309,13 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
             <View key={taskKey ?? undefined} style={styles.task} testID="advent-task-section">
               <View style={styles.taskTitleRow}>
                 <Feather name="star" size={16} color={paper.gold} />
-                <Text style={styles.taskTitle}>{i18nT('adventStatic:sheet.task')}</Text>
+                {/* «На сегодня» — только у дверцы дня; у прошлой дверцы день прошёл (#3520). */}
+                <Text style={styles.taskTitle}>
+                  {todayIso && door.date < todayIso ? i18nT('adventStatic:sheet.taskPast') : i18nT('adventStatic:sheet.task')}
+                </Text>
               </View>
-              {isOpenGift ? null : <Text style={styles.body}>{door.task.text}</Text>}
+              {/* Вишлист объясняет себя сам (lead и счётчик «N из M»): текст задания вошедшему не дублируем (#3520). */}
+              {isOpenGift || (game?.kind === 'wishlist' && isAuthenticated) ? null : <Text style={styles.body}>{door.task.text}</Text>}
               {renderTask()}
             </View>
           )}
@@ -393,6 +397,9 @@ const createStyles = (colors: ThemedColors, paper: AdventPaperPalette) =>
     // Кнопка по ширине подписи, но не шире бумаги: длинная подпись переносится,
     // а не выталкивает лист вбок (приёмка #3482, 320–390 px).
     rowButton: { maxWidth: '100%' },
+    // Пара кнопок одной ширины (#3520): общий базис и рост — в одну строку поровну, на узком
+    // экране каждая на всю ширину. Подпись переносится внутри кнопки.
+    pairButton: { flexGrow: 1, flexBasis: 140, maxWidth: '100%' },
     giftLink: { alignSelf: 'flex-start', maxWidth: '100%' },
     ctaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xs },
     wishlistBlock: { gap: DESIGN_TOKENS.spacing.sm },
