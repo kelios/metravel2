@@ -30,7 +30,7 @@ function moduleFixture(name: string, body = '', edges: Edge[] = []) {
   }
 }
 
-function fixture(extra = false, worker?: 'sync' | 'async', localeValue = 'deferred locale') {
+function fixture(extra = false, worker?: 'sync' | 'async', localeValue = 'deferred locale', lazyForeign = false) {
   const modules = [
     moduleFixture('entry.js', 'g.execution.push("entry");e.value=r(d[0]).value;', [
       ['z-startup.js', null], ['app/_layout.tsx', 'async'], ['app/_layout.web.tsx', 'async'],
@@ -51,7 +51,9 @@ function fixture(extra = false, worker?: 'sync' | 'async', localeValue = 'deferr
       ['components/shared-hm.js', null], ['components/shared-mo.js', null],
       ...(extra ? [['aaa-lazy.js', null], ['middle-lazy.js', null]] as Edge[] : []),
     ]),
-    moduleFixture('app/(tabs)/other.tsx', 'e.value="other";', [['components/shared-mo.js', null]]),
+    moduleFixture('app/(tabs)/other.tsx', 'e.value="other";', [['components/shared-mo.js', null], ...(lazyForeign ? [['components/lazy-importer.js', null]] as Edge[] : [])]),
+    // #3523: another route's module imports a home-delivered shared factory lazily.
+    ...(lazyForeign ? [moduleFixture('components/lazy-importer.js', 'e.load=()=>r(d[0]);', [['components/shared-mo.js', 'async']])] : []),
     moduleFixture('components/layout.js', 'e.value="layout";'),
     moduleFixture('components/home.js', 'g.execution.push("home-dependency");e.value="home";'),
     moduleFixture('components/shared-hm.js', `e.value="hm";/*${'.'.repeat(3000)}*/`),
@@ -82,15 +84,15 @@ type SerializeOptions = {
   prior?: string[]; worker?: 'sync' | 'async'; platform?: string; environment?: string
   dev?: boolean; lazy?: boolean; dom?: boolean; granular?: boolean; exporting?: boolean
   allocate?: ReturnType<typeof createScopedNumericModuleIdFactory>; loader?: boolean
-  localeValue?: string
+  localeValue?: string; lazyForeign?: boolean
 }
 async function serialize({
   extra = false, shuffle = false, hook = true, priority = selectPriorities, prior = [], worker,
   platform = 'web', environment = 'client', dev = false, lazy = false, dom,
   granular = true, exporting = true, allocate = createScopedNumericModuleIdFactory(), loader = false,
-  localeValue,
+  localeValue, lazyForeign = false,
 }: SerializeOptions = {}) {
-  const { modules, preModules } = fixture(extra, worker, localeValue)
+  const { modules, preModules } = fixture(extra, worker, localeValue, lazyForeign)
   if (loader) (modules[0].output[0].data as any).loaderReference = 'entry-loader'
   const graph = {
     dependencies: new Map((shuffle ? [...modules].reverse() : modules).map((module) => [module.path, module])),
@@ -138,6 +140,26 @@ describe('granular web module ID priorities', () => {
     expect(protectedPaths).not.toContain(at('middle-lazy.js'))
     expect(after.ids.get(at('aaa-lazy.js'))).toBeGreaterThanOrEqual(protectedPaths.length)
     expect(after.ids.get(at('middle-lazy.js'))).toBeGreaterThanOrEqual(protectedPaths.length)
+  })
+
+  it('keeps the home rank of a delivered module that another route starts importing lazily (#3523)', async () => {
+    const before = await serialize()
+    const after = await serialize({ lazyForeign: true })
+    const protectedPaths = before.priorityHook.mock.results[0].value as string[]
+    // The module became an async entry of the plan, still delivered to home in a merged group.
+    expect(after.modules.find((module) => module.path === at('app/(tabs)/other.tsx'))!.dependencies.size).toBe(2)
+    expect(after.priorityHook.mock.results[0].value).toEqual(protectedPaths)
+    expect(protectedPaths.map((file) => [file, after.ids.get(file)])).toEqual(protectedPaths.map((file) => [file, before.ids.get(file)]))
+    expect(protectedPaths.indexOf(at('components/shared-mo.js'))).toBeGreaterThan(protectedPaths.indexOf(at('components/home.js')))
+    // Every factory file home loads is byte-identical; only the runtime's chunk map learns the new async entry.
+    const homeFiles = (result: Awaited<ReturnType<typeof serialize>>) => {
+      const entry = result.assets.find((asset: any) => asset.originFilename === 'entry.js')
+      const files = new Set([...entry.metadata.entryChunks[at('app/_layout.web.tsx')], ...entry.metadata.entryChunks[at('app/(tabs)/index.web.tsx')]])
+      return result.assets.filter((asset: any) => files.has(asset.filename) && !asset.filename.includes('__expo-metro-runtime-'))
+        .map((asset: any) => asset.source).sort()
+    }
+    expect(homeFiles(before).length).toBeGreaterThan(1)
+    expect(homeFiles(after)).toEqual(homeFiles(before))
   })
 
   it('primes the four-tier universe exactly once before metadata/hash requests', async () => {

@@ -916,6 +916,8 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   const constraints = eagerConstraints(measuredBaseline, policy, budget.tolerancePct)
   if ([...constraints.values()].every((row) => row.bytes <= row.limit)) return baseline.assets
   let best = null
+  // Ceilings a cut would newly exceed (or a request pin it would break): why relieving cuts are refused.
+  const newlyExceeded = new Map()
   const violatedCount = [...constraints.values()].filter((row) => row.bytes > row.limit).length
   // Candidates are in descending secondary (raw-relief/request) order. Once
   // every violated constraint is closed, count/overflow have reached their
@@ -927,14 +929,22 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
     const trialContext = recorder.replayContext(trial.context)
     let result
     let score
+    let rows
     try {
       result = await serializePlan(trial.plan, trialContext, frozenPriorities)
       throwIfCancelled(context)
       const measured = measureEagerAssets(result.assets, state, cache)
       // A cut may not buy bytes with a request the route's pin does not have.
       const excess = requestPinExcess(measured, state)
-      if (excess.length) throw invalidCandidate(`Eager request cap exceeded: ${excess.join(', ')}`)
-      score = improvement(constraints, eagerConstraints(measured, policy, budget.tolerancePct))
+      if (excess.length) {
+        newlyExceeded.set('request pin', (newlyExceeded.get('request pin') ?? 0) + 1)
+        throw invalidCandidate(`Eager request cap exceeded: ${excess.join(', ')}`)
+      }
+      rows = eagerConstraints(measured, policy, budget.tolerancePct)
+      score = improvement(constraints, rows)
+      for (const [key, before] of constraints) {
+        if (before.bytes <= before.limit && rows.get(key).bytes > rows.get(key).limit) newlyExceeded.set(key, (newlyExceeded.get(key) ?? 0) + 1)
+      }
     } catch (error) {
       throwIfCancelled(context)
       // Reject only explicitly ineligible trials. Cancellation, codec errors,
@@ -942,9 +952,16 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
       if (error?.code === 'METRAVEL_REFINEMENT_CANDIDATE') continue
       throw error
     }
-    if (score && betterMeasured({ ...candidate, ...score }, best)) best = { ...candidate, ...score, assets: result.assets }
+    if (score && betterMeasured({ ...candidate, ...score }, best)) best = { ...candidate, ...score, assets: result.assets, rows }
     if (score?.eliminated === violatedCount && score.overflow === 0) return result.assets
   }
+  // #3523: a plan left above an eager byte ceiling used to leave no trace in the export log; the
+  // guard then failed with nothing to say whether the refinement ran, what it tried, or why no cut helped.
+  const left = [...(best ? best.rows : constraints)].filter(([, row]) => row.bytes > row.limit)
+    .map(([key, row]) => `${key.replace('\0', ' ')} ${row.bytes} > ${row.limit} B`)
+  const refused = [...newlyExceeded].map(([key, count]) => `${key.replace('\0', ' ')} ×${count}`)
+  console.warn(`[granular-chunks] eager byte ceilings still exceeded after one-cut refinement (${best ? 'best cut kept' : 'no cut improved the plan'}): ${left.join(', ')}` +
+    (refused.length ? `; cuts refused for newly exceeding: ${refused.join(', ')}` : ''))
   // Return EXACTLY the measured assets; no second ID allocation or emission.
   return best ? best.assets : baseline.assets
 }

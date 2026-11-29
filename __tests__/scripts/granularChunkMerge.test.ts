@@ -804,7 +804,10 @@ describe('measured single-split serialization', () => {
   })
 
   it('closes the actual eager-byte violation with one cut, preserving modules, original atoms, closure and named/initial files', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     const result = await refined(policy)
+    expect(warn).not.toHaveBeenCalled() // A closed violation is not a warning (#3523).
+    warn.mockRestore()
     const selected = result.emissions.find((emission) => emission.assets === result.assets)!
     expect(selected.frozen).toBeDefined()
     expect(selected.plan.chunks).toHaveLength(result.plan.chunks.length + 1)
@@ -861,6 +864,27 @@ describe('measured single-split serialization', () => {
     const result = await refined(limited)
     expect(result.emissions).toHaveLength(1)
     expect(result.assets).toBe(result.emissions[0].assets)
+  })
+
+  it('names a request pin as the reason when every relieving cut would break it (#3523)', async () => {
+    const fixture = serializationFixture()
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    let baselineAssets: ScriptAsset[] = []
+    const result = await withPolicy(policy, () => refineGranularChunkPlan(fixture.plan, fixture.context, async (plan: Fixture['plan'], context: Fixture['context'], frozen?: PriorityState) => {
+      const emitted = await emit(plan, context, frozen)
+      if (!frozen) baselineAssets = emitted.assets
+      else {
+        // The trial's real script set for profile gains a file the planner did not price.
+        const mapping = emitted.assets.find((asset) => asset.metadata.entryChunks !== undefined)!.metadata.entryChunks as Record<string, string[]>
+        const extra = mapping[at(fixtureDetail)].find((file) => !mapping[at(fixtureProfile)].includes(file))!
+        mapping[at(fixtureProfile)] = [...mapping[at(fixtureProfile)], extra]
+      }
+      return emitted
+    }))
+    const warnings = warn.mock.calls.map(([message]) => String(message))
+    warn.mockRestore()
+    expect(result).toBe(baselineAssets)
+    expect(warnings).toEqual([expect.stringMatching(/no cut improved the plan\): index\.html routeExact \d+ > \d+ B; cuts refused for newly exceeding: request pin ×\d+$/)])
   })
 
   // The pins describe the production configuration; a local or e2e export compiles in what its .env turns on
@@ -943,6 +967,7 @@ describe('measured single-split serialization', () => {
     const constrained = { ...policy, maxBrotliBytesByRoute: { ...policy.maxBrotliBytesByRoute, 'profile.html': profileCap } }
     let baselineAssets: ScriptAsset[] = []
     let trials = 0
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     const result = await withPolicy(constrained, () => refineGranularChunkPlan(fixture.plan, fixture.context, async (plan: Fixture['plan'], context: Fixture['context'], frozen?: PriorityState) => {
       const emitted = await emit(plan, context, frozen)
       if (!frozen) baselineAssets = emitted.assets
@@ -956,6 +981,10 @@ describe('measured single-split serialization', () => {
     }))
     expect(trials).toBeGreaterThan(0)
     expect(result).toBe(baselineAssets)
+    // #3523: the over-ceiling plan and the ceiling that refused every relieving cut reach the export log.
+    const warnings = warn.mock.calls.map(([message]) => String(message))
+    warn.mockRestore()
+    expect(warnings).toEqual([expect.stringMatching(/^\[granular-chunks\] eager byte ceilings still exceeded after one-cut refinement \(no cut improved the plan\): index\.html routeExact \d+ > \d+ B; cuts refused for newly exceeding: profile\.html routeExact ×\d+$/)])
   })
 
   it.each(['baseline', 'winning-trial'])('observes cancellation when the %s emitter promise resolves successfully', async (phase) => {

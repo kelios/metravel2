@@ -67,8 +67,15 @@ function getGranularModuleIdPriorities(plan, context) {
     }
   }
 
+  // #3523: a module the home closure reaches keeps its home rank when some other route
+  // starts importing it lazily. As a boundary it moved ahead of the whole home tier and
+  // renumbered every protected ID between its two ranks: /advent made utils/downloadUrlOnWeb
+  // (delivered to home in a merged group) a lazy target, and unchanged factories of shared
+  // files on every route got +1 IDs and different Brotli bytes (assistant.html +92 B).
+  // The home/layout route entries themselves are in the home closure, so they rank here too.
+  const protectedBoundaries = [...boundaries].filter((modulePath) => !home.has(modulePath))
   const priorities = new Set()
-  for (const tier of [initial.keys(), boundaries, home.keys()]) {
+  for (const tier of [initial.keys(), protectedBoundaries, home.keys()]) {
     for (const modulePath of [...tier].sort()) priorities.add(modulePath)
   }
   return [...priorities]
