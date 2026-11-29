@@ -297,6 +297,11 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes
   const quote = (a, b) => {
     const left = Math.min(a, b)
     const right = Math.max(a, b)
+    const anchor = live[left].layoutOwner ? live[left] : live[right]
+    const other = anchor === live[left] ? live[right] : live[left]
+    // A named layout carries its own required-file closure. Keep that closure
+    // within its original HTML routes and never collapse two named layouts.
+    if (anchor.layoutOwner && (other.layoutOwner || other.routes.some((word, index) => (word & ~anchor.routes[index]) !== 0))) return
     const saved = sharedBitCount(live[left].routes, live[right].routes)
     if (saved === 0) return
     const merged = mergeGroups(live[left], live[right])
@@ -529,11 +534,12 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   const atoms = placeAtoms(rawAtoms, initialOwners, webAliases)
   const chunks = []
   const groups = []
+  const layouts = []
   for (const atom of atoms) {
     const owners = [...ownerIndices(atom.ownerEntries)]
     // A single owner keeps its modules in its own entry file; initial-owned
-    // modules belong to the entry bundle. App layouts may join a group that
-    // already serves exactly the same routes.
+    // modules belong to the entry bundle. A named layout can absorb a shared
+    // group when both already serve the same routes.
     const ownerPath = entryPaths[owners[0]]
     const layout = isolatedRoutes.size > 0 && owners.length === 1 && ownerPath.startsWith(applicationDir + path.sep) &&
       LAYOUT_FILE.test(path.basename(ownerPath))
@@ -554,26 +560,42 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
     // rest of a merged file (#3375, lazy import() outside app/).
     const entryNeeded = new Float64Array(entryPaths.length)
     for (const index of owners) entryNeeded[index] = bytes
-    groups.push({ ownerEntries: atom.ownerEntries, atoms: [atom], routes, bytes, needed, entryNeeded })
+    const group = { ownerEntries: atom.ownerEntries, atoms: [atom], routes, bytes, needed, entryNeeded }
+    if (layout) layouts.push({ ...group, layoutOwner: atom.ownerEntries })
+    else groups.push(group)
   }
 
-  // The closing pass is a no-op unless the budget refused even free merges:
-  // upstream needs one group per owner set whatever the budget.
   const delivery = { dependentEntriesByModule, initialOwners, coverageByEntry, words }
-  const identical = mergeIdenticalGroups(groups).filter((group) => {
-    if (sharedOwnerCount(group.ownerEntries, group.ownerEntries) >= 2) return true
-    // No identically delivered shared group absorbed this layout.
-    chunks.push(group.atoms[0])
-    return false
+  // The exported NotFound shell uses both named layout wrappers from the
+  // editor HTML. Layouts with the same coverage still keep separate facades.
+  const layoutByRoutes = new Map()
+  const standaloneLayouts = new Set(layouts)
+  for (const layout of layouts) {
+    const key = routeKey(layout.routes)
+    if (!routesAreEmpty(layout.routes) && !layoutByRoutes.has(key)) layoutByRoutes.set(key, layout)
+  }
+  const identical = mergeIdenticalGroups(groups).map((group) => {
+    const key = routeKey(group.routes)
+    const layout = layoutByRoutes.get(key)
+    if (!layout) return group
+    layoutByRoutes.delete(key)
+    standaloneLayouts.delete(layout)
+    return mergeGroups(layout, group)
   })
+  for (const layout of standaloneLayouts) chunks.push(layout.atoms[0])
   const limits = isolatedRoutes.size ? requestLimits(policy, routes, applicationDir) : null
   const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
   const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits)
   const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats)
-  const merged = mergeIdenticalGroups(withLazy)
+  // An anchor is emitted with the layout's unique placement key. Only shared
+  // groups need the closing owner-set coalescing.
+  const merged = [
+    ...mergeIdenticalGroups(withLazy.filter((group) => !group.layoutOwner)),
+    ...withLazy.filter((group) => group.layoutOwner),
+  ]
   for (const group of merged) {
     const modules = group.atoms.flatMap((atom) => [...atom.modules]).sort(byPath)
-    chunks.push({ ownerEntries: group.ownerEntries, modules: new Set(modules) })
+    chunks.push({ ownerEntries: group.layoutOwner ?? group.ownerEntries, modules: new Set(modules) })
   }
   const packedChunks = packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes)
   packedChunks.sort(byOwners)
@@ -1221,6 +1243,7 @@ function mergeGroups(left, right) {
   }
   return {
     ownerEntries: left.ownerEntries | right.ownerEntries,
+    layoutOwner: left.layoutOwner ?? right.layoutOwner,
     atoms: [...left.atoms, ...right.atoms],
     routes: orBits(left.routes, right.routes),
     bytes: left.bytes + right.bytes,

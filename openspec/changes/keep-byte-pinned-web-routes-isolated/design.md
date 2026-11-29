@@ -8,12 +8,14 @@ Protect the eager closures with existing Brotli ceilings and respect every exist
 
 ## Decisions
 
-Use actual eager entry coverage and existing policy definitions, including route variants and layout or web override coverage, to constrain merges. Give layout-only chunks the same opportunity to combine with files delivered to identical route sets. Weight each saved request by one plus the route's remaining request deficit. This preserves the ordinary price when routes are within their pins. Check final delivery, including any subsequent packing, for foreign factories. Regression tests belong in `__tests__/scripts/granularChunkMerge.test.ts` and the recurring mechanism belongs in `docs/PROBLEM_MEMORY.md`.
+Use actual eager entry coverage and existing policy definitions, including route variants and layout or web override coverage, to constrain merges. A named layout can absorb a shared group that serves the identical route set. Keep the layout's own emitted filename and restrict further merges to routes already served by that layout. The NotFound bootstrap selects the root and Tabs layout files from the editor export and registers their dependencies before startup. Weight each saved request by one plus the route's remaining request deficit. This preserves the ordinary price when routes are within their pins. Check final delivery, including any subsequent packing, for foreign factories. Regression tests belong in `__tests__/scripts/granularChunkMerge.test.ts` and the recurring mechanism belongs in `docs/PROBLEM_MEMORY.md`.
 
 The replay rejects a plain zero allowance with the existing merge order because it exceeds request pins. Raising ceilings would hide the regression and is outside the approved scope. Retain the existing refinement safeguard for future graphs and check the baseline independently.
 
 ## Risks / Trade-offs
 
 Grouping changes can alter loader metadata and exact Brotli measurements on routes that share chunks. A raw factory replay establishes ownership and request counts. Only the canonical SSR build establishes the byte ceilings on actual output and guards total assets. After publication, verify the live revision and eager scripts for home using one representative web path because the serializer and script ownership are shared by mobile and desktop. Recheck when graph inputs, policy, placement or serialization change.
+
+The first canonical candidate measured 448,004 B Brotli and nine home requests before refinement. It failed static shell processing before the bundle guard because the editor export had lost its named layouts. The named layout boundary is part of the release check for the next candidate.
 
 There is no data migration. If rejected before publication, discard the planner change. For a deployed regression, use the normal publication rollback to the previous live revision.

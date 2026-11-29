@@ -538,6 +538,7 @@ describe('byte-pinned route isolation (#3527)', () => {
       maxRequestsByRoute: { 'index.html': 6 },
     }, async () => mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes: 0 }))
     expect(chunkOf(merged, layout)).toBe(chunkOf(merged, 'sameScope.ts'))
+    expect(chunkOf(merged, layout)?.ownerEntries).toBe(1n << 1n)
     expect(chunkOf(merged, layout)).not.toBe(chunkOf(merged, 'alsoOutside.ts'))
     expect(chunkOf(merged, home)).not.toBe(chunkOf(merged, layout))
     expect(merged.requiredChunksByEntryPath.get(at(layout)).flatMap(names)).toContain(layout)
@@ -881,6 +882,48 @@ async function withPolicy<T>(policy: Policy, action: () => Promise<T>) {
   const readSpy = jest.spyOn(fs, 'readFileSync').mockImplementation((candidate: unknown, ...args: unknown[]) => candidate === file ? JSON.stringify({ eager: policy }) : Reflect.apply(read, fs, [candidate, ...args]))
   try { return await action() } finally { existsSpy.mockRestore(); readSpy.mockRestore() }
 }
+
+it('keeps both named editor layout wrappers when their eager coverage is identical', async () => {
+  const rootLayout = 'app/_layout.tsx'
+  const tabsLayout = 'app/(tabs)/_layout.tsx'
+  const editor = 'app/(tabs)/travel/new.tsx'
+  const shared = 'layoutShared.ts'
+  const entries: [string, 'initial' | 'dynamic'][] = [
+    ['entry.js', 'initial'], ...[rootLayout, tabsLayout, fixtureHome, editor].map((file): [string, 'dynamic'] => [file, 'dynamic']),
+  ]
+  const raw = makePlan(entries, [
+    ...entries.map(([file], index): [number[], string[]] => [[index], [file]]),
+    [[1, 2], [shared]],
+  ])
+  const modules = new Map([...entries.map(([file]) => file), shared].map((file) => {
+    let edges: [string, string | null][] = []
+    if (file === 'entry.js') edges = entries.slice(1).map(([entry]) => [entry, 'async'])
+    if (file === rootLayout || file === tabsLayout) edges = [[shared, null]]
+    return [file, serializedModule(file, 'e.value="route";', edges)] as const
+  }))
+  const policy = {
+    htmlRoutes: true, maxRequests: 27, maxBrotliKB: 1000, tolerancePct: 0,
+    maxRequestsByRoute: { 'index.html': 13 }, maxBrotliBytesByRoute: { 'index.html': 478020 },
+  }
+  const { context } = serializationContext(modules)
+  const plan = await withPolicy(policy, async () => mergeGranularChunkPlan(serializedPlan(raw, modules), context))
+  const { assets } = await emit(plan, context)
+  const scripts: ScriptAsset[] = getGranularAssetsForRoute(assets, [rootLayout, tabsLayout, editor].map(at))
+  const layouts = scripts.filter((asset) => /^_layout-[0-9a-f]+\.js$/.test(path.basename(asset.filename)))
+  expect(layouts.map((asset) => asset.metadata.entryPaths).flat().sort()).toEqual([at(tabsLayout), at(rootLayout)].sort())
+  expect(layouts.some((asset) => asset.metadata.modulePaths.includes(at(shared)))).toBe(true)
+
+  const web = '/_expo/static/js/web/'
+  const src = (asset: ScriptAsset) => web + path.basename(asset.filename)
+  const sources = new Map(scripts.map((asset) => [path.basename(asset.filename), asset.source]))
+  const editorHtml = `<html><head>${scripts.map((asset) => `<script src="${src(asset)}" defer></script>`).join('')}</head><body></body></html>`
+  const { readNotFoundRegistrationBootChunks } = require('../../scripts/lib/expoStaticShell')
+  const boot = readNotFoundRegistrationBootChunks(at('assets'), editorHtml, {
+    readFileSync: (filename: string) => sources.get(path.basename(filename)),
+  })
+  expect(boot).toEqual(expect.arrayContaining(layouts.map(src)))
+  expect(boot).not.toContain(src(scripts.find((asset) => asset.metadata.entryPaths.includes(at(editor)))!))
+})
 
 async function refined(policy: Policy, unrelated = false) {
   const fixture = serializationFixture(unrelated)
