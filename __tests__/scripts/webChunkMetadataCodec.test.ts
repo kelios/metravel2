@@ -8,6 +8,7 @@ const { readChunkMetadataRegistry, registryFromSources, stripCompactChunkMetadat
 const { parseChunk, createChunkDependencyIndex } = require('../../scripts/lib/webChunkGraph')
 const expoRoot = path.dirname(require.resolve('@expo/metro-config/package.json'))
 const { createGranularChunkingStrategy } = require(path.join(expoRoot, 'build/serializer/chunking/createGranularChunkingStrategy'))
+const { precomputeChunkFilenames } = require(path.join(expoRoot, 'build/serializer/chunking/computeChunkFilenames'))
 const CountingSet = require('@expo/metro/metro/lib/CountingSet').default
 
 const definition = (id: number, paths: unknown) => `__d(function(g,r,i,a,m,e,d){},${id},{"0":7,"paths":${JSON.stringify(paths)}});`
@@ -94,6 +95,28 @@ describe('compact web chunk metadata', () => {
     const dependencies = createChunkDependencyIndex(['/runtime.js', '/entry.js'], (file: string) => files[file])
     expect(dependencies('/route.js')).toEqual(['/shared.js'])
   })
+
+  it('decodes the packed filename registry identically in build tools and the browser', () => {
+    const f = [
+      '/preview/_expo/static/js/web/index-0123456789abcdef.js',
+      '/preview/_expo/static/js/web/index-fedcba9876543210.js',
+    ]
+    const table = { v: 'mc1', f, c: [[0, 1]], m: [{ 7: 0 }], p: 'preview_' }
+    const source = prelude(table, true)
+    const packed = Buffer.from('0123456789abcdeffedcba9876543210', 'hex').toString('base64url')
+    expect(source).toContain(packed)
+    expect(source).not.toContain(f[0])
+    expect(readChunkMetadataRegistry(source)).toEqual(table)
+    const context = vm.createContext({ atob })
+    vm.runInContext(source, context)
+    expect(context.preview___METRAVEL_CHUNK_METADATA__).toEqual(table)
+    expect(() => readChunkMetadataRegistry(source.replace(packed, '!'))).toThrow('packed file URLs')
+    const corruptDecoder = source.replace(/,16,("[^"]+")\);$/, ',8,$1);')
+    expect(() => vm.runInContext(corruptDecoder, context)).toThrow('packed file URLs')
+    expect(() => readChunkMetadataRegistry(corruptDecoder)).toThrow('packed decoder arguments')
+    const withoutDecoder = source.replace(/\/\*__METRAVEL_CHUNK_TABLE__\*\/.*?\((\{"v".*?\}),16,"[^"]+"\);$/s, '/*__METRAVEL_CHUNK_TABLE__*/$1;')
+    expect(() => readChunkMetadataRegistry(withoutDecoder)).toThrow('packed decoder missing')
+  })
 })
 
 const ROOT = '/codec-fixture'
@@ -165,7 +188,7 @@ describe('installed granular serialization and hashing', () => {
     const legacy = await serialize({ codec: false, cycle: true, worker: true })
     const delivery = (items: any[]) => items.map((asset) => ({
       origin: asset.originFilename, modules: asset.metadata.modulePaths,
-      requires: asset.metadata.requires.map((file: string) => path.basename(file).replace(/-[a-f0-9]{32}\.js$/, '.js')),
+      requires: asset.metadata.requires.map((file: string) => path.basename(file).replace(/-[a-f0-9]+\.js$/, '.js')),
     }))
     expect(delivery(assets)).toEqual(delivery(legacy.assets))
   })
@@ -180,9 +203,56 @@ describe('installed granular serialization and hashing', () => {
     expect(runtime(await serialize({ cycle: false }))).not.toBe(runtime(first))
   })
 
+  it('uses 64-bit web digests and only renames assets whose emitted code changes', async () => {
+    const first = await serialize({ cycle: true })
+    const second = await serialize({ cycle: true, value: 'two' })
+    const files = new Set(first.assets.map((asset: any) => asset.filename))
+    expect(files.size).toBe(first.assets.length)
+    for (const file of files) expect(file).toMatch(/-[a-f0-9]{16}\.js$/)
+    const renamed = first.assets.filter((before: any, index: number) => {
+      const after = second.assets[index]
+      expect(after.originFilename).toBe(before.originFilename)
+      expect(after.filename === before.filename).toBe(after.source === before.source)
+      return after.filename !== before.filename
+    })
+    expect(renamed.map((asset: any) => path.basename(asset.originFilename)).sort()).toEqual(['__expo-metro-runtime.js', 'a.js'])
+    const legacy = await serialize({ codec: false })
+    for (const asset of legacy.assets) expect(asset.filename).toMatch(/-[a-f0-9]{32}\.js$/)
+  })
+
+  it('keeps hash dependencies for a factory mixing a worker address with an array of URLs', async () => {
+    const first = await serialize({ worker: true })
+    const second = await serialize({ worker: true, value: 'two' })
+    const entry = (result: typeof first) => result.assets.find((asset: any) => asset.originFilename === 'entry.js')
+    expect(entry(second).source).not.toBe(entry(first).source)
+    expect(entry(second).filename).not.toBe(entry(first).filename)
+  })
+
+  it('refuses colliding compact filenames and preserves legacy naming', () => {
+    const chunk = (name: string) => ({
+      name,
+      getAsyncChunkTargets: () => [],
+      getStableChunkSource: () => name,
+      getFilename: () => '_expo/static/js/web/collision.js',
+    })
+    const chunks = [chunk('a'), chunk('b')]
+    const legacy = precomputeChunkFilenames({ chunks, recomputeChunkNames: true })
+    expect([...legacy.values()]).toEqual(chunks.map((item) => item.getFilename()))
+    const compact = chunks.map((item) => ({
+      ...item,
+      getFilename: () => `_expo/static/js/web/${item.name}.js`,
+      unstable_metravelChunkMetadata: {
+        getHashTargets: () => [],
+        getOutputFilename: item.getFilename,
+      },
+    }))
+    expect(() => precomputeChunkFilenames({ chunks: compact, recomputeChunkNames: true }))
+      .toThrow('Duplicate Metro chunk output filename: _expo/static/js/web/collision.js')
+  })
+
   it('keeps the same completion signal when runtime precedes shared and entry', async () => {
     const { assets } = await serialize()
-    const context = vm.createContext({ __DEV__: false, __METRO_GLOBAL_PREFIX__: '', document: { currentScript: null } })
+    const context = vm.createContext({ atob, __DEV__: false, __METRO_GLOBAL_PREFIX__: '', document: { currentScript: null } })
     context.global = context
     const runtime = assets.find((asset: any) => asset.filename.includes('__expo-metro-runtime-'))
     vm.runInContext(runtime.source, context)

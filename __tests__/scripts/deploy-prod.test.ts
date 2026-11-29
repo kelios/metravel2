@@ -123,7 +123,7 @@ function makeFixture(): Fixture {
   fs.copyFileSync(DEPLOY_SCRIPT, path.join(repo, 'scripts/deploy-prod.sh'))
   // assert-deployable-source.js is the shipped live-revision gate (#3207).
   for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'build-lock.js', 'lib/bundleBudgetReport.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
-    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataRuntime.js', 'lib/productionBundleEvidence.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js']) {
+    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js']) {
     const target = path.join(repo, 'scripts', script)
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(path.join(process.cwd(), 'scripts', script), target)

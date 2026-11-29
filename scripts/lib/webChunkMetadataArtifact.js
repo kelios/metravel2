@@ -2,7 +2,8 @@
 
 const { parse } = require('@babel/parser')
 const { REGISTRY_KEY, TABLE_MARKER, validateRegistry, expandPaths } = require('./webChunkMetadataRuntime')
-const { COMPLETION_KEY } = require('./webChunkMetadataCodec')
+const { COMPLETION_KEY, CHUNK_DIGEST_LENGTH, expandPackedChunkFilenames } = require('./webChunkMetadataCodec')
+const { DIGEST_PREFIX } = require('./webRuntimeBrotli')
 const LEGACY_COMPLETION_KEY = '__expo_chunk_completion__'
 const LEGACY_COMPLETION_SOURCE = `(function(){var s=typeof document!=="undefined"&&document.currentScript;if(s&&s.namespaceURI==="http://www.w3.org/1999/xhtml"&&s.tagName==="SCRIPT"&&typeof s.src==="string"&&s.src){var k="${LEGACY_COMPLETION_KEY}";(globalThis[k]||(globalThis[k]=new Set())).add(s.src);}})();`
 const AST_LAYOUT_KEYS = new Set(['start', 'end', 'loc', 'extra', 'leadingComments', 'innerComments', 'trailingComments'])
@@ -26,6 +27,17 @@ function globalKey(node) {
     && node.object.type === 'Identifier' && node.object.name === 'globalThis'
     && node.property.type === 'StringLiteral' ? node.property.value : null
 }
+function registryLiteral(right) {
+  if (right.type !== 'CallExpression') return right
+  const [literal, width, prefix] = right.arguments
+  if (right.callee.type !== 'FunctionExpression' || right.callee.id?.name !== 'expandPackedChunkFilenames'
+      || right.arguments.length !== 3 || literal?.type !== 'ObjectExpression'
+      || width?.type !== 'NumericLiteral' || width.value !== CHUNK_DIGEST_LENGTH
+      || prefix?.type !== 'StringLiteral' || prefix.value !== DIGEST_PREFIX) {
+    throw new Error('Invalid web chunk metadata: packed decoder arguments')
+  }
+  return literal
+}
 function analyze(source) {
   if (cache.has(source)) return cache.get(source)
   const result = { modules: [], roots: [], registries: [], completions: [], legacyCompletions: [] }
@@ -36,7 +48,8 @@ function analyze(source) {
       const key = globalKey(expression.left)
       if (key?.endsWith(REGISTRY_KEY)
           && source.slice(expression.left.end, expression.right.start).includes(TABLE_MARKER)) {
-        result.registries.push({ key, raw: source.slice(expression.right.start, expression.right.end) })
+        const literal = registryLiteral(expression.right)
+        result.registries.push({ key, raw: source.slice(literal.start, literal.end), usesDecoder: literal !== expression.right })
       }
     }
     if (expression?.type !== 'CallExpression') continue
@@ -91,7 +104,10 @@ function readChunkMetadataRegistry(source) {
     try { table = JSON.parse(assignment.raw) } catch {
       throw new Error('Invalid web chunk metadata: registry must be JSON')
     }
-    validateRegistry(table)
+    if (!assignment.usesDecoder && table && Object.prototype.hasOwnProperty.call(table, 'h')) {
+      throw new Error('Invalid web chunk metadata: packed decoder missing')
+    }
+    validateRegistry(expandPackedChunkFilenames(table, CHUNK_DIGEST_LENGTH, DIGEST_PREFIX))
     if (assignment.key !== `${table.p}${REGISTRY_KEY}`) throw new Error('Invalid web chunk metadata: registry global prefix')
   }
   return table

@@ -139,19 +139,16 @@ diff --git a/node_modules/@expo/metro-config/build/serializer/chunking/chunkingS
 diff --git a/node_modules/@expo/metro-config/build/serializer/chunking/computeChunkFilenames.js b/node_modules/@expo/metro-config/build/serializer/chunking/computeChunkFilenames.js
 --- a/node_modules/@expo/metro-config/build/serializer/chunking/computeChunkFilenames.js
 +++ b/node_modules/@expo/metro-config/build/serializer/chunking/computeChunkFilenames.js
-@@ -8,6 +8,11 @@
+@@ -8,6 +8,8 @@
          return precomputeChunkFilenames;
      }
  });
-+// METRAVEL_COMPACT_CHUNK_METADATA: registry URLs affect runtime hashing, never delivery.
-+const hashTargets = (chunk, chunksByPath)=>new Set([
-+    ...chunk.getAsyncChunkTargets(chunksByPath),
-+    ...chunk.unstable_metravelHashTargets ?? []
-+]);
++// METRAVEL_COMPACT_CHUNK_METADATA: fingerprint only URLs serialized into this chunk.
++const hashTargets = (chunk, chunksByPath)=>chunk.unstable_metravelChunkMetadata?.getHashTargets(chunk) ?? chunk.getAsyncChunkTargets(chunksByPath);
  /** Tarjan's SCC partition, exposing lazy transitive reachability per chunk */ const makeTopologicalSet = (chunks, chunksByPath)=>{
      const discoveryIndex = new Map();
      const lowLink = new Map();
-@@ -21,7 +26,7 @@
+@@ -21,7 +23,7 @@
          nextIndex++;
          path.push(node);
          onPath.add(node);
@@ -160,7 +157,7 @@ diff --git a/node_modules/@expo/metro-config/build/serializer/chunking/computeCh
              if (!discoveryIndex.has(neighbor)) {
                  visit(neighbor);
                  lowLink.set(node, Math.min(lowLink.get(node), lowLink.get(neighbor)));
-@@ -53,7 +58,7 @@
+@@ -53,7 +55,7 @@
          const closure = new Set(group);
          _closureCache.set(group, closure);
          for (const member of group){
@@ -169,6 +166,32 @@ diff --git a/node_modules/@expo/metro-config/build/serializer/chunking/computeCh
                  const transitiveGroup = groupOf.get(target);
                  if (transitiveGroup === group) continue;
                  for (const reachable of collect(transitiveGroup)){
+@@ -104,6 +106,7 @@
+     }
+     const intrinsics = makeIntrinsics(serializerConfig);
+     const topology = makeTopologicalSet(chunks, chunksByPath);
++    const emitted = new Set();
+     for (const chunk of chunks){
+         const parts = [
+             intrinsics.getSource(chunk)
+@@ -113,7 +116,16 @@
+                 parts.push(intrinsics.getHash(candidate));
+             }
+         }
+-        filenames.set(chunk, chunk.getFilename(parts.join('\n')));
++        const original = chunk.getFilename(parts.join('\n'));
++        const metadata = chunk.unstable_metravelChunkMetadata;
++        const filename = metadata?.getOutputFilename(original) ?? original;
++        if (metadata) {
++            if (emitted.has(filename)) {
++                throw new Error('Duplicate Metro chunk output filename: ' + filename);
++            }
++            emitted.add(filename);
++        }
++        filenames.set(chunk, filename);
+     }
+     return filenames;
+ }
 diff --git a/node_modules/@expo/metro-config/build/serializer/fork/baseJSBundle.js b/node_modules/@expo/metro-config/build/serializer/fork/baseJSBundle.js
 --- a/node_modules/@expo/metro-config/build/serializer/fork/baseJSBundle.js
 +++ b/node_modules/@expo/metro-config/build/serializer/fork/baseJSBundle.js

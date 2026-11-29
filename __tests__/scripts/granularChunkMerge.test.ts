@@ -2,7 +2,7 @@
 const path = require('path')
 const vm = require('node:vm')
 const fs = require('node:fs')
-const zlib = require('node:zlib')
+const { compressedSizesSync } = require('../../scripts/lib/compressedSizes')
 const { mergeGranularChunkPlan, createRouteCoverage, ROUTE_FOREIGN_BUDGET_BYTES, ROUTE_EAGER_LAZY_SCREENS } = require('../../scripts/lib/granularChunkMerge')
 
 const ROOT = '/repo'
@@ -883,7 +883,8 @@ function routeAssets(assets: ScriptAsset[], route: string) {
   return getGranularAssetsForRoute(assets, [at('app/_layout.tsx'), at(route)]) as ScriptAsset[]
 }
 function deliveredBrotli(assets: ScriptAsset[], route: string) {
-  return routeAssets(assets, route).reduce((sum, asset) => sum + zlib.brotliCompressSync(Buffer.from(asset.source), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }).length, 0)
+  const sources = routeAssets(assets, route).map((asset) => Buffer.from(asset.source))
+  return compressedSizesSync(sources, { workers: 1 }).reduce((sum: number, size: { brotli: number }) => sum + size.brotli, 0)
 }
 
 async function policyFor(unrelated = false): Promise<Policy> {
@@ -1093,11 +1094,15 @@ describe('measured single-split serialization', () => {
   })
 
   it('supports the legacy rounded KiB constraint with the same actual-byte basis', async () => {
-    const coarse = { ...policy, maxBrotliBytesByRoute: {}, maxBrotliKBByRoute: { 'index.html': Math.floor(policy.maxBrotliBytesByRoute['index.html'] / 102.4) / 10 } }
+    const homeBytes = policy.maxBrotliBytesByRoute['index.html'] + 1
+    const limitKB = Math.floor(homeBytes / 102.4 - 0.5) / 10
+    const coarse = { ...policy, maxBrotliBytesByRoute: {}, maxBrotliKBByRoute: { 'index.html': limitKB } }
     const result = await refined(coarse)
     expect(result.emissions.find((emission) => emission.assets === result.assets)!.frozen).toBeDefined()
     const { roundedByteLimit } = require('../../scripts/lib/bundleBudgetReport')
-    expect(deliveredBrotli(result.assets, fixtureHome)).toBeLessThanOrEqual(roundedByteLimit(coarse.maxBrotliKBByRoute['index.html']))
+    const limit = roundedByteLimit(limitKB)
+    expect(homeBytes).toBeGreaterThan(limit)
+    expect(deliveredBrotli(result.assets, fixtureHome)).toBeLessThanOrEqual(limit)
   })
 
   it.each([
@@ -1250,7 +1255,7 @@ describe('measured single-split serialization', () => {
         for (const [target, filenames] of Object.entries(paths as Record<string, string[]>)) expect(definitions.get(Number(id)).paths.get(Number(target))).toEqual(filenames)
       }
     }
-    const sandbox = vm.createContext({ events: [], document: { currentScript: null } })
+    const sandbox = vm.createContext({ atob, events: [], document: { currentScript: null } })
     sandbox.global = sandbox
     for (const asset of routeAssets(result.assets, fixtureHome)) vm.runInContext(asset.source, sandbox)
     expect(sandbox.events).not.toContain('private')

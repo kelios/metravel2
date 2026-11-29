@@ -3,9 +3,65 @@
 const path = require('node:path')
 const CountingSet = require('@expo/metro/metro/lib/CountingSet').default
 const { VERSION, REGISTRY_KEY, TABLE_MARKER, validateRegistry, expandPaths } = require('./webChunkMetadataRuntime')
+const { DIGEST_PREFIX } = require('./webRuntimeBrotli')
 
 // Versioned private symbol is repeated in every async chunk, like Metro's __d/__r.
 const COMPLETION_KEY = '__mtc1'
+const CHUNK_DIGEST_LENGTH = 16
+const CHUNK_URL = /^(.*\/_expo\/static\/js\/web\/)([^/]+)-([a-f0-9]{16})\.js$/
+
+function getOutputFilename(filename) {
+  const match = /-[0-9a-f]{32}\.js$/.exec(filename)
+  if (!match) throw new Error(`Unexpected Metro web chunk filename: ${filename}`)
+  return filename.slice(0, match.index + 1 + CHUNK_DIGEST_LENGTH) + '.js'
+}
+
+function packChunkFilenames(table) {
+  const stems = []
+  const digests = []
+  let base
+  for (const url of table.f) {
+    const match = CHUNK_URL.exec(url)
+    if (!match || (base !== undefined && base !== match[1])) {
+      throw new Error(`Cannot pack Metro web chunk URL: ${url}`)
+    }
+    base = match[1]
+    stems.push(match[2])
+    digests.push(match[3])
+  }
+  const packedDigests = Buffer.from(digests.join(''), 'hex').toString('base64url')
+  // h is the final field so it can be placed in a separate Brotli meta-block.
+  return { ...table, f: stems, b: base, h: DIGEST_PREFIX + packedDigests }
+}
+
+// Also serialized as the runtime prelude's decoder. Keep it self-contained.
+function expandPackedChunkFilenames(table, width, prefix) {
+  if (!table || !Object.prototype.hasOwnProperty.call(table, 'h')) return table
+  const bytesPerDigest = width / 2
+  const bytes = Array.isArray(table.f) ? table.f.length * bytesPerDigest : 0
+  const payload = typeof table.h === 'string' && table.h.startsWith(prefix) ? table.h.slice(prefix.length) : ''
+  if (!Array.isArray(table.f) || !table.f.length || typeof table.b !== 'string'
+      || !table.b.endsWith('/_expo/static/js/web/') || payload.length !== Math.ceil(bytes * 4 / 3)
+      || !/^[A-Za-z0-9_-]+$/.test(payload)) {
+    throw new Error('Invalid web chunk metadata: packed file URLs')
+  }
+  const digests = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
+  if (digests.length !== bytes) throw new Error('Invalid web chunk metadata: packed digest length')
+  table.f = table.f.map((stem, index) => {
+    if (typeof stem !== 'string' || !stem || stem.includes('/')) {
+      throw new Error('Invalid web chunk metadata: packed file stem')
+    }
+    const offset = index * bytesPerDigest
+    let digest = ''
+    for (let i = offset; i < offset + bytesPerDigest; i += 1) {
+      digest += digests.charCodeAt(i).toString(16).padStart(2, '0')
+    }
+    return table.b + stem + '-' + digest + '.js'
+  })
+  delete table.b
+  delete table.h
+  return table
+}
 
 function virtualScript(code) {
   return {
@@ -43,11 +99,12 @@ function createCodec(records, targetKey, prefix = '') {
   return { targets, recordIds, table, stable }
 }
 
-function prelude(table) {
+function prelude(table, packFiles = false) {
   const registryKey = JSON.stringify(`${table.p}${REGISTRY_KEY}`)
   const completionKey = JSON.stringify(`${table.p}${COMPLETION_KEY}`)
   const expoCompletionKey = JSON.stringify(`${table.p}__expo_chunk_completion__`)
-  return `globalThis[${registryKey}]=${TABLE_MARKER}${JSON.stringify(table)};globalThis[${completionKey}]=function(){var s=typeof document!=="undefined"&&document.currentScript;if(s&&s.namespaceURI==="http://www.w3.org/1999/xhtml"&&s.tagName==="SCRIPT"&&typeof s.src==="string"&&s.src){var k=${expoCompletionKey};(globalThis[k]||(globalThis[k]=new Set())).add(s.src);}};`
+  const files = JSON.stringify(packFiles ? packChunkFilenames(table) : table)
+  return `globalThis[${completionKey}]=function(){var s=typeof document!=="undefined"&&document.currentScript;if(s&&s.namespaceURI==="http://www.w3.org/1999/xhtml"&&s.tagName==="SCRIPT"&&typeof s.src==="string"&&s.src){var k=${expoCompletionKey};(globalThis[k]||(globalThis[k]=new Set())).add(s.src);}};globalThis[${registryKey}]=${TABLE_MARKER}(${expandPackedChunkFilenames})(${files},${CHUNK_DIGEST_LENGTH},${JSON.stringify(DIGEST_PREFIX)});`
 }
 
 /** Called after granular materialization/ID allocation, before Expo computes filenames. */
@@ -69,33 +126,42 @@ function prepareWebChunkMetadata(chunks, context, chunksByPath) {
   const symbolicTargets = new Map(ordered.map((chunk) => [getChunkUrl(baseUrl, symbolicNames.get(chunk)), chunk]))
   const records = []
   const byChunk = new Map()
+  const directHashTargets = new Map()
   for (const chunk of ordered) {
     if (chunk.sealed || chunk === runtime) continue
     const serialize = chunk.strategy.getSerializationOptions(chunk, chunksByPath, symbolicNames)
     if (typeof serialize.unstable_getAsyncDependencyPath !== 'function') continue
     const modules = new Map()
+    const legacyTargets = new Set()
     for (const module of [...chunk.deps].sort((a, b) => a.path.localeCompare(b.path, 'en'))) {
       const paths = {}
       let legacy = false
+      const moduleTargets = new Set()
       for (const dependency of module.dependencies.values()) {
         if (!dependency.absolutePath || dependency.data.data.asyncType == null) continue
         const value = serialize.unstable_getAsyncDependencyPath(dependency)
         if (value == null) continue
         // Worker/scalar imports retain the complete original per-module representation.
-        if (!Array.isArray(value)) { legacy = true; break }
-        const targets = value.map((url) => {
+        if (!Array.isArray(value)) legacy = true
+        const targets = (Array.isArray(value) ? value : [value]).map((url) => {
           const target = symbolicTargets.get(url)
           if (!target) throw new Error(`Unknown symbolic web chunk target: ${url}`)
+          moduleTargets.add(target)
           return target
         })
-        paths[context.options.createModuleId(dependency.absolutePath)] = targets
+        if (!legacy) paths[context.options.createModuleId(dependency.absolutePath)] = targets
       }
-      if (legacy || !Object.keys(paths).length) continue
+      if (legacy) {
+        for (const target of moduleTargets) legacyTargets.add(target)
+        continue
+      }
+      if (!Object.keys(paths).length) continue
       const record = { chunk, module, paths }
       records.push(record)
       modules.set(module, record)
     }
     byChunk.set(chunk, modules)
+    directHashTargets.set(chunk, legacyTargets)
   }
   if (!records.length) return
   const codec = createCodec(records, targetKey, prefix)
@@ -113,8 +179,12 @@ function prepareWebChunkMetadata(chunks, context, chunksByPath) {
     return tables.get(filenames)
   }
   const plan = {
+    getOutputFilename,
+    getHashTargets(chunk) {
+      return chunk === runtime ? codec.targets : directHashTargets.get(chunk)
+    },
     getPrelude(chunk, filenames) {
-      return chunk === runtime ? virtualScript(prelude(getTable(filenames))) : null
+      return chunk === runtime ? virtualScript(prelude(getTable(filenames), Boolean(filenames))) : null
     },
     getSerializationOptions(chunk, filenames) {
       if (chunk.sealed) return {}
@@ -135,9 +205,8 @@ function prepareWebChunkMetadata(chunks, context, chunksByPath) {
       }
     },
   }
-  for (const chunk of ordered) if (!chunk.sealed) chunk.unstable_metravelChunkMetadata = plan
-  // Only hashing uses these edges: delivery requirements and fetch sets stay upstream-owned.
-  runtime.unstable_metravelHashTargets = codec.targets
+  // These links affect filenames only. Expo still owns delivery and standalone workers.
+  for (const chunk of ordered) chunk.unstable_metravelChunkMetadata = plan
 }
 
-module.exports = { createCodec, prepareWebChunkMetadata, prelude, COMPLETION_KEY }
+module.exports = { createCodec, prepareWebChunkMetadata, prelude, COMPLETION_KEY, CHUNK_DIGEST_LENGTH, expandPackedChunkFilenames }

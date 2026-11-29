@@ -229,7 +229,7 @@ describe('granular web module ID priorities', () => {
     const entry = result.assets.find((asset: any) => asset.originFilename === 'entry.js')
     const byFilename = new Map(result.assets.map((asset: any) => [asset.filename, asset]))
     const loaded = new Set()
-    const context = vm.createContext({ execution: [], preludes: [], document: { currentScript: null } })
+    const context = vm.createContext({ atob, execution: [], preludes: [], document: { currentScript: null } })
     context.global = context
     const load = (filename: string) => {
       if (loaded.has(filename)) return

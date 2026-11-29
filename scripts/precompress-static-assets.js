@@ -27,6 +27,7 @@ const os = require('os')
 const path = require('path')
 const zlib = require('zlib')
 const { promisify } = require('util')
+const { compressWebRuntime } = require('./lib/webRuntimeBrotli')
 
 const brotliCompress = promisify(zlib.brotliCompress)
 const brotliDecompress = promisify(zlib.brotliDecompress)
@@ -80,14 +81,15 @@ async function compressStaticAssets(distDir) {
   const result = { files: 0, skipped: 0, rawBytes: 0, compressedBytes: 0 }
   await mapLimit(assets, CONCURRENCY, async (file) => {
     const source = fs.readFileSync(file)
-    const compressed = await brotliCompress(source, {
+    const runtime = compressWebRuntime(source)
+    const compressed = runtime ?? await brotliCompress(source, {
       params: {
         [zlib.constants.BROTLI_PARAM_QUALITY]: zlib.constants.BROTLI_MAX_QUALITY,
         [zlib.constants.BROTLI_PARAM_SIZE_HINT]: source.length,
       },
     })
     const target = file + COMPRESSED_SUFFIX
-    if (compressed.length >= source.length) {
+    if (!runtime && compressed.length >= source.length) {
       fs.rmSync(target, { force: true })
       result.skipped += 1
       return
@@ -104,20 +106,33 @@ async function compressStaticAssets(distDir) {
 
 async function verifyStaticAssets(distDir) {
   const root = staticRoot(distDir)
-  const copies = listFiles(root).filter((file) => file.endsWith(COMPRESSED_SUFFIX))
+  const files = listFiles(root)
+  const copies = files.filter((file) => file.endsWith(COMPRESSED_SUFFIX))
   const problems = []
+  const runtimeCopies = new Map()
+  for (const file of files) {
+    if (!/^__expo-metro-runtime-[0-9a-f]+\.js$/.test(path.basename(file))) continue
+    const expected = compressWebRuntime(fs.readFileSync(file))
+    if (!expected) continue
+    const copy = file + COMPRESSED_SUFFIX
+    if (!fs.existsSync(copy)) problems.push(`${path.relative(distDir, copy)}: packed runtime copy is missing`)
+    else runtimeCopies.set(copy, expected)
+  }
   await mapLimit(copies, CONCURRENCY, async (copy) => {
     const source = copy.slice(0, -COMPRESSED_SUFFIX.length)
     const relative = path.relative(distDir, copy)
     if (!ASSET_PATTERN.test(source)) return problems.push(`${relative}: not a JS/CSS asset copy`)
     if (!fs.existsSync(source)) return problems.push(`${relative}: source file is missing`)
+    const encoded = fs.readFileSync(copy)
     let unpacked
     try {
-      unpacked = await brotliDecompress(fs.readFileSync(copy))
+      unpacked = await brotliDecompress(encoded)
     } catch (error) {
       return problems.push(`${relative}: not valid brotli (${error.message})`)
     }
-    if (!unpacked.equals(fs.readFileSync(source))) problems.push(`${relative}: differs from its source`)
+    if (!unpacked.equals(fs.readFileSync(source))) return problems.push(`${relative}: differs from its source`)
+    const expected = runtimeCopies.get(copy)
+    if (expected && !encoded.equals(expected)) problems.push(`${relative}: differs from the measured Brotli encoding`)
   })
   return { copies: copies.length, problems: problems.sort() }
 }

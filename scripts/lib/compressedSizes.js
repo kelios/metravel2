@@ -15,6 +15,7 @@
 const os = require('os')
 const zlib = require('zlib')
 const { Worker, isMainThread, workerData } = require('worker_threads')
+const { compressWebRuntime } = require('./webRuntimeBrotli')
 
 const BROTLI_OPTIONS = { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }
 const DEFAULT_WORKERS = Math.max(1, Math.min(4, os.cpus().length))
@@ -25,7 +26,8 @@ const FAILED = 1
 const CURSOR = 2
 
 function measure(buffer) {
-  return { gzip: zlib.gzipSync(buffer).length, brotli: zlib.brotliCompressSync(buffer, BROTLI_OPTIONS).length }
+  const brotli = compressWebRuntime(buffer) ?? zlib.brotliCompressSync(buffer, BROTLI_OPTIONS)
+  return { gzip: zlib.gzipSync(buffer).length, brotli: brotli.length }
 }
 
 /**
@@ -67,7 +69,8 @@ function compressedSizesSync(buffers, { workers = DEFAULT_WORKERS, timeoutMs = D
 }
 
 if (!isMainThread && workerData && workerData.compressedSizes) {
-  const { bytes, offsets, results, status } = workerData
+  const { offsets, results, status } = workerData
+  const bytes = Buffer.from(workerData.bytes.buffer)
   const total = offsets.length - 1
   try {
     for (let index = Atomics.add(status, CURSOR, 1); index < total; index = Atomics.add(status, CURSOR, 1)) {

@@ -17,6 +17,8 @@ import zlib from 'zlib'
 import { makeTempDir, removeDir, runNodeCli } from './cli-test-utils'
 
 const script = path.resolve(process.cwd(), 'scripts/precompress-static-assets.js')
+const { compressedSizesSync } = require('../../scripts/lib/compressedSizes')
+const { prelude } = require('../../scripts/lib/webChunkMetadataCodec')
 
 // Text that compresses like a real chunk: repeated identifiers plus noise.
 const chunk = (seed: number, size: number) => {
@@ -63,6 +65,31 @@ describe('precompress-static-assets', () => {
     expect(fs.existsSync(path.join(webDir, 'tiny.js.br'))).toBe(false)
     expect(fs.existsSync(path.join(dist, 'index.html.br'))).toBe(false)
     expect(fs.readdirSync(webDir).filter((name) => name.includes('.tmp-'))).toEqual([])
+  })
+
+  it('publishes the measured Brotli bytes when only runtime digests change', () => {
+    const runtimeSources = ['f0123456789abcde', '1111111111111111'].map((digest) => Buffer.from(
+      chunk(1, 18_000) + prelude({
+        v: 'mc1', f: [`/_expo/static/js/web/route-${digest}.js`], c: [[0]], m: [{ 7: 0 }], p: '',
+      }, true),
+    ))
+    const files = runtimeSources.map((_, index) => path.join(webDir, `__expo-metro-runtime-${index}.js`))
+    files.forEach((file, index) => fs.writeFileSync(file, runtimeSources[index]))
+    expect(runNodeCli([script, dist]).status).toBe(0)
+    const copies = files.map((file) => fs.readFileSync(file + '.br'))
+    expect(copies[1].length).toBe(copies[0].length)
+    expect(copies[0].equals(copies[1])).toBe(false)
+    const measured = compressedSizesSync(runtimeSources, { workers: 2 })
+    copies.forEach((copy, index) => {
+      expect(zlib.brotliDecompressSync(copy)).toEqual(runtimeSources[index])
+      expect(copy.length).toBe(measured[index].brotli)
+    })
+    fs.writeFileSync(files[0] + '.br', zlib.brotliCompressSync(runtimeSources[0]))
+    fs.unlinkSync(files[1] + '.br')
+    const verification = runNodeCli([script, '--verify', dist])
+    expect(verification.status).toBe(1)
+    expect(verification.stderr).toContain('__expo-metro-runtime-0.js.br: differs from the measured Brotli encoding')
+    expect(verification.stderr).toContain('__expo-metro-runtime-1.js.br: packed runtime copy is missing')
   })
 
   it('refuses a copy that no longer matches its source', () => {
