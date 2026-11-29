@@ -44,10 +44,12 @@ const EAGER_ROUTE_VARIANTS: Record<string, { whenEntry: string; whenHtml: string
     maxBrotliKB: 578.9,
   },
 }
-// #3518: measured full delivery of the canonical SSR export fb7941154,
-// including the Metro runtime's fixed-length Brotli block.
-const ENTRY_BROTLI_BYTES = 232586
-const HOME_BROTLI_BYTES = 444452
+// #3518: measured full delivery of the canonical SSR export, including the
+// Metro runtime's fixed-length Brotli block. #3532 (owner decision 29.11.2026):
+// re-pinned to probe f06d988aa — only the app version in the embedded app.json
+// manifest changed (one byte, code +0); #3541 removes that manifest from web.
+const ENTRY_BROTLI_BYTES = 232868
+const HOME_BROTLI_BYTES = 444687
 const MAX_GLOBAL_REQUEST_SPARE_PCT = 5
 const EAGER_REQUEST_PIN_START = '// bundle-budget-sync:eager-requests:start'
 const EAGER_REQUEST_PIN_END = '// bundle-budget-sync:eager-requests:end'
