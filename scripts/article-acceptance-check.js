@@ -123,7 +123,9 @@ function headingTexts(html) {
 // на разделы не проверяются: «Как добраться до …?» — нормальный вопрос; эмодзи
 // дефект и в них.
 const GUIDE_HEADINGS = ['вступление', 'что увидели', 'как прошло', 'итог', 'итоги', 'точки', 'описание',
-  'наши впечатления', 'сложность маршрута', 'история', 'легенды и факты', 'маршрут в цифрах'];
+  'наши впечатления', 'сложность маршрута', 'история', 'легенды и факты', 'маршрут в цифрах',
+  // Сводки в начале статьи нет (решение владельца 28.11.2026): практика — только «Если соберётесь».
+  'коротко', 'кратко', 'в двух словах', 'коротко о главном'];
 const GUIDE_HEADING_PREFIXES = ['практическая информация', 'как добраться', 'что взять', 'что посмотреть',
   'как перемещаться', 'когда лучше ехать', 'когда ехать', 'где поесть', 'где остановиться', 'где жить',
   'главные музеи', 'какие музеи'];
@@ -151,6 +153,57 @@ function checkGenreHeadings(html) {
   if (practice > 1) problems.push(`«Если соберётесь» заголовком: ${practice}`);
   // Справка о местах, где автора не было, — один блок в хвосте (решение владельца 08.11.2026).
   if (reference > 1) problems.push(`«Что ещё посмотреть» заголовком: ${reference}`);
+  return problems;
+}
+
+// Структура тела: пустой заголовок (`<h2></h2>`, `<h2>&nbsp;</h2>`) — след
+// визарда, а FAQ вставлен дважды (абзацами и `<details>`, 597/761/965–968) — след
+// повторного прогона дописывания. Ни то, ни другое не видно в API-эхе правки.
+function normQuestion(text) {
+  return stripTags(text).toLowerCase().replace(/ё/g, 'е').replace(/[\s\u00A0]+/g, ' ').replace(/[?.!…:\s]+$/u, '').trim();
+}
+
+// Вопрос FAQ — текст, который кончается «?»: `<summary>` (служебный «Показать
+// маршрут» — не вопрос), `<p><strong>…?</strong>` (тег внутри и «?» сразу за
+// `</strong>` тоже) и заголовок-вопрос h2–h4.
+const FAQ_QUESTION_RES = [
+  /<summary\b[^>]*>([\s\S]*?)<\/summary>/gi,
+  /<p\b[^>]*>\s*<(?:strong|b)\b[^>]*>([\s\S]{4,300}?)<\/(?:strong|b)>\s*(\?)?/gi,
+  /<h([2-4])\b[^>]*>([\s\S]*?)<\/h\1>/gi,
+];
+const FAQ_HEADING_RE = /^(частые вопросы|часто задаваемые вопросы|вопросы и ответы|faq)/iu;
+
+function faqQuestions(body) {
+  const out = [];
+  FAQ_QUESTION_RES.forEach((re, kind) => {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(body)) !== null) {
+      const raw = kind === 2 ? m[2] : m[1];
+      const text = stripTags(raw) + (kind === 1 && m[2] ? '?' : '');
+      if (/\?\s*$/u.test(text)) out.push(normQuestion(text));
+    }
+  });
+  return out.filter(Boolean);
+}
+
+function checkBodyStructure(html) {
+  const body = String(html || '');
+  const problems = [];
+  const empty = (body.match(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi) || [])
+    // Заголовок с одной картинкой (`<h2><img …></h2>`, 319, 537) не пустой: это фото
+    // в обёртке визарда, удалять его вместе с заголовком нельзя.
+    .filter((h) => !/<img\b/i.test(h) && !stripTags(h).replace(/\u00A0/g, '').trim()).length;
+  if (empty) problems.push(`пустых заголовков: ${empty}`);
+  const faqHeadings = headingTexts(body).filter((t) => FAQ_HEADING_RE.test(t)).length;
+  if (faqHeadings > 1) problems.push(`блоков «Частые вопросы»: ${faqHeadings}`);
+  const counts = new Map();
+  for (const q of faqQuestions(body)) counts.set(q, (counts.get(q) || 0) + 1);
+  const repeated = [...counts].filter(([, n]) => n > 1);
+  if (repeated.length) {
+    problems.push(`вопросы FAQ повторяются: ${repeated.slice(0, 3).map(([q, n]) => `«${q}» ×${n}`).join(', ')}`
+      + (repeated.length > 3 ? ` и ещё ${repeated.length - 3}` : ''));
+  }
   return problems;
 }
 
@@ -408,6 +461,7 @@ async function runChecks({ id, origin = 'https://metravel.by', fetchImpl = fetch
   const nearby = headings.filter((h) => /что рядом/iu.test(h)).length;
   results.push(check('nearby', '«Что рядом» ровно один', nearby === 1 ? [] : [`найдено ${nearby}`]));
   results.push(check('genre-2d', 'заголовки по жанру 2d: без <h1>, эмодзи и разделов путеводителя', checkGenreHeadings(fields.description)));
+  results.push(check('body-structure', 'без пустых заголовков и задвоенного FAQ', checkBodyStructure(fields.description)));
   const questBlocks = headings.filter((h) => /^квесты по городам рядом$/iu.test(h)).length;
   const questCheck = checkQuestLinks(questLinks(fields.description), quests);
   results.push(check('quests', '«Квесты по городам рядом» ровно один, ссылки из /api/quests/',
@@ -483,6 +537,7 @@ if (require.main === module) main().then((code) => process.exit(code));
 
 module.exports = {
   PEOPLE_IN_CAPTION_RE,
+  checkBodyStructure,
   checkCreatedAt,
   checkGenreHeadings,
   checkPointNames,

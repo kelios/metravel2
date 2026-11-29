@@ -12,7 +12,8 @@ metravel_publish.py — движок черновиков путешествий
   * пустые plus/minus/recommendation/youtube_link уходят `null`, сентинела нет;
   * правка существующей статьи эхом сохраняет publish/moderation и поля, которых нет в черновике;
   * descimg кладёт в тело только `travel-description-image` (перезаливка, alt = имя точки);
-  * между заливками `POST /api/upload` выдерживается пауза ≥ max(длительность запроса, 10 с) (#2306).
+  * между заливками `POST /api/upload` выдерживается пауза ≥ max(длительность запроса, 10 с) (#2306) —
+    на всю машину: параллельные движки ждут общий файловый lock.
 
 CLI:
   # создать/обновить черновик из markdown (date: YYYY-MM-DD | YYYY-MM | A..B обязателен для новой)
@@ -475,13 +476,34 @@ def _resize(src):
 # Без пауз заливка держит хост на 70–90 %, API живым пользователям — по 5 с, а monitor.sh
 # шлёт владельцу «SYSTEM ALERT» (#2306). Поэтому строго последовательно и duty ≤ 50 %:
 # следующая заливка стартует не раньше max(длительность прошлой, 10 с) после её конца.
+# Ограничение — на всю машину, а не на процесс: в пакете статей года (year-batch.md)
+# два движка в разных сессиях иначе льют одновременно. Поэтому слот — файловый lock
+# (flock держится на время запроса), а конец прошлой заливки — в общем файле.
 UPLOAD_MIN_PAUSE_S = 10
-_LAST_UPLOAD = {"end": None, "took": 0.0}
+UPLOAD_PACE_FILE = os.path.expanduser("~/.cache/metravel/upload-pace.json")
 
-def _pace_upload():
-    if _LAST_UPLOAD["end"] is None: return
-    wait = _LAST_UPLOAD["end"] + max(_LAST_UPLOAD["took"], UPLOAD_MIN_PAUSE_S) - time.monotonic()
-    if wait > 0: time.sleep(wait)
+class _upload_slot:
+    def __enter__(self):
+        import fcntl
+        os.makedirs(os.path.dirname(UPLOAD_PACE_FILE), exist_ok=True)
+        self.lock = open(UPLOAD_PACE_FILE + ".lock", "w")
+        fcntl.flock(self.lock, fcntl.LOCK_EX)  # другой процесс льёт — ждём его конца
+        try:
+            with open(UPLOAD_PACE_FILE) as fh: last = json.load(fh)
+        except (OSError, ValueError): last = {}
+        wait = last.get("end", 0) + max(last.get("took", 0), UPLOAD_MIN_PAUSE_S) - time.time()
+        if wait > 0: time.sleep(wait)
+        self.started = time.time()
+        return self
+
+    def __exit__(self, *exc):
+        import fcntl
+        end = time.time()
+        try:
+            with open(UPLOAD_PACE_FILE, "w") as fh: json.dump({"end": end, "took": end - self.started}, fh)
+        finally:
+            fcntl.flock(self.lock, fcntl.LOCK_UN); self.lock.close()
+        return False
 
 def upload_image(file, collection, id_):
     import secrets
@@ -495,12 +517,8 @@ def upload_image(file, collection, id_):
     parts.append(("--" + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="' + filename + '"\r\nContent-Type: image/jpeg\r\n\r\n').encode())
     with open(dst, 'rb') as source: parts.append(source.read())
     parts.append(('\r\n--' + boundary + '--\r\n').encode())
-    _pace_upload()
-    started = time.monotonic()
-    try:
+    with _upload_slot():
         code, body = _authenticated("POST", "/upload", b''.join(parts), "multipart/form-data; boundary=" + boundary)
-    finally:
-        _LAST_UPLOAD["end"] = time.monotonic(); _LAST_UPLOAD["took"] = _LAST_UPLOAD["end"] - started
     try: url = json.loads(body).get("url")
     except Exception: url = None
     return str(code), url

@@ -6,6 +6,7 @@
  */
 const {
   checkCreatedAt,
+  checkBodyStructure,
   checkGenreHeadings,
   checkPointNames,
   checkQuestLinks,
@@ -171,10 +172,60 @@ describe('article-acceptance-check: правила по отдельности',
     ].join(''))).toEqual([]);
   });
 
+  it('сводка «Коротко» в начале — раздел путеводителя, практика только в «Если соберётесь»', () => {
+    expect(checkGenreHeadings('<h2>Коротко</h2><table></table><h2>В двух словах:</h2><h2>Короткий подъём к замку</h2>'))
+      .toEqual(['раздел путеводителя «Коротко»', 'раздел путеводителя «В двух словах:»']);
+  });
+
   it('справка «Что ещё посмотреть» о непосещённых местах — один блок в хвосте', () => {
     expect(checkGenreHeadings(
       '<h2>Что ещё посмотреть в Будапеште</h2><h2>Что еще посмотреть рядом</h2>',
     )).toEqual(['«Что ещё посмотреть» заголовком: 2']);
+  });
+
+  it('структура тела: пустые заголовки и задвоенный FAQ — дефект', () => {
+    expect(checkBodyStructure([
+      '<h2></h2><h3>&nbsp;</h3><h2> <br> </h2>',
+      '<h2>Частые вопросы: Потсдам</h2><p><strong>Можно ли с собакой?</strong> Да.</p>',
+      '<h2>Частые вопросы: Потсдам</h2><details><summary><strong>Можно ли с собакой?</strong></summary><p>Да.</p></details>',
+    ].join(''))).toEqual([
+      'пустых заголовков: 3',
+      'блоков «Частые вопросы»: 2',
+      'вопросы FAQ повторяются: «можно ли с собакой» ×2',
+    ]);
+  });
+
+  it('структура тела: повтор FAQ ловится и в h3-вопросах, «Часто задаваемых», с тегом внутри <strong>', () => {
+    expect(checkBodyStructure([
+      '<h2>Часто задаваемые вопросы</h2><h3>Где парковка?</h3><p>У входа.</p>',
+      '<h2>Часто задаваемые вопросы</h2><details><summary><strong>Где <em>парковка</em></strong>?</summary></details>',
+      '<p><strong>Можно ли <em>с собакой</em></strong>? Да.</p>',
+      '<details><summary><strong>Можно ли с собакой?</strong></summary></details>',
+    ].join(''))).toEqual([
+      'блоков «Частые вопросы»: 2',
+      'вопросы FAQ повторяются: «где парковка» ×2, «можно ли с собакой» ×2',
+    ]);
+  });
+
+  it('структура тела: заголовок с одной картинкой не пустой', () => {
+    expect(checkBodyStructure(
+      '<h2><img src="https://metravel.by/x.jpg" alt="Замок"></h2><h3> <img src="y.jpg"> </h3>',
+    )).toEqual([]);
+  });
+
+  it('структура тела: служебный <summary> без вопроса не считается FAQ', () => {
+    expect(checkBodyStructure(
+      '<details><summary>Показать маршрут</summary></details><details><summary>Показать маршрут</summary></details>',
+    )).toEqual([]);
+  });
+
+  it('структура тела: один FAQ на <details> и заголовки с текстом — норма', () => {
+    expect(checkBodyStructure([
+      '<h2>Замок над долиной</h2><p><strong>Важно?</strong></p>',
+      '<h2>Частые вопросы</h2>',
+      '<details><summary><strong>Можно ли с собакой?</strong></summary><p>Да.</p></details>',
+      '<details><summary><strong>Где парковка?</strong></summary><p>У входа.</p></details>',
+    ].join(''))).toEqual([]);
   });
 
   it('ссылки квестов сверяются с парой (city_id, quest_id) из API', () => {
