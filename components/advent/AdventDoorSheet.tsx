@@ -29,6 +29,8 @@ import AdventPostcard from './AdventPostcard'
 import AdventSparkles from './AdventSparkles'
 import AdventWindowCrop from './AdventWindowCrop'
 import AdventRegionSwitch from './AdventRegionSwitch'
+import AdventNextDoorTeaser from './AdventNextDoorTeaser'
+import AdventReminderButton from './AdventReminderButton'
 import AdventGameTask from './tasks/AdventGameTask'
 import { useAdventPaper } from './useAdventPaper'
 
@@ -42,6 +44,12 @@ type Props = {
   /** Дверцы, задания которых засчитал сервер по действию на сайте (#2867). */
   creditedDays?: ReadonlySet<number>
   campaignYear: number
+  /** Следующая закрытая дверца и сегодня — для тизера «Завтра» в листе дверцы дня (#3517). */
+  nextDoor?: AdventDoorView | null
+  todayIso?: string | null
+  /** Все дверцы и время кампании — для напоминания в календаре. */
+  doors?: readonly AdventDoorView[]
+  now?: Date
   onClose: () => void
   onCompleteTask: (day: number) => void
 }
@@ -53,7 +61,7 @@ const HEADER_ASPECT = 16 / 9
  * «бумага» с подарком, «маленькое задание на сегодня» и бирка награды.
  * Гостю вместо задания — вход с возвратом к этому окну (#2861).
  */
-function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays, campaignYear, onClose, onCompleteTask }: Props) {
+function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays, campaignYear, nextDoor = null, todayIso = null, doors, now, onClose, onCompleteTask }: Props) {
   // Вариант «Беларусь / Польша» (#3486): подарок и задание выбранного региона, остальное общее.
   const [region, setRegion] = useAdventRegion()
   const door = useMemo(() => (rawDoor ? resolveAdventDoor(rawDoor, region) : null), [rawDoor, region])
@@ -290,6 +298,13 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
               {i18nT(done ? 'adventStatic:sheet.rewardReceived' : 'adventStatic:sheet.rewardWaiting')}
             </Text>
           </View>
+
+          {/* Только в листе дверцы дня: на прошлых и в превью «завтра» ничего не значит. */}
+          {!preview && nextDoor && todayIso && door.date === todayIso ? (
+            <AdventNextDoorTeaser nextDoor={nextDoor} todayIso={todayIso} paper={paper}>
+              {doors && now ? <AdventReminderButton doors={doors} todayIso={todayIso} now={now} year={campaignYear} placement="next" /> : null}
+            </AdventNextDoorTeaser>
+          ) : null}
         </View>
       ) : null}
     </BottomSheet>

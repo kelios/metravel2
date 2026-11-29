@@ -9,6 +9,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import AdventHeader, { isAdventPrelaunch } from './AdventHeader'
 import AdventWindowLegend from './AdventWindowLegend'
+import AdventReminderButton from './AdventReminderButton'
 import AdventBonusDoors from './AdventBonusDoors'
 import AdventShareCard from './AdventShareCard'
 import { doorName, formatDoorDate, todayDoorGiftTitle } from './adventDoorVisuals'
@@ -60,6 +61,9 @@ function AdventDockContent({ campaign, streak, syncState, preview, disabled, onP
         syncState={syncState}
       />
       {campaign.hydrated && !isAdventPrelaunch(campaign.openedCount, campaign.nextDoor) ? <AdventWindowLegend /> : null}
+      {!preview && campaign.hydrated ? (
+        <AdventReminderButton doors={campaign.doors} todayIso={campaign.today} now={campaign.now} year={campaign.campaign.year} placement="dock" />
+      ) : null}
       <AdventBonusDoors doors={campaign.doors} disabled={disabled} onPressDoor={onPressDoor} />
       {!preview && campaign.hydrated && campaign.openedCount > 0 ? (
         <AdventShareCard openedCount={campaign.openedCount} streak={streak} year={campaign.campaign.year} />

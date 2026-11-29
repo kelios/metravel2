@@ -158,6 +158,27 @@ describe('AdventScreen (#2861)', () => {
     expect(milestones.props.accessibilityRole).toBe('image')
   })
 
+  // #3517: в листе дверцы дня — что ждёт дальше, без подарка.
+  it('teases the next door in today’s sheet only', async () => {
+    const screen = await renderAt(new Date(2026, 11, 5, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-5'))
+    expect(screen.getByTestId('advent-next-door')).toBeTruthy()
+    expect(screen.getByText('Завтра')).toBeTruthy()
+    expect(screen.getByTestId('advent-next-door-line').props.children).toBe('Дверца 6: загадка')
+  })
+
+  it('names a later bonus door with its date instead of “tomorrow” and has no teaser on a past door', async () => {
+    const bonus = await renderAt(new Date(2026, 11, 25, 12))
+    await fireEvent.press(bonus.getByTestId('advent-door-25'))
+    expect(bonus.getByText('Следующая дверца')).toBeTruthy()
+    expect(bonus.getByTestId('advent-next-door-line').props.children).toBe('Бонусная дверца 31 декабря: план поездки')
+    expect(bonus.queryByText('Откроется 31 декабря')).toBeNull()
+
+    const past = await renderAt(new Date(2026, 11, 5, 12))
+    await fireEvent.press(past.getByTestId('advent-door-3'))
+    expect(past.queryByTestId('advent-next-door')).toBeNull()
+  })
+
   it('has neither legend nor milestones before launch', async () => {
     const screen = await renderAt(new Date(2026, 10, 28, 12))
     expect(screen.queryByTestId('advent-window-legend')).toBeNull()
