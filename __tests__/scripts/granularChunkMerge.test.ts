@@ -569,6 +569,38 @@ describe('byte-pinned route isolation (#3527)', () => {
     expect(merged.requiredChunksByEntryPath.get(at(home)).flatMap(names)).not.toContain('mapOnly.ts')
     expect(merged.requiredChunksByEntryPath.get(at('app/map.tsx')).flatMap(names)).toContain('mapOnly.ts')
   })
+
+  it('keeps a marker-owned shared payload separate and reserves its placement key', async () => {
+    const layout = 'app/_layout.tsx'
+    const home = 'app/index.tsx'
+    const catalog = 'app/catalog.tsx'
+    const plan = makePlan(
+      [['entry.js', 'initial'], [layout, 'dynamic'], [home, 'dynamic'], [catalog, 'dynamic']],
+      [
+        [[0], ['entry.js']],
+        [[1], [layout]],
+        [[2], [home]],
+        [[3], [catalog]],
+        [[1, 2, 3], ['catalogPayload.ts']],
+        [[1, 2], ['otherHome.ts']],
+        [[1, 3], ['otherCatalog.ts']],
+      ],
+    )
+    setFactory(plan, 'catalogPayload.ts', 9000).output![0].data!.code += '/*catalog-budget-marker*/'
+    setFactory(plan, 'otherHome.ts', 3500)
+    setFactory(plan, 'otherCatalog.ts', 500)
+    const merged: { chunks: Atom[]; requiredChunksByEntryPath: Map<string, Atom[]> } = await withPolicy({
+      ...policy, maxRequestsByRoute: { 'index.html': 13 },
+    }, async () => mergeGranularChunkPlan(plan, context), {
+      '__shared:catalog': { marker: 'catalog-budget-marker' },
+    })
+    const markerChunk = chunkOf(merged, 'catalogPayload.ts')!
+    expect(markerChunk.ownerEntries).toBe(0b1110n)
+    expect(names(markerChunk)).toEqual(['catalogPayload.ts'])
+    expect(merged.chunks.filter((chunk) => chunk.ownerEntries === markerChunk.ownerEntries)).toEqual([markerChunk])
+    expect(merged.requiredChunksByEntryPath.get(at(catalog))).toContain(markerChunk)
+    expect(chunkOf(merged, layout)?.ownerEntries).toBe(1n << 1n)
+  })
 })
 
 // A negative budget refuses every priced merge: only identical route sets ship together.
@@ -874,12 +906,12 @@ type Policy = {
   maxRequestsByRoute: Record<string, number>; maxBrotliBytesByRoute: Record<string, number>; maxBrotliKBByRoute?: Record<string, number>
   routeVariants?: Record<string, { whenEntry: string; whenHtml: string; maxRequests: number; maxBrotliKB: number }>
 }
-async function withPolicy<T>(policy: Policy, action: () => Promise<T>) {
+async function withPolicy<T>(policy: Policy, action: () => Promise<T>, chunks?: Record<string, { marker: string }>) {
   const exists = fs.existsSync
   const read = fs.readFileSync
   const file = at('config/bundle-budget.json')
   const existsSpy = jest.spyOn(fs, 'existsSync').mockImplementation((candidate: unknown) => candidate === file || exists(candidate))
-  const readSpy = jest.spyOn(fs, 'readFileSync').mockImplementation((candidate: unknown, ...args: unknown[]) => candidate === file ? JSON.stringify({ eager: policy }) : Reflect.apply(read, fs, [candidate, ...args]))
+  const readSpy = jest.spyOn(fs, 'readFileSync').mockImplementation((candidate: unknown, ...args: unknown[]) => candidate === file ? JSON.stringify({ eager: policy, chunks }) : Reflect.apply(read, fs, [candidate, ...args]))
   try { return await action() } finally { existsSpy.mockRestore(); readSpy.mockRestore() }
 }
 
