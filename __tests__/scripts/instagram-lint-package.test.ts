@@ -8,7 +8,7 @@ const SCRIPT = path.join(__dirname, '../../scripts/instagram/lint-package.py')
 const CLEAN_CAPTION = [
   'Касина-Велька из Кракова: круг 11,5 км с видом на Татры',
   '',
-  'В субботу мы с Сергеем поехали в Бескид Выспова. Я давно хотела пройти этот круг осенью.',
+  'В субботу мы с Сергеем поехали в Бескид Выспова, потому что прогноз наконец обещал солнце и чистое небо над Татрами. Я давно хотела пройти этот круг осенью, когда буки на склонах становятся рыжими, а тропа почти пустая. На вершине мы сидели у часовни и долго смотрели, как облака уползают за горы)))',
   '',
   'Полный маршрут на metravel.by, ссылка в профиле. А вы были в Бескиде Выспова?',
   '',
@@ -127,6 +127,68 @@ describe('instagram lint-package', () => {
       '#беларусь #замкибеларуси #metravel',
     ].join('\n')
     expect(lint(makePackage('rhythm-numbered', { 'caption.txt': numbered })).rules.filter((r: string) => r === 'V15')).toEqual([])
+  })
+
+  it('checks rhythm of a short caption (4+ sentences) and stops the story at the practical block', () => {
+    const shortChopped = [
+      'Мельница на Ислочи в 40 км от Минска',
+      '',
+      'Приехали зимой. Снега было много. Погулять не вышло. Мы пожарили шашлыки.',
+      '',
+      '#беларусь #ислочь',
+    ].join('\n')
+    expect(lint(makePackage('rhythm-short', { 'caption.txt': shortChopped })).rules.filter((r: string) => r === 'V15')).toEqual(['V15', 'V15'])
+
+    const withCta = [
+      'В 40 минутах от Минска стоит ДОТ, где уцелели даже двери',
+      '',
+      'В конце сентября я приезжала домой и выбралась погулять к роднику, который прячется в овраге у самой деревни.',
+      'Здорово, что можно не только спуститься к воде, но и пройти вдоль ручья, а сад камней как раз по дороге.',
+      'Потом ДОТ в поле и руины конюшни усадьбы, очень впечатляющие, особенно если смотреть на них из травы.',
+      'А сам дом особо ничем не запомнился, хотя отреставрирован он, конечно, ужасно, но хотя бы целый.',
+      '',
+      'Если соберётесь:',
+      '— обувь удобная.',
+      '',
+      'Координаты — на metravel.by. Отправьте тому, с кем поедете. Сохраните.',
+      '',
+      '#беларусь',
+    ].join('\n')
+    expect(lint(makePackage('rhythm-cta', { 'caption.txt': withCta })).rules.filter((r: string) => r === 'V15')).toEqual([])
+
+    // Без справки последний абзац-призыв в ритм не входит.
+    const ctaNoPractical = withCta.replace('Если соберётесь:\n— обувь удобная.\n\n', '')
+    expect(ctaNoPractical).not.toContain('Если соберётесь')
+    expect(lint(makePackage('rhythm-cta-no-practical', { 'caption.txt': ctaNoPractical })).rules.filter((r: string) => r === 'V15')).toEqual([])
+
+    // «Отправились», «сохранилась» — не призыв: последний абзац рассказа остаётся в ритме.
+    const storyEndsOtpravilis = [
+      'Мельница на Ислочи в 40 км от Минска',
+      '',
+      'В феврале мы ехали на шашлыки в лес и по дороге заехали к мельнице, которую давно хотели увидеть вблизи.',
+      '',
+      'Потом мы отправились к реке. Сохранилась только стена. Было холодно. Уехали.',
+      '',
+      '#беларусь',
+    ].join('\n')
+    expect(lint(makePackage('rhythm-otpravilis', { 'caption.txt': storyEndsOtpravilis })).rules).toContain('V15')
+
+    // Справка в одну строку «Если соберётесь: …» тоже заканчивает рассказ.
+    const inlinePractical = withCta.replace('Если соберётесь:\n— обувь удобная.', 'Если соберётесь: обувь удобная.')
+    expect(inlinePractical).toContain('Если соберётесь: обувь')
+    expect(lint(makePackage('rhythm-inline-practical', { 'caption.txt': inlinePractical })).rules.filter((r: string) => r === 'V15')).toEqual([])
+
+    // Абзац рассказа, начатый словами «Если соберётесь…», справкой не считается и рассказ не обрывает.
+    const storyStartsEsli = [
+      'Мельница на Ислочи в 40 км от Минска',
+      '',
+      'Если соберётесь зимой, берите термос, потому что у руин негде погреться и ветер с реки пробирает насквозь.',
+      '',
+      'Приехали. Снег. Холод. Ушли.',
+      '',
+      '#беларусь',
+    ].join('\n')
+    expect(lint(makePackage('rhythm-story-esli', { 'caption.txt': storyStartsEsli })).rules).toContain('V15')
   })
 
   it('scans every package text with the shared Belarus denylist', () => {
@@ -460,8 +522,7 @@ describe('instagram lint-package', () => {
     const longHook = CLEAN_CAPTION.replace('Касина-Велька из Кракова: круг 11,5 км с видом на Татры', 'Касина-Велька '.repeat(10).trim())
     expect(lint(makePackage('hook-long', { 'caption.txt': longHook })).rules).toEqual(['F3'])
 
-    const longCaption = CLEAN_CAPTION.replace('Я давно хотела пройти этот круг осенью.',
-      'Я давно хотела пройти этот круг осенью. ' + 'Тропа шла лесом вдоль ручья. '.repeat(30))
+    const longCaption = CLEAN_CAPTION.replace('Я давно', 'Тропа шла лесом вдоль ручья. '.repeat(30) + 'Я давно')
     expect(lint(makePackage('caption-long', { 'caption.txt': longCaption })).rules).toContain('F4')
     const legacy = makePackage('caption-legacy', {
       'caption.txt': longCaption,
@@ -470,8 +531,7 @@ describe('instagram lint-package', () => {
     })
     expect(lint(legacy).rules).not.toContain('F4')
     // lint-allow возвращает прежний предел 1800, а не снимает проверку
-    const huge = CLEAN_CAPTION.replace('Я давно хотела пройти этот круг осенью.',
-      'Я давно хотела пройти этот круг осенью. ' + 'Тропа шла лесом вдоль ручья. '.repeat(70))
+    const huge = CLEAN_CAPTION.replace('Я давно', 'Тропа шла лесом вдоль ручья. '.repeat(70) + 'Я давно')
     const legacyHuge = lint(makePackage('caption-legacy-huge', {
       'caption.txt': huge,
       'package.md': CHECKLIST + '\nlint-allow: F4 длина — пакет поставлен до 28.11.2026',
@@ -501,8 +561,7 @@ describe('instagram lint-package', () => {
   })
 
   it('refuses lint-allow F2/F3/F4 for a package not scheduled before 28.11.2026 (LA)', () => {
-    const longCaption = CLEAN_CAPTION.replace('Я давно хотела пройти этот круг осенью.',
-      'Я давно хотела пройти этот круг осенью. ' + 'Тропа шла лесом вдоль ручья. '.repeat(30))
+    const longCaption = CLEAN_CAPTION.replace('Я давно', 'Тропа шла лесом вдоль ручья. '.repeat(30) + 'Я давно')
     const allow = CHECKLIST + '\nlint-allow: F4 длина — хочу старый лимит'
     const noDate = lint(makePackage('allow-no-date', { 'caption.txt': longCaption, 'package.md': allow }))
     expect(noDate.rules.filter((r: string) => r !== 'V15')).toEqual(['F4', 'LA'])

@@ -36,8 +36,9 @@
   R18 — в package.md чек-лист раздела 18: строка на каждый номер V1–V11 и F1–F13
         с отметкой («- V1 да: …», «V10 не применяется»);
   V15 — ритм рассказа в подписи (владелец 28.11.2026: «читаются какие-то короткие фразы»):
-        в рассказе подписи (без первой строки-хука, блока «Если соберётесь», строк-пунктов
-        «—», «•», номеров «1.», «Музыка:» и хештегов; улыбка «)))» — конец фразы, сокращение «в.» — нет) при 8+ предложениях коротких (до 7 слов) не больше 25 %, а
+        в рассказе подписи (от второй строки до заголовка «Если соберётесь:», а без справки —
+        без последнего абзаца-призыва; без строк-пунктов «—», «•», номеров «1.», «Музыка:» и
+        хештегов; улыбка «)))» — конец фразы, сокращение «в.» — нет) при 4+ предложениях коротких (до 7 слов) не больше 25 %, а
         длинных (от 15 слов) не меньше трети; ориентир — её статьи: 15–20 % и 40–67 %
         (docs/INSTAGRAM_VOICE_SAMPLES.md);
   R16 — в package.md есть строка «Состав поездки: …» (кто ходил — «мы с Сергеем», «я одна»,
@@ -230,7 +231,7 @@ def check_caption(caption, allowed=frozenset()):
     return hits
 
 
-RHYTHM_MIN_SENTENCES = 8
+RHYTHM_MIN_SENTENCES = 4
 RHYTHM_SHORT_WORDS = 7
 RHYTHM_LONG_WORDS = 15
 RHYTHM_SHORT_MAX = 0.25
@@ -243,7 +244,12 @@ SENTENCE_GAP_RE = re.compile(r'(?:(?<=[.!?…])|(?<=[.!?…][»"])|(?<=\)))\s+(?
 ABBREVIATION_END_RE = re.compile(r'(?:^|[\s(«"])(?:в|вв|ул|св|им|т\.\s?е|т\.\s?д|т\.\s?п)\.$',
                                  re.IGNORECASE)
 WORD_RE = re.compile(r'[\wёЁ]+(?:-[\wёЁ]+)*')
-PRACTICAL_BLOCK_RE = re.compile(r'^\s*если\s+соберётесь', re.IGNORECASE)
+# Заголовок справки — «Если соберётесь…» с двоеточием до конца первой фразы («Если соберётесь:»,
+# «Если соберётесь (цены на 2026):», «Если соберётесь: кошки в рюкзак»); абзац рассказа, начатый
+# теми же словами («Если соберётесь зимой, берите термос…»), справкой не считается.
+PRACTICAL_BLOCK_RE = re.compile(r'^\s*если\s+собер[её]тесь[^.!?\n]*:', re.IGNORECASE)
+# Призыв в конце подписи без справки: ссылка на сайт или «отправьте/сохраните» — короткий по природе.
+CTA_PARAGRAPH_RE = re.compile(r'metravel\.by|\b(?:отправь|сохрани)(?:те)?\b', re.IGNORECASE)
 LIST_LINE_RE = re.compile(r'^\s*[—–\-•·*]\s')
 NUMBERED_MARKER_RE = re.compile(r'^\s*\d{1,2}[.)]\s+')
 
@@ -264,13 +270,25 @@ def split_sentences(text):
 
 
 def caption_story_sentences(caption):
-    """Предложения рассказа подписи: без первой строки-хука, справки, пунктов, музыки и хештегов."""
+    """Предложения рассказа подписи: без первой строки-хука, пунктов, музыки и хештегов.
+
+    Рассказ кончается на заголовке «Если соберётесь:»: справка и призыв после него («Координаты —
+    на metravel.by. Отправьте тому, с кем поедете.») короткие по природе и в ритм не входят. Если
+    справки нет, из рассказа выпадает последний абзац-призыв."""
     body = '\n'.join(caption.strip().split('\n')[1:])
-    sentences = []
+    story, practical = [], False
     for paragraph in re.split(r'\n\s*\n', body):
         block = paragraph.strip()
-        if not block or HASHTAG_RE.match(block) or PRACTICAL_BLOCK_RE.match(block) or block.startswith('Музыка:'):
+        if block and PRACTICAL_BLOCK_RE.match(block.split('\n')[0]):
+            practical = True
+            break
+        if not block or HASHTAG_RE.match(block) or block.startswith('Музыка:'):
             continue
+        story.append(block)
+    if not practical and len(story) > 1 and CTA_PARAGRAPH_RE.search(story[-1]):
+        story.pop()
+    sentences = []
+    for block in story:
         lines = [NUMBERED_MARKER_RE.sub('', line) for line in block.split('\n') if not LIST_LINE_RE.match(line)]
         sentences += split_sentences(' '.join(lines))
     return sentences
