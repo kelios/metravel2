@@ -20,6 +20,8 @@ type Props = {
   /** Год и день дверцы: вместе с аккаунтом задают «своё» предсказание. */
   seed: string
   xp?: number
+  /** Гость (#3519): без «дверца засчитана». */
+  guest?: boolean
   onComplete: () => void
   share: AdventGameShareContext
 }
@@ -31,7 +33,7 @@ const FLIP_MS = 260
  * доброе предсказание. Оно своё у каждого аккаунта и не меняется при повторном
  * открытии — как настоящее гадание, а не лотерея.
  */
-function AdventFortuneTask({ game, seed, xp, onComplete, share }: Props) {
+function AdventFortuneTask({ game, seed, xp, guest = false, onComplete, share }: Props) {
   const paper = useAdventPaper()
   const styles = useMemo(() => createStyles(paper), [paper])
   const reduceMotion = useReduceMotion()
@@ -77,7 +79,7 @@ function AdventFortuneTask({ game, seed, xp, onComplete, share }: Props) {
       </Animated.View>
       {revealed ? (
         <>
-          <AdventCelebration testID="advent-fortune-celebration" text={i18nT('adventStatic:game.fortune.done')} xp={xp} />
+          <AdventCelebration testID="advent-fortune-celebration" text={guest ? i18nT('adventStatic:game.fortune.doneGuest') : i18nT('adventStatic:game.fortune.done')} xp={xp} />
           <AdventGameShare
             {...share}
             kind="fortune"

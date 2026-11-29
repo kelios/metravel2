@@ -315,16 +315,54 @@ describe('AdventScreen (#2861)', () => {
     expect(screen.getByTestId('advent-reward-state').props.children).toBe('Получено')
   })
 
-  it('lets a guest open the gift but routes tasks to login with a return path', async () => {
+  it('lets a guest open the gift but routes site-action tasks to login with a return path', async () => {
     mockAuth = { isAuthenticated: false, userId: null as unknown as string, authReady: true }
-    const screen = await renderAt(new Date(2026, 11, 1, 12))
-    await fireEvent.press(screen.getByTestId('advent-door-1'))
+    const screen = await renderAt(new Date(2026, 11, 4, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-4'))
     expect(screen.getByTestId('advent-guest-block')).toBeTruthy()
-    expect(useAdventProgressStore.getState().byOwner.guest.opened['1']).toBe('2026-12-01')
-    expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['1']).toBeUndefined()
+    expect(useAdventProgressStore.getState().byOwner.guest.opened['4']).toBe('2026-12-04')
+    expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['4']).toBeUndefined()
     const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } }
     await fireEvent.press(screen.getByTestId('advent-guest-login'))
-    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?redirect=%2Fadvent%3Fday%3D1&intent=advent$/))
+    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?redirect=%2Fadvent%3Fday%3D4&intent=advent$/))
+  })
+
+  // #3519: гость играет до входа; решение ждёт входа на этом устройстве.
+  it('lets a guest solve a riddle, keeps it on the device and asks to sign in to count it', async () => {
+    mockAuth = { isAuthenticated: false, userId: null as unknown as string, authReady: true }
+    const screen = await renderAt(new Date(2026, 11, 3, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-3'))
+    expect(screen.queryByTestId('advent-guest-block')).toBeNull()
+    expect(screen.queryByTestId('advent-guest-solved')).toBeNull()
+    await fireEvent.changeText(screen.getByTestId('advent-riddle-input'), 'несвиж')
+    await fireEvent.press(screen.getByTestId('advent-riddle-check'))
+    expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['3']).toBe('2026-12-03')
+    expect(screen.getByTestId('advent-guest-solved')).toBeTruthy()
+    expect(screen.getByText('Дверца 3 ждёт: войдите, чтобы засчитать')).toBeTruthy()
+    expect(screen.getByTestId('advent-reward-state').props.children).toBe('Ждёт вас')
+    const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } }
+    await fireEvent.press(screen.getByTestId('advent-guest-login'))
+    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?redirect=%2Fadvent%3Fday%3D3&intent=advent$/))
+  })
+
+  // Гостю зачёта нет: ни «+XP», ни «засчитана» — только «ждёт входа» (#3519).
+  it('celebrates a guest selfcheck without crediting the door or showing XP', async () => {
+    mockAuth = { isAuthenticated: false, userId: null as unknown as string, authReady: true }
+    const screen = await renderAt(new Date(2026, 11, 5, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-5'))
+    await fireEvent.press(screen.getByTestId('advent-selfcheck-submit'))
+    expect(screen.getByText('Звание ваше!')).toBeTruthy()
+    expect(screen.queryByText(/засчитана/)).toBeNull()
+    expect(screen.queryByTestId('advent-selfcheck-celebration-xp')).toBeNull()
+    expect(screen.getByText('Дверца 5 ждёт: войдите, чтобы засчитать')).toBeTruthy()
+    expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['5']).toBe('2026-12-05')
+  })
+
+  it('keeps the wishlist game behind sign-in: it writes to account lists', async () => {
+    mockAuth = { isAuthenticated: false, userId: null as unknown as string, authReady: true }
+    const screen = await renderAt(new Date(2026, 11, 2, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-2'))
+    expect(screen.getByTestId('advent-guest-block')).toBeTruthy()
   })
 
   it('does not write progress while auth is not ready', async () => {
@@ -360,6 +398,13 @@ describe('AdventScreen (#2861)', () => {
   describe('server progress (#2867)', () => {
     beforeEach(() => {
       useAuthStore.setState({ isAuthenticated: true, userId: '7' })
+    })
+
+    it('counts a task the guest solved on this device after sign-in (#3519)', async () => {
+      useAdventProgressStore.setState({ byOwner: { guest: { opened: { '3': '2026-12-03' }, tasksDone: { '3': '2026-12-03' } } } })
+      await renderAt(new Date(2026, 11, 3, 12))
+      await waitFor(() => expect(useAdventProgressStore.getState().byOwner.u7?.tasksDone['3']).toBe('2026-12-03'))
+      expect(useAdventProgressStore.getState().byOwner.guest).toBeUndefined()
     })
 
     it('moves guest progress of this device into the account after sign-in', async () => {

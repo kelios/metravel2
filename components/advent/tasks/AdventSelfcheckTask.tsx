@@ -16,6 +16,8 @@ import { createAdventGameStyles } from './adventGameStyles'
 type Props = {
   game: AdventSelfcheckGame
   xp?: number
+  /** Гость (#3519): без «дверца засчитана». */
+  guest?: boolean
   onComplete: () => void
   onOpenLink: (link: string) => void
   share: AdventGameShareContext
@@ -24,9 +26,9 @@ type Props = {
 /**
  * Тест «Настоящий ли вы путешественник?» (#3487): человек отмечает, что с ним
  * было, и получает звание с медалью. Обидных итогов нет — каждое звание
- * засчитывает дверцу и зовёт к следующему окну.
+ * засчитывает дверцу (гостю — после входа, #3519) и зовёт к следующему окну.
  */
-function AdventSelfcheckTask({ game, xp, onComplete, onOpenLink, share }: Props) {
+function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, share }: Props) {
   const paper = useAdventPaper()
   const styles = useMemo(() => createAdventGameStyles(paper), [paper])
   const [checked, setChecked] = useState<ReadonlySet<number>>(() => new Set())
@@ -63,7 +65,7 @@ function AdventSelfcheckTask({ game, xp, onComplete, onOpenLink, share }: Props)
             testID="advent-selfcheck-link"
           />
         ) : null}
-        <AdventCelebration testID="advent-selfcheck-celebration" text={i18nT('adventStatic:game.selfcheck.done')} xp={xp} />
+        <AdventCelebration testID="advent-selfcheck-celebration" text={guest ? i18nT('adventStatic:game.selfcheck.doneGuest') : i18nT('adventStatic:game.selfcheck.done')} xp={xp} />
         <AdventGameShare
           {...share}
           kind="title"
