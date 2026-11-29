@@ -5,7 +5,8 @@ import { formatDays } from '@/utils/pluralize'
 
 /**
  * #2904: первый экран статьи на mobile web (< 768 px) — h1 и строка меты над
- * галереей, подпись точки под фото мелким серым, дальше табы
+ * галереей, компактная подпись точки под фото (#3513: текст 15 px цветом текста,
+ * счётчик мелким серым), дальше табы
  * (`docs/features/ux-audit-2026-11-mocks.md` §4). Desktop-порядок не меняется.
  *
  * Порядок держит CSS, а не JS-ветка: `useResponsive` отдаёт ширину 0 на SSR и
@@ -77,7 +78,8 @@ ${SCREEN}="heading"]{order:-1}
 [${TRAVEL_FIRST_SCREEN_ATTR}="meta"]{order:-1;display:block;height:${F.metaLineHeightPx}px;margin:0 0 ${F.metaMarginBottomPx}px;font:400 ${F.metaFontSizePx}px/${F.metaLineHeightPx}px ${MOBILE_SANS_FONT};color:var(--color-textMuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 ${CAPTION}="root"]{padding:6px 4px 8px!important;gap:8px!important;align-items:baseline!important}
 ${CAPTION}="counter"]{flex-direction:row!important;align-items:baseline!important;gap:4px!important;padding-right:8px!important}
-${CAPTION}="position"],${CAPTION}="total"],${CAPTION}="text"]{font:400 13px/18px ${MOBILE_SANS_FONT}!important;font-style:normal!important;color:var(--color-textMuted)!important}
+${CAPTION}="position"],${CAPTION}="total"]{font:400 13px/21px ${MOBILE_SANS_FONT}!important;font-style:normal!important;color:var(--color-textMuted)!important}
+${CAPTION}="text"]{font:400 15px/21px ${MOBILE_SANS_FONT}!important;font-style:normal!important;color:var(--color-text)!important}
 }
 @media(min-width:${F.desktopMinWidth}){
 ${SCREEN}="heading"]{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:12px 0 4px}

@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native'
 import { act, render, screen } from '@testing-library/react-native'
 import SliderCaption from '@/components/travel/sliderParts/SliderCaption'
 import i18n from '@/i18n/instance'
@@ -40,5 +41,14 @@ describe('SliderCaption', () => {
       expect(screen.getByText('03')).toBeTruthy()
       expect(screen.getByText(caption)).toBeTruthy()
     }
+  })
+
+  // #3513: курсив с засечками в подписи читался тяжело — подпись прямым системным шрифтом.
+  it('renders the caption upright in the system font', async () => {
+    await render(<SliderCaption caption="Желудок: дворец" currentIndex={0} total={14} />)
+    const style = StyleSheet.flatten(screen.getByText('Желудок: дворец').props.style)
+    expect(style.fontStyle).toBe('normal')
+    expect(style.fontFamily).toBeUndefined()
+    expect(style.fontSize).toBeGreaterThanOrEqual(17)
   })
 })

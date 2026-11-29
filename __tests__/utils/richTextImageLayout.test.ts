@@ -360,3 +360,55 @@ describe('richTextImageLayout (журнальная раскладка по ор
     });
   });
 });
+
+// #3513: абзац «фото + текст» уводил текст на ширину кадра (≈130 знаков в строке на
+// desktop) и прижимал его к фото. Нормализация делит такой абзац на картинку и текст.
+describe('смешанный абзац «фото + текст»', () => {
+  const img = '<img src="1.jpg" width="1200" height="800" alt="Изображение" />';
+
+  it('делит картинку и следующий за ней текст на отдельные абзацы', () => {
+    const result = groupConsecutiveImages(`<p>${img}Руины замка XIV века.</p>`);
+    expect(result).toContain('<p>Руины замка XIV века.</p>');
+    expect(result).toContain('img-single-wide');
+    expect(result).not.toMatch(/<p[^>]*>\s*<img[^>]*>\s*Руины/);
+  });
+
+  it('сохраняет порядок, атрибуты абзаца и отбрасывает пограничные переносы', () => {
+    const result = groupConsecutiveImages(`<p class="ql-align-center">До фото<br>${img}<br>После фото</p>`);
+    const order = ['До фото', '1.jpg', 'После фото'].map((needle) => result.indexOf(needle));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(result).toContain('<p class="ql-align-center">До фото</p>');
+    expect(result).toContain('<p class="ql-align-center">После фото</p>');
+    expect(result).not.toMatch(/<p[^>]*><br>|<br><\/p>/);
+  });
+
+  it('не режет картинку внутри ссылки или выделения', () => {
+    const linked = `<p><a href="/travels/x">${img}</a>Текст</p>`;
+    const emphasized = `<p><em>${img}Подпись</em></p>`;
+    expect(groupConsecutiveImages(linked)).toContain(linked);
+    expect(groupConsecutiveImages(emphasized)).toContain(emphasized);
+  });
+
+  it('абзац без текста и текст без картинки не меняются', () => {
+    const text = '<p>Просто текст <strong>с выделением</strong></p>';
+    expect(groupConsecutiveImages(text)).toBe(text);
+    expect(groupConsecutiveImages(`<p>${img}<br></p>`)).not.toMatch(/<p[^>]*><\/p>/);
+  });
+
+  it('id остаётся только у первого абзаца', () => {
+    const result = groupConsecutiveImages(`<p id="zamok">${img}Текст</p>`);
+    expect(result.match(/id="zamok"/g)).toHaveLength(1);
+    expect(result).toContain('<p>Текст</p>');
+  });
+
+  it('пустые строчные обёртки рядом с фото не становятся пустым абзацем', () => {
+    const result = groupConsecutiveImages(`<p>${img}<strong> </strong><span class="ql-cursor">\uFEFF</span></p>`);
+    expect(result).toContain('img-single-wide');
+    expect(result).not.toMatch(/<strong>|ql-cursor/);
+  });
+
+  it('не принимает <picture> за абзац', () => {
+    const html = '<picture><source srcset="a.webp"><img src="a.jpg"></picture><p>Текст</p>';
+    expect(groupConsecutiveImages(html)).toBe(html);
+  });
+});

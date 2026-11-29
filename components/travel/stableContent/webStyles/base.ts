@@ -11,7 +11,9 @@ export const baseStyles = (
   font-size: 17px;
   line-height: 1.58;
   letter-spacing: -0.003em;
-  color: ${colors.textMuted};
+  /* #3513: основной текст — цвет text темы. Серый textMuted на тонком системном
+     шрифте читался бледно (#636363 на #fdfcfb); приглушённый цвет — для служебного. */
+  color: ${colors.text};
   --travel-rich-breakout-width: min(1080px, calc(100vw - 420px));
   width: 100%;
   max-width: 680px;
@@ -53,16 +55,18 @@ export const baseStyles = (
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: ${colors.text};
   font-weight: 600;
-  letter-spacing: -0.022em;
+  /* #3513: дисплейные −0.022em и межстрочные 1.14/1.19 сжимали двухстрочные
+     кириллические заголовки. */
+  letter-spacing: -0.01em;
 }
 .${cls} h2 {
   font-size: 28px;
-  line-height: 1.14;
+  line-height: 1.25;
   margin: 1.8em 0 0.6em;
 }
 .${cls} h3 {
   font-size: 21px;
-  line-height: 1.19;
+  line-height: 1.3;
   margin: 1.6em 0 0.5em;
 }
 

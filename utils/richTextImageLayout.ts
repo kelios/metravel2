@@ -24,6 +24,7 @@ import {
   editFirstStartTag,
   findFirstStartTag,
   getAttribute,
+  HTML_VOID_ELEMENTS,
   isImageOnlyParagraphContent,
   isImageOnlyParagraphHtml as isSingleImageParagraph,
   removeAttribute,
@@ -34,10 +35,66 @@ import {
 const DIGITS_RE = /^\d+$/;
 const LAYOUT_WRAPPER_CLASS_RE = /\bimg-(?:jrow|row-2|grid)\b/i;
 
+const EDGE_BREAKS_RE = /^(?:\s|&nbsp;|<br\s*\/?>)+|(?:\s|&nbsp;|<br\s*\/?>)+$/gi;
+// Пустые строчные обёртки (`<strong> </strong>`, курсор Quill) — не текст: отдельным
+// абзацем они дали бы пустую строку с отступами под фото.
+const INVISIBLE_INLINE_RE = /<\/?(?:span|strong|b|em|i|u|s|sub|sup|mark|small|br)\b[^>]*>|&nbsp;|[\s\u200B\uFEFF]/gi;
+
+/**
+ * #3513: абзац «фото + текст» (`<p><img/>Текст…</p>`) делится на абзац из картинок и
+ * абзац из текста в исходном порядке. Иначе текст живёт внутри абзаца с картинкой:
+ * на desktop уходит на ширину кадра (≈130 знаков в строке вместо ~75 у соседей) и
+ * начинается вплотную под фото, а сам кадр выпадает из раскладки групп. Делится
+ * только картинка верхнего уровня абзаца: внутри ссылки или выделения она часть
+ * этой разметки, и разрезать её значит потерять ссылку или стиль.
+ */
+function splitMixedImageTextParagraphs(html: string): string {
+  // `(\s…)?` после `p`: `<picture>`/`<pre>` — не абзацы, их разрез ломал бы разметку.
+  return html.replace(/<p(\s[^>]*)?>([\s\S]*?)<\/p>/gi, (full, attrs = '', inner = '') => {
+    const content = String(inner || '');
+    if (!/<img\b/i.test(content) || isImageOnlyParagraphContent(content.trim())) return full;
+
+    const tokens = tokenizeHtml(content);
+    const segments: { image: boolean; html: string }[] = [];
+    let depth = 0;
+    let cursor = 0;
+    const push = (image: boolean, end: number) => {
+      if (end <= cursor) return;
+      const piece = content.slice(cursor, end);
+      cursor = end;
+      const last = segments[segments.length - 1];
+      if (last && last.image === image) last.html += piece;
+      else segments.push({ image, html: piece });
+    };
+
+    for (const token of tokens) {
+      if (token.kind === 'start' && token.name === 'img' && depth === 0) {
+        push(false, token.start);
+        push(true, token.end);
+        continue;
+      }
+      if (token.kind === 'start' && !token.selfClosing && !HTML_VOID_ELEMENTS.has(token.name)) depth += 1;
+      else if (token.kind === 'end' && !HTML_VOID_ELEMENTS.has(token.name)) depth = Math.max(0, depth - 1);
+    }
+    push(false, content.length);
+
+    if (!segments.some(({ image }) => image)) return full;
+
+    const opening = `<p${attrs}>`;
+    // `id` остаётся только у первого абзаца: дубль ломал бы якорь и уникальность в DOM.
+    const nextOpening = editFirstStartTag(opening, 'p', (parsed) => removeAttribute(parsed, 'id'));
+    return segments
+      .map(({ image, html: piece }) => (image ? piece : piece.replace(EDGE_BREAKS_RE, '')))
+      .filter((piece) => piece.replace(INVISIBLE_INLINE_RE, ''))
+      .map((piece, index) => `${index === 0 ? opening : nextOpening}${piece}</p>`)
+      .join('');
+  });
+}
+
 function expandMultiImageOnlyParagraphs(html: string): string {
   if (!html || typeof html !== 'string') return html ?? '';
 
-  return html.replace(/<p([^>]*)>([\s\S]*?)<\/p>/gi, (full, attrs = '', inner = '') => {
+  return splitMixedImageTextParagraphs(html).replace(/<p([^>]*)>([\s\S]*?)<\/p>/gi, (full, attrs = '', inner = '') => {
     const normalizedInner = String(inner || '').trim();
     if (!normalizedInner) return full;
 

@@ -87,7 +87,7 @@ ${getQuillRichTextStyles(`.${cls}`)}
   border-left: 3px solid ${colors.border};
   font-size: 17px;
   line-height: 1.58;
-  color: ${colors.textMuted};
+  color: ${colors.text};
   clear: both;
 }
 .${cls} blockquote p {
@@ -112,9 +112,10 @@ ${getQuillRichTextStyles(`.${cls}`)}
 }
 .${cls} figcaption {
   text-align: center;
-  font-size: 0.85rem;
-  color: ${colors.textMuted};
-  font-style: italic;
+  /* #3513: подпись — прямым шрифтом и цветом текста: мелкий серый курсив не читался. */
+  font-size: 15px;
+  color: ${colors.text};
+  font-style: normal;
   margin-top: 0.75em;
   padding: 0 2em;
   line-height: 1.5;

@@ -6,7 +6,8 @@ import { useTranslation } from '@/i18n/LocaleProvider';
 
 // #2904: markers for the travel first-screen stylesheet
 // (`components/travel/details/travelFirstScreenLayout.ts`), which makes the
-// caption small and muted below 768 px. A CSS media rule, not an `isMobile`
+// caption compact below 768 px (#3513: caption text 15 px in the text colour,
+// the counter small and muted). A CSS media rule, not an `isMobile`
 // prop: width is 0 on SSR/hydration, so a JS branch would resize the caption on
 // desktop after the first paint.
 const part = (name: 'root' | 'counter' | 'position' | 'total' | 'text') =>
@@ -73,14 +74,15 @@ const styles = StyleSheet.create({
     fontSize: DESIGN_TOKENS.typography.sizes.xs,
     lineHeight: 18,
   },
+  // #3513: подпись читают, а не разглядывают — прямой системный шрифт. Курсив с
+  // засечками (LoraCaption) на кириллице в 20 px читался тяжело.
   text: {
     flex: 1,
     minWidth: 0,
-    fontFamily: Platform.select({ web: "'LoraCaption', Georgia, serif", ios: 'Georgia', default: 'serif' }),
-    fontStyle: 'italic',
+    fontStyle: 'normal',
     fontWeight: '400',
-    fontSize: DESIGN_TOKENS.typography.sizes.lg,
-    lineHeight: 30,
+    fontSize: 17,
+    lineHeight: 26,
     textAlign: 'left',
   },
 });
