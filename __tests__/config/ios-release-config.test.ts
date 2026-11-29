@@ -114,6 +114,7 @@ function fixture(changes: FixtureChanges): string {
     'ios/metravel/Supporting/Expo.plist',
     'ios/metravel/metravel.entitlements',
     'ios/metravel/PrivacyInfo.xcprivacy',
+    'plugins/ios/PrivacyInfo.xcprivacy',
     'ios/metravel/en.lproj/InfoPlist.strings',
     'ios/metravel/ru.lproj/InfoPlist.strings',
     'ios/metravel/be.lproj/InfoPlist.strings',
@@ -1351,18 +1352,64 @@ for (const directory of ['node_modules', 'plugins', 'assets', 'ios']) {
   it.each([
     'NSPrivacyCollectedDataTypeGameplayContent',
     'NSPrivacyCollectedDataTypeProductInteraction',
-  ])('fails closed when collected quest data %s is omitted', type => {
+    // Отчёты о сбоях и диагностика по согласию (1.0.6, R1): без них форма App Privacy неполна.
+    'NSPrivacyCollectedDataTypeCrashData',
+    'NSPrivacyCollectedDataTypeOtherDiagnosticData',
+  ])('fails closed when collected data %s is omitted', type => {
+    const omit = (value: string) => {
+      const manifest = plist.parse(value) as TestPrivacyManifest;
+      manifest.NSPrivacyCollectedDataTypes = manifest.NSPrivacyCollectedDataTypes.filter(
+        entry => entry.NSPrivacyCollectedDataType !== type
+      );
+      return plist.build(manifest);
+    };
+    // Обе копии одинаковы: падает именно сверка типов данных, а не дрейф копии.
+    const testRoot = fixture({
+      'ios/metravel/PrivacyInfo.xcprivacy': omit,
+      'plugins/ios/PrivacyInfo.xcprivacy': omit,
+    });
+    const errors = validateIosRelease(testRoot, { checkLiveAasa: false });
+    expect(errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'IOS_PRIVACY_DATA' })])
+    );
+    expect(errors).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'IOS_PRIVACY_SOURCE_DRIFT' })])
+    );
+  });
+
+  it.each([
+    ['NSPrivacyCollectedDataTypeCrashData', 'NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+    ['NSPrivacyCollectedDataTypeCrashData', 'NSPrivacyCollectedDataTypePurposeAnalytics'],
+    ['NSPrivacyCollectedDataTypeOtherDiagnosticData', 'NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+    ['NSPrivacyCollectedDataTypeOtherDiagnosticData', 'NSPrivacyCollectedDataTypePurposeAnalytics'],
+  ])('fails closed when %s loses purpose %s', (type, purpose) => {
     const testRoot = fixture({
       'ios/metravel/PrivacyInfo.xcprivacy': value => {
         const manifest = plist.parse(value) as TestPrivacyManifest;
-        manifest.NSPrivacyCollectedDataTypes = manifest.NSPrivacyCollectedDataTypes.filter(
-          entry => entry.NSPrivacyCollectedDataType !== type
+        const entry = manifest.NSPrivacyCollectedDataTypes.find(
+          data => data.NSPrivacyCollectedDataType === type
+        );
+        if (!entry) throw new Error(`privacy fixture is missing ${type}`);
+        entry.NSPrivacyCollectedDataTypePurposes = entry.NSPrivacyCollectedDataTypePurposes.filter(
+          value => value !== purpose
         );
         return plist.build(manifest);
       },
     });
     expect(validateIosRelease(testRoot, { checkLiveAasa: false })).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: 'IOS_PRIVACY_DATA' })])
+    );
+  });
+
+  it('fails closed when the tracked manifest drifts from the prebuild source in plugins/ios', () => {
+    const testRoot = fixture({
+      'plugins/ios/PrivacyInfo.xcprivacy': value => value.replace(
+        '<string>NSPrivacyCollectedDataTypeCrashData</string>',
+        '<string>NSPrivacyCollectedDataTypePerformanceData</string>'
+      ),
+    });
+    expect(validateIosRelease(testRoot, { checkLiveAasa: false })).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'IOS_PRIVACY_SOURCE_DRIFT' })])
     );
   });
 

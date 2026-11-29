@@ -5,19 +5,26 @@ import { useIncomingAppLinks } from '@/hooks/useIncomingAppLinks.native';
 import { useResumeActiveQuest } from '@/hooks/useResumeActiveQuest.native';
 import BiometricGate from '@/components/layout/BiometricGate';
 import OnboardingScreen from '@/components/onboarding/OnboardingScreen';
+import AppTelemetryConsentPrompt from '@/components/settings/AppTelemetryConsentPrompt';
+import { useAppTelemetryConsent } from '@/hooks/useAppTelemetryConsent';
+// Гейт согласия для попыток ответов в квестах — до любого экрана квеста.
+import '@/utils/questAnswerTelemetryConsent.native';
 
 export default function NativeAppRuntime() {
   useIncomingAppLinks();
   usePushNotifications();
   // Возврат в квест, если ОС выгрузила приложение посреди прохождения.
   useResumeActiveQuest();
+  const telemetryConsent = useAppTelemetryConsent();
 
   // BiometricGate renders an absolute-fill overlay above app content when armed.
-  // OnboardingScreen is a sibling overlay (lower zIndex) shown once on first run;
-  // both no-op (return null) when not needed, so the home tab stays interactive.
+  // Until the telemetry question is answered, its prompt takes the first-run
+  // overlay slot; onboarding follows the answer, so the two never stack.
+  // All overlays no-op (return null) when not needed, so the home tab stays interactive.
   return (
     <Fragment>
-      <OnboardingScreen />
+      {telemetryConsent === 'unknown' ? <AppTelemetryConsentPrompt /> : null}
+      {telemetryConsent !== null && telemetryConsent !== 'unknown' ? <OnboardingScreen /> : null}
       <BiometricGate />
     </Fragment>
   );

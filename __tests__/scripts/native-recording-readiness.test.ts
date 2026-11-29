@@ -96,10 +96,10 @@ describe('native recording readiness', () => {
     expect(check()).toContain('modal-reopen: missing or mismatched completed execution evidence')
   })
 
-  it('keeps exactly the six reviewed segments under the single content-report parent', () => {
+  it('keeps exactly the eight reviewed segments under the single content-report parent', () => {
     const catalog = require('../../.codex/skills/metravel-app-review-evidence/scenes.json').scenes
     expect(catalog.filter((item: any) => item.requiredSegments)).toHaveLength(1)
-    expect(catalog.find((item: any) => item.id === 'ugc-flag-content').requiredSegments).toEqual(['travel', 'comment', 'message', 'trip-chat', 'quest-review', 'photo'])
+    expect(catalog.find((item: any) => item.id === 'ugc-flag-content').requiredSegments).toEqual(['travel', 'comment', 'place-comment', 'message', 'trip-chat', 'quest-review', 'photo', 'trip'])
   })
   it('accepts independent matching child requests without claiming a full parent', () => {
     appReview()
@@ -159,10 +159,10 @@ describe('native recording readiness', () => {
     expect(check()).toContain('ugc-flag-content: scenario does not cover this complete App Review scene')
     expect(check()).toContain('ugc-flag-content: full scene requires every declared catalog segment')
   })
-  it('requires both the explicit parent and all six declarations in its own complete scenario', () => {
+  it('requires both the explicit parent and all eight declarations in its own complete scenario', () => {
     appReview()
     plan.scenes.push({ id: 'ugc-flag-content', path: 'scene.json', report: 'report.json' })
-    scenario.completeReviewSegments = ['travel', 'comment', 'message', 'trip-chat', 'quest-review', 'photo'].map((segment) => `ugc-flag-content/${segment}`)
+    scenario.completeReviewSegments = ['travel', 'comment', 'place-comment', 'message', 'trip-chat', 'quest-review', 'photo', 'trip'].map((segment) => `ugc-flag-content/${segment}`)
     write()
     expect(check()).toContain('ugc-flag-content: scenario does not cover this complete App Review scene')
     scenario.completeReviewScenes = ['ugc-flag-content']

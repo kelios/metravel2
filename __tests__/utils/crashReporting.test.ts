@@ -28,6 +28,7 @@ import * as Device from 'expo-device'
 import {
   APP_CRASH_QUEUE_KEY,
   APP_INSTALL_ID_KEY,
+  APP_TELEMETRY_CONSENT_KEY,
   CRASH_STACK_MAX,
   __resetAppTelemetry,
   enqueueAppCrashReport,
@@ -72,6 +73,8 @@ beforeEach(async () => {
   __resetCrashReporting()
   __resetAppTelemetry()
   await AsyncStorage.clear()
+  // Доставка проверяется для ответившего «Да»; без ответа — отдельный тест ниже.
+  await AsyncStorage.setItem(APP_TELEMETRY_CONSENT_KEY, 'granted')
   mockPost.mockReset()
   mockPost.mockResolvedValue({ accepted: 1, duplicates: 0 })
   ;(Platform as any).OS = 'android'
@@ -290,6 +293,7 @@ describe('crash reporting', () => {
         __resetCrashReporting()
         __resetAppTelemetry()
         await AsyncStorage.clear()
+        await AsyncStorage.setItem(APP_TELEMETRY_CONSENT_KEY, 'granted')
         await AsyncStorage.setItem(APP_SESSION_MARKER_KEY, JSON.stringify({
           session_id: `prev-${String(stored)}`, started_at: '2026-10-27T10:00:00.000Z', clean: false,
           crash_reported: false, platform: 'android', app_version: '1.0.5', build_number: '24',

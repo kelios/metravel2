@@ -7,6 +7,11 @@
 App Store сам откроет страну пользователя). На сайте ссылка живёт только в
 `constants/appStore.ts` (#2655). Журнал выпуска — #1940.
 
+**Следующая версия — кандидат 1.0.6 (15)** (`app.json` → `expo.version` 1.0.6,
+`expo.ios.buildNumber` 15; подготовка начата 29.11.2026). Source revision,
+EAS build id, статус TestFlight и App Review вписываются сюда по факту
+каждого шага. До одобрения Apple в витрине остаётся 1.0.5 (14).
+
 Пакет карточки готовился для [#1424](https://metravel.by/board#task-1424).
 Владелец сверяет поля в App Store Connect с этим файлом. Секреты, Team ID,
 demo-пароль и UDID сюда не кладутся.
@@ -399,6 +404,13 @@ User ID и Device ID. Последний охватывает сохраняем
 [пакете ответа Apple](IOS_APP_REVIEW_RESPONSE_20260910.md#подтверждённая-корректировка-app-privacy-и-первого-manifest).
 Source-правка не изменяет уже подписанный IPA; обновление App Privacy,
 новый signed build/upload и повторный submit — отдельные операции.
+
+Кандидат 1.0.6 (15), 29.11.2026: телеметрия приложения (#2840/#2841) идёт
+только после «Да» на запрос при первом запуске (`utils/appTelemetry.ts`).
+В манифест добавлены Crash Data и Other Diagnostic Data (модель устройства,
+версия ОС): linked, без tracking, App Functionality + Analytics. В source
+теперь **14 типов**. Форму App Privacy в ASC владелец обновляет до submit
+теми же двумя типами (Diagnostics), иначе снова `IOS-PRIVACY-ASC-FORM-DRIFT-001`.
 
 ## Что уже в App Store Connect (2026-09-09)
 

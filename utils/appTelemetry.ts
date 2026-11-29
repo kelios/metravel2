@@ -1,7 +1,12 @@
 // Телеметрия нативного приложения в НАШ бэкенд (#2840/#2841): никаких сторонних
-// сервисов. Здесь — общий для потоков слой: анонимный install_id, id сессии
-// процесса, окружение сборки и очередь отчётов о падениях.
+// сервисов. Здесь — общий для потоков слой: id установки, id сессии процесса,
+// окружение сборки, очередь отчётов о падениях и единственный гейт согласия.
 // Контракт API — back-карточка «Телеметрия приложения» (/api/app-telemetry/*).
+//
+// Согласие (решение владельца 29.11.2026, App Review 5.1.1): при первом запуске
+// приложение спрашивает «Помогать улучшать приложение?». До ответа и после «Нет»
+// на сервер не уходит ничего; до ответа отчёты и события копятся только на
+// устройстве и стираются при «Нет». Все отправители проходят через гейт ниже.
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
@@ -15,8 +20,13 @@ import { createUuidV4 } from '@/utils/uuid'
 
 export const APP_INSTALL_ID_KEY = 'metravel_app_install_id_v1'
 export const APP_CRASH_QUEUE_KEY = 'metravel_app_crash_queue_v1'
-/** Общий с событиями (#2841). Нет ключа — сбор включён. '0' — выключен. */
+/** Ключ 1.0.5: '0' — выключено, '1' или нет ключа — включено по умолчанию. Только для миграции. */
 export const APP_TELEMETRY_ENABLED_KEY = 'metravel_app_telemetry_enabled_v1'
+/** Ответ на запрос согласия: 'granted' | 'denied'. Общий для падений и событий (#2841). */
+export const APP_TELEMETRY_CONSENT_KEY = 'metravel_app_telemetry_consent_v2'
+
+/** unknown — не спрошено: ничего не отправляется, приложение показывает запрос. */
+export type AppTelemetryConsent = 'unknown' | 'granted' | 'denied'
 
 export const CRASH_MESSAGE_MAX = 500
 export const CRASH_STACK_MAX = 16 * 1024
@@ -49,75 +59,118 @@ export type AppCrashReport = AppTelemetryEnvironment & {
 let installId: string | null = null
 let installIdPromise: Promise<string> | null = null
 let sessionId: string | null = null
-let telemetryEnabled: boolean | null = null
-let telemetryEnabledPromise: Promise<boolean> | null = null
-let telemetryRevision = 0
-let enabledWrite: Promise<void> = Promise.resolve()
-let onTelemetryDisabled: (() => Promise<void>) | null = null
+/** null — хранилище ещё не прочитано. */
+let consent: AppTelemetryConsent | null = null
+let consentPromise: Promise<AppTelemetryConsent> | null = null
+let consentRevision = 0
+let consentWrite: Promise<void> = Promise.resolve()
+type TelemetryConsentHooks = { onDenied: () => Promise<void>; onGranted: () => Promise<void> }
+/** Очереди событий и попыток квестов: каждая стирается при «Нет» и досылается при «Да». */
+const consentHooks: TelemetryConsentHooks[] = []
+const consentListeners = new Set<() => void>()
 
-/** Синхронный снимок. Пока значение не прочитано, сбор включён. */
+const notifyConsent = () => {
+  for (const listener of consentListeners) listener()
+}
+
+/** Синхронный гейт отправки: true только после явного «Да». */
 export function isAppTelemetryCollectionAllowed(): boolean {
-  return telemetryEnabled !== false
+  return consent === 'granted'
 }
 
-/** true только после чтения хранилища, когда сбор включён. */
+/** true только после чтения хранилища, когда пользователь ответил «Да». */
 export function isAppTelemetryEnabledSnapshot(): boolean {
-  return telemetryEnabled === true
+  return consent === 'granted'
 }
 
-/** Очередь событий регистрирует очистку, не создавая цикл импортов. */
-export function registerTelemetryDisabledHook(hook: () => Promise<void>): void {
-  onTelemetryDisabled = hook
+/** Снимок для UI: null — ещё не прочитано. */
+export function getAppTelemetryConsentSnapshot(): AppTelemetryConsent | null {
+  return consent
 }
 
-/**
- * Выключатель «Помогать улучшать приложение».
- * Пока значение не прочитано, сбор считается включённым — это значение по умолчанию.
- */
-export async function isAppTelemetryEnabled(): Promise<boolean> {
-  if (telemetryEnabled !== null) return telemetryEnabled
-  if (!telemetryEnabledPromise) {
-    telemetryEnabledPromise = (async () => {
-      try {
-        const stored = await AsyncStorage.getItem(APP_TELEMETRY_ENABLED_KEY)
-        return stored !== '0'
-      } catch {
-        return true
-      }
-    })()
+export function subscribeAppTelemetryConsent(listener: () => void): () => void {
+  consentListeners.add(listener)
+  return () => {
+    consentListeners.delete(listener)
+  }
+}
+
+/** Очереди регистрируют очистку и досылку, не создавая цикл импортов. */
+export function registerTelemetryConsentHooks(hooks: TelemetryConsentHooks): void {
+  if (!consentHooks.includes(hooks)) consentHooks.push(hooks)
+}
+
+const readStoredConsent = async (): Promise<AppTelemetryConsent> => {
+  try {
+    const answer = await AsyncStorage.getItem(APP_TELEMETRY_CONSENT_KEY)
+    if (answer === 'granted' || answer === 'denied') return answer
+    // Миграция 1.0.5: явный '0' остаётся «нет»; нет ключа или '1' (неявное «да» по умолчанию) — «не спрошено».
+    if ((await AsyncStorage.getItem(APP_TELEMETRY_ENABLED_KEY)) !== '0') return 'unknown'
+    // Ответ записываем в новый ключ, чтобы миграция не повторялась. Остатки
+    // попыток квестов 1.0.5 стирает хук «Нет» из questAnswerTelemetryConsent.native.ts,
+    // загруженный при старте.
+    try {
+      await AsyncStorage.setItem(APP_TELEMETRY_CONSENT_KEY, 'denied')
+    } catch {
+      // Не записалось — миграция повторится при следующем чтении, это безопасно.
+    }
+    return 'denied'
+  } catch {
+    // Хранилище недоступно — не отправляем и спрашиваем снова.
+    return 'unknown'
+  }
+}
+
+/** Ответ пользователя на запрос «Помогать улучшать приложение?». */
+export async function getAppTelemetryConsent(): Promise<AppTelemetryConsent> {
+  if (consent !== null) return consent
+  if (!consentPromise) {
+    consentPromise = readStoredConsent()
       .then((value) => {
-        if (telemetryEnabled === null) telemetryEnabled = value
-        return telemetryEnabled
+        if (consent === null) {
+          consent = value
+          notifyConsent()
+        }
+        return consent
       })
       .finally(() => {
-        telemetryEnabledPromise = null
+        consentPromise = null
       })
   }
-  return telemetryEnabledPromise
+  return consentPromise
 }
 
+/** Можно ли отправлять: только явное «Да». «Не спрошено» и «Нет» — нельзя. */
+export async function isAppTelemetryEnabled(): Promise<boolean> {
+  return (await getAppTelemetryConsent()) === 'granted'
+}
+
+/** Ответ из запроса при запуске и выключатель в настройках — один и тот же выбор. */
 export async function setAppTelemetryEnabled(enabled: boolean): Promise<void> {
-  const revision = ++telemetryRevision
-  telemetryEnabled = enabled
-  const write = enabledWrite.then(async () => {
-    if (revision !== telemetryRevision) return
+  const revision = ++consentRevision
+  consent = enabled ? 'granted' : 'denied'
+  notifyConsent()
+  const write = consentWrite.then(async () => {
+    if (revision !== consentRevision) return
     try {
-      await AsyncStorage.setItem(APP_TELEMETRY_ENABLED_KEY, telemetryEnabled === false ? '0' : '1')
+      await AsyncStorage.setItem(APP_TELEMETRY_CONSENT_KEY, consent === 'granted' ? 'granted' : 'denied')
     } catch {
       // Выбор этого процесса остаётся в памяти, даже если диск недоступен.
     }
   })
-  enabledWrite = write
+  consentWrite = write
   await write
-  // Старый «выкл» не должен стереть очередь после более нового «вкл».
-  if (revision !== telemetryRevision || telemetryEnabled !== false) return
-  const crashCleared = clearAppCrashQueue()
-  const eventsCleared = onTelemetryDisabled ? onTelemetryDisabled() : Promise.resolve()
-  await crashCleared
-  await eventsCleared
+  // Старый ответ не должен стереть или отправить очередь после более нового.
+  if (revision !== consentRevision) return
+  if (consent === 'denied') {
+    await Promise.all([clearAppCrashQueue(), ...consentHooks.map((hooks) => hooks.onDenied())])
+    return
+  }
+  // «Да»: досылаем то, что копилось на устройстве до ответа.
+  await Promise.all([crashQueue.flush(), ...consentHooks.map((hooks) => hooks.onGranted())])
 }
 
-/** Анонимный id установки: не рекламный, живёт до удаления приложения. */
+/** Id установки: не рекламный, живёт до удаления приложения. */
 export async function getAppInstallId(): Promise<string> {
   if (installId) return installId
   if (!installIdPromise) {
@@ -223,13 +276,14 @@ const crashQueue = createPersistentDeliveryQueue<AppCrashReport>({
   },
 })
 
-const isTelemetrySwitchOff = () => telemetryEnabled === false
+const isTelemetryDenied = () => consent === 'denied'
 
+/** До ответа отчёт копится только на устройстве; после «Нет» в очередь не попадает. */
 export async function enqueueAppCrashReport(report: AppCrashReport): Promise<boolean> {
-  if (isTelemetrySwitchOff()) return false
+  if (isTelemetryDenied()) return false
   const saved = await crashQueue.enqueue(report)
-  // Выключатель мог смениться, пока запись ждала диск.
-  if (isTelemetrySwitchOff()) {
+  // Ответ мог смениться, пока запись ждала диск.
+  if (isTelemetryDenied()) {
     await crashQueue.clear()
     return false
   }
@@ -237,10 +291,12 @@ export async function enqueueAppCrashReport(report: AppCrashReport): Promise<boo
 }
 
 export async function flushAppCrashReports(): Promise<void> {
-  if (!(await isAppTelemetryEnabled())) {
+  const answer = await getAppTelemetryConsent()
+  if (answer === 'denied') {
     await crashQueue.clear()
     return
   }
+  if (answer !== 'granted') return
   return crashQueue.flush()
 }
 
@@ -254,8 +310,9 @@ export function __resetAppTelemetry(): void {
   installId = null
   installIdPromise = null
   sessionId = null
-  telemetryEnabled = null
-  telemetryEnabledPromise = null
-  telemetryRevision = 0
-  enabledWrite = Promise.resolve()
+  consent = null
+  consentPromise = null
+  consentRevision = 0
+  consentWrite = Promise.resolve()
+  consentListeners.clear()
 }

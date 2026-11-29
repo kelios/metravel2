@@ -8,6 +8,7 @@ import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
 // настроек cookies (#2135, App Review 5.1.2(i)), поэтому текст сайта про
 // согласие через баннер и «Настройки cookies и аналитики» заменён заявлением
 // приложения; про аналитику сайта — нейтрально, без отсылки к настройкам.
+// Телеметрия приложения по согласию описана в разделе 2 (appTelemetryData).
 const getCookiesSectionParagraphs = (): string[] =>
   Platform.OS === 'web'
     ? [
@@ -27,7 +28,7 @@ export default function PrivacyScreen() {
       seoTitle={i18nT('legal:app.tabs.privacy.politika_konfidentsialnosti_i_obrabotka_dann_92a2b75f')}
       seoDescription={i18nT('legal:app.tabs.privacy.podrobnaya_politika_konfidentsialnosti_metra_8843276e')}
       pageTitle={i18nT('legal:app.tabs.privacy.politika_konfidentsialnosti_695191e7')}
-      effectiveDate="15.11.2026"
+      effectiveDate="29.11.2026"
       sections={[
         {
           heading: i18nT('legal:app.tabs.privacy.1_kto_my_3a41f887'),
@@ -43,6 +44,9 @@ export default function PrivacyScreen() {
             i18nT('legal:app.tabs.privacy.dopolnitelno_obrabatyvayutsya_dannye_autenti_9127f1c1'),
             i18nT('legal:app.tabs.privacy.communicationsData'),
             i18nT('legal:app.tabs.privacy.pushTokenData'),
+            // Телеметрия приложений по согласию (29.11.2026): абзац общий для сайта
+            // и приложения — ссылка на политику в App Store ведёт на сайт.
+            i18nT('legal:app.tabs.privacy.appTelemetryData'),
             i18nT('legal:app.tabs.privacy.assistantQuestionsData'),
             i18nT('legal:app.tabs.privacy.assistantAccountData'),
           ],

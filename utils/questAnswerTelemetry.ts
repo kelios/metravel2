@@ -8,6 +8,13 @@
 // Приватность: сырой ввод не кладётся в событие для свободных ответов
 // (`any_text`/`any`). Это второй эшелон к серверному правилу #1275 —
 // свободная рефлексия не покидает устройство вообще.
+//
+// Согласие (native, 29.11.2026): до ответа на «Помогать улучшать приложение?»
+// попытки копятся только в этой очереди; «Нет» стирает очередь, сессию и
+// карантин; «Да» досылает. Гейт внедряет native-модуль
+// utils/questAnswerTelemetryConsent.native.ts при старте приложения. Здесь —
+// только точка внедрения без новых импортов: web-граф модулей не меняется, на
+// web гейт синхронно пропускает всё, как раньше.
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Platform } from 'react-native'
@@ -28,6 +35,40 @@ export const QUEST_ATTEMPTS_SESSION_KEY = 'quest_attempts_session_v1'
  * строки телеметрии было неотличимо от «игрок молчал».
  */
 export const QUEST_ATTEMPTS_REJECTED_KEY = 'quest_attempts_rejected_v1'
+
+export type QuestAttemptConsent = 'unknown' | 'granted' | 'denied'
+
+/** Гейт согласия: native-модуль внедряет его через installQuestAttemptConsentGate. */
+export type QuestAttemptConsentGate = {
+  /** Синхронно, если ответ известен; иначе промис чтения хранилища. */
+  read: () => QuestAttemptConsent | Promise<QuestAttemptConsent>
+  /** Последняя проверка перед запросом. */
+  isSendAllowed: () => boolean
+  isDenied: () => boolean
+}
+
+// Web: прежний контракт, синхронный проход без await.
+const WEB_PASS_GATE: QuestAttemptConsentGate = {
+  read: () => 'granted',
+  isSendAllowed: () => true,
+  isDenied: () => false,
+}
+// Native до установки гейта — fail-closed: копим локально, не отправляем.
+const NATIVE_LOCKED_GATE: QuestAttemptConsentGate = {
+  read: () => 'unknown',
+  isSendAllowed: () => false,
+  isDenied: () => false,
+}
+
+let installedConsentGate: QuestAttemptConsentGate | null = null
+
+const consentGate = (): QuestAttemptConsentGate =>
+  installedConsentGate ?? (Platform.OS === 'web' ? WEB_PASS_GATE : NATIVE_LOCKED_GATE)
+
+/** Native: гейт согласия приложения. На web не вызывается. */
+export function installQuestAttemptConsentGate(gate: QuestAttemptConsentGate): void {
+  installedConsentGate = gate
+}
 
 /** Потолок очереди: переполнение дропает самые старые события. */
 export const QUEUE_MAX_EVENTS = 500
@@ -194,6 +235,10 @@ export async function recordQuestAnswerAttempt(input: RecordQuestAttemptInput): 
   // попадали в прод-таблицу и засоряли воронку квестов (#2182). Тот же признак
   // отключает GA4/Метрику в utils/analyticsInlineScript.ts.
   if (isWebAutomation) return
+  // Native «Нет» — попытка не копится. На web гейт синхронный и всегда пропускает.
+  const consentRead = consentGate().read()
+  const consent = typeof consentRead === 'string' ? consentRead : await consentRead
+  if (consent === 'denied') return
 
   const event: QueuedQuestAttempt = {
     quest_id: Number(input.questNumericId),
@@ -219,6 +264,11 @@ export async function recordQuestAnswerAttempt(input: RecordQuestAttemptInput): 
   events.push(event)
   if (events.length > QUEUE_MAX_EVENTS) events.splice(0, events.length - QUEUE_MAX_EVENTS)
   await persistQueue()
+  // «Нет» пришло, пока запись ждала диск.
+  if (consentGate().isDenied()) {
+    await clearQuestAnswerTelemetry()
+    return
+  }
 
   // Батч собрался — отдаём. Но если ретрай уже запланирован, значит сервер
   // недоступен: не сбиваем бэкофф новым запросом на каждый ответ игрока.
@@ -339,6 +389,14 @@ const quarantineRejected = async (
 }
 
 const drainQueue = async (): Promise<void> => {
+  // Native: до «Да» не шлём и не ретраим; «Нет» стирает накопленное.
+  const consentRead = consentGate().read()
+  const consent = typeof consentRead === 'string' ? consentRead : await consentRead
+  if (consent === 'denied') {
+    await clearQuestAnswerTelemetry()
+    return
+  }
+  if (consent !== 'granted') return
   await loadQueue()
   if (!queue?.length) return
 
@@ -350,6 +408,8 @@ const drainQueue = async (): Promise<void> => {
   for (;;) {
     const batch = takeBatch(queue ?? [])
     if (!batch.length) break
+    // Ответ мог смениться посреди досылки.
+    if (!consentGate().isSendAllowed()) return
 
     try {
       await sendQuestAnswerAttempts({
@@ -397,6 +457,29 @@ export function flushQuestAnswerAttempts(): Promise<void> {
   return flushChain
 }
 
+/**
+ * Native «Нет»: стирает очередь, ключ сессии прохождения и карантин. Следующий
+ * вызов getQuestAttemptSessionKey (перенос гостевого прогресса) создаст новый ключ.
+ */
+export async function clearQuestAnswerTelemetry(): Promise<void> {
+  clearRetryTimer()
+  retryAttempt = 0
+  // Дожидаемся чтения диска, иначе оно вернуло бы стёртые элементы.
+  await loadQueue()
+  queue = []
+  if (sessionKeyPromise) await sessionKeyPromise
+  sessionKey = null
+  try {
+    await AsyncStorage.multiRemove([
+      QUEST_ATTEMPTS_QUEUE_KEY,
+      QUEST_ATTEMPTS_SESSION_KEY,
+      QUEST_ATTEMPTS_REJECTED_KEY,
+    ])
+  } catch {
+    // Хранилище недоступно: очередь в памяти уже пуста, отправки нет.
+  }
+}
+
 /** Только для тестов: сбрасывает модульное состояние очереди. */
 export function __resetQuestAnswerTelemetry(): void {
   clearRetryTimer()
@@ -406,4 +489,5 @@ export function __resetQuestAnswerTelemetry(): void {
   sessionKeyPromise = null
   flushChain = null
   retryAttempt = 0
+  installedConsentGate = null
 }

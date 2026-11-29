@@ -49,8 +49,8 @@
     {
       "id": "ugc-flag-content",
       "required": true,
-      "requiredSegments": ["travel", "comment", "message", "trip-chat", "quest-review", "photo"],
-      "name": "Report every user-content type of another author — trip card, comment, direct message, trip chat message, quest review, photo: reason, send, confirmation that the report is reviewed within 24 hours (profile reports are ugc-report)"
+      "requiredSegments": ["travel", "comment", "place-comment", "message", "trip-chat", "quest-review", "photo", "trip"],
+      "name": "Report every user-content type of another author — trip card, comment, place discussion comment, direct message, trip chat message, quest review, photo, public trip plan: reason, send, confirmation that the report is reviewed within 24 hours (profile reports are ugc-report)"
     },
     {
       "id": "ugc-block-hides-content",

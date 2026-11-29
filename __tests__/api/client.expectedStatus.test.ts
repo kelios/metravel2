@@ -7,6 +7,7 @@ import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeo
 import { getSecureItem, readSecureItem, setSecureItem, removeSecureItems } from '@/utils/secureStorage'
 import {
   APP_CRASH_QUEUE_KEY,
+  APP_TELEMETRY_CONSENT_KEY,
   __resetAppTelemetry,
   enqueueAppCrashReport,
   flushAppCrashReports,
@@ -120,6 +121,8 @@ it.each([200, 202])('checks HTTP %s after token refresh as well', async (status)
 
 it('keeps a crash after HTTP 200 with a valid ack and removes it only after HTTP 202', async () => {
   const id = '11111111-1111-4111-8111-111111111111'
+  // Отправка идёт только после «Да» (#3530); сброс памяти ниже хранилище не трогает.
+  await AsyncStorage.setItem(APP_TELEMETRY_CONSENT_KEY, 'granted')
   await enqueueAppCrashReport({
     ...getAppTelemetryEnvironment(),
     id,
@@ -133,6 +136,7 @@ it('keeps a crash after HTTP 200 with a valid ack and removes it only after HTTP
   })
   fetchMock.mockResolvedValue(response(200))
   await flushAppCrashReports()
+  expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(JSON.parse((await AsyncStorage.getItem(APP_CRASH_QUEUE_KEY))!)).toHaveLength(1)
 
   __resetAppTelemetry()
@@ -148,6 +152,7 @@ it('does not send telemetry when the switch turns off during the token read', as
     return { value: null, unavailable: false }
   })
   fetchMock.mockResolvedValue(response(202))
+  await AsyncStorage.setItem(APP_TELEMETRY_CONSENT_KEY, 'granted')
   await enqueueAppCrashReport({
     ...getAppTelemetryEnvironment(),
     id: '11111111-1111-4111-8111-111111111111',
@@ -160,5 +165,7 @@ it('does not send telemetry when the switch turns off during the token read', as
     stack: '',
   })
   await flushAppCrashReports()
+  // Тест доходит до чтения токена: «Нет» приходит посреди отправки.
+  expect(readSecureItem).toHaveBeenCalled()
   expect(fetchMock).not.toHaveBeenCalled()
 })

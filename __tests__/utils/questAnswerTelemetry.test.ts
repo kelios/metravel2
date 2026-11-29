@@ -12,6 +12,8 @@ jest.mock('@/api/quests', () => ({
 
 import { ApiError } from '@/api/clientErrors'
 import { getActiveLocale } from '@/i18n'
+import { APP_TELEMETRY_CONSENT_KEY, __resetAppTelemetry } from '@/utils/appTelemetry'
+import { installQuestAnswerTelemetryConsent } from '@/utils/questAnswerTelemetryConsent.native'
 import {
   FLUSH_BATCH_SIZE,
   QUEST_ATTEMPTS_QUEUE_KEY,
@@ -41,7 +43,12 @@ const attempt = (overrides: Record<string, unknown> = {}) => ({
 
 beforeEach(async () => {
   __resetQuestAnswerTelemetry()
+  __resetAppTelemetry()
   await AsyncStorage.clear()
+  // Jest работает как iOS: гейт согласия ставит native-модуль, доставка
+  // проверяется после «Да» (без ответа — questAnswerTelemetry.consent.test.ts).
+  await AsyncStorage.setItem(APP_TELEMETRY_CONSENT_KEY, 'granted')
+  await installQuestAnswerTelemetryConsent()
   mockSendQuestAnswerAttempts.mockReset()
   mockSendQuestAnswerAttempts.mockResolvedValue({ accepted: 1, duplicates: 0, rejected: 0 })
 })
@@ -263,11 +270,16 @@ describe('браузер под автоматизацией не пишет т�
     setWebdriver(webdriver)
     mainPlatform.OS = os
     let telemetry: typeof import('@/utils/questAnswerTelemetry') | undefined
+    let appTelemetry: typeof import('@/utils/appTelemetry') | undefined
     jest.isolateModules(() => {
       require('react-native').Platform.OS = os
+      appTelemetry = require('@/utils/appTelemetry')
       telemetry = require('@/utils/questAnswerTelemetry')
+      // Native-гейт ставит точка старта приложения; на web его нет вовсе.
+      if (os !== 'web') require('@/utils/questAnswerTelemetryConsent.native')
     })
-    if (!telemetry) throw new Error('модуль телеметрии не загрузился')
+    if (!telemetry || !appTelemetry) throw new Error('модуль телеметрии не загрузился')
+    if (os !== 'web') await appTelemetry.setAppTelemetryEnabled(true)
     await telemetry.recordQuestAnswerAttempt(attempt({ verdict: 'accepted' }))
     await telemetry.flushQuestAnswerAttempts()
     telemetry.__resetQuestAnswerTelemetry()

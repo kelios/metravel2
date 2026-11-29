@@ -46,6 +46,17 @@ function commands(source: string): string[] {
 }
 
 const REMOTE_COPY = /(^|[\s;&|(])(rsync|scp)\s/
+
+/**
+ * Host configuration installers, not web publication (#3502): they copy their
+ * own `scripts/ops/<tool>` files into a private `~/metravel-*-install` staging
+ * directory, which the owner installs with sudo. They never touch the served
+ * static root, the release `incoming` directory or the backend checkout; the
+ * test below holds them to exactly that so they cannot become a second publisher.
+ */
+const HOST_CONFIG_INSTALLERS: Record<string, string> = {
+  'scripts/enable-prod-nginx-scanner-ban.sh': 'fail2ban filter and jail for nginx scanners (#3502)',
+}
 const REMOTE_TARGET = /\$\{?(PROD_SSH_TARGET|SERVER|PROD_SSH_HOST)\}?[^\s]*:|\bssh\b/
 
 function runbookSection(): string {
@@ -69,11 +80,12 @@ describe('emergency recovery uses the one publisher (#3209)', () => {
   })
 
   it('uploads to the production host from exactly one place: the release stage', () => {
-    const uploads = shellScripts().flatMap((file) =>
+    const allUploads = shellScripts().flatMap((file) =>
       commands(read(file))
         .filter((command) => REMOTE_COPY.test(command) && REMOTE_TARGET.test(command))
         .map((command) => ({ file, command })),
     )
+    const uploads = allUploads.filter(({ file }) => !(file in HOST_CONFIG_INSTALLERS))
 
     expect(uploads).toHaveLength(1)
     expect(uploads[0].file).toBe(PUBLISHER)
@@ -81,6 +93,22 @@ describe('emergency recovery uses the one publisher (#3209)', () => {
     // a tracked path of the backend checkout or the served static root.
     expect(uploads[0].command).toContain('"$PROD_SSH_TARGET:$incoming/"')
     expect(read(PUBLISHER)).toContain('incoming="$PROD_REMOTE_DIR/web-ssr/incoming/$sha"')
+  })
+
+  it('keeps host configuration installers out of every publication path', () => {
+    for (const file of Object.keys(HOST_CONFIG_INSTALLERS)) {
+      const source = read(file)
+      const uploads = commands(source).filter((command) => REMOTE_COPY.test(command) && REMOTE_TARGET.test(command))
+      expect(uploads.length).toBeGreaterThan(0)
+      // Only their own ops files, only into the private install staging directory.
+      expect(source).toMatch(/^SRC="\$\{SCRIPT_DIR\}\/ops\/[a-z0-9-]+"$/m)
+      expect(source).toMatch(/^REMOTE_DIR='metravel-[a-z0-9-]+-install'$/m)
+      for (const command of uploads) {
+        expect(command).toContain('"$SRC/."')
+        expect(command).toContain(':${REMOTE_DIR}/"')
+        expect(command).not.toMatch(/incoming|web-ssr|PROD_REMOTE_DIR|static|dist/)
+      }
+    }
   })
 
   it('documents a runbook whose every command exists', () => {

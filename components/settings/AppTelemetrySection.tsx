@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { View, Text } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
@@ -6,7 +6,8 @@ import { Toggle } from '@/components/ui/Toggle';
 import type { useThemedColors } from '@/hooks/useTheme';
 import type { createSettingsStyles } from '@/components/screens/settings/settings.styles';
 import { translate as i18nT } from '@/i18n';
-import { isAppTelemetryEnabled, setAppTelemetryEnabled } from '@/utils/appTelemetry';
+import { useAppTelemetryConsent } from '@/hooks/useAppTelemetryConsent';
+import { setAppTelemetryEnabled } from '@/utils/appTelemetry';
 // Регистрирует очистку очереди событий на тот же выключатель, что и падения.
 import { installAppEventTelemetry } from '@/utils/appEventTelemetry';
 
@@ -19,18 +20,12 @@ interface AppTelemetrySectionProps {
 }
 
 export default function AppTelemetrySection({ styles, colors }: AppTelemetrySectionProps) {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  // Тот же выбор, что в запросе при запуске: «не спрошено» показывается выключенным.
+  const consent = useAppTelemetryConsent();
   const title = i18nT('common:appTelemetry.improveTitle');
 
   useEffect(() => {
     installAppEventTelemetry();
-    let alive = true;
-    void isAppTelemetryEnabled().then((value) => {
-      if (alive) setEnabled(value);
-    });
-    return () => {
-      alive = false;
-    };
   }, []);
 
   return (
@@ -44,12 +39,11 @@ export default function AppTelemetrySection({ styles, colors }: AppTelemetrySect
           <Text style={styles.settingMeta}>{i18nT('common:appTelemetry.improveDescription')}</Text>
         </View>
         <Toggle
-          value={enabled !== false}
-          disabled={enabled === null}
+          value={consent === 'granted'}
+          disabled={consent === null}
           testID="app-telemetry-toggle"
           accessibilityLabel={title}
           onValueChange={(next) => {
-            setEnabled(next);
             void setAppTelemetryEnabled(next);
           }}
         />

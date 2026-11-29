@@ -5,6 +5,7 @@
 // - ошибки рендера, пойманные error boundary, — logError → MonitoringService;
 // - нештатное завершение (нативный краш, ANR, OOM) — маркер сессии: если
 //   прошлый запуск не ушёл в фон и не записал свой отчёт, сообщаем при старте.
+// Отправка — только после «Да» на запрос согласия (гейт в utils/appTelemetry).
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { AppState, Platform, type AppStateStatus } from 'react-native'
@@ -264,7 +265,8 @@ const installMonitoringAdapter = () => {
       if (level !== 'error') return
       void captureAppCrash({ kind: 'js_exception', fatal: false, error: new Error(message) })
     },
-    // Отчёты анонимны: пользователя сервер берёт из авторизации запроса.
+    // Отчёт не несёт пользователя: у сервера нет поля user для падений,
+    // связь — только через id установки.
     setUser() {},
     setContext() {},
   })

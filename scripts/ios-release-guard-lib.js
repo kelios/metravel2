@@ -21,7 +21,7 @@ const EXPECTED = Object.freeze({
     'applinks:metravel.by',
   ]),
   bundleIdentifier: 'by.metravel.app',
-  buildNumber: '14',
+  buildNumber: '15',
   deploymentTarget: '16.4',
   displayName: 'MeTravel',
   easCliVersion: '21.8.0',
@@ -30,8 +30,11 @@ const EXPECTED = Object.freeze({
   productionOrigin: 'https://metravel.by',
   productName: 'metravel',
   scheme: 'metravel',
-  version: '1.0.5',
+  version: '1.0.6',
 });
+
+// Version and build number are bumped once in EXPECTED; Xcode checks derive from it.
+const escapeXcodeValue = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const IOS_PURPOSE_STRINGS = Object.freeze({
   NSCameraUsageDescription:
@@ -118,10 +121,15 @@ const IOS_PRIVACY_DATA = Object.freeze({
   NSPrivacyCollectedDataTypeOtherUserContent: true,
   NSPrivacyCollectedDataTypeGameplayContent: true,
   NSPrivacyCollectedDataTypeProductInteraction: true,
+  // Отчёты о сбоях и модель устройства/версия ОС уходят только после согласия
+  // (utils/appTelemetry.ts); связаны с id установки, а через события — с аккаунтом.
+  NSPrivacyCollectedDataTypeCrashData: true,
+  NSPrivacyCollectedDataTypeOtherDiagnosticData: true,
 });
 
 // Quest progress and closed answers are retained; answer-attempt statistics
 // include authenticated users and a persistent app-installation session ID.
+// Consented crash reports and diagnostics fix errors and feed crash-free statistics.
 // Other launch data remains functionality-only.
 const IOS_PRIVACY_DATA_PURPOSES = Object.freeze({
   NSPrivacyCollectedDataTypeUserID: [
@@ -137,6 +145,14 @@ const IOS_PRIVACY_DATA_PURPOSES = Object.freeze({
     'NSPrivacyCollectedDataTypePurposeAnalytics',
   ],
   NSPrivacyCollectedDataTypeProductInteraction: [
+    'NSPrivacyCollectedDataTypePurposeAnalytics',
+  ],
+  NSPrivacyCollectedDataTypeCrashData: [
+    'NSPrivacyCollectedDataTypePurposeAppFunctionality',
+    'NSPrivacyCollectedDataTypePurposeAnalytics',
+  ],
+  NSPrivacyCollectedDataTypeOtherDiagnosticData: [
+    'NSPrivacyCollectedDataTypePurposeAppFunctionality',
     'NSPrivacyCollectedDataTypePurposeAnalytics',
   ],
 });
@@ -558,6 +574,7 @@ function validateIosRelease(root = process.cwd(), options = {}) {
   let entitlements;
   let entitlementsConfig = {};
   let privacy;
+  let privacySource;
   let privacyConfig = {};
   let localizedPurposeSources;
   let scheme;
@@ -578,6 +595,7 @@ function validateIosRelease(root = process.cwd(), options = {}) {
     expoPlist = read(root, 'ios/metravel/Supporting/Expo.plist');
     entitlements = read(root, 'ios/metravel/metravel.entitlements');
     privacy = read(root, 'ios/metravel/PrivacyInfo.xcprivacy');
+    privacySource = read(root, 'plugins/ios/PrivacyInfo.xcprivacy');
     localizedPurposeSources = Object.fromEntries(
       Object.keys(LOCALIZED_PURPOSE_STRINGS).map(locale => [
         locale,
@@ -867,8 +885,8 @@ function validateIosRelease(root = process.cwd(), options = {}) {
   if (pods.newArchEnabled !== 'true') fail('IOS_NEW_ARCH_PODS', String(pods.newArchEnabled));
   const projectPairs = [
     ['IOS_BUNDLE_ID_XCODE', /PRODUCT_BUNDLE_IDENTIFIER = by\.metravel\.app;/g, /PRODUCT_BUNDLE_IDENTIFIER = /g, 2],
-    ['IOS_BUILD_NUMBER_XCODE', /CURRENT_PROJECT_VERSION = 14;/g, /CURRENT_PROJECT_VERSION = /g, 2],
-    ['IOS_VERSION_XCODE', /MARKETING_VERSION = 1\.0\.5;/g, /MARKETING_VERSION = /g, 2],
+    ['IOS_BUILD_NUMBER_XCODE', new RegExp(`CURRENT_PROJECT_VERSION = ${escapeXcodeValue(EXPECTED.buildNumber)};`, 'g'), /CURRENT_PROJECT_VERSION = /g, 2],
+    ['IOS_VERSION_XCODE', new RegExp(`MARKETING_VERSION = ${escapeXcodeValue(EXPECTED.version)};`, 'g'), /MARKETING_VERSION = /g, 2],
     ['IOS_DEVICE_FAMILY_XCODE', /TARGETED_DEVICE_FAMILY = "1,2";/g, /TARGETED_DEVICE_FAMILY = /g, 2],
     ['IOS_DEPLOYMENT_TARGET_XCODE', /IPHONEOS_DEPLOYMENT_TARGET = 16\.4;/g, /IPHONEOS_DEPLOYMENT_TARGET = /g, 4],
     ['IOS_PRODUCT_NAME_XCODE', /PRODUCT_NAME = metravel;/g, /PRODUCT_NAME = /g, 2],
@@ -1225,6 +1243,11 @@ function validateIosRelease(root = process.cwd(), options = {}) {
   if (!privacyDataValid || privacyConfig.NSPrivacyTracking !== false ||
       !jsonEqual(privacyConfig.NSPrivacyTrackingDomains, [])) {
     fail('IOS_PRIVACY_DATA', 'app-owned collection must match the audited no-tracking launch contract');
+  }
+  // prebuild копирует манифест из plugins/ios (withIosNativeProject.copyAppResources):
+  // правка только одной копии потерялась бы при следующем prebuild или ушла бы в сборку непроверенной.
+  if (privacySource !== privacy) {
+    fail('IOS_PRIVACY_SOURCE_DRIFT', 'ios/metravel/PrivacyInfo.xcprivacy must be a byte copy of plugins/ios/PrivacyInfo.xcprivacy');
   }
   const accessedApis = Array.isArray(privacyConfig.NSPrivacyAccessedAPITypes)
     ? privacyConfig.NSPrivacyAccessedAPITypes

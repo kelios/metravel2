@@ -22,7 +22,7 @@ jest.mock('@/api/client', () => {
 import {
   APP_CRASH_QUEUE_KEY,
   APP_INSTALL_ID_KEY,
-  APP_TELEMETRY_ENABLED_KEY,
+  APP_TELEMETRY_CONSENT_KEY,
   __resetAppTelemetry,
   setAppTelemetryEnabled,
 } from '@/utils/appTelemetry'
@@ -50,6 +50,8 @@ beforeEach(async () => {
   __resetAppEventTelemetry()
   __resetAppTelemetry()
   await AsyncStorage.clear()
+  // Доставка проверяется для ответившего «Да»; без ответа — appTelemetry.consent.test.ts.
+  await AsyncStorage.setItem(APP_TELEMETRY_CONSENT_KEY, 'granted')
   mockPost.mockReset()
   mockPost.mockImplementation(async (_endpoint: string, body: { events?: unknown[] }) => ({
     accepted: body?.events?.length ?? 1,
@@ -134,7 +136,7 @@ describe('native app events', () => {
   it('sends nothing and clears both queues when the switch is off', async () => {
     await enqueueAppTelemetryEvent('quest_start', { quest_id: 'q1' })
     await setAppTelemetryEnabled(false)
-    expect(await AsyncStorage.getItem(APP_TELEMETRY_ENABLED_KEY)).toBe('0')
+    expect(await AsyncStorage.getItem(APP_TELEMETRY_CONSENT_KEY)).toBe('denied')
     expect(JSON.parse((await AsyncStorage.getItem(APP_EVENT_QUEUE_KEY)) || '[]')).toEqual([])
 
     await recordNativeAnalyticsEvent('quest_start', { quest_id: 'q2' })
@@ -196,7 +198,7 @@ describe('native app events', () => {
     })
     let held = false
     setItem.mockImplementation(async (key: string, value: string) => {
-      if (key === APP_TELEMETRY_ENABLED_KEY && value === '0' && !held) {
+      if (key === APP_TELEMETRY_CONSENT_KEY && value === 'denied' && !held) {
         held = true
         await gate
       }
@@ -214,8 +216,10 @@ describe('native app events', () => {
       const queued = JSON.parse((await AsyncStorage.getItem(APP_EVENT_QUEUE_KEY)) || '[]') as Array<{
         props: { quest_id: string }
       }>
-      expect(queued.map((event) => event.props.quest_id)).toEqual(['q1', 'q2'])
-      expect(await AsyncStorage.getItem(APP_TELEMETRY_ENABLED_KEY)).toBe('1')
+      // Новое «Да» досылает очередь: оба события доставлены или ждут, ни одно не стёрто.
+      const delivered = postedEvents().map((event) => event.props.quest_id)
+      expect([...delivered, ...queued.map((event) => event.props.quest_id)]).toEqual(['q1', 'q2'])
+      expect(await AsyncStorage.getItem(APP_TELEMETRY_CONSENT_KEY)).toBe('granted')
     } finally {
       release()
       setItem.mockImplementation(real)

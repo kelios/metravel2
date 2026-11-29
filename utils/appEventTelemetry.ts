@@ -2,6 +2,8 @@
 // заходят: для web Metro берёт appEventTelemetry.web.ts. Имена, которые уже
 // подходят приёмнику (воронки, quest_start), уходят как есть. Имя вне
 // ^[a-z0-9_]{1,64}$ не отправляется: иначе 400 снимает весь батч.
+// Отправка — только после «Да» на запрос согласия (гейт в utils/appTelemetry):
+// до ответа события копятся на устройстве, «Нет» их стирает.
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { AppState, Platform, type AppStateStatus } from 'react-native'
@@ -10,10 +12,11 @@ import { apiClient } from '@/api/client'
 import {
   getAppInstallId,
   getAppSessionId,
+  getAppTelemetryConsent,
   getAppTelemetryEnvironment,
   isAppTelemetryCollectionAllowed,
   isAppTelemetryEnabled,
-  registerTelemetryDisabledHook,
+  registerTelemetryConsentHooks,
   type AppTelemetryEnvironment,
 } from '@/utils/appTelemetry'
 import { createPersistentDeliveryQueue, DeliveryPausedError } from '@/utils/persistentDeliveryQueue'
@@ -44,6 +47,14 @@ type EventEnvelope = AppTelemetryEnvironment & { install_id: string }
 
 let installed = false
 let sessionOpen = false
+/**
+ * События старта этого процесса лежат в очереди или уже приняты. Сбрасывает
+ * только «Нет» (очередь стёрта): фон до ответа закрыл сессию, но «Да» после
+ * него не должен считать второй app_open.
+ */
+let sessionStarted = false
+/** Старт сессии в процессе: «Да» в этот момент не должен открыть вторую. */
+let sessionStart: Promise<void> | null = null
 
 export function toAppTelemetryEventName(name: string): string | null {
   const trimmed = String(name ?? '').trim()
@@ -163,9 +174,21 @@ const eventQueue = createPersistentDeliveryQueue<AppTelemetryEvent>({
   },
 })
 
-registerTelemetryDisabledHook(async () => {
-  await eventQueue.clear()
+registerTelemetryConsentHooks({
+  onDenied: async () => {
+    sessionStarted = false
+    await eventQueue.clear()
+  },
+  // Сессия этого запуска уже лежит в очереди, если запрос показан при старте;
+  // после «Нет» → «Да» в настройках её открываем сейчас.
+  onGranted: async () => {
+    if (sessionStart) await sessionStart
+    if (installed && !sessionStarted) return startAppEventSession()
+    return flushAppEvents()
+  },
 })
+
+const isDenied = async (): Promise<boolean> => (await getAppTelemetryConsent()) === 'denied'
 
 export async function enqueueAppTelemetryEvent(
   name: string,
@@ -175,7 +198,7 @@ export async function enqueueAppTelemetryEvent(
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return false
   const legalName = toAppTelemetryEventName(name)
   if (!legalName) return false
-  if (!(await isAppTelemetryEnabled())) return false
+  if (await isDenied()) return false
   const saved = await eventQueue.enqueue({
     id,
     name: legalName,
@@ -183,7 +206,7 @@ export async function enqueueAppTelemetryEvent(
     session_id: getAppSessionId(),
     props: sanitizeAppTelemetryProps(params),
   })
-  if (!(await isAppTelemetryEnabled())) {
+  if (await isDenied()) {
     await eventQueue.clear()
     return false
   }
@@ -191,10 +214,12 @@ export async function enqueueAppTelemetryEvent(
 }
 
 export async function flushAppEvents(): Promise<void> {
-  if (!(await isAppTelemetryEnabled())) {
+  const answer = await getAppTelemetryConsent()
+  if (answer === 'denied') {
     await eventQueue.clear()
     return
   }
+  if (answer !== 'granted') return
   return eventQueue.flush()
 }
 
@@ -211,9 +236,18 @@ async function emit(name: string, id?: string): Promise<void> {
   await enqueueAppTelemetryEvent(name, {}, id)
 }
 
-export async function startAppEventSession(): Promise<void> {
+export function startAppEventSession(): Promise<void> {
+  if (!sessionStart) {
+    sessionStart = runAppEventSessionStart().finally(() => {
+      sessionStart = null
+    })
+  }
+  return sessionStart
+}
+
+async function runAppEventSessionStart(): Promise<void> {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return
-  if (!(await isAppTelemetryEnabled())) return
+  if (await isDenied()) return
   const marker = await AsyncStorage.getItem(APP_FIRST_OPEN_KEY)
   if (!marker) {
     const pending = (await eventQueue.snapshot()).some((event) => event.name === 'app_first_open')
@@ -221,7 +255,9 @@ export async function startAppEventSession(): Promise<void> {
   }
   await emit('app_open')
   await emit('session_start')
-  sessionOpen = true
+  // «Нет» во время старта: сессии нет, «Да» позже в настройках откроет новую.
+  sessionOpen = !(await isDenied())
+  sessionStarted = sessionOpen
   // Фон во время старта пришёл, когда sessionOpen ещё был false, и обработчик
   // его пропустил. Если процесс всё ещё в фоне — закрываем сессию сейчас.
   if (sessionOpen && AppState.currentState === 'background') {
@@ -233,7 +269,7 @@ export async function startAppEventSession(): Promise<void> {
 
 export async function handleAppEventBackground(): Promise<void> {
   if (!sessionOpen) return
-  if (!(await isAppTelemetryEnabled())) {
+  if (await isDenied()) {
     sessionOpen = false
     return
   }
@@ -266,4 +302,6 @@ export function __resetAppEventTelemetry(): void {
   eventQueue.__reset()
   installed = false
   sessionOpen = false
+  sessionStarted = false
+  sessionStart = null
 }

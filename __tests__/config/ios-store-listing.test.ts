@@ -148,7 +148,8 @@ describe('App Store listing guard', () => {
   });
 
   it('ловит расхождение версии карточки с app.json', () => {
-    const dir = makeRoot((markdown) => markdown.replace(/1\.0\.5/g, '1.0.4'));
+    const version = String(JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8')).expo.version);
+    const dir = makeRoot((markdown) => markdown.replace(new RegExp(version.replace(/\./g, '\\.'), 'g'), '0.0.1'));
     expect(codes(validateStoreListing(dir))).toContain('STORE_VERSION_MISMATCH');
   });
 
