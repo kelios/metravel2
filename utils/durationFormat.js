@@ -2,7 +2,8 @@
 
 // Единственный форматтер длительности в минутах (#3525): «45 мин», «1 ч»,
 // «1 ч 30 мин». Чистый JS без `@/i18n`, поэтому его зовут и приложение
-// (`formatTravelTime` в `utils/distanceCalculator.ts`, экран выбора квеста), и
+// (`formatTravelTime` и `formatQuestDuration` в `utils/travelTime.ts`, экран выбора
+// квеста через `fmt.duration`), и
 // серверная проекция страниц квестов (`scripts/lib/questWebProjection.js`).
 // Переводчик и формат числа передаёт вызывающий: приложение — `translate` и
 // `formatInteger` из `@/i18n`, проекция — свой SSG-переводчик и `Intl` локали.
