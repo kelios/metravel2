@@ -170,4 +170,19 @@ describe('client quest structured data', () => {
       { '@type': 'ListItem', position: 2, name: 'Second', url: 'https://metravel.by/quests/7/second' },
     ] });
   });
+
+  // #3522: the hub's choice section above the city list links every quest again;
+  // the ItemList names each quest once, at its first appearance, numbered without gaps.
+  it('lists a quest linked by several hub sections once', () => {
+    const detail = detailFor('ru');
+    const items = (entries: [string, string][]) => entries.map(([path, title]) => ({ path, title, text: '', facts: '', lang: null }));
+    const city: QuestPublicProjection = { ...detail, kind: 'city', page: { ...detail.page, sections: [
+      { heading: 'Выбор', paragraphs: [], items: items([['/quests/7/second', 'Second'], ['/travels/route', 'Route']]) },
+      { heading: 'Список', paragraphs: [], items: items([['/quests/7/first', 'First'], ['/quests/7/second', 'Second']]) },
+    ] } };
+    expect(buildQuestPublicStructuredData(city)['@graph'][0].itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Second', url: 'https://metravel.by/quests/7/second' },
+      { '@type': 'ListItem', position: 2, name: 'First', url: 'https://metravel.by/quests/7/first' },
+    ]);
+  });
 });

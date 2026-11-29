@@ -192,6 +192,21 @@ describe('immutable public quest projection', () => {
         countryCode: 'by', travelAddress: [] }] as never;
       expect(cityPage(noArticle).page.sections[0].items.every((entry) => entry.path?.startsWith('/quests/'))).toBe(true);
     });
+
+    it('the route article stands once on the page; the travels section keeps the other city articles', () => {
+      const source = withSecondQuest('gomel');
+      const local = { cityName: 'Город', countryName: 'Беларусь', countryCode: 'by', travelAddress: [{ coord: '53.9,27.5' }] };
+      source.travel_links = [
+        { id: 658, name: 'Гомель: что посмотреть за один день', slug: 'gomel-chto-posmotret-za-odin-den', ...local },
+        { id: 2, name: 'Прогулка по городу', slug: 'local-walk', ...local },
+      ] as never;
+      const sections = cityPage(source).page.sections;
+      const paths = sections.flatMap((part) => part.items).map((entry) => entry.path);
+      expect(paths.filter((entry) => entry === '/travels/gomel-chto-posmotret-za-odin-den')).toHaveLength(1);
+      expect(sections[0].items.at(-1)?.path).toBe('/travels/gomel-chto-posmotret-za-odin-den');
+      expect(sections.find((part) => part.heading.startsWith('Путешествия:'))?.items.map((entry) => entry.path))
+        .toEqual(['/travels/local-walk']);
+    });
   });
 
   // #3259: страна — хаб ссылок. В её странице (её рисует сырой HTML) есть

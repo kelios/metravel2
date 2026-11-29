@@ -162,7 +162,10 @@ function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
   const nearby = findNearbyQuestCityGroups(city, countries.cityGroups, { limit: 4 });
   if (nearby.length) sections.push(section('Квесты в соседних городах', [`${name} уже в плане? Посмотрите другие города с квестами рядом.`], nearby.map((other) =>
     item(other.cityName || other.segment, `/quests/${other.segment}`, '', `${other.quests.length} ${ruPlural(other.quests.length, 'квест', 'квеста', 'квестов')}, ${Math.round(other.distanceKm)} км`))));
-  const links = findQuestCityTravelLinks({ name, ...city }, travels, 4);
+  // Статья-маршрут уже стоит в первой секции; второй раз на странице её не повторяем.
+  const pickerPaths = new Set((picker?.items || []).map((entry) => entry.path));
+  const links = findQuestCityTravelLinks({ name, ...city }, travels, 4 + pickerPaths.size)
+    .filter((link) => !pickerPaths.has(link.path)).slice(0, 4);
   if (links.length) sections.push(section(`Путешествия: ${name}`, ['Статьи и готовые маршруты путешественников помогут дополнить прогулку.'], links.map((link) => item(link.title, link.path))));
   // City groups carry the catalog's lower-case code, country groups ISO upper case.
   const countryCode = String(city.countryCode || '').toUpperCase();
