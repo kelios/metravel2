@@ -196,6 +196,7 @@ export default function AdventScreen() {
           <AdventHouseFacade
             doors={preview.doors}
             todayDay={campaign.todayDoor?.day}
+            todayIso={campaign.hydrated && !preview.active ? campaign.today : null}
             disabled={disabled}
             unwrappingDay={unwrappingDay}
             onPressDoor={pressDoor}

@@ -10,6 +10,7 @@ import { translate as i18nT } from '@/i18n'
 import type { AdventCampaignView } from '@/hooks/useAdventCampaign'
 import type { AdventSyncState } from '@/hooks/useAdventApi'
 import AdventCountdown from './AdventCountdown'
+import { ADVENT_MILESTONES } from './adventDoorVisuals'
 
 type Props = Pick<AdventCampaignView, 'openedCount' | 'doneCount' | 'streak' | 'nextDoor' | 'now' | 'hydrated'> & {
   /** Состояние серверного прогресса (#2867); у гостя строка не показывается. */
@@ -27,6 +28,13 @@ const SYNC_VISUALS: Record<Exclude<AdventSyncState, 'guest'>, { icon: keyof type
 export const isAdventPrelaunch = (openedCount: number, nextDoor: AdventCampaignView['nextDoor']): boolean =>
   openedCount === 0 && nextDoor?.day === 1
 
+/** Вехи для диктора одной фразой: цифры на чипах без контекста ничего не говорят. */
+const milestonesLabel = (openedCount: number): string =>
+  i18nT('adventStatic:header.milestones', {
+    value1: formatInteger(ADVENT_MILESTONES.filter((value) => openedCount >= value).length),
+    value2: formatInteger(ADVENT_MILESTONES.length),
+  })
+
 function AdventHeader({ openedCount, doneCount, streak, nextDoor, now, hydrated, syncState = 'guest' }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
@@ -43,6 +51,27 @@ function AdventHeader({ openedCount, doneCount, streak, nextDoor, now, hydrated,
           </Text>
           <View style={styles.bar} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: ADVENT_MAIN_DOORS, now: openedCount }}>
             <View style={[styles.barFill, { width: `${Math.round(ratio * 100)}%` }]} />
+            {ADVENT_MILESTONES.filter((value) => value < ADVENT_MAIN_DOORS).map((value) => (
+              <View key={value} style={[styles.tick, { left: `${(value / ADVENT_MAIN_DOORS) * 100}%` }]} />
+            ))}
+          </View>
+          <View
+            style={styles.milestones}
+            testID="advent-milestones"
+            accessible
+            // На web aria-label у безролевого div не читается: role=img делает фразу именем, а чипы — презентационными.
+            accessibilityRole="image"
+            accessibilityLabel={milestonesLabel(openedCount)}
+          >
+            <Feather name="flag" size={14} color={colors.textMuted} />
+            {ADVENT_MILESTONES.map((value) => {
+              const reached = openedCount >= value
+              return (
+                <View key={value} style={[styles.milestone, reached && styles.milestoneReached]} testID={`advent-milestone-${value}${reached ? '-reached' : ''}`}>
+                  <Text style={[styles.milestoneText, reached && styles.milestoneTextReached]}>{formatInteger(value)}</Text>
+                </View>
+              )
+            })}
           </View>
           <View style={styles.statsRow}>
             <View style={styles.stat}>
@@ -79,6 +108,12 @@ const createStyles = (colors: ThemedColors) =>
     },
     progress: { fontSize: 18, fontWeight: '700', color: colors.text },
     bar: { height: 8, borderRadius: DESIGN_TOKENS.radii.pill, backgroundColor: colors.backgroundTertiary, overflow: 'hidden' },
+    tick: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: colors.surface },
+    milestones: { flexDirection: 'row', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xs },
+    milestone: { minWidth: 28, paddingHorizontal: DESIGN_TOKENS.spacing.xs, paddingVertical: 1, borderRadius: DESIGN_TOKENS.radii.pill, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
+    milestoneReached: { backgroundColor: colors.primary, borderColor: colors.primary },
+    milestoneText: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.textSecondary },
+    milestoneTextReached: { color: colors.textOnPrimary },
     barFill: { height: '100%', borderRadius: DESIGN_TOKENS.radii.pill, backgroundColor: colors.primary },
     statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.md },
     stat: { flexDirection: 'row', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xxs, flexShrink: 1 },

@@ -59,3 +59,37 @@ export const stateLabel = (state: AdventDoorState): string => {
       return i18nT('adventStatic:tile.done')
   }
 }
+
+/**
+ * Как окно выглядит на доме (#3516). Состояние дверцы одно, но для глаза важно
+ * больше: пропущенная дверца (`available` с прошлой датой) открывается сейчас,
+ * будущая — нет, а выполненная отличается от просто открытой. Без даты дня
+ * (до гидратации, админ-превью) «пропущено» не выводим.
+ */
+export type AdventWindowLook = 'future' | 'ready' | 'missed' | 'opened' | 'done'
+
+export const windowLook = (door: Pick<AdventDoor, 'date'> & { state: AdventDoorState }, todayIso: string | null): AdventWindowLook => {
+  switch (door.state) {
+    case 'locked':
+      return 'future'
+    case 'available':
+      return todayIso !== null && door.date < todayIso ? 'missed' : 'ready'
+    case 'opened':
+      return 'opened'
+    default:
+      return 'done'
+  }
+}
+
+/** Значок у номера окна: только там, где он что-то сообщает. */
+export const WINDOW_LOOK_ICONS: Partial<Record<AdventWindowLook, FeatherName>> = {
+  missed: 'rotate-ccw',
+  done: 'check',
+}
+
+export const windowLookLabel = (look: AdventWindowLook, state: AdventDoorState): string =>
+  look === 'missed' ? i18nT('adventStatic:tile.missed') : stateLabel(state)
+
+/** Вехи шкалы прогресса (#3516): неделя, две недели, весь декабрь. */
+export const ADVENT_MILESTONES = [7, 14, 24] as const
+

@@ -32,6 +32,12 @@ export type AdventFacadeBannerSources = {
 export const ADVENT_ART_COLORS = {
   closedGlass: 'rgba(49, 77, 94, 0.26)',
   closedDim: 'rgba(13, 25, 34, 0.34)',
+  /** Будущее окно темнее доступного: открыть его ещё нельзя (#3516). */
+  futureDim: 'rgba(6, 12, 18, 0.42)',
+  /** Значок пропущенного окна — золото на светлой бирке номера, ≈5:1. */
+  missedIcon: '#8a5f17',
+  /** Значок выполненного окна на светлой бирке номера, ≈5:1. */
+  doneIcon: '#2f6b3a',
   openedGlow: 'rgba(244, 193, 121, 0.44)',
   moonlight: 'rgba(229, 244, 255, 0.36)',
   moonlightClear: 'rgba(229, 244, 255, 0)',

@@ -7,7 +7,8 @@ import type { AdventCampaignView, AdventDoorView } from '@/hooks/useAdventCampai
 import type { AdventSyncState } from '@/hooks/useAdventApi'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
-import AdventHeader from './AdventHeader'
+import AdventHeader, { isAdventPrelaunch } from './AdventHeader'
+import AdventWindowLegend from './AdventWindowLegend'
 import AdventBonusDoors from './AdventBonusDoors'
 import AdventShareCard from './AdventShareCard'
 import { doorName, formatDoorDate, todayDoorGiftTitle } from './adventDoorVisuals'
@@ -58,6 +59,7 @@ function AdventDockContent({ campaign, streak, syncState, preview, disabled, onP
         hydrated={campaign.hydrated}
         syncState={syncState}
       />
+      {campaign.hydrated && !isAdventPrelaunch(campaign.openedCount, campaign.nextDoor) ? <AdventWindowLegend /> : null}
       <AdventBonusDoors doors={campaign.doors} disabled={disabled} onPressDoor={onPressDoor} />
       {!preview && campaign.hydrated && campaign.openedCount > 0 ? (
         <AdventShareCard openedCount={campaign.openedCount} streak={streak} year={campaign.campaign.year} />

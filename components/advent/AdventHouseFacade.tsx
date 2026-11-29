@@ -12,6 +12,8 @@ import { ADVENT_HOUSE_ASPECT_RATIO, ADVENT_HOUSE_MAX_WIDTH, ADVENT_HOUSE_WINDOWS
 type Props = {
   doors: AdventDoorView[]
   todayDay?: number | null
+  /** Дата дня кампании для различения пропущенных окон; null — не различать (админ-превью). */
+  todayIso?: string | null
   disabled?: boolean
   /** Окно, которое сейчас «распаковывается» перед листом (#3482). */
   unwrappingDay?: number | null
@@ -19,7 +21,7 @@ type Props = {
 }
 
 /** The real campaign owns state; the facade only maps its 24 main doors onto the artwork. */
-function AdventHouseFacade({ doors, todayDay, disabled, unwrappingDay, onPressDoor }: Props) {
+function AdventHouseFacade({ doors, todayDay, todayIso = null, disabled, unwrappingDay, onPressDoor }: Props) {
   const mainDoors = useMemo(() => new Map(doors.filter((door) => !door.bonus).map((door) => [door.day, door])), [doors])
 
   return (
@@ -49,7 +51,7 @@ function AdventHouseFacade({ doors, todayDay, disabled, unwrappingDay, onPressDo
       {ADVENT_HOUSE_WINDOWS.map(({ day, style }) => {
         const door = mainDoors.get(day)
         return door ? (
-          <AdventHouseWindow key={day} door={door} placement={style} disabled={disabled} today={day === todayDay} onPress={onPressDoor} />
+          <AdventHouseWindow key={day} door={door} placement={style} disabled={disabled} today={day === todayDay} todayIso={todayIso} onPress={onPressDoor} />
         ) : null
       })}
       {unwrappingDay

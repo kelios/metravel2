@@ -5,6 +5,8 @@ import AdventHouseFacade from '@/components/advent/AdventHouseFacade'
 import { ADVENT_HOUSE_ASPECT_RATIO, ADVENT_HOUSE_WINDOWS, ADVENT_WINDOW_GLASS } from '@/components/advent/adventHouseLayout'
 import { ADVENT_FROST_OPACITY, ADVENT_VISUAL_ASSETS } from '@/constants/adventVisuals'
 import { getAdventCampaign } from '@/services/advent/loadCampaign'
+import { ADVENT_MILESTONES, windowLook } from '@/components/advent/adventDoorVisuals'
+import { translate } from '@/i18n'
 import type { AdventDoorView } from '@/hooks/useAdventCampaign'
 import { i18n } from '@/i18n'
 
@@ -77,6 +79,54 @@ describe('approved advent house facade', () => {
     await fireEvent.press(screen.getByTestId('advent-door-1'))
     expect(onPress).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('advent-door-1').props.accessibilityState.disabled).toBe(true)
+  })
+})
+
+// #3516: пропущенное окно открывается сейчас, будущее — нет; выполненное отличается от открытого.
+describe('window looks on the house (#3516)', () => {
+  beforeEach(async () => { await i18n.changeLanguage('ru') })
+
+  it('derives the look from state and the campaign day', () => {
+    expect(windowLook({ date: '2026-12-02', state: 'available' }, '2026-12-05')).toBe('missed')
+    expect(windowLook({ date: '2026-12-05', state: 'available' }, '2026-12-05')).toBe('ready')
+    expect(windowLook({ date: '2026-12-02', state: 'available' }, null)).toBe('ready')
+    expect(windowLook({ date: '2026-12-06', state: 'locked' }, '2026-12-05')).toBe('future')
+    expect(windowLook({ date: '2026-12-01', state: 'opened' }, '2026-12-05')).toBe('opened')
+    expect(windowLook({ date: '2026-12-01', state: 'done' }, '2026-12-05')).toBe('done')
+  })
+
+  // Числа вех вшиты в фразу для диктора на 5 языках: смена константы без перевода — ошибка.
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('names every milestone in the %s spoken label', async (locale) => {
+    await i18n.changeLanguage(locale)
+    const phrase = translate('adventStatic:header.milestones', { value1: '0', value2: '3' })
+    expect(phrase.match(/\d+/g)?.slice(0, ADVENT_MILESTONES.length).map(Number)).toEqual([...ADVENT_MILESTONES])
+  })
+
+  it('gives every look its own marker and spoken label', async () => {
+    const doors = createDoors()
+    doors[0].state = 'done'
+    doors[1].state = 'available'
+    doors[2].state = 'opened'
+    doors[3].state = 'available'
+    doors[4].state = 'available'
+    const hidden = { includeHiddenElements: true }
+    const screen = await render(<AdventHouseFacade doors={doors} todayDay={5} todayIso={doors[4].date} onPressDoor={jest.fn()} />)
+    expect(screen.getByTestId('advent-window-done-1', hidden)).toBeTruthy()
+    for (const day of [2, 4]) expect(screen.getByTestId(`advent-window-missed-${day}`, hidden)).toBeTruthy()
+    for (const day of [3, 5]) {
+      expect(screen.queryByTestId(`advent-window-missed-${day}`, hidden)).toBeNull()
+      expect(screen.queryByTestId(`advent-window-done-${day}`, hidden)).toBeNull()
+    }
+    for (let day = 1; day <= 5; day += 1) expect(screen.queryByTestId(`advent-window-future-${day}`, hidden)).toBeNull()
+    for (let day = 6; day <= 24; day += 1) expect(screen.getByTestId(`advent-window-future-${day}`, hidden)).toBeTruthy()
+    expect(screen.getByTestId('advent-door-2').props.accessibilityLabel).toBe('Дверца 2, 2 декабря, пропущена, можно открыть')
+    expect(screen.getByTestId('advent-door-5').props.accessibilityLabel).toBe('Дверца 5, 5 декабря, Открыть')
+    expect(screen.getByTestId('advent-door-1').props.accessibilityLabel).toMatch(/Выполнена$/)
+    expect(screen.getByTestId('advent-door-6').props.accessibilityLabel).toMatch(/Откроется$/)
+
+    // Без даты дня (статический кадр, админ-превью) пропуски не выводятся.
+    await screen.rerender(<AdventHouseFacade doors={doors} todayDay={5} onPressDoor={jest.fn()} />)
+    expect(screen.queryByTestId('advent-window-missed-2', hidden)).toBeNull()
   })
 })
 

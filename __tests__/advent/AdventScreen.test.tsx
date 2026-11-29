@@ -143,6 +143,27 @@ describe('AdventScreen (#2861)', () => {
     expect((await renderAt(new Date(2026, 11, 5, 12))).queryByTestId('advent-today-bar')).toBeNull()
   })
 
+  // #3516: легенда объясняет значки окон, вехи дают промежуточные цели.
+  it('shows the window legend and progress milestones while the campaign runs', async () => {
+    const opened = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [String(i + 1), `2026-12-0${i + 1}`]))
+    useAdventProgressStore.setState({ byOwner: { u7: { opened, tasksDone: {} } } })
+    const screen = await renderAt(new Date(2026, 11, 8, 12))
+    expect(screen.getByTestId('advent-window-legend')).toBeTruthy()
+    expect(screen.getByText('Пропущена — можно открыть')).toBeTruthy()
+    expect(screen.getByTestId('advent-milestone-7-reached')).toBeTruthy()
+    expect(screen.getByTestId('advent-milestone-14')).toBeTruthy()
+    expect(screen.getByTestId('advent-milestone-24')).toBeTruthy()
+    const milestones = screen.getByTestId('advent-milestones')
+    expect(milestones.props.accessibilityLabel).toBe('Вехи 7, 14 и 24 дверцы: пройдено 1 из 3')
+    expect(milestones.props.accessibilityRole).toBe('image')
+  })
+
+  it('has neither legend nor milestones before launch', async () => {
+    const screen = await renderAt(new Date(2026, 10, 28, 12))
+    expect(screen.queryByTestId('advent-window-legend')).toBeNull()
+    expect(screen.queryByTestId('advent-milestones')).toBeNull()
+  })
+
   it('renders 27 doors with 1–3 available on 03.12 and the rest locked', async () => {
     const screen = await renderAt(new Date(2026, 11, 3, 12))
     for (let day = 1; day <= 27; day += 1) expect(screen.getByTestId(`advent-door-${day}`)).toBeTruthy()
