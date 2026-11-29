@@ -345,6 +345,11 @@ const QUESTS = [
     { questId: 'helsinki-havis-amanda', dir: 'helsinkiHavisAmanda', finaleId: 357 },
     { questId: 'bangkok-rattanakosin-pillar', dir: 'bangkokRattanakosinPillar', finaleId: 358 },
     { questId: 'seoul-haechi-bukchon', dir: 'seoulHaechiBukchon', finaleId: 359 },
+    // Пакет D8 — finaleId сверен по точному уникальному тексту финала 2026-11-29 (#3526)
+    { questId: 'molodechno-oginski-polonaise', dir: 'molodechnoOginskiPolonaise', finaleId: 363 },
+    { questId: 'toledo-three-cultures', dir: 'toledoThreeCultures', finaleId: 364 },
+    { questId: 'yaroslavl-bear-strelka', dir: 'yaroslavlBearStrelka', finaleId: 365 },
+    { questId: 'malmo-griffin-old-town', dir: 'malmoGriffinOldTown', finaleId: 366 },
     // Легенды, рождественская волна и Выборг (237–284, 289–290) — finaleId сверен по тексту финала 2026-11-08 (#3184)
     { questId: 'vitebsk-dark-chronicle', dir: 'vitebskDarkChronicle', finaleId: 237 },
     { questId: 'grodno-royal-shadows', dir: 'grodnoRoyalShadows', finaleId: 238 },

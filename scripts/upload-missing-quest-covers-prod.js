@@ -143,6 +143,10 @@ const QUEST_COVERS = [
   { quest_id: 'munich-devils-footstep', assetsDir: 'munichDevilsFootstep', cover: 'cover.png' },
   { quest_id: 'bremen-town-musicians', assetsDir: 'bremenTownMusicians', cover: 'cover.png' },
   { quest_id: 'krakow-nothing-twice', assetsDir: 'krakowNothingTwice', cover: 'cover.png' },
+  { quest_id: 'molodechno-oginski-polonaise', assetsDir: 'molodechnoOginskiPolonaise', cover: 'cover.png' },
+  { quest_id: 'toledo-three-cultures', assetsDir: 'toledoThreeCultures', cover: 'cover.png' },
+  { quest_id: 'yaroslavl-bear-strelka', assetsDir: 'yaroslavlBearStrelka', cover: 'cover.png' },
+  { quest_id: 'malmo-griffin-old-town', assetsDir: 'malmoGriffinOldTown', cover: 'cover.png' },
 ];
 
 function getMime(filePath) {
