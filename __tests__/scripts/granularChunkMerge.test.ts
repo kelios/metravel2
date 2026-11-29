@@ -456,6 +456,120 @@ describe('route foreign budget (#3316)', () => {
   })
 })
 
+describe('byte-pinned route isolation (#3527)', () => {
+  const policy = {
+    htmlRoutes: true, maxRequests: 27, maxBrotliKB: 1000, tolerancePct: 0,
+    maxRequestsByRoute: { 'pinned.html': 4, 'index.html': 6 },
+    maxBrotliBytesByRoute: { 'index.html': 478020 },
+  }
+
+  it('reserves the available foreign-byte allowance for a merge that brings an over-pin route within its request limit', async () => {
+    const routes = ['index', 'pinned', 'other', 'left', 'right']
+    const plan = makePlan(
+      [['entry.js', 'initial'], ...routes.map((route): [string, 'dynamic'] => [`app/${route}.tsx`, 'dynamic']), ['lazy.ts', 'dynamic']],
+      [
+        [[0], ['entry.js']],
+        [[1], ['app/index.tsx']],
+        [[2], ['app/pinned.tsx']],
+        [[3, 4, 5], ['wide.ts']],
+        [[4, 5], ['cheap.ts']],
+        [[2, 3], ['overPin.ts']],
+        [[2, 6], ['pinRelief.ts']],
+      ],
+    )
+    for (const file of ['wide.ts', 'overPin.ts']) setFactory(plan, file, 11000)
+    setFactory(plan, 'cheap.ts', 7500)
+    setFactory(plan, 'pinRelief.ts', 6000)
+
+    const merged = await withPolicy(policy, async () => mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes: 10000 }))
+    expect(chunkOf(merged, 'pinRelief.ts')).toBe(chunkOf(merged, 'overPin.ts'))
+    expect(chunkOf(merged, 'cheap.ts')).not.toBe(chunkOf(merged, 'wide.ts'))
+    // The named route file and one shared group, plus the initial bundle and runtime.
+    expect(merged.requiredChunksByEntryPath.get(at('app/pinned.tsx'))).toHaveLength(2)
+  })
+
+  it('keeps exact-byte and rounded-KiB routes free of foreign factories through both greedy merging and tiny packing', async () => {
+    const plan = makePlan(
+      [
+        ['entry.js', 'initial'], ['app/(tabs)/index.tsx', 'dynamic'], ['app/(tabs)/index.web.tsx', 'dynamic'],
+        ['app/(tabs)/detail/index.tsx', 'dynamic'], ['app/(tabs)/ordinary.tsx', 'dynamic'], ['lazy.ts', 'dynamic'],
+      ],
+      [
+        [[0], ['entry.js']],
+        [[2], ['app/(tabs)/index.web.tsx']],
+        [[3], ['app/(tabs)/detail/index.tsx']],
+        [[2, 3, 4, 5], ['common.ts']],
+        [[4, 5], ['tiny.ts']],
+      ],
+    )
+    setFactory(plan, 'common.ts', 10000)
+    setFactory(plan, 'tiny.ts', 512)
+    const merged = await withPolicy({
+      ...policy,
+      maxRequestsByRoute: { 'index.html': 6, 'detail.html': 6 },
+      maxBrotliKBByRoute: { '(tabs)/detail.html': 558 },
+    }, async () => mergeGranularChunkPlan(plan, context))
+    expect(chunkOf(merged, 'tiny.ts')).not.toBe(chunkOf(merged, 'common.ts'))
+    expect(merged.requiredChunksByEntryPath.get(at('app/(tabs)/index.web.tsx')).flatMap(names))
+      .toEqual(expect.arrayContaining(['app/(tabs)/index.web.tsx', 'common.ts']))
+    expect(merged.requiredChunksByEntryPath.get(at('app/(tabs)/index.web.tsx')).flatMap(names)).not.toContain('tiny.ts')
+    expect(merged.requiredChunksByEntryPath.get(at('app/(tabs)/detail/index.tsx')).flatMap(names)).not.toContain('tiny.ts')
+    expect(merged.requiredChunksByEntryPath.get(at('app/(tabs)/ordinary.tsx')).flatMap(names)).toContain('tiny.ts')
+  })
+
+  it('can absorb a layout facade only into a shared file required by the same routes', async () => {
+    const layout = 'app/(tabs)/_layout.tsx'
+    const home = 'app/(tabs)/index.tsx'
+    const outside = 'app/outside.tsx'
+    const plan = makePlan(
+      [['entry.js', 'initial'], [layout, 'dynamic'], [home, 'dynamic'], [outside, 'dynamic'], ['lazy.ts', 'dynamic']],
+      [
+        [[0], ['entry.js']],
+        [[1], [layout]],
+        [[2], [home]],
+        [[3], [outside]],
+        [[1, 4], ['sameScope.ts']],
+        [[1, 3], ['alsoOutside.ts']],
+      ],
+    )
+    for (const file of [layout, home, outside, 'sameScope.ts', 'alsoOutside.ts']) setFactory(plan, file, 5000)
+    const merged = await withPolicy({
+      ...policy,
+      maxRequestsByRoute: { 'index.html': 6 },
+    }, async () => mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes: 0 }))
+    expect(chunkOf(merged, layout)).toBe(chunkOf(merged, 'sameScope.ts'))
+    expect(chunkOf(merged, layout)).not.toBe(chunkOf(merged, 'alsoOutside.ts'))
+    expect(chunkOf(merged, home)).not.toBe(chunkOf(merged, layout))
+    expect(merged.requiredChunksByEntryPath.get(at(layout)).flatMap(names)).toContain(layout)
+    expect(merged.requiredChunksByEntryPath.get(at(outside)).flatMap(names)).not.toContain(layout)
+  })
+
+  it('includes an attached lazy screen when deciding which factories a protected route needs during hydration', async () => {
+    const home = 'app/index.tsx'
+    const screen = 'components/Screen.tsx'
+    const plan = makePlan(
+      [['entry.js', 'initial'], [home, 'dynamic'], ['app/map.tsx', 'dynamic'], [screen, 'dynamic'], ['lazy.ts', 'dynamic']],
+      [
+        [[0], ['entry.js']],
+        [[1], [home]],
+        [[3], [screen]],
+        [[2, 3], ['screenAndMap.ts']],
+        [[2, 4], ['mapOnly.ts']],
+      ],
+    )
+    setFactory(plan, 'screenAndMap.ts', 10000)
+    setFactory(plan, 'mapOnly.ts', 1000)
+    const merged = await withPolicy({
+      ...policy,
+      maxRequestsByRoute: { 'index.html': 7 },
+    }, async () => mergeGranularChunkPlan(plan, context, { routeLazyScreens: [[home, screen]] }))
+    expect(merged.requiredChunksByEntryPath.get(at(home)).flatMap(names))
+      .toEqual(expect.arrayContaining([home, screen, 'screenAndMap.ts']))
+    expect(merged.requiredChunksByEntryPath.get(at(home)).flatMap(names)).not.toContain('mapOnly.ts')
+    expect(merged.requiredChunksByEntryPath.get(at('app/map.tsx')).flatMap(names)).toContain('mapOnly.ts')
+  })
+})
+
 // A negative budget refuses every priced merge: only identical route sets ship together.
 const noRouteMerging = { routeForeignBudgetBytes: -1 }
 function snapshotPlan(plan: { chunks: Atom[]; requiredChunksByEntryPath: Map<string, Atom[]> }) {

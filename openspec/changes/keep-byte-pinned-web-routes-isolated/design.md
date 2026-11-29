@@ -1,0 +1,19 @@
+## Context
+
+The heap in `scripts/lib/granularChunkMerge.js` ranks pairs by average extra factory bytes per saved request. Request ceilings currently constrain the later refiner. The previous replay with an isolated home route increased eager requests on the travel detail and trip planner routes above their pins.
+
+## Goals / Non-Goals
+
+Protect the eager closures with existing Brotli ceilings and respect every existing request and byte limit. Preserve Expo dependency closure, runtime metadata, route behavior and native exports. API/data, authentication, SEO, accessibility, security and analytics have no new behavior in this change.
+
+## Decisions
+
+Use actual eager entry coverage and existing policy definitions, including route variants and layout or web override coverage, to constrain merges. Give layout-only chunks the same opportunity to combine with files delivered to identical route sets. Weight each saved request by one plus the route's remaining request deficit. This preserves the ordinary price when routes are within their pins. Check final delivery, including any subsequent packing, for foreign factories. Regression tests belong in `__tests__/scripts/granularChunkMerge.test.ts` and the recurring mechanism belongs in `docs/PROBLEM_MEMORY.md`.
+
+The replay rejects a plain zero allowance with the existing merge order because it exceeds request pins. Raising ceilings would hide the regression and is outside the approved scope. Retain the existing refinement safeguard for future graphs and check the baseline independently.
+
+## Risks / Trade-offs
+
+Grouping changes can alter loader metadata and exact Brotli measurements on routes that share chunks. A raw factory replay establishes ownership and request counts. Only the canonical SSR build establishes the byte ceilings on actual output and guards total assets. After publication, verify the live revision and eager scripts for home using one representative web path because the serializer and script ownership are shared by mobile and desktop. Recheck when graph inputs, policy, placement or serialization change.
+
+There is no data migration. If rejected before publication, discard the planner change. For a deployed regression, use the normal publication rollback to the previous live revision.

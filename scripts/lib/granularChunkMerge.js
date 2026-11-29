@@ -15,8 +15,9 @@
  * A module that a merge delivers to a route which never reaches it is defined
  * there but never executed: foreign code the route still downloads and parses.
  * The merge therefore prices every pair in bytes (#3316): it takes the pair
- * that adds the least foreign code per saved request, and no route receives
- * more than ROUTE_FOREIGN_BUDGET_BYTES of foreign shared code in total.
+ * that adds the least foreign code per saved request, prioritizing routes
+ * still above their request pins. Routes with per-route byte ceilings may
+ * receive no foreign factories; other routes retain the shared-byte allowance.
  * Lazy import() groups sit on no HTML route (#3375): they share that budget
  * per async entry instead of being glued into one file by the empty route key.
  */
@@ -273,7 +274,7 @@ function popCandidate(heap) {
  * back only with a new quote, after one of its groups has changed. `stats`
  * counts quotes and candidates taken from the heap.
  */
-function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats) {
+function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes, requestDeficits) {
   const live = groups.slice()
   const count = live.length
   const routeSlots = count ? live[0].needed.length : 0
@@ -283,6 +284,16 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats) {
   // (its revision moves, or it is merged away) makes the candidate stale.
   const revision = new Uint32Array(count)
   const heap = []
+  let pressureRevision = 0
+  const mergePrice = (left, right, added, saved) => {
+    let savings = saved
+    if (requestDeficits) {
+      forEachBit(live[left].routes, (route) => {
+        if (hasBit(live[right].routes, route)) savings += requestDeficits[route]
+      })
+    }
+    return added / savings
+  }
   const quote = (a, b) => {
     const left = Math.min(a, b)
     const right = Math.max(a, b)
@@ -294,15 +305,28 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats) {
       added += foreignBytes(merged, route) - foreignBytes(live[left], route) - foreignBytes(live[right], route)
     })
     // Foreign bytes per saved request.
-    pushCandidate(heap, { price: added / saved, left, right, leftRevision: revision[left], rightRevision: revision[right] })
+    pushCandidate(heap, {
+      price: mergePrice(left, right, added, saved), added, saved, left, right,
+      leftRevision: revision[left], rightRevision: revision[right], pressureRevision,
+    })
     if (stats) stats.quotes += 1
   }
   for (let left = 0; left < count; left += 1) {
     for (let right = left + 1; right < count; right += 1) quote(left, right)
   }
   while (heap.length > 0) {
-    const { left, right, leftRevision, rightRevision } = popCandidate(heap)
+    const candidate = popCandidate(heap)
+    const { left, right, leftRevision, rightRevision } = candidate
     if (!live[left] || !live[right] || revision[left] !== leftRevision || revision[right] !== rightRevision) continue
+    if (candidate.pressureRevision !== pressureRevision) {
+      // Request deficits only shrink, so old pressure prices are optimistic.
+      // Refresh the heap head while it ranks ahead of the current quotes.
+      const price = mergePrice(left, right, candidate.added, candidate.saved)
+      if (price !== candidate.price) {
+        pushCandidate(heap, { ...candidate, price, pressureRevision })
+        continue
+      }
+    }
     if (stats) stats.candidates += 1
     const merged = mergeGroups(live[left], live[right])
     const added = new Map()
@@ -310,11 +334,21 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats) {
     forEachBit(merged.routes, (route) => {
       const extra = foreignBytes(merged, route) - foreignBytes(live[left], route) - foreignBytes(live[right], route)
       added.set(route, extra)
-      if (foreignByRoute[route] + extra > budgetBytes) fits = false
+      if (foreignByRoute[route] + extra > (isolatedRoutes.has(route) ? 0 : budgetBytes)) fits = false
     })
     // Budgets only fill up, so a refused pair stays refused until it changes.
     if (!fits) continue
     for (const [route, extra] of added) foreignByRoute[route] += extra
+    if (requestDeficits) {
+      let changed = false
+      forEachBit(live[left].routes, (route) => {
+        if (requestDeficits[route] > 0 && hasBit(live[right].routes, route)) {
+          requestDeficits[route] -= 1
+          changed = true
+        }
+      })
+      if (changed) pressureRevision += 1
+    }
     live[left] = merged
     live[right] = null
     revision[left] += 1
@@ -427,6 +461,37 @@ function deliverLazyScreensWithRoutes(requiredChunksByEntryPath, routeLazyScreen
   return requiredChunksByEntryPath
 }
 
+function eagerRouteCoverage(coverage, lazyScreens) {
+  const result = new Map(coverage)
+  // Follow the requirements in reverse: a previously attached screen travels
+  // with its entry when that entry is delivered by another route.
+  for (const [route, screen] of [...lazyScreens].reverse()) {
+    if (result.has(route) && result.has(screen)) result.set(screen, orBits(result.get(screen), result.get(route)))
+  }
+  return result
+}
+
+function routesForOwners(owners, coverageByEntry, words) {
+  let routes = new Uint32Array(words)
+  for (const index of ownerIndices(owners)) routes = orBits(routes, coverageByEntry[index])
+  return routes
+}
+
+function plannedRequestDeficits(chunks, groups, limits, delivery) {
+  if (!limits) return null
+  // Metro emits the initial bundle and runtime in every generated page.
+  const deficits = Int32Array.from(limits, (limit) => 2 - limit)
+  const { dependentEntriesByModule, initialOwners, coverageByEntry, words } = delivery
+  for (const chunk of chunks) {
+    if ((chunk.ownerEntries & initialOwners) !== 0n) continue
+    let consumers = 0n
+    for (const module of chunk.modules) consumers |= dependentEntriesByModule.get(module) ?? 0n
+    forEachBit(routesForOwners(consumers, coverageByEntry, words), (route) => { deficits[route] += 1 })
+  }
+  for (const group of groups) forEachBit(group.routes, (route) => { deficits[route] += 1 })
+  return deficits.map((value) => Math.max(0, value))
+}
+
 /**
  * @param plan result of upstream `computeBitSetChunkPlan`
  * @param context granular strategy context ({ options: { projectRoot, serverRoot } })
@@ -441,7 +506,13 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   const entryPaths = entryPoints.map((entry) => entry.module.path)
   const entryPathSet = new Set(entryPaths)
   const applicationDir = appDir ?? path.join(root, 'app')
-  const { coverage, words } = createRouteCoverage(entryPaths, applicationDir)
+  const { coverage, words, routes } = createRouteCoverage(entryPaths, applicationDir)
+  const lazyScreens = resolveRouteLazyScreens(root, routeLazyScreens)
+  const policy = eagerRoutePolicy(readBundleBudget(root), root, entryPathSet)
+  const bytePinned = bytePinnedRouteKeys(policy)
+  const isolatedRoutes = new Set(routes.flatMap((route, index) => bytePinned.has(sourceRouteKey(route, applicationDir)) ? [index] : []))
+  const deliveryCoverage = isolatedRoutes.size ? eagerRouteCoverage(coverage, lazyScreens) : coverage
+  const coverageByEntry = entryPaths.map((entry) => deliveryCoverage.get(entry))
   const entryIndex = new Map(entryPaths.map((entryPath, index) => [entryPath, index]))
   const webAliases = entryPaths.flatMap((entryPath, index) => {
     const fallbackIndex = entryIndex.get(webFallbackPath(entryPath))
@@ -461,16 +532,19 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   for (const atom of atoms) {
     const owners = [...ownerIndices(atom.ownerEntries)]
     // A single owner keeps its modules in its own entry file; initial-owned
-    // modules belong to the entry bundle. Neither is a shared group.
-    if (owners.length < 2 || (atom.ownerEntries & initialOwners) !== 0n) {
+    // modules belong to the entry bundle. App layouts may join a group that
+    // already serves exactly the same routes.
+    const ownerPath = entryPaths[owners[0]]
+    const layout = isolatedRoutes.size > 0 && owners.length === 1 && ownerPath.startsWith(applicationDir + path.sep) &&
+      LAYOUT_FILE.test(path.basename(ownerPath))
+    if ((!layout && owners.length < 2) || (atom.ownerEntries & initialOwners) !== 0n) {
       chunks.push(atom)
       continue
     }
-    let routes = new Uint32Array(words)
-    for (const index of owners) routes = orBits(routes, coverage.get(entryPaths[index]))
+    let routes = routesForOwners(atom.ownerEntries, coverageByEntry, words)
     let bytes = 0
     for (const module of atom.modules) {
-      if (entryPathSet.has(module.path)) routes = orBits(routes, coverage.get(module.path))
+      if (entryPathSet.has(module.path)) routes = orBits(routes, deliveryCoverage.get(module.path))
       bytes += factoryBytes(module)
     }
     // Every route of an atom reaches all of it.
@@ -485,34 +559,26 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
 
   // The closing pass is a no-op unless the budget refused even free merges:
   // upstream needs one group per owner set whatever the budget.
-  const identical = mergeIdenticalGroups(groups)
-  const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats)
+  const delivery = { dependentEntriesByModule, initialOwners, coverageByEntry, words }
+  const identical = mergeIdenticalGroups(groups).filter((group) => {
+    if (sharedOwnerCount(group.ownerEntries, group.ownerEntries) >= 2) return true
+    // No identically delivered shared group absorbed this layout.
+    chunks.push(group.atoms[0])
+    return false
+  })
+  const limits = isolatedRoutes.size ? requestLimits(policy, routes, applicationDir) : null
+  const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
+  const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits)
   const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats)
   const merged = mergeIdenticalGroups(withLazy)
   for (const group of merged) {
     const modules = group.atoms.flatMap((atom) => [...atom.modules]).sort(byPath)
     chunks.push({ ownerEntries: group.ownerEntries, modules: new Set(modules) })
   }
-  const packedChunks = packTinySharedChunks(chunks, dependentEntriesByModule, initialOwners, entryPathSet)
+  const packedChunks = packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes)
   packedChunks.sort(byOwners)
 
-  // Same rule as upstream's getRequiredChunksByEntryPath: an entry requires every
-  // chunk holding a module it reaches synchronously, so each import() set and
-  // each HTML route stays closed whatever was merged.
-  const requiredByEntry = entryPoints.map(() => [])
-  for (const chunk of packedChunks) {
-    let requiredBy = 0n
-    for (const module of chunk.modules) requiredBy |= dependentEntriesByModule.get(module) ?? 0n
-    for (const index of ownerIndices(requiredBy)) requiredByEntry[index].push(chunk)
-  }
-  // #3370: the pairs travel with the plan, so the refinement recomputes the same requirements.
-  const lazyScreens = resolveRouteLazyScreens(root, routeLazyScreens)
-  const requiredChunksByEntryPath = deliverLazyScreensWithRoutes(
-    new Map(entryPaths.map((entryPath, index) => [entryPath, requiredByEntry[index]])),
-    lazyScreens,
-  )
-
-  return { ...plan, chunks: packedChunks, requiredChunksByEntryPath, routeLazyScreens: lazyScreens }
+  return withChunkRequirements({ ...plan, routeLazyScreens: lazyScreens }, packedChunks)
 }
 
 /** Measure only registered module factories, never scripts or raw source files. */
@@ -538,8 +604,14 @@ function sharedFactoryInfo(chunk, dependentEntriesByModule, initialOwners, entry
  * owners. Move their factories only to a file every actual consumer already needs.
  * Other consumers may receive definitions, not execution; bound that extra payload.
  */
-function packTinySharedChunks(chunks, dependentEntriesByModule, initialOwners, entryPathSet) {
-  const groups = chunks.map((chunk) => sharedFactoryInfo(chunk, dependentEntriesByModule, initialOwners, entryPathSet)).filter(Boolean)
+function packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes) {
+  const { dependentEntriesByModule, initialOwners, coverageByEntry, words } = delivery
+  const groups = chunks.flatMap((chunk) => {
+    const group = sharedFactoryInfo(chunk, dependentEntriesByModule, initialOwners, entryPathSet)
+    if (!group) return []
+    const routes = routesForOwners(group.consumers, coverageByEntry, words)
+    return [{ ...group, isolatedConsumers: [...isolatedRoutes].filter((route) => hasBit(routes, route)) }]
+  })
   const bySizeThenPath = (left, right) => left.bytes - right.bytes || (left.key < right.key ? -1 : left.key > right.key ? 1 : 0)
   const extraBytesByEntry = new Map()
   const removed = new Set()
@@ -549,6 +621,7 @@ function packTinySharedChunks(chunks, dependentEntriesByModule, initialOwners, e
     let bestExtraEntries = null
     for (const target of groups) {
       if (!target.active || target === source || (source.consumers & target.consumers) !== source.consumers) continue
+      if (source.bytes > 0 && target.isolatedConsumers.some((route) => !source.isolatedConsumers.includes(route))) continue
       const extraEntries = [...ownerIndices(target.consumers & ~source.consumers)]
       if (extraEntries.some((index) => (extraBytesByEntry.get(index) ?? 0) + source.bytes > MAX_EXTRA_FACTORY_BYTES_PER_ENTRY)) continue
       if (!best || extraEntries.length < bestExtraEntries.length ||
@@ -573,6 +646,18 @@ function packTinySharedChunks(chunks, dependentEntriesByModule, initialOwners, e
 function readBundleBudget(root) {
   const file = path.join(root, 'config', 'bundle-budget.json')
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
+}
+
+function eagerRoutePolicy(budget, root, entryPathSet) {
+  return budget?.eager &&
+    resolveEagerRoutePolicy(budget.eager, (variant) => entryPathSet.has(path.join(root, variant.whenEntry))).policy
+}
+
+function bytePinnedRouteKeys(policy) {
+  return new Set([
+    ...Object.keys(policy?.maxBrotliKBByRoute ?? {}),
+    ...Object.keys(policy?.maxBrotliBytesByRoute ?? {}),
+  ].map(requestRouteKey))
 }
 
 // Same route-group/index normalization as the exported-HTML request guard.
@@ -718,6 +803,8 @@ function sharedSplitCandidates(plan, state, measured) {
 }
 
 function withChunkRequirements(plan, chunks) {
+  // Same rule as upstream's getRequiredChunksByEntryPath: an entry requires
+  // every chunk holding a factory it reaches synchronously.
   const required = plan.entryPoints.map(() => [])
   for (const chunk of chunks) {
     let owners = 0n
@@ -897,12 +984,17 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   // #3370: a route that delivers a lazy screen is priced by the rows of the build it is in -
   // the same rule and the same rows as scripts/guard-bundle-budget.js (./eagerRouteVariants.js).
   const planEntries = new Set(plan.entryPoints.map((entry) => entry.module.path))
-  const policy = budget?.eager &&
-    resolveEagerRoutePolicy(budget.eager, (variant) => planEntries.has(path.join(root, variant.whenEntry))).policy
+  const policy = eagerRoutePolicy(budget, root, planEntries)
   const state = refinementState(plan, context, policy)
   if (!state.limits) return baseline.assets
   const cache = new Map()
   const measuredBaseline = measureEagerAssets(baseline.assets, state, cache)
+  if (process.env.GRANULAR_EAGER_BASELINE === '1') {
+    const pinned = bytePinnedRouteKeys(policy)
+    const rows = [...measuredBaseline].filter(([key]) => pinned.has(key))
+      .map(([key, { bytes, requests }]) => `${key} ${bytes} B Brotli, ${requests} requests`)
+    console.log(`[granular-chunks] eager baseline before refinement: ${rows.join('; ')}`)
+  }
   // The pins describe the production configuration. A build with another feature set (local and
   // e2e exports compile in what .env turns on) may start above a pin: #3440 aborted such an export
   // here, so no e2e build existed on a machine whose .env differs from production. Refinement has
