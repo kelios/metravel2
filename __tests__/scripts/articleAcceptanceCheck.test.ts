@@ -8,7 +8,9 @@ const {
   checkCreatedAt,
   checkBodyStructure,
   checkGenreHeadings,
+  checkLinkAnchors,
   checkPointNames,
+  checkPointPhotos,
   checkQuestLinks,
   dhashFromGray,
   extractImages,
@@ -17,6 +19,7 @@ const {
   findPrivateParams,
   formatReport,
   hamming,
+  isVagueAnchor,
   questLinks,
   runChecks,
   textMarkers,
@@ -228,6 +231,35 @@ describe('article-acceptance-check: правила по отдельности',
     ].join(''))).toEqual([]);
   });
 
+  it('фото точек: пустой url и обрубок /address-image/ — точка без фото (#3528)', () => {
+    expect(checkPointPhotos([
+      { id: 1, address: 'Морское Око', travelImageThumbUrl: `${ORIGIN}/address-image/16806/conversions/a.webp` },
+      { id: 2, address: 'Рысы', travelImageThumbUrl: `${ORIGIN}/address-image/` },
+      { id: 3, address: 'Гевонт', travelImageThumbUrl: null },
+      { id: 4, address: 'Турбач', travelImageThumbUrl: '' },
+    ])).toEqual(['точка 2 «Рысы»: нет фото', 'точка 3 «Гевонт»: нет фото', 'точка 4 «Турбач»: нет фото']);
+    expect(checkPointPhotos(undefined)).toEqual([]);
+  });
+
+  it('якоря: «здесь», «в отдельной статье», «нашей статье» — дефект; название и суть — норма (#3528)', () => {
+    for (const vague of ['здесь', 'Здесь.', 'в отдельной статье', 'нашей статье', 'этой статье', 'в отдельном рассказе', 'подробнее', '«статья»']) {
+      expect(isVagueAnchor(vague)).toBe(true);
+    }
+    for (const named of ['«Гора Турбач (1310 м): поход в Горцах»', 'статье про Рогачи', 'нашем рассказе о четырёх днях в Закопане', 'Дракон', '']) {
+      expect(isVagueAnchor(named)).toBe(false);
+    }
+    expect(checkLinkAnchors([
+      '<p><a href="/travels/a">здесь</a> и <a href="https://metravel.by/travels/b"><strong>в отдельной статье</strong></a></p>',
+      '<p><a href="https://tpn.gov.pl/">здесь</a> <a href="/travels/c"><img src="x" alt="y"></a> <a href="/travels/d">«Морское Око в мае»</a></p>',
+      '<p><a href="/quests/76/zakopane">тут</a> <a href="http://www.metravel.by/travels/e">сюда</a></p>',
+    ].join(''))).toEqual([
+      '«здесь» → /travels/a: якорь не называет статью',
+      '«в отдельной статье» → https://metravel.by/travels/b: якорь не называет статью',
+      '«тут» → /quests/76/zakopane: якорь не называет статью',
+      '«сюда» → http://www.metravel.by/travels/e: якорь не называет статью',
+    ]);
+  });
+
   it('ссылки квестов сверяются с парой (city_id, quest_id) из API', () => {
     const quests = [{ quest_id: 'krakow-dragon', city_id: '1', city_alias: 'krakow', city_legacy_ids: [] }];
     const links = questLinks('<a href="/quests/1/krakow-dragon">a</a><a href="https://metravel.by/quests/krakow/krakow-dragon">b</a><a href="/quests/1/no-such">c</a><a href="/quests">все</a>');
@@ -321,5 +353,18 @@ describe('article-acceptance-check: прогон по статье', () => {
     };
     const report = await runChecks({ id: 42, fetchImpl: stubFetch(routesWithPoint), grayThumbnail: () => null });
     expect(fail(report)).toEqual(['img-family', 'captions-place', 'img-status', 'img-duplicates', 'genre-2d', 'editorial-comment', 'private-data']);
+  });
+
+  it('ловит точку без фото и размытый якорь ссылки на статью (#3528)', async () => {
+    const detail = {
+      ...baseDetail,
+      travelAddress: [
+        { id: 1, address: 'Замок в Ойцове', travelImageThumbUrl: `${ORIGIN}/address-image/1/conversions/p.webp` },
+        { id: 2, address: 'Брама Краковска', travelImageThumbUrl: `${ORIGIN}/address-image/` },
+      ],
+      description: baseDetail.description.replace('<a href="/travels/x">x</a>', '<a href="/travels/x">в отдельной статье</a>'),
+    };
+    const report = await runChecks({ id: 42, images: false, fetchImpl: stubFetch(routes(detail, {}, [{ id: 5, user: 120 }])) });
+    expect(fail(report)).toEqual(['point-photos', 'link-anchors']);
   });
 });

@@ -17,6 +17,9 @@
  *   - комментарий редакции: ровно один верхнеуровневый от user 120;
  *   - `created_at`, если задан: корректная дата не в будущем; старые year/month независимы;
  *   - имена точек: без улиц/номеров/кодов в качестве имени и без дублей;
+ *   - фото точек: у каждой точки свой кадр (подборки 982–985 вышли с пустыми
+ *     точками, #3528; заливка — `scripts/compilation-point-photos.js`);
+ *   - якоря ссылок на статьи: название, а не «здесь»/«нашей статье» (#3528);
  *   - тексты: запрещённые по Беларуси источники (`scan-content-sources`),
  *     `sid=`/`checkin=` в ссылках (`aid=`/`label=` — партнёрка, норма),
  *     `[уточнить]`, `__draft_placeholder__`, U+FFFD, `utm_source=chatgpt.com`,
@@ -36,6 +39,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { loadPatterns, scanText } = require('./scan-content-sources');
+const { isBareMediaEndpointUrl } = require('../utils/travelSeoImage');
 
 const RICH_TEXT_FIELDS = ['description', 'plus', 'minus', 'recommendation'];
 const AUTHOR_USER_ID = 1;
@@ -228,6 +232,39 @@ function checkPointNames(points) {
     if (key) seen.set(key, (seen.get(key) || 0) + 1);
   }
   for (const [name, count] of seen) if (count > 1) problems.push(`«${name}» ×${count} — дубль имени точки`);
+  return problems;
+}
+
+// Пустое фото точки API отдаёт обрубком `/address-image/` — он truthy (#1182, #3528).
+function checkPointPhotos(points) {
+  return (points || [])
+    .filter((p) => isBareMediaEndpointUrl(p.travelImageThumbUrl))
+    .map((p) => `точка ${p.id} «${String(p.address || '').trim()}»: нет фото`);
+}
+
+// Якорь ссылки на статью — её название или суть, а не указатель «куда-то»:
+// в 985 пять ссылок были «здесь», «в отдельной статье», «нашей статье» (#3528).
+// Ссылка-картинка без текста якорем не считается.
+const VAGUE_ANCHOR_WORDS = new Set(['здесь', 'тут', 'сюда', 'там', 'ссылка', 'по ссылке', 'подробнее', 'читать',
+  'читать далее', 'читать дальше', 'далее', 'смотрите', 'смотри', 'жми', 'клик', 'тыц']);
+const VAGUE_ANCHOR_RE = /^(?:(?:в|во|о|об|про|по)\s+)?(?:(?:этой|этом|эту|эта|этот|этого|отдельной|отдельном|отдельную|нашей|нашем|нашу|наша|наш|нашего|той|том|ту|другой|другом|соседней|соседнем)\s+)?(?:статье|статья|статью|статьи|рассказе|рассказ|рассказа|материале|материал|посте|пост|заметке|заметка)$/iu;
+
+function isVagueAnchor(text) {
+  const value = String(text || '').replace(/[«»"'„“”.,:;!?()…—–-]+/gu, ' ').replace(/\s+/gu, ' ').trim().toLowerCase();
+  if (!value) return false;
+  return VAGUE_ANCHOR_WORDS.has(value) || VAGUE_ANCHOR_RE.test(value);
+}
+
+function checkLinkAnchors(html) {
+  const problems = [];
+  const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(String(html || ''))) !== null) {
+    const href = attr(`<a ${m[1]}>`, 'href') || '';
+    if (!/^(?:https?:\/\/(?:www\.)?metravel\.by)?\/(?:travels|quests)\//i.test(href)) continue;
+    const text = stripTags(m[2]);
+    if (isVagueAnchor(text)) problems.push(`«${text}» → ${href}: якорь не называет статью`);
+  }
   return problems;
 }
 
@@ -474,6 +511,8 @@ async function runChecks({ id, origin = 'https://metravel.by', fetchImpl = fetch
 
   results.push(check('created-at', 'created_at, если задан: корректная дата не в будущем; year/month независимы', checkCreatedAt(detail)));
   results.push(check('point-names', 'имена точек — места, без адресов и дублей', checkPointNames(detail.coordsMeTravel || detail.travelAddress)));
+  results.push(check('point-photos', 'у каждой точки есть фото', checkPointPhotos(detail.travelAddress)));
+  results.push(check('link-anchors', 'якорь ссылки на статью или квест — название, а не «здесь»', checkLinkAnchors(body)));
 
   const patterns = loadPatterns();
   const sourceHits = scanText([name, ...RICH_TEXT_FIELDS.map((f) => fields[f])].join('\n'), patterns, `travel ${id}`);
@@ -540,6 +579,8 @@ module.exports = {
   checkBodyStructure,
   checkCreatedAt,
   checkGenreHeadings,
+  checkLinkAnchors,
+  checkPointPhotos,
   checkPointNames,
   checkQuestLinks,
   dhashFromGray,
@@ -550,6 +591,7 @@ module.exports = {
   formatReport,
   hamming,
   isRawPointName,
+  isVagueAnchor,
   questLinks,
   runChecks,
   textMarkers,

@@ -46,15 +46,23 @@ ${getQuillRichTextStyles(`.${cls}`)}
   margin: 0.5em auto;
 }
 
-/* ===== APPLE-STYLE LINKS ===== */
+/* ===== LINKS =====
+   #3528: ссылка в тексте статьи отличалась от текста только цветом и
+   читалась как обычные слова (WCAG 1.4.1). Подчёркнута всегда, как на native
+   (useRenderConfig.native.tsx); у кадра-ссылки подчёркивания нет. */
 .${cls} a {
   color: ${colors.primaryText};
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
   word-break: break-word;
   transition: opacity 0.2s;
 }
 .${cls} a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+.${cls} a:has(img) {
+  text-decoration: none;
 }
 .${cls} a img {
   cursor: pointer;

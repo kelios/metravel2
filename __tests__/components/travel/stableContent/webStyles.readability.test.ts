@@ -61,4 +61,11 @@ describe('читаемость тела статьи (#3513)', () => {
     expect(line).toContain('color:var(--color-text)')
     expect(line).not.toContain('italic')
   })
+  it('ссылка в тексте подчёркнута всегда, а не только при наведении (#3528)', () => {
+    const link = rule(typography, `.${CLS} a`)
+    expect(link).toContain('text-decoration: underline;')
+    expect(link).toContain('color: PRIMARY_TEXT;')
+    expect(link).not.toContain('text-decoration: none;')
+    expect(rule(typography, `.${CLS} a:has(img)`)).toContain('text-decoration: none;')
+  })
 })
