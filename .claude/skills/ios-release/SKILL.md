@@ -150,6 +150,41 @@ Read-only проверки (`ios:environment:check`, `ios:release:guard`, инс
    манифест сцен этого билда — `PASS` по всем подпунктам гайдлайнов (шаг 6).
 9. **Storefront release** — отдельное решение после одобрения Apple.
 
+## Практика обновления (1.0.6, 29.11.2026, #3532)
+
+- **После обновления Xcode** `ios:environment:check` падает до любых сборок:
+  `xcodebuild -runFirstLaunch` (без sudo) и `xcodebuild -downloadPlatform iOS`
+  (рантайм под новый SDK, ~8 ГБ). «Unable to connect to simulator» лечится
+  `killall -9 com.apple.CoreSimulator.CoreSimulatorService` и повтором.
+- **Чистое дерево при чужой грязи.** `ios-build.sh`/`ios-submit.sh` требуют ветку
+  `main`, detached worktree не годится. Работающий путь — отдельный клон
+  `git clone` рядом с основным, `yarn install --frozen-lockfile`, `.env` = копия
+  `.env.prod` (ignored) для локальной Release-сборки. После новых патчей в main:
+  удалить пропатченные пакеты из `node_modules` и `yarn install --check-files`.
+- **`deploy-prod.sh` из клона не запускать** (#3539): worktree выката и кэш Metro
+  берутся от родительской папки, а лок — от репозитория, проба из клона сносит
+  чужую сборку. Пробу `DEPLOY=0` ставить из основного checkout:
+  `git fetch <клон> main`, затем `DEPLOY=0 DEPLOY_QUIET=1 scripts/deploy-prod.sh <sha>`.
+- **Bump версии** — `app.json` (`expo.version`, `expo.ios.buildNumber`),
+  `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` в `project.pbxproj` (по 2) и
+  `EXPECTED.version/buildNumber` в `scripts/ios-release-guard-lib.js`; Xcode-
+  проверки выводятся из `EXPECTED`. Проверка — `ios:native:parity`.
+- **Bump сдвигает точные brotli-пины сайта**, пока не закрыт #3541: expo-constants
+  кладёт `app.json` в web-entry, один байт версии даёт ±сотни байт brotli entry и
+  главной. Нужна DEPLOY=0 проба и решение владельца о перепине (прецеденты
+  24.11 и 29.11 в `config/bundle-budget.json`); новые модули в web-графе тоже
+  перестраивают слияние чанков — их держать вне web.
+- **`ios/Podfile.lock`** после локального `pod install` может разойтись по одной
+  контрольной сумме (`ExpoModulesCore`, prebuilt/source). Не коммитить: EAS ставит
+  pods сам; вернуть файл до `ios:build:prod`.
+- **Команды без интерактива**: `IOS_SIGNED_BUILD_AUTHORIZATION=1 CI=1 npm run
+  ios:build:prod -- --non-interactive`; `IOS_UPLOAD_AUTHORIZATION=1
+  IOS_ASC_APP_ID=6801264369 CI=1 npm run ios:submit <BUILD_ID>`.
+- **ASC на 29.11.2026**: новые вопросы age rating (Shared Location, Dating)
+  обязательны при отправке обновления; для континентального Китая с 31.01.2027
+  нужны оценка безопасности и декларация AIGC — решение владельца (подать или
+  снять Китай из доступности).
+
 Дефект релиза = новый более высокий build number и повтор гейта целиком.
 Секреты Apple/EAS, 2FA, Team ID, UDID, `.p8`/`.p12` и reviewer credentials не
 печатать. Про состояние App Store Connect отчитываться только по тому, что оно

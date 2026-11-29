@@ -7,10 +7,22 @@
 App Store сам откроет страну пользователя). На сайте ссылка живёт только в
 `constants/appStore.ts` (#2655). Журнал выпуска — #1940.
 
-**Следующая версия — кандидат 1.0.6 (15)** (`app.json` → `expo.version` 1.0.6,
-`expo.ios.buildNumber` 15; подготовка начата 29.11.2026). Source revision,
-EAS build id, статус TestFlight и App Review вписываются сюда по факту
-каждого шага. До одобрения Apple в витрине остаётся 1.0.5 (14).
+**Следующая версия — кандидат 1.0.6 (15)** (#3532; `app.json` → `expo.version`
+1.0.6, `expo.ios.buildNumber` 15). Source `12d91ead9fb478cb02965574bd06b98ac274930b`
+(origin/main, сайт выкачен на этом же sha 29.11.2026). Signed IPA собран в EAS
+`d6911ea7-999b-4372-9adb-5aa0c90bd094` (production, SDK 58), прошёл
+`ios:artifact:audit` и загружен в Apple 29.11.2026 (submission
+`e24e29e2-5031-46e5-b605-67f7bc58aed2`). Дальше — processing, QA точного
+TestFlight-билда, сцены App Review нового манифеста, затем submit. До одобрения
+Apple в витрине остаётся 1.0.5 (14).
+
+Что нового в 1.0.6 для карточки ASC: согласие на телеметрию при первом запуске
+(#3530; до ответа ничего не отправляется), privacy manifest 14 типов (#3529,
+в форме App Privacy ASC не хватает только Other Diagnostic Data), обсуждение
+мест и жалоба на комментарий, адвент-календарь, квесты по возрасту и длине
+маршрута, «Открыть в навигаторе» / GPX. Черновики release notes RU/UK/PL/EN-US —
+в разборе `ios-analyst` (`.codex-temp/ios-release-1.0.6/analyst.md`, не в Git);
+пункт про переключатель согласия включать — он реализован.
 
 Пакет карточки готовился для [#1424](https://metravel.by/board#task-1424).
 Владелец сверяет поля в App Store Connect с этим файлом. Секреты, Team ID,
