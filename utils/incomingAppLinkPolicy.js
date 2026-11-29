@@ -119,8 +119,10 @@ const PUBLIC_STATIC_ROUTES = new Set([
  * Экраны, которые открываются только «изнутри» — кастомной схемой и
  * уведомлением. Их веб-адреса приложение перехватывать не должно: серверный
  * AASA их не объявляет, и тап по такой ссылке остаётся в браузере.
+ * `settings` (#3530, F-01 QA 1.0.6): `metravel://settings` открывал главную, хотя
+ * запрос согласия отсылает к «Настройкам» приложения.
  */
-const IN_APP_STATIC_ROUTES = new Set(['search', 'favorites', 'messages']);
+const IN_APP_STATIC_ROUTES = new Set(['search', 'favorites', 'messages', 'settings']);
 
 /**
  * Одноуровневые маршруты со свободным сегментом-слагом. `quests` — лендинг

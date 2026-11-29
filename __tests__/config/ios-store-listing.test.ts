@@ -158,7 +158,9 @@ describe('App Store listing guard', () => {
     // Номер берём из app.json, чтобы тест переживал bump кандидата (9 → 10 → …).
     const buildNumber = String(JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8')).expo.ios.buildNumber);
     const dir = makeRoot((markdown) =>
-      markdown.replace(new RegExp(`(buildNumber\`|билд[аеу]?|build)\\s+${buildNumber}\\b`, 'g'), '$1 8'),
+      // Те же формы, что принимает `mentionsBuildNumber` стража: обратная кавычка после
+      // `buildNumber` необязательна, иначе «buildNumber 16» в прозе переживает мутацию.
+      markdown.replace(new RegExp(`(buildNumber\`?|билд[аеу]?|build)\\s+${buildNumber}\\b`, 'g'), '$1 8'),
     );
     const mutated = fs.readFileSync(path.join(dir, LISTING_PATH), 'utf8');
     expect(mutated).toContain('iPhone 6.9"');

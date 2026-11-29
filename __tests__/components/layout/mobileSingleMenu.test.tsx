@@ -161,6 +161,46 @@ describe('одно меню телефона (#2779)', () => {
     expect(queryByTestId('footer-more-sheet-native')).toBeNull()
   })
 
+  // #3530 (F-01 QA 1.0.6): запрос согласия обещает изменить ответ «в настройках», а
+  // гость не попадал на `/settings` ни одним путём приложения.
+  it.each([
+    ['гость', {}],
+    ['вошедший', { isAuthenticated: true, userId: 7, username: 'Юля' }],
+  ])('%s: в листе приложения есть «Настройки» рядом с темой и языком', (_who, auth) => {
+    const settings = buildBottomDockMoreSections(auth, 'ios').find((section) => section.key === 'settings')!.items
+    expect(settings.map((item) => item.key)).toEqual(['settings', 'theme', 'language'])
+    expect(settings[0]).toEqual(expect.objectContaining({ label: 'Настройки', route: '/settings', iconName: 'settings' }))
+    expect(settings[0].action).toBeUndefined()
+  })
+
+  it('гость открывает «Настройки» из листа «Ещё», лист закрывается', async () => {
+    const { getByTestId, queryByTestId } = await render(<BottomDock />)
+    await fireEvent.press(getByTestId('footer-item-more'))
+    await fireEvent.press(getByTestId('footer-more-item-settings'))
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings')
+    expect(queryByTestId('footer-more-sheet-native')).toBeNull()
+  })
+
+  it('на сайте пункта «Настройки» в листе нет: согласием там управляет «Настройки cookies»', () => {
+    jest.isolateModules(() => {
+      const ReactNative = require('react-native')
+      const original = ReactNative.Platform.OS
+      ReactNative.Platform.OS = 'web'
+      try {
+        const webModel = require('@/components/layout/bottomDockModel')
+        const items = webModel.BOTTOM_DOCK_MORE_MENU_SECTIONS.flatMap((section: { items: unknown[] }) => section.items) as {
+          key: string
+          route?: string
+        }[]
+        expect(items.map((item) => item.route)).not.toContain('/settings')
+        expect(items.map((item) => item.route)).toContain('/cookies')
+        expect(items.map((item) => item.key)).toEqual(expect.arrayContaining(['theme', 'language']))
+      } finally {
+        ReactNative.Platform.OS = original
+      }
+    })
+  })
+
   it('вошедший видит в листе счётчик непрочитанных у «Сообщений»', async () => {
     Object.assign(mockAuth, { isAuthenticated: true, userId: 7, username: 'Юля' })
     const { getByTestId, getByText } = await render(<BottomDock />)

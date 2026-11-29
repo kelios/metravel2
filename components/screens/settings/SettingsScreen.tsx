@@ -270,23 +270,45 @@ export default function SettingsScreen() {
     }
 
     if (!isAuthenticated) {
+        const signInPrompt = (
+            <EmptyState
+                density="full"
+                icon="settings"
+                title={i18nT('profile:app.tabs.settings.voydite_v_akkaunt_d3790281')}
+                description={i18nT('profile:app.tabs.settings.voydite_chtoby_upravlyat_nastroykami_i_danny_d8ac08ea')}
+                action={{
+                    label: i18nT('profile:app.tabs.settings.voyti_41ef2155'),
+                    onPress: () => router.push(buildLoginHref({ redirect: '/settings', intent: 'settings' }) as any),
+                }}
+            />
+        );
+
+        if (isWeb) {
+            return (
+                <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+                    {signInPrompt}
+                </SafeAreaView>
+            );
+        }
+
+        // #3530 (F-01 QA 1.0.6): согласие на телеметрию принадлежит устройству, а не
+        // аккаунту, поэтому гость приложения управляет им здесь (вход — пункт
+        // «Настройки» листа «Ещё» и `metravel://settings`). Аккаунтных секций гостю
+        // нет. Прокрутка — чтобы при крупном шрифте кнопка входа не уходила под док.
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-                {isWeb ? null : (
+                <ScrollView
+                    contentContainerStyle={[styles.scrollContent, styles.guestScrollContent]}
+                    testID="settings-guest"
+                >
                     <View style={styles.pageContainer}>
-                        <AppTelemetrySection styles={styles} colors={colors} />
+                        <View style={styles.section}>
+                            <Heading level={2} style={styles.sectionTitle}>{i18nT('profile:app.tabs.settings.privatnost_i_dannye_1e79e641')}</Heading>
+                            <AppTelemetrySection styles={styles} colors={colors} />
+                        </View>
                     </View>
-                )}
-                <EmptyState
-                    density="full"
-                    icon="settings"
-                    title={i18nT('profile:app.tabs.settings.voydite_v_akkaunt_d3790281')}
-                    description={i18nT('profile:app.tabs.settings.voydite_chtoby_upravlyat_nastroykami_i_danny_d8ac08ea')}
-                    action={{
-                        label: i18nT('profile:app.tabs.settings.voyti_41ef2155'),
-                        onPress: () => router.push(buildLoginHref({ redirect: '/settings', intent: 'settings' }) as any),
-                    }}
-                />
+                    {signInPrompt}
+                </ScrollView>
             </SafeAreaView>
         );
     }

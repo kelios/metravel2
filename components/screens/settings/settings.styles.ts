@@ -20,6 +20,11 @@ export const createSettingsStyles = (
     scrollContent: {
       paddingBottom: asBottomDimension(Platform.OS === 'web' ? webBottomChromeInset(24) : dockPadding),
     },
+    // Гостевой экран приложения: заглушка входа (`EmptyState` full, flex: 1) занимает
+    // остаток высоты под секцией согласия, а не схлопывается в ScrollView.
+    guestScrollContent: {
+      flexGrow: 1,
+    },
     pageContainer: {
       width: '100%',
       paddingHorizontal: 16,

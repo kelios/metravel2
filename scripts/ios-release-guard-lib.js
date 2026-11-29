@@ -21,7 +21,7 @@ const EXPECTED = Object.freeze({
     'applinks:metravel.by',
   ]),
   bundleIdentifier: 'by.metravel.app',
-  buildNumber: '15',
+  buildNumber: '16',
   deploymentTarget: '16.4',
   displayName: 'MeTravel',
   easCliVersion: '21.8.0',

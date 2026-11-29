@@ -115,6 +115,17 @@ export const BOTTOM_DOCK_MORE_MENU_SECTIONS: BottomDockMoreMenuSection[] = [
   {
     key: 'settings',
     items: [
+      // #3530 (F-01 QA 1.0.6): «Настройки» приложения — для любого пользователя, и для
+      // гостя. Запрос при запуске и политика обещают изменить ответ на «Помогать
+      // улучшать приложение?» в настройках, а выключатель согласия живёт на `/settings`
+      // и гостю; раньше гость туда не попадал ни одним путём (вошедший — через хаб
+      // «Профиля»). На сайте согласием управляет «Настройки cookies» (`/cookies`, см.
+      // `WEB_ONLY_NAV_ROUTES`), а гостевые «Настройки» сайта — только просьба войти,
+      // поэтому пункт — native. В production-сборке `Platform.OS` инлайнится литералом,
+      // и ветка целиком уходит из web-entry, как пункт «Приложение» выше.
+      ...(Platform.OS !== 'web'
+        ? [{ key: 'settings', get label() { return i18nT('navigationStatic:breadcrumb.settings') }, get accessibilityLabel() { return i18nT('navigationStatic:breadcrumb.settings') }, route: '/settings' as Href, iconName: 'settings' as BottomDockIconName }]
+        : []),
       { key: 'theme', get label() { return i18nT('navigation:components.layout.AccountMenu.tema_oformleniya_06b0d02a') }, get accessibilityLabel() { return i18nT('navigation:components.layout.AccountMenu.tema_oformleniya_06b0d02a') }, action: 'theme', iconName: 'sun' },
       // #2100: на вложенных экранах телефона бренд-строки с переключателем языка нет.
       { key: 'language', get label() { return i18nT('common:language.settingTitle') }, get accessibilityLabel() { return i18nT('common:language.settingTitle') }, action: 'language', iconName: 'globe' },

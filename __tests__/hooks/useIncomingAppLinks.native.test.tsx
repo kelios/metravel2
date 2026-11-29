@@ -77,6 +77,9 @@ describe('mapIncomingAppLinkToHref', () => {
     ['metravel:///trips/plan/31?edit=1', '/trips/plan/31?edit=1'],
     ['metravel:///search', '/search'],
     ['metravel:///favorites', '/favorites'],
+    // #3530 (F-01 QA 1.0.6): «Настройки» с выключателем согласия на телеметрию.
+    ['metravel://settings', '/settings'],
+    ['metravel:///settings', '/settings'],
     // #1724: семейство /trips полностью отсутствовало в таблице маршрутов,
     // поэтому ссылка на поездку открывала главную.
     ['https://metravel.by/trips', '/trips'],
@@ -105,6 +108,8 @@ describe('mapIncomingAppLinkToHref', () => {
     'https://metravel.by/profile',
     'https://metravel.by/search',
     'https://metravel.by/favorites',
+    // Веб-адрес «Настроек» AASA не объявляет: приложение открывает их только изнутри.
+    'https://metravel.by/settings',
     // Раздел и начало сценария создания ссылками наружу не раздаются (#1724).
     'https://metravel.by/trips/plan',
     'https://metravel.by/trips/plan/create',
@@ -160,6 +165,7 @@ describe('mapIncomingAppLinkToHref', () => {
     ['metravel:///search', '/search'],
     ['metravel:///map', '/map'],
     ['metravel:///favorites', '/favorites'],
+    ['metravel://settings', '/settings'],
     ['metravel:///trips/plan/31', '/trips/plan/31'],
   ])(
     'preserves tracked custom-scheme fallback %s on cold and warm entry',
