@@ -28,7 +28,7 @@ jest.mock('@/utils/coordinates', () => ({
   parseCoordinateString: jest.fn(() => ({ lat: 53.123, lng: 18.456 })),
 }));
 
-jest.mock('@/utils/distanceCalculator', () => ({
+jest.mock('@/utils/travelTime', () => ({
   getDistanceInfo: jest.fn(() => ({
     distance: 12,
     distanceText: '12 км',

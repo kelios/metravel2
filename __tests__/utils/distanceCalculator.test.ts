@@ -8,9 +8,8 @@ import {
   formatDistanceMeters,
   ROUTE_DISTANCE_FORMAT,
   calculateTravelTime,
-  formatTravelTime,
-  getDistanceInfo,
 } from '@/utils/distanceCalculator';
+import { formatTravelTime, getDistanceInfo } from '@/utils/travelTime';
 import { i18n } from '@/i18n';
 
 describe('distanceCalculator', () => {

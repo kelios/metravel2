@@ -4,7 +4,8 @@ import { StyleSheet, Text, View } from 'react-native'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import { formatDistanceMeters, formatTravelTime, ROUTE_DISTANCE_FORMAT } from '@/utils/distanceCalculator'
+import { formatDistanceMeters, ROUTE_DISTANCE_FORMAT } from '@/utils/distanceCalculator'
+import { formatTravelTime } from '@/utils/travelTime'
 import type { QuestRouteGeometryState } from './useQuestRouteGeometry'
 
 export type QuestIntroSummaryProps = {

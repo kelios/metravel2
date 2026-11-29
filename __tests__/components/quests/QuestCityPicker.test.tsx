@@ -6,6 +6,7 @@ import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import QuestCityPicker from '@/components/quests/QuestCityPicker'
+import { formatQuestDuration } from '@/utils/travelTime'
 
 jest.mock('expo-router', () => {
   const { View } = require('react-native')
@@ -35,7 +36,7 @@ const GOMEL = city('gomel', 'Гомель', [
 
 describe('QuestCityPicker', () => {
   it('several quests: age and length switches narrow the answer rows', async () => {
-    await render(<QuestCityPicker city={GOMEL} />)
+    await render(<QuestCityPicker formatDuration={formatQuestDuration} city={GOMEL} />)
 
     expect(screen.getByText('Квест по возрасту и времени: Гомель')).toBeTruthy()
     expect(screen.getByTestId('quest-city-picker-age-age-5-7')).toBeTruthy()
@@ -57,13 +58,13 @@ describe('QuestCityPicker', () => {
   })
 
   it('links the author route article of the city', async () => {
-    await render(<QuestCityPicker city={GOMEL} />)
+    await render(<QuestCityPicker formatDuration={formatQuestDuration} city={GOMEL} />)
     expect(screen.getByTestId('href:/travels/gomel-chto-posmotret-za-odin-den')).toBeTruthy()
     expect(screen.getByText('Статья-маршрут: Гомель')).toBeTruthy()
   })
 
   it('a single quest: one line «age, time» and a start button, no switches', async () => {
-    await render(<QuestCityPicker city={city('orsha', 'Орша', [quest('orsha-kids', 'Квест по Орше', 75, ['kids', 'age-8-10'], 9)])} />)
+    await render(<QuestCityPicker formatDuration={formatQuestDuration} city={city('orsha', 'Орша', [quest('orsha-kids', 'Квест по Орше', 75, ['kids', 'age-8-10'], 9)])} />)
 
     expect(screen.getByText('Кому подойдёт квест: Орша')).toBeTruthy()
     expect(screen.getByText('Возраст: 8-10 лет · 1 ч 15 мин · 9 точек')).toBeTruthy()
@@ -74,7 +75,7 @@ describe('QuestCityPicker', () => {
   })
 
   it('a city without a route article of its own shows no article link', async () => {
-    await render(<QuestCityPicker city={city('baranovichi', 'Барановичи', [
+    await render(<QuestCityPicker formatDuration={formatQuestDuration} city={city('baranovichi', 'Барановичи', [
       quest('baranovichi-dva-goroda', 'Два города', 140, ['history']),
       quest('baranovichi-kids-iron-horse', 'Железный конь', 75, ['kids', 'age-8-10']),
     ])} />)
@@ -85,11 +86,11 @@ describe('QuestCityPicker', () => {
   })
 
   it('drops a selection whose switch disappeared after the catalog changed', async () => {
-    const { rerender } = await render(<QuestCityPicker city={GOMEL} />)
+    const { rerender } = await render(<QuestCityPicker formatDuration={formatQuestDuration} city={GOMEL} />)
     await fireEvent.press(screen.getByTestId('quest-city-picker-age-age-5-7'))
     expect(screen.queryByText('Дворец Румянцевых')).toBeNull()
 
-    await rerender(<QuestCityPicker city={city('gomel', 'Гомель', [
+    await rerender(<QuestCityPicker formatDuration={formatQuestDuration} city={city('gomel', 'Гомель', [
       quest('gomel-palace', 'Дворец Румянцевых', 90, ['history']),
       quest('gomel-kids-park-secrets', 'Тайны парка', 80, ['kids', 'age-8-10']),
     ])} />)
@@ -99,7 +100,7 @@ describe('QuestCityPicker', () => {
   })
 
   it('renders nothing for a city without routable quests', async () => {
-    await render(<QuestCityPicker city={city('x', 'X', [])} />)
+    await render(<QuestCityPicker formatDuration={formatQuestDuration} city={city('x', 'X', [])} />)
     expect(screen.queryByTestId('quest-city-picker')).toBeNull()
   })
 })

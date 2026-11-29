@@ -17,6 +17,7 @@ const { buildTravelLinkGraphs } = require('../../utils/travelLinkGraph');
 const { safePublicImageUrl } = require('../../utils/questPublicPage');
 const { hasBikeQuestTag } = require('../../utils/questTags');
 const { buildQuestCityPicker, questCityPickerFacts, questCityPickerTitle } = require('../../utils/questCityPicker');
+const { formatQuestDurationMinutes } = require('../../utils/durationFormat');
 
 const ORIGIN = 'https://metravel.by';
 const LOCALES = ['ru', 'be', 'uk', 'pl', 'en'];
@@ -35,12 +36,10 @@ function absoluteImage(image) {
   return parsed.href;
 }
 
+// Длительность — общий форматтер приложения (#3525), числа — `Intl` локали страницы.
 function formatQuestDuration(duration, ssg) {
-  const total = Number(duration) || 0;
-  if (total <= 0) return '';
-  const hours = Math.floor(total / 60), mins = total % 60;
-  if (hours && mins) return ssg.t('seo:utils.questSeo.value1_ch_value2_min_a31b9fed', { value1: hours, value2: mins });
-  return ssg.t(hours ? 'seo:utils.questSeo.value1_ch_d6644461' : 'seo:utils.questSeo.value1_min_7c081c0f', { value1: hours || mins });
+  const integer = new Intl.NumberFormat(ssg.languageTag, { maximumFractionDigits: 0 });
+  return formatQuestDurationMinutes(duration, { t: ssg.t, formatInteger: (value) => integer.format(value) });
 }
 
 function introModel(quest, bundle, ssg) {
@@ -124,7 +123,8 @@ function buildCityPickerSection(city, travels, ssg) {
   const picker = buildQuestCityPicker(city);
   if (!picker.entries.length) return null;
   const integer = new Intl.NumberFormat(ssg.languageTag, { maximumFractionDigits: 0 });
-  const fmt = { t: ssg.t, tp: ssg.tp, formatInteger: (value) => integer.format(value) };
+  const fmt = { t: ssg.t, tp: ssg.tp, formatInteger: (value) => integer.format(value),
+    duration: (minutes) => formatQuestDuration(minutes, ssg) };
   const items = picker.entries.map((entry) => item(entry.title, `/quests/${entry.cityId}/${entry.questId}`, '',
     questCityPickerFacts(entry, fmt, { single: picker.single })));
   // По id, а не по slug реестра: переименованная статья остаётся в HTML под своим текущим адресом.

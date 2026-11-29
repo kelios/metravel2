@@ -9,14 +9,13 @@
 import { translate, translatePlural } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
 import { getQuestAgeCategory, QUEST_AUDIENCE_TAGS } from '@/utils/questAudience'
-import { formatTravelTime } from '@/utils/distanceCalculator'
+import { formatQuestDuration, formatTravelTime } from '@/utils/travelTime'
 
 const {
   QUEST_CITY_ROUTE_ARTICLES,
   QUEST_PICKER_AGE_IDS,
   buildQuestCityPicker,
   filterQuestCityPicker,
-  questCityPickerDuration,
   questCityPickerFacts,
   questCityPickerLengthLabel,
   questCityPickerTitle,
@@ -24,7 +23,7 @@ const {
   questPickerLengthId,
 } = require('@/utils/questCityPicker')
 
-const fmt = { t: translate, tp: translatePlural, formatInteger }
+const fmt = { t: translate, tp: translatePlural, formatInteger, duration: formatQuestDuration }
 
 // Строки каталога Гомеля с прода (29.11.2026, `/api/quests/?compact=1`): снимок
 // публикации несёт теги картой, приложение — списком; модель читает обе формы.
@@ -106,10 +105,11 @@ describe('labels', () => {
   })
 
   it('formats the duration exactly as formatTravelTime', () => {
+    const facts = (durationMin: number) => questCityPickerFacts({ questId: 'q', cityId: '1', title: 'Q', ageId: null, lengthId: null, durationMin, points: 0 }, fmt)
     for (const minutes of [5, 50, 60, 75, 120, 140, 300]) {
-      expect(questCityPickerDuration(minutes, fmt)).toBe(formatTravelTime(minutes))
+      expect(facts(minutes)).toBe(formatTravelTime(minutes))
     }
-    expect(questCityPickerDuration(0, fmt)).toBe('')
+    expect(facts(0)).toBe('')
   })
 
   it('buckets length at one and two hours', () => {

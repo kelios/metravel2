@@ -26,6 +26,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { buildQuestPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl, QUESTS_OG_IMAGE_PATH } from '@/utils/seo'
 import { buildQuestCityLandingMeta } from '@/utils/questSeo'
+import { formatQuestDuration } from '@/utils/travelTime'
 import { STORAGE_PENDING_CATALOG_SELECTION } from '@/utils/questCatalogSelection'
 import { buildCanonicalQuestCityIndex } from '@/utils/questCityCanonical'
 import {
@@ -270,7 +271,7 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
     </View>
   ) : null), [cityCoords, cityGroup, nearbyCities, walk, walkSettled])
 
-  const intro = useMemo(() => (cityGroup ? <QuestCityPicker city={cityGroup} /> : null), [cityGroup])
+  const intro = useMemo(() => (cityGroup ? <QuestCityPicker city={cityGroup} formatDuration={formatQuestDuration} /> : null), [cityGroup])
 
   const route = useMemo<QuestsCatalogRoute>(
     () => ({ selectionId, onLeave: handleLeave, seo, intro, footer }),

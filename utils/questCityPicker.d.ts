@@ -35,6 +35,8 @@ export type QuestCityPickerFormat = {
   t: (key: string, params?: QuestCityPickerParams) => string
   tp: (key: string, count: number, params?: QuestCityPickerParams) => string
   formatInteger: (value: number) => string
+  /** Длительность квеста в минутах; 0 и пусто — пустая строка (`formatQuestDuration` из `utils/travelTime`). */
+  duration: (minutes: number) => string
 }
 
 export const QUEST_PICKER_AGE_IDS: readonly QuestPickerAgeId[]
@@ -50,7 +52,6 @@ export function questPickerAgeId(tags: unknown): QuestPickerAgeId | null
 export function questPickerLengthId(durationMin: number): QuestPickerLengthId | null
 export function questCityPickerAgeLabel(ageId: QuestPickerAgeId | null, fmt: QuestCityPickerFormat): string
 export function questCityPickerLengthLabel(lengthId: QuestPickerLengthId | null, fmt: QuestCityPickerFormat): string
-export function questCityPickerDuration(minutes: number, fmt: QuestCityPickerFormat): string
 export function questCityPickerFacts(
   entry: QuestCityPickerEntry,
   fmt: QuestCityPickerFormat,

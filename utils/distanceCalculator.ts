@@ -1,8 +1,11 @@
 import { translate as i18nT } from '@/i18n'
-import { formatInteger, formatNumber } from '@/i18n/format'
+import { formatNumber } from '@/i18n/format'
 import { haversineKm } from '@/utils/geoDistance'
 /**
- * Утилита для расчета расстояния и времени в пути
+ * Утилита для расчета расстояния и времени в пути. Тексты времени в пути и
+ * длительности квеста — в `utils/travelTime.ts` (#3525): этот модуль едет в
+ * eager-графе поиска и списков ради `formatDistance`, и форматтер длительности
+ * в нём менял план слияния чанков (ROUTE-BUNDLE-001).
  */
 
 export interface Coordinates {
@@ -90,48 +93,4 @@ export function calculateTravelTime(
 
   const hours = distance / speeds[mode];
   return Math.round(hours * 60); // Возвращаем минуты
-}
-
-/**
- * Форматирует время в пути для отображения
- * @param minutes - время в минутах
- * @returns отформатированная строка
- */
-export function formatTravelTime(minutes: number): string {
-  if (minutes < 1) {
-    return i18nT('shared:utils.distanceCalculator.lessThanOneMinute');
-  }
-  if (minutes < 60) {
-    return i18nT('shared:utils.distanceCalculator.value1_min_fe6f791a', { value1: formatInteger(minutes) });
-  }
-
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-
-  if (mins === 0) {
-    return i18nT('shared:utils.distanceCalculator.value1_ch_3f6ab619', { value1: formatInteger(hours) });
-  }
-
-  return i18nT('shared:utils.distanceCalculator.value1_ch_value2_min_d6e2cc67', { value1: formatInteger(hours), value2: formatInteger(mins) });
-}
-
-/**
- * Получает полную информацию о расстоянии и времени
- */
-export function getDistanceInfo(
-  from: Coordinates | null,
-  to: Coordinates,
-  mode: 'car' | 'bike' | 'foot' = 'car'
-): { distance: number; distanceText: string; travelTime: number; travelTimeText: string } | null {
-  if (!from) return null;
-
-  const distance = calculateDistance(from, to);
-  const travelTime = calculateTravelTime(distance, mode);
-
-  return {
-    distance,
-    distanceText: formatDistance(distance),
-    travelTime,
-    travelTimeText: formatTravelTime(travelTime),
-  };
 }

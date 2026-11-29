@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from 'react'
 
-import { getDistanceInfo } from '@/utils/distanceCalculator'
+import { getDistanceInfo } from '@/utils/travelTime'
 import { formatDistanceFromOrigin, resolveListDistanceOrigin } from '../TravelListPanel/nearbyOrder'
 import {
   useAddressListItemActions,

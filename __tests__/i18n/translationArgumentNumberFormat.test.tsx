@@ -20,7 +20,7 @@ import {
   formatProfileKm,
   formatProfileMeters,
 } from '@/components/travel/details/sections/RouteElevationProfile.utils'
-import { formatTravelTime } from '@/utils/distanceCalculator'
+import { formatTravelTime } from '@/utils/travelTime'
 
 // Тот же маршрут, что и в PDF-тесте: 12,6 км, пик 2800 м.
 const preview = {

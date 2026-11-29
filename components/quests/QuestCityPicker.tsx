@@ -33,6 +33,12 @@ import QuestEditorialText from './QuestEditorialText'
 
 type Props = {
   city: QuestCityLandingGroup<QuestMeta>
+  /**
+   * `formatQuestDuration` из `utils/travelTime.ts` (#3525). Приходит от маршрута
+   * города, где модуль уже в чанке: прямой импорт из ленивого чанка выбора
+   * перестраивает слияние чанков (ROUTE-BUNDLE-001).
+   */
+  formatDuration: (minutes: number) => string
 }
 
 /**
@@ -41,7 +47,7 @@ type Props = {
  * один — строка «возраст, время» с кнопкой старта. Серверный HTML несёт тот же
  * блок из той же модели (`scripts/lib/questWebProjection.js`).
  */
-export default function QuestCityPicker({ city }: Props) {
+export default function QuestCityPicker({ city, formatDuration }: Props) {
   const colors = useThemedColors()
   const { t } = useTranslation()
   const sectionStyles = useQuestLandingSectionStyles(colors)
@@ -49,7 +55,7 @@ export default function QuestCityPicker({ city }: Props) {
   const [selectedAge, setAge] = useState<QuestPickerAgeId | null>(null)
   const [selectedLength, setLength] = useState<QuestPickerLengthId | null>(null)
 
-  const fmt = useMemo<QuestCityPickerFormat>(() => ({ t, tp: translatePlural, formatInteger }), [t])
+  const fmt = useMemo<QuestCityPickerFormat>(() => ({ t, tp: translatePlural, formatInteger, duration: formatDuration }), [t, formatDuration])
   const picker = useMemo(() => buildQuestCityPicker(city), [city])
   // Выбор действует, только пока его переключатель на экране: обновлённый каталог
   // мог убрать вариант, и фильтр без видимого чипа оставил бы строки пустыми без сброса.

@@ -107,6 +107,11 @@ function filterQuestCityPicker(entries, selection) {
 /**
  * Тексты выбора через переданный переводчик: приложение даёт `translate` /
  * `translatePlural` / `formatInteger` из `@/i18n`, проекция — свой SSG-переводчик.
+ * Длительность — `fmt.duration`, общий форматтер `utils/durationFormat.js` (#3525):
+ * приложение передаёт `formatQuestDuration` из `utils/travelTime.ts`, проекция —
+ * свою обёртку. Модуль сам его не импортирует: второй импортёр в веб-графе даёт
+ * форматтеру свой набор чанков-потребителей и перестраивает слияние чанков
+ * (ROUTE-BUNDLE-001).
  */
 function questCityPickerAgeLabel(ageId, fmt) {
   return ageId && AGE_LABEL_KEYS[ageId] ? fmt.t(AGE_LABEL_KEYS[ageId]) : '';
@@ -120,23 +125,12 @@ function questCityPickerLengthLabel(lengthId, fmt) {
   return '';
 }
 
-// Те же ключи и та же разбивка, что `formatTravelTime` (`utils/distanceCalculator.ts`).
-function questCityPickerDuration(minutes, fmt) {
-  if (!(minutes > 0)) return '';
-  if (minutes < 60) return fmt.t('shared:utils.distanceCalculator.value1_min_fe6f791a', { value1: fmt.formatInteger(minutes) });
-  const hours = Math.floor(minutes / 60), mins = minutes % 60;
-  return mins === 0
-    ? fmt.t('shared:utils.distanceCalculator.value1_ch_3f6ab619', { value1: fmt.formatInteger(hours) })
-    : fmt.t('shared:utils.distanceCalculator.value1_ch_value2_min_d6e2cc67', {
-      value1: fmt.formatInteger(hours), value2: fmt.formatInteger(mins) });
-}
-
 /** «8-10 лет · 1 ч 20 мин · 8 точек»; у единственного квеста возраст подписан. */
 function questCityPickerFacts(entry, fmt, { single = false } = {}) {
   const age = questCityPickerAgeLabel(entry.ageId, fmt);
   return [
     age && (single ? fmt.t('quests:app.tabs.quests.city.index.pickerAgeFact', { value1: age }) : age),
-    questCityPickerDuration(entry.durationMin, fmt),
+    fmt.duration(entry.durationMin),
     entry.points > 0 ? fmt.tp('shared:screens.tabs.questsShared.pointsCount', entry.points, { value1: fmt.formatInteger(entry.points) }) : '',
   ].filter(Boolean).join(' · ');
 }
@@ -157,7 +151,6 @@ module.exports = {
   questPickerLengthId,
   questCityPickerAgeLabel,
   questCityPickerLengthLabel,
-  questCityPickerDuration,
   questCityPickerFacts,
   questCityPickerTitle,
 };

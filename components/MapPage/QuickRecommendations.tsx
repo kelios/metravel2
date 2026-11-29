@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native'
 
 import { getMapPointKey } from '@/hooks/map/useMapTravels'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
-import { getDistanceInfo } from '@/utils/distanceCalculator'
+import { getDistanceInfo } from '@/utils/travelTime'
 import { parseCoordinateString } from '@/utils/coordinates'
 import MapIcon from './MapIcon'
 import PlaceListCard from '@/components/places/PlaceListCard'
