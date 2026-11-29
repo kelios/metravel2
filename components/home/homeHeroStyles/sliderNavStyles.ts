@@ -27,7 +27,6 @@ export const createSliderNavStyles = (ctx: HeroStyleContext) => {
       width: 44,
       height: 44,
       borderRadius: 999,
-      backgroundColor: 'transparent' as const,
       justifyContent: 'center',
       alignItems: 'center',
       ...Platform.select({
@@ -37,7 +36,7 @@ export const createSliderNavStyles = (ctx: HeroStyleContext) => {
     sliderNavBtn: {
       width: showSideSlider ? 24 : 40,
       height: showSideSlider ? 24 : 40,
-      borderRadius: showSideSlider ? 12 : 20,
+      borderRadius: 999,
       backgroundColor: 'rgba(248,241,231,0.06)',
       justifyContent: 'center',
       alignItems: 'center',
@@ -59,21 +58,18 @@ export const createSliderNavStyles = (ctx: HeroStyleContext) => {
       ...Platform.select({ web: { transform: 'scale(1.02)' } as any }),
     },
     // Счётчик слайдов: плашка в правом верхнем углу кадра, тёмная подложка
-    // держит контраст на светлом небе.
+    // держит контраст на светлом небе. Поверх слайда — порядком в DOM, как у
+    // стрелок, без zIndex; набор свойств минимален из-за бюджета главной.
     sliderCounter: {
       position: 'absolute' as const,
       top: showSideSlider ? 8 : 12,
       right: showSideSlider ? 8 : 12,
-      zIndex: 3,
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 999,
       backgroundColor: 'rgba(12,10,8,0.45)',
       fontSize: 11,
       fontWeight: '600' as const,
-      lineHeight: 14,
-      textAlign: 'center' as const,
-      fontVariant: ['tabular-nums'] as const,
       pointerEvents: 'none' as const,
     },
 
