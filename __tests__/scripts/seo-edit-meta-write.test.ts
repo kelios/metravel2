@@ -95,7 +95,8 @@ server.listen(0, '127.0.0.1', () => {
 })
 `
 
-const META = 'Живецкие Бескиды: маршрут, ночёвка и подъём'
+// 80–160 символов: короче или длиннее страница мету не покажет как есть — #3504.
+const META = 'Живецкие Бескиды: маршрут на день, ночёвка в схронисках и подъём на Бабью гору от Zawoja Markowa.'
 
 type Run = ReturnType<typeof runCli>
 type PutBody = Record<string, unknown>

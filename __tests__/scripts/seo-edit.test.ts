@@ -279,3 +279,33 @@ describe('backupFileName', () => {
     expect(backupFileName(169, '2026-06-05T00-00-00-000Z')).toBe('169-2026-06-05T00-00-00-000Z.json');
   });
 });
+
+// #3504: API хранит присланное байт-в-байт, а страница показывает мету через
+// getStoredTravelSeoDescription — длинную режет, короткую выбрасывает.
+describe('metaRejectionReason', () => {
+  const { metaRejectionReason } = editor;
+  const fits = 'Бабья гора (Diablak) — 1725 м, высшая точка Западных Бескид. От Кракова 76 км, около 1 ч 40 мин на машине. Билет в парк 10 zł (2026), старт из Zawoja Markowa.';
+
+  it('passes a meta the page shows as is, and an explicit clear', () => {
+    expect(metaRejectionReason(fits)).toBeNull();
+    expect(metaRejectionReason('')).toBeNull();
+    expect(metaRejectionReason(null)).toBeNull();
+  });
+
+  it('refuses a meta the page would truncate, naming what would be shown', () => {
+    const reason = metaRejectionReason(`${fits} Маршрут от Zawoja Markowa, ночёвка в схронисках.`);
+    expect(reason).toMatch(/обрежет до «Бабья гора/);
+    expect(reason).toMatch(/…»/);
+  });
+
+  it('refuses a meta too short for the page to use at all', () => {
+    expect(metaRejectionReason('Бабья гора: маршрут')).toMatch(/не покажет/);
+  });
+
+  it('refuses text the page would normalize, and says it is not a cut', () => {
+    const reason = metaRejectionReason(`${fits} `);
+    expect(reason).toMatch(/покажет её иначе/);
+    expect(reason).not.toMatch(/обрежет/);
+    expect(metaRejectionReason(fits.replace('1725 м', '1725\u00A0м'))).toMatch(/нормализация/);
+  });
+});

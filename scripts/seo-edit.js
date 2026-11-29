@@ -37,8 +37,9 @@ const { bodyMaintenanceSession, TokenError, parseResponseJson } = require('./lib
 const fs = require('fs');
 const path = require('path');
 
-const { parseCliArgs, runCli } = require('./lib/cli-contract');
+const { parseCliArgs, runCli, UsageError } = require('./lib/cli-contract');
 const { detectStoredTextCorruption } = require('./lib/textIntegrity');
+const { getStoredTravelSeoDescription } = require('../utils/seoText');
 
 const API_BASE = (process.env.METRAVEL_API || 'https://metravel.by/api').replace(/\/+$/, '');
 // Маркер черновика визарда. Скрипт его больше НЕ пишет (#1716); константа
@@ -378,6 +379,34 @@ async function restore(id, backupDir) {
   console.log('✅ restored');
 }
 
+/**
+ * Мета, которую страница покажет не так, как её записали, — отказ до записи.
+ *
+ * Страница статьи берёт `meta_description` через `getStoredTravelSeoDescription`:
+ * короче 80 символов — выбрасывает и строит описание из тела, длиннее бюджета
+ * атрибута (160) — режет с многоточием. Байт-в-байт сверка API такого не ловит:
+ * в базе лежит ровно присланное, а в сниппет уходит другое. 29.11.2026 восемь
+ * мет по 168–201 символ прошли запись «OK» и на страницах оборвались на
+ * «…(на…» (#3504). Пустая строка — осознанная очистка поля, её не трогаем.
+ */
+function metaRejectionReason(meta) {
+  if (meta == null || meta === '') return null;
+  const shown = getStoredTravelSeoDescription(meta);
+  if (shown === meta) return null;
+  const length = Array.from(meta).length;
+  if (shown == null) {
+    return `--meta: ${length} симв. — страница такую мету не покажет (нужно 80–160), описание возьмётся из тела`;
+  }
+  // Обрезка кончается многоточием; всё остальное — нормализация текста
+  // (неразрывные пробелы, пробелы у «/», HTML-сущности, концевые пробелы).
+  if (shown.endsWith('…')) {
+    return `--meta: ${length} симв. — страница обрежет до «${shown}» ` +
+      '(бюджет 160 по HTML-экранированной длине: кавычки и & считаются за несколько символов)';
+  }
+  return `--meta: страница покажет её иначе — «${shown}» ` +
+    '(нормализация: неразрывные пробелы, пробелы у «/», HTML-сущности, концевые пробелы); запишите показанный вариант';
+}
+
 async function main() {
   // Parsed here, not at module level, so a UsageError reaches runCli() below
   // and a bad invocation exits 2 instead of touching a live article (#1391).
@@ -389,6 +418,9 @@ async function main() {
   const id = args.id;
   const meta = args.meta;
   const dryRun = args.dryRun;
+  // До первого запроса: dry-run обязан показать тот же отказ, что и запись.
+  const metaProblem = metaRejectionReason(meta);
+  if (metaProblem) throw new UsageError(metaProblem);
 
   const detail = await getTravel(id);
   const oldDesc = detail.description || '';
@@ -479,6 +511,7 @@ if (typeof module !== 'undefined' && module.exports) {
     backupFileName,
     latestBackup,
     leadIsDuplicate,
+    metaRejectionReason,
     SENTINEL,
   };
 }
