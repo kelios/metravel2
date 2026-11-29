@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Platform, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -10,8 +10,20 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import { adventReminderFilename, buildAdventReminderIcs } from '@/utils/advent/adventIcs'
 import { sendAnalyticsEvent } from '@/utils/analytics'
-import { downloadBlobOnWeb } from '@/utils/downloadUrlOnWeb'
 import { buildCanonicalUrl } from '@/utils/seo'
+
+type Download = (blob: Blob, filename: string) => boolean
+let downloadLoader: Promise<Download> | null = null
+/** Один загрузчик на модуль, как у шеринга (`useAdventCardShare`): сбой загрузки сбрасывается, следующий клик повторяет. */
+const loadDownload = (): Promise<Download> => {
+  downloadLoader ??= import('@/utils/downloadUrlOnWeb')
+    .then((module) => module.downloadBlobOnWeb)
+    .catch((error: unknown) => {
+      downloadLoader = null
+      throw error
+    })
+  return downloadLoader
+}
 
 type Props = {
   doors: readonly AdventDoorView[]
@@ -50,15 +62,27 @@ function AdventReminderButton({ doors, todayIso, now, year, placement }: Props) 
       })
     : null, [range, todayIso, now, year])
 
+  const visible = Platform.OS === 'web' && !!ics
+  // Помощник скачивания — лениво, при появлении кнопки (#3517): статический импорт делал
+  // `downloadUrlOnWeb` общим модулем адвента, квестов и статьи, план слияния чанков
+  // перестраивался, и главная получала чужой код каталога квестов (бюджет eager, +3,7 КБ).
+  useEffect(() => {
+    if (visible) loadDownload().catch(() => {})
+  }, [visible])
+
   const handlePress = useCallback(() => {
     if (!ics) return
-    const ok = downloadBlobOnWeb(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), adventReminderFilename(year))
-    if (!ok) return
-    setSaved(true)
-    sendAnalyticsEvent('Advent_ReminderAdd', { placement })
+    // Обычно модуль уже загружен; иначе (или после сбоя загрузки) — догружаем по клику.
+    loadDownload()
+      .then((download) => {
+        if (!download(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), adventReminderFilename(year))) return
+        setSaved(true)
+        sendAnalyticsEvent('Advent_ReminderAdd', { placement })
+      })
+      .catch(() => {})
   }, [ics, year, placement])
 
-  if (Platform.OS !== 'web' || !ics) return null
+  if (!visible) return null
 
   return (
     <View style={styles.wrap}>

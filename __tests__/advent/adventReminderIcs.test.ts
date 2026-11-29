@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { Platform } from 'react-native'
-import { fireEvent, render } from '@testing-library/react-native'
+import { act, fireEvent, render } from '@testing-library/react-native'
 
 import AdventReminderButton from '@/components/advent/AdventReminderButton'
 import { buildAdventReminderIcs, escapeIcsText, foldIcsLine } from '@/utils/advent/adventIcs'
@@ -84,6 +84,8 @@ describe('AdventReminderButton (#3517)', () => {
   it('downloads the .ics as text/calendar, reports the placement and confirms the download', async () => {
     const screen = await renderButton('2026-12-05')
     expect(screen.queryByTestId('advent-reminder-next-saved')).toBeNull()
+    // Помощник скачивания подгружается лениво при появлении кнопки (бюджет eager главной).
+    await act(async () => { await Promise.resolve() })
     await fireEvent.press(screen.getByTestId('advent-reminder-next'))
     const [blob, filename] = (downloadBlobOnWeb as jest.Mock).mock.calls[0]
     expect(filename).toBe('metravel-advent-2026.ics')
