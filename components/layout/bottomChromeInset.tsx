@@ -5,6 +5,7 @@ import { useSafeAreaInsetsSafe } from '@/hooks/useSafeAreaInsetsSafe'
 import { getBottomChromeReserve, subscribeBottomChromeReserve } from '@/utils/bottomChromeReserve'
 
 import { BOTTOM_DOCK_HEIGHT } from './bottomDockItemDefs'
+import { webDockReserve } from './webBottomChromeCss'
 
 /**
  * Единственный резерв под плавающим нижним доком и плашками (#2097).
@@ -246,6 +247,24 @@ export function useBottomChromeInset(): { bottom: number | string } {
     : measuredHeight
 
   return { bottom }
+}
+
+/**
+ * Нижний резерв экрана, который занимает ровно высоту окна и не скроллится
+ * (адвент, #3509). Резервирует только док: плавающие плашки (consent, «в
+ * приложении», сеть) ложатся поверх, как на карте.
+ *
+ * Скролл-резерв `useBottomChromeInset` включает и плашки, и для скролла это
+ * безопасно: отступ растёт в конце контента, видимое не двигается. У экрана на
+ * всю высоту тот же рост сжимает раскладку: баннер согласия появлялся после
+ * гидратации, отступ рос 56 → 170px, и нижняя полоса прыгала вверх (CLS 0.11).
+ * `--mt-dock-h` задан статическим CSS, поэтому первый кадр совпадает с
+ * гидратированным. На native скролл-резерв и так содержит только док.
+ */
+export function useViewportScreenBottomInset(): { bottom: number | string } {
+  const inset = useBottomChromeInset()
+  if (Platform.OS === 'web') return { bottom: webDockReserve() }
+  return inset
 }
 
 /**

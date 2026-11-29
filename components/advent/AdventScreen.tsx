@@ -5,7 +5,7 @@ import { useIsFocused, useLocalSearchParams } from 'expo-router'
 import Button from '@/components/ui/Button'
 import { useAdventAdminPreview } from '@/hooks/useAdventAdminPreview'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
-import { asBottomDimension, useBottomChromeInset } from '@/components/layout/bottomChromeInset'
+import { asBottomDimension, useViewportScreenBottomInset } from '@/components/layout/bottomChromeInset'
 import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { ADVENT_MAIN_DOORS, ADVENT_ROUTE } from '@/constants/advent'
@@ -63,7 +63,8 @@ export default function AdventScreen() {
   // После замера панель живёт в одном месте, иначе на телефоне её содержимое (таймер, шеринг)
   // монтировалось бы дважды — в скрытой колонке и в листе.
   const widthKnown = width > 0
-  const bottomInset = useBottomChromeInset().bottom
+  // Экран на всю высоту окна: только док, плашки поверх (#3509, иначе баннер согласия сжимает дом).
+  const bottomInset = useViewportScreenBottomInset().bottom
   const params = useLocalSearchParams<{ day?: string }>()
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
 

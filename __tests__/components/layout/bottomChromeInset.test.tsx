@@ -9,6 +9,7 @@ import {
   useDockReservePx,
   useBottomChromeReservePx,
   useScrollBottomPadding,
+  useViewportScreenBottomInset,
   useNativeBottomChromeOcclusion,
   WEB_BOTTOM_CHROME_INSET,
   webBottomChromeInset,
@@ -63,6 +64,27 @@ describe('bottomChromeInset', () => {
     )
     expect((await renderHook(() => useDockReservePx())).result.current).toBe(0)
     expect(webDockReserve(16)).toBe('calc(var(--mt-dock-h, 0px) + 16px)')
+  })
+
+  // #3509: экран на всю высоту окна (адвент) резервирует только док. Плашка
+  // согласия появляется после гидратации: если бы она входила в резерв, экран
+  // сжимался бы после первого кадра (CLS). Значение — тот же статический CSS.
+  it('keeps viewport-fitted screens at the dock reserve, floating notices overlay them (#3509)', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+    const { result } = await renderHook(() => useViewportScreenBottomInset())
+    expect(result.current.bottom).toBe(webDockReserve())
+    await act(async () => { setBottomChromeReserve('consent-banner', 170) })
+    expect(result.current.bottom).toBe(webDockReserve())
+    expect(String(result.current.bottom)).not.toContain('--mt-consent-h')
+  })
+
+  it.each(['ios', 'android'] as const)('matches the scroll reserve on %s, which already holds only the dock', async os => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <BottomChromeInsetProvider measuredHeight={90}>{children}</BottomChromeInsetProvider>
+    )
+    const { result } = await renderHook(() => useViewportScreenBottomInset(), { wrapper })
+    expect(result.current.bottom).toBe(90)
   })
 
   it('anchors floating notices above the dock or the desktop footer, never into scroll reserves (#2788)', () => {
