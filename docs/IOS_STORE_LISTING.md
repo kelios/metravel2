@@ -249,7 +249,10 @@ The app is free. Some hotel and tour links are affiliate. There are no in-app pu
 - Marketing URL: `https://metravel.by`
 - Age rating: сверка с решением #1420 (без шокирующего контента, без UGC-модерации как соцсети)
 - Price: Free, нет IAP
-- Availability: сверка с #1420
+- Availability: сверка с #1420. Решение владельца 29.11.2026: континентальный
+  Китай снят из доступности (Apple требует для него оценку безопасности и
+  декларацию AIGC с 31.01.2027); в ASC после подтверждения — 172 страны и
+  региона, Китай в статусе «Обработка до статуса „Недоступно“» (до 24 ч).
 - Encryption: `ITSAppUsesNonExemptEncryption: false` в `app.json`
 
 ## Скриншоты (owner / device)
