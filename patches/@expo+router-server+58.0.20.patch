@@ -1,8 +1,16 @@
 diff --git a/node_modules/@expo/router-server/build/server/renderStreamingContent.js b/node_modules/@expo/router-server/build/server/renderStreamingContent.js
-index 5d2be29..4b27a57 100644
+index 2b1f370..61ea698 100644
 --- a/node_modules/@expo/router-server/build/server/renderStreamingContent.js
 +++ b/node_modules/@expo/router-server/build/server/renderStreamingContent.js
-@@ -216,7 +216,10 @@ async function getStreamingContent(location, options) {
+@@ -98,6 +98,7 @@ function _server2() {
+     return data;
+ }
+ const _getRootComponent = require("../static/getRootComponent");
++const _html = require("../utils/html");
+ const _debug = require("../utils/debug");
+ const _react1 = require("../utils/react");
+ const _metadata = require("./metadata");
+@@ -217,7 +218,10 @@ async function getStreamingContent(location, options) {
                  ...bodyJsNodes ?? []
              ]
          };
@@ -14,7 +22,7 @@ index 5d2be29..4b27a57 100644
          const renderErrors = [];
          const stream = await _server2().default.renderToReadableStream(/*#__PURE__*/ (0, _jsxruntime().jsx)(_server1().ServerDocument, {
              data: serverDocumentData,
-@@ -238,19 +241,38 @@ async function getStreamingContent(location, options) {
+@@ -239,19 +243,38 @@ async function getStreamingContent(location, options) {
                  if (options.request?.signal.aborted) {
                      return;
                  }
@@ -52,15 +60,80 @@ index 5d2be29..4b27a57 100644
 +                    ? output.replace(sheetPattern, () => styleMarkup)
 +                    : output.replace('</head>', `${styleMarkup}</head>`);
 +            }
-+            return output;
++            return (0, _html.addImagePreloadFallbackHrefs)(output);
          }
          return stream;
      });
 diff --git a/node_modules/@expo/router-server/build/utils/html.js b/node_modules/@expo/router-server/build/utils/html.js
-index 1afa948..ab03a8d 100644
+index 1afa948..cd655cb 100644
 --- a/node_modules/@expo/router-server/build/utils/html.js
 +++ b/node_modules/@expo/router-server/build/utils/html.js
-@@ -107,9 +107,27 @@
+@@ -27,6 +27,9 @@ function _export(target, all) {
+     });
+ }
+ _export(exports, {
++    get addImagePreloadFallbackHrefs () {
++        return addImagePreloadFallbackHrefs;
++    },
+     get createExternalCssLinkAsString () {
+         return createExternalCssLinkAsString;
+     },
+@@ -86,6 +89,54 @@ function escapeUnsafeCharacters(str) {
+ function escapeHtmlAttribute(value) {
+     return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+ }
++// metravel #3500: React intentionally omits href on responsive preloads. Keep
++// that valid HTML unchanged unless the document proves its actual img fallback;
++// href-only extractors can then use the same URL as browsers without srcset.
++// This compatibility change is not proof of the Meta incident's root cause.
++function addImagePreloadFallbackHrefs(html) {
++    if (!/\bimagesrcset\s*=/i.test(html)) return html;
++    const { Parser } = require("htmlparser2");
++    const preloads = [];
++    const sources = new Map();
++    const imageKey = (srcset, sizes)=>srcset + '\n' + (sizes || '');
++    let inHead = false;
++    let inertDepth = 0;
++    const parser = new Parser({
++        onopentag(name, attrs) {
++            if (name === 'template' || name === 'noscript') inertDepth++;
++            if (inertDepth) return;
++            if (name === 'head') inHead = true;
++            if (name === 'link' && inHead && attrs.rel === 'preload' && attrs.as === 'image'
++                && !Object.prototype.hasOwnProperty.call(attrs, 'href') && attrs.imagesrcset) {
++                preloads.push({ offset: parser.startIndex + 5, key: imageKey(attrs.imagesrcset, attrs.imagesizes) });
++            }
++            if (name !== 'img' || !attrs.srcset || !/^(?:https?:\/\/|\/(?!\/))/i.test(attrs.src || '')) return;
++            try {
++                const url = new URL(attrs.src, 'https://metravel.by');
++                if (!url.hostname || url.username || url.password || /[\u0000-\u0020]/.test(attrs.src)) return;
++            } catch { return; }
++            const key = imageKey(attrs.srcset, attrs.sizes);
++            if (!sources.has(key)) sources.set(key, attrs.src);
++        },
++        onclosetag(name) {
++            if (name === 'template' || name === 'noscript') inertDepth--;
++            if (inertDepth) return;
++            if (name === 'head') inHead = false;
++        }
++    }, { decodeEntities: true });
++    parser.end(html);
++    const chunks = [];
++    let cursor = 0;
++    for (const preload of preloads){
++        const src = sources.get(preload.key);
++        if (!src) continue;
++        chunks.push(html.slice(cursor, preload.offset), ` href="${escapeHtmlAttribute(src)}"`);
++        cursor = preload.offset;
++    }
++    if (!cursor) return html;
++    chunks.push(html.slice(cursor));
++    return chunks.join('');
++}
+ function createInjectedCssAsString(hrefs) {
+     return hrefs.flatMap((href)=>{
+         const safeHref = escapeHtmlAttribute(href);
+@@ -107,9 +158,27 @@ function getHydrationFlagScriptContents() {
  function getHydrationFlagScriptAsString() {
      return `<script type="module">${getHydrationFlagScriptContents()}</script>`;
  }

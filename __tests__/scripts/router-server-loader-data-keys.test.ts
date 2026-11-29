@@ -5,7 +5,7 @@
  * (`/(tabs)/travels/<slug>`), а не адреса. Googlebot вынимал их из инлайн-скрипта
  * как ссылки и получал 404 (прод-лог 11–14.11.2026: 46 обращений к `/(tabs)/…`).
  * Эскейп слэша через unicode приёмка 18.11.2026 не приняла: раскодирование JSON
- * снова собирает путь. Патч `patches/@expo+router-server+58.0.19.patch` кладёт
+ * снова собирает путь. Патч `patches/@expo+router-server+58.0.20.patch` кладёт
  * слэш ключа как U+001F. Это не эскейп слэша. Тот же скрипт возвращает ключ до гидрации.
  */
 
@@ -88,7 +88,7 @@ describe('router-server loader data keys (#3410)', () => {
   })
 
   it('is carried by the committed patch, not only by this checkout', () => {
-    const patch = fs.readFileSync(path.join(__dirname, '../../patches/@expo+router-server+58.0.19.patch'), 'utf8')
+    const patch = fs.readFileSync(path.join(__dirname, '../../patches/@expo+router-server+58.0.20.patch'), 'utf8')
 
     expect(patch).toContain('build/utils/html.js')
     expect(patch).toContain('function stringifyLoaderData(data)')
