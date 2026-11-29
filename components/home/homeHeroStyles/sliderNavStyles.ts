@@ -58,6 +58,24 @@ export const createSliderNavStyles = (ctx: HeroStyleContext) => {
       borderColor: 'rgba(248,240,228,0.2)',
       ...Platform.select({ web: { transform: 'scale(1.02)' } as any }),
     },
+    // Счётчик слайдов: плашка в правом верхнем углу кадра, тёмная подложка
+    // держит контраст на светлом небе.
+    sliderCounter: {
+      position: 'absolute' as const,
+      top: showSideSlider ? 8 : 12,
+      right: showSideSlider ? 8 : 12,
+      zIndex: 3,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+      backgroundColor: 'rgba(12,10,8,0.45)',
+      fontSize: 11,
+      fontWeight: '600' as const,
+      lineHeight: 14,
+      textAlign: 'center' as const,
+      fontVariant: ['tabular-nums'] as const,
+      pointerEvents: 'none' as const,
+    },
 
 
 

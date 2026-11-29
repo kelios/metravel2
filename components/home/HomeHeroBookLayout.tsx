@@ -116,14 +116,6 @@ function ResponsiveBookPart({ enabled, name, children }: { enabled: boolean; nam
   return enabled ? <View {...webDataSetProps({ [name]: true })}>{children}</View> : <>{children}</>
 }
 
-const SLIDER_NAV_INDICATOR_FALLBACK = {
-  fontSize: 11,
-  fontWeight: '600' as const,
-  opacity: 0.7,
-  minWidth: 28,
-  textAlign: 'center' as const,
-}
-
 function HeroWeekEyebrow({
   styles,
   iconColor,
@@ -474,15 +466,6 @@ function HeroSlider({
               </View>
             )}
           </Pressable>
-          <Text
-            style={[
-              styles.sliderNavIndicator ?? { ...SLIDER_NAV_INDICATOR_FALLBACK, color: sliderIconColor },
-            ]}
-            accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.slayd_value1_iz_value2_91fd59a1', { value1: visibleSlide + 1, value2: bookImages.length })}
-            {...({ 'aria-live': 'polite', 'aria-atomic': true } as any)}
-          >
-            {visibleSlide + 1}/{bookImages.length}
-          </Text>
           <Pressable
             onPress={onNextSlide}
             style={({ focused }: any) => [
@@ -509,6 +492,16 @@ function HeroSlider({
             )}
           </Pressable>
         </View>
+        {/* Счётчик «N/M» — в правом верхнем углу кадра, а не между стрелками:
+            посреди слайда он перекрывал фото. Видимость — вместе со стрелками. */}
+        <Text
+          style={[styles.sliderCounter, { color: sliderIconColor }]}
+          {...(responsiveWeb ? webDataSetProps({ homeBookSliderNav: true }) : {})}
+          accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.slayd_value1_iz_value2_91fd59a1', { value1: visibleSlide + 1, value2: bookImages.length })}
+          {...({ 'aria-live': 'polite', 'aria-atomic': true } as any)}
+        >
+          {visibleSlide + 1}/{bookImages.length}
+        </Text>
       </View>
     </View>
   )
