@@ -488,6 +488,47 @@ describe('byte-pinned route isolation (#3527)', () => {
     expect(merged.requiredChunksByEntryPath.get(at('app/pinned.tsx'))).toHaveLength(2)
   })
 
+  // #3534: the plan aims at pin - eager.requestPinReserve, so raising every pin by the
+  // reserve keeps the planned chunks and leaves the guard that many requests for merge noise.
+  it('plans against the pin minus requestPinReserve: pins + reserve give the plan of the bare pins', async () => {
+    const routes = ['index', 'pinned', 'other', 'left', 'right']
+    const plan = makePlan(
+      [['entry.js', 'initial'], ...routes.map((route): [string, 'dynamic'] => [`app/${route}.tsx`, 'dynamic']), ['lazy.ts', 'dynamic']],
+      [
+        [[0], ['entry.js']],
+        [[1], ['app/index.tsx']],
+        [[2], ['app/pinned.tsx']],
+        [[3, 4, 5], ['wide.ts']],
+        [[4, 5], ['cheap.ts']],
+        [[2, 3], ['overPin.ts']],
+        [[2, 6], ['pinRelief.ts']],
+      ],
+    )
+    for (const file of ['wide.ts', 'overPin.ts']) setFactory(plan, file, 11000)
+    setFactory(plan, 'cheap.ts', 7500)
+    setFactory(plan, 'pinRelief.ts', 6000)
+    const raised = (reserve: number) => ({
+      ...policy, requestPinReserve: reserve, maxRequests: policy.maxRequests + reserve,
+      maxRequestsByRoute: Object.fromEntries(Object.entries(policy.maxRequestsByRoute).map(([route, pin]) => [route, pin + reserve])),
+    })
+    const bare = await withPolicy(policy, async () => mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes: 10000 }))
+    const reserved = await withPolicy(raised(2), async () => mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes: 10000 }))
+    expect(snapshotPlan(reserved)).toEqual(snapshotPlan(bare))
+    // Without the reserve the raised pins are planning targets themselves: the relieving merge is no longer urgent.
+    const unreserved = await withPolicy({ ...raised(2), requestPinReserve: 0 }, async () =>
+      mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes: 10000 }))
+    expect(chunkOf(unreserved, 'pinRelief.ts')).not.toBe(chunkOf(unreserved, 'overPin.ts'))
+  })
+
+  it('rejects a requestPinReserve that is not a non-negative integer', async () => {
+    const plan = makePlan([['entry.js', 'initial'], ['app/index.tsx', 'dynamic'], ['app/pinned.tsx', 'dynamic']],
+      [[[0], ['entry.js']], [[1], ['app/index.tsx']], [[2], ['app/pinned.tsx']], [[1, 2], ['both.ts']]])
+    for (const reserve of [-1, 1.5, '2']) {
+      await expect(withPolicy({ ...policy, requestPinReserve: reserve }, async () => mergeGranularChunkPlan(plan, context)))
+        .rejects.toThrow('eager.requestPinReserve must be a non-negative integer')
+    }
+  })
+
   it('keeps exact-byte and rounded-KiB routes free of foreign factories through both greedy merging and tiny packing', async () => {
     const plan = makePlan(
       [
@@ -904,6 +945,7 @@ async function policyFor(unrelated = false): Promise<Policy> {
 
 type Policy = {
   htmlRoutes: boolean; maxRequests: number; maxBrotliKB: number; tolerancePct: number
+  requestPinReserve?: number | string
   maxRequestsByRoute: Record<string, number>; maxBrotliBytesByRoute: Record<string, number>; maxBrotliKBByRoute?: Record<string, number>
   routeVariants?: Record<string, { whenEntry: string; whenHtml: string; maxRequests: number; maxBrotliKB: number }>
 }
@@ -1075,6 +1117,37 @@ describe('measured single-split serialization', () => {
     warn.mockRestore()
     expect(result).toBe(baselineAssets)
     expect(warnings).toEqual([expect.stringMatching(/no cut improved the plan\): index\.html routeExact \d+ > \d+ B; cuts refused for newly exceeding: request pin ×\d+$/)])
+  })
+
+  // #3534: merge noise inside eager.requestPinReserve is within the guard's pin, so it must not switch the
+  // byte refinement off; the reserve is still not spent on a cut.
+  const insideReserve = (profileRoom: number): Policy => ({
+    ...policy, requestPinReserve: 2,
+    maxRequestsByRoute: {
+      'index.html': policy.maxRequestsByRoute['index.html'] + 1,
+      'detail.html': policy.maxRequestsByRoute['detail.html'] + 1,
+      '(tabs)/profile/index.html': policy.maxRequestsByRoute['(tabs)/profile/index.html'] - 1 + profileRoom + 2,
+    },
+  })
+
+  it('refines a plan whose routes sit inside the request reserve without growing them (#3534)', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = await refined(insideReserve(1))
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+    expect(result.emissions.length).toBeGreaterThan(1)
+    expect(deliveredBrotli(result.assets, fixtureHome)).toBeLessThanOrEqual(policy.maxBrotliBytesByRoute['index.html'])
+    expect(routeAssets(result.assets, fixtureHome)).toHaveLength(policy.maxRequestsByRoute['index.html'])
+    expect(routeAssets(result.assets, fixtureDetail)).toHaveLength(policy.maxRequestsByRoute['detail.html'])
+  })
+
+  it('refuses a cut that needs a request from the reserve of the pin (#3534)', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = await refined(insideReserve(0))
+    const warnings = warn.mock.calls.map(([message]) => String(message))
+    warn.mockRestore()
+    expect(result.assets).toBe(result.emissions[0].assets)
+    expect(warnings).toEqual([expect.stringMatching(/^\[granular-chunks\] eager byte ceilings still exceeded after one-cut refinement \(no cut improved the plan\)/)])
   })
 
   // The pins describe the production configuration; a local or e2e export compiles in what its .env turns on

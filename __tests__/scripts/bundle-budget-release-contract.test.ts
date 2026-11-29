@@ -40,7 +40,7 @@ const EAGER_ROUTE_VARIANTS: Record<string, { whenEntry: string; whenHtml: string
     whenEntry: 'components/screens/assistant/AssistantScreen.tsx',
     // The guard applies the variant only when the route's HTML renders the screen (broken gate #2738).
     whenHtml: 'data-testid="assistant-screen"',
-    maxRequests: 19,
+    maxRequests: 21,
     maxBrotliKB: 578.9,
   },
 }
@@ -54,18 +54,18 @@ const EAGER_REQUEST_PIN_END = '// bundle-budget-sync:eager-requests:end'
 
 // bundle-budget-sync:eager-requests:start
 // {
-//   "maxRequests": 27,
+//   "maxRequests": 29,
 //   "maxRequestsByRoute": {
-//     "index.html": 13,
-//     "search.html": 11,
-//     "map.html": 10,
-//     "quests.html": 17,
-//     "(tabs)/travels/[param].html": 18,
-//     "(tabs)/profile.html": 26,
-//     "(tabs)/articles.html": 16,
-//     "(tabs)/roulette.html": 21,
-//     "(tabs)/trips/plan/[id].html": 22,
-//     "(tabs)/assistant.html": 8
+//     "index.html": 15,
+//     "search.html": 13,
+//     "map.html": 12,
+//     "quests.html": 19,
+//     "(tabs)/travels/[param].html": 20,
+//     "(tabs)/profile.html": 28,
+//     "(tabs)/articles.html": 18,
+//     "(tabs)/roulette.html": 23,
+//     "(tabs)/trips/plan/[id].html": 24,
+//     "(tabs)/assistant.html": 10
 //   }
 // }
 // bundle-budget-sync:eager-requests:end
@@ -324,12 +324,12 @@ describe('bundle budget release contract', () => {
       } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
     }
 
-    it('pins both builds of /assistant: 8 requests / 394.3 KiB without the screen, 19 / 578.9 with it', () => {
+    it('pins both builds of /assistant: 10 requests / 394.3 KiB without the screen, 21 / 578.9 with it', () => {
       const eager = requireRecord(validateCommittedBudget(budgetPath).eager, 'bundle budget.eager')
-      expect(requireRecord(eager.maxRequestsByRoute, 'requests')[ASSISTANT]).toBe(8)
+      expect(requireRecord(eager.maxRequestsByRoute, 'requests')[ASSISTANT]).toBe(10)
       expect(requireRecord(eager.maxBrotliKBByRoute, 'bytes')[ASSISTANT]).toBe(394.3)
       expect(requireRecord(eager.routeVariants, 'variants')[ASSISTANT]).toEqual(
-        { whenEntry: 'components/screens/assistant/AssistantScreen.tsx', whenHtml: 'data-testid="assistant-screen"', maxRequests: 19, maxBrotliKB: 578.9 },
+        { whenEntry: 'components/screens/assistant/AssistantScreen.tsx', whenHtml: 'data-testid="assistant-screen"', maxRequests: 21, maxBrotliKB: 578.9 },
       )
     })
 
@@ -340,7 +340,7 @@ describe('bundle budget release contract', () => {
       ['a variant for another route', (eager) => { eager.routeVariants['(tabs)/travels/[param].html'] = { whenEntry: 'components/screens/assistant/AssistantScreen.tsx', whenHtml: 'data-testid="assistant-screen"', maxRequests: 27, maxBrotliKB: 690 } }, 'routeVariants must match the committed test pin exactly'],
       ['another screen marker', (eager) => { (eager.routeVariants[ASSISTANT] as { whenHtml: string }).whenHtml = '<html' }, 'routeVariants must match the committed test pin exactly'],
       ['the variant removed', (eager) => { delete (eager as Record<string, unknown>).routeVariants }, 'routeVariants must match the committed test pin exactly'],
-      ['one more request without the screen', (eager) => { eager.maxRequestsByRoute[ASSISTANT] = 9 }, 'eager request limits must match the committed test pin exactly'],
+      ['one more request without the screen', (eager) => { eager.maxRequestsByRoute[ASSISTANT] = 11 }, 'eager request limits must match the committed test pin exactly'],
       ['0.1 KiB more without the screen', (eager) => { eager.maxBrotliKBByRoute[ASSISTANT] = 394.4 }, `maxBrotliKBByRoute.${ASSISTANT} must stay at or below 394.3 KiB`],
       ['the base request row removed', (eager) => { delete eager.maxRequestsByRoute[ASSISTANT] }, `${ASSISTANT} needs its maxRequestsByRoute row`],
     ])('rejects %s', (_label, change, message) => {
@@ -360,11 +360,11 @@ describe('bundle budget release contract', () => {
     // the screen in the route's HTML. A chunk next to the not-found route (broken compile gate, #2738, or
     // EXPO_PUBLIC_AI_ASSISTANT=0, which Metro compiles in) keeps the rows of the build without the screen.
     it.each([
-      { screen: false, rendered: false, scripts: 8, breach: false },
-      { screen: false, rendered: false, scripts: 9, breach: true },
-      { screen: true, rendered: true, scripts: 19, breach: false },
-      { screen: true, rendered: true, scripts: 20, breach: true },
-      { screen: true, rendered: false, scripts: 19, breach: true },
+      { screen: false, rendered: false, scripts: 10, breach: false },
+      { screen: false, rendered: false, scripts: 11, breach: true },
+      { screen: true, rendered: true, scripts: 21, breach: false },
+      { screen: true, rendered: true, scripts: 22, breach: true },
+      { screen: true, rendered: false, scripts: 21, breach: true },
     ])('guard: screen chunk = $screen, screen in HTML = $rendered, $scripts scripts on /assistant -> request breach = $breach', ({ screen, rendered, scripts, breach }) => {
       const tmpDir = makeTempDir('bundle-route-variant-guard-')
       try {
@@ -398,7 +398,7 @@ describe('bundle budget release contract', () => {
         const labels = (output.breaches as { label: string; actual?: number; max?: number }[])
         expect(output.eagerRouteVariants).toEqual(screen && rendered ? [{ route: 'assistant.html', chunk: 'AssistantScreen' }] : [])
         expect(labels).toEqual(breach
-          ? [{ label: 'EAGER (requests, assistant.html)', actual: scripts, max: screen && rendered ? variant.maxRequests : 8 }]
+          ? [{ label: 'EAGER (requests, assistant.html)', actual: scripts, max: screen && rendered ? variant.maxRequests : 10 }]
           : [])
         expect(result.status).toBe(breach ? 1 : 0)
       } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
@@ -439,7 +439,7 @@ describe('bundle budget release contract', () => {
         'mutated bundle budget.eager.maxRequestsByRoute',
       )
 
-      // Acceptance regression: общий 27 и остальные relations остаются валидны,
+      // Acceptance regression: общий 29 и остальные relations остаются валидны,
       // но одиночное ослабление search 11 → 27 обязано разойтись с точным pin.
       mutatedRouteBudgets['search.html'] = 27
       fs.mkdirSync(jsDir, { recursive: true })
@@ -547,7 +547,7 @@ describe('bundle budget release contract', () => {
         ),
         `${synchronizedContract}${synchronizedContract.endsWith(contractLineEnding) ? '' : contractLineEnding}` +
           `${EAGER_REQUEST_PIN_START}${contractLineEnding}`,
-        synchronizedContract.replace('//   "maxRequests": 27,', '//   "maxRequests": nope,'),
+        synchronizedContract.replace('//   "maxRequests": 29,', '//   "maxRequests": nope,'),
       ]
       for (const malformedContract of malformedContracts) {
         fs.writeFileSync(updatedContractPath, malformedContract)

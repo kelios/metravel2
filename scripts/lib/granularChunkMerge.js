@@ -608,7 +608,7 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
     return mergeGroups(layout, group)
   })
   for (const layout of standaloneLayouts) chunks.push(layout.atoms[0])
-  const limits = isolatedRoutes.size ? requestLimits(policy, routes, applicationDir) : null
+  const limits = isolatedRoutes.size ? plannedRequestLimits(policy, requestLimits(policy, routes, applicationDir)) : null
   const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
   const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners)
   const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats, reservedOwners)
@@ -723,6 +723,25 @@ function bytePinnedRouteKeys(policy) {
 // Same route-group/index normalization as the exported-HTML request guard.
 function requestRouteKey(route) {
   return route.split('/').filter((part) => !/^\([^/]+\)$/.test(part)).join('/').replace(/\/index\.html$/, '.html')
+}
+
+/**
+ * #3534: request counts the plan and the refinement aim for - each pin minus
+ * `eager.requestPinReserve` (config/bundle-budget.json; 0 when absent). The
+ * guard checks the pin itself, and so does the refinement's skip check. The
+ * merge is greedy and priced in bytes, so moving ~1 KB of shared code or one
+ * style edit shifts a route's count by one or two (#3316); planning onto the
+ * pin left no room for that, and every such edit broke a pin on another route.
+ */
+function requestPinReserve(policy) {
+  const reserve = policy?.requestPinReserve ?? 0
+  if (!Number.isInteger(reserve) || reserve < 0) throw new Error('eager.requestPinReserve must be a non-negative integer')
+  return reserve
+}
+
+function plannedRequestLimits(policy, pins) {
+  const reserve = requestPinReserve(policy)
+  return pins?.map((pin) => Math.max(1, pin - reserve)) ?? null
 }
 
 function requestLimits(policy, routes, applicationDir) {
@@ -895,9 +914,10 @@ function refinementState(plan, context, policy) {
     return entry.startsWith(applicationDir + path.sep) && fallback != null && fallback !== index
       ? [{ fallback: 1n << BigInt(fallback), web: 1n << BigInt(index) }] : []
   })
+  const pins = requestLimits(policy, routes, applicationDir)
   return {
     applicationDir, entryPaths, coverage, words, routes, initialOwners,
-    limits: requestLimits(policy, routes, applicationDir), entryPathSet: new Set(entryPaths),
+    pins, limits: plannedRequestLimits(policy, pins), entryPathSet: new Set(entryPaths),
     atoms: placeAtoms(plan.rawAtoms, initialOwners, aliases), dependentEntriesByModule: plan.dependentEntriesByModule,
     routeForeignBudgetBytes: ROUTE_FOREIGN_BUDGET_BYTES,
   }
@@ -961,11 +981,11 @@ function measureEagerAssets(assets, state, compressionCache) {
   return result
 }
 
-/** Routes whose measured script set exceeds its request pin; normalized aliases share a pin and their worst closure. */
-function requestPinExcess(measured, state) {
+/** Routes whose measured script set exceeds its request limit; normalized aliases share a limit and their worst closure. */
+function requestPinExcess(measured, state, limits = state.limits) {
   return state.routes.flatMap((route, index) => {
     const { requests } = measured.get(sourceRouteKey(route, state.applicationDir))
-    return requests > state.limits[index] ? [`${route} (${requests} > ${state.limits[index]})`] : []
+    return requests > limits[index] ? [`${route} (${requests} > ${limits[index]})`] : []
   })
 }
 
@@ -1047,7 +1067,7 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   const planEntries = new Set(plan.entryPoints.map((entry) => entry.module.path))
   const policy = eagerRoutePolicy(budget, root, planEntries)
   const state = refinementState(plan, context, policy)
-  if (!state.limits) return baseline.assets
+  if (!state.pins) return baseline.assets
   const cache = new Map()
   const measuredBaseline = measureEagerAssets(baseline.assets, state, cache)
   if (process.env.GRANULAR_EAGER_BASELINE === '1') {
@@ -1061,11 +1081,15 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   // here, so no e2e build existed on a machine whose .env differs from production. Refinement has
   // nothing to offer a plan that is already over a request pin - it is left as planned, and the
   // verdict stays with scripts/guard-bundle-budget.js, which fails a release build on the same rows.
-  const overPinned = requestPinExcess(measuredBaseline, state)
+  const overPinned = requestPinExcess(measuredBaseline, state, state.pins)
   if (overPinned.length) {
     console.warn(`[granular-chunks] eager request pins exceeded by the planned chunks, refinement skipped: ${overPinned.join(', ')}`)
     return baseline.assets
   }
+  // #3534: merge noise may leave a route inside the reserve (above pin - reserve, within the pin).
+  // Such a route keeps its count, but a cut may not grow it: the reserve is not spent on refinement.
+  state.limits = state.limits.map((limit, index) =>
+    Math.max(limit, measuredBaseline.get(sourceRouteKey(state.routes[index], state.applicationDir)).requests))
   const constraints = eagerConstraints(measuredBaseline, policy, budget.tolerancePct)
   if ([...constraints.values()].every((row) => row.bytes <= row.limit)) return baseline.assets
   let best = null
@@ -1087,7 +1111,8 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
       result = await serializePlan(trial.plan, trialContext, frozenPriorities)
       throwIfCancelled(context)
       const measured = measureEagerAssets(result.assets, state, cache)
-      // A cut may not buy bytes with a request the route's pin does not have.
+      // A cut may not buy bytes with a request the route's target does not have:
+      // the reserve under the pin is for merge noise, not for refinement.
       const excess = requestPinExcess(measured, state)
       if (excess.length) {
         newlyExceeded.set('request pin', (newlyExceeded.get('request pin') ?? 0) + 1)
