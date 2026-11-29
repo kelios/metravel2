@@ -146,6 +146,7 @@ function PersonalizedRecommendations({ forceVisible, onVisibilityChange, showHea
                     country: (item as any).country ?? null,
                 }}
                 onPress={() => handleItemPress(item.url)}
+                webHref={item.url || undefined}
                 layout={isMobile ? 'grid' : 'horizontal'}
             />
         );

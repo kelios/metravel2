@@ -5,7 +5,8 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import Button from '@/components/ui/Button';
-import { openExternalUrl } from '@/utils/externalLinks';
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
+import { normalizeExternalUrl, openExternalUrl } from '@/utils/externalLinks';
 import { confirmAction } from '@/utils/confirmAction';
 import { showToast } from '@/utils/toast';
 import { requestContactAccess, type ContactAccessStatus } from '@/api/privacy';
@@ -75,13 +76,28 @@ export default function ProtectedContacts({
         }
     }, [targetUserId, requesting]);
 
+    // #3511: чип соцсети — настоящий `<a href target=_blank>` на web. Адрес, который
+    // не проходит normalizeExternalUrl (не http/https), не открылся бы и раньше:
+    // такой чип не рисуем, чтобы не оставлять ссылку без адреса.
+    const linkedSocials = useMemo(
+        () =>
+            socials
+                .map((s) => ({ ...s, href: normalizeExternalUrl(String(s.value)) }))
+                .filter((s) => Boolean(s.href)),
+        [socials],
+    );
+
     const renderChips = () => (
         <View style={styles.socialsRow}>
-            {socials.map((s) => (
+            {linkedSocials.map((s) => (
                 <Pressable
                     key={s.key}
                     style={[styles.socialChip, globalFocusStyles.focusable]}
-                    onPress={() => openExternalUrl(String(s.value))}
+                    {...webLinkPressProps({
+                        href: s.href,
+                        external: true,
+                        openNative: (url) => void openExternalUrl(url),
+                    })}
                     accessibilityRole="link"
                     accessibilityLabel={i18nT('profile:components.profile.ProtectedContacts.otkryt_value1_a2bb4ba1', { value1: s.label })}
                     {...Platform.select({ web: { cursor: 'pointer' } })}
@@ -94,7 +110,7 @@ export default function ProtectedContacts({
 
     // Защита неактивна — обычное поведение (контакты видны, если они есть).
     if (!gateActive) {
-        if (socials.length === 0) return null;
+        if (linkedSocials.length === 0) return null;
         return renderChips();
     }
 

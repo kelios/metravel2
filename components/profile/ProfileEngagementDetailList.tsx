@@ -6,6 +6,7 @@ import type { AuthorEngagementItem, AuthorEngagementMetric } from '@/api/authorE
 import Button from '@/components/ui/Button'
 import EmptyState from '@/components/ui/EmptyState'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useResponsive } from '@/hooks/useResponsive'
@@ -135,7 +136,9 @@ function EngagementRow({
           isCompact ? styles.travelCellCompact : null,
           travelHref ? globalFocusStyles.focusable : null,
         ]}
-        onPress={travelHref ? () => onOpenTravel(travelHref) : undefined}
+        {...(travelHref
+          ? webLinkPressProps({ href: travelHref, navigate: () => onOpenTravel(travelHref) })
+          : null)}
         disabled={!travelHref}
         accessibilityRole={travelHref ? 'link' : undefined}
         accessibilityLabel={

@@ -274,6 +274,7 @@ export default function HistoryScreen() {
                             iconColor: colors.textOnDark,
                         }}
                         onPress={() => handleOpen(item.url)}
+                        webHref={item.url || undefined}
                         layout="grid"
                         style={styles.card}
                     />

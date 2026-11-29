@@ -73,10 +73,6 @@ export default function PlaceRequestsScreen() {
     return region ? t(REGION_LABELS[region]) : value
   }
 
-  function openDetail(id: string) {
-    router.push(buildPlaceRequestsHref(source, { region: selectedRegion, requestId: id }) as Href)
-  }
-
   function clearDetail() {
     router.replace(buildPlaceRequestsHref(source, { region: selectedRegion }) as Href)
   }
@@ -166,7 +162,7 @@ export default function PlaceRequestsScreen() {
                     request={request}
                     regionLabel={getRegionLabel(request.region)}
                     source={source}
-                    onReadMore={() => openDetail(request.id)}
+                    readMoreHref={buildPlaceRequestsHref(source, { region: selectedRegion, requestId: request.id })}
                   />
                 </View>
               ))}

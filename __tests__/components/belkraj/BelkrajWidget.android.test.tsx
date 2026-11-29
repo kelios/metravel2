@@ -6,7 +6,10 @@ import { loadBelkrajNativeData, type BelkrajNativeData } from '@/components/belk
 import { openExternalUrl } from '@/utils/externalLinks'
 
 jest.mock('@/components/belkraj/belkrajNativeData.native', () => ({ loadBelkrajNativeData: jest.fn() }))
-jest.mock('@/utils/externalLinks', () => ({ openExternalUrl: jest.fn(async () => true) }))
+jest.mock('@/utils/externalLinks', () => ({
+  ...jest.requireActual('@/utils/externalLinks'),
+  openExternalUrl: jest.fn(async () => true),
+}))
 jest.mock('@/components/ui/ImageCardMedia', () => {
   const { View } = require('react-native')
   return { __esModule: true, default: (props: unknown) => <View {...(props as object)} /> }

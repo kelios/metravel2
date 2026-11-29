@@ -8,12 +8,24 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import Feather from '@expo/vector-icons/Feather'
 
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
+import { sanitizeTravelHref } from '@/utils/routePaths'
 
 
 const INITIAL_LIMIT = 6
+
+/**
+ * #3511: внутренний адрес маршрута для `<a href>` карточки. `url` приходит с бэкенда:
+ * относительный путь проверяем (`/travels/null` и т.п. — не ссылка), абсолютный и
+ * пустой ссылкой карточки не становятся — карточка остаётся кнопкой с прежним переходом.
+ */
+const resolveCountryTravelHref = (url: string): string | null => {
+  const href = sanitizeTravelHref(url)
+  return href && href.startsWith('/') && !href.startsWith('//') ? href : null
+}
 
 export type CountryTravelCard = {
   id: string
@@ -102,29 +114,33 @@ export function CountryTravelsPanel({
     [colors, cardWidth],
   )
 
-  const renderCard = (travel: CountryTravelCard) => (
-    <Pressable
-      key={travel.id}
-      onPress={() => onOpenTravel(travel.url)}
-      accessibilityRole="link"
-      accessibilityLabel={travel.name}
-      style={styles.card}
-    >
-      <ImageCardMedia
-        src={travel.imageUrl}
-        alt={travel.name}
-        height={photoHeight}
-        width="100%"
-        fit="contain"
-        blurBackground
-      />
-      <View style={styles.titleWrap}>
-        <Text style={styles.title} numberOfLines={2}>
-          {travel.name}
-        </Text>
-      </View>
-    </Pressable>
-  )
+  const renderCard = (travel: CountryTravelCard) => {
+    const href = resolveCountryTravelHref(travel.url)
+    const open = () => onOpenTravel(travel.url)
+    return (
+      <Pressable
+        key={travel.id}
+        {...(href ? webLinkPressProps({ href, navigate: open }) : { onPress: open })}
+        accessibilityRole={href ? 'link' : 'button'}
+        accessibilityLabel={travel.name}
+        style={styles.card}
+      >
+        <ImageCardMedia
+          src={travel.imageUrl}
+          alt={travel.name}
+          height={photoHeight}
+          width="100%"
+          fit="contain"
+          blurBackground
+        />
+        <View style={styles.titleWrap}>
+          <Text style={styles.title} numberOfLines={2}>
+            {travel.name}
+          </Text>
+        </View>
+      </Pressable>
+    )
+  }
 
   const showAllButton =
     hiddenCount > 0 ? (

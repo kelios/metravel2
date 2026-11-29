@@ -12,6 +12,7 @@ import { CARD_MEDIA_SLOT_RATIO } from '@/components/listTravel/travelListItemHel
 import { getMediaPlaceholderData } from '@/utils/travelMediaVariants';
 import type { Travel } from '@/types/types';
 import { resolveTravelCityName } from '@/utils/travelDisplayLocation';
+import { resolveTravelUrl } from '@/utils/subscriptionsHelpers';
 import { webStyle } from '@/utils/webProps';
 import { translate as i18nT } from '@/i18n'
 
@@ -113,6 +114,8 @@ export function PublicProfileTravelsTab({
                 imageUrl={travel.travel_image_thumb_url || null}
                 metaText={meta || null}
                 onPress={() => onOpenTravel(travel)}
+                // #3511: тот же адрес, что строит переход вызывающего (`user/[id]`).
+                webHref={resolveTravelUrl(travel) || undefined}
                 mediaFit="contain"
                 heroTitleOverlay
                 contentPosition="belowMedia"

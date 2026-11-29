@@ -456,6 +456,7 @@ const RecommendationsTabs = memo(
             <TabTravelCard
               item={mapRecommendationsCardItem(item)}
               onPress={() => openCollectionItem(item.url)}
+              webHref={item.url || undefined}
               layout="horizontal"
               width={SHELF_CARD_WIDTH}
               style={styles.shelfCard}
@@ -628,6 +629,7 @@ const RecommendationsTabs = memo(
                       key={getRecommendationsCollectionKey(item, 'favorites')}
                       item={mapRecommendationsCardItem(item)}
                       onPress={() => openCollectionItem(item.url)}
+                      webHref={item.url || undefined}
                       layout={cardLayout}
                     />
                   )
@@ -681,6 +683,7 @@ const RecommendationsTabs = memo(
                         iconColor: colors.textOnDark,
                       }}
                       onPress={() => openCollectionItem(item.url)}
+                      webHref={item.url || undefined}
                       layout={cardLayout}
                     />
                   )

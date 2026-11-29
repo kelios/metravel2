@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import Button from '@/components/ui/Button';
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import EmptyState from '@/components/ui/EmptyState';
 import TripStatusBadge from '@/components/trips/TripStatusBadge';
 import TripApplyForm from '@/components/trips/TripApplyForm';
@@ -186,8 +187,12 @@ function PublicTripDetail({ tripId }: Props) {
 
       <View style={styles.organizerRow}>
         <Pressable
+          // #3511: на web `<a href>` на профиль организатора, обычный клик — SPA-переход.
+          {...webLinkPressProps({
+            href: `/user/${trip.organizer.id}`,
+            navigate: () => router.push(`/user/${trip.organizer.id}`),
+          })}
           style={styles.organizer}
-          onPress={() => router.push(`/user/${trip.organizer.id}`)}
           accessibilityRole="link"
         >
           <View style={styles.organizerAvatar}>

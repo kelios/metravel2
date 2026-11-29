@@ -186,6 +186,9 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
       imageUrl={imageUrl}
       metaText={categoryLabel ?? undefined}
       onPress={onCardPress ?? (() => {})}
+      // #3511: основное действие карточки места — выбор точки или фокус карты, не переход
+      // на страницу; без адреса слой карточки на web — кнопка, а не ссылка.
+      webHref={undefined}
       onMediaPress={onMediaPress}
       mediaFit="contain"
       imageHeight={imageHeight}

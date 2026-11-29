@@ -14,15 +14,15 @@
  *   - спреда `{...webLinkPressProps(...)}` (`components/ui/webLinkPressProps.ts`)
  *     или спреда переменной, чьё имя говорит об адресе (`anchorProps`, `link`, `hrefProps`).
  * Прямой ребёнок `<Link … asChild>` получает `href` от Link — не нарушение.
- * `<UnifiedTravelCard>` на web рисует слой `role="link"` сам: вызов без `webHref`
- * (и не `webNavigationOwner="external"`) — нарушение в файле вызывающего.
+ * `<UnifiedTravelCard>` на web рисует слой основного действия сам, `<TabTravelCard>`
+ * передаёт ему `webHref`: вызов без `webHref` (и не `webNavigationOwner="external"`)
+ * — нарушение в файле вызывающего. Без адреса слой стал бы кнопкой (#3511), и
+ * карточка, которая ведёт на страницу, перестала бы быть ссылкой.
  * Файлы только для native (`*.native.tsx`, `*.ios.tsx`, `*.android.tsx`) не
  * попадают в web-DOM и не проверяются.
  *
- * Долг, существовавший до guard, записан в `scripts/guard-link-role-href.baseline.json`
- * (файл → число нарушений). Число в файле может только уменьшаться: новое место
- * без `href` или рост в файле из списка — красный guard. Починили — уменьшите
- * число (`--write-baseline` пересчитывает список, но только вниз).
+ * Долг, записанный при появлении guard, закрыт в #3511: исключений нет, любое
+ * нарушение — красный guard.
  */
 const fs = require('node:fs')
 const path = require('node:path')
@@ -32,7 +32,6 @@ const ROOT = path.resolve(__dirname, '..')
 const SCAN_DIRS = ['app', 'components', 'screens', 'hooks', 'context', 'ui', 'utils']
 const SOURCE = new Set(['.tsx', '.jsx', '.ts', '.js'])
 const NATIVE_ONLY = /\.(native|ios|android)\.[jt]sx?$/
-const BASELINE_FILE = path.join(__dirname, 'guard-link-role-href.baseline.json')
 const HELPER = 'webLinkPressProps'
 
 const isLinkLiteral = (node) =>
@@ -62,8 +61,11 @@ const ROLE_NAMES = new Set(['accessibilityRole', 'role'])
  */
 const ANCHOR_SPREAD_NAME = /^(link|\w*(href|anchor|link)Props)$/i
 
-/** Карточка, чей web-слой основного действия — `role="link"` (`components/ui/UnifiedTravelCard.tsx`). */
-const CARD_WITH_LINK_LAYER = 'UnifiedTravelCard'
+/**
+ * Карточки, чей web-слой основного действия — ссылка только при `webHref`
+ * (`components/ui/UnifiedTravelCard.tsx`, обёртка `components/listTravel/TabTravelCard.tsx`).
+ */
+const CARDS_WITH_LINK_LAYER = new Set(['UnifiedTravelCard', 'TabTravelCard'])
 
 const spreadUsesHelper = (expr) => {
   const inner = ts.isParenthesizedExpression(expr) ? expr.expression : expr
@@ -103,7 +105,7 @@ const findViolationsInSource = (rel, text) => {
   const visit = (node) => {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const props = node.attributes.properties
-      if (node.tagName.getText() === CARD_WITH_LINK_LAYER) {
+      if (CARDS_WITH_LINK_LAYER.has(node.tagName.getText())) {
         const attr = (name) => props.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText() === name)
         const owner = attr('webNavigationOwner')
         const ownsExternally = owner && owner.initializer && isExternalLiteral(owner.initializer)
@@ -158,7 +160,7 @@ const collect = () => {
   const byFile = {}
   for (const abs of listFiles()) {
     const text = fs.readFileSync(abs, 'utf8')
-    if (!/\blink\b|\bUnifiedTravelCard\b/.test(text)) continue
+    if (!/\blink\b|\b(Unified|Tab)TravelCard\b/.test(text)) continue
     const rel = path.relative(ROOT, abs).split(path.sep).join('/')
     const violations = findViolationsInSource(rel, text)
     if (violations.length) byFile[rel] = violations
@@ -166,50 +168,18 @@ const collect = () => {
   return byFile
 }
 
-const readBaseline = () => {
-  try {
-    return JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')).files || {}
-  } catch {
-    return {}
-  }
-}
-
 const main = () => {
-  const argv = process.argv.slice(2)
   const byFile = collect()
-  const baseline = readBaseline()
-
-  if (argv.includes('--write-baseline')) {
-    const files = {}
-    for (const [rel, list] of Object.entries(byFile).sort(([a], [b]) => a.localeCompare(b))) {
-      const allowed = baseline[rel]
-      if (allowed === undefined && Object.keys(baseline).length > 0) continue // новый долг в список не берём
-      files[rel] = allowed === undefined ? list.length : Math.min(allowed, list.length)
-    }
-    fs.writeFileSync(BASELINE_FILE, `${JSON.stringify({ issue: '#3500', note: 'Долг role=link без href; числа только уменьшаются', files }, null, 2)}\n`)
-    console.log(`guard-link-role-href: baseline записан (${Object.keys(files).length} файлов)`)
-    return
-  }
-
   const errors = []
   for (const [rel, list] of Object.entries(byFile)) {
-    const allowed = baseline[rel] ?? 0
-    if (list.length > allowed) {
-      errors.push(`${rel}: ${list.length} элемент(ов) с ролью link без href (разрешено ${allowed})`)
-      for (const v of list) errors.push(`  ${rel}:${v.line}: ${v.text}`)
-    }
+    for (const v of list) errors.push(`  ${rel}:${v.line}: ${v.text}`)
   }
-  const stale = Object.entries(baseline).filter(([rel, allowed]) => (byFile[rel]?.length ?? 0) < allowed)
 
   if (errors.length) {
-    console.error('guard-link-role-href: роль «ссылка» без настоящего href (#3500).')
-    console.error('Используйте LinkPressable / NavigationLink или {...webLinkPressProps(...)} (components/ui/webLinkPressProps.ts).')
+    console.error('guard-link-role-href: роль «ссылка» без настоящего href (#3500, #3511).')
+    console.error('Используйте LinkPressable / NavigationLink или {...webLinkPressProps(...)} (components/ui/webLinkPressProps.ts);')
+    console.error('для UnifiedTravelCard / TabTravelCard — webHref. Не переход, а действие — роль button.')
     for (const line of errors) console.error(line)
-    process.exit(1)
-  }
-  if (stale.length) {
-    console.error('guard-link-role-href: долг уменьшился — опустите числа в scripts/guard-link-role-href.baseline.json:')
-    for (const [rel, allowed] of stale) console.error(`  ${rel}: ${allowed} → ${byFile[rel]?.length ?? 0}`)
     process.exit(1)
   }
   console.log('guard-link-role-href: OK')

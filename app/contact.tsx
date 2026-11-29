@@ -219,6 +219,8 @@ function ContactScreen() {
                     onOpenUrl={openUrl}
                     onOpenPrivacy={() => router.push('/privacy' as any)}
                     onOpenCookies={() => router.push('/cookies' as any)}
+                    privacyHref="/privacy"
+                    cookiesHref="/cookies"
                     socialLinks={METRAVEL_SOCIAL_LINKS}
                     versionInfo={{
                       ...appVersionInfo,
@@ -270,6 +272,7 @@ function ContactScreen() {
                       onSubmitEditingEmail={() => emailRef.current?.focus()}
                       onSubmitEditingMessage={() => messageRef.current?.focus()}
                       onOpenQuests={() => router.push('/quests')}
+                      questsHref="/quests"
                     />
                   </View>
                 </View>
@@ -277,6 +280,8 @@ function ContactScreen() {
                 <SocialSection
                   onOpenFacebook={() => openUrl(METRAVEL_SOCIAL_LINKS.facebook)}
                   onOpenInstagram={() => openUrl(METRAVEL_SOCIAL_LINKS.instagram)}
+                  facebookHref={METRAVEL_SOCIAL_LINKS.facebook}
+                  instagramHref={METRAVEL_SOCIAL_LINKS.instagram}
                 />
               </View>
             </View>

@@ -6,6 +6,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { ABOUT_LAYOUT } from './aboutLayout'
 
@@ -33,7 +34,7 @@ export const StatsBanner: React.FC<Props> = ({ isWide }) => {
       {ITEMS.map((item) => (
         <Pressable
           key={item.label}
-          onPress={() => router.push(item.href as any)}
+          {...webLinkPressProps({ href: item.href, navigate: () => router.push(item.href as any) })}
           accessibilityRole="link"
           accessibilityLabel={`${item.value} ${item.label}`}
           {...breakpointLayoutProps(ABOUT_LAYOUT, 'statsCell')}

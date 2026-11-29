@@ -21,6 +21,8 @@ import BelkrajWidgetNative from '@/components/belkraj/BelkrajWidget.native'
 import BelkrajWidgetWeb from '@/components/belkraj/BelkrajWidget.tsx'
 
 jest.mock('@/utils/externalLinks', () => ({
+  // #3511: карточка нормализует адрес через настоящий `normalizeExternalUrl`.
+  ...jest.requireActual('@/utils/externalLinks'),
   openExternalUrl: jest.fn(),
   openExternalUrlInNewTab: jest.fn(),
 }))

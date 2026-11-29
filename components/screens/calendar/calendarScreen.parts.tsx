@@ -213,6 +213,8 @@ export const CalendarTravelCard = memo(function CalendarTravelCard({
         imageUrl={entry.imageUrl ?? null}
         metaText={location || ' '}
         onPress={() => onOpen(entry.url)}
+        // #3511: тот же адрес, что открывает onOpen (`router.push(entry.url)`).
+        webHref={entry.url || undefined}
         mediaFit="contain"
         heroTitleOverlay
         imageHeight={Platform.OS === 'web' ? 168 : 150}

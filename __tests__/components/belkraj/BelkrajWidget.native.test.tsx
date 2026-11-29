@@ -6,6 +6,8 @@ import BelkrajWidget from '@/components/belkraj/BelkrajWidget.native'
 import { openExternalUrl } from '@/utils/externalLinks'
 
 jest.mock('@/utils/externalLinks', () => ({
+  // #3511: карточка нормализует адрес через настоящий `normalizeExternalUrl`.
+  ...jest.requireActual('@/utils/externalLinks'),
   openExternalUrl: jest.fn(async () => true),
 }))
 

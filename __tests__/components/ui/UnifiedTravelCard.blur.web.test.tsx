@@ -238,6 +238,7 @@ describe('UnifiedTravelCard blur background (web)', () => {
       tree.render(<UnifiedTravelCard
           title="Actionable travel"
           onPress={() => {}}
+          webHref="/travels/actionable-travel"
           rightTopSlot={React.createElement('button', { 'aria-label': 'Secondary action' })}
         />)
     })

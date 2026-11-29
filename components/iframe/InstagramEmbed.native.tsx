@@ -25,9 +25,9 @@ interface InstagramEmbedProps {
 const InstagramEmbed: React.FC<InstagramEmbedProps> = ({ url }) => {
   const target = useMemo(() => resolveInstagramTarget(url), [url])
 
-  const openInInstagram = useCallback(() => {
-    if (target) void openExternalUrl(target.canonicalUrl)
-  }, [target])
+  const openInInstagram = useCallback((safeUrl: string) => {
+    void openExternalUrl(safeUrl)
+  }, [])
 
   if (!target) return null
 
@@ -38,7 +38,8 @@ const InstagramEmbed: React.FC<InstagramEmbedProps> = ({ url }) => {
         eyebrow="Instagram"
         title={target.title}
         caption={target.subtitle}
-        onPress={openInInstagram}
+        url={target.canonicalUrl}
+        openNative={openInInstagram}
       />
     </View>
   )

@@ -146,6 +146,7 @@ function AuthorCard({ author, onUnsubscribe, onMessage, onOpenTravel, onOpenProf
                   // #1185: без пригодного slug/id `resolveTravelUrl` отдаёт
                   // пустую строку — переход по ней открывал 404.
                   onPress={() => { if (travelUrl) onOpenTravel(travelUrl) }}
+                  webHref={travelUrl || undefined}
                   layout="grid"
                   style={styles.travelCard}
                   contentMinHeight={isCompact ? 58 : undefined}

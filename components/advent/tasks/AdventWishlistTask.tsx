@@ -13,6 +13,7 @@ import { loadTravelStatus, removeTravelStatus, setTravelStatus, useTravelStatus 
 import type { AdventWishlistGame, AdventWishlistPlace } from '@/types/advent'
 import { useAdventPaper } from '../useAdventPaper'
 import { createAdventGameStyles } from './adventGameStyles'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 type Props = {
   game: AdventWishlistGame
@@ -95,6 +96,10 @@ function AdventWishlistTask({ game, onOpenLink }: Props) {
           const visitedLabel = isVisited ? i18nT('adventStatic:game.wishlist.visited') : i18nT('adventStatic:game.wishlist.markVisited')
           const wishlistLabel = isWished ? i18nT('adventStatic:game.wishlist.added') : i18nT('adventStatic:game.wishlist.add')
           const rowPending = pending?.id === place.travelId
+          // #3511: внутренняя ссылка — SPA-переход, внешняя — новая вкладка на web; невалидная — не ссылка.
+          const placeLinkProps = place.link?.startsWith('/')
+            ? webLinkPressProps({ href: place.link, navigate: () => onOpenLink(place.link) })
+            : webLinkPressProps({ href: place.link ?? '', external: true, openNative: onOpenLink })
           return (
             <View
               key={place.travelId}
@@ -106,7 +111,12 @@ function AdventWishlistTask({ game, onOpenLink }: Props) {
               testID={`advent-wishlist-place-${place.travelId}`}
             >
               <View style={own.row}>
-                <Pressable onPress={() => onOpenLink(place.link)} accessibilityRole="link" accessibilityLabel={place.title} style={own.thumb}>
+                <Pressable
+                  {...placeLinkProps}
+                  accessibilityRole={placeLinkProps.href || placeLinkProps.onPress ? 'link' : undefined}
+                  accessibilityLabel={place.title}
+                  style={own.thumb}
+                >
                   {place.image ? (
                     <ImageCardMedia src={place.image} alt={place.title} fit="cover" borderRadius={DESIGN_TOKENS.radii.sm} style={own.image} />
                   ) : (

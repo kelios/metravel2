@@ -19,6 +19,7 @@ import {
 } from '@/components/trips/planning/tripPlanFormatting';
 import { createTripPlanCardStyles, TRIP_PLAN_CARD_MEDIA_HEIGHT } from './TripPlanCard.styles';
 import { getTripFallbackCover } from '@/components/trips/planning/tripFallbackCover';
+import { buildTripPlanPath } from '@/utils/tripPlanLinks';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT, translatePlural } from '@/i18n'
 
@@ -177,6 +178,8 @@ function TripPlanCard({
       title={trip.title}
       imageUrl={cardImageUrl}
       onPress={handleOpen}
+      // #3511: оба пути открытия (свой и `onOpenPress` списка) ведут на страницу поездки.
+      webHref={buildTripPlanPath(trip) || undefined}
       mediaFit="cover"
       imageHeight={TRIP_PLAN_CARD_MEDIA_HEIGHT}
       heroTitleOverlay={false}

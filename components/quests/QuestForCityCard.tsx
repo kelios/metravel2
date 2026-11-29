@@ -29,6 +29,7 @@ import {
 import { translatePlural, translate as i18nT } from '@/i18n'
 import { formatInteger, formatNumber } from '@/i18n/format'
 import { webDataSetProps } from '@/utils/webProps'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 const createDifficultyLabels = (): Record<string, string> => ({
   easy: i18nT('quests:components.quests.QuestForCityCard.difficulty.easy'),
@@ -189,13 +190,11 @@ export function QuestForCityCard({
   const cardProps = {
     ref: impression.ref,
     onLayout: impression.onLayout,
-    onPress: handlePress,
     onHoverIn: () => setHovered(true),
     onHoverOut: () => setHovered(false),
     onPressIn: () => setPressed(true),
     onPressOut: () => setPressed(false),
     style: cardStyle,
-    accessibilityRole: href ? ('link' as const) : undefined,
     accessibilityState: href ? undefined : { disabled: true },
     accessibilityLabel: i18nT('quests:components.quests.QuestForCityCard.proyti_kvest_value1_value2_54986608', { value1: cityLabel, value2: quest.title }),
   }
@@ -279,9 +278,24 @@ export function QuestForCityCard({
       )}
     </>
   )
-  return responsiveWeb && href
-    ? <LinkPressable href={href as Href} {...cardProps}>{cardContent}</LinkPressable>
-    : <Pressable {...cardProps}>{cardContent}</Pressable>
+  if (responsiveWeb && href) {
+    return (
+      <LinkPressable href={href as Href} {...cardProps} onPress={handlePress} accessibilityRole="link">
+        {cardContent}
+      </LinkPressable>
+    )
+  }
+  // #3511: вне `responsiveWeb` карточка — не ребёнок `LinkPressable`, и адрес ей даёт
+  // помощник: на web `<a href>` + SPA-переход, на native — прежний `onPress`.
+  return (
+    <Pressable
+      {...cardProps}
+      {...(href ? webLinkPressProps({ href, navigate: handlePress }) : { onPress: handlePress })}
+      accessibilityRole={href ? 'link' : undefined}
+    >
+      {cardContent}
+    </Pressable>
+  )
 }
 
 function createStyles(colors: ThemedColors) {

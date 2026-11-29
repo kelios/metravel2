@@ -9,6 +9,7 @@ import { translate as i18nT } from '@/i18n'
 import { SCREEN_HEADER_DESKTOP_PROPS } from '@/utils/webProps'
 import { SITE_OWNER_LEGAL_NAME } from '@/constants/legal'
 import { COOKIE_SETTINGS_ROUTE, isNavRouteAvailable } from '@/constants/platformNavRoutes'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 type Props = {
@@ -19,6 +20,10 @@ type Props = {
   onOpenUrl: (url: string) => void;
   onOpenPrivacy: () => void;
   onOpenCookies: () => void;
+  /** Адрес страницы политики — `href` ссылки на web (#3511), туда же ведёт `onOpenPrivacy`. */
+  privacyHref: string;
+  /** Адрес настроек cookies — `href` ссылки на web (#3511), туда же ведёт `onOpenCookies`. */
+  cookiesHref: string;
   socialLinks: { facebook: string; instagram: string; tiktok: string; youtube: string };
   versionInfo?: {
     appVersion: string;
@@ -35,6 +40,8 @@ export const AboutIntroCard: React.FC<Props> = ({
   onOpenUrl,
   onOpenPrivacy,
   onOpenCookies,
+  privacyHref,
+  cookiesHref,
   socialLinks,
   versionInfo,
 }) => {
@@ -107,7 +114,7 @@ export const AboutIntroCard: React.FC<Props> = ({
       <View style={styles.linksBlock}>
         <View style={styles.socialRow}>
           <Pressable
-            onPress={() => onOpenUrl(socialLinks.facebook)}
+            {...webLinkPressProps({ href: socialLinks.facebook, external: true, openNative: onOpenUrl })}
             accessibilityRole="link"
             accessibilityLabel={i18nT('home:components.about.AboutIntroCard.metravel_v_facebook_86f418cf')}
             hitSlop={8}
@@ -120,7 +127,7 @@ export const AboutIntroCard: React.FC<Props> = ({
             <Feather name="facebook" size={18} color={colors.primaryDark} />
           </Pressable>
           <Pressable
-            onPress={() => onOpenUrl(socialLinks.tiktok)}
+            {...webLinkPressProps({ href: socialLinks.tiktok, external: true, openNative: onOpenUrl })}
             accessibilityRole="link"
             accessibilityLabel={i18nT('home:components.about.AboutIntroCard.metravel_v_tiktok_b06b21ca')}
             hitSlop={8}
@@ -133,7 +140,7 @@ export const AboutIntroCard: React.FC<Props> = ({
             <Feather name="music" size={18} color={colors.primaryDark} />
           </Pressable>
           <Pressable
-            onPress={() => onOpenUrl(socialLinks.instagram)}
+            {...webLinkPressProps({ href: socialLinks.instagram, external: true, openNative: onOpenUrl })}
             accessibilityRole="link"
             accessibilityLabel={i18nT('home:components.about.AboutIntroCard.metravel_v_instagram_6aa1dba0')}
             hitSlop={8}
@@ -146,7 +153,7 @@ export const AboutIntroCard: React.FC<Props> = ({
             <Feather name="instagram" size={18} color={colors.primaryDark} />
           </Pressable>
           <Pressable
-            onPress={() => onOpenUrl(socialLinks.youtube)}
+            {...webLinkPressProps({ href: socialLinks.youtube, external: true, openNative: onOpenUrl })}
             accessibilityRole="link"
             accessibilityLabel={i18nT('home:components.about.AboutIntroCard.metravel_na_youtube_fabb3ad5')}
             hitSlop={8}
@@ -162,7 +169,7 @@ export const AboutIntroCard: React.FC<Props> = ({
 
         <View style={styles.utilityLinksRow}>
           <Pressable
-            onPress={onOpenPrivacy}
+            {...webLinkPressProps({ href: privacyHref, navigate: onOpenPrivacy })}
             accessibilityRole="link"
             accessibilityLabel={i18nT('home:components.about.AboutIntroCard.politika_konfidentsialnosti_19e147e0')}
             hitSlop={8}
@@ -173,7 +180,7 @@ export const AboutIntroCard: React.FC<Props> = ({
           {/* Настройки cookies — только на сайте: в приложении cookie-UI нет (#2135). */}
           {isNavRouteAvailable(COOKIE_SETTINGS_ROUTE) ? (
             <Pressable
-              onPress={onOpenCookies}
+              {...webLinkPressProps({ href: cookiesHref, navigate: onOpenCookies })}
               accessibilityRole="link"
               accessibilityLabel={i18nT('home:components.about.AboutIntroCard.nastroyki_cookies_a10130ce')}
               hitSlop={8}

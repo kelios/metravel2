@@ -323,6 +323,7 @@ export default function FavoritesScreen() {
                                         iconColor: colors.textOnDark,
                                     }}
                                     onPress={() => handleOpen(item.url)}
+                                    webHref={item.url || undefined}
                                     layout="grid"
                                     style={styles.card}
                                 />
@@ -378,6 +379,7 @@ export default function FavoritesScreen() {
                                     iconColor: colors.textOnDark,
                                 }}
                                 onPress={() => handleOpen(item.url)}
+                                webHref={item.url || undefined}
                                 layout="grid"
                                 style={styles.card}
                             />

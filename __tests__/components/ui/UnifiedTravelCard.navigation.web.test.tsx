@@ -30,7 +30,7 @@ describe('UnifiedTravelCard web navigation ownership', () => {
     Platform.OS = originalPlatform;
   });
 
-  it('keeps its own focusable link overlay for standalone web consumers', async () => {
+  it('keeps its own focusable overlay for standalone web consumers, as a button without webHref (#3511)', async () => {
     let tree: renderer.Root;
     await act(() => {
       tree = renderer.createRoot();
@@ -40,9 +40,45 @@ describe('UnifiedTravelCard web navigation ownership', () => {
 
     expect(
       tree!.container.queryAll(
-        (node: any) => node.props?.role === 'link' && node.props?.tabIndex === 0,
+        (node: any) => node.props?.role === 'button' && node.props?.tabIndex === 0,
       ).length,
     ).toBeGreaterThan(0);
+    expect(tree!.container.queryAll((node: any) => node.props?.role === 'link')).toHaveLength(0);
+  });
+
+  it('opens the href in a new tab for a modified or middle click on the card body (#3511)', async () => {
+    // Слой-ссылка — `pointerEvents: 'none'`: мышь попадает в контейнер, а не в `<a>`.
+    const onPress = jest.fn();
+    const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+    let tree: renderer.Root;
+    await act(() => {
+      tree = renderer.createRoot();
+      roots.add(tree)
+      tree.render(<UnifiedTravelCard title="Linked route" onPress={onPress} webHref="/travels/linked-route" testID="linked-card" />)
+    });
+
+    const [card] = tree!.container.queryAll((node: any) => node.props?.testID === 'linked-card' && typeof node.props?.onClick === 'function')
+    const click = (extra: Record<string, unknown>) => ({ metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, button: 0, defaultPrevented: false, preventDefault: jest.fn(), stopPropagation: jest.fn(), target: {}, ...extra })
+
+    const metaClick = click({ metaKey: true })
+    await act(() => card.props.onClick(metaClick))
+    expect(openSpy).toHaveBeenLastCalledWith('/travels/linked-route', '_blank', 'noopener')
+    expect(metaClick.preventDefault).toHaveBeenCalled()
+
+    await act(() => card.props.onAuxClick(click({ button: 1 })))
+    expect(openSpy).toHaveBeenCalledTimes(2)
+    await act(() => card.props.onAuxClick(click({ button: 2 })))
+    expect(openSpy).toHaveBeenCalledTimes(2)
+
+    // Кнопка внутри карточки свой клик с модификатором не отдаёт карточке.
+    await act(() => card.props.onClick(click({ ctrlKey: true, target: { closest: () => ({}) } })))
+    expect(openSpy).toHaveBeenCalledTimes(2)
+    expect(onPress).not.toHaveBeenCalled()
+
+    await act(() => card.props.onClick(click({})))
+    expect(onPress).toHaveBeenCalledTimes(1)
+    expect(openSpy).toHaveBeenCalledTimes(2)
+    openSpy.mockRestore()
   });
 
   it('gives the link overlay a real href when the caller passes webHref (#3500)', async () => {

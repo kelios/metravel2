@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router'
 
 import { normalizeLinkKey } from '@/api/aiAssist/linkKey'
 import type { AiSource } from '@/api/aiAssist/types'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 type InlineToken =
   | { kind: 'text'; value: string }
@@ -97,8 +98,10 @@ function AssistantAnswerTextComponent({ text, sources, style, linkColor, testID 
               return (
                 <Text
                   key={tokenIndex}
+                  // #3511: RNW `Text` с `href` рендерится `<a href>` (новая вкладка, краулер
+                  // видит адрес); обычный клик и native — прежний `router.push`.
+                  {...webLinkPressProps({ href: path, navigate: open(path) })}
                   accessibilityRole="link"
-                  onPress={open(path)}
                   style={{ color: linkColor, textDecorationLine: 'underline' }}
                   testID="assistant-answer-link"
                 >

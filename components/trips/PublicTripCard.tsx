@@ -65,6 +65,9 @@ function PublicTripCard({ trip, onPress, width, testID }: Props) {
       imageUrl={cardImageUrl}
       metaText={tripCardMeta(trip)}
       onPress={handlePress}
+      // #3511: адрес страницы поездки — тот же, что открывает каталог (`PublicTripsCatalog.openTrip`)
+      // и что объявляет canonical экрана `app/(tabs)/trips/[id].tsx`.
+      webHref={`/trips/${trip.id}`}
       width={width}
       visualVariant={trip.featured ? 'featured' : 'default'}
       rightTopSlot={featuredChip}

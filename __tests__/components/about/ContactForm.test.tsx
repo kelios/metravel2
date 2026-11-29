@@ -53,6 +53,7 @@ const props = {
   onSubmitEditingEmail: jest.fn(),
   onSubmitEditingMessage: jest.fn(),
   onOpenQuests: jest.fn(),
+  questsHref: '/quests',
 }
 
 describe('ContactForm honeypot boundary', () => {

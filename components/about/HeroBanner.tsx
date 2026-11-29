@@ -7,6 +7,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { ABOUT_LAYOUT } from './aboutLayout'
 
@@ -48,7 +49,7 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
 
         <View style={styles.ctaRow}>
           <Pressable
-            onPress={() => router.push('/search' as any)}
+            {...webLinkPressProps({ href: '/search', navigate: () => router.push('/search' as any) })}
             accessibilityRole="link"
             accessibilityLabel={i18nT('home:components.about.HeroBanner.smotret_marshruty_376caa32')}
             style={({ pressed, hovered }: any) => [
@@ -62,7 +63,7 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
             <Feather name="arrow-right" size={16} color={colors.textOnPrimary} />
           </Pressable>
           <Pressable
-            onPress={() => router.push('/map' as any)}
+            {...webLinkPressProps({ href: '/map', navigate: () => router.push('/map' as any) })}
             accessibilityRole="link"
             accessibilityLabel={i18nT('home:components.about.HeroBanner.otkryt_kartu_dea4b129')}
             style={({ pressed, hovered }: any) => [

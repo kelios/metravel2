@@ -12,7 +12,10 @@ jest.mock('@/hooks/useTheme', () => ({
 }))
 
 jest.mock('@/components/ui/ImageCardMedia', () => 'ImageCardMedia')
-jest.mock('@/utils/externalLinks', () => ({ openExternalUrl: jest.fn() }))
+jest.mock('@/utils/externalLinks', () => ({
+  ...jest.requireActual('@/utils/externalLinks'),
+  openExternalUrl: jest.fn(),
+}))
 jest.mock('@/utils/tripAnalytics', () => ({ trackTripViewed: jest.fn() }))
 jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => require('react').useEffect(cb, [cb]),

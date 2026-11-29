@@ -5,6 +5,7 @@ import FiltersUpsertComponent from '@/components/travel/FiltersUpsertComponent';
 import { openExternalUrlInNewTab } from '@/utils/externalLinks';
 
 jest.mock('@/utils/externalLinks', () => ({
+  ...jest.requireActual('@/utils/externalLinks'),
   openExternalUrlInNewTab: jest.fn(() => Promise.resolve(true)),
 }));
 

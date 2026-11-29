@@ -6,6 +6,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { translate as i18nT } from '@/i18n'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { ABOUT_LAYOUT } from './aboutLayout'
 
@@ -122,7 +123,7 @@ export const CategoriesShowcase: React.FC<Props> = ({ isWide }) => {
           return (
             <Pressable
               key={cat.title}
-              onPress={() => router.push(href as any)}
+              {...webLinkPressProps({ href, navigate: () => router.push(href as any) })}
               accessibilityRole="link"
               accessibilityLabel={`${cat.title}. ${cat.desc}`}
               {...breakpointLayoutProps(ABOUT_LAYOUT, 'categoriesCard')}

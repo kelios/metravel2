@@ -21,6 +21,7 @@ import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import QuestStepInaccuracyAction from '@/components/quests/QuestStepInaccuracyAction'
 import { globalFocusStyles } from '@/styles/globalFocus'
 import { openExternalUrl } from '@/utils/externalLinks'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { hapticNotification } from '@/utils/haptics'
 import { describeQuestAnswer, evaluateQuestAnswer } from '@/utils/questAnswerEvaluation'
 import { recordQuestAnswerAttempt } from '@/utils/questAnswerTelemetry'
@@ -448,10 +449,18 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     ].filter((row): row is { key: string; label: string; value: string } => Boolean(row))
   }, [step.poiInfo])
   const showVisitorInfo = visitorInfoRows.length > 0 || Boolean(visitorWebsiteUrl)
-  const openVisitorWebsite = useCallback(() => {
-    if (!visitorWebsiteUrl) return
-    void openExternalUrl(visitorWebsiteUrl, { allowedProtocols: ['http:', 'https:'] })
-  }, [visitorWebsiteUrl])
+  // #3511: сайт места — внешняя ссылка; на web `<a href target=_blank>`, на native — прежний openExternalUrl.
+  const visitorWebsiteLinkProps = useMemo(
+    () => visitorWebsiteUrl
+      ? webLinkPressProps({
+          href: visitorWebsiteUrl,
+          external: true,
+          openNative: (url) => { void openExternalUrl(url, { allowedProtocols: ['http:', 'https:'] }) },
+        })
+      : {},
+    [visitorWebsiteUrl],
+  )
+  const hasVisitorWebsiteLink = Boolean(visitorWebsiteLinkProps.href || visitorWebsiteLinkProps.onPress)
 
   const handleCheck = useCallback(() => {
     const trimmed = value.trim()
@@ -642,10 +651,10 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
               <Text style={styles.visitorInfoValue}>{row.value}</Text>
             </View>
           ))}
-          {visitorWebsiteUrl && (
+          {hasVisitorWebsiteLink && (
             <Pressable
+              {...visitorWebsiteLinkProps}
               style={styles.visitorInfoLink}
-              onPress={openVisitorWebsite}
               accessibilityRole="link"
               accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.otkryt_sayt_mesta_3b99f2eb')}
               hitSlop={6}

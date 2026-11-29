@@ -11,6 +11,7 @@ jest.mock('@/constants/designSystem', () => ({
 
 const mockOpenExternalUrl = jest.fn()
 jest.mock('@/utils/externalLinks', () => ({
+  ...jest.requireActual('@/utils/externalLinks'),
   openExternalUrl: (...args: unknown[]) => mockOpenExternalUrl(...args),
 }))
 

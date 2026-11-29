@@ -30,6 +30,7 @@ import { SCREEN_HEADER_DESKTOP_PROPS } from '@/utils/webProps'
 import SafetyNotice from '@/components/ui/SafetyNotice'
 import type { Message } from '@/api/messages'
 import { routes } from '@/utils/routes'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { optimizeImageUrl } from '@/utils/imageOptimization'
 import { translate as i18nT } from '@/i18n'
 import { formatDate } from '@/i18n/format'
@@ -419,6 +420,11 @@ function ChatHeader({
     [deleteLabel, onDeleteThread, safety.items],
   )
   const hasDesktopActions = Boolean(onDeleteThread) || safety.available
+  // #3511: шапка ведёт в профиль собеседника — на web это `<a href="/user/<id>">`.
+  // Без id собеседника перехода нет: не ссылка.
+  const profileLinkProps = otherUserId
+    ? webLinkPressProps({ href: String(routes.user(otherUserId)), navigate: onOpenProfile })
+    : {}
   return (
     <View style={styles.header}>
       {!hideBackButton && (
@@ -432,10 +438,10 @@ function ChatHeader({
         </Pressable>
       )}
       <Pressable
-        onPress={onOpenProfile}
+        {...profileLinkProps}
         disabled={!otherUserId}
         style={styles.headerProfileLink}
-        accessibilityRole="link"
+        accessibilityRole={otherUserId ? 'link' : undefined}
         accessibilityLabel={i18nT('messages:components.messages.ChatView.profil_value1_45263dd4', { value1: otherUserName })}
       >
         <View style={styles.headerAvatar}>

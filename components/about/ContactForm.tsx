@@ -5,6 +5,7 @@ import { globalFocusStyles } from '@/styles/globalFocus';
 import { useAboutStyles } from './aboutStyles';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 type ContactFormProps = {
@@ -39,6 +40,8 @@ type ContactFormProps = {
   onSubmitEditingEmail: () => void;
   onSubmitEditingMessage: () => void;
   onOpenQuests: () => void;
+  /** Адрес каталога квестов — `href` ссылки на web (#3511), туда же ведёт `onOpenQuests`. */
+  questsHref: string;
 };
 
 export const ContactForm: React.FC<ContactFormProps> = ({
@@ -73,6 +76,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
   onSubmitEditingEmail,
   onSubmitEditingMessage,
   onOpenQuests,
+  questsHref,
 }) => {
   const styles = useAboutStyles();
   const colors = useThemedColors();
@@ -88,7 +92,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
       <Text style={styles.contactHintTitle}>{i18nT('home:components.about.ContactForm.questHintTitle')}</Text>
       <Text style={styles.contactHintText}>{i18nT('home:components.about.ContactForm.questHintText')}</Text>
       <Pressable
-        onPress={onOpenQuests}
+        {...webLinkPressProps({ href: questsHref, navigate: onOpenQuests })}
         accessibilityRole="link"
         style={({ pressed }) => [styles.contactHintLink, pressed && styles.contactHintLinkPressed]}
         testID="contact-quest-hint-link"

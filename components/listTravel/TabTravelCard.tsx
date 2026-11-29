@@ -34,6 +34,12 @@ export type TabTravelCardItem = {
 type Props = {
   item: TabTravelCardItem;
   onPress: () => void;
+  /**
+   * #3511: адрес, куда ведёт `onPress`, для web-слоя карточки (`<a href>`).
+   * Без него слой UnifiedTravelCard — кнопка: у `item` нет slug, а `/travels/<id>`
+   * не каноничен, поэтому адрес строит вызывающий тем же построителем, что и переход.
+   */
+  webHref?: string;
   badge?: TabTravelCardBadge;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -48,6 +54,7 @@ type Props = {
 function TabTravelCard({
   item,
   onPress,
+  webHref,
   badge,
   testID,
   style,
@@ -124,6 +131,7 @@ function TabTravelCard({
       title={title}
       imageUrl={item?.imageUrl || null}
       onPress={onPress}
+      webHref={webHref}
       metaText={location || ' '}
       badge={badge}
       mediaFit={mediaFit}

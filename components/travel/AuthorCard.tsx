@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 
 import type { Travel } from '@/types/types'
-import { openExternalUrl } from '@/utils/externalLinks'
+import { normalizeExternalUrl, openExternalUrl } from '@/utils/externalLinks'
 import { useAuth } from '@/context/AuthContext'
 import { useUserProfileCached } from '@/hooks/useUserProfileCached'
 import { normalizeProfileName, resolveProfileFullName } from '@/api/user'
@@ -15,6 +15,7 @@ import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { normalizeAvatarUrl } from '@/utils/mediaUrl'
 import { routes } from '@/utils/routes'
 import Button from '@/components/ui/Button'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import SubscribeButton from '@/components/ui/SubscribeButton'
 import { getTravelLabel } from '@/utils/pluralize'
 import { useUserAchievements } from '@/hooks/useAchievementsApi'
@@ -103,7 +104,11 @@ function resolveSocials(profile: any) {
     { key: 'twitter', label: i18nT('travel:components.travel.AuthorCard.twitter_78c022fd'), url: profile.twitter },
     { key: 'vk', label: i18nT('travel:components.travel.AuthorCard.vk_29add94b'), url: profile.vk },
   ]
-  return items.filter((s) => String(s.url ?? '').trim())
+  // #3511: чип соцсети — `<a href target=_blank>` на web; адрес, который не проходит
+  // normalizeExternalUrl, не открылся бы и раньше — такой чип не рисуем.
+  return items
+    .map((s) => ({ ...s, url: String(s.url ?? '').trim() ? normalizeExternalUrl(String(s.url)) : '' }))
+    .filter((s) => Boolean(s.url))
 }
 
 function getAvatarSize(isMobile: boolean, isTablet: boolean): number {
@@ -334,7 +339,11 @@ function AuthorCard({ travel, onViewAuthorTravels }: AuthorCardProps) {
                 {socials.map((s) => (
                   <Pressable
                     key={s.key}
-                    onPress={() => openExternalUrl(String(s.url))}
+                    {...webLinkPressProps({
+                      href: s.url,
+                      external: true,
+                      openNative: (url) => void openExternalUrl(url),
+                    })}
                     accessibilityRole="link"
                     accessibilityLabel={i18nT('travel:components.travel.AuthorCard.otkryt_value1_2165b58d', { value1: s.label })}
                     style={({ pressed, hovered }) => [

@@ -16,6 +16,8 @@ describe('AboutIntroCard site owner line', () => {
         onOpenUrl={jest.fn()}
         onOpenPrivacy={jest.fn()}
         onOpenCookies={jest.fn()}
+        privacyHref="/privacy"
+        cookiesHref="/cookies"
         socialLinks={METRAVEL_SOCIAL_LINKS}
       />,
     )
@@ -36,6 +38,8 @@ describe('AboutIntroCard site owner line', () => {
         onOpenUrl={jest.fn()}
         onOpenPrivacy={jest.fn()}
         onOpenCookies={jest.fn()}
+        privacyHref="/privacy"
+        cookiesHref="/cookies"
         socialLinks={METRAVEL_SOCIAL_LINKS}
         isPageHeading={isPageHeading}
       />,

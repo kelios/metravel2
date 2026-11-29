@@ -63,9 +63,9 @@ function BelkrajWidget({ points, countryCode, cardsCount = 6 }: Props) {
     })
   }, [cardsCount, countryCode, points])
 
-  const openPartnerPage = useCallback(() => {
-    if (partnerUrl) void openExternalUrl(partnerUrl, { allowedProtocols: ['https:'] })
-  }, [partnerUrl])
+  const openPartnerPage = useCallback((safeUrl: string) => {
+    void openExternalUrl(safeUrl, { allowedProtocols: ['https:'] })
+  }, [])
 
   if (!canRender || !partnerUrl) return null
 
@@ -75,7 +75,8 @@ function BelkrajWidget({ points, countryCode, cardsCount = 6 }: Props) {
       eyebrow="belkraj.by"
       title={i18nT('shared:components.belkraj.BelkrajWidget.nativeLinkTitle')}
       caption={i18nT('shared:components.belkraj.BelkrajWidget.nativeLinkCaption')}
-      onPress={openPartnerPage}
+      url={partnerUrl}
+      openNative={openPartnerPage}
     />
   )
 }

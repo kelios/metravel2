@@ -11,6 +11,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n/format'
 import { translate as i18nT } from '@/i18n'
 import { globalFocusStyles } from '@/styles/globalFocus'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { selectServerCreditedDays } from '@/utils/advent/adventCalendar'
 
 /**
@@ -48,7 +49,7 @@ function AdventProgressCard() {
       testID="profile-advent-card"
       accessibilityRole="link"
       accessibilityLabel={`${i18nT('adventStatic:profile.title')}. ${i18nT('adventStatic:profile.cta')}`}
-      onPress={handlePress}
+      {...webLinkPressProps({ href: ADVENT_ROUTE, navigate: handlePress })}
       style={({ pressed }) => [styles.card, globalFocusStyles.focusable, pressed && styles.pressed]}
     >
       <View style={styles.iconWrap}>

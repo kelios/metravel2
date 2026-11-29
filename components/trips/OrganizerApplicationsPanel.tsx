@@ -10,6 +10,7 @@ import TripStatusBadge from '@/components/trips/TripStatusBadge';
 import type { TripApplication } from '@/api/publicTrips';
 import { useDecideApplication, useTripApplications } from '@/hooks/usePublicTripsApi';
 import { openExternalUrl } from '@/utils/externalLinks';
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
 
@@ -65,19 +66,28 @@ function ApplicationRow({
       {application.socialLinks.length > 0 ? (
         <>
           <View style={styles.linksRow}>
-            {application.socialLinks.map((url) => (
-              <Pressable
-                key={url}
-                onPress={() => openExternalUrl(url)}
-                accessibilityRole="link"
-                style={styles.linkChip}
-              >
-                <Feather name="link" size={11} color={colors.primaryDark} />
-                <Text style={styles.linkChipText} numberOfLines={1}>
-                  {url.replace(/^https?:\/\//, '')}
-                </Text>
-              </Pressable>
-            ))}
+            {application.socialLinks.map((url) => {
+              // #3511: соцсеть заявителя — внешняя ссылка (`<a target=_blank>` на web). Невалидный
+              // адрес помощник отбрасывает: чип остаётся текстом без роли ссылки.
+              const socialLinkProps = webLinkPressProps({ href: url, external: true, openNative: (safeUrl) => void openExternalUrl(safeUrl) });
+              const chipContent = (
+                <>
+                  <Feather name="link" size={11} color={colors.primaryDark} />
+                  <Text style={styles.linkChipText} numberOfLines={1}>
+                    {url.replace(/^https?:\/\//, '')}
+                  </Text>
+                </>
+              );
+              return socialLinkProps.href || socialLinkProps.onPress ? (
+                <Pressable key={url} {...socialLinkProps} accessibilityRole="link" style={styles.linkChip}>
+                  {chipContent}
+                </Pressable>
+              ) : (
+                <View key={url} style={styles.linkChip}>
+                  {chipContent}
+                </View>
+              );
+            })}
           </View>
           <View style={styles.unverifiedNote} testID="trip-socials-unverified">
             <Feather name="alert-triangle" size={11} color={colors.textMuted} />

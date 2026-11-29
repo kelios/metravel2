@@ -9,6 +9,7 @@ import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useBreakpoints } from '@/hooks/useResponsive';
+import { dispatchWebWindow } from '@/utils/externalLinks';
 import { optimizeImageUrl, getOptimalImageWidth } from '@/utils/imageOptimization';
 import { hapticImpact } from '@/utils/haptics';
 // AND-16: Native spring animation on press
@@ -505,10 +506,15 @@ function UnifiedTravelCard({
   // On web we avoid rendering <button> because cards often contain interactive children
   // (e.g. favorite button). Nested <button> triggers validateDOMNesting warnings.
   const ContainerComponent: any = isWeb || webPressableProps ? View : Pressable;
+  // #3511: роль «ссылка» — только с настоящим адресом. Без `webHref` слой — кнопка:
+  // `<div role="link">` без href краулеры превращают в `<страница>/null`.
+  // Клик мышью приходит на контейнер (слой не принимает указатель): клик с модификатором
+  // и средняя кнопка открывают адрес в новой вкладке там (см. `containerProps`).
   const defaultWebProps = useMemo(
     () => ({
       tabIndex: 0,
-      role: 'link',
+      role: webHref ? 'link' : 'button',
+      href: webHref,
       'aria-label': cardActionLabel,
       onClick: (e: any) => {
         const target = e?.target as any;
@@ -529,15 +535,17 @@ function UnifiedTravelCard({
         }
       },
     }),
-    [cardActionLabel, onPress],
+    [cardActionLabel, onPress, webHref],
   );
 
   const webPrimaryActionProps = useMemo(() => {
     if (!isWeb || webNavigationOwner === 'external') return null;
-    const actionProps = { ...defaultWebProps, ...webPressableProps };
+    const merged = { ...defaultWebProps, ...webPressableProps };
+    // Чужая роль из webPressableProps (например checkbox режима выбора) адреса не несёт.
+    const { href: _mergedHref, ...withoutHref } = merged;
+    const actionProps = merged.role === 'link' ? merged : withoutHref;
     return {
       ...actionProps,
-      ...(webHref ? { href: webHref } : null),
       onClick: (event: any) => {
         event?.stopPropagation?.();
         actionProps.onClick?.(event);
@@ -548,7 +556,7 @@ function UnifiedTravelCard({
         pointerEvents: 'none',
       },
     };
-  }, [defaultWebProps, isWeb, webHref, webNavigationOwner, webPressableProps]);
+  }, [defaultWebProps, isWeb, webNavigationOwner, webPressableProps]);
 
   const containerProps = useMemo(() => {
     if (!isWeb) return { onPress, ...(onLongPress ? { onLongPress: handleLongPress } : {}) };
@@ -561,8 +569,22 @@ function UnifiedTravelCard({
     const originalMouseLeave = base?.onMouseLeave;
     const originalFocus = base?.onFocus;
     const originalBlur = base?.onBlur;
+    const originalClick = base?.onClick;
+    // #3511: слой-ссылка не принимает указатель (`pointerEvents: 'none'`, иначе перекрыл бы
+    // вложенные кнопки), поэтому клик мышью приходит на контейнер, а не на `<a>`. Клик с
+    // модификатором и средняя кнопка открывают тот же адрес в новой вкладке, как у ссылки.
+    const linkHref = base?.role === 'link' ? base.href : undefined;
+    const openInNewTab = (e: any) => {
+      if (!linkHref || e?.defaultPrevented || e?.target?.closest?.('[data-card-action="true"]')
+        || !(e?.button === 1 || e?.metaKey || e?.ctrlKey || e?.shiftKey)) return false;
+      e.preventDefault();
+      dispatchWebWindow(linkHref, { target: '_blank', windowFeatures: 'noopener' });
+      return true;
+    };
     const {
       role: _role,
+      // Адрес — только у слоя основного действия: контейнер с href стал бы вторым <a>.
+      href: _href,
       tabIndex: _tabIndex,
       'aria-label': _ariaLabel,
       'aria-checked': _ariaChecked,
@@ -573,6 +595,9 @@ function UnifiedTravelCard({
 
     return {
       ...containerEventProps,
+      ...(linkHref
+        ? { onClick: (e: any) => { if (!openInNewTab(e)) originalClick?.(e); }, onAuxClick: openInNewTab }
+        : null),
       onMouseEnter: (e: any) => {
         if (enableWebHoverEffects) {
           setIsHovered(true);

@@ -7,6 +7,7 @@ import TripsPageSeo from '@/components/trips/TripsPageSeo';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { useAuthStore } from '@/stores/authStore';
 import { buildLoginHref } from '@/utils/authNavigation';
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import { useTripPlannerAnalytics } from '@/hooks/useTripPlannerAnalytics';
 import { buildTripPlanPrefill } from '@/utils/tripPlanLinks';
 import { clearTripPlanDraft, loadTripPlanDraft, TRIP_PLAN_DRAFT_SOURCE, type TripPlanDraft } from '@/utils/tripPlanDraft';
@@ -91,6 +92,7 @@ function CreateTripScreenContent() {
   }
 
   if (!isAuthenticated) {
+    const loginHref = buildLoginHref({ redirect: loginRedirect, intent: 'plan-trip' });
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <View style={[styles.inner, styles.state]} testID="trip-create-auth-gate">
@@ -98,14 +100,7 @@ function CreateTripScreenContent() {
           <Text style={styles.lead}>
             <Text
               accessibilityRole="link"
-              onPress={() =>
-                router.push(
-                  buildLoginHref({
-                    redirect: loginRedirect,
-                    intent: 'plan-trip',
-                  }) as never,
-                )
-              }
+              {...webLinkPressProps({ href: loginHref, navigate: () => router.push(loginHref as never) })}
               style={styles.loginLink}
               testID="trip-create-login-link"
             >

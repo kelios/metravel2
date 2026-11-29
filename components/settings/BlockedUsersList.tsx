@@ -20,6 +20,7 @@ import { resolveProfileFullName } from '@/utils/profileName';
 import { optimizeImageUrl } from '@/utils/imageOptimization';
 import { confirmUnblockUser } from '@/utils/confirmUserBlock';
 import { routes } from '@/utils/routes';
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import { translate as i18nT } from '@/i18n';
 
 const AVATAR_SIZE = 40;
@@ -98,7 +99,7 @@ export default function BlockedUsersList() {
                     <View key={String(userId)} style={styles.row} testID={`blocked-user-${userId}`}>
                         <Pressable
                             style={[styles.identity, globalFocusStyles.focusable]}
-                            onPress={() => router.push(routes.user(userId))}
+                            {...webLinkPressProps({ href: String(routes.user(userId)), navigate: () => router.push(routes.user(userId)) })}
                             accessibilityRole="link"
                             accessibilityLabel={i18nT('profile:app.blocked_users.openProfile', { name })}
                             {...Platform.select({ web: { cursor: 'pointer' } })}

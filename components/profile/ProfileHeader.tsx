@@ -17,7 +17,8 @@ import { optimizeImageUrl } from '@/utils/imageOptimization';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import { Heading } from '@/components/ui/Typography';
 import { UserProfileDto } from '@/api/user';
-import { openExternalUrl } from '@/utils/externalLinks';
+import { normalizeExternalUrl, openExternalUrl } from '@/utils/externalLinks';
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import { ProfileMenu } from './ProfileMenu';
 import { CoverTopoTexture } from './CoverTopoTexture';
 import { CoverScrim } from './CoverScrim';
@@ -111,7 +112,11 @@ export function ProfileHeader({
             { key: 'instagram', label: i18nT('profile:components.profile.ProfileHeader.instagram_dbd24d26'), url: profile.instagram },
             { key: 'twitter', label: i18nT('profile:components.profile.ProfileHeader.twitter_6c382a7e'), url: profile.twitter },
             { key: 'vk', label: i18nT('profile:components.profile.ProfileHeader.vk_4e6034d6'), url: profile.vk },
-          ].filter((link) => !!link.url)
+          ]
+            // #3511: ссылка соцсети — настоящий `<a href>`; адрес, который не
+            // проходит normalizeExternalUrl, не открылся бы и раньше — не рисуем.
+            .map((link) => ({ ...link, url: link.url ? normalizeExternalUrl(String(link.url)) : '' }))
+            .filter((link) => !!link.url)
         : [],
     [profile]
   );
@@ -427,7 +432,11 @@ export function ProfileHeader({
                     globalFocusStyles.focusable,
                     { opacity: pressed ? 0.75 : 1 },
                   ]}
-                  onPress={() => openExternalUrl(String(link.url))}
+                  {...webLinkPressProps({
+                    href: link.url,
+                    external: true,
+                    openNative: (url) => void openExternalUrl(url),
+                  })}
                   accessibilityRole="link"
                   accessibilityLabel={i18nT('profile:components.profile.ProfileHeader.otkryt_value1_8f445d13', { value1: link.label })}
                   accessibilityHint={i18nT('profile:components.profile.ProfileHeader.otkroetsya_vneshnyaya_ssylka_na_value1_1821b787', { value1: link.label })}

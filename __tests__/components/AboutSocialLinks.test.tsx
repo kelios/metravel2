@@ -14,6 +14,8 @@ describe('official MeTravel social links', () => {
         onOpenUrl={onOpenUrl}
         onOpenPrivacy={jest.fn()}
         onOpenCookies={jest.fn()}
+        privacyHref="/privacy"
+        cookiesHref="/cookies"
         socialLinks={METRAVEL_SOCIAL_LINKS}
       />,
     )
@@ -28,7 +30,12 @@ describe('official MeTravel social links', () => {
   it('exposes Facebook alongside Instagram in the social section', async () => {
     const onOpenFacebook = jest.fn()
     const { getByLabelText } = await render(
-      <SocialSection onOpenFacebook={onOpenFacebook} onOpenInstagram={jest.fn()} />,
+      <SocialSection
+        onOpenFacebook={onOpenFacebook}
+        onOpenInstagram={jest.fn()}
+        facebookHref={METRAVEL_SOCIAL_LINKS.facebook}
+        instagramHref={METRAVEL_SOCIAL_LINKS.instagram}
+      />,
     )
 
     await fireEvent.press(getByLabelText('MeTravel в Facebook'))

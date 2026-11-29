@@ -1,5 +1,5 @@
-import { memo, useCallback, useMemo } from 'react'
-import { Platform, Pressable, View, type GestureResponderEvent } from 'react-native'
+import { memo, useMemo } from 'react'
+import { Platform, Pressable, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { Text } from '@/ui/paper'
@@ -20,7 +20,7 @@ import { createStyles } from '../styles'
 import { translate as i18nT, translatePlural } from '@/i18n'
 import { webTitleRef } from '@/utils/webProps'
 import { travelAuthorProfilePath } from '@/utils/travelAuthorProfile'
-import { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 // Детерминированное форматирование тысяч: встроенное locale-форматирование может давать
@@ -87,15 +87,8 @@ export const AuthorBlock = memo(function AuthorBlock({
   // #3326: адрес — тот же, что у строки меты и `author.url`; профиля без имени
   // (сервер отдаёт 404) нет — нет и `href`, переход внутри приложения остаётся.
   const profilePath = useMemo(() => travelAuthorProfilePath(travel), [travel])
+  // #3511: `href` и SPA-клик — через webLinkPressProps (guard видит адрес у роли link).
   const isWebLink = Platform.OS === 'web' && !!authorUserId && !!profilePath
-  const handleProfilePress = useCallback((event?: GestureResponderEvent) => {
-    if (isWebLink && event) {
-      const linkEvent = event as unknown as LinkPressEvent
-      if (!shouldHandleLinkClick(linkEvent)) return
-      linkEvent.preventDefault?.()
-    }
-    onOpenProfile()
-  }, [isWebLink, onOpenProfile])
 
   return (
     <View
@@ -133,7 +126,9 @@ export const AuthorBlock = memo(function AuthorBlock({
           <View style={styles.userRow}>
             <Pressable
               ref={webTitleRef(authorUserId ? i18nT('travel:components.travel.compactSideBar.parts.AuthorBlock.otkryt_profil_avtora_value1_ef516528', { value1: displayName }) : null)}
-              onPress={handleProfilePress}
+              {...(isWebLink && profilePath
+                ? webLinkPressProps({ href: profilePath, navigate: onOpenProfile })
+                : { onPress: onOpenProfile })}
               disabled={!authorUserId}
               accessibilityRole={authorUserId ? (isWebLink ? 'link' : 'button') : undefined}
               accessibilityLabel={
@@ -147,7 +142,6 @@ export const AuthorBlock = memo(function AuthorBlock({
               {...webOnly(
                 authorUserId
                   ? ({
-                      ...(isWebLink ? { href: profilePath } : null),
                       cursor: 'pointer',
                       'aria-label': i18nT('travel:components.travel.compactSideBar.parts.AuthorBlock.otkryt_profil_avtora_value1_ef516528', { value1: displayName }),
                     } as any)

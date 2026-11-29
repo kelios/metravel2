@@ -3,6 +3,7 @@ import { useRouter, type Href } from 'expo-router';
 
 import { DESKTOP_BAR_NAV_ITEMS, type HeaderNavItem } from '@/constants/headerNavigation';
 import NavigationLink from '@/components/ui/NavigationLink';
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useThemedColors } from '@/hooks/useTheme';
 import { handleHeaderNavPress } from './customHeaderNavModel';
@@ -69,10 +70,12 @@ export default function CustomHeaderNavSection({
         </NavigationLink>
       );
     }
+    // Ветка native (web вернул `NavigationLink` выше): помощник отдаёт здесь только
+    // `onPress`, а адрес держит ссылку честной, если ветка когда-нибудь попадёт в DOM (#3511).
     return (
       <Pressable
         key={item.path}
-        onPress={navigate}
+        {...webLinkPressProps({ href: item.path, navigate })}
         style={({ hovered, pressed }) => [
           styles.navItem,
           (hovered || pressed) && !isActive && styles.navItemHover,

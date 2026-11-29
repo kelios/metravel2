@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import { Pressable, StyleSheet, Text } from 'react-native'
 
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 
@@ -11,7 +12,13 @@ export type ExternalContentLinkCardProps = {
   title: string
   /** Что произойдёт по нажатию — читает и VoiceOver/TalkBack как подпись ссылки. */
   caption: string
-  onPress: () => void
+  /** Внешний адрес контента: на web — `<a href target=_blank>`, на native уходит в `openNative`. */
+  url: string
+  /**
+   * Открытие на native (обработчик из `utils/externalLinks.ts`); получает адрес,
+   * уже прошедший `normalizeExternalUrl`.
+   */
+  openNative: (url: string) => void
 }
 
 /**
@@ -19,20 +26,30 @@ export type ExternalContentLinkCardProps = {
  * Review 5.1.2(i)). Чужая страница с cookie-согласием, тег-менеджером или
  * рекламными пикселями не грузится в WebView приложения — пользователь
  * открывает её во внешнем браузере или приложении сервиса. Обработчик
- * `onPress` вызывающий берёт из `utils/externalLinks.ts`.
+ * `openNative` вызывающий берёт из `utils/externalLinks.ts`.
+ *
+ * #3511: роль ссылки идёт вместе с адресом (`url`) — на web это настоящий
+ * `<a href>`, а не `<div role="link">`. Небезопасный или пустой адрес карточку
+ * не рендерит: ссылки без адреса не бывает.
  *
  * Карточка занимает ширину родителя и сама держит высоту зоны нажатия
  * (`minHeight: 96`); ширину и отступы задаёт контейнер вызывающего, а не `style`
  * карточки.
  */
-function ExternalContentLinkCard({ testID, eyebrow, title, caption, onPress }: ExternalContentLinkCardProps) {
+function ExternalContentLinkCard({ testID, eyebrow, title, caption, url, openNative }: ExternalContentLinkCardProps) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
+  const linkProps = useMemo(
+    () => webLinkPressProps({ href: url, external: true, openNative }),
+    [openNative, url],
+  )
+
+  if (!linkProps.href && !linkProps.onPress) return null
 
   return (
     <Pressable
       testID={testID}
-      onPress={onPress}
+      {...linkProps}
       accessibilityRole="link"
       accessibilityLabel={caption}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}

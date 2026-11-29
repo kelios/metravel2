@@ -218,17 +218,14 @@ export const buildTripPlanLinkProps = (
   link: TripPlanLink,
   platformOS: typeof Platform.OS = Platform.OS,
 ): TripPlanLinkElementProps => {
-  if (platformOS === 'web') {
-    return {
-      accessibilityRole: 'link',
-      href: link.href,
-      // внутренние ссылки остаются в текущей вкладке — это навигация по сайту
-      hrefAttrs: link.internal ? undefined : { target: '_blank', rel: 'noopener' },
-    };
-  }
+  const isWeb = platformOS === 'web';
+  // #3511: один объект пропсов — роль ссылки и её адрес не расходятся по веткам.
   return {
     accessibilityRole: 'link',
-    onPress: () => handleRichTextLinkPress(link.href),
+    href: isWeb ? link.href : undefined,
+    // внутренние ссылки остаются в текущей вкладке — это навигация по сайту
+    hrefAttrs: isWeb && !link.internal ? { target: '_blank', rel: 'noopener' } : undefined,
+    onPress: isWeb ? undefined : () => handleRichTextLinkPress(link.href),
   };
 };
 

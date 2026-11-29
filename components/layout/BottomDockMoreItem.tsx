@@ -142,6 +142,12 @@ function BottomDockMoreItem({ item, styles, onClose, onOpenView }: Props) {
     )
   }
 
+  // #3511: на web пункт с адресом ушёл в `NavigationLink` выше — сюда приходят только
+  // действия и пункты без адреса, у которых нет `href`, поэтому на web это кнопка.
+  // На native DOM нет: переход остаётся ссылкой для VoiceOver/TalkBack, как раньше.
+  const pressableRole: 'link' | 'button' =
+    Platform.OS !== 'web' && !item.action && target?.kind !== 'logout' ? 'link' : 'button'
+
   return (
     <Pressable
       onPress={handlePress}
@@ -151,7 +157,7 @@ function BottomDockMoreItem({ item, styles, onClose, onOpenView }: Props) {
         globalFocusStyles.focusable,
       ]}
       android_ripple={{ color: 'rgba(0,0,0,0.08)' }}
-      accessibilityRole={item.action || target?.kind === 'logout' ? 'button' : 'link'}
+      accessibilityRole={pressableRole}
       accessibilityLabel={item.accessibilityLabel}
       testID={testID}
     >

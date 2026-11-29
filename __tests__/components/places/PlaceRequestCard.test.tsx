@@ -33,13 +33,13 @@ const request: PlaceRequest = {
 beforeEach(() => mockPush.mockReset())
 
 it('clamps the place history in a collection and opens the place view on demand', async () => {
-  const onReadMore = jest.fn()
+  const readMoreHref = `/places/help?source=places&request=${request.id}`
   const view = await render(
-    <PlaceRequestCard request={request} regionLabel="Могилёвская область" source="places" onReadMore={onReadMore} />,
+    <PlaceRequestCard request={request} regionLabel="Могилёвская область" source="places" readMoreHref={readMoreHref} />,
   )
   expect(view.getByText(request.description).props.numberOfLines).toBe(4)
   await fireEvent.press(view.getByTestId(`place-request-read-more-${request.id}`))
-  expect(onReadMore).toHaveBeenCalledTimes(1)
+  expect(mockPush).toHaveBeenCalledWith(readMoreHref)
 })
 
 it('shows the full history in the place view and leads with the full trip story', async () => {
@@ -55,7 +55,7 @@ it('shows the full history in the place view and leads with the full trip story'
 
 it('keeps the invitation usable before the history is filled in', async () => {
   const view = await render(
-    <PlaceRequestCard request={{ ...request, description: '' }} regionLabel="Жиличи" source="places" onReadMore={jest.fn()} />,
+    <PlaceRequestCard request={{ ...request, description: '' }} regionLabel="Жиличи" source="places" readMoreHref="/places/help?source=places" />,
   )
   expect(view.queryByText('О месте')).toBeNull()
   expect(view.queryByText('Что нам интересно узнать')).toBeNull()

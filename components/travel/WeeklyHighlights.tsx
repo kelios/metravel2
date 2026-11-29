@@ -207,6 +207,7 @@ function WeeklyHighlights({ forceVisible, onVisibilityChange, showHeader = true,
                                     views: item.views,
                                 }}
                                 onPress={() => handleItemPress(item.url)}
+                                webHref={item.url || undefined}
                                 layout="grid"
                             />
                         </View>
@@ -226,6 +227,7 @@ function WeeklyHighlights({ forceVisible, onVisibilityChange, showHeader = true,
                                     views: item.views,
                                 }}
                                 onPress={() => handleItemPress(item.url)}
+                                webHref={item.url || undefined}
                                 layout="grid"
                             />
                         </View>
@@ -249,6 +251,7 @@ function WeeklyHighlights({ forceVisible, onVisibilityChange, showHeader = true,
                                 views: item.views,
                             }}
                             onPress={() => handleItemPress(item.url)}
+                            webHref={item.url || undefined}
                         />
                     ))}
                 </View>
@@ -275,6 +278,7 @@ function WeeklyHighlights({ forceVisible, onVisibilityChange, showHeader = true,
                                 views: item.views,
                             }}
                             onPress={() => handleItemPress(item.url)}
+                            webHref={item.url || undefined}
                         />
                     ))}
                 </ScrollView>

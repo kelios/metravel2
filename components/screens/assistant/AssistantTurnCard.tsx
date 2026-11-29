@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router'
 import { ASK_FEEDBACK_REASONS, type AskFeedbackReason, type AskFeedbackVote } from '@/api/aiAssist/askProvider'
 import type { AiSource } from '@/api/aiAssist/types'
 import UIButton from '@/components/ui/Button'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { AI_OFFTOPIC_STRIKES_TO_BLOCK } from '@/api/aiAssist/policy'
 import { translate as i18nT } from '@/i18n'
@@ -26,7 +27,7 @@ type SourceRowProps = {
 
 const SourceRow = memo(function SourceRow({ source, styles, colors }: SourceRowProps) {
   const router = useRouter()
-  const onPress = useCallback(() => {
+  const navigate = useCallback(() => {
     router.push(source.path as never)
   }, [router, source.path])
   // Справка о сайте (#3293) — третий вид источника: запись корпуса, ведёт на страницу сайта, а не на материал.
@@ -34,9 +35,10 @@ const SourceRow = memo(function SourceRow({ source, styles, colors }: SourceRowP
     source.type === 'quest' ? i18nT('aiAssistStatic:ask.sourceQuest') : source.type === 'help' ? i18nT('aiAssistStatic:ask.sourceHelp') : i18nT('aiAssistStatic:ask.sourceTravel')
   return (
     <Pressable
+      // #3511: на web `<a href>` на страницу материала, обычный клик — SPA-переход.
+      {...webLinkPressProps({ href: source.path, navigate })}
       accessibilityRole="link"
       accessibilityLabel={`${typeLabel}: ${source.title}`}
-      onPress={onPress}
       style={({ pressed }) => [styles.sourceRow, pressed && styles.sourceRowPressed]}
       testID={`assistant-source-${source.type}-${source.source_id}`}
     >

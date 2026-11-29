@@ -124,11 +124,15 @@ const TravelTmlRound: React.FC<Props> = ({ travel, webTouchAction }) => {
       ? formatRatingValue(rating)
       : '';
 
+    // #3511: тот же адрес — `webHref` карточки (настоящий `<a href>` на web).
+    const travelPath = useMemo(
+        () => (canOpen ? buildTravelPathFromTravel({ slug, id: travel.id }, { encode: false }) : null),
+        [canOpen, slug, travel.id],
+    );
+
     const onPress = useCallback(() => {
-        if (!canOpen) return;
-        const path = buildTravelPathFromTravel({ slug, id: travel.id }, { encode: false });
-        if (path) router.push(path as Href);
-    }, [canOpen, slug, travel.id]);
+        if (travelPath) router.push(travelPath as Href);
+    }, [travelPath]);
 
     // AND-23: Share travel on long press (native only)
     const handleLongPress = useCallback(() => {
@@ -231,6 +235,7 @@ const TravelTmlRound: React.FC<Props> = ({ travel, webTouchAction }) => {
                 title={name}
                 imageUrl={optimizedImageUrl ?? null}
                 onPress={onPress}
+                webHref={travelPath ?? undefined}
                 onLongPress={handleLongPress}
                 mediaFit="contain"
                 heroTitleOverlay={false}

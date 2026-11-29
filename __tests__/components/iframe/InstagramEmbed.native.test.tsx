@@ -6,6 +6,8 @@ import { fireEvent, render } from '@testing-library/react-native'
 const mockOpenExternalUrl = jest.fn()
 
 jest.mock('@/utils/externalLinks', () => ({
+  // #3511: карточка нормализует адрес через настоящий `normalizeExternalUrl`.
+  ...jest.requireActual('@/utils/externalLinks'),
   openExternalUrl: (...args: unknown[]) => mockOpenExternalUrl(...args),
 }))
 

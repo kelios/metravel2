@@ -86,6 +86,8 @@ const renderAboutCard = async () =>
       onOpenUrl={jest.fn()}
       onOpenPrivacy={jest.fn()}
       onOpenCookies={jest.fn()}
+      privacyHref="/privacy"
+      cookiesHref="/cookies"
       socialLinks={{ facebook: 'f', instagram: 'i', tiktok: 't', youtube: 'y' }}
     />,
   )

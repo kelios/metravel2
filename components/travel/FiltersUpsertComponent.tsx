@@ -19,7 +19,8 @@ import { TravelFormData, TravelFilters, Travel } from '@/types/types';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme'; // ✅ РЕДИЗАЙН: Темная тема
 import { useResponsive } from '@/hooks/useResponsive';
-import { openExternalUrlInNewTab } from '@/utils/externalLinks';
+import { normalizeHttpOrInternalUrl, openExternalUrlInNewTab } from '@/utils/externalLinks';
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import { normalizeUpsertFilterDictionaries } from '@/api/filterDictionaries';
 import { parseTravelStatusDateParts, useTravelStatus, setTravelStatus } from '@/stores/travelStatusStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -139,6 +140,14 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
         });
     }, [form?.slug]);
 
+    // #3511: «Предпросмотр» ведёт на страницу маршрута — на web это настоящая
+    // `<a href target=_blank>` на тот же канонический адрес metravel.by, что открывал
+    // openExternalUrlInNewTab; на native — прежний openPreview (экран приложения).
+    const previewHref = useMemo(() => {
+        const path = buildTravelPath(form?.slug, { encode: false });
+        return path ? normalizeHttpOrInternalUrl(path) : '';
+    }, [form?.slug]);
+
     // Memoized handlers for MultiSelectFields
     const handleCountriesChange = useCallback((v: any) => handleFieldChange('countries', v), [handleFieldChange]);
     const handleCategoriesChange = useCallback((v: any) => handleFieldChange('categories', v), [handleFieldChange]);
@@ -225,11 +234,17 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
                     {i18nT('travel:components.travel.FiltersUpsertComponent.sohranit_cffd4fdc')}</Button>
             )}
 
-            {showPreviewButton && form.slug ? (
+            {showPreviewButton && form.slug && previewHref ? (
                 <Button
                     mode="outlined"
                     icon={({ size, color }) => <Feather name="external-link" size={size} color={color} />}
-                    onPress={openPreview}
+                    // Шим paper на web отдаёт `...rest` в Pressable (RNW рисует `<a href>`),
+                    // на native помощник возвращает только onPress; типы шима href не знают.
+                    {...(webLinkPressProps({
+                        href: previewHref,
+                        external: true,
+                        openNative: () => openPreview(),
+                    }) as object)}
                     style={styles.floatingIconButton}
                     accessibilityRole="link"
                     accessibilityLabel={i18nT('travel:components.travel.FiltersUpsertComponent.otkryt_predprosmotr_marshruta_414a7689')}

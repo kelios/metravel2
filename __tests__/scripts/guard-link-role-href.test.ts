@@ -30,12 +30,14 @@ describe('guard-link-role-href', () => {
     expect(lines('<Pressable {...linkStyle} accessibilityRole="link" />')).toEqual([1])
   })
 
-  it('считает вызов UnifiedTravelCard без webHref долгом вызывающего', () => {
+  it('считает вызов UnifiedTravelCard и TabTravelCard без webHref долгом вызывающего', () => {
     expect(lines('<UnifiedTravelCard title={t} onPress={go} />')).toEqual([1])
     expect(lines('<UnifiedTravelCard\n  webNavigationOwner={isWeb ? "external" : undefined}\n/>')).toEqual([1])
     expect(lines('<UnifiedTravelCard title={t} onPress={go} webHref={href} />')).toEqual([])
     expect(lines('<UnifiedTravelCard title={t} webNavigationOwner="external" />')).toEqual([])
     expect(lines('<UnifiedTravelCard title={t} {...cardProps} />')).toEqual([])
+    expect(lines('<TabTravelCard item={item} onPress={go} />')).toEqual([1])
+    expect(lines('<TabTravelCard item={item} onPress={go} webHref={item.url || undefined} />')).toEqual([])
   })
 
   it('не трогает другие роли и упоминания слова link', () => {
@@ -43,7 +45,7 @@ describe('guard-link-role-href', () => {
     expect(lines("const kind = 'link'\n// role=\"link\" в комментарии")).toEqual([])
   })
 
-  it('реальное дерево проходит с baseline', () => {
+  it('реальное дерево проходит без исключений (#3511)', () => {
     const result = runNodeCli([path.join(__dirname, '../../scripts/guard-link-role-href.js')])
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('guard-link-role-href: OK')

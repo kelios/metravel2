@@ -57,6 +57,7 @@ jest.mock('@/api/userSafety', () => ({
 }))
 
 jest.mock('@/utils/externalLinks', () => ({
+  ...jest.requireActual('@/utils/externalLinks'),
   openExternalUrl: (...args: unknown[]) => mockOpenExternalUrl(...args),
 }))
 
@@ -144,16 +145,30 @@ describe('TravelAuthorQuickLink', () => {
     const { Platform } = require('react-native')
     const originalOS = Platform.OS
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    // #3511: `webLinkPressProps` фиксирует платформу при загрузке модуля — web-вариант
+    // помощника берём из свежего реестра, уже с Platform.OS=web.
+    let webHelper!: typeof import('@/components/ui/webLinkPressProps')
+    jest.isolateModules(() => {
+      Object.defineProperty(require('react-native').Platform, 'OS', { configurable: true, value: 'web' })
+      webHelper = jest.requireActual('@/components/ui/webLinkPressProps')
+    })
+    const helperSpy = jest
+      .spyOn(require('@/components/ui/webLinkPressProps'), 'webLinkPressProps')
+      .mockImplementation(webHelper.webLinkPressProps as any)
     try {
       const travel: any = { id: 1, slug: 'demo', name: 'Demo', userName: 'Мария', userIds: '42', authorProfileLinkable: linkable }
       const { getByLabelText } = await render(<TravelAuthorQuickLink travel={travel} />)
       const profile = getByLabelText('Открыть профиль автора Мария')
       expect(profile.props.href).toBe(href)
       expect(profile.props.accessibilityRole ?? profile.props.role).toBe(role)
-      // Переход внутри приложения остаётся и без `href`.
-      await fireEvent.press(profile)
+      // Переход внутри приложения остаётся и без `href`; обычный клик по ссылке
+      // помощник перехватывает (preventDefault) и ведёт роутером.
+      const preventDefault = jest.fn()
+      await fireEvent.press(profile, { preventDefault })
       expect(mockPush).toHaveBeenCalledWith('/user/42')
+      if (href) expect(preventDefault).toHaveBeenCalled()
     } finally {
+      helperSpy.mockRestore()
       Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS })
     }
   })

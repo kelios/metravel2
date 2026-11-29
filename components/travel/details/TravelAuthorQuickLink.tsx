@@ -15,10 +15,10 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { globalFocusStyles } from '@/styles/globalFocus'
 import { makeContentRef } from '@/types/contentSafety'
 import type { Travel } from '@/types/types'
-import { openExternalUrl } from '@/utils/externalLinks'
+import { normalizeExternalUrl, openExternalUrl } from '@/utils/externalLinks'
 import { routes } from '@/utils/routes'
 import { resolveTravelAuthorId, travelAuthorProfilePath } from '@/utils/travelAuthorProfile'
-import { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { translate as i18nT } from '@/i18n'
 
 const AVATAR_SIZE = 44
@@ -72,12 +72,17 @@ function resolveAuthorSocials(profile: AuthorSocialProfile | null | undefined): 
     },
   ]
 
+  // #3511: соцсеть — `<a href target=_blank>` на web; адрес, который не проходит
+  // normalizeExternalUrl, не открылся бы и раньше — такую кнопку не рисуем.
   return items
-    .map((item) => ({
-      ...item,
-      icon: SOCIAL_ICON_BY_KEY[item.key],
-      url: String(item.url ?? '').trim(),
-    }))
+    .map((item) => {
+      const raw = String(item.url ?? '').trim()
+      return {
+        ...item,
+        icon: SOCIAL_ICON_BY_KEY[item.key],
+        url: raw ? normalizeExternalUrl(raw) : '',
+      }
+    })
     .filter((item) => item.url)
 }
 
@@ -121,16 +126,13 @@ function TravelAuthorQuickLink({ travel }: TravelAuthorQuickLinkProps) {
   // #3237: на web имя автора — настоящая ссылка `<a href="/user/<id>">`; обычный
   // клик остаётся переходом внутри приложения, клик с модификатором — браузеру.
   // #3326: `href` — общий адрес профиля статьи; профиля без имени (404) нет — нет и ссылки.
+  // #3511: `href` и SPA-клик — через webLinkPressProps (guard видит адрес у роли link).
   const profileHref = canOpenAuthor ? travelAuthorProfilePath(travel) : null
-  const openProfile = useCallback((event?: unknown) => {
+  const isWebProfileLink = Platform.OS === 'web' && !!profileHref
+  const openProfile = useCallback(() => {
     if (!authorUserId) return
-    if (Platform.OS === 'web' && profileHref && event) {
-      const linkEvent = event as LinkPressEvent
-      if (!shouldHandleLinkClick(linkEvent)) return
-      linkEvent.preventDefault?.()
-    }
     router.push(routes.user(authorUserId))
-  }, [authorUserId, profileHref, router])
+  }, [authorUserId, router])
 
   const openAuthorTravels = useCallback(() => {
     if (!authorUserId) return
@@ -141,10 +143,6 @@ function TravelAuthorQuickLink({ travel }: TravelAuthorQuickLinkProps) {
     if (!authorUserId) return
     router.push(routes.messages(authorUserId))
   }, [authorUserId, router])
-
-  const openSocialLink = useCallback((url: string) => {
-    void openExternalUrl(url)
-  }, [])
 
   const messageTitle = i18nT(
     'travel:components.travel.compactSideBar.parts.AuthorBlock.napisat_avtoru_value1_191ed8f0',
@@ -179,10 +177,11 @@ function TravelAuthorQuickLink({ travel }: TravelAuthorQuickLinkProps) {
       style={styles.container}
     >
       <Pressable
-        {...(Platform.OS === 'web' && profileHref ? ({ href: profileHref } as object) : null)}
-        onPress={openProfile}
+        {...(isWebProfileLink && profileHref
+          ? webLinkPressProps({ href: profileHref, navigate: openProfile })
+          : { onPress: openProfile })}
         disabled={!canOpenAuthor}
-        accessibilityRole={canOpenAuthor ? (Platform.OS === 'web' && profileHref ? 'link' : 'button') : undefined}
+        accessibilityRole={canOpenAuthor ? (isWebProfileLink ? 'link' : 'button') : undefined}
         accessibilityLabel={
           canOpenAuthor
             ? i18nT(
@@ -287,7 +286,11 @@ function TravelAuthorQuickLink({ travel }: TravelAuthorQuickLinkProps) {
                 return (
                   <Pressable
                     key={social.key}
-                    onPress={() => openSocialLink(social.url)}
+                    {...webLinkPressProps({
+                      href: social.url,
+                      external: true,
+                      openNative: (url) => void openExternalUrl(url),
+                    })}
                     accessibilityRole="link"
                     accessibilityLabel={socialTitle}
                     hitSlop={6}

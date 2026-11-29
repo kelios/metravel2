@@ -13,19 +13,23 @@ import { useTrackedImpression } from '@/hooks/useTrackedImpression'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { trackPlaceContribution } from '@/utils/placeContributionAnalytics'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { buildPlaceRequestCreateHref, type PlaceContributionSource } from '@/utils/placeRequestCreateIntent'
 
 export default function PlaceRequestCard({
   request,
   regionLabel,
   source,
-  onReadMore,
+  readMoreHref,
 }: {
   request: PlaceRequest
   regionLabel: string
   source: PlaceContributionSource
-  /** In a collection the history is clamped and opens the place's own view. */
-  onReadMore?: () => void
+  /**
+   * In a collection the history is clamped and «Читать далее» opens the place's
+   * own view at this address (#3511: a real `<a href>` on web).
+   */
+  readMoreHref?: string
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -38,7 +42,7 @@ export default function PlaceRequestCard({
   })
   const mediaHeight = source === 'map'
     ? 220
-    : onReadMore
+    : readMoreHref
       ? (isMobile ? 240 : 280)
       : (isMobile ? 300 : 420)
 
@@ -54,6 +58,12 @@ export default function PlaceRequestCard({
       params: { place_request_id: id },
     })
   }
+
+  // #3511: credits are external links; a malformed URL yields no props → the link is not rendered.
+  const openCredit = (url: string) => { void openExternalUrl(url) }
+  const sourceLinkProps = preview ? webLinkPressProps({ href: preview.sourceUrl, external: true, openNative: openCredit }) : {}
+  const licenseLinkProps = preview ? webLinkPressProps({ href: preview.licenseUrl, external: true, openNative: openCredit }) : {}
+  const hasLink = (props: { href?: string; onPress?: unknown }) => Boolean(props.href || props.onPress)
 
   const statusLabel = isOpen
     ? t('places:contributions.statusOpen')
@@ -106,12 +116,12 @@ export default function PlaceRequestCard({
           {description ? (
             <View style={styles.section}>
               <Caption>{t('places:contributions.aboutPlace')}</Caption>
-              <Body numberOfLines={onReadMore ? DESCRIPTION_PREVIEW_LINES : undefined}>{description}</Body>
-              {onReadMore ? (
+              <Body numberOfLines={readMoreHref ? DESCRIPTION_PREVIEW_LINES : undefined}>{description}</Body>
+              {readMoreHref ? (
                 <Pressable
+                  {...webLinkPressProps({ href: readMoreHref, navigate: () => router.push(readMoreHref as Href) })}
                   accessibilityRole="link"
                   accessibilityLabel={`${t('places:contributions.readMore')}: ${name}`}
-                  onPress={onReadMore}
                   style={styles.creditLink}
                   testID={`place-request-read-more-${request.id}`}
                 >
@@ -124,12 +134,16 @@ export default function PlaceRequestCard({
             <View style={styles.credit}>
               <Caption numberOfLines={2}>{preview.credit}</Caption>
               <View style={styles.creditLinks}>
-                <Pressable accessibilityRole="link" onPress={() => { void openExternalUrl(preview.sourceUrl) }} style={styles.creditLink}>
-                  <Body variant="small" color={colors.primaryText}>{t('places:contributions.source')}</Body>
-                </Pressable>
-                <Pressable accessibilityRole="link" onPress={() => { void openExternalUrl(preview.licenseUrl) }} style={styles.creditLink}>
-                  <Body variant="small" color={colors.primaryText}>{t('places:contributions.license')}</Body>
-                </Pressable>
+                {hasLink(sourceLinkProps) ? (
+                  <Pressable {...sourceLinkProps} accessibilityRole="link" style={styles.creditLink}>
+                    <Body variant="small" color={colors.primaryText}>{t('places:contributions.source')}</Body>
+                  </Pressable>
+                ) : null}
+                {hasLink(licenseLinkProps) ? (
+                  <Pressable {...licenseLinkProps} accessibilityRole="link" style={styles.creditLink}>
+                    <Body variant="small" color={colors.primaryText}>{t('places:contributions.license')}</Body>
+                  </Pressable>
+                ) : null}
               </View>
             </View>
           ) : null}

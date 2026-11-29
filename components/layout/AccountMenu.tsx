@@ -40,6 +40,7 @@ import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 const IS_WEB = Platform.OS === 'web'
+const EXTERNAL_HREF_ATTRS = { target: '_blank', rel: 'noopener' }
 
 type AccountMenuProps = {
   initialOpenKey?: number
@@ -182,8 +183,10 @@ function MenuLink({
   const navigate =
     item.onPress ?? (item.path ? () => onNavigate(item.path!, item.external) : undefined)
   const anchored = Platform.OS === 'web' && href !== undefined
+  // `allowBlankTarget`: у внешнего пункта `<a target=_blank>` обычный клик тоже остаётся
+  // переходом меню — иначе браузер открыл бы вкладку сам, а меню осталось бы открытым.
   const onLinkPress = (event: LinkPressEvent) => {
-    if (!shouldHandleLinkClick(event)) return
+    if (!shouldHandleLinkClick(event, true)) return
     event.preventDefault()
     navigate?.()
   }
@@ -217,9 +220,14 @@ function MenuLink({
       </LinkPressable>
     )
   }
+  // #3511: на web сюда доходит пункт с адресом без `href` выше (внешний) — тоже `<a href>`;
+  // без адреса это действие, а не ссылка. На native — только переход меню.
+  const linkProps = IS_WEB && item.path
+    ? { href: item.path, hrefAttrs: item.external ? EXTERNAL_HREF_ATTRS : undefined, onPress: onLinkPress }
+    : { onPress: navigate }
   return (
     <Pressable
-      onPress={navigate}
+      {...linkProps}
       accessibilityRole={item.path ? 'link' : 'button'}
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [styles.menuItem, wrapperStyles.menuLink, pressed && wrapperStyles.menuLinkPressed]}
@@ -469,6 +477,7 @@ function AccountMenu({ initialOpenKey = 0 }: AccountMenuProps) {
                 styles={menuStyles}
                 defaultIconColor={defaultIconColor}
                 onNavigate={navigate}
+                href={profileItem.path ? String(localizeHref(profileItem.path as Href)) : undefined}
               />
             ) : null}
 
