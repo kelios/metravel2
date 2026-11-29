@@ -29,6 +29,8 @@ import AdventPostcard from './AdventPostcard'
 import AdventSparkles from './AdventSparkles'
 import AdventWindowCrop from './AdventWindowCrop'
 import AdventRegionSwitch from './AdventRegionSwitch'
+import AdventNextDoorTeaser from './AdventNextDoorTeaser'
+import AdventReminderButton from './AdventReminderButton'
 import AdventGameTask from './tasks/AdventGameTask'
 import { useAdventPaper } from './useAdventPaper'
 
@@ -42,6 +44,12 @@ type Props = {
   /** Дверцы, задания которых засчитал сервер по действию на сайте (#2867). */
   creditedDays?: ReadonlySet<number>
   campaignYear: number
+  /** Следующая закрытая дверца и сегодня — для тизера «Завтра» в листе дверцы дня (#3517). */
+  nextDoor?: AdventDoorView | null
+  todayIso?: string | null
+  /** Все дверцы и время кампании — для напоминания в календаре. */
+  doors?: readonly AdventDoorView[]
+  now?: Date
   onClose: () => void
   onCompleteTask: (day: number) => void
 }
@@ -51,9 +59,9 @@ const HEADER_ASPECT = 16 / 9
 /**
  * Лист дверцы как подарок (#3482): шапка — та же комната с фасада, тёплая
  * «бумага» с подарком, «маленькое задание на сегодня» и бирка награды.
- * Гостю вместо задания — вход с возвратом к этому окну (#2861).
+ * Гостю — задания без аккаунта (#3519), остальное — вход с возвратом к этому окну (#2861).
  */
-function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays, campaignYear, onClose, onCompleteTask }: Props) {
+function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays, campaignYear, nextDoor = null, todayIso = null, doors, now, onClose, onCompleteTask }: Props) {
   // Вариант «Беларусь / Польша» (#3486): подарок и задание выбранного региона, остальное общее.
   const [region, setRegion] = useAdventRegion()
   const door = useMemo(() => (rawDoor ? resolveAdventDoor(rawDoor, region) : null), [rawDoor, region])
@@ -99,10 +107,10 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
 
   const handleDone = useCallback(() => {
     if (!door) return
-    if (!preview) sendAnalyticsEvent('Advent_TaskDone', { day: door.day, type: door.task.type })
+    if (!preview) sendAnalyticsEvent('Advent_TaskDone', { day: door.day, type: door.task.type, guest: !isAuthenticated })
     setSolvedKey(taskKey)
     onCompleteTask(door.day)
-  }, [door, taskKey, onCompleteTask, preview])
+  }, [door, taskKey, onCompleteTask, preview, isAuthenticated])
 
   const handleLogin = useCallback(() => {
     if (!door) return
@@ -121,20 +129,50 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
   const solvedHere = taskKey !== null && solvedKey === taskKey
   const done = door?.state === 'done'
 
+  // Гость играет до входа (#3519): игры (кроме вишлиста — он пишет в списки аккаунта),
+  // загадки и карта. Решение ложится в гостевой прогресс этого устройства, и при входе
+  // `adoptGuest` вливает его в аккаунт — синхронизация отправит зачёт как обычно.
+  // Действия на сайте и отметки «Готово» без аккаунта бессмысленны — там сразу вход.
+  // Задание с серверным зачётом (#2940) сервер принимает только по действию, не по отметке.
+  const guestPlayable = !!door && !door.task.serverCredited && ((!!game && game.kind !== 'wishlist') ||
+    (door.task.type === 'riddle' && !!door.task.riddle) || (door.task.type === 'geo' && !!door.task.geo))
+
+  // Гостю зачёта нет (#3519): ни «+XP», ни «засчитана» — только «ждёт входа» ниже.
+  const taskXp = isAuthenticated ? door?.reward.xp : undefined
+
+  const renderGuestBlock = (solved: boolean) => (
+    <View style={styles.guest} testID={solved ? 'advent-guest-solved' : 'advent-guest-block'}>
+      <Text style={styles.guestTitle}>
+        {solved && door
+          ? i18nT('adventStatic:sheet.guest.solvedTitle', { value1: doorName(door) })
+          : i18nT('adventStatic:sheet.guest.title')}
+      </Text>
+      <Text style={styles.body}>{i18nT(solved ? 'adventStatic:sheet.guest.solvedText' : 'adventStatic:sheet.guest.text')}</Text>
+      <View style={styles.buttonRow}>
+        <Button label={i18nT('adventStatic:sheet.guest.login')} onPress={handleLogin} style={styles.pairButton} labelNumberOfLines={2} testID="advent-guest-login" />
+        <Button label={i18nT('adventStatic:sheet.guest.register')} variant="outline" onPress={handleRegister} style={styles.pairButton} labelNumberOfLines={2} testID="advent-guest-register" />
+      </View>
+    </View>
+  )
+
   const renderTask = () => {
     if (!door) return null
     if (!isAuthenticated) {
+      if (!guestPlayable) return renderGuestBlock(false)
+      // Решённая раньше дверца: без строки «Задание выполнено — подарок ваш», зачёта ещё нет.
+      if (done && !solvedHere) return renderGuestBlock(true)
       return (
-        <View style={styles.guest} testID="advent-guest-block">
-          <Text style={styles.guestTitle}>{i18nT('adventStatic:sheet.guest.title')}</Text>
-          <Text style={styles.body}>{i18nT('adventStatic:sheet.guest.text')}</Text>
-          <View style={styles.buttonRow}>
-            <Button label={i18nT('adventStatic:sheet.guest.login')} onPress={handleLogin} style={styles.rowButton} labelNumberOfLines={2} testID="advent-guest-login" />
-            <Button label={i18nT('adventStatic:sheet.guest.register')} variant="outline" onPress={handleRegister} style={styles.rowButton} labelNumberOfLines={2} testID="advent-guest-register" />
-          </View>
-        </View>
+        <>
+          {renderPlayableTask()}
+          {solvedHere ? renderGuestBlock(true) : null}
+        </>
       )
     }
+    return renderPlayableTask()
+  }
+
+  const renderPlayableTask = () => {
+    if (!door) return null
     // Решённая здесь загадка или карта не размонтируется: ответ и праздник остаются на месте.
     // Вишлист остаётся и после зачёта: «Был здесь» и «Хочу поехать» ставятся в этом окне.
     const keepInteractive = solvedHere && (!!game || door.task.type === 'riddle' || door.task.type === 'geo')
@@ -148,14 +186,14 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
               <Text style={styles.done}>{i18nT('adventStatic:sheet.taskCredited', { value1: doneDate })}</Text>
             </View>
           ) : null}
-          <AdventGameTask game={game} xp={door.reward.xp} onComplete={handleDone} onOpenLink={openInternalOrExternal} day={door.day} share={gameShare} />
+          <AdventGameTask game={game} xp={taskXp} guest={!isAuthenticated} onComplete={handleDone} onOpenLink={openInternalOrExternal} day={door.day} share={gameShare} />
         </View>
       )
     }
     if (done && door.doneAt && !keepInteractive) {
       const doneDate = formatDate(isoDateToLocalMidnight(door.doneAt), { day: 'numeric', month: 'long' })
       if (solvedHere) {
-        return <AdventCelebration testID="advent-task-done" text={i18nT('adventStatic:sheet.taskDone', { value1: doneDate })} xp={door.reward.xp} />
+        return <AdventCelebration testID="advent-task-done" text={i18nT('adventStatic:sheet.taskDone', { value1: doneDate })} xp={taskXp} />
       }
       // Задание с серверным зачётом (#2940) отмечает только сервер — это всегда автозачёт.
       if (door.task.serverCredited || creditedDays?.has(door.day)) {
@@ -175,13 +213,13 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
     }
     // Игра (#3487) рисуется вместо задания по `type` — тот лишь запасной путь старых сборок.
     if (game) {
-      return <AdventGameTask game={game} xp={door.reward.xp} onComplete={handleDone} onOpenLink={openInternalOrExternal} day={door.day} share={gameShare} />
+      return <AdventGameTask game={game} xp={taskXp} guest={!isAuthenticated} onComplete={handleDone} onOpenLink={openInternalOrExternal} day={door.day} share={gameShare} />
     }
     switch (door.task.type) {
       case 'riddle':
-        return door.task.riddle ? <AdventRiddleTask questions={door.task.riddle.questions} xp={door.reward.xp} onComplete={handleDone} /> : null
+        return door.task.riddle ? <AdventRiddleTask questions={door.task.riddle.questions} xp={taskXp} onComplete={handleDone} /> : null
       case 'geo':
-        return door.task.geo ? <AdventGeoTask target={door.task.geo} xp={door.reward.xp} onComplete={handleDone} /> : null
+        return door.task.geo ? <AdventGeoTask target={door.task.geo} xp={taskXp} onComplete={handleDone} /> : null
       case 'route':
         if (door.task.serverCredited) {
           // Ручной отметки нет: сервер засчитает само действие на сайте (#2940).
@@ -271,9 +309,13 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
             <View key={taskKey ?? undefined} style={styles.task} testID="advent-task-section">
               <View style={styles.taskTitleRow}>
                 <Feather name="star" size={16} color={paper.gold} />
-                <Text style={styles.taskTitle}>{i18nT('adventStatic:sheet.task')}</Text>
+                {/* «На сегодня» — только у дверцы дня; у прошлой дверцы день прошёл (#3520). */}
+                <Text style={styles.taskTitle}>
+                  {todayIso && door.date < todayIso ? i18nT('adventStatic:sheet.taskPast') : i18nT('adventStatic:sheet.task')}
+                </Text>
               </View>
-              {isOpenGift ? null : <Text style={styles.body}>{door.task.text}</Text>}
+              {/* Вишлист объясняет себя сам (lead и счётчик «N из M»): текст задания вошедшему не дублируем (#3520). */}
+              {isOpenGift || (game?.kind === 'wishlist' && isAuthenticated) ? null : <Text style={styles.body}>{door.task.text}</Text>}
               {renderTask()}
             </View>
           )}
@@ -286,10 +328,18 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
               <Text style={styles.rewardXp}>{i18nT('adventStatic:sheet.rewardXp', { value1: formatInteger(door.reward.xp) })}</Text>
               {door.reward.label ? <Text style={styles.rewardLabel}>{door.reward.label}</Text> : null}
             </View>
-            <Text style={[styles.rewardState, done && styles.rewardStateDone]} testID="advent-reward-state">
-              {i18nT(done ? 'adventStatic:sheet.rewardReceived' : 'adventStatic:sheet.rewardWaiting')}
+            {/* Гостю награда не начислена, даже если задание решено на устройстве (#3519). */}
+            <Text style={[styles.rewardState, done && isAuthenticated && styles.rewardStateDone]} testID="advent-reward-state">
+              {i18nT(done && isAuthenticated ? 'adventStatic:sheet.rewardReceived' : 'adventStatic:sheet.rewardWaiting')}
             </Text>
           </View>
+
+          {/* Только в листе дверцы дня: на прошлых и в превью «завтра» ничего не значит. */}
+          {!preview && nextDoor && todayIso && door.date === todayIso ? (
+            <AdventNextDoorTeaser nextDoor={nextDoor} todayIso={todayIso} paper={paper}>
+              {doors && now ? <AdventReminderButton doors={doors} todayIso={todayIso} now={now} year={campaignYear} placement="next" /> : null}
+            </AdventNextDoorTeaser>
+          ) : null}
         </View>
       ) : null}
     </BottomSheet>
@@ -347,6 +397,9 @@ const createStyles = (colors: ThemedColors, paper: AdventPaperPalette) =>
     // Кнопка по ширине подписи, но не шире бумаги: длинная подпись переносится,
     // а не выталкивает лист вбок (приёмка #3482, 320–390 px).
     rowButton: { maxWidth: '100%' },
+    // Пара кнопок одной ширины (#3520): общий базис и рост — в одну строку поровну, на узком
+    // экране каждая на всю ширину. Подпись переносится внутри кнопки.
+    pairButton: { flexGrow: 1, flexBasis: 140, maxWidth: '100%' },
     giftLink: { alignSelf: 'flex-start', maxWidth: '100%' },
     ctaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xs },
     wishlistBlock: { gap: DESIGN_TOKENS.spacing.sm },

@@ -200,10 +200,25 @@ describe('door sheet as a gift (#3482)', () => {
     expect(StyleSheet.flatten(cta.props.style).maxWidth).toBe('100%')
   })
 
+  // Дверца 4 — задание на сайте: гостю сразу вход; загадки и игры гость проходит сам (#3519).
   it('invites a guest warmly to make the gift count', async () => {
-    const view = await renderSheet(doorOf(3), false)
+    const view = await renderSheet(doorOf(4), false)
     expect(view.getByText('Хотите, чтобы этот подарок засчитался?')).toBeTruthy()
     expect(view.getByTestId('advent-guest-login')).toBeTruthy()
+  })
+
+  it('keeps a server-credited task behind sign-in even when it is a riddle (#3519)', async () => {
+    const door = doorOf(10)
+    const view = await renderSheet({ ...door, task: { ...door.task, serverCredited: true } }, false)
+    expect(view.getByTestId('advent-guest-block')).toBeTruthy()
+    expect(view.queryByTestId('advent-riddle-input')).toBeNull()
+  })
+
+  it('does not tell a guest the gift is theirs when reopening a door solved on the device (#3519)', async () => {
+    const view = await renderSheet(doorOf(10, { state: 'done', doneAt: '2026-12-10' }), false)
+    expect(view.getByTestId('advent-guest-solved')).toBeTruthy()
+    expect(view.queryByTestId('advent-task-done')).toBeNull()
+    expect(view.getByTestId('advent-reward-state').props.children).toBe('Ждёт вас')
   })
 })
 

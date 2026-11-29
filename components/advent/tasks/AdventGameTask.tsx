@@ -11,6 +11,8 @@ import AdventWishlistTask from './AdventWishlistTask'
 type Props = {
   game: AdventGame
   xp?: number
+  /** Гость (#3519): итог без «дверца засчитана» — зачёт будет после входа. */
+  guest?: boolean
   onComplete: () => void
   onOpenLink: (link: string) => void
   /** Год кампании, день дверцы и предпросмотр: зерно гадания и шеринг итога. */
@@ -23,16 +25,16 @@ type Props = {
  * `task.game` сюда. Неизвестный вид (новее клиента) — `null`, и лист ведёт
  * задание по `task.type`, как старые сборки.
  */
-function AdventGameTask({ game, xp, onComplete, onOpenLink, day, share }: Props) {
+function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, share }: Props) {
   switch (game.kind) {
     case 'selfcheck':
-      return <AdventSelfcheckTask game={game} xp={xp} onComplete={onComplete} onOpenLink={onOpenLink} share={share} />
+      return <AdventSelfcheckTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} share={share} />
     case 'match':
       return <AdventMatchTask game={game} xp={xp} onComplete={onComplete} />
     case 'pick':
       return <AdventPickTask game={game} xp={xp} onComplete={onComplete} />
     case 'fortune':
-      return <AdventFortuneTask game={game} seed={`${share.year}:${day}`} xp={xp} onComplete={onComplete} share={share} />
+      return <AdventFortuneTask game={game} seed={`${share.year}:${day}`} xp={xp} guest={guest} onComplete={onComplete} share={share} />
     case 'wishlist':
       return <AdventWishlistTask game={game} onOpenLink={onOpenLink} />
     default:

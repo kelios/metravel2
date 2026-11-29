@@ -238,6 +238,10 @@ export default function AdventScreen() {
           isAuthenticated={isAuthenticated}
           creditedDays={preview.active ? undefined : sync.creditedDays}
           campaignYear={campaign.campaign.year}
+          nextDoor={campaign.nextDoor}
+          todayIso={campaign.hydrated ? campaign.today : null}
+          doors={campaign.doors}
+          now={campaign.now}
           onClose={closeSheet}
           onCompleteTask={preview.active ? preview.completeTask : handleCompleteTask}
         />
