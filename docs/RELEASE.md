@@ -333,7 +333,7 @@ API; native runtime QA перенесена на следующую свежую
   накопленное. Обновление поверх 1.0.5 без явного выключения тоже спрашивает;
   явное выключение в 1.0.5 запрос не показывает. Все проверки выше — после «Да».
   Попытки ответов в квестах (`utils/questAnswerTelemetry.ts`) на native идут через тот
-  же гейт (`utils/questAnswerTelemetryConsent.ts`); «Нет» стирает и `quest_attempts_*`.
+  же гейт (`utils/questAnswerTelemetryConsent.native.ts`); «Нет» стирает и `quest_attempts_*`.
   Web — без изменений.
 - В `props` нет почты, токена, свободного текста и координат.
 - Сайт `https://metravel.by` по-прежнему отправляет gtag и Метрику.
