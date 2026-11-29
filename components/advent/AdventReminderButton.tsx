@@ -16,7 +16,7 @@ type Download = (blob: Blob, filename: string) => boolean
 let downloadLoader: Promise<Download> | null = null
 /** Один загрузчик на модуль, как у шеринга (`useAdventCardShare`): сбой загрузки сбрасывается, следующий клик повторяет. */
 const loadDownload = (): Promise<Download> => {
-  downloadLoader ??= import('@/utils/downloadUrlOnWeb')
+  downloadLoader ??= Promise.resolve(import('@/utils/downloadUrlOnWeb'))
     .then((module) => module.downloadBlobOnWeb)
     .catch((error: unknown) => {
       downloadLoader = null
