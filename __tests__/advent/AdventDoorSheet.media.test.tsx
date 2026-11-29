@@ -17,8 +17,7 @@ jest.mock('@/components/ui/ImageCardMedia', () => {
 })
 
 // Дверцы без вариантов «Беларусь / Польша» (#3486): лист показывает их подарок как есть.
-// Дверца 4 — задание на сайте: гостю нужен вход (#3519), гостевой блок на месте.
-const doorWithImage = (image?: string, day = 4): AdventDoorView => {
+const doorWithImage = (image?: string, day = 3): AdventDoorView => {
   const door = getAdventCampaign().doors.find((candidate) => candidate.day === day)!
   return { ...door, state: 'opened', gift: { ...door.gift, image, link: '/travels' } }
 }
@@ -28,7 +27,7 @@ describe('optional gift media in the real door sheet', () => {
   it.each([undefined, '', '   '])('omits the entire media frame for image=%p', async (image) => {
     const screen = await render(sheet(doorWithImage(image)))
     expect(screen.queryByTestId('advent-gift-media')).toBeNull()
-    expect(screen.getByTestId('advent-door-sheet-4')).toBeTruthy()
+    expect(screen.getByTestId('advent-door-sheet-3')).toBeTruthy()
     expect(screen.getByTestId('advent-guest-block')).toBeTruthy()
   })
 
@@ -48,9 +47,9 @@ describe('optional gift media in the real door sheet', () => {
     await screen.rerender(sheet(doorWithImage('https://example.com/two.webp')))
     expect(screen.getByTestId('advent-gift-image').props.src).toBe('https://example.com/two.webp')
     await fireEvent(screen.getByTestId('advent-gift-image'), 'terminalError')
-    await screen.rerender(sheet(doorWithImage('https://example.com/two.webp', 3)))
+    await screen.rerender(sheet(doorWithImage('https://example.com/two.webp', 4)))
     expect(screen.getByTestId('advent-gift-image').props.src).toBe('https://example.com/two.webp')
-    expect(screen.getByTestId('advent-door-sheet-3')).toBeTruthy()
+    expect(screen.getByTestId('advent-door-sheet-4')).toBeTruthy()
     expect(screen.getByTestId('advent-gift-link')).toBeTruthy()
   })
 })

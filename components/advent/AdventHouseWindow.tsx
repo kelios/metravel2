@@ -55,6 +55,7 @@ function AdventHouseWindow({ door, placement, disabled = false, today = false, t
           ) : (
             <>
               <View testID={`advent-window-dim-${door.day}`} style={styles.closedDim} />
+              {look === 'future' ? <View testID={`advent-window-future-${door.day}`} style={styles.futureDim} /> : null}
               <View style={styles.closedGlass} />
               <ImageCardMedia
                 testID={`advent-window-frost-${door.day}`}
@@ -68,8 +69,6 @@ function AdventHouseWindow({ door, placement, disabled = false, today = false, t
                 placeholderColor="#00000000"
                 style={styles.frost}
               />
-              {/* Поверх инея (#3520): под ним белый узор оставался ярким, и будущее окно не темнело. */}
-              {look === 'future' ? <View testID={`advent-window-future-${door.day}`} style={styles.futureDim} /> : null}
             </>
           )}
         </View>
