@@ -144,7 +144,7 @@ describe('questAdapters', () => {
       expect(bullets('и 6')).toBe(false);
     });
 
-    it('current steps 136 and 372 keep their tower-count and free-text answer contracts', () => {
+    it('current steps 136 and 372 keep their plate-word and free-text answer contracts', () => {
       const fortress = require('@/scripts/brest-fortress-quest-data.js') as Array<{
         steps: Array<{ step_id: string; answer_pattern: { type: string; value: string } }>;
       }>;
@@ -153,13 +153,17 @@ describe('questAdapters', () => {
       }>;
       const holmskie = fortress[0].steps.find((step) => step.step_id === 'holmskie')!;
       const shops = soviet[0].steps.find((step) => step.step_id === '5-dohodnye-doma')!;
-      const towers = buildAnswerChecker(holmskie.answer_pattern.type, holmskie.answer_pattern.value);
+      const plateWord = buildAnswerChecker(holmskie.answer_pattern.type, holmskie.answer_pattern.value);
       const shopCheck = buildAnswerChecker(shops.answer_pattern.type, shops.answer_pattern.value);
 
-      expect(holmskie.answer_pattern.type).toBe('exact');
-      expect(towers('2')).toBe(true);
-      expect(towers('1')).toBe(false);
-      expect(towers('3')).toBe(false);
+      // Шаг переписан 29.11 (845c3dd50): слово с доски «1941 июнь 22» у арки, а не счёт башен.
+      expect(holmskie.answer_pattern.type).toBe('exact_any');
+      expect(plateWord('штурмовой')).toBe(true);
+      expect(plateWord('Штурмовой отряд')).toBe(true);
+      expect(plateWord('штурмавы')).toBe(true);
+      expect(plateWord('2')).toBe(false);
+      expect(plateWord('пехотный')).toBe(false);
+      expect(plateWord('')).toBe(false);
       expect(shops.answer_pattern.type).toBe('any_text');
       expect(shopCheck('кафэ і магазіны')).toBe(true);
       expect(shopCheck('магазіны')).toBe(true);
