@@ -89,6 +89,8 @@ type QuestsContentPanelProps = {
     onSetRadius?: (km: number) => void;
     /** Мягкое уведомление над списком (сейчас — просьба об отзыве, #1795). */
     noticeSlot?: React.ReactNode;
+    /** Route block above the grid (city page choice, #3522); hidden while searching. */
+    introSlot?: React.ReactNode;
     /** Copy owned by the route below the grid (city page, #2654); hidden while searching. */
     footerSlot?: React.ReactNode;
     /**
@@ -147,6 +149,7 @@ function QuestsContentPanel({
     onOpenFilterDrawer,
     onToggleViewMode,
     noticeSlot = null,
+    introSlot = null,
     footerSlot = null,
     catalogTotal,
 }: QuestsContentPanelProps) {
@@ -545,6 +548,8 @@ function QuestsContentPanel({
                     </View>
                 )) : (
                     <>
+                        {searchActive ? null : introSlot}
+
                         {seoIntroSlot}
 
                         {listEmptyContent}
@@ -592,6 +597,7 @@ function QuestsContentPanel({
                         <>
                             {mobileTitleBlock}
                             {geoMessageBlock}
+                            {searchActive ? null : introSlot}
                             {seoIntroSlot}
                         </>
                     }

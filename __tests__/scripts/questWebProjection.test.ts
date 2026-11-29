@@ -119,14 +119,79 @@ describe('immutable public quest projection', () => {
     const pages = buildQuestWebProjection(source, catalogs).pages;
     const links = (page: { page: { sections: { items: { path: string | null }[] }[] } }) =>
       page.page.sections.flatMap((part) => part.items).map((entry) => entry.path).filter(Boolean);
-    const city = links(pages.find((page: { canonical_path: string }) => page.canonical_path === '/quests/alpha'));
+    const cityPage = pages.find((page: { canonical_path: string }) => page.canonical_path === '/quests/alpha');
+    const city = links(cityPage);
     expect(city).toContain('/quests/country/belarus');
-    expect(city.filter((path: string) => /^\/quests\/7\//.test(path))).toEqual(['/quests/7/alpha-walk', '/quests/7/fixture-city-walk']);
+    // #3522: the hub opens with the choice by age and length; the city list keeps title order.
+    const cityList = cityPage.page.sections.find((part: { heading: string }) => part.heading.startsWith('Квесты города:'));
+    expect(cityList.items.map((entry: { path: string }) => entry.path)).toEqual(['/quests/7/alpha-walk', '/quests/7/fixture-city-walk']);
     expect(city.filter((path: string) => path.startsWith('/travels/'))).toEqual(['/travels/local-walk']);
     const detail = links(pages.find((page: { kind: string; locale: string; canonical_path: string }) =>
       page.kind === 'detail' && page.locale === 'ru' && page.canonical_path === '/quests/7/fixture-city-walk'));
     expect(detail).toContain('/quests/7/alpha-walk');
     expect(detail.filter((path: string) => path.startsWith('/travels/'))).toEqual(['/travels/local-walk']);
+  });
+
+  // #3522: хаб города открывается выбором квеста по возрасту и длине — в серверном
+  // HTML строки-ответы всех квестов и статья-маршрут, если её slug опубликован.
+  describe('city hub choice by age and length (#3522)', () => {
+    type Section = { heading: string; items: { title: string; path: string | null; facts: string }[] };
+    const cityPage = (source: ReturnType<typeof questPrivateSnapshot>) => buildQuestWebProjection(source, catalogs).pages
+      .find((page: { kind: string }) => page.kind === 'city') as { canonical_path: string; page: { sections: Section[] } };
+    const withSecondQuest = (alias: string) => {
+      const source = questPrivateSnapshot();
+      const base = source.catalog[0], ruBundle = source.bundles.ru['7/fixture-city-walk'];
+      Object.assign(base, { city_alias: alias });
+      source.catalog.push({ ...base, id: 118, quest_id: `${alias}-kids`, title: 'Детский квест', duration_min: 50, points: 6,
+        tags: { kids: true, 'age-8-10': true } } as never);
+      source.source_snapshot.quests.push({ ...source.source_snapshot.quests[0], quest_pk: 118, quest_slug: `${alias}-kids`,
+        locales: { ru: source.source_snapshot.quests[0].locales.ru } } as never);
+      const steps = ruBundle.steps.map((step) => ({ ...step, story: step.story.replace(/[a-z]/g,
+        (letter) => String.fromCharCode(97 + (letter.charCodeAt(0) - 97 + 3) % 26)) }));
+      (source.bundles.ru as Record<string, unknown>)[`7/${alias}-kids`] = { ...ruBundle, quest_id: `${alias}-kids`, title: 'Детский квест', steps };
+      return source;
+    };
+
+    it('a city with one quest opens with one line «age, time» linking the start', () => {
+      const [first] = cityPage(questPrivateSnapshot()).page.sections;
+      expect(first.heading).toBe('Кому подойдёт квест: Город');
+      expect(first.items).toEqual([{ title: 'Квест по городу', path: '/quests/7/fixture-city-walk', text: '',
+        facts: '1 ч 30 мин · 10 точек', lang: null }]);
+    });
+
+    it('several quests: the youngest age first, then the route article of the city when it is published', () => {
+      const source = withSecondQuest('gomel');
+      source.travel_links = [{ id: 658, name: 'Гомель: что посмотреть за один день', slug: 'gomel-chto-posmotret-za-odin-den',
+        cityName: 'Гомель', countryName: 'Беларусь', countryCode: 'by', travelAddress: [] }] as never;
+      const page = cityPage(source);
+      expect(page.canonical_path).toBe('/quests/gomel');
+      const [first] = page.page.sections;
+      expect(first.heading).toBe('Квест по возрасту и времени: Город');
+      expect(first.items.map((entry) => [entry.title, entry.path, entry.facts])).toEqual([
+        ['Детский квест', '/quests/7/gomel-kids', '8-10 лет · 50 мин · 6 точек'],
+        ['Квест по городу', '/quests/7/fixture-city-walk', '1 ч 30 мин · 10 точек'],
+        ['Гомель: что посмотреть за один день', '/travels/gomel-chto-posmotret-za-odin-den', 'Что ещё посмотреть в городе'],
+      ]);
+    });
+
+    it('a renamed route article keeps its link under the current slug of the snapshot', () => {
+      const source = withSecondQuest('gomel');
+      source.travel_links = [{ id: 658, name: 'Гомель за один день', slug: 'gomel-za-odin-den',
+        cityName: 'Гомель', countryName: 'Беларусь', countryCode: 'by', travelAddress: [] }] as never;
+      expect(cityPage(source).page.sections[0].items.at(-1)).toMatchObject({
+        title: 'Гомель за один день', path: '/travels/gomel-za-odin-den' });
+    });
+
+    it('no article link when the city has none or its article is not among the published travels', () => {
+      const unpublished = withSecondQuest('gomel');
+      expect(cityPage(unpublished).page.sections[0].items.map((entry) => entry.path))
+        .toEqual(['/quests/7/gomel-kids', '/quests/7/fixture-city-walk']);
+      const noArticle = withSecondQuest('baranovichi');
+      noArticle.travel_links = [{ id: 147, name: 'Барановичи, Коссово и Ружаны: маршрут на 2 дня',
+        slug: 'baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia', cityName: 'Барановичи', countryName: 'Беларусь',
+        countryCode: 'by', travelAddress: [] }] as never;
+      expect(cityPage(noArticle).page.sections[0].items.every((entry) => entry.path?.startsWith('/quests/'))).toBe(true);
+    });
   });
 
   // #3259: страна — хаб ссылок. В её странице (её рисует сырой HTML) есть

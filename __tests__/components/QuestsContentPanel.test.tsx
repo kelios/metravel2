@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/react-native';
-import { FlatList, Platform } from 'react-native';
+import { FlatList, Platform, View } from 'react-native';
 
 import QuestsContentPanel from '@/screens/tabs/QuestsContentPanel';
 import type { QuestMeta } from '@/utils/questAdapters';
@@ -441,6 +441,17 @@ describe('QuestsContentPanel', () => {
             <QuestsContentPanel {...makeBaseProps()} selectedCityId="__reviewed__" selectedCityName={null} />,
         );
         expect(getByTestId('quests-content-title').props.children).toBe('Квесты с отзывами');
+    });
+
+    it.each(['web', 'android'])('#3522 renders the route intro above the list and hides it while searching on %s', async (platform) => {
+        (Platform as { OS: string }).OS = platform;
+        mockIsMobile = true;
+        const props = { ...makeBaseProps(), isMobile: true, introSlot: <View testID="route-intro" /> };
+        const { queryByTestId, rerender } = await render(<QuestsContentPanel {...props} />);
+        expect(queryByTestId('route-intro')).toBeTruthy();
+
+        await rerender(<QuestsContentPanel {...props} searchQuery="quest" />);
+        expect(queryByTestId('route-intro')).toBeNull();
     });
 
     it('removes only the marked no-JS quest listing and its associated style on web mount', async () => {

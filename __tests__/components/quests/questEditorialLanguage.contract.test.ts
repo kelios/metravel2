@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '../../..')
 const surfaces = [
   ['components/quests/TravelsForQuestSection.tsx', 'heading'],
   ['components/quests/QuestCityLandingSections.tsx', 'overview|practice|paragraph.text|place.title|place.sentences'],
+  ['components/quests/QuestCityPicker.tsx', 'only.title'],
   ['components/quests/QuestForCityCard.tsx', 'quest.title|eyebrow'],
   ['components/quests/QuestFullMap.tsx', 'gp.titles|title'],
   ['components/quests/QuestLandingLayout.tsx', 'link.name|title|lead|children'],

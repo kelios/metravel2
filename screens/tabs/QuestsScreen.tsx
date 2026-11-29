@@ -95,8 +95,11 @@ const QuestReviewPromptBanner = safeLazy(
   'QuestReviewPromptBanner',
 );
 
-/** `/quests/<city>` (#2654): the catalog with the URL's slice, its own SEO and copy below the grid. */
-export type QuestsCatalogRoute = QuestCatalogRouteSelection & { seo: React.ReactNode; footer?: React.ReactNode };
+/**
+ * `/quests/<city>` (#2654): the catalog with the URL's slice, its own SEO and copy below the grid;
+ * `intro` — the route's block above the grid (#3522: choice by age and length).
+ */
+export type QuestsCatalogRoute = QuestCatalogRouteSelection & { seo: React.ReactNode; intro?: React.ReactNode; footer?: React.ReactNode };
 
 type QuestsScreenProps = {
     route?: QuestsCatalogRoute | null;
@@ -786,6 +789,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
                 onShowNearby={requestNearbyQuests}
                 onOpenFilterDrawer={handleOpenFilterDrawer}
                 onToggleViewMode={handleToggleViewMode}
+                introSlot={route?.intro}
                 footerSlot={route?.footer ?? catalogDirectory}
                 catalogTotal={ALL_QUESTS.length}
             />

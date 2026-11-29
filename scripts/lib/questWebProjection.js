@@ -16,6 +16,7 @@ const { selectPopularQuests } = require('../../utils/questPopularity');
 const { buildTravelLinkGraphs } = require('../../utils/travelLinkGraph');
 const { safePublicImageUrl } = require('../../utils/questPublicPage');
 const { hasBikeQuestTag } = require('../../utils/questTags');
+const { buildQuestCityPicker, questCityPickerFacts, questCityPickerTitle } = require('../../utils/questCityPicker');
 
 const ORIGIN = 'https://metravel.by';
 const LOCALES = ['ru', 'be', 'uk', 'pl', 'en'];
@@ -113,11 +114,35 @@ function ruPlural(count, one, few, many) {
   return form === 'one' ? one : form === 'few' ? few : many;
 }
 
+/**
+ * #3522: первый блок хаба — выбор квеста по возрасту и длине, из той же модели,
+ * что экран (`components/quests/QuestCityPicker.tsx`). Без JS переключателей нет:
+ * краулер получает строки-ответы всех квестов и ссылку на статью-маршрут, если
+ * статья с id из реестра есть среди опубликованных статей снимка.
+ */
+function buildCityPickerSection(city, travels, ssg) {
+  const picker = buildQuestCityPicker(city);
+  if (!picker.entries.length) return null;
+  const integer = new Intl.NumberFormat(ssg.languageTag, { maximumFractionDigits: 0 });
+  const fmt = { t: ssg.t, tp: ssg.tp, formatInteger: (value) => integer.format(value) };
+  const items = picker.entries.map((entry) => item(entry.title, `/quests/${entry.cityId}/${entry.questId}`, '',
+    questCityPickerFacts(entry, fmt, { single: picker.single })));
+  // По id, а не по slug реестра: переименованная статья остаётся в HTML под своим текущим адресом.
+  const article = picker.routeArticle && (Array.isArray(travels) ? travels : [])
+    .find((travel) => Number(travel?.id) === picker.routeArticle.id);
+  const articleSlug = String(article?.slug || '').trim(), articleName = String(article?.name || '').trim();
+  if (articleSlug && articleName) items.push(item(articleName, `/travels/${encodeURIComponent(articleSlug)}`, '',
+    ssg.t('quests:app.tabs.quests.city.index.pickerRouteArticleMeta')));
+  return section(questCityPickerTitle(picker, city.cityName, fmt), [], items);
+}
+
 function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
   const name = city.cityName;
   const walk = buildQuestCityWalkModel(city.quests, bundles);
   const path = `/quests/${city.segment}`;
   const sections = [];
+  const picker = buildCityPickerSection(city, travels, ssg);
+  if (picker) sections.push(picker);
   if (walk.places.length) sections.push(section(`Что увидите по дороге: ${name}`, [
     'Точки маршрутов — реальные места города. Ниже — заметки о них из самих квестов: что это за места и чем они интересны. Заданий и ответов здесь нет.',
   ], walk.places.map((place) => item(place.location ? `${place.title} — ${place.location}` : place.title, null,

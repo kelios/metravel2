@@ -1,0 +1,227 @@
+import React, { useMemo, useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import type { Href } from 'expo-router'
+import Feather from '@expo/vector-icons/Feather'
+
+import {
+  QuestLandingCityLinks,
+  QuestLandingSection,
+  useQuestLandingSectionStyles,
+} from '@/components/quests/QuestLandingLayout'
+import Chip from '@/components/ui/Chip'
+import LinkPressable from '@/components/ui/LinkPressable'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
+import { translatePlural } from '@/i18n'
+import { formatInteger } from '@/i18n/format'
+import { useTranslation } from '@/i18n/LocaleProvider'
+import type { QuestMeta } from '@/utils/questAdapters'
+import type { QuestCityLandingGroup } from '@/utils/questCityAlias'
+import {
+  buildQuestCityPicker,
+  filterQuestCityPicker,
+  questCityPickerAgeLabel,
+  questCityPickerFacts,
+  questCityPickerLengthLabel,
+  questCityPickerTitle,
+  type QuestCityPickerFormat,
+  type QuestPickerAgeId,
+  type QuestPickerLengthId,
+} from '@/utils/questCityPicker'
+import { buildQuestPath, buildTravelPath } from '@/utils/routePaths'
+import QuestEditorialText from './QuestEditorialText'
+
+type Props = {
+  city: QuestCityLandingGroup<QuestMeta>
+}
+
+/**
+ * Выбор квеста на первом экране хаба города (#3522): возраст и длина маршрута из
+ * данных каталога. Несколько квестов — переключатели и короткие строки-ответы,
+ * один — строка «возраст, время» с кнопкой старта. Серверный HTML несёт тот же
+ * блок из той же модели (`scripts/lib/questWebProjection.js`).
+ */
+export default function QuestCityPicker({ city }: Props) {
+  const colors = useThemedColors()
+  const { t } = useTranslation()
+  const sectionStyles = useQuestLandingSectionStyles(colors)
+  const styles = useMemo(() => createStyles(colors), [colors])
+  const [selectedAge, setAge] = useState<QuestPickerAgeId | null>(null)
+  const [selectedLength, setLength] = useState<QuestPickerLengthId | null>(null)
+
+  const fmt = useMemo<QuestCityPickerFormat>(() => ({ t, tp: translatePlural, formatInteger }), [t])
+  const picker = useMemo(() => buildQuestCityPicker(city), [city])
+  // Выбор действует, только пока его переключатель на экране: обновлённый каталог
+  // мог убрать вариант, и фильтр без видимого чипа оставил бы строки пустыми без сброса.
+  const age = selectedAge && picker.ageOptions.includes(selectedAge) ? selectedAge : null
+  const length = selectedLength && picker.lengthOptions.includes(selectedLength) ? selectedLength : null
+  const visible = useMemo(() => filterQuestCityPicker(picker.entries, { age, length }), [picker, age, length])
+  const cityName = city.cityName || city.segment
+  const articlePath = picker.routeArticle ? buildTravelPath(picker.routeArticle.slug) : null
+  const [only] = picker.entries
+  const onlyPath = picker.single && only ? buildQuestPath(only.cityId, only.questId) : null
+
+  if (picker.entries.length === 0) return null
+
+  const countByAge = (id: QuestPickerAgeId) => filterQuestCityPicker(picker.entries, { age: id, length }).length
+  const countByLength = (id: QuestPickerLengthId) => filterQuestCityPicker(picker.entries, { age, length: id }).length
+
+  return (
+    <QuestLandingSection
+      styles={sectionStyles}
+      colors={colors}
+      testID="quest-city-picker"
+      icon={picker.single ? 'users' : 'sliders'}
+      title={questCityPickerTitle(picker, cityName, fmt)}
+    >
+      {picker.ageOptions.length > 0 ? (
+        <View style={styles.chipRow} testID="quest-city-picker-age">
+          <Text style={styles.chipRowLabel}>{t('quests:app.tabs.quests.city.index.pickerAgeLabel')}</Text>
+          <Chip
+            label={t('quests:app.tabs.quests.city.index.pickerAgeAll')}
+            selected={age === null}
+            onPress={() => setAge(null)}
+            testID="quest-city-picker-age-all"
+          />
+          {picker.ageOptions.map((id) => (
+            <Chip
+              key={id}
+              label={questCityPickerAgeLabel(id, fmt)}
+              count={countByAge(id)}
+              selected={age === id}
+              onPress={() => setAge(age === id ? null : id)}
+              testID={`quest-city-picker-age-${id}`}
+            />
+          ))}
+        </View>
+      ) : null}
+      {picker.lengthOptions.length > 0 ? (
+        <View style={styles.chipRow} testID="quest-city-picker-length">
+          <Text style={styles.chipRowLabel}>{t('quests:app.tabs.quests.city.index.pickerLengthLabel')}</Text>
+          <Chip
+            label={t('quests:app.tabs.quests.city.index.pickerLengthAll')}
+            selected={length === null}
+            onPress={() => setLength(null)}
+            testID="quest-city-picker-length-all"
+          />
+          {picker.lengthOptions.map((id) => (
+            <Chip
+              key={id}
+              label={questCityPickerLengthLabel(id, fmt)}
+              count={countByLength(id)}
+              selected={length === id}
+              onPress={() => setLength(length === id ? null : id)}
+              testID={`quest-city-picker-length-${id}`}
+            />
+          ))}
+        </View>
+      ) : null}
+
+      {onlyPath && only ? (
+        <View style={styles.single} testID="quest-city-picker-single">
+          <View style={styles.singleText}>
+            <QuestEditorialText style={sectionStyles.linkName}>{only.title}</QuestEditorialText>
+            <Text style={sectionStyles.body}>{questCityPickerFacts(only, fmt, { single: true })}</Text>
+          </View>
+          <LinkPressable
+            href={onlyPath as Href}
+            accessibilityLabel={t('quests:app.tabs.quests.city.index.pickerOpenA11y', {
+              value1: t('quests:app.tabs.quests.city.index.pickerStart'),
+              value2: only.title,
+            })}
+            testID="quest-city-picker-start"
+          >
+            {({ pressed }) => (
+              <View style={[styles.startButton, pressed && styles.startButtonPressed]}>
+                <Text style={styles.startLabel}>{t('quests:app.tabs.quests.city.index.pickerStart')}</Text>
+                <Feather name="arrow-right" size={16} color={colors.textOnPrimary} aria-hidden />
+              </View>
+            )}
+          </LinkPressable>
+        </View>
+      ) : visible.length > 0 ? (
+        <QuestLandingCityLinks
+          styles={sectionStyles}
+          colors={colors}
+          links={visible.flatMap((entry) => {
+            const href = buildQuestPath(entry.cityId, entry.questId)
+            if (!href) return []
+            const facts = questCityPickerFacts(entry, fmt)
+            return [{
+              key: `${entry.cityId}/${entry.questId}`,
+              href: href as Href,
+              a11yLabel: t('quests:app.tabs.quests.city.index.pickerOpenA11y', { value1: entry.title, value2: facts }),
+              name: entry.title,
+              meta: facts,
+            }]
+          })}
+        />
+      ) : (
+        <Text style={sectionStyles.body} testID="quest-city-picker-empty">
+          {t('quests:app.tabs.quests.city.index.pickerEmpty')}
+        </Text>
+      )}
+
+      {articlePath ? (
+        <QuestLandingCityLinks
+          styles={sectionStyles}
+          colors={colors}
+          links={[{
+            key: 'route-article',
+            href: articlePath as Href,
+            a11yLabel: t('quests:app.tabs.quests.city.index.pickerRouteArticle', { value1: cityName }),
+            name: t('quests:app.tabs.quests.city.index.pickerRouteArticle', { value1: cityName }),
+            meta: t('quests:app.tabs.quests.city.index.pickerRouteArticleMeta'),
+          }]}
+        />
+      ) : null}
+    </QuestLandingSection>
+  )
+}
+
+function createStyles(colors: ThemedColors) {
+  return StyleSheet.create({
+    chipRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: DESIGN_TOKENS.spacing.xs,
+    },
+    chipRowLabel: {
+      minWidth: 64,
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textMuted,
+    },
+    single: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: 12,
+    },
+    singleText: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 220,
+      gap: 2,
+    },
+    startButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+      paddingHorizontal: DESIGN_TOKENS.spacing.md,
+      borderRadius: DESIGN_TOKENS.radii.md,
+      backgroundColor: colors.primary,
+    },
+    startButtonPressed: {
+      opacity: 0.85,
+    },
+    startLabel: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textOnPrimary,
+    },
+  })
+}

@@ -46,22 +46,23 @@ const CITY_FOOTER_STYLE = { gap: 16, marginTop: 24 } as const
 // root keeps it a standalone chunk that only quest pages fetch. The fetch starts
 // when this route module evaluates, in parallel with the quest list, instead of
 // after it (data -> chunk was a sequential waterfall on a cold visit).
-let questsScreenModule: ReturnType<typeof loadQuestsScreen> | null = null
-function loadQuestsScreen() {
-  return import('@/screens/tabs/QuestsScreenRoute')
+function preloadedLazy<L extends Parameters<typeof React.lazy>[0]>(load: L) {
+  let pending: ReturnType<L> | null = null
+  const get = () => (pending ??= load() as ReturnType<L>)
+  if (Platform.OS === 'web' && typeof window !== 'undefined') void get()
+  return React.lazy(get) as React.LazyExoticComponent<Awaited<ReturnType<L>>['default']>
 }
-function preloadQuestsScreen() {
-  questsScreenModule ??= loadQuestsScreen()
-  return questsScreenModule
-}
-if (Platform.OS === 'web' && typeof window !== 'undefined') void preloadQuestsScreen()
-const QuestsScreen = React.lazy(preloadQuestsScreen)
+const QuestsScreen = preloadedLazy(() => import('@/screens/tabs/QuestsScreenRoute'))
 // Терминальный экран редкого пути (#2896) не едет в чанке маршрута города: статический
 // импорт поднял `index:quests-city` над бюджетом (ROUTE-BUNDLE-001), а нужен он
 // только на неизвестном адресе — чанк грузится в момент показа.
 const QuestNotFoundScreen = React.lazy(() => import('@/components/quests/QuestNotFoundScreen'))
 // Ошибка загрузки каталога (#2914) — тоже отдельный ленивый чанк.
 const QuestLandingLoadError = React.lazy(() => import('@/components/quests/QuestLandingLoadError'))
+// Выбор по возрасту и длине (#3522) — свой чанк вне маршрута города (ROUTE-BUNDLE-001).
+// Он грузится вместе с каталогом и без своей Suspense-границы: экран города ждёт его
+// под общей заглушкой, и блок над сеткой не вдвигается в уже нарисованную страницу.
+const QuestCityPicker = preloadedLazy(() => import('@/components/quests/QuestCityPicker'))
 
 type Props = {
   /**
@@ -269,9 +270,11 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
     </View>
   ) : null), [cityCoords, cityGroup, nearbyCities, walk, walkSettled])
 
+  const intro = useMemo(() => (cityGroup ? <QuestCityPicker city={cityGroup} /> : null), [cityGroup])
+
   const route = useMemo<QuestsCatalogRoute>(
-    () => ({ selectionId, onLeave: handleLeave, seo, footer }),
-    [footer, handleLeave, selectionId, seo],
+    () => ({ selectionId, onLeave: handleLeave, seo, intro, footer }),
+    [footer, handleLeave, intro, selectionId, seo],
   )
 
   if (notFound) {
