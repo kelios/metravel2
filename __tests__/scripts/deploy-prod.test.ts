@@ -5,8 +5,8 @@
  * the build lock where every worktree of the repository sees it.
  *
  * The wrapper runs for real against a throwaway repository with a bare origin;
- * only `build-prod.sh` and the lock runner are stubs, so fetch, worktree
- * handling, symlinks, logging and cleanup are the shipped code.
+ * The expensive export and remote capability are stubs. Fetch, worktree
+ * handling, locking, symlinks, logging and cleanup use the shipped code.
  */
 import fs from 'fs'
 import path from 'path'
@@ -29,19 +29,6 @@ const GIT_ENV = {
   GIT_COMMITTER_EMAIL: 'deploy-prod@test.local',
 }
 
-// The stub is the source of a separate node process, not a call from this test.
-// `cli-runner-policy.test.ts` greps test sources for the call text, so the stub
-// calls child_process through an alias instead of widening the policy allowlist.
-const LOCK_RUNNER_STUB = [
-  "const { spawnSync: run } = require('child_process')",
-  "const index = process.argv.indexOf('--')",
-  'const result = run(process.argv[index + 1], process.argv.slice(index + 2), {',
-  "  stdio: 'inherit',",
-  "  env: { ...process.env, MT_BUILD_LOCK_OWNED: '1' },",
-  '})',
-  'process.exit(result.status === null ? 1 : result.status)',
-].join('\n')
-
 const BUILD_STUB = [
   '#!/bin/bash',
   'set -euo pipefail',
@@ -57,6 +44,16 @@ const BUILD_STUB = [
   '  echo "quest_runtime_ssr=${EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR:-unset}"',
   '  echo "metro_cache=${METRAVEL_METRO_CACHE_DIR:-unset}"',
   '} > "$STUB_OUT"',
+  'if [[ -n "${STUB_COMPETING_SCRIPT:-}" ]]; then',
+  '  mkdir -p "$METRAVEL_METRO_CACHE_DIR"',
+  '  echo "cache owner" > "$METRAVEL_METRO_CACHE_DIR/marker"',
+  '  echo "worktree owner" > worktree-marker',
+  '  competitor_status=0',
+  '  MT_BUILD_LOCK_OWNED= MT_DEPLOY_WORKTREE_LOCK= STUB_COMPETING_SCRIPT= STUB_OUT="$STUB_OUT.competitor" "$STUB_COMPETING_SCRIPT" || competitor_status=$?',
+  '  echo "competitor status: $competitor_status"',
+  '  [[ "$(cat worktree-marker)" == "worktree owner" ]]',
+  '  [[ "$(cat "$METRAVEL_METRO_CACHE_DIR/marker")" == "cache owner" ]]',
+  'fi',
   'echo "▶ stub stage"',
   'echo "noise line"',
   'echo "🧊 Metro: холодный экспорт (-c)"',
@@ -97,8 +94,14 @@ const CAPABILITY_STUB = [
 
 type Fixture = { root: string; repo: string; worktree: string; stubOut: string }
 
+function runFixtureCli(cwd: string, command: string, args: string[], env: Record<string, string> = {}) {
+  // Git hooks may pass a repository-local index and Git directory.
+  const variables = { PATH: process.env.PATH || '/usr/bin:/bin', ...GIT_ENV, ...env }
+  return runCli('env', ['-i', ...Object.entries(variables).map(([name, value]) => `${name}=${value}`), command, ...args], { cwd })
+}
+
 function git(cwd: string, args: string[]): string {
-  const result = runCli('git', args, { cwd, env: GIT_ENV })
+  const result = runFixtureCli(cwd, 'git', args)
   if (result.status !== 0) {
     throw new Error(`git ${args.join(' ')} failed: ${result.stderr || result.stdout}`)
   }
@@ -122,14 +125,13 @@ function makeFixture(): Fixture {
   fs.mkdirSync(path.join(repo, 'scripts'), { recursive: true })
   fs.copyFileSync(DEPLOY_SCRIPT, path.join(repo, 'scripts/deploy-prod.sh'))
   // assert-deployable-source.js is the shipped live-revision gate (#3207).
-  for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'build-lock.js', 'lib/bundleBudgetReport.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
+  for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'build-lock.js', 'run-with-build-lock.js', 'run-with-deploy-worktree-lock.py', 'lib/bundleBudgetReport.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
     'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js']) {
     const target = path.join(repo, 'scripts', script)
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(path.join(process.cwd(), 'scripts', script), target)
   }
   fs.chmodSync(path.join(repo, 'scripts/deploy-prod.sh'), 0o755)
-  writeFile(path.join(repo, 'scripts/run-with-build-lock.js'), LOCK_RUNNER_STUB)
   writeFile(path.join(repo, 'scripts/web-ssr-publication.sh'), CAPABILITY_STUB)
   writeFile(path.join(repo, 'build-prod.sh'), BUILD_STUB, 0o755)
   writeFile(path.join(repo, '.gitignore'), 'node_modules\n.env\n.env.*\n.codex-temp/\ndist/')
@@ -152,20 +154,11 @@ function makeFixture(): Fixture {
 }
 
 function runDeploy(fixture: Fixture, args: string[], env: Record<string, string> = {}) {
-  return runCli('bash', [path.join(fixture.repo, 'scripts/deploy-prod.sh'), ...args], {
-    cwd: fixture.repo,
-    // runCli inherits process.env: an empty output keeps an operator's exported
-    // value out of the default assertions (empty means unset to the wrapper).
-    env: {
-      ...GIT_ENV,
-      DEPLOY: '0',
-      STUB_OUT: fixture.stubOut,
-      METRAVEL_WEB_OUTPUT: '',
-      EXPO_PUBLIC_WEB_RUNTIME_SSR: '',
-      EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR: '',
-      STUB_CAPABILITY: SSR_CAPABILITY,
-      ...env,
-    },
+  return runFixtureCli(fixture.repo, 'bash', [path.join(fixture.repo, 'scripts/deploy-prod.sh'), ...args], {
+    DEPLOY: '0',
+    STUB_OUT: fixture.stubOut,
+    STUB_CAPABILITY: SSR_CAPABILITY,
+    ...env,
   })
 }
 
@@ -203,6 +196,12 @@ function worktreeCount(fixture: Fixture): number {
   return git(fixture.repo, ['worktree', 'list', '--porcelain'])
     .split('\n')
     .filter((line) => line.startsWith('worktree ')).length
+}
+
+function siblingClone(fixture: Fixture): Fixture {
+  const repo = path.join(fixture.root, 'sibling')
+  git(fixture.root, ['clone', '-q', '-b', 'main', path.join(fixture.root, 'origin.git'), repo])
+  return { ...fixture, repo, stubOut: path.join(fixture.root, 'sibling-out.txt') }
 }
 
 describe('build lock root', () => {
@@ -476,6 +475,78 @@ describe('scripts/deploy-prod.sh', () => {
     } finally {
       removeDir(fixture.root)
     }
+  })
+
+  it('cleans up a registered worktree when its post-checkout hook fails', () => {
+    const fixture = makeFixture()
+    try {
+      const hooks = path.join(fixture.repo, '.git', 'hooks')
+      git(fixture.repo, ['config', 'core.hooksPath', hooks])
+      writeFile(path.join(hooks, 'post-checkout'), '#!/bin/bash\nexit 42', 0o755)
+
+      const result = runDeploy(fixture, [])
+
+      expect(result.status).toBe(42)
+      expect(fs.existsSync(fixture.worktree)).toBe(false)
+      expect(worktreeCount(fixture)).toBe(1)
+      expect(fs.existsSync(fixture.stubOut)).toBe(false)
+    } finally { removeDir(fixture.root) }
+  })
+
+  it('holds the worktree and cache lock across an export from a sibling clone', () => {
+    const fixture = makeFixture()
+    try {
+      const sibling = siblingClone(fixture)
+      const result = runDeploy(fixture, [], {
+        STUB_COMPETING_SCRIPT: path.join(sibling.repo, 'scripts/deploy-prod.sh'),
+      })
+
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('competitor status: 1')
+      expect(result.stdout + result.stderr).toContain(`Deploy workspace is busy (pid=`)
+      expect(result.stdout + result.stderr).toContain(`lock=${fixture.worktree}.lock`)
+      expect(fs.existsSync(`${fixture.stubOut}.competitor`)).toBe(false)
+      expect(fs.existsSync(fixture.worktree)).toBe(false)
+
+      const next = runDeploy(sibling, [])
+      expect(next.status).toBe(0)
+      expect(readStubOut(sibling).cwd).toBe(fixture.worktree)
+      expect(readStubOut(sibling).metro_cache).toBe(readStubOut(fixture).metro_cache)
+    } finally { removeDir(fixture.root) }
+  })
+
+  it("leaves another clone's registered worktree and links intact", () => {
+    const fixture = makeFixture()
+    try {
+      const sibling = siblingClone(fixture)
+      git(fixture.repo, ['worktree', 'add', '--detach', '-q', fixture.worktree, 'HEAD'])
+      const envLink = path.join(fixture.worktree, '.env.prod')
+      fs.symlinkSync(path.join(fixture.repo, '.env.prod'), envLink)
+
+      const result = runDeploy(sibling, [])
+
+      expect(result.status).toBe(1)
+      expect(result.stdout).toContain(`Не могу подтвердить владельца worktree ${fixture.worktree} для ${sibling.repo}`)
+      expect(result.stdout).toContain(`Git: ${fixture.repo}/.git`)
+      expect(fs.readlinkSync(envLink)).toBe(path.join(fixture.repo, '.env.prod'))
+      expect(worktreeCount(fixture)).toBe(2)
+      expect(fs.existsSync(sibling.stubOut)).toBe(false)
+    } finally { removeDir(fixture.root) }
+  })
+
+  it('leaves an unregistered occupied path intact', () => {
+    const fixture = makeFixture()
+    try {
+      const marker = path.join(fixture.worktree, 'unmanaged')
+      writeFile(marker, 'keep')
+
+      const result = runDeploy(fixture, [])
+
+      expect(result.status).toBe(1)
+      expect(result.stdout).toContain('Git: не определён')
+      expect(fs.readFileSync(marker, 'utf8')).toBe('keep\n')
+      expect(fs.existsSync(fixture.stubOut)).toBe(false)
+    } finally { removeDir(fixture.root) }
   })
 
   it('passes the build failure through, shows only the log tail in quiet mode and still cleans up', () => {

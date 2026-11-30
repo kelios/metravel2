@@ -29,19 +29,19 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Основной чекаут, даже если скрипт позвали из worktree: общий `.git` у них один.
 MT="$(cd "$SCRIPT_DIR" && cd "$(git rev-parse --git-common-dir)/.." && pwd -P)"
 
-# Лок сборки держится на весь выкат, от fetch до уборки worktree. Путь лока
-# общий для всех worktree (scripts/build-lock.js), поэтому второй выкат из
-# любой сессии упрётся в него сразу, а вложенный build-prod.sh унаследует
-# MT_BUILD_LOCK_OWNED=1 и брать лок повторно не станет.
+# Этот фиксированный путь входит в контракт калибровки Metro и архива бандла.
+WT="$(dirname "$MT")/worktrees/deploy-prod"
+# Лок чекаута защищает сборки из одного репозитория, включая прямой build-prod.
 if [[ "${MT_BUILD_LOCK_OWNED:-0}" != "1" ]]; then
-  exec node "$MT/scripts/run-with-build-lock.js" -- "$0" "$@"
+  exec node "$MT/scripts/run-with-build-lock.js" -- "$SCRIPT_DIR/deploy-prod.sh" "$@"
+fi
+# У соседних клонов разные локи сборки и общий WT с кэшем (#3539).
+if [[ "${MT_DEPLOY_WORKTREE_LOCK:-}" != "$WT" ]]; then
+  exec python3 "$SCRIPT_DIR/run-with-deploy-worktree-lock.py" "$WT" "$SCRIPT_DIR/deploy-prod.sh" "$@"
 fi
 
 TARGET="${1:-origin/main}"
 DEPLOY="${DEPLOY:-1}"
-# Фиксированный путь: worktree, брошенный прерванным выкатом, находится и
-# снимается следующим, а не копится рядом под новым именем.
-WT="$(dirname "$MT")/worktrees/deploy-prod"
 # Кэш трансформов Metro переживает worktree (#2982): путь проекта у выката
 # всегда один и тот же, ключ кэша покрывает каждый вход трансформа
 # (scripts/lib/metroCacheInputs.js), а build-prod.sh сам чистит каталог при
@@ -56,18 +56,27 @@ QUIET_PATTERN='^(▶|⏱|🎉|❌|⚠️|✅|📊|🔖)|^(🧊|🧹|♨️) +Met
 LOG=''
 STARTED_AT=$SECONDS
 BUILD_STARTED_AT=''
+WORKTREE_CLEANUP=0
 
 remove_worktree() {
-  local link
-  for link in node_modules .env.prod .env.deploy; do
-    if [[ -L "$WT/$link" ]]; then
-      rm -f "$WT/$link"
-    fi
-  done
-  if [[ -e "$WT" ]]; then
-    git -C "$MT" worktree remove --force "$WT" >/dev/null 2>&1 || rm -rf "$WT"
+  local listing registered=0 owner='' common
+  listing="$(git -C "$MT" worktree list --porcelain)" || return 1
+  if grep -Fx -- "worktree $WT" <<<"$listing" >/dev/null; then
+    registered=1
   fi
-  git -C "$MT" worktree prune
+  if [[ -e "$WT" || -L "$WT" ]]; then
+    if [[ ! -L "$WT" && -e "$WT/.git" ]]; then
+      owner="$(git -C "$WT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+    fi
+    common="$(git -C "$MT" rev-parse --absolute-git-dir)" || return 1
+    if [[ "$registered" != "1" || "$owner" != "$common" ]]; then
+      echo "❌ Не могу подтвердить владельца worktree $WT для $MT (Git: ${owner:-не определён}). Каталог оставлен на месте." >&2
+      return 1
+    fi
+  fi
+  if [[ "$registered" == "1" ]]; then
+    git -C "$MT" worktree remove --force "$WT"
+  fi
 }
 
 # Выкат пишет в прод-чекаут бэкенда (staging `dist/`, `static/`), а его
@@ -126,7 +135,9 @@ on_exit() {
       echo '⚠️ Public bundle evidence unavailable; this attempt cannot establish new byte pins'
     fi
   fi
-  remove_worktree || true
+  if [[ "$WORKTREE_CLEANUP" == "1" ]]; then
+    remove_worktree 2>&1 | tee -a "$LOG" || true
+  fi
   # Итог — и в консоль, и последней строкой лога: падение до сборки, после неё
   # или по сигналу (130/143/129) иначе по логам не отличить (#2942). Лог без
   # этой строки значит SIGKILL.
@@ -170,9 +181,14 @@ if [[ "$DEPLOY" == "1" ]]; then
   check_rsync_mkpath 2>&1 | tee -a "$LOG"
 fi
 
-# Лок у нас, значит оставшийся worktree — след прерванного выката.
-remove_worktree
-mkdir -p "$(dirname "$WT")"
+# Остаток предыдущего выката убираем только после проверки Git.
+if [[ -L "$METRAVEL_METRO_CACHE_DIR" || ( -e "$METRAVEL_METRO_CACHE_DIR" && ! -d "$METRAVEL_METRO_CACHE_DIR" ) ]]; then
+  echo "❌ Кэш Metro должен быть обычным каталогом: $METRAVEL_METRO_CACHE_DIR" | tee -a "$LOG"
+  exit 1
+fi
+remove_worktree 2>&1 | tee -a "$LOG"
+# Даже при ошибке post-checkout Git может оставить зарегистрированный worktree.
+WORKTREE_CLEANUP=1
 git -C "$MT" worktree add --detach --quiet "$WT" "$SHA"
 # node_modules общий со всеми worktree репозитория; .env.* в git не лежат, а без
 # них apply_env и адрес прод-хоста не найдутся. Симлинк, а не копия: секреты не
