@@ -188,14 +188,26 @@ const META_SDK_REQUIRED_PODS = Object.freeze([
 // Фреймворки Meta, чьи собственные privacy-манифесты объявляют трекинг. Тот же
 // список — единственное исключение в аудите архива (scripts/ios-artifact-audit-lib.js).
 const META_SDK_FRAMEWORK_PREFIX_PATTERN = /^(?:FBSDK|FBAEMKit)/i;
-// Три флага, которыми конфигурация объявляет отсутствие трекинга. Автоинициализация
-// выключена намеренно: SDK поднимает кнопка входа при монтировании, поэтому вне
-// экрана входа Meta-код не исполняется вовсе.
+// Флаги, которыми конфигурация объявляет отсутствие трекинга. SDK поднимает
+// только нажатие кнопки входа (#3543). FBSDK 18 ключ FacebookAutoInitEnabled уже
+// не читает — он остаётся декларацией, а запуск на старте вырезан патчем
+// адаптера (см. META_SDK_LAUNCH_FORWARD_PATTERN). SKAdNetwork-репортёр Meta
+// включён по умолчанию и сразу после старта SDK запрашивает
+// ios_skadnetwork_conversion_config в Graph API, поэтому выключен явно.
 const META_SDK_NO_TRACKING_FLAGS = Object.freeze([
   'FacebookAutoInitEnabled',
   'FacebookAutoLogAppEventsEnabled',
   'FacebookAdvertiserIDCollectionEnabled',
+  'FacebookSKAdNetworkReportEnabled',
 ]);
+// Expo-адаптер react-native-fbsdk-next форвардит didFinishLaunching в
+// ApplicationDelegate Meta: SDK стартовал на каждом холодном запуске, у гостя и
+// до согласия, и готовил запрос к Graph API (F-03 QA 1.0.6 (15), #3543).
+// Постоянный патч убирает этот вызов и пропускает в SDK только URL fb<AppID>.
+const META_SDK_PACKAGE = 'react-native-fbsdk-next';
+const META_SDK_ADAPTER_SUBSCRIBER = 'ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift';
+const META_SDK_LAUNCH_FORWARD_PATTERN =
+  /ApplicationDelegate\.shared\.application\(\s*application,\s*didFinishLaunchingWithOptions/;
 const META_SDK_QUERY_SCHEMES = Object.freeze([
   'fbapi',
   'fb-messenger-api',
@@ -207,6 +219,99 @@ const PATCH_PACKAGE_COMMAND =
 
 function read(root, relativePath) {
   return fs.readFileSync(path.join(root, relativePath), 'utf8');
+}
+
+// Тела вызовов `callee(...)` по балансу скобок. Для исходника одной кнопки
+// этого достаточно: строк со скобками внутри эффектов там нет.
+function extractCallBodies(source, callee) {
+  const bodies = [];
+  const pattern = new RegExp(`\\b${callee}\\(`, 'g');
+  let match;
+  while ((match = pattern.exec(source)) !== null) {
+    const start = match.index + match[0].length;
+    let depth = 1;
+    let index = start;
+    while (index < source.length && depth > 0) {
+      if (source[index] === '(') depth += 1;
+      else if (source[index] === ')') depth -= 1;
+      index += 1;
+    }
+    bodies.push(source.slice(start, index - 1));
+  }
+  return bodies;
+}
+
+function validateMetaSdkLaunchInit(root, packageJson, facebookNativeButton, fail) {
+  const code = 'IOS_META_SDK_EARLY_INIT';
+  const patchesDir = path.join(root, 'patches');
+  const patchNames = fs.existsSync(patchesDir)
+    ? fs.readdirSync(patchesDir).filter(name => name.startsWith(`${META_SDK_PACKAGE}+`) && name.endsWith('.patch'))
+    : [];
+  if (patchNames.length !== 1) {
+    fail(
+      code,
+      `patches/ must hold exactly one ${META_SDK_PACKAGE} patch that stops the SDK start on launch (found ${patchNames.length})`
+    );
+    return;
+  }
+  const patchName = patchNames[0];
+  const patchVersion = patchName.slice(`${META_SDK_PACKAGE}+`.length, -'.patch'.length);
+  const patchSource = read(root, `patches/${patchName}`);
+  const removed = patchSource.split('\n').filter(line => line.startsWith('-') && !line.startsWith('---'))
+    .map(line => line.slice(1)).join('\n');
+  const added = patchSource.split('\n').filter(line => line.startsWith('+') && !line.startsWith('+++'))
+    .map(line => line.slice(1)).join('\n');
+  if (!patchSource.includes(META_SDK_ADAPTER_SUBSCRIBER) ||
+      !META_SDK_LAUNCH_FORWARD_PATTERN.test(removed) ||
+      META_SDK_LAUNCH_FORWARD_PATTERN.test(added)) {
+    fail(
+      code,
+      `patches/${patchName} must remove the didFinishLaunching forward to the Meta ApplicationDelegate in ${META_SDK_ADAPTER_SUBSCRIBER}`
+    );
+  }
+  if (!/isFacebookCallback/.test(added)) {
+    fail(code, `patches/${patchName} must forward only fb<AppID> callback URLs to the Meta SDK`);
+  }
+  const declaredVersion = String(packageJson.dependencies?.[META_SDK_PACKAGE] || '').replace(/^[~^]/, '');
+  if (declaredVersion !== patchVersion) {
+    fail(
+      code,
+      `package.json pins ${META_SDK_PACKAGE}@${declaredVersion || 'none'} but the launch patch targets ${patchVersion}`
+    );
+  }
+  // Установленный пакет проверяется, когда он есть: поднятая версия или
+  // неприменённый патч возвращают ранний старт при зелёном исходнике патча.
+  const installedRoot = path.join(root, 'node_modules', META_SDK_PACKAGE);
+  if (fs.existsSync(installedRoot)) {
+    const installedVersion = readJson(root, `node_modules/${META_SDK_PACKAGE}/package.json`).version;
+    const subscriberPath = path.join(installedRoot, META_SDK_ADAPTER_SUBSCRIBER);
+    const subscriber = fs.existsSync(subscriberPath) ? fs.readFileSync(subscriberPath, 'utf8') : '';
+    if (installedVersion !== patchVersion ||
+        !subscriber ||
+        META_SDK_LAUNCH_FORWARD_PATTERN.test(subscriber)) {
+      fail(
+        code,
+        `node_modules/${META_SDK_PACKAGE}@${installedVersion} still starts the Meta SDK on launch — reinstall so patches/${patchName} applies`
+      );
+    }
+  }
+  // JS-сторона того же контракта: SDK стартует нажатием, а не монтированием
+  // экрана входа и не загрузкой бандла.
+  if (new RegExp(`^import\\s+(?!type\\b)[^;]*from\\s+'${META_SDK_PACKAGE}'`, 'm').test(facebookNativeButton)) {
+    fail(code, `components/auth/FacebookSignInButton.native.tsx must not import ${META_SDK_PACKAGE} statically`);
+  }
+  if (!/Settings\.initializeSDK\(\)/.test(facebookNativeButton)) {
+    fail(code, 'components/auth/FacebookSignInButton.native.tsx must start the Meta SDK explicitly before login');
+  }
+  const effectStartsSdk = ['useEffect', 'useLayoutEffect'].some(callee =>
+    extractCallBodies(facebookNativeButton, callee).some(body =>
+      /initializeSDK|import\(\s*'react-native-fbsdk-next'\s*\)/.test(body)));
+  if (effectStartsSdk) {
+    fail(
+      code,
+      'components/auth/FacebookSignInButton.native.tsx must start the Meta SDK on press, not from an effect on mount'
+    );
+  }
 }
 
 function readJson(root, relativePath) {
@@ -1009,6 +1114,7 @@ function validateIosRelease(root = process.cwd(), options = {}) {
       'components/auth/FacebookSignInButton.native.tsx must not request the tracking-enabled login mode'
     );
   }
+  validateMetaSdkLaunchInit(root, packageJson, facebookNativeButton, fail);
 
   const plistPairs = [
     ['IOS_DEVELOPMENT_LANGUAGE_PLIST', /<key>CFBundleDevelopmentRegion<\/key>\s*<string>ru<\/string>/],

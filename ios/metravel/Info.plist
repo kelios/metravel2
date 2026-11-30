@@ -64,6 +64,8 @@
     <string>79861dc67bac6c63a25a724748cdf7cc</string>
     <key>FacebookDisplayName</key>
     <string>meTravel.by</string>
+    <key>FacebookSKAdNetworkReportEnabled</key>
+    <false/>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>LSApplicationQueriesSchemes</key>

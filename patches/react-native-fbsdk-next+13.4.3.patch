@@ -1,0 +1,49 @@
+diff --git a/node_modules/react-native-fbsdk-next/ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift b/node_modules/react-native-fbsdk-next/ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift
+index 17f4c2e..d72b1f0 100644
+--- a/node_modules/react-native-fbsdk-next/ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift
++++ b/node_modules/react-native-fbsdk-next/ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift
+@@ -1,16 +1,24 @@
+ import ExpoModulesCore
+ import FBSDKCoreKit
+ 
++// MeTravel (#3543): the Meta SDK must not start on app launch. Forwarding
++// didFinishLaunching to ApplicationDelegate initializes FBSDKCoreKit on every
++// cold start (FBSDK 18 no longer reads FacebookAutoInitEnabled) and lets it
++// reach graph.facebook.com before the user has touched "Sign in with Facebook".
++// The sign-in button calls Settings.initializeSDK() on press instead, and only
++// the fb<AppID> login callback URL is forwarded to the SDK.
+ public class FacebookAppDelegate: ExpoAppDelegateSubscriber {
+   public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+-    ApplicationDelegate.shared.application(
+-      application,
+-      didFinishLaunchingWithOptions: launchOptions
+-    )
+     return true
+   }
+ 
+   public func application(_ application: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey : Any] = [:]) -> Bool {
++    guard FacebookAppDelegate.isFacebookCallback(url) else {
++      return false
++    }
++    // A login callback means the user already started Facebook sign-in; the
++    // process may have been relaunched since, so make sure the SDK is up.
++    ApplicationDelegate.shared.initializeSDK()
+     return ApplicationDelegate.shared.application(
+       application,
+       open: url,
+@@ -18,4 +26,15 @@ public class FacebookAppDelegate: ExpoAppDelegateSubscriber {
+       annotation: options[UIApplication.OpenURLOptionsKey.annotation]
+     )
+   }
++
++  static func isFacebookCallback(_ url: URL) -> Bool {
++    guard
++      let appID = Bundle.main.object(forInfoDictionaryKey: "FacebookAppID") as? String,
++      !appID.isEmpty,
++      let scheme = url.scheme?.lowercased()
++    else {
++      return false
++    }
++    return scheme.hasPrefix("fb\(appID.lowercased())")
++  }
+ }

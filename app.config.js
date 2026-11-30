@@ -13,10 +13,15 @@ const cleanEnv = (value) => String(value || '').trim()
 function withFacebookIosPrivacy(config) {
   const { withInfoPlist } = require('@expo/config-plugins')
   return withInfoPlist(config, (mod) => {
-    // iOS initializes the SDK explicitly from the sign-in button.
+    // The SDK starts only when the user presses the sign-in button (#3543).
+    // FBSDK 18 ignores FacebookAutoInitEnabled; the launch-time start is cut
+    // in patches/react-native-fbsdk-next+*.patch. The SKAdNetwork reporter is
+    // on by default and fetches ios_skadnetwork_conversion_config from Graph
+    // API as soon as the SDK is up, so it is switched off explicitly.
     mod.modResults.FacebookAutoInitEnabled = false
     mod.modResults.FacebookAutoLogAppEventsEnabled = false
     mod.modResults.FacebookAdvertiserIDCollectionEnabled = false
+    mod.modResults.FacebookSKAdNetworkReportEnabled = false
     return mod
   })
 }
@@ -72,7 +77,11 @@ module.exports = ({ config }) => {
         scheme: `fb${appID}`,
         advertiserIDCollectionEnabled: false,
         autoLogAppEventsEnabled: false,
-        isAutoInitEnabled: true,
+        // Android reads com.facebook.sdk.AutoInitEnabled from the manifest:
+        // `true` fully initializes the SDK at process start, before consent
+        // and for guests. The sign-in button calls Settings.initializeSDK()
+        // (FacebookSdk.fullyInitialize) on press instead (#3543).
+        isAutoInitEnabled: false,
         iosUserTrackingPermission: false,
       },
     ])

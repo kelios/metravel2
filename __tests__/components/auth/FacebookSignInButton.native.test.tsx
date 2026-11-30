@@ -124,6 +124,38 @@ describe('FacebookSignInButton native', () => {
     expect(getFacebookNativePermissions('rerequest_email')).toEqual(['email'])
   })
 
+  // Регрессия #3543 (F-03 QA 1.0.6 (15)): Meta SDK поднимался при монтировании
+  // кнопки, то есть открытие экрана входа гостем уже исполняло Meta-код. SDK
+  // стартует только нажатием, один раз, и до вызова входа.
+  it.each(['ios', 'android'] as const)(
+    'starts the Meta SDK only on press, once and before the login call (%s)',
+    async (os) => {
+      setPlatform(os)
+      const screen = await render(
+        <FacebookSignInButton onSuccess={jest.fn()} onError={jest.fn()} />,
+      )
+      await waitFor(() =>
+        expect(
+          screen.getByTestId('facebook-sign-in-button').props.accessibilityState,
+        ).toEqual({ disabled: false, busy: false }),
+      )
+      expect(Settings.initializeSDK).not.toHaveBeenCalled()
+      expect(LoginManager.setLoginBehavior).not.toHaveBeenCalled()
+      expect(loginMock).not.toHaveBeenCalled()
+
+      await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
+      await waitFor(() => expect(loginMock).toHaveBeenCalledTimes(1))
+      expect(Settings.initializeSDK).toHaveBeenCalledTimes(1)
+      const initOrder = (Settings.initializeSDK as jest.Mock).mock
+        .invocationCallOrder[0]
+      expect(initOrder).toBeLessThan(loginMock.mock.invocationCallOrder[0])
+
+      await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
+      await waitFor(() => expect(loginMock).toHaveBeenCalledTimes(2))
+      expect(Settings.initializeSDK).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('normalizes a native access token without persisting provider state', () => {
     expect(
       getFacebookNativeCredential(' token ', [
@@ -172,13 +204,23 @@ describe('FacebookSignInButton native', () => {
     const screen = await render(
       <FacebookSignInButton onSuccess={onSuccess} onError={onError} />,
     )
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
 
-    withoutWebCrypto(async () => {
+    // SDK поднимается нажатием (#3543), и nonce считается уже после await,
+    // поэтому глобаль снимается на всё время попытки, а не синхронно.
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto')
+    Object.defineProperty(globalThis, 'crypto', {
+      value: undefined,
+      configurable: true,
+    })
+    try {
       expect(createFacebookLoginNonce()).toBe('')
       await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
-    })
-    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor)
+      else delete (globalThis as { crypto?: unknown }).crypto
+    }
 
     expect(loginMock).not.toHaveBeenCalled()
     expect(onSuccess).not.toHaveBeenCalled()
@@ -213,7 +255,7 @@ describe('FacebookSignInButton native', () => {
       <FacebookSignInButton onSuccess={onSuccess} onError={jest.fn()} />,
     )
 
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
@@ -237,7 +279,7 @@ describe('FacebookSignInButton native', () => {
       <FacebookSignInButton onSuccess={jest.fn()} onError={jest.fn()} />,
     )
 
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
     await waitFor(() => expect(loginMock).toHaveBeenCalledTimes(1))
     await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
@@ -254,7 +296,7 @@ describe('FacebookSignInButton native', () => {
       <FacebookSignInButton onSuccess={onSuccess} onError={onError} />,
     )
 
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
 
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
@@ -273,7 +315,7 @@ describe('FacebookSignInButton native', () => {
       <FacebookSignInButton onSuccess={onSuccess} onError={onError} />,
     )
 
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
 
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
@@ -286,7 +328,7 @@ describe('FacebookSignInButton native', () => {
       <FacebookSignInButton onSuccess={onSuccess} mode="rerequest_email" />,
     )
 
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
@@ -301,11 +343,13 @@ describe('FacebookSignInButton native', () => {
       <FacebookSignInButton onSuccess={onSuccess} onError={jest.fn()} />,
     )
 
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
+    expect(LoginManager.setLoginBehavior).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
     await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
     expect(LoginManager.setLoginBehavior).toHaveBeenCalledWith(
       'native_with_fallback',
     )
-    await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
 
     await waitFor(() =>
       expect(onSuccess).toHaveBeenCalledWith({
@@ -324,7 +368,7 @@ describe('FacebookSignInButton native', () => {
       <FacebookSignInButton onSuccess={jest.fn()} onError={jest.fn()} />,
     )
 
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
     expect(screen.getByTestId('facebook-sign-in-button')).toBeTruthy()
     const rawProps = mockSocialButtonProps.get('facebook-sign-in-button')
     expect(typeof rawProps?.style).toBe('function')
@@ -367,6 +411,10 @@ describe('FacebookSignInButton native', () => {
     const screen = await render(
       <FacebookSignInButton onSuccess={onSuccess} onError={onError} />,
     )
+    // Сбой нативного модуля проявляется только нажатием: до него Meta-код не
+    // исполняется.
+    expect(onError).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
 
     await waitFor(() =>
       expect(
@@ -396,7 +444,7 @@ describe('FacebookSignInButton native', () => {
       />,
     )
 
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
 
     await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1))
@@ -416,7 +464,7 @@ describe('FacebookSignInButton native', () => {
       <FacebookSignInButton onSuccess={onSuccess} mode="rerequest_email" />,
     )
 
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
 
     await waitFor(() =>
@@ -438,7 +486,7 @@ describe('FacebookSignInButton native', () => {
     const onSuccess = jest.fn()
     const screen = await render(<FacebookSignInButton onSuccess={onSuccess} />)
 
-    await waitFor(() => expect(Settings.initializeSDK).toHaveBeenCalledTimes(1))
+    expect(Settings.initializeSDK).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByTestId('facebook-sign-in-button'))
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))

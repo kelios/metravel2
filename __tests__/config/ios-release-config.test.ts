@@ -46,6 +46,11 @@ type SplashCatalogEntry = {
 };
 
 type FixtureChanges = Record<string, (value: string) => string>;
+// Постоянный патч адаптера Meta SDK (#3543): имя несёт версию пакета, поэтому
+// фикстура берёт его из patches/, а не из захардкоженного пути.
+const META_SDK_PATCHES = fs.readdirSync(path.join(root, 'patches'))
+  .filter(name => name.startsWith('react-native-fbsdk-next+') && name.endsWith('.patch'))
+  .map(name => `patches/${name}`);
 
 function rewriteSplashCatalog(
   change: (images: SplashCatalogEntry[]) => SplashCatalogEntry[]
@@ -132,6 +137,7 @@ function fixture(changes: FixtureChanges): string {
     'components/quests/QuestFullMap.tsx',
     'components/quests/QuestFullMap.native.tsx',
     'components/auth/FacebookSignInButton.native.tsx',
+    ...META_SDK_PATCHES,
   ];
   for (const relativePath of requiredFiles) {
     const target = path.join(tempRoot, relativePath);
@@ -182,9 +188,9 @@ process.stdout.write(JSON.stringify({
   preservesOtherPlugins: resolved.plugins.includes('expo-image'),
   preservesLogin: info.FacebookAppID === process.env.EXPO_PUBLIC_META_APP_ID,
   trackingPermission: facebook[0][1].iosUserTrackingPermission,
-  flags: [info.FacebookAutoInitEnabled, info.FacebookAutoLogAppEventsEnabled, info.FacebookAdvertiserIDCollectionEnabled],
+  flags: [info.FacebookAutoInitEnabled, info.FacebookAutoLogAppEventsEnabled, info.FacebookAdvertiserIDCollectionEnabled, info.FacebookSKAdNetworkReportEnabled],
   androidAutoInit: metadata.find(entry => entry.$['android:name'] === 'com.facebook.sdk.AutoInitEnabled').$['android:value'],
-  wrongOrderAutoInit: wrongOrder.info.FacebookAutoInitEnabled,
+  wrongOrderFlags: [wrongOrder.info.FacebookAutoInitEnabled, wrongOrder.info.FacebookSKAdNetworkReportEnabled],
 }));
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
 `], {
@@ -203,9 +209,13 @@ process.stdout.write(JSON.stringify({
       preservesOtherPlugins: true,
       preservesLogin: true,
       trackingPermission: false,
-      flags: [false, false, false],
-      androidAutoInit: 'true',
-      wrongOrderAutoInit: true,
+      flags: [false, false, false, false],
+      // Android поднимает SDK при старте процесса, если AutoInitEnabled=true;
+      // SDK стартует только кнопкой входа (#3543).
+      androidAutoInit: 'false',
+      // Плагин Meta сам пишет autoInit=false, а SKAdNetwork-ключ не трогает,
+      // поэтому флаги не зависят от порядка регистрации плагинов.
+      wrongOrderFlags: [false, false],
     });
   });
 
@@ -1294,6 +1304,16 @@ for (const directory of ['node_modules', 'plugins', 'assets', 'ios']) {
       'FacebookAutoInitEnabled is not false',
     ],
     [
+      'the SKAdNetwork reporter is switched on',
+      {
+        'ios/metravel/Info.plist': value => value.replace(
+          /(<key>FacebookSKAdNetworkReportEnabled<\/key>\s*)<false\/>/,
+          '$1<true/>'
+        ),
+      },
+      'FacebookSKAdNetworkReportEnabled is not false',
+    ],
+    [
       'the iOS branch drops the limited login mode',
       {
         'components/auth/FacebookSignInButton.native.tsx': value =>
@@ -1314,6 +1334,85 @@ for (const directory of ['node_modules', 'plugins', 'assets', 'ios']) {
     expect(validateIosRelease(testRoot, { checkLiveAasa: false })).toEqual(
       expect.arrayContaining([expect.objectContaining({
         code: 'IOS_META_SDK_CONFIG',
+        detail: expect.stringContaining(detail),
+      })])
+    );
+  });
+
+  // F-03 QA 1.0.6 (15), #3543: Meta SDK стартовал на каждом холодном запуске
+  // через Expo-адаптер и готовил запрос к Graph API у гостя и до согласия.
+  it('keeps the Meta SDK launch patch tracked, applied and paired with the button', () => {
+    expect(META_SDK_PATCHES).toHaveLength(1);
+    const patch = fs.readFileSync(path.join(root, META_SDK_PATCHES[0]), 'utf8');
+    expect(patch).toContain('ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift');
+    const installed = fs.readFileSync(
+      path.join(root, 'node_modules/react-native-fbsdk-next/ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift'),
+      'utf8'
+    );
+    expect(installed).not.toMatch(/didFinishLaunchingWithOptions:\s*launchOptions/);
+    expect(installed).toContain('isFacebookCallback');
+  });
+
+  it.each([
+    [
+      'the launch patch is dropped',
+      (testRoot: string) => fs.rmSync(path.join(testRoot, META_SDK_PATCHES[0])),
+      'must hold exactly one react-native-fbsdk-next patch',
+    ],
+    [
+      'the launch patch keeps the didFinishLaunching forward',
+      (testRoot: string) => {
+        const target = path.join(testRoot, META_SDK_PATCHES[0]);
+        fs.writeFileSync(target, fs.readFileSync(target, 'utf8')
+          .replace(/^-(\s+ApplicationDelegate\.shared\.application\()/m, ' $1')
+          .replace(/^-(\s+application,)/m, ' $1')
+          .replace(/^-(\s+didFinishLaunchingWithOptions)/m, ' $1'));
+      },
+      'must remove the didFinishLaunching forward',
+    ],
+    [
+      'the installed package is not patched',
+      (testRoot: string) => {
+        const pkgRoot = path.join(testRoot, 'node_modules/react-native-fbsdk-next');
+        fs.mkdirSync(path.join(pkgRoot, 'ios/ExpoAdapterFBSDKNext'), { recursive: true });
+        fs.writeFileSync(path.join(pkgRoot, 'package.json'), JSON.stringify({
+          version: META_SDK_PATCHES[0].replace(/^patches\/react-native-fbsdk-next\+|\.patch$/g, ''),
+        }));
+        fs.writeFileSync(
+          path.join(pkgRoot, 'ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift'),
+          'ApplicationDelegate.shared.application(\n  application,\n  didFinishLaunchingWithOptions: launchOptions\n)\n'
+        );
+      },
+      'still starts the Meta SDK on launch',
+    ],
+    [
+      'the button starts the SDK from a mount effect',
+      (testRoot: string) => {
+        const target = path.join(testRoot, 'components/auth/FacebookSignInButton.native.tsx');
+        fs.writeFileSync(target, fs.readFileSync(target, 'utf8').replace(
+          "  if (!enabled) return null\n",
+          "  useEffect(() => {\n    void import('react-native-fbsdk-next').then((sdk) => sdk.Settings.initializeSDK())\n  }, [])\n\n  if (!enabled) return null\n"
+        ));
+      },
+      'must start the Meta SDK on press, not from an effect on mount',
+    ],
+    [
+      'the button imports the SDK statically',
+      (testRoot: string) => {
+        const target = path.join(testRoot, 'components/auth/FacebookSignInButton.native.tsx');
+        fs.writeFileSync(
+          target,
+          "import { Settings } from 'react-native-fbsdk-next'\n" + fs.readFileSync(target, 'utf8')
+        );
+      },
+      'must not import react-native-fbsdk-next statically',
+    ],
+  ])('fails closed when the Meta SDK can start before the sign-in press: %s', (_name, mutate, detail) => {
+    const testRoot = fixture({});
+    mutate(testRoot);
+    expect(validateIosRelease(testRoot, { checkLiveAasa: false })).toEqual(
+      expect.arrayContaining([expect.objectContaining({
+        code: 'IOS_META_SDK_EARLY_INIT',
         detail: expect.stringContaining(detail),
       })])
     );

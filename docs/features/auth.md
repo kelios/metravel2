@@ -110,13 +110,30 @@ Nonce генерируется криптографически на кажду�
 решение о дополнении email принимает сервер (`facebook_email_completion_required`).
 
 Meta SDK снова линкуется в iOS-сборку, но только в конфигурации без трекинга:
-`FacebookAutoInitEnabled=false` (SDK поднимает кнопка входа при монтировании,
-вне экрана входа Meta-код не исполняется), `FacebookAutoLogAppEventsEnabled=false`,
-`FacebookAdvertiserIDCollectionEnabled=false` в `ios/metravel/Info.plist`; App
-Events, Advertiser ID и ATT-запрос не используются. Состояние машинно
-проверяется: `ios:release:guard` (`IOS_META_SDK_CONFIG` — SDK залинкован, ключи
-и схемы Meta на месте, три флага `false`, iOS-ветка вызывает `'limited'` и не
-просит `'enabled'`, заглушки `.ios.tsx` нет) и `ios:artifact:audit`
+`FacebookAutoInitEnabled=false`, `FacebookAutoLogAppEventsEnabled=false`,
+`FacebookAdvertiserIDCollectionEnabled=false`, `FacebookSKAdNetworkReportEnabled=false`
+в `ios/metravel/Info.plist`; App Events, Advertiser ID, SKAdNetwork-отчёт и
+ATT-запрос не используются.
+
+SDK стартует только нажатием «Войти через Facebook» (#3543): ни холодный
+запуск, ни открытие экрана входа Meta-код не исполняют и в Graph API не ходят.
+FBSDK 18 ключ `FacebookAutoInitEnabled` уже не читает, а Expo-адаптер пакета
+(`ExpoAdapterFBSDKNext/FacebookAppDelegate.swift`) форвардил `didFinishLaunching`
+в `ApplicationDelegate` Meta на каждом запуске — QA 1.0.6 (15) видел в консоли
+подготовку запроса `/<AppID>/ios_skadnetwork_conversion_config` у гостя до
+согласия. Постоянный патч `patches/react-native-fbsdk-next+<версия>.patch`
+убирает этот вызов и пропускает в SDK только URL схемы `fb<AppID>`; кнопка
+загружает пакет и зовёт `Settings.initializeSDK()` в обработчике нажатия.
+Android держит тот же контракт: `com.facebook.sdk.AutoInitEnabled=false`
+(`app.config.js`), SDK поднимает `initializeSDK` (`FacebookSdk.fullyInitialize`)
+из той же кнопки.
+
+Состояние машинно проверяется: `ios:release:guard` (`IOS_META_SDK_CONFIG` — SDK
+залинкован, ключи и схемы Meta на месте, четыре флага `false`, iOS-ветка
+вызывает `'limited'` и не просит `'enabled'`, заглушки `.ios.tsx` нет;
+`IOS_META_SDK_EARLY_INIT` — патч адаптера на месте, совпадает с версией пакета
+и применён в `node_modules`, кнопка не импортирует SDK статически и не стартует
+его из эффекта) и `ios:artifact:audit`
 (`IOS_ARTIFACT_SDK_TRACKING` — tracking-манифест допустим только у бандлов
 `FBSDK*`/`FBAEMKit*` и только при выключенных флагах; трекинг любого другого SDK
 и app-owned манифеста — ошибка). До #1918 действовал обратный контракт: #1895

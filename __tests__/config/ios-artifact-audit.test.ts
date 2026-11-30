@@ -56,7 +56,7 @@ function createAppBundle(
     UIRequiresFullScreen: false,
     'UISupportedInterfaceOrientations~ipad': [...IOS_IPAD_ORIENTATIONS],
     ITSAppUsesNonExemptEncryption: false,
-    // Конфигурация Limited Login без трекинга (#1918): именно эти три флага
+    // Конфигурация Limited Login без трекинга (#1918, #3543): именно эти флаги
     // делают допустимыми tracking-манифесты фреймворков Meta.
     FacebookAppID: '2443100196153960',
     FacebookClientToken: 'fixture-client-token',
@@ -64,6 +64,7 @@ function createAppBundle(
     FacebookAutoInitEnabled: false,
     FacebookAutoLogAppEventsEnabled: false,
     FacebookAdvertiserIDCollectionEnabled: false,
+    FacebookSKAdNetworkReportEnabled: false,
     CFBundleIcons: {
       CFBundlePrimaryIcon: {
         CFBundleIconFiles: ['AppIcon60x60'],

@@ -127,7 +127,6 @@ export default function FacebookSignInButton({
 }: FacebookSignInButtonProps) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
-  const [ready, setReady] = useState(false)
   const [loading, setLoading] = useState(false)
   const [sdkUnavailable, setSdkUnavailable] = useState(false)
   const sdkRef = useRef<FacebookNativeSdk | null>(null)
@@ -143,37 +142,28 @@ export default function FacebookSignInButton({
     onCancelRef.current = onCancel
   })
 
-  useEffect(() => {
-    if (!enabled || !appId) return
-    let active = true
-
-    Promise.resolve(import('react-native-fbsdk-next'))
-      .then((sdk) => {
-        if (!active) return
-        // На iOS FacebookAutoInitEnabled=false (#1918): SDK инициализирует
-        // кнопка, а не запуск приложения, поэтому без экрана входа Meta-код не
-        // работает вовсе. setLoginBehavior — Android-only, на iOS это no-op.
-        sdk.Settings.initializeSDK()
-        sdk.LoginManager.setLoginBehavior('native_with_fallback')
-        sdkRef.current = sdk
-        setReady(true)
-      })
-      .catch(() => {
-        if (!active) return
-        sdkRef.current = null
-        setSdkUnavailable(true)
-        onErrorRef.current?.(i18nT('authStatic:facebook.sdkLoadFailed'))
-      })
-
-    return () => {
-      active = false
-      sdkRef.current = null
-    }
-  }, [appId, enabled])
-
   if (!enabled) return null
 
   const unavailable = !appId || sdkUnavailable
+
+  /**
+   * Meta SDK поднимается только нажатием кнопки (#3543): ни запуск приложения,
+   * ни открытие экрана входа не исполняют Meta-код и не ходят в Graph API. На
+   * iOS запуск SDK из AppDelegate вырезан патчем адаптера
+   * (`patches/react-native-fbsdk-next+*.patch`), на Android выключен
+   * `com.facebook.sdk.AutoInitEnabled`; поэтому `initializeSDK` здесь —
+   * единственная точка старта. Нативные вызовы обоих модулей идут через одну
+   * очередь, так что инициализация гарантированно опережает вход.
+   * setLoginBehavior — Android-only, на iOS это no-op.
+   */
+  const startSdkOnPress = async (): Promise<FacebookNativeSdk> => {
+    if (sdkRef.current) return sdkRef.current
+    const sdk = await import('react-native-fbsdk-next')
+    sdk.Settings.initializeSDK()
+    sdk.LoginManager.setLoginBehavior('native_with_fallback')
+    sdkRef.current = sdk
+    return sdk
+  }
 
   const runLimitedLogin = async (
     sdk: FacebookNativeSdk,
@@ -210,9 +200,18 @@ export default function FacebookSignInButton({
   }
 
   const handlePress = async () => {
-    const sdk = sdkRef.current
-    if (disabled || loading || unavailable || !ready || !sdk) return
+    if (disabled || loading || unavailable) return
     setLoading(true)
+    let sdk: FacebookNativeSdk
+    try {
+      sdk = await startSdkOnPress()
+    } catch {
+      sdkRef.current = null
+      setSdkUnavailable(true)
+      setLoading(false)
+      onErrorRef.current?.(i18nT('authStatic:facebook.sdkLoadFailed'))
+      return
+    }
     try {
       const permissions = getFacebookNativePermissions(mode)
       // iOS идёт только через Limited Login: классический режим требует
@@ -237,7 +236,7 @@ export default function FacebookSignInButton({
     }
   }
 
-  const isDisabled = Boolean(disabled || loading || unavailable || !ready)
+  const isDisabled = Boolean(disabled || loading || unavailable)
   const idleLabel =
     mode === 'rerequest_email'
       ? i18nT('authStatic:facebook.rerequestEmail')
