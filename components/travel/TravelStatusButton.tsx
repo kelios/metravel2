@@ -632,8 +632,8 @@ export default function TravelStatusButton({
       animationType="slide"
       onRequestClose={closeModal}
     >
-      <Pressable style={styles.overlay} onPress={closeModal}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+      <Pressable style={styles.overlay} onPress={closeModal} accessible={false}>
+        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()} accessible={false}>
           <View>
             <View style={styles.handle} />
             <View style={styles.headerRow}>

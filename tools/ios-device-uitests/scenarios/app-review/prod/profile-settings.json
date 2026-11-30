@@ -46,14 +46,15 @@
       "id": "app-version-card"
     },
     {
-      "op": "assert",
+      "op": "waitUntil",
       "state": "exists",
+      "timeout": 15,
       "text": "You are logged in"
     },
     {
       "op": "assert",
       "state": "exists",
-      "text": "iOS 1.0.6 · build 16 · release"
+      "text": "iOS 1.0.6 · build 17 · release"
     }
   ]
 }

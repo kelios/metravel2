@@ -208,6 +208,20 @@ resizable-window, portrait и landscape режимах.
   `https`. Серая карта в dev на устройстве ≠ прод-баг — сперва проверить tile-URL
   (`adb logcat | grep proxy/tiles` / прямой GET тайла).
 
+## 11. Подложка-Pressable не оборачивает доступные элементы
+
+- `Pressable`/`Touchable*` по умолчанию `accessible={true}`. Подложка модалки или
+  меню, которая оборачивает пункты, на iOS склеивает всё содержимое в один
+  accessibility-элемент: VoiceOver и XCTest не нажимают пункт отдельно (меню
+  профиля 1.0.6 (17): один элемент «Settings, Log out of your account»). На web
+  `accessible` не используется, поэтому дефект виден только на устройстве.
+- **Правило:** подложка — сиблинг поверх фона (`MenuOverlay` рисует её сам, в
+  `children` передаётся только поверхность меню). Если подложка оборачивает лист,
+  то и она, и лист-«глушитель» тапа (`onPress={(e) => e.stopPropagation()}` /
+  `() => undefined`) получают `accessible={false}`. Закрытие для скринридера —
+  кнопка внутри листа или `onAccessibilityEscape`/`onRequestClose`.
+  Проверяет governance-тест, правило 11.
+
 ## Где закреплено
 
 | Слой | Файл |

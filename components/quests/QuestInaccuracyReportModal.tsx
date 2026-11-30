@@ -136,11 +136,12 @@ function QuestInaccuracyReportModal({ visible, onClose, questTitle, questId, cit
         <Pressable
           style={styles.overlay}
           onPress={handleClose}
-          accessibilityLabel={i18nT('common:action.close')}
+          accessible={false}
         >
           <Pressable
             style={styles.sheet}
             onPress={(event) => event.stopPropagation()}
+            accessible={false}
             testID="quest-inaccuracy-report-modal"
           >
             <View style={styles.header}>

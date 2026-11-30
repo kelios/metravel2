@@ -403,11 +403,13 @@ export default function TripPlanDescriptionEditor({
             <Pressable
               style={styles.dialogBackdrop}
               onPress={closeLinkDialog}
+              accessible={false}
               testID="trip-plan-description-link-backdrop"
             >
               <Pressable
                 style={styles.dialogCard}
                 onPress={() => undefined}
+                accessible={false}
                 accessibilityViewIsModal
                 testID="trip-plan-description-link-dialog"
               >

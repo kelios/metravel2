@@ -478,11 +478,13 @@ function QuestFullMap({
                     style={styles.modalOverlay}
                     activeOpacity={1}
                     onPress={() => setExportMenuVisible(false)}
+                    accessible={false}
                 >
                     <View style={styles.modalContent}>
                         <Text style={styles.modalTitle}>{i18nT('quests:components.quests.QuestFullMap.eksport_marshruta_365e5842')}</Text>
                         <TouchableOpacity
                             style={styles.modalOption}
+                            accessibilityRole="button"
                             onPress={() => {
                                 setExportMenuVisible(false);
                                 void shareAsPNG();
@@ -492,6 +494,7 @@ function QuestFullMap({
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={styles.modalOption}
+                            accessibilityRole="button"
                             onPress={() => {
                                 setExportMenuVisible(false);
                                 void shareAsGPX();
@@ -501,6 +504,7 @@ function QuestFullMap({
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={styles.modalOption}
+                            accessibilityRole="button"
                             onPress={() => {
                                 setExportMenuVisible(false);
                                 void shareAsGeoJSON();
@@ -510,6 +514,7 @@ function QuestFullMap({
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={[styles.modalOption, styles.cancelOption]}
+                            accessibilityRole="button"
                             onPress={() => setExportMenuVisible(false)}
                         >
                             <Text style={styles.cancelOptionText}>{i18nT('common:action.cancel')}</Text>

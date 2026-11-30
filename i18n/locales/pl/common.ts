@@ -60,6 +60,7 @@ export const common = {
   'pdfPresets.category.print.description': "Zoptymalizowane pod drukarnię",
   'action.cancel': "Anuluj",
   'action.close': "Zamknij",
+  'action.closeMenu': "Zamknij menu",
   'action.delete': "Usuń",
   'appTelemetry.improveTitle': "Pomagać ulepszać aplikację",
   'appTelemetry.improveDescription': "Raporty o awariach, zdarzenia użycia i odpowiedzi w questach są wysyłane na serwer MeTravel. Jeśli jesteś zalogowany, zdarzenia i odpowiedzi są powiązane z Twoim kontem. Adres e-mail, współrzędne i dowolny tekst nie są wysyłane.",

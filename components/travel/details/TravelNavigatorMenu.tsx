@@ -143,51 +143,45 @@ function TravelNavigatorMenu({
       returnFocusRef={returnFocusRef}
       restoreFocusRef={restoreFocusRef}
     >
-      <Pressable style={styles.overlay} onPress={onClose} accessibilityLabel={title}>
-        <View
-          role="menu"
-          aria-label={title}
-          testID="travel-navigator-dropdown"
-          style={[styles.menu, { top: anchor?.top ?? 120, left: anchor?.left ?? DESIGN_TOKENS.spacing.md }]}
-        >
-          {items.map((item, index) => (
-            <Pressable
-              key={item.provider}
-              ref={index === 0 ? firstItemRef : undefined}
-              role="menuitem"
-              accessibilityLabel={item.a11y}
-              testID={`travel-navigator-${item.provider}`}
-              onPress={() => {
-                restoreFocusRef.current = false
-                onClose()
-                openProvider(item.provider)
-              }}
-              style={({ pressed }) => [
-                styles.item,
-                pressed && styles.itemPressed,
-                globalFocusStyles.focusable,
-              ]}
-            >
-              <View style={[styles.iconBubble, { backgroundColor: item.visual.tintBg }]}>
-                <Feather name={item.visual.icon} size={16} color={item.visual.iconColor} />
-              </View>
-              <Text style={styles.itemText} numberOfLines={1}>
-                {item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </Pressable>
+      <View
+        role="menu"
+        aria-label={title}
+        testID="travel-navigator-dropdown"
+        style={[styles.menu, { top: anchor?.top ?? 120, left: anchor?.left ?? DESIGN_TOKENS.spacing.md }]}
+      >
+        {items.map((item, index) => (
+          <Pressable
+            key={item.provider}
+            ref={index === 0 ? firstItemRef : undefined}
+            role="menuitem"
+            accessibilityLabel={item.a11y}
+            testID={`travel-navigator-${item.provider}`}
+            onPress={() => {
+              restoreFocusRef.current = false
+              onClose()
+              openProvider(item.provider)
+            }}
+            style={({ pressed }) => [
+              styles.item,
+              pressed && styles.itemPressed,
+              globalFocusStyles.focusable,
+            ]}
+          >
+            <View style={[styles.iconBubble, { backgroundColor: item.visual.tintBg }]}>
+              <Feather name={item.visual.icon} size={16} color={item.visual.iconColor} />
+            </View>
+            <Text style={styles.itemText} numberOfLines={1}>
+              {item.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
     </MenuOverlay>
   )
 }
 
 const createStyles = (colors: ThemedColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: 'transparent',
-    },
     menu: {
       position: 'absolute',
       minWidth: 220,

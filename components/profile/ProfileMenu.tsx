@@ -104,10 +104,6 @@ export function ProfileMenu({ onLogout, onSettings }: ProfileMenuProps) {
     triggerPressed: {
       backgroundColor: colors.surfaceMuted,
     },
-    overlay: {
-      flex: 1,
-      backgroundColor: 'transparent',
-    },
     menu: {
       position: 'absolute',
       backgroundColor: colors.surface,
@@ -185,45 +181,43 @@ export function ProfileMenu({ onLogout, onSettings }: ProfileMenuProps) {
         returnFocusRef={triggerRef}
         restoreFocusRef={restoreFocusRef}
       >
-        <Pressable style={styles.overlay} onPress={handleClose}>
-          <View style={[styles.menu, { top: menuPosition.top, right: menuPosition.right }]}>
-            {onSettings && (
-              <Pressable
-                ref={firstActionRef}
-                onPress={handleSettings}
-                style={({ pressed }) => [
-                  styles.menuItem,
-                  pressed && styles.menuItemPressed,
-                  globalFocusStyles.focusable,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={i18nT('profile:components.profile.ProfileMenu.nastroyki_aa086331')}
-                accessibilityHint={i18nT('profile:components.profile.ProfileMenu.pereyti_k_nastroykam_profilya_8ce1f4b8')}
-              >
-                <Feather name="settings" size={16} color={colors.text} />
-                <Text style={styles.menuItemText}>{i18nT('profile:components.profile.ProfileMenu.nastroyki_aa086331')}</Text>
-              </Pressable>
-            )}
-
+        <View style={[styles.menu, { top: menuPosition.top, right: menuPosition.right }]}>
+          {onSettings && (
             <Pressable
-              ref={onSettings ? undefined : firstActionRef}
-              onPress={handleLogout}
+              ref={firstActionRef}
+              onPress={handleSettings}
               style={({ pressed }) => [
                 styles.menuItem,
-                onSettings ? styles.menuItemDanger : undefined,
                 pressed && styles.menuItemPressed,
                 globalFocusStyles.focusable,
               ]}
               accessibilityRole="button"
-              accessibilityLabel={i18nT('profile:components.profile.ProfileMenu.vyyti_iz_akkaunta_d177010b')}
-              accessibilityHint={i18nT('profile:components.profile.ProfileMenu.vyyti_iz_tekuschego_akkaunta_ae3af90f')}
+              accessibilityLabel={i18nT('profile:components.profile.ProfileMenu.nastroyki_aa086331')}
+              accessibilityHint={i18nT('profile:components.profile.ProfileMenu.pereyti_k_nastroykam_profilya_8ce1f4b8')}
             >
-              <Feather name="log-out" size={16} color={colors.danger} />
-              <Text style={[styles.menuItemText, styles.menuItemTextDanger]}>
-                {i18nT('profile:components.profile.ProfileMenu.vyyti_84e3f5c0')}</Text>
+              <Feather name="settings" size={16} color={colors.text} />
+              <Text style={styles.menuItemText}>{i18nT('profile:components.profile.ProfileMenu.nastroyki_aa086331')}</Text>
             </Pressable>
-          </View>
-        </Pressable>
+          )}
+
+          <Pressable
+            ref={onSettings ? undefined : firstActionRef}
+            onPress={handleLogout}
+            style={({ pressed }) => [
+              styles.menuItem,
+              onSettings ? styles.menuItemDanger : undefined,
+              pressed && styles.menuItemPressed,
+              globalFocusStyles.focusable,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={i18nT('profile:components.profile.ProfileMenu.vyyti_iz_akkaunta_d177010b')}
+            accessibilityHint={i18nT('profile:components.profile.ProfileMenu.vyyti_iz_tekuschego_akkaunta_ae3af90f')}
+          >
+            <Feather name="log-out" size={16} color={colors.danger} />
+            <Text style={[styles.menuItemText, styles.menuItemTextDanger]}>
+              {i18nT('profile:components.profile.ProfileMenu.vyyti_84e3f5c0')}</Text>
+          </Pressable>
+        </View>
       </MenuOverlay>
     </>
   );

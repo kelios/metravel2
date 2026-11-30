@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { RefObject } from 'react'
-import { AccessibilityInfo, BackHandler, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, View } from 'react-native'
 import { Portal } from 'react-native-paper'
 import { useNativeMenuAccessibilityScope } from '@/components/ui/NativeMenuAccessibilityScope'
 import type { MenuOverlayProps } from '@/components/ui/MenuOverlay.types'
+import { translate as i18nT } from '@/i18n'
 
 function NativeMenuContent({
   onRequestClose, onClosed, accessibilityLabel, initialFocusRef, returnFocusRef, restoreFocusRef, children, presentationRef,
@@ -46,6 +47,7 @@ function NativeMenuContent({
     <View
       style={StyleSheet.absoluteFill}
       accessibilityViewIsModal
+      onAccessibilityEscape={() => closeRef.current()}
       testID="native-menu-overlay"
       onLayout={() => {
         if (!focusedRef.current && initialFocusRef.current) {
@@ -54,6 +56,15 @@ function NativeMenuContent({
         }
       }}
     >
+      {/* Backdrop is a sibling of the menu, never its wrapper: an accessible
+          Pressable around the items makes iOS merge them into one element. */}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={() => closeRef.current()}
+        accessibilityRole="button"
+        accessibilityLabel={i18nT('common:action.closeMenu')}
+        testID="menu-overlay-backdrop"
+      />
       {children}
     </View>
   )

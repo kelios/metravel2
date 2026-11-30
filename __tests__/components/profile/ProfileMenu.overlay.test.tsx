@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, fireEvent, render } from '@testing-library/react-native'
+import { act, fireEvent, render, within } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 import { PaperProvider } from 'react-native-paper'
 import { ProfileMenu } from '@/components/profile/ProfileMenu'
@@ -40,6 +40,30 @@ describe('Profile menu route transitions', () => {
     await fireEvent.press(utils.getByLabelText('Выйти из аккаунта'))
     expect(logout).toHaveBeenCalledTimes(1)
     expect(utils.queryByTestId('native-menu-overlay')).toBeNull()
+  })
+
+  // iPhone 1.0.6 (17): a Pressable backdrop wrapping the items made iOS merge
+  // the menu into one element «Settings, Log out of your account».
+  it('exposes every menu item as its own button and keeps the backdrop a separate sibling', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' })
+    const onSettings = jest.fn()
+    const utils = await renderMenu({ onSettings, onLogout: jest.fn() })
+    await fireEvent.press(utils.getByLabelText('Меню профиля'))
+    const overlay = utils.getByTestId('native-menu-overlay')
+    const items = [
+      within(overlay).getByRole('button', { name: 'Настройки' }),
+      within(overlay).getByRole('button', { name: 'Выйти из аккаунта' }),
+    ]
+    for (const item of items) {
+      for (let node = item.parent; node && node !== overlay; node = node.parent) {
+        expect(typeof node.type === 'string' && node.props.accessible === true).toBe(false)
+      }
+    }
+    const backdrop = within(overlay).getByRole('button', { name: 'Закрыть меню' })
+    expect(within(backdrop).queryByRole('button', { name: 'Настройки' })).toBeNull()
+    await fireEvent.press(backdrop)
+    expect(utils.queryByTestId('native-menu-overlay')).toBeNull()
+    expect(onSettings).not.toHaveBeenCalled()
   })
 
   it('cancels queued settings navigation when the owner unmounts before the host removes its menu', async () => {

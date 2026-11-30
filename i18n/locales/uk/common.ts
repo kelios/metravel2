@@ -60,6 +60,7 @@ export const common = {
   'pdfPresets.category.print.description': "Оптимізовано для друкарні",
   'action.cancel': "Скасувати",
   'action.close': "Закрити",
+  'action.closeMenu': "Закрити меню",
   'action.delete': "Видалити",
   'appTelemetry.improveTitle': "Допомагати покращувати застосунок",
   'appTelemetry.improveDescription': "Звіти про збої, події використання та відповіді у квестах надсилаються на сервер MeTravel. Якщо ви ввійшли в акаунт, події й відповіді пов’язуються з ним. Пошта, координати й вільний текст не надсилаються.",

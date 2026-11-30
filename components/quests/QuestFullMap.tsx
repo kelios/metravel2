@@ -597,12 +597,14 @@ function QuestFullMap({
                     style={styles.modalOverlay}
                     activeOpacity={1}
                     onPress={() => setExportMenuVisible(false)}
+                    accessible={false}
                 >
                     <View style={[styles.modalContent, { bottom: insets.bottom }]}>
                         <Text style={styles.modalTitle}>{i18nT('quests:components.quests.QuestFullMap.eksport_marshruta_365e5842')}</Text>
 
                         <TouchableOpacity
                             style={styles.modalOption}
+                            accessibilityRole="button"
                             onPress={() => {
                                 setExportMenuVisible(false);
                                 shareAsPNG();
@@ -613,6 +615,7 @@ function QuestFullMap({
 
                         <TouchableOpacity
                             style={styles.modalOption}
+                            accessibilityRole="button"
                             onPress={() => {
                                 setExportMenuVisible(false);
                                 shareAsGPX();
@@ -623,6 +626,7 @@ function QuestFullMap({
 
                         <TouchableOpacity
                             style={styles.modalOption}
+                            accessibilityRole="button"
                             onPress={() => {
                                 setExportMenuVisible(false);
                                 shareAsGeoJSON();
@@ -633,6 +637,7 @@ function QuestFullMap({
 
                         <TouchableOpacity
                             style={[styles.modalOption, styles.cancelOption]}
+                            accessibilityRole="button"
                             onPress={() => setExportMenuVisible(false)}
                         >
                             <Text style={styles.cancelOptionText}>{i18nT('common:action.cancel')}</Text>

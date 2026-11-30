@@ -100,4 +100,29 @@ describe('Native compatibility governance (docs/NATIVE_COMPAT_RULES.md)', () => 
     }
     expect(offenders).toEqual([]);
   });
+
+  it('правило 11: подложка-Pressable, оборачивающая лист или меню, не accessible — иначе iOS склеивает пункты в один элемент', () => {
+    // Pressable/Touchable* по умолчанию accessible={true}: обёртка-подложка
+    // превращает все пункты в один accessibility-элемент (меню профиля 1.0.6:
+    // «Settings, Log out of your account», XCTest не нажимает «Settings»).
+    // Ловим несамозакрытые теги со стилем *overlay/*backdrop и onPress, а также
+    // листы-«глушители» тапа; оба обязаны нести accessible={false}.
+    const openTag = /<(Pressable|TouchableOpacity|TouchableWithoutFeedback|TouchableHighlight)\b(?:=>|[^<>])*?>/gs;
+    const backdropStyle = /style=\{[^}]*\bstyles\.\w*(?:overlay|backdrop)\b/i;
+    const swallowPress = /onPress=\{\s*\(\s*\w*\s*\)\s*=>\s*(?:undefined|\w+\.stopPropagation\(\))\s*\}/;
+    const offenders: string[] = [];
+    for (const file of sourceFiles) {
+      if (!file.endsWith('.tsx') || /\.web\.tsx$/.test(file)) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      for (const match of text.matchAll(openTag)) {
+        const tag = match[0];
+        if (tag.endsWith('/>') || /accessible=\{false\}/.test(tag)) continue;
+        const isBackdrop = backdropStyle.test(tag) && /\bonPress=/.test(tag);
+        if (!isBackdrop && !swallowPress.test(tag)) continue;
+        const line = text.slice(0, match.index).split('\n').length;
+        offenders.push(`${path.relative(ROOT, file)}:${line}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });

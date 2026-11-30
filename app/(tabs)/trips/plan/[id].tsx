@@ -656,11 +656,13 @@ export default function PlannedTripScreen() {
                           <Pressable
                             style={styles.datePickerOverlay}
                             onPress={() => setEditDatePickerVisible(false)}
+                            accessible={false}
                             testID="trip-plan-edit-date-picker-backdrop"
                           >
                             <Pressable
                               style={styles.datePickerSheet}
                               onPress={() => undefined}
+                              accessible={false}
                               testID="trip-plan-edit-date-picker"
                             >
                               <View style={styles.datePickerHeader}>
@@ -792,11 +794,13 @@ export default function PlannedTripScreen() {
                         <Pressable
                           style={styles.datePickerOverlay}
                           onPress={() => setEditEndDatePickerVisible(false)}
+                          accessible={false}
                           testID="trip-plan-edit-end-date-picker-backdrop"
                         >
                           <Pressable
                             style={styles.datePickerSheet}
                             onPress={() => undefined}
+                            accessible={false}
                             testID="trip-plan-edit-end-date-picker"
                           >
                             <View style={styles.datePickerHeader}>

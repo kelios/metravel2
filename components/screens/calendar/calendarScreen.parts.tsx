@@ -355,8 +355,8 @@ export function DateEditorModal({
         style={styles.modalKeyboardAvoider}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Pressable style={styles.modalOverlay} onPress={onClose}>
-          <Pressable style={styles.modalSheet} onPress={(event) => event.stopPropagation()}>
+        <Pressable style={styles.modalOverlay} onPress={onClose} accessible={false}>
+          <Pressable style={styles.modalSheet} onPress={(event) => event.stopPropagation()} accessible={false}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{i18nT('calendar:components.screens.calendar.calendarScreen_parts.status_v_kalendare_909c44a4')}</Text>
             <Text style={styles.modalSubtitle}>{subtitle}</Text>

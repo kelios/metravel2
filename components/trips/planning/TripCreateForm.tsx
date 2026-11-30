@@ -389,11 +389,13 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
                 <Pressable
                   style={styles.datePickerOverlay}
                   onPress={closeStartDatePicker}
+                  accessible={false}
                   testID="trip-create-date-picker-backdrop"
                 >
                   <Pressable
                     style={styles.datePickerSheet}
                     onPress={() => undefined}
+                    accessible={false}
                     testID="trip-create-date-picker"
                   >
                     <View style={styles.datePickerHeader}>
@@ -528,11 +530,13 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
               <Pressable
                 style={styles.datePickerOverlay}
                 onPress={closeEndDatePicker}
+                accessible={false}
                 testID="trip-create-end-date-picker-backdrop"
               >
                 <Pressable
                   style={styles.datePickerSheet}
                   onPress={() => undefined}
+                  accessible={false}
                   testID="trip-create-end-date-picker"
                 >
                   <View style={styles.datePickerHeader}>

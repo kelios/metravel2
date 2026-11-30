@@ -60,6 +60,7 @@ export const common = {
   'pdfPresets.category.print.description': "Оптимизировано для типографии",
   'action.cancel': "Отмена",
   'action.close': "Закрыть",
+  'action.closeMenu': "Закрыть меню",
   'action.delete': "Удалить",
   'appTelemetry.improveTitle': "Помогать улучшать приложение",
   'appTelemetry.improveDescription': "Отчёты о сбоях, события использования и ответы в квестах уходят на сервер MeTravel. Если вы вошли в аккаунт, события и ответы привязываются к нему. Почта, координаты и свободный текст не отправляются.",

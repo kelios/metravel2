@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, fireEvent, render } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { AccessibilityInfo, BackHandler, Text, View } from 'react-native'
 import { PaperProvider } from 'react-native-paper'
 import MenuOverlay from '@/components/ui/MenuOverlay.native'
@@ -143,6 +143,16 @@ describe('native menu overlay lifetime', () => {
     expect(utils.getByText('Underlying route')).toBeTruthy()
   })
 
+  it('renders an accessible dismiss backdrop beside the menu and honours the VoiceOver escape gesture', async () => {
+    const close = jest.fn()
+    const utils = await render(scene(true, close))
+    const backdrop = utils.getByRole('button', { name: 'Закрыть меню' })
+    expect(within(backdrop).queryByText('Login action')).toBeNull()
+    await fireEvent.press(backdrop)
+    await fireEvent(utils.getByTestId('native-menu-overlay'), 'accessibilityEscape')
+    expect(close).toHaveBeenCalledTimes(2)
+  })
+
   it('leaves the web adapter on the existing RNW Modal contract', async () => {
     const close = jest.fn()
     await render(<WebMenuOverlay visible onRequestClose={close} accessibilityLabel="Menu"
@@ -150,5 +160,9 @@ describe('native menu overlay lifetime', () => {
       <Text>Web menu</Text>
     </WebMenuOverlay>)
     expect(mockModalProps.mock.calls.at(-1)?.[0]).toMatchObject({ visible: true, transparent: true, animationType: 'fade', onRequestClose: close })
+    const backdrop = screen.getByRole('button', { name: 'Закрыть меню' })
+    expect(within(backdrop).queryByText('Web menu')).toBeNull()
+    await fireEvent.press(backdrop)
+    expect(close).toHaveBeenCalledTimes(1)
   })
 })

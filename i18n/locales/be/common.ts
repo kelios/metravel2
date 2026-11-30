@@ -60,6 +60,7 @@ export const common = {
   'pdfPresets.category.print.description': "Аптымізавана для друкарні",
   'action.cancel': "Скасаваць",
   'action.close': "Зачыніць",
+  'action.closeMenu': "Зачыніць меню",
   'action.delete': "Выдаліць",
   'appTelemetry.improveTitle': "Дапамагаць паляпшаць дадатак",
   'appTelemetry.improveDescription': "Справаздачы пра збоі, падзеі выкарыстання і адказы ў квэстах адпраўляюцца на сервер MeTravel. Калі вы ўвайшлі ў акаўнт, падзеі і адказы звязваюцца з ім. Пошта, каардынаты і свабодны тэкст не адпраўляюцца.",

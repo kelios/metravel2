@@ -10,5 +10,6 @@ export type MenuOverlayProps = {
   initialFocusRef: RefObject<ViewInstance | null>
   returnFocusRef: RefObject<ViewInstance | null>
   restoreFocusRef: RefObject<boolean>
+  /** Menu surface only. The overlay renders the dismiss backdrop as its sibling; do not wrap items in a Pressable. */
   children: ReactNode
 }

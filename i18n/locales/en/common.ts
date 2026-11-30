@@ -60,6 +60,7 @@ export const common = {
   'pdfPresets.category.print.description': "Optimized for professional printing",
   'action.cancel': "Cancel",
   'action.close': "Close",
+  'action.closeMenu': "Close menu",
   'action.delete': "Delete",
   'appTelemetry.improveTitle': "Help improve the app",
   'appTelemetry.improveDescription': "Crash reports, usage events and quest answers go to the MeTravel server. If you are signed in, events and answers are linked to your account. Email, coordinates and free text are not sent.",
