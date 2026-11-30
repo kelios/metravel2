@@ -79,7 +79,9 @@ describe('tracked production App Review scenarios', () => {
   it('first-launch scene dismisses onboarding after the answer, before the cold restart', () => {
     const steps = load('telemetry-consent-first-launch.json').steps;
     const accept = steps.findIndex((step: { id?: string; op: string }) => step.op === 'tapId' && step.id === 'app-telemetry-consent-accept');
-    const skip = steps.findIndex((step: { text?: string; op: string }) => step.op === 'tapText' && step.text === 'Skip onboarding');
+    const { sharedGenerated1: shared } = require('../../i18n/locales/ru/generated/shared_01')
+    const skipLabel = shared['components.onboarding.OnboardingScreen.propustit_onbording_fe00491b']
+    const skip = steps.findIndex((step: { text?: string; op: string }) => step.op === 'tapText' && step.text === skipLabel);
     const restart = steps.findIndex((step: { op: string }) => step.op === 'terminate');
     expect(accept).toBeGreaterThan(0);
     expect(skip).toBeGreaterThan(accept);
@@ -98,7 +100,10 @@ describe('tracked production App Review scenarios', () => {
     const ids = steps.map((step: { id?: string }) => step.id)
     for (const id of ['app-telemetry-consent-accept', 'app-telemetry-consent-decline', 'app-telemetry-consent-privacy']) expect(ids).toContain(id)
     const texts = steps.map((step: { text?: string }) => step.text).filter(Boolean)
-    for (const word of ['Crash reports', 'Usage events', 'Quest answers']) expect(texts.some((text: string) => text.startsWith(word))).toBe(true)
+    // The first launch is Russian by product decision (DEFAULT_LOCALE_PREFERENCE = explicit ru),
+    // so the prompt copy is asserted verbatim against the ru catalog the app renders.
+    const { common: ru } = require('../../i18n/locales/ru/common')
+    for (const key of ['consentTitle', 'consentLead', 'consentCrashes', 'consentUsage', 'consentQuests', 'consentWhere']) expect(texts).toContain(ru[`appTelemetry.${key}`])
     // Answer kept: after Yes and a cold restart the prompt stays absent and the switch is on.
     const restart = steps.findIndex((step: { op: string }) => step.op === 'terminate')
     const absentAfterRestart = steps.slice(restart).some((step: { id?: string; state?: string }) => step.id === 'app-telemetry-consent' && step.state === 'absent')

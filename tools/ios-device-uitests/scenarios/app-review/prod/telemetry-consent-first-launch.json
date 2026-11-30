@@ -8,10 +8,10 @@
   "completeReviewSegments": [],
   "device": "iPhone",
   "preconditions": [
-    "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
-    "Locale prerequisite: the text assertions and the onboarding 'Skip onboarding' button are EN. The consent prompt and onboarding carry no testID on their copy/skip control and the first prompt uses the device language, so on a device set to another language set the iOS device language to English BEFORE the reinstall (an in-app switch is impossible before the first answer). Only the consent buttons are language-independent (testIDs). Run IOS_QA_LOCALE=en.",
-    "OWNER STEP: delete the app and reinstall the exact build from TestFlight, then leave it on the first-launch prompt (do not tap anything). Consent state and install ID are per installation, so each run (rehearsal or capture) consumes the fresh install and needs another reinstall.",
-    "Do not run the helper before the reinstall: a device that already answered fails the first step by design."
+    "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Locale: the first launch is always Russian by product decision (docs/DEVELOPMENT.md 'Новый пользователь начинает с русского'; i18n/localeStorage.ts DEFAULT_LOCALE_PREFERENCE = explicit ru, applied by i18n/LocaleProvider.tsx). The device language does not affect it. Text assertions use the ru catalog (i18n/locales/ru/common.ts appTelemetry.consent*, generated/legal_01.ts app.tabs.privacy.1_kto_my_3a41f887, generated/navigation_01.ts HeaderContextBar.nazad_ffc60b96, generated/shared_01.ts OnboardingScreen.propustit_onbording_fe00491b - the accessibility label of the skip control, which has no testID). Consent buttons, settings and switch are anchored by testID. English is available through the header language switch after the first answer; the recording carries an English caption for the prompt. Run IOS_QA_LOCALE=ru.",
+    "OWNER STEP: a fresh install of the exact build from TestFlight whose consent prompt is still unanswered (do not tap anything). The answer is per installation: once a run taps Yes/No, another run needs another reinstall. A run that stopped before the answer leaves the install reusable.",
+    "Do not run the helper on an install that already answered: the first step fails by design."
   ],
   "cleanup": [
     "Ends with consent answered Yes. A later run of this scenario needs another owner reinstall. To return a device to No use Settings → Privacy and data (guest-privacy-settings)."
@@ -32,32 +32,32 @@
     {
       "op": "assert",
       "state": "exists",
-      "text": "Help improve the app?"
+      "text": "Помогать улучшать приложение?"
     },
     {
       "op": "assert",
       "state": "exists",
-      "text": "If you agree, the app will send us:"
+      "text": "Если вы согласитесь, приложение будет отправлять нам:"
     },
     {
       "op": "assert",
       "state": "exists",
-      "text": "Crash reports: error type, stack trace, device model, OS and app versions, installation ID."
+      "text": "Отчёты о сбоях: тип ошибки, стек вызовов, модель устройства, версии системы и приложения, идентификатор установки."
     },
     {
       "op": "assert",
       "state": "exists",
-      "text": "Usage events: app launches, sessions and actions in features, such as quest steps. If you are signed in, events are linked to your account."
+      "text": "События использования: запуск приложения, сессии и действия в функциях, например шаги квестов. Если вы вошли в аккаунт, события привязываются к нему."
     },
     {
       "op": "assert",
       "state": "exists",
-      "text": "Quest answers: the answer you type for a task with a checked answer, the attempt number, whether a hint was shown and the time to answer. Free-form answers are not sent; if you are signed in, answers are linked to your account."
+      "text": "Ответы в квестах: введённый ответ на задание с проверяемым ответом, номер попытки, была ли подсказка и время до ответа. Свободные ответы не отправляются; если вы вошли в аккаунт, ответы привязываются к нему."
     },
     {
       "op": "assert",
       "state": "exists",
-      "text": "This data goes only to the MeTravel server and is kept for no longer than 180 days. Email, coordinates and free text are not sent. You can change your choice at any time in Settings."
+      "text": "Сведения уходят только на сервер MeTravel и хранятся не дольше 180 дней. Почта, координаты и свободный текст не отправляются. Решение можно изменить в любой момент в настройках."
     },
     {
       "op": "assert",
@@ -88,11 +88,11 @@
       "op": "waitUntil",
       "state": "exists",
       "timeout": 15,
-      "text": "1. Who we are"
+      "text": "1. Кто мы"
     },
     {
       "op": "tapText",
-      "text": "Back"
+      "text": "Назад"
     },
     {
       "op": "waitUntil",
@@ -112,7 +112,7 @@
     },
     {
       "op": "tapText",
-      "text": "Skip onboarding",
+      "text": "Пропустить онбординг",
       "timeout": 20
     },
     {
