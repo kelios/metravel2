@@ -56,6 +56,15 @@ const normalizeArray = <T>(
   return value.map((item, index) => normalizeItem(item, `${label}[${index}]`));
 };
 
+const isCalendarMonthId = (id: number): boolean => id >= 1 && id <= 12;
+
+// `/getFiltersTravel/` orders months by the Russian name for every `lang`;
+// the dictionary id is the calendar month number. Unknown ids keep API order.
+const sortByCalendarMonth = (months: FilterDictionaryOption[]): FilterDictionaryOption[] => {
+  const calendar = months.filter((month) => isCalendarMonthId(month.id)).sort((a, b) => a.id - b.id);
+  return [...calendar, ...months.filter((month) => !isCalendarMonthId(month.id))];
+};
+
 export const normalizeFilterDictionaries = (payload: unknown): FilterDictionaries => {
   const response = asRecord(payload, 'filters response');
 
@@ -68,7 +77,7 @@ export const normalizeFilterDictionaries = (payload: unknown): FilterDictionarie
     ),
     companions: normalizeArray(response.companions, 'companions', normalizeDictionaryOption),
     complexity: normalizeArray(response.complexity, 'complexity', normalizeDictionaryOption),
-    month: normalizeArray(response.month, 'month', normalizeDictionaryOption),
+    month: sortByCalendarMonth(normalizeArray(response.month, 'month', normalizeDictionaryOption)),
     over_nights_stay: normalizeArray(
       response.over_nights_stay,
       'over_nights_stay',

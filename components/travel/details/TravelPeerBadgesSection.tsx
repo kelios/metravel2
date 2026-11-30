@@ -18,7 +18,7 @@ const ROW_SPACING = { marginTop: DESIGN_TOKENS.spacing.md } as const
 const TravelPeerBadgesSection: React.FC<{ travel: Travel }> = memo(
   function TravelPeerBadgesSection({ travel }) {
     const styles = useTravelDetailsStyles()
-    const { userId: currentUserId } = useAuth()
+    const { userId: currentUserId, isAuthenticated } = useAuth()
 
     const travelId = travel?.id
     const peerBadges = useTravelPeerBadges(travelId)
@@ -30,8 +30,10 @@ const TravelPeerBadgesSection: React.FC<{ travel: Travel }> = memo(
       return String(Number(currentUserId)) === String(Number(ownerId))
     }, [currentUserId, travel])
 
+    const canGive = isAuthenticated && !isOwnTravel
+
     if (travelId == null) return null
-    if (received.length === 0 && isOwnTravel) return null
+    if (received.length === 0 && !canGive) return null
 
     return (
       <View
@@ -41,7 +43,7 @@ const TravelPeerBadgesSection: React.FC<{ travel: Travel }> = memo(
         style={[styles.sectionContainer, styles.contentStable]}
       >
         <PeerBadgeReceivedRow items={received} title={i18nT('travel:components.travel.details.TravelPeerBadgesSection.nagrady_ot_soobschestva_8ec3eeb7')} />
-        {!isOwnTravel && (
+        {canGive && (
           <PeerBadgeGiveButton
             target="travel"
             travelId={travelId}

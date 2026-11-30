@@ -20,6 +20,25 @@ describe('filter dictionary runtime contract', () => {
     expect(normalizeFilterDictionaries(validFiltersPayload())).toEqual(validFiltersPayload());
   });
 
+  it('orders months by calendar number, not by the alphabetical API order', () => {
+    // Deployed `/getFiltersTravel/?lang=en` order (sorted by the Russian name), 2026-11-30.
+    const apiOrder = [8, 4, 12, 7, 6, 5, 3, 11, 10, 9, 2, 1];
+    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+      'August', 'September', 'October', 'November', 'December'];
+    const payload = validFiltersPayload();
+    payload.month = [
+      { id: 13, name: 'Unknown' },
+      ...apiOrder.map((id) => ({ id, name: names[id - 1] })),
+      { id: 0, name: 'Zero' },
+    ];
+
+    expect(normalizeFilterDictionaries(payload).month).toEqual([
+      ...names.map((name, index) => ({ id: index + 1, name })),
+      { id: 13, name: 'Unknown' },
+      { id: 0, name: 'Zero' },
+    ]);
+  });
+
   it('rejects a malformed option item', () => {
     const payload = validFiltersPayload();
     payload.categories = [{ id: 1, name: '' }];
