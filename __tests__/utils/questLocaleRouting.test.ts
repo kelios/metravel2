@@ -26,6 +26,13 @@ describe('quest-only language URL model', () => {
     '/quests/1/krakow-dragon', '/pl/travels/1'])('rejects unsupported or unsafe route %s', (path) => {
     expect(parseQuestLocaleRoute(path)).toBeNull();
   });
+  it.each(QUEST_LOCALES)('rejects missing quest slugs on %s published URLs', (locale) => {
+    for (const slug of [null, undefined, 'null', 'undefined', 'nan', 'none', 'false', '']) {
+      expect(buildQuestLocalePath(32, slug, locale)).toBeNull();
+    }
+    const prefix = locale === 'ru' ? '' : `/${locale}`;
+    expect(buildQuestLocalePath(32, 'kaunas-capital', locale)).toBe(`${prefix}/quests/32/kaunas-capital`);
+  });
   it('preserves RU numeric canonical and emits the same parser for pre-bundle boot', () => {
     expect(buildQuestLocalePath(1, 'krakow-dragon', 'ru')).toBe('/quests/1/krakow-dragon');
     const inlineParser = Function(`return ${getQuestLocaleRouteParserScript()}`)();

@@ -3,6 +3,7 @@ import { getActiveLocaleDefinition } from '@/i18n/format'
 import type { SupportedLocale } from '@/i18n/config'
 import { questCatalogPathForLocale } from '@/utils/questLocaleHubs'
 import { buildQuestLocalePath } from '@/utils/questLocaleRouting'
+import { buildQuestPath } from '@/utils/routePaths'
 import { buildQuestTouristTrip } from '@/utils/questTouristTrip'
 const SITE_URL = 'https://metravel.by';
 // The static HTML shell owns the WebSite/Organization declarations. Discovery
@@ -181,13 +182,14 @@ export function createQuestCatalogStructuredData({
   const items = quests.slice(0, 50).map((quest) => {
     const lat = toFiniteNumber(quest.lat);
     const lng = toFiniteNumber(quest.lng);
-    const questPath = !quest.cityId || !quest.id ? null
-      : localeHub ? buildQuestLocalePath(Number(quest.cityId), String(quest.id), localeHub) : `/quests/${quest.cityId}/${quest.id}`;
-    const questUrl = questPath ? `${SITE_URL}${questPath}` : null;
+    const questId = quest.id || '';
+    const questPath = localeHub
+      ? buildQuestLocalePath(Number(quest.cityId), String(questId), localeHub)
+      : buildQuestPath(quest.cityId, questId);
     return {
       '@type': 'CreativeWork',
       name: quest.title,
-      ...(questUrl ? { url: questUrl } : null),
+      ...(questPath && { url: `${SITE_URL}${questPath}` }),
       ...(quest.cover ? { image: [toAbsoluteUrl(quest.cover)] } : null),
       ...(quest.cityName || quest.countryName
         ? {

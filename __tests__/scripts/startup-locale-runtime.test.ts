@@ -41,6 +41,8 @@ describe('packaged startup locale boundaries', () => {
           const prefix = locale === 'ru' ? '' : '/' + locale;
           const pathname = prefix + '/quests/1/check';
           assert.equal(facade.buildQuestLocalePath(1, 'check', locale), pathname);
+          assert.equal(facade.buildQuestLocalePath(1, 'null', locale), null);
+          assert.equal(facade.buildQuestLocalePath(1, 'undefined', locale), null);
           assert.equal(bridge.resolveRequestLocale(pathname), locale);
           assert.equal(bridge.resolveRequestLocale('/_expo/loaders' + pathname), locale);
           assert.equal(shell.buildQuestLocaleHubPath(locale), prefix + '/quests');

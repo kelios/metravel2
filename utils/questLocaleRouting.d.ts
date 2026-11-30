@@ -16,6 +16,6 @@ export type QuestServingProjection = {
   ru_source_path: string | null;
   versions: { locale: SupportedLocale; path: string }[];
 };
-export function buildQuestLocalePath(cityId: number, questSlug: string, locale: SupportedLocale): string | null;
+export function buildQuestLocalePath(cityId: number, questSlug: string | null | undefined, locale: SupportedLocale): string | null;
 export function validateQuestServingProjection(raw: unknown, expected: QuestServingIdentity): QuestServingProjection | null;
 export function questServingAlternates(projection: QuestServingProjection | null): { locale: string; href: string }[];

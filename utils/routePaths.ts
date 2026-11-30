@@ -15,20 +15,9 @@
  * значениями.
  */
 
-const UNUSABLE_SEGMENTS = new Set(['', 'null', 'undefined', 'nan', 'none', 'false']);
+import { normalizeRouteSegment } from './routeSegment';
 
-/**
- * Приводит значение к сегменту пути. Возвращает `null`, если сегмент непригоден
- * для навигации: пусто, не-конечное число или строковый литерал пустоты.
- */
-export function normalizeRouteSegment(value: unknown): string | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value === 'number' && !Number.isFinite(value)) return null;
-  if (typeof value === 'object') return null;
-  const raw = String(value).trim();
-  if (UNUSABLE_SEGMENTS.has(raw.toLowerCase())) return null;
-  return raw;
-}
+export { normalizeRouteSegment };
 
 /** `true`, если значение годится как сегмент пути (см. `normalizeRouteSegment`). */
 export function isUsableRouteSegment(value: unknown): boolean {

@@ -1,4 +1,6 @@
-/* global module */
+/* global module, require */
+
+const { normalizeRouteSegment } = require('./routeSegment');
 
 // Shared quest city-alias logic used by the server-side publication (the quest
 // SSR projection scripts/lib/questWebProjection.js, generate-sitemap) and the
@@ -34,8 +36,8 @@ function stableTextCompare(a, b) {
 }
 
 function questRouteKey(quest) {
-  const questId = String(quest?.quest_id ?? quest?.id ?? '').trim();
-  const cityId = String(quest?.city_id ?? quest?.cityId ?? '').trim();
+  const questId = normalizeRouteSegment(quest?.quest_id ?? quest?.id);
+  const cityId = normalizeRouteSegment(quest?.city_id ?? quest?.cityId);
   if (!questId || !cityId) return null;
   return { cityId, questId, path: `/quests/${cityId}/${questId}` };
 }

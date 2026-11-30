@@ -1,6 +1,7 @@
 /* global module, require */
 
 const { QUEST_LOCALES, buildQuestLocalePath, parseQuestLocaleRoute } = require('./questLocaleRouting');
+const { normalizeRouteSegment } = require('./routeSegment');
 
 const HASH = /^[a-f0-9]{64}$/;
 const SEGMENT = /^[a-z0-9][a-z0-9_-]{0,159}$/;
@@ -122,7 +123,10 @@ function validateQuestPublicProjection(raw, route) {
       if (!item || !safePublicText(item.title, 2000) || !safePublicText(item.text)
           || !safePublicText(item.facts, 5000) || (item.path !== null && !safePublicPath(item.path))
           || (item.lang !== null && !QUEST_LOCALES.includes(item.lang))) return null;
-      items.push({ title: item.title, text: item.text, facts: item.facts, path: item.path, lang: item.lang });
+      const itemRoute = item.path && parseQuestPublicRoute(item.path);
+      const path = itemRoute?.kind === 'detail' && (!normalizeRouteSegment(itemRoute.city) || !normalizeRouteSegment(itemRoute.slug))
+        ? null : item.path;
+      items.push({ title: item.title, text: item.text, facts: item.facts, path, lang: item.lang });
     }
     sections.push({ heading: section.heading, paragraphs: section.paragraphs.slice(), items });
   }

@@ -148,6 +148,24 @@ describe('discoverySeo', () => {
     expect(JSON.stringify(jsonLd)).not.toContain('https://metravel.by/quests/1/krakow-dragon');
   });
 
+  it.each([null, 'en'] as const)('omits missing route segments from quest catalogue URLs (%s)', (localeHub) => {
+    const jsonLd = createQuestCatalogStructuredData({
+      canonical: `https://metravel.by${localeHub ? `/${localeHub}` : ''}/quests`,
+      title: 'Quests | MeTravel',
+      description: 'Quest catalogue.',
+      quests: [
+        { id: 'null', cityId: '32', title: 'Missing slug' },
+        { id: 'kaunas-capital', cityId: 'null', title: 'Missing city' },
+        { id: 'kaunas-capital', cityId: '32', title: 'Kaunas' },
+      ],
+      localeHub,
+    });
+    const serialized = JSON.stringify(jsonLd);
+    expect(serialized).not.toContain('/quests/32/null');
+    expect(serialized).not.toContain('/quests/null/kaunas-capital');
+    expect(serialized).toContain('/quests/32/kaunas-capital');
+  });
+
   it('creates the quest detail graph around the shared TouristTrip entity, without route facts it cannot know', () => {
     const jsonLd = createQuestDetailStructuredData({
       canonical: 'https://metravel.by/quests/minsk/minsk-cmok',

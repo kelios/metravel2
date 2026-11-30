@@ -3,11 +3,13 @@
 // Compatibility facade; boot and shell consumers use their narrower owners.
 const { QUEST_LOCALES, parseQuestLocaleRoute, parseQuestLocaleHubRoute, parseQuestUrlLocale } = require('./questLocalePath');
 const { buildQuestLocaleHubPath, getQuestLocaleRouteParserScript } = require('./questLocaleShell');
+const { normalizeRouteSegment } = require('./routeSegment');
 const QUEST_SLUG = /^[a-z0-9][a-z0-9_-]{0,159}$/;
 const QUEST_ORIGIN = 'https://metravel.by';
 
 function buildQuestLocalePath(cityId, questSlug, locale) {
-  if (!Number.isSafeInteger(cityId) || cityId <= 0 || !QUEST_SLUG.test(questSlug || '')
+  if (!Number.isSafeInteger(cityId) || cityId <= 0 || typeof questSlug !== 'string'
+    || !QUEST_SLUG.test(questSlug) || !normalizeRouteSegment(questSlug)
     || !QUEST_LOCALES.includes(locale)) return null;
   return `${locale === 'ru' ? '' : `/${locale}`}/quests/${cityId}/${questSlug}`;
 }

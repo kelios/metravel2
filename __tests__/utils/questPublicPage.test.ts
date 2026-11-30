@@ -48,6 +48,21 @@ describe('public quest route and selected projection', () => {
     expect(validateQuestPublicProjection(unsafe, route)).toBeNull();
   });
 
+  it.each(questPublicLocales)('keeps published %s prose when a related quest URL has a missing slug', (locale) => {
+    const raw = projection(locale);
+    const prefix = locale === 'ru' ? '' : `/${locale}`;
+    const path = `${prefix}/quests/7/null`;
+    const item = { title: 'Related quest', path, text: 'A historic site', facts: '', lang: null };
+    raw.page = { ...raw.page, sections: [{ heading: '', paragraphs: [], items: [
+      item, { ...item, path: raw.canonical_path },
+    ] }] };
+
+    const result = validateQuestPublicProjection(raw, parseQuestPublicRoute(raw.canonical_path)!);
+    expect(result?.page.sections[0].items).toEqual([
+      { ...item, path: null }, { ...item, path: raw.canonical_path },
+    ]);
+  });
+
   // #3321: route facts of #3317 — the backend's exact shape passes, absent is unknown, drift is a 503.
   it('keeps backend trip_facts of a detail and rejects their drift', () => {
     const raw = projection();

@@ -2,10 +2,21 @@ const {
   buildQuestCityAliasMap,
   buildQuestCityLandingGroups,
   findNearbyQuestCityGroups,
+  questRouteKey,
   questRouteVariants,
   resolveQuestCitySegment,
   normalizeQuestCityLegacyIds,
 } = require('@/utils/questCityAlias')
+
+describe('quest route keys', () => {
+  it('omits catalog entries with missing route segments', () => {
+    expect(questRouteKey({ quest_id: 'null', city_id: 32 })).toBeNull();
+    expect(questRouteKey({ quest_id: 'kaunas-capital', city_id: 'undefined' })).toBeNull();
+    expect(questRouteKey({ quest_id: 'kaunas-capital', city_id: 32 })).toEqual({
+      cityId: '32', questId: 'kaunas-capital', path: '/quests/32/kaunas-capital',
+    });
+  });
+});
 
 describe('retired quest city IDs', () => {
   const quests = [
