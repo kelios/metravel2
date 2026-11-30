@@ -8,7 +8,7 @@
   "completeReviewSegments": [],
   "device": "iPhone",
   "preconditions": [
-    "Installed candidate by.metravel.app 1.0.6 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
     "Guest session; Terms checkbox unchecked (state is per form instance and resets on navigation). No credentials are entered and no account is created."
   ],
   "cleanup": [

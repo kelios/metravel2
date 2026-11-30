@@ -8,7 +8,7 @@
   "completeReviewSegments": [],
   "device": "iPhone",
   "preconditions": [
-    "Installed candidate by.metravel.app 1.0.6 (17) from TestFlight, production API https://metravel.by, EN locale, portrait. OWNER STEP: the owner signs in as the permanent reviewer demo account (password typed by the owner only, no private-input canary on production) and leaves the app on any main screen. This scenario enters no credentials.",
+    "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, EN locale, portrait. OWNER STEP: the owner signs in as the permanent reviewer demo account (password typed by the owner only, no private-input canary on production) and leaves the app on any main screen. This scenario enters no credentials.",
     "accountRole of the plan: reviewer-demo."
   ],
   "cleanup": [
@@ -54,7 +54,7 @@
     {
       "op": "assert",
       "state": "exists",
-      "text": "iOS 1.0.6 · build 17 · release"
+      "text": "iOS 1.0.7 · build 17 · release"
     }
   ]
 }

@@ -8,7 +8,7 @@
   "completeReviewSegments": [],
   "device": "iPhone",
   "preconditions": [
-    "Installed candidate by.metravel.app 1.0.6 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
     "Production catalog has at least one trip and the quest 'warsaw-royal-route-lights' exists; first catalog row is opened, so it must be a published article."
   ],
   "cleanup": [

@@ -30,7 +30,7 @@ const EXPECTED = Object.freeze({
   productionOrigin: 'https://metravel.by',
   productName: 'metravel',
   scheme: 'metravel',
-  version: '1.0.6',
+  version: '1.0.7',
 });
 
 // Version and build number are bumped once in EXPECTED; Xcode checks derive from it.

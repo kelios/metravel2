@@ -8,7 +8,7 @@
   "completeReviewSegments": [],
   "device": "iPhone",
   "preconditions": [
-    "Installed candidate by.metravel.app 1.0.6 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
     "Telemetry consent was already answered on this device (a fresh install shows the prompt first, see telemetry-consent-first-launch). Build visibility on the home screen / TestFlight card is a recording step outside the app and is not asserted here."
   ],
   "cleanup": [
