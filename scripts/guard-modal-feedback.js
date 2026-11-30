@@ -3,6 +3,10 @@
 // Registered roots are checked structurally, including visibility and imports.
 // New direct toast/action/report consumers in a native Modal require a policy;
 // web-only branches are proved from their source rather than exempted by name.
+// Feedback is also transitive (PlaceCommentsPanel -> PlaceCommentItem ->
+// ContentSafetyActions -> showToast): a component rendered inside a native
+// Modal that resolves (Metro native rules) to a local module reaching feedback
+// counts as feedback of that Modal.
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
@@ -18,6 +22,9 @@ const MODAL_FEEDBACK_ROOTS = [
   ['components/article/ArticleEditor.ios.tsx', 'anchorModalVisible'],
   ['components/travel/ContentUpsertSection.tsx', 'isDescriptionFullscreen'],
   ['components/quests/QuestFullMap.native.tsx', 'fullscreenVisible'],
+  // Always-mounted discussion sheet: the parent unmounts it on close, so the
+  // bare `visible` prop (normalized to 'true') is its whole lifecycle.
+  ['components/places/PlaceCommentsPanel.tsx', 'true'],
 ].map(([file, visible]) => ({ file, visible, policy: 'host' }))
 
 // These are lifecycle policies, not permission to leave a retained modal unhosted.
@@ -46,18 +53,36 @@ const attribute = (node, name) => {
   return normalize(ts.isJsxExpression(attr.initializer) ? attr.initializer.expression?.getText() ?? '' : attr.initializer.getText())
 }
 
+const scriptKind = (file) => {
+  if (/\.ts$/.test(file)) return ts.ScriptKind.TS
+  if (/\.tsx$/.test(file)) return ts.ScriptKind.TSX
+  return ts.ScriptKind.JSX
+}
+const isLocalSpecifier = (module) => module.startsWith('@/') || module.startsWith('.')
+
 function sourceInfo(file, text) {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file))
   const nativeModals = new Set()
   const bottomSheets = new Set()
   const hosts = new Set()
   const rawHosts = new Set()
   const feedback = new Set()
   const webAliases = new Set()
+  // Local binding -> local module specifier, for components rendered as JSX.
+  const localImports = new Map()
+  const reExports = []
   source.statements.forEach((node) => {
+    if (ts.isExportDeclaration(node) && !node.isTypeOnly && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier) && isLocalSpecifier(node.moduleSpecifier.text)) reExports.push(node.moduleSpecifier.text)
     if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) return
     const module = node.moduleSpecifier.text
     const clause = node.importClause
+    if (clause && !clause.isTypeOnly && isLocalSpecifier(module)) {
+      if (clause.name) localImports.set(clause.name.text, module)
+      if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) localImports.set(clause.namedBindings.name.text, module)
+      if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+        clause.namedBindings.elements.forEach((item) => { if (!item.isTypeOnly) localImports.set(item.name.text, module) })
+      }
+    }
     if (module === 'react-native' && clause?.name) nativeModals.add(`${clause.name.text}.Modal`)
     // BottomSheet owns a native Modal too. Its modalContent slot retains hosts
     // and nested presentations at the full-screen layer, outside the panel.
@@ -90,17 +115,141 @@ function sourceInfo(file, text) {
   })
   const modals = []
   let usesFeedback = false
+  // Feedback this module emits towards whichever host is on top (hosts excluded).
+  let emitsFeedback = false
+  const renderedLocal = new Set()
+  const declarations = new Map()
   const visit = (node) => {
     if (ts.isVariableDeclaration(node) && node.initializer && /^Platform\.OS===['"]web['"]$/.test(normalize(node.initializer.getText()))) webAliases.add(node.name.getText())
-    if (ts.isCallExpression(node) && feedback.has(node.expression.getText())) usesFeedback = true
+    if ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name && ts.isIdentifier(node.name)) {
+      declarations.set(node.name.text, [...(declarations.get(node.name.text) ?? []), node])
+    }
+    if (ts.isCallExpression(node) && feedback.has(node.expression.getText())) { usesFeedback = true; emitsFeedback = true }
     if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      if (feedback.has(jsxName(node))) emitsFeedback = true
       if (feedback.has(jsxName(node)) || hosts.has(jsxName(node)) || rawHosts.has(jsxName(node))) usesFeedback = true
       if (nativeModals.has(jsxName(node))) modals.push(node)
+      const base = jsxName(node).split('.')[0]
+      if (localImports.has(base)) renderedLocal.add(localImports.get(base))
     }
     ts.forEachChild(node, visit)
   }
   visit(source)
-  return { source, modals, bottomSheets, hosts, rawHosts, usesFeedback, webAliases }
+  return { file, source, modals, bottomSheets, hosts, rawHosts, usesFeedback, emitsFeedback, webAliases, localImports, renderedLocal, reExports, declarations }
+}
+
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx']
+// Metro on iOS/Android: per extension `.<platform>`, then `.native`, then bare.
+// `.web` files never enter a native bundle and are not candidates here.
+const NATIVE_PLATFORM_SUFFIXES = [['.ios', '.native', ''], ['.android', '.native', '']]
+
+function resolveNativeModules(rootDir, fromFile, specifier) {
+  const base = specifier.startsWith('@/')
+    ? specifier.slice(2)
+    : path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), specifier))
+  const isFile = (rel) => fs.existsSync(path.join(rootDir, rel)) && fs.statSync(path.join(rootDir, rel)).isFile()
+  const resolved = new Set()
+  for (const suffixes of NATIVE_PLATFORM_SUFFIXES) {
+    const first = (stem) => {
+      if (SOURCE_EXTENSIONS.some((ext) => stem.endsWith(ext)) && isFile(stem)) return stem
+      for (const ext of SOURCE_EXTENSIONS) {
+        for (const suffix of suffixes) if (isFile(`${stem}${suffix}${ext}`)) return `${stem}${suffix}${ext}`
+      }
+      return undefined
+    }
+    const hit = first(base) ?? first(`${base}/index`)
+    if (hit && !/\.web\.[jt]sx?$/.test(hit)) resolved.add(hit)
+  }
+  return [...resolved]
+}
+
+// Transitive feedback graph over local native modules; cycle-safe fixed point.
+// Edges are rendered JSX components and local re-exports. Calls of local hooks
+// are not edges: they converge on app-global session toasts (stores/authStore),
+// which are not modal-scoped; the listed feedback hooks are matched by name.
+function createFeedbackResolver(rootDir) {
+  const nodes = new Map()
+  // A registered retained root keeps its feedback inside its own ModalToastHost.
+  const containedRoots = new Set(MODAL_FEEDBACK_ROOTS.map((entry) => entry.file))
+  const load = (file) => {
+    if (nodes.has(file)) return nodes.get(file)
+    const node = { file, direct: false, deps: [], result: undefined }
+    nodes.set(file, node)
+    if (containedRoots.has(file)) return node
+    const info = sourceInfo(file, fs.readFileSync(path.join(rootDir, file), 'utf8'))
+    node.direct = info.emitsFeedback
+    for (const specifier of new Set([...info.renderedLocal, ...info.reExports])) {
+      node.deps.push(...resolveNativeModules(rootDir, file, specifier))
+    }
+    return node
+  }
+  const reaches = (start) => {
+    const order = []
+    const stack = [start]
+    const seen = new Set()
+    while (stack.length) {
+      const file = stack.pop()
+      if (seen.has(file)) continue
+      seen.add(file)
+      const node = load(file)
+      order.push(node)
+      stack.push(...node.deps)
+    }
+    let changed = true
+    for (const node of order) if (node.result === undefined) node.result = node.direct
+    while (changed) {
+      changed = false
+      for (const node of order) {
+        if (!node.result && node.deps.some((dep) => nodes.get(dep).result)) { node.result = true; changed = true }
+      }
+    }
+    return load(start).result
+  }
+  // Shortest module chain from a rendered component to the module emitting feedback.
+  const chain = (start) => {
+    const previous = new Map([[start, null]])
+    const queue = [start]
+    while (queue.length) {
+      const file = queue.shift()
+      const node = nodes.get(file)
+      if (node.direct) {
+        const trail = []
+        for (let item = file; item; item = previous.get(item)) trail.unshift(item)
+        return trail
+      }
+      for (const dep of node.deps) if (!previous.has(dep) && nodes.get(dep).result) { previous.set(dep, file); queue.push(dep) }
+    }
+    return [start]
+  }
+  return (fromFile, specifiers) => {
+    for (const specifier of specifiers) {
+      for (const file of resolveNativeModules(rootDir, fromFile, specifier)) if (reaches(file)) return chain(file)
+    }
+    return undefined
+  }
+}
+
+// Local components rendered by this Modal, following same-file identifiers
+// (`{list}`, `footer={footer}`, `renderItem={renderRow}`) to their declarations.
+function modalLocalComponents(modal, info) {
+  const specifiers = new Set()
+  const seen = new Set()
+  const visit = (node) => {
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const base = jsxName(node).split('.')[0]
+      if (info.localImports.has(base)) specifiers.add(info.localImports.get(base))
+    }
+    if (ts.isIdentifier(node) && info.declarations.has(node.text) && !seen.has(node.text)) {
+      seen.add(node.text)
+      info.declarations.get(node.text).forEach((declaration) => {
+        const body = ts.isVariableDeclaration(declaration) ? declaration.initializer : declaration.body
+        if (body) visit(body)
+      })
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(modal)
+  return [...specifiers]
 }
 
 function isInModalContent(node, modal) {
@@ -134,6 +283,7 @@ function scanModalFeedback(rootDir) {
     }
   }
   ;['app', 'components', 'screens'].forEach(walk)
+  const transitiveFeedback = createFeedbackResolver(rootDir)
   for (const file of files) {
     const abs = path.join(rootDir, file)
     if (!fs.existsSync(abs)) { findings.push(`${file}: registered feedback root missing`); continue }
@@ -150,7 +300,11 @@ function scanModalFeedback(rootDir) {
       const visible = attribute(modal, 'visible') ?? 'true'
       const entry = expected.find((item) => normalize(item.visible) === visible)
       if (!entry && info.usesFeedback) { findings.push(`${file}: native Modal visible=${visible} uses feedback outside registry`); continue }
-      if (!entry) continue
+      if (!entry) {
+        const via = transitiveFeedback(file, modalLocalComponents(modal, info))
+        if (via) findings.push(`${file}: native Modal visible=${visible} uses feedback outside registry (transitively via ${via.join(' -> ')})`)
+        continue
+      }
       seen.add(entry)
       const retainedHosts = []
       const inspect = (node) => {
@@ -199,4 +353,4 @@ if (require.main === module) {
   }
   console.log('guard:modal-feedback: ok')
 }
-module.exports = { MODAL_FEEDBACK_ROOTS, TRANSIENT_MODALS, scanModalFeedback }
+module.exports = { MODAL_FEEDBACK_ROOTS, TRANSIENT_MODALS, scanModalFeedback, resolveNativeModules }

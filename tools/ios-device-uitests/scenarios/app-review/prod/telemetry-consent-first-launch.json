@@ -8,7 +8,7 @@
   "completeReviewSegments": [],
   "device": "iPhone",
   "preconditions": [
-    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Installed candidate by.metravel.app 1.0.6 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
     "OWNER STEP: delete the app and reinstall the exact build from TestFlight, then leave it on the first-launch prompt (do not tap anything). Consent state and install ID are per installation, so each run (rehearsal or capture) consumes the fresh install and needs another reinstall.",
     "Do not run the helper before the reinstall: a device that already answered fails the first step by design."
   ],

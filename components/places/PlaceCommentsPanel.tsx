@@ -7,6 +7,7 @@ import PlaceCommentItem from '@/components/places/PlaceCommentItem'
 import { CommentForm } from '@/components/travel/CommentForm'
 import BottomSheet from '@/components/ui/BottomSheet'
 import Button from '@/components/ui/Button'
+import ModalToastHost from '@/components/ui/ModalToastHost'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { usePlaceComments } from '@/hooks/usePlaceComments'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
@@ -134,6 +135,9 @@ export default function PlaceCommentsPanel({ pointId, placeTitle, onClose }: Pro
       panelStyle={styles.panel}
       keyboardAware
       footer={footer}
+      // Report/hide/block toasts from PlaceCommentItem -> ContentSafetyActions
+      // fire after the reason sheet closes; the root host sits under this Modal.
+      modalContent={<ModalToastHost visible />}
     >
       {wide ? list : (
         <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">{list}</ScrollView>

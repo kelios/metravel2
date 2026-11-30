@@ -1,7 +1,7 @@
 const fs = require('fs')
 const path = require('path')
 const { makeTempDir, removeDir, writeTextFile } = require('./cli-test-utils')
-const { MODAL_FEEDBACK_ROOTS, TRANSIENT_MODALS, scanModalFeedback } = require('@/scripts/guard-modal-feedback')
+const { MODAL_FEEDBACK_ROOTS, TRANSIENT_MODALS, scanModalFeedback, resolveNativeModules } = require('@/scripts/guard-modal-feedback')
 
 const repoRoot = process.cwd()
 
@@ -23,7 +23,10 @@ describe('native modal feedback registry (#2440)', () => {
     'rejects a missing retained host in %s', (file: string, visible: string) => {
       const abs = path.join(root, file)
       const text = fs.readFileSync(abs, 'utf8')
-      writeTextFile(abs, text.replace(`<ModalToastHost visible={${visible}} />`, '{/* ModalToastHost is required, a comment cannot supply it. */}'))
+      // Always-mounted roots register visible='true' and use the bare boolean prop.
+      const host = visible === 'true' ? '<ModalToastHost visible />' : `<ModalToastHost visible={${visible}} />`
+      expect(text).toContain(host)
+      writeTextFile(abs, text.replace(host, '{/* ModalToastHost is required, a comment cannot supply it. */}'))
       expect(scanModalFeedback(root)).toEqual(expect.arrayContaining([expect.stringContaining('needs one retained ModalToastHost')]))
     },
   )
@@ -109,5 +112,89 @@ describe('native modal feedback registry (#2440)', () => {
     const abs = path.join(root, file)
     writeTextFile(abs, fs.readFileSync(abs, 'utf8').replaceAll('setModalOpen(false)', 'setModalOpen(true)'))
     expect(scanModalFeedback(root)).toEqual(expect.arrayContaining([expect.stringContaining('handleRemove must close status sheet before feedback')]))
+  })
+  describe('transitive feedback through rendered local components', () => {
+    const writeChain = () => {
+      writeTextFile(path.join(root, 'components/demo/DemoRow.tsx'), `
+        import ContentSafetyActions from '@/components/safety/ContentSafetyActions'
+        export default function DemoRow() { return <ContentSafetyActions /> }
+      `)
+      writeTextFile(path.join(root, 'components/demo/DemoList.tsx'), `
+        import DemoRow from './DemoRow'
+        export const DemoList = () => <DemoRow />
+      `)
+    }
+    const sheet = (slot: string) => `
+      import BottomSheet from '@/components/ui/BottomSheet'
+      ${slot ? "import ModalToastHost from '@/components/ui/ModalToastHost'" : ''}
+      import { DemoList } from '@/components/demo/DemoList'
+      export default function DemoSheet() {
+        const list = <DemoList />
+        return <BottomSheet visible onClose={close} title="Read" ${slot}>{list}</BottomSheet>
+      }
+    `
+
+    it('flags a BottomSheet whose rendered component reaches feedback only transitively', () => {
+      writeChain()
+      writeTextFile(path.join(root, 'components/demo/DemoSheet.tsx'), sheet(''))
+      expect(scanModalFeedback(root)).toEqual([
+        'components/demo/DemoSheet.tsx: native Modal visible=true uses feedback outside registry (transitively via components/demo/DemoList.tsx -> components/demo/DemoRow.tsx)',
+      ])
+    })
+
+    it('accepts the transitive consumer once registered with a retained host in modalContent', () => {
+      writeChain()
+      writeTextFile(path.join(root, 'components/demo/DemoSheet.tsx'), sheet('modalContent={<ModalToastHost visible />}'))
+      MODAL_FEEDBACK_ROOTS.push({ file: 'components/demo/DemoSheet.tsx', visible: 'true', policy: 'host' })
+      try {
+        expect(scanModalFeedback(root)).toEqual([])
+      } finally {
+        MODAL_FEEDBACK_ROOTS.pop()
+      }
+    })
+
+    it('terminates on import cycles and still finds feedback inside the cycle', () => {
+      writeTextFile(path.join(root, 'components/demo/A.tsx'), `import B from './B'\nexport default function A() { return <B /> }`)
+      writeTextFile(path.join(root, 'components/demo/B.tsx'), `
+        import A from './A'
+        import { showToast } from '@/utils/toast'
+        export default function B() { return <A onPress={() => showToast({})} /> }
+      `)
+      writeTextFile(path.join(root, 'components/demo/Cycle.tsx'), `
+        import { Modal } from 'react-native'
+        import A from './A'
+        export const Cycle = () => <Modal visible><A /></Modal>
+      `)
+      expect(scanModalFeedback(root)).toEqual([
+        'components/demo/Cycle.tsx: native Modal visible=true uses feedback outside registry (transitively via components/demo/A.tsx -> components/demo/B.tsx)',
+      ])
+    })
+
+    it('resolves Metro native variants and ignores web-only implementations', () => {
+      writeTextFile(path.join(root, 'components/demo/Row.web.tsx'), `import { showToast } from '@/utils/toast'\nexport default () => showToast({})`)
+      writeTextFile(path.join(root, 'components/demo/Row.tsx'), 'export default () => null')
+      writeTextFile(path.join(root, 'components/demo/Plain.tsx'), `
+        import { Modal } from 'react-native'
+        import Row from './Row'
+        export const Plain = () => <Modal visible><Row /></Modal>
+      `)
+      expect(resolveNativeModules(root, 'components/demo/Plain.tsx', './Row')).toEqual(['components/demo/Row.tsx'])
+      expect(scanModalFeedback(root)).toEqual([])
+
+      writeTextFile(path.join(root, 'components/demo/Row.ios.tsx'), `import ContentSafetyActions from '@/components/safety/ContentSafetyActions'\nexport default () => <ContentSafetyActions />`)
+      expect(resolveNativeModules(root, 'components/demo/Plain.tsx', './Row')).toEqual(['components/demo/Row.ios.tsx', 'components/demo/Row.tsx'])
+      expect(scanModalFeedback(root)).toEqual([
+        'components/demo/Plain.tsx: native Modal visible=true uses feedback outside registry (transitively via components/demo/Row.ios.tsx)',
+      ])
+    })
+
+    it('does not propagate feedback contained by a registered retained root', () => {
+      writeTextFile(path.join(root, 'components/demo/Opener.tsx'), `
+        import { Modal } from 'react-native'
+        import ShareBadgeSheet from '@/components/achievements/ShareBadgeSheet'
+        export const Opener = () => <Modal visible><ShareBadgeSheet visible /></Modal>
+      `)
+      expect(scanModalFeedback(root)).toEqual([])
+    })
   })
 })

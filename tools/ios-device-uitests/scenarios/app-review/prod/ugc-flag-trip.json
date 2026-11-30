@@ -8,12 +8,12 @@
   ],
   "device": "iPhone",
   "preconditions": [
-    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, portrait. OWNER STEP: the owner is signed in as the reviewer demo account; this scenario enters no credentials.",
+    "Installed candidate by.metravel.app 1.0.6 (17) from TestFlight, production API https://metravel.by, EN locale, portrait. OWNER STEP: the owner is signed in as the reviewer demo account; this scenario enters no credentials.",
     "Fixture: public trip plan 118 owned by the E2E_EMAIL2 account (not the signed-in account), made public immediately before the run and listed in the public Travel companions catalog. The reviewer has no open report on trip 118 (a 409 is shown as 'You have already reported this' in the same toast, so the newly created report row is confirmed through the admin API during cleanup).",
     "accountRole of the plan: reviewer-demo."
   ],
   "cleanup": [
-    "Production report row and moderator e-mail are real: record the created report id (reporter, content_type trip, object 118), dismiss it as admin (PATCH /api/reports/<id>/ action dismiss) and verify status; then delete trip 118 as its owner and verify the public catalog is back to its baseline. Registry: .codex-temp/app-review-1.0.6-16/selective/cleanup-registry.json."
+    "Production report row and moderator e-mail are real: record the created report id (reporter, content_type trip, object 118), dismiss it as admin (PATCH /api/reports/<id>/ action dismiss) and verify status; then delete trip 118 as its owner and verify the public catalog is back to its baseline. Registry: .codex-temp/app-review-1.0.6-17/selective/cleanup-registry.json."
   ],
   "uncovered": [
     "The confirmation toast is one accessibility element (react-native-toast-message TouchableOpacity, id toastTouchableContainer), so its 'Report sent' / 24-hour wording is not a separate static text the runner can match: the run asserts the 24-hour notice in the reason sheet (RN exposes it as two nested static texts) and a visible, hittable toast after the sheet closed on success (an error keeps the sheet open with report-error); the wording is shown in the recording and the created report row is verified through the admin API during cleanup.",

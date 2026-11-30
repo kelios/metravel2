@@ -8,7 +8,7 @@
   "completeReviewSegments": [],
   "device": "iPad",
   "preconditions": [
-    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, guest (no account), landscape (director rotates the device before the run; the scenario does not depend on orientation). The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Installed candidate by.metravel.app 1.0.6 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), landscape (director rotates the device before the run; the scenario does not depend on orientation). The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
     "iPad mini 6 landscape is 1133 pt wide, below the 1280 pt where the header shows the desktop account menu; here the menu is the 'More' sheet (the same single menu source). The wide AccountMenu is covered by __tests__/components/layout/nativeNoCookieUi.test.tsx, not by this device."
   ],
   "cleanup": [

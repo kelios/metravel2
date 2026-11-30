@@ -1,6 +1,6 @@
 import React from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native'
 
 import { applyAuthorBlock, resetBlockedAuthorStateForTests } from '@/api/blockSensitiveQueries'
 import { deletePlaceComment, getPlaceComments, postPlaceComment, type PlaceComment } from '@/api/placeComments'
@@ -12,6 +12,10 @@ import { createTestQueryClient } from '@/__tests__/helpers/testQueryClient'
 
 const mockRequireAuth = jest.fn(() => false)
 jest.mock('@/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ requireAuth: mockRequireAuth }) }))
+jest.mock('@/components/ui/ToastHost', () => {
+  const { View } = require('react-native')
+  return () => <View testID="place-comments-toast-host" />
+})
 jest.mock('@/utils/confirmAction', () => ({ confirmAction: jest.fn(async () => true) }))
 jest.mock('@/api/placeComments', () => ({
   PLACE_COMMENT_MAX_LENGTH: 10_000,
@@ -156,4 +160,21 @@ it('uses the common block registry to immediately remove foreign content from th
   await act(() => applyAuthorBlock(view.client, 8))
   await waitFor(() => expect(view.queryByText('Заблокированный автор')).toBeNull())
   expect(view.getByText('Оставшийся комментарий')).toBeTruthy()
+})
+
+it('retains a toast host above the native sheet panel for report feedback, removed with the sheet', async () => {
+  useAuthStore.setState({ isAuthenticated: true, userId: '7' })
+  get.mockResolvedValueOnce({ results: [entry(2, 'Чужая заметка')], next: null })
+  const view = await renderDiscussions()
+  expect(view.queryByTestId('place-comments-toast-host')).toBeNull()
+  await view.open()
+  await waitFor(() => expect(view.getByTestId('place-comment-safety-2-menu')).toBeTruthy())
+  // Report/hide/block toasts fire after the reason sheet closes: the host must
+  // sit in BottomSheet's modalContent slot, outside the constrained panel.
+  expect(within(view.getByTestId('bottom-sheet-root')).getAllByTestId('place-comments-toast-host')).toHaveLength(1)
+  expect(within(view.getByTestId('bottom-sheet-panel')).queryByTestId('place-comments-toast-host')).toBeNull()
+
+  await fireEvent.press(view.getByTestId('bottom-sheet-backdrop'))
+  await waitFor(() => expect(view.queryByTestId('place-comments-list')).toBeNull())
+  expect(view.queryByTestId('place-comments-toast-host')).toBeNull()
 })
