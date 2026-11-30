@@ -78,6 +78,12 @@ function SidebarActionButton({
     }
 
     const isOpen = hovered && !disabled;
+    // Чип-подсказка — только web-аффорданс наведения: скрыт он лишь веб-стилем
+    // `opacity: 0` (QuestsSidebar.styles.ts), а на native iPad (не-overlay ширина)
+    // абсолютные чипы всех кнопок рисовались всегда и налезали друг на друга
+    // («Показ… Рядом Д… Развернуть все»). На native подпись остаётся в
+    // accessibilityLabel, как у icon-only кнопки мобильной ветки.
+    const showHoverLabel = Platform.OS === 'web';
     return (
         <Pressable
             style={[
@@ -95,20 +101,22 @@ function SidebarActionButton({
             testID={testID}
         >
             <NavigationIcon name={icon} size={18} color={iconColor} />
-            <View
-                pointerEvents="none"
-                style={[
-                    styles.sidebarActionPillLabelWrap,
-                    labelAlign === 'end'
-                        ? styles.sidebarActionPillLabelWrapEnd
-                        : styles.sidebarActionPillLabelWrapStart,
-                    isOpen && styles.sidebarActionPillLabelWrapOpen,
-                ]}
-            >
-                <Text numberOfLines={1} style={styles.sidebarActionPillLabel}>
-                    {label}
-                </Text>
-            </View>
+            {showHoverLabel && (
+                <View
+                    pointerEvents="none"
+                    style={[
+                        styles.sidebarActionPillLabelWrap,
+                        labelAlign === 'end'
+                            ? styles.sidebarActionPillLabelWrapEnd
+                            : styles.sidebarActionPillLabelWrapStart,
+                        isOpen && styles.sidebarActionPillLabelWrapOpen,
+                    ]}
+                >
+                    <Text numberOfLines={1} style={styles.sidebarActionPillLabel}>
+                        {label}
+                    </Text>
+                </View>
+            )}
         </Pressable>
     );
 }
