@@ -5,13 +5,16 @@
 # «Популярные» (#1790) первый квест списка больше не стабилен. «Квест по Кракову:
 # Вавельский дракон» (`krakow-dragon`) — 9 точек на карте, из них 6 с заданиями:
 # строка прогресса «Задания: 0 / 6», карта «9 точек на карте».
-# Только гость (вкладка «Профиль» → «Войдите в аккаунт»): сброс пишет в локальный
+# Только гость (вкладка «Профиль» → guest-account-prompt-login): сброс пишет в локальный
 # прогресс и не трогает прохождения аккаунта.
 appId: by.metravel.app
 ---
 - runFlow: launch.yaml
 - tapOn: "Профиль"
-- assertVisible: "Войдите в аккаунт"
+- extendedWaitUntil:
+    visible:
+      id: "guest-account-prompt-login"
+    timeout: 15000
 # Квест открывается по id deep link'ом: Maestro на Android не вводит кириллицу
 # (`inputText` → «Unicode character input is not supported»), поиск по названию недоступен.
 - openLink: "metravel://quests/krakow/krakow-dragon"

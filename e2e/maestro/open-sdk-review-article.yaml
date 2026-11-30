@@ -5,7 +5,10 @@ appId: by.metravel.app
 ---
 - runFlow: launch.yaml
 - tapOn: "Профиль"
-- assertVisible: "Войдите в аккаунт"
+- extendedWaitUntil:
+    visible:
+      id: "guest-account-prompt-login"
+    timeout: 15000
 - openLink: "metravel://travels/rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety"
 - runFlow: confirm-ios-app-link.yaml
 - extendedWaitUntil:

@@ -6,14 +6,17 @@
 # конкретный квест через срез «Квесты с отзывами» (лист «Выбрать город»), а не
 # первую карточку каталога. Поиск по названию не используется: Maestro на Android
 # не вводит кириллицу (`inputText` → «Unicode character input is not supported»).
-# Гостевой прогон: вкладка «Профиль» показывает «Войдите в аккаунт» до любого
+# Гостевой прогон: вкладка «Профиль» показывает гостевой prompt (guest-account-prompt-login) до любого
 # действия (на главной у гостя кнопки «Войти» нет — только «Открыть меню»),
 # прогресс аккаунта не трогаем.
 appId: by.metravel.app
 ---
 - runFlow: launch.yaml
 - tapOn: "Профиль"
-- assertVisible: "Войдите в аккаунт"
+- extendedWaitUntil:
+    visible:
+      id: "guest-account-prompt-login"
+    timeout: 15000
 - tapOn: "Квесты"
 - assertVisible: "Все квесты"
 - tapOn: "Выбрать город"

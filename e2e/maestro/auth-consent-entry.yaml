@@ -4,9 +4,12 @@ appId: by.metravel.app
 ---
 - runFlow: launch.yaml
 - tapOn: "Профиль"
-- assertVisible: "Войдите в аккаунт"
+- extendedWaitUntil:
+    visible:
+      id: "guest-account-prompt-login"
+    timeout: 15000
 - tapOn:
-    id: "empty-state-action"
+    id: "guest-account-prompt-login"
 - extendedWaitUntil:
     visible:
       text: "^С возвращением$"
