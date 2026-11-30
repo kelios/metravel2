@@ -7,4 +7,4 @@
 
 - [x] 2.1 Run focused static checks and real Git and lock regressions.
 - [x] 2.2 Complete independent code review and validate the OpenSpec change.
-- [ ] 2.3 Run build-only acceptance from sibling clones and record the evidence.
+- [x] 2.3 Run build-only acceptance from sibling clones and record the evidence.
