@@ -52,6 +52,48 @@
       "text": "You are logged in"
     },
     {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "wait",
+      "sec": 1.5
+    },
+    {
+      "op": "waitUntil",
+      "state": "hittable",
+      "timeout": 5,
+      "id": "app-version-card"
+    },
+    {
       "op": "assert",
       "state": "exists",
       "text": "iOS 1.0.7 · build 17 · release"
