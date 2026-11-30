@@ -4,7 +4,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
-const { runnerSourceHash, validateSteps, assertExecutionReceipt } = require('../tools/ios-device-uitests/run')
+const { runnerSourceHash, validateSteps, assertExecutionReceipt, applyFixtures } = require('../tools/ios-device-uitests/run')
 
 const { loadFlow, validateFlowReceipt } = require('./native-review-flow')
 const AUTH_SCENES = new Set(['login', 'register', 'account-delete'])
@@ -82,7 +82,7 @@ function validateReadiness(plan, { directory = process.cwd(), now = Date.now() }
         }
       } else if (scenario.id !== id) fail(`${id}: regression id does not match scenario`)
       if (report.schemaVersion !== 1 || report.status !== 'passed' || report.exitCode !== 0 || report.layer !== 'physical-ios' || report.mode !== 'rehearsal') fail(`${label}: no successful physical rehearsal`)
-      try { assertExecutionReceipt(report.execution, scenario.steps) } catch { fail(`${label}: missing or mismatched completed execution evidence`) }
+      try { assertExecutionReceipt(report.execution, applyFixtures(scenario.steps, report.fixtures || {})) } catch { fail(`${label}: missing or mismatched completed execution evidence`) }
       if (report.observedCandidate?.version !== plan.candidate?.version || report.observedCandidate?.build !== plan.candidate?.build) fail(`${label}: installed candidate was not verified`)
       if (report.scenario?.id !== scenario.id || report.scenario?.sha256 !== createHash('sha256').update(raw).digest('hex')) fail(`${label}: scenario changed since rehearsal`)
       if (report.runner?.sourceSha256 !== currentRunner || report.runner?.fingerprint !== plan.runnerFingerprint) fail(`${label}: runner identity changed`)

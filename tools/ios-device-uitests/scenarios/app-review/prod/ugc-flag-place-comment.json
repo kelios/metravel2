@@ -10,6 +10,7 @@
   "preconditions": [
     "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, EN locale, portrait. OWNER STEP: the owner is signed in as the reviewer demo account; this scenario enters no credentials.",
     "Fixture: place comment 3 by the E2E_EMAIL2 account (not the signed-in account) on place point 356, the first card of the default Places catalog for this viewer (verified by a navigation probe on 2026-11-30). The reviewer has no open report on place_comment 3 (a 409 is shown as 'You have already reported this' in the same toast, so the newly created report row is confirmed through the admin API during cleanup).",
+    "Fixture ids are not hardcoded: the runner substitutes ${FIXTURE_COMMENT_ID} (place comment id, e.g. 3) and ${FIXTURE_PLACE_ID} (place point id, e.g. 356) from env IOS_QA_FIXTURE_COMMENT_ID / IOS_QA_FIXTURE_PLACE_ID; an unset value fails before any device work (except --validate, which checks placeholder syntax only). The values are recorded in report.fixtures.",
     "accountRole of the plan: reviewer-demo."
   ],
   "cleanup": [
@@ -29,16 +30,16 @@
     { "op": "waitUntil", "id": "footer-more-item-logout", "state": "exists", "timeout": 10 },
     { "op": "waitUntil", "id": "footer-more-item-places", "state": "hittable", "timeout": 10 },
     { "op": "tapId", "id": "footer-more-item-places" },
-    { "op": "waitUntil", "id": "places-card-slot-356", "state": "exists", "timeout": 30 },
-    { "op": "waitUntil", "id": "place-discussion-356", "state": "hittable", "timeout": 15 },
-    { "op": "tapId", "id": "place-discussion-356" },
+    { "op": "waitUntil", "id": "places-card-slot-${FIXTURE_PLACE_ID}", "state": "exists", "timeout": 30 },
+    { "op": "waitUntil", "id": "place-discussion-${FIXTURE_PLACE_ID}", "state": "hittable", "timeout": 15 },
+    { "op": "tapId", "id": "place-discussion-${FIXTURE_PLACE_ID}" },
     { "op": "waitUntil", "id": "place-comments-list", "state": "exists", "timeout": 15 },
-    { "op": "waitUntil", "id": "place-comment-3", "state": "exists", "timeout": 15 },
-    { "op": "assert", "id": "place-comment-delete-3", "state": "absent" },
-    { "op": "waitUntil", "id": "place-comment-safety-3-menu", "state": "hittable", "timeout": 10 },
-    { "op": "tapId", "id": "place-comment-safety-3-menu" },
-    { "op": "waitUntil", "id": "place-comment-safety-3-report", "state": "hittable", "timeout": 5 },
-    { "op": "tapId", "id": "place-comment-safety-3-report" },
+    { "op": "waitUntil", "id": "place-comment-${FIXTURE_COMMENT_ID}", "state": "exists", "timeout": 15 },
+    { "op": "assert", "id": "place-comment-delete-${FIXTURE_COMMENT_ID}", "state": "absent" },
+    { "op": "waitUntil", "id": "place-comment-safety-${FIXTURE_COMMENT_ID}-menu", "state": "hittable", "timeout": 10 },
+    { "op": "tapId", "id": "place-comment-safety-${FIXTURE_COMMENT_ID}-menu" },
+    { "op": "waitUntil", "id": "place-comment-safety-${FIXTURE_COMMENT_ID}-report", "state": "hittable", "timeout": 5 },
+    { "op": "tapId", "id": "place-comment-safety-${FIXTURE_COMMENT_ID}-report" },
     { "op": "waitUntil", "id": "report-reason-spam", "state": "hittable", "timeout": 10 },
     { "op": "assert", "text": "Our moderators will review it within 24 hours.", "state": "count", "count": 2 },
     { "op": "tapId", "id": "report-reason-spam" },
@@ -47,6 +48,6 @@
     { "op": "waitUntil", "id": "report-submit", "state": "absent", "timeout": 15 },
     { "op": "waitUntil", "id": "toastTouchableContainer", "state": "hittable", "timeout": 10 },
     { "op": "assert", "id": "report-error", "state": "absent" },
-    { "op": "assert", "id": "place-comment-3", "state": "count", "count": 1 }
+    { "op": "assert", "id": "place-comment-${FIXTURE_COMMENT_ID}", "state": "count", "count": 1 }
   ]
 }

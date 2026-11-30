@@ -6,7 +6,7 @@
     "launch-cold"
   ],
   "completeReviewSegments": [],
-  "device": "iPhone",
+  "device": "iPhone, iPad",
   "preconditions": [
     "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
     "Telemetry consent was already answered on this device (a fresh install shows the prompt first, see telemetry-consent-first-launch). Build visibility on the home screen / TestFlight card is a recording step outside the app and is not asserted here."
@@ -15,6 +15,7 @@
     "None: read-only. Terminating a foreground app with consent granted makes the next start send an abnormal_exit crash report (production telemetry); run it on a device whose answer is No or accept that report."
   ],
   "uncovered": [
+    "Selector is layout-independent: travel-row-0 exists on the iPhone one-column and the iPad multi-column list; the row itself is not tapped here (on iPad it is covered by the card and not hittable).",
     "Build number visible on screen: a guest has no version card (it lives in the signed-in Settings); the installed build is bound by the helper through devicectl."
   ],
   "steps": [
@@ -39,6 +40,10 @@
       "op": "waitUntil",
       "state": "hittable",
       "timeout": 10,
+      "id": "footer-item-home"
+    },
+    {
+      "op": "tapId",
       "id": "footer-item-home"
     },
     {

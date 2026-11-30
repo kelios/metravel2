@@ -197,6 +197,24 @@ describe('native recording readiness', () => {
     write()
     expect(check()).toContain(`modal-reopen: ${group}.${key} mismatch`)
   })
+  describe('scenario fixtures', () => {
+    const fixtureSteps = [{ op: 'tapId', id: 'trip-card-${FIXTURE_TRIP_ID}' }, { op: 'assert', id: 'trip-detail-${FIXTURE_TRIP_ID}', state: 'exists' }]
+    const resolved = (id: string) => fixtureSteps.map((step) => ({ ...step, id: step.id.replace('${FIXTURE_TRIP_ID}', id) }))
+    const useFixtureScenario = (fixtures: Record<string, string> | undefined) => {
+      scenario.steps = fixtureSteps
+      report.execution = executionFor(resolved('118'))
+      if (fixtures) report.fixtures = fixtures
+      write()
+    }
+    it('accepts a report whose recorded fixtures reproduce the executed steps', () => {
+      useFixtureScenario({ FIXTURE_TRIP_ID: '118' })
+      expect(check()).toEqual([])
+    })
+    it.each([[{ FIXTURE_TRIP_ID: '119' }], [{}], [undefined]])('rejects fixtures %j that do not match the executed steps', (fixtures) => {
+      useFixtureScenario(fixtures as Record<string, string> | undefined)
+      expect(check().join('\n')).toContain('mismatched completed execution evidence')
+    })
+  })
   it('rejects scenario edits after rehearsal', () => {
     fs.appendFileSync(path.join(directory, 'scene.json'), '\n')
     expect(check()).toContain('modal-reopen: scenario changed since rehearsal')

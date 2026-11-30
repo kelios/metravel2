@@ -10,6 +10,7 @@
   "preconditions": [
     "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, EN locale, portrait. OWNER STEP: the owner is signed in as the reviewer demo account; this scenario enters no credentials.",
     "Fixture: public trip plan 118 owned by the E2E_EMAIL2 account (not the signed-in account), made public immediately before the run and listed in the public Travel companions catalog. The reviewer has no open report on trip 118 (a 409 is shown as 'You have already reported this' in the same toast, so the newly created report row is confirmed through the admin API during cleanup).",
+    "Fixture id is not hardcoded: the runner substitutes ${FIXTURE_TRIP_ID} (public trip plan id, e.g. 118) from env IOS_QA_FIXTURE_TRIP_ID; an unset value fails before any device work (except --validate, which checks placeholder syntax only). The value is recorded in report.fixtures.",
     "accountRole of the plan: reviewer-demo."
   ],
   "cleanup": [
@@ -30,9 +31,9 @@
     { "op": "waitUntil", "id": "footer-more-item-trips", "state": "hittable", "timeout": 10 },
     { "op": "tapId", "id": "footer-more-item-trips" },
     { "op": "waitUntil", "id": "public-trips-catalog", "state": "exists", "timeout": 20 },
-    { "op": "waitUntil", "id": "trip-card-118", "state": "hittable", "timeout": 20 },
-    { "op": "tapId", "id": "trip-card-118" },
-    { "op": "waitUntil", "id": "trip-detail-118", "state": "exists", "timeout": 20 },
+    { "op": "waitUntil", "id": "trip-card-${FIXTURE_TRIP_ID}", "state": "hittable", "timeout": 20 },
+    { "op": "tapId", "id": "trip-card-${FIXTURE_TRIP_ID}" },
+    { "op": "waitUntil", "id": "trip-detail-${FIXTURE_TRIP_ID}", "state": "exists", "timeout": 20 },
     { "op": "assert", "id": "trip-detail-not-found", "state": "absent" },
     { "op": "assert", "id": "trip-detail-edit", "state": "absent" },
     { "op": "waitUntil", "id": "screen-header-more", "state": "hittable", "timeout": 10 },
@@ -47,6 +48,6 @@
     { "op": "waitUntil", "id": "report-submit", "state": "absent", "timeout": 15 },
     { "op": "waitUntil", "id": "toastTouchableContainer", "state": "hittable", "timeout": 10 },
     { "op": "assert", "id": "report-error", "state": "absent" },
-    { "op": "assert", "id": "trip-detail-118", "state": "exists" }
+    { "op": "assert", "id": "trip-detail-${FIXTURE_TRIP_ID}", "state": "exists" }
   ]
 }

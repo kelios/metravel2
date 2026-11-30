@@ -15,6 +15,7 @@
     "Read-only. The quest is opened to its intro and not started."
   ],
   "uncovered": [
+    "iPhone only: travel-row-0 is hittable on the one-column iPhone list; on iPad the row is covered by the first card (travel-card-<slug>, slug is production data), so the tap is not portable. An iPad variant needs a fixed card slug.",
     "Map tile rendering is inside the map WebView and has no accessibility element: the scenario asserts the map screen is present, its loading placeholder is gone and waits 4 s; tiles are judged on the recording.",
     "Quest card slug is production data; a renamed quest fails the scenario by design."
   ],

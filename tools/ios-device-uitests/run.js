@@ -63,6 +63,43 @@ function assertExecutionResult(summary, tests, log, steps) {
   if (receipt?.schemaVersion !== 1 || receipt.scriptSha256 !== scriptSha256 || receipt.completedSteps !== steps.length || receipt.completedAssertions !== assertions) fail('QA_SCRIPT dispatch hash or completion counts mismatch')
   return assertExecutionReceipt({ ...expectedCounts, identity: `MetravelDeviceUITests/${identity}`, scriptSha256, completedSteps: receipt.completedSteps, completedAssertions: receipt.completedAssertions }, steps)
 }
+// Scenario fixtures: ${FIXTURE_NAME} inside id/text is replaced from env IOS_QA_FIXTURE_NAME.
+// An unresolved or malformed placeholder is an error; values are opaque ids only.
+const FIXTURE_TOKEN = /\$\{([^}]*)\}/g
+const FIXTURE_NAME = /^FIXTURE_[A-Z0-9_]{1,48}$/
+// Placeholders are allowed only in selector fields of selector ops; typed input never carries them.
+const FIXTURE_SELECTOR_OPS = new Set(['assert', 'waitUntil', 'tapId', 'tapText', 'longPressText', 'ensureSwitch'])
+const FIXTURE_VALUE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+function fixtureNames(steps) {
+  const names = new Set()
+  if (!Array.isArray(steps)) return names
+  for (const step of steps) {
+    for (const field of ['id', 'text']) {
+      if (typeof step?.[field] !== 'string') continue
+      for (const match of step[field].matchAll(FIXTURE_TOKEN)) {
+        if (!FIXTURE_SELECTOR_OPS.has(step.op) || (step.op === 'ensureSwitch' && field === 'text')) fail(`Fixture placeholder not allowed in ${step.op}.${field}`)
+        if (!FIXTURE_NAME.test(match[1])) fail(`Invalid fixture placeholder: \${${match[1]}}`)
+        names.add(match[1])
+      }
+    }
+  }
+  return names
+}
+// fixtures: { FIXTURE_X: 'value' }. Missing/invalid value or a stray placeholder fails.
+function applyFixtures(steps, fixtures = {}) {
+  if (!Array.isArray(steps)) return steps // validateSteps reports the malformed scenario
+  const names = fixtureNames(steps)
+  for (const name of names) if (!FIXTURE_VALUE.test(String(fixtures[name] ?? ''))) fail(`Fixture ${name} is not provided (set IOS_QA_${name}) or is not a plain id`)
+  const resolve = (value) => value.replace(FIXTURE_TOKEN, (_, name) => fixtures[name])
+  return steps.map((step) => {
+    const next = { ...step }
+    for (const field of ['id', 'text']) if (typeof next[field] === 'string') next[field] = resolve(next[field])
+    return next
+  })
+}
+function fixturesFromEnv(steps, env) {
+  return Object.fromEntries([...fixtureNames(steps)].map((name) => [name, env[`IOS_QA_${name}`]]).filter(([, value]) => value !== undefined))
+}
 function validateSteps(steps, privateInput = false) {
   if (!Array.isArray(steps) || !steps.length || steps.length > 200) fail('Expected 1..200 steps')
   for (const [i, step] of steps.entries()) {
@@ -113,7 +150,11 @@ function readConfig(args, env = process.env) {
   const raw = scenarioFile ? fs.readFileSync(scenarioFile, 'utf8') : positional[0]
   let scenario
   try { scenario = JSON.parse(raw) } catch { fail('Invalid scenario JSON') }
-  const steps = validateSteps(Array.isArray(scenario) ? scenario : scenario.steps, env.QA_PRIVATE_INPUT === '1')
+  const rawSteps = Array.isArray(scenario) ? scenario : scenario.steps
+  // --validate checks placeholder syntax only; any execution requires every fixture.
+  const fixtures = flags.has('--validate') ? {} : fixturesFromEnv(rawSteps, env)
+  fixtureNames(rawSteps)
+  const steps = validateSteps(flags.has('--validate') ? rawSteps : applyFixtures(rawSteps, fixtures), env.QA_PRIVATE_INPUT === '1')
   if (env.IOS_QA_ATTACHMENTS !== undefined && env.IOS_QA_ATTACHMENTS !== 'none') fail('Invalid attachment policy')
   if (env.IOS_QA_ATTACHMENTS === 'none' && steps.some((step) => ['shot', 'tree'].includes(step.op))) fail('Capture forbidden by attachment policy')
   if (env.IOS_QA_KEEP_RECORDING !== undefined && env.IOS_QA_KEEP_RECORDING !== '1') fail('Invalid keep-recording opt-in')
@@ -158,7 +199,7 @@ function readConfig(args, env = process.env) {
   const canonicalOut = path.join(fs.realpathSync(parent), path.relative(parent, out))
   if (!['.codex-temp', 'test-results'].some((base) => canonicalOut.startsWith(path.join(ROOT, base) + path.sep))) fail('IOS_QA_OUT must be inside .codex-temp/ or test-results/')
   if (env.IOS_QA_ALLOW_PROVISIONING_UPDATES && env.IOS_QA_ALLOW_PROVISIONING_UPDATES !== '1') fail('Invalid provisioning opt-in')
-  return { steps, scenario: { id: scenario.id || 'diagnostic', sha256: sha256(raw) }, rehearsal, validate: flags.has('--validate'), keepRecording, metadata, budget, device, bundle, out: canonicalOut, label, privateInput: env.QA_PRIVATE_INPUT === '1', attachmentPolicy, provisioning: env.IOS_QA_ALLOW_PROVISIONING_UPDATES === '1' }
+  return { steps, fixtures, scenario: { id: scenario.id || 'diagnostic', sha256: sha256(raw) }, rehearsal, validate: flags.has('--validate'), keepRecording, metadata, budget, device, bundle, out: canonicalOut, label, privateInput: env.QA_PRIVATE_INPUT === '1', attachmentPolicy, provisioning: env.IOS_QA_ALLOW_PROVISIONING_UPDATES === '1' }
 }
 function productHashes(directory) {
   const result = {}
@@ -234,7 +275,7 @@ async function main(args = process.argv.slice(2), env = process.env) {
   try {
     fs.mkdirSync(config.out, { recursive: true, mode: 0o700 })
     runDir = fs.mkdtempSync(path.join(config.out, config.label + '-'))
-    report = { schemaVersion: 1, status: 'failed', layer: 'physical-ios', mode: config.rehearsal ? 'rehearsal' : 'diagnostic', scenario: config.scenario, runner: { sourceSha256, fingerprint: null }, ...config.metadata, attachmentPolicy: config.attachmentPolicy, startedAt, finishedAt: null, exitCode: 1 }
+    report = { schemaVersion: 1, status: 'failed', layer: 'physical-ios', mode: config.rehearsal ? 'rehearsal' : 'diagnostic', scenario: config.scenario, fixtures: config.fixtures, runner: { sourceSha256, fingerprint: null }, ...config.metadata, attachmentPolicy: config.attachmentPolicy, startedAt, finishedAt: null, exitCode: 1 }
     const buildLog = path.join(runDir, 'build.log')
     const log = path.join(runDir, 'test.log')
     const command = (program, argv, options = {}) => runCommand(program, argv, { deadline, env, ...options })
@@ -298,5 +339,5 @@ async function main(args = process.argv.slice(2), env = process.env) {
     } finally { release(); releaseQuality() }
   }
 }
-module.exports = { exportRecording, validateSteps, readConfig, runnerSourceHash, assertUnlocked, productHashes, validCache, runCommand, assertExecutionResult, assertExecutionReceipt, main }
+module.exports = { exportRecording, validateSteps, applyFixtures, fixtureNames, readConfig, runnerSourceHash, assertUnlocked, productHashes, validCache, runCommand, assertExecutionResult, assertExecutionReceipt, main }
 if (require.main === module) main().catch((error) => { console.error(error.message); process.exitCode = error.code === 'TIMEOUT' ? 124 : (['NATIVE_DEVICE_BUSY', 'QUALITY_GATE_BUSY'].includes(error.code) ? 73 : 1) })

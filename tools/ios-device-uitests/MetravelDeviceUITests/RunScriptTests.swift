@@ -177,8 +177,11 @@ final class RunScriptTests: XCTestCase {
         switch step["state"] as? String {
         case "absent": return count == 0
         case "count": return count == (step["count"] as? Int)
-        case "exists": return count == 1
-        case "hittable": return count == 1 && matches.element(boundBy: 0).isHittable
+        // Text: a wrapped multi-line RN Text surfaces as nested StaticTexts with the same label,
+        // so >= 1 (use state count for exact multiplicity). Id: still exactly one element.
+        case "exists": return step["text"] != nil ? count >= 1 : count == 1
+        // Text: nested duplicates of one wrapped label; hittable when any of them is.
+        case "hittable": return step["text"] != nil ? (count >= 1 && matches.allElementsBoundByIndex.contains { $0.isHittable }) : (count == 1 && matches.element(boundBy: 0).isHittable)
         case "value": return count == 1 && (matches.element(boundBy: 0).value as? String) == (step["value"] as? String)
         default: return false
         }

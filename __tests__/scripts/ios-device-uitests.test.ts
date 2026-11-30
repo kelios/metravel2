@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'crypto';
 import { makeTempDir, runCli } from './cli-test-utils';
 
 const {
-  validateSteps, readConfig, runnerSourceHash, assertUnlocked, productHashes, validCache, runCommand, assertExecutionResult, exportRecording, main,
+  validateSteps, readConfig, runnerSourceHash, assertUnlocked, productHashes, validCache, runCommand, assertExecutionResult, exportRecording, applyFixtures, main,
 } = require('../../tools/ios-device-uitests/run');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -85,6 +85,38 @@ describe('physical XCTest runner contract without device access', () => {
 
   test('accepts exact selector assertions and bounded waits', () => {
     expect(validateSteps([assertion, { op: 'assert', id: 'sheet', state: 'absent' }, { op: 'assert', text: 'Done', state: 'count', count: 1 }])).toHaveLength(3);
+  });
+
+  describe('scenario fixtures', () => {
+    const steps = [
+      { op: 'waitUntil', id: 'trip-card-${FIXTURE_TRIP_ID}', state: 'hittable', timeout: 5 },
+      { op: 'assert', text: 'Trip ${FIXTURE_TRIP_ID}', state: 'exists' },
+    ];
+    test('substitutes id and text from IOS_QA_FIXTURE_* and records the values', () => {
+      const config = readConfig([JSON.stringify(steps)], { ...deviceEnv, IOS_QA_FIXTURE_TRIP_ID: '120' });
+      expect(config.steps.map((step: { id?: string; text?: string }) => step.id || step.text)).toEqual(['trip-card-120', 'Trip 120']);
+      expect(config.fixtures).toEqual({ FIXTURE_TRIP_ID: '120' });
+    });
+    test('a scenario without steps reaches validateSteps instead of a TypeError', () => {
+      expect(() => readConfig([JSON.stringify({ id: 'x', layer: 'physical-ios' })], deviceEnv)).toThrow('1..200 steps');
+      expect(applyFixtures(undefined, {})).toBeUndefined();
+    });
+    test.each([
+      [{ op: 'type', text: '${FIXTURE_TRIP_ID}' }],
+      [{ op: 'typePlaceholder', placeholder: 'p', text: '${FIXTURE_TRIP_ID}' }],
+      [{ op: 'clear', text: '${FIXTURE_TRIP_ID}' }],
+    ])('rejects a placeholder in typed input %j', (step) => {
+      expect(() => readConfig(['--validate', JSON.stringify([step])], deviceEnv)).toThrow('not allowed');
+      expect(() => readConfig([JSON.stringify([step])], { ...deviceEnv, IOS_QA_FIXTURE_TRIP_ID: '1' })).toThrow('not allowed');
+    });
+    test('an unset or unsafe fixture fails before device work; --validate checks syntax only', () => {
+      expect(() => readConfig([JSON.stringify(steps)], deviceEnv)).toThrow('FIXTURE_TRIP_ID is not provided');
+      expect(() => readConfig([JSON.stringify(steps)], { ...deviceEnv, IOS_QA_FIXTURE_TRIP_ID: '1 2' })).toThrow('not a plain id');
+      expect(() => readConfig([JSON.stringify(steps)], { ...deviceEnv, IOS_QA_FIXTURE_TRIP_ID: '../x' })).toThrow('not a plain id');
+      expect(readConfig(['--validate', JSON.stringify(steps)], deviceEnv).validate).toBe(true);
+      expect(() => readConfig(['--validate', JSON.stringify([{ op: 'assert', id: 'x-${trip}', state: 'exists' }])], deviceEnv)).toThrow('Invalid fixture placeholder');
+      expect(() => applyFixtures(steps, {})).toThrow('not provided');
+    });
   });
 
   test('requires an explicit device; never auto-selects one', () => {

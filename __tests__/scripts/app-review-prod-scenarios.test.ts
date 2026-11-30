@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
-const { validateSteps, runnerSourceHash } = require('../../tools/ios-device-uitests/run')
+const { validateSteps, runnerSourceHash, applyFixtures, fixtureNames } = require('../../tools/ios-device-uitests/run')
 const { validateReadiness } = require('../../scripts/native-recording-readiness')
 const { makeTempDir } = require('./cli-test-utils')
 
@@ -50,6 +50,48 @@ describe('tracked production App Review scenarios', () => {
     // Device UDIDs: current 8-16 form and the legacy 40-hex form, any case.
     expect(raw).not.toMatch(/[A-F0-9]{8}-[A-F0-9]{16}|\b[A-F0-9]{40}\b/i)
   })
+
+  it('ugc scenarios bind fixture ids through placeholders, not hardcoded ids', () => {
+    const expected: Record<string, string[]> = {
+      'ugc-flag-place-comment.json': ['FIXTURE_COMMENT_ID', 'FIXTURE_PLACE_ID'],
+      'ugc-flag-trip.json': ['FIXTURE_TRIP_ID'],
+    };
+    for (const [file, names] of Object.entries(expected)) {
+      const steps = load(file).steps;
+      expect([...fixtureNames(steps)].sort()).toEqual(names);
+      const resolved = applyFixtures(steps, { FIXTURE_COMMENT_ID: '7', FIXTURE_PLACE_ID: '356', FIXTURE_TRIP_ID: '120' });
+      expect(JSON.stringify(resolved)).not.toContain('${');
+      expect(() => validateSteps(resolved, false)).not.toThrow();
+      expect(() => applyFixtures(steps, {})).toThrow('not provided');
+      const ids = steps.map((step: { id?: string }) => step.id || '').join('\n');
+      expect(ids).not.toMatch(/(?:comment|safety|delete|card|detail|slot|discussion)-\d+/);
+    }
+  });
+
+  it('launch-cold is layout independent and guest-browse stays declared iPhone-only', () => {
+    const cold = load('launch-cold.json');
+    expect(cold.device).toMatch(/iPad/);
+    expect(cold.steps.some((step: { id?: string; op: string }) => step.op === 'tapId' && step.id === 'footer-item-home')).toBe(true);
+    expect(cold.steps.some((step: { id?: string; op: string }) => step.id === 'travel-row-0' && step.op === 'tapId')).toBe(false);
+    expect(load('guest-browse.json').device).toBe('iPhone');
+  });
+
+  it('first-launch scene dismisses onboarding after the answer, before the cold restart', () => {
+    const steps = load('telemetry-consent-first-launch.json').steps;
+    const accept = steps.findIndex((step: { id?: string; op: string }) => step.op === 'tapId' && step.id === 'app-telemetry-consent-accept');
+    const skip = steps.findIndex((step: { text?: string; op: string }) => step.op === 'tapText' && step.text === 'Skip onboarding');
+    const restart = steps.findIndex((step: { op: string }) => step.op === 'terminate');
+    expect(accept).toBeGreaterThan(0);
+    expect(skip).toBeGreaterThan(accept);
+    expect(skip).toBeLessThan(restart);
+  });
+
+  it('long wrapped text is matched with exists (>=1) in the Swift runner; id stays exactly one', () => {
+    const swift = fs.readFileSync(path.join(ROOT, 'tools/ios-device-uitests/MetravelDeviceUITests/RunScriptTests.swift'), 'utf8');
+    expect(swift).toContain('case "exists": return step["text"] != nil ? count >= 1 : count == 1');
+    expect(swift).toContain('step["text"] != nil ? (count >= 1 && matches.allElementsBoundByIndex.contains { $0.isHittable })');
+    expect(swift).toContain('case "count": return count == (step["count"] as? Int)');
+  });
 
   it('first-launch scene proves all consent options, policy round trip and a kept answer', () => {
     const steps = load('telemetry-consent-first-launch.json').steps

@@ -9,6 +9,7 @@
   "device": "iPhone",
   "preconditions": [
     "Installed candidate by.metravel.app 1.0.7 (17) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Locale prerequisite: the text assertions and the onboarding 'Skip onboarding' button are EN. The consent prompt and onboarding carry no testID on their copy/skip control and the first prompt uses the device language, so on a device set to another language set the iOS device language to English BEFORE the reinstall (an in-app switch is impossible before the first answer). Only the consent buttons are language-independent (testIDs). Run IOS_QA_LOCALE=en.",
     "OWNER STEP: delete the app and reinstall the exact build from TestFlight, then leave it on the first-launch prompt (do not tap anything). Consent state and install ID are per installation, so each run (rehearsal or capture) consumes the fresh install and needs another reinstall.",
     "Do not run the helper before the reinstall: a device that already answered fails the first step by design."
   ],
@@ -16,6 +17,8 @@
     "Ends with consent answered Yes. A later run of this scenario needs another owner reinstall. To return a device to No use Settings → Privacy and data (guest-privacy-settings)."
   ],
   "uncovered": [
+    "Non-EN first-launch copy (e.g. RU on an iPad) is not covered by this scenario: the catalog binds one scene file to one scenario, and the copy has no testIDs; a product testID would be a new build.",
+    "Onboarding is dismissed through its EN accessibility label 'Skip onboarding' (it shows once, right after the consent answer); the cold restart then proves it does not return.",
     "That nothing is sent before the answer is a server-side fact (nginx log has no /api/app-telemetry/ requests before the tap); the director checks it separately.",
     "Terminate in the last block sends one abnormal_exit crash report after a Yes answer (production telemetry)."
   ],
@@ -106,6 +109,11 @@
       "state": "absent",
       "timeout": 10,
       "id": "app-telemetry-consent"
+    },
+    {
+      "op": "tapText",
+      "text": "Skip onboarding",
+      "timeout": 20
     },
     {
       "op": "terminate"
