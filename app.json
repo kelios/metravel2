@@ -20,6 +20,7 @@
       "bundleIdentifier": "by.metravel.app",
       "buildNumber": "17",
       "infoPlist": {
+        "CFBundleName": "MeTravel",
         "NSLocationWhenInUseUsageDescription": "MeTravel uses your location to show nearby routes, places, and quest points.",
         "NSMotionUsageDescription": "MeTravel uses motion data to support location and direction features while you navigate routes and quests.",
         "NSPhotoLibraryUsageDescription": "MeTravel accesses photos you choose so you can add them to your profile, trips, and articles.",
