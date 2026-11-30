@@ -7,10 +7,9 @@ import { normalizeExternalUrl } from '@/utils/externalLinks'
  * #3500: элемент с ролью «ссылка» обязан нести настоящий `href`.
  *
  * `Pressable accessibilityRole="link"` без `href` react-native-web рендерит как
- * `<div role="link">`. Краулеры, которые собирают `[role=link]` и читают
- * `getAttribute('href')`, получают `null` и запрашивают `<страница>/null`
- * (`/en/quests/180/null`, `/travels/null` — 148 × 404 за неделю у
- * `meta-webindexer`), а сами ссылки шапки и футера для них не существуют.
+ * `<div role="link">`: адрес недоступен браузеру и экстракторам ссылок.
+ * Связь этого нарушения с запросами Meta `<страница>/null` не установлена:
+ * после исправления таких элементов запросы продолжились (#3500, 29.11.2026).
  *
  * `LinkPressable` (`Link asChild`) решает это для простых кнопок, но сливает
  * стиль спредом и не принимает стиль-функцию `({ pressed, hovered }) => …`.
