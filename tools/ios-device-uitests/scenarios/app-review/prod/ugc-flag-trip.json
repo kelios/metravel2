@@ -1,0 +1,52 @@
+{
+  "id": "app-review-prod-ugc-flag-trip",
+  "layer": "physical-ios",
+  "purpose": "Signed-in reviewer opens another author's public trip plan from More → Travel companions, opens the screen-header actions, reports it with a reason and sees the committed confirmation that moderators review it within 24 hours.",
+  "completeReviewScenes": [],
+  "completeReviewSegments": [
+    "ugc-flag-content/trip"
+  ],
+  "device": "iPhone",
+  "preconditions": [
+    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, portrait. OWNER STEP: the owner is signed in as the reviewer demo account; this scenario enters no credentials.",
+    "Fixture: public trip plan 118 owned by the E2E_EMAIL2 account (not the signed-in account), made public immediately before the run and listed in the public Travel companions catalog. The reviewer has no open report on trip 118 (a 409 is shown as 'You have already reported this' in the same toast, so the newly created report row is confirmed through the admin API during cleanup).",
+    "accountRole of the plan: reviewer-demo."
+  ],
+  "cleanup": [
+    "Production report row and moderator e-mail are real: record the created report id (reporter, content_type trip, object 118), dismiss it as admin (PATCH /api/reports/<id>/ action dismiss) and verify status; then delete trip 118 as its owner and verify the public catalog is back to its baseline. Registry: .codex-temp/app-review-1.0.6-16/selective/cleanup-registry.json."
+  ],
+  "uncovered": [
+    "The confirmation toast is one accessibility element (react-native-toast-message TouchableOpacity, id toastTouchableContainer), so its 'Report sent' / 24-hour wording is not a separate static text the runner can match: the run asserts the 24-hour notice in the reason sheet (RN exposes it as two nested static texts) and a visible, hittable toast after the sheet closed on success (an error keeps the sheet open with report-error); the wording is shown in the recording and the created report row is verified through the admin API during cleanup.",
+    "The wide (desktop) placement of the actions next to the organizer is not exercised on the phone."
+  ],
+  "steps": [
+    { "op": "terminate" },
+    { "op": "activate" },
+    { "op": "waitUntil", "id": "main-header", "state": "exists", "timeout": 30 },
+    { "op": "assert", "id": "app-telemetry-consent", "state": "absent" },
+    { "op": "tapId", "id": "footer-item-more" },
+    { "op": "waitUntil", "id": "footer-more-sheet-native", "state": "exists", "timeout": 10 },
+    { "op": "waitUntil", "id": "footer-more-item-logout", "state": "exists", "timeout": 10 },
+    { "op": "waitUntil", "id": "footer-more-item-trips", "state": "hittable", "timeout": 10 },
+    { "op": "tapId", "id": "footer-more-item-trips" },
+    { "op": "waitUntil", "id": "public-trips-catalog", "state": "exists", "timeout": 20 },
+    { "op": "waitUntil", "id": "trip-card-118", "state": "hittable", "timeout": 20 },
+    { "op": "tapId", "id": "trip-card-118" },
+    { "op": "waitUntil", "id": "trip-detail-118", "state": "exists", "timeout": 20 },
+    { "op": "assert", "id": "trip-detail-not-found", "state": "absent" },
+    { "op": "assert", "id": "trip-detail-edit", "state": "absent" },
+    { "op": "waitUntil", "id": "screen-header-more", "state": "hittable", "timeout": 10 },
+    { "op": "tapId", "id": "screen-header-more" },
+    { "op": "waitUntil", "id": "trip-detail-safety-report", "state": "hittable", "timeout": 5 },
+    { "op": "tapId", "id": "trip-detail-safety-report" },
+    { "op": "waitUntil", "id": "report-reason-spam", "state": "hittable", "timeout": 10 },
+    { "op": "assert", "text": "Our moderators will review it within 24 hours.", "state": "count", "count": 2 },
+    { "op": "tapId", "id": "report-reason-spam" },
+    { "op": "waitUntil", "id": "report-submit", "state": "hittable", "timeout": 5 },
+    { "op": "tapId", "id": "report-submit" },
+    { "op": "waitUntil", "id": "report-submit", "state": "absent", "timeout": 15 },
+    { "op": "waitUntil", "id": "toastTouchableContainer", "state": "hittable", "timeout": 10 },
+    { "op": "assert", "id": "report-error", "state": "absent" },
+    { "op": "assert", "id": "trip-detail-118", "state": "exists" }
+  ]
+}

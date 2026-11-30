@@ -24,8 +24,16 @@ describe('tracked production App Review scenarios', () => {
   it.each(files)('%s is a valid assertion-bearing physical scenario bound to its catalog scene', (file: string) => {
     const scenario = load(file)
     const scene = file.replace(/\.json$/, '')
-    expect(catalog.map((item: { id: string }) => item.id)).toContain(scene)
-    expect(scenario).toMatchObject({ id: `app-review-prod-${scene}`, layer: 'physical-ios', completeReviewScenes: [scene], completeReviewSegments: [] })
+    if (scenario.completeReviewSegments?.length) {
+      // Segment scenario (#3544 selective re-shoot): exactly one catalog segment, no parent scene claimed.
+      const segments = catalog.flatMap((item: { id: string; requiredSegments?: string[] }) => (item.requiredSegments || []).map((segment) => `${item.id}/${segment}`))
+      expect(scenario.completeReviewSegments).toHaveLength(1)
+      expect(segments).toContain(scenario.completeReviewSegments[0])
+      expect(scenario).toMatchObject({ id: `app-review-prod-${scene}`, layer: 'physical-ios', completeReviewScenes: [] })
+    } else {
+      expect(catalog.map((item: { id: string }) => item.id)).toContain(scene)
+      expect(scenario).toMatchObject({ id: `app-review-prod-${scene}`, layer: 'physical-ios', completeReviewScenes: [scene], completeReviewSegments: [] })
+    }
     expect(() => validateSteps(scenario.steps, false)).not.toThrow()
     expect(scenario.steps.some((step: { op: string }) => step.op === 'assert')).toBe(true)
     // Bounded condition waits only; final step must be a state assertion, not a bare tap.
