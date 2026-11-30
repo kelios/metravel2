@@ -270,6 +270,9 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
   );
   const { groupsWithoutSort, sortGroup } = useMemo(() => splitModernFilterGroups(filterGroups), [filterGroups]);
   const useStackedHeader = Platform.OS === 'web' && useOverlayChrome;
+  // #3538: на native с активными фильтрами шапка — две строки (заголовок+чип,
+  // ниже действия): ряд не вмещает «Сбросить N» ни на телефоне, ни в iPad-сайдбаре.
+  const useNativeStackedHeader = Platform.OS !== 'web' && activeFiltersCount > 0;
   // Icon-only toggle on native: the «Развернуть/Свернуть» label widens headerRight and
   // overlaps the results chip on Android (F-39). Keep the label only on narrow web.
   const showToggleAllLabel = Platform.OS === 'web' && useOverlayChrome;
@@ -335,13 +338,22 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
         ]}
       >
         {/* Header — single compact row */}
-        <View style={[styles.header, useStackedHeader && styles.headerStacked]}>
+        <View
+          style={[
+            styles.header,
+            useStackedHeader && styles.headerStacked,
+            useNativeStackedHeader && styles.headerNativeStacked,
+          ]}
+          testID="filters-header"
+        >
           <View
             style={[
               styles.headerLeft,
               useStackedHeader && styles.headerLeftStacked,
               embeddedSidebar && styles.headerLeftEmbeddedSidebar,
+              useNativeStackedHeader && styles.headerLeftNativeStacked,
             ]}
+            testID="filters-header-left"
           >
             {Platform.OS !== 'web' && (
               <>
@@ -368,7 +380,14 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
               </View>
             )}
           </View>
-          <View style={[styles.headerRight, useStackedHeader && styles.headerRightStacked]}>
+          <View
+            style={[
+              styles.headerRight,
+              useStackedHeader && styles.headerRightStacked,
+              useNativeStackedHeader && styles.headerRightNativeStacked,
+            ]}
+            testID="filters-header-right"
+          >
             {activeFiltersCount > 0 && (useSharedWebFilters ? (
               <Button
                 label={i18nT('travel:components.listTravel.ModernFilters.sbrosit_2f0ddae1')}

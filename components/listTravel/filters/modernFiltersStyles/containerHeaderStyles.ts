@@ -12,9 +12,6 @@ export const createContainerHeaderStyles = (ctx: StylesCtx) => {
     PANEL_RADIUS,
     PILL_RADIUS,
   } = ctx
-  // Читается при создании стилей (useMemo на монтировании ModernFilters), а не
-  // через Platform.select: web-раскладка шапки остаётся прежней байт-в-байт.
-  const isNativeHeader = Platform.OS !== 'web'
 
   return {
     container: {
@@ -107,14 +104,22 @@ export const createContainerHeaderStyles = (ctx: StylesCtx) => {
       alignItems: 'center',
       marginBottom: spacing.sm,
       gap: spacing.sm,
-      // Native (#3538): «Сбросить N» + toggle + close не влезали рядом с
-      // «Фильтры» и чипом результатов на 360–412 dp — несжимаемый чип вылезал из
-      // headerLeft под headerRight. Ряд переносится, а не накладывается.
-      ...(isNativeHeader ? { flexWrap: 'wrap' as const, rowGap: spacing.xs } : null),
     },
     headerStacked: {
       flexDirection: 'row',
       alignItems: 'center',
+    },
+    // Native + активные фильтры (#3538): «Сбросить N» + toggle (+ close) не
+    // помещаются в один ряд с «Фильтры» и чипом результатов ни на телефоне
+    // 360–412 dp, ни в iPad-сайдбаре ~193–210 pt. Шапка детерминированно
+    // становится двумя строками: заголовок с чипом на всю ширину, действия —
+    // строкой ниже у правого края. На flex-wrap ряда не полагаемся: в узком
+    // сайдбаре Yoga не переносила headerRight, а сжимала заголовок до столбика.
+    headerNativeStacked: {
+      flexDirection: 'column',
+      alignItems: 'stretch',
+      justifyContent: 'flex-start',
+      gap: spacing.xs,
     },
     headerTitle: {
       fontSize: typography.sizes.md,
@@ -156,13 +161,17 @@ export const createContainerHeaderStyles = (ctx: StylesCtx) => {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
+      flex: 1,
       minWidth: 0,
-      // `flex: 1` даёт flexBasis 0 — при переносе ряда Yoga считала бы левую
-      // часть нулевой и никогда не переносила headerRight. На native basis = по
-      // контенту, а сама левая часть переносит чип под заголовок при крупном шрифте.
-      ...(isNativeHeader
-        ? { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' as const, flexWrap: 'wrap' as const, rowGap: spacing.xxs }
-        : { flex: 1 }),
+    },
+    // В колонке `flex: 1` (basis 0) схлопнул бы строку по высоте: `flex: 0` даёт
+    // basis по контенту без растяжения. Ширина — вся шапка (stretch); чип при
+    // нехватке места переносится под заголовок целиком.
+    headerLeftNativeStacked: {
+      flex: 0,
+      width: '100%',
+      flexWrap: 'wrap',
+      rowGap: spacing.xxs,
     },
     headerLeftEmbeddedSidebar: {
       flexWrap: 'wrap',
@@ -193,8 +202,13 @@ export const createContainerHeaderStyles = (ctx: StylesCtx) => {
       alignItems: 'center',
       gap: spacing.xs,
       flexShrink: 0,
-      // Перенесённый на вторую строку блок действий остаётся у правого края.
-      ...(isNativeHeader ? { marginLeft: 'auto' as const } : null),
+    },
+    headerRightNativeStacked: {
+      alignSelf: 'flex-end',
+      justifyContent: 'flex-end',
+      flexWrap: 'wrap',
+      maxWidth: '100%',
+      rowGap: spacing.xs,
     },
     headerRightStacked: {
       width: 'auto',
