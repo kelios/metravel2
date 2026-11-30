@@ -14,6 +14,8 @@
  * `collection=travelImageAddress id=<pointId>` — строго по одной, с паузой
  * не меньше max(длительность запроса, 10 с) (#2306).
  *
+ * Черновик подборки (публично 404) читается токеном автора — только GET, и в пробном прогоне тоже.
+ *
  *   node scripts/compilation-point-photos.js --travel-id=985            # пробный прогон: план, без записи
  *   node scripts/compilation-point-photos.js --travel-id=985 --apply    # запись (токен owner1 через resolver)
  */
@@ -88,6 +90,22 @@ async function getJson(endpoint) {
     return response.json();
 }
 
+/**
+ * Сама подборка: до «да» владельца она черновик (`compilation.md` → «Приёмка подборки»),
+ * а черновик публичный API отдаёт 404. Тогда читаем её сессией автора — только GET.
+ */
+async function getCompilation(travelId, { fetchPublic = getJson, authorSession = () => bodyMaintenanceSession({ origin: API_BASE }) } = {}) {
+    const endpoint = `${API_BASE}/travels/${travelId}/`;
+    try {
+        return await fetchPublic(endpoint);
+    } catch (error) {
+        if (!(error instanceof TokenError) || error.status !== 404) throw error;
+    }
+    const response = await authorSession().request(endpoint, { method: 'GET' });
+    if (!response.ok) throw new TokenError('response', { status: response.status });
+    return response.json();
+}
+
 async function main() {
     const args = process.argv.slice(2);
     const { isDryRun } = require('./lib/one-off-write-mode').resolveOneOffWriteMode(args, { script: __filename, valueFlags: ['travel-id', 'max-dist'] });
@@ -99,7 +117,7 @@ async function main() {
         process.exit(2);
     }
 
-    const travel = await getJson(`${API_BASE}/travels/${travelId}/`);
+    const travel = await getCompilation(travelId);
     if (String(travel.userIds) !== String(AUTHOR_ID)) {
         console.error(`travel ${travelId}: автор не ${AUTHOR_ID} — гостевые статьи не трогаем`);
         process.exit(1);
@@ -150,4 +168,4 @@ if (require.main === module) {
     main().catch((error) => { console.error('Fatal:', formatTokenError(error)); process.exit(1); });
 }
 
-module.exports = { hasPhoto, sourceSlugs, photoCandidates, planPointPhotos, distanceM };
+module.exports = { hasPhoto, sourceSlugs, photoCandidates, planPointPhotos, distanceM, getCompilation };

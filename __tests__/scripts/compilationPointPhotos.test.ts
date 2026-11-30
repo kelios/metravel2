@@ -9,7 +9,9 @@ const {
   photoCandidates,
   planPointPhotos,
   sourceSlugs,
+  getCompilation,
 } = require('../../scripts/compilation-point-photos.js');
+const { TokenError } = require('../../scripts/lib/metravel-token-errors.js');
 
 const PHOTO = 'https://metravel.by/address-image/1/conversions/a.webp';
 
@@ -53,5 +55,42 @@ describe('compilation-point-photos', () => {
     expect(plan[0]).toMatchObject({ source: { travelId: 362 }, dist: 0 });
     expect(plan[1].reason).toMatch(/^ближайший кадр в \d+ м \(Морское Око\)$/);
     expect(plan[3].reason).toBe('нет координат');
+  });
+
+  describe('getCompilation: черновик подборки читается сессией автора', () => {
+    const okResponse = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+
+    it('опубликованная подборка — публичным GET, без сессии', async () => {
+      const authorSession = jest.fn();
+      const travel = await getCompilation(985, { fetchPublic: async () => ({ id: 985 }), authorSession });
+      expect(travel).toEqual({ id: 985 });
+      expect(authorSession).not.toHaveBeenCalled();
+    });
+
+    it('публичный 404 (черновик) — GET той же статьи сессией автора', async () => {
+      const request = jest.fn(async () => okResponse({ id: 992, publish: false }));
+      const travel = await getCompilation(992, {
+        fetchPublic: async () => { throw new TokenError('response', { status: 404 }); },
+        authorSession: () => ({ request }),
+      });
+      expect(travel).toEqual({ id: 992, publish: false });
+      expect(request).toHaveBeenCalledWith('https://metravel.by/api/travels/992/', { method: 'GET' });
+    });
+
+    it('другие ошибки публичного чтения не маскируются сессией', async () => {
+      const authorSession = jest.fn();
+      await expect(getCompilation(1, {
+        fetchPublic: async () => { throw new TokenError('response', { status: 500 }); },
+        authorSession,
+      })).rejects.toMatchObject({ status: 500 });
+      expect(authorSession).not.toHaveBeenCalled();
+    });
+
+    it('сессия тоже не видит статью — ошибка со статусом', async () => {
+      await expect(getCompilation(2, {
+        fetchPublic: async () => { throw new TokenError('response', { status: 404 }); },
+        authorSession: () => ({ request: async () => ({ ok: false, status: 403 }) }),
+      })).rejects.toMatchObject({ status: 403 });
+    });
   });
 });
