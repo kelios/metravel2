@@ -78,7 +78,7 @@ export async function readQuestFinishRecord(ownerId: string): Promise<QuestFinis
     const parsed: unknown = JSON.parse(raw)
     return isRecord(parsed) ? parsed : null
   } catch (error) {
-    devWarn('[questReturnVisit] failed to read finish record:', error)
+    if (__DEV__) devWarn('[questReturnVisit] failed to read finish record:', error)
     return null
   }
 }
@@ -117,7 +117,7 @@ export async function rememberQuestFinish(record: {
     )
     return next
   } catch (error) {
-    devWarn('[questReturnVisit] failed to store finish record:', error)
+    if (__DEV__) devWarn('[questReturnVisit] failed to store finish record:', error)
     return null
   }
   })
@@ -148,7 +148,7 @@ async function updateQuestFinishRecord(
         JSON.stringify({ ...base, ...patch } satisfies QuestFinishRecord),
       )
     } catch (error) {
-      devWarn('[questReturnVisit] failed to update finish record:', error)
+      if (__DEV__) devWarn('[questReturnVisit] failed to update finish record:', error)
     }
   })
 }
@@ -190,7 +190,7 @@ export async function clearQuestFinishRecord(ownerId: string): Promise<void> {
     try {
       await AsyncStorage.removeItem(questFinishRecordKey(ownerId))
     } catch (error) {
-      devWarn('[questReturnVisit] failed to clear finish record:', error)
+      if (__DEV__) devWarn('[questReturnVisit] failed to clear finish record:', error)
     }
   })
 }

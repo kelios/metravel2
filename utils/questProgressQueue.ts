@@ -516,7 +516,7 @@ export async function deliverOrEnqueueQuestProgress(
             await dequeueQuestProgress(questId, ownerId, error.lineageId)
             return
         }
-        devWarn('Could not deliver quest progress, queued for later:', error)
+        if (__DEV__) devWarn('Could not deliver quest progress, queued for later:', error)
         await enqueueQuestProgress(questId, snapshot, ownerId)
     }
 }
@@ -546,10 +546,10 @@ const attemptDeletion = async (entry: QueuedQuestProgressDeletion): Promise<bool
     } catch (error) {
         const status = error instanceof ApiError ? error.status : undefined
         if (!isPermanentRejection(status)) {
-            devWarn('Could not delete quest progress, will retry:', error)
+            if (__DEV__) devWarn('Could not delete quest progress, will retry:', error)
             return false
         }
-        if (status !== 404) devWarn('Server rejected quest progress deletion, dropping:', status)
+        if (__DEV__ && status !== 404) devWarn('Server rejected quest progress deletion, dropping:', status)
     }
     deletions = deletions.filter((candidate) => candidate !== entry)
     await persistDeletions()
@@ -653,13 +653,13 @@ const drainQueue = async (): Promise<void> => {
             if (error instanceof QuestProgressLineageMismatch) {
                 // Прохождение сброшено на другом устройстве: запись не доставляется
                 // никогда, как и при постоянном отказе, а очередь идёт дальше (#2033).
-                devWarn('Queued quest progress belongs to a reset run, dropping:', entry.questId)
+                if (__DEV__) devWarn('Queued quest progress belongs to a reset run, dropping:', entry.questId)
             } else if (!isPermanentRejection(status)) {
-                devWarn('Could not deliver queued quest progress, will retry:', error)
+                if (__DEV__) devWarn('Could not deliver queued quest progress, will retry:', error)
                 scheduleRetry()
                 break
             } else {
-                devWarn('Server rejected queued quest progress, dropping:', status)
+                if (__DEV__) devWarn('Server rejected queued quest progress, dropping:', status)
             }
         }
 
