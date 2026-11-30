@@ -51,6 +51,7 @@ describe('useAndroidBackHandler (NAV-1: focus-scoped subscription)', () => {
     mockFocus.focused = true;
     mockRouter.canGoBack.mockReturnValue(true);
     mockRouter.back.mockClear();
+    mockRouter.replace.mockClear();
     remove.mockClear();
     addListener = jest
       .spyOn(BackHandler, 'addEventListener')
@@ -133,6 +134,34 @@ describe('useAndroidBackHandler (NAV-1: focus-scoped subscription)', () => {
     resolveBack.mockReturnValue(false);
     mockRouter.canGoBack.mockReturnValue(false);
     await rerender(<Screen onDismiss={onDismiss} resolveBack={resolveBack} />);
+    expect(handler()).toBe(false);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  // #3535: вкладка «Маршруты» не «домашняя» — Back уходит назад без тоста выхода.
+  it.each(['/search', '/(tabs)/search'])('treats %s as a regular screen, not home', async (path) => {
+    mockPathname = path;
+    await render(<Screen />);
+    const handler = lastHandler();
+
+    expect(handler()).toBe(true);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(ToastAndroid.show).not.toHaveBeenCalled();
+
+    // Без истории (холодный старт по ссылке) — на главную, а не выход.
+    mockRouter.canGoBack.mockReturnValue(false);
+    expect(handler()).toBe(true);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+    expect(ToastAndroid.show).not.toHaveBeenCalled();
+  });
+
+  it.each(['/', '/index', '/(tabs)', '/(tabs)/index'])('keeps double-press exit on home path %s', async (path) => {
+    mockPathname = path;
+    await render(<Screen />);
+    const handler = lastHandler();
+
+    expect(handler()).toBe(true);
+    expect(ToastAndroid.show).toHaveBeenCalledTimes(1);
     expect(handler()).toBe(false);
     expect(mockRouter.back).not.toHaveBeenCalled();
   });

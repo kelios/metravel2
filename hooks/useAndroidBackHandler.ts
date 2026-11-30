@@ -9,7 +9,14 @@ import { useFocusEffect, usePathname, useRouter } from 'expo-router';
 import { translate as i18nT } from '@/i18n'
 
 
-const HOME_PATHS = ['/', '/index', '/search', '/(tabs)', '/(tabs)/index', '/(tabs)/search'];
+// Только главная: двойное нажатие «Назад» для выхода. Вкладка «Маршруты»
+// (/search) — обычный экран: Back уходит назад, а без истории — на главную
+// (#3535; раньше /search числился «домашним» и показывал тост выхода).
+const HOME_PATHS = ['/', '/index', '/(tabs)', '/(tabs)/index'];
+
+// Корневые вкладки без собственной цели Back: при пустой истории ведут на
+// главную, а не закрывают приложение (холодный старт по ссылке на /search).
+const HOME_FALLBACK_PATHS = ['/search'];
 
 type AndroidBackHandlerOptions = {
   /**
@@ -83,6 +90,11 @@ export function useAndroidBackHandler(
     // 4. Default: let the router go back
     if (router.canGoBack()) {
       router.back();
+      return true;
+    }
+
+    if (HOME_FALLBACK_PATHS.includes(normalized)) {
+      router.replace('/');
       return true;
     }
 
