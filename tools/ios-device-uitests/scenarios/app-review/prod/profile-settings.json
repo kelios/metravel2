@@ -1,0 +1,59 @@
+{
+  "id": "app-review-prod-profile-settings",
+  "layer": "physical-ios",
+  "purpose": "Signed-in reviewer opens Profile → Profile menu → Settings and sees the signed-in state and the exact app version/build.",
+  "completeReviewScenes": [
+    "profile-settings"
+  ],
+  "completeReviewSegments": [],
+  "device": "iPhone",
+  "preconditions": [
+    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, portrait. OWNER STEP: the owner signs in as the permanent reviewer demo account (password typed by the owner only, no private-input canary on production) and leaves the app on any main screen. This scenario enters no credentials.",
+    "accountRole of the plan: reviewer-demo."
+  ],
+  "cleanup": [
+    "Read-only: no mutation. Leave the owner signed in for the following account scenes; log out only on the owner's command."
+  ],
+  "uncovered": [
+    "The sign-in itself is the login scene (private phase, owner)."
+  ],
+  "steps": [
+    {
+      "op": "tapId",
+      "id": "footer-item-favorites",
+      "timeout": 30
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "profile-header-identity-row"
+    },
+    {
+      "op": "tapText",
+      "text": "Profile menu",
+      "timeout": 30
+    },
+    {
+      "op": "tapText",
+      "text": "Settings",
+      "timeout": 30
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "app-version-card"
+    },
+    {
+      "op": "assert",
+      "state": "exists",
+      "text": "You are logged in"
+    },
+    {
+      "op": "assert",
+      "state": "exists",
+      "text": "iOS 1.0.6 · build 16 · release"
+    }
+  ]
+}

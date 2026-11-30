@@ -7,6 +7,16 @@
       "name": "Cold launch from the home screen with build visible (TestFlight card or Settings version/build)"
     },
     {
+      "id": "telemetry-consent-first-launch",
+      "required": true,
+      "name": "First launch after a fresh install: the 'Help improve the app?' consent prompt lists crash reports, usage events and quest answers before anything is sent; Yes / No / Privacy policy; the answer is kept (since 1.0.6)"
+    },
+    {
+      "id": "guest-privacy-settings",
+      "required": true,
+      "name": "Guest without an account: More → Settings → Privacy and data; the 'Help improve the app' switch reflects the first-launch answer and can be changed; no sign-in, Log out or Delete account (since 1.0.6)"
+    },
+    {
       "id": "guest-browse",
       "required": true,
       "name": "Guest: catalog, article, map with loaded tiles, quest"

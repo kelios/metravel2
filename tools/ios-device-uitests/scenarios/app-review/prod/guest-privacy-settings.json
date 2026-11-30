@@ -1,0 +1,199 @@
+{
+  "id": "app-review-prod-guest-privacy-settings",
+  "layer": "physical-ios",
+  "purpose": "Guest opens More → Settings → Privacy and data, changes the 'Help improve the app' switch both ways, the choice survives a cold restart, and no account actions are offered.",
+  "completeReviewScenes": [
+    "guest-privacy-settings"
+  ],
+  "completeReviewSegments": [],
+  "device": "iPhone",
+  "preconditions": [
+    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Consent already answered (either way). The scenario does not assume the current value; it sets the switch explicitly and ends with it OFF."
+  ],
+  "cleanup": [
+    "Ends with consent No (switch off): the switch is set on, then off, restarted and verified off. Restore the owner's intended answer in Settings after capture if it must be Yes."
+  ],
+  "uncovered": [
+    "That the switch value on entry equals the first-launch answer is not asserted (the initial value is device state); the persisted-value check after restart and the first-launch scene cover the stored answer."
+  ],
+  "steps": [
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "main-header"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-item-more"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 10,
+      "id": "footer-more-sheet-native"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 10,
+      "id": "footer-more-item-settings"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "waitUntil",
+      "state": "hittable",
+      "timeout": 5,
+      "id": "footer-more-item-settings"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-more-item-settings"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 15,
+      "id": "settings-guest"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "id": "footer-more-sheet-native"
+    },
+    {
+      "op": "assert",
+      "state": "count",
+      "text": "Privacy and data",
+      "count": 2
+    },
+    {
+      "op": "assert",
+      "state": "count",
+      "text": "Help improve the app",
+      "count": 2
+    },
+    {
+      "op": "waitUntil",
+      "state": "hittable",
+      "timeout": 8,
+      "id": "app-telemetry-toggle"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "text": "Delete account"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "text": "Log out"
+    },
+    {
+      "op": "ensureSwitch",
+      "id": "app-telemetry-toggle",
+      "on": true
+    },
+    {
+      "op": "assert",
+      "state": "value",
+      "id": "app-telemetry-toggle",
+      "value": "1"
+    },
+    {
+      "op": "ensureSwitch",
+      "id": "app-telemetry-toggle",
+      "on": false
+    },
+    {
+      "op": "assert",
+      "state": "value",
+      "id": "app-telemetry-toggle",
+      "value": "0"
+    },
+    {
+      "op": "terminate"
+    },
+    {
+      "op": "activate"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "main-header"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "id": "app-telemetry-consent"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-item-more"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 10,
+      "id": "footer-more-sheet-native"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 10,
+      "id": "footer-more-item-settings"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "waitUntil",
+      "state": "hittable",
+      "timeout": 5,
+      "id": "footer-more-item-settings"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-more-item-settings"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 15,
+      "id": "settings-guest"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "id": "footer-more-sheet-native"
+    },
+    {
+      "op": "waitUntil",
+      "state": "hittable",
+      "timeout": 8,
+      "id": "app-telemetry-toggle"
+    },
+    {
+      "op": "assert",
+      "state": "value",
+      "id": "app-telemetry-toggle",
+      "value": "0"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "text": "Delete account"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "text": "Log out"
+    }
+  ]
+}

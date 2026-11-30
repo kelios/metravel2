@@ -104,9 +104,9 @@ function assertUnlocked(lockState) {
 }
 function readConfig(args, env = process.env) {
   const flags = new Set(args.filter((arg) => arg.startsWith('--')))
-  if ([...flags].some((flag) => !['--validate', '--rehearsal'].includes(flag))) fail('Unknown flag')
+  if ([...flags].some((flag) => !['--validate', '--rehearsal', '--keep-recording'].includes(flag))) fail('Unknown flag')
   const positional = args.filter((arg) => !arg.startsWith('--'))
-  if (!positional.length || positional.length > 2) fail('Usage: run.sh [--validate] [--rehearsal] <JSON|@file> [label]')
+  if (!positional.length || positional.length > 2) fail('Usage: run.sh [--validate] [--rehearsal] [--keep-recording] <JSON|@file> [label]')
   const label = positional[1] || 'run'
   if (!SAFE_NAME.test(label)) fail('Unsafe label')
   const scenarioFile = positional[0].startsWith('@') ? fs.realpathSync(path.resolve(positional[0].slice(1))) : null
@@ -116,8 +116,14 @@ function readConfig(args, env = process.env) {
   const steps = validateSteps(Array.isArray(scenario) ? scenario : scenario.steps, env.QA_PRIVATE_INPUT === '1')
   if (env.IOS_QA_ATTACHMENTS !== undefined && env.IOS_QA_ATTACHMENTS !== 'none') fail('Invalid attachment policy')
   if (env.IOS_QA_ATTACHMENTS === 'none' && steps.some((step) => ['shot', 'tree'].includes(step.op))) fail('Capture forbidden by attachment policy')
+  if (env.IOS_QA_KEEP_RECORDING !== undefined && env.IOS_QA_KEEP_RECORDING !== '1') fail('Invalid keep-recording opt-in')
   const keepNever = env.QA_PRIVATE_INPUT === '1' || env.IOS_QA_ATTACHMENTS === 'none'
-  const attachmentPolicy = { system: keepNever ? 'keepNever' : 'deleteOnSuccess', user: keepNever ? 'keepNever' : 'keepAlways' }
+  // Opt-in for App Review video: Xcode's screen recording is a system attachment that is
+  // otherwise deleted after a passing run. It contradicts private input / no-attachment
+  // policy, so the combination is rejected instead of silently recording nothing.
+  const keepRecording = flags.has('--keep-recording') || env.IOS_QA_KEEP_RECORDING === '1'
+  if (keepRecording && keepNever) fail('Keep-recording forbidden with private input or attachment policy none')
+  const attachmentPolicy = { system: keepNever ? 'keepNever' : (keepRecording ? 'keepAlways' : 'deleteOnSuccess'), user: keepNever ? 'keepNever' : 'keepAlways' }
   const rehearsal = flags.has('--rehearsal')
   if (!Array.isArray(scenario) && (!SAFE_NAME.test(scenario.id || '') || scenario.layer !== 'physical-ios')) fail('Scenario requires id and layer=physical-ios')
   if (rehearsal) {
@@ -152,7 +158,7 @@ function readConfig(args, env = process.env) {
   const canonicalOut = path.join(fs.realpathSync(parent), path.relative(parent, out))
   if (!['.codex-temp', 'test-results'].some((base) => canonicalOut.startsWith(path.join(ROOT, base) + path.sep))) fail('IOS_QA_OUT must be inside .codex-temp/ or test-results/')
   if (env.IOS_QA_ALLOW_PROVISIONING_UPDATES && env.IOS_QA_ALLOW_PROVISIONING_UPDATES !== '1') fail('Invalid provisioning opt-in')
-  return { steps, scenario: { id: scenario.id || 'diagnostic', sha256: sha256(raw) }, rehearsal, validate: flags.has('--validate'), metadata, budget, device, bundle, out: canonicalOut, label, privateInput: env.QA_PRIVATE_INPUT === '1', attachmentPolicy, provisioning: env.IOS_QA_ALLOW_PROVISIONING_UPDATES === '1' }
+  return { steps, scenario: { id: scenario.id || 'diagnostic', sha256: sha256(raw) }, rehearsal, validate: flags.has('--validate'), keepRecording, metadata, budget, device, bundle, out: canonicalOut, label, privateInput: env.QA_PRIVATE_INPUT === '1', attachmentPolicy, provisioning: env.IOS_QA_ALLOW_PROVISIONING_UPDATES === '1' }
 }
 function productHashes(directory) {
   const result = {}
@@ -191,6 +197,26 @@ async function runCommand(command, args, { deadline, log, env = process.env, lim
     process.removeListener('SIGINT', interrupt)
     process.removeListener('SIGTERM', interrupt)
   }
+}
+
+// Copies the kept screen recording out of the result bundle into the ignored evidence directory.
+async function exportRecording(resultBundle, runDir, command) {
+  const directory = path.join(runDir, 'attachments')
+  try { await command('xcrun', ['xcresulttool', 'export', 'attachments', '--path', resultBundle, '--output-path', directory], { limit: 60000 }) } catch (error) {
+    if (error.code === 'TIMEOUT') throw error
+    fail('Cannot export kept screen recording')
+  }
+  const videos = []
+  const visit = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(current, entry.name)
+      if (entry.isDirectory()) visit(full)
+      else if (entry.isFile() && /\.(mp4|mov)$/i.test(entry.name) && fs.statSync(full).size > 0) videos.push({ file: path.relative(runDir, full), sha256: sha256(fs.readFileSync(full)) })
+    }
+  }
+  if (fs.existsSync(directory)) visit(directory)
+  if (!videos.length) fail('Kept screen recording missing from result bundle')
+  return { directory: path.relative(runDir, directory), videos }
 }
 
 async function main(args = process.argv.slice(2), env = process.env) {
@@ -257,6 +283,7 @@ async function main(args = process.argv.slice(2), env = process.env) {
       fail('Cannot verify XCTest result bundle')
     }
     report.execution = assertExecutionResult(summary, tests, fs.readFileSync(log, 'utf8'), config.steps)
+    if (config.keepRecording) report.recording = await exportRecording(resultBundle, runDir, (program, argv, options) => command(program, argv, options))
     report.status = 'passed'; report.exitCode = 0
   } catch (error) {
     if (incompleteCache) {
@@ -271,5 +298,5 @@ async function main(args = process.argv.slice(2), env = process.env) {
     } finally { release(); releaseQuality() }
   }
 }
-module.exports = { validateSteps, readConfig, runnerSourceHash, assertUnlocked, productHashes, validCache, runCommand, assertExecutionResult, assertExecutionReceipt, main }
+module.exports = { exportRecording, validateSteps, readConfig, runnerSourceHash, assertUnlocked, productHashes, validCache, runCommand, assertExecutionResult, assertExecutionReceipt, main }
 if (require.main === module) main().catch((error) => { console.error(error.message); process.exitCode = error.code === 'TIMEOUT' ? 124 : (['NATIVE_DEVICE_BUSY', 'QUALITY_GATE_BUSY'].includes(error.code) ? 73 : 1) })

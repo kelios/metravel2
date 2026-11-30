@@ -1,0 +1,181 @@
+{
+  "id": "app-review-prod-telemetry-consent-first-launch",
+  "layer": "physical-ios",
+  "purpose": "First launch after a fresh install: the consent prompt lists crash reports, usage events and quest answers with Yes / No / Privacy policy; the policy opens and returns to the prompt; Yes dismisses it; the answer survives a cold restart (no second prompt, switch on).",
+  "completeReviewScenes": [
+    "telemetry-consent-first-launch"
+  ],
+  "completeReviewSegments": [],
+  "device": "iPhone",
+  "preconditions": [
+    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "OWNER STEP: delete the app and reinstall the exact build from TestFlight, then leave it on the first-launch prompt (do not tap anything). Consent state and install ID are per installation, so each run (rehearsal or capture) consumes the fresh install and needs another reinstall.",
+    "Do not run the helper before the reinstall: a device that already answered fails the first step by design."
+  ],
+  "cleanup": [
+    "Ends with consent answered Yes. A later run of this scenario needs another owner reinstall. To return a device to No use Settings → Privacy and data (guest-privacy-settings)."
+  ],
+  "uncovered": [
+    "That nothing is sent before the answer is a server-side fact (nginx log has no /api/app-telemetry/ requests before the tap); the director checks it separately.",
+    "Terminate in the last block sends one abnormal_exit crash report after a Yes answer (production telemetry)."
+  ],
+  "steps": [
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "app-telemetry-consent"
+    },
+    {
+      "op": "assert",
+      "state": "exists",
+      "text": "Help improve the app?"
+    },
+    {
+      "op": "assert",
+      "state": "exists",
+      "text": "If you agree, the app will send us:"
+    },
+    {
+      "op": "assert",
+      "state": "exists",
+      "text": "Crash reports: error type, stack trace, device model, OS and app versions, installation ID."
+    },
+    {
+      "op": "assert",
+      "state": "exists",
+      "text": "Usage events: app launches, sessions and actions in features, such as quest steps. If you are signed in, events are linked to your account."
+    },
+    {
+      "op": "assert",
+      "state": "exists",
+      "text": "Quest answers: the answer you type for a task with a checked answer, the attempt number, whether a hint was shown and the time to answer. Free-form answers are not sent; if you are signed in, answers are linked to your account."
+    },
+    {
+      "op": "assert",
+      "state": "exists",
+      "text": "This data goes only to the MeTravel server and is kept for no longer than 180 days. Email, coordinates and free text are not sent. You can change your choice at any time in Settings."
+    },
+    {
+      "op": "assert",
+      "state": "hittable",
+      "id": "app-telemetry-consent-accept"
+    },
+    {
+      "op": "assert",
+      "state": "hittable",
+      "id": "app-telemetry-consent-decline"
+    },
+    {
+      "op": "assert",
+      "state": "hittable",
+      "id": "app-telemetry-consent-privacy"
+    },
+    {
+      "op": "tapId",
+      "id": "app-telemetry-consent-privacy"
+    },
+    {
+      "op": "waitUntil",
+      "state": "absent",
+      "timeout": 10,
+      "id": "app-telemetry-consent"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 15,
+      "text": "1. Who we are"
+    },
+    {
+      "op": "tapText",
+      "text": "Back"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 15,
+      "id": "app-telemetry-consent"
+    },
+    {
+      "op": "tapId",
+      "id": "app-telemetry-consent-accept"
+    },
+    {
+      "op": "waitUntil",
+      "state": "absent",
+      "timeout": 10,
+      "id": "app-telemetry-consent"
+    },
+    {
+      "op": "terminate"
+    },
+    {
+      "op": "activate"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "main-header"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "id": "app-telemetry-consent"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-item-more"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 10,
+      "id": "footer-more-sheet-native"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 10,
+      "id": "footer-more-item-settings"
+    },
+    {
+      "op": "swipe",
+      "dir": "up"
+    },
+    {
+      "op": "waitUntil",
+      "state": "hittable",
+      "timeout": 5,
+      "id": "footer-more-item-settings"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-more-item-settings"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 15,
+      "id": "settings-guest"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "id": "footer-more-sheet-native"
+    },
+    {
+      "op": "waitUntil",
+      "state": "hittable",
+      "timeout": 8,
+      "id": "app-telemetry-toggle"
+    },
+    {
+      "op": "assert",
+      "state": "value",
+      "id": "app-telemetry-toggle",
+      "value": "1"
+    }
+  ]
+}

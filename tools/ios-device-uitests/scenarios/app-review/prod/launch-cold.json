@@ -1,0 +1,56 @@
+{
+  "id": "app-review-prod-launch-cold",
+  "layer": "physical-ios",
+  "purpose": "Cold start of the installed candidate as a guest: the app process is terminated and relaunched, lands on the main screen without a consent prompt, and the production catalog loads.",
+  "completeReviewScenes": [
+    "launch-cold"
+  ],
+  "completeReviewSegments": [],
+  "device": "iPhone",
+  "preconditions": [
+    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Telemetry consent was already answered on this device (a fresh install shows the prompt first, see telemetry-consent-first-launch). Build visibility on the home screen / TestFlight card is a recording step outside the app and is not asserted here."
+  ],
+  "cleanup": [
+    "None: read-only. Terminating a foreground app with consent granted makes the next start send an abnormal_exit crash report (production telemetry); run it on a device whose answer is No or accept that report."
+  ],
+  "uncovered": [
+    "Build number visible on screen: a guest has no version card (it lives in the signed-in Settings); the installed build is bound by the helper through devicectl."
+  ],
+  "steps": [
+    {
+      "op": "terminate"
+    },
+    {
+      "op": "activate"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "main-header"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "id": "app-telemetry-consent"
+    },
+    {
+      "op": "waitUntil",
+      "state": "hittable",
+      "timeout": 10,
+      "id": "footer-item-home"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "travel-row-0"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "id": "settings-guest"
+    }
+  ]
+}

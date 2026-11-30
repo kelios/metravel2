@@ -1,0 +1,62 @@
+{
+  "id": "app-review-prod-ipv6-only-login",
+  "layer": "physical-ios",
+  "purpose": "On an IPv6-only NAT64 Wi-Fi the installed app shows the reviewer's signed-in session and loads production catalog content (guest-visible data) through the NAT64 path.",
+  "completeReviewScenes": [
+    "ipv6-only-login"
+  ],
+  "completeReviewSegments": [],
+  "device": "iPhone",
+  "preconditions": [
+    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, portrait. OWNER STEPS: (1) set up the IPv6-only NAT64 network on the Mac and join the device to it; (2) the owner signs in as the reviewer demo account on that network (password typed by the owner only). The scenario then verifies the resulting session and content; it enters no credentials.",
+    "The director correlates the device's requests in the nginx log (IOS-16) and proves the network is IPv6-only; the helper cannot."
+  ],
+  "cleanup": [
+    "Read-only. Switch the device back to its normal network after the run."
+  ],
+  "uncovered": [
+    "IPv6-only reachability and the nginx request correlation are network facts outside the XCTest helper.",
+    "The sign-in action is the owner's step on that network, not part of the asserted steps."
+  ],
+  "steps": [
+    {
+      "op": "terminate"
+    },
+    {
+      "op": "activate"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "main-header"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-item-favorites",
+      "timeout": 30
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "profile-header-identity-row"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "text": "Login to your account"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-item-home",
+      "timeout": 30
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "travel-row-0"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'crypto';
 import { makeTempDir, runCli } from './cli-test-utils';
 
 const {
-  validateSteps, readConfig, runnerSourceHash, assertUnlocked, productHashes, validCache, runCommand, assertExecutionResult, main,
+  validateSteps, readConfig, runnerSourceHash, assertUnlocked, productHashes, validCache, runCommand, assertExecutionResult, exportRecording, main,
 } = require('../../tools/ios-device-uitests/run');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -98,6 +98,7 @@ describe('physical XCTest runner contract without device access', () => {
     expect(config.privateInput).toBe(false);
     expect(config.attachmentPolicy).toEqual({ system: 'keepNever', user: 'keepNever' });
     expect(readConfig([steps], deviceEnv).attachmentPolicy).toEqual({ system: 'deleteOnSuccess', user: 'keepAlways' });
+    expect(readConfig([steps], deviceEnv).keepRecording).toBe(false);
     expect(readConfig([JSON.stringify([{ op: 'secretClipboard', key: 'dummy' }])], { ...deviceEnv, QA_PRIVATE_INPUT: '1' }).attachmentPolicy).toEqual({ system: 'keepNever', user: 'keepNever' });
     for (const value of ['', 'all', 'false', '0']) {
       expect(() => readConfig([steps], { ...deviceEnv, IOS_QA_ATTACHMENTS: value })).toThrow('Invalid attachment policy');
@@ -105,6 +106,52 @@ describe('physical XCTest runner contract without device access', () => {
     for (const op of ['shot', 'tree']) {
       expect(() => readConfig([JSON.stringify([{ op }])], { ...deviceEnv, IOS_QA_ATTACHMENTS: 'none' })).toThrow('Capture forbidden');
     }
+  });
+
+  test('keep-recording opt-in retains the screen recording and is rejected with private input or no-attachment policy', () => {
+    const steps = JSON.stringify([assertion]);
+    const kept = { system: 'keepAlways', user: 'keepAlways' };
+    for (const config of [readConfig(['--keep-recording', steps], deviceEnv), readConfig([steps], { ...deviceEnv, IOS_QA_KEEP_RECORDING: '1' })]) {
+      expect(config.keepRecording).toBe(true);
+      expect(config.attachmentPolicy).toEqual(kept);
+    }
+    const privateStep = JSON.stringify([{ op: 'secretClipboard', key: 'dummy' }]);
+    const conflict = 'Keep-recording forbidden with private input or attachment policy none';
+    for (const optIn of [{ args: ['--keep-recording'], env: {} }, { args: [], env: { IOS_QA_KEEP_RECORDING: '1' } }]) {
+      expect(() => readConfig([...optIn.args, privateStep], { ...deviceEnv, ...optIn.env, QA_PRIVATE_INPUT: '1' })).toThrow(conflict);
+      expect(() => readConfig([...optIn.args, steps], { ...deviceEnv, ...optIn.env, IOS_QA_ATTACHMENTS: 'none' })).toThrow(conflict);
+    }
+    for (const value of ['', '0', 'true']) expect(() => readConfig([steps], { ...deviceEnv, IOS_QA_KEEP_RECORDING: value })).toThrow('Invalid keep-recording opt-in');
+  });
+
+  test('exportRecording hashes only real non-empty videos inside the run directory and fails closed', async () => {
+    const runDir = path.join(temp, 'run');
+    const outside = path.join(temp, 'outside.mp4');
+    fs.writeFileSync(outside, 'outside-bytes');
+    const exporter = (write: (directory: string) => void) => async (program: string, args: string[]) => {
+      expect(program).toBe('xcrun');
+      expect(args.slice(0, 5)).toEqual(['xcresulttool', 'export', 'attachments', '--path', 'bundle.xcresult']);
+      expect(args.slice(5)).toEqual(['--output-path', path.join(runDir, 'attachments')]);
+      const directory = args[6];
+      fs.mkdirSync(path.join(directory, 'nested'), { recursive: true });
+      write(directory);
+      return '';
+    };
+    const result = await exportRecording('bundle.xcresult', runDir, exporter((directory) => {
+      fs.writeFileSync(path.join(directory, 'nested', 'b.mov'), 'mov-bytes');
+      fs.writeFileSync(path.join(directory, 'a.mp4'), 'mp4-bytes');
+      fs.writeFileSync(path.join(directory, 'empty.mp4'), '');
+      fs.writeFileSync(path.join(directory, 'shot.png'), 'png');
+      fs.symlinkSync(outside, path.join(directory, 'linked.mp4'));
+    }));
+    expect(result).toEqual({ directory: 'attachments', videos: [
+      { file: path.join('attachments', 'a.mp4'), sha256: createHash('sha256').update('mp4-bytes').digest('hex') },
+      { file: path.join('attachments', 'nested', 'b.mov'), sha256: createHash('sha256').update('mov-bytes').digest('hex') },
+    ] });
+    fs.rmSync(runDir, { recursive: true, force: true });
+    await expect(exportRecording('bundle.xcresult', runDir, exporter(() => undefined))).rejects.toThrow('Kept screen recording missing');
+    await expect(exportRecording('bundle.xcresult', runDir, async () => { throw Object.assign(new Error('xcrun failed'), { exitCode: 1 }); })).rejects.toThrow('Cannot export kept screen recording');
+    await expect(exportRecording('bundle.xcresult', runDir, async () => { throw Object.assign(new Error('Run budget exhausted'), { code: 'TIMEOUT' }); })).rejects.toMatchObject({ code: 'TIMEOUT' });
   });
 
   test('requires an explicit unlocked observation before building the helper', () => {
@@ -159,7 +206,7 @@ describe('physical XCTest runner contract without device access', () => {
     await expect(runCommand('nonexistent-command-that-must-not-launch', [], { deadline: Date.now() - 1 })).rejects.toMatchObject({ code: 'TIMEOUT' });
   });
 
-  test.each([undefined, 'none'])('mocked installed-app runs reuse verified build and preserve every evidence directory with attachment policy %s', async (policy) => {
+  test.each([undefined, 'none', 'keep'])('mocked installed-app runs reuse verified build and preserve every evidence directory with attachment policy %s', async (policy) => {
     const bin = path.join(temp, 'bin');
     const calls = path.join(temp, 'calls.jsonl');
     fs.mkdirSync(bin);
@@ -171,6 +218,7 @@ if (program === 'xcrun') {
  if (args[0] !== 'xcresulttool') console.log('passcodeRequired: false');
  else if (process.env.MOCK_RESULT === 'missing') process.exit(1);
  else if (args.includes('summary')) console.log(JSON.stringify({ result:'Passed', totalTestCount:process.env.MOCK_RESULT === 'zero' ? 0 : 1, passedTests:process.env.MOCK_RESULT === 'zero' ? 0 : 1, failedTests:0, skippedTests:0, expectedFailures:0 }));
+ else if (args[1] === 'export') { const out = args[args.indexOf('--output-path') + 1]; fs.mkdirSync(out, {recursive:true}); if (process.env.MOCK_VIDEO === '1') fs.writeFileSync(path.join(out, 'Screen Recording.mp4'), 'mp4-bytes'); }
  else console.log(JSON.stringify({testNodes:[{nodeType:'UI test bundle',name:'MetravelDeviceUITests',children:[{nodeType:'Test Case',nodeIdentifier:'RunScriptTests/testRunScript()',result:'Passed'}]}]}));
 }
 if (program === 'xcodebuild') {
@@ -196,8 +244,8 @@ if (program === 'xcodebuild') {
     const python = runCli('python3', ['-c', 'import sys; print(sys.executable)'], { timeoutMs: 5000 });
     expect(python.status).toBe(0);
     fs.symlinkSync(python.stdout.trim(), path.join(bin, 'python3'));
-    const env = { ...process.env, ...deviceEnv, ...(policy ? { IOS_QA_ATTACHMENTS: policy } : {}), PATH: `${bin}:${process.env.PATH}`, IOS_QA_OUT: path.join(temp, 'evidence'), MOCK_CALLS: calls, MOCK_KEY: path.basename(temp), MOCK_CACHE: path.join(temp, 'cache-path') };
-    const attachmentPolicy = policy ? { system: 'keepNever', user: 'keepNever' } : { system: 'deleteOnSuccess', user: 'keepAlways' };
+    const env = { ...process.env, ...deviceEnv, ...(policy === 'keep' ? { IOS_QA_KEEP_RECORDING: '1', MOCK_VIDEO: '1' } : policy ? { IOS_QA_ATTACHMENTS: policy } : {}), PATH: `${bin}:${process.env.PATH}`, IOS_QA_OUT: path.join(temp, 'evidence'), MOCK_CALLS: calls, MOCK_KEY: path.basename(temp), MOCK_CACHE: path.join(temp, 'cache-path') };
+    const attachmentPolicy = policy === 'keep' ? { system: 'keepAlways', user: 'keepAlways' } : policy ? { system: 'keepNever', user: 'keepNever' } : { system: 'deleteOnSuccess', user: 'keepAlways' };
     const runtimeTarget = (dir: string) => plist.parse(fs.readFileSync(path.join(env.IOS_QA_OUT, dir, 'run.xctestrun'), 'utf8')).TestConfigurations[0].TestTargets[0];
     const argv = [JSON.stringify([assertion]), 'same-label'];
     try {
@@ -209,6 +257,10 @@ if (program === 'xcodebuild') {
         const report = JSON.parse(fs.readFileSync(path.join(env.IOS_QA_OUT, dir, 'report.json'), 'utf8'));
         expect(report).toMatchObject({ status: 'passed', layer: 'physical-ios', mode: 'diagnostic' });
         expect(report.attachmentPolicy).toEqual(attachmentPolicy);
+        if (policy === 'keep') {
+          expect(report.recording.videos).toHaveLength(1);
+          expect(fs.existsSync(path.join(env.IOS_QA_OUT, dir, report.recording.videos[0].file))).toBe(true);
+        } else expect(report.recording).toBeUndefined();
         expect(report.execution).toMatchObject({ totalTestCount: 1, passedTests: 1, completedAssertions: 1 });
         expect(JSON.stringify(report)).not.toContain(deviceEnv.IOS_QA_DEVICE);
         expect(runtimeTarget(dir)).toMatchObject({ SystemAttachmentLifetime: attachmentPolicy.system, UserAttachmentLifetime: attachmentPolicy.user });
@@ -233,6 +285,15 @@ if (program === 'xcodebuild') {
       expect(commands.filter((call) => call.args[0] === 'build-for-testing')).toHaveLength(1);
       expect(commands.filter((call) => call.args[0] === 'test-without-building')).toHaveLength(3);
       expect(commands.some((call) => call.args.includes('-allowProvisioningUpdates'))).toBe(false);
+      if (policy === 'keep') {
+        // A passing XCTest without a kept video is a failed capture, not a passed run.
+        await expect(main(argv, { ...env, MOCK_VIDEO: '0' })).rejects.toThrow('Kept screen recording missing');
+        const noVideoDir = fs.readdirSync(env.IOS_QA_OUT).find((dir) => !dirs.includes(dir))!;
+        const noVideo = JSON.parse(fs.readFileSync(path.join(env.IOS_QA_OUT, noVideoDir, 'report.json'), 'utf8'));
+        expect(noVideo).toMatchObject({ status: 'failed', exitCode: 1, execution: { passedTests: 1 } });
+        expect(noVideo.recording).toBeUndefined();
+        fs.rmSync(path.join(env.IOS_QA_OUT, noVideoDir), { recursive: true, force: true });
+      }
       for (const mode of ['missing', 'zero', 'no-dispatch']) {
         await expect(main(argv, { ...env, MOCK_RESULT: mode })).rejects.toThrow();
       }

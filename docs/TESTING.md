@@ -192,6 +192,16 @@ recording task into repeated exploratory taps, driver rewrites or app debugging.
    Two identical operational failures without a changed precondition require
    the exact connect/unlock/trust/login/environment unblock. Changing driver or
    debugger does not reset this budget. Never change auto-lock/security settings.
+   Screen recording: Xcode 27.2 writes it as a system attachment that the helper
+   deletes after a passing run. For a capture run set `IOS_QA_KEEP_RECORDING=1`
+   (or pass `--keep-recording`): the helper keeps the attachment, exports it with
+   `xcresulttool export attachments` into `<evidence>/attachments/` and lists the
+   video hashes in `report.json` → `recording` (the run fails if no video was
+   kept). It is rejected together with `QA_PRIVATE_INPUT=1` or
+   `IOS_QA_ATTACHMENTS=none`; those runs keep nothing. Tracked production
+   scenarios for the 1.0.6 video live in
+   `tools/ios-device-uitests/scenarios/app-review/prod/<scene-id>.json`; the plan
+   file names the same path and a `report.json` of the matching `--rehearsal`.
 6. **Resume/cleanup:** save completed scene IDs, exact inputs, first failed step,
    artifact paths and next command in the ignored batch checkpoint. Rerun only
    changed/failed scope; do not restart catalog/Home/account setup without a

@@ -1,0 +1,109 @@
+{
+  "id": "app-review-prod-guest-browse",
+  "layer": "physical-ios",
+  "purpose": "Guest browses production content without signing in: catalog list, an article, the map screen finished loading, a quest intro.",
+  "completeReviewScenes": [
+    "guest-browse"
+  ],
+  "completeReviewSegments": [],
+  "device": "iPhone",
+  "preconditions": [
+    "Installed candidate by.metravel.app 1.0.6 (16) from TestFlight, production API https://metravel.by, EN locale, guest (no account), portrait. The helper verifies installed version/build with devicectl; TestFlight provenance and API transport are verified separately by the director.",
+    "Production catalog has at least one trip and the quest 'warsaw-royal-route-lights' exists; first catalog row is opened, so it must be a published article."
+  ],
+  "cleanup": [
+    "Read-only. The quest is opened to its intro and not started."
+  ],
+  "uncovered": [
+    "Map tile rendering is inside the map WebView and has no accessibility element: the scenario asserts the map screen is present, its loading placeholder is gone and waits 4 s; tiles are judged on the recording.",
+    "Quest card slug is production data; a renamed quest fails the scenario by design."
+  ],
+  "steps": [
+    {
+      "op": "tapId",
+      "id": "footer-item-home"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 30,
+      "id": "travel-row-0"
+    },
+    {
+      "op": "tapId",
+      "id": "travel-row-0"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 25,
+      "id": "travel-details-page"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-item-map"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 20,
+      "id": "map-screen-root"
+    },
+    {
+      "op": "waitUntil",
+      "state": "absent",
+      "timeout": 20,
+      "id": "map-mobile-filters-loading"
+    },
+    {
+      "op": "wait",
+      "sec": 4
+    },
+    {
+      "op": "assert",
+      "state": "exists",
+      "id": "map-screen-root"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-item-quests"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 20,
+      "id": "quests-root"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 20,
+      "id": "quest-card-warsaw-royal-route-lights"
+    },
+    {
+      "op": "tapId",
+      "id": "quest-card-warsaw-royal-route-lights"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 20,
+      "id": "quest-intro-start"
+    },
+    {
+      "op": "assert",
+      "state": "absent",
+      "id": "quests-root"
+    },
+    {
+      "op": "tapId",
+      "id": "footer-item-home"
+    },
+    {
+      "op": "waitUntil",
+      "state": "exists",
+      "timeout": 20,
+      "id": "travel-row-0"
+    }
+  ]
+}
