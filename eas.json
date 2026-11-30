@@ -9,7 +9,7 @@
       "distribution": "internal",
       "node": "22.13.1",
       "ios": {
-        "image": "macos-tahoe-26.5-xcode-26.6",
+        "image": "macos-tahoe-26.6-xcode-27.2",
         "scheme": "metravel",
         "simulator": true,
         "buildConfiguration": "Debug"
@@ -19,7 +19,7 @@
       "distribution": "internal",
       "node": "22.13.1",
       "ios": {
-        "image": "macos-tahoe-26.5-xcode-26.6",
+        "image": "macos-tahoe-26.6-xcode-27.2",
         "scheme": "metravel",
         "simulator": false,
         "buildConfiguration": "Release"
@@ -35,7 +35,7 @@
         "PROD_API_URL": "https://metravel.by"
       },
       "ios": {
-        "image": "macos-tahoe-26.5-xcode-26.6",
+        "image": "macos-tahoe-26.6-xcode-27.2",
         "scheme": "metravel",
         "simulator": false,
         "buildConfiguration": "Release"

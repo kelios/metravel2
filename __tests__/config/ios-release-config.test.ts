@@ -220,6 +220,7 @@ process.stdout.write(JSON.stringify({
   });
 
   it('keeps Expo, EAS, Xcode, plist, privacy, entitlement, and assets in parity', () => {
+    expect(EXPECTED.easImage).toBe('macos-tahoe-26.6-xcode-27.2');
     expect(validateIosRelease(root)).toEqual([]);
   });
 
@@ -702,6 +703,21 @@ process.stdout.write(JSON.stringify({
     expect(validateIosRelease(testRoot)).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: 'IOS_APP_DELEGATE_TEMPLATE' })])
     );
+  });
+
+  it.each(['development', 'preview', 'production'])('rejects the Xcode 26 image in the %s profile', profileName => {
+    const previousImage = 'macos-tahoe-26.5-xcode-26.6';
+    const testRoot = fixture({
+      'eas.json': value => {
+        const config = JSON.parse(value);
+        config.build[profileName].ios.image = previousImage;
+        return JSON.stringify(config);
+      },
+    });
+    expect(validateIosRelease(testRoot)).toContainEqual({
+      code: 'IOS_EAS_IMAGE',
+      detail: `${profileName}:${previousImage}`,
+    });
   });
 
   it('fails closed when the managed submit credential lookup targets another bundle', () => {

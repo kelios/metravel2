@@ -25,7 +25,7 @@ const EXPECTED = Object.freeze({
   deploymentTarget: '16.4',
   displayName: 'MeTravel',
   easCliVersion: '21.8.0',
-  easImage: 'macos-tahoe-26.5-xcode-26.6',
+  easImage: 'macos-tahoe-26.6-xcode-27.2',
   expoRuntimeVersion: 'exposdk:58.0.0',
   productionOrigin: 'https://metravel.by',
   productName: 'metravel',
