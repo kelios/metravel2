@@ -21,6 +21,7 @@
 
 const fs = require('fs')
 const path = require('path')
+const { parseExpression } = require('@babel/parser')
 const { createReportContext, roundedByteLimit } = require('./lib/bundleBudgetReport')
 const { registryFromSources, stripCompactChunkMetadata } = require('./lib/webChunkMetadataArtifact')
 const { compressedSizesSync } = require('./lib/compressedSizes')
@@ -346,6 +347,28 @@ function readForbiddenPayloads(value) {
     return [name, markers]
   }))
 }
+
+function nativeExpoManifestFields(source) {
+  // Expo serializes the config as a JS string inside its manifest getter.
+  // Parse just that literal, leaving ordinary owner/version properties alone.
+  const getters = /\bget\s+manifest\s*\(\s*\)\s*\{\s*return\s*("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')/g
+  const fields = new Set()
+  for (const [, literal] of source.matchAll(getters)) {
+    try {
+      const { value } = parseExpression(literal)
+      const manifest = JSON.parse(value)
+      if (!manifest || typeof manifest !== 'object') continue
+      if (Object.hasOwn(manifest, 'version')) fields.add('version')
+      if (Object.hasOwn(manifest, 'owner')) fields.add('owner')
+      if (manifest.ios && Object.hasOwn(manifest.ios, 'buildNumber')) fields.add('ios.buildNumber')
+      if (manifest.android && Object.hasOwn(manifest.android, 'versionCode')) fields.add('android.versionCode')
+    } catch {
+      // An unrelated getter can return a string that is not JSON.
+    }
+  }
+  return [...fields]
+}
+
 function readExactBrotliBudget(config) {
   const requireBytes = (value, label) => {
     if (!Number.isSafeInteger(value) || value < 0) die(`${label} must be a non-negative safe integer.`)
@@ -659,6 +682,13 @@ const totalBrotli = allBrotli - deferredBrotli
 const breaches = []
 const exactBreaches = new Map()
 const forbiddenPayloadFiles = new Map()
+for (const file of files) {
+  const fields = nativeExpoManifestFields(sources.get(file))
+  if (!fields.length) continue
+  const label = `Native Expo manifest fields in ${file}: ${fields.join(', ')}`
+  breaches.push({ label, forbidden: true })
+  exactBreaches.set(label, { label, actual: fields.length, limit: 0, unit: 'count', policy: 'all_emitted_web_js' })
+}
 for (const [name, markers] of forbiddenPayloads) {
   const carriers = files.filter((file) => markers.some((marker) => sources.get(file).includes(marker)))
   forbiddenPayloadFiles.set(name, carriers)

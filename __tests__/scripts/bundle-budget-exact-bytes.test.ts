@@ -113,6 +113,40 @@ describe('exact delivered Brotli byte ceilings', () => {
     } finally { removeDir(f.dir) }
   })
 
+  it.each([
+    ['version', { version: '1.0.6' }],
+    ['owner', { owner: 'app-owner' }],
+    ['ios.buildNumber', { ios: { buildNumber: '15' } }],
+    ['android.versionCode', { android: { versionCode: 26 } }],
+  ])('detects %s in a serialized Expo manifest', (key, manifest) => {
+    const f = fixture()
+    try {
+      delete f.budget.chunks.entry.maxBrotliBytes
+      delete f.budget.eager.maxBrotliBytesByRoute
+      f.save()
+      const source = `const constants={get manifest(){return${JSON.stringify(JSON.stringify(manifest))}}};`
+      fs.writeFileSync(path.join(f.js, 'entry-abcdef.js'), source)
+      const result = f.run('--fail', '--json')
+      expect(result.status).toBe(1)
+      expect(JSON.parse(result.stdout).diagnostic_report.breaches).toEqual([
+        expect.objectContaining({ label: `Native Expo manifest fields in entry-abcdef.js: ${key}` }),
+      ])
+    } finally { removeDir(f.dir) }
+  })
+
+  it('allows unrelated owner and version fields outside the manifest', () => {
+    const f = fixture()
+    try {
+      delete f.budget.chunks.entry.maxBrotliBytes
+      delete f.budget.eager.maxBrotliBytesByRoute
+      f.save()
+      const source = "const unrelatedJson='{\"owner\":\"public\",\"version\":2}';" +
+        "const constants={get manifest(){return'{\"sdkVersion\":\"58.0.0\"}'}};"
+      fs.writeFileSync(path.join(f.js, 'entry-abcdef.js'), source)
+      expect(f.run('--fail').status).toBe(0)
+    } finally { removeDir(f.dir) }
+  })
+
   it.each([null, false, ''])('rejects an explicitly malformed calibration reference %p', (reference) => {
     const f = fixture()
     try {

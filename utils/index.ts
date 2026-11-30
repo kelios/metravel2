@@ -2,6 +2,8 @@ import Constants from 'expo-constants'
 import { Platform } from 'react-native'
 import { translate as i18nT } from '@/i18n'
 
+// Bump for a web release. Mobile release versions come from Expo Constants.
+const WEB_APP_VERSION = '1.0.6'
 
 export const isIos = Platform.OS === 'ios'
 export const isAndroid = Platform.OS === 'android'
@@ -90,5 +92,7 @@ export function createAppVersionInfo(
 }
 
 export function getAppVersionInfo(): AppVersionInfo {
-  return createAppVersionInfo(Constants as ConstantsLike, Platform.OS, __DEV__)
+  const platform = Platform.OS
+  const source = platform === 'web' ? { expoConfig: { version: WEB_APP_VERSION } } : Constants as ConstantsLike
+  return createAppVersionInfo(source, platform, __DEV__)
 }

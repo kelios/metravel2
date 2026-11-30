@@ -30,6 +30,7 @@ const exclusionList = require(path.join(
 
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname)
+config.transformerPath = require.resolve('./scripts/lib/webExpoManifestTransformer')
 // Production transforms read inputs outside Metro's own key: locale catalogs,
 // cross-module locale facts, the inlined Expo config, Babel toolchain versions.
 // Every one of them is listed in scripts/lib/metroCacheInputs.js, so the warm

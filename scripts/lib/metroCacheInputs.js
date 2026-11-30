@@ -233,9 +233,9 @@ const getReactiveLocaleRevision = (projectRoot, { platform = 'web', memoFile = d
   ])
 }
 
-// На web babel-preset-expo (expo-inline-manifest-plugin) вшивает публичный
-// Expo-конфиг в expo-constants: app.json, app.config.js и всё, что тот читает
-// из окружения и scripts/. Хэшируется вычисленный конфиг, а не файлы.
+// The web manifest transformer projects the effective public Expo config.
+// Record the actual config input, including fields derived from the environment
+// and build scripts, rather than just hashing app.json and app.config.js.
 const getExpoPublicConfigRevision = (projectRoot) => {
   if (process.env.APP_MANIFEST) return digestEntries([['APP_MANIFEST', process.env.APP_MANIFEST]])
   const { getConfig } = require('expo/config')
@@ -282,7 +282,9 @@ const TRANSFORM_CACHE_INPUTS = [
   ['expo-public-config', (projectRoot) => getExpoPublicConfigRevision(projectRoot)],
   ['toolchain', (projectRoot) => getToolchainRevision(projectRoot)],
   ['scaled-assets', (projectRoot) => getScaledAssetsRevision(projectRoot)],
-  ['metro-config', (projectRoot) => fileDigest(projectRoot, ['metro.config.js', 'scripts/lib/metroCacheInputs.js'])],
+  ['metro-config', (projectRoot) => fileDigest(projectRoot, [
+    'metro.config.js', 'scripts/lib/metroCacheInputs.js', 'scripts/lib/webExpoManifestTransformer.js',
+  ])],
 ]
 
 const getTransformCacheRevision = (projectRoot) => TRANSFORM_CACHE_INPUTS

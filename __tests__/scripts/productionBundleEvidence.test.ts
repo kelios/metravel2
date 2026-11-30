@@ -115,9 +115,14 @@ describe('canonical public bundle evidence', () => {
       fs.writeFileSync(path.join(f.canonicalRoot, 'scripts/lib/productionBundleEvidence.js'), '// release-only evidence')
       commit(['config/bundle-budget.json', 'scripts/guard-bundle-budget.js', 'scripts/lib/productionBundleEvidence.js'])
       expect(browserInputFingerprint(f.canonicalRoot)).toBe(f.context.browser_input_fingerprint)
+      const transformer = 'scripts/lib/webExpoManifestTransformer.js'
+      fs.writeFileSync(path.join(f.canonicalRoot, transformer), '// web build input')
+      commit([transformer])
+      const transformed = browserInputFingerprint(f.canonicalRoot)
+      expect(transformed).not.toBe(f.context.browser_input_fingerprint)
       fs.writeFileSync(path.join(f.canonicalRoot, 'app/index.tsx'), 'export default 2')
       commit(['app/index.tsx'])
-      expect(browserInputFingerprint(f.canonicalRoot)).not.toBe(f.context.browser_input_fingerprint)
+      expect(browserInputFingerprint(f.canonicalRoot)).not.toBe(transformed)
     } finally { removeDir(f.root) }
   })
 

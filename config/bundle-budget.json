@@ -67,7 +67,7 @@
     "payloadRoutes": {},
     "tolerancePct": 0,
     "maxBrotliBytesByRoute": {
-      "index.html": 444687
+      "index.html": 444122
     }
   },
   "total": {
@@ -82,7 +82,7 @@
     "entry": {
       "maxRawKB": 1011.4,
       "maxGzipKB": 268.2,
-      "maxBrotliBytes": 232868
+      "maxBrotliBytes": 232423
     },
     "index:home": {
       "marker": "home-hero",
@@ -192,12 +192,12 @@
     "schema_version": 1,
     "contract": "canonical-isolated-ssr-v1",
     "kind": "retained-canonical-artifact-report",
-    "source_sha": "f06d988aa0fddb31cd25a93d5bc3bd10f791d8e0",
-    "manifest_sha256": "f82058be98c82b1dff764f3ae494c259d5f6c0ac944636e675046ccb4691e5dc",
-    "report_sha256": "3f75f1c187bfcafa167c0fce87c79b2881596d9ba1760133ad1abe5bf83022dc",
-    "browser_input_fingerprint": "ead229bbd5c131daec20810cb48709515f52ed8cc28791e22879c3f82859f59f",
+    "source_sha": "2f25cb24f4214aa9b10fa0c370beff131d9b2db2",
+    "manifest_sha256": "57053136ec5211a2513741cad33e679f85f86e7836eb98f1046343899643646b",
+    "report_sha256": "647b51b980d349907cb417740a77c42ad694817fd53a4976eb08fe71be4702ec",
+    "browser_input_fingerprint": "0a3019810e61884378bf0e2ab137c82838b2d87fe866c597eb2432d67e0e580b",
     "raw_artifacts_retained": true,
-    "entry_full_brotli_bytes": 232868,
-    "home_full_brotli_bytes": 444687
+    "entry_full_brotli_bytes": 232423,
+    "home_full_brotli_bytes": 444122
   }
 }

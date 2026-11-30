@@ -1,4 +1,16 @@
-import { createAppVersionInfo } from '@/utils';
+import { Platform } from 'react-native';
+
+import { createAppVersionInfo, getAppVersionInfo } from '@/utils';
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {
+    expoConfig: {
+      version: '9.9.9',
+      ios: { buildNumber: '15', bundleIdentifier: 'by.metravel.app' },
+    },
+  },
+}));
 
 describe('appVersion', () => {
   it('formats Android version with versionCode and package', () => {
@@ -57,5 +69,15 @@ describe('appVersion', () => {
 
     expect(info.displayVersion).toBe('Web 1.2.3 · release');
     expect(info.buildVersion).toBeUndefined();
+  });
+
+  it('uses the independent release version on web and Expo metadata on iOS', () => {
+    const original = Object.getOwnPropertyDescriptor(Platform, 'OS')!;
+    try {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+      expect(getAppVersionInfo().displayVersion).toBe(`Web 1.0.6 · ${__DEV__ ? 'dev' : 'release'}`);
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+      expect(getAppVersionInfo()).toMatchObject({ appVersion: '9.9.9', buildVersion: '15', platformLabel: 'iOS' });
+    } finally { Object.defineProperty(Platform, 'OS', original); }
   });
 });
