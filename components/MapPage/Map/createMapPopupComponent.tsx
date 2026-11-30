@@ -36,7 +36,7 @@ import { osrmRoute } from '@/api/external/osrm';
 import { buildPlaceTitleParts, stripCountryFromCategoryString } from './placeTitle';
 import { useHasUserLocation, type UserLocationSignal } from './userLocationSignal';
 import { translate as i18nT, translatePlural } from '@/i18n'
-import { formatInteger } from '@/i18n/format'
+import { formatQuestDuration } from '@/utils/travelTime'
 
 /**
  * MeTravel own place rating (backend #986) is feature-flagged OFF by default.
@@ -521,7 +521,7 @@ export const createMapPopupComponent = ({
               : null;
       const parts = [
         [questMeta.cityName, questMeta.countryName].filter(Boolean).join(', ') || null,
-        questMeta.durationMin ? i18nT('map:components.MapPage.Map.createMapPopupComponent.value1_min_f86f860f', { value1: formatInteger(questMeta.durationMin) }) : null,
+        formatQuestDuration(questMeta.durationMin) || null,
         stepCount > 0 ? translatePlural('map:components.MapPage.Map.createMapPopupComponent.stepsCount', stepCount) : null,
         difficultyLabel,
       ].filter(Boolean);

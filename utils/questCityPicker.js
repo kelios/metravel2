@@ -10,6 +10,7 @@
 
 const { questRouteKey } = require('./questCityAlias');
 const { enabledQuestTags } = require('./questTags');
+const { QUEST_CITY_ROUTE_ARTICLES, questCityRouteArticle } = require('./questCityRouteArticles');
 
 // Порядок = приоритет, как `AGE_CATEGORIES` в `utils/questAudience.ts`: точный
 // возраст сильнее общих `teens` / `kids`. Паритет держит тест модели.
@@ -30,17 +31,6 @@ const AGE_LABEL_KEYS = Object.freeze({
 const QUEST_PICKER_LENGTH_IDS = Object.freeze(['short', 'medium', 'long']);
 const SHORT_MAX_HOURS = 1;
 const MEDIUM_MAX_HOURS = 2;
-
-// Статья-маршрут автора MeTravel по городу, ключ — сегмент хаба. Пишется сюда
-// только опубликованная статья о самом городе (сверка `/api/travels/?search=`).
-// Опора — id: проекция ищет статью по id в опубликованном снимке и берёт оттуда
-// текущий slug, поэтому переименование статьи не роняет ссылку из серверного
-// HTML; slug — адрес для приложения, старый slug бэк отдаёт 301 и резолвит
-// (`/travels/resolve-slug/`).
-const QUEST_CITY_ROUTE_ARTICLES = Object.freeze({
-  gomel: Object.freeze({ id: 658, slug: 'gomel-chto-posmotret-za-odin-den' }),
-  mogilev: Object.freeze({ id: 154, slug: 'mogilev-chto-posmotret-za-vykhodnye' }),
-});
 
 function questPickerAgeId(tags) {
   const enabled = new Set(enabledQuestTags(tags).map((tag) => tag.trim().toLowerCase()));
@@ -86,15 +76,13 @@ function buildQuestCityPicker(city) {
   const single = entries.length === 1;
   const ageOptions = QUEST_PICKER_AGE_IDS.filter((id) => entries.some((entry) => entry.ageId === id));
   const lengthOptions = QUEST_PICKER_LENGTH_IDS.filter((id) => entries.some((entry) => entry.lengthId === id));
-  const segment = String(city?.segment || '').trim().toLowerCase();
   return {
     entries,
     single,
     // Переключатель нужен, только когда он что-то отсекает.
     ageOptions: !single && ageOptions.length > 0 && entries.some((entry) => entry.ageId !== ageOptions[0]) ? ageOptions : [],
     lengthOptions: !single && lengthOptions.length > 1 ? lengthOptions : [],
-    routeArticle: Object.prototype.hasOwnProperty.call(QUEST_CITY_ROUTE_ARTICLES, segment)
-      ? QUEST_CITY_ROUTE_ARTICLES[segment] : null,
+    routeArticle: questCityRouteArticle(city?.segment),
   };
 }
 

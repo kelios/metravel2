@@ -27,6 +27,7 @@ import { buildQuestPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl, QUESTS_OG_IMAGE_PATH } from '@/utils/seo'
 import { buildQuestCityLandingMeta } from '@/utils/questSeo'
 import { formatQuestDuration } from '@/utils/travelTime'
+import { questCityRouteArticle } from '@/utils/questCityRouteArticles'
 import { STORAGE_PENDING_CATALOG_SELECTION } from '@/utils/questCatalogSelection'
 import { buildCanonicalQuestCityIndex } from '@/utils/questCityCanonical'
 import {
@@ -267,6 +268,7 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
         countryName={cityGroup.countryName}
         countryCode={cityGroup.countryCode}
         coords={cityCoords}
+        excludeTravelId={questCityRouteArticle(cityGroup.segment)?.id ?? null}
       />
     </View>
   ) : null), [cityCoords, cityGroup, nearbyCities, walk, walkSettled])

@@ -13,6 +13,7 @@ import { useBreakpoints } from '@/hooks/useResponsive'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
 import { formatDistance } from '@/utils/distanceCalculator'
+import { formatQuestDuration } from '@/utils/travelTime'
 import { getQuestAgeBadgeLabel, getQuestAgeCategory, isBikeQuest } from '@/utils/questAudience'
 import { buildQuestPath } from '@/utils/routePaths'
 import type { QuestMeta } from '@/utils/questAdapters'
@@ -27,7 +28,6 @@ import {
   trackQuestCardImpression,
 } from '@/utils/growthFunnelAnalytics'
 import { translatePlural, translate as i18nT } from '@/i18n'
-import { formatInteger, formatNumber } from '@/i18n/format'
 import { webDataSetProps } from '@/utils/webProps'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
@@ -39,14 +39,6 @@ const createDifficultyLabels = (): Record<string, string> => ({
 
 function formatPoints(points: number): string {
   return translatePlural('quests:components.quests.QuestForCityCard.pointsCount', points, { value1: points })
-}
-
-function formatDuration(durationMin: number): string {
-  if (durationMin < 60) return i18nT('quests:components.quests.QuestForCityCard.value1_min_7d3797a3', { value1: formatInteger(durationMin) })
-  const hours = durationMin / 60
-  // #1459: дробный час печатает локаль — «1,5 ч», а не «1.5 ч».
-  const rounded = formatNumber(hours, { maximumFractionDigits: 1 })
-  return i18nT('quests:components.quests.QuestForCityCard.value1_ch_b656463e', { value1: rounded })
 }
 
 type Props = {
@@ -160,8 +152,8 @@ export function QuestForCityCard({
   if (typeof distanceKm === 'number' && Number.isFinite(distanceKm))
     chips.push({ key: 'distance', icon: 'navigation', label: formatDistance(distanceKm) })
   if (quest.points) chips.push({ key: 'points', icon: 'map-pin', label: formatPoints(quest.points) })
-  if (quest.durationMin)
-    chips.push({ key: 'duration', icon: 'clock', label: formatDuration(quest.durationMin) })
+  const durationLabel = formatQuestDuration(quest.durationMin)
+  if (durationLabel) chips.push({ key: 'duration', icon: 'clock', label: durationLabel })
   const ageCategory = quest.ageCategory ?? getQuestAgeCategory(quest.tags)
   const ageBadgeLabel = getQuestAgeBadgeLabel(ageCategory)
   if (ageBadgeLabel) chips.push({ key: 'age', icon: 'users', label: ageBadgeLabel })

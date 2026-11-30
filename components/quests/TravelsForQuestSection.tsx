@@ -21,13 +21,19 @@ type Props = {
   countryCode?: string | null
   /** Координаты точек квеста для матчинга travel по близости. */
   coords?: Array<{ lat: number; lng: number }>
+  /**
+   * Статья, у которой на странице уже есть свой вход: на хабе города — статья-маршрут
+   * из выбора квеста (`utils/questCityRouteArticles.js`). Раздел её не повторяет,
+   * как серверный HTML (`scripts/lib/questWebProjection.js`), #3524.
+   */
+  excludeTravelId?: number | null
 }
 
 /**
  * Блок «Путешествия по этому городу» на странице квеста — обратная
  * перелинковка квест → travel-статьи того же города/рядом.
  */
-export function TravelsForQuestSection({ cityName, countryName, countryCode, coords }: Props) {
+export function TravelsForQuestSection({ cityName, countryName, countryCode, coords, excludeTravelId = null }: Props) {
   const router = useRouter()
   const colors = useThemedColors()
   // Узкая раскладка включается только ПОСЛЕ гидратации. До неё `useResponsive`
@@ -44,7 +50,12 @@ export function TravelsForQuestSection({ cityName, countryName, countryCode, coo
     () => ({ cityName, countryName, countryCode, coords }),
     [cityName, countryName, countryCode, coords],
   )
-  const { matches } = useTravelsForQuest(query, { limit: MAX_TRAVELS })
+  // Исключённую статью запрашиваем сверх лимита, чтобы раздел остался полным.
+  const { matches: found } = useTravelsForQuest(query, { limit: MAX_TRAVELS + (excludeTravelId == null ? 0 : 1) })
+  const matches = useMemo(
+    () => found.filter(({ travel }) => Number(travel.id) !== excludeTravelId).slice(0, MAX_TRAVELS),
+    [found, excludeTravelId],
+  )
 
   if (!matches.length) return null
 

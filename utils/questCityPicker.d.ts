@@ -1,3 +1,7 @@
+import type { QuestCityRouteArticle } from './questCityRouteArticles'
+
+export type { QuestCityRouteArticle }
+
 export type QuestPickerAgeId = 'age-5-7' | 'age-8-10' | 'age-11-14' | 'teens' | 'kids'
 export type QuestPickerLengthId = 'short' | 'medium' | 'long'
 
@@ -10,8 +14,6 @@ export type QuestCityPickerEntry = {
   durationMin: number
   points: number
 }
-
-export type QuestCityRouteArticle = { readonly id: number; readonly slug: string }
 
 export type QuestCityPickerModel = {
   entries: QuestCityPickerEntry[]

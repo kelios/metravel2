@@ -148,7 +148,6 @@ export const mapGenerated1 = {
   "components.MapPage.Map.createMapPopupComponent.sredniy_03ea64b9": "середній",
   "components.MapPage.Map.createMapPopupComponent.tochka_dobavlena_v_moi_tochki_9a63cfc3": "Точка додана в мої точки",
   "components.MapPage.Map.createMapPopupComponent.tochka_ubrana_iz_moih_tochek_577546f5": "Точка прибрана з моїх точок",
-  "components.MapPage.Map.createMapPopupComponent.value1_min_f86f860f": "{{value1}} хв",
   "components.MapPage.Map.createMapPopupComponent.voydite_chtoby_sohranit_tochku_17cbe5b6": "Увійдіть, щоб зберегти точку",
   "components.MapPage.Map.createMapPopupComponent.vy_uzhe_na_meste_9b62a74f": "Ви вже на місці",
   "components.MapPage.Map.createMapPopupComponent.zagruzka_80ba0ae0": "Завантаження…",

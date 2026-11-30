@@ -30,8 +30,8 @@ import { pluralizePoints, type QuestMeta } from './questsShared';
 import { QuestCatalogLocaleContext } from './questCatalogLocale';
 import { buildQuestLocalePath } from '@/utils/questLocaleRouting';
 import { translate as i18nT, translatePlural } from '@/i18n'
-import { formatInteger } from '@/i18n/format'
 import { formatDistance } from '@/utils/distanceCalculator'
+import { formatQuestDuration } from '@/utils/travelTime'
 import { formatRatingValue } from '@/utils/ratingHelpers'
 import { hasPublicQuestRating } from '@/api/questRating'
 import { buildQuestPath } from '@/utils/routePaths'
@@ -92,7 +92,7 @@ function QuestCard({
     const [isHovered, setIsHovered] = useState(false);
     const [reviewsOpen, setReviewsOpen] = useState(false);
 
-    const durationText = quest.durationMin ? i18nT('quests:screens.tabs.QuestCard.value1_min_1c47c0c7', { value1: formatInteger(Math.round((quest.durationMin ?? 60) / 5) * 5) }) : i18nT('quests:screens.tabs.QuestCard.1_2_ch_59b7a35e');
+    const durationText = formatQuestDuration(quest.durationMin);
     const pointsText = pluralizePoints(quest.points ?? 0);
     const difficultyInfo = getDifficultyInfo(quest.difficulty);
     const ageCategory = quest.ageCategory ?? getQuestAgeCategory(quest.tags);
@@ -403,10 +403,12 @@ function QuestCard({
                                 <Feather name="map-pin" size={13} color="rgba(255,255,255,0.9)" />
                                 <Text style={styles.questCardMetaText}>{pointsText}</Text>
                             </View>
-                                <View style={styles.questCardMetaItem}>
-                                    <Feather name="clock" size={13} color="rgba(255,255,255,0.9)" />
-                                    <Text style={styles.questCardMetaText}>{durationText}</Text>
-                                </View>
+                                {durationText !== '' && (
+                                    <View style={styles.questCardMetaItem}>
+                                        <Feather name="clock" size={13} color="rgba(255,255,255,0.9)" />
+                                        <Text style={styles.questCardMetaText}>{durationText}</Text>
+                                    </View>
+                                )}
                                 {showAggregateRating && (
                                     <View
                                         style={styles.questCardMetaItem}
@@ -468,13 +470,15 @@ function QuestCard({
                             <Feather name="map-pin" size={13} color={colors.textMuted} />
                             <Text style={styles.questCardDetailsText}>{pointsText}</Text>
                         </View>
-                        <View
-                            style={styles.questCardDetailsItem}
-                            pointerEvents={Platform.OS === 'web' ? 'none' : undefined}
-                        >
-                            <Feather name="clock" size={13} color={colors.textMuted} />
-                            <Text style={styles.questCardDetailsText}>{durationText}</Text>
-                        </View>
+                        {durationText !== '' && (
+                            <View
+                                style={styles.questCardDetailsItem}
+                                pointerEvents={Platform.OS === 'web' ? 'none' : undefined}
+                            >
+                                <Feather name="clock" size={13} color={colors.textMuted} />
+                                <Text style={styles.questCardDetailsText}>{durationText}</Text>
+                            </View>
+                        )}
                         {showAggregateRating && (
                             <View
                                 style={styles.questCardDetailsItem}
