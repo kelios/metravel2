@@ -16,6 +16,7 @@ const {
   extractImages,
   findDuplicates,
   findPeopleInCaption,
+  fetchTravelDetail,
   findPrivateParams,
   formatReport,
   hamming,
@@ -366,5 +367,34 @@ describe('article-acceptance-check: прогон по статье', () => {
     };
     const report = await runChecks({ id: 42, images: false, fetchImpl: stubFetch(routes(detail, {}, [{ id: 5, user: 120 }])) });
     expect(fail(report)).toEqual(['point-photos', 'link-anchors']);
+  });
+});
+
+describe('fetchTravelDetail: черновик читается сессией автора', () => {
+  const url = `${ORIGIN}/api/travels/992/`;
+
+  it('публичная деталь — без сессии', async () => {
+    const authorSession = jest.fn();
+    const detail = await fetchTravelDetail(stubFetch({ [url]: { json: { id: 992 } } }), ORIGIN, 992, authorSession);
+    expect(detail).toEqual({ id: 992 });
+    expect(authorSession).not.toHaveBeenCalled();
+  });
+
+  it('публичный 404 — GET той же детали сессией автора', async () => {
+    const request = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ id: 992, publish: false }) }));
+    const detail = await fetchTravelDetail(stubFetch({}), ORIGIN, 992, () => ({ request }));
+    expect(detail).toEqual({ id: 992, publish: false });
+    expect(request).toHaveBeenCalledWith(url, { method: 'GET' });
+  });
+
+  it('другая ошибка публичного чтения не уходит в сессию', async () => {
+    const authorSession = jest.fn();
+    await expect(fetchTravelDetail(stubFetch({ [url]: { status: 500 } }), ORIGIN, 992, authorSession)).rejects.toThrow('HTTP 500');
+    expect(authorSession).not.toHaveBeenCalled();
+  });
+
+  it('сессия автора тоже не видит — ошибка с её статусом', async () => {
+    await expect(fetchTravelDetail(stubFetch({}), ORIGIN, 992, () => ({ request: async () => ({ ok: false, status: 404 }) })))
+      .rejects.toThrow('HTTP 404 (сессия автора)');
   });
 });

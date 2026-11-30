@@ -11,7 +11,6 @@ const {
   sourceSlugs,
   getCompilation,
 } = require('../../scripts/compilation-point-photos.js');
-const { TokenError } = require('../../scripts/lib/metravel-token-errors.js');
 
 const PHOTO = 'https://metravel.by/address-image/1/conversions/a.webp';
 
@@ -62,7 +61,7 @@ describe('compilation-point-photos', () => {
 
     it('опубликованная подборка — публичным GET, без сессии', async () => {
       const authorSession = jest.fn();
-      const travel = await getCompilation(985, { fetchPublic: async () => ({ id: 985 }), authorSession });
+      const travel = await getCompilation(985, { fetchPublic: async () => okResponse({ id: 985 }), authorSession });
       expect(travel).toEqual({ id: 985 });
       expect(authorSession).not.toHaveBeenCalled();
     });
@@ -70,7 +69,7 @@ describe('compilation-point-photos', () => {
     it('публичный 404 (черновик) — GET той же статьи сессией автора', async () => {
       const request = jest.fn(async () => okResponse({ id: 992, publish: false }));
       const travel = await getCompilation(992, {
-        fetchPublic: async () => { throw new TokenError('response', { status: 404 }); },
+        fetchPublic: async () => ({ ok: false, status: 404 }),
         authorSession: () => ({ request }),
       });
       expect(travel).toEqual({ id: 992, publish: false });
@@ -80,7 +79,7 @@ describe('compilation-point-photos', () => {
     it('другие ошибки публичного чтения не маскируются сессией', async () => {
       const authorSession = jest.fn();
       await expect(getCompilation(1, {
-        fetchPublic: async () => { throw new TokenError('response', { status: 500 }); },
+        fetchPublic: async () => ({ ok: false, status: 500 }),
         authorSession,
       })).rejects.toMatchObject({ status: 500 });
       expect(authorSession).not.toHaveBeenCalled();
@@ -88,7 +87,7 @@ describe('compilation-point-photos', () => {
 
     it('сессия тоже не видит статью — ошибка со статусом', async () => {
       await expect(getCompilation(2, {
-        fetchPublic: async () => { throw new TokenError('response', { status: 404 }); },
+        fetchPublic: async () => ({ ok: false, status: 404 }),
         authorSession: () => ({ request: async () => ({ ok: false, status: 403 }) }),
       })).rejects.toMatchObject({ status: 403 });
     });

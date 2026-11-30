@@ -2,8 +2,9 @@
 /**
  * Приёмка одной статьи автора 1 одной командой — то, что раньше было ручным
  * чек-листом шага 8 скилла `metravel-travel-article` и самопроверкой
- * `travel-writer`. Скрипт только ЧИТАЕТ публичный прод-API (без токена, без
- * записи) и по каждому правилу печатает ✓/✗ с конкретикой.
+ * `travel-writer`. Скрипт только ЧИТАЕТ прод-API (без записи) и по каждому
+ * правилу печатает ✓/✗ с конкретикой. Токен не нужен, кроме черновика: его
+ * деталь публично отдаёт 404 и читается сессией автора (только GET).
  *
  * Что проверяется:
  *   - картинки тела: HTTP 200, только `travel-description-image` (address-image
@@ -40,6 +41,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { loadPatterns, scanText } = require('./scan-content-sources');
 const { isBareMediaEndpointUrl } = require('../utils/travelSeoImage');
+const { readTravelDetail } = require('./lib/travel-detail-read');
 
 const RICH_TEXT_FIELDS = ['description', 'plus', 'minus', 'recommendation'];
 const AUTHOR_USER_ID = 1;
@@ -402,6 +404,21 @@ async function fetchJson(fetchImpl, url) {
   return response.json();
 }
 
+/**
+ * Деталь статьи. Черновик (подборка до «да» владельца, `compilation.md` → «Приёмка подборки»)
+ * публично отдаёт 404 — тогда та же деталь читается сессией автора, только GET.
+ */
+const defaultAuthorSession = (origin) => require('./lib/metravel-tool-session').bodyMaintenanceSession({ origin: `${origin}/api` });
+
+async function fetchTravelDetail(fetchImpl, origin, id, authorSession = defaultAuthorSession) {
+  return readTravelDetail({
+    url: `${origin}/api/travels/${id}/`,
+    fetchPublic: (url) => fetchImpl(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
+    authorSession: authorSession && (() => authorSession(origin)),
+    makeError: (status, { url, viaAuthor }) => new Error(`${url}: HTTP ${status}${viaAuthor ? ' (сессия автора)' : ''}`),
+  });
+}
+
 async function fetchAllQuests(fetchImpl, origin) {
   const quests = [];
   let url = `${origin}/api/quests/?perPage=200`;
@@ -434,8 +451,8 @@ function check(id, title, problems, warnings = []) {
   return { id, title, ok: problems.length === 0, problems, warnings };
 }
 
-async function runChecks({ id, origin = 'https://metravel.by', fetchImpl = fetch, images = true, grayThumbnail = grayThumbnailWithFfmpeg } = {}) {
-  const detail = await fetchJson(fetchImpl, `${origin}/api/travels/${id}/`);
+async function runChecks({ id, origin = 'https://metravel.by', fetchImpl = fetch, images = true, grayThumbnail = grayThumbnailWithFfmpeg, authorSession = defaultAuthorSession } = {}) {
+  const detail = await fetchTravelDetail(fetchImpl, origin, id, authorSession);
   const [tree, quests] = await Promise.all([
     fetchJson(fetchImpl, `${origin}/api/travel-comments/tree/?travel_id=${id}`),
     fetchAllQuests(fetchImpl, origin),
@@ -576,6 +593,7 @@ if (require.main === module) main().then((code) => process.exit(code));
 
 module.exports = {
   PEOPLE_IN_CAPTION_RE,
+  fetchTravelDetail,
   checkBodyStructure,
   checkCreatedAt,
   checkGenreHeadings,

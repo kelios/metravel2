@@ -21,6 +21,7 @@
  */
 const { rethrowTerminalAuthError, bodyMaintenanceSession, publicRequest, TokenError, formatTokenError } = require('./lib/metravel-tool-session');
 const { scanTravelLinks } = require('./lib/travelBodyLinks');
+const { readTravelDetail } = require('./lib/travel-detail-read');
 const { isBareMediaEndpointUrl } = require('../utils/travelSeoImage');
 const { parseCoordPair, haversineKm } = require('../utils/questTravelLinks');
 
@@ -94,16 +95,13 @@ async function getJson(endpoint) {
  * Сама подборка: до «да» владельца она черновик (`compilation.md` → «Приёмка подборки»),
  * а черновик публичный API отдаёт 404. Тогда читаем её сессией автора — только GET.
  */
-async function getCompilation(travelId, { fetchPublic = getJson, authorSession = () => bodyMaintenanceSession({ origin: API_BASE }) } = {}) {
-    const endpoint = `${API_BASE}/travels/${travelId}/`;
-    try {
-        return await fetchPublic(endpoint);
-    } catch (error) {
-        if (!(error instanceof TokenError) || error.status !== 404) throw error;
-    }
-    const response = await authorSession().request(endpoint, { method: 'GET' });
-    if (!response.ok) throw new TokenError('response', { status: response.status });
-    return response.json();
+async function getCompilation(travelId, { fetchPublic = (url) => publicRequest(SITE, url), authorSession = () => bodyMaintenanceSession({ origin: API_BASE }) } = {}) {
+    return readTravelDetail({
+        url: `${API_BASE}/travels/${travelId}/`,
+        fetchPublic,
+        authorSession,
+        makeError: (status) => new TokenError('response', { status }),
+    });
 }
 
 async function main() {
