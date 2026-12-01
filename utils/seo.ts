@@ -14,9 +14,6 @@ export const QUESTS_OG_IMAGE_PATH = '/og/quests.jpg';
 /** Branded 1200×630 cover for the /map page (Open Graph). */
 export const MAP_OG_IMAGE_PATH = '/og-map.png';
 
-/** 1200×630 crop of the approved advent facade art for /advent (Open Graph). */
-export const ADVENT_OG_IMAGE_PATH = '/og/advent.jpg';
-
 /**
  * Returns normalized site base URL without trailing slash.
  * Uses EXPO_PUBLIC_SITE_URL from environment or defaults to production URL.

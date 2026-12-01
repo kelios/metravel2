@@ -19,7 +19,7 @@ const MAP_OG_IMAGE_PATH = '/og-map.png';
 // Messengers (Telegram, VK, WhatsApp) read only this static head, never the
 // hydrated one, so a route whose runtime head carries its own cover must carry
 // it here too — otherwise the share card falls back to the square logo.
-// Values mirror utils/seo.ts; __tests__/utils/seoRoutes/staticRoutes.test.ts
+// Values mirror utils/seo.ts and components/advent/adventOgImage.ts; __tests__/utils/seoRoutes/staticRoutes.test.ts
 // keeps the two in sync.
 const QUESTS_OG_IMAGE_PATH = '/og/quests.jpg';
 const ADVENT_OG_IMAGE_PATH = '/og/advent.jpg';

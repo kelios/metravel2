@@ -1,6 +1,7 @@
 import { getMapSeoDescription, getMapSeoTitle } from '@/constants/mapSeo';
 import { translate } from '@/i18n';
-import { ADVENT_OG_IMAGE_PATH, MAP_OG_IMAGE_PATH, QUESTS_OG_IMAGE_PATH } from '@/utils/seo';
+import { ADVENT_OG_IMAGE_PATH } from '@/components/advent/adventOgImage';
+import { MAP_OG_IMAGE_PATH, QUESTS_OG_IMAGE_PATH } from '@/utils/seo';
 import { listStaticRouteSeo, listStaticRoutes, resolveStaticRouteSeo, STATIC_ROUTE_SEO } from '@/utils/seoRoutes/staticRoutes';
 
 const t = (key: string) => `[${key}]`;
