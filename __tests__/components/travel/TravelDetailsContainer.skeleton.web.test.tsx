@@ -25,11 +25,18 @@ const mockPerformanceState = {
   postLcpRuntimeReady: false,
 }
 
-jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
-  useIsFocused: () => true,
-  useNavigation: () => ({ setOptions: mockSetOptions }),
-}))
+jest.mock('expo-router', () => {
+  const mockReact = require('react')
+  return {
+    useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+    useIsFocused: () => true,
+    useNavigation: () => ({ setOptions: mockSetOptions }),
+    // #3563: строки-входы статьи (адвент в декабре, квесты) — ссылки `Link asChild`.
+    Link: ({ href, asChild, children, ...props }: any) => (asChild
+      ? mockReact.cloneElement(mockReact.Children.only(children), { ...props, href })
+      : mockReact.createElement('a', { ...props, href }, children)),
+  }
+})
 
 // This isolated first-paint fixture precedes session restoration; the app's
 // route tree supplies this auth boundary through root AppProviders.

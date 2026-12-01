@@ -311,8 +311,23 @@ function Home() {
         </View>
       )}
 
-      {/* Городские квесты — флагманский актив, поэтому идут сразу после hero,
-          в пределах первых экранов прокрутки (INV2-05). Секция остаётся lazy:
+      {/* #2866, #3481: адвент-календарь — в анонсе с 24.11 и в окне кампании 01.12–07.01. Окно читается
+          после гидратации (статический HTML один на весь год), вне окна ни обёртки,
+          ни чанка нет; внутри — lazy-чанк за Suspense, без отложенной секции.
+          #3563: на время анонса и кампании баннер стоит перед квестами — на месте
+          за блоком квестов его почти никто не долистывал (01.12: y≈2600 на телефоне).
+          На телефоне и ноутбуке hero выше первого экрана, и появление баннера после
+          гидратации видимое не сдвигает; на мониторах выше ~900 px верх квестов
+          в первом экране — CLS там сверяется пробой после выката. */}
+      {adventActive ? (
+        <Suspense fallback={null}>
+          <HomeAdventPromoSection enabled={isFocused} topGap={sectionGap('hero')} />
+        </Suspense>
+      ) : null}
+
+      {/* Городские квесты — флагманский актив, поэтому идут сразу после hero
+          (в кампанию адвента — после его баннера), в пределах первых экранов
+          прокрутки (INV2-05). Секция остаётся lazy:
           пока грузится/пусто — рисует null, так что hero-текст остаётся LCP. */}
       <DeferredSection
         marginTop={sectionGap('hero')}
@@ -323,15 +338,6 @@ function Home() {
       >
         <HomeQuestsPromoSection enabled={isFocused} />
       </DeferredSection>
-
-      {/* #2866, #3481: адвент-календарь — в анонсе с 24.11 и в окне кампании 01.12–07.01. Окно читается
-          после гидратации (статический HTML один на весь год), вне окна ни обёртки,
-          ни чанка нет; внутри — lazy-чанк за Suspense, без отложенной секции. */}
-      {adventActive ? (
-        <Suspense fallback={null}>
-          <HomeAdventPromoSection enabled={isFocused} topGap={sectionGap('hero')} />
-        </Suspense>
-      ) : null}
 
       <DeferredSection marginTop={sectionGap('weekends')} minHeight={sectionHeight('weekends', 520, 560)} container={{}} fallback={<SectionSkeleton />}>
         <HomeWeekendRoutesSection enabled={isFocused} />

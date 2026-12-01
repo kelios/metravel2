@@ -170,6 +170,20 @@ async function loadTravelAuthorProfileState(
   }
 }
 
+// #3563: день рендера по Минску — часовой пояс основной аудитории. Контейнер SSR живёт
+// в UTC, и его полночь на три часа позже местной; клиент всё равно сверяет день сам.
+const RENDER_TIME_ZONE = 'Europe/Minsk'
+const renderDateFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: RENDER_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export function renderCalendarDate(date: Date): string {
+  return renderDateFormat.format(date)
+}
+
 export async function loadTravelRoute(
   request: ImmutableRequest | undefined,
   params: Record<string, string | string[]>,
@@ -200,6 +214,7 @@ export async function loadTravelRoute(
       ])
       payload.linkGraph = linkGraph
       payload.authorSameAs = author.sameAs
+      payload.renderedOn = renderCalendarDate(new Date())
       if (author.linkable === false) payload.travel = { ...payload.travel, authorProfileLinkable: false }
       return payload
     } catch (error) {

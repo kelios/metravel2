@@ -600,4 +600,7 @@ export const travelGenerated4 = {
   "components.travel.details.sections.TravelQuestTeaserLine.cityQuestsCount_many": "{{city}}: {{count}} free walking quests",
   "components.travel.details.sections.TravelQuestTeaserLine.cityQuestsCount_other": "{{city}}: {{count}} free walking quests",
   "components.travel.details.sections.TravelQuestTeaserLine.cityQuests": "{{city}}: free walking quests",
+  "components.travel.details.sections.TravelAdventTeaserLine.announce": "Traveller's advent calendar starts on 1 December",
+  "components.travel.details.sections.TravelAdventTeaserLine.todayDoor": "Door {{day}} of the advent calendar is open today",
+  "components.travel.details.sections.TravelAdventTeaserLine.campaign": "Traveller's advent calendar: gifts are still waiting",
 } as const

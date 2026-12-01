@@ -600,4 +600,7 @@ export const travelGenerated4 = {
   "components.travel.details.sections.TravelQuestTeaserLine.cityQuestsCount_many": "{{city}}: {{count}} бесплатных квестов-прогулок",
   "components.travel.details.sections.TravelQuestTeaserLine.cityQuestsCount_other": "{{city}}: {{count}} бесплатных квестов-прогулок",
   "components.travel.details.sections.TravelQuestTeaserLine.cityQuests": "{{city}}: бесплатные квесты-прогулки",
+  "components.travel.details.sections.TravelAdventTeaserLine.announce": "С 1 декабря — адвент-календарь путешественника",
+  "components.travel.details.sections.TravelAdventTeaserLine.todayDoor": "Сегодня открыта дверца {{day}} в адвент-календаре",
+  "components.travel.details.sections.TravelAdventTeaserLine.campaign": "Адвент-календарь путешественника: подарки ещё ждут",
 } as const

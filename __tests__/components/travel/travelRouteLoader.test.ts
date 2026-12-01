@@ -1,5 +1,5 @@
 import type { ImmutableRequest } from 'expo-server'
-import { loadTravelRoute, projectTravelLoaderPayload, resolveTravelLoaderSegment } from '@/components/travel/details/travelRouteLoader'
+import { loadTravelRoute, projectTravelLoaderPayload, renderCalendarDate, resolveTravelLoaderSegment } from '@/components/travel/details/travelRouteLoader'
 import { setResponseHeaders } from 'expo-server'
 
 jest.mock('expo-server', () => ({ setResponseHeaders: jest.fn() }))
@@ -69,6 +69,16 @@ describe('travel route loader', () => {
     expect(first?.linkGraph).toEqual(graph)
     expect(setResponseHeaders).toHaveBeenCalledWith({ 'X-Metravel-Travel-Graph-State': 'available' })
     expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('stamps the Minsk calendar day of the render for date-dependent lines (#3563)', async () => {
+    fetchMock.mockImplementation(async (url: string) => ({ ok: true, status: 200,
+      json: async () => url.includes('/quests/web/discovery/') ? graph : article }))
+    const payload = await loadTravelRoute(request(), { param: 'demo' })
+    expect(payload?.renderedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    // 21:30 UTC 1 декабря — в Минске уже 2-е; 20:59 UTC — ещё 1-е.
+    expect(renderCalendarDate(new Date(Date.UTC(2026, 11, 1, 21, 30)))).toBe('2026-12-02')
+    expect(renderCalendarDate(new Date(Date.UTC(2026, 11, 1, 20, 59)))).toBe('2026-12-01')
   })
 
   it('reads the author sameAs from the public profile and survives its failure (#3237)', async () => {

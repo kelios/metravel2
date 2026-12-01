@@ -18,6 +18,7 @@ import YouTubeSectionSlot from './YouTubeSectionSlot'
 import DeferredQuestForCitySection from './DeferredQuestForCitySection'
 import TravelLinkGraphSection from './TravelLinkGraphSection'
 import TravelQuestTeaserLine from './TravelQuestTeaserLine'
+import TravelAdventTeaserLine from './TravelAdventTeaserLine'
 import TravelColoringSlot from './TravelColoringSlot'
 import TravelRouteTasksSlot from './TravelRouteTasksSlot'
 import { useTravelLoaderPayload } from '../travelLoaderData'
@@ -150,6 +151,8 @@ export const TravelDetailsContentSection: React.FC<{
               </View>
               {/* #3221: ссылка на квесты города — в начале статьи, полный блок остаётся под текстом. */}
               <TravelQuestTeaserLine travel={travel} />
+              {/* #3563: вход в адвент-календарь — гости приходят на статью из поиска и дальше неё не идут. */}
+              <TravelAdventTeaserLine />
               {Platform.OS === 'web' && <h2 style={WEB_SR_ONLY_HEADING_STYLE as any}>{i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.soderzhanie_marshruta_4fdeae71')}</h2>}
 
               <TravelDescription

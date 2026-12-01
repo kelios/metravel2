@@ -12,6 +12,12 @@ export type TravelLoaderPayload = {
   linkGraph?: TravelLinkGraphResult
   /** #3237: соцсети автора из публичного профиля для `author.sameAs`. */
   authorSameAs?: string[]
+  /**
+   * #3563: календарный день серверного рендера (`YYYY-MM-DD`, Минск). Компоненты,
+   * зависящие от даты, рисуют по нему первый кадр — тот же в HTML и при гидратации,
+   * а местную дату клиента применяют после монтирования.
+   */
+  renderedOn?: string
 } | null
 
 export const TravelLoaderDataContext = createContext<TravelLoaderPayload>(null)
