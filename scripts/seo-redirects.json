@@ -1104,6 +1104,10 @@
     {
       "from": "sobachii-friendly-trek-v-chase-ot-krakova-dolina-zhabnika",
       "to": "dolina-zhabnika"
+    },
+    {
+      "from": "kuda-poekhat-iz-krakova-s-sobakoi-13-mest-dlia-progulok-v-radiuse-100-km",
+      "to": "kuda-poekhat-iz-krakova-s-sobakoi-16-mest-dlia-progulok-v-radiuse-100-km"
     }
   ]
 }
