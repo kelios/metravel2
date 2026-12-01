@@ -27,7 +27,12 @@
 const fs = require('fs');
 const path = require('path');
 const { getSmartAppBannerContent } = require('../utils/mobileAppHandoff');
-const { DEFAULT_OG_IMAGE_PATH, listStaticRouteSeo } = require('../utils/seoRoutes/staticRoutes');
+const {
+  DEFAULT_OG_IMAGE_PATH,
+  SOCIAL_IMAGE_HEIGHT,
+  SOCIAL_IMAGE_WIDTH,
+  listStaticRouteSeo,
+} = require('../utils/seoRoutes/staticRoutes');
 const { loadSsgCatalogs } = require('../i18n/babel-inline-plugin');
 const { fetchJsonOnce, withRetries } = require('./lib/fetchJson');
 const { BUILD_FETCH_MIN_INTERVAL_MS, createRequestPacer } = require('./lib/requestPacer');
@@ -294,7 +299,13 @@ function replaceOrInsert(html, regex, tag, beforeHeadScripts = false) {
  * base HTML from Expo static export does not contain OG / canonical /
  * Twitter placeholders.
  */
-function injectMeta(baseHtml, { title, description, canonical, image, ogType = 'website', robots }) {
+function injectMeta(baseHtml, { title, description, canonical, image, imageWidth, imageHeight, ogType = 'website', robots }) {
+  // The default cover has a known size even when the caller did not pass it
+  // (an /article/<id> without its own thumbnail falls back to it).
+  if (image === OG_IMAGE && !(imageWidth > 0 && imageHeight > 0)) {
+    imageWidth = SOCIAL_IMAGE_WIDTH;
+    imageHeight = SOCIAL_IMAGE_HEIGHT;
+  }
   let html = baseHtml;
 
   // --- <title> ---
@@ -388,6 +399,15 @@ function injectMeta(baseHtml, { title, description, canonical, image, ogType = '
       /<meta[^>]*name="twitter:image:alt"[^>]*\/?>/i,
       `<meta data-rh="true" name="twitter:image:alt" content="${escapeAttr(title)}"/>`
     );
+    // The shell declares the size of its own default cover (1200×630). A per-page
+    // image of unknown size must not inherit it: a wrong og:image:width/height
+    // makes previews lay the card out for the wrong aspect ratio.
+    for (const [property, value] of [['og:image:width', imageWidth], ['og:image:height', imageHeight]]) {
+      const tagRegex = new RegExp(`<meta[^>]*property="${property}"[^>]*\\/?>\\n?`, 'gi');
+      html = imageWidth > 0 && imageHeight > 0
+        ? replaceOrInsert(html, tagRegex, `<meta data-rh="true" property="${property}" content="${value}"/>`)
+        : html.replace(tagRegex, '');
+    }
   }
 
   // --- og:site_name ---
@@ -705,6 +725,8 @@ const STATIC_PAGES = listStaticRouteSeo(readRequiredRuTranslation).map((page) =>
   description: page.description,
   robots: page.robots,
   image: `${SITE_URL}${page.imagePath}`,
+  imageWidth: page.imageWidth,
+  imageHeight: page.imageHeight,
   breadcrumb: page.breadcrumb,
   h1: page.h1,
 }));
@@ -806,6 +828,8 @@ async function main() {
       description: page.description,
       canonical,
       image: page.image,
+      imageWidth: page.imageWidth,
+      imageHeight: page.imageHeight,
       robots: page.robots,
     });
 

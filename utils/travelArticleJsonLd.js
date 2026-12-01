@@ -22,7 +22,9 @@ function buildTravelArticleStructuredData({ headline, description, canonical, im
       '@type': 'Organization',
       name: 'MeTravel',
       url: SITE_URL,
-      logo: { '@type': 'ImageObject', url: `${SITE_URL}/assets/icons/logo_yellow_60x60.png` },
+      // #1612: /assets/icons/ is closed by robots.txt; the site Organization logo
+      // in app/+html.tsx is the same mark at the public root.
+      logo: { '@type': 'ImageObject', url: `${SITE_URL}/apple-touch-icon.png` },
     },
     author: { '@type': 'Person', name: authorName },
   }

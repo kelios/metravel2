@@ -6,7 +6,8 @@ import { familyRouteFromPathname, socialPreviewWidthForRoute } from '@/constants
 import { resolveLegacyResizeOrigin, toLegacyResizePath } from '@/utils/mediaUrl';
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths';
 
-export const DEFAULT_OG_IMAGE_PATH = '/assets/icons/logo_yellow_512x512.png';
+/** Branded 1200×630 share card for pages without their own cover (scripts/generate-web-brand-icons.py). */
+export const DEFAULT_OG_IMAGE_PATH = '/og/default.png';
 
 /** Thematic 1200×630 cover for the /quests catalog (Open Graph). */
 export const QUESTS_OG_IMAGE_PATH = '/og/quests.jpg';

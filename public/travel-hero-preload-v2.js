@@ -2,7 +2,7 @@
 (function(){
   try {
     var SITE_ORIGIN = 'https://metravel.by';
-    var DEFAULT_OG_IMAGE = SITE_ORIGIN + '/og-default.png';
+    var DEFAULT_OG_IMAGE = SITE_ORIGIN + '/og/default.png';
     var FALLBACK_DESCRIPTION = 'Путешествие на MeTravel.';
 
     var host = window.location && window.location.hostname;

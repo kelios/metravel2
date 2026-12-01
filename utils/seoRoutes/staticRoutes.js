@@ -13,7 +13,7 @@
 // Plain CommonJS без импортов из приложения: модуль читают и Metro (через
 // `@/utils/seoRoutes/staticRoutes`), и Node-скрипты (`require`).
 
-const DEFAULT_OG_IMAGE_PATH = '/assets/icons/logo_yellow_512x512.png';
+const DEFAULT_OG_IMAGE_PATH = '/og/default.png';
 const HOME_OG_IMAGE_PATH = '/og-home.jpg';
 const MAP_OG_IMAGE_PATH = '/og-map.png';
 // Messengers (Telegram, VK, WhatsApp) read only this static head, never the
@@ -321,8 +321,9 @@ function resolveStaticRouteSeo(route, t) {
     description: read(entry.description, entry.descriptionKey, `${route} description`),
     robots: entry.robots,
     imagePath: entry.imagePath || DEFAULT_OG_IMAGE_PATH,
-    imageWidth: entry.imageWidth,
-    imageHeight: entry.imageHeight,
+    // Every social cover, the default one included, is 1200×630.
+    imageWidth: entry.imageWidth || SOCIAL_IMAGE_WIDTH,
+    imageHeight: entry.imageHeight || SOCIAL_IMAGE_HEIGHT,
     breadcrumb: entry.breadcrumbKey ? requireText(t(entry.breadcrumbKey), `${route} breadcrumb`) : entry.breadcrumb,
     h1: entry.h1FromTitle ? stripSiteNameSuffix(title) : entry.h1,
   };

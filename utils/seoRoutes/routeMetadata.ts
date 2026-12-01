@@ -11,7 +11,7 @@ import { translate as i18nT } from '@/i18n';
 import { getActiveLocaleDefinition } from '@/i18n/format';
 import { buildCanonicalUrl, normalizeOgImageUrl } from '@/utils/seo';
 import { buildRouteMetadata, type RouteMetadata, type RouteSeoInput } from './metadata';
-import { DEFAULT_OG_IMAGE_PATH, resolveStaticRouteSeo } from './staticRoutes';
+import { DEFAULT_OG_IMAGE_PATH, resolveStaticRouteSeo, SOCIAL_IMAGE_HEIGHT, SOCIAL_IMAGE_WIDTH } from './staticRoutes';
 
 export type RouteSeoProps = Omit<RouteSeoInput, 'ogLocale' | 'canonical' | 'image'> & {
   /** Абсолютный canonical или путь (`/about`); путь разворачивается через `buildCanonicalUrl`. */
@@ -29,11 +29,21 @@ function resolveCanonical(canonical: string | null | undefined): string | undefi
 
 /** Полный набор head-тегов маршрута из проектной формы (как props `InstantSEO`). */
 export function routeMetadata(seo: RouteSeoProps): RouteMetadata {
+  // Тот же нормализатор, что у `LazyInstantSEO`: путь → абсолютный URL, http → https, соцпревью-ширина.
+  // Мессенджеры читают только этот статический head: страница без своей картинки
+  // получает фирменную обложку 1200×630, иначе превью ссылки остаётся пустым
+  // (Telegram, 01.12.2026: /books, /trips, /calendar шли без og:image).
+  // Сравнение по нормализованному URL: обложку передают и путём, и абсолютным
+  // адресом (travel SSR без фото — `getTravelDetailsSeoViewModel`).
+  const defaultImage = normalizeOgImageUrl(DEFAULT_OG_IMAGE_PATH);
+  const image = normalizeOgImageUrl(seo.image) ?? defaultImage;
+  const usesDefault = image === defaultImage;
   return buildRouteMetadata({
     ...seo,
     canonical: resolveCanonical(seo.canonical),
-    // Тот же нормализатор, что у `LazyInstantSEO`: путь → абсолютный URL, http → https, соцпревью-ширина.
-    image: normalizeOgImageUrl(seo.image) ?? undefined,
+    image: image ?? undefined,
+    imageWidth: usesDefault ? SOCIAL_IMAGE_WIDTH : seo.imageWidth,
+    imageHeight: usesDefault ? SOCIAL_IMAGE_HEIGHT : seo.imageHeight,
     ogLocale: getActiveLocaleDefinition().ogLocale,
   });
 }
@@ -80,9 +90,9 @@ export function shellRouteMetadata(overrides: Partial<RouteSeoProps> = {}): Rout
 
 /**
  * Head экрана «страница не найдена» (`NotFoundContent`): те же строки и набор, что у
- * его `InstantSEO` — noindex, без картинки и без canonical (#1441: один 404 на любой
+ * его `InstantSEO` — noindex и без canonical (#1441: один 404 на любой
  * несуществующий адрес). Общий для catch-all маршрута и экранов, которые без флага
- * отдают `NotFoundContent`.
+ * отдают `NotFoundContent`. Картинка — обложка по умолчанию из `routeMetadata`.
  */
 export function notFoundRouteMetadata(): RouteMetadata {
   return routeMetadata({

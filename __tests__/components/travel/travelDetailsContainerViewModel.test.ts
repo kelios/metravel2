@@ -30,7 +30,7 @@ describe('getTravelDetailsSeoViewModel', () => {
   it('rejects bare media endpoint images in the shared published fallback order', () => {
     const seo = getTravelDetailsSeoViewModel({ id: 679, name: 'Поездка', gallery: [{ url: '/gallery/' }],
       travel_image_thumb_url: '/travel-image/' }, 'demo');
-    expect(seo.readyImage).toBe('https://metravel.by/assets/icons/logo_yellow_512x512.png');
+    expect(seo.readyImage).toBe('https://metravel.by/og/default.png');
   });
 
   it('preserves the published contextual description for short editorial leads', () => {

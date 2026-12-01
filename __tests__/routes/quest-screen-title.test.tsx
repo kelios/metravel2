@@ -539,8 +539,8 @@ describe('Quest screen title sync', () => {
     ['  http://metravel.by/quest-cover/quests/77/main/cover.webp  ', 'https://metravel.by/quest-cover/quests/77/main/cover.webp?w=800'],
     ['https://metravel.by/quest-cover/quests/77/main/cover.webp?w=400', 'https://metravel.by/quest-cover/quests/77/main/cover.webp?w=400'],
     ['https://example.com/quest.jpg', 'https://example.com/quest.jpg'],
-    [undefined, 'https://metravel.by/assets/icons/logo_yellow_512x512.png'],
-    ['   ', 'https://metravel.by/assets/icons/logo_yellow_512x512.png'],
+    [undefined, 'https://metravel.by/og/default.png'],
+    ['   ', 'https://metravel.by/og/default.png'],
   ])('keeps one normalized cover in declarative SEO, JSON-LD and every delayed head write: %s', async (coverUrl, expected) => {
     const current = mockUseQuestBundle()
     mockUseQuestBundle.mockReturnValue({ ...current, bundle: { ...current.bundle, coverUrl } })

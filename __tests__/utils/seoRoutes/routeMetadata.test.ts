@@ -2,12 +2,12 @@ import { i18n, translate } from '@/i18n';
 import { notFoundRouteMetadata, routeMetadata, staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata';
 
 describe('utils/seoRoutes/routeMetadata (#2740)', () => {
-  it('expands a static table route into absolute canonical, og:url and logo image', () => {
+  it('expands a static table route into absolute canonical, og:url and the default 1200×630 cover', () => {
     const metadata = staticRouteMetadata('/register');
     expect(metadata.robots).toBe('noindex, nofollow');
     expect(metadata.alternates?.canonical).toMatch(/^https:\/\/[^/]+\/registration$/);
     expect(metadata.openGraph.url).toBe(metadata.alternates?.canonical);
-    expect(metadata.openGraph.images?.[0].url).toMatch(/^https:\/\/[^/]+\/assets\/icons\/logo_yellow_512x512\.png/);
+    expect(metadata.openGraph.images?.[0]).toMatchObject({ url: expect.stringMatching(/^https:\/\/[^/]+\/og\/default\.png$/), width: 1200, height: 630 });
     expect(metadata.openGraph.locale).toBeTruthy();
     expect(metadata.twitter.card).toBe('summary_large_image');
   });
@@ -18,15 +18,33 @@ describe('utils/seoRoutes/routeMetadata (#2740)', () => {
     expect(metadata.alternates?.canonical).toMatch(/^https:\/\/[^/]+\/x$/);
   });
 
-  it('gives the not-found head no canonical and no image, like NotFoundContent', () => {
+  // Messengers read only the static head, so a page without its own image still
+  // gets the branded card instead of an empty or logo-only preview (01.12.2026).
+  it('falls back to the default cover when a route passes no image', () => {
+    const metadata = routeMetadata({ title: 'T | MeTravel', canonical: '/books' });
+    expect(metadata.openGraph.images?.[0]).toMatchObject({ url: 'https://metravel.by/og/default.png', width: 1200, height: 630 });
+    expect(metadata.twitter.card).toBe('summary_large_image');
+  });
+
+  it('recognises the default cover passed as an absolute URL (travel SSR without photos)', () => {
+    const metadata = routeMetadata({ title: 'T | MeTravel', image: 'https://metravel.by/og/default.png' });
+    expect(metadata.openGraph.images?.[0]).toMatchObject({ width: 1200, height: 630 });
+  });
+
+  it('keeps an own image without inventing its dimensions', () => {
+    const metadata = routeMetadata({ title: 'T | MeTravel', image: 'https://metravel.by/avatar/profile/1/a.webp' });
+    expect(metadata.openGraph.images?.[0].width).toBeUndefined();
+  });
+
+  it('gives the not-found head no canonical, only the default cover', () => {
     const metadata = notFoundRouteMetadata();
     expect(metadata.robots).toBe('noindex, nofollow');
     expect(metadata.title.trim()).not.toBe('');
     expect(metadata.description?.trim()).toBeTruthy();
     expect(metadata.alternates).toBeUndefined();
     expect(metadata.openGraph.url).toBeUndefined();
-    expect(metadata.openGraph.images).toBeUndefined();
-    expect(metadata.twitter.card).toBe('summary');
+    expect(metadata.openGraph.images?.[0].url).toBe('https://metravel.by/og/default.png');
+    expect(metadata.twitter.card).toBe('summary_large_image');
   });
 
   // #3217: the locale hubs reuse the /quests entry; its head follows the request locale.

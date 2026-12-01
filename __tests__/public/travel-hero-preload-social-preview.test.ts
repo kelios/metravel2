@@ -19,7 +19,7 @@ import {
   DERIVATIVE_WIDTHS_BY_ROUTE,
   socialPreviewWidthForRoute,
 } from '@/constants/imageContract'
-import { normalizeOgImageUrl } from '@/utils/seo'
+import { DEFAULT_OG_IMAGE_PATH, normalizeOgImageUrl } from '@/utils/seo'
 import { readTravelArticleDates } from '@/utils/travelContentUpdatedAt'
 
 const SITE = 'https://metravel.by'
@@ -351,6 +351,7 @@ describe('preload-скрипт даёт тот же адрес соцпревь�
   it('пустая галерея оставляет дефолтную обложку, а не выдуманный адрес', async () => {
     const head = runPreloadScript({ name: 'Хала Крупова', gallery: [] })
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(head.meta('property', 'og:image')).toBe(`${SITE}/og-default.png`)
+    // Та же обложка 1200×630, что у SSR и Helmet (utils/seo.ts), а не квадратный логотип.
+    expect(head.meta('property', 'og:image')).toBe(`${SITE}${DEFAULT_OG_IMAGE_PATH}`)
   })
 })

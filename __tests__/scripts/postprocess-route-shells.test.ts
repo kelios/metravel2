@@ -51,6 +51,8 @@ const FULL_BASE = [
   '<meta data-rh="true" property="og:url" content="https://metravel.by/old"/>',
   '<meta data-rh="true" property="og:image" content="https://metravel.by/old.jpg"/>',
   '<meta data-rh="true" property="og:image:secure_url" content="https://metravel.by/assets/icons/logo_yellow_512x512.png"/>',
+  '<meta data-rh="true" property="og:image:width" content="1200"/>',
+  '<meta data-rh="true" property="og:image:height" content="630"/>',
   '<meta data-rh="true" property="og:image:alt" content="[param] | MeTravel"/>',
   '<meta data-rh="true" name="twitter:image:alt" content="[param] | MeTravel"/>',
   '<meta data-rh="true" property="og:site_name" content="MeTravel"/>',
@@ -318,6 +320,25 @@ describe('injectMeta (replace mode — tags exist in base HTML)', () => {
     const canonicalCount = (result.match(/rel="canonical"/g) || []).length;
     expect(ogTitleCount).toBe(1);
     expect(canonicalCount).toBe(1);
+  });
+
+  // The shell's 1200×630 belongs to the default cover; /article/<id> covers have
+  // their own unknown size (01.12.2026).
+  it('drops the shell og:image dimensions for a per-page image of unknown size', () => {
+    expect(result).not.toMatch(/property="og:image:(width|height)"/);
+  });
+
+  it('declares the given og:image dimensions once, after og:image', () => {
+    const html = injectMeta(FULL_BASE, { ...SAMPLE_META, imageWidth: 1200, imageHeight: 630 });
+    expect(html.match(/property="og:image:width" content="1200"/g)).toHaveLength(1);
+    expect(html.match(/property="og:image:height" content="630"/g)).toHaveLength(1);
+    expect(html.indexOf('property="og:image:width"')).toBeGreaterThan(html.indexOf('property="og:image"'));
+  });
+
+  it('keeps 1200×630 for an article that falls back to the default cover', () => {
+    const html = injectMeta(FULL_BASE, { ...SAMPLE_META, image: 'https://metravel.by/og/default.png' });
+    expect(html).toMatch(/property="og:image:width" content="1200"/);
+    expect(html).toMatch(/property="og:image:height" content="630"/);
   });
 
   it('syncs og:image:secure_url with the per-page image (not the shell logo)', () => {

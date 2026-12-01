@@ -19,7 +19,7 @@ describe('shared travel SSR/static structured data', () => {
       '@type': 'Article', headline: 'Название', description: 'Описание',
       inLanguage: 'pl',
       mainEntityOfPage: 'https://metravel.by/travels/demo', url: 'https://metravel.by/travels/demo',
-      author: { name: 'Автор' }, publisher: { logo: { url: 'https://metravel.by/assets/icons/logo_yellow_60x60.png' } },
+      author: { name: 'Автор' }, publisher: { logo: { url: 'https://metravel.by/apple-touch-icon.png' } },
       // #3365: точный published_at. date_create и date_update сюда не идут.
       datePublished: '2025-01-01T00:00:00.000Z', dateModified: '2025-01-01T00:00:00.000Z', image: ['https://metravel.by/gallery/1?w=1280'],
     })
