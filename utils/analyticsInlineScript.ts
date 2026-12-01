@@ -89,6 +89,19 @@ export const getAnalyticsInlineScript = (metrikaId: number, gaId: string) => {
     try { return String(window[kind].getItem(key) || ''); } catch(_e) { return ''; }
   }
 
+  // #3562: в Метрике параметр есть у каждого визита — internal или external.
+  // Конструктор сегментов Метрики не умеет «ни один параметр визита не равен
+  // internal»: отрицание в дереве параметров срабатывает, если у визита есть
+  // любой другой параметр, а визиты без параметров выпадают. Явное external
+  // делает сегмент «traffic_type = external» точным. В GA4 external не уходит:
+  // фильтр данных исключает только internal, бандл получает ''.
+  function markMetrikaExternal(){
+    if (HAS_METRIKA && window.__metravelMetrikaReady && window.ym && !window.__metravelYmExternal) {
+      window.ym(${metrikaId || 0}, 'params', { traffic_type: 'external' });
+      window.__metravelYmExternal = true;
+    }
+  }
+
   function trafficType(){
     try {
       if (!isAnalyticsAllowed()) return '';
@@ -98,7 +111,10 @@ export const getAnalyticsInlineScript = (metrikaId: number, gaId: string) => {
         var userId = readStorage('localStorage', 'userId').trim();
         if (readStorage('sessionStorage', INTERNAL_KEY) !== '1' &&
           campaign.trim().toLowerCase() !== 'test' &&
-          !(userId && (readStorage('localStorage', 'isSuperuser') === 'true' || SERVICE_USER_IDS.indexOf(userId) !== -1))) return '';
+          !(userId && (readStorage('localStorage', 'isSuperuser') === 'true' || SERVICE_USER_IDS.indexOf(userId) !== -1))) {
+          markMetrikaExternal();
+          return '';
+        }
         window.__metravelInternal = true;
         try { window.sessionStorage.setItem(INTERNAL_KEY, '1'); } catch(_e) {}
       }
@@ -304,9 +320,13 @@ export const getAnalyticsInlineScript = (metrikaId: number, gaId: string) => {
       // For the very first hit fall back to document.referrer (external entry).
       var prev = window.__metravelMetrikaLastTrackedUrl || entryReferrer;
       if (HAS_METRIKA && window.__metravelMetrikaReady && window.ym && window.__metravelMetrikaLastTrackedUrl !== url) {
+        // #3562: признак едет с каждым хитом, а не только разово на страницу:
+        // хит после 30 минут простоя вкладки открывает в Метрике новый визит,
+        // и без параметра он выпал бы из сегмента «traffic_type › external».
         window.ym(${metrikaId || 0}, 'hit', url, {
           title: document.title,
-          referer: prev
+          referer: prev,
+          params: { traffic_type: window.__metravelInternal ? 'internal' : 'external' }
         });
         window.__metravelMetrikaLastTrackedUrl = url;
       }

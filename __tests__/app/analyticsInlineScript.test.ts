@@ -708,7 +708,11 @@ describe('analytics inline script', () => {
       expect(internalSetIndex(windowMock)).toBeGreaterThanOrEqual(0)
     })
 
-    it('leaves a guest unmarked in GA4 and Metrika', () => {
+    // #3562: сегмент Метрики «traffic_type = external» собирается в интерфейсе
+    // только если параметр есть у каждого визита; GA4 external не получает.
+    const ymParamsCalls = (ymSpy: jest.Mock) => ymSpy.mock.calls.filter((call) => call[1] === 'params')
+
+    it('marks a guest as external in Metrika only, once per page, and leaves GA4 unmarked', () => {
       const session: Record<string, string> = {}
       const { windowMock, createdScripts, ymSpy } = setupDomEnv({
         href: 'https://metravel.by/?utm_source=instagram&utm_campaign=profile',
@@ -718,17 +722,59 @@ describe('analytics inline script', () => {
 
       runAnalyticsSnippet(windowMock, windowMock.document)
       loadBoth(windowMock, createdScripts)
+      // Бандл спрашивает признак на каждом событии, SPA-переход — ещё раз.
+      expect(windowMock.metravelTrafficType()).toBe('')
+      windowMock.location.href = 'https://metravel.by/quests'
+      windowMock.history.pushState({}, '', '/quests')
 
       expect(gaCommands(windowMock).some((args) => JSON.stringify(args).includes('traffic_type'))).toBe(false)
-      expect(ymSpy.mock.calls.some((call) => call[1] === 'params')).toBe(false)
+      expect(ymParamsCalls(ymSpy)).toEqual([
+        [parseInt(TEST_METRIKA_ID, 10), 'params', { traffic_type: 'external' }],
+      ])
+      // Параметр визита уходит сразу после init, до первого хита страницы.
+      const ymMethods = ymSpy.mock.calls.map((call) => call[1])
+      expect(ymMethods.indexOf('params')).toBeGreaterThan(ymMethods.indexOf('init'))
+      expect(ymMethods.indexOf('params')).toBeLessThan(ymMethods.indexOf('hit'))
+      // Каждый хит несёт признак: хит после 30 минут простоя открывает новый
+      // визит Метрики, и он тоже должен попасть в сегмент external.
+      const hits = ymSpy.mock.calls.filter((call) => call[1] === 'hit')
+      expect(hits.length).toBeGreaterThanOrEqual(2)
+      for (const hit of hits) {
+        expect(hit[3]).toEqual(expect.objectContaining({ params: { traffic_type: 'external' } }))
+      }
       expect(session).toEqual({})
       expect(windowMock.__metravelInternal).toBeUndefined()
+      expect(windowMock.__metravelYmExternal).toBe(true)
+    })
+
+    it('does not mark an internal visit as external in Metrika', () => {
+      const { windowMock, createdScripts, ymSpy } = setupDomEnv({
+        href: 'https://metravel.by/?utm_campaign=test',
+      })
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      loadBoth(windowMock, createdScripts)
+      windowMock.metravelTrafficType()
+
+      expect(ymParamsCalls(ymSpy)).toEqual([
+        [parseInt(TEST_METRIKA_ID, 10), 'params', { traffic_type: 'internal' }],
+      ])
+      expect(windowMock.__metravelYmExternal).toBeUndefined()
+    })
+
+    it('sends no external mark before Metrika is initialised', () => {
+      const { windowMock, ymSpy } = setupDomEnv({})
+
+      runAnalyticsSnippet(windowMock, windowMock.document)
+      windowMock.metravelLoadAnalytics()
+
       expect(windowMock.metravelTrafficType()).toBe('')
+      expect(ymParamsCalls(ymSpy)).toEqual([])
     })
 
     it('marks GA before the next page_view when staff signs in mid-session', () => {
       const storage: Record<string, string> = {}
-      const { windowMock, createdScripts } = setupDomEnv({ storage })
+      const { windowMock, createdScripts, ymSpy } = setupDomEnv({ storage })
 
       runAnalyticsSnippet(windowMock, windowMock.document)
       loadBoth(windowMock, createdScripts)
@@ -746,10 +792,18 @@ describe('analytics inline script', () => {
       )
       expect(setIndex).toBeGreaterThanOrEqual(0)
       expect(setIndex).toBeLessThan(profileViewIndex)
+      // Метрика: визит уже получил external и дополнительно получает internal (#3562).
+      expect(ymParamsCalls(ymSpy)).toEqual([
+        [parseInt(TEST_METRIKA_ID, 10), 'params', { traffic_type: 'external' }],
+        [parseInt(TEST_METRIKA_ID, 10), 'params', { traffic_type: 'internal' }],
+      ])
+      const lastHit = ymSpy.mock.calls.filter((call) => call[1] === 'hit').at(-1)
+      expect(lastHit?.[2]).toBe('https://metravel.by/profile')
+      expect(lastHit?.[3]).toEqual(expect.objectContaining({ params: { traffic_type: 'internal' } }))
     })
 
     it('under webdriver nothing starts even for a test campaign (#2192 unchanged)', () => {
-      const { windowMock, createdScripts } = setupDomEnv({
+      const { windowMock, createdScripts, ymSpy } = setupDomEnv({
         href: 'https://metravel.by/?utm_campaign=test',
         navigator: { webdriver: true },
       })
@@ -760,6 +814,7 @@ describe('analytics inline script', () => {
       expect(windowMock.__metravelAnalyticsHeldByAutomation).toBe(true)
       expect(windowMock.dataLayer).toEqual([])
       expect(createdScripts).toHaveLength(0)
+      expect(ymSpy).not.toHaveBeenCalled()
     })
 
     it.each([
@@ -799,7 +854,7 @@ describe('analytics inline script', () => {
 
     it('without analytics consent marks nothing and stores nothing', () => {
       const session: Record<string, string> = {}
-      const { windowMock } = setupDomEnv({
+      const { windowMock, ymSpy } = setupDomEnv({
         href: 'https://metravel.by/?utm_campaign=test',
         storage: { userId: '1', isSuperuser: 'true' },
         consent: { necessary: true, analytics: false },
@@ -811,6 +866,7 @@ describe('analytics inline script', () => {
       expect(windowMock.metravelTrafficType()).toBe('')
       expect(session).toEqual({})
       expect(windowMock.dataLayer).toEqual([])
+      expect(ymParamsCalls(ymSpy)).toEqual([])
     })
   })
 
