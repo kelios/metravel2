@@ -7,6 +7,9 @@ import type { AdventGameShareContext } from './AdventGameShare'
 import AdventMatchTask from './AdventMatchTask'
 import AdventPickTask from './AdventPickTask'
 import AdventRevealTask from './AdventRevealTask'
+import AdventStoryTask from './AdventStoryTask'
+import AdventThisOrThatTask from './AdventThisOrThatTask'
+import AdventTrueFalseTask from './AdventTrueFalseTask'
 import AdventSelfcheckTask from './AdventSelfcheckTask'
 import AdventWishlistTask from './AdventWishlistTask'
 
@@ -43,6 +46,12 @@ function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, 
       return <AdventRevealTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
     case 'bracket':
       return <AdventBracketTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} />
+    case 'story':
+      return <AdventStoryTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
+    case 'truefalse':
+      return <AdventTrueFalseTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
+    case 'thisorthat':
+      return <AdventThisOrThatTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} />
     default:
       return null
   }

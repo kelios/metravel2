@@ -9,6 +9,7 @@ import type {
   AdventGiftOverlay,
   AdventRiddleQuestion,
   AdventRiddleQuestionOverlay,
+  AdventSelfcheckTier,
   AdventTask,
   AdventTaskOverlay,
 } from '@/types/advent'
@@ -28,6 +29,18 @@ const applyQuestion = (question: AdventRiddleQuestion, patch: AdventRiddleQuesti
   return { ...question, question: text(patch.question, question.question), hint: optionalText(patch.hint, question.hint), options }
 }
 
+/** Звания теста и «Или — или» (#3552): тексты по индексу, пороги и ссылки из RU. */
+const applyTiers = (tiers: AdventSelfcheckTier[], patch: AdventGameOverlay['tiers']): AdventSelfcheckTier[] =>
+  tiers.map((tier, index) => {
+    const translated = patch?.[index]
+    return {
+      ...tier,
+      title: text(translated?.title, tier.title),
+      text: text(translated?.text, tier.text),
+      linkLabel: optionalText(translated?.linkLabel, tier.linkLabel),
+    }
+  })
+
 /** Перевод игры: тексты по индексу; ответы, флаги и ссылки остаются из RU (#3487). */
 const applyGame = (game: AdventGame, patch: AdventGameOverlay | undefined): AdventGame => {
   if (!patch) return game
@@ -39,15 +52,7 @@ const applyGame = (game: AdventGame, patch: AdventGameOverlay | undefined): Adve
           const translated = patch.items?.[index]
           return text(typeof translated === 'string' ? translated : undefined, item)
         }),
-        tiers: game.tiers.map((tier, index) => {
-          const translated = patch.tiers?.[index]
-          return {
-            ...tier,
-            title: text(translated?.title, tier.title),
-            text: text(translated?.text, tier.text),
-            linkLabel: optionalText(translated?.linkLabel, tier.linkLabel),
-          }
-        }),
+        tiers: applyTiers(game.tiers, patch.tiers),
       }
     case 'match':
       return {
@@ -99,6 +104,36 @@ const applyGame = (game: AdventGame, patch: AdventGameOverlay | undefined): Adve
           const translated = patch.entries?.[index]
           return { ...entry, label: text(translated?.label, entry.label), note: optionalText(translated?.note, entry.note) }
         }),
+      }
+    case 'story':
+      return {
+        ...game,
+        scenes: game.scenes.map((scene, index) => {
+          const translated = patch.scenes?.[index]
+          return {
+            ...scene,
+            text: text(translated?.text, scene.text),
+            ending: optionalText(translated?.ending, scene.ending),
+            choices: scene.choices?.map((choice, choiceIndex) => ({ ...choice, label: text(translated?.choices?.[choiceIndex]?.label, choice.label) })),
+          }
+        }),
+      }
+    case 'truefalse':
+      return {
+        ...game,
+        items: game.items.map((item, index) => {
+          const translated = patch.statements?.[index]
+          return { ...item, statement: text(translated?.statement, item.statement), explain: text(translated?.explain, item.explain) }
+        }),
+      }
+    case 'thisorthat':
+      return {
+        ...game,
+        rounds: game.rounds.map((round, index) => {
+          const translated = patch.rounds?.[index]
+          return { left: text(translated?.left, round.left), right: text(translated?.right, round.right) }
+        }),
+        tiers: applyTiers(game.tiers, patch.tiers),
       }
     default:
       return game

@@ -527,19 +527,56 @@
     "10": {
       "gift": {
         "title": "Świąteczna opowieść podróżnika",
-        "text": "Przed Bożym Narodzeniem podróżnik szedł przez las na stację i spóźnił się na ostatni pociąg. Zamieć zasypywała tory, telefon się rozładował. Na skraju osady paliło się jedno okno, a na parapecie stała świeca: według starego zwyczaju stawia się ją w Wigilię, by każdy, kto jest w drodze, wiedział — tu na niego czekają.\n\nDrzwi otwarto od razu. Nalano mu gorącej herbaty, postawiono dodatkowy talerz i o nic nie pytano. Rano zamieć ucichła. Wychodząc, podróżnik zostawił na parapecie swoją mapę drogową z dopiskiem „tu na mnie czekano”.\n\nPodobno od tamtej pory w każdej jego trasie jest jeden punkt bez nazwy. Zajeżdża tam co zimę."
+        "text": "Tuż przed świętami podróżny szedł przez las na stację i spóźnił się na ostatni pociąg. Zamieć zasypywała tory, telefon się rozładował. Co było dalej, decydujesz ty: ta historia ma trzy zakończenia i wszystkie są dobre."
       },
       "task": {
-        "text": "Doczytane do końca? Jedno pytanie do opowieści.",
-        "riddle": {
-          "questions": [
+        "text": "Pomóż podróżnemu doczekać rana: wybieraj, co ma zrobić — historia ma trzy zakończenia.",
+        "game": {
+          "scenes": [
             {
-              "question": "Co podróżnik zostawił na parapecie, gdy odchodził?",
-              "options": [
-                "Swoją mapę drogową",
-                "Świecę",
-                "List"
+              "text": "Tuż przed świętami podróżny spóźnił się na ostatni pociąg. Zamieć zasypuje tory, telefon jest rozładowany. Stacja jest zamknięta, a na skraju wsi pali się jedno okno.",
+              "choices": [
+                {
+                  "label": "Iść do światła"
+                },
+                {
+                  "label": "Przeczekać zamieć pod daszkiem stacji"
+                }
               ]
+            },
+            {
+              "text": "Pod daszkiem jest zimno, wiatr sypie śniegiem w twarz. Po pół godzinie na stację przychodzi starszy mężczyzna z latarnią: „Pociągu do rana nie będzie. U nas w oknie świeca — znaczy, czekamy na gościa”.",
+              "choices": [
+                {
+                  "label": "Pójść ze starszym panem"
+                },
+                {
+                  "label": "Podziękować i zostać"
+                }
+              ]
+            },
+            {
+              "text": "Na parapecie stoi świeca: według dawnego zwyczaju stawia się ją w Wigilię, żeby każdy, kto jest w drodze, wiedział, że tu na niego czekają. Drzwi otwierają się od razu i nikt o nic nie pyta. Na stole czeka dodatkowy talerz.",
+              "choices": [
+                {
+                  "label": "Usiąść do stołu i opowiedzieć o drodze"
+                },
+                {
+                  "label": "Zaproponować pomoc — odśnieżyć podwórko"
+                }
+              ]
+            },
+            {
+              "text": "Do północy podróżny opowiada o drogach, a gospodarze o swojej wsi. Rano zostawia na parapecie swoją mapę z dopiskiem „tu na mnie czekano”. Od tamtej pory na każdej jego trasie jest punkt bez nazwy.",
+              "ending": "Dodatkowy talerz"
+            },
+            {
+              "text": "Do rana podwórko jest odśnieżone, a przy furtce stoi bałwan w szaliku podróżnego. Gospodarz odprowadza go na stację skrótem, którego nie ma na żadnej mapie. Podróżny zaznacza go u siebie — i wraca tu każdej zimy.",
+              "ending": "Ścieżka, której nie ma na mapie"
+            },
+            {
+              "text": "Noc się dłuży, ale o świcie zamieć cichnie i pierwszy pociąg przyjeżdża punktualnie. Z okna wagonu podróżny widzi świecę w dalekim oknie i obiecuje sobie: następnym razem zapuka.",
+              "ending": "Świeca w oddali"
             }
           ]
         }
@@ -548,41 +585,35 @@
     "11": {
       "gift": {
         "title": "Czyj to zwyczaj?",
-        "text": "Boże Narodzenie i Nowy Rok świętuje się na różne sposoby: gdzieś je się winogrona przy biciu zegara, gdzieś daruje się książki i czyta je tego samego wieczoru. Połącz zwyczaj z krajem."
+        "text": "Boże Narodzenie i Nowy Rok świętuje się różnie: gdzieś je się winogrona przy biciu zegara, gdzie indziej daruje się książki i czyta je tego samego wieczoru. Zgadnij, co jest prawdą, a co zmyśleniem."
       },
       "task": {
-        "text": "Złóż sześć par „zwyczaj — kraj”.",
+        "text": "Prawda czy zmyślenie? Zdecyduj przy każdej karcie i sprawdź, ile zwyczajów zgadniesz.",
         "game": {
-          "pairs": [
+          "statements": [
             {
-              "left": "12 winogron na 12 uderzeń zegara w sylwestrową północ",
-              "right": "Hiszpania",
-              "fact": "Każde winogrono to miesiąc nowego roku. Zdążyć zjeść wszystkie dwanaście — na szczęście."
+              "statement": "W Hiszpanii o północy w sylwestra zjada się 12 winogron przy 12 uderzeniach zegara.",
+              "explain": "Każde winogrono to miesiąc nowego roku. Zdążyć zjeść wszystkie dwanaście — na szczęście."
             },
             {
-              "left": "Daruje się książki w Wigilię i czyta je tego samego wieczoru",
-              "right": "Islandia",
-              "fact": "Sezon książkowy nazywa się tu „potopem”: katalog nowości od 1944 roku trafia do każdego domu."
+              "statement": "We Włoszech prezenty w noc na 6 stycznia przynosi Dziadek Mróz.",
+              "explain": "Prezenty przynosi czarownica Befana: grzecznym dzieciom słodycze, niegrzecznym węgielek. Zwykle z cukru."
             },
             {
-              "left": "Gwiazda-latarnia parol na każdym domu",
-              "right": "Filipiny",
-              "fact": "W San Fernando odbywa się festiwal gigantycznych latarni: mają nawet do 12 metrów średnicy."
+              "statement": "Na Islandii w Wigilię daruje się książki i czyta je tego samego wieczoru.",
+              "explain": "Sezon książkowy nazywa się tu „potopem”: katalog nowości od 1944 roku trafia do każdego domu."
             },
             {
-              "left": "Czarownica Befana przynosi prezenty w noc na 6 stycznia",
-              "right": "Włochy",
-              "fact": "Grzecznym dzieciom słodycze, niegrzecznym węgielek. Zwykle cukrowy."
+              "statement": "Na Filipinach na domach wiesza się gwiazdę-lampion parol.",
+              "explain": "W San Fernando odbywa się festiwal gigantycznych latarni: mają około 6 metrów średnicy."
             },
             {
-              "left": "Choinkowy pajączek-pajęczynka przynosi szczęście",
-              "right": "Ukraina",
-              "fact": "Według legendy u biednej wdowy pająk w nocy oplótł choinkę, a rano słońce zamieniło pajęczynę w złoto i srebro."
+              "statement": "W Polsce na Wigilię stawia się dodatkowy talerz — dla świętego Mikołaja.",
+              "explain": "Puste miejsce czeka na każdego wędrowca, który zapuka w Wigilię."
             },
             {
-              "left": "Dodatkowe nakrycie na Wigilię — dla niespodziewanego gościa",
-              "right": "Polska",
-              "fact": "Puste miejsce czeka na każdego wędrowca, który zapuka w Wigilię."
+              "statement": "Na Ukrainie na choinkę wiesza się ozdobę-pajączka — na szczęście.",
+              "explain": "Według legendy u biednej wdowy pająk w nocy oplótł choinkę, a rano słońce zamieniło pajęczynę w złoto i srebro."
             }
           ]
         }
@@ -591,22 +622,32 @@
     "12": {
       "gift": {
         "title": "Który zimowy wyjazd jest Twój?",
-        "text": "Dla jednych zima to lodowisko i gorąca czekolada, dla innych — przełęcz i szron na szaliku. Zaznacz, co o Tobie, i zdobądź tytuł razem z trasą, która pasuje właśnie do Ciebie."
+        "text": "Dla jednych zima to lodowisko i gorąca czekolada, dla innych przełęcz i szron na szaliku. Pięć razy wybierz jedno z dwóch i zdobądź tytuł razem z trasą, która pasuje właśnie do ciebie."
       },
       "task": {
-        "text": "Zaznacz wszystko, co o Tobie — i poznaj swoją zimową trasę.",
+        "text": "Pięć razy wybierz jedno z dwóch i poznaj swoją zimową trasę.",
         "game": {
-          "items": [
-            "Wstać przed świtem dla wschodu słońca — łatwo",
-            "Mam buty z dobrą podeszwą",
-            "10 km po śniegu — normalny spacer",
-            "Mam raczki lub raki",
-            "Lubię, gdy szlak prowadzi w górę",
-            "Gorąca herbata w górskiej chacie — najlepsza nagroda",
-            "Jestem gotów(-owa) jechać dwie godziny dla jednego widoku",
-            "Mróz poniżej −10 nie odwołuje planów",
-            "Termos pakuję od wieczora",
-            "Mapa offline pobrana z wyprzedzeniem"
+          "rounds": [
+            {
+              "left": "Lodowisko w centrum miasta",
+              "right": "Szlak przez zaśnieżony las"
+            },
+            {
+              "left": "Wyjazd po śniadaniu",
+              "right": "Pobudka po ciemku, by zobaczyć wschód słońca"
+            },
+            {
+              "left": "Pół godziny od domu",
+              "right": "Dwie godziny jazdy dla jednego widoku"
+            },
+            {
+              "left": "Gorąca czekolada w kawiarni",
+              "right": "Herbata z termosu na szczycie"
+            },
+            {
+              "left": "−10° to powód, by zostać w domu",
+              "right": "−10° to powód, by założyć raki"
+            }
           ],
           "tiers": [
             {
@@ -636,22 +677,32 @@
         "pl": {
           "gift": {
             "title": "Który zimowy wyjazd jest Twój?",
-            "text": "Dla jednych zima to lodowisko i gorąca czekolada, dla innych — przełęcz i szron na szaliku. Zaznacz, co o Tobie, i zdobądź tytuł razem z trasą, która pasuje właśnie do Ciebie."
+            "text": "Dla jednych zima to lodowisko i gorąca czekolada, dla innych przełęcz i szron na szaliku. Pięć razy wybierz jedno z dwóch i zdobądź tytuł razem z trasą, która pasuje właśnie do ciebie."
           },
           "task": {
-            "text": "Zaznacz wszystko, co o Tobie — i poznaj swoją zimową trasę.",
+            "text": "Pięć razy wybierz jedno z dwóch i poznaj swoją zimową trasę.",
             "game": {
-              "items": [
-                "Wstać przed świtem dla wschodu słońca — łatwo",
-                "Mam buty z dobrą podeszwą",
-                "10 km po śniegu — normalny spacer",
-                "Mam raczki lub raki",
-                "Lubię, gdy szlak prowadzi w górę",
-                "Gorąca herbata w górskiej chacie — najlepsza nagroda",
-                "Jestem gotów(-owa) jechać dwie godziny dla jednego widoku",
-                "Mróz poniżej −10 nie odwołuje planów",
-                "Termos pakuję od wieczora",
-                "Mapa offline pobrana z wyprzedzeniem"
+              "rounds": [
+                {
+                  "left": "Lodowisko w centrum miasta",
+                  "right": "Szlak przez zaśnieżony las"
+                },
+                {
+                  "left": "Wyjazd po śniadaniu",
+                  "right": "Pobudka po ciemku, by zobaczyć wschód słońca"
+                },
+                {
+                  "left": "Pół godziny od domu",
+                  "right": "Dwie godziny jazdy dla jednego widoku"
+                },
+                {
+                  "left": "Gorąca czekolada w kawiarni",
+                  "right": "Herbata z termosu na szczycie"
+                },
+                {
+                  "left": "−10° to powód, by zostać w domu",
+                  "right": "−10° to powód, by założyć raki"
+                }
               ],
               "tiers": [
                 {

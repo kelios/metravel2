@@ -38,8 +38,59 @@ function defaultRouteExists(rootDir) {
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0
 
 const REGIONS = new Set(['by', 'pl'])
-const GAME_KINDS = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket'])
+const GAME_KINDS = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat'])
 const BRACKET_SIZES = new Set([4, 8])
+
+/** Звания теста и «Или — или»: есть итог у любого, пороги в пределах `max`, ссылки — маршруты приложения. */
+function validateTiers(rawTiers, max, label, routeExists, errors) {
+  const tiers = Array.isArray(rawTiers) ? rawTiers : []
+  if (tiers.length < 2) errors.push(`${label}.tiers — минимум два звания`)
+  if (!tiers.some((tier) => tier && tier.min === 0)) errors.push(`${label}.tiers — нужно звание с min 0, чтобы итог был у любого`)
+  tiers.forEach((tier, index) => {
+    const tLabel = `${label} tiers[${index}]`
+    if (!tier || !Number.isInteger(tier.min) || tier.min < 0 || tier.min > max) errors.push(`${tLabel}: min — целое от 0 до ${max}`)
+    if (!tier || !isNonEmptyString(tier.title) || !isNonEmptyString(tier.text)) errors.push(`${tLabel}: title и text обязательны`)
+    if (tier && tier.link !== undefined && (!isNonEmptyString(tier.link) || !tier.link.startsWith('/') || !routeExists(tier.link))) {
+      errors.push(`${tLabel}: link ${JSON.stringify(tier.link)} не ведёт на маршрут приложения`)
+    }
+  })
+  if (new Set(tiers.map((tier) => tier && tier.min)).size !== tiers.length) errors.push(`${label}.tiers — пороги min повторяются`)
+}
+
+/** История (#3552): сцены с уникальными id, переходы существуют, все сцены достижимы, циклов нет, концовок не меньше двух. */
+function validateStory(game, label, errors) {
+  const scenes = Array.isArray(game.scenes) ? game.scenes : []
+  const byId = new Map()
+  scenes.forEach((scene, index) => {
+    const sLabel = `${label} scenes[${index}]`
+    if (!scene || !isNonEmptyString(scene.id)) return errors.push(`${sLabel}: id пуст`)
+    if (byId.has(scene.id)) errors.push(`${sLabel}: id ${scene.id} повторяется`)
+    byId.set(scene.id, scene)
+    if (!isNonEmptyString(scene.text)) errors.push(`${sLabel}: text пуст`)
+    const choices = Array.isArray(scene.choices) ? scene.choices : []
+    if (choices.length === 0 && !isNonEmptyString(scene.ending)) errors.push(`${sLabel}: у концовки нужно название ending`)
+    if (choices.length > 0 && scene.ending !== undefined) errors.push(`${sLabel}: у развилки не бывает ending`)
+    if (choices.length === 1) errors.push(`${sLabel}: у развилки минимум два выбора`)
+    choices.forEach((choice, cIndex) => {
+      if (!choice || !isNonEmptyString(choice.label)) errors.push(`${sLabel}.choices[${cIndex}]: label пуст`)
+    })
+  })
+  if (!byId.has(game.start)) return errors.push(`${label}: story.start не указывает на сцену`)
+  const state = new Map()
+  const visit = (id, path) => {
+    const scene = byId.get(id)
+    if (!scene) return errors.push(`${label}: переход в несуществующую сцену ${JSON.stringify(id)}`)
+    if (state.get(id) === 'open') return errors.push(`${label}: цикл ${[...path, id].join(' → ')}`)
+    if (state.get(id) === 'done') return undefined
+    state.set(id, 'open')
+    for (const choice of Array.isArray(scene.choices) ? scene.choices : []) visit(choice && choice.to, [...path, id])
+    state.set(id, 'done')
+    return undefined
+  }
+  visit(game.start, [])
+  for (const id of byId.keys()) if (!state.has(id)) errors.push(`${label}: сцена ${id} недостижима`)
+  if (scenes.filter((scene) => scene && !(Array.isArray(scene.choices) && scene.choices.length > 0)).length < 2) errors.push(`${label}: story — минимум две концовки`)
+}
 
 /** Игра дверцы (#3487): форма по виду, тексты непустые, игра решаема. */
 function validateGame(game, label, routeExists, errors) {
@@ -55,18 +106,7 @@ function validateGame(game, label, routeExists, errors) {
   if (game.kind === 'selfcheck') {
     const items = list(game.items)
     if (items.length < 3 || !items.every(isNonEmptyString)) errors.push(`${label}: selfcheck.items — минимум три непустые карточки`)
-    const tiers = list(game.tiers)
-    if (tiers.length < 2) errors.push(`${label}: selfcheck.tiers — минимум два звания`)
-    if (!tiers.some((tier) => tier && tier.min === 0)) errors.push(`${label}: selfcheck.tiers — нужно звание с min 0, чтобы итог был у любого`)
-    tiers.forEach((tier, index) => {
-      const tLabel = `${label} tiers[${index}]`
-      if (!tier || !Number.isInteger(tier.min) || tier.min < 0 || tier.min > items.length) errors.push(`${tLabel}: min — целое от 0 до ${items.length}`)
-      if (!tier || !isNonEmptyString(tier.title) || !isNonEmptyString(tier.text)) errors.push(`${tLabel}: title и text обязательны`)
-      if (tier && tier.link !== undefined && (!isNonEmptyString(tier.link) || !tier.link.startsWith('/') || !routeExists(tier.link))) {
-        errors.push(`${tLabel}: link ${JSON.stringify(tier.link)} не ведёт на маршрут приложения`)
-      }
-    })
-    if (new Set(tiers.map((tier) => tier && tier.min)).size !== tiers.length) errors.push(`${label}: selfcheck.tiers — пороги min повторяются`)
+    validateTiers(game.tiers, items.length, `${label}: selfcheck`, routeExists, errors)
   }
   if (game.kind === 'match') {
     const pairs = list(game.pairs)
@@ -115,6 +155,25 @@ function validateGame(game, label, routeExists, errors) {
     if (new Set(options.map((option) => String(option).trim().toLowerCase())).size !== options.length) errors.push(`${label}: reveal.options повторяются`)
     if (!Number.isInteger(game.answer) || game.answer < 0 || game.answer >= options.length) errors.push(`${label}: reveal.answer — индекс варианта`)
     if (game.fact !== undefined && !isNonEmptyString(game.fact)) errors.push(`${label}: reveal.fact пуст`)
+  }
+  if (game.kind === 'story') validateStory(game, label, errors)
+  if (game.kind === 'truefalse') {
+    const items = list(game.items)
+    if (items.length < 4) errors.push(`${label}: truefalse.items — минимум четыре карточки`)
+    items.forEach((item, index) => {
+      const iLabel = `${label} items[${index}]`
+      if (!item || !isNonEmptyString(item.statement) || !isNonEmptyString(item.explain)) errors.push(`${iLabel}: statement и explain обязательны`)
+      if (!item || typeof item.isTrue !== 'boolean') errors.push(`${iLabel}: isTrue — true или false`)
+    })
+    if (!items.some((item) => item && item.isTrue === true) || !items.some((item) => item && item.isTrue === false)) errors.push(`${label}: truefalse — нужны и правда, и выдумка`)
+  }
+  if (game.kind === 'thisorthat') {
+    const rounds = list(game.rounds)
+    if (rounds.length < 3) errors.push(`${label}: thisorthat.rounds — минимум три раунда`)
+    rounds.forEach((round, index) => {
+      if (!round || !isNonEmptyString(round.left) || !isNonEmptyString(round.right)) errors.push(`${label} rounds[${index}]: left и right обязательны`)
+    })
+    validateTiers(game.tiers, rounds.length, `${label}: thisorthat`, routeExists, errors)
   }
   if (game.kind === 'bracket') {
     const entries = list(game.entries)
@@ -269,7 +328,7 @@ function validateAdventConfig(config, options = {}) {
 }
 
 
-const OVERLAY_FORBIDDEN_KEYS = ['correct', 'answer', 'travelId', 'min', 'goal', 'region', 'link', 'ctaRoute', 'date', 'kind', 'answer_pattern', 'geo', 'xp', 'badgeSlug', 'bonus', 'secret', 'image', 'type', 'day']
+const OVERLAY_FORBIDDEN_KEYS = ['correct', 'answer', 'isTrue', 'to', 'start', 'travelId', 'min', 'goal', 'region', 'link', 'ctaRoute', 'date', 'kind', 'answer_pattern', 'geo', 'xp', 'badgeSlug', 'bonus', 'secret', 'image', 'type', 'day']
 const SUPPORTED_OVERLAY_LOCALES = new Set(['be', 'uk', 'pl', 'en'])
 
 const findForbiddenKeys = (value, pathLabel, errors) => {
@@ -341,6 +400,39 @@ function validateOverlayContent(gift, task, patchGift, patchTask, label, errors)
   if (game.kind === 'selfcheck') {
     if (sameLength(game.items, patchGame && patchGame.items, 'items')) {
       patchGame.items.forEach((item, index) => expectText(item, `task.game.items[${index}]`))
+    }
+    if (sameLength(game.tiers, patchGame && patchGame.tiers, 'tiers')) {
+      game.tiers.forEach((tier, index) => {
+        const translated = patchGame.tiers[index] || {}
+        expectText(translated.title, `task.game.tiers[${index}].title`)
+        expectText(translated.text, `task.game.tiers[${index}].text`)
+        if (tier.linkLabel !== undefined) expectText(translated.linkLabel, `task.game.tiers[${index}].linkLabel`)
+      })
+    }
+  }
+  if (game.kind === 'story' && sameLength(game.scenes, patchGame && patchGame.scenes, 'scenes')) {
+    game.scenes.forEach((scene, index) => {
+      const translated = patchGame.scenes[index] || {}
+      expectText(translated.text, `task.game.scenes[${index}].text`)
+      if (scene.ending !== undefined) expectText(translated.ending, `task.game.scenes[${index}].ending`)
+      const choices = Array.isArray(scene.choices) ? scene.choices : []
+      const patchChoices = Array.isArray(translated.choices) ? translated.choices : []
+      if (patchChoices.length !== choices.length) errors.push(`${label}.task.game.scenes[${index}].choices: ожидалось ${choices.length} элементов в том же порядке`)
+      else patchChoices.forEach((choice, cIndex) => expectText(choice && choice.label, `task.game.scenes[${index}].choices[${cIndex}].label`))
+    })
+  }
+  if (game.kind === 'truefalse' && sameLength(game.items, patchGame && patchGame.statements, 'statements')) {
+    patchGame.statements.forEach((item, index) => {
+      expectText(item && item.statement, `task.game.statements[${index}].statement`)
+      expectText(item && item.explain, `task.game.statements[${index}].explain`)
+    })
+  }
+  if (game.kind === 'thisorthat') {
+    if (sameLength(game.rounds, patchGame && patchGame.rounds, 'rounds')) {
+      patchGame.rounds.forEach((round, index) => {
+        expectText(round && round.left, `task.game.rounds[${index}].left`)
+        expectText(round && round.right, `task.game.rounds[${index}].right`)
+      })
     }
     if (sameLength(game.tiers, patchGame && patchGame.tiers, 'tiers')) {
       game.tiers.forEach((tier, index) => {

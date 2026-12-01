@@ -1,9 +1,9 @@
 // Чистая логика игр дверцы адвента (#3487): звание теста, проверка рюкзака,
 // порядок карточек в «парах». Компоненты только рисуют результат.
-import type { AdventGame, AdventPickItem, AdventSelfcheckGame, AdventSelfcheckTier, AdventTask } from '@/types/advent'
+import type { AdventGame, AdventPickItem, AdventSelfcheckGame, AdventSelfcheckTier, AdventStoryGame, AdventStoryScene, AdventTask } from '@/types/advent'
 
-/** Звание по числу отметок: наибольший порог, который не выше `count`. */
-export function adventSelfcheckTier(game: AdventSelfcheckGame, count: number): AdventSelfcheckTier | null {
+/** Звание по числу отметок: наибольший порог, который не выше `count`. Общее для теста и «Или — или». */
+export function adventSelfcheckTier(game: Pick<AdventSelfcheckGame, 'tiers'>, count: number): AdventSelfcheckTier | null {
   const sorted = [...game.tiers].sort((a, b) => a.min - b.min)
   let tier: AdventSelfcheckTier | null = sorted[0] ?? null
   for (const candidate of sorted) {
@@ -51,7 +51,7 @@ export function adventMatchOrder(count: number): number[] {
 }
 
 /** Виды игр, которые умеет рисовать этот клиент (#3487). */
-export const ADVENT_SUPPORTED_GAMES: ReadonlySet<AdventGame['kind']> = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket'])
+export const ADVENT_SUPPORTED_GAMES: ReadonlySet<AdventGame['kind']> = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat'])
 
 /** Размеры «Битвы» (#3551): только полные сетки, без пропусков в первом круге. */
 export const ADVENT_BRACKET_SIZES: ReadonlySet<number> = new Set([4, 8])
@@ -87,6 +87,12 @@ const isRenderableGame = (game: AdventGame): boolean => {
       )
     case 'bracket':
       return Array.isArray(game.entries) && ADVENT_BRACKET_SIZES.has(game.entries.length)
+    case 'story':
+      return nonEmptyArray(game.scenes) && adventStoryScene(game, game.start) !== null
+    case 'truefalse':
+      return nonEmptyArray(game.items)
+    case 'thisorthat':
+      return nonEmptyArray(game.rounds) && nonEmptyArray(game.tiers)
     default:
       return false
   }
@@ -173,3 +179,10 @@ export function adventBracketPick(state: AdventBracketState, winner: number): Ad
 
 export const adventBracketChampion = (state: AdventBracketState): number | null =>
   state.round.length === 1 ? (state.round[0] ?? null) : null
+
+/** Сцена истории по `id`; `null`, если ссылки нет (битая история уходит в запасной type). */
+export const adventStoryScene = (game: Pick<AdventStoryGame, 'scenes'>, id: string): AdventStoryScene | null =>
+  game.scenes.find((scene) => scene.id === id) ?? null
+
+/** Концовка — сцена без выборов. */
+export const adventStoryIsEnding = (scene: AdventStoryScene): boolean => !scene.choices || scene.choices.length === 0

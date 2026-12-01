@@ -65,7 +65,7 @@ describe('validateAdventOverlay', () => {
     ;(overlay.doors['2'].gift as Record<string, unknown>).link = '/x'
     overlay.doors['4'].gift!.title = '  '
     overlay.doors['6'].task!.riddle!.questions[0].options = ['6', '7']
-    overlay.doors['10'].task!.riddle!.questions[0].options![0] = 'Greenland'
+    overlay.doors['1'].task!.riddle!.questions[0].options![0] = 'Greenland'
     const errors = validateAdventOverlay(overlay, config, { locale: 'en' })
     expect(errors).toEqual(
       expect.arrayContaining([
@@ -104,17 +104,18 @@ describe('ответы загадок на всех языках', () => {
       })
     })
     // Все викторины с вариантами, включая варианты «Беларусь / Польша» (v3 по ревью, #3487).
-    expect(checked).toBe(15)
+    // С #3552 дверца 10 — история с выбором, её викторины нет.
+    expect(checked).toBe(14)
   })
 
   it('свободные загадки принимают написания BE/UK/PL/EN и латиницу', () => {
     const nesvizh = buildAdventAnswerChecker(config.doors[2].task.riddle!.questions[0].answer_pattern)
     ;['Несвиж', 'нясвіж', 'Нясьвіж', 'Несвіж', 'Nieśwież', 'nesvizh', 'Niasvizh'].forEach((answer) => expect(nesvizh(answer)).toBe(true))
     expect(nesvizh('Мир')).toBe(false)
-    // Святочная история (дверца 10, v3): ответ «дорожная карта» на всех языках.
-    const map = buildAdventAnswerChecker(config.doors[9].task.riddle!.questions[0].answer_pattern)
-    ;['Свою дорожную карту', 'Карту', 'Дарожную мапу', 'Дорожню карту', 'Mapę drogową', 'His map'].forEach((answer) => expect(map(answer)).toBe(true))
-    expect(map('Свечу')).toBe(false)
+    // Квест-загадка Торуни (дверца 1): «пряник» на всех языках.
+    const piernik = buildAdventAnswerChecker(config.doors[0].task.riddle!.questions[0].answer_pattern)
+    ;['Пряник', 'Пернік', 'Piernik', 'Toruński piernik', 'Gingerbread'].forEach((answer) => expect(piernik(answer)).toBe(true))
+    expect(piernik('Водка')).toBe(false)
   })
 })
 
@@ -164,8 +165,8 @@ describe('web-загрузчик накладок', () => {
 
 describe('правила языка интерфейса в чекере загадок (#2883, ревью-гейт)', () => {
   it('принимает написания, которых нет в списке, через нормализаторы языка', () => {
-    const map = buildAdventAnswerChecker(config.doors[9].task.riddle!.questions[0].answer_pattern)
-    expect(map('his road map', 'en')).toBe(true)
+    const piernik = buildAdventAnswerChecker(config.doors[0].task.riddle!.questions[0].answer_pattern)
+    expect(piernik('gingerbread', 'en')).toBe(true)
     const nesvizh = buildAdventAnswerChecker(config.doors[2].task.riddle!.questions[0].answer_pattern)
     expect(nesvizh('Nieswiez', 'pl')).toBe(true)
     expect(nesvizh('Niasviz', 'en')).toBe(true)

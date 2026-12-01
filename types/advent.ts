@@ -60,7 +60,7 @@ export interface AdventGeoTarget {
  * старый клиент её не видит и ведёт задание по `type` (обычно `open`), поэтому
  * игра не ломает выпущенные сборки приложения.
  */
-export type AdventGameKind = 'selfcheck' | 'match' | 'pick' | 'wishlist' | 'fortune' | 'reveal' | 'bracket'
+export type AdventGameKind = 'selfcheck' | 'match' | 'pick' | 'wishlist' | 'fortune' | 'reveal' | 'bracket' | 'story' | 'truefalse' | 'thisorthat'
 
 /** Звание теста-самопроверки: выдаётся при числе отметок не меньше `min`. */
 export interface AdventSelfcheckTier {
@@ -166,6 +166,60 @@ export interface AdventBracketGame {
   entries: AdventBracketEntry[]
 }
 
+export interface AdventStoryChoice {
+  label: string
+  /** `id` следующей сцены. */
+  to: string
+}
+
+/** Сцена истории: с выборами — развилка, с `ending` — концовка. */
+export interface AdventStoryScene {
+  id: string
+  text: string
+  choices?: AdventStoryChoice[]
+  /** Название концовки; у концовки нет выборов. */
+  ending?: string
+}
+
+/**
+ * «История с выбором» (#3552): читатель решает, что делать герою, и доходит до одной
+ * из концовок. Граф без циклов. Засчитывается, когда достигнута концовка.
+ */
+export interface AdventStoryGame {
+  kind: 'story'
+  start: string
+  scenes: AdventStoryScene[]
+}
+
+export interface AdventTrueFalseItem {
+  statement: string
+  isTrue: boolean
+  /** Пояснение после ответа — верного или нет. */
+  explain: string
+}
+
+/** «Правда или выдумка» (#3552): карточки по одной. Засчитывается, когда отвечены все. */
+export interface AdventTrueFalseGame {
+  kind: 'truefalse'
+  items: AdventTrueFalseItem[]
+}
+
+/** Раунд «Или — или»: правый вариант добавляет очко смелости. */
+export interface AdventThisOrThatRound {
+  left: string
+  right: string
+}
+
+/**
+ * «Или — или» (#3552): несколько выборов из двух, звание — по числу правых вариантов
+ * (пороги как у теста-самопроверки). Засчитывается при любом итоге.
+ */
+export interface AdventThisOrThatGame {
+  kind: 'thisorthat'
+  rounds: AdventThisOrThatRound[]
+  tiers: AdventSelfcheckTier[]
+}
+
 export type AdventGame =
   | AdventSelfcheckGame
   | AdventMatchGame
@@ -174,6 +228,9 @@ export type AdventGame =
   | AdventFortuneGame
   | AdventRevealGame
   | AdventBracketGame
+  | AdventStoryGame
+  | AdventTrueFalseGame
+  | AdventThisOrThatGame
 
 export interface AdventTask {
   type: AdventTaskType
@@ -271,6 +328,12 @@ export interface AdventGameOverlay {
   fact?: string
   /** bracket: участники по индексу. */
   entries?: Array<{ label?: string; note?: string }>
+  /** story: сцены по индексу — текст, концовка и подписи выборов. */
+  scenes?: Array<{ text?: string; ending?: string; choices?: Array<{ label?: string }> }>
+  /** truefalse: утверждения и пояснения по индексу (`items` занят строками и объектами pick). */
+  statements?: Array<{ statement?: string; explain?: string }>
+  /** thisorthat: раунды по индексу. */
+  rounds?: Array<{ left?: string; right?: string }>
 }
 
 export interface AdventGiftOverlay {

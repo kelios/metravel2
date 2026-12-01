@@ -527,19 +527,56 @@
     "10": {
       "gift": {
         "title": "A traveler's Christmas story",
-        "text": "Just before Christmas a traveler was walking through the forest to the station and missed the last train. A blizzard was burying the rails, and his phone had died. At the edge of the village one window was lit, and on the sill stood a candle: by an old custom it is set out on Christmas Eve so that anyone on the road knows they are expected here.\n\nThe door was opened at once. They poured him hot tea, set an extra plate and asked him nothing. In the morning the blizzard died down. On leaving, the traveler left his road map on the windowsill with the note \"I was expected here\".\n\nThey say that since then every route of his has one point with no name. He stops there every winter."
+        "text": "Just before Christmas a traveler was walking through the forest to the station and missed the last train. A blizzard was burying the rails, and his phone had died. What happened next is up to you: this story has three endings, and all of them are kind."
       },
       "task": {
-        "text": "Read to the end? One question about the story.",
-        "riddle": {
-          "questions": [
+        "text": "Help the traveler make it to morning: choose what he does — the story has three endings.",
+        "game": {
+          "scenes": [
             {
-              "question": "What did the traveler leave on the windowsill when he left?",
-              "options": [
-                "His road map",
-                "A candle",
-                "A letter"
+              "text": "Just before Christmas the traveler missed the last train. A blizzard is burying the rails and his phone is dead. The station is closed, but at the edge of the village one window is lit.",
+              "choices": [
+                {
+                  "label": "Head for the lit window"
+                },
+                {
+                  "label": "Wait out the blizzard under the station canopy"
+                }
               ]
+            },
+            {
+              "text": "It's cold under the canopy, and the wind throws snow in his face. Half an hour later an old man with a lantern comes up to the station: “There's no train until morning. We have a candle in the window — that means we're expecting a guest.”",
+              "choices": [
+                {
+                  "label": "Go with the old man"
+                },
+                {
+                  "label": "Thank him and stay"
+                }
+              ]
+            },
+            {
+              "text": "A candle stands on the windowsill: by an old custom it is set out on Christmas Eve so that anyone on the road knows they are expected. The door opens at once, and nobody asks any questions. There's an extra plate on the table.",
+              "choices": [
+                {
+                  "label": "Sit down at the table and tell them about the road"
+                },
+                {
+                  "label": "Offer to help clear the snow from the yard"
+                }
+              ]
+            },
+            {
+              "text": "Until midnight the traveler talks about roads, and his hosts talk about their village. In the morning he leaves his road map on the windowsill with the note “I was expected here”. Since then every route of his has one point with no name.",
+              "ending": "The extra plate"
+            },
+            {
+              "text": "By morning the yard is clear, and a snowman wearing the traveler's scarf stands by the gate. The host walks him to the station by a short path that isn't on any map. The traveler marks it on his own map — and comes back here every winter.",
+              "ending": "The path that isn't on the map"
+            },
+            {
+              "text": "The night drags on, but by dawn the blizzard dies down and the first train arrives on time. From the carriage window the traveler sees the candle in the distant window and promises himself: next time he will knock.",
+              "ending": "A candle in the distance"
             }
           ]
         }
@@ -548,41 +585,35 @@
     "11": {
       "gift": {
         "title": "Whose custom is this?",
-        "text": "Christmas and New Year are welcomed in different ways: somewhere people eat grapes as the clock strikes midnight, somewhere they give books and read them that same evening. Match the custom to the country."
+        "text": "Christmas and New Year are celebrated differently: somewhere people eat grapes to the chimes of the clock, somewhere they give books and read them that same evening. Guess which is true and which is made up."
       },
       "task": {
-        "text": "Make six \"custom — country\" pairs.",
+        "text": "True or made up? Decide for each card and find out how many customs you guessed.",
         "game": {
-          "pairs": [
+          "statements": [
             {
-              "left": "12 grapes with the 12 strokes of the clock at New Year's midnight",
-              "right": "Spain",
-              "fact": "Each grape stands for a month of the new year. Managing to eat all twelve brings good luck."
+              "statement": "In Spain, people eat 12 grapes to the 12 strokes of the clock at New Year's midnight.",
+              "explain": "Each grape stands for a month of the new year. Managing to eat all twelve brings good luck."
             },
             {
-              "left": "Giving books on Christmas Eve and reading them that same evening",
-              "right": "Iceland",
-              "fact": "The book season here is called the \"book flood\": since 1944 a catalog of new books has arrived at every home."
+              "statement": "In Italy, presents on the night of 6 January are brought by Father Frost.",
+              "explain": "Presents are brought by the witch Befana: sweets for good children, a lump of coal for naughty ones. Usually made of sugar."
             },
             {
-              "left": "A star lantern, the parol, on every house",
-              "right": "The Philippines",
-              "fact": "San Fernando hosts a festival of giant lanterns, up to 12 meters across."
+              "statement": "In Iceland, people give books on Christmas Eve and read them that same evening.",
+              "explain": "The book season here is called the \"book flood\": since 1944 a catalog of new books has arrived at every home."
             },
             {
-              "left": "The witch Befana brings gifts on the night of 6 January",
-              "right": "Italy",
-              "fact": "Sweets for good children, a lump of coal for naughty ones. Usually a sugar one."
+              "statement": "In the Philippines, a star lantern called a parol is hung on houses.",
+              "explain": "San Fernando hosts a festival of giant lanterns, around 6 meters across."
             },
             {
-              "left": "A little spider on the Christmas tree brings happiness",
-              "right": "Ukraine",
-              "fact": "Legend has it that a spider wove a web around a poor widow's tree overnight, and in the morning the sun turned the web into gold and silver."
+              "statement": "In Poland, an extra plate is set at Wigilia — for Saint Nicholas.",
+              "explain": "The empty seat awaits any traveler who knocks on Christmas Eve."
             },
             {
-              "left": "An extra plate at the Wigilia supper for an unexpected guest",
-              "right": "Poland",
-              "fact": "The empty seat awaits any traveler who knocks on Christmas Eve."
+              "statement": "In Ukraine, a little spider-web ornament is hung on the tree for good luck.",
+              "explain": "Legend has it that a spider wove a web around a poor widow's tree overnight, and in the morning the sun turned the web into gold and silver."
             }
           ]
         }
@@ -591,22 +622,32 @@
     "12": {
       "gift": {
         "title": "Which winter trip is yours?",
-        "text": "For some, winter means an ice rink and hot chocolate; for others, a mountain pass and frost on the scarf. Tick what sounds like you and get a title along with a route that suits you."
+        "text": "For some, winter means a skating rink and hot chocolate; for others, a mountain pass and frost on the scarf. Make five either-or choices and get a title along with a route that suits you."
       },
       "task": {
-        "text": "Tick everything that sounds like you — and find your winter route.",
+        "text": "Make five either-or choices and find out your winter route.",
         "game": {
-          "items": [
-            "Getting up before dawn for a sunrise — easy",
-            "I have boots with a good sole",
-            "10 km in the snow is a normal walk",
-            "I have crampons or microspikes",
-            "I like it when the trail goes uphill",
-            "Hot tea in a mountain hut is the best reward",
-            "Ready to drive two hours for a single view",
-            "Frost below −10 doesn't cancel plans",
-            "I pack the thermos the evening before",
-            "The offline map is downloaded in advance"
+          "rounds": [
+            {
+              "left": "A skating rink in the city centre",
+              "right": "A trail through a snowy forest"
+            },
+            {
+              "left": "Set off after breakfast",
+              "right": "Get up in the dark for the sunrise"
+            },
+            {
+              "left": "Half an hour from home",
+              "right": "Two hours on the road for a single view"
+            },
+            {
+              "left": "Hot chocolate in a café",
+              "right": "Tea from a thermos at the summit"
+            },
+            {
+              "left": "−10° is a reason to stay home",
+              "right": "−10° is a reason to put on crampons"
+            }
           ],
           "tiers": [
             {
@@ -636,22 +677,32 @@
         "pl": {
           "gift": {
             "title": "Which winter trip is yours?",
-            "text": "For some, winter means an ice rink and hot chocolate; for others, a mountain pass and frost on the scarf. Tick what sounds like you and get a title along with a route that suits you."
+            "text": "For some, winter means a skating rink and hot chocolate; for others, a mountain pass and frost on the scarf. Make five either-or choices and get a title along with a route that suits you."
           },
           "task": {
-            "text": "Tick everything that sounds like you — and find your winter route.",
+            "text": "Make five either-or choices and find out your winter route.",
             "game": {
-              "items": [
-                "Getting up before dawn for a sunrise — easy",
-                "I have boots with a good sole",
-                "10 km in the snow is a normal walk",
-                "I have crampons or microspikes",
-                "I like it when the trail goes uphill",
-                "Hot tea in a mountain hut is the best reward",
-                "Ready to drive two hours for a single view",
-                "Frost below −10 doesn't cancel plans",
-                "I pack the thermos the evening before",
-                "The offline map is downloaded in advance"
+              "rounds": [
+                {
+                  "left": "A skating rink in the city centre",
+                  "right": "A trail through a snowy forest"
+                },
+                {
+                  "left": "Set off after breakfast",
+                  "right": "Get up in the dark for the sunrise"
+                },
+                {
+                  "left": "Half an hour from home",
+                  "right": "Two hours on the road for a single view"
+                },
+                {
+                  "left": "Hot chocolate in a café",
+                  "right": "Tea from a thermos at the summit"
+                },
+                {
+                  "left": "−10° is a reason to stay home",
+                  "right": "−10° is a reason to put on crampons"
+                }
               ],
               "tiers": [
                 {
