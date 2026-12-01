@@ -30,11 +30,19 @@ export const APP_SESSION_MARKER_KEY = 'metravel_app_session_marker_v1'
 export const CRASH_REPORTS_PER_SESSION = 20
 /** Сколько ждать записи фатального отчёта, прежде чем отдать ошибку RN. */
 export const FATAL_PERSIST_TIMEOUT_MS = 1000
+/**
+ * Постоянный текст: сервер группирует отчёты без стека по kind и message,
+ * время сессии в тексте делало каждый отчёт отдельной строкой статистики.
+ */
+export const ABNORMAL_EXIT_MESSAGE = 'App terminated in foreground without a crash report'
 
 type SessionMarker = AppTelemetryEnvironment & {
   session_id: string
   started_at: string
-  /** Ушла в фон или завершилась штатно — убийство в фоне не считается падением. */
+  /**
+   * Ушла с переднего плана (фон или iOS 'inactive' после 'active') — убийство
+   * вне переднего плана не считается падением.
+   */
   clean: boolean
   /** Фатальный отчёт уже записан — abnormal_exit был бы дублем. */
   crash_reported: boolean
@@ -59,6 +67,8 @@ let marker: SessionMarker | null = null
  */
 let previousMarkerHandled: Promise<void> | null = null
 let markerWrites: Promise<void> = Promise.resolve()
+/** Сессия уже была 'active': 'inactive' до этого — фаза запуска, а не уход. */
+let wasActive = false
 
 const truncate = (value: string, max: number) => (value.length > max ? value.slice(0, max) : value)
 
@@ -188,7 +198,7 @@ const reportPreviousAbnormalExit = async (previous: SessionMarker | null) => {
     ts: new Date().toISOString(),
     kind: 'abnormal_exit',
     fatal: true,
-    message: `Session started at ${previous.started_at} ended in foreground without a report`,
+    message: ABNORMAL_EXIT_MESSAGE,
     stack: '',
   })
   // Не затираем прошлый маркер, если очередь пока не может записать отчёт.
@@ -273,11 +283,18 @@ const installMonitoringAdapter = () => {
 }
 
 const handleAppStateChange = (status: AppStateStatus) => {
-  if (status === 'background') {
-    void updateMarker({ clean: true })
-  } else if (status === 'active') {
+  if (status === 'active') {
+    wasActive = true
     void updateMarker({ clean: false })
     void flushAppCrashReports()
+  } else if (status === 'background' || (status === 'inactive' && wasActive)) {
+    // iOS: переключатель приложений, Пункт управления и системные окна дают
+    // только 'inactive' (WillResignActive). Закрытие смахиванием из
+    // переключателя убивает процесс без 'background' — без этой ветки обычный
+    // выход из приложения приходил в статистику как падение. 'inactive' на
+    // запуске (до первого 'active') остаётся передним планом: краш при старте
+    // должен попасть в отчёт.
+    void updateMarker({ clean: true })
   }
 }
 
@@ -297,6 +314,7 @@ export function installCrashReporting(): void {
   installGlobalHandler()
   installRejectionTracker()
   installMonitoringAdapter()
+  wasActive = AppState.currentState === 'active'
   AppState.addEventListener('change', handleAppStateChange)
 
   marker = {
@@ -320,5 +338,6 @@ export function __resetCrashReporting(): void {
   marker = null
   previousMarkerHandled = null
   markerWrites = Promise.resolve()
+  wasActive = false
   setMonitoringService(null)
 }

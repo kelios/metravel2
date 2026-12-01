@@ -38,6 +38,7 @@ import {
   type AppCrashReport,
 } from '@/utils/appTelemetry'
 import {
+  ABNORMAL_EXIT_MESSAGE,
   APP_SESSION_MARKER_KEY,
   CRASH_REPORTS_PER_SESSION,
   __resetCrashReporting,
@@ -159,7 +160,13 @@ describe('crash reporting', () => {
     expect(mockPost).toHaveBeenCalledTimes(1)
     expect(mockPost).toHaveBeenCalledWith(
       '/app-telemetry/crashes/',
-      expect.objectContaining({ kind: 'abnormal_exit', session_id: 'prev-session', app_version: '1.0.4' }),
+      expect.objectContaining({
+        kind: 'abnormal_exit',
+        session_id: 'prev-session',
+        app_version: '1.0.4',
+        // Без времени сессии: иначе сервер не группирует такие отчёты.
+        message: ABNORMAL_EXIT_MESSAGE,
+      }),
       undefined, expect.objectContaining({ expectedStatus: 202 }),
     )
     const marker = JSON.parse((await AsyncStorage.getItem(APP_SESSION_MARKER_KEY)) as string)
@@ -395,6 +402,48 @@ describe('crash reporting', () => {
     await flushPromises()
     marker = JSON.parse((await AsyncStorage.getItem(APP_SESSION_MARKER_KEY)) as string)
     expect(marker.clean).toBe(false)
+  })
+
+  it('treats iOS inactive after active as leaving the foreground (app switcher force-quit)', async () => {
+    installWithErrorUtils()
+    await flushPromises()
+    appStateListener?.('active')
+    await flushPromises()
+    appStateListener?.('inactive')
+    await flushPromises()
+    const marker = JSON.parse((await AsyncStorage.getItem(APP_SESSION_MARKER_KEY)) as string)
+    expect(marker.clean).toBe(true)
+  })
+
+  it('counts the first app-switcher inactive when JS started already active', async () => {
+    // JS часто грузится после didBecomeActive: отдельного 'active' не будет.
+    const descriptor = Object.getOwnPropertyDescriptor(AppState, 'currentState')
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' })
+    try {
+      installWithErrorUtils()
+      await flushPromises()
+      appStateListener?.('inactive')
+      await flushPromises()
+      const marker = JSON.parse((await AsyncStorage.getItem(APP_SESSION_MARKER_KEY)) as string)
+      expect(marker.clean).toBe(true)
+    } finally {
+      if (descriptor) Object.defineProperty(AppState, 'currentState', descriptor)
+    }
+  })
+
+  it('keeps launch-time inactive in the foreground so a crash at startup is still reported', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(AppState, 'currentState')
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'unknown' })
+    try {
+      installWithErrorUtils()
+      await flushPromises()
+      appStateListener?.('inactive')
+      await flushPromises()
+      const marker = JSON.parse((await AsyncStorage.getItem(APP_SESSION_MARKER_KEY)) as string)
+      expect(marker.clean).toBe(false)
+    } finally {
+      if (descriptor) Object.defineProperty(AppState, 'currentState', descriptor)
+    }
   })
 
   it('sends render errors from the error boundary through logError monitoring', async () => {
