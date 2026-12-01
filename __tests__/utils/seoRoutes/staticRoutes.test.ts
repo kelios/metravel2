@@ -1,5 +1,6 @@
 import { getMapSeoDescription, getMapSeoTitle } from '@/constants/mapSeo';
 import { translate } from '@/i18n';
+import { ADVENT_OG_IMAGE_PATH, MAP_OG_IMAGE_PATH, QUESTS_OG_IMAGE_PATH } from '@/utils/seo';
 import { listStaticRouteSeo, listStaticRoutes, resolveStaticRouteSeo, STATIC_ROUTE_SEO } from '@/utils/seoRoutes/staticRoutes';
 
 const t = (key: string) => `[${key}]`;
@@ -64,6 +65,18 @@ describe('utils/seoRoutes/staticRoutes (#2740)', () => {
     expect(map?.title).toContain('Беларуси');
     expect(map?.title).toMatch(/ \| MeTravel$/);
     expect(map?.h1).toBe(map?.title.replace(/ \| MeTravel$/, ''));
+  });
+
+  // Messengers read only the static head: a route whose runtime head has its own
+  // cover must carry the same 1200×630 file here, or Telegram shows the square
+  // logo stretched to full width (/advent, 01.12.2026).
+  it.each([
+    ['/map', MAP_OG_IMAGE_PATH],
+    ['/advent', ADVENT_OG_IMAGE_PATH],
+    ['/quests', QUESTS_OG_IMAGE_PATH],
+    ['/quests/scenario', QUESTS_OG_IMAGE_PATH],
+  ])('static head of %s uses the runtime social cover', (route, imagePath) => {
+    expect(resolveStaticRouteSeo(route, t)).toMatchObject({ imagePath, imageWidth: 1200, imageHeight: 630 });
   });
 
   it('returns null for unknown routes', () => {

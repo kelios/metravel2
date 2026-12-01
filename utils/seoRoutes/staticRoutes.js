@@ -16,6 +16,13 @@
 const DEFAULT_OG_IMAGE_PATH = '/assets/icons/logo_yellow_512x512.png';
 const HOME_OG_IMAGE_PATH = '/og-home.jpg';
 const MAP_OG_IMAGE_PATH = '/og-map.png';
+// Messengers (Telegram, VK, WhatsApp) read only this static head, never the
+// hydrated one, so a route whose runtime head carries its own cover must carry
+// it here too — otherwise the share card falls back to the square logo.
+// Values mirror utils/seo.ts; __tests__/utils/seoRoutes/staticRoutes.test.ts
+// keeps the two in sync.
+const QUESTS_OG_IMAGE_PATH = '/og/quests.jpg';
+const ADVENT_OG_IMAGE_PATH = '/og/advent.jpg';
 const SOCIAL_IMAGE_WIDTH = 1200;
 const SOCIAL_IMAGE_HEIGHT = 630;
 
@@ -116,6 +123,9 @@ const STATIC_ROUTE_SEO = Object.freeze([
     titleKey: 'seoStatic:root.advent.title',
     descriptionKey: 'seoStatic:root.advent.description',
     breadcrumbKey: 'adventStatic:nav.label',
+    imagePath: ADVENT_OG_IMAGE_PATH,
+    imageWidth: SOCIAL_IMAGE_WIDTH,
+    imageHeight: SOCIAL_IMAGE_HEIGHT,
   },
   {
     route: '/games',
@@ -201,6 +211,9 @@ const STATIC_ROUTE_SEO = Object.freeze([
     titleKey: 'seoStatic:root.quests.title',
     descriptionKey: 'seoStatic:root.quests.description',
     breadcrumb: 'Квесты',
+    imagePath: QUESTS_OG_IMAGE_PATH,
+    imageWidth: SOCIAL_IMAGE_WIDTH,
+    imageHeight: SOCIAL_IMAGE_HEIGHT,
   },
   {
     route: '/quests/scenario',
@@ -210,6 +223,9 @@ const STATIC_ROUTE_SEO = Object.freeze([
     description:
       'Готовый сценарий квеста по городу: распечатайте бесплатный квест-бук с картой, заданиями, дипломом и страницей ведущего. Для дня рождения, семьи и класса.',
     breadcrumb: 'Сценарий квеста',
+    imagePath: QUESTS_OG_IMAGE_PATH,
+    imageWidth: SOCIAL_IMAGE_WIDTH,
+    imageHeight: SOCIAL_IMAGE_HEIGHT,
   },
   {
     route: '/history',
@@ -324,6 +340,8 @@ module.exports = {
   DEFAULT_OG_IMAGE_PATH,
   HOME_OG_IMAGE_PATH,
   MAP_OG_IMAGE_PATH,
+  QUESTS_OG_IMAGE_PATH,
+  ADVENT_OG_IMAGE_PATH,
   SOCIAL_IMAGE_WIDTH,
   SOCIAL_IMAGE_HEIGHT,
   STATIC_ROUTE_SEO,

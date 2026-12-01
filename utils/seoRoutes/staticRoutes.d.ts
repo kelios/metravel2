@@ -33,6 +33,8 @@ export type RouteTranslator = (key: string) => string;
 export const DEFAULT_OG_IMAGE_PATH: string;
 export const HOME_OG_IMAGE_PATH: string;
 export const MAP_OG_IMAGE_PATH: string;
+export const QUESTS_OG_IMAGE_PATH: string;
+export const ADVENT_OG_IMAGE_PATH: string;
 export const SOCIAL_IMAGE_WIDTH: number;
 export const SOCIAL_IMAGE_HEIGHT: number;
 export const STATIC_ROUTE_SEO: readonly StaticRouteSeoEntry[];

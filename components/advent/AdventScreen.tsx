@@ -20,7 +20,7 @@ import { sendAnalyticsEvent } from '@/utils/analytics'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 import { headingLevel1Props } from '@/utils/webProps'
-import { buildCanonicalUrl, DEFAULT_OG_IMAGE_PATH } from '@/utils/seo'
+import { ADVENT_OG_IMAGE_PATH, buildCanonicalUrl } from '@/utils/seo'
 import { webTouchScrollStyle } from '@/utils'
 import { selectServerCreditedDays } from '@/utils/advent/adventCalendar'
 import AdventDockBar from './AdventDockBar'
@@ -161,7 +161,9 @@ export default function AdventScreen() {
         title={i18nT('seoStatic:root.advent.title')}
         description={i18nT('seoStatic:root.advent.description')}
         canonical={buildCanonicalUrl(ADVENT_ROUTE)}
-        image={DEFAULT_OG_IMAGE_PATH}
+        image={ADVENT_OG_IMAGE_PATH}
+        imageWidth={1200}
+        imageHeight={630}
       />
       {preview.allowed ? (
         <View style={styles.previewControls}>

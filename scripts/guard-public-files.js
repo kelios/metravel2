@@ -63,6 +63,7 @@ const PUBLIC_FILES = Object.freeze({
   'og-default.png': 'Default social preview',
   'og-home.jpg': 'Home social preview',
   'og-map.png': 'Map social preview',
+  'og/advent.jpg': 'Advent social preview, 1200x630 crop of assets/advent/2026/winter-house.webp',
   'og/quests.jpg': 'Quests social preview',
   'llms.txt': 'Public Markdown index of MeTravel content hubs',
   'quill.snow.css': 'Editor stylesheet',
