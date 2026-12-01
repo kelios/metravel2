@@ -38,7 +38,7 @@ function defaultRouteExists(rootDir) {
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0
 
 const REGIONS = new Set(['by', 'pl'])
-const GAME_KINDS = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat'])
+const GAME_KINDS = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat', 'estimate', 'order', 'memory', 'oddone'])
 const BRACKET_SIZES = new Set([4, 8])
 
 /** Звания теста и «Или — или»: есть итог у любого, пороги в пределах `max`, ссылки — маршруты приложения. */
@@ -174,6 +174,52 @@ function validateGame(game, label, routeExists, errors) {
       if (!round || !isNonEmptyString(round.left) || !isNonEmptyString(round.right)) errors.push(`${label} rounds[${index}]: left и right обязательны`)
     })
     validateTiers(game.tiers, rounds.length, `${label}: thisorthat`, routeExists, errors)
+  }
+  if (game.kind === 'estimate') {
+    const questions = list(game.questions)
+    if (questions.length < 2) errors.push(`${label}: estimate.questions — минимум два вопроса`)
+    questions.forEach((q, index) => {
+      const qLabel = `${label} questions[${index}]`
+      if (!q || !isNonEmptyString(q.question) || !isNonEmptyString(q.unit)) return errors.push(`${qLabel}: question и unit обязательны`)
+      const numbers = [q.min, q.max, q.answer, q.step]
+      if (!numbers.every(Number.isFinite)) return errors.push(`${qLabel}: min, max, answer и step — числа`)
+      if (!(q.max > q.min) || !(q.step > 0)) return errors.push(`${qLabel}: нужно max > min и step > 0`)
+      if (q.answer < q.min || q.answer > q.max) errors.push(`${qLabel}: answer вне шкалы`)
+      if (Math.abs((q.answer - q.min) / q.step - Math.round((q.answer - q.min) / q.step)) > 1e-9) errors.push(`${qLabel}: answer не попадает на шаг шкалы`)
+      // Значение ставится нажатием на шкалу, «−»/«+» лишь уточняют: 2000 делений — предел точности нажатия.
+      if ((q.max - q.min) / q.step > 2000) errors.push(`${qLabel}: слишком мелкий шаг — больше 2000 делений`)
+      if (q.fact !== undefined && !isNonEmptyString(q.fact)) errors.push(`${qLabel}: fact пуст`)
+    })
+  }
+  if (game.kind === 'order') {
+    const items = list(game.items)
+    if (items.length < 4 || items.length > 8) errors.push(`${label}: order.items — от 4 до 8 пунктов`)
+    items.forEach((item, index) => {
+      if (!item || !isNonEmptyString(item.label)) errors.push(`${label} items[${index}]: label пуст`)
+      if (item && item.note !== undefined && !isNonEmptyString(item.note)) errors.push(`${label} items[${index}]: note пуст`)
+    })
+    if (new Set(items.map((item) => String(item && item.label).trim().toLowerCase())).size !== items.length) errors.push(`${label}: order.items повторяются`)
+  }
+  if (game.kind === 'memory') {
+    const pairs = list(game.pairs)
+    if (pairs.length < 3 || pairs.length > 6) errors.push(`${label}: memory.pairs — от 3 до 6 пар`)
+    pairs.forEach((pair, index) => {
+      const pLabel = `${label} pairs[${index}]`
+      if (!pair || !isNonEmptyString(pair.label)) errors.push(`${pLabel}: label пуст`)
+      if (!pair || !/^https:\/\//.test(String(pair.image || ''))) errors.push(`${pLabel}: image должен быть https-URL`)
+      if (pair && pair.link !== undefined && (!isNonEmptyString(pair.link) || !pair.link.startsWith('/') || !routeExists(pair.link))) errors.push(`${pLabel}: link не ведёт на маршрут приложения`)
+    })
+  }
+  if (game.kind === 'oddone') {
+    const rounds = list(game.rounds)
+    if (rounds.length < 2) errors.push(`${label}: oddone.rounds — минимум два ряда`)
+    rounds.forEach((round, index) => {
+      const rLabel = `${label} rounds[${index}]`
+      const items = round ? list(round.items) : []
+      if (items.length < 3 || items.length > 5 || !items.every(isNonEmptyString)) errors.push(`${rLabel}: items — от 3 до 5 непустых`)
+      if (!round || !Number.isInteger(round.odd) || round.odd < 0 || round.odd >= items.length) errors.push(`${rLabel}: odd — индекс лишнего`)
+      if (!round || !isNonEmptyString(round.hint)) errors.push(`${rLabel}: hint пуст`)
+    })
   }
   if (game.kind === 'bracket') {
     const entries = list(game.entries)
@@ -328,7 +374,7 @@ function validateAdventConfig(config, options = {}) {
 }
 
 
-const OVERLAY_FORBIDDEN_KEYS = ['correct', 'answer', 'isTrue', 'to', 'start', 'travelId', 'min', 'goal', 'region', 'link', 'ctaRoute', 'date', 'kind', 'answer_pattern', 'geo', 'xp', 'badgeSlug', 'bonus', 'secret', 'image', 'type', 'day']
+const OVERLAY_FORBIDDEN_KEYS = ['correct', 'answer', 'isTrue', 'to', 'start', 'odd', 'max', 'step', 'travelId', 'min', 'goal', 'region', 'link', 'ctaRoute', 'date', 'kind', 'answer_pattern', 'geo', 'xp', 'badgeSlug', 'bonus', 'secret', 'image', 'type', 'day']
 const SUPPORTED_OVERLAY_LOCALES = new Set(['be', 'uk', 'pl', 'en'])
 
 const findForbiddenKeys = (value, pathLabel, errors) => {
@@ -409,6 +455,30 @@ function validateOverlayContent(gift, task, patchGift, patchTask, label, errors)
         if (tier.linkLabel !== undefined) expectText(translated.linkLabel, `task.game.tiers[${index}].linkLabel`)
       })
     }
+  }
+  if (game.kind === 'estimate' && sameLength(game.questions, patchGame && patchGame.questions, 'questions')) {
+    game.questions.forEach((q, index) => {
+      const translated = patchGame.questions[index] || {}
+      expectText(translated.question, `task.game.questions[${index}].question`)
+      expectText(translated.unit, `task.game.questions[${index}].unit`)
+      if (q.fact !== undefined) expectText(translated.fact, `task.game.questions[${index}].fact`)
+    })
+  }
+  if ((game.kind === 'order' || game.kind === 'memory') && sameLength(game.kind === 'order' ? game.items : game.pairs, patchGame && patchGame.entries, 'entries')) {
+    patchGame.entries.forEach((entry, index) => {
+      expectText(entry && entry.label, `task.game.entries[${index}].label`)
+      const source = game.kind === 'order' ? game.items[index] : null
+      if (source && source.note !== undefined) expectText(entry && entry.note, `task.game.entries[${index}].note`)
+    })
+  }
+  if (game.kind === 'oddone' && sameLength(game.rounds, patchGame && patchGame.rounds, 'rounds')) {
+    game.rounds.forEach((round, index) => {
+      const translated = patchGame.rounds[index] || {}
+      const items = Array.isArray(translated.items) ? translated.items : []
+      if (items.length !== round.items.length) errors.push(`${label}.task.game.rounds[${index}].items: ожидалось ${round.items.length} элементов в том же порядке`)
+      else items.forEach((item, iIndex) => expectText(item, `task.game.rounds[${index}].items[${iIndex}]`))
+      expectText(translated.hint, `task.game.rounds[${index}].hint`)
+    })
   }
   if (game.kind === 'story' && sameLength(game.scenes, patchGame && patchGame.scenes, 'scenes')) {
     game.scenes.forEach((scene, index) => {

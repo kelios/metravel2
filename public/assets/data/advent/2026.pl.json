@@ -829,22 +829,58 @@
     },
     "16": {
       "gift": {
-        "title": "Gdzie to jest? Mapa",
-        "text": "Najstarsze miasto Białorusi: w kronice po raz pierwszy wspomniane w 862 roku. Mieszkała tu święta Eufrozyna, stąd pochodzi pierwodrukarz Franciszek Skaryna, a nad Dźwiną stoi sobór Mądrości Bożej.",
-        "linkLabel": "Quest po tym mieście"
+        "title": "Ile? Zgadnij liczby",
+        "text": "Trzy liczby z naszych podróży po Białorusi: starożytne miasto, drugi najwyższy punkt kraju i droga do niego z Mińska. Im dokładniejsza odpowiedź, tym więcej śnieżynek.",
+        "linkLabel": "Trasa na Łysą Górę"
       },
       "task": {
-        "text": "Kliknij na mapie tam, gdzie leży to miasto. Liczy się trafienie w promieniu 5 km."
+        "text": "Odpowiedz na trzy pytania na skali — bez dokładnej wiedzy, na oko.",
+        "game": {
+          "questions": [
+            {
+              "question": "W którym roku Połock po raz pierwszy wspomniano w latopisie?",
+              "unit": "rok",
+              "fact": "Połock to najstarsze miasto Białorusi. Mieszkała tu święta Eufrozyna, stąd pochodził pierwszy drukarz Franciszek Skoryna."
+            },
+            {
+              "question": "Jaką wysokość ma Łysa Góra — drugi najwyższy punkt Białorusi?",
+              "unit": "m"
+            },
+            {
+              "question": "Ile kilometrów jest z Mińska na Łysą Górę?",
+              "unit": "km",
+              "fact": "Po drodze są źródła, cerkiew i miejsce do kąpieli w źródlanej wodzie."
+            }
+          ]
+        }
       },
       "variants": {
         "pl": {
           "gift": {
-            "title": "Gdzie to jest? Mapa",
-            "text": "Trzeci co do wielkości zamek w Polsce po Wawelu i Malborku stoi na skale nad rzeką Pełcznicą, wśród lasów i wąwozów Dolnego Śląska. W grudniu 2022 roku spędziliśmy w nim cały dzień, a na Boże Narodzenie zamek jest bardzo pięknie przystrojony.",
-            "linkLabel": "Jak dojechać i co zobaczyć"
+            "title": "Ile? Zgadnij liczby",
+            "text": "Trzy liczby z naszych zimowych wyjazdów po Polsce: dwie wysokości — w Tatrach i Beskidach — oraz wiek toruńskiego piernika. Im dokładniejsza odpowiedź, tym więcej śnieżynek.",
+            "linkLabel": "Wejście na Kasprowy Wierch"
           },
           "task": {
-            "text": "Kliknij na mapie Polski tam, gdzie stoi ten zamek. Liczy się trafienie w promieniu 5 km."
+            "text": "Odpowiedz na trzy pytania na skali — bez dokładnej wiedzy, na oko.",
+            "game": {
+              "questions": [
+                {
+                  "question": "Jaką wysokość ma Kasprowy Wierch w Tatrach?",
+                  "unit": "m"
+                },
+                {
+                  "question": "Na jakiej wysokości leży Przełęcz Brona pod Babią Górą?",
+                  "unit": "m",
+                  "fact": "Podejście prowadzi z Zawoi Markowej obok schroniska Markowe Szczawiny; zimą raki są konieczne."
+                },
+                {
+                  "question": "W którym roku w Toruniu po raz pierwszy wspomniano piernikarza?",
+                  "unit": "rok",
+                  "fact": "Toruńskie pierniki znane są od XIV wieku."
+                }
+              ]
+            }
           }
         }
       }
@@ -883,32 +919,32 @@
         "linkLabel": "Quest po Mohylewie"
       },
       "task": {
-        "text": "Quiz: trzy pytania o zimowy kalendarz.",
-        "riddle": {
-          "questions": [
+        "text": "Ułóż zimowe święta po kolei — od pierwszego do ostatniego.",
+        "game": {
+          "entries": [
             {
-              "question": "Kiedy prawosławni wspominają Mikołaja Zimowego?",
-              "options": [
-                "19 grudnia",
-                "6 grudnia",
-                "25 grudnia"
-              ]
+              "label": "Mikołaj Zimowy",
+              "note": "19 grudnia"
             },
             {
-              "question": "Ile dni trwają Kolady?",
-              "options": [
-                "Dwanaście",
-                "Siedem",
-                "Czterdzieści"
-              ]
+              "label": "Katolickie Boże Narodzenie",
+              "note": "25 grudnia"
             },
             {
-              "question": "Którego dnia jest Szczodry Wieczór — białoruski Stary Nowy Rok?",
-              "options": [
-                "13 stycznia",
-                "31 grudnia",
-                "19 stycznia"
-              ]
+              "label": "Nowy Rok",
+              "note": "1 stycznia"
+            },
+            {
+              "label": "Prawosławne Boże Narodzenie",
+              "note": "7 stycznia"
+            },
+            {
+              "label": "Szczodry wieczór",
+              "note": "13 stycznia"
+            },
+            {
+              "label": "Chrzest Pański (Wodochryszcza)",
+              "note": "19 stycznia"
             }
           ]
         }
@@ -917,36 +953,36 @@
         "pl": {
           "gift": {
             "title": "Kalendarz zimowych świąt",
-            "text": "Polska zima to ciąg własnych świąt i każde ma swój dzień: od górniczych orkiestr na Śląsku po przebierańców, którzy po Bożym Narodzeniu chodzą po wsiach. Trzy pytania o to, kiedy co się obchodzi — wszystkie odpowiedzi są w naszych bożonarodzeniowych questach, na przykład po Katowicach.",
+            "text": "Polska zima to ciąg własnych świąt i każde ma swój dzień: od górniczych orkiestr na Śląsku po przebierańców, którzy po Bożym Narodzeniu chodzą po wsiach. Uda ci się ułożyć je w kalendarzu? Wszystkie daty znajdziesz w naszych bożonarodzeniowych questach, na przykład po Katowicach.",
             "linkLabel": "Quest po Katowicach"
           },
           "task": {
-            "text": "Quiz: trzy pytania o zimowy kalendarz.",
-            "riddle": {
-              "questions": [
+            "text": "Ułóż zimowe święta po kolei — od pierwszego do ostatniego.",
+            "game": {
+              "entries": [
                 {
-                  "question": "Kiedy na Śląsku górnicze orkiestry budzą osiedla jeszcze po ciemku?",
-                  "options": [
-                    "4 grudnia, w dzień świętej Barbary",
-                    "6 grudnia, w dzień świętego Mikołaja",
-                    "24 grudnia, w Wigilię"
-                  ]
+                  "label": "Barbórka, święto górników",
+                  "note": "4 grudnia"
                 },
                 {
-                  "question": "Od którego dnia po wsiach Ziemi Świętokrzyskiej chodziły „Herody”?",
-                  "options": [
-                    "Od 26 grudnia, dnia świętego Szczepana",
-                    "Od 1 stycznia",
-                    "Od 6 stycznia"
-                  ]
+                  "label": "Mikołajki",
+                  "note": "6 grudnia"
                 },
                 {
-                  "question": "Do jakiego święta na Warmii trwały „gody” — czas bożonarodzeniowy?",
-                  "options": [
-                    "Do Trzech Króli, 6 stycznia",
-                    "Do Sylwestra, 31 grudnia",
-                    "Do drugiego dnia świąt, 26 grudnia"
-                  ]
+                  "label": "Wigilia",
+                  "note": "24 grudnia"
+                },
+                {
+                  "label": "Dzień św. Szczepana",
+                  "note": "26 grudnia"
+                },
+                {
+                  "label": "Sylwester",
+                  "note": "31 grudnia"
+                },
+                {
+                  "label": "Święto Trzech Króli",
+                  "note": "6 stycznia"
                 }
               ]
             }
@@ -967,31 +1003,25 @@
     "20": {
       "gift": {
         "title": "Zimowe wyjazdy: zamki i pałace",
-        "text": "Dwory Białorusi są piękne przez cały rok, a zimą, jak napisaliśmy w zestawieniu „Zamki i dwory Białorusi”, stare mury wyglądają najbardziej klimatycznie. Oto sześć miejsc z niego: od zamku w Lidzie, otwartego cały rok, po Bychów i Prełuki. Które z nich czekają na Ciebie tej zimy?",
+        "text": "Białoruskie dwory są piękne przez cały rok, a zimą, jak pisaliśmy w zestawieniu „Zamki i dwory Białorusi”, stare mury wyglądają najbardziej klimatycznie. Oto cztery miejsca z niego: znajdź, które jest które, a potem wybierz, dokąd pojechać tej zimy.",
         "linkLabel": "Wszystkie 19 tras"
       },
       "task": {
-        "text": "Zaznacz dwa miejsca „Chcę pojechać” od razu tutaj — zapiszą się na Twojej liście wyjazdów.",
+        "text": "Znajdź cztery pary „zdjęcie — nazwa”.",
         "ctaLabel": "Wszystkie zamki i dwory",
         "game": {
-          "places": [
+          "entries": [
             {
-              "title": "Zamek w Lidzie — otwarty cały rok"
+              "label": "Zamek w Lidzie"
             },
             {
-              "title": "Zamek w Bychowie i dwór Tołstojów"
+              "label": "Zamek w Bychowie"
             },
             {
-              "title": "Pałac Adama Chmary i kanał wioślarski"
+              "label": "Żemosław"
             },
             {
-              "title": "Żemysław: pałac Umiastowskich"
-            },
-            {
-              "title": "Prełuki i park-muzeum Sula"
-            },
-            {
-              "title": "Pałac Słotwińskich i dwór Potockich"
+              "label": "Przyłuki i „Suła”"
             }
           ]
         }
@@ -1000,31 +1030,25 @@
         "pl": {
           "gift": {
             "title": "Dokąd pojechać zimą z Krakowa",
-            "text": "Sześć zimowych wyjazdów z naszego zestawienia: Turbacz w Gorcach, Radziejowa z wieżą widokową i Szczawnica, a jeśli chcesz za granicę — Drezno, Karlowe Wary i Hallstatt. Które z nich czekają na Ciebie tej zimy?",
+            "text": "Cztery zimowe wyjazdy z naszego zestawienia: od Turbacza w Gorcach po Drezno i Hallstatt. Znajdź, który jest który, a potem wybierz swój.",
             "linkLabel": "Całe zestawienie"
           },
           "task": {
-            "text": "Zaznacz dwa miejsca „Chcę pojechać” od razu tutaj — zapiszą się na Twojej liście wyjazdów.",
+            "text": "Znajdź cztery pary „zdjęcie — nazwa”.",
             "ctaLabel": "Wszystkie zimowe wyjazdy",
             "game": {
-              "places": [
+              "entries": [
                 {
-                  "title": "Turbacz zimą: szlak od Huciska"
+                  "label": "Turbacz"
                 },
                 {
-                  "title": "Radziejowa i wieża widokowa"
+                  "label": "Radziejowa"
                 },
                 {
-                  "title": "Szczawnica zimą i Dzwonkówka"
+                  "label": "Drezno"
                 },
                 {
-                  "title": "Zimowe Drezno i Bastei"
-                },
-                {
-                  "title": "Karlowe Wary i Loket zimą"
-                },
-                {
-                  "title": "Hallstatt zimą: kopalnia soli i jezioro"
+                  "label": "Hallstatt"
                 }
               ]
             }
@@ -1038,46 +1062,35 @@
         "text": "Kucia to kasza jęczmienna z miodem i makiem. Tak nazywa się i samo danie, i wieczerza w wigilię Bożego Narodzenia.\n\nBędziesz potrzebować:\n— kasza jęczmienna — 200 g\n— woda — 700 ml\n— mak — 3 łyżki\n— miód — 3 łyżki\n— rodzynki — 50 g\n— orzechy włoskie — 50 g\n— sól — szczypta\n\nJak przygotować:\n1. Mak zalej wrzątkiem na godzinę, odcedź i utrzyj.\n2. Kaszę wsyp do wrzącej osolonej wody i gotuj 10–15 minut na małym ogniu.\n3. Rodzynki sparz wrzątkiem, orzechy podpraż i posiekaj.\n4. Do ciepłej kaszy dodaj mak, miód i rodzynki, wymieszaj.\n5. Owiń garnek ręcznikiem na 30 minut, przed podaniem posyp orzechami."
       },
       "task": {
-        "text": "Zbierz składniki do kuci — przepis kawałek wyżej.",
+        "text": "W każdym rzędzie jedna rzecz nie pasuje do kuci — znajdź ją. Przepis jest wyżej.",
         "game": {
-          "items": [
+          "rounds": [
             {
-              "label": "Kasza jęczmienna"
+              "items": [
+                "Kasza jęczmienna",
+                "Mak",
+                "Majonez",
+                "Miód"
+              ],
+              "hint": "Majonez zostawimy do sałatki jarzynowej."
             },
             {
-              "label": "Majonez",
-              "hint": "zostawmy go na sałatkę jarzynową"
+              "items": [
+                "Rodzynki",
+                "Cebula",
+                "Orzechy włoskie",
+                "Woda"
+              ],
+              "hint": "Cebula niech poczeka na placki ziemniaczane."
             },
             {
-              "label": "Mak"
-            },
-            {
-              "label": "Cebula",
-              "hint": "niech poczeka na placki ziemniaczane"
-            },
-            {
-              "label": "Miód"
-            },
-            {
-              "label": "Ogórki kiszone",
-              "hint": "ich miejsce obok ziemniaków"
-            },
-            {
-              "label": "Rodzynki"
-            },
-            {
-              "label": "Ketchup",
-              "hint": "kasza obejdzie się bez niego"
-            },
-            {
-              "label": "Orzechy włoskie"
-            },
-            {
-              "label": "Czosnek",
-              "hint": "pasuje do smalcu, nie do kaszy"
-            },
-            {
-              "label": "Woda"
+              "items": [
+                "Miód",
+                "Ogórki kiszone",
+                "Mak",
+                "Rodzynki"
+              ],
+              "hint": "Ogórkom kiszonym miejsce obok ziemniaków."
             }
           ]
         }
@@ -1089,46 +1102,35 @@
             "text": "Toruńskie pierniki znane są od XIV wieku: pierwszy piekarz wspomniany jest w mieście w 1380 roku. To domowe pierniki inspirowane toruńskimi — nie „te same”, ale pachną równie świątecznie.\n\nBędziesz potrzebować:\n— mąka pszenna — 500 g\n— miód — 200 g\n— masło — 150 g\n— cukier puder — 100 g\n— jajko — 1 szt.\n— soda — 1 łyżeczka\n— przyprawa do piernika — 1 saszetka (albo po szczypcie cynamonu, imbiru i goździków)\n\nJak przygotować:\n1. Miód, masło, cukier puder i przyprawy podgrzej na małym ogniu, ostudź do ciepłego.\n2. Mąkę wymieszaj z sodą, dodaj jajko i miodową masę, zagnieć ciasto.\n3. Schowaj ciasto do lodówki na 2 godziny.\n4. Rozwałkuj na grubość 3–4 mm, wytnij figurki, ułóż na papierze do pieczenia.\n5. Piecz w 180 °C 8–10 minut, ostudź i udekoruj lukrem."
           },
           "task": {
-            "text": "Zbierz wszystko, co potrzebne na pierniki — przepis kawałek wyżej.",
+            "text": "W każdym rzędzie jedna rzecz nie pasuje do pierników — znajdź ją. Przepis jest wyżej.",
             "game": {
-              "items": [
+              "rounds": [
                 {
-                  "label": "Mąka pszenna"
+                  "items": [
+                    "Mąka pszenna",
+                    "Miód",
+                    "Burak",
+                    "Masło"
+                  ],
+                  "hint": "Burak czeka na czerwony barszcz."
                 },
                 {
-                  "label": "Burak",
-                  "hint": "czeka na czerwony barszcz"
+                  "items": [
+                    "Drożdże",
+                    "Cukier puder",
+                    "Jajko",
+                    "Miód"
+                  ],
+                  "hint": "Pierniki nie muszą rosnąć — drożdże są zbędne."
                 },
                 {
-                  "label": "Miód"
-                },
-                {
-                  "label": "Śledź",
-                  "hint": "jego miejsce na stole z zakąskami"
-                },
-                {
-                  "label": "Masło"
-                },
-                {
-                  "label": "Drożdże",
-                  "hint": "piernikom rosnąć nie trzeba"
-                },
-                {
-                  "label": "Cukier puder"
-                },
-                {
-                  "label": "Musztarda",
-                  "hint": "niech poczeka na kiełbaski"
-                },
-                {
-                  "label": "Jajko"
-                },
-                {
-                  "label": "Kapusta kiszona",
-                  "hint": "czeka na paszteciki z grzybami"
-                },
-                {
-                  "label": "Przyprawa do piernika"
+                  "items": [
+                    "Masło",
+                    "Jajko",
+                    "Mąka pszenna",
+                    "Śledź"
+                  ],
+                  "hint": "Śledź ma swoje miejsce wśród przekąsek."
                 }
               ]
             }

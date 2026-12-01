@@ -1,6 +1,6 @@
 // Чистая логика игр дверцы адвента (#3487): звание теста, проверка рюкзака,
 // порядок карточек в «парах». Компоненты только рисуют результат.
-import type { AdventGame, AdventPickItem, AdventSelfcheckGame, AdventSelfcheckTier, AdventStoryGame, AdventStoryScene, AdventTask } from '@/types/advent'
+import type { AdventEstimateQuestion, AdventGame, AdventPickItem, AdventSelfcheckGame, AdventSelfcheckTier, AdventStoryGame, AdventStoryScene, AdventTask } from '@/types/advent'
 
 /** Звание по числу отметок: наибольший порог, который не выше `count`. Общее для теста и «Или — или». */
 export function adventSelfcheckTier(game: Pick<AdventSelfcheckGame, 'tiers'>, count: number): AdventSelfcheckTier | null {
@@ -51,7 +51,7 @@ export function adventMatchOrder(count: number): number[] {
 }
 
 /** Виды игр, которые умеет рисовать этот клиент (#3487). */
-export const ADVENT_SUPPORTED_GAMES: ReadonlySet<AdventGame['kind']> = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat'])
+export const ADVENT_SUPPORTED_GAMES: ReadonlySet<AdventGame['kind']> = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat', 'estimate', 'order', 'memory', 'oddone'])
 
 /** Размеры «Битвы» (#3551): только полные сетки, без пропусков в первом круге. */
 export const ADVENT_BRACKET_SIZES: ReadonlySet<number> = new Set([4, 8])
@@ -93,6 +93,14 @@ const isRenderableGame = (game: AdventGame): boolean => {
       return nonEmptyArray(game.items)
     case 'thisorthat':
       return nonEmptyArray(game.rounds) && nonEmptyArray(game.tiers)
+    case 'estimate':
+      return nonEmptyArray(game.questions) && game.questions.every((q) => q.max > q.min && q.step > 0)
+    case 'order':
+      return Array.isArray(game.items) && game.items.length >= 2
+    case 'memory':
+      return Array.isArray(game.pairs) && game.pairs.length >= 2
+    case 'oddone':
+      return nonEmptyArray(game.rounds) && game.rounds.every((round) => Array.isArray(round.items) && Number.isInteger(round.odd) && round.odd >= 0 && round.odd < round.items.length)
     default:
       return false
   }
@@ -186,3 +194,46 @@ export const adventStoryScene = (game: Pick<AdventStoryGame, 'scenes'>, id: stri
 
 /** Концовка — сцена без выборов. */
 export const adventStoryIsEnding = (scene: AdventStoryScene): boolean => !scene.choices || scene.choices.length === 0
+
+/** Значение шкалы «Угадай число»: в пределах и кратно шагу от `min`. */
+export function adventEstimateClamp(question: Pick<AdventEstimateQuestion, 'min' | 'max' | 'step'>, value: number): number {
+  const stepped = question.min + Math.round((value - question.min) / question.step) * question.step
+  return Math.min(question.max, Math.max(question.min, stepped))
+}
+
+/** Снежинки за ответ: ошибка до 5 % размаха — 3, до 15 % — 2, дальше — 1. */
+export function adventEstimateStars(question: Pick<AdventEstimateQuestion, 'min' | 'max' | 'answer'>, value: number): 1 | 2 | 3 {
+  const share = Math.abs(value - question.answer) / (question.max - question.min)
+  if (share <= 0.05) return 3
+  if (share <= 0.15) return 2
+  return 1
+}
+
+/**
+ * Карточки «Мемори»: у пары `i` фото — `2i`, название — `2i + 1`. Раскладка — перемешивание
+ * с зерном из подписей и адресов фото (#3553): аффинная перестановка «пар» ставила все названия
+ * в одну колонку, а фото — на ряд ниже своего названия, и игра решалась без памяти.
+ */
+export const adventMemoryLayout = (pairs: ReadonlyArray<{ image: string; label: string }>): number[] =>
+  adventOrderShuffle(pairs.flatMap((pair) => [pair.image, pair.label]))
+
+/** Индекс пары по номеру карточки. */
+export const adventMemoryPairOf = (card: number): number => Math.floor(card / 2)
+
+/**
+ * Перемешанный порядок «По порядку» (#3553): Фишер — Йетс на генераторе от FNV-зерна
+ * подписей. Одинаков на сервере, клиенте и в тестах; если перестановка случайно
+ * совпала с верным порядком, ряд сдвигается на один.
+ */
+export function adventOrderShuffle(labels: readonly string[]): number[] {
+  const order = labels.map((_, index) => index)
+  let state = adventFortuneIndex(labels.join('|'), 0x7fffffff) || 1
+  for (let index = order.length - 1; index > 0; index -= 1) {
+    state = (Math.imul(state, 48271) >>> 0) % 0x7fffffff
+    const swap = state % (index + 1)
+    const current = order[index] as number
+    order[index] = order[swap] as number
+    order[swap] = current
+  }
+  return order.every((value, index) => value === index) ? order.map((_, index) => (index + 1) % order.length) : order
+}

@@ -1284,18 +1284,44 @@
       "date": "2026-12-16",
       "kind": "geo",
       "gift": {
-        "title": "Где это? Карта",
-        "text": "Древнейший город Беларуси: в летописи он впервые упомянут в 862 году. Здесь жила святая Евфросиния, отсюда родом первопечатник Франциск Скорина, а над Двиной стоит Софийский собор.",
-        "link": "/quests/18/polotsk-ancient",
-        "linkLabel": "Квест по этому городу"
+        "title": "Сколько? Угадайте числа",
+        "text": "Три числа из наших поездок по Беларуси: древний город, вторая по высоте точка страны и дорога до неё от Минска. Чем точнее ответ, тем больше снежинок.",
+        "link": "/travels/lysaya-gora-342m",
+        "linkLabel": "Маршрут на Лысую гору"
       },
       "task": {
-        "type": "geo",
-        "text": "Нажмите на карте там, где стоит этот город. Засчитывается попадание в радиусе 5 км.",
-        "geo": {
-          "lat": 55.4863,
-          "lng": 28.7586,
-          "radiusMeters": 5000
+        "type": "open",
+        "text": "Ответьте на три вопроса на шкале — без точного знания, на глаз.",
+        "game": {
+          "kind": "estimate",
+          "questions": [
+            {
+              "question": "В каком году Полоцк впервые упомянут в летописи?",
+              "min": 700,
+              "max": 1200,
+              "step": 1,
+              "answer": 862,
+              "unit": "год",
+              "fact": "Полоцк — древнейший город Беларуси. Здесь жила святая Евфросиния, отсюда родом первопечатник Франциск Скорина."
+            },
+            {
+              "question": "Какой высоты Лысая гора — вторая по высоте точка Беларуси?",
+              "min": 200,
+              "max": 500,
+              "step": 1,
+              "answer": 342,
+              "unit": "м"
+            },
+            {
+              "question": "Сколько километров от Минска до Лысой горы?",
+              "min": 10,
+              "max": 150,
+              "step": 5,
+              "answer": 40,
+              "unit": "км",
+              "fact": "По пути — купель, церковь и родники."
+            }
+          ]
         }
       },
       "reward": {
@@ -1306,23 +1332,44 @@
         {
           "region": "pl",
           "gift": {
-            "title": "Где это? Карта",
-            "text": "Третий по величине замок Польши после Вавеля и Мальборка стоит на скале над рекой Пелчницей, среди лесов и ущелий Нижней Силезии. В декабре 2022 года мы провели в нём целый день, а на Рождество замок очень красиво украшают.",
-            "link": "/travels/zamok-ksenzh-kak-doekhat-i-chto-posmotret",
-            "linkLabel": "Как доехать и что посмотреть"
+            "title": "Сколько? Угадайте числа",
+            "text": "Три числа из наших зимних поездок по Польше: две высоты — в Татрах и в Бескидах — и возраст торуньского пряника. Чем точнее ответ, тем больше снежинок.",
+            "link": "/travels/kasprovy-verkh-vysota-1987-m-podem-i-kak-dobratsia",
+            "linkLabel": "Подъём на Каспровы Верх"
           },
           "task": {
-            "type": "geo",
-            "text": "Нажмите на карте Польши там, где стоит этот замок. Засчитывается попадание в радиусе 5 км.",
-            "geo": {
-              "lat": 50.84216,
-              "lng": 16.29198,
-              "radiusMeters": 5000,
-              "mapCenter": {
-                "lat": 52.0,
-                "lng": 19.2
-              },
-              "mapZoom": 6
+            "type": "open",
+            "text": "Ответьте на три вопроса на шкале — без точного знания, на глаз.",
+            "game": {
+              "kind": "estimate",
+              "questions": [
+                {
+                  "question": "Какой высоты Каспровы Верх в Татрах?",
+                  "min": 1000,
+                  "max": 2500,
+                  "step": 1,
+                  "answer": 1987,
+                  "unit": "м"
+                },
+                {
+                  "question": "На какой высоте перевал Брона у Бабьей горы?",
+                  "min": 800,
+                  "max": 2000,
+                  "step": 1,
+                  "answer": 1408,
+                  "unit": "м",
+                  "fact": "Подъём идёт из Zawoja Markowa мимо приюта Markowe Szczawiny; зимой без кошек не обойтись."
+                },
+                {
+                  "question": "В каком году в Торуни впервые упомянут пекарь пряников?",
+                  "min": 1200,
+                  "max": 1700,
+                  "step": 1,
+                  "answer": 1380,
+                  "unit": "год",
+                  "fact": "Торуньские пряники известны с XIV века."
+                }
+              ]
             }
           }
         }
@@ -1378,69 +1425,34 @@
         "linkLabel": "Квест по Могилёву"
       },
       "task": {
-        "type": "riddle",
-        "text": "Викторина: три вопроса о зимнем календаре.",
-        "riddle": {
-          "questions": [
+        "type": "open",
+        "text": "Расставьте зимние праздники по порядку — от первого к последнему.",
+        "game": {
+          "kind": "order",
+          "items": [
             {
-              "question": "Когда православные вспоминают Николу Зимнего?",
-              "options": [
-                "19 декабря",
-                "6 декабря",
-                "25 декабря"
-              ],
-              "answer_pattern": {
-                "type": "exact_any",
-                "value": [
-                  "19 декабря",
-                  "19 снежня",
-                  "19 грудня",
-                  "19 grudnia",
-                  "19 December",
-                  "December 19",
-                  "19th of December"
-                ]
-              }
+              "label": "Никола Зимний",
+              "note": "19 декабря"
             },
             {
-              "question": "Сколько дней длятся Каляды?",
-              "options": [
-                "Двенадцать",
-                "Семь",
-                "Сорок"
-              ],
-              "answer_pattern": {
-                "type": "exact_any",
-                "value": [
-                  "Двенадцать",
-                  "12",
-                  "Дванаццаць",
-                  "Дванадцять",
-                  "Dwanaście",
-                  "Twelve",
-                  "Twelve days"
-                ]
-              }
+              "label": "Католическое Рождество",
+              "note": "25 декабря"
             },
             {
-              "question": "Какого числа Шчодры вечар — белорусский Старый Новый год?",
-              "options": [
-                "13 января",
-                "31 декабря",
-                "19 января"
-              ],
-              "answer_pattern": {
-                "type": "exact_any",
-                "value": [
-                  "13 января",
-                  "13 студзеня",
-                  "13 січня",
-                  "13 stycznia",
-                  "13 January",
-                  "January 13",
-                  "13th of January"
-                ]
-              }
+              "label": "Новый год",
+              "note": "1 января"
+            },
+            {
+              "label": "Православное Рождество",
+              "note": "7 января"
+            },
+            {
+              "label": "Шчодры вечар",
+              "note": "13 января"
+            },
+            {
+              "label": "Вадохрышча",
+              "note": "19 января"
             }
           ]
         }
@@ -1454,93 +1466,39 @@
           "region": "pl",
           "gift": {
             "title": "Календарь зимних праздников",
-            "text": "Польская зима — это череда своих праздников, и у каждого свой день: от шахтёрских оркестров в Силезии до ряженых, которые ходят по сёлам после Рождества. Три вопроса о том, когда что празднуют, — все ответы есть в наших рождественских квестах, например по Катовице.",
+            "text": "Польская зима — это череда своих праздников, и у каждого свой день: от шахтёрских оркестров в Силезии до ряженых, которые ходят по сёлам после Рождества. Сможете расставить их по календарю? Все даты есть в наших рождественских квестах, например по Катовице.",
             "link": "/quests/204/katowice-dzieciatko",
             "linkLabel": "Квест по Катовице"
           },
           "task": {
-            "type": "riddle",
-            "text": "Викторина: три вопроса о зимнем календаре.",
-            "riddle": {
-              "questions": [
+            "type": "open",
+            "text": "Расставьте зимние праздники по порядку — от первого к последнему.",
+            "game": {
+              "kind": "order",
+              "items": [
                 {
-                  "question": "Когда в Силезии шахтёрские оркестры затемно будят посёлки?",
-                  "options": [
-                    "4 декабря, в день святой Барбары",
-                    "6 декабря, в день святого Николая",
-                    "24 декабря, в сочельник"
-                  ],
-                  "answer_pattern": {
-                    "type": "exact_any",
-                    "value": [
-                      "4 декабря, в день святой Барбары",
-                      "4 декабря",
-                      "4 снежня, у дзень святой Барбары",
-                      "4 снежня",
-                      "4 грудня, у день святої Варвари",
-                      "4 грудня, у день святої Барбари",
-                      "4 грудня",
-                      "4 grudnia, w dzień świętej Barbary",
-                      "4 grudnia, w Barbórkę",
-                      "4 grudnia",
-                      "On 4 December, St Barbara's Day",
-                      "4 December, St Barbara's Day",
-                      "December 4, St. Barbara's Day",
-                      "4 December"
-                    ]
-                  }
+                  "label": "Барбурка, день шахтёров",
+                  "note": "4 декабря"
                 },
                 {
-                  "question": "С какого дня по сёлам Свентокшиского края ходили «Ироды»?",
-                  "options": [
-                    "С 26 декабря, дня святого Щепана",
-                    "С 1 января",
-                    "С 6 января"
-                  ],
-                  "answer_pattern": {
-                    "type": "exact_any",
-                    "value": [
-                      "С 26 декабря, дня святого Щепана",
-                      "С 26 декабря",
-                      "З 26 снежня, дня святога Шчэпана",
-                      "З 26 снежня",
-                      "З 26 грудня, дня святого Степана",
-                      "З 26 грудня, дня святого Щепана",
-                      "З 26 грудня",
-                      "Od 26 grudnia, dnia świętego Szczepana",
-                      "Od 26 grudnia, w dzień św. Szczepana",
-                      "Od 26 grudnia",
-                      "From 26 December, St Stephen's Day",
-                      "From December 26, St. Stephen's Day",
-                      "From 26 December"
-                    ]
-                  }
+                  "label": "Миколайки",
+                  "note": "6 декабря"
                 },
                 {
-                  "question": "До какого праздника в Вармии длились «годы» — рождественская пора?",
-                  "options": [
-                    "До Трёх королей, 6 января",
-                    "До Сильвестра, 31 декабря",
-                    "До второго дня Рождества, 26 декабря"
-                  ],
-                  "answer_pattern": {
-                    "type": "exact_any",
-                    "value": [
-                      "До Трёх королей, 6 января",
-                      "До Трёх королей",
-                      "Да Трох каралёў, 6 студзеня",
-                      "Да Трох Каралёў, 6 студзеня",
-                      "Да Трох каралёў",
-                      "До Трьох королів, 6 січня",
-                      "До Трьох королів",
-                      "Do Trzech Króli, 6 stycznia",
-                      "Do Trzech Króli",
-                      "Until Epiphany, 6 January",
-                      "Until Three Kings' Day, 6 January",
-                      "Until Three Kings Day, January 6",
-                      "Until Epiphany"
-                    ]
-                  }
+                  "label": "Вигилия",
+                  "note": "24 декабря"
+                },
+                {
+                  "label": "День святого Щепана",
+                  "note": "26 декабря"
+                },
+                {
+                  "label": "Сильвестр",
+                  "note": "31 декабря"
+                },
+                {
+                  "label": "Праздник Трёх Королей",
+                  "note": "6 января"
                 }
               ]
             }
@@ -1573,64 +1531,40 @@
       "kind": "planning",
       "gift": {
         "title": "Зимние поездки: замки и дворцы",
-        "text": "Усадьбы Беларуси хороши круглый год, а зимой, как мы написали в подборке «Замки и усадьбы Беларуси», старые стены смотрятся атмосфернее всего. Вот шесть мест из неё: от Лидского замка, открытого круглый год, до Быхова и Прилук. Какие из них ждут вас этой зимой?",
+        "text": "Усадьбы Беларуси хороши круглый год, а зимой, как мы написали в подборке «Замки и усадьбы Беларуси», старые стены смотрятся атмосфернее всего. Вот четыре места из неё: найдите, где какое, а потом выберите, куда поехать этой зимой.",
         "link": "/travels/zamki-i-usadby-belarusi-19-marshrutov-iz-minska",
         "linkLabel": "Все 19 маршрутов"
       },
       "task": {
         "type": "route",
-        "text": "Отметьте два места «Хочу поехать» прямо здесь — они сохранятся в вашем списке поездок.",
+        "text": "Найдите четыре пары «фото — название».",
         "ctaRoute": "/travels/zamki-i-usadby-belarusi-19-marshrutov-iz-minska",
         "ctaLabel": "Все замки и усадьбы",
         "game": {
-          "kind": "wishlist",
-          "goal": 2,
-          "places": [
+          "kind": "memory",
+          "pairs": [
             {
-              "travelId": 200,
-              "title": "Лидский замок — открыт круглый год",
-              "link": "/travels/lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia",
               "image": "https://metravel.by/travel-image/994/conversions/1pIk2to3Q1Moiew1gTKBJy9cDMybcDRnOqNyqVJS-thumb_200.jpg",
-              "country": "Беларусь"
+              "label": "Лидский замок",
+              "link": "/travels/lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
             },
             {
-              "travelId": 187,
-              "title": "Быховский замок и усадьба Толстых",
-              "link": "/travels/mogilev-usadba-tolstykh-i-bykhovskii-zamok",
               "image": "https://metravel.by/travel-image/835/conversions/I6KH1H8psQMYV5f53ivKpKZ5dyuUgvSm3IW892Ot-thumb_200.jpg",
-              "country": "Беларусь"
+              "label": "Быховский замок",
+              "link": "/travels/mogilev-usadba-tolstykh-i-bykhovskii-zamok"
             },
             {
-              "travelId": 419,
-              "title": "Дворец Адама Хмары и гребной канал",
-              "link": "/travels/dvorets-adama-khmary-i-grebnoi-kanal",
-              "image": "https://metravel.by/travel-image/5569/conversions/Z10TfChWFhxBOR0oKel2DtLlc7f9b8BrmXFFbljO-webpTravelMainImage_400.webp",
-              "country": "Беларусь"
-            },
-            {
-              "travelId": 135,
-              "title": "Жемыславль: дворец Умястовских",
-              "link": "/travels/zhemyslavl-dvorets-umiastovskikh-i-marshrut-iz-minska",
               "image": "https://metravel.by/travel-image/218/conversions/1LPduzYNWfRRXbxIG2aZPP7Ie4Iid8698RxE9gB9-thumb_200.jpg",
-              "country": "Беларусь"
+              "label": "Жемыславль",
+              "link": "/travels/zhemyslavl-dvorets-umiastovskikh-i-marshrut-iz-minska"
             },
             {
-              "travelId": 418,
-              "title": "Прилуки и парк-музей «Сула»",
-              "link": "/travels/usadby-elskikh-i-chapskikh-priluki-i-park-muzei-sula",
               "image": "https://metravel.by/travel-image/5545/conversions/2N4cwilw6EHh9Y9Jh18nEzBQaNh2hUCf2Fe5Bbt5-webpTravelMainImage_400.webp",
-              "country": "Беларусь"
-            },
-            {
-              "travelId": 243,
-              "title": "Дворец Слотвинских и усадьба Потоцких",
-              "link": "/travels/dvorets-slotvinskikh-i-usadba-pototskikh-za-den",
-              "image": "https://metravel.by/travel-image/1498/conversions/M7XBEZfAYqFd4fauzvOGVLYLv2jZri2G1iql1Mph-thumb_200.jpg",
-              "country": "Беларусь"
+              "label": "Прилуки и «Сула»",
+              "link": "/travels/usadby-elskikh-i-chapskikh-priluki-i-park-muzei-sula"
             }
           ]
-        },
-        "serverCredited": true
+        }
       },
       "reward": {
         "xp": 10
@@ -1641,60 +1575,37 @@
           "region": "pl",
           "gift": {
             "title": "Куда поехать зимой из Кракова",
-            "text": "Шесть зимних поездок из нашей подборки: Турбач в Горцах, Радзеёва со смотровой башней и Щавница, а если хочется за границу — Дрезден, Карловы Вары и Гальштат. Какие из них ждут вас этой зимой?",
+            "text": "Четыре зимние поездки из нашей подборки: от Турбача в Горцах до Дрездена и Гальштата. Найдите, где какая, а потом выберите свою.",
             "link": "/travels/kuda-poekhat-zimoi-iz-krakova-turbach-krynitsa-zakopane-drezden",
             "linkLabel": "Вся подборка"
           },
           "task": {
             "type": "route",
-            "text": "Отметьте два места «Хочу поехать» прямо здесь — они сохранятся в вашем списке поездок.",
+            "text": "Найдите четыре пары «фото — название».",
             "ctaRoute": "/travels/kuda-poekhat-zimoi-iz-krakova-turbach-krynitsa-zakopane-drezden",
             "ctaLabel": "Все зимние поездки",
             "game": {
-              "kind": "wishlist",
-              "goal": 2,
-              "places": [
+              "kind": "memory",
+              "pairs": [
                 {
-                  "travelId": 504,
-                  "title": "Турбач зимой: трек от Хуциско",
-                  "link": "/travels/kak-doiti-do-turbacha-zimoi-podrobnyi-trek-ot-khutsisko",
                   "image": "https://metravel.by/travel-image/504/conversions/ffc24c140cbc4504a0b76f797c057980.JPG",
-                  "country": "Польша"
+                  "label": "Турбач",
+                  "link": "/travels/kak-doiti-do-turbacha-zimoi-podrobnyi-trek-ot-khutsisko"
                 },
                 {
-                  "travelId": 588,
-                  "title": "Радзеёва и смотровая башня",
-                  "link": "/travels/radzeeva-i-smotrovaia-bashnia-zimnii-marshrut-iz-sucha-dolina",
                   "image": "https://metravel.by/travel-image/588/conversions/9a07396f117c40fea73a1d03ba4ab9e8.webp",
-                  "country": "Польша"
+                  "label": "Радзеёва",
+                  "link": "/travels/radzeeva-i-smotrovaia-bashnia-zimnii-marshrut-iz-sucha-dolina"
                 },
                 {
-                  "travelId": 584,
-                  "title": "Щавница зимой и Dzwonkówka",
-                  "link": "/travels/shchavnitsa-zimoi-marshrut-na-dzwonkowke-cherez-sewerynowke-i-bacowke-pod-beresnikiem",
-                  "image": "https://metravel.by/travel-image/584/conversions/63f91a13ba704932bd196f6a5d07e182.webp",
-                  "country": "Польша"
-                },
-                {
-                  "travelId": 157,
-                  "title": "Зимний Дрезден и Бастай",
-                  "link": "/travels/zimnii-drezden-i-bastai-chto-posmotret",
                   "image": "https://metravel.by/travel-image/466/conversions/URERqjftcog1rQ9sJL7jYZEk4NQXyYwxFnYeNeiw-thumb_200.jpg",
-                  "country": "Германия"
+                  "label": "Дрезден",
+                  "link": "/travels/zimnii-drezden-i-bastai-chto-posmotret"
                 },
                 {
-                  "travelId": 158,
-                  "title": "Карловы Вары и Локет зимой",
-                  "link": "/travels/karlovy-vary-i-loket-zimoi-chto-posmotret-i-gde-pogretsia",
-                  "image": "https://metravel.by/travel-image/491/conversions/1SZP5RzX88vxASmuopyZyR33CKHDgfVdRvCZ0iRB-thumb_200.jpg",
-                  "country": "Чехия"
-                },
-                {
-                  "travelId": 156,
-                  "title": "Гальштат зимой: соляная шахта и озеро",
-                  "link": "/travels/galshtat-zimoi-solianaia-shakhta-panoramy-i-sneg-po-koleno",
                   "image": "https://metravel.by/travel-image/455/conversions/MN51ac6UY60P98y9ulUbBsvDQyrgNiAEmCITSjt4-thumb_200.jpg",
-                  "country": "Австрия"
+                  "label": "Гальштат",
+                  "link": "/travels/galshtat-zimoi-solianaia-shakhta-panoramy-i-sneg-po-koleno"
                 }
               ]
             }
@@ -1712,58 +1623,39 @@
       },
       "task": {
         "type": "open",
-        "text": "Соберите ингредиенты для куцци — рецепт чуть выше.",
+        "text": "В каждом ряду одна вещь не для куцци — найдите её. Рецепт чуть выше.",
         "game": {
-          "kind": "pick",
-          "items": [
+          "kind": "oddone",
+          "rounds": [
             {
-              "label": "Ячневая крупа",
-              "correct": true
+              "items": [
+                "Ячневая крупа",
+                "Мак",
+                "Майонез",
+                "Мёд"
+              ],
+              "odd": 2,
+              "hint": "Майонез оставим для оливье."
             },
             {
-              "label": "Майонез",
-              "correct": false,
-              "hint": "его оставим для оливье"
+              "items": [
+                "Изюм",
+                "Лук репчатый",
+                "Грецкие орехи",
+                "Вода"
+              ],
+              "odd": 1,
+              "hint": "Лук пусть дождётся драников."
             },
             {
-              "label": "Мак",
-              "correct": true
-            },
-            {
-              "label": "Лук репчатый",
-              "correct": false,
-              "hint": "пусть дождётся драников"
-            },
-            {
-              "label": "Мёд",
-              "correct": true
-            },
-            {
-              "label": "Солёные огурцы",
-              "correct": false,
-              "hint": "им место рядом с картошкой"
-            },
-            {
-              "label": "Изюм",
-              "correct": true
-            },
-            {
-              "label": "Кетчуп",
-              "correct": false,
-              "hint": "каша обойдётся без него"
-            },
-            {
-              "label": "Грецкие орехи",
-              "correct": true
-            },
-            {
-              "label": "Чеснок",
-              "correct": false,
-              "hint": "он к салу, а не к каше"
-            },
-            {
-              "label": "Вода",
-              "correct": true
+              "items": [
+                "Мёд",
+                "Солёные огурцы",
+                "Мак",
+                "Изюм"
+              ],
+              "odd": 1,
+              "hint": "Солёным огурцам место рядом с картошкой."
             }
           ]
         }
@@ -1781,58 +1673,39 @@
           },
           "task": {
             "type": "open",
-            "text": "Соберите для пряников всё нужное — рецепт чуть выше.",
+            "text": "В каждом ряду одна вещь не для пряников — найдите её. Рецепт чуть выше.",
             "game": {
-              "kind": "pick",
-              "items": [
+              "kind": "oddone",
+              "rounds": [
                 {
-                  "label": "Пшеничная мука",
-                  "correct": true
+                  "items": [
+                    "Пшеничная мука",
+                    "Мёд",
+                    "Свёкла",
+                    "Сливочное масло"
+                  ],
+                  "odd": 2,
+                  "hint": "Свёкла ждёт красного борща."
                 },
                 {
-                  "label": "Свёкла",
-                  "correct": false,
-                  "hint": "она ждёт красного борща"
+                  "items": [
+                    "Дрожжи",
+                    "Сахарная пудра",
+                    "Яйцо",
+                    "Мёд"
+                  ],
+                  "odd": 0,
+                  "hint": "Пряникам подниматься не нужно — дрожжи ни к чему."
                 },
                 {
-                  "label": "Мёд",
-                  "correct": true
-                },
-                {
-                  "label": "Сельдь",
-                  "correct": false,
-                  "hint": "её место на закусочном столе"
-                },
-                {
-                  "label": "Сливочное масло",
-                  "correct": true
-                },
-                {
-                  "label": "Дрожжи",
-                  "correct": false,
-                  "hint": "пряникам подниматься не нужно"
-                },
-                {
-                  "label": "Сахарная пудра",
-                  "correct": true
-                },
-                {
-                  "label": "Горчица",
-                  "correct": false,
-                  "hint": "пусть дождётся колбасок"
-                },
-                {
-                  "label": "Яйцо",
-                  "correct": true
-                },
-                {
-                  "label": "Квашеная капуста",
-                  "correct": false,
-                  "hint": "она ждёт пирожков с грибами"
-                },
-                {
-                  "label": "Пряности для пряников",
-                  "correct": true
+                  "items": [
+                    "Сливочное масло",
+                    "Яйцо",
+                    "Пшеничная мука",
+                    "Сельдь"
+                  ],
+                  "odd": 3,
+                  "hint": "Сельди место на закусочном столе."
                 }
               ]
             }

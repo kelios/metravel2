@@ -135,6 +135,45 @@ const applyGame = (game: AdventGame, patch: AdventGameOverlay | undefined): Adve
         }),
         tiers: applyTiers(game.tiers, patch.tiers),
       }
+    case 'estimate':
+      return {
+        ...game,
+        questions: game.questions.map((question, index) => {
+          const translated = patch.questions?.[index]
+          return {
+            ...question,
+            question: text(translated?.question, question.question),
+            unit: text(translated?.unit, question.unit),
+            fact: optionalText(translated?.fact, question.fact),
+          }
+        }),
+      }
+    case 'order':
+      return {
+        ...game,
+        items: game.items.map((item, index) => {
+          const translated = patch.entries?.[index]
+          return { ...item, label: text(translated?.label, item.label), note: optionalText(translated?.note, item.note) }
+        }),
+      }
+    case 'memory':
+      return {
+        ...game,
+        pairs: game.pairs.map((pair, index) => ({ ...pair, label: text(patch.entries?.[index]?.label, pair.label) })),
+      }
+    case 'oddone':
+      return {
+        ...game,
+        rounds: game.rounds.map((round, index) => {
+          const translated = patch.rounds?.[index]
+          // Ряд — целиком или никак: смесь языков в одном ряду читается как подсказка.
+          const items =
+            translated?.items && translated.items.length === round.items.length && translated.items.every((item) => text(item, '') !== '')
+              ? translated.items
+              : round.items
+          return { ...round, items, hint: text(translated?.hint, round.hint) }
+        }),
+      }
     default:
       return game
   }

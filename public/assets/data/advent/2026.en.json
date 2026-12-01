@@ -829,22 +829,58 @@
     },
     "16": {
       "gift": {
-        "title": "Where is this? Map",
-        "text": "The oldest city in Belarus: it is first mentioned in a chronicle in 862. Saint Euphrosyne lived here, the first printer Francysk Skaryna came from here, and St Sophia Cathedral stands above the Dvina.",
-        "linkLabel": "Quest for this city"
+        "title": "How many? Guess the numbers",
+        "text": "Three numbers from our trips around Belarus: an ancient city, the country's second-highest point and the road to it from Minsk. The closer your answer, the more snowflakes.",
+        "linkLabel": "Route to Lysaya Gora"
       },
       "task": {
-        "text": "Tap the map where this city stands. A hit within a 5 km radius counts."
+        "text": "Answer three questions on the scale — no need to know exactly, just estimate.",
+        "game": {
+          "questions": [
+            {
+              "question": "In what year was Polotsk first mentioned in the chronicles?",
+              "unit": "AD",
+              "fact": "Polotsk is the oldest city in Belarus. Saint Euphrosyne lived here, and the first printer Francysk Skaryna came from here."
+            },
+            {
+              "question": "How high is Lysaya Gora, the second-highest point in Belarus?",
+              "unit": "m"
+            },
+            {
+              "question": "How many kilometres is it from Minsk to Lysaya Gora?",
+              "unit": "km",
+              "fact": "Along the way: a spring pool, a church and springs."
+            }
+          ]
+        }
       },
       "variants": {
         "pl": {
           "gift": {
-            "title": "Where is this? Map",
-            "text": "Poland's third-largest castle after Wawel and Malbork stands on a rock above the Pelcznica river, among the forests and gorges of Lower Silesia. In December 2022 we spent a whole day there, and at Christmas the castle is decorated very beautifully.",
-            "linkLabel": "How to get there and what to see"
+            "title": "How many? Guess the numbers",
+            "text": "Three numbers from our winter trips around Poland: two heights — in the Tatras and the Beskids — and the age of Toruń gingerbread. The closer your answer, the more snowflakes.",
+            "linkLabel": "Climbing Kasprowy Wierch"
           },
           "task": {
-            "text": "Tap the map of Poland where this castle stands. A hit within a 5 km radius counts."
+            "text": "Answer three questions on the scale — no need to know exactly, just estimate.",
+            "game": {
+              "questions": [
+                {
+                  "question": "How high is Kasprowy Wierch in the Tatras?",
+                  "unit": "m"
+                },
+                {
+                  "question": "At what height is the Brona Pass near Babia Góra?",
+                  "unit": "m",
+                  "fact": "The climb starts in Zawoja Markowa and passes the Markowe Szczawiny hut; in winter you can't do without crampons."
+                },
+                {
+                  "question": "In what year was a gingerbread baker first mentioned in Toruń?",
+                  "unit": "AD",
+                  "fact": "Toruń gingerbread has been known since the 14th century."
+                }
+              ]
+            }
           }
         }
       }
@@ -883,32 +919,32 @@
         "linkLabel": "Quest for Mogilev"
       },
       "task": {
-        "text": "Quiz: three questions about the winter calendar.",
-        "riddle": {
-          "questions": [
+        "text": "Put the winter holidays in order — from first to last.",
+        "game": {
+          "entries": [
             {
-              "question": "When do Orthodox believers remember Winter Nicholas?",
-              "options": [
-                "19 December",
-                "6 December",
-                "25 December"
-              ]
+              "label": "Winter St Nicholas Day",
+              "note": "19 December"
             },
             {
-              "question": "How many days do Kalyady last?",
-              "options": [
-                "Twelve",
-                "Seven",
-                "Forty"
-              ]
+              "label": "Catholic Christmas",
+              "note": "25 December"
             },
             {
-              "question": "On what date is Generous Evening, the Belarusian Old New Year?",
-              "options": [
-                "13 January",
-                "31 December",
-                "19 January"
-              ]
+              "label": "New Year",
+              "note": "1 January"
+            },
+            {
+              "label": "Orthodox Christmas",
+              "note": "7 January"
+            },
+            {
+              "label": "Shchodry Vechar",
+              "note": "13 January"
+            },
+            {
+              "label": "Epiphany (Vadakhryshcha)",
+              "note": "19 January"
             }
           ]
         }
@@ -917,36 +953,36 @@
         "pl": {
           "gift": {
             "title": "Calendar of winter holidays",
-            "text": "Polish winter is a string of holidays of its own, each with its own day: from miners' bands in Silesia to costumed troupes that go around the villages after Christmas. Three questions about when things are celebrated — all the answers are in our Christmas quests, for example the one in Katowice.",
+            "text": "Polish winter is a string of holidays of its own, each with its own day: from miners' bands in Silesia to costumed troupes that go around the villages after Christmas. Can you put them in calendar order? All the dates are in our Christmas quests, for example the one in Katowice.",
             "linkLabel": "Quest for Katowice"
           },
           "task": {
-            "text": "Quiz: three questions about the winter calendar.",
-            "riddle": {
-              "questions": [
+            "text": "Put the winter holidays in order — from first to last.",
+            "game": {
+              "entries": [
                 {
-                  "question": "When do miners' bands wake the districts of Silesia before dawn?",
-                  "options": [
-                    "4 December, St Barbara's Day",
-                    "6 December, St Nicholas's Day",
-                    "24 December, Christmas Eve"
-                  ]
+                  "label": "Barbórka, Miners' Day",
+                  "note": "4 December"
                 },
                 {
-                  "question": "From which day did the “Herody” go around the villages of the Holy Cross region?",
-                  "options": [
-                    "From 26 December, St Stephen's Day",
-                    "From 1 January",
-                    "From 6 January"
-                  ]
+                  "label": "Mikołajki, St Nicholas Day",
+                  "note": "6 December"
                 },
                 {
-                  "question": "Until which holiday did the Warmian “gody”, the Christmas season, last?",
-                  "options": [
-                    "Until Epiphany, 6 January",
-                    "Until New Year's Eve, 31 December",
-                    "Until the second day of Christmas, 26 December"
-                  ]
+                  "label": "Wigilia, Christmas Eve",
+                  "note": "24 December"
+                },
+                {
+                  "label": "St Stephen's Day",
+                  "note": "26 December"
+                },
+                {
+                  "label": "Sylwester, New Year's Eve",
+                  "note": "31 December"
+                },
+                {
+                  "label": "Three Kings' Day",
+                  "note": "6 January"
                 }
               ]
             }
@@ -967,31 +1003,25 @@
     "20": {
       "gift": {
         "title": "Winter trips: castles and palaces",
-        "text": "Belarus's manors are lovely all year round, but in winter, as we wrote in the collection \"Castles and Manors of Belarus\", the old walls look at their most atmospheric. Here are six places from it: from Lida Castle, open all year, to Bykhov and Priluki. Which of them are waiting for you this winter?",
+        "text": "Belarusian manors are lovely all year round, and in winter, as we wrote in our “Castles and manors of Belarus” collection, the old walls look their most atmospheric. Here are four places from it: match each photo to its name, then choose where to go this winter.",
         "linkLabel": "All 19 routes"
       },
       "task": {
-        "text": "Mark two places as \"I want to go\" right here — they will be saved to your trip list.",
+        "text": "Find four “photo — name” pairs.",
         "ctaLabel": "All castles and manors",
         "game": {
-          "places": [
+          "entries": [
             {
-              "title": "Lida Castle — open all year"
+              "label": "Lida Castle"
             },
             {
-              "title": "Bykhov Castle and the Tolstoy manor"
+              "label": "Bykhov Castle"
             },
             {
-              "title": "Adam Khmara's palace and the rowing canal"
+              "label": "Zhemyslavl"
             },
             {
-              "title": "Zhemyslavl: the Umiastowski palace"
-            },
-            {
-              "title": "Priluki and the Sula museum park"
-            },
-            {
-              "title": "The Slotwinski palace and the Potocki manor"
+              "label": "Pryluki and Sula"
             }
           ]
         }
@@ -1000,31 +1030,25 @@
         "pl": {
           "gift": {
             "title": "Where to go in winter from Krakow",
-            "text": "Six winter trips from our collection: Turbacz in the Gorce, Radziejowa with its lookout tower and Szczawnica, and if you want to go abroad — Dresden, Karlovy Vary and Hallstatt. Which of them are waiting for you this winter?",
+            "text": "Four winter trips from our collection: from Turbacz in the Gorce Mountains to Dresden and Hallstatt. Match each photo to its name, then pick yours.",
             "linkLabel": "The whole collection"
           },
           "task": {
-            "text": "Mark two places as \"I want to go\" right here — they will be saved to your trip list.",
+            "text": "Find four “photo — name” pairs.",
             "ctaLabel": "All winter trips",
             "game": {
-              "places": [
+              "entries": [
                 {
-                  "title": "Turbacz in winter: the trail from Hucisko"
+                  "label": "Turbacz"
                 },
                 {
-                  "title": "Radziejowa and the lookout tower"
+                  "label": "Radziejowa"
                 },
                 {
-                  "title": "Szczawnica in winter and Dzwonkówka"
+                  "label": "Dresden"
                 },
                 {
-                  "title": "Winter Dresden and the Bastei"
-                },
-                {
-                  "title": "Karlovy Vary and Loket in winter"
-                },
-                {
-                  "title": "Hallstatt in winter: the salt mine and the lake"
+                  "label": "Hallstatt"
                 }
               ]
             }
@@ -1038,46 +1062,35 @@
         "text": "Kutia (kuccia in Belarusian) is a barley porridge with honey and poppy seeds. The name covers both the dish and the supper on Christmas Eve.\n\nYou will need:\n— barley groats — 200 g\n— water — 700 ml\n— poppy seeds — 3 tbsp\n— honey — 3 tbsp\n— raisins — 50 g\n— walnuts — 50 g\n— salt — a pinch\n\nHow to make it:\n1. Pour boiling water over the poppy seeds, leave for an hour, drain and crush.\n2. Add the groats to boiling salted water and simmer for 10–15 minutes on low heat.\n3. Steep the raisins in boiling water; toast and chop the walnuts.\n4. Stir the poppy seeds, honey and raisins into the warm porridge.\n5. Wrap the pot in a towel for 30 minutes and sprinkle with walnuts before serving."
       },
       "task": {
-        "text": "Gather the ingredients for kutia — the recipe is just above.",
+        "text": "In each row one thing doesn't belong in kutia — find it. The recipe is just above.",
         "game": {
-          "items": [
+          "rounds": [
             {
-              "label": "Barley groats"
+              "items": [
+                "Barley groats",
+                "Poppy seeds",
+                "Mayonnaise",
+                "Honey"
+              ],
+              "hint": "We'll save the mayonnaise for Olivier salad."
             },
             {
-              "label": "Mayonnaise",
-              "hint": "we'll save it for Olivier salad"
+              "items": [
+                "Raisins",
+                "Onion",
+                "Walnuts",
+                "Water"
+              ],
+              "hint": "The onion can wait for potato pancakes."
             },
             {
-              "label": "Poppy seeds"
-            },
-            {
-              "label": "Onion",
-              "hint": "let it wait for draniki, the potato pancakes"
-            },
-            {
-              "label": "Honey"
-            },
-            {
-              "label": "Pickled cucumbers",
-              "hint": "they belong next to the potatoes"
-            },
-            {
-              "label": "Raisins"
-            },
-            {
-              "label": "Ketchup",
-              "hint": "the porridge will manage without it"
-            },
-            {
-              "label": "Walnuts"
-            },
-            {
-              "label": "Garlic",
-              "hint": "it goes with salo, not porridge"
-            },
-            {
-              "label": "Water"
+              "items": [
+                "Honey",
+                "Pickled cucumbers",
+                "Poppy seeds",
+                "Raisins"
+              ],
+              "hint": "Pickles belong next to the potatoes."
             }
           ]
         }
@@ -1089,46 +1102,35 @@
             "text": "Toruń gingerbread has been known since the 14th century: the first baker is mentioned in the city in 1380. This is a homemade take on it — not \"the real thing\", but it smells just as festive.\n\nYou will need:\n— wheat flour — 500 g\n— honey — 200 g\n— butter — 150 g\n— icing sugar — 100 g\n— egg — 1\n— baking soda — 1 tsp\n— gingerbread spice mix — 1 sachet (or a pinch each of cinnamon, ginger and cloves)\n\nHow to make it:\n1. Warm the honey, butter, icing sugar and spices on low heat, then cool to lukewarm.\n2. Mix the flour with the soda, add the egg and the honey mixture, and knead a dough.\n3. Chill the dough in the fridge for 2 hours.\n4. Roll it out 3–4 mm thick, cut out shapes and place them on baking paper.\n5. Bake at 180 °C for 8–10 minutes, cool and decorate with icing."
           },
           "task": {
-            "text": "Gather everything the gingerbread needs — the recipe is just above.",
+            "text": "In each row one thing doesn't belong in gingerbread — find it. The recipe is just above.",
             "game": {
-              "items": [
+              "rounds": [
                 {
-                  "label": "Wheat flour"
+                  "items": [
+                    "Wheat flour",
+                    "Honey",
+                    "Beetroot",
+                    "Butter"
+                  ],
+                  "hint": "The beetroot is waiting for red borscht."
                 },
                 {
-                  "label": "Beetroot",
-                  "hint": "it's waiting for red borscht"
+                  "items": [
+                    "Yeast",
+                    "Icing sugar",
+                    "Egg",
+                    "Honey"
+                  ],
+                  "hint": "Gingerbread doesn't need to rise, so no yeast."
                 },
                 {
-                  "label": "Honey"
-                },
-                {
-                  "label": "Herring",
-                  "hint": "it belongs on the appetizer table"
-                },
-                {
-                  "label": "Butter"
-                },
-                {
-                  "label": "Yeast",
-                  "hint": "gingerbread doesn't need to rise"
-                },
-                {
-                  "label": "Icing sugar"
-                },
-                {
-                  "label": "Mustard",
-                  "hint": "let it wait for sausages"
-                },
-                {
-                  "label": "Egg"
-                },
-                {
-                  "label": "Sauerkraut",
-                  "hint": "it's waiting for mushroom pies"
-                },
-                {
-                  "label": "Gingerbread spice mix"
+                  "items": [
+                    "Butter",
+                    "Egg",
+                    "Wheat flour",
+                    "Herring"
+                  ],
+                  "hint": "Herring belongs on the starters table."
                 }
               ]
             }

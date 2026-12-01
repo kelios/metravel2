@@ -60,7 +60,7 @@ export interface AdventGeoTarget {
  * старый клиент её не видит и ведёт задание по `type` (обычно `open`), поэтому
  * игра не ломает выпущенные сборки приложения.
  */
-export type AdventGameKind = 'selfcheck' | 'match' | 'pick' | 'wishlist' | 'fortune' | 'reveal' | 'bracket' | 'story' | 'truefalse' | 'thisorthat'
+export type AdventGameKind = 'selfcheck' | 'match' | 'pick' | 'wishlist' | 'fortune' | 'reveal' | 'bracket' | 'story' | 'truefalse' | 'thisorthat' | 'estimate' | 'order' | 'memory' | 'oddone'
 
 /** Звание теста-самопроверки: выдаётся при числе отметок не меньше `min`. */
 export interface AdventSelfcheckTier {
@@ -220,6 +220,66 @@ export interface AdventThisOrThatGame {
   tiers: AdventSelfcheckTier[]
 }
 
+/** Вопрос «Угадай число»: ответ на шкале от `min` до `max` с шагом `step`. */
+export interface AdventEstimateQuestion {
+  question: string
+  min: number
+  max: number
+  answer: number
+  step: number
+  /** Единица после числа: «м», «км», «год». */
+  unit: string
+  fact?: string
+}
+
+/**
+ * «Угадай число» (#3553): несколько вопросов, ответ ставится на шкале. Снежинки — по
+ * точности (доля ошибки от размаха шкалы). Засчитывается, когда отвечены все вопросы.
+ */
+export interface AdventEstimateGame {
+  kind: 'estimate'
+  questions: AdventEstimateQuestion[]
+}
+
+export interface AdventOrderItem {
+  label: string
+  /** Дата или пояснение, видно после того, как пункт встал на место. */
+  note?: string
+}
+
+/** «По порядку» (#3553): пункты в данных — в верном порядке, на экране перемешаны. Засчитывается, когда собран порядок. */
+export interface AdventOrderGame {
+  kind: 'order'
+  items: AdventOrderItem[]
+}
+
+export interface AdventMemoryPair {
+  /** Свой кадр из статьи metravel.by. */
+  image: string
+  label: string
+  link?: string
+}
+
+/** «Мемори» (#3553): карточки фото и названий рубашкой вверх, пары открываются по две. Засчитывается, когда найдены все пары. */
+export interface AdventMemoryGame {
+  kind: 'memory'
+  pairs: AdventMemoryPair[]
+}
+
+/** Раунд «Найдите лишнее»: `odd` — индекс лишнего в `items`. */
+export interface AdventOddOneRound {
+  items: string[]
+  odd: number
+  /** Почему лишнее — лишнее. */
+  hint: string
+}
+
+/** «Найдите лишнее» (#3553): ряды по одному. Засчитывается, когда пройдены все ряды. */
+export interface AdventOddOneGame {
+  kind: 'oddone'
+  rounds: AdventOddOneRound[]
+}
+
 export type AdventGame =
   | AdventSelfcheckGame
   | AdventMatchGame
@@ -231,6 +291,10 @@ export type AdventGame =
   | AdventStoryGame
   | AdventTrueFalseGame
   | AdventThisOrThatGame
+  | AdventEstimateGame
+  | AdventOrderGame
+  | AdventMemoryGame
+  | AdventOddOneGame
 
 export interface AdventTask {
   type: AdventTaskType
@@ -326,14 +390,16 @@ export interface AdventGameOverlay {
   options?: string[]
   alt?: string
   fact?: string
-  /** bracket: участники по индексу. */
+  /** bracket, order, memory: участники, пункты или пары по индексу. */
   entries?: Array<{ label?: string; note?: string }>
   /** story: сцены по индексу — текст, концовка и подписи выборов. */
   scenes?: Array<{ text?: string; ending?: string; choices?: Array<{ label?: string }> }>
   /** truefalse: утверждения и пояснения по индексу (`items` занят строками и объектами pick). */
   statements?: Array<{ statement?: string; explain?: string }>
-  /** thisorthat: раунды по индексу. */
-  rounds?: Array<{ left?: string; right?: string }>
+  /** thisorthat и oddone: раунды по индексу. */
+  rounds?: Array<{ left?: string; right?: string; items?: string[]; hint?: string }>
+  /** estimate: вопросы по индексу. */
+  questions?: Array<{ question?: string; unit?: string; fact?: string }>
 }
 
 export interface AdventGiftOverlay {

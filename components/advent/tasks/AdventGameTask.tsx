@@ -2,9 +2,13 @@ import { memo } from 'react'
 
 import type { AdventGame } from '@/types/advent'
 import AdventBracketTask from './AdventBracketTask'
+import AdventEstimateTask from './AdventEstimateTask'
 import AdventFortuneTask from './AdventFortuneTask'
 import type { AdventGameShareContext } from './AdventGameShare'
 import AdventMatchTask from './AdventMatchTask'
+import AdventMemoryTask from './AdventMemoryTask'
+import AdventOddOneTask from './AdventOddOneTask'
+import AdventOrderTask from './AdventOrderTask'
 import AdventPickTask from './AdventPickTask'
 import AdventRevealTask from './AdventRevealTask'
 import AdventStoryTask from './AdventStoryTask'
@@ -52,6 +56,14 @@ function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, 
       return <AdventTrueFalseTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
     case 'thisorthat':
       return <AdventThisOrThatTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} />
+    case 'estimate':
+      return <AdventEstimateTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
+    case 'order':
+      return <AdventOrderTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
+    case 'memory':
+      return <AdventMemoryTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} />
+    case 'oddone':
+      return <AdventOddOneTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
     default:
       return null
   }
