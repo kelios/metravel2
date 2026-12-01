@@ -27,8 +27,12 @@ const TRACK_HEIGHT = 44
  * `locationX`: считаем от рамки шкалы. Клавиатурное нажатие без координат — `NaN`.
  */
 const trackPressX = (event: GestureResponderEvent): number => {
-  const native = event.nativeEvent as { locationX?: number; clientX?: number }
+  const native = event.nativeEvent as { locationX?: number; offsetX?: number; clientX?: number }
   if (typeof native.locationX === 'number') return native.locationX
+  // Web: PressResponder зовёт onPress после всплытия, когда React уже обнулил
+  // `currentTarget` (прод 01.12: клик не двигал шкалу). `offsetX` DOM-события считается
+  // от цели клика — это сама шкала, у её декора `pointerEvents: none`.
+  if (typeof native.offsetX === 'number') return native.offsetX
   const target = event.currentTarget as unknown as { getBoundingClientRect?: () => { left: number } } | null
   if (typeof native.clientX === 'number' && typeof target?.getBoundingClientRect === 'function') {
     return native.clientX - target.getBoundingClientRect().left

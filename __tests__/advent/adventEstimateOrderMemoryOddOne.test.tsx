@@ -141,6 +141,10 @@ describe('компоненты игр #3553', () => {
     expect(value()).toBe('70 м')
     await fireEvent.press(track, { nativeEvent: { locationX: undefined } })
     expect(value()).toBe('70 м')
+    // Прод 01.12 (#3553): PressResponder RN-web зовёт onPress, когда currentTarget уже null —
+    // координату даёт offsetX DOM-события от самой шкалы.
+    await fireEvent.press(track, { nativeEvent: { locationX: undefined, offsetX: 20, clientX: 999 }, currentTarget: null })
+    expect(value()).toBe('10 м')
   })
 
   it('по порядку: промах мягкий, верный порядок — зачёт', async () => {
