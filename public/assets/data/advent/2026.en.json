@@ -141,6 +141,15 @@
               "hint": "Minsk region."
             }
           ]
+        },
+        "game": {
+          "options": [
+            "Mir",
+            "Nesvizh",
+            "Lida",
+            "Grodno"
+          ],
+          "alt": "A yellow palace with a tower and an entrance arch beyond a bridge"
         }
       },
       "variants": {
@@ -159,6 +168,15 @@
                   "hint": "Lower Silesia."
                 }
               ]
+            },
+            "game": {
+              "options": [
+                "Kraków",
+                "Wrocław",
+                "Gdańsk",
+                "Poznań"
+              ],
+              "alt": "A Gothic town hall and a Christmas market on the market square"
             }
           }
         }
@@ -304,8 +322,44 @@
         "linkLabel": "Dates and addresses of Polish Christmas markets"
       },
       "task": {
-        "text": "Choose your dream market and mark the trip with the \"I'm planning\" status and a date.",
-        "ctaLabel": "Plan a trip"
+        "text": "Hold a battle of markets: pick one from each pair until only your dream market is left.",
+        "ctaLabel": "Plan a trip",
+        "game": {
+          "entries": [
+            {
+              "label": "Kraków",
+              "note": "The Main Square and the szopka contest — a tradition on the UNESCO list"
+            },
+            {
+              "label": "Dresden",
+              "note": "Striezelmarkt, one of Germany's oldest markets, since 1434"
+            },
+            {
+              "label": "Wrocław",
+              "note": "Stalls on several squares, the Fairy-Tale Forest and bronze dwarfs"
+            },
+            {
+              "label": "Vienna",
+              "note": "A market in front of the City Hall and a skating rink until 6 January"
+            },
+            {
+              "label": "Gdańsk",
+              "note": "A market on Targ Węglowy, free entry"
+            },
+            {
+              "label": "Strasbourg",
+              "note": "A market since 1570 — the city calls itself the “Capital of Christmas”"
+            },
+            {
+              "label": "Katowice",
+              "note": "A Ferris wheel and window scenes"
+            },
+            {
+              "label": "Tallinn",
+              "note": "Town Hall Square, where, according to the city, a tree has stood since 1441"
+            }
+          ]
+        }
       },
       "reward": {
         "label": "\"7 doors\" badge"
@@ -318,8 +372,44 @@
             "linkLabel": "All 19 routes"
           },
           "task": {
-            "text": "Choose a trip for a holiday weekend and mark it with the \"I'm planning\" status and a date.",
-            "ctaLabel": "Plan a trip"
+            "text": "Hold a battle of trips: pick one from each pair until only your holiday trip is left.",
+            "ctaLabel": "Plan a trip",
+            "game": {
+              "entries": [
+                {
+                  "label": "Nesvizh and Mir",
+                  "note": "Two UNESCO gems in two days"
+                },
+                {
+                  "label": "Stankovo Park",
+                  "note": "The Hutten-Czapski estate 40 km from Minsk, with centuries-old oaks"
+                },
+                {
+                  "label": "Lida Castle",
+                  "note": "A 14th-century red-brick fortress, open all year round"
+                },
+                {
+                  "label": "Zhemyslavl",
+                  "note": "The Umiastowski Palace, an almost exact copy of Warsaw's Łazienki"
+                },
+                {
+                  "label": "Bykhov and Grudinovka",
+                  "note": "Bykhov Castle and the Tolstoy estate on a lakeshore"
+                },
+                {
+                  "label": "Smilovichi",
+                  "note": "The Moniuszko-Wańkowicz Palace 30 km from Minsk, birthplace of Chaïm Soutine"
+                },
+                {
+                  "label": "Krasny Bereg",
+                  "note": "The Gatovsky manor with its architectural chimeras"
+                },
+                {
+                  "label": "Ashmyany",
+                  "note": "The Strugach manor, an Art Nouveau mansion from around 1900"
+                }
+              ]
+            }
           }
         }
       }

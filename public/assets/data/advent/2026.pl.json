@@ -141,6 +141,15 @@
               "hint": "Obwód miński."
             }
           ]
+        },
+        "game": {
+          "options": [
+            "Mir",
+            "Nieśwież",
+            "Lida",
+            "Grodno"
+          ],
+          "alt": "Żółty pałac z wieżą i bramą wjazdową za mostem"
         }
       },
       "variants": {
@@ -159,6 +168,15 @@
                   "hint": "Dolny Śląsk."
                 }
               ]
+            },
+            "game": {
+              "options": [
+                "Kraków",
+                "Wrocław",
+                "Gdańsk",
+                "Poznań"
+              ],
+              "alt": "Gotycki ratusz i jarmark bożonarodzeniowy na rynku"
             }
           }
         }
@@ -304,8 +322,44 @@
         "linkLabel": "Daty i adresy polskich jarmarków"
       },
       "task": {
-        "text": "Wybierz jarmark marzeń i oznacz wyjazd statusem „Planuję” z datą.",
-        "ctaLabel": "Zaplanuj"
+        "text": "Urządź bitwę jarmarków: wybieraj z pary, aż zostanie jarmark twoich marzeń.",
+        "ctaLabel": "Zaplanuj",
+        "game": {
+          "entries": [
+            {
+              "label": "Kraków",
+              "note": "Rynek Główny i konkurs szopek — tradycja z listy UNESCO"
+            },
+            {
+              "label": "Drezno",
+              "note": "Striezelmarkt — jeden z najstarszych jarmarków w Niemczech, od 1434 roku"
+            },
+            {
+              "label": "Wrocław",
+              "note": "Domki na kilku placach, Bajkowy Lasek i krasnale z brązu"
+            },
+            {
+              "label": "Wiedeń",
+              "note": "Jarmark przed ratuszem i lodowisko do 6 stycznia"
+            },
+            {
+              "label": "Gdańsk",
+              "note": "Jarmark na Targu Węglowym, wstęp wolny"
+            },
+            {
+              "label": "Strasburg",
+              "note": "Jarmark od 1570 roku: miasto nazywa się „stolicą Bożego Narodzenia”"
+            },
+            {
+              "label": "Katowice",
+              "note": "Diabelski młyn i witryny ze scenkami"
+            },
+            {
+              "label": "Tallin",
+              "note": "Plac Ratuszowy, gdzie według miasta choinkę stawia się od 1441 roku"
+            }
+          ]
+        }
       },
       "reward": {
         "label": "Odznaka „7 drzwiczek”"
@@ -318,8 +372,44 @@
             "linkLabel": "Wszystkie 19 tras"
           },
           "task": {
-            "text": "Wybierz wyjazd na świąteczny weekend i oznacz go statusem „Planuję” z datą.",
-            "ctaLabel": "Zaplanuj"
+            "text": "Urządź bitwę wyjazdów: wybieraj z pary, aż zostanie wyjazd na świąteczny dzień wolny.",
+            "ctaLabel": "Zaplanuj",
+            "game": {
+              "entries": [
+                {
+                  "label": "Nieśwież i Mir",
+                  "note": "Dwie perły z listy UNESCO w dwa dni"
+                },
+                {
+                  "label": "Park w Stańkowie",
+                  "note": "Majątek Hutten-Czapskich 40 km od Mińska i stare dęby"
+                },
+                {
+                  "label": "Zamek w Lidzie",
+                  "note": "Ceglana twierdza z XIV wieku, otwarta przez cały rok"
+                },
+                {
+                  "label": "Żemosław",
+                  "note": "Pałac Umiastowskich — niemal wierna kopia warszawskich Łazienek"
+                },
+                {
+                  "label": "Bychów i Grudzinówka",
+                  "note": "Zamek w Bychowie i majątek Tołstojów nad jeziorem"
+                },
+                {
+                  "label": "Śmiłowicze",
+                  "note": "Pałac Moniuszków-Wańkowiczów 30 km od Mińska, miejsce urodzenia Chaima Soutine’a"
+                },
+                {
+                  "label": "Krasny Bierieg",
+                  "note": "Dwór Gatowskich z architektonicznymi chimerami"
+                },
+                {
+                  "label": "Oszmiana",
+                  "note": "Dworek Strugacza — secesyjna rezydencja z przełomu XIX i XX wieku"
+                }
+              ]
+            }
           }
         }
       }

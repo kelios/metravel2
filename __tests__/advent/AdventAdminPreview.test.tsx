@@ -65,7 +65,7 @@ describe('Advent admin preview', () => {
     expect(view.getByTestId('advent-door-3').props.accessibilityState.disabled).toBe(true)
   })
 
-  it('opens future and bonus doors and replays a riddle without changing progress', async () => {
+  it('opens future and bonus doors and replays a photo puzzle without changing progress', async () => {
     mockAuth.isSuperuser = true
     const view = await renderScreen()
     await fireEvent.press(view.getByTestId('advent-preview-toggle'))
@@ -83,13 +83,12 @@ describe('Advent admin preview', () => {
     expect(view.getByTestId('advent-door-sheet-27')).toBeTruthy()
     await fireEvent(view.getByTestId('preview-test-sheet'), 'touchEnd')
     await fireEvent.press(view.getByTestId('advent-door-3'))
-    await fireEvent.changeText(view.getByTestId('advent-riddle-input'), 'несвиж')
-    await fireEvent.press(view.getByTestId('advent-riddle-check'))
-    // Решённая загадка остаётся на виду праздничным откликом (#3482).
-    expect(view.getByTestId('advent-riddle-correct')).toBeTruthy()
+    await fireEvent.press(view.getByTestId('advent-reveal-option-1'))
+    // Решённая фото-загадка остаётся на виду праздничным откликом (#3482, #3551).
+    expect(view.getByTestId('advent-reveal-celebration')).toBeTruthy()
     await fireEvent(view.getByTestId('preview-test-sheet'), 'touchEnd')
     await fireEvent.press(view.getByTestId('advent-door-3'))
-    expect(view.getByTestId('advent-riddle-input').props.value).toBe('')
+    expect(view.getByTestId('advent-reveal-tile-0')).toBeTruthy()
     expect(useAdventProgressStore.getState().byOwner).toEqual({})
     expect(sendAnalyticsEvent).not.toHaveBeenCalled()
 

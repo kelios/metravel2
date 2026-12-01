@@ -1,10 +1,12 @@
 import { memo } from 'react'
 
 import type { AdventGame } from '@/types/advent'
+import AdventBracketTask from './AdventBracketTask'
 import AdventFortuneTask from './AdventFortuneTask'
 import type { AdventGameShareContext } from './AdventGameShare'
 import AdventMatchTask from './AdventMatchTask'
 import AdventPickTask from './AdventPickTask'
+import AdventRevealTask from './AdventRevealTask'
 import AdventSelfcheckTask from './AdventSelfcheckTask'
 import AdventWishlistTask from './AdventWishlistTask'
 
@@ -37,6 +39,10 @@ function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, 
       return <AdventFortuneTask game={game} seed={`${share.year}:${day}`} xp={xp} guest={guest} onComplete={onComplete} share={share} />
     case 'wishlist':
       return <AdventWishlistTask game={game} onOpenLink={onOpenLink} />
+    case 'reveal':
+      return <AdventRevealTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
+    case 'bracket':
+      return <AdventBracketTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} />
     default:
       return null
   }

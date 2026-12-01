@@ -51,7 +51,10 @@ export function adventMatchOrder(count: number): number[] {
 }
 
 /** Виды игр, которые умеет рисовать этот клиент (#3487). */
-export const ADVENT_SUPPORTED_GAMES: ReadonlySet<AdventGame['kind']> = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune'])
+export const ADVENT_SUPPORTED_GAMES: ReadonlySet<AdventGame['kind']> = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket'])
+
+/** Размеры «Битвы» (#3551): только полные сетки, без пропусков в первом круге. */
+export const ADVENT_BRACKET_SIZES: ReadonlySet<number> = new Set([4, 8])
 
 const nonEmptyArray = (value: unknown): boolean => Array.isArray(value) && value.length > 0
 
@@ -72,6 +75,18 @@ const isRenderableGame = (game: AdventGame): boolean => {
       return nonEmptyArray(game.places) && Number.isInteger(game.goal) && game.goal > 0
     case 'fortune':
       return nonEmptyArray(game.items)
+    case 'reveal':
+      return (
+        typeof game.image === 'string' &&
+        game.image.length > 0 &&
+        Array.isArray(game.options) &&
+        game.options.length >= 2 &&
+        Number.isInteger(game.answer) &&
+        game.answer >= 0 &&
+        game.answer < game.options.length
+      )
+    case 'bracket':
+      return Array.isArray(game.entries) && ADVENT_BRACKET_SIZES.has(game.entries.length)
     default:
       return false
   }
@@ -100,3 +115,61 @@ export function adventFortuneIndex(seed: string, count: number): number {
   }
   return hash % count
 }
+
+/** Плиток в сетке «Фото по кусочкам» (#3551): 3×3. */
+export const ADVENT_REVEAL_TILES = 9
+
+/**
+ * Порядок таяния: сначала центр (он открыт с начала), затем углы и края.
+ * Неверный вариант растапливает следующую закрытую плитку из этого списка.
+ */
+export const ADVENT_REVEAL_ORDER: readonly number[] = [4, 0, 8, 2, 6, 1, 7, 3, 5]
+
+/** Следующая закрытая плитка штрафа; если всё открыто — тот же набор. */
+export function adventRevealPenalty(opened: ReadonlySet<number>): ReadonlySet<number> {
+  const tile = ADVENT_REVEAL_ORDER.find((candidate) => !opened.has(candidate))
+  if (tile === undefined) return opened
+  const next = new Set(opened)
+  next.add(tile)
+  return next
+}
+
+/** Снежинки за разгадку: до трёх открытых плиток — 3, до шести — 2, дальше — 1. */
+export function adventRevealStars(openedCount: number): 1 | 2 | 3 {
+  if (openedCount <= 3) return 3
+  if (openedCount <= 6) return 2
+  return 1
+}
+
+/**
+ * Состояние «Битвы»: участники текущего круга (индексы `entries`), победители
+ * уже сыгранных пар и номер пары. Круг из одного участника — победитель.
+ */
+export type AdventBracketState = { round: readonly number[]; winners: readonly number[]; pair: number }
+
+export const adventBracketStart = (count: number): AdventBracketState => ({
+  round: Array.from({ length: count }, (_, index) => index),
+  winners: [],
+  pair: 0,
+})
+
+/** Текущая пара; `null`, когда победитель уже выбран. */
+export function adventBracketPair(state: AdventBracketState): [number, number] | null {
+  if (state.round.length < 2) return null
+  const left = state.round[state.pair * 2]
+  const right = state.round[state.pair * 2 + 1]
+  return left === undefined || right === undefined ? null : [left, right]
+}
+
+/** Выбор в паре: победитель уходит в следующий круг; после последней пары круг сменяется. */
+export function adventBracketPick(state: AdventBracketState, winner: number): AdventBracketState {
+  const pair = adventBracketPair(state)
+  if (!pair || !pair.includes(winner)) return state
+  const winners = [...state.winners, winner]
+  const nextPair = state.pair + 1
+  if (nextPair * 2 < state.round.length) return { round: state.round, winners, pair: nextPair }
+  return { round: winners, winners: [], pair: 0 }
+}
+
+export const adventBracketChampion = (state: AdventBracketState): number | null =>
+  state.round.length === 1 ? (state.round[0] ?? null) : null

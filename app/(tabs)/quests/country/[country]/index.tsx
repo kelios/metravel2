@@ -94,6 +94,9 @@ export default function QuestsByCountryScreen({ notFound: loaderNotFound = false
   const s = useMemo(() => getStyles(colors, bpWidth, height, dockPx), [bpWidth, colors, height, dockPx])
   const countryName = country?.countryName || countryParam
   const canonical = buildCanonicalUrl(`/quests/country/${country?.countryAlias || countryParam}`)
+  // Счётчик и заголовок страны нужны мете, разметке и шапке: считаем один раз (#3551).
+  const questCountLabel = pluralizeQuest(countryQuests.length)
+  const pageTitle = t('quests:app.tabs.quests.country.index.title', { value1: countryName })
   const seoTitle = useMemo(
     () => buildBrandedSeoTitle(t('quests:app.tabs.quests.country.index.seoTitle', {
       value1: countryName,
@@ -103,10 +106,10 @@ export default function QuestsByCountryScreen({ notFound: loaderNotFound = false
   const seoDescription = useMemo(
     () => t('quests:app.tabs.quests.country.index.metaDescription', {
       value1: countryName,
-      value2: pluralizeQuest(countryQuests.length),
+      value2: questCountLabel,
       value3: country?.cities.length ?? 0,
     }),
-    [country?.cities.length, countryName, countryQuests.length, t],
+    [country?.cities.length, countryName, questCountLabel, t],
   )
   const managedMetaTargets = useMemo<QuestLandingMetaTarget[]>(() => [
     ...QUEST_LANDING_DESCRIPTION_META_TARGETS.map((target) => ({ ...target, content: seoDescription })),
@@ -126,13 +129,13 @@ export default function QuestsByCountryScreen({ notFound: loaderNotFound = false
     if (!country || countryQuests.length === 0) return null
     return renderQuestLandingStructuredData({
       quests: countryQuests,
-      name: t('quests:app.tabs.quests.country.index.title', { value1: countryName }),
+      name: pageTitle,
       crumbName: countryName,
       catalogCrumbName: t('quests:screens.tabs.QuestsSeoIntroFaq.eyebrow'),
       canonical,
       keyPrefix: 'quests-country',
     })
-  }, [canonical, country, countryName, countryQuests, t])
+  }, [canonical, country, countryName, countryQuests, pageTitle, t])
 
   if (notFound) {
     return (
@@ -177,14 +180,14 @@ export default function QuestsByCountryScreen({ notFound: loaderNotFound = false
         backLabel={t('quests:app.tabs.quests.country.index.back')}
         eyebrowIcon="globe"
         eyebrow={t('quests:app.tabs.quests.country.index.eyebrow')}
-        title={t('quests:app.tabs.quests.country.index.title', { value1: countryName })}
+        title={pageTitle}
         lead={t('quests:app.tabs.quests.country.index.lead', {
           value1: countryName,
-          value2: pluralizeQuest(countryQuests.length),
+          value2: questCountLabel,
         })}
         meta={
           <>
-            {pluralizeQuest(countryQuests.length)} · {t('quests:app.tabs.quests.country.index.cityCount', {
+            {questCountLabel} · {t('quests:app.tabs.quests.country.index.cityCount', {
               value1: country.cities.length,
             })}
           </>

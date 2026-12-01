@@ -60,7 +60,7 @@ export interface AdventGeoTarget {
  * старый клиент её не видит и ведёт задание по `type` (обычно `open`), поэтому
  * игра не ломает выпущенные сборки приложения.
  */
-export type AdventGameKind = 'selfcheck' | 'match' | 'pick' | 'wishlist' | 'fortune'
+export type AdventGameKind = 'selfcheck' | 'match' | 'pick' | 'wishlist' | 'fortune' | 'reveal' | 'bracket'
 
 /** Звание теста-самопроверки: выдаётся при числе отметок не меньше `min`. */
 export interface AdventSelfcheckTier {
@@ -132,7 +132,48 @@ export interface AdventFortuneGame {
   items: string[]
 }
 
-export type AdventGame = AdventSelfcheckGame | AdventMatchGame | AdventPickGame | AdventWishlistGame | AdventFortuneGame
+/**
+ * «Фото по кусочкам» (#3551): снимок под инеем 3×3, плитки тают по одной.
+ * Ответ выбирается из вариантов; неверный вариант растапливает ещё плитку.
+ * Чем меньше открыто плиток к разгадке, тем больше снежинок. Засчитывается разгадкой.
+ */
+export interface AdventRevealGame {
+  kind: 'reveal'
+  /** Свой кадр из статьи metravel.by. */
+  image: string
+  /** Описание снимка для чтения с экрана — без ответа. */
+  alt: string
+  options: string[]
+  /** Индекс верного варианта в `options`. */
+  answer: number
+  /** Короткий факт после разгадки. */
+  fact?: string
+}
+
+export interface AdventBracketEntry {
+  label: string
+  note?: string
+  /** Внутренний маршрут статьи о месте — кнопка у победителя. */
+  link?: string
+}
+
+/**
+ * «Битва» (#3551): 4 или 8 вариантов, выбор в парах до победителя.
+ * Засчитывается, когда выбран победитель.
+ */
+export interface AdventBracketGame {
+  kind: 'bracket'
+  entries: AdventBracketEntry[]
+}
+
+export type AdventGame =
+  | AdventSelfcheckGame
+  | AdventMatchGame
+  | AdventPickGame
+  | AdventWishlistGame
+  | AdventFortuneGame
+  | AdventRevealGame
+  | AdventBracketGame
 
 export interface AdventTask {
   type: AdventTaskType
@@ -224,6 +265,12 @@ export interface AdventGameOverlay {
   tiers?: Array<{ title?: string; text?: string; linkLabel?: string }>
   pairs?: Array<{ left?: string; right?: string; fact?: string }>
   places?: Array<{ title?: string }>
+  /** reveal: варианты по индексу, описание снимка и факт. */
+  options?: string[]
+  alt?: string
+  fact?: string
+  /** bracket: участники по индексу. */
+  entries?: Array<{ label?: string; note?: string }>
 }
 
 export interface AdventGiftOverlay {

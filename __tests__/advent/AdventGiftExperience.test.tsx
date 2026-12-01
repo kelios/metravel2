@@ -192,8 +192,9 @@ describe('door sheet as a gift (#3482)', () => {
 
   it('keeps long button labels inside the paper on 320–390 px (acceptance #3482)', async () => {
     // Подпись подарка в 30 символов вылезала за бумагу: кнопка в ряду брала ширину текста.
-    const door = doorOf(7)
-    const view = await renderSheet({ ...door, gift: { ...door.gift, link: '/travels', linkLabel: 'Даты и адреса польских ярмарок' } })
+    // С #3551 у дверцы 7 игра «Битва» вместо кнопки — длинную подпись держит дверца 23.
+    const door = doorOf(23)
+    const view = await renderSheet({ ...door, gift: { ...door.gift, link: '/travels', linkLabel: 'Даты и адреса польских ярмарок' }, task: { ...door.task, ctaLabel: 'Запланировать поездку на праздники' } })
     const giftLink = view.getByTestId('advent-gift-link')
     expect(StyleSheet.flatten(giftLink.props.style).maxWidth).toBe('100%')
     const cta = view.getByTestId('advent-task-cta')

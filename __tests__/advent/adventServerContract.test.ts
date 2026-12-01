@@ -33,7 +33,7 @@ describe('advent server contract (#2867, #2868)', () => {
   })
 
   it('bundled config flags the doors the server credits itself', () => {
-    expect([...selectServerCreditedDays(campaign.doors as never)]).toEqual([2, 4, 7, 14, 19, 20, 23, 26])
+    expect([...selectServerCreditedDays(campaign.doors as never)]).toEqual([2, 4, 14, 19, 20, 23, 26])
   })
 
   it('normalizes serverCredited to a strict boolean and keeps doors without it unchanged (#2940)', () => {

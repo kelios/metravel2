@@ -58,16 +58,19 @@ export default function QuestCountryLandingSections({ country }: Props) {
         <QuestLandingCityLinks
           styles={styles}
           colors={colors}
-          links={country.cities.map((city) => ({
-            key: city.cityAlias,
-            href: `/quests/${city.cityAlias}`,
-            a11yLabel: t('quests:app.tabs.quests.country.index.cityA11y', {
-              value1: city.cityName,
-              value2: pluralizeQuest(city.questCount),
-            }),
-            name: city.cityName,
-            meta: pluralizeQuest(city.questCount),
-          }))}
+          links={country.cities.map((city) => {
+            const meta = pluralizeQuest(city.questCount)
+            return {
+              key: city.cityAlias,
+              href: `/quests/${city.cityAlias}`,
+              a11yLabel: t('quests:app.tabs.quests.country.index.cityA11y', {
+                value1: city.cityName,
+                value2: meta,
+              }),
+              name: city.cityName,
+              meta,
+            }
+          })}
         />
       </QuestLandingSection>
 

@@ -291,17 +291,32 @@ describe('AdventScreen (#2861)', () => {
     expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['5']).toBe('2026-12-05')
   })
 
-  it('checks a riddle answer in place: wrong shows a hint, right completes the task', async () => {
-    const screen = await renderAt(new Date(2026, 11, 3, 12))
+  it('checks a riddle answer in place: wrong is soft, right completes the task', async () => {
+    const screen = await renderAt(new Date(2026, 11, 1, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-1'))
+    await fireEvent.press(screen.getByTestId('advent-riddle-option-Колокольчик на палке'))
+    expect(screen.getByTestId('advent-riddle-wrong')).toBeTruthy()
+    expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['1']).toBeUndefined()
+    await fireEvent.press(screen.getByTestId('advent-riddle-option-Бумажный светильник со свечой'))
+    expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['1']).toBe('2026-12-01')
+  })
+
+  // #3551: дверца 3 — «Фото по кусочкам», дверца 7 — «Битва»; обе засчитываются самой игрой.
+  it('solves the photo puzzle of door 3 and the battle of door 7 in place', async () => {
+    const screen = await renderAt(new Date(2026, 11, 7, 12))
     await fireEvent.press(screen.getByTestId('advent-door-3'))
-    await fireEvent.changeText(screen.getByTestId('advent-riddle-input'), 'Мир')
-    await fireEvent.press(screen.getByTestId('advent-riddle-check'))
-    expect(screen.getByText('Почти! Попробуйте ещё раз.')).toBeTruthy()
-    // B7 (#3482): подсказка — отдельной строкой, а не приклеенной к «Попробуйте ещё раз».
-    expect(screen.getByTestId('advent-riddle-hint').props.children).toMatch(/^Подсказка: /)
-    await fireEvent.changeText(screen.getByTestId('advent-riddle-input'), 'несвиж')
-    await fireEvent.press(screen.getByTestId('advent-riddle-check'))
-    expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['3']).toBe('2026-12-03')
+    expect(screen.getByTestId('advent-reveal')).toBeTruthy()
+    expect(screen.queryByTestId('advent-riddle-input')).toBeNull()
+    await fireEvent.press(screen.getByTestId('advent-reveal-option-0'))
+    expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['3']).toBeUndefined()
+    await fireEvent.press(screen.getByTestId('advent-reveal-option-1'))
+    expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['3']).toBe('2026-12-07')
+    await fireEvent(screen.getByTestId('advent-door-sheet-3'), 'touchEnd')
+    await fireEvent.press(screen.getByTestId('advent-door-7'))
+    expect(screen.queryByTestId('advent-task-cta')).toBeNull()
+    for (const index of [0, 2, 4, 6, 0, 4, 0]) await fireEvent.press(screen.getByTestId(`advent-bracket-entry-${index}`))
+    expect(screen.getByTestId('advent-bracket-result')).toBeTruthy()
+    expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['7']).toBe('2026-12-07')
   })
 
   it('completes an open-type door by opening it for a signed-in user', async () => {
@@ -330,19 +345,18 @@ describe('AdventScreen (#2861)', () => {
   // #3519: гость играет до входа; решение ждёт входа на этом устройстве.
   it('lets a guest solve a riddle, keeps it on the device and asks to sign in to count it', async () => {
     mockAuth = { isAuthenticated: false, userId: null as unknown as string, authReady: true }
-    const screen = await renderAt(new Date(2026, 11, 3, 12))
-    await fireEvent.press(screen.getByTestId('advent-door-3'))
+    const screen = await renderAt(new Date(2026, 11, 1, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-1'))
     expect(screen.queryByTestId('advent-guest-block')).toBeNull()
     expect(screen.queryByTestId('advent-guest-solved')).toBeNull()
-    await fireEvent.changeText(screen.getByTestId('advent-riddle-input'), 'несвиж')
-    await fireEvent.press(screen.getByTestId('advent-riddle-check'))
-    expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['3']).toBe('2026-12-03')
+    await fireEvent.press(screen.getByTestId('advent-riddle-option-Бумажный светильник со свечой'))
+    expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['1']).toBe('2026-12-01')
     expect(screen.getByTestId('advent-guest-solved')).toBeTruthy()
-    expect(screen.getByText('Дверца 3 ждёт: войдите, чтобы засчитать')).toBeTruthy()
+    expect(screen.getByText('Дверца 1 ждёт: войдите, чтобы засчитать')).toBeTruthy()
     expect(screen.getByTestId('advent-reward-state').props.children).toBe('Ждёт вас')
     const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } }
     await fireEvent.press(screen.getByTestId('advent-guest-login'))
-    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?redirect=%2Fadvent%3Fday%3D3&intent=advent$/))
+    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?redirect=%2Fadvent%3Fday%3D1&intent=advent$/))
   })
 
   // Гостю зачёта нет: ни «+XP», ни «засчитана» — только «ждёт входа» (#3519).

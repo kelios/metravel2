@@ -84,6 +84,22 @@ const applyGame = (game: AdventGame, patch: AdventGameOverlay | undefined): Adve
         ...game,
         places: game.places.map((place, index) => ({ ...place, title: text(patch.places?.[index]?.title, place.title) })),
       }
+    case 'reveal': {
+      // Варианты — целиком или никак: смесь языков в одном ряду кнопок читается как ошибка.
+      const options =
+        patch.options && patch.options.length === game.options.length && patch.options.every((option) => text(option, '') !== '')
+          ? patch.options
+          : game.options
+      return { ...game, options, alt: text(patch.alt, game.alt), fact: optionalText(patch.fact, game.fact) }
+    }
+    case 'bracket':
+      return {
+        ...game,
+        entries: game.entries.map((entry, index) => {
+          const translated = patch.entries?.[index]
+          return { ...entry, label: text(translated?.label, entry.label), note: optionalText(translated?.note, entry.note) }
+        }),
+      }
     default:
       return game
   }

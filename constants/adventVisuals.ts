@@ -72,3 +72,10 @@ export const ADVENT_PAPER_COLORS = {
 export const ADVENT_FROST_OPACITY = 0.68
 
 export type AdventPaperPalette = (typeof ADVENT_PAPER_COLORS)['light'] | (typeof ADVENT_PAPER_COLORS)['dark']
+
+/** Иней над плитками «Фото по кусочкам» (#3551): одинаковый в светлой и тёмной теме, как стекло окна. */
+export const ADVENT_REVEAL_FROST = {
+  tile: '#e7f1f7',
+  edge: '#c4d8e4',
+  icon: '#7d9aad',
+} as const

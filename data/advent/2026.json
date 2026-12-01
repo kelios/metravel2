@@ -284,6 +284,18 @@
               }
             }
           ]
+        },
+        "game": {
+          "kind": "reveal",
+          "image": "https://metravel.by/gallery/3440/conversions/qUDYIZb7UvMwLEWM377eYWJ9H6WCdnrZf70c1GP5-detail_hd.jpg",
+          "alt": "Жёлтый дворец с башней и аркой въезда за мостом",
+          "options": [
+            "Мир",
+            "Несвиж",
+            "Лида",
+            "Гродно"
+          ],
+          "answer": 1
         }
       },
       "reward": {
@@ -320,6 +332,18 @@
                   }
                 }
               ]
+            },
+            "game": {
+              "kind": "reveal",
+              "image": "https://metravel.by/travel-description-image/1459a91c62454193821ad36c5e7a25fe.jpg.webp",
+              "alt": "Готическая ратуша и рождественская ярмарка на рыночной площади",
+              "options": [
+                "Краков",
+                "Вроцлав",
+                "Гданьск",
+                "Познань"
+              ],
+              "answer": 1
             }
           }
         }
@@ -577,10 +601,51 @@
       },
       "task": {
         "type": "route",
-        "text": "Выберите ярмарку мечты и отметьте поездку статусом «Планирую» с датой.",
+        "text": "Устройте битву ярмарок: выбирайте из пары, пока не останется ярмарка вашей мечты.",
         "ctaRoute": "/travels/rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety",
         "ctaLabel": "Запланировать",
-        "serverCredited": true
+        "game": {
+          "kind": "bracket",
+          "entries": [
+            {
+              "label": "Краков",
+              "note": "Главная площадь и конкурс шопок — традиция из списка ЮНЕСКО",
+              "link": "/travels/rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety"
+            },
+            {
+              "label": "Дрезден",
+              "note": "Striezelmarkt — одна из старейших ярмарок Германии, с 1434 года",
+              "link": "/travels/zimnii-drezden-i-bastai-chto-posmotret"
+            },
+            {
+              "label": "Вроцлав",
+              "note": "Домики на нескольких площадях, «Сказочный лес» и бронзовые гномы",
+              "link": "/travels/rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety"
+            },
+            {
+              "label": "Вена",
+              "note": "Ярмарка перед ратушей и каток до 6 января"
+            },
+            {
+              "label": "Гданьск",
+              "note": "Ярмарка на Угольном рынке, вход свободный",
+              "link": "/travels/rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety"
+            },
+            {
+              "label": "Страсбург",
+              "note": "Ярмарка с 1570 года: город зовёт себя «столицей Рождества»"
+            },
+            {
+              "label": "Катовице",
+              "note": "Колесо обозрения и витрины-сценки",
+              "link": "/travels/rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety"
+            },
+            {
+              "label": "Таллин",
+              "note": "Ратушная площадь, где ёлку, по версии города, ставят с 1441 года"
+            }
+          ]
+        }
       },
       "reward": {
         "xp": 10,
@@ -599,9 +664,54 @@
           },
           "task": {
             "type": "route",
-            "text": "Выберите поездку на праздничный выходной и отметьте её статусом «Планирую» с датой.",
+            "text": "Устройте битву поездок: выбирайте из пары, пока не останется поездка на праздничный выходной.",
             "ctaRoute": "/travels/zamki-i-usadby-belarusi-19-marshrutov-iz-minska",
-            "ctaLabel": "Запланировать"
+            "ctaLabel": "Запланировать",
+            "game": {
+              "kind": "bracket",
+              "entries": [
+                {
+                  "label": "Несвиж и Мир",
+                  "note": "Две жемчужины из списка ЮНЕСКО за два дня",
+                  "link": "/travels/nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+                },
+                {
+                  "label": "Парк Станьково",
+                  "note": "Имение Гуттен-Чапских в 40 км от Минска и вековые дубы",
+                  "link": "/travels/park-stankovo-chto-posmotret-i-kak-doekhat"
+                },
+                {
+                  "label": "Лидский замок",
+                  "note": "Краснокирпичная крепость XIV века, открыта круглый год",
+                  "link": "/travels/lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+                },
+                {
+                  "label": "Жемыславль",
+                  "note": "Дворец Умястовских — почти точная копия варшавских Лазенок",
+                  "link": "/travels/zhemyslavl-dvorets-umiastovskikh-i-marshrut-iz-minska"
+                },
+                {
+                  "label": "Быхов и Грудиновка",
+                  "note": "Быховский замок и имение Толстых на берегу озера",
+                  "link": "/travels/mogilev-usadba-tolstykh-i-bykhovskii-zamok"
+                },
+                {
+                  "label": "Смиловичи",
+                  "note": "Дворец Монюшко-Ваньковичей в 30 км от Минска, родина Хаима Сутина",
+                  "link": "/travels/dvorets-moniushko-vankovichei-v-smilovichakh-kak-doekhat"
+                },
+                {
+                  "label": "Красный Берег",
+                  "note": "Усадьба Гатовских с архитектурными химерами",
+                  "link": "/travels/usadba-gatovskikh-v-krasnom-berege-sudby-voiny-i-pamiat"
+                },
+                {
+                  "label": "Ошмяны",
+                  "note": "Усадьба Стругача — особняк в стиле модерн рубежа XIX–XX веков",
+                  "link": "/travels/chto-posmotret-v-oshmianakh-kostely-sinagoga-usadba"
+                }
+              ]
+            }
           }
         }
       ]
