@@ -190,6 +190,15 @@ describe('door sheet as a gift (#3482)', () => {
     expect(view.queryByText(/задание засчитано/i)).toBeNull()
   })
 
+  // P2-3 (#3482): у дверцы-подарка («открытие = задание») нет блока задания. С #3554 таких
+  // дверец в конфиге нет — поведение листа держит синтетическое задание `open` без игры.
+  it('shows an open gift without a task block for a signed-in user', async () => {
+    const door = doorOf(5)
+    const view = await renderSheet({ ...door, state: 'done', task: { type: 'open', text: 'Откройте дверцу' } })
+    expect(view.getByTestId('advent-open-note')).toBeTruthy()
+    expect(view.queryByTestId('advent-task-section')).toBeNull()
+  })
+
   it('keeps long button labels inside the paper on 320–390 px (acceptance #3482)', async () => {
     // Подпись подарка в 30 символов вылезала за бумагу: кнопка в ряду брала ширину текста.
     // С #3551 у дверцы 7 игра «Битва» вместо кнопки — длинную подпись держит дверца 23.

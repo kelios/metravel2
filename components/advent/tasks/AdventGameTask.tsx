@@ -11,11 +11,14 @@ import AdventOddOneTask from './AdventOddOneTask'
 import AdventOrderTask from './AdventOrderTask'
 import AdventPickTask from './AdventPickTask'
 import AdventRevealTask from './AdventRevealTask'
+import AdventScratchTask from './AdventScratchTask'
 import AdventStoryTask from './AdventStoryTask'
 import AdventThisOrThatTask from './AdventThisOrThatTask'
 import AdventTrueFalseTask from './AdventTrueFalseTask'
 import AdventSelfcheckTask from './AdventSelfcheckTask'
 import AdventWishlistTask from './AdventWishlistTask'
+import AdventYearCardTask from './AdventYearCardTask'
+import AdventYearShareTask from './AdventYearShareTask'
 
 type Props = {
   game: AdventGame
@@ -64,6 +67,12 @@ function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, 
       return <AdventMemoryTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} />
     case 'oddone':
       return <AdventOddOneTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
+    case 'yearcard':
+      return <AdventYearCardTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} share={share} />
+    case 'yearshare':
+      return <AdventYearShareTask xp={xp} onComplete={onComplete} share={share} />
+    case 'scratch':
+      return <AdventScratchTask game={game} seed={`${share.year}:${day}`} xp={xp} guest={guest} onComplete={onComplete} share={share} />
     default:
       return null
   }

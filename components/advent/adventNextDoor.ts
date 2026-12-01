@@ -25,6 +25,9 @@ export const doorTaskLabel = (door: Pick<AdventDoor, 'kind' | 'task' | 'secret'>
     case 'order': return i18nT('adventStatic:next.kind.order')
     case 'memory': return i18nT('adventStatic:next.kind.memory')
     case 'oddone': return i18nT('adventStatic:next.kind.oddone')
+    case 'yearcard': return i18nT('adventStatic:next.kind.yearcard')
+    case 'yearshare': return i18nT('adventStatic:next.kind.yearshare')
+    case 'scratch': return i18nT('adventStatic:next.kind.scratch')
     default: break
   }
   if (door.task.type === 'riddle') return i18nT('adventStatic:next.kind.riddle')

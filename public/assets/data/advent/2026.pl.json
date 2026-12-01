@@ -1140,12 +1140,45 @@
     },
     "22": {
       "gift": {
-        "title": "Opowieść roku",
-        "text": "Który wyjazd 2026 roku najbardziej zapadł Ci w pamięć? Do notatki wystarczy jedno zdjęcie i trzy zdania: gdzie to było, co zachwyciło i dlaczego chce się tam wrócić. Zimowe ujęcie — tym lepiej."
+        "title": "Kartka roku",
+        "text": "Jaki był twój 2026 rok w drodze? Odpowiedz na trzy pytania — z odpowiedzi powstanie kartka, którą możesz wysłać znajomym. A jeśli zechcesz opowiedzieć więcej, czeka notatka „Moja podróż 2026”: jedno zdjęcie i trzy zdania."
       },
       "task": {
-        "text": "Napisz notatkę „Moja podróż 2026”: jedno zdjęcie i trzy zdania.",
-        "ctaLabel": "Napisz notatkę"
+        "text": "Złóż kartkę swojego roku z trzech odpowiedzi.",
+        "ctaLabel": "Napisz notatkę",
+        "game": {
+          "title": "Mój 2026 rok w drodze",
+          "linkLabel": "Napisz notatkę o wyjeździe",
+          "prompts": [
+            {
+              "prompt": "Najlepszy czas na wyjazdy był",
+              "options": [
+                "Zimą",
+                "Wiosną",
+                "Latem",
+                "Jesienią"
+              ]
+            },
+            {
+              "prompt": "Najbardziej zapadły w pamięć",
+              "options": [
+                "Góry",
+                "Jeziora i rzeki",
+                "Stare miasta",
+                "Zamki i dwory"
+              ]
+            },
+            {
+              "prompt": "W drogę najczęściej",
+              "options": [
+                "Samochodem",
+                "Pociągiem",
+                "Rowerem",
+                "Pieszo"
+              ]
+            }
+          ]
+        }
       },
       "reward": {
         "label": "Kandydat do rzadkiej nagrody"
@@ -1168,7 +1201,7 @@
         "linkLabel": "Otwórz profil"
       },
       "task": {
-        "text": "Otwórz ostatnie główne drzwiczki. Seria 24 dni „dzień w dzień” daje legendarną odznakę."
+        "text": "Udostępnij swoje podsumowanie roku albo pobierz kartę. Seria 24 dni „dzień w dzień” daje legendarną odznakę."
       },
       "reward": {
         "label": "Złoto „Śnieżny Wędrowiec”"
@@ -1237,10 +1270,10 @@
     "27": {
       "gift": {
         "title": "Świąteczna wróżba",
-        "text": "Wesołych Świąt! Na Warmii dwanaście dni po Bożym Narodzeniu uważano za wróżebne: po pogodzie każdego z nich wróżono, jaki będzie odpowiadający mu miesiąc nowego roku. A w okolicach Brześcia na Szczodruchę dziewczyny wynosiły na ulicę naleśnik i nasłuchiwały, z której strony zaszczeka pies — stamtąd przyjdzie swat.\n\nNasza wróżba jest łagodniejsza i o drogach: wylosuj kartę, a nazwie Twój miesiąc 2027 roku. Dziękujemy, że byliście z nami przez cały grudzień."
+        "text": "Wesołych Świąt! Na Warmii dwanaście dni po Bożym Narodzeniu uważano za wróżebne: po pogodzie każdego z nich wróżono, jaki będzie odpowiadający mu miesiąc nowego roku. A w okolicach Brześcia na Szczodruchę dziewczyny wynosiły na ulicę naleśnik i nasłuchiwały, z której strony zaszczeka pies — stamtąd przyjdzie swat.\n\nNasza wróżba jest milsza i o podróżach: zetrzyj szron z karty, a poda twój miesiąc 2027 roku. Dziękujemy, że byliście z nami przez cały grudzień."
       },
       "task": {
-        "text": "Wylosuj kartę — nazwie Twój podróżny miesiąc 2027 roku.",
+        "text": "Zetrzyj szron — pod nim twój podróżniczy miesiąc 2027 roku.",
         "game": {
           "items": [
             "Twój miesiąc — styczeń. Pierwszy wyjazd roku odbędzie się po świeżym śniegu, a to skrzypienie pod nogami będziesz wspominać do wiosny.",

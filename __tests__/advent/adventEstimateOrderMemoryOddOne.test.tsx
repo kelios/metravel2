@@ -145,6 +145,9 @@ describe('компоненты игр #3553', () => {
     // координату даёт offsetX DOM-события от самой шкалы.
     await fireEvent.press(track, { nativeEvent: { locationX: undefined, offsetX: 20, clientX: 999 }, currentTarget: null })
     expect(value()).toBe('10 м')
+    // Enter на шкале в RN-web: сырой KeyboardEvent без nativeEvent — без исключения и без сдвига.
+    await fireEvent(track, 'press', { key: 'Enter' })
+    expect(value()).toBe('10 м')
   })
 
   it('по порядку: промах мягкий, верный порядок — зачёт', async () => {

@@ -83,7 +83,8 @@ it.each(['ru', 'be', 'uk', 'pl', 'en'])('preserves every character of the longes
   )
   const campaign = applyAdventOverlay(getAdventCampaign(), overlay)
   const fortunes = campaign.doors.flatMap((door) => [door.task, ...(door.variants ?? []).map(({ task }) => task)])
-    .flatMap((task) => task.game?.kind === 'fortune' ? task.game.items : [])
+    // С #3554 колода месяцев дверцы 27 — игра `scratch`, её карточка уходит тем же видом `fortune`.
+    .flatMap((task) => task.game?.kind === 'fortune' || task.game?.kind === 'scratch' ? task.game.items : [])
   const fortune = fortunes.reduce((longest, candidate) => candidate.length > longest.length ? candidate : longest, '')
   expect(fortune.length).toBeGreaterThan(100)
   const resources = require(`@/i18n/locales/${locale}/static/advent_static`).adventStaticResources

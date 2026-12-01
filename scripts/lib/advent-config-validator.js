@@ -38,7 +38,7 @@ function defaultRouteExists(rootDir) {
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0
 
 const REGIONS = new Set(['by', 'pl'])
-const GAME_KINDS = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat', 'estimate', 'order', 'memory', 'oddone'])
+const GAME_KINDS = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat', 'estimate', 'order', 'memory', 'oddone', 'yearcard', 'yearshare', 'scratch'])
 const BRACKET_SIZES = new Set([4, 8])
 
 /** Звания теста и «Или — или»: есть итог у любого, пороги в пределах `max`, ссылки — маршруты приложения. */
@@ -220,6 +220,25 @@ function validateGame(game, label, routeExists, errors) {
       if (!round || !Number.isInteger(round.odd) || round.odd < 0 || round.odd >= items.length) errors.push(`${rLabel}: odd — индекс лишнего`)
       if (!round || !isNonEmptyString(round.hint)) errors.push(`${rLabel}: hint пуст`)
     })
+  }
+  if (game.kind === 'yearcard') {
+    const prompts = list(game.prompts)
+    if (!isNonEmptyString(game.title)) errors.push(`${label}: yearcard.title пуст`)
+    if (prompts.length < 2 || prompts.length > 5) errors.push(`${label}: yearcard.prompts — от 2 до 5 вопросов`)
+    prompts.forEach((prompt, index) => {
+      const pLabel = `${label} prompts[${index}]`
+      const options = prompt ? list(prompt.options) : []
+      if (!prompt || !isNonEmptyString(prompt.prompt)) errors.push(`${pLabel}: prompt пуст`)
+      if (options.length < 2 || options.length > 5 || !options.every(isNonEmptyString)) errors.push(`${pLabel}: options — от 2 до 5 непустых`)
+      if (new Set(options.map((option) => String(option).trim().toLowerCase())).size !== options.length) errors.push(`${pLabel}: options повторяются`)
+    })
+    if (game.link !== undefined && (!isNonEmptyString(game.link) || !game.link.startsWith('/') || !routeExists(game.link))) errors.push(`${label}: yearcard.link не ведёт на маршрут приложения`)
+    if ((game.link === undefined) !== (game.linkLabel === undefined)) errors.push(`${label}: yearcard.link и linkLabel задаются вместе`)
+  }
+  if (game.kind === 'scratch') {
+    const items = list(game.items)
+    if (items.length < 10 || !items.every(isNonEmptyString)) errors.push(`${label}: scratch.items — минимум десять непустых карточек`)
+    if (new Set(items.map((item) => String(item).trim())).size !== items.length) errors.push(`${label}: scratch.items повторяются`)
   }
   if (game.kind === 'bracket') {
     const entries = list(game.entries)
@@ -455,6 +474,22 @@ function validateOverlayContent(gift, task, patchGift, patchTask, label, errors)
         if (tier.linkLabel !== undefined) expectText(translated.linkLabel, `task.game.tiers[${index}].linkLabel`)
       })
     }
+  }
+  if (game.kind === 'yearcard') {
+    expectText(patchGame && patchGame.title, 'task.game.title')
+    if (game.linkLabel !== undefined) expectText(patchGame && patchGame.linkLabel, 'task.game.linkLabel')
+    if (sameLength(game.prompts, patchGame && patchGame.prompts, 'prompts')) {
+      game.prompts.forEach((prompt, index) => {
+        const translated = patchGame.prompts[index] || {}
+        expectText(translated.prompt, `task.game.prompts[${index}].prompt`)
+        const options = Array.isArray(translated.options) ? translated.options : []
+        if (options.length !== prompt.options.length) errors.push(`${label}.task.game.prompts[${index}].options: ожидалось ${prompt.options.length} элементов в том же порядке`)
+        else options.forEach((option, oIndex) => expectText(option, `task.game.prompts[${index}].options[${oIndex}]`))
+      })
+    }
+  }
+  if (game.kind === 'scratch' && sameLength(game.items, patchGame && patchGame.items, 'items')) {
+    patchGame.items.forEach((item, index) => expectText(item, `task.game.items[${index}]`))
   }
   if (game.kind === 'estimate' && sameLength(game.questions, patchGame && patchGame.questions, 'questions')) {
     game.questions.forEach((q, index) => {

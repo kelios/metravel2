@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react'
+import { memo, useCallback, useEffect, useMemo } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
@@ -17,7 +17,15 @@ import AdventShareActions from './AdventShareActions'
 import AdventWindowCrop from './AdventWindowCrop'
 import { useAdventCardShare } from './useAdventCardShare'
 
-type Props = { year: number; preview?: boolean }
+type Props = {
+  year: number
+  preview?: boolean
+  /**
+   * Задание дверцы 24 выполнено (#3554): карточкой поделились или её скачали (`shared`). Пустой
+   * или недоступный год вызывает колбэк сразу (`empty`) — делиться нечем, зачёт не должен зависнуть.
+   */
+  onDone?: (reason: 'shared' | 'empty') => void
+}
 
 const MAX_COUNTRY_CHIPS = 8
 const PLAN_ROUTE = '/trips'
@@ -59,7 +67,7 @@ export const buildYearInReviewStats = (data: YearInReview): StatTile[] => {
  * запланировать следующий; сервер недоступен (в т.ч. бэкенд #2865 ещё не
  * выкачен) — открытка без итогов и честное сообщение.
  */
-function AdventYearInReviewCard({ year, preview }: Props) {
+function AdventYearInReviewCard({ year, preview, onDone }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const router = useRouter()
@@ -80,6 +88,7 @@ function AdventYearInReviewCard({ year, preview }: Props) {
     [title, data, stats],
   )
 
+  const handleShared = useCallback(() => onDone?.('shared'), [onDone])
   const { status, share, download, canDownload } = useAdventCardShare({
     kind: 'year',
     preview,
@@ -88,7 +97,13 @@ function AdventYearInReviewCard({ year, preview }: Props) {
     buildSpec,
     shareTitle: title,
     shareText,
+    onSuccess: handleShared,
   })
+
+  const nothingToShare = !query.isLoading && (!data || isYearInReviewEmpty(data))
+  useEffect(() => {
+    if (nothingToShare) onDone?.('empty')
+  }, [nothingToShare, onDone])
 
   if (query.isLoading) {
     return (

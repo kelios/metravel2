@@ -1140,12 +1140,45 @@
     },
     "22": {
       "gift": {
-        "title": "Story of the year",
-        "text": "Which trip of 2026 do you remember most? A note needs just one photo and three sentences: where you went, what you saw and why you want to go back. A winter shot — all the better."
+        "title": "Postcard of the year",
+        "text": "What was your 2026 on the road like? Answer three questions — your answers will make a postcard you can send to friends. And if you want to tell more, the note “My trip of 2026” is waiting: one photo and three sentences."
       },
       "task": {
-        "text": "Write a note \"My trip of 2026\": one photo and three sentences.",
-        "ctaLabel": "Write a note"
+        "text": "Put together a postcard of your year from three answers.",
+        "ctaLabel": "Write a note",
+        "game": {
+          "title": "My 2026 on the road",
+          "linkLabel": "Write a note about a trip",
+          "prompts": [
+            {
+              "prompt": "The best time for trips was",
+              "options": [
+                "In winter",
+                "In spring",
+                "In summer",
+                "In autumn"
+              ]
+            },
+            {
+              "prompt": "What I remember most",
+              "options": [
+                "Mountains",
+                "Lakes and rivers",
+                "Old towns",
+                "Castles and manors"
+              ]
+            },
+            {
+              "prompt": "Most often I travelled",
+              "options": [
+                "By car",
+                "By train",
+                "By bike",
+                "On foot"
+              ]
+            }
+          ]
+        }
       },
       "reward": {
         "label": "Rare award candidate"
@@ -1168,7 +1201,7 @@
         "linkLabel": "Open profile"
       },
       "task": {
-        "text": "Open the last main door. A 24-day streak of opening every door on its day earns a legendary badge."
+        "text": "Share your year in review or download the card. A 24-day “day by day” streak earns the legendary badge."
       },
       "reward": {
         "label": "Gold \"Snow Wanderer\""
@@ -1237,10 +1270,10 @@
     "27": {
       "gift": {
         "title": "Christmastide fortune-telling",
-        "text": "Merry Christmas! In Warmia the twelve days after Christmas were considered prophetic: the weather of each one was used to predict what the matching month of the new year would be like. And in the Brest region on Shchodrukha girls carried a pancake out into the street and listened for which side a dog would bark from — that is where a matchmaker would come from.\n\nOur fortune-telling is kinder and about roads: draw a card and it will name your month of 2027. Thank you for being with us all December."
+        "text": "Merry Christmas! In Warmia the twelve days after Christmas were considered prophetic: the weather of each one was used to predict what the matching month of the new year would be like. And in the Brest region on Shchodrukha girls carried a pancake out into the street and listened for which side a dog would bark from — that is where a matchmaker would come from.\n\nOur fortune-telling is kinder and about the road: scratch the frost off the card and it will name your month of 2027. Thank you for being with us all December."
       },
       "task": {
-        "text": "Draw a card — it will name your travel month of 2027.",
+        "text": "Scratch off the frost — your travel month of 2027 is underneath.",
         "game": {
           "items": [
             "Your month is January. The first trip of the year will take place on fresh snow, and you will remember that crunch underfoot until spring.",

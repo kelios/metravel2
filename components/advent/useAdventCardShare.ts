@@ -44,10 +44,14 @@ export function useAdventCardShare(params: {
   buildSpec: () => AdventCardSpec
   shareTitle: string
   shareText: string
+  /** Карточка ушла: отправлена, ссылка скопирована или картинка скачана (#3554, зачёт дверцы 24). */
+  onSuccess?: () => void
 }) {
   const { preview, kind, artwork, year, filename, buildSpec, shareTitle, shareText } = params
   const [status, setStatus] = useState<AdventCardShareStatus>('idle')
   const busyRef = useRef(false)
+  const onSuccessRef = useRef(params.onSuccess)
+  onSuccessRef.current = params.onSuccess
   const kitRef = useRef<AdventShareKit | null>(null)
   const canDownload = Platform.OS === 'web'
 
@@ -95,6 +99,7 @@ export function useAdventCardShare(params: {
         const image = canDownload && readyArt ? kit.renderAdventCardPng(buildSpec(), readyArt ?? undefined) : null
         const result = await kit.shareAdventCard({ title: shareTitle, text: shareText, year, kind, image, filename })
         if (!preview) sendAnalyticsEvent('Advent_Share', { kind, result, withImage: !!image })
+        if (result === 'shared' || result === 'copied') onSuccessRef.current?.()
         if (result === 'copied') return 'copied'
         if (result === 'failed') return 'failed'
         return 'idle'
@@ -111,6 +116,7 @@ export function useAdventCardShare(params: {
         const image = kit.renderAdventCardPng(buildSpec(), art)
         const ok = !!image && kit.downloadAdventCard(image, filename)
         if (!preview) sendAnalyticsEvent('Advent_Download', { kind, ok })
+        if (ok) onSuccessRef.current?.()
         return ok ? 'idle' : 'failed'
       }),
     [run, buildSpec, filename, kind, preview, readyArt, artName],

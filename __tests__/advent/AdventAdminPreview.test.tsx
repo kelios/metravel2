@@ -74,9 +74,9 @@ describe('Advent admin preview', () => {
       expect(view.getByTestId(`advent-door-${day}`).props.accessibilityState.disabled).toBe(false)
     }
 
-    // Дверца-подарок без задания с v3 — итоги года (24).
+    // Итоги года (24) с #3554 — игра «поделись карточкой».
     await fireEvent.press(view.getByTestId('advent-door-24'))
-    expect(view.getByTestId('advent-open-note')).toBeTruthy()
+    expect(view.getByTestId('advent-yearshare')).toBeTruthy()
     await fireEvent(view.getByTestId('preview-test-sheet'), 'touchEnd')
 
     await fireEvent.press(view.getByTestId('advent-door-27'))

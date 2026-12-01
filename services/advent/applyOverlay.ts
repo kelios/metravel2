@@ -161,6 +161,29 @@ const applyGame = (game: AdventGame, patch: AdventGameOverlay | undefined): Adve
         ...game,
         pairs: game.pairs.map((pair, index) => ({ ...pair, label: text(patch.entries?.[index]?.label, pair.label) })),
       }
+    case 'yearcard':
+      return {
+        ...game,
+        title: text(patch.title, game.title),
+        linkLabel: optionalText(patch.linkLabel, game.linkLabel),
+        prompts: game.prompts.map((prompt, index) => {
+          const translated = patch.prompts?.[index]
+          // Варианты — целиком или никак, как у фото-загадки.
+          const options =
+            translated?.options && translated.options.length === prompt.options.length && translated.options.every((option) => text(option, '') !== '')
+              ? translated.options
+              : prompt.options
+          return { prompt: text(translated?.prompt, prompt.prompt), options }
+        }),
+      }
+    case 'scratch':
+      return {
+        ...game,
+        items: game.items.map((item, index) => {
+          const translated = patch.items?.[index]
+          return text(typeof translated === 'string' ? translated : undefined, item)
+        }),
+      }
     case 'oddone':
       return {
         ...game,

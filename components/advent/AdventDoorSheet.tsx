@@ -128,13 +128,17 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
   const game = door ? adventTaskGame(door.task) : null
   const solvedHere = taskKey !== null && solvedKey === taskKey
   const done = door?.state === 'done'
+  // «Итоги года» (#3554) живут в игре дверцы 24, но засчитанная раньше дверца игру не рисует —
+  // тогда карточку итогов показывает лист, как до #3554: подарок остаётся на месте.
+  const yearshareInGame = game?.kind === 'yearshare' && !(done && !!door?.doneAt && !solvedHere)
 
   // Гость играет до входа (#3519): игры (кроме вишлиста — он пишет в списки аккаунта),
   // загадки и карта. Решение ложится в гостевой прогресс этого устройства, и при входе
   // `adoptGuest` вливает его в аккаунт — синхронизация отправит зачёт как обычно.
   // Действия на сайте и отметки «Готово» без аккаунта бессмысленны — там сразу вход.
   // Задание с серверным зачётом (#2940) сервер принимает только по действию, не по отметке.
-  const guestPlayable = !!door && !door.task.serverCredited && ((!!game && game.kind !== 'wishlist') ||
+  // Вишлист пишет в списки аккаунта, «Итоги года» (#3554) есть только у аккаунта — гостю сразу вход.
+  const guestPlayable = !!door && !door.task.serverCredited && ((!!game && game.kind !== 'wishlist' && game.kind !== 'yearshare') ||
     (door.task.type === 'riddle' && !!door.task.riddle) || (door.task.type === 'geo' && !!door.task.geo))
 
   // Гостю зачёта нет (#3519): ни «+XP», ни «засчитана» — только «ждёт входа» ниже.
@@ -299,7 +303,8 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
           </View>
 
           {/* Финал основной серии — личные «Итоги года» (#2868); нужен аккаунт. */}
-          {door.day === ADVENT_MAIN_DOORS && !door.bonus && isAuthenticated ? (
+          {/* С #3554 итоги — сама игра дверцы 24 (`yearshare`): пока игра на экране, второй раз карточку не рисуем. */}
+          {door.day === ADVENT_MAIN_DOORS && !door.bonus && isAuthenticated && !yearshareInGame ? (
             <Suspense fallback={null}>
               <AdventYearInReviewCard year={campaignYear} preview={preview} />
             </Suspense>

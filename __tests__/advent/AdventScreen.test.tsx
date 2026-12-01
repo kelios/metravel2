@@ -319,15 +319,27 @@ describe('AdventScreen (#2861)', () => {
     expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['7']).toBe('2026-12-07')
   })
 
-  it('completes an open-type door by opening it for a signed-in user', async () => {
-    // С v3 «открытие = задание» осталось у дверцы 24 (итоги года).
+  // #3554: дверца 24 — игра «Итоги года»; открытием она больше не засчитывается. Недоступный
+  // в тесте агрегат итогов означает «делиться нечем» — дверца засчитывается сразу.
+  it('door 24: the year-in-review card is the task — an unavailable year counts the door', async () => {
     const screen = await renderAt(new Date(2026, 11, 24, 12))
     await fireEvent.press(screen.getByTestId('advent-door-24'))
-    expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['24']).toBe('2026-12-24')
-    // P2-3 (#3482): у дверцы-подарка нет блока задания и строки «задание засчитано».
-    expect(screen.getByTestId('advent-open-note')).toBeTruthy()
-    expect(screen.queryByTestId('advent-task-section')).toBeNull()
-    expect(screen.getByTestId('advent-reward-state').props.children).toBe('Получено')
+    expect(screen.getByTestId('advent-yearshare')).toBeTruthy()
+    expect(await screen.findByTestId('advent-yir-unavailable')).toBeTruthy()
+    await waitFor(() => expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['24']).toBe('2026-12-24'))
+    // Делиться было нечем — без «Итоги отправлены».
+    expect(screen.getByTestId('advent-yearshare-celebration')).toBeTruthy()
+    expect(screen.queryByText(/Итоги отправлены/)).toBeNull()
+  })
+
+  // Засчитанная раньше дверца 24 игру не рисует — карточку итогов держит лист, подарок не пропадает.
+  it('door 24 credited earlier still shows the year-in-review card', async () => {
+    useAdventProgressStore.setState({ byOwner: { u7: { opened: { '24': '2026-12-24' }, tasksDone: { '24': '2026-12-24' } } } })
+    const screen = await renderAt(new Date(2026, 11, 26, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-24'))
+    expect(screen.queryByTestId('advent-yearshare')).toBeNull()
+    expect(screen.getByTestId('advent-task-done')).toBeTruthy()
+    expect(await screen.findByTestId('advent-yir-unavailable')).toBeTruthy()
   })
 
   it('lets a guest open the gift but routes site-action tasks to login with a return path', async () => {

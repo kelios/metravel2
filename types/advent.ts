@@ -60,7 +60,7 @@ export interface AdventGeoTarget {
  * старый клиент её не видит и ведёт задание по `type` (обычно `open`), поэтому
  * игра не ломает выпущенные сборки приложения.
  */
-export type AdventGameKind = 'selfcheck' | 'match' | 'pick' | 'wishlist' | 'fortune' | 'reveal' | 'bracket' | 'story' | 'truefalse' | 'thisorthat' | 'estimate' | 'order' | 'memory' | 'oddone'
+export type AdventGameKind = 'selfcheck' | 'match' | 'pick' | 'wishlist' | 'fortune' | 'reveal' | 'bracket' | 'story' | 'truefalse' | 'thisorthat' | 'estimate' | 'order' | 'memory' | 'oddone' | 'yearcard' | 'yearshare' | 'scratch'
 
 /** Звание теста-самопроверки: выдаётся при числе отметок не меньше `min`. */
 export interface AdventSelfcheckTier {
@@ -280,6 +280,38 @@ export interface AdventOddOneGame {
   rounds: AdventOddOneRound[]
 }
 
+export interface AdventYearCardPrompt {
+  prompt: string
+  options: string[]
+}
+
+/**
+ * «Открытка года» (#3554): несколько вопросов о годе с готовыми ответами (без свободного
+ * текста — открытка уходит в шеринг без модерации). Итог — открытка из ответов.
+ * Засчитывается, когда отвечены все вопросы; ссылка зовёт написать заметку.
+ */
+export interface AdventYearCardGame {
+  kind: 'yearcard'
+  title: string
+  prompts: AdventYearCardPrompt[]
+  link?: string
+  linkLabel?: string
+}
+
+/**
+ * «Итоги года» (#3554): карточка итогов аккаунта; засчитывается, когда ею поделились
+ * или скачали. Пустой или недоступный год засчитывается сразу — делиться нечем.
+ */
+export interface AdventYearShareGame {
+  kind: 'yearshare'
+}
+
+/** «Сотри иней» (#3554): колода как у гадания; карточка открывается, когда стёрто 60 % инея. */
+export interface AdventScratchGame {
+  kind: 'scratch'
+  items: string[]
+}
+
 export type AdventGame =
   | AdventSelfcheckGame
   | AdventMatchGame
@@ -295,6 +327,9 @@ export type AdventGame =
   | AdventOrderGame
   | AdventMemoryGame
   | AdventOddOneGame
+  | AdventYearCardGame
+  | AdventYearShareGame
+  | AdventScratchGame
 
 export interface AdventTask {
   type: AdventTaskType
@@ -398,6 +433,10 @@ export interface AdventGameOverlay {
   statements?: Array<{ statement?: string; explain?: string }>
   /** thisorthat и oddone: раунды по индексу. */
   rounds?: Array<{ left?: string; right?: string; items?: string[]; hint?: string }>
+  /** yearcard: заголовок открытки, подпись ссылки и вопросы с вариантами по индексу. */
+  title?: string
+  linkLabel?: string
+  prompts?: Array<{ prompt?: string; options?: string[] }>
   /** estimate: вопросы по индексу. */
   questions?: Array<{ question?: string; unit?: string; fact?: string }>
 }

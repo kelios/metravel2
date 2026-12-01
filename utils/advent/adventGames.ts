@@ -51,7 +51,7 @@ export function adventMatchOrder(count: number): number[] {
 }
 
 /** Виды игр, которые умеет рисовать этот клиент (#3487). */
-export const ADVENT_SUPPORTED_GAMES: ReadonlySet<AdventGame['kind']> = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat', 'estimate', 'order', 'memory', 'oddone'])
+export const ADVENT_SUPPORTED_GAMES: ReadonlySet<AdventGame['kind']> = new Set(['selfcheck', 'match', 'pick', 'wishlist', 'fortune', 'reveal', 'bracket', 'story', 'truefalse', 'thisorthat', 'estimate', 'order', 'memory', 'oddone', 'yearcard', 'yearshare', 'scratch'])
 
 /** Размеры «Битвы» (#3551): только полные сетки, без пропусков в первом круге. */
 export const ADVENT_BRACKET_SIZES: ReadonlySet<number> = new Set([4, 8])
@@ -99,6 +99,12 @@ const isRenderableGame = (game: AdventGame): boolean => {
       return Array.isArray(game.items) && game.items.length >= 2
     case 'memory':
       return Array.isArray(game.pairs) && game.pairs.length >= 2
+    case 'yearcard':
+      return typeof game.title === 'string' && nonEmptyArray(game.prompts) && game.prompts.every((prompt) => Array.isArray(prompt.options) && prompt.options.length >= 2)
+    case 'yearshare':
+      return true
+    case 'scratch':
+      return nonEmptyArray(game.items)
     case 'oddone':
       return nonEmptyArray(game.rounds) && game.rounds.every((round) => Array.isArray(round.items) && Number.isInteger(round.odd) && round.odd >= 0 && round.odd < round.items.length)
     default:
@@ -236,4 +242,25 @@ export function adventOrderShuffle(labels: readonly string[]): number[] {
     order[swap] = current
   }
   return order.every((value, index) => value === index) ? order.map((_, index) => (index + 1) % order.length) : order
+}
+
+/** Сетка инея «Сотри иней» (#3554): колонки × ряды; стёртая доля открывает карточку. */
+export const ADVENT_SCRATCH_COLUMNS = 8
+export const ADVENT_SCRATCH_ROWS = 5
+export const ADVENT_SCRATCH_REVEAL_SHARE = 0.6
+
+/** Ячейки под точкой (x, y) в рамке ширины × высоты — с соседями, как след пальца. */
+export function adventScratchCells(x: number, y: number, width: number, height: number): number[] {
+  if (!(width > 0) || !(height > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return []
+  const column = Math.floor((x / width) * ADVENT_SCRATCH_COLUMNS)
+  const row = Math.floor((y / height) * ADVENT_SCRATCH_ROWS)
+  const cells: number[] = []
+  for (let dr = -1; dr <= 1; dr += 1) {
+    for (let dc = -1; dc <= 1; dc += 1) {
+      const r = row + dr
+      const c = column + dc
+      if (r >= 0 && r < ADVENT_SCRATCH_ROWS && c >= 0 && c < ADVENT_SCRATCH_COLUMNS && Math.abs(dr) + Math.abs(dc) <= 1) cells.push(r * ADVENT_SCRATCH_COLUMNS + c)
+    }
+  }
+  return cells
 }
