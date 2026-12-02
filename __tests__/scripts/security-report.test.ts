@@ -11,8 +11,8 @@ const SCRIPT = path.join(process.cwd(), 'scripts', 'security-report.py')
 const NOW = '2026-10-25T07:00:00+00:00'
 const OWN_IP = '31.182.202.31'
 
-const access = (time: string, ip: string, request: string, status: number, ua: string) =>
-  JSON.stringify({ time, remote_addr: ip, request, status, user_agent: ua, upstream_response_time: '0.010' })
+const access = (time: string, ip: string, request: string, status: number, ua: string, referer = '') =>
+  JSON.stringify({ time, remote_addr: ip, request, status, user_agent: ua, referer, upstream_response_time: '0.010' })
 
 function writeFixtures(dir: string) {
   const ng: string[] = []
@@ -136,6 +136,8 @@ describe('scripts/security-report.py', () => {
     // адреса посетителей в письмо не попадают: общий топ — сетями
     expect(out).toContain('Топ сетей по запросам (/24, /48): 114.119.130.0/24 ×71, 110.249.201.0/24 ×60, 185.148.240.0/24 ×12, 45.148.10.0/24 ×4, 203.0.113.0/24 ×3')
     expect(out).not.toContain('203.0.113.5')
+    expect(out).toContain('Адреса с сегментом null/undefined: краулеры Meta 0 (собирают сами, QUEST-CRAWLER-NULL-001); другие клиенты со страниц сайта 0, без referer сайта 0')
+    expect(out).not.toContain('пути со страниц сайта')
     expect(out).not.toContain('110.249.201.1 ')
     // Роботы: Bytespider закрыт в robots.txt и получает контент → ⚠; PetalBot закрыт и режется 403 → без ⚠
     expect(out).toMatch(/bytespider\s+60 \[закрыт в robots\.txt, отдано 60\]/)
@@ -157,19 +159,73 @@ describe('scripts/security-report.py', () => {
     const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'))
     expect(state.metrics).toEqual({
       ssh_failed: 3, ssh_unique_ips: 2, bans_sshd: 2, scanner_requests: 3, scanner_ips: 1,
-      http_5xx: 1, bot_requests: 136, external: 151,
+      http_5xx: 1, bot_requests: 136, external: 151, null_segment_meta: 0, null_segment_site: 0,
+    })
+  })
+
+  // #3500, QUEST-CRAWLER-NULL-001: адрес с последним сегментом null/undefined краулеры Meta собирают
+  // сами; тот же адрес от другого клиента со страницы сайта — пустое значение в нашей ссылке.
+  describe('адреса с сегментом null/undefined', () => {
+    const META_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/145.0.0.0 Safari/537.36 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))'
+    const BROWSER_UA = 'Mozilla/5.0 Chrome/120'
+    const QUEST = 'https://metravel.by/en/quests/10/warsaw-white-lady'
+    let nullDir: string
+    const withRows = (rows: string[]) => {
+      writeFixtures(nullDir)
+      fs.appendFileSync(path.join(nullDir, 'nginx.log'), `${rows.join('\n')}\n`)
+      return runReport(nullDir)
+    }
+    beforeEach(() => { nullDir = makeTempDir('security-report-null-') })
+    afterEach(() => removeDir(nullDir))
+
+    it('запросы краулеров Meta считаются отдельной строкой и тревогой не становятся', () => {
+      const result = withRows([
+        access('2026-10-24T10:00:00+00:00', '2a03:2880:f800::1', 'GET /en/quests/10/warsaw-white-lady HTTP/2.0', 200, META_UA),
+        access('2026-10-24T10:00:09+00:00', '2a03:2880:f800::2', 'GET /en/quests/10/null HTTP/2.0', 404, META_UA, QUEST),
+        access('2026-10-24T10:05:09+00:00', '2a03:2880:f800::3', 'GET /travels/null?utm=1 HTTP/2.0', 404, META_UA, 'https://metravel.by/travels/nesvizh'),
+        access('2026-10-24T10:06:00+00:00', '57.141.0.9', 'GET /null/ HTTP/1.1', 403, 'meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)'),
+        // сегмент только похож: nullable и null в середине пути адресом-пустышкой не являются
+        access('2026-10-24T10:07:00+00:00', '203.0.113.9', 'GET /travels/nullable HTTP/2.0', 404, BROWSER_UA, QUEST),
+        access('2026-10-24T10:07:01+00:00', '203.0.113.9', 'GET /quests/null/minsk HTTP/2.0', 404, BROWSER_UA, QUEST),
+      ])
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('Адреса с сегментом null/undefined: краулеры Meta 3 (собирают сами, QUEST-CRAWLER-NULL-001); другие клиенты со страниц сайта 0, без referer сайта 0')
+      expect(result.stdout).toContain('Security report metravel.by 25.10.2026: 4 ⚠')
+      expect(result.stdout).not.toContain('пустое значение попало в ссылку')
+      // Meta-WebIndexer виден в разделе роботов: страница и два адреса-пустышки
+      expect(result.stdout).toMatch(/meta-webindexer\s+3\s/)
+    })
+
+    it('запрос обычного клиента со страницы сайта — ⚠ с путём; без referer сайта — только счётчик', () => {
+      const result = withRows([
+        access('2026-10-24T11:00:00+00:00', '203.0.113.9', 'GET /en/quests/10/null HTTP/2.0', 404, BROWSER_UA, QUEST),
+        access('2026-10-24T11:00:01+00:00', '203.0.113.9', 'GET /travels/undefined HTTP/2.0', 404, BROWSER_UA, 'https://www.metravel.by/travels/nesvizh'),
+        access('2026-10-24T11:00:02+00:00', '198.51.100.4', 'GET /null HTTP/1.1', 404, BROWSER_UA),
+        access('2026-10-24T11:00:03+00:00', '198.51.100.4', 'GET /quests/3/null HTTP/1.1', 404, BROWSER_UA, 'https://example.org/metravel.by'),
+        access('2026-10-24T11:00:04+00:00', '198.51.100.4', 'GET /quests/4/null HTTP/1.1', 404, BROWSER_UA, 'http://[broken'),
+        // свой адрес (пробы приёмки) в счёт не идёт
+        access('2026-10-24T11:00:05+00:00', OWN_IP, 'GET /en/quests/10/null HTTP/2.0', 404, BROWSER_UA, QUEST),
+      ])
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('Адреса с сегментом null/undefined: краулеры Meta 0 (собирают сами, QUEST-CRAWLER-NULL-001); другие клиенты со страниц сайта 2, без referer сайта 3')
+      expect(result.stdout).toContain('  пути со страниц сайта: /en/quests/N/null ×1, /travels/undefined ×1')
+      expect(result.stdout).toContain('⚠ адреса с null/undefined со страниц сайта: 2 запросов не от краулеров Meta — пустое значение попало в ссылку (QUEST-CRAWLER-NULL-001)')
+      expect(result.stdout).toContain('Security report metravel.by 25.10.2026: 5 ⚠')
+      const state = JSON.parse(fs.readFileSync(path.join(nullDir, 'state.json'), 'utf8'))
+      expect(state.metrics).toMatchObject({ null_segment_meta: 0, null_segment_site: 2 })
     })
   })
 
   it('во второй прогон печатает дельты к сохранённому состоянию', () => {
     const state = path.join(dir, 'state.json')
-    fs.writeFileSync(state, JSON.stringify({ metrics: { ssh_failed: 10, bans_sshd: 2, scanner_requests: 1, http_5xx: 0, bot_requests: 100 } }))
+    fs.writeFileSync(state, JSON.stringify({ metrics: { ssh_failed: 10, bans_sshd: 2, scanner_requests: 1, http_5xx: 0, bot_requests: 100, null_segment_meta: 62 } }))
     const result = runReport(dir)
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('Неудачных попыток входа: 3 с 2 адресов (-7 ко вчера)')
     expect(result.stdout).toContain('sshd-slow 1, recidive 0 (+0 ко вчера)')
     expect(result.stdout).toContain('3 запросов с 1 адресов (+2 ко вчера)')
     expect(result.stdout).toContain('Всего запросов роботов: 136 (+36 ко вчера)')
+    expect(result.stdout).toContain('краулеры Meta 0 (-62 ко вчера) (собирают сами')
   })
 
   it('пустые логи — отчёт OK с пометкой о неполном сборе', () => {

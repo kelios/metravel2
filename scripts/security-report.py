@@ -29,6 +29,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
 from email.header import Header
@@ -48,12 +49,18 @@ SCANNER_RE = re.compile(
 )
 # Порядок важен: первый совпавший токен определяет робота.
 BOT_TOKENS = [
-    'meta-externalagent', 'facebookexternalhit', 'googlebot', 'bingbot', 'yandex', 'duckduckbot',
+    'meta-externalagent', 'meta-webindexer', 'facebookexternalhit', 'googlebot', 'bingbot', 'yandex', 'duckduckbot',
     'applebot', 'baiduspider', 'claudebot', 'gptbot', 'chatgpt-user', 'oai-searchbot',
     'perplexitybot', 'bytespider', 'petalbot', 'amazonbot', 'dotbot', 'ahrefsbot', 'semrushbot',
     'mj12bot', 'qlyzebot', 'telegrambot', 'twitterbot', 'linkedinbot', 'censys', 'zgrab',
     'python-requests', 'go-http-client', 'curl/', 'nmap', 'masscan', 'sqlmap', 'nikto',
 ]
+# QUEST-CRAWLER-NULL-001 (#3500): последний сегмент пути `null`/`undefined` — пустое значение, ставшее
+# адресом. Краулеры Meta собирают такой адрес сами, разбирая страницу после рендера: в логе он идёт от их
+# user_agent в ту же секунду, что и загрузка og:image. Тот же адрес от другого клиента со страницы сайта
+# (referer) означает, что пустое значение попало в опубликованную ссылку.
+NULL_SEGMENT_RE = re.compile(r'/(?:null|undefined)/?$', re.IGNORECASE)
+META_CRAWLER_TOKENS = ('meta-webindexer', 'meta-externalagent')
 SSH_FAIL_RE = re.compile(
     r'(?:Invalid user \S* from|Failed password for .* from|authentication failure.*rhost='
     r'|Connection closed by (?:authenticating|invalid) user \S+|Disconnected from (?:authenticating|invalid) user \S+)'
@@ -205,12 +212,21 @@ def ip_network_label(ip):
     return str(ipaddress.ip_network(f'{addr}/{prefix}', strict=False))
 
 
+def referer_host(value):
+    """Хост из заголовка Referer; пустая строка, если заголовка нет или он не разбирается."""
+    try:
+        return (urllib.parse.urlsplit(str(value or '')).hostname or '').lower()
+    except ValueError:
+        return ''
+
+
 def analyze_nginx(access, err, since, ignore):
     out = {
         'external': 0, 'status': Counter(), 'scanner_requests': 0, 'scanner_ips': Counter(),
         'scanner_paths': Counter(), 'admin_login_posts': 0, 'admin_login_refused': 0, 'http_5xx_paths': Counter(),
         'http_499': 0, 'bots': Counter(), 'bot_served': Counter(), 'bot_paths': defaultdict(Counter),
         'top_networks': Counter(), 'limit_req': Counter(), 'limit_req_zones': Counter(),
+        'null_segment_meta': 0, 'null_segment_other': Counter(), 'null_segment_paths': defaultdict(Counter),
         'skipped': 0,
     }
     for line in access:
@@ -243,6 +259,13 @@ def analyze_nginx(access, err, since, ignore):
             out['scanner_requests'] += 1
             out['scanner_ips'][ip] += 1
             out['scanner_paths'][path[:60]] += 1
+        if NULL_SEGMENT_RE.search(path):
+            if any(t in ua for t in META_CRAWLER_TOKENS):
+                out['null_segment_meta'] += 1
+            else:
+                source = referer_host(row.get('referer'))
+                out['null_segment_other'][source] += 1
+                out['null_segment_paths'][source][re.sub(r'/\d+(?=/|$)', '/N', path)[:80]] += 1
         refused = status in REFUSED_STATUSES
         if request.startswith('POST /admin/login/'):
             out['admin_login_posts'] += 1
@@ -475,6 +498,17 @@ def build_report(args, now, since, ng, f2b, auth, mod, relay, closed, facts, bac
     if st.get('5xx', 0):
         lines.append(f'  5xx по путям: {top(ng["http_5xx_paths"])}')
     lines.append(f'Топ сетей по запросам (/24, /48): {top(ng["top_networks"])}')
+    site_hosts = (args.hostname.lower(), f'www.{args.hostname.lower()}')
+    null_site = sum(ng['null_segment_other'][host] for host in site_hosts)
+    null_elsewhere = sum(ng['null_segment_other'].values()) - null_site
+    lines.append(f'Адреса с сегментом null/undefined: краулеры Meta {ng["null_segment_meta"]}'
+                 f'{fmt_delta("null_segment_meta", ng["null_segment_meta"], prev)} (собирают сами, QUEST-CRAWLER-NULL-001); '
+                 f'другие клиенты со страниц сайта {null_site}, без referer сайта {null_elsewhere}')
+    if null_site:
+        null_paths = sum((ng['null_segment_paths'][host] for host in site_hosts), Counter())
+        lines.append(f'  пути со страниц сайта: {top(null_paths)}')
+        warn.append(f'адреса с null/undefined со страниц сайта: {null_site} запросов не от краулеров Meta — '
+                    'пустое значение попало в ссылку (QUEST-CRAWLER-NULL-001)')
     if st.get('5xx', 0) >= WARN_5XX_MIN:
         warn.append(f'5xx внешним клиентам: {st["5xx"]} (порог {WARN_5XX_MIN})')
     limited = sum(n for zone, n in ng['limit_req_zones'].items() if zone != LOGIN_ZONE)
@@ -539,6 +573,7 @@ def build_report(args, now, since, ng, f2b, auth, mod, relay, closed, facts, bac
         lines.append('Отклонений по порогам отчёта нет.')
     lines.append('')
     lines.append('Что считается: SSH — auth.log и fail2ban.log за окно; web — docker logs nginx без адресов из SECURITY_REPORT_IGNORE_IPS; '
+                 'адреса с null/undefined — последний сегмент пути, краулеры Meta отделены по user_agent, остальные по referer сайта; '
                  'роботы — по user_agent, закрытые группы берутся из robots.txt; почта — лог send_moderation_reminders и relay-queue; '
                  'бэкап базы — возраст по UTC-метке в имени последнего архива в каталоге и в S3; '
                  'дельты — к прошлому прогону. Скрипт: scripts/security-report.py (#2721).')
@@ -546,6 +581,7 @@ def build_report(args, now, since, ng, f2b, auth, mod, relay, closed, facts, bac
         'ssh_failed': auth['failed'], 'ssh_unique_ips': len(auth['ips']), 'bans_sshd': sshd_bans,
         'scanner_requests': ng['scanner_requests'], 'scanner_ips': len(ng['scanner_ips']),
         'http_5xx': st.get('5xx', 0), 'bot_requests': bot_total, 'external': ng['external'],
+        'null_segment_meta': ng['null_segment_meta'], 'null_segment_site': null_site,
     }
     subject = f'Security report {args.hostname} {now.astimezone(dt.timezone.utc):%d.%m.%Y}: ' + (f'{len(warn)} ⚠' if warn else 'OK')
     return subject, '\n'.join(lines), metrics, warn
