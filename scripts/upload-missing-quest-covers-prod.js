@@ -147,6 +147,10 @@ const QUEST_COVERS = [
   { quest_id: 'toledo-three-cultures', assetsDir: 'toledoThreeCultures', cover: 'cover.png' },
   { quest_id: 'yaroslavl-bear-strelka', assetsDir: 'yaroslavlBearStrelka', cover: 'cover.png' },
   { quest_id: 'malmo-griffin-old-town', assetsDir: 'malmoGriffinOldTown', cover: 'cover.png' },
+  { quest_id: 'shanghai-yuyuan-bund', assetsDir: 'shanghaiYuyuanBund', cover: 'cover.png' },
+  { quest_id: 'nara-deer-messengers', assetsDir: 'naraDeerMessengers', cover: 'cover.png' },
+  { quest_id: 'san-francisco-russian-hill', assetsDir: 'sanFranciscoRussianHill', cover: 'cover.png' },
+  { quest_id: 'ohrid-samuil-kaneo', assetsDir: 'ohridSamuilKaneo', cover: 'cover.png' },
 ];
 
 function getMime(filePath) {

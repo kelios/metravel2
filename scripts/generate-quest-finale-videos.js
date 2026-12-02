@@ -350,6 +350,11 @@ const QUESTS = [
     { questId: 'toledo-three-cultures', dir: 'toledoThreeCultures', finaleId: 364 },
     { questId: 'yaroslavl-bear-strelka', dir: 'yaroslavlBearStrelka', finaleId: 365 },
     { questId: 'malmo-griffin-old-town', dir: 'malmoGriffinOldTown', finaleId: 366 },
+    // Пакет D9 — finaleId сверен по точному уникальному тексту финала 2026-12-02 (#3564)
+    { questId: 'shanghai-yuyuan-bund', dir: 'shanghaiYuyuanBund', finaleId: 367 },
+    { questId: 'nara-deer-messengers', dir: 'naraDeerMessengers', finaleId: 368 },
+    { questId: 'san-francisco-russian-hill', dir: 'sanFranciscoRussianHill', finaleId: 369 },
+    { questId: 'ohrid-samuil-kaneo', dir: 'ohridSamuilKaneo', finaleId: 370 },
     // Легенды, рождественская волна и Выборг (237–284, 289–290) — finaleId сверен по тексту финала 2026-11-08 (#3184)
     { questId: 'vitebsk-dark-chronicle', dir: 'vitebskDarkChronicle', finaleId: 237 },
     { questId: 'grodno-royal-shadows', dir: 'grodnoRoyalShadows', finaleId: 238 },
