@@ -169,6 +169,12 @@ function composeDescription(oldDesc, { prepend = '', append = '', replace = null
   return out;
 }
 
+// Сентинел, уже записанный в статью старым визардом или скриптом, — тот же
+// пустой маркер: эхо из GET вернуло бы его в API. Пустое поле — `null` (#1716).
+function emptyToNull(value) {
+  return value && value !== SENTINEL ? value : null;
+}
+
 /**
  * Value for a secondary rich-text field: the override when one is given, the
  * article's current content otherwise. Empty collapses to `null` in both cases —
@@ -176,7 +182,7 @@ function composeDescription(oldDesc, { prepend = '', append = '', replace = null
  * `allow_blank`, so the API rejects a blank STRING and accepts null (#1716).
  */
 function pickRichText(next, current) {
-  return (next != null ? next : current) || null;
+  return emptyToNull(next != null ? next : current);
 }
 
 /**
@@ -223,7 +229,7 @@ function buildUpsertPayload(detail, { description, meta, plus, minus, recommenda
     // мусор, от которого потом защищаются нормализатор (`api/travelsNormalize.ts`)
     // и `recover-travel-from-ssg.js`; консьюмеры API без нормализации видят его как есть.
     // Пустую строку API не принимает, поэтому «нет видео» — это null, не ''.
-    youtube_link: d.youtube_link || null,
+    youtube_link: emptyToNull(d.youtube_link),
     publish: Boolean(d.publish),
     moderation: Boolean(d.moderation),
     visa: Boolean(d.visa),

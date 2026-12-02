@@ -125,9 +125,14 @@ async function main() {
   const snap = extractPreload(page.text);
   if (!snap) throw new Error('Could not find window.__metravelTravelPreload in the SSG page (maybe re-rendered after the wipe).');
 
+  // Сентинел черновика — пустой маркер и в снимке, и в живой записи: затёртая
+  // автосейвом статья обычно держит его в plus/minus/recommendation/youtube_link,
+  // и откат к `cur[k]` записал бы его обратно. Пустое поле — `null` (#1716).
+  const isSentinel = (v) => typeof v === 'string' && v.trim() === '__draft_placeholder__';
   const pickText = (k) => {
     const v = snap[k];
-    return typeof v === 'string' && v.trim() && v.trim() !== '__draft_placeholder__' ? v : (cur[k] ?? null);
+    if (typeof v === 'string' && v.trim() && !isSentinel(v)) return v;
+    return isSentinel(cur[k]) ? null : (cur[k] ?? null);
   };
 
   // 3) points: match snapshot point image onto the live point (by lat) so we keep

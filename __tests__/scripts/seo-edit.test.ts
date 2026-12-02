@@ -151,6 +151,20 @@ describe('buildUpsertPayload', () => {
     }
   });
 
+  // Статья 243 (02.12.2026): сентинел уже лежал во всех четырёх полях, и эхо
+  // из GET писало его обратно при каждой правке тела.
+  it('replaces an already stored sentinel with null in every echoed field', () => {
+    const p = buildUpsertPayload(
+      { ...live, plus: SENTINEL, minus: SENTINEL, recommendation: SENTINEL, youtube_link: SENTINEL },
+      { description: '<p>new</p>' },
+    );
+    expect(p.plus).toBeNull();
+    expect(p.minus).toBeNull();
+    expect(p.recommendation).toBeNull();
+    expect(p.youtube_link).toBeNull();
+    expect(JSON.stringify(p)).not.toContain(SENTINEL);
+  });
+
   it('preserves a real youtube_link untouched', () => {
     const url = 'https://youtu.be/dQw4w9WgXcQ';
     const p = buildUpsertPayload({ ...live, youtube_link: url }, { description: '<p>new</p>' });
