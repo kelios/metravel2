@@ -148,10 +148,7 @@ const indexMediaGroup = (group: TravelMediaGroup | null | undefined): void => {
 /** Индексирует весь манифест травела: обложка, галерея, точки, тело статьи. */
 export function indexTravelMedia(media: TravelMedia | null | undefined): void {
   if (!media || typeof media !== 'object') return
-  indexMediaImage(media.cover)
-  if (Array.isArray(media.gallery)) {
-    for (const entry of media.gallery) indexMediaImage(entry)
-  }
+  indexMediaGroup(media)
   if (media.address_images && typeof media.address_images === 'object') {
     for (const entry of Object.values(media.address_images)) indexMediaImage(entry)
   }
@@ -181,44 +178,31 @@ export const LETTERBOX_FILL_ALPHA = 0.75
  */
 export const LETTERBOX_FILL_MAX_SATURATION = 0.14
 
-/** Приглушает насыщенность канала RGB до потолка, сохраняя оттенок и светлоту. */
-function muteSaturation(r: number, g: number, b: number): [number, number, number] {
-  const rn = r / 255
-  const gn = g / 255
-  const bn = b / 255
-  const max = Math.max(rn, gn, bn)
-  const min = Math.min(rn, gn, bn)
-  const l = (max + min) / 2
-  const delta = max - min
-  if (delta === 0) return [r, g, b]
-  const s = delta / (1 - Math.abs(2 * l - 1))
-  if (s <= LETTERBOX_FILL_MAX_SATURATION) return [r, g, b]
-  // Насыщенность в HSL линейна по расстоянию канала от светлоты: сжимаем его.
-  const k = LETTERBOX_FILL_MAX_SATURATION / s
-  const toChannel = (c: number) => Math.round((l + (c - l) * k) * 255)
-  return [toChannel(rn), toChannel(gn), toChannel(bn)]
-}
-
 /**
  * `#rrggbb` → `rgba(r, g, b, α)` для заливки полей, с приглушённой насыщенностью.
  * Готовую альфу (`#rrggbbaa`) не трогаем: её задал вызывающий код осознанно.
+ *
+ * Насыщенность HSL в единицах канала — (max − min) / (255 − |max + min − 255|), и она
+ * линейна по расстоянию канала от светлоты (max + min) / 2. Поэтому каналы сжимаются
+ * к светлоте с коэффициентом k ≤ 1: оттенок и светлота остаются, насыщенность
+ * падает до потолка. Код намеренно компактный — модуль в eager-бандле главной.
  */
 export function toLetterboxFill(hexColor: string): string {
-  const value = hexColor.replace('#', '')
+  let value = hexColor.replace('#', '')
   if (value.length === 8) return hexColor
-  const full =
-    value.length === 3
-      ? value
-          .split('')
-          .map((char) => char + char)
-          .join('')
-      : value
-  const r = Number.parseInt(full.slice(0, 2), 16)
-  const g = Number.parseInt(full.slice(2, 4), 16)
-  const b = Number.parseInt(full.slice(4, 6), 16)
-  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return hexColor
-  const [mr, mg, mb] = muteSaturation(r, g, b)
-  return `rgba(${mr}, ${mg}, ${mb}, ${LETTERBOX_FILL_ALPHA})`
+  if (value.length === 3) value = value.replace(/./g, '$&$&')
+  // Без проверки на NaN: оба вызова (ImageCardMedia, useWebEffects) отдают цвет,
+  // уже прошедший hex-регулярку, а модуль сидит в eager-бандле главной.
+  const channels = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+  const max = Math.max(...channels)
+  const min = Math.min(...channels)
+  const l = (max + min) / 2
+  const k = Math.min(
+    1,
+    (LETTERBOX_FILL_MAX_SATURATION * (255 - Math.abs(max + min - 255))) / (max - min || 1),
+  )
+  const [r, g, b] = channels.map((c) => Math.round(l + (c - l) * k))
+  return `rgba(${r}, ${g}, ${b}, ${LETTERBOX_FILL_ALPHA})`
 }
 
 const toHexChannel = (value: number): string => value.toString(16).padStart(2, '0')
