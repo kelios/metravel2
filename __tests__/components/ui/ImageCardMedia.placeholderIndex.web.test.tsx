@@ -171,7 +171,7 @@ describe('ImageCardMedia: заливка из усреднённого кадр�
     });
 
     expect(hasFillLayer(tree)).toBe(true);
-    expect(fillColor(tree)).toContain('120, 90, 60');
+    expect(fillColor(tree)).toContain('103, 90, 77') // кадр 120,90,60 с приглушённой насыщенностью;
   });
 
   it('cover-слот кадр не семплит: полей у него нет', async () => {

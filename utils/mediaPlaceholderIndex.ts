@@ -173,7 +173,36 @@ export function lookupMediaPlaceholder(
  */
 export const LETTERBOX_FILL_ALPHA = 0.75
 
-/** `#rrggbb` → `rgba(r, g, b, α)` для заливки полей. Готовую альфу не трогаем. */
+/**
+ * Потолок насыщенности заливки (HSL, 0…1). Среднее по кадру у природы и неба
+ * получается кислотным — лес даёт ядовито-зелёный блок над фото (жалоба владельца
+ * 01.12.2026). Оттенок кадра сохраняем, а насыщенность гасим до «пыльного» тона:
+ * поле остаётся в гамме снимка, но не спорит с ним.
+ */
+export const LETTERBOX_FILL_MAX_SATURATION = 0.14
+
+/** Приглушает насыщенность канала RGB до потолка, сохраняя оттенок и светлоту. */
+function muteSaturation(r: number, g: number, b: number): [number, number, number] {
+  const rn = r / 255
+  const gn = g / 255
+  const bn = b / 255
+  const max = Math.max(rn, gn, bn)
+  const min = Math.min(rn, gn, bn)
+  const l = (max + min) / 2
+  const delta = max - min
+  if (delta === 0) return [r, g, b]
+  const s = delta / (1 - Math.abs(2 * l - 1))
+  if (s <= LETTERBOX_FILL_MAX_SATURATION) return [r, g, b]
+  // Насыщенность в HSL линейна по расстоянию канала от светлоты: сжимаем его.
+  const k = LETTERBOX_FILL_MAX_SATURATION / s
+  const toChannel = (c: number) => Math.round((l + (c - l) * k) * 255)
+  return [toChannel(rn), toChannel(gn), toChannel(bn)]
+}
+
+/**
+ * `#rrggbb` → `rgba(r, g, b, α)` для заливки полей, с приглушённой насыщенностью.
+ * Готовую альфу (`#rrggbbaa`) не трогаем: её задал вызывающий код осознанно.
+ */
 export function toLetterboxFill(hexColor: string): string {
   const value = hexColor.replace('#', '')
   if (value.length === 8) return hexColor
@@ -188,7 +217,8 @@ export function toLetterboxFill(hexColor: string): string {
   const g = Number.parseInt(full.slice(2, 4), 16)
   const b = Number.parseInt(full.slice(4, 6), 16)
   if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return hexColor
-  return `rgba(${r}, ${g}, ${b}, ${LETTERBOX_FILL_ALPHA})`
+  const [mr, mg, mb] = muteSaturation(r, g, b)
+  return `rgba(${mr}, ${mg}, ${mb}, ${LETTERBOX_FILL_ALPHA})`
 }
 
 const toHexChannel = (value: number): string => value.toString(16).padStart(2, '0')

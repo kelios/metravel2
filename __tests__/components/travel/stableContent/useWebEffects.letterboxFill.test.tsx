@@ -108,7 +108,7 @@ describe('rich image letterbox fill runtime (#1233)', () => {
     expect(img.closest('.img-row-2, .img-grid, .img-grid-mixed')).toBeNull();
     const frame = img.closest('.rich-image-frame') as HTMLElement;
     expect(frame).toBeTruthy();
-    expect(frame.style.getPropertyValue('--travel-rich-image-fill')).toBe('rgba(10, 20, 30, 0.75)');
+    expect(frame.style.getPropertyValue('--travel-rich-image-fill')).toBe('rgba(17, 20, 23, 0.75)'); // насыщенность кадра приглушена toLetterboxFill
   });
 
   it('leaves the frame on the neutral surface when the canvas is tainted', async () => {

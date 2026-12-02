@@ -135,3 +135,28 @@ describe('порядок склейки таблицы стилей', () => {
     expect(sheet).toContain(floatStyles(COLORS, CLS))
   })
 })
+
+// Статья 645 («Скалы гномов с собакой», 01.12.2026): в одной колонке ячейка
+// портретной сетки держала десктопный 3/4 на полную ширину, фото урезалось до 70vh,
+// и над/под ним висели поля заливки по ~110px. Ячейка обязана брать высоту фото.
+describe('портретные сетки в одну колонку', () => {
+  const mobileBlock = (() => {
+    const css = responsiveStyles(COLORS, CLS)
+    return css.slice(css.indexOf('@media (max-width: 768px)'), css.indexOf('@media (max-width: 420px)'))
+  })()
+
+  it.each(['img-column-portraits', 'img-portrait-triptych', 'img-portrait-quartet'])(
+    'снимает десктопный aspect-ratio с ячейки %s',
+    (wrapper) => {
+      const rule = new RegExp(`\\.${CLS} \\.${wrapper} > p[^{]*\\{[^}]*aspect-ratio: auto`)
+      expect(mobileBlock).toMatch(rule)
+    },
+  )
+
+  it('идёт после imageGrids, чтобы перебить .img-grid-portrait > p при равной специфичности', () => {
+    const css = getWebRichTextStyles(COLORS)
+    expect(css.lastIndexOf('aspect-ratio: auto')).toBeGreaterThan(
+      css.indexOf(`.${CLS} .img-grid-portrait > p`),
+    )
+  })
+})

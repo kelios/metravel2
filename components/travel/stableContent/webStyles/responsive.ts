@@ -131,6 +131,15 @@ export const responsiveStyles = (
     width: auto;
     transform: none !important;
   }
+  /* Портретные сетки в одну колонку: ячейка берёт высоту самого фото.
+     Десктопный \`aspect-ratio: 3 / 4\` (.img-grid-portrait > p) на полной ширине
+     давал ячейку выше фото, урезанного до 70vh, и сверху/снизу висели поля
+     заливки по ~110px (статья 645, «Скалы гномов с собакой», 01.12.2026). */
+  .${cls} .img-column-portraits > p,
+  .${cls} .img-portrait-triptych > p,
+  .${cls} .img-portrait-quartet > p {
+    aspect-ratio: auto;
+  }
   .${cls} .img-grid-quilt img,
   .${cls} .img-grid-balanced img {
     min-height: 0 !important;
