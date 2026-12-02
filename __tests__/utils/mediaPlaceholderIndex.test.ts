@@ -17,8 +17,6 @@ import {
   resolveMediaPlaceholderKey,
   sampleDominantColor,
   toLetterboxFill,
-  LETTERBOX_FILL_ALPHA,
-  LETTERBOX_FILL_MAX_SATURATION,
 } from '@/utils/mediaPlaceholderIndex'
 
 const COLOR = '#5c6252'
@@ -146,42 +144,8 @@ describe('indexTravelMedia', () => {
 describe('toLetterboxFill', () => {
   it('переводит hex в rgba с общей альфой и не трогает готовую', () => {
     expect(toLetterboxFill('#5c6252')).toBe('rgba(92, 98, 82, 0.75)')
-    expect(toLetterboxFill('#888')).toBe('rgba(136, 136, 136, 0.75)')
+    expect(toLetterboxFill('#abc')).toBe('rgba(170, 187, 204, 0.75)')
     expect(toLetterboxFill('#5c625280')).toBe('#5c625280')
-  })
-
-  // Среднее по лесному кадру — кислотный зелёный: залитое как есть, поле над
-  // портретным фото читалось ядовитым блоком (01.12.2026).
-  it('гасит насыщенность до потолка, сохраняя оттенок и светлоту', () => {
-    const hexToRgbList = (hex: string) => {
-      const v = hex.slice(1)
-      const full = v.length === 3 ? v.split('').map((c) => c + c).join('') : v
-      return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)).join(', ')
-    }
-    const toHsl = (fill: string) => {
-      const [r, g, b] = fill.match(/\d+/g)!.slice(0, 3).map((v) => Number(v) / 255)
-      const max = Math.max(r, g, b)
-      const min = Math.min(r, g, b)
-      const l = (max + min) / 2
-      const d = max - min
-      const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
-      let h = 0
-      if (d !== 0) {
-        if (max === r) h = 60 * (((g - b) / d) % 6)
-        else if (max === g) h = 60 * ((b - r) / d + 2)
-        else h = 60 * ((r - g) / d + 4)
-      }
-      return { h: (h + 360) % 360, s, l }
-    }
-    for (const hex of ['#3f7d1f', '#4a6e2a', '#1e90ff', '#abc']) {
-      const source = toHsl(hexToRgbList(hex))
-      const fill = toLetterboxFill(hex)
-      expect(fill.endsWith(`, ${LETTERBOX_FILL_ALPHA})`)).toBe(true)
-      const muted = toHsl(fill)
-      expect(muted.s).toBeLessThanOrEqual(LETTERBOX_FILL_MAX_SATURATION + 0.02)
-      expect(Math.abs(muted.h - source.h)).toBeLessThan(6)
-      expect(Math.abs(muted.l - source.l)).toBeLessThan(0.02)
-    }
   })
 })
 

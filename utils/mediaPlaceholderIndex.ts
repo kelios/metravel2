@@ -148,7 +148,10 @@ const indexMediaGroup = (group: TravelMediaGroup | null | undefined): void => {
 /** Индексирует весь манифест травела: обложка, галерея, точки, тело статьи. */
 export function indexTravelMedia(media: TravelMedia | null | undefined): void {
   if (!media || typeof media !== 'object') return
-  indexMediaGroup(media)
+  indexMediaImage(media.cover)
+  if (Array.isArray(media.gallery)) {
+    for (const entry of media.gallery) indexMediaImage(entry)
+  }
   if (media.address_images && typeof media.address_images === 'object') {
     for (const entry of Object.values(media.address_images)) indexMediaImage(entry)
   }
@@ -170,38 +173,21 @@ export function lookupMediaPlaceholder(
  */
 export const LETTERBOX_FILL_ALPHA = 0.75
 
-/**
- * Потолок насыщенности заливки (HSL, 0…1). Среднее по кадру у природы и неба
- * получается кислотным — лес даёт ядовито-зелёный блок над фото (жалоба владельца
- * 01.12.2026). Оттенок кадра сохраняем, а насыщенность гасим до «пыльного» тона:
- * поле остаётся в гамме снимка, но не спорит с ним.
- */
-export const LETTERBOX_FILL_MAX_SATURATION = 0.14
-
-/**
- * `#rrggbb` → `rgba(r, g, b, α)` для заливки полей, с приглушённой насыщенностью.
- * Готовую альфу (`#rrggbbaa`) не трогаем: её задал вызывающий код осознанно.
- *
- * Насыщенность HSL в единицах канала — (max − min) / (255 − |max + min − 255|), и она
- * линейна по расстоянию канала от светлоты (max + min) / 2. Поэтому каналы сжимаются
- * к светлоте с коэффициентом k ≤ 1: оттенок и светлота остаются, насыщенность
- * падает до потолка. Код намеренно компактный — модуль в eager-бандле главной.
- */
+/** `#rrggbb` → `rgba(r, g, b, α)` для заливки полей. Готовую альфу не трогаем. */
 export function toLetterboxFill(hexColor: string): string {
-  let value = hexColor.replace('#', '')
+  const value = hexColor.replace('#', '')
   if (value.length === 8) return hexColor
-  if (value.length === 3) value = value.replace(/./g, '$&$&')
-  // Без проверки на NaN: оба вызова (ImageCardMedia, useWebEffects) отдают цвет,
-  // уже прошедший hex-регулярку, а модуль сидит в eager-бандле главной.
-  const channels = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
-  const max = Math.max(...channels)
-  const min = Math.min(...channels)
-  const l = (max + min) / 2
-  const k = Math.min(
-    1,
-    (LETTERBOX_FILL_MAX_SATURATION * (255 - Math.abs(max + min - 255))) / (max - min || 1),
-  )
-  const [r, g, b] = channels.map((c) => Math.round(l + (c - l) * k))
+  const full =
+    value.length === 3
+      ? value
+          .split('')
+          .map((char) => char + char)
+          .join('')
+      : value
+  const r = Number.parseInt(full.slice(0, 2), 16)
+  const g = Number.parseInt(full.slice(2, 4), 16)
+  const b = Number.parseInt(full.slice(4, 6), 16)
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return hexColor
   return `rgba(${r}, ${g}, ${b}, ${LETTERBOX_FILL_ALPHA})`
 }
 

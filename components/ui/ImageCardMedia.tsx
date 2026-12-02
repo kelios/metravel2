@@ -998,6 +998,12 @@ export function ImageDataPlaceholder({
           overflow: 'hidden',
           pointerEvents: 'none',
           zIndex: 0,
+          // Средний цвет кадра у природы кислотный (лес → ядовито-зелёное поле,
+          // 01.12.2026): заливку приглушаем фильтром слоя, а не пересчётом цвета в
+          // JS — модуль цвета сидит в eager-бандле главной. Тот же множитель в теле
+          // статьи: LETTERBOX_FILL_SATURATION в stableContent/useWebEffects.ts.
+          // Только web: на native под слоем blurhash, его не трогаем.
+          filter: Platform.OS === 'web' ? 'saturate(0.4)' : undefined,
         },
         style,
       ]}
