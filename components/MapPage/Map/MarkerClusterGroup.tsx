@@ -18,6 +18,7 @@ import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 
 import { buildClusterIconHtml } from './mapMarkerStyles'
 import { useApplyClusterAccessibleName } from './clusterAccessibleName'
+import { isSelectedTravelMapPoint, type TravelMapPointId, type TravelMapPointSelectionProps } from './travelMapSelection'
 
 interface PopupContentProps {
   point: Point
@@ -61,6 +62,8 @@ interface MarkerClusterGroupProps {
   onClusterTap?: () => void
   /** Hint for coordinate parsing (lng/lat swap) */
   hintCenter?: { lat: number; lng: number } | null
+  /** Article selection stays visible even when another route point has the same coordinates. */
+  routePointSelection?: Omit<TravelMapPointSelectionProps, 'onPointSelect'>
 }
 
 type PopupEventHandlers = Record<string, (event: any) => void>
@@ -99,6 +102,20 @@ interface OpenPopupEntry {
   container: HTMLElement
 }
 
+type MarkerEntry = { coord: string; pointId?: TravelMapPointId; marker: any; contentKey: string }
+
+function applyRoutePointSelection(entry: MarkerEntry, selected: boolean) {
+  const { marker, pointId } = entry
+  const element: HTMLElement | null = marker.getElement?.() ?? null
+  if (!element || pointId == null) return
+  element.setAttribute('data-point-id', String(pointId))
+  element.setAttribute('aria-pressed', String(selected))
+  element.classList.toggle('metravel-travel-highlighted-marker', selected)
+  element.style.filter = selected
+    ? 'drop-shadow(0 0 4px var(--color-primaryText)) saturate(1.3) brightness(1.08)'
+    : ''
+}
+
 const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
   L,
   useMap,
@@ -114,13 +131,16 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
   onMarkerInstance,
   onClusterTap,
   hintCenter,
+  routePointSelection,
 }) => {
   const map = useMap()
   const { isDark } = useTheme()
   const clusterGroupRef = useRef<any>(null)
-  const markerMapRef = useRef<Map<string, { coord: string; marker: any; contentKey: string }>>(
-    new Map(),
-  )
+  const markerMapRef = useRef(new Map<string, MarkerEntry>())
+  const routePointSelectionEnabled = routePointSelection != null
+  const selectedPointId = routePointSelection?.selectedPointId
+  const highlightedPoint = routePointSelection?.highlightedPoint
+  const selectedPointIdRef = useRef(selectedPointId)
   const [openPopups, setOpenPopups] = useState<Map<string, OpenPopupEntry>>(
     () => new Map(),
   )
@@ -141,6 +161,7 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
     onMarkerInstanceRef.current = onMarkerInstance
     onClusterTapRef.current = onClusterTap
     popupPropsRef.current = popupProps
+    selectedPointIdRef.current = selectedPointId
   })
 
   const closeOpenPopup = useCallback(() => {
@@ -274,6 +295,9 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
     const { group, dispose } = createMapClusterGroup(L, map, {
       iconCreateFunction,
       onClusterTap: () => onClusterTapRef.current?.(),
+      // Keep exactly coincident article markers in a group at max zoom so the
+      // plugin can spiderfy them instead of overlapping individual pins.
+      overrides: routePointSelectionEnabled ? { disableClusteringAtZoom: map.getMaxZoom() + 1 } : undefined,
     })
 
     clusterGroupRef.current = group
@@ -297,7 +321,7 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
     }
     // Theme (isDark) intentionally NOT a dep: icons recolor via the refreshClusters
     // effect below, not by tearing down/rebuilding the group + re-adding markers.
-  }, [L, map, clusterPluginNonce])
+  }, [L, map, clusterPluginNonce, routePointSelectionEnabled])
 
   // Theme switch: recolor existing cluster icons in place. The create-effect uses a
   // stable iconCreateFunction wrapper reading clusterIconFactoryRef, so once the ref
@@ -420,6 +444,19 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
         alt: point.address || i18nT('map:components.MapPage.Map.MarkerClusterGroup.tochka_na_karte_13493b1e'),
         title: point.address || '',
       })
+      const entry: MarkerEntry = {
+        coord: String(point.coord ?? ''),
+        pointId: point.id,
+        marker,
+        contentKey,
+      }
+
+      if (routePointSelectionEnabled) {
+        marker.on('add', () => applyRoutePointSelection(
+          entry,
+          isSelectedTravelMapPoint(entry.pointId, selectedPointIdRef.current),
+        ))
+      }
 
       // #207 — mobile-web: do not bind a Leaflet popup. Leaflet auto-opens a bound
       // popup on marker click, which briefly flickers over the bottom card before
@@ -445,6 +482,9 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
         }
         if (rawPopupOptions.keepInView !== undefined) {
           popupOptions.keepInView = rawPopupOptions.keepInView
+        }
+        if (routePointSelectionEnabled && rawPopupOptions.closeOnClick !== undefined) {
+          popupOptions.closeOnClick = rawPopupOptions.closeOnClick
         }
         if (typeof rawPopupOptions.className === 'string' && rawPopupOptions.className.trim()) {
           popupOptions.className = rawPopupOptions.className.trim()
@@ -526,8 +566,7 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
       // Register marker instance — ключуем по уникальному key (а не coordStr),
       // иначе дубли координат перетирают друг друга и onMarkerInstance(coord,null)
       // на cleanup зовётся не для всех маркеров.
-      const coordStr = String(point.coord ?? '')
-      existing.set(key, { coord: coordStr, marker, contentKey })
+      existing.set(key, entry)
 
       newMarkers.push(marker)
     }
@@ -585,9 +624,46 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
     markerIcon,
     markerOpacity,
     suppressLeafletPopupOnSelect,
+    routePointSelectionEnabled,
     groupVersion,
     applyClusterAccessibleName,
   ])
+
+  useEffect(() => {
+    if (!routePointSelectionEnabled) return
+    for (const entry of markerMapRef.current.values()) {
+      applyRoutePointSelection(entry, isSelectedTravelMapPoint(entry.pointId, selectedPointId))
+    }
+  }, [groupVersion, routePointSelectionEnabled, selectedPointId])
+
+  useEffect(() => {
+    const group = clusterGroupRef.current
+    if (!highlightedPoint || !groupVersion || typeof group?.zoomToShowLayer !== 'function') return
+
+    const entry = Array.from(markerMapRef.current.values()).find(({ coord, pointId }) =>
+      highlightedPoint.pointId != null
+        ? isSelectedTravelMapPoint(pointId, highlightedPoint.pointId)
+        : coord.trim() === highlightedPoint.coord.trim(),
+    )
+    if (!entry) return
+
+    let active = true
+    // The list can reopen the keep-mounted map in the same commit as focus.
+    // Let its wrapper lay out before reading bounds or zooming to the marker.
+    const frame = requestAnimationFrame(() => {
+      map?.invalidateSize?.({ animate: false, pan: false })
+      group.zoomToShowLayer(entry.marker, () => {
+        if (active) applyRoutePointSelection(
+          entry,
+          isSelectedTravelMapPoint(entry.pointId, selectedPointIdRef.current),
+        )
+      })
+    })
+    return () => {
+      active = false
+      cancelAnimationFrame(frame)
+    }
+  }, [groupVersion, highlightedPoint, map, validPoints])
 
   // Marker options that are baked in at creation time (icon, opacity, whether a
   // popup is bound at all) change far more rarely than the point set. When they do,

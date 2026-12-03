@@ -7,6 +7,7 @@ import PointList from '@/components/travel/PointList'
 import Button from '@/components/ui/Button'
 import { useThemedColors } from '@/hooks/useTheme'
 import type { Travel } from '@/types/types'
+import type { TravelMapPointId } from '@/components/MapPage/Map/travelMapSelection'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
 import { buildKml, saveRouteExportFile } from '@/utils/routeExport'
 import { showToast } from '@/utils/toast'
@@ -35,10 +36,11 @@ const PointListFallback = () => {
 
 export const TravelPointsBlock: React.FC<{
   anchors: AnchorsMap
-  handlePointCardPress: (point: any) => void
+  handlePointCardPress: (point: { coord?: string; id?: TravelMapPointId }) => void
+  selectedPointId?: TravelMapPointId | null
   styles: any
   travel: Travel
-}> = ({ anchors, handlePointCardPress, styles, travel }) => {
+}> = ({ anchors, handlePointCardPress, selectedPointId, styles, travel }) => {
   const colors = useThemedColors()
   const [exportingFormat, setExportingFormat] = useState<'gpx' | 'kml' | null>(null)
 
@@ -182,6 +184,7 @@ export const TravelPointsBlock: React.FC<{
             baseTravelId={travel.id}
             travelName={travel.name}
             onPointCardPress={handlePointCardPress}
+            selectedPointId={selectedPointId}
             addressImages={travel.media?.address_images}
           />
         </Suspense>

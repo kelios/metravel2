@@ -12,10 +12,6 @@ jest.mock('@/hooks/useLeafletLoader', () => ({
   useLeafletLoader: jest.fn(),
 }));
 
-jest.mock('@/hooks/useMapMarkers', () => ({
-  useMapMarkers: jest.fn(),
-}));
-
 jest.mock('@/components/MapPage/Map/useLeafletIcons', () => ({
   useLeafletIcons: jest.fn(),
 }));
@@ -25,7 +21,7 @@ jest.mock('@/components/MapPage/Map/createMapPopupComponent', () => ({
 }));
 
 const mockMapMarkers = jest.fn(() => null);
-const mockClusterLayer = jest.fn(() => null);
+const mockMarkerClusterGroup = jest.fn(() => null);
 
 jest.mock('@/components/MapPage/Map/MapMarkers', () => ({
   __esModule: true,
@@ -35,16 +31,15 @@ jest.mock('@/components/MapPage/Map/MapMarkers', () => ({
   },
 }));
 
-jest.mock('@/components/MapPage/Map/ClusterLayer', () => ({
+jest.mock('@/components/MapPage/Map/MarkerClusterGroup', () => ({
   __esModule: true,
   default: (props: any) => {
-    mockClusterLayer(props);
-    return <div data-testid="mock-cluster-layer" />;
+    mockMarkerClusterGroup(props);
+    return <div data-testid="mock-marker-cluster-group" />;
   },
 }));
 
 const { useLeafletLoader } = require('@/hooks/useLeafletLoader');
-const { useMapMarkers } = require('@/hooks/useMapMarkers');
 const { useLeafletIcons } = require('@/components/MapPage/Map/useLeafletIcons');
 const { createMapPopupComponent } = require('@/components/MapPage/Map/createMapPopupComponent');
 
@@ -77,13 +72,6 @@ describe('TravelMap (web)', () => {
       loading: false,
       ready: true,
       error: null,
-    });
-
-    useMapMarkers.mockReturnValue({
-      shouldRenderClusters: false,
-      clusters: [],
-      markers: [{ coord: '53.9, 27.56' }],
-      markerOpacity: 1,
     });
 
     useLeafletIcons.mockReturnValue({
@@ -192,11 +180,10 @@ describe('TravelMap (web)', () => {
       />
     );
 
-    // `normalizePoint` — whitelist полей: без `travelId` попап из `markers`
-    // (useMapMarkers отдаёт travelData как есть) снова запрашивал бы статью по slug.
-    expect(useMapMarkers).toHaveBeenCalledWith(
+    // The popup reads this normalized travelId to avoid a second lookup by slug.
+    expect(mockMapMarkers).toHaveBeenCalledWith(
       expect.objectContaining({
-        travelData: [
+        points: [
           expect.objectContaining({
             urlTravel: 'https://metravel.by/travels/nearby-route',
             travelId: 301,
@@ -303,5 +290,35 @@ describe('TravelMap (web)', () => {
     expect(markerElement.classList.add).toHaveBeenCalledWith(
       'metravel-travel-highlighted-marker'
     );
+  });
+
+  it('uses the shared zoom-driven cluster group and preserves popup action for the exact marker ID', async () => {
+    const coord = '53.9,27.56';
+    const highlightedPoint = { coord, key: 'focus-2', pointId: 2 };
+    const onPointSelect = jest.fn();
+    await render(
+      <TravelMap
+        travelData={[
+          { coord, id: 1, address: 'Первый' },
+          { coord, id: 2, address: 'Второй' },
+        ]}
+        enableClustering
+        selectedPointId={2}
+        highlightedPoint={highlightedPoint}
+        onPointSelect={onPointSelect}
+      />
+    );
+
+    expect(mockMapMarkers).not.toHaveBeenCalled();
+    const groupProps = mockMarkerClusterGroup.mock.calls.at(-1)?.[0];
+    expect(groupProps.points).toEqual([
+      expect.objectContaining({ id: '1', coord }),
+      expect.objectContaining({ id: '2', coord }),
+    ]);
+    expect(groupProps.routePointSelection).toEqual({ selectedPointId: 2, highlightedPoint });
+    const marker = { openPopup: jest.fn() };
+    act(() => groupProps.onMarkerClick(groupProps.points[1], { lat: 53.9, lng: 27.56 }, marker));
+    expect(onPointSelect).toHaveBeenCalledWith('2');
+    expect(marker.openPopup).toHaveBeenCalledTimes(1);
   });
 });

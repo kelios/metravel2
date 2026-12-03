@@ -178,23 +178,6 @@ jest.mock('@/components/MapPage/Map/useLeafletIcons', () => {
   return api
 })
 
-let mockShouldRenderClustersForTests = false
-jest.mock('@/components/MapPage/Map/useClustering', () => {
-  const api = {
-    useClustering: () => ({
-      shouldRenderClusters: mockShouldRenderClustersForTests,
-      clusters: mockShouldRenderClustersForTests
-        ? [{ key: 'test-cluster', bounds: [[53.9, 27.5], [54.0, 27.6]], items: [] }]
-        : [],
-    }),
-    __setShouldRenderClustersForTests: (value: boolean) => {
-      mockShouldRenderClustersForTests = value
-    },
-  }
-  void api.useClustering
-  return api
-})
-
 jest.mock('@/hooks/map/useMapClusters', () => ({
   useMapClusters: jest.fn(() => mockMapClustersResult),
 }))

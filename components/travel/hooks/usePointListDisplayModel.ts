@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { translate as i18nT } from '@/i18n'
+import type { TravelMapPointId } from '@/components/MapPage/Map/travelMapSelection'
 
 
 type PointPreviewItem = {
@@ -14,12 +15,18 @@ type ViewMode = 'cards' | 'list';
 export function usePointListDisplayModel({
   isMobile,
   points,
+  selectedPointId,
 }: {
   isMobile: boolean;
   points: PointPreviewItem[];
+  selectedPointId?: TravelMapPointId | null;
 }) {
   const [showList, setShowList] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
+
+  useEffect(() => {
+    if (selectedPointId != null) setShowList(true);
+  }, [selectedPointId]);
 
   const pointsCount = points.length;
   const countLabel = pointsCount > 0 ? ` (${pointsCount})` : '';

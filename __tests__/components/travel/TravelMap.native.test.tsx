@@ -1,16 +1,19 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 
+const mockInjectJavaScript = jest.fn()
+
 jest.mock('react-native-webview', () => ({
-  WebView: (props: any) => {
+  WebView: require('react').forwardRef((props: any, ref: any) => {
+    const React = require('react')
     const { View } = require('react-native')
+    React.useImperativeHandle(ref, () => ({ injectJavaScript: mockInjectJavaScript }))
     return <View testID="native-travel-map-webview" {...props} />
-  },
+  }),
 }))
 
 jest.mock('@/components/MapPage/MapPlaceBottomCard', () => ({
   __esModule: true,
   default: ({ point, onClose }: any) => {
-    const React = require('react')
     const { Text, View } = require('react-native')
     return point ? (
       <View testID="shared-map-place-bottom-card">
@@ -44,6 +47,10 @@ const point = {
 }
 
 describe('TravelMap native shared place card', () => {
+  beforeEach(() => {
+    mockInjectJavaScript.mockClear()
+  })
+
   it('opens the shared MapPlaceBottomCard when the WebView marker is selected', async () => {
     await render(<TravelMap travelData={[point]} height={420} />)
 
@@ -76,6 +83,57 @@ describe('TravelMap native shared place card', () => {
 
     expect(screen.getByTestId('shared-map-place-bottom-card')).toBeTruthy()
     expect(screen.getByText(point.coord)).toBeTruthy()
+  })
+
+  it('updates article focus without replacing the document or opening the popup', async () => {
+    const colocated = { ...point, id: 'p2', address: 'Галерея возле ратуши' }
+    const travelData = [point, colocated]
+    const map = await render(<TravelMap travelData={travelData} enableClustering />)
+    const htmlSource = screen.getByTestId('native-travel-map-webview').props.source
+
+    await map.rerender(
+      <TravelMap
+        travelData={travelData}
+        enableClustering
+        selectedPointId="p1"
+        highlightedPoint={{ coord: point.coord, key: 'first', pointId: 'p1' }}
+      />,
+    )
+    expect(mockInjectJavaScript).not.toHaveBeenCalled()
+
+    await fireEvent(screen.getByTestId('native-travel-map-webview'), 'loadEnd')
+    expect(mockInjectJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('\\"focusPointId\\":\\"p1\\"'))
+
+    await map.rerender(
+      <TravelMap
+        travelData={travelData}
+        enableClustering
+        selectedPointId="p2"
+        highlightedPoint={{ coord: colocated.coord, key: 'second', pointId: 'p2' }}
+      />,
+    )
+    expect(screen.getByTestId('native-travel-map-webview').props.source).toBe(htmlSource)
+    expect(mockInjectJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('\\"focusPointId\\":\\"p2\\"'))
+    expect(screen.queryByTestId('shared-map-place-bottom-card')).toBeNull()
+  })
+
+  it('identifies colocated markers by ID and filters unknown article point messages', async () => {
+    const colocated = { ...point, id: 2, address: 'Галерея возле ратуши' }
+    const onPointSelect = jest.fn()
+    await render(<TravelMap travelData={[point, colocated]} enableClustering onPointSelect={onPointSelect} />)
+
+    await fireEvent(screen.getByTestId('native-travel-map-webview'), 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'POINT_SELECT', pointId: 'unknown', coord: point.coord }) },
+    })
+    expect(onPointSelect).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('shared-map-place-bottom-card')).toBeNull()
+
+    await fireEvent(screen.getByTestId('native-travel-map-webview'), 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'POINT_SELECT', pointId: 2, coord: point.coord }) },
+    })
+    expect(onPointSelect).toHaveBeenCalledWith('2')
+    expect(screen.getByText(colocated.address)).toBeTruthy()
+    expect(screen.queryByText(point.address)).toBeNull()
   })
 
   it('mounts the toast host inside the modal so «Мои точки» save feedback is visible', async () => {

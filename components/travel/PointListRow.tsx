@@ -50,6 +50,7 @@ type PointListRowProps = {
   onOpenMap: (coordStr: string) => void | Promise<void>;
   onShare: (coordStr: string) => void | Promise<void>;
   point: PointLike;
+  selected?: boolean;
   styles: Record<string, any>;
 };
 
@@ -68,6 +69,7 @@ const PointListRow = React.memo(function PointListRow({
   placeholderBlurhash,
   placeholderColor,
   point,
+  selected,
   styles,
 }: PointListRowProps) {
   const [imageError, setImageError] = useState(false);
@@ -231,7 +233,13 @@ const PointListRow = React.memo(function PointListRow({
   );
 
   return (
-    <View style={styles.listRow} {...POINT_LIST_ROW_MARKER}>
+    <View
+      testID={`travel-point-row-${point.id}`}
+      style={[styles.listRow, selected && styles.selectedPoint]}
+      aria-current={Platform.OS === 'web' && selected ? true : undefined}
+      accessibilityState={selected ? { selected } : undefined}
+      {...POINT_LIST_ROW_MARKER}
+    >
       {Platform.OS === 'web' ? (
         <View
           style={[styles.listRowPressable, globalFocusStyles.focusable]}

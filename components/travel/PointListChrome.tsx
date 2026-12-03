@@ -16,6 +16,7 @@ import {
   type MediaPlaceholderData,
 } from '@/utils/travelMediaVariants';
 import type { TravelMediaImage } from '@/types/types';
+import { isSelectedTravelMapPoint, type TravelMapPointId } from '@/components/MapPage/Map/travelMapSelection';
 
 
 type PointLike = {
@@ -232,6 +233,7 @@ type WebPointListRowProps = {
   item: PointLike;
   index: number;
   isAdding: boolean;
+  selected: boolean;
   /** Манифест точки из `media.address_images` — заливка полей letterbox (#1208). */
   placeholder?: MediaPlaceholderData;
   getCategoryLabel: (raw: PointLike['categoryName'] | null | undefined) => string;
@@ -249,6 +251,7 @@ const WebPointListRow = React.memo(function WebPointListRow({
   item,
   index,
   isAdding,
+  selected,
   placeholder,
   getCategoryLabel,
   getImageUrl,
@@ -278,6 +281,7 @@ const WebPointListRow = React.memo(function WebPointListRow({
         void handleAddPoint(item);
       }}
       addButtonLoading={isAdding}
+      selected={selected}
       addButtonDisabled={false}
       onCardPress={onPointCardPress ? () => onPointCardPress(item) : undefined}
       colors={colors}
@@ -312,6 +316,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
   onShare,
   renderItem,
   safePoints,
+  selectedPointId,
   shouldRenderNativeList,
   shouldRenderWebCardsMode,
   shouldRenderWebListMode,
@@ -336,18 +341,24 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
   onShare: (coordStr: string) => void | Promise<void>;
   renderItem: ({ item }: { item: PointLike }) => React.ReactElement;
   safePoints: PointLike[];
+  selectedPointId?: TravelMapPointId | null;
   shouldRenderNativeList: boolean;
   shouldRenderWebCardsMode: boolean;
   shouldRenderWebListMode: boolean;
   styles: Record<string, any>;
 }) {
   const [visibleCount, setVisibleCount] = React.useState(20);
-  const visiblePoints = React.useMemo(
-    () => (safePoints.length > visibleCount ? safePoints.slice(0, visibleCount) : safePoints),
-    [safePoints, visibleCount],
+  const selectedIndex = React.useMemo(
+    () => safePoints.findIndex((point) => isSelectedTravelMapPoint(point.id, selectedPointId)),
+    [safePoints, selectedPointId],
   );
-  const remaining = safePoints.length - visibleCount;
-  const onShowMore = React.useCallback(() => setVisibleCount((c) => c + 20), []);
+  const displayCount = Math.max(visibleCount, selectedIndex + 1);
+  const visiblePoints = React.useMemo(
+    () => (safePoints.length > displayCount ? safePoints.slice(0, displayCount) : safePoints),
+    [safePoints, displayCount],
+  );
+  const remaining = safePoints.length - displayCount;
+  const onShowMore = React.useCallback(() => setVisibleCount(displayCount + 20), [displayCount]);
   const showMoreButton =
     remaining > 0 ? (
       <Pressable
@@ -372,6 +383,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
             item={item}
             index={idx}
             isAdding={addingPointId === item.id}
+            selected={selectedIndex === idx}
             placeholder={getMediaPlaceholderData(addressImages?.[String(item.id)])}
             getCategoryLabel={getCategoryLabel}
             getImageUrl={getImageUrl}
@@ -414,6 +426,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
     shouldRenderNativeList ? <FlashList
       key={`cols-${numColumns}`}
       data={safePoints as any}
+      extraData={selectedPointId}
       renderItem={renderItem as any}
       numColumns={numColumns as any}
       keyExtractor={keyExtractor as any}

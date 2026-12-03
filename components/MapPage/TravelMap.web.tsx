@@ -2,12 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native'
 
 import { useLeafletLoader } from '@/hooks/useLeafletLoader'
-import { useMapMarkers } from '@/hooks/useMapMarkers'
 import { attachOsmPoiOverlay } from '@/utils/mapWebOverlays/osmPoiOverlay'
 import { attachOsmCampingOverlay } from '@/utils/mapWebOverlays/osmCampingOverlay'
 import { useTheme, useThemedColors } from '@/hooks/useTheme'
 import MapMarkers from './Map/MapMarkers'
-import ClusterLayer from './Map/ClusterLayer'
+import MarkerClusterGroup from './Map/MarkerClusterGroup'
 import RouteLineLayer from './Map/RouteLineLayer'
 import { createMapPopupComponent } from './Map/createMapPopupComponent'
 import { useLeafletIcons } from './Map/useLeafletIcons'
@@ -24,9 +23,9 @@ import { useDockReservePx } from '@/components/layout/bottomChromeInset'
 import { LAYOUT } from '@/constants/layout'
 import { normalizePoint } from '@/components/map-core/types'
 import { getOsmTileUrl, getOsmTileCrossOrigin, OSM_PROXY_ATTRIBUTION, OSM_PROXY_MAX_ZOOM } from '@/config/mapWebLayers'
+import type { Point } from './Map/types'
+import type { TravelMapPointSelectionProps } from './Map/travelMapSelection'
 const IS_WEB = Platform.OS === 'web'
-
-const NOOP = () => {}
 
 // Встроенная (compact) travel-карта не должна перехватывать скролл страницы:
 // колесо зумит только с зажатым Ctrl/Cmd, обычный скролл уходит странице.
@@ -47,9 +46,8 @@ function CtrlWheelZoom({ useMap }: { useMap: () => any }) {
   return null
 }
 
-interface TravelMapProps {
+interface TravelMapProps extends TravelMapPointSelectionProps {
   travelData: any[]
-  highlightedPoint?: { coord: string; key: string }
   compact?: boolean
   initialZoom?: number
   height?: number
@@ -64,6 +62,8 @@ interface TravelMapProps {
 export const TravelMap: React.FC<TravelMapProps> = ({
   travelData = [],
   highlightedPoint,
+  selectedPointId,
+  onPointSelect,
   compact = false,
   initialZoom = 11,
   height,
@@ -79,7 +79,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const themeContextValue = useTheme()
   const { width: viewportWidth } = useWindowDimensions()
 
-  const safeTravelData = useMemo<any[]>(
+  const safeTravelData = useMemo(
     () => (Array.isArray(travelData) ? travelData.map((item, i) => normalizePoint(item, i)) : []),
     [travelData],
   )
@@ -88,6 +88,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const containerRef = useRef<any>(null)
   const markerByCoordRef = useRef<Map<string, any>>(new Map())
   const highlightedMarkerRef = useRef<any>(null)
+  const isClusterFocusPendingRef = useRef(false)
   const mountedRef = useRef(true)
   const [mapReady, setMapReady] = useState(false)
   const [markerRegistryVersion, setMarkerRegistryVersion] = useState(0)
@@ -174,14 +175,6 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const center = initialView.center
 
   const hintCenter = useMemo(() => ({ lat: center[0], lng: center[1] }), [center])
-
-  const { shouldRenderClusters, clusters, markers, markerOpacity } = useMapMarkers({
-    travelData: safeTravelData,
-    mapZoom: initialZoom,
-    expandedClusterKey: null,
-    mode: 'radius',
-    hintCenter,
-  })
 
   const PopupComponent = useMemo(() => {
     if (!rl) return null
@@ -309,8 +302,12 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const hasRenderableMapData = safeTravelData.length > 0 || normalizedRouteLines.length > 0
 
   useEffect(() => {
+    isClusterFocusPendingRef.current = Boolean(enableClustering && highlightedPoint)
+  }, [enableClustering, highlightedPoint])
+
+  useEffect(() => {
     if (!mapRef.current) return
-    if (!highlightedPoint) {
+    if (enableClustering || !highlightedPoint) {
       clearHighlightedMarker()
       return
     }
@@ -334,7 +331,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
     } catch (err) {
       console.warn('[TravelMap] Failed to highlight point:', err)
     }
-  }, [clearHighlightedMarker, highlightedPoint, markerRegistryVersion])
+  }, [clearHighlightedMarker, enableClustering, highlightedPoint, markerRegistryVersion])
 
   useEffect(() => {
     if (!IS_WEB || !mapRef.current || resizeTrigger === undefined) return
@@ -395,6 +392,9 @@ export const TravelMap: React.FC<TravelMapProps> = ({
 
   useEffect(() => {
     if (!mapReady) return
+    // A card can open/resize the collapsed map in the same commit that asks the
+    // cluster plugin to reveal its marker. Re-fitting all points would hide it.
+    if (isClusterFocusPendingRef.current) return
     // resizeTrigger в зависимостях: после ресайза/повторного раскрытия секции
     // карта перецентрируется на bounds (invalidateSize-эффект уже пересчитал размер).
     fitToBounds()
@@ -474,6 +474,23 @@ export const TravelMap: React.FC<TravelMapProps> = ({
     }
   }, [])
 
+  const handleMarkerClick = useCallback((point: Point) => {
+    if (point.id != null) onPointSelect?.(point.id)
+  }, [onPointSelect])
+
+  const handleClusteredMarkerClick = useCallback((
+    point: Point,
+    _coords: { lat: number; lng: number },
+    marker?: { openPopup?: () => void },
+  ) => {
+    handleMarkerClick(point)
+    marker?.openPopup?.()
+  }, [handleMarkerClick])
+  const routePointSelection = useMemo(
+    () => ({ selectedPointId, highlightedPoint }),
+    [selectedPointId, highlightedPoint],
+  )
+
   if (!leafletReady || leafletLoading) {
     return (
       <View style={[styles.mapContainer, mapContainerStyle, styles.loadingContainer]}>
@@ -495,8 +512,6 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const { MapContainer, TileLayer } = rl
   if (!MapContainer || !TileLayer) return null
 
-  const shouldCluster = enableClustering && shouldRenderClusters
-
   return (
     <View
       ref={containerRef}
@@ -506,6 +521,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       <MapContainer
         center={center}
         zoom={initialView.zoom}
+        maxZoom={enableClustering ? OSM_PROXY_MAX_ZOOM : undefined}
         style={{ width: '100%', height: '100%', minHeight: mapHeight }}
         zoomControl
         scrollWheelZoom={!compact}
@@ -561,38 +577,33 @@ export const TravelMap: React.FC<TravelMapProps> = ({
             />
           ))}
 
-        {customIcons?.meTravel && markers.length > 0 && !shouldCluster && PopupComponent && (
+        {customIcons?.meTravel && safeTravelData.length > 0 && !enableClustering && PopupComponent && (
           <MapMarkers
-            points={markers}
+            points={safeTravelData}
             icon={customIcons.meTravel}
             Marker={rl.Marker}
             Popup={rl.Popup}
             PopupContent={PopupComponent}
             popupProps={popupProps}
-            onMarkerClick={NOOP}
+            onMarkerClick={handleMarkerClick}
             hintCenter={hintCenter}
             useMap={rl.useMap}
             onMarkerInstance={handleMarkerInstance}
           />
         )}
 
-        {customIcons?.meTravel && markers.length > 0 && shouldCluster && PopupComponent && (
-          <ClusterLayer
+        {customIcons?.meTravel && safeTravelData.length > 0 && enableClustering && PopupComponent && (
+          <MarkerClusterGroup
             L={L}
-            clusters={clusters as any}
-            Marker={rl.Marker}
+            points={safeTravelData}
             Popup={rl.Popup}
             PopupContent={PopupComponent}
             popupProps={popupProps}
             markerIcon={customIcons.meTravel}
-            markerOpacity={markerOpacity}
-            expandedClusterKey={null}
-            expandedClusterItems={null as any}
             hintCenter={hintCenter}
-            onClusterZoom={NOOP}
-            onMarkerClick={NOOP}
+            onMarkerClick={handleClusteredMarkerClick}
             useMap={rl.useMap}
-            onMarkerInstance={handleMarkerInstance}
+            routePointSelection={routePointSelection}
           />
         )}
       </MapContainer>

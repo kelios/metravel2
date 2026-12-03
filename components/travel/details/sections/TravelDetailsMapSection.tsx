@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react'
+import React from 'react'
 import { Platform, View, useWindowDimensions } from 'react-native'
 
 import type { Travel } from '@/types/types'
@@ -30,6 +30,7 @@ export const TravelDetailsMapSection: React.FC<{
     downloadingRouteId,
     handleDownloadRoute,
     handleMapOpenChange,
+    handleMapPointSelect,
     handlePointCardPress,
     hasEmbeddedCoords,
     hasTravelAddressPoints,
@@ -38,6 +39,7 @@ export const TravelDetailsMapSection: React.FC<{
     mapOpened,
     mapResizeTrigger,
     placeHints,
+    selectedPointId,
     setWeatherVisible,
     shouldForceRenderExcursions,
     shouldForceRenderMap,
@@ -73,10 +75,6 @@ export const TravelDetailsMapSection: React.FC<{
 
   const colors = useThemedColors()
   const isMobile = width < METRICS.breakpoints.tablet
-  const handleTravelPointCardPress = useCallback((point: any) => {
-    handlePointCardPress(point)
-  }, [handlePointCardPress])
-
   return (
     <>
       <DataFreshnessNotice style={{ marginBottom: 12 }} />
@@ -114,6 +112,8 @@ export const TravelDetailsMapSection: React.FC<{
             handleMapOpenChange={handleMapOpenChange}
             hasMapData={hasMapData}
             highlightedPoint={highlightedPoint}
+            selectedPointId={selectedPointId}
+            onPointSelect={handleMapPointSelect}
             isLoading={isLoading}
             isRoutePreviewLoading={isRoutePreviewLoading}
             isRoutePreviewReady={isRoutePreviewReady}
@@ -143,7 +143,8 @@ export const TravelDetailsMapSection: React.FC<{
 
       <TravelPointsBlock
         anchors={anchors}
-        handlePointCardPress={handleTravelPointCardPress}
+        handlePointCardPress={handlePointCardPress}
+        selectedPointId={selectedPointId}
         styles={styles}
         travel={travel}
       />

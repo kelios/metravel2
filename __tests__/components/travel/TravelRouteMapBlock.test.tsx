@@ -118,7 +118,8 @@ describe('TravelRouteMapBlock', () => {
   })
 
   it('renders interactive map branch with route lines and elevation profiles', async () => {
-    await render(<TravelRouteMapBlock {...baseProps} />)
+    const onPointSelect = jest.fn()
+    await render(<TravelRouteMapBlock {...baseProps} selectedPointId={1} onPointSelect={onPointSelect} />)
 
     await act(async () => {
       await Promise.resolve()
@@ -139,6 +140,9 @@ describe('TravelRouteMapBlock', () => {
         routeLines: [{ color: '#123456', coords: [[53.9, 27.56], [52.1, 23.7]] }],
         travelData: baseProps.travel.travelAddress,
         highlightedPoint: undefined,
+        enableClustering: true,
+        selectedPointId: 1,
+        onPointSelect,
       })
     )
 

@@ -63,6 +63,93 @@ describe('MarkerClusterGroup', () => {
     ;(global as any).document = originalDocument
   })
 
+  it('reveals exact article point IDs inside the shared cluster without opening the popup', async () => {
+    const makeMarker = () => {
+      const element = originalDocument.createElement('button')
+      const handlers = new Map<string, () => void>()
+      const marker = {
+        bindPopup: jest.fn(),
+        bindTooltip: jest.fn(),
+        openPopup: jest.fn(),
+        getElement: () => element,
+        on: jest.fn((event: string, handler: () => void) => handlers.set(event, handler)),
+        off: jest.fn(),
+      }
+      return { element, handlers, marker }
+    }
+    const first = makeMarker()
+    const second = makeMarker()
+    const group = {
+      addLayers: jest.fn(),
+      clearLayers: jest.fn(),
+      on: jest.fn(),
+      off: jest.fn(),
+      zoomToShowLayer: jest.fn(),
+    }
+    const map = { addLayer: jest.fn(), removeLayer: jest.fn(), invalidateSize: jest.fn(), getMaxZoom: () => 19 }
+    const L = {
+      markerClusterGroup: jest.fn(() => group),
+      marker: jest.fn().mockReturnValueOnce(first.marker).mockReturnValueOnce(second.marker),
+      divIcon: jest.fn(),
+    }
+    const coord = '53.9,27.56'
+    const baseProps = {
+      L,
+      useMap: () => map,
+      points: [{ id: '1', coord, address: 'Первый' }, { id: '2', coord, address: 'Второй' }],
+      markerIcon: {},
+      PopupContent: () => null,
+      Popup: () => null,
+      popupProps: { closeOnClick: false },
+    }
+    const { queryClient, rerender } = await renderWithClient(
+      <MarkerClusterGroup
+        {...baseProps}
+        routePointSelection={{ selectedPointId: 2, highlightedPoint: { coord, key: 'first-focus', pointId: 2 } }}
+      />,
+    )
+
+    await act(async () => { await new Promise<void>((resolve) => requestAnimationFrame(() => resolve())) })
+    expect(group.addLayers).toHaveBeenCalledWith([first.marker, second.marker])
+    expect(first.marker.bindPopup).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ closeOnClick: false }),
+    )
+    expect(L.markerClusterGroup).toHaveBeenCalledWith(
+      expect.objectContaining({ disableClusteringAtZoom: 20, spiderfyOnMaxZoom: true }),
+    )
+    expect(group.zoomToShowLayer).toHaveBeenCalledTimes(1)
+    expect(group.zoomToShowLayer).toHaveBeenLastCalledWith(second.marker, expect.any(Function))
+    expect(map.invalidateSize).toHaveBeenCalledWith({ animate: false, pan: false })
+    expect(map.invalidateSize.mock.invocationCallOrder[0]).toBeLessThan(
+      group.zoomToShowLayer.mock.invocationCallOrder[0],
+    )
+    expect(first.element.getAttribute('aria-pressed')).toBe('false')
+    expect(second.element.getAttribute('aria-pressed')).toBe('true')
+
+    const revealSecond = group.zoomToShowLayer.mock.calls[0][1]
+    await rerender(
+      <QueryClientProvider client={queryClient}>
+        <MarkerClusterGroup
+          {...baseProps}
+          routePointSelection={{ selectedPointId: '1', highlightedPoint: { coord, key: 'second-focus', pointId: '1' } }}
+        />
+      </QueryClientProvider>,
+    )
+    await act(async () => { await new Promise<void>((resolve) => requestAnimationFrame(() => resolve())) })
+    expect(group.zoomToShowLayer).toHaveBeenLastCalledWith(first.marker, expect.any(Function))
+    revealSecond()
+    first.handlers.get('add')?.()
+    expect(first.element.getAttribute('data-point-id')).toBe('1')
+    expect(first.element.getAttribute('aria-pressed')).toBe('true')
+    expect(first.element.classList.contains('metravel-travel-highlighted-marker')).toBe(true)
+    expect(second.element.getAttribute('aria-pressed')).toBe('false')
+    expect(second.element.classList.contains('metravel-travel-highlighted-marker')).toBe(false)
+    expect(first.marker.openPopup).not.toHaveBeenCalled()
+    expect(second.marker.openPopup).not.toHaveBeenCalled()
+    expect(group.addLayers).toHaveBeenCalledTimes(1)
+  })
+
   it('forwards popup options and binds untrusted addresses as text nodes', async () => {
     const address = '<svg/onload=alert(1)>'
     const popupOpen = jest.fn()

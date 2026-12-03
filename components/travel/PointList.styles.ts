@@ -5,6 +5,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 
 export const createPointListStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.create<any>({
   wrapper: { width: '100%', marginTop: DESIGN_TOKENS.spacing.lg },
+  selectedPoint: { borderColor: colors.primary },
   statusCard: {
     backgroundColor: colors.surface,
     borderRadius: DESIGN_TOKENS.radii.md,

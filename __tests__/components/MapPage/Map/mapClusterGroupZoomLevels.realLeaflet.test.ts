@@ -47,6 +47,34 @@ const createMap = () =>
 const deterministic = { animate: false, chunkedLoading: false } as any;
 
 describe('createMapClusterGroup: смена уровней зума карты после постановки группы', () => {
+  it('keeps coincident article markers accessible at max zoom and splits nearby ones', () => {
+    const map = createMap();
+    const { group, dispose } = createMapClusterGroup(L, map, {
+      overrides: { ...deterministic, disableClusteringAtZoom: map.getMaxZoom() + 1 },
+    });
+    const first = L.marker([50.06143, 19.93658]);
+    const second = L.marker([50.06143, 19.93658]);
+    // At zoom 19 this is farther than the cluster radius and still in view.
+    const nearby = L.marker([50.06193, 19.93658]);
+    try {
+      map.addLayer(group);
+      group.addLayers([first, second, nearby]);
+      expect(group.getVisibleParent(first).getChildCount()).toBe(3);
+
+      map.setZoom(map.getMaxZoom());
+      expect(group.getVisibleParent(first).getChildCount()).toBe(2);
+      expect(map.hasLayer(nearby)).toBe(true);
+
+      const onReveal = jest.fn();
+      group.zoomToShowLayer(second, onReveal);
+      expect(onReveal).toHaveBeenCalledTimes(1);
+      expect(map.hasLayer(second)).toBe(true);
+    } finally {
+      dispose();
+      map.remove();
+    }
+  });
+
   it('одиночный маркер виден после того, как карта подняла minZoom', () => {
     const map = createMap();
     const { group, dispose } = createMapClusterGroup(L, map, { overrides: deterministic });

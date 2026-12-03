@@ -107,6 +107,31 @@ describe('PointList (web coordinates list uses popup template)', () => {
     restoreWindowStubs();
   });
 
+  it('reveals a selected point beyond the first page in the quick list and clears the previous selection', async () => {
+    const prevOs = Platform.OS;
+    (Platform as any).OS = 'web';
+    const points = Array.from({ length: 22 }, (_, index) => ({
+      ...basePoint,
+      id: String(index + 1),
+      address: `Place ${index + 1}`,
+    }));
+
+    try {
+      const { getByTestId, getByLabelText, queryByTestId, rerender } = await render(
+        <PointList points={points} selectedPointId={1} />
+      );
+      await fireEvent.press(getByLabelText('Список'));
+      expect(getByTestId('travel-point-row-1').props.accessibilityState).toEqual({ selected: true });
+      expect(queryByTestId('travel-point-row-22')).toBeNull();
+
+      await rerender(<PointList points={points} selectedPointId={22} />);
+      expect(getByTestId('travel-point-row-1').props.accessibilityState).toBeUndefined();
+      expect(getByTestId('travel-point-row-22').props.accessibilityState).toEqual({ selected: true });
+    } finally {
+      (Platform as any).OS = prevOs;
+    }
+  });
+
   it('shows point cards by default and keeps preview available after collapse', async () => {
     const prevOs = Platform.OS;
     (Platform as any).OS = 'web';

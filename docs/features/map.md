@@ -306,8 +306,9 @@ refetch, pagination, pan/zoom и переключение `radius`/`route` не 
   (полный перевод на лёгкий вариант — после замера на эмуляторе). `geoBanner` на mobile web — непрозрачный фон без `backdropFilter`.
 - Тайлы (`useMapInstance`): `updateWhenIdle: L.Browser.mobile`, `keepBuffer:
   mobile ? 2 : 4`.
-- `ClusterLayer.tsx` остаётся только у встроенной карты travel
-  (`TravelMap.web.tsx`).
+- Встроенная карта статьи (#3574) использует тот же `MarkerClusterGroup`.
+  Выбранный ID связывает метку с карточкой. Запрос фокуса раскрывает группу
+  через `zoomToShowLayer`, а тап по метке открывает попап.
 
 Статический HTML bootstrap заранее загружает Leaflet/MarkerCluster CSS и может
 сделать только connection-level preconnect к внешнему proxy в local/dev. Он не

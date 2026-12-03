@@ -11,6 +11,7 @@ const mockTravelPointsBlock = jest.fn((_props: any) => null)
 const mockSetMapSectionRef = jest.fn()
 const mockHandleDownloadRoute = jest.fn()
 const mockHandleMapOpenChange = jest.fn()
+const mockHandleMapPointSelect = jest.fn()
 const mockHandlePointCardPress = jest.fn()
 const mockSetWeatherVisible = jest.fn()
 
@@ -34,6 +35,7 @@ jest.mock('@/components/travel/details/hooks/useTravelDetailsMapSectionModel', (
     downloadingRouteId: 7,
     handleDownloadRoute: mockHandleDownloadRoute,
     handleMapOpenChange: mockHandleMapOpenChange,
+    handleMapPointSelect: mockHandleMapPointSelect,
     handlePointCardPress: mockHandlePointCardPress,
     hasEmbeddedCoords: true,
     hasTravelAddressPoints: true,
@@ -43,6 +45,7 @@ jest.mock('@/components/travel/details/hooks/useTravelDetailsMapSectionModel', (
     mapOpened: true,
     mapResizeTrigger: 3,
     placeHints: [{ name: 'Минск', coord: '53.9,27.56' }],
+    selectedPointId: 1,
     setWeatherVisible: mockSetWeatherVisible,
     shouldForceRenderExcursions: true,
     shouldForceRenderMap: true,
@@ -160,6 +163,8 @@ describe('TravelDetailsMapSection', () => {
         handleMapOpenChange: mockHandleMapOpenChange,
         hasMapData: true,
         highlightedPoint: { coord: '53.9,27.56', key: 'point-1' },
+        selectedPointId: 1,
+        onPointSelect: mockHandleMapPointSelect,
         isLoading: false,
         isRoutePreviewLoading: false,
         mapOpenTrigger: 2,
@@ -184,6 +189,7 @@ describe('TravelDetailsMapSection', () => {
       expect.objectContaining({
         anchors,
         handlePointCardPress: expect.any(Function),
+        selectedPointId: 1,
         travel,
       })
     )

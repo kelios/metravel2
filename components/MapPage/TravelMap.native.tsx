@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native'
 import { WebView } from 'react-native-webview'
 
@@ -13,6 +13,8 @@ import { normalizePoint } from '@/components/map-core/types'
 import MapPlaceBottomCard from '@/components/MapPage/MapPlaceBottomCard'
 import ModalToastHost from '@/components/ui/ModalToastHost'
 import { buildBirdMarkerHtml } from './Map/mapMarkerStyles'
+import type { TravelMapPointSelectionProps } from './Map/travelMapSelection'
+import { parseWebViewJsonObject, serializeForInlineScript } from '@/utils/webViewBridge'
 import {
   DEFAULT_CENTER,
   extractTravelPoints,
@@ -21,9 +23,8 @@ import {
   parseCoordString,
 } from './Map/travelMapGeometry'
 
-interface TravelMapProps {
-  travelData: any[]
-  highlightedPoint?: { coord: string; key: string }
+interface TravelMapProps extends TravelMapPointSelectionProps {
+  travelData: unknown[]
   compact?: boolean
   initialZoom?: number
   height?: number
@@ -37,6 +38,7 @@ interface TravelMapProps {
 }
 
 type NativePoint = {
+  id: string
   coord: string
   address: string
   travelImageThumbUrl?: string
@@ -64,9 +66,12 @@ const withAlpha = (color: string, alpha: number) => {
 export const TravelMap: React.FC<TravelMapProps> = ({
   travelData = [],
   highlightedPoint,
+  selectedPointId,
+  onPointSelect,
   compact = false,
   initialZoom = 11,
   height,
+  enableClustering = false,
   showPointPageAction = false,
   showRouteLine = false,
   routeLineCoords: routeLineCoordsProp,
@@ -79,7 +84,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const [isLoading, setIsLoading] = useState(true)
   const [selectedPoint, setSelectedPoint] = useState<NativePoint | null>(null)
   const webViewRef = useRef<WebView>(null)
-  const mapReadyRef = useRef(false)
+  const readyHtmlRef = useRef<string | null>(null)
 
   const safeTravelData = useMemo<NativePoint[]>(() => {
     if (!Array.isArray(travelData)) return []
@@ -87,6 +92,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       .map((item, i) => normalizePoint(item, i))
       .filter((p) => parseCoordString(p.coord) !== null)
       .map((p) => ({
+        id: String(p.id),
         coord: p.coord,
         address: p.address || '',
         travelImageThumbUrl: p.travelImageThumbUrl,
@@ -97,6 +103,18 @@ export const TravelMap: React.FC<TravelMapProps> = ({
         travelId: showPointPageAction ? p.travelId : undefined,
       }))
   }, [showPointPageAction, travelData])
+  const pointsById = useMemo(() => new Map(safeTravelData.map((point) => [point.id, point])), [safeTravelData])
+  // The article carries focus over the bridge, so its HTML and initial center
+  // stay stable when the chosen point changes.
+  const legacyHighlightCoord = enableClustering ? null : highlightedPoint?.coord ?? null
+  const focusPointId = highlightedPoint && (
+    highlightedPoint.pointId == null
+      ? safeTravelData.find((point) => point.coord === highlightedPoint.coord)?.id
+      : String(highlightedPoint.pointId)
+  )
+  const currentPointId = selectedPointId === undefined
+    ? focusPointId
+    : selectedPointId === null ? null : String(selectedPointId)
 
   const normalizedRouteLines = useMemo(() => {
     if (!showRouteLine) return [] as Array<{ coords: [number, number][]; color?: string }>
@@ -122,28 +140,26 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       const first = normalizedRouteLines[0]?.coords?.[0]
       if (Array.isArray(first) && isValidLatLng(first[0], first[1])) return [first[0], first[1]]
     }
-    if (highlightedPoint?.coord) {
-      const parsed = parseCoordString(highlightedPoint.coord)
+    if (legacyHighlightCoord) {
+      const parsed = parseCoordString(legacyHighlightCoord)
       if (parsed) return parsed
     }
     if (safeTravelData.length === 0) return DEFAULT_CENTER
     return parseCoordString(safeTravelData[0]?.coord) ?? DEFAULT_CENTER
-  }, [normalizedRouteLines, highlightedPoint, safeTravelData])
+  }, [normalizedRouteLines, legacyHighlightCoord, safeTravelData])
 
   const hasRenderableMapData = safeTravelData.length > 0 || normalizedRouteLines.length > 0
 
   useEffect(() => {
-    if (!selectedPoint) return
-    const stillExists = safeTravelData.some((point) => point.coord === selectedPoint.coord)
-    if (!stillExists) setSelectedPoint(null)
-  }, [safeTravelData, selectedPoint])
+    if (selectedPoint && !pointsById.has(selectedPoint.id)) setSelectedPoint(null)
+  }, [pointsById, selectedPoint])
 
   useEffect(() => {
-    const coord = String(highlightedPoint?.coord ?? '').trim()
+    const coord = String(legacyHighlightCoord ?? '').trim()
     if (!coord) return
     const point = safeTravelData.find((item) => item.coord === coord)
     if (point) setSelectedPoint(point)
-  }, [highlightedPoint?.coord, safeTravelData])
+  }, [legacyHighlightCoord, safeTravelData])
 
   const mapHeight = height || (compact ? 400 : 600)
   const mapBorderRadius = compact ? 12 : 16
@@ -155,7 +171,10 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       buildTravelMapNativeHtml({
         points: safeTravelData,
         routes: normalizedRouteLines,
-        highlightCoord: highlightedPoint?.coord ?? null,
+        highlightCoord: legacyHighlightCoord,
+        enableClustering,
+        accentColor: colors.primaryDark,
+        accentTextColor: colors.textOnPrimary,
         center,
         initialZoom,
         surfaceColor: colors.surface,
@@ -165,33 +184,47 @@ export const TravelMap: React.FC<TravelMapProps> = ({
     [
       safeTravelData,
       normalizedRouteLines,
-      highlightedPoint,
+      legacyHighlightCoord,
+      enableClustering,
       center,
       initialZoom,
-      colors,
+      colors.primaryDark,
+      colors.textOnPrimary,
+      colors.surface,
       routeColor,
     ],
   )
+  const source = useMemo(() => ({ html: htmlContent }), [htmlContent])
+  const focusKey = highlightedPoint?.key ?? null
+  const applySelection = useCallback(() => {
+    if (!enableClustering || readyHtmlRef.current !== htmlContent) return
+    const pointId = currentPointId && pointsById.has(currentPointId) ? currentPointId : null
+    const message = serializeForInlineScript(JSON.stringify({
+      type: 'POINT_SELECTION',
+      pointId,
+      focusPointId: focusPointId ?? null,
+      focusKey,
+    }))
+    webViewRef.current?.injectJavaScript(
+      `window.dispatchEvent(new MessageEvent('message', { data: ${message} })); true;`,
+    )
+  }, [currentPointId, enableClustering, focusKey, focusPointId, htmlContent, pointsById])
+  useEffect(applySelection, [applySelection])
 
   const containerStyle = useMemo(
     () => ({ height: mapHeight, borderRadius: mapBorderRadius }),
     [mapHeight, mapBorderRadius],
   )
 
-  // При смене html (новые данные) WebView перезагружается — сбрасываем флаг готовности.
-  useEffect(() => {
-    mapReadyRef.current = false
-  }, [htmlContent])
-
   // При изменении resizeTrigger (раскрытие ToggleableMap / resize) просим WebView
   // пересчитать размер карты и заново подогнать рамку под все точки.
   useEffect(() => {
     if (resizeTrigger === undefined) return
-    if (!mapReadyRef.current) return
+    if (readyHtmlRef.current !== htmlContent) return
     webViewRef.current?.injectJavaScript(
       "(function(){try{window.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'RESIZE'})}));}catch(e){}})();true;",
     )
-  }, [resizeTrigger])
+  }, [htmlContent, resizeTrigger])
 
   if (!hasRenderableMapData) {
     return (
@@ -210,36 +243,39 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       )}
       <WebView
         ref={webViewRef}
-        source={{ html: htmlContent }}
+        source={source}
         style={styles.webview}
         javaScriptEnabled
         domStorageEnabled
         startInLoadingState
+        onLoadStart={() => {
+          readyHtmlRef.current = null
+          setIsLoading(true)
+        }}
         onLoadEnd={() => {
-          mapReadyRef.current = true
+          readyHtmlRef.current = htmlContent
           setIsLoading(false)
+          applySelection()
         }}
         onMessage={async (event) => {
-          const raw = String(event?.nativeEvent?.data ?? '')
-          if (!raw) return
-          try {
-            const parsed = JSON.parse(raw)
-            if (parsed?.type === 'POINT_SELECT') {
-              const coord = String(parsed?.coord ?? '').trim()
-              const point = safeTravelData.find((item) => item.coord === coord)
-              if (point) setSelectedPoint(point)
-              return
+          const parsed = parseWebViewJsonObject(event.nativeEvent.data)
+          if (parsed?.type === 'POINT_SELECT') {
+            const pointId = parsed.pointId
+            const coord = typeof parsed.coord === 'string' ? parsed.coord.trim() : null
+            const point = typeof pointId === 'string' || typeof pointId === 'number'
+              ? pointsById.get(String(pointId))
+              : !enableClustering && coord
+                ? safeTravelData.find((item) => item.coord === coord)
+                : undefined
+            if (point) {
+              setSelectedPoint(point)
+              onPointSelect?.(point.id)
             }
-            if (parsed?.type === 'CLEAR_SELECTED_POINT') {
-              setSelectedPoint(null)
-              return
-            }
-            if (parsed?.type === 'OPEN_URL') {
-              // Ссылка на статью/наш сайт — экран приложения, не Safari (#2135).
-              await openNativeMapLink(parsed?.url)
-            }
-          } catch {
-            // noop
+          } else if (parsed?.type === 'CLEAR_SELECTED_POINT') {
+            setSelectedPoint(null)
+          } else if (parsed?.type === 'OPEN_URL') {
+            // Ссылка на статью/наш сайт — экран приложения, не Safari (#2135).
+            await openNativeMapLink(parsed.url).catch(() => undefined)
           }
         }}
         scrollEnabled
@@ -252,7 +288,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       >
         <View style={[styles.modalRoot, { backgroundColor: colors.background }]}>
           <MapPlaceBottomCard
-            point={selectedPoint as any}
+            point={selectedPoint}
             userLocation={null}
             onClose={() => setSelectedPoint(null)}
             topInset={(insets?.top ?? 0) + LAYOUT.headerHeight}

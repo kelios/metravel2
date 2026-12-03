@@ -58,6 +58,7 @@ type PointListCardRendererProps = {
   placeholderBlurhash?: string | null
   placeholderColor?: string | null
   relatedTravelUrl?: string
+  selected?: boolean
   responsive: {
     coordSize: number
     imageMinHeight: number
@@ -84,6 +85,7 @@ const PointListCardRenderer = React.memo(function PointListCardRenderer({
   placeholderBlurhash,
   placeholderColor,
   relatedTravelUrl,
+  selected,
   styles,
 }: PointListCardRendererProps) {
   const isMobileWeb = Platform.OS === 'web' && isMobile
@@ -101,6 +103,8 @@ const PointListCardRenderer = React.memo(function PointListCardRenderer({
   return (
     <View
       testID={`travel-point-card-viewport-${item.id}`}
+      aria-current={Platform.OS === 'web' && selected ? true : undefined}
+      accessibilityState={selected ? { selected } : undefined}
       ref={mediaVisibility.ref}
       onLayout={mediaVisibility.onLayout}
       collapsable={false}
@@ -134,7 +138,7 @@ const PointListCardRenderer = React.memo(function PointListCardRenderer({
         isSaved={itemModel.isSaved}
         imageHeight={cardImageHeight}
         width={isWebGrid ? undefined : isMobileWeb ? undefined : Platform.OS === 'web' ? 300 : undefined}
-        style={cardStyle}
+        style={[cardStyle, selected && styles.selectedPoint]}
         webTouchAction={isMobileWeb ? 'pan-x pan-y' : undefined}
         compact
         popupAligned

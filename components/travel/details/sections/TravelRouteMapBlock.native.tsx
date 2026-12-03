@@ -9,6 +9,7 @@ import { TravelMap } from '@/components/MapPage/TravelMap'
 import RouteElevationProfile from '@/components/travel/details/sections/RouteElevationProfile'
 import type { RouteFilePointItem } from '@/hooks/useRouteFilePreviews'
 import type { Travel } from '@/types/types'
+import type { TravelMapPointSelectionProps } from '@/components/MapPage/Map/travelMapSelection'
 
 import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { useTravelRouteMapBlockModel } from '../hooks/useTravelRouteMapBlockModel'
@@ -31,7 +32,9 @@ export const TravelRouteMapBlock: React.FC<{
   handleDownloadRoute: (file: any) => void
   handleMapOpenChange: (open: boolean) => void
   hasMapData: boolean
-  highlightedPoint: { coord: string; key: string } | null
+  highlightedPoint: TravelMapPointSelectionProps['highlightedPoint'] | null
+  selectedPointId?: TravelMapPointSelectionProps['selectedPointId']
+  onPointSelect?: TravelMapPointSelectionProps['onPointSelect']
   isLoading: boolean
   isRoutePreviewLoading: boolean
   /** Web reserve readiness; native keeps its existing rendering. */
@@ -54,6 +57,8 @@ export const TravelRouteMapBlock: React.FC<{
   handleMapOpenChange,
   hasMapData,
   highlightedPoint,
+  selectedPointId,
+  onPointSelect,
   isLoading,
   isRoutePreviewLoading,
   keyPointLabels,
@@ -117,6 +122,9 @@ export const TravelRouteMapBlock: React.FC<{
                 <TravelMap
                   travelData={travelMapPoints}
                   highlightedPoint={highlightedPoint ?? undefined}
+                  selectedPointId={selectedPointId}
+                  onPointSelect={onPointSelect}
+                  enableClustering
                   resizeTrigger={mapResizeTrigger}
                   compact
                   height={560}

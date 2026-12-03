@@ -12,6 +12,8 @@ import * as leafletNamespace from 'leaflet';
 import 'leaflet.markercluster';
 
 import { NATIVE_ROUTE_CLUSTER_SCRIPT } from '@/components/MapPage/Map/nativeRouteClusterScript';
+import { buildTravelMapNativeHtml } from '@/components/MapPage/Map/travelMapNativeHtml';
+import { LEAFLET_MARKERCLUSTER_JS } from '@/utils/leafletMarkerClusterInlineAsset';
 
 const L = ((leafletNamespace as any).default ?? leafletNamespace) as typeof import('leaflet');
 
@@ -60,4 +62,82 @@ describe('NATIVE_ROUTE_CLUSTER_SCRIPT: смена minZoom карты после 
     expect(map.hasLayer(marker)).toBe(true);
     map.remove();
   });
+});
+
+it('allows article focus to reveal a specific colocated marker without sending a popup event', () => {
+  const coord = '53.9,27.56';
+  const html = buildTravelMapNativeHtml({
+    points: [{ id: 'one', coord }, { id: 'two', coord }, { id: 'three', coord: '53.905,27.57' }],
+    routes: [],
+    highlightCoord: null,
+    enableClustering: true,
+    center: [53.9, 27.56],
+    initialZoom: 11,
+    surfaceColor: '#ffffff',
+    routeColor: '#e07840',
+    birdMarkerHtml: '<div></div>',
+  });
+  const source = new DOMParser().parseFromString(html, 'text/html').querySelector('body script')?.textContent ?? '';
+  expect(source.includes(LEAFLET_MARKERCLUSTER_JS)).toBe(true);
+  expect(source).toContain(NATIVE_ROUTE_CLUSTER_SCRIPT);
+  const run = new Function(
+    'L',
+    'document',
+    'window',
+    'requestAnimationFrame',
+    'setTimeout',
+    `${source.replace(LEAFLET_MARKERCLUSTER_JS, '')}\nreturn { map, clusterGroup, markersById };`,
+  );
+  const container = createSizedContainer(390, 520);
+  container.id = 'map';
+  const bridgeWindow = Object.assign(new EventTarget(), {
+    ReactNativeWebView: { postMessage: jest.fn() },
+  });
+  const { map, clusterGroup, markersById } = run(
+    L,
+    new EventTarget(),
+    bridgeWindow,
+    (callback: () => void) => callback(),
+    jest.fn(),
+  );
+  try {
+    const one = markersById.get('one');
+    const two = markersById.get('two');
+    map.setView([53.9, 27.56], 11, { animate: false });
+    expect(clusterGroup.getVisibleParent(one).getChildCount()).toBe(3);
+    map.setView([53.9, 27.56], map.getMaxZoom(), { animate: false });
+    expect(clusterGroup.getVisibleParent(one).getChildCount()).toBe(2);
+    expect(clusterGroup.getVisibleParent(one) === clusterGroup.getVisibleParent(two)).toBe(true);
+
+    bridgeWindow.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'POINT_SELECTION', pointId: 'two', focusPointId: 'two', focusKey: 'first' }),
+    }));
+
+    expect(two.getElement()?.getAttribute('aria-pressed')).toBe('true');
+    expect(one.getElement()?.getAttribute('aria-pressed')).toBe('false');
+    expect(bridgeWindow.ReactNativeWebView.postMessage).not.toHaveBeenCalled();
+
+    // A GPX preview marker has a popup but no matching article row. If RN
+    // ignores its selection, the earlier article marker stays highlighted.
+    markersById.get('three').fire('click');
+    expect(bridgeWindow.ReactNativeWebView.postMessage).toHaveBeenLastCalledWith(
+      JSON.stringify({ type: 'POINT_SELECT', pointId: 'three', coord: '53.905,27.57' }),
+    );
+    expect(two.getElement()?.getAttribute('aria-pressed')).toBe('true');
+
+    one.fire('click');
+    expect(bridgeWindow.ReactNativeWebView.postMessage).toHaveBeenLastCalledWith(
+      JSON.stringify({ type: 'POINT_SELECT', pointId: 'one', coord }),
+    );
+    expect(two.getElement()?.getAttribute('aria-pressed')).toBe('true');
+
+    bridgeWindow.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'POINT_SELECTION', pointId: 'one' }),
+    }));
+    expect(one.getElement()?.getAttribute('aria-pressed')).toBe('true');
+    expect(two.getElement()?.getAttribute('aria-pressed')).toBe('false');
+  } finally {
+    map.remove();
+    container.remove();
+  }
 });

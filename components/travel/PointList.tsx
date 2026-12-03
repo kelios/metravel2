@@ -32,6 +32,7 @@ import {
 } from '@/components/travel/hooks/usePointListResponsiveModel';
 import { createPointListStyles } from '@/components/travel/PointList.styles';
 import { isPhoneLayout } from '@/utils/phoneLayout';
+import { isSelectedTravelMapPoint, type TravelMapPointId } from '@/components/MapPage/Map/travelMapSelection';
 
 type Point = {
   id: string;
@@ -57,6 +58,7 @@ type PointListProps = {
   baseTravelId?: string | number | null;
   travelName?: string;
   onPointCardPress?: (point: Point) => void;
+  selectedPointId?: TravelMapPointId | null;
   /**
    * `media.address_images` из payload путешествия: словарь `id точки → манифест`
    * с `dominant_color`/`blurhash`. Нужен, чтобы поля letterbox под портретным
@@ -180,7 +182,9 @@ const openExternal = async (url: string) => {
 
 /* ---------------- list ---------------- */
 
-const PointList: React.FC<PointListProps> = ({ points, baseUrl, baseTravelId, travelName, onPointCardPress, addressImages }) => {
+const PointList: React.FC<PointListProps> = ({
+  points, baseUrl, baseTravelId, travelName, onPointCardPress, selectedPointId, addressImages,
+}) => {
   const colors = useThemedColors(); // ✅ РЕДИЗАЙН: Темная тема
   const safePoints = useMemo(() => (Array.isArray(points) ? points : []), [points]);
   // The deferred map section mounts after hydration. A zero-width first render
@@ -206,6 +210,7 @@ const PointList: React.FC<PointListProps> = ({ points, baseUrl, baseTravelId, tr
   } = usePointListDisplayModel({
     isMobile,
     points: safePoints,
+    selectedPointId,
   });
 
   // ✅ УЛУЧШЕНИЕ: Мемоизация стилей с динамическими цветами
@@ -269,6 +274,7 @@ const PointList: React.FC<PointListProps> = ({ points, baseUrl, baseTravelId, tr
           isWebGrid={isWebGrid}
           item={item}
           itemModel={itemModel}
+          selected={isSelectedTravelMapPoint(item.id, selectedPointId)}
           numColumns={numColumns}
           onCopy={onCopy}
           onOpenMap={onOpenMap}
@@ -298,6 +304,7 @@ const PointList: React.FC<PointListProps> = ({ points, baseUrl, baseTravelId, tr
       onPointCardPress,
       onShare,
       responsive,
+      selectedPointId,
       styles,
     ]
   );
@@ -367,6 +374,7 @@ const PointList: React.FC<PointListProps> = ({ points, baseUrl, baseTravelId, tr
           onShare={onShare}
           renderItem={renderItem}
           safePoints={safePoints}
+          selectedPointId={selectedPointId}
           shouldRenderNativeList={shouldRenderNativeList}
           shouldRenderWebCardsMode={shouldRenderWebCardsMode}
           shouldRenderWebListMode={shouldRenderWebListMode}

@@ -614,6 +614,11 @@ fallback. Backend blockers оформляются как `area=back` задач�
 - Web embedded map использует React Leaflet; native embedded map — Leaflet в
   WebView. Это отдельные adapters от основной `/map`, поэтому parity проверяется
   отдельно.
+- Выбранный ID хранится в модели секции и передаётся карте и списку (#3574).
+  На web используется `MarkerClusterGroup`, в native WebView —
+  `nativeRouteClusterScript.ts`. При выборе карточки карта раскрывает
+  кластер со связанной меткой. Подсветка и фокус передаются через мост
+  без пересборки HTML карты.
 - Координаты доступны для copy, internal detail/article links остаются internal,
   external navigation проходит через centralized link helpers.
 - Navigation set: Google Maps, Apple Maps, Organic Maps, Waze, Яндекс Карты,

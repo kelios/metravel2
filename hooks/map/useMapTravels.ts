@@ -42,7 +42,7 @@ interface UseMapTravelsParams {
 
 // Минимальная структурная форма, которую читают identity/key-функции.
 // Намеренно НЕ завязана на TravelCoords целиком: разные потребители (точки
-// карты в MapMarkers/ClusterLayer) имеют свой Point-тип с другим categoryName,
+// карты в MapMarkers/MarkerClusterGroup) имеют свой Point-тип с другим categoryName,
 // а ключ-функции эти поля не трогают — нужны только идентификаторы и координата.
 type MapTravelIdentityCandidate = {
   id?: string | number;

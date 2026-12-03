@@ -15,6 +15,11 @@ import {
 import { useTravelDetailsMapSectionHintsModel } from './useTravelDetailsMapSectionHintsModel'
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
+import {
+  isSelectedTravelMapPoint,
+  type TravelMapPointId,
+  type TravelMapPointSelectionProps,
+} from '@/components/MapPage/Map/travelMapSelection'
 
 
 function getTravelDetailsMapSectionFlags(params: {
@@ -56,7 +61,9 @@ export function useTravelDetailsMapSectionModel({
   scrollToMapSection,
   width,
 }: UseTravelDetailsMapSectionModelArgs) {
-  const [highlightedPoint, setHighlightedPoint] = useState<{ coord: string; key: string } | null>(null)
+  const [highlightedPoint, setHighlightedPoint] = useState<TravelMapPointSelectionProps['highlightedPoint'] | null>(null)
+  const [selectedPointId, setSelectedPointId] = useState<TravelMapPointId | null>(null)
+  const focusRequestRef = useRef(0)
   const [mapOpenTrigger, setMapOpenTrigger] = useState(0)
   const [mapOpened, setMapOpened] = useState(false)
   const [mapResizeTrigger, setMapResizeTrigger] = useState(0)
@@ -81,6 +88,7 @@ export function useTravelDetailsMapSectionModel({
     const nextState = getTravelDetailsMapSectionResetState()
     lastForcedMapKeyRef.current = null
     setHighlightedPoint(nextState.highlightedPoint)
+    setSelectedPointId(null)
     setMapOpenTrigger(nextState.mapOpenTrigger)
     setMapOpened(nextState.mapOpened)
     setMapResizeTrigger(nextState.mapResizeTrigger)
@@ -161,13 +169,24 @@ export function useTravelDetailsMapSectionModel({
     }
   }, [downloadingRouteId, notifyDownloadUnavailable, travel?.id])
 
-  const handlePointCardPress = useCallback((point: any) => {
+  const handlePointCardPress = useCallback((point: { coord?: string; id?: TravelMapPointId }) => {
     const coord = String(point?.coord ?? '').trim()
     if (!coord) return
-    setHighlightedPoint({ coord, key: `${coord}-${Date.now()}` })
+    setSelectedPointId(point.id ?? null)
+    setHighlightedPoint({ coord, key: String(++focusRequestRef.current), pointId: point.id })
     setMapOpenTrigger((prev) => prev + 1)
     scrollToMapSection()
   }, [scrollToMapSection])
+
+  const handleMapPointSelect = useCallback((pointId: TravelMapPointId) => {
+    setHighlightedPoint(null)
+    // GPX preview markers have no corresponding point in the article list.
+    const points = travel.travelAddress
+    if (!Array.isArray(points) || !points.some((point) =>
+      point && typeof point === 'object' && isSelectedTravelMapPoint(point.id, pointId),
+    )) return
+    setSelectedPointId(pointId)
+  }, [travel.travelAddress])
 
   const handleMapOpenChange = useCallback((open: boolean) => {
     if (Platform.OS !== 'web') return
@@ -180,6 +199,7 @@ export function useTravelDetailsMapSectionModel({
     downloadingRouteId,
     handleDownloadRoute,
     handleMapOpenChange,
+    handleMapPointSelect,
     handlePointCardPress,
     hasEmbeddedCoords,
     hasTravelAddressPoints,
@@ -189,6 +209,7 @@ export function useTravelDetailsMapSectionModel({
     mapOpened,
     mapResizeTrigger,
     placeHints,
+    selectedPointId,
     setWeatherVisible,
     shouldForceRenderExcursions,
     shouldForceRenderMap,
