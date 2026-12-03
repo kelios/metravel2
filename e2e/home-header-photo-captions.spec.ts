@@ -2,7 +2,7 @@ import { test, expect } from './fixtures'
 import { preacceptCookies } from './helpers/navigation'
 import type { Locator } from '@playwright/test'
 
-test.use({ reducedMotion: 'reduce', storageState: { cookies: [], origins: [] } })
+test.use({ locale: 'ru-RU', reducedMotion: 'reduce', storageState: { cookies: [], origins: [] } })
 
 const LOCALES = [['be', 'BY'], ['uk', 'UK'], ['pl', 'PL'], ['en', 'EN'], ['ru', 'RU']] as const
 
@@ -74,7 +74,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       expect(Math.abs(loginBox.x + loginBox.width - menuBox.x)).toBeLessThanOrEqual(1)
       await menuAnchor.click()
       await expect(menuAnchor).toHaveAttribute('aria-expanded', 'true')
-      await expect(page.getByRole('dialog').getByRole('link', { name: 'Зарегистрироваться' })).toBeVisible()
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Зарегистрироваться' })).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(menuAnchor).toHaveAttribute('aria-expanded', 'false')
     } else {
@@ -82,18 +82,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     }
     const switcher = page.getByTestId('header-language-switcher')
     const getSwitcherX = () => switcher.evaluate((node) => node.getBoundingClientRect().x)
-    await expect(switcher).toHaveText('RU')
+    await expect(switcher.getByText('RU', { exact: true })).toBeVisible()
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     const originalX = await getSwitcherX()
     for (const [locale, code] of LOCALES) {
       await switcher.click()
       await page.getByTestId(`header-language-option-${locale}`).click()
-      await expect(switcher).toHaveText(code)
+      await expect(switcher.getByText(code, { exact: true })).toBeVisible()
       await expect.poll(async () => Math.abs((await getSwitcherX()) - originalX)).toBeLessThanOrEqual(1)
     }
 
-    const overlay = page.locator('[data-home-primary-slide]:has([data-home-primary-overlay])')
-      .and(page.locator('[style*="z-index: 2"]'))
+    const overlay = page.locator('[data-home-primary-slide]:is([style*="z-index: 2"],[style*="z-index:2"])')
       .locator('[data-home-primary-overlay]')
     await expect(overlay).toBeVisible()
     const contrasts = await contrastOverWhitePhoto(overlay)
