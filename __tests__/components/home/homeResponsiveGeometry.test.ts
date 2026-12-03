@@ -51,3 +51,8 @@ it('repairs only its generated region and rejects ambiguous or reordered ownersh
   expect(() => renderHomeResponsiveCssRegion(`${canonical}body{margin:0}`)).toThrow('last');
   expect(() => renderHomeResponsiveCssRegion(canonical + canonical)).toThrow('markers');
 });
+
+it('keeps caption background and text colors under the common photo token at every breakpoint', () => {
+  expect(HOME_RESPONSIVE_WEB_CSS).not.toMatch(/\[data-home-primary-overlay\]\{[^}]*background-/);
+  expect(HOME_RESPONSIVE_WEB_CSS).not.toMatch(/\[data-home-primary-subtitle\]\{[^}]*color:/);
+});

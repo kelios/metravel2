@@ -13,9 +13,11 @@ type CatalogUrlArrayKey =
   | 'categoryTravelAddress'
   | 'companions'
   | 'complexity'
+  | 'countries'
   | 'duration'
   | 'month'
   | 'over_nights_stay'
+  | 'transports'
 
 /** Ключ фильтра → его каноническое имя в адресе и алиасы, которые читатель тоже принимает. */
 const ARRAY_KEYS: ReadonlyArray<{ key: CatalogUrlArrayKey; aliases: readonly string[] }> = [
@@ -23,9 +25,11 @@ const ARRAY_KEYS: ReadonlyArray<{ key: CatalogUrlArrayKey; aliases: readonly str
   { key: 'categoryTravelAddress', aliases: ['category_travel_address', 'category__travel__address'] },
   { key: 'companions', aliases: [] },
   { key: 'complexity', aliases: [] },
+  { key: 'countries', aliases: [] },
   { key: 'duration', aliases: [] },
   { key: 'month', aliases: [] },
   { key: 'over_nights_stay', aliases: ['over__nights__stay'] },
+  { key: 'transports', aliases: [] },
 ]
 
 /** Все ключи адреса, которые писатель ведёт (стирает или переписывает). */
@@ -33,6 +37,7 @@ export const CATALOG_URL_WRITTEN_KEYS: readonly string[] = [
   ...ARRAY_KEYS.flatMap(({ key, aliases }) => [key, ...aliases]),
   'sort',
   'search',
+  'year',
   'without_car',
 ]
 
@@ -41,7 +46,7 @@ export const isCatalogUrlSyncPath = (pathname: string | null | undefined): boole
   pathname === '/search' || pathname === '/travelsby'
 
 export type CatalogUrlState = {
-  filter: Partial<Record<CatalogUrlArrayKey | 'sort' | 'without_car', unknown>>
+  filter: Partial<Record<CatalogUrlArrayKey | 'sort' | 'year' | 'without_car', unknown>>
   search: string
 }
 
@@ -84,6 +89,8 @@ export function applyCatalogStateToSearchParams(params: URLSearchParams, state: 
 
   const sort = typeof state.filter.sort === 'string' ? state.filter.sort.trim() : ''
   changed = setOrDelete(params, 'sort', sort) || changed
+  const year = typeof state.filter.year === 'string' ? state.filter.year.trim() : ''
+  changed = setOrDelete(params, 'year', year) || changed
   // #3576: «Без машины» — флаг, в адресе `without_car=1`.
   changed = setOrDelete(params, 'without_car', state.filter.without_car === true ? '1' : '') || changed
   changed = setOrDelete(params, 'search', state.search.trim()) || changed

@@ -28,6 +28,8 @@ import { getSiteBaseUrl } from '@/utils/seo';
 import { resolveAppRouteForSiteUrl } from '@/utils/siteLinks';
 import { useAuthStore } from '@/stores/authStore';
 import { useRouteStore } from '@/stores/routeStore';
+import { showRoutePointRejectedToast } from '@/utils/mapToasts';
+import { RouteValidator } from '@/utils/routeValidator';
 import { ThemeContext, type ThemeContextType, type ThemedColors } from '@/hooks/useTheme';
 import { CoordinateConverter } from '@/utils/coordinateConverter';
 import { resolveTravelPointLabel } from '@/utils/travelDisplayLocation';
@@ -418,32 +420,44 @@ export const createMapPopupComponent = ({
         { lat: userLat, lng: userLng },
         { lat: normalizedCoord.lat, lng: normalizedCoord.lng },
       );
-      if (!Number.isFinite(originToDest) || originToDest < 100) {
+      if (!Number.isFinite(originToDest) || originToDest < RouteValidator.MIN_DISTANCE) {
         notify(i18nT('map:components.MapPage.Map.createMapPopupComponent.vy_uzhe_na_meste_9b62a74f'));
         return;
       }
 
-      const routeStore = useRouteStore.getState();
-      routeStore.clearRouteAndSetMode('route');
-      routeStore.addPoint({ lat: userLat, lng: userLng }, i18nT('map:components.MapPage.Map.createMapPopupComponent.moe_mestopolozhenie_ca0ae548'));
-      routeStore.addPoint({ lat: normalizedCoord.lat, lng: normalizedCoord.lng }, placeRouteLabel);
+      const result = useRouteStore.getState().startRouteTo(
+        { coordinates: normalizedCoord, address: placeRouteLabel },
+        { coordinates: { lat: userLat, lng: userLng }, address: i18nT('map:components.MapPage.Map.createMapPopupComponent.moe_mestopolozhenie_ca0ae548') },
+      );
+      if (!result.ok) {
+        showRoutePointRejectedToast(result.error);
+        return;
+      }
       handlePress();
     }, [handlePress, normalizedCoord, notify, placeRouteLabel, userLat, userLng]);
 
     // #3583 — в режиме «Маршрут» место становится стартом (пока его нет) или
     // финишем. Ставит его тот же `setEndpoint`, что и поля «Старт/Финиш», поэтому
     // карточка не стирает уже собранный маршрут, в отличие от «Маршрут от меня».
-    const routeMode = useRouteStore((s) => s.mode);
-    const routeHasStart = useRouteStore((s) => s.points.length > 0);
-    const routeEndpointKind: 'start' | 'end' | null =
-      offerRouteEndpoints && !isQuest && routeMode === 'route' && normalizedCoord
-        ? (routeHasStart ? 'end' : 'start')
-        : null;
+    // #3598: действие не предлагается, если стор его отклонит (место совпадает
+    // со стартом или другой точкой ближе порога валидатора) — та же проверка,
+    // что в `setEndpoint`, без копии порога. Селектор отдаёт примитив, поэтому
+    // карточка перерисовывается только при смене подписи.
+    const routeEndpointState = useRouteStore((s): 'start' | 'end' | 'unavailable' | null => {
+      if (!offerRouteEndpoints || isQuest || s.mode !== 'route' || !normalizedCoord) return null;
+      const kind = s.points.length > 0 ? 'end' : 'start';
+      return s.canSetEndpoint(kind, { lat: normalizedCoord.lat, lng: normalizedCoord.lng }) ? kind : 'unavailable';
+    });
+    const routeEndpointKind = routeEndpointState === 'unavailable' ? null : routeEndpointState;
     const handleSetRouteEndpoint = useCallback(() => {
       if (!routeEndpointKind || !normalizedCoord) return;
-      useRouteStore
+      const result = useRouteStore
         .getState()
         .setEndpoint(routeEndpointKind, { lat: normalizedCoord.lat, lng: normalizedCoord.lng }, placeRouteLabel);
+      if (!result.ok) {
+        showRoutePointRejectedToast(result.error);
+        return;
+      }
       handlePress();
     }, [handlePress, normalizedCoord, placeRouteLabel, routeEndpointKind]);
     const routeEndpointAction = useMemo(
@@ -618,7 +632,7 @@ export const createMapPopupComponent = ({
           onOpenYandexNavi={isQuest ? undefined : handleOpenYandexNavi}
           onOpenOpenStreetMap={isQuest ? undefined : handleOpenOpenStreetMap}
           onAddPoint={isQuest ? undefined : handleAddPoint}
-          onBuildRoute={isQuest || !canBuildRoute || routeEndpointAction ? undefined : handleBuildRoute}
+          onBuildRoute={isQuest || !canBuildRoute || routeEndpointState ? undefined : handleBuildRoute}
           routeEndpointAction={routeEndpointAction}
           shareInActionRow={isQuest ? false : shareInActionRow}
           primaryActionOverride={

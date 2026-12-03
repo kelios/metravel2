@@ -88,6 +88,7 @@ export const errorsGenerated1 = {
   "utils.mapToasts.ssylka_skopirovana_56361b47": "Link copied",
   "utils.mapToasts.tochka_a_dobavlena_dobavte_tochku_b_dlya_pos_2c0abe39": "Point A added. Add point B to build a route",
   "utils.mapToasts.tochka_value1_dobavlena_133064a2": "Point {{value1}} added",
+  "utils.mapToasts.tochku_ne_postavit_5b8e1f27": "Can't place this point",
   "utils.mapToasts.tochki_starta_i_finisha_sbrosheny_25ebd532": "Start and finish points have been reset",
   "utils.networkErrorHandler.dostup_zapreschen_u_vas_net_prav_dlya_vypoln_87f83810": "Access denied. You do not have permission to perform this action.",
   "utils.networkErrorHandler.net_podklyucheniya_d70bb618": "No connection",

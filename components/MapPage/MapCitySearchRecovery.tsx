@@ -5,11 +5,12 @@ import Button from '@/components/ui/Button'
 import { useMapCitySearch } from '@/hooks/map/useMapCitySearch'
 import { translate as i18nT } from '@/i18n'
 import { openExternalUrl } from '@/utils/externalLinks'
+import type { MapCitySelection } from '@/types/mapUi'
 
 export default function MapCitySearchRecovery({ query, enabled, onSelect, hintStyle }: {
   query: string
   enabled: boolean
-  onSelect: (coordinates: { lat: number; lng: number }) => void
+  onSelect: (city: MapCitySelection) => void
   hintStyle?: StyleProp<TextStyle>
 }) {
   const citySearch = useMapCitySearch({ query, enabled, onSelect })

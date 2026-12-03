@@ -4,7 +4,9 @@ import Feather from '@expo/vector-icons/Feather'
 import { useRouter } from 'expo-router'
 
 import { ResponsiveContainer } from '@/components/layout'
+import NavigationIcon from '@/components/layout/NavigationIcon'
 import Button from '@/components/ui/Button'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import type { NavigationIconName } from '@/constants/navigationIcons'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -193,6 +195,13 @@ function HomeInspirationSections() {
     router.push('/search' as any)
   }, [clearNavigationFeedbackLater, router])
 
+  // #3573: «Случайный маршрут» ушёл из строки шапки сюда — в «Нет идей?» под
+  // быстрым подбором; в меню аккаунта и в листе «Ещё» он остаётся.
+  const handleRandomRoute = useCallback(() => {
+    sendAnalyticsEvent('HomeClick_RandomRoute', { source: 'home-no-ideas' })
+    router.push('/roulette')
+  }, [router])
+
   const styles = useMemo(() => createSectionsStyles(colors, isMobile), [colors, isMobile])
 
   return (
@@ -232,6 +241,32 @@ function HomeInspirationSections() {
               styles={styles}
               isMobile={isMobile}
             />
+
+            <View style={[styles.noIdeasRow, isMobile && styles.noIdeasRowMobile]} testID="home-no-ideas">
+              <View style={styles.noIdeasTextWrap}>
+                <Text style={styles.noIdeasTitle}>{i18nT('homeStatic:homeInspiration.noIdeas.title')}</Text>
+                <Text style={styles.noIdeasHint}>{i18nT('homeStatic:homeInspiration.noIdeas.hint')}</Text>
+              </View>
+              <Pressable
+                // #3500: роль «ссылка» — с настоящим `href` на web.
+                {...webLinkPressProps({ href: '/roulette', navigate: handleRandomRoute })}
+                hitSlop={CHIP_HIT_SLOP}
+                style={({ pressed, hovered }) => [
+                  styles.chip,
+                  isMobile && styles.chipMobile,
+                  styles.noIdeasChip,
+                  (pressed || hovered) && styles.chipHover,
+                ]}
+                accessibilityRole="link"
+                accessibilityLabel={i18nT('homeStatic:homeInspiration.noIdeas.a11y')}
+                testID="home-no-ideas-random"
+              >
+                <NavigationIcon name="dice" size={16} color={colors.primaryDark} />
+                <Text style={styles.chipText}>
+                  {i18nT('homeStatic:components.home.HomeQuickActions.sluchaynyy_marshrut_5924f56b')}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </ResponsiveContainer>

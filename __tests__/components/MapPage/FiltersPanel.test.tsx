@@ -7,6 +7,7 @@ import { FiltersProvider } from '@/context/MapFiltersContext'
 import type { RoutePoint } from '@/types/route'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useLocationSearchQuery } from '@/api/geoQueries'
+import { useDepartureOriginStore } from '@/stores/departureOriginStore'
 
 jest.mock('expo-router', () => {
   const mocks = require('@/__tests__/helpers/expoRouterMock')
@@ -146,7 +147,9 @@ describe('FiltersPanel', () => {
     expect(getByTestId('map-search-input').props.value).toBe('Мирский замок')
   })
 
-  it('offers an explicit verified city after an empty area search and keeps the query', async () => {
+  // #3567: панель отдаёт город целиком (с подписью геокодера); снять текст
+  // «Что ищем» и сделать город точкой отсчёта — дело экрана (selectCity).
+  it('offers an explicit verified city after an empty area search and hands over its label', async () => {
     const select = jest.fn()
     mockGeocode.mockReturnValue({
       data: [{ place_id: 'nesvizh', name: 'Несвиж', display_name: 'Несвиж, Беларусь', type: 'town', lat: '53.218', lon: '26.677', address: { town: 'Несвиж' } }],
@@ -163,8 +166,47 @@ describe('FiltersPanel', () => {
     expect(select).not.toHaveBeenCalled()
     await fireEvent.press(getByTestId('map-city-search-start'))
     await fireEvent.press(getByTestId('map-city-search-result-0'))
-    expect(select).toHaveBeenCalledWith({ lat: 53.218, lng: 26.677 })
-    expect(getByTestId('map-search-input').props.value).toBe('Несвиж')
+    expect(select).toHaveBeenCalledWith({ lat: 53.218, lng: 26.677, label: 'Несвиж, Беларусь' })
+  })
+
+  it('shows the departure city as its own condition and clears it on request', async () => {
+    useDepartureOriginStore.getState().setOrigin({ name: 'Kraków', lat: 50.06143, lng: 19.93658 })
+    try {
+      const { getByTestId, queryByTestId } = await renderWithTheme(<FiltersPanel />)
+      await waitFor(() => expect(getByTestId('departure-origin-name').props.children).toBe('Kraków'))
+      // «Что ищем» не наследует имя города.
+      expect(getByTestId('map-search-input').props.value).toBe('')
+      await fireEvent.press(getByTestId('departure-origin-clear'))
+      expect(useDepartureOriginStore.getState().origin).toBeNull()
+      await waitFor(() => expect(queryByTestId('departure-origin-name')).toBeNull())
+      expect(getByTestId('departure-origin-choose')).toBeTruthy()
+    } finally {
+      useDepartureOriginStore.getState().setOrigin(null)
+    }
+  })
+
+  it('hands a city chosen in «Откуда едем» to the screen, not to the text filter', async () => {
+    const select = jest.fn()
+    mockGeocode.mockReturnValue({
+      data: [{ place_id: 'krakow', name: 'Kraków', display_name: 'Kraków, Polska', type: 'city', lat: '50.06', lon: '19.94', address: { city: 'Kraków' } }],
+      isFetching: false, isPending: false, isError: false, refetch: jest.fn(),
+    } as any)
+    const { getByTestId } = await renderWithTheme(<FiltersPanel />, {
+      ...defaultProps,
+      selectDepartureCity: select,
+    })
+    // Геокодер ограничен одним запросом в интервал на весь модуль: прошлые тесты его заняли.
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 60 * 60 * 1000)
+    try {
+      await fireEvent.press(getByTestId('departure-origin-choose'))
+      await fireEvent.changeText(getByTestId('departure-origin-input'), 'Kraków')
+      await fireEvent.press(getByTestId('departure-origin-search'))
+      await fireEvent.press(getByTestId('departure-origin-result-0'))
+    } finally {
+      now.mockRestore()
+    }
+    expect(select).toHaveBeenCalledWith(expect.objectContaining({ lat: 50.06, lng: 19.94, label: 'Kraków, Polska' }))
+    expect(useDepartureOriginStore.getState().origin).toBeNull()
   })
 
   it('exposes the existing quest map as an internal discovery link', async () => {

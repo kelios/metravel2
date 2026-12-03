@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+
+import { useDepartureOrigin } from '@/hooks/useDepartureOrigin'
 
 import type { CardDistanceOrigin } from './travelCardDecisionMeta'
 
@@ -18,10 +20,12 @@ let originPromise: Promise<CardDistanceOrigin | null> | null = null
 /**
  * Первый кадр — без точки отсчёта, чтобы SSR и клиент совпали; карточка тогда
  * показывает только длительность. Смена только на уже известную точку (#3566).
+ * Выбранный город отправления важнее геопозиции (#3567).
  */
 export function useTravelCardDistanceOriginState(
   readPosition: () => Promise<LatLng | null>,
 ): CardDistanceOrigin | null {
+  const departure = useDepartureOrigin()
   const [origin, setOrigin] = useState<CardDistanceOrigin | null>(null)
 
   useEffect(() => {
@@ -39,5 +43,8 @@ export function useTravelCardDistanceOriginState(
     }
   }, [readPosition])
 
-  return origin
+  return useMemo<CardDistanceOrigin | null>(
+    () => (departure ? { lat: departure.lat, lng: departure.lng, kind: 'city', name: departure.name } : origin),
+    [departure, origin],
+  )
 }

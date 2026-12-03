@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocationSearchQuery, type LocationSearchResult } from '@/api/geoQueries'
 import { isValidCoordinate } from '@/utils/coordinateValidator'
-import type { MapCitySearchResult } from '@/types/mapUi'
+import type { MapCitySearchResult, MapCitySelection } from '@/types/mapUi'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 
 const SETTLEMENT_TYPES = new Set(['city', 'town', 'village', 'hamlet', 'municipality', 'administrative'])
@@ -32,7 +32,7 @@ export function useMapCitySearch({
 }: {
   query: string
   enabled: boolean
-  onSelect: (coordinates: { lat: number; lng: number }) => void
+  onSelect: (city: MapCitySelection) => void
 }) {
   const trimmed = query.trim()
   const locale = useLocaleRevision()
@@ -78,7 +78,7 @@ export function useMapCitySearch({
   const select = useCallback((city: MapCitySearchResult) => {
     // Read the current offer, not the response/handler from an earlier query.
     const candidate = current.current.results.find(result => result.id === city.id && result.lat === city.lat && result.lng === city.lng)
-    if (candidate) current.current.onSelect({ lat: candidate.lat, lng: candidate.lng })
+    if (candidate) current.current.onSelect({ lat: candidate.lat, lng: candidate.lng, label: candidate.label })
   }, [])
   const retry = useCallback(() => {
     const live = current.current

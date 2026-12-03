@@ -2,6 +2,8 @@
 import { Platform } from 'react-native'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 
+import { PHOTO_CAPTION_MUTED_TEXT, PHOTO_CAPTION_SCRIM } from '@/constants/photoCaptionScrim'
+
 import type { HeroStyleContext } from './context'
 import { HOME_HERO_MEDIA_SLOT_RATIO } from '../homeHeroShared'
 
@@ -262,8 +264,7 @@ export const createCtaStyles = (ctx: HeroStyleContext) => {
       paddingTop: 64,
       ...Platform.select({
         web: {
-          backgroundImage:
-            'linear-gradient(to top, rgba(12,10,8,0.94) 0%, rgba(12,10,8,0.60) 45%, rgba(12,10,8,0.20) 70%, transparent 100%)',
+          backgroundImage: PHOTO_CAPTION_SCRIM,
         } as any,
       }),
     },
@@ -283,7 +284,7 @@ export const createCtaStyles = (ctx: HeroStyleContext) => {
     featuredCardSubtitle: {
       fontSize: isMobile ? 13 : 14,
       fontWeight: '400',
-      color: 'rgba(255,255,255,0.85)',
+      color: PHOTO_CAPTION_MUTED_TEXT,
       letterSpacing: 0.3,
       ...Platform.select({ web: { fontFamily: editorialSerif } as any }),
     },

@@ -88,6 +88,7 @@ export const errorsGenerated1 = {
   "utils.mapToasts.ssylka_skopirovana_56361b47": "Link skopiowany",
   "utils.mapToasts.tochka_a_dobavlena_dobavte_tochku_b_dlya_pos_2c0abe39": "Dodano punkt A. Dodaj punkt B, aby zbudować trasę",
   "utils.mapToasts.tochka_value1_dobavlena_133064a2": "Dodano punkt {{value1}}",
+  "utils.mapToasts.tochku_ne_postavit_5b8e1f27": "Nie można dodać punktu",
   "utils.mapToasts.tochki_starta_i_finisha_sbrosheny_25ebd532": "Punkty startu i mety zostały zresetowane",
   "utils.networkErrorHandler.dostup_zapreschen_u_vas_net_prav_dlya_vypoln_87f83810": "Odmowa dostępu. Nie masz uprawnień do wykonania tej czynności.",
   "utils.networkErrorHandler.net_podklyucheniya_d70bb618": "Brak połączenia",

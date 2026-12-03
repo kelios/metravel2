@@ -6,15 +6,14 @@ import { formatDays } from '@/utils/pluralize'
  * Мета, по которой на карточке решают «поеду ли».
  * Список отдаёт длительность и одну опорную точку (#2783). Длина маршрута и
  * транспорт в этом ответе не приходят. Расстояние считается до опорной точки
- * только от известной точки отсчёта — уже разрешённой позиции пользователя.
- * Запасного города нет (#3566): «от Минска» человеку, который едет не из
- * Минска, вводит в заблуждение. Геолокацию карточка сама не запрашивает.
+ * только от известной точки отсчёта: выбранного города отправления (#3567)
+ * или уже разрешённой позиции пользователя. Запасного города нет (#3566):
+ * «от Минска» человеку, который едет не из Минска, вводит в заблуждение.
+ * Геолокацию карточка сама не запрашивает.
  */
-export type CardDistanceOrigin = {
-  lat: number
-  lng: number
-  kind: 'user'
-}
+export type CardDistanceOrigin =
+  | { lat: number; lng: number; kind: 'user' }
+  | { lat: number; lng: number; kind: 'city'; name: string }
 
 export type TravelCardDecisionMeta = {
   duration: string | null
@@ -53,7 +52,10 @@ export function formatTravelCardDistance(
 ): string | null {
   const km = calculateDistance(anchor, { lat: origin.lat, lng: origin.lng })
   if (!Number.isFinite(km) || km <= 0) return null
-  return i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromYou', { value1: formatDistance(km) })
+  // «Краков — 120 км»: подпись без падежа названия города во всех локалях.
+  return origin.kind === 'city'
+    ? i18nT('travel:components.listTravel.travelCardDecisionMeta.distanceFromCity', { city: origin.name, value1: formatDistance(km) })
+    : i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromYou', { value1: formatDistance(km) })
 }
 
 export function buildTravelCardDecisionMeta(input: {

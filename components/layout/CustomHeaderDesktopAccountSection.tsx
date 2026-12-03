@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native'
 import { useRouter } from 'expo-router'
 
@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useAvatarUri } from '@/hooks/useAvatarUri'
 import { buildLoginHref } from '@/utils/authNavigation'
-import AccountMenu from './AccountMenu'
+import { AccountMenuComp, preloadAccountMenu } from './customHeaderAccountLazy'
 import CustomHeaderDesktopAccountShell from './CustomHeaderDesktopAccountShell'
 import { createAnchorStyles, createAvatarStyles, createCtaLoginStyles } from './headerStyles'
 import { translate as i18nT } from '@/i18n'
@@ -31,10 +31,6 @@ export default function CustomHeaderDesktopAccountSection({
   const avatarStyles = useMemo(() => createAvatarStyles(colors), [colors])
   const ctaStyles = useMemo(() => createCtaLoginStyles(colors), [colors])
 
-  const preloadMenu = useCallback(() => {
-    // Account menu is rendered on demand; keep this as a stable no-op for shell hover/focus.
-  }, [])
-
   const requestMenuOpen = useCallback(() => {
     setMenuRequested(true)
     setOpenOnLoadKey((current) => current + 1)
@@ -45,29 +41,32 @@ export default function CustomHeaderDesktopAccountSection({
     router.push(href as any)
   }, [router])
 
-  if (menuRequested) {
-    return (
-      <View style={styles.rightSection}>
-        <AccountMenu initialOpenKey={openOnLoadKey} />
-      </View>
-    )
-  }
+  const shell = (
+    <CustomHeaderDesktopAccountShell
+      anchorStyles={anchorStyles}
+      avatarStyles={avatarStyles}
+      colors={colors}
+      ctaStyles={ctaStyles}
+      displayName={displayName}
+      isAuthenticated={isAuthenticated}
+      onAnchorPress={requestMenuOpen}
+      onAvatarError={() => setAvatarLoadError(true)}
+      onLoginPress={handleLoginPress}
+      onPreloadMenu={preloadAccountMenu}
+      userAvatarUri={avatarUri}
+    />
+  )
 
   return (
     <View style={styles.rightSection}>
-      <CustomHeaderDesktopAccountShell
-        anchorStyles={anchorStyles}
-        avatarStyles={avatarStyles}
-        colors={colors}
-        ctaStyles={ctaStyles}
-        displayName={displayName}
-        isAuthenticated={isAuthenticated}
-        onAnchorPress={requestMenuOpen}
-        onAvatarError={() => setAvatarLoadError(true)}
-        onLoginPress={handleLoginPress}
-        onPreloadMenu={preloadMenu}
-        userAvatarUri={avatarUri}
-      />
+      {menuRequested ? (
+        // Пока код меню грузится после первого нажатия, на месте остаётся та же оболочка.
+        <Suspense fallback={shell}>
+          <AccountMenuComp initialOpenKey={openOnLoadKey} />
+        </Suspense>
+      ) : (
+        shell
+      )}
     </View>
   )
 }

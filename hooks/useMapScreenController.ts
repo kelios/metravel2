@@ -22,6 +22,9 @@ import { useMapPlaceRequests } from '@/hooks/map/useMapPlaceRequests';
 import { useMapUrlAnchors } from '@/hooks/map/useMapUrlAnchors';
 import { useMapFiltersPanelProps } from '@/hooks/map/useMapFiltersPanelProps';
 import { useMapAnalytics } from '@/hooks/map/useMapAnalytics';
+import { clearMapUrlPlaceAnchor, useMapUrlStateSync } from '@/hooks/map/useMapUrlStateSync';
+import { useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
+import type { MapCitySelection } from '@/types/mapUi';
 import { reportMapScreenMarkerOpened } from '@/utils/mapAnalytics';
 
 // Lazy-load filters panel components — only needed when the user opens the filters drawer
@@ -36,17 +39,17 @@ export function useMapScreenController() {
   // URL anchors → initial filter values + deep-linked coordinates/place.
   // Остаётся на экране: initialCategories/initialRadius нужны useMapFilters,
   // а якоря координат/места уходят параметрами в поведенческое ядро.
-  const { initialCategories, initialRadius, urlCoordinates, urlSelectedPlace, shouldFocusUrlPlace, placeRequestId } =
-    useMapUrlAnchors();
+  const {
+    initialCategories,
+    initialRadius,
+    initialSearchQuery,
+    urlCoordinates,
+    urlSelectedPlace,
+    shouldFocusUrlPlace,
+    placeRequestId,
+  } = useMapUrlAnchors();
 
   // Filters
-  const {
-    filters,
-    filterValues,
-    handleFilterChangeForPanel,
-    resetFilters: resetFiltersBase,
-  } = useMapFilters({ initialCategories, initialRadius });
-
   // UI: responsive + panel state + theming + SEO (inlined from former useMapUIController)
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
@@ -76,6 +79,14 @@ export function useMapScreenController() {
     panelStyle,
     panelRef,
   } = useMapPanelState({ isMobile });
+
+  const urlSyncEnabled = Platform.OS === 'web' && isFocused && !placeRequestId;
+  const {
+    filters,
+    filterValues,
+    handleFilterChangeForPanel,
+    resetFilters: resetFiltersBase,
+  } = useMapFilters({ initialCategories, initialRadius, initialSearchQuery, syncIncomingUrl: urlSyncEnabled });
 
   const canonical = buildCanonicalUrl(pathname || '/map');
 
@@ -157,6 +168,7 @@ export function useMapScreenController() {
     filterValues,
     urlCoordinates,
     urlSelectedPlace,
+    onReleaseUrlPlaceAnchor: clearMapUrlPlaceAnchor,
   });
 
   // Приход с /places по кнопке «На карте» (`focusPlace=1`): мало просто
@@ -244,12 +256,32 @@ export function useMapScreenController() {
   // memoized slices in useMapFiltersPanelProps. The controller re-exposes the
   // stable slices for narrow subscriptions in the screen.
   const placeSearchScope = Platform.OS === 'web' && mode === 'radius' && radiusQuery
-    ? formatMapRadiusSummary(radiusQuery.radius, radiusQuery.source)
+    ? formatMapRadiusSummary(radiusQuery.radius, radiusQuery.source, radiusQuery.originName)
     : undefined;
+  // #3567: «Откуда» (город → центр радиуса) и «Что ищем» (текст по названию)
+  // — разные условия. Город из подсказки становится точкой отсчёта, а его имя
+  // не остаётся текстовым фильтром мест: иначе «Kraków» давал 3 точки вместо
+  // всей выдачи радиуса. Оба изменения — в одном обработчике, один коммит.
+  const selectCity = useCallback((city: MapCitySelection) => {
+    handleFilterChangeForPanel('searchQuery', '');
+    searchAtCity(city);
+  }, [handleFilterChangeForPanel, searchAtCity]);
   const placeSearch = useMemo(
-    () => placeSearchScope ? { scope: placeSearchScope, status: placeSearchStatus, retry: retryPlaceSearch, selectCity: searchAtCity } : undefined,
-    [placeSearchScope, placeSearchStatus, retryPlaceSearch, searchAtCity],
+    () => placeSearchScope ? { scope: placeSearchScope, status: placeSearchStatus, retry: retryPlaceSearch, selectCity } : undefined,
+    [placeSearchScope, placeSearchStatus, retryPlaceSearch, selectCity],
   );
+
+  // #3567: адрес /map ↔ условия. Город отправления — общий модуль каталога и
+  // карты (`from*`); радиус, текст и типы мест — useMapUrlStateSync. Оба только
+  // web и только пока экран в фокусе: таб карты переживает уход на другой адрес.
+  useDepartureOriginUrlSync(urlSyncEnabled);
+  useMapUrlStateSync({
+    enabled: urlSyncEnabled,
+    radius: filterValues.radius,
+    searchQuery: filterValues.searchQuery,
+    categoryTravelAddress: filterValues.categoryTravelAddress,
+    dictionary: filters.categoryTravelAddress,
+  });
   const {
     filtersValuesSlice,
     overlaySlice,
@@ -287,6 +319,7 @@ export function useMapScreenController() {
     travelsCount,
     resultsTotalScope: totalScope,
     placeSearch,
+    selectDepartureCity: selectCity,
     isMobile,
     mapUiApi,
     closeRightPanel,

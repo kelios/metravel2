@@ -102,4 +102,5 @@ export const navigationStaticResources = {
   "seasonalTheme.option.christmas.description": "Хвоя, гірлянди й зимове сяйво",
   "bottomDock.appDownload.a11y": "Завантажити застосунок MeTravel",
   "createMenu.travelNote": "Коротка нотатка",
+  "headerGuestMenu.a11y": "Меню сайту: розділи, тема й документи",
 } as const

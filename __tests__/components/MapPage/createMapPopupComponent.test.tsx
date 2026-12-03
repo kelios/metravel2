@@ -41,17 +41,22 @@ jest.mock('@/stores/authStore', () => ({
 }));
 
 // Хук-селектор (#3583: карточка читает режим и точки маршрута) + getState для действий.
-const mockRouteState: { mode: 'radius' | 'route'; points: Array<{ id: string }>; setEndpoint: jest.Mock } = {
+const mockRouteState: {
+  mode: 'radius' | 'route';
+  points: Array<{ id: string }>;
+  setEndpoint: jest.Mock;
+  canSetEndpoint: jest.Mock;
+} = {
   mode: 'radius',
   points: [],
-  setEndpoint: jest.fn(),
+  setEndpoint: jest.fn(() => ({ ok: true })),
+  canSetEndpoint: jest.fn(() => true),
 };
 jest.mock('@/stores/routeStore', () => {
   const useRouteStore = (selector: (state: unknown) => unknown) => selector(mockRouteState);
   useRouteStore.getState = () => ({
     ...mockRouteState,
-    clearRouteAndSetMode: jest.fn(),
-    addPoint: jest.fn(),
+    startRouteTo: jest.fn(() => ({ ok: true })),
   });
   return { useRouteStore };
 });
@@ -345,6 +350,8 @@ describe('createMapPopupComponent route endpoint action', () => {
     jest.clearAllMocks();
     mockRouteState.mode = 'route';
     mockRouteState.points = [];
+    mockRouteState.setEndpoint.mockImplementation(() => ({ ok: true }));
+    mockRouteState.canSetEndpoint.mockImplementation(() => true);
     mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
   });
 
@@ -354,7 +361,12 @@ describe('createMapPopupComponent route endpoint action', () => {
   });
 
   const renderPopup = async (offerRouteEndpoints: boolean, closePopup = jest.fn()) => {
-    const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {}, offerRouteEndpoints });
+    const Popup = createMapPopupComponent({
+      userLocation: { lat: 52.23, lng: 21.01 },
+      colors: {},
+      themeContextValue: {},
+      offerRouteEndpoints,
+    });
     await React.act(() => {
       renderer.createRoot().render(<Popup point={point} closePopup={closePopup} />);
     });
@@ -378,9 +390,34 @@ describe('createMapPopupComponent route endpoint action', () => {
     expect(closePopup).toHaveBeenCalledTimes(1);
   });
 
+  // #3598: место, которое стор отклонит (совпадает со стартом), действия не получает.
+  it('offers nothing for a place the store would reject (the start itself)', async () => {
+    mockRouteState.points = [{ id: 'start' }];
+    mockRouteState.canSetEndpoint.mockImplementation(() => false);
+    const props = await renderPopup(true);
+
+    expect(mockRouteState.canSetEndpoint).toHaveBeenCalledWith('end', { lat: 53.9, lng: 27.56 });
+    expect(props.routeEndpointAction).toBeUndefined();
+    expect(props.onBuildRoute).toBeUndefined();
+  });
+
+  it('keeps the card open and explains a rejection that slipped past the check', async () => {
+    mockRouteState.points = [{ id: 'start' }];
+    mockRouteState.setEndpoint.mockImplementation(() => ({ ok: false, error: 'too close' }));
+    const closePopup = jest.fn();
+    const props = await renderPopup(true, closePopup);
+
+    await React.act(() => props.routeEndpointAction.onPress());
+
+    expect(closePopup).not.toHaveBeenCalled();
+    expect(jest.requireMock('@/utils/toast').showToast).toHaveBeenCalled();
+  });
+
   it('is absent outside route mode and on maps that do not opt in (article map)', async () => {
     expect((await renderPopup(false)).routeEndpointAction).toBeUndefined();
     mockRouteState.mode = 'radius';
-    expect((await renderPopup(true)).routeEndpointAction).toBeUndefined();
+    const props = await renderPopup(true);
+    expect(props.routeEndpointAction).toBeUndefined();
+    expect(props.onBuildRoute).toEqual(expect.any(Function));
   });
 });

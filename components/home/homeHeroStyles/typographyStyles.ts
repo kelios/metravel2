@@ -37,7 +37,8 @@ export const createTypographyStyles = (ctx: HeroStyleContext) => {
     chapterLabel: {
       fontSize: 10,
       fontWeight: '500',
-      color: inkSubtle,
+      // #3575: inkSubtle давал 3.8:1 на бумаге — для 10px нужно ≥4.5:1.
+      color: inkMuted,
       textTransform: 'uppercase',
       letterSpacing: 2.2,
       ...Platform.select({ web: { fontFamily: editorialCaps } as any }),

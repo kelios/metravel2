@@ -108,6 +108,22 @@ export function showRoutePointAddedToast(pointNumber: number, isFirst: boolean):
 }
 
 /**
+ * #3598 — точку маршрута отклонил валидатор (слишком близко к другой точке,
+ * лимит точек). Раньше отказ только писался в `routeStore.error`, а его видно
+ * лишь в блоке «Итог маршрута» при двух точках: при одном старте клик по карте,
+ * поле адреса и карточка места молча ничего не делали.
+ */
+export function showRoutePointRejectedToast(reason: string): void {
+  showToast({
+    type: 'error',
+    text1: i18nT('errors:utils.mapToasts.tochku_ne_postavit_5b8e1f27'),
+    text2: reason,
+    position: 'bottom',
+    visibilityTime: 4000,
+  });
+}
+
+/**
  * Показать инструкцию при переключении в режим маршрута
  */
 export function showRouteModeTip(): void {

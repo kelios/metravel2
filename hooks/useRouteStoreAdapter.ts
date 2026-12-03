@@ -5,7 +5,7 @@
  * P4.2: Используем гранулярные Zustand селекторы для предотвращения лишних re-renders
  */
 import { useRouteStore } from '@/stores/routeStore';
-import { showRouteClearedToast } from '@/utils/mapToasts';
+import { showRouteClearedToast, showRoutePointRejectedToast } from '@/utils/mapToasts';
 import { CoordinateConverter } from '@/utils/coordinateConverter';
 import type { LatLng } from '@/types/coordinates';
 import { useMemo, useCallback } from 'react';
@@ -249,7 +249,9 @@ export function useRouteStoreAdapter() {
 
   // #3583: старт/финиш ставит стор — тот же путь использует карточка места.
   const handleAddressSelect = useCallback((address: string, coords: LatLng, isStart: boolean) => {
-    useRouteStore.getState().setEndpoint(isStart ? 'start' : 'end', coords, address);
+    const result = useRouteStore.getState().setEndpoint(isStart ? 'start' : 'end', coords, address);
+    // #3598: отказ валидатора виден сразу, а не только в «Итоге маршрута».
+    if (!result.ok) showRoutePointRejectedToast(result.error);
   }, []);
 
   // P4.2: Используем getState() вместо store для handleAddressClear

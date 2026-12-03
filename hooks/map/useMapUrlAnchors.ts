@@ -5,6 +5,7 @@ import type { Point as MapPoint } from '@/components/MapPage/Map/types';
 import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent';
 import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig';
 import { normalizeRelatedTravelId } from '@/utils/relatedTravel';
+import { readMapUrlState, type MapUrlState } from './useMapUrlStateSync';
 
 // Разбор anchor-координат и первичных значений фильтров из URL-параметров карты.
 // Извлечено из useMapScreenController без изменения поведения.
@@ -23,6 +24,8 @@ const getFirstParamText = (value: unknown): string => {
 export interface MapUrlAnchors {
   initialCategories: string[] | undefined;
   initialRadius: string | undefined;
+  /** #3567: текст «Что ищем» из `search` — тот же ключ, что пишет useMapUrlStateSync. */
+  initialSearchQuery: string | undefined;
   urlCoordinates: { latitude: number; longitude: number } | null;
   urlSelectedPlace: MapPoint | null;
   /** `focusPlace=1` — the caller (e.g. /places «На карте») wants the map to zoom
@@ -36,6 +39,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   const params = useLocalSearchParams<{
     categories?: string;
     radius?: string;
+    search?: string;
     lat?: string;
     lng?: string;
     placeId?: string;
@@ -50,14 +54,15 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   }>();
   const placeRequestId = isPlaceRequestsPilotEnabled() ? normalizePlaceRequestId(params.place_request_id) : null;
 
-  const initialCategories = useMemo(
-    () => (!placeRequestId && params.categories ? params.categories.split(',').map((s) => s.trim()).filter(Boolean) : undefined),
-    // mount-only: captures the initial URL param; later filter changes are owned by useMapFilters
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+  // Expo passes new params even when its map tab is still mounted.
+  const { categories, radius, search } = params;
+  const initialUrlState = useMemo<MapUrlState>(
+    () => (placeRequestId ? {} : readMapUrlState({ categories, radius, search })),
+    [categories, radius, search, placeRequestId],
   );
-  // mount-only: initial radius from URL; subsequent radius is owned by useMapFilters
-  const initialRadius = useMemo(() => placeRequestId ? undefined : params.radius, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  const initialCategories = initialUrlState.categories;
+  const initialRadius = initialUrlState.radius;
+  const initialSearchQuery = initialUrlState.search;
 
   const urlCoordinates = useMemo(() => {
     if (placeRequestId) return null;
@@ -105,6 +110,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   return {
     initialCategories,
     initialRadius,
+    initialSearchQuery,
     urlCoordinates,
     urlSelectedPlace,
     shouldFocusUrlPlace,

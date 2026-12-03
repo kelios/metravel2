@@ -124,6 +124,7 @@ const baseParams = {
   } as any,
   urlCoordinates: null,
   urlSelectedPlace: null,
+  onReleaseUrlPlaceAnchor: jest.fn(),
 }
 
 describe('useMapController (#991 smoke)', () => {

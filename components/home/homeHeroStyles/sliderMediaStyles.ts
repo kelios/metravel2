@@ -1,6 +1,7 @@
 // components/home/homeHeroStyles/sliderMediaStyles.ts
 import { Platform } from 'react-native'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { PHOTO_CAPTION_MUTED_TEXT, PHOTO_CAPTION_PILL, PHOTO_CAPTION_SCRIM } from '@/constants/photoCaptionScrim'
 
 import type { HeroStyleContext } from './context'
 
@@ -117,15 +118,7 @@ export const createSliderMediaStyles = (ctx: HeroStyleContext) => {
       paddingBottom: 16,
       pointerEvents: 'none' as const,
       ...Platform.select({
-        web: showSideSlider
-          ? {
-              backgroundImage:
-                'linear-gradient(to top, rgba(26,19,13,0.62) 0%, rgba(26,19,13,0.3) 24%, rgba(26,19,13,0.08) 46%, rgba(26,19,13,0.01) 60%, transparent 100%)',
-            }
-          : {
-              backgroundImage:
-                'linear-gradient(to top, rgba(8,6,4,0.92) 0%, rgba(8,6,4,0.5) 50%, transparent 100%)',
-            },
+        web: { backgroundImage: PHOTO_CAPTION_SCRIM },
       }),
     },
     sliderEdgeBlur: {
@@ -232,7 +225,7 @@ export const createSliderMediaStyles = (ctx: HeroStyleContext) => {
       paddingHorizontal: 9,
       paddingVertical: 4,
       borderRadius: DESIGN_TOKENS.radii.pill,
-      backgroundColor: 'rgba(252,248,241,0.08)',
+      backgroundColor: PHOTO_CAPTION_PILL,
       borderWidth: 1,
       borderColor: 'rgba(244,235,221,0.24)',
       ...Platform.select({
@@ -247,7 +240,7 @@ export const createSliderMediaStyles = (ctx: HeroStyleContext) => {
       lineHeight: 14,
       fontWeight: '500',
       letterSpacing: 0.45,
-      color: 'rgba(247,240,228,0.94)',
+      color: PHOTO_CAPTION_MUTED_TEXT,
       textTransform: 'uppercase' as const,
       ...Platform.select({ web: { fontFamily: editorialCaps } as any }),
     },
@@ -283,7 +276,7 @@ export const createSliderMediaStyles = (ctx: HeroStyleContext) => {
     slideSubtitle: {
       fontSize: 12,
       fontWeight: '400',
-      color: 'rgba(239,229,214,0.82)',
+      color: PHOTO_CAPTION_MUTED_TEXT,
       letterSpacing: 0.12,
       ...Platform.select({ web: { fontFamily: editorialSerif } as any }),
     },

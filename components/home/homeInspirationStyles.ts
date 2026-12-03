@@ -338,4 +338,16 @@ export const createSectionsStyles = (colors: Colors, isMobile: boolean) => Style
   },
   chipText: { color: colors.text, fontSize: isMobile ? 13 : 14, lineHeight: isMobile ? 18 : 20, fontWeight: '600' },
   chipTextSelected: { color: colors.textOnPrimary, fontWeight: '700' },
+
+  // #3573: «Нет идей?» — строка под быстрым подбором со «Случайным маршрутом».
+  noIdeasRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14,
+    marginTop: isMobile ? 4 : 6, paddingTop: isMobile ? 14 : 16,
+    borderTopWidth: 1, borderTopColor: colors.borderLight,
+  },
+  noIdeasRowMobile: { flexDirection: 'column', alignItems: 'flex-start', gap: 10 },
+  noIdeasTextWrap: { flexShrink: 1, minWidth: 0, gap: 2 },
+  noIdeasTitle: { color: colors.text, fontSize: isMobile ? 15 : 16, lineHeight: isMobile ? 20 : 22, fontWeight: '700' },
+  noIdeasHint: { color: colors.textMuted, fontSize: isMobile ? 13 : 14, lineHeight: isMobile ? 18 : 19 },
+  noIdeasChip: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
 });

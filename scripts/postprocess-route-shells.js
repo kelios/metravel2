@@ -41,6 +41,10 @@ const { injectSkeletonShell } = require('./ssg-skeletons');
 const { ensureHtmlChunkReloadGuards } = require('./lib/htmlChunkReloadGuard');
 const { truncateSeoText } = require('../utils/travelSeoDescription');
 const {
+  buildLegacyArticleJsonLd,
+  LEGACY_ARTICLE_JSON_LD_MARKER,
+} = require('../utils/seoRoutes/legacyArticleJsonLd');
+const {
   buildSeoTitle: buildSharedSeoTitle,
   normalizeSeoLead,
   clampDescriptionForAttr,
@@ -516,6 +520,20 @@ function injectBreadcrumbJsonLd(baseHtml, breadcrumb) {
   return applyHtmlFragment(cleanedHtml, '</head>', `${scriptTag}\n`, 'before');
 }
 
+function injectLegacyArticleJsonLd(html, article) {
+  if (!article.headline) return html;
+  const payload = JSON.stringify(buildLegacyArticleJsonLd(article)).replace(/</g, '\\u003c');
+  // Helmet can replace this tag with current article data after hydration.
+  const tag = `<script data-rh="true" data-seo-jsonld="${LEGACY_ARTICLE_JSON_LD_MARKER}" type="application/ld+json">${payload}</script>`;
+  return applyHtmlFragment(html, '</head>', `${tag}\n`, 'before');
+}
+
+function getStaticPageRobots(page, outputMode) {
+  // With server output the indexable catalog is rendered on request; the
+  // static shell answers filtered queries and temporarily covers SSR failures.
+  return page.route === '/search' && outputMode === 'server' ? 'noindex, follow' : page.robots;
+}
+
 
 /**
  * Разрешить content-hashed путь к первому слайду hero главной страницы.
@@ -830,7 +848,7 @@ async function main() {
       image: page.image,
       imageWidth: page.imageWidth,
       imageHeight: page.imageHeight,
-      robots: page.robots,
+      robots: getStaticPageRobots(page, process.env.METRAVEL_WEB_OUTPUT),
     });
 
     // P3.5: Inject SSG skeleton shell for key pages (improves FCP/LCP)
@@ -908,13 +926,19 @@ async function main() {
         }
       }
 
-      const html = injectMeta(articleBaseHtml, {
+      const metaHtml = injectMeta(articleBaseHtml, {
         title,
         description,
         canonical,
         image,
         ogType: 'article',
         robots: 'noindex, nofollow',
+      });
+      const html = injectLegacyArticleJsonLd(metaHtml, {
+        headline: name,
+        description,
+        canonical,
+        image: thumbUrl ? image : undefined,
       });
 
       const idStr = String(id);
@@ -1020,6 +1044,8 @@ module.exports = {
   resolveHomeHeroAssetHref,
   injectHiddenH1,
   injectBreadcrumbJsonLd,
+  injectLegacyArticleJsonLd,
+  getStaticPageRobots,
   patchNoindexFallbackTemplate,
   writePairedPage,
   fetchArticleMetadata,

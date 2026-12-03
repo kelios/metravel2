@@ -10,3 +10,15 @@ export const CustomHeaderDesktopAccountSectionComp = isHeaderAccountTestEnv
 export const CustomHeaderMobileAccountSectionComp = isHeaderAccountTestEnv
   ? (require('./CustomHeaderMobileAccountSection').default as React.ComponentType<any>)
   : lazy(() => import('./CustomHeaderMobileAccountSection'))
+
+// #3573: само меню аккаунта нужно только по нажатию на якорь. Статический импорт
+// в `CustomHeaderDesktopAccountSection` уводил его (и модель меню) в eager
+// `_layout` на каждой странице; до первого нажатия шапку рисует лёгкая оболочка.
+const loadAccountMenu = () => import('./AccountMenu')
+
+/** Подгрузить код меню заранее — по наведению или фокусу на якорь. */
+export const preloadAccountMenu = (): void => {
+  void loadAccountMenu().catch(() => undefined)
+}
+
+export const AccountMenuComp = lazy(loadAccountMenu)

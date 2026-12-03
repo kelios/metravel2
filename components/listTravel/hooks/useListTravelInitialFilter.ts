@@ -20,6 +20,9 @@ export function useListTravelInitialFilter() {
     companions?: string | string[];
     complexity?: string | string[];
     month?: string | string[];
+    countries?: string | string[];
+    transports?: string | string[];
+    year?: string | string[];
     duration?: string | string[];
     without_car?: string | string[];
     sort?: string | string[];
@@ -42,6 +45,9 @@ export function useListTravelInitialFilter() {
   const pCompanions = params.companions;
   const pComplexity = params.complexity;
   const pMonth = params.month;
+  const pCountries = params.countries;
+  const pTransports = params.transports;
+  const pYear = params.year;
   const pDuration = params.duration;
   const pWithoutCar = params.without_car;
   const pSort = params.sort;
@@ -79,6 +85,9 @@ export function useListTravelInitialFilter() {
       companions: pCompanions,
       complexity: pComplexity,
       month: pMonth,
+      countries: pCountries,
+      transports: pTransports,
+      year: pYear,
       duration: pDuration,
       without_car: pWithoutCar,
       sort: pSort,
@@ -93,6 +102,9 @@ export function useListTravelInitialFilter() {
     pCompanions,
     pComplexity,
     pMonth,
+    pCountries,
+    pTransports,
+    pYear,
     pDuration,
     pWithoutCar,
     pSort,

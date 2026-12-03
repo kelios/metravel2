@@ -47,6 +47,18 @@ describe('buildTravelCardDecisionMeta', () => {
     expect(buildTravelCardDecisionMeta({ numberDays: 'nope', lat: 999, lng: 10, origin: USER }).line).toBeNull()
   })
 
+  // #3567: выбранный город отправления подписывается без падежа.
+  it('measures distance from the chosen departure city', () => {
+    const meta = buildTravelCardDecisionMeta({
+      numberDays: 1,
+      lat: 50.72,
+      lng: 15.96,
+      origin: { lat: 50.06, lng: 19.94, kind: 'city', name: 'Kraków' },
+    })
+    expect(meta.distance).toMatch(/^Kraków — .+ км$/)
+    expect(meta.line).toBe(`1 день · ${meta.distance}`)
+  })
+
   it('localizes the distance phrase', async () => {
     await i18n.changeLanguage('en')
     const meta = buildTravelCardDecisionMeta({ numberDays: 1, lat: USER.lat + 0.2, lng: USER.lng, origin: USER })

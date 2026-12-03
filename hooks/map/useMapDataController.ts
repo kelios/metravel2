@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { TravelCoords } from '@/types/types';
 import { useDebouncedValueWithPending } from '@/hooks/useDebouncedValue';
-import type { Coordinates, CoordinatesSource } from './useMapCoordinates';
+import type { MapAnchorSource, MapQueryAnchor } from './mapQueryAnchor';
 import type { FiltersData } from './useMapFilters';
 import type { MapFilterValues } from '@/utils/mapFiltersStorage';
 import { useMapTravels } from './useMapTravels';
@@ -21,7 +21,7 @@ interface UseMapDataControllerOptions {
   /**
    * Current map coordinates
    */
-  anchor: { coordinates: Coordinates | null; source: CoordinatesSource };
+  anchor: MapQueryAnchor;
 
   /**
    * Current filter values
@@ -118,7 +118,8 @@ interface UseMapDataControllerResult {
   isDebouncingFilters: boolean;
   placeSearchStatus: MapPlaceSearchStatus | null;
   retryPlaceSearch: () => void;
-  radiusQuery: { radius: MapFilterValues['radius']; source: CoordinatesSource };
+  /** #3567: `originName` — подпись города отправления для `source === 'origin'`. */
+  radiusQuery: { radius: MapFilterValues['radius']; source: MapAnchorSource; originName?: string };
 }
 
 /**
@@ -249,7 +250,11 @@ export function useMapDataController(
     isDebouncingFilters,
     placeSearchStatus,
     retryPlaceSearch,
-    radiusQuery: { radius: debouncedFilterValues.radius, source: debouncedAnchor.source },
+    radiusQuery: {
+      radius: debouncedFilterValues.radius,
+      source: debouncedAnchor.source,
+      ...(debouncedAnchor.originName ? { originName: debouncedAnchor.originName } : {}),
+    },
   }), [
     allTravelsData,
     travelsData,
@@ -270,5 +275,6 @@ export function useMapDataController(
     retryPlaceSearch,
     debouncedFilterValues.radius,
     debouncedAnchor.source,
+    debouncedAnchor.originName,
   ]);
 }

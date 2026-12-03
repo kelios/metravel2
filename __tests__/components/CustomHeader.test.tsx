@@ -318,9 +318,10 @@ describe('CustomHeader', () => {
             expect(utils.getByLabelText('Беларусь')).toBeTruthy();
             expect(utils.getByLabelText('Карта')).toBeTruthy();
             expect(utils.getByLabelText('Места')).toBeTruthy();
-            expect(utils.getByLabelText('Случайный маршрут')).toBeTruthy();
             expect(utils.getByLabelText('Квесты')).toBeTruthy();
             expect(utils.queryByLabelText('Попутчики')).toBeNull();
+            // #3573: «Случайный маршрут» — в блоке «Нет идей?» на главной, не в строке шапки.
+            expect(utils.queryByLabelText('Случайный маршрут')).toBeNull();
         });
 
         it('highlights active navigation item', async () => {
@@ -364,14 +365,6 @@ describe('CustomHeader', () => {
             
             const questsItem = utils.getByLabelText('Квесты');
             expect(questsItem.props.accessibilityState?.selected).toBe(true);
-        });
-
-        it('correctly identifies active path for roulette routes', async () => {
-            (usePathname as jest.Mock).mockReturnValue('/roulette');
-            const utils = await renderHeader();
-
-            const rouletteItem = utils.getByLabelText('Случайный маршрут');
-            expect(rouletteItem.props.accessibilityState?.selected).toBe(true);
         });
 
         it('does not render mobile burger button on desktop', async () => {

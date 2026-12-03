@@ -53,6 +53,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
     resultsTotal,
     resultsTotalScope,
     placeSearch,
+    selectDepartureCity,
     isMobile,
     closeMenu,
     mode,
@@ -164,6 +165,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
         filteredTravelsData={filteredTravelsData}
         resultsTotal={resultsTotal}
         placeSearch={placeSearch}
+        selectDepartureCity={selectDepartureCity}
         overlayOptions={overlayOptions}
         enabledOverlays={enabledOverlays}
         onOverlayToggle={onOverlayToggle}

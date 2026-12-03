@@ -68,6 +68,19 @@ export const getSortingLabel = (sortingId: string, fallbackName?: string): strin
   return String(fallbackName || normalizedId || i18nT('travel:components.listTravel.sortings.fallback'));
 };
 
+/**
+ * #3567: «Ближе ко мне» называет точку отсчёта. Позиция человека — «Ближе ко
+ * мне»; выбранный город — «Ближе · Краков»; без них сервер считает от Минска,
+ * и подпись говорит это прямо, а не выдаёт Минск за «меня».
+ */
+export type DistanceSortLabelOrigin = { kind: 'user' } | { kind: 'city'; name: string } | null | undefined
+
+export const getDistanceSortLabel = (origin: DistanceSortLabelOrigin): string => {
+  if (origin?.kind === 'city') return i18nT('travel:components.listTravel.sortings.distanceFromCity', { city: origin.name })
+  if (origin?.kind === 'user') return SORTING_NAME_MAP.distance
+  return i18nT('travel:components.listTravel.sortings.distanceFromDefault')
+};
+
 export const buildSortingOptions = (sortings: Array<{ id?: unknown; name?: unknown }> = []) => {
   return sortings
     .map((sorting) => {

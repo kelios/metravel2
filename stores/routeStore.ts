@@ -7,6 +7,41 @@ import type { LatLng } from '@/types/coordinates';
 import { RouteValidator } from '@/utils/routeValidator';
 import { MAP_ROUTE_STORAGE_KEY } from '@/utils/mapStartupStorage';
 
+/** Итог попытки поставить точку маршрута: отказ несёт текст причины от валидатора. */
+export type RoutePointResult = { ok: true } | { ok: false; error: string };
+
+type RouteEndpointKind = 'start' | 'end';
+type RouteEndpointOptions = { clearWaypoints?: boolean };
+type RoutePointInput = Pick<RoutePoint, 'coordinates' | 'address'>;
+
+const createRoutePoint = (input: RoutePointInput, type: RoutePoint['type']): RoutePoint => ({
+  ...input,
+  id: `point-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+  type,
+  timestamp: Date.now(),
+});
+
+/**
+ * Точка, которую заменит `setEndpoint`: существующий старт или финиш. Пока точка
+ * одна, она — старт, и `end` добавляет новую точку, а не заменяет её.
+ */
+const endpointTarget = (points: RoutePoint[], kind: RouteEndpointKind): RoutePoint | null => {
+  if (kind === 'start') return points.find((p) => p.type === 'start') ?? points[0] ?? null;
+  if (points.length < 2) return null;
+  return points.find((p) => p.type === 'end') ?? points[points.length - 1] ?? null;
+};
+
+const probePoint = (coordinates: LatLng): RoutePoint => ({
+  id: 'probe',
+  coordinates,
+  address: '',
+  type: 'waypoint',
+  timestamp: 0,
+});
+
+const validateEndpoint = (points: RoutePoint[], target: RoutePoint | null, coordinates: LatLng) =>
+  RouteValidator.canAddPoint(points.filter((point) => point.id !== target?.id), probePoint(coordinates));
+
 interface RouteState {
   // Mode
   mode: 'radius' | 'route';
@@ -28,13 +63,17 @@ interface RouteState {
   setMode: (mode: 'radius' | 'route') => void;
   setTransportMode: (mode: TransportMode) => void;
   
-  addPoint: (coordinates: LatLng, address: string) => void;
+  addPoint: (coordinates: LatLng, address: string) => RoutePointResult;
+  startRouteTo: (destination: RoutePointInput, origin?: RoutePointInput) => RoutePointResult;
   /**
    * Поставить или заменить старт / финиш маршрута — единый путь для полей
-   * адреса и карточки места (#3583). `end` при пустом маршруте становится
-   * стартом: первая точка маршрута всегда старт.
+   * адреса, клика по карте и карточки места (#3583, #3598). `end` при пустом
+   * маршруте становится стартом: первая точка маршрута всегда старт. Замена
+   * проходит ту же проверку дистанции, что и добавление.
    */
-  setEndpoint: (kind: 'start' | 'end', coordinates: LatLng, address: string) => void;
+  setEndpoint: (kind: RouteEndpointKind, coordinates: LatLng, address: string, options?: RouteEndpointOptions) => RoutePointResult;
+  /** Можно ли поставить старт / финиш сюда — та же проверка, что в `setEndpoint`. */
+  canSetEndpoint: (kind: RouteEndpointKind, coordinates: LatLng) => boolean;
   removePoint: (id: string) => void;
   updatePoint: (id: string, updates: Partial<RoutePoint>) => void;
   reorderPoints: (points: RoutePoint[]) => void;
@@ -81,60 +120,66 @@ export const useRouteStore = create<RouteState>()(
 
       addPoint: (coordinates, address) => {
         const points = get().points;
-        
-        // Determine point type
-        let type: 'start' | 'waypoint' | 'end' = 'waypoint';
-        if (points.length === 0) {
-          type = 'start';
-        } else if (points.length === 1) {
-          type = 'end';
-        } else {
-          // Update previous end point to waypoint
-          const updatedPoints = points.map((p, i) => 
-            i === points.length - 1 ? { ...p, type: 'waypoint' as const } : p
-          );
-          set({ points: updatedPoints });
-        }
+        const type: RoutePoint['type'] = points.length === 0 ? 'start' : 'end';
+        const newPoint = createRoutePoint({ coordinates, address }, type);
 
-        const newPoint: RoutePoint = {
-          id: `point-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          coordinates,
-          address,
-          type,
-          timestamp: Date.now(),
-        };
-
+        // #3598: проверка ДО изменения точек. Раньше при трёх и более точках
+        // прежний финиш становился промежуточной ещё до проверки и оставался
+        // ею, даже если новую точку отклоняли.
         const validation = RouteValidator.canAddPoint(points, newPoint);
         if (!validation.valid) {
-          set({ error: RouteValidator.getErrorMessage(validation), isBuilding: false });
-          return;
+          const error = RouteValidator.getErrorMessage(validation);
+          set({ error, isBuilding: false });
+          return { ok: false, error };
         }
 
-        set({ 
-          points: [...get().points, newPoint],
+        // Прежний финиш становится промежуточной точкой.
+        const kept = points.length >= 2
+          ? points.map((p, i) => (i === points.length - 1 ? { ...p, type: 'waypoint' as const } : p))
+          : points;
+
+        set({
+          points: [...kept, newPoint],
           route: null,
           error: null,
         });
+        return { ok: true };
       },
 
-      setEndpoint: (kind, coordinates, address) => {
-        const state = get();
-        if (kind === 'start') {
-          const existingStart = state.getStartPoint();
-          if (!existingStart) {
-            state.addPoint(coordinates, address);
-            return;
-          }
-          state.updatePoint(existingStart.id, { coordinates, address });
-          return;
-        }
+      startRouteTo: (destination, origin) => {
+        const points = origin ? [createRoutePoint(origin, 'start')] : [];
+        const point = createRoutePoint(destination, origin ? 'end' : 'start');
+        const validation = RouteValidator.canAddPoint(points, point);
+        if (!validation.valid) return { ok: false, error: RouteValidator.getErrorMessage(validation) };
+        set({ mode: 'route', points: [...points, point], route: null, routeKey: null, error: null, isBuilding: false });
+        return { ok: true };
+      },
 
-        const existingEnd = state.getEndPoint();
-        if (existingEnd && state.points.length >= 2) {
-          state.updatePoint(existingEnd.id, { coordinates, address });
-          return;
+      canSetEndpoint: (kind, coordinates) => {
+        const points = get().points;
+        return validateEndpoint(points, endpointTarget(points, kind), coordinates).valid;
+      },
+
+      setEndpoint: (kind, coordinates, address, options) => {
+        const state = get();
+        const target = endpointTarget(state.points, kind);
+        if (!target) return state.addPoint(coordinates, address);
+
+        const points = kind === 'end' && options?.clearWaypoints && state.points.length > 2
+          ? [state.points[0], target]
+          : state.points;
+        const validation = validateEndpoint(points, target, coordinates);
+        if (!validation.valid) {
+          const error = RouteValidator.getErrorMessage(validation);
+          set({ error, isBuilding: false });
+          return { ok: false, error };
         }
-        state.addPoint(coordinates, address);
+        set({
+          points: points.map((point) => point.id === target.id ? { ...point, coordinates, address } : point),
+          route: null,
+          error: null,
+        });
+        return { ok: true };
       },
 
       removePoint: (id) => {

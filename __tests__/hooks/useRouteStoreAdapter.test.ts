@@ -15,6 +15,11 @@ jest.mock('@/utils/coordinateConverter', () => ({
 
 // Mock zustand store
 jest.mock('@/stores/routeStore');
+const mockShowRoutePointRejectedToast = jest.fn();
+jest.mock('@/utils/mapToasts', () => ({
+  ...jest.requireActual('@/utils/mapToasts'),
+  showRoutePointRejectedToast: (...args: unknown[]) => mockShowRoutePointRejectedToast(...args),
+}));
 
 describe('useRouteStoreAdapter', () => {
   let mockStore: any;
@@ -31,7 +36,7 @@ describe('useRouteStoreAdapter', () => {
       setMode: jest.fn(),
       setTransportMode: jest.fn(),
       addPoint: jest.fn(),
-      setEndpoint: jest.fn(),
+      setEndpoint: jest.fn(() => ({ ok: true })),
       removePoint: jest.fn(),
       clearRoute: jest.fn(),
       setRoute: jest.fn(),
@@ -221,6 +226,20 @@ describe('useRouteStoreAdapter', () => {
       });
 
       expect(mockStore.setEndpoint).toHaveBeenCalledWith(kind, { lat: 53.9, lng: 27.56 }, 'Address');
+      expect(mockShowRoutePointRejectedToast).not.toHaveBeenCalled();
+    });
+
+    // #3598: отказ валидатора виден сразу, а не только в «Итоге маршрута».
+    it('shows the validator reason when the store rejects the point', async () => {
+      mockShowRoutePointRejectedToast.mockClear();
+      mockStore.setEndpoint.mockReturnValue({ ok: false, error: 'too close' });
+      const { result } = await renderHook(() => useRouteStoreAdapter());
+
+      await act(() => {
+        result.current.handleAddressSelect('Address', { lat: 53.9, lng: 27.56 }, false);
+      });
+
+      expect(mockShowRoutePointRejectedToast).toHaveBeenCalledWith('too close');
     });
   });
 

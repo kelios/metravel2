@@ -1,4 +1,4 @@
-import type { MapPlaceSearchFeedback } from '@/types/mapUi'
+import type { MapCitySelection, MapPlaceSearchFeedback } from '@/types/mapUi'
 import React, { useCallback, useMemo, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
@@ -16,6 +16,7 @@ import { getNextRadiusOption } from './mapEmptyState'
 import { getCategoryName, type CategoryOption } from '@/components/MapPage/categoryName'
 import { createCollator, translate as i18nT, translatePlural } from '@/i18n'
 import { resolveMapCategorySelection } from '@/utils/mapCategorySelection'
+import DepartureOriginPicker from '@/components/listTravel/DepartureOriginPicker'
 
 
 const COLLAPSED_UNSELECTED_LIMIT = 8
@@ -47,6 +48,8 @@ interface FiltersPanelRadiusSectionProps {
   filteredTravelsData?: { categoryName?: string; name?: string; address?: string }[]
   resultsTotal?: number
   placeSearch?: MapPlaceSearchFeedback
+  /** #3567: выбор «Откуда едем» экраном карты (web и native). */
+  selectDepartureCity?: (city: MapCitySelection) => void
   onFilterChange: (field: string, value: any) => void
 }
 
@@ -60,6 +63,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
   filteredTravelsData = [],
   resultsTotal,
   placeSearch,
+  selectDepartureCity,
   onFilterChange,
 }) => {
   const categoryCollator = useMemo(() => createCollator(), [])
@@ -194,6 +198,10 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
   return (
     <>
       <View style={styles.lightStepBlock}>
+        {/* #3567: «Откуда едем» — отдельное от «Что ищем» условие, общее с
+            каталогом. Выбор идёт через экран карты на любой платформе: он
+            снимает текст, ручные якоря и переводит вид на город. */}
+        <DepartureOriginPicker onChoose={selectDepartureCity} />
         <MapSearchInput
           value={searchQueryValue}
           onChange={handleSearchChange}

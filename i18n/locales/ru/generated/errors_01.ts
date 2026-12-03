@@ -88,6 +88,7 @@ export const errorsGenerated1 = {
   "utils.mapToasts.ssylka_skopirovana_56361b47": "Ссылка скопирована",
   "utils.mapToasts.tochka_a_dobavlena_dobavte_tochku_b_dlya_pos_2c0abe39": "Точка A добавлена. Добавьте точку B для построения маршрута",
   "utils.mapToasts.tochka_value1_dobavlena_133064a2": "Точка {{value1}} добавлена",
+  "utils.mapToasts.tochku_ne_postavit_5b8e1f27": "Точку не поставить",
   "utils.mapToasts.tochki_starta_i_finisha_sbrosheny_25ebd532": "Точки старта и финиша сброшены",
   "utils.networkErrorHandler.dostup_zapreschen_u_vas_net_prav_dlya_vypoln_87f83810": "Доступ запрещен. У вас нет прав для выполнения этого действия.",
   "utils.networkErrorHandler.net_podklyucheniya_d70bb618": "Нет подключения",

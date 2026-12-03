@@ -6,7 +6,9 @@ const mockFocusOnCoord = jest.fn()
 const mockOpenPopupForCoord = jest.fn()
 const mockSetMode = jest.fn()
 const mockClearRoute = jest.fn()
-const mockAddPoint = jest.fn()
+const mockStartRouteTo = jest.fn((): { ok: true } | { ok: false; error: string } => ({ ok: true }))
+const mockSetEndpoint = jest.fn((..._args: unknown[]) => mockSetEndpointResult)
+let mockSetEndpointResult: { ok: true } | { ok: false; error: string } = { ok: true }
 
 let mockBottomSheetState: 'collapsed' | 'quarter' | 'half' | 'full' = 'half'
 let mockStorePoints: any[] = []
@@ -55,7 +57,6 @@ jest.mock('@/hooks/useRouteStoreAdapter', () => ({
     error: null,
     setBuilding: jest.fn(),
     setError: jest.fn(),
-    addPoint: mockAddPoint,
     updatePoint: jest.fn(),
     removePoint: jest.fn(),
     swapStartEnd: jest.fn(),
@@ -67,6 +68,8 @@ jest.mock('@/stores/routeStore', () => ({
   useRouteStore: {
     getState: () => ({
       points: mockStorePoints,
+      setEndpoint: mockSetEndpoint,
+      startRouteTo: mockStartRouteTo,
     }),
   },
 }))
@@ -75,8 +78,11 @@ jest.mock('@/utils/logger', () => ({
   logMessage: jest.fn(),
 }))
 
+const mockShowRoutePointAddedToast = jest.fn()
+const mockShowRoutePointRejectedToast = jest.fn()
 jest.mock('@/utils/mapToasts', () => ({
-  showRoutePointAddedToast: jest.fn(),
+  showRoutePointAddedToast: (...args: unknown[]) => mockShowRoutePointAddedToast(...args),
+  showRoutePointRejectedToast: (...args: unknown[]) => mockShowRoutePointRejectedToast(...args),
 }))
 
 import { useRouteController } from '@/hooks/map/useRouteController'
@@ -91,7 +97,11 @@ describe('useRouteController.buildRouteTo', () => {
     mockOpenPopupForCoord.mockClear()
     mockSetMode.mockClear()
     mockClearRoute.mockClear()
-    mockAddPoint.mockClear()
+    mockStartRouteTo.mockReset().mockReturnValue({ ok: true })
+    mockSetEndpoint.mockClear()
+    mockShowRoutePointAddedToast.mockClear()
+    mockShowRoutePointRejectedToast.mockClear()
+    mockSetEndpointResult = { ok: true }
     mockStorePoints = []
   })
 
@@ -147,17 +157,9 @@ describe('useRouteController.buildRouteTo', () => {
       } as any)
     })
 
-    expect(mockSetMode).toHaveBeenCalledWith('route')
-    expect(mockClearRoute).toHaveBeenCalledTimes(1)
-    expect(mockAddPoint).toHaveBeenNthCalledWith(
-      1,
-      { lat: 53.9, lng: 27.5667 },
-      'Мое местоположение',
-    )
-    expect(mockAddPoint).toHaveBeenNthCalledWith(
-      2,
-      { lat: 50.0619474, lng: 19.9368564 },
-      'Krakow place',
+    expect(mockStartRouteTo).toHaveBeenCalledWith(
+      { coordinates: { lat: 50.0619474, lng: 19.9368564 }, address: 'Krakow place' },
+      { coordinates: { lat: 53.9, lng: 27.5667 }, address: 'Мое местоположение' },
     )
   })
 
@@ -201,14 +203,64 @@ describe('useRouteController.buildRouteTo', () => {
     })
 
     expect(mockSetMode).toHaveBeenCalledWith('route')
-    expect(mockAddPoint).toHaveBeenCalledWith(
+    expect(mockSetEndpoint).toHaveBeenCalledWith(
+      'start',
       { lat: 50.0619474, lng: 19.9368564 },
       'Krakow place',
+      undefined,
     )
+    expect(mockShowRoutePointAddedToast).toHaveBeenCalledWith(1, true)
     expect(mockFocusOnCoord).toHaveBeenCalledWith(
       '50.061947,19.936856',
       expect.objectContaining({ zoom: expect.any(Number) }),
     )
     expect(mockOpenPopupForCoord).not.toHaveBeenCalled()
+  })
+
+  // #3598: отказ валидатора показывается, а не подменяется тостом «Точка добавлена».
+  it('reports a rejected route point instead of claiming it was added', async () => {
+    mockStorePoints = [{ id: 'start', coordinates: { lat: 50.0619, lng: 19.9368 } }]
+    mockSetEndpointResult = { ok: false, error: 'Точка слишком близко к "Старт" (12 м)' }
+    const { result } = await renderHook(() =>
+      useRouteController({ mapUiApi: { focusOnCoord: mockFocusOnCoord, openPopupForCoord: mockOpenPopupForCoord } as any })
+    )
+
+    await act(() => {
+      result.current.addRoutePointFromTravel({ coord: '50.0619474, 19.9368564', address: 'Krakow place' } as any)
+      jest.runOnlyPendingTimers()
+    })
+
+    expect(mockSetEndpoint).toHaveBeenCalledWith('end', { lat: 50.0619474, lng: 19.9368564 }, 'Krakow place', undefined)
+    expect(mockShowRoutePointRejectedToast).toHaveBeenCalledWith('Точка слишком близко к "Старт" (12 м)')
+    expect(mockShowRoutePointAddedToast).not.toHaveBeenCalled()
+  })
+
+  it('reports a refused destination when building a route from the current location', async () => {
+    mockStartRouteTo.mockReturnValueOnce({ ok: false, error: 'Точка слишком близко' })
+    const { result } = await renderHook(() => useRouteController({
+      originCoordinates: { latitude: 50.0619, longitude: 19.9368 },
+      mapUiApi: null,
+    }))
+
+    await act(() => {
+      result.current.buildRouteTo({ coord: '50.0619474, 19.9368564', address: 'Krakow place' } as any)
+    })
+
+    expect(mockShowRoutePointRejectedToast).toHaveBeenCalledWith('Точка слишком близко')
+    expect(mockClearRoute).not.toHaveBeenCalled()
+  })
+
+  it('validates a replacement before clearing waypoints from a saved route', async () => {
+    mockStorePoints = [{ id: 'start' }, { id: 'waypoint' }, { id: 'end' }]
+    mockSetEndpointResult = { ok: false, error: 'Точка слишком близко' }
+    const { result } = await renderHook(() => useRouteController({ mapUiApi: null }))
+
+    await act(() => {
+      result.current.addRoutePointFromTravel({ coord: '50.0619474, 19.9368564', address: 'Krakow place' } as any)
+    })
+
+    expect(mockSetEndpoint).toHaveBeenCalledWith('end', { lat: 50.0619474, lng: 19.9368564 }, 'Krakow place', { clearWaypoints: true })
+    expect(mockClearRoute).not.toHaveBeenCalled()
+    expect(mockShowRoutePointRejectedToast).toHaveBeenCalledWith('Точка слишком близко')
   })
 })

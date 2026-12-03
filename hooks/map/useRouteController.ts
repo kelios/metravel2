@@ -13,7 +13,7 @@ import { useBottomSheetStore } from '@/stores/bottomSheetStore';
 import { getLiveUserPosition } from '@/hooks/map/liveUserPosition';
 import { useMapPanelStore } from '@/stores/mapPanelStore';
 import { logMessage } from '@/utils/logger';
-import { showRoutePointAddedToast } from '@/utils/mapToasts';
+import { showRoutePointAddedToast, showRoutePointRejectedToast } from '@/utils/mapToasts';
 import type { MapUiApi } from '@/types/mapUi';
 import type { LatLng } from '@/types/coordinates';
 import type { RoutePoint } from '@/types/route';
@@ -271,8 +271,6 @@ export function useRouteController(
     error: routingError,
     setBuilding,
     setError,
-    addPoint,
-    updatePoint,
   } = routeStore;
 
   // Handle map click for route building
@@ -299,41 +297,24 @@ export function useRouteController(
 
       // Native-like UX: keep only start + end points.
       // 1st click -> start, 2nd click -> end, 3rd click -> replace end.
-      if (currentPoints.length === 0) {
-        addPoint(coords, address);
-        showRoutePointAddedToast(1, true);
+      // Older routes can have waypoints. Drop them only after accepting the new end.
+      const options = currentPoints.length > 2 ? { clearWaypoints: true } : undefined;
+
+      // #3598: тот же путь, что у полей адреса и карточки места. Отказ валидатора
+      // (слишком близко к другой точке) показывается, а не подменяется тостом
+      // «Точка добавлена», как было раньше.
+      const result = useRouteStore
+        .getState()
+        .setEndpoint(currentPoints.length === 0 ? 'start' : 'end', coords, address, options);
+      if (!result.ok) {
+        showRoutePointRejectedToast(result.error);
         return;
       }
-
-      if (currentPoints.length === 1) {
-        addPoint(coords, address);
-        showRoutePointAddedToast(2, false);
-        return;
+      if (currentPoints.length < 2) {
+        showRoutePointAddedToast(currentPoints.length + 1, currentPoints.length === 0);
       }
-
-      const endPoint = currentPoints[currentPoints.length - 1];
-      const startPoint = currentPoints[0];
-
-      // If we somehow have more than 2 points, reset to start + new end.
-      if (currentPoints.length > 2) {
-        const startCoords = startPoint?.coordinates;
-        const startAddr = startPoint?.address;
-        routeStore.clearRoute();
-        if (startCoords && startAddr) {
-          addPoint(startCoords, startAddr);
-        }
-        addPoint(coords, address);
-        return;
-      }
-
-      if (endPoint) {
-        updatePoint(endPoint.id, { coordinates: coords, address });
-        return;
-      }
-
-      addPoint(coords, address);
     },
-    [addPoint, routeStore, setMode, updatePoint]
+    [setMode]
   );
 
   const handleMapClick = useCallback(
@@ -432,23 +413,17 @@ export function useRouteController(
       if (targetCoords) {
         // Списки мест могут отдавать name/title сверх базового TravelCoords.
         const labels = item as TravelCoords & { name?: string; title?: string };
-        try {
-          setMode('route');
-          routeStore.clearRoute();
-          if (originCoords) {
-            addPoint(originCoords, i18nT('map:hooks.map.useRouteController.moe_mestopolozhenie_64cab0dd'));
-          }
-          addPoint(
-            targetCoords,
-            String(
-              item.address ||
-                labels.name ||
-                labels.title ||
-                CoordinateConverter.formatCoordinates(targetCoords),
-            ),
-          );
-        } catch {
-          // noop
+        const address = String(item.address || labels.name || labels.title || CoordinateConverter.formatCoordinates(targetCoords));
+        const result = useRouteStore.getState().startRouteTo(
+          { coordinates: targetCoords, address },
+          originCoords ? {
+            coordinates: originCoords,
+            address: i18nT('map:hooks.map.useRouteController.moe_mestopolozhenie_64cab0dd'),
+          } : undefined,
+        );
+        if (!result.ok) {
+          showRoutePointRejectedToast(result.error);
+          return;
         }
       }
 
@@ -475,7 +450,7 @@ export function useRouteController(
         // noop
       }
     },
-    [addPoint, mapUiApi, originCoordinates, routeStore, setMode]
+    [mapUiApi, originCoordinates]
   );
 
   // Focus the map on a travel item WITHOUT switching mode or touching the route.

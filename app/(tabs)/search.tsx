@@ -1,4 +1,4 @@
-import { memo, Suspense, useCallback, useContext, useMemo } from 'react'
+import { lazy, memo, Suspense, useCallback, useContext, useMemo } from 'react'
 import { StyleSheet, View, Platform } from 'react-native'
 import { usePathname, useRouter } from 'expo-router'
 import { useIsFocused } from 'expo-router'
@@ -21,6 +21,13 @@ import Feather from '@expo/vector-icons/Feather'
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
 import { searchCatalogPagePath, SEARCH_CATALOG_PATH } from '@/components/listTravel/searchCatalogPage'
 import { SearchCatalogPageContext } from '@/components/listTravel/searchCatalogPageContext'
+// #3567: «Откуда едем?» грузится вместе с лентой, а не в раннем бандле маршрута.
+const DepartureOriginPicker = lazy(() => import('@/components/listTravel/DepartureOriginPicker'))
+const departureOriginIntro = (
+  <Suspense fallback={<View style={{ minHeight: 44 }} />}>
+    <DepartureOriginPicker />
+  </Suspense>
+)
 
 
 function SearchScreen() {
@@ -148,6 +155,8 @@ function SearchScreen() {
           {canRenderList ? (
             <Suspense fallback={<SearchPageSkeleton initialViewportWidth={Platform.OS === 'web' ? viewportWidth : undefined} />}>
               <ListTravel
+                // #3567: «Откуда едем?» — точка отсчёта расстояний на карточках и «Ближе ко мне».
+                catalogIntro={departureOriginIntro}
                 enabled={isFocused}
                 initialViewportWidth={Platform.OS === 'web' ? viewportWidth : undefined}
                 primaryAction={createTravelAction}

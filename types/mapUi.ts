@@ -46,7 +46,14 @@ export type MapPlaceSearchFeedback = {
   scope: string;
   status: MapPlaceSearchStatus | null;
   retry: () => void;
-  selectCity?: (coordinates: { lat: number; lng: number }) => void;
+  /** #3567: `label` — полная подпись геокодера; из неё берётся город «Откуда». */
+  selectCity?: (city: MapCitySelection) => void;
+};
+
+export type MapCitySelection = {
+  lat: number;
+  lng: number;
+  label?: string;
 };
 
 export type MapCitySearchResult = {

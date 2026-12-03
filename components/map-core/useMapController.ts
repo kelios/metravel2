@@ -46,6 +46,10 @@ import type { FiltersData } from '@/hooks/map/useMapFilters';
 import { useMapDataController } from '@/hooks/map/useMapDataController';
 import { useRouteController } from '@/hooks/map/useRouteController';
 import { useSearchThisArea } from '@/hooks/map/useSearchThisArea';
+import { resolveMapQueryAnchor } from '@/hooks/map/mapQueryAnchor';
+import { useDepartureOrigin } from '@/hooks/useDepartureOrigin';
+import { useDepartureOriginStore } from '@/stores/departureOriginStore';
+import { departureOriginNameFromLabel } from '@/utils/departureOrigin';
 
 /**
  * Trusted user position → the {lat,lng} shape MapUiApi.centerOnUser expects.
@@ -74,6 +78,8 @@ export interface UseMapControllerParams {
   urlCoordinates: { latitude: number; longitude: number } | null;
   /** Deep-link выбранное место из useMapUrlAnchors (экран). */
   urlSelectedPlace: MapPoint | null;
+  /** Экран убирает deep-link места из URL при явной смене центра. */
+  onReleaseUrlPlaceAnchor: () => void;
 }
 
 /**
@@ -87,6 +93,7 @@ export function useMapController({
   filterValues,
   urlCoordinates,
   urlSelectedPlace,
+  onReleaseUrlPlaceAnchor,
 }: UseMapControllerParams) {
   // Map API reference
   const [mapUiApi, setMapUiApi] = useState<MapUiApi | null>(null);
@@ -265,28 +272,58 @@ export function useMapController({
     onUserInitiatedMove,
   });
 
-  const searchAtCity = useCallback(({ lat, lng }: { lat: number; lng: number }) => {
+  // #3567: город отправления («Откуда») — общий для каталога и карты выбор.
+  // `null` до монтирования (SSR/первый кадр), дальше — адрес или сохранённое.
+  const departureOrigin = useDepartureOrigin();
+  const setDepartureOrigin = useDepartureOriginStore((state) => state.setOrigin);
+  // Выбор города в этой сессии важнее координат из ссылки (`lat`/`lng`): раньше
+  // это обеспечивал ручной якорь, теперь город — отдельное условие ниже URL.
+  // Снимается именно та ссылка, что была при выборе: новый переход «На карте»
+  // в уже открытую карту (таб жив) снова задаёт центр своими координатами.
+  const [releasedUrlCoordinates, setReleasedUrlCoordinates] = useState<typeof urlCoordinates>(null);
+  const releaseUrlPlaceAnchor = useCallback(() => {
+    if (!urlCoordinates) return;
+    setReleasedUrlCoordinates(urlCoordinates);
+    onReleaseUrlPlaceAnchor();
+  }, [onReleaseUrlPlaceAnchor, urlCoordinates]);
+
+  // #3567: выбор города задаёт «Откуда» — центр радиуса и точку отсчёта. Текст
+  // «Что ищем» снимает экран (useMapScreenController): это другое условие, а
+  // ядро не владеет значениями фильтров. Без подписи города (старый вызов)
+  // остаётся прежнее поведение — ручной якорь области.
+  const searchAtCity = useCallback(({ lat, lng, label }: { lat: number; lng: number; label?: string }) => {
     if (mode !== 'radius' || !isValidCoordinate(lat, lng)) return;
     cancelPendingCenterOnUser();
     clearSelectedPlace();
-    setSearchAreaCenter({ latitude: lat, longitude: lng });
+    const name = label ? departureOriginNameFromLabel(label) : '';
+    if (name) {
+      setDepartureOrigin({ name, lat, lng });
+      setSearchAreaCenter(null);
+      releaseUrlPlaceAnchor();
+    } else {
+      setSearchAreaCenter({ latitude: lat, longitude: lng });
+    }
     latestMapUiApiRef.current?.focusOnCoord?.(`${lat},${lng}`, { zoom: 12 });
-  }, [mode, cancelPendingCenterOnUser, clearSelectedPlace, setSearchAreaCenter]);
+  }, [mode, cancelPendingCenterOnUser, clearSelectedPlace, releaseUrlPlaceAnchor, setDepartureOrigin, setSearchAreaCenter]);
 
   // Data Controller
   // F-49 — an explicit "Search this area" pick (searchAreaCenter) wins over every
   // implicit anchor, including the initial URL coordinates: tapping the button is a
-  // deliberate "search HERE now" intent. With no explicit pick we use the stable
-  // viewport anchor owned by useMapCoordinates. Live watch ticks update only the
-  // trusted user marker; feeding them back into the radius/search anchor would
-  // retrigger fitBounds and reset a manual zoom while the user is moving.
-  const queryAnchor = useMemo(() => {
-    const manualCenter = searchAreaCenter ?? urlCoordinates;
-    return {
-      coordinates: manualCenter ?? coordinates,
-      source: manualCenter ? 'manual' as const : coordinatesSource,
-    };
-  }, [searchAreaCenter, urlCoordinates, coordinates, coordinatesSource]);
+  // deliberate "search HERE now" intent. Next comes the chosen departure city
+  // (#3567), then the stable viewport anchor owned by useMapCoordinates. Live
+  // watch ticks update only the trusted user marker; feeding them back into the
+  // radius/search anchor would retrigger fitBounds and reset a manual zoom while
+  // the user is moving.
+  const queryAnchor = useMemo(
+    () => resolveMapQueryAnchor({
+      searchAreaCenter,
+      urlCoordinates: urlCoordinates && urlCoordinates !== releasedUrlCoordinates ? urlCoordinates : null,
+      departureOrigin,
+      coordinates,
+      coordinatesSource,
+    }),
+    [searchAreaCenter, releasedUrlCoordinates, urlCoordinates, departureOrigin, coordinates, coordinatesSource],
+  );
   const queryCoordinates = queryAnchor.coordinates;
 
   const dataController = useMapDataController({
@@ -376,6 +413,12 @@ export function useMapController({
     // F-49 — returning to the GPS anchor clears the explicit "search this area"
     // pick so the nearby query revolves around the user again.
     setSearchAreaCenter(null);
+    // #3567: «Моё местоположение» — тоже явный выбор «еду отсюда». Город
+    // отправления стоит выше геопозиции, поэтому без снятия камера уехала бы
+    // к человеку, а радиус и выдача остались бы у города. Выбор общий с
+    // каталогом и честно снимается везде: строка «Откуда едем» не врёт.
+    setDepartureOrigin(null);
+    releaseUrlPlaceAnchor();
     // One press = one location request. The fix it produces centres the map once
     // (effect below); the flag stays armed only until then.
     pendingCenterOnUserRef.current = true;
@@ -387,7 +430,7 @@ export function useMapController({
     } catch {
       // noop
     }
-  }, [mapUiApi, refreshLocation, userLocation, setSearchAreaCenter]);
+  }, [mapUiApi, refreshLocation, userLocation, setSearchAreaCenter, setDepartureOrigin, releaseUrlPlaceAnchor]);
 
   const startManualRouteFromLocationState = useCallback(() => {
     cancelPendingCenterOnUser();
@@ -476,12 +519,12 @@ export function useMapController({
   // only trusted branch is currentLocation from useMapCoordinates. Numeric
   // equality with Minsk (or any other coordinate) is deliberately irrelevant.
   const mapPanelCoordinatesAreFallback = useMemo(() => {
-    // Query precedence is search-area → URL → stable viewport anchor.
-    // URL/search anchors remain viewport-only even when their numeric values happen
-    // to match GPS; otherwise trust follows the source owned by useMapCoordinates.
-    if (searchAreaCenter || urlCoordinates) return true;
+    // Query precedence is search-area → URL → departure city → stable viewport
+    // anchor. URL/search/city anchors remain viewport-only even when their numeric
+    // values happen to match GPS; otherwise trust follows useMapCoordinates.
+    if (queryAnchor.source === 'manual' || queryAnchor.source === 'origin') return true;
     return coordinatesAreFallback;
-  }, [searchAreaCenter, urlCoordinates, coordinatesAreFallback]);
+  }, [queryAnchor.source, coordinatesAreFallback]);
 
   // Map panel props — единый поведенческий контракт для ОБОИХ рендер-адаптеров
   // (Map.web и Map.ios): web и native получают идентичный набор данных/колбеков.

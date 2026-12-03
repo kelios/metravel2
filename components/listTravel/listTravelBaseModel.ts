@@ -143,13 +143,16 @@ type SearchParams = {
   categoryTravelAddress?: string | string[]
   companions?: string | string[]
   complexity?: string | string[]
+  countries?: string | string[]
   duration?: string | string[]
   month?: string | string[]
   over__nights__stay?: string | string[]
   over_nights_stay?: string | string[]
   search?: string | string[]
   sort?: string | string[]
+  transports?: string | string[]
   without_car?: string | string[]
+  year?: string | string[]
 }
 
 export function normalizeListTravelParam(value?: string | string[]) {
@@ -170,6 +173,9 @@ export function buildListTravelInitialFilter(params: SearchParams) {
   const companions = normalizeListTravelParam(params.companions)
   const complexity = normalizeListTravelParam(params.complexity)
   const month = normalizeListTravelParam(params.month)
+  const countries = normalizeListTravelParam(params.countries)
+  const transports = normalizeListTravelParam(params.transports)
+  const year = normalizeListTravelParam(params.year)?.trim()
   const sort = normalizeListTravelParam(params.sort)
   const overNightsStay = normalizeListTravelParam(params.over_nights_stay ?? params.over__nights__stay)
   const categoryTravelAddress = normalizeListTravelParam(
@@ -187,6 +193,10 @@ export function buildListTravelInitialFilter(params: SearchParams) {
   if (companions) filter.companions = companions.split(',').map(Number).filter(Boolean)
   if (complexity) filter.complexity = complexity.split(',').map(Number).filter(Boolean)
   if (month) filter.month = month.split(',').map(Number).filter(Boolean)
+  // #3567: страна, транспорт и год тоже живут в адресе («Польша + Собака» по ссылке).
+  if (countries) filter.countries = countries.split(',').map(Number).filter(Boolean)
+  if (transports) filter.transports = transports.split(',').map(Number).filter(Boolean)
+  if (year && /^\d{4}$/.test(year)) filter.year = year
   // #3576: быстрые чипы «На полдня / На день» и «Без машины» (#3571).
   const duration = (normalizeListTravelParam(params.duration) ?? '')
     .split(',')

@@ -1,4 +1,4 @@
-import type { MapPlaceSearchFeedback } from '@/types/mapUi'
+import type { MapCitySelection, MapPlaceSearchFeedback } from '@/types/mapUi'
 import React, { Suspense, useMemo } from 'react'
 import { Platform, ScrollView, Text, View } from 'react-native'
 
@@ -54,6 +54,7 @@ interface FiltersPanelBodyProps {
   filteredTravelsData?: { categoryName?: string; name?: string; address?: string }[]
   resultsTotal?: number
   placeSearch?: MapPlaceSearchFeedback
+  selectDepartureCity?: (city: MapCitySelection) => void
   overlayOptions?: { id: string; title: string }[]
   enabledOverlays?: Record<string, boolean>
   onOverlayToggle?: (id: string, enabled: boolean) => void
@@ -99,6 +100,7 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
   filteredTravelsData = [],
   resultsTotal,
   placeSearch,
+  selectDepartureCity,
   isMobile,
   totalPoints,
   isBusy,
@@ -213,6 +215,7 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
             filteredTravelsData={filteredTravelsData}
             resultsTotal={resultsTotal}
             placeSearch={placeSearch}
+            selectDepartureCity={selectDepartureCity}
             onFilterChange={onFilterChange}
           />
         ) : (

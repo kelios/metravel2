@@ -102,4 +102,5 @@ export const navigationStaticResources = {
   "seasonalTheme.option.christmas.description": "Evergreen, fairy lights and winter glow",
   "bottomDock.appDownload.a11y": "Download the MeTravel app",
   "createMenu.travelNote": "Quick trip note",
+  "headerGuestMenu.a11y": "Site menu: sections, theme and documents",
 } as const

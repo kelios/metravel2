@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { queueAnalyticsEvent } from '@/utils/analytics'
 import {
+  DISTANCE_SORT_ID,
   RELEVANCE_SORT_ID,
   normalizeCatalogSortValue,
   rememberCatalogSort,
   resolveInitialCatalogSort,
 } from '../utils/catalogSort'
-import { getCatalogHeaderSortingOptions } from '../utils/sortings'
+import { getCatalogHeaderSortingOptions, getDistanceSortLabel, type DistanceSortLabelOrigin } from '../utils/sortings'
 
 type UseCatalogSortOptions = {
   /** Публичный каталог (поиск, «Беларусь»); в своих поездках и экспорте — выкл. */
@@ -25,6 +26,8 @@ type UseCatalogSortOptions = {
   /** Текущий `filter.sort`. */
   sortValue?: unknown
   onSelect: (field: string, value: unknown) => void
+  /** #3567: точка отсчёта «Ближе…» — позиция, выбранный город или нет (сервер считает от Минска). */
+  distanceOrigin?: DistanceSortLabelOrigin
 }
 
 const NOT_APPLIED = Symbol('catalog-sort-not-applied')
@@ -45,6 +48,7 @@ export function useCatalogSort({
   sortings,
   sortValue: rawSortValue,
   onSelect,
+  distanceOrigin,
 }: UseCatalogSortOptions) {
   const appliedEntryRef = useRef<unknown>(NOT_APPLIED)
 
@@ -70,10 +74,16 @@ export function useCatalogSort({
     [enabled, onSelect],
   )
 
-  const sortOptions = useMemo(
-    () => getCatalogHeaderSortingOptions(sortings ?? [], { includeProximity: enabled }),
-    [enabled, sortings],
-  )
+  const distanceKind = distanceOrigin?.kind ?? null
+  const distanceCity = distanceOrigin?.kind === 'city' ? distanceOrigin.name : ''
+  const sortOptions = useMemo(() => {
+    const options = getCatalogHeaderSortingOptions(sortings ?? [], { includeProximity: enabled })
+    if (!enabled) return options
+    const origin: DistanceSortLabelOrigin =
+      distanceKind === 'city' ? { kind: 'city', name: distanceCity } : distanceKind === 'user' ? { kind: 'user' } : null
+    const distanceLabel = getDistanceSortLabel(origin)
+    return options.map((option) => (option.id === DISTANCE_SORT_ID ? { ...option, name: distanceLabel } : option))
+  }, [distanceCity, distanceKind, enabled, sortings])
   const sortValue = typeof rawSortValue === 'string' ? rawSortValue : ''
   const handleSortChange = useCallback(
     (id: string) => handleFilterSelect('sort', sortValue === id ? '' : id),

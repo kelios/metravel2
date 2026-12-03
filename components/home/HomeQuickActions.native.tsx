@@ -1,5 +1,6 @@
 // Native-only quick-entry chips on the home tab. Complements the bottom dock by
-// surfacing the core features (map, places, quests, random route) above the fold.
+// surfacing the core features (map, places, quests) above the fold. «Случайный
+// маршрут» живёт в строке «Нет идей?» под быстрым подбором (#3573), не здесь.
 // Web has a no-op sibling (HomeQuickActions.tsx) — web home has its own layout.
 
 import { memo, useMemo } from 'react'
@@ -21,11 +22,10 @@ type QuickAction = {
   route: string
 }
 
-const ACTIONS: QuickAction[] = [
+export const HOME_QUICK_ACTIONS: QuickAction[] = [
   { key: 'map', get label() { return i18nT('homeStatic:components.home.HomeQuickActions.karta_46f4c169') }, icon: 'map', route: '/map' },
   { key: 'places', get label() { return i18nT('homeStatic:components.home.HomeQuickActions.mesta_18e916bd') }, icon: 'map-pin', route: '/places' },
   { key: 'quests', get label() { return i18nT('homeStatic:components.home.HomeQuickActions.kvesty_a89f2d6d') }, icon: 'quest-route', route: '/quests' },
-  { key: 'roulette', get label() { return i18nT('homeStatic:components.home.HomeQuickActions.sluchaynyy_marshrut_5924f56b') }, icon: 'dice', route: '/roulette' },
 ]
 
 function HomeQuickActions() {
@@ -39,7 +39,7 @@ function HomeQuickActions() {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}
     >
-      {ACTIONS.map((action) => (
+      {HOME_QUICK_ACTIONS.map((action) => (
         <Pressable
           key={action.key}
           style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}

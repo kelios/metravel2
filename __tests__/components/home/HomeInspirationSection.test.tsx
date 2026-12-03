@@ -94,4 +94,16 @@ describe('HomeInspirationSections', () => {
       expect(mockPush).toHaveBeenCalledWith('/search');
     });
   });
+
+  // #3573: «Случайный маршрут» ушёл из строки шапки в «Нет идей?» под быстрым подбором.
+  it('"Нет идей?" opens a random route as a link and reports the click', async () => {
+    const { sendAnalyticsEvent } = jest.requireMock('@/utils/analytics');
+    const { getByText, getByLabelText } = await render(<HomeInspirationSections />);
+    expect(getByText('Нет идей?')).toBeTruthy();
+    const link = getByLabelText('Открыть случайный маршрут');
+    expect(link.props.accessibilityRole).toBe('link');
+    await fireEvent.press(link);
+    expect(sendAnalyticsEvent).toHaveBeenCalledWith('HomeClick_RandomRoute', { source: 'home-no-ideas' });
+    expect(mockPush).toHaveBeenCalledWith('/roulette');
+  });
 });

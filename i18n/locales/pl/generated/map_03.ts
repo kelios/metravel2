@@ -280,5 +280,6 @@ export const mapGenerated3 = {
   "radiusSummary.currentLocation": "{{distance}} od Ciebie",
   "radiusSummary.lastLocation": "{{distance}} od ostatniej lokalizacji",
   "radiusSummary.selectedPoint": "{{distance}} od wybranego punktu",
-  "radiusSummary.minsk": "{{distance}} od Mińska",
+  "radiusSummary.mapCenter": "{{distance}} od środka mapy",
+  "radiusSummary.origin": "{{distance}} · {{city}}",
 } as const

@@ -102,4 +102,5 @@ export const navigationStaticResources = {
   "seasonalTheme.option.christmas.description": "Iglaste gałązki, girlandy i zimowy blask",
   "bottomDock.appDownload.a11y": "Pobierz aplikację MeTravel",
   "createMenu.travelNote": "Krótka notatka",
+  "headerGuestMenu.a11y": "Menu strony: sekcje, motyw i dokumenty",
 } as const

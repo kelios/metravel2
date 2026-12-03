@@ -20,6 +20,8 @@ const {
   resolveHomeHeroAssetHref,
   injectHiddenH1,
   injectBreadcrumbJsonLd,
+  injectLegacyArticleJsonLd,
+  getStaticPageRobots,
   patchNoindexFallbackTemplate,
   fetchArticleMetadata,
 } = require('@/scripts/postprocess-route-shells');
@@ -38,6 +40,41 @@ const MINIMAL_BASE = [
   '<meta charSet="utf-8"/>',
   '</head><body><div id="root"></div></body></html>',
 ].join('');
+
+describe('legacy article JSON-LD head', () => {
+  it('writes Article data to the raw head with the client marker and escapes markup', () => {
+    const article = {
+      headline: 'Article </script>',
+      description: 'Public article',
+      canonical: 'https://metravel.by/article/1',
+    };
+    const head = injectLegacyArticleJsonLd(MINIMAL_BASE, article).split('</head>')[0];
+    const scripts = [...head.matchAll(/<script data-rh="true" data-seo-jsonld="legacy-article" type="application\/ld\+json">([^<]+)<\/script>/g)];
+    expect(scripts).toHaveLength(1);
+    expect(JSON.parse(scripts[0][1])).toMatchObject({
+      '@type': 'Article',
+      headline: article.headline,
+      description: article.description,
+      url: article.canonical,
+    });
+  });
+});
+
+describe('search shell indexing in server output', () => {
+  it('only adds noindex to the server build static search shell', () => {
+    const search = { route: '/search', robots: 'max-image-preview:large' };
+    const html = injectMeta(MINIMAL_BASE, {
+      title: 'Search',
+      description: 'Routes',
+      canonical: 'https://metravel.by/search',
+      robots: getStaticPageRobots(search, 'server'),
+    });
+    expect(html).toMatch(/<meta[^>]+name="robots"[^>]+content="noindex, follow"/);
+    expect(html).toMatch(/<link[^>]+rel="canonical"[^>]+href="https:\/\/metravel.by\/search"/);
+    expect(getStaticPageRobots(search, 'static')).toBe(search.robots);
+    expect(getStaticPageRobots({ ...search, route: '/map' }, 'server')).toBe(search.robots);
+  });
+});
 
 // Base HTML that already contains OG/canonical (future-proof if Expo adds them)
 const FULL_BASE = [

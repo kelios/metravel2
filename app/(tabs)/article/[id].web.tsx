@@ -27,6 +27,7 @@ import { webTouchScrollStyle } from '@/utils'
 import { translate as i18nT } from '@/i18n'
 import { saveArticleOffline } from '@/services/offline/articleOfflineAdapter'
 import { shellRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
+import { buildLegacyArticleJsonLd, LEGACY_ARTICLE_JSON_LD_MARKER } from '@/utils/seoRoutes/legacyArticleJsonLd'
 
 
 export default function ArticleDetails() {
@@ -94,19 +95,12 @@ export default function ArticleDetails() {
       ? buildCanonicalUrl(`/article/${canonicalKey}`)
       : buildCanonicalUrl('/articles')
     const image = hasResolvedArticle ? article?.article_image_thumb_url || undefined : undefined
-    const jsonLd = article ? {
-      '@context': 'https://schema.org',
-      '@type': 'Article',
+    const jsonLd = article ? buildLegacyArticleJsonLd({
       headline: article.name,
       description,
-      ...(canonical ? { url: canonical } : {}),
-      ...(article.article_image_thumb_url ? { image: article.article_image_thumb_url } : {}),
-      publisher: {
-        '@type': 'Organization',
-        name: 'MeTravel',
-        url: 'https://metravel.by',
-      },
-    } : null
+      canonical,
+      image,
+    }) : null
     const robots = hasResolvedArticle ? undefined : 'noindex, nofollow'
     return { title, description, canonical, image, jsonLd, robots }
   }, [article, errorMessage, routeKey])
@@ -123,7 +117,7 @@ export default function ArticleDetails() {
       image={seo.image}
       ogType="article"
       robots={seo.robots}
-      additionalTags={seo.jsonLd ? jsonLdScript(seo.jsonLd) : undefined}
+      additionalTags={seo.jsonLd ? jsonLdScript(seo.jsonLd, { marker: LEGACY_ARTICLE_JSON_LD_MARKER }) : undefined}
     />
   )
 

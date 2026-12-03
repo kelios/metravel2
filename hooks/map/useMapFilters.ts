@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import { logError } from '@/utils/logger';
 import {
@@ -11,6 +11,7 @@ import { fetchFiltersMap, type MapFiltersResponse } from '@/api/map';
 import { DEFAULT_RADIUS_KM, RADIUS_OPTIONS } from '@/constants/mapConfig';
 import { translate as i18nT } from '@/i18n'
 import { resolveMapCategorySelection, type MapCategoryDictionaryState } from '@/utils/mapCategorySelection'
+import { isMapUrlSyncPath, readMapUrlState } from './useMapUrlStateSync';
 
 
 export interface FiltersData {
@@ -100,6 +101,10 @@ export function resolveMapPointCategoryDictionary(
 export interface UseMapFiltersOptions {
   initialCategories?: string[];
   initialRadius?: string;
+  /** #3567: текст «Что ищем» из адреса (`search`); localStorage его не хранит. */
+  initialSearchQuery?: string;
+  /** Только открытая web-карта читает адрес при переходах без размонтирования. */
+  syncIncomingUrl?: boolean;
 }
 
 /**
@@ -107,8 +112,15 @@ export interface UseMapFiltersOptions {
  * Загружает доступные фильтры с сервера и сохраняет выбранные значения в localStorage.
  * URL-параметры (initialCategories, initialRadius) имеют приоритет над localStorage.
  */
-export function useMapFilters(options?: UseMapFiltersOptions) {
+export function useMapFilters({
+  initialCategories,
+  initialRadius,
+  initialSearchQuery,
+  syncIncomingUrl,
+}: UseMapFiltersOptions = {}) {
   const webStorage = useMemo(() => getWebStorage(), []);
+  const incomingRouterKey = JSON.stringify([initialRadius, initialSearchQuery, initialCategories]);
+  const appliedRouterKey = useRef<string | null>(null);
 
   const [filters, setFilters] = useState<FiltersData>({
     categories: [],
@@ -132,18 +144,43 @@ export function useMapFilters(options?: UseMapFiltersOptions) {
       radius: stored.radius,
       transportMode: stored.transportMode,
       lastMode: stored.lastMode,
-      searchQuery: '',
+      searchQuery: initialSearchQuery ?? '',
       // URL IDs and legacy names use the point-type channel. Preserve every
       // token until the dictionary can resolve it, including loading/error.
-      ...(options?.initialCategories?.length
-        ? { categoryTravelAddress: options.initialCategories }
+      ...(initialCategories?.length
+        ? { categoryTravelAddress: initialCategories }
         : {}),
-      ...(options?.initialRadius ? { radius: options.initialRadius } : {}),
+      ...(initialRadius ? { radius: initialRadius } : {}),
     };
   });
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!syncIncomingUrl || Platform.OS !== 'web' || typeof window === 'undefined') {
+      appliedRouterKey.current = null;
+      return;
+    }
+    if (appliedRouterKey.current === incomingRouterKey) return;
+    appliedRouterKey.current = incomingRouterKey;
+
+    // The browser also contains changes written via replaceState, which Expo
+    // does not reflect in its params when returning to the same tab.
+    const url = new URL(window.location.href);
+    if (!isMapUrlSyncPath(url.pathname)) return;
+    const { radius, search, categories } = readMapUrlState(url.searchParams);
+    if (!radius && !search && !categories) return;
+    const tokens = resolveMapCategorySelection(categories, filters.categoryTravelAddress).tokens;
+    setFilterValues((previous) => {
+      const nextRadius = radius ?? previous.radius;
+      const nextSearch = search ?? '';
+      const sameTypes = tokens.length === previous.categoryTravelAddress.length
+        && tokens.every((token, index) => token === previous.categoryTravelAddress[index]);
+      if (nextRadius === previous.radius && nextSearch === previous.searchQuery && sameTypes) return previous;
+      return { ...previous, radius: nextRadius, searchQuery: nextSearch, categoryTravelAddress: tokens };
+    });
+  }, [filters.categoryTravelAddress, incomingRouterKey, syncIncomingUrl]);
 
   // Загрузка фильтров с сервера
   useEffect(() => {

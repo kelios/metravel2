@@ -751,12 +751,16 @@ describe('ssg-skeletons', () => {
 
       expect(html).toContain('src="/assets/icons/logo_yellow_60x60.png"');
       expect(html).toContain('<span class="ssg-home-bar-word">MeTravel</span>');
-      ['Маршруты', 'Беларусь', 'Карта', 'Места', 'Случайный маршрут', 'Квесты'].forEach((label) => {
+      ['Маршруты', 'Беларусь', 'Карта', 'Места', 'Квесты'].forEach((label) => {
         expect(html).toContain(`<span class="ssg-home-bar-nav-ico"></span>${label}</span>`);
       });
+      // #3573: «Случайный маршрут» ушёл из строки шапки, гость видит одну split-кнопку
+      // «Войти» со стрелкой меню вместо отдельного якоря «Гость».
+      expect(html).not.toContain('Случайный маршрут</span>');
       expect(html).toContain('RU</span>');
       expect(html).toContain('Войти</span>');
-      expect(html).toContain('Гость</span>');
+      expect(html).not.toContain('Гость</span>');
+      expect(html).toMatch(/<span class="ssg-home-bar-guest" aria-hidden="true"><svg class="ssg-home-bar-guest-ico"[^>]*><polyline points="6 9 12 15 18 9"><\/polyline><\/svg><\/span>/);
       // Слот под иконку пункта меню держит подписи на позициях настоящей шапки.
       expect(css).toContain('.ssg-home-bar-nav-ico{width:18px;height:18px;flex:0 0 18px}');
       expect(css).toMatch(/\.ssg-home-bar-nav\{display:flex;align-items:center;gap:22px;margin-left:41px/);

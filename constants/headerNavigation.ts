@@ -29,7 +29,9 @@ export const HEADER_NAV_ITEMS: HeaderNavItem[] = [
   { path: '/map', get label() { return i18nT('navigationStatic:constants.headerNavigation.karta_276d5425') }, icon: 'map-fold', priority: 'primary' },
   { path: '/places', get label() { return i18nT('navigationStatic:constants.headerNavigation.mesta_809c3d35') }, get hint() { return i18nT('navigationStatic:constants.headerNavigation.hint.places') }, icon: 'map-pin', priority: 'primary' },
   { path: '/trips', get label() { return i18nT('navigationStatic:constants.headerNavigation.poputchiki_d9961c8c') }, icon: 'users', priority: 'primary', desktopBar: false },
-  { path: '/roulette', get label() { return i18nT('navigationStatic:constants.headerNavigation.sluchaynyy_marshrut_3f437e35') }, icon: 'dice', priority: 'primary' },
+  // #3573: «Случайный маршрут» — не первый план: из строки desktop-шапки ушёл в блок
+  // «Нет идей?» на главной; в меню аккаунта и в листе «Ещё» телефона пункт остаётся.
+  { path: '/roulette', get label() { return i18nT('navigationStatic:constants.headerNavigation.sluchaynyy_marshrut_3f437e35') }, icon: 'dice', priority: 'primary', desktopBar: false },
   { path: '/quests', get label() { return i18nT('navigationStatic:constants.headerNavigation.kvesty_ec386501') }, icon: 'quest-route', priority: 'primary' },
   // #2953: «Книги» — в строке desktop-шапки по решению владельца 02.11.2026, а не только в меню аккаунта.
   // Короткая подпись: полное «Книги путешественника» не помещается в строку 1280 px (см. customHeaderStyles.ts).

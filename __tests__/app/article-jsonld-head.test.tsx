@@ -120,9 +120,39 @@ describe('Article JSON-LD Helmet contract (#1967)', () => {
     expect(scripts).toHaveLength(1)
     expect(scripts[0].type).toBe('application/ld+json')
     expect(scripts[0].getAttribute('data-rh')).toBe('true')
+    expect(scripts[0].getAttribute('data-seo-jsonld')).toBe('legacy-article')
     expect(JSON.parse(scripts[0].textContent ?? '')).toMatchObject({
       '@type': 'Article',
       headline: 'Розыгрыш трех термосов.',
     })
+  })
+
+  it('replaces the pre-rendered Article script when the article loads', async () => {
+    const root = webRoots.createRoot()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    const prerendered = document.createElement('script')
+    prerendered.type = 'application/ld+json'
+    prerendered.setAttribute('data-rh', 'true')
+    prerendered.setAttribute('data-seo-jsonld', 'legacy-article')
+    prerendered.textContent = '{"@type":"Article","headline":"Previous headline"}'
+    document.head.append(prerendered)
+    HelmetProvider.canUseDOM = true
+    try {
+      await React.act(() => root.render(
+        <QueryClientProvider client={client}><ArticleScreen /></QueryClientProvider>,
+      ))
+      await waitFor(() => {
+        const scripts = document.head.querySelectorAll('script[data-seo-jsonld="legacy-article"]')
+        expect(scripts).toHaveLength(1)
+        expect(JSON.parse(scripts[0].textContent ?? '')).toMatchObject({
+          '@type': 'Article',
+          headline: 'Розыгрыш трех термосов.',
+        })
+      })
+    } finally {
+      webRoots.cleanup()
+      HelmetProvider.canUseDOM = false
+      prerendered.remove()
+    }
   })
 })

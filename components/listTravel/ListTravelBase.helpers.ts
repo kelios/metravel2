@@ -289,12 +289,15 @@ export const buildActiveConditionChips = ({
   options,
   onSelect,
   setSearch,
+  distanceSortLabel,
 }: {
   debSearch: string
   filter: FilterState
   options?: FilterOptions
   onSelect: (key: string, value: unknown) => void
   setSearch: (value: string) => void
+  /** #3567: подпись «Ближе…» с названной точкой отсчёта (как в переключателе сортировки). */
+  distanceSortLabel?: string
 }): ActiveConditionChip[] => {
   const chips: ActiveConditionChip[] = []
   const addArrayChip = (
@@ -326,10 +329,12 @@ export const buildActiveConditionChips = ({
     // Prefer the localized Russian label (SORTING_NAME_MAP) over the backend's
     // `name`, which can come through in English ("Newest first" / "Most viewed").
     const backendSortName = options?.sortings?.find((item) => item.id === sortValue)?.name
-    const sortLabel = getSortingLabel(
-      sortValue,
-      SORT_LABEL_FALLBACKS[sortValue] || backendSortName || sortValue,
-    )
+    const sortLabel = sortValue === 'distance' && distanceSortLabel
+      ? distanceSortLabel
+      : getSortingLabel(
+          sortValue,
+          SORT_LABEL_FALLBACKS[sortValue] || backendSortName || sortValue,
+        )
     chips.push({
       key: 'sort',
       label: i18nT('travel:components.listTravel.ListTravelBase_helpers.sortirovka_value1_31551a22', { value1: sortLabel }),

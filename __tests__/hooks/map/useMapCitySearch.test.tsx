@@ -169,7 +169,7 @@ describe('verified city recovery', () => {
     )
     expect(onSelect).not.toHaveBeenCalled()
     await act(() => result.current.select(result.current.results[0]))
-    expect(onSelect).toHaveBeenCalledWith({ lat: 53.218, lng: 26.677 })
+    expect(onSelect).toHaveBeenCalledWith({ lat: 53.218, lng: 26.677, label: 'Несвиж, Минская область, Беларусь' })
   })
 
   it.each([['Несвиж', false], ['Не', true]])('does not query outside current empty recovery (%s, %s)', async (query, enabled) => {

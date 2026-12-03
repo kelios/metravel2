@@ -324,7 +324,7 @@ export default function MapScreen() {
   const currentTransport = transportMode ?? 'car'
   const currentMode = routingSlice?.mode
   const radiusSummary = isWeb && currentMode !== 'route' && radiusQuery
-    ? formatMapRadiusSummary(radiusQuery.radius, radiusQuery.source)
+    ? formatMapRadiusSummary(radiusQuery.radius, radiusQuery.source, radiusQuery.originName)
     : undefined
   const mobileRadiusSummaryVisible = isMobile && Boolean(radiusSummary)
   const activeFilterItems = useMemo(

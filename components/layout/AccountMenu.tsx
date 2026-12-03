@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { router, usePathname, type Href } from 'expo-router'
 
@@ -7,7 +7,7 @@ import { DialogMenu } from '@/ui/paper'
 import ThemeToggle from '@/components/layout/ThemeToggle'
 import SeasonalThemeToggle from '@/components/layout/SeasonalThemeToggle'
 import AccountMenuSection from './AccountMenuSection'
-import UserAvatar from './UserAvatar'
+import { HeaderAccountAnchor, HeaderLoginCta, accountClusterStyles } from './CustomHeaderDesktopAccountShell'
 import {
   createAnchorStyles,
   createAvatarStyles,
@@ -36,7 +36,6 @@ import { buildLoginHref } from '@/utils/authNavigation'
 import { buildAccountMenuModel, runAccountMenuTarget, type AccountMenuEntry } from './accountMenuModel'
 import type { NavigationIconName } from '@/constants/navigationIcons'
 import { translate as i18nT } from '@/i18n'
-import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 const IS_WEB = Platform.OS === 'web'
@@ -98,15 +97,6 @@ const STATIC_NAV_LINKS: MenuLinkItem[] = [
 const toDocumentLink = toHeaderNavLink('doc')
 
 const wrapperStyles = StyleSheet.create({
-  ctaWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    // #1882: open-menu path sits in the same fixed desktop account slot as the
-    // closed shell. Without shrink the PL guest cluster overflows left.
-    flexShrink: 1,
-    minWidth: 0,
-  },
   badgeAnchor: { position: 'relative' },
   menuLink: {
     flexDirection: 'row',
@@ -245,6 +235,7 @@ function AccountMenu({ initialOpenKey = 0 }: AccountMenuProps) {
   const shouldOpenInitially = initialOpenKey > 0
   const [visible, setVisible] = useState(shouldOpenInitially)
   const [hovered, setHovered] = useState(false)
+  const accountAnchorRef = useRef<ViewInstance | null>(null)
   const { avatarUri, setAvatarLoadError } = useAvatarUri({ userAvatar, profileRefreshToken })
   const { count: unreadCount } = useDeferredUnreadCount(isAuthenticated && visible, visible)
   const pathname = usePathname()
@@ -372,7 +363,7 @@ function AccountMenu({ initialOpenKey = 0 }: AccountMenuProps) {
   )
 
   const displayName = isAuthenticated && username ? username : i18nT('navigation:components.layout.AccountMenu.gost_3cdc2ca8')
-  const anchorLabel = i18nT('navigation:components.layout.AccountMenu.otkryt_menyu_akkaunta_value1_21f7b65f', { value1: displayName })
+  const anchorLabel = i18nT('navigation:components.layout.CustomHeaderDesktopAccountShell.otkryt_menyu_akkaunta_value1_fb1179bc', { value1: displayName })
   const defaultIconColor = colors.textMuted
   const documentItems = (DOCUMENT_NAV_ITEMS ?? []).map(toDocumentLink)
 
@@ -391,66 +382,35 @@ function AccountMenu({ initialOpenKey = 0 }: AccountMenuProps) {
       ))
 
   return (
-    <View style={wrapperStyles.ctaWrapper}>
-      {!isAuthenticated && (
-        <Pressable
-          // #3500: настоящий `<a href>`; `redirect` текущей страницы добавляет `handleLogin`.
-          {...webLinkPressProps({ href: '/login', navigate: handleLogin })}
-          accessibilityRole="link"
-          accessibilityLabel={i18nT('navigation:components.layout.AccountMenu.voyti_v_akkaunt_db700823')}
-          style={({ pressed }) => [
-            ctaStyles.ctaLoginButton,
-            pressed && ctaStyles.ctaLoginButtonHover,
-          ]}
-          testID="header-login-cta"
-        >
-          <Feather name="log-in" size={14} color={colors.textOnPrimary} />
-          <Text style={ctaStyles.ctaLoginText}>{i18nT('navigation:components.layout.AccountMenu.voyti_d3fdfdb5')}</Text>
-        </Pressable>
-      )}
+    <View style={[accountClusterStyles.wrapper, !isAuthenticated && accountClusterStyles.wrapperJoined]}>
+      {!isAuthenticated && <HeaderLoginCta colors={colors} ctaStyles={ctaStyles} onLoginPress={handleLogin} />}
 
       <DialogMenu
         visible={visible}
         onDismiss={closeMenu}
+        {...(IS_WEB ? { keyboardAnchorRef: accountAnchorRef } : null)}
         accessibilityLabel={anchorLabel}
         contentStyle={[
           menuStyles.menuContent,
           { backgroundColor: colors.surface, borderColor: colors.borderLight },
         ]}
         anchor={
-          <Pressable
+          <HeaderAccountAnchor
+            anchorRef={accountAnchorRef}
+            anchorStyles={anchorStyles}
+            avatarStyles={avatarStyles}
+            colors={colors}
+            ctaStyles={ctaStyles}
+            displayName={displayName}
+            isAuthenticated={isAuthenticated}
+            expanded={visible}
+            highlighted={hovered || visible}
             onPress={openMenu}
             onHoverIn={IS_WEB ? () => setHovered(true) : undefined}
             onHoverOut={IS_WEB ? () => setHovered(false) : undefined}
-            accessibilityRole="button"
-            accessibilityLabel={anchorLabel}
-            accessibilityHint={i18nT('navigation:components.layout.AccountMenu.otkryt_menyu_akkaunta_4d1ebb59')}
-            accessibilityState={{ expanded: visible }}
-            style={({ pressed }) => [
-              anchorStyles.anchor,
-              (hovered || pressed || visible) && anchorStyles.anchorHover,
-            ]}
-            testID="account-menu-anchor"
-            {...(IS_WEB
-              ? ({ 'aria-haspopup': 'dialog', 'aria-expanded': visible } as any)
-              : {})}
-          >
-            <UserAvatar
-              uri={isAuthenticated ? avatarUri : null}
-              size="md"
-              onError={() => setAvatarLoadError(true)}
-            />
-            <Text style={avatarStyles.anchorText} numberOfLines={1}>
-              {displayName}
-            </Text>
-            <View style={avatarStyles.chevronSlot}>
-              <Feather
-                name={visible ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color={visible || hovered ? colors.primary : colors.textMuted}
-              />
-            </View>
-          </Pressable>
+            onAvatarError={() => setAvatarLoadError(true)}
+            userAvatarUri={avatarUri}
+          />
         }
       >
         {!isAuthenticated ? (

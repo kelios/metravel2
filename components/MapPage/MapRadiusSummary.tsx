@@ -1,11 +1,17 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { formatRadiusLabel, resolveMapRadiusKm } from '@/constants/mapConfig'
-import type { CoordinatesSource } from '@/hooks/map/useMapCoordinates'
+import type { MapAnchorSource } from '@/hooks/map/mapQueryAnchor'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 
-export function formatMapRadiusSummary(radius: string | number, source: CoordinatesSource) {
+/**
+ * Подпись точки отсчёта радиуса. #3567: выбранный город называется как есть
+ * («50 км · Kraków», без склонения — имя приходит из геокодера), а дефолтный
+ * центр без геопозиции и без выбора не выдаёт себя за «от Минска»: человек
+ * Минск не выбирал.
+ */
+export function formatMapRadiusSummary(radius: string | number, source: MapAnchorSource, originName?: string | null) {
   const distance = formatRadiusLabel(resolveMapRadiusKm(radius))
 
   switch (source) {
@@ -13,10 +19,14 @@ export function formatMapRadiusSummary(radius: string | number, source: Coordina
       return i18nT('map:radiusSummary.currentLocation', { distance })
     case 'cache':
       return i18nT('map:radiusSummary.lastLocation', { distance })
+    case 'origin':
+      return originName?.trim()
+        ? i18nT('map:radiusSummary.origin', { distance, city: originName.trim() })
+        : i18nT('map:radiusSummary.selectedPoint', { distance })
     case 'manual':
       return i18nT('map:radiusSummary.selectedPoint', { distance })
     case 'default':
-      return i18nT('map:radiusSummary.minsk', { distance })
+      return i18nT('map:radiusSummary.mapCenter', { distance })
   }
 }
 

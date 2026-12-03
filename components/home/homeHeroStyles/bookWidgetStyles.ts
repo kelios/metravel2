@@ -2,6 +2,8 @@
 import { Platform } from 'react-native'
 
 import { HOME_HERO_MEDIA_SLOT_RATIO } from '../homeHeroShared'
+import { PHOTO_CAPTION_MUTED_TEXT, PHOTO_CAPTION_SCRIM } from '@/constants/photoCaptionScrim'
+
 import type { HeroStyleContext } from './context'
 
 export const createBookWidgetStyles = (ctx: HeroStyleContext) => {
@@ -55,8 +57,7 @@ export const createBookWidgetStyles = (ctx: HeroStyleContext) => {
       paddingTop: 48,
       ...Platform.select({
         web: {
-          backgroundImage:
-            'linear-gradient(to top, rgba(12,10,8,0.92) 0%, rgba(12,10,8,0.55) 50%, rgba(12,10,8,0.15) 75%, transparent 100%)',
+          backgroundImage: PHOTO_CAPTION_SCRIM,
         } as any,
       }),
     },
@@ -76,7 +77,7 @@ export const createBookWidgetStyles = (ctx: HeroStyleContext) => {
     tabletFeaturedSubtitle: {
       fontSize: 13,
       fontWeight: '400' as const,
-      color: 'rgba(255,255,255,0.85)',
+      color: PHOTO_CAPTION_MUTED_TEXT,
       letterSpacing: 0.2,
       ...Platform.select({ web: { fontFamily: editorialSerif } as any }),
     },

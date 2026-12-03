@@ -95,13 +95,14 @@ export const createCtaLoginStyles = (colors: ThemedColors) =>
       ...(Platform.OS === 'web'
         ? ({
             cursor: 'pointer',
-            transition: 'background-color 160ms ease, transform 120ms ease',
+            transition: 'background-color 160ms ease',
           } as any)
         : null),
     },
+    // #3573: без подъёма translateY — «Войти» теперь левая половина split-кнопки,
+    // и сдвиг одной половины разрывал бы шов со стрелкой меню.
     ctaLoginButtonHover: {
       backgroundColor: colors.primaryDark,
-      ...(Platform.OS === 'web' ? ({ transform: 'translateY(-1px)' } as any) : null),
     },
     ctaLoginText: {
       fontSize: 14,
@@ -114,6 +115,32 @@ export const createCtaLoginStyles = (colors: ThemedColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
+    },
+    // #3573: у гостя один вход — кнопка «Войти» со стрелкой меню справа вместо
+    // отдельного якоря «Гость». Левая часть — ссылка на вход, правая — меню
+    // (разделы, тема, документы), которое раньше открывал «Гость».
+    ctaLoginButtonSplit: {
+      borderTopRightRadius: 0,
+      borderBottomRightRadius: 0,
+      paddingRight: 12,
+    },
+    ctaMenuToggle: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 44,
+      minWidth: 44,
+      paddingHorizontal: 12,
+      backgroundColor: colors.primary,
+      borderTopRightRadius: CONTROL_RADIUS,
+      borderBottomRightRadius: CONTROL_RADIUS,
+      borderLeftWidth: 1,
+      borderLeftColor: colors.primaryDark,
+      ...(Platform.OS === 'web'
+        ? ({ cursor: 'pointer', transition: 'background-color 160ms ease' } as any)
+        : null),
+    },
+    ctaMenuToggleHover: {
+      backgroundColor: colors.primaryDark,
     },
   });
 

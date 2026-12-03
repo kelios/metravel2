@@ -161,6 +161,26 @@ Design evidence: нормативные состояния этой панели
 Production-приёмка: 390 → 1280 → 1440, первый и готовый кадр,
 console/network и отсутствие `filter-scrollview` среди источников сдвига.
 
+### Условия каталога в адресе и «Откуда едем» (#3569, #3567)
+
+Условия публичного каталога живут в query: писатель `applyCatalogStateToSearchParams`
+(`components/listTravel/utils/catalogUrlQuery.ts`) и читатель
+`buildListTravelInitialFilter` (`listTravelBaseModel.ts` + `useListTravelInitialFilter.ts`
++ `TRAVEL_LIST_FILTER_PARAM_KEYS`) покрывают одни и те же ключи, включая
+`countries`, `transports`, `year`. Ссылка и перезагрузка воспроизводят выдачу.
+
+Город отправления — отдельное условие, а не текстовый поиск по месту:
+`{ name, lat, lng }` в `stores/departureOriginStore.ts` (persist), в адресе —
+`from`/`from_lat`/`from_lng` (`utils/departureOrigin.ts`). Один выбор на каталог
+и карту (`components/listTravel/DepartureOriginPicker.tsx`, lazy). Адрес при
+входе важнее сохранённого выбора (`useDepartureOriginUrlSync`). До гидратации
+`useDepartureOrigin` отдаёт `null` (`useSyncExternalStore`, серверный снимок).
+
+Точка отсчёта всегда названа: выбранный город важнее геопозиции; карточка —
+«Kraków — 120 км», без точки расстояния нет (#3566). Сортировка `sort=distance`
+берёт ту же точку и подписывает её: «Ближе ко мне» / «Ближе · Kraków» / без
+точки — «Ближе к Минску» (сервер считает от Минска).
+
 ## Public detail architecture
 
 | Owner | Ответственность |

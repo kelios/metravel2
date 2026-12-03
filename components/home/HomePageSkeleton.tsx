@@ -5,6 +5,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { PHOTO_CAPTION_MUTED_TEXT, PHOTO_CAPTION_PILL } from '@/constants/photoCaptionScrim'
 import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import { BOOK_IMAGES, MOOD_CARDS } from './homeHeroContent'
@@ -187,7 +188,7 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
           paddingHorizontal: 9,
           paddingVertical: 4,
           borderRadius: DESIGN_TOKENS.radii.pill,
-          backgroundColor: 'rgba(252,248,241,0.08)',
+          backgroundColor: PHOTO_CAPTION_PILL,
           borderWidth: 1,
           borderColor: 'rgba(244,235,221,0.24)',
         },
@@ -196,7 +197,7 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
           lineHeight: 14,
           fontWeight: '500' as const,
           letterSpacing: 0.45,
-          color: 'rgba(247,240,228,0.94)',
+          color: PHOTO_CAPTION_MUTED_TEXT,
           textTransform: 'uppercase' as const,
         },
         captionTitle: {

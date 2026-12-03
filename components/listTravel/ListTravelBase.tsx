@@ -61,6 +61,7 @@ import { isAiPicksEnabled } from '@/utils/aiPicksConfig';
 import { translate as i18nT } from '@/i18n';
 import { useDismissSearchCatalogPage } from './searchCatalogPageContext';
 import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
+import { useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
 
 const isSearchPathname = (value: string | null | undefined): boolean =>
   /(^|\/)search\/?$/.test(String(value ?? ''));
@@ -81,7 +82,8 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const isTravelBy = (route as any).name === "travelsby";
     const isExport = (route as any).name === "export" || pathname?.includes('/export');
     // #2903: «Ближе ко мне» — только публичный каталог; точка — та же, от которой
-    // карточки пишут «N км» (позиция с уже выданным доступом, иначе Минск).
+    // карточки пишут «N км»: выбранный город отправления, иначе позиция с уже
+    // выданным доступом (#3567). Без точки сервер сортирует сам, клиент её не придумывает.
     const isPublicCatalog = !isMeTravel && !isExport && !user_id;
     const cardDistanceOrigin = useTravelCardDistanceOrigin();
     const distanceOrigin = isPublicCatalog ? cardDistanceOrigin : null;
@@ -197,6 +199,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         distanceOrigin,
     });
 
+    // #3567: город отправления живёт в адресе (`from`, `from_lat`, `from_lng`) рядом с фильтрами.
+    useDepartureOriginUrlSync(enabled && isCatalogUrlSyncPath(pathname));
+
     // #3569: адрес — зеркало условий каталога: сброс и смена фильтров стирают
     // и переписывают в query всё, что из него читает `useListTravelInitialFilter`.
     useEffect(() => {
@@ -302,6 +307,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       sortings: options?.sortings,
       sortValue: filter.sort,
       onSelect,
+      distanceOrigin,
     });
 
     const travelStatusMode = useMemo<ListStatusMode>(() => {
@@ -328,6 +334,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       [isMeTravel, onSelect],
     );
 
+    const distanceSortLabel = sortOptions.find((option) => option.id === 'distance')?.name;
     const activeConditionChips = useMemo<ActiveConditionChip[]>(() => {
       return buildActiveConditionChips({
         debSearch,
@@ -335,11 +342,13 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         options,
         onSelect: handleFilterSelect,
         setSearch,
+        distanceSortLabel,
       })
     // Intentional granular deps (filter.* sub-keys) to avoid recompute on filter object-identity change
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
       debSearch,
+      distanceSortLabel,
       filter.categories,
       filter.categoryTravelAddress,
       filter.companions,

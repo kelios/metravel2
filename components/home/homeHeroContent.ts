@@ -169,8 +169,9 @@ export const BOOK_IMAGES: readonly BookImage[] = [
 ] as const
 
 // #2903: «Куда поехать в эти выходные?» — ближние маршруты первыми. Порядок
-// считает сервер (`sort=distance`, точка — геопозиция с уже выданным доступом,
-// иначе Минск): далёкие маршруты остаются в выдаче, но ниже.
+// считает сервер (`sort=distance`, точка — выбранный город отправления (#3567),
+// геопозиция с уже выданным доступом, иначе Минск — так и подписано в
+// сортировке каталога): далёкие маршруты остаются в выдаче, но ниже.
 export const MOOD_CARDS: readonly MoodCard[] = [
   {
     get title() { return i18nT('homeStatic:components.home.homeHeroContent.u_vody_7c603574') },
@@ -198,6 +199,8 @@ export const MOOD_CARDS: readonly MoodCard[] = [
   },
   {
     get title() { return i18nT('homeStatic:components.home.homeHeroContent.karta_do_60_km_23bb7996') },
+    // #3567: без геопозиции и выбора «рядом с вами» означало Минск. Точку
+    // отсчёта карта называет сама («60 км · Краков») и даёт выбрать город.
     get meta() { return i18nT('homeStatic:homeHero.nearYou') },
     icon: 'map-pin',
     filters: { radius: 60 },
