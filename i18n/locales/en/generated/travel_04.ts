@@ -603,4 +603,5 @@ export const travelGenerated4 = {
   "components.travel.details.sections.TravelAdventTeaserLine.announce": "Traveller's advent calendar starts on 1 December",
   "components.travel.details.sections.TravelAdventTeaserLine.todayDoor": "Door {{day}} of the advent calendar is open today",
   "components.travel.details.sections.TravelAdventTeaserLine.campaign": "Traveller's advent calendar: gifts are still waiting",
+  "components.listTravel.ModernFilters.anyYearPlaceholder": "Any year",
 } as const

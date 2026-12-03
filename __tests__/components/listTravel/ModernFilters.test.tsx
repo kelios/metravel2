@@ -366,6 +366,23 @@ describe('ModernFilters Component', () => {
     expect(screen.getByDisplayValue('2023')).toBeTruthy();
   });
 
+  it('does not suggest the current year as if the empty year filter were active', async () => {
+    await renderWithProviders(
+      <ModernFilters
+        filterGroups={mockFilterGroups}
+        selectedFilters={{}}
+        onFilterChange={mockOnFilterChange}
+        onResetGroup={mockOnResetGroup}
+        onClearAll={mockOnClearAll}
+        resultsCount={10}
+        onYearChange={mockOnYearChange}
+      />
+    );
+
+    expect(screen.queryByPlaceholderText(String(new Date().getFullYear()))).toBeNull();
+    expect(screen.getByPlaceholderText('Любой год')).toBeTruthy();
+  });
+
   it('uses a mobile-safe font size for the year input', async () => {
     await renderWithProviders(
       <ModernFilters

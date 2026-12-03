@@ -558,7 +558,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                 }}
                 onFocus={() => setYearFocused(true)}
                 onBlur={() => setYearFocused(false)}
-                placeholder={String(new Date().getFullYear())}
+                placeholder={i18nT('travel:components.listTravel.ModernFilters.anyYearPlaceholder')}
                 placeholderTextColor={colors.textMuted}
                 keyboardType="numeric"
                 maxLength={4}

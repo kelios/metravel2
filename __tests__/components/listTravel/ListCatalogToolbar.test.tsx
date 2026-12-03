@@ -12,7 +12,7 @@ jest.mock('@/ui/paper', () => {
   const { View } = require('react-native')
   const DialogMenu = ({ children, anchor, visible }: any) =>
     React.createElement(View, null, anchor, visible ? children : null)
-  return { DialogMenu }
+  return { Menu: DialogMenu }
 })
 
 jest.mock('@/hooks/useTheme', () => ({

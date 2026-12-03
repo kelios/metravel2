@@ -1,5 +1,5 @@
-import { memo, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View, type PressableProps, type ViewInstance } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -7,7 +7,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { getRouteLabel } from '@/utils/pluralize'
 import type { ListDensity } from '@/stores/listViewStore'
 import { translate as i18nT } from '@/i18n'
-import { DialogMenu } from '@/ui/paper'
+import { Menu } from '@/ui/paper'
 import { webAccessibilityProps, webTitleRef, webViewStyle } from '@/utils/webProps'
 import { resolveActiveSortId } from './utils/catalogSort'
 
@@ -75,6 +75,16 @@ function ListCatalogToolbar({
   const [sortMenuVisible, setSortMenuVisible] = useState(false)
 
   const activeSort = resolveActiveSortId(sortValue, sortOptions.map((option) => option.id), DEFAULT_SORT_ID)
+  // #3590: the shared web Menu moves focus in, walks items with arrows, closes on
+  // Escape and returns focus only for callers that pass the trigger ref (#3080).
+  // Its items are menuitemradio, the same contract as the places catalog sort.
+  const sortTriggerRef = useRef<ViewInstance | null>(null)
+  const activeSortOption = sortOptions.find((option) => option.id === activeSort) ?? sortOptions[0]
+  const sortTriggerTitleRef = webTitleRef(activeSortOption?.name ?? '')
+  const setSortTriggerRef = useCallback((node: ViewInstance | null) => {
+    sortTriggerRef.current = node
+    sortTriggerTitleRef?.(node)
+  }, [sortTriggerTitleRef])
   const countVisible = showResultsCount && typeof resultsCount === 'number'
   const isNative = Platform.OS !== 'web'
   // ListTravelBase owns the responsive breakpoint and passes a value that is
@@ -98,17 +108,17 @@ function ListCatalogToolbar({
     </Text>
   ) : null
 
-  const activeSortOption = sortOptions.find((option) => option.id === activeSort) ?? sortOptions[0]
   const sortNode = sortVisible ? (
-    <DialogMenu
+    <Menu
       visible={sortMenuVisible}
       onDismiss={() => setSortMenuVisible(false)}
       accessibilityLabel={i18nT('travel:components.listTravel.ListCatalogToolbar.sortirovka_spiska_f3306938')}
       contentStyle={styles.sortMenu}
+      {...(Platform.OS === 'web' ? { keyboardAnchorRef: sortTriggerRef } : null)}
       anchor={
         <Pressable
           testID="catalog-sort-trigger"
-          ref={webTitleRef(activeSortOption?.name ?? '')}
+          ref={setSortTriggerRef}
           onPress={() => setSortMenuVisible(true)}
           accessibilityRole="button"
           accessibilityLabel={i18nT('travel:components.listTravel.filters.SortDropdown.sortirovka_value1_3ed247b0', { value1: activeSortOption?.name ?? '' })}
@@ -118,7 +128,7 @@ function ListCatalogToolbar({
             (pressed || sortMenuVisible) && styles.sortTriggerActive,
           ]}
           {...(Platform.OS === 'web'
-            ? webAccessibilityProps({ 'aria-haspopup': 'dialog', 'aria-expanded': sortMenuVisible })
+            ? webAccessibilityProps({ 'aria-haspopup': 'menu', 'aria-expanded': sortMenuVisible })
             : {})}
         >
           <Feather name="sliders" size={15} color={colors.textMuted} />
@@ -133,7 +143,7 @@ function ListCatalogToolbar({
         </Pressable>
       }
     >
-      <View accessibilityRole="radiogroup">
+      <>
         {sortOptions.map((option) => {
           const isActive = option.id === activeSort
           return (
@@ -144,8 +154,11 @@ function ListCatalogToolbar({
                 setSortMenuVisible(false)
                 if (!isActive) onSortChange(option.id)
               }}
-              accessibilityRole="radio"
+              accessibilityRole="menuitem"
               accessibilityState={{ checked: isActive }}
+              {...(Platform.OS === 'web'
+                ? { role: 'menuitemradio' as PressableProps['role'], 'aria-checked': isActive }
+                : null)}
               accessibilityLabel={option.name}
               style={({ pressed }) => [
                 styles.sortOption,
@@ -163,8 +176,8 @@ function ListCatalogToolbar({
             </Pressable>
           )
         })}
-      </View>
-    </DialogMenu>
+      </>
+    </Menu>
   ) : null
 
   const densityNode = showDensityToggle ? (

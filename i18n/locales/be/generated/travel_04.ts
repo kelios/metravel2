@@ -603,4 +603,5 @@ export const travelGenerated4 = {
   "components.travel.details.sections.TravelAdventTeaserLine.announce": "З 1 снежня — адвэнт-каляндар падарожніка",
   "components.travel.details.sections.TravelAdventTeaserLine.todayDoor": "Сёння адчыненыя дзверцы {{day}} у адвэнт-каляндары",
   "components.travel.details.sections.TravelAdventTeaserLine.campaign": "Адвэнт-каляндар падарожніка: падарункі яшчэ чакаюць",
+  "components.listTravel.ModernFilters.anyYearPlaceholder": "Любы год",
 } as const
