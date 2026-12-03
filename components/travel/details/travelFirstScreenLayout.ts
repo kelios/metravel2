@@ -73,7 +73,8 @@ const SCREEN = `[${TRAVEL_FIRST_SCREEN_ATTR}`
 export const TRAVEL_FIRST_SCREEN_STYLES = `
 ${SCREEN}="meta"]{display:none}
 ${SCREEN}="answer"]{flex:0 0 100%;min-width:0;overflow-wrap:anywhere}
-[data-testid="travel-details-description"] :is(h2,h3)[id^="${ANSWER_ANCHOR_PREFIX}"]{scroll-margin-top:${DEFAULT_STICKY_HEADER_HEIGHT}px}
+[data-testid="travel-details-description"] :is(h2,h3)[id^="${ANSWER_ANCHOR_PREFIX}"],
+[data-testid="travel-details-description"] :is(h2,h3)[id^="${ANSWER_ANCHOR_PREFIX}"]>span[id]:empty{scroll-margin-top:${DEFAULT_STICKY_HEADER_HEIGHT}px}
 ${SCREEN}="favorite"]{min-height:${F.favoriteReservePx}px;margin-bottom:12px}
 @media(max-width:${F.mobileMaxWidth}){
 [data-testid="travel-details-stale-content-banner"]{order:-2}
