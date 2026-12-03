@@ -1107,7 +1107,11 @@
     },
     {
       "from": "kuda-poekhat-iz-krakova-s-sobakoi-13-mest-dlia-progulok-v-radiuse-100-km",
-      "to": "kuda-poekhat-iz-krakova-s-sobakoi-16-mest-dlia-progulok-v-radiuse-100-km"
+      "to": "kuda-poekhat-iz-krakova-s-sobakoi-16-mest-dlia-progulok-do-140-km-po-doroge"
+    },
+    {
+      "from": "kuda-poekhat-iz-krakova-s-sobakoi-16-mest-dlia-progulok-v-radiuse-100-km",
+      "to": "kuda-poekhat-iz-krakova-s-sobakoi-16-mest-dlia-progulok-do-140-km-po-doroge"
     }
   ]
 }
