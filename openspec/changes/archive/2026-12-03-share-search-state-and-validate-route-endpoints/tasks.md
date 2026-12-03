@@ -13,5 +13,5 @@
 
 - [x] 3.1 Run the focused Jest suites and typecheck.
 - [x] 3.2 Validate this OpenSpec change.
-- [ ] 3.3 Complete independent diff review and the release gate.
-- [ ] 3.4 Verify shared URLs and map endpoint actions on the deployed frontend.
+- [x] 3.3 Complete independent diff review and the release gate.
+- [x] 3.4 Verify shared URLs and map endpoint actions on the deployed frontend.

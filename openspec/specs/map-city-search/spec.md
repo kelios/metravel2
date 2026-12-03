@@ -29,12 +29,12 @@ The web map SHALL offer an explicit city-lookup action only after the nearby pla
 
 ### Requirement: City selection owns the search area and camera
 
-An explicit city selection SHALL move the camera and make that city the manual nearby-search center. The search text, radius and category selections MUST remain unchanged, and the city MUST NOT become the visitor's trusted GPS position or route origin.
+An explicit city selection SHALL move the camera and make that city the departure location and nearby-search center. The text used to find the city from nearby-search recovery SHALL be cleared from the place search. The radius and category selections MUST remain unchanged, and the city MUST NOT become the visitor's trusted GPS position or route origin.
 
 #### Scenario: Select a city
 
 - **WHEN** the visitor selects the offered city «Несвиж»
-- **THEN** the camera moves to that city and subsequent nearby results use its coordinates with the existing query, radius and categories.
+- **THEN** the camera moves to that city, the place search is cleared, and subsequent nearby results use its coordinates with the existing radius and categories.
 
 #### Scenario: Late response after editing
 
