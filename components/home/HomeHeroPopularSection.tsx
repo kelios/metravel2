@@ -218,7 +218,9 @@ function PopularRouteCard({
         loading="lazy"
         style={
           useGridLayout
-            ? [styles.imageCardImage, responsiveWeb ? { width: '100%', aspectRatio: 3 / 2 } : { width, height }]
+            // #3591: `height: 'auto'` снимает фиксированную высоту `imageCardImage`,
+            // иначе `aspectRatio` не действует и кадр 3:2 стоит в рамке 172×165 с полями.
+            ? [styles.imageCardImage, responsiveWeb ? { width: '100%', height: 'auto', aspectRatio: 3 / 2 } : { width, height }]
             : styles.imageCardImage
         }
       />

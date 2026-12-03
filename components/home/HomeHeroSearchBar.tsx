@@ -101,7 +101,12 @@ const createStyles = (
       alignSelf: 'stretch',
       minHeight: 44,
       fontSize: isMobile ? 14 : 15,
-      ...Platform.select({ web: { outlineStyle: 'none' } as any, default: {} }),
+      // #3591: длинная web-подсказка на узком поле обрывалась на полуслове —
+      // браузер дорисовывает многоточие у плейсхолдера input.
+      ...Platform.select({
+        web: { outlineStyle: 'none', textOverflow: 'ellipsis' } as any,
+        default: {},
+      }),
     },
     button: {
       width: isMobile ? 46 : 50,
