@@ -85,6 +85,7 @@ export const sharedGenerated1 = {
   "app.tabs.roulette.poprobuy_ubrat_chast_filtrov_ili_izmeni_zapr_355b9ced": "Паспрабуй прыбраць частку фільтраў або змяні запыт.",
   "app.tabs.roulette.sluchaynyy_marshrut_059a8a1d": "Выпадковы маршрут",
   "app.tabs.roulette.sluchaynyy_vybor_iz_value1_value2_02b741a7": "Выпадковы выбар з {{value1}} {{value2}}",
+  "app.tabs.roulette.strany_value1_4e1d7b92": "Краіны: {{value1}}",
   "app.tabs.search.catalogPageHeading": "Артыкулы каталога — старонка {{page}}",
   "app.tabs.search.catalogPagesNav": "Артыкулы каталога па старонках",
   "app.tabs.search.loadError": "Не ўдалося загрузіць пошук маршрутаў",

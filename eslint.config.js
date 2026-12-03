@@ -19,7 +19,17 @@ const jsonLdHelmetScriptRule = {
     "expo-router/head Helmet drops script tags that use dangerouslySetInnerHTML. Pass stringifyJsonLd(data) as a string child via jsonLdScript() (SEO-JSONLD-HEAD-DROP-001).",
 };
 
-const appRestrictedSyntax = ["error", linkingOpenUrlRule, jsonLdHelmetScriptRule];
+// #3586: react-native-web переводит accessibilityRole="search" в role="search" —
+// ARIA-ориентир (landmark), и поле ввода читается контейнером. Роль поля поиска
+// даёт единый хелпер: web → searchbox, native → search.
+const searchLandmarkRoleRule = {
+  selector:
+    "JSXAttribute[name.name='accessibilityRole'][value.value='search']",
+  message:
+    "accessibilityRole=\"search\" becomes the role=\"search\" landmark on web. Spread searchInputAccessibilityProps() from '@/utils/webProps' on search inputs (#3586).",
+};
+
+const appRestrictedSyntax = ["error", linkingOpenUrlRule, jsonLdHelmetScriptRule, searchLandmarkRoleRule];
 
 const baseIgnores = [
   "node_modules/",

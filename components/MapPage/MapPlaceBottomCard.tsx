@@ -91,6 +91,8 @@ type MapPlaceBottomCardProps = {
   bottomInset?: number
   /** Top inset so the sheet's max-height leaves the app header visible. */
   topInset?: number
+  /** #3583 — основная карта: «Старт здесь» / «Финиш здесь» в режиме «Маршрут». */
+  offerRouteEndpoints?: boolean
 }
 
 /**
@@ -109,6 +111,7 @@ const MapPlaceBottomCard: React.FC<MapPlaceBottomCardProps> = ({
   onClose,
   bottomInset = 0,
   topInset = 0,
+  offerRouteEndpoints = false,
 }) => {
   const colors = useThemedColors()
   const themeContextValue = useTheme()
@@ -174,8 +177,9 @@ const MapPlaceBottomCard: React.FC<MapPlaceBottomCardProps> = ({
         // title-row share icon and drop it from the «Навигация и действия» sheet.
         shareInActionRow: true,
         userLocationSignal,
+        offerRouteEndpoints,
       }),
-    [colors, themeContextValue, isFullscreenWeb, nativeHeroHeight, userLocationSignal],
+    [colors, themeContextValue, isFullscreenWeb, nativeHeroHeight, userLocationSignal, offerRouteEndpoints],
   )
 
   // On the mobile sheet the close button wires BOTH RN-Web `onPress` and a native

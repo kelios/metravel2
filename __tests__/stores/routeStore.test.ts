@@ -69,6 +69,52 @@ describe('routeStore', () => {
     });
   });
 
+  // #3583: единый путь «поставить старт / финиш» для полей адреса и карточки места.
+  describe('setEndpoint', () => {
+    const ll = (lat: number, lng: number) => ({ lat, lng });
+    const summary = () => useRouteStore.getState().points.map((p) => [p.type, p.address]);
+
+    it('start on an empty route adds the start', () => {
+      act(() => useRouteStore.getState().setEndpoint('start', ll(53.9, 27.5), 'A'));
+      expect(summary()).toEqual([['start', 'A']]);
+    });
+
+    it('start replaces the existing start in place and keeps the finish', () => {
+      act(() => {
+        useRouteStore.getState().setEndpoint('start', ll(53.9, 27.5), 'A');
+        useRouteStore.getState().setEndpoint('end', ll(54.1, 27.9), 'B');
+        useRouteStore.getState().setEndpoint('start', ll(53.5, 27.1), 'C');
+      });
+      expect(summary()).toEqual([['start', 'C'], ['end', 'B']]);
+      expect(useRouteStore.getState().points[0].coordinates).toEqual(ll(53.5, 27.1));
+    });
+
+    it('end after a start adds the finish, a second end replaces it', () => {
+      act(() => {
+        useRouteStore.getState().setEndpoint('start', ll(53.9, 27.5), 'A');
+        useRouteStore.getState().setEndpoint('end', ll(54.1, 27.9), 'B');
+      });
+      expect(summary()).toEqual([['start', 'A'], ['end', 'B']]);
+      act(() => useRouteStore.getState().setEndpoint('end', ll(54.3, 28.1), 'D'));
+      expect(summary()).toEqual([['start', 'A'], ['end', 'D']]);
+    });
+
+    it('end on an empty route becomes the start (first point is always the start)', () => {
+      act(() => useRouteStore.getState().setEndpoint('end', ll(54.1, 27.9), 'B'));
+      expect(summary()).toEqual([['start', 'B']]);
+    });
+
+    it('replacing an endpoint drops the calculated route', () => {
+      act(() => {
+        useRouteStore.getState().setEndpoint('start', ll(53.9, 27.5), 'A');
+        useRouteStore.getState().setEndpoint('end', ll(54.1, 27.9), 'B');
+      });
+      useRouteStore.setState({ route: { distance: 100 } as any });
+      act(() => useRouteStore.getState().setEndpoint('end', ll(54.3, 28.1), 'D'));
+      expect(useRouteStore.getState().route).toBeNull();
+    });
+  });
+
   describe('addPoint', () => {
     it('first point becomes start', () => {
       act(() => useRouteStore.getState().addPoint(coord(50, 30), 'Minsk'));

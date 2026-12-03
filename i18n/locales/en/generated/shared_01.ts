@@ -85,6 +85,7 @@ export const sharedGenerated1 = {
   "app.tabs.roulette.poprobuy_ubrat_chast_filtrov_ili_izmeni_zapr_355b9ced": "Try removing some of the filters or changing the query.",
   "app.tabs.roulette.sluchaynyy_marshrut_059a8a1d": "Random route",
   "app.tabs.roulette.sluchaynyy_vybor_iz_value1_value2_02b741a7": "Random selection from {{value1}} {{value2}}",
+  "app.tabs.roulette.strany_value1_4e1d7b92": "Countries: {{value1}}",
   "app.tabs.search.catalogPageHeading": "Catalogue articles — page {{page}}",
   "app.tabs.search.catalogPagesNav": "Catalogue articles by page",
   "app.tabs.search.loadError": "Failed to load route search",

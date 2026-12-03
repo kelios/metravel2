@@ -18,6 +18,7 @@ import { CoordinateConverter } from '@/utils/coordinateConverter'
 import MapIcon from './MapIcon'
 import IconButton from '@/components/ui/IconButton'
 import { translatePlural, translate as i18nT } from '@/i18n'
+import { searchInputAccessibilityProps } from '@/utils/webProps'
 
 
 // Совпадает с порогом внутри `useLocationSearchQuery` (#1819): здесь он нужен
@@ -214,7 +215,7 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
           onFocus={handleFocus}
           onSubmitEditing={trySubmitCoords}
           accessibilityLabel={placeholder}
-          accessibilityRole="search"
+          {...searchInputAccessibilityProps()}
           returnKeyType="search"
         />
 

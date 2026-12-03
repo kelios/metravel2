@@ -956,6 +956,19 @@ Android переэкспортирует iOS renderer; координаты в �
 «Маршрут сюда»). Регресс держат `__tests__/routes/map-screen.test.tsx` (desktop-вкладка,
 полоса и телефонный `onOpenFilters`).
 
+Собранный маршрут не стирается и из карточки места (#3580, #3583). «Указать
+старт» в гео-баннере (`map-geo-manual-start`) начинает маршрут заново, поэтому
+показывается только в режиме маршрута без точек. В режиме маршрута карточка
+места на `/map` (опция `offerRouteEndpoints` у `createMapPopupComponent`: popup
+desktop и `MapPlaceBottomCard` на телефоне; карты статьи и квеста её не
+передают) вместо «Маршрут от меня» показывает одну кнопку
+`popup-route-endpoint-action`: «Старт здесь» без точек, «Финиш здесь» при
+непустом маршруте. Она ставит или заменяет конец через
+`routeStore.setEndpoint`, общий с полями «Старт/Финиш». Регресс держат
+`__tests__/stores/routeStore.test.ts`,
+`__tests__/components/MapPage/createMapPopupComponent.test.tsx`,
+`PlacePopupCard.test.tsx` и `MapCanvas.test.tsx`.
+
 ## Проверки по scope
 
 Ближайшие test surfaces:

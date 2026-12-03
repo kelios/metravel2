@@ -111,6 +111,8 @@ describe('useRouletteLogic', () => {
     const { result } = await renderHook(() => useRouletteLogic());
 
     await waitFor(() => expect(result.current.filtersSummary).toBe('Беларусь и ещё 1'));
+    // #3585: страны пула по умолчанию названы полностью — их видно рядом с компасом.
+    expect(result.current.poolCountriesLabel).toBe('Беларусь, Польша');
 
     expect(fetchTravelFacets).toHaveBeenCalledWith(
       '',
@@ -152,6 +154,7 @@ describe('useRouletteLogic', () => {
     await rerender({});
     expect(result.current.activeFiltersCount).toBe(1);
     expect(result.current.filtersSummary).toBe('Польша');
+    expect(result.current.poolCountriesLabel).toBe('Польша');
 
     await act(() => {
       result.current.handleClearAll();

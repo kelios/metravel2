@@ -811,6 +811,36 @@ describe('PlacePopupCard', () => {
     expect(onOpenArticle).toHaveBeenCalledTimes(1);
   });
 
+  // #3583: режим «Маршрут» — «Старт/Финиш здесь» занимает слот «Маршрут от меня».
+  it.each([
+    ['start', 'Сделать это место стартом маршрута', 'Старт здесь'],
+    ['end', 'Сделать это место финишем маршрута', 'Финиш здесь'],
+  ] as const)('renders the route %s action in the route slot', async (kind, a11yLabel, label) => {
+    const onPress = jest.fn();
+    let tree: any;
+
+    await React.act(() => {
+      tree = renderer.createRoot();
+      tree.render(<PlacePopupCard
+          colors={mockColors as any}
+          title="Test point"
+          coord="53.9, 27.56"
+          routeEndpointAction={{ kind, onPress }}
+        />);
+    });
+
+    const action = getOnlyHost(tree.container, (node: any) => node.props?.testID === 'popup-route-endpoint-action');
+    expect(action.props.accessibilityLabel).toBe(a11yLabel);
+    expect(tree.container.queryAll((node: any) => node.props?.children === label).length).toBeGreaterThan(0);
+    // Слот один: запасная основная кнопка не дублирует действие.
+    expect(tree.container.queryAll((node: any) => node.props?.testID === 'popup-primary-action')).toHaveLength(0);
+
+    await React.act(() => {
+      action.props.onPress();
+    });
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('renders a page action for article routes', async () => {
     let tree: any;
 

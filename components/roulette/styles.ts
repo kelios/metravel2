@@ -195,6 +195,13 @@ export const createStyles = (colors: ThemedColors) => StyleSheet.create({
     textAlign: 'center',
     marginTop: 12,
   },
+  // #3585: страны пула — сразу под счётчиком, тем же приглушённым кеглем.
+  poolCountries: {
+    fontSize: 13,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: 2,
+  },
   slotsRow: {
     flexDirection: 'row',
     justifyContent: 'center',

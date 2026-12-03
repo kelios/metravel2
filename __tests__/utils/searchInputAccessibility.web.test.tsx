@@ -40,7 +40,7 @@ it.each(['ios', 'android'] as const)('uses the native search accessibility role 
 })
 
 it('keeps semantics on the search input family, including the map focusable alias', () => {
-  const paths = ['components/trips/MyCreatedTripsList.tsx', 'components/mainPage/StickySearchBar.tsx', 'screens/tabs/QuestsContentPanel.tsx', 'components/subscriptions/SubscriptionsTabContent.tsx', 'components/messages/ThreadList.tsx', 'components/home/HomeHeroSearchBar.tsx', 'components/trips/PublicTripsCatalog.tsx', 'screens/tabs/PlacesScreen.tsx', 'components/MapPage/MapSearchInput.tsx', 'components/UserPoints/PointsListPanelHeader.tsx', 'components/UserPoints/PointsListHeader.tsx']
+  const paths = ['components/trips/MyCreatedTripsList.tsx', 'components/mainPage/StickySearchBar.tsx', 'screens/tabs/QuestsContentPanel.tsx', 'components/subscriptions/SubscriptionsTabContent.tsx', 'components/messages/ThreadList.tsx', 'components/home/HomeHeroSearchBar.tsx', 'components/trips/PublicTripsCatalog.tsx', 'screens/tabs/PlacesScreen.tsx', 'components/MapPage/MapSearchInput.tsx', 'components/MapPage/AddressSearch.tsx', 'components/UserPoints/PointsListPanelHeader.tsx', 'components/UserPoints/PointsListHeader.tsx']
   for (const file of paths) {
     const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8')
     const inputs: Array<ts.JsxOpeningElement | ts.JsxSelfClosingElement> = []

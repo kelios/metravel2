@@ -135,8 +135,13 @@ export function MapCanvas({
     locationState.status === 'denied' &&
     !locationState.canAskAgain
   const isRouteMode = mapPanelProps?.mode === 'route'
+  // #3580: «Указать старт» — только пока старта нет. Действие сбрасывает маршрут
+  // (`clearRouteAndSetMode`), поэтому после выбора старта кнопка противоречила
+  // подсказке «Теперь выберите точку финиша» и молча стирала поставленные точки.
+  const routePointsCount = Array.isArray(mapPanelProps?.routePoints) ? mapPanelProps.routePoints.length : 0
+  const canStartManualRoute = isRouteMode && routePointsCount === 0
   // Пустой ряд действий не должен добавлять баннеру вторую строку и её gap.
-  const hasGeoBannerActions = canRetryLocation || canOpenSettings || isRouteMode
+  const hasGeoBannerActions = canRetryLocation || canOpenSettings || canStartManualRoute
   // Баннер держится минимальным: короткий статус + до двух действий («указать
   // старт вручную» осмысленно только внутри режима маршрута и живёт там). На
   // мобиле статус и действия разнесены по двум строкам (#1780) — инлайн они не
@@ -364,7 +369,7 @@ export function MapCanvas({
                 )}
                 {/* Ручной старт — действие режима маршрута, а не общего гео-статуса.
                     В radius-режиме он вёл в маршрут из баннера про геолокацию. */}
-                {isRouteMode && (
+                {canStartManualRoute && (
                   <Pressable
                     testID="map-geo-manual-start"
                     onPress={startManualRoute}

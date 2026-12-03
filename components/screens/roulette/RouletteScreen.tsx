@@ -180,6 +180,7 @@ export default function RouletteScreen() {
     defaultFilter,
     filterGroups,
     filtersSummary,
+    poolCountriesLabel,
     activeFiltersCount,
     totalCount,
     resultsLoading,
@@ -385,6 +386,11 @@ export default function RouletteScreen() {
                         <Text style={styles.poolHint}>
                           {i18nT('shared:app.tabs.roulette.sluchaynyy_vybor_iz_value1_value2_02b741a7', { value1: totalCount, value2: getRouteLabelGenitive(totalCount) })}
                         </Text>
+                        {poolCountriesLabel ? (
+                          <Text style={styles.poolCountries} testID="roulette-pool-countries">
+                            {i18nT('shared:app.tabs.roulette.strany_value1_4e1d7b92', { value1: poolCountriesLabel })}
+                          </Text>
+                        ) : null}
                         <View style={styles.slotsRow}>
                           {PLACEHOLDER_SLOTS.map((slotIndex) => (
                             <View key={slotIndex} style={styles.slotCard}>
@@ -464,6 +470,11 @@ export default function RouletteScreen() {
                             {i18nT('shared:app.tabs.roulette.sluchaynyy_vybor_iz_value1_value2_02b741a7', { value1: totalCount, value2: getRouteLabelGenitive(totalCount) })}
                           </Text>
                         )}
+                        {typeof totalCount === 'number' && totalCount > 0 && poolCountriesLabel ? (
+                          <Text style={styles.poolCountries} testID="roulette-pool-countries">
+                            {i18nT('shared:app.tabs.roulette.strany_value1_4e1d7b92', { value1: poolCountriesLabel })}
+                          </Text>
+                        ) : null}
                       </View>
                     )}
                     <FlashList<Travel>

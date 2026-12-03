@@ -773,6 +773,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
             onClose={handleClearSelectedPlace}
             topInset={insets?.top ?? 0}
             bottomInset={selectedPlaceBottomInset}
+            offerRouteEndpoints
           />
         )}
       </View>

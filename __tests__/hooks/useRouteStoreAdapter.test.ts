@@ -31,6 +31,7 @@ describe('useRouteStoreAdapter', () => {
       setMode: jest.fn(),
       setTransportMode: jest.fn(),
       addPoint: jest.fn(),
+      setEndpoint: jest.fn(),
       removePoint: jest.fn(),
       clearRoute: jest.fn(),
       setRoute: jest.fn(),
@@ -207,67 +208,19 @@ describe('useRouteStoreAdapter', () => {
     });
   });
 
+  // Сама логика старта/финиша — в routeStore.setEndpoint (#3583, тесты стора).
   describe('handleAddressSelect', () => {
-    it('should add start point and remove existing start', async () => {
-      mockStore.getStartPoint.mockReturnValue({
-        id: 'old-start',
-        coordinates: { lat: 53.0, lng: 27.0 },
-        address: 'Old Start',
-        type: 'start',
-      });
-
+    it.each([
+      [true, 'start'],
+      [false, 'end'],
+    ] as const)('delegates isStart=%s to setEndpoint(%s)', async (isStart, kind) => {
       const { result } = await renderHook(() => useRouteStoreAdapter());
 
       await act(() => {
-        result.current.handleAddressSelect(
-          'New Start Address',
-          { lat: 53.9, lng: 27.56 },
-          true // isStart
-        );
+        result.current.handleAddressSelect('Address', { lat: 53.9, lng: 27.56 }, isStart);
       });
 
-      expect(mockStore.removePoint).toHaveBeenCalledWith('old-start');
-      expect(mockStore.addPoint).toHaveBeenCalledWith(
-        { lat: 53.9, lng: 27.56 },
-        'New Start Address'
-      );
-    });
-
-    it('should add start point when no existing start', async () => {
-      mockStore.getStartPoint.mockReturnValue(null);
-
-      const { result } = await renderHook(() => useRouteStoreAdapter());
-
-      await act(() => {
-        result.current.handleAddressSelect(
-          'Start Address',
-          { lat: 53.9, lng: 27.56 },
-          true
-        );
-      });
-
-      expect(mockStore.removePoint).not.toHaveBeenCalled();
-      expect(mockStore.addPoint).toHaveBeenCalledWith(
-        { lat: 53.9, lng: 27.56 },
-        'Start Address'
-      );
-    });
-
-    it('should add end point', async () => {
-      const { result } = await renderHook(() => useRouteStoreAdapter());
-
-      await act(() => {
-        result.current.handleAddressSelect(
-          'End Address',
-          { lat: 54.0, lng: 28.0 },
-          false // isStart
-        );
-      });
-
-      expect(mockStore.addPoint).toHaveBeenCalledWith(
-        { lat: 54.0, lng: 28.0 },
-        'End Address'
-      );
+      expect(mockStore.setEndpoint).toHaveBeenCalledWith(kind, { lat: 53.9, lng: 27.56 }, 'Address');
     });
   });
 

@@ -252,6 +252,24 @@ describe('MapCanvas', () => {
     expect(startManualRoute).toHaveBeenCalledTimes(1)
   })
 
+  // #3580: кнопка сбрасывает маршрут — после выбора старта её быть не должно.
+  it.each([
+    ['start only', [{ id: 'a' }]],
+    ['start and finish', [{ id: 'a' }, { id: 'b' }]],
+  ])('hides the manual route start once the route has points (%s)', async (_label, routePoints) => {
+    const screen = await render(
+      <MapCanvas
+        {...baseProps}
+        mapPanelProps={{ mode: 'route', routePoints }}
+        showProgress={false}
+        showGeoBanner
+      />,
+    )
+
+    expect(screen.getByTestId('map-geo-banner')).toBeTruthy()
+    expect(screen.queryByTestId('map-geo-manual-start')).toBeNull()
+  })
+
   it('labels cached coordinates as last-known rather than current', async () => {
     const screen = await render(
       <MapCanvas

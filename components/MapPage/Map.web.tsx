@@ -836,6 +836,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
       fullscreenTopInset: LAYOUT.headerHeight,
       fullscreenBottomInset: dockPx,
       userLocationSignal,
+      offerRouteEndpoints: true,
     })
   }, [colors, dockPx, rl, themeContextValue, useCompactPopupLayout, userLocationSignal])
 

@@ -186,6 +186,25 @@ export function useRoulette() {
     [effectiveFilter, defaultFilter],
   );
 
+  // #3585: откуда берутся идеи — страны пула (в том числе подставленные по
+  // умолчанию) рядом с компасом, а не только в свёрнутой группе фильтров.
+  // До двух названий целиком, дальше — «и ещё N». Названия — данные API
+  // (`title_ru`), как в группе «Страны»; клиент их не переводит.
+  const poolCountriesLabel = useMemo(() => {
+    const countryIds = (rouletteQueryParams.countries as number[] | undefined) || [];
+    const countryList = options?.countries || [];
+    if (countryIds.length === 0 || countryList.length === 0) return null;
+    const names = countryIds
+      .map((id) => countryList.find((c) => String(c.country_id ?? c.id) === String(id)))
+      .map((c) => String((c && (c.title_ru || c.name)) || '').trim())
+      .filter(Boolean);
+    if (names.length === 0) return null;
+    const shown = names.slice(0, 2).join(', ');
+    return names.length > 2
+      ? i18nT('home:components.roulette.useRoulette.value1_i_esche_value2_6f94ef8e', { value1: shown, value2: names.length - 2 })
+      : shown;
+  }, [rouletteQueryParams, options]);
+
   const filtersSummary = useMemo(() => {
     const countryIds = (rouletteQueryParams.countries as number[] | undefined) || [];
     const countryList = options?.countries || [];
@@ -308,6 +327,7 @@ export function useRoulette() {
     defaultFilter,
     filterGroups,
     filtersSummary,
+    poolCountriesLabel,
     activeFiltersCount,
     travels,
     totalCount,

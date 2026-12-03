@@ -68,6 +68,11 @@ type Props = {
   onOpenOpenStreetMap?: () => void;
   onAddPoint?: () => void;
   onBuildRoute?: () => void;
+  /**
+   * #3583 — режим «Маршрут» на `/map`: место становится стартом (`start`) или
+   * финишем (`end`). Занимает слот «Маршрут от меня», ряд действий не растёт.
+   */
+  routeEndpointAction?: { kind: 'start' | 'end'; onPress: () => void };
   extraActions?: Array<{
     key: string;
     label: string;
@@ -191,6 +196,7 @@ const PlacePopupCard: React.FC<Props> = ({
   onOpenOpenStreetMap,
   onAddPoint,
   onBuildRoute,
+  routeEndpointAction,
   extraActions,
   suppressFallbackPrimaryAction = false,
   shareInActionRow = false,
@@ -411,6 +417,7 @@ const PlacePopupCard: React.FC<Props> = ({
     !primaryActionOverride &&
     !!primaryAction &&
     !onBuildRoute &&
+    !routeEndpointAction &&
     !(!!articleHref && !!onOpenArticle);
   const primaryIconActionLabel =
     isBottomCardLayout && primaryAction?.icon === 'arrow-right'
@@ -807,6 +814,40 @@ const PlacePopupCard: React.FC<Props> = ({
                   </CardActionPressable>
                 )}
 
+                {routeEndpointAction && (
+                  <CardActionPressable
+                    accessibilityLabel={
+                      routeEndpointAction.kind === 'start'
+                        ? i18nT('map:components.MapPage.Map.PlacePopupCard.index.sdelat_eto_mesto_startom_marshruta_5d0e2a71')
+                        : i18nT('map:components.MapPage.Map.PlacePopupCard.index.sdelat_eto_mesto_finishem_marshruta_8b3c41f6')
+                    }
+                    onPress={routeEndpointAction.onPress}
+                    title={
+                      routeEndpointAction.kind === 'start'
+                        ? i18nT('map:components.MapPage.Map.PlacePopupCard.index.sdelat_eto_mesto_startom_marshruta_5d0e2a71')
+                        : i18nT('map:components.MapPage.Map.PlacePopupCard.index.sdelat_eto_mesto_finishem_marshruta_8b3c41f6')
+                    }
+                    testID="popup-route-endpoint-action"
+                    enableWebClickFallback
+                    style={({ pressed }) => [styles.iconActionBtn, pressed && styles.iconActionBtnPressed]}
+                  >
+                    <View style={[styles.iconActionBubble, styles.iconActionBubblePrimary]}>
+                      <Feather
+                        name={routeEndpointAction.kind === 'start' ? 'play-circle' : 'flag'}
+                        size={19}
+                        color={colors.textOnPrimary ?? colors.textOnDark}
+                      />
+                    </View>
+                    <View style={styles.iconActionLabelRow}>
+                      <Text style={styles.iconActionLabel} numberOfLines={2}>
+                        {routeEndpointAction.kind === 'start'
+                          ? i18nT('map:components.MapPage.Map.PlacePopupCard.index.start_zdes_2f7a90c4')
+                          : i18nT('map:components.MapPage.Map.PlacePopupCard.index.finish_zdes_c61e8d13')}
+                      </Text>
+                    </View>
+                  </CardActionPressable>
+                )}
+
                 {onBuildRoute && (
                   <CardActionPressable
                     accessibilityLabel={i18nT('map:components.MapPage.Map.PlacePopupCard.index.postroit_marshrut_ot_moego_mestopolozheniya_0949dacc')}
@@ -959,6 +1000,7 @@ const PlacePopupCard: React.FC<Props> = ({
     relatedTravelActionsInline,
     useNavSheet,
     onBuildRoute,
+    routeEndpointAction,
     onCopyCoord,
     onOpenArticle,
     primaryAction,

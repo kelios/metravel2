@@ -247,46 +247,9 @@ export function useRouteStoreAdapter() {
     if (hadPoints) showRouteClearedToast();
   }, []);
 
+  // #3583: старт/финиш ставит стор — тот же путь использует карточка места.
   const handleAddressSelect = useCallback((address: string, coords: LatLng, isStart: boolean) => {
-    const state = useRouteStore.getState();
-    const canUpdate = typeof state.updatePoint === 'function';
-    if (isStart) {
-      const existingStart = state.getStartPoint() ?? state.points[0];
-      if (existingStart) {
-        if (canUpdate) {
-          state.updatePoint(existingStart.id, { coordinates: coords, address });
-        } else {
-          state.removePoint(existingStart.id);
-          state.addPoint(coords, address);
-        }
-
-        // If we only have a single point and it's currently treated as both start and end,
-        // ensure the end stays empty until user selects it explicitly.
-        if (state.points.length === 1) {
-          const endCandidate = state.getEndPoint();
-          if (endCandidate && endCandidate.id === existingStart.id) {
-            state.removePoint(existingStart.id);
-            state.addPoint(coords, address);
-          }
-        }
-        return;
-      }
-      state.addPoint(coords, address);
-      return;
-    }
-
-    const existingEnd = state.getEndPoint();
-    if (existingEnd && state.points.length >= 2) {
-      if (canUpdate) {
-        state.updatePoint(existingEnd.id, { coordinates: coords, address });
-      } else {
-        state.removePoint(existingEnd.id);
-        state.addPoint(coords, address);
-      }
-      return;
-    }
-
-    state.addPoint(coords, address);
+    useRouteStore.getState().setEndpoint(isStart ? 'start' : 'end', coords, address);
   }, []);
 
   // P4.2: Используем getState() вместо store для handleAddressClear

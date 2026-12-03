@@ -40,14 +40,21 @@ jest.mock('@/stores/authStore', () => ({
     selector({ isAuthenticated: true, authReady: true }),
 }));
 
-jest.mock('@/stores/routeStore', () => ({
-  useRouteStore: {
-    getState: () => ({
-      clearRouteAndSetMode: jest.fn(),
-      addPoint: jest.fn(),
-    }),
-  },
-}));
+// Хук-селектор (#3583: карточка читает режим и точки маршрута) + getState для действий.
+const mockRouteState: { mode: 'radius' | 'route'; points: Array<{ id: string }>; setEndpoint: jest.Mock } = {
+  mode: 'radius',
+  points: [],
+  setEndpoint: jest.fn(),
+};
+jest.mock('@/stores/routeStore', () => {
+  const useRouteStore = (selector: (state: unknown) => unknown) => selector(mockRouteState);
+  useRouteStore.getState = () => ({
+    ...mockRouteState,
+    clearRouteAndSetMode: jest.fn(),
+    addPoint: jest.fn(),
+  });
+  return { useRouteStore };
+});
 
 jest.mock('@/hooks/useTheme', () => {
   const React = require('react');
@@ -328,4 +335,52 @@ it('#2482 passes language rendering only to quest popups', async () => {
   } finally { Platform.OS = originalOS; }
   await React.act(() => { tree.render(<Popup point={{ id: 2, coord: '53,27', address: 'Other place' }} />); });
   expect(mockPlacePopupCard.mock.calls.at(-1)?.[0].renderText).toBeUndefined();
+});
+
+// #3583: в режиме «Маршрут» основная карта ставит место стартом / финишем.
+describe('createMapPopupComponent route endpoint action', () => {
+  const point = { id: 7, coord: '53.9,27.56', address: 'Минск, Немига' };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockRouteState.mode = 'route';
+    mockRouteState.points = [];
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
+  });
+
+  afterAll(() => {
+    mockRouteState.mode = 'radius';
+    mockRouteState.points = [];
+  });
+
+  const renderPopup = async (offerRouteEndpoints: boolean, closePopup = jest.fn()) => {
+    const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {}, offerRouteEndpoints });
+    await React.act(() => {
+      renderer.createRoot().render(<Popup point={point} closePopup={closePopup} />);
+    });
+    return mockPlacePopupCard.mock.calls.at(-1)?.[0];
+  };
+
+  it.each([
+    [0, 'start'],
+    [1, 'end'],
+    [2, 'end'],
+  ] as const)('with %i route points offers «%s» and sets it through the store', async (count, kind) => {
+    mockRouteState.points = Array.from({ length: count }, (_, i) => ({ id: `p${i}` }));
+    const closePopup = jest.fn();
+    const props = await renderPopup(true, closePopup);
+
+    expect(props.routeEndpointAction).toEqual({ kind, onPress: expect.any(Function) });
+    expect(props.onBuildRoute).toBeUndefined();
+
+    await React.act(() => props.routeEndpointAction.onPress());
+    expect(mockRouteState.setEndpoint).toHaveBeenCalledWith(kind, { lat: 53.9, lng: 27.56 }, expect.any(String));
+    expect(closePopup).toHaveBeenCalledTimes(1);
+  });
+
+  it('is absent outside route mode and on maps that do not opt in (article map)', async () => {
+    expect((await renderPopup(false)).routeEndpointAction).toBeUndefined();
+    mockRouteState.mode = 'radius';
+    expect((await renderPopup(true)).routeEndpointAction).toBeUndefined();
+  });
 });

@@ -29,6 +29,12 @@ interface RouteState {
   setTransportMode: (mode: TransportMode) => void;
   
   addPoint: (coordinates: LatLng, address: string) => void;
+  /**
+   * Поставить или заменить старт / финиш маршрута — единый путь для полей
+   * адреса и карточки места (#3583). `end` при пустом маршруте становится
+   * стартом: первая точка маршрута всегда старт.
+   */
+  setEndpoint: (kind: 'start' | 'end', coordinates: LatLng, address: string) => void;
   removePoint: (id: string) => void;
   updatePoint: (id: string, updates: Partial<RoutePoint>) => void;
   reorderPoints: (points: RoutePoint[]) => void;
@@ -109,6 +115,26 @@ export const useRouteStore = create<RouteState>()(
           route: null,
           error: null,
         });
+      },
+
+      setEndpoint: (kind, coordinates, address) => {
+        const state = get();
+        if (kind === 'start') {
+          const existingStart = state.getStartPoint();
+          if (!existingStart) {
+            state.addPoint(coordinates, address);
+            return;
+          }
+          state.updatePoint(existingStart.id, { coordinates, address });
+          return;
+        }
+
+        const existingEnd = state.getEndPoint();
+        if (existingEnd && state.points.length >= 2) {
+          state.updatePoint(existingEnd.id, { coordinates, address });
+          return;
+        }
+        state.addPoint(coordinates, address);
       },
 
       removePoint: (id) => {
