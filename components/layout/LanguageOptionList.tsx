@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather'
 import { useMemo } from 'react'
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { SupportedLocale } from '@/i18n/config'
@@ -8,6 +8,7 @@ import { showLocaleSelectionError } from '@/i18n/languageSelectionFeedback'
 import { getLocaleDisplayCode, getLocaleDisplayName } from '@/i18n/localeLabels'
 import { useThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import RadioPressable from '@/components/ui/RadioPressable'
 import { webViewStyle } from '@/utils/webProps'
 
 type LanguageOptionListProps = {
@@ -44,10 +45,9 @@ export default function LanguageOptionList({
         const selected = locale === supportedLocale
         const label = getLocaleDisplayName(supportedLocale)
         return (
-          <Pressable
+          <RadioPressable
             key={supportedLocale}
-            onPress={() => chooseLocale(supportedLocale)}
-            accessibilityRole="radio"
+            onSelect={() => chooseLocale(supportedLocale)}
             accessibilityLabel={label}
             accessibilityState={{ checked: selected }}
             style={({ pressed }) => [
@@ -66,7 +66,7 @@ export default function LanguageOptionList({
               {label}
             </Text>
             {selected ? <Feather name="check" size={17} color={colors.primary} /> : null}
-          </Pressable>
+          </RadioPressable>
         )
       })}
     </View>

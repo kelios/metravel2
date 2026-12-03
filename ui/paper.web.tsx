@@ -13,7 +13,6 @@
 // теперь честно ругается вместо того, чтобы промолчать.
 import React, { useMemo } from 'react'
 import ReactDOM from 'react-dom'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
 import {
   type ViewInstance,
   ActivityIndicator,
@@ -227,6 +226,8 @@ type MenuItemProps = Omit<PressableProps, 'children' | 'style' | 'onPress' | 'ro
   role?: PressableProps['role'] | 'menuitemradio'
 }
 
+type MenuItemRole = 'menuitem' | 'radio'
+
 type MenuProps = {
   visible: boolean
   onDismiss: () => void
@@ -235,9 +236,26 @@ type MenuProps = {
   contentStyle?: StyleProp<ViewStyle>
   accessibilityRole?: 'menu' | 'dialog'
   accessibilityLabel?: string
-  /** Opt in to keyboard navigation and return focus to the actual trigger. */
+  /**
+   * Чьи пункты ходят стрелками и получают фокус при открытии.
+   * `menuitem` — пункты меню, ссылки и кнопки, но не вложенный radiogroup.
+   * `radio` — только радио выбора (язык).
+   */
+  itemRole?: MenuItemRole
+  /** Куда вернуть фокус при закрытии. Без него — на элемент, который открыл меню. */
   keyboardAnchorRef?: React.RefObject<ViewInstance | null>
 }
+
+// #3600: клавиатура грузится при первом открытии и остаётся в своём чанке.
+// Suspense здесь нельзя: после закрытия повторный lazy-mount под fake timers
+// (и при быстром reopen) больше не показывает модуль, фокус и Escape пропадают.
+type MenuKeyboardComponent = React.ComponentType<{
+  panel: HTMLElement
+  returnFocusRef?: React.RefObject<HTMLElement | null>
+  itemRole: MenuItemRole
+  onDismiss: () => void
+}>
+let loadedMenuKeyboard: MenuKeyboardComponent | null = null
 
 const MenuItem: React.FC<MenuItemProps> = ({ title, onPress, leadingIcon, style, titleStyle, role, accessibilityState, ...rest }) => {
   const iconNode = useMemo(() => resolveIconNode(leadingIcon, 18), [leadingIcon])
@@ -266,6 +284,7 @@ export const Menu: React.FC<MenuProps> & { Item: React.FC<MenuItemProps> } = ({
   contentStyle,
   accessibilityRole = 'menu',
   accessibilityLabel,
+  itemRole = 'menuitem',
   keyboardAnchorRef,
 }) => {
   const [panelPosition, setPanelPosition] = React.useState<{
@@ -273,37 +292,26 @@ export const Menu: React.FC<MenuProps> & { Item: React.FC<MenuItemProps> } = ({
   } | null>(null)
   const anchorRef = React.useRef<ViewInstance>(null)
   const keyboardPanelRef = React.useRef<HTMLElement>(null)
-  const keyboardEnabled = visible && panelPosition !== null && keyboardAnchorRef !== undefined
-  useFocusTrap(keyboardPanelRef, {
-    enabled: keyboardEnabled,
-    returnFocus: keyboardAnchorRef as unknown as React.RefObject<HTMLElement | null> | undefined,
-  })
+  const [panelNode, setPanelNode] = React.useState<HTMLElement | null>(null)
+  const [keyboardVersion, setKeyboardVersion] = React.useState(0)
+  const keyboardOn = visible && panelPosition !== null && panelNode !== null
+  const MenuKeyboardView = loadedMenuKeyboard
+  const setPanelRef = React.useCallback((node: HTMLElement | null) => {
+    keyboardPanelRef.current = node
+    setPanelNode((current) => current === node ? current : node)
+  }, [])
 
   React.useEffect(() => {
-    const panel = keyboardPanelRef.current
-    if (!keyboardEnabled || !panel?.addEventListener) return
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        onDismiss()
-        return
-      }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-      const items = Array.from(panel.querySelectorAll<HTMLElement>(
-        '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]',
-      )).filter((item) => item.tabIndex >= 0 && item.getAttribute('aria-disabled') !== 'true')
-      if (items.length === 0) return
-      event.preventDefault()
-      const current = items.indexOf(panel.ownerDocument.activeElement as HTMLElement)
-      if (event.key === 'Home') items[0].focus()
-      else if (event.key === 'End') items[items.length - 1].focus()
-      else if (event.key === 'ArrowDown') items[(current + 1) % items.length].focus()
-      else items[(current <= 0 ? items.length : current) - 1].focus()
-    }
-    panel.addEventListener('keydown', handleKey)
-    return () => panel.removeEventListener('keydown', handleKey)
-  }, [keyboardEnabled, onDismiss])
+    if (!visible || loadedMenuKeyboard) return undefined
+    let cancelled = false
+    import('@/components/ui/ConfirmDialog').then((mod) => {
+      loadedMenuKeyboard = mod.MenuKeyboard
+      if (!cancelled) setKeyboardVersion((version) => version + 1)
+    }).catch(() => {
+      // Чанк не приехал: меню остаётся мышиным, без клавиатуры.
+    })
+    return () => { cancelled = true }
+  }, [visible])
 
   React.useEffect(() => {
     if (!visible) {
@@ -412,7 +420,7 @@ export const Menu: React.FC<MenuProps> & { Item: React.FC<MenuItemProps> } = ({
             <Pressable style={styles.menuBackdrop} onPress={onDismiss} />
             {panelPosition ? (
               <View
-                ref={keyboardPanelRef as unknown as React.Ref<ViewInstance>}
+                ref={setPanelRef as unknown as React.Ref<ViewInstance>}
                 style={[
                   styles.menuPanel,
                   {
@@ -426,6 +434,15 @@ export const Menu: React.FC<MenuProps> & { Item: React.FC<MenuItemProps> } = ({
                 testID="web-menu-panel"
               >
                 {children}
+                {keyboardOn && MenuKeyboardView && panelNode ? (
+                  <MenuKeyboardView
+                    key={keyboardVersion}
+                    panel={panelNode}
+                    returnFocusRef={keyboardAnchorRef as unknown as React.RefObject<HTMLElement | null> | undefined}
+                    itemRole={itemRole}
+                    onDismiss={onDismiss}
+                  />
+                ) : null}
               </View>
             ) : null}
           </View>

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useMemo, useState, useCallback } from 'react';
 import { Dialog, Portal } from '@/ui/paper';
 import { type ViewInstance, Modal, Text, StyleSheet, Platform, ScrollView, View } from 'react-native';
 import type { LayoutChangeEvent, ViewStyle } from 'react-native';
@@ -280,6 +280,154 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 };
 
 export default React.memo(ConfirmDialog);
+
+type MenuKeyboardItemRole = 'menuitem' | 'radio'
+
+type MenuKeyboardProps = {
+  panel: HTMLElement
+  returnFocusRef?: React.RefObject<HTMLElement | null>
+  itemRole: MenuKeyboardItemRole
+  onDismiss: () => void
+}
+
+const MENU_OWN_ITEM_SELECTOR = {
+  menuitem: '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], a[href], [role="link"], button, [role="button"]',
+  radio: '[role="radio"]',
+} as const
+
+const menuItemIsPainted = (element: HTMLElement, panel: HTMLElement) => {
+  const view = element.ownerDocument.defaultView
+  for (let current: HTMLElement | null = element; current; current = current.parentElement) {
+    const styles = view?.getComputedStyle(current)
+    if (styles?.display === 'none' || styles?.visibility === 'hidden') return false
+    if (current === panel) break
+  }
+  return true
+}
+
+/** Пункты, по которым ходят стрелки. Чужой radiogroup (тема в меню аккаунта) не входит. */
+export const menuOwnItems = (panel: HTMLElement, itemRole: MenuKeyboardItemRole): HTMLElement[] => {
+  if (typeof panel.querySelectorAll !== 'function') return []
+  return Array.from(panel.querySelectorAll<HTMLElement>(MENU_OWN_ITEM_SELECTOR[itemRole])).filter((item) => {
+    if (itemRole !== 'radio' && (item.getAttribute('role') === 'radio' || item.closest('[role="radiogroup"]'))) {
+      return false
+    }
+    if (item.tabIndex < 0 || item.getAttribute('aria-disabled') === 'true') return false
+    if (item.closest('[hidden], [inert], [aria-hidden="true"]')) return false
+    return menuItemIsPainted(item, panel)
+  })
+}
+
+const preferredMenuItem = (items: HTMLElement[]) =>
+  items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0] ?? null
+
+const MENU_NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'Tab'])
+
+const menuOwnsFocus = (target: HTMLElement, active: Element | null) =>
+  active === target || (active instanceof Node && target.contains(active))
+
+/**
+ * Клавиатура общего меню. Живёт в этом модуле, а не в новом файле: ConfirmDialog
+ * уже грузится отдельным чанком из eager-хоста. Новый async-модуль с границы
+ * главной сдвигает числовые id Metro (#3523) и чужой чанк перескакивает
+ * округлённый brotli-порог. Фокус при открытии — на отмеченном пункте, иначе
+ * на первом своём. Стрелки не заходят в чужой radiogroup.
+ */
+export function MenuKeyboard({ panel, returnFocusRef, itemRole, onDismiss }: MenuKeyboardProps) {
+  const initialFocusRef = useRef<HTMLElement | null>(null)
+  const panelRef = useRef<HTMLElement | null>(panel)
+  const onDismissRef = useRef(onDismiss)
+  const userMovedRef = useRef(false)
+  panelRef.current = panel
+  onDismissRef.current = onDismiss
+
+  useLayoutEffect(() => {
+    if (!panel?.addEventListener) return
+    userMovedRef.current = false
+    initialFocusRef.current = preferredMenuItem(menuOwnItems(panel, itemRole))
+
+    const markIntent = (event: Event) => {
+      if (!panel.isConnected) return
+      if (event.type === 'keydown') {
+        if (MENU_NAV_KEYS.has((event as KeyboardEvent).key)) userMovedRef.current = true
+        return
+      }
+      if (panel.contains(event.target as Node)) userMovedRef.current = true
+    }
+    const doc = panel.ownerDocument
+    doc.addEventListener('keydown', markIntent, true)
+    doc.addEventListener('pointerdown', markIntent, true)
+    doc.addEventListener('mousedown', markIntent, true)
+    return () => {
+      doc.removeEventListener('keydown', markIntent, true)
+      doc.removeEventListener('pointerdown', markIntent, true)
+      doc.removeEventListener('mousedown', markIntent, true)
+    }
+  }, [itemRole, panel])
+
+  useFocusTrap(panelRef, {
+    enabled: true,
+    initialFocus: initialFocusRef,
+    returnFocus: returnFocusRef,
+  })
+
+  useLayoutEffect(() => {
+    if (!panel) return
+    let correcting = false
+    const assertOwnFocus = () => {
+      if (userMovedRef.current || correcting || !panel.isConnected) return
+      const target = preferredMenuItem(menuOwnItems(panel, itemRole))
+      initialFocusRef.current = target
+      if (!target) return
+      const active = panel.ownerDocument.activeElement
+      if (menuOwnsFocus(target, active)) return
+      correcting = true
+      target.focus()
+      correcting = false
+    }
+    assertOwnFocus()
+    const doc = panel.ownerDocument
+    doc.addEventListener('focusin', assertOwnFocus)
+    let inner = 0
+    const outer = window.requestAnimationFrame(() => {
+      assertOwnFocus()
+      inner = window.requestAnimationFrame(assertOwnFocus)
+    })
+    return () => {
+      doc.removeEventListener('focusin', assertOwnFocus)
+      window.cancelAnimationFrame(outer)
+      window.cancelAnimationFrame(inner)
+    }
+  }, [itemRole, panel])
+
+  useLayoutEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (!panel.isConnected) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        onDismissRef.current()
+        return
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return
+      const items = menuOwnItems(panel, itemRole)
+      if (items.length === 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      const active = panel.ownerDocument.activeElement
+      const current = items.findIndex((item) => menuOwnsFocus(item, active))
+      if (event.key === 'Home') items[0].focus()
+      else if (event.key === 'End') items[items.length - 1].focus()
+      else if (event.key === 'ArrowDown') items[(current + 1) % items.length].focus()
+      else items[(current <= 0 ? items.length : current) - 1].focus()
+    }
+    const doc = panel.ownerDocument
+    doc.addEventListener('keydown', handleKey, true)
+    return () => doc.removeEventListener('keydown', handleKey, true)
+  }, [itemRole, panel])
+
+  return null
+}
 
 const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.create({
     webPortalRoot: {

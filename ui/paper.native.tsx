@@ -20,14 +20,21 @@ export * from 'react-native-paper'
 
 type DialogMenuProps = React.ComponentProps<typeof PaperMenu> & {
   accessibilityLabel?: string
+  /** Web-only. Принят здесь, чтобы общий вызов не протекал в react-native-paper. */
+  itemRole?: 'menuitem' | 'radio'
+  keyboardAnchorRef?: React.RefObject<unknown>
 }
 
 type DialogMenuComponent = React.FC<DialogMenuProps> & {
   Item: typeof PaperMenu.Item
 }
 
-export const DialogMenu: DialogMenuComponent = ({ accessibilityLabel: _accessibilityLabel, ...props }) =>
-  React.createElement(PaperMenu, props)
+export const DialogMenu: DialogMenuComponent = ({
+  accessibilityLabel: _accessibilityLabel,
+  itemRole: _itemRole,
+  keyboardAnchorRef: _keyboardAnchorRef,
+  ...props
+}) => React.createElement(PaperMenu, props)
 
 // Keep the subcomponent lookup lazy. Several focused Jest suites replace
 // react-native-paper with a partial mock that intentionally omits Menu; an

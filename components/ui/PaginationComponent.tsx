@@ -326,6 +326,8 @@ function PaginationComponent({
                                   if (option !== itemsPerPage) onItemsPerPageChange(option);
                               }}
                               title={`${option}`}
+                              accessibilityState={{ checked: option === itemsPerPage }}
+                              {...(Platform.OS === 'web' ? { role: 'menuitemradio' as const } : null)}
                             />
                           ))}
                       </Menu>
@@ -405,6 +407,8 @@ function PaginationComponent({
                                   if (option !== itemsPerPage) onItemsPerPageChange(option);
                               }}
                               title={i18nT('shared:components.ui.PaginationComponent.value1_na_str_7c487abf', { value1: option })}
+                              accessibilityState={{ checked: option === itemsPerPage }}
+                              {...(Platform.OS === 'web' ? { role: 'menuitemradio' as const } : null)}
                             />
                           ))}
                       </Menu>
@@ -484,6 +488,8 @@ function PaginationComponent({
                               if (option !== itemsPerPage) onItemsPerPageChange(option);
                           }}
                           title={i18nT('shared:components.ui.PaginationComponent.value1_na_stranitse_b10db32c', { value1: option })}
+                          accessibilityState={{ checked: option === itemsPerPage }}
+                          {...(Platform.OS === 'web' ? { role: 'menuitemradio' as const } : null)}
                         />
                       ))}
                   </Menu>

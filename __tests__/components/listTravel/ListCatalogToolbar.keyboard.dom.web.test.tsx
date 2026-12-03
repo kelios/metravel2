@@ -20,6 +20,7 @@ beforeAll(() => {
   ReactActual = require('react')
   ;({ createRoot } = require('react-dom/client'))
   ListCatalogToolbar = require('@/components/listTravel/ListCatalogToolbar').default
+  return import('@/components/ui/ConfirmDialog')
 })
 
 it('opens the sort from the keyboard, walks options, closes on Escape and marks the selected one (#3590)', async () => {
@@ -63,9 +64,12 @@ it('opens the sort from the keyboard, walks options, closes on Escape and marks 
     const option = (id: string) => document.querySelector<HTMLElement>(`[data-testid="sort-option-${id}"]`)!
     expect(option('old').getAttribute('aria-checked')).toBe('true')
     expect(option('new').getAttribute('aria-checked')).toBe('false')
+    expect(active()).toBe(option('old'))
 
     await key(active(), 'ArrowDown')
-    expect(active()).toBe(option('old'))
+    expect(active()).toBe(option('popular_desc'))
+    await key(active(), 'Home')
+    expect(active()).toBe(option('new'))
     await key(active(), 'End')
     expect(active()).toBe(option('popular_desc'))
 
@@ -75,6 +79,9 @@ it('opens the sort from the keyboard, walks options, closes on Escape and marks 
     expect(onSortChange).not.toHaveBeenCalled()
 
     await open(trigger)
+    expect(active()).toBe(option('old'))
+    await key(active(), 'ArrowUp')
+    expect(active()).toBe(option('new'))
     await key(active(), 'ArrowUp')
     expect(active()).toBe(option('popular_desc'))
     await act(async () => { active().click(); await jest.advanceTimersByTimeAsync(34) })

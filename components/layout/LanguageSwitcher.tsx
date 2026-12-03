@@ -33,6 +33,7 @@ export default function LanguageSwitcher({ compact = false }: LanguageSwitcherPr
     <DialogMenu
       visible={visible}
       onDismiss={() => setVisible(false)}
+      {...(Platform.OS === 'web' ? { itemRole: 'radio' as const } : {})}
       accessibilityLabel={i18nT('common:language.settingTitle')}
       contentStyle={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}
       anchor={

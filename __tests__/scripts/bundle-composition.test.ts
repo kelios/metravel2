@@ -775,6 +775,18 @@ describe('состав eager-бандла (#1148)', () => {
     )
   })
 
+  it('клавиатура меню грузится при открытии и не входит в eager _layout (#3600)', () => {
+    const paper = join(ROOT, 'ui/paper.web.tsx')
+    const keyboard = join(ROOT, 'components/ui/ConfirmDialog.tsx')
+    const layout = join(ROOT, 'app/_layout.tsx')
+    // Тот же модуль, что уже отрезан от eager хостом диалога. Новый файл с этой
+    // границы сдвинул бы id Metro и чужой чанк (#3523, #3600).
+    expect(syncPathTo(layout, keyboard)).toBeNull()
+    expect(syncPathTo(paper, keyboard)).toBeNull()
+    expect(dynamicImportSpecifiers(readFileSync(paper, 'utf8'))).toContain('@/components/ui/ConfirmDialog')
+    expect(readFileSync(keyboard, 'utf8')).toContain('export function MenuKeyboard')
+  })
+
   it('глобальный confirm host монтируется eager один раз, а UI диалога остаётся async (#1556)', () => {
     const hostSpecifier = '@/components/ui/ConfirmDialogHost'
     const dialogSpecifier = '@/components/ui/ConfirmDialog'
