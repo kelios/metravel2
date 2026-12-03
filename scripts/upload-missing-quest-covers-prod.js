@@ -151,6 +151,10 @@ const QUEST_COVERS = [
   { quest_id: 'nara-deer-messengers', assetsDir: 'naraDeerMessengers', cover: 'cover.png' },
   { quest_id: 'san-francisco-russian-hill', assetsDir: 'sanFranciscoRussianHill', cover: 'cover.png' },
   { quest_id: 'ohrid-samuil-kaneo', assetsDir: 'ohridSamuilKaneo', cover: 'cover.png' },
+  { quest_id: 'uppsala-linnaeus-runes', assetsDir: 'uppsalaLinnaeusRunes', cover: 'cover.png' },
+  { quest_id: 'mstislavl-two-hills', assetsDir: 'mstislavlTwoHills', cover: 'cover.png' },
+  { quest_id: 'alesund-art-nouveau-fire', assetsDir: 'alesundArtNouveauFire', cover: 'cover.png' },
+  { quest_id: 'slutsk-belts-anastasia', assetsDir: 'slutskBeltsAnastasia', cover: 'cover.png' },
 ];
 
 function getMime(filePath) {

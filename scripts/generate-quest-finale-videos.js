@@ -355,6 +355,11 @@ const QUESTS = [
     { questId: 'nara-deer-messengers', dir: 'naraDeerMessengers', finaleId: 368 },
     { questId: 'san-francisco-russian-hill', dir: 'sanFranciscoRussianHill', finaleId: 369 },
     { questId: 'ohrid-samuil-kaneo', dir: 'ohridSamuilKaneo', finaleId: 370 },
+    // Пакет D10 — finaleId сверен по уникальному тексту финала 2026-12-03 (#3565)
+    { questId: 'uppsala-linnaeus-runes', dir: 'uppsalaLinnaeusRunes', finaleId: 371 },
+    { questId: 'mstislavl-two-hills', dir: 'mstislavlTwoHills', finaleId: 372 },
+    { questId: 'alesund-art-nouveau-fire', dir: 'alesundArtNouveauFire', finaleId: 373 },
+    { questId: 'slutsk-belts-anastasia', dir: 'slutskBeltsAnastasia', finaleId: 374 },
     // Легенды, рождественская волна и Выборг (237–284, 289–290) — finaleId сверен по тексту финала 2026-11-08 (#3184)
     { questId: 'vitebsk-dark-chronicle', dir: 'vitebskDarkChronicle', finaleId: 237 },
     { questId: 'grodno-royal-shadows', dir: 'grodnoRoyalShadows', finaleId: 238 },
