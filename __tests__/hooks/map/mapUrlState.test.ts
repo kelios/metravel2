@@ -140,6 +140,80 @@ describe('map URL state', () => {
       await rerender({ focused: true })
       expect(result.current.filterValues.radius).toBe('60')
     })
+
+    it('applies the Home radius when Expo focuses the map before writing browser history', async () => {
+      mockRouterParams = { radius: '100' }
+      window.history.replaceState(null, '', '/map?radius=100')
+      const { result, rerender } = await renderHook(({ focused }: { focused: boolean }) => {
+        const { initialCategories, initialRadius, initialSearchQuery } = useMapUrlAnchors()
+        const map = useMapFilters({ initialCategories, initialRadius, initialSearchQuery, syncIncomingUrl: focused })
+        useMapUrlStateSync({ ...map.filterValues, dictionary: map.filters.categoryTravelAddress, enabled: focused })
+        return map
+      }, { initialProps: { focused: true } })
+      expect(result.current.filterValues.radius).toBe('100')
+
+      window.history.pushState({ id: 'home' }, '', '/')
+      await rerender({ focused: false })
+      mockRouterParams = { radius: '60' }
+      await rerender({ focused: true })
+      // Expo commits the route first. Its queued history adapter still sees Home.
+      expect(window.location.pathname).toBe('/')
+      expect(result.current.filterValues.radius).toBe('60')
+
+      window.history.pushState({ id: 'map-from-home' }, '', '/map?radius=60')
+      await act(async () => { jest.advanceTimersByTime(300) })
+      expect(window.location.search).toBe('?radius=60')
+      expect(result.current.filterValues.radius).toBe('60')
+    })
+
+    it('restores conditions from a browser history entry last edited by the map writer', async () => {
+      mockRouterParams = { radius: '60' }
+      window.history.replaceState(null, '', '/map?radius=60')
+      const { result, rerender } = await renderHook(({ focused }: { focused: boolean }) => {
+        const { initialCategories, initialRadius, initialSearchQuery } = useMapUrlAnchors()
+        return useMapFilters({ initialCategories, initialRadius, initialSearchQuery, syncIncomingUrl: focused })
+      }, { initialProps: { focused: true } })
+      expect(result.current.filterValues.radius).toBe('60')
+      window.history.pushState({ id: 'home' }, '', '/')
+      await rerender({ focused: false })
+
+      // Expo still holds its original 60, while replaceState had saved 100.
+      await act(() => {
+        window.history.replaceState({ id: 'restored-map' }, '', '/map?radius=100&search=Замок')
+        window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+      })
+      await rerender({ focused: true })
+      expect(result.current.filterValues).toMatchObject({ radius: '100', searchQuery: 'Замок' })
+    })
+
+    it('keeps restored conditions when popstate precedes the router update on an open map', async () => {
+      mockRouterParams = { radius: '100' }
+      window.history.replaceState(null, '', '/map?radius=100')
+      const { result, rerender } = await renderHook(() => {
+        const { initialCategories, initialRadius, initialSearchQuery } = useMapUrlAnchors()
+        return useMapFilters({ initialCategories, initialRadius, initialSearchQuery, syncIncomingUrl: true })
+      })
+
+      const restored = { radius: '25', search: 'Озеро', categories: '7', place_request_id: 'invalid' }
+      await act(() => {
+        window.history.replaceState({ id: 'previous-map' }, '', `/map?${new URLSearchParams(restored)}`)
+        window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+      })
+      expect(mockRouterParams.radius).toBe('100')
+      expect(result.current.filterValues).toMatchObject({
+        radius: '25', searchQuery: 'Озеро', categoryTravelAddress: ['Озеро'],
+      })
+
+      // Expo parses the restored browser path when it differs from its stored entry.
+      mockRouterParams = restored
+      await rerender(undefined)
+      expect(result.current.filterValues).toMatchObject({ radius: '25', searchQuery: 'Озеро' })
+
+      // An app navigation starts from router params before the browser URL changes.
+      mockRouterParams = { radius: '60' }
+      await rerender(undefined)
+      expect(result.current.filterValues).toMatchObject({ radius: '60', searchQuery: '', categoryTravelAddress: [] })
+    })
   })
 })
 

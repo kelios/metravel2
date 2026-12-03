@@ -1,0 +1,25 @@
+import { test, expect } from './fixtures'
+import { preacceptCookies } from './helpers/navigation'
+
+test.use({
+  locale: 'ru-RU',
+  permissions: [],
+  storageState: { cookies: [], origins: [] },
+  viewport: { width: 1440, height: 900 },
+})
+
+test('a home shortcut overrides the radius of a retained map tab', async ({ page }) => {
+  await preacceptCookies(page)
+  await page.goto('/map?radius=100', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('100 км от центра карты', { exact: true }).first()).toBeVisible()
+
+  await page.locator('a[href="/"]').filter({ has: page.locator('[data-header-logo-wordmark]') }).click()
+  await expect(page).toHaveURL((url) => url.pathname === '/')
+  await page.locator('[data-home-book-note-text="true"]')
+    .filter({ hasText: /^Карта до 60 км$/ })
+    .click()
+
+  await expect(page).toHaveURL((url) => url.pathname === '/map' && url.searchParams.get('radius') === '60')
+  await expect(page.getByText('60 км от центра карты', { exact: true }).first()).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('radius')).toBe('60')
+})

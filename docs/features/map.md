@@ -731,7 +731,10 @@ type MapPlaceSource = {
 `categories` (ID словаря, иначе имя) — `hooks/map/useMapUrlStateSync.ts`, запись
 через `history.replaceState` с паузой 300 мс; `from`/`from_lat`/`from_lng` —
 `useDepartureOriginUrlSync`. При входе их читает `useMapUrlAnchors`
-(`readMapUrlState`); прочие параметры писатель не трогает, неизвестные
+(`readMapUrlState`). При переходе внутри приложения карта применяет параметры
+Expo Router до того, как он обновит адрес. При «Назад» и «Вперёд» она читает
+выбранную запись истории, включая локальные изменения через `replaceState`.
+Прочие параметры писатель не трогает, неизвестные
 игнорируются. Формат фиксирует `__tests__/hooks/map/mapUrlState.test.ts`. Ссылка «Квесты на карте» —
 `LinkPressable` на существующую `/quests/map` без параметров города.
 

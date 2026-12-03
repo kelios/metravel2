@@ -11,7 +11,9 @@ import { fetchFiltersMap, type MapFiltersResponse } from '@/api/map';
 import { DEFAULT_RADIUS_KM, RADIUS_OPTIONS } from '@/constants/mapConfig';
 import { translate as i18nT } from '@/i18n'
 import { resolveMapCategorySelection, type MapCategoryDictionaryState } from '@/utils/mapCategorySelection'
-import { isMapUrlSyncPath, readMapUrlState } from './useMapUrlStateSync';
+import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent';
+import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig';
+import { isMapUrlSyncPath, readMapUrlState, type MapUrlState } from './useMapUrlStateSync';
 
 
 export interface FiltersData {
@@ -121,6 +123,7 @@ export function useMapFilters({
   const webStorage = useMemo(() => getWebStorage(), []);
   const incomingRouterKey = JSON.stringify([initialRadius, initialSearchQuery, initialCategories]);
   const appliedRouterKey = useRef<string | null>(null);
+  const [restoredUrlState, setRestoredUrlState] = useState<MapUrlState | null>(null);
 
   const [filters, setFilters] = useState<FiltersData>({
     categories: [],
@@ -158,18 +161,36 @@ export function useMapFilters({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onPopState = () => {
+      const { pathname, search } = window.location;
+      const params = new URLSearchParams(search);
+      const placeRequestId = isPlaceRequestsPilotEnabled() ? normalizePlaceRequestId(params.get('place_request_id')) : null;
+      setRestoredUrlState(isMapUrlSyncPath(pathname) && !placeRequestId
+        ? readMapUrlState(params)
+        : null);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
     if (!syncIncomingUrl || Platform.OS !== 'web' || typeof window === 'undefined') {
       appliedRouterKey.current = null;
       return;
     }
-    if (appliedRouterKey.current === incomingRouterKey) return;
+    if (!restoredUrlState && appliedRouterKey.current === incomingRouterKey) return;
     appliedRouterKey.current = incomingRouterKey;
 
-    // The browser also contains changes written via replaceState, which Expo
-    // does not reflect in its params when returning to the same tab.
-    const url = new URL(window.location.href);
-    if (!isMapUrlSyncPath(url.pathname)) return;
-    const { radius, search, categories } = readMapUrlState(url.searchParams);
+    // Expo commits app navigation before updating browser history. On Back or
+    // Forward, however, the selected browser entry contains any local edits
+    // written via replaceState without updating Expo's route params.
+    const { radius, search, categories } = restoredUrlState ?? {
+      radius: initialRadius,
+      search: initialSearchQuery,
+      categories: initialCategories,
+    };
+    if (restoredUrlState) setRestoredUrlState(null);
     if (!radius && !search && !categories) return;
     const tokens = resolveMapCategorySelection(categories, filters.categoryTravelAddress).tokens;
     setFilterValues((previous) => {
@@ -180,7 +201,7 @@ export function useMapFilters({
       if (nextRadius === previous.radius && nextSearch === previous.searchQuery && sameTypes) return previous;
       return { ...previous, radius: nextRadius, searchQuery: nextSearch, categoryTravelAddress: tokens };
     });
-  }, [filters.categoryTravelAddress, incomingRouterKey, syncIncomingUrl]);
+  }, [filters.categoryTravelAddress, incomingRouterKey, initialCategories, initialRadius, initialSearchQuery, restoredUrlState, syncIncomingUrl]);
 
   // Загрузка фильтров с сервера
   useEffect(() => {
