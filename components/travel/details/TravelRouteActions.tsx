@@ -15,12 +15,14 @@ import Feather from '@expo/vector-icons/Feather'
 import CardActionPressable from '@/components/ui/CardActionPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
-import { translate as i18nT } from '@/i18n'
+import { translate as i18nT, translatePlural } from '@/i18n'
 import { globalFocusStyles } from '@/styles/globalFocus'
 import type { Travel } from '@/types/types'
 import { sendAnalyticsEvent } from '@/utils/analytics'
+import type { RouteWaypoint } from '@/utils/routeExport/types'
 import { showToast } from '@/utils/toast'
 import { getTravelRouteWaypoints, hasTravelRouteForNavigation } from '@/utils/travelNavigatorLinks'
+import { isFallbackTravelPointName } from '@/utils/travelPointsExport'
 import { webViewStyle } from '@/utils/webProps'
 
 import type { TravelNavigatorMenuAnchor } from './TravelNavigatorMenu'
@@ -32,8 +34,31 @@ const loadGpxModules = () =>
   Promise.all([import('@/utils/travelRouteGpx'), import('@/utils/routeExport/save')])
 
 const ICON_SIZE = 16
+
+/**
+ * «Маршрут по N точкам: от «первая» до «последняя»» — те же концы, что получает
+ * навигатор (`utils/routeExport/navigator`: origin — первая точка, destination —
+ * последняя). Имена точек — контент статьи, не переводятся.
+ */
+const buildTravelRouteSummary = (waypoints: readonly RouteWaypoint[]): string | null => {
+  if (!hasTravelRouteForNavigation(waypoints)) return null
+  const lastIndex = waypoints.length - 1
+  const start = waypoints[0]?.name?.trim()
+  const end = waypoints[lastIndex]?.name?.trim()
+  // Точку без названия экспорт подписывает «Point N» — в UI это не название места.
+  if (!start || !end || isFallbackTravelPointName(start) || isFallbackTravelPointName(end)) {
+    return null
+  }
+  return translatePlural('travel:components.travel.details.TravelRouteActions.routeSummary', waypoints.length, {
+    value1: start,
+    value2: end,
+  })
+}
 const DROPDOWN_WIDTH = 236
 const DROPDOWN_HEIGHT = 200
+// Строка цели маршрута в выпадающем меню: ≤4 строки по 18 + отступы 12 (#3578);
+// число строк — numberOfLines строки маршрута в TravelNavigatorMenu.
+const DROPDOWN_SUMMARY_HEIGHT = 84
 
 type Props = {
   travel: Pick<Travel, 'id' | 'slug' | 'name' | 'travelAddress' | 'userName'>
@@ -66,6 +91,17 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
 
   const navigatorLabel = i18nT('travel:components.travel.details.TravelRouteActions.openInNavigator')
   const gpxLabel = i18nT('travel:components.travel.details.TravelRouteActions.downloadGpx')
+  // Куда ведёт навигатор (от первой точки статьи к последней) и что внутри GPX
+  // (точки статьи, а не записанный трек) — видно до нажатия, а не после.
+  const routeSummary = useMemo(() => buildTravelRouteSummary(waypoints), [waypoints])
+  const gpxPointsLabel = translatePlural(
+    'travel:components.travel.details.TravelRouteActions.gpxPointsLabel',
+    waypoints.length,
+  )
+  const gpxPointsHint = translatePlural(
+    'travel:components.travel.details.TravelRouteActions.gpxPointsHint',
+    waypoints.length,
+  )
 
   const openMenu = useCallback(() => {
     setMenuMounted(true)
@@ -73,12 +109,13 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
     if (!useDropdown) return
     const node = triggerRef.current
     if (!node || typeof node.measureInWindow !== 'function') return
+    const menuHeight = DROPDOWN_HEIGHT + (routeSummary ? DROPDOWN_SUMMARY_HEIGHT : 0)
     node.measureInWindow((x, y, width, height) => {
       if (width === 0 && height === 0) return
       const { width: winWidth, height: winHeight } = Dimensions.get('window')
       const below = y + height + DESIGN_TOKENS.spacing.xs
-      const top = below + DROPDOWN_HEIGHT > winHeight
-        ? Math.max(DESIGN_TOKENS.spacing.xs, y - DROPDOWN_HEIGHT - DESIGN_TOKENS.spacing.xs)
+      const top = below + menuHeight > winHeight
+        ? Math.max(DESIGN_TOKENS.spacing.xs, y - menuHeight - DESIGN_TOKENS.spacing.xs)
         : below
       const left = Math.max(
         DESIGN_TOKENS.spacing.md,
@@ -86,7 +123,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
       )
       setAnchor({ top, left })
     })
-  }, [useDropdown])
+  }, [routeSummary, useDropdown])
 
   const closeMenu = useCallback(() => setMenuVisible(false), [])
 
@@ -144,8 +181,9 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
       <View ref={triggerRef} collapsable={false}>
         <CardActionPressable
           accessibilityLabel={navigatorLabel}
+          accessibilityHint={routeSummary ?? undefined}
           accessibilityState={{ expanded: menuVisible }}
-          title={navigatorLabel}
+          title={routeSummary ?? navigatorLabel}
           onPress={openMenu}
           enableWebClickFallback
           testID="travel-navigator-trigger"
@@ -167,9 +205,9 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
 
       <CardActionPressable
         accessibilityLabel={gpxLabel}
-        accessibilityHint={i18nT('travel:components.travel.details.TravelRouteActions.gpxHint')}
+        accessibilityHint={gpxPointsHint}
         accessibilityState={{ disabled: gpxBusy, busy: gpxBusy }}
-        title={i18nT('travel:components.travel.details.TravelRouteActions.gpxHint')}
+        title={gpxPointsHint}
         disabled={gpxBusy}
         onPressIn={() => void warmGpxModules().catch(() => undefined)}
         onPress={() => void handleDownloadGpx()}
@@ -185,7 +223,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
           )}
           {compact ? null : (
             <Text style={styles.label} numberOfLines={1}>
-              {i18nT('travel:components.travel.details.TravelRouteActions.gpxLabel')}
+              {gpxPointsLabel}
             </Text>
           )}
         </View>
@@ -199,6 +237,8 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
             variant={useDropdown ? 'dropdown' : 'sheet'}
             anchor={anchor}
             waypoints={waypoints}
+            summary={routeSummary}
+            dropdownWidth={DROPDOWN_WIDTH}
             travelId={travel.id}
             returnFocusRef={triggerRef}
           />

@@ -120,6 +120,55 @@ describe('TravelRouteActions (#2902)', () => {
     expect(mockShowToast).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }))
   })
 
+  it('names where the navigator route goes in the mobile sheet and the trigger hint', async () => {
+    Platform.OS = 'android' as any
+    const route = {
+      ...travel,
+      travelAddress: [
+        { id: 1, address: 'Гора Задзерна (смотровая над озером)', coord: '50.72233,15.95876' },
+        { id: 2, address: 'Аллея любви', coord: '50.71904,15.95284' },
+        { id: 3, address: 'Плотина Букувка', coord: '50.72423,15.94816' },
+        { id: 4, address: 'Папротки', coord: '50.73195,15.9612' },
+      ],
+    }
+    await render(<TravelRouteActions travel={route} isMobile />)
+
+    const summary = 'Маршрут по 4 точкам: от «Гора Задзерна (смотровая над озером)» до «Папротки»'
+    expect(screen.getByTestId('travel-navigator-trigger').props.accessibilityHint).toBe(summary)
+    fireEvent.press(screen.getByTestId('travel-navigator-trigger'))
+    expect((await screen.findByTestId('travel-navigator-summary')).props.children).toBe(summary)
+  })
+
+  it('shows the route summary in the desktop dropdown and labels GPX as article points', async () => {
+    Platform.OS = 'web' as any
+    await render(<TravelRouteActions travel={travel} isMobile={false} />)
+
+    expect(screen.getByText('GPX · 2 точки')).toBeTruthy()
+    expect(screen.getByTestId('travel-gpx-download').props.accessibilityHint).toBe(
+      'Файл GPX: 2 точки статьи, без записанного трека',
+    )
+
+    fireEvent.press(screen.getByTestId('travel-navigator-trigger'))
+    expect((await screen.findByTestId('travel-navigator-summary')).props.children).toBe(
+      'Маршрут по 2 точкам: от «A» до «B»',
+    )
+  })
+
+  it('omits the route summary when an end point has no name of its own', async () => {
+    Platform.OS = 'android' as any
+    const unnamed = {
+      ...travel,
+      // Точка без координат перед безымянной: номер заглушки «Point 3» ≠ позиции в маршруте.
+      travelAddress: [travel.travelAddress[0], { id: 2, name: 'Skipped', coord: '' }, { id: 3, coord: '54.0,27.7' }],
+    }
+    await render(<TravelRouteActions travel={unnamed} isMobile />)
+
+    expect(screen.getByTestId('travel-navigator-trigger').props.accessibilityHint).toBeUndefined()
+    fireEvent.press(screen.getByTestId('travel-navigator-trigger'))
+    await screen.findByTestId('travel-navigator-google')
+    expect(screen.queryByTestId('travel-navigator-summary')).toBeNull()
+  })
+
   it('reports a failed save with an error toast', async () => {
     Platform.OS = 'ios' as any
     mockSaveRouteExportFile.mockResolvedValueOnce(false)

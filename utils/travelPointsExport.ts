@@ -46,6 +46,19 @@ const normalizeCategoryName = (raw: unknown) => {
   return normalizeText(raw);
 };
 
+/** Имя-заглушка точки без address/name/title — для файлов экспорта, не для UI. */
+const fallbackPointName = (index: number): string => `Point ${index + 1}`;
+
+const FALLBACK_POINT_NAME_RE = /^Point \d+$/;
+
+/**
+ * UI не показывает заглушку экспорта как название места (#3578). Проверка по
+ * шаблону, а не по индексу: номер в заглушке — позиция в исходном travelAddress
+ * до отбрасывания точек без координат.
+ */
+export const isFallbackTravelPointName = (name: string | undefined): boolean =>
+  !name || FALLBACK_POINT_NAME_RE.test(name);
+
 export const getExportableTravelPointWaypoints = (points: unknown): RouteWaypoint[] => {
   const input = Array.isArray(points) ? points : [];
 
@@ -58,7 +71,7 @@ export const getExportableTravelPointWaypoints = (points: unknown): RouteWaypoin
         normalizeText(point?.address) ||
         normalizeText(point?.name) ||
         normalizeText(point?.title) ||
-        `Point ${index + 1}`;
+        fallbackPointName(index);
       const descriptionParts = [
         normalizeCategoryName(point?.categoryName ?? point?.category),
         normalizeText(point?.description),

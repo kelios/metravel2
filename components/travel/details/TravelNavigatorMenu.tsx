@@ -33,6 +33,10 @@ type Props = {
   variant: 'sheet' | 'dropdown'
   anchor?: TravelNavigatorMenuAnchor | null
   waypoints: readonly RouteWaypoint[]
+  /** «Маршрут по N точкам: от … до …» — куда ведёт навигатор; null — строку не показываем. */
+  summary?: string | null
+  /** Ширина выпадающего меню — та же, по которой TravelRouteActions считает его позицию. */
+  dropdownWidth?: number
   travelId?: number | string
   returnFocusRef: React.RefObject<ViewInstance | null>
 }
@@ -69,6 +73,8 @@ function TravelNavigatorMenu({
   variant,
   anchor,
   waypoints,
+  summary,
+  dropdownWidth,
   travelId,
   returnFocusRef,
 }: Props) {
@@ -131,7 +137,15 @@ function TravelNavigatorMenu({
   )
 
   if (variant === 'sheet') {
-    return <ActionListSheet visible={visible} onClose={onClose} title={title} actions={sheetActions} />
+    return (
+      <ActionListSheet visible={visible} onClose={onClose} title={title} actions={sheetActions}>
+        {summary ? (
+          <Text style={styles.sheetSummary} testID="travel-navigator-summary">
+            {summary}
+          </Text>
+        ) : null}
+      </ActionListSheet>
+    )
   }
 
   return (
@@ -147,8 +161,17 @@ function TravelNavigatorMenu({
         role="menu"
         aria-label={title}
         testID="travel-navigator-dropdown"
-        style={[styles.menu, { top: anchor?.top ?? 120, left: anchor?.left ?? DESIGN_TOKENS.spacing.md }]}
+        style={[
+          styles.menu,
+          dropdownWidth ? { width: dropdownWidth } : null,
+          { top: anchor?.top ?? 120, left: anchor?.left ?? DESIGN_TOKENS.spacing.md },
+        ]}
       >
+        {summary ? (
+          <Text style={styles.menuSummary} numberOfLines={4} testID="travel-navigator-summary">
+            {summary}
+          </Text>
+        ) : null}
         {items.map((item, index) => (
           <Pressable
             key={item.provider}
@@ -204,6 +227,21 @@ const createStyles = (colors: ThemedColors) =>
       paddingVertical: DESIGN_TOKENS.spacing.xs,
       minHeight: DESIGN_TOKENS.touchTarget.minHeight,
       borderRadius: DESIGN_TOKENS.radii.sm,
+    },
+    // Строка цели маршрута: вторичный текст над списком провайдеров.
+    menuSummary: {
+      paddingHorizontal: DESIGN_TOKENS.spacing.md,
+      paddingTop: DESIGN_TOKENS.spacing.xs,
+      paddingBottom: DESIGN_TOKENS.spacing.sm,
+      fontSize: DESIGN_TOKENS.typography.sizes.xs,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    sheetSummary: {
+      paddingBottom: DESIGN_TOKENS.spacing.sm,
+      fontSize: DESIGN_TOKENS.typography.sizes.sm,
+      lineHeight: 20,
+      color: colors.textMuted,
     },
     itemPressed: {
       backgroundColor: colors.surfaceMuted,
