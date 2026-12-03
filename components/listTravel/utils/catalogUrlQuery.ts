@@ -1,0 +1,87 @@
+/**
+ * #3569: адрес каталога — зеркало его условий. Каталог читает фильтры из query
+ * (`buildListTravelInitialFilter`), а пишет их сюда через `history.replaceState`
+ * мимо роутера. Писатель обязан покрывать ровно те ключи, что читает читатель:
+ * иначе снятое на экране условие остаётся в ссылке и возвращается после
+ * перезагрузки (сброс с чипа главной «У воды»).
+ *
+ * Чужие параметры (`page`, utm и т.п.) не трогаются.
+ */
+
+type CatalogUrlArrayKey =
+  | 'categories'
+  | 'categoryTravelAddress'
+  | 'companions'
+  | 'complexity'
+  | 'month'
+  | 'over_nights_stay'
+
+/** Ключ фильтра → его каноническое имя в адресе и алиасы, которые читатель тоже принимает. */
+const ARRAY_KEYS: ReadonlyArray<{ key: CatalogUrlArrayKey; aliases: readonly string[] }> = [
+  { key: 'categories', aliases: [] },
+  { key: 'categoryTravelAddress', aliases: ['category_travel_address', 'category__travel__address'] },
+  { key: 'companions', aliases: [] },
+  { key: 'complexity', aliases: [] },
+  { key: 'month', aliases: [] },
+  { key: 'over_nights_stay', aliases: ['over__nights__stay'] },
+]
+
+/** Все ключи адреса, которые писатель ведёт (стирает или переписывает). */
+export const CATALOG_URL_WRITTEN_KEYS: readonly string[] = [
+  ...ARRAY_KEYS.flatMap(({ key, aliases }) => [key, ...aliases]),
+  'sort',
+  'search',
+]
+
+/** Публичные каталоги, чьи фильтры живут в адресе (чип категории в статье ведёт на `/travelsby`). */
+export const isCatalogUrlSyncPath = (pathname: string | null | undefined): boolean =>
+  pathname === '/search' || pathname === '/travelsby'
+
+export type CatalogUrlState = {
+  filter: Partial<Record<CatalogUrlArrayKey | 'sort', unknown>>
+  search: string
+}
+
+const serializeList = (value: unknown): string => {
+  if (!Array.isArray(value)) return ''
+  return value
+    .map((item) => (typeof item === 'number' ? String(item) : typeof item === 'string' ? item.trim() : ''))
+    .filter(Boolean)
+    .join(',')
+}
+
+const setOrDelete = (params: URLSearchParams, key: string, value: string): boolean => {
+  const current = params.get(key)
+  if (value) {
+    if (current === value && params.getAll(key).length === 1) return false
+    params.set(key, value)
+    return true
+  }
+  if (!params.has(key)) return false
+  params.delete(key)
+  return true
+}
+
+/**
+ * Переписывает query под текущие условия каталога. Возвращает `true`, если
+ * адрес изменился. Пустое условие удаляет ключ вместе с его алиасами.
+ */
+export function applyCatalogStateToSearchParams(params: URLSearchParams, state: CatalogUrlState): boolean {
+  let changed = false
+
+  for (const { key, aliases } of ARRAY_KEYS) {
+    for (const alias of aliases) {
+      if (params.has(alias)) {
+        params.delete(alias)
+        changed = true
+      }
+    }
+    changed = setOrDelete(params, key, serializeList(state.filter[key])) || changed
+  }
+
+  const sort = typeof state.filter.sort === 'string' ? state.filter.sort.trim() : ''
+  changed = setOrDelete(params, 'sort', sort) || changed
+  changed = setOrDelete(params, 'search', state.search.trim()) || changed
+
+  return changed
+}

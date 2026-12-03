@@ -59,6 +59,7 @@ import AiSearchPanel from '@/components/aiPicks/AiSearchPanel';
 import { isAiPicksEnabled } from '@/utils/aiPicksConfig';
 import { translate as i18nT } from '@/i18n';
 import { useDismissSearchCatalogPage } from './searchCatalogPageContext';
+import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
 
 const isSearchPathname = (value: string | null | undefined): boolean =>
   /(^|\/)search\/?$/.test(String(value ?? ''));
@@ -194,42 +195,19 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         distanceOrigin,
     });
 
+    // #3569: адрес — зеркало условий каталога: сброс и смена фильтров стирают
+    // и переписывают в query всё, что из него читает `useListTravelInitialFilter`.
     useEffect(() => {
       if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-      if (pathname !== '/search') return;
+      if (!isCatalogUrlSyncPath(pathname)) return;
 
       const url = new URL(window.location.href);
-      const sortValue = typeof filter.sort === 'string' ? filter.sort.trim() : '';
-      const searchValue = debSearch.trim();
-      const currentSort = (url.searchParams.get('sort') || '').trim();
-      const currentSearch = (url.searchParams.get('search') || '').trim();
-      let changed = false;
-
-      if (sortValue) {
-        if (currentSort !== sortValue) {
-          url.searchParams.set('sort', sortValue);
-          changed = true;
-        }
-      } else if (currentSort) {
-        url.searchParams.delete('sort');
-        changed = true;
-      }
-
-      if (searchValue) {
-        if (currentSearch !== searchValue) {
-          url.searchParams.set('search', searchValue);
-          changed = true;
-        }
-      } else if (currentSearch) {
-        url.searchParams.delete('search');
-        changed = true;
-      }
-
+      const changed = applyCatalogStateToSearchParams(url.searchParams, { filter, search: debSearch });
       if (!changed) return;
 
       const nextPath = `${url.pathname}${url.search}${url.hash}`;
       window.history.replaceState(window.history.state, '', nextPath);
-    }, [debSearch, filter.sort, pathname]);
+    }, [debSearch, filter, pathname]);
 
     const facetCounts = useListTravelFacets({
       enabled: shouldFetchFilterOptions,

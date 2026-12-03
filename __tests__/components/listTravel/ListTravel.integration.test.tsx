@@ -784,6 +784,10 @@ describe('ListTravel Integration Tests', () => {
       '',
       '/search?q=%20%20%D0%9C%D0%B8%D0%BD%D1%81%D0%BA%20%20&categories=2&utm_source=e2e#results',
     );
+    // #3569: адрес — зеркало фильтра, поэтому `categories=2` держит настоящий хук фильтров.
+    mockUseListTravelFilters.mockImplementation(
+      jest.requireActual('@/components/listTravel/hooks/useListTravelFilters').useListTravelFilters,
+    );
 
     await renderWithProviders(<ListTravel />);
 
@@ -803,6 +807,58 @@ describe('ListTravel Integration Tests', () => {
     expect(window.location.search).toContain('utm_source=e2e');
     expect(window.location.hash).toBe('#results');
     expect(window.history.state).toEqual({ source: 'integration-test' });
+  });
+
+  it('«Сбросить» после чипа главной стирает фильтр из адреса, оставляя чужие параметры (#3569)', async () => {
+    (global as any).__mockPathname = '/search';
+    (global as any).__mockLocalSearchParams = {
+      categoryTravelAddress: '84,110,113,193',
+      sort: 'distance',
+    };
+    window.history.replaceState(
+      null,
+      '',
+      '/search?categoryTravelAddress=84,110,113,193&sort=distance&utm_source=home#results',
+    );
+    let latestReset: () => void = () => {};
+    const realHook = jest.requireActual('@/components/listTravel/hooks/useListTravelFilters').useListTravelFilters;
+    mockUseListTravelFilters.mockImplementation((...args: any[]) => {
+      const result = realHook(...args);
+      latestReset = result.resetFilters;
+      return result;
+    });
+
+    await renderWithProviders(<ListTravel />);
+    expect(new URLSearchParams(window.location.search).get('categoryTravelAddress')).toBe('84,110,113,193');
+
+    await act(async () => latestReset());
+
+    await waitFor(() => {
+      expect(window.location.search).toBe('?utm_source=home');
+    });
+    expect(window.location.pathname).toBe('/search');
+    expect(window.location.hash).toBe('#results');
+  });
+
+  it('«Сбросить» на /travelsby после чипа категории в статье стирает фильтр из адреса (#3569)', async () => {
+    (global as any).__mockPathname = '/travelsby';
+    (global as any).__mockLocalSearchParams = { categoryTravelAddress: 'Озеро' };
+    window.history.replaceState(null, '', '/travelsby?categoryTravelAddress=%D0%9E%D0%B7%D0%B5%D1%80%D0%BE&utm_source=x');
+    let latestReset: () => void = () => {};
+    const realHook = jest.requireActual('@/components/listTravel/hooks/useListTravelFilters').useListTravelFilters;
+    mockUseListTravelFilters.mockImplementation((...args: any[]) => {
+      const result = realHook(...args);
+      latestReset = result.resetFilters;
+      return result;
+    });
+
+    await renderWithProviders(<ListTravel />);
+    await act(async () => latestReset());
+
+    await waitFor(() => {
+      expect(window.location.search).toBe('?utm_source=x');
+    });
+    expect(window.location.pathname).toBe('/travelsby');
   });
 
   it('prefers canonical search over q and removes only the alias', async () => {
