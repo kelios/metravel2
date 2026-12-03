@@ -11,6 +11,7 @@ metravel_publish.py — движок черновиков путешествий
   * upsert берёт `year`, `month` и `created_at` из `date:` черновика и не шлёт `month: []`;
   * пустые plus/minus/recommendation/youtube_link уходят `null`, сентинела нет;
   * правка существующей статьи эхом сохраняет publish/moderation и поля, которых нет в черновике;
+  * точки без распознанной категории останавливают запись до явного выбора категории;
   * descimg кладёт в тело только `travel-description-image` (перезаливка, alt = имя точки);
   * между заливками `POST /api/upload` выдерживается пауза ≥ max(длительность запроса, 10 с) (#2306) —
     на всю машину: параллельные движки ждут общий файловый lock.
@@ -113,7 +114,7 @@ PCAT = [  # (подстрока в нижнем регистре, id) — спе
  ("скансен",77),("музей под откр",77),("музей",76),
  ("ботанич",192),("парк развлеч",92),("аттракцион",92),("зоопарк",46),
  ("национальн парк",79),("природн парк",79),("заповедн",79),("парк",90),("сад",123),
- ("пещер",97),("водопад",20),
+ ("пещер",97),("водопад",20),("плотин",32),("дамб",32),("ручей",121),("ручь",121),("алле",231),
  ("озер",84),("плесо",84),("пруд",84),("водохран",21),("залив",18),("море",18),
  ("река",110),("канал",51),("набереж",110),("пляж",101),("болото",15),
  ("остров",86),("полуостров",183),("клиф",126),("скал",126),("долин",37),("ущель",37),
@@ -127,33 +128,61 @@ PCAT = [  # (подстрока в нижнем регистре, id) — спе
  ("старый город",156),("древний город",156),("город",184),("деревн",171),("село",171),("хутор",171),
  ("лес",67),("тропа",147),("эко",147),("вокзал",23),("станц",23),("аэропорт",8),("парковк",91),
 ]
+_CATEGORY_WORDS = {
+    32: re.compile(r"\b(?:плотин|дамб)(?:а|ы|е|у|ой|ою|ам|ами|ах)?\b"),
+    121: re.compile(r"\b(?:ручей|ручь(?:я|ю|ём|ем|е|и|ёв|ев|ям|ями|ях))\b"),
+    184: re.compile(r"\bгород\b"),
+    231: re.compile(r"\bалле(?:я|и|е|ю|ей|ею|й|ям|ями|ях)\b"),
+}
 _ADDR_CATS=None
 def _addr_cats():
-    """Полный справочник категорий точек {name_lower: id}, отсортированный по длине имени (длинные раньше)."""
+    """Полный справочник категорий точек: пары (name_lower, id), длинные имена раньше."""
     global _ADDR_CATS
     if _ADDR_CATS is None:
+        _ADDR_CATS = []
         try:
-            import urllib.parse
-            _,t=req("GET","/travels/facets/?where="+urllib.parse.quote(json.dumps({"publish":1,"moderation":1})))
-            items=json.loads(t).get("facets",{}).get("categoryTravelAddress",[])
-            pairs=[(str(x.get("name","")).strip().lower(), x.get("id")) for x in items if x.get("name") and x.get("id")]
-            _ADDR_CATS=sorted(pairs, key=lambda p:-len(p[0]))
-        except Exception:
-            _ADDR_CATS=[]
+            status, body = req("GET", "/getFiltersTravel/?lang=ru")
+            if status == 200:
+                items = json.loads(body).get("categoryTravelAddress", [])
+                if isinstance(items, list):
+                    pairs = [(item["name"].strip().lower(), item["id"]) for item in items
+                             if isinstance(item, dict) and isinstance(item.get("name"), str)
+                             and item["name"].strip() and type(item.get("id")) is int and item["id"] > 0]
+                    _ADDR_CATS = sorted(pairs, key=lambda pair: -len(pair[0]))
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            pass
     return _ADDR_CATS
 
 def point_categories(name):
-    s=(name or "").lower(); ids=[]
-    for sub,cid in PCAT:                      # приоритетные ключи
-        if sub in s and cid not in ids:
+    s = (name or "").lower()
+    blocked_ids = {cid for cid, pattern in _CATEGORY_WORDS.items() if not pattern.search(s)}
+    ids = []
+    for sub, cid in PCAT:                      # приоритетные ключи
+        if sub in s and cid not in ids and cid not in blocked_ids:
             ids.append(cid)
-            if len(ids)>=2: break
-    if len(ids)<2:                             # дополняем по полному справочнику
-        for nm,cid in _addr_cats():
-            if len(nm)>=4 and nm in s and cid not in ids:
-                ids.append(cid)
-                if len(ids)>=2: break
-    return ids or [184]   # 184=Город — крайний случай (точка всегда с категорией)
+            if len(ids) == 2:
+                return ids
+    for term, cid in _addr_cats():             # дополняем по полному справочнику
+        if len(term) >= 4 and term in s and cid not in ids and cid not in blocked_ids:
+            ids.append(cid)
+            if len(ids) == 2:
+                break
+    return ids
+
+def _draft_point_categories(name, cell):
+    if not cell:
+        return point_categories(name)
+    match = re.fullmatch(r"categories\s*:\s*\[\s*([0-9]+(?:\s*,\s*[0-9]+)*)\s*\]", cell)
+    if not match:
+        raise ValueError("ожидается `categories: [ID]` в третьей ячейке таблицы")
+    ids = list(dict.fromkeys(int(value) for value in match[1].split(",")))
+    known_ids = {cid for _, cid in _addr_cats()}
+    if not known_ids:
+        raise ValueError("справочник категорий точек недоступен. Повтори команду позже.")
+    unknown_ids = [cid for cid in ids if cid not in known_ids]
+    if unknown_ids:
+        raise ValueError(f"в справочнике категорий точек нет ID {unknown_ids}")
+    return ids
 
 # ---- убрать «технические» фразы (нельзя выдавать, что данные из фото/GPS) ----
 def strip_meta(html):
@@ -202,24 +231,32 @@ def parse_md(path):
     title = fm.get("title","").strip().strip('"')
     countries = [COUNTRY[c.strip()] for c in re.split(r"[,/]", fm.get("country","")) if c.strip() in COUNTRY]
     cats = []
-    cm = re.search(r"categories:\s*\[(.*?)\]", md)
+    cm = re.match(r"\[(.*?)\]", fm.get("categories", ""))
     if cm:
         for c in cm.group(1).split(","):
             c=c.strip().strip('"')
             if c in CAT: cats.append(CAT[c])
     body = md[m.end():] if m else md
+    map_section = re.search(r"^##[ \t]*Точки для карты\b[^\n]*(?:\n|$)", body, re.M)
+    point_rows = []
+    if map_section:
+        point_rows = body[map_section.end():].splitlines()
+        body = re.sub(r"(?:^|\n)---[ \t]*\s*$", "", body[:map_section.start()])
     cut = re.search(r"\n---\n##\s*Фото", body)
     if cut: body = body[:cut.start()]
     body = re.sub(r"^\s*#\s+.+?(\n|$)", "", body, count=1).strip()
     points = []
-    pm = re.search(r"##\s*Точки для карты.*?\n(.*)", md, re.S)
-    if pm:
-        for row in pm.group(1).splitlines():
-            cells=[c.strip() for c in row.split("|") if c.strip()]
-            if len(cells)>=2:
-                co=re.match(r"(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)", cells[1])
-                if co and not cells[0].lower().startswith(("место","---")):
-                    points.append((cells[0], float(co.group(1)), float(co.group(2))))
+    for row in point_rows:
+        if re.match(r"^#{1,2}[ \t]", row):
+            break
+        cells = [cell.strip() for cell in row.split("|") if cell.strip()]
+        if len(cells) >= 2:
+            coord = re.match(r"(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)", cells[1])
+            if coord and not cells[0].lower().startswith(("место", "---")):
+                category_cell = None
+                if len(cells) >= 3 and re.match(r"categories\s*:", cells[2]):
+                    category_cell = cells[2]
+                points.append((cells[0], float(coord.group(1)), float(coord.group(2)), category_cell))
     return title, body, countries, cats, points, parse_trip_date(fm.get("date"))
 
 def inline(s):
@@ -277,9 +314,9 @@ def _get_detail(tid):
 def _clean_text(v):
     return None if v in (None, "", SENTINEL) else v
 
-def _markers_from_detail(d, recategorize=False):
+def _markers_from_detail(d):
     """Точки из детали: coordsMeTravel (id, координаты, категории, фото) — как buildUpsertPayload в seo-edit.js.
-    Пустые категории дозаполняются по имени; recategorize=True пересчитывает все."""
+    Пустые категории дозаполняются по имени, заданные сохраняются."""
     cs=d.get("countries") or [160]; c=cs[0] if cs else 160; out=[]
     points=d.get("coordsMeTravel")
     if points is None:   # деталь без coordsMeTravel — координаты из travelAddress[].coord
@@ -292,15 +329,31 @@ def _markers_from_detail(d, recategorize=False):
         cats=p.get("categories") or []
         out.append({"id":p.get("id"),"lat":float(p["lat"]),"lng":float(p["lng"]),"address":p.get("address") or "",
                     "country":p.get("country") or c,"image":p.get("image"),
-                    "categories":point_categories(p.get("address")) if recategorize or not cats else cats})
+                    "categories":cats or point_categories(p.get("address"))})
     return out
 
-def _payload_from_detail(d, **over):
+def _require_point_categories(markers, category_errors):
+    invalid = []
+    for index, point in enumerate(markers):
+        categories = point["categories"]
+        if categories and isinstance(categories, list) and all(type(cid) is int and cid > 0 for cid in categories):
+            continue
+        label = f"{point['address'] or 'Точка без названия'} ({point['lat']}, {point['lng']})"
+        reason = category_errors.get(index, "не определена категория")
+        invalid.append(f"  - {label} — {reason}")
+    if invalid:
+        raise ValueError("Уточни категории следующих точек:\n" + "\n".join(invalid) +
+                         "\nУкажи `categories: [ID]` у каждой точки в черновике и запусти `upsert` "
+                         "(для существующего черновика — с `--id`).")
+
+def _payload_from_detail(d, *, category_errors=None, **over):
     """Эхо всех полей детали (publish/moderation/month/plus… не теряются); override — только переданное."""
+    markers = over.pop("coordsMeTravel") if "coordsMeTravel" in over else _markers_from_detail(d)
+    _require_point_categories(markers, category_errors or {})
     payload={"id":d.get("id"),"name":d.get("name"),"description":d.get("description") or "",
       "meta_description":d.get("meta_description"),"year":d.get("year"),
       "categories":d.get("categories") or [20],"countries":d.get("countries") or [160],
-      "coordsMeTravel":_markers_from_detail(d),"travelAddress":[],"gallery":[],
+      "coordsMeTravel":markers,"travelAddress":[],"gallery":[],
       "transports":d.get("transports") or [],"month":d.get("month") or [],"complexity":d.get("complexity") or [],
       "companions":d.get("companions") or [],"over_nights_stay":d.get("over_nights_stay") or [],
       "thumbs200ForCollectionArr":[],"travelImageThumbUrlArr":[],"travelImageAddress":[],
@@ -319,7 +372,16 @@ def upsert(path, existing_id=None, year=None, dry_run=False):
     title, body, countries, cats, points, trip = parse_md(path)
     html = strip_meta(md_to_html(body))
     c = countries[0] if countries else 160
-    markers=[{"id":None,"lat":la,"lng":ln,"address":nm,"country":c,"categories":point_categories(nm),"image":None} for (nm,la,ln) in points]
+    markers = []
+    category_errors = {}
+    for index, (name, lat, lng, cell) in enumerate(points):
+        try:
+            categories = _draft_point_categories(name, cell)
+        except ValueError as error:
+            categories = []
+            category_errors[index] = str(error)
+        markers.append({"id": None, "lat": lat, "lng": lng, "address": name, "country": c,
+                        "categories": categories, "image": None})
     detail=None
     if existing_id:
         detail=_get_detail(existing_id)
@@ -346,9 +408,10 @@ def upsert(path, existing_id=None, year=None, dry_run=False):
         return None
     if year: over["year"]=int(year)
     if detail:
-        payload=_payload_from_detail(detail, **over)
+        payload=_payload_from_detail(detail, category_errors=category_errors, **over)
     else:
-        payload=_payload_from_detail({"id":None,"publish":False,"moderation":False}, **over)
+        payload=_payload_from_detail({"id":None,"publish":False,"moderation":False},
+                                     category_errors=category_errors, **over)
     if dry_run:
         print(json.dumps({k:v for k,v in payload.items() if k!="description"}, ensure_ascii=False, indent=1))
         print(f"  dry-run: description {len(html)} симв., PUT не выполнен")
@@ -365,15 +428,11 @@ def recat(tid):
     """Дозаполнить категории точек без категории + почистить технические фразы. Остальные поля — эхом."""
     d=_get_detail(tid)
     if not d.get("name"): print(f"  {tid}: skip (нет данных)"); return
-    markers=_markers_from_detail(d)
     desc=strip_meta(d.get("description") or "")
-    st,txt=req("PUT","/travels/upsert/",_payload_from_detail(d, description=desc, coordsMeTravel=markers))
-    print(f"  [{st}] recat {tid}: точек {len(markers)} (с категориями), desc {len(desc)}")
+    payload = _payload_from_detail(d, description=desc)
+    st, _ = req("PUT", "/travels/upsert/", payload)
+    print(f"  [{st}] recat {tid}: точек {len(payload['coordsMeTravel'])} (с категориями), desc {len(desc)}")
     return st
-
-def _put_with_desc(d, new_desc):
-    """PUT статьи с новым описанием; остальное (точки, галерея, publish, month, plus…) — эхом детали."""
-    return req("PUT","/travels/upsert/",_payload_from_detail(d, description=new_desc))
 
 def _norm_url(u):
     if not u: return None
@@ -439,6 +498,9 @@ def desc_images(tid, n=6):
     if not heads:                    # 3) нет заголовков — после первых абзацев
         ends=[m.end() for m in re.finditer(r"</p>", desc)]
         for pos,(name,url) in zip(ends, pts[:n]): placement[pos]=(url, name)
+    if not placement and desc == (d.get("description") or ""):
+        print(f"  {tid}: нечего вставлять"); return
+    payload = _payload_from_detail(d)
     nd=desc; inserted=0
     for pos in sorted(placement, reverse=True):
         url,alt=placement[pos]
@@ -446,7 +508,8 @@ def desc_images(tid, n=6):
         fig=_desc_figure(url, tid, alt)
         if fig: nd=nd[:pos]+fig+nd[pos:]; inserted+=1
     if nd==(d.get("description") or ""): print(f"  {tid}: нечего вставлять"); return
-    st,_=_put_with_desc(d,nd)
+    payload["description"] = nd
+    st, _ = req("PUT", "/travels/upsert/", payload)
     print(f"  [{st}] desc_images {tid}: вставлено {inserted} фото (перезалиты в description), точек с фото {len(pts)}")
     return st
 
@@ -590,12 +653,14 @@ def main():
             if upsert(path, eid, year, dry_run="--dry-run" in a) is None: sys.exit(2)
         except ValueError as error:
             sys.exit(f"  ОТКАЗ: {error}")
-    elif cmd=="recat":
-        for x in a[1:]:
-            if x.isdigit(): recat(int(x))
-    elif cmd=="descimg":
-        for x in a[1:]:
-            if x.isdigit(): desc_images(int(x))
+    elif cmd in ("recat", "descimg"):
+        operation = recat if cmd == "recat" else desc_images
+        for travel_id in a[1:]:
+            if travel_id.isdigit():
+                try:
+                    operation(int(travel_id))
+                except ValueError as error:
+                    sys.exit(f"  ОТКАЗ {cmd} {travel_id}: {error}")
     elif cmd=="cover":
         print(*upload_image(a[2],"travelMainImage",int(a[1])))
     elif cmd=="photos":
