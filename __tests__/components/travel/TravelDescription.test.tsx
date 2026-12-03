@@ -90,6 +90,15 @@ describe('TravelDescription', () => {
     expect(requestIdleCallback).not.toHaveBeenCalled()
   })
 
+  it('renders a media-only body after the editorial answer is lifted out', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+    const { findByTestId } = await render(
+      <TravelDescription htmlContent={'<p><img src="/gallery/route.jpg" alt="Фото маршрута" /></p>'} noBox />
+    )
+
+    expect(await findByTestId('stable-content')).toBeTruthy()
+  })
+
   it('keeps noBox native content in the parent scroll chain', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
 

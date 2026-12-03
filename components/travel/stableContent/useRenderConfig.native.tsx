@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useMemo, useState } from 'react'
+import React, { Suspense, useCallback, useContext, useMemo, useState } from 'react'
 import { Platform, Pressable, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { isTag } from 'domhandler'
@@ -24,6 +24,7 @@ import { QUILL_ALIGNMENTS, QUILL_FONTS, QUILL_INDENT_LEVELS, QUILL_SIZE_SCALES }
 
 import { isInstagramEmbedUrl, isYouTubeEmbedUrl } from './htmlTransform'
 import { translate as i18nT } from '@/i18n'
+import { ArticleAnswerNativeTargetsContext } from '@/components/travel/details/useTravelArticleAnswer'
 
 
 type LazyInstagramProps = { url: string }
@@ -177,8 +178,20 @@ export function useStableContentRenderConfig({
   baseLineHeight,
   setLightboxImage,
 }: UseStableContentRenderConfigInput) {
+  const nativeTargets = useContext(ArticleAnswerNativeTargetsContext)
   const renderers = useMemo<NonNullable<RenderHTMLProps['renderers']>>(() => {
+    const renderHeading = (props: CustomRendererProps<RichContentNode>) => {
+      const DefaultRenderer = props.TDefaultRenderer
+      const target = nativeTargets?.get(props.tnode.attributes.id)
+      return target ? (
+        <View ref={target} collapsable={false}>
+          <DefaultRenderer {...props} />
+        </View>
+      ) : <DefaultRenderer {...props} />
+    }
+
     return {
+      ...(nativeTargets?.size ? { h2: renderHeading, h3: renderHeading } : {}),
       img: (props: CustomRendererProps<RichContentNode>) => {
         try {
           return <CustomImageRenderer {...props} contentWidth={contentWidth} onPressImage={setLightboxImage} />
@@ -226,7 +239,7 @@ export function useStableContentRenderConfig({
       },
       details: NativeDetailsRenderer,
     }
-  }, [contentWidth, setLightboxImage, styles.ytStub, styles.ytStubText])
+  }, [contentWidth, nativeTargets, setLightboxImage, styles.ytStub, styles.ytStubText])
 
   const baseStyle = useMemo<NonNullable<RenderHTMLProps['baseStyle']>>(
     () => ({

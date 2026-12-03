@@ -163,7 +163,7 @@ export default function TravelDetailsContainer() {
     travel,
   } = data
   const { contentHorizontalPadding, sideMenuPlatformStyles } = layout
-  const { activeSection, anchors, forceOpenKey, openSection, scrollRef, scrollTo, setActiveSection } =
+  const { activeSection, anchors, forceOpenKey, openSection, scrollRef, scrollTo, scrollToArticleChoice, setActiveSection } =
     travelNavigation
   const {
     deferAllowed,
@@ -477,6 +477,7 @@ export default function TravelDetailsContainer() {
           onFirstImageLoad={handleFirstImageLoad}
           sectionLinks={sectionLinks}
           onQuickJump={scrollToWithMenuClose}
+          onArticleChoice={scrollToArticleChoice}
           deferHeroExtras={!heroEnhancersReady}
           forceOpenKey={forceOpenKey}
           activeSection={activeSection}

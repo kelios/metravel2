@@ -3,7 +3,7 @@
  * Создает anchors и предоставляет функцию скролла к секциям
  */
 
-import { useMemo, useRef, useCallback } from 'react';
+import { useMemo, useRef, useCallback, useEffect } from 'react';
 import { type ViewInstance, type ScrollViewInstance, Platform } from 'react-native';
 import React from 'react';
 
@@ -50,7 +50,7 @@ const asScrollViewRefLike = (value: unknown): ScrollViewRefLike | null =>
 
 export interface UseScrollNavigationReturn {
   anchors: Record<string, React.RefObject<ViewInstance | null>>;
-  scrollTo: (key: string) => void;
+  scrollTo: (key: string, nativeTarget?: React.RefObject<ViewInstance | null>) => void;
   scrollRef: React.RefObject<ScrollViewInstance | null>;
 }
 
@@ -87,6 +87,15 @@ const WEB_LAZY_SECTION_RETRY_DELAYS_MS = [
 export function useScrollNavigation(): UseScrollNavigationReturn {
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const pendingRetriesRef = useRef<Record<string, Array<ReturnType<typeof setTimeout>>>>({});
+  const latestNativeRequest = useRef(0);
+
+  useEffect(() => {
+    const pending = pendingRetriesRef.current;
+    return () => {
+      latestNativeRequest.current += 1;
+      Object.values(pending).forEach((timers) => timers.forEach(clearTimeout));
+    };
+  }, []);
 
   // ✅ АРХИТЕКТУРА: Создаем anchors объект из списка ключей
   const anchors = useMemo(() => {
@@ -98,7 +107,7 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
   }, []);
 
   const scrollTo = useCallback(
-    (key: string) => {
+    (key: string, nativeTarget?: React.RefObject<ViewInstance | null>) => {
       const clearPending = (k: string) => {
         const timers = pendingRetriesRef.current[k];
         if (timers && timers.length) {
@@ -290,7 +299,7 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
       }
 
       const tryScrollNative = (k: string, onMeasured: () => boolean): boolean => {
-        const anchor = anchors[k];
+        const anchor = nativeTarget ?? anchors[k];
         const scrollTarget = scrollRef.current as
           | (ScrollViewInstance & { getNativeScrollRef?: () => unknown })
           | null;
@@ -340,15 +349,16 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
       // «Карте маршрута» не приводит к скроллу.
       const MAX_ATTEMPTS = 20;
       const INTERVAL_MS = 120;
+      const request = ++latestNativeRequest.current;
       let didMeasure = false;
       const markMeasured = () => {
-        if (didMeasure) return false;
+        if (didMeasure || request !== latestNativeRequest.current) return false;
         didMeasure = true;
         clearPending(key);
         return true;
       };
 
-      clearPending(key);
+      Object.keys(pendingRetriesRef.current).forEach(clearPending);
       pendingRetriesRef.current[key] = [];
       tryScrollNative(key, markMeasured);
       if (didMeasure) return;

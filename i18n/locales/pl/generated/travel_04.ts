@@ -1,4 +1,10 @@
 export const travelGenerated4 = {
+  "articleAnswer.walkSummary": "Spacer w skrócie",
+  "articleAnswer.walkTime": "Czas przejścia",
+  "articleAnswer.distance": "Długość",
+  "articleAnswer.start": "Początek trasy",
+  "articleAnswer.dog": "Z psem",
+  "articleAnswer.threeChoices": "Trzy warianty",
   "components.travel.details.TravelHeroFavoriteToggle.guestSaveHint": "Zaloguj się lub zarejestruj, aby zapisać trasę.",
   "components.travel.TravelWizardStepPublish.approved": "Zatwierdzono",
   "components.travel.TravelWizardStepPublish.save": "Zapisz",

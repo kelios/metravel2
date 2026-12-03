@@ -201,6 +201,33 @@ describe('useScrollNavigation', () => {
     expect(scrollTo).toHaveBeenCalledWith({ y: 804, animated: true });
   });
 
+  it('measures a requested article heading and discards a superseded measurement', async () => {
+    const { result } = await renderHook(() => useScrollNavigation())
+    const nativeScrollRef = { __nativeScrollRef: true }
+    const scrollTo = jest.fn()
+    Object.assign(result.current.scrollRef, {
+      current: { scrollTo, getNativeScrollRef: () => nativeScrollRef },
+    })
+    let finishFirstMeasure = (_x: number, _y: number) => {}
+    const firstHeading = { current: {
+      measureLayout: (_relativeTo: unknown, finish: typeof finishFirstMeasure) => {
+        finishFirstMeasure = finish
+      },
+    } }
+    const measureSecondHeading = jest.fn((_relativeTo, finish) => finish(0, 900))
+    const secondHeading = { current: { measureLayout: measureSecondHeading } }
+
+    await act(() => {
+      result.current.scrollTo('travel-answer-bay', firstHeading as never)
+      result.current.scrollTo('travel-answer-river', secondHeading as never)
+      finishFirstMeasure(0, 500)
+    })
+
+    expect(measureSecondHeading).toHaveBeenCalledWith(nativeScrollRef, expect.any(Function), expect.any(Function))
+    expect(scrollTo.mock.calls).toEqual([[{ y: 744, animated: true }]])
+    expect(result.current.anchors['travel-answer-river']).toBeUndefined()
+  })
+
   it('does nothing when anchor or scrollRef is missing', async () => {
     jest.useFakeTimers();
     const { result } = await renderHook(() => useScrollNavigation());

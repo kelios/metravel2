@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { DeviceEventEmitter, Platform } from 'react-native'
+import { DeviceEventEmitter, Platform, type ViewInstance } from 'react-native'
 import type { RefObject, TransitionStartFunction } from 'react'
 
 import { useActiveSection } from '@/hooks/useActiveSection'
@@ -16,6 +16,7 @@ export interface UseTravelDetailsNavigationArgs {
 export interface UseTravelDetailsNavigationReturn {
   anchors: AnchorsMap
   scrollTo: (key: string) => void
+  scrollToArticleChoice: (id: string, target: RefObject<ViewInstance | null>) => void
   openSection: (key: string) => void
   scrollRef: RefObject<unknown>
   activeSection: string
@@ -409,13 +410,19 @@ export function useTravelDetailsNavigation({
     return cancel
   }, [readScrollNode, resetWebScrollTop, scrollRef, setActiveSection, slug])
 
+  const scrollToArticleChoice = useCallback((id: string, target: RefObject<ViewInstance | null>) => {
+    setForceOpenKey(null)
+    scrollTo(id, target)
+  }, [scrollTo])
+
   return useMemo(() => ({
     anchors,
     scrollTo,
+    scrollToArticleChoice,
     openSection: handleSectionOpen,
     scrollRef,
     activeSection,
     setActiveSection,
     forceOpenKey,
-  }), [anchors, scrollTo, handleSectionOpen, scrollRef, activeSection, setActiveSection, forceOpenKey])
+  }), [anchors, scrollTo, scrollToArticleChoice, handleSectionOpen, scrollRef, activeSection, setActiveSection, forceOpenKey])
 }

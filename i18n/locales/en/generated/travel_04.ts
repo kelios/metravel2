@@ -1,4 +1,10 @@
 export const travelGenerated4 = {
+  "articleAnswer.walkSummary": "Walk at a glance",
+  "articleAnswer.walkTime": "Walking time",
+  "articleAnswer.distance": "Distance",
+  "articleAnswer.start": "Starting point",
+  "articleAnswer.dog": "With a dog",
+  "articleAnswer.threeChoices": "Three options",
   "components.travel.details.TravelHeroFavoriteToggle.guestSaveHint": "Sign in or create an account to save this route.",
   "components.travel.TravelWizardStepPublish.approved": "Approved",
   "components.travel.TravelWizardStepPublish.save": "Save",

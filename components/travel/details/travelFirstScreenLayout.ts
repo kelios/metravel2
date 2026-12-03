@@ -2,6 +2,8 @@ import { METRICS } from '@/constants/layout'
 import { resolveTravelAuthorName } from '@/components/listTravel/travelListItemHelpers'
 import type { Travel } from '@/types/types'
 import { formatDays } from '@/utils/pluralize'
+import { DEFAULT_STICKY_HEADER_HEIGHT } from '@/utils/sectionScrollOffset'
+import { ANSWER_ANCHOR_PREFIX } from './travelArticleAnswerMarkup'
 
 /**
  * #2904: первый экран статьи на mobile web (< 768 px) — h1 и строка меты над
@@ -70,6 +72,8 @@ const SCREEN = `[${TRAVEL_FIRST_SCREEN_ATTR}`
 
 export const TRAVEL_FIRST_SCREEN_STYLES = `
 ${SCREEN}="meta"]{display:none}
+${SCREEN}="answer"]{flex:0 0 100%;min-width:0;overflow-wrap:anywhere}
+[data-testid="travel-details-description"] :is(h2,h3)[id^="${ANSWER_ANCHOR_PREFIX}"]{scroll-margin-top:${DEFAULT_STICKY_HEADER_HEIGHT}px}
 ${SCREEN}="favorite"]{min-height:${F.favoriteReservePx}px;margin-bottom:12px}
 @media(max-width:${F.mobileMaxWidth}){
 [data-testid="travel-details-stale-content-banner"]{order:-2}
@@ -83,6 +87,7 @@ ${CAPTION}="text"]{font:400 15px/21px ${MOBILE_SANS_FONT}!important;font-style:n
 }
 @media(min-width:${F.desktopMinWidth}){
 ${SCREEN}="heading"]{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:12px 0 4px}
+${SCREEN}="heading"][data-travel-has-answer="true"]{flex-wrap:wrap}
 ${SCREEN}="title"]{flex:1 1 0;min-width:0;margin:0!important}
 ${SCREEN}="favorite"]{flex:0 0 auto;display:flex;justify-content:flex-end;min-width:${F.favoriteReserveWidthPx}px;margin:0}
 }

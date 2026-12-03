@@ -161,6 +161,29 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
     },
   )
 
+  it('renders the editorial choice list under the article heading as local fragment links', () => {
+    const description = '<div class="travel-article-answer"><ul>' +
+      '<li><a href="#travel-answer-bay">Бухта</a></li>' +
+      '<li><a href="#travel-answer-river">Река</a></li>' +
+      '<li><a href="#travel-answer-hill">Холм</a></li>' +
+      '</ul><p class="travel-article-answer-note">Расстояния по дороге.</p></div>' +
+      '<h3 id="travel-answer-bay">Бухта</h3><h2 id="travel-answer-river">Река</h2>' +
+      '<h2 id="travel-answer-hill">Холм</h2>'
+    const { container } = renderShell({
+      isMobile: true,
+      screenWidth: 390,
+      loaderTravel: true,
+      travel: { id: 1, name: 'Три маршрута', rich_text: { description: { safe_html: description } } },
+    })
+    const answer = container.querySelector('[data-travel-first-screen="heading"] [data-testid="travel-article-answer"]')
+    expect(container.querySelectorAll('h1')).toHaveLength(1)
+    expect(answer?.querySelector('h2')?.textContent).toBe('Три варианта')
+    expect(answer?.textContent).toContain('Расстояния по дороге.')
+    expect(Array.from(answer?.querySelectorAll('a') ?? [], (link) => link.getAttribute('href'))).toEqual([
+      '#travel-answer-bay', '#travel-answer-river', '#travel-answer-hill',
+    ])
+  })
+
   // Mobile opens with h1 → meta → favorite → gallery. The mobile CSS lifts the
   // heading row before the gallery while preserving the desktop DOM order.
   describe('mobile first screen (#2904)', () => {

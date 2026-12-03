@@ -1,4 +1,4 @@
-import React, { Suspense, memo, useCallback, useMemo } from 'react'
+import React, { Suspense, memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Platform, Pressable, Text, View } from 'react-native'
 
 import type { Travel } from '@/types/types'
@@ -30,6 +30,7 @@ import { translate as i18nT } from '@/i18n'
 import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles'
 import { buildTravelPath } from '@/utils/routePaths'
 import { getPublishedTravelAnalyticsId } from '@/utils/travelDetailAnalytics'
+import { ArticleAnswerNativeTargetsContext, useTravelArticleAnswerBody } from '../useTravelArticleAnswer'
 
 
 // #1499: выбор web/native переехал в платформенную пару
@@ -74,7 +75,13 @@ export const TravelDetailsContentSection: React.FC<{
   const publish = (travel as any).publish
   const moderation = (travel as any).moderation
   // #709: canonical rich_text.*.safe_html с бэка, legacy-поля — fallback для старого payload
-  const descriptionContent = resolveServerRichTextHtml(travel.rich_text?.description, travel.description || '')
+  const answerBody = useTravelArticleAnswerBody()
+  const descriptionContent = answerBody ?? resolveServerRichTextHtml(travel.rich_text?.description, travel.description || '')
+  const openRevision = answerBody?.openRevision ?? 0
+  const [descriptionOpen, setDescriptionOpen] = useState(true)
+  useEffect(() => {
+    if (openRevision) setDescriptionOpen(true)
+  }, [openRevision])
   const hasArticleText = useMemo(() => Boolean(htmlToPlainText(descriptionContent.html)), [descriptionContent.html])
   const recommendationContent = resolveServerRichTextHtml(travel.rich_text?.recommendation, travel.recommendation)
   const plusContent = resolveServerRichTextHtml(travel.rich_text?.plus, travel.plus)
@@ -135,7 +142,8 @@ export const TravelDetailsContentSection: React.FC<{
               h1 or the hero cover right below the first screen. */}
           <CollapsibleSection
             title={i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.contentsHeading')}
-            initiallyOpen
+            open={descriptionOpen}
+            onToggle={setDescriptionOpen}
             forceOpen={forceOpenKey === 'description'}
             iconName="menu-book"
             highlight="info"
@@ -155,14 +163,17 @@ export const TravelDetailsContentSection: React.FC<{
               <TravelAdventTeaserLine />
               {Platform.OS === 'web' && <h2 style={WEB_SR_ONLY_HEADING_STYLE as any}>{i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.soderzhanie_marshruta_4fdeae71')}</h2>}
 
-              <TravelDescription
-                title={travel.name}
-                htmlContent={descriptionContent.html}
-                serverSanitized={descriptionContent.serverSanitized}
-                articleBodyMedia={articleBodyMedia}
-                analyticsTravelId={getPublishedTravelAnalyticsId(travel)}
-                noBox
-              />
+              <ArticleAnswerNativeTargetsContext.Provider value={answerBody?.nativeTargets ?? null}>
+                <TravelDescription
+                  title={travel.name}
+                  htmlContent={descriptionContent.html}
+                  serverSanitized={descriptionContent.serverSanitized}
+                  articleBodyMedia={articleBodyMedia}
+                  analyticsTravelId={getPublishedTravelAnalyticsId(travel)}
+                  eager={Boolean(openRevision)}
+                  noBox
+                />
+              </ArticleAnswerNativeTargetsContext.Provider>
               <TravelColoringSlot key={travel.id} travelId={travel.id} />
 
               <TravelRegisterCtaSection

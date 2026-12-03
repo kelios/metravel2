@@ -33,6 +33,12 @@ import TravelDetailsHeroDeferredColumn, {
 import TravelHeroStickyNavNative from './TravelHeroStickyNavNative';
 import { getActiveHeroQuickJumpKey, useTravelHeroExtrasModel } from './hooks/useTravelHeroExtrasModel';
 import { TravelHeroFavoriteToggleSlot } from './TravelHeroSlots';
+import { TravelArticleAnswer } from './TravelArticleAnswer';
+import {
+  TravelArticleAnswerBodyContext,
+  type ArticleChoiceTarget,
+  useTravelArticleAnswer,
+} from './useTravelArticleAnswer';
 import { useTravelLoaderPayload } from './travelLoaderData';
 import { TRAVEL_WEB_LAYOUT_STYLES } from './travelRouterSsrStyles';
 import {
@@ -139,6 +145,7 @@ type TravelDetailsCriticalShellProps = {
   onFirstImageLoad: () => void;
   sectionLinks: TravelSectionLink[];
   onQuickJump: (key: string) => void;
+  onArticleChoice: (id: string, target: ArticleChoiceTarget) => void;
   deferHeroExtras: boolean;
   forceOpenKey: string | null;
   activeSection: string | null;
@@ -173,6 +180,7 @@ export default function TravelDetailsCriticalShell({
   onFirstImageLoad,
   sectionLinks,
   onQuickJump,
+  onArticleChoice,
   deferHeroExtras,
   forceOpenKey,
   activeSection,
@@ -190,6 +198,10 @@ export default function TravelDetailsCriticalShell({
   const loaderPayload = useTravelLoaderPayload();
   const isRouterSsrTravel = Platform.OS === 'web' && Boolean(loaderPayload?.travel);
   const hasWebLayout = Platform.OS === 'web' && Boolean(travel);
+  const { answer, body: articleBody, onChoice } = useTravelArticleAnswer(travel, onArticleChoice);
+  const answerCard = useMemo(() => answer ? (
+    <TravelArticleAnswer answer={answer} onChoice={onChoice} />
+  ) : null, [answer, onChoice]);
 
   // Drop legacy sr-only headings once the real React H1 has mounted. The current
   // SSG title is a visible normal-flow H1, so demote it to a same-class div
@@ -304,7 +316,7 @@ export default function TravelDetailsCriticalShell({
   // Rendered by the hero between the gallery and the facts/actions. Memoized so
   // the stable hero element below is not invalidated by unrelated shell renders.
   const pageTitle = useMemo(() => Platform.OS === 'web' && travel ? (
-    <div data-travel-first-screen="heading">
+    <div data-travel-first-screen="heading" data-travel-has-answer={answerCard ? "true" : undefined}>
       <h1
         data-testid="travel-details-title"
         data-travel-first-screen="title"
@@ -323,8 +335,9 @@ export default function TravelDetailsCriticalShell({
           <TravelHeroFavoriteToggleSlot travel={travel} isMobile={isMobile} />
         </Suspense>
       </div>
+      {answerCard ? <div data-travel-first-screen="answer">{answerCard}</div> : null}
     </div>
-  ) : null, [travel, isMobile, isRouterSsrTravel, colors.text]);
+  ) : null, [travel, isMobile, isRouterSsrTravel, colors.text, answerCard]);
 
   // Completed server boundaries keep the visible HTML while React hydrates the
   // hero and article independently. Stable elements prevent unrelated container
@@ -368,18 +381,21 @@ export default function TravelDetailsCriticalShell({
         {deferredContent}
       </>
     ) : (
-      <TravelDetailsHeroDeferredColumn
-        travel={travel}
-        anchors={anchors}
-        isMobile={isMobile}
-        onFirstImageLoad={onFirstImageLoad}
-        sectionLinks={sectionLinks}
-        onQuickJump={onQuickJump}
-        deferHeroExtras={deferHeroExtras}
-        forceOpenKey={forceOpenKey}
-        deferredContent={deferredContent}
-        activeKey={activeSection ?? undefined}
-      />
+      <>
+        {answerCard}
+        <TravelDetailsHeroDeferredColumn
+          travel={travel}
+          anchors={anchors}
+          isMobile={isMobile}
+          onFirstImageLoad={onFirstImageLoad}
+          sectionLinks={sectionLinks}
+          onQuickJump={onQuickJump}
+          deferHeroExtras={deferHeroExtras}
+          forceOpenKey={forceOpenKey}
+          deferredContent={deferredContent}
+          activeKey={activeSection ?? undefined}
+        />
+      </>
     )
   ) : null;
 
@@ -388,6 +404,7 @@ export default function TravelDetailsCriticalShell({
       ? [
           <View key="hero" style={contentWrapperStyle} collapsable={false}>
             {topNotice}
+            {answerCard}
             <TravelDetailsHeroBlock
               travel={travel}
               anchors={anchors}
@@ -421,6 +438,7 @@ export default function TravelDetailsCriticalShell({
 
   return (
     <TravelViewVisitProvider>
+    <TravelArticleAnswerBodyContext.Provider value={articleBody}>
     <View
       testID="travel-details-page"
       id="travel-main-content"
@@ -517,6 +535,7 @@ export default function TravelDetailsCriticalShell({
         </View>
       </SafeAreaView>
     </View>
+    </TravelArticleAnswerBodyContext.Provider>
     </TravelViewVisitProvider>
   );
 }

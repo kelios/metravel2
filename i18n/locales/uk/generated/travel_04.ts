@@ -1,4 +1,10 @@
 export const travelGenerated4 = {
+  "articleAnswer.walkSummary": "Коротко про прогулянку",
+  "articleAnswer.walkTime": "Пішки",
+  "articleAnswer.distance": "Довжина",
+  "articleAnswer.start": "Старт",
+  "articleAnswer.dog": "Із собакою",
+  "articleAnswer.threeChoices": "Три варіанти",
   "components.travel.details.TravelHeroFavoriteToggle.guestSaveHint": "Увійдіть або зареєструйтеся, щоб зберегти маршрут.",
   "components.travel.TravelWizardStepPublish.approved": "Схвалено",
   "components.travel.TravelWizardStepPublish.save": "Зберегти",

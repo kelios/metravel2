@@ -35,6 +35,7 @@ interface TravelDescriptionProps {
     // «Плюсов» и «Минусов» манифеста нет, и они остаются на клиентской сборке URL.
     articleBodyMedia?: ArticleBodyMediaIndex | null;
     analyticsTravelId?: number;
+    eager?: boolean;
 }
 
 const HEAVY_HTML_REVEAL_ROOT_MARGIN = '0px 0px 400px 0px';
@@ -70,6 +71,7 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
                                                                  serverSanitized = false,
                                                                  articleBodyMedia = null,
                                                                  analyticsTravelId,
+                                                                 eager = false,
                                                                  dimensions: { width, height },
                                                                  hasLoaderTravel,
                                                              }) => {
@@ -105,18 +107,11 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
         return Math.max(maxContent - padding, 220);
     }, [shouldUseFullWidthLayout, width]);
 
-    // ---- состояние содержимого ----
-    const isEmptyHtml = useMemo(() => {
-        if (!htmlContent) return true;
-        const txt = String(htmlContent).trim().replace(/<[^>]+>/g, "");
-        return txt.length === 0;
-    }, [htmlContent]);
-
     // «Вес» описания: лёгкое (короткий текст без эмбедов/множества фото) можно
     // монтировать сразу после кадров гидратации — idle-gate для него лишняя задержка.
     // estimatedHeight — резерв высоты плейсхолдера, чтобы swap placeholder→контент
     // не давал крупного CLS (#561).
-    const { isHeavyHtml, estimatedHeight } = useMemo(() => {
+    const { isEmptyHtml, isHeavyHtml, estimatedHeight } = useMemo(() => {
         const raw = String(htmlContent || '');
         const text = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         const imgCount = (raw.match(/<img/gi) || []).length;
@@ -125,13 +120,15 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
         const charsPerLine = Math.max(28, Math.round(contentWidth / 8));
         const lines = Math.max(1, Math.ceil(text.length / charsPerLine));
         const reserve = Math.min(Math.max(lines * 26 + imgCount * 240 + embedCount * 420, 120), 4000);
-        return { isHeavyHtml: heavy, estimatedHeight: reserve };
+        // After lifting the answer card out, a valid article body can contain only media.
+        const isEmptyHtml = !text && imgCount === 0 && !/<(?:iframe|video)\b/i.test(raw);
+        return { isEmptyHtml, isHeavyHtml: heavy, estimatedHeight: reserve };
     }, [htmlContent, contentWidth]);
 
     // Монтаж тяжёлого HTML откладываем на обеих платформах, чтобы не блокировать
     // первый интерактив (web: гидратация шелла/hero; native: взаимодействия).
     const [revealedHtml, setRevealedHtml] = useState<string | null>(null);
-    const canParseHtml = revealedHtml === htmlContent;
+    const canParseHtml = eager || revealedHtml === htmlContent;
     const initialDescriptionHtml = useMemo(
         () => Platform.OS === 'web' && serverSanitized && hasLoaderTravel
             // #3237: серверный HTML несёт `alt` у каждой картинки — подпись автора или пустой.
@@ -147,6 +144,7 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
     const hasInitialDescription = initialDescriptionHtml !== null;
 
     useEffect(() => {
+        if (eager) return;
         let cancelled = false;
         const reveal = () => {
             if (!cancelled) setRevealedHtml(htmlContent);
@@ -264,7 +262,7 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
             task.cancel();
             clearTimeout(timeoutId);
         };
-    }, [hasInitialDescription, htmlContent, isHeavyHtml]);
+    }, [eager, hasInitialDescription, htmlContent, isHeavyHtml]);
 
     const styles = useMemo(() => StyleSheet.create({
         // ✅ РЕДИЗАЙН: Улучшенный контейнер с современными стилями
