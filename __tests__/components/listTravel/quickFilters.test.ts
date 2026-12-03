@@ -2,10 +2,8 @@ import { normalizeFilterDictionaries } from '@/api/filterDictionaries'
 import { buildListTravelInitialFilter, getListTravelActiveFiltersCount } from '@/components/listTravel/listTravelBaseModel'
 import { buildActiveConditionChips, normalizeFilterOptions } from '@/components/listTravel/ListTravelBase.helpers'
 import { getModernFiltersActiveCount } from '@/components/listTravel/filters/filterSelectionDefaults'
-import { buildFacetCounts } from '@/components/listTravel/utils/filterGroups'
 import { applyCatalogStateToSearchParams } from '@/components/listTravel/utils/catalogUrlQuery'
 import type { FilterState } from '@/components/listTravel/utils/listTravelTypes'
-import { getQuickFilterCount, getVisibleQuickFilters } from '@/components/listTravel/utils/quickFilterCounts'
 import {
   isQuickFilterActive,
   normalizeQuickFilters,
@@ -102,29 +100,6 @@ describe('чип = значения полного фильтра (#3576)', () =
     const noCar = press({}, 'without_car')
     expect(noCar).toEqual({ without_car: true })
     expect(press(noCar, 'without_car')).toEqual({})
-  })
-})
-
-describe('видимость и счётчики чипов (#3576)', () => {
-  const facetCounts = buildFacetCounts({
-    companions: [{ id: 9, name: 'Собака', count: 12 }],
-    duration: [{ id: 'half_day', name: 'half_day', count: 0 }, { id: 'day', name: 'day', count: 328 }],
-    without_car: [{ id: 'without_car', name: 'without_car', count: 91 }],
-  })
-
-  it('счётчик берётся из фасета; у объединения нескольких значений он неизвестен', () => {
-    expect(getQuickFilterCount(preset('with_dog'), facetCounts)).toBe(12)
-    expect(getQuickFilterCount(preset('day'), facetCounts)).toBe(328)
-    expect(getQuickFilterCount(preset('without_car'), facetCounts)).toBe(91)
-    expect(getQuickFilterCount(preset('walking'), facetCounts)).toBeUndefined()
-  })
-
-  it('пустой невыбранный чип скрыт, выбранный остаётся, без фасетов видны все', () => {
-    expect(getVisibleQuickFilters(presets, {}, facetCounts).map((item) => item.id))
-      .toEqual(['with_dog', 'day', 'without_car', 'walking'])
-    expect(getVisibleQuickFilters(presets, { duration: ['half_day'] }, facetCounts).map((item) => item.id))
-      .toContain('half_day')
-    expect(getVisibleQuickFilters(presets, {}, {})).toHaveLength(5)
   })
 })
 

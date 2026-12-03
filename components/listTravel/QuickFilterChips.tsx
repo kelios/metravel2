@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import Chip from '@/components/ui/Chip'
@@ -6,9 +6,7 @@ import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
-import type { FacetCounts } from './utils/filterGroups'
 import type { FilterState } from './utils/listTravelTypes'
-import { getVisibleQuickFilters } from './utils/quickFilterCounts'
 import {
   getQuickFilterLabel,
   isQuickFilterActive,
@@ -19,7 +17,6 @@ import {
 type QuickFilterChipsProps = {
   presets: QuickFilterPreset[] | undefined
   filter: FilterState
-  facetCounts: FacetCounts
   onSelect: (field: string, value: unknown) => void
   /**
    * Справочник ещё грузится: ряд держит свою высоту, чтобы пришедшие чипы не
@@ -33,20 +30,10 @@ type QuickFilterChipsProps = {
  * Чип — короткий путь к значениям полного фильтра: состояние читается из
  * `filter`, нажатие идёт тем же `onSelect`, что и полный список.
  */
-function QuickFilterChips({ presets, filter, facetCounts, onSelect, pending = false }: QuickFilterChipsProps) {
+function QuickFilterChips({ presets, filter, onSelect, pending = false }: QuickFilterChipsProps) {
   const colors = useThemedColors()
-  // Пока фасеты перезапрашиваются под новый фильтр, они пусты: без последних
-  // известных счётчиков пустой чип («На полдня» при 0) мигал бы и сдвигал ряд.
-  const hasFacets = Object.keys(facetCounts).length > 0
-  const [knownFacetCounts, setKnownFacetCounts] = useState(facetCounts)
-  if (hasFacets && facetCounts !== knownFacetCounts) setKnownFacetCounts(facetCounts)
-  const effectiveFacetCounts = hasFacets ? facetCounts : knownFacetCounts
-  const visible = useMemo(
-    () => getVisibleQuickFilters(presets ?? [], filter, effectiveFacetCounts),
-    [effectiveFacetCounts, filter, presets],
-  )
 
-  if (!visible.length) {
+  if (!presets?.length) {
     return pending ? (
       <View
         style={styles.container}
@@ -68,7 +55,7 @@ function QuickFilterChips({ presets, filter, facetCounts, onSelect, pending = fa
       testID="catalog-quick-filters"
     >
       <EdgeFadeScrollRow contentContainerStyle={styles.row} fadeColor={colors.background}>
-        {visible.map((preset) => (
+        {presets.map((preset) => (
           <Chip
             key={preset.id}
             label={getQuickFilterLabel(preset.id)}

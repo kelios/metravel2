@@ -579,12 +579,11 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         <QuickFilterChips
           presets={quickFilterPresets}
           filter={filter}
-          facetCounts={facetCounts}
           onSelect={handleFilterSelect}
           pending={filterOptionsLoading}
         />
       ) : null),
-      [facetCounts, filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, quickFilterPresets],
+      [filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, quickFilterPresets],
     );
     const listIntroContent = useMemo(
       () => (showAiSearchPanel || searchAlsoFoundHeader || quickFilterChips
