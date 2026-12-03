@@ -4,6 +4,7 @@ import { getCatalogViewportGeometry } from '@/components/listTravel/travelCatalo
 import type { ViewStyle } from 'react-native'
 import { BREAKPOINTS } from './utils/listTravelConstants'
 import type { FilterState } from './utils/listTravelTypes'
+import { isQuickFilterDuration } from './utils/quickFilters'
 
 export function buildCardsGridDynamicStyle(cardsGridStyle: ViewStyle, gapSize: number): ViewStyle[] {
   const styleArray: ViewStyle[] = [cardsGridStyle]
@@ -142,11 +143,13 @@ type SearchParams = {
   categoryTravelAddress?: string | string[]
   companions?: string | string[]
   complexity?: string | string[]
+  duration?: string | string[]
   month?: string | string[]
   over__nights__stay?: string | string[]
   over_nights_stay?: string | string[]
   search?: string | string[]
   sort?: string | string[]
+  without_car?: string | string[]
 }
 
 export function normalizeListTravelParam(value?: string | string[]) {
@@ -184,6 +187,14 @@ export function buildListTravelInitialFilter(params: SearchParams) {
   if (companions) filter.companions = companions.split(',').map(Number).filter(Boolean)
   if (complexity) filter.complexity = complexity.split(',').map(Number).filter(Boolean)
   if (month) filter.month = month.split(',').map(Number).filter(Boolean)
+  // #3576: быстрые чипы «На полдня / На день» и «Без машины» (#3571).
+  const duration = (normalizeListTravelParam(params.duration) ?? '')
+    .split(',')
+    .map((token) => token.trim())
+    .filter(isQuickFilterDuration)
+  if (duration.length) filter.duration = Array.from(new Set(duration))
+  const withoutCar = normalizeListTravelParam(params.without_car)?.trim()
+  if (withoutCar === '1' || withoutCar === 'true') filter.without_car = true
 
   return Object.keys(filter).length > 0 ? filter : undefined
 }
@@ -299,6 +310,7 @@ export function getListTravelActiveFiltersCount(filter: Record<string, any>, deb
     'complexity',
     'month',
     'over_nights_stay',
+    'duration',
   ] as const
 
   for (const key of filterKeys) {
@@ -308,6 +320,7 @@ export function getListTravelActiveFiltersCount(filter: Record<string, any>, deb
     }
   }
 
+  if (filter.without_car === true) count += 1
   if (filter.year) count += 1
   if (filter.sort) count += 1
   if (filter.moderation !== undefined) count += 1

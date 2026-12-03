@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'expo-router'
 import { useRoute } from 'expo-router'
 import RenderTravelItem from './RenderTravelItem'
 import ListTravelTopContent from './parts/ListTravelTopContent'
+import QuickFilterChips from './QuickFilterChips'
 import ListTravelLayout from './parts/ListTravelLayout'
 import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -166,8 +167,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     // which would leave chips unresolved — so fetch eagerly whenever a deep link is active.
     const hasInitialFilter = !!initialFilter;
     const shouldFetchFilterOptions = useMemo(() => {
-      return enabled && (!usesOverlaySidebar || showFilters || hasInitialFilter);
-    }, [enabled, usesOverlaySidebar, showFilters, hasInitialFilter]);
+      // #3576: быстрые чипы публичного каталога видны сразу и берут набор из справочника.
+      return enabled && (!usesOverlaySidebar || showFilters || hasInitialFilter || isPublicCatalog);
+    }, [enabled, usesOverlaySidebar, showFilters, hasInitialFilter, isPublicCatalog]);
 
     /* Filters options - оптимизированный запрос с кэшированием */
     const {
@@ -344,12 +346,14 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       filter.complexity,
       filter.countries,
       filter.draftsOnly,
+      filter.duration,
       filter.publishedOnly,
       filter.allAuthorsUnpublishedOnly,
       filter.month,
       filter.over_nights_stay,
       filter.sort,
       filter.transports,
+      filter.without_car,
       filter.year,
       handleFilterSelect,
       options?.categories,
@@ -559,11 +563,25 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     // Панель живёт в заголовке FlashList (`listIntroContent`), а не в `topContent`:
     // колонка результатов — единственный скролл, и блок снаружи неё съедал бы высоту
     // каталога и обрезал карточки подбора (code-review-gate #2459).
+    // #3576: быстрые фильтры — над карточками в той же шапке списка, на mobile и desktop.
+    const quickFilterPresets = options?.quick_filters;
+    const quickFilterChips = useMemo(
+      () => (isPublicCatalog ? (
+        <QuickFilterChips
+          presets={quickFilterPresets}
+          filter={filter}
+          facetCounts={facetCounts}
+          onSelect={handleFilterSelect}
+          pending={filterOptionsLoading}
+        />
+      ) : null),
+      [facetCounts, filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, quickFilterPresets],
+    );
     const listIntroContent = useMemo(
-      () => (showAiSearchPanel || searchAlsoFoundHeader
-        ? (<>{catalogIntro}{showAiSearchPanel ? <AiSearchPanel /> : null}{searchAlsoFoundHeader}</>)
+      () => (showAiSearchPanel || searchAlsoFoundHeader || quickFilterChips
+        ? (<>{catalogIntro}{quickFilterChips}{showAiSearchPanel ? <AiSearchPanel /> : null}{searchAlsoFoundHeader}</>)
         : catalogIntro),
-      [catalogIntro, searchAlsoFoundHeader, showAiSearchPanel],
+      [catalogIntro, quickFilterChips, searchAlsoFoundHeader, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {

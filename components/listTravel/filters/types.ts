@@ -18,4 +18,6 @@ export type FilterState = Record<string, string[]> & {
   draftsOnly?: boolean;
   publishedOnly?: boolean;
   allAuthorsUnpublishedOnly?: boolean;
+  /** #3576: флаг быстрого чипа «Без машины». */
+  without_car?: boolean;
 };

@@ -348,4 +348,10 @@ export const travelGenerated3 = {
   "moderationFeedback.more": "Подробнее",
   "moderationFeedback.decidedAt": "Решение от {{date}}",
   "moderationFeedback.correctAndResubmit": "Исправить и отправить снова",
+  "components.listTravel.QuickFilterChips.withDog": "С собакой",
+  "components.listTravel.QuickFilterChips.halfDay": "На полдня",
+  "components.listTravel.QuickFilterChips.day": "На день",
+  "components.listTravel.QuickFilterChips.withoutCar": "Без машины",
+  "components.listTravel.QuickFilterChips.walking": "Пешком",
+  "components.listTravel.QuickFilterChips.groupLabel": "Быстрые фильтры",
 } as const

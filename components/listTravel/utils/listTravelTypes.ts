@@ -3,6 +3,8 @@
  * Централизация всех типов для улучшения типизации
  */
 
+import type { QuickFilterPreset } from './quickFilters';
+
 export interface FilterState {
   year?: string;
   sort?: string;
@@ -18,6 +20,10 @@ export interface FilterState {
   complexity?: number[];
   month?: number[];
   over_nights_stay?: number[];
+  /** #3571/#3576: `half_day` / `day` из `quick_filters` справочника. */
+  duration?: string[];
+  /** #3571/#3576: исключить путешествия с транспортом «Машина». */
+  without_car?: boolean;
 }
 
 export interface FilterOptions {
@@ -29,6 +35,7 @@ export interface FilterOptions {
   complexity?: Array<{ id: string; name: string }>;
   month?: Array<{ id: string; name: string }>;
   over_nights_stay?: Array<{ id: string; name: string }>;
+  quick_filters?: QuickFilterPreset[];
   sortings?: Array<{
     id: string;
     name: string;

@@ -20,6 +20,8 @@ export function useListTravelInitialFilter() {
     companions?: string | string[];
     complexity?: string | string[];
     month?: string | string[];
+    duration?: string | string[];
+    without_car?: string | string[];
     sort?: string | string[];
     search?: string | string[];
     q?: string | string[];
@@ -40,6 +42,8 @@ export function useListTravelInitialFilter() {
   const pCompanions = params.companions;
   const pComplexity = params.complexity;
   const pMonth = params.month;
+  const pDuration = params.duration;
+  const pWithoutCar = params.without_car;
   const pSort = params.sort;
 
   const normalizedSearchParam = useMemo(
@@ -75,6 +79,8 @@ export function useListTravelInitialFilter() {
       companions: pCompanions,
       complexity: pComplexity,
       month: pMonth,
+      duration: pDuration,
+      without_car: pWithoutCar,
       sort: pSort,
     });
   }, [
@@ -87,6 +93,8 @@ export function useListTravelInitialFilter() {
     pCompanions,
     pComplexity,
     pMonth,
+    pDuration,
+    pWithoutCar,
     pSort,
   ]);
 

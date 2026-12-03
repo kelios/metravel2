@@ -3,6 +3,7 @@ import type { Travel } from '@/types/types'
 import { queryKeys } from '@/api/queryKeys'
 import type { FilterOptions, FilterState } from './utils/listTravelTypes'
 import { getSortingLabel } from './utils/sortings'
+import { getQuickFilterLabel, isQuickFilterDuration, normalizeQuickFilters } from './utils/quickFilters'
 import { getListTravelActiveFiltersCount } from './listTravelBaseModel'
 import { translate as i18nT } from '@/i18n'
 
@@ -110,6 +111,7 @@ export const normalizeFilterOptions = (rawOptions: any): FilterOptions | undefin
     complexity: normalizeNamedOptions(rawOptions.complexity),
     month: normalizeNamedOptions(rawOptions.month),
     over_nights_stay: normalizeNamedOptions(rawOptions.over_nights_stay),
+    quick_filters: normalizeQuickFilters(rawOptions.quick_filters),
     sortings: rawOptions.sortings || [],
   }
 }
@@ -345,6 +347,24 @@ export const buildActiveConditionChips = ({
   addArrayChip('complexity', i18nT('travel:components.listTravel.ListTravelBase_helpers.slozhnost_91d3c863'), filter.complexity, options?.complexity)
   addArrayChip('month', i18nT('travel:components.listTravel.ListTravelBase_helpers.mesyats_4afe8979'), filter.month, options?.month)
   addArrayChip('over_nights_stay', i18nT('travel:components.listTravel.ListTravelBase_helpers.nochleg_7fd93f36'), filter.over_nights_stay, options?.over_nights_stay)
+
+  // #3576: условия быстрых чипов называются так же, как сами чипы.
+  const durations = Array.isArray(filter.duration) ? filter.duration.filter(isQuickFilterDuration) : []
+  if (durations.length) {
+    chips.push({
+      key: 'duration',
+      label: durations.map(getQuickFilterLabel).join(', '),
+      onRemove: () => onSelect('duration', undefined),
+    })
+  }
+
+  if (filter.without_car === true) {
+    chips.push({
+      key: 'without_car',
+      label: getQuickFilterLabel('without_car'),
+      onRemove: () => onSelect('without_car', undefined),
+    })
+  }
 
   if (filter.year) {
     chips.push({

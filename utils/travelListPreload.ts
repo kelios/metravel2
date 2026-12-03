@@ -68,6 +68,8 @@ export const TRAVEL_LIST_FILTER_PARAM_KEYS = [
   'categoryTravelAddress',
   'category_travel_address',
   'category__travel__address',
+  'duration',
+  'without_car',
 ]
 
 export type TravelListPreloadEntry = {
