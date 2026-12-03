@@ -1,3 +1,4 @@
+import { normalizeFilterDictionaries } from '@/api/filterDictionaries'
 import { buildListTravelInitialFilter, getListTravelActiveFiltersCount } from '@/components/listTravel/listTravelBaseModel'
 import { buildActiveConditionChips, normalizeFilterOptions } from '@/components/listTravel/ListTravelBase.helpers'
 import { getModernFiltersActiveCount } from '@/components/listTravel/filters/filterSelectionDefaults'
@@ -57,6 +58,14 @@ describe('normalizeQuickFilters (#3576)', () => {
 
   it('справочник фильтров отдаёт разобранные чипы каталогу', () => {
     expect(normalizeFilterOptions({ quick_filters: RAW_QUICK_FILTERS })?.quick_filters).toEqual(presets)
+  })
+
+  it('чипы проходят весь путь ответа API: нормализатор справочника → каталог', () => {
+    const response = {
+      categories: [], categoryTravelAddress: [], companions: [], complexity: [], month: [],
+      over_nights_stay: [], sortings: [], transports: [], quick_filters: RAW_QUICK_FILTERS,
+    }
+    expect(normalizeFilterOptions(normalizeFilterDictionaries(response))?.quick_filters).toEqual(presets)
   })
 })
 

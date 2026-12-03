@@ -85,6 +85,10 @@ export const normalizeFilterDictionaries = (payload: unknown): FilterDictionarie
     ),
     sortings: normalizeArray(response.sortings, 'sortings', normalizeSortingOption),
     transports: normalizeArray(response.transports, 'transports', normalizeDictionaryOption),
+    // #3576: быстрые чипы каталога (#3571). Поле необязательное, а его элементы
+    // разбирает и отсеивает каталог (`normalizeQuickFilters`): сломанный чип не
+    // должен ронять весь справочник фильтров.
+    ...(Array.isArray(response.quick_filters) ? { quick_filters: response.quick_filters } : {}),
   };
 };
 

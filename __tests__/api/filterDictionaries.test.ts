@@ -20,6 +20,17 @@ describe('filter dictionary runtime contract', () => {
     expect(normalizeFilterDictionaries(validFiltersPayload())).toEqual(validFiltersPayload());
   });
 
+  it('passes quick_filters through to the catalog and omits them when absent (#3576)', () => {
+    const quickFilters = [
+      { id: 'with_dog', where: { companions: [9] } },
+      { id: 'walking', where: { categories: [2, 21, 22] } },
+    ]
+    expect(normalizeFilterDictionaries({ ...validFiltersPayload(), quick_filters: quickFilters }).quick_filters)
+      .toEqual(quickFilters)
+    expect(normalizeFilterDictionaries({ ...validFiltersPayload(), quick_filters: 'broken' })).not.toHaveProperty('quick_filters')
+    expect(normalizeFilterDictionaries(validFiltersPayload())).not.toHaveProperty('quick_filters')
+  })
+
   it('orders months by calendar number, not by the alphabetical API order', () => {
     // Deployed `/getFiltersTravel/?lang=en` order (sorted by the Russian name), 2026-11-30.
     const apiOrder = [8, 4, 12, 7, 6, 5, 3, 11, 10, 9, 2, 1];

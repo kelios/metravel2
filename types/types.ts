@@ -338,6 +338,8 @@ export type FilterDictionaries = {
     over_nights_stay: FilterDictionaryOption[]
     sortings: FilterSortingOption[]
     transports: FilterDictionaryOption[]
+    /** #3571/#3576: сырые пресеты быстрых чипов; разбирает каталог (`normalizeQuickFilters`). */
+    quick_filters?: unknown[]
 }
 
 /** Filter dictionaries after merging the separately validated countries endpoint. */
