@@ -148,8 +148,8 @@ sessions»); при 401 — `node scripts/get-quest-token.js` (печатает 
 
 ## Что не делать
 
-- Не создавать новые квесты и города (скилл `metravel-quest`, автор — Opus по
-  `author-brief.md`).
+- Не создавать новые квесты и города (создание ведёт автор по скиллу
+  `metravel-quest` и его `references/author-brief.md`).
 - Не править код фичи (`components/quests/**`, сканы — `quest-expert`).
 - Не менять `quest_id`, `step_id`, `storage_key`; не удалять шаги без запроса.
 - Не расширять словарь `answer_pattern` под реальные отклонённые вводы — это

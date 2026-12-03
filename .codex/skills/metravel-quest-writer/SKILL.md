@@ -1,6 +1,6 @@
 ---
 name: metravel-quest-writer
-description: "Research, write, validate, and optionally publish a new or substantially rewritten metravel city quest. Use for full routes, stories, steps, tasks, hints, answers, or age-specific quest authoring."
+description: "Author and publish MeTravel city quests with verified routes, stories, images and finale video. Use for a complete quest or a requested outline, draft or rewrite."
 ---
 
 # Metravel Quest Writer
@@ -19,7 +19,7 @@ Create an evidence-based walking quest that reads as one story and can be repres
 ## Authority gate
 
 - Authority is defined once in `.claude/skills/metravel-quest/SKILL.md` → «Полномочия» (with the exceptions recorded in `AGENTS.md` §4); do not restate or narrow it here. In short: an owner order to make a quest is an order for the full cycle to production; a risky question becomes a free answer without asking; confirmation is needed only for own-initiative edits of published text, unpublishing, and a new city with alias risk.
-- Quest prose is authored by the strongest model only (in Claude sessions — an Opus `general-purpose` subagent per `references/author-brief.md`); never hand authoring to a smaller model to save cost.
+- Codex on Astra 6.2 (`gpt-6.2-astra`) can author the quest directly and owns the full order through production. Use the same task for prose, translations, generated art, finale video, poster and verification. Commission an independent review under the core skill’s `references/quality-score.md`. A request limited to a draft or a specific asset ends at that deliverable.
 - Keep tokens in approved env/secret files and never print them. Take an ignored rollback snapshot before changing an existing remote quest.
 
 ## Route and story contract
@@ -92,13 +92,14 @@ Match the task grammar to the checker. A prompt asking for a number must not use
 3. Check for duplicate city/quest entries and inspect the current API/data contract.
 4. Research candidate places and sources; select the narrative theme and public walking route. For child/family scope, audit age fit, adult accompaniment, toilets/rest points, road and water hazards, paid or booked access, seasonality, and a weather fallback.
 5. Order the route, estimate realistic duration/distance, and remove backtracking or inaccessible detours.
-6. Draft intro, the general 8–12 steps or the selected child-band step count, optional non-blocking stops, and finale in `.codex-temp/quests-plan/<city>/<quest_id>-quest-data.js` — never in `scripts/` until every gate is green (an unfinished data file there breaks the shared pre-commit, #2228).
+6. Draft intro, the general 8–12 steps or the selected child-band step count, optional non-blocking stops, and finale in `.codex-temp/quests-plan/<city>/<quest_id>-quest-data.js` — never in `scripts/` until every gate is green (an unfinished data file there breaks the shared pre-commit, #2228). For a full order, generate the cover and each illustration required by the scenario with `image_gen` as soon as the setting and story are established, then inspect the images.
 7. Audit every fact, transition, task, hint, and answer pattern. Record unresolved uncertainty instead of inventing content.
 8. Hand coordinates to `$metravel-quest-geo-verifier`; run `scripts/quest-geocheck.js` when available and resolve every real WARN/FAIL before publication.
 9. When repository implementation is requested, use the current data/migration pattern and route code/contract changes to `$metravel-quest-expert`. Keep the migration idempotent and perform its documented dry run.
 10. Run `npm run quest:gates -- --source=<draft>` until it exits 0 (migration dry run, every `scan-quest-*`, route, Belarus source denylist, self-leak, checkable share, short substring answers, city alias), then move the file to `scripts/` and rerun.
-11. Publish per the authority block (`migrate-quest-from-file.js --dry-run`, then `--apply`; `status=1` means published immediately), then re-fetch the quest and verify the authenticated mobile flow and printable view. Cover (`PROMPT.md` only — Codex generates the image, no placeholders) and finale video follow `references/upload-after.md`.
+11. Publish per the authority block (`migrate-quest-from-file.js --dry-run`, then `--apply`; `status=1` means published immediately). Upload the verified images, then render and upload the finale MP4 and poster with the local ffmpeg workflow in `metravel-quest-finale`. Follow the core skill’s `references/upload-after.md` for scoped uploads and production media checks. Re-fetch the quest and verify the authenticated mobile flow and printable view.
 12. After publishing a new Russian quest or editing its source, include translation preparation, independent review, and authorized publication for all content locales in the same authoring pass. Follow `docs/features/quests.md` → «Перевод квеста» for exact `quest:translate` commands, before/after status, manual-translation preservation, and rollback; do not report authoring complete while required translations remain stale or missing.
+13. Close the full order after the production media URLs serve the intended assets and `npm run quest:scan-media-gaps -- --quest-id=<ids>` exits 0. Repair a gap in the current quest task and rerun the check.
 
 ## Handoff
 
@@ -107,6 +108,6 @@ Return a compact `Quest Writer Handoff` with:
 - mode completed: outline, draft, repository data, or published;
 - quest id, city, theme, primary age band, venue model, step count, route direction, and estimated duration;
 - fact/source coverage, question-quality audit, answer-pattern audit, and geo result;
-- changed files or remote objects, rollback snapshot when applicable, validation run, and blockers.
+- changed files or remote objects, rollback snapshot when applicable, validation run, and blockers; for a full order, include the live quest URL and the scoped media check result.
 
 Route small edits to existing quest content to `$metravel-quest-editor`, quest UI/code to `$metravel-quest-expert`, and coordinate-only work to `$metravel-quest-geo-verifier`.

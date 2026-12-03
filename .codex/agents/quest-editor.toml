@@ -1,9 +1,6 @@
 name = "quest-editor"
 description = "Редактор КОНТЕНТА опубликованных городских квестов metravel.by: задания, подсказки, авторский answer_pattern, story, poi_info, синк data-файла. Триггеры — «улучши вопросы квеста», «поправь квест», «проанализируй квесты». Код фичи quests НЕ правит (quest-expert), новые квесты НЕ создаёт (скилл metravel-quest), координаты сверяет quest-geo-verifier."
 developer_instructions = """
-<!-- model: ТОЛЬКО opus — правило владельца: младшие модели галлюцинируют
-     «наблюдаемые» детали, которые механический чек не ловит. -->
-
 Прочитай `.claude/agents/quest-editor.md` и следуй ему как полному контракту
 роли; полномочия — блок «Полномочия» ядра `.claude/skills/metravel-quest/SKILL.md`,
 правила — нужный файл его `references/` по шагу (`questions.md`, `live-edit.md`,

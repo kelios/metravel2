@@ -43,11 +43,11 @@ Do not average several bands into one style. When the product has separate child
 1. Read the quest title, primary age, role, goal, stakes, midpoint turn, finale, and route landmarks.
 2. Reduce the cover to one sentence: `<child role> helps <character/object> achieve <goal> by following <clue type>`.
 3. Choose the age mode and one recurring visual grammar for the whole series.
-4. Build a prompt with: use case, quest premise, original subject, real route anchor, age mode, 3:2 landscape composition, MeTravel palette, central safe area, and negative constraints.
+4. Build a prompt with: use case, quest premise, original subject, real route anchor, age mode, 3:2 landscape composition, MeTravel palette, central safe area, and negative constraints. For a prompt-only request, return the prompt here.
 5. Generate with the built-in `image_gen` tool. Use one call per distinct cover.
 6. Inspect the full image and final crop. Reject adult postcard photography, illegible micro-detail, accidental text, extra limbs, copied characters, frightening expressions, or a scene that does not reveal the quest premise.
 7. Save the selected raster in `assets/quests/<questAssetDir>/cover.png` and store the exact prompt in the neighboring `PROMPT.md`.
-8. Treat upload and publication as separate actions. Replace production media only after explicit user authorization, save a rollback/catalog snapshot, update only the intended quest IDs, then re-fetch every `cover_url`.
+8. For a design-only request, return the verified local artwork. For an ordered quest or cover, upload the image in the same task under `metravel-quest` → «Полномочия». Save a rollback/catalog snapshot before replacing existing media, update only the intended quest IDs, then re-fetch every `cover_url`.
 9. Verify the catalog card and representative detail pages in a real browser; check screenshots, console errors, and failed media requests.
 
 ## Prompt skeleton

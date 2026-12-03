@@ -2,7 +2,7 @@
 /**
  * Скан медиа квестов на проде: обложка, текст, видео и постер финала.
  *
- * Обложка и финальное видео — ручные шаги ПОСЛЕ миграции квеста
+ * После миграции исполнитель загружает обложку и финальное видео
  * (`.claude/skills/metravel-quest/references/upload-after.md` §4–5, скилл
  * `metravel-quest-finale`), и ничто не сообщало, когда шаг пропущен. Так на
  * проде копились квесты с заглушкой вместо обложки и без видео: 25 в #2256,
@@ -134,9 +134,9 @@ function nextSteps(questId, gaps, ctx) {
       // Загрузчик берёт квест только из своего списка QUEST_COVERS: без записи `--quest-id` падает «Unknown quest id».
       steps.push(`обложка: есть assets/quests/${dir}/cover.png — запись в QUEST_COVERS и node scripts/upload-missing-quest-covers-prod.js --dry-run --quest-id=${questId}`)
     } else if (dir && ctx.fileExists(dir, 'PROMPT.md')) {
-      steps.push(`обложка: assets/quests/${dir}/PROMPT.md есть, cover.png нет — ждёт генерации владельцем (upload-after.md §4)`)
+      steps.push(`обложка: по assets/quests/${dir}/PROMPT.md сгенерируй cover.png через image_gen и загрузи в рамках текущей задачи (upload-after.md §4)`)
     } else {
-      steps.push('обложка: нет ни cover.png, ни PROMPT.md — агент пишет assets/quests/<camelCaseId>/PROMPT.md (upload-after.md §4)')
+      steps.push('обложка: подготовь assets/quests/<camelCaseId>/PROMPT.md, затем сгенерируй cover.png через image_gen и загрузи в рамках текущей задачи (upload-after.md §4)')
     }
   }
   if (gaps.includes('finale_text')) {

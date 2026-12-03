@@ -105,10 +105,16 @@ describe('nextSteps — подсказка ведёт к команде', () => 
     expect(nextSteps('new-quest', ['finale_video'], ctx)).toEqual([expect.stringContaining('нет в QUESTS')])
   })
 
-  it('обложка: локальный cover.png → заливка; только PROMPT.md → владелец; ничего → агент пишет промпт', () => {
+  it('готовую обложку можно загрузить, отсутствующую исполнитель генерирует и загружает в текущей задаче', () => {
     expect(nextSteps('with-cover', ['cover'], ctx)[0]).toContain('upload-missing-quest-covers-prod.js --dry-run --quest-id=with-cover')
-    expect(nextSteps('with-prompt', ['cover'], ctx)[0]).toContain('ждёт генерации владельцем')
-    expect(nextSteps('nothing-here', ['cover'], ctx)[0]).toContain('агент пишет')
+    const [existingPrompt] = nextSteps('with-prompt', ['cover'], ctx)
+    const [missingPrompt] = nextSteps('nothing-here', ['cover'], ctx)
+    expect(existingPrompt).toContain('assets/quests/withPrompt/PROMPT.md')
+    expect(missingPrompt).toContain('подготовь assets/quests/<camelCaseId>/PROMPT.md')
+    for (const step of [existingPrompt, missingPrompt]) {
+      expect(step).toContain('image_gen')
+      expect(step).toContain('загрузи в рамках текущей задачи')
+    }
   })
 
   it('нет обложки и видео — порядок: сначала обложка', () => {

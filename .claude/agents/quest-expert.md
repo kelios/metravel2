@@ -112,7 +112,7 @@ Jest/static guards ниже можно запускать до review; browser/e
   (`migrate-quest-from-file.js`, `sync-quest-*.js`, `apply-quest-patches.js`)
 
 Не твоя зона: `scripts/*-quest-data.js` — это контент, а не код. Новый квест
-пишет Opus-автор по скиллу `metravel-quest`, опубликованный правят
+ведёт автор по скиллу `metravel-quest`, опубликованный правят
 `quest-editor` (авторский текст и словарь) и `quest-friction-analyst`
 (`answer_pattern` по реальным попыткам), координаты — `quest-geo-verifier`.
 
