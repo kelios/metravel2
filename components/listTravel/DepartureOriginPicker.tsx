@@ -13,7 +13,6 @@ import type { MapCitySearchResult } from '@/types/mapUi'
 import { departureOriginNameFromLabel } from '@/utils/departureOrigin'
 import { openExternalUrl } from '@/utils/externalLinks'
 
-const T = 'travel:components.listTravel.DepartureOriginPicker'
 const NOOP = () => {}
 
 /**
@@ -54,62 +53,64 @@ function DepartureOriginPicker({ onChoose }: DepartureOriginPickerProps = {}) {
     [close, onChoose, setOrigin],
   )
 
+  const label = i18nT('travel:components.listTravel.DepartureOriginPicker.label')
   if (!editing) {
     return (
       <View style={styles.row} testID="departure-origin-picker">
         <Feather name="navigation" size={14} color={colors.textMuted} />
-        <Text style={styles.label}>{i18nT(`${T}.label`)}</Text>
+        <Text style={styles.label}>{label}</Text>
         {origin ? (
           <>
             <Text style={styles.city} numberOfLines={1} testID="departure-origin-name">{origin.name}</Text>
-            <Button testID="departure-origin-change" label={i18nT(`${T}.change`)} variant="ghost" size="sm" onPress={() => setEditing(true)} />
-            <Button testID="departure-origin-clear" label={i18nT(`${T}.clear`)} variant="ghost" size="sm" onPress={() => setOrigin(null)} />
+            <Button testID="departure-origin-change" label={i18nT('travel:components.listTravel.DepartureOriginPicker.change')} variant="ghost" size="sm" onPress={() => setEditing(true)} />
+            <Button testID="departure-origin-clear" label={i18nT('travel:components.listTravel.DepartureOriginPicker.clear')} variant="ghost" size="sm" onPress={() => setOrigin(null)} />
           </>
         ) : (
-          <Button testID="departure-origin-choose" label={i18nT(`${T}.choose`)} variant="ghost" size="sm" onPress={() => setEditing(true)} />
+          <Button testID="departure-origin-choose" label={i18nT('travel:components.listTravel.DepartureOriginPicker.choose')} variant="ghost" size="sm" onPress={() => setEditing(true)} />
         )}
       </View>
     )
   }
 
   const canSearch = query.trim().length >= 3
+  const placeholder = i18nT('travel:components.listTravel.DepartureOriginPicker.placeholder')
   return (
     <View style={styles.panel} testID="departure-origin-editor">
-      <Text style={styles.label}>{i18nT(`${T}.label`)}</Text>
+      <Text style={styles.label}>{label}</Text>
       <View style={styles.inputRow}>
         <TextInput
           testID="departure-origin-input"
           style={styles.input}
           value={query}
           onChangeText={setQuery}
-          placeholder={i18nT(`${T}.placeholder`)}
+          placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
-          accessibilityLabel={i18nT(`${T}.placeholder`)}
+          accessibilityLabel={placeholder}
           autoFocus
           returnKeyType="search"
           onSubmitEditing={canSearch ? citySearch.request : undefined}
         />
         <Button
           testID="departure-origin-search"
-          label={i18nT(`${T}.search`)}
+          label={i18nT('travel:components.listTravel.DepartureOriginPicker.search')}
           variant="outline"
           size="sm"
           onPress={citySearch.request}
           disabled={!canSearch || citySearch.coolingDown || citySearch.status === 'pending'}
         />
-        <Button testID="departure-origin-cancel" label={i18nT(`${T}.cancel`)} variant="ghost" size="sm" onPress={close} />
+        <Button testID="departure-origin-cancel" label={i18nT('travel:components.listTravel.DepartureOriginPicker.cancel')} variant="ghost" size="sm" onPress={close} />
       </View>
       {citySearch.status === 'pending' ? (
-        <Text style={styles.hint} accessibilityLiveRegion="polite">{i18nT(`${T}.pending`)}</Text>
+        <Text style={styles.hint} accessibilityLiveRegion="polite">{i18nT('travel:components.listTravel.DepartureOriginPicker.pending')}</Text>
       ) : null}
       {citySearch.status === 'error' ? (
         <View style={styles.inputRow}>
-          <Text style={styles.hint} accessibilityLiveRegion="polite">{i18nT(`${T}.error`)}</Text>
-          <Button testID="departure-origin-retry" label={i18nT(`${T}.retry`)} variant="ghost" size="sm" onPress={citySearch.retry} disabled={citySearch.coolingDown} />
+          <Text style={styles.hint} accessibilityLiveRegion="polite">{i18nT('travel:components.listTravel.DepartureOriginPicker.error')}</Text>
+          <Button testID="departure-origin-retry" label={i18nT('travel:components.listTravel.DepartureOriginPicker.retry')} variant="ghost" size="sm" onPress={citySearch.retry} disabled={citySearch.coolingDown} />
         </View>
       ) : null}
       {citySearch.status === 'settled' && citySearch.results.length === 0 ? (
-        <Text style={styles.hint} accessibilityLiveRegion="polite">{i18nT(`${T}.empty`)}</Text>
+        <Text style={styles.hint} accessibilityLiveRegion="polite">{i18nT('travel:components.listTravel.DepartureOriginPicker.empty')}</Text>
       ) : null}
       {citySearch.results.length > 0 ? (
         <View style={styles.results}>

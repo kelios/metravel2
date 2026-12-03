@@ -51,6 +51,20 @@ describe('web compile-time localization', () => {
     expect(result?.code).toContain('v:')
   })
 
+  it('inlines the actual departure-city picker labels, actions and feedback (#3567)', () => {
+    const filename = path.resolve(process.cwd(), 'components/listTravel/DepartureOriginPicker.tsx')
+    const result = transformSync(fs.readFileSync(filename, 'utf8'), {
+      caller: { name: 'metro', platform: 'web' },
+      filename,
+    })
+    const pickerKeys = Object.keys(ruResources.travel)
+      .filter((key) => key.startsWith('components.listTravel.DepartureOriginPicker.'))
+
+    expect(pickerKeys).not.toHaveLength(0)
+    const missingKeys = pickerKeys.filter((key) => !result?.code?.includes(`h:${hashTranslationKey(`travel:${key}`)}`))
+    expect(missingKeys).toEqual([])
+  })
+
   it('inlines hand-written feature namespaces', () => {
     const result = transformSync(
       `
