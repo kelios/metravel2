@@ -10,6 +10,9 @@ const book = `${hero} [data-home-book-wrapper]`;
 const left = `${hero} [data-home-book-left]`;
 const media = `${hero} [data-home-book-media]`;
 
+// #3591: в сетке популярных маршрутов рамку фото задаёт ширина и инлайн aspectRatio 3:2
+// (фиксированная height ряда давала 172×165 с полями), а длинная подсказка поиска
+// получает многоточие. Правка живёт здесь, а не в JS-чанке главной: тот упирается в eager-бюджет.
 function buildHomeResponsiveCss() {
   return `
 [data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-scroll-end:${homeWebScrollEndPadding(96)}}
@@ -26,7 +29,7 @@ ${hero} [data-home-book-accent]{color:var(--color-brandText,var(--color-primary)
 ${hero} [data-home-book-subtitle]{font-family:system-ui,-apple-system,sans-serif!important;font-size:16px!important;line-height:24px!important;max-width:100%!important;margin-top:12px!important;color:var(--color-textMuted,var(--color-text-muted))!important}
 ${hero} [data-home-book-controls]{width:100%!important;min-width:0!important;margin-top:16px!important;margin-bottom:0!important;gap:12px!important}
 ${hero} [data-home-book-search],${hero} [data-home-book-search] input,${hero} [data-home-book-search] [role="button"],${hero} [data-home-book-cta] [role="button"]{min-height:44px!important;flex-shrink:0!important}
-${hero} [data-home-book-search] input{color:var(--color-text)!important}
+${hero} [data-home-book-search] input{color:var(--color-text)!important;text-overflow:ellipsis}
 ${hero} [data-home-book-cta]{display:flex!important;flex-direction:column!important;width:100%!important;align-items:stretch!important}
 ${hero} [data-home-book-cta]>div{width:100%!important;min-height:44px!important}
 ${hero} [data-home-book-chapter],${hero} [data-home-book-notes],${hero} [data-home-book-tablet],${hero} [data-home-book-decoration],${hero} [data-home-book-slider-nav]{display:none!important}
@@ -53,6 +56,7 @@ ${hero} [data-home-popular-content]{padding:10px!important}
 ${hero} [data-home-popular-title]{font:700 14px/18px system-ui,-apple-system,sans-serif!important;color:var(--color-text)!important}
 ${hero} [data-home-popular-subtitle]{font:400 12px/16px system-ui,-apple-system,sans-serif!important;color:var(--color-textMuted,var(--color-text-muted))!important}
 ${hero} [data-home-popular-see-all]{display:none!important}
+${hero} [data-home-popular-card]>:first-child{height:auto!important}
 [data-home-quest-promo]{padding:12px 0!important}
 [data-home-quest-container]{padding:16px!important;max-width:1200px!important}
 [data-home-quest-header]{gap:6px!important;margin-bottom:20px!important}
