@@ -43,11 +43,11 @@ Additional conditional context:
 
 1. Load the quest source: production API, local data file, or explicit user-provided content.
 2. Audit each step for story, task, hint, answer pattern, and consistency with the described place. For child/family quests, also audit the declared age band, reading load, agency, escalation, final meta-payoff, safe route, adult role, and vocabulary: remove material/architecture jargon from tasks unless it is taught and essential.
-3. If writing changes, save a local rollback snapshot in an ignored folder and patch only the intended fields.
+3. For a story or route rewrite, obtain an independent review of the revised file **before PATCH** under `.claude/skills/metravel-quest/references/quality-score.md`. Record the score and verdict on that version, the story resolution and the player-visible food stop. Apply only after all acceptance conditions pass. If writing changes, save a local rollback snapshot in an ignored folder and patch only the intended fields.
 4. Re-fetch and verify the changed quest content, sync the local data file (`node scripts/sync-quest-data-from-prod.js --source=scripts/<city>-quest-data.js`), and run `npm run quest:gates -- --source=…`.
 5. After an authorized Russian-source edit, update affected translations through the existing pipeline in `docs/features/quests.md` → «Перевод квеста», including before/after step and finale status, independent review, and authorized publication. An answer-variant error confined to one locale belongs in that translation pair; preserve the Russian source and other steps. Preserve `origin: human` without separately authorized overwrite.
 6. Report any coordinate uncertainty as handoff for `$metravel-quest-geo-verifier`.
 
 ## Output
 
-Return a compact `Quest Content Handoff` with changed/audited steps, age profile when relevant, validation, rollback location when applicable, and blockers. State explicitly when the quest needs a full writer-led story or route rewrite.
+Return a compact `Quest Content Handoff` with changed/audited steps, age profile when relevant, independent score and review link for a rewrite, verified food stop, validation, rollback location when applicable, and blockers. State explicitly when the quest needs a full writer-led story or route rewrite.
