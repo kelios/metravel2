@@ -172,7 +172,6 @@ export const travelGenerated1 = {
   "components.listTravel.TravelListItem.udalyaetsya_6e5041bf": "Usunięto...",
   "components.listTravel.TravelListItemSelectableOverlay.ubrat_iz_vybrannogo_de894210": "Usuń z wybranych",
   "components.listTravel.TravelListItemSelectableOverlay.vybrat_c1d06133": "Wybierz",
-  "components.listTravel.travelCardDecisionMeta.distanceFromMinsk": "{{value1}} od Mińska",
   "components.listTravel.utils.filterGroups.chto_posmotret_7a5d05a8": "Co zobaczyć",
   "components.listTravel.utils.filterGroups.kategorii_26af8102": "Kategorie",
   "components.listTravel.utils.filterGroups.mesyats_8a9d8ac3": "Miesiąc",

@@ -207,7 +207,7 @@ describe('TravelListItem content & metadata', () => {
     expect(getByText('Long Author Name')).toBeTruthy();
   });
 
-  it('shows duration and distance from Minsk instead of the year', async () => {
+  it('shows duration instead of the year and no distance without a known origin', async () => {
     const { getByTestId, queryByText, queryByTestId } = await renderItem({
       year: '2020',
       number_days: 1,
@@ -217,7 +217,8 @@ describe('TravelListItem content & metadata', () => {
 
     expect(queryByTestId('year-meta')).toBeNull();
     expect(queryByText('2020')).toBeNull();
-    expect(getByTestId('decision-meta').props.children).toMatch(/1 день · .+ от Минска/);
+    // #3566: без геопозиции нет «от Минска» — только длительность.
+    expect(getByTestId('decision-meta').props.children).toBe('1 день');
   });
 
   it('omits the decision line when duration and coordinates are missing', async () => {

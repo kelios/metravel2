@@ -1,25 +1,14 @@
 import { i18n } from '@/i18n'
 import {
-  MINSK_CARD_DISTANCE_ORIGIN,
   buildTravelCardDecisionMeta,
+  type CardDistanceOrigin,
 } from '@/components/listTravel/travelCardDecisionMeta'
+
+const USER: CardDistanceOrigin = { lat: 53.9, lng: 27.56, kind: 'user' }
 
 describe('buildTravelCardDecisionMeta', () => {
   afterEach(async () => {
     await i18n.changeLanguage('ru')
-  })
-
-  it('joins duration and distance from Minsk', () => {
-    const meta = buildTravelCardDecisionMeta({
-      numberDays: 1,
-      lat: MINSK_CARD_DISTANCE_ORIGIN.lat + 0.2,
-      lng: MINSK_CARD_DISTANCE_ORIGIN.lng,
-      origin: MINSK_CARD_DISTANCE_ORIGIN,
-    })
-
-    expect(meta.duration).toBe('1 день')
-    expect(meta.distance).toMatch(/км от Минска$/)
-    expect(meta.line).toBe(`${meta.duration} · ${meta.distance}`)
   })
 
   it('measures distance from the user when that origin is known', () => {
@@ -27,41 +16,42 @@ describe('buildTravelCardDecisionMeta', () => {
       numberDays: 2,
       lat: 53.95,
       lng: 27.6,
-      origin: { lat: 53.9, lng: 27.56, kind: 'user' },
+      origin: USER,
     })
 
     expect(meta.duration).toBe('2 дня')
     expect(meta.distance).toMatch(/от вас$/)
-    expect(meta.line).toContain(' · ')
+    expect(meta.line).toBe(`${meta.duration} · ${meta.distance}`)
+  })
+
+  // #3566: без точки отсчёта расстояние не считается от «запасного» города.
+  it('shows only the duration when no origin is known', () => {
+    for (const origin of [undefined, null]) {
+      const meta = buildTravelCardDecisionMeta({ numberDays: 1, lat: 50.72, lng: 15.96, origin })
+      expect(meta.distance).toBeNull()
+      expect(meta.line).toBe('1 день')
+      expect(meta.line).not.toMatch(/Минск/)
+    }
   })
 
   it('keeps duration when the anchor is missing', () => {
-    expect(buildTravelCardDecisionMeta({ numberDays: 3, lat: null, lng: null }).line).toBe('3 дня')
+    expect(buildTravelCardDecisionMeta({ numberDays: 3, lat: null, lng: null, origin: USER }).line).toBe('3 дня')
   })
 
   it('drops a zero distance and an empty duration', () => {
-    const samePoint = buildTravelCardDecisionMeta({
-      numberDays: 1,
-      lat: MINSK_CARD_DISTANCE_ORIGIN.lat,
-      lng: MINSK_CARD_DISTANCE_ORIGIN.lng,
-      origin: MINSK_CARD_DISTANCE_ORIGIN,
-    })
+    const samePoint = buildTravelCardDecisionMeta({ numberDays: 1, lat: USER.lat, lng: USER.lng, origin: USER })
     expect(samePoint.distance).toBeNull()
     expect(samePoint.line).toBe('1 день')
 
     expect(buildTravelCardDecisionMeta({ numberDays: 0, lat: null, lng: null }).line).toBeNull()
-    expect(buildTravelCardDecisionMeta({ numberDays: 'nope', lat: 999, lng: 10 }).line).toBeNull()
+    expect(buildTravelCardDecisionMeta({ numberDays: 'nope', lat: 999, lng: 10, origin: USER }).line).toBeNull()
   })
 
-  it('localizes the Minsk distance phrase', async () => {
+  it('localizes the distance phrase', async () => {
     await i18n.changeLanguage('en')
-    const meta = buildTravelCardDecisionMeta({
-      numberDays: 1,
-      lat: MINSK_CARD_DISTANCE_ORIGIN.lat + 0.2,
-      lng: MINSK_CARD_DISTANCE_ORIGIN.lng,
-      origin: MINSK_CARD_DISTANCE_ORIGIN,
-    })
+    const meta = buildTravelCardDecisionMeta({ numberDays: 1, lat: USER.lat + 0.2, lng: USER.lng, origin: USER })
     expect(meta.duration).toBe('1 day')
-    expect(meta.distance).toMatch(/from Minsk$/)
+    expect(meta.distance).not.toBeNull()
+    expect(meta.distance).not.toMatch(/Minsk/)
   })
 })

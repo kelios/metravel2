@@ -368,7 +368,11 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
                         onChange={handleVisaChange}
                     />
                     {renderNumericInput(i18nT('travel:components.travel.FiltersUpsertComponent.kolichestvo_uchastnikov_e94e6a74'), 'number_peoples')}
-                    {renderNumericInput(i18nT('travel:components.travel.FiltersUpsertComponent.dlitelnost_dney_dcce1646'), 'number_days')}
+                    {renderNumericInput(i18nT('travel:components.travel.FiltersUpsertComponent.numberDaysLabel'), 'number_days', {
+                        // #3566: число дней описанного в статье, а не всей поездки — его показывают карточка и шапка.
+                        hint: i18nT('travel:components.travel.FiltersUpsertComponent.numberDaysHint'),
+                        placeholder: i18nT('travel:components.travel.FiltersUpsertComponent.numberDaysPlaceholder'),
+                    })}
                     {renderNumericInput(i18nT('travel:components.travel.FiltersUpsertComponent.byudzhet_rub_3eae045b'), 'budget')}
                 </>
             )}
@@ -376,7 +380,11 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
     );
 
     // Поле, принимающее только цифры
-    function renderNumericInput(label: string, field: keyof TravelFormData) {
+    function renderNumericInput(
+        label: string,
+        field: keyof TravelFormData,
+        options: { hint?: string; placeholder?: string } = {},
+    ) {
         const current = form as TravelFormData;
         const fieldValue = (current[field] as any)?.toString?.() ?? '';
         
@@ -392,10 +400,13 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
                             handleFieldChange(field, digits);
                         }
                     }}
-                    placeholder={i18nT('travel:components.travel.FiltersUpsertComponent.vvedite_value1_fdb230f6', { value1: label.toLowerCase() })}
+                    placeholder={options.placeholder ?? i18nT('travel:components.travel.FiltersUpsertComponent.vvedite_value1_fdb230f6', { value1: label.toLowerCase() })}
                     keyboardType={Platform.select({ ios: 'number-pad', android: 'numeric', default: 'numeric' })}
                     inputMode="numeric"
+                    accessibilityLabel={label}
+                    accessibilityHint={options.hint}
                 />
+                {options.hint ? <Text style={styles.fieldHint}>{options.hint}</Text> : null}
             </View>
         );
     }

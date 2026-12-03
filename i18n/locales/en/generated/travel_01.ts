@@ -172,7 +172,6 @@ export const travelGenerated1 = {
   "components.listTravel.TravelListItem.udalyaetsya_6e5041bf": "Deleted...",
   "components.listTravel.TravelListItemSelectableOverlay.ubrat_iz_vybrannogo_de894210": "Remove from selected",
   "components.listTravel.TravelListItemSelectableOverlay.vybrat_c1d06133": "Select",
-  "components.listTravel.travelCardDecisionMeta.distanceFromMinsk": "{{value1}} from Minsk",
   "components.listTravel.utils.filterGroups.chto_posmotret_7a5d05a8": "What to see",
   "components.listTravel.utils.filterGroups.kategorii_26af8102": "Categories",
   "components.listTravel.utils.filterGroups.mesyats_8a9d8ac3": "Month",

@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import {
-  MINSK_CARD_DISTANCE_ORIGIN,
-  type CardDistanceOrigin,
-} from './travelCardDecisionMeta'
+import type { CardDistanceOrigin } from './travelCardDecisionMeta'
 
 type LatLng = { lat: number; lng: number }
 
@@ -16,23 +13,26 @@ const isUsable = (point: LatLng | null): point is LatLng =>
   point.lng >= -180 &&
   point.lng <= 180
 
-let originPromise: Promise<CardDistanceOrigin> | null = null
+let originPromise: Promise<CardDistanceOrigin | null> | null = null
 
-/** Первый кадр — Минск, чтобы SSR и клиент совпали. Смена только на уже известную точку. */
+/**
+ * Первый кадр — без точки отсчёта, чтобы SSR и клиент совпали; карточка тогда
+ * показывает только длительность. Смена только на уже известную точку (#3566).
+ */
 export function useTravelCardDistanceOriginState(
   readPosition: () => Promise<LatLng | null>,
-): CardDistanceOrigin {
-  const [origin, setOrigin] = useState<CardDistanceOrigin>(MINSK_CARD_DISTANCE_ORIGIN)
+): CardDistanceOrigin | null {
+  const [origin, setOrigin] = useState<CardDistanceOrigin | null>(null)
 
   useEffect(() => {
     let live = true
     if (!originPromise) {
       originPromise = readPosition()
-        .then((point) => (isUsable(point) ? { ...point, kind: 'user' as const } : MINSK_CARD_DISTANCE_ORIGIN))
-        .catch(() => MINSK_CARD_DISTANCE_ORIGIN)
+        .then((point): CardDistanceOrigin | null => (isUsable(point) ? { ...point, kind: 'user' } : null))
+        .catch(() => null)
     }
     originPromise.then((next) => {
-      if (live && next.kind === 'user') setOrigin(next)
+      if (live && next) setOrigin(next)
     })
     return () => {
       live = false

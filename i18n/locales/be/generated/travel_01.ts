@@ -172,7 +172,6 @@ export const travelGenerated1 = {
   "components.listTravel.TravelListItem.udalyaetsya_6e5041bf": "Выдаляецца…",
   "components.listTravel.TravelListItemSelectableOverlay.ubrat_iz_vybrannogo_de894210": "Прыбраць з абранага",
   "components.listTravel.TravelListItemSelectableOverlay.vybrat_c1d06133": "Выбраць",
-  "components.listTravel.travelCardDecisionMeta.distanceFromMinsk": "{{value1}} ад Мінска",
   "components.listTravel.utils.filterGroups.chto_posmotret_7a5d05a8": "Што паглядзець",
   "components.listTravel.utils.filterGroups.kategorii_26af8102": "Катэгорыі",
   "components.listTravel.utils.filterGroups.mesyats_8a9d8ac3": "Месяц",

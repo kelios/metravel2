@@ -1,25 +1,19 @@
 import { translate as i18nT } from '@/i18n'
-import { DEFAULT_MAP_CENTER } from '@/constants/mapConfig'
 import { calculateDistance, formatDistance } from '@/utils/distanceCalculator'
 import { formatDays } from '@/utils/pluralize'
 
 /**
  * Мета, по которой на карточке решают «поеду ли».
  * Список отдаёт длительность и одну опорную точку (#2783). Длина маршрута и
- * транспорт в этом ответе не приходят. Расстояние считается до опорной точки:
- * от уже известной позиции пользователя, иначе от Минска. Геолокацию карточка
- * сама не запрашивает.
+ * транспорт в этом ответе не приходят. Расстояние считается до опорной точки
+ * только от известной точки отсчёта — уже разрешённой позиции пользователя.
+ * Запасного города нет (#3566): «от Минска» человеку, который едет не из
+ * Минска, вводит в заблуждение. Геолокацию карточка сама не запрашивает.
  */
 export type CardDistanceOrigin = {
   lat: number
   lng: number
-  kind: 'user' | 'minsk'
-}
-
-export const MINSK_CARD_DISTANCE_ORIGIN: CardDistanceOrigin = {
-  lat: DEFAULT_MAP_CENTER.latitude,
-  lng: DEFAULT_MAP_CENTER.longitude,
-  kind: 'minsk',
+  kind: 'user'
 }
 
 export type TravelCardDecisionMeta = {
@@ -59,23 +53,18 @@ export function formatTravelCardDistance(
 ): string | null {
   const km = calculateDistance(anchor, { lat: origin.lat, lng: origin.lng })
   if (!Number.isFinite(km) || km <= 0) return null
-  const formatted = formatDistance(km)
-  return origin.kind === 'user'
-    ? i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromYou', { value1: formatted })
-    : i18nT('travel:components.listTravel.travelCardDecisionMeta.distanceFromMinsk', { value1: formatted })
+  return i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromYou', { value1: formatDistance(km) })
 }
 
 export function buildTravelCardDecisionMeta(input: {
   numberDays?: unknown
   lat?: unknown
   lng?: unknown
-  origin?: CardDistanceOrigin
+  origin?: CardDistanceOrigin | null
 }): TravelCardDecisionMeta {
   const duration = readTravelCardDuration(input.numberDays)
   const anchor = readTravelCardAnchor(input)
-  const distance = anchor
-    ? formatTravelCardDistance(anchor, input.origin ?? MINSK_CARD_DISTANCE_ORIGIN)
-    : null
+  const distance = anchor && input.origin ? formatTravelCardDistance(anchor, input.origin) : null
   const line = [duration, distance].filter(Boolean).join(' · ') || null
   return { duration, distance, line }
 }
