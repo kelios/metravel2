@@ -24,8 +24,9 @@ function publishedHeading(id: string, top: number, innerOffset: number) {
   const owner = document.createElement('div')
   owner.dataset.testid = 'travel-details-scroll'
   owner.scrollTop = innerOffset
-  owner.scrollTo = jest.fn()
   Object.defineProperties(owner, {
+    // RN Web adds its own scrollTo with React Native coordinates to the host.
+    scrollTo: { value: jest.fn(({ y = 0 }: { y?: number }) => { owner.scrollTop = y }) },
     scrollHeight: { value: 17_000 },
     clientHeight: { value: 790 },
   })
@@ -78,6 +79,7 @@ it('preserves the SSR body when the cold fragment already has its heading', asyn
 
   const { result } = await renderHook(() => useTravelArticleAnswer(travel, scrollToNativeChoice))
   expect(result.current.body?.openRevision).toBe(0)
+  expect(owner.scrollTop).toBe(2047)
   expect(owner.scrollTo).not.toHaveBeenCalled()
 })
 
@@ -93,7 +95,8 @@ it('restores a history fragment whose heading stayed offscreen at the previous i
     runNextFrame()
   })
 
-  expect(owner.scrollTo).toHaveBeenCalledWith({ top: 10191, behavior: 'instant' })
+  expect(owner.scrollTop).toBe(10191)
+  expect(owner.scrollTo).not.toHaveBeenCalled()
   expect(result.current.body?.openRevision).toBe(previousRevision)
   expect(scrollToNativeChoice).not.toHaveBeenCalled()
 })
@@ -109,6 +112,7 @@ it('opens a missing body for a valid fragment and leaves an aligned target at it
 
   const owner = publishedHeading(river, 126, 9127)
   await act(() => { runNextFrame() })
+  expect(owner.scrollTop).toBe(9127)
   expect(owner.scrollTo).not.toHaveBeenCalled()
 })
 
@@ -123,6 +127,7 @@ it('leaves the reader in control if they begin scrolling before history restorat
     runNextFrame()
   })
 
+  expect(owner.scrollTop).toBe(9127)
   expect(owner.scrollTo).not.toHaveBeenCalled()
 })
 
@@ -136,6 +141,7 @@ it('does not retry a target already at the bottom of its scroll container', asyn
     runNextFrame()
   })
 
+  expect(owner.scrollTop).toBe(16_210)
   expect(owner.scrollTo).not.toHaveBeenCalled()
   expect(queuedFrame).toBeUndefined()
 })

@@ -36,7 +36,8 @@ function restoreChoiceHeading(id: string): boolean {
   const maxOffset = Math.max(0, owner.scrollHeight - owner.clientHeight)
   const offset = Math.max(0, Math.min(maxOffset, owner.scrollTop + headingTop - ownerTop - margin))
   if (Math.abs(offset - owner.scrollTop) > 2) {
-    owner.scrollTo({ top: offset, behavior: 'instant' })
+    // RN Web shadows the host's scrollTo with its { y, animated } API.
+    owner.scrollTop = offset
   }
   return true
 }
