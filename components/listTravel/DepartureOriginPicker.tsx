@@ -19,8 +19,8 @@ const NOOP = () => {}
  * #3567: «Откуда едем?» — один выбор для каталога и карты. Город — точка отсчёта расстояний на
  * карточках, сортировки «Ближе…» и центр радиуса карты; по месту он ничего не
  * фильтрует.
- * Строка всегда занимает одну и ту же высоту в свёрнутом виде: сохранённый
- * выбор появляется после монтирования и не сдвигает ленту.
+ * Свёрнутая строка сохраняет минимальную высоту и переносит действия, если
+ * выбранный город и кнопки не помещаются по ширине.
  */
 type DepartureOriginPickerProps = {
   /**
@@ -144,7 +144,7 @@ const createStyles = (colors: ThemedColors) =>
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      flexWrap: 'nowrap',
+      flexWrap: 'wrap',
       gap: DESIGN_TOKENS.spacing.xs,
       minHeight: 44,
       paddingHorizontal: DESIGN_TOKENS.spacing.xs,
@@ -163,6 +163,7 @@ const createStyles = (colors: ThemedColors) =>
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
       fontWeight: DESIGN_TOKENS.typography.weights.semibold,
       flexShrink: 1,
+      maxWidth: '100%',
     },
     inputRow: {
       flexDirection: 'row',

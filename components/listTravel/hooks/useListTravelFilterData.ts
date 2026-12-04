@@ -1,7 +1,7 @@
 import { useTranslation } from '@/i18n/LocaleProvider';
 import { resolveSupportedLocale } from '@/i18n/config';
 import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/api/queryKeys'
 import { useQueryOwner } from '@/hooks/useQueryOwner'
 import { fetchAllFiltersOptimized } from '@/api/miscOptimized'
@@ -55,18 +55,30 @@ export interface UseListTravelFacetsProps {
  * Facet counters for the filter sheet. Consumes search+queryParams (not
  * filterOptions) so it isn't serialized behind the options request.
  */
+export interface UseListTravelFacetsReturn {
+  facetCounts: FacetCounts
+  /** True only before the first facet payload. A refetch keeps the previous counts. */
+  facetCountsPending: boolean
+}
+
 export function useListTravelFacets({
   enabled,
   search,
   queryParams,
-}: UseListTravelFacetsProps): FacetCounts {
+}: UseListTravelFacetsProps): UseListTravelFacetsReturn {
   const owner = useQueryOwner()
-  const { data: facetsData } = useQuery({
+  const { data: facetsData, isPending } = useQuery({
     queryKey: [...queryKeys.travelFacets(search, queryParams), owner],
     queryFn: ({ signal }) => fetchTravelFacets(search, queryParams, { signal }),
     enabled,
+    placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   })
 
-  return useMemo(() => buildFacetCounts(facetsData?.facets), [facetsData?.facets])
+  const facetCounts = useMemo(() => buildFacetCounts(facetsData?.facets), [facetsData?.facets])
+  // Disabled queries stay pending in React Query without a request. That is not
+  // the catalog race: the dictionary may render until the sheet actually asks.
+  const facetCountsPending = enabled && isPending
+
+  return { facetCounts, facetCountsPending }
 }

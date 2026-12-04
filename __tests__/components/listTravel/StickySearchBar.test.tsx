@@ -354,6 +354,26 @@ describe('StickySearchBar Component', () => {
     expect(screen.queryByTestId('results-count-text')).toBeNull();
   });
 
+  it('keeps the fixed-width results pill out of the compact row while searching', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    await renderWithProviders(
+      <StickySearchBar
+        search="брест"
+        onSearchChange={mockOnSearchChange}
+        onFiltersPress={mockOnFiltersPress}
+        onToggleRecommendations={mockOnToggleRecommendations}
+        hasActiveFilters={false}
+        isSearchPending
+        compactMode
+        resultsCount={25}
+      />,
+    );
+
+    expect(screen.getByTestId('search-pending-indicator')).toBeTruthy();
+    expect(screen.queryByTestId('results-count-wrapper')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Подборки' })).toBeTruthy();
+  });
+
   it('renders quick filters and triggers onQuickFilterPress', async () => {
     const mockOnQuickFilterPress = jest.fn();
 

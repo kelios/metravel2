@@ -328,6 +328,8 @@ const getStyles = (colors: ThemedColors) =>
     inlineContainer: {
       paddingTop: 0,
       flexShrink: 0,
+      flexWrap: 'wrap',
+      maxWidth: '100%',
     },
     countText: {
       fontSize: 13,

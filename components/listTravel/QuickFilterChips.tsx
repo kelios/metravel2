@@ -23,6 +23,7 @@ type QuickFilterChipsProps = {
    * сдвинули уже показанные карточки (RULES «Web loading and hydration policy»).
    */
   pending?: boolean
+  inline?: boolean
 }
 
 /**
@@ -30,13 +31,14 @@ type QuickFilterChipsProps = {
  * Чип — короткий путь к значениям полного фильтра: состояние читается из
  * `filter`, нажатие идёт тем же `onSelect`, что и полный список.
  */
-function QuickFilterChips({ presets, filter, onSelect, pending = false }: QuickFilterChipsProps) {
+function QuickFilterChips({ presets, filter, onSelect, pending = false, inline = false }: QuickFilterChipsProps) {
   const colors = useThemedColors()
+  const containerStyle = [styles.container, inline && styles.inline]
 
   if (!presets?.length) {
     return pending ? (
       <View
-        style={styles.container}
+        style={containerStyle}
         aria-hidden
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
@@ -49,7 +51,7 @@ function QuickFilterChips({ presets, filter, onSelect, pending = false }: QuickF
 
   return (
     <View
-      style={styles.container}
+      style={containerStyle}
       accessibilityRole="toolbar"
       accessibilityLabel={i18nT('travel:components.listTravel.QuickFilterChips.groupLabel')}
       testID="catalog-quick-filters"
@@ -75,6 +77,13 @@ function QuickFilterChips({ presets, filter, onSelect, pending = false }: QuickF
 const styles = StyleSheet.create({
   container: {
     paddingBottom: DESIGN_TOKENS.spacing.sm,
+  },
+  inline: {
+    // Reserve room for the localized presets before the options arrive.
+    flexBasis: 560,
+    flexGrow: 1,
+    minWidth: 0,
+    maxWidth: '100%',
   },
   reserve: {
     height: DESIGN_TOKENS.touchTarget.minHeight,

@@ -241,7 +241,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       window.history.replaceState(window.history.state, '', nextPath);
     }, [debSearch, filter, pathname]);
 
-    const facetCounts = useListTravelFacets({
+    const { facetCounts, facetCountsPending } = useListTravelFacets({
       enabled: shouldFetchFilterOptions,
       search: debSearch,
       // Счётчики от порядка не зависят: смена сортировки/точки (#2903) их не перезапрашивает.
@@ -457,12 +457,13 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       () => buildTravelFilterGroups({
         options,
         facetCounts,
+        facetCountsPending,
         selectedFilters: filter,
         includeSort: shouldSidebarIncludeSort({ usesOverlaySidebar, isExport }),
         includeProximitySort: isPublicCatalog,
         hideCountries: isTravelBy,
       }),
-      [options, filter, isTravelBy, facetCounts, usesOverlaySidebar, isExport, isPublicCatalog]
+      [options, filter, isTravelBy, facetCounts, facetCountsPending, usesOverlaySidebar, isExport, isPublicCatalog]
     );
 
     const relaxedStage = relaxation && relaxation.stage !== 'strict' && relaxation.stage !== 'none'
@@ -719,7 +720,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         setSearch,
         resetFilters,
         isVisible: !usesOverlaySidebar || showFilters,
-        isLoading: filterOptionsLoading,
+        isLoading: filterOptionsLoading || facetCountsPending,
         isError: hasFilterOptionsError,
         // Гейт счётчика результатов на сбой основного списка (offline/abort
         // /api/travels/**), отдельно от isError выше (сбой опций фильтров) —

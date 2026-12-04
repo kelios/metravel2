@@ -97,6 +97,17 @@ export const createListTravelBaseStyles = (
         default: {},
       }),
     },
+    catalogRefinements: {
+      gap: DESIGN_TOKENS.spacing.xs,
+    },
+    catalogRefinementsInline: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'flex-start',
+    },
+    catalogOriginInline: {
+      maxWidth: '40%',
+    },
     cardsContainer: {
       flex: 1,
       overflowY: 'auto',

@@ -84,6 +84,7 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
     ...Platform.select({
       web: webViewStyle({
         justifyContent: 'space-between',
+        flexWrap: 'wrap',
       }),
     }),
   },
@@ -107,6 +108,7 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
     height: Platform.select({ default: 38, web: 40 }),
     ...Platform.select({
       web: webViewStyle({
+        flexBasis: 240,
         transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
       }),
     }),
@@ -122,6 +124,7 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: Platform.select({ default: 14, web: 15 }),
     fontWeight: '400',
     color: colors.text,
@@ -188,7 +191,8 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
   },
   actionsDesktop: {
     flexShrink: 0,
-    flexWrap: 'nowrap',
+    flexWrap: 'wrap',
+    maxWidth: '100%',
     padding: 0,
     borderRadius: 0,
     backgroundColor: 'transparent',
@@ -197,10 +201,10 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
   },
   resultsInline: {
     paddingHorizontal: spacing.sm,
-    height: Platform.select({ default: 40, web: 52 }),
-    minWidth: Platform.select({ default: 0, web: 216 }),
-    ...(Platform.OS === 'web' ? webViewStyle({ width: 216 }) : null),
-    alignItems: 'flex-start',
+    minHeight: Platform.select({ default: 40, web: 52 }),
+    minWidth: Platform.select({ default: 0, web: 136 }),
+    maxWidth: '100%',
+    alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
     borderRadius: radii.pill,
@@ -310,10 +314,9 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
     lineHeight: 12,
   },
   clearAllButton: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.sm,
+    justifyContent: 'center',
+    width: Platform.select({ default: 46, web: 52 }),
     height: Platform.select({ default: 46, web: 52 }),
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
@@ -325,32 +328,15 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
       },
     }),
   },
-  clearAllText: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    fontWeight: '600',
-  },
   resultsText: {
     fontSize: 15,
     color: colors.text,
     fontWeight: '600',
     ...(Platform.OS === 'web'
       ? webTextStyle({
-          width: '100%',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
           fontVariantNumeric: 'tabular-nums',
         })
       : null),
-  },
-  resultsLabel: {
-    fontSize: 10,
-    color: colors.textMuted,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0,
-    marginBottom: 2,
   },
   searchBoxFocused: {
     borderColor: 'transparent',

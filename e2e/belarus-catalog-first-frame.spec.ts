@@ -1,5 +1,7 @@
+import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mobileProfile } from './helpers/mobileProfile'
+import { preacceptCookies } from './helpers/navigation'
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -100,6 +102,122 @@ for (const viewport of viewports) {
       })
       expect(shifts.reduce((score, shift) => score + shift, 0), 'cumulative first-visit shifts').toBeLessThanOrEqual(0.1)
       expect(pageErrors).toEqual([])
+    })
+  })
+}
+
+async function fulfillJson(route: Route, body: unknown) {
+  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+}
+
+async function installDelayedFacets(page: Page) {
+  let releaseFacets = () => {}
+  const facetsReady = new Promise<void>(resolve => { releaseFacets = resolve })
+  const dictionaries = {
+    categories: [{ id: 1, name: 'Food' }, { id: 2, name: 'Природа' }],
+    categoryTravelAddress: [{ id: 10, name: 'Музей' }],
+    companions: [{ id: 20, name: 'С друзьями' }],
+    complexity: [{ id: 30, name: 'Легко' }],
+    month: [{ id: 7, name: 'Июль' }],
+    over_nights_stay: [{ id: 40, name: 'Отель' }],
+    transports: [{ id: 50, name: 'Поезд' }],
+    sortings: [{ id: 'newest', name: 'Сначала новые', sortBy: 'created_at', sortOrder: 'desc' }],
+  }
+  await page.route('**/getFiltersTravel/**', route => fulfillJson(route, dictionaries))
+  await page.route('**/countriesforsearch/**', route => fulfillJson(route, [{ country_id: 112, title_ru: 'Беларусь' }]))
+  await page.route('**/api/travels/**', async route => {
+    const url = new URL(route.request().url())
+    const path = url.pathname.replace(/\/$/, '')
+    if (path.endsWith('/travels/facets')) {
+      await facetsReady
+      await fulfillJson(route, {
+        total: 4,
+        facets: {
+          categories: [{ id: 1, count: 0 }, { id: 2, count: 4 }],
+          categoryTravelAddress: [{ id: 10, count: 2 }],
+          companions: [{ id: 20, count: 2 }],
+          complexity: [{ id: 30, count: 2 }],
+          month: [{ id: 7, count: 2 }],
+          over_nights_stay: [{ id: 40, count: 2 }],
+          transports: [{ id: 50, count: 2 }],
+        },
+      })
+      return
+    }
+    if (path.endsWith('/travels')) {
+      await fulfillJson(route, { data: [], total: 0 })
+      return
+    }
+    await route.fallback()
+  })
+  return releaseFacets
+}
+
+for (const width of [1024, 1280]) {
+  test.describe(`Belarus catalog facet counts at ${width}px`, () => {
+    test.use({ viewport: { width, height: 800 }, storageState: { cookies: [], origins: [] } })
+
+    test('does not show an empty category before counts arrive', async ({ page }) => {
+      await preacceptCookies(page)
+      const releaseFacets = await installDelayedFacets(page)
+      const sidebarShifts: number[] = []
+      await page.addInitScript(() => {
+        const target = window as Window & { __facetSidebarShifts?: number[] }
+        target.__facetSidebarShifts = []
+        if (!PerformanceObserver.supportedEntryTypes.includes('layout-shift')) return
+        new PerformanceObserver(list => {
+          for (const raw of list.getEntries()) {
+            const entry = raw as PerformanceEntry & {
+              value: number
+              hadRecentInput: boolean
+              sources?: { node?: Element }[]
+            }
+            if (entry.hadRecentInput) continue
+            if (entry.sources?.some(source => source.node?.closest?.('[data-testid="filter-scrollview"]'))) {
+              target.__facetSidebarShifts?.push(entry.value)
+            }
+          }
+        }).observe({ type: 'layout-shift', buffered: true })
+      })
+
+      try {
+        await page.goto('/travelsby', { waitUntil: 'domcontentloaded' })
+        const sidebar = page.getByTestId('filter-scrollview')
+        const heading = page.getByTestId('belarus-travel-seo-hub').getByRole('heading', { level: 1 })
+        await expect(heading).toBeVisible()
+        await expect(page.getByTestId('filter-options-loading-categories')).toBeVisible()
+        await expect(sidebar.getByRole('checkbox', { name: 'Food', exact: true })).toHaveCount(0)
+        await page.evaluate(async () => {
+          await document.fonts.ready
+        })
+        const header = sidebar.getByRole('button', { name: 'Свернуть Категории' })
+        const before = await header.boundingBox()
+        const headingBefore = await heading.boundingBox()
+        if (!before || !headingBefore) throw new Error('Expected the category header and the guide heading')
+        await page.evaluate(() => {
+          const target = window as Window & { __facetSidebarShifts?: number[] }
+          target.__facetSidebarShifts = []
+        })
+
+        releaseFacets()
+        const nature = sidebar.getByRole('checkbox', { name: 'Природа', exact: true })
+        await expect(nature).toBeVisible()
+        await expect(sidebar.getByRole('checkbox', { name: 'Food', exact: true })).toHaveCount(0)
+        await page.evaluate(async () => {
+          await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+        })
+        const after = await header.boundingBox()
+        const headingAfter = await heading.boundingBox()
+        const natureBox = await nature.boundingBox()
+        if (!after || !headingAfter || !natureBox) throw new Error('Expected the settled filter geometry')
+        expect(Math.abs(before.y - after.y), 'category header vertical offset').toBeLessThanOrEqual(2)
+        expect(Math.abs(headingBefore.y - headingAfter.y), 'guide heading vertical offset').toBeLessThanOrEqual(2)
+        expect(natureBox.y, 'first category stays below its header').toBeGreaterThan(after.y)
+        sidebarShifts.push(...await page.evaluate(() => (window as Window & { __facetSidebarShifts?: number[] }).__facetSidebarShifts ?? []))
+        expect(sidebarShifts, 'facet response does not move the filter column').toEqual([])
+      } finally {
+        releaseFacets()
+      }
     })
   })
 }

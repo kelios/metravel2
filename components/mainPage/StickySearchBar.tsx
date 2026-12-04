@@ -220,7 +220,7 @@ function StickySearchBar({
         styles.actionButton,
         isMobile && Platform.OS === 'web' ? styles.actionButtonMobileWeb : null,
         isMobile ? styles.actionButtonMobile : null,
-        label && styles.actionButtonWithLabel,
+        label && !isMobile && styles.actionButtonWithLabel,
         active && styles.actionButtonActive,
         !active && hovered && Platform.OS === 'web' && styles.actionButtonHovered,
         globalFocusStyles.focusable,
@@ -234,7 +234,7 @@ function StickySearchBar({
       <View style={styles.actionIconSlot}>
         <Feather name={iconName} size={iconSize} color={iconColor} />
       </View>
-      {label ? <Text style={styles.actionButtonLabel}>{label}</Text> : null}
+      {label && !isMobile ? <Text style={styles.actionButtonLabel}>{label}</Text> : null}
       {badgeCount != null && badgeCount > 0 ? (
         <View style={styles.badge} testID="filters-badge">
           <Text style={styles.badgeCount}>{badgeCount > 99 ? '99+' : badgeCount}</Text>
@@ -265,12 +265,16 @@ function StickySearchBar({
               isMobile && styles.searchBoxMobile,
             ]}
           >
-          <View style={styles.inlineIconSlot}>
-            <Feather
-              name="search"
-              size={searchIconSize}
-              color={isFocused ? colors.primary : colors.textMuted}
-            />
+          <View style={styles.inlineIconSlot} testID={showPendingState ? 'search-pending-indicator' : undefined}>
+            {showPendingState ? (
+              <ActivityIndicator size="small" color={colors.primaryDark} accessibilityLabel={i18nT('home:components.mainPage.StickySearchBar.ischem_marshruty_fe4e25a6')} />
+            ) : (
+              <Feather
+                name="search"
+                size={searchIconSize}
+                color={isFocused ? colors.primary : colors.textMuted}
+              />
+            )}
           </View>
           <TextInput
             {...searchInputAccessibilityProps()}
@@ -310,11 +314,6 @@ function StickySearchBar({
               </View>
             </Pressable>
           )}
-          {showPendingState && (
-            <View style={styles.inlineIconSlot} testID="search-pending-indicator">
-              <ActivityIndicator size="small" color={colors.primaryDark} accessibilityLabel={i18nT('home:components.mainPage.StickySearchBar.ischem_marshruty_fe4e25a6')} />
-            </View>
-          )}
           {!isMobile && Platform.OS === 'web' && (
             <View style={[styles.shortcutHint, styles.shortcutHintDesktop]}>
               <Text style={styles.shortcutText}>{shortcutLabel}</Text>
@@ -336,7 +335,7 @@ function StickySearchBar({
               })
             ) : null}
 
-            {(showPendingState || showResultsCount || shouldReserveDesktopResultsSlot) && (
+            {!isMobile && (showPendingState || showResultsCount || shouldReserveDesktopResultsSlot) && (
               <View
                 style={[
                   styles.resultsInline,
@@ -351,14 +350,11 @@ function StickySearchBar({
                     <Text style={styles.pendingStatusText}>{i18nT('home:components.mainPage.StickySearchBar.ischem_ff4b9bf4')}</Text>
                   </View>
               ) : (
-                <>
-                  <Text style={styles.resultsLabel}>{i18nT('home:components.mainPage.StickySearchBar.rezultaty_54e0674a')}</Text>
-                  <Text style={styles.resultsText} testID="results-count-text">
-                    {resultsCount !== undefined
-                      ? `${resultsCount} ${getRouteLabel(resultsCount)}`
-                      : '—'}
-                  </Text>
-                </>
+                <Text style={styles.resultsText} testID="results-count-text">
+                  {resultsCount !== undefined
+                    ? `${resultsCount} ${getRouteLabel(resultsCount)}`
+                    : '—'}
+                </Text>
               )}
             </View>
           )}
@@ -416,7 +412,6 @@ function StickySearchBar({
               <View style={styles.inlineIconSlot}>
                 <Feather name="x-circle" size={14} color={colors.textMuted} />
               </View>
-              {!isMobile && <Text style={styles.clearAllText}>{i18nT('home:components.mainPage.StickySearchBar.sbrosit_48d8ad20')}</Text>}
             </Pressable>
           )}
         </View>

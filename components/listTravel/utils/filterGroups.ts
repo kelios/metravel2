@@ -27,6 +27,12 @@ type BuildTravelFilterGroupsParams = {
   /** #2903: «Ближе ко мне» / «По релевантности» — только публичный каталог. */
   includeProximitySort?: boolean;
   hideCountries?: boolean;
+  /**
+   * #3639: справочник приходит раньше счётчиков. Полный список, из которого
+   * потом пропадают пустые строки, сдвигает первую категорию на одну строку.
+   * Пока счётчиков нет, такие группы остаются пустыми и сайдбар держит каркас.
+   */
+  facetCountsPending?: boolean;
 };
 
 const getSelectedValue = (
@@ -92,6 +98,13 @@ export const shouldIncludeFacetOption = (
   return isOptionSelected(selectedFilters, filterKey, id);
 };
 
+const facetBackedOptions = <T,>(
+  pending: boolean,
+  items: T[] | undefined,
+  include: (item: T) => boolean,
+  mapItem: (item: T) => FilterOption,
+): FilterOption[] => (pending ? [] : (items || []).filter(include).map(mapItem));
+
 export const buildTravelFilterGroups = ({
   options,
   facetCounts = {},
@@ -99,6 +112,7 @@ export const buildTravelFilterGroups = ({
   includeSort = false,
   includeProximitySort = false,
   hideCountries = false,
+  facetCountsPending = false,
 }: BuildTravelFilterGroupsParams): TravelFilterGroup[] => {
   const groups: TravelFilterGroup[] = [];
 
@@ -106,16 +120,19 @@ export const buildTravelFilterGroups = ({
     groups.push({
       key: 'countries',
       title: i18nT('travel:components.listTravel.utils.filterGroups.strany_a1b4317d'),
-      options: (options?.countries || [])
-        .filter((country) => {
+      options: facetBackedOptions(
+        facetCountsPending,
+        options?.countries,
+        (country) => {
           const countryKey = country.country_id ?? country.id;
           return countryKey !== undefined && shouldIncludeFacetOption(facetCounts, selectedFilters, 'countries', 'countries', countryKey);
-        })
-        .map((country) => ({
+        },
+        (country) => ({
           id: String(country.country_id ?? country.id),
           name: country.title_ru || (country as { name?: string }).name || '',
           count: getFacetCount(facetCounts, 'countries', (country.country_id ?? country.id) as string | number),
-        })),
+        }),
+      ),
       multiSelect: true,
       icon: 'globe',
     });
@@ -133,98 +150,36 @@ export const buildTravelFilterGroups = ({
     });
   }
 
+  const facetGroup = (
+    key: string,
+    title: string,
+    icon: string,
+    items: { id: string | number; name: string }[] | undefined,
+  ): TravelFilterGroup => ({
+    key,
+    title,
+    options: facetBackedOptions(
+      facetCountsPending,
+      items,
+      (item) => shouldIncludeFacetOption(facetCounts, selectedFilters, key, key, item.id),
+      (item) => ({
+        id: String(item.id),
+        name: item.name,
+        count: getFacetCount(facetCounts, key, item.id),
+      }),
+    ),
+    multiSelect: true,
+    icon,
+  });
+
   groups.push(
-    {
-      key: 'categories',
-      title: i18nT('travel:components.listTravel.utils.filterGroups.kategorii_26af8102'),
-      options: (options?.categories || [])
-        .filter((item) => shouldIncludeFacetOption(facetCounts, selectedFilters, 'categories', 'categories', item.id))
-        .map((item) => ({
-          id: String(item.id),
-          name: item.name,
-          count: getFacetCount(facetCounts, 'categories', item.id),
-        })),
-      multiSelect: true,
-      icon: 'tag',
-    },
-    {
-      key: 'categoryTravelAddress',
-      title: i18nT('travel:components.listTravel.utils.filterGroups.chto_posmotret_7a5d05a8'),
-      options: (options?.categoryTravelAddress || [])
-        .filter((item) => shouldIncludeFacetOption(facetCounts, selectedFilters, 'categoryTravelAddress', 'categoryTravelAddress', item.id))
-        .map((item) => ({
-          id: String(item.id),
-          name: item.name,
-          count: getFacetCount(facetCounts, 'categoryTravelAddress', item.id),
-        })),
-      multiSelect: true,
-      icon: 'map-pin',
-    },
-    {
-      key: 'transports',
-      title: i18nT('travel:components.listTravel.utils.filterGroups.transport_0e010c84'),
-      options: (options?.transports || [])
-        .filter((item) => shouldIncludeFacetOption(facetCounts, selectedFilters, 'transports', 'transports', item.id))
-        .map((item) => ({
-          id: String(item.id),
-          name: item.name,
-          count: getFacetCount(facetCounts, 'transports', item.id),
-        })),
-      multiSelect: true,
-      icon: 'truck',
-    },
-    {
-      key: 'companions',
-      title: i18nT('travel:components.listTravel.utils.filterGroups.sputniki_a5028edd'),
-      options: (options?.companions || [])
-        .filter((item) => shouldIncludeFacetOption(facetCounts, selectedFilters, 'companions', 'companions', item.id))
-        .map((item) => ({
-          id: String(item.id),
-          name: item.name,
-          count: getFacetCount(facetCounts, 'companions', item.id),
-        })),
-      multiSelect: true,
-      icon: 'users',
-    },
-    {
-      key: 'complexity',
-      title: i18nT('travel:components.listTravel.utils.filterGroups.slozhnost_ff6026b9'),
-      options: (options?.complexity || [])
-        .filter((item) => shouldIncludeFacetOption(facetCounts, selectedFilters, 'complexity', 'complexity', item.id))
-        .map((item) => ({
-          id: String(item.id),
-          name: item.name,
-          count: getFacetCount(facetCounts, 'complexity', item.id),
-        })),
-      multiSelect: true,
-      icon: 'activity',
-    },
-    {
-      key: 'month',
-      title: i18nT('travel:components.listTravel.utils.filterGroups.mesyats_8a9d8ac3'),
-      options: (options?.month || [])
-        .filter((item) => shouldIncludeFacetOption(facetCounts, selectedFilters, 'month', 'month', item.id))
-        .map((item) => ({
-          id: String(item.id),
-          name: item.name,
-          count: getFacetCount(facetCounts, 'month', item.id),
-        })),
-      multiSelect: true,
-      icon: 'calendar',
-    },
-    {
-      key: 'over_nights_stay',
-      title: i18nT('travel:components.listTravel.utils.filterGroups.nochleg_67366da4'),
-      options: (options?.over_nights_stay || [])
-        .filter((item) => shouldIncludeFacetOption(facetCounts, selectedFilters, 'over_nights_stay', 'over_nights_stay', item.id))
-        .map((item) => ({
-          id: String(item.id),
-          name: item.name,
-          count: getFacetCount(facetCounts, 'over_nights_stay', item.id),
-        })),
-      multiSelect: true,
-      icon: 'moon',
-    }
+    facetGroup('categories', i18nT('travel:components.listTravel.utils.filterGroups.kategorii_26af8102'), 'tag', options?.categories),
+    facetGroup('categoryTravelAddress', i18nT('travel:components.listTravel.utils.filterGroups.chto_posmotret_7a5d05a8'), 'map-pin', options?.categoryTravelAddress),
+    facetGroup('transports', i18nT('travel:components.listTravel.utils.filterGroups.transport_0e010c84'), 'truck', options?.transports),
+    facetGroup('companions', i18nT('travel:components.listTravel.utils.filterGroups.sputniki_a5028edd'), 'users', options?.companions),
+    facetGroup('complexity', i18nT('travel:components.listTravel.utils.filterGroups.slozhnost_ff6026b9'), 'activity', options?.complexity),
+    facetGroup('month', i18nT('travel:components.listTravel.utils.filterGroups.mesyats_8a9d8ac3'), 'calendar', options?.month),
+    facetGroup('over_nights_stay', i18nT('travel:components.listTravel.utils.filterGroups.nochleg_67366da4'), 'moon', options?.over_nights_stay),
   );
 
   return groups;
