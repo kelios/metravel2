@@ -3,7 +3,8 @@ import { StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useTheme, useThemedColors } from '@/hooks/useTheme';
 import { getGoogleSignInButtonTheme } from './googleSignInButtonTheme';
-import { translate as i18nT } from '@/i18n'
+import { getLocaleDefinition, translate as i18nT, type SupportedLocale } from '@/i18n'
+import { useLocale } from '@/i18n/LocaleProvider';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { useExternalScript } from '@/hooks/useExternalScript';
 
@@ -35,6 +36,7 @@ declare global {
                             shape?: 'rectangular' | 'pill' | 'circle' | 'square';
                             logo_alignment?: 'left' | 'center';
                             width?: string | number;
+                            locale?: string;
                         }
                     ) => void;
                 };
@@ -45,6 +47,45 @@ declare global {
 
 const GOOGLE_GSI_SCRIPT_ID = 'google-gsi-client-script';
 const GOOGLE_GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
+// Locale the currently installed GSI client was loaded for. Survives unmount
+// so a second auth form does not keep a client pinned to the previous language.
+let loadedGsiLocale: SupportedLocale | null = null;
+
+/**
+ * GSI language code for a site locale. Short ISO 639 codes match the `hl`
+ * example in Google's button guide (`?hl=fr`) and our `htmlLang` registry.
+ * Without `hl` and `renderButton({ locale })`, the widget follows the browser
+ * or the Google session — a Polish browser shows «Zaloguj się przez Google»
+ * on a Russian form (#3624).
+ */
+export function getGoogleGsiLocale(locale: SupportedLocale): string {
+    return getLocaleDefinition(locale).htmlLang;
+}
+
+export function getGoogleGsiScriptSrc(locale: SupportedLocale): string {
+    return `${GOOGLE_GSI_SCRIPT_SRC}?hl=${getGoogleGsiLocale(locale)}`;
+}
+
+export function buildGoogleSignInButtonOptions(
+    isDark: boolean,
+    width: number,
+    locale: SupportedLocale,
+) {
+    return {
+        type: 'standard' as const,
+        theme: getGoogleSignInButtonTheme(isDark),
+        size: 'large' as const,
+        text: 'signin_with' as const,
+        shape: 'pill' as const,
+        logo_alignment: 'center' as const,
+        width,
+        locale: getGoogleGsiLocale(locale),
+    };
+}
+
+export function resetGoogleGsiSession(): void {
+    loadedGsiLocale = null;
+}
 // Matches the Facebook button block (minHeight 48) so the two social buttons
 // read as one pair; also pins the host against GSI's 44->80px resize (#1299).
 const GOOGLE_GSI_BUTTON_HEIGHT = 48;
@@ -150,6 +191,7 @@ export function getGoogleAvailability(hasClientId: boolean, hydrationReady: bool
 export default function GoogleSignInButton({ onSuccess, onError, disabled }: GoogleSignInButtonProps) {
     const colors = useThemedColors();
     const { isDark } = useTheme();
+    const { locale, isHydrated } = useLocale();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const [isGoogleLoaded, setIsGoogleLoaded] = useState(false);
     // INV2-07: render the Google button at the column width so it carries the same
@@ -160,8 +202,8 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
     // widens the container to the rendered width so there is nothing to clip.
     const [renderWidth, setRenderWidth] = useState<number | null>(null);
     const [overflowWidth, setOverflowWidth] = useState<number | null>(null);
-    // Keyed on width AND theme: a bare width guard would skip the repaint on a
-    // theme flip, since this effect runs before any reset effect could clear it.
+    // Keyed on width, theme, and locale: a bare width guard would skip the
+    // repaint on a theme or language flip.
     const lastRenderedKeyRef = useRef<string | null>(null);
     const buttonContainerRef = useRef<HTMLDivElement | null>(null);
     const onSuccessRef = useRef(onSuccess);
@@ -182,7 +224,13 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
     const shouldShowFallback = !googleAvailability.enabled;
     const isButtonDisabled = disabled || !isGoogleLoaded || shouldShowFallback || !hasClientId;
 
+    const localeRef = useRef(locale);
+    localeRef.current = locale;
+    const gsiSrc = getGoogleGsiScriptSrc(locale);
+    const gsiSrcRef = useRef(gsiSrc);
+
     const markGoogleLoaded = useCallback(() => {
+        loadedGsiLocale = localeRef.current;
         setIsGoogleLoaded(true);
     }, []);
 
@@ -197,15 +245,47 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
             onErrorRef.current?.(i18nT('auth:components.auth.GoogleSignInButton.google_sign_in_ne_nastroen_otsutstvuet_expo__4517e59c'));
             return;
         }
-        if (googleAvailability.enabled && hasGoogleSdk) markGoogleLoaded();
-    }, [googleAvailability.enabled, hasClientId, hasGoogleSdk, markGoogleLoaded]);
+        if (
+            googleAvailability.enabled
+            && isHydrated
+            && hasGoogleSdk
+            && loadedGsiLocale === locale
+        ) {
+            markGoogleLoaded();
+        }
+    }, [googleAvailability.enabled, hasClientId, hasGoogleSdk, isHydrated, locale, markGoogleLoaded]);
+
+    // Drop the GSI singleton when the locale URL changes so the replacement
+    // tag loads that language. Skip the first commit when this src is the one
+    // we are about to load and no earlier client is pinned to another locale.
+    useEffect(() => {
+        const srcChanged = gsiSrcRef.current !== gsiSrc;
+        const staleSdk = loadedGsiLocale != null && loadedGsiLocale !== locale;
+        if (!srcChanged && !staleSdk) return;
+        gsiSrcRef.current = gsiSrc;
+        lastRenderedKeyRef.current = null;
+        loadedGsiLocale = null;
+        setIsGoogleLoaded(false);
+        if (typeof window !== 'undefined' && 'google' in window) {
+            delete window.google;
+        }
+        if (buttonContainerRef.current) {
+            buttonContainerRef.current.innerHTML = '';
+        }
+    }, [gsiSrc, locale]);
 
     useExternalScript({
         id: GOOGLE_GSI_SCRIPT_ID,
-        src: GOOGLE_GSI_SCRIPT_SRC,
+        src: gsiSrc,
         onReady: markGoogleLoaded,
         onError: handleGoogleScriptError,
-        enabled: hasClientId && googleAvailability.enabled && !hasGoogleSdk,
+        // Wait until LocaleProvider has resolved the preference. The first
+        // insert would otherwise be the RU boot default and the widget would
+        // keep the browser or Google-session language (#3624, same class as #1975).
+        enabled: hasClientId
+            && googleAvailability.enabled
+            && isHydrated
+            && !(isGoogleLoaded && loadedGsiLocale === locale),
     });
 
     useEffect(() => {
@@ -273,22 +353,16 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
     useEffect(() => {
         if (!googleAvailability.enabled) return;
         if (!isGoogleLoaded || !window.google || !hasClientId) return;
-        if (!buttonContainerRef.current || renderWidth == null) return;
-        const renderKey = `${renderWidth}:${isDark ? 'dark' : 'light'}`;
+        if (!buttonContainerRef.current || renderWidth == null || loadedGsiLocale !== locale) return;
+        const renderKey = `${renderWidth}:${isDark ? 'dark' : 'light'}:${locale}`;
         if (lastRenderedKeyRef.current === renderKey) return;
 
         try {
             buttonContainerRef.current.innerHTML = '';
-            window.google.accounts.id.renderButton(buttonContainerRef.current, {
-                type: 'standard',
-                theme: getGoogleSignInButtonTheme(isDark),
-                size: 'large',
-                text: 'signin_with',
-                // Pill matches the Facebook button's radii.lg (20px) at this height.
-                shape: 'pill',
-                logo_alignment: 'center',
-                width: renderWidth,
-            });
+            window.google.accounts.id.renderButton(
+                buttonContainerRef.current,
+                buildGoogleSignInButtonOptions(isDark, renderWidth, locale),
+            );
             lastRenderedKeyRef.current = renderKey;
         } catch (error) {
             if (__DEV__) {
@@ -296,7 +370,7 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
             }
             onErrorRef.current?.(i18nT('auth:components.auth.GoogleSignInButton.oshibka_otobrazheniya_knopki_google_sign_in_9e8d05a4'));
         }
-    }, [googleAvailability.enabled, hasClientId, isDark, isGoogleLoaded, renderWidth]);
+    }, [googleAvailability.enabled, hasClientId, isDark, isGoogleLoaded, locale, renderWidth]);
 
     // GSI ignores a `width` narrower than its localized label needs, and paints
     // asynchronously into the container, so the overflow is not measurable on the
