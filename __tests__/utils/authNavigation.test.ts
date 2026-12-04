@@ -1,5 +1,6 @@
 import {
   buildExplicitLoginHref,
+  buildHeaderLoginHref,
   hasSignedInBefore,
   markSignedInBefore,
   sanitizeAuthSubject,
@@ -112,5 +113,109 @@ describe('authNavigation intent entry (#2898)', () => {
     const long = sanitizeAuthSubject('а'.repeat(200))
     expect(long).toHaveLength(80)
     expect(long?.endsWith('…')).toBe(true)
+  })
+})
+
+describe('authNavigation header login does not nest auth pages (#3623)', () => {
+  const place = '/travel/new?place_request_id=c8df6a13-bd0c-4cda-a4bc-7d065ead040b&contribution_source=places'
+  const { Platform } = require('react-native')
+  const originalOS = Platform.OS
+  let originalUrl = '/'
+
+  const authParams = (href: string) => {
+    const url = new URL(href, 'https://metravel.by')
+    return {
+      pathname: url.pathname,
+      redirect: url.searchParams.get('redirect'),
+      intent: url.searchParams.get('intent'),
+      subject: url.searchParams.get('subject'),
+    }
+  }
+
+  beforeEach(() => {
+    originalUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    window.localStorage.clear()
+  })
+
+  afterEach(() => {
+    window.history.pushState({}, '', originalUrl || '/')
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS })
+  })
+
+  it('keeps create-travel and the selected place across repeated header clicks', () => {
+    const original = `/login?${new URLSearchParams({ redirect: place, intent: 'create-travel' })}`
+    window.history.pushState({}, '', original)
+
+    const first = buildHeaderLoginHref()
+    expect(authParams(first)).toEqual({
+      pathname: '/login',
+      redirect: place,
+      intent: 'create-travel',
+      subject: null,
+    })
+    expect(first).not.toContain('%2Flogin')
+
+    window.history.pushState({}, '', first)
+    expect(buildHeaderLoginHref()).toBe(first)
+    expect(buildLoginHref({ intent: 'menu' })).toBe(first)
+    expect(resolvePostAuthPath({ redirect: place, intent: 'create-travel' })).toBe(place)
+  })
+
+  it('recovers the original context from an already nested login address', () => {
+    const original = `/login?${new URLSearchParams({ redirect: place, intent: 'create-travel' })}`
+    const nested = `/login?${new URLSearchParams({ redirect: original, intent: 'menu' })}`
+    const twice = `/login?${new URLSearchParams({ redirect: nested, intent: 'menu' })}`
+    window.history.pushState({}, '', twice)
+
+    expect(authParams(buildHeaderLoginHref())).toEqual({
+      pathname: '/login',
+      redirect: place,
+      intent: 'create-travel',
+      subject: null,
+    })
+    expect(resolvePostAuthPath({
+      redirect: new URL(twice, 'https://metravel.by').searchParams.get('redirect'),
+      intent: 'menu',
+    })).toBe(place)
+    expect(twice.length).toBeGreaterThan(original.length)
+  })
+
+  it('keeps the same context when the header is pressed on registration', () => {
+    const registration = `/registration?${new URLSearchParams({
+      redirect: place,
+      intent: 'create-travel',
+      subject: 'Жиличи',
+    })}`
+    window.history.pushState({}, '', registration)
+
+    const login = buildHeaderLoginHref()
+    expect(authParams(login)).toEqual({
+      pathname: '/login',
+      redirect: place,
+      intent: 'create-travel',
+      subject: 'Жиличи',
+    })
+
+    window.history.pushState({}, '', login)
+    expect(buildHeaderLoginHref()).toBe(login)
+  })
+
+  it('still opens a plain page as a menu login and refuses an unsafe nested redirect', () => {
+    window.history.pushState({}, '', '/search?q=1')
+    expect(buildHeaderLoginHref()).toBe('/login?redirect=%2Fsearch%3Fq%3D1&intent=menu')
+
+    window.history.pushState({}, '', '/login?redirect=%2Fsearch%3Fq%3D1&intent=menu')
+    expect(buildHeaderLoginHref()).toBe('/login?redirect=%2Fsearch%3Fq%3D1&intent=menu')
+
+    expect(resolvePostAuthPath({
+      redirect: '/login?redirect=//evil.example',
+      intent: 'menu',
+    })).toBe('/')
+    expect(resolvePostAuthPath({
+      redirect: '/login?redirect=%2Fexport&intent=build-pdf',
+      intent: 'menu',
+    })).toBe('/export')
+    expect(normalizeInternalAuthRedirect('/travels/login-tips?q=1')).toBe('/travels/login-tips?q=1')
   })
 })

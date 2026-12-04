@@ -123,12 +123,75 @@ const isSafeInternalRedirect = (value: string): boolean => {
   return false
 }
 
+const AUTH_ENTRY_PATHNAMES = new Set(['/login', '/registration'])
+const MAX_AUTH_REDIRECT_DEPTH = 5
+
+const isAuthEntryPathname = (pathname: string): boolean => {
+  const normalized = pathname.length > 1 && pathname.endsWith('/')
+    ? pathname.slice(0, -1)
+    : pathname
+  return AUTH_ENTRY_PATHNAMES.has(normalized)
+}
+
+const splitSafeInternalUrl = (value: string): { pathname: string; search: string } | null => {
+  if (!isSafeInternalRedirect(value)) return null
+  const hashIndex = value.indexOf('#')
+  const withoutHash = hashIndex >= 0 ? value.slice(0, hashIndex) : value
+  const queryIndex = withoutHash.indexOf('?')
+  return {
+    pathname: queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash,
+    search: queryIndex >= 0 ? withoutHash.slice(queryIndex + 1) : '',
+  }
+}
+
+type PeeledAuthRedirect = {
+  redirect: string
+  intent?: string
+  subject?: string
+}
+
+/**
+ * #3623: возврат после входа не должен вести снова на форму входа или
+ * регистрации. Повторный «Войти» в шапке записывал текущий адрес формы в
+ * `redirect` и заменял намерение на `menu`. Снимаем такие слои. Если их
+ * несколько, остаётся внутренний контекст: внешний `menu` — это как раз
+ * затирание исходной цели.
+ */
+const peelNestedAuthRedirect = (
+  value: string,
+  fallbackRedirect: string = '/',
+): PeeledAuthRedirect => {
+  const safeFallback = isSafeInternalRedirect(fallbackRedirect) ? fallbackRedirect : '/'
+  let current = value
+  let intent: string | undefined
+  let subject: string | undefined
+
+  for (let depth = 0; depth <= MAX_AUTH_REDIRECT_DEPTH; depth += 1) {
+    const parts = splitSafeInternalUrl(current)
+    if (!parts) return { redirect: safeFallback, intent, subject }
+    if (!isAuthEntryPathname(parts.pathname)) return { redirect: current, intent, subject }
+
+    const params = new URLSearchParams(parts.search)
+    const layerIntent = params.get('intent')?.trim()
+    if (layerIntent) intent = layerIntent
+    const layerSubject = sanitizeAuthSubject(params.get('subject'))
+    if (layerSubject) subject = layerSubject
+
+    const nested = params.get('redirect')
+    if (!nested) return { redirect: safeFallback, intent, subject }
+    current = nested
+  }
+
+  return { redirect: safeFallback, intent, subject }
+}
+
 export const normalizeInternalAuthRedirect = (
   value: unknown,
   fallbackRedirect: string = '/',
 ): string => {
   const safeFallback = isSafeInternalRedirect(fallbackRedirect) ? fallbackRedirect : '/'
-  return typeof value === 'string' && isSafeInternalRedirect(value) ? value : safeFallback
+  if (typeof value !== 'string' || !isSafeInternalRedirect(value)) return safeFallback
+  return peelNestedAuthRedirect(value, safeFallback).redirect
 }
 
 export const resolvePostAuthPath = ({
@@ -136,23 +199,38 @@ export const resolvePostAuthPath = ({
   intent,
   fallbackRedirect = '/',
 }: BuildLoginHrefParams = {}): string => {
-  if (intent === 'create-book') return '/travel/new'
-  if (intent === 'build-pdf') return '/export'
-  return normalizeInternalAuthRedirect(redirect, fallbackRedirect)
+  const peeled = typeof redirect === 'string'
+    ? peelNestedAuthRedirect(redirect, fallbackRedirect)
+    : {
+        redirect: normalizeInternalAuthRedirect(redirect, fallbackRedirect),
+        intent: undefined,
+        subject: undefined,
+      }
+  const explicitIntent = typeof intent === 'string' ? intent.trim() : ''
+  const effectiveIntent = explicitIntent && explicitIntent !== 'menu'
+    ? explicitIntent
+    : (peeled.intent ?? (explicitIntent || undefined))
+  if (effectiveIntent === 'create-book') return '/travel/new'
+  if (effectiveIntent === 'build-pdf') return '/export'
+  return peeled.redirect
 }
 
-export const getWebRedirectPath = (fallbackRedirect: string = '/') => {
-  const safeFallback = normalizeInternalAuthRedirect(null, fallbackRedirect)
-  if (Platform.OS !== 'web') return safeFallback
-  if (typeof window === 'undefined') return safeFallback
+const readWebLocationPath = (fallbackRedirect: string = '/'): string => {
+  const safeFallback = isSafeInternalRedirect(fallbackRedirect) ? fallbackRedirect : '/'
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return safeFallback
 
   try {
     const { pathname, search, hash } = window.location
     const combined = `${pathname || ''}${search || ''}${hash || ''}`
-    return normalizeInternalAuthRedirect(combined, safeFallback)
+    return isSafeInternalRedirect(combined) ? combined : safeFallback
   } catch {
     return safeFallback
   }
+}
+
+export const getWebRedirectPath = (fallbackRedirect: string = '/') => {
+  const safeFallback = normalizeInternalAuthRedirect(null, fallbackRedirect)
+  return normalizeInternalAuthRedirect(readWebLocationPath(safeFallback), safeFallback)
 }
 
 const buildAuthQuery = ({
@@ -174,14 +252,13 @@ const buildAuthQuery = ({
   return params.toString()
 }
 
-/**
- * Вход для гостя. Для намерения-действия (`REGISTER_FIRST_INTENTS`) на
- * устройстве, где ещё не входили, ведёт на регистрацию (#2898): у той же формы
- * есть «Уже есть аккаунт? Войти» с теми же `redirect`/`intent`.
- */
-export const buildLoginHref = (params: BuildLoginHrefParams = {}) => {
-  const query = buildAuthQuery(params)
-  const registerFirst = Boolean(params.intent && REGISTER_FIRST_INTENTS.has(String(params.intent)))
+const hrefForIntent = (
+  query: string,
+  intent: string | null | undefined,
+  explicitLogin: boolean,
+) => {
+  const registerFirst = !explicitLogin
+    && Boolean(intent && REGISTER_FIRST_INTENTS.has(String(intent)))
     && !hasSignedInBefore()
   return `${registerFirst ? '/registration' : '/login'}?${query}`
 }
@@ -192,3 +269,42 @@ export const buildRegistrationHref = (params: BuildLoginHrefParams = {}) =>
 /** Явный переход на вход (ссылка «Уже есть аккаунт? Войти»): без перенаправления на регистрацию. */
 export const buildExplicitLoginHref = (params: BuildLoginHrefParams = {}) =>
   `/login?${buildAuthQuery(params)}`
+
+const currentLocationIsAuthEntry = (): boolean => {
+  const parts = splitSafeInternalUrl(readWebLocationPath('/'))
+  return Boolean(parts && isAuthEntryPathname(parts.pathname))
+}
+
+/**
+ * «Войти» в шапке. С обычной страницы открывает вход с возвратом на неё.
+ * С формы входа или регистрации не вкладывает эту форму в адрес возврата и
+ * не заменяет уже выбранные цель и место.
+ */
+export const buildHeaderLoginHref = (): string => {
+  const current = readWebLocationPath('/')
+  const parts = splitSafeInternalUrl(current)
+  if (!parts || !isAuthEntryPathname(parts.pathname)) {
+    return hrefForIntent(buildAuthQuery({ intent: 'menu' }), 'menu', false)
+  }
+
+  const preserved = peelNestedAuthRedirect(current)
+  return buildExplicitLoginHref({
+    redirect: preserved.redirect,
+    intent: preserved.intent ?? 'menu',
+    subject: preserved.subject,
+  })
+}
+
+/**
+ * Вход для гостя. Для намерения-действия (`REGISTER_FIRST_INTENTS`) на
+ * устройстве, где ещё не входили, ведёт на регистрацию (#2898): у той же формы
+ * есть «Уже есть аккаунт? Войти» с теми же `redirect`/`intent`.
+ * Общий «Войти» шапки (`intent: menu` без своего адреса) на форме входа
+ * сохраняет исходный контекст, а не вкладывает форму в возврат.
+ */
+export const buildLoginHref = (params: BuildLoginHrefParams = {}) => {
+  if (!params.redirect && params.intent === 'menu' && currentLocationIsAuthEntry()) {
+    return buildHeaderLoginHref()
+  }
+  return hrefForIntent(buildAuthQuery(params), params.intent, false)
+}

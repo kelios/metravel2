@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router'
 import { useAuth } from '@/context/AuthContext'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useAvatarUri } from '@/hooks/useAvatarUri'
-import { buildLoginHref } from '@/utils/authNavigation'
+import { buildHeaderLoginHref } from '@/utils/authNavigation'
 import { AccountMenuComp, preloadAccountMenu } from './customHeaderAccountLazy'
 import CustomHeaderDesktopAccountShell from './CustomHeaderDesktopAccountShell'
 import { createAnchorStyles, createAvatarStyles, createCtaLoginStyles } from './headerStyles'
@@ -37,7 +37,7 @@ export default function CustomHeaderDesktopAccountSection({
   }, [])
 
   const handleLoginPress = useCallback(() => {
-    const href = buildLoginHref({ intent: 'menu' })
+    const href = buildHeaderLoginHref()
     router.push(href as any)
   }, [router])
 

@@ -1,6 +1,6 @@
 import type { NavigationIconName } from '@/constants/navigationIcons'
 import { BOOK_EXPORT_ROUTE, isBookExportEntryVisible, isNavRouteAvailable } from '@/constants/platformNavRoutes'
-import { buildLoginHref } from '@/utils/authNavigation'
+import { buildHeaderLoginHref } from '@/utils/authNavigation'
 import { trackRegisterCtaClicked } from '@/utils/growthFunnelAnalytics'
 import { routes } from '@/utils/routes'
 import { TRAVEL_NOTE_CREATE_HREF } from '@/utils/travelArticleCreateIntent'
@@ -233,7 +233,7 @@ export const runAccountMenuTarget = (
       handlers.navigate(target.path)
       return
     case 'login':
-      handlers.navigate(buildLoginHref({ intent: 'menu' }))
+      handlers.navigate(buildHeaderLoginHref())
       return
     case 'register':
       trackRegisterCtaClicked({ source: REGISTER_CTA_SOURCE[surface], intent: 'menu', authState: 'guest' })

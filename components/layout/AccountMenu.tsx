@@ -32,7 +32,7 @@ import { isNavRouteAvailable } from '@/constants/platformNavRoutes'
 import { handleHeaderNavPress } from './customHeaderNavModel'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useLocalizedNavHref } from '@/hooks/useLocalizedNavHref'
-import { buildLoginHref } from '@/utils/authNavigation'
+import { buildHeaderLoginHref } from '@/utils/authNavigation'
 import { buildAccountMenuModel, runAccountMenuTarget, type AccountMenuEntry } from './accountMenuModel'
 import type { NavigationIconName } from '@/constants/navigationIcons'
 import { translate as i18nT } from '@/i18n'
@@ -304,7 +304,7 @@ function AccountMenu({ initialOpenKey = 0 }: AccountMenuProps) {
   }, [logout, closeMenu])
 
   const handleLogin = useCallback(
-    () => navigate(buildLoginHref({ intent: 'menu' })),
+    () => navigate(buildHeaderLoginHref()),
     [navigate],
   )
 
