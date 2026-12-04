@@ -1,20 +1,23 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { CSSProperties } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native';
-import type { ViewStyle } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ActivityIndicator, Platform } from 'react-native';
+import type { TextInputInstance, ViewStyle } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsiveWidth } from '@/hooks/useResponsive';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import Button from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import IconButton from '@/components/ui/IconButton';
 import UnifiedTravelCard from '@/components/ui/UnifiedTravelCard';
 import { CARD_MEDIA_SLOT_RATIO } from '@/components/listTravel/travelListItemHelpers';
 import { getMediaPlaceholderData } from '@/utils/travelMediaVariants';
 import type { Travel } from '@/types/types';
 import { resolveTravelCityName } from '@/utils/travelDisplayLocation';
 import { resolveTravelUrl } from '@/utils/subscriptionsHelpers';
-import { webStyle } from '@/utils/webProps';
-import { translate as i18nT } from '@/i18n'
+import { searchInputAccessibilityProps, webStyle } from '@/utils/webProps';
+import { formatNumber } from '@/i18n';
+import { useTranslation } from '@/i18n/LocaleProvider';
 
 
 const AUTHOR_CARD_BLURHASH = 'LEHL6nWB2yk8pyo0adR*.7kCMdnj';
@@ -44,8 +47,12 @@ const MIN_NATIVE_SLOT_WIDTH = 320;
 interface PublicProfileTravelsTabProps {
   travels: Travel[];
   total: number;
+  searchText: string;
+  onSearchChange: (value: string) => void;
   isLoading: boolean;
   isError: boolean;
+  hasNextPage: boolean;
+  isLoadingMore: boolean;
   isMobile: boolean;
   onOpenTravel: (travel: Travel) => void;
   onLoadMore: () => void;
@@ -54,14 +61,25 @@ interface PublicProfileTravelsTabProps {
 export function PublicProfileTravelsTab({
   travels,
   total,
+  searchText,
+  onSearchChange,
   isLoading,
   isError,
+  hasNextPage,
+  isLoadingMore,
   isMobile,
   onOpenTravel,
   onLoadMore,
 }: PublicProfileTravelsTabProps) {
+  const { t } = useTranslation();
+  const inputRef = useRef<TextInputInstance>(null);
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const search = searchText.trim();
+  const resetSearch = () => {
+    onSearchChange('');
+    inputRef.current?.focus();
+  };
   // Ширина вьюпорта берётся width-only подпиской, а не `useWindowDimensions`:
   // последняя перерисовывает сетку на каждое изменение ВЫСОТЫ окна, то есть на
   // каждом кадре сворачивания адресной строки мобильного браузера, — ровно тот
@@ -72,28 +90,61 @@ export function PublicProfileTravelsTab({
       ? WEB_CARD_MAX_WIDTH
       : Math.max(MIN_NATIVE_SLOT_WIDTH, viewportWidth - DESIGN_TOKENS.spacing.md * 2);
 
-  if (isLoading) {
-    return (
-      <View style={styles.state}>
-        <ActivityIndicator size="small" color={colors.primaryDark} />
-      </View>
-    );
-  }
-
-  if (isError && travels.length === 0) {
-    return <Text style={styles.stateText}>{i18nT('profile:components.screens.profile.PublicProfileTravelsTab.ne_udalos_zagruzit_puteshestviya_avtora_9b0811fb')}</Text>;
-  }
-
-  if (travels.length === 0) {
-    return <Text style={styles.stateText}>{i18nT('profile:components.screens.profile.PublicProfileTravelsTab.u_avtora_poka_net_opublikovannyh_puteshestvi_60a70e6a')}</Text>;
-  }
-
   return (
     <View style={styles.wrap}>
-      {isError && (
-        <Text style={styles.stateText}>{i18nT('profile:components.screens.profile.PublicProfileTravelsTab.ne_udalos_zagruzit_puteshestviya_avtora_9b0811fb')}</Text>
+      <View style={styles.searchRow}>
+        <Feather name="search" size={18} color={colors.textMuted} accessible={false} />
+        <TextInput
+          {...searchInputAccessibilityProps()}
+          ref={inputRef}
+          value={searchText}
+          onChangeText={onSearchChange}
+          placeholder={t('sharedStatic:publicProfileTravels.searchPlaceholder')}
+          accessibilityLabel={t('sharedStatic:publicProfileTravels.searchA11y')}
+          placeholderTextColor={colors.textMuted}
+          returnKeyType="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={styles.searchInput}
+        />
+        {searchText.length > 0 && (
+          <IconButton
+            icon={<Feather name="x" size={18} color={colors.textMuted} />}
+            label={t('sharedStatic:publicProfileTravels.clearSearch')}
+            onPress={resetSearch}
+            size="sm"
+            showTooltip={false}
+          />
+        )}
+      </View>
+      {isLoading && (
+        <View style={styles.state}>
+          <ActivityIndicator size="small" color={colors.primaryDark} />
+        </View>
       )}
-      <View style={styles.grid}>
+      {!isLoading && isError && (
+        <Text style={styles.stateText}>{t('profile:components.screens.profile.PublicProfileTravelsTab.ne_udalos_zagruzit_puteshestviya_avtora_9b0811fb')}</Text>
+      )}
+      {!isLoading && !isError && travels.length === 0 && (
+        search ? (
+          <EmptyState
+            density="compact"
+            variant="search"
+            icon="search"
+            title={t('sharedStatic:publicProfileTravels.emptySearchTitle')}
+            description={t('sharedStatic:publicProfileTravels.emptySearchDescription', { query: search })}
+            action={{ label: t('sharedStatic:publicProfileTravels.resetSearch'), onPress: resetSearch }}
+          />
+        ) : (
+          <Text style={styles.stateText}>{t('profile:components.screens.profile.PublicProfileTravelsTab.u_avtora_poka_net_opublikovannyh_puteshestvi_60a70e6a')}</Text>
+        )
+      )}
+      {!isLoading && search.length > 0 && travels.length > 0 && (
+        <Text style={styles.resultCount} aria-live="polite">
+          {t('sharedStatic:publicProfileTravels.foundCount', { value: formatNumber(total) })}
+        </Text>
+      )}
+      {!isLoading && travels.length > 0 && <View style={styles.grid}>
         {travels.map((travel, index) => {
           // `cityName` приходит адресом первой точки: в одну строку карточки он
           // не влезает и обрезается на первом же слове, пряча страну.
@@ -110,7 +161,7 @@ export function PublicProfileTravelsTab({
           return (
             <View key={String(travel.id ?? travel.slug ?? index)} style={styles.cardWrap}>
               <UnifiedTravelCard
-                title={travel.name?.trim() || i18nT('profile:components.screens.profile.PublicProfileTravelsTab.untitled')}
+                title={travel.name?.trim() || t('profile:components.screens.profile.PublicProfileTravelsTab.untitled')}
                 imageUrl={travel.travel_image_thumb_url || null}
                 metaText={meta || null}
                 onPress={() => onOpenTravel(travel)}
@@ -146,20 +197,21 @@ export function PublicProfileTravelsTab({
             </View>
           );
         })}
-      </View>
+      </View>}
 
-      {total > travels.length ? (
+      {!isLoading && hasNextPage && travels.length > 0 && (
         <Button
-          label={i18nT('profile:components.screens.profile.PublicProfileTravelsTab.pokazat_esche_4dc205b6')}
+          label={t('profile:components.screens.profile.PublicProfileTravelsTab.pokazat_esche_4dc205b6')}
           onPress={onLoadMore}
+          loading={isLoadingMore}
           variant="secondary"
           size="sm"
           icon={<Feather name="chevron-down" size={16} color={colors.primaryDark} />}
           iconPosition="right"
-          accessibilityLabel={i18nT('profile:components.screens.profile.PublicProfileTravelsTab.pokazat_esche_puteshestviya_avtora_e98ba901')}
+          accessibilityLabel={t('profile:components.screens.profile.PublicProfileTravelsTab.pokazat_esche_puteshestviya_avtora_e98ba901')}
           style={styles.viewAllButton}
         />
-      ) : null}
+      )}
     </View>
   );
 }
@@ -169,6 +221,31 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     wrap: {
       paddingHorizontal: DESIGN_TOKENS.spacing.md,
       paddingBottom: DESIGN_TOKENS.spacing.md,
+    },
+    searchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: DESIGN_TOKENS.spacing.xs,
+      paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+      marginBottom: DESIGN_TOKENS.spacing.sm,
+      maxWidth: WEB_CARD_MAX_WIDTH,
+      borderRadius: DESIGN_TOKENS.radii.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    searchInput: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: 44,
+      paddingHorizontal: DESIGN_TOKENS.spacing.xs,
+      fontSize: DESIGN_TOKENS.typography.scale.body.fontSize,
+      color: colors.text,
+    },
+    resultCount: {
+      color: colors.textMuted,
+      fontSize: DESIGN_TOKENS.typography.scale.bodySmall.fontSize,
+      marginBottom: DESIGN_TOKENS.spacing.sm,
     },
     grid: {
       flexDirection: 'row',

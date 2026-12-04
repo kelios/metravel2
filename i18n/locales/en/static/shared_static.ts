@@ -250,4 +250,11 @@ export const sharedStaticResources = {
   "appDownload.page.step1Text": "The button opens the official MeTravel page: on iPhone and iPad in the App Store, on Android in Google Play.",
   "appDownload.page.step2Title": "Install the app",
   "appDownload.page.step2Text": "Tap the install button in the App Store or Google Play. The app is free and available to everyone.",
+  "publicProfileTravels.searchPlaceholder": "Search author's routes",
+  "publicProfileTravels.searchA11y": "Search author's routes",
+  "publicProfileTravels.clearSearch": "Clear search",
+  "publicProfileTravels.foundCount": "Routes found: {{value}}",
+  "publicProfileTravels.emptySearchTitle": "No routes found",
+  "publicProfileTravels.emptySearchDescription": "No routes by this author matched “{{query}}”.",
+  "publicProfileTravels.resetSearch": "Reset search",
 } as const

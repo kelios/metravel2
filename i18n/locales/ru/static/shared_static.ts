@@ -250,4 +250,11 @@ export const sharedStaticResources = {
   "appDownload.page.step1Text": "Кнопка откроет официальную страницу MeTravel: на iPhone и iPad — в App Store, на Android — в Google Play.",
   "appDownload.page.step2Title": "Установите приложение",
   "appDownload.page.step2Text": "Нажмите кнопку установки в App Store или Google Play. Приложение бесплатно и доступно всем пользователям.",
+  "publicProfileTravels.searchPlaceholder": "Поиск по маршрутам автора",
+  "publicProfileTravels.searchA11y": "Поиск по маршрутам автора",
+  "publicProfileTravels.clearSearch": "Очистить поиск",
+  "publicProfileTravels.foundCount": "Найдено маршрутов: {{value}}",
+  "publicProfileTravels.emptySearchTitle": "Маршруты не найдены",
+  "publicProfileTravels.emptySearchDescription": "По запросу «{{query}}» у автора ничего не найдено.",
+  "publicProfileTravels.resetSearch": "Сбросить поиск",
 } as const

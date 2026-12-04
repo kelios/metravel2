@@ -19,6 +19,13 @@ jest.mock('@/components/ui/UnifiedTravelCard', () => ({
   default: (props: any) => mockUnifiedTravelCard(props),
 }));
 
+const searchProps = {
+  searchText: '',
+  onSearchChange: jest.fn(),
+  hasNextPage: false,
+  isLoadingMore: false,
+};
+
 describe('PublicProfileTravelsTab', () => {
   beforeEach(() => {
     mockUnifiedTravelCard.mockClear();
@@ -29,6 +36,8 @@ describe('PublicProfileTravelsTab', () => {
     const travel = { id: 1, name: 'Маршрут' } as Travel;
     const { getByRole, queryByText } = await render(
       <PublicProfileTravelsTab
+        {...searchProps}
+        hasNextPage
         travels={[travel]}
         total={13}
         isLoading={false}
@@ -56,6 +65,7 @@ describe('PublicProfileTravelsTab', () => {
 
     await render(
       <PublicProfileTravelsTab
+        {...searchProps}
         travels={[travel]}
         total={1}
         isLoading={false}
@@ -79,6 +89,7 @@ describe('PublicProfileTravelsTab', () => {
 
     await render(
       <PublicProfileTravelsTab
+        {...searchProps}
         travels={[travel]}
         total={1}
         isLoading={false}
@@ -123,6 +134,7 @@ describe('PublicProfileTravelsTab', () => {
     const renderGridStyle = async () => {
       const { container } = await render(
         <PublicProfileTravelsTab
+          {...searchProps}
           travels={[{ id: 5, name: 'Сетка' } as Travel]}
           total={1}
           isLoading={false}
@@ -163,6 +175,7 @@ describe('PublicProfileTravelsTab', () => {
 
     await render(
       <PublicProfileTravelsTab
+        {...searchProps}
         travels={[travel]}
         total={1}
         isLoading={false}

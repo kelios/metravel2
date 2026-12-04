@@ -1,8 +1,8 @@
 import { readRetryTwice } from '@/utils/queryRetryPolicy';
 import { useMemo, useCallback, useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Platform, ScrollView } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams, useRoute, useRouter } from 'expo-router';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from '@/components/ui/Button';
@@ -28,6 +28,7 @@ import { PublicProfileBlockedState } from '@/components/screens/profile/PublicPr
 import { useUserAchievements } from '@/hooks/useAchievementsApi';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import type { Travel } from '@/types/types';
 import SubscriptionsTabContent from '@/components/subscriptions/SubscriptionsTabContent';
 import { useSubscriptionsData } from '@/hooks/useSubscriptionsData';
@@ -35,11 +36,36 @@ import { translate as i18nT } from '@/i18n'
 import { shellRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
 
 const AUTHOR_TRAVELS_LIMIT = 12;
+const SEARCH_DEBOUNCE_MS = 300;
+const isEmptySearch = (search: string) => search === '';
+
+type SearchDraft = { authorId: string | null; routeKey: string; routeText: string; text: string };
+
+function usePublicAuthorTravels(userId: string | null, search: string | null, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.userTravels(userId), search],
+    queryFn: ({ pageParam, signal }) =>
+      fetchTravels(pageParam, AUTHOR_TRAVELS_LIMIT, search ?? '', { user_id: userId, publish: 1, moderation: 1 }, { signal }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, _pages, lastPageParam) => {
+      const next = lastPageParam + 1;
+      return lastPage.data.length > 0 && next * AUTHOR_TRAVELS_LIMIT < lastPage.total ? next : undefined;
+    },
+    enabled: enabled && search !== null,
+    staleTime: 5 * 60 * 1000,
+    retry: readRetryTwice,
+  });
+}
 
 export default function PublicUserProfileScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
   const params = useLocalSearchParams<{ id?: string }>();
+  // Expo's local-params hook decodes URL escapes again. Read the navigation
+  // value directly so a query containing a literal percent escape is preserved.
+  const { key: routeKey, params: routeParams } = useRoute();
+  const searchParam = routeParams && 'q' in routeParams ? routeParams.q : undefined;
+  const routeText = typeof searchParam === 'string' ? searchParam : '';
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { isMobile } = useResponsive();
@@ -52,6 +78,24 @@ export default function PublicUserProfileScreen() {
     const n = Number(raw);
     return Number.isFinite(n) ? String(n) : null;
   }, [hydrationReady, params?.id]);
+
+  const [draft, setDraft] = useState<SearchDraft | null>(null);
+  const activeDraft = draft?.authorId === userId && draft.routeKey === routeKey && draft.routeText === routeText
+    ? draft
+    : null;
+  if (draft && !activeDraft) setDraft(null);
+  const searchText = activeDraft?.text ?? routeText;
+  const search = searchText.trim();
+  const searchPending = search.length > 0 && search !== routeText.trim();
+  const settledText = useDebouncedValue(searchText, SEARCH_DEBOUNCE_MS, isEmptySearch);
+
+  useEffect(() => {
+    // On web, Expo replaces the history entry. Commit after typing pauses to
+    // avoid flooding browser history (Safari limits consecutive replacements).
+    if (isFocused && activeDraft && settledText === searchText && searchText !== routeText) {
+      router.setParams({ q: searchText || undefined });
+    }
+  }, [activeDraft, isFocused, routeText, router, searchText, settledText]);
 
   const { profile, isLoading, error, fullName } = useUserProfileCached(userId, {
     enabled: !!userId,
@@ -66,11 +110,9 @@ export default function PublicUserProfileScreen() {
   }, [userId, profile?.avatar]);
 
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('travels');
-  const [travelsLimit, setTravelsLimit] = useState(AUTHOR_TRAVELS_LIMIT);
 
   useEffect(() => {
     setActiveTab('travels');
-    setTravelsLimit(AUTHOR_TRAVELS_LIMIT);
   }, [userId]);
 
   const socials = useMemo(
@@ -124,20 +166,15 @@ export default function PublicUserProfileScreen() {
   const profileRank = useMemo(() => mapProfileRank(profile), [profile]);
   const headerRank = userAchievementsQuery.data?.rank ?? profileRank;
 
-  const authorTravelsQuery = useQuery<{ data: Travel[]; total: number }>({
-    queryKey: [...queryKeys.userTravels(userId), travelsLimit],
-    // F-14: публичная страница автора показывает только опубликованные маршруты
-    // (как счётчик в профиле), без черновиков.
-    queryFn: () => fetchTravels(0, travelsLimit, '', { user_id: userId, publish: 1, moderation: 1 }),
-    enabled: !!userId && !isBlockedByMe,
-    staleTime: 5 * 60 * 1000,
-    placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === userId ? keepPreviousData(previousData) : undefined,
-    retry: readRetryTwice,
-  });
+  const canReadTravels = !!userId && !isBlockedByMe;
+  const browseQuery = usePublicAuthorTravels(userId, '', canReadTravels);
+  const requestedSearch = search && !searchPending && activeTab === 'travels' ? search : null;
+  const searchQuery = usePublicAuthorTravels(userId, requestedSearch, canReadTravels && !!profile);
+  const routesQuery = search ? searchQuery : browseQuery;
+  const displayedRoutes = useMemo(() => routesQuery.data?.pages.flatMap((page) => page.data) ?? [], [routesQuery.data]);
+  const authorTravelsTotal = browseQuery.data?.pages.at(-1)?.total ?? (browseQuery.isError ? null : undefined);
 
-  const authorTravels = authorTravelsQuery.data?.data ?? [];
-  const authorTravelsTotal = authorTravelsQuery.data?.total ?? (authorTravelsQuery.isError ? null : undefined);
+  const handleSearchChange = (text: string) => setDraft({ authorId: userId, routeKey, routeText, text });
 
   const handleOpenTravel = useCallback(
     (travel: Travel) => {
@@ -146,11 +183,6 @@ export default function PublicUserProfileScreen() {
     },
     [router]
   );
-
-  const handleLoadMoreTravels = useCallback(() => {
-    if (typeof authorTravelsTotal !== 'number') return;
-    setTravelsLimit((current) => Math.min(current + AUTHOR_TRAVELS_LIMIT, authorTravelsTotal));
-  }, [authorTravelsTotal]);
 
   const handleWriteMessage = useCallback(() => {
     if (!userId) return;
@@ -268,7 +300,7 @@ export default function PublicUserProfileScreen() {
           ogType="website"
         />
       )}
-      <ScrollView style={[styles.scrollView, webTouchScrollStyle]} contentContainerStyle={styles.content}>
+      <ScrollView style={[styles.scrollView, webTouchScrollStyle]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {Platform.OS === 'web' && (
           <h1
             style={
@@ -329,13 +361,17 @@ export default function PublicUserProfileScreen() {
           />
         ) : (
           <PublicProfileTravelsTab
-            travels={authorTravels}
-            total={authorTravelsTotal ?? 0}
-            isLoading={authorTravelsQuery.isLoading}
-            isError={authorTravelsQuery.isError}
+            travels={displayedRoutes}
+            total={routesQuery.data?.pages.at(-1)?.total ?? 0}
+            searchText={searchText}
+            onSearchChange={handleSearchChange}
+            isLoading={searchPending || routesQuery.isLoading}
+            isError={routesQuery.isError}
+            hasNextPage={routesQuery.hasNextPage}
+            isLoadingMore={routesQuery.isFetchingNextPage}
             isMobile={isMobile}
             onOpenTravel={handleOpenTravel}
-            onLoadMore={handleLoadMoreTravels}
+            onLoadMore={() => { void routesQuery.fetchNextPage({ cancelRefetch: false }); }}
           />
         )}
       </ScrollView>

@@ -9,11 +9,29 @@ import { ProfileStatPills } from '@/components/profile/ProfileStatPills';
 import { i18n } from '@/i18n';
 
 let mockAuthorId = '7';
-jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ id: mockAuthorId }),
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
-  useIsFocused: () => false,
-}));
+let mockSearch: string | undefined;
+const mockRouteListeners = new Set<() => void>();
+const mockReadSearch = () => mockSearch;
+const mockSubscribeSearch = (listener: () => void) => {
+  mockRouteListeners.add(listener);
+  return () => { mockRouteListeners.delete(listener); };
+};
+const mockSetParams = jest.fn(({ q }: { q?: string }) => {
+  mockSearch = q;
+  mockRouteListeners.forEach((listener) => listener());
+});
+jest.mock('expo-router', () => {
+  const { useSyncExternalStore } = jest.requireActual('react');
+  return {
+    useLocalSearchParams: () => ({ id: mockAuthorId }),
+    useRoute: () => ({
+      key: `profile-${mockAuthorId}`,
+      params: { q: useSyncExternalStore(mockSubscribeSearch, mockReadSearch) },
+    }),
+    useRouter: () => ({ push: jest.fn(), back: jest.fn(), setParams: mockSetParams }),
+    useIsFocused: () => true,
+  };
+});
 jest.mock('@/hooks/useTheme', () => ({
   useThemedColors: () => new Proxy({}, { get: () => '#334455' }),
 }));
@@ -67,6 +85,8 @@ describe('public author route count readiness (#2335)', () => {
   let client: QueryClient;
   beforeEach(() => {
     mockAuthorId = '7';
+    mockSearch = undefined;
+    mockSetParams.mockClear();
     mockFetchTravels.mockReset();
     client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   });
@@ -118,7 +138,7 @@ describe('public author route count readiness (#2335)', () => {
     expect(view.queryByText('—')).toBeNull();
     if (total === 0) expect(within(view.getByLabelText('Маршруты: 0')).getByText('0')).toBeTruthy();
     else expect(view.getByText(trip.name)).toBeTruthy();
-    expect(mockFetchTravels).toHaveBeenCalledWith(0, 12, '', { user_id: '7', publish: 1, moderation: 1 });
+    expect(mockFetchTravels).toHaveBeenCalledWith(0, 12, '', { user_id: '7', publish: 1, moderation: 1 }, { signal: expect.anything() });
   });
 
   it('retains confirmed same-author count and cards when a refresh fails', async () => {
@@ -135,7 +155,7 @@ describe('public author route count readiness (#2335)', () => {
     expect(view.getByText(trip.name)).toBeTruthy();
   });
 
-  it('keeps pagination placeholders for the same author and excludes them for another', async () => {
+  it('keeps the previous page during pagination and isolates authors', async () => {
     mockFetchTravels.mockResolvedValue({ data: [trip], total: 15 });
     const view = await render(screen());
     await waitFor(() => expect(view.getAllByLabelText('Маршруты: 15')).toHaveLength(2));
@@ -144,7 +164,8 @@ describe('public author route count readiness (#2335)', () => {
     await fireEvent.press(view.getByText('Показать ещё'));
     expect(view.getAllByLabelText('Маршруты: 15')).toHaveLength(2);
     expect(view.getByText(trip.name)).toBeTruthy();
-    await act(async () => page.resolve({ data: [trip], total: 15 }));
+    expect(mockFetchTravels).toHaveBeenLastCalledWith(1, 12, '', { user_id: '7', publish: 1, moderation: 1 }, { signal: expect.anything() });
+    await act(async () => page.resolve({ data: [], total: 15 }));
     const nextAuthor = deferred<TravelsResult>();
     mockFetchTravels.mockReturnValue(nextAuthor.promise);
     mockAuthorId = '8';
@@ -154,5 +175,86 @@ describe('public author route count readiness (#2335)', () => {
     expect(view.queryByText(trip.name)).toBeNull();
     await act(async () => nextAuthor.reject(new Error('next author failed')));
     await waitFor(() => expect(view.getAllByLabelText('Маршруты: количество недоступно')).toHaveLength(2));
+  });
+
+  it('searches published routes across all pages and restores the search from the route', async () => {
+    const matches = Array.from({ length: 12 }, (_, index) => ({
+      id: 100 + index, name: `GR21 №${index + 1}`, slug: `gr21-${index + 1}`,
+    }) as Travel);
+    const lastMatch = { id: 200, name: 'GR21 №13', slug: 'gr21-13' } as Travel;
+    const authorFilter = { user_id: '7', publish: 1, moderation: 1 };
+    mockFetchTravels.mockImplementation(async (page, _size, query) => query
+      ? { data: page === 0 ? matches : [lastMatch], total: 13 }
+      : { data: [trip], total: 358 });
+
+    const view = await render(screen());
+    await view.findByText(trip.name);
+    const search = view.getByLabelText('Поиск по маршрутам автора');
+    await fireEvent.changeText(search, 'G');
+    await fireEvent.changeText(search, 'GR21');
+    expect(view.getByDisplayValue('GR21')).toBeTruthy();
+    expect(mockSetParams).not.toHaveBeenCalled();
+    expect(view.queryByText(trip.name)).toBeNull();
+    expect(view.queryByText('Маршруты не найдены')).toBeNull();
+    expect(mockFetchTravels).toHaveBeenCalledTimes(1);
+
+    await view.findByText('GR21 №1');
+    expect(mockSetParams.mock.calls).toEqual([[{ q: 'GR21' }]]);
+    expect(mockFetchTravels).toHaveBeenLastCalledWith(0, 12, 'GR21', authorFilter, { signal: expect.anything() });
+    expect(view.getByText('Найдено маршрутов: 13')).toBeTruthy();
+    expect(view.getAllByLabelText('Маршруты: 358')).toHaveLength(2);
+    await fireEvent.press(view.getByText('Показать ещё'));
+    await view.findByText(lastMatch.name);
+    expect(mockFetchTravels).toHaveBeenLastCalledWith(1, 12, 'GR21', authorFilter, { signal: expect.anything() });
+    expect(view.getByText('GR21 №1')).toBeTruthy();
+    expect(view.queryByText('Показать ещё')).toBeNull();
+
+    await view.unmount();
+    const returnedView = await render(screen());
+    expect(returnedView.getByDisplayValue('GR21')).toBeTruthy();
+    expect(returnedView.getByText(lastMatch.name)).toBeTruthy();
+  });
+
+  it('clears a confirmed empty search and cancels an obsolete query', async () => {
+    const obsoleteQuery = deferred<TravelsResult>();
+    mockSearch = 'obsolete';
+    mockFetchTravels.mockImplementation(async (_page, _size, query) => {
+      if (query === 'obsolete') return obsoleteQuery.promise;
+      return query ? { data: [], total: 0 } : { data: [trip], total: 358 };
+    });
+    const view = await render(screen());
+    const initialRequest = mockFetchTravels.mock.calls.find((args) => args[2] === 'obsolete');
+    expect(initialRequest?.[4]?.signal?.aborted).toBe(false);
+    await fireEvent.changeText(view.getByLabelText('Поиск по маршрутам автора'), 'Missing');
+    expect(initialRequest?.[4]?.signal?.aborted).toBe(true);
+    await view.findByText('Маршруты не найдены');
+    await act(async () => obsoleteQuery.resolve({ data: [trip], total: 1 }));
+    expect(view.queryByText(trip.name)).toBeNull();
+
+    await fireEvent.press(view.getByRole('button', { name: 'Сбросить поиск' }));
+    expect(mockSetParams).toHaveBeenLastCalledWith({ q: undefined });
+    expect(view.queryByText('Маршруты не найдены')).toBeNull();
+    expect(view.getByText(trip.name)).toBeTruthy();
+  });
+
+  it('lets a new author route and its direct query replace an uncommitted edit', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFetchTravels.mockResolvedValue({ data: [], total: 0 });
+      const view = await render(screen());
+      await fireEvent.changeText(view.getByLabelText('Поиск по маршрутам автора'), 'uncommitted');
+      mockAuthorId = '8';
+      mockSearch = 'trail %20';
+      await view.rerender(screen());
+      await act(async () => { jest.advanceTimersByTime(310); });
+
+      expect(view.getByDisplayValue('trail %20')).toBeTruthy();
+      expect(mockSetParams).not.toHaveBeenCalled();
+      expect(mockFetchTravels.mock.calls.map(([, , query, filter]) => [query, filter.user_id])).toEqual([
+        ['', '7'], ['', '8'], ['trail %20', '8'],
+      ]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
