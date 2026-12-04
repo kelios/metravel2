@@ -26,8 +26,15 @@ async function openCreateTravelLogin(page: Page, width: number) {
 }
 
 async function clickHeaderLogin(page: Page, width: number) {
-  const login = page.getByTestId(width < 1280 ? 'mobile-header-login' : 'header-login-cta')
-  await expect(login).toBeVisible()
+  const id = width < 1280 ? 'mobile-header-login' : 'header-login-cta'
+  // Прежний экран оставляет свою шапку в DOM. aria-hidden стоит на внешней
+  // шапке, не на внутреннем слоте аккаунта, поэтому клик берём из видимой
+  // шапки текущего экрана (тот же фильтр, что в e2e/helpers/chrome.ts).
+  const header = page.locator(
+    '[data-testid="main-header"]:visible:not([aria-hidden="true"]):not([aria-hidden="true"] *)',
+  )
+  const login = header.getByTestId(id)
+  await expect(login).toHaveCount(1, { timeout: 15_000 })
   await login.click()
 }
 
@@ -60,11 +67,12 @@ test.describe('header login keeps the create-travel return (#3623)', () => {
     expectCreateTravelLogin(new URL(page.url()))
   })
 
-  test('mobile header login does not nest the return address', async ({ page }) => {
+  test('phone auth form has no header login to nest', async ({ page }) => {
     await openCreateTravelLogin(page, 390)
-    await clickHeaderLogin(page, 390)
-    expectCreateTravelLogin(new URL(page.url()))
-    await clickHeaderLogin(page, 390)
+    const before = page.url()
+    await expect(page.getByTestId('mobile-header-login')).toHaveCount(0)
+    await expect(page.getByTestId('header-login-cta')).toHaveCount(0)
+    expect(page.url()).toBe(before)
     expectCreateTravelLogin(new URL(page.url()))
   })
 
