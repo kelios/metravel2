@@ -8928,6 +8928,17 @@ Android/iOS-specific behavior; его отсутствие вне scope не б�
   `e2e/search-filter-first-frame.spec.ts`; production `/search` 1440:
   CLS ≤0,01 без источников `filter-scrollview`. Приёмочные цифры — в #2765.
 
+### BELARUS-CATALOG-FRAME-001 — сдвиг колонки путеводителя при гидратации
+
+- **Problem key:** `belarus-catalog-first-frame-layout`.
+- **Задача:** #3639, связана с #2759/#1298. На `/travelsby` полный
+  серверный кадр сменялся живым списком с шириной 0, затем каталог
+  резервировал боковую колонку. На 1280×800 результаты смещались с
+  x=0 до x=344 и давали 0,571 из общего CLS 0,638.
+- **Постоянный контроль:** каркас и список используют общую геометрию
+  каталога. `e2e/belarus-catalog-first-frame.spec.ts` проверяет заголовок,
+  ссылки и CLS при отложенной загрузке скриптов на 390, 1024 и 1280 px.
+
 ### WIZARD-PUBLICATION-001 — legacy flags снимают pending_review при сохранении
 
 - **Problem key:** `wizard-pending-review-legacy-flags-drift`.

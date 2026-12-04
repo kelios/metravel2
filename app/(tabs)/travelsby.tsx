@@ -1,14 +1,16 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo } from 'react';
 import { Platform, StyleSheet, View, Text } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { useIsFocused } from 'expo-router';
 import { useThemedColors } from '@/hooks/useTheme';
+import { useResponsiveWidth } from '@/hooks/useResponsive';
 import { useAuth } from '@/context/AuthContext';
 import { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH } from '@/utils/seo';
 import FloatingActionButton from '@/components/ui/FloatingActionButton';
 import ListTravel from '@/components/listTravel/ListTravelRoute';
 import BelarusTravelHub from '@/components/listTravel/BelarusTravelHub';
+import CatalogIntroShell from '@/components/listTravel/CatalogIntroShell';
 import { trackContentCreateCtaClicked } from '@/utils/growthFunnelAnalytics';
 import { translate as i18nT } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider';
@@ -23,12 +25,9 @@ export default function TravelsByScreen() {
     const { t } = useTranslation();
     const { isAuthenticated } = useAuth((auth) => ({ isAuthenticated: auth.isAuthenticated }));
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const [canRenderList, setCanRenderList] = useState(Platform.OS !== 'web');
-
-    useEffect(() => {
-        if (Platform.OS !== 'web') return;
-        setCanRenderList(true);
-    }, []);
+    const viewportWidth = useResponsiveWidth();
+    const isWeb = Platform.OS === 'web';
+    const canRenderList = !isWeb || viewportWidth > 0;
 
     const handleCreateTravelPress = useCallback(() => {
         trackContentCreateCtaClicked({
@@ -44,7 +43,14 @@ export default function TravelsByScreen() {
 
     const title = t('seoStatic:root.travelsBy.title');
     const description = t('seoStatic:root.travelsBy.description');
-    const catalogIntro = Platform.OS === 'web' ? <BelarusTravelHub /> : null;
+    const catalogIntro = isWeb ? <BelarusTravelHub /> : null;
+    const fallback = isWeb ? (
+        <CatalogIntroShell>{catalogIntro}</CatalogIntroShell>
+    ) : (
+        <View style={styles.loading}>
+            <Text style={styles.loadingText}>{i18nT('shared:app.tabs.travelsby.zagruzka_6e1743d2')}</Text>
+        </View>
+    );
 
     return (
         <>
@@ -60,24 +66,14 @@ export default function TravelsByScreen() {
             )}
             <View style={styles.container}>
                 {canRenderList ? (
-                    <Suspense
-                        fallback={
-                            <>
-                                {catalogIntro}
-                                <View style={styles.loading}>
-                                    <Text style={styles.loadingText}>{i18nT('shared:app.tabs.travelsby.zagruzka_6e1743d2')}</Text>
-                                </View>
-                            </>
-                        }
-                    >
-                        <ListTravel catalogIntro={catalogIntro} enabled={isFocused} />
+                    <Suspense fallback={fallback}>
+                        <ListTravel
+                            catalogIntro={catalogIntro}
+                            enabled={isFocused}
+                            initialViewportWidth={isWeb ? viewportWidth : undefined}
+                        />
                     </Suspense>
-                ) : (
-                    <>
-                        {catalogIntro}
-                        <View style={styles.loadingShell} testID="travelsby-shell-placeholder" />
-                    </>
-                )}
+                ) : fallback}
 
                 {isAuthenticated && Platform.OS !== 'web' && (
                     <FloatingActionButton
@@ -102,10 +98,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     },
     loadingText: {
         color: colors.text,
-    },
-    loadingShell: {
-        flex: 1,
-        minHeight: 900,
     },
 });
 
