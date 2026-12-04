@@ -571,6 +571,29 @@ describe('TravelListItem media props on web', () => {
   });
 });
 
+describe('TravelListItem catalog return href (#3625)', () => {
+  const anchorHref = (hostContainer: Parameters<typeof getAllHosts>[0]) => {
+    const anchors = getAllHosts(hostContainer, (node) => node.type === 'a')
+    return anchors[0]?.props?.href as string | undefined
+  }
+
+  it('rewrites the real card link when the filtered listing changes', async () => {
+    const first = '/search?countries=1&sort=distance'
+    const next = '/search?countries=2&companions=4&search=%D0%BA%D1%80%D0%B0%D0%BA%D0%BE%D0%B2&from=Krak%C3%B3w&from_lat=50.06465&from_lng=19.94498'
+    const screen = await renderItem({ resultsReturnPath: first })
+
+    expect(anchorHref(screen.container)).toBe(
+      `/travels/test-travel?returnTo=${encodeURIComponent(first)}`,
+    )
+
+    await screen.rerenderItem({ resultsReturnPath: next })
+
+    expect(anchorHref(screen.container)).toBe(
+      `/travels/test-travel?returnTo=${encodeURIComponent(next)}`,
+    )
+  })
+})
+
 // #1626: карточка каталога на web — настоящий `<a>`. Интерактивные потомки внутри
 // ссылки невалидны по HTML и дают три остановки Tab на карточку, поэтому кнопки
 // действий рисуются соседями якоря. Кроме DOM-вложенности (её держит

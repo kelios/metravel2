@@ -132,6 +132,22 @@ describe('useBreadcrumbModel', () => {
     expect(fetchTravelBySlug).not.toHaveBeenCalled();
   });
 
+  it('keeps the routes crumb on the catalog and the back target on the filtered listing (#3625)', async () => {
+    usePathname.mockReturnValue('/travels/krakow-dog');
+    const listing = '/search?countries=2&companions=4&search=%D0%BA%D1%80%D0%B0%D0%BA%D0%BE%D0%B2&sort=distance&from=Krak%C3%B3w&from_lat=50.06465&from_lng=19.94498';
+    useLocalSearchParams.mockReturnValue({ returnTo: listing });
+    queryClient.setQueryData(queryKeys.travel('krakow-dog'), { name: 'Куда поехать из Кракова с собакой' });
+
+    const { result } = await renderHook(() => useBreadcrumbModel(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.items.length).toBeGreaterThan(0);
+    });
+
+    expect(result.current.items[0]).toEqual({ label: 'Маршруты', path: '/search' });
+    expect(result.current.backToPath).toBe(listing);
+  });
+
   it.each(['//evil.example/login', '/\\evil.example/login', '/\t/evil.example/login'])(
     'does not use the external return path %j in travel breadcrumbs',
     async (returnTo) => {

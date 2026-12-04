@@ -6,6 +6,7 @@ export const travelGenerated4 = {
   "articleAnswer.dog": "С собакой",
   "articleAnswer.threeChoices": "Три варианта",
   "components.travel.details.TravelHeroFavoriteToggle.guestSaveHint": "Войдите или зарегистрируйтесь, чтобы сохранить маршрут.",
+  "components.travel.details.TravelCatalogResultsLink.label": "К результатам",
   "components.travel.TravelWizardStepPublish.approved": "Одобрено",
   "components.travel.TravelWizardStepPublish.save": "Сохранить",
   "components.travel.PublishStatusSummaryPanel.saveChanges": "Сохранить изменения",

@@ -1,8 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Platform,
-} from 'react-native'
-import { usePathname, useRouter } from 'expo-router'
+import { Platform } from 'react-native'
+import { useLocalSearchParams, usePathname, useRouter } from 'expo-router'
 import { useRoute } from 'expo-router'
 import RenderTravelItem from './RenderTravelItem'
 import ListTravelTopContent from './parts/ListTravelTopContent'
@@ -61,7 +59,9 @@ import { isAiPicksEnabled } from '@/utils/aiPicksConfig';
 import { translate as i18nT } from '@/i18n';
 import { useDismissSearchCatalogPage } from './searchCatalogPageContext';
 import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
-import { useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
+import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
+import { readDepartureOriginFromParams } from '@/utils/departureOrigin';
+import { buildCatalogResultsReturnPath } from '@/utils/catalogResultsReturn';
 
 const isSearchPathname = (value: string | null | undefined): boolean =>
   /(^|\/)search\/?$/.test(String(value ?? ''));
@@ -75,6 +75,22 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const router = useRouter();
 
     const { user_id, normalizedSearchParam, initialFilter } = useListTravelInitialFilter();
+    const routeOriginParams = useLocalSearchParams<{
+      from?: string | string[];
+      from_lat?: string | string[];
+      from_lng?: string | string[];
+    }>();
+    const routeOrigin = useMemo(
+      () => readDepartureOriginFromParams({
+        from: routeOriginParams.from,
+        from_lat: routeOriginParams.from_lat,
+        from_lng: routeOriginParams.from_lng,
+      }),
+      [routeOriginParams.from, routeOriginParams.from_lat, routeOriginParams.from_lng],
+    );
+    // До гидратации город берём из адреса запроса, чтобы href карточки совпал
+    // с сервером. После неё источник — выбранный город, а не геопозиция.
+    const selectedDeparture = useDepartureOrigin();
     const useSharedWebFilters = Platform.OS === 'web' && (pathname === '/search' || pathname === '/travelsby');
     const { viewportState, width } = useListTravelViewportState(initialViewportWidth, useSharedWebFilters);
 
@@ -198,6 +214,15 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         initialFilter,
         distanceOrigin,
     });
+
+    const resultsReturnPath = useMemo(
+      () => buildCatalogResultsReturnPath({
+        pathname,
+        state: { filter, search: debSearch },
+        origin: hydrationReady ? selectedDeparture : routeOrigin,
+      }),
+      [debSearch, filter, hydrationReady, pathname, routeOrigin, selectedDeparture],
+    );
 
     // #3567: город отправления живёт в адресе (`from`, `from_lat`, `from_lng`) рядом с фильтрами.
     useDepartureOriginUrlSync(enabled && isCatalogUrlSyncPath(pathname));
@@ -503,11 +528,13 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
             imageHeight={searchCardImageHeight}
             viewportWidth={width}
             gridColumns={gridColumns}
+            resultsReturnPath={resultsReturnPath}
           />
         )
       },
       [
         authorFeedbackSlots,
+        resultsReturnPath,
         debSearch,
         handleDeletePress,
         isSiteSearch,

@@ -144,6 +144,8 @@ type Props = {
    * recycler's next `src` swap immediately cancels. See #1400.
    */
   mediaLoading?: 'lazy' | 'eager'
+  /** #3625: адрес отфильтрованной выдачи для `returnTo` на карточке каталога. */
+  resultsReturnPath?: string | null
 }
 
 function TravelListItem({
@@ -169,6 +171,7 @@ function TravelListItem({
   reserveMetadata = false,
   isDeleting = false,
   mediaLoading = 'eager',
+  resultsReturnPath = null,
 }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createTravelListItemStyles(colors), [colors])
@@ -238,6 +241,7 @@ function TravelListItem({
     isMetravel,
     selectable,
     onToggle,
+    resultsReturnPath,
   })
 
   const countries = useMemo(
@@ -825,6 +829,7 @@ function areEqual(prev: Props, next: Props) {
     prev.viewportWidth === next.viewportWidth &&
     prev.gridColumns === next.gridColumns &&
     prev.mediaLoading === next.mediaLoading &&
+    prev.resultsReturnPath === next.resultsReturnPath &&
     prev.webTouchAction === next.webTouchAction &&
     prev.reserveMetadata === next.reserveMetadata &&
     prev.isDeleting === next.isDeleting

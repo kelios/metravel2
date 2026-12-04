@@ -93,6 +93,7 @@ type RenderTravelItemProps = {
     isDeleting?: boolean;
     /** См. `TravelListItem.mediaLoading` — экраны без виртуализации передают `lazy` (#1285). */
     mediaLoading?: 'lazy' | 'eager';
+    resultsReturnPath?: string | null;
 };
 
 type TravelListItemCompatProps = React.ComponentProps<typeof TravelListItem> & {
@@ -125,6 +126,7 @@ function RenderTravelItem({
                               visualVariant = 'default',
                                isDeleting = false,
                                mediaLoading,
+                               resultsReturnPath = null,
                           }: RenderTravelItemProps) {
 
     const cardWidthNumber = useMemo(() => {
@@ -177,6 +179,7 @@ function RenderTravelItem({
                 viewportWidth={viewportWidth}
                 cardWidth={cardWidthNumber}
                 imageHeight={imageHeight}
+                resultsReturnPath={resultsReturnPath}
                 gridColumns={gridColumns}
                 hideAuthor={hideAuthor}
                 visualVariant={visualVariant}
@@ -219,6 +222,9 @@ function areEqual(prev: RenderTravelItemProps, next: RenderTravelItemProps) {
     if (prev.visualVariant !== next.visualVariant) return false;
     if (prev.isDeleting !== next.isDeleting) return false;
     if (prev.mediaLoading !== next.mediaLoading) return false;
+    // #3625: тот же маршрут остаётся на экране, когда меняются фильтры. Без
+    // этого сравнения href карточки держит выдачу первого кадра.
+    if (prev.resultsReturnPath !== next.resultsReturnPath) return false;
 
     return true;
 }

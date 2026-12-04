@@ -10,6 +10,8 @@ type Props = {
   isMetravel: boolean
   selectable: boolean
   onToggle?: () => void
+  /** #3625: полный адрес выдачи (`/search?countries=…`), а не только раздел. */
+  resultsReturnPath?: string | null
 }
 
 export function useTravelListItemNavigation({
@@ -17,11 +19,13 @@ export function useTravelListItemNavigation({
   isMetravel,
   selectable,
   onToggle,
+  resultsReturnPath = null,
 }: Props) {
   const pathname = usePathname()
 
   const returnToPath = useMemo(() => {
     if (isMetravel) return '/metravel'
+    if (resultsReturnPath) return resultsReturnPath
     const normalizedPathname =
       normalizeInternalReturnPath(pathname) ??
       (Platform.OS === 'web' && typeof window !== 'undefined'
@@ -29,7 +33,7 @@ export function useTravelListItemNavigation({
         : null)
     const navItem = HEADER_NAV_ITEMS.find((item) => !item.external && item.path === normalizedPathname)
     return navItem?.path || ''
-  }, [isMetravel, pathname])
+  }, [isMetravel, pathname, resultsReturnPath])
 
   const navigationUrl = useMemo(() => {
     if (!travelUrl) return ''

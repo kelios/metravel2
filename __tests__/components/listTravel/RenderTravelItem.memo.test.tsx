@@ -98,6 +98,38 @@ describe('RenderTravelItem memoization', () => {
 
     expect(mockTravelListItem).toHaveBeenCalledTimes(2)
   })
+
+  it('rerenders when the catalog return path changes (#3625)', async () => {
+    const props = {
+      item: baseTravel,
+      index: 0,
+      isMobile: false,
+      isSuperuser: false,
+      isMetravel: false,
+      isFirst: false,
+      isSelected: false,
+      selectable: false,
+      onToggle: jest.fn(),
+      onDeletePress: jest.fn(),
+      resultsReturnPath: '/search?countries=1',
+    }
+
+    const { rerender } = await render(<RenderTravelItem {...props} />)
+
+    expect(mockTravelListItem).toHaveBeenCalledTimes(1)
+
+    await rerender(
+      <RenderTravelItem
+        {...props}
+        resultsReturnPath="/search?countries=2&companions=4&from=Krak%C3%B3w"
+      />
+    )
+
+    expect(mockTravelListItem).toHaveBeenCalledTimes(2)
+    expect(mockTravelListItem.mock.lastCall?.[0].resultsReturnPath).toBe(
+      '/search?countries=2&companions=4&from=Krak%C3%B3w',
+    )
+  })
 })
 
 describe('author moderation identity and refresh', () => {

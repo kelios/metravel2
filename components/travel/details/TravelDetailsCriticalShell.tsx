@@ -46,6 +46,8 @@ import {
   buildTravelFirstScreenMetaParts,
 } from './travelFirstScreenLayout';
 import { travelAuthorProfilePath } from '@/utils/travelAuthorProfile';
+import { TravelCatalogResultsLink } from './TravelCatalogResultsLink';
+import { useCatalogResultsHref } from './useCatalogResultsHref';
 import { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable';
 
 // The travel name is the page's single semantic <h1>. In the DOM its heading row
@@ -195,6 +197,7 @@ export default function TravelDetailsCriticalShell({
   topNotice,
 }: TravelDetailsCriticalShellProps) {
   const colors = useThemedColors();
+  const catalogResultsHref = useCatalogResultsHref();
   const loaderPayload = useTravelLoaderPayload();
   const isRouterSsrTravel = Platform.OS === 'web' && Boolean(loaderPayload?.travel);
   const hasWebLayout = Platform.OS === 'web' && Boolean(travel);
@@ -376,6 +379,7 @@ export default function TravelDetailsCriticalShell({
   const contentColumn = travel ? (
     Platform.OS === 'web' ? (
       <>
+        <TravelCatalogResultsLink href={catalogResultsHref} />
         {webHeroBlock}
         {webContentBlock}
         {deferredContent}

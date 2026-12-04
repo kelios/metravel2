@@ -24,6 +24,7 @@ import type { PublicTrip } from '@/api/publicTrips';
 import { queryKeys } from '@/api/queryKeys';
 import { normalizeTravelRouteSegment } from '@/utils/travelRouteSegment';
 import { getFirstSearchParamValue, normalizeInternalReturnPath } from '@/utils/navigationReturnPath';
+import { splitInternalReturnTarget } from '@/utils/catalogResultsReturn';
 import { parseQuestLocaleRoute } from '@/utils/questLocalePath';
 import { localizeQuestCatalogHref } from '@/utils/questLocaleHubs';
 import type { SupportedLocale } from '@/i18n/config';
@@ -192,17 +193,23 @@ function isBelarusCountryName(value: unknown) {
 }
 
 function getTravelReturnContext(normalizedReturnTo: string, travelData: Travel | null | undefined) {
-  if (normalizedReturnTo === '/travelsby' && travelData?.countryName && !isBelarusCountryName(travelData.countryName)) {
+  const target = splitInternalReturnTarget(normalizedReturnTo);
+  // Крошка «Маршруты» остаётся входом в общий каталог. Полный адрес выдачи
+  // (страна, спутник, город, текст, сортировка) уходит в «Назад» и в ссылку
+  // «К результатам» на статье (#3625).
+  if (target.pathname === '/travelsby' && travelData?.countryName && !isBelarusCountryName(travelData.countryName)) {
     return {
       label: truncateLabel(travelData.countryName),
       path: '/search',
+      backHref: '/search',
     };
   }
 
-  const rootContext = HEADER_NAV_ITEMS.find((i) => i.path === normalizedReturnTo);
+  const rootContext = HEADER_NAV_ITEMS.find((i) => i.path === target.pathname);
   return {
-    label: rootContext?.label || toTitleFromSegment(normalizedReturnTo.replace(/^\//, '')),
-    path: normalizedReturnTo,
+    label: rootContext?.label || toTitleFromSegment(target.pathname.replace(/^\//, '')),
+    path: target.pathname || normalizedReturnTo,
+    backHref: target.href,
   };
 }
 
@@ -578,7 +585,7 @@ export function useBreadcrumbModel(): BreadcrumbModel {
           depth: 1,
           currentTitle: returnContext.label,
           pageContextTitle: returnContext.label,
-          backToPath: returnContext.path,
+          backToPath: returnContext.backHref,
           showBreadcrumbs: false,
         };
       }
@@ -594,7 +601,7 @@ export function useBreadcrumbModel(): BreadcrumbModel {
         depth: items.length + 1,
         currentTitle: travelTitle,
         pageContextTitle: returnContext.label,
-        backToPath: returnContext.path,
+        backToPath: returnContext.backHref,
         showBreadcrumbs: true,
       };
     }
