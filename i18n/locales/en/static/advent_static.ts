@@ -1,7 +1,7 @@
 export const adventStaticResources = {
   "page.title": "Traveller's Advent Calendar",
   "page.intro": "From 1 to 24 December a new door opens every day: a gift, a task and a reward. Missed doors can be opened later, but the streak only counts same-day opens. Three bonus doors: 25 December, 31 December and 7 January.",
-  "page.rules": "A door opens at midnight in your local time. Tasks and rewards need an account; guests see the gifts behind open doors.",
+  "page.rules": "A door opens at midnight in your local time. Guest tasks can be played right away; signing in is needed to count the reward. Tasks that need an account are not available to guests.",
   "page.rulesShort": "One door a day until 24 December. Missed doors can still be opened later, just without the streak.",
   "panel.bonusTitle": "Bonus doors",
   "panel.more": "Details",

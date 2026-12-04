@@ -1,7 +1,7 @@
 export const adventStaticResources = {
   "page.title": "Kalendarz adwentowy podróżnika",
   "page.intro": "Od 1 do 24 grudnia każdego dnia otwiera się nowe okienko: prezent, zadanie i nagroda. Pominięte okienka można otworzyć później, ale seria liczy się tylko dzień w dzień. Trzy okienka bonusowe — 25 grudnia, 31 grudnia i 7 stycznia.",
-  "page.rules": "Okienko otwiera się o północy czasu lokalnego. Zadania i nagrody są dostępne po zalogowaniu; gość widzi prezenty z otwartych okienek.",
+  "page.rules": "Okienko otwiera się o północy czasu lokalnego. Zadania dostępne dla gościa można rozwiązywać od razu, a logowanie jest potrzebne, żeby zaliczyć nagrodę. Zadania wymagające konta nie są dostępne dla gościa.",
   "page.rulesShort": "Jedno okienko dziennie do 24 grudnia. Pominięte otworzysz później, ale bez serii.",
   "panel.bonusTitle": "Okienka bonusowe",
   "panel.more": "Więcej",
