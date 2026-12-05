@@ -1,5 +1,9 @@
 export const questsGenerated1 = {
-  "components.quests.questWizardStepCard.guestLimit": "Без облікового запису можна пройти перші завдання: {{count}}. Далі знадобиться безкоштовний обліковий запис — він збереже ваш прогрес.",
+  "components.quests.questWizardStepCard.guestLimit": "Без облікового запису можна відповісти на {{freeSteps}} будь-які завдання. Далі знадобиться безкоштовний обліковий запис — він збереже ваш прогрес.",
+  "components.quests.questWizardStepCard.guestLimit_one": "Без облікового запису можна відповісти на {{freeSteps}} будь-яке завдання. Далі знадобиться безкоштовний обліковий запис — він збереже ваш прогрес.",
+  "components.quests.questWizardStepCard.guestLimit_few": "Без облікового запису можна відповісти на {{freeSteps}} будь-які завдання. Далі знадобиться безкоштовний обліковий запис — він збереже ваш прогрес.",
+  "components.quests.questWizardStepCard.guestLimit_many": "Без облікового запису можна відповісти на {{freeSteps}} будь-яких завдань. Далі знадобиться безкоштовний обліковий запис — він збереже ваш прогрес.",
+  "components.quests.questWizardStepCard.guestLimit_other": "Без облікового запису можна відповісти на {{freeSteps}} будь-які завдання. Далі знадобиться безкоштовний обліковий запис — він збереже ваш прогрес.",
   "components.quests.QuestConsentGate.resumeQuest": "Продовжити квест",
   "components.quests.QuestConsentGate.resumeConsent": "Щоб продовжити квест, підтвердьте згоду з умовами.",
   "localeServing.versions": "Мовні версії квесту",

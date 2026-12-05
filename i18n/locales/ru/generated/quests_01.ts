@@ -1,5 +1,9 @@
 export const questsGenerated1 = {
-  "components.quests.questWizardStepCard.guestLimit": "Без аккаунта можно пройти первые задания: {{count}}. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.",
+  "components.quests.questWizardStepCard.guestLimit": "Без аккаунта можно ответить на {{freeSteps}} любых задания. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.",
+  "components.quests.questWizardStepCard.guestLimit_one": "Без аккаунта можно ответить на {{freeSteps}} любое задание. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.",
+  "components.quests.questWizardStepCard.guestLimit_few": "Без аккаунта можно ответить на {{freeSteps}} любых задания. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.",
+  "components.quests.questWizardStepCard.guestLimit_many": "Без аккаунта можно ответить на {{freeSteps}} любых заданий. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.",
+  "components.quests.questWizardStepCard.guestLimit_other": "Без аккаунта можно ответить на {{freeSteps}} любых задания. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.",
   "components.quests.QuestConsentGate.resumeQuest": "Продолжить квест",
   "components.quests.QuestConsentGate.resumeConsent": "Чтобы продолжить квест, подтвердите согласие с условиями.",
   "localeServing.versions": "Языковые версии квеста",

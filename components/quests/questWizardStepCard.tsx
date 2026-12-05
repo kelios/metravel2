@@ -593,7 +593,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
       {/* #3219: the account condition follows the start button, softly worded. */}
       {step.id === 'intro' && guestFreeSteps !== undefined && (
         <Text style={styles.legNote} testID="quest-intro-guest-limit">
-          {i18nT('quests:components.quests.questWizardStepCard.guestLimit', { count: formatInteger(guestFreeSteps) })}
+          {translatePlural('quests:components.quests.questWizardStepCard.guestLimit', guestFreeSteps, { freeSteps: formatInteger(guestFreeSteps) })}
         </Text>
       )}
 

@@ -1,5 +1,9 @@
 export const questsGenerated1 = {
-  "components.quests.questWizardStepCard.guestLimit": "Bez konta przejdziesz pierwsze zadania: {{count}}. Dalej przyda się bezpłatne konto — zapisze Twój postęp.",
+  "components.quests.questWizardStepCard.guestLimit": "Bez konta odpowiesz na {{freeSteps}} dowolne zadania. Dalej przyda się bezpłatne konto — zapisze Twój postęp.",
+  "components.quests.questWizardStepCard.guestLimit_one": "Bez konta odpowiesz na {{freeSteps}} dowolne zadanie. Dalej przyda się bezpłatne konto — zapisze Twój postęp.",
+  "components.quests.questWizardStepCard.guestLimit_few": "Bez konta odpowiesz na {{freeSteps}} dowolne zadania. Dalej przyda się bezpłatne konto — zapisze Twój postęp.",
+  "components.quests.questWizardStepCard.guestLimit_many": "Bez konta odpowiesz na {{freeSteps}} dowolnych zadań. Dalej przyda się bezpłatne konto — zapisze Twój postęp.",
+  "components.quests.questWizardStepCard.guestLimit_other": "Bez konta odpowiesz na {{freeSteps}} dowolnego zadania. Dalej przyda się bezpłatne konto — zapisze Twój postęp.",
   "components.quests.QuestConsentGate.resumeQuest": "Kontynuuj quest",
   "components.quests.QuestConsentGate.resumeConsent": "Aby kontynuować quest, zaakceptuj warunki.",
   "localeServing.versions": "Wersje językowe questu",

@@ -5,6 +5,7 @@ import i18n from '@/i18n/instance'
 import { resources } from '@/i18n/resources'
 import { SUPPORTED_LOCALES } from '@/i18n/config'
 import { formatInteger } from '@/i18n/format'
+import { translatePlural } from '@/i18n'
 import { getQuestFaqItems } from '@/screens/tabs/QuestsSeoIntroFaq'
 import { GUEST_QUEST_FREE_STEPS as progressLimit } from '@/utils/guestQuestProgress'
 
@@ -64,6 +65,31 @@ describe('guest quest registration promise', () => {
 
     expect(getQuestFaqItems()[5].a).toContain(noun)
     expect(getQuestFaqItems()[5].a).toBe(ssg.tp(`quests:${answerKey}`, limit, { freeSteps: formatInteger(limit, locale) }))
+  })
+
+  // #3584: the gate counts answers, not step numbers — a guest may answer any
+  // two tasks out of order, so the intro note must not promise "the first" ones.
+  const guestLimitKey = 'quests:components.quests.questWizardStepCard.guestLimit'
+  const firstWords = /перв|першы|перш|pierwsz|\bfirst\b/i
+  it.each(SUPPORTED_LOCALES.flatMap((locale) => [1, 2, 5].map((limit) => [locale, limit] as const)))(
+    'promises %s guests any %i answers, never "the first" tasks',
+    async (locale, limit) => {
+      await i18n.changeLanguage(locale)
+      const note = translatePlural(guestLimitKey, limit, { freeSteps: formatInteger(limit, locale) })
+
+      expect(note).toContain(formatInteger(limit, locale))
+      expect(note).not.toContain('{{')
+      expect(note).not.toMatch(firstWords)
+    },
+  )
+
+  it.each([
+    ['ru', 1, '1 любое задание'], ['ru', 2, '2 любых задания'], ['ru', 5, '5 любых заданий'],
+    ['be', 2, '2 любыя заданні'], ['uk', 2, '2 будь-які завдання'],
+    ['pl', 2, '2 dowolne zadania'], ['pl', 5, '5 dowolnych zadań'], ['en', 1, 'any 1 task.'], ['en', 2, 'any 2 tasks'],
+  ] as const)('declines the %s guest note for limit %i', async (locale, limit, phrase) => {
+    await i18n.changeLanguage(locale)
+    expect(translatePlural(guestLimitKey, limit, { freeSteps: formatInteger(limit, locale) })).toContain(phrase)
   })
 
   it('loads the shared gate limit in plain Node without native storage dependencies', () => {

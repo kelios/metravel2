@@ -1,5 +1,9 @@
 export const questsGenerated1 = {
-  "components.quests.questWizardStepCard.guestLimit": "The first tasks are open without an account: {{count}}. After that, a free account keeps your progress.",
+  "components.quests.questWizardStepCard.guestLimit": "Without an account, you can answer any {{freeSteps}} tasks. After that, a free account keeps your progress.",
+  "components.quests.questWizardStepCard.guestLimit_one": "Without an account, you can answer any {{freeSteps}} task. After that, a free account keeps your progress.",
+  "components.quests.questWizardStepCard.guestLimit_few": "Without an account, you can answer any {{freeSteps}} tasks. After that, a free account keeps your progress.",
+  "components.quests.questWizardStepCard.guestLimit_many": "Without an account, you can answer any {{freeSteps}} tasks. After that, a free account keeps your progress.",
+  "components.quests.questWizardStepCard.guestLimit_other": "Without an account, you can answer any {{freeSteps}} tasks. After that, a free account keeps your progress.",
   "components.quests.QuestConsentGate.resumeQuest": "Continue the quest",
   "components.quests.QuestConsentGate.resumeConsent": "Accept the terms to continue the quest.",
   "localeServing.versions": "Quest language versions",
