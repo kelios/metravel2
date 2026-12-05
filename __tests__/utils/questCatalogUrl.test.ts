@@ -4,7 +4,7 @@
  */
 import {
   ALL_QUESTS_ID, KIDS_FILTER_ID, NEARBY_ID, QUEST_CATALOG_RESTORED_CLASS, STORAGE_SELECTED_CITY,
-  getQuestCatalogRestoredSelectionScript, toCountrySelectionId,
+  getQuestCatalogRestoredSelectionScript, toCountrySelectionId, QUEST_CATALOG_URL_SLICE_SLUGS,
 } from '@/utils/questCatalogSelection'
 import {
   buildQuestCatalogUrlParams, getLastWrittenQuestCatalogUrlKey, getQuestCatalogUrlKey,
@@ -36,6 +36,12 @@ describe('условия каталога в адресе (#3606)', () => {
 
   it('условия адреса задают выбор целиком: один запрос — «Все квесты» и поиск', () => {
     expect(resolveQuestCatalogUrlSelection({ q: 'Краков' })).toEqual({ selectionId: ALL_QUESTS_ID, search: 'Краков' })
+  })
+
+  it('скрипт первого кадра знает те же подборки, что и адрес', () => {
+    for (const slug of QUEST_CATALOG_URL_SLICE_SLUGS) {
+      expect(resolveQuestCatalogUrlSelection({ slice: slug })?.selectionId).not.toBe(ALL_QUESTS_ID)
+    }
   })
 
   it('мусорные значения не становятся условиями', () => {
@@ -87,6 +93,9 @@ describe('условия каталога в адресе (#3606)', () => {
     ['/quests?slice=kids', null, true],
     ['/quests?q=%D0%B7%D0%B0%D0%BC%D0%BE%D0%BA', KIDS_FILTER_ID, false],
     ['/quests?view=map', KIDS_FILTER_ID, true],
+    ['/quests?slice=foo', null, false],
+    ['/quests?city=__x', null, false],
+    ['/quests?country=pl', null, true],
     ['/quests', KIDS_FILTER_ID, true],
   ])('первый кадр %s при сохранённом %s → класс %s', (url, saved, expected) => {
     window.history.replaceState({}, '', url)

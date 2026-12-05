@@ -542,7 +542,7 @@ function QuestsContentPanel({
                 nearbyWithLocation={placeId === nearbyId && !!userLoc}
                 citySelected={!!selectedCityId}
                 completedSlice={selectedCityId === COMPLETED_FILTER_ID}
-                combinedConditions={conditions.length >= 2}
+                combinedConditions={conditions.length >= 2 && !(placeId === nearbyId && !userLoc)}
                 isMobile={isMobile}
                 onClearSearch={clearSearch}
                 onResetFilters={onResetFilters}

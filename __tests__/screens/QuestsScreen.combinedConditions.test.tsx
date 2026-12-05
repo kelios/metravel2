@@ -7,7 +7,8 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
+import type QuestsMapSection from '@/screens/tabs/QuestsMapSection';
 import type QuestsContentPanel from '@/screens/tabs/QuestsContentPanel';
 import type { QuestMeta } from '@/utils/questAdapters';
 import { ALL_QUESTS_ID, KIDS_FILTER_ID, STORAGE_SELECTED_CITY } from '@/screens/tabs/QuestsScreen.helpers';
@@ -19,6 +20,7 @@ let mockContentProps: ContentProps;
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), useIsFocused: () => true }));
 jest.mock('@expo/vector-icons/Feather', () => 'Feather');
 jest.mock('@/components/MapPage/Map.web', () => () => null);
+jest.mock('@/screens/tabs/questCatalogLocation', () => ({ requestQuestCatalogLocation: async () => null }));
 jest.mock('@/components/seo/LazyInstantSEO', () => () => null);
 jest.mock('@/hooks/useQuestReturnVisit', () => ({ useQuestReturnVisit: () => {} }));
 jest.mock('@/hooks/useQuestReviewPrompt', () => ({ useQuestReviewPrompt: () => ({ prompt: null, dismiss: () => {} }) }));
@@ -107,4 +109,25 @@ it('пустое пересечение остаётся пустым с дву�
     await act(async () => { await mockContentProps.onResetFilters(); });
     await waitFor(() => expect(mockContentProps.questsAll).toHaveLength(4));
     expect(mockContentProps.conditions).toEqual([]);
+});
+
+it('подборка сохраняет область карты, а выбор места её заменяет (ревью #3605)', async () => {
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    const mapSection = () => (mockContentProps.mapSlot as ReactElement<ComponentProps<typeof QuestsMapSection>>).props;
+    await act(async () => { mockContentProps.onToggleViewMode(); });
+    await waitFor(() => expect(mockContentProps.mapSlot).toBeTruthy());
+    await act(async () => { mapSection().onMapMove({ latitude: 50, longitude: 20 }); });
+    await waitFor(() => expect(mapSection().showMapAreaSearch).toBe(true));
+    await act(async () => { mapSection().onSearchMapArea(); });
+    await waitFor(() => expect(mockContentProps.isMapAreaActive).toBe(true));
+
+    await act(async () => { mockContentProps.onShowKids?.(); });
+    await waitFor(() => expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID));
+    expect(mockContentProps.isMapAreaActive).toBe(true);
+
+    await chooseKrakow(screen);
+    await waitFor(() => expect(mockContentProps.placeId).toBe('7'));
+    expect(mockContentProps.isMapAreaActive).toBe(false);
+    expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID);
 });

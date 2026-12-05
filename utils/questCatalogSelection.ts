@@ -262,6 +262,9 @@ export function isNarrowingStoredQuestCatalogSelection(savedId: string | null): 
  * #3606: условия в адресе (`city`/`country`/`slice`/`theme`/`q`) задают выбор целиком
  * и важнее хранилища — тем же правилом, что `resolveQuestCatalogUrlSelection`.
  */
+/** Слаги подборок в адресе каталога (#3606); id подборок — в `utils/questCatalogUrl.ts`. */
+export const QUEST_CATALOG_URL_SLICE_SLUGS = ['kids', 'bike', 'reviewed', 'completed', 'completed-by-others', 'uncompleted'];
+
 export const QUEST_CATALOG_RESTORED_CLASS = 'quests-slice-restored';
 
 export function getQuestCatalogRestoredSelectionScript(): string {
@@ -270,7 +273,7 @@ export function getQuestCatalogRestoredSelectionScript(): string {
     const cls = JSON.stringify(QUEST_CATALOG_RESTORED_CLASS);
     const themes = JSON.stringify(getQuestThemeDefinitions().map((theme) => ({ id: theme.id, season: theme.season, preview: getQuestThemePreviewWindow(theme) })));
     const seasons = JSON.stringify(SEASONAL_THEMES.map(({ id, priority, rules }) => ({ id, priority, rules })));
-    return `(function(){try{var p=window.location.pathname.replace(/\\/+$/,'');if(p!=='/quests')return;var q=new URLSearchParams(window.location.search),v=null,u=false,ks=['q','city','country','slice','theme'];for(var k=0;k<ks.length;k++)if(q.has(ks[k]))u=true;if(u){if(q.get('city')||q.get('country')||q.get('slice'))v='url';if(q.has('theme')){var a=q.getAll('theme'),id=a.length===1?a[0].trim().toLowerCase():'',ts=${themes},now=new Date(),today={month:now.getMonth()+1,day:now.getDate()},calendar=${seasonalCalendarCore.toString()},isActive=${questThemeActiveCore.toString()},active=calendar(${seasons},{year:now.getFullYear(),month:today.month,day:today.day}).activeId;for(var i=0;i<ts.length;i++){if(ts[i].id===id&&isActive(ts[i],today,active,null))v=${JSON.stringify(THEME_FILTER_PREFIX)}+id}}}else{v=window.localStorage.getItem(${key})}if(v&&${keep}.indexOf(v)<0)document.documentElement.classList.add(${cls})}catch(_){}})();`;
+    return `(function(){try{var p=window.location.pathname.replace(/\\/+$/,'');if(p!=='/quests')return;var q=new URLSearchParams(window.location.search),v=null,u=false,ks=['q','city','country','slice','theme'];for(var k=0;k<ks.length;k++)if(q.has(ks[k]))u=true;if(u){var c=(q.get('city')||'').trim(),n=(q.get('country')||'').trim(),sl=(q.get('slice')||'').trim().toLowerCase();if((c&&c.indexOf('__')!==0&&c.indexOf('&')<0)||/^[a-z]{2}$/i.test(n)||${JSON.stringify(QUEST_CATALOG_URL_SLICE_SLUGS)}.indexOf(sl)>=0)v='url';if(q.has('theme')){var a=q.getAll('theme'),id=a.length===1?a[0].trim().toLowerCase():'',ts=${themes},now=new Date(),today={month:now.getMonth()+1,day:now.getDate()},calendar=${seasonalCalendarCore.toString()},isActive=${questThemeActiveCore.toString()},active=calendar(${seasons},{year:now.getFullYear(),month:today.month,day:today.day}).activeId;for(var i=0;i<ts.length;i++){if(ts[i].id===id&&isActive(ts[i],today,active,null))v=${JSON.stringify(THEME_FILTER_PREFIX)}+id}}}else{v=window.localStorage.getItem(${key})}if(v&&${keep}.indexOf(v)<0)document.documentElement.classList.add(${cls})}catch(_){}})();`;
 }
 
 export function getQuestCatalogRestoredSelectionCss(): string {

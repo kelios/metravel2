@@ -23,7 +23,7 @@ import { useQuestReturnVisit } from '@/hooks/useQuestReturnVisit';
 import { useQuestReviewPrompt } from '@/hooks/useQuestReviewPrompt';
 import QuestsContentPanel from './QuestsContentPanel';
 import {
-    applyQuestCatalogSelection, composeQuestCatalogSelection, parseQuestCatalogSelection, releaseQuestCatalogRestoredClass,
+    applyQuestCatalogSelection, composeQuestCatalogSelection, isQuestCatalogPlaceId, parseQuestCatalogSelection, releaseQuestCatalogRestoredClass,
 } from '@/utils/questCatalogSelection';
 import { useQuestPersonalSlices } from './useQuestPersonalSlices';
 import { getQuestFaqItems } from './QuestsSeoIntroFaq';
@@ -148,7 +148,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const nearbyRadiusKm = DEFAULT_NEARBY_RADIUS_KM;
     const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
     const closeFilterDrawer = useCallback(() => setFilterDrawerOpen(false), []);
-    const { viewMode, setViewMode: handleSetViewMode, toggleViewMode: handleToggleViewMode } =
+    const { viewMode, setViewMode: handleSetViewMode, toggleViewMode: handleToggleViewMode, applyUrlView } =
         useQuestCatalogViewMode(isFocused, closeFilterDrawer);
     useQuestCatalogUrlSync({ enabled: !route, isFocused, selectionRestored, selectionId: selectionId ?? ALL_QUESTS_ID, search: searchQuery, viewMode });
     const [sortOrder, setSortOrder] = useState<QuestSortOrder>('default');
@@ -250,13 +250,16 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             setNearbyRequestVersion((current) => current + 1);
         }
         setGeoMessage(null);
-        setPendingMapAreaCenter(null);
-        setActiveMapAreaCenter(null);
+        // Область карты — тоже место: подборка её сохраняет, место или передача заменяют.
+        if (replace || isQuestCatalogPlaceId(id)) {
+            setPendingMapAreaCenter(null);
+            setActiveMapAreaCenter(null);
+        }
         if (usesFilterDrawer) setFilterDrawerOpen(false);
         await savingSelection;
     }, [geoRequesting, usesFilterDrawer, select]);
     const handleSelectCity = useCallback((id: string) => selectCondition(id), [selectCondition]);
-    const applyHandoff = useCallback((id: string) => selectCondition(id, true), [selectCondition]);
+    const applyHandoff = useCallback((id: string) => { applyUrlView(); return selectCondition(id, true); }, [applyUrlView, selectCondition]);
 
     // Срез, переданный из профиля (#1794): задаёт выбор целиком.
     useQuestCatalogHandoff({ enabled: isFocused && !route, onApply: applyHandoff, getGeneration, canApply: canApplyHandoff });

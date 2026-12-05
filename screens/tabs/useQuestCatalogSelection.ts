@@ -134,7 +134,7 @@ export function useQuestCatalogSelection(
             const selection = resolveQuestThemeQuery(linkedTheme);
             if (selection === null) return;
             // A genuinely new identical native link is intentional; a simple refocus is not.
-            lastQuery.current = JSON.stringify(linkedTheme) ?? 'absent';
+            lastQuery.current = getQuestCatalogUrlKey({ theme: linkedTheme });
             pendingLinkQuery.current = lastQuery.current;
             explicitNextFocus.current = !isFocused;
             blockHandoff.current = true;

@@ -22,6 +22,8 @@ export function useQuestCatalogViewMode(isFocused: boolean, onChange: () => void
     const appliedQuery = useRef<QuestCatalogViewMode | null>(Platform.OS === 'web' ? null : viewQuery);
     const changeCallback = useRef(onChange);
     changeCallback.current = onChange;
+    const viewQueryRef = useRef(viewQuery);
+    viewQueryRef.current = viewQuery;
 
     useEffect(() => {
         if (!isFocused || viewQuery === appliedQuery.current) return;
@@ -41,5 +43,12 @@ export function useQuestCatalogViewMode(isFocused: boolean, onChange: () => void
         changeCallback.current();
     }, []);
 
-    return { viewMode, setViewMode, toggleViewMode };
+    // Передача среза с секции (#3653) — новое намерение, даже если адрес тот же, что и
+    // в прошлый раз (`/quests?view=map` после ручного переключения на список).
+    const applyUrlView = useCallback(() => {
+        appliedQuery.current = viewQueryRef.current;
+        setViewModeState(viewQueryRef.current ?? 'list');
+    }, []);
+
+    return { viewMode, setViewMode, toggleViewMode, applyUrlView };
 }

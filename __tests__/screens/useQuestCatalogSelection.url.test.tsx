@@ -1,10 +1,12 @@
 /** #3606: выбор и поиск каталога из адреса и обратно в адрес. */
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { useQuestCatalogSelection } from '@/screens/tabs/useQuestCatalogSelection';
+import { useQuestCatalogHandoff } from '@/screens/tabs/useQuestCatalogHandoff';
+import { useQuestCatalogViewMode } from '@/screens/tabs/useQuestCatalogViewMode';
 import { useQuestCatalogUrlSync } from '@/screens/tabs/useQuestCatalogUrlSync';
-import { ALL_QUESTS_ID, KIDS_FILTER_ID, STORAGE_SELECTED_CITY } from '@/utils/questCatalogSelection';
+import { ALL_QUESTS_ID, KIDS_FILTER_ID, STORAGE_PENDING_CATALOG_SELECTION, STORAGE_SELECTED_CITY } from '@/utils/questCatalogSelection';
 import { writeQuestCatalogUrl } from '@/utils/questCatalogUrl';
 
 let mockParams: Record<string, string | string[] | undefined> = {};
@@ -19,6 +21,7 @@ beforeEach(async () => {
     window.history.replaceState({}, '', '/quests');
 });
 afterEach(() => {
+    jest.restoreAllMocks();
     (Platform as { OS: string }).OS = oldPlatform;
 });
 
@@ -60,6 +63,42 @@ it('новая ссылка внутри приложения применяет
     await waitFor(() => expect(result.current.selectedCityId).toBe('__country__:PL'));
     expect(navigation).toHaveBeenCalledTimes(1);
     expect(onUrlSearch).toHaveBeenCalledWith('Краков');
+});
+
+it('native: после тёплой ссылки на тему передача из профиля и новый адрес снова применяются (ревью)', async () => {
+    (Platform as { OS: string }).OS = 'android';
+    let receive!: (event: { url: string }) => void;
+    jest.spyOn(Linking, 'addEventListener').mockImplementation((_type, listener) => {
+        receive = listener;
+        return { remove: jest.fn() };
+    });
+    const { result, rerender } = await renderHook(({ focused }) => {
+        const selection = useQuestCatalogSelection(focused, jest.fn());
+        useQuestCatalogHandoff({ enabled: focused, onApply: selection.select, getGeneration: selection.getGeneration, canApply: selection.canApplyHandoff });
+        return selection;
+    }, { initialProps: { focused: true } });
+    await act(async () => { receive({ url: 'metravel://quests?theme=detective' }); });
+    mockParams = { theme: 'detective' };
+    await rerender({ focused: true });
+    expect(result.current.selectedCityId).toBe('__theme__:detective');
+    await act(async () => { await result.current.select(ALL_QUESTS_ID); });
+    await rerender({ focused: false });
+    await AsyncStorage.setItem(STORAGE_PENDING_CATALOG_SELECTION, '__completed__');
+    await rerender({ focused: true });
+    await waitFor(() => expect(result.current.selectedCityId).toBe('__completed__'));
+    mockParams = { city: 'krakow' };
+    await rerender({ focused: true });
+    await waitFor(() => expect(result.current.selectedCityId).toBe('krakow'));
+});
+
+it('повторная передача на тот же /quests?view=map снова открывает карту (ревью #3653)', async () => {
+    mockParams = { view: 'map' };
+    const { result } = await renderHook(() => useQuestCatalogViewMode(true, jest.fn()));
+    await waitFor(() => expect(result.current.viewMode).toBe('map'));
+    await act(async () => { result.current.setViewMode('list'); });
+    expect(result.current.viewMode).toBe('list');
+    await act(async () => { result.current.applyUrlView(); });
+    expect(result.current.viewMode).toBe('map');
 });
 
 describe('запись адреса', () => {
