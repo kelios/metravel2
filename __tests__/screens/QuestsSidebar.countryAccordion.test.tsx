@@ -85,6 +85,14 @@ describe('страна в сайдбаре каталога', () => {
     expect(expanded.props.accessibilityRole).toBe('button');
   });
 
+  it('#3607: тумблер страны объявляется целой фразой «Показать/Скрыть квесты: <страна>»', async () => {
+    const props = baseProps({ collapsedCountryCodes: { BY: true, EE: false, OTHER: false } });
+    const { getByTestId } = await render(<QuestsSidebar {...props} />);
+
+    expect(getByTestId('quests-country-toggle-BY').props.accessibilityLabel).toBe('Показать квесты: Беларусь, 12 квестов');
+    expect(getByTestId('quests-country-toggle-EE').props.accessibilityLabel).toBe('Скрыть квесты: Эстония, 3 квеста');
+  });
+
   it('у страны с несколькими городами первым пунктом идёт «Все квесты страны»', async () => {
     const props = baseProps();
     const { getByTestId, getAllByRole } = await render(<QuestsSidebar {...props} />);

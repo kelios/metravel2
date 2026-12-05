@@ -57,7 +57,6 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsSidebar.ryadom_so_mnoy_value1_3b987cd8": "Рядом со мной, {{value1}}",
   "screens.tabs.QuestsSidebar.svernut_vse_c847c584": "Свернуть все",
   "screens.tabs.QuestsSidebar.svernut_vse_strany_ee35b08d": "Свернуть все страны",
-  "screens.tabs.QuestsSidebar.value1_gruppu_value2_value3_b04a718c": "{{value1}} группу {{value2}}, {{value3}}",
   "screens.tabs.QuestsSidebar.zakryt_menyu_8f129c26": "Закрыть меню",
   "screens.tabs.QuestsScreen.country.BY": "Беларусь",
   "screens.tabs.QuestsScreen.country.PL": "Польша",

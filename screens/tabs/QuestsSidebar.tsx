@@ -449,9 +449,12 @@ function QuestsSidebar({
                         const showAllCountryItem = group.code !== OTHER_COUNTRY_CODE && group.cities.length > 1;
                         // После сворачивания выбор внутри страны иначе не виден.
                         const showActiveMarker = isCollapsed && activeCountryCode === group.code;
-                        const collapseLabel = i18nT('quests:screens.tabs.QuestsSidebar.value1_gruppu_value2_value3_b04a718c', { value1: isCollapsed
-                            ? i18nT('quests:screens.tabs.QuestsSidebar.actions.expand')
-                            : i18nT('quests:screens.tabs.QuestsSidebar.actions.collapse'), value2: group.name || group.code, value3: countryQuestLabel });
+                        // #3607: one whole phrase per state — a verb glued to «группу» and a
+                        // country name cannot agree in Polish (or any locale with cases).
+                        const collapseLabelParams = { value1: group.name || group.code, value2: countryQuestLabel };
+                        const collapseLabel = isCollapsed
+                            ? i18nT('quests:screens.tabs.QuestsSidebar.showCountryQuests', collapseLabelParams)
+                            : i18nT('quests:screens.tabs.QuestsSidebar.hideCountryQuests', collapseLabelParams);
                         return (
                             <View key={group.code} style={styles.cityListSection}>
                                 <Pressable
