@@ -155,6 +155,10 @@ const QUEST_COVERS = [
   { quest_id: 'mstislavl-two-hills', assetsDir: 'mstislavlTwoHills', cover: 'cover.png' },
   { quest_id: 'alesund-art-nouveau-fire', assetsDir: 'alesundArtNouveauFire', cover: 'cover.png' },
   { quest_id: 'slutsk-belts-anastasia', assetsDir: 'slutskBeltsAnastasia', cover: 'cover.png' },
+  { quest_id: 'valletta-knights-grand-harbour', assetsDir: 'vallettaKnightsGrandHarbour', cover: 'cover.png' },
+  { quest_id: 'dublin-molly-malone', assetsDir: 'dublinMollyMalone', cover: 'cover.png' },
+  { quest_id: 'london-city-dragons', assetsDir: 'londonCityDragons', cover: 'cover.png' },
+  { quest_id: 'edinburgh-royal-mile-bobby', assetsDir: 'edinburghRoyalMileBobby', cover: 'cover.png' },
 ];
 
 function getMime(filePath) {

@@ -360,6 +360,11 @@ const QUESTS = [
     { questId: 'mstislavl-two-hills', dir: 'mstislavlTwoHills', finaleId: 372 },
     { questId: 'alesund-art-nouveau-fire', dir: 'alesundArtNouveauFire', finaleId: 373 },
     { questId: 'slutsk-belts-anastasia', dir: 'slutskBeltsAnastasia', finaleId: 374 },
+    // Пакет D11 — finaleId сверен по уникальному тексту финала 2026-12-05 (#3673)
+    { questId: 'valletta-knights-grand-harbour', dir: 'vallettaKnightsGrandHarbour', finaleId: 375 },
+    { questId: 'dublin-molly-malone', dir: 'dublinMollyMalone', finaleId: 376 },
+    { questId: 'london-city-dragons', dir: 'londonCityDragons', finaleId: 377 },
+    { questId: 'edinburgh-royal-mile-bobby', dir: 'edinburghRoyalMileBobby', finaleId: 378 },
     // Легенды, рождественская волна и Выборг (237–284, 289–290) — finaleId сверен по тексту финала 2026-11-08 (#3184)
     { questId: 'vitebsk-dark-chronicle', dir: 'vitebskDarkChronicle', finaleId: 237 },
     { questId: 'grodno-royal-shadows', dir: 'grodnoRoyalShadows', finaleId: 238 },
