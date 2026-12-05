@@ -631,6 +631,30 @@ describe('ярус сайта честно пуст (#3464): карточка п
     expect(promptOf('Маршрут до 20 км', [rabka, ruins, paris])).toEqual(['t603'])
   })
 
+  it('вопрос о квесте с границей длины: квест без факта длины остаётся «ближайшим», статью подтверждает только длина', () => {
+    // Приёмка 05.12.2026: длины нет ни у одного квеста каталога — «Квест в Минске до 5 км» получал пустую
+    // подсказку при живых квестах Минска, а «Пеший квест до 3 км в Кракове» — статьи о пеших маршрутах.
+    const minsk = quest({ id: 7, title: 'Квест по Минску: Верхний город', city: 'Минск', country: 'Беларусь', facts: { points: 10, duration_min: 120 } })
+    const krakowQuest = quest({ id: 2, title: 'Квест по Кракову: Вавельский дракон', city: 'Краков', country: 'Польша', facts: { points: 10, duration_min: 120 } })
+    const cityGuide = travel({ id: 568, title: 'Минск: что посмотреть за день', country: 'Беларусь', facts: { months: [6] } })
+
+    const asked = arrangeSources('Квест в Минске до 5 км', [minsk, cityGuide])
+    expect(asked.conditions).toMatchObject({ kind: 'quest', maxKm: 5 })
+    expect(groupOf(asked.sources, 'nearby')).toEqual(['t568'])
+    // Квест в подсказке, но без строки «почему подходит»: границу длины он не подтвердил.
+    expect(withoutNearby(asked.sources).map((source) => [source.source_id, source.why])).toEqual([['7', undefined]])
+
+    // Пеший маршрут без длины и статья-подборка на вопрос о квесте — не тот вид материала; с длиной в границах статья остаётся.
+    expect(promptOf('Пеший квест до 3 км в Кракове', [krakowQuest, mountains, camino])).toEqual(['q2'])
+    expect(promptOf('Пеший квест до 6 км', [krakowQuest, rabka, camino])).toEqual(expect.arrayContaining(['q2', 't603']))
+    expect(promptOf('Пеший квест до 6 км', [krakowQuest, rabka, camino])).not.toContain('t556')
+    // Квест другого вида уходит и здесь; вопрос о маршруте (не о квесте) правило не меняет.
+    expect(promptOf('Пеший квест до 3 км', [bikeQuest, krakowQuest])).toEqual(['q2'])
+    expect(promptOf('Szlak pieszy do 100 km w marcu', [paris, camino])).toEqual(['t556'])
+    // Вариант `off` — как до правила пустого яруса.
+    expect(promptOf('Квест в Минске до 5 км', [minsk, cityGuide], { siteTier: 'off' })).toContain('q7')
+  })
+
   it('вопрос без границы длины и с карточками места правило не трогает: «пешком по городу» городские материалы не теряет', () => {
     // Вид маршрута у городских материалов каталог не называет: требовать его подтверждения на любой вопрос с
     // видом (отвергнутый вариант) оставило бы «Что посмотреть в Кракове пешком?» без единой карточки.

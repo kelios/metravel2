@@ -184,8 +184,20 @@ export const arrangeSources = (query: string | null | undefined, sources: readon
   const needsLength = tier !== 'off' && lengthNamed
   const needsKind = kindNamed && noPlace && tier === 'nearest'
   const emptyPlace = noPlace && (tier === 'place' || (tier === 'route' && kindNamed))
-  const unconfirmed = (entry: Judged): boolean =>
-    emptyPlace || (needsKind && entry.route !== 'match') || (needsLength && entry.length !== 'match' && !(kindNamed && entry.route === 'match'))
+  // Вопрос о квесте с границей длины («Квест в Минске до 5 км», `conditions.kind`): длины квеста каталог не
+  // называет ни у одного — подтвердить границу нечем, и нарушить её квест тоже не может. Он остаётся «ближайшим
+  // из того, что есть», без строки «почему подходит» — как квесты от 90 минут на «до часа». Без этого подсказка
+  // была пуста при живых квестах места, а на «Пеший квест до 3 км в Кракове» вместо квестов Кракова шли статьи
+  // о пеших маршрутах других мест (приёмка 05.12.2026). Статья на такой вопрос — не тот вид материала: её
+  // подтверждает только длина в границах, совпавшего вида маршрута мало.
+  const questAsked = conditions.kind === 'quest'
+  const lengthUnconfirmed = (entry: Judged & { source: AiSource }): boolean => {
+    if (entry.length === 'match') return false
+    if (questAsked) return entry.source.type !== 'quest'
+    return !(kindNamed && entry.route === 'match')
+  }
+  const unconfirmed = (entry: Judged & { source: AiSource }): boolean =>
+    emptyPlace || (needsKind && entry.route !== 'match') || (needsLength && lengthUnconfirmed(entry))
   const selective = emptyPlace || needsLength || needsKind
   const judged = ofKind || selective ? verdicts : verdicts.map((entry) => (entry.route === 'other' ? { ...entry, dropped: false } : entry))
   // Убирать можно, когда остаётся чем ответить — карточка, которая условий не нарушает. «Квесты в Гродно
@@ -194,7 +206,7 @@ export const arrangeSources = (query: string | null | undefined, sources: readon
   // Карточка другой аудитории (`unfit`: детский квест на вопрос без детей) уходит всегда — пусть в
   // подсказке не останется ничего: модель честно скажет «подходящего нет», соседние карточки — «рядом».
   const canDrop = judged.some((entry) => !entry.dropped && entry.score >= 0)
-  const gone = (entry: Judged): boolean => entry.unfit || (canDrop && entry.dropped) || unconfirmed(entry) || (selective && entry.dropped)
+  const gone = (entry: Judged & { source: AiSource }): boolean => entry.unfit || (canDrop && entry.dropped) || unconfirmed(entry) || (selective && entry.dropped)
   const withWhy = (source: AiSource, reasons: readonly string[]): AiSource => (reasons.length ? { ...source, why: reasons.join(', ') } : source)
   const staying = judged.filter((entry) => !gone(entry))
   const ranked = staying.filter((entry) => movable(entry.source)).sort((a, b) => b.score - a.score || a.index - b.index)

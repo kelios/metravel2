@@ -451,13 +451,19 @@ export const findSubstitutedCards = ({ question, earlier = '', noPlace = false }
   const conditions = parseConditions([earlier, question].filter(Boolean).join('. '))
   const kind = conditions.route ? ROUTE_REASON_RU[conditions.route] : null
   const length = conditions.maxKm !== undefined || conditions.minKm !== undefined
+  const questAsked = conditions.kind === 'quest'
   const required = noPlace || length
   if (!noPlace && !kind && !length) return { named: [], fitting: true, required }
   const unmet = (card) => {
     // Служба сама сказала модели строкой подсказки, что о месте материала нет: подходящих карточек не было,
     // но ответ без признания — выбор модели (слой назначает `evaluateTurn`).
     if (noPlace) return 'место'
+    // Как в отборе подсказки (`arrangeSources`): на вопрос о квесте с границей длины («Квест в Минске до
+    // 5 км») квест остаётся «ближайшим из того, что есть» — длины квеста каталог не называет ни у одного, и
+    // назвать его в ответе не подмена. Статью на такой вопрос по-прежнему подтверждает только длина.
+    if (questAsked && length && card.type === 'quest') return null
     const why = String(card.why ?? '').toLowerCase()
+    if (questAsked && length) return KM_REASON_RE.test(why) ? null : 'длина'
     // Как в отборе подсказки (`SiteTierRule`): при названной границе длины карточку подтверждает и длина в
     // границах без вида маршрута в каталоге.
     if ((kind && why.includes(kind)) || (length && KM_REASON_RE.test(why))) return null

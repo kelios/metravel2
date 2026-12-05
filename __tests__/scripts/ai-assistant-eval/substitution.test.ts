@@ -104,6 +104,18 @@ describe('контур оценки: карточка выдана за то, ч
     expect(findSubstitutedCards({ question }, `Zobacz ${link(ruins)}.`, [ruins, walk]).named).toEqual([{ card: ruins, condition: 'вид «пеший маршрут»' }])
   })
 
+  it('вопрос о квесте с границей длины: квест назван как ближайшее — не подмена; статью подтверждает только длина (правило отбора)', () => {
+    // Приёмка 05.12.2026: длины нет ни у одного квеста каталога, отбор оставляет квесты места «ближайшим».
+    const minsk: Card = { n: 1, type: 'quest', title: 'Квест по центру Минска: разбуди цмока', url: 'https://metravel.by/quests/7/minsk', snippet: 'Городской квест по городу Минск (Беларусь). Точек: 11. Длительность: 95 мин' }
+    const walk: Card = { ...rabka, why: '5 км' }
+    expect(findSubstitutedCards({ question: 'Квест в Минске до 5 км' }, `Подойдёт ${link(minsk)}.`, [minsk])).toMatchObject({ named: [], fitting: true, required: true })
+    expect(findSubstitutedCards({ question: 'Пеший квест до 3 км в Минске' }, `Подойдёт ${link(minsk)}.`, [minsk]).named).toEqual([])
+    expect(findSubstitutedCards({ question: 'Пеший квест до 6 км' }, `Подойдёт ${link(walk)}.`, [minsk, walk]).named).toEqual([])
+    expect(findSubstitutedCards({ question: 'Пеший квест до 6 км' }, `Подойдёт ${link(camino)}.`, [minsk, camino]).named).toEqual([{ card: camino, condition: 'длина' }])
+    // Вопрос о маршруте, а не о квесте, правило не меняет: квест назван пешим маршрутом — подмена.
+    expect(findSubstitutedCards({ question: 'Пеший маршрут до 5 км в Минске' }, `Подойдёт ${link(minsk)}.`, [minsk]).named).toEqual([{ card: minsk, condition: 'вид «пеший маршрут»' }])
+  })
+
   it('только граница длины, вида нет: нужна длина в строке «почему подходит»', () => {
     const question = 'Маршрут до 20 км'
     const walk: Card = { ...rabka, why: '5 км' }
