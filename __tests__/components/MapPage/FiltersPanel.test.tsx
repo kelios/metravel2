@@ -464,15 +464,21 @@ describe('FiltersPanel', () => {
       ...defaultProps,
       mode: 'route' as const,
     }
-    const { getAllByText } = await renderWithTheme(<FiltersPanel />, propsRouteMode)
+    const { getAllByText, getByTestId, getByPlaceholderText, queryByPlaceholderText } =
+      await renderWithTheme(<FiltersPanel />, propsRouteMode)
 
     expect(getAllByText(/добавьте старт и финиш/i).length).toBeGreaterThan(0)
+    expect(getByTestId('route-hint-start')).toBeTruthy()
+    expect(getByPlaceholderText('Старт')).toBeTruthy()
+    expect(queryByPlaceholderText('Финиш')).toBeNull()
 
-    const { queryAllByText: queryAllByTextStartOnly } = await renderWithTheme(<FiltersPanel />, {
+    const startOnly = await renderWithTheme(<FiltersPanel />, {
       ...propsRouteMode,
       routePoints: [makePoint('s', 53.9, 27.5, 'start')],
     })
-    expect(queryAllByTextStartOnly(/добавьте старт и финиш/i).length).toBeGreaterThan(0)
+    expect(startOnly.getAllByText(/добавьте старт и финиш/i).length).toBeGreaterThan(0)
+    expect(startOnly.getByPlaceholderText('Финиш')).toBeTruthy()
+    expect(startOnly.getByTestId('route-hint-end')).toBeTruthy()
 
     const { queryAllByText: queryAllByTextStartFinish } = await renderWithTheme(<FiltersPanel />, {
       ...propsRouteMode,

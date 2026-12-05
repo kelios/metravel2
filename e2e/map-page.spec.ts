@@ -1211,7 +1211,8 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
     const endInput = page.getByPlaceholder('Финиш');
 
     await expect(startInput).toBeVisible({ timeout: 30_000 });
-    await expect(endInput).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('route-hint-start')).toBeVisible();
+    await expect(endInput).toHaveCount(0);
 
     await startInput.click({ force: true });
     await startInput.fill('53.9006, 27.5590');
@@ -1220,10 +1221,14 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
     // Ensure blur in case Enter is not wired
     await startInput.press('Tab');
 
+    await expect(endInput).toBeVisible();
+    await expect(endInput).toBeEmpty();
     await endInput.click({ force: true });
     await endInput.fill('53.4539, 26.4729');
     await endInput.press('Enter');
     await endInput.press('Tab');
+    await expect(startInput).toHaveValue('53.90060, 27.55900');
+    await expect(endInput).toHaveValue('53.45390, 26.47290');
 
     // Build/refresh route (button exists in route mode)
     const buildBtn = page.getByTestId('filters-build-route-button');

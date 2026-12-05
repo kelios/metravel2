@@ -195,6 +195,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
       >
         {onAddressSelect && (
           <RouteBuilder
+            startSelected={startSelected}
             startAddress={startAddress}
             endAddress={endAddress}
             onAddressSelect={onAddressSelect}

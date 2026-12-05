@@ -9,6 +9,7 @@ import { translate as i18nT } from '@/i18n'
 
 
 interface RouteBuilderProps {
+  startSelected: boolean;
   startAddress: string;
   endAddress: string;
   onAddressSelect: (address: string, coords: LatLng, isStart: boolean) => void;
@@ -19,6 +20,7 @@ interface RouteBuilderProps {
 }
 
 const RouteBuilder: React.FC<RouteBuilderProps> = ({
+  startSelected,
   startAddress,
   endAddress,
   onAddressSelect,
@@ -82,32 +84,35 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
           </View>
         </View>
 
-        <View style={styles.connectorContainer}>
-          <View style={styles.connectorLine} />
-        </View>
-
-        <View style={styles.addressRow}>
-          <View style={[styles.addressIcon, styles.endIcon]}>
-            <MapIcon name="location-on" size={compact ? 14 : 16} color={colors.textOnDark} />
-          </View>
-          <View style={styles.addressInputWrapper}>
-            <AddressSearch
-              placeholder={i18nT('map:components.MapPage.RouteBuilder.finish_693a48bc')}
-              value={endAddress}
-              onAddressSelect={(addr, coords) => onAddressSelect(addr, coords, false)}
-              enableCoordinateInput
-              onClear={() => onAddressClear?.(false)}
-              dense={compact}
-            />
-          </View>
-        </View>
+        {startSelected && (
+          <>
+            <View style={styles.connectorContainer}>
+              <View style={styles.connectorLine} />
+            </View>
+            <View style={styles.addressRow}>
+              <View style={[styles.addressIcon, styles.endIcon]}>
+                <MapIcon name="location-on" size={compact ? 14 : 16} color={colors.textOnDark} />
+              </View>
+              <View style={styles.addressInputWrapper}>
+                <AddressSearch
+                  placeholder={i18nT('map:components.MapPage.RouteBuilder.finish_693a48bc')}
+                  value={endAddress}
+                  onAddressSelect={(addr, coords) => onAddressSelect(addr, coords, false)}
+                  enableCoordinateInput
+                  onClear={() => onAddressClear?.(false)}
+                  dense={compact}
+                />
+              </View>
+            </View>
+          </>
+        )}
       </View>
 
-      {!startAddress && (
+      {!startSelected && (
         <Text style={styles.hint} testID="route-hint-start">
           {i18nT('map:components.MapPage.RouteBuilder.kosnites_karty_ili_vvedite_adres_starta_f1abce46')}</Text>
       )}
-      {Boolean(startAddress) && !endAddress && (
+      {startSelected && !endAddress && (
         <Text style={styles.hint} testID="route-hint-end">
           {i18nT('map:components.MapPage.RouteBuilder.teper_vyberite_tochku_finisha_82361621')}</Text>
       )}
