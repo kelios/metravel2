@@ -4,10 +4,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 import {
     ALL_QUESTS_ID, STORAGE_SELECTED_CITY,
-    resolveQuestThemeQuery, resolveStoredQuestCatalogSelection, getQuestThemeQueryFromNavigationUrl,
+    resolveStoredQuestCatalogSelection,
 } from '@/utils/questCatalogSelection';
 import {
-    QUEST_CATALOG_URL_PARAMS, getLastWrittenQuestCatalogUrlKey, getQuestCatalogUrlKey, resolveQuestCatalogUrlSelection,
+    QUEST_CATALOG_URL_PARAMS, getLastWrittenQuestCatalogUrlKey, getQuestCatalogParamsFromNavigationUrl, getQuestCatalogUrlKey, resolveQuestCatalogUrlSelection,
 } from '@/utils/questCatalogUrl';
 
 /**
@@ -130,16 +130,18 @@ export function useQuestCatalogSelection(
     useEffect(() => {
         if (Platform.OS === 'web' || routeMode) return undefined;
         const subscription = Linking.addEventListener('url', ({ url }) => {
-            const linkedTheme = getQuestThemeQueryFromNavigationUrl(url);
-            const selection = resolveQuestThemeQuery(linkedTheme);
-            if (selection === null) return;
+            // #3606: ссылка несёт все условия каталога; ключ — тот же, что у параметров роутера.
+            const linked = getQuestCatalogParamsFromNavigationUrl(url);
+            const selection = linked && resolveQuestCatalogUrlSelection(linked);
+            if (!linked || !selection) return;
             // A genuinely new identical native link is intentional; a simple refocus is not.
-            lastQuery.current = getQuestCatalogUrlKey({ theme: linkedTheme });
+            lastQuery.current = getQuestCatalogUrlKey(linked);
             pendingLinkQuery.current = lastQuery.current;
             explicitNextFocus.current = !isFocused;
             blockHandoff.current = true;
             navigationCallback.current();
-            void select(selection);
+            void select(selection.selectionId);
+            if (selection.search) urlSearchCallback.current?.(selection.search);
         });
         return () => subscription.remove();
     }, [isFocused, routeMode, select]);

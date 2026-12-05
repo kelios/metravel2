@@ -8,7 +8,8 @@ import {
 } from '@/utils/questCatalogSelection'
 import {
   buildQuestCatalogUrlParams, getLastWrittenQuestCatalogUrlKey, getQuestCatalogUrlKey,
-  resolveQuestCatalogUrlSelection, writeQuestCatalogUrl,
+  resolveQuestCatalogUrlSelection, writeQuestCatalogUrl, QUEST_CATALOG_URL_SLICE_SLUG_KEYS,
+  getQuestCatalogParamsFromNavigationUrl,
 } from '@/utils/questCatalogUrl'
 
 const OCTOBER = new Date(2026, 9, 15, 12)
@@ -39,9 +40,16 @@ describe('условия каталога в адресе (#3606)', () => {
   })
 
   it('скрипт первого кадра знает те же подборки, что и адрес', () => {
-    for (const slug of QUEST_CATALOG_URL_SLICE_SLUGS) {
-      expect(resolveQuestCatalogUrlSelection({ slice: slug })?.selectionId).not.toBe(ALL_QUESTS_ID)
-    }
+    expect([...QUEST_CATALOG_URL_SLICE_SLUGS].sort()).toEqual([...QUEST_CATALOG_URL_SLICE_SLUG_KEYS].sort())
+  })
+
+  it('ссылка приложения несёт все условия; чужие ссылки и пустой /quests — нет', () => {
+    expect(getQuestCatalogParamsFromNavigationUrl('https://metravel.by/quests?city=krakow&theme=detective&q=x'))
+      .toEqual({ city: 'krakow', theme: 'detective', q: 'x' })
+    expect(getQuestCatalogParamsFromNavigationUrl('metravel://quests/theme/legends')).toEqual({ theme: 'legends' })
+    expect(getQuestCatalogParamsFromNavigationUrl('metravel://quests?view=map')).toBeNull()
+    expect(getQuestCatalogParamsFromNavigationUrl('https://example.com/quests?city=krakow')).toBeNull()
+    expect(getQuestCatalogParamsFromNavigationUrl('https://metravel.by/quests/minsk?city=krakow')).toBeNull()
   })
 
   it('мусорные значения не становятся условиями', () => {
@@ -96,6 +104,7 @@ describe('условия каталога в адресе (#3606)', () => {
     ['/quests?slice=foo', null, false],
     ['/quests?city=__x', null, false],
     ['/quests?country=pl', null, true],
+    ['/quests?theme=missing&slice=kids', null, false],
     ['/quests', KIDS_FILTER_ID, true],
   ])('первый кадр %s при сохранённом %s → класс %s', (url, saved, expected) => {
     window.history.replaceState({}, '', url)

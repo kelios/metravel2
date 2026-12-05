@@ -1,7 +1,7 @@
 import {
     ALL_QUESTS_ID, BIKE_FILTER_ID, COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, KIDS_FILTER_ID, NEARBY_ID,
     REVIEWED_FILTER_ID, UNCOMPLETED_FILTER_ID, QUEST_CATALOG_SELECTION_JOINER, QUEST_CATALOG_VIEW_PARAM,
-    composeQuestCatalogSelection, parseCountrySelectionId, parseQuestCatalogSelection, parseThemeSelectionId,
+    composeQuestCatalogSelection, parseQuestCatalogNavigationUrl, parseCountrySelectionId, parseQuestCatalogSelection, parseThemeSelectionId,
     resolveQuestThemeQuery, toCountrySelectionId, type QuestCatalogViewMode,
 } from './questCatalogSelection';
 
@@ -30,6 +30,9 @@ const SLICE_BY_SLUG: Record<string, string> = {
     uncompleted: UNCOMPLETED_FILTER_ID,
 };
 const SLUG_BY_SLICE = Object.fromEntries(Object.entries(SLICE_BY_SLUG).map(([slug, id]) => [id, slug]));
+
+/** Слаги подборок адреса — для сверки со скриптом первого кадра. */
+export const QUEST_CATALOG_URL_SLICE_SLUG_KEYS = Object.keys(SLICE_BY_SLUG);
 
 export type QuestCatalogUrlSelection = { selectionId: string; search: string };
 
@@ -63,6 +66,19 @@ export function resolveQuestCatalogUrlSelection(
         selectionId: composeQuestCatalogSelection({ place, slice }),
         search: single(params.q).slice(0, QUEST_CATALOG_SEARCH_MAX_LENGTH),
     };
+}
+
+/** Условия каталога из ссылки, открытой в запущенном приложении (native `Linking`). */
+export function getQuestCatalogParamsFromNavigationUrl(url: string): QuestCatalogUrlParams | null {
+    const link = parseQuestCatalogNavigationUrl(url);
+    if (!link) return null;
+    if ('themeAlias' in link) return { theme: link.themeAlias };
+    const params: QuestCatalogUrlParams = {};
+    for (const key of QUEST_CATALOG_URL_PARAMS) {
+        const values = link.searchParams.getAll(key);
+        if (values.length) params[key] = values.length === 1 ? values[0] : values;
+    }
+    return hasQuestCatalogUrlSelection(params) ? params : null;
 }
 
 /** Параметры адреса для текущего состояния каталога; пустые условия не пишутся. */

@@ -91,6 +91,30 @@ it('native: после тёплой ссылки на тему передача 
     await waitFor(() => expect(result.current.selectedCityId).toBe('krakow'));
 });
 
+it('native: тёплая ссылка с городом, темой и запросом применяет все условия и не блокирует передачу (ревью)', async () => {
+    (Platform as { OS: string }).OS = 'android';
+    let receive!: (event: { url: string }) => void;
+    jest.spyOn(Linking, 'addEventListener').mockImplementation((_type, listener) => {
+        receive = listener;
+        return { remove: jest.fn() };
+    });
+    const onUrlSearch = jest.fn();
+    const { result, rerender } = await renderHook(({ focused }) => {
+        const selection = useQuestCatalogSelection(focused, jest.fn(), null, onUrlSearch);
+        useQuestCatalogHandoff({ enabled: focused, onApply: selection.select, getGeneration: selection.getGeneration, canApply: selection.canApplyHandoff });
+        return selection;
+    }, { initialProps: { focused: true } });
+    await act(async () => { receive({ url: 'https://metravel.by/quests?city=krakow&theme=detective&q=замок' }); });
+    mockParams = { city: 'krakow', theme: 'detective', q: 'замок' };
+    await rerender({ focused: true });
+    expect(result.current.selectedCityId).toBe('krakow&__theme__:detective');
+    expect(onUrlSearch).toHaveBeenCalledWith('замок');
+    await rerender({ focused: false });
+    await AsyncStorage.setItem(STORAGE_PENDING_CATALOG_SELECTION, '__completed__');
+    await rerender({ focused: true });
+    await waitFor(() => expect(result.current.selectedCityId).toBe('__completed__'));
+});
+
 it('повторная передача на тот же /quests?view=map снова открывает карту (ревью #3653)', async () => {
     mockParams = { view: 'map' };
     const { result } = await renderHook(() => useQuestCatalogViewMode(true, jest.fn()));
