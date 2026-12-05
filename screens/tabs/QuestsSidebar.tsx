@@ -189,7 +189,10 @@ type QuestsSidebarProps = {
     screenWidth: number;
     testID?: string;
     viewMode: 'list' | 'map';
+    /** Место каталога: «Все», «Рядом», город или страна. */
     selectedCityId: string | null;
+    /** #3605: подборка (дети, вело, тема, отзывы, личные срезы) — второе независимое условие. */
+    selectedSliceId?: string | null;
     /**
      * Страна, в которой лежит активный выбор (её город или она целиком), — из
      * `useQuestCountrySelection`, того же вывода, что раскрывает страну выбора.
@@ -223,6 +226,7 @@ function QuestsSidebar({
     testID,
     viewMode,
     selectedCityId,
+    selectedSliceId = null,
     activeCountryCode,
     nearbyRequesting,
     nearbyId,
@@ -248,16 +252,17 @@ function QuestsSidebar({
     const iconSize = isMobile ? 16 : 18;
     const hasCountryGroups = citiesByCountry.length > 0;
     const isNearbySelected = selectedCityId === nearbyId;
-    const isKidsSelected = selectedCityId === kidsFilterId;
-    const isBikeSelected = selectedCityId === bikeFilterId;
+    const isSliceSelected = (id: string) => selectedSliceId === id || selectedCityId === id;
+    const isKidsSelected = isSliceSelected(kidsFilterId);
+    const isBikeSelected = isSliceSelected(bikeFilterId);
     const reviewedQuestCount = cityQuestCountById[REVIEWED_FILTER_ID] || 0;
-    const isReviewedSelected = selectedCityId === REVIEWED_FILTER_ID;
+    const isReviewedSelected = isSliceSelected(REVIEWED_FILTER_ID);
     const completedQuestCount = cityQuestCountById[COMPLETED_FILTER_ID] || 0;
     const completedByOthersQuestCount = cityQuestCountById[COMPLETED_BY_OTHERS_FILTER_ID] || 0;
     const uncompletedQuestCount = cityQuestCountById[UNCOMPLETED_FILTER_ID] || 0;
-    const isCompletedSelected = selectedCityId === COMPLETED_FILTER_ID;
-    const isCompletedByOthersSelected = selectedCityId === COMPLETED_BY_OTHERS_FILTER_ID;
-    const isUncompletedSelected = selectedCityId === UNCOMPLETED_FILTER_ID;
+    const isCompletedSelected = isSliceSelected(COMPLETED_FILTER_ID);
+    const isCompletedByOthersSelected = isSliceSelected(COMPLETED_BY_OTHERS_FILTER_ID);
+    const isUncompletedSelected = isSliceSelected(UNCOMPLETED_FILTER_ID);
     const mapActionActive = viewMode === 'map';
     const mapActionLabel = viewMode === 'map' ? i18nT('quests:screens.tabs.QuestsSidebar.pokazat_kvesty_spiskom_0029a3b3') : i18nT('quests:screens.tabs.QuestsSidebar.pokazat_kvesty_na_karte_d06a6df4');
     const toggleAllLabel = areAllCountryGroupsCollapsed ? i18nT('quests:screens.tabs.QuestsSidebar.razvernut_vse_strany_58a7fc2c') : i18nT('quests:screens.tabs.QuestsSidebar.svernut_vse_strany_ee35b08d');
@@ -429,7 +434,7 @@ function QuestsSidebar({
                             icon={entry.icon}
                             label={entry.label}
                             count={count}
-                            active={selectedCityId === entry.selectionId}
+                            active={isSliceSelected(entry.selectionId)}
                             onPress={() => onSelectCity(entry.selectionId)}
                             accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.themeA11y', { value1: entry.label, value2: pluralizeQuest(count) })}
                             testID={`quests-sidebar-theme-${entry.id}`}

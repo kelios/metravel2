@@ -39,6 +39,8 @@ type QuestsMobileToolbarProps = {
     onToggleViewMode: () => void;
     onOpenFilterDrawer: () => void;
     selectedCityId: string | null;
+    /** #3605: подборка — отдельное условие рядом с местом. */
+    selectedSliceId?: string | null;
     kidsFilterId: string;
     bikeFilterId: string;
     nearbyId: string;
@@ -133,6 +135,7 @@ function QuestsMobileToolbar({
     onToggleViewMode,
     onOpenFilterDrawer,
     selectedCityId,
+    selectedSliceId = null,
     kidsFilterId,
     bikeFilterId,
     nearbyId,
@@ -145,8 +148,8 @@ function QuestsMobileToolbar({
     showResetChip,
     onResetFilters,
 }: QuestsMobileToolbarProps) {
-    const kidsActive = selectedCityId === kidsFilterId;
-    const bikeActive = selectedCityId === bikeFilterId;
+    const kidsActive = (selectedSliceId ?? selectedCityId) === kidsFilterId;
+    const bikeActive = (selectedSliceId ?? selectedCityId) === bikeFilterId;
     const nearbyActive = selectedCityId === nearbyId;
     const chipIconColor = (active: boolean) => (active ? colors.textOnPrimary : colors.primary);
 
@@ -194,7 +197,7 @@ function QuestsMobileToolbar({
                     testID="quests-show-bike"
                 />
                 {themeChips.map((entry) => {
-                    const active = selectedCityId === entry.selectionId;
+                    const active = (selectedSliceId ?? selectedCityId) === entry.selectionId;
                     return (
                         <ToolbarChip
                             key={entry.selectionId}

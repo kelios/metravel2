@@ -27,6 +27,8 @@ import { QuestPageColumns } from '@/components/quests/QuestPageColumns';
 import { pluralizeCities, pluralizeCompletions, pluralizeCountries, pluralizePlayers, pluralizeQuest, type QuestMeta, type QuestSortOrder, type QuestThemeEntry } from './questsShared';
 import { countQuestCatalogScale, isCatalogCompletionsPublic, isCatalogPlayersPublic } from '@/utils/questPublicStatsPolicy';
 import QuestsSortChips, { EMPTY_SORT_ORDERS } from './QuestsSortChips';
+import QuestsActiveConditions from './QuestsActiveConditions';
+import type { QuestCatalogCondition } from './useQuestCatalogConditions';
 
 import { translate as i18nT } from '@/i18n'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
@@ -36,6 +38,7 @@ import { lazyWithRetry } from '@/utils/chunkReload'
 // Отказ чанка после выката лечится общей перезагрузкой (`chunkReloadGuard`), а не
 // корневым ErrorBoundary: в чанке лежит и экран ошибки поиска с «Повторить» (#3379).
 const QuestsCatalogEmptyStates = lazyWithRetry(() => import('./QuestsCatalogEmptyStates'));
+const EMPTY_CONDITIONS: QuestCatalogCondition[] = [];
 
 const useWebLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -46,7 +49,13 @@ type QuestsContentPanelProps = {
     /** #3379: есть только пока чанк движка поиска не загрузился и после повторов. */
     retrySearch?: () => void;
     viewMode: 'list' | 'map';
+    /** Главное условие: подборка, иначе место — по нему заголовок и статистика. */
     selectedCityId: string | null;
+    /** #3605: место выдачи («Рядом» с расстояниями на карточках) и подборка. */
+    placeId?: string | null;
+    sliceId?: string | null;
+    /** #3605: активные условия выдачи; два и больше — ряд над результатами. */
+    conditions?: QuestCatalogCondition[];
     selectedCityName: string | null;
     nearbyId: string;
     kidsFilterId?: string;
@@ -119,6 +128,9 @@ function QuestsContentPanel({
     retrySearch,
     viewMode,
     selectedCityId,
+    placeId = selectedCityId,
+    sliceId = null,
+    conditions = EMPTY_CONDITIONS,
     selectedCityName,
     nearbyId,
     kidsFilterId = '__kids__',
@@ -171,6 +183,7 @@ function QuestsContentPanel({
     // выборка, а не ссылка на массив: переключатель «Популярные» отдаёт новый
     // массив того же набора, и по ссылке он схлопывал бы уже раскрытое окно.
     const catalogSelectionKey = [
+        placeId ?? '',
         selectedCityId ?? '',
         appliedSearchTerm ?? searchQuery,
         isMapAreaActive ? 'area' : '',
@@ -285,14 +298,14 @@ function QuestsContentPanel({
                 styles={styles}
                 cityId={getQuestCityId(quest)}
                 quest={quest}
-                nearby={selectedCityId === nearbyId && !!userLoc && !isMapAreaActive}
+                nearby={placeId === nearbyId && !!userLoc && !isMapAreaActive}
                 approximateDistance={getQuestLocationQuality(userLoc?.accuracyMeters) !== 'precise'}
                 cardWidth={questCardWidth}
                 index={index}
                 onOpen={onQuestOpen}
             />
         </View>
-    ), [getQuestCityId, isMapAreaActive, nearbyId, onQuestOpen, questCardWidth, selectedCityId, styles, userLoc]);
+    ), [getQuestCityId, isMapAreaActive, nearbyId, onQuestOpen, questCardWidth, placeId, styles, userLoc]);
 
     const questKeyExtractor = useCallback((quest: QuestListItem) => String(quest.id), []);
 
@@ -417,6 +430,7 @@ function QuestsContentPanel({
     );
 
     const clearSearch = useCallback(() => onSearchChange(''), [onSearchChange]);
+    const clearConditions = useCallback(() => { onSearchChange(''); onResetFilters(); }, [onSearchChange, onResetFilters]);
     const searchInputRef = useRef<TextInputInstance | null>(null);
     const focusSearch = useCallback(() => searchInputRef.current?.focus(), []);
 
@@ -461,7 +475,8 @@ function QuestsContentPanel({
             viewMode={viewMode}
             onToggleViewMode={onToggleViewMode}
             onOpenFilterDrawer={onOpenFilterDrawer}
-            selectedCityId={selectedCityId}
+            selectedCityId={placeId}
+            selectedSliceId={sliceId}
             kidsFilterId={kidsFilterId}
             bikeFilterId={bikeFilterId}
             nearbyId={nearbyId}
@@ -486,6 +501,7 @@ function QuestsContentPanel({
         </View>
     );
     const mobileTitleBlock = isMobile ? titleBlock : null;
+    const conditionsRow = <QuestsActiveConditions conditions={conditions} styles={styles} colors={colors} />;
 
     const geoMessageBlock = geoMessage ? (
         <View style={styles.nearbyCtaBlock}>
@@ -523,12 +539,14 @@ function QuestsContentPanel({
                 searchActive={searchActive}
                 empty={questsAll.length === 0}
                 isMapAreaActive={isMapAreaActive}
-                nearbyWithLocation={selectedCityId === nearbyId && !!userLoc}
+                nearbyWithLocation={placeId === nearbyId && !!userLoc}
                 citySelected={!!selectedCityId}
                 completedSlice={selectedCityId === COMPLETED_FILTER_ID}
+                combinedConditions={conditions.length >= 2}
                 isMobile={isMobile}
                 onClearSearch={clearSearch}
                 onResetFilters={onResetFilters}
+                onClearConditions={clearConditions}
             />
         </Suspense>
     ) : null;
@@ -536,7 +554,7 @@ function QuestsContentPanel({
         <>
             {emptyStates}
 
-            {!searchActive && !isMapAreaActive && selectedCityId === nearbyId && !userLoc && geoRequesting && dataLoaded && (
+            {!searchActive && !isMapAreaActive && placeId === nearbyId && !userLoc && geoRequesting && dataLoaded && (
                 <View style={styles.mapLoading} testID="quests-nearby-loading">
                     <ActivityIndicator color={colors.primary} />
                 </View>
@@ -551,6 +569,8 @@ function QuestsContentPanel({
             {contentHeader}
 
             {mobileTitleBlock}
+
+            {conditionsRow}
 
             {noticeSlot}
 
@@ -585,7 +605,7 @@ function QuestsContentPanel({
                                         styles={styles}
                                         cityId={getQuestCityId(quest)}
                                         quest={quest}
-                                        nearby={selectedCityId === nearbyId && !!userLoc && !isMapAreaActive}
+                                        nearby={placeId === nearbyId && !!userLoc && !isMapAreaActive}
                                         approximateDistance={getQuestLocationQuality(userLoc?.accuracyMeters) !== 'precise'}
                                         cardWidth={gridCardWidth}
                                         index={index}
@@ -618,6 +638,7 @@ function QuestsContentPanel({
                     ListHeaderComponent={
                         <>
                             {mobileTitleBlock}
+                            {conditionsRow}
                             {geoMessageBlock}
                             {searchActive ? null : introSlot}
                             {seoIntroSlot}

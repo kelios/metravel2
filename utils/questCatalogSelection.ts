@@ -145,6 +145,59 @@ export function countQuestCompletions<T extends {
 }
 
 /**
+ * #3605: место и подборка — два независимых условия каталога, а не один слот.
+ * Место — «Все квесты», «Рядом», город или страна; подборка — «Для детей»,
+ * «Вело», тема, «С отзывами», личные срезы. Выбор места не снимает подборку и
+ * наоборот, поэтому «Краков» + «Для детей» дают пересечение в любом порядке.
+ *
+ * Слот выбора остаётся одной строкой (хранилище, передача между экранами, скрипт
+ * первого кадра читают его как есть): пара записывается `<место>&<подборка>`,
+ * одиночное значение — прежним id. Старые сохранённые значения читаются без миграции.
+ */
+export const QUEST_CATALOG_SELECTION_JOINER = '&';
+
+export type QuestCatalogSelectionParts = { place: string; slice: string | null };
+
+/** Место каталога: «Все», «Рядом», страна или город (id города не начинается с `__`). */
+export function isQuestCatalogPlaceId(id: string): boolean {
+    return id === ALL_QUESTS_ID || id === NEARBY_ID || id.startsWith(COUNTRY_FILTER_PREFIX) || !id.startsWith('__');
+}
+
+export function parseQuestCatalogSelection(selectionId: string | null | undefined): QuestCatalogSelectionParts {
+    if (!selectionId) return { place: ALL_QUESTS_ID, slice: null };
+    const joinAt = selectionId.indexOf(QUEST_CATALOG_SELECTION_JOINER);
+    if (joinAt > 0) {
+        const place = selectionId.slice(0, joinAt);
+        const slice = selectionId.slice(joinAt + 1);
+        return {
+            place: isQuestCatalogPlaceId(place) ? place : ALL_QUESTS_ID,
+            slice: slice && !isQuestCatalogPlaceId(slice) ? slice : null,
+        };
+    }
+    return isQuestCatalogPlaceId(selectionId)
+        ? { place: selectionId, slice: null }
+        : { place: ALL_QUESTS_ID, slice: selectionId };
+}
+
+export function composeQuestCatalogSelection({ place, slice }: QuestCatalogSelectionParts): string {
+    if (!slice) return place;
+    return place === ALL_QUESTS_ID ? slice : `${place}${QUEST_CATALOG_SELECTION_JOINER}${slice}`;
+}
+
+/**
+ * Нажатие по условию в панели: «Все квесты» снимает всё, место заменяет место,
+ * подборка — подборку; второе условие остаётся. Пара целиком (передача с другого
+ * экрана, адрес) заменяет выбор.
+ */
+export function applyQuestCatalogSelection(currentId: string | null, chosenId: string): string {
+    if (chosenId === ALL_QUESTS_ID || chosenId.includes(QUEST_CATALOG_SELECTION_JOINER)) return chosenId;
+    const current = parseQuestCatalogSelection(currentId);
+    return isQuestCatalogPlaceId(chosenId)
+        ? composeQuestCatalogSelection({ place: chosenId, slice: current.slice })
+        : composeQuestCatalogSelection({ place: current.place, slice: chosenId });
+}
+
+/**
  * #3653: вид каталога в адресе — `/quests?view=map`. Секция с картой (`/quests/map`)
  * передаёт выбор среза каталогу и не должна терять карту: «Рядом со мной» с карты
  * открывает каталог в режиме карты, а не в списке. Любое другое значение — список.
@@ -183,8 +236,9 @@ export const STORAGE_PENDING_CATALOG_SELECTION = 'quests_pending_selection_v1';
  * мигрируем его в явное состояние «Все квесты».
  */
 export function resolveStoredQuestCatalogSelection(savedId: string | null): string {
-    if (!savedId || savedId === NEARBY_ID) return ALL_QUESTS_ID;
-    return savedId;
+    if (!savedId) return ALL_QUESTS_ID;
+    const parts = parseQuestCatalogSelection(savedId);
+    return composeQuestCatalogSelection({ place: parts.place === NEARBY_ID ? ALL_QUESTS_ID : parts.place, slice: parts.slice });
 }
 
 /**

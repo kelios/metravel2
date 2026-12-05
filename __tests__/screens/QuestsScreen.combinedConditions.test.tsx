@@ -1,0 +1,110 @@
+/**
+ * #3605: место (город/страна/«Рядом»), подборка («Для детей», вело, тема, личные
+ * срезы) и поиск — независимые условия каталога. «Краков» + «Для детей» дают
+ * пересечение в любом порядке, поиск сужает активную выдачу, каждое условие
+ * снимается отдельно, а пустое пересечение объясняется.
+ */
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import type { ComponentProps } from 'react';
+import type QuestsContentPanel from '@/screens/tabs/QuestsContentPanel';
+import type { QuestMeta } from '@/utils/questAdapters';
+import { ALL_QUESTS_ID, KIDS_FILTER_ID, STORAGE_SELECTED_CITY } from '@/screens/tabs/QuestsScreen.helpers';
+import QuestsScreen from '@/screens/tabs/QuestsScreen';
+
+type ContentProps = ComponentProps<typeof QuestsContentPanel>;
+let mockContentProps: ContentProps;
+
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), useIsFocused: () => true }));
+jest.mock('@expo/vector-icons/Feather', () => 'Feather');
+jest.mock('@/components/MapPage/Map.web', () => () => null);
+jest.mock('@/components/seo/LazyInstantSEO', () => () => null);
+jest.mock('@/hooks/useQuestReturnVisit', () => ({ useQuestReturnVisit: () => {} }));
+jest.mock('@/hooks/useQuestReviewPrompt', () => ({ useQuestReviewPrompt: () => ({ prompt: null, dismiss: () => {} }) }));
+jest.mock('@/hooks/useQuestsApi', () => ({ useQuestsList: () => ({ quests: mockQuests, loading: false, failed: false }) }));
+jest.mock('@/hooks/useResponsive', () => ({
+    useResponsive: () => ({ isMobile: false }),
+    useBreakpoints: () => ({ isMobile: false, width: 1280 }),
+}));
+jest.mock('@/screens/tabs/QuestsContentPanel', () => (props: ContentProps) => {
+    mockContentProps = props;
+    return null;
+});
+
+const quest = (id: string, cityId: string, cityName: string, countryCode: string, tags: string[] = []): QuestMeta => ({
+    id, numericId: id.length, title: id, cityId, cityName, countryCode, lat: 50, lng: 20, points: 3, durationMin: 60,
+    difficulty: 'easy', ratingAvg: null, ratingCount: 0, completionsCount: 0, viewsCount: 0, isCompletedByMe: false,
+    firstCompleter: null, tags,
+});
+
+const mockQuests: QuestMeta[] = [
+    quest('krakow-dragon-kids', '7', 'Краков', 'PL', ['kids']),
+    quest('krakow-history', '7', 'Краков', 'PL'),
+    quest('warsaw-mermaid-kids', '8', 'Варшава', 'PL', ['kids']),
+    quest('minsk-center', '4', 'Минск', 'BY'),
+];
+const ids = () => mockContentProps.questsAll.map((q) => q.id);
+
+const chooseKrakow = async (screen: Awaited<ReturnType<typeof render>>) => {
+    await fireEvent.press(screen.getByTestId('quests-country-toggle-PL'));
+    await fireEvent.press(screen.getByLabelText('Краков, 2 квеста'));
+};
+
+beforeEach(async () => {
+    (Platform as { OS: string }).OS = 'web';
+    await AsyncStorage.clear();
+});
+
+it('Краков, затем «Для детей» — пересечение, город не снимается', async () => {
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    await chooseKrakow(screen);
+    await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids', 'krakow-history']));
+
+    await act(async () => { mockContentProps.onShowKids?.(); });
+    await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids']));
+    expect(mockContentProps.placeId).toBe('7');
+    expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID);
+    expect(mockContentProps.conditions?.map((c) => [c.key, c.label])).toEqual([['place', 'Краков'], ['slice', 'Для детей']]);
+    expect(await AsyncStorage.getItem(STORAGE_SELECTED_CITY)).toBe(`7&${KIDS_FILTER_ID}`);
+});
+
+it('«Для детей», затем Краков — тот же результат', async () => {
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    await act(async () => { mockContentProps.onShowKids?.(); });
+    await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids', 'warsaw-mermaid-kids']));
+    await chooseKrakow(screen);
+    await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids']));
+});
+
+it('поиск сужает подборку, а не переключает выдачу; условия снимаются по одному', async () => {
+    await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    await act(async () => { mockContentProps.onShowKids?.(); });
+    await act(async () => { mockContentProps.onSearchChange('krakow'); });
+    await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids']));
+    expect(mockContentProps.conditions?.map((c) => c.key)).toEqual(['slice', 'search']);
+
+    await act(async () => { mockContentProps.conditions?.find((c) => c.key === 'slice')?.onRemove(); });
+    await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids', 'krakow-history']));
+    expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID);
+
+    await act(async () => { mockContentProps.conditions?.find((c) => c.key === 'search')?.onRemove(); });
+    await waitFor(() => expect(mockContentProps.questsAll).toHaveLength(4));
+});
+
+it('пустое пересечение остаётся пустым с двумя условиями, «Все квесты» снимает оба', async () => {
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    await fireEvent.press(screen.getByTestId('quests-country-toggle-BY'));
+    await fireEvent.press(screen.getByLabelText('Минск, 1 квест'));
+    await act(async () => { mockContentProps.onShowKids?.(); });
+    await waitFor(() => expect(mockContentProps.conditions).toHaveLength(2));
+    expect(mockContentProps.questsAll).toEqual([]);
+
+    await act(async () => { await mockContentProps.onResetFilters(); });
+    await waitFor(() => expect(mockContentProps.questsAll).toHaveLength(4));
+    expect(mockContentProps.conditions).toEqual([]);
+});

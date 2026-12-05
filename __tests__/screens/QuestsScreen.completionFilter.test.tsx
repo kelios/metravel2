@@ -171,7 +171,7 @@ describe.each([false, true])('completed by others (mobile=%s)', (mobile) => {
         expect(mockContentProps.questsAll).toHaveLength(4);
     });
 
-    it('sorts within the others slice and preserves global search and city navigation', async () => {
+    it('sorts within the others slice; search and city narrow it instead of replacing it (#3605)', async () => {
         mockMobile = mobile;
         mockQuests = SHARED_CATALOG().reverse();
         signIn();
@@ -184,8 +184,12 @@ describe.each([false, true])('completed by others (mobile=%s)', (mobile) => {
         await act(() => mockContentProps.onSelectSortOrder?.('popular'));
         await waitFor(() => expect(mockContentProps.questsAll.map((q) => q.id)).toEqual(['other-only', 'mine-and-other']));
 
+        // Поиск сужает активную выдачу: «mine-only» не пройден другими — пересечение пусто.
         await act(() => mockContentProps.onSearchChange('mine-only'));
-        await waitFor(() => expect(mockContentProps.questsAll.map((q) => q.id)).toEqual(['mine-only']));
+        await waitFor(() => expect(mockContentProps.conditions?.map((c) => c.key)).toEqual(['slice', 'search']));
+        expect(mockContentProps.questsAll).toEqual([]);
+        await act(() => mockContentProps.onSearchChange('other-only'));
+        await waitFor(() => expect(mockContentProps.questsAll.map((q) => q.id)).toEqual(['other-only']));
         await act(() => mockContentProps.onSearchChange(''));
         await waitFor(() => expect(mockContentProps.questsAll).toHaveLength(2));
         expect(mockContentProps.selectedCityId).toBe(COMPLETED_BY_OTHERS_FILTER_ID);
@@ -194,6 +198,11 @@ describe.each([false, true])('completed by others (mobile=%s)', (mobile) => {
         // Страны свёрнуты при входе: город виден после раскрытия его страны.
         await fireEvent.press(getByTestId('quests-country-toggle-BY'));
         await fireEvent.press(getByLabelText('Минск, 4 квеста'));
+        // Город — второе условие: подборка остаётся, выдача — её квесты в Минске.
+        await waitFor(() => expect(mockContentProps.placeId).toBe('minsk'));
+        expect(mockContentProps.sliceId).toBe(COMPLETED_BY_OTHERS_FILTER_ID);
+        expect(mockContentProps.questsAll).toHaveLength(2);
+        await act(() => mockContentProps.conditions?.find((c) => c.key === 'slice')?.onRemove());
         await waitFor(() => expect(mockContentProps.selectedCityId).toBe('minsk'));
         expect(mockContentProps.questsAll).toHaveLength(4);
     });
@@ -319,9 +328,9 @@ it('holds a restored personal slice until auth is resolved', async () => {
     expect(mockContentProps.selectedCityId).toBe(COMPLETED_FILTER_ID);
 });
 
-it('leaves the city slice untouched by the personal filters', async () => {
+it('keeps city counts independent of the personal filters and intersects the two (#3605)', async () => {
     // Regression control карточки: счётчики и состав городов не должны
-    // зависеть от того, что игрок уже прошёл.
+    // зависеть от того, что игрок уже прошёл; выбор города сужает личный срез.
     signIn();
     const { getByLabelText, getByTestId } = await render(<QuestsScreen />);
     await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
@@ -332,6 +341,11 @@ it('leaves the city slice untouched by the personal filters', async () => {
     // Страны свёрнуты при входе: город виден после раскрытия его страны.
     await fireEvent.press(getByTestId('quests-country-toggle-BY'));
     await fireEvent.press(getByLabelText('Минск, 4 квеста'));
+    await waitFor(() => expect(mockContentProps.placeId).toBe('minsk'));
+    expect(mockContentProps.questsAll.map((q) => q.id)).toEqual(['walked-one', 'walked-two']);
+    expect(await AsyncStorage.getItem(STORAGE_SELECTED_CITY)).toBe(`minsk&${COMPLETED_FILTER_ID}`);
+
+    await act(() => mockContentProps.conditions?.find((c) => c.key === 'slice')?.onRemove());
     await waitFor(() => expect(mockContentProps.selectedCityId).toBe('minsk'));
     expect(mockContentProps.questsAll.map((q) => q.id)).toEqual([
         'walked-one', 'fresh-one', 'walked-two', 'fresh-two',

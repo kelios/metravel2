@@ -12,9 +12,12 @@ type Props = {
     nearbyWithLocation: boolean;
     citySelected: boolean;
     completedSlice: boolean;
+    /** #3605: выдача собрана из двух и больше условий (место, подборка, поиск). */
+    combinedConditions?: boolean;
     isMobile: boolean;
     onClearSearch: () => void;
     onResetFilters: () => void;
+    onClearConditions?: () => void;
 };
 
 /**
@@ -31,11 +34,30 @@ export default function QuestsCatalogEmptyStates({
     nearbyWithLocation,
     citySelected,
     completedSlice,
+    combinedConditions = false,
     isMobile,
     onClearSearch,
     onResetFilters,
+    onClearConditions = onResetFilters,
 }: Props) {
     if (retrySearch) return <QuestLandingLoadError styles={styles} onRetry={retrySearch} />;
+    // #3605: пустое пересечение объясняется отдельно — условия видны над выдачей,
+    // каждое снимается там же; здесь — выход «сбросить все».
+    if (combinedConditions && empty) {
+        return (
+            <EmptyState
+                density="compact"
+                icon="filter"
+                title={i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyTitle')}
+                description={i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyDescription')}
+                variant="empty"
+                action={{
+                    label: i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyAction'),
+                    onPress: onClearConditions,
+                }}
+            />
+        );
+    }
     return (
         <>
             {searchActive && empty && (
