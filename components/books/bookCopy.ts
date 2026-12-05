@@ -151,6 +151,7 @@ const copy = {
   chipQuests: (params?: TranslationParams) => translatePlural('books:chipQuests', Number(params?.count), params),
   chipPages: (params?: TranslationParams) => translatePlural('books:chipPages', Number(params?.count), params),
   sheetCount: (params?: TranslationParams) => translatePlural('books:sheetCount', Number(params?.count), params),
+  sheetDuplex: (params?: TranslationParams) => translatePlural('books:sheetDuplex', Number(params?.count), params),
   chipFree: (params?: TranslationParams) => translate('books:chipFree', params),
   chipNoSignup: (params?: TranslationParams) => translate('books:chipNoSignup', params),
   chipPdfRu: (params?: TranslationParams) => translate('books:chipPdfRu', params),

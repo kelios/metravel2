@@ -1,14 +1,14 @@
 import React from 'react';
 import {act,render,fireEvent,screen,within} from '@testing-library/react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {formatNumber,translate} from '@/i18n';
+import {formatNumber,getFixedTranslator,translate} from '@/i18n';
 import BookRoute,{generateMetadata} from '@/app/(tabs)/books/[slug]';
 import {findReadyBook,findMuseumPassport} from '@/services/book/readyBooks/catalog';
 import {loadReadyBookMetadata} from '@/services/book/readyBooks/bookMetadata';
 import type {PublishedBook} from '@/services/book/readyBooks/publication';
 import {trackReadyBookEvent} from '@/utils/growthFunnelAnalytics';
 import {bookArtifactFilename} from '@/services/book/readyBooks/artifactFilename';
-import {describeArtifact,formatArtifactSize,visibleArtifacts} from '@/components/books/bookArtifacts';
+import {artifactSheetsPhrase,describeArtifact,formatArtifactSize,visibleArtifacts} from '@/components/books/bookArtifacts';
 import {publishedFixture} from '../../services/book/readyBooks/publicationFixtures';
 import {thematicPublished} from '../../services/book/readyBooks/thematicFixtures';
 
@@ -235,6 +235,31 @@ it('groups the A5 print packages and distinguishes ring-body, ring-cover and sew
   });
   expect(new Set(names).size).toBe(3);
   expect(names).toEqual(['Беларусь — акварель — A5 — проверочный лист, на кольцах, страницы.pdf','Беларусь — акварель — A5 — проверочный лист, на кольцах, обложка.pdf','Беларусь — акварель — A5 — проверочный лист, прошивка, страницы.pdf']);
+});
+it('physical sheets of home print files (#3676): a duplex PDF page is one A4 side, stickers print one side',async()=>{
+  const book=publishedFixture();
+  givenBook(book);
+  await renderDetails();fireEvent.click(sizeRadio('sizeAlbumTitle'));
+  const print=screen.getByRole('heading',{level:3,name:'printFiles'}).parentElement!;
+  const rings=book.artifacts.filter(file=>file.profileId==='album-a5'&&file.purpose==='home-rings');
+  expect(rings.length).toBeGreaterThan(0);
+  for(const file of rings){
+    const link=within(print).getByRole('link',{name:'download: '+describeArtifact(file,keyT as never)});
+    // The accessible name says the same paper count as the visible line.
+    expect(link.getAttribute('aria-label')).toContain(`sheetDuplex:${JSON.stringify({count:file.pageCount/2,value:formatNumber(file.pageCount/2)})}`);
+    const line=link.closest('li')!.textContent!;
+    expect(line).toContain(`chipPages:${JSON.stringify({count:file.pageCount,value:formatNumber(file.pageCount)})}`);
+    expect(line).toContain(`sheetDuplex:${JSON.stringify({count:file.pageCount/2,value:formatNumber(file.pageCount/2)})}`);
+    expect(line).not.toContain('sheetCount');
+  }
+  const t=(locale:string)=>((key:string,params?:Record<string,unknown>)=>getFixedTranslator(locale)(`books:${key}` as never,params as never)) as never;
+  expect(artifactSheetsPhrase({purpose:'home-rings',pageCount:52},t('en'))).toBe('26 A4 sheets, printed on both sides');
+  expect(artifactSheetsPhrase({purpose:'home-rings',pageCount:2},t('ru'))).toBe('1 лист A4, печать с двух сторон');
+  expect(artifactSheetsPhrase({purpose:'home-sewn',pageCount:52},t('ru'))).toBe('26 листов A4, печать с двух сторон');
+  expect(artifactSheetsPhrase({purpose:'control',pageCount:2},t('pl'))).toBe('1 arkusz A4, druk dwustronny');
+  expect(artifactSheetsPhrase({purpose:'stickers',pageCount:2},t('ru'))).toBe('2 листа A4');
+  expect(artifactSheetsPhrase({purpose:'read',pageCount:104},t('ru'))).toBeNull();
+  expect(artifactSheetsPhrase({purpose:'print-shop',pageCount:104},t('ru'))).toBeNull();
 });
 it('shows one file when the copy-shop PDF is byte-identical to the reading PDF and sizes small files in kilobytes',async()=>{
   const book=publishedFixture();

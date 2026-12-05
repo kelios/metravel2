@@ -2,16 +2,15 @@ import React,{useId} from 'react';
 import {bookArtifactFilename} from '@/services/book/readyBooks/artifactFilename';
 import type {PublishedArtifact,PublishedBook} from '@/services/book/readyBooks/publication';
 import {useBookCopy,type bookT} from '../bookCopy';
-import {describeArtifact,formatArtifactSize,visibleArtifacts} from '../bookArtifacts';
+import {artifactSheetsPhrase,describeArtifact,formatArtifactSize,visibleArtifacts} from '../bookArtifacts';
 import {EditionAccordion,EditionIcon} from './EditionParts.web';
-import {pageCountPhrase,sheetCountPhrase} from './editionModel';
+import {pageCountPhrase} from './editionModel';
 
 type T = typeof bookT;
 type Group = {key:string;title:Parameters<T>[0];hint:Parameters<T>[0];files:PublishedArtifact[];notes:string[]};
 
-/** Imposed A4 packages count physical sheets; every other PDF counts book pages. */
-const isImposed=(file:PublishedArtifact)=>file.purpose==='home-rings'||file.purpose==='home-sewn'||file.purpose==='stickers';
-const fileFacts=(file:PublishedArtifact,t:T)=>['PDF',isImposed(file)?sheetCountPhrase(file.pageCount,t):pageCountPhrase(file.pageCount,t),formatArtifactSize(file.bytes,t)].join(' · ');
+/** PDF pages, then the paper they take when that differs (#3676): «52 страницы · 26 листов A4, печать с двух сторон». */
+const fileFacts=(file:PublishedArtifact,t:T)=>['PDF',pageCountPhrase(file.pageCount,t),artifactSheetsPhrase(file,t),formatArtifactSize(file.bytes,t)].filter(Boolean).join(' · ');
 
 function fileLabel(file:PublishedArtifact,t:T,bothAssemblies:boolean){
   if(file.purpose==='control'){
@@ -68,7 +67,7 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
       </div>}
       {stickers.length>0&&<div className="rbe-dl-card">
         <div className="rbe-dl-thumb rbe-dl-thumb-sm rbe-dl-thumb-icon"><EditionIcon name="tag" size={28}/></div>
-        <div className="rbe-grow"><h3>{t('fileStickers')}</h3><p className="rbe-small">{[t(book.kind==='quests'?'fileStickersQuestHint':'fileStickersHint'),`${sheetCountPhrase(stickers[0].pageCount,t)} A4`,formatArtifactSize(stickers[0].bytes,t)].join(' · ')}</p></div>
+        <div className="rbe-grow"><h3>{t('fileStickers')}</h3><p className="rbe-small">{[t(book.kind==='quests'?'fileStickersQuestHint':'fileStickersHint'),artifactSheetsPhrase(stickers[0],t),formatArtifactSize(stickers[0].bytes,t)].join(' · ')}</p></div>
         <div className="rbe-dl-acts">{stickers.map(file=>link(file,t(file.variant==='no-background'?'noBackground':'color'),'rbe-btn rbe-btn-secondary rbe-btn-sm',false))}</div>
       </div>}
     </div>}

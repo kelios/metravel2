@@ -22,7 +22,6 @@ export function stopCountPhrase(book:CountedEdition,t:T){
   return book.kind==='quests'?t('chipQuests',params):t('chipPlaces',params);
 }
 export const pageCountPhrase=(count:number,t:T)=>t('chipPages',{count,value:formatNumber(count)});
-export const sheetCountPhrase=(count:number,t:T)=>t('sheetCount',{count,value:formatNumber(count)});
 
 /** One promise per edition family; the catalogue carries no per-book prose (design doc, data gap 1). */
 export function promiseText(book:FamilyEdition&CountedEdition,t:T){

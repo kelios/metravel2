@@ -17,6 +17,24 @@ export function formatArtifactSize(bytes:number,t:typeof bookT){
     : `${formatNumber(bytes/MEBIBYTE,{maximumFractionDigits:1})} ${t('megabytes')}`;
 }
 
+/**
+ * Paper a downloaded PDF takes (#3676). Home packages and their check sheets are imposed for
+ * duplex: each PDF page is one A4 side (publication.ts pins `padPageCount/2`, imposition puts a
+ * front and a back on every sheet). Stickers print on one side of each A4. Reading and copy-shop
+ * PDFs count book pages only.
+ */
+export function artifactSheets(file:Pick<PublishedArtifact,'purpose'|'pageCount'>):{sheets:number;duplex:boolean}|null{
+  if(file.purpose==='home-rings'||file.purpose==='home-sewn'||file.purpose==='control')return {sheets:Math.ceil(file.pageCount/2),duplex:true};
+  if(file.purpose==='stickers')return {sheets:file.pageCount,duplex:false};
+  return null;
+}
+export function artifactSheetsPhrase(file:Pick<PublishedArtifact,'purpose'|'pageCount'>,t:typeof bookT){
+  const paper=artifactSheets(file);
+  if(!paper)return null;
+  const params={count:paper.sheets,value:formatNumber(paper.sheets)};
+  return paper.duplex?t('sheetDuplex',params):`${t('sheetCount',params)} A4`;
+}
+
 /** One string serves both the visible file line and the download link's accessible name (#2951). */
 export function describeArtifact(file:PublishedArtifact,t:typeof bookT){
   return [
@@ -26,6 +44,7 @@ export function describeArtifact(file:PublishedArtifact,t:typeof bookT){
     file.variant&&t(file.variant==='color'?'color':'noBackground'),
     'PDF',
     t('pageCount',{count:formatNumber(file.pageCount)}),
+    artifactSheetsPhrase(file,t),
     formatArtifactSize(file.bytes,t),
   ].filter(Boolean).join(' · ');
 }
