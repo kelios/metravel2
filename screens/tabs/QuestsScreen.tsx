@@ -66,6 +66,7 @@ import { useQuestCatalogSelection, type QuestCatalogRouteSelection } from './use
 import { useQuestCountrySelection } from './useQuestCountrySelection';
 import { useQuestCatalogSearchQuery } from './useQuestCatalogSearchQuery';
 import { useQuestCatalogViewMode } from './useQuestCatalogViewMode';
+import { useQuestCatalogUrlSync } from './useQuestCatalogUrlSync';
 import { useQuestCatalogConditions } from './useQuestCatalogConditions';
 import { intersectQuestCatalogResults } from './questCatalogResults';
 import { useQuestCatalogOrder, useQuestCatalogSearchAnalytics, useQuestCatalogSearchResult } from './useQuestCatalogEngines';
@@ -129,7 +130,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             setPendingMapAreaCenter(null);
             setActiveMapAreaCenter(null);
             setFilterDrawerOpen(false);
-        }, route);
+        }, route, (search) => setSearchQuery(search));
     // #3605: место и подборка — два условия одного слота выбора; `selectedCityId` —
     // главное из них (подборка, иначе место) для заголовков, SEO и пустых состояний.
     const { place: placeId, slice: sliceId } = useMemo(() => parseQuestCatalogSelection(selectionId), [selectionId]);
@@ -149,6 +150,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const closeFilterDrawer = useCallback(() => setFilterDrawerOpen(false), []);
     const { viewMode, setViewMode: handleSetViewMode, toggleViewMode: handleToggleViewMode } =
         useQuestCatalogViewMode(isFocused, closeFilterDrawer);
+    useQuestCatalogUrlSync({ enabled: !route, isFocused, selectionRestored, selectionId: selectionId ?? ALL_QUESTS_ID, search: searchQuery, viewMode });
     const [sortOrder, setSortOrder] = useState<QuestSortOrder>('default');
     const [pendingMapAreaCenter, setPendingMapAreaCenter] = useState<QuestMapArea | null>(null);
     const [activeMapAreaCenter, setActiveMapAreaCenter] = useState<QuestMapArea | null>(null);

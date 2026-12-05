@@ -6,6 +6,9 @@ import {
     ALL_QUESTS_ID, STORAGE_SELECTED_CITY,
     resolveQuestThemeQuery, resolveStoredQuestCatalogSelection, getQuestThemeQueryFromNavigationUrl,
 } from '@/utils/questCatalogSelection';
+import {
+    QUEST_CATALOG_URL_PARAMS, getLastWrittenQuestCatalogUrlKey, getQuestCatalogUrlKey, resolveQuestCatalogUrlSelection,
+} from '@/utils/questCatalogUrl';
 
 /**
  * A catalog slice owned by the route itself (#2654): `/quests/<city>` is the
@@ -17,18 +20,27 @@ export type QuestCatalogRouteSelection = {
     onLeave: (selectionId: string) => void;
 };
 
-/** One selection owner for URL entry, saved restore, manual controls and profile handoff. */
+/**
+ * One selection owner for URL entry, saved restore, manual controls and profile handoff.
+ * #3606: the URL carries place, slice and search; `onUrlSearch` receives the search part
+ * whenever a URL selection is applied.
+ */
 export function useQuestCatalogSelection(
     isFocused: boolean,
     onNavigation: () => void,
     route: QuestCatalogRouteSelection | null = null,
+    onUrlSearch?: (search: string) => void,
 ) {
     const routeMode = route !== null;
     const routeRef = useRef(route);
     routeRef.current = route;
-    const { theme } = useLocalSearchParams<{ theme?: string | string[] }>();
-    const queryKey = JSON.stringify(theme) ?? 'absent';
-    const initial = useRef(resolveQuestThemeQuery(theme));
+    const params = useLocalSearchParams<Record<string, string | string[] | undefined>>();
+    const urlParams = Object.fromEntries(QUEST_CATALOG_URL_PARAMS.map((key) => [key, params[key]]));
+    const queryKey = getQuestCatalogUrlKey(urlParams);
+    const urlParamsRef = useRef(urlParams);
+    urlParamsRef.current = urlParams;
+    const initialUrl = useRef(resolveQuestCatalogUrlSelection(urlParams));
+    const initial = useRef(initialUrl.current?.selectionId ?? null);
     // The static web catalog has no query selection. Commit URL intent in the
     // first effect before storage, keeping the hydration render identical.
     const [selectedCityId, setSelectedCityId] = useState<string | null>(
@@ -44,6 +56,8 @@ export function useQuestCatalogSelection(
     const explicitNextFocus = useRef(false);
     const navigationCallback = useRef(onNavigation);
     navigationCallback.current = onNavigation;
+    const urlSearchCallback = useRef(onUrlSearch);
+    urlSearchCallback.current = onUrlSearch;
 
     const select = useCallback(async (id: string, persistedId = id) => {
         const routeSelection = routeRef.current;
@@ -70,6 +84,7 @@ export function useQuestCatalogSelection(
         const epoch = generation.current;
         if (initial.current !== null) {
             void select(initial.current);
+            if (initialUrl.current?.search) urlSearchCallback.current?.(initialUrl.current.search);
             return undefined;
         }
         void (async () => {
@@ -102,12 +117,15 @@ export function useQuestCatalogSelection(
         hasFocused.current = true;
         if (lastQuery.current === queryKey) return;
         lastQuery.current = queryKey;
-        const selection = resolveQuestThemeQuery(theme);
+        // «Назад» на адрес, который каталог записал сам (#3606), — то же состояние, не новый вход.
+        if (queryKey === getLastWrittenQuestCatalogUrlKey()) return;
+        const selection = resolveQuestCatalogUrlSelection(urlParamsRef.current);
         blockHandoff.current = selection !== null;
         if (selection === null) return;
         navigationCallback.current();
-        void select(selection);
-    }, [isFocused, queryKey, routeMode, select, theme]);
+        void select(selection.selectionId);
+        if (selection.search) urlSearchCallback.current?.(selection.search);
+    }, [isFocused, queryKey, routeMode, select]);
 
     useEffect(() => {
         if (Platform.OS === 'web' || routeMode) return undefined;

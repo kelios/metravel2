@@ -1,0 +1,102 @@
+/** #3606: выбор и поиск каталога из адреса и обратно в адрес. */
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import { useQuestCatalogSelection } from '@/screens/tabs/useQuestCatalogSelection';
+import { useQuestCatalogUrlSync } from '@/screens/tabs/useQuestCatalogUrlSync';
+import { ALL_QUESTS_ID, KIDS_FILTER_ID, STORAGE_SELECTED_CITY } from '@/utils/questCatalogSelection';
+import { writeQuestCatalogUrl } from '@/utils/questCatalogUrl';
+
+let mockParams: Record<string, string | string[] | undefined> = {};
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams }));
+
+const oldPlatform = Platform.OS;
+beforeEach(async () => {
+    mockParams = {};
+    await AsyncStorage.clear();
+    jest.clearAllMocks();
+    (Platform as { OS: string }).OS = 'web';
+    window.history.replaceState({}, '', '/quests');
+});
+afterEach(() => {
+    (Platform as { OS: string }).OS = oldPlatform;
+});
+
+it('ссылка с городом, подборкой и запросом важнее сохранённого выбора, первый web-кадр нейтрален', async () => {
+    await AsyncStorage.setItem(STORAGE_SELECTED_CITY, 'minsk');
+    mockParams = { city: 'krakow', slice: 'kids', q: 'замок' };
+    const onUrlSearch = jest.fn();
+    const renders: string[] = [];
+    const { result } = await renderHook(() => {
+        const selection = useQuestCatalogSelection(true, jest.fn(), null, onUrlSearch);
+        renders.push(selection.selectedCityId ?? '');
+        return selection;
+    });
+    expect(renders[0]).toBe(ALL_QUESTS_ID);
+    await waitFor(() => expect(result.current.selectedCityId).toBe(`krakow&${KIDS_FILTER_ID}`));
+    expect(onUrlSearch).toHaveBeenCalledWith('замок');
+    expect(AsyncStorage.getItem).not.toHaveBeenCalledWith(STORAGE_SELECTED_CITY);
+});
+
+it('«Назад» на адрес, записанный самим каталогом, не сбрасывает состояние', async () => {
+    const navigation = jest.fn();
+    const onUrlSearch = jest.fn();
+    const { result, rerender } = await renderHook(() => useQuestCatalogSelection(true, navigation, null, onUrlSearch));
+    await act(async () => { await result.current.select(`__nearby__&${KIDS_FILTER_ID}`); });
+    writeQuestCatalogUrl({ slice: 'kids', q: 'замок' });
+    mockParams = { slice: 'kids', q: 'замок' };
+    await rerender({});
+    expect(navigation).not.toHaveBeenCalled();
+    expect(onUrlSearch).not.toHaveBeenCalled();
+    expect(result.current.selectedCityId).toBe(`__nearby__&${KIDS_FILTER_ID}`);
+});
+
+it('новая ссылка внутри приложения применяется заново вместе с запросом', async () => {
+    const navigation = jest.fn();
+    const onUrlSearch = jest.fn();
+    const { result, rerender } = await renderHook(() => useQuestCatalogSelection(true, navigation, null, onUrlSearch));
+    mockParams = { country: 'pl', q: 'Краков' };
+    await rerender({});
+    await waitFor(() => expect(result.current.selectedCityId).toBe('__country__:PL'));
+    expect(navigation).toHaveBeenCalledTimes(1);
+    expect(onUrlSearch).toHaveBeenCalledWith('Краков');
+});
+
+describe('запись адреса', () => {
+    const renderSync = (initial: Parameters<typeof useQuestCatalogUrlSync>[0]) =>
+        renderHook((props: Parameters<typeof useQuestCatalogUrlSync>[0]) => useQuestCatalogUrlSync(props), { initialProps: initial });
+    const base = { enabled: true, isFocused: true, selectionRestored: true, selectionId: ALL_QUESTS_ID, search: '', viewMode: 'list' as const };
+    const pause = () => act(async () => { await new Promise((done) => setTimeout(done, 350)); });
+    const currentUrl = () => `${window.location.pathname}${window.location.search}`;
+
+    it('пишет условия после паузы и стирает снятые', async () => {
+        const { rerender } = await renderSync({ ...base, selectionId: `krakow&${KIDS_FILTER_ID}`, search: 'з' });
+        await rerender({ ...base, selectionId: `krakow&${KIDS_FILTER_ID}`, search: 'замок' });
+        expect(currentUrl()).toBe('/quests');
+        await pause();
+        expect(decodeURIComponent(currentUrl())).toBe('/quests?q=замок&city=krakow&slice=kids');
+        await rerender({ ...base, selectionId: 'krakow' });
+        await pause();
+        expect(currentUrl()).toBe('/quests?city=krakow');
+    });
+
+    it('не трогает адрес до восстановления выбора, на странице города и вне фокуса', async () => {
+        window.history.replaceState({}, '', '/quests?city=krakow');
+        for (const props of [
+            { ...base, selectionRestored: false },
+            { ...base, enabled: false },
+            { ...base, isFocused: false },
+        ]) {
+            await renderSync(props);
+            await pause();
+            expect(currentUrl()).toBe('/quests?city=krakow');
+        }
+    });
+
+    it('натив адрес не пишет', async () => {
+        (Platform as { OS: string }).OS = 'ios';
+        await renderSync({ ...base, selectionId: 'krakow' });
+        await pause();
+        expect(currentUrl()).toBe('/quests');
+    });
+});
