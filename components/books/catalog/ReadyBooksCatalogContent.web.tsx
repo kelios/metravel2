@@ -1,10 +1,11 @@
-import React,{useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {bookStyleKey} from '@/services/book/readyBooks/publicationState';
 import {miniDiaries,museumPassports,readyBooks} from '@/services/book/readyBooks/catalog';
-import {selectMuseumPassports} from '@/services/book/readyBooks/museumPassports';
-import {selectMiniDiaries} from '@/services/book/readyBooks/miniDiaries';
-import {bookSeries,catalogueTheme,groupCatalogue,selectCatalogue,type CatalogueCountry,type CatalogueTheme} from '@/services/book/readyBooks/seriesCatalog';
+import {bookSeries,catalogueTheme,groupCatalogue} from '@/services/book/readyBooks/seriesCatalog';
+import {useHydrationReady} from '@/hooks/useHydrationReady';
 import {formatNumber} from '@/i18n';
+import {readWebUrlQuery,replaceWebUrlQuery} from '@/utils/webUrlQuery';
+import {CATALOGUE_COUNTRIES,catalogueEmptyExits,catalogueQueryParams,offeredCatalogueThemes,parseCatalogueQuery,selectCatalogueResults,type CatalogueFilter} from './catalogFilters';
 import {useBookCopy} from '../bookCopy';
 import {EditionIcon,useEditionLink} from '../edition/EditionParts.web';
 import {pageCountPhrase,promiseText,stopCountPhrase} from '../edition/editionModel';
@@ -12,6 +13,7 @@ type CatalogBook=(typeof readyBooks)[number];
 const STYLE_BENEFIT={styleWatercolor:'styleBenefitWatercolor',stylePhoto:'styleBenefitPhoto',stylePhotoSources:'styleBenefitPhotoSources',styleGraphic:'styleBenefitGraphic',styleFantasy:'styleBenefitFantasy'} as const;
 const THEMES={all:'themeAll',mixed:'themeMixed',castles:'themeCastles',mountains:'themeMountains',quests:'themeQuests',museums:'themeMuseums'} as const;
 const COUNTRIES={all:'countryAll',BY:'countryBY',PL:'countryPL'} as const;
+const SOURCES={books:readyBooks,series:bookSeries,diaries:miniDiaries,passports:museumPassports};
 
 /**
  * Editions of one country share a title; the card names country and style so three
@@ -29,19 +31,49 @@ export function catalogCard(book:CatalogBook,t:ReturnType<typeof useBookCopy>){
 export default function ReadyBooksCatalogContent(){
   const bookT=useBookCopy();
   const link=useEditionLink();
-  const [theme,setTheme]=useState<CatalogueTheme>('all');
-  const [country,setCountry]=useState<CatalogueCountry>('all');
-  const {available,planned}=selectCatalogue(readyBooks,bookSeries,theme,country);
-  const compact=selectMiniDiaries(miniDiaries,theme,country);
-  const passports=selectMuseumPassports(museumPassports,theme,country);
+  const themes=useMemo(()=>offeredCatalogueThemes(SOURCES),[]);
+  // The static HTML knows no query: the first render is «all», the address is applied after hydration (#3695).
+  const [filter,setFilter]=useState<CatalogueFilter>({theme:'all',country:'all'});
+  const hydrated=useHydrationReady();
+  useEffect(()=>{
+    if(hydrated)setFilter(parseCatalogueQuery(readWebUrlQuery(),themes));
+  },[hydrated,themes]);
+  const themeGroup=useRef<HTMLFieldSetElement>(null);
+  const countryGroup=useRef<HTMLFieldSetElement>(null);
+  const [focusGroup,setFocusGroup]=useState<'theme'|'country'|null>(null);
+  // An exit button disappears with the empty result: focus moves to the control it changed.
+  useEffect(()=>{
+    if(!focusGroup)return;
+    (focusGroup==='theme'?themeGroup:countryGroup).current?.querySelector<HTMLInputElement>('input:checked')?.focus();
+    setFocusGroup(null);
+  },[focusGroup]);
+  const apply=(next:CatalogueFilter)=>{setFilter(next);replaceWebUrlQuery(catalogueQueryParams(next));};
+  const {theme,country}=filter;
+  const {available,planned,compact,passports,count}=selectCatalogueResults(SOURCES,filter);
+  const themeLabel=bookT(THEMES[theme]);
+  const countryLabel=bookT(COUNTRIES[country]);
+  const exit=(kind:'country'|'theme'|'both')=>{
+    apply(kind==='country'?{theme,country:'all'}:kind==='theme'?{theme:'all',country}:{theme:'all',country:'all'});
+    // The reset of a single condition returns focus to that condition's group.
+    setFocusGroup(kind==='country'||(kind==='both'&&theme==='all')?'country':'theme');
+  };
+  // Nothing to show even without conditions: the editions are still being prepared.
+  const nothingPublished=count===0&&selectCatalogueResults(SOURCES,{theme:'all',country:'all'}).count===0;
   return <>
-    <fieldset className="rbc-themes"><legend className="rbe-small">{bookT('theme')}</legend>
-      {(Object.keys(THEMES) as CatalogueTheme[]).map(value=><label key={value} className="rbc-theme"><input type="radio" name="book-theme" value={value} checked={theme===value} onChange={()=>setTheme(value)}/><span>{bookT(THEMES[value])}</span></label>)}
+    <fieldset className="rbc-themes" ref={themeGroup}><legend className="rbe-small">{bookT('theme')}</legend>
+      {themes.map(value=><label key={value} className="rbc-theme"><input type="radio" name="book-theme" value={value} checked={theme===value} onChange={()=>apply({theme:value,country})}/><span>{bookT(THEMES[value])}</span></label>)}
     </fieldset>
-    <fieldset className="rbc-themes"><legend className="rbe-small">{bookT('catalogCountry')}</legend>
-      {(Object.keys(COUNTRIES) as CatalogueCountry[]).map(value=><label key={value} className="rbc-theme"><input type="radio" name="book-country" value={value} checked={country===value} onChange={()=>setCountry(value)}/><span>{bookT(COUNTRIES[value])}</span></label>)}
+    <fieldset className="rbc-themes" ref={countryGroup}><legend className="rbe-small">{bookT('catalogCountry')}</legend>
+      {CATALOGUE_COUNTRIES.map(value=><label key={value} className="rbc-theme"><input type="radio" name="book-country" value={value} checked={country===value} onChange={()=>apply({theme,country:value})}/><span>{bookT(COUNTRIES[value])}</span></label>)}
     </fieldset>
-    {available.length===0&&planned.length===0&&compact.length===0&&passports.length===0&&<p className="rbe-h3" role="status">{bookT(readyBooks.length===0&&miniDiaries.length===0&&museumPassports.length===0?'preparing':'noBooks')}</p>}
+    {count===0&&(nothingPublished
+      ?<p className="rbe-h3" role="status">{bookT('preparing')}</p>
+      :<div className="rbc-empty" role="status">
+        <p className="rbe-h3">{bookT('noBooksFor',{conditions:[theme!=='all'&&themeLabel,country!=='all'&&countryLabel].filter(Boolean).join(' · ')})}</p>
+        <div className="rbe-cta">{catalogueEmptyExits(SOURCES,filter).map(kind=><button key={kind} type="button" className="rbe-btn rbe-btn-secondary" onClick={()=>exit(kind)}>
+          {kind==='country'?bookT('showThemeAllCountries',{theme:themeLabel}):kind==='theme'?bookT('showCountryAllThemes',{country:countryLabel}):bookT('resetBookFilters')}
+        </button>)}</div>
+      </div>)}
     {passports.length>0&&<section className="rbc-format" aria-labelledby="museum-passports-title">
       <h3 id="museum-passports-title">{bookT('museumCatalogTitle')}</h3>
       <p className="rbe-lead">{bookT('museumCatalogLead')}</p>

@@ -7,7 +7,7 @@ import {formatNumber,getActiveLocale} from '@/i18n';
 import {useTranslation} from '@/i18n/LocaleProvider';
 import type {PublishedBook} from '@/services/book/readyBooks/publication';
 import {coverPresetLabel,createPersonalizedCoverBlob,CoverPersonalizationError,type CoverOutputMode} from '@/services/book/readyBooks/coverPersonalization';
-import {CoverTextError} from '@/services/book/readyBooks/coverText';
+import {coverCharacterLabel,CoverTextError} from '@/services/book/readyBooks/coverText';
 import {downloadBlobOnWeb} from '@/utils/downloadUrlOnWeb';
 import {dispatchWebWindow} from '@/utils/externalLinks';
 import {trackReadyBookEvent} from '@/utils/growthFunnelAnalytics';
@@ -15,6 +15,8 @@ import {trackReadyBookEvent} from '@/utils/growthFunnelAnalytics';
 type Result = {blob:Blob;url:string;identity:string};
 type Request = {controller:AbortController;identity:string};
 const modes:CoverOutputMode[]=['read','print-shop','home-rings'];
+// Errors the reader fixes in their own text: the field is marked invalid and gets focus (#3675).
+const TEXT_ERRORS=new Set(['COVER_TEXT_EMPTY','COVER_TEXT_TOO_LONG','COVER_UNSUPPORTED_GLYPH','COVER_TEXT_OVERFLOW']);
 
 export default function CoverPersonalizationEditor({book,profileId}:{book:PublishedBook;profileId:string}) {
   const {t}=useTranslation();
@@ -27,7 +29,7 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
   const [mode,setMode]=useState<CoverOutputMode>('read');
   const [result,setResult]=useState<Result|null>(null);
   const [busy,setBusy]=useState<string|null>(null);
-  const [error,setError]=useState<{identity:string;code:string}|null>(null);
+  const [error,setError]=useState<{identity:string;code:string;characters?:readonly string[]}|null>(null);
   const [previewNotice,setPreviewNotice]=useState(false);
   const text=selection==='custom'?customText:descriptor?.presets.find(preset=>preset.id===selection)?.text??'';
   // The identity is private in-memory state, never a URL, DOM attribute or event.
@@ -36,6 +38,17 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
   currentIdentity.current=identity;
   const active=useRef<Request|null>(null);
   const currentResult=useRef<Result|null>(null);
+  const field=useRef<HTMLTextAreaElement>(null);
+  // On web the RN-Web host node is the DOM <button>-role element.
+  const generateButton=useRef<React.ElementRef<typeof Button>>(null);
+  const focusTarget=useRef<'field'|'button'|null>(null);
+  useEffect(()=>{
+    if(busy||!focusTarget.current)return;
+    const target=focusTarget.current;
+    focusTarget.current=null;
+    if(target==='field')field.current?.focus();
+    else (generateButton.current as unknown as HTMLElement|null)?.focus();
+  },[busy,error,result]);
   const release=useCallback((obsoleteIdentity?:string)=>{
     if(active.current&&(!obsoleteIdentity||active.current.identity===obsoleteIdentity)) {
       active.current.controller.abort();
@@ -48,7 +61,8 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
   },[]);
   useEffect(()=>()=>release(identity),[identity,release]);
   useEffect(()=>()=>release(),[release]);
-  const invalidate=useCallback(()=>{release();setResult(null);setBusy(null);setError(null);setPreviewNotice(false);},[release]);
+  // A change of text, size or output cancels the pending focus return: the reader is already elsewhere.
+  const invalidate=useCallback(()=>{release();focusTarget.current=null;setResult(null);setBusy(null);setError(null);setPreviewNotice(false);},[release]);
   // Expo can retain this screen after navigation: blur must release private PDF
   // state even when neither the book identity nor the component mount changes.
   useFocusEffect(useCallback(()=>()=>{
@@ -57,14 +71,18 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
   },[invalidate]));
   const available=result&&result===currentResult.current&&result.identity===identity?result:null;
   const selectedError=error?.identity===identity?error.code:null;
+  const glyphs=error?.identity===identity?error.characters??[]:[];
+  const fieldInvalid=selection==='custom'&&selectedError!==null&&TEXT_ERRORS.has(selectedError);
   const errorText=selectedError==='COVER_TEXT_EMPTY'?t('books:coverErrorEmpty'):
     selectedError==='COVER_TEXT_TOO_LONG'?t('books:coverErrorLength'):
-    selectedError==='COVER_UNSUPPORTED_GLYPH'?t('books:coverErrorGlyph'):
+    selectedError==='COVER_UNSUPPORTED_GLYPH'?(glyphs.length?t('books:coverErrorGlyphList',{characters:glyphs.map(coverCharacterLabel).join(' ')}):t('books:coverErrorGlyph')):
     selectedError==='COVER_TEXT_OVERFLOW'?t('books:coverErrorOverflow'):
     selectedError==='COVER_MODE_UNAVAILABLE'?t('books:coverErrorMode'):t('books:coverErrorGenerate');
   if(!descriptor)return null;
   const generate=async()=>{
     invalidate();
+    // The button is disabled while the PDF is built, which drops focus to <body>; it comes back here.
+    focusTarget.current='button';
     const request={controller:new AbortController(),identity};
     active.current=request;
     setBusy(identity);
@@ -77,7 +95,8 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
     } catch(caught) {
       if(active.current!==request||request.controller.signal.aborted||currentIdentity.current!==identity)return;
       const code=caught instanceof CoverTextError||caught instanceof CoverPersonalizationError?caught.code:'COVER_GENERATE';
-      setError({identity,code});
+      setError({identity,code,characters:caught instanceof CoverTextError?caught.characters:undefined});
+      if(selection==='custom'&&TEXT_ERRORS.has(code))focusTarget.current='field';
     } finally {
       if(active.current===request){active.current=null;setBusy(null);}
     }
@@ -104,7 +123,7 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
       <label style={{display:'flex',gap:DESIGN_TOKENS.spacing.sm,alignItems:'center',minHeight:44}}><input type="radio" name={`${id}-text`} checked={selection==='custom'} onChange={()=>{invalidate();setSelection('custom');}}/>{t('books:coverOwnText')}</label>
     </fieldset>
     {selection==='custom'&&<label style={{display:'block'}}>{t('books:coverCustomLabel')}
-      <textarea className="ym-disable-keys ym-hide-content" value={customText} rows={3} autoComplete="off" spellCheck={false} aria-describedby={`${id}-privacy ${id}-count`} style={fieldStyle} onChange={event=>{invalidate();setCustomText(event.target.value);}}/>
+      <textarea ref={field} className="ym-disable-keys ym-hide-content" value={customText} rows={3} autoComplete="off" spellCheck={false} aria-invalid={fieldInvalid||undefined} aria-describedby={`${fieldInvalid?`${id}-error `:''}${id}-privacy ${id}-count`} style={fieldStyle} onChange={event=>{invalidate();setCustomText(event.target.value);}}/>
       <span id={`${id}-count`}>{t('books:coverCharacterCount',{count:formatNumber(Array.from(customText.normalize('NFC').trim()).length),max:formatNumber(descriptor.maxCharacters)})}</span>
     </label>}
     <label style={{display:'block',marginTop:DESIGN_TOKENS.spacing.md}}>{t('books:coverOutput')}
@@ -112,7 +131,7 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
     </label>
     <p>{t('books:coverNoSewn')}</p>
     <div className="ready-books-controls">
-      <Button label={busy===identity?t('books:coverGenerating'):selectedError?t('books:retry'):t('books:coverGenerate')} disabled={busy===identity} icon={<Feather name="type" size={18} color={colors.bookPageAccent}/>} onPress={()=>void generate()}/>
+      <Button ref={generateButton} label={busy===identity?t('books:coverGenerating'):selectedError?t('books:retry'):t('books:coverGenerate')} disabled={busy===identity} icon={<Feather name="type" size={18} color={colors.bookPageAccent}/>} onPress={()=>void generate()}/>
       {available&&<>
         <Button label={t('books:coverPreviewPdf')} variant="outline" icon={<Feather name="eye" size={18} color={colors.bookPageAccent}/>} onPress={()=>{
           if(currentIdentity.current===available.identity&&currentResult.current===available)setPreviewNotice(!dispatchWebWindow(available.url,{windowFeatures:'noopener,noreferrer'}));
@@ -126,7 +145,7 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
       </>}
     </div>
     {busy===identity&&<p role="status">{t('books:coverGenerating')}</p>}
-    {selectedError&&<p role="alert">{errorText}</p>}
+    {selectedError&&<p role="alert" id={`${id}-error`}>{errorText}</p>}
     {available&&<p role="status">{t('books:coverReady')}</p>}
     {previewNotice&&available&&<p role="status">{t('books:coverPreviewHelp')}</p>}
   </section>;

@@ -130,8 +130,14 @@ it('keeps all style links in one country card and combines the country and topic
   expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/books/belarus','/books/belarusfantasy','/books/belarusgraphic']);
   expect(screen.getByText('styleBenefitGraphic')).toBeTruthy();
   fireEvent.click(screen.getByRole('radio',{name:'countryPL'}));
-  expect(screen.getByRole('status').textContent).toBe('noBooks');
+  // One condition: the way out is the reset (#3619).
+  expect(screen.getByText('noBooksFor:'+JSON.stringify({conditions:'countryPL'}))).toBeTruthy();
   expect(screen.queryByRole('link')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'resetBookFilters'}));
+  expect(screen.getByRole('radio',{name:'countryAll'})).toHaveProperty('checked',true);
+  // The reset changed the country only: focus lands on that group, not on the untouched theme.
+  expect(document.activeElement).toBe(screen.getByRole('radio',{name:'countryAll'}));
+  expect(screen.getAllByRole('link')).toHaveLength(3);
 });
 
 it('gives short diaries their own purpose and keeps the castle diary in the castle filter',()=>{
@@ -148,8 +154,14 @@ it('gives short diaries their own purpose and keeps the castle diary in the cast
   expect(screen.queryByRole('heading',{name:'Беларусь у воды'})).toBeNull();
   expect(screen.queryByRole('region',{name:'fullCatalogTitle'})).toBeNull();
   fireEvent.click(screen.getByRole('radio',{name:'countryPL'}));
-  expect(screen.getByRole('status').textContent).toBe('noBooks');
+  // Both conditions are named; only dropping the country brings books back (#3619).
+  expect(screen.getByText('noBooksFor:'+JSON.stringify({conditions:'themeCastles · countryPL'}))).toBeTruthy();
   expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.queryByRole('button',{name:/^showCountryAllThemes/})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'showThemeAllCountries:'+JSON.stringify({theme:'themeCastles'})}));
+  expect(screen.getByRole('radio',{name:'themeCastles'})).toHaveProperty('checked',true);
+  expect(document.activeElement).toBe(screen.getByRole('radio',{name:'countryAll'}));
+  expect(screen.getByRole('heading',{name:'По следам башен'})).toBeTruthy();
 });
 
 it('offers a published short diary even when no full book is available',()=>{
@@ -168,6 +180,52 @@ it('keeps museum passports distinct and combines their theme with the country fi
   expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual([`/books/${passport.slug}`]);
   expect(screen.queryByRole('region',{name:'fullCatalogTitle'})).toBeNull();
   fireEvent.click(screen.getByRole('radio',{name:'countryBY'}));
-  expect(screen.getByRole('status').textContent).toBe('noBooks');
+  expect(screen.getByText('noBooksFor:'+JSON.stringify({conditions:'themeMuseums · countryBY'}))).toBeTruthy();
   expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.getByRole('button',{name:'showThemeAllCountries:'+JSON.stringify({theme:'themeMuseums'})})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'showCountryAllThemes:'+JSON.stringify({country:'countryBY'})}));
+  expect(screen.getByRole('radio',{name:'themeAll'})).toHaveProperty('checked',true);
+  expect(screen.getByRole('radio',{name:'countryBY'})).toHaveProperty('checked',true);
+  expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/books/belarus']);
+});
+
+it('offers only themes that have something in some country (#3619)',()=>{
+  books.push(publishedFixture());
+  render(<Catalog/>);
+  expect(screen.getAllByRole('radio').filter(radio=>radio.getAttribute('name')==='book-theme').map(radio=>radio.getAttribute('value'))).toEqual(['all','mixed']);
+});
+
+describe('filters in the address (#3695)',()=>{
+  afterEach(()=>window.history.replaceState(null,'','/'));
+  it('restores theme and country from the link after hydration and ignores unknown values',async()=>{
+    series.push(...require('@/data/travelBooks/series/catalog.json').series.map((item:any)=>({...item,status:'planned'})));
+    books.push(publishedFixture());
+    window.history.replaceState(null,'','/books?theme=castles&country=pl&utm_source=x');
+    render(<Catalog/>);
+    expect(await screen.findByRole('radio',{name:'themeCastles',checked:true})).toBeTruthy();
+    expect(screen.getByRole('radio',{name:'countryPL'})).toHaveProperty('checked',true);
+    expect(screen.getByRole('heading',{name:'Замки Польши'})).toBeTruthy();
+  });
+  it('applies a valid condition of the link and drops a theme that is not offered',async()=>{
+    books.push(publishedFixture());
+    // `museums` has nothing in any country here, so it is not a filter; the valid country still applies.
+    window.history.replaceState(null,'','/books?theme=museums&country=PL');
+    render(<Catalog/>);
+    expect(await screen.findByRole('radio',{name:'countryPL',checked:true})).toBeTruthy();
+    expect(screen.getByRole('radio',{name:'themeAll'})).toHaveProperty('checked',true);
+    expect(screen.queryByRole('radio',{name:'themeMuseums'})).toBeNull();
+  });
+  it('writes the choice with replaceState, keeps foreign keys and clears it on reset',()=>{
+    books.push(publishedFixture());
+    window.history.replaceState(null,'','/books?utm_source=x#books-choose');
+    const length=window.history.length;
+    render(<Catalog/>);
+    fireEvent.click(screen.getByRole('radio',{name:'countryBY'}));
+    fireEvent.click(screen.getByRole('radio',{name:'themeMixed'}));
+    expect(window.location.pathname+window.location.search+window.location.hash).toBe('/books?utm_source=x&country=BY&theme=mixed#books-choose');
+    fireEvent.click(screen.getByRole('radio',{name:'themeAll'}));
+    fireEvent.click(screen.getByRole('radio',{name:'countryAll'}));
+    expect(window.location.search).toBe('?utm_source=x');
+    expect(window.history.length).toBe(length);
+  });
 });

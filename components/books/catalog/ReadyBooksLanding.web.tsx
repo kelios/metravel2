@@ -93,7 +93,8 @@ function CatalogPlaces({places}:{places:ShowcasePage[]}){
   if(!places.length)return null;
   return <CatalogSection id="books-places" title={t('catalogPlacesTitle')} lead={t('catalogPlacesLead')}>
     <ul className="rbc-places">{places.map(place=>{
-      const href=`/books/${place.book.slug}`;
+      // The link keeps its promise of a page: the edition opens its preview on this place (#3617).
+      const href=`/books/${place.book.slug}?stop=${encodeURIComponent(place.stopId)}`;
       const book=catalogCard(place.book,t);
       return <li key={place.uri}><a href={href} onClick={link(href)}>
         <span className="rbc-place-page"><img src={place.uri} alt={t('catalogPlaceAlt',{title:place.title})} loading="lazy" decoding="async"/></span>

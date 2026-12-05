@@ -208,6 +208,8 @@ export const catalogCss=`
 .rbe .rbc-theme input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .rbe .rbc-theme:has(input:checked){background:${c.primary};border-color:${c.primary};color:${c.textOnPrimary}}
 .rbe .rbc-theme:has(input:focus-visible){outline:3px solid ${c.primaryText};outline-offset:3px}
+.rbe .rbc-empty{margin:0 0 ${sp.lg}px}
+.rbe .rbc-empty .rbe-btn{white-space:normal;text-align:center}
 .rbe .rbc-grid{display:grid;gap:${sp.md}px;grid-template-columns:1fr}
 .rbe .rbc-card{position:relative;display:flex;flex-direction:column;height:100%;background:${c.surface};border-radius:${r.lg}px;box-shadow:${sh.card};overflow:hidden}
 .rbe .rbc-card:has(.rbc-card-link:focus-visible){outline:3px solid ${c.primaryText};outline-offset:3px}

@@ -3,7 +3,7 @@ import {render,fireEvent,screen} from '@testing-library/react';
 import ReadyBookPreview from '@/components/books/preview/ReadyBookPreview.web';
 import {publishedFixture} from '../../services/book/readyBooks/publicationFixtures';
 jest.mock('@/components/ui/Button',()=>({__esModule:true,default:({label,onPress,disabled}:any)=><button disabled={disabled} onClick={onPress}>{label}</button>}));
-jest.mock('@/components/books/bookCopy',()=>({useBookCopy:()=>((key:string)=>key)}));
+jest.mock('@/components/books/bookCopy',()=>({useBookCopy:()=>((key:string,params?:Record<string,string>)=>key==='previewAtStop'&&params?`${params.title}:${params.page}`:key)}));
 beforeEach(()=>{Object.defineProperty(window,'matchMedia',{configurable:true,value:()=>({matches:false,addEventListener:jest.fn(),removeEventListener:jest.fn()})});});
 describe('preview interaction',()=>{
   it('changes page, retries the same page, preserves page when zooming and closes by Escape',()=>{
@@ -58,4 +58,18 @@ it('opens the selected contents folio and returns keyboard focus to the preview 
   expect(document.activeElement).toBe(screen.getByRole('heading',{name:'preview'}));
   fireEvent.change(screen.getByRole('spinbutton'),{target:{value:'6.5'}});
   expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe('6');
+});
+
+it('opens the body on the page of a linked place and names it (#3617)',()=>{
+  const book=publishedFixture();
+  const stop=book.stops[3];
+  render(<ReadyBookPreview book={book} profileId="pocket-150x100" stop={stop} onClose={jest.fn()}/>);
+  expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe(String(stop.page));
+  expect(screen.getByRole('combobox',{name:'contents'})).toHaveProperty('value','body');
+  const body=book.preview.find(p=>p.component==='body'&&p.profileId==='pocket-150x100')!;
+  expect(screen.getByRole('img',{hidden:true}).getAttribute('src')).toBe(body.pages[stop.page-1].uri);
+  // The place name keeps the book language inside the UI caption.
+  const name=screen.getByText(stop.title,{selector:'span'});
+  expect(name.getAttribute('lang')).toBe(book.contentLocale);
+  expect(name.parentElement?.textContent).toBe(`${stop.title}:${stop.page}`);
 });

@@ -21,7 +21,7 @@ jest.mock('expo-router',()=>({
 }));
 
 jest.mock('@expo/vector-icons/Feather',()=>({__esModule:true,default:()=>null}));
-jest.mock('@/components/ui/Button',()=>({__esModule:true,default:({label,onPress,disabled}:any)=><button disabled={disabled} onClick={onPress}>{label}</button>}));
+jest.mock('@/components/ui/Button',()=>({__esModule:true,default:require('react').forwardRef(({label,onPress,disabled}:any,ref:any)=><button ref={ref} disabled={disabled} onClick={onPress}>{label}</button>)}));
 jest.mock('@/i18n/LocaleProvider',()=>({useTranslation:()=>({t:(key:string)=>key.replace(/^books:/,''),ready:true})}));
 let mockLocale='ru';
 jest.mock('@/i18n',()=>({...jest.requireActual('@/i18n'),getActiveLocale:()=>mockLocale}));
@@ -142,6 +142,57 @@ it('keeps the selected text and output on error/retry and never downloads a stan
   expect(jest.mocked(createPersonalizedCoverBlob).mock.calls[1][0]).toMatchObject({text:'Мой личный дневник',mode:'print-shop'});
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByRole('button',{name:'coverDownloadPdf'})).toBeTruthy();
+});
+it('moves focus to the field and links the error when the own text is empty (#3675)',async()=>{
+  const {book}=coverClientFixture();
+  jest.mocked(createPersonalizedCoverBlob).mockRejectedValueOnce(new CoverTextError('COVER_TEXT_EMPTY'));
+  render(<Editor book={book} profileId="album-a5"/>);
+  ownTitle('   ');
+  const field=screen.getByRole('textbox');
+  expect(field.getAttribute('aria-invalid')).toBeNull();
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
+  const alert=screen.getByRole('alert');
+  expect(alert.textContent).toBe('coverErrorEmpty');
+  expect(document.activeElement).toBe(field);
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+  // A fix clears the error and the invalid state; the keyboard stays in the field.
+  fireEvent.change(field,{target:{value:'Мой дневник'}});
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(field.getAttribute('aria-invalid')).toBeNull();
+  expect(field.getAttribute('aria-describedby')).not.toContain('error');
+});
+it('names the characters the cover font lacks and keeps the text as typed (#3716)',async()=>{
+  const {book}=coverClientFixture();
+  jest.mocked(createPersonalizedCoverBlob).mockRejectedValueOnce(new CoverTextError('COVER_UNSUPPORTED_GLYPH',['♥','✈','🐾','山']));
+  render(<Editor book={book} profileId="album-a5"/>);
+  ownTitle('Łódź ♥ ✈ 🐾 山 — Беларусь');
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
+  expect(screen.getByRole('alert').textContent).toBe('coverErrorGlyphList');
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Łódź ♥ ✈ 🐾 山 — Беларусь');
+  expect(document.activeElement).toBe(screen.getByRole('textbox'));
+});
+it('returns focus to the generate button after a successful generation',async()=>{
+  const {book}=coverClientFixture();
+  render(<Editor book={book} profileId="album-a5"/>);
+  ownTitle('Мой дневник');
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
+  expect(screen.getByRole('button',{name:'coverDownloadPdf'})).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('button',{name:'coverGenerate'}));
+});
+it('leaves focus in the field when the reader edits the text during a generation',async()=>{
+  const {book}=coverClientFixture(),pending=deferred<Blob>();
+  jest.mocked(createPersonalizedCoverBlob).mockReturnValueOnce(pending.promise);
+  render(<Editor book={book} profileId="album-a5"/>);
+  ownTitle('Мой дневник');
+  fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));
+  expect(screen.getByRole('button',{name:'coverGenerating'})).toHaveProperty('disabled',true);
+  const field=screen.getByRole('textbox');
+  field.focus();
+  fireEvent.change(field,{target:{value:'Мой дневник 2'}});
+  expect(document.activeElement).toBe(field);
+  await act(async()=>{pending.resolve(new Blob(['stale']));});
+  expect(document.activeElement).toBe(field);
 });
 it('aborts and revokes private state when the editor unmounts',async()=>{
   const {book}=coverClientFixture();

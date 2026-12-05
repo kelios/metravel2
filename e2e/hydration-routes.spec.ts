@@ -59,7 +59,9 @@ test.describe('SSR route hydration', () => {
     for (const route of ['/login', '/registration', '/places',
       '/places?category=Замок', '/places?q=замок', '/places?country=Беларусь', '/roulette', '/advent', '/advent?day=1',
       // #2854: the size query of a style switch is applied only after hydration.
-      '/books/belarus-photo?profile=album-a5']) {
+      '/books/belarus-photo?profile=album-a5',
+      // #3695/#3617: catalogue filters and a place of the book are applied only after hydration.
+      '/books?theme=castles&country=PL', '/books/belarus?stop=point-5247']) {
       await gotoWithRetry(page, route);
       await expect(page.locator('#main-content')).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(750);

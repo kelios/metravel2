@@ -17,10 +17,39 @@ export type CoverTextErrorCode =
   | 'COVER_TEXT_OVERFLOW' | 'COVER_TEMPLATE_INVALID' | 'COVER_FONT_INVALID';
 
 export class CoverTextError extends Error {
-  constructor(readonly code: CoverTextErrorCode) {
+  /** `COVER_UNSUPPORTED_GLYPH`: the characters the font cannot print, so the reader knows what to replace (#3716). */
+  constructor(readonly code: CoverTextErrorCode, readonly characters: readonly string[] = []) {
     super(code);
     this.name = 'CoverTextError';
   }
+}
+
+const isControl = (character: string) => /[\r\n\t]/.test(character);
+
+/**
+ * Characters of `text` the font has no glyph for, each once and in input order. A user-perceived
+ * character (an emoji with modifiers, a letter with combining marks) is reported whole, never as a
+ * lone invisible code point.
+ */
+export function unsupportedCoverCharacters(text: string, supported: ReadonlySet<number>): string[] {
+  const parts = typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter(undefined, {granularity: 'grapheme'}).segment(text), part => part.segment)
+    : Array.from(text);
+  const found = new Set<string>();
+  for (const part of parts) {
+    if (Array.from(part).some(character => !isControl(character) && !supported.has(character.codePointAt(0)!))) found.add(part);
+  }
+  return [...found];
+}
+
+/**
+ * How an unsupported character is named in the error. A space or an invisible mark the font lacks
+ * (no-break space, thin space, zero-width space, soft hyphen) would print as a blank, so it is
+ * named by its code point instead.
+ */
+export function coverCharacterLabel(character: string): string {
+  if (!/^[\p{White_Space}\p{Cc}\p{Cf}\p{M}]+$/u.test(character)) return character;
+  return Array.from(character, part => `U+${part.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`).join(' ');
 }
 
 export function normalizeCoverText(text: string, maxCharacters: number): string {
@@ -130,10 +159,8 @@ export async function createPersonalizedCoverPdf(input: PersonalizedCoverInput):
   } catch {
     throw new CoverTextError('COVER_FONT_INVALID');
   }
-  const supported = new Set(metrics.characterSet);
-  if (Array.from(text).some(character => !/[\r\n\t]/.test(character) && !supported.has(character.codePointAt(0)!))) {
-    throw new CoverTextError('COVER_UNSUPPORTED_GLYPH');
-  }
+  const unsupported = unsupportedCoverCharacters(text, new Set(metrics.characterSet));
+  if (unsupported.length) throw new CoverTextError('COVER_UNSUPPORTED_GLYPH', unsupported);
   const width = mmToPt(region.widthMm), height = mmToPt(region.heightMm);
   let layout: ReturnType<typeof layoutAtSize> = null;
   for (let size = region.maxFontSizePt; ; size = Math.max(region.minFontSizePt, size - 0.25)) {

@@ -9,13 +9,13 @@ import {translate} from '@/i18n';
 import {bookT} from '@/components/books/bookCopy';
 import {readyBookDescription} from '@/components/books/bookArtifacts';
 export default function BookRoute(){
-  const {slug,profile,from}=useLocalSearchParams<{slug:string;profile?:string;from?:string}>();
+  const {slug,profile,stop,from}=useLocalSearchParams<{slug:string;profile?:string;stop?:string;from?:string}>();
   const passport=findMuseumPassport(slug);
   if(passport)return <MuseumPassportDetails key={slug} passport={passport}/>;
   const diary=findMiniDiary(slug);
   return diary
     ? <MiniDiaryDetails key={slug} diary={diary}/>
-    : <ReadyBookDetails key={slug} slug={slug} initialProfileId={profile} entrySource={readyBookEntrySource(from)}/>;
+    : <ReadyBookDetails key={slug} slug={slug} initialProfileId={profile} initialStopId={stop} entrySource={readyBookEntrySource(from)}/>;
 }
 
 export const generateStaticParams=()=>[...readyBooks,...miniDiaries,...museumPassports].map(book=>({slug:book.slug}));

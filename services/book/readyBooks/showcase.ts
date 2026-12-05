@@ -7,7 +7,7 @@ import type {ReadyBookSummary} from './bookMetadata';
  * catalogue never has to import that index.
  */
 export type ShowcaseRef = {bookId:string;stopId:string;title:string;page:number};
-export type ShowcasePage = {book:ReadyBookSummary;title:string;uri:string};
+export type ShowcasePage = {book:ReadyBookSummary;title:string;uri:string;stopId:string};
 
 const COVER_PREVIEW=/\/pocket-150x100\/preview-cover-1\.webp$/;
 export const showcaseData=showcase as {schemaVersion:1;hero:ShowcaseRef[];how:ShowcaseRef;places:ShowcaseRef[]};
@@ -20,7 +20,7 @@ export function bodyPageUri(book:ReadyBookSummary,page:number){
 function resolve(books:readonly ReadyBookSummary[],ref:ShowcaseRef,page=ref.page):ShowcasePage|undefined{
   const book=books.find(item=>item.id===ref.bookId);
   const uri=book&&bodyPageUri(book,page);
-  return book&&uri?{book,title:ref.title,uri}:undefined;
+  return book&&uri?{book,title:ref.title,uri,stopId:ref.stopId}:undefined;
 }
 const present=(page:ShowcasePage|undefined):page is ShowcasePage=>Boolean(page);
 

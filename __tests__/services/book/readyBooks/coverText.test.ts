@@ -4,7 +4,7 @@ import path from 'node:path';
 import {webcrypto} from 'node:crypto';
 import ts from 'typescript';
 import {PDFArray,PDFDict,PDFDocument,PDFName,PDFRawStream,StandardFonts,decodePDFRawStream,rgb} from '@cantoo/pdf-lib';
-import {createPersonalizedCoverPdf,normalizeCoverText,type CoverTextRegion} from '@/services/book/readyBooks/coverText';
+import {coverCharacterLabel,createPersonalizedCoverPdf,normalizeCoverText,unsupportedCoverCharacters,type CoverTextRegion} from '@/services/book/readyBooks/coverText';
 import {editionCoverPresets} from './coverCopyFixture';
 
 const coverCopy=editionCoverPresets('belarus-memory');
@@ -96,6 +96,8 @@ it('rejects unsupported glyphs, real overflow and wrong physical templates witho
   const spec=regions.read,bytes=await template(spec);
   const base={templateBytes:bytes,fontBytes,text:'Мой дневник',maxCharacters:120,textRegion:spec.region,expectedPageCount:spec.count,widthMm:spec.widthMm,heightMm:spec.heightMm};
   await expect(createPersonalizedCoverPdf({...base,text:'😀'})).rejects.toThrow('COVER_UNSUPPORTED_GLYPH');
+  // The error names what to replace, each character once, in input order (#3716).
+  await expect(createPersonalizedCoverPdf({...base,text:'Łódź ♥ ✈ 🐾 山 — 🐾'})).rejects.toMatchObject({code:'COVER_UNSUPPORTED_GLYPH',characters:expect.arrayContaining(['♥','✈','🐾','山'])});
   await expect(createPersonalizedCoverPdf({...base,textRegion:{...spec.region,widthMm:1,heightMm:1,minFontSizePt:20,maxFontSizePt:20}})).rejects.toThrow('COVER_TEXT_OVERFLOW');
   await expect(createPersonalizedCoverPdf({...base,expectedPageCount:2})).rejects.toThrow('COVER_TEMPLATE_INVALID');
   await expect(createPersonalizedCoverPdf({...base,widthMm:151})).rejects.toThrow('COVER_TEMPLATE_INVALID');
@@ -119,4 +121,15 @@ it('has no eager PDF/fontkit runtime imports or server DOM/fetch dependency',()=
   expect(source).not.toContain("import('@cantoo/fontkit')");
   expect(source).toContain("import('./pdfCoverVendor')");
   expect(source).toContain("import('./marckFontAdapter')");
+});
+
+it('reports unsupported characters whole and once, never a lone joiner or modifier (#3716)',()=>{
+  const supported=new Set(Array.from('Łódź — Беларусь ',character=>character.codePointAt(0)!));
+  expect(unsupportedCoverCharacters('Łódź — Беларусь',supported)).toEqual([]);
+  expect(unsupportedCoverCharacters('Łódź ♥ ✈ 🐾 山 — Беларусь 🐾',supported)).toEqual(['♥','✈','🐾','山']);
+  expect(unsupportedCoverCharacters('👍🏽 ❤️ 👩‍👩‍👧',supported)).toEqual(['👍🏽','❤️','👩‍👩‍👧']);
+  expect(unsupportedCoverCharacters('Łódź\nБеларусь\t',supported)).toEqual([]);
+  // A pasted no-break space or zero-width mark is named by code point, not shown as a blank.
+  expect(unsupportedCoverCharacters('Łódź\u00A0Беларусь\u200B',supported).map(coverCharacterLabel)).toEqual(['U+00A0','U+200B']);
+  expect(['♥','🐾','👍🏽'].map(coverCharacterLabel)).toEqual(['♥','🐾','👍🏽']);
 });

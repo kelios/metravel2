@@ -20,6 +20,7 @@ import PrintingGuide from './printingGuide/PrintingGuide.web';
 import PrintProviders from './printProviders/PrintProviders.web';
 import {bookArtifactFilename} from '@/services/book/readyBooks/artifactFilename';
 import {lazyWithRetry} from '@/utils/chunkReload';
+import {replaceWebUrlQuery} from '@/utils/webUrlQuery';
 import BookContents from './BookContents.web';
 import CoverPersonalizationEditor from './cover/CoverPersonalizationEditor.web';
 import EditionHero,{type EditionHeroProps} from './edition/EditionHero.web';
@@ -69,7 +70,7 @@ function BackLink(){
   return <p className="rbe-foot"><a className="rbe-link" href="/books" onClick={link('/books')}><EditionIcon name="arrow-left" size={16}/>{t('back')}</a></p>;
 }
 
-export default function ReadyBookDetails({slug,initialProfileId,entrySource}:{slug:unknown;initialProfileId?:unknown;entrySource?:ReadyBookEntrySource}){
+export default function ReadyBookDetails({slug,initialProfileId,initialStopId,entrySource}:{slug:unknown;initialProfileId?:unknown;initialStopId?:unknown;entrySource?:ReadyBookEntrySource}){
   const bookT=useBookCopy();
   const summary=findReadyBook(slug);
   const [loaded,setLoaded]=useState<{key:string;book?:PublishedBook;failed?:boolean}>();
@@ -86,7 +87,7 @@ export default function ReadyBookDetails({slug,initialProfileId,entrySource}:{sl
   },[summary,key,attempt]);
   if(!summary)return <BooksFrame title={bookT('notFound')} path="/books" robots="noindex, nofollow"><Link href="/books">{bookT('back')}</Link></BooksFrame>;
   const description=readyBookDescription(summary,bookT);
-  if(loaded?.key===key&&loaded.book)return <LoadedBookDetails key={key} book={loaded.book} summary={summary} description={description} initialProfileId={initialProfileId} entrySource={entrySource}/>;
+  if(loaded?.key===key&&loaded.book)return <LoadedBookDetails key={key} book={loaded.book} summary={summary} description={description} initialProfileId={initialProfileId} initialStopId={initialStopId} entrySource={entrySource}/>;
   // Server markup and the first client frame carry the catalog facts; the full edition arrives after hydration.
   const style=styleOf(summary,bookT);
   const firstProfile=summary.profiles[0]?.id??'pocket-150x100';
@@ -106,7 +107,7 @@ export default function ReadyBookDetails({slug,initialProfileId,entrySource}:{sl
   </BooksFrame>;
 }
 
-function LoadedBookDetails({book,summary,description,initialProfileId,entrySource}:{book:PublishedBook;summary:ReadyBookSummary;description:string;initialProfileId?:unknown;entrySource?:ReadyBookEntrySource}){
+function LoadedBookDetails({book,summary,description,initialProfileId,initialStopId,entrySource}:{book:PublishedBook;summary:ReadyBookSummary;description:string;initialProfileId?:unknown;initialStopId?:unknown;entrySource?:ReadyBookEntrySource}){
   const bookT=useBookCopy();
   const coverTitleId=useId();
   // A style switch keeps the chosen physical size through the `profile` query of the other edition.
@@ -120,7 +121,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,entrySourc
   // Style alternatives preserve the declared country or thematic-series family.
   const isPlaces=(edition:object)=>((edition as {kind?:string}).kind??'places')==='places';
   const otherStyles=book&&isPlaces(book)?readyBooks.filter(other=>other.id!==book.id&&isPlaces(other)&&editionFamily(other)===editionFamily(book)):[];
-  const [preview,setPreview]=useState(false);
+  const [preview,setPreview]=useState<false|{stop?:PublishedBook['stops'][number]}>(false);
   const readRef=useRef<HTMLButtonElement>(null);
   const ctaRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -129,9 +130,21 @@ function LoadedBookDetails({book,summary,description,initialProfileId,entrySourc
   },[book,entrySource]);
   // Both entries (hero and sticky bar) return focus to the hero button, which stays on the page.
   const context=entrySource?{entrySource}:{};
-  const openPreview=()=>{setPreview(true);trackReadyBookEvent('ReadyBookPreviewOpened',book,getActiveLocale(),{profileId,...context});};
-  const close=()=>{setPreview(false);readRef.current?.focus();};
-  const selectProfile=(next:PublishedArtifact['profileId'])=>{setProfile(next);setProfileChosen(true);trackReadyBookEvent('ReadyBookProfileSelected',book,getActiveLocale(),{profileId:next,...context});};
+  // «Читать» opens the book from its start: a place opened by `?stop=` is left, in the address too.
+  const openPreview=()=>{setPreview({});replaceWebUrlQuery({stop:null});trackReadyBookEvent('ReadyBookPreviewOpened',book,getActiveLocale(),{profileId,...context});};
+  // A link to a place of the book (`?stop=`, #3617) opens the preview on that place's page after
+  // hydration, like `?profile=`; closing it returns the address to the book itself.
+  const requestedStop=book.stops.find(stop=>stop.id===initialStopId);
+  const stopOpened=useRef(false);
+  useEffect(()=>{
+    if(!hydrated||!requestedStop||stopOpened.current)return;
+    stopOpened.current=true;
+    setPreview({stop:requestedStop});
+    trackReadyBookEvent('ReadyBookPreviewOpened',book,getActiveLocale(),{profileId:requestedProfileId??profileId,...(entrySource?{entrySource}:{})});
+  },[hydrated,requestedStop,book,requestedProfileId,profileId,entrySource]);
+  const close=()=>{setPreview(false);replaceWebUrlQuery({stop:null});readRef.current?.focus();};
+  // The chosen size is part of the address (#3618): a refresh or a shared link opens the same files.
+  const selectProfile=(next:PublishedArtifact['profileId'])=>{setProfile(next);setProfileChosen(true);replaceWebUrlQuery({profile:next});trackReadyBookEvent('ReadyBookProfileSelected',book,getActiveLocale(),{profileId:next,...context});};
   // A plain link keeps the browser's own progress and the user gesture on iOS Safari; the publisher
   // already verified every byte against book.json, so the browser does not re-hash the file (#2951).
   const requested=(file:PublishedArtifact)=>trackReadyBookEvent('ReadyBookDownloadRequested',book,getActiveLocale(),{profileId:file.profileId,artifactPurpose:file.purpose,artifactComponent:file.component,profileSource:profileChosen?'selected':'default',...context});
@@ -154,7 +167,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,entrySourc
         spreads={pages.spreads} album={album} caption={caption}
         meta={['PDF',body&&formatArtifactSize(body.bytes,bookT),size,style].filter(Boolean).join(' · ')}
         download={download} coverDownload={downloadLink(cover)} printHref={`#${PRINT_ID}`} onRead={openPreview} readRef={readRef} ctaRef={ctaRef} chooseHref={`#${CHOOSE_ID}`}/>
-      {preview&&<ReadyBookPreview key={book.id} book={book} profileId={profileId} onClose={close}/>}
+      {preview&&<ReadyBookPreview key={`${book.id}:${preview.stop?.id??''}`} book={book} profileId={profileId} stop={preview.stop} onClose={close}/>}
       {/* The sticky bar is the last child of the after-hero block: CSS keeps it below the hero, no scroll observer (#2948). */}
       <div className="rbe-after">
       <EditionHow pages={pages.how} quests={book.kind==='quests'} album={album}/>

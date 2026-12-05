@@ -22,7 +22,7 @@ jest.mock('@/components/books/BooksFrame',()=>({BooksFrame:({children,title,head
 jest.mock('@/components/books/ReadyBookContents.web',()=>({__esModule:true,default:()=>null}));
 // The production resolver selects .web; Jest's native preset needs an explicit
 // virtual module for this extensionless relative import.
-jest.mock('../../../components/books/preview/ReadyBookPreview',()=>({__esModule:true,default:({onClose}:any)=><button onClick={onClose}>close</button>}),{virtual:true});
+jest.mock('../../../components/books/preview/ReadyBookPreview',()=>({__esModule:true,default:({onClose,stop}:any)=><div>{stop&&<p>{`previewStop:${stop.id}:${stop.page}`}</p>}<button onClick={onClose}>close</button></div>}),{virtual:true});
 jest.mock('@/components/ui/Button',()=>({__esModule:true,default:({label,onPress,disabled}:any)=><button disabled={disabled} onClick={onPress}>{label}</button>}));
 const mockPush=jest.fn();
 jest.mock('expo-router',()=>({Link:({children,href}:any)=><a href={href}>{children}</a>,useRouter:()=>({push:mockPush}),useLocalSearchParams:()=>({slug:'belarus'}),useFocusEffect:(callback:()=>void|(()=>void))=>require('react').useEffect(callback,[callback])}));
@@ -290,6 +290,51 @@ it('opens the edition on the physical size named by the profile query',async()=>
   await act(async()=>{});
   expect(sizeRadio('sizePocketTitle').checked).toBe(true);
   catalog.readyBooks.splice(0);
+});
+
+it('keeps the chosen size in the address without a new history entry (#3618)',async()=>{
+  window.history.replaceState(null,'','/books/belarus?from=catalog');
+  const length=window.history.length;
+  await renderDetails();
+  fireEvent.click(sizeRadio('sizeAlbumTitle'));
+  expect(window.location.search).toBe('?from=catalog&profile=album-a5');
+  fireEvent.click(sizeRadio('sizePocketTitle'));
+  expect(window.location.search).toBe('?from=catalog&profile=pocket-150x100');
+  expect(window.history.length).toBe(length);
+  window.history.replaceState(null,'','/');
+});
+
+it('opens the preview on the page of the place named by the link and returns the address on close (#3617)',async()=>{
+  const Details=require('@/components/books/ReadyBookDetails.web').default;
+  const book=publishedFixture(31);
+  const stop=book.stops[4];
+  givenBook(book);
+  window.history.replaceState(null,'','/books/belarus?stop='+stop.id);
+  // Server markup knows no query: the preview opens only after hydration.
+  expect(renderToStaticMarkup(<Details slug={book.slug} initialStopId={stop.id}/>)).not.toContain('previewStop');
+  const first=render(<Details slug={book.slug} initialStopId={stop.id}/>);
+  await act(async()=>{});
+  expect(screen.getByText(`previewStop:${stop.id}:${stop.page}`)).toBeTruthy();
+  expect(trackReadyBookEvent).toHaveBeenLastCalledWith('ReadyBookPreviewOpened',book,expect.any(String),{profileId:'pocket-150x100'});
+  fireEvent.click(screen.getByRole('button',{name:'close'}));
+  expect(window.location.search).toBe('');
+  expect(document.activeElement).toBe(screen.getByRole('button',{name:'ctaRead'}));
+  first.unmount();
+  // «Читать» while the place preview is open starts the book from the beginning and leaves the place.
+  window.history.replaceState(null,'','/books/belarus?stop='+stop.id);
+  const second=render(<Details slug={book.slug} initialStopId={stop.id}/>);
+  await act(async()=>{});
+  expect(screen.getByText(`previewStop:${stop.id}:${stop.page}`)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'ctaRead'}));
+  expect(screen.queryByText(/^previewStop:/)).toBeNull();
+  expect(screen.getByRole('button',{name:'close'})).toBeTruthy();
+  expect(window.location.search).toBe('');
+  second.unmount();
+  render(<Details slug={book.slug} initialStopId="not-a-stop"/>);
+  await act(async()=>{});
+  expect(screen.queryByText(/^previewStop:/)).toBeNull();
+  expect(screen.queryByRole('button',{name:'close'})).toBeNull();
+  window.history.replaceState(null,'','/');
 });
 
 it('keeps thematic photo series out of the country style alternatives',async()=>{
