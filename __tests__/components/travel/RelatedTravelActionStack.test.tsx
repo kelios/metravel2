@@ -75,6 +75,8 @@ describe('RelatedTravelActionStack', () => {
         travelId: 42,
         travelTitle: 'Связанное путешествие',
         compact: true,
+        // #3648 — карточка места говорит, что в план уходит маршрут статьи, а не точка.
+        idleAccessibilityLabel: 'Добавить маршрут из статьи в план',
       }),
     )
   })

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
 import Chip from '@/components/ui/Chip'
 import { Toggle } from '@/components/ui/Toggle'
+import SwitchPressable from '@/components/ui/SwitchPressable'
 import CollapsibleSection from '@/components/MapPage/CollapsibleSection'
 import MapIcon from './MapIcon'
 import {
@@ -289,12 +290,11 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
                       updateOverlayEnabled(overlay.id, !enabled)
                     }
                     return (
-                      <Pressable
+                      <SwitchPressable
                         key={overlay.id}
                         testID={`map-overlay-${overlay.id}`}
                         disabled={!mapUiApi}
-                        onPress={toggle}
-                        accessibilityRole="switch"
+                        onToggle={toggle}
                         accessibilityLabel={overlay.title}
                         accessibilityState={{ checked: enabled, disabled: !mapUiApi }}
                         aria-checked={enabled}
@@ -314,7 +314,7 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
                           disabled={!mapUiApi}
                           presentational
                         />
-                      </Pressable>
+                      </SwitchPressable>
                     )
                   })}
                 </View>
@@ -331,12 +331,11 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
                   const label = i18nT(labelKey)
                   const onToggle = () => toggleOsmCategory(value)
                   return (
-                    <Pressable
+                    <SwitchPressable
                       key={value}
                       testID={`map-osm-category-${value}`}
                       disabled={!mapUiApi}
-                      onPress={onToggle}
-                      accessibilityRole="switch"
+                      onToggle={onToggle}
                       accessibilityLabel={label}
                       accessibilityState={{ checked: enabled, disabled: !mapUiApi }}
                       aria-checked={enabled}
@@ -356,7 +355,7 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
                         disabled={!mapUiApi}
                         presentational
                       />
-                    </Pressable>
+                    </SwitchPressable>
                   )
                 })}
               </View>

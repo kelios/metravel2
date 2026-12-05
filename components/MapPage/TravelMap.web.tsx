@@ -10,6 +10,7 @@ import MarkerClusterGroup from './Map/MarkerClusterGroup'
 import RouteLineLayer from './Map/RouteLineLayer'
 import { createMapPopupComponent } from './Map/createMapPopupComponent'
 import { useLeafletIcons } from './Map/useLeafletIcons'
+import { useMapPopupKeyboardFocus } from './Map/useMapPopupKeyboardFocus'
 import {
   DEFAULT_CENTER,
   calculatePopupPan,
@@ -91,6 +92,8 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const isClusterFocusPendingRef = useRef(false)
   const mountedRef = useRef(true)
   const [mapReady, setMapReady] = useState(false)
+  // #3594 — same keyboard contract for article-map popups as on /map.
+  useMapPopupKeyboardFocus(mapReady ? mapRef.current : null)
   const [markerRegistryVersion, setMarkerRegistryVersion] = useState(0)
   const overlayControllersRef = useRef<Map<string, any>>(new Map())
   const popupCleanupsRef = useRef<Set<() => void>>(new Set())

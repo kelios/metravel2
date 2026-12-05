@@ -13,8 +13,10 @@
  *  - The card itself is absolutely positioned just below the toolbar icons
  *    (caller passes the resolved `top`) and aligned by a caller-provided right
  *    edge offset so compact cards can sit under their own toolbar icon.
+ *  - Web keyboard (#3651): Escape — while focus is in the card or still on the
+ *    button that opened it — closes the popover and returns focus to that button.
  */
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -70,6 +72,36 @@ const MapMobilePopoverInner: React.FC<MapMobilePopoverProps> = ({
   children,
   testID,
 }) => {
+  const cardRef = useRef<React.ElementRef<typeof View>>(null)
+  const onRequestCloseRef = useRef(onRequestClose)
+  onRequestCloseRef.current = onRequestClose
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return
+    const card = cardRef.current as unknown as HTMLElement | null
+    if (!card || typeof card.contains !== 'function') return
+    // Popover opens from its toolbar button and focus stays there; remember it so
+    // Escape can hand focus back instead of dropping it on <body>.
+    const active = document.activeElement
+    const opener = active instanceof HTMLElement && active !== document.body && !card.contains(active)
+      ? active
+      : null
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const target = event.target
+      const fromCard = target instanceof Node && card.contains(target)
+      if (!fromCard && (!opener || target !== opener)) return
+      event.preventDefault()
+      event.stopPropagation()
+      onRequestCloseRef.current()
+      if (opener?.isConnected) opener.focus()
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   return (
     <View
       style={StyleSheet.absoluteFill}
@@ -86,6 +118,7 @@ const MapMobilePopoverInner: React.FC<MapMobilePopoverProps> = ({
       />
 
       <View
+        ref={cardRef}
         testID={testID ? `${testID}-card` : undefined}
         style={[
           styles.card,

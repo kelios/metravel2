@@ -141,6 +141,9 @@ export default function RelatedTravelActionStack({
           // photo. A selected status still shows its short label. The full inline
           // variant keeps the descriptive idle label.
           idleLabel={variant === 'inline' ? i18nT('travel:components.travel.RelatedTravelActionStack.byl_hochu_planiruyu_58750fb0') : undefined}
+          // #3648 — this stack sits on a PLACE card, but the plan entry is the related
+          // article's route: say so before the sign-in step, in the name and tooltip.
+          idleAccessibilityLabel={i18nT('travel:components.travel.RelatedTravelActionStack.dobavit_marshrut_iz_stati_v_plan_33a74af3')}
         />
       ) : null}
     </View>

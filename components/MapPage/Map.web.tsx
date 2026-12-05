@@ -31,6 +31,7 @@ import {
 
 import { useLeafletLoader } from '@/hooks/useLeafletLoader'
 import { useMapPopupAutoPan } from './Map/useMapPopupAutoPan'
+import { useMapPopupKeyboardFocus } from './Map/useMapPopupKeyboardFocus'
 import { useMapPlaceRequestMarkers } from './Map/useMapPlaceRequestMarkers.web'
 import { useMapRenderData } from './Map/useMapRenderData'
 import { getMapFitBoundsPadding, readMapSheetReserve, useStablePadding } from './Map/mapFitBoundsPadding'
@@ -813,6 +814,8 @@ const MapPageComponent: React.FC<Props> = (props) => {
     mapPaneWidth,
     popupBottomOffset: readSheetBottomOffset,
   })
+  // #3594 — keyboard focus/Escape for marker popups (web only; native uses the bottom card).
+  useMapPopupKeyboardFocus(IS_WEB ? mapInstance : null)
 
   // Keep PopupComponent identity stable across GPS updates: precise coords via the
   // signal's `.current` (no per-tick re-render → no unmount/remount that would wipe

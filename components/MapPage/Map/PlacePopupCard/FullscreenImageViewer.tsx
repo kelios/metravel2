@@ -14,6 +14,7 @@ import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import { optimizeImageUrl } from '@/utils/imageOptimization';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useSafeAreaInsetsSafe as useSafeAreaInsets } from '@/hooks/useSafeAreaInsetsSafe';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { translate as i18nT } from '@/i18n'
 
 
@@ -70,6 +71,12 @@ const FullscreenImageViewer: React.FC<{
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const openedAtRef = useRef(0);
+  // #3602 — web viewer is a modal dialog over the map: focus goes to «Закрыть
+  // фото», Tab/Shift+Tab stay inside, and on close focus returns to the control
+  // that opened it (the shared trap restores the element focused before open).
+  const webDialogRef = useRef<HTMLDivElement | null>(null);
+  const webCloseRef = useRef<HTMLButtonElement | null>(null);
+  useFocusTrap(webDialogRef, { enabled: Platform.OS === 'web' && visible, initialFocus: webCloseRef });
 
   // Native: the viewer is a status-bar-translucent Modal, so the ✕ must sit
   // below the system status bar / notch or it lands under the battery/clock and
@@ -170,8 +177,13 @@ const FullscreenImageViewer: React.FC<{
   if (Platform.OS === 'web') {
     if (!visible) return null;
 
+    const closeLabel = i18nT('map:components.MapPage.Map.PlacePopupCard.FullscreenImageViewer.zakryt_foto_58834efa');
     const overlay = (
       <div
+        ref={webDialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={alt || closeLabel}
         onClick={(e) => {
           if (e.target !== e.currentTarget) return;
           if (Date.now() - openedAtRef.current < 450) return;
@@ -231,9 +243,11 @@ const FullscreenImageViewer: React.FC<{
           </div>
         ) : null}
         <button
+          ref={webCloseRef}
+          type="button"
           onClick={onClose}
-          aria-label={i18nT('map:components.MapPage.Map.PlacePopupCard.FullscreenImageViewer.zakryt_foto_58834efa')}
-          title={i18nT('map:components.MapPage.Map.PlacePopupCard.FullscreenImageViewer.zakryt_foto_58834efa')}
+          aria-label={closeLabel}
+          title={closeLabel}
           style={{
             position: 'absolute',
             // Keep the ✕ below the device notch / status bar on mobile web.

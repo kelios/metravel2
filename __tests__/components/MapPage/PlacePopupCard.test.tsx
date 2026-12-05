@@ -802,7 +802,7 @@ describe('PlacePopupCard', () => {
         />);
     });
 
-    const linkAction = getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Открыть статью');
+    const linkAction = getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Читать статью');
 
     await React.act(() => {
       linkAction.props.onPress();
@@ -856,10 +856,10 @@ describe('PlacePopupCard', () => {
         />);
     });
 
-    const articleAction = getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Открыть статью');
+    const articleAction = getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Читать статью');
     expect(articleAction).toBeTruthy();
     expect(
-      tree.container.queryAll((node: any) => node.props?.children === 'Страница').length,
+      tree.container.queryAll((node: any) => node.props?.children === 'Читать статью').length,
     ).toBeGreaterThan(0);
   });
 
@@ -883,9 +883,9 @@ describe('PlacePopupCard', () => {
         />);
     });
 
-    expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Открыть статью')).toBeTruthy();
+    expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Читать статью')).toBeTruthy();
     expect(
-      tree.container.queryAll((node: any) => node.props?.children === 'Страница').length,
+      tree.container.queryAll((node: any) => node.props?.children === 'Читать статью').length,
     ).toBeGreaterThan(0);
     expect(
       tree.container.queryAll((node: any) => node.props?.children === 'Открыть страницу').length,
@@ -911,7 +911,7 @@ describe('PlacePopupCard', () => {
     });
 
     expect(tree.container.queryAll((node: any) => node.props?.["accessibilityLabel"] === 'Открыть статью о точке', { includeSelf: true })).toHaveLength(0);
-    expect(tree.container.queryAll((node: any) => node.props?.["accessibilityLabel"] === 'Открыть статью', { includeSelf: true })).toHaveLength(0);
+    expect(tree.container.queryAll((node: any) => node.props?.["accessibilityLabel"] === 'Читать статью', { includeSelf: true })).toHaveLength(0);
   });
 
   it('keeps the mobile bottom-card photo compact enough for actions and exposes map/share actions', async () => {
@@ -1036,7 +1036,7 @@ describe('PlacePopupCard', () => {
     // Все действия на месте (сохранение точки — ♥ на фото).
     expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Скопировать координаты')).toBeTruthy();
     expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Построить маршрут от моего местоположения')).toBeTruthy();
-    expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Открыть статью')).toBeTruthy();
+    expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Читать статью')).toBeTruthy();
     // Сохранение точки — ♥ в том же стеке, отдельной кнопки в ряду нет.
     expect(findPlaceSaveHeart(tree)).toBeTruthy();
     expectNoSeparateSaveChip(tree);
@@ -1080,7 +1080,7 @@ describe('PlacePopupCard', () => {
 
     expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Скопировать координаты')).toBeTruthy();
     expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Построить маршрут от моего местоположения')).toBeTruthy();
-    expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Открыть статью')).toBeTruthy();
+    expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Читать статью')).toBeTruthy();
     // Сохранение точки — ♥ в том же стеке, отдельной кнопки в ряду нет.
     expect(findPlaceSaveHeart(tree)).toBeTruthy();
     expectNoSeparateSaveChip(tree);

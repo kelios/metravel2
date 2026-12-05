@@ -421,7 +421,7 @@ const PlacePopupCard: React.FC<Props> = ({
     !(!!articleHref && !!onOpenArticle);
   const primaryIconActionLabel =
     isBottomCardLayout && primaryAction?.icon === 'arrow-right'
-      ? i18nT('map:components.MapPage.Map.PlacePopupCard.index.stranitsa_42cb2f31')
+      ? i18nT('map:components.MapPage.Map.PlacePopupCard.index.chitat_statyu_840cc19c')
       : primaryAction?.label;
 
   // #FIX-3 — «Поделиться» is a share action surfaced as a small right-aligned icon in
@@ -868,7 +868,9 @@ const PlacePopupCard: React.FC<Props> = ({
 
               {!!articleHref && !!onOpenArticle && (
                 <CardActionPressable
-                  accessibilityLabel={i18nT('map:components.MapPage.Map.PlacePopupCard.index.otkryt_statyu_f1d53e13')}
+                  // #3603 — the action opens the related article, not a page of the place:
+                  // the visible label and the accessible name say so in the same words.
+                  accessibilityLabel={i18nT('map:components.MapPage.Map.PlacePopupCard.index.chitat_statyu_840cc19c')}
                   onPress={onOpenArticle}
                   title={popupTooltips.openArticle}
                   testID="popup-article-action"
@@ -879,7 +881,7 @@ const PlacePopupCard: React.FC<Props> = ({
                     <Feather name="book-open" size={19} color={colors.primaryDark} />
                   </View>
                   <View style={styles.iconActionLabelRow}>
-                    <Text style={styles.iconActionLabel} numberOfLines={1}>{i18nT('map:components.MapPage.Map.PlacePopupCard.index.stranitsa_42cb2f31')}</Text>
+                    <Text style={styles.iconActionLabel} numberOfLines={2}>{i18nT('map:components.MapPage.Map.PlacePopupCard.index.chitat_statyu_840cc19c')}</Text>
                   </View>
                 </CardActionPressable>
               )}

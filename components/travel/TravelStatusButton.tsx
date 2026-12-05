@@ -72,6 +72,12 @@ type Props = {
   compact?: boolean
   idleLabel?: string
   /**
+   * Compact: доступное имя и подсказка, пока статус не выбран. Вызывающий называет,
+   * ЧТО попадёт в план, когда это не очевидно из места кнопки (#3648: карточка
+   * места сохраняет маршрут из связанной статьи, а не саму точку).
+   */
+  idleAccessibilityLabel?: string
+  /**
    * Полный (не compact) режим: `md` — 44 px, `sm` — 36 px чип в тоне соседних
    * чипов ряда действий статьи (desktop). У `sm` нажимается прозрачная рамка
    * 44 px вокруг чипа (#3192): `hitSlop` тач-таргет не добирает.
@@ -129,6 +135,7 @@ export default function TravelStatusButton({
   travelMonthName,
   compact = false,
   idleLabel,
+  idleAccessibilityLabel,
   size = 'md',
   style,
   onActivate,
@@ -661,7 +668,12 @@ export default function TravelStatusButton({
 
   // Compact mode — small overlay button with a visible status label.
   if (compact) {
-    const compactAccessibilityLabel = currentOption ? currentOption.label : i18nT('travel:components.travel.TravelStatusButton.dobavit_v_plan_c8d5333c')
+    const compactAccessibilityLabel = currentOption
+      ? currentOption.label
+      : idleAccessibilityLabel ?? i18nT('travel:components.travel.TravelStatusButton.dobavit_v_plan_c8d5333c')
+    const compactTitle = !currentOption && idleAccessibilityLabel
+      ? idleAccessibilityLabel
+      : i18nT('travel:components.travel.TravelStatusButton.upravlenie_statusom_puteshestviya_443c9fae')
     const compactLabel = currentOption?.label ?? idleLabel ?? null
     const compactIcon = (
       <Feather
@@ -677,7 +689,7 @@ export default function TravelStatusButton({
       return (
         <>
           <View
-            ref={webTitleRef(i18nT('travel:components.travel.TravelStatusButton.upravlenie_statusom_puteshestviya_443c9fae'))}
+            ref={webTitleRef(compactTitle)}
             style={[compactStyles.btn, globalFocusStyles.focusable]}
             {...({
               tabIndex: 0,

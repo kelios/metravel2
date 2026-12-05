@@ -374,6 +374,26 @@ describe('TravelStatusButton — compact режим', () => {
     expect(screen.getByRole('button', { name: 'Планирую' })).toBeTruthy()
   })
 
+  // #3648 — карточка места называет, что именно уйдёт в план (маршрут статьи).
+  it('idleAccessibilityLabel называет кнопку до выбора статуса и ведёт к тому же входу', async () => {
+    const requireAuth = jest.fn()
+    useRequireAuth.mockReturnValue(makeRequireAuthMock(requireAuth))
+    await render(
+      <TravelStatusButton {...baseProps} compact idleAccessibilityLabel="Добавить маршрут из статьи в план" />,
+    )
+    expect(screen.queryByRole('button', { name: 'Добавить в план' })).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Добавить маршрут из статьи в план' }))
+    expect(requireAuth).toHaveBeenCalledTimes(1)
+  })
+
+  it('выбранный статус важнее idleAccessibilityLabel', async () => {
+    useTravelStatus.mockReturnValue([currentEntry({ status: 'planned' })])
+    await render(
+      <TravelStatusButton {...baseProps} compact idleAccessibilityLabel="Добавить маршрут из статьи в план" />,
+    )
+    expect(screen.getByRole('button', { name: 'Планирую' })).toBeTruthy()
+  })
+
   it('вызывает requireAuth при нажатии неавторизованным', async () => {
     const requireAuth = jest.fn()
     useRequireAuth.mockReturnValue(makeRequireAuthMock(requireAuth))

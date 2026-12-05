@@ -688,7 +688,7 @@ describe('MapPageComponent (Map.web.tsx)', () => {
 
     await act(async () => {})
 
-    await fireEvent.press(getAllByLabelText('Открыть статью')[0])
+    await fireEvent.press(getAllByLabelText('Читать статью')[0])
     expect(openSpy).toHaveBeenCalledWith('https://example.com/article', '_blank', 'noopener')
 
     ;(process.env as any).NODE_ENV = prevNodeEnv

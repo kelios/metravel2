@@ -175,6 +175,7 @@ export const travelGenerated3 = {
   "components.travel.QuickFacts.kategoriya_value1_3e381353": "Kategoria: {{value1}}",
   "components.travel.QuickFacts.klyuchevaya_informatsiya_o_puteshestvii_353cd257": "Kluczowe informacje dotyczące podróży",
   "components.travel.RelatedTravelActionStack.byl_hochu_planiruyu_58750fb0": "Był/chciał/planował",
+  "components.travel.RelatedTravelActionStack.dobavit_marshrut_iz_stati_v_plan_33a74af3": "Dodaj trasę z artykułu do planu",
   "components.travel.sectionLinks.ekskursii_60b416ff": "Wycieczki",
   "components.travel.sectionLinks.galereya_20119b40": "Galeria",
   "components.travel.sectionLinks.karta_marshruta_e95d2bba": "Mapa trasy",
