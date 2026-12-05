@@ -51,14 +51,6 @@
       "krakow-dragon|lat",
       "krakow-dragon|lng"
     ],
-    "scripts/krakow-kazimierz-quest-data.js": [
-      "krakow-kazimierz|lat",
-      "krakow-kazimierz|lng",
-      "krakow-kazimierz|tags"
-    ],
-    "scripts/krakow-nowahuta-quest-data.js": [
-      "krakow-nowahuta|duration_min"
-    ],
     "scripts/lepel-quest-data.js": [
       "lepel-tsmok|lat",
       "lepel-tsmok|lng",
