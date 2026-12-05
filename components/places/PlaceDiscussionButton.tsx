@@ -26,19 +26,22 @@ export default function PlaceDiscussionButton({ pointId, placeTitle, requestedFr
   const router = useRouter()
   const buttonRef = useRef<ViewInstance>(null)
   const label = t('sharedStatic:placeComments.action')
+
   // #3706: обсуждение, записанное в адрес перед уходом на вход, открывается
   // снова — и после «Назад» со входа, и после самого входа.
-
   useEffect(() => {
-    if (!requestedFromUrl) return
-    // Окно возвращает фокус туда, где он был при открытии: сначала кнопка
-    // карточки, иначе после закрытия фокус упал бы в начало страницы.
-    if (Platform.OS === 'web') (buttonRef.current as unknown as HTMLElement | null)?.focus?.()
-    setOpen(true)
+    if (requestedFromUrl) setOpen(true)
   }, [requestedFromUrl])
 
   const close = () => {
     setOpen(false)
+    // Фокус возвращает сама кнопка, а не окно: окно запоминает то, что было в
+    // фокусе при открытии, а после «Назад» со входа смена маршрута успевает
+    // перенести фокус на #main-content (`WebAppRuntimeEffects`) уже после того,
+    // как кнопка сфокусировала себя. Кадр — чтобы сработать после возврата окна.
+    if (Platform.OS === 'web') {
+      requestAnimationFrame(() => (buttonRef.current as unknown as HTMLElement | null)?.focus?.())
+    }
     if (Platform.OS === 'web') replaceWebUrlQuery({ [PLACE_DISCUSSION_PARAM]: null })
     if (requestedFromUrl) router.setParams({ [PLACE_DISCUSSION_PARAM]: undefined })
   }
