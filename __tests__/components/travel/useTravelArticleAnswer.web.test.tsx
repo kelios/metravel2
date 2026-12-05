@@ -16,8 +16,8 @@ const travel = {
     choiceIds.map(id => `<h2 id="${id}">${id}</h2>`).join(''),
 } as Travel
 
-const navigateFragment = (id: string) => {
-  window.history.replaceState(null, '', id ? `#${id}` : window.location.pathname)
+const navigateFragment = (id: string, state: unknown = null) => {
+  window.history.replaceState(state, '', id ? `#${id}` : window.location.pathname)
 }
 
 function publishedHeading(id: string, top: number, innerOffset: number) {
@@ -43,6 +43,25 @@ function publishedHeading(id: string, top: number, innerOffset: number) {
   owner.appendChild(description)
   document.body.appendChild(owner)
   return owner
+}
+
+function appendAnswerLink(owner: HTMLElement, id: string, top: number) {
+  const answer = document.createElement('div')
+  answer.dataset.testid = 'travel-article-answer'
+  const link = document.createElement('a')
+  link.href = `#${id}`
+  link.getBoundingClientRect = () => ({ top, bottom: top + 44 } as DOMRect)
+  answer.appendChild(link)
+  owner.appendChild(answer)
+  return link
+}
+
+function traverseFragment(id: string, { state = null, oldURL = window.location.href }: {
+  state?: unknown
+  oldURL?: string
+} = {}) {
+  navigateFragment(id, state)
+  window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: window.location.href }))
 }
 
 const scrollToNativeChoice = jest.fn()
@@ -99,6 +118,133 @@ it('restores a history fragment whose heading stayed offscreen at the previous i
   expect(owner.scrollTo).not.toHaveBeenCalled()
   expect(result.current.body?.openRevision).toBe(previousRevision)
   expect(scrollToNativeChoice).not.toHaveBeenCalled()
+})
+
+it('returns from a choice fragment to its offscreen quick-answer link in the inner ScrollView', async () => {
+  const owner = publishedHeading(hill, 126, 8609)
+  appendAnswerLink(owner, hill, -7570)
+  navigateFragment(hill)
+  const { result } = await renderHook(() => useTravelArticleAnswer(travel, scrollToNativeChoice))
+
+  await act(() => {
+    traverseFragment('')
+    runNextFrame()
+  })
+
+  expect(owner.scrollTop).toBe(612)
+  expect(owner.scrollTo).not.toHaveBeenCalled()
+  expect(result.current.body?.openRevision).toBe(0)
+})
+
+it.each(['', river])('restores the reading position on Back to %s and the heading on Forward', async sourceFragment => {
+  const owner = publishedHeading(hill, 126, 407)
+  const heading = document.getElementById(hill)!
+  heading.getBoundingClientRect = () => ({ top: 8735 - owner.scrollTop } as DOMRect)
+  if (sourceFragment) {
+    const sourceHeading = document.createElement('h2')
+    sourceHeading.id = sourceFragment
+    sourceHeading.getBoundingClientRect = () => ({ top: 6801 - owner.scrollTop } as DOMRect)
+    heading.parentElement?.appendChild(sourceHeading)
+  }
+  const link = appendAnswerLink(owner, hill, 228)
+  link.getBoundingClientRect = () => ({ top: 635 - owner.scrollTop, bottom: 679 - owner.scrollTop } as DOMRect)
+  const sourceState = { id: 'existing-router-entry' }
+  const hillState = { id: 'hill-entry' }
+  navigateFragment(sourceFragment, sourceState)
+  const { result } = await renderHook(() => useTravelArticleAnswer(travel, scrollToNativeChoice))
+
+  result.current.onChoice(hill, link)
+  expect(window.history.state).toEqual(sourceState)
+  await act(() => {
+    traverseFragment(hill)
+    // Expo assigns the ID after the browser creates the fragment entry.
+    navigateFragment(hill, hillState)
+    runNextFrame()
+  })
+  expect(owner.scrollTop).toBe(8609)
+
+  await act(() => {
+    traverseFragment(sourceFragment, { state: sourceState })
+    runNextFrame()
+  })
+  expect(owner.scrollTop).toBe(407)
+
+  await act(() => {
+    traverseFragment(hill, { state: hillState })
+    runNextFrame()
+  })
+  expect(owner.scrollTop).toBe(8609)
+  expect(result.current.body?.openRevision).toBe(0)
+})
+
+it('distinguishes same-URL history entries after two quick-answer clicks', async () => {
+  const owner = publishedHeading(hill, 126, 407)
+  const hillHeading = document.getElementById(hill)!
+  hillHeading.getBoundingClientRect = () => ({ top: 8735 - owner.scrollTop } as DOMRect)
+  const riverHeading = document.createElement('h2')
+  riverHeading.id = river
+  riverHeading.style.scrollMarginTop = '72px'
+  riverHeading.getBoundingClientRect = () => ({ top: 6801 - owner.scrollTop } as DOMRect)
+  hillHeading.parentElement?.appendChild(riverHeading)
+  const hillLink = appendAnswerLink(owner, hill, 228)
+  hillLink.getBoundingClientRect = () => ({ top: 635 - owner.scrollTop, bottom: 679 - owner.scrollTop } as DOMRect)
+  const riverLink = appendAnswerLink(owner, river, 230)
+  riverLink.getBoundingClientRect = () => ({ top: 700 - owner.scrollTop, bottom: 744 - owner.scrollTop } as DOMRect)
+  const firstRiverState = { id: 'first-river' }
+  const hillState = { id: 'hill' }
+  const secondRiverState = { id: 'second-river' }
+  navigateFragment(river, firstRiverState)
+  const { result } = await renderHook(() => useTravelArticleAnswer(travel, scrollToNativeChoice))
+
+  result.current.onChoice(hill, hillLink)
+  await act(() => { traverseFragment(hill, { state: hillState }); runNextFrame() })
+  expect(owner.scrollTop).toBe(8609)
+
+  owner.scrollTop = 470
+  result.current.onChoice(river, riverLink)
+  await act(() => { traverseFragment(river, { state: secondRiverState }); runNextFrame() })
+  expect(owner.scrollTop).toBe(6675)
+
+  await act(() => { traverseFragment(hill, { state: hillState }); runNextFrame() })
+  expect(owner.scrollTop).toBe(470)
+  await act(() => { traverseFragment(river, { state: firstRiverState }); runNextFrame() })
+  expect(owner.scrollTop).toBe(407)
+
+  await act(() => { traverseFragment(hill, { state: hillState }); runNextFrame() })
+  expect(owner.scrollTop).toBe(8609)
+  await act(() => { traverseFragment(river, { state: secondRiverState }); runNextFrame() })
+  expect(owner.scrollTop).toBe(6675)
+})
+
+it('keeps the browser-restored offset if the quick-answer link is already visible', async () => {
+  const owner = publishedHeading(hill, 1860, 407)
+  appendAnswerLink(owner, hill, 228)
+  navigateFragment(hill)
+  await renderHook(() => useTravelArticleAnswer(travel, scrollToNativeChoice))
+
+  await act(() => {
+    traverseFragment('')
+    runNextFrame()
+  })
+
+  expect(owner.scrollTop).toBe(407)
+})
+
+it.each([
+  '/#description',
+  `/different-article#${hill}`,
+  `/?different=1#${hill}`,
+])('does not restore the answer list on a hashless transition from %s', async previousPath => {
+  const owner = publishedHeading(hill, 126, 8609)
+  appendAnswerLink(owner, hill, -7570)
+  await renderHook(() => useTravelArticleAnswer(travel, scrollToNativeChoice))
+
+  await act(() => {
+    traverseFragment('', { oldURL: new URL(previousPath, window.location.href).href })
+  })
+
+  expect(queuedFrame).toBeUndefined()
+  expect(owner.scrollTop).toBe(8609)
 })
 
 it('opens a missing body for a valid fragment and leaves an aligned target at its browser position', async () => {

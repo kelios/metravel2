@@ -1,8 +1,9 @@
-import { createContext, createRef, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, createRef, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { Platform, type ViewInstance } from 'react-native'
 
 import type { Travel } from '@/types/types'
+import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 import { resolveServerRichTextHtml, type ResolvedRichTextHtml } from '@/utils/serverSafeHtml'
 
 import { splitTravelArticleAnswer } from './travelArticleAnswerMarkup'
@@ -25,16 +26,35 @@ function findChoiceHeading(id: string): HTMLElement | null {
     : null
 }
 
-function restoreChoiceHeading(id: string): boolean {
-  const heading = findChoiceHeading(id)
-  const owner = heading?.closest<HTMLElement>('[data-testid="travel-details-scroll"]')
-  if (!heading || !owner) return false
+const ARTICLE_SCROLL_OWNER = '[data-testid="travel-details-scroll"]'
 
-  const ownerTop = owner.getBoundingClientRect().top
-  const headingTop = heading.getBoundingClientRect().top
-  const margin = Number.parseFloat(window.getComputedStyle(heading).scrollMarginTop) || 0
+type AnswerDeparture = { from: string; to: string; fromEntry: string; top: number }
+
+function readHistoryEntryKey(): string | undefined {
+  // Expo Router assigns an ID on browsers that predate the Navigation API.
+  const key = window.navigation?.currentEntry?.key || window.history.state?.id
+  return typeof key === 'string' ? key : undefined
+}
+
+function restoreAnswerPosition(
+  target: HTMLElement | null,
+  returningToLink: boolean,
+  sourceTop?: number,
+): boolean {
+  const owner = target?.closest<HTMLElement>(ARTICLE_SCROLL_OWNER)
+  if (!target || !owner) return false
+
+  const viewport = owner.getBoundingClientRect()
+  const { top, bottom } = target.getBoundingClientRect()
+  let margin = Number.parseFloat(window.getComputedStyle(target).scrollMarginTop) || 0
+  if (returningToLink) {
+    const headerInset = resolveSectionScrollOffset(owner)
+    if (sourceTop === undefined && top >= viewport.top + headerInset && bottom <= viewport.bottom) return true
+    const lastVisibleTop = Math.max(headerInset, owner.clientHeight - (bottom - top))
+    margin = Math.max(headerInset, Math.min(lastVisibleTop, sourceTop ?? lastVisibleTop / 2))
+  }
   const maxOffset = Math.max(0, owner.scrollHeight - owner.clientHeight)
-  const offset = Math.max(0, Math.min(maxOffset, owner.scrollTop + headingTop - ownerTop - margin))
+  const offset = Math.max(0, Math.min(maxOffset, owner.scrollTop + top - viewport.top - margin))
   if (Math.abs(offset - owner.scrollTop) > 2) {
     // RN Web shadows the host's scrollTo with its { y, animated } API.
     owner.scrollTop = offset
@@ -64,9 +84,23 @@ export function useTravelArticleAnswer(
   }, [answer])
 
   const [request, setRequest] = useState<{ travelId: Travel['id']; revision: number }>()
+  const pendingDeparture = useRef<AnswerDeparture | null>(null)
+  const departuresByArrival = useRef(new Map<string, AnswerDeparture>())
   const travelId = travel?.id
-  const onChoice = useCallback((id: string) => {
+  const onChoice = useCallback((id: string, link?: HTMLAnchorElement) => {
     if (travelId == null || answer?.kind !== 'collection' || !answer.choices.some((choice) => choice.id === id)) return
+    if (link && window.location.hash !== link.hash) {
+      const owner = link.closest<HTMLElement>(ARTICLE_SCROLL_OWNER)
+      const fromEntry = readHistoryEntryKey()
+      pendingDeparture.current = owner && fromEntry ? {
+        from: window.location.href,
+        to: link.href,
+        fromEntry,
+        top: link.getBoundingClientRect().top - owner.getBoundingClientRect().top,
+      } : null
+      // Let the browser create the history entry and open the body via hashchange.
+      return
+    }
     if (Platform.OS === 'web' && typeof document !== 'undefined' && findChoiceHeading(id)) return
     setRequest((previous) => ({
       travelId,
@@ -81,26 +115,58 @@ export function useTravelArticleAnswer(
     if (Platform.OS !== 'web' || answer?.kind !== 'collection' || typeof window === 'undefined') return
     let frame: number | undefined
     let retry: number | undefined
+    let activeEntry = readHistoryEntryKey()
     const cancelRestore = () => {
       if (frame !== undefined) window.cancelAnimationFrame(frame)
       if (retry !== undefined) window.clearTimeout(retry)
     }
-    const restoreCurrentChoice = (initial: boolean) => {
+    const restoreCurrentChoice = (event?: HashChangeEvent) => {
       cancelRestore()
-      const hash = window.location.hash
-      const id = hash.slice(1)
+      const { href, hash } = window.location
+      const oldURL = event?.oldURL ?? ''
+      const previousEntry = activeEntry
+      activeEntry = readHistoryEntryKey()
+      const departure = previousEntry ? departuresByArrival.current.get(previousEntry) : undefined
+      const sourceTop = departure?.from === href && departure.to === oldURL && departure.fromEntry === activeEntry
+        ? departure.top
+        : undefined
+
+      const pending = pendingDeparture.current
+      pendingDeparture.current = null
+      const rememberArrival = () => {
+        if (pending?.from !== oldURL || pending.to !== href) return true
+        activeEntry = readHistoryEntryKey()
+        if (!activeEntry || activeEntry === pending.fromEntry) return false
+        departuresByArrival.current.set(activeEntry, pending)
+        return true
+      }
+      let recorded = rememberArrival()
+      const [previousPage, previousChoice] = oldURL.split('#')
+      const returningToLink = sourceTop !== undefined || (!hash && previousPage === href.split('#')[0])
+      const id = returningToLink ? previousChoice : hash.slice(1)
       if (!answer.choices.some((choice) => choice.id === id)) return
 
-      const heading = findChoiceHeading(id)
-      // The SSR anchor already participates in the browser's fragment scroll.
-      // Updating openRevision here would replace the body during hydration.
-      if (initial && heading) return
-      if (!heading) onChoice(id)
+      if (!returningToLink) {
+        const heading = findChoiceHeading(id)
+        // The SSR anchor already participates in the browser's fragment scroll.
+        // Updating openRevision here would replace the body during hydration.
+        if (!event && heading) return
+        if (!heading) onChoice(id)
+      }
 
       const deadline = Date.now() + 2000
+      let positioned = false
       const schedule = () => {
         frame = window.requestAnimationFrame(() => {
-          if (window.location.hash !== hash || restoreChoiceHeading(id) || Date.now() >= deadline) return
+          if (window.location.href !== href) return
+          if (!recorded) recorded = rememberArrival()
+          if (!positioned) {
+            const target = returningToLink
+              ? document.querySelector<HTMLElement>(`${ARTICLE_SCROLL_OWNER} [data-testid="travel-article-answer"] a[href="#${id}"]`)
+              : findChoiceHeading(id)
+            positioned = restoreAnswerPosition(target, returningToLink, sourceTop)
+          }
+          if ((recorded && positioned) || Date.now() >= deadline) return
           retry = window.setTimeout(schedule, 50)
         })
       }
@@ -108,9 +174,11 @@ export function useTravelArticleAnswer(
       // inner ScrollView offset. Recheck after the browser has restored scroll.
       schedule()
     }
-    const handleHash = () => restoreCurrentChoice(false)
+    const handleHash = (event: HashChangeEvent) => {
+      if (!event.newURL || event.newURL === window.location.href) restoreCurrentChoice(event)
+    }
     const intentEvents = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
-    restoreCurrentChoice(true)
+    restoreCurrentChoice()
     window.addEventListener('hashchange', handleHash)
     intentEvents.forEach((event) => window.addEventListener(event, cancelRestore, true))
     return () => {

@@ -13,7 +13,7 @@ export function TravelArticleAnswer({
   onChoice,
 }: {
   answer: Answer
-  onChoice: (id: string) => void
+  onChoice: (id: string, link?: HTMLAnchorElement) => void
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -58,10 +58,9 @@ export function TravelArticleAnswer({
                 textDecoration: 'underline',
               }}
               onClick={(event) => {
-                // New fragments open the body via hashchange. Clicking the current
-                // fragment can also reopen a section the reader just collapsed.
-                if (window.location.hash === event.currentTarget.hash &&
-                    shouldHandleLinkClick(event as unknown as LinkPressEvent)) onChoice(id)
+                if (shouldHandleLinkClick(event as unknown as LinkPressEvent)) {
+                  onChoice(id, event.currentTarget)
+                }
               }}
             >
               {text}
