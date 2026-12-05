@@ -869,10 +869,10 @@ const PlacePopupCard: React.FC<Props> = ({
               {!!articleHref && !!onOpenArticle && (
                 <CardActionPressable
                   // #3603 — the action opens the related article, not a page of the place:
-                  // the visible label and the accessible name say so in the same words.
+                  // the visible label, the accessible name and the tooltip say so in the same words.
                   accessibilityLabel={i18nT('map:components.MapPage.Map.PlacePopupCard.index.chitat_statyu_840cc19c')}
                   onPress={onOpenArticle}
-                  title={popupTooltips.openArticle}
+                  title={i18nT('map:components.MapPage.Map.PlacePopupCard.index.chitat_statyu_840cc19c')}
                   testID="popup-article-action"
                   enableWebClickFallback
                   style={({ pressed }) => [styles.iconActionBtn, pressed && styles.iconActionBtnPressed]}
@@ -1011,7 +1011,6 @@ const PlacePopupCard: React.FC<Props> = ({
     popupTooltips.buildRoute,
     popupTooltips.copyCoords,
     popupTooltips.moreNavigation,
-    popupTooltips.openArticle,
     renderFallbackPrimaryAction,
     showNavGrid,
     showNavToggle,

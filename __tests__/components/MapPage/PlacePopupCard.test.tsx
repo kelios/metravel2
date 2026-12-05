@@ -858,6 +858,8 @@ describe('PlacePopupCard', () => {
 
     const articleAction = getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Читать статью');
     expect(articleAction).toBeTruthy();
+    // #3603 — the hover tooltip repeats the visible label, not the old «Открыть статью по точке».
+    expect(articleAction.props.title).toBe('Читать статью');
     expect(
       tree.container.queryAll((node: any) => node.props?.children === 'Читать статью').length,
     ).toBeGreaterThan(0);
