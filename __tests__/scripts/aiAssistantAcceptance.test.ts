@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { buildInventory, loadArtifacts, parseAcceptArgs, planRuns, writeJudgePackages } from '../../scripts/ai-assistant-eval/accept.mjs'
+import { buildInventory, checkSides, loadArtifacts, parseAcceptArgs, planRuns, writeJudgePackages } from '../../scripts/ai-assistant-eval/accept.mjs'
 import { buildAcceptance, evaluateRule, renderAcceptance, tallySlices, tallyTurns, validateThresholds } from '../../scripts/ai-assistant-eval/acceptance.mjs'
 import { MAX_REFUSAL_CHARS, evaluateTurn, findOffPlaceCards, primaryLayer } from '../../scripts/ai-assistant-eval/checks.mjs'
 import { judgeAgreement, parseJudgeLines, promptPlaceMix, renderJudgeAgreement, renderJudgeTask, renderReport } from '../../scripts/ai-assistant-eval/report.mjs'
@@ -253,6 +253,13 @@ describe('таблица приёмки (#3267)', () => {
     expect(text).toContain('| целевые с судьёй | 5/6 | 4/6 | каждый ход ≥ 2/3 | нет |')
     expect(text).toContain('**Итог: no-go')
     expect(text).toContain('A — кандидат, B — база (судье не сообщаются)')
+    // #3479: калибровка «модель против себя» — та же таблица без вердикта приёмки.
+    const calibration = renderAcceptance({ startedAt: 't', calibration: true, base: { file: 'v7.gguf', sha256: 'a'.repeat(64), url: 'u1' }, candidate: { file: 'v7.gguf', sha256: 'a'.repeat(64), url: 'u1' }, blind: { A: 'candidate', B: 'base' } }, noGo)
+    expect(calibration).toContain('# Калибровка приёмки metravel-llm: модель против себя')
+    expect(calibration).toContain('Режим `--calibrate`')
+    expect(calibration).toContain('| целевые с судьёй | 5/6 | 4/6 | каждый ход ≥ 2/3 | нет |')
+    expect(calibration).toContain('**Калибровка, не приёмка: строк не прошло')
+    expect(calibration).not.toContain('**Итог:')
   })
 
   describe('строка «живые вопросы, путь службы» — полезность по судье (#3286)', () => {
@@ -437,6 +444,38 @@ describe('команда приёмки и опись оценочных вхо�
     expect(parseAcceptArgs(['--base-url', 'http://127.0.0.1:8080/', '--skip', 'slices']).baseUrl).toBe('http://127.0.0.1:8080')
     expect(() => parseAcceptArgs(['--oops'])).toThrow('неизвестный флаг --oops')
     expect(() => parseAcceptArgs(['--skip', 'judge'])).toThrow('--skip')
+  })
+
+  // #3479 п.5: калибровочный режим — снять базу «модель против себя» той же командой приёмки.
+  describe('стороны приёмки и калибровка «модель против себя» (#3479)', () => {
+    const v7 = { file: 'metravel-llm-v7-Q4_K_M.gguf', sha256: 'b'.repeat(64) }
+    const v8 = { file: 'metravel-llm-v8-Q4_K_M.gguf', sha256: 'c'.repeat(64) }
+    const two = { baseUrl: 'http://127.0.0.1:8090', candidateUrl: 'http://127.0.0.1:8080', baseAskUrl: 'http://127.0.0.1:8787', candidateAskUrl: 'http://127.0.0.1:8788' }
+    const one = { baseUrl: 'http://127.0.0.1:8090', candidateUrl: 'http://127.0.0.1:8090', baseAskUrl: 'http://127.0.0.1:8797', candidateAskUrl: 'http://127.0.0.1:8797' }
+
+    it('флаг --calibrate разбирается; без него одинаковые стороны — отказ с подсказкой про флаг', () => {
+      expect(parseAcceptArgs(['--calibrate', '--base-url', one.baseUrl]).calibrate).toBe(true)
+      expect(parseAcceptArgs(['--base-url', one.baseUrl]).calibrate).toBeUndefined()
+      expect(() => checkSides(one)).toThrow('база и кандидат — один адрес (калибровка «модель против себя» — флаг --calibrate)')
+      expect(() => checkSides(two, { base: v7, candidate: v7 })).toThrow('один и тот же файл модели (калибровка «модель против себя» — флаг --calibrate)')
+      expect(() => checkSides({ ...two, candidateAskUrl: two.baseAskUrl }, { base: v7, candidate: v8 })).toThrow('службы базы и кандидата — один адрес')
+      expect(() => checkSides(two, { base: v7, candidate: v8 })).not.toThrow()
+    })
+
+    it('калибровка: одна модель и одни адреса допустимы; разные модели под флагом — ошибка запуска', () => {
+      expect(() => checkSides({ ...one, calibrate: true })).not.toThrow()
+      expect(() => checkSides({ ...one, calibrate: true }, { base: v7, candidate: v7 })).not.toThrow()
+      // Два сервера с одним файлом модели — тоже калибровка.
+      expect(() => checkSides({ ...two, calibrate: true }, { base: v7, candidate: v7 })).not.toThrow()
+      expect(() => checkSides({ ...two, calibrate: true }, { base: v7, candidate: v8 })).toThrow('--calibrate — калибровка «модель против себя»: на обеих сторонах должен быть один файл модели')
+      // Модель без отпечатка (сервер не назвал файл) «той же» не считается.
+      expect(() => checkSides({ ...one, calibrate: true }, { base: { file: 'a' }, candidate: { file: 'a' } })).toThrow('должен быть один файл модели')
+    })
+
+    it('адреса обязательны в обоих режимах', () => {
+      expect(() => checkSides({})).toThrow('нужны --base-url и --candidate-url')
+      expect(() => checkSides({ baseUrl: one.baseUrl, candidateUrl: one.candidateUrl, calibrate: true }, { base: v7, candidate: v7 })).toThrow('нужны --base-ask-url и --candidate-ask-url')
+    })
   })
 
   it('#3286, #3297: адреса двух служб принимаются и без --provider — путь службы единственный; чужой провайдер и --screen — ошибка', () => {

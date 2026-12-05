@@ -57,6 +57,12 @@ export interface OsmLayerRecord {
   effort_by_grade?: boolean
   /** Месяцы без снега по климатической норме, 1–12; двенадцать — устойчивого снега нет круглый год. */
   months?: number[]
+  /**
+   * Значение тега `distance` отношения OSM, км (#3465) — длина, с которой сборка сверила геометрию, когда длины
+   * Wikidata у маршрута нет (`referenceLengthKm`). Нет ни её, ни `wd_length_km` слоя Wikidata — сверить
+   * геометрию было нечем (`lengthVerified`).
+   */
+  tag_distance_km?: number
 }
 
 export interface TrailCountry {
@@ -95,6 +101,15 @@ export interface OpenLayerRecord {
   sitelinks: number
   wd_length_km?: number
 }
+
+/**
+ * Геометрия маршрута сверена с длиной из независимого источника (#3465): длина Wikidata (P2043) либо тег
+ * `distance` отношения OSM. Без сверки отношение OSM бывает участком маршрута: Via Dinarica — 56,6 км при
+ * 1 260 км по Википедии, St Oswald's Way — 0,2 км при 156; на индексе 21.11.2026 сверить нечем 141 маршрут из
+ * 771. Длина такого маршрута и всё, что посчитано вдоль той же геометрии, в карточку не идёт.
+ */
+export const lengthVerified = (osm: Pick<OsmLayerRecord, 'tag_distance_km'>, open: Pick<OpenLayerRecord, 'wd_length_km'>): boolean =>
+  (open.wd_length_km !== undefined && open.wd_length_km > 0) || (osm.tag_distance_km !== undefined && osm.tag_distance_km > 0)
 
 /** Карточка маршрута в событии `sources` — форма общая со службой и экраном (`api/aiAssist/trailFacts.ts`). */
 export type TrailCard = AiWorldTrail
@@ -160,7 +175,7 @@ export const WORLD_SOURCES: readonly WorldSource[] = [
 ]
 
 /** Короткая строка атрибуции карточки: источники её фактов. */
-export function cardAttribution(osm: OsmLayerRecord): string {
+export function cardAttribution(osm: Pick<OsmLayerRecord, 'ascent_m' | 'max_alt_m' | 'months'>): string {
   const names = ['OpenStreetMap', 'Wikidata']
   if (osm.ascent_m !== undefined || osm.max_alt_m !== undefined) names.push('Copernicus DEM')
   if (osm.months?.length) names.push('NASA POWER')
@@ -219,13 +234,13 @@ export function toTrailCard(osm: OsmLayerRecord, open: OpenLayerRecord, locale: 
   const link = firstOf(open.links, locale)
   if (!title || !link || osm.source_id !== open.source_id) return null
   const countries = open.countries.map((country) => firstOf(country.names, locale)).filter((name): name is string => Boolean(name))
+  const head = { type: WORLD_CARD_TYPE, group: WORLD_GROUP, source_id: osm.source_id, title, url: link.url, country: countries.length ? countries.join(', ') : null } as const
+  // Геометрию сверить нечем (#3465): длина, набор высоты, дни, ступень и месяцы посчитаны вдоль отношения OSM,
+  // которое может быть участком маршрута, — карточка остаётся названием, страной и ссылкой. Класс тропы по
+  // разметке (`sac_scale`) от длины не зависит и остаётся.
+  if (!lengthVerified(osm, open)) return { ...head, ...(osm.grade ? { grade: osm.grade } : {}), attribution: cardAttribution({}) }
   return {
-    type: WORLD_CARD_TYPE,
-    group: WORLD_GROUP,
-    source_id: osm.source_id,
-    title,
-    url: link.url,
-    country: countries.length ? countries.join(', ') : null,
+    ...head,
     distance_km: osm.distance_km,
     ...(osm.days !== undefined ? { days: osm.days } : {}),
     ...(osm.days_estimated ? { days_estimated: true } : {}),

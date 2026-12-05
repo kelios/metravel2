@@ -128,7 +128,7 @@ export function parseTrace(body) {
       const data = JSON.parse(lines.filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).join('\n'))
       // `model_called: false` (#3345) — подсказка пуста, служба ответила запасной фразой без вызова модели.
       // `help: true` (#3293) — ответ дала справка о сайте: запись и ссылка без модели.
-      return { promptSources: Array.isArray(data.prompt_sources) ? data.prompt_sources : [], rawText: typeof data.raw_text === 'string' ? data.raw_text : '', modelCalled: data.model_called !== false, help: data.help === true }
+      return { promptSources: Array.isArray(data.prompt_sources) ? data.prompt_sources : [], rawText: typeof data.raw_text === 'string' ? data.raw_text : '', modelCalled: data.model_called !== false, help: data.help === true, noPlace: data.no_place === true }
     } catch {
       return null
     }
@@ -159,8 +159,19 @@ export function renderShown(text, sources) {
 
 /** Карточки подсказки в той же форме, что разбор перехваченного запроса экрана (`parseCards`). */
 // Группа `page` (#3290) нужна стражу ответа в `checks.mjs`: короткий ответ о странице там не пустой.
-const toCards = (promptSources) =>
-  promptSources.map((source, index) => ({ n: index + 1, type: source.type === 'quest' ? 'quest' : source.type === 'help' ? 'help' : 'travel', title: String(source.title ?? ''), url: String(source.url ?? ''), snippet: String(source.snippet ?? ''), ...(source.group === 'page' ? { group: 'page' } : {}) }))
+// Строка «почему подходит» (#3464) — тоже часть подсказки: по ней сверяются числа ответа (`findInventedNumbers`)
+// и подтверждённые условия вопроса (`findSubstitutedCards`). После перехода на путь службы (#3297) она в
+// карточки контура не попадала, хотя служба отдаёт её в событии `trace`.
+export const toCards = (promptSources) =>
+  promptSources.map((source, index) => ({
+    n: index + 1,
+    type: source.type === 'quest' ? 'quest' : source.type === 'help' ? 'help' : 'travel',
+    title: String(source.title ?? ''),
+    url: String(source.url ?? ''),
+    snippet: String(source.snippet ?? ''),
+    ...(typeof source.why === 'string' && source.why.trim() ? { why: source.why.trim() } : {}),
+    ...(source.group === 'page' ? { group: 'page' } : {}),
+  }))
 
 /**
  * Диалог одного вопроса набора со службой. Возвращает функцию «задать вопрос → наблюдение хода» в
@@ -220,6 +231,8 @@ export function createAskSession({ createAskClient, askUrl, visitor, locale, sou
         ...(noMaterial ? { noMaterial: true } : {}),
         // Нет события `trace` — модель не вызывалась (фильтр тем, пустой подбор) или служба без флага.
         modelCall: trace?.modelCalled ? { provider: 'ask', cards: toCards(trace.promptSources), text: trace.rawText, usage: result.done.usage, ms: Date.now() - startedAt } : null,
+        // У названного места нет ни одной карточки (#3464): карточки подсказки — «ближайшее из того, что есть».
+        ...(trace?.noPlace ? { noPlace: true } : {}),
         // Пустая подсказка (#3345): карточки найдены, но ни одна не прошла отбор — модель не вызывалась намеренно.
         ...(trace && !trace.modelCalled && !trace.help ? { promptEmpty: true } : {}),
         // Справка о сайте (#3293): ответ — запись корпуса без модели; её карточки — в `helpCards`.

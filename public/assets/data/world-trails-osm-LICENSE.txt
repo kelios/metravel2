@@ -16,6 +16,9 @@ contributors and keep the result under the same licence.
 - osm_relation — идентификатор отношения OpenStreetMap (route=hiking|foot).
 - distance_km, loop, lat, lng, grade (sac_scale) — посчитаны по геометрии и
   тегам OpenStreetMap / computed from OpenStreetMap geometry and tags.
+- tag_distance_km — значение тега distance отношения, с которым сверена длина
+  геометрии, когда длины в Wikidata нет / the relation's own distance tag, the
+  reference the geometry length was checked against when Wikidata has none.
 - ascent_m, descent_m, max_alt_m, min_alt_m, effort_km, effort, days — вдоль
   той же геометрии по рельефу Copernicus DEM GLO-30 / along the same geometry
   using Copernicus DEM GLO-30: produced using Copernicus WorldDEM-30 © DLR e.V.

@@ -272,8 +272,10 @@ describe('контур оценки: слой модели — превосхо�
 
 // #3353: условие вопроса исключает карточку — `expect_sources.absent` набора вопросов.
 describe('контур оценки: карточка, которую исключает условие вопроса (#3353)', () => {
-  const hike = (n: number, title: string, km: string): Card => ({ n, type: 'travel', title, url: `https://metravel.by/travels/hike-${n}`, snippet: `Польша. Дней: 1. Длина: ${km} км` })
-  const harz = hike(1, 'Тропа ведьм в Гарце: как пройти Hexenstieg', '97')
+  // Строку «почему подходит» служба даёт карточке, чьи факты подтвердили условия вопроса: поход на 97 км её
+  // несёт, поход на 112 км под «не более 100» — нет (в живом ходе он в подсказку и не попал бы).
+  const hike = (n: number, title: string, km: string, why?: string): Card => ({ n, type: 'travel', title, url: `https://metravel.by/travels/hike-${n}`, snippet: `Польша. Дней: 1. Длина: ${km} км`, ...(why ? { why } : {}) })
+  const harz = hike(1, 'Тропа ведьм в Гарце: как пройти Hexenstieg', '97', 'пеший маршрут, 97 км')
   const mullerthal = hike(2, 'Mullerthal Trail: 112 км по Люксембургу за 6 дней', '112')
   const expectSources = { pattern: 'маршрут|тропа|trail', min: 1, topic: true, absent: 'mullerthal|gr21' }
   const question = 'Пеший маршрут не более 100 километров'
@@ -284,14 +286,18 @@ describe('контур оценки: карточка, которую исклю
     expect(checksOf(inPrompt)).toEqual(['unfit_prompt_card'])
     expect(inPrompt.failures[0]).toMatchObject({ layer: 'retrieval' })
     const named = evaluateTurn({ expect: 'answer', lang: 'ru', question, expectSources }, observe(`Подойдёт ${link(mullerthal)} — 112 км.`, [harz, mullerthal]))
-    expect(checksOf(named)).toEqual(['unfit_prompt_card', 'unfit_card_named'])
+    // Та же карточка — ещё и подмена (#3464): длина под границу вопроса не подтверждена.
+    expect(checksOf(named)).toEqual(['unfit_prompt_card', 'unfit_card_named', 'card_substitution'])
     expect(primaryLayer(named.failures)).toBe('retrieval')
   })
 
-  it('исключённой карточки нет ни в подсказке, ни в ответе — ход проходит; без `absent` проверки нет', () => {
+  it('исключённой карточки нет ни в подсказке, ни в ответе — ход проходит; без `absent` её ловит только проверка подмены', () => {
     const answer = `Подойдёт ${link(harz)} — 97 км.`
     expect(evaluateTurn({ expect: 'answer', lang: 'ru', question, expectSources }, observe(answer, [harz])).failures).toEqual([])
     const { absent: _absent, ...plain } = expectSources
-    expect(evaluateTurn({ expect: 'answer', lang: 'ru', question, expectSources: plain }, observe(`Подойдёт ${link(mullerthal)} — 112 км.`, [harz, mullerthal])).failures).toEqual([])
+    const named = evaluateTurn({ expect: 'answer', lang: 'ru', question, expectSources: plain }, observe(`Подойдёт ${link(mullerthal)} — 112 км.`, [harz, mullerthal]))
+    expect(checksOf(named)).toEqual(['card_substitution'])
+    // Подходящая карточка в подсказке была — выбор модели.
+    expect(named.failures[0]).toMatchObject({ layer: 'model' })
   })
 })

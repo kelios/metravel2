@@ -108,7 +108,9 @@ export function worldCandidates(index: WorldIndex, vector: ArrayLike<number>, lo
       for (let i = 0; i < dim; i += 1) dot += vectors[offset + i] * vector[i]
       if (dot > similarity) similarity = dot
     }
-    out.push({ card, similarity, fame: trail.open.sitelinks, place: trail.place, titles: trail.titles })
+    const { lat, lng } = trail.osm
+    const point = typeof lat === 'number' && typeof lng === 'number' ? { point: { lat, lng } } : {}
+    out.push({ card, similarity, fame: trail.open.sitelinks, place: trail.place, titles: trail.titles, ...point })
   }
   return out
 }

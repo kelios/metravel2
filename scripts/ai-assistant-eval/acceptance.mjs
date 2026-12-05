@@ -183,7 +183,10 @@ const MARK = { true: 'да', false: 'нет', pending: 'не оценено', nu
 const escapeCell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim()
 
 export function renderAcceptance(meta, acceptance) {
-  const lines = [`# Приёмка кандидата metravel-llm — ${meta.startedAt ?? ''}`.trim(), '']
+  // Калибровка (#3479): модель против себя — таблица показывает шум замера, а не приёмку кандидата.
+  const calibration = meta.calibration === true
+  const lines = [`# ${calibration ? 'Калибровка приёмки metravel-llm: модель против себя' : 'Приёмка кандидата metravel-llm'} — ${meta.startedAt ?? ''}`.trim(), '']
+  if (calibration) lines.push('- Режим `--calibrate`: на обеих сторонах один файл модели. Строка «нет» здесь — замер, который не проходит порог на одной и той же модели (шум замера либо порог не по ней); кандидата таблица не принимает.')
   for (const [side, title] of [['base', 'База'], ['candidate', 'Кандидат']]) {
     const model = meta[side] ?? {}
     lines.push(`- ${title}: \`${model.file ?? model.model ?? '?'}\`${model.sha256 ? `, sha256 \`${model.sha256}\`` : ''} (${model.url ?? '?'}).`)
@@ -198,7 +201,8 @@ export function renderAcceptance(meta, acceptance) {
   for (const row of acceptance.rows) {
     lines.push(`| ${escapeCell(row.title)} | ${row.base} | ${row.candidate} | ${escapeCell(row.threshold)} | ${MARK[String(row.passed)]} | ${escapeCell(row.note)} |`)
   }
-  lines.push('', `**Итог: ${VERDICT_RU[acceptance.verdict]}.**`, '')
+  const failed = acceptance.rows.filter((row) => row.passed === false).length
+  lines.push('', calibration ? `**Калибровка, не приёмка: строк не прошло ${failed} из ${acceptance.rows.length}; итог по правилам приёмки был бы «${VERDICT_RU[acceptance.verdict]}».**` : `**Итог: ${VERDICT_RU[acceptance.verdict]}.**`, '')
   for (const [side, title] of [['base', 'база'], ['candidate', 'кандидат']]) {
     const agreement = acceptance.agreement[side]
     if (!agreement.judged) lines.push(`- Сверка автопроверок с судьёй (${title}): судья не прогнан — смысл ответов не подтверждён.`)

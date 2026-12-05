@@ -20,11 +20,18 @@
  * пока автор вопроса ею пользуется; вопрос, набранный без заглавных, читается по предлогам. Часть света
  * (`namedContinents`) — отбор по странам только у маршрутов мира; карточки сайта по ней не отбираются.
  *
+ * Место в ТЕКСТЕ карточки (#3464) разбирается тем же закрытым списком окончаний (`sameNameForm`,
+ * `mentionsAnyPlace`): сравнения двух слов по общему началу в модуле нет. Оно принимало польское «szkołę» за
+ * «Szkocji», «на Кубани» за Кубу — и чужие квесты вставали в подсказку карточками «места». Страж
+ * `__tests__/api/aiAssist/placeParsingGuard.test.ts` не даёт завести второй разбор рядом.
+ *
  * Модуль без `@/`-импортов: службу грузит `node --experimental-strip-types`.
  */
 
-import { type Continent, CONTINENT_COUNTRIES, CONTINENT_NAMES, COUNTRY_NAMES } from './placeCountries.ts'
+import { type Continent, CONTINENT_COUNTRIES, CONTINENT_NAMES, type ContinentSide, COUNTRY_NAMES, EUROPE_SIDES, type PlaceQualifier, QUALIFIER_FORMS, WORLD_NAMES } from './placeCountries.ts'
 import type { AiSource } from './types'
+
+export type { PlaceQualifier }
 
 const MIN_WORD_LENGTH = 3
 /** Сколько букв окончания может отличаться: «Гродно» — «в Гродне», «Kraków» — «w Krakowie». */
@@ -163,8 +170,11 @@ const wordsOf = (value: unknown): Word[] => {
       const text = raw.toLowerCase()
       if (raw.length >= MIN_WORD_LENGTH && !NUMERAL_RE.test(text)) words.push({ text, capital: /^\p{Lu}/u.test(raw), afterPreposition, origin, companion, initial })
       initial = false
-      afterPreposition = PLACE_PREPOSITIONS.has(text)
-      origin = ORIGIN_PREPOSITIONS.has(text)
+      // Уточнение между предлогом и названием («в нижней саксонии», «из северной италии») предлог не отменяет:
+      // название за ним стоит после того же предлога (#3464).
+      const qualifies: boolean = afterPreposition && qualifierOf(text) !== null
+      afterPreposition = qualifies || PLACE_PREPOSITIONS.has(text)
+      origin = qualifies ? origin : ORIGIN_PREPOSITIONS.has(text)
       companion = COMPANION_PREPOSITIONS.has(text) ? text : null
     }
     // Предлог в конце фразы к следующей не относится.
@@ -227,16 +237,15 @@ const sharedPrefix = (a: string, b: string): number => {
  * Альберта, Альфёльд в ответе об Альпах). Последние три записи — формы названий-прилагательных
  * («Глубокое — в Глубоком», «Zakopane — z Zakopanego»).
  */
-const CASE_ENDING_RE = new RegExp(
-  `^(?:${[
-    'а|я|у|ю|е|и|і|ы|о|ои|еи|аи|яи|ою|ею|єю|аю|яю|ом|ем|ам|ям|ах|ях|ами|ями|амі|ямі|ов|ев|ау|яу|оу|еу|ів|ью',
-    // Латиница: польские падежи, в том числе мягкая основа («Poznań — do Poznania»), и английское
-    // множественное число названия («Tatra — the Tatras»).
-    'a|u|e|y|i|o|ie|iu|ia|ii|em|iem|im|ym|om|ach|ami|ow|owi|ej|s',
-    'м|го|га|му|m|go|ego|mu|emu',
-  ].join('|')})?$`,
-  'u',
-)
+const CASE_ENDINGS: readonly string[] = [
+  ...'а|я|у|ю|е|и|і|ы|о|ои|еи|аи|яи|ою|ею|єю|аю|яю|ом|ем|ам|ям|ах|ях|ами|ями|амі|ямі|ов|ев|ау|яу|оу|еу|ів|ью'.split('|'),
+  // Латиница: польские падежи, в том числе мягкая основа («Poznań — do Poznania»), и английское
+  // множественное число названия («Tatra — the Tatras»).
+  ...'a|u|e|y|i|o|ie|iu|ia|ii|em|iem|im|ym|om|ach|ami|ow|owi|ej|s'.split('|'),
+]
+/** Формы названий-прилагательных: «Глубокое — в Глубоком», «Zakopane — z Zakopanego». */
+const ADJECTIVE_CASE_ENDINGS: readonly string[] = 'м|го|га|му|m|go|ego|mu|emu'.split('|')
+const CASE_ENDING_RE = new RegExp(`^(?:${[...CASE_ENDINGS, ...ADJECTIVE_CASE_ENDINGS].join('|')})?$`, 'u')
 /** Последняя буква названия, которую падежное окончание заменяет: гласная, «ь» и «й» (после `normalize` — «и»). */
 const REPLACED_LAST_RE = /[аеиоуыэюяіїєьaeiouy]$/u
 /**
@@ -251,6 +260,17 @@ const V_FOR_U_RE = /^в(?:а|е|у|ам|ом)$/u
  * «Polski», «Polsce», «Polskę»); «-u», «-em», «-owi» — мужской и средний род.
  */
 const NOT_FEMININE_LATIN_RE = /^(?:u|iu|em|iem|im|ym|ow|owi|go|ego|mu|emu|m)$/u
+/**
+ * То же у названия кириллицей на «-а / -я»: к целому названию окончание прилагательного не приставляется
+ * («Азия» + «го» формой Азии не бывает).
+ */
+const NOT_FEMININE_CYRILLIC_RE = /^(?:м|го|га|му)$/u
+/**
+ * К целому названию на «-а / -я» окончание мужского рода и прилагательного не приставляется (#3464): «в
+ * Asiago» — город в Италии, а не «Asia» + «go»; до правки вопрос о нём получал маршруты Азии.
+ */
+const notFeminineTail = (stem: string, rest: string): boolean =>
+  (stem.endsWith('a') && NOT_FEMININE_LATIN_RE.test(rest)) || (/[ая]$/u.test(stem) && NOT_FEMININE_CYRILLIC_RE.test(rest))
 /** Прилагательное и название края от названия: «Несвижский», «Гродненская», «Навагрудскі», «Гродненщина», «krakowskiego». */
 const ADJECTIVE_ENDING_RE = /^(?:[а-яіїє]{0,2}(?:с|сь|ц|ць|з|зь)к[а-яіїє]{1,3}|[а-яіїє]{0,2}(?:щ|шч)[иы]н[а-яіїє]{1,2}|[a-zł]{0,2}[sc]k[a-zł]{1,4})$/u
 
@@ -268,7 +288,7 @@ const startsWithName = (word: string, name: string, maxEnding: number): boolean 
     const rest = word.slice(shared)
     if (maxEnding > MAX_ENDING_LENGTH && ADJECTIVE_ENDING_RE.test(rest)) return true
     // «Cypr — na Cyprze»: польское «r — rz» перед окончанием.
-    if (shared === stem.length) return CASE_ENDING_RE.test(rest) || (rest === 'ze' && stem.endsWith('r'))
+    if (shared === stem.length) return !notFeminineTail(stem, rest) && (CASE_ENDING_RE.test(rest) || (rest === 'ze' && stem.endsWith('r')))
     // Последняя буква названия заменена: гласную заменяет окончание, согласную — только чередование.
     if (!REPLACED_LAST_RE.test(stem)) return CONSONANT_SHIFT_RE.test(rest)
     if (stem.endsWith('a') && NOT_FEMININE_LATIN_RE.test(rest)) return false
@@ -278,6 +298,42 @@ const startsWithName = (word: string, name: string, maxEnding: number): boolean 
 
 /** Слово — падежная форма названия («tatras» — «tatra», «францыі» — «францыя»); оба — как после `foldWord`. */
 export const isPlaceForm = (word: string, name: string): boolean => startsWithName(word, name, MAX_ENDING_LENGTH)
+
+/**
+ * Основы падежной формы: само слово и слово без окончания из закрытого списка («татрах» → «татр», «szkocji» →
+ * «szkocj», «гданьске» → «гданьск»). От них форма названия считается тем же `startsWithName`, что и от
+ * названия в именительном падеже.
+ */
+const formStems = (form: string): string[] => {
+  const stems = new Set([form])
+  for (const ending of CASE_ENDINGS) {
+    if (form.length - ending.length >= MIN_WORD_LENGTH && form.endsWith(ending)) stems.add(form.slice(0, -ending.length))
+  }
+  return [...stems]
+}
+
+/**
+ * Первая основа — само слово (`formStems`): у него последнюю гласную заменяет окончание, как у названия. Основа
+ * без окончания на «-и / -і / -ы / -i / -y» («лидия» → «лиди») — не название: её последнюю букву другое
+ * окончание не заменяет (слово без неё — форма: «Слуцкие» — «Слуцк»), иначе окончание снималось бы дважды и
+ * «Лидия» читалась бы формой «Лиды» и «Лиде».
+ * Названия на «-ия / -ia» сходятся и так: «шотландии» начинается с «шотланди». Основа на «-а» («Гданьская» →
+ * «гданьска») заменяется, как у короткого прилагательного: «в Гданьске» — то же место.
+ */
+const STRIPPED_I_STEM_RE = /[иіыiy]$/u
+const formOfStems = (word: string, stems: readonly string[]): boolean =>
+  stems.some((stem, at) => (at === 0 || !STRIPPED_I_STEM_RE.test(stem) || word.startsWith(stem) || word === stem.slice(0, -1)) && startsWithName(word, stem, MAX_ENDING_LENGTH))
+
+/**
+ * Два слова — падежные формы одного названия (#3464): «Szkocji» — «Szkocja», «в Татрах» — «Татры», «под
+ * Минском» — «Минска», «w Budapeszcie» — «Budapesztu». Оба — как после `foldWord`. Разбор — тот же закрытый
+ * список окончаний и чередований, что у места вопроса: одно слово обязано быть формой основы другого. Общего
+ * начала для этого мало: «szkołę» («школу») — не «Szkocji», «Кубани» — не «Куба», «азимут» — не «Азии».
+ * Прилагательное от названия формой не считается («szkocki», «львівський», «альпийский»), кроме короткого,
+ * которое само читается падежной формой («Гданьская» — как «Гданьска»): для вопроса «есть ли об этом месте
+ * хоть что-то» это упоминание того же места.
+ */
+export const sameNameForm = (a: string, b: string): boolean => formOfStems(b, formStems(a)) || formOfStems(a, formStems(b))
 
 /**
  * Слово после предлога «с кем» — спутник: «with Victoria» всегда; после «с», «з», «z» — только в творительном
@@ -337,11 +393,18 @@ for (const [code, names] of Object.entries(COUNTRY_NAMES)) {
  */
 export const countryCodesOf = (values: ReadonlyArray<string | null | undefined> | undefined): string[] => {
   const codes = new Set<string>()
+  // Совпало целиком — на части не раскладывается (#3464): «Республіка Китай» — Тайвань, и слово «Китай» в
+  // нём кода CN не даёт; до правки маршрут Тайваня нёс оба кода и шёл в ответ на «в Китае».
+  const take = (text: string): boolean => {
+    const code = COUNTRY_CODE_BY_NAME.get(foldName(text))
+    if (code) codes.add(code)
+    return code !== undefined
+  }
   for (const value of values ?? []) {
     const whole = String(value ?? '')
-    for (const part of [whole, ...whole.split(/[,;/]+/u), ...whole.split(/[^\p{L}\p{N}]+/u)]) {
-      const code = COUNTRY_CODE_BY_NAME.get(foldName(part))
-      if (code) codes.add(code)
+    if (take(whole)) continue
+    for (const part of whole.split(/[,;/]+/u)) {
+      if (!take(part)) for (const word of part.split(/[^\p{L}\p{N}]+/u)) take(word)
     }
   }
   return [...codes]
@@ -362,21 +425,26 @@ const countryWordCache = new Map<string, string | null>()
 export const countryCodeOfWord = (word: string): string | null => {
   const cached = countryWordCache.get(word)
   if (cached !== undefined) return cached
-  let found: string | null = null
-  if (word.length >= MIN_WORD_LENGTH && !NUMERAL_RE.test(word)) {
-    search: for (const [code, names] of COUNTRY_WORDS_BY_CODE) {
-      for (const name of names) {
-        if (startsWithName(word, name, MAX_ENDING_LENGTH)) {
-          found = code
-          break search
-        }
-      }
-    }
-  }
+  const found = findCountryCode(word, MAX_ENDING_LENGTH)
   if (countryWordCache.size >= COUNTRY_WORD_CACHE_LIMIT) countryWordCache.clear()
   countryWordCache.set(word, found)
   return found
 }
+
+const findCountryCode = (word: string, maxEnding: number): string | null => {
+  if (word.length < MIN_WORD_LENGTH || NUMERAL_RE.test(word)) return null
+  for (const [code, names] of COUNTRY_WORDS_BY_CODE) {
+    if (names.some((name) => startsWithName(word, name, maxEnding))) return code
+  }
+  return null
+}
+
+/**
+ * Код страны, от названия которой образовано слово, — падежная форма либо прилагательное («китайская» —
+ * Китай, «chińska» — Chiny); как после `foldWord`. Нужен газеттиру маршрутов мира (#3464): слово «Китайская» в
+ * названии «Китайская Республика (Тайвань)» — не слово Тайваня. Считается при загрузке индекса, без кэша.
+ */
+export const countryCodeOfNameWord = (word: string): string | null => findCountryCode(word, MAX_ADJECTIVE_ENDING_LENGTH)
 
 /** Два слова называют одну страну — на разных языках и в разных падежах: «Niemcy» — «Niemczech», «Польша» — «Polsce». */
 export const sameCountryWord = (a: string, b: string): boolean => {
@@ -388,13 +456,15 @@ export const sameCountryWord = (a: string, b: string): boolean => {
  * Страны, названные в вопросе, — кодами таблицы: слово с заглавной буквы либо после предлога места в
  * любом регистре (таблица — закрытый список, слово со строчной здесь с чужим городом не совпадёт).
  * Короткое название («Куба», «Кипр», «США») — только с заглавной, как в `asksAbout`. Вопрос с исключением
- * («в Европе, кроме Польши») страну не называет — как и для отбора карточек.
+ * («в Европе, кроме Польши») страну не называет — как и для отбора карточек. `origins: false` — без стран
+ * после предлога «откуда» (#3464): в «из Польши в Альпы» место вопроса — Альпы.
  */
-export const namedCountryCodes = (query: string | null | undefined): string[] => {
+export const namedCountryCodes = (query: string | null | undefined, options: { origins?: boolean } = {}): string[] => {
   const text = String(query ?? '')
   if (!text.trim() || EXCLUSION_RE.test(text)) return []
   const codes = new Set<string>()
   for (const word of wordsOf(text)) {
+    if (options.origins === false && word.origin) continue
     for (const [code, names] of COUNTRY_WORDS_BY_CODE) {
       if (!codes.has(code) && names.some((name) => asksAbout(word, name))) codes.add(code)
     }
@@ -407,9 +477,20 @@ for (const [continent, codes] of Object.entries(CONTINENT_COUNTRIES) as Array<[C
   for (const code of codes) CONTINENT_BY_COUNTRY.set(code, continent)
 }
 const CONTINENT_FORMS = CONTINENT_NAMES.map(([continents, names]) => ({ continents, names: names.map(foldName) }))
-/** «Северная» и «Южная» рядом со словом «Америка» — как после `normalize`, на пяти языках. */
-const NORTH_RE = /^(?:северн|пауночн|північн|po[lł]nocn|north)/u
-const SOUTH_RE = /^(?:южн|пауднев|південн|po[lł]udniow|south)/u
+const WORLD_FORMS = WORLD_NAMES.map(foldName)
+
+/**
+ * Какое уточнение называет слово («Северной», «Dolna», «Lower»); `null` — слово не уточнение. Одно правило
+ * для стороны части света («в Северной Европе», `namedRegion`) и для уточнённого названия места («в Нижней
+ * Саксонии» — не Саксония, `worldTrails.ts`).
+ */
+export const qualifierOf = (word: string): PlaceQualifier | null => {
+  const folded = foldName(word)
+  return QUALIFIER_FORMS.find(([, pattern]) => pattern.test(folded))?.[0] ?? null
+}
+
+type RegionSide = ContinentSide | 'central'
+const isRegionSide = (qualifier: PlaceQualifier | null): qualifier is RegionSide => qualifier !== null && qualifier !== 'upper' && qualifier !== 'lower'
 
 /**
  * Части света стран по кодам таблицы (`countryCodesOf`): у маршрута по нескольким странам их бывает две.
@@ -421,11 +502,11 @@ export const continentsOfCodes = (codes: readonly string[]): Continent[] => [...
 export const isContinentWord = (word: string): boolean =>
   word.length >= MIN_WORD_LENGTH && CONTINENT_FORMS.some(({ names }) => names.some((name) => startsWithName(word, name, MAX_ENDING_LENGTH)))
 
-/** Слово рядом с частью света, которое её уточняет («Северной Америке», «South America»), — не своё место. */
-export const isContinentSide = (word: string): boolean => {
-  const folded = foldName(word)
-  return NORTH_RE.test(folded) || SOUTH_RE.test(folded)
-}
+/**
+ * Слово — «весь мир» в любом падеже («мире», «свеце», «świecie», «world»); как после `foldWord`. Список
+ * закрытый: «Миргород» и «Светлогорск» миром не считаются.
+ */
+export const isWorldWord = (word: string): boolean => word.length >= MIN_WORD_LENGTH && WORLD_FORMS.some((name) => startsWithName(word, name, MAX_ENDING_LENGTH))
 
 /**
  * Части света, названные в вопросе (#3357); `null` — не названа. Слово с заглавной буквы либо после
@@ -434,27 +515,56 @@ export const isContinentSide = (word: string): boolean => {
  * America». Пустой список — названа часть света без стран (Антарктида). Вопрос с исключением («в мире, кроме
  * Европы») часть света не называет — как страну и город.
  */
-export const namedContinents = (query: string | null | undefined): Continent[] | null => {
+export const namedContinents = (query: string | null | undefined): Continent[] | null => namedRegion(query)?.continents ?? null
+
+export type NamedRegion = {
+  continents: Continent[]
+  /**
+   * Страны названной стороны части света (#3464): «в Северной Европе» — страны севера Европы по таблице
+   * `EUROPE_SIDES`. `null` — сторона не названа: отбор по всей части света. Пустой список — сторона названа, а
+   * таблица её не знает («в Центральной Европе», «в Юго-Восточной Азии»): маршрутов под неё нет.
+   */
+  codes: readonly string[] | null
+}
+
+/**
+ * Часть света вопроса вместе с её стороной — `namedContinents` и уточнение рядом («Северной», «Południowej»,
+ * «Eastern»; перед словом или после него). У Америки «Северная» и «Южная» — сами части света; у Европы сторона —
+ * список стран; у остальных сторона таблице неизвестна. Названы две части света — сторона не сужает ни одну.
+ */
+export const namedRegion = (query: string | null | undefined): NamedRegion | null => {
   const text = String(query ?? '')
   if (!text.trim() || EXCLUSION_RE.test(text)) return null
   const words = wordsOf(text)
   const found = new Set<Continent>()
-  let named = false
+  const sided: Array<readonly string[]> = []
+  let named = 0
   for (let at = 0; at < words.length; at += 1) {
     const before = words[at - 1]
-    const sides = [before, words[at + 1]].map((side) => side?.text ?? '')
-    // Предлог стоит перед уточнением: «в северной америке», «in north america».
-    const word: Word = before?.afterPreposition && isContinentSide(before.text) ? { ...words[at], afterPreposition: true } : words[at]
+    const sideOf = (side: Word | undefined): RegionSide | null => {
+      const qualifier = side ? qualifierOf(side.text) : null
+      return isRegionSide(qualifier) ? qualifier : null
+    }
+    const sides = [sideOf(before), sideOf(words[at + 1])].filter((side): side is RegionSide => side !== null)
+    // Предлог перед уточнением («в северной америке», «in north america») относится и к слову за ним — `wordsOf`.
+    const word = words[at]
     for (const { continents, names } of CONTINENT_FORMS) {
       if (!names.some((name) => asksAbout(word, name, true))) continue
-      named = true
-      const north = sides.some((side) => NORTH_RE.test(side))
-      const south = sides.some((side) => SOUTH_RE.test(side))
-      const america = continents.includes('north-america') && north !== south
-      for (const continent of america ? ([north ? 'north-america' : 'south-america'] as const) : continents) found.add(continent)
+      named += 1
+      const north = sides.includes('north')
+      const south = sides.includes('south')
+      if (continents.includes('north-america')) {
+        for (const continent of north !== south ? ([north ? 'north-america' : 'south-america'] as const) : continents) found.add(continent)
+        continue
+      }
+      for (const continent of continents) found.add(continent)
+      if (!sides.length) continue
+      const europe = continents.length === 1 && continents[0] === 'europe'
+      sided.push(europe ? sides.flatMap((side) => (side === 'central' ? [] : EUROPE_SIDES[side])) : [])
     }
   }
-  return named ? [...found] : null
+  if (!named) return null
+  return { continents: [...found], codes: sided.length && named === 1 ? sided[0] : null }
 }
 
 /**
@@ -595,17 +705,10 @@ export const withoutPlace = <T extends AiSource>(source: T): Omit<T, 'place' | '
   return rest
 }
 
-const MIN_PLACE_WORD = 3
-/** Сколько букв окончания может отличаться с каждой стороны: «под Минском» — «Минск», «в Гданьске» — «Гданьска». */
-const MAX_PLACE_ENDING = 2
-
 const foldWord = (value: string): string => normalize(value).toLowerCase()
 
-/** Два слова — одно название в разных падежах: общее начало почти во всю длину («Франция» — «Франции»). Оба — как после `foldWord`. */
-export const samePlaceWord = (a: string, b: string): boolean => {
-  const shared = sharedPrefix(a, b)
-  return shared >= Math.max(MIN_PLACE_WORD, Math.min(a.length, b.length) - MAX_PLACE_ENDING) && Math.max(a.length, b.length) - shared <= MAX_PLACE_ENDING + 1
-}
+/** Предлог «откуда» («из», «з», «from») — как в разборе места вопроса; слово в любом регистре. */
+export const isOriginPreposition = (word: string): boolean => ORIGIN_PREPOSITIONS.has(foldWord(word))
 
 /**
  * Перед названием стоит слово обзора: с горы Турбач в Горце «в ясную погоду открывается панорама Татр»,
@@ -619,24 +722,34 @@ const VIEW_WINDOW_CHARS = 60
 
 /**
  * Текст упоминает хотя бы одно из названных мест — словом в любом падеже. Грубее отбора по месту
- * (регистр и предлог не смотрятся; упоминание места как вида с другой точки не считается): отвечает на вопрос «есть ли об этом месте хоть что-то» для режима
+ * (предлог не смотрится; упоминание места как вида с другой точки не считается): отвечает на вопрос «есть ли об этом месте хоть что-то» для режима
  * страницы (#3290) и признака «материала о месте нет» (#3289). Город на другом письме («w Gdańsku»
  * при русском тексте) не узнаётся; страна узнаётся на любом из пяти языков сайта (`placeCountries.ts`).
+ *
+ * Слова сверяются общим разбором падежной формы (`sameNameForm`, #3464), а не по общему началу. Короткое
+ * название («в Мире», «в Риге») засчитывается только словом с заглавной буквы — как в отборе по месту
+ * (`mentions`): «мира» и «миру» в тексте — обычные слова.
  */
 export const mentionsAnyPlace = (places: readonly string[], text: string): boolean => {
-  const asked = places.map(foldWord).filter((name) => name.length >= MIN_PLACE_WORD)
+  const asked = places.map(foldWord).filter((name) => name.length >= MIN_WORD_LENGTH)
   if (!asked.length) return false
-  // Страна названа на языке вопроса («w Polsce»), а текст — на своём («Польша»): сверяются все её названия.
-  const names = [...new Set([...asked, ...asked.flatMap((name) => COUNTRY_WORDS_BY_CODE.get(countryCodeOfWord(name) ?? '') ?? [])])]
+  // Страна названа на языке вопроса («w Polsce»), а текст — на своём («Польша»): сверяются все её названия —
+  // от именительного падежа таблицы, без угадывания основы («po polsku» упоминанием Польши не станет).
+  const countries = [...new Set(asked.flatMap((name) => COUNTRY_WORDS_BY_CODE.get(countryCodeOfWord(name) ?? '') ?? []))]
+  const forms = asked.filter((name) => countryCodeOfWord(name) === null).map((name) => ({ name, stems: formStems(name), short: name.length <= SHORT_NAME_LENGTH + 1 }))
   const value = String(text ?? '')
   const seen = new Map<string, boolean>()
   for (const match of value.matchAll(/\p{L}+/gu)) {
     const raw = match[0]
-    if (raw.length < MIN_PLACE_WORD) continue
+    if (raw.length < MIN_WORD_LENGTH) continue
     let named = seen.get(raw)
     if (named === undefined) {
       const word = foldWord(raw)
-      named = names.some((name) => samePlaceWord(name, word))
+      const capital = /^\p{Lu}/u.test(raw)
+      let stems: string[] | null = null
+      named =
+        countries.some((name) => startsWithName(word, name, MAX_ENDING_LENGTH)) ||
+        forms.some((form) => (capital || !form.short) && (formOfStems(word, form.stems) || formOfStems(form.name, (stems ??= formStems(word)))))
       seen.set(raw, named)
     }
     // Место, на которое только смотрят, — не место материала (#3369): «виды на Татры», «панорама Татр».

@@ -38,11 +38,13 @@ export class AskError extends Error {
   readonly retryAfterSec: number | null
   /** Вопросов не по теме за день (только у `offtopic_blocked`). */
   readonly strikes: number | null
+  /** Порог блокировки службы (`strikes_to_block`, #3479): он настраивается, экран своей константой его не заменяет. */
+  readonly strikesToBlock: number | null
 
   constructor(
     kind: AskErrorKind,
     message: string,
-    options: { status?: number | null; retryAfterSec?: number | null; strikes?: number | null } = {},
+    options: { status?: number | null; retryAfterSec?: number | null; strikes?: number | null; strikesToBlock?: number | null } = {},
   ) {
     super(message)
     this.name = 'AskError'
@@ -50,6 +52,7 @@ export class AskError extends Error {
     this.status = options.status ?? null
     this.retryAfterSec = options.retryAfterSec ?? null
     this.strikes = options.strikes ?? null
+    this.strikesToBlock = options.strikesToBlock ?? null
   }
 }
 
@@ -293,7 +296,7 @@ export const askErrorFromResponse = (status: number, body: Record<string, unknow
   const retryAfterSec = toRetryAfter(retryAfterHeader, body)
   if (status === 429) {
     if (code === 'limit') return new AskError('limit', detail, { status, retryAfterSec })
-    if (code === 'offtopic_blocked') return new AskError('offtopic_blocked', detail, { status, retryAfterSec, strikes: toInt(body?.strikes) })
+    if (code === 'offtopic_blocked') return new AskError('offtopic_blocked', detail, { status, retryAfterSec, strikes: toInt(body?.strikes), strikesToBlock: toInt(body?.strikes_to_block) })
     return new AskError('busy', detail, { status, retryAfterSec })
   }
   if (status === 503 && code === 'busy') return new AskError('busy', detail, { status, retryAfterSec })

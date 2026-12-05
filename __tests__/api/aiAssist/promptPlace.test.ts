@@ -400,12 +400,27 @@ describe('aiAssist promptPlace: общий разбор места на пяти
     for (const code of codes) {
       for (const [locale, resource] of Object.entries(locales)) {
         const name = resource[`${prefix}${code}`]
-        // Название узнаётся целиком либо по слову в любом падеже: в польском списке сайта «Austrii», «Albanii».
+        // Название узнаётся целиком либо по слову таблицы («Bośnia i Hercegowina», «Korea Południowa»).
         const known = countryCodesOf([name]).includes(code) || name.split(/[^\p{L}\p{N}]+/u).some((word) => countryCodeOfWord(word.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase()) === code)
         if (!known) missed.push(`${code}/${locale}: ${name}`)
       }
     }
     expect(missed).toEqual([])
+  })
+
+  // #3465 п.6: в польском списке стран сайта три названия стояли в родительном падеже («Austrii», «Albanii»,
+  // «Australii») — остальные шестьдесят в именительном; список показывается фильтром и в «Questy offline w kraju …».
+  it('названия стран каталога квестов — в именительном падеже: совпадают с записью таблицы на своей локали', () => {
+    const prefix = 'screens.tabs.QuestsScreen.country.'
+    const resource = questsPl as Record<string, string>
+    expect(['AT', 'AL', 'AU'].map((code) => resource[`${prefix}${code}`])).toEqual(['Austria', 'Albania', 'Australia'])
+    const fold = (value: string) => value.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase()
+    const genitive = Object.keys(resource)
+      .filter((key) => key.startsWith(prefix))
+      .map((key) => [key.slice(prefix.length), resource[key]] as const)
+      // Запись таблицы на польском есть у каждой страны: название сайта обязано быть одной из записей кода.
+      .filter(([code, name]) => !(COUNTRY_NAMES[code] ?? []).some((entry) => fold(entry) === fold(name)))
+    expect(genitive).toEqual([])
   })
 
   // #3357, второй круг: часть света во внешнем ярусе — отбор по странам; страна индекса обязана быть в таблице.

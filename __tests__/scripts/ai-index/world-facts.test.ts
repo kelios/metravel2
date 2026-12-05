@@ -4,6 +4,7 @@ import path from 'path'
 import {
   buildWorldChunks,
   cardAttribution,
+  lengthVerified,
   OPEN_LAYER_FILE,
   type OpenLayerRecord,
   OSM_LAYER_FILE,
@@ -506,6 +507,31 @@ describe('внешний индекс маршрутов: карточка, сл
     expect(card).not.toHaveProperty('days')
     expect(card).not.toHaveProperty('effort')
     expect(card).not.toHaveProperty('months')
+  })
+
+  // #3465 п.1: у 141 маршрута из 771 (индекс 21.11.2026) геометрию отношения OSM сверить нечем — ни длины
+  // Wikidata, ни тега `distance`. Отношение бывает участком: Via Dinarica — 56,6 км при 1 260 км по Википедии.
+  it('маршрут без сверки длины (типа Via Dinarica): длина и всё посчитанное вдоль геометрии в карточку не идут', () => {
+    const { wd_length_km: _length, ...unreferenced } = open
+    const partial = { ...osm, distance_km: 56.6, days: 3, days_estimated: true, effort: 'trained' as const, months: [6, 7, 8, 9] }
+    expect(lengthVerified(partial, unreferenced)).toBe(false)
+    expect(toTrailCard(partial, unreferenced, 'ru')).toEqual({
+      type: 'trail',
+      group: 'world',
+      source_id: 'Q1',
+      title: 'Тропа Фикстура',
+      url: 'https://ru.wikivoyage.org/wiki/Тропа_Фикстура',
+      country: 'Швейцария, Италия',
+      grade: 'hiking',
+      attribution: 'OpenStreetMap, Wikidata',
+    })
+    // Сверка есть — по длине Wikidata либо по тегу `distance` отношения: карточка полная.
+    expect(lengthVerified(partial, open)).toBe(true)
+    expect(lengthVerified({ ...partial, tag_distance_km: 60 }, unreferenced)).toBe(true)
+    expect(toTrailCard({ ...partial, tag_distance_km: 60 }, unreferenced, 'ru')).toMatchObject({ distance_km: 56.6, days: 3, days_estimated: true, months: [6, 7, 8, 9] })
+    expect(toTrailCard(partial, open, 'ru')).toMatchObject({ distance_km: 56.6 })
+    // Нулевая и отрицательная «длина для сверки» сверкой не считается.
+    expect(lengthVerified({ tag_distance_km: 0 }, { wd_length_km: 0 })).toBe(false)
   })
 
   it('слои разных маршрутов в карточку не соединяются', () => {

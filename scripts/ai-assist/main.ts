@@ -23,6 +23,7 @@ import { INTENT_LIMITS_PREFIX } from './intent.ts'
 import { PLAN_LIMITS_PREFIX } from './plan.ts'
 import { AskLimits, createCounterStore, createDayClock } from './limits.ts'
 import { createRedisClient } from './redis.ts'
+import { SITE_TIER_DEFAULT, SITE_TIER_RULES } from './sourceSelection.ts'
 import { createTagCatalog } from './suggestTags.ts'
 import { createVisitorProfile, isPlainPublicBackend } from './visitorProfile.ts'
 import { loadWorldIndex } from './worldIndex.ts'
@@ -120,6 +121,12 @@ async function main(): Promise<void> {
     log(`/ai/ask: строки подсказки #3289 — «Почему подходит» ${config.promptHints.whyFits ? 'вкл' : 'ВЫКЛ'}, «материала о месте нет» ${config.promptHints.noPlace ? 'вкл' : 'ВЫКЛ'}`)
   }
   if (!config.promptFocus) log('/ai/ask: сокращение подсказки до карточек, выделенных условиями вопроса (#3289), ВЫКЛ')
+  if (config.siteTier !== SITE_TIER_DEFAULT) log(`/ai/ask: правило пустого яруса сайта (#3464) — ${config.siteTier} (AI_ASSIST_SITE_TIER); по умолчанию ${SITE_TIER_DEFAULT}`)
+  // Опечатка в значении молча дала бы правило по умолчанию — живое сравнение мерило бы не то, что задано.
+  const siteTierEnv = process.env.AI_ASSIST_SITE_TIER
+  if (siteTierEnv && !SITE_TIER_RULES.some((rule) => rule === siteTierEnv)) {
+    log(`/ai/ask: AI_ASSIST_SITE_TIER=${JSON.stringify(siteTierEnv)} не распознано (допустимо: ${SITE_TIER_RULES.join(' | ')}) — действует ${SITE_TIER_DEFAULT}`)
+  }
   log(`/ai/plan: ${config.planDailyLimit}/сутки на IP, план собирает ${config.planModel ? 'модель с проверкой и доводкой кодом, запасной путь — код (AI_PLAN_MODEL=1)' : 'код; путь модели — AI_PLAN_MODEL=1'}`)
   if (config.helpMode === 'model') log('/ai/ask: справка о сайте (#3293) идёт через модель — AI_ASSIST_HELP_MODE=model; по умолчанию запись отдаётся без модели')
   // #3354: личный контекст вошедшего посетителя. Токен уходит только на бэкенд.
@@ -165,6 +172,7 @@ async function main(): Promise<void> {
     },
     askFragmentChars: config.askFragmentChars,
     promptFocus: config.promptFocus,
+    siteTier: config.siteTier,
     authorDraft: { limits: authorDraftLimits },
     mapIntent: { limits: mapIntentLimits },
     plan: { limits: planLimits, modelEnabled: config.planModel },

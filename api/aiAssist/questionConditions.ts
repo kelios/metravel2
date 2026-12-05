@@ -406,6 +406,15 @@ const monthsOf = (text: string): number[] => {
   return [...months].sort((a, b) => a - b)
 }
 
+/**
+ * Слово после предлога места — месяц или сезон, а не место (#3464): «in March», «w lipcu», «в Январе». Английский
+ * месяц, совпадающий с обычным словом («March», «May», «August»), разбор условий узнаёт только с предлогом —
+ * поэтому слово проверяется и само, и с предлогом («in <слово>», «в <слово>»). До правки «A hiking trail under 100 km in March»
+ * получал «место March», которого никто не знает: блок маршрутов мира закрывался, а подсказка сайта несла
+ * строку «материала о месте нет».
+ */
+export const namesMonth = (word: string): boolean => [word, `in ${word}`, `в ${word}`].some((text) => monthsOf(text).length > 0)
+
 /** Условия вопроса; запрос подбора с опорой уточнения («Квесты в Минске. А с собакой?») читается целиком. */
 export const parseConditions = (query: string | null | undefined): QuestionConditions => {
   const text = String(query ?? '')
@@ -455,6 +464,8 @@ export type CardVerdict = {
    * остаётся карточка `match`; без неё другой вид только опущен баллом.
    */
   route?: 'match' | 'other'
+  /** Длина маршрута карточки известна и лежит в названных вопросом границах (#3464, правило пустого яруса). */
+  length?: 'match'
 }
 
 /** Детский квест под вопрос о детях весит больше семейного (#3276). */
@@ -465,7 +476,12 @@ const CAR_TRANSPORTS = new Set(['машина', 'такси'])
 const PUBLIC_TRANSPORTS = new Set(['автобус', 'поезд', 'электричка', 'общественный транспорт'])
 const WEEKEND_CATEGORY = 'тур выходного дня'
 
-const ROUTE_RU: Record<RouteKind, string> = { foot: 'пеший маршрут', bike: 'веломаршрут' }
+/**
+ * Слова совпавшего вида маршрута в строке «почему подходит». По ним же контур оценки узнаёт, что вид карточки
+ * подтверждён каталогом (`findSubstitutedCards`, `scripts/ai-assistant-eval/checks.mjs`, #3464).
+ */
+export const ROUTE_REASON_RU: Record<RouteKind, string> = { foot: 'пеший маршрут', bike: 'веломаршрут' }
+const ROUTE_RU = ROUTE_REASON_RU
 /** Оценочные дни маршрута мира нарушают условие «на N дней», только когда больше названного во столько раз. */
 export const TRAIL_ESTIMATE_SLACK = 1.5
 /** С какого названного числа дней маршрут мира не должен быть вдвое короче срока: «на неделю» — от четырёх дней. */
@@ -646,18 +662,28 @@ export const judgeCard = (
     if (!travel || definiteTravelKind(travel, card.title)) route = 'other'
   }
 
+  // У маршрута мира нет длины (#3465): геометрию сборке сверить было нечем, и отношение OSM может быть
+  // участком маршрута. На вопрос с границей длины он не предлагается — проверить границу нечем (как месяц).
+  if (trail && trail.distance_km === undefined && (conditions.maxKm !== undefined || conditions.minKm !== undefined)) dropped = true
+  // То же для числа дней: оно считается вдоль той же геометрии.
+  if (trail && trail.days === undefined && trail.distance_km === undefined && (maxDays !== undefined || maxMinutes !== undefined)) dropped = true
+
   // Длина маршрута (#3353): сверяется только у статьи с фактом длины; длиннее верхней границы или короче
   // нижней — явное нарушение числового условия. У маршрута другого вида длина не сверяется: веломаршрут на
   // 15 км — не ответ на «пеший маршрут до 20 км», и нарушением его длина тоже не становится.
   const distance = travel?.distance_km ?? trail?.distance_km
+  let length: CardVerdict['length']
   if (!otherKind && distance !== undefined && (conditions.maxKm !== undefined || conditions.minKm !== undefined)) {
     const tooLong = conditions.maxKm !== undefined && distance > conditions.maxKm
     const tooShort = conditions.minKm !== undefined && distance < conditions.minKm
     if (tooLong || tooShort) dropped = true
-    else match(`${formatKm(distance)} км`)
+    else {
+      match(`${formatKm(distance)} км`)
+      length = 'match'
+    }
   }
 
   // Другой вид при числовом нарушении признака `other` не несёт: карточку убирает число, а не один вид.
   const offKind = route === 'other'
-  return { reasons, score, dropped: dropped || offKind, unfit: false, ...(route && !(offKind && dropped) ? { route } : {}) }
+  return { reasons, score, dropped: dropped || offKind, unfit: false, ...(route && !(offKind && dropped) ? { route } : {}), ...(length && !dropped ? { length } : {}) }
 }

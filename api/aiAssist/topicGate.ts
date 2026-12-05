@@ -179,8 +179,23 @@ export const mentionsPlace = (question: string): boolean =>
 
 // С заглавной после предлога пишут и праздник («в Рождество», «на Новый год»), и сервис («из Instagram») — местом они не считаются.
 const NOT_A_PLACE_RE = /^(?:рождеств|раство|різдв|нов(?:ый|ы|ий|ого|ага)$|пасх|вялікдз|великд|bo[żz]e|wielkanoc|sylwest|christmas|easter|instagram|google|telegram|youtube|facebook|tiktok)/iu
-const placesAfter = (question: string, prepositions: string): string[] =>
-  [...String(question ?? '').matchAll(placeAfter(prepositions, 'gu'))].map((match) => match[1]).filter((name) => !NOT_A_PLACE_RE.test(name))
+const placesAfter = (question: string, prepositions: string): string[] => placesWithPrepositions(question, prepositions).map((place) => place.name)
+
+export type PlaceAfterPreposition = {
+  name: string
+  /** Предлог перед названием, как в вопросе: по нему общий разбор узнаёт место отправления («из», «from»). */
+  preposition: string
+  /** Позиция сразу за названием: за уточнением («в Северной …», «in Lower …») стоит само название. */
+  end: number
+}
+
+/** Названия после предлогов вместе с предлогом и позицией — основа `namedPlaces`, `namedDestinations` и общего разбора `questionPlace.ts`. */
+export const placesWithPrepositions = (question: string, prepositions: string): PlaceAfterPreposition[] => {
+  const text = String(question ?? '')
+  return [...text.matchAll(placeAfter(prepositions, 'gu'))]
+    .filter((match) => !NOT_A_PLACE_RE.test(match[1]))
+    .map((match) => ({ name: match[1], preposition: /^\p{L}+/u.exec(match[0])?.[0] ?? '', end: (match.index ?? 0) + match[0].length }))
+}
 
 /**
  * Названия мест из вопроса — слова с большой буквы после предлога места или темы (#3290): по ним видно,
@@ -190,9 +205,20 @@ export const namedPlaces = (question: string): string[] => placesAfter(question,
 
 /**
  * Куда или где — названия мест после предлога места (#3289): по ним видно, что вопрос называет место,
- * которого в найденных карточках нет. Предлоги темы («о Беларуси») сюда не входят.
+ * которого в найденных карточках нет. Предлоги темы («о Беларуси») сюда не входят. Сырой список: месяц
+ * («in March»), часть света и уточнение («в Северной …») в нём остаются — место вопроса для отбора карточек
+ * и маршрутов мира читает общий разбор `askedDestinations` (`questionPlace.ts`, #3464).
  */
 export const namedDestinations = (question: string): string[] => placesAfter(question, WHERE_PREPOSITIONS)
+
+/**
+ * Предлоги места для общего разбора `askedDestinations`: «где» и «куда» вместе с «на» («на Кубани», «na
+ * Mazurach», «nad Bałtykiem»). «На» стоит и перед временем («на выходные») — такое слово пишут со строчной;
+ * праздник с заглавной («на Рождество») отсекает `NOT_A_PLACE_RE`. Признаком поездки «на» не служит.
+ */
+export const DESTINATION_PREPOSITIONS = `${WHERE_PREPOSITIONS}|на|na|nad`
+/** То же вместе с предлогами темы («а про Брест?», «about Riga») — для вопроса со страницы материала (`leavesPage`). */
+export const PLACE_OR_TOPIC_PREPOSITIONS = `${WHERE_PREPOSITIONS}|${TOPIC_PREPOSITIONS}`
 
 export const hasTravelSignal = (question: string): boolean =>
   TRAVEL_SIGNAL_RE.test(question) || PLACE_AFTER_PREPOSITION_RE.test(question)

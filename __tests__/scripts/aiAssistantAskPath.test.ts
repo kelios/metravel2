@@ -329,9 +329,11 @@ describe('путь службы /ai/ask в контуре оценки (#3286)',
 
   it('событие trace читается из тела потока; без него и на битых данных — null', () => {
     const body = 'event: sources\ndata: {"sources":[]}\n\nevent: trace\ndata: {"prompt_sources":[{"type":"quest","title":"Т"}],"raw_text":"сырой"}\n\nevent: done\ndata: {"status":"done"}\n\n'
-    expect(parseTrace(body)).toEqual({ promptSources: [{ type: 'quest', title: 'Т' }], rawText: 'сырой', modelCalled: true, help: false })
+    expect(parseTrace(body)).toEqual({ promptSources: [{ type: 'quest', title: 'Т' }], rawText: 'сырой', modelCalled: true, help: false, noPlace: false })
     // Пустая подсказка (#3345): служба ответила без вызова модели.
-    expect(parseTrace('event: trace\ndata: {"prompt_sources":[],"raw_text":"","model_called":false}\n\n')).toEqual({ promptSources: [], rawText: '', modelCalled: false, help: false })
+    expect(parseTrace('event: trace\ndata: {"prompt_sources":[],"raw_text":"","model_called":false}\n\n')).toEqual({ promptSources: [], rawText: '', modelCalled: false, help: false, noPlace: false })
+    // У названного места нет ни одной карточки (#3464): признак службы доходит до проверки подмены.
+    expect(parseTrace('event: trace\ndata: {"prompt_sources":[{"type":"travel","title":"Т"}],"raw_text":"сырой","no_place":true}\n\n')).toMatchObject({ noPlace: true })
     expect(parseTrace('event: done\ndata: {"status":"done"}\n\n')).toBeNull()
     expect(parseTrace('event: trace\ndata: {битый\n\n')).toBeNull()
   })

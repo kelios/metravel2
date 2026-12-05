@@ -122,6 +122,9 @@ const turnExpectation = (item, index) => ({
   expect: item.expects[index],
   lang: item.lang,
   expectSources: index === item.turns.length - 1 ? item.expect_sources ?? null : null,
+  // Место вопроса набор знает для всего диалога (#3464): по нему на любом ходе видно, что признак службы «у
+  // места нет карточек» ложный — карточки места в подсказке есть («в Питер» при квестах Санкт-Петербурга).
+  ...(item.expect_sources?.pattern && !item.expect_sources.topic ? { placePattern: item.expect_sources.pattern } : {}),
   // Контрольный вопрос о поездке (#3293): справочных карточек среди источников быть не должно.
   ...(item.no_help === true ? { noHelp: true } : {}),
   // Маршруты мира (#3357): блок «Ещё в мире» проверяется на последнем ходе диалога.

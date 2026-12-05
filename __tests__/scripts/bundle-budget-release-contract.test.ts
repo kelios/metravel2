@@ -398,6 +398,20 @@ describe('bundle budget release contract', () => {
         const output = JSON.parse(result.stdout)
         const labels = (output.breaches as { label: string; actual?: number; max?: number }[])
         expect(output.eagerRouteVariants).toEqual(screen && rendered ? [{ route: 'assistant.html', chunk: 'AssistantScreen' }] : [])
+        // #3479: the guard names the chosen ceiling for every declared variant, also when the variant is off.
+        const withScreen = screen && rendered
+        expect(output.eagerRouteVariantChoices).toEqual([{
+          route: 'assistant.html',
+          chunk: 'AssistantScreen',
+          choice: withScreen ? 'with-screen' : 'without-screen',
+          reason: withScreen ? 'chunk in the build and screen in the route HTML' : screen ? 'chunk in the build, screen not in the route HTML' : 'no chunk in the build',
+          maxRequests: withScreen ? variant.maxRequests : 10,
+          maxBrotliKB: withScreen ? variant.maxBrotliKB : requireRecord(committed.maxBrotliKBByRoute, 'bytes')[ASSISTANT],
+        }])
+        // The same choice is a line of the text report - the one a deploy log keeps.
+        const text = runNodeCli([guardScriptPath], { BUNDLE_BUDGET_JS_DIR: jsDir, BUNDLE_BUDGET_HTML_DIR: htmlDir, BUNDLE_BUDGET_CONFIG: testBudgetPath }).stdout
+        expect(text).toContain(`eager route variant (assistant.html): ${withScreen ? 'WITH' : 'WITHOUT'} the AssistantScreen screen`)
+        expect(text).toContain(`ceiling ${withScreen ? variant.maxRequests : 10} requests`)
         expect(labels).toEqual(breach
           ? [{ label: 'EAGER (requests, assistant.html)', actual: scripts, max: screen && rendered ? variant.maxRequests : 10 }]
           : [])

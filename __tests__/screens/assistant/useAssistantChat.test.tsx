@@ -279,6 +279,18 @@ describe('useAssistantChat: серверный /ai/ask (#2884, #3297)', () => {
     ])
     expect(result.current.offTopicBlocked).toBe(false)
     expect(result.current.remaining).toBe(18)
+    // #3479: порог блокировки ход несёт от службы, а не из продуктовой константы.
+    expect(result.current.turns.map((turn) => turn.offTopicStrikesToBlock ?? null)).toEqual([3, null, null])
+  })
+
+  it('#3479: отладочный стек с порогом службы выше продуктового — третий вопрос не по теме ввод не закрывает, порог в ходе её', async () => {
+    const { client } = scriptedClient(() => ({ remaining: 20, done: doneEvent({ status: 'off_topic', reason: 'offtopic_warning', strikes: 3, strikesToBlock: 100000 }) }))
+    const { result } = await renderHook(() => useAssistantChat({ locale: 'ru', askClient: client }))
+    await act(async () => {
+      await result.current.ask('каша')
+    })
+    expect(result.current.turns[0]).toMatchObject({ status: 'off_topic', offTopicStrikes: 3, offTopicStrikesToBlock: 100000 })
+    expect(result.current.offTopicBlocked).toBe(false)
   })
 
   it('429 offtopic_blocked: блок до полуночи с сервера — ход с подписью блока, следующий вопрос не уходит в сеть', async () => {
@@ -291,6 +303,8 @@ describe('useAssistantChat: серверный /ai/ask (#2884, #3297)', () => {
     })
     expect(result.current.turns[0]).toMatchObject({ status: 'off_topic', offTopicStrikes: 3 })
     expect(result.current.offTopicBlocked).toBe(true)
+    // Служба порог в отказе не назвала — в ходе его нет, карточка возьмёт продуктовый.
+    expect(result.current.turns[0].offTopicStrikesToBlock ?? null).toBeNull()
 
     await act(async () => {
       await result.current.ask('Куда поехать?')

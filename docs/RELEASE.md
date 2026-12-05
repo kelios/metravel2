@@ -241,6 +241,10 @@ itself: the entry point in the plan, the chunk Expo names after it in the
 export. The guard also requires the screen in the route's HTML (`whenHtml`):
 a screen chunk next to a not-found route (broken compile gate, #2738) keeps
 the rows of the build without the screen. Both pins are held by the contract test.
+The guard prints the chosen ceiling for every declared variant in each report
+(#3479): `eager route variant (<route>): WITH|WITHOUT the <chunk> screen (<reason>)
+— ceiling N requests / X KB brotli`; the JSON report carries the same as
+`eagerRouteVariantChoices`.
 
 The verdict on request pins belongs to the guard on the release build. The
 planner does not abort an export whose planned chunks stand above a request

@@ -21,8 +21,8 @@ import { AI_MAP_INTENT_DAILY_LIMIT, AI_OFFTOPIC_STRIKES_TO_BLOCK, AI_PAGE_FRAGME
 import { matchPlaceSources, mentionsAnyPlace } from '../../api/aiAssist/promptPlace.ts'
 import { factsKey, type QuestFacts, questFactsLine, questFactsOf, travelFactsLine } from '../../api/aiAssist/sourceFacts.ts'
 import { judgeCard, parseConditions } from '../../api/aiAssist/questionConditions.ts'
-import { arrangeSources } from './sourceSelection.ts'
-import { namedDestinations } from '../../api/aiAssist/topicGate.ts'
+import { askedDestinations } from '../../api/aiAssist/questionPlace.ts'
+import { arrangeSources, type SiteTierRule } from './sourceSelection.ts'
 import type { AiSource } from '../../api/aiAssist/types.ts'
 import { asksWhereToGo, demoteSeen, detectOwnPlacesQuestion, seenSourceKeys, visitorCandidateIds } from '../../api/aiAssist/visitorContext.ts'
 import { selectWorldTrails } from './worldTrails.ts'
@@ -94,6 +94,8 @@ export interface AppDeps {
   ask: AskAppDeps
   /** `false` — не сокращать подсказку до карточек, выделенных условиями вопроса (#3289); по умолчанию сокращается. */
   promptFocus?: boolean
+  /** Правило пустого яруса сайта (#3464, `SiteTierRule`); нет — значение по умолчанию отбора. */
+  siteTier?: SiteTierRule
   /** Длина текстового фрагмента карточки `/ai/ask` по типу источника (#3287); нет — `ASK_FRAGMENT_CHARS`. */
   askFragmentChars?: Partial<Record<ChunkType, number>>
   authorDraft: AuthorDraftAppDeps
@@ -470,7 +472,7 @@ export function createApp(deps: AppDeps): http.Server {
       })
       .slice(0, AI_SOURCES_LIMIT)
     if (!cards.length) return null
-    const arranged = arrangeSources(q, cards, { mentions: mentionsInIndex(locale), focus: deps.promptFocus })
+    const arranged = arrangeSources(q, cards, { mentions: mentionsInIndex(locale), focus: deps.promptFocus, siteTier: deps.siteTier })
     return { sources: arranged.sources, degraded: false, page: null, noPlace: arranged.noPlace }
   }
 
@@ -495,7 +497,7 @@ export function createApp(deps: AppDeps): http.Server {
     const found = items.map((item) => toSource(item))
     // «Куда поехать» вошедшему (#3354): уже посещённое и собственные статьи встают после остальных, не выпадая.
     const ordered = visitor && !card && asksWhereToGo(q) ? demoteSeen(found, seenSourceKeys(visitor)) : found
-    const arranged = arrangeSources(q, ordered, { pool: questPool(locale), mentions: mentionsInIndex(locale), groups: !card, focus: deps.promptFocus })
+    const arranged = arrangeSources(q, ordered, { pool: questPool(locale), mentions: mentionsInIndex(locale), groups: !card, focus: deps.promptFocus, siteTier: deps.siteTier })
     // Второй ярус (#3357): маршруты мира — на вопрос о пешем маршруте либо с названием маршрута индекса, не
     // со страницы материала. Вектор запроса тот же, условия вопроса сверяет тот же `judgeCard`; модель этих
     // карточек не видит.
@@ -541,9 +543,12 @@ export function createApp(deps: AppDeps): http.Server {
     const { items } = await hybrid({ q, locale, limit: PLAN_SEARCH_LIMIT })
     const found = items.filter((item) => item.type !== 'help').map((item) => toSource(item))
     const pool = questPool(locale)
-    const named = matchPlaceSources(q, found) !== null || matchPlaceSources(q, pool(), ['cities'], { strict: true }) !== null || namedDestinations(q).length > 0
+    // Место вопроса — общим разбором (#3464): месяц («plan a trip in March») и часть света местом плана не служат.
+    const named = matchPlaceSources(q, found) !== null || matchPlaceSources(q, pool(), ['cities'], { strict: true }) !== null || askedDestinations(q).length > 0
     if (!named) return { cards: [], place: false }
-    const arranged = arrangeSources(q, found, { pool, mentions: mentionsInIndex(locale), focus: false })
+    // План собирает карточки места и региона: правило пустого яруса (#3464) — про ответ на вопрос о маршруте,
+    // «два дня в Кракове пешком» городские статьи без вида маршрута терять не должен.
+    const arranged = arrangeSources(q, found, { pool, mentions: mentionsInIndex(locale), focus: false, siteTier: 'off' })
     if (arranged.noPlace) return { cards: [], place: true }
     const grouped = arranged.sources.some((source) => source.group !== undefined)
     const ofPlace = (grouped ? arranged.sources.filter((source) => source.group === 'match') : arranged.sources).flatMap((source) => toPlanCandidate(source) ?? [])

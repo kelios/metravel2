@@ -8,6 +8,7 @@ import { DEFAULT_DEMAND_LOG_PATH } from './demandLog.ts'
 import { DEFAULT_DAY_TIME_ZONE } from './limits.ts'
 import { PLAN_MODEL_DEFAULT } from './planBuild.ts'
 import { ASK_FRAGMENT_CHARS } from './search.ts'
+import { SITE_TIER_DEFAULT, SITE_TIER_RULES, type SiteTierRule } from './sourceSelection.ts'
 import { DEFAULT_AUTH_COOKIE, DEFAULT_PROFILE_CACHE_SIZE, DEFAULT_PROFILE_TIMEOUT_MS, DEFAULT_PROFILE_TTL_SECONDS } from './visitorProfile.ts'
 
 export interface AssistConfig {
@@ -88,6 +89,12 @@ export interface AssistConfig {
    */
   promptFocus: boolean
   /**
+   * Правило пустого яруса сайта `/ai/ask` (#3464, `SiteTierRule`): когда карточка обязана подтвердить фактом,
+   * что она — маршрут из вопроса. `AI_ASSIST_SITE_TIER` = `off` | `length` | `nearest` | `route` | `place` — для
+   * живого сравнения; неизвестное значение читается как значение по умолчанию (`route`).
+   */
+  siteTier: SiteTierRule
+  /**
    * Как отвечает справка о сайте (#3293): `direct` — текст записи и ссылка без модели (по умолчанию: текст
    * утверждает владелец, модель его искажала), `model` — запись уходит модели карточкой подсказки.
    */
@@ -154,6 +161,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AssistConfig {
       noPlace: env.AI_ASSIST_PROMPT_NO_PLACE !== '0',
     },
     promptFocus: env.AI_ASSIST_PROMPT_FOCUS !== '0',
+    siteTier: SITE_TIER_RULES.find((rule) => rule === env.AI_ASSIST_SITE_TIER) ?? SITE_TIER_DEFAULT,
     helpMode: env.AI_ASSIST_HELP_MODE === 'model' ? 'model' : 'direct',
     promptProfile: env.AI_ASSIST_PROMPT_PROFILE !== '0',
     profileTimeoutMs: envNumber(env, 'AI_ASSIST_PROFILE_TIMEOUT_MS', DEFAULT_PROFILE_TIMEOUT_MS),

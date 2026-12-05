@@ -260,7 +260,10 @@ async function runTrails(paths: Paths, flags: Record<string, string | boolean>, 
         if (!result) reasons.push(`отношение ${relation}: нет геометрии`)
         else if (lengthMismatch(result.record.distance_km, expectedKm)) reasons.push(`отношение ${relation}: геометрия ${result.record.distance_km} км при длине ${target.wd_length_km !== undefined ? 'Wikidata' : 'по тегу distance OSM'} ${expectedKm} км`)
         else {
-          results.set(target.qid, result)
+          // Тег `distance`, с которым сверена геометрия, остаётся в записи слоя (#3465): по нему служба знает,
+          // что длина маршрута сверена, когда длины Wikidata нет (`lengthVerified`).
+          const tag = target.wd_length_km === undefined ? referenceLengthKm(target) : undefined
+          results.set(target.qid, tag === undefined ? result : { ...result, record: { ...result.record, tag_distance_km: tag } })
           break
         }
       } catch (error) {

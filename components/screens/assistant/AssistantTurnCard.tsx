@@ -173,10 +173,15 @@ function AssistantTurnCardComponent({ turn, styles, colors, busy, onRetry, onOpe
     case 'off_topic':
       // Отказ модели (второй рубеж) счётчиком не идёт — без предупреждения.
       if (turn.offTopicStrikes === null) break
-      notice =
-        turn.offTopicStrikes >= AI_OFFTOPIC_STRIKES_TO_BLOCK
-          ? i18nT('aiAssistStatic:ask.offTopicBlocked')
-          : i18nT('aiAssistStatic:ask.offTopicWarning', { count: turn.offTopicStrikes, max: AI_OFFTOPIC_STRIKES_TO_BLOCK })
+      {
+        // Порог называет служба (#3479): он настраивается, и на отладочном стеке (`AI_ASK_OFFTOPIC_STRIKES`)
+        // третий вопрос не по теме ввод не закрывает. Продуктовая константа — только когда служба промолчала.
+        const strikesToBlock = turn.offTopicStrikesToBlock ?? AI_OFFTOPIC_STRIKES_TO_BLOCK
+        notice =
+          turn.offTopicStrikes >= strikesToBlock
+            ? i18nT('aiAssistStatic:ask.offTopicBlocked')
+            : i18nT('aiAssistStatic:ask.offTopicWarning', { count: turn.offTopicStrikes, max: strikesToBlock })
+      }
       break
     case 'unavailable':
     case 'error':

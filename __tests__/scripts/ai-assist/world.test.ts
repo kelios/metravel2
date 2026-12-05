@@ -10,6 +10,7 @@ import { join } from 'path'
 
 import type { Generator } from '@/scripts/ai-assist/generator'
 import { AI_ASK_DAILY_LIMIT, AI_OFFTOPIC_STRIKES_TO_BLOCK } from '@/api/aiAssist/policy'
+import type { SourceFacts } from '@/api/aiAssist/sourceFacts'
 import { createApp } from '@/scripts/ai-assist/app'
 import { ResponseCache } from '@/scripts/ai-assist/cache'
 import { loadConfig } from '@/scripts/ai-assist/config'
@@ -20,7 +21,7 @@ import { OSM_LAYER_FILE } from '@/scripts/ai-index/world/cards'
 
 import { WORLD_FIXTURE_MODEL, WORLD_OSM_LAYER, writeWorldFixture } from '../../fixtures/worldTrails'
 import { makeTempDir } from '../cli-test-utils'
-import { fakeEmbedQuery, loadFixtureIndex, MODEL, type Spec, writeFixtureIndex } from './fixture'
+import { fakeEmbedQuery, FIXTURE_CHUNKS, loadFixtureIndex, MODEL, type Spec, writeFixtureIndex } from './fixture'
 
 type SseEvent = { event: string; data: Record<string, unknown> }
 type Card = Record<string, unknown>
@@ -74,11 +75,11 @@ const answer = (text: string): Generator => ({
 const SITE_ANSWER = 'Загляните в [Ярмарки Польши](https://metravel.by/travels/816).'
 const LAYER_URL = 'https://metravel.by/assets/data/world-trails-osm.jsonl'
 
-function makeServer(options: { world?: boolean; generator?: Generator; chunks?: Spec[]; evalTrace?: boolean; layerUrl?: string | null; feedback?: boolean } = {}) {
+function makeServer(options: { world?: boolean; generator?: Generator; chunks?: Spec[]; facts?: SourceFacts[]; evalTrace?: boolean; layerUrl?: string | null; feedback?: boolean } = {}) {
   const demandPath = join(makeTempDir('ai-world-demand-'), 'ai-demand.jsonl')
   const world = options.world === false ? null : loadWorldIndex(writeWorldFixture(makeTempDir('ai-world-')), { expectedModel: MODEL })
   const server = createApp({
-    index: options.chunks ? loadFixtureIndex(writeFixtureIndex(MODEL, options.chunks)) : loadFixtureIndex(),
+    index: options.chunks || options.facts ? loadFixtureIndex(writeFixtureIndex(MODEL, options.chunks, options.facts)) : loadFixtureIndex(),
     world,
     modelKey: MODEL,
     embedQuery: fakeEmbedQuery,
@@ -114,10 +115,15 @@ const trailsOf = (events: SseEvent[]): Card[] => cardsOf(events).filter((card) =
 const doneOf = (events: SseEvent[]): Record<string, unknown> => events.at(-1)!.data
 
 const HIKE = 'Пеший маршрут не более 100 км в ноябре'
+/**
+ * Факты каталога для статьи фикстуры (#3464): вопрос с границей длины оставляет в подсказке только материал,
+ * у которого каталог подтверждает вид маршрута или длину. Без них ярус сайта честно пуст — модель не вызывается.
+ */
+const hikeFacts = (km: number): SourceFacts[] => [{ type: 'travel', source_id: 816, categories: ['Поход'], distance_km: km }]
 
 describe('metravel-assist: маршруты мира в /ai/ask (#3357)', () => {
   it('вопрос о пешем маршруте: после карточек сайта — до трёх маршрутов мира, каждый проходит условия вопроса', async () => {
-    const { server } = makeServer({ layerUrl: LAYER_URL })
+    const { server } = makeServer({ layerUrl: LAYER_URL, facts: hikeFacts(60) })
     await listen(server)
     try {
       const { status, events } = await post(server, { q: HIKE, locale: 'ru' })
@@ -229,7 +235,10 @@ describe('metravel-assist: маршруты мира в /ai/ask (#3357)', () => 
   it('страж: внешний адрес остаётся только из внешней карточки этого ответа, вырезанные считает removed_world_links', async () => {
     // В Великобритании длиннее 150 км в фикстуре один маршрут — West Highland Way: он и есть внешняя карточка ответа.
     const text = `Загляните в [Ярмарки Польши](https://metravel.by/travels/816). Подробнее: [West Highland Way](https://en.wikipedia.org/wiki/West_Highland_Way). Ещё есть [GR 20](https://en.wikipedia.org/wiki/GR_20) и https://www.alltrails.com/trail/x`
-    const { server, readLog } = makeServer({ generator: answer(text), feedback: true })
+    // У места вопроса на сайте есть свой подтверждённый поход — иначе ярус сайта честно пуст (#3464) и модель не вызывается.
+    const chunks: Spec[] = [...FIXTURE_CHUNKS, { type: 'travel', sourceId: 900, title: 'Неделя пешком по Шотландии', text: 'пеший маршрут великобритания шотландия хайленд не короче 150 км', city: 'Милнгави', country: 'Великобритания' }]
+    const facts: SourceFacts[] = [...hikeFacts(170), { type: 'travel', source_id: 900, number_days: 7, categories: ['Поход'], distance_km: 154 }]
+    const { server, readLog } = makeServer({ generator: answer(text), feedback: true, chunks, facts })
     await listen(server)
     try {
       const { events } = await post(server, { q: 'Пеший маршрут в Великобритании не короче 150 км', locale: 'ru' })

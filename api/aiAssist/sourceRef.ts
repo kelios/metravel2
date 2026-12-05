@@ -14,7 +14,7 @@
 import type { AiSource, AiSourceType } from './types'
 import { AI_PAGE_NEARBY_LIMIT, AI_SOURCES_LIMIT } from './policy.ts'
 import { mentionsAnyPlace } from './promptPlace.ts'
-import { namedPlaces } from './topicGate.ts'
+import { askedDestinationWords } from './questionPlace.ts'
 
 /** Ссылка на материал сайта: `id` — числовой PK статьи или квеста (как в индексе и `/ai/similar`). */
 export type AiSourceRef = {
@@ -58,10 +58,11 @@ const sourceKeyOf = (source: Pick<AiSource, 'type' | 'source_id'>): string => `$
  * страницы — «а что в Гданьске?» со страницы статьи о Гродно. Такой вопрос идёт общим подбором, страница
  * остаётся первой карточкой. Место, которое на странице есть («парковка у ярмарки в Гданьске» в статье о
  * ярмарках Польши), режим страницы не снимает. Название места на другом письме («w Gdańsku» при русском
- * тексте) на странице не узнаётся — такой вопрос тоже уходит в общий подбор.
+ * тексте) на странице не узнаётся — такой вопрос тоже уходит в общий подбор. Место вопроса читает общий
+ * разбор (`askedDestinations`, #3464): месяц («what is open in March?») со страницы не уводит.
  */
 export const leavesPage = (query: string, pageText: string): boolean => {
-  const places = namedPlaces(query)
+  const places = askedDestinationWords(query, { topic: true, broad: true })
   return places.length > 0 && !mentionsAnyPlace(places, pageText)
 }
 

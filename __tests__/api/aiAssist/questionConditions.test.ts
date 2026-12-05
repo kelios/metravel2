@@ -245,9 +245,12 @@ describe('условия вопроса (#3353): длина и вид маршр
   const hike = (extra: Partial<TravelFacts> = {}) => travel({ categories: ['Поход', 'Хайкинг'], transports: ['Машина'], ...extra })
 
   it('длина в пределах — совпало и названо в «почему подходит»; длиннее верхней или короче нижней границы — убрать', () => {
-    expect(judgeCard({ maxKm: 20 }, hike({ distance_km: 9.6 }))).toEqual({ reasons: ['9,6 км'], score: 1, dropped: false, unfit: false })
-    expect(judgeCard({ maxKm: 100 }, hike({ distance_km: 96.6 }))).toEqual({ reasons: ['97 км'], score: 1, dropped: false, unfit: false })
+    // Признак `length: 'match'` (#3464) — длина известна и в границах: по нему отбор подсказки узнаёт подтверждённую карточку.
+    expect(judgeCard({ maxKm: 20 }, hike({ distance_km: 9.6 }))).toEqual({ reasons: ['9,6 км'], score: 1, dropped: false, unfit: false, length: 'match' })
+    expect(judgeCard({ maxKm: 100 }, hike({ distance_km: 96.6 }))).toEqual({ reasons: ['97 км'], score: 1, dropped: false, unfit: false, length: 'match' })
     expect(judgeCard({ maxKm: 100 }, hike({ distance_km: 112 })).dropped).toBe(true)
+    expect(judgeCard({ maxKm: 100 }, hike({ distance_km: 112 }))).not.toHaveProperty('length')
+    expect(judgeCard({ maxKm: 100 }, hike({}))).not.toHaveProperty('length')
     expect(judgeCard({ maxKm: 100 }, hike({ distance_km: 186.3 })).dropped).toBe(true)
     // «Поход около 50 км»: 60 км допустим, 120 км — нет.
     const around = parseConditions('Поход около 50 км')

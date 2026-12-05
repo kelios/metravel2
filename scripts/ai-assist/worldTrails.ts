@@ -15,10 +15,15 @@
  *      («w Niemczech», «in Poland») по таблице `placeCountries.ts`. Общий список предлогов места
  *      (`topicGate.ts`) не расширяется: «на выходные» и «на два дня» местом не становятся.
  *      Вопрос называет место, которого газеттир не знает («в Беларуси», «в беларуси»), — блока нет: чужие
- *      маршруты на вопрос о конкретном месте не показываются. Месяц после предлога местом не считается.
- *      Часть света («в Европе», «in Asia», «w Ameryce Południowej») — отбор по странам этой части света
- *      (`namedContinents`, таблица `placeCountries.ts`): маршрут, чью страну таблица не знает, не проходит.
- *      В газеттир слово части света не идёт.
+ *      маршруты на вопрос о конкретном месте не показываются. Что в вопросе место, а что нет (месяц, часть
+ *      света, «весь мир», уточнение «Северной …»), читает общий разбор `askedDestinations`
+ *      (`questionPlace.ts`, #3464) — тот же, что у материалов сайта; своего списка слов здесь нет.
+ *      Часть света («в Европе», «in Asia», «w Ameryce Południowej») — отбор по части света маршрута: по его
+ *      точке там, где граница однозначна (`continentOfPoint`), иначе по странам (таблица `placeCountries.ts`);
+ *      сторона Европы («в Северной Европе») — по странам этой стороны (`namedRegion`). В газеттир слово части
+ *      света не идёт.
+ *      Место отправления («из Польши в Альпы») местом вопроса не служит, пока названо другое. Уточнённое
+ *      название («в Нижней Саксонии») находит только места с этим уточнением, если такие в газеттире есть.
  *   3. Условия вопроса сверяет тот же `judgeCard`, что у материалов сайта: длиннее названной границы, вне
  *      расчётного сезона, заметно дольше названного числа дней — карточка в блок не идёт.
  *   4. Порядок: сколько условий совпало, затем смешанный ранг смысловой близости к вопросу и известности
@@ -29,9 +34,24 @@
  */
 
 import { AI_MAX_RECOMMENDATIONS } from '../../api/aiAssist/policy.ts'
-import { continentsOfCodes, countryCodesOf, isContinentSide, isContinentWord, isPlaceForm, matchPlaceSources, namedContinents, namedCountryCodes, sameCountryWord, samePlaceWord } from '../../api/aiAssist/promptPlace.ts'
+import { type Continent, continentOfPoint } from '../../api/aiAssist/placeCountries.ts'
+import {
+  continentsOfCodes,
+  countryCodeOfNameWord,
+  countryCodeOfWord,
+  countryCodesOf,
+  isContinentWord,
+  isPlaceForm,
+  matchPlaceSources,
+  namedCountryCodes,
+  namedRegion,
+  type PlaceQualifier,
+  qualifierOf,
+  sameCountryWord,
+  sameNameForm,
+} from '../../api/aiAssist/promptPlace.ts'
 import { judgeCard, parseConditions, type QuestionConditions } from '../../api/aiAssist/questionConditions.ts'
-import { namedDestinations } from '../../api/aiAssist/topicGate.ts'
+import { askedDestinations } from '../../api/aiAssist/questionPlace.ts'
 import type { AiWorldTrail } from '../../api/aiAssist/trailFacts.ts'
 import type { AiSource, AiSourcePlace } from '../../api/aiAssist/types.ts'
 
@@ -49,22 +69,24 @@ export type WorldCandidate = {
   place: WorldPlace
   /** Ключи названий и псевдонимов маршрута (`titleKeys`): по ним вопрос называет сам маршрут. */
   titles: readonly string[]
+  /** Точка маршрута из слоя OpenStreetMap: по ней считается часть света там, где граница однозначна (#3464). */
+  point?: { lat: number; lng: number }
 }
 
-export type WorldPlace = AiSourcePlace & { codes?: readonly string[] }
+/** Уточнённое название места: «Нижняя Саксония» — `lower` и слово газеттира «саксония» (как после `fold`). */
+export type QualifiedPlaceName = { qualifier: PlaceQualifier; word: string }
+
+export type WorldPlace = AiSourcePlace & {
+  codes?: readonly string[]
+  /** Названия мест с уточнением (#3464): по ним «в Нижней Саксонии» отличается от «в Саксонии». Нет поля — таких названий нет. */
+  qualified?: readonly QualifiedPlaceName[]
+}
 
 /** Внешний подбор нужен: вопрос о пешем маршруте. */
 export const asksForWorldTrails = (conditions: QuestionConditions): boolean => conditions.route === 'foot'
 
 /** Константа слияния рангов — та же, что у гибрида подбора (`RRF_K`, `scripts/ai-assist/search.ts`). */
 const RANK_K = 60
-
-/**
- * Часть света и «весь мир» — не место, которого газеттир не знает: блок они не закрывают. Часть света
- * отбирает маршруты по странам (`namedContinents`; её падежные формы — `isContinentWord`), «в мире» — вопрос
- * без места.
- */
-const BROAD_PLACE_RE = /^(?:европ|еўроп|європ|europ|ази|азі|asia|azj|америк|амерык|americ|ameryk|африк|афрык|afri|afry|мир|свет|світ|world|świat|swiat)/iu
 
 const fold = (value: unknown): string =>
   String(value ?? '')
@@ -204,10 +226,75 @@ export const ownPlaceNames = (place: { qid: string; names: PlaceNames }, borrowe
  * `codes`: их даёт название страны целиком, до разбора на слова («Новая Зеландия», «United States», «ЮАР»).
  */
 export const gazetteerPlace = (places: ReadonlyArray<string | null | undefined>, countries: ReadonlyArray<string | null | undefined>): WorldPlace => {
-  const countryWords = gazetteerWords(countries).filter((word) => !isContinentWord(fold(word)))
+  const codes = countryCodesOf(countries)
+  // Слово названия, которым таблица называет ДРУГУЮ страну (само или прилагательным), словом этой страны не
+  // служит (#3464): у Тайваня («Республіка Китай», «Китайская Республика») слова «Китай» и «Китайская»
+  // находили его маршрут на вопрос «в Китае».
+  const ofOtherCountry = (word: string): boolean => {
+    const code = countryCodeOfNameWord(fold(word))
+    return code !== null && !codes.includes(code)
+  }
+  const countryWords = gazetteerWords(countries).filter((word) => !isContinentWord(fold(word)) && !ofOtherCountry(word))
   const taken = countryWords.map(fold)
-  const ofCountry = (word: string): boolean => taken.some((country) => samePlaceWord(country, word) || sameCountryWord(country, word))
-  return { cities: gazetteerWords(places).filter((word) => !isContinentWord(fold(word)) && !ofCountry(fold(word))), countries: countryWords, codes: countryCodesOf(countries) }
+  const ofCountry = (word: string): boolean => taken.some((country) => sameNameForm(country, word) || sameCountryWord(country, word))
+  const cities = gazetteerWords(places).filter((word) => !isContinentWord(fold(word)) && !ofCountry(fold(word)))
+  const qualified = qualifiedNames(places, new Set(cities.map(fold)))
+  return { cities, countries: countryWords, codes, ...(qualified.length ? { qualified } : {}) }
+}
+
+/**
+ * Уточнённые названия среди мест маршрута (#3464): уточнение («Нижняя», «Lower», «Dolna») стоит рядом со
+ * словом газеттира — перед ним или после («Saksonia Dolna»). Слово без уточнения («Саксония») сюда не идёт.
+ */
+const qualifiedNames = (places: ReadonlyArray<string | null | undefined>, words: ReadonlySet<string>): QualifiedPlaceName[] => {
+  const out = new Map<string, QualifiedPlaceName>()
+  for (const name of places) {
+    const tokens = fold(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+    tokens.forEach((token, at) => {
+      const qualifier = qualifierOf(token)
+      if (!qualifier) return
+      for (const word of [tokens[at - 1], tokens[at + 1]]) if (word && words.has(word)) out.set(`${qualifier} ${word}`, { qualifier, word })
+    })
+  }
+  return [...out.values()]
+}
+
+/** Уточнения рядом со словами вопроса: «в нижней саксонии», «w Saksonii Dolnej» — пары «уточнение и соседнее слово». */
+const askedQualified = (text: string): QualifiedPlaceName[] => {
+  const tokens = fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  return tokens.flatMap((token, at) => {
+    const qualifier = qualifierOf(token)
+    return qualifier ? [tokens[at - 1], tokens[at + 1]].flatMap((word) => (word && word.length >= 3 ? [{ qualifier, word }] : [])) : []
+  })
+}
+
+/**
+ * Отбор по уточнённому названию (#3464): вопрос назвал место с уточнением («в Нижней Саксонии»), и в
+ * газеттире такое уточнённое место есть — остаются только его маршруты, а не все со словом «Саксония».
+ * Уточнённого места в газеттире нет («в южной Баварии» — юг Баварии, а не название) — отбор прежний.
+ * Вопрос без уточнения («в Саксонии») по-прежнему находит и «Нижнюю Саксонию»: по слову не отличить её от
+ * «Западных Альп», которые в Альпы входят.
+ */
+const narrowByQualifier = (found: readonly WorldCandidate[], text: string): { kept: WorldCandidate[]; narrowed: boolean } => {
+  let kept = [...found]
+  let narrowed = false
+  for (const asked of askedQualified(text)) {
+    const names = (candidate: WorldCandidate): boolean => candidate.place.qualified?.some((name) => name.qualifier === asked.qualifier && isPlaceForm(asked.word, name.word)) === true
+    if (!kept.some(names)) continue
+    // Маршруты, найденные по другому слову вопроса, остаются: уточнение их не касается.
+    kept = kept.filter((candidate) => names(candidate) || !candidate.place.cities?.some((word) => isPlaceForm(asked.word, fold(word))))
+    narrowed = true
+  }
+  return { kept, narrowed }
+}
+
+/**
+ * Часть света маршрута (#3464): по его точке там, где граница однозначна, иначе по странам. По одной стране
+ * Sultans Trail (Вена — Стамбул) стоял в «в Азии», а GR R1 на Реюньоне (Франция) — в «в Европе».
+ */
+const continentsOf = (candidate: WorldCandidate): Continent[] => {
+  const byPoint = continentOfPoint(candidate.point?.lat, candidate.point?.lng)
+  return byPoint ? [byPoint] : continentsOfCodes(candidate.place.codes ?? [])
 }
 
 const titleKey = (value: unknown): string => fold(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -306,10 +393,10 @@ export const selectWorldTrails = (query: string | null | undefined, candidates: 
   // его основа (`stemsOf`, «Київ — Києва»), а общее начало совпадения не короче трёх букв (`promptPlace.ts`).
   // Так перебор не идёт по тысячам слов на каждый вопрос.
   const heads = new Set(fold(placeText).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3).map((word) => word.slice(0, 2)))
-  // Страна названа на другом языке, чем в индексе («в Угорщині» при «Венгрия», «Hungary»): первые буквы не
-  // совпадут, карточку оставляет код страны из общей таблицы.
-  const askedCountries = namedCountryCodes(placeText)
-  const ofLevel = (level: keyof AiSourcePlace): WorldCandidate[] | null => {
+  // Место вопроса — общим разбором (#3464): без месяцев, частей света и «всего мира».
+  const asked = askedDestinations(placeText)
+  let askedCountries: string[] = []
+  const ofLevel = (level: 'cities' | 'countries'): WorldCandidate[] | null => {
     const countries = level === 'countries'
     const near = candidates.filter(
       (candidate) =>
@@ -322,32 +409,50 @@ export const selectWorldTrails = (query: string | null | undefined, candidates: 
       ? (matchPlaceSources(placeText, near.map((candidate) => asPlaceSource(candidate, candidate.place[level])), ['countries'], { strict: true, lowercase: true, countryForms: countries })?.map((source) => source.candidate) ?? null)
       : null
   }
-  const inPlace = ofLevel('cities')
+  const found = ofLevel('cities')
+  const byQualifier = found ? narrowByQualifier(found, placeText) : null
+  const inPlace = byQualifier?.kept ?? null
+  // Место отправления — не место вопроса, пока названо другое (#3464): «из Польши в Альпы» — это Альпы, до
+  // правки ответом шли маршруты Польши. Названо одно место отправления («поход из Польши») — оно и есть место.
+  const destinations = namedCountryCodes(placeText, { origins: false })
+  const elsewhere = destinations.length > 0 || inPlace !== null || asked.some((place) => !place.origin)
+  askedCountries = elsewhere ? destinations : namedCountryCodes(placeText)
   // Страна, чьё название газеттир на слова не раскладывает («США», «ЮАР»), находится по коду таблицы.
   const byCode = askedCountries.length ? candidates.filter((candidate) => candidate.place.codes?.some((code) => askedCountries.includes(code))) : []
   const byWord = ofLevel('countries')
   const inCountry = byCode.length ? [...new Set([...(byWord ?? []), ...byCode])] : byWord
   const both = inPlace && inCountry ? inPlace.filter((candidate) => inCountry.includes(candidate)) : null
-  // Названы и место, и страна, а общих маршрутов нет — слово вопроса называет страну, а место лишь носит её
-  // имя (#3357): «в Швейцарии» — это Швейцария, а не три маршрута Саксонской Швейцарии.
-  const ofPlace = both?.length ? both : (inCountry ?? inPlace)
-  // Часть света — отбор по странам (#3357): «в Европе» — маршруты стран Европы, а не весь индекс.
-  const continents = namedContinents(placeText)
+  let ofPlace: WorldCandidate[] | null
+  if (both?.length || !inPlace || !inCountry) ofPlace = both?.length ? both : (inCountry ?? inPlace)
+  // Названо уточнённое место («в Северной Ирландии»): страна с тем же словом (Ирландия) — не оно.
+  else if (byQualifier?.narrowed) ofPlace = inPlace
+  // Названы и место, и страна, а общих маршрутов нет. Место лишь носит имя страны (#3357): «в Швейцарии» —
+  // это Швейцария, а не три маршрута Саксонской Швейцарии. Место и страна названы разными словами («в Альпах
+  // в Польше») — условия противоречат друг другу, маршрутов под них нет (#3464; до правки шли маршруты страны).
+  else {
+    const namedAfterCountry = (candidate: WorldCandidate): boolean =>
+      candidate.place.cities?.some((word) => {
+        const code = countryCodeOfWord(fold(word))
+        return code !== null && askedCountries.includes(code)
+      }) === true
+    ofPlace = inPlace.every(namedAfterCountry) ? inCountry : []
+  }
+  // Часть света — отбор по части света маршрута (#3357), сторона Европы — по её странам (#3464).
+  const region = namedRegion(placeText)
   let pool: readonly WorldCandidate[]
   if (ofPlace) pool = ofPlace
   else {
-    // «in June», «w lipcu»: название месяца после предлога места — условие сезона, а не место. «Северной» перед
-    // «Америке» — уточнение части света; у остальных («в Северной Европе») — место, которого газеттир не знает.
-    const narrowed = continents?.length === 1 && (continents[0] === 'north-america' || continents[0] === 'south-america')
-    const unknown = namedDestinations(placeText).filter(
-      (place) => !BROAD_PLACE_RE.test(place) && !isContinentWord(fold(place)) && !(narrowed && isContinentSide(place)) && !parseConditions(place).months?.length,
-    )
+    // Место, которого газеттир не знает, блок закрывает; место отправления — только когда другого не названо.
+    const unknown = asked.some((place) => !place.origin) ? asked.filter((place) => !place.origin) : asked
     // Страна из общей таблицы названа и со строчной буквы («в беларуси»): её маршрутов в индексе нет.
     if (unknown.length || askedCountries.length) return namedCards.slice(0, limit)
     pool = candidates
   }
-  // Маршрут, чью страну таблица не знает, под отбор по части света не проходит.
-  if (continents) pool = pool.filter((candidate) => continentsOfCodes(candidate.place.codes ?? []).some((continent) => continents.includes(continent)))
+  if (region) {
+    const { continents, codes } = region
+    // Маршрут без точки, чью страну таблица не знает, под отбор по части света не проходит.
+    pool = pool.filter((candidate) => continentsOf(candidate).some((continent) => continents.includes(continent)) && (!codes || candidate.place.codes?.some((code) => codes.includes(code)) === true))
+  }
 
   // 3–4. Условия и порядок.
   const taken = new Set(named)

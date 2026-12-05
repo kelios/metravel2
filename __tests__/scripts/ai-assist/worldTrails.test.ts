@@ -242,6 +242,19 @@ describe('маршруты мира: условия вопроса сверяе�
     expect(judgeCard(conditions, { type: 'trail', trail: cardOf(PEDDARS) }).score).toBe(2)
   })
 
+  // #3465 п.1: у маршрута без сверки длины (типа Via Dinarica — 56,6 км отношения OSM при 1 260 км по Википедии)
+  // карточка длины и дней не несёт: условие проверить нечем.
+  it('маршрут без длины на вопрос с границей длины или числом дней не предлагается; без таких условий — остаётся', () => {
+    const { distance_km: _km, days: _days, days_estimated: _estimated, months: _months, effort: _effort, ...bare } = cardOf(WHW)
+    const judge = (question: string) => judgeCard(parseConditions(question), { type: 'trail', trail: bare })
+    expect(judge('Пеший маршрут до 100 км').dropped).toBe(true)
+    expect(judge('Пеший маршрут длиннее 300 км').dropped).toBe(true)
+    expect(judge('Поход на три дня').dropped).toBe(true)
+    expect(judge('Пеший маршрут в Шотландии')).toMatchObject({ dropped: false, route: 'match' })
+    // Маршрут со сверенной длиной сверяется как раньше.
+    expect(judgeCard(parseConditions('Пеший маршрут до 200 км'), { type: 'trail', trail: cardOf(WHW) })).toMatchObject({ dropped: false, length: 'match' })
+  })
+
   it('факты маршрута мира не читаются у карточки сайта', () => {
     const conditions = parseConditions('Пеший маршрут не более 100 км')
     expect(judgeCard(conditions, { type: 'travel', trail: cardOf(WHW) })).toMatchObject({ dropped: false, reasons: [] })
@@ -522,11 +535,10 @@ describe('маршруты мира: подбор второго яруса', ()
       expect(found('Пеший маршрут в Антарктиде')).toEqual([])
     })
 
-    it('часть света рядом с местом и страной сужает отбор; уточнение «Северная Европа» газеттир не знает', () => {
+    it('часть света рядом с местом и страной сужает отбор', () => {
       expect(found('Пеший маршрут в Европе, в Польше')).toEqual(['tatra-twin'])
       expect(found('Пеший маршрут в Альпах в Европе')).toEqual(['graian-only', 'tmb'])
       expect(found('Пеший маршрут в Азии в Альпах')).toEqual([])
-      expect(found('Пеший маршрут в Северной Европе')).toEqual([])
       // Исключение часть света не называет — как страну и город: отбора нет.
       expect(found('Пеший маршрут в мире, кроме Европы')).toHaveLength(pool.length)
     })
@@ -550,6 +562,152 @@ describe('маршруты мира: подбор второго яруса', ()
     })
   })
 
+  // #3464 п.4: остатки внешнего яруса. Каждая проба — на полном индексе (771 маршрут, 05.12.2026) до правки:
+  // «в Азии» — Sultans Trail (Вена — Стамбул), «в Европе» — GR R1 на Реюньоне, «в Китае» — маршрут Тайваня,
+  // «в Северной Европе» — пусто, «из Польши в Альпы» — маршруты Польши, «в Asiago» — маршруты Азии, «in
+  // March» — пусто, «в Миргороде» и «на Кубани» — весь индекс.
+  describe('остатки внешнего яруса: один разбор места с материалами сайта (#3464)', () => {
+    type Place = { qid: string; names: Record<string, string> }
+    const place = (qid: string, ...names: string[]): Place => ({ qid, names: Object.fromEntries(names.map((name, index) => [['ru', 'be', 'uk', 'pl', 'en'][index], name])) })
+    const ALPS = place('Q1286', 'Альпы', 'Альпы', 'Альпи', 'Alpy', 'Alps')
+    const SAXONY = place('Q1202', 'Саксония', 'Саксонія', 'Саксонія', 'Saksonia', 'Saxony')
+    const LOWER_SAXONY = place('Q1197', 'Нижняя Саксония', 'Ніжняя Саксонія', 'Нижня Саксонія', 'Dolna Saksonia', 'Lower Saxony')
+    const BAVARIA = place('Q980', 'Бавария', 'Баварыя', 'Баварія', 'Bawaria', 'Bavaria')
+    const NORTHERN_IRELAND = place('Q26', 'Северная Ирландия', 'Паўночная Ірландыя', 'Північна Ірландія', 'Irlandia Północna', 'Northern Ireland')
+    const trails: Array<{ id: string; places: Place[]; countries: string[]; point?: [number, number]; months?: number[] }> = [
+      { id: 'tmb', places: [ALPS], countries: ['Франция', 'France', 'Francja'], point: [45.8, 6.9] },
+      { id: 'sudety', places: [], countries: ['Польша', 'Poland', 'Polska'], point: [50.7, 16.0] },
+      { id: 'malerweg', places: [SAXONY], countries: ['Германия', 'Germany', 'Niemcy'], point: [50.9, 14.1] },
+      { id: 'jadeweg', places: [LOWER_SAXONY], countries: ['Германия', 'Germany', 'Niemcy'], point: [53.3, 8.2] },
+      { id: 'konig', places: [BAVARIA], countries: ['Германия', 'Germany', 'Niemcy'], point: [47.7, 11.0] },
+      { id: 'ulster', places: [NORTHERN_IRELAND], countries: ['Великобритания', 'United Kingdom', 'Wielka Brytania'], point: [54.6, -6.5] },
+      { id: 'wicklow', places: [], countries: ['Ирландия', 'Ireland', 'Irlandia'], point: [53.0, -6.3] },
+      { id: 'kungs', places: [], countries: ['Швеция', 'Sweden', 'Szwecja'], point: [67.9, 18.5] },
+      { id: 'rota', places: [], countries: ['Португалия', 'Portugal', 'Portugalia'], point: [37.6, -8.8] },
+      { id: 'sultans', places: [], countries: ['Австрия', 'Austria', 'Сербия', 'Serbia', 'Турция', 'Turkey'], point: [43.63, 21.31] },
+      { id: 'lycian', places: [], countries: ['Турция', 'Turkey', 'Turcja'], point: [36.4, 29.8] },
+      { id: 'reunion', places: [], countries: ['Франция', 'France', 'Francja'], point: [-21.11, 55.43] },
+      { id: 'guadeloupe', places: [], countries: ['Франция', 'France', 'Francja'], point: [16.13, -61.72] },
+      { id: 'otter', places: [], countries: ['ЮАР', 'South Africa'], point: [-34.0, 23.6] },
+      { id: 'lantau', places: [], countries: ['Китай', 'Кітай', 'Китайська Народна Республіка', 'Chińska Republika Ludowa', "People's Republic of China"], point: [22.2, 113.9] },
+      { id: 'taipei', places: [], countries: ['Китайская Республика (Тайвань)', 'Тайвань', 'Республіка Китай', 'Republika Chińska', 'Taiwan'], point: [25.1, 121.6] },
+      // Маршрут без точки: часть света — по стране, как до правки.
+      { id: 'nopoint', places: [], countries: ['Норвегия', 'Norway', 'Norwegia'] },
+    ]
+    const pool: WorldCandidate[] = trails.map((trail, index) => ({
+      card: { ...cardOf(WHW), source_id: trail.id, title: trail.id, distance_km: 60, days: 3, months: trail.months ?? YEAR },
+      similarity: 1 - index / 100,
+      fame: 10,
+      place: gazetteerPlace(trail.places.flatMap((item) => Object.values(item.names)), trail.countries),
+      titles: [],
+      ...(trail.point ? { point: { lat: trail.point[0], lng: trail.point[1] } } : {}),
+    }))
+    const found = (question: string) => selectWorldTrails(question, pool, 100).map((trail) => trail.source_id).sort()
+    const EUROPE = ['jadeweg', 'konig', 'kungs', 'malerweg', 'nopoint', 'rota', 'sudety', 'sultans', 'tmb', 'ulster', 'wicklow']
+
+    it('часть света — по точке маршрута: Sultans Trail — Европа, Реюньон — Африка, Гваделупа — Северная Америка', () => {
+      expect(found('Пеший маршрут в Европе')).toEqual(EUROPE)
+      // Турция — спорная полоса, решает страна: Ликийская тропа в Азии; Sultans Trail с серединой в Сербии — нет.
+      expect(found('Пеший маршрут в Азии')).toEqual(['lantau', 'lycian', 'taipei'])
+      expect(found('Пеший маршрут в Африке')).toEqual(['otter', 'reunion'])
+      expect(found('Пеший маршрут в Северной Америке')).toEqual(['guadeloupe'])
+      // Страна остаётся страной: заморские маршруты Франции — «во Франции».
+      expect(found('Пеший маршрут во Франции')).toEqual(['guadeloupe', 'reunion', 'tmb'])
+    })
+
+    it.each([
+      ['Пеший маршрут в Северной Европе', ['kungs', 'nopoint', 'ulster', 'wicklow']],
+      ['пеший маршрут в северной европе', ['kungs', 'nopoint', 'ulster', 'wicklow']],
+      ['Пешы маршрут у Паўночнай Еўропе', ['kungs', 'nopoint', 'ulster', 'wicklow']],
+      ['Піший маршрут у Північній Європі', ['kungs', 'nopoint', 'ulster', 'wicklow']],
+      ['Szlak pieszy w Europie Północnej', ['kungs', 'nopoint', 'ulster', 'wicklow']],
+      ['A hiking trail in Northern Europe', ['kungs', 'nopoint', 'ulster', 'wicklow']],
+      ['Пеший маршрут в Южной Европе', ['rota', 'sultans']],
+      ['A hiking trail in Western Europe', ['jadeweg', 'konig', 'malerweg', 'sultans', 'tmb']],
+      ['Пеший маршрут в Восточной Европе', ['sudety']],
+    ])('сторона Европы — её страны по M49: «%s»', (question, expected) => {
+      expect(found(question)).toEqual(expected)
+    })
+
+    it('сторона, которой таблица не знает, блок закрывает: «в Центральной Европе», «в Юго-Восточной Азии»', () => {
+      expect(found('Пеший маршрут в Центральной Европе')).toEqual([])
+      expect(found('Пеший маршрут в Юго-Восточной Азии')).toEqual([])
+      expect(found('пеший маршрут в центральной европе')).toEqual([])
+    })
+
+    it('Тайвань — не Китай: ни кодом страны, ни словом «Китай» или «Китайская» в названии', () => {
+      const taipei = pool.find((candidate) => candidate.card.source_id === 'taipei')!
+      expect(taipei.place.codes).toEqual(['TW'])
+      expect(taipei.place.countries).toEqual(['Тайвань', 'Республіка', 'Taiwan'])
+      expect(found('Пеший маршрут в Китае')).toEqual(['lantau'])
+      expect(found('A hiking trail in China')).toEqual(['lantau'])
+      expect(found('Пеший маршрут на Тайване')).toEqual(['taipei'])
+      expect(found('Szlak pieszy na Tajwanie')).toEqual(['taipei'])
+    })
+
+    it.each(['Пеший маршрут из Польши в Альпы', 'Пешы маршрут з Польшчы ў Альпы', 'Піший маршрут із Польщі в Альпи', 'Szlak pieszy z Polski w Alpy', 'A hiking trail from Poland to the Alps'])(
+      'место отправления — не место вопроса: «%s» — Альпы, а не маршруты Польши',
+      (question) => {
+        expect(found(question)).toEqual(['tmb'])
+      },
+    )
+
+    it('названо только место отправления — оно и есть место; место назначения неизвестно — блока нет', () => {
+      expect(found('Пеший маршрут из Польши')).toEqual(['sudety'])
+      expect(found('Пеший маршрут из Польши в Нарнию')).toEqual([])
+    })
+
+    it('место и страна названы разными словами и не пересекаются — маршрутов нет; место с именем страны — страна', () => {
+      expect(found('Пеший маршрут в Альпах в Польше')).toEqual([])
+      expect(found('Пеший маршрут в Альпах во Франции')).toEqual(['tmb'])
+    })
+
+    it.each([
+      ['Пеший маршрут в Нижней Саксонии', ['jadeweg']],
+      ['пеший маршрут в нижней саксонии', ['jadeweg']],
+      ['Пешы маршрут у Ніжняй Саксоніі', ['jadeweg']],
+      ['Піший маршрут у Нижній Саксонії', ['jadeweg']],
+      ['Szlak pieszy w Dolnej Saksonii', ['jadeweg']],
+      ['A hiking trail in Lower Saxony', ['jadeweg']],
+    ])('уточнённое название: «%s» — только Нижняя Саксония', (question, expected) => {
+      expect(found(question)).toEqual(expected)
+    })
+
+    it('без уточнения слово находит и уточнённое место; уточнение, которого в газеттире нет, отбор не меняет', () => {
+      // «В Саксонии» по слову не отличить от «Западных Альп», входящих в Альпы: остаются оба.
+      expect(found('Пеший маршрут в Саксонии')).toEqual(['jadeweg', 'malerweg'])
+      // «Южная Бавария» — юг Баварии, а не название места индекса.
+      expect(found('Пеший маршрут в южной Баварии')).toEqual(['konig'])
+      // Уточнённое место сильнее страны с тем же словом: Северная Ирландия — не Ирландия.
+      expect(found('Пеший маршрут в Северной Ирландии')).toEqual(['ulster'])
+      expect(found('Пеший маршрут в Ирландии')).toEqual(['wicklow'])
+    })
+
+    it('место, которого газеттир не знает, блок закрывает — и после «на», и когда слово начинается как «мир» или «Азия»', () => {
+      for (const question of ['Пеший маршрут на Кубани', 'Пеший маршрут в Миргороде', 'Пеший маршрут в Светлогорске', 'Пеший маршрут в Asiago', 'A hiking trail near Asiago', 'Szlak pieszy na Mazurach']) {
+        expect({ question, ids: found(question) }).toEqual({ question, ids: [] })
+      }
+    })
+
+    it('«весь мир» и месяц местом не служат: блок открыт', () => {
+      for (const question of ['Пеший маршрут в мире', 'Best hiking trail in the World', 'Найлепшы пешы маршрут у свеце', 'Najlepszy szlak pieszy na świecie']) {
+        expect({ question, count: found(question).length }).toEqual({ question, count: pool.length })
+      }
+      // До правки «March» с заглавной читался местом, которого никто не знает.
+      expect(found('A hiking trail under 100 km in March')).toHaveLength(pool.length)
+      expect(found('A hiking trail in June')).toHaveLength(pool.length)
+    })
+
+    it('уточнённые названия собираются в газеттире: уточнение перед словом и после него', () => {
+      expect(gazetteerPlace(['Нижняя Саксония', 'Dolna Saksonia', 'Saksonia Dolna', 'Lower Saxony'], ['Германия']).qualified).toEqual([
+        { qualifier: 'lower', word: 'саксония' },
+        { qualifier: 'lower', word: 'saksonia' },
+        { qualifier: 'lower', word: 'saxony' },
+      ])
+      expect(gazetteerPlace(['Саксония', 'Бавария'], ['Германия'])).not.toHaveProperty('qualified')
+    })
+  })
+
   // #3357, требование 5: слой полей OSM выложен производной базой под ODbL вместе с условиями.
   it('слой ODbL лежит по адресу из контракта: одна запись на маршрут, рядом — условия с лицензией и атрибуцией', () => {
     const fs = require('fs') as typeof import('fs')
@@ -565,9 +723,14 @@ describe('маршруты мира: подбор второго яруса', ()
       expect(Number(record.distance_km)).toBeGreaterThan(0)
     }
     // В слое — только поля, посчитанные по геометрии OSM: названий и текстов из Википедии в нём нет.
-    const allowed = ['source_id', 'osm_relation', 'distance_km', 'loop', 'lat', 'lng', 'ascent_m', 'descent_m', 'max_alt_m', 'min_alt_m', 'grade', 'days', 'days_estimated', 'effort_km', 'effort', 'effort_by_grade', 'months']
+    const allowed = ['source_id', 'osm_relation', 'distance_km', 'loop', 'lat', 'lng', 'ascent_m', 'descent_m', 'max_alt_m', 'min_alt_m', 'grade', 'days', 'days_estimated', 'effort_km', 'effort', 'effort_by_grade', 'months', 'tag_distance_km']
     expect([...new Set(records.flatMap((record) => Object.keys(record)))].filter((key) => !allowed.includes(key))).toEqual([])
+    // #3465: тег `distance` отношения — ссылка сверки длины там, где длины Wikidata нет; он тоже данные OSM.
+    const tagged = records.filter((record) => record.tag_distance_km !== undefined)
+    expect(tagged.length).toBeGreaterThan(100)
+    for (const record of tagged) expect(Number(record.tag_distance_km)).toBeGreaterThan(0)
     const terms = fs.readFileSync(path.join(publicDir, WORLD_OSM_LAYER_PUBLIC_PATH.replace(/\.jsonl$/, '-LICENSE.txt')), 'utf8')
+    expect(terms).toContain('tag_distance_km')
     for (const required of ['Open Database License (ODbL) 1.0', 'https://opendatacommons.org/licenses/odbl/1-0/', '© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright', 'Copernicus WorldDEM-30', 'POWER Project', `${records.length} `]) {
       expect(terms).toContain(required)
     }

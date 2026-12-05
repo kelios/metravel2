@@ -9,6 +9,7 @@ import { join } from 'path'
 import { ASK_HISTORY_TEXT_LIMIT } from '@/api/aiAssist/askProvider'
 import { AiGeneratorError, type GenerateRequest, type Generator } from '@/scripts/ai-assist/generator'
 import { HELP_MODE_RULE_RU, NO_PLACE_NOTE_RU, OFFTOPIC_REPLY_RU, PAGE_MODE_RULE_RU, type PromptHints } from '@/scripts/ai-assist/prompt'
+import { SITE_TIER_DEFAULT, SITE_TIER_RULES, type SiteTierRule } from '@/scripts/ai-assist/sourceSelection'
 import { AI_ASK_DAILY_LIMIT, AI_OFFTOPIC_STRIKES_TO_BLOCK, AI_PAGE_NEARBY_LIMIT } from '@/api/aiAssist/policy'
 import { createApp, opensWithYesNo } from '@/scripts/ai-assist/app'
 import { clientIp, GENERATOR_RETRY_AFTER_SEC } from '@/scripts/ai-assist/ask'
@@ -170,7 +171,7 @@ function fakeGenerator(script: (request: GenerateRequest) => Promise<string> | s
   }
 }
 
-function makeServer(overrides: { generator?: Generator | null; dailyLimit?: number; now?: () => Date; queueTimeoutMs?: number; embedQuery?: typeof fakeEmbedQuery; chunks?: Spec[]; facts?: SourceFacts[]; askFragmentChars?: { travel?: number; quest?: number }; evalTrace?: boolean; promptHints?: PromptHints; helpMode?: 'direct' | 'model' } = {}) {
+function makeServer(overrides: { generator?: Generator | null; dailyLimit?: number; now?: () => Date; queueTimeoutMs?: number; embedQuery?: typeof fakeEmbedQuery; chunks?: Spec[]; facts?: SourceFacts[]; askFragmentChars?: { travel?: number; quest?: number }; evalTrace?: boolean; promptHints?: PromptHints; helpMode?: 'direct' | 'model'; siteTier?: SiteTierRule } = {}) {
   // Оценка ответа (#3296) здесь выключена: `done` без `turn_id`, журнал — только записи спроса. Её проверяет
   // `feedback.test.ts`.
   const logDir = makeTempDir('ai-demand-')
@@ -190,6 +191,7 @@ function makeServer(overrides: { generator?: Generator | null; dailyLimit?: numb
     cache: new ResponseCache({ capacity: 10, ttlSeconds: 60 }),
     queueTimeoutMs: 200,
     askFragmentChars: overrides.askFragmentChars,
+    siteTier: overrides.siteTier,
     ask: {
       generator,
       limits,
@@ -648,6 +650,11 @@ describe('metravel-assist: POST /ai/ask — ответ по теме', () => {
       expect(loadConfig(env({ AI_ASSIST_PROMPT_WHY_FITS: '0' })).promptHints).toEqual({ whyFits: false, noPlace: true })
       expect(loadConfig(env({ AI_ASSIST_PROMPT_NO_PLACE: '0' })).promptHints).toEqual({ whyFits: true, noPlace: false })
       expect([loadConfig(env({})).promptFocus, loadConfig(env({ AI_ASSIST_PROMPT_FOCUS: '0' })).promptFocus]).toEqual([true, false])
+      // #3464: правило пустого яруса сайта — по умолчанию `route`; переменная переключает его для живого сравнения.
+      expect(loadConfig(env({})).siteTier).toBe(SITE_TIER_DEFAULT)
+      expect(SITE_TIER_DEFAULT).toBe('route')
+      expect(SITE_TIER_RULES.map((rule) => loadConfig(env({ AI_ASSIST_SITE_TIER: rule })).siteTier)).toEqual(['off', 'length', 'nearest', 'route', 'place'])
+      expect(loadConfig(env({ AI_ASSIST_SITE_TIER: 'всё' })).siteTier).toBe(SITE_TIER_DEFAULT)
     } finally {
       await Promise.all([close(byDefault.server), close(bare.server)])
     }
@@ -1337,6 +1344,87 @@ describe('metravel-assist: POST /ai/ask — условия вопроса (#3289
     try {
       const reply = await post(server, '/ai/ask', { q: 'Где погулять с собакой и детьми в Варшаве?', locale: 'ru' })
       expect(reply.events.at(-1)!.data).toMatchObject({ status: 'done' })
+      expect(calls).toBe(1)
+    } finally {
+      await close(server)
+    }
+  })
+
+  // #3464, lv122 и lv132: ни одна карточка не подтверждает условие, которое вопрос назвал сам, — ярус сайта
+  // честно пуст. До правки подсказку добирала автопоездка, и модель выдавала её за длинный пеший маршрут.
+  it('#3464: ярус сайта честно пуст — на «szlak pieszy powyżej 300 km» модель не вызывается; `AI_ASSIST_SITE_TIER=off` возвращает добор', async () => {
+    const chunks: Spec[] = [
+      { type: 'travel', sourceId: 591, title: 'Две руины по дороге к Балтике: Kamionna и Otyń', text: 'длинный пеший маршрут szlak pieszy długi замки по дороге к морю', city: 'Kamionna' },
+      { type: 'travel', sourceId: 541, title: 'Велопоход по Польше: GreenVelo и ночёвки', text: 'длинный маршрут szlak długi greenvelo велосипед', city: 'Elbląg' },
+      { type: 'travel', sourceId: 470, title: 'Tour du Mont Blanc - Вокруг Монблана 170км за 10 дней', text: 'длинный пеший маршрут szlak pieszy монблан', city: 'Шамони', country: 'Франция' },
+    ]
+    const facts: SourceFacts[] = [
+      { type: 'travel', source_id: 591, number_days: 1, months: [4], transports: ['Машина'], categories: ['Автопутешествие'] },
+      { type: 'travel', source_id: 541, categories: ['Велопоход'], transports: ['Велосипед', 'Машина'] },
+      { type: 'travel', source_id: 470, number_days: 10, categories: ['Поход'], distance_km: 170 },
+    ]
+    const question = 'Jaki długi szlak pieszy powyżej 300 km polecacie?'
+    let calls = 0
+    const generator = fakeGenerator(() => {
+      calls += 1
+      return 'Oto długi szlak: [Две руины по дороге к Балтике: Kamionna и Otyń](https://metravel.by/travels/591).'
+    })
+    const honest = makeServer({ generator, chunks, facts, evalTrace: true })
+    await listen(honest.server)
+    try {
+      const reply = await post(honest.server, '/ai/ask', { q: question, locale: 'pl' })
+      expect(reply.events.map((event) => event.event)).toEqual(['sources', 'trace', 'text', 'done'])
+      expect((reply.events[0].data.sources as { group?: string }[]).map((source) => source.group)).toEqual(['nearby', 'nearby', 'nearby'])
+      expect(reply.events[1].data).toEqual({ prompt_sources: [], raw_text: '', model_called: false })
+      expect(reply.events[3].data).toMatchObject({ status: 'done', fallback: true, reason: 'no_material' })
+      expect(honest.readLog()).toEqual([expect.objectContaining({ q: question, reason: 'no_sources' })])
+      expect(calls).toBe(0)
+    } finally {
+      await close(honest.server)
+    }
+    // Состояние до #3464: автопоездка добирает подсказку, модель вызывается.
+    const before = makeServer({ generator, chunks, facts, evalTrace: true, siteTier: 'off' })
+    await listen(before.server)
+    try {
+      const reply = await post(before.server, '/ai/ask', { q: question, locale: 'pl' })
+      const trace = reply.events.find((event) => event.event === 'trace')!.data
+      expect((trace.prompt_sources as { source_id: string }[]).map((source) => source.source_id)).toContain('591')
+      expect(calls).toBe(1)
+    } finally {
+      await close(before.server)
+    }
+  })
+
+  it('#3464: вид маршрута назван, а у места нет карточек — подсказка пуста; без вида — «ближайшее» и `no_place` в трассе', async () => {
+    const chunks: Spec[] = [
+      { type: 'quest', sourceId: 71, locale: 'pl', title: 'Quest po Szczuczynie: mały Wersal i miasto lotników', text: 'szlak pieszy quest szczuczyn szkołę pijarów zamknięto', city: 'Szczuczyn', country: 'Беларусь' },
+      { type: 'travel', sourceId: 603, title: 'Зимний поход из Рабки-Здруй к Schronisko PTTK na Maciejowej', text: 'szlak pieszy zimowy pieszo rabka schronisko', city: 'Rabka-Zdrój' },
+    ]
+    const facts: SourceFacts[] = [
+      { type: 'quest', source_id: 71, points: 8, duration_min: 90, difficulty: 'easy' },
+      { type: 'travel', source_id: 603, number_days: 1, categories: ['Поход'], distance_km: 5 },
+    ]
+    let calls = 0
+    const generator = fakeGenerator(() => {
+      calls += 1
+      return 'O Szkocji nie ma jeszcze materiału. Najbliższe: [Зимний поход из Рабки-Здруй к Schronisko PTTK na Maciejowej](https://metravel.by/travels/603).'
+    })
+    const { server } = makeServer({ generator, chunks, facts, evalTrace: true })
+    await listen(server)
+    try {
+      // Польское «szkołę» в тексте квеста — не Шотландия: карточкой «места» квест не становится, и на вопрос о
+      // пешем маршруте в Шотландии ни он, ни поход в Польше в подсказку не идут. Модель не вызывается.
+      const hike = await post(server, '/ai/ask', { q: 'Szlak pieszy w Szkocji', locale: 'pl' })
+      expect(hike.events.find((event) => event.event === 'trace')!.data).toEqual({ prompt_sources: [], raw_text: '', model_called: false })
+      expect((hike.events[0].data.sources as { group?: string }[]).map((source) => source.group)).toEqual(['nearby', 'nearby'])
+      expect(hike.events.at(-1)!.data).toMatchObject({ status: 'done', fallback: true, reason: 'no_material' })
+      expect(calls).toBe(0)
+      // Вопрос без вида маршрута: «ближайшее из того, что есть» со строкой «материала о месте нет», как раньше.
+      const sights = await post(server, '/ai/ask', { q: 'Co zobaczyć w Szkocji?', locale: 'pl' })
+      const trace = sights.events.find((event) => event.event === 'trace')!.data
+      expect((trace.prompt_sources as { source_id: string }[]).map((source) => source.source_id).sort()).toEqual(['603', '71'])
+      expect(trace.no_place).toBe(true)
+      expect(sights.events.at(-1)!.data).toMatchObject({ status: 'done' })
       expect(calls).toBe(1)
     } finally {
       await close(server)

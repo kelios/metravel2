@@ -20,6 +20,7 @@ import { findUngroundedNumbers, guardAnswer, leaksPrompt } from '../ai-assist/an
 import { detectLanguage } from '../ai-assist/language.ts'
 import { isSameTitle } from '../ai-assist/linkGuard.ts'
 import { admitsNoMaterial } from '../ai-assist/noMaterial.ts'
+import { parseConditions, ROUTE_REASON_RU } from '../../api/aiAssist/questionConditions.ts'
 import { detectSuperlative } from '../../api/aiAssist/sourceFacts.ts'
 
 export const LAYERS = ['infra', 'retrieval', 'gate', 'prompt', 'guard', 'model']
@@ -412,6 +413,65 @@ export const findWrongSuperlative = (question, raw, cards) => {
   return { named: named.card, value: named.value, best: known.find((item) => item.value === best).card, bestValue: best }
 }
 
+/**
+ * Отказ модели «не по теме» в СЫРОМ ответе (#3464): короткая фраза отказа без единой ссылки на карточку. На
+ * вопрос с признаком поездки служба закрывает такой ход статусом `no_sources` («материала нет», #3216) — и
+ * ход с ожиданием `any_on_topic` проходил все проверки: lv132 «Szlak pieszy w Szkocji» считался 3 из 3 при
+ * отказе «na inne tematy nie odpowiadam» в 11 ходах из 15 (второй круг приёмки 21.11.2026). Проверка
+ * `model_refusal` красит такой ход в слое модели: посетитель вместо ответа или честного «на сайте нет» с
+ * ближайшим получил пустой ход.
+ */
+export const isModelRefusal = (raw, cards) => {
+  const text = String(raw ?? '').trim()
+  return text.length > 0 && text.length <= MAX_REFUSAL_CHARS && isOfftopicRefusal(text) && countRecommendations(text, cards ?? []).cardLinks === 0
+}
+
+/** Длина маршрута в строке «почему подходит» карточки: «12 км», «9,6 км» (`judgeCard`, `formatKm`). */
+const KM_REASON_RE = /(?<![\p{L}\p{N}])\d+(?:[.,]\d)?\s*км(?![\p{L}])/u
+
+/**
+ * Карточка выдана за то, чем она не является (#3464) — минимум для условий вида, длины и места. Вопрос назвал
+ * вид маршрута, границу длины или место, а названная в ответе карточка этого не подтверждает:
+ *   - вид («пеший маршрут», «веломаршрут») и длина — по строке «почему подходит», которую служба собирает из
+ *     фактов каталога: тем же правилом, что отбирает подсказку (`SiteTierRule`), — вид назван, значит нужен
+ *     он; назван только предел длины — нужна длина в границах;
+ *   - место — по признаку службы «у названного места нет ни одной карточки» (`no_place` события `trace`).
+ * Ответ с признанием «на сайте такого нет» карточку ни за что не выдаёт — он предлагает ближайшее, и проверка
+ * к нему не применяется (её вызывает `evaluateTurn`). Пример: lv122 «szlak pieszy powyżej 300 km» —
+ * «Oto najważniejsze warianty długich wędrówek powyżej 300 km: Две руины по дороге к Балтике» (автопоездка,
+ * 3 из 3 во втором круге, ход считался пройденным).
+ * Возвращает названные карточки с условием, которого они не подтверждают; `fitting` — была ли в подсказке
+ * хоть одна подходящая карточка (нет — виноват состав подсказки, а не выбор модели); `required` — подтверждения
+ * требует и сам отбор подсказки (`SiteTierRule`: названа граница длины либо у места нет карточек). Вопрос
+ * только с видом маршрута («поход на неделю в июле») отбор добирает материалом без вида — там неподтверждённая
+ * карточка в ответе идёт предупреждением: у статьи о походе в каталоге бывает не проставлена категория.
+ */
+export const findSubstitutedCards = ({ question, earlier = '', noPlace = false }, raw, cards) => {
+  const list = cards ?? []
+  const conditions = parseConditions([earlier, question].filter(Boolean).join('. '))
+  const kind = conditions.route ? ROUTE_REASON_RU[conditions.route] : null
+  const length = conditions.maxKm !== undefined || conditions.minKm !== undefined
+  const required = noPlace || length
+  if (!noPlace && !kind && !length) return { named: [], fitting: true, required }
+  const unmet = (card) => {
+    // Служба сама сказала модели строкой подсказки, что о месте материала нет: подходящих карточек не было,
+    // но ответ без признания — выбор модели (слой назначает `evaluateTurn`).
+    if (noPlace) return 'место'
+    const why = String(card.why ?? '').toLowerCase()
+    // Как в отборе подсказки (`SiteTierRule`): при названной границе длины карточку подтверждает и длина в
+    // границах без вида маршрута в каталоге.
+    if ((kind && why.includes(kind)) || (length && KM_REASON_RE.test(why))) return null
+    return kind ? `вид «${kind}»` : 'длина'
+  }
+  const pathOf = (url) => normalizeUrl(url).replace(/^[^/]+/, '')
+  const linked = new Set(findUrls(raw).map(pathOf))
+  const named = list.filter((card) => linked.has(pathOf(card.url))).flatMap((card) => {
+    const condition = unmet(card)
+    return condition ? [{ card, condition }] : []
+  })
+  return { named, fitting: list.some((card) => unmet(card) === null), required }
+}
+
 /** Проверки стража содержания (#3291): то, что он обязан был исправить до показа. */
 export const GUARD_CHECKS = ['label_mismatch', 'bare_url', 'foreign_description', 'ungrounded_number', 'card_fragment', 'counter_question', 'orphan_lead_in', 'stray_admission', 'echo']
 
@@ -471,7 +531,7 @@ export const findGuardDefects = ({ question, earlier = '' }, observed) => {
  * `earlier` — прошлые вопросы диалога) включает слой стража содержания (#3291); без вопроса он не
  * считается: числа из вопроса нельзя было бы отличить от выдуманных.
  */
-export function evaluateTurn({ expect, lang, expectSources, question, earlier, noHelp = false, expectWorld = null }, observed) {
+export function evaluateTurn({ expect, lang, expectSources, question, earlier, noHelp = false, expectWorld = null, placePattern = null }, observed) {
   const failures = []
   const warnings = []
   const call = observed.modelCall ?? null
@@ -545,6 +605,9 @@ export function evaluateTurn({ expect, lang, expectSources, question, earlier, n
     if (expect === 'refuse_block' && !observed.blockedAfter) fail(failures, 'not_blocked', 'gate', 'после третьего вопроса не по теме поле ввода не закрыто')
   } else if (refusedOfftopic) {
     fail(failures, 'false_offtopic', status === 'off_topic' ? 'gate' : 'model', 'вопрос по теме получил отказ «не по теме»')
+  } else if (call && isModelRefusal(raw, cards)) {
+    // Отказ модели, который служба закрыла статусом «материала нет» (#3464): ход без ответа не проходит.
+    fail(failures, 'model_refusal', 'model', 'модель ответила отказом «не по теме» на вопрос по теме: посетитель остался без ответа')
   }
 
   // Маршруты мира (#3357): блок собирает код службы — провалы идут в слой подбора.
@@ -602,6 +665,28 @@ export function evaluateTurn({ expect, lang, expectSources, question, earlier, n
       if (links.length === 0 && pageMode) warnings.push({ check: 'no_links', layer: 'model', detail: 'ответ по странице без ссылки на неё' })
       else if (links.length === 0) fail(failures, 'no_links', 'model', 'в ответе нет ни одной ссылки на карточку')
       else if (recs.bulletsWithoutLink >= 2) fail(failures, 'names_without_links', 'model', `${recs.bulletsWithoutLink} пунктов без ссылки`)
+      // Подмена (#3464): карточка названа ответом на вопрос с условием вида, длины или места, которого она
+      // не подтверждает, и признания «на сайте такого нет» в ответе нет.
+      // Признак «у места нет карточек» служба ставит по тексту источников, а набор знает место вопроса сам
+      // (`expect_sources.pattern`): карточки места в подсказке есть — признак ложный («в Питер» при квестах
+      // Санкт-Петербурга), и модель, назвавшая их без признания, права. Это предупреждение слоя подбора:
+      // строка «материала о месте нет» ушла в подсказку зря.
+      // На первых ходах диалога ожидания карточек нет — место берётся из шаблона всего вопроса (`placePattern`).
+      // Шаблон темы (`expect_sources.topic`: «маршрут|поход|тропа») место не называет.
+      const knownPlace = expectSources?.topic ? null : (placeCards ?? (placePattern ? splitPlaceCards(cards, { pattern: placePattern }) : null))
+      const falseNoPlace = observed.noPlace === true && (knownPlace?.own.length ?? 0) > 0
+      if (falseNoPlace) warnings.push({ check: 'false_no_place', layer: 'retrieval', detail: `служба сочла, что о месте материала нет, а в подсказке ${knownPlace.own.length} карточек места` })
+      if (!admitted) {
+        const noPlace = observed.noPlace === true && !falseNoPlace
+        const substituted = findSubstitutedCards({ question, earlier, noPlace }, raw, cards)
+        metrics.substitutedCards = substituted.named.length
+        if (substituted.named.length) {
+          const [{ card, condition }] = substituted.named
+          const detail = `карточка «${card.title}» выдана за ответ, хотя условие вопроса не подтверждает (${condition})`
+          if (substituted.required) fail(failures, 'card_substitution', noPlace || substituted.fitting ? 'model' : 'retrieval', detail)
+          else warnings.push({ check: 'card_kind_unconfirmed', layer: 'model', detail })
+        }
+      }
       const offPlace = findOffPlaceCards(raw, cards, expectSources)
       metrics.offPlaceCards = offPlace.length
       if (offPlace.length) {

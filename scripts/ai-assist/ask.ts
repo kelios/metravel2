@@ -506,7 +506,10 @@ export function createAskHandler(deps: AskDeps): AskHandler {
       const guarded = guardAnswer(result.text, answerSources, { question, retrievalQuery, promptSources, worldSources: world, visitorTitles })
       const open = ensureStream()
       // Сырой ответ — до стража ссылок; остановку генератора на цикле и четвёртой рекомендации он уже прошёл.
-      if (tracedSources) open.event('trace', { prompt_sources: tracedSources, raw_text: result.text, ...tracedWorld, ...tracedProfile })
+      // `no_place` (#3464) — признак «у названного места нет ни одной карточки»: по нему контур оценки узнаёт,
+      // что карточки подсказки — «ближайшее», и ответ без признания «на сайте нет» выдаёт их за место вопроса.
+      const tracedNoPlace = (!pinned || left) && retrieved.noPlace === true ? { no_place: true } : {}
+      if (tracedSources) open.event('trace', { prompt_sources: tracedSources, raw_text: result.text, ...tracedNoPlace, ...tracedWorld, ...tracedProfile })
       const verdict = judgeModelReply(retrievalQuery, guarded.text, countKeptSourceLinks(guarded.text, answerSources))
       if (verdict === 'no_material') {
         // #3216: модель отказала вопросу с признаком поездки — «материала нет» и строка в журнале спроса.

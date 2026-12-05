@@ -25,7 +25,7 @@ const { parseExpression } = require('@babel/parser')
 const { createReportContext, roundedByteLimit } = require('./lib/bundleBudgetReport')
 const { registryFromSources, stripCompactChunkMetadata } = require('./lib/webChunkMetadataArtifact')
 const { compressedSizesSync } = require('./lib/compressedSizes')
-const { resolveEagerRoutePolicy } = require('./lib/eagerRouteVariants')
+const { readRouteVariants, resolveEagerRoutePolicy } = require('./lib/eagerRouteVariants')
 
 const repoRoot = path.join(__dirname, '..')
 const DEFAULT_TOLERANCE_PCT = 5
@@ -634,6 +634,9 @@ const budget = JSON.parse(fs.readFileSync(budgetPath, 'utf-8'))
 // the chunk Expo names after the screen's source file, and the screen in the route's HTML: a chunk next
 // to the not-found route (broken compile gate, #2738) keeps the rows of the build without the screen.
 let activeRouteVariants = []
+// #3479: every declared variant with the ceiling this build is held by. The deploy log has to say which of
+// the two rows of a route was chosen - "with the screen" or "without it" - not only when the variant is on.
+let routeVariantChoices = []
 const shippedWithoutScreen = []
 const routeHtmlHas = (route, marker) =>
   [route, toRouteKey(route)].some((relative) => {
@@ -647,6 +650,21 @@ if (budget.eager) {
       if (routeHtmlHas(variant.route, variant.whenHtml)) return true
       shippedWithoutScreen.push(variant)
       return false
+    })
+    routeVariantChoices = readRouteVariants(budget.eager).map((variant) => {
+      const withScreen = resolved.active.some((active) => active.route === variant.route)
+      return {
+        route: toRouteKey(variant.route),
+        chunk: variant.chunk,
+        choice: withScreen ? 'with-screen' : 'without-screen',
+        reason: withScreen
+          ? 'chunk in the build and screen in the route HTML'
+          : shippedWithoutScreen.some((shipped) => shipped.route === variant.route)
+            ? 'chunk in the build, screen not in the route HTML'
+            : 'no chunk in the build',
+        maxRequests: resolved.policy.maxRequestsByRoute[variant.route],
+        maxBrotliKB: resolved.policy.maxBrotliKBByRoute[variant.route],
+      }
     })
     budget.eager = resolved.policy
     activeRouteVariants = resolved.active
@@ -1106,6 +1124,7 @@ if (JSON_OUT) {
           [...payloadRouteCounts].map(([payloadName, value]) => [payloadName, value.routes]),
         ),
         eagerRouteVariants: activeRouteVariants.map((variant) => ({ route: toRouteKey(variant.route), chunk: variant.chunk })),
+        eagerRouteVariantChoices: routeVariantChoices,
         forbiddenChunks: forbiddenChunkNames,
         forbiddenPayloads: Object.fromEntries(forbiddenPayloadFiles),
         ownerChunks: Object.fromEntries(
@@ -1141,10 +1160,10 @@ if (JSON_OUT) {
       console.log(`  eager (${routeKey}): ${toKB(bytes)} KB brotli (budget ${eagerBrotliLimits.get(routeKey)} KB)`)
     }
   }
-  for (const variant of activeRouteVariants) {
+  for (const variant of routeVariantChoices) {
     console.log(
-      `  eager route variant (${toRouteKey(variant.route)}): build has the ${variant.chunk} chunk — ` +
-        `${variant.maxRequests} requests / ${variant.maxBrotliKB} KB brotli`,
+      `  eager route variant (${variant.route}): ${variant.choice === 'with-screen' ? 'WITH' : 'WITHOUT'} the ${variant.chunk} screen ` +
+        `(${variant.reason}) — ceiling ${variant.maxRequests} requests / ${variant.maxBrotliKB} KB brotli`,
     )
   }
   for (const [name, bytes] of exactChunkBrotli) {

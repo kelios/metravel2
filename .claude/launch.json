@@ -214,29 +214,6 @@
       "autoPort": false
     },
     {
-      "name": "Quests 1475 Static 8143",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        ".claude/prod-server.js",
-        "8143",
-        ".codex-temp/1475/dist",
-        "https://metravel.by"
-      ],
-      "port": 8143
-    },
-    {
-      "name": "QA Origin Proxy 4622",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        ".codex-temp/qa-origin-proxy-1532.js",
-        "4622",
-        "https://metravel.by",
-        "http://localhost:8099"
-      ],
-      "port": 4622,
-      "autoPort": false
-    },
-    {
       "name": "Travel Seo 1438 8137",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
@@ -247,17 +224,6 @@
       "autoPort": false
     },
     {
-      "name": "Full Prod Proxy 4622",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "/private/tmp/claude-501/-Users-juliasavran-Sites-metravel2-metravel2/5a5ae533-6cb1-4f43-bf4b-f7c7e7d66add/scratchpad/full-proxy.js",
-        "4622",
-        "https://metravel.by"
-      ],
-      "port": 4622,
-      "autoPort": false
-    },
-    {
       "name": "Card Media QA 8103",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
@@ -265,29 +231,6 @@
         "NODE_OPTIONS=--max-old-space-size=12288 EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_URL=http://localhost:4622 EXPO_PUBLIC_IS_LOCAL_API=true npx expo start --web --port 8103"
       ],
       "port": 8103,
-      "autoPort": false
-    },
-    {
-      "name": "Upsert Lab Proxy 4711",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "/private/tmp/claude-501/-Users-juliasavran-Sites-metravel2-metravel2/57e4df12-f99e-491e-b842-b9d8839edddc/scratchpad/upsert-lab-proxy.js",
-        "4711",
-        "https://metravel.by",
-        "9000",
-        "http://localhost:8131"
-      ],
-      "port": 4711,
-      "autoPort": false
-    },
-    {
-      "name": "Expo Web Upsert Lab 8131",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "mkdir -p \"$PWD/.codex-temp/metro-tmp-8131\" && TMPDIR=\"$PWD/.codex-temp/metro-tmp-8131\" NODE_OPTIONS=--max-old-space-size=8192 EXPO_PUBLIC_API_URL=http://localhost:4711 EXPO_PUBLIC_IS_LOCAL_API=true npx expo start --web --port 8131"
-      ],
-      "port": 8131,
       "autoPort": false
     },
     {
@@ -465,18 +408,6 @@
       "autoPort": false
     },
     {
-      "name": "Trips Verify 8079",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        ".claude/prod-server.js",
-        "8079",
-        "/private/tmp/claude-501/-Users-juliasavran-Sites-metravel2-metravel2/686db28d-ca04-4e0a-89c4-5fc829cd4a41/scratchpad/dist-trips",
-        "https://metravel.by"
-      ],
-      "port": 8079,
-      "autoPort": false
-    },
-    {
       "name": "Expo Web ProxyApi 8099",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
@@ -610,16 +541,6 @@
         "NODE_OPTIONS=--max-old-space-size=8192 EXPO_NO_METRO_LAZY=1 npx expo start --port 8081"
       ],
       "port": 8081,
-      "autoPort": false
-    },
-    {
-      "name": "Expo Native 8084 NoLazy",
-      "runtimeExecutable": "cmd",
-      "runtimeArgs": [
-        "/c",
-        "set EXPO_NO_METRO_LAZY=1&& npx expo start --port 8084"
-      ],
-      "port": 8084,
       "autoPort": false
     },
     {
@@ -769,18 +690,6 @@
         "NODE_OPTIONS=--max-old-space-size=8192 EXPO_PUBLIC_API_URL=http://localhost:4620 EXPO_PUBLIC_IS_LOCAL_API=true EXPO_PUBLIC_ACHIEVEMENTS_MOCK=true npx expo start --web --port 8096"
       ],
       "port": 8096,
-      "autoPort": false
-    },
-    {
-      "name": "Mock Static 8094",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        ".claude/prod-server.js",
-        "8094",
-        "/tmp/dist-mock",
-        "https://metravel.by"
-      ],
-      "port": 8094,
       "autoPort": false
     },
     {
@@ -1068,16 +977,6 @@
       "autoPort": false
     },
     {
-      "name": "AI Sprint29 Web 8093",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "mkdir -p \"$PWD/.codex-temp/metro-tmp-s29\" && TMPDIR=\"$PWD/.codex-temp/metro-tmp-s29\" PATH=/opt/homebrew/opt/node@22/bin:$PATH NODE_OPTIONS=--max-old-space-size=12288 EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_URL=http://localhost:4622 EXPO_PUBLIC_IS_LOCAL_API=true EXPO_PUBLIC_AI_ASSISTANT=1 EXPO_PUBLIC_AI_PICKS=1 npx expo start --web --port 8093"
-      ],
-      "port": 8093,
-      "autoPort": false
-    },
-    {
       "name": "AI Sprint29 Assist 8787 (ask)",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
@@ -1141,7 +1040,7 @@
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "mkdir -p \"$PWD/.codex-temp/assistant-local\" && export PATH=/opt/homebrew/opt/node@22/bin:$PATH; if ! curl -sf http://127.0.0.1:8080/health >/dev/null 2>&1; then llama-server -m \"$HOME/metravel-ai/gguf/metravel-llm-v7-Q4_K_M.gguf\" --host 127.0.0.1 --port 8080 -c 8192 --parallel 2 -ngl 99 --jinja --no-warmup >\"$PWD/.codex-temp/assistant-local/llama-server.log\" 2>&1 & LLAMA=$!; trap 'kill $LLAMA 2>/dev/null' EXIT INT TERM; fi; WORLD=.codex-temp/3357/dist-v1; if [ -f \"$WORLD/manifest.json\" ]; then export AI_WORLD_INDEX_DIR=\"$WORLD\"; else echo \"[assistant-local] внешний индекс $WORLD не найден: блок «Ещё в мире» выключен (npm run ai:index:world, docs/features/ai-assistant.md → «Локальный стек для проверки»)\" >&2; fi; AI_INDEX_DIR=.codex-temp/ai-index/dist BACKEND_URL=https://metravel.by AI_LLM_URL=http://127.0.0.1:8080 AI_DEMAND_LOG=.codex-temp/assistant-local/demand.jsonl AI_ASK_DAILY_LIMIT=100000 AI_ASK_OFFTOPIC_STRIKES=100000 PORT=8787 npm run -s ai:assist:dev"
+        "mkdir -p \"$PWD/.codex-temp/assistant-local\" && export PATH=/opt/homebrew/opt/node@22/bin:$PATH; if ! curl -sf http://127.0.0.1:8080/health >/dev/null 2>&1; then llama-server -m \"$HOME/metravel-ai/gguf/metravel-llm-v7-Q4_K_M.gguf\" --host 127.0.0.1 --port 8080 -c 8192 --parallel 2 -ngl 99 --jinja --no-warmup >\"$PWD/.codex-temp/assistant-local/llama-server.log\" 2>&1 & LLAMA=$!; trap 'kill $LLAMA 2>/dev/null' EXIT INT TERM; fi; WORLD=.codex-temp/3357/dist-v2; if [ -f \"$WORLD/manifest.json\" ]; then export AI_WORLD_INDEX_DIR=\"$WORLD\"; else echo \"[assistant-local] внешний индекс $WORLD не найден: блок «Ещё в мире» выключен (npm run ai:index:world, docs/features/ai-assistant.md → «Локальный стек для проверки»)\" >&2; fi; AI_INDEX_DIR=.codex-temp/ai-index/dist BACKEND_URL=https://metravel.by AI_LLM_URL=http://127.0.0.1:8080 AI_DEMAND_LOG=.codex-temp/assistant-local/demand.jsonl AI_ASK_DAILY_LIMIT=100000 AI_ASK_OFFTOPIC_STRIKES=100000 PORT=8787 npm run -s ai:assist:dev"
       ],
       "port": 8787,
       "autoPort": false

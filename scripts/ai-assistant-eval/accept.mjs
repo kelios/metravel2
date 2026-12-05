@@ -11,6 +11,13 @@
  *   npm run ai:assistant:accept -- --merge-judge <папка>       # вердикты судьи → прогоны → таблица
  *   npm run ai:assistant:accept -- --table <папка>             # пересчитать проверки и таблицу
  *   npm run ai:assistant:accept -- --freeze                    # переписать опись оценочных входов
+ *   npm run ai:assistant:accept -- --calibrate --base-url http://127.0.0.1:8090 --candidate-url http://127.0.0.1:8090 \
+ *     --base-ask-url http://127.0.0.1:8797 --candidate-ask-url http://127.0.0.1:8797    # база: модель против себя
+ *
+ * `--calibrate` (#3479) — калибровочный прогон «модель против себя»: на обеих сторонах один файл модели
+ * (адреса `llama-server` и служб могут совпадать). Так снимается база — шум замера на одной модели: какие
+ * строки таблицы не проходят порог сами по себе. Таблица помечена калибровкой, итогом приёмки не служит и
+ * кандидата не принимает; без флага одинаковые стороны по-прежнему отказ.
  *
  * Нужен тот же локальный стек, что у контура (`docs/features/ai-assistant.md` → «Контур оценки»):
  * прокси прод-API, ДВА `llama-server` — с базой и с кандидатом — и ДВЕ службы metravel-assist:
@@ -82,6 +89,7 @@ export function parseAcceptArgs(argv) {
     const [flag, inline] = argv[i].split('=', 2)
     if (flag === '--plan') args.plan = true
     else if (flag === '--freeze') args.freeze = true
+    else if (flag === '--calibrate') args.calibrate = true
     else if (flag === '--skip') args.skip = new Set((inline ?? argv[++i]).split(','))
     else if (keys[flag]) {
       const value = inline ?? argv[++i]
@@ -249,25 +257,43 @@ function writeTable(outDir, thresholds) {
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim()
 
-async function collect(args, thresholds) {
+const CALIBRATE_HINT = 'калибровка «модель против себя» — флаг --calibrate'
+
+/**
+ * Стороны приёмки названы верно (#3479). Обычная приёмка сравнивает две РАЗНЫЕ модели за разными адресами:
+ * одинаковые стороны — ошибка запуска, и таблица из неё ничего не значит. Калибровка (`--calibrate`) — наоборот:
+ * одна модель на обеих сторонах, адреса могут совпадать; разные модели под этим флагом — тоже ошибка запуска.
+ * `identity` — файлы и отпечатки моделей за адресами (`identifyModel`); до их чтения проверяются только адреса.
+ */
+export function checkSides(args, identity = null) {
   if (!args.baseUrl || !args.candidateUrl) throw new Error('нужны --base-url и --candidate-url: два llama-server с базой и кандидатом')
-  if (args.baseUrl === args.candidateUrl) throw new Error('база и кандидат — один адрес')
+  if (!args.calibrate && args.baseUrl === args.candidateUrl) throw new Error(`база и кандидат — один адрес (${CALIBRATE_HINT})`)
+  if (identity) {
+    const same = Boolean(identity.base.sha256) && identity.base.sha256 === identity.candidate.sha256
+    if (!args.calibrate && same) throw new Error(`база и кандидат — один и тот же файл модели (${CALIBRATE_HINT})`)
+    if (args.calibrate && !same) throw new Error('--calibrate — калибровка «модель против себя»: на обеих сторонах должен быть один файл модели')
+    if (!args.baseAskUrl || !args.candidateAskUrl) throw new Error('нужны --base-ask-url и --candidate-ask-url — две службы metravel-assist (база и кандидат)')
+    if (!args.calibrate && args.baseAskUrl === args.candidateAskUrl) throw new Error(`службы базы и кандидата — один адрес (${CALIBRATE_HINT})`)
+  }
+}
+
+async function collect(args, thresholds) {
+  checkSides(args)
   const outDir = path.resolve(ROOT, args.out ?? `.codex-temp/ai-assistant-eval/accept-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}`)
   if (!outDir.startsWith(path.join(ROOT, '.codex-temp') + path.sep)) throw new Error('--out — внутри .codex-temp')
   fs.mkdirSync(outDir, { recursive: true })
   const metaFile = path.join(outDir, 'meta.json')
   const inventory = buildInventory()
   const identity = { base: await identifyModel(args.baseUrl), candidate: await identifyModel(args.candidateUrl) }
-  if (identity.base.sha256 && identity.base.sha256 === identity.candidate.sha256) throw new Error('база и кандидат — один и тот же файл модели')
   // Каждая служба отдаёт событие `trace`, смотрит на модель своей стороны, индекс у обеих один.
-  if (!args.baseAskUrl || !args.candidateAskUrl) throw new Error('нужны --base-ask-url и --candidate-ask-url — две службы metravel-assist (база и кандидат)')
-  if (args.baseAskUrl === args.candidateAskUrl) throw new Error('службы базы и кандидата — один адрес')
+  checkSides(args, identity)
   const ask = { base: await inspectAskService(args.baseAskUrl, args.baseUrl, fetchJson), candidate: await inspectAskService(args.candidateAskUrl, args.candidateUrl, fetchJson) }
   if (ask.base.indexBuiltAt !== ask.candidate.indexBuiltAt || ask.base.indexCount !== ask.candidate.indexCount) throw new Error(`службы базы и кандидата на разных индексах: ${ask.base.indexBuiltAt} (${ask.base.indexCount}) и ${ask.candidate.indexBuiltAt} (${ask.candidate.indexCount})`)
   let meta
   if (fs.existsSync(metaFile)) {
     // Продолжение: те же модели и те же входы, иначе в одной таблице окажутся несравнимые прогоны.
     meta = readJson(metaFile)
+    if (Boolean(meta.calibration) !== Boolean(args.calibrate)) throw new Error(`папка приёмки начата ${meta.calibration ? 'калибровкой' : 'приёмкой кандидата'} — продолжите тем же режимом или начните новую папку`)
     for (const side of SIDES) if (meta[side].sha256 !== identity[side].sha256 || meta[side].file !== identity[side].file) throw new Error(`${side}: в папке приёмки другая модель (${meta[side].file}) — начните новую папку`)
     if (meta.inventoryHash !== sha256(JSON.stringify(inventory.files))) throw new Error('оценочные входы изменились с начала приёмки — начните новую папку')
     if (meta.ask && (meta.ask.base.indexBuiltAt !== ask.base.indexBuiltAt || meta.ask.base.indexCount !== ask.base.indexCount)) throw new Error('индекс служб изменился с начала приёмки — начните новую папку')
@@ -282,6 +308,7 @@ async function collect(args, thresholds) {
       thresholds: path.relative(ROOT, THRESHOLDS), inventoryHash: sha256(JSON.stringify(inventory.files)),
       blind: flip ? { A: 'candidate', B: 'base' } : { A: 'base', B: 'candidate' },
       ask,
+      ...(args.calibrate ? { calibration: true } : {}),
     }
     fs.writeFileSync(metaFile, `${JSON.stringify(meta, null, 2)}\n`)
   }
@@ -315,7 +342,8 @@ async function collect(args, thresholds) {
   const tasks = writeJudgePackages(outDir, thresholds, meta.blind)
   const acceptance = writeTable(outDir, thresholds)
   console.log(`\nЗадания судье (слепые метки):\n${tasks.map((task) => `  ${task}`).join('\n')}\nПосле судьи: npm run ai:assistant:accept -- --merge-judge ${path.relative(ROOT, outDir)}`)
-  return acceptance.verdict === 'go' ? 0 : 1
+  // Калибровка кандидата не принимает и не отклоняет: код выхода говорит только о том, что база снята.
+  return meta.calibration || acceptance.verdict === 'go' ? 0 : 1
 }
 
 export async function main(argv) {

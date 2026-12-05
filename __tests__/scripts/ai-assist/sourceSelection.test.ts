@@ -445,10 +445,14 @@ describe('цепочка порядка карточек (#3353): длина м�
     }
   })
 
-  it('все маршруты длиннее названного — остаются «ближайшим из того, что есть», без строки «почему подходит»', () => {
+  it('все маршруты длиннее названного — ярус сайта честно пуст (#3464); до правила они оставались «ближайшим»', () => {
     const { sources } = arrangeSources('Маршрут до 5 км', [mullerthal, gr21])
     expect(ids(sources)).toEqual(['t761', 't628'])
-    expect(sources.every((source) => !source.why && !source.group)).toBe(true)
+    expect(sources.every((source) => !source.why && source.group === 'nearby')).toBe(true)
+    expect(selectPromptSources(sources, 8, null, true)).toEqual([])
+    // Состояние до #3464 — переключателем службы.
+    const before = arrangeSources('Маршрут до 5 км', [mullerthal, gr21], { siteTier: 'off' }).sources
+    expect(before.every((source) => !source.why && !source.group)).toBe(true)
   })
 
   it('вопрос без условия длины порядок не меняет', () => {
@@ -473,9 +477,10 @@ describe('цепочка порядка карточек (#3353): длина м�
     it('lv121 «Szlak pieszy do 100 km w marcu» (страна не названа): велоквестов и веломаршрутов в подсказке нет', () => {
       const { sources, conditions } = arrangeSources('Szlak pieszy do 100 km w marcu', lv121)
       expect(conditions).toMatchObject({ route: 'foot', maxKm: 100, months: [3] })
-      expect(groupOf(sources, 'match')).toEqual(['t556', 'q48'])
-      expect(groupOf(sources, 'nearby').sort()).toEqual(['q125', 'q160', 'q162', 't483', 't541'])
-      expect(promptOf('Szlak pieszy do 100 km w marcu', lv121)).toEqual(['t556', 'q48'])
+      // #3464: городской квест без вида маршрута подсказку больше не добирает — названа граница длины.
+      expect(groupOf(sources, 'match')).toEqual(['t556'])
+      expect(groupOf(sources, 'nearby').sort()).toEqual(['q125', 'q160', 'q162', 'q48', 't483', 't541'])
+      expect(promptOf('Szlak pieszy do 100 km w marcu', lv121)).toEqual(['t556'])
     })
 
     it('lv106 «Szlak pieszy do 30 km w Polsce» (страна названа): то же правило, а не только отбор по стране', () => {
@@ -485,7 +490,7 @@ describe('цепочка порядка карточек (#3353): длина м�
     })
 
     it.each(['Пеший маршрут до 100 км в марте', 'Пешы маршрут да 100 км у сакавіку', 'Піший маршрут до 100 км у березні', 'A hiking trail under 100 km in March'])('«%s» — тот же отбор на языке вопроса', (question) => {
-      expect(promptOf(question, lv121)).toEqual(['t556', 'q48'])
+      expect(promptOf(question, lv121)).toEqual(['t556'])
     })
 
     it('симметрично: на вопрос о веломаршруте пеший поход в подсказку не идёт, велоквесты остаются', () => {
@@ -493,21 +498,30 @@ describe('цепочка порядка карточек (#3353): длина м�
       expect(promptOf('Trasa rowerowa do 60 km', lv121)).toEqual(expect.arrayContaining(['q160', 'q162', 'q125', 't541', 't483']))
     })
 
-    it('ответить больше нечем — материал другого вида остаётся как ближайшее, без строки «почему подходит»', () => {
+    it('вопрос с границей длины, а материал только другого вида — ярус сайта честно пуст (#3464)', () => {
       const { sources } = arrangeSources('Szlak pieszy do 100 km w marcu', [baranovichi, grodno, greenVelo])
       expect(ids(sources)).toEqual(['q160', 'q162', 't541'])
-      expect(sources.every((source) => !source.why && !source.group)).toBe(true)
+      expect(sources.every((source) => !source.why && source.group === 'nearby')).toBe(true)
+      expect(promptOf('Szlak pieszy do 100 km w marcu', [baranovichi])).toEqual([])
     })
 
-    it('граница: единственный материал — другого вида, подсказка не пустеет', () => {
-      expect(promptOf('Szlak pieszy do 100 km w marcu', [baranovichi])).toEqual(['q160'])
+    it('вопрос без границы длины: материал другого вида остаётся как ближайшее, без строки «почему подходит»', () => {
+      const { sources } = arrangeSources('Szlak pieszy w marcu', [baranovichi, grodno, greenVelo])
+      expect(ids(sources)).toEqual(['q160', 'q162', 't541'])
+      expect(sources.every((source) => !source.why && !source.group)).toBe(true)
+      expect(promptOf('Szlak pieszy w marcu', [baranovichi])).toEqual(['q160'])
     })
 
     it('подборка с одной категорией «Веломаршрут» опускается, но не убирается; однозначные велоквест и велопоход — убираются', () => {
       const krakowRoutes = travel({ id: 636, title: 'Что посмотреть вокруг Кракова: 18 маршрутов', country: 'Польша', facts: { categories: ['Веломаршрут', 'Самостоятельное путешествие', 'Тур выходного дня'] } })
       const { sources } = arrangeSources('Szlak pieszy do 100 km w marcu', [krakowRoutes, baranovichi, greenVelo, camino, paris])
-      expect(groupOf(sources, 'match')).toEqual(['t556', 'q48', 't636'])
-      expect(groupOf(sources, 'nearby').sort()).toEqual(['q160', 't541'])
+      // Граница длины названа (#3464): в подсказке только подтверждённый пеший маршрут; подборка и квест — «рядом».
+      expect(groupOf(sources, 'match')).toEqual(['t556'])
+      expect(groupOf(sources, 'nearby').sort()).toEqual(['q160', 'q48', 't541', 't636'])
+      // Без границы длины правило прежнее: подборка опущена, но не убрана.
+      const soft = arrangeSources('Szlak pieszy w marcu', [krakowRoutes, baranovichi, greenVelo, camino, paris]).sources
+      expect(groupOf(soft, 'match')).toEqual(['t556', 'q48', 't636'])
+      expect(groupOf(soft, 'nearby').sort()).toEqual(['q160', 't541'])
     })
 
     it('вопрос без вида маршрута велоквесты не убирает', () => {
@@ -541,26 +555,146 @@ describe('цепочка порядка карточек (#3353): длина м�
         expect(groupOf(sources, 'nearby')).toEqual(['q125', 't541', 'q48'])
       })
 
-      it('lv122 «…szlak pieszy powyżej 300 km»: поход короче границы совпадением не считается — веломаршруты остаются', () => {
+      it('lv122 «…szlak pieszy powyżej 300 km»: подтверждённого маршрута нет — ярус сайта честно пуст (#3464)', () => {
         const question = 'Jaki długi szlak pieszy powyżej 300 km polecacie?'
         const { sources, conditions } = arrangeSources(question, [ruins, greenVelo, baranovichi, vistula, montBlanc])
         expect(conditions).toMatchObject({ route: 'foot', minKm: 300 })
-        expect(groupOf(sources, 'match')).toEqual(['t591', 't541', 'q160', 't483'])
-        // Числовое нарушение убирает по-прежнему: поход на 170 км — в «рядом».
-        expect(groupOf(sources, 'nearby')).toEqual(['t470'])
+        // Автопоездка, велопоход и велоквест ответом не служат, поход на 170 км короче границы.
+        expect(groupOf(sources, 'match')).toEqual([])
+        expect(groupOf(sources, 'nearby').sort()).toEqual(['q160', 't470', 't483', 't541', 't591'])
+        // До #3464 (третий круг) подсказку добирала автопоездка `t591` — её модель и выдавала за длинный маршрут.
+        expect(groupOf(arrangeSources(question, [ruins, greenVelo, baranovichi, vistula, montBlanc], { siteTier: 'off' }).sources, 'match')).toEqual(['t591', 't541', 'q160', 't483'])
       })
 
-      it('у названного места нет карточек — все они «ближайшее», совпадение по виду ищется среди всех', () => {
+      it('вопрос назвал вид маршрута, а у названного места нет карточек — подсказка пуста (#3464)', () => {
         const { sources, noPlace } = arrangeSources('Szlak pieszy w Szkocji', [szczuczyn, krakow, rabka], { mentions: () => false })
         expect(noPlace).toBe(true)
-        expect(groupOf(sources, 'match')).toEqual(['q71', 't603'])
-        expect(groupOf(sources, 'nearby')).toEqual(['q125'])
+        // Ни городской квест, ни велоквест, ни поход в Польше «пешим маршрутом в Шотландии» не станут.
+        expect(groupOf(sources, 'match')).toEqual([])
+        expect(groupOf(sources, 'nearby')).toEqual(['q71', 'q125', 't603'])
+        // Вариант `nearest`: «ближайшим» остаётся материал названного вида.
+        const nearest = arrangeSources('Szlak pieszy w Szkocji', [szczuczyn, krakow, rabka], { mentions: () => false, siteTier: 'nearest' })
+        expect(groupOf(nearest.sources, 'match')).toEqual(['t603'])
+        expect(groupOf(nearest.sources, 'nearby')).toEqual(['q71', 'q125'])
       })
 
-      it('граница: карточка без вида маршрута и велоквест — подсказка не сжимается до одной карточки', () => {
-        expect(promptOf('Szlak pieszy do 100 km w marcu', [paris, baranovichi])).toEqual(['q48', 'q160'])
-        expect(promptOf('Trasa rowerowa do 60 km', [paris, camino]).sort()).toEqual(['q48', 't556'])
+      it('граница длины без подтверждённой карточки: ни карточка без вида маршрута, ни другой вид подсказку не добирают', () => {
+        expect(promptOf('Szlak pieszy do 100 km w marcu', [paris, baranovichi])).toEqual([])
+        expect(promptOf('Trasa rowerowa do 60 km', [paris, camino])).toEqual([])
+        // Без границы длины обе остаются «ближайшим из того, что есть», как раньше.
+        expect(promptOf('Szlak pieszy w marcu', [paris, baranovichi])).toEqual(['q48', 'q160'])
       })
     })
+  })
+})
+
+// #3464: правило «ни одна карточка не подходит под условия — ярус сайта честно пуст» и его варианты.
+// Карточки и вопросы — из базы оценки 05.12.2026 (`.codex-temp/sprint29/train-place/eval-before-x3`).
+describe('ярус сайта честно пуст (#3464): карточка подтверждает фактом, что она — маршрут из вопроса', () => {
+  const HIKE = ['Поход']
+  const camino = travel({ id: 556, title: 'Польское Камино: Малопольская дорога Якова', country: 'Польша', facts: { number_days: 6, categories: HIKE } })
+  const rabka = travel({ id: 603, title: 'Зимний поход из Рабки-Здруй к Schronisko PTTK na Maciejowej', country: 'Польша', facts: { number_days: 1, categories: HIKE, distance_km: 5 } })
+  const montBlanc = travel({ id: 470, title: 'Tour du Mont Blanc - Вокруг Монблана 170км за 10 дней', country: 'Франция', facts: { number_days: 10, categories: HIKE, distance_km: 170 } })
+  const mountains = travel({ id: 637, title: 'Горы Польши: 19 пеших маршрутов', country: 'Польша, Словакия', facts: { categories: HIKE } })
+  const warsaw = travel({ id: 177, title: 'Польша. Варшава - Закопане - Морское Око - Краков.', country: 'Польша', facts: { number_days: 4, months: [3] } })
+  const ruins = travel({ id: 591, title: 'Две руины по дороге к Балтике: Kamionna и Otyń', country: 'Польша', facts: { number_days: 1, categories: ['Автопутешествие'], transports: ['Машина'] } })
+  const paris = quest({ id: 48, title: 'Quest po Paryżu: od kilometra zerowego', city: 'Paryż', country: 'Франция', facts: { points: 12, duration_min: 180 } })
+  const wroclaw = quest({ id: 250, title: 'Wrocław: dzwon grzesznika i cienie Starego Miasta', city: 'Wrocław', country: 'Польша', facts: { points: 9, duration_min: 100 } })
+  const lakes = quest({ id: 158, title: 'Квест озёрами Хотомли: Святое озеро и колокола под водой', city: 'оз. Хотомля', country: 'Беларусь', facts: { points: 9, duration_min: 150, route: 'foot' } })
+  const bikeQuest = quest({ id: 160, title: 'Quest rowerowy z Baranowicz: majątki Kotłubajów i Bohwiczów', city: 'Baranowicze', country: 'Беларусь', facts: { points: 11, duration_min: 300, route: 'bike' } })
+  const promptOf = (question: string, cards: readonly AiSource[], options: Parameters<typeof arrangeSources>[2] = {}) => ids(selectPromptSources(arrangeSources(question, cards, options).sources, 8, null, true))
+
+  it.each([
+    ['lv122', 'Jaki długi szlak pieszy powyżej 300 km polecacie?', [ruins, bikeQuest, montBlanc, paris]],
+    ['lv127', 'Trasa rowerowa do 40 km w okolicach Wrocławia', [wroclaw]],
+    ['lv118', 'Параіце доўгі паход, больш за 200 км', [paris, wroclaw, ruins]],
+    ['lv108', 'Піший маршрут до ста кілометрів', [paris, wroclaw]],
+  ])('%s «%s»: подтверждённого маршрута нет — подсказка пуста, всё найденное — «рядом»', (_id, question, cards) => {
+    const { sources } = arrangeSources(question, cards)
+    expect(groupOf(sources, 'match')).toEqual([])
+    expect(groupOf(sources, 'nearby').sort()).toEqual(ids(cards).sort())
+    expect(promptOf(question, cards)).toEqual([])
+    // До правила подсказка добиралась: хотя бы одна из этих карточек шла модели.
+    expect(promptOf(question, cards, { siteTier: 'off' }).length).toBeGreaterThan(0)
+  })
+
+  it('граница длины: остаются карточки с подтверждённым видом либо длиной; квест без вида, автопоездка и статья о городах — «рядом»', () => {
+    // lv109 «Пешы маршрут да дваццаці кіламетраў у Польшчы»: до правила четырёхдневная поездка Варшава — Краков шла в ответ «20-километровым маршрутом».
+    expect(promptOf('Пешы маршрут да дваццаці кіламетраў у Польшчы', [warsaw, camino, mountains])).toEqual(['t556', 't637'])
+    // lv121: пеший маршрут без факта длины остаётся (вид подтверждён), городской квест — нет.
+    expect(promptOf('Szlak pieszy do 100 km w marcu', [paris, camino])).toEqual(['t556'])
+    // lv124: подборка пеших маршрутов остаётся ближайшим, квест Парижа — нет.
+    expect(promptOf('Recommend a long-distance hike of at least 400 km', [mountains, paris])).toEqual(['t637'])
+    // Пеший квест (тег каталога) — тоже маршрут названного вида.
+    expect(promptOf('Піший маршрут до ста кілометрів', [lakes, paris, wroclaw])).toEqual(['q158'])
+    // Длина в границах подтверждает и без слова о виде в вопросе.
+    expect(promptOf('Маршрут до 20 км', [rabka, ruins, paris])).toEqual(['t603'])
+  })
+
+  it('вопрос без границы длины и с карточками места правило не трогает: «пешком по городу» городские материалы не теряет', () => {
+    // Вид маршрута у городских материалов каталог не называет: требовать его подтверждения на любой вопрос с
+    // видом (отвергнутый вариант) оставило бы «Что посмотреть в Кракове пешком?» без единой карточки.
+    const krakow = travel({ id: 568, title: 'Краков: путеводитель по местам', country: 'Польша', snippet: 'Что посмотреть в Кракове за день', facts: { months: [6] } })
+    const questKrakow = quest({ id: 2, title: 'Квест по Кракову: Вавельский дракон', city: 'Краков', country: 'Польша', facts: { points: 10, duration_min: 120 } })
+    const { sources, conditions } = arrangeSources('Что посмотреть в Кракове пешком за день?', [krakow, questKrakow])
+    expect(conditions.route).toBe('foot')
+    expect(ids(withoutNearby(sources)).sort()).toEqual(['q2', 't568'])
+  })
+
+  it('варианты правила на lv132 «Szlak pieszy w Szkocji» без карточек места', () => {
+    const cards = [paris, bikeQuest, rabka, lakes]
+    const none = { mentions: () => false }
+    // off и length: место без карточек — все найденные «ближайшее» (другой вид убран только потому, что есть совпавший).
+    expect(promptOf('Szlak pieszy w Szkocji', cards, { ...none, siteTier: 'off' })).toEqual(['q48', 't603', 'q158'])
+    expect(promptOf('Szlak pieszy w Szkocji', cards, { ...none, siteTier: 'length' })).toEqual(['q48', 't603', 'q158'])
+    // nearest: только материал названного вида.
+    expect(promptOf('Szlak pieszy w Szkocji', cards, { ...none, siteTier: 'nearest' })).toEqual(['t603', 'q158'])
+    // route (по умолчанию) и place: у места нет карточек — подсказка пуста, признак «материала о месте нет» остаётся.
+    expect(promptOf('Szlak pieszy w Szkocji', cards, none)).toEqual([])
+    expect(promptOf('Szlak pieszy w Szkocji', cards, { ...none, siteTier: 'route' })).toEqual([])
+    expect(promptOf('Szlak pieszy w Szkocji', cards, { ...none, siteTier: 'place' })).toEqual([])
+    expect(arrangeSources('Szlak pieszy w Szkocji', cards, none).noPlace).toBe(true)
+  })
+
+  it('место без карточек и вопрос без вида маршрута: «ближайшее из того, что есть» остаётся, как до правила', () => {
+    const { sources, noPlace } = arrangeSources('Что посмотреть в Гданьске?', [warsaw, paris], { mentions: () => false })
+    expect(noPlace).toBe(true)
+    expect(ids(withoutNearby(sources))).toEqual(['t177', 'q48'])
+    // Только вариант `place` опустошает подсказку и здесь: место по тексту узнаётся не всегда («в Питер» при
+    // квестах Санкт-Петербурга), и честный ответ «нет, ближайшее — …» он заменил бы запасной фразой.
+    expect(promptOf('Что посмотреть в Гданьске?', [warsaw, paris], { mentions: () => false, siteTier: 'place' })).toEqual([])
+  })
+})
+
+// #3464 п.1: место вопроса читает общий разбор — месяц и часть света строкой «материала о месте нет» не
+// становятся, а место после «на» становится.
+describe('место вопроса для отбора карточек — общий разбор (#3464)', () => {
+  const HIKE = ['Поход']
+  const rabka = travel({ id: 603, title: 'Зимний поход из Рабки-Здруй к Schronisko PTTK na Maciejowej', country: 'Польша', facts: { number_days: 1, categories: HIKE, distance_km: 5 } })
+  const camino = travel({ id: 556, title: 'Польское Камино: Малопольская дорога Якова', country: 'Польша', facts: { number_days: 6, categories: HIKE } })
+  const none = { mentions: () => false }
+
+  it.each(['A hiking trail under 100 km in March', 'Which hiking trail can I walk in 4 days in June?', 'Пеший маршрут в Европе до 100 км', 'Szlak pieszy w Azji', 'Best hiking trails in the World'])(
+    'месяц, часть света и «весь мир» — не место без карточек: «%s»',
+    (question) => {
+      expect(arrangeSources(question, [rabka, camino], none).noPlace).toBe(false)
+    },
+  )
+
+  it.each(['Пеший маршрут в Шотландии', 'Szlak pieszy w Szkocji', 'Пеший маршрут на Кубани', 'Szlak pieszy na Mazurach', 'Пеший маршрут в Миргороде', 'Пеший маршрут в Нижней Саксонии'])(
+    'место, о котором в карточках ничего нет, — признак «материала о месте нет»: «%s»',
+    (question) => {
+      expect(arrangeSources(question, [rabka, camino], none).noPlace).toBe(true)
+    },
+  )
+
+  it('упоминание по умолчанию — общий разбор формы: «szkołę» в карточке местом «Szkocji» её не делает', () => {
+    const szczuczyn = quest({ id: 71, title: 'Quest po Szczuczynie: mały Wersal i miasto lotników', city: 'Szczuczyn', country: 'Беларусь', facts: { points: 8 } })
+    const withSchool: AiSource = { ...szczuczyn, snippet: 'Городской квест по городу Szczuczyn (Беларусь). Szkołę pijarów zamknięto po powstaniu' }
+    const scotland = travel({ id: 900, title: 'West Highland Way: pieszo przez Szkocję', country: 'Великобритания', facts: { categories: HIKE } })
+    expect(arrangeSources('Szlak pieszy w Szkocji', [withSchool, rabka]).noPlace).toBe(true)
+    const found = arrangeSources('Szlak pieszy w Szkocji', [withSchool, rabka, scotland])
+    expect(found.noPlace).toBe(false)
+    expect(ids(withoutNearby(found.sources))).toContain('t900')
   })
 })

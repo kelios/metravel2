@@ -48,6 +48,12 @@ export type AssistantTurn = {
   /** Какой по счёту за день вопрос не по теме (только у `off_topic`). */
   offTopicStrikes: number | null
   /**
+   * Порог блокировки, который назвала служба (`strikes_to_block`, #3479). Он настраивается
+   * (`AI_ASK_OFFTOPIC_STRIKES`): на отладочном стеке третий вопрос не по теме ввод не закрывает, и карточка
+   * хода не должна писать «закрыт до завтра». Нет поля — служба порог не назвала, действует продуктовый.
+   */
+  offTopicStrikesToBlock?: number | null
+  /**
    * Страж содержания (#3291): ответ модели пустой (повтор вопроса, фраза без ссылки и признания) —
    * `answer` пуст, карточка хода показывает запасную фразу и источники. В историю такой ход не идёт.
    */
@@ -284,6 +290,7 @@ export function useAssistantChat(options: UseAssistantChatOptions) {
               sources: [],
               removedLinks: 0,
               offTopicStrikes: done.reason === 'offtopic_warning' ? done.strikes : null,
+              offTopicStrikesToBlock: done.reason === 'offtopic_warning' ? done.strikesToBlock : null,
             })
             return
           case 'no_sources':
@@ -322,7 +329,9 @@ export function useAssistantChat(options: UseAssistantChatOptions) {
                 answer: '',
                 sources: [],
                 removedLinks: 0,
-                offTopicStrikes: error.strikes ?? AI_OFFTOPIC_STRIKES_TO_BLOCK,
+                // Блок — это «порог достигнут»: без числа от службы карточка показывает её порог, затем продуктовый.
+                offTopicStrikes: error.strikes ?? error.strikesToBlock ?? AI_OFFTOPIC_STRIKES_TO_BLOCK,
+                offTopicStrikesToBlock: error.strikesToBlock,
               })
               updateOffTopicBlocked(true)
               scheduleBlockReset(error.retryAfterSec)

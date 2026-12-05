@@ -30,14 +30,19 @@
  * То же для названного региона без своих карточек («в Татрах»): по условиям переставляются только
  * карточки, которые его упоминают, остальные стоят на своих местах.
  *
+ * Ярус сайта честно пуст (#3464, `SiteTierRule`): условие, которое вопрос назвал сам, карточка подсказки
+ * подтверждает фактом; не подтвердила ни одна — в подсказку не идёт ничего. Найденное уходит в «рядом», служба
+ * отвечает «на сайте такого нет» без модели (`ask.ts`, пустая подсказка), маршруты мира показываются своим
+ * блоком.
+ *
  * Модуль общий для экрана и службы, без `@/`-импортов.
  */
 
 import { AI_MAX_RECOMMENDATIONS } from '../../api/aiAssist/policy.ts'
 import { matchPlaceSources, mentionsAnyPlace, namesOnlyOrigin } from '../../api/aiAssist/promptPlace.ts'
-import { judgeCard, parseConditions, type QuestionConditions } from '../../api/aiAssist/questionConditions.ts'
+import { type CardVerdict, judgeCard, parseConditions, type QuestionConditions } from '../../api/aiAssist/questionConditions.ts'
+import { askedDestinationWords } from '../../api/aiAssist/questionPlace.ts'
 import { detectSuperlative, rankBySuperlative, superlativeReason } from '../../api/aiAssist/sourceFacts.ts'
-import { namedDestinations } from '../../api/aiAssist/topicGate.ts'
 import type { AiSource } from '../../api/aiAssist/types.ts'
 
 export type ArrangeOptions = {
@@ -62,7 +67,32 @@ export type ArrangeOptions = {
    * окружения для живого сравнения). По умолчанию сокращение включено.
    */
   focus?: boolean
+  /** Правило пустого яруса сайта (#3464, `SiteTierRule`); по умолчанию — `SITE_TIER_DEFAULT`. */
+  siteTier?: SiteTierRule
 }
+
+/**
+ * Когда ярус сайта честно пуст (#3464): условие, которое вопрос назвал сам, карточка подсказки подтверждает
+ * фактом каталога, а не подтвердила ни одна — в подсказку не идёт ничего. «Подтвердила» — вид маршрута
+ * карточки совпал с названным (`route: 'match'` вердикта `judgeCard`) либо её длина известна и лежит в
+ * названных границах (`length: 'match'`); нарушившая условие карточка не подходит никогда.
+ *   - `route` (по умолчанию):
+ *       1. вопрос назвал границу длины («до 100 км», «powyżej 300 km») — он о маршруте, и городской квест,
+ *          автопоездка или статья о городе ответом не служат, даже «ближайшим»: в подсказке только
+ *          подтверждённые карточки;
+ *       2. вопрос назвал вид маршрута, а у названного места нет ни одной карточки («Szlak pieszy w Szkocji») —
+ *          подсказка пуста: «ближайший» поход другой страны модель выдавала за маршрут в названном месте;
+ *   - `length` — только первое; `nearest` — первое, а во втором случае «ближайшим» остаётся материал
+ *     названного вида; `place` — первое, и у места без карточек подсказка пуста на любой вопрос;
+ *   - `off` — состояние до #3464: подсказка добирается до порога.
+ * Место без карточек на вопрос без вида маршрута («Что посмотреть в Гданьске?») по-прежнему получает
+ * «ближайшее из того, что есть» со строкой «материала о месте нет». Замер вариантов и причины выбора —
+ * `docs/features/ai-assistant.md`, «Ярус сайта честно пуст». Служба переключает правило переменной окружения
+ * `AI_ASSIST_SITE_TIER` — для живого сравнения.
+ */
+export type SiteTierRule = 'off' | 'length' | 'nearest' | 'route' | 'place'
+export const SITE_TIER_RULES: readonly SiteTierRule[] = ['off', 'length', 'nearest', 'route', 'place']
+export const SITE_TIER_DEFAULT: SiteTierRule = 'route'
 
 export type Arrangement = {
   /** Карточки по порядку: подходящие, затем «рядом». */
@@ -113,7 +143,7 @@ export const arrangeSources = (query: string | null | undefined, sources: readon
     (found && !namesOnlyOrigin(text, sources)) || !options.pool ? null : matchPlaceSources(text, options.pool(), ['cities'], { strict: true })?.slice(0, AI_MAX_RECOMMENDATIONS)
   const ofPlace = rescued?.length ? withCatalogPlace(text, rescued, sources, options.mentions) : found
   // Место названо, но отбор его не узнал (регион, место без своих карточек): кто его хотя бы упоминает.
-  const destinations = ofPlace ? [] : namedDestinations(text)
+  const destinations = ofPlace ? [] : askedDestinationWords(text)
   const mentions = options.mentions ?? mentionsInCard
   const about = destinations.length ? new Set(sources.filter((source) => mentions(source, destinations))) : null
   const noPlace = about !== null && about.size === 0
@@ -131,7 +161,9 @@ export const arrangeSources = (query: string | null | undefined, sources: readon
     const verdict = judgeCard(conditions, source)
     // Карточка вне названного места совпадением по виду маршрута не считается (другой вид за ней остаётся);
     // у места совсем нет карточек — все они «ближайшее», и совпадение по виду ищется среди всех.
-    return movable(source) ? verdict : { reasons: [], score: 0, dropped: verdict.dropped, unfit: verdict.unfit, route: noPlace || verdict.route === 'other' ? verdict.route : undefined }
+    return movable(source)
+      ? verdict
+      : { reasons: [], score: 0, dropped: verdict.dropped, unfit: verdict.unfit, route: noPlace || verdict.route === 'other' ? verdict.route : undefined, length: noPlace ? verdict.length : undefined }
   }
   const verdicts = candidates.map((source, index) => ({ source, index, ...judge(source) }))
   // Вид маршрута (#3416 п.3, третий круг): однозначно другой вид убирается, только когда в подсказке остаётся
@@ -139,15 +171,30 @@ export const arrangeSources = (query: string | null | undefined, sources: readon
   // «Не нарушает» для этого мало: на «Szlak pieszy w Szkocji» велоквест уходил, оставалась одна карточка без
   // вида маршрута, и модель отвечала отказом (lv132); на «…powyżej 300 km» из семи осталась автопоездка (lv122).
   // Без совпадения другой вид только опущен баллом — состав подсказки не сокращается.
+  type Judged = Pick<CardVerdict, 'route' | 'length' | 'dropped' | 'unfit'>
   const ofKind = verdicts.some((entry) => entry.route === 'match' && !entry.dropped)
-  const judged = ofKind ? verdicts : verdicts.map((entry) => (entry.route === 'other' ? { ...entry, dropped: false } : entry))
+  // Ярус сайта честно пуст (#3464): условие, которое вопрос назвал сам, карточка подсказки обязана подтвердить
+  // фактом; не подтвердила — уходит в «рядом», а когда не подтвердила ни одна, подсказка пуста и модель не
+  // вызывается (`SiteTierRule`). До правки подсказка добиралась до порога: «szlak pieszy powyżej 300 km»
+  // получал автопоездку (lv122), «a long-distance hike of at least 400 km» — веломаршрут (lv124), «szlak
+  // pieszy do 100 km» — городской квест (lv121), а «Szlak pieszy w Szkocji» — квесты других мест (lv132).
+  const tier = options.siteTier ?? SITE_TIER_DEFAULT
+  const lengthNamed = conditions.maxKm !== undefined || conditions.minKm !== undefined
+  const kindNamed = conditions.route !== undefined
+  const needsLength = tier !== 'off' && lengthNamed
+  const needsKind = kindNamed && noPlace && tier === 'nearest'
+  const emptyPlace = noPlace && (tier === 'place' || (tier === 'route' && kindNamed))
+  const unconfirmed = (entry: Judged): boolean =>
+    emptyPlace || (needsKind && entry.route !== 'match') || (needsLength && entry.length !== 'match' && !(kindNamed && entry.route === 'match'))
+  const selective = emptyPlace || needsLength || needsKind
+  const judged = ofKind || selective ? verdicts : verdicts.map((entry) => (entry.route === 'other' ? { ...entry, dropped: false } : entry))
   // Убирать можно, когда остаётся чем ответить — карточка, которая условий не нарушает. «Квесты в Гродно
   // до часа» при квестах от 90 минут: без них остались бы одни статьи (не тот вид материала), поэтому
   // квесты остаются как «ближайшее из того, что есть» — без строки «почему подходит».
   // Карточка другой аудитории (`unfit`: детский квест на вопрос без детей) уходит всегда — пусть в
   // подсказке не останется ничего: модель честно скажет «подходящего нет», соседние карточки — «рядом».
   const canDrop = judged.some((entry) => !entry.dropped && entry.score >= 0)
-  const gone = (entry: { dropped: boolean; unfit: boolean }): boolean => entry.unfit || (canDrop && entry.dropped)
+  const gone = (entry: Judged): boolean => entry.unfit || (canDrop && entry.dropped) || unconfirmed(entry) || (selective && entry.dropped)
   const withWhy = (source: AiSource, reasons: readonly string[]): AiSource => (reasons.length ? { ...source, why: reasons.join(', ') } : source)
   const staying = judged.filter((entry) => !gone(entry))
   const ranked = staying.filter((entry) => movable(entry.source)).sort((a, b) => b.score - a.score || a.index - b.index)

@@ -214,7 +214,9 @@ describe('aiAssist провайдер ask (#2884)', () => {
 
   it('коды отказа сервера → виды ошибок экрана с Retry-After и strikes', () => {
     expect(askErrorFromResponse(429, { error: 'limit', retry_after_sec: 3600 }, '7200')).toMatchObject({ kind: 'limit', status: 429, retryAfterSec: 3600 })
-    expect(askErrorFromResponse(429, { error: 'offtopic_blocked', strikes: 3 }, '120')).toMatchObject({ kind: 'offtopic_blocked', retryAfterSec: 120, strikes: 3 })
+    expect(askErrorFromResponse(429, { error: 'offtopic_blocked', strikes: 3 }, '120')).toMatchObject({ kind: 'offtopic_blocked', retryAfterSec: 120, strikes: 3, strikesToBlock: null })
+    // #3479: порог блокировки служба называет и в отказе — он настраивается (`AI_ASK_OFFTOPIC_STRIKES`).
+    expect(askErrorFromResponse(429, { error: 'offtopic_blocked', strikes: 5, strikes_to_block: 5 }, '120')).toMatchObject({ kind: 'offtopic_blocked', strikes: 5, strikesToBlock: 5 })
     expect(askErrorFromResponse(429, { error: 'busy' }, null)).toMatchObject({ kind: 'busy', retryAfterSec: 30 })
     expect(askErrorFromResponse(503, { error: 'generator_unavailable' }, '30')).toMatchObject({ kind: 'unavailable', status: 503, retryAfterSec: 30 })
     expect(askErrorFromResponse(503, { error: 'busy' }, '15')).toMatchObject({ kind: 'busy', retryAfterSec: 15 })

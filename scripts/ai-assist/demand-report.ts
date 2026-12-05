@@ -14,7 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { namedDestinations } from '../../api/aiAssist/topicGate.ts'
+import { askedDestinationWords } from '../../api/aiAssist/questionPlace.ts'
 import { DEFAULT_DEMAND_LOG_PATH, type DemandEntry, type DemandRecord, type FeedbackReason, type FeedbackVote, type TurnEntry, type TurnStatus, type VoteEntry } from './demandLog.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -104,7 +104,8 @@ export function buildDemandReport(records: readonly DemandRecord[], options: { n
   const places = new Map<string, { place: string; count: number; questions: string[] }>()
   const topics: string[] = []
   for (const question of withoutMaterial) {
-    const named = [...new Set(namedDestinations(question))]
+    // Место вопроса — общим разбором (#3464): месяц и часть света в список мест без материала не попадают.
+    const named = [...new Set(askedDestinationWords(question))]
     if (!named.length) {
       if (!topics.includes(question)) topics.push(question)
       continue

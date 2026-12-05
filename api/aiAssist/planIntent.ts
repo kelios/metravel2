@@ -23,7 +23,7 @@
 
 import { namesOriginOnly } from './promptPlace.ts'
 import { parseConditions } from './questionConditions.ts'
-import { namedDestinations } from './topicGate.ts'
+import { askedDestinations } from './questionPlace.ts'
 import { detectOwnPlacesQuestion } from './visitorContext.ts'
 
 /** Больше дней в одном плане не бывает: материалов одного места на большее не хватает. */
@@ -128,5 +128,6 @@ export const detectPlanIntent = (question: string | null | undefined): boolean =
   if (days === undefined || days < 2 || SPAN_WORD_RE.test(text)) return false
   if (WHAT_TO_SEE_RE.test(text)) return true
   // Короткая фраза без вопроса: «На 3 дня в Вильнюс», «Краков на два дня».
-  return !text.includes('?') && text.trim().split(/\s+/).length <= BARE_PHRASE_MAX_WORDS && namedDestinations(text).length > 0
+  // Место — общим разбором (#3464): «3 days in March» местом не становится.
+  return !text.includes('?') && text.trim().split(/\s+/).length <= BARE_PHRASE_MAX_WORDS && askedDestinations(text).length > 0
 }
