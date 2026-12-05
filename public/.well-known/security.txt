@@ -1,0 +1,6 @@
+# MeTravel security contact (RFC 9116). Renew Expires before the test in
+# __tests__/scripts/security-txt.test.ts turns red, 60 days ahead of it.
+Contact: https://metravel.by/contact
+Expires: 2027-11-30T00:00:00.000Z
+Preferred-Languages: ru, en, be, uk, pl
+Canonical: https://metravel.by/.well-known/security.txt

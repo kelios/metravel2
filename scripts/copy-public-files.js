@@ -28,6 +28,7 @@ const filesToCopy = [
   // Expo's public/ copy skips dot-directories, so this is the only path that
   // puts assetlinks.json in the bundle. Without it Android App Links stay unverified.
   '.well-known/assetlinks.json',
+  '.well-known/security.txt',
   'icon.svg',
   'travel-hero-preload-v2.js',
   'static/quests/quest-default-cover.svg',

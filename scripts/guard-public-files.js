@@ -8,6 +8,7 @@ const path = require('path')
 // When adding/removing public assets, update this registry in the same change.
 const PUBLIC_FILES = Object.freeze({
   '.well-known/assetlinks.json': 'Android App Links verification',
+  '.well-known/security.txt': 'RFC 9116 security contact; Expires is held 60+ days ahead by __tests__/scripts/security-txt.test.ts (#3661)',
   'apple-touch-icon.png': 'Browser touch icon',
   'assets/data/advent/2026.be.json': 'Advent 2026 door content, Belarusian overlay; web loads it at runtime instead of a JS chunk (#3487)',
   'assets/data/advent/2026.en.json': 'Advent 2026 door content, English overlay (#3487)',
