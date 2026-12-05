@@ -56,6 +56,8 @@ describe('quest web builder CLI', () => {
     ['truncated', (text: string) => text.slice(0, -1)],
     ['trailing data', (text: string) => `${text}{}`],
     ['malformed locale bundle', (text: string) => text.replace('"be":{', '"be":{,')],
+    // Bundles are parsed lazily; one no page reads must still be valid JSON, as for JSON.parse.
+    ['malformed bundle no page reads', (text: string) => text.replace('"be":{', '"be":{"0/unread":{"title":tru},')],
     ['missing RU bundles', (text: string) => text.replace('"ru":{', '"xx":{')],
     ['malformed value of a repeated key', (text: string) => `{"zz":tru,"zz":1,${text.slice(1)}`],
   ])('fails closed without echoing a %s snapshot', async (_label, corrupt) => {

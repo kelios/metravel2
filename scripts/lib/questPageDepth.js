@@ -138,12 +138,69 @@ function templateSkeleton(text) {
     .map((token) => token.toLowerCase())
 }
 
-function textShingles(tokens, size = QUEST_PAGE_SHINGLE_SIZE) {
-  const shingles = new Set()
-  for (let index = 0; index + size <= tokens.length; index += 1) {
-    shingles.add(tokens.slice(index, index + size).join(' '))
+const rotl32 = (value, bits) => (value << bits) | (value >>> (32 - bits))
+
+function fmix32(value) {
+  let hash = value
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b)
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35)
+  return (hash ^ (hash >>> 16)) >>> 0
+}
+
+function tokenHash(token, seed) {
+  let hash = seed
+  for (let index = 0; index < token.length; index += 1) hash = Math.imul(hash ^ token.charCodeAt(index), 0x01000193)
+  return fmix32(hash ^ token.length)
+}
+
+function mixWindow(hashes, start, size, seed) {
+  let hash = seed
+  for (let index = start; index < start + size; index += 1) {
+    const block = Math.imul(rotl32(Math.imul(hashes[index], 0xcc9e2d51), 15), 0x1b873593)
+    hash = (Math.imul(rotl32(hash ^ block, 13), 5) + 0xe6546b64) | 0
   }
-  return shingles
+  return fmix32(hash ^ size)
+}
+
+/**
+ * Формулировки страницы (окна по `size` токенов) — отсортированный набор без
+ * повторов 53-битных хешей кортежей токенов в Float64Array. Не строки в Set:
+ * 5-граммы когорты строками в куче исчерпали фиксированную кучу сборщика
+ * quest-web на проде (OOM в `Map.grow`, 05.12.2026); типизированный массив живёт
+ * вне кучи V8. Токены не содержат пробелов, поэтому кортеж однозначен, как
+ * прежняя строка через пробел; коллизия на 2^53 при сотнях тысяч окон — ~1e-5.
+ */
+function textShingles(tokens, size = QUEST_PAGE_SHINGLE_SIZE) {
+  const windows = Math.max(0, tokens.length - size + 1)
+  const first = new Uint32Array(tokens.length)
+  const second = new Uint32Array(tokens.length)
+  tokens.forEach((token, index) => {
+    first[index] = tokenHash(token, 0x811c9dc5)
+    second[index] = tokenHash(token, 0x9747b28c)
+  })
+  const shingles = new Float64Array(windows)
+  for (let index = 0; index < windows; index += 1) {
+    shingles[index] = mixWindow(first, index, size, 0x2d358dcc) * 0x200000
+      + (mixWindow(second, index, size, 0x3c6ef372) >>> 11)
+  }
+  shingles.sort()
+  let unique = 0
+  for (let index = 0; index < windows; index += 1) {
+    if (index === 0 || shingles[index] !== shingles[index - 1]) shingles[unique++] = shingles[index]
+  }
+  return shingles.subarray(0, unique)
+}
+
+/** Первая позиция `value` в отсортированном массиве или позиция вставки. */
+function lowerBound(sorted, value) {
+  let low = 0
+  let high = sorted.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if (sorted[middle] < value) low = middle + 1
+    else high = middle
+  }
+  return low
 }
 
 /**
@@ -160,13 +217,16 @@ function formatPercent(ratio) {
  * уровня. `null`, когда сравнивать не с чем: уровень из одной страницы не может
  * быть шаблоном самого себя.
  */
-function distinctShingleRatio(page, kindPageCount, shingleUses) {
-  if (kindPageCount < 2 || page.shingles.size === 0) return null
+function distinctShingleRatio(page, kindPageCount, levelShingles) {
+  if (kindPageCount < 2 || page.shingles.length === 0) return null
+  // `levelShingles` — отсортированные наборы всех страниц уровня подряд: формулировка
+  // своя, когда в уровне она встречается один раз (у каждой страницы без повторов).
   let distinct = 0
   for (const shingle of page.shingles) {
-    if (shingleUses.get(shingle) === 1) distinct += 1
+    const at = lowerBound(levelShingles, shingle)
+    if (levelShingles[at + 1] !== shingle) distinct += 1
   }
-  return distinct / page.shingles.size
+  return distinct / page.shingles.length
 }
 
 /**
@@ -192,15 +252,16 @@ function scoreQuestPageLevel(pages, options = {}) {
     }
   })
 
-  const shingleUses = new Map()
+  const levelShingles = new Float64Array(prepared.reduce((total, page) => total + page.shingles.length, 0))
+  let offset = 0
   for (const page of prepared) {
-    for (const shingle of page.shingles) {
-      shingleUses.set(shingle, (shingleUses.get(shingle) || 0) + 1)
-    }
+    levelShingles.set(page.shingles, offset)
+    offset += page.shingles.length
   }
+  levelShingles.sort()
 
   return prepared.map((page) => {
-    const ratio = distinctShingleRatio(page, prepared.length, shingleUses)
+    const ratio = distinctShingleRatio(page, prepared.length, levelShingles)
     const issues = []
     if (page.words < minWords) {
       issues.push(`${page.words} words of crawlable text, minimum ${minWords}`)

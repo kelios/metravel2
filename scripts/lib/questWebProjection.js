@@ -77,9 +77,13 @@ function buildDetail(quest, bundle, route, record, locale, city, snapshot, ssg) 
     const siblings = byTitle(city.quests).filter((other) => other.quest_id !== quest.quest_id).slice(0, 6).map((other) => {
       const otherRoute = questRouteKey(other);
       const key = `${otherRoute.cityId}/${otherRoute.questId}`;
-      const translatedBundle = snapshot.bundles[locale]?.[key];
-      const translatedRecord = snapshot.source_snapshot.quests.find((row) => row.city_id === Number(otherRoute.cityId) && row.quest_slug === otherRoute.questId);
-      const hasTranslation = translated && translatedRecord?.locales[locale]?.published && translatedRecord.locales[locale].complete && translatedBundle;
+      // A bundle read may parse it (builder CLI): read only a sibling that is published in this locale.
+      const translatedRecord = translated
+        ? snapshot.source_snapshot.quests.find((row) => row.city_id === Number(otherRoute.cityId) && row.quest_slug === otherRoute.questId)
+        : null;
+      const translatedBundle = translatedRecord?.locales[locale]?.published && translatedRecord.locales[locale].complete
+        ? snapshot.bundles[locale]?.[key] : null;
+      const hasTranslation = Boolean(translatedBundle);
       return item(hasTranslation ? translatedBundle.title : other.title,
         hasTranslation ? buildQuestLocalePath(Number(otherRoute.cityId), otherRoute.questId, locale) : otherRoute.path,
         '', '', hasTranslation ? null : targetLang);
@@ -285,9 +289,10 @@ function scoreCohort(cohort, kind, locale, countries) {
 }
 
 /**
- * Emits pages in publication order (details by locale, then RU landings) while
- * only one locale's private bundles are resident: the corpus never is.
- * `source.bundles(locale)` loads that locale on demand; returns the discovery.
+ * Emits pages in publication order (RU details, RU landings, then the details of
+ * every other locale), releasing each cohort once it is written: the builder runs
+ * under a fixed heap, so the corpus is never resident. `source.bundles(locale)`
+ * loads that locale on demand (the CLI parses one bundle per read); returns the discovery.
  */
 function projectQuestWeb(source, catalogs, emitPage) {
   const emit = (entry) => { assertPublicPageWithinBound(entry); emitPage(entry); };
@@ -301,7 +306,7 @@ function projectQuestWeb(source, catalogs, emitPage) {
   const cityGroups = buildQuestCityLandingGroups(snapshot.catalog, buildQuestCityAliasMap(snapshot.catalog));
   const context = { ...snapshot, cityGroups, travel_links: snapshot.travel_links || [] };
   const countries = buildQuestCountryLandingGroups(snapshot.catalog, { locale: 'ru' });
-  let landings = [], discovery;
+  let discovery;
   for (const locale of LOCALES) {
     const localeBundles = source.bundles(locale);
     if (locale === 'ru' && !localeBundles) throw new Error('Invalid private quest publication snapshot');
@@ -320,8 +325,16 @@ function projectQuestWeb(source, catalogs, emitPage) {
       details.push(buildDetail(quest, bundle, route, record, locale, cityGroups.find((group) => group.cityIds.includes(String(route.cityId))), localeContext, ssg));
     }
     scoreCohort(details, 'detail', locale, countries);
+    // The builder runs under a fixed V8 heap (backend `run_builder`): a scored
+    // cohort is written out and released before the next allocation, so the
+    // peak holds one locale's pages, never the RU pages beside the landings.
+    details.forEach(emit);
+    details.length = 0;
     if (locale === 'ru') {
-      const bundles = new Map(Object.entries(localeBundles).map(([key, bundle]) => [key.split('/').slice(1).join('/'), bundle]));
+      // Landings and the travel graph read every RU bundle: parsed once, after the
+      // RU pages are written out, and shared by both.
+      const ruBundles = Object.fromEntries(Object.entries(localeBundles));
+      const bundles = new Map(Object.entries(ruBundles).map(([key, bundle]) => [key.split('/').slice(1).join('/'), bundle]));
       const ru = createSsgTranslator(catalogs, 'ru');
       const metaInputs = new Map();
       const cities = cityGroups.map((city) => buildCity(city, bundles, context.travel_links, { groups: countries, cityGroups }, ru, metaInputs));
@@ -329,7 +342,7 @@ function projectQuestWeb(source, catalogs, emitPage) {
       const countryPages = countries.map((country) => buildCountry(country, context.travel_links));
       scoreCohort(cities, 'city', 'ru', countries);
       scoreCohort(countryPages, 'country', 'ru', countries);
-      landings = [...cities, ...countryPages];
+      const landings = [...cities, ...countryPages];
       // A landing's source identity includes its selected quest revisions. Content
       // hashes also include the cohort verdict; a sibling edit can change robots.
       for (const page of landings) {
@@ -345,13 +358,14 @@ function projectQuestWeb(source, catalogs, emitPage) {
       const catalog = snapshot.catalog.map(projectQuestDiscoveryRow);
       if (catalog.some((quest) => !quest)) throw new Error('Invalid public discovery metadata');
       discovery = { catalog, preview: selectPopularQuests(catalog, 8),
-        travel_graph: buildTravelLinkGraphs(context.travel_links, snapshot.catalog, localeBundles),
+        travel_graph: buildTravelLinkGraphs(context.travel_links, snapshot.catalog, ruBundles),
         cities: cityGroups.map((city) => ({ title: city.cityName, path: `/quests/${city.segment}` })),
         countries: countries.filter(questCountryLandingIsLinkable).map((country) => ({ title: country.countryName, path: `/quests/country/${country.countryAlias}` })) };
+      // Landings are complete here; holding them through four more locale passes
+      // kept ~20 MB live and pushed the builder past its heap (OOM, 05.12.2026).
+      landings.forEach(emit);
     }
-    details.forEach(emit);
   }
-  landings.forEach(emit);
   return discovery;
 }
 

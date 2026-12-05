@@ -127,7 +127,22 @@ function indexSnapshot(source) {
   for (const [locale, range] of bundles) {
     if (!['ru', 'be', 'uk', 'pl', 'en'].includes(locale)) parse(range);
   }
-  return { header, bundles: (locale) => (bundles.has(locale) ? parse(bundles.get(locale)) : undefined) };
+  // The builder runs under a fixed V8 heap (backend `run_builder`). A quest's
+  // bundle is parsed when it is read and is not retained, so neither a whole
+  // locale's JSON text nor all of its parsed bundles are resident while its
+  // pages are built; the corpus grows, this peak does not. Every bundle is still
+  // parsed once up front and dropped: a bundle no page reads must fail closed too.
+  const lazyBundles = ([start, end]) => {
+    const locale = objectMembers(source, at, start);
+    if (locale.end !== end) throw invalid();
+    const result = {};
+    for (const [key, range] of locale.members) {
+      parse(range);
+      Object.defineProperty(result, key, { get: () => parse(range), enumerable: true, configurable: true });
+    }
+    return result;
+  };
+  return { header, bundles: (locale) => (bundles.has(locale) ? lazyBundles(bundles.get(locale)) : undefined) };
 }
 
 async function runProjectionCli(catalogs, { input = process.stdin, output = process.stdout, error = process.stderr } = {}) {
