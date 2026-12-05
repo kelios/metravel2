@@ -342,6 +342,12 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
                 }
                 : null),
         },
+        // #3653: выход из отказа геолокации — тем же видом, что чипы шапки.
+        geoFallbackActions: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: spacing.xs,
+        },
         geoMessageText: {
             color: colors.warningDark,
             fontSize: typography.sizes.sm,

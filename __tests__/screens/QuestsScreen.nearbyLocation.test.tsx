@@ -17,7 +17,8 @@ type ContentProps = ComponentProps<typeof QuestsContentPanel>;
 let mockContentProps: ContentProps;
 const mockRequestLocation = jest.fn();
 
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), useIsFocused: () => true }));
+let mockSearchParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockSearchParams, useIsFocused: () => true }));
 jest.mock('@expo/vector-icons/Feather', () => 'Feather');
 jest.mock('@/screens/tabs/questCatalogLocation', () => ({
     ...jest.requireActual('@/screens/tabs/questCatalogLocation'),
@@ -73,6 +74,7 @@ const askNearby = async () => {
 beforeEach(async () => {
     (Platform as { OS: string }).OS = 'web';
     mockRequestLocation.mockReset();
+    mockSearchParams = {};
     await AsyncStorage.clear();
     jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -89,6 +91,7 @@ it('keeps «nearby» with the player position once it is granted', async () => {
     await waitFor(() => expect(mockContentProps.userLoc).toEqual({ lat: 53.91, lng: 27.57, accuracyMeters: 5 }));
     expect(mockContentProps.selectedCityId).toBe(NEARBY_ID);
     expect(mockContentProps.geoMessage).toBe('Высокая точность местоположения.');
+    expect(mockContentProps.geoFailed).toBe(false);
     expect(mockContentProps.geoRequesting).toBe(false);
 });
 
@@ -112,8 +115,30 @@ it('falls back to the whole catalog with the refusal reason', async () => {
 
     await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
     expect(mockContentProps.geoMessage).toBe(DENIED);
+    expect(mockContentProps.geoFailed).toBe(true);
     expect(mockContentProps.geoRequesting).toBe(false);
     expect(await AsyncStorage.getItem(STORAGE_SELECTED_CITY)).toBe(ALL_QUESTS_ID);
+});
+
+it('#3653: a refusal on the quest map keeps the map and offers a way out', async () => {
+    mockSearchParams = { view: 'map' };
+    mockRequestLocation.mockResolvedValue({ failure: DENIED });
+
+    await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.viewMode).toBe('map'));
+    await act(async () => { mockContentProps.onShowNearby(); });
+
+    await waitFor(() => expect(mockContentProps.geoMessage).toBe(DENIED));
+    expect(mockContentProps.viewMode).toBe('map');
+    expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID);
+    expect(mockContentProps.geoFailed).toBe(true);
+});
+
+it('#3653: without `view` in the address the catalog opens as a list', async () => {
+    mockSearchParams = { view: 'grid' };
+    await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    expect(mockContentProps.viewMode).toBe('list');
 });
 
 it('explains a failed location chunk instead of silently resetting «nearby»', async () => {

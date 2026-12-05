@@ -18,6 +18,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd": "Всі квести",
   "screens.tabs.QuestsContentPanel.vyberite_gorod_023bdfab": "Виберіть місто",
   "screens.tabs.QuestsContentPanel.vyberite_gorod_iz_spiska_sleva_3a187f1e": "Виберіть місто зі списку ліворуч",
+  "screens.tabs.QuestsContentPanel.geoFallbackSearch": "Знайти місто або квест у пошуку",
   "screens.tabs.QuestsContentPanel.vybrat_gorod_0bc4253e": "Вибрати місто",
   "screens.tabs.QuestsScreen.dlya_detey_709e9049": "Для дітей",
   "screens.tabs.QuestsScreen.geolokatsiya_otklyuchena_c6dfaf4a": "Квести: Поруч - геолокація відключена | MeTravel",

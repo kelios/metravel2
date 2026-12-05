@@ -793,6 +793,10 @@ mounted regression short/tall/width/interaction и исходные14cases/56row
 `QuestPublicPageFrame`, который использует те же данные/селекторы и `QuestsSidebar`.
 На информационных страницах выбор города открывает его каталог, остальные
 срезы передаются в `/quests` штатным `STORAGE_PENDING_CATALOG_SELECTION`.
+С карты квестов (`/quests/map`) срез уходит на `/quests?view=map` (#3653,
+`buildQuestCatalogHandoffPath`): каталог открывается картой, а отказ геолокации
+у «Рядом со мной» оставляет карту и даёт выход — фокус в поиск города и, где
+панель городов в drawer, кнопку «Выбрать город» (`useQuestCatalogViewMode`).
 Каталожные эффекты возврата, поиска, запроса геопозиции и review prompt там
 не запускаются. Городской маршрут уже использует `QuestsScreen route`.
 

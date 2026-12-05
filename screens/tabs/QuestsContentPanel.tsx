@@ -10,7 +10,7 @@ import {
     TextInput,
     View,
 } from 'react-native';
-import type { LayoutChangeEvent, ListRenderItemInfo, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import type { LayoutChangeEvent, ListRenderItemInfo, NativeScrollEvent, NativeSyntheticEvent, TextInputInstance } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import { useQuestGridCardWidth } from '@/hooks/useQuestCatalogResponsiveModel';
@@ -72,6 +72,8 @@ type QuestsContentPanelProps = {
     userLoc: (Omit<QuestCatalogLocation, 'accuracyMeters'> & { accuracyMeters?: number | null }) | null;
     isMapAreaActive: boolean;
     geoMessage: string | null;
+    /** #3653: геолокация не удалась — под сообщением выход: поиск города или выбор в панели. */
+    geoFailed?: boolean;
     geoRequesting: boolean;
     radiiLg: number;
     isMobile: boolean;
@@ -135,6 +137,7 @@ function QuestsContentPanel({
     userLoc,
     isMapAreaActive,
     geoMessage,
+    geoFailed = false,
     geoRequesting,
     radiiLg,
     isMobile,
@@ -414,11 +417,14 @@ function QuestsContentPanel({
     );
 
     const clearSearch = useCallback(() => onSearchChange(''), [onSearchChange]);
+    const searchInputRef = useRef<TextInputInstance | null>(null);
+    const focusSearch = useCallback(() => searchInputRef.current?.focus(), []);
 
     const searchField = (
     <View style={[styles.searchRow, usesFilterDrawer && !isMobile && styles.tabletFilterSearch]} testID="quests-search-row">
         <Feather name="search" size={16} color={colors.textMuted} />
         <TextInput
+            ref={searchInputRef}
             {...searchInputAccessibilityProps()}
             style={styles.searchInput}
             value={searchQuery}
@@ -486,6 +492,22 @@ function QuestsContentPanel({
             <Text style={styles.geoMessageText} testID="quests-geo-message">
                 {geoMessage}
             </Text>
+            {geoFailed ? (
+                <View style={styles.geoFallbackActions} testID="quests-geo-fallback">
+                    <Pressable style={styles.resetFiltersChip} onPress={focusSearch} accessibilityRole="button"
+                        hitSlop={8} testID="quests-geo-fallback-search">
+                        <Feather name="search" size={13} color={colors.primary} />
+                        <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.geoFallbackSearch')}</Text>
+                    </Pressable>
+                    {usesFilterDrawer ? (
+                        <Pressable style={styles.resetFiltersChip} onPress={onOpenFilterDrawer} accessibilityRole="button"
+                            hitSlop={8} testID="quests-geo-fallback-city">
+                            <Feather name="map-pin" size={13} color={colors.primary} />
+                            <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.vybrat_gorod_0bc4253e')}</Text>
+                        </Pressable>
+                    ) : null}
+                </View>
+            ) : null}
         </View>
     ) : null;
 

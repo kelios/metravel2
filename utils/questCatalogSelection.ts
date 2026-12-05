@@ -145,6 +145,24 @@ export function countQuestCompletions<T extends {
 }
 
 /**
+ * #3653: вид каталога в адресе — `/quests?view=map`. Секция с картой (`/quests/map`)
+ * передаёт выбор среза каталогу и не должна терять карту: «Рядом со мной» с карты
+ * открывает каталог в режиме карты, а не в списке. Любое другое значение — список.
+ */
+export const QUEST_CATALOG_VIEW_PARAM = 'view';
+export type QuestCatalogViewMode = 'list' | 'map';
+
+export function resolveQuestCatalogViewQuery(value: string | string[] | undefined): QuestCatalogViewMode | null {
+    if (value === undefined) return null;
+    return value === 'map' ? 'map' : 'list';
+}
+
+/** Адрес каталога, куда секция отправляет выбор среза, с сохранением вида. */
+export function buildQuestCatalogHandoffPath(viewMode: QuestCatalogViewMode): '/quests' | '/quests?view=map' {
+    return viewMode === 'map' ? '/quests?view=map' : '/quests';
+}
+
+/**
  * Разовая передача среза другому экрану (#1794): профиль кладёт сюда id, а
  * каталог на фокусе забирает его и удаляет.
  *

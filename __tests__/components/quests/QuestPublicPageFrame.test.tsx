@@ -69,6 +69,15 @@ it('hands non-city selection to the existing catalog rather than filtering the n
   expect(getByText('Scenario content')).toBeTruthy()
 })
 
+it('#3653: a slice chosen on the quest map opens the catalog as a map', async () => {
+  mockWidth = 1440
+  const { getByText, getByTestId } = await render(<QuestPublicPageFrame viewMode="map"><Text>Map content</Text></QuestPublicPageFrame>)
+  await waitFor(() => expect(getByTestId('quests-desktop-sidebar')).toBeTruthy())
+  await fireEvent.press(getByText('Choose children'))
+  await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/quests?view=map'))
+  expect(await AsyncStorage.getItem(STORAGE_PENDING_CATALOG_SELECTION)).toBe('__kids__')
+})
+
 it('uses the same sidebar on desktop and opens the quest map', async () => {
   mockWidth = 1440
   const { getByText, getByTestId, queryByLabelText } = await render(<QuestPublicPageFrame><Text>Country content</Text></QuestPublicPageFrame>)

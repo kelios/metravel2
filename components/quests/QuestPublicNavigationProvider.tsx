@@ -16,7 +16,7 @@ import {
 import { useQuestCountrySelection } from '@/screens/tabs/useQuestCountrySelection'
 import { useQuestPersonalSlices } from '@/screens/tabs/useQuestPersonalSlices'
 import { buildQuestCityAliasMap } from '@/utils/questCityAlias'
-import { STORAGE_PENDING_CATALOG_SELECTION } from '@/utils/questCatalogSelection'
+import { STORAGE_PENDING_CATALOG_SELECTION, buildQuestCatalogHandoffPath } from '@/utils/questCatalogSelection'
 import { filterQuestsByTheme, getActiveQuestThemes } from '@/utils/questThemes'
 
 export type QuestPublicNavigationProviderProps = {
@@ -51,20 +51,22 @@ export default function QuestPublicNavigationProvider({ selectedCityId, viewMode
     return { ...result, ...personal.counts }
   }, [catalog, personal.counts, quests, themes])
 
-  const navigateToSelection = useCallback(async (id: string) => {
+  // #3653: срез, выбранный на карте квестов, открывается в каталоге тоже картой.
+  const handOffSelection = useCallback(async (id: string, targetView: 'list' | 'map') => {
     onCloseDrawer()
     if (catalog.cities.some((city) => city.id === id)) {
       router.push(`/quests/${aliases.get(id) || id}`)
       return
     }
     await AsyncStorage.setItem(STORAGE_PENDING_CATALOG_SELECTION, id).catch(() => undefined)
-    router.push('/quests')
+    router.push(buildQuestCatalogHandoffPath(targetView))
   }, [aliases, catalog.cities, onCloseDrawer, router])
+  const navigateToSelection = useCallback((id: string) => handOffSelection(id, viewMode), [handOffSelection, viewMode])
   const showMap = useCallback((mode: 'list' | 'map') => {
     onCloseDrawer()
     if (mode === 'map') router.push('/quests/map')
-    else void navigateToSelection(ALL_QUESTS_ID)
-  }, [onCloseDrawer, navigateToSelection, router])
+    else void handOffSelection(ALL_QUESTS_ID, 'list')
+  }, [onCloseDrawer, handOffSelection, router])
 
   return <QuestsSidebar
     colors={colors} screenWidth={width} viewMode={viewMode} selectedCityId={selectedCityId}

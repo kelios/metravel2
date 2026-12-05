@@ -18,6 +18,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd": "Wszystkie questy",
   "screens.tabs.QuestsContentPanel.vyberite_gorod_023bdfab": "Wybierz miasto",
   "screens.tabs.QuestsContentPanel.vyberite_gorod_iz_spiska_sleva_3a187f1e": "Wybierz miasto z listy po lewej stronie",
+  "screens.tabs.QuestsContentPanel.geoFallbackSearch": "Znajdź miasto lub quest w wyszukiwarce",
   "screens.tabs.QuestsContentPanel.vybrat_gorod_0bc4253e": "Wybierz miasto",
   "screens.tabs.QuestsScreen.dlya_detey_709e9049": "Dla dzieci",
   "screens.tabs.QuestsScreen.geolokatsiya_otklyuchena_c6dfaf4a": "Questy w pobliżu  — geolokalizacja jest wyłączona | MeTravel",

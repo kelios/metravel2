@@ -63,6 +63,7 @@ import { useQuestCatalogHandoff } from './useQuestCatalogHandoff';
 import { useQuestCatalogSelection, type QuestCatalogRouteSelection } from './useQuestCatalogSelection';
 import { useQuestCountrySelection } from './useQuestCountrySelection';
 import { useQuestCatalogSearchQuery } from './useQuestCatalogSearchQuery';
+import { useQuestCatalogViewMode } from './useQuestCatalogViewMode';
 import { useQuestCatalogOrder, useQuestCatalogSearchAnalytics, useQuestCatalogSearchResult } from './useQuestCatalogEngines';
 import { translate as i18nT } from '@/i18n'
 import type { SupportedLocale } from '@/i18n/config'
@@ -136,7 +137,8 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const nearbyRadiusKm = DEFAULT_NEARBY_RADIUS_KM;
     const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
     const closeFilterDrawer = useCallback(() => setFilterDrawerOpen(false), []);
-    const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+    const { viewMode, setViewMode: handleSetViewMode, toggleViewMode: handleToggleViewMode } =
+        useQuestCatalogViewMode(isFocused, closeFilterDrawer);
     const [sortOrder, setSortOrder] = useState<QuestSortOrder>('default');
     const [pendingMapAreaCenter, setPendingMapAreaCenter] = useState<QuestMapArea | null>(null);
     const [activeMapAreaCenter, setActiveMapAreaCenter] = useState<QuestMapArea | null>(null);
@@ -262,17 +264,6 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         await handleSelectCity(ALL_QUESTS_ID);
     }, [handleSelectCity]);
 
-    const handleSetViewMode = useCallback((mode: 'list' | 'map') => {
-        setViewMode(mode);
-        if (usesFilterDrawer) setFilterDrawerOpen(false);
-    }, [usesFilterDrawer]);
-
-    // Функциональный тогл: не зависит от замкнутого viewMode, поэтому не залипает
-    // на устаревшем значении при повторных тапах на Android (F-10).
-    const handleToggleViewMode = useCallback(() => {
-        setViewMode((current) => (current === 'map' ? 'list' : 'map'));
-        if (usesFilterDrawer) setFilterDrawerOpen(false);
-    }, [usesFilterDrawer]);
 
     // Без сохранённого/валидного выбора показываем явное состояние «Все
     // квесты». Оно не должно визуально маскироваться под геофильтр «Рядом».
@@ -776,6 +767,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
                 isMapAreaActive={Boolean(activeMapAreaCenter)}
                 geoMessage={geoMessage ?? (selectedCityId === NEARBY_ID && userLoc && !geoRequesting && !searchTerm && !activeMapAreaCenter
                     ? describeLocation?.(userLoc.accuracyMeters) ?? null : null)}
+                geoFailed={Boolean(geoMessage)}
                 geoRequesting={geoRequesting}
                 radiiLg={radii.lg}
                 isMobile={isMobile}

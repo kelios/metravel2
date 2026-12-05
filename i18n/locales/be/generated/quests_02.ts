@@ -18,6 +18,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd": "Усе квэсты",
   "screens.tabs.QuestsContentPanel.vyberite_gorod_023bdfab": "Абярыце горад",
   "screens.tabs.QuestsContentPanel.vyberite_gorod_iz_spiska_sleva_3a187f1e": "Абярыце горад са спісу злева",
+  "screens.tabs.QuestsContentPanel.geoFallbackSearch": "Знайсці горад або квэст у пошуку",
   "screens.tabs.QuestsContentPanel.vybrat_gorod_0bc4253e": "Выбраць горад",
   "screens.tabs.QuestsScreen.dlya_detey_709e9049": "Для дзяцей",
   "screens.tabs.QuestsScreen.geolokatsiya_otklyuchena_c6dfaf4a": "Квэсты: Побач — геалакацыя адключана | MeTravel",

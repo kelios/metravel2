@@ -18,6 +18,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd": "All quests",
   "screens.tabs.QuestsContentPanel.vyberite_gorod_023bdfab": "Select a city",
   "screens.tabs.QuestsContentPanel.vyberite_gorod_iz_spiska_sleva_3a187f1e": "Select a city from the list on the left",
+  "screens.tabs.QuestsContentPanel.geoFallbackSearch": "Find a city or quest in search",
   "screens.tabs.QuestsContentPanel.vybrat_gorod_0bc4253e": "Select city",
   "screens.tabs.QuestsScreen.dlya_detey_709e9049": "For children",
   "screens.tabs.QuestsScreen.geolokatsiya_otklyuchena_c6dfaf4a": "Quests: Near — geolocation is disabled | MeTravel",
