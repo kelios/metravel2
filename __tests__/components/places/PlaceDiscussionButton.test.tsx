@@ -1,6 +1,7 @@
 import React from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native'
+import { Platform } from 'react-native'
 
 import { applyAuthorBlock, resetBlockedAuthorStateForTests } from '@/api/blockSensitiveQueries'
 import { deletePlaceComment, getPlaceComments, postPlaceComment, type PlaceComment } from '@/api/placeComments'
@@ -11,7 +12,17 @@ import { useHiddenContentStore } from '@/stores/hiddenContentStore'
 import { createTestQueryClient } from '@/__tests__/helpers/testQueryClient'
 
 const mockRequireAuth = jest.fn(() => false)
-jest.mock('@/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ requireAuth: mockRequireAuth }) }))
+const mockRequireAuthParams = jest.fn()
+jest.mock('@/hooks/useRequireAuth', () => ({
+  useRequireAuth: (params: unknown) => {
+    mockRequireAuthParams(params)
+    return { requireAuth: mockRequireAuth }
+  },
+}))
+const mockSetParams = jest.fn()
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), setParams: mockSetParams }),
+}))
 jest.mock('@/components/ui/ToastHost', () => {
   const { View } = require('react-native')
   return () => <View testID="place-comments-toast-host" />
@@ -41,6 +52,12 @@ const renderDiscussions = async () => {
   )
   return { ...view, client, open: () => fireEvent.press(view.getByTestId('place-discussion-101')) }
 }
+
+const originalOS = Platform.OS
+afterEach(() => {
+  ;(Platform as { OS: string }).OS = originalOS
+  window.history.replaceState(null, '', '/')
+})
 
 beforeEach(() => {
   jest.clearAllMocks()
@@ -177,4 +194,45 @@ it('retains a toast host above the native sheet panel for report feedback, remov
   await fireEvent.press(view.getByTestId('bottom-sheet-backdrop'))
   await waitFor(() => expect(view.queryByTestId('place-comments-list')).toBeNull())
   expect(view.queryByTestId('place-comments-toast-host')).toBeNull()
+})
+
+// #3706: гость уходит на вход из обсуждения. Текущая запись истории и адрес
+// возврата помнят обсуждение, поэтому «Назад» и возврат после входа открывают
+// именно его; закрытие человеком убирает ключ из адреса.
+it('remembers the open discussion in the address when a guest leaves to sign in, and reopens it on return', async () => {
+  ;(Platform as { OS: string }).OS = 'web'
+  window.history.replaceState({ id: 'entry-places' }, '', '/places?places_source=desktop_navigation')
+  get.mockResolvedValue({ results: [entry(1, 'Первая заметка')], next: null })
+  const view = await renderDiscussions()
+  await view.open()
+  await waitFor(() => expect(view.getByText('Первая заметка')).toBeTruthy())
+  expect(mockRequireAuthParams).toHaveBeenLastCalledWith(expect.objectContaining({
+    intent: 'comment',
+    redirect: '/places?places_source=desktop_navigation&discussion=101',
+  }))
+
+  await fireEvent.press(view.getByLabelText('Войти, чтобы оставить комментарий'))
+  expect(mockRequireAuth).toHaveBeenCalledTimes(1)
+  expect(view.queryByTestId('place-comments-list')).toBeNull()
+  // Запись истории та же (`state` сохранён), в адресе — ключ обсуждения.
+  expect(window.location.search).toBe('?places_source=desktop_navigation&discussion=101')
+  expect(window.history.state).toEqual({ id: 'entry-places' })
+  expect(mockSetParams).not.toHaveBeenCalled()
+
+  // «Назад» со входа: роутер читает адрес записи, экран отдаёт `?discussion=`
+  // карточке своей точки (адрес читается один раз на экране, не в карточке).
+  await view.rerender(
+    <QueryClientProvider client={view.client}>
+      <PlaceDiscussionButton pointId={101} placeTitle="Замок" requestedFromUrl />
+      <PlaceDiscussionButton pointId={202} placeTitle="Парк" />
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect(view.getByText('Комментарии · Замок')).toBeTruthy())
+  expect(view.queryByText('Комментарии · Парк')).toBeNull()
+  expect(view.getByTestId('place-discussion-101').props.accessibilityState).toEqual(expect.objectContaining({ expanded: true }))
+
+  await fireEvent.press(view.getByLabelText('Закрыть'))
+  expect(view.queryByTestId('place-comments-list')).toBeNull()
+  expect(mockSetParams).toHaveBeenCalledWith({ discussion: undefined })
+  expect(window.location.search).toBe('?places_source=desktop_navigation')
 })

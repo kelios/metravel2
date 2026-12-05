@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
+import { useMemo, type Ref } from 'react';
+import { StyleSheet, Text, type TextInstance, type TextProps, type TextStyle } from 'react-native';
 import { useThemedColors } from '@/hooks/useTheme';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -22,6 +22,8 @@ interface HeadingProps extends TextProps {
   color?: string;
   /** Переопределить выравнивание */
   align?: TextStyle['textAlign'];
+  /** Узел заголовка — цель возврата фокуса на web (#3699). */
+  ref?: Ref<TextInstance>;
 }
 
 const HEADING_WEIGHT: Record<HeadingLevel, TextStyle['fontWeight']> = { 1: '800', 2: '700', 3: '600', 4: '600' };

@@ -223,7 +223,12 @@ describe('PlacesScreen — состояния загрузки каталога 
     // Повторилась одна несостоявшаяся страница, первая заново не запрашивалась.
     expect(mockedFetch).toHaveBeenCalledTimes(3)
     expect(mockedFetch.mock.calls[2][0]).toMatchObject({ page: 2 })
-    await waitFor(() => expect(queryByTestId('places-load-more')).toBeNull())
+    // #3687: после последней страницы подвал остаётся итогом «показано N из N»
+    // — цель фокуса вместо исчезнувшей кнопки, — но кнопки в нём больше нет.
+    await waitFor(() => expect(queryByText('Повторить')).toBeNull())
+    expect(queryByText('Показать ещё')).toBeNull()
+    expect(getByTestId('places-load-more-status').props.children).toBe('Показано 4 из 4')
+    expect(queryByTestId('places-load-more')).toBeTruthy()
   })
 })
 

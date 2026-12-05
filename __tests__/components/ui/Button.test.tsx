@@ -1,6 +1,6 @@
 import { createRef } from 'react'
 import { fireEvent, render } from '@testing-library/react-native'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
 
@@ -40,11 +40,37 @@ describe('ui/Button', () => {
     expect(getByRole('button').props.accessibilityState?.expanded).toBe(true)
   })
 
-  it('marks the button busy and disabled while loading', async () => {
-    const { getByRole } = await render(<Button label="Отправка" loading />)
-    const btn = getByRole('button')
-    expect(btn.props.accessibilityState?.busy).toBe(true)
-    expect(btn.props.disabled).toBe(true)
+  // #3687: на web загрузка блокирует нажатие, но не выключает элемент —
+  // выключенная сфокусированная <button> теряет фокус на <body>. На native
+  // RN Pressable переписывает accessibilityState.disabled пропом `disabled`,
+  // поэтому там загрузка по-прежнему передаёт `disabled`.
+  describe('while loading', () => {
+    const originalOS = Platform.OS
+    afterEach(() => {
+      ;(Platform as { OS: string }).OS = originalOS
+    })
+
+    it('web: busy, ignores presses, keeps the element enabled', async () => {
+      ;(Platform as { OS: string }).OS = 'web'
+      const onPress = jest.fn()
+      const { getByRole } = await render(<Button label="Отправка" loading onPress={onPress} />)
+      const btn = getByRole('button')
+      expect(btn.props.accessibilityState?.busy).toBe(true)
+      expect(btn.props.disabled).toBeFalsy()
+      await fireEvent.press(btn)
+      expect(onPress).not.toHaveBeenCalled()
+    })
+
+    it('native: busy and disabled, so the real Pressable announces it unavailable', async () => {
+      ;(Platform as { OS: string }).OS = 'ios'
+      const onPress = jest.fn()
+      const { getByRole } = await render(<Button label="Отправка" loading onPress={onPress} />)
+      const btn = getByRole('button')
+      expect(btn.props.accessibilityState?.busy).toBe(true)
+      expect(btn.props.disabled).toBe(true)
+      await fireEvent.press(btn)
+      expect(onPress).not.toHaveBeenCalled()
+    })
   })
 
   it('iconOnly: hides the visible label but keeps it as the accessible name', async () => {

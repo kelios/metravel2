@@ -115,6 +115,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
   beforeEach(() => {
     jest.useFakeTimers()
     jest.clearAllMocks()
+    mockSetParams.mockReset()
     mockParams = { category: '' }
     mockedGroups.mockReset().mockResolvedValue({})
     ;(Platform as any).OS = 'web'
@@ -124,6 +125,22 @@ describe('usePlacesCatalogController — бюджет запросов ката�
   afterEach(() => {
     queryClient?.clear()
     jest.useRealTimers()
+  })
+
+  // #3706: открытое обсуждение в адресе читает экран один раз и отдаёт карточкам
+  // номер точки; мусор в ключе обсуждения ничего не открывает.
+  it('reads the open discussion from the address once for the whole catalog', async () => {
+    mockParams = { category: '', discussion: '101' }
+    const { result } = await renderController()
+    await settle()
+    expect(result.current.requestedDiscussionId).toBe(101)
+  })
+
+  it('ignores a malformed discussion key in the address', async () => {
+    mockParams = { category: '', discussion: '1e3' }
+    const { result } = await renderController()
+    await settle()
+    expect(result.current.requestedDiscussionId).toBeNull()
   })
 
   it('preserves a malformed percent escape from the URL without crashing the catalog', async () => {
@@ -636,7 +653,44 @@ describe('usePlacesCatalogController — бюджет запросов ката�
       { ...context, page: 1, sort: 'source_count' },
       { ...context, page: 1, sort: 'name' },
     ])
-    expect(mockSetParams).not.toHaveBeenCalled()
+    // #3688: каждая смена порядка пишется в адрес; повторный выбор того же — нет.
+    expect(mockSetParams.mock.calls).toEqual([[{ sort: 'name' }], [{ sort: 'source_count' }], [{ sort: 'name' }]])
+  })
+
+  // #3688: порядок живёт в адресе. Роутер здесь настоящий по контракту:
+  // `setParams` меняет параметры, экран перечитывает их тем же эффектом, что
+  // после обновления страницы.
+  it('keeps the chosen sort in the address and restores it after reload together with search and category', async () => {
+    const layout = { isCompact: true, isWide: false, hasMeasuredWidth: true }
+    mockParams = { q: 'замок', category: 'Замок' }
+    mockSetParams.mockImplementation((next: Record<string, string | undefined>) => {
+      mockParams = { ...mockParams, ...next }
+    })
+    const first = await renderController(layout)
+    await settle()
+    await act(() => first.result.current.handleSelectSort('name'))
+    await first.rerender(layout)
+    await settle()
+    expect(mockParams).toEqual({ q: 'замок', category: 'Замок', sort: 'name' })
+    expect(first.result.current.sortMode).toBe('name')
+    await first.unmount()
+    queryClient.clear()
+    mockedFetch.mockClear()
+
+    // Обновление страницы: новый экран, пустой кэш, адрес с `sort=name`.
+    const reloaded = await renderController(layout)
+    await settle()
+    expect(reloaded.result.current.sortMode).toBe('name')
+    const listCalls = mockedFetch.mock.calls.map(([params]) => params).filter(({ perPage }) => perPage === 20)
+    expect(listCalls).toEqual([{ page: 1, perPage: 20, q: 'замок', categories: ['Замок'], sort: 'name' }])
+
+    // Порядок по умолчанию убирает ключ, неизвестное значение адреса — тоже по умолчанию.
+    await act(() => reloaded.result.current.handleSelectSort('default'))
+    expect(mockParams).toEqual({ q: 'замок', category: 'Замок', sort: undefined })
+    mockParams = { ...mockParams, sort: 'random' }
+    await reloaded.rerender(layout)
+    await settle()
+    expect(reloaded.result.current.sortMode).toBe('default')
   })
 
   it.each([

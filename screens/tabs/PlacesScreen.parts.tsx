@@ -1,7 +1,6 @@
 import React from 'react'
 import {
   type StyleProp,
-  Text,
   View,
   type ViewStyle,
   useWindowDimensions,
@@ -27,7 +26,6 @@ import {
 import PlaceListCard from '@/components/places/PlaceListCard'
 import PlaceRatingSection from '@/components/places/PlaceRatingSection'
 import PlaceDiscussionButton from '@/components/places/PlaceDiscussionButton'
-import Button from '@/components/ui/Button'
 import EmptyState, { type EmptyStateProps } from '@/components/ui/EmptyState'
 import { DESIGN_COLORS, DESIGN_TOKENS } from '@/constants/designSystem'
 import { useSavedPointToggle } from '@/hooks/map/useSavedPointToggle'
@@ -39,6 +37,7 @@ import { type CatalogPlace } from '@/utils/placesCatalog'
 import { normalizeRelatedTravelRoute } from '@/utils/relatedTravel'
 import { showToast } from '@/utils/toast'
 
+import { type CatalogPlaceMapSource } from './PlacesScreen.helpers'
 import { type PlacesStyles } from './PlacesScreen.styles'
 import { translate as i18nT } from '@/i18n'
 import { buildTravelPath } from '@/utils/routePaths'
@@ -51,15 +50,18 @@ export const PlaceCard = React.memo(function PlaceCard({
   onOpenTravel,
   containerStyle,
   priority = false,
+  requestedDiscussionId = null,
 }: {
   place: CatalogPlace
   styles: PlacesStyles
-  onOpenMap: (place: CatalogPlace) => void
+  onOpenMap: (place: CatalogPlace, source?: CatalogPlaceMapSource) => void
   onOpenTravel: (url: string) => void
   containerStyle?: StyleProp<ViewStyle>
   // Above-the-fold cards (first viewport row(s)) decode eagerly with high
   // priority so the first screen shows sharp photos instead of blur on load.
   priority?: boolean
+  /** Точка, чьё обсуждение открыто в адресе (`?discussion=`, #3706). */
+  requestedDiscussionId?: number | null
 }) {
   const { width: viewportWidth } = useWindowDimensions()
   const isMobileCard = viewportWidth < 760
@@ -73,12 +75,21 @@ export const PlaceCard = React.memo(function PlaceCard({
   const sourceFields = resolvePlaceSourceCardFields(place, pager, hasPager)
   const primaryImageUrl = place.travelImageLandscapeUrl || place.imageUrl || place.travelImageThumbUrl || null
   const imageUrl = (pager.isPrimarySourceActive && primaryImageUrl) || sourceFields.imageUrl || null
-  const sourceTravelId = pager.activeSource?.travelId
-  const articleUrl = sourceFields.articleUrl || (
-    sourceTravelId != null && Number.isSafeInteger(sourceTravelId) && sourceTravelId > 0
-      ? buildTravelPath(sourceTravelId) ?? ''
-      : ''
-  )
+  const rawSourceTravelId = pager.activeSource?.travelId
+  const sourceTravelId = rawSourceTravelId != null && Number.isSafeInteger(rawSourceTravelId) && rawSourceTravelId > 0
+    ? rawSourceTravelId
+    : null
+  const articleUrl = sourceFields.articleUrl || (sourceTravelId != null ? buildTravelPath(sourceTravelId) ?? '' : '')
+  // #3705: «На карте» ведёт к материалу, который человек выбрал стрелками, —
+  // те же статья и фото, что у «Прочитать». Под основным материалом карта
+  // берёт поля записи каталога, как раньше.
+  const mapSource: CatalogPlaceMapSource | undefined = hasPager && !pager.isPrimarySourceActive
+    ? {
+        travelUrl: articleUrl,
+        travelId: sourceTravelId,
+        imageUrl: sourceFields.imageUrl,
+      }
+    : undefined
   const relatedTravelUrl = normalizeRelatedTravelRoute(place.urlTravel)
   // Canonical rows have the place's own title. For legacy rows, the title may
   // be the article's, so use the same address split as the map popup.
@@ -309,7 +320,7 @@ export const PlaceCard = React.memo(function PlaceCard({
                   testID={`places-rating-${place.id}`}
                 />
               )}
-              {hasDiscussion && <PlaceDiscussionButton key={pointId} pointId={pointId} placeTitle={cardTitle} />}
+              {hasDiscussion && <PlaceDiscussionButton key={pointId} pointId={pointId} placeTitle={cardTitle} requestedFromUrl={requestedDiscussionId === pointId} />}
             </>
           ) : null
         }
@@ -326,7 +337,7 @@ export const PlaceCard = React.memo(function PlaceCard({
           onNext: pager.goNext,
           loadStatus: pager.sourceLoadStatus,
         } : undefined}
-        onCardPress={() => onOpenMap(place)}
+        onCardPress={() => onOpenMap(place, mapSource)}
         mapActions={mapActions}
         // #2778: в ряду ≤3 плиток — одна основная, «Сохранить», «Навигация». Тап по
         // карточке и фото уже открывает карту, поэтому видимой остаётся
@@ -350,7 +361,7 @@ export const PlaceCard = React.memo(function PlaceCard({
                     key: 'open-map',
                     label: i18nT('map:screens.tabs.PlacesScreen_parts.na_karte_d98b1d80'),
                     icon: 'map-pin' as const,
-                    onPress: () => onOpenMap(place),
+                    onPress: () => onOpenMap(place, mapSource),
                     accessibilityLabel: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_mesto_na_karte_abcb0a9d'),
                     title: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_na_karte_6b6df4a9'),
                   },
@@ -414,46 +425,6 @@ export function SkeletonGrid({
           </View>
         </View>
       ))}
-    </View>
-  )
-}
-
-// Подвал списка: «показано N из M» и дозагрузка. После сбоя дозагрузки (#2184)
-// список остаётся на экране, а кнопка повторяет только несостоявшуюся страницу.
-export function LoadMoreFooter({
-  styles,
-  shown,
-  total,
-  failed,
-  loading,
-  onPress,
-}: {
-  styles: PlacesStyles
-  shown: number
-  total: number
-  failed: boolean
-  loading: boolean
-  onPress: () => void
-}) {
-  return (
-    <View style={styles.loadMoreFooter} testID="places-load-more">
-      {failed ? (
-        <Text style={styles.loadMoreText}>
-          {i18nT('map:screens.tabs.PlacesScreen.ne_udalos_zagruzit_mesta_b8af7ba1')}
-        </Text>
-      ) : (
-        <Text style={styles.loadMoreText}>
-          {i18nT('map:screens.tabs.PlacesScreen.pokazano_673c959e', { value1: shown, value2: total })}</Text>
-      )}
-      <Button
-        label={failed
-          ? i18nT('map:screens.tabs.PlacesScreen.povtorit_e910f968')
-          : i18nT('map:screens.tabs.PlacesScreen.pokazat_esche_f7728927')}
-        variant="secondary"
-        size="sm"
-        onPress={onPress}
-        loading={loading}
-      />
     </View>
   )
 }

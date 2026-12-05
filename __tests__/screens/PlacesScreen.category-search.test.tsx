@@ -1,9 +1,10 @@
 import { act } from 'react'
-import { fireEvent, render, within } from '@testing-library/react-native'
+import { fireEvent, render, renderHook, waitFor, within } from '@testing-library/react-native'
 import { createRootRegistry } from '../helpers/rawRootLifecycle'
 import { Platform } from 'react-native'
 import { createQueryWrapper } from '../helpers/testQueryClient'
 import PlacesScreen from '@/screens/tabs/PlacesScreen'
+import { usePlacesCatalogController } from '@/screens/tabs/usePlacesCatalogController'
 import { fetchPlacesCatalog } from '@/api/places'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
 import type { PlacesCatalogPage } from '@/utils/placesCatalog'
@@ -167,6 +168,35 @@ describe('PlacesScreen category search', () => {
     expect(mockSetParams).toHaveBeenCalledWith({ category: 'Замок' })
   })
 
+  // #3719: поиск по названиям категорий сужает список чипов, но не число мест в
+  // выбранной категории. Раньше несовпавшая выбранная категория возвращалась
+  // заглушкой с нулём: «Zamek» показывал «Замок (0)» при 80 местах в выдаче.
+  it.each(['Zamek', 'Замок', 'зам'])('keeps the selected category count while searching for %s', async (search) => {
+    mockParams = { category: 'Замок' }
+    mockedFetchPlacesCatalog.mockResolvedValue({
+      ...catalogPage,
+      count: 85,
+      categoryFacets: [
+        { id: 10, name: 'Парковка', count: 5 },
+        { id: 43, name: 'Замок', count: 80 },
+      ],
+    })
+    const root = await renderWebScreen()
+    const { findByTestId, getByTestId, queryByTestId } = within(root.container)
+    const castleCount = () => within(getByTestId('places-category-chip-Замок'))
+
+    await findByTestId('places-category-chip-Замок')
+    await waitFor(() => expect(castleCount().getByText('(80)')).toBeTruthy())
+
+    const categoryInput = await findByTestId('places-category-search-input')
+    await act(() => categoryInput.props.onChangeText(search))
+
+    await waitFor(() => expect(queryByTestId('places-category-chip-Парковка')).toBeNull())
+    expect(castleCount().getByText('(80)')).toBeTruthy()
+    expect(castleCount().queryByText('(0)')).toBeNull()
+    expect(queryByTestId('places-category-chip-Парковка')).toBeNull()
+  })
+
   it('toggles multiple category chips into a CSV category param (OR multi-select)', async () => {
     const root = await renderWebScreen()
     const { findByTestId } = within(root.container)
@@ -239,6 +269,37 @@ describe('PlacesScreen category search', () => {
     } finally {
       useAuthStore.setState({ isAuthenticated: prev.isAuthenticated, authReady: prev.authReady } as any)
     }
+  })
+
+  // #3705: «На карте» под выбранным стрелками материалом передаёт карте его
+  // статью, id и фото; без выбора — основной материал записи каталога.
+  it('passes the material chosen in the card to the map deep link', async () => {
+    const { Wrapper, queryClient } = createQueryWrapper()
+    webQueryClients.push(queryClient)
+    const { result } = await renderHook(
+      () => usePlacesCatalogController({ isCompact: false, isWide: true, hasMeasuredWidth: true }),
+      { wrapper: Wrapper },
+    )
+    const place = catalogPage.places[0]
+    await act(() => result.current.openOnMap(place, {
+      travelUrl: '/travels/zamki-i-usadby',
+      travelId: 777,
+      imageUrl: 'https://example.com/second.webp',
+    }))
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/map',
+      params: expect.objectContaining({
+        placeId: 'place-1',
+        placeTravelUrl: '/travels/zamki-i-usadby',
+        placeTravelId: '777',
+        placeImageUrl: 'https://example.com/second.webp',
+      }),
+    })
+    await act(() => result.current.openOnMap(place))
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/map',
+      params: expect.objectContaining({ placeTravelUrl: '/travels/parking', placeTravelId: '646' }),
+    })
   })
 
   it('opens selected place on map and exposes navigator actions on the card', async () => {

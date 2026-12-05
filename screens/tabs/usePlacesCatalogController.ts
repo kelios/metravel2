@@ -2,6 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState, type SetSt
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 import { Platform } from 'react-native'
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
+import { readPlaceDiscussionParam } from '@/components/places/placeDiscussionUrl'
 
 import type { PlacesCatalogSort } from '@/api/places'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -12,6 +13,7 @@ import { normalizeRelatedTravelRoute } from '@/utils/relatedTravel'
 import { getSiteBaseUrl } from '@/utils/seo'
 
 import {
+  type CatalogPlaceMapSource,
   type CategoryCollection,
   DEFAULT_CATEGORY_SELECTION,
   getInterestingCategoryCollections,
@@ -20,8 +22,11 @@ import {
   PLACES_SEARCH_DEBOUNCE_MS,
   getActiveCategoryTitle,
   getCatalogLoadErrorDescription,
+  filterPlacesCategoryFacets,
   isSameCategorySet,
+  parsePlacesCatalogSort,
   resolvePlacesCategorySelection,
+  toPlacesCatalogSortParam,
 } from './PlacesScreen.helpers'
 import { usePlacesCatalogQueries } from './usePlacesCatalogQueries'
 
@@ -38,8 +43,11 @@ const starterCategories = [...DEFAULT_CATEGORY_SELECTION]
 
 export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth, isFocused = true }: PlacesCatalogControllerInput) {
   const router = useRouter()
-  const params = useLocalSearchParams<{ category?: string; country?: string; q?: string; places_source?: string }>()
-  const urlParamsKey = JSON.stringify([params.category, params.country, params.q])
+  const params = useLocalSearchParams<{ category?: string; country?: string; q?: string; sort?: string; places_source?: string; discussion?: string }>()
+  // #3706: адрес читается один раз здесь, а не в каждой карточке — иначе ввод
+  // поиска (`q` в адресе) перерисовывал бы все кнопки обсуждения мимо memo.
+  const requestedDiscussionId = readPlaceDiscussionParam(params.discussion)
+  const urlParamsKey = JSON.stringify([params.category, params.country, params.q, params.sort])
   const [appliedUrlParamsKey, setAppliedUrlParamsKey] = useState<string | null>(() => Platform.OS !== 'web' ? urlParamsKey : null)
   const urlParamsApplied = appliedUrlParamsKey !== null
   const [query, setQuery] = useState(() => Platform.OS !== 'web' && typeof params.q === 'string' ? params.q : '')
@@ -64,7 +72,11 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   const [filtersOpen, setFiltersOpenState] = useState(false)
   const [countryMenuVisible, setCountryMenuVisibleState] = useState(false)
   const [sortMenuVisible, setSortMenuVisible] = useState(false)
-  const [sortMode, setSortMode] = useState<PlacesCatalogSort>('default')
+  // Порядок — условие выдачи из адреса, как поиск и фильтры (#3688): на web
+  // первый кадр нейтрален и совпадает с SSG, значение приходит эффектом ниже.
+  const [sortMode, setSortMode] = useState<PlacesCatalogSort>(() =>
+    Platform.OS === 'web' ? 'default' : parsePlacesCatalogSort(params.sort),
+  )
   const [topBarHeight, setTopBarHeight] = useState(0)
 
   const handleTopBarLayout = useCallback((event: LayoutChangeEvent) => {
@@ -128,22 +140,10 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     }),
     [collectionCounts, interestingCategoryCollections],
   )
-  const filteredCategoryFacets = useMemo(() => {
-    const normalized = deferredCategoryQuery.trim().toLowerCase()
-    const selectedSet = new Set(selectedCategories)
-    const list = normalized
-      ? categoryFacets.filter((facet) => facet.name.toLowerCase().includes(normalized))
-      : categoryFacets
-    const withSelected = selectedCategories.reduce<typeof list>((acc, name) =>
-      acc.some((facet) => facet.name === name)
-        ? acc
-        : [{ id: null, name, count: 0 }, ...acc], list)
-    return [...withSelected].sort((a, b) => {
-      const aSelected = selectedSet.has(a.name)
-      const bSelected = selectedSet.has(b.name)
-      return aSelected === bSelected ? 0 : aSelected ? -1 : 1
-    })
-  }, [categoryFacets, deferredCategoryQuery, selectedCategories])
+  const filteredCategoryFacets = useMemo(
+    () => filterPlacesCategoryFacets(categoryFacets, deferredCategoryQuery, selectedCategories),
+    [categoryFacets, deferredCategoryQuery, selectedCategories],
+  )
 
   const syncCategoryParams = useCallback((categories: string[]) => {
     setExplicitCategories(categories)
@@ -166,8 +166,10 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     setSelectedCountry((current) => (current === nextCountry ? current : nextCountry))
     const nextQuery = typeof params.q === 'string' ? params.q : ''
     setQuery((current) => (current === nextQuery ? current : nextQuery))
+    const nextSort = parsePlacesCatalogSort(params.sort)
+    setSortMode((current) => (current === nextSort ? current : nextSort))
     setAppliedUrlParamsKey(urlParamsKey)
-  }, [params.category, params.country, params.q, urlParamsKey])
+  }, [params.category, params.country, params.q, params.sort, urlParamsKey])
 
   const canLoadMore = queryReady && !placesQuery.isPlaceholderData && placesQuery.hasNextPage
   const loadMorePlaces = useCallback(() => {
@@ -213,10 +215,13 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     if (next !== sortMode) {
       resetList({ sort: next, q: normalizedQuery || undefined })
       setSortMode(next)
+      router.setParams({ sort: toPlacesCatalogSortParam(next) })
     }
     setSortMenuVisible(false)
-  }, [normalizedQuery, resetList, sortMode])
-  const openOnMap = useCallback((place: CatalogPlace) => {
+  }, [normalizedQuery, resetList, router, sortMode])
+  // `source` — материал, выбранный в карточке (#3705). Без него карта получает
+  // основной материал места из ответа каталога.
+  const openOnMap = useCallback((place: CatalogPlace, source?: CatalogPlaceMapSource) => {
     if (!Number.isFinite(place.latNumber) || !Number.isFinite(place.lngNumber)) return
     trackAction('open_map')
     router.push({
@@ -234,11 +239,13 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
         placeTitle: place.title,
         placeAddress: place.address || place.country || place.title,
         placeCategory: place.category,
-        placeTravelUrl: place.urlTravel || '',
+        placeTravelUrl: source ? source.travelUrl : place.urlTravel || '',
         // Id статьи `placeTravelUrl` из каталога (#1960): карточка на карте не
         // разбирает url и не запрашивает статью по slug.
-        placeTravelId: place.travelId != null ? String(place.travelId) : '',
-        placeImageUrl: place.travelImageThumbUrl || place.imageUrl || '',
+        placeTravelId: source
+          ? source.travelId != null ? String(source.travelId) : ''
+          : place.travelId != null ? String(place.travelId) : '',
+        placeImageUrl: source ? source.imageUrl : place.travelImageThumbUrl || place.imageUrl || '',
       },
     })
   }, [router, trackAction])
@@ -280,6 +287,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
         : 'empty'
 
   return {
+    requestedDiscussionId,
     activeCategoryTitle: getActiveCategoryTitle(selectedCategories),
     appliedQuery,
     catalogTotal,

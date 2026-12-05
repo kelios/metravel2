@@ -33,7 +33,8 @@ import {
   getPlacesCountLabel,
   isSameCategorySet,
 } from './PlacesScreen.helpers'
-import { LoadMoreFooter, SkeletonGrid, StateBlock } from './PlacesScreen.parts'
+import { LoadMoreFooter } from './PlacesLoadMoreFooter'
+import { SkeletonGrid, StateBlock } from './PlacesScreen.parts'
 import { PlacesCatalogScrollView, PlacesWindowedGrid } from './PlacesWindowedGrid'
 import { createStyles } from './PlacesScreen.styles'
 import { usePlacesCatalogController } from './usePlacesCatalogController'
@@ -116,6 +117,7 @@ export default function PlacesScreen() {
     showCategoryScope,
     showLoadedCounts,
     sortMenuVisible,
+    requestedDiscussionId,
     sortMode,
     topBarHeight,
     totalCount,
@@ -252,13 +254,17 @@ export default function PlacesScreen() {
   // после гидратации и опускала весь каталог на 115 px (CLS 0,537 на мобильном).
   const renderCompactBar = mobileCompact || (Platform.OS === 'web' && !hasMeasuredWidth)
 
-  const loadMoreBlock = hasMorePlaces ? (
+  // После догрузки подвал остаётся и без кнопки: на последней странице на его
+  // месте живёт итог «показано N из N», куда уходит фокус кнопки (#3687).
+  const showLoadMoreFooter = hasMorePlaces || (!placesQuery.isPlaceholderData && (placesQuery.data?.pages.length ?? 0) > 1)
+  const loadMoreBlock = showLoadMoreFooter ? (
     <LoadMoreFooter
       styles={styles}
       shown={visiblePlaces.length}
       total={totalCount}
       failed={loadMoreFailed}
       loading={placesQuery.isFetchingNextPage}
+      hasMore={hasMorePlaces}
       onPress={loadMorePlaces}
     />
   ) : null
@@ -324,6 +330,7 @@ export default function PlacesScreen() {
         styles={styles}
         onOpenMap={openOnMap}
         onOpenTravel={openTravel}
+        requestedDiscussionId={requestedDiscussionId}
         firstScreenCount={firstScreenCount}
         footer={loadMoreBlock}
       />

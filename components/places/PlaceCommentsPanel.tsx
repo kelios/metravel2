@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 
 import { PLACE_COMMENT_MAX_LENGTH } from '@/api/placeComments'
 import { getErrorStatus } from '@/api/parsers/apiResponseParser'
@@ -13,11 +13,21 @@ import { usePlaceComments } from '@/hooks/usePlaceComments'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { getWebRedirectPath } from '@/utils/authNavigation'
 import { confirmAction } from '@/utils/confirmAction'
+import { replaceWebUrlQuery } from '@/utils/webUrlQuery'
 
-type Props = { pointId: number; placeTitle: string; onClose: () => void }
+import { PLACE_DISCUSSION_PARAM, withPlaceDiscussionParam } from './placeDiscussionUrl'
 
-export default function PlaceCommentsPanel({ pointId, placeTitle, onClose }: Props) {
+type Props = {
+  pointId: number
+  placeTitle: string
+  onClose: () => void
+  /** Панель уходит на вход: закрыть, не стирая обсуждение из адреса (#3706). */
+  onLeaveForSignIn?: () => void
+}
+
+export default function PlaceCommentsPanel({ pointId, placeTitle, onClose, onLeaveForSignIn = onClose }: Props) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
@@ -26,7 +36,20 @@ export default function PlaceCommentsPanel({ pointId, placeTitle, onClose }: Pro
   const { owner, authReady, comments, query, post, remove } = usePlaceComments(pointId)
   const status = getErrorStatus(query.error)
   const accessDenied = status === 401 || status === 403 || status === 404
-  const { requireAuth } = useRequireAuth({ intent: 'comment', fallbackRedirect: '/places', subject: placeTitle })
+  // #3706: вход возвращает в это же обсуждение, а не в общий каталог.
+  const signInRedirect = useMemo(() => withPlaceDiscussionParam(getWebRedirectPath('/places'), pointId), [pointId])
+  const { requireAuth } = useRequireAuth({
+    intent: 'comment',
+    fallbackRedirect: '/places',
+    redirect: signInRedirect,
+    subject: placeTitle,
+  })
+  const signIn = () => {
+    // Текущая запись истории тоже помнит обсуждение: «Назад» со входа без
+    // входа открывает его снова.
+    if (Platform.OS === 'web') replaceWebUrlQuery({ [PLACE_DISCUSSION_PARAM]: String(pointId) })
+    if (!requireAuth()) onLeaveForSignIn()
+  }
   const mounted = useRef(false)
   const confirmingDelete = useRef(false)
 
@@ -111,7 +134,7 @@ export default function PlaceCommentsPanel({ pointId, placeTitle, onClose }: Pro
       {owner === null ? (
         <Button
           label={t('travel:components.travel.CommentsSection.voyti_chtoby_ostavit_kommentariy_577d7abb')}
-          onPress={() => { if (!requireAuth()) onClose() }}
+          onPress={signIn}
           variant="outline"
           fullWidth
         />

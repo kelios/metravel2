@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from 'react'
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, View, type TextInstance, type ViewInstance } from 'react-native'
 
 import { ApiError } from '@/api/client'
 import { ResponsiveContainer } from '@/components/layout'
@@ -25,6 +26,7 @@ import {
 } from '@/utils/placeRequestCreateIntent'
 import { buildCanonicalUrl } from '@/utils/seo'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
+import { recoverWebFocus } from '@/utils/webFocusRecovery'
 
 import PlaceRequestCard from './PlaceRequestCard'
 
@@ -68,6 +70,25 @@ export default function PlaceRequestsScreen() {
   const currentQuery = isDetail ? detail : collection
   const gridItemWidth = isDesktop ? '32%' : isMobile ? '100%' : '48%'
 
+  // #3699: подробности и подборка — один экран, и при выходе из подробностей
+  // кнопка «К подборке мест» исчезает вместе с фокусом. Помним открытое место
+  // и, когда подборка снова на экране, возвращаем фокус на его «Подробнее о
+  // месте», а если карточки больше нет (другая область, место закрыто) — на
+  // заголовок подборки.
+  const [returnFocusId, setReturnFocusId] = useState<string | null>(null)
+  if (isDetail && requestId && returnFocusId !== requestId) setReturnFocusId(requestId)
+  const returnFocusRef = useRef<ViewInstance>(null)
+  const listHeadingRef = useRef<TextInstance>(null)
+  const listReady = hydrationReady && !isDetail && !collection.isPending
+  useEffect(() => {
+    if (!listReady || !returnFocusId) return
+    recoverWebFocus(
+      returnFocusRef.current as unknown as HTMLElement | null,
+      listHeadingRef.current as unknown as HTMLElement | null,
+    )
+    setReturnFocusId(null)
+  }, [listReady, returnFocusId])
+
   const getRegionLabel = (value: string) => {
     const region = REGIONS.find((entry) => entry === value)
     return region ? t(REGION_LABELS[region]) : value
@@ -103,7 +124,13 @@ export default function PlaceRequestsScreen() {
         </View>
 
         <View style={styles.collection}>
-          <Heading level={2}>{t('places:contributions.placesTitle')}</Heading>
+          <Heading
+            level={2}
+            ref={listHeadingRef}
+            {...(Platform.OS === 'web' ? ({ tabIndex: -1 } as object) : null)}
+          >
+            {t('places:contributions.placesTitle')}
+          </Heading>
           {isDetail ? (
             <Button
               label={t('places:contributions.backToRequests')}
@@ -163,6 +190,7 @@ export default function PlaceRequestsScreen() {
                     regionLabel={getRegionLabel(request.region)}
                     source={source}
                     readMoreHref={buildPlaceRequestsHref(source, { region: selectedRegion, requestId: request.id })}
+                    readMoreRef={request.id === returnFocusId ? returnFocusRef : undefined}
                   />
                 </View>
               ))}

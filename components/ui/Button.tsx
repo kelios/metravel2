@@ -136,13 +136,22 @@ const ButtonComponent = forwardRef<ViewInstance, ButtonProps>(({
       {...anchorProps}
       accessibilityRole={linkHref ? 'link' : 'button'}
       accessibilityState={{ disabled: isDisabled, busy: loading, ...(typeof expanded === 'boolean' ? { expanded } : null) }}
-      {...(Platform.OS === 'web' && typeof expanded === 'boolean' ? { 'aria-expanded': expanded } : null)}
+      // aria-* понимают и RN, и react-native-web (accessibilityState на web не
+      // переводится); undefined атрибут не рисует.
+      aria-expanded={expanded}
+      aria-busy={loading || undefined}
       accessibilityLabel={accessibilityLabel || label}
       accessibilityHint={accessibilityHint}
       {...(webHint ? { 'aria-describedby': hintId } : null)}
       testID={testID}
-      disabled={isDisabled}
-      onPress={handlePress}
+      // Загрузка блокирует нажатие, но не выключает элемент: на web `disabled`
+      // у сфокусированной <button> сбрасывает фокус на <body>, и человек с
+      // клавиатуры после «Показать ещё»/«Отправить» начинает с начала страницы
+      // (#3687). На native фокус так не теряется, а RN Pressable переписывает
+      // `accessibilityState.disabled` значением `disabled` — там загрузка
+      // по-прежнему выключает кнопку, иначе её объявят доступной.
+      disabled={Platform.OS === 'web' ? disabled : isDisabled}
+      onPress={loading ? undefined : handlePress}
       android_ripple={!isDisabled ? { color: 'rgba(0,0,0,0.12)', borderless: false } : undefined}
       style={({ pressed, hovered }) => [
         styles.base,

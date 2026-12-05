@@ -1,6 +1,7 @@
 import type React from 'react'
 import type Feather from '@expo/vector-icons/Feather'
 import { isServerStillWorkingAfter } from '@/api/clientErrors'
+import type { PlacesCatalogSort } from '@/api/places'
 import { translatePlural, translate as i18nT, type TranslationKey } from '@/i18n'
 import { getUserFriendlyError } from '@/utils/userFriendlyErrors'
 
@@ -125,6 +126,53 @@ export const parseCategoryParam = (value: unknown): string[] => {
 // selects the full catalog.
 export const resolvePlacesCategorySelection = (value: unknown): string[] | undefined =>
   value === undefined ? undefined : parseCategoryParam(value)
+
+/**
+ * Материал места, выбранный перелистыванием в карточке каталога (#3705).
+ * «На карте» передаёт именно его статью и фото: карта получает точку по
+ * адресу и своего перелистывания для неё не открывает.
+ */
+export type CatalogPlaceMapSource = {
+  travelUrl: string
+  travelId: number | null
+  imageUrl: string
+}
+
+const PLACES_CATALOG_SORTS: readonly PlacesCatalogSort[] = ['default', 'rating', 'name', 'rating_count', 'source_count']
+
+/**
+ * Порядок каталога из адреса (#3688). Порядок — такое же условие выдачи, как
+ * поиск, категория и страна, поэтому живёт в `?sort=` и переживает обновление
+ * страницы. Неизвестное значение означает порядок по умолчанию, а не ошибку.
+ */
+export const parsePlacesCatalogSort = (value: unknown): PlacesCatalogSort =>
+  PLACES_CATALOG_SORTS.find((sort) => sort === value) ?? 'default'
+
+/** Порядок по умолчанию в адрес не пишется: обычный `/places` остаётся чистым. */
+export const toPlacesCatalogSortParam = (sort: PlacesCatalogSort): string | undefined =>
+  sort === 'default' ? undefined : sort
+
+/**
+ * Фасеты для панели категорий под поиском по названию (#3719).
+ *
+ * Поиск сужает только список чипов, а не число мест: выбранная категория
+ * остаётся первой и с тем же числом, что без поиска, даже когда её название
+ * не совпало с введённым текстом. Ноль ставится, только если категории нет в
+ * объёме каталога совсем.
+ */
+export const filterPlacesCategoryFacets = <T extends { id: number | null; name: string; count: number }>(
+  facets: readonly T[],
+  query: string,
+  selected: readonly string[],
+): (T | { id: null; name: string; count: number })[] => {
+  const normalized = query.trim().toLocaleLowerCase()
+  const selectedSet = new Set(selected)
+  const pinned = selected.map((name) => facets.find((facet) => facet.name === name) ?? { id: null, name, count: 0 })
+  const matches = facets.filter((facet) =>
+    !selectedSet.has(facet.name) && (!normalized || facet.name.toLocaleLowerCase().includes(normalized)),
+  )
+  return [...pinned, ...matches]
+}
 
 export const isSameCategorySet = (left: string[], right: readonly string[]): boolean => {
   if (left.length !== right.length) return false

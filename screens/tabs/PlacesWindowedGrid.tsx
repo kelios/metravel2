@@ -177,7 +177,7 @@ function rowAt(offsets: number[], y: number) {
   return low
 }
 
-type GridProps = Pick<React.ComponentProps<typeof PlaceCard>, 'styles' | 'onOpenMap' | 'onOpenTravel'> & {
+type GridProps = Pick<React.ComponentProps<typeof PlaceCard>, 'styles' | 'onOpenMap' | 'onOpenTravel' | 'requestedDiscussionId'> & {
   places: CatalogPlace[]
   columns: number
   parentTop: number

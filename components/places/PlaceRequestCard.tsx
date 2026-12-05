@@ -1,6 +1,7 @@
+import type { Ref } from 'react'
 import { useRouter, type Href } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
-import { Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native'
 
 import type { PlaceRequest } from '@/api/placeRequests'
 import Button from '@/components/ui/Button'
@@ -21,6 +22,7 @@ export default function PlaceRequestCard({
   regionLabel,
   source,
   readMoreHref,
+  readMoreRef,
 }: {
   request: PlaceRequest
   regionLabel: string
@@ -30,6 +32,8 @@ export default function PlaceRequestCard({
    * own view at this address (#3511: a real `<a href>` on web).
    */
   readMoreHref?: string
+  /** Цель возврата фокуса, когда человек вернулся из подробностей этого места (#3699). */
+  readMoreRef?: Ref<ViewInstance>
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -119,6 +123,7 @@ export default function PlaceRequestCard({
               <Body numberOfLines={readMoreHref ? DESCRIPTION_PREVIEW_LINES : undefined}>{description}</Body>
               {readMoreHref ? (
                 <Pressable
+                  ref={readMoreRef}
                   {...webLinkPressProps({ href: readMoreHref, navigate: () => router.push(readMoreHref as Href) })}
                   accessibilityRole="link"
                   accessibilityLabel={`${t('places:contributions.readMore')}: ${name}`}

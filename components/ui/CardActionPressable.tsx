@@ -5,6 +5,7 @@ import {
   Pressable,
   type PressableStateCallbackType,
   type StyleProp,
+  type ViewInstance,
   type ViewStyle,
 } from 'react-native';
 
@@ -23,6 +24,8 @@ type CardActionPressableProps = {
   style?: StyleProp<ViewStyle> | ((state: PressableStateCallbackType) => StyleProp<ViewStyle>);
   testID?: string;
   enableWebClickFallback?: boolean;
+  /** Узел кнопки — например, чтобы вернуть на неё фокус (#3706). */
+  ref?: React.Ref<ViewInstance>;
   children: React.ReactNode;
 };
 
@@ -81,9 +84,15 @@ const CardActionPressable = ({
   style,
   testID,
   enableWebClickFallback = false,
+  ref,
   children,
 }: CardActionPressableProps) => {
   const webRef = useRef<any>(null);
+  const setNodeRef = useCallback((node: ViewInstance | null) => {
+    webRef.current = node;
+    if (typeof ref === 'function') ref(node);
+    else if (ref) ref.current = node;
+  }, [ref]);
   const lastActivationEventTimeRef = useRef<number | null>(null);
   const safeChildren = React.Children.toArray(children).filter((child) => typeof child !== 'string');
   const tooltipText = title ?? accessibilityLabel;
@@ -140,7 +149,7 @@ const CardActionPressable = ({
 
   return (
     <Pressable
-      ref={webRef}
+      ref={setNodeRef}
       style={style}
       accessibilityRole={accessibilityRole}
       {...(accessibilityLabel ? { accessibilityLabel } : {})}
