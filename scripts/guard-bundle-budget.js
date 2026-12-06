@@ -30,6 +30,8 @@ const { readRouteVariants, resolveEagerRoutePolicy } = require('./lib/eagerRoute
 const repoRoot = path.join(__dirname, '..')
 const DEFAULT_TOLERANCE_PCT = 5
 const MAX_GLOBAL_REQUEST_SPARE_PCT = 5
+// #3662: 32 bytes covers the observed 29-byte spread from Metro module IDs.
+const MAX_NAMED_BROTLI_JITTER_BYTES = 32
 const DEFAULT_BUDGET_DESCRIPTION =
   'Web bundle size budget (KB). Regression guard: critical path + eager chunks and total JS. Regenerate with `node scripts/guard-bundle-budget.js --update`, then re-curate key chunks. Runs in release:check after build:web:prod.'
 
@@ -313,6 +315,14 @@ function readOwnerSplits(config) {
   const splits = new Map()
   for (const [key, spec] of Object.entries(rows)) {
     const separator = key.indexOf(':')
+    if (spec && Object.hasOwn(spec, 'brotliJitterBytes')) {
+      if (separator <= 0 || !Number.isFinite(spec.maxBrotliKB) || spec.maxBrotliKB <= 0 || Object.hasOwn(spec, 'maxBrotliBytes')) {
+        die(`Invalid bundle budget: chunks.${key}.brotliJitterBytes requires a named owner with maxBrotliKB.`)
+      }
+      if (!Number.isInteger(spec.brotliJitterBytes) || spec.brotliJitterBytes < 1 || spec.brotliJitterBytes > MAX_NAMED_BROTLI_JITTER_BYTES) {
+        die(`Invalid bundle budget: chunks.${key}.brotliJitterBytes must be an integer from 1 to ${MAX_NAMED_BROTLI_JITTER_BYTES}.`)
+      }
+    }
     if (separator <= 0) continue
     const logical = key.slice(0, separator)
     const marker = spec && spec.marker
@@ -517,6 +527,11 @@ if (UPDATE) {
   } catch (error) {
     die(`Cannot update bundle budget: invalid config JSON (${error.message}).`)
   }
+  for (const [name, row] of Object.entries(existingBudget.chunks || {})) {
+    if (row?.brotliJitterBytes && !chunks.has(name)) {
+      die(`Cannot update bundle budget: named Brotli budget missing from build: ${name}`)
+    }
+  }
   let requestBudget
   let existingContractSource
   try {
@@ -568,11 +583,13 @@ if (UPDATE) {
     chunks: {},
   }
   for (const [name, c] of [...chunks.entries()].sort((a, b) => b[1].raw - a[1].raw)) {
+    const previous = existingBudget.chunks?.[name]
     budget.chunks[name] = {
       ...(ownerFiles.has(name) ? { marker: ownerFiles.get(name).marker } : {}),
       ...(exactBrotliBudget.chunks.has(name)
         ? { maxBrotliBytes: exactBrotliBudget.chunks.get(name) }
-        : { maxBrotliKB: toKB(c.brotli) }),
+        : { maxBrotliKB: previous?.brotliJitterBytes ? previous.maxBrotliKB : toKB(c.brotli) }),
+      ...(previous?.brotliJitterBytes ? { brotliJitterBytes: previous.brotliJitterBytes } : {}),
       maxRawKB: toKB(c.raw),
       maxGzipKB: toKB(c.gzip),
     }
@@ -726,9 +743,12 @@ for (const [key, { marker, files: carriers }] of ownerFiles) {
   // leaves its row guarding nothing.
   if (!carriers.length) breaches.push({ label: `Owner marker not found in build: ${key} ("${marker}")`, missing: true })
 }
+function roundedKiBLimit(maxKB, tolerance) {
+  return Math.round(maxKB * tolerance * 10) / 10
+}
 function check(label, actualKB, maxKB, tolerance = tol, actualBytes) {
   if (maxKB == null) return
-  const limit = Math.round(maxKB * tolerance * 10) / 10
+  const limit = roundedKiBLimit(maxKB, tolerance)
   if (actualKB > limit) {
     breaches.push({ label, actualKB, maxKB, limitKB: limit })
     exactBreaches.set(label, {
@@ -799,7 +819,10 @@ for (const [name, b] of Object.entries(budget.chunks || {})) {
   if (!c) continue // chunk dropped/renamed — not a size regression
   check(`${name} (raw)`, toKB(c.raw), b.maxRawKB, tol, c.raw)
   check(`${name} (gzip)`, toKB(c.gzip), b.maxGzipKB, tol, c.gzip)
-  if (!exactBrotliBudget.chunks.has(name)) {
+  if (b.brotliJitterBytes) {
+    const limit = roundedByteLimit(roundedKiBLimit(b.maxBrotliKB, tol)) + b.brotliJitterBytes
+    checkBytes(`${name} (brotli)`, c.brotli, limit, 'configured_chunks_without_loader_metadata')
+  } else if (!exactBrotliBudget.chunks.has(name)) {
     check(`${name} (brotli)`, toKB(c.brotli), b.maxBrotliKB, tol, c.brotli)
   }
 }

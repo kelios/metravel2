@@ -459,6 +459,7 @@ describe('bundle budget release contract', () => {
       mutatedRouteBudgets['search.html'] = 27
       fs.mkdirSync(jsDir, { recursive: true })
       fs.writeFileSync(path.join(jsDir, 'entry-abcdef.js'), 'x'.repeat(4096))
+      fs.writeFileSync(path.join(jsDir, 'index-abcdef.js'), '"quest-country-overview";')
       fs.writeFileSync(
         mutatedBudgetPath,
         JSON.stringify(mutatedBudget, null, 2).replace(/\n/g, '\r\n') + '\r\n',
@@ -1409,6 +1410,11 @@ describe('bundle budget release contract', () => {
 
       const committedOwners = Object.entries(rows).filter(([key]) => key.startsWith('index:'))
       expect(committedOwners.length).toBeGreaterThanOrEqual(2)
+      expect(Object.entries(rows).filter(([, value]) =>
+        Object.hasOwn(requireRecord(value, 'bundle budget row'), 'brotliJitterBytes')
+      )).toEqual([['index:quests-country', expect.objectContaining({
+        maxBrotliKB: 2.5, brotliJitterBytes: 32,
+      })]])
       // #2360 (owner, 2026-10-10): only /trips was re-pinned for the
       // synchronous catalog contract #864. Its allowance cannot fund other owners.
       const previousTripsCeiling = { maxRawKB: 0.7, maxGzipKB: 0.5, maxBrotliKB: 0.4 }
