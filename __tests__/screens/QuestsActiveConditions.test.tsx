@@ -20,14 +20,18 @@ const model = (overrides: Partial<QuestCatalogConditionsModel> = {}): QuestCatal
 
 describe('QuestsActiveConditions', () => {
   it('lists two or more conditions, each removable on its own', async () => {
-    const conditions = model()
+    const conditions = model({ searchTerm: 'Длинный поисковый запрос' })
     await render(<QuestsActiveConditions styles={styles} colors={{ primary: '#000' }} model={conditions} />)
-    expect(screen.getByTestId('quests-active-conditions').props.accessibilityLabel).toBe('Активные условия')
+    const toolbar = screen.getByTestId('quests-active-conditions')
+    expect(toolbar.props.accessibilityLabel).toBe('Активные условия')
+    expect(toolbar.queryAll((item) => item.props.horizontal === true && item.props.keyboardShouldPersistTaps === 'handled')).toHaveLength(1)
     await fireEvent.press(screen.getByLabelText('Снять условие «Краков»'))
     expect(conditions.clearMapArea).toHaveBeenCalledTimes(1)
     expect(conditions.select).toHaveBeenCalledWith(KIDS_FILTER_ID)
     await fireEvent.press(screen.getByLabelText('Снять условие «Для детей»'))
     expect(conditions.select).toHaveBeenLastCalledWith('7')
+    await fireEvent.press(screen.getByTestId('quests-condition-search'))
+    expect(conditions.clearSearch).toHaveBeenCalledTimes(1)
   })
 
   it('stays hidden with a single condition', async () => {

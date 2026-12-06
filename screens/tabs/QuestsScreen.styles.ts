@@ -344,12 +344,10 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
         },
         // #3605: активные условия выдачи над результатами — чипы шапки с крестиком.
         activeConditionsRow: {
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            gap: spacing.xs,
             marginBottom: spacing.sm,
             ...(isMobileW ? { paddingHorizontal: spacing.md } : null),
         },
+        activeConditionsChips: { gap: spacing.xs },
         // #3653: выход из отказа геолокации — тем же видом, что чипы шапки.
         geoFallbackActions: {
             flexDirection: 'row',

@@ -19,6 +19,9 @@ import { questsListQueryOptions } from '@/hooks/questsListQuery';
 import { useQuestBundleQuery } from '@/hooks/questBundleQuery';
 import { useQuestContentLocale } from '@/hooks/useQuestContentLocale';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
+import { reconcilePublishedQuestRows } from '@/components/quests/runtime/questPublishedCatalogRows';
+import { selectQuestHubMembers } from '@/utils/questLocaleHubs';
+import type { QuestDiscoveryLocale } from '@/utils/questDiscovery';
 import {
     adaptMeta,
     adaptBundle,
@@ -98,11 +101,21 @@ const addressedReadFailure = (questId: string | undefined, error: unknown): Ques
 // ===================== ХУКИ =====================
 
 /** Хук для загрузки списка квестов */
-export function useQuestsList(opts?: { enabled?: boolean; trackRefetching?: boolean }) {
+export function useQuestsList(opts?: {
+    enabled?: boolean;
+    trackRefetching?: boolean;
+    localeHub?: Exclude<QuestDiscoveryLocale, 'ru'> | null;
+    preferPublishedCatalog?: boolean;
+}) {
     const enabled = opts?.enabled ?? true;
-    const locale = useQuestContentLocale();
+    const activeLocale = useQuestContentLocale();
+    const localeHub = opts?.localeHub;
+    const locale = localeHub ?? activeLocale;
     const discovery = useQuestDiscovery();
-    const initial = discovery?.locale === locale && discovery.view !== 'home' ? discovery.quests : undefined;
+    const matchingDiscovery = discovery?.locale === locale ? discovery : null;
+    const published = opts?.preferPublishedCatalog && matchingDiscovery?.view === 'catalog' ? matchingDiscovery.quests : null;
+    const initial = !published && !localeHub && matchingDiscovery && matchingDiscovery.view !== 'home'
+        ? matchingDiscovery.quests : undefined;
     const query = useQuery<ApiQuestMeta[]>({
         ...questsListQueryOptions(locale),
         enabled,
@@ -111,10 +124,12 @@ export function useQuestsList(opts?: { enabled?: boolean; trackRefetching?: bool
     });
     const { data, isPending, error, refetch } = query;
 
-    const quests = useMemo<QuestMeta[]>(
-        () => (data ?? []).map(adaptMeta),
-        [data],
-    );
+    const quests = useMemo<QuestMeta[]>(() => {
+        const live = data ?? [];
+        if (published) return (data ? reconcilePublishedQuestRows(published, live) : published).map(adaptMeta);
+        const catalog = live.map(adaptMeta);
+        return localeHub ? selectQuestHubMembers(catalog, localeHub) : catalog;
+    }, [data, localeHub, published]);
 
     if (error) devWarn('Failed to load quests list:', error);
 
@@ -128,7 +143,7 @@ export function useQuestsList(opts?: { enabled?: boolean; trackRefetching?: bool
     const refetching = opts?.trackRefetching ? query.isFetching : false;
     // #3227: экран получает факт сбоя, а не текст ошибки — упавший каталог ничего
     // не говорит о существовании адреса и для всех лендингов означает `error`.
-    return { quests, loading: enabled && isPending, failed: Boolean(error), refetch: retry, refetching };
+    return { quests, loading: !published && enabled && isPending, failed: !published && Boolean(error), refetch: retry, refetching };
 }
 
 /**

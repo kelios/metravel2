@@ -53,6 +53,9 @@ jest.mock('@/utils/questAdapters', () => ({
     durationMin: m.duration_min ?? undefined,
     difficulty: m.difficulty || undefined,
     tags: m.tags ? Object.keys(m.tags) : undefined,
+    countryCode: m.country_code,
+    isCompletedByMe: m.is_completed_by_me,
+    completionsCount: m.completions_count,
   }),
   adaptBundle: (b: any) => ({
     id: b.id,
@@ -74,6 +77,8 @@ import {
 } from '@/hooks/useQuestsApi';
 import { queryKeys } from '@/api/queryKeys';
 import { getQuestContentLocale } from '@/api/questContentLocale';
+import { QuestDiscoveryContext } from '@/components/quests/runtime/QuestDiscoveryContext';
+import type { QuestDiscovery } from '@/utils/questDiscovery';
 
 // ---- Fixtures ----
 
@@ -184,6 +189,43 @@ describe('useQuestsApi hooks', () => {
       // #3227: экран получает факт сбоя, текст ошибки из хука не выходит.
       expect(result.current.failed).toBe(true);
       expect(result.current).not.toHaveProperty('error');
+    });
+
+    it.each(['ru', 'pl'] as const)('keeps the published country counts and applies live progress (%s)', async (locale) => {
+      const title = locale === 'pl' ? 'Tajemnica smoka' : 'Тайна дракона';
+      const polish = { ...API_META, country_code: 'PL', title, content_locale: locale, served_locales: [locale] };
+      const missingFromLive = { ...polish, id: 2, quest_id: 'warsaw-secret' };
+      let discovery = {
+        view: 'catalog', locale, quests: [polish, missingFromLive],
+      } as QuestDiscovery;
+      const live = [
+        { ...polish, title: 'Stale label', country_code: 'BY', completions_count: 7, is_completed_by_me: true },
+        { ...polish, id: 3, quest_id: 'newer-live-quest' },
+      ];
+      let finishFetch!: (items: typeof live) => void;
+      mockFetchQuestsList.mockReturnValueOnce(new Promise((resolve) => { finishFetch = resolve; }));
+      const withDiscovery = ({ children }: { children: ReactNode }) => createElement(wrapper, null,
+        createElement(QuestDiscoveryContext.Provider, { value: discovery }, children));
+      const { result, rerender } = await renderHook(() => useQuestsList({
+        localeHub: locale === 'pl' ? locale : null,
+        preferPublishedCatalog: true,
+      }), { wrapper: withDiscovery });
+
+      const polishIds = () => result.current.quests.filter((quest) => quest.countryCode === 'PL').map((quest) => quest.id);
+      expect(result.current.loading).toBe(false);
+      expect(polishIds()).toEqual(['krakow-dragon', 'warsaw-secret']);
+      expect(queryClient.getQueryData(queryKeys.questsCatalog(locale))).toBeUndefined();
+
+      await act(async () => finishFetch(live));
+      await waitFor(() => expect(result.current.quests[0]).toMatchObject({
+        countryCode: 'PL', title, isCompletedByMe: true, completionsCount: 7,
+      }));
+      expect(polishIds()).toEqual(['krakow-dragon', 'warsaw-secret']);
+      expect(queryClient.getQueryData(queryKeys.questsCatalog(locale))).toEqual(live);
+
+      discovery = { ...discovery, quests: [polish] } as QuestDiscovery;
+      await rerender();
+      expect(polishIds()).toEqual(['krakow-dragon']);
     });
 
   });

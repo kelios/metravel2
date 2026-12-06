@@ -197,9 +197,6 @@ describe('locale hub membership', () => {
     const refetched = [served, noindex, noField, ruOnly].map(adaptMeta)
     expect(ids(selectQuestHubMembers(refetched, 'pl'))).toEqual(['served'])
     expect(ids(selectQuestHubMembers(refetched, 'en'))).toEqual(['served'])
-    // #3360: перезапрос сужает, но не расширяет состав, опубликованный в HTML хаба.
-    expect(ids(selectQuestHubMembers(refetched, 'pl', new Set(['other'])))).toEqual([])
-    expect(ids(selectQuestHubMembers(refetched, 'pl', new Set(['served'])))).toEqual(['served'])
     // The Russian catalogue is not a hub and is not filtered.
     expect(ids(refetched)).toEqual(['served', 'noindex', 'old-cache', 'ru-only'])
   })

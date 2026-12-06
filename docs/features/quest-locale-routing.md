@@ -56,9 +56,12 @@ loader catch-all для `/{locale}/quests` зовёт `loadQuestDiscovery(reques
 `components/quests/runtime/QuestLocaleHubCatalog.web.tsx` (статический импорт
 границы в catch-all переносил FAQ каталога в `__shared:quests-catalog`): каталог стартует
 с этих строк, указатель `QuestsCatalogDirectory` ссылается на каждого участника
-(`/{locale}/quests/<cityId>/<slug>`), JSON-LD — на те же адреса. Клиентский
-перезапрос `/api/quests/?lang=` только сужает состав: `selectQuestHubMembers`
-получает множество опубликованных id и не добавляет квест, которого нет в HTML.
+(`/{locale}/quests/<cityId>/<slug>`), JSON-LD — на те же адреса. #3767:
+опубликованный ответ `discovery` определяет состав и географию хаба на сервере
+и после гидратации. Из `/api/quests/?compact=1&lang=` экран обновляет счётчики
+и личные состояния совпавших по `quest_id` квестов. Изменения состава, в том числе
+снятие перевода, вступают в силу при загрузке новой публикации. При отсутствии
+ответа `discovery` запасной список строится по `served_locales` компактного API.
 Head хаба (title, description)
 берётся из записи `/quests` в `utils/seoRoutes/staticRoutes.js` на языке адреса.
 Общий `utils/questLocaleRouting.js` проверяет locale, положительный безопасный

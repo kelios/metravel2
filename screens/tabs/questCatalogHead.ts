@@ -1,4 +1,5 @@
 import { translate as i18nT } from '@/i18n';
+import { formatInteger } from '@/i18n/format';
 import {
     BIKE_FILTER_ID, COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, KIDS_FILTER_ID, NEARBY_ID, REVIEWED_FILTER_ID,
     UNCOMPLETED_FILTER_ID,
@@ -14,8 +15,13 @@ export function buildQuestCatalogHead(input: QuestCatalogHeadInput): QuestCatalo
     return { title: buildTitle(input), description: buildDescription(input) };
 }
 
-function buildTitle({ selectedCityId, selectedCityName, themeLabel, nearbyCount, hasUserLoc, mapAreaActive, questsCount }: QuestCatalogHeadInput): string {
+function buildTitle({ selectedCityId, selectedCityName, searchPlaceName, themeLabel, nearbyCount, hasUserLoc, mapAreaActive, questsCount }: QuestCatalogHeadInput): string {
     const noun = () => i18nT('quests:screens.tabs.QuestsScreen.questNoun', { count: questsCount });
+    if (searchPlaceName) {
+        return i18nT('quests:screens.tabs.QuestsScreen.placeSearchTitle', {
+            value1: searchPlaceName, value2: formatInteger(questsCount), value3: noun(),
+        });
+    }
     if (mapAreaActive) {
         return i18nT('quests:screens.tabs.QuestsScreen.kvesty_oblast_na_karte_value1_value2_metrave_0008ee0f', { value1: questsCount, value2: noun() });
     }

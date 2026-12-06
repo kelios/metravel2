@@ -296,6 +296,7 @@ export const QUEST_CATALOG_SEARCH_MAX_LENGTH = 120;
  * и важнее хранилища — тем же правилом, что `resolveQuestCatalogUrlSelection`.
  */
 export const QUEST_CATALOG_RESTORED_CLASS = 'quests-slice-restored';
+export const QUEST_CATALOG_CONDITIONS_CLASS = 'quests-conditions-restored';
 
 export function getQuestCatalogRestoredSelectionScript(): string {
     const key = JSON.stringify(STORAGE_SELECTED_CITY);
@@ -303,14 +304,38 @@ export function getQuestCatalogRestoredSelectionScript(): string {
     const cls = JSON.stringify(QUEST_CATALOG_RESTORED_CLASS);
     const themes = JSON.stringify(getQuestThemeDefinitions().map((theme) => ({ id: theme.id, season: theme.season, preview: getQuestThemePreviewWindow(theme) })));
     const seasons = JSON.stringify(SEASONAL_THEMES.map(({ id, priority, rules }) => ({ id, priority, rules })));
-    return `(function(){try{var p=window.location.pathname.replace(/\\/+$/,'');if(p!=='/quests')return;var q=new URLSearchParams(window.location.search),v=null,u=false,ks=${JSON.stringify(QUEST_CATALOG_URL_PARAMS)};for(var k=0;k<ks.length;k++)if(q.has(ks[k]))u=true;if(u){var c=(q.get('city')||'').trim(),n=(q.get('country')||'').trim(),sl=(q.get('slice')||'').trim().toLowerCase();if((c&&c.indexOf('__')!==0&&c.indexOf('&')<0)||/^[a-z]{2}$/i.test(n)||(!q.has('theme')&&${JSON.stringify(Object.keys(QUEST_CATALOG_SLICE_BY_SLUG))}.indexOf(sl)>=0))v='url';if(q.has('theme')){var a=q.getAll('theme'),id=a.length===1?a[0].trim().toLowerCase():'',ts=${themes},now=new Date(),today={month:now.getMonth()+1,day:now.getDate()},calendar=${seasonalCalendarCore.toString()},isActive=${questThemeActiveCore.toString()},active=calendar(${seasons},{year:now.getFullYear(),month:today.month,day:today.day}).activeId;for(var i=0;i<ts.length;i++){if(ts[i].id===id&&isActive(ts[i],today,active,null))v=${JSON.stringify(THEME_FILTER_PREFIX)}+id}}}else{v=window.localStorage.getItem(${key})}if(v&&${keep}.indexOf(v)<0)document.documentElement.classList.add(${cls})}catch(_){}})();`;
+    return `(function(){try{
+      var path=window.location.pathname.replace(/\\/+$/,'');
+      if(!/^\\/(?:(?:be|uk|pl|en)\\/)?quests$/.test(path))return;
+      var query=new URLSearchParams(window.location.search),selection=null;
+      var root=document.documentElement.classList;
+      if(${JSON.stringify(QUEST_CATALOG_URL_PARAMS)}.some(function(name){return query.has(name)})){
+        function single(name){var values=query.getAll(name);return values.length===1?values[0].trim():''}
+        var city=single('city'),country=single('country');
+        var place=/^[a-z]{2}$/i.test(country)||Boolean(city&&city.indexOf('__')!==0&&city.indexOf('&')<0);
+        var slice=${JSON.stringify(Object.keys(QUEST_CATALOG_SLICE_BY_SLUG))}.indexOf(single('slice').toLowerCase())>=0;
+        if(query.has('theme')){
+          var id=single('theme').toLowerCase(),themes=${themes},now=new Date();
+          var today={month:now.getMonth()+1,day:now.getDate()};
+          var calendar=${seasonalCalendarCore.toString()},isActive=${questThemeActiveCore.toString()};
+          var active=calendar(${seasons},{year:now.getFullYear(),month:today.month,day:today.day}).activeId;
+          slice=themes.some(function(theme){return theme.id===id&&isActive(theme,today,active,null)});
+        }
+        var search=Boolean(single('q'));
+        if(place||slice)selection='url';
+        if(Number(place)+Number(slice)+Number(search)>=2)root.add(${JSON.stringify(QUEST_CATALOG_CONDITIONS_CLASS)});
+      }else{selection=window.localStorage.getItem(${key})}
+      if(selection&&${keep}.indexOf(selection)<0)root.add(${cls});
+    }catch(_){}})();`;
 }
 
 export function getQuestCatalogRestoredSelectionCss(): string {
-    return `html.${QUEST_CATALOG_RESTORED_CLASS} [data-quests-seo-slot]{display:none!important}`;
+    const reserve = `html.${QUEST_CATALOG_CONDITIONS_CLASS} [data-testid="quests-active-conditions-slot"],[data-testid="quests-active-conditions-loading"]`;
+    return `html.${QUEST_CATALOG_RESTORED_CLASS} [data-quests-seo-slot]{display:none!important}
+${reserve}{min-height:44px}@media(min-width:768px){${reserve}{min-height:38px}}`;
 }
 
 export function releaseQuestCatalogRestoredClass(): void {
     if (typeof document === 'undefined') return;
-    document.documentElement.classList.remove(QUEST_CATALOG_RESTORED_CLASS);
+    document.documentElement.classList.remove(QUEST_CATALOG_RESTORED_CLASS, QUEST_CATALOG_CONDITIONS_CLASS);
 }

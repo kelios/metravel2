@@ -504,7 +504,7 @@ function QuestsContentPanel({
     const mobileTitleBlock = isMobile ? titleBlock : null;
     const conditionCount = conditions ? countQuestCatalogConditions(conditions) : 0;
     const conditionsRow = conditions && conditionCount >= 2 ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={Platform.OS === 'web' ? <View testID="quests-active-conditions-loading" /> : null}>
             <QuestsActiveConditions model={conditions} styles={styles} colors={colors} />
         </Suspense>
     ) : null;
@@ -558,7 +558,7 @@ function QuestsContentPanel({
 
             {mobileTitleBlock}
 
-            {conditionsRow}
+            {Platform.OS === 'web' ? <View testID="quests-active-conditions-slot">{conditionsRow}</View> : conditionsRow}
 
             {noticeSlot}
 

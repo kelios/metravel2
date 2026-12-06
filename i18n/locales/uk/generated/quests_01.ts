@@ -444,6 +444,7 @@ export const questsGenerated1 = {
   "screens.tabs.QuestsScreen.questNoun_other": "квестів",
   "screens.tabs.QuestsSidebar.showCountryQuests": "Показати квести: {{value1}}, {{value2}}",
   "screens.tabs.QuestsSidebar.countryLandingA11y": "Усі квести країни {{value1}} — {{value2}}",
+  "screens.tabs.QuestsScreen.placeSearchTitle": "Пошук квестів: {{value1}} — {{value2}} {{value3}} | MeTravel",
   "screens.tabs.QuestsSidebar.countryAllQuests": "Усі квести країни",
   "screens.tabs.QuestsSidebar.countryHasSelection": "{{value1}}, вибрано",
   "screens.tabs.QuestsSidebar.hideCountryQuests": "Сховати квести: {{value1}}, {{value2}}",

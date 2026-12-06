@@ -158,8 +158,8 @@ describe('QuestsContentPanel', () => {
 
     /**
      * #1790: переключатель «Популярные» показывается ровно тогда, когда экран
-     * сказал, что сортировать есть что, и подписывается по своему состоянию —
-     * иначе a11y-имя обещало бы включить уже включённую сортировку.
+     * сказал, что сортировать есть что. Постоянное имя называет режим;
+     * `aria-pressed` сообщает, включён ли он (#3737).
      */
     describe('popular sort chip', () => {
         it('stays hidden while the slice has nothing to reorder', async () => {
@@ -221,7 +221,7 @@ describe('QuestsContentPanel', () => {
             expect(getByTestId('quests-grid-skeleton').children).toHaveLength(2);
         });
 
-        it('offers to sort, then to undo it, and reports the state to assistive tech', async () => {
+        it('keeps the sort name and announces the pressed state in both directions', async () => {
             const onSelectSortOrder = jest.fn();
             const { getByTestId, rerender } = await render(
                 <QuestsContentPanel
@@ -232,8 +232,9 @@ describe('QuestsContentPanel', () => {
             );
 
             const chip = getByTestId('quests-sort-popular');
-            expect(chip.props.accessibilityLabel).toBe('Сортировать по популярности');
+            expect(chip.props.accessibilityLabel).toBe('Популярные');
             expect(chip.props.accessibilityState.selected).toBe(false);
+            expect(chip.props['aria-pressed']).toBe(false);
             await fireEvent.press(chip);
             expect(onSelectSortOrder).toHaveBeenCalledWith('popular');
 
@@ -247,8 +248,25 @@ describe('QuestsContentPanel', () => {
             );
 
             const activeChip = getByTestId('quests-sort-popular');
-            expect(activeChip.props.accessibilityLabel).toBe('Вернуть обычный порядок');
+            expect(activeChip.props.accessibilityLabel).toBe('Популярные');
             expect(activeChip.props.accessibilityState.selected).toBe(true);
+            expect(activeChip.props['aria-pressed']).toBe(true);
+            await fireEvent.press(activeChip);
+            expect(onSelectSortOrder.mock.calls).toEqual([['popular'], ['popular']]);
+
+            await rerender(
+                <QuestsContentPanel
+                    {...makeBaseProps()}
+                    availableSortOrders={['popular']}
+                    activeSortOrder="default"
+                    onSelectSortOrder={onSelectSortOrder}
+                />,
+            );
+            expect(getByTestId('quests-sort-popular').props).toMatchObject({
+                accessibilityLabel: 'Популярные',
+                accessibilityState: { selected: false },
+                'aria-pressed': false,
+            });
         });
     });
 
@@ -278,7 +296,8 @@ describe('QuestsContentPanel', () => {
             expect(queryByTestId('quests-sort-popular')).toBeNull();
 
             const chip = getByTestId('quests-sort-rating');
-            expect(chip.props.accessibilityLabel).toBe('Сортировать по рейтингу');
+            expect(chip.props.accessibilityLabel).toBe('По рейтингу');
+            expect(chip.props['aria-pressed']).toBe(false);
             await fireEvent.press(chip);
             expect(onSelectSortOrder).toHaveBeenCalledWith('rating');
         });
@@ -291,11 +310,16 @@ describe('QuestsContentPanel', () => {
                     activeSortOrder="rating"
                 />,
             );
-            expect(getByTestId('quests-sort-rating').props.accessibilityState.selected).toBe(true);
-            expect(getByTestId('quests-sort-popular').props.accessibilityState.selected).toBe(false);
-            expect(getByTestId('quests-sort-rating').props.accessibilityLabel).toBe(
-                'Вернуть обычный порядок',
-            );
+            expect(getByTestId('quests-sort-rating').props).toMatchObject({
+                accessibilityLabel: 'По рейтингу',
+                accessibilityState: { selected: true },
+                'aria-pressed': true,
+            });
+            expect(getByTestId('quests-sort-popular').props).toMatchObject({
+                accessibilityLabel: 'Популярные',
+                accessibilityState: { selected: false },
+                'aria-pressed': false,
+            });
         });
     });
 

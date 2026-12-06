@@ -70,7 +70,6 @@ import { useQuestCatalogOrder, useQuestCatalogSearchAnalytics, useQuestCatalogSe
 import { translate as i18nT } from '@/i18n'
 import type { SupportedLocale } from '@/i18n/config'
 import { buildQuestLocaleHubPath } from '@/utils/questLocaleRouting'
-import { selectQuestHubMembers } from '@/utils/questLocaleHubs'
 import { QuestCatalogLocaleContext } from './questCatalogLocale'
 
 const { spacing, radii } = DESIGN_TOKENS;
@@ -156,15 +155,8 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const mapLocationAttemptedRef = useRef(false);
 
     // API data
-    const { quests: listedQuests, loading: questsLoading, failed: questsError } = useQuestsList();
+    const { quests: ALL_QUESTS, loading: questsLoading, failed: questsError } = useQuestsList({ localeHub, preferPublishedCatalog: !route });
     const discovery = useQuestDiscovery();
-    // #3360: the hub's server-published members cap what a client refetch may show.
-    const hubPublished = useMemo(() => (localeHub && discovery?.locale === localeHub
-        ? new Set(discovery.quests.map((quest) => quest.quest_id)) : null), [localeHub, discovery]);
-    const ALL_QUESTS = useMemo(
-        () => localeHub ? selectQuestHubMembers(listedQuests, localeHub, hubPublished) : listedQuests,
-        [listedQuests, localeHub, hubPublished],
-    );
     const catalogPath = (localeHub && buildQuestLocaleHubPath(localeHub)) || '/quests';
     // SSR catalogue: JSON-LD goes in the body, Head never reaches SSR HTML (#2817).
     const jsonLdInBody = Boolean(discovery);
@@ -231,10 +223,10 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     // Keep the first-frame geometry until the focused catalogue has committed
     // both the restored selection and its loaded header.
     useEffect(() => {
-        if (isFocused && selectionRestored && dataLoaded && Platform.OS === 'web') {
+        if (isFocused && selectionRestored && dataLoaded && searchTerm === searchQuery.trim().toLowerCase() && Platform.OS === 'web') {
             releaseQuestCatalogRestoredClass();
         }
-    }, [isFocused, selectionRestored, dataLoaded]);
+    }, [isFocused, selectionRestored, dataLoaded, searchQuery, searchTerm]);
 
     // #3605: место заменяет место, подборка — подборку, второе условие остаётся;
     // передача с другого экрана (`replace`) задаёт выбор целиком.
@@ -579,6 +571,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
     const { title: titleText, description: descText } = useQuestCatalogHead({
         selectedCityId, selectedCityName, themeLabel: selectedTheme?.label ?? null, countryName: selectedCountry?.name ?? null,
+        searchPlaceName: catalogSettled && !searchResult?.failed && searchTerm ? conditionPlaceName : null,
         nearbyCount, hasUserLoc: Boolean(userLoc), mapAreaActive: Boolean(activeMapAreaCenter), questsCount: questsAll.length,
     }, !route);
     const questsStructuredData = createQuestCatalogStructuredData({

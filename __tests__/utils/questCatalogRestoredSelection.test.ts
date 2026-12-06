@@ -11,6 +11,7 @@ import {
   resolveQuestThemeQuery,
   BIKE_FILTER_ID,
   NEARBY_ID,
+  QUEST_CATALOG_CONDITIONS_CLASS,
   QUEST_CATALOG_RESTORED_CLASS,
   REVIEWED_FILTER_ID,
   STORAGE_SELECTED_CITY,
@@ -57,12 +58,35 @@ describe('сохранённый срез каталога квестов до �
   })
 
   it('CSS прячет оба слота SEO-текста только под классом; экран снимает класс', () => {
-    expect(getQuestCatalogRestoredSelectionCss()).toBe(
+    expect(getQuestCatalogRestoredSelectionCss()).toContain(
       `html.${QUEST_CATALOG_RESTORED_CLASS} [data-quests-seo-slot]{display:none!important}`,
     )
     runHeadScript('/quests', REVIEWED_FILTER_ID)
     releaseQuestCatalogRestoredClass()
     expect(document.documentElement.classList.contains(QUEST_CATALOG_RESTORED_CLASS)).toBe(false)
+  })
+
+  it.each([
+    ['/quests?city=1&slice=kids', true],
+    ['/pl/quests?country=pl&q=zamek', true],
+    ['/quests?city=1&country=pl', false],
+    ['/quests?city=1&slice=kids&slice=bike', false],
+    ['/quests?city=1&q=%20', false],
+    ['/quests?city=1&view=map', false],
+    ['/quests/krakow?city=1&slice=kids', false],
+  ])('резервирует ряд по условиям адреса %s', (url, reserves) => {
+    runHeadScript(url, null)
+    expect(document.documentElement.classList.contains(QUEST_CATALOG_CONDITIONS_CLASS)).toBe(reserves)
+    releaseQuestCatalogRestoredClass()
+    expect(document.documentElement.classList.contains(QUEST_CATALOG_CONDITIONS_CLASS)).toBe(false)
+  })
+
+  it('reserves the same geometry before hydration and while the condition chunk loads', () => {
+    const css = getQuestCatalogRestoredSelectionCss()
+    const slot = `html.${QUEST_CATALOG_CONDITIONS_CLASS} [data-testid="quests-active-conditions-slot"]`
+    const loading = '[data-testid="quests-active-conditions-loading"]'
+    expect(css).toContain(`${slot},${loading}{min-height:44px}`)
+    expect(css).toContain(`@media(min-width:768px){${slot},${loading}{min-height:38px}}`)
   })
 
   it('голова страницы подключает скрипт и CSS, слоты вводки помечены', () => {

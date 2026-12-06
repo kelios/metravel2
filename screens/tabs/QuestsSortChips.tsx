@@ -31,24 +31,18 @@ const SORT_ORDER_CHIPS: {
     // компилируется молча, а на web `i18nT` принимает уже инлайненный babel'ем
     // литерал — заявленный `string` разошёлся бы с фактическим значением.
     labelKey: TranslationKey;
-    onKey: TranslationKey;
-    offKey: TranslationKey;
 }[] = [
     {
         order: 'popular',
         icon: 'trending-up',
         testID: 'quests-sort-popular',
         labelKey: 'quests:screens.tabs.QuestsContentPanel.popularSortLabel',
-        onKey: 'quests:screens.tabs.QuestsContentPanel.popularSortA11yOn',
-        offKey: 'quests:screens.tabs.QuestsContentPanel.popularSortA11yOff',
     },
     {
         order: 'rating',
         icon: 'star',
         testID: 'quests-sort-rating',
         labelKey: 'quests:screens.tabs.QuestsContentPanel.ratingSortLabel',
-        onKey: 'quests:screens.tabs.QuestsContentPanel.ratingSortA11yOn',
-        offKey: 'quests:screens.tabs.QuestsContentPanel.ratingSortA11yOff',
     },
 ];
 
@@ -78,16 +72,19 @@ function QuestsSortChips({
             {SORT_ORDER_CHIPS.map((chip) => {
                 if (!availableSortOrders.includes(chip.order)) return null;
                 const isActive = activeSortOrder === chip.order;
+                const label = i18nT(chip.labelKey);
                 const chipStyle = [styles.sortChip, isActive && styles.sortChipActive];
                 const content = (
                     <>
                         <Feather
-                            name={chip.icon}
+                            name={isActive ? 'check' : chip.icon}
                             size={13}
                             color={isActive ? colors.textOnPrimary : colors.primary}
+                            accessible={false}
+                            aria-hidden
                         />
                         <Text style={[styles.sortChipText, isActive && styles.sortChipTextActive]}>
-                            {i18nT(chip.labelKey)}
+                            {label}
                         </Text>
                     </>
                 );
@@ -97,8 +94,9 @@ function QuestsSortChips({
                         style={touchTarget ? styles.mobileChipHit : chipStyle}
                         onPress={() => onSelectSortOrder(chip.order)}
                         accessibilityRole="button"
-                        accessibilityLabel={isActive ? i18nT(chip.offKey) : i18nT(chip.onKey)}
+                        accessibilityLabel={label}
                         accessibilityState={{ selected: isActive }}
+                        aria-pressed={isActive}
                         hitSlop={8}
                         testID={chip.testID}
                     >

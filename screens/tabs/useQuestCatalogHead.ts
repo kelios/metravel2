@@ -8,6 +8,7 @@ export type QuestCatalogHeadInput = {
     /** Главное условие: подборка, иначе место. */
     selectedCityId: string;
     selectedCityName: string | null;
+    searchPlaceName: string | null;
     themeLabel: string | null;
     countryName: string | null;
     nearbyCount: number | null;

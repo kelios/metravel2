@@ -444,6 +444,7 @@ export const questsGenerated1 = {
   "screens.tabs.QuestsScreen.questNoun_other": "quests",
   "screens.tabs.QuestsSidebar.showCountryQuests": "Show quests: {{value1}}, {{value2}}",
   "screens.tabs.QuestsSidebar.countryLandingA11y": "All quests in {{value1}} — {{value2}}",
+  "screens.tabs.QuestsScreen.placeSearchTitle": "Quest search: {{value1}} — {{value2}} {{value3}} | MeTravel",
   "screens.tabs.QuestsSidebar.countryAllQuests": "All quests in the country",
   "screens.tabs.QuestsSidebar.countryHasSelection": "{{value1}}, selected",
   "screens.tabs.QuestsSidebar.hideCountryQuests": "Hide quests: {{value1}}, {{value2}}",
