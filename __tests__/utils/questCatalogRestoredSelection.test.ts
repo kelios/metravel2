@@ -83,10 +83,10 @@ describe('сохранённый срез каталога квестов до �
 
   it('reserves the same geometry before hydration and while the condition chunk loads', () => {
     const css = getQuestCatalogRestoredSelectionCss()
-    const slot = `html.${QUEST_CATALOG_CONDITIONS_CLASS} [data-testid="quests-active-conditions-slot"]`
-    const loading = '[data-testid="quests-active-conditions-loading"]'
-    expect(css).toContain(`${slot},${loading}{min-height:44px}`)
-    expect(css).toContain(`@media(min-width:768px){${slot},${loading}{min-height:38px}}`)
+    const slot = '[data-testid="quests-active-conditions-slot"]'
+    const reserve = `html.${QUEST_CATALOG_CONDITIONS_CLASS} ${slot},${slot}[data-conditions-active="true"]`
+    expect(css).toContain(`${reserve}{min-height:44px}`)
+    expect(css).toContain(`@media(min-width:768px){${reserve}{min-height:38px}}`)
   })
 
   it('голова страницы подключает скрипт и CSS, слоты вводки помечены', () => {

@@ -794,6 +794,20 @@ select:focus-visible {
  * and apply the desktop spacing through CSS media queries before first paint;
  * React can then reveal live breakpoint state without moving existing content.
  */
+[data-testid="quests-sidebar-preview"] {
+  flex: 1;
+  max-height: 100vh;
+  overflow: hidden;
+  padding: 16px 24px;
+  background: var(--color-surface);
+}
+
+[data-testid="quests-sidebar-preview"] > * {
+  line-height: 44px;
+  font-size: 14px;
+  color: var(--color-text);
+}
+
 @media (min-width: 768px) {
   /* Desktop-шапка каталога — один ряд высотой 36px: заголовок со счётчиком и
      чипами слева, поиск фиксированной ширины справа (QuestsScreen.styles.ts). */

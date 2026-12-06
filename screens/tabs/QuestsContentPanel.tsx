@@ -503,8 +503,9 @@ function QuestsContentPanel({
     );
     const mobileTitleBlock = isMobile ? titleBlock : null;
     const conditionCount = conditions ? countQuestCatalogConditions(conditions) : 0;
-    const conditionsRow = conditions && conditionCount >= 2 ? (
-        <Suspense fallback={Platform.OS === 'web' ? <View testID="quests-active-conditions-loading" /> : null}>
+    const showConditions = conditionCount >= 2;
+    const conditionsRow = conditions && showConditions ? (
+        <Suspense fallback={null}>
             <QuestsActiveConditions model={conditions} styles={styles} colors={colors} />
         </Suspense>
     ) : null;
@@ -531,7 +532,7 @@ function QuestsContentPanel({
                 nearbyWithLocation={placeId === nearbyId && !!userLoc}
                 citySelected={!!selectedCityId}
                 completedSlice={selectedCityId === COMPLETED_FILTER_ID}
-                combinedConditions={conditionCount >= 2 && !(placeId === nearbyId && !userLoc)}
+                combinedConditions={showConditions && !(placeId === nearbyId && !userLoc)}
                 isMobile={isMobile}
                 onClearSearch={clearSearch}
                 onResetFilters={onResetFilters}
@@ -558,7 +559,11 @@ function QuestsContentPanel({
 
             {mobileTitleBlock}
 
-            {Platform.OS === 'web' ? <View testID="quests-active-conditions-slot">{conditionsRow}</View> : conditionsRow}
+            {Platform.OS === 'web' ? (
+                <View testID="quests-active-conditions-slot" {...webDataSetProps({ conditionsActive: showConditions })}>
+                    {conditionsRow}
+                </View>
+            ) : conditionsRow}
 
             {noticeSlot}
 

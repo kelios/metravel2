@@ -13,6 +13,7 @@ import { getQuestSectionStyles } from './questSectionStyles'
 
 export type QuestSectionFrameProps = {
   sidebar: ReactNode
+  sidebarPreview?: ReactNode
   drawerSidebar: ReactNode
   drawerOpen: boolean
   onCloseDrawer: () => void
@@ -20,7 +21,7 @@ export type QuestSectionFrameProps = {
 }
 
 /** Navigation chrome only: the page keeps its existing scroll host. */
-export function QuestSectionFrame({ sidebar, drawerSidebar, drawerOpen, onCloseDrawer, children }: QuestSectionFrameProps) {
+export function QuestSectionFrame({ sidebar, sidebarPreview, drawerSidebar, drawerOpen, onCloseDrawer, children }: QuestSectionFrameProps) {
   const { width } = useBreakpoints()
   const { overlay } = getQuestCatalogSidebarGeometry(width)
   const colors = useThemedColors()
@@ -89,7 +90,7 @@ export function QuestSectionFrame({ sidebar, drawerSidebar, drawerOpen, onCloseD
             })
             : breakpointLayoutProps(QUEST_FILTER_FRAME_LAYOUT, 'aside'))}
           testID={showDrawer ? 'quests-mobile-sidebar' : 'quests-desktop-sidebar-slot'}>
-          {mountSidebar ? (overlay ? drawerSidebar : sidebar) : null}
+          {mountSidebar ? (overlay ? drawerSidebar : sidebar) : sidebarPreview}
         </View>
       ) : (
         // Native keeps conditional mounts: hidden live Yoga trees are unsafe (#1563).

@@ -14,6 +14,10 @@ export type QuestCountryGroup = {
 /** Сборная группа городов без кода страны: у неё нет имени и нет пункта «вся страна». */
 export const OTHER_COUNTRY_CODE = 'OTHER';
 
+export function countQuestCountry(group: QuestCountryGroup, cityQuestCountById: Record<string, number>): number {
+    return group.cities.reduce((total, city) => total + (cityQuestCountById[city.id] || 0), 0);
+}
+
 export type SelectedQuestCountry<TQuest> = {
     code: string;
     name: string;

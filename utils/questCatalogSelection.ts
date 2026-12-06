@@ -330,7 +330,8 @@ export function getQuestCatalogRestoredSelectionScript(): string {
 }
 
 export function getQuestCatalogRestoredSelectionCss(): string {
-    const reserve = `html.${QUEST_CATALOG_CONDITIONS_CLASS} [data-testid="quests-active-conditions-slot"],[data-testid="quests-active-conditions-loading"]`;
+    const slot = '[data-testid="quests-active-conditions-slot"]';
+    const reserve = `html.${QUEST_CATALOG_CONDITIONS_CLASS} ${slot},${slot}[data-conditions-active="true"]`;
     return `html.${QUEST_CATALOG_RESTORED_CLASS} [data-quests-seo-slot]{display:none!important}
 ${reserve}{min-height:44px}@media(min-width:768px){${reserve}{min-height:38px}}`;
 }

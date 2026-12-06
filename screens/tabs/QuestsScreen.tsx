@@ -2,6 +2,8 @@ import React, { useMemo, useState, useEffect, useCallback, useRef, Suspense } fr
 import {
     Platform,
     Dimensions,
+    Text,
+    View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -60,7 +62,7 @@ import { canRankQuestsByRating } from '@/utils/questRatingOrder';
 import type { QuestSortOrder } from './questsShared';
 import { useQuestCatalogHandoff } from './useQuestCatalogHandoff';
 import { useQuestCatalogSelection, type QuestCatalogRouteSelection } from './useQuestCatalogSelection';
-import { useQuestCountrySelection } from './useQuestCountrySelection';
+import { countQuestCountry, useQuestCountrySelection } from './useQuestCountrySelection';
 import { useQuestCatalogSearchQuery } from './useQuestCatalogSearchQuery';
 import { useQuestCatalogViewMode } from './useQuestCatalogViewMode';
 import { useQuestCatalogUrlSync } from './useQuestCatalogUrlSync';
@@ -277,26 +279,25 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     }, [handleSelectCity]);
 
 
-    // Без сохранённого/валидного выбора показываем явное состояние «Все
-    // квесты». Оно не должно визуально маскироваться под геофильтр «Рядом».
+    // У чипов и восстановления один набор известных условий (#3766).
+    const canonicalPlaceId = cityCatalog.canonicalCityIdById[placeId] ?? placeId;
+    const conditionCity = CITIES.find((city) => city.id === canonicalPlaceId);
+    const conditionPlaceName = selectedCountry?.name ?? conditionCity?.name ?? null;
+    const conditionPlaceId = conditionCity || selectedCountry || canonicalPlaceId === NEARBY_ID
+        ? canonicalPlaceId : ALL_QUESTS_ID;
+    const conditionSliceId = sliceId && (personalSlices.isSelectionValid(sliceId)
+        || sliceId === KIDS_FILTER_ID || sliceId === BIKE_FILTER_ID
+        || (sliceId === REVIEWED_FILTER_ID && reviewedQuests.length > 0) || selectedTheme) ? sliceId : null;
+
+    // Без сохранённого/валидного выбора показываем явное состояние «Все квесты».
     useEffect(() => {
         if (!dataLoaded || questsError) return;
         // URL navigation can commit a newer selection earlier in this effect
         // pass. Never normalize the previous render over that newer intent.
         if (getGeneration() !== selectionGeneration) return;
-        // #3605: место и подборка проверяются по отдельности — неживое условие снимается, второе остаётся.
-        const canonicalPlaceId = cityCatalog.canonicalCityIdById[placeId] ?? placeId;
-        const validIds = new Set(CITIES.map((c) => c.id));
-        const placeValid = canonicalPlaceId === ALL_QUESTS_ID || canonicalPlaceId === NEARBY_ID
-            || Boolean(selectedCountry) || validIds.has(canonicalPlaceId);
-        const sliceValid = !sliceId || personalSlices.isSelectionValid(sliceId)
-            || sliceId === KIDS_FILTER_ID || sliceId === BIKE_FILTER_ID
-            || (sliceId === REVIEWED_FILTER_ID && reviewedQuests.length > 0) || Boolean(selectedTheme);
-        const normalized = composeQuestCatalogSelection({
-            place: placeValid ? canonicalPlaceId : ALL_QUESTS_ID, slice: sliceValid ? sliceId : null,
-        });
+        const normalized = composeQuestCatalogSelection({ place: conditionPlaceId, slice: conditionSliceId });
         if (normalized !== selectionId) void select(normalized);
-    }, [CITIES, cityCatalog.canonicalCityIdById, dataLoaded, questsError, placeId, sliceId, selectionId, selectionGeneration, getGeneration, select, selectedCountry, selectedTheme, reviewedQuests.length, personalSlices]);
+    }, [dataLoaded, questsError, conditionPlaceId, conditionSliceId, selectionId, selectionGeneration, getGeneration, select]);
 
     // Один владелец location-запроса: выбор «Рядом» и открытие карты не должны
     // запускать параллельные permission/current-position вызовы.
@@ -552,12 +553,12 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
     const clearMapArea = useCallback(() => { setActiveMapAreaCenter(null); setPendingMapAreaCenter(null); }, []);
     const clearSearch = useCallback(() => setSearchQuery(''), [setSearchQuery]);
-    const conditionPlaceName = selectedCountry?.name ?? CITIES.find((c) => c.id === placeId)?.name ?? null;
     const conditionSearch = searchTerm ? searchQuery : '';
     const conditions = useMemo<QuestCatalogConditionsModel>(() => ({
-        selectionRef, placeId, sliceId, themeLabel: selectedTheme?.label ?? null, placeName: conditionPlaceName,
+        selectionRef, placeId: conditionPlaceId, sliceId: conditionSliceId,
+        themeLabel: selectedTheme?.label ?? null, placeName: conditionPlaceName,
         searchTerm: conditionSearch, mapAreaActive: Boolean(activeMapAreaCenter), select, clearMapArea, clearSearch,
-    }), [placeId, sliceId, selectedTheme, conditionPlaceName, conditionSearch, activeMapAreaCenter, select, clearMapArea, clearSearch]);
+    }), [conditionPlaceId, conditionSliceId, selectedTheme, conditionPlaceName, conditionSearch, activeMapAreaCenter, select, clearMapArea, clearSearch]);
 
     // ── SEO ──
     const selectedCityName =
@@ -642,11 +643,31 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         onToggleAllCountryGroups: handleToggleAllCountryGroups,
     };
 
+    const sidebarPreview = useMemo(() => Platform.OS === 'web' && discovery?.view === 'catalog' && citiesByCountry.length > 0 ? (
+        <View testID="quests-sidebar-preview">
+            {citiesByCountry.map((group) => (
+                <Text key={group.code} testID={`quests-country-preview-${group.code}`}>
+                    {`${group.name} ${countQuestCountry(group, cityQuestCountById)}`}
+                </Text>
+            ))}
+        </View>
+    ) : null, [citiesByCountry, cityQuestCountById, discovery]);
+    const sidebar = (
+        <Suspense fallback={usesFilterDrawer ? null : sidebarPreview}>
+            <QuestsSidebar
+                {...sidebarProps}
+                testID={usesFilterDrawer ? undefined : 'quests-desktop-sidebar'}
+                onCloseDrawer={usesFilterDrawer ? closeFilterDrawer : undefined}
+            />
+        </Suspense>
+    );
+
     return (
         <QuestCatalogLocaleContext.Provider value={localeHub}>
         <QuestSectionFrame drawerOpen={filterDrawerOpen} onCloseDrawer={closeFilterDrawer}
-            sidebar={!usesFilterDrawer ? <Suspense fallback={null}><QuestsSidebar {...sidebarProps} testID="quests-desktop-sidebar" /></Suspense> : null}
-            drawerSidebar={<Suspense fallback={null}><QuestsSidebar {...sidebarProps} onCloseDrawer={closeFilterDrawer} /></Suspense>}>
+            sidebarPreview={sidebarPreview}
+            sidebar={usesFilterDrawer ? null : sidebar}
+            drawerSidebar={sidebar}>
             {isFocused && route ? route.seo : null}
             {isFocused && !route && (
                 <InstantSEO

@@ -1,6 +1,6 @@
 import type { MutableRefObject } from 'react';
 
-import { ALL_QUESTS_ID } from '@/utils/questCatalogSelection';
+import { NEARBY_ID } from '@/utils/questCatalogSelection';
 
 /**
  * #3605: выдача каталога — пересечение независимых условий: место (все, «Рядом»,
@@ -34,7 +34,9 @@ export function intersectQuestCatalogResults<T extends { id: string }>(params: {
 export type QuestCatalogConditionsModel = {
     selectionRef: MutableRefObject<string | null>;
     placeId: string;
+    /** Known catalogue slice after resolving the selection. */
     sliceId: string | null;
+    /** Resolved city or country name. Virtual and unknown places have none. */
     placeName: string | null;
     themeLabel: string | null;
     searchTerm: string;
@@ -45,13 +47,11 @@ export type QuestCatalogConditionsModel = {
 };
 
 /**
- * Сколько условий сужает выдачу — без подписей, чтобы стартовый чанк не тянул их
- * ради одного числа. Подпись бывает пустой только у условия, которое экран снимает
- * при нормализации выбора (неизвестный город или подборка), поэтому ряд, получив
- * подписи, сверяет число сам.
+ * Сколько чипов может показать ряд. Известные виртуальные срезы подписываются
+ * в ленивом чанке. Неизвестные значения адреса или хранилища не держат пустой ряд.
  */
 export function countQuestCatalogConditions(model: QuestCatalogConditionsModel): number {
-    return Number(model.mapAreaActive || model.placeId !== ALL_QUESTS_ID)
+    return Number(model.mapAreaActive || model.placeId === NEARBY_ID || Boolean(model.placeName))
         + Number(Boolean(model.sliceId))
         + Number(Boolean(model.searchTerm.trim()));
 }

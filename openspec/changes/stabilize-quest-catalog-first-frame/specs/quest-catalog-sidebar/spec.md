@@ -8,8 +8,14 @@ A catalogue with a matching publication SHALL use its published members and coun
 
 - **GIVEN** the published Polish catalogue has rendered its country groups
 - **WHEN** a background catalogue response omits a valid published member or reflects an older set
-- **THEN** the country count and available country results still agree with the published Polish catalogue
+- **THEN** the label and count visible in raw desktop HTML, the mounted sidebar and available country results all agree with the published Polish catalogue
 - **AND** live progress and counters are reflected for matching quests
+
+#### Scenario: A narrow viewport opens the country drawer
+
+- **GIVEN** the preview rows are in the server document
+- **WHEN** the visitor opens the drawer on a narrow viewport
+- **THEN** only the interactive navigation is visible in the drawer
 
 ### Requirement: The multiple-condition row is stable on entry
 
@@ -18,7 +24,7 @@ A web catalogue opened with two or more valid URL conditions SHALL reserve the r
 #### Scenario: A direct city and slice link loads over a slow connection
 
 - **WHEN** the visitor opens `/quests?city=1&slice=kids`
-- **THEN** completing hydration and loading the condition controls leaves the list start at its initial position
+- **THEN** transferring control from the server placeholder to the client and loading the condition controls leaves the list start at its initial position
 - **AND** either condition can be removed independently
 
 ### Requirement: The city search title reflects the settled result

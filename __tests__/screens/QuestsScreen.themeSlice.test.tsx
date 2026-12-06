@@ -16,6 +16,7 @@ import QuestsScreen from '@/screens/tabs/QuestsScreen';
 
 type ContentProps = ComponentProps<typeof QuestsContentPanel>;
 let mockContentProps: ContentProps;
+const mockRenderedConditionSlices = new Set<string | null | undefined>();
 let mockQuests: QuestMeta[] = [];
 let mockThemeQuery: string | string[] | undefined;
 
@@ -36,6 +37,7 @@ jest.mock('@/hooks/useResponsive', () => ({
 }));
 jest.mock('@/screens/tabs/QuestsContentPanel', () => (props: ContentProps) => {
     mockContentProps = props;
+    mockRenderedConditionSlices.add(props.conditions?.sliceId);
     return null;
 });
 
@@ -70,6 +72,7 @@ beforeEach(async () => {
     (Platform as { OS: string }).OS = 'web';
     mockQuests = CATALOG();
     mockThemeQuery = undefined;
+    mockRenderedConditionSlices.clear();
     await AsyncStorage.clear();
     jest.clearAllMocks();
 });
@@ -103,14 +106,16 @@ it('restores a stored seasonal theme with its quests regardless of the season wi
     expect(AsyncStorage.setItem).not.toHaveBeenCalledWith(STORAGE_SELECTED_CITY, ALL_QUESTS_ID);
 });
 
-it('resets a stored theme that is no longer in the registry', async () => {
-    await AsyncStorage.setItem(STORAGE_SELECTED_CITY, toThemeSelectionId('removed-theme'));
+it('discards an unknown stored theme before reserving chips and keeps a valid city', async () => {
+    const removed = toThemeSelectionId('removed-theme');
+    await AsyncStorage.setItem(STORAGE_SELECTED_CITY, `minsk&${removed}`);
     await render(<QuestsScreen />);
 
     await waitFor(() => {
-        expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID);
-        expect(AsyncStorage.setItem).toHaveBeenCalledWith(STORAGE_SELECTED_CITY, ALL_QUESTS_ID);
+        expect(mockContentProps.selectedCityId).toBe('minsk');
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith(STORAGE_SELECTED_CITY, 'minsk');
     });
+    expect(mockRenderedConditionSlices.has(removed)).toBe(false);
     expect(mockContentProps.questsAll).toHaveLength(3);
 });
 

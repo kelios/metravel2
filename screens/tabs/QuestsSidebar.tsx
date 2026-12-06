@@ -10,7 +10,7 @@ import type { ThemedColors } from '@/hooks/useTheme';
 import type { City, NearbyCity, QuestThemeEntry } from './questsShared';
 import { pluralizeQuest } from './questsShared';
 import { COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, REVIEWED_FILTER_ID, UNCOMPLETED_FILTER_ID } from './QuestsScreen.helpers';
-import { OTHER_COUNTRY_CODE } from './useQuestCountrySelection';
+import { countQuestCountry, OTHER_COUNTRY_CODE } from './useQuestCountrySelection';
 import { toCountrySelectionId } from '@/utils/questCatalogSelection';
 import { translate as i18nT } from '@/i18n'
 import { webTitleRef } from '@/utils/webProps'
@@ -444,7 +444,7 @@ function QuestsSidebar({
                 <View style={styles.countryList}>
                     {citiesByCountry.map((group) => {
                         const isCollapsed = collapsedCountryCodes[group.code] ?? true;
-                        const countryQuestCount = group.cities.reduce((acc, city) => acc + (cityQuestCountById[city.id] || 0), 0);
+                        const countryQuestCount = countQuestCountry(group, cityQuestCountById);
                         const countryQuestLabel = pluralizeQuest(countryQuestCount);
                         const countrySelectionId = toCountrySelectionId(group.code);
                         const isCountrySelected = selectedCityId === countrySelectionId;

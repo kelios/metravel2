@@ -4,6 +4,7 @@
 - [x] 1.2 Reserve the conditioned first frame with the existing URL bootstrap and keep labels deferred. Localize the settled place-search tab title and test zero results.
 - [x] 1.3 Document both sort states, implement their stable names, pressed state and check mark, and test them against existing catalogue order behaviour.
 - [x] 1.4 Run targeted Jest, i18n/type/static checks, and independent code review and fix.
+- [x] 1.5 Verify the corrective pass for the active row reserve and the visible country counts in raw HTML, including independent code review.
 
 ## 2. Testing
 

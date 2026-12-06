@@ -33,7 +33,7 @@ export function buildQuestCatalogConditions(model: QuestCatalogConditionsModel):
         ? i18nT('quests:screens.tabs.QuestsContentPanel.kvesty_v_etoy_oblasti_f59f59da')
         : placeId === NEARBY_ID
             ? i18nT('quests:screens.tabs.QuestsSidebar.ryadom_so_mnoy_28d9b150')
-            : placeId !== ALL_QUESTS_ID ? placeName : null;
+            : placeName;
     if (placeLabel) {
         conditions.push({
             key: 'place',

@@ -31,11 +31,23 @@ afterEach(() => {
 const page = (drawerOpen: boolean, onCloseDrawer: () => void) => (
   <QuestSectionFrame
     sidebar={<Text>Desktop navigation</Text>}
+    sidebarPreview={<Text>Unfiltered country counts</Text>}
     drawerSidebar={<Text>Drawer navigation</Text>}
     drawerOpen={drawerOpen}
     onCloseDrawer={onCloseDrawer}
   ><Text>Page content</Text></QuestSectionFrame>
 )
+
+it('serves the preview in the hidden narrow slot and replaces it with the real drawer', async () => {
+  const close = jest.fn()
+  const { getByTestId, getByText, queryByText, rerender } = await render(page(false, close))
+  expect(getByTestId('quests-desktop-sidebar-slot', { includeHiddenElements: true })).toHaveStyle({ display: 'none' })
+  expect(getByText('Unfiltered country counts', { includeHiddenElements: true })).toBeTruthy()
+
+  await rerender(page(true, close))
+  expect(getByText('Drawer navigation')).toBeTruthy()
+  expect(queryByText('Unfiltered country counts', { includeHiddenElements: true })).toBeNull()
+})
 
 it('owns the mobile scroll lock, overlay and Escape close, restoring prior body styles', async () => {
   const close = jest.fn()
