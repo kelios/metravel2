@@ -25,6 +25,34 @@ describe('explicit map URL point', () => {
     expect(mergeMapUrlPoint([existing], target)).toEqual([existing, target]);
   });
 
+  it('retains the localized catalog category for the same point even when its address is already equal', () => {
+    const fetched = {
+      id: 15661, coord: '50.72423,15.94816', address: 'Плотина Букувка', categoryName: 'Дамба',
+      travelId: 643, urlTravel: '/travels/bukowka',
+    };
+    const urlPoint = { ...fetched, id: '15661', categoryName: 'Zapora', urlCategoryName: 'Zapora' };
+
+    expect(mergeMapUrlPoint([fetched], urlPoint)).toEqual([{ ...fetched, categoryName: 'Zapora' }]);
+  });
+
+  it('prefers the exact source to a colocated point and keeps unrelated category labels', () => {
+    const fetched = { id: 15661, coord: '50.7242300,15.9481600', address: 'Плотина Букувка', categoryName: 'Дамба' };
+    const neighbor = { ...fetched, id: 79, categoryName: 'Река' };
+    const urlPoint = { ...fetched, id: '15661', coord: '50.72423,15.94816', categoryName: 'Zapora', urlCategoryName: 'Zapora' };
+
+    expect(mergeMapUrlPoint([neighbor, fetched], urlPoint)).toEqual([
+      neighbor, { ...fetched, coord: urlPoint.coord, categoryName: 'Zapora' },
+    ]);
+    expect(mergeMapUrlPoint([neighbor], urlPoint)[0].categoryName).toBe('Река');
+  });
+
+  it('does not replace a marker label with a category filter from the map URL', () => {
+    const fetched = { id: 15661, coord: '50.72423,15.94816', address: 'Плотина Букувка', categoryName: 'Дамба' };
+    const points = [fetched];
+
+    expect(mergeMapUrlPoint(points, { ...fetched, id: '15661', categoryName: '33' })).toBe(points);
+  });
+
   it('preserves the dataset identity without a new valid or changed URL target', () => {
     const points = [target];
     expect(mergeMapUrlPoint(points, null)).toBe(points);

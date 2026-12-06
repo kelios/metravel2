@@ -77,7 +77,8 @@ export function useMapUrlAnchors(): MapUrlAnchors {
     if (!urlCoordinates) return null;
     const title = getFirstParamText(params.placeTitle);
     const address = getFirstParamText(params.placeAddress);
-    const category = getFirstParamText(params.placeCategory) || getFirstParamText(params.categories);
+    const urlCategoryName = getFirstParamText(params.placeCategory);
+    const category = urlCategoryName || getFirstParamText(params.categories);
     const id = getFirstParamText(params.placeId) || `url-${urlCoordinates.latitude},${urlCoordinates.longitude}`;
     const coord = `${urlCoordinates.latitude},${urlCoordinates.longitude}`;
 
@@ -88,6 +89,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
       coord,
       address: address || title || category || coord,
       categoryName: category || undefined,
+      ...(urlCategoryName ? { urlCategoryName } : {}),
       urlTravel: getFirstParamText(params.placeTravelUrl) || undefined,
       // Id статьи `placeTravelUrl` (#1960): у deep-link точки нет `primarySource`.
       travelId: normalizeRelatedTravelId(getFirstParamText(params.placeTravelId)) ?? undefined,

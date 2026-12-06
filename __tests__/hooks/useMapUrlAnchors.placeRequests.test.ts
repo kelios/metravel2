@@ -31,3 +31,17 @@ it('keeps the ordinary deep-link contract', async () => {
   expect(result.current.shouldFocusUrlPlace).toBe(true)
   expect(result.current.initialRadius).toBe('5')
 })
+
+it('distinguishes a category filter from a localized label attached to a place', async () => {
+  const point = { lat: '50.72423', lng: '15.94816', placeId: '15661', placeAddress: 'Плотина Букувка' }
+  mockParams = { ...point, categories: '33' }
+  const { result, rerender } = await renderHook(useMapUrlAnchors)
+  expect(result.current.urlSelectedPlace?.categoryName).toBe('33')
+  expect(result.current.urlSelectedPlace?.urlCategoryName).toBeUndefined()
+  expect(result.current.initialCategories).toEqual(['33'])
+
+  mockParams = { ...point, categories: '33', placeCategory: 'Zapora' }
+  await rerender()
+  expect(result.current.urlSelectedPlace).toMatchObject({ categoryName: 'Zapora', urlCategoryName: 'Zapora' })
+  expect(result.current.initialCategories).toEqual(['33'])
+})

@@ -44,6 +44,8 @@ export interface LegacyMapPoint {
   travelImageThumbUrl?: string;
   imageUrl?: string;
   categoryName?: string | { name?: string } | Array<string | { name?: string }>;
+  /** Explicit display label supplied by the catalog link, separate from a map filter. */
+  urlCategoryName?: string;
   category?: string | number | Array<string | { name?: string }>;
   categoryId?: string | number;
   category_id?: string | number;
