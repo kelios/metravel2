@@ -7,4 +7,4 @@
 ## 2. Validation
 
 - [x] 2.1 Verify the exact-point, query, filter and locale cases with focused tests and bundle checks.
-- [ ] 2.2 Verify the published map, catalog and search on mobile web and desktop web.
+- [x] 2.2 Verify the published map, catalog and search on mobile web and desktop web.
