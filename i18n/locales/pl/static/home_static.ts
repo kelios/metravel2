@@ -142,7 +142,7 @@ export const homeStaticResources = {
   "components.home.homeHeroContent.tropa_vedm_germaniya_08d65a9a": "Szlak Czarownic - Niemcy",
   "components.home.homeHeroContent.u_vody_7c603574": "Nad wodą",
   "components.home.homeHeroContent.za_2_minuty_5ec01639": "Za 2 minuty",
-  "components.home.homeHeroContent.zamki_aec014c6": "Zamki",
+  "components.home.homeHeroContent.zamki_aec014c6": "Zamki i pałace",
   "components.home.HomeInspirationSection.esche_malo_dannyh_po_populyarnosti_e2389d04": "Wciąż niewiele jest danych na temat popularności",
   "components.home.HomeInspirationSection.novaya_podborka_uzhe_v_puti_dfbafc73": "Nowa kolekcja jest już w drodze",
   "components.home.HomeInspirationSection.otkroyte_katalog_i_vyberite_marshrut_po_filt_ab31f38d": "Otwórz katalog i wybierz trasę za pomocą filtrów.",

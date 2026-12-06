@@ -13,6 +13,7 @@ export const travelGenerated1 = {
   "components.listTravel.sortings.distanceFromCity": "Closest · {{city}}",
   "components.listTravel.sortings.distanceFromDefault": "Closest to Minsk",
   "components.listTravel.travelCardDecisionMeta.distanceFromCity": "{{city}} — {{value1}}",
+  "components.listTravel.travelCardDecisionMeta.matchedPoint": "On the route: {{name}}",
   "components.travel.WeeklyHighlights.collectionLoading": "Loading the collection…",
   "components.travel.WeeklyHighlights.collectionUnavailable": "Could not load the collection",
   "components.travel.WeeklyHighlights.collectionEmpty": "There are no routes in this collection yet",

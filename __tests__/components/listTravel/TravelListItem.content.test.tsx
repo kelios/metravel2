@@ -231,7 +231,29 @@ describe('TravelListItem content & metadata', () => {
 
     expect(queryByTestId('year-meta')).toBeNull();
     expect(queryByTestId('decision-meta')).toBeNull();
+    expect(queryByTestId('matched-point-meta')).toBeNull();
     expect(queryByText('2024')).toBeNull();
+  });
+
+  it('explains a supplied point match alongside the duration', async () => {
+    const { getByTestId, getByText, getByLabelText, queryByText } = await renderItem({
+      number_days: 1,
+      matched_points: [
+        { id: 5246, name: 'Несвижский замок Радзивиллов', category_id: 43 },
+        { id: 5247, name: 'Мирский замок', category_id: 43 },
+      ],
+    });
+
+    expect(getByTestId('decision-meta')).toHaveTextContent('1 день');
+    expect(getByText('В маршруте: Несвижский замок Радзивиллов')).toBeTruthy();
+    expect(getByLabelText(/В маршруте: Несвижский замок Радзивиллов \+1/)).toBeTruthy();
+    expect(getByText('+1')).toBeTruthy();
+    expect(queryByText('Мирский замок')).toBeNull();
+  });
+
+  it('omits the match explanation when the filter supplies no matching points', async () => {
+    const { queryByTestId } = await renderItem({ matched_points: [] });
+    expect(queryByTestId('matched-point-meta')).toBeNull();
   });
 
   it('renders engagement metrics on the travel card when stats exist', async () => {

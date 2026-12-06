@@ -582,7 +582,7 @@ describe('ssg-skeletons', () => {
       expect(html).toContain(`</svg>${weekKicker}</div>`);
       moods.forEach((title) => {
         expect(html).toContain(`class="ssg-home-mood-ico"`);
-        expect(html).toContain(`</svg>${title}</div>`);
+        expect(html).toContain(`</svg><span class="ssg-home-mood-label">${title}</span></div>`);
       });
       // Иконка поиска — тот же Feather `search`, что в HomeHeroSearchBar.
       expect(html.match(/class="ssg-home-search-ico"/g)).toHaveLength(2);

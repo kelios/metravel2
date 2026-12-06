@@ -287,6 +287,7 @@ describe('HomeHero Component', () => {
         categoryTravelAddress: [33, 43],
         sort: 'distance',
       })
+      expect(MOOD_CARDS_FOR_TEST[1].title).toBe('Замки и дворцы')
       expect(MOOD_CARDS_FOR_TEST[2].filters).toEqual({
         categoryTravelAddress: [114, 115, 116, 117, 118, 119, 120],
         sort: 'distance',

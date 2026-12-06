@@ -48,6 +48,8 @@ export type TravelAddressItem = string | {
     lng?: number;
 }
 
+export type TravelMatchedPoint = { id: number; name: string; category_id: number }
+
 // #715: backend media variants manifest в payload travel (media.cover/gallery/address_images).
 // URL внутри относительные (`/travel-image/...?w=640&q=75&fit=cover`) — резолвятся
 // через utils/travelMediaVariants. Поле опционально: старый payload его не содержит.
@@ -147,6 +149,7 @@ export type Travel = TravelModerationMetadata & {
     // ✅ ИСПРАВЛЕНО: Поддержка обоих форматов для обратной совместимости
     gallery: GalleryItem[]
     travelAddress: TravelAddressItem[]
+    matched_points?: readonly TravelMatchedPoint[]
     /** Detail-only track-file count (#3435); absent in older/SSR-cached payloads. */
     route_track_files_count?: number
     // #715: backend media variants manifest; отсутствует на старом payload

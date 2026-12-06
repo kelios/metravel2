@@ -33,7 +33,7 @@ const {
   SOCIAL_IMAGE_WIDTH,
   listStaticRouteSeo,
 } = require('../utils/seoRoutes/staticRoutes');
-const { loadSsgCatalogs } = require('../i18n/babel-inline-plugin');
+const { readRequiredRuTranslation } = require('./lib/ruSsgTranslations');
 const { fetchJsonOnce, withRetries } = require('./lib/fetchJson');
 const { BUILD_FETCH_MIN_INTERVAL_MS, createRequestPacer } = require('./lib/requestPacer');
 const { toLegacyResizePath } = require('./lib/readerMediaUrl');
@@ -67,17 +67,6 @@ const API_BASE = getArg('api', 'https://metravel.by').replace(/\/+$/, '');
 const SITE_URL = 'https://metravel.by';
 const OG_IMAGE = `${SITE_URL}${DEFAULT_OG_IMAGE_PATH}`;
 const FALLBACK_DESC = 'Найди место для путешествия и поделись своим опытом.';
-
-const I18N_CATALOGS = loadSsgCatalogs(path.resolve(__dirname, '..')).catalogs;
-const RU_I18N_CATALOG = I18N_CATALOGS.get('ru');
-
-function readRequiredRuTranslation(key) {
-  const value = RU_I18N_CATALOG?.get(key);
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(`Missing required RU translation: ${key}`);
-  }
-  return value;
-}
 
 const API_ORIGIN = (() => {
   try {

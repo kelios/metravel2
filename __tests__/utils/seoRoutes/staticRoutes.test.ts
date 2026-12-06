@@ -1,5 +1,6 @@
 import { getMapSeoDescription, getMapSeoTitle } from '@/constants/mapSeo';
 import { translate } from '@/i18n';
+import { resources } from '@/i18n/resources';
 import { ADVENT_OG_IMAGE_PATH } from '@/components/advent/adventOgImage';
 import { MAP_OG_IMAGE_PATH, QUESTS_OG_IMAGE_PATH } from '@/utils/seo';
 import { listStaticRouteSeo, listStaticRoutes, resolveStaticRouteSeo, STATIC_ROUTE_SEO } from '@/utils/seoRoutes/staticRoutes';
@@ -37,6 +38,16 @@ describe('utils/seoRoutes/staticRoutes (#2740)', () => {
       imageHeight: 630,
     });
     expect(resolveStaticRouteSeo('/become-author', t)?.breadcrumb).toBe('[homeStatic:becomeAuthor.title]');
+  });
+
+  it('keeps the general catalog title aligned with the neutral heading in all locales', () => {
+    expect(resolveStaticRouteSeo('/search', t)?.title).toBe('[seoStatic:root.search.title]');
+    for (const { seoStatic } of Object.values(resources)) {
+      const heading = seoStatic['search.heading'];
+      expect(heading).not.toMatch(/Белару[сш]|Білорус|Białorus|Belarus/i);
+      expect(seoStatic['root.search.title']).toBe(`${heading} | MeTravel`);
+    }
+    expect(resolveStaticRouteSeo('/travelsby', t)?.title).toContain('Беларуси');
   });
 
   it('throws when a required translation is empty', () => {

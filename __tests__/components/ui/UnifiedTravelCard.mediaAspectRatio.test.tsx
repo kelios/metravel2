@@ -159,6 +159,19 @@ describe('#1487 пропорции медиа-бокса UnifiedTravelCard', () 
   })
 })
 
+it('uses the supplied route evidence in the native card accessibility label', async () => {
+  const platform = Platform.OS
+  try {
+    Platform.OS = 'ios'
+    const accessibilityLabel = 'Маршрут. В маршруте: Несвижский замок Радзивиллов'
+    const tree = await renderCard({ accessibilityLabel })
+    expect(tree.container.queryAll((node) => node.props?.accessibilityRole === 'button' &&
+      node.props?.accessibilityLabel === accessibilityLabel).length).toBeGreaterThan(0)
+  } finally {
+    Platform.OS = platform
+  }
+})
+
 
 it.each([false, true])('#2482 keeps string metadata while rendering optional title/location language markup (overlay=%s)', async (heroTitleOverlay) => {
   const tree = await renderCard({ title: 'Озёра Лепельщины', metaText: 'Беларусь', heroTitleOverlay,

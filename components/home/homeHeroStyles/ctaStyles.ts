@@ -121,6 +121,9 @@ export const createCtaStyles = (ctx: HeroStyleContext) => {
       flexShrink: 1,
       flexBasis: '44%',
       minWidth: 140,
+      minHeight: 50,
+      paddingHorizontal: 14,
+      paddingVertical: 1,
     },
     moodChip: {
       flexDirection: 'row' as const,
@@ -157,6 +160,8 @@ export const createCtaStyles = (ctx: HeroStyleContext) => {
       color: inkStrong,
       letterSpacing: -0.12,
       lineHeight: 22,
+      flexShrink: 1,
+      textAlign: 'center',
       ...Platform.select({ web: { fontFamily: editorialSerif } as any }),
     },
 

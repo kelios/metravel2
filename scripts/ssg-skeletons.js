@@ -12,6 +12,7 @@
 const { CATALOG_FILTER_PANEL } = require('../components/layout/catalogFilterPanelGeometry');
 
 const { buildHomeBookSkeletonGeometryCSS } = require('./ssg-home-book-css');
+const { readRequiredRuTranslation } = require('./lib/ruSsgTranslations');
 
 const { BREAKPOINTS, CARD_GEOMETRY, CARD_MEDIA_SLOT_RATIO, CATALOG_CHROME_GEOMETRY, getCatalogViewportGeometry } = require('../components/listTravel/travelCatalogGeometry');
 
@@ -93,9 +94,8 @@ const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial
 // его с текстом сайта без JavaScript, поэтому оно лежит в предрендеренной оболочке главной.
 const LEGAL = require('../constants/legal.json');
 
-// Реальные подписи первого экрана главной. Шелл рисуется на этапе сборки, у него
-// нет доступа к i18n-каталогам, поэтому строки продублированы из RU-ресурсов
-// (fallback-локаль проекта) и обязаны совпадать с React-hero:
+// Подписи первого экрана статической главной повторяют текст React-hero
+// в RU-локали:
 //   HomeHeroSearchBar.kuda_hotite_poehat_gorod_ozero_zamok_5ca126e6
 //   HomeHeroBookLayout.smotret_marshruty_4a0b9a63
 //   HomeHeroPopularSection.marshrut_nedeli_b1be152b (бейдж карточки недели)
@@ -120,7 +120,7 @@ const HOME_COPY = {
   nav: ['Маршруты', 'Беларусь', 'Карта', 'Места', 'Квесты'],
   moods: [
     { title: 'У воды', icon: 'droplet' },
-    { title: 'Замки', icon: 'flag' },
+    { title: readRequiredRuTranslation('homeStatic:components.home.homeHeroContent.zamki_aec014c6'), icon: 'flag' },
     { title: 'Руины', icon: 'layers' },
     { title: 'Хайкинг', icon: 'trending-up' },
     { title: 'Карта до 60 км', icon: 'map-pin' },
@@ -235,6 +235,7 @@ ${HOME_DOCK_VISIBILITY_SELECTOR},${HOME_DOCK_VISIBILITY_SELECTOR} *{visibility:v
    держит ту же геометрию. */
 .ssg-home-mood{height:50px;border-radius:999px;background:${COLORS.light.surface};border:1px solid ${COLORS.light.border};display:flex;align-items:center;justify-content:center;gap:10px;padding:0 14px;font:500 16px/22px ${SANS};letter-spacing:-0.12px;color:${COLORS.light.text};white-space:nowrap;overflow:hidden}
 .ssg-home-mood-ico{flex:0 0 19px;color:${COLORS.light.textMuted}}
+.ssg-home-mood-label{min-width:0;white-space:normal;text-align:center;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .ssg-home-mood:nth-child(5){grid-column:1/-1}
 .ssg-home-notes{display:none}
 .ssg-home-week{position:relative;overflow:hidden;border-radius:20px;background:${HOME_HERO_FILL};border:0;margin-top:20px}
@@ -639,7 +640,7 @@ function buildHomeSkeletonHtml({ heroHref } = {}) {
 <div class="ssg-home-notes" aria-hidden="true">${Array.from({ length: 5 }, () => '<div class="ssg-home-note"></div>').join('')}</div>
 </div>
 </section>
-<div class="ssg-home-moods" aria-hidden="true">${HOME_COPY.moods.map((mood) => `<div class="ssg-home-mood">${featherSvg(mood.icon, 19, 'ssg-home-mood-ico')}${mood.title}</div>`).join('')}</div>
+<div class="ssg-home-moods" aria-hidden="true">${HOME_COPY.moods.map((mood) => `<div class="ssg-home-mood">${featherSvg(mood.icon, 19, 'ssg-home-mood-ico')}<span class="ssg-home-mood-label">${escapeHtmlAttr(mood.title)}</span></div>`).join('')}</div>
 <article class="ssg-home-week">
 <div class="ssg-home-hero">${heroImg}</div>
 <div class="ssg-home-week-body" aria-hidden="true">
@@ -672,6 +673,7 @@ ${buildRemovalScript()}
  * H1 agree. Same contract as the home and map skeletons.
  */
 function buildSearchSkeletonHtml(previewScript = '') {
+  const heading = readRequiredRuTranslation('seoStatic:search.heading');
   const leadText =
     'Ищите маршруты по странам, категориям и уровню сложности. ' +
     'Подбирайте идеи для поездок на выходные, сохраняйте путешествия ' +
@@ -699,7 +701,7 @@ function buildSearchSkeletonHtml(previewScript = '') {
 </div>
 <div class="ssg-search-grid">${buildSearchCards(6)}</div>
 <section class="ssg-search-seo">
-<p class="ssg-search-h1">Поиск маршрутов и идей путешествий по Беларуси</p>
+<p class="ssg-search-h1">${escapeHtmlAttr(heading)}</p>
 <p class="ssg-search-lead">${leadText}</p>
 </section>
 </main>

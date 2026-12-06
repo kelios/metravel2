@@ -13,6 +13,7 @@ export const travelGenerated1 = {
   "components.listTravel.sortings.distanceFromCity": "Najbliżej · {{city}}",
   "components.listTravel.sortings.distanceFromDefault": "Najbliżej Mińska",
   "components.listTravel.travelCardDecisionMeta.distanceFromCity": "{{city}} — {{value1}}",
+  "components.listTravel.travelCardDecisionMeta.matchedPoint": "Na trasie: {{name}}",
   "components.travel.WeeklyHighlights.collectionLoading": "Wczytujemy zestawienie…",
   "components.travel.WeeklyHighlights.collectionUnavailable": "Nie udało się wczytać zestawienia",
   "components.travel.WeeklyHighlights.collectionEmpty": "W zestawieniu nie ma jeszcze tras",

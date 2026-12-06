@@ -142,7 +142,7 @@ export const homeStaticResources = {
   "components.home.homeHeroContent.tropa_vedm_germaniya_08d65a9a": "Сцежка ведзьмаў - Германія",
   "components.home.homeHeroContent.u_vody_7c603574": "У вады",
   "components.home.homeHeroContent.za_2_minuty_5ec01639": "За 2 хвіліны",
-  "components.home.homeHeroContent.zamki_aec014c6": "Замкі",
+  "components.home.homeHeroContent.zamki_aec014c6": "Замкі і палацы",
   "components.home.HomeInspirationSection.esche_malo_dannyh_po_populyarnosti_e2389d04": "Яшчэ мала дадзеных па папулярнасці",
   "components.home.HomeInspirationSection.novaya_podborka_uzhe_v_puti_dfbafc73": "Новая падборка ўжо ў дарозе",
   "components.home.HomeInspirationSection.otkroyte_katalog_i_vyberite_marshrut_po_filt_ab31f38d": "Адкрыйце каталог і абярыце маршрут па фільтрах.",

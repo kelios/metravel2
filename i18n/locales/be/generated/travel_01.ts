@@ -13,6 +13,7 @@ export const travelGenerated1 = {
   "components.listTravel.sortings.distanceFromCity": "Бліжэй · {{city}}",
   "components.listTravel.sortings.distanceFromDefault": "Бліжэй да Мінска",
   "components.listTravel.travelCardDecisionMeta.distanceFromCity": "{{city}} — {{value1}}",
+  "components.listTravel.travelCardDecisionMeta.matchedPoint": "У маршруце: {{name}}",
   "components.travel.WeeklyHighlights.collectionLoading": "Загружаем падборку…",
   "components.travel.WeeklyHighlights.collectionUnavailable": "Не ўдалося загрузіць падборку",
   "components.travel.WeeklyHighlights.collectionEmpty": "У падборцы пакуль няма маршрутаў",

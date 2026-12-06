@@ -32,6 +32,7 @@ import { getMediaPlaceholderData } from '@/utils/travelMediaVariants'
 import { getResponsiveCardValues } from './enhancedCardResponsiveValues'
 import { TRAVEL_CARD_IMAGE_HEIGHT } from './utils/listTravelConstants'
 import TravelListItemCountriesList from './TravelListItemCountriesList'
+import TravelListItemDecisionMeta from './TravelListItemDecisionMeta'
 import TravelListItemEngagementMetrics from './TravelListItemEngagementMetrics'
 import TravelListItemSelectableOverlay from './TravelListItemSelectableOverlay'
 import { createTravelListItemStyles } from './travelListItemStyles'
@@ -391,6 +392,7 @@ function TravelListItem({
     lat: travel.lat,
     lng: travel.lng,
     origin: distanceOrigin,
+    matchedPoints: travel.matched_points,
   })
 
   const a11yLabel =
@@ -401,6 +403,7 @@ function TravelListItem({
     (countries.length ? i18nT('travel:components.listTravel.TravelListItem.strany_value1_755975ff', { value1: countries.join(', ') }) : '') +
     (decisionMeta.duration ? i18nT('travel:components.listTravel.TravelListItem.dlitelnost_value1', { value1: decisionMeta.duration }) : '') +
     (decisionMeta.distance ? i18nT('travel:components.listTravel.TravelListItem.rasstoyanie_value1', { value1: decisionMeta.distance }) : '') +
+    (decisionMeta.match ? `. ${decisionMeta.match.label}${decisionMeta.match.more ? ` ${decisionMeta.match.more}` : ''}` : '') +
     (showViews ? i18nT('travel:components.listTravel.TravelListItem.prosmotrov_value1_aadc926b', { value1: viewsFormatted }) : '')
 
   const hasAuthorMeta = !hideAuthor && authorDisplayName !== ''
@@ -428,7 +431,7 @@ function TravelListItem({
         onPress: handlePress,
         android_ripple: ANDROID_RIPPLE,
         accessibilityState: selectable ? { selected: isSelected } : undefined,
-        accessibilityLabel: a11yLabel,
+        accessibilityLabel: decisionMeta.match ? a11yLabel : undefined,
         accessibilityRole: 'button' as const,
         accessibilityHint: selectable
           ? i18nT('travel:components.listTravel.TravelListItem.dvoynoe_nazhatie_dlya_vybora_9401c531')
@@ -662,11 +665,7 @@ function TravelListItem({
       <Text style={styles.titleInline} numberOfLines={2} ellipsizeMode="tail">
         {title}
       </Text>
-      {decisionMeta.line ? (
-        <Text style={styles.decisionMeta} numberOfLines={1} testID="decision-meta">
-          {decisionMeta.line}
-        </Text>
-      ) : null}
+      <TravelListItemDecisionMeta meta={decisionMeta} styles={styles} iconColor={colors.textSecondary} />
       {secondaryMetaSlot}
     </View>
   )

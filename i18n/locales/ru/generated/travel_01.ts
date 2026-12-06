@@ -13,6 +13,7 @@ export const travelGenerated1 = {
   "components.listTravel.sortings.distanceFromCity": "Ближе · {{city}}",
   "components.listTravel.sortings.distanceFromDefault": "Ближе к Минску",
   "components.listTravel.travelCardDecisionMeta.distanceFromCity": "{{city}} — {{value1}}",
+  "components.listTravel.travelCardDecisionMeta.matchedPoint": "В маршруте: {{name}}",
   "components.travel.WeeklyHighlights.collectionLoading": "Загружаем подборку…",
   "components.travel.WeeklyHighlights.collectionUnavailable": "Не удалось загрузить подборку",
   "components.travel.WeeklyHighlights.collectionEmpty": "В подборке пока нет маршрутов",

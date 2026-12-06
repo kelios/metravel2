@@ -1,4 +1,6 @@
 import { translate as i18nT } from '@/i18n'
+import { formatNumber } from '@/i18n/format'
+import type { TravelMatchedPoint } from '@/types/types'
 import { calculateDistance, formatDistance } from '@/utils/distanceCalculator'
 import { formatDays } from '@/utils/pluralize'
 
@@ -19,6 +21,7 @@ export type TravelCardDecisionMeta = {
   duration: string | null
   distance: string | null
   line: string | null
+  match: { label: string; more: string | null } | null
 }
 
 const isFiniteCoord = (lat: number, lng: number): boolean =>
@@ -63,10 +66,17 @@ export function buildTravelCardDecisionMeta(input: {
   lat?: unknown
   lng?: unknown
   origin?: CardDistanceOrigin | null
+  matchedPoints?: readonly TravelMatchedPoint[]
 }): TravelCardDecisionMeta {
   const duration = readTravelCardDuration(input.numberDays)
   const anchor = readTravelCardAnchor(input)
   const distance = anchor && input.origin ? formatTravelCardDistance(anchor, input.origin) : null
   const line = [duration, distance].filter(Boolean).join(' · ') || null
-  return { duration, distance, line }
+  const points = Array.isArray(input.matchedPoints) ? input.matchedPoints : []
+  const name = points[0]?.name
+  const match = typeof name === 'string' && name.trim() ? {
+    label: i18nT('travel:components.listTravel.travelCardDecisionMeta.matchedPoint', { name }),
+    more: points.length > 1 ? `+${formatNumber(points.length - 1)}` : null,
+  } : null
+  return { duration, distance, line, match }
 }

@@ -144,7 +144,7 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
           alignItems: 'center' as const,
           justifyContent: 'center' as const,
           gap: 10,
-          height: 46,
+          height: 50,
           paddingHorizontal: 14,
           borderRadius: DESIGN_TOKENS.radii.pill,
           borderWidth: 1,
@@ -157,6 +157,8 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
         chipTitle: {
           flexShrink: 1,
           fontSize: 16,
+          lineHeight: 22,
+          textAlign: 'center',
           fontWeight: '500' as const,
           color: colors.text,
           letterSpacing: -0.12,
@@ -285,7 +287,7 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
             style={[styles.chip, index === MOOD_CARDS.length - 1 && styles.chipWide]}
           >
             <Feather name={card.icon} size={19} color={colors.textMuted} />
-            <Text style={styles.chipTitle} numberOfLines={1}>
+            <Text style={styles.chipTitle} numberOfLines={2}>
               {card.title}
             </Text>
           </View>

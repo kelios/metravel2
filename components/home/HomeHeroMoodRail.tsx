@@ -60,7 +60,7 @@ const renderMoodChip = (
       color={colors.textMuted}
       {...({ 'aria-hidden': true, focusable: false } as any)}
     />
-    <Text style={styles.moodChipTitle}>{card.title}</Text>
+    <Text style={styles.moodChipTitle} numberOfLines={flexible ? 2 : undefined}>{card.title}</Text>
   </Pressable>
 )
 

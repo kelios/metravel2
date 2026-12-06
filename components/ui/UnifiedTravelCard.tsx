@@ -41,6 +41,7 @@ export type UnifiedTravelCardBadge = {
 
 type Props = {
   title: string;
+  accessibilityLabel?: string;
   /** Optional language markup; strings remain authoritative for labels and media. */
   renderText?: (text: string) => ReactNode;
   imageUrl?: string | null;
@@ -142,6 +143,7 @@ type Props = {
 
 function UnifiedTravelCard({
   title,
+  accessibilityLabel,
   renderText,
   imageUrl,
   metaText,
@@ -191,7 +193,7 @@ function UnifiedTravelCard({
   const enableWebHoverEffects = isWeb && webHoverScale;
   const { width: viewportWidth, isPhone, isLargePhone } = useBreakpoints({ clientOnly: layoutClientOnly });
   const isMobileDevice = isPhoneLayout({ width: viewportWidth, isPhone, isLargePhone });
-  const cardActionLabel = i18nT('shared:components.ui.UnifiedTravelCard.otkryt_marshrut_value1_12fea2fb', { value1: title });
+  const cardActionLabel = accessibilityLabel ?? i18nT('shared:components.ui.UnifiedTravelCard.otkryt_marshrut_value1_12fea2fb', { value1: title });
   const mediaActionLabel = i18nT('shared:components.ui.UnifiedTravelCard.otkryt_foto_marshruta_value1_485b08c5', { value1: title });
 
   // AND-13: Long press handler with haptic feedback for share action

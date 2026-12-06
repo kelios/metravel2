@@ -347,6 +347,15 @@ export const createTravelListItemStyles = (colors: ReturnType<typeof useThemedCo
       color: colors.textSecondary,
     },
 
+    matchedPointRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: DESIGN_TOKENS.spacing.xs,
+      minWidth: 0,
+    },
+
+    matchedPointName: { flexShrink: 1, minWidth: 0 },
+
     // Inline рейтинг (без чипа)
     metaRating: {
       flexDirection: 'row',
