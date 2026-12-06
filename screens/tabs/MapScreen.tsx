@@ -213,11 +213,12 @@ export default function MapScreen() {
     wasDisconnectedRef.current = !isConnected
   }, [isConnected, mapError, invalidateTravelsQuery, refetchMapData])
 
+  const mapTitle = getMapSeoTitle(radiusQuery?.source === 'origin' ? radiusQuery.originName : null)
   const mapStructuredData = useMemo(() => {
     if (!isWeb || !isFocused) return null
     return createMapStructuredData({
       canonical,
-      title: getMapSeoTitle(),
+      title: mapTitle,
       description: getMapSeoDescription(),
       entries: travelsData.slice(0, MAP_STRUCTURED_DATA_ENTRY_LIMIT).map((item: any) => ({
         name: item?.address || i18nT('map:screens.tabs.MapScreen.marshrut_na_karte_62253936'),
@@ -229,7 +230,7 @@ export default function MapScreen() {
         categoryName: item?.categoryName,
       })),
     })
-  }, [canonical, isFocused, isWeb, travelsData])
+  }, [canonical, isFocused, isWeb, mapTitle, travelsData])
 
   const mapSeoTags = useMemo(() => {
     if (!isWeb || !mapStructuredData) return undefined
@@ -241,7 +242,7 @@ export default function MapScreen() {
     return (
       <InstantSEO
         headKey={mapError ? 'map-error' : 'map'}
-        title={getMapSeoTitle()}
+        title={mapTitle}
         description={getMapSeoDescription()}
         canonical={canonical}
         image={buildOgImageUrl(MAP_OG_IMAGE_PATH)}
@@ -250,7 +251,7 @@ export default function MapScreen() {
         additionalTags={mapSeoTags}
       />
     )
-  }, [canonical, isFocused, isWeb, mapError, mapSeoTags])
+  }, [canonical, isFocused, isWeb, mapError, mapSeoTags, mapTitle])
 
   const activeResizeHandlersRef = useRef<{
     onMove: (ev: MouseEvent) => void
@@ -511,7 +512,7 @@ export default function MapScreen() {
   // never observably left with two headings or none.
   const headingAnchor: 'panel-head' | 'map-corner' =
     isWeb && !isMobile && !isDesktopCollapsed ? 'panel-head' : 'map-corner'
-  const pageHeading = <MapPageHeading anchor={headingAnchor} styles={styles} />
+  const pageHeading = <MapPageHeading anchor={headingAnchor} styles={styles} title={mapTitle} />
   // #2776: «Места рядом» считают расстояние от центра радиус-запроса («искать
   // здесь» → URL → якорь), который карта получает в mapPanelProps, а не от якоря.
   const listSearchCenter = mapPanelProps?.coordinates ?? coordinates
@@ -524,7 +525,7 @@ export default function MapScreen() {
       <MapScreenError
         styles={styles}
         seoBlock={seoBlock}
-        pageHeading={<MapPageHeading anchor="map-corner" styles={styles} />}
+        pageHeading={<MapPageHeading anchor="map-corner" styles={styles} title={mapTitle} />}
         mapError={mapError}
         mapErrorDetails={mapErrorDetails}
         isConnected={isConnected}

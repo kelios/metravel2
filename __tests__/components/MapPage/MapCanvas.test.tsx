@@ -2,6 +2,7 @@ import { fireEvent, render } from '@testing-library/react-native'
 import { Platform, StyleSheet, View } from 'react-native'
 
 import { MapCanvas } from '@/components/MapPage/MapCanvas'
+import { useMapPanelStore } from '@/stores/mapPanelStore'
 import {
   markLiveUserPositionFix,
   resetLiveUserPosition,
@@ -206,6 +207,36 @@ describe('MapCanvas', () => {
     // Ручной старт — действие режима маршрута, а не общего гео-статуса: в
     // radius-режиме баннер не предлагает уходить в построение маршрута.
     expect(screen.queryByTestId('map-geo-manual-start')).toBeNull()
+  })
+
+  it('opens the city editor from the web denial banner and explains site permissions', async () => {
+    const screen = await render(<MapCanvas {...baseProps} isWeb showProgress={false} showGeoBanner />)
+
+    expect(screen.getByText(/настройках сайта/)).toBeTruthy()
+    expect(screen.queryByTestId('map-geo-retry')).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Выбрать город' }))
+    const panel = useMapPanelStore.getState()
+    expect(panel.command).toEqual({ kind: 'open', tab: 'filters' })
+    expect(panel.pendingDepartureOriginEditor).toBe(true)
+    panel.consumeDepartureOriginEditor()
+  })
+
+  it('allows both a manual city and a retry after a transient web location error', async () => {
+    const retryLocation = jest.fn()
+    const screen = await render(
+      <MapCanvas
+        {...baseProps}
+        isWeb
+        showProgress={false}
+        showGeoBanner
+        locationState={{ ...baseProps.locationState, status: 'error' }}
+        retryLocation={retryLocation}
+      />,
+    )
+    expect(screen.getByTestId('map-geo-choose-city')).toBeTruthy()
+    expect(screen.queryByText(/настройках сайта/)).toBeNull()
+    await fireEvent.press(screen.getByTestId('map-geo-retry'))
+    expect(retryLocation).toHaveBeenCalledTimes(1)
   })
 
   // Ряд чипов активных фильтров (overlay-слой) и баннер (слой карты) — разные

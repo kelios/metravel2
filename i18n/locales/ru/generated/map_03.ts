@@ -231,6 +231,7 @@ export const mapGenerated3 = {
   "components.MapPage.useRouting.valhallaUnavailable": "Valhalla недоступен (сетевая ошибка)",
   "utils.routingHelpers.requestFailedAfterRetries": "Не удалось выполнить запрос после повторных попыток",
   "constants.mapSeo.title": "Карта достопримечательностей Беларуси и маршруты | MeTravel",
+  "constants.mapSeo.cityTitle": "Карта достопримечательностей и маршрутов · {{city}} | MeTravel",
   "constants.mapSeo.description": "Интерактивная карта Беларуси с достопримечательностями: выбирайте точки по категориям, стройте маршрут по точкам и смотрите расстояния между ними.",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_5b3c9f14": "Поиск по тегам",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_i_kategoriyam_mest_7d41ac68": "Поиск по тегам и категориям мест",
@@ -275,6 +276,7 @@ export const mapGenerated3 = {
   "placeSearch.cityLookup": "Найти город вне области",
   "placeSearch.citySource": "© Участники OpenStreetMap",
   "placeSearch.cityError": "Не удалось найти город. Можно повторить поиск или расширить область.",
+  "placeSearch.cityEmpty": "Города не найдены. Измените запрос или расширьте область поиска.",
   "placeSearch.cityRetry": "Повторить поиск города",
   "placeSearch.citySelect": "Перейти к городу: {{city}}",
   "placeSearch.questsMap": "Квесты на карте",
@@ -283,4 +285,5 @@ export const mapGenerated3 = {
   "radiusSummary.selectedPoint": "{{distance}} от выбранной точки",
   "radiusSummary.mapCenter": "{{distance}} от центра карты",
   "radiusSummary.origin": "{{distance}} · {{city}}",
+  "radiusSummary.invitation": "Просмотр приглашения",
 } as const

@@ -1,6 +1,6 @@
 import type { MapCitySelection, MapPlaceSearchFeedback } from '@/types/mapUi'
-import React, { useCallback, useMemo, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
+import { Pressable, Text, View, type TextInputInstance } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import MapSearchInput from '@/components/MapPage/MapSearchInput'
@@ -17,6 +17,8 @@ import { getCategoryName, type CategoryOption } from '@/components/MapPage/categ
 import { createCollator, translate as i18nT, translatePlural } from '@/i18n'
 import { resolveMapCategorySelection } from '@/utils/mapCategorySelection'
 import DepartureOriginPicker from '@/components/listTravel/DepartureOriginPicker'
+import { recoverWebFocus } from '@/utils/webFocusRecovery'
+import { useMapPanelStore } from '@/stores/mapPanelStore'
 
 
 const COLLAPSED_UNSELECTED_LIMIT = 8
@@ -177,6 +179,19 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
   const showNoTagMatches = isCategorySearchActive && matchedUnselected.length === 0
 
   const searchQueryValue = String(filterValue.searchQuery || '')
+  const openDepartureOriginEditor = useMapPanelStore(state => state.pendingDepartureOriginEditor)
+  const consumeDepartureOriginEditor = useMapPanelStore(state => state.consumeDepartureOriginEditor)
+  const placeSearchInputRef = useRef<TextInputInstance>(null)
+  const selectCity = placeSearch?.selectCity
+  const requestCitySearchFocusRecovery = useCallback(() => {
+    if (typeof document !== 'undefined') {
+      requestAnimationFrame(() => { recoverWebFocus(placeSearchInputRef.current) })
+    }
+  }, [])
+  const handleCitySelect = useCallback((city: MapCitySelection) => {
+    selectCity?.(city)
+    requestCitySearchFocusRecovery()
+  }, [requestCitySearchFocusRecovery, selectCity])
   const searchStatus = placeSearch?.status
   const widerRadius = searchStatus === 'empty' ? getNextRadiusOption(filters.radius, filterValue.radius) : null
 
@@ -201,9 +216,14 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
         {/* #3567: «Откуда едем» — отдельное от «Что ищем» условие, общее с
             каталогом. Выбор идёт через экран карты на любой платформе: он
             снимает текст, ручные якоря и переводит вид на город. */}
-        <DepartureOriginPicker onChoose={selectDepartureCity} />
+        <DepartureOriginPicker
+          onChoose={selectDepartureCity}
+          openRequested={openDepartureOriginEditor}
+          onOpenRequestHandled={consumeDepartureOriginEditor}
+        />
         <MapSearchInput
           value={searchQueryValue}
+          focusTargetRef={placeSearchInputRef}
           onChange={handleSearchChange}
           placeholder={i18nT('map:components.MapPage.FiltersPanelRadiusSection.nayti_mesto_po_nazvaniyu_0071d123')}
           resultsCount={
@@ -235,11 +255,12 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
             )}
           </View>
         )}
-        {placeSearch?.selectCity && (
+        {selectCity && (
           <MapCitySearchRecovery
             query={searchQueryValue}
             enabled={searchStatus === 'empty'}
-            onSelect={placeSearch.selectCity}
+            onSelect={handleCitySelect}
+            onSearchStarted={requestCitySearchFocusRecovery}
             hintStyle={styles.sectionHint}
           />
         )}

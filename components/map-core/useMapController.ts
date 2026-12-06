@@ -46,7 +46,7 @@ import type { FiltersData } from '@/hooks/map/useMapFilters';
 import { useMapDataController } from '@/hooks/map/useMapDataController';
 import { useRouteController } from '@/hooks/map/useRouteController';
 import { useSearchThisArea } from '@/hooks/map/useSearchThisArea';
-import { resolveMapQueryAnchor } from '@/hooks/map/mapQueryAnchor';
+import { resolveMapQueryAnchor, type MapQueryAnchor } from '@/hooks/map/mapQueryAnchor';
 import { useDepartureOrigin } from '@/hooks/useDepartureOrigin';
 import { useDepartureOriginStore } from '@/stores/departureOriginStore';
 import { departureOriginNameFromLabel } from '@/utils/departureOrigin';
@@ -78,6 +78,7 @@ export interface UseMapControllerParams {
   urlCoordinates: { latitude: number; longitude: number } | null;
   /** Deep-link выбранное место из useMapUrlAnchors (экран). */
   urlSelectedPlace: MapPoint | null;
+  invitation?: { coordinates: MapQueryAnchor['coordinates']; name?: string };
   /** Экран убирает deep-link места из URL при явной смене центра. */
   onReleaseUrlPlaceAnchor: () => void;
 }
@@ -93,6 +94,7 @@ export function useMapController({
   filterValues,
   urlCoordinates,
   urlSelectedPlace,
+  invitation,
   onReleaseUrlPlaceAnchor,
 }: UseMapControllerParams) {
   // Map API reference
@@ -321,10 +323,22 @@ export function useMapController({
       departureOrigin,
       coordinates,
       coordinatesSource,
+      invitation: mode === 'radius' ? invitation : undefined,
     }),
-    [searchAreaCenter, releasedUrlCoordinates, urlCoordinates, departureOrigin, coordinates, coordinatesSource],
+    [searchAreaCenter, releasedUrlCoordinates, urlCoordinates, departureOrigin, coordinates, coordinatesSource, invitation, mode],
   );
   const queryCoordinates = queryAnchor.coordinates;
+  const viewingInvitation = queryAnchor.source === 'invitation';
+  const wasViewingInvitation = useRef(false);
+  useEffect(() => {
+    if (!isFocused || mode !== 'radius' || viewingInvitation) {
+      wasViewingInvitation.current = viewingInvitation && isFocused;
+    } else if (wasViewingInvitation.current && mapUiApi && queryCoordinates) {
+      wasViewingInvitation.current = false;
+      const { latitude, longitude } = queryCoordinates;
+      mapUiApi.focusOnCoord?.(`${latitude},${longitude}`, { zoom: 12 });
+    }
+  }, [isFocused, mapUiApi, mode, queryCoordinates, viewingInvitation]);
 
   const dataController = useMapDataController({
     anchor: queryAnchor,
@@ -522,9 +536,9 @@ export function useMapController({
     // Query precedence is search-area → URL → departure city → stable viewport
     // anchor. URL/search/city anchors remain viewport-only even when their numeric
     // values happen to match GPS; otherwise trust follows useMapCoordinates.
-    if (queryAnchor.source === 'manual' || queryAnchor.source === 'origin') return true;
+    if (queryAnchor.source === 'manual' || queryAnchor.source === 'origin' || viewingInvitation) return true;
     return coordinatesAreFallback;
-  }, [queryAnchor.source, coordinatesAreFallback]);
+  }, [queryAnchor.source, coordinatesAreFallback, viewingInvitation]);
 
   // Map panel props — единый поведенческий контракт для ОБОИХ рендер-адаптеров
   // (Map.web и Map.ios): web и native получают идентичный набор данных/колбеков.
@@ -562,7 +576,7 @@ export function useMapController({
   const mapPanelProps = useMemo(
     () => ({
       travelsData,
-      urlSelectedPlace,
+      urlSelectedPlace: viewingInvitation ? null : urlSelectedPlace,
       // #2450 — total of the active radius query: the radius auto-fit may tighten
       // the view to the loaded points only when they are the whole result set.
       travelsTotal: travelsTotalForFit,
@@ -600,6 +614,7 @@ export function useMapController({
     [
       travelsData,
       urlSelectedPlace,
+      viewingInvitation,
       travelsTotalForFit,
       initialResultsSettled,
       mapPanelCoordinates,
@@ -645,7 +660,7 @@ export function useMapController({
     userLocation,
 
     // #207 — selected single marker for the mobile bottom card.
-    selectedPlace,
+    selectedPlace: viewingInvitation ? null : selectedPlace,
     clearSelectedPlace,
 
     // Route state + actions (useRouteController pass-through для панели фильтров)

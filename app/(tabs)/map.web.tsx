@@ -173,9 +173,8 @@ export default function MapScreen() {
 
   return (
     <>
-      {seoBlock}
       {hydrationReady ? (
-        <Suspense fallback={<MapPageSkeleton />}>
+        <Suspense fallback={<>{seoBlock}<MapPageSkeleton /></>}>
           <MapScreenImpl />
         </Suspense>
       ) : (

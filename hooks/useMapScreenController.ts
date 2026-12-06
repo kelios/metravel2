@@ -89,6 +89,18 @@ export function useMapScreenController() {
   } = useMapFilters({ initialCategories, initialRadius, initialSearchQuery, syncIncomingUrl: urlSyncEnabled });
 
   const canonical = buildCanonicalUrl(pathname || '/map');
+  const placeRequests = useMapPlaceRequests(isFocused, placeRequestId);
+  const selectedInvitationId = placeRequests?.layer?.selectedId;
+  const invitationPoint = placeRequests?.layer?.focus;
+  const invitation = useMemo(() => {
+    if (!selectedInvitationId) return undefined;
+    return invitationPoint?.id === selectedInvitationId
+      ? {
+          coordinates: { latitude: invitationPoint.lat, longitude: invitationPoint.lng },
+          name: invitationPoint.name,
+        }
+      : { coordinates: null };
+  }, [invitationPoint, selectedInvitationId]);
 
   const styles = useMemo(
     () =>
@@ -168,6 +180,7 @@ export function useMapScreenController() {
     filterValues,
     urlCoordinates,
     urlSelectedPlace,
+    invitation,
     onReleaseUrlPlaceAnchor: clearMapUrlPlaceAnchor,
   });
 
@@ -184,7 +197,7 @@ export function useMapScreenController() {
     }
     const targetKey = JSON.stringify([urlSelectedPlace.urlPopupKey, urlSelectedPlace.coord, urlSelectedPlace.urlTravel]);
     if (urlPlaceFocusedRef.current === targetKey) return;
-    if (!isFocused || !mapReady || !mapUiApi) return;
+    if (!isFocused || !mapReady || !mapUiApi || invitation) return;
     if (loading) return;
 
     urlPlaceFocusedRef.current = targetKey;
@@ -196,6 +209,7 @@ export function useMapScreenController() {
     }
   }, [
     focusPlaceStable,
+    invitation,
     isFocused,
     loading,
     mapReady,
@@ -209,7 +223,6 @@ export function useMapScreenController() {
   // выдаче радиуса (поиск и чип типа места уже учтены бэкендом), а при клиентском
   // фильтре (нерезолвленный чип, офлайн) — длина отфильтрованного набора (#335, #2374).
   const travelsCount = Math.max(total ?? 0, travelsData.length);
-  const placeRequests = useMapPlaceRequests(isFocused, placeRequestId);
 
   const {
     enabledOverlays,

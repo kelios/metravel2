@@ -13,11 +13,19 @@ const requestControls = { request: jest.fn(), coolingDown: false }
 describe('city recovery controls', () => {
   beforeEach(() => jest.clearAllMocks())
 
-  it.each([null, 'settled'] as const)('does not manufacture a city when status is %s and no result exists', async status => {
+  it.each([null, 'settled'] as const)('reports a zero only after a successful lookup (%s)', async status => {
     useSearch.mockReturnValue({ ...requestControls, status, results: [], select: jest.fn(), retry: jest.fn() })
     const screen = await render(<MapCitySearchRecovery {...props} />)
     expect(screen.queryByTestId('map-city-search-result-0')).toBeNull()
     expect(screen.queryByTestId('map-city-search-retry')).toBeNull()
+    const empty = screen.queryByTestId('map-city-search-empty')
+    if (status === 'settled') {
+      expect(empty).toBeTruthy()
+      expect(empty?.props.accessibilityLiveRegion).toBe('polite')
+      expect(screen.getByText('Города не найдены. Измените запрос или расширьте область поиска.')).toBeTruthy()
+    } else {
+      expect(empty).toBeNull()
+    }
   })
 
   it('announces pending lookup without a false zero or a city action', async () => {

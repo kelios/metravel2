@@ -109,7 +109,7 @@ jest.mock('@/hooks/map/useMapDataController', () => ({
   }),
 }))
 
-import { useMapController } from '@/components/map-core/useMapController'
+import { useMapController, type UseMapControllerParams } from '@/components/map-core/useMapController'
 
 const baseParams = {
   isMobile: false,
@@ -166,6 +166,35 @@ describe('useMapController (#991 smoke)', () => {
     expect(props.suppressLeafletPopupOnSelect).toBe(false)
     expect(props.initialResultsSettled).toBe(true)
     expect(result.current.radiusQuery.source).toBe('default')
+  })
+
+  it('holds a regular point during an invitation and treats the invitation center as viewport-only', async () => {
+    const regularPlace = { id: 356, address: 'Туристическая Поляна', coord: '53.97937,26.976397' }
+    const invitation = { coordinates: { latitude: 52.5592, longitude: 31.1782 }, name: 'Ветковский музей' }
+    const gps = { latitude: 52.10, longitude: 23.69 }
+    Object.assign(mockMapCoordinatesResult, {
+      coordinates: gps,
+      coordinatesSource: 'geolocation',
+      coordinatesAreFallback: false,
+    })
+    const initialProps: UseMapControllerParams = { ...baseParams, isMobile: true, urlSelectedPlace: regularPlace }
+    const { result, rerender } = await renderHook(useMapController, { initialProps })
+    const focusOnCoord = jest.fn()
+    await act(() => result.current.mapPanelProps.onMapUiApiReady({ focusOnCoord } as never))
+    expect(result.current.selectedPlace).toBe(regularPlace)
+    expect(result.current.mapPanelProps.coordinatesAreFallback).toBe(false)
+
+    await rerender({ ...initialProps, invitation })
+    expect(result.current.mapPanelProps.coordinates).toEqual(invitation.coordinates)
+    expect(result.current.mapPanelProps.coordinatesAreFallback).toBe(true)
+    expect(result.current.mapPanelProps.urlSelectedPlace).toBeNull()
+    expect(result.current.selectedPlace).toBeNull()
+
+    await rerender(initialProps)
+    expect(result.current.mapPanelProps.coordinates).toEqual(gps)
+    expect(result.current.mapPanelProps.urlSelectedPlace).toBe(regularPlace)
+    expect(result.current.selectedPlace).toBe(regularPlace)
+    expect(focusOnCoord).toHaveBeenCalledWith('52.1,23.69', { zoom: 12 })
   })
 
   it('#1291 — opens the web startup gate only for the active settled result set', async () => {

@@ -231,6 +231,7 @@ export const mapGenerated3 = {
   "components.MapPage.useRouting.valhallaUnavailable": "Valhalla недаступны (сеткавая памылка)",
   "utils.routingHelpers.requestFailedAfterRetries": "Не атрымалася выканаць запыт пасля паўторных спроб",
   "constants.mapSeo.title": "Карта славутасцей Беларусі — маршруты, адлегласці | MeTravel",
+  "constants.mapSeo.cityTitle": "Карта славутасцей і маршрутаў · {{city}} | MeTravel",
   "constants.mapSeo.description": "Інтэрактыўная карта Беларусі са славутасцямі: выбірайце кропкі па катэгорыях, будуйце маршрут па кропках і глядзіце адлегласці паміж імі.",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_5b3c9f14": "Пошук па тэгах",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_i_kategoriyam_mest_7d41ac68": "Пошук па тэгах і катэгорыях месцаў",
@@ -275,6 +276,7 @@ export const mapGenerated3 = {
   "placeSearch.cityLookup": "Знайсці горад па-за вобласцю",
   "placeSearch.citySource": "© Удзельнікі OpenStreetMap",
   "placeSearch.cityError": "Не ўдалося знайсці горад. Паўтарыце пошук або пашырце вобласць.",
+  "placeSearch.cityEmpty": "Гарады не знойдзены. Змяніце запыт або пашырце вобласць пошуку.",
   "placeSearch.cityRetry": "Паўтарыць пошук горада",
   "placeSearch.citySelect": "Перайсці да горада: {{city}}",
   "placeSearch.questsMap": "Квэсты на карце",
@@ -283,4 +285,5 @@ export const mapGenerated3 = {
   "radiusSummary.selectedPoint": "{{distance}} ад абранай кропкі",
   "radiusSummary.mapCenter": "{{distance}} ад цэнтра карты",
   "radiusSummary.origin": "{{distance}} · {{city}}",
+  "radiusSummary.invitation": "Прагляд запрашэння",
 } as const

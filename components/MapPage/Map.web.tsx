@@ -916,7 +916,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
         setFullRouteCoords={setFullRouteCoords}
         setRouteElevationStats={setRouteElevationStats}
         orsApiKey={ORS_API_KEY}
-        pointsOnly={pointsOnly}
+        pointsOnly={pointsOnly || (mode === 'radius' && !!props.placeRequestsLayer?.selectedId && !props.placeRequestsLayer.focus)}
         radiusCenter={filterCenter ?? coordinatesLatLng}
         mapClusterFilters={mapClusterFilters}
         categoryFilterUnresolved={categoryFilterUnresolved}

@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, fireEvent, waitFor, within } from '@testing-library/react-native'
+import { act, render, fireEvent, waitFor, within } from '@testing-library/react-native'
 import FiltersPanel from '@/components/MapPage/FiltersPanel'
 import { MapMobileLayersPopover } from '@/components/MapPage/MapMobile/MapMobileLayersPopover'
 import { getThemedColors, ThemeProvider } from '@/hooks/useTheme'
@@ -8,6 +8,7 @@ import type { RoutePoint } from '@/types/route'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useLocationSearchQuery } from '@/api/geoQueries'
 import { useDepartureOriginStore } from '@/stores/departureOriginStore'
+import * as webFocusRecovery from '@/utils/webFocusRecovery'
 
 jest.mock('expo-router', () => {
   const mocks = require('@/__tests__/helpers/expoRouterMock')
@@ -149,13 +150,14 @@ describe('FiltersPanel', () => {
 
   // #3567: панель отдаёт город целиком (с подписью геокодера); снять текст
   // «Что ищем» и сделать город точкой отсчёта — дело экрана (selectCity).
-  it('offers an explicit verified city after an empty area search and hands over its label', async () => {
+  it('recovers web focus when a city search starts and after a verified result is selected', async () => {
     const select = jest.fn()
+    const recoverFocus = jest.spyOn(webFocusRecovery, 'recoverWebFocus')
     mockGeocode.mockReturnValue({
       data: [{ place_id: 'nesvizh', name: 'Несвиж', display_name: 'Несвиж, Беларусь', type: 'town', lat: '53.218', lon: '26.677', address: { town: 'Несвиж' } }],
       isFetching: false, isPending: false, isError: false, refetch: jest.fn(),
     } as any)
-    const { getByTestId } = await renderWithTheme(<FiltersPanel />, {
+    const { getByTestId, queryByTestId } = await renderWithTheme(<FiltersPanel />, {
       ...defaultProps,
       filterValue: { ...mockFilterValue, searchQuery: 'Несвиж' },
       placeSearch: {
@@ -163,10 +165,27 @@ describe('FiltersPanel', () => {
         selectCity: select,
       },
     })
-    expect(select).not.toHaveBeenCalled()
-    await fireEvent.press(getByTestId('map-city-search-start'))
-    await fireEvent.press(getByTestId('map-city-search-result-0'))
-    expect(select).toHaveBeenCalledWith({ lat: 53.218, lng: 26.677, label: 'Несвиж, Беларусь' })
+    const frames: FrameRequestCallback[] = []
+    const animationFrame = jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.push(callback)
+      return 1
+    })
+    const runFrames = async () => act(() => frames.splice(0).forEach((callback) => callback(0)))
+    try {
+      expect(select).not.toHaveBeenCalled()
+      await fireEvent.press(getByTestId('map-city-search-start'))
+      expect(queryByTestId('map-city-search-start')).toBeNull()
+      await runFrames()
+      expect(recoverFocus).toHaveBeenCalledTimes(1)
+
+      await fireEvent.press(getByTestId('map-city-search-result-0'))
+      expect(select).toHaveBeenCalledWith({ lat: 53.218, lng: 26.677, label: 'Несвиж, Беларусь' })
+      await runFrames()
+      expect(recoverFocus).toHaveBeenCalledTimes(2)
+    } finally {
+      animationFrame.mockRestore()
+      recoverFocus.mockRestore()
+    }
   })
 
   it('shows the departure city as its own condition and clears it on request', async () => {

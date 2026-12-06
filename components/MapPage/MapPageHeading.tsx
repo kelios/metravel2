@@ -54,6 +54,7 @@ function useAdoptStaticHeading() {
 type MapPageHeadingProps = {
   anchor: MapPageHeadingAnchor
   styles: any
+  title?: string
 }
 
 /**
@@ -71,12 +72,12 @@ type MapPageHeadingProps = {
  * the `aria-level` that makes react-native-web emit a real `h1` tag (#1617).
  * Both anchors stay visually hidden: the page title is SEO metadata, not map chrome.
  */
-function MapPageHeadingImpl({ anchor, styles }: MapPageHeadingProps) {
+function MapPageHeadingImpl({ anchor, styles, title = getMapSeoTitle() }: MapPageHeadingProps) {
   useAdoptStaticHeading()
 
   if (!IS_WEB) return null
 
-  const text = stripSiteNameSuffix(getMapSeoTitle())
+  const text = stripSiteNameSuffix(title)
 
   return (
     <Heading

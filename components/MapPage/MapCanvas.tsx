@@ -14,6 +14,7 @@ import type { MapPlaceRequestsState } from '@/hooks/map/useMapPlaceRequests'
 import { getLiveUserPositionFixAt } from '@/hooks/map/liveUserPosition'
 import { DESKTOP_MAP_LEFT_COLUMN_TOP } from '@/screens/tabs/mapDesktopCorner'
 import { webTitleRef } from '@/utils/webProps'
+import { useMapPanelStore } from '@/stores/mapPanelStore'
 
 
 const PRESSED_OPACITY_06 = { opacity: 0.6 } as const
@@ -126,28 +127,37 @@ export function MapCanvas({
   }, [currentLocationTimestamp, locationState.status])
 
   const hasCachedViewport = coordinatesSource === 'cache' && locationState.status !== 'current'
+  const deniedOnWeb = isWeb && locationState.status === 'denied'
   const canRetryLocation =
     locationState.status === 'cached' ||
     locationState.status === 'error' ||
-    (locationState.status === 'denied' && locationState.canAskAgain)
+    (!deniedOnWeb && locationState.status === 'denied' && locationState.canAskAgain)
   const canOpenSettings =
     Platform.OS !== 'web' &&
     locationState.status === 'denied' &&
     !locationState.canAskAgain
   const isRouteMode = mapPanelProps?.mode === 'route'
+  const canChooseOrigin = isWeb && !isRouteMode &&
+    (deniedOnWeb || locationState.status === 'unavailable' || locationState.status === 'error')
+  const chooseOrigin = useMapPanelStore((state) => state.requestDepartureOriginEditor)
+  const chooseOriginLabel = canChooseOrigin
+    ? i18nT('travel:components.listTravel.DepartureOriginPicker.choose')
+    : undefined
   // #3580: «Указать старт» — только пока старта нет. Действие сбрасывает маршрут
   // (`clearRouteAndSetMode`), поэтому после выбора старта кнопка противоречила
   // подсказке «Теперь выберите точку финиша» и молча стирала поставленные точки.
   const routePointsCount = Array.isArray(mapPanelProps?.routePoints) ? mapPanelProps.routePoints.length : 0
   const canStartManualRoute = isRouteMode && routePointsCount === 0
   // Пустой ряд действий не должен добавлять баннеру вторую строку и её gap.
-  const hasGeoBannerActions = canRetryLocation || canOpenSettings || canStartManualRoute
+  const hasGeoBannerActions = canRetryLocation || canOpenSettings || canStartManualRoute || canChooseOrigin
   // Баннер держится минимальным: короткий статус + до двух действий («указать
   // старт вручную» осмысленно только внутри режима маршрута и живёт там). На
   // мобиле статус и действия разнесены по двум строкам (#1780) — инлайн они не
   // помещались и статус усекался до «Геолокация недос…»; на десктопе баннер
   // по-прежнему однострочный.
-  const geoBannerMessage = hasCachedViewport
+  const geoBannerMessage = deniedOnWeb
+    ? i18nT('map:components.MapPage.MapCanvas.webLocationDenied')
+    : hasCachedViewport
     ? i18nT('map:components.MapPage.MapCanvas.poslednee_izvestnoe_mesto_2b6f90c3')
     : i18nT('map:components.MapPage.MapCanvas.geolokatsiya_nedostupna_7c41d5e8')
   // Живые тики намеренно не обновляют locationState (иначе экран перерисовывается на
@@ -328,6 +338,17 @@ export function MapCanvas({
             </View>
             {hasGeoBannerActions && (
               <View style={styles.geoBannerActions} testID="map-geo-banner-actions">
+                {canChooseOrigin && (
+                  <Pressable
+                    testID="map-geo-choose-city"
+                    onPress={chooseOrigin}
+                    accessibilityRole="button"
+                    accessibilityLabel={chooseOriginLabel}
+                    style={({ pressed }) => [styles.geoBannerActionPrimary, pressed && PRESSED_OPACITY_06]}
+                  >
+                    <Text style={styles.geoBannerActionPrimaryText} numberOfLines={1}>{chooseOriginLabel}</Text>
+                  </Pressable>
+                )}
                 {canRetryLocation && (
                   <Pressable
                     testID="map-geo-retry"

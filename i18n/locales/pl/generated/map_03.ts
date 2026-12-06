@@ -231,6 +231,7 @@ export const mapGenerated3 = {
   "components.MapPage.useRouting.valhallaUnavailable": "Valhalla jest niedostępna (błąd sieci)",
   "utils.routingHelpers.requestFailedAfterRetries": "Żądanie nie powiodło się po wielokrotnych próbach",
   "constants.mapSeo.title": "Mapa atrakcji Białorusi — trasy i odległości | MeTravel",
+  "constants.mapSeo.cityTitle": "Mapa atrakcji i tras · {{city}} | MeTravel",
   "constants.mapSeo.description": "Interaktywna mapa Białorusi z atrakcjami: wybieraj punkty według kategorii, planuj trasę po punktach i sprawdzaj odległości między nimi.",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_5b3c9f14": "Szukaj po tagach",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_i_kategoriyam_mest_7d41ac68": "Wyszukiwanie po tagach i kategoriach miejsc",
@@ -275,6 +276,7 @@ export const mapGenerated3 = {
   "placeSearch.cityLookup": "Znajdź miasto poza tym obszarem",
   "placeSearch.citySource": "© Autorzy OpenStreetMap",
   "placeSearch.cityError": "Nie udało się znaleźć miasta. Ponów wyszukiwanie lub zwiększ obszar.",
+  "placeSearch.cityEmpty": "Nie znaleziono miast. Zmień zapytanie lub zwiększ obszar wyszukiwania.",
   "placeSearch.cityRetry": "Ponów wyszukiwanie miasta",
   "placeSearch.citySelect": "Przejdź do miasta: {{city}}",
   "placeSearch.questsMap": "Questy na mapie",
@@ -283,4 +285,5 @@ export const mapGenerated3 = {
   "radiusSummary.selectedPoint": "{{distance}} od wybranego punktu",
   "radiusSummary.mapCenter": "{{distance}} od środka mapy",
   "radiusSummary.origin": "{{distance}} · {{city}}",
+  "radiusSummary.invitation": "Podgląd zaproszenia",
 } as const

@@ -235,4 +235,18 @@ describe('resolveMapQueryAnchor', () => {
     expect(resolveMapQueryAnchor({ searchAreaCenter: null, urlCoordinates: area, departureOrigin: KRAKOW, coordinates: MINSK, coordinatesSource: 'default' }))
       .toEqual({ coordinates: area, source: 'manual' })
   })
+
+  it('uses the invitation temporarily, then restores the same regular search anchor', () => {
+    const brest = { name: 'Брест', lat: 52.0976, lng: 23.7341 }
+    const regular = { searchAreaCenter: null, urlCoordinates: null, departureOrigin: brest,
+      coordinates: MINSK, coordinatesSource: 'default' as const }
+    const vetka = { latitude: 52.5592, longitude: 31.1782 }
+
+    expect(resolveMapQueryAnchor({ ...regular, invitation: { coordinates: null } }))
+      .toMatchObject({ coordinates: null, source: 'invitation' })
+    expect(resolveMapQueryAnchor({ ...regular, invitation: { coordinates: vetka, name: 'Ветковский музей' } }))
+      .toEqual({ coordinates: vetka, source: 'invitation', originName: 'Ветковский музей' })
+    expect(resolveMapQueryAnchor(regular))
+      .toEqual({ coordinates: { latitude: brest.lat, longitude: brest.lng }, source: 'origin', originName: 'Брест' })
+  })
 })

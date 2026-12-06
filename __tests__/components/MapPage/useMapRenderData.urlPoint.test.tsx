@@ -50,4 +50,17 @@ describe('URL target survives either place data source', () => {
     expect(result.current.markers[0]).toMatchObject({ id: 87, placeId: 87, sourceCount: 2,
       coord: published.coord, address: published.address, urlTravel: '/travels/giewont' });
   });
+
+  it('ignores retained server data when the renderer is limited to the supplied points', async () => {
+    mockClusterData = { clusters: [], markers: [serverPoint(14967, context.coord, context.address)],
+      totalCount: 1, source: 'map', generatedAt: '' };
+    const { result, rerender } = await renderHook(
+      ({ pointsOnly }) => useServerPlaceLayerData({ ...args(published, []), urlSelectedPlace: null, pointsOnly }),
+      { initialProps: { pointsOnly: false } },
+    );
+    expect(result.current.markers).toHaveLength(1);
+    await rerender({ pointsOnly: true });
+    expect(result.current.markers).toEqual([]);
+    expect(result.current.clusters).toEqual([]);
+  });
 });

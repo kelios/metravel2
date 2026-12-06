@@ -58,4 +58,18 @@ describe('DepartureOriginPicker (#3567)', () => {
     await fireEvent.press(screen.getByTestId('departure-origin-choose'))
     expect(screen.getByText(/не нашёлся/)).toBeTruthy()
   })
+
+  it('opens the mounted editor on request and keeps the selected city on cancel', async () => {
+    const origin = { name: 'Брест', lat: 52.0976, lng: 23.7341 }
+    await act(() => useDepartureOriginStore.getState().setOrigin(origin))
+    const handled = jest.fn()
+    const view = await render(<DepartureOriginPicker openRequested onOpenRequestHandled={handled} />)
+
+    expect(view.getByTestId('departure-origin-input').props.autoFocus).toBe(true)
+    expect(handled).toHaveBeenCalledTimes(1)
+    await view.rerender(<DepartureOriginPicker onOpenRequestHandled={handled} />)
+    await fireEvent.press(view.getByTestId('departure-origin-cancel'))
+    expect(view.queryByTestId('departure-origin-input')).toBeNull()
+    expect(useDepartureOriginStore.getState().origin).toEqual(origin)
+  })
 })

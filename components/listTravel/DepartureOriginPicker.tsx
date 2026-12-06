@@ -1,5 +1,5 @@
-import React, { memo, useCallback, useMemo, useState } from 'react'
-import { StyleSheet, Text, TextInput, View } from 'react-native'
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Platform, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
@@ -12,6 +12,7 @@ import { useDepartureOriginStore } from '@/stores/departureOriginStore'
 import type { MapCitySearchResult } from '@/types/mapUi'
 import { departureOriginNameFromLabel } from '@/utils/departureOrigin'
 import { openExternalUrl } from '@/utils/externalLinks'
+import { recoverWebFocus } from '@/utils/webFocusRecovery'
 
 const NOOP = () => {}
 
@@ -28,20 +29,32 @@ type DepartureOriginPickerProps = {
    * ищем», перевести вид). Без него выбор просто становится текущим городом.
    */
   onChoose?: (city: MapCitySearchResult) => void
+  openRequested?: boolean
+  onOpenRequestHandled?: () => void
 }
 
-function DepartureOriginPicker({ onChoose }: DepartureOriginPickerProps = {}) {
+function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled }: DepartureOriginPickerProps = {}) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const origin = useDepartureOrigin()
   const setOrigin = useDepartureOriginStore((state) => state.setOrigin)
   const [editing, setEditing] = useState(false)
   const [query, setQuery] = useState('')
+  const editorTrigger = useRef<ViewInstance>(null)
   const citySearch = useMapCitySearch({ query, enabled: editing, onSelect: NOOP })
+
+  useEffect(() => {
+    if (!openRequested) return
+    setEditing(true)
+    onOpenRequestHandled?.()
+  }, [openRequested, onOpenRequestHandled])
 
   const close = useCallback(() => {
     setEditing(false)
     setQuery('')
+    if (Platform.OS === 'web') {
+      requestAnimationFrame(() => { recoverWebFocus(editorTrigger.current) })
+    }
   }, [])
 
   const choose = useCallback(
@@ -62,11 +75,11 @@ function DepartureOriginPicker({ onChoose }: DepartureOriginPickerProps = {}) {
         {origin ? (
           <>
             <Text style={styles.city} numberOfLines={1} testID="departure-origin-name">{origin.name}</Text>
-            <Button testID="departure-origin-change" label={i18nT('travel:components.listTravel.DepartureOriginPicker.change')} variant="ghost" size="sm" onPress={() => setEditing(true)} />
+            <Button ref={editorTrigger} testID="departure-origin-change" label={i18nT('travel:components.listTravel.DepartureOriginPicker.change')} variant="ghost" size="sm" onPress={() => setEditing(true)} />
             <Button testID="departure-origin-clear" label={i18nT('travel:components.listTravel.DepartureOriginPicker.clear')} variant="ghost" size="sm" onPress={() => setOrigin(null)} />
           </>
         ) : (
-          <Button testID="departure-origin-choose" label={i18nT('travel:components.listTravel.DepartureOriginPicker.choose')} variant="ghost" size="sm" onPress={() => setEditing(true)} />
+          <Button ref={editorTrigger} testID="departure-origin-choose" label={i18nT('travel:components.listTravel.DepartureOriginPicker.choose')} variant="ghost" size="sm" onPress={() => setEditing(true)} />
         )}
       </View>
     )

@@ -7,18 +7,22 @@ import { translate as i18nT } from '@/i18n'
 import { openExternalUrl } from '@/utils/externalLinks'
 import type { MapCitySelection } from '@/types/mapUi'
 
-export default function MapCitySearchRecovery({ query, enabled, onSelect, hintStyle }: {
+export default function MapCitySearchRecovery({ query, enabled, onSelect, onSearchStarted, hintStyle }: {
   query: string
   enabled: boolean
   onSelect: (city: MapCitySelection) => void
+  onSearchStarted?: () => void
   hintStyle?: StyleProp<TextStyle>
 }) {
   const citySearch = useMapCitySearch({ query, enabled, onSelect })
+  const runLookup = (action: () => boolean) => {
+    if (action()) onSearchStarted?.()
+  }
   if (!citySearch.status) return null
   return (
     <View testID="map-city-search-recovery">
       {citySearch.status === 'idle' && (
-        <Button testID="map-city-search-start" label={i18nT('map:placeSearch.cityLookup')} variant="outline" size="sm" onPress={citySearch.request} disabled={citySearch.coolingDown} />
+        <Button testID="map-city-search-start" label={i18nT('map:placeSearch.cityLookup')} variant="outline" size="sm" onPress={() => runLookup(citySearch.request)} disabled={citySearch.coolingDown} />
       )}
       {citySearch.status === 'pending' && (
         <Text style={hintStyle} accessibilityLiveRegion="polite">{i18nT('map:placeSearch.cityPending')}</Text>
@@ -26,8 +30,13 @@ export default function MapCitySearchRecovery({ query, enabled, onSelect, hintSt
       {citySearch.status === 'error' && (
         <>
           <Text style={hintStyle} accessibilityLiveRegion="polite">{i18nT('map:placeSearch.cityError')}</Text>
-          <Chip testID="map-city-search-retry" label={i18nT('map:placeSearch.cityRetry')} onPress={citySearch.retry} disabled={citySearch.coolingDown} />
+          <Chip testID="map-city-search-retry" label={i18nT('map:placeSearch.cityRetry')} onPress={() => runLookup(citySearch.retry)} disabled={citySearch.coolingDown} />
         </>
+      )}
+      {citySearch.status === 'settled' && citySearch.results.length === 0 && (
+        <Text testID="map-city-search-empty" style={hintStyle} accessibilityLiveRegion="polite">
+          {i18nT('map:placeSearch.cityEmpty')}
+        </Text>
       )}
       {citySearch.results.map((city, index) => (
         <Button

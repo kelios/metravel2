@@ -61,6 +61,39 @@ describe('settled map place search analytics', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, get: () => originalOS });
   });
 
+  it('keeps unresolved invitations out of the radius progress and results', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const vetka = { latitude: 52.5592, longitude: 31.1782 };
+    fetchMap.mockResolvedValueOnce(points).mockResolvedValueOnce([
+      { ...points[0], address: 'Место в Ветке', coord: '52.5592,31.1782', lat: '52.5592', lng: '31.1782' },
+    ]);
+    const filterValues = { ...options.filterValues, searchQuery: 'Место' };
+    const { result, rerender } = await renderHook(
+      ({ anchor }) => useMapDataController({ ...options, anchor, filterValues }),
+      { wrapper, initialProps: { anchor: options.anchor } },
+    );
+    await waitFor(() => expect(result.current.travelsData).toHaveLength(1));
+    expect(result.current.placeSearchStatus).toBe('found');
+    await rerender({ anchor: { source: 'invitation', coordinates: null } });
+    expect(result.current.travelsData).toEqual([]);
+    expect(result.current.radiusQuery.source).toBe('invitation');
+    expect(result.current).toMatchObject({ loading: false, isFetching: false, isDebouncingFilters: false, placeSearchStatus: null });
+    expect(fetchMap).toHaveBeenCalledTimes(1);
+
+    await rerender({ anchor: { source: 'invitation', coordinates: vetka, originName: 'Ветковский музей' } });
+    expect(result.current.travelsData).toEqual([]);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.placeSearchStatus).toBe('pending');
+    await waitFor(() => expect(result.current.travelsData[0]?.address).toBe('Место в Ветке'));
+
+    await rerender({ anchor: options.anchor });
+    await waitFor(() => expect(result.current.travelsData[0]?.address).toBe('Место'));
+    expect(result.current.radiusQuery.source).toBe('default');
+  });
+
   it('records zero matches and records a retry with a wider radius without duplicating on refocus', async () => {
     fetchMap.mockResolvedValueOnce([]).mockResolvedValueOnce(points);
     const { rerender } = await setup('Место');

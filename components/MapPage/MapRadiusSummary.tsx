@@ -23,6 +23,10 @@ export function formatMapRadiusSummary(radius: string | number, source: MapAncho
       return originName?.trim()
         ? i18nT('map:radiusSummary.origin', { distance, city: originName.trim() })
         : i18nT('map:radiusSummary.selectedPoint', { distance })
+    case 'invitation':
+      return originName?.trim()
+        ? i18nT('map:radiusSummary.origin', { distance, city: originName.trim() })
+        : i18nT('map:radiusSummary.invitation')
     case 'manual':
       return i18nT('map:radiusSummary.selectedPoint', { distance })
     case 'default':

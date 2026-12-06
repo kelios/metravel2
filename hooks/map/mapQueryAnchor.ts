@@ -6,17 +6,20 @@ import type { Coordinates, CoordinatesSource } from './useMapCoordinates';
  * #3567: откуда карта считает радиус. `origin` — город отправления, который
  * человек выбрал сам («Откуда: Краков»), а не текстовый поиск по месту.
  */
-export type MapAnchorSource = CoordinatesSource | 'origin';
+export type MapAnchorSource = CoordinatesSource | 'origin' | 'invitation';
 
 export type MapQueryAnchor = {
   coordinates: Coordinates | null;
   source: MapAnchorSource;
-  /** Подпись города отправления; есть только у `source === 'origin'`. */
+  /** Подпись выбранного города или открытого приглашения. */
   originName?: string;
 };
 
 /**
- * Центр радиус-запроса, по убыванию приоритета:
+ * Открытое приглашение временно задаёт свой центр. Обычная выдача
+ * возвращается к прежней области после закрытия приглашения.
+ *
+ * Центр обычного радиус-запроса, по убыванию приоритета:
  * 1. «Искать в этой области» — самый свежий явный жест (F-49);
  * 2. координаты из ссылки (`lat`/`lng`, переход с /places «На карте»);
  * 3. выбранный город отправления (адрес `from*` или сохранённый выбор);
@@ -30,13 +33,18 @@ export function resolveMapQueryAnchor({
   departureOrigin,
   coordinates,
   coordinatesSource,
+  invitation,
 }: {
   searchAreaCenter: Coordinates | null;
   urlCoordinates: Coordinates | null;
   departureOrigin: DepartureOrigin | null;
   coordinates: Coordinates | null;
   coordinatesSource: CoordinatesSource;
+  invitation?: { coordinates: Coordinates | null; name?: string };
 }): MapQueryAnchor {
+  if (invitation) {
+    return { coordinates: invitation.coordinates, source: 'invitation', originName: invitation.name };
+  }
   const manualCenter = searchAreaCenter ?? urlCoordinates;
   if (manualCenter) return { coordinates: manualCenter, source: 'manual' };
   if (departureOrigin) {

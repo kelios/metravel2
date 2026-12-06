@@ -215,6 +215,7 @@ export const mapGenerated1 = {
   "components.MapPage.MapBottomSheet.zakryt_panel_karty_a4786f25": "Зачыніць панэль карты",
   "components.MapPage.MapCanvas.otkryt_nastroyki_ecb067f5": "Адкрыць налады",
   "components.MapPage.MapCanvas.geolokatsiya_nedostupna_7c41d5e8": "Геалакацыя недаступная",
+  "components.MapPage.MapCanvas.webLocationDenied": "Доступ да геалакацыі закрыты. Яго можна дазволіць у наладах сайта.",
   "components.MapPage.MapCanvas.poslednee_izvestnoe_mesto_2b6f90c3": "Апошняе вядомае месца",
   "components.MapPage.MapCanvas.povtorit_66ddcbbc": "Паўтарыць",
   "components.MapPage.MapCanvas.iskat_v_etoy_oblasti_80b413e4": "Шукаць у гэтай вобласці",

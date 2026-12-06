@@ -231,6 +231,7 @@ export const mapGenerated3 = {
   "components.MapPage.useRouting.valhallaUnavailable": "Valhalla is unavailable (network error)",
   "utils.routingHelpers.requestFailedAfterRetries": "Request failed after repeated attempts",
   "constants.mapSeo.title": "Map of Belarus attractions — routes and distances | MeTravel",
+  "constants.mapSeo.cityTitle": "Attractions and routes map · {{city}} | MeTravel",
   "constants.mapSeo.description": "Interactive map of Belarus with attractions: pick points by category, build a route through them and see the distances between points.",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_5b3c9f14": "Search by tags",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_i_kategoriyam_mest_7d41ac68": "Search places by tag and category",
@@ -275,6 +276,7 @@ export const mapGenerated3 = {
   "placeSearch.cityLookup": "Find a city outside this area",
   "placeSearch.citySource": "© OpenStreetMap contributors",
   "placeSearch.cityError": "Could not find a city. Retry or expand the search area.",
+  "placeSearch.cityEmpty": "No cities found. Change your search or expand the search area.",
   "placeSearch.cityRetry": "Retry city search",
   "placeSearch.citySelect": "Go to city: {{city}}",
   "placeSearch.questsMap": "Quests on the map",
@@ -283,4 +285,5 @@ export const mapGenerated3 = {
   "radiusSummary.selectedPoint": "{{distance}} from the selected point",
   "radiusSummary.mapCenter": "{{distance}} from the map centre",
   "radiusSummary.origin": "{{distance}} · {{city}}",
+  "radiusSummary.invitation": "Viewing an invitation",
 } as const

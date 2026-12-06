@@ -72,8 +72,9 @@ export function useMapCitySearch({
   current.current = { results, onSelect, eligible, active, requestKey, isFetching, isError, refetch }
   const request = useCallback(() => {
     const live = current.current
-    if (!live.eligible || live.active || !takeRequestSlot()) return
+    if (!live.eligible || live.active || !takeRequestSlot()) return false
     setRequestedKey(live.requestKey)
+    return true
   }, [takeRequestSlot])
   const select = useCallback((city: MapCitySearchResult) => {
     // Read the current offer, not the response/handler from an earlier query.
@@ -82,8 +83,9 @@ export function useMapCitySearch({
   }, [])
   const retry = useCallback(() => {
     const live = current.current
-    if (!live.active || !live.isError || live.isFetching || !takeRequestSlot()) return
+    if (!live.active || !live.isError || live.isFetching || !takeRequestSlot()) return false
     void live.refetch()
+    return true
   }, [takeRequestSlot])
   return { status, results, select, retry, request, coolingDown: cooldownUntil !== null }
 }

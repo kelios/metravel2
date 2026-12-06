@@ -96,6 +96,15 @@ describe('MapPageHeading (#1640)', () => {
     expect(getLevelOneHeadings(view)).toHaveLength(1)
   })
 
+  it('uses the selected-city title and restores the default in the same heading', async () => {
+    const view = await render(<MapPageHeading anchor="panel-head" styles={styles} />)
+    await view.rerender(<MapPageHeading anchor="map-corner" styles={styles} title="Mapa atrakcji i tras · Kraków | MeTravel" />)
+    expect(getLevelOneHeadings(view)).toHaveLength(1)
+    expect(view.getByRole('header').props.children).toBe('Mapa atrakcji i tras · Kraków')
+    await view.rerender(<MapPageHeading anchor="panel-head" styles={styles} />)
+    expect(view.getByRole('header').props.children).toBe('Карта маршрутов и достопримечательностей Беларуси')
+  })
+
   it.each(['panel-head', 'map-corner'] as const)('keeps the %s heading semantic but visually hidden', async (anchor) => {
     const view = await render(<MapPageHeading anchor={anchor} styles={styles} />)
 

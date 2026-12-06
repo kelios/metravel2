@@ -44,6 +44,7 @@ interface MapPanelState {
    * input clears it via `consumeSearchFocus` once it has focused.
    */
   pendingSearchFocus: boolean;
+  pendingDepartureOriginEditor: boolean;
 
   /**
    * Monotonic counter bumped when the user taps the "Слои" icon in the top
@@ -71,6 +72,8 @@ interface MapPanelState {
   requestSearchFocus: () => void;
   /** Clear the latched focus intent after the input has grabbed focus. */
   consumeSearchFocus: () => void;
+  requestDepartureOriginEditor: () => void;
+  consumeDepartureOriginEditor: () => void;
   /** Ask the filters sheet to expand the "Слои и настройки карты" section. */
   requestLayersOpen: () => void;
   /** Clear the latched layers-open intent after the section has expanded. */
@@ -90,11 +93,19 @@ let lastToggleTs = 0;
 let lastCollapseTs = 0;
 const THROTTLE_MS = 300;
 
+const openCommand = (state: MapPanelState, tab: MapPanelRequestedTab) => ({
+  commandNonce: state.commandNonce + 1,
+  command: { kind: 'open' as const, tab },
+  openNonce: state.openNonce + 1,
+  requestedTab: tab,
+});
+
 export const useMapPanelStore = create<MapPanelState>((set) => ({
   commandNonce: 0,
   command: { kind: 'open', tab: 'filters' },
   searchFocusNonce: 0,
   pendingSearchFocus: false,
+  pendingDepartureOriginEditor: false,
   layersOpenNonce: 0,
   pendingLayersOpen: false,
 
@@ -107,12 +118,7 @@ export const useMapPanelStore = create<MapPanelState>((set) => ({
       const now = Date.now();
       if (now - lastOpenTs < THROTTLE_MS) return s;
       lastOpenTs = now;
-      return {
-        commandNonce: s.commandNonce + 1,
-        command: { kind: 'open', tab },
-        openNonce: s.openNonce + 1,
-        requestedTab: tab,
-      };
+      return openCommand(s, tab);
     }),
 
   requestToggle: () =>
@@ -146,6 +152,11 @@ export const useMapPanelStore = create<MapPanelState>((set) => ({
 
   consumeSearchFocus: () =>
     set((s) => (s.pendingSearchFocus ? { pendingSearchFocus: false } : s)),
+
+  requestDepartureOriginEditor: () =>
+    set((state) => ({ ...openCommand(state, 'filters'), pendingDepartureOriginEditor: true })),
+
+  consumeDepartureOriginEditor: () => set({ pendingDepartureOriginEditor: false }),
 
   requestLayersOpen: () =>
     set((s) => ({

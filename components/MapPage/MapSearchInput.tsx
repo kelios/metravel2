@@ -27,6 +27,7 @@ const RETRY_DELAYS = [120, 250, 400] as const;
 
 interface MapSearchInputProps {
   value: string;
+  focusTargetRef?: React.RefObject<TextInputInstance | null>;
   onChange: (value: string) => void;
   placeholder?: string;
   onClear?: () => void;
@@ -48,6 +49,7 @@ interface MapSearchInputProps {
 
 const MapSearchInput: React.FC<MapSearchInputProps> = ({
   value,
+  focusTargetRef,
   onChange,
   placeholder = i18nT('map:components.MapPage.MapSearchInput.poisk_mest_60640625'),
   onClear,
@@ -61,7 +63,8 @@ const MapSearchInput: React.FC<MapSearchInputProps> = ({
   const colors = useThemedColors();
   const styles = useMemo(() => getStyles(colors), [colors]);
   const [isFocused, setIsFocused] = useState(false);
-  const inputRef = useRef<TextInputInstance>(null);
+  const internalInputRef = useRef<TextInputInstance>(null);
+  const inputRef = focusTargetRef ?? internalInputRef;
 
   const searchFocusNonce = useMapPanelStore((s) => s.searchFocusNonce);
   const pendingSearchFocus = useMapPanelStore((s) => s.pendingSearchFocus);
@@ -107,7 +110,7 @@ const MapSearchInput: React.FC<MapSearchInputProps> = ({
       interaction.cancel();
       timers.forEach(clearTimeout);
     };
-  }, [consumeSearchFocus]);
+  }, [consumeSearchFocus, inputRef]);
 
   // Path A — input already mounted, user taps the search row again: the nonce
   // bumps on every tap, so focus fires each time even if the sheet is open.
@@ -133,7 +136,7 @@ const MapSearchInput: React.FC<MapSearchInputProps> = ({
     if (Platform.OS === 'web') return;
     inputRef.current?.focus();
     runFocus();
-  }, [runFocus]);
+  }, [inputRef, runFocus]);
 
   const handleClear = useCallback(() => {
     onChange('');

@@ -17,6 +17,8 @@ import type { MapPointCountScope } from '@/utils/mapPointCount';
 import { resolveMapRadiusKm } from '@/constants/mapConfig';
 import { trackMapPlaceSearch } from '@/utils/mapAnalytics';
 
+const EMPTY_RADIUS_RESULTS: TravelCoords[] = [];
+
 interface UseMapDataControllerOptions {
   /**
    * Current map coordinates
@@ -173,6 +175,7 @@ export function useMapDataController(
     300,
   );
   const isDebouncingFilters = coordsPending || filtersPending;
+  const unresolvedInvitation = mode === 'radius' && anchor.source === 'invitation' && !anchor.coordinates;
 
   // Travels data
   const {
@@ -196,17 +199,26 @@ export function useMapDataController(
     filters,
     mode,
     fullRouteCoords,
-    isFocused,
+    isFocused: isFocused && !unresolvedInvitation,
   });
 
+  const lastSettledRadiusSource = useRef<MapAnchorSource>(debouncedAnchor.source);
+  const invitationTransition = anchor.source === 'invitation' || debouncedAnchor.source === 'invitation' ||
+    lastSettledRadiusSource.current === 'invitation';
+  const hidePreviousRadius = mode === 'radius' && invitationTransition &&
+    (coordsPending || isPlaceholderData || !anchor.coordinates);
+  if (mode === 'radius' && !hidePreviousRadius && !isPlaceholderData && !loading) {
+    lastSettledRadiusSource.current = debouncedAnchor.source;
+  }
+  const scopeAnchor = hidePreviousRadius ? anchor : debouncedAnchor;
   const searchTerm = String(filterValues.searchQuery ?? '').trim();
   const debouncedSearchTerm = String(debouncedFilterValues.searchQuery ?? '').trim();
   const searchRadius = resolveMapRadiusKm(debouncedFilterValues.radius);
   const searchIsCurrent = searchTerm === debouncedSearchTerm &&
     filterValues.radius === debouncedFilterValues.radius && !isDebouncingFilters;
-  const placeSearchStatus = !searchTerm || mode !== 'radius'
+  const placeSearchStatus = !searchTerm || mode !== 'radius' || unresolvedInvitation
     ? null
-    : searchIsCurrent && radiusSearchStatus ? radiusSearchStatus : 'pending';
+    : !hidePreviousRadius && searchIsCurrent && radiusSearchStatus ? radiusSearchStatus : 'pending';
   const lastReportedSearch = useRef<{ term: string; radius: number } | null>(null);
   const retryPlaceSearch = useCallback(() => {
     lastReportedSearch.current = null;
@@ -233,27 +245,28 @@ export function useMapDataController(
   }, [queryClient]);
 
   return useMemo(() => ({
-    allTravelsData,
-    travelsData,
-    total,
+    allTravelsData: hidePreviousRadius ? EMPTY_RADIUS_RESULTS : allTravelsData,
+    travelsData: hidePreviousRadius ? EMPTY_RADIUS_RESULTS : travelsData,
+    total: hidePreviousRadius ? 0 : total,
     totalScope,
-    loading,
-    isFetching,
+    // The invitation drawer owns its own loading, unavailable and retry states.
+    loading: !unresolvedInvitation && (hidePreviousRadius || loading),
+    isFetching: !unresolvedInvitation && isFetching,
     isPlaceholderData,
-    mapError,
-    mapErrorDetails,
+    mapError: !hidePreviousRadius && mapError,
+    mapErrorDetails: hidePreviousRadius ? undefined : mapErrorDetails,
     refetchMapData,
     invalidateTravelsQuery,
-    hasMore,
+    hasMore: !hidePreviousRadius && hasMore,
     onLoadMore: loadMore,
     isFetchingNextPage,
-    isDebouncingFilters,
+    isDebouncingFilters: !unresolvedInvitation && isDebouncingFilters,
     placeSearchStatus,
     retryPlaceSearch,
     radiusQuery: {
       radius: debouncedFilterValues.radius,
-      source: debouncedAnchor.source,
-      ...(debouncedAnchor.originName ? { originName: debouncedAnchor.originName } : {}),
+      source: scopeAnchor.source,
+      ...(scopeAnchor.originName ? { originName: scopeAnchor.originName } : {}),
     },
   }), [
     allTravelsData,
@@ -274,7 +287,9 @@ export function useMapDataController(
     placeSearchStatus,
     retryPlaceSearch,
     debouncedFilterValues.radius,
-    debouncedAnchor.source,
-    debouncedAnchor.originName,
+    hidePreviousRadius,
+    unresolvedInvitation,
+    scopeAnchor.source,
+    scopeAnchor.originName,
   ]);
 }

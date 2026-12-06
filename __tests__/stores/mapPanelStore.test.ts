@@ -55,6 +55,22 @@ describe('mapPanelStore throttle', () => {
     expect(useMapPanelStore.getState().requestedTab).toBe('filters');
   });
 
+  it('opens the city editor immediately after a regular panel command', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(3_000);
+
+    const { useMapPanelStore } = await import('@/stores/mapPanelStore');
+    useMapPanelStore.getState().requestOpen('list');
+    useMapPanelStore.getState().requestDepartureOriginEditor();
+
+    expect(useMapPanelStore.getState()).toMatchObject({
+      commandNonce: 2,
+      command: { kind: 'open', tab: 'filters' },
+      pendingDepartureOriginEditor: true,
+    });
+    useMapPanelStore.getState().consumeDepartureOriginEditor();
+    expect(useMapPanelStore.getState().pendingDepartureOriginEditor).toBe(false);
+  });
+
   it('routes every intent through one monotonic commandNonce', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(4_000);
 

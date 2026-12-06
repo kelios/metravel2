@@ -252,7 +252,7 @@ export function useServerPlaceLayerData({
   );
 
   const shouldUseServerClusterData =
-    mode === 'radius' &&
+    serverEnabled &&
     !serverClusterQuery.isError &&
     radiusFilteredServerClusterRenderData.hasServerData &&
     !categoryFilterUnresolved;

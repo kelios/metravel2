@@ -231,6 +231,7 @@ export const mapGenerated3 = {
   "components.MapPage.useRouting.valhallaUnavailable": "Valhalla недоступний (помилка мережі)",
   "utils.routingHelpers.requestFailedAfterRetries": "Не вдалося виконати запит після повторних спроб",
   "constants.mapSeo.title": "Карта пам’яток Білорусі — маршрути та відстані | MeTravel",
+  "constants.mapSeo.cityTitle": "Карта пам’яток і маршрутів · {{city}} | MeTravel",
   "constants.mapSeo.description": "Інтерактивна карта Білорусі з пам’ятками: обирайте точки за категоріями, будуйте маршрут за точками й дивіться відстані між ними.",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_5b3c9f14": "Пошук за тегами",
   "components.MapPage.FiltersPanelRadiusSection.poisk_po_tegam_i_kategoriyam_mest_7d41ac68": "Пошук за тегами та категоріями місць",
@@ -275,6 +276,7 @@ export const mapGenerated3 = {
   "placeSearch.cityLookup": "Знайти місто поза цією областю",
   "placeSearch.citySource": "© Учасники OpenStreetMap",
   "placeSearch.cityError": "Не вдалося знайти місто. Повторіть пошук або розширте область.",
+  "placeSearch.cityEmpty": "Міст не знайдено. Змініть запит або розширте область пошуку.",
   "placeSearch.cityRetry": "Повторити пошук міста",
   "placeSearch.citySelect": "Перейти до міста: {{city}}",
   "placeSearch.questsMap": "Квести на карті",
@@ -283,4 +285,5 @@ export const mapGenerated3 = {
   "radiusSummary.selectedPoint": "{{distance}} від вибраної точки",
   "radiusSummary.mapCenter": "{{distance}} від центру карти",
   "radiusSummary.origin": "{{distance}} · {{city}}",
+  "radiusSummary.invitation": "Перегляд запрошення",
 } as const
