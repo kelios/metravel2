@@ -6,4 +6,4 @@
 ## 2. Validation
 
 - [x] 2.1 Verify client data adaptation, cache scope, keyboard and card action with targeted tests and localization.
-- [ ] 2.2 Verify bundle budgets and the published build on mobile and desktop web.
+- [x] 2.2 Verify bundle budgets and the published build on mobile and desktop web.
