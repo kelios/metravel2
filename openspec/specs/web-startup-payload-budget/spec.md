@@ -42,14 +42,14 @@ The normal production web build SHALL deliver an entry below 233211 B Brotli and
 
 ### Requirement: Exact Brotli ratchets have no spare bytes
 
-An explicitly configured integer Brotli byte ceiling SHALL include generated loader metadata and SHALL be checked without percentage tolerance or KiB rounding. The entry and home ceilings MUST equal their final measured bytes. Each named chunk row SHALL select exactly one Brotli enforcement mode when a Brotli ceiling is configured: `maxBrotliBytes` selects full delivered exact bytes, while `maxBrotliKB` selects the existing normalized KiB/tolerance policy. Presence of both fields SHALL be invalid, including null values; there SHALL be no silent priority. Raw/gzip policy and eager route coarse/exact policies SHALL remain unchanged. Updating a named row SHALL preserve its chosen exact mode and exact pin without recreating the legacy field; legacy-only rows SHALL retain their existing updater behavior. Reports SHALL retain full and normalized measurements as separate diagnostics.
+An explicitly configured integer Brotli byte ceiling SHALL include generated loader metadata and SHALL be checked without percentage tolerance or KiB rounding. The entry and home ceilings MUST equal their final measured bytes. The only spare above an exact chunk pin SHALL be the explicit headroom of the requirement "Explicit owner-approved headroom above an exact chunk pin"; without that field a pin has no spare bytes. Each named chunk row SHALL select exactly one Brotli enforcement mode when a Brotli ceiling is configured: `maxBrotliBytes` selects full delivered exact bytes, while `maxBrotliKB` selects the existing normalized KiB/tolerance policy. Presence of both fields SHALL be invalid, including null values; there SHALL be no silent priority. Raw/gzip policy and eager route coarse/exact policies SHALL remain unchanged. Updating a named row SHALL preserve its chosen exact mode, its exact pin and its configured headroom without recreating the legacy field; legacy-only rows SHALL retain their existing updater behavior. Reports SHALL retain full and normalized measurements as separate diagnostics.
 
 #### Scenario: Exact equality
 - **WHEN** delivered Brotli bytes equal the configured exact ceiling
 - **THEN** the exact byte check passes
 
 #### Scenario: One byte growth
-- **WHEN** delivered Brotli bytes exceed the configured exact ceiling by one byte while legacy size tolerance would permit the payload
+- **WHEN** delivered Brotli bytes exceed the configured exact ceiling by one byte, no headroom is configured for the row, and legacy size tolerance would permit the payload
 - **THEN** the budget check fails and reports exact actual and ceiling bytes
 
 #### Scenario: Invalid or unavailable exact measurement
@@ -181,3 +181,28 @@ The delivered web entry SHALL exclude the mobile app manifest's version, native 
 #### Scenario: Native metadata remains available
 - **WHEN** a native app displays its version, records telemetry metadata or requests a push token
 - **THEN** the native version, build number and push project ID resolve through their existing sources
+
+### Requirement: Explicit owner-approved headroom above an exact chunk pin
+
+A named chunk row in exact mode MAY configure `brotliHeadroomBytes`, a positive integer of at most 1024. The guard SHALL compare the full delivered Brotli bytes of that chunk against the pin plus the headroom. The pin SHALL keep equalling the measured bytes of the calibration reference; the headroom SHALL NOT be folded into `maxBrotliBytes` and SHALL NOT apply to rows in rounded KiB mode or to exact route pins. The committed entry headroom SHALL be 512 bytes, fixed by the release contract test, no other committed chunk row SHALL carry a headroom, and the entry pin plus its headroom SHALL stay below the recorded 233211 B baseline. The guard output SHALL print the pin and the headroom separately.
+
+#### Scenario: Growth within the headroom passes
+
+- **WHEN** the entry measures more than its exact pin and no more than the pin plus the configured headroom
+- **THEN** the exact byte check passes and the report keeps the measured bytes
+
+#### Scenario: One byte beyond the headroom fails
+
+- **WHEN** the entry measures one byte more than the pin plus the configured headroom
+- **THEN** the budget check fails and reports the actual bytes and the effective limit
+
+#### Scenario: Headroom cannot be granted silently
+
+- **WHEN** the headroom is malformed, exceeds 1024 bytes, is configured on a row without an exact pin, the committed entry headroom differs from the contract value, or another committed chunk row carries a headroom
+- **THEN** validation fails instead of applying the allowance
+
+#### Scenario: Pin keeps its provenance
+
+- **WHEN** the committed budget is validated or regenerated
+- **THEN** the entry pin still equals the calibration reference bytes and the headroom survives regeneration unchanged
+
