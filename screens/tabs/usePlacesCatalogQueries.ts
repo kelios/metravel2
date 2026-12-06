@@ -24,11 +24,21 @@ import {
 } from '@tanstack/react-query'
 
 import { fetchPlacesCatalog, fetchPlacesCatalogCategoryGroups, type PlacesCatalogSort } from '@/api/places'
+import type { SupportedLocale } from '@/i18n'
 import { queryKeys } from '@/api/queryKeys'
-import type { PlacesCatalogPage } from '@/utils/placesCatalog'
+import { isPlacesCountryCode, type CatalogFacet, type PlacesCatalogPage } from '@/utils/placesCatalog'
 import { heavyReadRetry } from '@/utils/queryRetryPolicy'
+import { queryConfigs } from '@/utils/reactQueryConfig'
+import { createCategoryNameToIdsMap } from '@/utils/userPointsCategories'
 
-import { type CategoryCollection, PLACES_PAGE_SIZE, isSameCategorySet } from './PlacesScreen.helpers'
+import {
+  type CategoryCollection,
+  PLACES_PAGE_SIZE,
+  findPlacesCategory,
+  isPlacesCategoryId,
+  isSameCategorySet,
+  placesCategoryValue,
+} from './PlacesScreen.helpers'
 
 /** Итог и фасеты каталога по поиску и стране, без учёта выбранных категорий. */
 export type PlacesCatalogScope = Pick<PlacesCatalogPage, 'count' | 'categoryFacets' | 'countryFacets'>
@@ -41,6 +51,7 @@ type PlacesCatalogListParams = {
   categories: string[] | undefined
   country: string | undefined
   sort: PlacesCatalogSort
+  lang: SupportedLocale
 }
 
 type PlacesCatalogQueriesInput = {
@@ -53,16 +64,36 @@ type PlacesCatalogQueriesInput = {
   categories: string[]
   country: string | null
   sort: PlacesCatalogSort
+  lang: SupportedLocale
   collections: readonly CategoryCollection[]
 }
 
 const CATALOG_STALE_MS = 5 * 60 * 1000
 const CATALOG_GC_MS = 20 * 60 * 1000
+const EMPTY_CATEGORY_FACETS: readonly CatalogFacet[] = []
+
+const categoryDictionaryOptions = (locale: SupportedLocale) => ({
+  ...queryConfigs.static,
+  queryKey: queryKeys.filters(locale),
+  queryFn: async () => {
+    const { fetchPointCategoryDictionary } = await import('@/utils/pointCategoryDictionaryQuery')
+    return fetchPointCategoryDictionary(locale)
+  },
+})
 
 const toScope = ({ count, categoryFacets, countryFacets }: PlacesCatalogPage): PlacesCatalogScope => ({
   count,
   categoryFacets,
   countryFacets,
+})
+
+const catalogScopeOptions = (params: { q?: string; country?: string; lang: SupportedLocale }) => ({
+  queryKey: queryKeys.placesCatalogScope(params),
+  queryFn: ({ signal }: { signal: AbortSignal }) => fetchPlacesCatalog({ page: 1, perPage: 1, ...params }, signal).then(toScope),
+  staleTime: Infinity,
+  gcTime: CATALOG_GC_MS,
+  ...heavyReadRetry,
+  refetchOnWindowFocus: false,
 })
 
 /** Раскладывает первую страницу списка по проекциям кэша. */
@@ -72,9 +103,9 @@ const primeCatalogProjections = (
   page: PlacesCatalogPage,
   collections: readonly CategoryCollection[],
 ) => {
-  const { q, categories, country } = params
+  const { q, categories, country, lang } = params
   if (!categories) {
-    queryClient.setQueryData<PlacesCatalogScope>(queryKeys.placesCatalogScope({ q, country }), toScope(page))
+    queryClient.setQueryData<PlacesCatalogScope>(queryKeys.placesCatalogScope({ q, country, lang }), toScope(page))
     return
   }
   // Счётчик подборки не зависит от поиска — ответ с `q` его не описывает.
@@ -87,14 +118,15 @@ const primeCatalogProjections = (
   )
 }
 
-export function usePlacesCatalogQueries({ q, categories, country, sort, collections, enabled, showCollections, scopeRequested = true }: PlacesCatalogQueriesInput) {
+export function usePlacesCatalogQueries({ q, categories, country, sort, lang, collections, enabled, showCollections, scopeRequested = true }: PlacesCatalogQueriesInput) {
   const queryClient = useQueryClient()
   const listParams = useMemo<PlacesCatalogListParams>(() => ({
     q,
     categories: categories.length > 0 ? categories : undefined,
     country: country ?? undefined,
     sort,
-  }), [q, categories, country, sort])
+    lang,
+  }), [q, categories, country, sort, lang])
   const resetList = useCallback((overrides: Partial<PlacesCatalogListParams>) => {
     const queryKey = queryKeys.placesCatalogList({ ...listParams, ...overrides })
     void queryClient.resetQueries({ queryKey, exact: true })
@@ -114,7 +146,7 @@ export function usePlacesCatalogQueries({ q, categories, country, sort, collecti
       return loaded < lastPage.count ? allPages.length + 1 : undefined
     },
     placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[2].sort === sort ? previousData : undefined,
+      previousQuery?.queryKey[2].sort === sort && previousQuery.queryKey[2].lang === lang ? previousData : undefined,
     staleTime: CATALOG_STALE_MS,
     gcTime: CATALOG_GC_MS,
     ...heavyReadRetry,
@@ -127,18 +159,56 @@ export function usePlacesCatalogQueries({ q, categories, country, sort, collecti
   // автора) перечитывала бы объём рядом с первой страницей списка — тот же
   // расчёт дважды. С категориями список объём не описывает, и запрос остаётся
   // включённым, чтобы инвалидация обновила фасеты.
-  const scopeParams = useMemo(() => ({ q, country: country ?? undefined }), [q, country])
+  const scopeParams = useMemo(() => ({ q, country: country ?? undefined, lang }), [q, country, lang])
   const listReady = enabled && placesQuery.isSuccess && !placesQuery.isPlaceholderData
   const hasCategoryFilter = listParams.categories !== undefined
   const scopeQuery = useQuery<PlacesCatalogScope>({
-    queryKey: queryKeys.placesCatalogScope(scopeParams),
-    queryFn: ({ signal }) => fetchPlacesCatalog({ page: 1, perPage: 1, ...scopeParams }, signal).then(toScope),
+    ...catalogScopeOptions(scopeParams),
     enabled: (query) => scopeRequested && listReady && (hasCategoryFilter || query.state.data === undefined),
-    staleTime: Infinity,
-    gcTime: CATALOG_GC_MS,
-    ...heavyReadRetry,
-    refetchOnWindowFocus: false,
   })
+
+  // Old links can name the country rather than carry its code. An empty search
+  // cannot name it from the current facets, but the same country without q can.
+  const needsLegacyCountryLabel = Boolean(q && country && !isPlacesCountryCode(country) && listReady
+    && scopeQuery.data?.countryFacets.length === 0 && !scopeQuery.isFetching)
+  const { data: legacyCountryScope } = useQuery<PlacesCatalogScope>({
+    ...catalogScopeOptions({ country: scopeParams.country, lang }),
+    enabled: needsLegacyCountryLabel,
+  })
+
+  const firstPage = placesQuery.isPlaceholderData ? undefined : placesQuery.data?.pages[0]
+  const knownCategoryFacets = scopeQuery.data?.categoryFacets ?? firstPage?.categoryFacets ?? EMPTY_CATEGORY_FACETS
+  const canReadCategoryDictionary = listReady && scopeRequested && !scopeQuery.isFetching
+  // Old links used Russian category names. In other locales a same-spelled
+  // facet can belong to a different category, so resolve the Russian name first.
+  const hasLegacyCategoryNames = lang !== 'ru' && categories.some((value) => !isPlacesCategoryId(value))
+  const legacyCategoryQuery = useQuery({
+    ...categoryDictionaryOptions('ru'),
+    enabled: canReadCategoryDictionary && hasLegacyCategoryNames,
+  })
+  const legacyDictionary = legacyCategoryQuery.data
+  const legacyCategoryResolutionPending = hasLegacyCategoryNames && !legacyDictionary
+  const selectedCategoryValues = useMemo(() => {
+    const canonicalIds = lang !== 'ru' && legacyDictionary ? createCategoryNameToIdsMap(legacyDictionary) : undefined
+    return [...new Set(categories.flatMap((value) => {
+      if (isPlacesCategoryId(value)) return [value]
+      const ids = canonicalIds?.get(value.toLowerCase())?.filter(isPlacesCategoryId)
+      if (ids?.length) return ids
+      const facet = findPlacesCategory(knownCategoryFacets, value)
+      return [facet ? placesCategoryValue(facet) : value]
+    }))]
+  }, [categories, knownCategoryFacets, lang, legacyDictionary])
+
+  // A selected category with zero results is absent from both sets of facets.
+  const missingCategoryLabel = canReadCategoryDictionary
+    && selectedCategoryValues.some((value) => isPlacesCategoryId(value) && !findPlacesCategory(knownCategoryFacets, value))
+  const { data: dictionary } = useQuery({
+    ...categoryDictionaryOptions(lang),
+    enabled: missingCategoryLabel,
+  })
+  const categoryLabelFallbacks = useMemo(() => dictionary && new Map(
+    dictionary.map(({ id, name }) => [id, name]),
+  ), [dictionary])
 
   const groups = useMemo(() => collections.map(({ id, categories }) => ({ id, categories })), [collections])
   const collectionScope = { country: country ?? undefined, groups }
@@ -174,18 +244,31 @@ export function usePlacesCatalogQueries({ q, categories, country, sort, collecti
     : scopeFailed
       ? 'error' as const
       : scopeRequested ? 'loading' as const : 'idle' as const
+  const retryScope = () => {
+    if (!enabled) return
+    if (listReady && !scopeQuery.isFetching) void scopeQuery.refetch()
+    else if (placesQuery.isError && !placesQuery.isFetching) void placesQuery.refetch()
+  }
   return {
     collectionCounts: collectionCountsQuery.data || selectedCollectionCountsQuery.data || currentRefinement
       ? { ...collectionCountsQuery.data, ...selectedCollectionCountsQuery.data, ...currentRefinement }
       : undefined,
     isScopeLoading: scopeStatus === 'loading',
     scopeStatus,
-    retryScope: () => {
-      if (!enabled) return
-      if (listReady && !scopeQuery.isFetching) void scopeQuery.refetch()
-      else if (placesQuery.isError && !placesQuery.isFetching) void placesQuery.refetch()
+    retryScope,
+    legacyCategoryResolutionPending,
+    categoryScopeStatus: legacyCategoryResolutionPending && scopeStatus === 'ready'
+      ? legacyCategoryQuery.isError ? 'error' as const : 'loading' as const
+      : scopeStatus,
+    retryCategoryScope: () => {
+      if (scopeStatus === 'ready' && legacyCategoryResolutionPending && legacyCategoryQuery.isError) void legacyCategoryQuery.refetch()
+      else retryScope()
     },
     placesQuery,
+    categoryLabelFallbacks,
+    firstPage,
+    legacyCountryFacets: needsLegacyCountryLabel ? legacyCountryScope?.countryFacets : undefined,
+    selectedCategoryValues,
     resetList,
     scope,
   }

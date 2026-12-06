@@ -3,6 +3,7 @@ import { Platform } from 'react-native'
 import { resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl'
 import { ApiError } from '@/api/clientErrors'
 import { fetchPublicWithSession } from '@/api/publicFetchWithSession'
+import type { SupportedLocale } from '@/i18n'
 import { safeJsonParse } from '@/utils/safeJsonParse'
 import {
   mapPlacesCatalogResponse,
@@ -39,12 +40,14 @@ export type PlacesCatalogParams = {
   categories?: string[]
   country?: string | null
   sort?: PlacesCatalogSort
+  lang?: SupportedLocale
 }
 
-const buildQuery = ({ page, perPage, q, categories, country, sort }: PlacesCatalogParams): string => {
+const buildQuery = ({ page, perPage, q, categories, country, sort, lang }: PlacesCatalogParams): string => {
   const params = new URLSearchParams()
   params.set('page', String(Math.max(1, Math.floor(page))))
   params.set('perPage', String(Math.max(1, Math.floor(perPage))))
+  if (lang) params.set('lang', lang)
 
   const trimmedQuery = q?.trim()
   if (trimmedQuery) params.set('q', trimmedQuery)

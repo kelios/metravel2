@@ -165,7 +165,7 @@ describe('PlacesScreen category search', () => {
 
     await act(() => castleChip.props.onPress())
 
-    expect(mockSetParams).toHaveBeenCalledWith({ category: 'Замок' })
+    expect(mockSetParams).toHaveBeenCalledWith({ category: '43' })
   })
 
   // #3719: поиск по названиям категорий сужает список чипов, но не число мест в
@@ -203,18 +203,18 @@ describe('PlacesScreen category search', () => {
 
     const castle = await findByTestId('places-category-chip-Замок')
     await act(() => castle.props.onPress())
-    expect(mockSetParams).toHaveBeenLastCalledWith({ category: 'Замок' })
+    expect(mockSetParams).toHaveBeenLastCalledWith({ category: '43' })
 
     const parking = await findByTestId('places-category-chip-Парковка')
     await act(() => parking.props.onPress())
-    expect(mockSetParams).toHaveBeenLastCalledWith({ category: 'Замок,Парковка' })
+    expect(mockSetParams).toHaveBeenLastCalledWith({ category: '43,10' })
 
     // The catalog list request carries both categories, not just the last one.
     const multiCall = mockedFetchPlacesCatalog.mock.calls.find(
       ([params]) =>
         Array.isArray(params.categories) &&
-        params.categories.includes('Замок') &&
-        params.categories.includes('Парковка'),
+        params.categories.includes('43') &&
+        params.categories.includes('10'),
     )
     expect(multiCall).toBeTruthy()
   })
@@ -227,8 +227,7 @@ describe('PlacesScreen category search', () => {
     await act(() => featured.props.onPress())
 
     const lastCall = mockSetParams.mock.calls.at(-1)?.[0]
-    expect(String(lastCall?.category)).toContain('Озеро')
-    expect(String(lastCall?.category)).toContain('Река')
+    expect(String(lastCall?.category).split(',')).toEqual(expect.arrayContaining(['84', '110']))
   })
 
   it('restores the Read action on place cards and keeps the internal article route', async () => {

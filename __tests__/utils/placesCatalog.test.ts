@@ -209,7 +209,7 @@ describe('mapPlacesCatalogResponse', () => {
     const page = mapPlacesCatalogResponse(rawResponse())
 
     expect(page.categoryFacets).toEqual([{ id: 43, name: 'Замок', count: 72 }])
-    expect(page.countryFacets).toEqual([{ id: null, name: 'Чехия', count: 11 }])
+    expect(page.countryFacets).toEqual([{ id: null, code: 'cz', name: 'Чехия', count: 11 }])
   })
 
   it('skips items without resolvable coordinates', () => {

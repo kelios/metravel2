@@ -7,13 +7,16 @@ import { readPlaceDiscussionParam } from '@/components/places/placeDiscussionUrl
 import type { PlacesCatalogSort } from '@/api/places'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { usePlacesCatalogAnalytics } from '@/hooks/usePlacesCatalogAnalytics'
+import { useTranslation } from '@/i18n/LocaleProvider'
+import { resolveSupportedLocale } from '@/i18n/config'
+import { getFormatLocale } from '@/i18n/format'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
 import {
   buildCatalogPlaceMapParams,
   hasCatalogPlaceCoordinates,
   type CatalogPlaceMapSource,
 } from '@/utils/catalogPlaceNavigation'
-import type { CatalogPlace } from '@/utils/placesCatalog'
+import { isPlacesCountryCode, placesCountryValue, type CatalogPlace } from '@/utils/placesCatalog'
 import { normalizeRelatedTravelRoute } from '@/utils/relatedTravel'
 import { getSiteBaseUrl } from '@/utils/seo'
 
@@ -26,6 +29,8 @@ import {
   getActiveCategoryTitle,
   getCatalogLoadErrorDescription,
   filterPlacesCategoryFacets,
+  findPlacesCategory,
+  isPlacesCategoryId,
   isSameCategorySet,
   parsePlacesCatalogSort,
   resolvePlacesCategorySelection,
@@ -44,8 +49,19 @@ const isBlankQuery = (value: string) => !value.trim()
 const allCategories: string[] = []
 const starterCategories = [...DEFAULT_CATEGORY_SELECTION]
 
+function formatSelectedCountry(country: string, locale: string) {
+  if (!isPlacesCountryCode(country)) return country
+  try {
+    return new Intl.DisplayNames(locale, { type: 'region' }).of(country.toUpperCase()) ?? country
+  } catch {
+    return country
+  }
+}
+
 export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth, isFocused = true }: PlacesCatalogControllerInput) {
   const router = useRouter()
+  const { i18n } = useTranslation()
+  const locale = resolveSupportedLocale([i18n.resolvedLanguage, i18n.language])
   const params = useLocalSearchParams<{ category?: string; country?: string; q?: string; sort?: string; places_source?: string; discussion?: string }>()
   // #3706: адрес читается один раз здесь, а не в каждой карточке — иначе ввод
   // поиска (`q` в адресе) перерисовывал бы все кнопки обсуждения мимо memo.
@@ -102,11 +118,16 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     requestCatalogScope()
     setFiltersOpenState(next)
   }, [requestCatalogScope])
-  const { collectionCounts, isScopeLoading, placesQuery, resetList, scope, scopeStatus, retryScope } = usePlacesCatalogQueries({
+  const {
+    categoryLabelFallbacks, categoryScopeStatus, collectionCounts, firstPage, isScopeLoading,
+    legacyCategoryResolutionPending, legacyCountryFacets, placesQuery, resetList, retryCategoryScope, retryScope,
+    scope, scopeStatus, selectedCategoryValues,
+  } = usePlacesCatalogQueries({
     q: appliedQuery || undefined,
     categories: selectedCategories,
     country: selectedCountry,
     sort: sortMode,
+    lang: locale,
     collections: interestingCategoryCollections,
     enabled: queryReady,
     showCollections: showCollections && hasMeasuredWidth,
@@ -136,6 +157,19 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   const catalogTotal = scope?.count ?? 0
   const categoryFacets = useMemo(() => scope?.categoryFacets ?? [], [scope])
   const countryFacets = useMemo(() => scope?.countryFacets ?? [], [scope])
+  const displayCategories = scope?.categoryFacets ?? firstPage?.categoryFacets ?? categoryFacets
+  const displayCountries = legacyCountryFacets ?? scope?.countryFacets ?? firstPage?.countryFacets ?? countryFacets
+  const currentCountry = selectedCountry
+    ? displayCountries.find((country) =>
+        placesCountryValue(country).toLowerCase() === selectedCountry.toLowerCase() || country.name === selectedCountry,
+      ) ?? (displayCountries.length === 1 ? displayCountries[0] : undefined)
+    : undefined
+  const selectedCountryLabel = currentCountry?.name ?? (selectedCountry && formatSelectedCountry(selectedCountry, getFormatLocale(locale)))
+  const selectedCountryValue = currentCountry ? placesCountryValue(currentCountry) : selectedCountry
+  const selectedCategoryLabels = useMemo(() => legacyCategoryResolutionPending ? [] : selectedCategoryValues.flatMap((value) => {
+    const label = findPlacesCategory(displayCategories, value)?.name ?? categoryLabelFallbacks?.get(value)
+    return label ? [label] : isPlacesCategoryId(value) ? [] : [value]
+  }), [categoryLabelFallbacks, displayCategories, legacyCategoryResolutionPending, selectedCategoryValues])
   const collectionCards = useMemo(
     () => interestingCategoryCollections.map((collection) => {
       const count = collectionCounts?.[collection.id]
@@ -144,8 +178,8 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     [collectionCounts, interestingCategoryCollections],
   )
   const filteredCategoryFacets = useMemo(
-    () => filterPlacesCategoryFacets(categoryFacets, deferredCategoryQuery, selectedCategories),
-    [categoryFacets, deferredCategoryQuery, selectedCategories],
+    () => legacyCategoryResolutionPending ? [] : filterPlacesCategoryFacets(categoryFacets, deferredCategoryQuery, selectedCategoryValues, categoryLabelFallbacks),
+    [categoryFacets, deferredCategoryQuery, selectedCategoryValues, categoryLabelFallbacks, legacyCategoryResolutionPending],
   )
 
   const syncCategoryParams = useCallback((categories: string[]) => {
@@ -192,11 +226,12 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     }
   }, [canLoadMore, loadMoreFailed, loadMorePlaces, placesQuery.isFetchingNextPage])
   const handleToggleCategory = useCallback((category: string) => {
-    const next = selectedCategories.includes(category)
-      ? selectedCategories.filter((item) => item !== category)
-      : [...selectedCategories, category]
+    if (legacyCategoryResolutionPending) return
+    const next = selectedCategoryValues.includes(category)
+      ? selectedCategoryValues.filter((item) => item !== category)
+      : [...selectedCategoryValues, category]
     syncCategoryParams(next)
-  }, [selectedCategories, syncCategoryParams])
+  }, [legacyCategoryResolutionPending, selectedCategoryValues, syncCategoryParams])
   const handleClearCategories = useCallback(() => {
     syncCategoryParams(allCategories)
   }, [syncCategoryParams])
@@ -268,10 +303,11 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
 
   return {
     requestedDiscussionId,
-    activeCategoryTitle: getActiveCategoryTitle(selectedCategories),
+    activeCategoryTitle: getActiveCategoryTitle(selectedCategoryValues, selectedCategoryLabels),
     appliedQuery,
     catalogTotal,
     categoryQuery,
+    categoryScopeStatus,
     collectionCards,
     countryFacets,
     countryMenuVisible,
@@ -295,6 +331,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     hasResultCount,
     isScopeLoading,
     scopeStatus,
+    retryCategoryScope,
     retryScope,
     requestCatalogScope,
     loadErrorDescription: getCatalogLoadErrorDescription(placesQuery.error),
@@ -308,7 +345,10 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     resultsStatus,
     selectCategoryCollection,
     selectedCategories,
-    selectedCountry,
+    selectedCategoryLabels,
+    selectedCategoryValues,
+    selectedCountry: selectedCountryValue,
+    selectedCountryLabel,
     setCategoryQuery,
     setCountryMenuVisible,
     setFiltersOpen,

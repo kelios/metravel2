@@ -62,7 +62,22 @@ describe('fetchPlacesCatalog', () => {
     expect(page.count).toBe(220)
     expect(page.places[0].title).toBe('Hrad Loket')
     expect(page.categoryFacets[0]).toEqual({ id: 43, name: 'Замок', count: 72 })
-    expect(page.countryFacets[0]).toEqual({ id: null, name: 'Чехия', count: 11 })
+    expect(page.countryFacets[0]).toEqual({ id: null, code: 'cz', name: 'Чехия', count: 11 })
+  })
+
+  it('sends the interface language alongside stable country and category identities', async () => {
+    mockedFetch.mockResolvedValueOnce(okResponse({
+      ...catalogPayload,
+      facets: {
+        categories: [{ id: 43, name: 'Zamek', count: 1 }],
+        countries: [{ code: 'pl', name: 'Polska', count: 1 }],
+      },
+    }))
+    const page = await fetchPlacesCatalog({ page: 1, perPage: 20, lang: 'pl', country: 'pl', categories: ['43'] })
+    const { searchParams } = new URL(String(mockedFetch.mock.calls[0][0]))
+    expect(Object.fromEntries(searchParams)).toEqual({ page: '1', perPage: '20', lang: 'pl', country: 'pl', category: '43' })
+    expect(page.countryFacets[0]).toMatchObject({ code: 'pl', name: 'Polska' })
+    expect(page.categoryFacets[0]).toMatchObject({ id: 43, name: 'Zamek' })
   })
 
   it('sends multiple categories as repeated category params (OR filter)', async () => {

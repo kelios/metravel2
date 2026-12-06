@@ -1,11 +1,13 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { useRef } from 'react'
+import { ActivityIndicator, Platform, Pressable, Text, View, type ViewInstance } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
 import { Menu } from '@/ui/paper'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import type { PlacesCatalogPage } from '@/utils/placesCatalog'
+import { placesCountryValue, type PlacesCatalogPage } from '@/utils/placesCatalog'
+import { webAccessibilityProps } from '@/utils/webProps'
 import type { PlacesStyles } from './PlacesScreen.styles'
 import { PRESSED_OPACITY } from './PlacesScreen.helpers'
 
@@ -34,10 +36,11 @@ export function PlacesScopeStatus({ status, onRetry, styles, colors }: {
   )
 }
 
-export default function PlacesCountryMenu({ compact = false, visible, selectedCountry, countryFacets, catalogTotal, showLoadedCounts, scopeStatus, onRetry, onShow, onDismiss, onSelect, styles, colors }: {
+export default function PlacesCountryMenu({ compact = false, visible, selectedCountry, selectedCountryLabel, countryFacets, catalogTotal, showLoadedCounts, scopeStatus, onRetry, onShow, onDismiss, onSelect, styles, colors }: {
   compact?: boolean
   visible: boolean
   selectedCountry: string | null
+  selectedCountryLabel: string | null
   countryFacets: PlacesCatalogPage['countryFacets']
   catalogTotal: number
   showLoadedCounts: boolean
@@ -50,10 +53,16 @@ export default function PlacesCountryMenu({ compact = false, visible, selectedCo
   colors: ThemedColors
 }) {
   const { t } = useTranslation()
-  const countryLabel = selectedCountry ?? t('map:screens.tabs.PlacesScreen.vse_strany_08494525')
+  const anchor = useRef<ViewInstance>(null)
+  const isWeb = Platform.OS === 'web'
+  const chooserLabel = t('map:screens.tabs.PlacesScreen.vybrat_stranu_a7b66c0c')
+  const countryLabel = selectedCountryLabel ?? t('map:screens.tabs.PlacesScreen.vse_strany_08494525')
+  const optionRole = isWeb ? { role: 'menuitemradio' as const } : null
   return (
-    <Menu visible={visible} onDismiss={onDismiss} contentStyle={styles.countryMenuContent} anchor={
-      <Pressable onPress={onShow} accessibilityRole="button" accessibilityLabel={t('map:screens.tabs.PlacesScreen.vybrat_stranu_a7b66c0c')} accessibilityState={{ expanded: visible }} testID="places-country-select"
+    <Menu visible={visible} onDismiss={onDismiss} contentStyle={styles.countryMenuContent}
+      {...(isWeb ? { accessibilityLabel: chooserLabel, keyboardAnchorRef: anchor } : null)} anchor={
+      <Pressable ref={anchor} onPress={onShow} accessibilityRole="button" accessibilityLabel={`${chooserLabel}. ${countryLabel}`} accessibilityState={{ expanded: visible }} testID="places-country-select"
+        {...(isWeb ? webAccessibilityProps({ 'aria-haspopup': 'menu', 'aria-expanded': visible }) : null)}
         style={({ pressed }) => [compact ? styles.compactCountrySelect : styles.countrySelect, selectedCountry && (compact ? styles.compactCountrySelectActive : styles.countrySelectActive), pressed && PRESSED_OPACITY]}>
         <View style={styles.iconSlot16}><Feather name="globe" size={16} color={selectedCountry ? colors.primary : colors.textMuted} /></View>
         {compact ? (
@@ -68,13 +77,19 @@ export default function PlacesCountryMenu({ compact = false, visible, selectedCo
       </Pressable>
     }>
       <Menu.Item style={styles.countryMenuItem} title={showLoadedCounts ? t('map:screens.tabs.PlacesScreen.vse_strany_value1_7f58288c', { value1: catalogTotal }) : t('map:screens.tabs.PlacesScreen.vse_strany_08494525')} onPress={() => onSelect(null)}
+        {...optionRole} accessibilityState={{ checked: selectedCountry === null }}
         leadingIcon={({ size }) => <Feather name={selectedCountry ? 'circle' : 'check-circle'} size={size} color={selectedCountry ? colors.textMuted : colors.primary} />}
         titleStyle={selectedCountry ? styles.countryMenuItemText : styles.countryMenuItemTextActive} />
-      {countryFacets.map((group) => (
-        <Menu.Item key={group.name} style={styles.countryMenuItem} title={`${group.name} (${group.count})`} onPress={() => onSelect(group.name)}
-          leadingIcon={({ size }) => <Feather name={selectedCountry === group.name ? 'check-circle' : 'circle'} size={size} color={selectedCountry === group.name ? colors.primary : colors.textMuted} />}
-          titleStyle={selectedCountry === group.name ? styles.countryMenuItemTextActive : styles.countryMenuItemText} />
-      ))}
+      {countryFacets.map((group) => {
+        const value = placesCountryValue(group)
+        const selected = selectedCountry === value
+        return (
+          <Menu.Item key={value} style={styles.countryMenuItem} title={`${group.name} (${group.count})`} onPress={() => onSelect(value)}
+            {...optionRole} accessibilityState={{ checked: selected }}
+            leadingIcon={({ size }) => <Feather name={selected ? 'check-circle' : 'circle'} size={size} color={selected ? colors.primary : colors.textMuted} />}
+            titleStyle={selected ? styles.countryMenuItemTextActive : styles.countryMenuItemText} />
+        )
+      })}
       <PlacesScopeStatus status={scopeStatus} onRetry={onRetry} styles={styles} colors={colors} />
     </Menu>
   )

@@ -334,6 +334,7 @@ export const PlaceCard = React.memo(function PlaceCard({
           loadStatus: pager.sourceLoadStatus,
         } : undefined}
         onCardPress={() => onOpenMap(place, mapSource)}
+        primaryActionAccessibilityLabel={i18nT('map:screens.tabs.PlacesScreen_parts.openPlaceOnMap', { name: cardTitle })}
         mapActions={mapActions}
         // #2778: в ряду ≤3 плиток — одна основная, «Сохранить», «Навигация». Тап по
         // карточке и фото уже открывает карту, поэтому видимой остаётся

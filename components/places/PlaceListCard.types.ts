@@ -35,6 +35,7 @@ export type PlaceListCardProps = {
   coord?: string | null
   badges?: string[]
   onCardPress?: () => void
+  primaryActionAccessibilityLabel?: string
   onMediaPress?: () => void
   onCopyCoord?: () => void
   onShare?: () => void

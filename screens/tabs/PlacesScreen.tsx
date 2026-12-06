@@ -32,6 +32,7 @@ import {
   PRESSED_OPACITY,
   getPlacesCountLabel,
   isSameCategorySet,
+  placesCategoryValue,
 } from './PlacesScreen.helpers'
 import { LoadMoreFooter } from './PlacesLoadMoreFooter'
 import { SkeletonGrid, StateBlock } from './PlacesScreen.parts'
@@ -73,6 +74,7 @@ export default function PlacesScreen() {
     appliedQuery,
     catalogTotal,
     categoryQuery,
+    categoryScopeStatus,
     collectionCards,
     countryFacets,
     countryMenuVisible,
@@ -106,9 +108,13 @@ export default function PlacesScreen() {
     query,
     resetAll,
     resultsStatus,
+    retryCategoryScope,
     selectCategoryCollection,
     selectedCategories,
+    selectedCategoryLabels,
+    selectedCategoryValues,
     selectedCountry,
+    selectedCountryLabel,
     setCategoryQuery,
     setCountryMenuVisible,
     setFiltersOpen,
@@ -123,9 +129,12 @@ export default function PlacesScreen() {
     totalCount,
     visiblePlaces,
   } = usePlacesCatalogController({ isCompact: isSingleColumn, isWide, hasMeasuredWidth, isFocused })
+  const selectedCategoryTitle = selectedCategoryLabels.length === selectedCategoryValues.length
+    ? formatList(selectedCategoryLabels)
+    : activeCategoryTitle
   const resultsTitle = showCategoryScope
     ? selectedCategories.length > 0
-      ? formatList(selectedCategories)
+      ? selectedCategoryTitle
       : t('map:screens.tabs.PlacesScreen.vse_kategorii_f1b4a07f')
     : activeCategoryTitle
 
@@ -208,16 +217,18 @@ export default function PlacesScreen() {
   )
 
   const pageDescription = selectedCategories.length > 0
-    ? i18nT('map:screens.tabs.PlacesScreen.mesta_vybrannyh_kategoriy_value1_kartochki_t_005ce7dc', { value1: selectedCategories.join(', ') })
+    ? i18nT('map:screens.tabs.PlacesScreen.mesta_vybrannyh_kategoriy_value1_kartochki_t_005ce7dc', {
+        value1: selectedCategoryTitle,
+      })
     : i18nT('map:screens.tabs.PlacesScreen.katalog_mest_metravel_zamki_muzei_parki_prir_0c294a51')
 
   // ─── SEO ───
   const seoHeading = useMemo(() => {
     const parts = [i18nT('map:screens.tabs.PlacesScreen.mesta_eff0ba98')]
     if (selectedCategories.length > 0) parts.push(activeCategoryTitle)
-    if (selectedCountry) parts.push(selectedCountry)
+    if (selectedCountryLabel) parts.push(selectedCountryLabel)
     return parts.join(' — ')
-  }, [activeCategoryTitle, selectedCategories.length, selectedCountry])
+  }, [activeCategoryTitle, selectedCategories.length, selectedCountryLabel])
   const seoTitle = `${seoHeading} | MeTravel`
   const seoPlaces = useMemo(() => visiblePlaces.slice(0, 12), [visiblePlaces])
   const placesJsonLd = useMemo(() => {
@@ -361,7 +372,7 @@ export default function PlacesScreen() {
             </View>
             <Text style={styles.topBarHint} numberOfLines={1}>
               {activeCategoryTitle}
-              {selectedCountry ? ` · ${selectedCountry}` : ''}
+              {selectedCountryLabel ? ` · ${selectedCountryLabel}` : ''}
             </Text>
           </View>
 
@@ -397,7 +408,7 @@ export default function PlacesScreen() {
             </View>
 
             <PlacesCountryMenu
-              visible={countryMenuVisible} selectedCountry={selectedCountry}
+              visible={countryMenuVisible} selectedCountry={selectedCountry} selectedCountryLabel={selectedCountryLabel}
               countryFacets={countryFacets} catalogTotal={catalogTotal} showLoadedCounts={showLoadedCounts}
               scopeStatus={scopeStatus} onRetry={retryScope}
               onShow={() => setCountryMenuVisible(true)} onDismiss={() => setCountryMenuVisible(false)}
@@ -481,7 +492,7 @@ export default function PlacesScreen() {
                   <Text style={styles.hintText}>{i18nT('map:screens.tabs.PlacesScreen.interesnye_podborki_05fc53e0')}</Text>
                   <View style={styles.collectionList}>
                     {collectionCards.map((collection) => {
-                      const selected = isSameCategorySet(selectedCategories, collection.categories)
+                      const selected = isSameCategorySet(selectedCategoryValues, collection.categories)
                       return (
                         <View
                           key={collection.id}
@@ -547,7 +558,7 @@ export default function PlacesScreen() {
                     ? i18nT('map:screens.tabs.PlacesScreen.ili_vyberite_kategorii_vruchnuyu_11fb6a00')
                     : i18nT('map:screens.tabs.PlacesScreen.vyberite_kategorii_8717e26b')}
               </Text>
-              <PlacesScopeStatus status={scopeStatus} onRetry={retryScope} styles={styles} colors={colors} />
+              <PlacesScopeStatus status={categoryScopeStatus} onRetry={retryCategoryScope} styles={styles} colors={colors} />
               <View style={styles.chipRow}>
                 <Chip
                   label={i18nT('map:screens.tabs.PlacesScreen.vse_kategorii_f1b4a07f')}
@@ -557,18 +568,21 @@ export default function PlacesScreen() {
                   style={styles.filterChipCompact}
                   testID="places-category-chip-all"
                 />
-                {filteredCategoryFacets.map((group) => (
-                  <Chip
-                    key={group.name}
-                    label={group.name}
-                    count={showLoadedCounts ? group.count : undefined}
-                    selected={selectedCategories.includes(group.name)}
-                    onPress={() => handleToggleCategory(group.name)}
-                    style={styles.filterChipCompact}
-                    testID={`places-category-chip-${group.name}`}
-                  />
-                ))}
-                {filteredCategoryFacets.length === 0 && deferredCategoryQuery.trim() ? (
+                {filteredCategoryFacets.map((group) => {
+                  const value = placesCategoryValue(group)
+                  return (
+                    <Chip
+                      key={value}
+                      label={group.name}
+                      count={showLoadedCounts ? group.count : undefined}
+                      selected={selectedCategoryValues.includes(value)}
+                      onPress={() => handleToggleCategory(value)}
+                      style={styles.filterChipCompact}
+                      testID={`places-category-chip-${group.name}`}
+                    />
+                  )
+                })}
+                {categoryScopeStatus === 'ready' && filteredCategoryFacets.length === 0 && deferredCategoryQuery.trim() ? (
                   <View style={styles.categorySearchEmpty} testID="places-category-search-empty">
                     <Text style={styles.categorySearchEmptyText}>
                       {i18nT('map:screens.tabs.PlacesScreen.kategorii_ne_naydeny_0e4e6021')}</Text>
@@ -688,7 +702,7 @@ export default function PlacesScreen() {
             giant oval and the country label collapsed to zero width (Android). */}
         <View style={styles.compactCountryAnchor}>
           <PlacesCountryMenu compact
-            visible={countryMenuVisible} selectedCountry={selectedCountry}
+            visible={countryMenuVisible} selectedCountry={selectedCountry} selectedCountryLabel={selectedCountryLabel}
             countryFacets={countryFacets} catalogTotal={catalogTotal} showLoadedCounts={showLoadedCounts}
             scopeStatus={scopeStatus} onRetry={retryScope}
             onShow={() => setCountryMenuVisible(true)} onDismiss={() => setCountryMenuVisible(false)}

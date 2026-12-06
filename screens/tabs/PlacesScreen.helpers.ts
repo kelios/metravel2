@@ -3,6 +3,7 @@ import type Feather from '@expo/vector-icons/Feather'
 import { isServerStillWorkingAfter } from '@/api/clientErrors'
 import type { PlacesCatalogSort } from '@/api/places'
 import { translatePlural, translate as i18nT, type TranslationKey } from '@/i18n'
+import type { CatalogFacet } from '@/utils/placesCatalog'
 import { getUserFriendlyError } from '@/utils/userFriendlyErrors'
 
 
@@ -12,7 +13,22 @@ export const PLACES_SEARCH_DEBOUNCE_MS = 400
 export const LOAD_MORE_SCROLL_THRESHOLD = 420
 export const PRESSED_OPACITY = { opacity: 0.72 } as const
 
-export const DEFAULT_CATEGORY_SELECTION = [
+// Established URL names are still accepted. Collections use the same IDs in every locale.
+const legacyCollectionCategoryIds = {
+  'Замок': '43', 'Руины замка': '115', 'Дворец': '33', 'Руины дворца': '118',
+  'Экологическая тропа': '147', 'Колесо обозрения': '204', 'Водохранилище': '21',
+  'Озеро': '84', 'Река': '110', 'Ручей': '121', 'Усадьба': '136', 'Руины усадьбы': '116',
+  'Форт': '138', 'Крепость': '61', 'Башня': '11', 'Брама': '14', 'Водопад': '20',
+  'Родник': '113', 'Заповедник': '42', 'Национальный парк': '79', 'Гора': '26',
+  'Скала': '126', 'Парк': '90', 'Детский парк': '35', 'Зоопарк': '46',
+  'Парк развлечений': '92', 'Обзорная точка': '82', 'Музей': '76', 'Площадь': '187',
+  'Место отдыха': '174',
+} as const
+
+const collectionCategoryIds = (names: readonly (keyof typeof legacyCollectionCategoryIds)[]) =>
+  names.map((name) => legacyCollectionCategoryIds[name])
+
+export const DEFAULT_CATEGORY_SELECTION = collectionCategoryIds([
   'Замок',
   'Руины замка',
   'Дворец',
@@ -23,7 +39,7 @@ export const DEFAULT_CATEGORY_SELECTION = [
   'Озеро',
   'Река',
   'Ручей',
-] as const
+])
 export type CategoryCollection = {
   id: string
   title: string
@@ -50,7 +66,7 @@ const INTERESTING_CATEGORY_COLLECTION_DEFINITIONS: readonly CategoryCollectionDe
     titleKey: 'map:screens.tabs.PlacesScreen_helpers.istoriya_i_ruiny_5fd385ee',
     hintKey: 'map:screens.tabs.PlacesScreen_helpers.zamki_forty_usadby_87966db5',
     icon: 'archive',
-    categories: [
+    categories: collectionCategoryIds([
       'Замок',
       'Руины замка',
       'Дворец',
@@ -61,14 +77,14 @@ const INTERESTING_CATEGORY_COLLECTION_DEFINITIONS: readonly CategoryCollectionDe
       'Крепость',
       'Башня',
       'Брама',
-    ],
+    ]),
   },
   {
     id: 'nature',
     titleKey: 'map:screens.tabs.PlacesScreen_helpers.priroda_i_voda_06ce145c',
     hintKey: 'map:screens.tabs.PlacesScreen_helpers.ozera_reki_tropy_ed469009',
     icon: 'droplet',
-    categories: [
+    categories: collectionCategoryIds([
       'Озеро',
       'Водохранилище',
       'Река',
@@ -80,14 +96,14 @@ const INTERESTING_CATEGORY_COLLECTION_DEFINITIONS: readonly CategoryCollectionDe
       'Национальный парк',
       'Гора',
       'Скала',
-    ],
+    ]),
   },
   {
     id: 'family',
     titleKey: 'map:screens.tabs.PlacesScreen_helpers.dlya_progulki_s_semey_fa28da7c',
     hintKey: 'map:screens.tabs.PlacesScreen_helpers.parki_zooparki_obzornye_a127add5',
     icon: 'users',
-    categories: [
+    categories: collectionCategoryIds([
       'Парк',
       'Детский парк',
       'Зоопарк',
@@ -97,7 +113,7 @@ const INTERESTING_CATEGORY_COLLECTION_DEFINITIONS: readonly CategoryCollectionDe
       'Музей',
       'Площадь',
       'Место отдыха',
-    ],
+    ]),
   },
 ] as const
 
@@ -119,6 +135,9 @@ export const parseCategoryParam = (value: unknown): string[] => {
       catch { return item.trim() }
     })
     .filter(Boolean)
+    .map((item) => Object.hasOwn(legacyCollectionCategoryIds, item)
+      ? legacyCollectionCategoryIds[item as keyof typeof legacyCollectionCategoryIds]
+      : item)
 }
 
 // An absent category delegates scope to the search; an empty one explicitly
@@ -148,16 +167,31 @@ export const toPlacesCatalogSortParam = (sort: PlacesCatalogSort): string | unde
  * не совпало с введённым текстом. Ноль ставится, только если категории нет в
  * объёме каталога совсем.
  */
-export const filterPlacesCategoryFacets = <T extends { id: number | null; name: string; count: number }>(
-  facets: readonly T[],
+export const placesCategoryValue = ({ id, name }: Pick<CatalogFacet, 'id' | 'name'>): string =>
+  id == null ? name : String(id)
+
+export const isPlacesCategoryId = (value: string): boolean => /^\d+$/.test(value)
+
+export const findPlacesCategory = (facets: readonly CatalogFacet[], value: string): CatalogFacet | undefined =>
+  facets.find((facet) => placesCategoryValue(facet) === value || facet.name.toLowerCase() === value.toLowerCase())
+
+export const filterPlacesCategoryFacets = (
+  facets: readonly CatalogFacet[],
   query: string,
   selected: readonly string[],
-): (T | { id: null; name: string; count: number })[] => {
+  labelFallbacks?: ReadonlyMap<string, string>,
+): CatalogFacet[] => {
   const normalized = query.trim().toLocaleLowerCase()
-  const selectedSet = new Set(selected)
-  const pinned = selected.map((name) => facets.find((facet) => facet.name === name) ?? { id: null, name, count: 0 })
+  const pinned = selected.flatMap((value): CatalogFacet[] => {
+    const facet = findPlacesCategory(facets, value)
+    if (facet) return [facet]
+    if (!isPlacesCategoryId(value)) return [{ id: null, name: value, count: 0 }]
+    const label = labelFallbacks?.get(value)
+    return label ? [{ id: Number(value), name: label, count: 0 }] : []
+  })
+  const selectedSet = new Set(pinned.map(placesCategoryValue))
   const matches = facets.filter((facet) =>
-    !selectedSet.has(facet.name) && (!normalized || facet.name.toLocaleLowerCase().includes(normalized)),
+    !selectedSet.has(placesCategoryValue(facet)) && (!normalized || facet.name.toLocaleLowerCase().includes(normalized)),
   )
   return [...pinned, ...matches]
 }
@@ -173,11 +207,11 @@ const getMatchingCollection = (categories: string[]): CategoryCollectionDefiniti
     isSameCategorySet(categories, collection.categories),
   ) ?? null
 
-export const getActiveCategoryTitle = (categories: string[]): string => {
+export const getActiveCategoryTitle = (categories: string[], labels: readonly string[] = categories): string => {
   if (categories.length === 0) return i18nT('map:screens.tabs.PlacesScreen_helpers.vse_mesta_353b6d51')
   const collection = getMatchingCollection(categories)
   if (collection) return i18nT(collection.titleKey)
-  if (categories.length <= 2) return categories.join(', ')
+  if (categories.length <= 2 && labels.length === categories.length) return labels.join(', ')
   return translatePlural('map:screens.tabs.PlacesScreen_helpers.value1_kategoriy_57a6c780', categories.length)
 }
 

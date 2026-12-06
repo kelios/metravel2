@@ -1,0 +1,106 @@
+import type { PlacesStyles } from '@/screens/tabs/PlacesScreen.styles'
+import type { CatalogPlaceMapSource } from '@/utils/catalogPlaceNavigation'
+import type { CatalogPlace } from '@/utils/placesCatalog'
+
+it('names the catalog map button for its place and keeps the article action independent', async () => {
+  jest.resetModules()
+  jest.doMock('react-native', () => jest.requireActual('react-native-web'))
+  jest.doMock('react-native-reanimated', () => ({
+    __esModule: true,
+    default: { View: require('react-native').View },
+    useSharedValue: (value: number) => require('react').useRef({ value }).current,
+    useAnimatedStyle: (read: () => unknown) => read(),
+    withSpring: (value: number) => value,
+  }))
+  jest.doMock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+  jest.doMock('@expo/vector-icons/Feather', () => () => null)
+  jest.doMock('@/hooks/useTheme', () => ({
+    useThemedColors: () => require('@/constants/designSystem').getThemedColors(false),
+  }))
+  jest.doMock('@/hooks/map/useSavedPointToggle', () => ({
+    useSavedPointToggle: () => ({ isSaved: false, isReady: true }),
+  }))
+  jest.doMock('@/components/books/ReadyBookRelatedLink', () => ({
+    useReadyBookAction: () => null,
+    ReadyBookRelatedLink: () => null,
+  }))
+  jest.doMock('@/components/travel/RelatedTravelActionStack', () => ({ __esModule: true, default: () => null }))
+  jest.doMock('@/components/places/PlaceRatingSection', () => ({ __esModule: true, default: () => null }))
+  jest.doMock('@/components/places/PlaceDiscussionButton', () => ({ __esModule: true, default: () => null }))
+  jest.doMock('@/components/ui/ImageCardMedia', () => ({ __esModule: true, default: () => null }))
+
+  const ReactActual: typeof import('react') = require('react')
+  const { createRoot }: typeof import('react-dom/client') = require('react-dom/client')
+  const { QueryClient, QueryClientProvider }: typeof import('@tanstack/react-query') = require('@tanstack/react-query')
+  const { PlaceCard }: typeof import('@/screens/tabs/PlacesScreen.parts') = require('@/screens/tabs/PlacesScreen.parts')
+  const { default: UnifiedTravelCard }: typeof import('@/components/ui/UnifiedTravelCard') = require('@/components/ui/UnifiedTravelCard')
+  const { mapPlacesCatalogResponse }: typeof import('@/utils/placesCatalog') = require('@/utils/placesCatalog')
+  const { buildCatalogPlaceMapParams }: typeof import('@/utils/catalogPlaceNavigation') = require('@/utils/catalogPlaceNavigation')
+
+  const { places } = mapPlacesCatalogResponse({ results: [
+    {
+      id: 356,
+      place_id: 'ba3fe777-39bf-4f82-8e06-eecbc06cbe36',
+      primary_source: { point_id: 356, travel_id: 42, article_url: '/travels/poliana' },
+      title: 'Туристическая Поляна',
+      address: 'Туристическая Поляна, Беларусь',
+      lat: 53.9,
+      lng: 27.5,
+    },
+    {
+      id: 15661,
+      place_id: '7d099e6a-2151-41c5-8601-ef48ade57b95',
+      title: 'Плотина Букувка',
+      address: 'Плотина Букувка, Польша',
+      lat: 50,
+      lng: 16,
+    },
+  ] })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const openMap = jest.fn((place: CatalogPlace, source?: CatalogPlaceMapSource) => buildCatalogPlaceMapParams(place, source))
+  const openTravel = jest.fn()
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const click = (element: HTMLElement) => element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+
+  try {
+    await ReactActual.act(async () => root.render(ReactActual.createElement(QueryClientProvider, { client },
+      ...places.map((place) => ReactActual.createElement(PlaceCard, {
+        key: place.id, place, styles: {} as PlacesStyles, onOpenMap: openMap, onOpenTravel: openTravel,
+      })),
+      ReactActual.createElement(UnifiedTravelCard, {
+        title: 'Контрольный маршрут', onPress: jest.fn(), testID: 'standalone-travel',
+      }),
+    )))
+
+    const poliana = container.querySelector<HTMLElement>('[data-testid="places-card-356"]')!
+    const bukowka = container.querySelector<HTMLElement>('[data-testid="places-card-15661"]')!
+    const mapButton = poliana.querySelector<HTMLElement>('[role="button"][tabindex="0"][aria-label="Открыть на карте: Туристическая Поляна"]')!
+    const article = poliana.querySelector<HTMLElement>('[role="button"][aria-label="Открыть статью"]')!
+    expect(mapButton.hasAttribute('href')).toBe(false)
+    expect(bukowka.querySelector('[role="button"][aria-label="Открыть на карте: Плотина Букувка"]')).not.toBeNull()
+    expect(bukowka.querySelector('[aria-label="Открыть статью"]')).toBeNull()
+    expect(container.querySelector('[data-testid="standalone-travel"] [role="button"]')?.getAttribute('aria-label'))
+      .toBe('Открыть маршрут «Контрольный маршрут»')
+
+    await ReactActual.act(async () => {
+      mapButton.focus()
+      mapButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      click(bukowka)
+    })
+    expect(document.activeElement).toBe(mapButton)
+    expect(openMap).toHaveNthReturnedWith(1, expect.objectContaining({ placeId: '356', focusPlace: '1' }))
+    expect(openMap).toHaveNthReturnedWith(2, expect.objectContaining({ placeId: '15661', focusPlace: '1' }))
+    expect(openTravel).not.toHaveBeenCalled()
+
+    await ReactActual.act(async () => { click(article) })
+    expect(openTravel).toHaveBeenCalledTimes(1)
+    expect(openTravel).toHaveBeenCalledWith('/travels/poliana')
+    expect(openMap).toHaveBeenCalledTimes(2)
+  } finally {
+    await ReactActual.act(async () => root.unmount())
+    container.remove()
+    client.clear()
+  }
+})

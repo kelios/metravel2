@@ -33,6 +33,7 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
   coord,
   badges = [],
   onCardPress,
+  primaryActionAccessibilityLabel,
   onMediaPress,
   onCopyCoord,
   onShare,
@@ -183,6 +184,7 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
   return (
     <UnifiedTravelCard
       title={title}
+      accessibilityLabel={primaryActionAccessibilityLabel}
       imageUrl={imageUrl}
       metaText={categoryLabel ?? undefined}
       onPress={onCardPress ?? (() => {})}

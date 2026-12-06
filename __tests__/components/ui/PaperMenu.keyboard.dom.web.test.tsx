@@ -8,6 +8,8 @@ let Menu: typeof import('@/ui/paper').Menu
 beforeAll(() => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
+  jest.doMock('@/ui/paper', () => require('@/ui/paper.web'))
+  jest.doMock('@expo/vector-icons/Feather', () => () => null)
   ReactActual = require('react')
   ;({ createRoot } = require('react-dom/client'))
   RN = require('react-native')
@@ -85,6 +87,78 @@ it('opens the existing radio menu from the keyboard, navigates and restores the 
     await act(() => root.unmount())
     container.remove()
     viewportWidth.restore()
+    jest.useRealTimers()
+  }
+})
+
+it.each([false, true])('selects a country by code and returns focus to the actual catalog trigger (compact=%s)', async (compact) => {
+  const { act, createElement, useState } = ReactActual
+  const { default: PlacesCountryMenu }: typeof import('@/screens/tabs/PlacesCountryMenu') = require('@/screens/tabs/PlacesCountryMenu')
+  const { createStyles }: typeof import('@/screens/tabs/PlacesScreen.styles') = require('@/screens/tabs/PlacesScreen.styles')
+  const colors = require('@/constants/designSystem').getThemedColors(false)
+  const styles = createStyles(colors, compact, !compact)
+  const country = { id: null, code: 'pl', name: 'Polska', count: 15 }
+  const select = jest.fn()
+  jest.useFakeTimers()
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+
+  const Harness = () => {
+    const [selected, setSelected] = useState<string | null>(null)
+    const [visible, setVisible] = useState(false)
+    return createElement(PlacesCountryMenu, {
+      compact, visible, selectedCountry: selected, selectedCountryLabel: selected ? country.name : null,
+      countryFacets: [country], catalogTotal: 15, showLoadedCounts: true, scopeStatus: 'ready',
+      onRetry: jest.fn(), onShow: () => setVisible(true), onDismiss: () => setVisible(false),
+      onSelect: (code) => { select(code); setSelected(code); setVisible(false) },
+      styles, colors,
+    })
+  }
+  const active = () => document.activeElement as HTMLElement
+  const key = async (target: HTMLElement, value: string) => act(async () => {
+    for (const type of ['keydown', 'keyup']) target.dispatchEvent(new KeyboardEvent(type, { key: value, bubbles: true, cancelable: true }))
+    if (value === 'Enter' && target instanceof HTMLButtonElement) target.click()
+    await jest.advanceTimersByTimeAsync(68)
+  })
+
+  try {
+    await act(() => root.render(createElement(Harness)))
+    const trigger = container.querySelector<HTMLElement>('[data-testid="places-country-select"]')!
+    const anchor = container.querySelector<HTMLElement>('[data-testid="web-menu-anchor"]')!
+    jest.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 20, 180, 44))
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    trigger.focus()
+    await key(trigger, 'Enter')
+    await act(async () => { await jest.advanceTimersByTimeAsync(34) })
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(active().getAttribute('aria-checked')).toBe('true')
+    const panel = document.querySelector<HTMLElement>('[role="menu"]')!
+    const { menuOwnItems } = require('@/components/ui/ConfirmDialog')
+    expect(menuOwnItems(panel, 'menuitem').map((item: HTMLElement) => item.textContent)).toEqual([
+      'Все страны (15)', 'Polska (15)',
+    ])
+    await key(active(), 'ArrowDown')
+    expect(active().textContent).toBe('Polska (15)')
+    await key(active(), 'Enter')
+    expect(select).toHaveBeenCalledWith('pl')
+    expect(select).toHaveBeenCalledTimes(1)
+    expect(active()).toBe(trigger)
+    expect(trigger.getAttribute('aria-label')).toContain('Polska')
+
+    await key(trigger, 'Enter')
+    await act(async () => { await jest.advanceTimersByTimeAsync(34) })
+    expect(active().textContent).toBe('Polska (15)')
+    expect(active().getAttribute('aria-checked')).toBe('true')
+    await key(active(), 'Tab')
+    expect(active().closest('[role="menu"]')).not.toBeNull()
+    await key(active(), 'Escape')
+    expect(active()).toBe(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(select).toHaveBeenCalledTimes(1)
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
     jest.useRealTimers()
   }
 })

@@ -44,6 +44,7 @@ export const mapGenerated3 = {
   "screens.tabs.PlacesScreen_parts.organic_maps_e6811b80": "Organic Maps",
   "screens.tabs.PlacesScreen_parts.osm_ed588289": "OSM",
   "screens.tabs.PlacesScreen_parts.otkryt_mesto_na_karte_abcb0a9d": "Відкрити місце на мапі",
+  "screens.tabs.PlacesScreen_parts.openPlaceOnMap": "Відкрити на мапі: {{name}}",
   "screens.tabs.PlacesScreen_parts.otkryt_na_karte_6b6df4a9": "Відкрити на карті",
   "screens.tabs.PlacesScreen_parts.otkryt_statyu_6f4d1411": "Відкрити статтю",
   "screens.tabs.PlacesScreen_parts.otkryt_tochku_v_apple_maps_4f8a4d4c": "Відкрити точку в Apple Maps",

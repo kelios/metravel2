@@ -263,7 +263,7 @@ describe('Places URL state hydration parity (#2240)', () => {
       await domAct(async () => { await jest.advanceTimersByTimeAsync(1) })
       expect(requests.mock.calls[0][0]).toMatchObject({
         ...(params.q ? { q: params.q } : {}),
-        ...(params.category ? { categories: ['Замок'] } : {}),
+        ...(params.category ? { categories: ['43'] } : {}),
         ...(params.country ? { country: params.country } : {}),
       })
       expect(requests.mock.calls[0][0].perPage).toBe(20)

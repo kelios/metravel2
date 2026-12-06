@@ -60,11 +60,17 @@ export type CatalogFacet = {
   count: number
 }
 
+export type CatalogCountryFacet = CatalogFacet & { code?: string }
+
+export const isPlacesCountryCode = (value: string): boolean => /^[a-z]{2}$/i.test(value)
+
+export const placesCountryValue = ({ code, name }: CatalogCountryFacet): string => code || name
+
 export type PlacesCatalogPage = {
   places: CatalogPlace[]
   count: number
   categoryFacets: CatalogFacet[]
-  countryFacets: CatalogFacet[]
+  countryFacets: CatalogCountryFacet[]
 }
 
 type RawCatalogCategory = { id?: unknown; name?: unknown }
@@ -386,12 +392,16 @@ const mapCategoryFacet = (raw: unknown): CatalogFacet | null => {
   return { id: parseFacetId(facet.id), name, count: parseFacetCount(facet.count) }
 }
 
-const mapCountryFacet = (raw: unknown): CatalogFacet | null => {
+const mapCountryFacet = (raw: unknown): CatalogCountryFacet | null => {
   if (!raw || typeof raw !== 'object') return null
   const facet = raw as RawCatalogFacet
   const name = normalizeText(facet.name)
   if (!name) return null
-  return { id: null, name, count: parseFacetCount(facet.count) }
+  const code = normalizeText(facet.code).toLowerCase()
+  return {
+    id: null, name, count: parseFacetCount(facet.count),
+    ...(isPlacesCountryCode(code) ? { code } : {}),
+  }
 }
 
 export const mapPlacesCatalogResponse = (
@@ -411,7 +421,7 @@ export const mapPlacesCatalogResponse = (
 
   const countryFacets = (Array.isArray(payload?.facets?.countries) ? payload.facets.countries : [])
     .map(mapCountryFacet)
-    .filter((facet): facet is CatalogFacet => facet != null)
+    .filter((facet): facet is CatalogCountryFacet => facet != null)
 
   return { places, count, categoryFacets, countryFacets }
 }

@@ -27,6 +27,11 @@ jest.mock('@/api/places', () => ({
   fetchPlacesCatalogCategoryGroups: jest.fn(async () => ({})),
   fetchPlacesCatalog: jest.fn(),
 }))
+jest.mock('@/utils/pointCategoryDictionaryQuery', () => ({
+  fetchPointCategoryDictionary: jest.fn(async () => [
+    { id: '43', name: 'Замок' }, { id: '84', name: 'Озеро' }, { id: '33', name: 'Дворец' },
+  ]),
+}))
 
 jest.mock('@/components/seo/LazyInstantSEO', () => ({
   __esModule: true,
@@ -155,7 +160,7 @@ describe('PlacesScreen — состояния загрузки каталога 
     const screen = within(root.container)
     const expand = { name: 'Искать во всех категориях' }
     await screen.findByRole('button', expand)
-    expect(screen.getByTestId('places-results-title').props.children).toMatch(/Замок.*Озеро.*Дворец/)
+    await waitFor(() => expect(screen.getByTestId('places-results-title').props.children).toMatch(/Замок.*Озеро.*Дворец/))
     expect(screen.getByTestId('empty-state-secondary-action').props.accessibilityLabel).toBe('Сбросить фильтры')
 
     const search = screen.getAllByLabelText('Найти место')[0]

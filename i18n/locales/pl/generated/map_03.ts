@@ -44,6 +44,7 @@ export const mapGenerated3 = {
   "screens.tabs.PlacesScreen_parts.organic_maps_e6811b80": "Organic Maps",
   "screens.tabs.PlacesScreen_parts.osm_ed588289": "OSM",
   "screens.tabs.PlacesScreen_parts.otkryt_mesto_na_karte_abcb0a9d": "Otwórz miejsce na mapie",
+  "screens.tabs.PlacesScreen_parts.openPlaceOnMap": "Otwórz na mapie: {{name}}",
   "screens.tabs.PlacesScreen_parts.otkryt_na_karte_6b6df4a9": "Otwórz na mapie",
   "screens.tabs.PlacesScreen_parts.otkryt_statyu_6f4d1411": "Otwórz artykuł",
   "screens.tabs.PlacesScreen_parts.otkryt_tochku_v_apple_maps_4f8a4d4c": "Otwórz punkt w Apple Maps",

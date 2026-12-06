@@ -20,9 +20,11 @@ import { ApiError } from '@/api/clientErrors'
 import { fetchPlacesCatalog, fetchPlacesCatalogCategoryGroups } from '@/api/places'
 import { usePlacesCatalogController } from '@/screens/tabs/usePlacesCatalogController'
 import type { CatalogPlace, PlacesCatalogPage } from '@/utils/placesCatalog'
+import { fetchPointCategoryDictionary } from '@/utils/pointCategoryDictionaryQuery'
 
 const mockSetParams = jest.fn()
 let mockParams: Record<string, string | undefined> = {}
+let mockLanguage = 'ru'
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
@@ -32,6 +34,22 @@ jest.mock('expo-router', () => ({
 jest.mock('@/api/places', () => ({
   fetchPlacesCatalogCategoryGroups: jest.fn(async () => ({})),
   fetchPlacesCatalog: jest.fn(),
+}))
+jest.mock('@/i18n/LocaleProvider', () => {
+  const actual = jest.requireActual('@/i18n/LocaleProvider')
+  return {
+    ...actual,
+    useTranslation: () => ({
+      ...actual.useTranslation(),
+      i18n: { language: mockLanguage, resolvedLanguage: mockLanguage },
+    }),
+  }
+})
+jest.mock('@/utils/pointCategoryDictionaryQuery', () => ({
+  fetchPointCategoryDictionary: jest.fn(async (lang) => [
+    { id: '43', name: 'Замок' }, { id: '84', name: 'Озеро' },
+    { id: '91', name: lang === 'pl' ? 'Parking' : 'Парковка' },
+  ]),
 }))
 
 const mockedGroups = jest.mocked(fetchPlacesCatalogCategoryGroups)
@@ -44,7 +62,7 @@ const makePlaces = (from: number, size: number): CatalogPlace[] =>
 const CATALOG_FACETS = {
   categoryFacets: [
     { id: 43, name: 'Замок', count: 30 },
-    { id: 51, name: 'Озеро', count: 12 },
+    { id: 84, name: 'Озеро', count: 12 },
   ],
   countryFacets: [{ id: null, name: 'Беларусь', count: 120 }],
 }
@@ -55,7 +73,7 @@ const CATALOG_PAGE: PlacesCatalogPage = { places: makePlaces(1, 20), count: 120,
 const FILTERED_PAGE: PlacesCatalogPage = {
   places: makePlaces(500, 7),
   count: 7,
-  categoryFacets: [{ id: 51, name: 'Озеро', count: 7 }],
+  categoryFacets: [{ id: 84, name: 'Озеро', count: 7 }],
   countryFacets: [{ id: null, name: 'Беларусь', count: 7 }],
 }
 
@@ -117,6 +135,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     jest.clearAllMocks()
     mockSetParams.mockReset()
     mockParams = { category: '' }
+    mockLanguage = 'ru'
     mockedGroups.mockReset().mockResolvedValue({})
     ;(Platform as any).OS = 'web'
     mockedFetch.mockImplementation(async (params) => (params.categories?.length ? FILTERED_PAGE : CATALOG_PAGE))
@@ -152,18 +171,104 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     expect(result.current.resultsStatus).toBe('list')
   })
 
+  it.each([5, 0])('resolves an old Russian link to the selected Polish chip with %i results', async (count) => {
+    mockLanguage = 'pl'
+    mockParams = { category: 'Парковка' }
+    const russianDictionary = deferred<Awaited<ReturnType<typeof fetchPointCategoryDictionary>>>()
+    jest.mocked(fetchPointCategoryDictionary).mockImplementationOnce(() => russianDictionary.promise)
+    const page: PlacesCatalogPage = {
+      places: makePlaces(1, count), count,
+      categoryFacets: count ? [{ id: 91, name: 'Parking', count }] : [],
+      countryFacets: [],
+    }
+    mockedFetch.mockResolvedValue(page)
+
+    const { result } = await renderController()
+    await settle()
+
+    expect(callParams(0)).toMatchObject({ lang: 'pl', categories: ['Парковка'] })
+    expect(fetchPointCategoryDictionary).toHaveBeenCalledWith('ru')
+    expect(result.current.categoryScopeStatus).toBe('loading')
+    expect(result.current.filteredCategoryFacets).toEqual([])
+    await act(() => result.current.handleToggleCategory('91'))
+    expect(mockSetParams).not.toHaveBeenCalled()
+
+    russianDictionary.resolve([{ id: '91', name: 'Парковка' }])
+    await settle()
+    expect(jest.mocked(fetchPointCategoryDictionary).mock.calls.map(([lang]) => lang))
+      .toEqual(count ? ['ru'] : ['ru', 'pl'])
+    expect(result.current.selectedCategoryValues).toEqual(['91'])
+    expect(result.current.selectedCategoryLabels).toEqual(['Parking'])
+    expect(result.current.filteredCategoryFacets).toEqual([{ id: 91, name: 'Parking', count }])
+
+    await act(() => result.current.handleToggleCategory('91'))
+    expect(mockSetParams).toHaveBeenCalledWith({ category: '' })
+    expect(result.current.selectedCategoryValues).toEqual([])
+  })
+
+  it('retries the failing catalog before a previously failed legacy category lookup', async () => {
+    mockLanguage = 'pl'
+    mockParams = { category: 'Парковка' }
+    const dictionary = jest.mocked(fetchPointCategoryDictionary)
+    for (let attempt = 0; attempt < 4; attempt++) dictionary.mockRejectedValueOnce(new Error('Dictionary unavailable'))
+    mockedFetch.mockImplementation(async ({ q }) => {
+      if (q) throw timeoutError()
+      return CATALOG_PAGE
+    })
+
+    const { result } = await renderController()
+    await settle()
+    await settle()
+    expect(result.current.scopeStatus).toBe('ready')
+    expect(result.current.categoryScopeStatus).toBe('error')
+
+    await act(() => result.current.handleQueryChange('новый запрос'))
+    await settle()
+    expect(result.current.scopeStatus).toBe('error')
+    dictionary.mockClear()
+    mockedFetch.mockClear()
+
+    await act(() => result.current.retryCategoryScope())
+    await settle()
+    expect(dictionary).not.toHaveBeenCalled()
+    expect(mockedFetch).toHaveBeenCalledTimes(1)
+    expect(callParams(0)).toMatchObject({ q: 'новый запрос', lang: 'pl', categories: ['Парковка'] })
+  })
+
+  it.each(['Польша', 'pl'])('localizes a country in empty search results without rewriting %s', async (country) => {
+    mockLanguage = 'pl'
+    mockParams = { q: 'без совпадений', country }
+    mockedFetch.mockImplementation(async ({ q }) => q
+      ? { places: [], count: 0, categoryFacets: [], countryFacets: [] }
+      : { ...CATALOG_PAGE, countryFacets: [{ id: null, code: 'pl', name: 'Polska', count: 120 }] },
+    )
+
+    const { result } = await renderController()
+    await settle()
+    await settle()
+
+    expect(mockedFetch).toHaveBeenCalledTimes(country === 'pl' ? 1 : 2)
+    expect(callParams(0)).toMatchObject({ q: 'без совпадений', country, lang: 'pl', perPage: 20 })
+    if (country !== 'pl') expect(callParams(1)).toEqual({ country, lang: 'pl', page: 1, perPage: 1 })
+    expect(result.current.selectedCountry).toBe('pl')
+    expect(result.current.selectedCountryLabel).toBe('Polska')
+    expect(result.current.catalogTotal).toBe(0)
+    expect(result.current.resultsStatus).toBe('empty')
+    expect(mockSetParams).not.toHaveBeenCalled()
+  })
+
   it('implicit starter route makes only one filtered list calculation and leaves uncached scope idle', async () => {
     mockParams = {}
     const { result } = await renderController()
     await settle()
     expect(mockedFetch).toHaveBeenCalledTimes(1)
-    expect(callParams(0)).toEqual({ page: 1, perPage: 20, categories: [...DEFAULT_CATEGORY_SELECTION], sort: 'default' })
+    expect(callParams(0)).toEqual({ page: 1, perPage: 20, lang: 'ru', categories: [...DEFAULT_CATEGORY_SELECTION], sort: 'default' })
     expect(result.current.selectedCategories).toEqual([...DEFAULT_CATEGORY_SELECTION])
     expect(result.current.scopeStatus).toBe('idle')
     expect(result.current.isScopeLoading).toBe(false)
     expect(result.current.showLoadedCounts).toBe(false)
     expect(result.current.countryFacets).toEqual([])
-    expect(queryClient.getQueryData(queryKeys.placesCatalogScope({}))).toBeUndefined()
+    expect(queryClient.getQueryData(queryKeys.placesCatalogScope({ lang: 'ru' }))).toBeUndefined()
     expect(result.current.collectionCards.map(({ countReady }) => countReady)).toEqual([true, false, false, false])
     expect(result.current.collectionCards[0].count).toBe(7)
   })
@@ -185,7 +290,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     list.resolve(FILTERED_PAGE)
     await settle()
     expect(mockedFetch).toHaveBeenCalledTimes(2)
-    expect(callParams(1)).toEqual({ page: 1, perPage: 1 })
+    expect(callParams(1)).toEqual({ page: 1, perPage: 1, lang: 'ru' })
     expect(result.current.scopeStatus).toBe('ready')
     await act(() => result.current.setCountryMenuVisible(true))
     await settle()
@@ -195,7 +300,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
   it('implicit route observes matching full-scope cache without an automatic scope request', async () => {
     mockParams = {}
     const { result } = await renderController()
-    queryClient.setQueryData(queryKeys.placesCatalogScope({}), { count: 120, ...CATALOG_FACETS })
+    queryClient.setQueryData(queryKeys.placesCatalogScope({ lang: 'ru' }), { count: 120, ...CATALOG_FACETS })
     await settle()
     expect(mockedFetch).toHaveBeenCalledTimes(1)
     expect(result.current.catalogTotal).toBe(120)
@@ -221,14 +326,14 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     await act(() => result.current.retryScope())
     await settle()
     expect(mockedFetch).toHaveBeenCalledTimes(3)
-    expect(callParams(2)).toEqual({ page: 1, perPage: 1 })
+    expect(callParams(2)).toEqual({ page: 1, perPage: 1, lang: 'ru' })
     expect(result.current.scopeStatus).toBe('ready')
   })
 
   it('changing country does not present the previous country scope while the new list is pending', async () => {
     mockParams = {}
     const { result } = await renderController()
-    queryClient.setQueryData(queryKeys.placesCatalogScope({}), { count: 120, ...CATALOG_FACETS })
+    queryClient.setQueryData(queryKeys.placesCatalogScope({ lang: 'ru' }), { count: 120, ...CATALOG_FACETS })
     await settle()
     const nextList = deferred<PlacesCatalogPage>()
     mockedFetch.mockImplementation((params) => params.categories?.length ? nextList.promise : Promise.resolve({ ...CATALOG_PAGE, count: 0, countryFacets: [], categoryFacets: [] }))
@@ -241,7 +346,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     nextList.resolve({ ...FILTERED_PAGE, places: [], count: 0 })
     await settle()
     expect(mockedFetch).toHaveBeenCalledTimes(3)
-    expect(callParams(2)).toEqual({ page: 1, perPage: 1, country: 'pl' })
+    expect(callParams(2)).toEqual({ page: 1, perPage: 1, lang: 'ru', country: 'pl' })
     expect(result.current.catalogTotal).toBe(0)
     expect(result.current.showLoadedCounts).toBe(true)
   })
@@ -271,7 +376,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     expect(result.current.scopeStatus).toBe('ready')
     expect(result.current.catalogTotal).toBe(FILTERED_PAGE.count)
     expect(mockedFetch).toHaveBeenCalledTimes(4)
-    expect(callParams(3)).toEqual({ page: 1, perPage: 1, q: 'библиотека' })
+    expect(callParams(3)).toEqual({ page: 1, perPage: 1, lang: 'ru', q: 'библиотека' })
   })
 
   it('Reset from implicit featured commits explicit All atomically and never reselects featured', async () => {
@@ -286,7 +391,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     expect(mockSetParams.mock.calls).toEqual([[{ q: '', category: '', country: '' }]])
     expect(result.current.selectedCategories).toEqual([])
     expect(mockedFetch).toHaveBeenCalledTimes(2)
-    expect(callParams(1)).toEqual({ page: 1, perPage: 20, sort: 'default' })
+    expect(callParams(1)).toEqual({ page: 1, perPage: 20, lang: 'ru', sort: 'default' })
     expect(result.current.catalogTotal).toBe(120)
   })
 
@@ -296,7 +401,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
 
     expect(result.current.resultsStatus).toBe('list')
     expect(mockedFetch).toHaveBeenCalledTimes(1)
-    expect(callParams(0)).toEqual({ page: 1, perPage: 20, sort: 'default' })
+    expect(callParams(0)).toEqual({ page: 1, perPage: 20, lang: 'ru', sort: 'default' })
     expect(result.current.visiblePlaces).toHaveLength(20)
     expect(result.current.totalCount).toBe(120)
     // Итог каталога и фасеты пришли из того же ответа, а не отдельным запросом.
@@ -319,7 +424,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
 
     expect(result.current.totalCount).toBe(7)
     expect(mockedFetch).toHaveBeenCalledTimes(2)
-    expect(callParams(1)).toEqual({ page: 1, perPage: 20, categories: [...nature.categories], sort: 'default' })
+    expect(callParams(1)).toEqual({ page: 1, perPage: 20, lang: 'ru', categories: [...nature.categories], sort: 'default' })
     // Фасеты ответа сужены до подборки, но панель категорий показывает весь каталог.
     expect(result.current.catalogTotal).toBe(120)
     expect(result.current.filteredCategoryFacets.map((facet) => facet.name)).toEqual(
@@ -348,13 +453,13 @@ describe('usePlacesCatalogController — бюджет запросов ката�
 
     // Список ещё в пути — второго расчёта рядом с ним нет.
     expect(mockedFetch).toHaveBeenCalledTimes(1)
-    expect(callParams(0)).toEqual({ page: 1, perPage: 20, categories: ['Замок'], sort: 'default' })
+    expect(callParams(0)).toEqual({ page: 1, perPage: 20, lang: 'ru', categories: ['43'], sort: 'default' })
     expect(result.current.isScopeLoading).toBe(true)
 
     list.resolve(FILTERED_PAGE)
     await settle()
     expect(mockedFetch).toHaveBeenCalledTimes(2)
-    expect(callParams(1)).toEqual({ page: 1, perPage: 1 })
+    expect(callParams(1)).toEqual({ page: 1, perPage: 1, lang: 'ru' })
 
     scope.resolve({ ...CATALOG_PAGE, places: makePlaces(1, 1) })
     await settle()
@@ -473,7 +578,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
 
     // Объём заново заполняет первая страница списка: отдельного `perPage=1` нет.
     expect(mockedFetch).toHaveBeenCalledTimes(2)
-    expect(callParams(1)).toEqual({ page: 1, perPage: 20, sort: 'default' })
+    expect(callParams(1)).toEqual({ page: 1, perPage: 20, lang: 'ru', sort: 'default' })
     expect(result.current.catalogTotal).toBe(120)
   })
 
@@ -487,8 +592,8 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     await settle()
     // Список подборки с поиском и после него объём для этого поиска.
     expect(mockedFetch).toHaveBeenCalledTimes(4)
-    expect(callParams(2)).toEqual({ page: 1, perPage: 20, q: 'зам', categories: [...nature.categories], sort: 'default' })
-    expect(callParams(3)).toEqual({ page: 1, perPage: 1, q: 'зам' })
+    expect(callParams(2)).toEqual({ page: 1, perPage: 20, lang: 'ru', q: 'зам', categories: [...nature.categories], sort: 'default' })
+    expect(callParams(3)).toEqual({ page: 1, perPage: 1, lang: 'ru', q: 'зам' })
 
     // Очищенный поиск применяется в тот же рендер, что и сброс фильтров: запрос
     // «старый поиск без категорий» не уходит, каталог без фильтров — из кэша.
@@ -516,7 +621,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     await settle()
 
     expect(mockedFetch).toHaveBeenCalledTimes(2)
-    expect(callParams(1)).toEqual({ page: 1, perPage: 20, q: 'зам', sort: 'default' })
+    expect(callParams(1)).toEqual({ page: 1, perPage: 20, lang: 'ru', q: 'зам', sort: 'default' })
   })
   it('URL filters commit before the only initial list request, including the debounced q', async () => {
     mockParams = { q: 'замок', category: 'Замок', country: 'by' }
@@ -526,7 +631,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     expect(mockedGroups).not.toHaveBeenCalled()
     await tick(1)
     await tick(1)
-    expect(callParams(0)).toEqual({ page: 1, perPage: 20, q: 'замок', categories: ['Замок'], country: 'by', sort: 'default' })
+    expect(callParams(0)).toEqual({ page: 1, perPage: 20, lang: 'ru', q: 'замок', categories: ['43'], country: 'by', sort: 'default' })
     expect(mockedFetch.mock.calls.every(([p]) => p.q === 'замок' && p.country === 'by')).toBe(true)
     expect(mockedGroups).not.toHaveBeenCalled()
   })
@@ -547,7 +652,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     expect(mockedFetch).toHaveBeenCalledTimes(1)
     await settle()
     expect(mockedFetch).toHaveBeenCalledTimes(2)
-    const search = { perPage: 20, q: 'Национальная библиотека', country: 'by', sort: 'default' }
+    const search = { perPage: 20, lang: 'ru', q: 'Национальная библиотека', country: 'by', sort: 'default' }
     expect(callParams(1)).toEqual({ page: 1, ...search })
     expect(result.current.showCategoryScope).toBe(true)
     expect(result.current.selectedCategories).toEqual([])
@@ -570,14 +675,14 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     expect(mockedFetch).not.toHaveBeenCalled()
     await settle()
     expect(mockedFetch).toHaveBeenCalledTimes(1)
-    expect(callParams(0)).toEqual({ page: 1, perPage: 20, q: 'библиотека', country: 'by', sort: 'default' })
+    expect(callParams(0)).toEqual({ page: 1, perPage: 20, lang: 'ru', q: 'библиотека', country: 'by', sort: 'default' })
     expect(result.current.catalogTotal).toBe(CATALOG_PAGE.count)
     await act(() => result.current.handleQueryChange('   '))
     await settle()
     expect(result.current.selectedCategories).toEqual(category === '' ? [] : DEFAULT_CATEGORY_SELECTION)
     expect(result.current.showCategoryScope).toBe(category === '')
     expect(callParams(1)).toEqual({
-      page: 1, perPage: 20, country: 'by', sort: 'default',
+      page: 1, perPage: 20, lang: 'ru', country: 'by', sort: 'default',
       ...(category === undefined ? { categories: DEFAULT_CATEGORY_SELECTION } : {}),
     })
   })
@@ -595,10 +700,10 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     await settle()
     expect(result.current.visiblePlaces).toHaveLength(40)
 
-    await act(() => result.current.handleToggleCategory('Замок'))
+    await act(() => result.current.handleToggleCategory('43'))
     await settle()
     expect(result.current.resultsStatus).toBe('empty')
-    expect(result.current.selectedCategories).toEqual(['Замок'])
+    expect(result.current.selectedCategories).toEqual(['43'])
 
     mockedFetch.mockClear()
     mockSetParams.mockClear()
@@ -606,7 +711,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     await settle()
     expect(mockSetParams.mock.calls).toEqual([[{ category: '' }]])
     expect(mockedFetch).toHaveBeenCalledTimes(1)
-    expect(callParams(0)).toEqual({ page: 1, perPage: 20, q: 'библиотека', country: 'by', sort: 'name' })
+    expect(callParams(0)).toEqual({ page: 1, perPage: 20, lang: 'ru', q: 'библиотека', country: 'by', sort: 'name' })
     expect(result.current.visiblePlaces).toHaveLength(20)
   })
 
@@ -644,7 +749,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     await act(() => result.current.handleSelectSort('name'))
     await settle()
 
-    const context = { perPage: 20, q: 'замок', categories: ['Замок'], country: 'by' }
+    const context = { perPage: 20, lang: 'ru', q: 'замок', categories: ['43'], country: 'by' }
     expect(mockedFetch.mock.calls.map(([params]) => params).filter(({ perPage }) => perPage === 20)).toEqual([
       { ...context, page: 1, sort: 'default' },
       { ...context, page: 2, sort: 'default' },
@@ -682,7 +787,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     await settle()
     expect(reloaded.result.current.sortMode).toBe('name')
     const listCalls = mockedFetch.mock.calls.map(([params]) => params).filter(({ perPage }) => perPage === 20)
-    expect(listCalls).toEqual([{ page: 1, perPage: 20, q: 'замок', categories: ['Замок'], sort: 'name' }])
+    expect(listCalls).toEqual([{ page: 1, perPage: 20, lang: 'ru', q: 'замок', categories: ['43'], sort: 'name' }])
 
     // Порядок по умолчанию убирает ключ, неизвестное значение адреса — тоже по умолчанию.
     await act(() => reloaded.result.current.handleSelectSort('default'))
@@ -744,7 +849,7 @@ describe('aggregate cache versus selected-list refinement', () => {
   const groups = collections.map(({ id, categories }) => ({ id, categories }))
   const nature = collections.find(({ id }) => id === 'nature')!
   type Input = Parameters<typeof usePlacesCatalogQueries>[0]
-  const initial: Input = { enabled: true, showCollections: true, q: undefined, categories: [...nature.categories], country: 'by', sort: 'default', collections }
+  const initial: Input = { enabled: true, showCollections: true, q: undefined, categories: [...nature.categories], country: 'by', sort: 'default', lang: 'ru', collections }
   const renderQueries = async (input: Input, seed?: (client: QueryClient) => void) => {
     queryClient = new QueryClient()
     seed?.(queryClient)
@@ -773,6 +878,34 @@ describe('aggregate cache versus selected-list refinement', () => {
     expect(result.current.collectionCounts).toEqual({ nature: 7, history: 40 })
   })
 
+  it('isolates cached labels by locale and keeps the selected IDs during a language change', async () => {
+    const country = 'pl'
+    const categories = ['43']
+    const polish = deferred<PlacesCatalogPage>()
+    const polishPage = {
+      ...CATALOG_PAGE,
+      countryFacets: [{ id: null, code: 'pl', name: 'Polska', count: 120 }],
+      categoryFacets: [{ id: 43, name: 'Zamek', count: 30 }],
+    }
+    mockedFetch.mockImplementation(({ lang }) =>
+      lang === 'pl' ? polish.promise : Promise.resolve(CATALOG_PAGE),
+    )
+    const { result, rerender } = await renderQueries({ ...initial, country, categories, showCollections: false })
+    await settle()
+    expect(result.current.scope?.categoryFacets[0].name).toBe('Замок')
+
+    await rerender({ ...initial, country, categories, lang: 'pl', showCollections: false })
+    await tick(1)
+    expect(result.current.firstPage).toBeUndefined()
+    expect(result.current.scope).toBeUndefined()
+    expect(mockedFetch.mock.calls.at(-1)?.[0]).toMatchObject({ lang: 'pl', country, categories })
+
+    polish.resolve(polishPage)
+    await settle()
+    expect(result.current.scope?.categoryFacets[0]).toMatchObject({ id: 43, name: 'Zamek' })
+    expect(result.current.scope?.countryFacets[0]).toMatchObject({ code: country, name: 'Polska' })
+  })
+
   it('country and exact groups isolate cached refinements; placeholder list cannot start a new aggregate', async () => {
     mockedGroups.mockImplementation(async ({ groups }) => Object.fromEntries(groups.map(({ id }) => [id, id === 'nature' ? 99 : 40])))
     const { result, rerender } = await renderQueries(initial)
@@ -799,7 +932,7 @@ describe('aggregate cache versus selected-list refinement', () => {
 
   it('disabled URL readiness cannot wake successful cached list or cached aggregate', async () => {
     await renderQueries({ ...initial, enabled: false }, (client) => {
-      client.setQueryData(queryKeys.placesCatalogList({ q: undefined, categories: initial.categories, country: 'by', sort: 'default' }), { pages: [FILTERED_PAGE], pageParams: [1] })
+      client.setQueryData(queryKeys.placesCatalogList({ q: undefined, categories: initial.categories, country: 'by', sort: 'default', lang: 'ru' }), { pages: [FILTERED_PAGE], pageParams: [1] })
       client.setQueryData(queryKeys.placesCatalogCollectionCounts({ country: 'by', groups, source: 'aggregate' }), { nature: 9 })
     })
     await settle()
