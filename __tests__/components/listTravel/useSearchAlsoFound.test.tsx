@@ -58,9 +58,12 @@ const emptyQuestPreview = { city: null, count: 0, results: [] }
 
 const braslavPlace = {
   id: 'place-1',
+  placeId: '77',
   title: 'Гора Маяк',
   category: 'Смотровая площадка',
   country: 'Беларусь',
+  latNumber: 55.63,
+  lngNumber: 27.04,
 }
 
 type HarnessProps = {
@@ -141,7 +144,13 @@ describe('useSearchAlsoFound (#2775)', () => {
     await fireEvent.press(screen.getByTestId('search-also-found-quests-all'))
     expect(mockPush).toHaveBeenLastCalledWith('/quests/braslav')
     await fireEvent.press(screen.getByTestId('search-also-found-places-all'))
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/places', params: { q: 'Браслав' } })
+    expect(mockPush).toHaveBeenLastCalledWith(`/places?q=${encodeURIComponent('Браслав')}`)
+    // #3666: превью места открывает саму точку на карте, а не список по названию.
+    await fireEvent.press(screen.getByTestId('search-also-found-place-place-1'))
+    const mapHref = new URL(mockPush.mock.calls.at(-1)![0], 'https://metravel.by')
+    expect(mapHref.pathname).toBe('/map')
+    expect(mapHref.searchParams.get('placeId')).toBe('place-1')
+    expect(mapHref.searchParams.get('focusPlace')).toBe('1')
 
     await fireEvent.press(screen.getByTestId('search-also-found-toggle'))
     await waitFor(() => expect(screen.queryByTestId('search-also-found-list')).toBeNull())

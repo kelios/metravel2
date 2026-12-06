@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Platform } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import RadioPressable from '@/components/ui/RadioPressable';
 import { useThemedColors } from '@/hooks/useTheme';
 import { FilterOption } from './types';
 
@@ -43,8 +44,8 @@ const SortOptionItem = memo(({
   const iconName = getSortIcon(option.id);
 
   return (
-    <Pressable
-      onPress={onPress}
+    <RadioPressable
+      onSelect={onPress}
       style={[
         styles.filterOption,
         styles.sortOption,
@@ -52,15 +53,10 @@ const SortOptionItem = memo(({
         isSelected && styles.sortOptionSelected,
         Platform.OS === 'web' && isHovered && !isSelected && styles.sortOptionHover,
       ]}
-      accessibilityRole="radio"
       accessibilityLabel={option.name}
       accessibilityState={{ checked: isSelected }}
-      {...(Platform.OS === 'web'
-        ? {
-            onMouseEnter: () => setIsHovered(true),
-            onMouseLeave: () => setIsHovered(false),
-          } as any
-        : {})}
+      onHoverIn={() => setIsHovered(true)}
+      onHoverOut={() => setIsHovered(false)}
     >
       <View style={[
         styles.sortIconContainer,
@@ -86,7 +82,7 @@ const SortOptionItem = memo(({
           <Feather name="check" size={16} color={colors.primaryDark} />
         </View>
       )}
-    </Pressable>
+    </RadioPressable>
   );
 });
 

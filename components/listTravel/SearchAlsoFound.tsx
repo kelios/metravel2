@@ -4,15 +4,19 @@ import { useRouter, type Href } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 
 import QuestForCityCard from '@/components/quests/QuestForCityCard'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
+import { buildCatalogPlaceMapHref, getCatalogPlaceTitleParts } from '@/utils/catalogPlaceNavigation'
 import type { CatalogPlace } from '@/utils/placesCatalog'
 import type { QuestMeta } from '@/utils/questAdapters'
 
 const IS_WEB = Platform.OS === 'web'
 const LINK_ROLE = IS_WEB ? ('link' as const) : ('button' as const)
+
+const buildPlacesListHref = (q: string) => `/places?${new URLSearchParams({ q }).toString()}`
 
 export type SearchAlsoFoundProps = {
   query: string
@@ -42,13 +46,13 @@ function SearchAlsoFound({
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
 
-  const openQuestCity = useCallback(() => {
-    if (questCitySegment) router.push(`/quests/${encodeURIComponent(questCitySegment)}` as Href)
-  }, [questCitySegment, router])
-  const openPlaces = useCallback(
-    (q: string) => router.push({ pathname: '/places', params: { q } } as Href),
+  // #3667: известные адреса — настоящие ссылки (`<a href>` на web): Enter,
+  // клик с модификатором и «открыть в новой вкладке» работают как у браузера.
+  const linkProps = useCallback(
+    (href: string) => webLinkPressProps({ href, navigate: () => router.push(href as Href) }),
     [router],
   )
+  const questCityHref = questCitySegment ? `/quests/${encodeURIComponent(questCitySegment)}` : null
 
   if (!quests.length && !places.length) return null
 
@@ -72,9 +76,9 @@ function SearchAlsoFound({
               />
             ))}
           </View>
-          {questCitySegment ? (
+          {questCityHref ? (
             <Pressable
-              onPress={openQuestCity}
+              {...linkProps(questCityHref)}
               accessibilityRole={LINK_ROLE}
               style={styles.moreLink}
               testID="search-also-found-quests-all"
@@ -97,19 +101,22 @@ function SearchAlsoFound({
           </Text>
           <View style={styles.placeList}>
             {places.map((place) => {
+              // #3666: превью называет саму точку и открывает её на карте — как
+              // тап по карточке в `/places`, а не список по названию статьи.
+              const title = getCatalogPlaceTitleParts(place).title
               const meta = [place.category, place.country].filter(Boolean).join(' · ')
               return (
                 <Pressable
                   key={place.id}
-                  onPress={() => openPlaces(place.title)}
+                  {...linkProps(buildCatalogPlaceMapHref(place))}
                   accessibilityRole={LINK_ROLE}
-                  accessibilityLabel={meta ? `${place.title}, ${meta}` : place.title}
+                  accessibilityLabel={meta ? `${title}, ${meta}` : title}
                   style={({ pressed }) => [styles.placeRow, pressed && styles.placeRowPressed]}
                   testID={`search-also-found-place-${place.id}`}
                 >
                   <Feather name="map-pin" size={18} color={colors.primaryText} />
                   <View style={styles.placeBody}>
-                    <Text style={styles.placeTitle} numberOfLines={2}>{place.title}</Text>
+                    <Text style={styles.placeTitle} numberOfLines={2}>{title}</Text>
                     {meta ? <Text style={styles.placeMeta} numberOfLines={1}>{meta}</Text> : null}
                   </View>
                 </Pressable>
@@ -117,7 +124,7 @@ function SearchAlsoFound({
             })}
           </View>
           <Pressable
-            onPress={() => openPlaces(query)}
+            {...linkProps(buildPlacesListHref(query))}
             accessibilityRole={LINK_ROLE}
             style={styles.moreLink}
             testID="search-also-found-places-all"

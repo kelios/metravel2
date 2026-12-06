@@ -8,17 +8,20 @@ import type { PlacesCatalogSort } from '@/api/places'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { usePlacesCatalogAnalytics } from '@/hooks/usePlacesCatalogAnalytics'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
+import {
+  buildCatalogPlaceMapParams,
+  hasCatalogPlaceCoordinates,
+  type CatalogPlaceMapSource,
+} from '@/utils/catalogPlaceNavigation'
 import type { CatalogPlace } from '@/utils/placesCatalog'
 import { normalizeRelatedTravelRoute } from '@/utils/relatedTravel'
 import { getSiteBaseUrl } from '@/utils/seo'
 
 import {
-  type CatalogPlaceMapSource,
   type CategoryCollection,
   DEFAULT_CATEGORY_SELECTION,
   getInterestingCategoryCollections,
   LOAD_MORE_SCROLL_THRESHOLD,
-  MAP_FOCUS_RADIUS_KM,
   PLACES_SEARCH_DEBOUNCE_MS,
   getActiveCategoryTitle,
   getCatalogLoadErrorDescription,
@@ -222,32 +225,9 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   // `source` — материал, выбранный в карточке (#3705). Без него карта получает
   // основной материал места из ответа каталога.
   const openOnMap = useCallback((place: CatalogPlace, source?: CatalogPlaceMapSource) => {
-    if (!Number.isFinite(place.latNumber) || !Number.isFinite(place.lngNumber)) return
+    if (!hasCatalogPlaceCoordinates(place)) return
     trackAction('open_map')
-    router.push({
-      pathname: '/map',
-      params: {
-        lat: String(place.latNumber),
-        lng: String(place.lngNumber),
-        radius: MAP_FOCUS_RADIUS_KM,
-        // NB: no `categories` here. Passing the place category as a filter used
-        // to leave the map EMPTY («Ничего не нашлось») whenever the category name
-        // did not map to a filter id — including the point the user just opened.
-        // The map opens unfiltered and focuses the point instead (`focusPlace=1`).
-        focusPlace: '1',
-        placeId: place.id,
-        placeTitle: place.title,
-        placeAddress: place.address || place.country || place.title,
-        placeCategory: place.category,
-        placeTravelUrl: source ? source.travelUrl : place.urlTravel || '',
-        // Id статьи `placeTravelUrl` из каталога (#1960): карточка на карте не
-        // разбирает url и не запрашивает статью по slug.
-        placeTravelId: source
-          ? source.travelId != null ? String(source.travelId) : ''
-          : place.travelId != null ? String(place.travelId) : '',
-        placeImageUrl: source ? source.imageUrl : place.travelImageThumbUrl || place.imageUrl || '',
-      },
-    })
+    router.push({ pathname: '/map', params: buildCatalogPlaceMapParams(place, source) })
   }, [router, trackAction])
   const openTravel = useCallback((url: string) => {
     if (!url) return

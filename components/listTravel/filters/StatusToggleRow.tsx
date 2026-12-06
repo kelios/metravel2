@@ -1,23 +1,18 @@
 import { memo } from 'react';
-import { Platform, Pressable, Text } from 'react-native';
+import { Text } from 'react-native';
 
+import SwitchPressable from '@/components/ui/SwitchPressable';
 import FilterCheckbox from './FilterCheckbox';
 import type { createModernFiltersStyles } from './modernFiltersStyles';
 
 type ModernFiltersStyles = ReturnType<typeof createModernFiltersStyles>;
 
 /**
- * react-native-web 0.21 не форвардит `accessibilityState` в DOM (whitelist в
- * `modules/forwardedProps`), поэтому строка с `role="checkbox"` без явного
- * `aria-checked` читается скринридером и e2e как «не отмечена». Тем же
- * whitelist'ом отсекается и `title`, так что подсказка уходит в
- * `accessibilityHint` — единственный канал, который реально доезжает до
- * пользователя (iOS/Android). Отдаём web-пропы типизированным объектом, а не
- * кастом в `any`: guard-type-debt считает такой каст новым долгом файла.
+ * react-native-web 0.21 не форвардит `accessibilityState` и `title` в DOM
+ * (whitelist в `modules/forwardedProps`): `aria-checked` и Space даёт
+ * `SwitchPressable` (#3722), а подсказка уходит в `accessibilityHint` —
+ * единственный канал, который реально доезжает до пользователя (iOS/Android).
  */
-const webCheckboxProps = (checked: boolean): { 'aria-checked'?: boolean } =>
-  Platform.OS === 'web' ? { 'aria-checked': checked } : {};
-
 interface StatusToggleRowProps {
   label: string;
   /** Пояснение, что именно сужает переключатель: уходит в accessibilityHint. */
@@ -43,19 +38,18 @@ const StatusToggleRow = memo(({
   checkColor,
   testID,
 }: StatusToggleRowProps) => (
-  <Pressable
+  <SwitchPressable
     testID={testID}
-    onPress={onToggle}
+    role="checkbox"
+    onToggle={onToggle}
     style={({ hovered, pressed }) => [
       styles.moderationRow,
       checked && styles.moderationRowSelected,
       (hovered || pressed) && styles.moderationRowPressed,
     ]}
-    accessibilityRole="checkbox"
     accessibilityLabel={label}
     accessibilityHint={hint}
     accessibilityState={{ checked }}
-    {...webCheckboxProps(checked)}
   >
     <FilterCheckbox
       checked={checked}
@@ -66,7 +60,7 @@ const StatusToggleRow = memo(({
     <Text style={[styles.moderationLabel, checked && styles.moderationLabelSelected]}>
       {label}
     </Text>
-  </Pressable>
+  </SwitchPressable>
 ));
 
 StatusToggleRow.displayName = 'StatusToggleRow';

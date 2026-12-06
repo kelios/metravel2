@@ -27,7 +27,15 @@ describe('guard-link-role-href', () => {
 
   it('адресный спред — по имени целиком, а не по подстроке link', () => {
     expect(lines('<Pressable {...linkProps} accessibilityRole="link" />')).toEqual([])
+    expect(lines('<Pressable {...linkProps(href)} accessibilityRole="link" />')).toEqual([])
     expect(lines('<Pressable {...linkStyle} accessibilityRole="link" />')).toEqual([1])
+  })
+
+  // #3667: «Ещё по запросу» на /search держал роль в константе модуля и проходил мимо guard.
+  it('разбирает роль из константы модуля, но не из локальной константы функции', () => {
+    expect(lines("const LINK_ROLE = IS_WEB ? ('link' as const) : ('button' as const);\n<Pressable accessibilityRole={LINK_ROLE} onPress={go} />")).toEqual([2])
+    expect(lines("const LINK_ROLE = IS_WEB ? 'link' : 'button';\n<Pressable {...linkProps(href)} accessibilityRole={LINK_ROLE} />")).toEqual([])
+    expect(lines("function Item() {\n  const role = isNative ? 'link' : 'button'\n  return <Pressable accessibilityRole={role} onPress={go} />\n}")).toEqual([])
   })
 
   it('считает вызов UnifiedTravelCard и TabTravelCard без webHref долгом вызывающего', () => {

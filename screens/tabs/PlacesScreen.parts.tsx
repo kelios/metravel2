@@ -18,7 +18,6 @@ import {
   buildYandexMapsUrl,
   buildYandexNaviUrl,
 } from '@/components/MapPage/Map/mapLinks'
-import { buildPlaceTitleParts } from '@/components/MapPage/Map/placeTitle'
 import {
   resolvePlaceSourceCardFields,
   usePlaceSourcePagerState,
@@ -32,12 +31,12 @@ import { useSavedPointToggle } from '@/hooks/map/useSavedPointToggle'
 import { useAuthStore } from '@/stores/authStore'
 import { PointStatus } from '@/types/userPoints'
 import { buildLoginHref } from '@/utils/authNavigation'
+import { getCatalogPlaceTitleParts, type CatalogPlaceMapSource } from '@/utils/catalogPlaceNavigation'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
 import { type CatalogPlace } from '@/utils/placesCatalog'
 import { normalizeRelatedTravelRoute } from '@/utils/relatedTravel'
 import { showToast } from '@/utils/toast'
 
-import { type CatalogPlaceMapSource } from './PlacesScreen.helpers'
 import { type PlacesStyles } from './PlacesScreen.styles'
 import { translate as i18nT } from '@/i18n'
 import { buildTravelPath } from '@/utils/routePaths'
@@ -91,14 +90,11 @@ export const PlaceCard = React.memo(function PlaceCard({
       }
     : undefined
   const relatedTravelUrl = normalizeRelatedTravelRoute(place.urlTravel)
-  // Canonical rows have the place's own title. For legacy rows, the title may
-  // be the article's, so use the same address split as the map popup.
-  const canonicalTitle = place.placeId != null ? place.title : undefined
   const placeName = React.useMemo(
-    () => buildPlaceTitleParts({ name: canonicalTitle, address: place.address }),
-    [canonicalTitle, place.address],
+    () => getCatalogPlaceTitleParts(place),
+    [place],
   )
-  const cardTitle = canonicalTitle || placeName.title || place.title
+  const cardTitle = placeName.title
   const addressBadge =
     placeName.subtitle && placeName.subtitle !== place.country ? placeName.subtitle : null
   const mapActions = React.useMemo(() => {

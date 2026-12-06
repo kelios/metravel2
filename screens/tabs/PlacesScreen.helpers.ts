@@ -6,7 +6,6 @@ import { translatePlural, translate as i18nT, type TranslationKey } from '@/i18n
 import { getUserFriendlyError } from '@/utils/userFriendlyErrors'
 
 
-export const MAP_FOCUS_RADIUS_KM = '5'
 export const PLACES_PAGE_SIZE = 20
 // Пауза ввода перед запросом каталога: каждый запрос — серверный расчёт (#2184).
 export const PLACES_SEARCH_DEBOUNCE_MS = 400
@@ -126,17 +125,6 @@ export const parseCategoryParam = (value: unknown): string[] => {
 // selects the full catalog.
 export const resolvePlacesCategorySelection = (value: unknown): string[] | undefined =>
   value === undefined ? undefined : parseCategoryParam(value)
-
-/**
- * Материал места, выбранный перелистыванием в карточке каталога (#3705).
- * «На карте» передаёт именно его статью и фото: карта получает точку по
- * адресу и своего перелистывания для неё не открывает.
- */
-export type CatalogPlaceMapSource = {
-  travelUrl: string
-  travelId: number | null
-  imageUrl: string
-}
 
 const PLACES_CATALOG_SORTS: readonly PlacesCatalogSort[] = ['default', 'rating', 'name', 'rating_count', 'source_count']
 

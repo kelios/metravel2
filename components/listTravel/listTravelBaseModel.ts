@@ -5,6 +5,7 @@ import type { ViewStyle } from 'react-native'
 import { BREAKPOINTS } from './utils/listTravelConstants'
 import type { FilterState } from './utils/listTravelTypes'
 import { isQuickFilterDuration } from './utils/quickFilters'
+import { normalizeCatalogYear } from './utils/catalogYear'
 
 export function buildCardsGridDynamicStyle(cardsGridStyle: ViewStyle, gapSize: number): ViewStyle[] {
   const styleArray: ViewStyle[] = [cardsGridStyle]
@@ -196,7 +197,8 @@ export function buildListTravelInitialFilter(params: SearchParams) {
   // #3567: страна, транспорт и год тоже живут в адресе («Польша + Собака» по ссылке).
   if (countries) filter.countries = countries.split(',').map(Number).filter(Boolean)
   if (transports) filter.transports = transports.split(',').map(Number).filter(Boolean)
-  if (year && /^\d{4}$/.test(year)) filter.year = year
+  const validYear = normalizeCatalogYear(year)
+  if (validYear) filter.year = validYear
   // #3576: быстрые чипы «На полдня / На день» и «Без машины» (#3571).
   const duration = (normalizeListTravelParam(params.duration) ?? '')
     .split(',')
@@ -310,48 +312,26 @@ export function buildListTravelSearchPendingState({
   return { showInitialLoading, showNextPageLoading, isSearchPending, showEmptyState }
 }
 
-export function getListTravelActiveFiltersCount(filter: Record<string, any>, debSearch: string) {
-  let count = 0
-  const filterKeys = [
-    'categories',
-    'transports',
-    'categoryTravelAddress',
-    'companions',
-    'complexity',
-    'month',
-    'over_nights_stay',
-    'duration',
-  ] as const
-
-  for (const key of filterKeys) {
-    const value = filter[key]
-    if (Array.isArray(value) && value.length > 0) {
-      count += value.length
-    }
-  }
-
-  if (filter.without_car === true) count += 1
-  if (filter.year) count += 1
-  if (filter.sort) count += 1
-  if (filter.moderation !== undefined) count += 1
-  if (filter.draftsOnly === true) count += 1
-  if (filter.publishedOnly === true) count += 1
-  if (filter.allAuthorsUnpublishedOnly === true) count += 1
-  if (debSearch && debSearch.trim().length > 0) count += 1
-
-  return count
-}
-
 const isEmptyFilterValue = (value: unknown) =>
   value === undefined || value === null || value === '' || value === false ||
   (Array.isArray(value) && value.length === 0)
 
 /**
- * #3335: список отошёл от чистого каталога — введён поиск или у любого ключа
- * фильтра непустое значение (начальное состояние — `INITIAL_FILTER = {}`).
- * Ключи не перечисляются: новый фильтр попадает под правило сам, в отличие от
- * счётчика на кнопке панели.
+ * #3702: единственный источник «есть активные условия» каталога — для кнопки
+ * «Сбросить все фильтры и поиск», бейджа панели, аналитики и ухода с чистого
+ * каталога (#3335). Каждое значение массива — одно условие, любой другой
+ * непустой ключ (год, сортировка, статус, флаг) — одно, поиск — одно. Ключи не
+ * перечисляются: страна и любой новый фильтр попадают под правило сами.
  */
+export function getListTravelActiveFiltersCount(filter: FilterState | Record<string, unknown>, debSearch: string) {
+  let count = debSearch.trim().length > 0 ? 1 : 0
+  for (const value of Object.values(filter)) {
+    if (isEmptyFilterValue(value)) continue
+    count += Array.isArray(value) ? value.length : 1
+  }
+  return count
+}
+
 export function hasListTravelLeftCleanCatalog(filter: FilterState, search: string): boolean {
-  return search.trim().length > 0 || Object.values(filter).some((value) => !isEmptyFilterValue(value))
+  return getListTravelActiveFiltersCount(filter, search) > 0
 }

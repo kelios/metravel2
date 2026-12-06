@@ -37,15 +37,41 @@ const HELPER = 'webLinkPressProps'
 const isLinkLiteral = (node) =>
   !!node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && node.text === 'link'
 
-/** `"link"`, `{'link'}`, `{'link' as any}`, `{cond ? 'link' : 'button'}` — роль может стать `link`. */
-const expressionMayBeLink = (expr) => {
+/**
+ * `"link"`, `{'link'}`, `{'link' as any}`, `{cond ? 'link' : 'button'}` — роль может стать `link`.
+ * #3667: и константа файла с таким значением (`const LINK_ROLE = IS_WEB ? 'link' : 'button'`):
+ * через неё `<div role="link">` без адреса проходил мимо guard.
+ */
+const expressionMayBeLink = (expr, linkConsts = new Set()) => {
   if (!expr) return false
   if (isLinkLiteral(expr)) return true
+  if (ts.isIdentifier(expr)) return linkConsts.has(expr.text)
   if (ts.isParenthesizedExpression(expr) || ts.isAsExpression(expr) || ts.isTypeAssertionExpression?.(expr)) {
-    return expressionMayBeLink(expr.expression)
+    return expressionMayBeLink(expr.expression, linkConsts)
   }
-  if (ts.isConditionalExpression(expr)) return expressionMayBeLink(expr.whenTrue) || expressionMayBeLink(expr.whenFalse)
+  if (ts.isConditionalExpression(expr)) {
+    return expressionMayBeLink(expr.whenTrue, linkConsts) || expressionMayBeLink(expr.whenFalse, linkConsts)
+  }
   return false
+}
+
+/**
+ * Имена `const` уровня модуля, чьё значение может быть ролью `link`. Локальные
+ * константы функций не разбираются: их роль обычно зависит от платформы или
+ * состояния (`BottomDockMoreItem`: `link` только на native), а guard условий
+ * не вычисляет.
+ */
+const collectLinkRoleConsts = (source) => {
+  const names = new Set()
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue
+    for (const decl of statement.declarationList.declarations) {
+      if (ts.isIdentifier(decl.name) && decl.initializer && expressionMayBeLink(decl.initializer, names)) {
+        names.add(decl.name.text)
+      }
+    }
+  }
+  return names
 }
 
 const isExternalLiteral = (init) =>
@@ -70,6 +96,8 @@ const CARDS_WITH_LINK_LAYER = new Set(['UnifiedTravelCard', 'TabTravelCard'])
 const spreadUsesHelper = (expr) => {
   const inner = ts.isParenthesizedExpression(expr) ? expr.expression : expr
   if (ts.isIdentifier(inner) && ANCHOR_SPREAD_NAME.test(inner.text)) return true
+  // `{...linkProps(href)}` — локальная обёртка помощника с тем же соглашением об имени.
+  if (ts.isCallExpression(inner) && ts.isIdentifier(inner.expression) && ANCHOR_SPREAD_NAME.test(inner.expression.text)) return true
   let found = false
   const visit = (node) => {
     if (found) return
@@ -96,6 +124,7 @@ const isInsideLinkAsChild = (node) => {
 /** Нарушения в одном файле: `[{ line, text }]`. */
 const findViolationsInSource = (rel, text) => {
   const source = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const linkConsts = collectLinkRoleConsts(source)
   const found = []
   const report = (node) => {
     const { line } = source.getLineAndCharacterOfPosition(node.getStart(source))
@@ -114,7 +143,7 @@ const findViolationsInSource = (rel, text) => {
       const role = props.find((attr) => ts.isJsxAttribute(attr) && ROLE_NAMES.has(attr.name.getText()))
       if (role) {
         const init = role.initializer
-        const mayBeLink = init && (isLinkLiteral(init) || (ts.isJsxExpression(init) && expressionMayBeLink(init.expression)))
+        const mayBeLink = init && (isLinkLiteral(init) || (ts.isJsxExpression(init) && expressionMayBeLink(init.expression, linkConsts)))
         if (mayBeLink) {
           const hasHref = props.some((attr) =>
             (ts.isJsxAttribute(attr) && attr.name.getText() === 'href') ||
@@ -126,7 +155,7 @@ const findViolationsInSource = (rel, text) => {
     } else if (ts.isObjectLiteralExpression(node)) {
       const roleProp = node.properties.find((prop) =>
         ts.isPropertyAssignment(prop) && ROLE_NAMES.has(prop.name.getText().replace(/['"]/g, '')))
-      if (roleProp && expressionMayBeLink(roleProp.initializer)) {
+      if (roleProp && expressionMayBeLink(roleProp.initializer, linkConsts)) {
         const hasHref = node.properties.some((prop) =>
           ((ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) && prop.name.getText().replace(/['"]/g, '') === 'href') ||
           (ts.isSpreadAssignment(prop) && spreadUsesHelper(prop.expression)))

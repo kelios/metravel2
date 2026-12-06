@@ -1,6 +1,8 @@
 import { memo, useState } from 'react';
-import { Text, Pressable, Platform } from 'react-native';
+import { Text, Platform } from 'react-native';
 import { useThemedColors } from '@/hooks/useTheme';
+import RadioPressable from '@/components/ui/RadioPressable';
+import SwitchPressable from '@/components/ui/SwitchPressable';
 import { FilterOption } from './types';
 import FilterCheckbox from './FilterCheckbox';
 import FilterRadio from './FilterRadio';
@@ -23,26 +25,21 @@ const FilterOptionItem = memo(({
   colors,
 }: FilterOptionItemProps) => {
   const [isHovered, setIsHovered] = useState(false);
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[
-        styles.filterOption,
-        isSelected && styles.filterOptionSelected,
-        Platform.OS === 'web' && isHovered && !isSelected && styles.filterOptionHover,
-      ]}
-      accessibilityRole={isMultiSelect ? 'checkbox' : 'radio'}
-      accessibilityLabel={option.name}
-      accessibilityState={{ checked: isSelected }}
-      {...(Platform.OS === 'web'
-        ? ({
-            'aria-checked': isSelected,
-            onMouseEnter: () => setIsHovered(true),
-            onMouseLeave: () => setIsHovered(false),
-          } as any)
-        : null)}
-    >
+  // #3722: Space переключает флажок/радио через общие примитивы (RNW сам
+  // активирует пробелом только роль button); Enter и указатель — как раньше.
+  const rowProps = {
+    style: [
+      styles.filterOption,
+      isSelected && styles.filterOptionSelected,
+      Platform.OS === 'web' && isHovered && !isSelected && styles.filterOptionHover,
+    ],
+    accessibilityLabel: option.name,
+    accessibilityState: { checked: isSelected },
+    onHoverIn: () => setIsHovered(true),
+    onHoverOut: () => setIsHovered(false),
+  };
+  const content = (
+    <>
       {isMultiSelect ? (
         <FilterCheckbox
           checked={isSelected}
@@ -72,7 +69,13 @@ const FilterOptionItem = memo(({
           {option.count}
         </Text>
       )}
-    </Pressable>
+    </>
+  );
+
+  return isMultiSelect ? (
+    <SwitchPressable {...rowProps} role="checkbox" onToggle={onPress}>{content}</SwitchPressable>
+  ) : (
+    <RadioPressable {...rowProps} onSelect={onPress}>{content}</RadioPressable>
   );
 });
 

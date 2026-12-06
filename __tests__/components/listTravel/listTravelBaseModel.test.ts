@@ -20,6 +20,11 @@ describe('getListTravelActiveFiltersCount', () => {
     expect(getListTravelActiveFiltersCount({ allAuthorsUnpublishedOnly: false }, '')).toBe(0)
     expect(getListTravelActiveFiltersCount({}, '')).toBe(0)
   })
+
+  it('counts each selected value, scalar conditions and the search once', () => {
+    expect(getListTravelActiveFiltersCount({ countries: [160, 3], categories: [1], year: '2025', sort: 'new' }, ' Kraków ')).toBe(6)
+    expect(getListTravelActiveFiltersCount({ countries: [], year: '', sort: undefined, draftsOnly: false }, '  ')).toBe(0)
+  })
 })
 
 describe('applyListDensity', () => {
@@ -211,8 +216,14 @@ describe('hasListTravelLeftCleanCatalog', () => {
     expect(hasListTravelLeftCleanCatalog({ countries: [], year: '', sort: undefined, draftsOnly: false }, '')).toBe(false)
   })
 
-  it('sees the country filter that the panel counter does not count', () => {
-    expect(getListTravelActiveFiltersCount({ countries: [3] }, '')).toBe(0)
-    expect(hasListTravelLeftCleanCatalog({ countries: [3] }, '')).toBe(true)
+  // #3702: счётчик и «ушли с чистого каталога» — одно правило; одна страна
+  // включает «Сбросить все фильтры и поиск».
+  it('counts the country filter like any other condition', () => {
+    expect(getListTravelActiveFiltersCount({ countries: [160] }, '')).toBe(1)
+    expect(hasListTravelLeftCleanCatalog({ countries: [160] }, '')).toBe(true)
+  })
+
+  it.each(Object.entries(FILTER_VALUE_BY_KEY))('counts %s as an active condition on its own', (key, value) => {
+    expect(getListTravelActiveFiltersCount({ [key]: value } as FilterState, '')).toBeGreaterThan(0)
   })
 })

@@ -8,7 +8,6 @@ import {
   Pressable,
   Platform,
   Animated,
-  TextInput,
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
@@ -26,6 +25,7 @@ import {
   GroupClearButton,
   SortDropdown,
   StatusToggleRow,
+  YearFilterInput,
   createModernFiltersStyles,
 } from './filters';
 
@@ -204,7 +204,6 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
     isLoading,
     isNarrowWeb: useOverlayChrome,
   });
-  const [yearFocused, setYearFocused] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
     // На десктопе раскрываем первые 2 группы фильтров по умолчанию для улучшения обнаруживаемости.
     // На мобильном и в overlay-режиме все свёрнуты — экономим место.
@@ -540,33 +539,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
 
         {/* Year (always visible, not inside the scrollable list) */}
         {onYearChange && (
-          <View style={[styles.filterGroup, styles.filterGroupLast, styles.yearGroup]}>
-            <View style={styles.yearInlineRow}>
-              <View style={styles.yearLabelContainer}>
-                <Feather
-                  name="calendar"
-                  size={16}
-                  color={colors.textSecondary}
-                />
-                <Text style={styles.yearLabel}>{i18nT('travel:components.listTravel.ModernFilters.god_ad7f26e4')}</Text>
-              </View>
-              <TextInput
-                value={year ? String(year) : ''}
-                onChangeText={(text) => {
-                  const cleaned = text.replace(/[^0-9]/g, '').slice(0, 4);
-                  onYearChange(cleaned.length === 4 ? cleaned : cleaned || undefined);
-                }}
-                onFocus={() => setYearFocused(true)}
-                onBlur={() => setYearFocused(false)}
-                placeholder={i18nT('travel:components.listTravel.ModernFilters.anyYearPlaceholder')}
-                placeholderTextColor={colors.textMuted}
-                keyboardType="numeric"
-                maxLength={4}
-                style={[styles.yearInput, yearFocused && styles.yearInputFocused]}
-                accessibilityLabel={i18nT('travel:components.listTravel.ModernFilters.filtr_po_godu_95020f4a')}
-              />
-            </View>
-          </View>
+          <YearFilterInput year={year} onYearChange={onYearChange} styles={styles} colors={colors} />
         )}
       </View>
 

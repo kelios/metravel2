@@ -181,63 +181,27 @@ function ListCatalogToolbar({
   ) : null
 
   const densityNode = showDensityToggle ? (
-    <View
-      style={styles.densityGroup}
-      accessibilityRole={Platform.OS === 'web' ? undefined : ('radiogroup' as any)}
-      accessibilityLabel={i18nT('travel:components.listTravel.ListCatalogToolbar.plotnost_spiska_2c4c93c1')}
-    >
-      {DENSITY_BUTTONS.map((button) => {
-        const isActive = density === button.value
-        return (
-          <Pressable
-            key={button.value}
-            ref={webTitleRef(button.label)}
-            testID={`density-${button.value}`}
-            onPress={() => onDensityChange(button.value)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            accessibilityLabel={button.label}
-            style={[styles.densityButton, isActive && styles.densityButtonActive]}
-          >
-            <Feather
-              name={button.icon}
-              size={15}
-              color={isActive ? colors.primary : colors.textMuted}
-            />
-          </Pressable>
-        )
-      })}
-    </View>
+    <PressedToggleGroup
+      label={i18nT('travel:components.listTravel.ListCatalogToolbar.plotnost_spiska_2c4c93c1')}
+      buttons={DENSITY_BUTTONS}
+      value={density}
+      onChange={onDensityChange}
+      testIDPrefix="density"
+      styles={styles}
+      colors={colors}
+    />
   ) : null
 
   const statusNode = statusVisible ? (
-    <View
-      style={styles.densityGroup}
-      accessibilityRole={Platform.OS === 'web' ? undefined : ('radiogroup' as any)}
-      accessibilityLabel={i18nT('travel:components.listTravel.ListCatalogToolbar.status_moih_puteshestviy_855a3491')}
-    >
-      {STATUS_BUTTONS.map((button) => {
-        const isActive = statusMode === button.value
-        return (
-          <Pressable
-            key={button.value}
-            ref={webTitleRef(button.label)}
-            testID={`travel-status-${button.value}`}
-            onPress={() => onStatusModeChange?.(button.value)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            accessibilityLabel={button.label}
-            style={[styles.densityButton, isActive && styles.densityButtonActive]}
-          >
-            <Feather
-              name={button.icon}
-              size={15}
-              color={isActive ? colors.primary : colors.textMuted}
-            />
-          </Pressable>
-        )
-      })}
-    </View>
+    <PressedToggleGroup
+      label={i18nT('travel:components.listTravel.ListCatalogToolbar.status_moih_puteshestviy_855a3491')}
+      buttons={STATUS_BUTTONS}
+      value={statusMode}
+      onChange={(mode) => onStatusModeChange?.(mode)}
+      testIDPrefix="travel-status"
+      styles={styles}
+      colors={colors}
+    />
   ) : null
 
   const controlsNode = statusNode || densityNode ? (
@@ -277,21 +241,75 @@ function ListCatalogToolbar({
   )
 }
 
-const STATUS_BUTTONS: Array<{
-  value: ListStatusMode
+type ToggleButton<T extends string> = {
+  value: T
   icon: keyof typeof Feather.glyphMap
   label: string
-}> = [
+}
+
+/**
+ * #3694: иконочные переключатели (вид карточек, статус «Моих путешествий») —
+ * группа toggle-кнопок: на web `role="group"` с подписью и `aria-pressed` у
+ * каждой кнопки (RNW не переносит `accessibilityState` в DOM), на native —
+ * `accessibilityState.selected`. Мышь, Enter и Tab — штатные у кнопки.
+ */
+function PressedToggleGroup<T extends string>({
+  label,
+  buttons,
+  value,
+  onChange,
+  testIDPrefix,
+  styles,
+  colors,
+}: {
+  label: string
+  buttons: ReadonlyArray<ToggleButton<T>>
+  value: T
+  onChange: (value: T) => void
+  testIDPrefix: string
+  styles: ReturnType<typeof getStyles>
+  colors: ThemedColors
+}) {
+  return (
+    <View
+      style={styles.densityGroup}
+      accessibilityRole={Platform.OS === 'web' ? undefined : 'radiogroup'}
+      accessibilityLabel={label}
+      {...(Platform.OS === 'web' ? webAccessibilityProps({ role: 'group' }) : null)}
+    >
+      {buttons.map((button) => {
+        const isActive = value === button.value
+        return (
+          <Pressable
+            key={button.value}
+            ref={webTitleRef(button.label)}
+            testID={`${testIDPrefix}-${button.value}`}
+            onPress={() => onChange(button.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isActive }}
+            accessibilityLabel={button.label}
+            aria-pressed={isActive}
+            style={[styles.densityButton, isActive && styles.densityButtonActive]}
+          >
+            <Feather
+              name={button.icon}
+              size={15}
+              color={isActive ? colors.primary : colors.textMuted}
+            />
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
+const STATUS_BUTTONS: Array<ToggleButton<ListStatusMode>> = [
   { value: 'all', icon: 'layers', get label() { return i18nT('travel:components.listTravel.ListCatalogToolbar.status.all') } },
   { value: 'published', icon: 'check-circle', get label() { return i18nT('travel:components.listTravel.ListCatalogToolbar.status.published') } },
   { value: 'drafts', icon: 'edit-3', get label() { return i18nT('travel:components.listTravel.ListCatalogToolbar.status.drafts') } },
 ]
 
-const DENSITY_BUTTONS: Array<{
-  value: ListDensity
-  icon: keyof typeof Feather.glyphMap
-  label: string
-}> = [
+const DENSITY_BUTTONS: Array<ToggleButton<ListDensity>> = [
   { value: 'comfortable', icon: 'square', get label() { return i18nT('travel:components.listTravel.ListCatalogToolbar.density.comfortable') } },
   { value: 'compact', icon: 'grid', get label() { return i18nT('travel:components.listTravel.ListCatalogToolbar.density.compact') } },
 ]

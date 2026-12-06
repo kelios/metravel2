@@ -94,3 +94,58 @@ it('opens the sort from the keyboard, walks options, closes on Escape and marks 
     jest.useRealTimers()
   }
 })
+
+// #3694: «Компактный вид / Крупные карточки» меняли только стиль — у кнопок не было
+// состояния выбора, и скринридер не озвучивал, какой вид выбран.
+it('exposes the chosen card view and travel status as pressed toggle buttons in labelled groups (#3694)', async () => {
+  const { act, createElement } = ReactActual
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root: Root = createRoot(container)
+  const onDensityChange = jest.fn()
+  const onStatusModeChange = jest.fn()
+  const render = (density: 'comfortable' | 'compact') => act(() => root.render(createElement(ListCatalogToolbar, {
+    sortOptions: [],
+    sortValue: 'new',
+    onSortChange: jest.fn(),
+    density,
+    onDensityChange,
+    statusMode: 'drafts',
+    onStatusModeChange,
+    showStatusModeToggle: true,
+    compactLayout: false,
+    inline: true,
+  })))
+  const button = (testID: string) => container.querySelector<HTMLElement>(`[data-testid="${testID}"]`)!
+
+  try {
+    await render('compact')
+    expect(button('density-compact').getAttribute('aria-pressed')).toBe('true')
+    expect(button('density-comfortable').getAttribute('aria-pressed')).toBe('false')
+    expect(button('density-compact').getAttribute('role')).toBe('button')
+    const groups = Array.from(container.querySelectorAll<HTMLElement>('[role="group"]'))
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
+      'Статус моих путешествий',
+      'Плотность списка',
+    ])
+    expect(button('travel-status-drafts').getAttribute('aria-pressed')).toBe('true')
+    expect(button('travel-status-all').getAttribute('aria-pressed')).toBe('false')
+
+    // Native <button>: Tab reaches it and the browser turns Enter/Space into a click.
+    const comfortable = button('density-comfortable')
+    expect(comfortable.tagName).toBe('BUTTON')
+    comfortable.focus()
+    expect(document.activeElement).toBe(comfortable)
+    await act(async () => comfortable.click())
+    expect(onDensityChange).toHaveBeenLastCalledWith('comfortable')
+    await act(async () => button('travel-status-all').click())
+    expect(onStatusModeChange).toHaveBeenLastCalledWith('all')
+
+    await render('comfortable')
+    expect(button('density-comfortable').getAttribute('aria-pressed')).toBe('true')
+    expect(button('density-compact').getAttribute('aria-pressed')).toBe('false')
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+  }
+})

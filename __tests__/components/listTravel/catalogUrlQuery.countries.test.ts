@@ -30,6 +30,15 @@ describe('адрес каталога: страна, транспорт и го�
     expect(buildListTravelInitialFilter({ year: '20x5' })).toBeUndefined()
   })
 
+  // #3723: неполный и недопустимый год из адреса не фильтрует выдачу.
+  it.each(['202', '9999', '1899', String(new Date().getFullYear() + 2)])('год %s из адреса не становится фильтром', (year) => {
+    expect(buildListTravelInitialFilter({ year })).toBeUndefined()
+  })
+
+  it.each(['1900', '2025', String(new Date().getFullYear() + 1)])('допустимый год %s из адреса остаётся фильтром', (year) => {
+    expect(buildListTravelInitialFilter({ year })).toEqual({ year })
+  })
+
   it('новые ключи гасят прогрев списка по умолчанию', () => {
     for (const key of ['countries', 'transports', 'year']) {
       expect(CATALOG_URL_WRITTEN_KEYS).toContain(key)

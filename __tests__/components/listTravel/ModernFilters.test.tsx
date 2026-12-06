@@ -366,6 +366,58 @@ describe('ModernFilters Component', () => {
     expect(screen.getByDisplayValue('2023')).toBeTruthy();
   });
 
+  // #3723: «202» и «9999» попадали в адрес, чип и выдачу и опустошали фасеты.
+  describe('year input applies only a complete allowed year (#3723)', () => {
+    const YearHarness = ({ initialYear, onYearChange }: { initialYear?: string; onYearChange: (value?: string) => void }) => {
+      const [year, setYear] = React.useState<string | undefined>(initialYear);
+      return (
+        <ModernFilters
+          filterGroups={mockFilterGroups}
+          selectedFilters={year ? ({ year } as FilterState) : {}}
+          onFilterChange={mockOnFilterChange}
+          onResetGroup={mockOnResetGroup}
+          onClearAll={mockOnClearAll}
+          year={year}
+          onYearChange={(value) => {
+            onYearChange(value);
+            setYear(value);
+          }}
+        />
+      );
+    };
+    const yearInput = () => screen.getByLabelText('Фильтр по году');
+
+    it('keeps the applied year while the user edits it and restores it on blur', async () => {
+      await renderWithProviders(<YearHarness initialYear="2025" onYearChange={mockOnYearChange} />);
+
+      await fireEvent.changeText(yearInput(), '202');
+      expect(yearInput().props.value).toBe('202');
+      await fireEvent.changeText(yearInput(), '9999');
+      await fireEvent.changeText(yearInput(), '1899');
+      expect(mockOnYearChange).not.toHaveBeenCalled();
+
+      await fireEvent(yearInput(), 'blur');
+      expect(yearInput().props.value).toBe('2025');
+      expect(mockOnYearChange).not.toHaveBeenCalled();
+    });
+
+    it('applies a full allowed year once and clears the filter when the field is emptied', async () => {
+      await renderWithProviders(<YearHarness onYearChange={mockOnYearChange} />);
+
+      await fireEvent.changeText(yearInput(), '2');
+      await fireEvent.changeText(yearInput(), '202');
+      await fireEvent.changeText(yearInput(), '2024');
+      expect(mockOnYearChange).toHaveBeenCalledTimes(1);
+      expect(mockOnYearChange).toHaveBeenLastCalledWith('2024');
+      expect(yearInput().props.value).toBe('2024');
+
+      await fireEvent.changeText(yearInput(), '');
+      expect(mockOnYearChange).toHaveBeenCalledTimes(2);
+      expect(mockOnYearChange).toHaveBeenLastCalledWith(undefined);
+      expect(yearInput().props.value).toBe('');
+    });
+  });
+
   it('does not suggest the current year as if the empty year filter were active', async () => {
     await renderWithProviders(
       <ModernFilters
