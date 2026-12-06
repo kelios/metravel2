@@ -1,7 +1,8 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   type ViewInstance,
   type TextInputInstance,
+  type TextInstance,
   Animated,
   Keyboard,
   Modal,
@@ -50,6 +51,9 @@ const WRONG_ATTEMPT_COOLDOWNS_MS = [3000, 5000, 8000, 12000, 15000]
 // #1430: после скольких неверных попыток подряд игроку предлагается выход
 // вперёд — пропустить шаг. Одна ошибка это ещё не тупик, поэтому не 1.
 const SKIP_SUGGESTED_AFTER = 3
+
+// #3720: заголовок точки принимает фокус программно, но в обход Tab не встаёт.
+const WEB_PROGRAMMATIC_FOCUS_PROPS: object = Platform.OS === 'web' ? { tabIndex: -1 } : {}
 
 const cooldownForAttempt = (wrongAttemptNo: number): number =>
   WRONG_ATTEMPT_COOLDOWNS_MS[
@@ -162,6 +166,13 @@ type StepCardProps = {
   onAnswerBlur?: () => void
   /** Обратная связь по ответу (метка её конца; null — нет) — родитель раскрывает её над клавиатурой (#1072). */
   onAnswerFeedback?: (node: ViewInstance | null, input?: TextInputInstance | null, fresh?: boolean) => void
+  /**
+   * Непроверенные черновики ответа текущего сеанса (#3701), ключ — квест и шаг.
+   * Хранилище принадлежит визарду и в прогресс, попытки и аналитику не попадает.
+   */
+  answerDrafts?: Map<string, string>
+  /** Заголовок точки — web-ориентир фокуса после перехода между точками (#3720). */
+  titleFocusRef?: React.Ref<TextInstance>
 }
 
 /** «1,0 км · примерно 12 мин пешком» — расстояние и время через i18n-форматтеры. */
@@ -269,10 +280,14 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     onAnswerFocus,
     onAnswerBlur,
     onAnswerFeedback,
+    answerDrafts,
+    titleFocusRef,
   } = props
 
   const [value, setValue] = useState('')
   const [error, setError] = useState('')
+  // #3678: ошибка пустой отправки связывается с полем; отказ по существу ответа — нет.
+  const [emptyAnswerError, setEmptyAnswerError] = useState(false)
   // Момент, до которого проверка ответа на паузе (#1428), и остаток в секундах
   // для игрока: без видимого счётчика пауза читается как сломанная кнопка.
   const [cooldownUntil, setCooldownUntil] = useState(0)
@@ -307,15 +322,32 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const stepShownAtRef = useRef(Date.now())
 
   useEffect(() => {
-    setValue('')
+    setValue(answerDrafts?.get(cooldownKey(questNumericId, step.id)) ?? '')
     setError('')
+    setEmptyAnswerError(false)
     // Не «сбросить паузу», а «поднять ту, что осталась от этого шага»: иначе
     // переход на соседний шаг и обратно снимал бы её (#1428).
     const pending = stepCooldowns.get(cooldownKey(questNumericId, step.id))
     setCooldownUntil(pending && pending.until > Date.now() ? pending.until : 0)
     setCooldownSecondsLeft(0)
     stepShownAtRef.current = Date.now()
-  }, [questNumericId, step.id])
+  }, [answerDrafts, questNumericId, step.id])
+
+  const handleChangeText = useCallback((text: string) => {
+    setValue(text)
+    const key = cooldownKey(questNumericId, step.id)
+    if (text) answerDrafts?.set(key, text)
+    else answerDrafts?.delete(key)
+    if (emptyAnswerError) {
+      setEmptyAnswerError(false)
+      setError('')
+    }
+  }, [answerDrafts, emptyAnswerError, questNumericId, step.id])
+
+  // #3678/#3679: устойчивые DOM-id области подсказки и сообщения об ошибке.
+  const domIdBase = useId()
+  const hintRegionId = `${domIdBase}-hint`
+  const answerErrorId = `${domIdBase}-answer-error`
 
   // Тик обратного отсчёта живёт только пока пауза активна: на шаге без паузы
   // таймеров не заводим вовсе.
@@ -374,6 +406,14 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   // живут там же, где вердикт, и вью их не дублирует.
   const answerDescription = useMemo(() => describeQuestAnswer(step), [step])
   const isAutoPassStep = answerDescription.isAutoPass
+  // Роль — серверная классификация (`point_role`), не тип ответа и не заголовок.
+  const isOptionalStop = isAutoPassStep && step.pointRole === 'optional'
+  // Шаг-пауза тоже «ответ»: без события воронка попыток молчала на каждом
+  // `any`-шаге и читалась как «нет данных» (#2905).
+  const submitAutoPass = useCallback(() => {
+    onAnswerAttempt?.({ isCorrect: true, attemptNo: 1 })
+    onSubmit('ok')
+  }, [onAnswerAttempt, onSubmit])
   // Шаг со свободным ответом (`any_text`): правильного варианта нет, проверяется
   // только длина — порог показываем игроку, а не отвечаем «Неверный ответ» на
   // короткий текст.
@@ -463,6 +503,22 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   )
   const hasVisitorWebsiteLink = Boolean(visitorWebsiteLinkProps.href || visitorWebsiteLinkProps.onPress)
 
+  // Web-семантика поля, ошибки и подсказки (#3678, #3679); native прежний.
+  const answerInputWebProps: object = Platform.OS === 'web'
+    ? {
+        // RNW снимает фокус с поля после Enter; на пустом вводе он должен
+        // остаться в поле, иначе исправлять нечего и некуда (#3678).
+        blurOnSubmit: value.trim().length > 0,
+        ...(emptyAnswerError ? { 'aria-invalid': true, 'aria-describedby': answerErrorId } : null),
+      }
+    : {}
+  const answerErrorA11yProps: object = Platform.OS === 'web' && emptyAnswerError
+    ? { nativeID: answerErrorId, role: 'alert' }
+    : {}
+  const hintToggleA11yProps: object = Platform.OS === 'web'
+    ? { 'aria-expanded': hintVisible, 'aria-controls': hintRegionId }
+    : {}
+
   const handleCheck = useCallback(() => {
     const trimmed = value.trim()
     if (step.id === 'intro') {
@@ -480,10 +536,15 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     }
     if (!trimmed) {
       setError(i18nT('quests:components.quests.questWizardStepCard.vvedite_otvet_a0ee4604'))
+      setEmptyAnswerError(true)
       shake()
       hapticNotification('warning')
+      // На web кнопка «Проверить» забирала фокус, и исправлять ответ
+      // приходилось, возвращаясь в поле вручную (#3678).
+      if (Platform.OS === 'web') answerInputRef.current?.focus()
       return
     }
+    setEmptyAnswerError(false)
     const { ok, normalized, isFreeText } = evaluateQuestAnswer(step, trimmed)
 
     void recordQuestAnswerAttempt({
@@ -505,6 +566,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
 
     if (ok) {
       setError('')
+      answerDrafts?.delete(cooldownKey(questNumericId, step.id))
       hapticNotification('success')
       triggerFlip()
       setTimeout(() => {
@@ -539,7 +601,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
       // На мягком старте отказ — не ошибка игрока, а приглашение к подсказке.
       hapticNotification(softStartActive ? 'warning' : 'error')
     }
-  }, [attempts, freeTextMinLength, hintVisible, isBruteForceable, onAnswerAttempt, onSubmit, onWrongAttempt, questNumericId, shake, softStartActive, step, triggerFlip, value])
+  }, [answerDrafts, attempts, freeTextMinLength, hintVisible, isBruteForceable, onAnswerAttempt, onSubmit, onWrongAttempt, questNumericId, shake, softStartActive, step, triggerFlip, value])
 
   return (
     // Метка первого содержимого — замер мобильного бюджета (#2147).
@@ -551,7 +613,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
           </View>
         )}
         <View style={styles.headerContent}>
-          <QuestContentText style={styles.stepTitle}>{step.title}</QuestContentText>
+          <QuestContentText ref={titleFocusRef} style={styles.stepTitle} {...WEB_PROGRAMMATIC_FOCUS_PROPS}>{step.title}</QuestContentText>
           {step.pointRole ? (
             <Text style={styles.pointRoleLabel}>
               {getQuestPointRoleLabel(step.pointRole)}
@@ -671,11 +733,36 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
         <QuestContentText style={styles.taskText}>{step.task}</QuestContentText>
 
         {step.id !== 'intro' && !isPassed && (
-          isAutoPassStep
+          isOptionalStop
             ? (
-              // Шаг-пауза тоже «ответ»: без события воронка попыток молчала на
-              // каждом `any`-шаге и читалась как «нет данных» (#2905).
-              <Pressable style={styles.primaryButton} onPress={() => { onAnswerAttempt?.({ isCorrect: true, attemptNo: 1 }); onSubmit('ok') }} hitSlop={6} accessibilityRole="button" accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.dalee_74add698')}>
+              // #3727: на необязательной остановке переход и посещение — разные
+              // действия. Отметка идёт прежним путём ответа-паузы, пропуск —
+              // только переход: без ответа, `quest_point_done` и счётчика гостя.
+              // У далёкой точки пропуск уже стоит кнопкой в блоке о расстоянии.
+              <View style={styles.farStepActions} testID="quest-step-optional-actions">
+                <Button
+                  label={i18nT('quests:components.quests.questWizardStepCard.optionalStop.markVisited')}
+                  onPress={submitAutoPass}
+                  variant="primary"
+                  size="md"
+                  style={styles.farStepActionButton}
+                  icon={<Feather name="check" size={16} color={colors.textOnPrimary} />}
+                  testID="quest-step-optional-visit"
+                />
+                {!showFarStepBlock && (
+                  <Button
+                    label={i18nT('quests:components.quests.questWizardStepCard.optionalStop.skip')}
+                    onPress={onContinue}
+                    variant="outline"
+                    size="md"
+                    style={styles.farStepActionButton}
+                    icon={<Feather name="skip-forward" size={16} color={colors.primaryText} />}
+                    testID="quest-step-optional-skip"
+                  />
+                )}
+              </View>
+            ) : isAutoPassStep ? (
+              <Pressable style={styles.primaryButton} onPress={submitAutoPass} hitSlop={6} accessibilityRole="button" accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.dalee_74add698')}>
                 <Text style={styles.buttonText}>{i18nT('quests:components.quests.questWizardStepCard.dalee_74add698')}</Text>
               </Pressable>
             ) : (
@@ -690,7 +777,8 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                         : i18nT('quests:components.quests.questWizardStepCard.vash_otvet_21a01dd5')}
                       placeholderTextColor={colors.textMuted}
                       value={value}
-                      onChangeText={setValue}
+                      onChangeText={handleChangeText}
+                      {...answerInputWebProps}
                       onFocus={handleAnswerFocus}
                       onBlur={onAnswerBlur}
                       onSubmitEditing={handleCheck}
@@ -733,7 +821,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                   </Text>
                 )}
                 {!!error && (
-                  <View style={softStartActive ? styles.softErrorContainer : styles.errorContainer} testID={softStartActive ? 'quest-step-soft-error' : undefined}>
+                  <View style={softStartActive ? styles.softErrorContainer : styles.errorContainer} testID={softStartActive ? 'quest-step-soft-error' : undefined} {...answerErrorA11yProps}>
                     <Text style={softStartActive ? styles.softErrorText : styles.errorText}>{error}</Text>
                   </View>
                 )}
@@ -751,7 +839,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                 )}
                 <View style={styles.inlineActions}>
                   {step.hint && (
-                    <Pressable onPress={onToggleHint} hitSlop={8} accessibilityRole="button" accessibilityLabel={hintVisible ? i18nT('quests:components.quests.questWizardStepCard.skryt_podskazku_57f34c03') : i18nT('quests:components.quests.questWizardStepCard.pokazat_podskazku_fea5f2bc')}>
+                    <Pressable onPress={onToggleHint} hitSlop={8} accessibilityRole="button" accessibilityLabel={hintVisible ? i18nT('quests:components.quests.questWizardStepCard.skryt_podskazku_57f34c03') : i18nT('quests:components.quests.questWizardStepCard.pokazat_podskazku_fea5f2bc')} testID="quest-step-hint-toggle" {...hintToggleA11yProps}>
                       <Text style={styles.linkText}>{hintVisible ? i18nT('quests:components.quests.questWizardStepCard.skryt_podskazku_57f34c03') : i18nT('quests:components.quests.questWizardStepCard.podskazka_e3530449')}</Text>
                     </Pressable>
                   )}
@@ -795,7 +883,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
 
         {!hintVisible && <View ref={feedbackEndRef} collapsable={false} />}
         {step.hint && (
-          <View style={[styles.hintContainer, !hintVisible && Platform.select({ web: { visibility: 'hidden' } as any, default: { display: 'none' } })]}>
+          <View style={[styles.hintContainer, !hintVisible && Platform.select({ web: { visibility: 'hidden' } as any, default: { display: 'none' } })]} nativeID={hintRegionId} testID="quest-step-hint-region">
             <QuestContentText style={styles.hintText}>{i18nT('quests:components.quests.questWizardStepCard.podskazka_5453c538', { value1: step.hint })}</QuestContentText>
           </View>
         )}

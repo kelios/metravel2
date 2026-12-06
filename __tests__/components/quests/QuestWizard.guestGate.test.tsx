@@ -480,8 +480,9 @@ describe('QuestWizard guest gate', () => {
       await fireEvent.press(getByLabelText(/Точка 2 из \d+/))
     })
     mockQuestFinalePanel.mockClear()
+    // #3727: на необязательной остановке посещение — отдельное явное действие.
     await act(async () => {
-      await fireEvent.press(getByLabelText('Далее'))
+      await fireEvent.press(getByTestId('quest-step-optional-visit'))
     })
     expect(mockQuestFinalePanel).toHaveBeenCalled()
   })

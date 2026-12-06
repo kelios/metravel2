@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import {
     type ScrollViewInstance,
+    type TextInstance,
     View, Text,
     ScrollView, Platform,
     KeyboardAvoidingView, Keyboard
@@ -55,6 +56,7 @@ import { fetchQuestByQuestId } from '@/api/quests';
 import { saveQuestOffline } from '@/services/offline/questOfflineAdapter';
 import { useOfflineCatalog } from '@/hooks/useOfflineCatalog';
 import { queueAnalyticsEvent } from '@/utils/analytics';
+import { recoverWebFocus } from '@/utils/webFocusRecovery';
 import { addPageHideListener, addVisibilityChangeListener } from '@/utils/beforeunloadGuard';
 import { flushQuestAnswerAttempts } from '@/utils/questAnswerTelemetry';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -366,8 +368,31 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         void copyQuestCoords(currentStep);
     }, [currentStep]);
 
+    // #3701: непроверенный ввод по точкам живёт только в этом экземпляре
+    // визарда — вне прогресса, попыток и аналитики; сброс квеста его чистит.
+    const answerDraftsRef = useRef<Map<string, string>>(new Map());
+
+    // #3720: переход между точками на одном экземпляре карточки уносит из DOM
+    // нажатый контрол, и фокус падает в body. Возвращаем его на заголовок новой
+    // точки, но только после перехода игрока: восстановление сессии, гидратация
+    // и смена языка тоже меняют шаг, а фокус там трогать нельзя.
+    const stepTitleRef = useRef<TextInstance>(null);
+    const focusStepIdAfterNavRef = useRef<string | null>(null);
+    const currentStepId = currentStep?.id;
+    useEffect(() => {
+        const requestedStepId = focusStepIdAfterNavRef.current;
+        focusStepIdAfterNavRef.current = null;
+        if (Platform.OS !== 'web' || !currentStepId || requestedStepId !== currentStepId) return;
+        const id = requestAnimationFrame(() => {
+            const title = stepTitleRef.current as unknown as HTMLElement | null;
+            recoverWebFocus(title ? { focus: () => title.focus({ preventScroll: true }) } : null);
+        });
+        return () => cancelAnimationFrame(id);
+    }, [currentStepId]);
+
     const goToStep = useCallback((index: number) => {
         if (!allSteps[index]) return;
+        focusStepIdAfterNavRef.current = allSteps[index].id;
         setShowFinaleOnly(false);
         setCurrentIndex(index);
         // Points left behind stay unanswered and count towards the finale.
@@ -559,6 +584,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             // поэтому сбрасываются отдельно — иначе переигровка в той же вкладке
             // начиналась бы с унаследованной ступени лестницы.
             clearQuestCooldowns(questNumericId);
+            answerDraftsRef.current.clear();
             // Переигровка — новое прохождение и новая воронка: почему именно
             // так, объяснено в `useQuestWizardAnalytics` (#1498).
             resetFunnelSession();
@@ -820,6 +846,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onAnswerFocus={handleAnswerFocus}
                                 onAnswerBlur={handleAnswerBlur}
                                 onAnswerFeedback={handleAnswerFeedback}
+                                answerDrafts={answerDraftsRef.current}
+                                titleFocusRef={stepTitleRef}
                                 introSummarySlot={Platform.OS === 'web' ? (
                                     <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} />
                                 ) : undefined}

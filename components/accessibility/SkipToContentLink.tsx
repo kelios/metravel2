@@ -9,6 +9,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
+import { recoverWebFocus } from '@/utils/webFocusRecovery';
 
 interface SkipToContentLinkProps {
   targetId?: string;
@@ -51,7 +52,7 @@ export const SkipToContentLink: React.FC<SkipToContentLinkProps> = ({
 
     const rafId = requestAnimationFrame(() => {
       link.style.left = '0';
-      link.focus();
+      recoverWebFocus(link);
     });
 
     return () => cancelAnimationFrame(rafId);

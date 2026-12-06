@@ -128,6 +128,80 @@ it.each([78, 957.984375])('keeps external authority while a DOM-committed parent
 
 const rect = (top: number, height: number) => ({ top, bottom: top + height, left: 10, right: 380, x: 10, y: top, width: 370, height, toJSON: () => ({}) }) as DOMRect
 
+it('keeps the first added point in view when the points block grows beside a visible following section', async () => {
+  mockEligible = false
+  mockWidgetReady = true
+  const owner = document.createElement('div')
+  const mount = document.createElement('div')
+  owner.style.overflowY = 'auto'
+  owner.append(mount)
+  document.body.append(owner)
+  const initialScroll = 5000
+  const initialPoints = 380
+  const expansion = 3056
+  let scrollTop = initialScroll
+  let mapStart = 5000
+  let pointsContent = initialPoints
+  const writes: number[] = []
+  const node = (id: string) => mount.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+  const height = (id: string) => Number.parseFloat(node(id)?.style.height || '0')
+  const pointsHeight = () => node('travel-details-points-transition') ? height('travel-details-points-transition') : pointsContent
+  const mapTop = () => mapStart - (scrollTop - initialScroll)
+  const pointsTop = () => mapTop() + 52 + 692
+  const originalRect = HTMLElement.prototype.getBoundingClientRect
+  const anchors = { map: { current: null }, points: { current: null }, excursions: { current: null } }
+  Object.defineProperties(owner, {
+    clientHeight: { value: 790 }, clientWidth: { value: 390 }, scrollHeight: { get: () => 18000 + height('point-map-slot') },
+    scrollTop: { get: () => scrollTop, set: value => { scrollTop = value; writes.push(value) } },
+  })
+  owner.getBoundingClientRect = () => rect(78, 790)
+  HTMLElement.prototype.getBoundingClientRect = function () {
+    switch (this.dataset.testid) {
+      case 'point-map-slot': return rect(mapTop(), height('point-map-slot'))
+      case 'point-map-slot-runtime': return rect(mapTop(), 52 + 692 + pointsHeight())
+      case 'travel-details-route-map-transition': return rect(mapTop() + 52, height('travel-details-route-map-transition'))
+      case 'travel-details-route-map-transition-runtime': return rect(mapTop() + 52, 692)
+      case 'travel-details-points-transition': return rect(pointsTop(), pointsHeight())
+      case 'travel-details-points-transition-runtime':
+      case 'travel-details-points': return rect(pointsTop(), pointsContent)
+      case 'after-points': return rect(mapTop() + height('point-map-slot'), 900)
+      default: return originalRect.call(this)
+    }
+  }
+  const root = createRoot(mount)
+  try {
+    await React.act(async () => root.render(React.createElement(React.Fragment, null,
+      React.createElement(Flow, {
+        testID: 'point-map-slot', isMobile: true,
+        children: React.createElement(MapSection, {
+          travel: { id: 682, countryCode: 'BY', travelAddress: [{ id: 1 }] } as unknown as Travel,
+          anchors: anchors as never, canRenderHeavy: true, scrollToMapSection: () => undefined,
+        }),
+      }),
+      React.createElement('section', { 'data-testid': 'after-points' }),
+    )))
+    mapStart = -702
+    const sidebarBefore = node('after-points')!.getBoundingClientRect().top
+    expect(sidebarBefore).toBe(422)
+    const firstNewRowBefore = pointsTop() + initialPoints
+    pointsContent += expansion
+    const target = node('travel-details-points-transition-runtime') ?? node('point-map-slot-runtime')!
+    await React.act(async () => {
+      for (const observer of FrameObserver.instances.filter(observer => observer.targets.has(target))) {
+        observer.callback([{ target } as ResizeObserverEntry], observer as unknown as ResizeObserver)
+      }
+    })
+
+    expect(writes).toEqual([])
+    expect(pointsTop() + initialPoints).toBe(firstNewRowBefore)
+    expect(node('after-points')!.getBoundingClientRect().top).toBe(sidebarBefore + expansion)
+  } finally {
+    await React.act(async () => root.unmount())
+    owner.remove()
+    HTMLElement.prototype.getBoundingClientRect = originalRect
+  }
+})
+
 async function scene(natural: boolean) {
   mockEligible = true
   mockWidgetReady = false

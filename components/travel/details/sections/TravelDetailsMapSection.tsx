@@ -141,13 +141,21 @@ export const TravelDetailsMapSection: React.FC<{
         weatherVisible={weatherVisible}
       />
 
-      <TravelPointsBlock
-        anchors={anchors}
-        handlePointCardPress={handlePointCardPress}
-        selectedPointId={selectedPointId}
-        styles={styles}
-        travel={travel}
-      />
+      {/* Порция точек растёт от прежней кнопки в конце списка. Внешний
+          слой не должен сдвигать читателя к следующей секции при этом росте. */}
+      <TravelDetailsMeasuredFlow
+        testID="travel-details-points-transition"
+        isMobile={isMobile}
+        growthOrigin="end"
+      >
+        <TravelPointsBlock
+          anchors={anchors}
+          handlePointCardPress={handlePointCardPress}
+          selectedPointId={selectedPointId}
+          styles={styles}
+          travel={travel}
+        />
+      </TravelDetailsMeasuredFlow>
 
     </>
   )

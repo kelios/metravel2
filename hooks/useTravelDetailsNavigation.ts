@@ -24,6 +24,8 @@ export interface UseTravelDetailsNavigationReturn {
   forceOpenKey: string | null
 }
 
+const SECTION_OPEN_READER_INPUT_EVENTS = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const
+
 export function normalizeMalformedTravelHashUrl(rawHref: string): string | null {
   const href = String(rawHref || '').trim()
   if (!href) return null
@@ -291,6 +293,22 @@ export function useTravelDetailsNavigation({
     const MAX_ATTEMPTS = 6
     const INTERVAL_MS = 150
 
+    const cancel = () => {
+      timeouts.forEach((t) => clearTimeout(t))
+      timeouts.length = 0
+      if (Platform.OS !== 'web' || typeof window === 'undefined') return
+      for (const type of SECTION_OPEN_READER_INPUT_EVENTS) window.removeEventListener(type, onReaderInput, true)
+    }
+    // #3709: the retries re-align the section while it mounts. Once the reader
+    // acts inside the article (a tap on «Показать ещё», a key, the wheel), a
+    // later retry would move them back to the section start, away from the
+    // control they just used. Input that started the navigation fired before
+    // this effect subscribed.
+    const onReaderInput = (event: Event) => {
+      const node = readScrollNode()
+      if (node && event.target instanceof Node && node.contains(event.target)) cancel()
+    }
+
     for (let i = 0; i < MAX_ATTEMPTS; i += 1) {
       timeouts.push(
         setTimeout(() => {
@@ -298,11 +316,14 @@ export function useTravelDetailsNavigation({
         }, i * INTERVAL_MS)
       )
     }
-
-    return () => {
-      timeouts.forEach((t) => clearTimeout(t))
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      for (const type of SECTION_OPEN_READER_INPUT_EVENTS) {
+        window.addEventListener(type, onReaderInput, { capture: true, passive: true })
+      }
     }
-  }, [forceOpenKey, scrollTo])
+
+    return cancel
+  }, [forceOpenKey, readScrollNode, scrollTo])
 
   useEffect(() => {
     const handler =

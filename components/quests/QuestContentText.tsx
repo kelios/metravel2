@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react'
-import { Platform, Text, type TextProps } from 'react-native'
+import { Platform, Text, type TextInstance, type TextProps } from 'react-native'
 import { quotedCyrillicSegments } from '@/utils/cyrillicLanguage'
 import type { QuestStep } from './types'
 
@@ -38,7 +38,11 @@ export function QuestContentLanguageProvider({
 // RN-web передаёт `lang` в DOM (`react-native-web/dist/exports/Text`), а типы RN его не знают.
 const LangText = Text as unknown as React.ComponentType<TextProps & { lang?: string }>
 
-export type QuestContentTextProps = Omit<TextProps, 'children'> & QuestContentLanguage & { children: string | null | undefined }
+export type QuestContentTextProps = Omit<TextProps, 'children'> & QuestContentLanguage & {
+  children: string | null | undefined
+  /** React 19 передаёт `ref` пропом; он уходит в `Text` вместе с остальными пропами. */
+  ref?: React.Ref<TextInstance>
+}
 
 export default function QuestContentText({ children, contentLocale, countryCode, ...textProps }: QuestContentTextProps) {
   const inherited = useContext(QuestContentLanguageContext)

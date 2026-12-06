@@ -10,6 +10,7 @@ let act: typeof import('react').act
 let createElement: typeof import('react').createElement
 let createRoot: typeof import('react-dom/client').createRoot
 let SkipLinks: React.ComponentType<any>
+let SkipToContentLink: typeof import('@/components/accessibility/SkipToContentLink').default
 
 beforeAll(() => {
   jest.resetModules()
@@ -17,6 +18,25 @@ beforeAll(() => {
   ;({ act, createElement } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
   SkipLinks = require('@/components/layout/SkipLinks').default
+  SkipToContentLink = require('@/components/accessibility/SkipToContentLink').default
+})
+
+it.each([true, false])('autofocuses a delayed article skip link only when focus is lost (%s)', async (hasActiveControl) => {
+  const container = document.createElement('div')
+  const currentPoint = document.createElement('button')
+  document.body.append(container, currentPoint)
+  const root = createRoot(container)
+
+  try {
+    if (hasActiveControl) currentPoint.focus()
+    await act(async () => root.render(createElement(SkipToContentLink, { initiallyVisible: true, autoFocusOnMount: true })))
+    await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())) })
+    expect(document.activeElement).toBe(hasActiveControl ? currentPoint : container.querySelector('a'))
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    currentPoint.remove()
+  }
 })
 
 describe('SkipLinks in the real React Native Web DOM (#2035)', () => {

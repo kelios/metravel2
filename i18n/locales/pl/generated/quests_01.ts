@@ -288,6 +288,8 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.farStep.optional": "Dojście tam nie jest obowiązkowe: punkt można pominąć, a quest i tak zostanie zaliczony.",
   "components.quests.questWizardStepCard.farStep.skip": "Pomiń ten punkt",
   "components.quests.questWizardStepCard.farStep.title": "Ten punkt jest daleko",
+  "components.quests.questWizardStepCard.optionalStop.markVisited": "Oznacz jako odwiedzony",
+  "components.quests.questWizardStepCard.optionalStop.skip": "Pomiń ten punkt",
   "components.quests.questWizardStepCard.legSummaryBike": "{{value1}} · około {{value2}} rowerem",
   "components.quests.questWizardStepCard.legSummaryFoot": "{{value1}} · około {{value2}} pieszo",
   "components.quests.questWizardStepCard.nextLegNote": "Następny punkt: {{value1}}.",

@@ -178,6 +178,34 @@ describe('travel startup reset yields to the current reader', () => {
     expect(owner.scrollTop).toBe(600)
   })
 
+  // #3709: «Показать ещё» pressed while the section-open retries still run.
+  it.each(['pointerdown', 'touchstart', 'wheel', 'keydown'] as const)(
+    'stops section-open retries after %s inside the article',
+    type => {
+      revealOwner()
+      mount()
+      tick(100)
+      act(() => { latest.openSection('points') })
+      tick(150)
+      const landed = sectionScrollTo.mock.calls.length
+      expect(landed).toBeGreaterThan(0)
+      act(() => { child.dispatchEvent(new Event(type, { bubbles: true })) })
+      tick(1000)
+      expect(sectionScrollTo).toHaveBeenCalledTimes(landed)
+    },
+  )
+
+  it('keeps section-open retries when input lands outside the article', () => {
+    revealOwner()
+    mount()
+    tick(100)
+    act(() => { latest.openSection('points') })
+    tick(0)
+    act(() => { host.dispatchEvent(new Event('pointerdown', { bubbles: true })) })
+    tick(1000)
+    expect(sectionScrollTo.mock.calls.filter(([key]) => key === 'points')).toHaveLength(6)
+  })
+
   it('keeps an explicit hash jump while pending startup timers run', () => {
     revealOwner()
     mount()
