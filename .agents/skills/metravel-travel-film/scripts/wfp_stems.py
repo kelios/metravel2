@@ -11,7 +11,7 @@
 шумы.wav, segments.json (видео главной дорожки: start, end, src, in, out — для audit_mix/audit_frames)
 и stems.md (что куда попало, клипы с ключами громкости — их скрипт не учитывает и перечисляет).
 
-Сортировка по папке файла: «музыка» → музыка; «звуки» → шумы; видеофайл → живой звук;
+Сортировка по папке файла: «музыка» или имя ES_… → музыка (и любой аудиофайл на дорожке, где большинство — музыка); «звуки» → шумы; видеофайл → живой звук;
 прочий .wav/.mp3/.m4a → голос за кадром. Моно 48 кГц, float без ограничения пика.
 """
 import argparse
@@ -58,7 +58,7 @@ def kind_of(path):
     ext = os.path.splitext(low)[1]
     if "/звуки/" in low:  # шумы лежат и внутри папки музыки («6 музыка/звуки»)
         return "шумы"
-    if "музык" in low:
+    if "музык" in low or os.path.basename(low).startswith("es_"):  # Epidemic Sound и из «Загрузок»
         return "музыка"
     if ext in VIDEO_EXT:
         return "живой"
@@ -103,6 +103,13 @@ def main():
         elif tr.get("trackType") == 1 and cl and video_main is None:
             video_main = cl  # нижняя видеодорожка — основной ряд
 
+    votes = {}
+    for i, c in audio:
+        p = clip_row(c, 0.0)["path"]
+        if p:
+            votes.setdefault(i, []).append(kind_of(p))
+    track_kind = {i: max(set(v), key=v.count) for i, v in votes.items()}
+
     end = max((c.get("tlEnd", 0) / U for _, c in audio), default=0)
     if video_main:
         end = max(end, max(c.get("tlEnd", 0) / U for c in video_main))
@@ -115,6 +122,8 @@ def main():
             notes.append(f"нет файла: дорожка {i}, {r['src']} {r['tl_in']:.1f} с")
             continue
         k = kind_of(r["path"])
+        if k == "голос" and track_kind.get(i) == "музыка":
+            k = "музыка"  # трек, добавленный на музыкальную дорожку из другой папки
         g, fi, fo = gain_of(c)
         if effect_params(c, "audio/effect/clip_volume"):
             notes.append(f"clip_volume не учтён: дорожка {i}, {r['src']} {r['tl_in']:.1f} с")
