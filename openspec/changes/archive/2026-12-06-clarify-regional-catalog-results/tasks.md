@@ -7,4 +7,4 @@
 ## 2. Validation
 
 - [x] 2.1 Pass targeted tests, localization and the production-equivalent bundle checks.
-- [ ] 2.2 Verify the Belarus hub and global catalog on the published mobile and desktop web revision.
+- [x] 2.2 Verify the Belarus hub and global catalog on the published mobile and desktop web revision.
