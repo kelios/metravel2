@@ -68,9 +68,6 @@
     "scripts/gomel-kids-lost-playbill-quest-data.js": [
       "duplicate_normalized|gomel-kids-lost-playbill|3-girl-and-dog|пес"
     ],
-    "scripts/gomel-soviet-quest-data.js": [
-      "case_form_gap|gomel-soviet|4-dom-mayanca|[\"красный и белый\",\"красно-белый\",\"белый и красный\",\"кирпичный и белый\",\"красный белый\",\"белый красный\",\"красный и белый цвет\",\"красный кирпич и белый\"]"
-    ],
     "scripts/gomel-teens-city-blueprint-quest-data.js": [
       "duplicate_normalized|gomel-teens-city-blueprint|7-orlov-bank|орел"
     ],

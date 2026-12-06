@@ -160,19 +160,6 @@
       "gomel-palace|palace|dict-color|бельведэр",
       "gomel-palace|palace|dict-color|бельвердер"
     ],
-    "scripts/gomel-soviet-quest-data.js": [
-      "gomel-soviet|4-dom-mayanca|dict-color|белый и красный",
-      "gomel-soviet|4-dom-mayanca|dict-color|белый красный",
-      "gomel-soviet|4-dom-mayanca|dict-color|кирпичный и белый",
-      "gomel-soviet|4-dom-mayanca|dict-color|красно-белый",
-      "gomel-soviet|4-dom-mayanca|dict-color|красный белый",
-      "gomel-soviet|4-dom-mayanca|dict-color|красный и белый",
-      "gomel-soviet|4-dom-mayanca|dict-color|красный и белый цвет",
-      "gomel-soviet|4-dom-mayanca|dict-color|красный кирпич и белый",
-      "gomel-soviet|4-dom-mayanca|dict-material-surface|кирпичный и белый",
-      "gomel-soviet|4-dom-mayanca|dict-material-surface|красный кирпич и белый",
-      "gomel-soviet|4-dom-mayanca|task-asks-color|формулировка"
-    ],
     "scripts/grodno-gorodnitsa-quest-data.js": [
       "grodno-gorodnitsa|8-muzey-gorodnicy|dict-material-surface|глиняная черепица",
       "grodno-gorodnitsa|8-muzey-gorodnicy|dict-material-surface|из черепицы",
