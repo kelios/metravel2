@@ -56,8 +56,8 @@ interface MarkerClusterGroupProps {
     coords: { lat: number; lng: number },
     marker?: any,
   ) => void
-  /** Register marker ref by coord string */
-  onMarkerInstance?: (coord: string, marker: any | null) => void
+  /** Register a marker by coordinate or by an explicit URL target key. */
+  onMarkerInstance?: (key: string, marker: any | null) => void
   /** Notify parent that a cluster was tapped (tap-guard for background dismiss) */
   onClusterTap?: () => void
   /** Hint for coordinate parsing (lng/lat swap) */
@@ -102,7 +102,12 @@ interface OpenPopupEntry {
   container: HTMLElement
 }
 
-type MarkerEntry = { coord: string; pointId?: TravelMapPointId; marker: any; contentKey: string }
+type MarkerEntry = {
+  lookupKeys: [coordinate: string, ...aliases: string[]]
+  pointId?: TravelMapPointId
+  marker: any
+  contentKey: string
+}
 
 function applyRoutePointSelection(entry: MarkerEntry, selected: boolean) {
   const { marker, pointId } = entry
@@ -316,6 +321,9 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
         // noop
       }
       clusterGroupRef.current = null
+      for (const { lookupKeys } of currentMarkerMap.values()) {
+        for (const key of lookupKeys) onMarkerInstanceRef.current?.(key, null)
+      }
       currentMarkerMap.clear()
       setOpenPopups((prev) => (prev.size ? new Map() : prev))
     }
@@ -398,13 +406,16 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
     // 1. Remove markers that are gone (or stale).
     const removedMarkers: any[] = []
     const removedKeys: string[] = []
-    const removedCoords: string[] = []
+    const removedLookupKeys: string[] = []
+    let linkedPopupToRestore: string | undefined
     for (const [key, entry] of existing) {
       const next = nextByKey.get(key)
       if (next && next.contentKey === entry.contentKey) continue
       removedKeys.push(key)
-      removedCoords.push(entry.coord)
+      removedLookupKeys.push(...entry.lookupKeys)
       removedMarkers.push(entry.marker)
+      const [, popupKey] = entry.lookupKeys
+      if (popupKey && entry.marker.isPopupOpen?.()) linkedPopupToRestore = popupKey
       try {
         entry.marker.off()
         entry.marker.unbindPopup?.()
@@ -445,7 +456,7 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
         title: point.address || '',
       })
       const entry: MarkerEntry = {
-        coord: String(point.coord ?? ''),
+        lookupKeys: point.urlPopupKey ? [point.coord, point.urlPopupKey] : [point.coord],
         pointId: point.id,
         marker,
         contentKey,
@@ -563,9 +574,6 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
         }
       })
 
-      // Register marker instance — ключуем по уникальному key (а не coordStr),
-      // иначе дубли координат перетирают друг друга и onMarkerInstance(coord,null)
-      // на cleanup зовётся не для всех маркеров.
       existing.set(key, entry)
 
       newMarkers.push(marker)
@@ -604,19 +612,20 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
 
     if (!removedMarkers.length && !newMarkers.length) return
 
-    // Re-publish the index to the parent. `onMarkerInstance` is keyed by COORD while
-    // markers are keyed by identity, so clearing a removed marker's coord can orphan a
-    // surviving marker that shares the same address. Drop only coords nobody owns any
-    // more, then re-announce every live marker: the parent index feeds
-    // MapUiApi.openPopupForCoord (tap a place in the list → open its popup).
-    const liveCoords = new Set<string>()
-    for (const { coord } of existing.values()) liveCoords.add(coord)
-    for (const coord of removedCoords) {
-      if (!liveCoords.has(coord)) onMarkerInstanceRef.current?.(coord, null)
+    // Keep coordinate lookups for list taps and the exact key for a deep link.
+    // Another marker may still own a coordinate after a colocated marker is removed.
+    const liveLookups = new Map<string, any>()
+    for (const { lookupKeys, marker } of existing.values()) {
+      for (const key of lookupKeys) liveLookups.set(key, marker)
     }
-    for (const { coord, marker } of existing.values()) {
-      onMarkerInstanceRef.current?.(coord, marker)
+    for (const key of removedLookupKeys) {
+      if (!liveLookups.has(key)) onMarkerInstanceRef.current?.(key, null)
     }
+    for (const [key, marker] of liveLookups) {
+      onMarkerInstanceRef.current?.(key, marker)
+    }
+    // The fetched marker can replace an already-open URL fallback at the same exact target.
+    if (linkedPopupToRestore) liveLookups.get(linkedPopupToRestore)?.openPopup?.()
   }, [
     L,
     map,
@@ -640,7 +649,7 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
     const group = clusterGroupRef.current
     if (!highlightedPoint || !groupVersion || typeof group?.zoomToShowLayer !== 'function') return
 
-    const entry = Array.from(markerMapRef.current.values()).find(({ coord, pointId }) =>
+    const entry = Array.from(markerMapRef.current.values()).find(({ lookupKeys: [coord], pointId }) =>
       highlightedPoint.pointId != null
         ? isSelectedTravelMapPoint(pointId, highlightedPoint.pointId)
         : coord.trim() === highlightedPoint.coord.trim(),
@@ -679,7 +688,8 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
 
     const group = clusterGroupRef.current
     if (!group) return
-    for (const { marker } of markerMapRef.current.values()) {
+    for (const { lookupKeys, marker } of markerMapRef.current.values()) {
+      for (const key of lookupKeys) onMarkerInstanceRef.current?.(key, null)
       try {
         marker.off()
         marker.unbindPopup?.()
@@ -698,17 +708,6 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
     // diff effect sees an empty index and repopulates it.
     setGroupVersion((v) => v + 1)
   }, [markerIcon, markerBuildKey])
-
-  // Unmount only: tell the parent its marker index is stale. Doing this in the diff
-  // effect's cleanup would wipe the index on every data change.
-  useEffect(() => {
-    const index = markerMapRef.current
-    return () => {
-      for (const { coord } of index.values()) {
-        onMarkerInstanceRef.current?.(coord, null)
-      }
-    }
-  }, [])
 
   return (
     <>

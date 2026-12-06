@@ -109,6 +109,20 @@ describe('useRouteController.buildRouteTo', () => {
     jest.useRealTimers()
   })
 
+  it('uses the exact popup key once for a linked place', async () => {
+    const { result } = await renderHook(() => useRouteController({
+      mapUiApi: { focusOnCoord: mockFocusOnCoord, openPopupForCoord: mockOpenPopupForCoord },
+    }));
+
+    await act(() => {
+      result.current.focusPlace({ coord: '53.9793698, 26.9763966' } as any, 'point:356');
+      jest.advanceTimersByTime(520);
+    });
+
+    expect(mockFocusOnCoord).toHaveBeenCalledWith('53.979370,26.976397', { zoom: 16 });
+    expect(mockOpenPopupForCoord.mock.calls).toEqual([['53.979370,26.976397', 'point:356']]);
+  });
+
   it('collapses the mobile bottom sheet before opening a popup for the target point', async () => {
     const { result } = await renderHook(() =>
       useRouteController({

@@ -236,6 +236,30 @@ describe('createMapPopupComponent related travel id (#1960)', () => {
     );
   });
 
+  it.each(['/linked.jpg', undefined])('displays the exact URL article with its own image (%s)', async (imageUrl) => {
+    const props = await renderPopup({
+      id: 14029,
+      coord: '53.93129,27.6459',
+      address: 'Национальная библиотека Беларуси',
+      placeId: 'library',
+      sourceCount: 2,
+      urlTravel: '/travels/iz-mozyrya-v-mikashevichi',
+      travelImageThumbUrl: '/other-thumbnail.jpg',
+      primarySource: primarySource(389),
+      urlPopupKey: 'point:14029',
+      urlLinkedTravel: { url: '/travels/linked', id: 301, imageUrl },
+    });
+
+    expect(props).toEqual(expect.objectContaining({
+      articleHref: '/travels/linked',
+      imageUrl,
+      relatedTravelUrl: '/travels/linked',
+      relatedTravelId: 301,
+      relatedTravelImageUrl: imageUrl,
+      sourceCount: 1,
+    }));
+  });
+
   it('keeps quest points without related travel actions', async () => {
     const props = await renderPopup({
       id: 'quest-1',

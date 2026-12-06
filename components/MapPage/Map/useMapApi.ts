@@ -277,16 +277,16 @@ export function useMapApi({
           // noop
         }
       },
-      openPopupForCoord: (coord: string) => {
+      openPopupForCoord: (coord: string, popupKey?: string) => {
         try {
           const rawKey = String(coord ?? '').trim();
           if (!rawKey) return;
 
           // Продьюсер (Map.web.tsx) пишет markerByCoord напрямую на объект ref,
           // а не в .current — читаем оттуда же.
-          const markerIndex = leafletControlRef.markerByCoord;
-
           const tryFindMarker = () => {
+            const markerIndex = leafletControlRef.markerByCoord;
+            if (popupKey) return markerIndex?.get?.(popupKey) ?? null;
             const parsed = CoordinateConverter.fromLooseString(rawKey);
             const key = parsed ? CoordinateConverter.toString(parsed) : rawKey;
             return markerIndex?.get?.(key) ?? markerIndex?.get?.(rawKey) ?? null;
@@ -321,6 +321,11 @@ export function useMapApi({
 
           const mapInstance = marker?._map;
           let didOpen = false;
+          const openCurrentMarker = () => {
+            // Zoom and a new URL can both replace the registered deep-link marker.
+            const currentMarker = popupKey ? tryFindMarker() : marker;
+            currentMarker?.openPopup?.();
+          };
 
           try {
             if (mapInstance && typeof mapInstance.once === 'function') {
@@ -328,7 +333,7 @@ export function useMapApi({
                 if (didOpen) return;
                 didOpen = true;
                 try {
-                  marker.openPopup?.();
+                  openCurrentMarker();
                 } catch {
                   // noop
                 }
@@ -343,7 +348,7 @@ export function useMapApi({
             if (didOpen) return;
             didOpen = true;
             try {
-              marker.openPopup?.();
+              openCurrentMarker();
             } catch {
               // noop
             }

@@ -188,7 +188,7 @@ interface UseRouteControllerResult {
   /**
    * Focus the map on a travel item (center + open popup) without switching mode
    */
-  focusPlace: (item: TravelCoords) => void;
+  focusPlace: (item: TravelCoords, popupKey?: string) => void;
 }
 
 type FocusTarget = {
@@ -458,7 +458,7 @@ export function useRouteController(
   // nearby results (enabledRoute=false) and the target marker would vanish, so
   // the popup could never open. Here we only center + open the popup.
   const focusPlace = useCallback(
-    (item: TravelCoords) => {
+    (item: TravelCoords, popupKey?: string) => {
       const target = resolveFocusTarget(item);
       if (!target) return;
       const { coordStr, popupCoordCandidates } = target;
@@ -486,6 +486,14 @@ export function useRouteController(
         if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
         popupTimerRef.current = setTimeout(() => {
           popupTimerRef.current = null;
+          if (popupKey) {
+            try {
+              mapUiApi?.openPopupForCoord?.(coordStr, popupKey);
+            } catch {
+              // noop
+            }
+            return;
+          }
           for (const candidate of popupCoordCandidates) {
             try {
               mapUiApi?.openPopupForCoord?.(candidate);

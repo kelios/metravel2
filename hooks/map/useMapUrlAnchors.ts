@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import type { Point as MapPoint } from '@/components/MapPage/Map/types';
 import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent';
 import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig';
+import { getMapLinkPopupKey } from '@/utils/mapPopupIdentity';
 import { normalizeRelatedTravelId } from '@/utils/relatedTravel';
 import { readMapUrlState, type MapUrlState } from './useMapUrlStateSync';
 
@@ -79,8 +80,13 @@ export function useMapUrlAnchors(): MapUrlAnchors {
     const address = getFirstParamText(params.placeAddress);
     const urlCategoryName = getFirstParamText(params.placeCategory);
     const category = urlCategoryName || getFirstParamText(params.categories);
-    const id = getFirstParamText(params.placeId) || `url-${urlCoordinates.latitude},${urlCoordinates.longitude}`;
+    const explicitId = getFirstParamText(params.placeId);
+    const id = explicitId || `url-${urlCoordinates.latitude},${urlCoordinates.longitude}`;
     const coord = `${urlCoordinates.latitude},${urlCoordinates.longitude}`;
+    const urlPopupKey = getMapLinkPopupKey(explicitId);
+    const urlTravel = getFirstParamText(params.placeTravelUrl) || undefined;
+    const travelId = normalizeRelatedTravelId(getFirstParamText(params.placeTravelId));
+    const travelImageThumbUrl = getFirstParamText(params.placeImageUrl) || undefined;
 
     if (!title && !address && !category) return null;
 
@@ -90,10 +96,12 @@ export function useMapUrlAnchors(): MapUrlAnchors {
       address: address || title || category || coord,
       categoryName: category || undefined,
       ...(urlCategoryName ? { urlCategoryName } : {}),
-      urlTravel: getFirstParamText(params.placeTravelUrl) || undefined,
+      ...(urlPopupKey ? { urlPopupKey } : {}),
+      ...(urlPopupKey && urlTravel ? { urlLinkedTravel: { url: urlTravel, id: travelId, imageUrl: travelImageThumbUrl } } : {}),
+      urlTravel,
       // Id статьи `placeTravelUrl` (#1960): у deep-link точки нет `primarySource`.
-      travelId: normalizeRelatedTravelId(getFirstParamText(params.placeTravelId)) ?? undefined,
-      travelImageThumbUrl: getFirstParamText(params.placeImageUrl) || undefined,
+      travelId: travelId ?? undefined,
+      travelImageThumbUrl,
     };
   }, [
     params.categories,

@@ -4,6 +4,7 @@ import {
   buildSearchAnalyticsFilters,
   summarizeFilterValues,
 } from '@/components/listTravel/ListTravelBase.helpers'
+import { i18n } from '@/i18n'
 
 describe('ListTravelBase helpers', () => {
   it('does not expose raw numeric filter ids while options are unresolved', () => {
@@ -97,6 +98,45 @@ describe('ListTravelBase helpers', () => {
     expect(message?.description).toContain('qwertyuiop')
     expect(message?.description).toContain('Попробуйте убрать фильтры')
     expect(message).toMatchObject({ popularFallback: false })
+  })
+
+  it.each([
+    ['ru', 'Польша', '«Страны: Польша»'],
+    ['be', 'Польшча', '«Краіны: Польшча»'],
+    ['uk', 'Польща', '«Країни: Польща»'],
+    ['pl', 'Polska', '„Kraje: Polska”'],
+    ['en', 'Poland', '“Countries: Poland”'],
+  ] as const)('names the selected country option in the %s empty state', async (locale, country, label) => {
+    await i18n.changeLanguage(locale)
+    try {
+      const message = buildEmptyStateMessage({
+        showEmptyState: true,
+        filter: { countries: [160] },
+        options: { countries: [{ country_id: 3, title_ru: 'Беларусь' }, { id: '160', name: country }] },
+        debSearch: '',
+        isMeTravel: false,
+        onCreateTravel: jest.fn(),
+      })
+      expect(message?.variant).toBe('search')
+      expect(message?.description).toContain(label)
+      expect(message?.description).not.toContain('Беларусь')
+      expect(message?.description).not.toContain('160')
+    } finally {
+      await i18n.changeLanguage('ru')
+    }
+  })
+
+  it('also names an API country when search text is present', () => {
+    const message = buildEmptyStateMessage({
+      showEmptyState: true,
+      filter: { countries: [160] },
+      options: { countries: [{ country_id: 160, title_ru: 'Польша' }] },
+      debSearch: 'Варшава',
+      isMeTravel: false,
+      onCreateTravel: jest.fn(),
+    })
+    expect(message?.description).toContain('«Страны: Польша»')
+    expect(message?.description).toContain('Варшава')
   })
 
   // #2908: re-sorting the same query is neither a new search nor a filter.

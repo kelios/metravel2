@@ -46,6 +46,10 @@ export interface LegacyMapPoint {
   categoryName?: string | { name?: string } | Array<string | { name?: string }>;
   /** Explicit display label supplied by the catalog link, separate from a map filter. */
   urlCategoryName?: string;
+  /** Exact marker lookup key supplied by a link with an explicit place identity. */
+  urlPopupKey?: string;
+  /** Article that the visitor selected before opening the map link. */
+  urlLinkedTravel?: { url: string; id: number | null; imageUrl?: string };
   category?: string | number | Array<string | { name?: string }>;
   categoryId?: string | number;
   category_id?: string | number;

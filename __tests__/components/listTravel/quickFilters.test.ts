@@ -1,5 +1,5 @@
 import { normalizeFilterDictionaries } from '@/api/filterDictionaries'
-import { buildListTravelInitialFilter, getListTravelActiveFiltersCount } from '@/components/listTravel/listTravelBaseModel'
+import { buildListTravelInitialFilter } from '@/components/listTravel/listTravelBaseModel'
 import { buildActiveConditionChips, normalizeFilterOptions } from '@/components/listTravel/ListTravelBase.helpers'
 import { getModernFiltersActiveCount } from '@/components/listTravel/filters/filterSelectionDefaults'
 import { applyCatalogStateToSearchParams } from '@/components/listTravel/utils/catalogUrlQuery'
@@ -124,7 +124,6 @@ describe('условия чипов в адресе и в сводке ката�
 
   it('выбранные чипы считаются активными условиями и снимаются из сводки', () => {
     const filter: FilterState = { duration: ['half_day'], without_car: true }
-    expect(getListTravelActiveFiltersCount(filter, '')).toBe(2)
     // Панель фильтров показывает «Сбросить», даже если выбраны только чипы.
     expect(getModernFiltersActiveCount(filter)).toBe(2)
 

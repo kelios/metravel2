@@ -4,7 +4,7 @@ import { queryKeys } from '@/api/queryKeys'
 import type { FilterOptions, FilterState } from './utils/listTravelTypes'
 import { getSortingLabel } from './utils/sortings'
 import { getQuickFilterLabel, isQuickFilterDuration, normalizeQuickFilters } from './utils/quickFilters'
-import { getListTravelActiveFiltersCount } from './listTravelBaseModel'
+import { getModernFiltersActiveCount } from './filters/filterSelectionDefaults'
 import { translate as i18nT } from '@/i18n'
 
 
@@ -427,6 +427,11 @@ export const buildEmptyStateMessage = ({
 
   const activeFilters: string[] = []
 
+  const countryNames = summarizeFilterValues('', filter.countries, options?.countries, { includeTitle: false })
+  if (countryNames) {
+    activeFilters.push(i18nT('travel:components.listTravel.ListTravelBaseHelpers.countriesEmptyFilter', { value1: countryNames }))
+  }
+
   // Определяем активные фильтры - оптимизированная версия с проверками типов
   if (Array.isArray(filter.categories) && filter.categories.length > 0) {
     const categoryNames = (options?.categories || [])
@@ -539,6 +544,6 @@ export const buildSearchAnalyticsFilters = (
   const { sort: _sort, lat: _lat, lng: _lng, ...params } = queryParams
   return {
     filtersKey: JSON.stringify(params),
-    hasFilters: getListTravelActiveFiltersCount({ ...filter, sort: undefined }, '') > 0,
+    hasFilters: getModernFiltersActiveCount({ ...filter, sort: undefined }) > 0,
   }
 }

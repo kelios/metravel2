@@ -17,6 +17,53 @@ jest.mock('@/utils/mapWebLayers', () => ({
 }));
 
 describe('useMapApi', () => {
+  it('opens only the exact linked marker when a different marker shares its coordinates', async () => {
+    jest.useFakeTimers();
+    const coordinate = '53.97937,26.976397';
+    const neighbor = { openPopup: jest.fn() };
+    const linked = { openPopup: jest.fn() };
+    const markerByCoord = new Map([[coordinate, neighbor]]);
+    const onMapUiApiReady = jest.fn();
+    try {
+      await renderHook(() => useMapApi({
+        map: { closePopup: jest.fn() },
+        L: {},
+        onMapUiApiReady,
+        travelData: [],
+        userLocation: null,
+        routePoints: [],
+        leafletBaseLayerRef: { current: null },
+        leafletOverlayLayersRef: { current: new Map() },
+        leafletControlRef: { current: null, markerByCoord },
+      }));
+      const api = onMapUiApiReady.mock.calls.find(([value]) => value)?.[0];
+      await act(() => {
+        api.openPopupForCoord(coordinate, 'point:356');
+        jest.advanceTimersByTime(510);
+      });
+      expect(neighbor.openPopup).not.toHaveBeenCalled();
+
+      await act(() => {
+        api.openPopupForCoord(coordinate, 'point:356');
+        markerByCoord.set('point:356', linked);
+        jest.advanceTimersByTime(510);
+      });
+      expect(linked.openPopup).toHaveBeenCalledTimes(1);
+      expect(neighbor.openPopup).not.toHaveBeenCalled();
+
+      const replacement = { openPopup: jest.fn() };
+      await act(() => {
+        api.openPopupForCoord(coordinate, 'point:356');
+        markerByCoord.set('point:356', replacement);
+        jest.advanceTimersByTime(450);
+      });
+      expect(replacement.openPopup).toHaveBeenCalledTimes(1);
+      expect(linked.openPopup).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('queues a late overlay without warning and applies it when the layer registers', async () => {
     jest.useFakeTimers();
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);

@@ -105,6 +105,8 @@ export const getMapPointContentKey = (point: {
   urlTravel?: unknown;
   placeId?: unknown;
   sourceCount?: unknown;
+  urlPopupKey?: unknown;
+  urlLinkedTravel?: unknown;
 }): string => {
   // categoryName is polymorphic across payloads (string | object | array), so stringify
   // defensively instead of typing it — the key only needs to change when it changes.
@@ -130,5 +132,7 @@ export const getMapPointContentKey = (point: {
     part(point?.urlTravel),
     part(point?.placeId),
     part(point?.sourceCount),
+    part(point?.urlPopupKey),
+    part(point?.urlLinkedTravel),
   ].join('|');
 };

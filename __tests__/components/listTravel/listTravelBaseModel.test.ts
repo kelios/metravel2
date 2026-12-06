@@ -1,11 +1,11 @@
 import {
   applyListDensity,
   getCatalogCardMediaLoading,
-  getListTravelActiveFiltersCount,
   hasListTravelLeftCleanCatalog,
   resolveListTravelRawWidth,
   shouldSidebarIncludeSort,
 } from '@/components/listTravel/listTravelBaseModel'
+import { getModernFiltersActiveCount } from '@/components/listTravel/filters/filterSelectionDefaults'
 import {
   getRightColumnVirtualizationConfig,
   WEB_ROW_HEIGHT_DESKTOP,
@@ -14,16 +14,23 @@ import {
 import type { FilterState } from '@/components/listTravel/utils/listTravelTypes'
 import { INITIAL_FILTER } from '@/components/listTravel/utils/listTravelConstants'
 
-describe('getListTravelActiveFiltersCount', () => {
+describe('shared active filter count', () => {
   it('counts the all-authors unpublished filter only while enabled', () => {
-    expect(getListTravelActiveFiltersCount({ allAuthorsUnpublishedOnly: true }, '')).toBe(1)
-    expect(getListTravelActiveFiltersCount({ allAuthorsUnpublishedOnly: false }, '')).toBe(0)
-    expect(getListTravelActiveFiltersCount({}, '')).toBe(0)
+    expect(getModernFiltersActiveCount({ allAuthorsUnpublishedOnly: true })).toBe(1)
+    expect(getModernFiltersActiveCount({ allAuthorsUnpublishedOnly: false })).toBe(0)
+    expect(getModernFiltersActiveCount({})).toBe(0)
   })
 
-  it('counts each selected value, scalar conditions and the search once', () => {
-    expect(getListTravelActiveFiltersCount({ countries: [160, 3], categories: [1], year: '2025', sort: 'new' }, ' Kraków ')).toBe(6)
-    expect(getListTravelActiveFiltersCount({ countries: [], year: '', sort: undefined, draftsOnly: false }, '  ')).toBe(0)
+  it('counts distinct values and scalar conditions including zero', () => {
+    expect(getModernFiltersActiveCount({ countries: [160, 3, 160], categories: [1], year: '2025', sort: 'new', moderation: 0 })).toBe(6)
+    expect(getModernFiltersActiveCount({ countries: [], year: '  ', sort: undefined, draftsOnly: false })).toBe(0)
+  })
+
+  it('counts differences from roulette defaults as resettable selections', () => {
+    const defaults = { countries: [3, 160] }
+    expect(getModernFiltersActiveCount({ countries: ['160', '3', '3'] }, defaults)).toBe(0)
+    expect(getModernFiltersActiveCount({ countries: [160], year: '2025' }, defaults)).toBe(2)
+    expect(getModernFiltersActiveCount({ countries: [] }, defaults)).toBe(2)
   })
 })
 
@@ -219,11 +226,11 @@ describe('hasListTravelLeftCleanCatalog', () => {
   // #3702: счётчик и «ушли с чистого каталога» — одно правило; одна страна
   // включает «Сбросить все фильтры и поиск».
   it('counts the country filter like any other condition', () => {
-    expect(getListTravelActiveFiltersCount({ countries: [160] }, '')).toBe(1)
+    expect(getModernFiltersActiveCount({ countries: [160] })).toBe(1)
     expect(hasListTravelLeftCleanCatalog({ countries: [160] }, '')).toBe(true)
   })
 
   it.each(Object.entries(FILTER_VALUE_BY_KEY))('counts %s as an active condition on its own', (key, value) => {
-    expect(getListTravelActiveFiltersCount({ [key]: value } as FilterState, '')).toBeGreaterThan(0)
+    expect(getModernFiltersActiveCount({ [key]: value })).toBeGreaterThan(0)
   })
 })

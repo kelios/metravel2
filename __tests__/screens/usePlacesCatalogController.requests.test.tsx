@@ -150,9 +150,55 @@ describe('usePlacesCatalogController — бюджет запросов ката�
   // номер точки; мусор в ключе обсуждения ничего не открывает.
   it('reads the open discussion from the address once for the whole catalog', async () => {
     mockParams = { category: '', discussion: '101' }
+    mockedFetch.mockResolvedValue({
+      ...CATALOG_PAGE,
+      places: [{ ...CATALOG_PAGE.places[0], id: '101' }, ...CATALOG_PAGE.places.slice(1)],
+    })
     const { result } = await renderController()
     await settle()
     expect(result.current.requestedDiscussionId).toBe(101)
+    expect(mockSetParams).not.toHaveBeenCalled()
+  })
+
+  it('clears only a missing discussion after the requested catalog has settled', async () => {
+    mockParams = { category: '', country: 'by', q: 'озеро', discussion: '101' }
+    const list = deferred<PlacesCatalogPage>()
+    mockedFetch.mockReturnValue(list.promise)
+    const { result } = await renderController()
+    await settle()
+    expect(mockSetParams).not.toHaveBeenCalled()
+
+    list.resolve({ ...CATALOG_PAGE, countryFacets: [{ ...CATALOG_FACETS.countryFacets[0], code: 'by' }] })
+    await settle()
+    expect(mockSetParams.mock.calls).toEqual([[{ discussion: undefined }]])
+    expect(result.current.appliedQuery).toBe('озеро')
+    expect(result.current.selectedCountry).toBe('by')
+  })
+
+  it('retains the discussion parameter if the current list fails', async () => {
+    mockParams = { category: '', discussion: '101' }
+    mockedFetch.mockRejectedValue(timeoutError())
+    await renderController()
+    await settle()
+    expect(mockSetParams).not.toHaveBeenCalled()
+  })
+
+  it('retains a discussion for a point loaded on a later page of the current list', async () => {
+    const laterPage = makePlaces(101, 20)
+    laterPage[0] = { ...laterPage[0], id: '101' }
+    mockedFetch.mockImplementation(async ({ page }) => page === 2
+      ? { ...CATALOG_PAGE, places: laterPage }
+      : CATALOG_PAGE)
+    const { result, rerender } = await renderController()
+    await settle()
+    await act(() => result.current.loadMorePlaces())
+    await settle()
+
+    mockParams = { ...mockParams, discussion: '101' }
+    await rerender()
+    expect(result.current.requestedDiscussionId).toBe(101)
+    expect(mockSetParams).not.toHaveBeenCalled()
+    expect(mockedFetch.mock.calls.filter(([params]) => params.page === 2)).toHaveLength(1)
   })
 
   it('ignores a malformed discussion key in the address', async () => {
@@ -533,6 +579,24 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     expect(result.current.resultsStatus).toBe('list')
     expect(mockedFetch).toHaveBeenCalledTimes(2)
     expect(result.current.catalogTotal).toBe(120)
+  })
+
+  it('requests page two once when scrolling and clicking reach the same pending page', async () => {
+    const nextPage = deferred<PlacesCatalogPage>()
+    mockedFetch.mockImplementation(({ page }) => page === 2 ? nextPage.promise : Promise.resolve(CATALOG_PAGE))
+    const { result } = await renderController()
+    await settle()
+
+    await act(() => {
+      result.current.handleScroll(NEAR_BOTTOM_SCROLL)
+      result.current.loadMorePlaces()
+    })
+    await tick(1)
+    expect(mockedFetch.mock.calls.filter(([params]) => params.page === 2)).toHaveLength(1)
+
+    nextPage.resolve({ ...CATALOG_PAGE, places: makePlaces(21, 20) })
+    await settle()
+    expect(result.current.visiblePlaces).toHaveLength(40)
   })
 
   it('сбой дозагрузки: список остаётся, скролл не повторяет, кнопка — только эту страницу', async () => {

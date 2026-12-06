@@ -1,8 +1,8 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState, type SetStateAction } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 import { Platform } from 'react-native'
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
-import { readPlaceDiscussionParam } from '@/components/places/placeDiscussionUrl'
+import { PLACE_DISCUSSION_PARAM, readPlaceDiscussionParam } from '@/components/places/placeDiscussionUrl'
 
 import type { PlacesCatalogSort } from '@/api/places'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -19,6 +19,7 @@ import {
 import { isPlacesCountryCode, placesCountryValue, type CatalogPlace } from '@/utils/placesCatalog'
 import { normalizeRelatedTravelRoute } from '@/utils/relatedTravel'
 import { getSiteBaseUrl } from '@/utils/seo'
+import { replaceWebUrlQuery } from '@/utils/webUrlQuery'
 
 import {
   type CategoryCollection,
@@ -107,7 +108,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   const showCollections = Platform.OS === 'web' && !isCompact
   // The first web frame matches SSG. Wait for the committed URL state and its
   // debounced search before enabling any list/scope/aggregate request.
-  const queryReady = urlParamsApplied && appliedQuery === normalizedQuery
+  const queryReady = appliedUrlParamsKey === urlParamsKey && appliedQuery === normalizedQuery
   const interestingCategoryCollections = useMemo(getInterestingCategoryCollections, [])
   const requestCatalogScope = useCallback(() => setScopeRequested(true), [])
   const setCountryMenuVisible = useCallback((next: boolean) => {
@@ -138,6 +139,23 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     () => placesQuery.data?.pages.flatMap((page) => page.places) ?? [],
     [placesQuery.data],
   )
+  const clearedDiscussionKey = useRef<string | null>(null)
+  const discussionListSettled = queryReady &&
+    placesQuery.isSuccess && !placesQuery.isFetching && !placesQuery.isPlaceholderData
+  useEffect(() => {
+    if (requestedDiscussionId === null) {
+      clearedDiscussionKey.current = null
+      return
+    }
+    if (Platform.OS !== 'web' || !isFocused || !discussionListSettled) return
+    if (visiblePlaces.some((place) => readPlaceDiscussionParam(place.id) === requestedDiscussionId)) return
+
+    const key = `${urlParamsKey}:${requestedDiscussionId}`
+    if (clearedDiscussionKey.current === key) return
+    clearedDiscussionKey.current = key
+    replaceWebUrlQuery({ [PLACE_DISCUSSION_PARAM]: null })
+    router.setParams({ [PLACE_DISCUSSION_PARAM]: undefined })
+  }, [discussionListSettled, isFocused, requestedDiscussionId, router, urlParamsKey, visiblePlaces])
   const totalCount = placesQuery.data?.pages[0]?.count ?? 0
   const trackAction = usePlacesCatalogAnalytics({
     source: params.places_source,
@@ -210,13 +228,13 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
 
   const canLoadMore = queryReady && !placesQuery.isPlaceholderData && placesQuery.hasNextPage
   const loadMorePlaces = useCallback(() => {
-    if (canLoadMore && !placesQuery.isFetchingNextPage) void placesQuery.fetchNextPage()
+    if (canLoadMore && !placesQuery.isFetching) void placesQuery.fetchNextPage({ cancelRefetch: false })
   }, [canLoadMore, placesQuery])
   // После сбоя дозагрузки страницу повторяет только кнопка в подвале списка:
   // автодогрузка по скроллу сама слала бы тяжёлый запрос на каждое движение.
   const loadMoreFailed = placesQuery.isFetchNextPageError
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (!canLoadMore || placesQuery.isFetchingNextPage || loadMoreFailed) return
+    if (!canLoadMore || placesQuery.isFetching || loadMoreFailed) return
     const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent
     const layoutHeight = Number(layoutMeasurement?.height ?? 0)
     const offsetY = Number(contentOffset?.y ?? 0)
@@ -224,7 +242,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     if (layoutHeight && contentHeight && contentHeight - (layoutHeight + offsetY) <= LOAD_MORE_SCROLL_THRESHOLD) {
       loadMorePlaces()
     }
-  }, [canLoadMore, loadMoreFailed, loadMorePlaces, placesQuery.isFetchingNextPage])
+  }, [canLoadMore, loadMoreFailed, loadMorePlaces, placesQuery.isFetching])
   const handleToggleCategory = useCallback((category: string) => {
     if (legacyCategoryResolutionPending) return
     const next = selectedCategoryValues.includes(category)

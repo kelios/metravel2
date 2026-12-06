@@ -28,6 +28,7 @@ import PlaceDiscussionButton from '@/components/places/PlaceDiscussionButton'
 import EmptyState, { type EmptyStateProps } from '@/components/ui/EmptyState'
 import { DESIGN_COLORS, DESIGN_TOKENS } from '@/constants/designSystem'
 import { useSavedPointToggle } from '@/hooks/map/useSavedPointToggle'
+import { readPlaceDiscussionParam } from '@/components/places/placeDiscussionUrl'
 import { useAuthStore } from '@/stores/authStore'
 import { PointStatus } from '@/types/userPoints'
 import { buildLoginHref } from '@/utils/authNavigation'
@@ -180,8 +181,8 @@ export const PlaceCard = React.memo(function PlaceCard({
   // только когда у места уже есть оценки (иначе на каждой карточке висели бы
   // пустые звёзды, которые всё равно нельзя нажать).
   const showRating = isAuthenticated || (place.rating?.value ?? 0) > 0
-  const pointId = Number(place.id)
-  const hasDiscussion = Number.isSafeInteger(pointId) && pointId > 0
+  const pointId = readPlaceDiscussionParam(place.id)
+  const hasDiscussion = pointId !== null
 
   const normalizedCoord = React.useMemo(() => {
     const parts = String(place.coord ?? '')

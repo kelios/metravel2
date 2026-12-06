@@ -161,20 +161,25 @@ export const createMapPopupComponent = ({
 
     // Материалы места (#1572). Карточка смонтирована = место открыто, поэтому
     // запрос коллекции уходит именно здесь, а не на рендере маркеров.
-    const sourcePagerState = usePlaceSourcePagerState(point, !isQuest);
+    const linkedTravel = point.urlLinkedTravel;
+    const sourcePagerState = usePlaceSourcePagerState(point, !isQuest && !linkedTravel);
     const {
       sourceCount: placeSourceCount,
       activeSourceIndex,
       goPrev: goPrevSource,
       goNext: goNextSource,
     } = sourcePagerState;
-    const hasSourcePager = !isQuest && placeSourceCount > 1;
+    const hasSourcePager = !isQuest && !linkedTravel && placeSourceCount > 1;
 
     // Перелистывание меняет ТОЛЬКО поля материала: фото, заголовок статьи и
     // ссылку. Координаты, название/адрес места, навигация, copy и save/status
     // принадлежат физическому месту и остаются прежними.
     const sourceFields = resolvePlaceSourceCardFields(point, sourcePagerState, hasSourcePager);
-    const sourceArticleUrl = sourceFields.articleUrl;
+    const sourceArticleUrl = linkedTravel?.url ?? sourceFields.articleUrl;
+    const relatedTravelUrl = linkedTravel?.url ?? point.urlTravel;
+    const relatedTravelId = linkedTravel ? linkedTravel.id : resolveMapPointRelatedTravelId(point);
+    const relatedTravelImageUrl = linkedTravel ? linkedTravel.imageUrl : point.imageUrl || point.travelImageThumbUrl;
+    const imageUrl = linkedTravel ? linkedTravel.imageUrl : sourceFields.imageUrl;
 
     const handleOpenArticle = useCallback(() => {
       const url = sourceArticleUrl;
@@ -596,20 +601,20 @@ export const createMapPopupComponent = ({
           title={isQuest ? questMeta!.title : popupTitle.title}
           renderText={isQuest ? renderQuestEditorialText : undefined}
           subtitle={isQuest ? questSubtitle : popupTitle.subtitle}
-          imageUrl={isQuest ? questMeta!.cover : sourceFields.imageUrl || undefined}
+          imageUrl={isQuest ? questMeta!.cover : imageUrl || undefined}
           articleHref={isQuest ? null : articleHref}
           sourceCount={hasSourcePager ? placeSourceCount : 1}
           activeSourceIndex={activeSourceIndex}
           activeSourceTitle={hasSourcePager ? sourceFields.articleTitle : undefined}
           onPrevSource={hasSourcePager ? goPrevSource : undefined}
           onNextSource={hasSourcePager ? goNextSource : undefined}
-          relatedTravelUrl={isQuest ? null : point.urlTravel}
+          relatedTravelUrl={isQuest ? null : relatedTravelUrl}
           // Id той же статьи, что `urlTravel` (primary, не активный материал):
           // без него стек запрашивал бы статью по slug на каждое открытие (#1960).
-          relatedTravelId={isQuest ? null : resolveMapPointRelatedTravelId(point)}
+          relatedTravelId={isQuest ? null : relatedTravelId}
           // ♥/статус сохраняют ИМЕННО связанную статью места (`urlTravel`), поэтому
           // и превью для избранного берётся у неё, а не у активного материала.
-          relatedTravelImageUrl={isQuest ? null : point.imageUrl || point.travelImageThumbUrl}
+          relatedTravelImageUrl={isQuest ? null : relatedTravelImageUrl}
           relatedTravelCountry={!isQuest && typeof pointRecord.countryName === 'string'
             ? String(pointRecord.countryName)
             : null}

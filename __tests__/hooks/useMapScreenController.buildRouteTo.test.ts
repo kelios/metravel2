@@ -4,8 +4,11 @@ const mockUpdateCoordinates = jest.fn()
 const mockRefreshLocation = jest.fn()
 const mockBuildRouteTo = jest.fn()
 const mockUseRouteController = jest.fn()
+const mockFocusPlace = jest.fn()
+const mockSelectTravelsTab = jest.fn()
 const mockSearchParams: Record<string, string> = {}
 let mockIsMobile = false
+let mockIsFocused = true
 const mockMapCoordinatesState: Record<string, any> = {
   coordinates: { latitude: 53.9, longitude: 27.5667 },
   coordinatesSource: 'default',
@@ -48,13 +51,13 @@ jest.mock('@/hooks/map/useMapFilters', () => ({
 jest.mock('@/hooks/map/useMapPanelState', () => ({
   useMapResponsive: () => ({ isMobile: mockIsMobile, width: mockIsMobile ? 390 : 1280 }),
   useMapPanelState: () => ({
-    isFocused: true,
+    isFocused: mockIsFocused,
     mapReady: true,
     rightPanelTab: 'list',
     isDesktopCollapsed: false,
     desktopPanelWidth: 384,
     selectFiltersTab: jest.fn(),
-    selectTravelsTab: jest.fn(),
+    selectTravelsTab: mockSelectTravelsTab,
     openRightPanel: jest.fn(),
     closeRightPanel: jest.fn(),
     toggleDesktopCollapse: jest.fn(),
@@ -144,6 +147,9 @@ import { reportMapScreenMarkerOpened } from '@/utils/mapAnalytics'
 describe('useMapScreenController.buildRouteTo', () => {
   beforeEach(() => {
     mockIsMobile = false
+    mockIsFocused = true
+    mockFocusPlace.mockClear()
+    mockSelectTravelsTab.mockClear()
     mockUpdateCoordinates.mockClear()
     mockRefreshLocation.mockClear()
     Object.keys(mockSearchParams).forEach((key) => delete mockSearchParams[key])
@@ -192,7 +198,7 @@ describe('useMapScreenController.buildRouteTo', () => {
       onRemoveRoutePoint: jest.fn(),
       swapStartEnd: jest.fn(),
       addRoutePointFromTravel: jest.fn(),
-      focusPlace: jest.fn(),
+      focusPlace: mockFocusPlace,
     })
     jest.useFakeTimers()
   })
@@ -212,6 +218,30 @@ describe('useMapScreenController.buildRouteTo', () => {
 
     // Critical regression guard: we must not update global search coordinates
     expect(mockUpdateCoordinates).not.toHaveBeenCalled()
+  })
+
+  it('focuses a new linked article only when the retained map tab is active', async () => {
+    Object.assign(mockSearchParams, {
+      lat: '53.97937', lng: '26.976397', focusPlace: '1', placeId: '356',
+      placeAddress: 'Туристическая Поляна', placeTravelUrl: '/travels/first',
+    })
+    const { result, rerender } = await renderHook(useMapScreenController)
+    await act(() => result.current.mapPanelProps.onMapUiApiReady({} as never))
+    expect(mockFocusPlace).toHaveBeenCalledTimes(1)
+    expect(mockFocusPlace).toHaveBeenLastCalledWith(expect.objectContaining({ urlTravel: '/travels/first' }), 'point:356')
+
+    mockIsFocused = false
+    mockSearchParams.placeTravelUrl = '/travels/second'
+    await rerender()
+    expect(mockSelectTravelsTab).toHaveBeenCalledTimes(1)
+
+    mockIsFocused = true
+    await rerender()
+    expect(mockSelectTravelsTab).toHaveBeenCalledTimes(2)
+    expect(mockFocusPlace).toHaveBeenLastCalledWith(expect.objectContaining({ urlTravel: '/travels/second' }), 'point:356')
+
+    await rerender()
+    expect(mockFocusPlace).toHaveBeenCalledTimes(2)
   })
 
   it('subscribes only the /map screen to marker-open telemetry (#2908)', async () => {

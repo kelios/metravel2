@@ -552,6 +552,7 @@ describe('MarkerClusterGroup', () => {
       marker.off = jest.fn()
       marker.unbindPopup = jest.fn()
       marker.on = jest.fn(() => marker)
+      marker.openPopup = jest.fn()
       return marker
     }
     const group = {
@@ -571,7 +572,7 @@ describe('MarkerClusterGroup', () => {
     }
     // Two places share one address, plus a third elsewhere.
     const shared = '53.9,27.56'
-    const a = { id: 1, coord: shared, address: 'Дом 1' } as any
+    const a = { id: 1, coord: shared, address: 'Дом 1', urlPopupKey: 'point:1' } as any
     const b = { id: 2, coord: shared, address: 'Дом 2' } as any
     const c = { id: 3, coord: '54.0,27.90', address: 'Логойск' } as any
 
@@ -597,6 +598,8 @@ describe('MarkerClusterGroup', () => {
       <MarkerClusterGroup {...(props([a, b, c]) as any)} />,
     )
     expect(index.get(shared)).toBeTruthy()
+    expect(index.get('point:1')).toBeTruthy()
+    expect(index.get('point:1')).not.toBe(index.get(shared))
     expect(index.get('54.0,27.90')).toBeTruthy()
 
     // b leaves. Its coord is still owned by a, so the shared entry must survive.
@@ -606,6 +609,7 @@ describe('MarkerClusterGroup', () => {
       </QueryClientProvider>,
     )
     expect(index.get(shared)).toBeTruthy()
+    expect(index.get('point:1')).toBe(index.get(shared))
     expect(index.get('54.0,27.90')).toBeTruthy()
 
     // c leaves — nobody owns its coord any more.
@@ -616,6 +620,26 @@ describe('MarkerClusterGroup', () => {
     )
     expect(index.get(shared)).toBeTruthy()
     expect(index.has('54.0,27.90')).toBe(false)
+
+    const urlFallback = index.get('point:1')
+    urlFallback.isPopupOpen = () => true
+    await rerender(
+      <QueryClientProvider client={queryClient}>
+        <MarkerClusterGroup {...(props([{ ...a, placeId: 'published-place' }, b]) as any)} />
+      </QueryClientProvider>,
+    )
+    const published = index.get('point:1')
+    expect(published).not.toBe(urlFallback)
+    expect(published.openPopup).toHaveBeenCalledTimes(1)
+    expect(index.get(shared).openPopup).not.toHaveBeenCalled()
+
+    await rerender(
+      <QueryClientProvider client={queryClient}>
+        <MarkerClusterGroup {...(props([b]) as any)} />
+      </QueryClientProvider>,
+    )
+    expect(index.get(shared)).toBeTruthy()
+    expect(index.has('point:1')).toBe(false)
   })
 
   // #1347 — a surviving key must not freeze stale content: the marker is never

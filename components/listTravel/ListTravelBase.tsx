@@ -36,11 +36,11 @@ import { useListViewStore } from '@/stores/listViewStore'
 import { useCatalogSort } from './hooks/useCatalogSort'
 import { useTravelCardDistanceOrigin } from './useTravelCardDistanceOrigin'
 import type { ListStatusMode } from './ListCatalogToolbar'
+import { getModernFiltersActiveCount } from './filters/filterSelectionDefaults'
 import {
   applyListDensity,
   buildCardsGridDynamicStyle,
   buildListTravelSearchPendingState,
-  getListTravelActiveFiltersCount,
   hasListTravelLeftCleanCatalog,
   getCatalogCardMediaLoading,
   getSearchCardImageHeight,
@@ -57,6 +57,7 @@ import type { ListTravelBaseProps } from './ListTravelBase.types'
 import AiSearchPanel from '@/components/aiPicks/AiSearchPanel';
 import { isAiPicksEnabled } from '@/utils/aiPicksConfig';
 import { translate as i18nT } from '@/i18n';
+import { useLocaleRevision } from '@/i18n/useLocaleRevision';
 import { useDismissSearchCatalogPage } from './searchCatalogPageContext';
 import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
 import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
@@ -73,6 +74,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const route = useRoute();
     const pathname = usePathname();
     const router = useRouter();
+    const locale = useLocaleRevision();
 
     const { user_id, normalizedSearchParam, initialFilter } = useListTravelInitialFilter();
     const routeOriginParams = useLocalSearchParams<{
@@ -431,8 +433,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       isEmpty,
     });
 
-    // Оптимизируем расчет путем использования стабильных ссылок на filter
-    const activeFiltersCount = useMemo(() => getListTravelActiveFiltersCount(filter, debSearch), [filter, debSearch]);
+    const activeFiltersCount = useMemo(() => getModernFiltersActiveCount(filter), [filter]);
     // #3335: указатель /search?page=N и его canonical — только у нетронутого каталога.
     useDismissSearchCatalogPage(hasListTravelLeftCleanCatalog(filter, search));
 
@@ -449,9 +450,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         showPopularFallback: isSiteSearch,
         onCreateTravel: () => router.push('/travel/new'),
       });
-    // Intentional granular deps (options?.* sub-keys) to avoid recompute on options object-identity change
+    // Options change by group. The message also reads the active locale through translate().
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showEmptyState, filter, options?.categories, options?.transports, options?.categoryTravelAddress, debSearch, isMeTravel, isSiteSearch, router]);
+    }, [showEmptyState, filter, options?.countries, options?.categories, options?.transports, options?.categoryTravelAddress, debSearch, isMeTravel, isSiteSearch, router, locale]);
 
     const filterGroups = useMemo(
       () => buildTravelFilterGroups({

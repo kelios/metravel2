@@ -239,7 +239,7 @@ export function useMapController({
   // selected place (→ MapPlaceBottomCard) in addition to centering the map.
   const isMobileRef = useRef(isMobile);
   isMobileRef.current = isMobile;
-  const focusPlaceStable = useCallback((item: TravelCoords) => {
+  const focusPlaceStable = useCallback((item: TravelCoords, popupKey?: string) => {
     // List/card focus is the same explicit inspection intent as a marker tap.
     // Keep the selected point in view until the user asks for GPS again.
     cancelPendingCenterOnUser();
@@ -253,7 +253,7 @@ export function useMapController({
       }
       setSelectedPlace(item as unknown as MapPoint);
     }
-    return focusPlaceRef.current?.(item);
+    return popupKey ? focusPlaceRef.current?.(item, popupKey) : focusPlaceRef.current?.(item);
   }, [cancelPendingCenterOnUser]);
 
   // F-49 — "Search this area" viewport state. Declared here (after route +

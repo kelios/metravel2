@@ -327,6 +327,35 @@ describe('ListTravel Integration Tests', () => {
     jest.useRealTimers();
   });
 
+  it('shows the same count in the mobile search toolbar and filter panel with text and filters selected', async () => {
+    (global as any).__mockResponsive = {
+      ...(global as any).__mockResponsive,
+      width: 390,
+      isPhone: true,
+      isDesktop: false,
+      isMobile: true,
+      isPortrait: true,
+    };
+    (global as any).__mockPathname = '/search';
+    (global as any).__mockLocalSearchParams = { search: 'Варшава' };
+    mockUseListTravelFilters.mockReturnValue({
+      filter: { countries: [160], sort: 'new' },
+      queryParams: { countries: [160], sort: 'new' },
+      resetFilters: jest.fn(),
+      onSelect: jest.fn(),
+    });
+
+    await renderWithProviders(<ListTravel initialViewportWidth={390} />);
+
+    const toolbarButton = screen.getByTestId('filters-button');
+    expect(toolbarButton.props.accessibilityHint).toBe('Активно фильтров: 2');
+    expect(within(toolbarButton).getByText('2')).toBeTruthy();
+    await fireEvent.press(toolbarButton);
+
+    expect(screen.getByRole('button', { name: 'Очистить все фильтры (2)' })).toBeTruthy();
+    expect(screen.getByText('Показать результаты · 2')).toBeTruthy();
+  });
+
   it('does not show recommendations by default on web when no stored preference', async () => {
     await renderWithProviders(<ListTravel />);
 

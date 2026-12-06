@@ -2,6 +2,7 @@ import { Platform } from 'react-native'
 import { CATALOG_FILTER_PANEL } from '@/components/layout/catalogFilterPanelGeometry'
 import { getCatalogViewportGeometry } from '@/components/listTravel/travelCatalogGeometry'
 import type { ViewStyle } from 'react-native'
+import { getModernFiltersActiveCount } from './filters/filterSelectionDefaults'
 import { BREAKPOINTS } from './utils/listTravelConstants'
 import type { FilterState } from './utils/listTravelTypes'
 import { isQuickFilterDuration } from './utils/quickFilters'
@@ -312,26 +313,6 @@ export function buildListTravelSearchPendingState({
   return { showInitialLoading, showNextPageLoading, isSearchPending, showEmptyState }
 }
 
-const isEmptyFilterValue = (value: unknown) =>
-  value === undefined || value === null || value === '' || value === false ||
-  (Array.isArray(value) && value.length === 0)
-
-/**
- * #3702: единственный источник «есть активные условия» каталога — для кнопки
- * «Сбросить все фильтры и поиск», бейджа панели, аналитики и ухода с чистого
- * каталога (#3335). Каждое значение массива — одно условие, любой другой
- * непустой ключ (год, сортировка, статус, флаг) — одно, поиск — одно. Ключи не
- * перечисляются: страна и любой новый фильтр попадают под правило сами.
- */
-export function getListTravelActiveFiltersCount(filter: FilterState | Record<string, unknown>, debSearch: string) {
-  let count = debSearch.trim().length > 0 ? 1 : 0
-  for (const value of Object.values(filter)) {
-    if (isEmptyFilterValue(value)) continue
-    count += Array.isArray(value) ? value.length : 1
-  }
-  return count
-}
-
 export function hasListTravelLeftCleanCatalog(filter: FilterState, search: string): boolean {
-  return getListTravelActiveFiltersCount(filter, search) > 0
+  return search.trim().length > 0 || getModernFiltersActiveCount(filter) > 0
 }

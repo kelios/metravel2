@@ -27,7 +27,7 @@ export type MapUiApi = {
     coords: ReadonlyArray<{ lat: number; lng: number }>,
     options: { maxZoom: number; padding?: MapFitPadding },
   ) => void;
-  openPopupForCoord?: (coord: string) => void;
+  openPopupForCoord?: (coord: string, popupKey?: string) => void;
   exportGpx: () => void;
   exportKml: () => void;
   setBaseLayer: (id: string) => void;

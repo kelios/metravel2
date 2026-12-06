@@ -274,7 +274,7 @@ export default function PlacesScreen() {
       shown={visiblePlaces.length}
       total={totalCount}
       failed={loadMoreFailed}
-      loading={placesQuery.isFetchingNextPage}
+      loading={placesQuery.isFetching}
       hasMore={hasMorePlaces}
       onPress={loadMorePlaces}
     />

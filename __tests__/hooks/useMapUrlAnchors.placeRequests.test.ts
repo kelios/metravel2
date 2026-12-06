@@ -28,6 +28,7 @@ it('keeps the ordinary deep-link contract', async () => {
   expect(result.current.placeRequestId).toBeNull()
   expect(result.current.urlCoordinates).toEqual({ latitude: 53.4, longitude: 29.6 })
   expect(result.current.urlSelectedPlace?.address).toBe('Ordinary place')
+  expect(result.current.urlSelectedPlace?.urlPopupKey).toBeUndefined()
   expect(result.current.shouldFocusUrlPlace).toBe(true)
   expect(result.current.initialRadius).toBe('5')
 })
@@ -42,6 +43,20 @@ it('distinguishes a category filter from a localized label attached to a place',
 
   mockParams = { ...point, categories: '33', placeCategory: 'Zapora' }
   await rerender()
-  expect(result.current.urlSelectedPlace).toMatchObject({ categoryName: 'Zapora', urlCategoryName: 'Zapora' })
+  expect(result.current.urlSelectedPlace).toMatchObject({
+    categoryName: 'Zapora', urlCategoryName: 'Zapora', urlPopupKey: 'point:15661',
+  })
   expect(result.current.initialCategories).toEqual(['33'])
+})
+
+it('keeps the selected URL article separate from the exact point identity', async () => {
+  mockParams = {
+    lat: '53.97937', lng: '26.976397', placeId: '356', placeAddress: 'Туристическая Поляна',
+    placeTravelUrl: '/travels/selected', placeTravelId: '21', placeImageUrl: '/selected.jpg',
+  }
+  const { result } = await renderHook(useMapUrlAnchors)
+  expect(result.current.urlSelectedPlace).toMatchObject({
+    id: '356', urlPopupKey: 'point:356',
+    urlLinkedTravel: { url: '/travels/selected', id: 21, imageUrl: '/selected.jpg' },
+  })
 })

@@ -1,4 +1,6 @@
-import type { FilterState } from '@/components/listTravel/filters/types';
+import type { FilterState } from '../utils/listTravelTypes';
+
+type FilterSelection = FilterState | Readonly<Record<string, unknown>>;
 
 export function getFilterGroupResetState(selected: unknown, defaults: unknown) {
   const selectedIds = new Set(Array.isArray(selected) ? selected.map(String) : []);
@@ -12,22 +14,28 @@ export function getFilterGroupResetState(selected: unknown, defaults: unknown) {
   };
 }
 
+const normalizeScalarFilter = (value: unknown) => {
+  if (value == null || value === false) return undefined;
+  if (typeof value === 'string' || typeof value === 'number') return String(value).trim() || undefined;
+  return value;
+};
+
 export function getModernFiltersActiveCount(
-  selectedFilters: FilterState,
-  defaultSelectedFilters?: Partial<FilterState>,
+  selectedFilters: FilterSelection,
+  defaultSelectedFilters?: FilterSelection,
 ) {
-  const keys = new Set([...Object.keys(selectedFilters), ...Object.keys(defaultSelectedFilters ?? {})]);
-  let count = selectedFilters.allAuthorsUnpublishedOnly === true ? 1 : 0;
-  // #3576: «Без машины» — флаг быстрого чипа; `duration` — массив и считается ниже.
-  if (selectedFilters.without_car === true && defaultSelectedFilters?.without_car !== true) count += 1;
-  // Match the year sent by buildTravelQueryParams, including a nonempty value
-  // that the user may need to clear after entering an invalid year.
-  if (String(selectedFilters.year ?? '').trim() !== String(defaultSelectedFilters?.year ?? '').trim()) {
-    count += 1;
-  }
+  const selected: Record<string, unknown> = { ...selectedFilters };
+  const defaults: Record<string, unknown> = { ...defaultSelectedFilters };
+  const keys = new Set([...Object.keys(selected), ...Object.keys(defaults)]);
+  let count = 0;
   for (const key of keys) {
-    if (!Array.isArray(selectedFilters[key]) && !Array.isArray(defaultSelectedFilters?.[key])) continue;
-    count += getFilterGroupResetState(selectedFilters[key], defaultSelectedFilters?.[key]).count;
+    const value = selected[key];
+    const defaultValue = defaults[key];
+    if (Array.isArray(value) || Array.isArray(defaultValue)) {
+      count += getFilterGroupResetState(value, defaultValue).count;
+    } else if (normalizeScalarFilter(value) !== normalizeScalarFilter(defaultValue)) {
+      count += 1;
+    }
   }
   return count;
 }

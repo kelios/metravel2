@@ -176,18 +176,27 @@ export function useMapScreenController() {
   // открыта. Поэтому один раз после готовности карты и первой загрузки маркеров
   // открываем вкладку «Места» и фокусируем точку (зум 16 + попап на web,
   // нижняя карточка места на mobile — оба пути внутри focusPlaceStable).
-  const urlPlaceFocusedRef = useRef(false);
+  const urlPlaceFocusedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (urlPlaceFocusedRef.current) return;
-    if (!shouldFocusUrlPlace || !urlSelectedPlace) return;
-    if (!mapReady || !mapUiApi) return;
+    if (!shouldFocusUrlPlace || !urlSelectedPlace) {
+      urlPlaceFocusedRef.current = null;
+      return;
+    }
+    const targetKey = JSON.stringify([urlSelectedPlace.urlPopupKey, urlSelectedPlace.coord, urlSelectedPlace.urlTravel]);
+    if (urlPlaceFocusedRef.current === targetKey) return;
+    if (!isFocused || !mapReady || !mapUiApi) return;
     if (loading) return;
 
-    urlPlaceFocusedRef.current = true;
+    urlPlaceFocusedRef.current = targetKey;
     selectTravelsTab();
-    focusPlaceStable(urlSelectedPlace as never);
+    if (urlSelectedPlace.urlPopupKey) {
+      focusPlaceStable(urlSelectedPlace as never, urlSelectedPlace.urlPopupKey);
+    } else {
+      focusPlaceStable(urlSelectedPlace as never);
+    }
   }, [
     focusPlaceStable,
+    isFocused,
     loading,
     mapReady,
     mapUiApi,

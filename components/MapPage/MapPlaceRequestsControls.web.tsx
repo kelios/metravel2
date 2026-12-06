@@ -13,6 +13,7 @@ import type { MapPlaceRequestsState } from '@/hooks/map/useMapPlaceRequests'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { buildPlaceRequestsHref } from '@/utils/placeRequestCreateIntent'
+import { recoverWebFocus } from '@/utils/webFocusRecovery'
 import { useRouter, type Href } from 'expo-router'
 
 export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
@@ -37,9 +38,7 @@ export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
     if (typeof document === 'undefined') return
     // The modal restores its trigger if it still exists. A retired pin can
     // have disappeared while the panel was open.
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) legendRef.current?.focus()
-    })
+    requestAnimationFrame(() => { recoverWebFocus(legendRef.current) })
   }
 
   const content = (
