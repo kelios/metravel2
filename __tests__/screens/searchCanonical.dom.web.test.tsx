@@ -32,7 +32,11 @@ beforeAll(() => {
   jest.doMock('@/hooks/useResponsive', () => ({ useResponsiveWidth: () => 0 }))
   jest.doMock('@/components/ui/ErrorBoundary', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => children }))
   jest.doMock('@/utils/aiAssistantConfig', () => ({ isAiAssistantEnabled: () => false }))
-  jest.doMock('@/components/listTravel/SearchPageSkeleton', () => ({ __esModule: true, default: () => null }))
+  jest.doMock('@/components/listTravel/SearchPageSkeleton', () => ({
+    __esModule: true,
+    default: ({ firstFrameHeading }: { firstFrameHeading?: string }) =>
+      createElement('p', { 'data-first-frame-heading': true }, firstFrameHeading),
+  }))
   jest.doMock('@/components/listTravel/SearchListTravelRoute', () => ({ __esModule: true, default: () => null }))
   ;({ createElement } = require('react'))
   ;({ renderToStaticMarkup } = require('react-dom/server.node'))
@@ -56,4 +60,13 @@ it('keeps /search as canonical while no page pointer is on screen (static /searc
 it('follows the visible catalogue page and gives page 1 the bare /search', () => {
   expect(canonicalWith({ page: 7, footer: null, dismiss: jest.fn() })).toBe('https://metravel.by/search?page=7')
   expect(canonicalWith({ page: 1, footer: null, dismiss: jest.fn() })).toBe('https://metravel.by/search')
+})
+
+it('passes the only semantic H1 text to the first-frame catalog skeleton (#3674)', () => {
+  const host = document.createElement('div')
+  host.innerHTML = renderToStaticMarkup(createElement(SearchScreen))
+  const headings = host.querySelectorAll('h1')
+  expect(headings).toHaveLength(1)
+  expect(headings[0].textContent).toBeTruthy()
+  expect(host.querySelector('[data-first-frame-heading]')?.textContent).toBe(headings[0].textContent)
 })

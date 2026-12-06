@@ -67,6 +67,19 @@ it('Suspense fallback takes the parent route width while its own width is still 
   expect(host.querySelector('[data-testid="search-skeleton"]')).not.toBeNull()
   expect(host.querySelector('[data-search-skeleton-unknown="true"]')).toBeNull()
   expect(host.querySelector('style')).toBeNull()
+  expect(host.querySelector('[data-testid="search-skeleton-heading"]')).toBeNull()
+})
+
+it('shows the first-frame route title after the skeleton cards without adding an accessible heading (#3674)', () => {
+  mockWidth = 0
+  const heading = 'Szukaj tras i pomysłów na podróż'
+  const host = render(createElement(SearchPageSkeleton, { firstFrameHeading: heading }))
+  const rows = host.querySelector('[data-testid="search-page-skeleton-rows"]')!
+  const caption = host.querySelector('[data-testid="search-skeleton-heading"]')
+  expect(rows.nextElementSibling).toBe(caption)
+  expect(caption?.textContent).toBe(heading)
+  expect(caption?.getAttribute('aria-hidden')).toBe('true')
+  expect(host.querySelector('h1, [role="heading"]')).toBeNull()
 })
 
 it('renders the /search?page=N pointer after the card skeletons, below the first screen (#3335)', () => {

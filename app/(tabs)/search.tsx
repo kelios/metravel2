@@ -163,7 +163,7 @@ function SearchScreen() {
               />
             </Suspense>
           ) : (
-            <SearchPageSkeleton />
+            <SearchPageSkeleton firstFrameHeading={pageHeading} />
           )}
         </ErrorBoundary>
       </View>

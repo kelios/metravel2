@@ -1,5 +1,5 @@
 import { memo, useContext, useMemo } from 'react'
-import { Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import { CATALOG_FILTER_PANEL } from '@/components/layout/catalogFilterPanelGeometry'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
@@ -165,9 +165,10 @@ SearchCardsSkeleton.displayName = 'SearchCardsSkeleton'
 type SearchPageSkeletonProps = {
   /** Already-live width of the parent route; the Suspense fallback otherwise starts at width 0 (#2759). */
   initialViewportWidth?: number
+  firstFrameHeading?: string
 }
 
-export const SearchPageSkeleton = memo(({ initialViewportWidth }: SearchPageSkeletonProps = {}) => {
+export const SearchPageSkeleton = memo(({ initialViewportWidth, firstFrameHeading }: SearchPageSkeletonProps = {}) => {
   const colors = useThemedColors()
   // Берём ширину из useResponsive (hydration-safe: SSR и первый клиентский
   // рендер дают width=0, после гидрации — реальную). Прямое чтение window.innerWidth
@@ -198,6 +199,11 @@ export const SearchPageSkeleton = memo(({ initialViewportWidth }: SearchPageSkel
           flex: 1,
           minWidth: 0,
         },
+        caption: {
+          ...DESIGN_TOKENS.typography.scale.h1,
+          color: colors.text,
+          marginTop: DESIGN_TOKENS.spacing.sm,
+        },
       }),
     [colors, isDesktop, viewport.sidebarGap],
   )
@@ -213,6 +219,9 @@ export const SearchPageSkeleton = memo(({ initialViewportWidth }: SearchPageSkel
           {/* #2459: панель подбора живёт в заголовке списка — её idle-геометрия есть уже в первом кадре. */}
           {isAiPicksEnabled() ? <AiSearchPanelPlaceholder /> : null}
           <SearchCardsSkeleton columns={columns} count={cardCount} isMobile={isMobile} cardSpacing={viewport.gapSize} />
+          {firstFrameHeading ? (
+            <Text aria-hidden testID="search-skeleton-heading" style={styles.caption}>{firstFrameHeading}</Text>
+          ) : null}
           {/* #3335: указатель страницы каталога — там же, где подвал списка. */}
           {catalogPage?.footer}
           </View>
