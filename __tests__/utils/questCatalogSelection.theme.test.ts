@@ -2,7 +2,7 @@ import {
   THEME_FILTER_PREFIX,
   ALL_QUESTS_ID,
   resolveQuestThemeQuery,
-  getQuestThemeQueryFromNavigationUrl,
+  getQuestCatalogParamsFromNavigationUrl,
   isNarrowingStoredQuestCatalogSelection,
   parseCountrySelectionId,
   parseThemeSelectionId,
@@ -54,11 +54,12 @@ describe('explicit theme query authority (#2403)', () => {
 
 
 it('parses only catalog native/hosted links, preserving duplicate and empty query presence', () => {
-  expect(getQuestThemeQueryFromNavigationUrl('metravel://quests?theme=detective')).toBe('detective');
-  expect(getQuestThemeQueryFromNavigationUrl('metravel:///quests?theme=')).toBe('');
-  expect(getQuestThemeQueryFromNavigationUrl('metravel://quests/theme/legends')).toBe('legends');
-  expect(getQuestThemeQueryFromNavigationUrl('https://metravel.by/quests?theme=a&theme=b')).toEqual(['a', 'b']);
-  expect(getQuestThemeQueryFromNavigationUrl('https://outside.example/quests?theme=detective')).toBeUndefined();
-  expect(getQuestThemeQueryFromNavigationUrl('metravel://quests/minsk/quest?theme=detective')).toBeUndefined();
-  expect(getQuestThemeQueryFromNavigationUrl('metravel://quests')).toBeUndefined();
+  const theme = (url: string) => getQuestCatalogParamsFromNavigationUrl(url)?.theme;
+  expect(theme('metravel://quests?theme=detective')).toBe('detective');
+  expect(theme('metravel:///quests?theme=')).toBe('');
+  expect(theme('metravel://quests/theme/legends')).toBe('legends');
+  expect(theme('https://metravel.by/quests?theme=a&theme=b')).toEqual(['a', 'b']);
+  expect(theme('https://outside.example/quests?theme=detective')).toBeUndefined();
+  expect(theme('metravel://quests/minsk/quest?theme=detective')).toBeUndefined();
+  expect(theme('metravel://quests')).toBeUndefined();
 });

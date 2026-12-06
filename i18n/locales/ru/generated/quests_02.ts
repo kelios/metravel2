@@ -38,7 +38,6 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsScreen.katalog_oflayn_kvestov_vo_vseh_dostupnyh_gor_e333bc7d": "Каталог офлайн-квестов во всех доступных городах. Разрешите геолокацию, чтобы увидеть приключения рядом с вами.",
   "screens.tabs.QuestsScreen.kvest_1033726e": "Квест",
   "screens.tabs.QuestsScreen.kvesty_dlya_detey_value1_value2_metravel_3ce19948": "Квесты для детей: {{value1}} {{value2}} | MeTravel",
-  "screens.tabs.QuestsScreen.kvesty_metravel_1ee1a636": "Квесты | MeTravel",
   "screens.tabs.QuestsScreen.kvesty_oblast_na_karte_value1_value2_metrave_0008ee0f": "Квесты: область на карте — {{value1}} {{value2}} | MeTravel",
   "screens.tabs.QuestsScreen.kvesty_value1_metravel_f8aef4dd": "Квесты: {{value1}} | MeTravel",
   "screens.tabs.QuestsScreen.ne_udalos_opredelit_mestopolozhenie_proverte_34451827": "Не удалось определить местоположение. Проверьте разрешения браузера и попробуйте ещё раз.",

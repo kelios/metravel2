@@ -4,13 +4,13 @@
  */
 import {
   ALL_QUESTS_ID, KIDS_FILTER_ID, NEARBY_ID, QUEST_CATALOG_RESTORED_CLASS, STORAGE_SELECTED_CITY,
-  getQuestCatalogRestoredSelectionScript, toCountrySelectionId, QUEST_CATALOG_URL_SLICE_SLUGS,
+  getQuestCatalogRestoredSelectionScript, toCountrySelectionId,
+  getQuestCatalogParamsFromNavigationUrl,
 } from '@/utils/questCatalogSelection'
 import {
-  buildQuestCatalogUrlParams, getLastWrittenQuestCatalogUrlKey, getQuestCatalogUrlKey,
-  resolveQuestCatalogUrlSelection, writeQuestCatalogUrl, QUEST_CATALOG_URL_SLICE_SLUG_KEYS,
-  getQuestCatalogParamsFromNavigationUrl,
+  getLastWrittenQuestCatalogUrlKey, getQuestCatalogUrlKey, resolveQuestCatalogUrlSelection, rememberWrittenQuestCatalogUrl,
 } from '@/utils/questCatalogUrl'
+import { buildQuestCatalogUrlParams, writeQuestCatalogUrl } from '@/utils/questCatalogUrlWrite'
 
 const OCTOBER = new Date(2026, 9, 15, 12)
 
@@ -37,10 +37,6 @@ describe('условия каталога в адресе (#3606)', () => {
 
   it('условия адреса задают выбор целиком: один запрос — «Все квесты» и поиск', () => {
     expect(resolveQuestCatalogUrlSelection({ q: 'Краков' })).toEqual({ selectionId: ALL_QUESTS_ID, search: 'Краков' })
-  })
-
-  it('скрипт первого кадра знает те же подборки, что и адрес', () => {
-    expect([...QUEST_CATALOG_URL_SLICE_SLUGS].sort()).toEqual([...QUEST_CATALOG_URL_SLICE_SLUG_KEYS].sort())
   })
 
   it('ссылка приложения несёт все условия; чужие ссылки и пустой /quests — нет', () => {
@@ -86,6 +82,7 @@ describe('условия каталога в адресе (#3606)', () => {
     expect(`${window.location.pathname}${window.location.search}`).toBe('/quests?utm_source=tg&city=krakow&slice=kids')
     expect(window.history.state).toEqual({ key: 'tab' })
     expect(window.history.length).toBe(before)
+    rememberWrittenQuestCatalogUrl({ city: 'krakow', slice: 'kids' })
     expect(getLastWrittenQuestCatalogUrlKey()).toBe(getQuestCatalogUrlKey({ city: 'krakow', slice: 'kids' }))
   })
 

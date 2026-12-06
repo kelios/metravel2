@@ -2,7 +2,7 @@ import { getAllHosts, getOnlyHost } from '@/__tests__/helpers/hostQueries'
 /** #2198: actual wizard composition and transient state across resize. */
 import React, { useEffect, useState } from 'react'
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native'
-import { Keyboard, Platform, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native'
+import { Keyboard, Platform, ScrollView, Share, StyleSheet, Text, Pressable, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { TestInstance } from 'test-renderer'
 
@@ -61,13 +61,14 @@ jest.mock('@/utils/questAnswerTelemetry', () => ({
   recordQuestAnswerAttempt: jest.fn(), flushQuestAnswerAttempts: jest.fn(),
 }))
 
-import { QuestWizard } from '@/components/quests/QuestWizard'
+import { QuestWizard, type QuestWizardProps } from '@/components/quests/QuestWizard'
 import QuestContentLocaleNotice from '@/components/quests/QuestContentLocaleNotice'
 import { getLocaleDisplayName } from '@/i18n/localeLabels'
 import HeaderContextBar from '@/components/layout/HeaderContextBar'
 import { resetScreenHeaderForTests } from '@/components/layout/ScreenHeaderContext'
 import { SPACING } from '@/components/quests/questWizardStyles/shared'
 import { releaseBottomChromeReserve, resetBottomChromeReserve, setBottomChromeReserve } from '@/utils/bottomChromeReserve'
+import * as toast from '@/utils/toast'
 
 const steps = ['p1', 'p2', 'p3'].map((id, index) => ({
   id, title: `Точка ${index + 1}`, location: '', story: `Story ${id}`, task: `Task ${id}`,
@@ -117,13 +118,17 @@ describe('QuestWizard short viewport (#2198)', () => {
     return <Pressable testID="reading-state" onPress={() => setCount((value) => value + 1)}><Text>{count}</Text></Pressable>
   }
 
-  async function setup(width = 390, height = 844, statusSlot?: React.ReactNode, globalHeader = false) {
+  async function setup(
+    width = 390, height = 844, statusSlot?: React.ReactNode, globalHeader = false,
+    questProps?: Partial<QuestWizardProps>,
+  ) {
     mockViewport = { width, height }
     const node = (
       <QuestWizard
         title="Тест-квест" steps={steps} finale={finale} storageKey="short_viewport_2198"
         contentLocaleSlot={<QuestContentLocaleNotice contentLocale="ru" compact />}
         statusSlot={statusSlot} subscribeSlot={<ReadingState />}
+        {...questProps}
       />
     )
     const renderNode = () => globalHeader
@@ -191,6 +196,57 @@ describe('QuestWizard short viewport (#2198)', () => {
     window.localStorage.clear()
   })
   afterEach(async () => { await cleanup(); resetBottomChromeReserve(); jest.restoreAllMocks(); Platform.OS = originalOS })
+
+  it('shares the public URL from the phone menu only while the intro is shown', async () => {
+    const url = 'https://metravel.by/quests/1/krakow-kids-dragon-keeper'
+    const share = jest.fn().mockResolvedValue(undefined)
+    jest.spyOn(window, 'navigator', 'get').mockReturnValue({ share } as unknown as Navigator)
+    const { view } = await setup(390, 844, undefined, true, {
+      guestMode: true, intro: { ...steps[0], id: 'intro', mapsUrl: '' }, publicQuestUrl: url,
+    })
+
+    await fireEvent.press(view.getByTestId('screen-header-more'))
+    await fireEvent.press(view.getByRole('button', { name: 'Поделиться квестом' }))
+    expect(share).toHaveBeenCalledWith({ title: 'Тест-квест', url })
+
+    await fireEvent.press(view.getByRole('button', { name: 'Начать квест' }))
+    await fireEvent.press(view.getByTestId('screen-header-more'))
+    expect(view.queryByTestId('quest-menu-share')).toBeNull()
+  })
+
+  it('copies just the public URL and exposes it for manual copying when clipboard access fails', async () => {
+    const url = 'https://metravel.by/quests/12/brest-kids-fonari'
+    const showToast = jest.spyOn(toast, 'showToast')
+    const writeText = jest.fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('clipboard denied'))
+    jest.spyOn(window, 'navigator', 'get').mockReturnValue({ clipboard: { writeText } } as unknown as Navigator)
+    const { view } = await setup(1280, 900, undefined, false, {
+      guestMode: true, intro: { ...steps[0], id: 'intro', mapsUrl: '' }, publicQuestUrl: url,
+    })
+    const copy = view.getByRole('button', { name: 'Скопировать ссылку' })
+    await fireEvent.press(copy)
+    expect(writeText).toHaveBeenNthCalledWith(1, url)
+    expect(showToast).toHaveBeenCalledWith({ type: 'success', text1: 'Ссылка скопирована' })
+    expect(view.queryByLabelText('Ссылка на квест')).toBeNull()
+
+    await fireEvent.press(copy)
+    const linkField = view.getByLabelText('Ссылка на квест')
+    expect(linkField.props).toEqual(expect.objectContaining({ value: url, readOnly: true }))
+  })
+
+  it('renders the manual link as selectable text when system sharing fails on native', async () => {
+    Platform.OS = 'android'
+    const url = 'https://metravel.by/quests/1/krakow-kids-dragon-keeper'
+    jest.spyOn(Share, 'share').mockRejectedValue(new Error('share failed'))
+    const { view } = await setup(390, 844, undefined, true, {
+      guestMode: true, intro: { ...steps[0], id: 'intro', mapsUrl: '' }, publicQuestUrl: url,
+    })
+
+    await fireEvent.press(view.getByTestId('screen-header-more'))
+    await fireEvent.press(view.getByRole('button', { name: 'Поделиться квестом' }))
+    expect(view.getByText(url).props.selectable).toBe(true)
+  })
 
   it('keeps the mounted web reading tail tied to the live shared notice reserve', async () => {
     const { view } = await setup(960, 640)

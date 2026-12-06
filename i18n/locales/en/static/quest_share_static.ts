@@ -1,5 +1,9 @@
 // Sharing quest result ([INV2-02], board ticket #1472). Manual namespace (EN).
 export const questShareStaticResources = {
+  "introShare.shareQuest": "Share quest",
+  "introShare.copyLink": "Copy link",
+  "introShare.manualCopy": "Copy the link manually",
+  "introShare.questLink": "Quest link",
   "finaleShare.button": "Share your result",
   "finaleShare.sheetTitle": "Share your result",
   "finaleShare.heroNameLabel": "Hero name (optional)",

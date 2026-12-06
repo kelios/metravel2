@@ -9,7 +9,7 @@ import { Platform } from 'react-native';
 import type { ComponentProps } from 'react';
 import type QuestsContentPanel from '@/screens/tabs/QuestsContentPanel';
 import QuestsScreen from '@/screens/tabs/QuestsScreen';
-import { ALL_QUESTS_ID, NEARBY_ID } from '@/screens/tabs/QuestsScreen.helpers';
+import { ALL_QUESTS_ID, KIDS_FILTER_ID, NEARBY_ID } from '@/screens/tabs/QuestsScreen.helpers';
 import { STORAGE_SELECTED_CITY } from '@/utils/questCatalogSelection';
 import type { QuestMeta } from '@/utils/questAdapters';
 
@@ -93,6 +93,16 @@ it('keeps «nearby» with the player position once it is granted', async () => {
     expect(mockContentProps.geoMessage).toBe('Высокая точность местоположения.');
     expect(mockContentProps.geoFailed).toBe(false);
     expect(mockContentProps.geoRequesting).toBe(false);
+});
+
+it('keeps the accuracy hint for «nearby» combined with a slice (#3605)', async () => {
+    mockRequestLocation.mockResolvedValue({ coords: { lat: 53.91, lng: 27.57, accuracyMeters: 5 } });
+    await askNearby();
+    await waitFor(() => expect(mockContentProps.geoMessage).toBe('Высокая точность местоположения.'));
+    await act(async () => { mockContentProps.onShowKids?.(); });
+    await waitFor(() => expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID));
+    expect(mockContentProps.placeId).toBe(NEARBY_ID);
+    expect(mockContentProps.geoMessage).toBe('Высокая точность местоположения.');
 });
 
 it.each([[1500, 'Местоположение неточное'], [null, 'Точность местоположения неизвестна']] as const)(

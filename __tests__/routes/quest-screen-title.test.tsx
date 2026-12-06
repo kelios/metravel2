@@ -323,7 +323,9 @@ describe('Quest screen title sync', () => {
     ])
     const { jsonLd } = await readHelmetStructuredData(screen)
     expect(jsonLd['@graph']).toContainEqual(expect.objectContaining({ '@type': ['TouristTrip', 'CreativeWork'], inLanguage: 'pl' }))
-    expect(mockQuestWizard).toHaveBeenCalledWith(expect.objectContaining({ questId: 'minsk-cmok', cityId: '4' }))
+    expect(mockQuestWizard).toHaveBeenCalledWith(expect.objectContaining({
+      questId: 'minsk-cmok', cityId: '4', publicQuestUrl: `https://metravel.by${plRoute.path}`,
+    }))
     await screen.rerender(<QuestScreen route={plRoute} />)
     expect(mockTrackQuestView).toHaveBeenCalledTimes(1)
     expect(mockTrackQuestView).toHaveBeenCalledWith({ questId: 'minsk-cmok', cityId: '4', source: 'quest_detail' })
@@ -410,7 +412,9 @@ describe('Quest screen title sync', () => {
     await render(<QuestScreen route={plRoute} />)
     await act(async () => { jest.advanceTimersByTime(500); await Promise.resolve() })
     expect(mockUseQuestBundle).toHaveBeenLastCalledWith('minsk-cmok', 'pl')
-    expect(mockQuestWizard).toHaveBeenCalled()
+    expect(mockQuestWizard).toHaveBeenCalledWith(expect.objectContaining({
+      publicQuestUrl: 'https://metravel.by/quests/4/minsk-cmok',
+    }))
     expect(activeHelmetHeads.size).toBe(0)
     expect(document.querySelector('link[rel="canonical"]')).toBeNull()
     expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex, nofollow')
@@ -506,7 +510,9 @@ describe('Quest screen title sync', () => {
   it.each(['4', 'minsk', 'minsk-city'])(
     'canonicalizes the quest to its city id after hydration when opened as /quests/%s',
     async (citySegment) => {
-      mockUseLocalSearchParams.mockReturnValue({ city: citySegment, questId: 'minsk-cmok' })
+      mockUseAuth.mockReturnValue({ isAuthenticated: false })
+      const params = { city: citySegment, questId: 'minsk-cmok', step: '2' }
+      mockUseLocalSearchParams.mockReturnValue(params)
       const current = mockUseQuestBundle()
       mockUseQuestBundle.mockReturnValue({
         ...current,
@@ -524,6 +530,9 @@ describe('Quest screen title sync', () => {
       expect(document.querySelector('meta[property="og:url"]')?.getAttribute('content'))
         .toBe('https://metravel.by/quests/4/minsk-cmok')
       expect(document.querySelectorAll('link[rel="canonical"]')).toHaveLength(1)
+      expect(mockQuestWizard).toHaveBeenCalledWith(expect.objectContaining({
+        guestMode: true, publicQuestUrl: 'https://metravel.by/quests/4/minsk-cmok',
+      }))
       const { jsonLd } = await readHelmetStructuredData(screen)
       expect(jsonLd['@graph']).toContainEqual(expect.objectContaining({
         '@type': ['TouristTrip', 'CreativeWork'],

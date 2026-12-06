@@ -27,8 +27,7 @@ import { QuestPageColumns } from '@/components/quests/QuestPageColumns';
 import { pluralizeCities, pluralizeCompletions, pluralizeCountries, pluralizePlayers, pluralizeQuest, type QuestMeta, type QuestSortOrder, type QuestThemeEntry } from './questsShared';
 import { countQuestCatalogScale, isCatalogCompletionsPublic, isCatalogPlayersPublic } from '@/utils/questPublicStatsPolicy';
 import QuestsSortChips, { EMPTY_SORT_ORDERS } from './QuestsSortChips';
-import QuestsActiveConditions from './QuestsActiveConditions';
-import type { QuestCatalogCondition } from './useQuestCatalogConditions';
+import { countQuestCatalogConditions, type QuestCatalogConditionsModel } from './questCatalogResults';
 
 import { translate as i18nT } from '@/i18n'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
@@ -38,7 +37,10 @@ import { lazyWithRetry } from '@/utils/chunkReload'
 // Отказ чанка после выката лечится общей перезагрузкой (`chunkReloadGuard`), а не
 // корневым ErrorBoundary: в чанке лежит и экран ошибки поиска с «Повторить» (#3379).
 const QuestsCatalogEmptyStates = lazyWithRetry(() => import('./QuestsCatalogEmptyStates'));
-const EMPTY_CONDITIONS: QuestCatalogCondition[] = [];
+// Ряд условий и сообщение о местоположении появляются только после действия
+// посетителя (ссылки с условиями, запроса геолокации) — тоже ленивыми чанками.
+const QuestsActiveConditions = lazyWithRetry(() => import('./QuestsActiveConditions'));
+const QuestsGeoMessage = lazyWithRetry(() => import('./QuestsGeoMessage'));
 
 const useWebLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -55,7 +57,7 @@ type QuestsContentPanelProps = {
     placeId?: string | null;
     sliceId?: string | null;
     /** #3605: активные условия выдачи; два и больше — ряд над результатами. */
-    conditions?: QuestCatalogCondition[];
+    conditions?: QuestCatalogConditionsModel;
     selectedCityName: string | null;
     nearbyId: string;
     kidsFilterId?: string;
@@ -130,7 +132,7 @@ function QuestsContentPanel({
     selectedCityId,
     placeId = selectedCityId,
     sliceId = null,
-    conditions = EMPTY_CONDITIONS,
+    conditions,
     selectedCityName,
     nearbyId,
     kidsFilterId = '__kids__',
@@ -430,7 +432,6 @@ function QuestsContentPanel({
     );
 
     const clearSearch = useCallback(() => onSearchChange(''), [onSearchChange]);
-    const clearConditions = useCallback(() => { onSearchChange(''); onResetFilters(); }, [onSearchChange, onResetFilters]);
     const searchInputRef = useRef<TextInputInstance | null>(null);
     const focusSearch = useCallback(() => searchInputRef.current?.focus(), []);
 
@@ -501,30 +502,18 @@ function QuestsContentPanel({
         </View>
     );
     const mobileTitleBlock = isMobile ? titleBlock : null;
-    const conditionsRow = <QuestsActiveConditions conditions={conditions} styles={styles} colors={colors} />;
+    const conditionCount = conditions ? countQuestCatalogConditions(conditions) : 0;
+    const conditionsRow = conditions && conditionCount >= 2 ? (
+        <Suspense fallback={null}>
+            <QuestsActiveConditions model={conditions} styles={styles} colors={colors} />
+        </Suspense>
+    ) : null;
 
     const geoMessageBlock = geoMessage ? (
-        <View style={styles.nearbyCtaBlock}>
-            <Text style={styles.geoMessageText} testID="quests-geo-message">
-                {geoMessage}
-            </Text>
-            {geoFailed ? (
-                <View style={styles.geoFallbackActions} testID="quests-geo-fallback">
-                    <Pressable style={styles.resetFiltersChip} onPress={focusSearch} accessibilityRole="button"
-                        hitSlop={8} testID="quests-geo-fallback-search">
-                        <Feather name="search" size={13} color={colors.primary} />
-                        <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.geoFallbackSearch')}</Text>
-                    </Pressable>
-                    {usesFilterDrawer ? (
-                        <Pressable style={styles.resetFiltersChip} onPress={onOpenFilterDrawer} accessibilityRole="button"
-                            hitSlop={8} testID="quests-geo-fallback-city">
-                            <Feather name="map-pin" size={13} color={colors.primary} />
-                            <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.vybrat_gorod_0bc4253e')}</Text>
-                        </Pressable>
-                    ) : null}
-                </View>
-            ) : null}
-        </View>
+        <Suspense fallback={null}>
+            <QuestsGeoMessage message={geoMessage} failed={geoFailed} usesFilterDrawer={usesFilterDrawer} styles={styles}
+                colors={colors} onFocusSearch={focusSearch} onOpenFilterDrawer={onOpenFilterDrawer} />
+        </Suspense>
     ) : null;
 
     // Сетка web и native FlatList используют одни пустые/загрузочные состояния.
@@ -542,11 +531,10 @@ function QuestsContentPanel({
                 nearbyWithLocation={placeId === nearbyId && !!userLoc}
                 citySelected={!!selectedCityId}
                 completedSlice={selectedCityId === COMPLETED_FILTER_ID}
-                combinedConditions={conditions.length >= 2 && !(placeId === nearbyId && !userLoc)}
+                combinedConditions={conditionCount >= 2 && !(placeId === nearbyId && !userLoc)}
                 isMobile={isMobile}
                 onClearSearch={clearSearch}
                 onResetFilters={onResetFilters}
-                onClearConditions={clearConditions}
             />
         </Suspense>
     ) : null;

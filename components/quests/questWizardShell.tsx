@@ -17,7 +17,7 @@ import { translate as i18nT, translatePlural } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import type { QuestCountModel, QuestPointRole } from '@/utils/questCountModel'
 import { getQuestPointRoleAnnotation } from './questMapPoints'
-import { describeOfflineQuestAction, type OfflineQuestDownloadState } from './questScreenHeaderModel'
+import { describeOfflineQuestAction, type OfflineQuestDownloadState, type QuestIntroShareAction } from './questScreenHeaderModel'
 
 
 type QuestNavigationStep = {
@@ -75,6 +75,7 @@ type QuestCompactSidebarProps = NavigationSharedProps & {
   offlineMapPointsCount: number
   onOfflineQuestDownload: () => void
   offlineQuestState: OfflineQuestDownloadState
+  introShareAction?: QuestIntroShareAction
   ratingSlot?: React.ReactNode
   completionSlot?: React.ReactNode
   showExcursions?: boolean
@@ -105,6 +106,7 @@ type QuestHeaderPanelProps = NavigationSharedProps & {
   offlineMapPointsCount: number
   onOfflineQuestDownload: () => void
   offlineQuestState: OfflineQuestDownloadState
+  introShareAction?: QuestIntroShareAction
   ratingSlot?: React.ReactNode
   completionSlot?: React.ReactNode
   /** Статусы, требующие внимания: на телефоне — единственная строка над навигацией. */
@@ -168,6 +170,26 @@ function QuestActionButton({
       {showLabel && <Text style={textStyle}>{label}</Text>}
       <ActionTooltip anchorRef={anchorRef} label={label} visible={showTooltip} onDismiss={dismissTooltip} />
     </Pressable>
+  )
+}
+
+function QuestIntroShareButton({
+  action, styles, colors,
+}: Pick<QuestHeaderPanelProps, 'styles' | 'colors'> & { action?: QuestIntroShareAction }) {
+  if (!action) return null
+
+  return (
+    <QuestActionButton
+      styles={styles}
+      label={action.label}
+      accessibilityLabel={action.label}
+      iconName={action.icon}
+      iconColor={colors.textMuted}
+      onPress={action.onPress}
+      baseStyle={styles.actionLabelButton}
+      showLabel
+      textStyle={styles.actionLabelText}
+    />
   )
 }
 
@@ -296,6 +318,7 @@ export function QuestCompactSidebar(props: QuestCompactSidebarProps) {
     offlineMapPointsCount,
     onOfflineQuestDownload,
     offlineQuestState,
+    introShareAction,
     ratingSlot,
     completionSlot,
     showExcursions = true,
@@ -371,6 +394,7 @@ export function QuestCompactSidebar(props: QuestCompactSidebarProps) {
             onPress={onOfflineQuestDownload}
             showLabel={!iconOnlyActions}
           />
+          <QuestIntroShareButton action={introShareAction} styles={styles} colors={colors} />
           <QuestActionButton
             styles={styles}
             label={i18nT('quests:components.quests.questWizardShell.sbrosit_dd613b60')}
@@ -591,6 +615,7 @@ export function QuestHeaderPanel(props: QuestHeaderPanelProps) {
     offlineMapPointsCount,
     onOfflineQuestDownload,
     offlineQuestState,
+    introShareAction,
     ratingSlot,
     completionSlot,
     statusSlot,
@@ -682,6 +707,7 @@ export function QuestHeaderPanel(props: QuestHeaderPanelProps) {
               onPress={onOfflineQuestDownload}
               showLabel={showActionLabels}
             />
+            <QuestIntroShareButton action={introShareAction} styles={styles} colors={colors} />
             <QuestActionButton
               styles={styles}
               label={i18nT('quests:components.quests.questWizardShell.sbrosit_dd613b60')}

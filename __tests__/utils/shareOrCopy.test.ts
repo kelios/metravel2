@@ -42,6 +42,18 @@ describe('shareOrCopy (#3379)', () => {
     expect(writeText).not.toHaveBeenCalled()
   })
 
+  it('copies when Web Share declines the requested data', async () => {
+    setOs('web')
+    const share = jest.fn()
+    const canShare = jest.fn().mockReturnValue(false)
+    const writeText = jest.fn().mockResolvedValue(undefined)
+    setNavigator({ share, canShare, clipboard: { writeText } })
+    await expect(shareOrCopy(request)).resolves.toBe('copied')
+    expect(canShare).toHaveBeenCalledWith(request.web)
+    expect(share).not.toHaveBeenCalled()
+    expect(writeText).toHaveBeenCalledWith(request.copyText)
+  })
+
   it('copies the text through the browser clipboard by default, or the given writer', async () => {
     setOs('web')
     const writeText = jest.fn().mockResolvedValue(undefined)

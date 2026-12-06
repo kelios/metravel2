@@ -337,10 +337,12 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
   // падаем на сырой параметр только до загрузки данных — как городская
   // посадочная (`app/(tabs)/quests/[city]/index.tsx`).
   const canonicalCityId = bundle?.city?.id != null ? String(bundle.city.id) : cityId;
+  const defaultQuestPath = `/quests/${canonicalCityId}/${questId}`;
   const canonical = useMemo(
-    () => buildCanonicalUrl(route ? (serving.projection?.canonical_path ?? route.path) : `/quests/${canonicalCityId}/${questId}`),
-    [canonicalCityId, questId, route, serving.projection?.canonical_path],
+    () => buildCanonicalUrl(route ? (serving.projection?.canonical_path ?? route.path) : defaultQuestPath),
+    [defaultQuestPath, route, serving.projection?.canonical_path],
   );
+  const publicQuestUrl = offlinePrefix ? buildCanonicalUrl(defaultQuestPath) : canonical;
   useQuestPrintLanding({
     enabled: isFocused && Boolean(usableBundle) && isQuestPrintRequested(params[QUEST_PRINT_PARAM]),
     bundle: usableBundle,
@@ -551,6 +553,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
               statusSlot={statusSlot}
               questId={questId}
               cityId={cityId}
+              publicQuestUrl={publicQuestUrl}
               questNumericId={bundle.id}
               guestMode
               guestFreeSteps={guestFlow.guestFreeSteps}
@@ -584,6 +587,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
             statusSlot={statusSlot}
             questId={questId}
             cityId={cityId}
+            publicQuestUrl={publicQuestUrl}
             questNumericId={bundle.id}
             guestMode
             guestFreeSteps={guestFlow.guestFreeSteps}
@@ -669,6 +673,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
             statusSlot={statusSlot}
             questId={questId}
             cityId={cityId}
+            publicQuestUrl={publicQuestUrl}
             questNumericId={bundle.id}
           />
         </Suspense>
@@ -699,6 +704,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
           statusSlot={statusSlot}
           questId={questId}
           cityId={cityId}
+          publicQuestUrl={publicQuestUrl}
           questNumericId={bundle.id}
         />
       )}

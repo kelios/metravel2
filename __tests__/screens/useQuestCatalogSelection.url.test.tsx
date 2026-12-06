@@ -7,7 +7,9 @@ import { useQuestCatalogHandoff } from '@/screens/tabs/useQuestCatalogHandoff';
 import { useQuestCatalogViewMode } from '@/screens/tabs/useQuestCatalogViewMode';
 import { useQuestCatalogUrlSync } from '@/screens/tabs/useQuestCatalogUrlSync';
 import { ALL_QUESTS_ID, KIDS_FILTER_ID, STORAGE_PENDING_CATALOG_SELECTION, STORAGE_SELECTED_CITY } from '@/utils/questCatalogSelection';
-import { writeQuestCatalogUrl } from '@/utils/questCatalogUrl';
+import { getLastWrittenQuestCatalogUrlKey, getQuestCatalogUrlKey, rememberWrittenQuestCatalogUrl } from '@/utils/questCatalogUrl';
+import { writeQuestCatalogUrl } from '@/utils/questCatalogUrlWrite';
+import * as chunkReload from '@/utils/chunkReload';
 
 let mockParams: Record<string, string | string[] | undefined> = {};
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams }));
@@ -46,6 +48,7 @@ it('«Назад» на адрес, записанный самим катало
     const onUrlSearch = jest.fn();
     const { result, rerender } = await renderHook(() => useQuestCatalogSelection(true, navigation, null, onUrlSearch));
     await act(async () => { await result.current.select(`__nearby__&${KIDS_FILTER_ID}`); });
+    rememberWrittenQuestCatalogUrl({ slice: 'kids', q: 'замок' });
     writeQuestCatalogUrl({ slice: 'kids', q: 'замок' });
     mockParams = { slice: 'kids', q: 'замок' };
     await rerender({});
@@ -138,6 +141,8 @@ describe('запись адреса', () => {
         expect(currentUrl()).toBe('/quests');
         await pause();
         expect(decodeURIComponent(currentUrl())).toBe('/quests?q=замок&city=krakow&slice=kids');
+        // «Назад» на этот адрес каталог узнаёт по ключу записанных условий.
+        expect(getLastWrittenQuestCatalogUrlKey()).toBe(getQuestCatalogUrlKey({ q: 'замок', city: 'krakow', slice: 'kids' }));
         await rerender({ ...base, selectionId: 'krakow' });
         await pause();
         expect(currentUrl()).toBe('/quests?city=krakow');
@@ -154,6 +159,20 @@ describe('запись адреса', () => {
             await pause();
             expect(currentUrl()).toBe('/quests?city=krakow');
         }
+    });
+
+    it('чанк записи, ответивший после ухода с экрана, адрес не пишет', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((done) => { release = done; });
+        const load = jest.spyOn(chunkReload, 'importWithRetry')
+            .mockImplementation(((factory: () => Promise<unknown>) => gate.then(factory)) as typeof chunkReload.importWithRetry);
+        const { rerender } = await renderSync({ ...base, selectionId: KIDS_FILTER_ID });
+        await pause();
+        expect(load).toHaveBeenCalledTimes(1);
+        await rerender({ ...base, selectionId: KIDS_FILTER_ID, isFocused: false });
+        await act(async () => { release(); await gate; await Promise.resolve(); });
+        expect(currentUrl()).toBe('/quests');
+        expect(getLastWrittenQuestCatalogUrlKey()).not.toBe(getQuestCatalogUrlKey({ slice: 'kids' }));
     });
 
     it('натив адрес не пишет', async () => {

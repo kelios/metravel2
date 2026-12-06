@@ -38,7 +38,6 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsScreen.katalog_oflayn_kvestov_vo_vseh_dostupnyh_gor_e333bc7d": "Catalog of offline quests in all available cities. Allow geolocation to see adventures near you.",
   "screens.tabs.QuestsScreen.kvest_1033726e": "Quest",
   "screens.tabs.QuestsScreen.kvesty_dlya_detey_value1_value2_metravel_3ce19948": "Quests for children: {{value1}} {{value2}} | MeTravel",
-  "screens.tabs.QuestsScreen.kvesty_metravel_1ee1a636": "Quests | MeTravel",
   "screens.tabs.QuestsScreen.kvesty_oblast_na_karte_value1_value2_metrave_0008ee0f": "Quests: area on the map - {{value1}} {{value2}} | MeTravel",
   "screens.tabs.QuestsScreen.kvesty_value1_metravel_f8aef4dd": "Quests: {{value1}} | MeTravel",
   "screens.tabs.QuestsScreen.ne_udalos_opredelit_mestopolozhenie_proverte_34451827": "The location could not be determined. Check your browser permissions and try again.",

@@ -1,5 +1,9 @@
 // Шаринг результата квеста ([INV2-02], тикет борда #1472). Ручной namespace (UK).
 export const questShareStaticResources = {
+  "introShare.shareQuest": "Поділитися квестом",
+  "introShare.copyLink": "Скопіювати посилання",
+  "introShare.manualCopy": "Скопіюйте посилання вручну",
+  "introShare.questLink": "Посилання на квест",
   "finaleShare.button": "Поділитися результатом",
   "finaleShare.sheetTitle": "Поділитися результатом",
   "finaleShare.heroNameLabel": "Ім'я героя (необов'язково)",

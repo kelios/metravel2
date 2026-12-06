@@ -13,6 +13,7 @@ import type QuestsContentPanel from '@/screens/tabs/QuestsContentPanel';
 import type { QuestMeta } from '@/utils/questAdapters';
 import { ALL_QUESTS_ID, KIDS_FILTER_ID, STORAGE_SELECTED_CITY } from '@/screens/tabs/QuestsScreen.helpers';
 import QuestsScreen from '@/screens/tabs/QuestsScreen';
+import { buildQuestCatalogConditions } from '@/screens/tabs/questCatalogConditions';
 
 type ContentProps = ComponentProps<typeof QuestsContentPanel>;
 let mockContentProps: ContentProps;
@@ -21,7 +22,11 @@ jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), useIsFocused
 jest.mock('@expo/vector-icons/Feather', () => 'Feather');
 jest.mock('@/components/MapPage/Map.web', () => () => null);
 jest.mock('@/screens/tabs/questCatalogLocation', () => ({ requestQuestCatalogLocation: async () => null }));
-jest.mock('@/components/seo/LazyInstantSEO', () => () => null);
+let mockSeoTitle = '';
+jest.mock('@/components/seo/LazyInstantSEO', () => (props: { title: string }) => {
+    mockSeoTitle = props.title;
+    return null;
+});
 jest.mock('@/hooks/useQuestReturnVisit', () => ({ useQuestReturnVisit: () => {} }));
 jest.mock('@/hooks/useQuestReviewPrompt', () => ({ useQuestReviewPrompt: () => ({ prompt: null, dismiss: () => {} }) }));
 jest.mock('@/hooks/useQuestsApi', () => ({ useQuestsList: () => ({ quests: mockQuests, loading: false, failed: false }) }));
@@ -47,6 +52,7 @@ const mockQuests: QuestMeta[] = [
     quest('minsk-center', '4', 'Минск', 'BY'),
 ];
 const ids = () => mockContentProps.questsAll.map((q) => q.id);
+const conditions = () => (mockContentProps.conditions ? buildQuestCatalogConditions(mockContentProps.conditions) : []);
 
 const chooseKrakow = async (screen: Awaited<ReturnType<typeof render>>) => {
     await fireEvent.press(screen.getByTestId('quests-country-toggle-PL'));
@@ -68,8 +74,10 @@ it('Краков, затем «Для детей» — пересечение, �
     await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids']));
     expect(mockContentProps.placeId).toBe('7');
     expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID);
-    expect(mockContentProps.conditions?.map((c) => [c.key, c.label])).toEqual([['place', 'Краков'], ['slice', 'Для детей']]);
+    expect(conditions().map((c) => [c.key, c.label])).toEqual([['place', 'Краков'], ['slice', 'Для детей']]);
     expect(await AsyncStorage.getItem(STORAGE_SELECTED_CITY)).toBe(`7&${KIDS_FILTER_ID}`);
+    // Заголовок вкладки считает итоговую выдачу, а не всю подборку каталога.
+    await waitFor(() => expect(mockSeoTitle).toBe('Квесты для детей: 1 квест | MeTravel'));
 });
 
 it('«Для детей», затем Краков — тот же результат', async () => {
@@ -87,13 +95,13 @@ it('поиск сужает подборку, а не переключает в�
     await act(async () => { mockContentProps.onShowKids?.(); });
     await act(async () => { mockContentProps.onSearchChange('krakow'); });
     await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids']));
-    expect(mockContentProps.conditions?.map((c) => c.key)).toEqual(['slice', 'search']);
+    expect(conditions().map((c) => c.key)).toEqual(['slice', 'search']);
 
-    await act(async () => { mockContentProps.conditions?.find((c) => c.key === 'slice')?.onRemove(); });
+    await act(async () => { conditions().find((c) => c.key === 'slice')?.onRemove(); });
     await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids', 'krakow-history']));
     expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID);
 
-    await act(async () => { mockContentProps.conditions?.find((c) => c.key === 'search')?.onRemove(); });
+    await act(async () => { conditions().find((c) => c.key === 'search')?.onRemove(); });
     await waitFor(() => expect(mockContentProps.questsAll).toHaveLength(4));
 });
 
@@ -103,12 +111,12 @@ it('пустое пересечение остаётся пустым с дву�
     await fireEvent.press(screen.getByTestId('quests-country-toggle-BY'));
     await fireEvent.press(screen.getByLabelText('Минск, 1 квест'));
     await act(async () => { mockContentProps.onShowKids?.(); });
-    await waitFor(() => expect(mockContentProps.conditions).toHaveLength(2));
+    await waitFor(() => expect(conditions()).toHaveLength(2));
     expect(mockContentProps.questsAll).toEqual([]);
 
     await act(async () => { await mockContentProps.onResetFilters(); });
     await waitFor(() => expect(mockContentProps.questsAll).toHaveLength(4));
-    expect(mockContentProps.conditions).toEqual([]);
+    expect(conditions()).toEqual([]);
 });
 
 it('подборка сохраняет область карты, а выбор места её заменяет (ревью #3605)', async () => {

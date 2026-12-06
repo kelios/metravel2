@@ -17,6 +17,7 @@ type Props = {
     isMobile: boolean;
     onClearSearch: () => void;
     onResetFilters: () => void;
+    /** По умолчанию — очистить поиск и сбросить место с подборкой. */
     onClearConditions?: () => void;
 };
 
@@ -38,7 +39,7 @@ export default function QuestsCatalogEmptyStates({
     isMobile,
     onClearSearch,
     onResetFilters,
-    onClearConditions = onResetFilters,
+    onClearConditions,
 }: Props) {
     if (retrySearch) return <QuestLandingLoadError styles={styles} onRetry={retrySearch} />;
     // #3605: пустое пересечение объясняется отдельно — условия видны над выдачей,
@@ -53,7 +54,7 @@ export default function QuestsCatalogEmptyStates({
                 variant="empty"
                 action={{
                     label: i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyAction'),
-                    onPress: onClearConditions,
+                    onPress: onClearConditions ?? (() => { onClearSearch(); onResetFilters(); }),
                 }}
             />
         );

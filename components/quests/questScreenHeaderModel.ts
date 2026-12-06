@@ -10,6 +10,7 @@ import { formatRatingValue } from '@/utils/ratingHelpers'
 import type { QuestCountModel } from '@/utils/questCountModel'
 
 export type OfflineQuestDownloadState = 'idle' | 'downloading' | 'done'
+export type QuestIntroShareAction = Pick<ActionListSheetItem, 'label' | 'icon' | 'onPress'>
 
 /**
  * Вид действия «Скачать квест для офлайна» в каждом состоянии. Одна таблица на
@@ -64,6 +65,7 @@ export type QuestScreenHeaderInput = {
   offlineQuestState: OfflineQuestDownloadState
   canPrint: boolean
   offlineMapPointsCount: number
+  introShareAction?: QuestIntroShareAction
   onOfflineQuestDownload: () => void
   onOpenFontScale: () => void
   onPrint: () => void
@@ -162,6 +164,9 @@ export function buildQuestScreenHeader(input: QuestScreenHeaderInput): ScreenHea
             testID: 'quest-menu-maps',
           },
         ]
+      : []),
+    ...(input.introShareAction
+      ? [{ ...input.introShareAction, key: 'share-quest', testID: 'quest-menu-share' }]
       : []),
     ...(meta?.onOpenReviews && meta.rating.count > 0
       ? [{

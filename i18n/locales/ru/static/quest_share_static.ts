@@ -2,6 +2,10 @@
 // текст кнопки, листа «Поделиться», каналов и тостов. Ключи одинаковы во всех
 // локалях (RU/BE/UK/PL/EN), плейсхолдеры {{title}}, {{done}} и {{total}} сохраняются в каждой.
 export const questShareStaticResources = {
+  "introShare.shareQuest": "Поделиться квестом",
+  "introShare.copyLink": "Скопировать ссылку",
+  "introShare.manualCopy": "Скопируйте ссылку вручную",
+  "introShare.questLink": "Ссылка на квест",
   "finaleShare.button": "Поделиться результатом",
   "finaleShare.sheetTitle": "Поделиться результатом",
   "finaleShare.heroNameLabel": "Имя героя (необязательно)",

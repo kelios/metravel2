@@ -2,19 +2,22 @@ import { Pressable, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import { translate as i18nT } from '@/i18n';
-import type { QuestCatalogCondition } from './useQuestCatalogConditions';
+import { buildQuestCatalogConditions } from './questCatalogConditions';
+import type { QuestCatalogConditionsModel } from './questCatalogResults';
 
 /**
  * #3605: условия, по которым собрана выдача (место, подборка, поиск), рядом с
  * результатами — каждое снимается отдельно, остальные остаются. Ряд виден, когда
  * условий два и больше: одно условие и так снимается кнопкой «Все квесты» или
- * крестиком поля поиска.
+ * крестиком поля поиска. Ряд нужен только после действия посетителя или ссылки с
+ * условиями — поэтому это ленивый чанк, а не часть стартового `__shared:quests-catalog`.
  */
-export default function QuestsActiveConditions({ conditions, styles, colors }: {
-    conditions: QuestCatalogCondition[];
+export default function QuestsActiveConditions({ model, styles, colors }: {
+    model: QuestCatalogConditionsModel;
     styles: Record<string, any>;
     colors: { primary: string };
 }) {
+    const conditions = buildQuestCatalogConditions(model);
     if (conditions.length < 2) return null;
     return (
         <View

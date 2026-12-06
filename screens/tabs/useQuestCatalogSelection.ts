@@ -3,11 +3,11 @@ import { useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 import {
-    ALL_QUESTS_ID, STORAGE_SELECTED_CITY,
-    resolveStoredQuestCatalogSelection,
+    ALL_QUESTS_ID, QUEST_CATALOG_URL_PARAMS, STORAGE_SELECTED_CITY,
+    getQuestCatalogParamsFromNavigationUrl, resolveStoredQuestCatalogSelection,
 } from '@/utils/questCatalogSelection';
 import {
-    QUEST_CATALOG_URL_PARAMS, getLastWrittenQuestCatalogUrlKey, getQuestCatalogParamsFromNavigationUrl, getQuestCatalogUrlKey, resolveQuestCatalogUrlSelection,
+    getLastWrittenQuestCatalogUrlKey, getQuestCatalogUrlKey, resolveQuestCatalogUrlSelection,
 } from '@/utils/questCatalogUrl';
 
 /**

@@ -7,27 +7,32 @@ jest.mock('@expo/vector-icons/Feather', () => 'Feather')
 
 import QuestsActiveConditions from '@/screens/tabs/QuestsActiveConditions'
 import QuestsCatalogEmptyStates from '@/screens/tabs/QuestsCatalogEmptyStates'
+import type { QuestCatalogConditionsModel } from '@/screens/tabs/questCatalogResults'
+import { ALL_QUESTS_ID, KIDS_FILTER_ID } from '@/utils/questCatalogSelection'
 
 const styles = new Proxy({}, { get: () => ({}) }) as Record<string, any>
 
+const model = (overrides: Partial<QuestCatalogConditionsModel> = {}): QuestCatalogConditionsModel => ({
+  selectionRef: { current: `7&${KIDS_FILTER_ID}` }, placeId: '7', sliceId: KIDS_FILTER_ID, placeName: 'Краков',
+  themeLabel: null, searchTerm: '', mapAreaActive: false, select: jest.fn(), clearMapArea: jest.fn(), clearSearch: jest.fn(),
+  ...overrides,
+})
+
 describe('QuestsActiveConditions', () => {
   it('lists two or more conditions, each removable on its own', async () => {
-    const removeCity = jest.fn()
-    const removeKids = jest.fn()
-    await render(<QuestsActiveConditions styles={styles} colors={{ primary: '#000' }} conditions={[
-      { key: 'place', label: 'Краков', onRemove: removeCity },
-      { key: 'slice', label: 'Для детей', onRemove: removeKids },
-    ]} />)
+    const conditions = model()
+    await render(<QuestsActiveConditions styles={styles} colors={{ primary: '#000' }} model={conditions} />)
     expect(screen.getByTestId('quests-active-conditions').props.accessibilityLabel).toBe('Активные условия')
-    fireEvent.press(screen.getByLabelText('Снять условие «Краков»'))
-    expect(removeCity).toHaveBeenCalledTimes(1)
-    expect(removeKids).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByLabelText('Снять условие «Краков»'))
+    expect(conditions.clearMapArea).toHaveBeenCalledTimes(1)
+    expect(conditions.select).toHaveBeenCalledWith(KIDS_FILTER_ID)
+    await fireEvent.press(screen.getByLabelText('Снять условие «Для детей»'))
+    expect(conditions.select).toHaveBeenLastCalledWith('7')
   })
 
   it('stays hidden with a single condition', async () => {
-    await render(<QuestsActiveConditions styles={styles} colors={{ primary: '#000' }} conditions={[
-      { key: 'slice', label: 'Для детей', onRemove: jest.fn() },
-    ]} />)
+    await render(<QuestsActiveConditions styles={styles} colors={{ primary: '#000' }}
+      model={model({ selectionRef: { current: KIDS_FILTER_ID }, placeId: ALL_QUESTS_ID, placeName: null })} />)
     expect(screen.queryByTestId('quests-active-conditions')).toBeNull()
   })
 })
@@ -45,6 +50,15 @@ describe('QuestsCatalogEmptyStates for combined conditions', () => {
     expect(screen.queryByText('Ничего не найдено')).toBeNull()
     fireEvent.press(screen.getByText('Сбросить все условия'))
     expect(onClearConditions).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears the search and resets place and slice without a dedicated handler', async () => {
+    const onClearSearch = jest.fn()
+    const onResetFilters = jest.fn()
+    await render(<QuestsCatalogEmptyStates {...base} combinedConditions onClearSearch={onClearSearch} onResetFilters={onResetFilters} />)
+    await fireEvent.press(screen.getByText('Сбросить все условия'))
+    expect(onClearSearch).toHaveBeenCalledTimes(1)
+    expect(onResetFilters).toHaveBeenCalledTimes(1)
   })
 
   it('keeps «nothing found» for a search on its own', async () => {

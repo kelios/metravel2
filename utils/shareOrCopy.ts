@@ -10,7 +10,7 @@ import { devWarn } from '@/utils/logger'
 export type ShareOrCopyOutcome = 'shared' | 'copied' | 'dismissed' | 'unavailable' | 'failed'
 
 export type ShareOrCopyRequest = {
-  web: { title: string; text: string; url: string }
+  web: { title: string; text?: string; url: string }
   native: ShareContent
   nativeOptions?: ShareOptions
   copyText: string
@@ -25,6 +25,13 @@ const browserClipboard = (): ((text: string) => Promise<unknown>) | null =>
     ? (text) => navigator.clipboard.writeText(text)
     : null
 
+export function canShareNatively(data: ShareOrCopyRequest['web']): boolean {
+  if (Platform.OS !== 'web') return true
+
+  return typeof navigator !== 'undefined' && typeof navigator.share === 'function' &&
+    (typeof navigator.canShare !== 'function' || navigator.canShare(data))
+}
+
 export async function shareOrCopy({
   web,
   native,
@@ -37,7 +44,7 @@ export async function shareOrCopy({
       const result = await Share.share(native, nativeOptions)
       return result.action === Share.sharedAction ? 'shared' : 'dismissed'
     }
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    if (canShareNatively(web)) {
       await navigator.share(web)
       return 'shared'
     }

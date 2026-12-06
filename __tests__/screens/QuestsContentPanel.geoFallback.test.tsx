@@ -41,7 +41,7 @@ describe('QuestsContentPanel geolocation fallback (#3653)', () => {
   it('focuses the search field from the refusal message', async () => {
     const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation(() => {})
     await render(<QuestsContentPanel {...baseProps} usesFilterDrawer={false} />)
-    expect(screen.getByTestId('quests-geo-message').props.children).toBe(DENIED)
+    expect((await screen.findByTestId('quests-geo-message')).props.children).toBe(DENIED)
     fireEvent.press(screen.getByTestId('quests-geo-fallback-search'))
     expect(focus).toHaveBeenCalled()
     // На десктопе панель городов и так рядом — второй кнопки нет.
@@ -52,12 +52,13 @@ describe('QuestsContentPanel geolocation fallback (#3653)', () => {
   it('opens the city drawer where the panel is hidden', async () => {
     const onOpenFilterDrawer = jest.fn()
     await render(<QuestsContentPanel {...baseProps} usesFilterDrawer onOpenFilterDrawer={onOpenFilterDrawer} />)
-    fireEvent.press(screen.getByTestId('quests-geo-fallback-city'))
+    fireEvent.press(await screen.findByTestId('quests-geo-fallback-city'))
     expect(onOpenFilterDrawer).toHaveBeenCalledTimes(1)
   })
 
   it('shows no way-out actions for an informational location message', async () => {
     await render(<QuestsContentPanel {...baseProps} geoMessage="Высокая точность местоположения." geoFailed={false} />)
+    await screen.findByTestId('quests-geo-message')
     expect(screen.queryByTestId('quests-geo-fallback')).toBeNull()
   })
 })

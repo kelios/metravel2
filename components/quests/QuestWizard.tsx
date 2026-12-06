@@ -22,9 +22,11 @@ import { GUEST_QUEST_FREE_STEPS } from '@/utils/guestQuestLimits';
 import { useQuestFinaleMedia } from './useQuestFinaleMedia';
 import QuestAppOffer from './QuestAppOffer';
 import { QuestCompactSidebar, QuestHeaderPanel } from './questWizardShell';
+import { QuestManualLinkSheet } from './QuestManualLinkSheet';
 import QuestFontScaleSheet from './QuestFontScaleSheet';
 import type { QuestScreenMeta } from './questScreenHeaderModel';
 import { useQuestScreenHeader } from './useQuestScreenHeader';
+import { isQuestIntroActive } from './questRouteModel';
 import { isPrintAvailable } from '@/utils/printHtml';
 import {
     QuestDesktopMapPanel,
@@ -129,6 +131,7 @@ export type QuestWizardProps = {
     /** Native: id города/квеста для deep-link локального напоминания о незавершённом квесте */
     questId?: string;
     cityId?: string;
+    publicQuestUrl?: string;
     /** Числовой PK квеста (для отзыва после прохождения) */
     questNumericId?: number;
     /** Гостевой режим: первые N точек доступны без логина, дальше — мягкий гейт */
@@ -158,7 +161,7 @@ const useQuestWizardTheme = (isMobile: boolean, screenW: number) => {
     return { colors, styles };
 };
 // ===================== ОСНОВНОЙ КОМПОНЕНТ =====================
-export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, cityId, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
+export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, cityId, publicQuestUrl, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
     const { t } = useTranslation();
     const allSteps = useMemo(() => intro ? [intro, ...steps] : steps, [intro, steps]);
     const resolvedCountModel = useMemo(
@@ -722,8 +725,9 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
 
     // #2148: шапка экрана объявляется один раз; на телефоне её рисует строка
     // экрана, на desktop — панель визарда (декларация там не показывается).
-    const { fontScaleSheetOpen, closeFontScaleSheet } = useQuestScreenHeader({
+    const { fontScaleSheetOpen, closeFontScaleSheet, introSharing } = useQuestScreenHeader({
         title,
+        publicQuestUrl: isQuestIntroActive(allSteps, currentIndex, showFinaleOnly) ? publicQuestUrl : undefined,
         countModel: resolvedCountModel,
         meta: screenMeta,
         offlineQuestState,
@@ -932,6 +936,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             offlineMapPointsCount={offlineMapPointsCount}
             onOfflineQuestDownload={handleOfflineQuestDownload}
             offlineQuestState={offlineQuestState}
+            introShareAction={introSharing.action}
             ratingSlot={ratingSlot}
             completionSlot={completionSlot}
             contentLocaleSlot={contentLocaleSlot}
@@ -978,6 +983,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                     offlineMapPointsCount={offlineMapPointsCount}
                                     onOfflineQuestDownload={handleOfflineQuestDownload}
                                     offlineQuestState={offlineQuestState}
+                                    introShareAction={introSharing.action}
                                     ratingSlot={ratingSlot}
                                     completionSlot={completionSlot}
                                     showExcursions={false}
@@ -1013,6 +1019,9 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                     </KeyboardAvoidingView>
                 </SafeAreaView>
                 <QuestFontScaleSheet visible={fontScaleSheetOpen} onClose={closeFontScaleSheet} />
+                {introSharing.manualUrl && (
+                    <QuestManualLinkSheet url={introSharing.manualUrl} onClose={introSharing.closeManualLink} />
+                )}
             </GestureHandlerRootView>
         </QuestContentLanguageProvider>
     );

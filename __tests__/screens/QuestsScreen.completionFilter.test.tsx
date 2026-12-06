@@ -21,9 +21,11 @@ import {
 import { STORAGE_PENDING_CATALOG_SELECTION } from '@/utils/questCatalogSelection';
 import { useAuthStore } from '@/stores/authStore';
 import QuestsScreen from '@/screens/tabs/QuestsScreen';
+import { buildQuestCatalogConditions } from '@/screens/tabs/questCatalogConditions';
 
 type ContentProps = ComponentProps<typeof QuestsContentPanel>;
 let mockContentProps: ContentProps;
+const conditions = () => (mockContentProps.conditions ? buildQuestCatalogConditions(mockContentProps.conditions) : []);
 let mockQuests: QuestMeta[] = [];
 let mockMobile = false;
 let mockFocused = true;
@@ -186,7 +188,7 @@ describe.each([false, true])('completed by others (mobile=%s)', (mobile) => {
 
         // Поиск сужает активную выдачу: «mine-only» не пройден другими — пересечение пусто.
         await act(() => mockContentProps.onSearchChange('mine-only'));
-        await waitFor(() => expect(mockContentProps.conditions?.map((c) => c.key)).toEqual(['slice', 'search']));
+        await waitFor(() => expect(conditions().map((c) => c.key)).toEqual(['slice', 'search']));
         expect(mockContentProps.questsAll).toEqual([]);
         await act(() => mockContentProps.onSearchChange('other-only'));
         await waitFor(() => expect(mockContentProps.questsAll.map((q) => q.id)).toEqual(['other-only']));
@@ -202,7 +204,7 @@ describe.each([false, true])('completed by others (mobile=%s)', (mobile) => {
         await waitFor(() => expect(mockContentProps.placeId).toBe('minsk'));
         expect(mockContentProps.sliceId).toBe(COMPLETED_BY_OTHERS_FILTER_ID);
         expect(mockContentProps.questsAll).toHaveLength(2);
-        await act(() => mockContentProps.conditions?.find((c) => c.key === 'slice')?.onRemove());
+        await act(() => conditions().find((c) => c.key === 'slice')?.onRemove());
         await waitFor(() => expect(mockContentProps.selectedCityId).toBe('minsk'));
         expect(mockContentProps.questsAll).toHaveLength(4);
     });
@@ -345,7 +347,7 @@ it('keeps city counts independent of the personal filters and intersects the two
     expect(mockContentProps.questsAll.map((q) => q.id)).toEqual(['walked-one', 'walked-two']);
     expect(await AsyncStorage.getItem(STORAGE_SELECTED_CITY)).toBe(`minsk&${COMPLETED_FILTER_ID}`);
 
-    await act(() => mockContentProps.conditions?.find((c) => c.key === 'slice')?.onRemove());
+    await act(() => conditions().find((c) => c.key === 'slice')?.onRemove());
     await waitFor(() => expect(mockContentProps.selectedCityId).toBe('minsk'));
     expect(mockContentProps.questsAll.map((q) => q.id)).toEqual([
         'walked-one', 'fresh-one', 'walked-two', 'fresh-two',

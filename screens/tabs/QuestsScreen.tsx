@@ -42,9 +42,6 @@ import {
     KIDS_FILTER_ID,
     BIKE_FILTER_ID,
     REVIEWED_FILTER_ID,
-    COMPLETED_FILTER_ID,
-    COMPLETED_BY_OTHERS_FILTER_ID,
-    UNCOMPLETED_FILTER_ID,
     filterReviewedQuests,
     buildQuestCityCatalog,
     filterBikeQuests,
@@ -67,8 +64,8 @@ import { useQuestCountrySelection } from './useQuestCountrySelection';
 import { useQuestCatalogSearchQuery } from './useQuestCatalogSearchQuery';
 import { useQuestCatalogViewMode } from './useQuestCatalogViewMode';
 import { useQuestCatalogUrlSync } from './useQuestCatalogUrlSync';
-import { useQuestCatalogConditions } from './useQuestCatalogConditions';
-import { intersectQuestCatalogResults } from './questCatalogResults';
+import { useQuestCatalogHead } from './useQuestCatalogHead';
+import { intersectQuestCatalogResults, type QuestCatalogConditionsModel } from './questCatalogResults';
 import { useQuestCatalogOrder, useQuestCatalogSearchAnalytics, useQuestCatalogSearchResult } from './useQuestCatalogEngines';
 import { translate as i18nT } from '@/i18n'
 import type { SupportedLocale } from '@/i18n/config'
@@ -137,6 +134,8 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const selectedCityId = sliceId ?? placeId;
     const selectionRef = useRef(selectionId);
     selectionRef.current = selectionId;
+    // Место снято, подборка осталась: отказ геолокации и поиск по области карты.
+    const withoutPlace = () => composeQuestCatalogSelection({ place: ALL_QUESTS_ID, slice: parseQuestCatalogSelection(selectionRef.current).slice });
     const selectionGeneration = getGeneration();
     const { searchQuery, setSearchQuery, searchTerm } = useQuestCatalogSearchQuery();
     const [nearbyRequestVersion, setNearbyRequestVersion] = useState(0);
@@ -352,7 +351,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             }
             if (cancelled || !isNearbySelection) return;
             // #3605: отказ снимает только «Рядом» — подборка остаётся.
-            const fallback = composeQuestCatalogSelection({ place: ALL_QUESTS_ID, slice: parseQuestCatalogSelection(selectionRef.current).slice });
+            const fallback = withoutPlace();
             setSelectionId(fallback);
             setGeoMessage(failure);
             await AsyncStorage.setItem(STORAGE_SELECTED_CITY, fallback).catch(() => {});
@@ -518,7 +517,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const handleSearchMapArea = useCallback(() => {
         if (!pendingMapAreaCenter) return;
         setActiveMapAreaCenter(pendingMapAreaCenter);
-        void select(composeQuestCatalogSelection({ place: ALL_QUESTS_ID, slice: parseQuestCatalogSelection(selectionRef.current).slice }));
+        void select(withoutPlace());
         setGeoMessage(null);
         setPendingMapAreaCenter(null);
     }, [pendingMapAreaCenter, select]);
@@ -561,11 +560,12 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
     const clearMapArea = useCallback(() => { setActiveMapAreaCenter(null); setPendingMapAreaCenter(null); }, []);
     const clearSearch = useCallback(() => setSearchQuery(''), [setSearchQuery]);
-    const conditions = useQuestCatalogConditions({
-        selectionRef, placeId, sliceId, themeLabel: selectedTheme?.label ?? null,
-        placeName: selectedCountry?.name ?? CITIES.find((c) => c.id === placeId)?.name ?? null,
-        searchTerm: searchTerm ? searchQuery : '', mapAreaActive: Boolean(activeMapAreaCenter), select, clearMapArea, clearSearch,
-    });
+    const conditionPlaceName = selectedCountry?.name ?? CITIES.find((c) => c.id === placeId)?.name ?? null;
+    const conditionSearch = searchTerm ? searchQuery : '';
+    const conditions = useMemo<QuestCatalogConditionsModel>(() => ({
+        selectionRef, placeId, sliceId, themeLabel: selectedTheme?.label ?? null, placeName: conditionPlaceName,
+        searchTerm: conditionSearch, mapAreaActive: Boolean(activeMapAreaCenter), select, clearMapArea, clearSearch,
+    }), [placeId, sliceId, selectedTheme, conditionPlaceName, conditionSearch, activeMapAreaCenter, select, clearMapArea, clearSearch]);
 
     // ── SEO ──
     const selectedCityName =
@@ -577,73 +577,10 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
                     ? i18nT('quests:screens.tabs.QuestsScreen.veloFilterName')
                     : selectedCountry?.name ?? CITIES.find((c) => c.id === selectedCityId)?.name ?? null;
 
-    const titleText = useMemo(() => {
-        if (activeMapAreaCenter) {
-            return i18nT('quests:screens.tabs.QuestsScreen.kvesty_oblast_na_karte_value1_value2_metrave_0008ee0f', { value1: questsAll.length, value2: i18nT('quests:screens.tabs.QuestsScreen.questNoun', { count: questsAll.length }) });
-        }
-        if (!selectedCityId) return i18nT('quests:screens.tabs.QuestsScreen.kvesty_metravel_1ee1a636');
-        if (selectedCityId === NEARBY_ID) {
-            if (!userLoc) {
-                return i18nT('quests:screens.tabs.QuestsScreen.geolokatsiya_otklyuchena_c6dfaf4a');
-            }
-            const title = nearbyCount && nearbyCount > 0
-                ? i18nT('quests:screens.tabs.QuestsScreen.value1_poblizosti_5f29a880', { value1: nearbyCount })
-                : i18nT('quests:screens.tabs.QuestsScreen.ryadom_nichego_ne_naydeno_ac852a3a');
-            return title;
-        }
-        if (selectedCityId === KIDS_FILTER_ID) {
-            return i18nT('quests:screens.tabs.QuestsScreen.kvesty_dlya_detey_value1_value2_metravel_3ce19948', { value1: kidsQuests.length, value2: i18nT('quests:screens.tabs.QuestsScreen.questNoun', { count: kidsQuests.length }) });
-        }
-        if (selectedCityId === BIKE_FILTER_ID) {
-            return i18nT('quests:screens.tabs.QuestsScreen.veloTitle', { value1: bikeQuests.length, value2: i18nT('quests:screens.tabs.QuestsScreen.questNoun', { count: bikeQuests.length }) });
-        }
-        if (selectedTheme) {
-            return i18nT('quests:screens.tabs.QuestsScreen.themeTitle', { value1: selectedTheme.label, value2: questsAll.length, value3: i18nT('quests:screens.tabs.QuestsScreen.questNoun', { count: questsAll.length }) });
-        }
-        if (selectedCityId === REVIEWED_FILTER_ID) {
-            return i18nT('quests:screens.tabs.QuestsScreen.reviewedSeoTitle');
-        }
-        if (selectedCityId === COMPLETED_FILTER_ID) {
-            return i18nT('quests:screens.tabs.QuestsScreen.completedSeoTitle');
-        }
-        if (selectedCityId === COMPLETED_BY_OTHERS_FILTER_ID) {
-            return i18nT('quests:screens.tabs.QuestsScreen.completedByOthersSeoTitle');
-        }
-        if (selectedCityId === UNCOMPLETED_FILTER_ID) {
-            return i18nT('quests:screens.tabs.QuestsScreen.uncompletedSeoTitle');
-        }
-        // #1618: the unfiltered catalog (selectedCityId === ALL_QUESTS_ID, the
-        // initial state) must match the static `/quests` <title> from
-        // utils/seoRoutes/staticRoutes.js byte-for-byte, or raw HTML and the hydrated
-        // document.title/og:title permanently disagree for the bare route.
-        return selectedCityName
-            ? i18nT('quests:screens.tabs.QuestsScreen.kvesty_value1_metravel_f8aef4dd', { value1: selectedCityName })
-            : i18nT('quests:screens.tabs.QuestsScreen.catalogTitleDefault');
-    }, [selectedCityId, selectedCityName, selectedTheme, nearbyCount, userLoc, activeMapAreaCenter, questsAll.length, kidsQuests.length, bikeQuests.length]);
-
-    const descText = useMemo(() => {
-        if (activeMapAreaCenter) {
-            return i18nT('quests:screens.tabs.QuestsScreen.oflayn_kvesty_v_vybrannoy_oblasti_karty_pere_8dffb3a7');
-        }
-        if (selectedCityId === NEARBY_ID) {
-            if (!userLoc) {
-                return i18nT('quests:screens.tabs.QuestsScreen.katalog_oflayn_kvestov_vo_vseh_dostupnyh_gor_e333bc7d');
-            }
-            return i18nT('quests:screens.tabs.QuestsScreen.oflayn_kvesty_ryadom_s_vami_i_vashe_tekusche_26c07bc1');
-        }
-        if (selectedCityId === KIDS_FILTER_ID) {
-            return i18nT('quests:screens.tabs.QuestsScreen.gorodskie_kvesty_dlya_detey_progulki_s_zadan_e9f23cbe');
-        }
-        if (selectedCityId === BIKE_FILTER_ID) {
-            return i18nT('quests:screens.tabs.QuestsScreen.veloDescription');
-        }
-        if (selectedTheme) {
-            return i18nT('quests:screens.tabs.QuestsScreen.themeDescription', { value1: selectedTheme.label });
-        }
-        if (selectedCountry) return i18nT('quests:screens.tabs.QuestsScreen.countryDescription', { value1: selectedCountry.name });
-        if (selectedCityName) return i18nT('quests:screens.tabs.QuestsScreen.oflayn_kvesty_v_gorode_value1_progulki_po_to_c1bef6e1', { value1: selectedCityName });
-        return i18nT('quests:screens.tabs.QuestsScreen.issleduyte_goroda_i_parki_s_oflayn_kvestami__76e12a53');
-    }, [selectedCityId, selectedCityName, selectedCountry, selectedTheme, userLoc, activeMapAreaCenter]);
+    const { title: titleText, description: descText } = useQuestCatalogHead({
+        selectedCityId, selectedCityName, themeLabel: selectedTheme?.label ?? null, countryName: selectedCountry?.name ?? null,
+        nearbyCount, hasUserLoc: Boolean(userLoc), mapAreaActive: Boolean(activeMapAreaCenter), questsCount: questsAll.length,
+    }, !route);
     const questsStructuredData = createQuestCatalogStructuredData({
         canonical: buildCanonicalUrl(catalogPath),
         title: titleText,
@@ -759,7 +696,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
                 mapSlot={mapSlot}
                 userLoc={userLoc}
                 isMapAreaActive={Boolean(activeMapAreaCenter)}
-                geoMessage={geoMessage ?? (selectedCityId === NEARBY_ID && userLoc && !geoRequesting && !searchTerm && !activeMapAreaCenter
+                geoMessage={geoMessage ?? (placeId === NEARBY_ID && userLoc && !geoRequesting && !searchTerm && !activeMapAreaCenter
                     ? describeLocation?.(userLoc.accuracyMeters) ?? null : null)}
                 geoFailed={Boolean(geoMessage)}
                 geoRequesting={geoRequesting}

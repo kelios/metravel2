@@ -98,14 +98,20 @@ export function parseQuestCatalogNavigationUrl(url: string): { themeAlias: strin
     } catch { return null; }
 }
 
-/** Only an app catalog navigation carries a theme selection; unrelated links stay unrelated. */
-export function getQuestThemeQueryFromNavigationUrl(url: string): string | string[] | undefined {
+/** Параметры адреса каталога (#3606): поиск, место (`city`/`country`) и подборка (`slice`/`theme`). */
+export const QUEST_CATALOG_URL_PARAMS = ['q', 'city', 'country', 'slice', 'theme'] as const;
+
+/** Условия каталога из ссылки, открытой в запущенном приложении (native `Linking`). */
+export function getQuestCatalogParamsFromNavigationUrl(url: string): Partial<Record<string, string | string[]>> | null {
     const link = parseQuestCatalogNavigationUrl(url);
-    if (!link) return undefined;
-    if ('themeAlias' in link) return link.themeAlias;
-    if (!link.searchParams.has('theme')) return undefined;
-    const values = link.searchParams.getAll('theme');
-    return values.length === 1 ? values[0] : values;
+    if (!link) return null;
+    if ('themeAlias' in link) return { theme: link.themeAlias };
+    const params: Partial<Record<string, string | string[]>> = {};
+    for (const key of QUEST_CATALOG_URL_PARAMS) {
+        const values = link.searchParams.getAll(key);
+        if (values.length) params[key] = values.length === 1 ? values[0] : values;
+    }
+    return Object.keys(params).length ? params : null;
 }
 
 /**
@@ -261,8 +267,21 @@ export function isNarrowingStoredQuestCatalogSelection(savedId: string | null): 
     return resolveStoredQuestCatalogSelection(savedId) !== ALL_QUESTS_ID;
 }
 
-/** Слаги подборок в адресе каталога (#3606); id подборок — в `utils/questCatalogUrl.ts`. */
-export const QUEST_CATALOG_URL_SLICE_SLUGS = ['kids', 'bike', 'reviewed', 'completed', 'completed-by-others', 'uncompleted'];
+/**
+ * Подборки в адресе каталога (#3606): слаг → id выбора. Одна таблица для чтения адреса
+ * (`utils/questCatalogUrl.ts`), записи (`utils/questCatalogUrlWrite.ts`) и скрипта
+ * первого кадра.
+ */
+export const QUEST_CATALOG_SLICE_BY_SLUG: Readonly<Record<string, string>> = {
+    kids: KIDS_FILTER_ID,
+    bike: BIKE_FILTER_ID,
+    reviewed: REVIEWED_FILTER_ID,
+    completed: COMPLETED_FILTER_ID,
+    'completed-by-others': COMPLETED_BY_OTHERS_FILTER_ID,
+    uncompleted: UNCOMPLETED_FILTER_ID,
+};
+/** Предел длины поиска в адресе (#3606) — при чтении и при записи. */
+export const QUEST_CATALOG_SEARCH_MAX_LENGTH = 120;
 
 /**
  * #2320: статический HTML `/quests` один для всех и рисует общий каталог с
@@ -284,7 +303,7 @@ export function getQuestCatalogRestoredSelectionScript(): string {
     const cls = JSON.stringify(QUEST_CATALOG_RESTORED_CLASS);
     const themes = JSON.stringify(getQuestThemeDefinitions().map((theme) => ({ id: theme.id, season: theme.season, preview: getQuestThemePreviewWindow(theme) })));
     const seasons = JSON.stringify(SEASONAL_THEMES.map(({ id, priority, rules }) => ({ id, priority, rules })));
-    return `(function(){try{var p=window.location.pathname.replace(/\\/+$/,'');if(p!=='/quests')return;var q=new URLSearchParams(window.location.search),v=null,u=false,ks=['q','city','country','slice','theme'];for(var k=0;k<ks.length;k++)if(q.has(ks[k]))u=true;if(u){var c=(q.get('city')||'').trim(),n=(q.get('country')||'').trim(),sl=(q.get('slice')||'').trim().toLowerCase();if((c&&c.indexOf('__')!==0&&c.indexOf('&')<0)||/^[a-z]{2}$/i.test(n)||(!q.has('theme')&&${JSON.stringify(QUEST_CATALOG_URL_SLICE_SLUGS)}.indexOf(sl)>=0))v='url';if(q.has('theme')){var a=q.getAll('theme'),id=a.length===1?a[0].trim().toLowerCase():'',ts=${themes},now=new Date(),today={month:now.getMonth()+1,day:now.getDate()},calendar=${seasonalCalendarCore.toString()},isActive=${questThemeActiveCore.toString()},active=calendar(${seasons},{year:now.getFullYear(),month:today.month,day:today.day}).activeId;for(var i=0;i<ts.length;i++){if(ts[i].id===id&&isActive(ts[i],today,active,null))v=${JSON.stringify(THEME_FILTER_PREFIX)}+id}}}else{v=window.localStorage.getItem(${key})}if(v&&${keep}.indexOf(v)<0)document.documentElement.classList.add(${cls})}catch(_){}})();`;
+    return `(function(){try{var p=window.location.pathname.replace(/\\/+$/,'');if(p!=='/quests')return;var q=new URLSearchParams(window.location.search),v=null,u=false,ks=${JSON.stringify(QUEST_CATALOG_URL_PARAMS)};for(var k=0;k<ks.length;k++)if(q.has(ks[k]))u=true;if(u){var c=(q.get('city')||'').trim(),n=(q.get('country')||'').trim(),sl=(q.get('slice')||'').trim().toLowerCase();if((c&&c.indexOf('__')!==0&&c.indexOf('&')<0)||/^[a-z]{2}$/i.test(n)||(!q.has('theme')&&${JSON.stringify(Object.keys(QUEST_CATALOG_SLICE_BY_SLUG))}.indexOf(sl)>=0))v='url';if(q.has('theme')){var a=q.getAll('theme'),id=a.length===1?a[0].trim().toLowerCase():'',ts=${themes},now=new Date(),today={month:now.getMonth()+1,day:now.getDate()},calendar=${seasonalCalendarCore.toString()},isActive=${questThemeActiveCore.toString()},active=calendar(${seasons},{year:now.getFullYear(),month:today.month,day:today.day}).activeId;for(var i=0;i<ts.length;i++){if(ts[i].id===id&&isActive(ts[i],today,active,null))v=${JSON.stringify(THEME_FILTER_PREFIX)}+id}}}else{v=window.localStorage.getItem(${key})}if(v&&${keep}.indexOf(v)<0)document.documentElement.classList.add(${cls})}catch(_){}})();`;
 }
 
 export function getQuestCatalogRestoredSelectionCss(): string {
