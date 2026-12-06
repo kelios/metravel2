@@ -186,6 +186,78 @@ describe('exact delivered Brotli byte ceilings', () => {
     } finally { removeDir(f.dir) }
   })
 
+  it('applies an explicit headroom above the pin: passes within it, fails one byte beyond, prints both values (#3680)', () => {
+    const f = fixture()
+    try {
+      // The pin is two bytes below the delivered size; without a headroom this is a breach.
+      f.budget.chunks.entry.maxBrotliBytes = f.bytes - 2
+      f.save()
+      expect(f.run('--fail', '--json').status).toBe(1)
+      f.budget.chunks.entry.brotliHeadroomBytes = 2
+      f.save()
+      const within = f.run('--fail')
+      expect(within.status).toBe(0)
+      expect(within.stdout).toContain(`entry delivered: ${f.bytes} B brotli (budget ${f.bytes - 2} B + headroom 2 B)`)
+      f.budget.chunks.entry.brotliHeadroomBytes = 1
+      f.save()
+      const beyond = f.run('--fail', '--json', '--report')
+      expect(beyond.status).toBe(1)
+      const report = JSON.parse(beyond.stdout).diagnostic_report
+      expect(report.breaches).toEqual([{
+        label: 'entry (brotli bytes)', actual: f.bytes, limit: f.bytes - 1,
+        unit: 'bytes', policy: 'exact_bytes', basis: 'full_chunk_with_loader_metadata',
+      }])
+      const { readReport } = require('../../scripts/lib/bundleBudgetReport')
+      const [saved] = fs.readdirSync(path.join(f.dir, 'reports'))
+      expect(readReport(path.join(f.dir, 'reports', saved))).toEqual(report)
+    } finally { removeDir(f.dir) }
+  })
+
+  it('prints the pin alone when no headroom is configured', () => {
+    const f = fixture()
+    try {
+      const result = f.run('--fail')
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain(`entry delivered: ${f.bytes} B brotli (budget ${f.bytes} B)`)
+    } finally { removeDir(f.dir) }
+  })
+
+  it.each([null, 0, -1, 0.5, '8', 1025])('rejects malformed headroom %p', (value) => {
+    const f = fixture()
+    try {
+      f.budget.chunks.entry.brotliHeadroomBytes = value
+      f.save()
+      const result = f.run('--fail')
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('chunks.entry.brotliHeadroomBytes must be an integer from 1 to 1024')
+    } finally { removeDir(f.dir) }
+  })
+
+  it('rejects a headroom on a row without an exact pin', () => {
+    const f = fixture()
+    try {
+      delete f.budget.chunks.entry.maxBrotliBytes
+      Object.assign(f.budget.chunks.entry, { maxBrotliKB: 1, brotliHeadroomBytes: 8 })
+      f.save()
+      const result = f.run('--fail')
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('chunks.entry.brotliHeadroomBytes requires an exact maxBrotliBytes pin')
+    } finally { removeDir(f.dir) }
+  })
+
+  it('keeps the headroom and the pin on update instead of granting measured growth', () => {
+    const f = fixture()
+    try {
+      Object.assign(f.budget.chunks.entry, { maxBrotliBytes: f.bytes - 1, brotliHeadroomBytes: 4 })
+      f.save()
+      expect(f.run('--update').status).toBe(0)
+      const updated = JSON.parse(fs.readFileSync(f.config, 'utf8')).chunks.entry
+      expect(updated.maxBrotliBytes).toBe(f.bytes - 1)
+      expect(updated.brotliHeadroomBytes).toBe(4)
+      expect(updated).not.toHaveProperty('maxBrotliKB')
+    } finally { removeDir(f.dir) }
+  })
+
   it('checks the normalized home HTML script set with no spare byte', () => {
     const f = fixture()
     try {

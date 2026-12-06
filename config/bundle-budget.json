@@ -82,7 +82,8 @@
     "entry": {
       "maxRawKB": 1011.4,
       "maxGzipKB": 268.2,
-      "maxBrotliBytes": 232423
+      "maxBrotliBytes": 232423,
+      "brotliHeadroomBytes": 512
     },
     "index:home": {
       "marker": "home-hero",

@@ -32,6 +32,9 @@ const DEFAULT_TOLERANCE_PCT = 5
 const MAX_GLOBAL_REQUEST_SPARE_PCT = 5
 // #3662: 32 bytes covers the observed 29-byte spread from Metro module IDs.
 const MAX_NAMED_BROTLI_JITTER_BYTES = 32
+// Owner-approved allowance above an exact measured pin (06.12.2026). The pin itself
+// still equals the canonical measurement; the allowance is a separate reviewed field.
+const MAX_EXACT_BROTLI_HEADROOM_BYTES = 1024
 const DEFAULT_BUDGET_DESCRIPTION =
   'Web bundle size budget (KB). Regression guard: critical path + eager chunks and total JS. Regenerate with `node scripts/guard-bundle-budget.js --update`, then re-curate key chunks. Runs in release:check after build:web:prod.'
 
@@ -385,7 +388,20 @@ function readExactBrotliBudget(config) {
     return value
   }
   const chunks = new Map()
+  const headroom = new Map()
   for (const [name, row] of Object.entries(config?.chunks || {})) {
+    if (row && Object.prototype.hasOwnProperty.call(row, 'brotliHeadroomBytes')) {
+      // A headroom never turns a rounded KiB budget into a byte budget and never
+      // replaces the pin: `maxBrotliBytes` stays the measured value, growth past
+      // `pin + headroom` still stops the build.
+      if (!Object.prototype.hasOwnProperty.call(row, 'maxBrotliBytes')) {
+        die(`chunks.${name}.brotliHeadroomBytes requires an exact maxBrotliBytes pin.`)
+      }
+      if (!Number.isInteger(row.brotliHeadroomBytes) || row.brotliHeadroomBytes < 1 || row.brotliHeadroomBytes > MAX_EXACT_BROTLI_HEADROOM_BYTES) {
+        die(`chunks.${name}.brotliHeadroomBytes must be an integer from 1 to ${MAX_EXACT_BROTLI_HEADROOM_BYTES}.`)
+      }
+      headroom.set(name, row.brotliHeadroomBytes)
+    }
     if (row && Object.prototype.hasOwnProperty.call(row, 'maxBrotliBytes')) {
       if (Object.prototype.hasOwnProperty.call(row, 'maxBrotliKB')) {
         die(`chunks.${name} must select only one Brotli mode: maxBrotliBytes or maxBrotliKB.`)
@@ -407,7 +423,7 @@ function readExactBrotliBudget(config) {
       routes.set(key, Math.min(limit, routes.get(key) ?? Infinity))
     }
   }
-  return { chunks, routes }
+  return { chunks, headroom, routes }
 }
 let attributionBudget
 try { attributionBudget = JSON.parse(fs.readFileSync(budgetPath, 'utf8')) } catch {
@@ -587,7 +603,10 @@ if (UPDATE) {
     budget.chunks[name] = {
       ...(ownerFiles.has(name) ? { marker: ownerFiles.get(name).marker } : {}),
       ...(exactBrotliBudget.chunks.has(name)
-        ? { maxBrotliBytes: exactBrotliBudget.chunks.get(name) }
+        ? {
+            maxBrotliBytes: exactBrotliBudget.chunks.get(name),
+            ...(exactBrotliBudget.headroom.has(name) ? { brotliHeadroomBytes: exactBrotliBudget.headroom.get(name) } : {}),
+          }
         : { maxBrotliKB: previous?.brotliJitterBytes ? previous.maxBrotliKB : toKB(c.brotli) }),
       ...(previous?.brotliJitterBytes ? { brotliJitterBytes: previous.brotliJitterBytes } : {}),
       maxRawKB: toKB(c.raw),
@@ -813,7 +832,8 @@ for (const [name, b] of Object.entries(budget.chunks || {})) {
     else {
       const delivered = Object.keys(namedFiles.get(name)).reduce((sum, file) => sum + fileSizes.get(file).brotli, 0)
       exactChunkBrotli.set(name, delivered)
-      checkBytes(`${name} (brotli bytes)`, delivered, exactBrotliBudget.chunks.get(name), 'full_chunk_with_loader_metadata')
+      const limit = exactBrotliBudget.chunks.get(name) + (exactBrotliBudget.headroom.get(name) ?? 0)
+      checkBytes(`${name} (brotli bytes)`, delivered, limit, 'full_chunk_with_loader_metadata')
     }
   }
   if (!c) continue // chunk dropped/renamed — not a size regression
@@ -1190,7 +1210,8 @@ if (JSON_OUT) {
     )
   }
   for (const [name, bytes] of exactChunkBrotli) {
-    console.log(`  ${name} delivered: ${bytes} B brotli (budget ${exactBrotliBudget.chunks.get(name)} B)`)
+    const headroom = exactBrotliBudget.headroom.get(name)
+    console.log(`  ${name} delivered: ${bytes} B brotli (budget ${exactBrotliBudget.chunks.get(name)} B${headroom ? ` + headroom ${headroom} B` : ''})`)
   }
   if (eagerRequests) {
     console.log(

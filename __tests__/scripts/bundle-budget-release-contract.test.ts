@@ -48,6 +48,11 @@ const EAGER_ROUTE_VARIANTS: Record<string, { whenEntry: string; whenHtml: string
 // fixed-length Brotli block. #3541 removes native manifest fields from web.
 // The budget's measurementReference identifies the retained canonical probe.
 const ENTRY_BROTLI_BYTES = 232423
+// Owner decision 06.12.2026 (#3680): an explicit allowance above the measured entry
+// pin. The pin still equals the reference measurement; the allowance is a separate
+// reviewed value and changes only together with this constant.
+const ENTRY_BROTLI_HEADROOM_BYTES = 512
+const ENTRY_BROTLI_BASELINE_BYTES = 233211
 const HOME_BROTLI_BYTES = 444122
 const MAX_GLOBAL_REQUEST_SPARE_PCT = 5
 const EAGER_REQUEST_PIN_START = '// bundle-budget-sync:eager-requests:start'
@@ -207,6 +212,14 @@ const validateCommittedBudget = (configPath: string, pinSourcePath = contractTes
   if (Object.prototype.hasOwnProperty.call(entry, 'maxBrotliKB')) {
     throw new Error('bundle budget exact entry must not configure legacy Brotli mode.')
   }
+  if (entry.brotliHeadroomBytes !== ENTRY_BROTLI_HEADROOM_BYTES) {
+    throw new Error('bundle budget entry Brotli headroom must match the committed owner-approved allowance.')
+  }
+  for (const [name, row] of Object.entries(requireRecord(budget.chunks, 'bundle budget.chunks'))) {
+    if (name !== 'entry' && row && Object.prototype.hasOwnProperty.call(row, 'brotliHeadroomBytes')) {
+      throw new Error(`bundle budget Brotli headroom is approved for entry only: chunks.${name}.`)
+    }
+  }
 
   const eager = requireRecord(budget.eager, 'bundle budget.eager')
   const exactRoutes = requireRecord(eager.maxBrotliBytesByRoute, 'bundle budget.eager.maxBrotliBytesByRoute')
@@ -299,13 +312,49 @@ describe('bundle budget release contract', () => {
     const tmpDir = makeTempDir('bundle-measured-byte-pin-')
     try {
       const budget = JSON.parse(fs.readFileSync(budgetPath, 'utf8'))
-      expect(ENTRY_BROTLI_BYTES).toBeLessThan(233211)
+      expect(ENTRY_BROTLI_BYTES).toBeLessThan(ENTRY_BROTLI_BASELINE_BYTES)
       expect(HOME_BROTLI_BYTES).toBeLessThan(481252)
       if (target === 'entry') budget.chunks.entry.maxBrotliBytes += 1
       else budget.eager.maxBrotliBytesByRoute['index.html'] += 1
       const changed = path.join(tmpDir, 'budget.json')
       fs.writeFileSync(changed, JSON.stringify(budget))
       expect(() => validateCommittedBudget(changed)).toThrow('exact Brotli bytes must match the committed measured pin')
+    } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
+  })
+
+  it('keeps the entry pin plus its explicit headroom below the recorded baseline (#3680)', () => {
+    const budget = JSON.parse(fs.readFileSync(budgetPath, 'utf8'))
+    expect(budget.chunks.entry.maxBrotliBytes).toBe(ENTRY_BROTLI_BYTES)
+    expect(budget.chunks.entry.brotliHeadroomBytes).toBe(ENTRY_BROTLI_HEADROOM_BYTES)
+    expect(ENTRY_BROTLI_BYTES + ENTRY_BROTLI_HEADROOM_BYTES).toBeLessThan(ENTRY_BROTLI_BASELINE_BYTES)
+    // The allowance is not folded into the pin: the reference still names the measured bytes.
+    expect(budget.measurementReference.entry_full_brotli_bytes).toBe(ENTRY_BROTLI_BYTES)
+    // The home route pin keeps no allowance.
+    expect(budget.eager).not.toHaveProperty('brotliHeadroomBytes')
+  })
+
+  it.each([
+    ['one byte more', (entry: Record<string, unknown>) => { entry.brotliHeadroomBytes = ENTRY_BROTLI_HEADROOM_BYTES + 1 }],
+    ['removed', (entry: Record<string, unknown>) => { delete entry.brotliHeadroomBytes }],
+  ])('rejects a changed entry headroom: %s', (_name, change) => {
+    const tmpDir = makeTempDir('bundle-entry-headroom-')
+    try {
+      const budget = JSON.parse(fs.readFileSync(budgetPath, 'utf8'))
+      change(budget.chunks.entry)
+      const changed = path.join(tmpDir, 'budget.json')
+      fs.writeFileSync(changed, JSON.stringify(budget))
+      expect(() => validateCommittedBudget(changed)).toThrow('entry Brotli headroom must match the committed owner-approved allowance')
+    } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
+  })
+
+  it('rejects a headroom on any chunk other than entry', () => {
+    const tmpDir = makeTempDir('bundle-other-headroom-')
+    try {
+      const budget = JSON.parse(fs.readFileSync(budgetPath, 'utf8'))
+      budget.chunks['index:home'].brotliHeadroomBytes = 1
+      const changed = path.join(tmpDir, 'budget.json')
+      fs.writeFileSync(changed, JSON.stringify(budget))
+      expect(() => validateCommittedBudget(changed)).toThrow('Brotli headroom is approved for entry only: chunks.index:home')
     } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
   })
 
