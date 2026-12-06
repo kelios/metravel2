@@ -52,6 +52,7 @@ import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles';
 interface RecommendationsTabsProps {
   forceVisible?: boolean;
   onVisibilityChange?: (visible: boolean) => void;
+  monthlyHighlightsCountryId?: number;
 }
 
 const SHELF_CARD_WIDTH = 220;
@@ -239,7 +240,7 @@ const CardShelf = ({
 /* ---------------- Main Component ---------------- */
 
 const RecommendationsTabs = memo(
-  ({ forceVisible = false, onVisibilityChange }: RecommendationsTabsProps) => {
+  ({ forceVisible = false, onVisibilityChange, monthlyHighlightsCountryId }: RecommendationsTabsProps) => {
     const colors = useThemedColors();
     const tabCardTemplate = useMemo(() => createTabCardTemplate(colors), [colors]);
     const styles = useMemo(() => createRecommendationsTabsStyles(colors, tabCardTemplate), [colors, tabCardTemplate]);
@@ -478,7 +479,7 @@ const RecommendationsTabs = memo(
     if (Platform.OS === 'web' && !isAuthenticated) {
       return (
         <Suspense fallback={<RecommendationsPlaceholder isMobileWeb={isMobileWeb} styles={styles} template={tabCardTemplate} />}>
-          <WeeklyHighlights forceVisible showStatus />
+          <WeeklyHighlights countryId={monthlyHighlightsCountryId} forceVisible showStatus />
         </Suspense>
       );
     }
@@ -494,7 +495,7 @@ const RecommendationsTabs = memo(
         <View style={[styles.container, styles.containerMobileWebExpanded]}>
           <View style={[styles.content, styles.contentMobileWebExpanded, styles.shelvesContainer]}>
             <Suspense fallback={null}>
-              <WeeklyHighlights showHeader enabled={isTabsVisible} />
+              <WeeklyHighlights countryId={monthlyHighlightsCountryId} showHeader enabled={isTabsVisible} />
             </Suspense>
 
             <Suspense fallback={null}>
@@ -579,7 +580,7 @@ const RecommendationsTabs = memo(
         case 'highlights':
           return renderTabPane(
             <Suspense fallback={<RecommendationsPlaceholder isMobileWeb={isMobileWeb} styles={styles} template={tabCardTemplate} />}>
-              <WeeklyHighlights showHeader={false} enabled={isTabsVisible && activeTab === 'highlights'} />
+              <WeeklyHighlights countryId={monthlyHighlightsCountryId} showHeader={false} enabled={isTabsVisible && activeTab === 'highlights'} />
             </Suspense>
           );
         case 'recommendations':

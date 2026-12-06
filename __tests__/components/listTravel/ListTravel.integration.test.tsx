@@ -67,6 +67,8 @@ jest.mock('@/components/ui/SkeletonLoader', () => {
 });
 
 jest.mock('expo-router', () => ({
+  Link: ({ children }: { children: React.ReactNode }) => children,
+  router: { push: jest.fn() },
   useLocalSearchParams: () => ((global as any).__mockLocalSearchParams ?? {}),
   usePathname: () => ((global as any).__mockPathname ?? '/travels'),
   useRouter: () => ({
@@ -616,33 +618,132 @@ describe('ListTravel Integration Tests', () => {
     }
   });
 
-  it('shows the server stage and the removed conditions while keeping the original query', async () => {
-    (global as any).__mockPathname = '/search';
-    (global as any).__mockLocalSearchParams = { search: 'Брест', month: '6' };
-    window.history.replaceState(null, '', '/search?search=Брест&month=6');
-    mockUseListTravelFilters.mockReturnValue({
-      filter: { month: [6] },
-      queryParams: { month: [6] },
-      resetFilters: jest.fn(),
-      onSelect: jest.fn(),
-    });
-    mockUseListTravelData.mockReturnValue({
-      data: [mockTravels[0]], total: 20, hasMore: true, isLoading: false, isFetching: false,
+  it('separates the strict and alternative totals and removes only the requested month', async () => {
+    (global as any).__mockRouteName = 'travelsby';
+    (global as any).__mockPathname = '/travelsby';
+    (global as any).__mockLocalSearchParams = { search: 'Витебск', month: '12', transports: '2' };
+    window.history.replaceState(null, '', '/travelsby?search=Витебск&month=12&transports=2');
+    const filterOptions = jest.mocked(fetchAllFiltersOptimized);
+    const defaultOptions = await filterOptions();
+    filterOptions.mockResolvedValueOnce({ ...defaultOptions, month: [{ id: 12, name: 'Декабрь' }] });
+    mockUseListTravelFilters.mockImplementation(
+      jest.requireActual('@/components/listTravel/hooks/useListTravelFilters').useListTravelFilters,
+    );
+    mockUseListTravelData.mockImplementation(({ queryParams }) => ({
+      data: [mockTravels[0]], total: queryParams.month ? 20 : 2, hasMore: false, isLoading: false, isFetching: false,
       isError: false, status: 'success', isInitialLoading: false, isNextPageLoading: false,
       isEmpty: false, refetch: jest.fn(), handleEndReached: jest.fn(), handleRefresh: jest.fn(),
-      isRefreshing: false, relaxation: { stage: 'light', strictCount: 0, removedFilterKeys: ['month'] },
+      isRefreshing: false,
+      relaxation: queryParams.month
+        ? { stage: 'light', strictCount: 0, removedFilterKeys: ['month'] }
+        : { stage: 'strict', strictCount: 2, removedFilterKeys: [] },
+    }));
+
+    await renderWithProviders(<ListTravel />);
+
+    const notice = await screen.findByTestId('travel-results-fallback-notice');
+    expect(within(notice).getByText('Точных совпадений нет')).toBeTruthy();
+    expect(await within(notice).findByRole('header', { name: 'Альтернативы без фильтра «Декабрь» · 20' })).toBeTruthy();
+    expect(within(screen.getByTestId('results-count-wrapper')).queryByText('20 маршрутов')).toBeNull();
+    expect(screen.getByTestId('active-condition-chip-month')).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get('month')).toBe('12');
+    expect(mockUseListTravelData).toHaveBeenLastCalledWith(expect.objectContaining({
+      relaxCatalog: true, search: 'Витебск',
+      queryParams: expect.objectContaining({ countries: [3], month: [12], transports: [2] }),
+    }));
+
+    await fireEvent.press(within(notice).getByRole('button', { name: 'Снять фильтр месяца' }));
+
+    await waitFor(() => expect(screen.queryByTestId('travel-results-fallback-notice')).toBeNull());
+    expect(screen.queryByTestId('active-condition-chip-month')).toBeNull();
+    expect(screen.getByPlaceholderText('Найти маршрут…').props.value).toBe('Витебск');
+    const params = new URLSearchParams(window.location.search);
+    expect(params.has('month')).toBe(false);
+    expect(params.get('transports')).toBe('2');
+    expect(params.get('search')).toBe('Витебск');
+    expect(mockUseListTravelData).toHaveBeenLastCalledWith(expect.objectContaining({
+      relaxCatalog: true, search: 'Витебск', queryParams: { countries: [3], moderation: 1, publish: 1, transports: [2] },
+    }));
+  });
+
+  it('labels every relaxed condition when the month and another filter were removed', async () => {
+    (global as any).__mockPathname = '/search';
+    mockUseListTravelFilters.mockReturnValue({ filter: { month: [12], categories: [1] }, queryParams: {} });
+    mockUseListTravelData.mockReturnValue({
+      data: [mockTravels[0]], total: 20, relaxation: { stage: 'broad', strictCount: 0, removedFilterKeys: ['month', 'categories'] },
     });
 
     await renderWithProviders(<ListTravel />);
 
     const notice = await screen.findByTestId('travel-results-fallback-notice');
-    expect(within(notice).getByText(/Ослабили часть уточняющих фильтров.*Месяц/i)).toBeTruthy();
-    expect(within(screen.getByTestId('results-count-wrapper')).getByText('20 маршрутов')).toBeTruthy();
-    expect(screen.getByPlaceholderText('Найти маршрут…').props.value).toBe('Брест');
-    expect(new URLSearchParams(window.location.search).get('month')).toBe('6');
-    expect(mockUseListTravelData.mock.calls.every(([props]) =>
-      props.relaxCatalog && props.search === 'Брест' && props.queryParams.month?.[0] === 6,
-    )).toBe(true);
+    expect(within(notice).getByRole('header', { name: 'Альтернативы · 20' })).toBeTruthy();
+    expect(await within(notice).findByText(/Месяц.*Категории: Горы/)).toBeTruthy();
+    expect(within(notice).getByRole('button', { name: 'Снять фильтр месяца' })).toBeTruthy();
+  });
+
+  it('labels the actual Belarus scope when a broader result removes it and keeps reset available', async () => {
+    (global as any).__mockRouteName = 'travelsby';
+    (global as any).__mockPathname = '/travelsby';
+    (global as any).__mockLocalSearchParams = { search: 'Витебск', countries: '1' };
+    window.history.replaceState(null, '', '/travelsby?search=Витебск&countries=1');
+    const filterOptions = jest.mocked(fetchAllFiltersOptimized);
+    const defaultOptions = await filterOptions();
+    filterOptions.mockResolvedValueOnce({
+      ...defaultOptions,
+      countries: [{ country_id: 1, title_ru: 'Россия', name: 'Russia' }],
+    });
+    mockUseListTravelFilters.mockImplementation(
+      jest.requireActual('@/components/listTravel/hooks/useListTravelFilters').useListTravelFilters,
+    );
+    mockUseListTravelData.mockImplementation(({ search }) => ({
+      data: [mockTravels[0]], total: 4,
+      relaxation: search ? { stage: 'broad', strictCount: 0, removedFilterKeys: ['countries'] } : undefined,
+    }));
+
+    await renderWithProviders(<ListTravel />);
+
+    const notice = await screen.findByTestId('travel-results-fallback-notice');
+    expect(await screen.findByTestId('active-condition-chip-countries')).toBeTruthy();
+    expect(within(notice).getByText(/Оставили только самые общие условия.*Беларусь/)).toBeTruthy();
+    expect(within(notice).queryByText(/Россия/)).toBeNull();
+    expect(mockUseListTravelData).toHaveBeenLastCalledWith(expect.objectContaining({
+      search: 'Витебск', queryParams: { countries: [3], moderation: 1, publish: 1 },
+    }));
+
+    await fireEvent.press(within(notice).getByRole('button', { name: 'Сбросить условия и показать все маршруты' }));
+    await waitFor(() => expect(screen.queryByTestId('travel-results-fallback-notice')).toBeNull());
+    expect(mockUseListTravelData).toHaveBeenLastCalledWith(expect.objectContaining({
+      search: '', queryParams: { countries: [3], moderation: 1, publish: 1 },
+    }));
+  });
+
+  it('renders the normal reset action when strict and alternative searches have no matches', async () => {
+    (global as any).__mockRouteName = 'travelsby';
+    (global as any).__mockPathname = '/travelsby';
+    (global as any).__mockLocalSearchParams = { search: 'zzqbelarusnonexistent', month: '12' };
+    window.history.replaceState(null, '', '/travelsby?search=zzqbelarusnonexistent&month=12');
+    mockUseListTravelFilters.mockImplementation(
+      jest.requireActual('@/components/listTravel/hooks/useListTravelFilters').useListTravelFilters,
+    );
+    mockUseListTravelData.mockImplementation(({ search }) => ({
+      data: search ? [] : [mockTravels[0]], total: search ? 0 : 1, isEmpty: !!search,
+      relaxation: search ? { stage: 'none', strictCount: 0, removedFilterKeys: [] } : undefined,
+    }));
+
+    await renderWithProviders(<ListTravel />);
+
+    const empty = await screen.findByTestId('empty-state');
+    expect(within(empty).getByText('Проверьте написание')).toBeTruthy();
+    expect(within(empty).getByText('Попробуйте другие ключевые слова')).toBeTruthy();
+    expect(within(empty).getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByTestId('travel-results-fallback-notice')).toBeNull();
+    await fireEvent.press(within(empty).getByRole('button', { name: 'Сбросить условия' }));
+
+    expect(await screen.findByText('Mountain Trip')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Найти маршрут…').props.value).toBe('');
+    expect(mockUseListTravelData).toHaveBeenLastCalledWith(expect.objectContaining({
+      search: '', queryParams: { countries: [3], moderation: 1, publish: 1 },
+    }));
   });
 
   it('keeps the /metravel scope and sizes moderation footers from the displayed list (#2815)', async () => {

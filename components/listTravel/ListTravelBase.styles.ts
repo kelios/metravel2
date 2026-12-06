@@ -167,15 +167,5 @@ export const createListTravelBaseStyles = (
     fallbackNoticeAction: {
       alignSelf: 'flex-start',
       marginTop: DESIGN_TOKENS.spacing.xs,
-      paddingHorizontal: DESIGN_TOKENS.spacing.sm,
-      paddingVertical: DESIGN_TOKENS.spacing.xs,
-      borderRadius: DESIGN_TOKENS.radii.pill,
-      backgroundColor: colors.primarySoft,
-      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-    },
-    fallbackNoticeActionText: {
-      color: colors.primaryText,
-      fontSize: 13,
-      fontWeight: '600',
     },
   })

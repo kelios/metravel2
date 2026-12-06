@@ -1,8 +1,9 @@
-import { Pressable, Text, View } from 'react-native'
-import type { Travel } from '@/types/types'
-import ListTravelExportControls from '../ListTravelExportControls'
+import { Text, View } from 'react-native'
+import Button from '@/components/ui/Button'
+import { Heading } from '@/components/ui/Typography'
+import { formatInteger, formatList, translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
 import type { createListTravelBaseStyles } from '../ListTravelBase.styles'
-import { translate as i18nT } from '@/i18n'
 
 
 type ListTravelBaseStyles = ReturnType<typeof createListTravelBaseStyles>
@@ -13,36 +14,21 @@ type TopContentStyles = Pick<
   | 'fallbackNoticeTitle'
   | 'fallbackNoticeText'
   | 'fallbackNoticeAction'
-  | 'fallbackNoticeActionText'
 >
 
-type ExportControlsProps = React.ComponentProps<typeof ListTravelExportControls>
-
-type ListTravelTopContentProps = {
-  isExport: boolean
-  relaxedStage?: 'light' | 'medium' | 'broad'
-  strictCount?: number
+type RelaxationNoticeProps = {
+  stage: 'light' | 'medium' | 'broad'
+  strictCount: number
+  alternativesCount: number
   removedFilterLabels: string[]
+  removedMonthLabel?: string
+  onRemoveMonth?: () => void
   onClearAll: () => void
   styles: TopContentStyles
-  isMobile: boolean
-  travels: Travel[]
-  selected: ExportControlsProps['selected']
-  ownerName: ExportControlsProps['ownerName']
-  toggleSelectAll: ExportControlsProps['toggleSelectAll']
-  clearSelection: ExportControlsProps['clearSelection']
-  moveSelected: ExportControlsProps['moveSelected']
-  moveSelectedTo: ExportControlsProps['moveSelectedTo']
-  hasSelection: ExportControlsProps['hasSelection']
-  selectionCount: ExportControlsProps['selectionCount']
-  baseSettings: ExportControlsProps['baseSettings']
-  lastSettings: ExportControlsProps['lastSettings']
-  settingsSummary: ExportControlsProps['settingsSummary']
-  setLastSettings: ExportControlsProps['setLastSettings']
 }
 
 // The web compiler can inline only literal translation keys.
-function getRelaxedStageLabel(stage: NonNullable<ListTravelTopContentProps['relaxedStage']>) {
+function getRelaxedStageLabel(stage: RelaxationNoticeProps['stage']) {
   switch (stage) {
     case 'light':
       return i18nT('travel:components.listTravel.listTravelBaseModel.fallback.light')
@@ -53,76 +39,49 @@ function getRelaxedStageLabel(stage: NonNullable<ListTravelTopContentProps['rela
   }
 }
 
-export default function ListTravelTopContent({
-  isExport,
-  relaxedStage,
+export default function ListTravelRelaxationNotice({
+  stage,
   strictCount,
+  alternativesCount,
   removedFilterLabels,
+  removedMonthLabel,
+  onRemoveMonth,
   onClearAll,
   styles,
-  isMobile,
-  travels,
-  selected,
-  ownerName,
-  toggleSelectAll,
-  clearSelection,
-  moveSelected,
-  moveSelectedTo,
-  hasSelection,
-  selectionCount,
-  baseSettings,
-  lastSettings,
-  settingsSummary,
-  setLastSettings,
-}: ListTravelTopContentProps) {
-  const exportControls = isExport ? (
-    <ListTravelExportControls
-      isMobile={isMobile}
-      travels={travels}
-      selected={selected}
-      ownerName={ownerName}
-      toggleSelectAll={toggleSelectAll}
-      clearSelection={clearSelection}
-      moveSelected={moveSelected}
-      moveSelectedTo={moveSelectedTo}
-      hasSelection={hasSelection}
-      selectionCount={selectionCount}
-      baseSettings={baseSettings}
-      lastSettings={lastSettings}
-      settingsSummary={settingsSummary}
-      setLastSettings={setLastSettings}
-    />
-  ) : null
-
-  const fallbackNotice = relaxedStage ? (
-    <View style={styles.fallbackNotice} testID="travel-results-fallback-notice">
-      <Text style={styles.fallbackNoticeTitle}>{i18nT('travel:components.listTravel.parts.ListTravelTopContent.pohozhie_marshruty_f6f509b4')}</Text>
-      {strictCount === 0 && (
-        <Text style={styles.fallbackNoticeText}>
-          {i18nT('travel:components.listTravel.parts.ListTravelTopContent.po_vashemu_zaprosu_tochnyh_sovpadeniy_ne_nas_4d890260')}
-        </Text>
-      )}
-      <Text style={styles.fallbackNoticeText}>
-        {getRelaxedStageLabel(relaxedStage)}
-        {removedFilterLabels.length > 0 ? ` — ${removedFilterLabels.join(', ')}` : ''}
-      </Text>
-      <Pressable
-        onPress={onClearAll}
-        style={styles.fallbackNoticeAction}
-        accessibilityRole="button"
-        accessibilityLabel={i18nT('travel:components.listTravel.parts.ListTravelTopContent.sbrosit_usloviya_i_pokazat_vse_marshruty_db3cc1e4')}
-      >
-        <Text style={styles.fallbackNoticeActionText}>{i18nT('travel:components.listTravel.parts.ListTravelTopContent.sbrosit_usloviya_8558df42')}</Text>
-      </Pressable>
-    </View>
-  ) : null
-
-  if (!fallbackNotice && !exportControls) return null
+}: RelaxationNoticeProps) {
+  const { t } = useTranslation()
+  const total = formatInteger(alternativesCount)
 
   return (
-    <>
-      {fallbackNotice}
-      {exportControls}
-    </>
+    <View style={styles.fallbackNotice} testID="travel-results-fallback-notice">
+      <Text style={styles.fallbackNoticeText}>
+        {strictCount === 0
+          ? t('travel:components.listTravel.parts.ListTravelTopContent.noExactMatches')
+          : t('travel:components.listTravel.parts.ListTravelTopContent.exactMatchesCount', { total: formatInteger(strictCount) })}
+      </Text>
+      <Heading level={2} style={styles.fallbackNoticeTitle}>
+        {removedMonthLabel
+          ? t('travel:components.listTravel.parts.ListTravelTopContent.alternativesWithoutMonth', { month: removedMonthLabel, total })
+          : t('travel:components.listTravel.parts.ListTravelTopContent.alternativesCount', { total })}
+      </Heading>
+      {!removedMonthLabel && (
+        <Text style={styles.fallbackNoticeText}>
+          {getRelaxedStageLabel(stage)}
+          {removedFilterLabels.length > 0 ? ` — ${formatList(removedFilterLabels)}` : ''}
+        </Text>
+      )}
+      <Button
+        label={onRemoveMonth
+          ? t('travel:components.listTravel.parts.ListTravelTopContent.removeMonthFilter')
+          : t('travel:components.listTravel.parts.ListTravelTopContent.sbrosit_usloviya_8558df42')}
+        accessibilityLabel={onRemoveMonth
+          ? undefined
+          : t('travel:components.listTravel.parts.ListTravelTopContent.sbrosit_usloviya_i_pokazat_vse_marshruty_db3cc1e4')}
+        onPress={onRemoveMonth ?? onClearAll}
+        variant="soft"
+        size="sm"
+        style={styles.fallbackNoticeAction}
+      />
+    </View>
   )
 }

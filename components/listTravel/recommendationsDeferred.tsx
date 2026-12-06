@@ -1,11 +1,5 @@
 import React, { lazy } from 'react'
-
-export type WeeklyHighlightsComponent = React.ComponentType<{
-  showHeader?: boolean
-  enabled?: boolean
-  forceVisible?: boolean
-  onVisibilityChange?: (visible: boolean) => void
-}>
+import type WeeklyHighlightsView from '@/components/travel/WeeklyHighlights'
 
 export type PersonalizedRecommendationsComponent = React.ComponentType<{
   showHeader?: boolean
@@ -23,5 +17,5 @@ export const PersonalizedRecommendations = lazy(async () => {
 
 export const WeeklyHighlights = lazy(async () => {
   const m: any = await import('@/components/travel/WeeklyHighlights')
-  return { default: (m?.default ?? m?.WeeklyHighlights) as WeeklyHighlightsComponent }
+  return { default: (m?.default ?? m?.WeeklyHighlights) as typeof WeeklyHighlightsView }
 })

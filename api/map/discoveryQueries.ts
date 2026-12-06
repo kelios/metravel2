@@ -63,9 +63,12 @@ export const fetchTravelsPopular = async (options?: ApiOptions): Promise<Travels
   }
 };
 
-export const fetchTravelsOfMonth = async (options?: ApiOptions): Promise<TravelsMap> => {
+export const fetchTravelsOfMonth = async (options?: ApiOptions & { countryId?: number }): Promise<TravelsMap> => {
   try {
-    const urlTravel = withOptionalLimit(GET_TRAVELS_OF_MONTH, options?.limit);
+    const url = options?.countryId === undefined
+      ? GET_TRAVELS_OF_MONTH
+      : `${GET_TRAVELS_OF_MONTH}?${new URLSearchParams({ where: JSON.stringify({ countries: [options.countryId] }) })}`;
+    const urlTravel = withOptionalLimit(url, options?.limit);
     const res = await fetchPublicWithSession(urlTravel, { signal: options?.signal }, DEFAULT_TIMEOUT);
     if (!res.ok) {
       const err = new Error(`HTTP ${res.status}: ${res.statusText}`);

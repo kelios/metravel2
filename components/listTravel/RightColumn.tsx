@@ -58,6 +58,8 @@ export interface RightColumnProps {
     onRemove: () => void
   }>
   topContent?: React.ReactNode
+  relaxationNotice?: React.ReactNode
+  monthlyHighlightsCountryId?: number
   isRecommendationsVisible: boolean
   handleRecommendationsVisibilityChange: (visible: boolean) => void
   activeFiltersCount: number
@@ -129,6 +131,8 @@ const RightColumn: React.FC<RightColumnProps> = (
      onClearAll,
      activeConditionChips = [],
      topContent,
+     relaxationNotice,
+     monthlyHighlightsCountryId,
      isRecommendationsVisible,
      handleRecommendationsVisibilityChange,
      activeFiltersCount,
@@ -474,11 +478,12 @@ const RightColumn: React.FC<RightColumnProps> = (
           >
             {showRecommendations && (
               <Suspense fallback={<RecommendationsPlaceholder />}>
-                <RecommendationsTabs />
+                <RecommendationsTabs monthlyHighlightsCountryId={monthlyHighlightsCountryId} />
               </Suspense>
             )}
           </View>
           ) : null}
+          {relaxationNotice ? <View style={paddingHorizontalStyle}>{relaxationNotice}</View> : null}
         </>
       )
     }, [
@@ -486,7 +491,9 @@ const RightColumn: React.FC<RightColumnProps> = (
       hasLoadedResults,
       isMobile,
       listIntroContent,
+      monthlyHighlightsCountryId,
       paddingHorizontalStyle,
+      relaxationNotice,
       showRecommendations,
     ]);
 

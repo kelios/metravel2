@@ -3,7 +3,8 @@ import { Platform } from 'react-native'
 import { useLocalSearchParams, usePathname, useRouter } from 'expo-router'
 import { useRoute } from 'expo-router'
 import RenderTravelItem from './RenderTravelItem'
-import ListTravelTopContent from './parts/ListTravelTopContent'
+import ListTravelRelaxationNotice from './parts/ListTravelTopContent'
+import ListTravelExportControls from './ListTravelExportControls'
 import QuickFilterChips from './QuickFilterChips'
 import ListTravelLayout from './parts/ListTravelLayout'
 import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
@@ -16,7 +17,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { markSsgFirstScreenReady, useHydrationReady } from '@/hooks/useHydrationReady'
 import type { Travel } from '@/types/types'
 import { omitTravelSortQueryParams } from '@/api/travelQueryShared'
-import { SEARCH_DEBOUNCE } from './utils/listTravelConstants'
+import { BELARUS_ID, SEARCH_DEBOUNCE } from './utils/listTravelConstants'
 import { useListTravelFilters } from './hooks/useListTravelFilters'
 import { useListTravelData } from './hooks/useListTravelData'
 import { useListTravelFilterOptions, useListTravelFacets } from './hooks/useListTravelFilterData'
@@ -28,6 +29,7 @@ import {
   buildActiveConditionChips,
   buildEmptyStateMessage,
   buildSearchAnalyticsFilters,
+  summarizeFilterValues,
 } from './ListTravelBase.helpers'
 import type { ActiveConditionChip } from './ListTravelBase.helpers'
 import { useRecommendationsVisibility } from './hooks/useRecommendationsVisibility'
@@ -471,13 +473,39 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       ? relaxation.stage
       : undefined;
     const hasDisplayedItems = travels.length > 0;
-    const showRelaxationNotice = !!relaxedStage && hasDisplayedItems;
-    const removedFilterLabels = useMemo(() => (relaxation?.removedFilterKeys ?? []).flatMap((key) => {
-      const label = activeConditionChips.find((chip) => chip.key === key)?.label
-        ?? filterGroups.find((group) => group.key === key)?.title
-        ?? (key === 'countries' ? i18nT('travel:components.listTravel.utils.filterGroups.strany_a1b4317d') : undefined);
-      return label ? [label] : [];
-    }), [activeConditionChips, filterGroups, relaxation]);
+    const strictResultCount = relaxedStage && hasDisplayedItems && relaxation ? relaxation.strictCount : total;
+    // The hub always requests Belarus, even when its URL contains another country.
+    const catalogCountryName = isTravelBy ? i18nT('navigationStatic:constants.headerNavigation.belarus_df5087c4') : undefined;
+    const relaxationNotice = useMemo(() => {
+      if (!relaxedStage || !relaxation || !hasDisplayedItems) return null;
+
+      const { removedFilterKeys, strictCount } = relaxation;
+      const removeMonth = removedFilterKeys.includes('month') && filter.month?.length
+        ? () => handleFilterSelect('month', undefined)
+        : undefined;
+      const removedMonthLabel = removeMonth && removedFilterKeys.length === 1
+        ? summarizeFilterValues('', filter.month, options?.month, { includeTitle: false }) ?? undefined
+        : undefined;
+      const removedFilterLabels = removedFilterKeys.flatMap((key) => {
+        if (key === 'countries' && catalogCountryName) return [catalogCountryName];
+        const label = activeConditionChips.find((chip) => chip.key === key)?.label
+          ?? filterGroups.find((group) => group.key === key)?.title
+          ?? (key === 'countries' ? i18nT('travel:components.listTravel.utils.filterGroups.strany_a1b4317d') : undefined);
+        return label ? [label] : [];
+      });
+      return (
+        <ListTravelRelaxationNotice
+          stage={relaxedStage}
+          strictCount={strictCount}
+          alternativesCount={total}
+          removedFilterLabels={removedFilterLabels.length === removedFilterKeys.length ? removedFilterLabels : []}
+          removedMonthLabel={removedMonthLabel}
+          onRemoveMonth={removeMonth}
+          onClearAll={handleClearAll}
+          styles={styles}
+        />
+      );
+    }, [activeConditionChips, catalogCountryName, filter.month, filterGroups, handleClearAll, handleFilterSelect, hasDisplayedItems, options?.month, relaxation, relaxedStage, styles, total]);
 
     const authorFeedbackSlots = useMemo(
       () => (isMeTravel ? resolveListFeedbackSlots(travels) : undefined),
@@ -501,7 +529,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       isZeroResults: showEmptyState,
       isError,
       resultsCount: total,
-      relaxedFilters: showRelaxationNotice,
+      relaxedFilters: Boolean(relaxedStage && hasDisplayedItems),
     });
 
     const renderTravelListItem = useCallback(
@@ -622,18 +650,12 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     );
 
     const topContent = useMemo(() => {
-      if (!staleContentMeta && !isExport && !showRelaxationNotice) return null;
+      if (!staleContentMeta && !isExport) return null;
       return (
         <>
           <StaleContentBanner meta={staleContentMeta} />
-          {(isExport || showRelaxationNotice) ? (
-            <ListTravelTopContent
-              isExport={isExport}
-              relaxedStage={showRelaxationNotice ? relaxedStage : undefined}
-              strictCount={relaxation?.strictCount}
-              removedFilterLabels={removedFilterLabels}
-              onClearAll={handleClearAll}
-              styles={styles}
+          {isExport ? (
+            <ListTravelExportControls
               isMobile={isMobileDevice}
               travels={travels}
               selected={exportState.selected}
@@ -652,19 +674,12 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           ) : null}
         </>
       );
-    // Intentional granular deps (styles.* sub-keys) to avoid recompute on styles object-identity change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
       baseSettings,
       clearSelection,
       staleContentMeta,
       travels,
       exportState.selected,
-      relaxedStage,
-      relaxation?.strictCount,
-      removedFilterLabels,
-      showRelaxationNotice,
-      handleClearAll,
       hasSelection,
       isExport,
       isMobileDevice,
@@ -674,11 +689,6 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       selectionCount,
       settingsSummary,
       setLastSettings,
-      styles.fallbackNotice,
-      styles.fallbackNoticeAction,
-      styles.fallbackNoticeActionText,
-      styles.fallbackNoticeText,
-      styles.fallbackNoticeTitle,
       toggleSelectAll,
       userId,
     ]);
@@ -715,7 +725,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         filterGroups,
         filter,
         onSelect: handleFilterSelect,
-        total,
+        total: strictResultCount,
         isSuper,
         isMeTravel,
         setSearch,
@@ -739,10 +749,12 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         onClearAll: handleClearAll,
         activeConditionChips,
         topContent,
+        relaxationNotice,
+        monthlyHighlightsCountryId: isTravelBy ? BELARUS_ID : undefined,
         isRecommendationsVisible,
         handleRecommendationsVisibilityChange,
         activeFiltersCount,
-        total,
+        total: strictResultCount,
         contentPadding,
         showInitialLoading: isInitialLoading,
         isSearchPending,

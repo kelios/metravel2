@@ -9,9 +9,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useThemedColors } from '@/hooks/useTheme';
-import { globalFocusStyles } from '@/styles/globalFocus'; // ✅ ИСПРАВЛЕНИЕ: Импорт focus-стилей
 import Button from '@/components/ui/Button';
-import Chip from '@/components/ui/Chip';
 import { translate as i18nT } from '@/i18n'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { EMPTY_STATE_LAYOUT } from './emptyStateLayout'
@@ -107,18 +105,18 @@ function EmptyState({
         <Text style={[styles.description, { color: colors.textMuted }]}>{description}</Text>
       ) : null}
 
-      {/* ✅ UX УЛУЧШЕНИЕ: Предложения для поиска */}
       {suggestions.length > 0 && (
         <View style={styles.suggestionsContainer}>
           <Text style={styles.suggestionsTitle}>{i18nT('shared:components.ui.EmptyState.poprobuyte_e633baed')}</Text>
           <View style={styles.suggestionsList}>
             {suggestions.map((suggestion, index) => (
-              <Chip
+              <Text
                 key={index}
-                label={suggestion}
-                style={[styles.suggestionChip, globalFocusStyles.focusable]}
+                style={styles.suggestionText}
                 testID={`empty-state-suggestion-${index}`}
-              />
+              >
+                {suggestion}
+              </Text>
             ))}
           </View>
         </View>
@@ -308,17 +306,16 @@ const fullStyleSpec = (
     marginBottom: 12,
   },
   suggestionsList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    justifyContent: 'center',
+    gap: DESIGN_TOKENS.spacing.xs,
     maxWidth: Platform.select({
       default: 320,
       web: 500,
     }),
   },
-  suggestionChip: {
-    backgroundColor: colors.mutedBackground, // ✅ ИСПРАВЛЕНИЕ: Используем единый цвет
+  suggestionText: {
+    textAlign: 'center',
+    color: colors.text,
+    fontSize: DESIGN_TOKENS.typography.sizes.sm,
   },
   examplesContainer: {
     marginTop: 24,

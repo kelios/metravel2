@@ -28,9 +28,10 @@ interface WeeklyHighlightsProps {
     showHeader?: boolean;
     enabled?: boolean;
     showStatus?: boolean;
+    countryId?: number;
 }
 
-function WeeklyHighlights({ forceVisible, onVisibilityChange, showHeader = true, enabled = true, showStatus = false }: WeeklyHighlightsProps) {
+function WeeklyHighlights({ forceVisible, onVisibilityChange, showHeader = true, enabled = true, showStatus = false, countryId }: WeeklyHighlightsProps) {
     const router = useRouter();
     const { t } = useTranslation();
     const { viewHistory } = useFavorites();
@@ -89,8 +90,12 @@ function WeeklyHighlights({ forceVisible, onVisibilityChange, showHeader = true,
 
     // Получаем популярные путешествия месяца
     const { data: popularTravels, isPending, isError } = useQuery({
-        queryKey: queryKeys.travelsOfMonth(),
-        queryFn: ({ signal }) => fetchTravelsOfMonth({ signal, throwOnError: true }),
+        queryKey: queryKeys.travelsOfMonth(countryId),
+        queryFn: ({ signal }) => fetchTravelsOfMonth({
+            signal,
+            throwOnError: true,
+            ...(countryId === undefined ? {} : { countryId }),
+        }),
         ...queryConfigs.static,
         enabled,
     });
@@ -138,7 +143,7 @@ function WeeklyHighlights({ forceVisible, onVisibilityChange, showHeader = true,
 
     // Условный возврат после всех хуков
     if (highlights.length === 0) {
-        if (!showStatus || !enabled || forceVisible === false) return null;
+        if (!(showStatus || countryId !== undefined) || !enabled || forceVisible === false) return null;
         const statusKey = isPending
             ? 'travel:components.travel.WeeklyHighlights.collectionLoading'
             : isError
