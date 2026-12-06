@@ -121,6 +121,8 @@ export const mapGenerated1 = {
   "components.MapPage.FiltersPanelRouteSection.ochistit_marshrut_cf553839": "Wyczyść trasę",
   "components.MapPage.FiltersPanelRouteSection.otsenka_b6ef51eb": "ocena",
   "components.MapPage.FiltersPanelRouteSection.snachala_vyberite_start_i_finish_ffb07516": "Najpierw wybierz początek i koniec",
+  "components.MapPage.FiltersPanelRouteSection.address_draft": "Wybierz adres z listy albo anuluj edycję.",
+  "components.MapPage.FiltersPanelRouteSection.cancel_address_edit": "Anuluj edycję",
   "components.MapPage.FiltersPanelRouteSection.tochki_marshruta_0250dc3a": "Punkty orientacyjne",
   "components.MapPage.FiltersPanelRouteSection.transport_aa70a7ea": "Transportu",
   "components.MapPage.FiltersPanelRouteSection.udalit_tochku_value1_928ec407": "Usuń punkt: {{value1}}",

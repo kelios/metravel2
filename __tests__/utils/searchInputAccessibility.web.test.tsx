@@ -32,10 +32,42 @@ it('produces one real RNW searchbox; the same input without semantics produces z
   }
 })
 
+it('links the real RNW combobox to its visible list and selected option', async () => {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root: Root = createRoot(container)
+  const render = (expanded: boolean) => ReactActual.act(async () => root.render(ReactActual.createElement(
+    ReactActual.Fragment,
+    null,
+    ReactActual.createElement(RN.TextInput, searchProps({ expanded, listId: 'results', activeOptionId: 'option' })),
+    expanded ? ReactActual.createElement(RN.View, { nativeID: 'results', role: 'listbox' },
+      ReactActual.createElement(RN.View, { nativeID: 'option', role: 'option' })) : null,
+  )))
+  try {
+    await render(true)
+    const input = container.querySelector('input[role="combobox"]')
+    expect(input?.getAttribute('aria-autocomplete')).toBe('list')
+    expect(input?.getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById(input?.getAttribute('aria-controls') ?? '')?.getAttribute('role')).toBe('listbox')
+    expect(document.getElementById(input?.getAttribute('aria-activedescendant') ?? '')?.getAttribute('role')).toBe('option')
+
+    await render(false)
+    expect(input?.getAttribute('aria-expanded')).toBe('false')
+    expect(input?.hasAttribute('aria-controls')).toBe(false)
+    expect(input?.hasAttribute('aria-activedescendant')).toBe(false)
+  } finally {
+    await ReactActual.act(async () => root.unmount())
+    container.remove()
+  }
+})
+
 it.each(['ios', 'android'] as const)('uses the native search accessibility role on %s', (os) => {
   const original = RN.Platform.OS
   Object.defineProperty(RN.Platform, 'OS', { configurable: true, value: os })
-  try { expect(searchProps()).toEqual({ accessibilityRole: 'search' }) }
+  try {
+    expect(searchProps()).toEqual({ accessibilityRole: 'search' })
+    expect(searchProps({ expanded: true, listId: 'results' })).toEqual({ accessibilityRole: 'search' })
+  }
   finally { Object.defineProperty(RN.Platform, 'OS', { configurable: true, value: original }) }
 })
 

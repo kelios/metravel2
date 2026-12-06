@@ -7,6 +7,8 @@ import { formatPlaceCountBadge } from '@/components/MapPage/placeCountBadge';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import MapIcon from './MapIcon';
 import CardActionPressable from '@/components/ui/CardActionPressable';
+import { moveMapChoiceFocus } from './mapChoiceKeyboard';
+import { webViewKeyboardProps } from '@/utils/webProps';
 
 type Tone = 'default' | 'subtle';
 
@@ -49,6 +51,7 @@ interface SegmentedControlProps {
   tone?: Tone;
   iconOnly?: boolean;
   activateOnPressInNative?: boolean;
+  webKeyboardNavigation?: boolean;
 }
 
 const SegmentedControl: React.FC<SegmentedControlProps> = ({
@@ -66,6 +69,7 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
   tone = 'default',
   iconOnly = false,
   activateOnPressInNative = false,
+  webKeyboardNavigation = false,
 }) => {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const colors = useThemedColors();
@@ -75,6 +79,9 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
   );
 
   const activeIndex = options.findIndex((o) => o.key === value);
+  const useWebRovingFocus = Platform.OS === 'web' && webKeyboardNavigation && role === 'radio';
+  const tabIndexOption = options.find(option => option.key === value && !disabledKeys.includes(option.key))
+    ?? options.find(option => !disabledKeys.includes(option.key));
   const pillAnim = useRef(new Animated.Value(activeIndex >= 0 ? activeIndex : 0)).current;
 
   useEffect(() => {
@@ -99,6 +106,9 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
       style={styles.segmentedControl}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
+      {...(useWebRovingFocus ? webViewKeyboardProps({
+        onKeyDown: event => moveMapChoiceFocus(event, 'radio'),
+      }) : null)}
     >
       <Animated.View
         style={[
@@ -140,6 +150,7 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
             onHoverIn={() => setHoveredKey(key)}
             onHoverOut={() => setHoveredKey((current) => (current === key ? null : current))}
             disabled={isDisabled}
+            webTabIndex={useWebRovingFocus ? (tabIndexOption?.key === key && !isDisabled ? 0 : -1) : undefined}
             accessibilityState={
               role === 'radio'
                 ? ({ checked: active, disabled: isDisabled } as any)

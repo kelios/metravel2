@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native'
 
@@ -18,7 +19,7 @@ import { CoordinateConverter } from '@/utils/coordinateConverter'
 import MapIcon from './MapIcon'
 import IconButton from '@/components/ui/IconButton'
 import { translatePlural, translate as i18nT } from '@/i18n'
-import { searchInputAccessibilityProps } from '@/utils/webProps'
+import { searchInputAccessibilityProps, webAccessibilityProps, webViewKeyboardProps } from '@/utils/webProps'
 
 
 // Совпадает с порогом внутри `useLocationSearchQuery` (#1819): здесь он нужен
@@ -74,12 +75,20 @@ function parseCoordinatesInput(query: string): LatLng | null {
 
 interface AddressSearchProps {
   placeholder?: string
-  onAddressSelect: (address: string, coords: LatLng) => void
+  onAddressSelect: (address: string, coords: LatLng) => boolean | void
   value?: string
   label?: string
   enableCoordinateInput?: boolean
   onClear?: () => void
   dense?: boolean
+  draft?: AddressDraft
+  testID?: string
+}
+
+export type AddressDraft = {
+  text: string | null
+  onChange: (text: string | null) => void
+  inputRef?: React.RefObject<TextInputInstance | null>
 }
 
 const AddressSearch: React.FC<AddressSearchProps> = ({
@@ -90,12 +99,23 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
   enableCoordinateInput = false,
   onClear,
   dense = false,
+  draft: webDraft,
+  testID,
 }) => {
-  const [query, setQuery] = useState(value)
+  const isWeb = Platform.OS === 'web'
+  const draft = isWeb ? webDraft : undefined
+  const [localQuery, setLocalQuery] = useState(value)
+  const query = draft ? (draft.text ?? value) : localQuery
   const [showResults, setShowResults] = useState(false)
-  const [searchEnabled, setSearchEnabled] = useState(false)
+  const [lookupRequested, setLookupRequested] = useState(false)
+  const [activeResultId, setActiveResultId] = useState<string>()
+  const id = useId()
+  const inputId = `address-input-${id}`
+  const listId = `address-list-${id}`
+  const searchEnabled = lookupRequested && (!draft || draft.text !== null)
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS)
   const trimmedQuery = debouncedQuery.trim()
+  const isCurrentQuery = trimmedQuery === query.trim()
   const colors = useThemedColors()
   const styles = useMemo(() => getStyles(colors, dense), [colors, dense])
 
@@ -119,70 +139,119 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
     isFetching: loading,
     isError,
     refetch,
-  } = useLocationSearchQuery({ query: debouncedQuery, enabled: searchEnabled })
+  } = useLocationSearchQuery({ query: debouncedQuery, enabled: searchEnabled && (!isWeb || isCurrentQuery) })
 
   const handleQueryChange = useCallback((text: string) => {
-    setQuery(text)
-    setSearchEnabled(true)
-    if (text.trim().length < MIN_QUERY_LENGTH) setShowResults(false)
+    if (draft) draft.onChange(text === value ? null : text)
+    else setLocalQuery(text)
+    setLookupRequested(true)
+    if (isWeb || text.trim().length < MIN_QUERY_LENGTH) setShowResults(isWeb)
+    setActiveResultId(undefined)
+  }, [draft, isWeb, value])
+
+  const closeResults = useCallback(() => {
+    setShowResults(false)
+    setActiveResultId(undefined)
   }, [])
 
-  const handleSelectResult = useCallback(
-    (result: LocationSearchResult) => {
-      const lat = parseFloat(result.lat)
-      const lng = parseFloat(result.lon)
-      setQuery(result.display_name)
-      setSearchEnabled(false)
-      setShowResults(false)
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
-      onAddressSelect(result.display_name, { lat, lng })
+  const confirmAddress = useCallback(
+    (address: string, coordinates: LatLng) => {
+      if (onAddressSelect(address, coordinates) === false && isWeb) return
+      if (draft) draft.onChange(null)
+      else setLocalQuery(address)
+      setLookupRequested(false)
+      closeResults()
     },
-    [onAddressSelect],
+    [closeResults, draft, isWeb, onAddressSelect],
   )
 
+  const handleSelectResult = (result: LocationSearchResult) => {
+    const lat = parseFloat(result.lat)
+    const lng = parseFloat(result.lon)
+    if (Number.isFinite(lat) && Number.isFinite(lng)) confirmAddress(result.display_name, { lat, lng })
+  }
+
   const handleClear = useCallback(() => {
-    setQuery('')
-    setSearchEnabled(false)
-    setShowResults(false)
+    if (draft) draft.onChange(null)
+    else setLocalQuery('')
+    setLookupRequested(false)
+    closeResults()
     onClear?.()
-  }, [onClear])
+  }, [closeResults, draft, onClear])
 
   const trySubmitCoords = useCallback(() => {
     if (!enableCoordinateInput) return false
     const coords = parseCoordinatesInput(query)
     if (!coords) return false
-    setShowResults(false)
-    onAddressSelect(`${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`, coords)
+    const address = `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`
+    if (isWeb) confirmAddress(address, coords)
+    else {
+      closeResults()
+      onAddressSelect(address, coords)
+    }
     return true
-  }, [enableCoordinateInput, onAddressSelect, query])
+  }, [closeResults, confirmAddress, enableCoordinateInput, isWeb, onAddressSelect, query])
 
   useEffect(() => {
-    setQuery(value || '')
-    setSearchEnabled(false)
-    setShowResults(false)
-  }, [value])
+    setLocalQuery(value)
+    setLookupRequested(false)
+    closeResults()
+  }, [closeResults, value])
 
-  // Длину считаем по обрезанной строке — ровно как `useLocationSearchQuery`.
-  // Иначе «  ав  » прошло бы порог здесь, но не в запросе, и форма показала бы
-  // «ничего не найдено» на запрос, которого не было.
+  const hasResults = searchEnabled && isCurrentQuery && !isError && results.length > 0
+  const nativeResultsAvailable = searchEnabled && trimmedQuery.length >= MIN_QUERY_LENGTH && results.length > 0
+  const expanded = showResults && (isWeb ? hasResults : results.length > 0)
+  const activeIndex = isWeb && expanded ? results.findIndex(item => item.place_id === activeResultId) : -1
+  const activeOptionId = activeIndex < 0 ? undefined : `${listId}-${activeResultId}`
+
   useEffect(() => {
-    if (searchEnabled && trimmedQuery.length >= MIN_QUERY_LENGTH && results.length > 0) {
-      setShowResults(true)
-    }
-  }, [trimmedQuery.length, results.length, searchEnabled])
+    if (!isWeb && nativeResultsAvailable) setShowResults(true)
+  }, [isWeb, nativeResultsAvailable, results.length, trimmedQuery.length])
 
-  const handleFocus = useCallback(() => {
-    if (searchEnabled && trimmedQuery.length >= MIN_QUERY_LENGTH && results.length > 0) {
-      setShowResults(true)
+  useEffect(() => {
+    if (isWeb && activeOptionId) {
+      document.getElementById(activeOptionId)?.scrollIntoView?.({ block: 'nearest' })
     }
-  }, [searchEnabled, trimmedQuery.length, results.length])
+  }, [activeOptionId, isWeb])
+
+  const handleWebKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.target !== document.getElementById(inputId) || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    switch (event.key) {
+      case 'Tab':
+        closeResults()
+        break
+      case 'Escape':
+        if (!showResults) return
+        event.preventDefault()
+        closeResults()
+        break
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        if (!hasResults) return
+        event.preventDefault()
+        const step = event.key === 'ArrowDown' ? 1 : -1
+        const from = activeIndex < 0 && step < 0 ? 0 : activeIndex
+        const nextIndex = (from + step + results.length) % results.length
+        setShowResults(true)
+        setActiveResultId(results[nextIndex].place_id)
+        break
+      }
+      case 'Enter':
+        if (activeIndex < 0) return
+        event.preventDefault()
+        handleSelectResult(results[activeIndex])
+        break
+    }
+  }
 
   const showErrorState =
+    (!isWeb || (showResults && isCurrentQuery)) &&
     !loading &&
     isError &&
     searchEnabled &&
     trimmedQuery.length >= MIN_QUERY_LENGTH
   const showEmptyState =
+    (!isWeb || (showResults && isCurrentQuery)) &&
     !loading &&
     !isError &&
     searchEnabled &&
@@ -195,7 +264,10 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
     query.trim().length < MIN_QUERY_LENGTH
 
   return (
-    <View style={styles.container}>
+    <View
+      style={styles.container}
+      {...webViewKeyboardProps({ onKeyDownCapture: handleWebKeyDown })}
+    >
       {label && <Text style={styles.label}>{label}</Text>}
 
       <View style={styles.inputContainer}>
@@ -207,15 +279,18 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
         />
 
         <TextInput
+          ref={draft?.inputRef}
+          testID={testID}
+          nativeID={isWeb ? inputId : undefined}
           style={styles.input}
           value={query}
           onChangeText={handleQueryChange}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
-          onFocus={handleFocus}
+          onFocus={() => { if (isWeb || nativeResultsAvailable) setShowResults(true) }}
           onSubmitEditing={trySubmitCoords}
           accessibilityLabel={placeholder}
-          {...searchInputAccessibilityProps()}
+          {...searchInputAccessibilityProps({ expanded, listId, activeOptionId })}
           returnKeyType="search"
         />
 
@@ -234,10 +309,11 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
         )}
       </View>
 
-      {showResults && results.length > 0 && (
+      {expanded && (
         <View
           style={styles.resultsContainer}
-          accessibilityRole={Platform.OS === 'web' ? ('listbox' as any) : 'list'}
+          nativeID={isWeb ? listId : undefined}
+          accessibilityRole={isWeb ? 'listbox' : 'list'}
           accessibilityLabel={i18nT('map:components.MapPage.AddressSearch.rezultaty_poiska_adresa_cf35a8de')}
         >
           <FlatList
@@ -247,10 +323,15 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
               <Pressable
                 style={({ pressed }) => [
                   styles.resultItem,
-                  pressed && styles.resultItemPressed,
+                  (pressed || (isWeb && activeResultId === item.place_id)) && styles.resultItemPressed,
                 ]}
                 onPress={() => handleSelectResult(item)}
-                accessibilityRole={Platform.OS === 'web' ? ('option' as any) : 'button'}
+                {...(isWeb ? webAccessibilityProps({
+                  role: 'option',
+                  id: `${listId}-${item.place_id}`,
+                  tabIndex: -1,
+                  'aria-selected': activeResultId === item.place_id,
+                }) : { accessibilityRole: 'button' as const })}
                 accessibilityLabel={item.display_name}
               >
                 <MapIcon name="place" size={18} color={colors.primaryDark} />

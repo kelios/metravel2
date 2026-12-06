@@ -6,6 +6,7 @@ import type { MapPointCountScope } from '@/utils/mapPointCount';
 
 type CategoryOption = string | { id?: string | number; name?: string; value?: string };
 type MapOverlayOption = { id: string; title: string };
+export type MapRouteAddressSelect = (address: string, coords: LatLng, isStart: boolean) => boolean | void;
 
 /**
  * Filters context value type
@@ -74,8 +75,9 @@ export interface FiltersContextValue {
   onRouteHintDismiss?: () => void;
 
   // Address
-  onAddressSelect?: (address: string, coords: LatLng, isStart: boolean) => void;
+  onAddressSelect?: MapRouteAddressSelect;
   onAddressClear?: (isStart: boolean) => void;
+  onRouteAddressDraftChange?: (active: boolean) => void;
 
   // Routing state
   routingLoading: boolean;
@@ -164,6 +166,7 @@ const FILTERS_CONTEXT_KEYS = [
   'onRouteHintDismiss',
   'onAddressSelect',
   'onAddressClear',
+  'onRouteAddressDraftChange',
   'routingLoading',
   'routingError',
   'onBuildRoute',

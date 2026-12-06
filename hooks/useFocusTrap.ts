@@ -8,6 +8,7 @@ interface UseFocusTrapOptions {
   enabled?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
   returnFocus?: RefObject<HTMLElement | null>;
+  onEscape?: () => void;
 }
 
 const activeFocusTraps: HTMLElement[] = [];
@@ -18,7 +19,7 @@ export function useFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
   options: UseFocusTrapOptions = {}
 ) {
-  const { enabled = true, initialFocus, returnFocus } = options;
+  const { enabled = true, initialFocus, returnFocus, onEscape } = options;
   const previousActiveElement = useRef<HTMLElement | null>(null);
 
   const effect = Platform.OS === 'web' ? useLayoutEffect : useEffect;
@@ -137,12 +138,12 @@ export function useFocusTrap(
     };
 
     const handleEscape = (e: KeyboardEvent) => {
-      if (
-        e.key === 'Escape' &&
-        activeFocusTraps.at(-1) === container &&
-        returnFocus?.current
-      ) {
-        returnFocus.current.focus();
+      if (e.key !== 'Escape' || activeFocusTraps.at(-1) !== container) return;
+      if (onEscape) {
+        e.preventDefault();
+        onEscape();
+      } else {
+        returnFocus?.current?.focus();
       }
     };
 
@@ -195,5 +196,5 @@ export function useFocusTrap(
         }
       }
     };
-  }, [enabled, containerRef, initialFocus, returnFocus]);
+  }, [enabled, containerRef, initialFocus, returnFocus, onEscape]);
 }

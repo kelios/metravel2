@@ -286,13 +286,16 @@ describe('web tour follows rendered target movement (#2305)', () => {
     await fireEvent.press(view.getByTestId('onboarding-next'))
     await act(() => jest.advanceTimersByTime(30))
     expect(query).toHaveBeenCalledWith('[data-testid="map-panel-tab-filters"]')
-    expect(StyleSheet.flatten(view.getByTestId('onboarding-spotlight').props.style).top).toBe(82)
+    const spotlightTop = () => StyleSheet.flatten(
+      view.getByTestId('onboarding-spotlight', { includeHiddenElements: true }).props.style,
+    ).top
+    expect(spotlightTop()).toBe(82)
     targetTop = 260
     await act(() => { window.dispatchEvent(new Event('resize')); jest.advanceTimersByTime(30) })
-    expect(StyleSheet.flatten(view.getByTestId('onboarding-spotlight').props.style).top).toBe(192)
+    expect(spotlightTop()).toBe(192)
     frameTop = 100
     await act(() => { window.dispatchEvent(new Event('scroll')); jest.advanceTimersByTime(30) })
-    expect(StyleSheet.flatten(view.getByTestId('onboarding-spotlight').props.style).top).toBe(156)
+    expect(spotlightTop()).toBe(156)
     await view.unmount()
     target.remove()
     query.mockRestore()

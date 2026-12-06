@@ -50,6 +50,20 @@ describe('routeStore endpoint validation (#3598)', () => {
     expect(summary()).toEqual([['start', 'Минск'], ['end', 'Борисов']]);
   });
 
+  it('reports a rejected form edit without mutating its previously confirmed route', () => {
+    const { setEndpoint } = useRouteStore.getState();
+    act(() => {
+      setEndpoint('start', MINSK, 'Минск');
+      setEndpoint('end', BORISOV, 'Борисов');
+    });
+    const confirmedState = useRouteStore.getState();
+    act(() => {
+      expect(setEndpoint('end', NEAR_MINSK, 'Рядом', { preserveRouteOnReject: true }))
+        .toEqual({ ok: false, error: expect.any(String) });
+    });
+    expect(useRouteStore.getState()).toBe(confirmedState);
+  });
+
   it('a successful replacement clears a previous rejection', () => {
     act(() => {
       useRouteStore.getState().setEndpoint('start', MINSK, 'Минск');

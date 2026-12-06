@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 import { haversineMeters as haversineMetersLatLng } from '@/utils/geoDistance'
 
 import Button from '@/components/ui/Button'
 import IconButton from '@/components/ui/IconButton'
-import RouteBuilder from '@/components/MapPage/RouteBuilder'
+import RouteBuilder, { type RouteAddressDrafts } from '@/components/MapPage/RouteBuilder'
 import RoutingStatus from '@/components/MapPage/RoutingStatus'
 import RouteStepBlock from '@/components/MapPage/RouteStepBlock'
 import SegmentedControl from '@/components/MapPage/SegmentedControl'
@@ -12,7 +12,7 @@ import ValidationMessage from '@/components/MapPage/ValidationMessage'
 import MapIcon from './MapIcon'
 import { RouteValidator } from '@/utils/routeValidator'
 import type { ThemedColors } from '@/hooks/useTheme'
-import type { LatLng } from '@/types/coordinates'
+import type { MapRouteAddressSelect } from '@/context/MapFiltersContext'
 import type { RoutePoint } from '@/types/route'
 import {
   getTransportLabel,
@@ -86,8 +86,9 @@ interface FiltersPanelRouteSectionProps {
   onClearRoute?: () => void
   swapStartEnd?: () => void
   onRetryRoute?: () => void
-  onAddressSelect?: (address: string, coords: LatLng, isStart: boolean) => void
+  onAddressSelect?: MapRouteAddressSelect
   onAddressClear?: (isStart: boolean) => void
+  addressDrafts?: RouteAddressDrafts
 }
 
 const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
@@ -112,6 +113,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
   onRetryRoute,
   onAddressSelect,
   onAddressClear,
+  addressDrafts,
 }) => {
   // #1491: те же четыре слота стилей получает панель планировщика поездки —
   // разметка шага одна на два экрана, токены остаются за поверхностью.
@@ -130,6 +132,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
   const hasTwoPoints = mode === 'route' && routePoints.length >= 2
   const remainingPoints = Math.max(0, 2 - routePoints.length)
   const selectedTransportLabel = getTransportLabel(transportMode)
+  const hasAddressDraft = Platform.OS === 'web' && addressDrafts?.active === true
 
   const validation = useMemo(() => {
     if (mode === 'route' && routePoints.length > 0) {
@@ -150,7 +153,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
     storeDuration > 0 ? storeDuration : estimateDurationSeconds(effectiveDistance, transportMode)
   const isEstimated = !(storeDistance > 0 && storeDuration > 0)
   const shouldShowRouteStats =
-    hasTwoPoints &&
+    hasTwoPoints && !hasAddressDraft &&
     (Boolean(routingLoading) ||
       Boolean(routingError) ||
       effectiveDistance > 0 ||
@@ -167,12 +170,16 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
         <SegmentedControl
           options={[...getTransportModes()]}
           value={transportMode}
-          onChange={(key) => setTransportMode(key as TransportMode)}
+          onChange={(key) => {
+            if (key !== transportMode) setTransportMode(key as TransportMode)
+          }}
           accessibilityLabel={i18nT('map:components.MapPage.FiltersPanelRouteSection.transport_aa70a7ea')}
           compact
           dense
           noOuterMargins
-          role="button"
+          role={Platform.OS === 'web' ? 'radio' : 'button'}
+          webKeyboardNavigation
+          disabled={hasAddressDraft}
           tone="subtle"
           iconOnly={isMobile}
         />
@@ -183,7 +190,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
         title={i18nT('map:components.MapPage.FiltersPanelRouteSection.tochki_marshruta_0250dc3a')}
         styles={stepStyles}
         aside={
-          startSelected && endSelected ? (
+          hasAddressDraft ? null : startSelected && endSelected ? (
             <View style={styles.lightCheckBadge}>
               <MapIcon name="check" size={12} color={colors.success} />
               <Text style={styles.lightCheckText}>{i18nT('map:components.MapPage.FiltersPanelRouteSection.gotovo_aab95a18')}</Text>
@@ -200,13 +207,32 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
             endAddress={endAddress}
             onAddressSelect={onAddressSelect}
             onAddressClear={onAddressClear}
-            onSwap={swapStartEnd}
+            onSwap={hasAddressDraft ? undefined : swapStartEnd}
             onClear={onClearRoute}
+            addressDrafts={addressDrafts}
             compact
           />
         )}
 
-        {!hasTwoPoints && (
+        {hasAddressDraft && (
+          <View style={styles.noPointsToast} testID="route-address-draft">
+            <Text style={styles.noPointsTitle} accessibilityLiveRegion="polite">
+              {i18nT('map:components.MapPage.FiltersPanelRouteSection.address_draft')}
+            </Text>
+            <View style={styles.noPointsActions}>
+              <Button
+                label={i18nT('map:components.MapPage.FiltersPanelRouteSection.cancel_address_edit')}
+                onPress={addressDrafts.cancel}
+                size="sm"
+                variant="outline"
+                style={styles.ctaButton}
+                testID="route-cancel-address-draft"
+              />
+            </View>
+          </View>
+        )}
+
+        {!hasTwoPoints && !hasAddressDraft && (
           <View style={styles.noPointsToast} testID="route-empty-state">
             <Text style={styles.noPointsTitle}>
               {routePoints.length === 0

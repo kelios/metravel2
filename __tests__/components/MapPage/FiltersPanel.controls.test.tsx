@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 import { render, fireEvent } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import FiltersPanel from '@/components/MapPage/FiltersPanel';
 import { FiltersProvider } from '@/context/MapFiltersContext';
 import type { MapUiApi } from '@/types/mapUi';
@@ -45,6 +46,7 @@ jest.mock('@/hooks/useTheme', () => ({
     overlayLight: 'rgba(0,0,0,0.1)',
     background: '#ffffff',
     focusRing: '#5d8c7c',
+    boxShadows: jest.requireActual('@/constants/designSystem').getThemedColors(false).boxShadows,
     shadows: {
       light: {
         shadowColor: '#000',
@@ -76,12 +78,14 @@ jest.mock('@/components/MapPage/AddressSearch', () => {
 });
 
 jest.mock('@/components/MapPage/RouteBuilder', () => {
-  const { View, Text } = require('react-native');
-  return function MockRouteBuilder({ startAddress, endAddress, routePoints = [], onRemoveRoutePoint }: any) {
+  const { View, Text, TextInput } = require('react-native');
+  return function MockRouteBuilder({ startAddress, endAddress, routePoints = [], onRemoveRoutePoint, addressDrafts }: any) {
     return (
       <View testID="route-builder">
         <Text>Start: {startAddress}</Text>
         <Text>End: {endAddress}</Text>
+        <TextInput testID="test-start-draft" value={addressDrafts?.start.text ?? startAddress} onChangeText={addressDrafts?.start.onChange} />
+        <TextInput testID="test-end-draft" value={addressDrafts?.end.text ?? endAddress} onChangeText={addressDrafts?.end.onChange} />
         <View testID="route-points-list">
           {routePoints.map((p: any) => (
             <View key={p.id}>
@@ -282,6 +286,102 @@ describe('FiltersPanel Controls', () => {
       // clearRouteAndSetMode is called atomically (single store update)
       expect(useRouteStore.getState().mode).toBe('radius');
     });
+  });
+
+  describe('web address drafts', () => {
+    let originalPlatform: typeof Platform.OS;
+    beforeEach(() => {
+      originalPlatform = Platform.OS;
+      Platform.OS = 'web';
+    });
+    afterEach(() => { Platform.OS = originalPlatform; });
+
+    it('withholds the confirmed route summary and recalculation until an address edit is canceled', async () => {
+      const onBuildRoute = jest.fn();
+      const onRouteAddressDraftChange = jest.fn();
+      const context = makeFiltersContext({
+        mode: 'route',
+        onBuildRoute,
+        onRouteAddressDraftChange,
+        onAddressSelect: jest.fn(),
+        startAddress: 'Confirmed start',
+        endAddress: 'Confirmed finish',
+        routeDistance: 3400,
+        routeDuration: 1200,
+        routePoints: [
+          { id: '1', coordinates: { lat: 52.1, lng: 23.7 }, address: 'Confirmed start', type: 'start', timestamp: 1 },
+          { id: '2', coordinates: { lat: 52.2, lng: 23.8 }, address: 'Confirmed finish', type: 'end', timestamp: 2 },
+        ],
+      });
+      const view = await render(<FiltersProvider {...context}><FiltersPanel /></FiltersProvider>);
+      expect(view.getByTestId('route-stats')).toBeTruthy();
+
+      await fireEvent.changeText(view.getByTestId('test-start-draft'), 'New city');
+      await fireEvent.changeText(view.getByTestId('test-end-draft'), 'New destination');
+      expect(view.getByTestId('route-address-draft')).toBeTruthy();
+      expect(onRouteAddressDraftChange.mock.calls).toEqual([[true]]);
+      expect(view.queryByTestId('route-stats')).toBeNull();
+      expect(view.getByTestId('filters-build-route-button')).toBeDisabled();
+      await fireEvent.press(view.getByTestId('filters-build-route-button'));
+      expect(onBuildRoute).not.toHaveBeenCalled();
+
+      await fireEvent.press(view.getByTestId('route-cancel-address-draft'));
+      expect(onRouteAddressDraftChange.mock.calls).toEqual([[true], [false]]);
+      expect(view.queryByTestId('route-address-draft')).toBeNull();
+      expect(view.getByTestId('test-start-draft')).toHaveDisplayValue('Confirmed start');
+      expect(view.getByTestId('test-end-draft')).toHaveDisplayValue('Confirmed finish');
+      expect(view.getByTestId('route-stats')).toBeTruthy();
+      expect(onBuildRoute).not.toHaveBeenCalled();
+      await fireEvent.press(view.getByTestId('filters-build-route-button'));
+      expect(onBuildRoute).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the finish draft when a different start is confirmed', async () => {
+      const context = makeFiltersContext({
+        mode: 'route', onAddressSelect: jest.fn(), startAddress: 'Confirmed start', endAddress: 'Confirmed finish',
+        routePoints: [
+          { id: '1', coordinates: { lat: 52.1, lng: 23.7 }, address: 'Confirmed start', type: 'start', timestamp: 1 },
+          { id: '2', coordinates: { lat: 52.2, lng: 23.8 }, address: 'Confirmed finish', type: 'end', timestamp: 2 },
+        ],
+      });
+      const view = await render(<FiltersProvider {...context}><FiltersPanel /></FiltersProvider>);
+      await fireEvent.changeText(view.getByTestId('test-start-draft'), 'New city');
+      await fireEvent.changeText(view.getByTestId('test-end-draft'), 'New destination');
+      await view.rerender(<FiltersProvider {...context} startAddress="Another confirmed start"><FiltersPanel /></FiltersProvider>);
+
+      expect(view.getByTestId('test-start-draft')).toHaveDisplayValue('Another confirmed start');
+      expect(view.getByTestId('test-end-draft')).toHaveDisplayValue('New destination');
+      expect(view.queryByTestId('route-stats')).toBeNull();
+      await fireEvent.press(view.getByTestId('route-cancel-address-draft'));
+      expect(view.getByTestId('test-end-draft')).toHaveDisplayValue('Confirmed finish');
+    });
+  });
+
+  it.each(['ios', 'android'] as const)('leaves the native route controls independent of web drafts on %s', async (os) => {
+    const originalPlatform = Platform.OS;
+    Platform.OS = os;
+    try {
+      const onBuildRoute = jest.fn();
+      const onRouteAddressDraftChange = jest.fn();
+      const context = makeFiltersContext({
+        mode: 'route', onAddressSelect: jest.fn(), onBuildRoute, onRouteAddressDraftChange,
+        startAddress: 'Confirmed start', endAddress: 'Confirmed finish', routeDistance: 3400, routeDuration: 1200,
+        routePoints: [
+          { id: '1', coordinates: { lat: 52.1, lng: 23.7 }, address: 'Confirmed start', type: 'start', timestamp: 1 },
+          { id: '2', coordinates: { lat: 52.2, lng: 23.8 }, address: 'Confirmed finish', type: 'end', timestamp: 2 },
+        ],
+      });
+      const view = await render(<FiltersProvider {...context}><FiltersPanel /></FiltersProvider>);
+
+      expect(view.getByTestId('test-start-draft').props.onChangeText).toBeUndefined();
+      expect(view.queryByTestId('route-address-draft')).toBeNull();
+      expect(view.getByTestId('route-stats')).toBeTruthy();
+      await fireEvent.press(view.getByTestId('filters-build-route-button'));
+      expect(onBuildRoute).toHaveBeenCalledTimes(1);
+      expect(onRouteAddressDraftChange).not.toHaveBeenCalled();
+    } finally {
+      Platform.OS = originalPlatform;
+    }
   });
 
   describe('Map UI API Controls', () => {

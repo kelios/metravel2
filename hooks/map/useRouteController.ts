@@ -133,7 +133,7 @@ interface UseRouteControllerResult {
   /**
    * Handle address select
    */
-  handleAddressSelect: (address: string, coords: LatLng, isStart: boolean) => void;
+  handleAddressSelect: (address: string, coords: LatLng, isStart: boolean) => boolean;
 
   /**
    * Handle address clear

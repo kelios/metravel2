@@ -1,28 +1,31 @@
 // Shared command lifecycle without importing the lazy tour UI into MapScreen.
-let restartCallback: (() => void) | null = null;
-let restartPending = false;
+let restartCallback: ((returnFocus?: HTMLElement | null) => void) | null = null;
+let pendingRestart: { returnFocus?: HTMLElement | null } | null = null;
 
-export function requestMapOnboardingRestart(): void {
-  if (restartCallback) restartCallback();
-  else restartPending = true;
+export function requestMapOnboardingRestart(returnFocus?: HTMLElement | null): void {
+  if (restartCallback) restartCallback(returnFocus);
+  else pendingRestart = { returnFocus };
 }
 
 export function cancelMapOnboardingRestart(): void {
-  restartPending = false;
+  pendingRestart = null;
 }
 
-export function registerMapOnboardingRestart(callback: () => void): () => void {
+export function registerMapOnboardingRestart(
+  callback: (returnFocus?: HTMLElement | null) => void,
+): () => void {
   restartCallback = callback;
   return () => {
     if (restartCallback === callback) {
       restartCallback = null;
-      restartPending = false;
+      pendingRestart = null;
     }
   };
 }
 
 export function consumeMapOnboardingRestart(): void {
-  if (!restartPending || !restartCallback) return;
-  restartPending = false;
-  restartCallback();
+  if (!pendingRestart || !restartCallback) return;
+  const { returnFocus } = pendingRestart;
+  pendingRestart = null;
+  restartCallback(returnFocus);
 }

@@ -37,6 +37,7 @@ export interface MapMobileSheetBodyProps {
   filtersContextProps: any
   filtersLoadingFallback: React.ReactNode
   onProviderOpenList: () => void
+  onRouteAddressDraftChange?: (active: boolean) => void
 }
 
 const MapMobileSheetBodyInner: React.FC<MapMobileSheetBodyProps> = ({
@@ -65,6 +66,7 @@ const MapMobileSheetBodyInner: React.FC<MapMobileSheetBodyProps> = ({
   filtersContextProps,
   filtersLoadingFallback,
   onProviderOpenList,
+  onRouteAddressDraftChange,
 }) => {
   if (uiTab === 'list') {
     return (
@@ -108,6 +110,7 @@ const MapMobileSheetBodyInner: React.FC<MapMobileSheetBodyProps> = ({
   const mergedProviderProps = {
     ...providerProps,
     onOpenList: onProviderOpenList,
+    onRouteAddressDraftChange,
   }
 
   return (

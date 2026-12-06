@@ -1,22 +1,28 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import AddressSearch from '@/components/MapPage/AddressSearch';
+import AddressSearch, { type AddressDraft } from '@/components/MapPage/AddressSearch';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
-import type { LatLng } from '@/types/coordinates';
+import type { MapRouteAddressSelect } from '@/context/MapFiltersContext';
 import MapIcon from './MapIcon';
 import IconButton, { ICON_BUTTON_TOUCH_TARGET_BY_SIZE } from '@/components/ui/IconButton';
 import { translate as i18nT } from '@/i18n'
-
+export type RouteAddressDrafts = {
+  start: AddressDraft;
+  end: AddressDraft;
+  active: boolean;
+  cancel: () => void;
+};
 
 interface RouteBuilderProps {
   startSelected: boolean;
   startAddress: string;
   endAddress: string;
-  onAddressSelect: (address: string, coords: LatLng, isStart: boolean) => void;
+  onAddressSelect: MapRouteAddressSelect;
   onAddressClear?: (isStart: boolean) => void;
   onSwap?: () => void;
   onClear?: () => void;
   compact?: boolean;
+  addressDrafts?: RouteAddressDrafts;
 }
 
 const RouteBuilder: React.FC<RouteBuilderProps> = ({
@@ -28,6 +34,7 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
   onSwap,
   onClear,
   compact = false,
+  addressDrafts,
 }) => {
   const colors = useThemedColors();
   const styles = useMemo(() => getStyles(colors, compact), [colors, compact]);
@@ -74,6 +81,8 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
           </View>
           <View style={styles.addressInputWrapper}>
             <AddressSearch
+              testID="route-start-address"
+              draft={addressDrafts?.start}
               placeholder={i18nT('map:components.MapPage.RouteBuilder.start_73c944ad')}
               value={startAddress}
               onAddressSelect={(addr, coords) => onAddressSelect(addr, coords, true)}
@@ -95,6 +104,8 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
               </View>
               <View style={styles.addressInputWrapper}>
                 <AddressSearch
+                  testID="route-end-address"
+                  draft={addressDrafts?.end}
                   placeholder={i18nT('map:components.MapPage.RouteBuilder.finish_693a48bc')}
                   value={endAddress}
                   onAddressSelect={(addr, coords) => onAddressSelect(addr, coords, false)}

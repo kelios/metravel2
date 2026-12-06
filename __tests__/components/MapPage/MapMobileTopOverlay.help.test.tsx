@@ -95,3 +95,31 @@ describe('MapMobileTopOverlay — вход в подсказки по карте
     expect(queryByTestId('map-mobile-help-button')).toBeNull()
   })
 })
+
+it('holds the mobile route summary and transport controls while the sheet has an address draft', async () => {
+  const onToggleTransport = jest.fn()
+  const routeOverlay = {
+    ...baseProps,
+    activePopover: 'transport',
+    onClosePopover: jest.fn(),
+    mode: 'route',
+    routeDistance: 3400,
+    routeDuration: 1200,
+    routePointCount: 2,
+    onToggleTransport,
+    onTransportSelect: jest.fn(),
+  } as const
+  const view = await render(<MapMobileTopOverlay {...routeOverlay} />)
+  expect(view.getByTestId('map-mobile-route-summary')).toBeTruthy()
+  expect(view.getByTestId('map-mobile-transport-button')).not.toBeDisabled()
+
+  await view.rerender(<MapMobileTopOverlay {...routeOverlay} routeAddressDraftVisible />)
+  expect(view.queryByTestId('map-mobile-route-summary')).toBeNull()
+  expect(view.getByTestId('map-mobile-transport-button')).toBeDisabled()
+  await fireEvent.press(view.getByTestId('map-mobile-transport-button'))
+  expect(onToggleTransport).not.toHaveBeenCalled()
+
+  await view.rerender(<MapMobileTopOverlay {...routeOverlay} />)
+  expect(view.getByTestId('map-mobile-route-summary')).toBeTruthy()
+  expect(view.getByTestId('map-mobile-transport-button')).not.toBeDisabled()
+})

@@ -1,13 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { type ViewInstance, DeviceEventEmitter, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Feather from '@expo/vector-icons/Feather'
 import type { ComponentProps } from 'react'
 
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import Button from '@/components/ui/Button'
+import IconButton from '@/components/ui/IconButton'
 import { translate as i18nT } from '@/i18n'
+import { webAccessibilityProps } from '@/utils/webProps'
 import { requestMapOnboardingRestart, registerMapOnboardingRestart, consumeMapOnboardingRestart } from './mapOnboardingCommands'
 import { MAP_ACTION_ICON } from './mapActionIcons'
 
@@ -30,10 +33,10 @@ function ignoreOnboardingStorageError() {
 }
 
 /** Call from settings / menu to re-show the onboarding tour. */
-export function restartMapOnboarding(): void {
+export function restartMapOnboarding(returnFocus?: ViewInstance | HTMLElement | null): void {
   // Manual replay does not require clearing completion. An abandoned lazy
   // request must not turn the next visit into a first-time auto-open.
-  requestMapOnboardingRestart()
+  requestMapOnboardingRestart(IS_WEB ? returnFocus as HTMLElement | null | undefined : undefined)
 }
 
 function getViewportWidth() {
@@ -291,6 +294,14 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
   const [consentBannerOpen, setConsentBannerOpen] = useState(isConsentBannerOpen)
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null)
   const overlayRef = useRef<ViewInstance>(null)
+  const dialogRef = useRef<HTMLElement>(null)
+  const setDialogRef = useCallback((node: ViewInstance | null) => {
+    dialogRef.current = node as unknown as HTMLElement | null
+  }, [])
+  const returnFocusRef = useRef<HTMLElement>(null)
+  const dialogId = useId()
+  const titleId = `${dialogId}-title`
+  const descriptionId = `${dialogId}-description`
   const rafRef = useRef(0)
   const measurementGeneration = useRef(0)
   const remeasureRef = useRef<() => void>(() => {})
@@ -302,11 +313,11 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
   const shown = visible && !shouldSuspendAutoOpen
 
   // The command belongs to this screen visit, including its deferred mount.
-  useEffect(() => registerMapOnboardingRestart(() => {
+  useEffect(() => registerMapOnboardingRestart((returnFocus) => {
+    returnFocusRef.current = returnFocus ?? null
     setCurrentStep(0)
     setVisible(true)
   }), [])
-
 
   useEffect(() => {
     if (!IS_WEB || !mobileWebCoachmark || typeof document === 'undefined') return
@@ -442,6 +453,12 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
     onComplete?.()
   }, [onComplete])
 
+  useFocusTrap(dialogRef, {
+    enabled: IS_WEB && shown,
+    returnFocus: returnFocusRef,
+    onEscape: handleComplete,
+  })
+
   const handleNext = useCallback(() => {
     if (currentStep < steps.length - 1) {
       setCurrentStep((prev) => prev + 1)
@@ -467,14 +484,16 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
   // окно) и absolute-left уводит правый край за экран на мобильном.
   const cardWidth = targetRect ? getTooltipWidth(targetRect.frameWidth) : 0
   const cardWidthStyle = targetRect ? ({ width: cardWidth, maxWidth: cardWidth } as const) : null
+  const closeLabel = i18nT('map:components.MapPage.MapOnboarding.zakryt_podskazku_fba27182')
 
   return (
     <View ref={overlayRef} collapsable={false} onLayout={() => remeasureRef.current()} style={[styles.overlay, { pointerEvents: 'auto' }]}>
       <Pressable
         style={styles.backdrop}
         onPress={handleComplete}
-        accessibilityRole="button"
-        accessibilityLabel={i18nT('map:components.MapPage.MapOnboarding.zakryt_podskazku_fba27182')}
+        accessibilityRole={IS_WEB ? undefined : 'button'}
+        accessibilityLabel={IS_WEB ? undefined : closeLabel}
+        {...(IS_WEB ? webAccessibilityProps({ 'aria-hidden': true, tabIndex: -1 }) : {})}
         testID="onboarding-backdrop"
       />
 
@@ -495,7 +514,14 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
       )}
 
       <View
+        ref={IS_WEB ? setDialogRef : undefined}
         testID="onboarding-card"
+        {...(IS_WEB ? webAccessibilityProps({
+          role: 'dialog',
+          'aria-modal': true,
+          'aria-labelledby': titleId,
+          'aria-describedby': descriptionId,
+        }) : {})}
         onLayout={IS_WEB ? undefined : (event) => setCardHeight(event.nativeEvent.layout.height)}
         style={[styles.card, targetRect ? ({ position: 'absolute', ...pos, ...cardWidthStyle } as any) : null]}
       >
@@ -505,10 +531,19 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
           <View style={styles.iconCircle}>
             <Feather name={step.icon} size={20} color={colors.primaryDark} />
           </View>
-          <Text style={styles.title}>{step.title}</Text>
+          <Text nativeID={IS_WEB ? titleId : undefined} style={styles.title}>{step.title}</Text>
+          {IS_WEB && (
+            <IconButton
+              label={closeLabel}
+              icon={<Feather name="x" size={18} color={colors.textMuted} />}
+              size="sm"
+              onPress={handleComplete}
+              testID="onboarding-close"
+            />
+          )}
         </View>
 
-        <Text style={styles.description}>{step.description}</Text>
+        <Text nativeID={IS_WEB ? descriptionId : undefined} style={styles.description}>{step.description}</Text>
 
         <View style={styles.footer}>
           <View style={styles.stepsIndicator}>

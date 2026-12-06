@@ -13,7 +13,7 @@ import { MapMobileRadiusPopover } from '@/components/MapPage/MapMobile/MapMobile
 import { useDockReservePx } from '@/components/layout/bottomChromeInset'
 import type { ThemedColors } from '@/hooks/useTheme'
 import type { MapUiApi } from '@/types/mapUi'
-import { webTitleRef } from '@/utils/webProps'
+import { applyWebTitle, webTitleRef } from '@/utils/webProps'
 import { qualifyMapPointCount } from '@/utils/mapPointCount'
 import { HIDDEN_FROM_SCREEN_READERS, screenReaderActivateProps } from '@/components/MapPage/screenReaderTwin'
 import { DESKTOP_LAYERS_FAB_RIGHT, DESKTOP_RADIUS_FAB_RIGHT } from '@/screens/tabs/map.styles'
@@ -428,9 +428,15 @@ export function MapScreenDesktopOverlays({
   isDesktopCollapsed = false,
   toggleDesktopCollapse,
 }: MapScreenDesktopOverlaysProps) {
+  const helpButtonRef = useRef<ViewInstance>(null)
+  const helpLabel = i18nT('map:components.MapPage.MapPanelHeader.pokazat_podskazki_po_karte_5d9bc7dd')
+  const setHelpButtonRef = useCallback((node: ViewInstance | null) => {
+    helpButtonRef.current = node
+    if (Platform.OS === 'web') applyWebTitle(node, helpLabel)
+  }, [helpLabel])
   const openMapHelp = useCallback(() => {
     if (isDesktopCollapsed) toggleDesktopCollapse?.()
-    restartMapOnboarding()
+    restartMapOnboarding(helpButtonRef.current)
   }, [isDesktopCollapsed, toggleDesktopCollapse])
   // Desktop «Слои» floating control: layers live on the map (Google-Maps
   // style), no longer inside the left filters panel. Mobile keeps its own icon
@@ -557,11 +563,11 @@ export function MapScreenDesktopOverlays({
               map). */}
           {!layersOpen && (
             <Pressable
-              ref={webTitleRef(i18nT('map:components.MapPage.MapPanelHeader.pokazat_podskazki_po_karte_5d9bc7dd'))}
+              ref={setHelpButtonRef}
               testID="map-desktop-help-button"
               onPress={openMapHelp}
               accessibilityRole="button"
-              accessibilityLabel={i18nT('map:components.MapPage.MapPanelHeader.pokazat_podskazki_po_karte_5d9bc7dd')}
+              accessibilityLabel={helpLabel}
               style={({ pressed }) => [styles.desktopHelpFab, pressed && PRESSED_OPACITY_085]}
             >
               <Feather name="help-circle" size={20} color={themedColors.text} />

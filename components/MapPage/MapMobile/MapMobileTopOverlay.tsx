@@ -13,8 +13,8 @@ import type { MapOnboardingTargetRegistry } from '../MapOnboarding'
  *
  * No persistent panel — this overlay floats above a full-screen map.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Platform, Pressable, Text as RNText, useWindowDimensions, View } from 'react-native'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Platform, Pressable, Text as RNText, useWindowDimensions, View, type ViewInstance } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import type { ThemedColors } from '@/hooks/useTheme'
@@ -141,6 +141,7 @@ interface MapMobileTopOverlayProps {
   routeDistance?: number | null
   /** Built route duration in seconds. */
   routeDuration?: number | null
+  routeAddressDraftVisible?: boolean
   routingLoading?: boolean
   routingError?: string | boolean | null
   // Radius popover data (same source as FiltersPanelRadiusSection).
@@ -202,6 +203,7 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
   routePointCount = 0,
   routeDistance,
   routeDuration,
+  routeAddressDraftVisible = false,
   routingLoading,
   routingError,
   activeFilters,
@@ -363,9 +365,10 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
   )
   // #2251 — the phone's entry to the map tour, in «Слои и настройки карты»: the
   // card closes first, so the tour is the only overlay (#607, #1008).
+  const layersButtonRef = useRef<ViewInstance>(null)
   const showMapHelp = useCallback(() => {
     onClosePopover()
-    restartMapOnboarding()
+    restartMapOnboarding(layersButtonRef.current)
   }, [onClosePopover])
   const transportPopoverRight = clampPopoverRight(
     TRANSPORT_POPOVER_RIGHT,
@@ -460,6 +463,7 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
           )}
 
           <Pressable
+            ref={layersButtonRef}
             testID="map-mobile-layers-button"
             onPress={onToggleLayers}
             accessibilityRole="button"
@@ -556,7 +560,8 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
                 testID="map-mobile-transport-button"
                 onPress={onToggleTransport}
                 accessibilityRole="button"
-                accessibilityState={{ expanded: activePopover === 'transport' }}
+                disabled={routeAddressDraftVisible}
+                accessibilityState={{ expanded: activePopover === 'transport', disabled: routeAddressDraftVisible }}
                 accessibilityLabel={i18nT('map:components.MapPage.MapMobile.MapMobileTopOverlay.tip_peredvizheniya_value1_d6bdfd68', { value1: getTransportLabel(transportMode) })}
                 style={({ pressed }) => [styles.iconButtonTouch, pressed && styles.iconButtonPressed]}
               >
@@ -567,7 +572,7 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
                   ]}
                   pointerEvents="none"
                 >
-                  <MapIcon name={TRANSPORT_ICON[transportMode]} size={ICON_SIZE} color={colors.text} />
+                  <MapIcon name={TRANSPORT_ICON[transportMode]} size={ICON_SIZE} color={routeAddressDraftVisible ? colors.textMuted : colors.text} />
                 </View>
               </Pressable>
 
@@ -689,7 +694,7 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
 
         {/* Одна строка вместо карточки в два яруса; контракт яруса —
             docs/features/map.md → «Route mobile chrome contract» (#1699). */}
-        {showRouteSummary && (
+        {showRouteSummary && !routeAddressDraftVisible && (
           <View
             style={[styles.routeSummaryCard, { maxWidth: routeRowWidth }]}
             pointerEvents="auto"
@@ -777,7 +782,7 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
         />
       )}
 
-      {isRouteMode && activePopover === 'transport' && onTransportSelect && (
+      {isRouteMode && activePopover === 'transport' && onTransportSelect && !routeAddressDraftVisible && (
         <MapMobileTransportPopover
           colors={colors}
           top={routePopoverTop}

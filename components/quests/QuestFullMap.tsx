@@ -38,6 +38,7 @@ import {
 import QuestEditorialText from './QuestEditorialText';
 import { createQuestFullMapStyles } from './questFullMapStyles';
 import { MapCanvas, type MapCanvasEngine } from '@/components/MapPage/Map/MapCanvas';
+import { EmbeddedLeafletZoomLabelsInContext } from '@/components/MapPage/Map/EmbeddedLeafletZoomLabels';
 import { translate as i18nT } from '@/i18n'
 import { formatDistanceMeters, ROUTE_DISTANCE_FORMAT } from '@/utils/distanceCalculator'
 import { showToast } from '@/utils/toast'
@@ -663,6 +664,7 @@ function QuestFullMap({
                     doubleClickZoom={false}
                 >
                     {() => (<>
+                    <EmbeddedLeafletZoomLabelsInContext useMap={useMap} />
                     <FitBounds fitKey={pointsKey} />
                     <PanToActive index={activeStepIndex} />
 

@@ -2,6 +2,7 @@
  * Tests for useRouteStoreAdapter hook
  */
 import { renderHook, act } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { useRouteStoreAdapter } from '@/hooks/useRouteStoreAdapter';
 import { useRouteStore } from '@/stores/routeStore';
 
@@ -216,17 +217,26 @@ describe('useRouteStoreAdapter', () => {
   // Сама логика старта/финиша — в routeStore.setEndpoint (#3583, тесты стора).
   describe('handleAddressSelect', () => {
     it.each([
-      [true, 'start'],
-      [false, 'end'],
-    ] as const)('delegates isStart=%s to setEndpoint(%s)', async (isStart, kind) => {
-      const { result } = await renderHook(() => useRouteStoreAdapter());
+      ['web', true, 'start'],
+      ['web', false, 'end'],
+      ['ios', true, 'start'],
+      ['android', false, 'end'],
+    ] as const)('delegates on %s with isStart=%s to setEndpoint(%s)', async (os, isStart, kind) => {
+      const originalPlatform = Platform.OS;
+      Platform.OS = os;
+      try {
+        const { result } = await renderHook(() => useRouteStoreAdapter());
 
-      await act(() => {
-        result.current.handleAddressSelect('Address', { lat: 53.9, lng: 27.56 }, isStart);
-      });
+        await act(() => {
+          expect(result.current.handleAddressSelect('Address', { lat: 53.9, lng: 27.56 }, isStart)).toBe(true);
+        });
 
-      expect(mockStore.setEndpoint).toHaveBeenCalledWith(kind, { lat: 53.9, lng: 27.56 }, 'Address');
-      expect(mockShowRoutePointRejectedToast).not.toHaveBeenCalled();
+        const rejectOptions = os === 'web' ? [{ preserveRouteOnReject: true }] : [];
+        expect(mockStore.setEndpoint).toHaveBeenCalledWith(kind, { lat: 53.9, lng: 27.56 }, 'Address', ...rejectOptions);
+        expect(mockShowRoutePointRejectedToast).not.toHaveBeenCalled();
+      } finally {
+        Platform.OS = originalPlatform;
+      }
     });
 
     // #3598: отказ валидатора виден сразу, а не только в «Итоге маршрута».
@@ -236,7 +246,7 @@ describe('useRouteStoreAdapter', () => {
       const { result } = await renderHook(() => useRouteStoreAdapter());
 
       await act(() => {
-        result.current.handleAddressSelect('Address', { lat: 53.9, lng: 27.56 }, false);
+        expect(result.current.handleAddressSelect('Address', { lat: 53.9, lng: 27.56 }, false)).toBe(false);
       });
 
       expect(mockShowRoutePointRejectedToast).toHaveBeenCalledWith('too close');

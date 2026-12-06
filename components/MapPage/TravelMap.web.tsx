@@ -11,6 +11,7 @@ import RouteLineLayer from './Map/RouteLineLayer'
 import { createMapPopupComponent } from './Map/createMapPopupComponent'
 import { useLeafletIcons } from './Map/useLeafletIcons'
 import { useMapPopupKeyboardFocus } from './Map/useMapPopupKeyboardFocus'
+import { EmbeddedLeafletZoomLabels } from './Map/EmbeddedLeafletZoomLabels'
 import {
   DEFAULT_CENTER,
   calculatePopupPan,
@@ -565,6 +566,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
           fadeAnimation
         />
 
+        <EmbeddedLeafletZoomLabels map={mapReady ? mapRef.current : null} />
         {compact && rl.useMap && <CtrlWheelZoom useMap={rl.useMap} />}
 
         {showRouteLine &&

@@ -121,6 +121,8 @@ export const mapGenerated1 = {
   "components.MapPage.FiltersPanelRouteSection.ochistit_marshrut_cf553839": "Ачысціць маршрут",
   "components.MapPage.FiltersPanelRouteSection.otsenka_b6ef51eb": "ацэнка",
   "components.MapPage.FiltersPanelRouteSection.snachala_vyberite_start_i_finish_ffb07516": "Спачатку абярыце старт і фініш",
+  "components.MapPage.FiltersPanelRouteSection.address_draft": "Выберыце адрас са спіса або скасуйце праўку.",
+  "components.MapPage.FiltersPanelRouteSection.cancel_address_edit": "Скасаваць праўку",
   "components.MapPage.FiltersPanelRouteSection.tochki_marshruta_0250dc3a": "Кропкі маршруту",
   "components.MapPage.FiltersPanelRouteSection.transport_aa70a7ea": "Транспарт",
   "components.MapPage.FiltersPanelRouteSection.udalit_tochku_value1_928ec407": "Выдаліць кропку: {{value1}}",

@@ -23,6 +23,7 @@ type CardActionPressableProps = {
   accessibilityState?: { checked?: boolean; selected?: boolean; disabled?: boolean; expanded?: boolean; busy?: boolean };
   style?: StyleProp<ViewStyle> | ((state: PressableStateCallbackType) => StyleProp<ViewStyle>);
   testID?: string;
+  webTabIndex?: 0 | -1;
   enableWebClickFallback?: boolean;
   /** Узел кнопки — например, чтобы вернуть на неё фокус (#3706). */
   ref?: React.Ref<ViewInstance>;
@@ -83,6 +84,7 @@ const CardActionPressable = ({
   accessibilityState,
   style,
   testID,
+  webTabIndex,
   enableWebClickFallback = false,
   ref,
   children,
@@ -167,6 +169,7 @@ const CardActionPressable = ({
             // Маркер для `closest('[data-card-action="true"]')` кликабельных карточек
             // и курсора из `app/global.css`: RNW переносит в DOM только `dataSet`.
             dataSet: { cardAction: 'true' },
+            tabIndex: webTabIndex,
             onMouseDown: stopWebPointerEvent,
             onMouseUp: stopWebPointerEvent,
             onPointerDown: stopWebPointerEvent,

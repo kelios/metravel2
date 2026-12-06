@@ -121,6 +121,8 @@ export const mapGenerated1 = {
   "components.MapPage.FiltersPanelRouteSection.ochistit_marshrut_cf553839": "Clear route",
   "components.MapPage.FiltersPanelRouteSection.otsenka_b6ef51eb": "assessment",
   "components.MapPage.FiltersPanelRouteSection.snachala_vyberite_start_i_finish_ffb07516": "First select start and finish",
+  "components.MapPage.FiltersPanelRouteSection.address_draft": "Select an address from the list or cancel editing.",
+  "components.MapPage.FiltersPanelRouteSection.cancel_address_edit": "Cancel editing",
   "components.MapPage.FiltersPanelRouteSection.tochki_marshruta_0250dc3a": "Waypoints",
   "components.MapPage.FiltersPanelRouteSection.transport_aa70a7ea": "Transport",
   "components.MapPage.FiltersPanelRouteSection.udalit_tochku_value1_928ec407": "Delete point: {{value1}}",

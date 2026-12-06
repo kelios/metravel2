@@ -1,6 +1,6 @@
 import type { MapOnboardingTargetRegistry } from './MapOnboarding'
 import React, { memo } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Platform, Pressable, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { MAP_ACTION_ICON } from './mapActionIcons'
 
@@ -11,6 +11,8 @@ import { globalFocusStyles } from '@/styles/globalFocus'
 import { translate as i18nT } from '@/i18n'
 import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles'
 import { formatMapPoints, qualifyMapPointCount, type MapPointCountScope } from '@/utils/mapPointCount'
+import { moveMapChoiceFocus } from './mapChoiceKeyboard'
+import { webViewKeyboardProps } from '@/utils/webProps'
 
 
 type PanelTab = 'search' | 'route' | 'travels'
@@ -88,6 +90,7 @@ function TabButton({
       // iOS: `button` + selected, the row is `tabbar`; web gets `aria-selected`
       // (RN-web 0.21 drops `accessibilityState.selected`, #2217). #2262.
       {...getTabA11yProps(active)}
+      {...(Platform.OS === 'web' ? { tabIndex: active ? 0 : -1 } : null)}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       // iOS: the label is capped at MAP_PANEL_TAB_MAX_FONT_SCALE; at the
@@ -149,6 +152,7 @@ const MapPanelHeader: React.FC<MapPanelHeaderProps> = ({
         <View
           style={styles.tabsSegment}
           {...getTabListA11yProps()}
+          {...webViewKeyboardProps({ onKeyDown: event => moveMapChoiceFocus(event, 'tab') })}
           aria-label={i18nT('map:components.MapPage.MapPanelHeader.panel_karty_951bb838')}
         >
           {/* Accessible names start with the visible label (WCAG 2.5.3); the

@@ -5,10 +5,11 @@ import { Platform, ScrollView, Text, View } from 'react-native'
 import { QuickRecommendations } from '@/components/MapPage/QuickRecommendations'
 import FiltersPanelRadiusSection from '@/components/MapPage/FiltersPanelRadiusSection'
 import FiltersPanelRouteSection from '@/components/MapPage/FiltersPanelRouteSection'
+import type { RouteAddressDrafts } from '@/components/MapPage/RouteBuilder'
 import Button from '@/components/ui/Button'
 import { getCategoryName, type CategoryOption } from '@/components/MapPage/categoryName'
 import type { RoutePoint } from '@/types/route'
-import type { LatLng } from '@/types/coordinates'
+import type { MapRouteAddressSelect } from '@/context/MapFiltersContext'
 import type { ThemedColors } from '@/hooks/useTheme'
 import type { MapUiApi } from '@/types/mapUi'
 import { getNextRadiusOption, shouldShowMapEmptyState } from '@/components/MapPage/mapEmptyState'
@@ -83,8 +84,9 @@ interface FiltersPanelBodyProps {
   onClearRoute?: () => void
   swapStartEnd?: () => void
   onRetryRoute?: () => void
-  onAddressSelect?: (address: string, coords: LatLng, isStart: boolean) => void
+  onAddressSelect?: MapRouteAddressSelect
   onAddressClear?: (isStart: boolean) => void
+  addressDrafts?: RouteAddressDrafts
   userLocation?: { latitude: number; longitude: number } | null
   onPlaceSelect?: (place: any) => void
 }
@@ -124,6 +126,7 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
   onRetryRoute,
   onAddressSelect,
   onAddressClear,
+  addressDrafts,
   userLocation,
   onPlaceSelect,
   mapUiApi,
@@ -241,6 +244,7 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
             onRetryRoute={onRetryRoute}
             onAddressSelect={onAddressSelect}
             onAddressClear={onAddressClear}
+            addressDrafts={addressDrafts}
           />
         )}
       </View>

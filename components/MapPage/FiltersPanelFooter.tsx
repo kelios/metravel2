@@ -14,6 +14,7 @@ interface FiltersPanelFooterProps {
   isMobile: boolean;
   mode: 'radius' | 'route';
   canBuildRoute: boolean;
+  hasAddressDraft?: boolean;
   routePointsLength: number;
   routingLoading?: boolean;
   ctaLabel: string;
@@ -30,6 +31,7 @@ const FiltersPanelFooter: React.FC<FiltersPanelFooterProps> = ({
   isMobile,
   mode,
   canBuildRoute,
+  hasAddressDraft,
   routePointsLength,
   routingLoading,
   ctaLabel,
@@ -48,12 +50,12 @@ const FiltersPanelFooter: React.FC<FiltersPanelFooterProps> = ({
     : i18nT('map:components.MapPage.FiltersPanelFooter.spisok_mest_f24a46c4')
 
   const routeHelperText = React.useMemo(() => {
-    if (mode !== 'route' || canBuildRoute) return null;
+    if (mode !== 'route' || canBuildRoute || hasAddressDraft) return null;
     if (!startAddress && !endAddress) return i18nT('map:components.MapPage.FiltersPanelFooter.ukazhite_tochku_starta_i_finisha_f45fa99f');
     if (!startAddress) return i18nT('map:components.MapPage.FiltersPanelFooter.ukazhite_tochku_starta_c5e75b16');
     if (!endAddress) return i18nT('map:components.MapPage.FiltersPanelFooter.ukazhite_tochku_finisha_30a0813c');
     return i18nT('map:components.MapPage.FiltersPanelFooter.dobavte_start_i_finish_c32c2290');
-  }, [canBuildRoute, endAddress, mode, startAddress]);
+  }, [canBuildRoute, endAddress, hasAddressDraft, mode, startAddress]);
 
   if (showMobileRadiusFooter) {
     return (

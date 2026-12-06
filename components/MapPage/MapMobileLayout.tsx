@@ -89,6 +89,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
 
   // Контент шторки = list (по умолчанию) | filters (поиск/радиус/категории) | route.
   const [sheetContent, setSheetContent] = useState<SheetContentKind>('list')
+  const [hasRouteAddressDraft, setHasRouteAddressDraft] = useState(false)
   // Какой компактный поповер верхнего тулбара открыт (радиус/слои/транспорт) — или ни один.
   const [activePopover, setActivePopover] = useState<
     'radius' | 'layers' | 'transport' | null
@@ -181,6 +182,10 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
   }, [openFiltersSheet])
 
   const closePopover = useCallback(() => setActivePopover(null), [])
+  const handleRouteAddressDraftChange = useCallback((active: boolean) => {
+    setHasRouteAddressDraft(active)
+    if (active) setActivePopover((popover) => popover === 'transport' ? null : popover)
+  }, [])
 
   // Радиус/Слои теперь компактные поповеры под иконкой (не шит на 70%): тогглим
   // локальный state; повторный тап по той же иконке закрывает поповер.
@@ -570,6 +575,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
 
   // uiTab для тела шторки: list → список; filters/route → провайдер фильтров.
   const bodyUiTab = sheetContent === 'list' ? 'list' : 'search'
+  const routeAddressDraftVisible = IS_WEB && bodyUiTab === 'search' && sheetState !== 'collapsed' && hasRouteAddressDraft
   const showSheetHeader = sheetContent !== 'list'
   const showListHeaderSummary = sheetContent === 'list' && travelsData.length > 0
 
@@ -647,6 +653,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
           filtersContextProps={filtersContextProps}
           filtersLoadingFallback={filtersLoadingFallback}
           onProviderOpenList={openList}
+          onRouteAddressDraftChange={IS_WEB ? handleRouteAddressDraftChange : undefined}
         />
       </View>
     </View>
@@ -724,6 +731,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
             routeDuration={storeRouteDuration}
             routingLoading={storeRoutingLoading}
             routingError={storeRoutingError}
+            routeAddressDraftVisible={routeAddressDraftVisible}
           />
         )}
 

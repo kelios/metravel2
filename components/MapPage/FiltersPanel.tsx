@@ -1,11 +1,15 @@
 // FiltersPanel.tsx
-import React, { useCallback } from 'react';
-import { View, Platform, UIManager } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { View, Platform, UIManager, type TextInputInstance } from 'react-native';
 import FiltersPanelFooter from '@/components/MapPage/FiltersPanelFooter';
 import FiltersPanelHeader from '@/components/MapPage/FiltersPanelHeader';
 import FiltersPanelBody from '@/components/MapPage/FiltersPanelBody';
 import useFiltersPanelModel from '@/components/MapPage/useFiltersPanelModel';
 import { useFiltersContext } from '@/context/MapFiltersContext';
+import type { RouteAddressDrafts } from '@/components/MapPage/RouteBuilder';
+import { recoverWebFocus } from '@/utils/webFocusRecovery';
+
+type EndpointDraft = { confirmed: string; text: string } | null;
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -74,6 +78,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
     onRouteHintDismiss,
     onAddressSelect,
     onAddressClear,
+    onRouteAddressDraftChange,
     routingLoading,
     routingError,
     onBuildRoute,
@@ -83,6 +88,52 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
     onOpenList,
     isBusy,
   } = useFiltersContext();
+
+  const [startDraft, setStartDraft] = useState<EndpointDraft>(null);
+  const [endDraft, setEndDraft] = useState<EndpointDraft>(null);
+  const startInput = useRef<TextInputInstance>(null);
+  const endInput = useRef<TextInputInstance>(null);
+  const hasConfirmedStart = routePoints.length > 0;
+  useEffect(() => { setStartDraft(null); }, [mode, startAddress]);
+  useEffect(() => { setEndDraft(null); }, [mode, hasConfirmedStart, endAddress]);
+
+  const clearAddressDrafts = () => {
+    setStartDraft(null);
+    setEndDraft(null);
+  };
+  const startText = startDraft?.confirmed === startAddress ? startDraft.text : null;
+  const endText = hasConfirmedStart && endDraft?.confirmed === endAddress ? endDraft.text : null;
+  const hasAddressDraft = Platform.OS === 'web' && mode === 'route' && (startText !== null || endText !== null);
+  useLayoutEffect(() => {
+    if (!hasAddressDraft || !onRouteAddressDraftChange) return;
+    onRouteAddressDraftChange(true);
+    return () => onRouteAddressDraftChange(false);
+  }, [hasAddressDraft, onRouteAddressDraftChange]);
+  const addressDrafts: RouteAddressDrafts | undefined = Platform.OS === 'web' ? {
+    start: {
+      text: startText,
+      onChange: text => setStartDraft(text === null ? null : { confirmed: startAddress, text }),
+      inputRef: startInput,
+    },
+    end: {
+      text: endText,
+      onChange: text => setEndDraft(text === null ? null : { confirmed: endAddress, text }),
+      inputRef: endInput,
+    },
+    active: hasAddressDraft,
+    cancel: () => {
+      clearAddressDrafts();
+      if (Platform.OS === 'web') {
+        const input = startText !== null ? startInput : endInput;
+        requestAnimationFrame(() => recoverWebFocus(input.current));
+      }
+    },
+  } : undefined;
+  const clearRouteAndAddressDrafts = onClearRoute ? () => {
+    clearAddressDrafts();
+    onClearRoute();
+  } : undefined;
+
   const {
     colors,
     styles,
@@ -115,6 +166,8 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
   // #213 — «Сбросить фильтры» должен сбрасывать и оверлеи карты (спутник/погода/…),
   // иначе включённый Esri-слой остаётся поверх дефолтного OSM после сброса.
   const handleResetAll = useCallback(() => {
+    setStartDraft(null);
+    setEndDraft(null);
     safeResetFilters();
     onResetOverlays?.();
   }, [safeResetFilters, onResetOverlays]);
@@ -124,7 +177,8 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
       styles={styles}
       isMobile={isMobile}
       mode={mode}
-      canBuildRoute={canBuildRoute}
+      canBuildRoute={canBuildRoute && !hasAddressDraft}
+      hasAddressDraft={hasAddressDraft}
       routePointsLength={routePoints.length}
       routingLoading={routingLoading}
       ctaLabel={ctaLabel}
@@ -175,7 +229,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
         totalPoints={totalPoints}
         isBusy={isBusy}
         hasFilters={hasActiveFilters}
-        canBuildRoute={canBuildRoute}
+        canBuildRoute={canBuildRoute && !hasAddressDraft}
         onFilterChange={onFilterChange}
         onReset={handleResetAll}
         onOpenList={onOpenList}
@@ -191,11 +245,12 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
         routeElevationLoss={routeElevationLoss}
         routePoints={routePoints}
         onRemoveRoutePoint={safeRemoveRoutePoint}
-        onClearRoute={onClearRoute}
+        onClearRoute={clearRouteAndAddressDrafts}
         swapStartEnd={swapStartEnd}
         onRetryRoute={onBuildRoute ?? undefined}
         onAddressSelect={onAddressSelect}
         onAddressClear={onAddressClear}
+        addressDrafts={addressDrafts}
         userLocation={userLocation}
         onPlaceSelect={onPlaceSelect}
       />

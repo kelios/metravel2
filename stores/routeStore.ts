@@ -11,7 +11,7 @@ import { MAP_ROUTE_STORAGE_KEY } from '@/utils/mapStartupStorage';
 export type RoutePointResult = { ok: true } | { ok: false; error: string };
 
 type RouteEndpointKind = 'start' | 'end';
-type RouteEndpointOptions = { clearWaypoints?: boolean };
+type RouteEndpointOptions = { clearWaypoints?: boolean; preserveRouteOnReject?: boolean };
 type RoutePointInput = Pick<RoutePoint, 'coordinates' | 'address'>;
 
 const createRoutePoint = (input: RoutePointInput, type: RoutePoint['type']): RoutePoint => ({
@@ -171,7 +171,7 @@ export const useRouteStore = create<RouteState>()(
         const validation = validateEndpoint(points, target, coordinates);
         if (!validation.valid) {
           const error = RouteValidator.getErrorMessage(validation);
-          set({ error, isBuilding: false });
+          if (!options?.preserveRouteOnReject) set({ error, isBuilding: false });
           return { ok: false, error };
         }
         set({
