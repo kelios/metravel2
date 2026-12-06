@@ -10,6 +10,8 @@ export type MenuOverlayProps = {
   initialFocusRef: RefObject<ViewInstance | null>
   returnFocusRef: RefObject<ViewInstance | null>
   restoreFocusRef: RefObject<boolean>
+  /** Position a web menu over the page while keeping the page's ordinary Tab order. */
+  webNonModal?: boolean
   /** Menu surface only. The overlay renders the dismiss backdrop as its sibling; do not wrap items in a Pressable. */
   children: ReactNode
 }

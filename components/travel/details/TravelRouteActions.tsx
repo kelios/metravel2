@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
 import {
   type StyleProp,
   type ViewInstance,
@@ -81,6 +81,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
   const [anchor, setAnchor] = useState<TravelNavigatorMenuAnchor | null>(null)
   const [gpxBusy, setGpxBusy] = useState(false)
   const triggerRef = useRef<ViewInstance>(null)
+  const navigatorMenuId = useId()
   const gpxModulesRef = useRef<ReturnType<typeof loadGpxModules> | null>(null)
 
   const isWeb = Platform.OS === 'web'
@@ -178,11 +179,14 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
 
   return (
     <View style={[styles.row, style]} testID="travel-route-actions">
-      <View ref={triggerRef} collapsable={false}>
+      <View collapsable={false}>
         <CardActionPressable
+          ref={triggerRef}
           accessibilityLabel={navigatorLabel}
           accessibilityHint={routeSummary ?? undefined}
           accessibilityState={{ expanded: menuVisible }}
+          aria-haspopup={useDropdown ? 'menu' : undefined}
+          aria-controls={useDropdown && menuVisible ? navigatorMenuId : undefined}
           title={routeSummary ?? navigatorLabel}
           onPress={openMenu}
           enableWebClickFallback
@@ -235,6 +239,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
             visible={menuVisible}
             onClose={closeMenu}
             variant={useDropdown ? 'dropdown' : 'sheet'}
+            menuId={navigatorMenuId}
             anchor={anchor}
             waypoints={waypoints}
             summary={routeSummary}

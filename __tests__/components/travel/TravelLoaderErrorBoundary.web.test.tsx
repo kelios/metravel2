@@ -49,4 +49,18 @@ describe('travel loader offline recovery (#3066)', () => {
     expect(screen.getByText('loader-retry')).toBeTruthy()
     expect(mockMounted).not.toHaveBeenCalled()
   })
+
+  it('renders the article 404 from the actual Expo loader cause while preserving network retry', async () => {
+    const missing = new Error('Failed to load loader data for route: /(tabs)/travels/missing', {
+      cause: new Error('Failed to fetch loader data: 404'),
+    })
+    const view = await render(<TravelLoaderErrorBoundary error={missing} retry={jest.fn()} />)
+    expect(view.getByTestId('travel-not-found')).toBeTruthy()
+    expect(view.getByText('Перейти к поиску маршрутов')).toBeTruthy()
+
+    const unavailable = new Error(missing.message, { cause: new Error('Failed to fetch loader data: 503') })
+    await view.rerender(<TravelLoaderErrorBoundary error={unavailable} retry={jest.fn()} />)
+    expect(view.getByText('loader-retry')).toBeTruthy()
+    expect(view.queryByTestId('travel-not-found')).toBeNull()
+  })
 })

@@ -476,6 +476,7 @@ export const travelGenerated4 = {
   "components.travel.details.TravelDetailsErrorStates.rateLimitedPattern": "слишком много запросов|too many requests|429|перегруж",
   "components.travel.details.TravelDetailsErrorStates.notFoundTitle": "Путешествие не найдено",
   "components.travel.details.TravelDetailsErrorStates.notFoundText": "Возможно, оно было удалено или ссылка устарела.",
+  "components.travel.details.TravelDetailsErrorStates.searchRoutes": "Перейти к поиску маршрутов",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedTitle": "Слишком много запросов",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedText": "Подождите немного и нажмите «Повторить».",
   "components.travel.stableContent.useWebEffects.routeImageAlt": "Изображение маршрута {{value1}}",

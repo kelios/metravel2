@@ -13,19 +13,22 @@ export function injectSliderGlobalStyles() {
   style.id = STYLE_ID;
   style.textContent = `
     /* Navigation button hover effects */
-    [data-testid="slider-wrapper"]:hover [aria-label="Previous slide"],
-    [data-testid="slider-wrapper"]:hover [aria-label="Next slide"] {
+    [data-testid="slider-wrapper"]:hover [data-testid^="slider-arrow-"],
+    [data-testid="slider-wrapper"] [data-testid^="slider-arrow-"]:focus-visible {
       opacity: 1 !important;
     }
-    [aria-label="Previous slide"]:hover,
-    [aria-label="Next slide"]:hover {
+    [data-testid="slider-wrapper"] [data-testid^="slider-arrow-"]:hover {
       background-color: rgba(0,0,0,0.5) !important;
       border-color: rgba(255,255,255,0.3) !important;
       transform: scale(1.08) !important;
     }
-    [aria-label="Previous slide"]:active,
-    [aria-label="Next slide"]:active {
+    [data-testid="slider-wrapper"] [data-testid^="slider-arrow-"]:active {
       transform: scale(0.95) !important;
+    }
+    @media (hover: none) {
+      [data-testid="slider-wrapper"] [data-testid^="slider-arrow-"] {
+        opacity: 1 !important;
+      }
     }
 
     /* ✅ OPTIMIZATION: Pulse animation for loading placeholders */

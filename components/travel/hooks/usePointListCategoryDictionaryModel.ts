@@ -13,7 +13,7 @@ import {
   createCategoryNameToIdsMap,
 } from '@/utils/userPointsCategories';
 
-export function usePointListCategoryDictionaryModel() {
+export function usePointListCategoryDictionaryModel(enabled = true) {
   const { i18n } = useTranslation();
   const locale = resolveSupportedLocale([i18n.resolvedLanguage, i18n.language]);
   const [fallback, setFallback] = useState<{ locale: SupportedLocale; data: CategoryDictionaryItem[] }>();
@@ -28,6 +28,7 @@ export function usePointListCategoryDictionaryModel() {
         queryKey: pointCategoryDictionaryQueryKey(locale),
         queryFn: () => fetchPointCategoryDictionary(locale),
         ...queryConfigs.static,
+        enabled,
         select: (data) => (Array.isArray(data) ? data : []),
       });
       siteCategoryDictionaryQuery = queryResult.data;
@@ -37,7 +38,7 @@ export function usePointListCategoryDictionaryModel() {
   }
 
   useEffect(() => {
-    if (siteCategoryDictionaryQuery) return;
+    if (!enabled || siteCategoryDictionaryQuery) return;
     let active = true;
     const loadDictionary = async () => {
       try {
@@ -53,7 +54,7 @@ export function usePointListCategoryDictionaryModel() {
     return () => {
       active = false;
     };
-  }, [siteCategoryDictionaryQuery, locale]);
+  }, [enabled, locale, siteCategoryDictionaryQuery]);
 
   const siteCategoryDictionary = useMemo(() =>
     siteCategoryDictionaryQuery ?? (fallback?.locale === locale ? fallback.data : []),

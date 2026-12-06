@@ -46,6 +46,8 @@ export type TravelAddressItem = string | {
     coords?: string;
     lat?: number;
     lng?: number;
+    categoryName?: string | { id?: number | string; name?: string };
+    categories?: (number | string)[];
 }
 
 export type TravelMatchedPoint = { id: number; name: string; category_id: number }
@@ -168,8 +170,10 @@ export type Travel = TravelModerationMetadata & {
     lng?: number | null
     companions: string[]
     coordsMeTravel?: Array<{
+        id?: number | string
         lat: number
         lng: number
+        categories?: (number | string)[]
         title?: string
         description?: string
         coord?: string

@@ -78,15 +78,15 @@ function getSliderWrapper(page: import('@playwright/test').Page) {
   return page.locator('[data-testid="slider-wrapper"]').last();
 }
 
-function getSliderNavButton(page: import('@playwright/test').Page, label: 'Next slide' | 'Previous slide') {
-  return getSliderWrapper(page).locator(`[aria-label="${label}"]`).last();
+function getSliderNavButton(page: import('@playwright/test').Page, direction: 'next' | 'prev') {
+  return getSliderWrapper(page).getByTestId(`slider-arrow-${direction}`).last();
 }
 
 async function clickSliderNavButton(
   page: import('@playwright/test').Page,
-  label: 'Next slide' | 'Previous slide',
+  direction: 'next' | 'prev',
 ) {
-  const button = getSliderNavButton(page, label);
+  const button = getSliderNavButton(page, direction);
   await expect(button).toBeVisible({ timeout: 5_000 });
   await button.evaluate((el: any) => {
     if (typeof el?.click === 'function') el.click();
@@ -132,7 +132,7 @@ async function waitForSliderReady(
     .poll(async () => getSliderWrapper(page).getAttribute('tabindex'), { timeout })
     .toBe('0');
   if (requireVisibleNextArrow) {
-    await getSliderNavButton(page, 'Next slide').waitFor({ state: 'visible', timeout });
+    await getSliderNavButton(page, 'next').waitFor({ state: 'visible', timeout });
   }
 }
 
@@ -225,7 +225,7 @@ async function navigateToTravelWithSlider(
   const fallbackNext = await page
     .locator('[data-testid="slider-wrapper"]')
     .last()
-    .locator('[aria-label="Next slide"]')
+    .getByTestId('slider-arrow-next')
     .last()
     .waitFor({ state: 'visible', timeout: 15_000 })
     .then(() => true)
@@ -252,18 +252,18 @@ test.describe('Slider navigation on web', () => {
     expect(counter.current).toBe(1);
     expect(counter.total).toBeGreaterThan(1);
 
-    // Click the "Next slide" arrow
-    const nextBtn = getSliderNavButton(page, 'Next slide');
+    // Click the next arrow
+    const nextBtn = getSliderNavButton(page, 'next');
     await expect(nextBtn).toBeVisible({ timeout: 5_000 });
-    await clickSliderNavButton(page, 'Next slide');
+    await clickSliderNavButton(page, 'next');
 
     const afterNext = await waitForCounterValue(page, 2, 10_000);
     expect(afterNext?.current).toBe(2);
 
-    // Click the "Previous slide" arrow
-    const prevBtn = getSliderNavButton(page, 'Previous slide');
+    // Click the previous arrow
+    const prevBtn = getSliderNavButton(page, 'prev');
     await expect(prevBtn).toBeVisible({ timeout: 5_000 });
-    await clickSliderNavButton(page, 'Previous slide');
+    await clickSliderNavButton(page, 'prev');
 
     const afterPrev = await waitForCounterValue(page, 1, 10_000);
     expect(afterPrev?.current).toBe(1);
@@ -288,9 +288,9 @@ test.describe('Slider navigation on web', () => {
     expect(dragBackOk).toBe(true);
     await waitForCounterValue(page, 1, 10_000);
 
-    const nextBtn = getSliderNavButton(page, 'Next slide');
+    const nextBtn = getSliderNavButton(page, 'next');
     await expect(nextBtn).toBeVisible({ timeout: 5_000 });
-    await clickSliderNavButton(page, 'Next slide');
+    await clickSliderNavButton(page, 'next');
     const afterArrowNavigation = await waitForCounterValue(page, 2, 10_000);
     expect(afterArrowNavigation?.current).toBe(2);
   });
@@ -344,11 +344,11 @@ test.describe('Slider navigation on web', () => {
       .toBe(true);
 
     // After focus, arrow navigation must still work.
-    await clickSliderNavButton(page, 'Next slide');
+    await clickSliderNavButton(page, 'next');
     const afterRight = await waitForCounterValue(page, 2, 10_000);
     expect(afterRight?.current).toBe(2);
 
-    await clickSliderNavButton(page, 'Previous slide');
+    await clickSliderNavButton(page, 'prev');
     const afterLeft = await waitForCounterValue(page, 1, 10_000);
     expect(afterLeft?.current).toBe(1);
   });

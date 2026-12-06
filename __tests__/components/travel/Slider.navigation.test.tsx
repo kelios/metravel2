@@ -20,6 +20,7 @@ import {
   shouldHandlePointerDragStart,
 } from '@/components/travel/sliderParts/useWebScrollInteraction'
 import { shouldUseRawTouchGesturePath } from '@/components/travel/sliderParts/useSliderPointerDrag'
+import { i18n } from '@/i18n'
 
 const createImages = (count: number): SliderImage[] =>
   Array.from({ length: count }, (_, index) => ({
@@ -64,6 +65,27 @@ describe('Slider navigation - Web', () => {
   })
 
   describe('Arrow button navigation', () => {
+    it('updates arrow names with the active locale and retains the same styling selectors', async () => {
+      await act(async () => { await i18n.changeLanguage('ru') })
+      const tree = await renderTree(<SliderWeb images={createImages(2)} showArrows autoPlay={false} />)
+      try {
+        expect(tree.getByTestId('slider-arrow-prev')).toHaveProp('accessibilityLabel', 'Предыдущее фото')
+        expect(tree.getByTestId('slider-arrow-next')).toHaveProp('accessibilityLabel', 'Следующее фото')
+
+        await act(async () => { await i18n.changeLanguage('pl') })
+        expect(tree.getByTestId('slider-arrow-prev')).toHaveProp('accessibilityLabel', 'Poprzednie zdjęcie')
+        expect(tree.getByTestId('slider-arrow-next')).toHaveProp('accessibilityLabel', 'Następne zdjęcie')
+        expect(tree.getByText('1/2')).toBeTruthy()
+        const style = document.getElementById('slider-web-global-styles')?.textContent
+        expect(style).toContain('[data-testid^="slider-arrow-"]:focus-visible')
+        expect(style).toContain('[data-testid^="slider-arrow-"]:hover')
+        expect(style).not.toContain('aria-label=')
+      } finally {
+        await tree.unmount()
+        await act(async () => { await i18n.changeLanguage('ru') })
+      }
+    })
+
     it('navigates to next slide when Next button is pressed', async () => {
       const images = createImages(5)
       let tree: RenderResult
@@ -86,7 +108,7 @@ describe('Slider navigation - Web', () => {
       expect(counterBefore).toBeTruthy()
 
       // Find and press Next button
-      const nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+      const nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
       expect(nextButton).toBeTruthy()
 
       await act(async () => {
@@ -116,7 +138,7 @@ describe('Slider navigation - Web', () => {
         )
       })
 
-      const nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+      const nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
       await act(async () => {
         await fireEvent.press(nextButton)
@@ -144,14 +166,14 @@ describe('Slider navigation - Web', () => {
       })
 
       // Navigate to slide 2 first
-      const nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+      const nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
       await act(async () => {
         await fireEvent.press(nextButton)
         await fireEvent.press(nextButton)
       })
 
       // Now navigate back
-      const prevButton = within(tree!.container).getByLabelText('Previous slide', { includeHiddenElements: true })
+      const prevButton = within(tree!.container).getByTestId('slider-arrow-prev', { includeHiddenElements: true })
       await act(async () => {
         await fireEvent.press(prevButton)
       })
@@ -177,7 +199,7 @@ describe('Slider navigation - Web', () => {
         )
       })
 
-      let nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+      let nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
       // Navigate to slide 1
       await act(async () => {
@@ -185,7 +207,7 @@ describe('Slider navigation - Web', () => {
       })
 
       // Re-find Next button (it may have re-rendered)
-      nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+      nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
       // Navigate to last slide (index 2)
       await act(async () => {
@@ -193,11 +215,11 @@ describe('Slider navigation - Web', () => {
       })
 
       // Both arrows stay available at the boundary, but navigation no longer wraps
-      expect(within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })).toBeTruthy()
-      expect(within(tree!.container).getByLabelText('Previous slide', { includeHiddenElements: true })).toBeTruthy()
+      expect(within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })).toBeTruthy()
+      expect(within(tree!.container).getByTestId('slider-arrow-prev', { includeHiddenElements: true })).toBeTruthy()
 
       await act(async () => {
-        await fireEvent.press(within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true }))
+        await fireEvent.press(within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true }))
       })
 
       expect(within(tree!.container).getByTestId('slider-image-2', { includeHiddenElements: true })).toBeTruthy()
@@ -220,11 +242,11 @@ describe('Slider navigation - Web', () => {
         )
       })
 
-      expect(within(tree!.container).getByLabelText('Previous slide', { includeHiddenElements: true })).toBeTruthy()
-      expect(within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })).toBeTruthy()
+      expect(within(tree!.container).getByTestId('slider-arrow-prev', { includeHiddenElements: true })).toBeTruthy()
+      expect(within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })).toBeTruthy()
 
       await act(async () => {
-        await fireEvent.press(within(tree!.container).getByLabelText('Previous slide', { includeHiddenElements: true }))
+        await fireEvent.press(within(tree!.container).getByTestId('slider-arrow-prev', { includeHiddenElements: true }))
       })
 
       expect(within(tree!.container).getByTestId('slider-image-0', { includeHiddenElements: true })).toBeTruthy()
@@ -247,8 +269,8 @@ describe('Slider navigation - Web', () => {
         )
       })
 
-      expect(() => within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })).toThrow()
-      expect(() => within(tree!.container).getByLabelText('Previous slide', { includeHiddenElements: true })).toThrow()
+      expect(() => within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })).toThrow()
+      expect(() => within(tree!.container).getByTestId('slider-arrow-prev', { includeHiddenElements: true })).toThrow()
     })
 
     it('does not render arrows when only one image', async () => {
@@ -268,8 +290,8 @@ describe('Slider navigation - Web', () => {
         )
       })
 
-      expect(() => within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })).toThrow()
-      expect(() => within(tree!.container).getByLabelText('Previous slide', { includeHiddenElements: true })).toThrow()
+      expect(() => within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })).toThrow()
+      expect(() => within(tree!.container).getByTestId('slider-arrow-prev', { includeHiddenElements: true })).toThrow()
     })
   })
 
@@ -315,7 +337,7 @@ describe('Slider navigation - Web', () => {
         )
       })
 
-      const nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+      const nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
       // Navigate forward one slide
       await act(async () => {
@@ -531,8 +553,8 @@ describe('Slider display correctness', () => {
     expect(within(tree!.container).getByTestId('slider-clip', { includeHiddenElements: true })).toBeTruthy()
     expect(within(tree!.container).getByTestId('slider-scroll', { includeHiddenElements: true })).toBeTruthy()
 
-    expect(within(tree!.container).getByLabelText('Previous slide', { includeHiddenElements: true })).toBeTruthy()
-    expect(within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })).toBeTruthy()
+    expect(within(tree!.container).getByTestId('slider-arrow-prev', { includeHiddenElements: true })).toBeTruthy()
+    expect(within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })).toBeTruthy()
      expect(
        within(tree!.container).getByText('1/5', { includeHiddenElements: true })
      ).toBeTruthy()
@@ -604,7 +626,7 @@ describe('Slider display correctness', () => {
       )
     })
 
-    const nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
     const nextStyle = Array.isArray(nextButton.props.style)
       ? Object.assign({}, ...nextButton.props.style.filter(Boolean))
       : nextButton.props.style
@@ -656,13 +678,13 @@ describe('Slider display correctness', () => {
     })
 
     // Navigate to slide 1 so both arrows are visible
-    const nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
     await act(async () => {
       await fireEvent.press(nextButton)
     })
 
-    const prevButton = within(tree!.container).getByLabelText('Previous slide', { includeHiddenElements: true })
-    const nextBtn = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const prevButton = within(tree!.container).getByTestId('slider-arrow-prev', { includeHiddenElements: true })
+    const nextBtn = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
     expect(prevButton.props.accessibilityRole).toBe('button')
     expect(nextBtn.props.accessibilityRole).toBe('button')

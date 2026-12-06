@@ -59,7 +59,7 @@ export const TravelHeroExtras: React.FC<{
           !isMobile && actionStyles.summaryDesktop,
         ]}
       >
-        <QuickFacts travel={travel} onCategoryPress={handleCategoryPress} />
+        <QuickFacts travel={travel} onCategoryPress={handleCategoryPress} filterCategoriesById={Platform.OS === 'web'} />
         {/* Факты — одна строка, действия — отдельный ряд одной высоты: на
             широком web чипы по 36 px, на мобильном web и на любом native
             (планшет тоже) — тач-таргет, как у OfflineSaveControl и

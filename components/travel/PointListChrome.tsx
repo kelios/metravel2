@@ -7,16 +7,19 @@ import {
   ScrollView,
   Text,
   View,
+  type ViewInstance,
 } from 'react-native';
 
 import PointListRow from '@/components/travel/PointListRow';
-import { translatePlural, translate as i18nT } from '@/i18n'
+import { formatInteger, translatePlural, translate as i18nT } from '@/i18n'
 import {
   getMediaPlaceholderData,
   type MediaPlaceholderData,
 } from '@/utils/travelMediaVariants';
 import type { TravelMediaImage } from '@/types/types';
 import { isSelectedTravelMapPoint, type TravelMapPointId } from '@/components/MapPage/Map/travelMapSelection';
+import { recoverWebFocus } from '@/utils/webFocusRecovery';
+import { webTextStyle } from '@/utils/webProps';
 
 
 type PointLike = {
@@ -300,6 +303,18 @@ const RenderItemSlot = React.memo(function RenderItemSlot({
   return renderItem({ item });
 });
 
+const POINTS_PAGE_SIZE = 20;
+const POINT_ACTION_SELECTOR = ':is([tabindex="0"], button, a[href]):not([tabindex="-1"], [disabled], [aria-disabled="true"])';
+const SCREEN_READER_STATUS_STYLE = webTextStyle({
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0,0,0,0)',
+  whiteSpace: 'nowrap',
+});
+
 export const PointListExpandedContent = React.memo(function PointListExpandedContent({
   addingPointId,
   addressImages,
@@ -347,7 +362,11 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
   shouldRenderWebListMode: boolean;
   styles: Record<string, any>;
 }) {
-  const [visibleCount, setVisibleCount] = React.useState(20);
+  const [visibleCount, setVisibleCount] = React.useState(POINTS_PAGE_SIZE);
+  const [announcement, setAnnouncement] = React.useState<{ added: number; total: number } | null>(null);
+  const listRef = React.useRef<ViewInstance>(null);
+  const showMoreRef = React.useRef<ViewInstance>(null);
+  const focusIndex = React.useRef<number | null>(null);
   const selectedIndex = React.useMemo(
     () => safePoints.findIndex((point) => isSelectedTravelMapPoint(point.id, selectedPointId)),
     [safePoints, selectedPointId],
@@ -358,10 +377,41 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
     [safePoints, displayCount],
   );
   const remaining = safePoints.length - displayCount;
-  const onShowMore = React.useCallback(() => setVisibleCount(displayCount + 20), [displayCount]);
+  const onShowMore = () => {
+    const added = Math.min(remaining, POINTS_PAGE_SIZE);
+    if (added <= 0) return;
+    if (typeof document !== 'undefined' && added === remaining &&
+        document.activeElement === (showMoreRef.current as unknown as HTMLElement)) {
+      focusIndex.current = displayCount;
+    }
+    const total = displayCount + added;
+    setAnnouncement({ added, total });
+    setVisibleCount(total);
+  };
+  React.useLayoutEffect(() => {
+    if (focusIndex.current === null) return;
+    const list = listRef.current as unknown as HTMLElement | null;
+    const firstNewPoint = list?.children.item(focusIndex.current) as HTMLElement | null | undefined;
+    focusIndex.current = null;
+    recoverWebFocus(
+      firstNewPoint?.matches(POINT_ACTION_SELECTOR) ? firstNewPoint : null,
+      ...Array.from(firstNewPoint?.querySelectorAll<HTMLElement>(POINT_ACTION_SELECTOR) ?? []),
+      list,
+    );
+  }, [visibleCount]);
+
+  const announcementNode = (
+    <Text role="status" aria-live="polite" style={SCREEN_READER_STATUS_STYLE}>
+      {announcement ? translatePlural('travel:components.travel.PointListChrome.revealedPoints', announcement.added, {
+        total: formatInteger(announcement.total),
+      }) : ''}
+    </Text>
+  );
   const showMoreButton =
     remaining > 0 ? (
       <Pressable
+        ref={showMoreRef}
+        testID="travel-points-show-more"
         onPress={onShowMore}
         style={({ pressed, hovered }) => [styles.toggle, (pressed || hovered) && styles.togglePressed]}
         accessibilityRole="button"
@@ -376,7 +426,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
 
   return Platform.OS === 'web' ? (
     shouldRenderWebListMode ? (
-      <View style={styles.verticalListWrap}>
+      <View style={styles.verticalListWrap} ref={listRef} tabIndex={-1}>
         {visiblePoints.map((item, idx) => (
           <WebPointListRow
             key={item.id}
@@ -397,16 +447,18 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
           />
         ))}
         {showMoreButton}
+        {announcementNode}
       </View>
     ) : shouldRenderWebCardsMode ? (
       isWebGrid ? (
         <>
-          <View style={styles.webGridWrap}>
+          <View style={styles.webGridWrap} ref={listRef} tabIndex={-1}>
             {visiblePoints.map((item) => (
               <RenderItemSlot key={keyExtractor(item)} renderItem={renderItem} item={item} />
             ))}
           </View>
           {showMoreButton}
+          {announcementNode}
         </>
       ) : (
         <ScrollView

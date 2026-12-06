@@ -476,6 +476,7 @@ export const travelGenerated4 = {
   "components.travel.details.TravelDetailsErrorStates.rateLimitedPattern": "too many requests|too many requests|429|overloaded",
   "components.travel.details.TravelDetailsErrorStates.notFoundTitle": "Journey not found",
   "components.travel.details.TravelDetailsErrorStates.notFoundText": "It may have been removed or the link may be out of date.",
+  "components.travel.details.TravelDetailsErrorStates.searchRoutes": "Go to route search",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedTitle": "Too many requests",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedText": "Wait a moment and click \"Retry\".",
   "components.travel.stableContent.useWebEffects.routeImageAlt": "Route image {{value1}}",

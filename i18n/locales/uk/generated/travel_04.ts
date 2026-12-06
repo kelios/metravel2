@@ -476,6 +476,7 @@ export const travelGenerated4 = {
   "components.travel.details.TravelDetailsErrorStates.rateLimitedPattern": "занадто багато запитів|too many requests|429|перевантажень",
   "components.travel.details.TravelDetailsErrorStates.notFoundTitle": "Подорож не знайдено",
   "components.travel.details.TravelDetailsErrorStates.notFoundText": "Можливо, воно було видалено або посилання застаріло.",
+  "components.travel.details.TravelDetailsErrorStates.searchRoutes": "Перейти до пошуку маршрутів",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedTitle": "Занадто багато запитів",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedText": "Зачекайте трохи та натисніть «Повторити».",
   "components.travel.stableContent.useWebEffects.routeImageAlt": "Зображення маршруту {{value1}}",

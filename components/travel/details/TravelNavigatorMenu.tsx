@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { type ViewInstance, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -17,7 +17,7 @@ import { sendAnalyticsEvent } from '@/utils/analytics'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
 import type { RouteWaypoint } from '@/utils/routeExport/types'
 import { showToast } from '@/utils/toast'
-import { webViewStyle } from '@/utils/webProps'
+import { webViewKeyboardProps, webViewStyle } from '@/utils/webProps'
 import {
   buildTravelNavigatorUrl,
   TRAVEL_NAVIGATOR_PROVIDERS,
@@ -31,6 +31,7 @@ type Props = {
   onClose: () => void
   /** `sheet` — mobile web и native (bottom sheet), `dropdown` — desktop web. */
   variant: 'sheet' | 'dropdown'
+  menuId: string
   anchor?: TravelNavigatorMenuAnchor | null
   waypoints: readonly RouteWaypoint[]
   /** «Маршрут по N точкам: от … до …» — куда ведёт навигатор; null — строку не показываем. */
@@ -71,6 +72,7 @@ function TravelNavigatorMenu({
   visible,
   onClose,
   variant,
+  menuId,
   anchor,
   waypoints,
   summary,
@@ -82,6 +84,7 @@ function TravelNavigatorMenu({
   const styles = useMemo(() => createStyles(colors), [colors])
   const firstItemRef = useRef<ViewInstance>(null)
   const restoreFocusRef = useRef(true)
+  const [activeItem, setActiveItem] = useState(0)
   const title = i18nT('travel:components.travel.details.TravelRouteActions.openInNavigator')
 
   const openProvider = useCallback(
@@ -148,6 +151,30 @@ function TravelNavigatorMenu({
     )
   }
 
+  const onMenuKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const { key, currentTarget, target } = event
+    const arrows = key === 'ArrowDown' || key === 'ArrowUp'
+    const space = key === ' ' || key === 'Spacebar'
+    if (!arrows && !space && key !== 'Home' && key !== 'End') return
+
+    const menuItems = Array.from(currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    const current = menuItems.findIndex((item) => item === target)
+    if (current < 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (space) {
+      // RNW Pressable handles Enter for menuitem. Space requires activation here.
+      if (!event.repeat) menuItems[current].click()
+    } else if (key === 'Home') {
+      menuItems[0].focus()
+    } else if (key === 'End') {
+      menuItems[menuItems.length - 1].focus()
+    } else {
+      const step = key === 'ArrowDown' ? 1 : -1
+      menuItems[(current + step + menuItems.length) % menuItems.length].focus()
+    }
+  }
+
   return (
     <MenuOverlay
       visible={visible}
@@ -156,11 +183,14 @@ function TravelNavigatorMenu({
       initialFocusRef={firstItemRef}
       returnFocusRef={returnFocusRef}
       restoreFocusRef={restoreFocusRef}
+      webNonModal
     >
       <View
         role="menu"
         aria-label={title}
+        nativeID={menuId}
         testID="travel-navigator-dropdown"
+        {...webViewKeyboardProps({ onKeyDown: onMenuKeyDown })}
         style={[
           styles.menu,
           dropdownWidth ? { width: dropdownWidth } : null,
@@ -177,10 +207,13 @@ function TravelNavigatorMenu({
             key={item.provider}
             ref={index === 0 ? firstItemRef : undefined}
             role="menuitem"
+            tabIndex={activeItem === index ? 0 : -1}
+            onFocus={() => setActiveItem(index)}
             accessibilityLabel={item.a11y}
             testID={`travel-navigator-${item.provider}`}
             onPress={() => {
               restoreFocusRef.current = false
+              returnFocusRef.current?.focus()
               onClose()
               openProvider(item.provider)
             }}

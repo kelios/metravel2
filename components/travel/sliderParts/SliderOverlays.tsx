@@ -61,6 +61,7 @@ function SliderOverlays({
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={i18nT('travel:components.travel.sliderParts.SliderOverlays.previous_slide_0743e7c4')}
+                testID="slider-arrow-prev"
                 onPress={() => {
                   dismissSwipeHint()
                   enablePrefetch()
@@ -68,7 +69,6 @@ function SliderOverlays({
                 }}
                 activeOpacity={0.9}
                 style={[styles.navBtn, { left: navOffset }]}
-                {...({ className: 'slider-nav-btn' } as any)}
               >
                 <View style={styles.arrowIconContainer}>
                   <Feather
@@ -82,6 +82,7 @@ function SliderOverlays({
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={i18nT('travel:components.travel.sliderParts.SliderOverlays.next_slide_1cfb465a')}
+                testID="slider-arrow-next"
                 onPress={() => {
                   dismissSwipeHint()
                   enablePrefetch()
@@ -89,7 +90,6 @@ function SliderOverlays({
                 }}
                 activeOpacity={0.9}
                 style={[styles.navBtn, { right: navOffset }]}
-                {...({ className: 'slider-nav-btn' } as any)}
               >
                 <View style={styles.arrowIconContainer}>
                   <Feather

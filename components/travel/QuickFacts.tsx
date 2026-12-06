@@ -13,6 +13,8 @@ import { METRICS } from '@/constants/layout';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
 import { formatDays } from '@/utils/pluralize'
+import { getTravelQuickFactCategories } from './travelQuickFactCategories'
+import { usePointListCategoryDictionaryModel } from './hooks/usePointListCategoryDictionaryModel'
 
 
 const isWeb = Platform.OS === 'web' || typeof document !== 'undefined';
@@ -53,9 +55,10 @@ const SafeView = ({
 interface QuickFactsProps {
   travel: Travel;
   onCategoryPress?: (category: string) => void;
+  filterCategoriesById?: boolean;
 }
 
-function QuickFacts({ travel, onCategoryPress }: QuickFactsProps) {
+function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false }: QuickFactsProps) {
   const { width } = useWindowDimensions();
   const isMobile = width < METRICS.breakpoints.tablet;
   const colors = useThemedColors(); // ✅ РЕДИЗАЙН: Темная тема
@@ -69,30 +72,12 @@ function QuickFacts({ travel, onCategoryPress }: QuickFactsProps) {
     : null;
   const countryName = (travel as any).countryName || '';
   
-  // Извлекаем категории из travelAddress
-  const categories = useMemo(() => {
-    if (travel.travelAddress && Array.isArray(travel.travelAddress)) {
-      const cats = new Set<string>();
-      travel.travelAddress.forEach((addr: any) => {
-        if (addr?.categoryName) {
-          // ✅ ИСПРАВЛЕНИЕ: Обрабатываем случай, когда categoryName может быть объектом с {id, name}
-          let categoryNameStr: string;
-          if (typeof addr.categoryName === 'string') {
-            categoryNameStr = addr.categoryName;
-          } else if (addr.categoryName && typeof addr.categoryName === 'object' && 'name' in addr.categoryName) {
-            categoryNameStr = String(addr.categoryName.name || '');
-          } else {
-            categoryNameStr = String(addr.categoryName || '');
-          }
-          
-          const parts = categoryNameStr.split(',').map(s => s.trim()).filter(Boolean);
-          parts.forEach(cat => cats.add(cat));
-        }
-      });
-      return Array.from(cats).slice(0, 5); // Максимум 5 категорий
-    }
-    return [];
-  }, [travel.travelAddress]);
+  const useCategoryIds = filterCategoriesById && Boolean(onCategoryPress);
+  const { categoryIdToName } = usePointListCategoryDictionaryModel(useCategoryIds);
+  const categories = useMemo(
+    () => getTravelQuickFactCategories(travel, useCategoryIds ? categoryIdToName : undefined),
+    [travel, categoryIdToName, useCategoryIds],
+  );
 
   // Форматируем дату
   const whenLine = [monthName, year].filter(Boolean).join(' ');
@@ -154,23 +139,25 @@ function QuickFacts({ travel, onCategoryPress }: QuickFactsProps) {
             <Feather name="tag" size={iconSize} color={iconColor} />
             <Text style={styles.categoriesLabel}>{i18nT('travel:components.travel.QuickFacts.kategorii_074cf050')}</Text>
           </SafeView>
-          {categories.map((cat, index) => {
-            const categoryRole = onCategoryPress ? 'button' : 'text';
-            const categoryLabel = i18nT('travel:components.travel.QuickFacts.kategoriya_value1_3e381353', { value1: cat });
+          {categories.map(({ id, label }) => {
+            const filterValue = useCategoryIds ? id : label;
+            const canFilter = Boolean(onCategoryPress && filterValue);
+            const categoryRole = canFilter ? 'button' : 'text';
+            const categoryLabel = i18nT('travel:components.travel.QuickFacts.kategoriya_value1_3e381353', { value1: label });
             const webA11yProps = getWebA11yProps(categoryLabel, categoryRole);
 
             return (
               <Pressable
-                key={index}
-                onPress={() => onCategoryPress?.(cat)}
-                style={({ hovered }) => [styles.categoryTag, hovered && onCategoryPress && styles.categoryTagHovered]}
-                disabled={!onCategoryPress}
+                key={id ? `id:${id}` : `name:${label}`}
+                onPress={filterValue ? () => onCategoryPress?.(filterValue) : undefined}
+                style={({ hovered }) => [styles.categoryTag, hovered && canFilter && styles.categoryTagHovered]}
+                disabled={!canFilter}
                 accessibilityRole={categoryRole}
                 accessibilityLabel={categoryLabel}
-                accessibilityHint={onCategoryPress ? i18nT('travel:components.travel.QuickFacts.filtruet_puteshestviya_po_etoy_kategorii_e6c229bd') : undefined}
+                accessibilityHint={canFilter ? i18nT('travel:components.travel.QuickFacts.filtruet_puteshestviya_po_etoy_kategorii_e6c229bd') : undefined}
                 {...(webA11yProps as any)}
               >
-              <Text style={styles.categoryText}>{cat}</Text>
+              <Text style={styles.categoryText}>{label}</Text>
               </Pressable>
             );
           })}

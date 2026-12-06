@@ -1,5 +1,6 @@
 import { render, fireEvent } from '@testing-library/react-native'
 import QuickFacts from '@/components/travel/QuickFacts'
+import { getTravelQuickFactCategories } from '@/components/travel/travelQuickFactCategories'
 
 jest.mock('react-native', () => {
   const RN = jest.requireActual('react-native')
@@ -9,6 +10,10 @@ jest.mock('react-native', () => {
     useWindowDimensions: () => ({ width: 1024, height: 768 }),
   }
 })
+
+jest.mock('@/components/travel/hooks/usePointListCategoryDictionaryModel', () => ({
+  usePointListCategoryDictionaryModel: () => ({ categoryIdToName: new Map([['33', 'Pałac']]) }),
+}))
 
 const baseTravel: any = {
   id: 1,
@@ -20,6 +25,65 @@ const baseTravel: any = {
 }
 
 describe('QuickFacts', () => {
+  it('uses the joined point category ID independently of the dictionary language', async () => {
+    const travel = {
+      ...baseTravel,
+      travelAddress: [
+        { id: 8, name: 'Point', categoryName: 'Дворец' },
+        { id: 9, name: 'Old point', categoryName: 'Старая категория' },
+      ],
+      coordsMeTravel: [
+        { id: 99, lat: 53.1, lng: 27.1, categories: [99] },
+        { id: 8, lat: 53.2, lng: 27.2, categories: [33] },
+      ],
+    }
+
+    expect(getTravelQuickFactCategories(travel, new Map([['33', 'Pałac']]))).toEqual([
+      { id: '33', label: 'Pałac' },
+      { label: 'Старая категория' },
+    ])
+    expect(getTravelQuickFactCategories(travel, new Map())).toEqual([
+      { id: '33', label: 'Дворец' },
+      { label: 'Старая категория' },
+    ])
+
+    const select = jest.fn()
+    const view = await render(<QuickFacts travel={travel} onCategoryPress={select} filterCategoriesById />)
+    await fireEvent.press(view.getByText('Pałac'))
+    expect(select).toHaveBeenCalledWith('33')
+    await fireEvent.press(view.getByText('Старая категория'))
+    expect(select).toHaveBeenCalledTimes(1)
+  })
+
+  it('only links named categories to proven IDs when a legacy name contains commas', () => {
+    const travel = {
+      ...baseTravel,
+      travelAddress: [
+        { id: 8, categoryName: 'Усадьба, парк, Усадьба' },
+        { id: 9, categoryName: 'Дом, музей' },
+      ],
+      coordsMeTravel: [
+        { id: 8, categories: [33, 84] },
+        { id: 9, categories: [90] },
+      ],
+    }
+
+    expect(getTravelQuickFactCategories(travel, new Map([['33', 'Dwór, park']]))).toEqual([
+      { id: '33', label: 'Dwór, park' },
+      { label: 'Усадьба, парк, Усадьба' },
+      { id: '90', label: 'Дом, музей' },
+    ])
+    expect(getTravelQuickFactCategories(travel, new Map([
+      ['33', 'Dwór, park'],
+      ['84', 'Dwór'],
+      ['90', 'Dom, muzeum'],
+    ]))).toEqual([
+      { id: '33', label: 'Dwór, park' },
+      { id: '84', label: 'Dwór' },
+      { id: '90', label: 'Dom, muzeum' },
+    ])
+  })
+
   it('returns null when there is no data to show', async () => {
     const { queryByLabelText } = await render(<QuickFacts travel={{} as any} />)
     expect(queryByLabelText('Ключевая информация о путешествии')).toBeNull()

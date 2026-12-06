@@ -8,20 +8,6 @@ export function injectSliderSnapStyles() {
   if (document.getElementById(STYLE_ID)) return
   const style = document.createElement('style')
   style.id = STYLE_ID
-  style.textContent = `
-      .slider-snap-disabled { scroll-snap-type: none !important; }
-      [data-testid="slider-wrapper"]:hover [aria-label="Previous slide"],
-      [data-testid="slider-wrapper"]:hover [aria-label="Next slide"] {
-        opacity: 1 !important;
-      }
-      [aria-label="Previous slide"]:hover,
-      [aria-label="Next slide"]:hover {
-        background-color: rgba(0,0,0,0.5) !important;
-        border-color: rgba(255,255,255,0.3) !important;
-        transform: scale(1.08) !important;
-      }
-      [aria-label="Previous slide"]:active,
-      [aria-label="Next slide"]:active { transform: scale(0.95) !important; }
-    `
+  style.textContent = '.slider-snap-disabled { scroll-snap-type: none !important; }'
   document.head.appendChild(style)
 }

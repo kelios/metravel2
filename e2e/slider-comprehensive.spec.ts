@@ -97,16 +97,16 @@ function getSliderWrapper(page: import('@playwright/test').Page) {
   return page.locator('[data-testid="slider-wrapper"]').last();
 }
 
-function getSliderNavButton(page: import('@playwright/test').Page, label: 'Next slide' | 'Previous slide') {
-  return getSliderWrapper(page).locator(`[aria-label="${label}"]`).last();
+function getSliderNavButton(page: import('@playwright/test').Page, direction: 'next' | 'prev') {
+  return getSliderWrapper(page).getByTestId(`slider-arrow-${direction}`).last();
 }
 
 async function clickSliderNavButton(
   page: import('@playwright/test').Page,
-  label: 'Next slide' | 'Previous slide',
+  direction: 'next' | 'prev',
 ) {
   await getSliderWrapper(page).hover();
-  await getSliderNavButton(page, label).evaluate((el: any) => {
+  await getSliderNavButton(page, direction).evaluate((el: any) => {
     if (typeof el?.click === 'function') el.click();
   });
 }
@@ -216,7 +216,7 @@ async function navigateToTravelWithSlider(
     await gotoWithRetry(page, `/travels/${fallbackSlug}`);
     await page.locator('[data-testid="slider-scroll"]').first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => null);
 
-    const nextBtn = getSliderNavButton(page, 'Next slide');
+    const nextBtn = getSliderNavButton(page, 'next');
     const hasNext = await nextBtn
       .waitFor({ state: 'attached', timeout: 15_000 })
       .then(() => true)
@@ -249,7 +249,7 @@ async function navigateToTravelWithSlider(
     const nextVisible = await page
       .locator('[data-testid="slider-wrapper"]')
       .last()
-      .locator('[aria-label="Next slide"]')
+      .getByTestId('slider-arrow-next')
       .last()
       .waitFor({ state: 'attached', timeout: 10_000 })
       .then(() => true)
@@ -288,7 +288,7 @@ test.describe('Slider — counter accuracy', () => {
     expect(counter.current).toBe(1);
     expect(counter.total).toBeGreaterThan(1);
 
-    await clickSliderNavButton(page, 'Next slide');
+    await clickSliderNavButton(page, 'next');
     const c2 = await waitForCounterValue(page, 2, 8_000);
     expect(c2?.current).toBe(2);
     expect(c2?.total).toBe(counter.total); // total must not change
@@ -302,11 +302,11 @@ test.describe('Slider — counter accuracy', () => {
     }
 
     // Go to slide 2 first
-    await clickSliderNavButton(page, 'Next slide');
+    await clickSliderNavButton(page, 'next');
     await waitForCounterValue(page, 2, 8_000);
 
     // Then go back
-    await clickSliderNavButton(page, 'Previous slide');
+    await clickSliderNavButton(page, 'prev');
     const c = await waitForCounterValue(page, 1, 8_000);
     expect(c?.current).toBe(1);
   });
@@ -381,8 +381,8 @@ test.describe('Slider — arrow visibility', () => {
     const wrapper = getSliderWrapper(page);
     await wrapper.waitFor({ state: 'visible', timeout: 10_000 });
 
-    const nextBtn = getSliderNavButton(page, 'Next slide');
-    const prevBtn = getSliderNavButton(page, 'Previous slide');
+    const nextBtn = getSliderNavButton(page, 'next');
+    const prevBtn = getSliderNavButton(page, 'prev');
 
     // Buttons must exist in DOM and be attached
     await expect(nextBtn).toBeAttached();
@@ -414,7 +414,7 @@ test.describe('Slider — boundary navigation', () => {
     expect(counter.current).toBe(1);
 
     // Click prev on first slide -> current implementation keeps the first slide active.
-    await clickSliderNavButton(page, 'Previous slide');
+    await clickSliderNavButton(page, 'prev');
     const afterBoundaryClick = await waitForCounterValue(page, 1, 8_000);
     expect(afterBoundaryClick?.current).toBe(1);
   });
@@ -434,7 +434,7 @@ test.describe('Slider — boundary navigation', () => {
       const current = await getCounter(page);
       if (current?.current === counter.total) break;
       const nextExpected = Math.min((current?.current ?? 1) + 1, counter.total);
-      await clickSliderNavButton(page, 'Next slide');
+      await clickSliderNavButton(page, 'next');
       await waitForCounterValue(page, nextExpected, 8_000);
       attempts++;
     }
@@ -443,7 +443,7 @@ test.describe('Slider — boundary navigation', () => {
     expect(cLast?.current).toBe(counter.total);
 
     // Click next on the boundary -> current implementation clamps to the last slide.
-    await clickSliderNavButton(page, 'Next slide');
+    await clickSliderNavButton(page, 'next');
     const afterBoundaryClick = await waitForCounterValue(page, counter.total, 8_000);
     expect(afterBoundaryClick?.current).toBe(counter.total);
   });
@@ -457,8 +457,8 @@ test.describe('Slider — accessibility', () => {
       throw new Error('Slider test precondition failed');
     }
 
-    const nextBtn = getSliderNavButton(page, 'Next slide');
-    const prevBtn = getSliderNavButton(page, 'Previous slide');
+    const nextBtn = getSliderNavButton(page, 'next');
+    const prevBtn = getSliderNavButton(page, 'prev');
 
     await expect(nextBtn).toBeAttached();
     await expect(prevBtn).toBeAttached();
@@ -585,8 +585,8 @@ test.describe('Slider — single image', () => {
     expect(counterText).toBe(false);
 
     // No next/prev buttons
-    expect(await getSliderWrapper(page).locator('[aria-label="Next slide"]').count()).toBe(0);
-    expect(await getSliderWrapper(page).locator('[aria-label="Previous slide"]').count()).toBe(0);
+    expect(await getSliderWrapper(page).getByTestId('slider-arrow-next').count()).toBe(0);
+    expect(await getSliderWrapper(page).getByTestId('slider-arrow-prev').count()).toBe(0);
   });
 });
 
@@ -791,11 +791,11 @@ test.describe('Slider — slide virtualization', () => {
     await page.locator('[data-testid="slider-scroll"]').first().waitFor({ state: 'attached', timeout: 15_000 });
 
     // Navigate to slide 3 (index 2)
-    const nextBtn = getSliderNavButton(page, 'Next slide');
+    const nextBtn = getSliderNavButton(page, 'next');
     await expect(nextBtn).toBeVisible();
-    await clickSliderNavButton(page, 'Next slide');
+    await clickSliderNavButton(page, 'next');
     await waitForCounterValue(page, 2, 8_000);
-    await clickSliderNavButton(page, 'Next slide');
+    await clickSliderNavButton(page, 'next');
     await waitForCounterValue(page, 3, 8_000);
 
     // Now index=2, VIRTUAL_WINDOW=2 should expose at least one forward slide marker (3 or 4).
@@ -940,9 +940,9 @@ test.describe('Slider — rapid navigation', () => {
     }
 
     // Click rapidly 3 times
-    await clickSliderNavButton(page, 'Next slide');
-    await clickSliderNavButton(page, 'Next slide');
-    await clickSliderNavButton(page, 'Next slide');
+    await clickSliderNavButton(page, 'next');
+    await clickSliderNavButton(page, 'next');
+    await clickSliderNavButton(page, 'next');
 
     await expect
       .poll(async () => {

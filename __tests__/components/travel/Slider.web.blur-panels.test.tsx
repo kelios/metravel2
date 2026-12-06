@@ -150,7 +150,7 @@ describe('Slider (web) blur background', () => {
     })
     await measureSliderLayout(tree!)
 
-    const nextButton = within(tree.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const nextButton = within(tree.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
     await act(async () => {
       await fireEvent.press(nextButton)
@@ -182,7 +182,7 @@ describe('Slider (web) blur background', () => {
     })
     await measureSliderLayout(tree!)
 
-    const nextButton = within(tree.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const nextButton = within(tree.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
     await act(async () => {
       await fireEvent.press(nextButton)
@@ -290,7 +290,7 @@ describe('Slider (web) blur background', () => {
     expect(squareWhileDistant.props.contentAspectRatio).toBe(1)
     expect(squareWhileDistant.props.allowCriticalWebBlur).toBe(false)
 
-    const nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
     await act(async () => {
       await fireEvent.press(nextButton)
     })
@@ -334,7 +334,7 @@ describe('Slider (web) blur background', () => {
     expect(unknownWhileAdjacent.props.allowCriticalWebBlur).toBe(true)
     expect(unknownWhileAdjacent.props.loading).toBe('eager')
 
-    const nextButton = within(tree!.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const nextButton = within(tree!.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
     await act(async () => {
       await fireEvent.press(nextButton)
     })
@@ -409,7 +409,7 @@ describe('Slider (web) blur background', () => {
     expect(firstImage.props.recyclingKey).toContain('slider-slide-0-')
     expect(firstImage.props.recyclingKey).toContain('img-1.jpg')
 
-    const nextButton = within(tree.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const nextButton = within(tree.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
     await act(async () => {
       await fireEvent.press(nextButton)
@@ -503,7 +503,7 @@ describe('Slider (web) blur background', () => {
     })
     await measureSliderLayout(tree!)
 
-    const nextButton = within(tree.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const nextButton = within(tree.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
     await act(async () => {
       await fireEvent.press(nextButton)
@@ -536,7 +536,7 @@ describe('Slider (web) blur background', () => {
     })
     await measureSliderLayout(tree!)
 
-    const nextButton = within(tree.container).getByLabelText('Next slide', { includeHiddenElements: true })
+    const nextButton = within(tree.container).getByTestId('slider-arrow-next', { includeHiddenElements: true })
 
     await act(async () => {
       await fireEvent.press(nextButton)

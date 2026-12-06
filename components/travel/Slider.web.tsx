@@ -26,49 +26,11 @@ import Slide from './sliderParts/Slide'
 import { useSliderCore } from './sliderParts/useSliderCore'
 import { useSliderTrack } from './sliderParts/useSliderTrack'
 import { useSliderPointerDrag } from './sliderParts/useSliderPointerDrag'
+import { injectSliderGlobalStyles } from './sliderParts/globalStyles'
 import { translate as i18nT } from '@/i18n'
 
 
 export type { SliderImage, SliderProps, SliderRef } from './sliderParts/types'
-
-const SLIDER_WEB_STYLE_ID = 'slider-web-carousel-styles'
-const SLIDER_WEB_STYLE_CONTENT = `
-      [data-testid="slider-wrapper"]:hover [aria-label="Previous slide"],
-      [data-testid="slider-wrapper"]:hover [aria-label="Next slide"] {
-        opacity: 1 !important;
-      }
-      [aria-label="Previous slide"]:hover,
-      [aria-label="Next slide"]:hover {
-        background-color: rgba(0,0,0,0.5) !important;
-        border-color: rgba(255,255,255,0.3) !important;
-        transform: scale(1.08) !important;
-      }
-      [aria-label="Previous slide"]:active,
-      [aria-label="Next slide"]:active {
-        transform: scale(0.95) !important;
-      }
-      [aria-label="Previous slide"]:focus-visible,
-      [aria-label="Next slide"]:focus-visible {
-        opacity: 1 !important;
-      }
-      @media (hover: none) {
-        [data-testid="slider-wrapper"] [aria-label="Previous slide"],
-        [data-testid="slider-wrapper"] [aria-label="Next slide"] {
-          opacity: 1 !important;
-        }
-      }
-    `
-
-function useEnsureSliderWebStyles() {
-  useEffect(() => {
-    if (typeof document === 'undefined') return
-    if (document.getElementById(SLIDER_WEB_STYLE_ID)) return
-    const style = document.createElement('style')
-    style.id = SLIDER_WEB_STYLE_ID
-    style.textContent = SLIDER_WEB_STYLE_CONTENT
-    document.head.appendChild(style)
-  }, [])
-}
 
 // Only slides within current ± RENDER_WINDOW are mounted in the DOM. The track
 // keeps full gallery width and each mounted slide is absolutely positioned at
@@ -118,7 +80,10 @@ const NavArrowButton = memo(function NavArrowButton({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={direction === 'prev' ? 'Previous slide' : 'Next slide'}
+      accessibilityLabel={direction === 'prev'
+        ? i18nT('travel:components.travel.sliderParts.SliderOverlays.previous_slide_0743e7c4')
+        : i18nT('travel:components.travel.sliderParts.SliderOverlays.next_slide_1cfb465a')}
+      testID={`slider-arrow-${direction}`}
       onPress={onPress}
       activeOpacity={0.9}
       style={[
@@ -127,7 +92,6 @@ const NavArrowButton = memo(function NavArrowButton({
         isMobile && MOBILE_ARROW_VISIBLE_STYLE,
         direction === 'prev' ? { left: navOffset } : { right: navOffset },
       ]}
-      {...({ className: 'slider-nav-btn' } as any)}
     >
       <View style={styles.arrowIconContainer}>
         <Feather
@@ -245,7 +209,7 @@ const PaginationDots = memo(function PaginationDots({
 })
 
 const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
-  useEnsureSliderWebStyles()
+  useEffect(injectSliderGlobalStyles, [])
   const colors = useThemedColors()
   const styles = useMemo(() => createSliderStyles(colors), [colors])
 

@@ -476,6 +476,7 @@ export const travelGenerated4 = {
   "components.travel.details.TravelDetailsErrorStates.rateLimitedPattern": "zbyt wiele żądań|zbyt wiele żądań|429|przeciążonych",
   "components.travel.details.TravelDetailsErrorStates.notFoundTitle": "Nie znaleziono podróży",
   "components.travel.details.TravelDetailsErrorStates.notFoundText": "Być może został usunięty lub link jest nieaktualny.",
+  "components.travel.details.TravelDetailsErrorStates.searchRoutes": "Przejdź do wyszukiwania tras",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedTitle": "Zbyt wiele żądań",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedText": "Poczekaj chwilę i kliknij „Spróbuj ponownie”.",
   "components.travel.stableContent.useWebEffects.routeImageAlt": "Obraz trasy {{value1}}",

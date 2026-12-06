@@ -476,6 +476,7 @@ export const travelGenerated4 = {
   "components.travel.details.TravelDetailsErrorStates.rateLimitedPattern": "занадта шмат запытаў|too many requests|429|перагружаны",
   "components.travel.details.TravelDetailsErrorStates.notFoundTitle": "Падарожжа не знойдзена",
   "components.travel.details.TravelDetailsErrorStates.notFoundText": "Магчыма, яно было выдаленае або спасылка састарэлая.",
+  "components.travel.details.TravelDetailsErrorStates.searchRoutes": "Перайсці да пошуку маршрутаў",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedTitle": "Занадта шмат запытаў",
   "components.travel.details.TravelDetailsErrorStates.rateLimitedText": "Пачакайце крыху і націсніце «Паўтарыць».",
   "components.travel.stableContent.useWebEffects.routeImageAlt": "Малюнак маршруту {{value1}}",

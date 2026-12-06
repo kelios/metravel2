@@ -24,6 +24,8 @@ type CardActionPressableProps = {
   style?: StyleProp<ViewStyle> | ((state: PressableStateCallbackType) => StyleProp<ViewStyle>);
   testID?: string;
   webTabIndex?: 0 | -1;
+  'aria-haspopup'?: React.AriaAttributes['aria-haspopup'];
+  'aria-controls'?: string;
   enableWebClickFallback?: boolean;
   /** Узел кнопки — например, чтобы вернуть на неё фокус (#3706). */
   ref?: React.Ref<ViewInstance>;
@@ -85,6 +87,8 @@ const CardActionPressable = ({
   style,
   testID,
   webTabIndex,
+  'aria-haspopup': ariaHasPopup,
+  'aria-controls': ariaControls,
   enableWebClickFallback = false,
   ref,
   children,
@@ -170,6 +174,8 @@ const CardActionPressable = ({
             // и курсора из `app/global.css`: RNW переносит в DOM только `dataSet`.
             dataSet: { cardAction: 'true' },
             tabIndex: webTabIndex,
+            'aria-haspopup': ariaHasPopup,
+            'aria-controls': ariaControls,
             onMouseDown: stopWebPointerEvent,
             onMouseUp: stopWebPointerEvent,
             onPointerDown: stopWebPointerEvent,
