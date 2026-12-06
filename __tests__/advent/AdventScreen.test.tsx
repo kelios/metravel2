@@ -31,9 +31,10 @@ jest.mock('@/utils/analytics', () => ({ sendAnalyticsEvent: jest.fn(), queueAnal
 // Лист дверцы живёт в Modal — в jest его тело рисуем напрямую (как в badgeDetail.localeSelection).
 jest.mock('@/components/ui/BottomSheet', () => {
   const React = require('react')
-  const { View } = require('react-native')
-  return ({ visible, children }: { visible: boolean; children: React.ReactNode }) =>
-    visible ? React.createElement(View, { testID: 'advent-sheet-mock' }, children) : null
+  const { Pressable, View } = require('react-native')
+  return ({ visible, children, onClose }: { visible: boolean; children: React.ReactNode; onClose: () => void }) =>
+    visible ? React.createElement(View, { testID: 'advent-sheet-mock' },
+      React.createElement(Pressable, { testID: 'advent-sheet-close', onPress: onClose }), children) : null
 })
 // Сценарии потока проверяют лист сразу; распаковку окна (#3482) — отдельные тесты с движением.
 let mockReduceMotion = true
@@ -282,13 +283,40 @@ describe('AdventScreen (#2861)', () => {
   })
 
   // #3487: игра с запасным `type: open` засчитывается итогом игры, а не открытием.
-  it('does not credit an open door with a game on open; the game result credits it', async () => {
+  it('credits the quiz at submission and shows the same title and selections after closing the door', async () => {
     const screen = await renderAt(new Date(2026, 11, 5, 12))
     await fireEvent.press(screen.getByTestId('advent-door-5'))
     expect(screen.getByTestId('advent-selfcheck')).toBeTruthy()
     expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['5']).toBeUndefined()
+    for (const index of [0, 3, 5]) await fireEvent.press(screen.getByTestId(`advent-selfcheck-item-${index}`))
     await fireEvent.press(screen.getByTestId('advent-selfcheck-submit'))
     expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['5']).toBe('2026-12-05')
+    expect(screen.getByText('Любопытный странник')).toBeTruthy()
+    expect(screen.getByText('Ваши ответы')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('advent-sheet-close'))
+    expect(screen.queryByTestId('advent-selfcheck-result')).toBeNull()
+    await fireEvent.press(screen.getByTestId('advent-door-5'))
+    expect(screen.getByText('Любопытный странник')).toBeTruthy()
+    expect(screen.getByText('Задание выполнено 5 декабря — подарок ваш')).toBeTruthy()
+    expect(screen.getByTestId('advent-selfcheck-item-3').props.accessibilityState).toEqual({ checked: true, disabled: true })
+    expect(screen.getByTestId('advent-selfcheck-item-1').props.accessibilityState).toEqual({ checked: false, disabled: true })
+    expect(screen.queryByTestId('advent-selfcheck-celebration')).toBeNull()
+  })
+
+  it('lets an already credited door save missing answers without a new reward', async () => {
+    useAdventProgressStore.getState().completeTask('u7', 5, '2026-12-05')
+    const screen = await renderAt(new Date(2026, 11, 6, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-5'))
+    expect(screen.getByText(/Пройдите тест ещё раз/)).toBeTruthy()
+    expect(screen.getByText('Задание выполнено 5 декабря — подарок ваш')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('advent-selfcheck-submit'))
+    expect(screen.getByText('Путешественник в начале пути')).toBeTruthy()
+    expect(screen.queryByTestId('advent-selfcheck-celebration')).toBeNull()
+    expect(useAdventProgressStore.getState().byOwner.u7.tasksDone['5']).toBe('2026-12-05')
+    await fireEvent.press(screen.getByTestId('advent-sheet-close'))
+    await fireEvent.press(screen.getByTestId('advent-door-5'))
+    expect(screen.getByText('Путешественник в начале пути')).toBeTruthy()
+    expect(screen.queryByTestId('advent-selfcheck-submit')).toBeNull()
   })
 
   it('checks a riddle answer in place: wrong is soft, right completes the task', async () => {
@@ -382,6 +410,11 @@ describe('AdventScreen (#2861)', () => {
     expect(screen.queryByTestId('advent-selfcheck-celebration-xp')).toBeNull()
     expect(screen.getByText('Дверца 5 ждёт: войдите, чтобы засчитать')).toBeTruthy()
     expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['5']).toBe('2026-12-05')
+    await fireEvent.press(screen.getByTestId('advent-sheet-close'))
+    await fireEvent.press(screen.getByTestId('advent-door-5'))
+    expect(screen.getByTestId('advent-selfcheck-result')).toBeTruthy()
+    expect(screen.getByTestId('advent-guest-solved')).toBeTruthy()
+    expect(screen.queryByTestId('advent-task-done')).toBeNull()
   })
 
   // #3520: у прошлой дверцы задание «дверцы», а не «на сегодня»; вишлист — одна инструкция.

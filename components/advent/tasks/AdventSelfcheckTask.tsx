@@ -4,7 +4,7 @@ import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
 import { formatInteger } from '@/i18n/format'
-import { translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
 import type { AdventSelfcheckGame } from '@/types/advent'
 import { adventSelfcheckTier } from '@/utils/advent/adventGames'
 import AdventCelebration from '../AdventCelebration'
@@ -18,9 +18,11 @@ type Props = {
   xp?: number
   /** Гость (#3519): без «дверца засчитана». */
   guest?: boolean
-  onComplete: () => void
+  onComplete: (answers: readonly number[]) => void
   onOpenLink: (link: string) => void
   share: AdventGameShareContext
+  savedAnswers?: readonly number[]
+  alreadyCompleted?: boolean
 }
 
 /**
@@ -28,12 +30,16 @@ type Props = {
  * было, и получает звание с медалью. Обидных итогов нет — каждое звание
  * засчитывает дверцу (гостю — после входа, #3519) и зовёт к следующему окну.
  */
-function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, share }: Props) {
+function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, share, savedAnswers, alreadyCompleted }: Props) {
+  const { t } = useTranslation()
   const paper = useAdventPaper()
   const styles = useMemo(() => createAdventGameStyles(paper), [paper])
   const [checked, setChecked] = useState<ReadonlySet<number>>(() => new Set())
-  const [submitted, setSubmitted] = useState(false)
-  const tier = useMemo(() => (submitted ? adventSelfcheckTier(game, checked.size) : null), [submitted, game, checked])
+  const [submittedAnswers, setSubmittedAnswers] = useState<readonly number[]>()
+  const answers = savedAnswers ?? submittedAnswers
+  const marked = useMemo(() => answers ? new Set(answers.filter((index) => index < game.items.length)) : checked,
+    [answers, game.items.length, checked])
+  const tier = answers ? adventSelfcheckTier(game, marked.size) : null
 
   const toggle = useCallback((index: number) => {
     setChecked((previous) => {
@@ -45,70 +51,82 @@ function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, 
   }, [])
 
   const submit = useCallback(() => {
-    setSubmitted(true)
-    onComplete()
-  }, [onComplete])
+    const selection = [...checked]
+    setSubmittedAnswers(selection)
+    onComplete(selection)
+  }, [checked, onComplete])
+
+  const answerGrid = (
+    <View style={styles.grid}>
+      {game.items.map((item, index) => {
+        const isOn = marked.has(index)
+        return (
+          <Pressable
+            key={index}
+            onPress={tier ? undefined : () => toggle(index)}
+            disabled={!!tier}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: isOn, disabled: !!tier }}
+            // accessibilityState не маппится в aria в RN Web — дублируем, как ConsentCheckbox.
+            aria-checked={isOn}
+            accessibilityLabel={item}
+            style={[styles.card, isOn && styles.cardSelected]}
+            testID={`advent-selfcheck-item-${index}`}
+          >
+            <Feather name={isOn ? 'check-square' : 'square'} size={18} color={isOn ? paper.gold : paper.inkMuted} />
+            <Text style={styles.cardText}>{item}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
 
   if (tier) {
     return (
       <View style={styles.wrap} testID="advent-selfcheck-result">
-        <AdventTitleMedal title={tier.title} caption={i18nT('adventStatic:game.selfcheck.yourTitle')} />
+        <AdventTitleMedal title={tier.title} caption={t('adventStatic:game.selfcheck.yourTitle')} />
         <Text style={styles.softText}>{tier.text}</Text>
         {tier.link ? (
           <Button
             labelNumberOfLines={2}
             style={styles.button}
-            label={tier.linkLabel ?? i18nT('adventStatic:sheet.openLink')}
+            label={tier.linkLabel ?? t('adventStatic:sheet.openLink')}
             variant="outline"
             size="sm"
             onPress={() => onOpenLink(tier.link as string)}
             testID="advent-selfcheck-link"
           />
         ) : null}
-        <AdventCelebration testID="advent-selfcheck-celebration" text={guest ? i18nT('adventStatic:game.selfcheck.doneGuest') : i18nT('adventStatic:game.selfcheck.done')} xp={xp} />
+        {alreadyCompleted ? null : (
+          <AdventCelebration testID="advent-selfcheck-celebration" text={guest ? t('adventStatic:game.selfcheck.doneGuest') : t('adventStatic:game.selfcheck.done')} xp={xp} />
+        )}
         <AdventGameShare
           {...share}
           kind="title"
           titleRank={game.tiers.filter((candidate) => candidate.min < tier.min).length}
           title={tier.title}
-          subtitle={i18nT('adventStatic:game.selfcheck.shareSubtitle')}
-          shareLabel={i18nT('adventStatic:game.selfcheck.share')}
-          shareText={i18nT('adventStatic:game.selfcheck.shareText', { value1: tier.title })}
+          subtitle={t('adventStatic:game.selfcheck.shareSubtitle')}
+          shareLabel={t('adventStatic:game.selfcheck.share')}
+          shareText={t('adventStatic:game.selfcheck.shareText', { value1: tier.title })}
           filename={`metravel-zvanie-${share.year}.png`}
           testIDPrefix="advent-selfcheck"
         />
+        <Text style={styles.meta} accessibilityRole="header">{t('adventStatic:game.selfcheck.answers')}</Text>
+        {answerGrid}
       </View>
     )
   }
 
   return (
     <View style={styles.wrap} testID="advent-selfcheck">
-      <Text style={styles.lead}>{i18nT('adventStatic:game.selfcheck.lead')}</Text>
-      <View style={styles.grid}>
-        {game.items.map((item, index) => {
-          const isOn = checked.has(index)
-          return (
-            <Pressable
-              key={index}
-              onPress={() => toggle(index)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: isOn }}
-              // accessibilityState не маппится в aria в RN Web — дублируем, как ConsentCheckbox.
-              aria-checked={isOn}
-              accessibilityLabel={item}
-              style={[styles.card, isOn && styles.cardSelected]}
-              testID={`advent-selfcheck-item-${index}`}
-            >
-              <Feather name={isOn ? 'check-square' : 'square'} size={18} color={isOn ? paper.gold : paper.inkMuted} />
-              <Text style={styles.cardText}>{item}</Text>
-            </Pressable>
-          )
-        })}
-      </View>
-      <Text style={styles.meta} accessibilityLiveRegion="polite">
-        {i18nT('adventStatic:game.selfcheck.counter', { value1: formatInteger(checked.size), value2: formatInteger(game.items.length) })}
+      <Text style={styles.lead}>
+        {alreadyCompleted ? t('adventStatic:game.selfcheck.restorePrompt') : t('adventStatic:game.selfcheck.lead')}
       </Text>
-      <Button labelNumberOfLines={2} style={styles.button} label={i18nT('adventStatic:game.selfcheck.submit')} onPress={submit} testID="advent-selfcheck-submit" />
+      {answerGrid}
+      <Text style={styles.meta} accessibilityLiveRegion="polite">
+        {t('adventStatic:game.selfcheck.counter', { value1: formatInteger(checked.size), value2: formatInteger(game.items.length) })}
+      </Text>
+      <Button labelNumberOfLines={2} style={styles.button} label={t('adventStatic:game.selfcheck.submit')} onPress={submit} testID="advent-selfcheck-submit" />
     </View>
   )
 }

@@ -116,6 +116,8 @@ export const adventStaticResources = {
   "region.by": "Білорусь",
   "region.pl": "Польща",
   "game.selfcheck.lead": "Позначте все, що з вами вже траплялося. Правильних відповідей немає.",
+  "game.selfcheck.answers": "Ваші відповіді",
+  "game.selfcheck.restorePrompt": "Пройдіть тест ще раз, щоб зберегти відповіді та звання на цьому пристрої.",
   "game.selfcheck.counter": "Позначено: {{value1}} з {{value2}}",
   "game.selfcheck.submit": "Дізнатися звання",
   "game.selfcheck.yourTitle": "Ваше звання",

@@ -20,6 +20,7 @@ import { useAdventRegion } from '@/hooks/useAdventRegion'
 import { buildLoginHref, buildRegistrationHref } from '@/utils/authNavigation'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { sendAnalyticsEvent } from '@/utils/analytics'
+import type { AdventSelfcheckAnswers, AdventSelfcheckSubmission } from '@/stores/adventProgressStore'
 import { ADVENT_POSTCARD_DAY, doorName, formatDoorDate } from './adventDoorVisuals'
 import AdventCelebration from './AdventCelebration'
 import AdventRiddleTask from './AdventRiddleTask'
@@ -44,6 +45,7 @@ type Props = {
   /** Дверцы, задания которых засчитал сервер по действию на сайте (#2867). */
   creditedDays?: ReadonlySet<number>
   campaignYear: number
+  selfcheckAnswers?: AdventSelfcheckAnswers
   /** Следующая закрытая дверца и сегодня — для тизера «Завтра» в листе дверцы дня (#3517). */
   nextDoor?: AdventDoorView | null
   todayIso?: string | null
@@ -51,7 +53,7 @@ type Props = {
   doors?: readonly AdventDoorView[]
   now?: Date
   onClose: () => void
-  onCompleteTask: (day: number) => void
+  onCompleteTask: (day: number, selfcheck?: AdventSelfcheckSubmission) => void
 }
 
 const HEADER_ASPECT = 16 / 9
@@ -61,7 +63,7 @@ const HEADER_ASPECT = 16 / 9
  * «бумага» с подарком, «маленькое задание на сегодня» и бирка награды.
  * Гостю — задания без аккаунта (#3519), остальное — вход с возвратом к этому окну (#2861).
  */
-function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays, campaignYear, nextDoor = null, todayIso = null, doors, now, onClose, onCompleteTask }: Props) {
+function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays, campaignYear, selfcheckAnswers, nextDoor = null, todayIso = null, doors, now, onClose, onCompleteTask }: Props) {
   // Вариант «Беларусь / Польша» (#3486): подарок и задание выбранного региона, остальное общее.
   const [region, setRegion] = useAdventRegion()
   const door = useMemo(() => (rawDoor ? resolveAdventDoor(rawDoor, region) : null), [rawDoor, region])
@@ -74,7 +76,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
   // Задание, решённое в этом листе: отклик и ответ остаются на виду. Ключ — дверца
   // и вариант (#3486): смена региона перемонтирует секцию задания и теряет ответ,
   // поэтому другой или возвращённый вариант решённой дверцы показывает «сделано», а не пустую игру.
-  const taskKey = door ? `${door.day}:${door.region ?? ''}` : null
+  const taskKey = door ? `${campaignYear}:${door.day}:${door.region ?? ''}` : null
   const [solvedKey, setSolvedKey] = useState<string | null>(null)
   useEffect(() => {
     setSolvedKey(null)
@@ -105,12 +107,18 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
     router.push(href as never)
   }, [door, router, preview])
 
-  const handleDone = useCallback(() => {
+  const handleGameDone = useCallback((answers?: readonly number[]) => {
     if (!door) return
+    const selfcheck = taskKey && answers ? { taskKey, answers } : undefined
+    if (selfcheck && door.state === 'done') {
+      onCompleteTask(door.day, selfcheck)
+      return
+    }
     if (!preview) sendAnalyticsEvent('Advent_TaskDone', { day: door.day, type: door.task.type, guest: !isAuthenticated })
     setSolvedKey(taskKey)
-    onCompleteTask(door.day)
+    onCompleteTask(door.day, selfcheck)
   }, [door, taskKey, onCompleteTask, preview, isAuthenticated])
+  const handleDone = useCallback(() => handleGameDone(), [handleGameDone])
 
   const handleLogin = useCallback(() => {
     if (!door) return
@@ -126,6 +134,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
   const giftImage = door?.gift.image?.trim()
   const isOpenGift = !!door && adventTaskCreditsOnOpen(door.task)
   const game = door ? adventTaskGame(door.task) : null
+  const isSelfcheck = game?.kind === 'selfcheck'
   const solvedHere = taskKey !== null && solvedKey === taskKey
   const done = door?.state === 'done'
   // «Итоги года» (#3554) живут в игре дверцы 24, но засчитанная раньше дверца игру не рисует —
@@ -164,11 +173,11 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
     if (!isAuthenticated) {
       if (!guestPlayable) return renderGuestBlock(false)
       // Решённая раньше дверца: без строки «Задание выполнено — подарок ваш», зачёта ещё нет.
-      if (done && !solvedHere) return renderGuestBlock(true)
+      if (done && !solvedHere && !isSelfcheck) return renderGuestBlock(true)
       return (
         <>
           {renderPlayableTask()}
-          {solvedHere ? renderGuestBlock(true) : null}
+          {done || solvedHere ? renderGuestBlock(true) : null}
         </>
       )
     }
@@ -177,47 +186,54 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
 
   const renderPlayableTask = () => {
     if (!door) return null
+    const doneDate = done && door.doneAt ? formatDate(isoDateToLocalMidnight(door.doneAt), { day: 'numeric', month: 'long' }) : null
+    const taskCredited = !!(door.task.serverCredited || creditedDays?.has(door.day))
+    const renderDoneDate = (date: string, credited: boolean) => (
+      <View style={styles.doneRow} testID={credited ? 'advent-task-credited' : 'advent-task-done'}>
+        <Feather name="check-circle" size={18} color={paper.success} />
+        <Text style={styles.done}>
+          {credited
+            ? i18nT('adventStatic:sheet.taskCredited', { value1: date })
+            : i18nT('adventStatic:sheet.taskDone', { value1: date })}
+        </Text>
+      </View>
+    )
     // Решённая здесь загадка или карта не размонтируется: ответ и праздник остаются на месте.
     // Вишлист остаётся и после зачёта: «Был здесь» и «Хочу поехать» ставятся в этом окне.
     const keepInteractive = solvedHere && (!!game || door.task.type === 'riddle' || door.task.type === 'geo')
     if (game?.kind === 'wishlist') {
-      const doneDate = done && door.doneAt ? formatDate(isoDateToLocalMidnight(door.doneAt), { day: 'numeric', month: 'long' }) : null
       return (
         <View style={styles.wishlistBlock}>
-          {doneDate ? (
-            <View style={styles.doneRow} testID="advent-task-credited">
-              <Feather name="check-circle" size={18} color={paper.success} />
-              <Text style={styles.done}>{i18nT('adventStatic:sheet.taskCredited', { value1: doneDate })}</Text>
-            </View>
-          ) : null}
+          {doneDate ? renderDoneDate(doneDate, true) : null}
           <AdventGameTask game={game} xp={taskXp} guest={!isAuthenticated} onComplete={handleDone} onOpenLink={openInternalOrExternal} day={door.day} share={gameShare} />
         </View>
       )
     }
-    if (done && door.doneAt && !keepInteractive) {
-      const doneDate = formatDate(isoDateToLocalMidnight(door.doneAt), { day: 'numeric', month: 'long' })
+    if (doneDate && !keepInteractive && !isSelfcheck) {
       if (solvedHere) {
         return <AdventCelebration testID="advent-task-done" text={i18nT('adventStatic:sheet.taskDone', { value1: doneDate })} xp={taskXp} />
       }
       // Задание с серверным зачётом (#2940) отмечает только сервер — это всегда автозачёт.
-      if (door.task.serverCredited || creditedDays?.has(door.day)) {
-        return (
-          <View style={styles.doneRow} testID="advent-task-credited">
-            <Feather name="check-circle" size={18} color={paper.success} />
-            <Text style={styles.done}>{i18nT('adventStatic:sheet.taskCredited', { value1: doneDate })}</Text>
-          </View>
-        )
-      }
-      return (
-        <View style={styles.doneRow} testID="advent-task-done">
-          <Feather name="check-circle" size={18} color={paper.success} />
-          <Text style={styles.done}>{i18nT('adventStatic:sheet.taskDone', { value1: doneDate })}</Text>
-        </View>
-      )
+      return renderDoneDate(doneDate, taskCredited)
     }
     // Игра (#3487) рисуется вместо задания по `type` — тот лишь запасной путь старых сборок.
     if (game) {
-      return <AdventGameTask game={game} xp={taskXp} guest={!isAuthenticated} onComplete={handleDone} onOpenLink={openInternalOrExternal} day={door.day} share={gameShare} />
+      return (
+        <>
+          {isSelfcheck && isAuthenticated && doneDate && !solvedHere ? renderDoneDate(doneDate, taskCredited) : null}
+          <AdventGameTask
+            game={game}
+            xp={taskXp}
+            guest={!isAuthenticated}
+            onComplete={handleGameDone}
+            onOpenLink={openInternalOrExternal}
+            day={door.day}
+            share={gameShare}
+            savedSelfcheckAnswers={taskKey ? selfcheckAnswers?.[taskKey] : undefined}
+            alreadyCompleted={done && !solvedHere}
+          />
+        </>
+      )
     }
     switch (door.task.type) {
       case 'riddle':

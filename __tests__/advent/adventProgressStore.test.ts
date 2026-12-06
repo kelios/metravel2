@@ -40,6 +40,23 @@ describe('adventProgressStore (#2861)', () => {
     expect(state.byOwner.u1).toBeDefined()
   })
 
+  it('persists guest quiz answers and transfers them to the account without losing them in server merges', async () => {
+    const store = useAdventProgressStore
+    const { completeTask, mergeOwner, adoptGuest } = store.getState()
+    const taskKey = '2026:5:'
+    completeTask('guest', 5, '2026-12-06', { taskKey, answers: [0, 3] })
+    await store.persist.rehydrate()
+    expect(store.getState().byOwner.guest.selfcheckAnswers?.[taskKey]).toEqual([0, 3])
+    expect(selectAdventOwnerProgress('u2')(store.getState()).selfcheckAnswers).toBeUndefined()
+
+    adoptGuest('u1')
+    mergeOwner('u1', { opened: { '5': '2026-12-05' }, tasksDone: { '5': '2026-12-05' } })
+    completeTask('u1', 5, '2026-12-07', { taskKey, answers: [1] })
+    expect(store.getState().byOwner.guest).toBeUndefined()
+    expect(store.getState().byOwner.u1.tasksDone['5']).toBe('2026-12-05')
+    expect(store.getState().byOwner.u1.selfcheckAnswers?.[taskKey]).toEqual([0, 3])
+  })
+
   it('derives the owner key from auth identity', () => {
     expect(buildAdventOwnerKey({ isAuthenticated: false, authReady: true })).toBe('guest')
     expect(buildAdventOwnerKey({ isAuthenticated: true, userId: 42, authReady: true })).toBe('u42')

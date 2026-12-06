@@ -33,6 +33,7 @@ import AdventTodayBar from './AdventTodayBar'
 import { ADVENT_UNWRAP_MS } from './AdventWindowUnwrap'
 import { ADVENT_DOCK_MIN_WIDTH, ADVENT_DOCK_WIDTH, ADVENT_SCREEN_LAYOUT } from './adventScreenLayout'
 import { adventTaskCreditsOnOpen } from '@/utils/advent/adventGames'
+import type { AdventSelfcheckSubmission } from '@/stores/adventProgressStore'
 
 // Отдельным чанком: тост тянет весь контур значков, а статический импорт
 // перекраивал общие чанки сайта (бюджет начальных запросов `/search`).
@@ -131,8 +132,8 @@ export default function AdventScreen() {
   }, [ready, campaign.hydrated, params.day, doors, handlePressDoor, preview.active])
 
   const handleCompleteTask = useCallback(
-    (day: number) => {
-      completeTask(day, campaign.now)
+    (day: number, selfcheck?: AdventSelfcheckSubmission) => {
+      completeTask(day, campaign.now, selfcheck)
     },
     [completeTask, campaign.now],
   )
@@ -236,7 +237,9 @@ export default function AdventScreen() {
       </View>
       {isFocused && (
         <AdventDoorSheet
+          key={`${campaign.ownerKey}:${preview.active}`}
           door={preview.active ? preview.selectedDoor : selectedDoor}
+          selfcheckAnswers={preview.active ? undefined : campaign.progress.selfcheckAnswers}
           preview={preview.active}
           isAuthenticated={isAuthenticated}
           creditedDays={preview.active ? undefined : sync.creditedDays}

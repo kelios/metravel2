@@ -6,19 +6,20 @@ import {
   buildAdventOwnerKey,
   selectAdventOwnerProgress,
   useAdventProgressStore,
+  type AdventLocalProgress,
+  type AdventSelfcheckSubmission,
 } from '@/stores/adventProgressStore'
 import { isAdventProgressEmpty } from '@/utils/advent/adventProgressMerge'
 import { toLocalIsoDate } from '@/constants/advent'
-import type { AdventProgressMaps } from '@/utils/advent/adventCalendar'
 
 export type AdventProgressApi = {
   /** `null`, пока auth не готов: экран ждёт и ничего не пишет. */
   ownerKey: string | null
   ready: boolean
   isAuthenticated: boolean
-  progress: AdventProgressMaps
+  progress: AdventLocalProgress
   openDoor: (day: number, now?: Date) => void
-  completeTask: (day: number, now?: Date) => void
+  completeTask: (day: number, now?: Date, selfcheck?: AdventSelfcheckSubmission) => void
 }
 
 /**
@@ -56,9 +57,9 @@ export function useAdventProgress(): AdventProgressApi {
     [ownerKey, openDoorInStore],
   )
   const completeTask = useCallback(
-    (day: number, now: Date = new Date()) => {
+    (day: number, now: Date = new Date(), selfcheck?: AdventSelfcheckSubmission) => {
       if (!ownerKey) return
-      completeTaskInStore(ownerKey, day, toLocalIsoDate(now))
+      completeTaskInStore(ownerKey, day, toLocalIsoDate(now), selfcheck)
     },
     [ownerKey, completeTaskInStore],
   )

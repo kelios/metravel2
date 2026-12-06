@@ -25,11 +25,13 @@ type Props = {
   xp?: number
   /** Гость (#3519): итог без «дверца засчитана» — зачёт будет после входа. */
   guest?: boolean
-  onComplete: () => void
+  onComplete: (answers?: readonly number[]) => void
   onOpenLink: (link: string) => void
   /** Год кампании, день дверцы и предпросмотр: зерно гадания и шеринг итога. */
   day: number
   share: AdventGameShareContext
+  savedSelfcheckAnswers?: readonly number[]
+  alreadyCompleted?: boolean
 }
 
 /**
@@ -37,10 +39,21 @@ type Props = {
  * `task.game` сюда. Неизвестный вид (новее клиента) — `null`, и лист ведёт
  * задание по `task.type`, как старые сборки.
  */
-function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, share }: Props) {
+function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, share, savedSelfcheckAnswers, alreadyCompleted }: Props) {
   switch (game.kind) {
     case 'selfcheck':
-      return <AdventSelfcheckTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} share={share} />
+      return (
+        <AdventSelfcheckTask
+          game={game}
+          xp={xp}
+          guest={guest}
+          onComplete={onComplete}
+          onOpenLink={onOpenLink}
+          share={share}
+          savedAnswers={savedSelfcheckAnswers}
+          alreadyCompleted={alreadyCompleted}
+        />
+      )
     case 'match':
       return <AdventMatchTask game={game} xp={xp} onComplete={onComplete} />
     case 'pick':

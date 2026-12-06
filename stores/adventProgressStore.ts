@@ -15,6 +15,9 @@ import { isAdventProgressEmpty, mergeAdventProgress, sameAdventProgress } from '
 export const ADVENT_GUEST_OWNER = 'guest'
 
 export type AdventProgressOwner = { isAuthenticated: boolean; userId?: string | number | null }
+export type AdventSelfcheckAnswers = Record<string, readonly number[]>
+export type AdventSelfcheckSubmission = { taskKey: string; answers: readonly number[] }
+export type AdventLocalProgress = AdventProgressMaps & { selfcheckAnswers?: AdventSelfcheckAnswers }
 
 /** `guest` для гостя, `u<id>` для аккаунта; `null` — auth ещё не готов, писать некуда. */
 export const buildAdventOwnerKey = (owner: AdventProgressOwner & { authReady?: boolean }): string | null => {
@@ -25,9 +28,9 @@ export const buildAdventOwnerKey = (owner: AdventProgressOwner & { authReady?: b
 }
 
 type AdventProgressState = {
-  byOwner: Record<string, AdventProgressMaps>
+  byOwner: Record<string, AdventLocalProgress>
   openDoor: (owner: string, day: number, isoDate: string) => void
-  completeTask: (owner: string, day: number, isoDate: string) => void
+  completeTask: (owner: string, day: number, isoDate: string, selfcheck?: AdventSelfcheckSubmission) => void
   resetOwner: (owner: string) => void
   /** Объединяет присланный прогресс (сервер) с локальным владельца (#2867). */
   mergeOwner: (owner: string, maps: AdventProgressMaps) => void
@@ -39,10 +42,15 @@ type AdventProgressState = {
   adoptGuest: (owner: string) => boolean
 }
 
-const emptyMaps = (): AdventProgressMaps => ({ opened: {}, tasksDone: {} })
+const emptyMaps = (): AdventLocalProgress => ({ opened: {}, tasksDone: {} })
 
 const isStringMap = (value: unknown): value is Record<string, string> =>
   !!value && typeof value === 'object' && Object.values(value as Record<string, unknown>).every((v) => typeof v === 'string')
+
+const isSelfcheckAnswers = (value: unknown): value is AdventSelfcheckAnswers =>
+  !!value && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every(
+    (answers) => Array.isArray(answers) && answers.every((index) => Number.isSafeInteger(index) && index >= 0),
+  )
 
 export const useAdventProgressStore = create<AdventProgressState>()(
   persist(
@@ -56,17 +64,20 @@ export const useAdventProgressStore = create<AdventProgressState>()(
           if (current.opened[key]) return state
           return { byOwner: { ...state.byOwner, [owner]: { ...current, opened: { ...current.opened, [key]: isoDate } } } }
         }),
-      completeTask: (owner, day, isoDate) =>
+      completeTask: (owner, day, isoDate, selfcheck) =>
         set((state) => {
           const current = state.byOwner[owner] ?? emptyMaps()
           const key = String(day)
-          if (current.tasksDone[key]) return state
+          const saveAnswers = selfcheck && !current.selfcheckAnswers?.[selfcheck.taskKey]
+          if (current.tasksDone[key] && !saveAnswers) return state
           return {
             byOwner: {
               ...state.byOwner,
               [owner]: {
+                ...current,
                 opened: current.opened[key] ? current.opened : { ...current.opened, [key]: isoDate },
-                tasksDone: { ...current.tasksDone, [key]: isoDate },
+                tasksDone: current.tasksDone[key] ? current.tasksDone : { ...current.tasksDone, [key]: isoDate },
+                ...(saveAnswers ? { selfcheckAnswers: { ...current.selfcheckAnswers, [selfcheck.taskKey]: selfcheck.answers } } : {}),
               },
             },
           }
@@ -83,7 +94,7 @@ export const useAdventProgressStore = create<AdventProgressState>()(
           const current = state.byOwner[owner] ?? emptyMaps()
           const merged = mergeAdventProgress(current, maps)
           if (sameAdventProgress(current, merged)) return state
-          return { byOwner: { ...state.byOwner, [owner]: merged } }
+          return { byOwner: { ...state.byOwner, [owner]: { ...current, ...merged } } }
         }),
       adoptGuest: (owner) => {
         if (owner === ADVENT_GUEST_OWNER) return false
@@ -91,7 +102,12 @@ export const useAdventProgressStore = create<AdventProgressState>()(
         if (!guest || isAdventProgressEmpty(guest)) return false
         set((state) => {
           const next = { ...state.byOwner }
-          next[owner] = mergeAdventProgress(state.byOwner[owner] ?? emptyMaps(), guest)
+          const current = state.byOwner[owner] ?? emptyMaps()
+          next[owner] = {
+            ...current,
+            ...mergeAdventProgress(current, guest),
+            ...(guest.selfcheckAnswers ? { selfcheckAnswers: { ...guest.selfcheckAnswers, ...current.selfcheckAnswers } } : {}),
+          }
           delete next[ADVENT_GUEST_OWNER]
           return { byOwner: next }
         })
@@ -107,13 +123,14 @@ export const useAdventProgressStore = create<AdventProgressState>()(
       partialize: (state) => ({ byOwner: state.byOwner }),
       merge: (persisted, current) => {
         const raw = (persisted as { byOwner?: unknown } | undefined)?.byOwner
-        const byOwner: Record<string, AdventProgressMaps> = {}
+        const byOwner: Record<string, AdventLocalProgress> = {}
         if (raw && typeof raw === 'object') {
           Object.entries(raw as Record<string, unknown>).forEach(([owner, maps]) => {
-            const candidate = maps as Partial<AdventProgressMaps> | null
+            const candidate = maps as Partial<AdventLocalProgress> | null
             byOwner[owner] = {
               opened: isStringMap(candidate?.opened) ? candidate.opened : {},
               tasksDone: isStringMap(candidate?.tasksDone) ? candidate.tasksDone : {},
+              ...(isSelfcheckAnswers(candidate?.selfcheckAnswers) ? { selfcheckAnswers: candidate.selfcheckAnswers } : {}),
             }
           })
         }
@@ -123,7 +140,7 @@ export const useAdventProgressStore = create<AdventProgressState>()(
   ),
 )
 
-export const selectAdventOwnerProgress = (owner: string | null) => (state: AdventProgressState): AdventProgressMaps =>
+export const selectAdventOwnerProgress = (owner: string | null) => (state: AdventProgressState): AdventLocalProgress =>
   (owner && state.byOwner[owner]) || EMPTY_OWNER_PROGRESS
 
 const EMPTY_OWNER_PROGRESS: AdventProgressMaps = Object.freeze({ opened: {}, tasksDone: {} })

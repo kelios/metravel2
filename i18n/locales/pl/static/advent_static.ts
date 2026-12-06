@@ -116,6 +116,8 @@ export const adventStaticResources = {
   "region.by": "Białoruś",
   "region.pl": "Polska",
   "game.selfcheck.lead": "Zaznacz wszystko, co już ci się przydarzyło. Nie ma złych odpowiedzi.",
+  "game.selfcheck.answers": "Twoje odpowiedzi",
+  "game.selfcheck.restorePrompt": "Rozwiąż test ponownie, aby zapisać odpowiedzi i tytuł na tym urządzeniu.",
   "game.selfcheck.counter": "Zaznaczono: {{value1}} z {{value2}}",
   "game.selfcheck.submit": "Poznaj swój tytuł",
   "game.selfcheck.yourTitle": "Twój tytuł",

@@ -116,6 +116,8 @@ export const adventStaticResources = {
   "region.by": "Belarus",
   "region.pl": "Poland",
   "game.selfcheck.lead": "Tick everything that has already happened to you. There are no wrong answers.",
+  "game.selfcheck.answers": "Your answers",
+  "game.selfcheck.restorePrompt": "Take the quiz again to save your answers and title on this device.",
   "game.selfcheck.counter": "Ticked: {{value1}} of {{value2}}",
   "game.selfcheck.submit": "Reveal my title",
   "game.selfcheck.yourTitle": "Your title",
