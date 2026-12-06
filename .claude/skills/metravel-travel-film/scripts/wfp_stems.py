@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Дорожки звука из проекта Filmora (.wfp): музыка, голос за кадром, живой звук и шумы отдельно.
+
+Нужен, когда владелица смонтировала серию в Filmora сама: у экспорта нет дорожек, и audit_mix.py
+не может сравнить речь с музыкой. Скрипт пересобирает каждую дорожку из исходников по таймлайну
+проекта с громкостью клипа (LoudnessGain × VolumeGain) и затуханиями (FadeInTime/FadeOutTime),
+как их выставили в Filmora. Проект только читается.
+
+Запуск: python3 wfp_stems.py <project.wfp> <папка> [--rate 48000]
+Пишет в <папка>: музыка.wav, голос.wav, без_музыки.wav (живой звук + шумы, как _без_музыки у render_plan),
+шумы.wav, segments.json (видео главной дорожки: start, end, src, in, out — для audit_mix/audit_frames)
+и stems.md (что куда попало, клипы с ключами громкости — их скрипт не учитывает и перечисляет).
+
+Сортировка по папке файла: «музыка» → музыка; «звуки» → шумы; видеофайл → живой звук;
+прочий .wav/.mp3/.m4a → голос за кадром. Моно 48 кГц, float без ограничения пика.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import wave
+from urllib.parse import unquote
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from filmora_edl import U, clip_row, load_timeline  # noqa: E402
+
+VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mts", ".avi"}
+
+
+def effect_params(clip, eid):
+    for ch in clip.get("effectChainList", []):
+        for e in ch.get("effectList", []):
+            if e.get("id") == eid:
+                return {p["name"]: p["fxParam"].get("unValue") for p in e.get("paramList", [])}
+    return {}
+
+
+def gain_of(clip):
+    v = effect_params(clip, "audio/effect/volume")
+    g = 1.0
+    if v.get("LoudnessGainEnable") and v.get("LoudnessGain") is not None:
+        g *= float(v["LoudnessGain"])
+    g *= 10 ** (float(v.get("VolumeGain", 0.0) or 0.0) / 20)
+    f =effect_params(clip, "audio/effect/fade")
+    return g, float(f.get("FadeInTime", 0) or 0), float(f.get("FadeOutTime", 0) or 0)
+
+
+def has_keyframes(clip):
+    p = (clip.get("volumeKeyframe") or {}).get("parameter") or ""
+    return bool(p) and '"keyframeSets": []' not in p
+
+
+def kind_of(path):
+    low = path.lower()
+    ext = os.path.splitext(low)[1]
+    if "/звуки/" in low:  # шумы лежат и внутри папки музыки («6 музыка/звуки»)
+        return "шумы"
+    if "музык" in low:
+        return "музыка"
+    if ext in VIDEO_EXT:
+        return "живой"
+    return "голос"
+
+
+def decode(path, a, dur, speed, rate):
+    flt = f"atempo={speed:.4f}" if abs(speed - 1) > 0.01 and 0.5 <= speed <= 2 else "anull"
+    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{a:.3f}", "-t", f"{dur * speed:.3f}", "-i", path,
+           "-vn", "-ac", "1", "-ar", str(rate), "-af", flt, "-f", "f32le", "-"]
+    r = subprocess.run(cmd, capture_output=True)
+    return np.frombuffer(r.stdout, dtype=np.float32)
+
+
+def write_wav(path, x, rate):
+    y = np.clip(x, -1, 1)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes((y * 32767).astype("<i2").tobytes())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("project")
+    ap.add_argument("out")
+    ap.add_argument("--rate", type=int, default=48000)
+    args = ap.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    d = load_timeline(args.project)
+    cur = d.get("currentTimelineId")
+    tls = d["timelineInfos"]
+    tl = next((t for t in tls if t.get("timelineId") == cur), tls[0])
+
+    audio, video_main, notes = [], None, []
+    for i, tr in enumerate(tl["trackInfos"]):
+        cl = tr.get("clipList", [])
+        if tr.get("trackType") == 2:
+            for c in cl:
+                audio.append((i, c))
+        elif tr.get("trackType") == 1 and cl and video_main is None:
+            video_main = cl  # нижняя видеодорожка — основной ряд
+
+    end = max((c.get("tlEnd", 0) / U for _, c in audio), default=0)
+    if video_main:
+        end = max(end, max(c.get("tlEnd", 0) / U for c in video_main))
+    n = int(end * args.rate) + args.rate
+    stems = {k: np.zeros(n, dtype=np.float32) for k in ("музыка", "голос", "живой", "шумы")}
+    counts = {k: 0 for k in stems}
+    for i, c in audio:
+        r = clip_row(c, 0.0)
+        if not r["path"] or not os.path.exists(r["path"]) or r["dur"] <= 0:
+            notes.append(f"нет файла: дорожка {i}, {r['src']} {r['tl_in']:.1f} с")
+            continue
+        k = kind_of(r["path"])
+        g, fi, fo = gain_of(c)
+        if effect_params(c, "audio/effect/clip_volume"):
+            notes.append(f"clip_volume не учтён: дорожка {i}, {r['src']} {r['tl_in']:.1f} с")
+        if has_keyframes(c):
+            notes.append(f"ключи громкости не учтены: дорожка {i}, {r['src']} {r['tl_in']:.1f}–{r['tl_out']:.1f} с")
+        x = decode(r["path"], r["src_in"], r["dur"], r["speed"], args.rate)
+        m = min(len(x), int(r["dur"] * args.rate))
+        if m <= 0:
+            continue
+        x = x[:m] * g
+        env = np.ones(m, dtype=np.float32)
+        if fi > 0:
+            k_in = min(m, int(fi * args.rate))
+            env[:k_in] = np.linspace(0, 1, k_in, dtype=np.float32)
+        if fo > 0:
+            k_out = min(m, int(fo * args.rate))
+            env[m - k_out:] *= np.linspace(1, 0, k_out, dtype=np.float32)
+        a = int(r["tl_in"] * args.rate)
+        stems[k][a:a + m] += x * env
+        counts[k] += 1
+
+    write_wav(os.path.join(args.out, "музыка.wav"), stems["музыка"], args.rate)
+    write_wav(os.path.join(args.out, "голос.wav"), stems["голос"], args.rate)
+    write_wav(os.path.join(args.out, "шумы.wav"), stems["шумы"], args.rate)
+    write_wav(os.path.join(args.out, "без_музыки.wav"), stems["живой"] + stems["шумы"], args.rate)
+
+    segs = []
+    for c in sorted(video_main or [], key=lambda c: c.get("tlBegin", 0)):
+        r = clip_row(c, 0.0)
+        segs.append({"start": round(r["tl_in"], 3), "end": round(r["tl_out"], 3), "src": r["path"],
+                     "in": round(r["src_in"], 3), "out": round(r["src_out"], 3), "note": r["src"]})
+    with open(os.path.join(args.out, "segments.json"), "w", encoding="utf-8") as f:
+        json.dump(segs, f, ensure_ascii=False, indent=1)
+
+    lines = [f"# Дорожки из {os.path.basename(args.project)}", "",
+             f"Длина {end / 60:.1f} мин; клипов: " + ", ".join(f"{k} {v}" for k, v in counts.items()),
+             f"Отрезков основного видеоряда: {len(segs)}", ""] + [f"- {x}" for x in notes]
+    with open(os.path.join(args.out, "stems.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
