@@ -6,4 +6,4 @@
 ## 2. Evidence
 
 - [x] 2.1 Verify the boundary, guard compatibility and a five-archive replay.
-- [ ] 2.2 Verify the canonical publication using the updated guard.
+- [x] 2.2 Verify the canonical publication using the updated guard.
