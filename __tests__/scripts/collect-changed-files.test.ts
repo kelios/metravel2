@@ -1,5 +1,7 @@
+const { execFileSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
+const { pathToFileURL } = require('url')
 const { makeTempDir } = require('./cli-test-utils')
 const {
   parseArgs,
@@ -31,6 +33,47 @@ describe('collect-changed-files', () => {
     expect(() => ensureShas({ baseSha: '', headSha: 'h' })).toThrow('required')
     expect(() => ensureShas({ baseSha: 'b', headSha: '' })).toThrow('required')
     expect(() => ensureShas({ baseSha: 'b', headSha: 'h' })).not.toThrow()
+  })
+
+  it('loads the missing PR head when CI checks out only a synthetic merge commit', () => {
+    const dir = makeTempDir('changed-files-shallow-')
+    const origin = path.join(dir, 'origin')
+    const checkout = path.join(dir, 'runner')
+    const output = path.join(dir, 'changed.txt')
+    const script = require.resolve('@/scripts/collect-changed-files')
+    const git = (cwd: string, ...args: string[]) => execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      timeout: 5000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim()
+
+    try {
+      git(dir, 'init', '-b', 'main', origin)
+      git(origin, 'config', 'user.name', 'CI Regression Test')
+      git(origin, 'config', 'user.email', 'ci-test@example.invalid')
+      git(origin, 'config', 'commit.gpgsign', 'false')
+      git(origin, 'commit', '--allow-empty', '-m', 'base')
+      const base = git(origin, 'rev-parse', 'HEAD')
+      git(origin, 'checkout', '-b', 'pr')
+      fs.writeFileSync(path.join(origin, 'quest.txt'), 'quest\n')
+      git(origin, 'add', 'quest.txt')
+      git(origin, 'commit', '-m', 'head')
+      const head = git(origin, 'rev-parse', 'HEAD')
+      git(origin, 'checkout', 'main')
+      git(origin, 'merge', '--no-ff', '-m', 'synthetic merge', 'pr')
+      git(dir, 'clone', '--depth=1', pathToFileURL(origin).href, checkout)
+
+      expect(() => git(checkout, 'cat-file', '-e', `${head}^{commit}`)).toThrow()
+      execFileSync(process.execPath, [script, '--base-sha', base, '--head-sha', head, '--output-file', output], {
+        cwd: checkout,
+        timeout: 5000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      expect(fs.readFileSync(output, 'utf8')).toBe('quest.txt\n')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('writes changed files to output path', () => {

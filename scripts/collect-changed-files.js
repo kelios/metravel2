@@ -61,6 +61,15 @@ const collectChangedFiles = ({ baseSha, headSha }) => {
     throw new Error(`git fetch failed: ${fetch.stderr || fetch.stdout}`)
   }
 
+  // A shallow pull_request checkout may contain only GitHub's synthetic merge commit.
+  const head = runGit(['cat-file', '-e', `${headSha}^{commit}`])
+  if (head.status !== 0) {
+    const fetchHead = runGit(['fetch', '--no-tags', '--depth=1', '--', 'origin', headSha])
+    if (fetchHead.status !== 0) {
+      throw new Error(`git fetch head failed: ${fetchHead.stderr || fetchHead.stdout}`)
+    }
+  }
+
   const diff = runGit(['diff', '--name-only', baseSha, headSha])
   if (diff.status !== 0) {
     throw new Error(`git diff failed: ${diff.stderr || diff.stdout}`)
