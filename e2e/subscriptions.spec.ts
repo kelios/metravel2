@@ -2,7 +2,7 @@ import { expect, test } from './fixtures';
 import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth';
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation';
 
-async function setupFakeSubscriptionsPage(page: import('@playwright/test').Page, paginate = false) {
+async function setupFakeSubscriptionsPage(page: import('@playwright/test').Page, paginate = false, extraAuthors = 0) {
   await ensureAuthedStorageFallback(page, { userId: '1', userName: 'E2E User' });
   await mockFakeAuthApis(page);
 
@@ -21,6 +21,15 @@ async function setupFakeSubscriptionsPage(page: import('@playwright/test').Page,
     { user: 43, display_name: 'Anna Nowak', avatar_url: null, travels_total: 0, travels_preview: [] },
     { user: 44, display_name: 'Ivan Test', avatar_url: null, travels_total: 0, travels_preview: [] },
   ];
+  for (let index = 0; index < extraAuthors; index++) {
+    results.push({
+      user: 100 + index,
+      display_name: `Дополнительная подписка ${index + 1}`,
+      avatar_url: null,
+      travels_total: 0,
+      travels_preview: [],
+    });
+  }
   const requestedPages: number[] = [];
   let perAuthorTravelReads = 0;
   page.on('request', (request) => {
@@ -36,7 +45,7 @@ async function setupFakeSubscriptionsPage(page: import('@playwright/test').Page,
     requestedPages.push(pageNumber);
     return route.fulfill({
       json: {
-        count: paginate ? 4 : 3,
+        count: results.length + Number(paginate),
         next: paginate && pageNumber === 1 ? '/api/user/subscriptions/?view=compact&page=2&page_size=20' : null,
         previous: null,
         results: pageNumber === 1
@@ -110,19 +119,22 @@ test.describe('Subscriptions @smoke', () => {
 
   test('keeps the mobile travel rail horizontally scrollable without blocking vertical scroll', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await setupFakeSubscriptionsPage(page);
+    // Three short cards can fit without overflow, depending on browser fonts.
+    // Add enough authors to make vertical scrolling a deterministic prerequisite.
+    await setupFakeSubscriptionsPage(page, false, 9);
     await gotoWithRetry(page, '/subscriptions');
 
     await expect(page.getByText('Siarhey', { exact: true })).toBeVisible({ timeout: 20_000 });
     const rail = page.getByTestId('subscription-travels-rail').first();
     await expect(rail).toBeVisible();
 
-    const metrics = await rail.evaluate((node) => {
+    const readScroll = () => rail.evaluate((node) => {
       const element = node as HTMLElement;
       const firstCard = element.querySelector('[data-testid*="tab-travel-card"]') as HTMLElement | null;
       let scrollParent: HTMLElement | null = element.parentElement;
       while (scrollParent && scrollParent !== document.body) {
-        if (scrollParent.scrollHeight > scrollParent.clientHeight + 1) break;
+        if (/^(auto|scroll)$/.test(getComputedStyle(scrollParent).overflowY)
+          && scrollParent.scrollHeight > scrollParent.clientHeight + 1) break;
         scrollParent = scrollParent.parentElement;
       }
       return {
@@ -132,13 +144,23 @@ test.describe('Subscriptions @smoke', () => {
         touchAction: window.getComputedStyle(element).touchAction,
         firstCardTouchAction: firstCard ? window.getComputedStyle(firstCard).touchAction : null,
         hasVerticalScrollParent: Boolean(scrollParent && scrollParent !== document.body),
+        scrollLeft: element.scrollLeft,
+        scrollTop: scrollParent?.scrollTop ?? -1,
       };
     });
 
+    const metrics = await readScroll();
     expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
     expect(metrics.overflowX).toMatch(/auto|scroll/);
     expect(metrics.touchAction).toContain('pan-x');
     expect(metrics.firstCardTouchAction).not.toBe('pan-y');
     expect(metrics.hasVerticalScrollParent).toBe(true);
+
+    await rail.hover();
+    const before = await readScroll();
+    await page.mouse.wheel(120, 0);
+    await expect.poll(async () => (await readScroll()).scrollLeft).toBeGreaterThan(before.scrollLeft);
+    await page.mouse.wheel(0, 160);
+    await expect.poll(async () => (await readScroll()).scrollTop).toBeGreaterThan(before.scrollTop);
   });
 });
