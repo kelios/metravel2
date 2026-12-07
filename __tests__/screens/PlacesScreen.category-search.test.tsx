@@ -269,7 +269,9 @@ describe('PlacesScreen category search', () => {
       expect(href.pathname).toBe('/registration')
       expect(href.searchParams.get('redirect')).toBe('/places')
       expect(href.searchParams.get('intent')).toBe('save-point')
-      expect(href.searchParams.get('subject')).toBe('Парковка у озера')
+      // The legacy point has no placeId, so the visible card title comes from the address.
+      expect(within(placeCard).getByText('Минск')).toBeTruthy()
+      expect(href.searchParams.get('subject')).toBe('Минск')
     } finally {
       useAuthStore.setState({ isAuthenticated: prev.isAuthenticated, authReady: prev.authReady } as any)
     }
