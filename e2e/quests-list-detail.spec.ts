@@ -383,7 +383,6 @@ test.describe('Quests list -> detail', () => {
   })
 })
 
-
 // #3814: the export sheet owns one Escape, even above a fullscreen map.
 for (const width of [1440, 390]) {
   test(`quest map export Escape returns focus at ${width}px`, async ({ page }) => {
@@ -415,12 +414,18 @@ for (const width of [1440, 390]) {
         const geoJson = introPage.getByRole('button', { name: 'Поделиться GeoJSON', exact: true })
         const cancel = introPage.getByRole('button', { name: 'Отмена', exact: true })
         const openWithKeyboard = async (trigger: typeof inlineExport) => {
-          await trigger.scrollIntoViewIfNeeded()
-          await expect(trigger).toBeInViewport()
-          await trigger.focus()
-          await expect(trigger).toBeFocused()
-          await introPage.keyboard.press('Enter')
-          await expect(sheet).toBeVisible()
+          // Desktop can replace the toolbar as the lazy map hydrates. Retry
+          // only opening it, never the Escape or focus restoration assertions.
+          await expect(async () => {
+            if (!(await sheet.isVisible())) {
+              await trigger.scrollIntoViewIfNeeded({ timeout: 2_000 })
+              await expect(trigger).toBeInViewport({ timeout: 2_000 })
+              await trigger.focus({ timeout: 2_000 })
+              await expect(trigger).toBeFocused({ timeout: 2_000 })
+              await introPage.keyboard.press('Enter')
+            }
+            await expect(sheet).toBeVisible({ timeout: 2_000 })
+          }).toPass({ timeout: 15_000 })
         }
 
         await openWithKeyboard(inlineExport)
