@@ -174,8 +174,8 @@ export const PlaceCard = React.memo(function PlaceCard({
   const router = useRouter()
   const requireAuth = React.useCallback(() => {
     // web возвращает на текущий адрес с фильтрами, native — на `/places`.
-    router.push(buildLoginHref({ intent: 'save-point', fallbackRedirect: '/places' }) as Href)
-  }, [router])
+    router.push(buildLoginHref({ intent: 'save-point', fallbackRedirect: '/places', subject: cardTitle }) as Href)
+  }, [cardTitle, router])
 
   // Оценка места — авторизованное действие. Гостю показываем строку рейтинга
   // только когда у места уже есть оценки (иначе на каждой карточке висели бы
