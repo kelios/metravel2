@@ -1283,32 +1283,18 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
       // ignore screenshot errors
     }
 
-    // Diagnostics: use the same strict SVG-path selector as the visibility checks.
-    // Leaflet can replace its path nodes during a redraw, so two back-to-back counts
-    // with different selectors can observe opposite sides of that replacement.
-    const pathRouteLineCount = await page.locator('svg path.metravel-route-line').count();
-    // Keep visible in CI output to debug mismatches with local manual checks.
-    console.info('[e2e] route line diagnostics', {
-      pathRouteLineCount,
-    });
-
     await expect(routeLine).toBeVisible({ timeout: 60_000 });
 
-    const totalLen = await routeLine
-      .evaluate((el) => {
-        const anyEl = el as any;
-        if (typeof anyEl.getTotalLength !== 'function') return 0;
-        try {
-          return Number(anyEl.getTotalLength()) || 0;
-        } catch {
-          return 0;
-        }
-      })
-      .catch(() => 0);
-
-    console.info('[e2e] route line total length', { totalLen });
-    expect(pathRouteLineCount, 'route line must be an SVG path on web').toBeGreaterThan(0);
-    expect(totalLen, 'route line SVG path must have non-zero length').toBeGreaterThan(10);
+    // Leaflet may replace the path during a redraw. Verify the SVG tag and
+    // length on the same live element, retrying if it was detached.
+    await expect.poll(
+      () => routeLine.evaluate((path) => {
+        if (!(path instanceof SVGPathElement) || !path.ownerSVGElement) return 0;
+        const length = path.getTotalLength();
+        return Number.isFinite(length) ? length : 0;
+      }, undefined, { timeout: 2_000 }).catch(() => 0),
+      { message: 'route line must be an SVG path longer than 10 pixels', timeout: 30_000 },
+    ).toBeGreaterThan(10);
 
     // Stronger assertions: the polyline must be visually drawable (stroke + opacity + width)
     // and must be inside the visible map viewport (intersects the map container).
