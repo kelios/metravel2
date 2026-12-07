@@ -6,13 +6,13 @@ import { sanitizeAuthSubject } from '@/utils/authNavigation'
  * (`docs/features/ux-audit-2026-11-mocks.md` §1). Экран говорит, зачем
  * аккаунт именно сейчас, а не «С возвращением» на всё.
  */
-export type AuthIntentGroup = 'calendar' | 'favorite' | 'offline' | 'author' | 'book' | 'quest'
+export type AuthIntentGroup = 'calendar' | 'favorite' | 'save-point' | 'offline' | 'author' | 'book' | 'quest'
 
 const INTENT_GROUPS: Record<string, AuthIntentGroup> = {
   calendar: 'calendar',
   'plan-trip': 'calendar',
   favorite: 'favorite',
-  'save-point': 'favorite',
+  'save-point': 'save-point',
   offline: 'offline',
   'share-trip': 'author',
   'create-travel': 'author',
@@ -25,7 +25,7 @@ const INTENT_GROUPS: Record<string, AuthIntentGroup> = {
 }
 
 // Ключи — литералами: веб-компиляция переводов не принимает ключи из шаблонных строк.
-// `titleWithSubject` есть только там, где название осмысленно (план, избранное, офлайн).
+// `titleWithSubject` есть только там, где название осмысленно (план, избранное, места, офлайн).
 const INTENT_KEYS: Record<AuthIntentGroup, { title: string; titleWithSubject?: string; subtitle: string }> = {
   calendar: {
     title: 'authStatic:authScreen.intent.calendar.title',
@@ -36,6 +36,11 @@ const INTENT_KEYS: Record<AuthIntentGroup, { title: string; titleWithSubject?: s
     title: 'authStatic:authScreen.intent.favorite.title',
     titleWithSubject: 'authStatic:authScreen.intent.favorite.titleWithSubject',
     subtitle: 'authStatic:authScreen.intent.favorite.subtitle',
+  },
+  'save-point': {
+    title: 'authStatic:authScreen.intent.savePoint.title',
+    titleWithSubject: 'authStatic:authScreen.intent.savePoint.titleWithSubject',
+    subtitle: 'authStatic:authScreen.intent.savePoint.subtitle',
   },
   offline: {
     title: 'authStatic:authScreen.intent.offline.title',
@@ -67,7 +72,7 @@ export type AuthIntentCopy = { title: string; subtitle: string; group: AuthInten
 /**
  * Копия под намерение или `null` — тогда форма показывает свой общий заголовок.
  * Название (`subject`) подставляется только у групп, где оно осмысленно
- * (план, избранное, офлайн); без него — общая формулировка той же группы.
+ * (план, избранное, места, офлайн); без него — общая формулировка той же группы.
  */
 export const resolveAuthIntentCopy = (intent: unknown, subject?: unknown): AuthIntentCopy | null => {
   const group = resolveAuthIntentGroup(intent)

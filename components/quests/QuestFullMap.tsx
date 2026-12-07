@@ -230,6 +230,20 @@ function QuestFullMap({
     }, [fullscreenVisible]);
 
     useEffect(() => {
+        if (Platform.OS !== 'web' || !exportMenuVisible) return;
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            // The export sheet may be inside the fullscreen map, whose
+            // window Escape handler must not also close it on this keypress.
+            event.stopPropagation();
+            setExportMenuVisible(false);
+        };
+        document.addEventListener('keydown', onKey, true);
+        return () => document.removeEventListener('keydown', onKey, true);
+    }, [exportMenuVisible]);
+
+    useEffect(() => {
         if (Platform.OS !== 'web') return;
 
         let cancelled = false;

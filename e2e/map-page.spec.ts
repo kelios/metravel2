@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installNoConsoleErrorsGuard } from './helpers/consoleGuards';
 import { preacceptCookies } from './helpers/navigation';
@@ -512,6 +513,20 @@ const gotoMapWithRecovery = async (page: any) => {
   await waitForMapUi(page, 60_000);
 };
 
+const mockEmptyServerClusters = async (page: Page) => {
+  // The cluster endpoint can contribute unrelated points independently of the
+  // regular mocked search. Only the test's own points should be clustered.
+  await page.route('**/api/map/clusters/**', route => route.fulfill({
+    json: { clusters: [], markers: [], total_count: 0, source: 'travel_addresses' },
+  }));
+};
+
+const settledMapCluster = (page: Page) => page.locator(
+  // Leaflet keeps prior and new cluster icons during zoom animation.
+  // Resolve a live locator only after the transient nodes are gone.
+  '.leaflet-map-pane:not(.leaflet-cluster-anim) .metravel-cluster-icon:visible',
+).first();
+
 const openFirstMapMarkerPopup = async (page: any) => {
   const marker = page.locator('.metravel-pin-marker').first();
   await expect(marker).toBeVisible({ timeout: 60_000 });
@@ -789,19 +804,7 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
         body: JSON.stringify(mockedPoints),
       });
     });
-    // Серверные кластеры иначе подмешивают живые точки Минска и чужой масштаб.
-    await page.route('**/api/map/clusters/**', async (route: any) => {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          clusters: [],
-          markers: [],
-          total_count: 0,
-          source: 'travel_addresses',
-        }),
-      });
-    });
+    await mockEmptyServerClusters(page);
 
     // Filters payload can be requested early; keep it lightweight.
     await page.route('**/api/filterformap/**', async (route: any) => {
@@ -906,20 +909,14 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
     await expect.poll(() => clusterIcons.count(), { timeout: 30_000 }).toBeGreaterThan(0);
     expect(Number(await mapWrapper.getAttribute('data-map-zoom'))).toBeLessThanOrEqual(zoomAfterOut);
 
-    const clusterNumbers = await clusterIcons.evaluateAll((nodes) =>
-      nodes.map((node) => Number.parseInt((node.textContent || '').trim(), 10) || 0)
-    );
-    const targetClusterIndex = clusterNumbers.reduce((bestIndex, value, index, values) => {
-      return value > values[bestIndex] ? index : bestIndex;
-    }, 0);
-    const clusterIcon = clusterIcons.nth(targetClusterIndex);
-    await expect(clusterIcon).toBeVisible({ timeout: 60_000 });
+    const clusterIcon = settledMapCluster(page);
+    await expect(clusterIcon).toBeVisible({ timeout: 30_000 });
 
     const zoomBefore = Number(await mapWrapper.getAttribute('data-map-zoom'));
 
     // Cluster expansion is a map-level zoom contract. The exact number of pin DOM
     // nodes is timing-dependent because Leaflet reclusters them during animation.
-    await clusterIcon.click({ force: true });
+    await clusterIcon.click();
 
     await expect
       .poll(async () => Number(await mapWrapper.getAttribute('data-map-zoom')), { timeout: 30_000 })
@@ -943,6 +940,8 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
         body: JSON.stringify(mockedPoints),
       });
     });
+
+    await mockEmptyServerClusters(page);
 
     await page.route('**/api/filterformap/**', async (route: any) => {
       return route.fulfill({
@@ -972,16 +971,10 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
     const clusterIcons = page.locator('.metravel-cluster-icon');
     await expect.poll(() => clusterIcons.count(), { timeout: 30_000 }).toBeGreaterThan(0);
 
-    const clusterNumbers = await clusterIcons.evaluateAll((nodes) =>
-      nodes.map((node) => Number.parseInt((node.textContent || '').trim(), 10) || 0)
-    );
-    const targetClusterIndex = clusterNumbers.reduce((bestIndex, value, index, values) => {
-      return value > values[bestIndex] ? index : bestIndex;
-    }, 0);
-    const clusterIcon = clusterIcons.nth(targetClusterIndex);
-    await expect(clusterIcon).toBeVisible({ timeout: 60_000 });
+    const clusterIcon = settledMapCluster(page);
+    await expect(clusterIcon).toBeVisible({ timeout: 30_000 });
 
-    await clusterIcon.click({ force: true });
+    await clusterIcon.click();
     await page.waitForTimeout(300);
 
     await expect(page.getByTestId('map-leaflet-wrapper')).toBeVisible({ timeout: 30_000 });
@@ -1007,24 +1000,34 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
   });
 
   test('desktop: popup action opens the related travel details', async ({ page }) => {
-    await installMobileFiltersPanelMocks(
-      page,
-      buildMockMapPoints({ center: { lat: 53.9006, lng: 27.559 }, count: 2 }),
-    );
+    const markerName = 'Mock point with article';
+    const articlePath = '/travels/map-popup-article-fixture';
+    const [point] = buildMockMapPoints({
+      center: { lat: 53.9006, lng: 27.559 },
+      count: 1,
+    });
+    await installMobileFiltersPanelMocks(page, [{
+      ...point, address: markerName, articleUrl: articlePath, urlTravel: articlePath,
+    }]);
+    await mockEmptyServerClusters(page);
+    // Keep the new-tab navigation deterministic without asking the live site
+    // for a synthetic article.
+    await page.context().route(`**${articlePath}`, route => route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<title>Map popup article fixture</title>',
+    }));
     await gotoMapWithRecovery(page);
 
-    // This scenario owns the marker-popup action contract. The mocked list and
-    // the independently loaded cluster layer can contain different coordinates,
-    // so interact with a marker that is actually rendered on the map.
-    const popupLocator = await openFirstMapMarkerPopup(page);
+    const marker = page.locator('.metravel-pin-marker').and(page.getByTitle(markerName, { exact: true }));
+    await marker.click();
+    const popup = page.locator(`.leaflet-popup .metravel-cluster-popup-root[data-point-id="${point.id}"]`);
+    const openDetails = popup.getByRole('button', { name: 'Читать статью', exact: true });
+    await expect(openDetails).toHaveAttribute('data-testid', 'popup-article-action');
 
-    const openDetails = popupLocator.getByRole('button', { name: /Открыть статью|Открыть страницу/i }).first();
-    await expect(openDetails).toBeVisible({ timeout: 10_000 });
-
-    const detailsPagePromise = page.waitForEvent('popup', { timeout: 20_000 });
-    await openDetails.click();
-    const detailsPage = await detailsPagePromise;
-    await expect(detailsPage).toHaveURL(/\/(travel|travels)\//, { timeout: 20_000 });
+    const [detailsPage] = await Promise.all([page.waitForEvent('popup'), openDetails.click()]);
+    await expect(detailsPage).toHaveURL(url => url.pathname === articlePath, { timeout: 20_000 });
+    await expect(detailsPage).toHaveTitle('Map popup article fixture');
     await detailsPage.close();
   });
 

@@ -47,7 +47,7 @@ import { resolveAuthIntentCopy } from '@/utils/authIntentCopy';
 import { usePreferAppleSignIn } from '@/hooks/usePreferAppleSignIn';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { webTouchScrollStyle } from '@/utils';
-import { buildExplicitLoginHref, resolvePostAuthPath } from '@/utils/authNavigation';
+import { buildExplicitLoginHref, readAuthEntryRedirect, resolvePostAuthPath } from '@/utils/authNavigation';
 import { translate as i18nT } from '@/i18n'
 import { authFailureText } from '@/utils/authFailure';
 import { prepareQuestGuestHandoff } from '@/utils/questGuestHandoff';
@@ -79,7 +79,8 @@ export default function RegisterForm() {
             }
         };
     }, []);
-    const { redirect, intent, subject } = useLocalSearchParams<{ redirect?: string; intent?: string; subject?: string }>();
+    const { redirect: routerRedirect, intent, subject } = useLocalSearchParams<{ redirect?: string; intent?: string; subject?: string }>();
+    const redirect = readAuthEntryRedirect('/registration', routerRedirect);
     // Статический HTML /login и /registration собран без query: заголовок по намерению —
     // только после гидратации, иначе текст h1 расходится с SSR (#418).
     const hydrationReady = useHydrationReady();

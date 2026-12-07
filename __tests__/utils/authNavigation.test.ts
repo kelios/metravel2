@@ -8,6 +8,7 @@ import {
   buildRegistrationHref,
   normalizeInternalAuthRedirect,
   resolvePostAuthPath,
+  readAuthEntryRedirect,
 } from '@/utils/authNavigation'
 
 describe('authNavigation redirect security', () => {
@@ -217,5 +218,49 @@ describe('authNavigation header login does not nest auth pages (#3623)', () => {
       intent: 'menu',
     })).toBe('/export')
     expect(normalizeInternalAuthRedirect('/travels/login-tips?q=1')).toBe('/travels/login-tips?q=1')
+  })
+})
+
+
+describe('auth navigation preserves nested catalog filters (#3664)', () => {
+  const { Platform } = require('react-native')
+  let previousPath: string
+  let previousPlatform: PropertyDescriptor | undefined
+
+  beforeEach(() => {
+    previousPath = window.location.pathname + window.location.search + window.location.hash
+    previousPlatform = Object.getOwnPropertyDescriptor(Platform, 'OS')
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+  })
+
+  afterEach(() => {
+    window.history.replaceState({}, '', previousPath)
+    if (previousPlatform) Object.defineProperty(Platform, 'OS', previousPlatform)
+  })
+
+  it('retains the city, coordinates, search and fragment through both auth forms', () => {
+    const listing = '/search?' + new URLSearchParams({
+      search: 'Закопане', from: 'Kraków', from_lat: '50.06470', from_lng: '19.94500',
+    })
+    const article = '/travels/zakopane?returnTo=' + encodeURIComponent(listing) + '#map'
+    const auth = { intent: 'favorite', subject: 'Что посмотреть вокруг Закопане' }
+    const registration = buildRegistrationHref({ ...auth, redirect: article })
+    window.history.replaceState({}, '', registration)
+    // Expo Router's additional decoding would expose the nested query separators.
+    const decodedRouterParam = decodeURIComponent(article)
+    expect(new URL(decodedRouterParam, 'https://metravel.by').searchParams.get('returnTo')).not.toBe(listing)
+    const login = buildExplicitLoginHref({ ...auth, redirect: readAuthEntryRedirect('/registration', decodedRouterParam) })
+    window.history.replaceState({}, '', login)
+    const loginReturn = readAuthEntryRedirect('/login', decodedRouterParam)
+    expect(loginReturn).toBe(article)
+    expect(new URL(resolvePostAuthPath({ ...auth, redirect: loginReturn }), 'https://metravel.by').searchParams.get('returnTo')).toBe(listing)
+    expect(buildRegistrationHref({ ...auth, redirect: loginReturn })).toBe(registration)
+  })
+
+  it('does not read the URL of a different screen or override the native route value', () => {
+    window.history.replaceState({}, '', '/login?redirect=%2Fplaces')
+    expect(readAuthEntryRedirect('/registration', '/search')).toBe('/search')
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' })
+    expect(readAuthEntryRedirect('/login', '/search')).toBe('/search')
   })
 })
