@@ -57,7 +57,11 @@ export async function readCachedQuestBundle(questId: string): Promise<ApiQuestBu
         // One-way migration: keep the legacy value readable until the catalog
         // commit succeeds, then remove it so it cannot remain a second writable
         // quest-package source.
-        const migrated = await saveQuestOffline(stripBundleIdentity(parsed.bundle), { pinned: false, includePhotos: false });
+        const migrated = await saveQuestOffline(stripBundleIdentity(parsed.bundle), {
+            pinned: false,
+            includePhotos: false,
+            preservePinnedReady: true,
+        });
         if (migrated) {
             await AsyncStorage.removeItem(cacheKey(id));
         }
@@ -77,7 +81,11 @@ export async function writeCachedQuestBundle(
     const id = String(questId || '').trim();
     if (!id) return;
     try {
-        await saveQuestOffline(stripBundleIdentity(bundle), { pinned: false, includePhotos: false });
+        await saveQuestOffline(stripBundleIdentity(bundle), {
+            pinned: false,
+            includePhotos: false,
+            preservePinnedReady: true,
+        });
     } catch (err) {
         console.warn('Failed to cache quest bundle for offline:', err);
     }

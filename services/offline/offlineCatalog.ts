@@ -127,6 +127,15 @@ class OfflineCatalog {
       const previousPayload = previous?.status === 'ready'
         ? await packageStore.read(input.key)
         : null;
+      if (
+        input.preservePinnedReady
+        && previous?.pinned
+        && previous.type === input.type
+        && previous.authScope === authScope
+        && previousPayload
+      ) {
+        return previous;
+      }
       const downloading: OfflinePackageManifest = {
         schemaVersion: 1,
         key: input.key,

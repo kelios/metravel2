@@ -43,6 +43,8 @@ export interface SaveOfflinePackageInput<T = unknown> {
   route: string;
   title: string;
   pinned?: boolean;
+  /** Keep an existing ready, pinned package during a passive cache write. */
+  preservePinnedReady?: boolean;
   includePhotos?: boolean;
   snapshot: T;
   assets?: OfflineStoredAsset[];

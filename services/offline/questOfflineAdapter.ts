@@ -43,6 +43,7 @@ export async function saveQuestOffline(
   bundle: ApiQuestBundle,
   options: {
     pinned?: boolean;
+    preservePinnedReady?: boolean;
     includePhotos?: boolean;
     cityId?: string | number;
     signal?: AbortSignal;
@@ -81,6 +82,7 @@ export async function saveQuestOffline(
         route,
         title: bundle.title,
         pinned: options.pinned,
+        preservePinnedReady: options.preservePinnedReady,
         includePhotos: options.includePhotos,
         snapshot: packaged.snapshot,
         assets: packaged.assets,

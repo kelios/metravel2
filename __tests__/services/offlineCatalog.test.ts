@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OfflineCatalog, assertPublicSnapshotSafe } from '@/services/offline/offlineCatalog';
 
 const mockPackages = new Map<string, unknown>();
-const mockRemoveAssets = jest.fn();
+const mockRemoveAssets = jest.fn(async () => undefined);
 const mockPackageWrite = jest.fn(async (key: string, payload: unknown) => {
   mockPackages.set(key, payload);
   return { bytes: JSON.stringify(payload).length, includesAssetBytes: true };
@@ -59,6 +59,30 @@ describe('OfflineCatalog', () => {
     });
     expect(manifest.bytes).toBeGreaterThan(0);
     await expect(catalog.read('one')).resolves.toEqual({ id: 'one', description: 'saved' });
+  });
+
+  it('keeps the snapshot and assets of a pinned quest during passive cache writes', async () => {
+    const catalog = new OfflineCatalog();
+    const key = 'quest:lida';
+    const assets = [{ id: 'cover', uri: 'file:///cover', bytes: 42 }];
+    const pinned = await catalog.save(input(key, {
+      type: 'quest', pinned: true, includePhotos: true, assets, snapshot: { version: 1 },
+    }));
+
+    await expect(catalog.save(input(key, {
+      type: 'quest', pinned: false, includePhotos: false,
+      preservePinnedReady: true, snapshot: { version: 2 },
+    }))).resolves.toEqual(pinned);
+
+    await expect(catalog.read(key, undefined, { markOpened: false })).resolves.toEqual({ version: 1 });
+    expect(mockPackageWrite).toHaveBeenCalledTimes(1);
+    expect(mockRemoveAssets).not.toHaveBeenCalled();
+
+    await catalog.setPinned(key, false);
+    await catalog.save(input(key, {
+      type: 'quest', pinned: false, preservePinnedReady: true, snapshot: { version: 3 },
+    }));
+    await expect(catalog.read(key, undefined, { markOpened: false })).resolves.toEqual({ version: 3 });
   });
 
   it('counts bytes stored outside the package payload', async () => {
