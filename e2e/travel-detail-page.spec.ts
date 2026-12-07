@@ -127,13 +127,23 @@ test.describe('Travel details — deterministic product contracts', () => {
     await preacceptCookies(page);
     await mockTravelError(page, slug, 404, 'Not found.');
 
-    await gotoWithRetry(page, `/travels/${slug}`);
+    await Promise.all([
+      page.waitForResponse((response) =>
+        response.status() === 404 &&
+        new RegExp(`/travels/(?:resolve-slug|by-slug)/${slug}/?$`).test(new URL(response.url()).pathname),
+      { timeout: 30_000 }),
+      gotoWithRetry(page, `/travels/${slug}`),
+    ]);
 
-    const alert = page.getByRole('alert');
-    await expect(alert).toBeVisible({ timeout: 30_000 });
-    await expect(alert).toContainText('Путешествие не найдено');
-    await expect(alert.getByRole('button', { name: 'Повторить' })).toHaveCount(0);
-    await expect(alert.getByRole('button', { name: 'На главную' })).toBeVisible();
+    // #3713: a missing web article has its own not-found screen with a route search link.
+    const notFound = page.getByTestId('travel-not-found');
+    await expect(notFound.getByRole('heading', { level: 1, name: 'Путешествие не найдено', exact: true })).toBeVisible();
+    await expect(page).toHaveTitle('Путешествие не найдено');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
+    const search = notFound.getByRole('link', { name: 'Перейти к поиску маршрутов', exact: true });
+    await expect(search).toBeVisible();
+    await expect(search).toHaveAttribute('href', '/search');
+    await expect(page.getByRole('button', { name: 'Повторить', exact: true })).toHaveCount(0);
   });
 
   test('recovers after a transient 503 when the user retries', async ({ page }) => {

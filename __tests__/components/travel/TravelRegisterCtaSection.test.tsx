@@ -1,4 +1,5 @@
 import { fireEvent, render } from '@testing-library/react-native'
+import { Platform } from 'react-native'
 
 import TravelRegisterCtaSection from '@/components/travel/details/sections/TravelRegisterCtaSection'
 import { queueAnalyticsEvent } from '@/utils/analytics'
@@ -78,7 +79,47 @@ describe('TravelRegisterCtaSection', () => {
       url: '/travels/test-route',
       source: 'travel_article',
     })
-    expect(mockPush).toHaveBeenCalledWith('/registration?redirect=%2Ftravels%2Ftest-route&intent=favorite')
+    const registration = new URL(mockPush.mock.calls[0][0], 'https://metravel.by')
+    expect(registration.pathname).toBe('/registration')
+    expect(Object.fromEntries(registration.searchParams)).toEqual({
+      redirect: '/travels/test-route',
+      intent: 'favorite',
+      subject: 'Тестовый маршрут',
+    })
+  })
+
+  it('preserves the current web return context without changing the saved route URL', async () => {
+    const originalOS = Object.getOwnPropertyDescriptor(Platform, 'OS')!
+    const originalPath = window.location.pathname + window.location.search + window.location.hash
+    const canonical = '/travels/test-route'
+    const returnTo = '/search?country=PL&category=walk'
+    const articlePath = `${canonical}?returnTo=${encodeURIComponent(returnTo)}#expenses`
+
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'web' })
+    try {
+      window.history.replaceState(null, '', articlePath)
+      useAuth.mockReturnValue({ isAuthenticated: false })
+
+      const { getByLabelText } = await render(
+        <TravelRegisterCtaSection redirect={canonical} travelId={42} title="Тестовый маршрут" />,
+      )
+      await fireEvent.press(getByLabelText('Сохранить маршрут'))
+
+      const registration = new URL(mockPush.mock.calls[0][0], 'https://metravel.by')
+      expect(registration.pathname).toBe('/registration')
+      expect(Object.fromEntries(registration.searchParams)).toEqual({
+        redirect: articlePath,
+        intent: 'favorite',
+        subject: 'Тестовый маршрут',
+      })
+      expect(saveGuestFavoriteIntent).toHaveBeenCalledWith(expect.objectContaining({ url: canonical }))
+      expect(queueAnalyticsEvent).toHaveBeenCalledWith('favorite_intent_guest', expect.objectContaining({
+        url: canonical,
+      }))
+    } finally {
+      window.history.replaceState(null, '', originalPath)
+      Object.defineProperty(Platform, 'OS', originalOS)
+    }
   })
 
   it('renders nothing for an authenticated user', async () => {
