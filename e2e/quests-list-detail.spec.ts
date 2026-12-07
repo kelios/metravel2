@@ -3,6 +3,7 @@ import { test, expect } from './fixtures'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 import { expectNoHorizontalScroll } from './helpers/layoutAsserts'
 import { isRecoverableReactHydrationError } from './helpers/consoleGuards'
+import { createQuestFixture } from './helpers/questWizardFixture'
 
 const WAIT_MS = 30_000
 const QUEST_DETAIL_URL_RE = /\/quests\/[^/]+\/[^/?#]+/
@@ -381,3 +382,62 @@ test.describe('Quests list -> detail', () => {
     ).toHaveLength(0)
   })
 })
+
+
+// #3814: the export sheet owns one Escape, even above a fullscreen map.
+for (const width of [1440, 390]) {
+  test(`quest map export Escape returns focus at ${width}px`, async ({ page }) => {
+    const quest = createQuestFixture({
+      questId: 'e2e-quest-map-export-escape',
+      questTitle: 'E2E-квест: экспорт карты',
+      questNumericId: 93_814,
+      progressId: 38_140,
+      viewport: { width, height: 900 },
+      points: [
+        { id: 'start', lat: 53.9023, lng: 27.5619 },
+        { id: 'end', lat: 53.907, lng: 27.567 },
+      ],
+      beforeStart: async (introPage) => {
+        const inlineToolbar = introPage.getByTestId('quest-map-toolbar').first()
+        await inlineToolbar.or(introPage.getByTestId('quest-map-deferred-slot')).first().scrollIntoViewIfNeeded()
+        const exportButtonName = 'Скачать маршрут (PNG, GPX, GeoJSON)'
+        const inlineExport = inlineToolbar.getByRole('button', { name: exportButtonName, exact: true })
+        const sheet = introPage.getByText('Экспорт маршрута', { exact: true })
+        const gpx = introPage.getByRole('button', { name: 'Поделиться GPX', exact: true })
+        const geoJson = introPage.getByRole('button', { name: 'Поделиться GeoJSON', exact: true })
+        const cancel = introPage.getByRole('button', { name: 'Отмена', exact: true })
+
+        await inlineExport.press('Enter')
+        await expect(sheet).toBeVisible()
+        await gpx.focus()
+        await expect(gpx).toBeFocused()
+        await introPage.keyboard.press('Escape')
+        await expect(sheet).toBeHidden()
+        await expect(inlineExport).toBeFocused()
+
+        await inlineExport.press('Enter')
+        await expect(cancel).toBeVisible()
+        await cancel.click()
+        await expect(sheet).toBeHidden()
+        await expect(inlineExport).toBeFocused()
+
+        await inlineToolbar.getByRole('button', { name: 'Открыть карту квеста на весь экран', exact: true }).click()
+        const fullscreen = introPage.getByTestId('quest-fullscreen-toolbar')
+        const fullscreenExport = fullscreen.getByRole('button', { name: exportButtonName, exact: true })
+        await fullscreenExport.press('Enter')
+        await expect(sheet).toBeVisible()
+        await gpx.focus()
+        await introPage.keyboard.press('Tab')
+        await expect(geoJson).toBeFocused()
+        await introPage.keyboard.press('Escape')
+        await expect(sheet).toBeHidden()
+        await expect(fullscreen).toBeVisible()
+        await expect(fullscreenExport).toBeFocused()
+
+        await introPage.keyboard.press('Escape')
+        await expect(fullscreen).toBeHidden()
+      },
+    })
+    await quest.open(page)
+  })
+}
