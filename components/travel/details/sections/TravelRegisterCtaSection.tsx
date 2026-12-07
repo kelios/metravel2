@@ -65,7 +65,11 @@ export const TravelRegisterCtaSection: React.FC<TravelRegisterCtaSectionProps> =
       })
     }
     trackRegisterCtaClicked({ source: 'travel_article', intent: 'favorite', authState: 'guest' })
-    router.push(buildRegistrationHref({ redirect, intent: 'favorite' }) as never)
+    router.push(buildRegistrationHref({
+      fallbackRedirect: redirect,
+      intent: 'favorite',
+      subject: title,
+    }) as never)
   }, [imageUrl, redirect, router, title, travelId])
 
   if (isAuthenticated) return null
