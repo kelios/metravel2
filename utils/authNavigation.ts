@@ -270,6 +270,21 @@ export const buildRegistrationHref = (params: BuildLoginHrefParams = {}) =>
 export const buildExplicitLoginHref = (params: BuildLoginHrefParams = {}) =>
   `/login?${buildAuthQuery(params)}`
 
+/**
+ * Expo Router local params decode percent escapes after URL parsing. On the
+ * visible web auth page read redirect once, keeping a nested returnTo intact.
+ * Native, SSR and an inactive auth screen keep the router's own value.
+ */
+export const readAuthEntryRedirect = (
+  pathname: '/login' | '/registration',
+  routerRedirect?: string,
+): string | undefined => {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return routerRedirect
+  const path = window.location.pathname
+  if (path !== pathname && path !== `${pathname}/`) return routerRedirect
+  return new URLSearchParams(window.location.search).get('redirect') ?? undefined
+}
+
 const currentLocationIsAuthEntry = (): boolean => {
   const parts = splitSafeInternalUrl(readWebLocationPath('/'))
   return Boolean(parts && isAuthEntryPathname(parts.pathname))
