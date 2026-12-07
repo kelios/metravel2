@@ -43,7 +43,17 @@ film = a[0]
 opt = lambda k: a[a.index(k) + 1] if k in a else None
 segs = json.load(open(opt("--segments")))
 base, music, voice, root, out = opt("--base"), opt("--music"), opt("--voice"), opt("--words-root"), opt("--out")
-alias = json.load(open(opt("--alias"))) if opt("--alias") else {}
+_P = lambda p: unicodedata.normalize("NFC", "/" + p.lstrip("/") if p.startswith("/") else p)
+# ключи — NFC и один ведущий «/»: путь проекта Filmora (file:///…) давал «//Volumes/…», и копии размытия молча
+# оставались без слов — ТОНЕТ/ЗАПАС/НЕСЛЫШНО их не видели (s1 v23f)
+alias = {_P(k): v for k, v in json.load(open(opt("--alias"))).items()} if opt("--alias") else {}
+def resolve(p):
+    """Копия → (исходник, сдвиг) по --alias, цепочкой до 4 шагов (номера → размытие лиц → исходник)."""
+    off = 0.0
+    for _ in range(4):
+        if _P(p) not in alias: break
+        p, o = alias[_P(p)]; off += float(o)
+    return p, off
 N = lambda x: re.sub(r"[^\w]", "", unicodedata.normalize("NFC", x).lower().replace("ё", "е"))
 idx = {}
 if root:
@@ -52,8 +62,7 @@ if root:
             if f.endswith(".words.json") and not f.startswith("._"): idx[unicodedata.normalize("NFC", f[:-11])] = os.path.join(dp, f)
 def src_words(s):
     """Слова исходника на отрезке (вертикальные/размытые копии — через --alias). None — расшифровки нет."""
-    p, off = s["src"], 0.0
-    if p in alias: p, off = alias[p][0], float(alias[p][1])
+    p, off = resolve(s["src"])
     w = idx.get(unicodedata.normalize("NFC", os.path.splitext(os.path.basename(p))[0]))
     if not w: return None
     return [N(x["word"]) for x in real_words(w) if s["in"] + off <= x["start"] < s["out"] + off]   # без галлюцинаций whisper
@@ -227,8 +236,7 @@ seg_at = lambda t: next((x for x in segs if x["start"] <= t < x["end"]), None)
 def words_at(sg, t0, t1):
     """Есть ли слова исходника в окне фильма [t0, t1) (None — расшифровки нет)."""
     if not sg or not root: return None
-    p, off = sg["src"], 0.0
-    if p in alias: p, off = alias[p][0], float(alias[p][1])
+    p, off = resolve(sg["src"])
     w = idx.get(unicodedata.normalize("NFC", os.path.splitext(os.path.basename(p))[0]))
     if not w: return None
     a0, b0 = sg["in"] + off + (t0 - sg["start"]), sg["in"] + off + (t1 - sg["start"])
@@ -324,7 +332,7 @@ if opt("--plan"):
             tg = {k.lower(): v for k, v in (json.loads(r_.stdout or "{}").get("format", {}).get("tags", {}) or {}).items()}
             tagc[f_] = {k: tg.get(k, "") for k in ("title", "genre", "mood", "energy", "tbpm")}
         return tagc[f_]
-    drone = lambda x: bool(re.fullmatch(r"DJI_\d{4}\.MP4", os.path.basename((alias.get(x["src"]) or [x["src"]])[0]), re.I))
+    drone = lambda x: bool(re.fullmatch(r"DJI_\d{4}\.MP4", os.path.basename(resolve(x["src"])[0]), re.I))
     for c in (PL.get("music") or {}).get("cues", []):
         f_ = c.get("file", "")
         if f_.lower().endswith(".wav") or not os.path.exists(f_): continue          # голос за кадром и звуки — не музыка
@@ -355,7 +363,7 @@ if opt("--plan"):
 FOREIGN = re.compile(r"/Собраны/|/НАШИ ФОТКИ/|metravel-film-work", re.I)
 if R_base:
     for sg in segs:
-        p = sg["src"]; q = alias[p][0] if p in alias else p
+        p = sg["src"]; q = resolve(p)[0]
         if not (FOREIGN.search(p) or FOREIGN.search(q)): continue
         i0, i1 = int(round(sg["start"] / WIN)), int(round(sg["end"] / WIN))
         e = energy_db(R_base, i0, i1)

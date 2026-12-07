@@ -6,11 +6,15 @@
 проекта с громкостью клипа (LoudnessGain × VolumeGain) и затуханиями (FadeInTime/FadeOutTime),
 как их выставили в Filmora. Проект только читается.
 
-Запуск: python3 wfp_stems.py <project.wfp> <папка> [--rate 48000]
+Запуск: python3 wfp_stems.py <project.wfp> <папка> [--rate 48000] [--mix]
 Пишет в <папка>: музыка.wav, голос.wav, без_музыки.wav (живой звук + шумы, как _без_музыки у render_plan),
 шумы.wav, segments.json (видео главной дорожки: start, end, src, in, out — для audit_mix/audit_frames)
-и stems.md (что куда попало, клипы с ключами громкости — их скрипт не учитывает и перечисляет).
+и stems.md (что куда попало, клипы с ключами громкости — их скрипт не учитывает и перечисляет; пик суммы дорожек).
+--mix — ещё сведение.wav: стерео-сумма всех клипов, float32 без ограничения пика, — звук экспорта Filmora до
+её экспорта (сверено с экспортом v23e серии 1: интеграл и пик). Им audit_mix проверяет проект как фильм: разборчивость
+(whisper) и тишину по новому сведению, а не по старому экспорту; пик сведения — «красный сектор» индикатора Filmora.
 
+Моно-дорожки — 0,707·(L+R) стерео-модели (как ffmpeg сводит экспорт в моно), стерео-модель — моно-исходник на оба канала.
 Сортировка по папке файла: «музыка» или имя ES_… → музыка (и любой аудиофайл на дорожке, где большинство — музыка); «звуки» → шумы; видеофайл → живой звук;
 прочий .wav/.mp3/.m4a → голос за кадром. Моно 48 кГц, float без ограничения пика.
 """
@@ -65,12 +69,53 @@ def kind_of(path):
     return "голос"
 
 
-def decode(path, a, dur, speed, rate):
+MONO_PAN_DB = 0.0   # моно-исходник (звук Pocket 3) в миксе Filmora — на оба канала без поправки: сведение.wav сходится
+                    # с экспортом v23e серии 1 (07.12) с медианой +0,07 LU по 3-секундной громкости, интеграл −14,0 / −14,4.
+DOWNMIX = 0.7071    # моно-дорожка = 0,707·(L+R), как -ac 1 у ffmpeg для стерео (им же audit_mix сводит экспорт). Стерео-исходники —
+                    # как раньше; моно-исходник выходит на +3 дБ громче прежних дорожек (тогда -ac 1 оставлял его как есть,
+                    # а экспорт, сведённый тем же ffmpeg, даёт 1,41·x): речь Pocket против стерео-музыки была занижена на 3 дБ.
+_CH = {}
+
+
+def channels(path):
+    """Каналов в первом звуковом потоке (его берут ffmpeg и Filmora: streamId клипа = индекс этого потока)."""
+    if path not in _CH:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels",
+                            "-of", "csv=p=0", path], capture_output=True, text=True)
+        _CH[path] = int((r.stdout.strip().splitlines() or ["2"])[0] or 2)
+    return _CH[path]
+
+
+def decode(path, a, dur, speed, rate, stereo=False):
+    """Звук клипа: моно, как -ac 1 у ffmpeg; stereo — массив (n, 2), моно-исходник — на оба канала (MONO_PAN_DB)."""
     flt = f"atempo={speed:.4f}" if abs(speed - 1) > 0.01 and 0.5 <= speed <= 2 else "anull"
+    mono_src = stereo and channels(path) == 1
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{a:.3f}", "-t", f"{dur * speed:.3f}", "-i", path,
-           "-vn", "-ac", "1", "-ar", str(rate), "-af", flt, "-f", "f32le", "-"]
+           "-vn", "-ac", "2" if stereo and not mono_src else "1", "-ar", str(rate), "-af", flt, "-f", "f32le", "-"]
     r = subprocess.run(cmd, capture_output=True)
-    return np.frombuffer(r.stdout, dtype=np.float32)
+    x = np.frombuffer(r.stdout, dtype=np.float32)
+    if not stereo:
+        return x
+    if mono_src:
+        return np.repeat(x[:, None], 2, axis=1) * np.float32(10 ** (MONO_PAN_DB / 20))
+    return x.reshape(-1, 2)
+
+
+def write_float_wav(path, x, rate):
+    """WAV float32 (моно или (n, 2)) — пики выше 0 dBFS сохраняются, как в микшере Filmora до экспорта."""
+    x = np.ascontiguousarray(x, dtype="<f4")
+    ch = 1 if x.ndim == 1 else x.shape[1]
+    import struct
+    with open(path, "wb") as f:
+        n = x.size * 4
+        f.write(b"RIFF" + struct.pack("<I", 36 + n) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 3, ch, rate, rate * 4 * ch, 4 * ch, 32)
+                + b"data" + struct.pack("<I", n))
+        f.write(x.tobytes())
+
+
+def peak_db(x):
+    p = float(np.max(np.abs(x))) if x.size else 0.0
+    return 20 * np.log10(p) if p > 0 else -120.0
 
 
 def write_wav(path, x, rate):
@@ -87,6 +132,7 @@ def main():
     ap.add_argument("project")
     ap.add_argument("out")
     ap.add_argument("--rate", type=int, default=48000)
+    ap.add_argument("--mix", action="store_true", help="ещё сведение.wav — стерео-сумма float32")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     d = load_timeline(args.project)
@@ -116,6 +162,7 @@ def main():
     n = int(end * args.rate) + args.rate
     stems = {k: np.zeros(n, dtype=np.float32) for k in ("музыка", "голос", "живой", "шумы")}
     counts = {k: 0 for k in stems}
+    mix = np.zeros((n, 2), dtype=np.float32) if args.mix else None
     for i, c in audio:
         r = clip_row(c, 0.0)
         if not r["path"] or not os.path.exists(r["path"]) or r["dur"] <= 0:
@@ -129,7 +176,15 @@ def main():
             notes.append(f"clip_volume не учтён: дорожка {i}, {r['src']} {r['tl_in']:.1f} с")
         if has_keyframes(c):
             notes.append(f"ключи громкости не учтены: дорожка {i}, {r['src']} {r['tl_in']:.1f}–{r['tl_out']:.1f} с")
-        x = decode(r["path"], r["src_in"], r["dur"], r["speed"], args.rate)
+        xs = decode(r["path"], r["src_in"], r["dur"], r["speed"], args.rate, stereo=True)
+        x = (xs[:, 0] + xs[:, 1]) * np.float32(DOWNMIX) if len(xs) else np.zeros(0, dtype=np.float32)
+        vgf = 10 ** (float(effect_params(c, "audio/effect/volume").get("VolumeGain", 0.0) or 0.0) / 20)
+        if len(xs) and float(np.max(np.abs(xs))) * vgf > 1.0:
+            # внутри клипа Filmora: VolumeGain → упор в 0 dBFS → LoudnessGain. Сверка v23e: музыка с VolumeGain +7…+10 дБ
+            # (LoudnessGain 0,24–0,33) в экспорте тише модели на 1–7,7 дБ; живой звук с LoudnessGain до ×15 при VolumeGain 0 —
+            # как в модели. Дорожка здесь громче экспорта; wfp_level.py держит пик клипа после VolumeGain ≤ −7 dBFS
+            notes.append(f"VolumeGain упирает клип в 0 dBFS ({20 * np.log10(float(np.max(np.abs(xs))) * vgf):+.1f}): дорожка {i}, "
+                         f"{r['src']} {r['tl_in']:.1f} с — Filmora его ограничит, дорожка громче экспорта")
         m = min(len(x), int(r["dur"] * args.rate))
         if m <= 0:
             continue
@@ -143,6 +198,8 @@ def main():
             env[m - k_out:] *= np.linspace(1, 0, k_out, dtype=np.float32)
         a = int(r["tl_in"] * args.rate)
         stems[k][a:a + m] += x * env
+        if mix is not None:
+            mix[a:a + m] += xs[:m] * (g * env)[:, None]
         counts[k] += 1
 
     write_wav(os.path.join(args.out, "музыка.wav"), stems["музыка"], args.rate)
@@ -158,9 +215,15 @@ def main():
     with open(os.path.join(args.out, "segments.json"), "w", encoding="utf-8") as f:
         json.dump(segs, f, ensure_ascii=False, indent=1)
 
+    total = stems["музыка"] + stems["голос"] + stems["живой"] + stems["шумы"]
+    pk = [f"Пик суммы дорожек (моно): {peak_db(total):.1f} dBFS; " + ", ".join(f"{k} {peak_db(v):.1f}" for k, v in stems.items())]
+    if mix is not None:
+        write_float_wav(os.path.join(args.out, "сведение.wav"), mix, args.rate)
+        pk.append(f"Пик сведения (стерео, по каналам): {peak_db(mix):.1f} dBFS — сведение.wav")
+    del total
     lines = [f"# Дорожки из {os.path.basename(args.project)}", "",
              f"Длина {end / 60:.1f} мин; клипов: " + ", ".join(f"{k} {v}" for k, v in counts.items()),
-             f"Отрезков основного видеоряда: {len(segs)}", ""] + [f"- {x}" for x in notes]
+             f"Отрезков основного видеоряда: {len(segs)}"] + pk + [""] + [f"- {x}" for x in notes]
     with open(os.path.join(args.out, "stems.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
