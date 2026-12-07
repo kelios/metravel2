@@ -64,13 +64,14 @@ describe('OfflineCatalog', () => {
   it('keeps the snapshot and assets of a pinned quest during passive cache writes', async () => {
     const catalog = new OfflineCatalog();
     const key = 'quest:lida';
+    const now = Date.now();
     const assets = [{ id: 'cover', uri: 'file:///cover', bytes: 42 }];
     const pinned = await catalog.save(input(key, {
-      type: 'quest', pinned: true, includePhotos: true, assets, snapshot: { version: 1 },
+      type: 'quest', now, pinned: true, includePhotos: true, assets, snapshot: { version: 1 },
     }));
 
     await expect(catalog.save(input(key, {
-      type: 'quest', pinned: false, includePhotos: false,
+      type: 'quest', now, pinned: false, includePhotos: false,
       preservePinnedReady: true, snapshot: { version: 2 },
     }))).resolves.toEqual(pinned);
 
@@ -79,10 +80,13 @@ describe('OfflineCatalog', () => {
     expect(mockRemoveAssets).not.toHaveBeenCalled();
 
     await catalog.setPinned(key, false);
+    await expect(catalog.get(key)).resolves.toMatchObject({ status: 'ready', pinned: false });
+    await expect(catalog.read(key, undefined, { markOpened: false })).resolves.toEqual({ version: 1 });
     await catalog.save(input(key, {
-      type: 'quest', pinned: false, preservePinnedReady: true, snapshot: { version: 3 },
+      type: 'quest', now, pinned: false, preservePinnedReady: true, snapshot: { version: 3 },
     }));
     await expect(catalog.read(key, undefined, { markOpened: false })).resolves.toEqual({ version: 3 });
+    expect(mockPackageWrite).toHaveBeenCalledTimes(2);
   });
 
   it('counts bytes stored outside the package payload', async () => {
