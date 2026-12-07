@@ -27,6 +27,7 @@ import { searchInputAccessibilityProps, webAccessibilityProps, webViewKeyboardPr
 const MIN_QUERY_LENGTH = 3
 const SEARCH_DEBOUNCE_MS = 500
 const RESULTS_MAX_HEIGHT = 200
+export const ADDRESS_SEARCH_FIELD_HEIGHT = 44
 
 const BELARUS_BBOX = { latMin: 50, latMax: 57.5, lngMin: 22, lngMax: 33.5 }
 
@@ -82,6 +83,7 @@ interface AddressSearchProps {
   onClear?: () => void
   dense?: boolean
   draft?: AddressDraft
+  inlineResults?: boolean
   testID?: string
 }
 
@@ -100,6 +102,7 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
   onClear,
   dense = false,
   draft: webDraft,
+  inlineResults = false,
   testID,
 }) => {
   const isWeb = Platform.OS === 'web'
@@ -311,7 +314,7 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
 
       {expanded && (
         <View
-          style={styles.resultsContainer}
+          style={[styles.resultsContainer, !inlineResults && styles.resultsOverlay]}
           nativeID={isWeb ? listId : undefined}
           accessibilityRole={isWeb ? 'listbox' : 'list'}
           accessibilityLabel={i18nT('map:components.MapPage.AddressSearch.rezultaty_poiska_adresa_cf35a8de')}
@@ -392,7 +395,7 @@ const getStyles = (colors: ThemedColors, dense: boolean) =>
       paddingHorizontal: dense ? 10 : 12,
       // Строка не может быть ниже кнопки очистки: её тач-таргет 44dp, а всё,
       // что вылезает за родителя, на Android до пальца не доходит (#1274).
-      height: 44,
+      height: ADDRESS_SEARCH_FIELD_HEIGHT,
     },
     searchIcon: { marginRight: dense ? 6 : 8 },
     input: {
@@ -417,10 +420,6 @@ const getStyles = (colors: ThemedColors, dense: boolean) =>
       marginHorizontal: 0,
     },
     resultsContainer: {
-      position: 'absolute',
-      top: '100%',
-      left: 0,
-      right: 0,
       marginTop: 4,
       backgroundColor: colors.surface,
       borderRadius: 12,
@@ -428,6 +427,12 @@ const getStyles = (colors: ThemedColors, dense: boolean) =>
       borderColor: colors.border,
       maxHeight: RESULTS_MAX_HEIGHT,
       ...colors.shadows.medium,
+    },
+    resultsOverlay: {
+      position: 'absolute',
+      top: '100%',
+      left: 0,
+      right: 0,
       zIndex: 1000,
     },
     resultsList: { maxHeight: RESULTS_MAX_HEIGHT },

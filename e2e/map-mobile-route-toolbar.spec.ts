@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
+import { mobileProfile } from './helpers/mobileProfile'
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 }
 
@@ -134,6 +135,74 @@ async function gotoMobileMap(page: any) {
 function byTid(page: any, id: string) {
   return page.locator(`[data-testid="${id}"], [testID="${id}"]`).first()
 }
+
+test.describe('@smoke mobile web route address selection (#3647)', () => {
+  test.use(mobileProfile({ viewport: MOBILE_VIEWPORT }))
+
+  test('taps start and finish suggestions above route hints and draft controls', async ({ page }) => {
+    await preacceptCookies(page)
+    await seedDeniedLocation(page)
+    await installTileMock(page)
+    await installMapApiMocks(page)
+
+    const station = { place_id: 'station', display_name: 'Брест-Центральный', lat: '52.09762', lon: '23.68443' }
+    const fortress = { place_id: 'fortress', display_name: 'Брестская крепость', lat: '52.08252', lon: '23.66165' }
+    await page.route('https://nominatim.openstreetmap.org/search?*', async route => {
+      const query = new URL(route.request().url()).searchParams.get('q')
+      const result = [station, fortress].find(address => address.display_name === query)
+      await route.fulfill({
+        json: result ? [result] : [],
+        headers: { 'access-control-allow-origin': '*' },
+      })
+    })
+
+    await gotoMobileMap(page)
+    await byTid(page, 'map-mobile-filters-button').tap()
+    await expect(byTid(page, 'filters-panel')).toBeVisible()
+    await byTid(page, 'map-mobile-route-button').tap()
+
+    const start = byTid(page, 'route-start-address')
+    const finish = byTid(page, 'route-end-address')
+    await expect(start).toBeVisible()
+    await expect(byTid(page, 'route-hint-start')).toBeVisible()
+    await expect(finish).toHaveCount(0)
+
+    const tapSuggestion = async (label: string) => {
+      const option = page.getByRole('option', { name: label, exact: true })
+      await option.scrollIntoViewIfNeeded()
+      await expect.poll(() => option.evaluate(element => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+      })).toBe(true)
+      await option.tap()
+    }
+
+    await start.fill(station.display_name)
+    await tapSuggestion(station.display_name)
+    await expect(start).toHaveValue(station.display_name)
+    await expect(finish).toBeVisible()
+    await expect(finish).toBeEmpty()
+
+    await finish.fill(fortress.display_name)
+    const routeRequest = page.waitForRequest(request =>
+      request.method() === 'POST' && new URL(request.url()).pathname === '/api/routing/route/',
+    )
+    await tapSuggestion(fortress.display_name)
+    const request = await routeRequest
+    expect(request.postDataJSON().points).toEqual([
+      { lat: Number(station.lat), lng: Number(station.lon) },
+      { lat: Number(fortress.lat), lng: Number(fortress.lon) },
+    ])
+    await expect(start).toHaveValue(station.display_name)
+    await expect(finish).toHaveValue(fortress.display_name)
+    await expect(byTid(page, 'route-address-draft')).toHaveCount(0)
+
+    await byTid(page, 'route-clear').tap()
+    await expect(start).toBeEmpty()
+    await expect(finish).toHaveCount(0)
+    await expect(byTid(page, 'route-hint-start')).toBeVisible()
+  })
+})
 
 test.describe('@smoke mobile map route toolbar (#597)', () => {
   test('enter route mode, switch transport, clear back to radius', async ({ page }) => {
