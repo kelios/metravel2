@@ -1,11 +1,12 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useId,useMemo,useRef,useState} from 'react';
 import {bookStyleKey} from '@/services/book/readyBooks/publicationState';
 import {miniDiaries,museumPassports,readyBooks} from '@/services/book/readyBooks/catalog';
 import {bookSeries,catalogueTheme,groupCatalogue} from '@/services/book/readyBooks/seriesCatalog';
 import {useHydrationReady} from '@/hooks/useHydrationReady';
 import {formatNumber} from '@/i18n';
 import {readWebUrlQuery,replaceWebUrlQuery} from '@/utils/webUrlQuery';
-import {CATALOGUE_COUNTRIES,catalogueEmptyExits,catalogueQueryParams,offeredCatalogueThemes,parseCatalogueQuery,selectCatalogueResults,type CatalogueFilter} from './catalogFilters';
+import {catalogueEmptyExits,offeredCatalogueThemes,parseCatalogueQuery,selectCatalogueResults} from './catalogFilters';
+import {CATALOGUE_COUNTRIES,catalogueHref,catalogueQueryParams,type CatalogueFilter} from './catalogueLocation';
 import {useBookCopy} from '../bookCopy';
 import {EditionIcon,useEditionLink} from '../edition/EditionParts.web';
 import {pageCountPhrase,promiseText,stopCountPhrase} from '../edition/editionModel';
@@ -31,6 +32,7 @@ export function catalogCard(book:CatalogBook,t:ReturnType<typeof useBookCopy>){
 export default function ReadyBooksCatalogContent(){
   const bookT=useBookCopy();
   const link=useEditionLink();
+  const cardId=useId();
   const themes=useMemo(()=>offeredCatalogueThemes(SOURCES),[]);
   // The static HTML knows no query: the first render is «all», the address is applied after hydration (#3695).
   const [filter,setFilter]=useState<CatalogueFilter>({theme:'all',country:'all'});
@@ -78,15 +80,16 @@ export default function ReadyBooksCatalogContent(){
       <h3 id="museum-passports-title">{bookT('museumCatalogTitle')}</h3>
       <p className="rbe-lead">{bookT('museumCatalogLead')}</p>
       <ul className="rbc-grid rbc-mini-grid">{passports.map(passport=>{
-        const href=`/books/${passport.slug}`;
+        const href=catalogueHref(`/books/${passport.slug}`,filter);
+        const titleId=`${cardId}-${passport.slug}`;
         return <li key={passport.id}><article className="rbc-card rbc-card-mini">
           <div className="rbc-card-thumb"><img src={passport.cover.uri} alt="" loading="lazy" decoding="async"/></div>
           <div className="rbc-card-body">
             <p className="rbe-eyebrow">{bookT('museumPassport')}</p>
-            <h4 lang={passport.contentLocale}>{passport.title}</h4>
+            <h4 id={titleId} lang={passport.contentLocale}>{passport.title}</h4>
             <p className="rbe-small" lang={passport.contentLocale}>{passport.summary}</p>
             <p className="rbe-small">{bookT('museumCount',{count:formatNumber(passport.museumCount)})} · A4 · {bookT('language')}</p>
-            <a className="rbc-card-link" href={href} onClick={link(href)}>{bookT('explore')}<EditionIcon name="arrow-right" size={16}/></a>
+            <a className="rbc-card-link" href={href} onClick={link(href)} aria-labelledby={`${titleId}-explore ${titleId}`}><span id={`${titleId}-explore`}>{bookT('explore')}</span><EditionIcon name="arrow-right" size={16}/></a>
           </div>
         </article></li>;
       })}</ul>
@@ -96,7 +99,7 @@ export default function ReadyBooksCatalogContent(){
       <p className="rbe-lead">{bookT('miniCatalogLead')}</p>
       <ul className="rbc-grid rbc-mini-grid">
       {compact.map(diary=>{
-        const href=`/books/${diary.slug}`;
+        const href=catalogueHref(`/books/${diary.slug}`,filter);
         return <li key={diary.id}><article className="rbc-card rbc-card-mini">
           <div className="rbc-card-thumb"><img src={diary.cover.uri} alt="" loading="lazy" decoding="async"/></div>
           <div className="rbc-card-body">
@@ -116,13 +119,14 @@ export default function ReadyBooksCatalogContent(){
       <ul className="rbc-grid">
       {groupCatalogue(available).map(([book,...variants])=>{
       const card=catalogCard(book,bookT);
-      const href=`/books/${book.slug}`;
+      const href=catalogueHref(`/books/${book.slug}`,filter);
+      const titleId=`${cardId}-${book.slug}`;
       const grouped=variants.length>0;
       const sizes=book.profiles.map(profile=>bookT(profile.id==='album-a5'?'sizeAlbumShort':'sizePocketShort')).join(' · ');
       return <li key={book.id}><article className="rbc-card">
         <div className="rbc-card-thumb"><img src={book.coverUri} alt={bookT('coverAlt',{title:card.title})} loading="lazy" decoding="async"/></div>
         <div className="rbc-card-body">
-          <h4 lang={card.titleLang}>{grouped?bookT(COUNTRIES[book.country]):card.title}</h4>
+          <h4 id={titleId} lang={card.titleLang}>{grouped?bookT(COUNTRIES[book.country]):card.title}</h4>
           {catalogueTheme(book)==='mountains'?<p className="rbe-small">{promiseText(book,bookT)}</p>:!grouped&&card.benefit&&<p className="rbe-small">{bookT(card.benefit)}</p>}
           <ul className="rbe-chips">
             <li><EditionIcon name="map-pin" size={16}/>{stopCountPhrase(book,bookT)}</li>
@@ -133,13 +137,13 @@ export default function ReadyBooksCatalogContent(){
           <p className="rbe-small">{bookT('catalogSizes',{sizes})}</p>
           {grouped?<ul className="rbc-style-list" aria-label={bookT('catalogStyles')}>
             {[book,...variants].map(edition=>{
-              const editionHref=`/books/${edition.slug}`;
+              const editionHref=catalogueHref(`/books/${edition.slug}`,filter);
               const key=bookStyleKey(edition.visualStyle);
               return <li key={edition.id}><a className="rbe-link" href={editionHref} onClick={link(editionHref)} aria-label={catalogCard(edition,bookT).title}>
                 {bookT(key)}<EditionIcon name="arrow-right" size={16}/>
               </a><p className="rbe-small">{bookT(STYLE_BENEFIT[key])}</p></li>;
             })}
-          </ul>:<a className="rbc-card-link" href={href} onClick={link(href)}>{bookT('explore')}<EditionIcon name="arrow-right" size={16}/></a>}
+          </ul>:<a className="rbc-card-link" href={href} onClick={link(href)} aria-labelledby={`${titleId}-explore ${titleId}`}><span id={`${titleId}-explore`}>{bookT('explore')}</span><EditionIcon name="arrow-right" size={16}/></a>}
         </div>
       </article></li>;})}
       {planned.map(series=><li key={series.id}><article className="rbc-card rbc-card-planned">

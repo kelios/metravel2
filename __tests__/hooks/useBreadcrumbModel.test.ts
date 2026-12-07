@@ -73,6 +73,19 @@ describe('useBreadcrumbModel', () => {
     });
   });
 
+  it('keeps canonical breadcrumb paths while returning to the filtered books catalogue (#3813)', async () => {
+    (Platform.OS as any) = 'web';
+    usePathname.mockReturnValue('/books/poland-castles');
+    useLocalSearchParams.mockReturnValue({ theme: 'castles', country: 'PL', profile: 'album-a5' });
+    const { result, rerender } = await renderHook(() => useBreadcrumbModel(), { wrapper });
+    expect(result.current.items[0]).toMatchObject({ path: '/books', navigationPath: '/books?theme=castles&country=PL' });
+    expect(result.current.backToPath).toBe('/books?theme=castles&country=PL');
+    useLocalSearchParams.mockReturnValue({ theme: '//outside.invalid', country: ['PL','BY'] });
+    await act(async () => { rerender({}); });
+    expect(result.current.items[0].navigationPath).toBeUndefined();
+    expect(result.current.backToPath).toBe('/books');
+  });
+
   it('keeps the Places parent and localizes the campaign breadcrumb', async () => {
     const previousLocale = i18n.language;
     usePathname.mockReturnValue('/places/help');

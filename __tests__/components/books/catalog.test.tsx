@@ -2,11 +2,14 @@ import React from 'react';
 import {render,screen,fireEvent} from '@testing-library/react';
 import Catalog from '@/components/books/catalog/ReadyBooksCatalogContent.web';
 import CatalogPage from '@/components/books/catalog/ReadyBooksCatalog.web';
+import {getFixedTranslator} from '@/i18n';
+import {catalogueReturnHref} from '@/components/books/catalog/catalogueLocation';
 import type {ReadyBookSummary} from '@/services/book/readyBooks/bookMetadata';
 import {publishedFixture} from '../../services/book/readyBooks/publicationFixtures';
 import {thematicPublished} from '../../services/book/readyBooks/thematicFixtures';
 jest.mock('@/i18n',()=>({...jest.requireActual('@/i18n'),translate:(key:string)=>key.replace(/^books:/,'')}));
-jest.mock('@/components/books/bookCopy',()=>({...jest.requireActual('@/components/books/bookCopy'),useBookCopy:()=>((key:string,params?:Record<string,unknown>)=>params?key+':'+JSON.stringify(params):key)}));
+let mockExploreLocale:'ru'|'be'|'uk'|'pl'|'en'|undefined;
+jest.mock('@/components/books/bookCopy',()=>({...jest.requireActual('@/components/books/bookCopy'),useBookCopy:()=>((key:string,params?:Record<string,unknown>)=>key==='explore'&&mockExploreLocale?jest.requireActual('@/i18n').getFixedTranslator(mockExploreLocale)('books:explore'):params?key+':'+JSON.stringify(params):key)}));
 jest.mock('@/components/books/BooksFrame',()=>({BooksFrame:({children,title,description,heading=true}:any)=><main data-description={description}>{heading&&<h1>{title}</h1>}{children}</main>}));
 jest.mock('expo-router',()=>({useRouter:()=>({push:jest.fn()})}));
 jest.mock('@/services/book/readyBooks/catalog',()=>({readyBooks:[],miniDiaries:[],museumPassports:[]}));
@@ -15,7 +18,7 @@ const books=require('@/services/book/readyBooks/catalog').readyBooks;
 const series=require('@/services/book/readyBooks/seriesCatalog').bookSeries;
 const miniDiaries=require('@/services/book/readyBooks/catalog').miniDiaries;
 const museumPassports=require('@/services/book/readyBooks/catalog').museumPassports;
-afterEach(()=>{books.splice(0);series.splice(0);miniDiaries.splice(0);museumPassports.splice(0);});
+afterEach(()=>{mockExploreLocale=undefined;books.splice(0);series.splice(0);miniDiaries.splice(0);museumPassports.splice(0);});
 describe('book catalogue',()=>{
   it('never offers fake downloads while publication is not ready',()=>{
     render(<Catalog/>);expect(screen.getByText('preparing')).toBeTruthy();expect(screen.queryByRole('link')).toBeNull();
@@ -38,7 +41,7 @@ it('shows planned series without links and filters them by declared theme',()=>{
   expect(screen.queryByRole('heading',{name:'Замки Польши'})).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();
   fireEvent.click(screen.getByRole('radio',{name:'themeMixed'}));
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/books/belarus');
+  expect(screen.getByRole('link').getAttribute('href')).toBe('/books/belarus?theme=mixed');
   expect(screen.queryByText('seriesPlanned')).toBeNull();
 });
 
@@ -48,7 +51,7 @@ it('offers only published editions from a ready series and never substitutes a c
   books.push(publishedFixture(),mountain);
   render(<Catalog/>);
   fireEvent.click(screen.getByRole('radio',{name:'themeMountains'}));
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/books/poland-mountains');
+  expect(screen.getByRole('link').getAttribute('href')).toBe('/books/poland-mountains?theme=mountains');
   expect(screen.queryByText('seriesPlanned')).toBeNull();
   expect(screen.getByRole('heading',{name:'Горы Польши'}).getAttribute('lang')).toBe('ru');
   expect(screen.getByText(/^promisePlMountains:/)).toBeTruthy();
@@ -177,7 +180,7 @@ it('keeps museum passports distinct and combines their theme with the country fi
   render(<Catalog/>);
   expect(screen.getByRole('region',{name:'museumCatalogTitle'})).toBeTruthy();
   fireEvent.click(screen.getByRole('radio',{name:'themeMuseums'}));
-  expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual([`/books/${passport.slug}`]);
+  expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual([`/books/${passport.slug}?theme=museums`]);
   expect(screen.queryByRole('region',{name:'fullCatalogTitle'})).toBeNull();
   fireEvent.click(screen.getByRole('radio',{name:'countryBY'}));
   expect(screen.getByText('noBooksFor:'+JSON.stringify({conditions:'themeMuseums · countryBY'}))).toBeTruthy();
@@ -186,7 +189,7 @@ it('keeps museum passports distinct and combines their theme with the country fi
   fireEvent.click(screen.getByRole('button',{name:'showCountryAllThemes:'+JSON.stringify({country:'countryBY'})}));
   expect(screen.getByRole('radio',{name:'themeAll'})).toHaveProperty('checked',true);
   expect(screen.getByRole('radio',{name:'countryBY'})).toHaveProperty('checked',true);
-  expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/books/belarus']);
+  expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/books/belarus?country=BY']);
 });
 
 it('offers only themes that have something in some country (#3619)',()=>{
@@ -227,5 +230,49 @@ describe('filters in the address (#3695)',()=>{
     fireEvent.click(screen.getByRole('radio',{name:'countryAll'}));
     expect(window.location.search).toBe('?utm_source=x');
     expect(window.history.length).toBe(length);
+  });
+});
+
+describe('catalogue details and contextual return (#3812, #3813)',()=>{
+  afterEach(()=>window.history.replaceState(null,'','/'));
+
+  it('names each of the four individual book links in every locale while keeping plain targets',()=>{
+    series.push(...require('@/data/travelBooks/series/catalog.json').series);
+    const base=publishedFixture();
+    const volumes=['belarus-quests-1','poland-quests-1'] as const;
+    const editions=[
+      {...thematicPublished('castles-pl'),slug:'poland-castles',id:'poland-castles-memory',title:'Замки Польши'},
+      {...thematicPublished('mountains-pl'),slug:'poland-mountains',id:'poland-mountains-memory',title:'Горы Польши'},
+      ...volumes.map((slug,index)=>({
+        ...base,kind:'quests' as const,slug,id:slug,country:index===0?'BY' as const:'PL' as const,
+        seriesId:index===0?'belarus-quests':'poland-quests',volume:1,title:index===0?'Беларусь. Квесты, часть 1':'Польша. Квесты, часть 1',
+      })),
+    ];
+    books.push(...editions);
+    const view=render(<Catalog/>);
+    for(const locale of ['ru','be','uk','pl','en'] as const){
+      mockExploreLocale=locale;
+      view.rerender(<Catalog/>);
+      const action=getFixedTranslator(locale)('books:explore');
+      for(const {slug,title} of editions){
+        const link=screen.getByRole('link',{name:`${action} ${title}`});
+        expect(link.getAttribute('href')).toBe(`/books/${slug}`);
+        expect(link.textContent).toContain(action);
+        expect(link.textContent).not.toContain(title);
+      }
+      expect(screen.queryByRole('link',{name:action})).toBeNull();
+    }
+  });
+
+  it('passes only the selected book filters on a real link, including after loading a filtered address',()=>{
+    series.push(...require('@/data/travelBooks/series/catalog.json').series);
+    const book={...thematicPublished('castles-pl'),slug:'poland-castles',id:'poland-castles-memory',title:'Замки Польши'};
+    books.push(book);
+    window.history.replaceState(null,'','/books?theme=castles&country=PL&utm_source=example#books-choose');
+    render(<Catalog/>);
+    expect(screen.getByRole('link',{name:'explore Замки Польши'}).getAttribute('href')).toBe('/books/poland-castles?theme=castles&country=PL');
+    expect(catalogueReturnHref({theme:'castles',country:'PL'})).toBe('/books?theme=castles&country=PL');
+    expect(catalogueReturnHref({theme:'https://other.invalid/',country:['BY','PL']})).toBe('/books');
+    expect(catalogueReturnHref({theme:'all',country:'all'})).toBe('/books');
   });
 });

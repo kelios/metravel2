@@ -116,7 +116,16 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
 
   // #573: сначала настоящая история переходов, и только на прямом входе —
   // крошка-родитель (для не-верхнего экрана она по умолчанию «Главная»).
-  const handleBackPress = () => goBackOrReplace(router, model.backToPath ?? '/');
+  const handleBackPress = () => {
+    const contextualParent = model.items[model.items.length - 2]?.navigationPath;
+    // The books filters are written with history.replaceState, outside Expo's
+    // stack. Its back action restores the stale /books route without filters.
+    if (contextualParent) {
+      navigateTo(contextualParent, true);
+      return;
+    }
+    goBackOrReplace(router, model.backToPath ?? '/');
+  };
 
   const containerStyle = useMemo(() => {
     return [styles.container, isMobile && styles.containerMobile];
@@ -297,7 +306,7 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
                   <Pressable
                     onPress={() => {
                       if (isLast) return;
-                      navigateTo(item.path);
+                      navigateTo(item.navigationPath ?? item.path);
                     }}
                     disabled={isLast}
                     accessibilityRole="button"
