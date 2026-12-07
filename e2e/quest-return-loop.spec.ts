@@ -290,8 +290,14 @@ test.describe('Петля возврата после финиша квеста 
 
     // Расстояние и время прохождения — оба обязательны по тикету.
     await expect(section.getByText('1,1 км', { exact: true })).toBeVisible()
-    await expect(section.getByText('~45 мин', { exact: true })).toBeVisible()
-    await expect(section.getByText('~1,5 ч', { exact: true })).toBeVisible()
+    const nearCard = section.getByRole('link', {
+      name: 'Пройти квест по городу Минск: Соседний квест рядом', exact: true,
+    })
+    const midCard = section.getByRole('link', {
+      name: 'Пройти квест по городу Минск: Второй квест того же города', exact: true,
+    })
+    await expect(nearCard.getByTestId('quest-card-meta-duration').getByText('45 мин', { exact: true })).toBeVisible()
+    await expect(midCard.getByTestId('quest-card-meta-duration').getByText('1 ч 30 мин', { exact: true })).toBeVisible()
 
     // Снимок финала — доказательство приёмки, каталог артефактов игнорируется git.
     await section.screenshot({ path: 'test-results/quest-1484-finale-next-step.png' })
