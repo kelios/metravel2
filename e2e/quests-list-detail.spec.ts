@@ -399,9 +399,17 @@ for (const width of [1440, 390]) {
       ],
       beforeStart: async (introPage) => {
         const inlineToolbar = introPage.getByTestId('quest-map-toolbar').first()
-        await inlineToolbar.or(introPage.getByTestId('quest-map-deferred-slot')).first().scrollIntoViewIfNeeded()
         const exportButtonName = 'Скачать маршрут (PNG, GPX, GeoJSON)'
         const inlineExport = inlineToolbar.getByRole('button', { name: exportButtonName, exact: true })
+        const deferredMap = introPage.getByTestId('quest-map-deferred-slot').first()
+        await expect(async () => {
+          // The placeholder can be replaced during hydration. Scroll the
+          // deferred map only until its real toolbar has mounted.
+          if (!await inlineExport.isVisible() && await deferredMap.isVisible()) {
+            await deferredMap.scrollIntoViewIfNeeded({ timeout: 2_000 })
+          }
+          await expect(inlineExport).toBeVisible({ timeout: 3_000 })
+        }).toPass({ timeout: 25_000 })
         const sheet = introPage.getByText('Экспорт маршрута', { exact: true })
         const gpx = introPage.getByRole('button', { name: 'Поделиться GPX', exact: true })
         const geoJson = introPage.getByRole('button', { name: 'Поделиться GeoJSON', exact: true })
