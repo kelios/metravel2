@@ -296,8 +296,8 @@ test.describe('Петля возврата после финиша квеста 
     const midCard = section.getByRole('link', {
       name: 'Пройти квест по городу Минск: Второй квест того же города', exact: true,
     })
-    await expect(nearCard.getByTestId('quest-card-meta-duration')).toHaveText('45 мин')
-    await expect(midCard.getByTestId('quest-card-meta-duration')).toHaveText('1 ч 30 мин')
+    await expect(nearCard.getByTestId('quest-card-meta-duration').getByText('45 мин', { exact: true })).toBeVisible()
+    await expect(midCard.getByTestId('quest-card-meta-duration').getByText('1 ч 30 мин', { exact: true })).toBeVisible()
 
     // Снимок финала — доказательство приёмки, каталог артефактов игнорируется git.
     await section.screenshot({ path: 'test-results/quest-1484-finale-next-step.png' })
