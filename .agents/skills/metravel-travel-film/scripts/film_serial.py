@@ -682,7 +682,7 @@ def gain(notes):
 
 
 def blur_substitute():
-    """Посторонние крупным планом и номера машин — размытые заменители (размытие лиц → размытие/карта_sN.json; ручные записи —
+    """Посторонние крупным планом (и номера машин, только при CFG["blur_plates"]) — размытые заменители (размытие лиц → размытие/карта_sN.json; ручные записи —
     карта_ручная_sN.json, в т. ч. номера машин из plates.py jobs). Исключения лиц (исключения_sN.json) снимают только авто-записи:
     ручные (доразмыто руками, номера) — проверены глазами и идут мимо исключений. Кусок, переведённый на копию, уносит с собой
     якоря музыки и голоса. Повторный вызов безопасен: save() вызывает его ещё раз — края кусков, поправленные после первого
@@ -701,8 +701,12 @@ def blur_substitute():
         if os.path.exists(f):
             for k, v in json.load(open(f)).items(): CM.setdefault(N(k), []).extend(v)
     for k, v in cmap.items(): CM.setdefault(N(k), []).extend(v)
+    # номера машин не размываются (владелец 06.12 и 07.12: plates.py размыл её лицо вместо номера, s1 v23f): копии
+    # размытие/номера/ в картах остаются, но не подставляются, пока сценарий серии сам не поставит CFG["blur_plates"] = True
+    plates = CFG.get("blur_plates", False)
     def cover(path, a0, b0):
         for a, b, out in CM.get(N(path), []):
+            if not plates and "/размытие/номера/" in N(out).replace(os.sep, "/"): continue
             if a - 0.01 <= a0 and b0 <= b + 0.01 and os.path.exists(out) and N(out) != N(path): return a, out
     cues = plan["music"].get("cues", []) + plan["music"].get("sfx", [])
     n = 0

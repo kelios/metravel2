@@ -38,7 +38,8 @@ def clip_row(c: dict, offset: float) -> dict:
         "tl_in": c.get("tlBegin", 0) / U + offset,
         "tl_out": c.get("tlEnd", 0) / U + offset,
         "src": base,
-        "path": unquote(fn).replace("file:/", "/", 1) if fn else "",
+        # file:///Volumes/… → /Volumes/… (замена «file:/» давала «//Volumes/…»: копии не находились в картах алиасов)
+        "path": ("/" + unquote(fn)[5:].lstrip("/") if unquote(fn).startswith("file:") else unquote(fn)) if fn else "",
         "src_in": c.get("inPoint", 0) / U,
         "src_out": c.get("outPoint", 0) / U,
         "type": c.get("type"),
