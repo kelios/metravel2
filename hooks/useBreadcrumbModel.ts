@@ -31,9 +31,11 @@ import type { SupportedLocale } from '@/i18n/config';
 import { getActiveLocale, translate as i18nT } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider';
 import { pageTranslations, STANDALONE_NESTED_ROUTE_LABELS } from '@/hooks/breadcrumbRouteLabels';
+import { useHydrationReady } from '@/hooks/useHydrationReady';
+import { catalogueReturnHref, type CatalogueRouteParams } from '@/components/books/catalog/catalogueLocation';
 
 
-type SearchParamsWithReturnTo = { returnTo?: string | string[] };
+type SearchParamsWithReturnTo = { returnTo?: string | string[] } & CatalogueRouteParams;
 
 const readGlobalSearchParams =
   typeof useGlobalSearchParams === 'function'
@@ -56,6 +58,8 @@ function useLocalSearchParamsSafe(): SearchParamsWithReturnTo {
 export type BreadcrumbModelItem = {
   label: string;
   path: string;
+  /** Optional contextual destination; path stays canonical for structured data. */
+  navigationPath?: string;
 };
 
 export type BreadcrumbModel = {
@@ -256,6 +260,11 @@ export function useBreadcrumbModel(): BreadcrumbModel {
   const globalParams = useGlobalSearchParamsSafe();
   const localParams = useLocalSearchParamsSafe();
   const returnTo = globalParams.returnTo ?? localParams.returnTo;
+  const isBookDetail = Platform.OS === 'web' && resolvedPathname.startsWith('/books/');
+  const hydrated = useHydrationReady({clientOnly: !isBookDetail});
+  const booksBackHref = isBookDetail && hydrated
+    ? catalogueReturnHref({theme: globalParams.theme ?? localParams.theme, country: globalParams.country ?? localParams.country})
+    : '/books';
 
   // #1725: `/search?categoryTravelAddress=33,43` — это подборка, открытая
   // переходом, а не раздел «Маршруты»: ей нужна крошка «Главная › Маршруты».
@@ -797,6 +806,7 @@ export function useBreadcrumbModel(): BreadcrumbModel {
     // Оно стоит в h1 страницы; каталог в шапку не тянем ради стартового бюджета JS, поэтому
     // последняя крошка — нейтральная «Книга»: «Книги» остаются ссылкой, «назад» ведёт в каталог.
     if (p.startsWith('/books/') && computed.length > 1) {
+      if (booksBackHref !== '/books') computed[0].navigationPath = booksBackHref;
       computed.splice(1, computed.length - 1, { label: i18nT('sharedStatic:breadcrumb.bookFallback'), path: p });
     }
 
@@ -827,7 +837,8 @@ export function useBreadcrumbModel(): BreadcrumbModel {
     }
 
     const currentTitle = computed[computed.length - 1].label;
-    const backToPath = computed.length >= 2 ? computed[computed.length - 2].path : '/';
+    const parent = computed[computed.length - 2];
+    const backToPath = parent?.navigationPath ?? parent?.path ?? '/';
 
     const rootContext = HEADER_NAV_ITEMS.find((i) => i.path === '/' + (parts[0] || ''));
     const pageContextTitle = rootContext?.label || getRootTitle('/');
@@ -840,7 +851,7 @@ export function useBreadcrumbModel(): BreadcrumbModel {
       backToPath,
       showBreadcrumbs: computed.length >= 1,
     };
-  }, [bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData]);
+  }, [booksBackHref, bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData]);
 }
 
 export default useBreadcrumbModel;

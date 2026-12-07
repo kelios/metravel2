@@ -25,7 +25,8 @@ jest.mock('@/components/books/ReadyBookContents.web',()=>({__esModule:true,defau
 jest.mock('../../../components/books/preview/ReadyBookPreview',()=>({__esModule:true,default:({onClose,stop}:any)=><div>{stop&&<p>{`previewStop:${stop.id}:${stop.page}`}</p>}<button onClick={onClose}>close</button></div>}),{virtual:true});
 jest.mock('@/components/ui/Button',()=>({__esModule:true,default:({label,onPress,disabled}:any)=><button disabled={disabled} onClick={onPress}>{label}</button>}));
 const mockPush=jest.fn();
-jest.mock('expo-router',()=>({Link:({children,href}:any)=><a href={href}>{children}</a>,useRouter:()=>({push:mockPush}),useLocalSearchParams:()=>({slug:'belarus'}),useFocusEffect:(callback:()=>void|(()=>void))=>require('react').useEffect(callback,[callback])}));
+let mockBookRouteParams:Record<string,string|string[]>;
+jest.mock('expo-router',()=>({Link:({children,href}:any)=><a href={href}>{children}</a>,useRouter:()=>({push:mockPush}),useLocalSearchParams:()=>mockBookRouteParams,useFocusEffect:(callback:()=>void|(()=>void))=>require('react').useEffect(callback,[callback])}));
 jest.mock('@/utils/growthFunnelAnalytics',()=>({trackReadyBookEvent:jest.fn()}));
 jest.mock('@/services/book/readyBooks/bookMetadata',()=>({loadReadyBookMetadata:jest.fn()}));
 jest.mock('@/services/book/readyBooks/printResources',()=>({...jest.requireActual('@/services/book/readyBooks/printResources'),loadCurrentPrintDirectory:jest.fn(()=>new Promise(()=>{}))}));
@@ -42,6 +43,7 @@ beforeAll(()=>document.addEventListener('click',stayOnPage));
 afterAll(()=>document.removeEventListener('click',stayOnPage));
 const sizeRadio=(name:'sizePocketTitle'|'sizeAlbumTitle')=>screen.getByRole('radio',{name}) as HTMLInputElement;
 beforeEach(()=>{
+  mockBookRouteParams={slug:'belarus'};
   jest.mocked(findMuseumPassport).mockReset();
   jest.mocked(loadReadyBookMetadata).mockReset();
   jest.mocked(trackReadyBookEvent).mockClear();
@@ -421,4 +423,14 @@ it('renders a museum passport and its exact downloads in first HTML with its own
   expect(metadata.title).toContain(passport.title);
   expect(metadata.description).toBe(passport.summary);
   expect(metadata.alternates?.canonical).toBe(`https://metravel.by/books/${passport.slug}`);
+});
+
+it('returns from a book to contextual filters, dropping unrelated detail parameters (#3813)',async()=>{
+  givenBook(publishedFixture());
+  mockBookRouteParams={slug:'belarus',theme:'quests',country:'PL',profile:'album-a5',stop:'arbitrary',utm_source:'example'};
+  await renderDetails();
+  const back=screen.getByRole('link',{name:'back'});
+  expect(back.getAttribute('href')).toBe('/books?theme=quests&country=PL');
+  fireEvent.click(back);
+  expect(mockPush).toHaveBeenLastCalledWith('/books?theme=quests&country=PL');
 });

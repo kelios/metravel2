@@ -103,3 +103,49 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
     expect(errors).toEqual([]);
   });
 }
+
+for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+  test(`@smoke book catalogue names links and restores filters at ${viewport.width}px (#3812, #3813)`,async({page})=>{
+    await page.setViewportSize(viewport);
+    await preacceptCookies(page);
+    await page.addInitScript(()=>localStorage.setItem('@metravel/locale-preference:v1',JSON.stringify({version:1,mode:'explicit',locale:'en'})));
+    await page.goto('/books',{waitUntil:'domcontentloaded'});
+    const catalog=page.locator('main.ready-books');
+    for(const slug of ['belarus-quests-1','poland-quests-1','poland-mountains','poland-castles']){
+      const selector=`a[href="/books/${slug}"]`;
+      const link=catalog.locator(selector);
+      const card=catalog.getByRole('article').filter({has:page.locator(selector)});
+      const title=await card.getByRole('heading',{level:4}).innerText();
+      await expect(link).toHaveAccessibleName(`Explore the book ${title}`);
+    }
+
+    for(const [theme,label,slug] of [
+      ['castles','Castles','poland-castles'],
+      ['quests','Quests','poland-quests-1'],
+    ]){
+      await catalog.getByRole('radio',{name:label,exact:true}).click();
+      await catalog.getByRole('radio',{name:'Poland',exact:true}).click();
+      const query=`?theme=${theme}&country=PL`;
+      await catalog.locator(`a[href="/books/${slug}${query}"]`).click();
+      await expect(page).toHaveURL(url=>url.pathname===`/books/${slug}`&&url.search===query);
+      if(theme==='castles'){
+        // Desktop uses the named crumb; mobile may show only the context back button.
+        const bar=page.getByTestId('header-context-bar');
+        const crumb=bar.getByRole('button',{name:'Go to Travel memory books',exact:true});
+        const back=bar.getByRole('button',{name:'Back',exact:true});
+        await crumb.or(back).filter({visible:true}).click();
+      }else{
+        const back=page.getByRole('link',{name:'All travel memory books',exact:true});
+        await expect(back).toHaveAttribute('href',`/books${query}`);
+        await back.click();
+      }
+      await expect(page).toHaveURL(url=>url.pathname==='/books'&&url.search===query);
+      await page.reload({waitUntil:'domcontentloaded'});
+      await expect(catalog.getByRole('radio',{name:label,exact:true})).toBeChecked();
+      await expect(catalog.getByRole('radio',{name:'Poland',exact:true})).toBeChecked();
+    }
+
+    await page.goto('/books/poland-castles?theme=unrecognized&profile=album-a5',{waitUntil:'domcontentloaded'});
+    await expect(page.getByRole('link',{name:'All travel memory books',exact:true})).toHaveAttribute('href','/books');
+  });
+}

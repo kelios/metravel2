@@ -7,12 +7,12 @@ import {BooksFrame} from './BooksFrame';
 import {formatArtifactSize} from './bookArtifacts';
 import {useBookCopy} from './bookCopy';
 import {catalogCss,editionCss} from './booksStyles.web';
-import {EditionIcon,scrollToAnchor,useEditionLink} from './edition/EditionParts.web';
+import {EditionIcon,scrollToAnchor} from './edition/EditionParts.web';
+import CatalogueBackLink from './catalog/CatalogueBackLink.web';
 import {pageCountPhrase} from './edition/editionModel';
 
 export default function MiniDiaryDetails({diary}:{diary:MiniDiary}){
   const t=useBookCopy();
-  const link=useEditionLink();
   const trips=miniDiaryTrips(diary);
   const previewOpened=()=>trackReadyBookEvent('ReadyBookPreviewOpened',diary,getActiveLocale(),{profileId:'album-a5'});
   const contents=[t('miniCoverPage'),t('miniPlanPage'),...diary.stops.map(stop=>stop.title),t('miniMemoryPage')];
@@ -78,7 +78,7 @@ export default function MiniDiaryDetails({diary}:{diary:MiniDiary}){
         </li>)}</ol>
         <p className="rbe-small rmd-print-note">{t('miniPrintNote')}</p>
       </section>
-      <p className="rbe-foot"><a className="rbe-link" href="/books" onClick={link('/books')}><EditionIcon name="arrow-left" size={16}/>{t('back')}</a></p>
+      <CatalogueBackLink/>
     </div>
   </BooksFrame>;
 }

@@ -5,14 +5,9 @@ import type {ReadyBookSummary} from '@/services/book/readyBooks/bookMetadata';
 import type {BookSeries} from '@/types/readyBook';
 import type {MiniDiary} from '@/data/travelBooks/schema/miniDiaries';
 import type {MuseumPassport} from '@/data/travelBooks/schema/museumPassports';
-
-export const CATALOGUE_THEMES=['all','mixed','castles','mountains','quests','museums'] as const satisfies readonly CatalogueTheme[];
-export const CATALOGUE_COUNTRIES=['all','BY','PL'] as const satisfies readonly CatalogueCountry[];
-/** Query keys of `/books` (#3695): `?theme=castles&country=PL`; «all» is the plain address. */
-export const CATALOGUE_QUERY={theme:'theme',country:'country'} as const;
+import {CATALOGUE_COUNTRIES,CATALOGUE_QUERY,CATALOGUE_THEMES,type CatalogueFilter} from './catalogueLocation';
 
 export type CatalogueSources={books:ReadyBookSummary[];series:BookSeries[];diaries:MiniDiary[];passports:MuseumPassport[]};
-export type CatalogueFilter={theme:CatalogueTheme;country:CatalogueCountry};
 
 /** Everything one filter pair shows: published editions, planned series, mini diaries and passports. */
 export function selectCatalogueResults(sources:CatalogueSources,{theme,country}:CatalogueFilter){
@@ -38,10 +33,6 @@ export function parseCatalogueQuery(query:URLSearchParams|null,offered:readonly 
     theme:(offered as readonly string[]).includes(theme)?theme as CatalogueTheme:'all',
     country:(CATALOGUE_COUNTRIES as readonly string[]).includes(country)?country as CatalogueCountry:'all',
   };
-}
-
-export function catalogueQueryParams({theme,country}:CatalogueFilter){
-  return {[CATALOGUE_QUERY.theme]:theme==='all'?null:theme,[CATALOGUE_QUERY.country]:country==='all'?null:country};
 }
 
 /**

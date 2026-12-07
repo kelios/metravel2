@@ -30,7 +30,8 @@ import EditionDownloads from './edition/EditionDownloads.web';
 import EditionFaq from './edition/EditionFaq.web';
 import EditionMoreBooks from './edition/EditionMoreBooks.web';
 import EditionStickyBar from './edition/EditionStickyBar.web';
-import {EditionAccordion,EditionIcon,useEditionLink} from './edition/EditionParts.web';
+import {EditionAccordion} from './edition/EditionParts.web';
+import CatalogueBackLink from './catalog/CatalogueBackLink.web';
 import {editionPages,isAlbumProfile,moreBooks,pageCountPhrase,profileShort,promiseText,stopCountPhrase,versionLine} from './edition/editionModel';
 
 const ReadyBookContents=lazyWithRetry(()=>import('./ReadyBookContents.web'),{name:'ReadyBookContents'});
@@ -62,12 +63,6 @@ function heroFacts(book:Edition,t:typeof BookT):Pick<EditionHeroProps,'title'|'c
       {icon:'globe',label:t('chipPdfRu')},
     ],
   };
-}
-
-function BackLink(){
-  const t=useBookCopy();
-  const link=useEditionLink();
-  return <p className="rbe-foot"><a className="rbe-link" href="/books" onClick={link('/books')}><EditionIcon name="arrow-left" size={16}/>{t('back')}</a></p>;
 }
 
 export default function ReadyBookDetails({slug,initialProfileId,initialStopId,entrySource}:{slug:unknown;initialProfileId?:unknown;initialStopId?:unknown;entrySource?:ReadyBookEntrySource}){
@@ -102,7 +97,7 @@ export default function ReadyBookDetails({slug,initialProfileId,initialStopId,en
       {loaded?.key===key&&loaded.failed?<div role="alert" className="rbe-state"><p>{bookT('metadataError')}</p><Button label={bookT('retry')} onPress={()=>setAttempt(value=>value+1)}/></div>:<p role="status" className="rbe-state rbe-small">{bookT('metadataLoading')}</p>}
       <Suspense fallback={null}><ReadyBookContents book={summary}/></Suspense>
       <EditionFaq/>
-      <BackLink/>
+      <CatalogueBackLink/>
     </div>
   </BooksFrame>;
 }
@@ -184,7 +179,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
       </PrintingGuide>
       <EditionFaq/>
       <EditionMoreBooks books={moreBooks(book,readyBooks)}/>
-      <BackLink/>
+      <CatalogueBackLink/>
       {download&&!preview&&<EditionStickyBar download={download} onRead={openPreview}/>}
       </div>
     </div>

@@ -297,7 +297,7 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
                   <Pressable
                     onPress={() => {
                       if (isLast) return;
-                      navigateTo(item.path);
+                      navigateTo(item.navigationPath ?? item.path);
                     }}
                     disabled={isLast}
                     accessibilityRole="button"

@@ -6,13 +6,14 @@ import {BooksFrame} from './BooksFrame';
 import {formatArtifactSize} from './bookArtifacts';
 import {useBookCopy} from './bookCopy';
 import {catalogCss,editionCss} from './booksStyles.web';
-import {EditionAccordion,EditionIcon,scrollToAnchor,useEditionLink} from './edition/EditionParts.web';
+import {EditionAccordion,EditionIcon,scrollToAnchor} from './edition/EditionParts.web';
+import CatalogueBackLink from './catalog/CatalogueBackLink.web';
 import {pageCountPhrase} from './edition/editionModel';
 
 const files=[['read','museumRead','museumReadHint'],['booklet','museumBooklet','museumBookletHint'],['wrapCover','museumWrap','museumWrapHint'],['stickers','museumStickers','museumStickersHint']] as const;
 
 export default function MuseumPassportDetails({passport}:{passport:MuseumPassport}){
-  const t=useBookCopy(),link=useEditionLink();
+  const t=useBookCopy();
   const contents=(museums:MuseumPassport['museums'])=>museums.map(museum=><li key={museum.number}>
     <span className="rbe-route-n">{formatNumber(museum.number)}</span>
     <a className="rbe-route-t rbe-link" href={`${passport.read.uri}#page=${museum.page}`} onClick={previewOpened} lang="pl">{museum.title}</a>
@@ -63,7 +64,7 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
           <ol className="rbe-route" start={13}>{contents(passport.museums.slice(12))}</ol>
         </EditionAccordion>}
       </section>
-      <p className="rbe-foot"><a className="rbe-link" href="/books" onClick={link('/books')}><EditionIcon name="arrow-left" size={16}/>{t('back')}</a></p>
+      <CatalogueBackLink/>
     </div>
   </BooksFrame>;
 }
