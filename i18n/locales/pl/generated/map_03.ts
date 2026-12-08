@@ -71,6 +71,8 @@ export const mapGenerated3 = {
   "screens.tabs.PlacesScreen.mesta_eff0ba98": "Miejsca",
   "screens.tabs.PlacesScreen.mesta_ne_naydeny_bad57b88": "Nie znaleziono żadnych miejsc",
   "screens.tabs.PlacesScreen.mesta_vybrannyh_kategoriy_value1_kartochki_t_005ce7dc": "Miejsca wybranych kategorii: {{value1}}. Karty punktów, przejście do mapy i link do przejazdu.",
+  "screens.tabs.PlacesScreen.selectedCategoryFilters": "Wybrane kategorie",
+  "screens.tabs.PlacesScreen.matchingCategoryFiltersAlreadySelected": "Wszystkie pasujące kategorie są już wybrane.",
   "screens.tabs.PlacesScreen.naydennye_kategorii_75a4bdc5": "Znaleziono kategorie",
   "screens.tabs.PlacesScreen.nayti_kategoriyu_9e5e9459": "Znajdź kategorię...",
   "screens.tabs.PlacesScreen.nayti_mesto_c5e8b835": "Znajdź miejsce",

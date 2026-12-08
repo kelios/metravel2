@@ -71,6 +71,8 @@ export const mapGenerated3 = {
   "screens.tabs.PlacesScreen.mesta_eff0ba98": "Місця",
   "screens.tabs.PlacesScreen.mesta_ne_naydeny_bad57b88": "Місця не знайдені",
   "screens.tabs.PlacesScreen.mesta_vybrannyh_kategoriy_value1_kartochki_t_005ce7dc": "Місця вибраних категорій: {{value1}}. Картки точок, перехід на карту та посилання на подорож.",
+  "screens.tabs.PlacesScreen.selectedCategoryFilters": "Вибрані категорії",
+  "screens.tabs.PlacesScreen.matchingCategoryFiltersAlreadySelected": "Усі знайдені категорії вже вибрано.",
   "screens.tabs.PlacesScreen.naydennye_kategorii_75a4bdc5": "Знайдені категорії",
   "screens.tabs.PlacesScreen.nayti_kategoriyu_9e5e9459": "Знайти категорію...",
   "screens.tabs.PlacesScreen.nayti_mesto_c5e8b835": "Знайти місце",

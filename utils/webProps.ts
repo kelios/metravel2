@@ -6,6 +6,7 @@ type Booleanish = boolean | 'false' | 'true'
 export type WebAccessibilityProps = {
   'aria-current'?: 'page' | 'step' | 'location' | 'date' | 'time' | 'true' | 'false';
   id?: string
+  lang?: string
   role?: React.AriaRole
   tabIndex?: number
   'aria-busy'?: Booleanish

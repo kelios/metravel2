@@ -29,7 +29,9 @@ import {
   PLACES_SEARCH_DEBOUNCE_MS,
   getActiveCategoryTitle,
   getCatalogLoadErrorDescription,
-  filterPlacesCategoryFacets,
+  getPlacesCategorySections,
+  placesCategoryDisplayLabel,
+  placesCategorySourceQualifier,
   findPlacesCategory,
   isPlacesCategoryId,
   isSameCategorySet,
@@ -109,6 +111,13 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   // The first web frame matches SSG. Wait for the committed URL state and its
   // debounced search before enabling any list/scope/aggregate request.
   const queryReady = appliedUrlParamsKey === urlParamsKey && appliedQuery === normalizedQuery
+  // A local category click is optimistic: before router.setParams commits, the
+  // query can still be marked ready against the *old* URL. Wait for alignment
+  // with the route as well, so web focus doesn't land on temporary facet DOM.
+  const categoryNavigationSettled = queryReady && isSameCategorySet(
+    explicitCategories ?? allCategories,
+    resolvePlacesCategorySelection(params.category) ?? allCategories,
+  )
   const interestingCategoryCollections = useMemo(getInterestingCategoryCollections, [])
   const requestCatalogScope = useCallback(() => setScopeRequested(true), [])
   const setCountryMenuVisible = useCallback((next: boolean) => {
@@ -184,10 +193,15 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     : undefined
   const selectedCountryLabel = currentCountry?.name ?? (selectedCountry && formatSelectedCountry(selectedCountry, getFormatLocale(locale)))
   const selectedCountryValue = currentCountry ? placesCountryValue(currentCountry) : selectedCountry
-  const selectedCategoryLabels = useMemo(() => legacyCategoryResolutionPending ? [] : selectedCategoryValues.flatMap((value) => {
+  const selectedCategoryLabelParts = useMemo<{ name: string; qualifier?: string }[]>(() => legacyCategoryResolutionPending ? [] : selectedCategoryValues.flatMap((value) => {
     const label = findPlacesCategory(displayCategories, value)?.name ?? categoryLabelFallbacks?.get(value)
-    return label ? [label] : isPlacesCategoryId(value) ? [] : [value]
-  }), [categoryLabelFallbacks, displayCategories, legacyCategoryResolutionPending, selectedCategoryValues])
+    if (!label) return isPlacesCategoryId(value) ? [] : [{ name: value }]
+    return [{ name: label, qualifier: Platform.OS === 'web' ? placesCategorySourceQualifier(locale, value, label) : undefined }]
+  }), [categoryLabelFallbacks, displayCategories, legacyCategoryResolutionPending, locale, selectedCategoryValues])
+  const selectedCategoryLabels = useMemo(
+    () => selectedCategoryLabelParts.map(({ name, qualifier }) => placesCategoryDisplayLabel(name, qualifier)),
+    [selectedCategoryLabelParts],
+  )
   const collectionCards = useMemo(
     () => interestingCategoryCollections.map((collection) => {
       const count = collectionCounts?.[collection.id]
@@ -195,10 +209,17 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     }),
     [collectionCounts, interestingCategoryCollections],
   )
-  const filteredCategoryFacets = useMemo(
-    () => legacyCategoryResolutionPending ? [] : filterPlacesCategoryFacets(categoryFacets, deferredCategoryQuery, selectedCategoryValues, categoryLabelFallbacks),
-    [categoryFacets, deferredCategoryQuery, selectedCategoryValues, categoryLabelFallbacks, legacyCategoryResolutionPending],
+  const categorySections = useMemo(
+    () => getPlacesCategorySections(
+      legacyCategoryResolutionPending ? [] : categoryFacets,
+      deferredCategoryQuery,
+      legacyCategoryResolutionPending ? [] : selectedCategoryValues,
+      categoryLabelFallbacks,
+      Platform.OS === 'web' ? locale : undefined,
+    ),
+    [categoryFacets, deferredCategoryQuery, selectedCategoryValues, categoryLabelFallbacks, legacyCategoryResolutionPending, locale],
   )
+  const filteredCategoryFacets = useMemo(() => [...categorySections.pinned, ...categorySections.matches], [categorySections])
 
   const syncCategoryParams = useCallback((categories: string[]) => {
     setExplicitCategories(categories)
@@ -331,6 +352,9 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     countryMenuVisible,
     deferredCategoryQuery,
     filteredCategoryFacets,
+    categorySections,
+    categoryNavigationSettled,
+    categoryLocale: locale,
     filtersOpen,
     firstScreenCount: (isWide ? 3 : isCompact ? 1 : 2) * 2,
     handleClearCategories,
@@ -364,6 +388,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     selectCategoryCollection,
     selectedCategories,
     selectedCategoryLabels,
+    selectedCategoryLabelParts,
     selectedCategoryValues,
     selectedCountry: selectedCountryValue,
     selectedCountryLabel,

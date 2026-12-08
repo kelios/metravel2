@@ -1,11 +1,12 @@
-import { searchInputAccessibilityProps, webAccessibilityProps } from '@/utils/webProps'
-import React, { useMemo, useRef } from 'react'
+import { searchInputAccessibilityProps, webAccessibilityProps, webViewKeyboardProps } from '@/utils/webProps'
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   Platform,
   Pressable,
   Text,
   TextInput,
   View,
+  type GestureResponderEvent,
   type ViewInstance,
 } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
@@ -32,6 +33,7 @@ import {
   PRESSED_OPACITY,
   getPlacesCountLabel,
   isSameCategorySet,
+  placesCategorySourceQualifier,
   placesCategoryValue,
 } from './PlacesScreen.helpers'
 import { LoadMoreFooter } from './PlacesLoadMoreFooter'
@@ -42,6 +44,7 @@ import { usePlacesCatalogController } from './usePlacesCatalogController'
 import { translate as i18nT } from '@/i18n'
 import { formatList } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import type { CatalogFacet } from '@/utils/placesCatalog'
 import type { PlacesCatalogSort } from '@/api/places'
 import { usePlacesScreenHeader } from './usePlacesScreenHeader'
 import PlacesCountryMenu, { PlacesScopeStatus } from './PlacesCountryMenu'
@@ -74,11 +77,13 @@ export default function PlacesScreen() {
     appliedQuery,
     catalogTotal,
     categoryQuery,
+    categoryLocale,
+    categorySections,
+    categoryNavigationSettled,
     categoryScopeStatus,
     collectionCards,
     countryFacets,
     countryMenuVisible,
-    deferredCategoryQuery,
     filteredCategoryFacets,
     filtersOpen,
     firstScreenCount,
@@ -112,6 +117,7 @@ export default function PlacesScreen() {
     selectCategoryCollection,
     selectedCategories,
     selectedCategoryLabels,
+    selectedCategoryLabelParts,
     selectedCategoryValues,
     selectedCountry,
     selectedCountryLabel,
@@ -129,6 +135,104 @@ export default function PlacesScreen() {
     totalCount,
     visiblePlaces,
   } = usePlacesCatalogController({ isCompact: isSingleColumn, isWide, hasMeasuredWidth, isFocused })
+  const clearCategoryQueryId = 'places-category-query-clear'
+  const categoryActionPrefix = 'places-category-action-'
+  const categoryPanelOf = (trigger: HTMLElement) => trigger.closest<HTMLElement>('[data-testid="places-sidebar"]')
+  const categoryInputOf = (panel: HTMLElement | null) => panel?.querySelector<HTMLElement>('[data-testid="places-category-search-input"]')
+  const categoryChipId = (value: string) => `${categoryActionPrefix}${encodeURIComponent(value)}`
+  const keyboardCategoryAction = useRef<HTMLElement | null>(null)
+  const pendingCategoryFocus = useRef<{ id: string; value: string; selected: boolean; trigger: HTMLElement; panel: HTMLElement } | null>(null)
+  const rememberCategoryKeyboardAction = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    const action = event.target
+    if (action instanceof HTMLElement && (action.id === clearCategoryQueryId || action.id.startsWith(categoryActionPrefix))) {
+      keyboardCategoryAction.current = action
+    }
+  }
+  const takeCategoryKeyboardAction = (id: string, event?: GestureResponderEvent) => {
+    if (!isWeb || typeof document === 'undefined') return null
+    const fromKey = keyboardCategoryAction.current
+    keyboardCategoryAction.current = null
+    const trigger = document.activeElement
+    const native = (event?.nativeEvent ?? event) as MouseEvent | undefined
+    if (!(trigger instanceof HTMLElement) || trigger.id !== id || (native?.detail ?? 0) > 0) return null
+    // Captured Enter/Space handles RNW's native activation path; a focus-held
+    // zero-detail click additionally covers assistive technology activation.
+    const fromAssistiveClick = native?.type === 'click' && native.detail === 0 &&
+      (!('pointerType' in native) || !native.pointerType)
+    return fromKey === trigger || fromAssistiveClick ? trigger : null
+  }
+  useEffect(() => {
+    if (!isWeb || !isFocused) return
+    const cancelPointer = () => { pendingCategoryFocus.current = null }
+    const cancelNavigationKey = (event: KeyboardEvent) => {
+      if (event.key === 'Tab' || event.key === 'Escape') pendingCategoryFocus.current = null
+    }
+    const cancelNewFocus = (event: FocusEvent) => {
+      if (event.target !== pendingCategoryFocus.current?.trigger) pendingCategoryFocus.current = null
+    }
+    document.addEventListener('pointerdown', cancelPointer, true)
+    document.addEventListener('keydown', cancelNavigationKey, true)
+    document.addEventListener('focusin', cancelNewFocus, true)
+    return () => {
+      pendingCategoryFocus.current = null
+      document.removeEventListener('pointerdown', cancelPointer, true)
+      document.removeEventListener('keydown', cancelNavigationKey, true)
+      document.removeEventListener('focusin', cancelNewFocus, true)
+    }
+  }, [isWeb, isFocused])
+  useLayoutEffect(() => {
+    const pending = pendingCategoryFocus.current
+    if (!pending || typeof document === 'undefined' || !categoryNavigationSettled ||
+        categoryScopeStatus === 'loading' || selectedCategoryValues.includes(pending.value) !== pending.selected) return
+    // Router commit can temporarily unmount category facets after the
+    // optimistic selection render. Only restore after the stable scope render.
+    pendingCategoryFocus.current = null
+    const { panel } = pending
+    const field = categoryInputOf(panel)
+    if (!field || !panel.isConnected || !field.getClientRects().length) return
+    const focused = document.activeElement
+    if (focused && focused !== document.body && focused !== pending.trigger) return
+    const target = panel.querySelector<HTMLElement>(`[id="${pending.id}"]`)
+    if (target && target.getClientRects().length) {
+      if (focused !== target) target.focus()
+    } else {
+      field.focus()
+    }
+  }, [categoryNavigationSettled, categoryScopeStatus, selectedCategoryValues])
+  const renderCategoryChip = (group: CatalogFacet) => {
+    const value = placesCategoryValue(group)
+    const qualifier = isWeb ? placesCategorySourceQualifier(categoryLocale, value, group.name) : undefined
+    const selected = selectedCategoryValues.includes(value)
+    return (
+      <Chip
+        key={value}
+        nativeID={isWeb ? categoryChipId(value) : undefined}
+        label={group.name}
+        sourceLabel={qualifier ? { text: qualifier, language: 'ru' } : undefined}
+        count={showLoadedCounts ? group.count : undefined}
+        selected={selected}
+        onPress={(event) => {
+          const trigger = takeCategoryKeyboardAction(categoryChipId(value), event)
+          const panel = trigger && categoryPanelOf(trigger)
+          pendingCategoryFocus.current = trigger && panel ? { id: categoryChipId(value), value, selected: !selected, trigger, panel } : null
+          handleToggleCategory(value)
+        }}
+        style={styles.filterChipCompact}
+        testID={`places-category-chip-${group.name}`}
+      />
+    )
+  }
+  const renderAllCategoryChip = () => (
+    <Chip
+      label={i18nT('map:screens.tabs.PlacesScreen.vse_kategorii_f1b4a07f')}
+      count={showLoadedCounts ? catalogTotal : undefined}
+      selected={selectedCategories.length === 0}
+      onPress={handleClearCategories}
+      style={styles.filterChipCompact}
+      testID="places-category-chip-all"
+    />
+  )
   const selectedCategoryTitle = selectedCategoryLabels.length === selectedCategoryValues.length
     ? formatList(selectedCategoryLabels)
     : activeCategoryTitle
@@ -137,6 +241,13 @@ export default function PlacesScreen() {
       ? selectedCategoryTitle
       : t('map:screens.tabs.PlacesScreen.vse_kategorii_f1b4a07f')
     : activeCategoryTitle
+  const titleQualifiers = new Set(selectedCategoryLabelParts.flatMap(({ qualifier }) => qualifier ? [`(${qualifier})`] : []))
+  const tagCategoryTitle = (title: string) => {
+    if (!isWeb || titleQualifiers.size === 0) return title
+    return title.split(/(\([^()]+\))/g).map((part, index) => titleQualifiers.has(part)
+      ? <Text key={index} {...webAccessibilityProps({ lang: 'ru' })}>{part}</Text>
+      : part)
+  }
 
   // Sort control shared by the desktop results header and the compact sticky bar.
   const sortAnchor = useRef<ViewInstance>(null)
@@ -371,7 +482,7 @@ export default function PlacesScreen() {
               ) : null}
             </View>
             <Text style={styles.topBarHint} numberOfLines={1}>
-              {activeCategoryTitle}
+              {tagCategoryTitle(activeCategoryTitle)}
               {selectedCountryLabel ? ` · ${selectedCountryLabel}` : ''}
             </Text>
           </View>
@@ -433,10 +544,15 @@ export default function PlacesScreen() {
             <FilterPanel
               testID="places-sidebar"
               {...(isWeb ? {
+                ...webViewKeyboardProps({ onKeyDownCapture: rememberCategoryKeyboardAction }),
                 title: filterTitle,
                 titleAccessory: selectedCountBadge,
                 overlay: isCompact,
-                onClose: () => setFiltersOpen(false),
+                onClose: () => {
+                  pendingCategoryFocus.current = null
+                  keyboardCategoryAction.current = null
+                  setFiltersOpen(false)
+                },
                 scrollContentStyle: isCompact ? styles.filterOverlayContent : undefined,
                 ...(!isCompact ? breakpointLayoutProps(CATALOG_FILTER_PANEL_LAYOUT, 'aside') : null),
               } : null)}
@@ -462,7 +578,7 @@ export default function PlacesScreen() {
                   />
                 </View>
                 <TextInput
-            {...searchInputAccessibilityProps()}
+                  {...searchInputAccessibilityProps()}
                   value={categoryQuery}
                   onChangeText={(next) => { requestCatalogScope(); setCategoryQuery(next) }}
                   onFocus={requestCatalogScope}
@@ -475,7 +591,12 @@ export default function PlacesScreen() {
                 />
                 {categoryQuery ? (
                   <Pressable
-                    onPress={() => setCategoryQuery('')}
+                    onPress={(event) => {
+                      const trigger = takeCategoryKeyboardAction(clearCategoryQueryId, event)
+                      if (trigger) categoryInputOf(categoryPanelOf(trigger))?.focus()
+                      setCategoryQuery('')
+                    }}
+                    nativeID={isWeb ? clearCategoryQueryId : undefined}
                     accessibilityRole="button"
                     accessibilityLabel={i18nT('map:screens.tabs.PlacesScreen.ochistit_poisk_kategorii_31f7af51')}
                     style={({ pressed }) => [styles.categorySearchClear, pressed && PRESSED_OPACITY]}
@@ -551,41 +672,38 @@ export default function PlacesScreen() {
                 </View>
               ) : null}
 
-              <Text style={styles.hintText}>
-                {hasCategorySearch
-                  ? i18nT('map:screens.tabs.PlacesScreen.naydennye_kategorii_75a4bdc5')
-                  : showCollections
-                    ? i18nT('map:screens.tabs.PlacesScreen.ili_vyberite_kategorii_vruchnuyu_11fb6a00')
-                    : i18nT('map:screens.tabs.PlacesScreen.vyberite_kategorii_8717e26b')}
-              </Text>
+              {isWeb && hasCategorySearch ? <View style={styles.chipRow}>{renderAllCategoryChip()}</View> : null}
+              {isWeb && hasCategorySearch && categorySections.pinned.length > 0 ? (
+                <View {...webAccessibilityProps({ role: 'group', 'aria-label': t('map:screens.tabs.PlacesScreen.selectedCategoryFilters') })}>
+                  <Text style={styles.hintText}>{t('map:screens.tabs.PlacesScreen.selectedCategoryFilters')}</Text>
+                  <View style={styles.chipRow}>{categorySections.pinned.map(renderCategoryChip)}</View>
+                </View>
+              ) : null}
+              {!(isWeb && hasCategorySearch && categorySections.matches.length === 0) ? (
+                <Text style={styles.hintText}>
+                  {hasCategorySearch
+                    ? i18nT('map:screens.tabs.PlacesScreen.naydennye_kategorii_75a4bdc5')
+                    : showCollections
+                      ? i18nT('map:screens.tabs.PlacesScreen.ili_vyberite_kategorii_vruchnuyu_11fb6a00')
+                      : i18nT('map:screens.tabs.PlacesScreen.vyberite_kategorii_8717e26b')}
+                </Text>
+              ) : null}
               <PlacesScopeStatus status={categoryScopeStatus} onRetry={retryCategoryScope} styles={styles} colors={colors} />
               <View style={styles.chipRow}>
-                <Chip
-                  label={i18nT('map:screens.tabs.PlacesScreen.vse_kategorii_f1b4a07f')}
-                  count={showLoadedCounts ? catalogTotal : undefined}
-                  selected={selectedCategories.length === 0}
-                  onPress={handleClearCategories}
-                  style={styles.filterChipCompact}
-                  testID="places-category-chip-all"
-                />
-                {filteredCategoryFacets.map((group) => {
-                  const value = placesCategoryValue(group)
-                  return (
-                    <Chip
-                      key={value}
-                      label={group.name}
-                      count={showLoadedCounts ? group.count : undefined}
-                      selected={selectedCategoryValues.includes(value)}
-                      onPress={() => handleToggleCategory(value)}
-                      style={styles.filterChipCompact}
-                      testID={`places-category-chip-${group.name}`}
-                    />
-                  )
-                })}
-                {categoryScopeStatus === 'ready' && filteredCategoryFacets.length === 0 && deferredCategoryQuery.trim() ? (
-                  <View style={styles.categorySearchEmpty} testID="places-category-search-empty">
+                {!(isWeb && hasCategorySearch) ? renderAllCategoryChip() : null}
+                {(isWeb && hasCategorySearch ? categorySections.matches : filteredCategoryFacets).map(renderCategoryChip)}
+                {categoryScopeStatus === 'ready' && hasCategorySearch &&
+                  (isWeb ? categorySections.matches.length === 0 : filteredCategoryFacets.length === 0) ? (
+                  <View
+                    style={styles.categorySearchEmpty}
+                    {...(isWeb ? webAccessibilityProps({ 'aria-live': 'polite' }) : null)}
+                    testID={categorySections.matchCount > 0 && isWeb ? 'places-category-search-matches-selected' : 'places-category-search-empty'}
+                  >
                     <Text style={styles.categorySearchEmptyText}>
-                      {i18nT('map:screens.tabs.PlacesScreen.kategorii_ne_naydeny_0e4e6021')}</Text>
+                      {isWeb && categorySections.matchCount > 0
+                        ? t('map:screens.tabs.PlacesScreen.matchingCategoryFiltersAlreadySelected')
+                        : i18nT('map:screens.tabs.PlacesScreen.kategorii_ne_naydeny_0e4e6021')}
+                    </Text>
                   </View>
                 ) : null}
               </View>
@@ -614,7 +732,7 @@ export default function PlacesScreen() {
             <View style={styles.resultsHeader}>
               <View style={styles.resultsTitleBlock}>
                 <Text style={styles.resultsTitle} numberOfLines={showCategoryScope ? undefined : 2} testID="places-results-title">
-                  {resultsTitle}
+                  {tagCategoryTitle(resultsTitle)}
                 </Text>
                 <Text style={styles.resultsMeta} numberOfLines={1} testID="places-results-meta">
                   {isInitialLoading || isResultsRefreshing
