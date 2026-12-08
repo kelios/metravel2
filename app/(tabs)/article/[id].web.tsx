@@ -131,7 +131,7 @@ export default function ArticleDetails() {
     return (
       <>
         {seoBlock}
-        <SafeAreaView style={{ flex: 1 }}>
+        <SafeAreaView style={{ flex: 1 }} testID="article-detail-screen">
           <ScrollView style={[styles.container, webTouchScrollStyle]} contentContainerStyle={styles.centerContent}>
             <Title style={styles.errorTitle}>{i18nT('shared:app.tabs.article.id.statya_ne_naydena_697a610d')}</Title>
             <SafeHtml html={errorMessage || i18nT('sharedStatic:article.checkLink')} />
@@ -148,7 +148,7 @@ export default function ArticleDetails() {
   return (
     <>
       {seoBlock}
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1 }} testID="article-detail-screen">
         <ScrollView
           style={[styles.container, webTouchScrollStyle]}
           contentContainerStyle={styles.contentContainer}

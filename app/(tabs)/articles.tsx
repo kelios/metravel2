@@ -11,6 +11,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import ContributionBanner from '@/components/common/ContributionBanner'
 import EmailSubscriptionForm from '@/components/common/EmailSubscriptionForm'
 import { useThemedColors } from '@/hooks/useTheme'
+import { asBottomDimension, WEB_BOTTOM_CHROME_INSET } from '@/components/layout/bottomChromeInset'
 import { FlashList } from '@shopify/flash-list'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { queryConfigs } from '@/utils/reactQueryConfig'
@@ -164,7 +165,13 @@ export default function TabOneScreen() {
   }
 
   return (
-      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      <SafeAreaView
+      style={[
+        styles.safeArea,
+        Platform.OS === 'web' && { paddingBottom: asBottomDimension(WEB_BOTTOM_CHROME_INSET) },
+      ]}
+      edges={['left', 'right', 'bottom']}
+    >
         {isFocused && (
           <InstantSEO
             headKey="articles"
