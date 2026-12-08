@@ -116,6 +116,34 @@ describe('TravelRouteActions (#2902)', () => {
     expect(new URL(mockOpenExternalUrlInNewTab.mock.calls[0][0]).searchParams.get('travelmode')).toBe('walking')
   })
 
+  it('cancels the lookup on leaving a route and can reopen after returning to it', async () => {
+    Platform.OS = 'web' as any
+    const walking = { ...travel, id: 761, categories: [2, 22] }
+    let finish!: (result: unknown) => void
+    mockFetchFiltersOptimized.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const view = await render(<TravelRouteActions travel={walking} isMobile={false} />)
+    const trigger = () => screen.getByTestId('travel-navigator-trigger')
+    fireEvent.press(trigger(), { timeStamp: 1 })
+    await waitFor(() => expect(mockFetchFiltersOptimized).toHaveBeenCalledTimes(1))
+    expect(trigger().props.accessibilityState.busy).toBe(true)
+    const signal = mockFetchFiltersOptimized.mock.calls[0][0].signal
+
+    await view.rerender(<TravelRouteActions travel={travel} isMobile={false} />)
+    expect(signal?.aborted).toBe(true)
+    await view.rerender(<TravelRouteActions travel={walking} isMobile={false} />)
+    expect(trigger().props.accessibilityState.busy).toBe(false)
+    expect(screen.queryByTestId('travel-navigator-google')).toBeNull()
+
+    await act(async () => finish({
+      categories: [{ id: 2, name: 'Поход' }, { id: 22, name: 'Треккинг' }],
+      quick_filters: [{ id: 'walking', where: { categories: [2, 21, 22] } }],
+    }))
+    expect(screen.queryByTestId('travel-navigator-google')).toBeNull()
+    fireEvent.press(trigger(), { timeStamp: 2 })
+    await waitFor(() => expect(mockFetchFiltersOptimized).toHaveBeenCalledTimes(2))
+    await screen.findByTestId('travel-navigator-google')
+  })
+
   it('keeps the existing driving link when the route dictionary is unavailable', async () => {
     Platform.OS = 'web' as any
     mockFetchFiltersOptimized.mockRejectedValueOnce(new Error('offline'))

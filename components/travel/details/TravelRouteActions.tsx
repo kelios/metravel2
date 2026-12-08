@@ -77,12 +77,13 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors])
   const waypoints = useMemo(() => getTravelRouteWaypoints(travel.travelAddress), [travel.travelAddress])
   const [menuMounted, setMenuMounted] = useState(false)
-  const [pendingTravelId, setPendingTravelId] = useState<number | null>(null)
-  const modePending = pendingTravelId === travel.id
+  const modeRequestRef = useRef<AbortController | null>(null)
+  const [pendingModeRequest, setPendingModeRequest] = useState<{ travelId: number; request: AbortController } | null>(null)
+  const modePending = pendingModeRequest != null && pendingModeRequest.travelId === travel.id &&
+    pendingModeRequest.request === modeRequestRef.current
   const [googleRouteMode, setGoogleRouteMode] = useState<GoogleTravelRouteMode>('driving')
   const currentTravel = useRef(travel)
   currentTravel.current = travel
-  const modeRequestRef = useRef<AbortController | null>(null)
   useEffect(() => () => {
     modeRequestRef.current?.abort()
     modeRequestRef.current = null
@@ -145,7 +146,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
     }
     const controller = new AbortController()
     modeRequestRef.current = controller
-    setPendingTravelId(travel.id)
+    setPendingModeRequest({ travelId: travel.id, request: controller })
     // The existing dictionary layer deduplicates with the article's other consumers.
     // Request only on intent; the canonical language is needed for cycling exclusions.
     void import('@/api/miscOptimized')
@@ -160,7 +161,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
       .finally(() => {
         if (modeRequestRef.current !== controller) return
         modeRequestRef.current = null
-        setPendingTravelId(null)
+        setPendingModeRequest(null)
       })
   }, [showMenu, travel.categories, travel.id])
 
