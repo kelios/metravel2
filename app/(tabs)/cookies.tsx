@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Platform, Pressable } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router';
@@ -6,6 +6,8 @@ import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { useThemedColors } from '@/hooks/useTheme';
 import { webTouchScrollStyle } from '@/utils';
 import { translate as i18nT } from '@/i18n'
+import { handleWebViewRadioGroupKeyDown } from '@/components/ui/SelectionGroup';
+import { globalFocusStyles } from '@/styles/globalFocus';
 import { clearAnalyticsIdentity } from '@/utils/analyticsContext';
 import { clearQuestFunnelRuns } from '@/utils/questFunnelAnalytics';
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata';
@@ -57,6 +59,7 @@ export default function CookieSettingsScreen() {
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
+  const optionGroupId = useId();
   const [analyticsAllowed, setAnalyticsAllowed] = useState<boolean | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -109,6 +112,18 @@ export default function CookieSettingsScreen() {
   };
 
   const title = i18nT('legal:app.tabs.cookies.nastroyki_cookies_i_analitiki_metravel_7ef0a94f');
+  const optionChoices = [
+    {
+      analytics: false,
+      label: i18nT('legal:app.tabs.cookies.tolko_neobhodimye_99bdc974'),
+      description: i18nT('legal:app.tabs.cookies.analiticheskie_instrumenty_otklyucheny_ispol_528afb5f'),
+    },
+    {
+      analytics: true,
+      label: i18nT('legal:app.tabs.cookies.neobhodimye_i_analiticheskie_c527c7ea'),
+      description: i18nT('legal:app.tabs.cookies.razreshit_ispolzovanie_yandeks_metriki_i_goo_80c2b3fe'),
+    },
+  ];
   const description = i18nT('legal:app.tabs.cookies.stranitsa_upravleniya_nastroykami_cookies_i__b15f3958');
 
   return (
@@ -149,42 +164,45 @@ export default function CookieSettingsScreen() {
             </View>
 
             <View style={styles.block}>
-              <Text style={styles.subheading}>{i18nT('legal:app.tabs.cookies.analiticheskie_instrumenty_58a1013f')}</Text>
+              <Text nativeID={optionGroupId} style={styles.subheading}>{i18nT('legal:app.tabs.cookies.analiticheskie_instrumenty_58a1013f')}</Text>
               <Text style={styles.paragraph}>
                 {i18nT('legal:app.tabs.cookies.analitika_pomogaet_luchshe_ponimat_kakie_mat_21a560d1')}</Text>
 
-              <View style={styles.optionGroup}>
-                <Pressable
-                  style={[styles.option, analyticsAllowed === false && styles.optionSelected]}
-                  onPress={() => setAnalyticsAllowed(false)}
-                >
-                  <View style={styles.radioOuter}>
-                    {analyticsAllowed === false && <View style={styles.radioInner} />}
-                  </View>
-                  <View style={styles.optionTextWrap}>
-                    <Text style={styles.optionTitle}>{i18nT('legal:app.tabs.cookies.tolko_neobhodimye_99bdc974')}</Text>
-                    <Text style={styles.optionDescription}>
-                      {i18nT('legal:app.tabs.cookies.analiticheskie_instrumenty_otklyucheny_ispol_528afb5f')}</Text>
-                  </View>
-                </Pressable>
-
-                <Pressable
-                  style={[styles.option, analyticsAllowed === true && styles.optionSelected]}
-                  onPress={() => setAnalyticsAllowed(true)}
-                >
-                  <View style={styles.radioOuter}>
-                    {analyticsAllowed === true && <View style={styles.radioInner} />}
-                  </View>
-                  <View style={styles.optionTextWrap}>
-                    <Text style={styles.optionTitle}>{i18nT('legal:app.tabs.cookies.neobhodimye_i_analiticheskie_c527c7ea')}</Text>
-                    <Text style={styles.optionDescription}>
-                      {i18nT('legal:app.tabs.cookies.razreshit_ispolzovanie_yandeks_metriki_i_goo_80c2b3fe')}</Text>
-                  </View>
-                </Pressable>
+              <View
+                style={styles.optionGroup}
+                role="radiogroup"
+                aria-labelledby={optionGroupId}
+                onKeyDown={handleWebViewRadioGroupKeyDown}
+              >
+                {optionChoices.map(({analytics,label,description: optionDescription}) => {
+                  const checked = analyticsAllowed === analytics;
+                  const descriptionId = `${optionGroupId}-${analytics}`;
+                  return (
+                    <Pressable
+                      key={descriptionId}
+                      style={[styles.option, globalFocusStyles.focusable, checked && styles.optionSelected]}
+                      accessible
+                      role="radio"
+                      aria-checked={checked}
+                      aria-label={label}
+                      aria-describedby={descriptionId}
+                      tabIndex={(analyticsAllowed ?? false) === analytics ? 0 : -1}
+                      onPress={() => setAnalyticsAllowed(analytics)}
+                    >
+                      <View aria-hidden style={styles.radioOuter}>
+                        {checked && <View style={styles.radioInner} />}
+                      </View>
+                      <View style={styles.optionTextWrap}>
+                        <Text style={styles.optionTitle}>{label}</Text>
+                        <Text nativeID={descriptionId} style={styles.optionDescription}>{optionDescription}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
 
-            <Pressable style={styles.saveButton} onPress={handleSave} disabled={analyticsAllowed === null}>
+            <Pressable accessible role="button" style={[styles.saveButton, globalFocusStyles.focusable]} onPress={handleSave} disabled={analyticsAllowed === null}>
               <Text style={styles.saveButtonText}>{i18nT('legal:app.tabs.cookies.sohranit_nastroyki_94370de3')}</Text>
             </Pressable>
 
