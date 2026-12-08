@@ -441,8 +441,19 @@ for (const width of [1440, 390]) {
         await expect(sheet).toBeHidden()
         await expect(inlineExport).toBeFocused()
 
-        await inlineToolbar.getByRole('button', { name: 'Открыть карту квеста на весь экран', exact: true }).click()
+        const fullscreenTrigger = inlineToolbar.getByRole('button', { name: 'Открыть карту квеста на весь экран', exact: true })
+        await fullscreenTrigger.press('Enter')
         const fullscreen = introPage.getByTestId('quest-fullscreen-toolbar')
+        const fullscreenDialog = introPage.getByRole('dialog', { name: 'Карта квеста', exact: true })
+        const expectMapFocus = () => expect.poll(() =>
+          fullscreenDialog.evaluate((el) => el.contains(document.activeElement))
+        ).toBe(true)
+        await expect(fullscreenDialog).toHaveAttribute('aria-modal', 'true')
+        await expectMapFocus()
+        await introPage.keyboard.press('Tab')
+        await expectMapFocus()
+        await introPage.keyboard.press('Shift+Tab')
+        await expectMapFocus()
         const fullscreenExport = fullscreen.getByRole('button', { name: exportButtonName, exact: true })
         await openWithKeyboard(fullscreenExport)
         await gpx.focus()
@@ -455,6 +466,7 @@ for (const width of [1440, 390]) {
 
         await introPage.keyboard.press('Escape')
         await expect(fullscreen).toBeHidden()
+        await expect(fullscreenTrigger).toBeFocused()
       },
     })
     await quest.open(page)

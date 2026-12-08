@@ -1,5 +1,5 @@
 // components/quests/QuestFullMap.tsx
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
     View,
@@ -8,11 +8,16 @@ import {
     TouchableOpacity,
     Modal,
     useWindowDimensions,
+    type StyleProp,
+    type ViewInstance,
+    type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { useProgressiveLoad } from '@/hooks/useProgressiveLoading';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { webAccessibilityProps } from '@/utils/webProps';
 import {
     isShareAvailable,
     resolveCacheDirectory,
@@ -170,6 +175,21 @@ export function QuestMapVisibilityGate({ containerRef, enabled, onActivate }: {
     return null;
 }
 
+type MapFocusHost = ViewInstance & HTMLElement;
+
+function QuestMapExportFocusBoundary({ children, enabled, returnFocus, style }: {
+    children: React.ReactNode;
+    enabled: boolean;
+    returnFocus: React.RefObject<MapFocusHost | null>;
+    style: StyleProp<ViewStyle>;
+}) {
+    const panelRef = useRef<MapFocusHost | null>(null);
+    // The export sheet is a separate RN Web portal. Register it above the
+    // fullscreen map so the map cannot intercept Tab from the nested sheet.
+    useFocusTrap(panelRef, { enabled: Platform.OS === 'web' && enabled, returnFocus });
+    return <View ref={panelRef} style={style}>{children}</View>;
+}
+
 function QuestFullMap({
                                          steps,
                                          height = 520,
@@ -198,6 +218,15 @@ function QuestFullMap({
     const [engine, setEngine] = useState<MapCanvasEngine | null>(null);
     const [exportMenuVisible, setExportMenuVisible] = useState(false);
     const [fullscreenVisible, setFullscreenVisible] = useState(false);
+    const fullscreenDialogRef = useRef<MapFocusHost | null>(null);
+    const fullscreenTriggerRef = useRef<MapFocusHost | null>(null);
+    const exportTriggerRef = useRef<MapFocusHost | null>(null);
+    const closeFullscreen = useCallback(() => setFullscreenVisible(false), []);
+    useFocusTrap(fullscreenDialogRef, {
+        enabled: Platform.OS === 'web' && fullscreenVisible,
+        returnFocus: fullscreenTriggerRef,
+        onEscape: closeFullscreen,
+    });
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const insets = useSafeAreaInsets();
     const { height: viewportHeight } = useWindowDimensions();
@@ -221,21 +250,12 @@ function QuestFullMap({
     }, []);
 
     useEffect(() => {
-        if (Platform.OS !== 'web' || !fullscreenVisible) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setFullscreenVisible(false);
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [fullscreenVisible]);
-
-    useEffect(() => {
         if (Platform.OS !== 'web' || !exportMenuVisible) return;
         const onKey = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
             event.preventDefault();
             // The export sheet may be inside the fullscreen map, whose
-            // window Escape handler must not also close it on this keypress.
+            // focus trap must not also close it on this keypress.
             event.stopPropagation();
             setExportMenuVisible(false);
         };
@@ -540,6 +560,7 @@ function QuestFullMap({
                     {allowFullscreen && (
                         <TouchableOpacity
                             style={styles.mobileMenuButton}
+                            ref={fullscreenTriggerRef}
                             onPress={() => setFullscreenVisible(true)}
                             accessibilityRole="button"
                             accessibilityLabel={i18nT('quests:components.quests.QuestFullMap.otkryt_kartu_kvesta_na_ves_ekran_50d6d221')}
@@ -549,6 +570,7 @@ function QuestFullMap({
                     )}
                     <TouchableOpacity
                         style={styles.mobileMenuButton}
+                        ref={exportTriggerRef}
                         onPress={() => setExportMenuVisible(true)}
                         accessibilityRole="button"
                         accessibilityLabel={i18nT('quests:components.quests.QuestFullMap.skachat_marshrut_png_gpx_geojson_79e8c69f')}
@@ -585,7 +607,12 @@ function QuestFullMap({
 
             {fullscreenVisible
                 ? renderFullscreenOverlay(
-                      <View style={styles.fullscreenOverlay} pointerEvents="auto">
+                      <View
+                          ref={fullscreenDialogRef}
+                          style={styles.fullscreenOverlay}
+                          pointerEvents="auto"
+                          {...webAccessibilityProps({ role: 'dialog', 'aria-modal': true, 'aria-label': title })}
+                      >
                           <QuestFullMap
                               steps={steps}
                               closeLoop={closeLoop}
@@ -595,7 +622,7 @@ function QuestFullMap({
                               title={title}
                               activeStepIndex={activeStepIndex}
                               allowFullscreen={false}
-                              onClose={() => setFullscreenVisible(false)}
+                              onClose={closeFullscreen}
                           />
                       </View>
                   )
@@ -614,7 +641,11 @@ function QuestFullMap({
                     onPress={() => setExportMenuVisible(false)}
                     accessible={false}
                 >
-                    <View style={[styles.modalContent, { bottom: insets.bottom }]}>
+                    <QuestMapExportFocusBoundary
+                        style={[styles.modalContent, { bottom: insets.bottom }]}
+                        enabled={exportMenuVisible && Boolean(onClose)}
+                        returnFocus={exportTriggerRef}
+                    >
                         <Text style={styles.modalTitle}>{i18nT('quests:components.quests.QuestFullMap.eksport_marshruta_365e5842')}</Text>
 
                         <TouchableOpacity
@@ -657,7 +688,7 @@ function QuestFullMap({
                         >
                             <Text style={styles.cancelOptionText}>{i18nT('common:action.cancel')}</Text>
                         </TouchableOpacity>
-                    </View>
+                    </QuestMapExportFocusBoundary>
                 </TouchableOpacity>
             </Modal>
 
