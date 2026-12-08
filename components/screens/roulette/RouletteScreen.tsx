@@ -107,6 +107,8 @@ type FiltersPanelProps = Pick<
   | 'resultsError'
 > & {
   resultsCount?: number;
+  allCountries?: boolean;
+  onAllCountries?: () => void;
   onYearChange: (value: unknown) => void;
   onClose?: () => void;
   onApply?: () => void;
@@ -124,28 +126,44 @@ const FiltersPanel = memo(function FiltersPanel({
   resultsLoading,
   resultsError,
   onYearChange,
+  allCountries,
+  onAllCountries,
   onClose,
   onApply,
 }: FiltersPanelProps) {
   return (
-    <ModernFilters
-      filterGroups={filterGroups}
-      selectedFilters={filter as never}
-      defaultSelectedFilters={defaultFilter as never}
-      onFilterChange={handleFilterChange}
-      onResetGroup={handleResetGroup}
-      onClearAll={handleClearAll}
-      resultsCount={resultsCount}
-      resultsLoading={resultsLoading}
-      resultsError={resultsError}
-      isLoading={filtersLoading}
-      year={filter.year}
-      onYearChange={onYearChange}
-      onClose={onClose}
-      onApply={onApply}
-      optionalHint
-      embeddedSidebar={!onClose}
-    />
+    <>
+      {Platform.OS === 'web' && (
+        <View style={{ paddingHorizontal: 12 }}>
+          <UIButton
+            testID="roulette-all-countries"
+            label={i18nT('shared:app.tabs.roulette.pool_all_countries')}
+            onPress={onAllCountries}
+            variant="ghost"
+            disabled={allCountries || filtersLoading}
+          />
+        </View>
+      )}
+      <ModernFilters
+        filterGroups={filterGroups}
+        selectedFilters={filter as never}
+        defaultSelectedFilters={defaultFilter as never}
+        onFilterChange={handleFilterChange}
+        onResetGroup={handleResetGroup}
+        onClearAll={handleClearAll}
+        clearAllLabel={Platform.OS === 'web' ? i18nT('shared:app.tabs.roulette.pool_reset_defaults') : undefined}
+        resultsCount={resultsCount}
+        resultsLoading={resultsLoading}
+        resultsError={resultsError}
+        isLoading={filtersLoading}
+        year={filter.year}
+        onYearChange={onYearChange}
+        onClose={onClose}
+        onApply={onApply}
+        optionalHint
+        embeddedSidebar={!onClose}
+      />
+    </>
   );
 });
 
@@ -181,6 +199,12 @@ export default function RouletteScreen() {
     filterGroups,
     filtersSummary,
     poolCountriesLabel,
+    allCountries,
+    handleAllCountries,
+    poolEmpty,
+    noRollResult,
+    resultLimit,
+    confirmedCount,
     activeFiltersCount,
     totalCount,
     resultsLoading,
@@ -249,6 +273,22 @@ export default function RouletteScreen() {
 
   const compassSubtitle = result.length > 0 ? i18nT('shared:app.tabs.roulette.esche_raz_c110bab5') : i18nT('shared:app.tabs.roulette.nazhmi_25dc94f5');
 
+  const visiblePoolCount = Platform.OS === 'web' ? confirmedCount : totalCount;
+  const heroCount = result.length || resultLimit;
+  const heroSubtitle = Platform.OS !== 'web'
+    ? isMobile
+      ? i18nT('shared:app.tabs.roulette.nazhmi_kompas_pokazhem_3_marshruta_f763a524')
+      : i18nT('shared:app.tabs.roulette.nazhmi_kompas_pokazhem_3_sluchaynyh_marshrut_51d75c58')
+    : poolEmpty
+      ? i18nT('shared:app.tabs.roulette.pool_change_filters')
+      : confirmedCount === undefined && !result.length
+        ? i18nT('shared:app.tabs.roulette.pool_up_to_three')
+        : heroCount === 1
+          ? i18nT('shared:app.tabs.roulette.pool_one')
+          : heroCount === 2
+            ? i18nT('shared:app.tabs.roulette.pool_two')
+            : i18nT('shared:app.tabs.roulette.pool_three');
+
   return (
     <View style={styles.root}>
       {Platform.OS === 'web' && !isMobile && (
@@ -269,6 +309,8 @@ export default function RouletteScreen() {
         {!isMobile && (
           <View style={styles.sidebar}>
             <FiltersPanel
+              allCountries={allCountries}
+              onAllCountries={handleAllCountries}
               filter={filter}
               defaultFilter={defaultFilter}
               filterGroups={filterGroups}
@@ -289,9 +331,7 @@ export default function RouletteScreen() {
             <View style={[styles.heroTextBlock, isMobile && styles.heroTextBlockMobile]}>
               <Text style={styles.heroTitle}>{i18nT('shared:app.tabs.roulette.ne_znaesh_kuda_poehat_aa17da72')}</Text>
               <Text style={styles.heroSubtitle}>
-                {isMobile
-                  ? i18nT('shared:app.tabs.roulette.nazhmi_kompas_pokazhem_3_marshruta_f763a524')
-                  : i18nT('shared:app.tabs.roulette.nazhmi_kompas_pokazhem_3_sluchaynyh_marshrut_51d75c58')}
+                {heroSubtitle}
               </Text>
             </View>
           </View>
@@ -317,6 +357,8 @@ export default function RouletteScreen() {
                       testID="mobile-reset-filters"
                       style={styles.mobileFiltersResetButton}
                       onPress={handleClearAll}
+                      accessibilityRole={Platform.OS === 'web' ? 'button' : undefined}
+                      accessibilityLabel={Platform.OS === 'web' ? i18nT('shared:app.tabs.roulette.pool_reset_defaults') : undefined}
                     >
                       <Feather name="x-circle" size={16} color={colors.primaryDark} />
                     </Pressable>
@@ -346,7 +388,25 @@ export default function RouletteScreen() {
               </View>
             )}
 
-            {!showLoading && isEmpty && (
+            {poolEmpty && (
+              <View style={styles.loaderBox} testID="roulette-confirmed-zero" accessibilityLiveRegion="polite">
+                <Text style={styles.loaderText}>{i18nT('shared:app.tabs.roulette.pool_no_routes')}</Text>
+                <UIButton
+                  label={activeFiltersCount > 0
+                    ? i18nT('shared:app.tabs.roulette.pool_reset_defaults')
+                    : i18nT('shared:app.tabs.roulette.pool_all_countries')}
+                  onPress={activeFiltersCount > 0 ? handleClearAll : handleAllCountries}
+                />
+              </View>
+            )}
+
+            {Platform.OS === 'web' && !poolEmpty && noRollResult && (
+              <View style={styles.loaderBox} accessibilityLiveRegion="polite">
+                <Text style={styles.loaderText}>{i18nT('shared:app.tabs.roulette.pool_retry')}</Text>
+              </View>
+            )}
+
+            {!showLoading && isEmpty && Platform.OS !== 'web' && (
               <EmptyState
                 density="compact"
                 variant="search"
@@ -357,7 +417,7 @@ export default function RouletteScreen() {
               />
             )}
 
-            {!showLoading && !isEmpty && (
+            {!showLoading && !poolEmpty && (!isEmpty || Platform.OS === 'web') && (
               <View style={styles.cardsContainer}>
                 {spinning && (
                   <View style={styles.overlaySpinner}>
@@ -381,10 +441,10 @@ export default function RouletteScreen() {
                       iconSize={22}
                     />
 
-                    {result.length === 0 && typeof totalCount === 'number' && totalCount > 0 && (
+                    {result.length === 0 && !noRollResult && typeof visiblePoolCount === 'number' && visiblePoolCount > 0 && (
                       <>
                         <Text style={styles.poolHint}>
-                          {i18nT('shared:app.tabs.roulette.sluchaynyy_vybor_iz_value1_value2_02b741a7', { value1: totalCount, value2: getRouteLabelGenitive(totalCount) })}
+                          {i18nT('shared:app.tabs.roulette.sluchaynyy_vybor_iz_value1_value2_02b741a7', { value1: visiblePoolCount, value2: getRouteLabelGenitive(visiblePoolCount) })}
                         </Text>
                         {poolCountriesLabel ? (
                           <Text style={styles.poolCountries} testID="roulette-pool-countries">
@@ -392,7 +452,7 @@ export default function RouletteScreen() {
                           </Text>
                         ) : null}
                         <View style={styles.slotsRow}>
-                          {PLACEHOLDER_SLOTS.map((slotIndex) => (
+                          {PLACEHOLDER_SLOTS.slice(0, resultLimit).map((slotIndex) => (
                             <View key={slotIndex} style={styles.slotCard}>
                               <Feather name="map-pin" size={24} color={colors.borderStrong} />
                               <Text style={styles.slotLabel}>{i18nT('shared:app.tabs.roulette.ideya_value1_68bcd3d7', { value1: slotIndex })}</Text>
@@ -465,12 +525,12 @@ export default function RouletteScreen() {
                           buttonStyle={styles.mobileRouletteCompassButton}
                           iconSize={20}
                         />
-                        {typeof totalCount === 'number' && totalCount > 0 && (
+                        {typeof visiblePoolCount === 'number' && visiblePoolCount > 0 && (
                           <Text style={styles.poolHint}>
-                            {i18nT('shared:app.tabs.roulette.sluchaynyy_vybor_iz_value1_value2_02b741a7', { value1: totalCount, value2: getRouteLabelGenitive(totalCount) })}
+                            {i18nT('shared:app.tabs.roulette.sluchaynyy_vybor_iz_value1_value2_02b741a7', { value1: visiblePoolCount, value2: getRouteLabelGenitive(visiblePoolCount) })}
                           </Text>
                         )}
-                        {typeof totalCount === 'number' && totalCount > 0 && poolCountriesLabel ? (
+                        {typeof visiblePoolCount === 'number' && visiblePoolCount > 0 && poolCountriesLabel ? (
                           <Text style={styles.poolCountries} testID="roulette-pool-countries">
                             {i18nT('shared:app.tabs.roulette.strany_value1_4e1d7b92', { value1: poolCountriesLabel })}
                           </Text>
@@ -545,6 +605,8 @@ export default function RouletteScreen() {
         <Modal visible={showFilters} animationType="slide" onRequestClose={closeFilters}>
           <View style={[styles.filtersModalShell, { paddingTop: insets.top }]}>
             <FiltersPanel
+              allCountries={allCountries}
+              onAllCountries={handleAllCountries}
               filter={filter}
               defaultFilter={defaultFilter}
               filterGroups={filterGroups}
