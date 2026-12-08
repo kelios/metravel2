@@ -4,6 +4,7 @@ import type { RefObject, TransitionStartFunction } from 'react'
 
 import { useActiveSection } from '@/hooks/useActiveSection'
 import { useScrollNavigation } from '@/hooks/useScrollNavigation'
+import { hasRelatedTravelReturn } from '@/components/travel/details/relatedTravelReturn'
 import type { AnchorsMap } from '@/components/travel/details/TravelDetailsTypes'
 
 export interface UseTravelDetailsNavigationArgs {
@@ -404,7 +405,7 @@ export function useTravelDetailsNavigation({
     }
     const attempt = () => {
       if (cancelled) return
-      if (window.location.hash) {
+      if (window.location.hash || hasRelatedTravelReturn()) {
         cancel()
         return
       }
