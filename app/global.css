@@ -7,8 +7,8 @@
   overflow: hidden;
 }
 
-/* The static Home link is the first content action until the real hero exists.
-   It must already be in the browser's tab order when fragment focus arrives. */
+/* The static Home link works before hydration, even when SSR drew the hero.
+   Keep it in the tab order until the real controls can handle activation. */
 #home-skip-cta {
   position: absolute;
   width: 1px;
@@ -16,7 +16,7 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-[data-screen-boundary]:has([data-testid="home-hero-cta-row"]) > #home-skip-cta:not(:focus) {
+html.app-hydrated [data-screen-boundary]:has([data-testid="home-hero-cta-row"]) > #home-skip-cta:not(:focus) {
   display: none;
 }
 #home-skip-cta:focus {
