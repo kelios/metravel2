@@ -198,6 +198,8 @@ export type Travel = TravelModerationMetadata & {
     /** true — `published_at` оценочная, в JSON-LD её не класть. #3365 */
     published_at_estimated?: boolean | null
     content_updated_at?: string | null
+    /** Optional authoritative language of the returned authored title/body, not the app locale. */
+    content_locale?: string | null
     publish?: boolean | number | null
     moderation?: boolean | number | null
     publication_status?: TravelPublicationStatus | (string & {}) | null

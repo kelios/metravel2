@@ -1,4 +1,5 @@
 export const travelGenerated1 = {
+  "components.travel.details.contentLocaleNotice": "Язык статьи: {{language}}.",
   "components.listTravel.DepartureOriginPicker.label": "Откуда едем:",
   "components.listTravel.DepartureOriginPicker.choose": "Выбрать город",
   "components.listTravel.DepartureOriginPicker.change": "Изменить",
