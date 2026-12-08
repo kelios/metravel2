@@ -60,7 +60,7 @@ import AiSearchPanel from '@/components/aiPicks/AiSearchPanel';
 import { isAiPicksEnabled } from '@/utils/aiPicksConfig';
 import { translate as i18nT } from '@/i18n';
 import { useLocaleRevision } from '@/i18n/useLocaleRevision';
-import { useDismissSearchCatalogPage } from './searchCatalogPageContext';
+import { useUntouchedSearchCatalogPage } from './searchCatalogPageContext';
 import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
 import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
 import { readDepartureOriginFromParams } from '@/utils/departureOrigin';
@@ -219,17 +219,20 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         distanceOrigin,
     });
 
+    const numberedCatalogPage = useUntouchedSearchCatalogPage(hasListTravelLeftCleanCatalog(filter, search));
     const resultsReturnPath = useMemo(
       () => buildCatalogResultsReturnPath({
         pathname,
+        numberedCatalogPage,
         state: { filter, search: debSearch },
         origin: hydrationReady ? selectedDeparture : routeOrigin,
       }),
-      [debSearch, filter, hydrationReady, pathname, routeOrigin, selectedDeparture],
+      [debSearch, filter, hydrationReady, numberedCatalogPage, pathname, routeOrigin, selectedDeparture],
     );
 
-    // #3567: город отправления живёт в адресе (`from`, `from_lat`, `from_lng`) рядом с фильтрами.
-    useDepartureOriginUrlSync(enabled && isCatalogUrlSyncPath(pathname));
+    // #3567: город отправления живёт рядом с фильтрами. Сохранённый город не
+    // превращает чистый numbered URL в фильтр; явный выбор сам снимает этот режим.
+    useDepartureOriginUrlSync(enabled && numberedCatalogPage === undefined && isCatalogUrlSyncPath(pathname));
 
     // #3569: адрес — зеркало условий каталога: сброс и смена фильтров стирают
     // и переписывают в query всё, что из него читает `useListTravelInitialFilter`.
@@ -277,6 +280,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         search: debSearch,
         isQueryEnabled,
         relaxCatalog: isPublicCatalog,
+        numberedCatalogPage,
     });
     const isInitialLoading = isCatalogLoading || isWaitingForNamedFilters;
 
@@ -436,8 +440,6 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     });
 
     const activeFiltersCount = useMemo(() => getModernFiltersActiveCount(filter), [filter]);
-    // #3335: указатель /search?page=N и его canonical — только у нетронутого каталога.
-    useDismissSearchCatalogPage(hasListTravelLeftCleanCatalog(filter, search));
 
     const isSiteSearch = !isExport && !isMeTravel && !isTravelBy && !user_id && isSearchPathname(pathname);
 

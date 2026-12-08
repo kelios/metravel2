@@ -1,8 +1,9 @@
+import { buildCatalogResultsReturnPath } from '@/utils/catalogResultsReturn'
 import {
-  buildCatalogResultsReturnPath,
   catalogResultsHrefFromReturnTo,
+  isSearchCatalogDocumentReturn,
   splitInternalReturnTarget,
-} from '@/utils/catalogResultsReturn'
+} from '@/utils/catalogResultsHref'
 
 describe('catalog results return (#3625)', () => {
   it('keeps country, companion, city, text and sort in the article return path', () => {
@@ -29,6 +30,24 @@ describe('catalog results return (#3625)', () => {
     expect(url.searchParams.get('from')).toBe('Kraków')
     expect(url.searchParams.get('from_lat')).toBe('50.06465')
     expect(url.searchParams.get('from_lng')).toBe('19.94498')
+  })
+
+  it('returns to the same validated numbered catalogue window (#3790)', () => {
+    expect(buildCatalogResultsReturnPath({
+      pathname: '/search',
+      state: { filter: {}, search: '' },
+      origin: { name: 'Kraków', lat: 50.06465, lng: 19.94498 },
+      numberedCatalogPage: 2,
+    })).toBe('/search?page=2')
+  })
+
+  it('requires a document return only for clean web catalogue targets (#3790)', () => {
+    expect(isSearchCatalogDocumentReturn('/search')).toBe(true)
+    expect(isSearchCatalogDocumentReturn('/search?page=2')).toBe(true)
+    expect(isSearchCatalogDocumentReturn('/search?pa%67e=%32&&#top')).toBe(true)
+    for (const target of ['/search?page=02', '/search?page=2&page=3', '/search?page=2&countries=3', '/travelsby']) {
+      expect(isSearchCatalogDocumentReturn(target)).toBe(false)
+    }
   })
 
   it('returns the bare catalog when no conditions are selected', () => {

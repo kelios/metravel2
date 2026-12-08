@@ -41,9 +41,7 @@ export const CATALOG_URL_WRITTEN_KEYS: readonly string[] = [
   'without_car',
 ]
 
-/** Публичные каталоги, чьи фильтры живут в адресе (чип категории в статье ведёт на `/travelsby`). */
-export const isCatalogUrlSyncPath = (pathname: string | null | undefined): boolean =>
-  pathname === '/search' || pathname === '/travelsby'
+export { isCatalogUrlSyncPath } from '@/utils/catalogPaths'
 
 export type CatalogUrlState = {
   filter: Partial<Record<CatalogUrlArrayKey | 'sort' | 'year' | 'without_car', unknown>>

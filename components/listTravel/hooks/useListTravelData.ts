@@ -12,6 +12,7 @@ import {
   QUERY_CONFIG,
 } from '../utils/listTravelConstants';
 import { normalizeApiResponse, deduplicateTravels } from '../utils/listTravelHelpers';
+import { SEARCH_CATALOG_PAGE_SIZE } from '../searchCatalogPage';
 import { safeJsonParseString } from '@/utils/safeJsonParse';
 import {
   getPublicStalePayloadMeta,
@@ -23,6 +24,8 @@ export interface UseListTravelDataProps {
   search: string;
   isQueryEnabled: boolean;
   relaxCatalog?: boolean;
+  /** 1-based page from the validated web catalogue document, never a filter. */
+  numberedCatalogPage?: number;
 }
 
 type TravelListPage = Awaited<ReturnType<typeof fetchTravels>>;
@@ -85,12 +88,14 @@ interface BaseTravelDataConfig {
 }
 
 function useBaseTravelData(
-  { queryParams, search, isQueryEnabled, relaxCatalog = false }: UseListTravelDataProps,
+  { queryParams, search, isQueryEnabled, relaxCatalog = false, numberedCatalogPage }: UseListTravelDataProps,
   { queryKeyPrefix, fetchFn }: BaseTravelDataConfig,
 ): UseListTravelDataReturn {
   const queryClient = useQueryClient();
   const owner = useQueryOwner();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const isNumbered = numberedCatalogPage !== undefined;
+  const perPage = isNumbered ? SEARCH_CATALOG_PAGE_SIZE : PER_PAGE;
 
   const queryParamsStringified = useMemo(() => {
     const sorted = Object.keys(queryParams)
@@ -106,14 +111,15 @@ function useBaseTravelData(
     () => [
       queryKeyPrefix,
       {
-        perPage: PER_PAGE,
+        perPage,
+        ...(isNumbered ? { numberedCatalogPage } : {}),
         search: search.trim(),
         params: queryParamsStringified,
         owner,
         ...(relaxCatalog ? { relaxation: 'auto' } : {}),
       },
     ],
-    [queryKeyPrefix, search, queryParamsStringified, owner, relaxCatalog],
+    [queryKeyPrefix, search, queryParamsStringified, owner, relaxCatalog, perPage, isNumbered, numberedCatalogPage],
   );
 
   const queryParamsForFetch = useMemo(
@@ -136,11 +142,11 @@ function useBaseTravelData(
     queryFn: ({ pageParam, signal }) => {
       const page = typeof pageParam === 'number' ? pageParam : pageParam.page;
       const catalogStage = typeof pageParam === 'number' ? undefined : pageParam.catalogStage;
-      return fetchFn(page, PER_PAGE, search.trim(), queryParamsForFetch, { signal, relaxCatalog, catalogStage });
+      return fetchFn(page, perPage, search.trim(), queryParamsForFetch, { signal, relaxCatalog, catalogStage });
     },
     enabled: isQueryEnabled,
-    initialPageParam: 0 as TravelPageParam,
-    getNextPageParam: getNextTravelPage,
+    initialPageParam: ((numberedCatalogPage ?? 1) - 1) as TravelPageParam,
+    getNextPageParam: isNumbered ? () => undefined : getNextTravelPage,
     staleTime: STALE_TIME.TRAVELS,
     gcTime: GC_TIME.TRAVELS,
     refetchOnMount: QUERY_CONFIG.REFETCH_ON_MOUNT,
@@ -166,7 +172,7 @@ function useBaseTravelData(
 
   const hiddenCount = data?.pages.reduce((sum, page) => sum + blockHiddenCount(page), 0) ?? 0;
   const total = hiddenCount > 0
-    ? hasNextPage
+    ? (hasNextPage || isNumbered)
       ? Math.max(combinedTravels.length, resolveStableTotal(data?.pages ?? []) - hiddenCount)
       : combinedTravels.length
     : normalizedPages.length > 0 ? normalizedPages[0].total : 0;
@@ -220,12 +226,12 @@ function useBaseTravelData(
   // как вернуть карточки вызывающему (в том числе при гостевом fallback).
   const refetchVisiblePages = useCallback(async () => {
     let result = await refetch();
-    while (result.isSuccess && isLastPageEmptiedByBlock(result.data) &&
+    while (!isNumbered && result.isSuccess && isLastPageEmptiedByBlock(result.data) &&
       getNextTravelPage(result.data.pages[result.data.pages.length - 1], result.data.pages) !== undefined) {
       result = await fetchNextPage({ cancelRefetch: false });
     }
     return result;
-  }, [refetch, fetchNextPage]);
+  }, [refetch, fetchNextPage, isNumbered]);
 
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
