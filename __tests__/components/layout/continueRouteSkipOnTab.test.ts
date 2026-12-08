@@ -41,13 +41,20 @@ const addSearch = (parent = boundary) => {
   return search
 }
 
-it('moves one explicit forward Tab to the real active search rather than a background screen', () => {
+// Allow Metro/Jest's dynamic import and its continuation to finish without
+// moving user-facing time or weakening the synchronous key capture assertions.
+const flushImport = async () => {
+  for (let turn = 0; turn < 10; turn += 1) await Promise.resolve()
+}
+
+it('moves one explicit forward Tab to the real active search rather than a background screen', async () => {
   const inactive = document.createElement('div')
   inactive.setAttribute('inert', '')
   boundary.append(inactive)
   addSearch(inactive)
   const search = addSearch()
   expect(press()).toBe(true)
+  await flushImport()
   expect(document.activeElement).toBe(search)
   expect(press()).toBe(false)
 })
@@ -58,6 +65,8 @@ it('only hands focus to a late control after an explicit forward Tab', async () 
   expect(document.activeElement).toBe(anchor)
   search.remove()
   expect(press()).toBe(true)
+  await flushImport()
+  expect(document.activeElement).toBe(anchor)
   const laterSearch = addSearch()
   await Promise.resolve()
   expect(document.activeElement).toBe(laterSearch)
@@ -77,7 +86,7 @@ it.each(['next key', 'reverse Tab', 'pointer', 'different focus', 'Back', 'SPA r
     }
     const previous = document.activeElement
     addSearch()
-    await Promise.resolve()
+    await flushImport()
     expect(document.activeElement).toBe(previous)
   },
 )
@@ -88,10 +97,29 @@ it('stops waiting when the route has not loaded within the bounded handoff', asy
     expect(press()).toBe(true)
     jest.advanceTimersByTime(1200)
     addSearch()
-    await Promise.resolve()
+    await flushImport()
     expect(document.activeElement).toBe(anchor)
     expect(press()).toBe(false)
   } finally {
     jest.useRealTimers()
+  }
+})
+
+it('releases the next key immediately if the deferred module fails to load', async () => {
+  cancel?.()
+  jest.doMock('@/components/layout/routeSkipTarget', () => { throw new Error('test chunk blocked') })
+  try {
+    await jest.isolateModulesAsync(async () => {
+      const fixture = await import('@/components/layout/continueRouteSkipOnTab')
+      cancel = fixture.continueRouteSkipOnTab(anchor)
+      expect(press()).toBe(true)
+      await flushImport()
+      expect(document.activeElement).toBe(anchor)
+      const search = addSearch()
+      expect(press()).toBe(false)
+      expect(document.activeElement).not.toBe(search)
+    })
+  } finally {
+    jest.dontMock('@/components/layout/routeSkipTarget')
   }
 })
