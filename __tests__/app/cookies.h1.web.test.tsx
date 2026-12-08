@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react-native'
+import { fireEvent, render } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 
 // #1617: /cookies rendered zero <h1> tags (confirmed via raw prod HTML,
@@ -29,4 +29,29 @@ describe('CookieSettingsScreen H1 (#1617)', () => {
     expect(heading.props.accessibilityRole).toBe('header')
     expect(heading.props['aria-level']).toBe(1)
   })
+
+  it('exposes one checked radio and preserves the explicit save boundary (#3636)', async () => {
+    const key = 'metravel_consent_v1'
+    const stored = JSON.stringify({ necessary: true, analytics: false, date: '2026-01-01T00:00:00.000Z' })
+    localStorage.setItem(key, stored)
+    const CookiesScreen = loadCookiesScreen()
+    const view = await render(<CookiesScreen />)
+    try {
+      const only = view.getByRole('radio', { name: 'Только необходимые' })
+      const analytics = view.getByRole('radio', { name: 'Необходимые и аналитические' })
+      const save = view.getByRole('button', { name: 'Сохранить настройки' })
+      expect(only.props['aria-checked']).toBe(true)
+      expect(analytics.props['aria-checked']).toBe(false)
+      await fireEvent.press(analytics)
+      expect(only.props['aria-checked']).toBe(false)
+      expect(analytics.props['aria-checked']).toBe(true)
+      expect(localStorage.getItem(key)).toBe(stored)
+      await fireEvent.press(save)
+      expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ necessary: true, analytics: true })
+    } finally {
+      localStorage.removeItem(key)
+      await view.unmount()
+    }
+  })
+
 })
