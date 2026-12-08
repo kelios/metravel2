@@ -644,7 +644,7 @@ function QuestFullMap({
                 >
                     <QuestMapExportFocusBoundary
                         style={[styles.modalContent, { bottom: insets.bottom }]}
-                        enabled={exportMenuVisible && Boolean(onClose)}
+                        enabled={exportMenuVisible}
                         returnFocus={exportTriggerRef}
                     >
                         <Text style={styles.modalTitle}>{i18nT('quests:components.quests.QuestFullMap.eksport_marshruta_365e5842')}</Text>
