@@ -171,7 +171,7 @@ export function useRoulette() {
   const confirmedCount = web && !resultsLoading && !resultsError ? totalCount : undefined;
   const resultLimit = Math.min(RESULT_SIZE, confirmedCount ?? RESULT_SIZE);
   const poolEmpty = confirmedCount === 0;
-  const scopeKey = JSON.stringify([owner, rouletteQueryParams]);
+  const scopeKey = JSON.stringify(web ? [owner, rouletteQueryParams] : [owner]);
   const scope = useMemo(() => ({ key: scopeKey }), [scopeKey]);
   const currentScope = useRef(scope);
   currentScope.current = scope;
@@ -251,12 +251,15 @@ export function useRoulette() {
   const [spinningScope, setSpinningScope] = useState<typeof scope | null>(null);
   const spinning = spinningScope === scope;
   const [selection, setSelection] = useState<{ scope: typeof scope; ids: Travel['id'][] } | null>(null);
-  const result = useMemo(() => selection?.scope === scope
-    ? selection.ids.flatMap((id) => {
+  const result = useMemo(() => {
+    if (selection?.scope !== scope) return [];
+    if (!web) return selection.ids.flatMap((id) => (travels ?? []).filter((travel) => travel.id === id));
+
+    return selection.ids.flatMap((id) => {
       const travel = travels?.find((item) => item.id === id);
       return travel ? [travel] : [];
-    }).slice(0, resultLimit)
-    : [], [scope, selection, resultLimit, travels]);
+    }).slice(0, resultLimit);
+  }, [scope, selection, resultLimit, travels, web]);
   const [emptySpinScope, setEmptySpinScope] = useState<typeof scope | null>(null);
   const spinEpochRef = useRef(0);
   const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -286,7 +289,7 @@ export function useRoulette() {
     setSpinningScope(scope);
     setEmptySpinScope(null);
 
-    let pool: Travel[] = deduplicateTravels(travels || []);
+    let pool: Travel[] = web ? deduplicateTravels(travels || []) : travels || [];
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       const timeoutPromise = new Promise<never>((_, reject) => {
@@ -312,7 +315,7 @@ export function useRoulette() {
 
     if (pool.length === 0) {
       setSelection(null);
-      setEmptySpinScope(scope);
+      if (web) setEmptySpinScope(scope);
       setSpinningScope(null);
       return;
     }
@@ -324,17 +327,19 @@ export function useRoulette() {
       setSelection({ scope, ids: next.map((travel) => travel.id) });
       setSpinningScope(null);
     }, SPIN_DURATION_MS);
-  }, [spinning, poolEmpty, travels, refetch, scope, resultLimit]);
+  }, [spinning, poolEmpty, travels, refetch, scope, resultLimit, web]);
 
   const handleClearAll = useCallback(() => {
-    spinEpochRef.current += 1;
-    if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
+    if (web) {
+      spinEpochRef.current += 1;
+      if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
+      setAllCountries(false);
+      setEmptySpinScope(null);
+      setSpinningScope(null);
+    }
     resetFilters();
-    setAllCountries(false);
     setSelection(null);
-    setEmptySpinScope(null);
-    setSpinningScope(null);
-  }, [resetFilters]);
+  }, [resetFilters, web]);
 
   const handleFilterChange = useCallback(
     (groupKey: string, optionId: string) => {
@@ -371,7 +376,7 @@ export function useRoulette() {
     allCountries,
     handleAllCountries,
     poolEmpty,
-    noRollResult: emptySpinScope === scope,
+    noRollResult: web && emptySpinScope === scope,
     resultLimit,
     confirmedCount,
     activeFiltersCount,

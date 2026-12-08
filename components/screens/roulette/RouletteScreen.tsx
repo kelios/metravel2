@@ -357,7 +357,7 @@ export default function RouletteScreen() {
                       testID="mobile-reset-filters"
                       style={styles.mobileFiltersResetButton}
                       onPress={handleClearAll}
-                      accessibilityRole="button"
+                      accessibilityRole={Platform.OS === 'web' ? 'button' : undefined}
                       accessibilityLabel={Platform.OS === 'web' ? i18nT('shared:app.tabs.roulette.pool_reset_defaults') : undefined}
                     >
                       <Feather name="x-circle" size={16} color={colors.primaryDark} />
@@ -400,7 +400,7 @@ export default function RouletteScreen() {
               </View>
             )}
 
-            {!poolEmpty && noRollResult && (
+            {Platform.OS === 'web' && !poolEmpty && noRollResult && (
               <View style={styles.loaderBox} accessibilityLiveRegion="polite">
                 <Text style={styles.loaderText}>{i18nT('shared:app.tabs.roulette.pool_retry')}</Text>
               </View>

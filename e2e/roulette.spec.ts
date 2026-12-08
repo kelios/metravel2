@@ -179,6 +179,15 @@ for (const mobile of [true, false]) {
       await activate(spin);
       await expect(cards).toHaveCount(3);
       expect(rolls.at(-1)?.year).toBeUndefined();
+
+      await panel();
+      if (await openCountries.isVisible()) await activate(openCountries);
+      await activate(page.getByRole('checkbox', { name: 'Беларусь', exact: true }));
+      await apply();
+      await expect(page.getByText('Нажми на компас: покажем один маршрут.')).toBeVisible();
+      await activate(spin);
+      await expect(cards).toHaveCount(1);
+      expect(rolls.at(-1)?.countries).toEqual([160]);
     });
   });
 }
