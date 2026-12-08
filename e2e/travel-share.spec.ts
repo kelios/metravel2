@@ -47,7 +47,7 @@ for (const width of [390, 1440]) {
         });
       });
       const article = `/travels/${FALLBACK_TRAVEL_SLUG}`;
-      const filters = { countries: '25', search: 'Kraków', from: 'Brest', from_lat: '52.1000', from_lng: '23.7000' };
+      const filters = { countries: '25', search: 'Kraków', from: 'Brest', from_lat: '52.10000', from_lng: '23.70000' };
       const catalog = `/search?${new URLSearchParams(filters)}`;
       await page.goto(`${article}?returnTo=${encodeURIComponent(catalog)}`, { waitUntil: 'domcontentloaded' });
       const returnLink = page.getByTestId('catalog-results-link').first();
