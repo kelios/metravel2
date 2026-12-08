@@ -1,5 +1,6 @@
 import type React from 'react'
 import type { Root } from 'react-dom/client'
+import {AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1} from '@/components/travel/details/travelAuthoredLocale'
 
 let act: typeof import('react').act
 let createElement: typeof import('react').createElement
@@ -112,6 +113,19 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
       expect(root.getAttribute('data-travel-web-layout')).toBe('true')
       expect(container.querySelector('[data-router-travel-h1="true"]')).not.toBeNull()
       expect(container.querySelectorAll('[data-travel-web-layout-styles="true"]')).toHaveLength(1)
+    })
+
+    it('sets the declared locale only on the actual SSR H1 (#3644)', () => {
+      const [declaration]=AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1
+      const {container}=renderShell({ loaderTravel:true, travel:{
+        id:declaration.id, slug:declaration.slug, content_updated_at:declaration.contentUpdatedAt,
+        name:'Название статьи', publish:true,
+      } })
+      const main=container.querySelector('[data-testid="travel-details-page"]')
+      const title=main?.querySelector('h1[data-router-travel-h1]')
+      expect(title?.getAttribute('lang')).toBe('ru')
+      expect(title?.textContent).toBe('Название статьи')
+      expect(main?.hasAttribute('lang')).toBe(false)
     })
 
     it('does not apply loaded geometry to the no-data loading shell', () => {

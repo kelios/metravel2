@@ -1,5 +1,5 @@
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
-import { Dispatch, SetStateAction, useEffect, useInsertionEffect, useLayoutEffect } from 'react'
+import { Dispatch, SetStateAction, useEffect, useInsertionEffect, useLayoutEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { Platform } from 'react-native'
 
@@ -101,6 +101,7 @@ const adoptNaturalImageAspect = (img: HTMLImageElement, frame: HTMLElement | nul
 
 type UseStableContentWebEffectsInput = {
   prepared: string
+  authoredLanguage?: string
   setLightboxGallery: Dispatch<SetStateAction<LightboxGallery | null>>
   webRichTextStyles: string
   scrollToHashTarget: (hash: string) => boolean
@@ -109,12 +110,14 @@ type UseStableContentWebEffectsInput = {
 
 export function useStableContentWebEffects({
   prepared,
+  authoredLanguage,
   setLightboxGallery,
   webRichTextStyles,
   scrollToHashTarget,
   rootRef,
 }: UseStableContentWebEffectsInput) {
-  const localeRevision = useLocaleRevision()
+  const uiLocale = useLocaleRevision()
+  const galleryControls = useRef(new Map<HTMLImageElement, HTMLElement>())
   // Как только пиксели пришли, слот принимает настоящие пропорции кадра.
   //
   // #1213: раньше этот же обработчик ставил `--travel-rich-image` — URL фотографии
@@ -156,6 +159,7 @@ export function useStableContentWebEffects({
         iframe.height = '315'
         iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0`
         iframe.title = 'YouTube video'
+        iframe.lang = 'en'
         iframe.allow =
           'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
         iframe.setAttribute('allowfullscreen', '')
@@ -191,20 +195,35 @@ export function useStableContentWebEffects({
     return () => document.removeEventListener('click', onClick as any)
   }, [rootRef, scrollToHashTarget])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (Platform.OS !== 'web') return
+    const controlsByImage = galleryControls.current
     const articleImages = () => Array.from(
       rootRef.current?.querySelectorAll<HTMLImageElement>('img') ?? [],
     ).filter(candidate => Boolean(candidate.closest('.rich-image-frame')) && !candidate.closest('a[href]:not([href^="#"])'))
     const controls = articleImages().filter(image => !image.closest('a[href]') && !image.getAttribute('src')?.startsWith('data:'))
-      .map((image, index) => {
+      .map(image => {
+        if (authoredLanguage) {
+          // Give generated UI its own language without overriding the author’s
+          // image alt/lang or caption. Touch/mouse still hit the image itself.
+          const control = document.createElement('button')
+          control.type = 'button'
+          control.className = 'rich-image-keyboard-control'
+          image.closest('.rich-image-frame')?.appendChild(control)
+          controlsByImage.set(image, control)
+          return () => control.remove()
+        }
+
         const attributes = ['tabindex', 'role', 'aria-label'].map(name => [name, image.getAttribute(name)] as const)
         image.tabIndex = 0
         image.setAttribute('role', 'button')
-        image.setAttribute('aria-label', i18nT('shared:components.ui.CustomImageRenderer.otkryt_izobrazhenie_value1_f6c52942', {
-          value1: image.getAttribute('alt') || i18nT('travel:components.travel.stableContent.useWebEffects.routeImageAlt', { value1: index + 1 }),
-        }))
-        return { image, attributes }
+        controlsByImage.set(image, image)
+        return () => {
+          for (const [name, value] of attributes) {
+            if (value == null) image.removeAttribute(name)
+            else image.setAttribute(name, value)
+          }
+        }
       })
     const openImage = (image: HTMLImageElement, event: MouseEvent | KeyboardEvent) => {
       const galleryImages = articleImages()
@@ -226,14 +245,17 @@ export function useStableContentWebEffects({
       if (initialIndex < 0) return
       event.preventDefault()
       // FullscreenGallery owns focus trapping and restores this trigger on close.
-      const trigger = image.closest<HTMLAnchorElement>('a[href]') || image
+      const trigger = image.closest<HTMLAnchorElement>('a[href]') || controlsByImage.get(image) || image
       trigger.focus({ preventScroll: true })
       setLightboxGallery({ images: galleryImages.map(entry => entry.image), initialIndex })
     }
     const onClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null
       if (!target) return
-      const image = target.closest?.(`.${WEB_RICH_TEXT_CLASS} img`) as HTMLImageElement | null
+      const nativeControlImage = target instanceof HTMLButtonElement
+        ? Array.from(controlsByImage).find(([, control]) => control === target)?.[0]
+        : undefined
+      const image = nativeControlImage ?? target.closest?.<HTMLImageElement>(`.${WEB_RICH_TEXT_CLASS} img`)
       if (!image) return
       if (!rootRef.current?.contains(image)) return
       const parentLink = image.closest('a[href]') as HTMLAnchorElement | null
@@ -256,14 +278,27 @@ export function useStableContentWebEffects({
     return () => {
       document.removeEventListener('click', onClick)
       document.removeEventListener('keydown', onKeyDown)
-      for (const { image, attributes } of controls) {
-        for (const [name, value] of attributes) {
-          if (value == null) image.removeAttribute(name)
-          else image.setAttribute(name, value)
-        }
-      }
+      controls.forEach(cleanup => cleanup())
+      controlsByImage.clear()
     }
-  }, [prepared, rootRef, setLightboxGallery, localeRevision])
+  }, [prepared, authoredLanguage, rootRef, setLightboxGallery])
+
+  // Update only the generated interactive labels; changing the UI locale must
+  // not recreate the body, reset a playing embed or move keyboard focus.
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') return
+    Array.from(galleryControls.current).forEach(([image, control], index) => {
+      const fallback = () => i18nT('travel:components.travel.stableContent.useWebEffects.routeImageAlt', { value1: index + 1 })
+      control.setAttribute('aria-label', i18nT('shared:components.ui.CustomImageRenderer.otkryt_izobrazhenie_value1_f6c52942', {
+        value1: authoredLanguage ? fallback() : image.getAttribute('alt') || fallback(),
+      }))
+      if (authoredLanguage) control.lang = uiLocale
+    })
+    rootRef.current?.querySelectorAll<HTMLElement>('.yt-lite > [role="button"]').forEach(control => {
+      control.lang = uiLocale
+      control.setAttribute('aria-label', i18nT('travel:components.travel.stableContent.htmlTransform.div_class_yt_lite_data_yt_value1_style_posit_873857b2.text01'))
+    })
+  }, [prepared, authoredLanguage, rootRef, uiLocale])
 
   useLayoutEffect(() => {
     if (Platform.OS !== 'web') return

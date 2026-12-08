@@ -25,6 +25,7 @@ import {
 } from '@/components/travel/details/travelDetailsCriticalShellModel';
 
 import type { AnchorsMap } from './TravelDetailsTypes';
+import { resolveTravelAuthoredLocale } from './travelAuthoredLocale';
 import TravelDetailsSkeletonOverlay from './TravelDetailsSkeletonOverlay';
 import TravelDetailsHeroDeferredColumn, {
   TravelDetailsContentBlock,
@@ -322,6 +323,7 @@ export default function TravelDetailsCriticalShell({
     <div data-travel-first-screen="heading" data-travel-has-answer={answerCard ? "true" : undefined}>
       <h1
         data-testid="travel-details-title"
+        lang={resolveTravelAuthoredLocale(travel)}
         data-travel-first-screen="title"
         data-router-travel-h1={isRouterSsrTravel ? 'true' : undefined}
         style={{

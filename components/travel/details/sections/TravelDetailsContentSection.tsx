@@ -6,6 +6,10 @@ import type { Travel } from '@/types/types'
 import type { AnchorsMap } from '../TravelDetailsTypes'
 import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { CollapsibleSection } from './CollapsibleSection'
+import { resolveTravelAuthoredLocale } from '../travelAuthoredLocale'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { getLocaleDisplayName } from '@/i18n/localeLabels'
+import type { SupportedLocale } from '@/i18n/config'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import TravelDescription from '@/components/travel/TravelDescription'
 import TravelUpdatedLine from '@/components/travel/details/TravelUpdatedLine'
@@ -58,6 +62,16 @@ const VIDEO_PLACEHOLDER_STYLE = {
 } as const
 
 
+function TravelContentLocaleNotice({ locale, style }: { locale: SupportedLocale; style: ReturnType<typeof useTravelDetailsStyles>['descriptionIntroText'] }) {
+  const uiLocale = useLocaleRevision()
+  if (locale === uiLocale) return null
+  return (
+    <Text style={style} testID="travel-content-locale-notice">
+      {i18nT('travel:components.travel.details.contentLocaleNotice', {language:getLocaleDisplayName(locale)})}
+    </Text>
+  )
+}
+
 export const TravelDetailsContentSection: React.FC<{
   travel: Travel
   isMobile: boolean
@@ -71,6 +85,7 @@ export const TravelDetailsContentSection: React.FC<{
 }) {
   const styles = useTravelDetailsStyles()
   const loaderPayload = useTravelLoaderPayload()
+  const contentLocale = Platform.OS === 'web' ? resolveTravelAuthoredLocale(travel) : undefined
   const hasSelectedGraph = Platform.OS === 'web' && Boolean(loaderPayload?.linkGraph)
   const publish = (travel as any).publish
   const moderation = (travel as any).moderation
@@ -156,6 +171,7 @@ export const TravelDetailsContentSection: React.FC<{
                     : readingTimeLabel}
                 </Text>
                 <TravelUpdatedLine travel={travel} style={styles.descriptionIntroText} />
+                {contentLocale && <TravelContentLocaleNotice locale={contentLocale} style={styles.descriptionIntroText} />}
               </View>
               {/* #3221: ссылка на квесты города — в начале статьи, полный блок остаётся под текстом. */}
               <TravelQuestTeaserLine travel={travel} />
@@ -167,6 +183,7 @@ export const TravelDetailsContentSection: React.FC<{
                 <TravelDescription
                   title={travel.name}
                   htmlContent={descriptionContent.html}
+                  contentLang={contentLocale}
                   serverSanitized={descriptionContent.serverSanitized}
                   articleBodyMedia={articleBodyMedia}
                   analyticsTravelId={getPublishedTravelAnalyticsId(travel)}
