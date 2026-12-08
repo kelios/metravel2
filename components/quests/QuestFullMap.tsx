@@ -175,6 +175,21 @@ export function QuestMapVisibilityGate({ containerRef, enabled, onActivate }: {
     return null;
 }
 
+function QuestMapExportLayer({ visible, onClose, children }: {
+    visible: boolean;
+    onClose: () => void;
+    children: React.ReactNode;
+}) {
+    // The web sheet has a single focus owner. RN Web Modal would run a
+    // second focus restoration at the end of its exit animation.
+    if (Platform.OS === 'web') return visible ? renderFullscreenOverlay(children) : null;
+    return (
+        <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+            {children}
+        </Modal>
+    );
+}
+
 type MapFocusHost = ViewInstance & HTMLElement;
 
 function QuestMapExportFocusBoundary({ children, enabled, returnFocus, style }: {
@@ -184,10 +199,22 @@ function QuestMapExportFocusBoundary({ children, enabled, returnFocus, style }: 
     style: StyleProp<ViewStyle>;
 }) {
     const panelRef = useRef<MapFocusHost | null>(null);
-    // The export sheet is a separate RN Web portal. Register it above the
+    // The export sheet is a separate web portal. Register it above the
     // fullscreen map so the map cannot intercept Tab from the nested sheet.
     useFocusTrap(panelRef, { enabled: Platform.OS === 'web' && enabled, returnFocus });
-    return <View ref={panelRef} style={style}>{children}</View>;
+    return (
+        <View
+            ref={panelRef}
+            style={style}
+            {...(Platform.OS === 'web' ? webAccessibilityProps({
+                role: 'dialog',
+                'aria-modal': true,
+                'aria-label': i18nT('quests:components.quests.QuestFullMap.eksport_marshruta_365e5842'),
+            }) : {})}
+        >
+            {children}
+        </View>
+    );
 }
 
 function QuestFullMap({
@@ -629,15 +656,10 @@ function QuestFullMap({
                   )
                 : null}
 
-            {/* Mobile export menu modal */}
-            <Modal
-                visible={exportMenuVisible}
-                transparent={true}
-                animationType="slide"
-                onRequestClose={() => setExportMenuVisible(false)}
-            >
+            <QuestMapExportLayer visible={exportMenuVisible} onClose={() => setExportMenuVisible(false)}>
                 <TouchableOpacity
-                    style={styles.modalOverlay}
+                    style={[styles.modalOverlay, Platform.OS === 'web' && styles.webExportOverlay]}
+                    testID="quest-map-export-backdrop"
                     activeOpacity={1}
                     onPress={() => setExportMenuVisible(false)}
                     accessible={false}
@@ -691,7 +713,7 @@ function QuestFullMap({
                         </TouchableOpacity>
                     </QuestMapExportFocusBoundary>
                 </TouchableOpacity>
-            </Modal>
+            </QuestMapExportLayer>
 
             <View ref={mapDivRef as any} style={styles.mapBox}
                 {...(Platform.OS === 'web' ? { dataSet: { questMap: 'true' } } : {})}

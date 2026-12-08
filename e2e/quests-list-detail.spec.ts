@@ -429,6 +429,10 @@ for (const width of [1440, 390]) {
         }
 
         await openWithKeyboard(inlineExport)
+        const backdrop = introPage.getByTestId('quest-map-export-backdrop')
+        await expect(backdrop).toBeVisible()
+        expect(await backdrop.evaluate((overlay) => [5, window.innerHeight - 5]
+          .every((y) => overlay.contains(document.elementFromPoint(window.innerWidth / 2, y))))).toBe(true)
         await gpx.focus()
         await expect(gpx).toBeFocused()
         await introPage.keyboard.press('Escape')
