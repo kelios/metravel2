@@ -102,10 +102,6 @@ export function stripLeadingFunctionWords(value: string): string {
 export type QuestAnswerNormalizer = {
     /** Симметричная косметика: применяется и к вводу, и к эталону. */
     normalize: (value: string) => string;
-    /** Второй проход после провала полного совпадения: ведущее служебное слово. */
-    stripLeadingWords?: (value: string) => string;
-    /** Словоформы `utils/questAnswerMorphology.ts` знают только RU/BE окончания. */
-    morphology: boolean;
 };
 
 // Пунктуация для нерусских правил шире: кавычки-ёлочки, типографские
@@ -149,31 +145,18 @@ const universalNormalize = (value: string): string => collapse(stripDiacritics(v
 
 const ENGLISH_ARTICLE = /^(the|an|a) (?=\S)/;
 
-const SOURCE_NORMALIZER: QuestAnswerNormalizer = {
-    normalize,
-    stripLeadingWords: stripLeadingFunctionWords,
-    morphology: true,
-};
+const SOURCE_NORMALIZER: QuestAnswerNormalizer = { normalize };
 
-export const UNIVERSAL_QUEST_ANSWER_NORMALIZER: QuestAnswerNormalizer = {
-    normalize: universalNormalize,
-    morphology: false,
-};
+export const UNIVERSAL_QUEST_ANSWER_NORMALIZER: QuestAnswerNormalizer = { normalize: universalNormalize };
 
 /** Собственные правила языков. Локаль без записи получает универсальное. */
 export const QUEST_ANSWER_NORMALIZERS: Readonly<Partial<Record<SupportedLocale, QuestAnswerNormalizer>>> = {
     ru: SOURCE_NORMALIZER,
     be: SOURCE_NORMALIZER,
     // Апостроф («пам’ятка», «пам'ятка», «памʼятка») — в пунктуации; ґ→г.
-    uk: {
-        normalize: (value) => collapse(value).replace(/ґ/g, 'г'),
-        morphology: false,
-    },
+    uk: { normalize: (value) => collapse(value).replace(/ґ/g, 'г') },
     pl: UNIVERSAL_QUEST_ANSWER_NORMALIZER,
-    en: {
-        normalize: (value) => universalNormalize(value).replace(ENGLISH_ARTICLE, ''),
-        morphology: false,
-    },
+    en: { normalize: (value) => universalNormalize(value).replace(ENGLISH_ARTICLE, '') },
 };
 
 /** Правило локали контента; `pl-PL` → `pl`, неизвестная локаль → универсальное. */
@@ -182,21 +165,6 @@ export function resolveQuestAnswerNormalizer(locale?: string | null): QuestAnswe
     return Object.prototype.hasOwnProperty.call(QUEST_ANSWER_NORMALIZERS, language)
         ? QUEST_ANSWER_NORMALIZERS[language as SupportedLocale]!
         : UNIVERSAL_QUEST_ANSWER_NORMALIZER;
-}
-
-// Сохраняем старое совпадение составных слов: «северо-запад» и «северозапад».
-const COMPOUND_WORD_RULES = new Map(
-    [UNIVERSAL_QUEST_ANSWER_NORMALIZER, ...Object.values(QUEST_ANSWER_NORMALIZERS)].map((rule) => [
-        rule,
-        { ...rule, normalize: (value: string) => rule.normalize(value.replace(/[–—-]/g, '')) },
-    ] as const),
-);
-
-/** Правила локали и источника, включая прежнее сравнение составных слов. */
-export function questAnswerNormalizers(contentLocale?: string | null): readonly QuestAnswerNormalizer[] {
-    const content = resolveQuestAnswerNormalizer(contentLocale);
-    const rules = content === SOURCE_NORMALIZER ? [SOURCE_NORMALIZER] : [content, SOURCE_NORMALIZER];
-    return [...rules, ...rules.map((rule) => COMPOUND_WORD_RULES.get(rule)!)];
 }
 
 /** Нормализация ответа под правилом локали. */

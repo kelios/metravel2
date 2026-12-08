@@ -97,14 +97,93 @@ const NUMERALS = new Set([
 ])
 
 /**
- * Однословный текст без цифр и не числительное — только такие пары проходят
- * морфологический разбор.
+ * Правило словоформы одного языка (#3816). Русско-белорусское правило ниже —
+ * один из экземпляров; польский и украинский профили собирают свой экземпляр
+ * той же фабрикой со своими окончаниями, английский подставляет собственное
+ * сравнение единственного и множественного числа.
  */
-const isMorphComparable = (value: string): boolean =>
-    value.length >= MIN_WORD_LENGTH
-    && !value.includes(' ')
-    && !/\d/.test(value)
-    && !NUMERALS.has(value)
+export type WordFormConfig = {
+    endings: ReadonlySet<string>
+    /** Числительные словами в нормализованной записи: пара с ними сравнивается только строго. */
+    numerals: ReadonlySet<string>
+    minWordLength: number
+    minCommonPrefix: number
+    maxEndingLength: number
+    /** Усечённая основа при беглой гласной суффикса или `null`. */
+    fleetingVowelStem?: (word: string) => string | null
+}
+
+/** Сравнение двух однословных нормализованных строк. */
+export type SingleWordFormRule = (input: string, variant: string) => boolean
+
+export type WordFormMatcher = {
+    isSameWordForm: (input: string, variant: string) => boolean
+    matchesAnyWordForm: (input: string, variants: readonly string[]) => boolean
+}
+
+/** Правило окончаний: общая часть до хвоста, оба хвоста — окончания языка. */
+export function createEndingWordFormRule(config: WordFormConfig): SingleWordFormRule {
+    const isMorphComparable = (value: string): boolean =>
+        value.length >= config.minWordLength
+        && !value.includes(' ')
+        && !/\d/.test(value)
+        && !config.numerals.has(value)
+
+    const matchesByEndings = (input: string, variant: string): boolean => {
+        const common = commonPrefixLength(input, variant)
+        if (common < config.minCommonPrefix) return false
+
+        const inputEnding = input.slice(common)
+        const variantEnding = variant.slice(common)
+        if (inputEnding.length > config.maxEndingLength || variantEnding.length > config.maxEndingLength) return false
+
+        return config.endings.has(inputEnding) && config.endings.has(variantEnding)
+    }
+
+    return (input, variant) => {
+        if (input === variant) return true
+        if (!isMorphComparable(input) || !isMorphComparable(variant)) return false
+        if (matchesByEndings(input, variant)) return true
+
+        // Третья попытка — уже с учётом выпавшей гласной. Сравниваем ввод не с самим
+        // вариантом, а с его усечённой основой: `щенка` против `щенк`.
+        const variantStem = config.fleetingVowelStem?.(variant)
+        if (variantStem && matchesByEndings(input, variantStem)) return true
+
+        // И зеркально: в словаре косвенная форма, а игрок пишет именительный.
+        const inputStem = config.fleetingVowelStem?.(input)
+        return !!inputStem && matchesByEndings(inputStem, variant)
+    }
+}
+
+/**
+ * Составной ответ (`от пуль` против `от пули`) сравнивается ПОСЛОВНО и только
+ * при равном числе слов: каждое слово обязано быть формой своего, порядок
+ * обязан совпасть. Это строже однословного случая, а не мягче — совпасть должны
+ * все слова сразу. На проде 18 шагов, где ВСЕ варианты словаря многословные:
+ * без пословного разбора морфология обходила бы их стороной.
+ */
+export function createWordFormMatcher(isSameSingleWordForm: SingleWordFormRule): WordFormMatcher {
+    const isSame = (input: string, variant: string): boolean => {
+        if (input === variant) return true
+
+        const inputWords = input.split(' ')
+        const variantWords = variant.split(' ')
+        if (inputWords.length !== variantWords.length) return false
+        if (inputWords.length === 1) return isSameSingleWordForm(input, variant)
+
+        return inputWords.every((word, i) => {
+            const target = variantWords[i]
+            // Служебные слова (`от`, `из`, `в`) короче четырёх букв и морфологии не
+            // подлежат — от них требуется буквальное совпадение.
+            return word === target || isSameSingleWordForm(word, target)
+        })
+    }
+    return {
+        isSameWordForm: isSame,
+        matchesAnyWordForm: (input, variants) => variants.some((variant) => isSame(input, variant)),
+    }
+}
 
 /**
  * Беглая гласная: `щенок` → `щенка`, `петушок` → `петушка`, `отец` → `отца`.
@@ -121,62 +200,27 @@ const fleetingVowelStem = (word: string): string | null => {
     return match ? match[1] + match[2] : null
 }
 
-const matchesByEndings = (input: string, variant: string): boolean => {
-    const common = commonPrefixLength(input, variant)
-    if (common < MIN_COMMON_PREFIX) return false
+/** Русско-белорусское правило словоформы (#1631). */
+export const RU_BE_WORD_FORM_RULE: SingleWordFormRule = createEndingWordFormRule({
+    endings: ENDINGS,
+    numerals: NUMERALS,
+    minWordLength: MIN_WORD_LENGTH,
+    minCommonPrefix: MIN_COMMON_PREFIX,
+    maxEndingLength: MAX_ENDING_LENGTH,
+    fleetingVowelStem,
+})
 
-    const inputEnding = input.slice(common)
-    const variantEnding = variant.slice(common)
-    if (inputEnding.length > MAX_ENDING_LENGTH || variantEnding.length > MAX_ENDING_LENGTH) return false
-
-    return ENDINGS.has(inputEnding) && ENDINGS.has(variantEnding)
-}
-
-const isSameSingleWordForm = (input: string, variant: string): boolean => {
-    if (input === variant) return true
-    if (!isMorphComparable(input) || !isMorphComparable(variant)) return false
-    if (matchesByEndings(input, variant)) return true
-
-    // Третья попытка — уже с учётом выпавшей гласной. Сравниваем ввод не с самим
-    // вариантом, а с его усечённой основой: `щенка` против `щенк`.
-    const variantStem = fleetingVowelStem(variant)
-    if (variantStem && matchesByEndings(input, variantStem)) return true
-
-    // И зеркально: в словаре косвенная форма, а игрок пишет именительный.
-    const inputStem = fleetingVowelStem(input)
-    return !!inputStem && matchesByEndings(inputStem, variant)
-}
+const RU_BE_MATCHER = createWordFormMatcher(RU_BE_WORD_FORM_RULE)
 
 /**
- * Ввод и эталон — формы одного ответа.
+ * Ввод и эталон — формы одного ответа по русско-белорусскому правилу.
  *
  * Обе строки уже прошли `normalize()`. Числа и числительные исключены
  * сознательно: другое число — это другой ответ, а не описка (то же правило
  * держит классификатор `quest-answer-insights`, где `33` не имеет права стать
  * синонимом `6`).
- *
- * Составной ответ (`от пуль` против `от пули`) сравнивается ПОСЛОВНО и только
- * при равном числе слов: каждое слово обязано быть формой своего, порядок
- * обязан совпасть. Это строже однословного случая, а не мягче — совпасть должны
- * все слова сразу. На проде 18 шагов, где ВСЕ варианты словаря многословные:
- * без пословного разбора морфология обходила бы их стороной.
  */
-export const isSameWordForm = (input: string, variant: string): boolean => {
-    if (input === variant) return true
-
-    const inputWords = input.split(' ')
-    const variantWords = variant.split(' ')
-    if (inputWords.length !== variantWords.length) return false
-    if (inputWords.length === 1) return isSameSingleWordForm(input, variant)
-
-    return inputWords.every((word, i) => {
-        const target = variantWords[i]
-        // Служебные слова (`от`, `из`, `в`) короче четырёх букв и морфологии не
-        // подлежат — от них требуется буквальное совпадение.
-        return word === target || isSameSingleWordForm(word, target)
-    })
-}
+export const isSameWordForm = RU_BE_MATCHER.isSameWordForm
 
 /** Совпадает ли ввод хотя бы с одним вариантом словаря по форме слова. */
-export const matchesAnyWordForm = (input: string, variants: readonly string[]): boolean =>
-    variants.some((variant) => isSameWordForm(input, variant))
+export const matchesAnyWordForm = RU_BE_MATCHER.matchesAnyWordForm
