@@ -77,6 +77,7 @@ type Props = {
    * места сохраняет маршрут из связанной статьи, а не саму точку).
    */
   idleAccessibilityLabel?: string
+  nameInWebAccessibility?: boolean
   /**
    * Полный (не compact) режим: `md` — 44 px, `sm` — 36 px чип в тоне соседних
    * чипов ряда действий статьи (desktop). У `sm` нажимается прозрачная рамка
@@ -136,6 +137,7 @@ export default function TravelStatusButton({
   compact = false,
   idleLabel,
   idleAccessibilityLabel,
+  nameInWebAccessibility = false,
   size = 'md',
   style,
   onActivate,
@@ -694,7 +696,9 @@ export default function TravelStatusButton({
             {...({
               tabIndex: 0,
               role: 'button',
-              'aria-label': compactAccessibilityLabel,
+              'aria-label': nameInWebAccessibility
+                ? i18nT('sharedStatic:cardAction.accessibleName', { action: compactAccessibilityLabel, name: travelTitle })
+                : compactAccessibilityLabel,
               'aria-pressed': Boolean(current),
               dataSet: { cardAction: 'true' },
               onClick: handleMainPress,

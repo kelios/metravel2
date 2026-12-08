@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Platform, View, Text, StyleSheet } from 'react-native';
 import { useThemedColors } from '@/hooks/useTheme';
 import StarRating from '@/components/ui/StarRating';
 import { usePlaceRating } from '@/hooks/usePlaceRating';
@@ -21,6 +21,8 @@ type Props = {
    */
   autoFetch?: boolean;
   testID?: string;
+  /** When another element supplies the aggregate, hide this read-only web copy from AT. */
+  hideDuplicateWebSummary?: boolean;
 };
 
 /**
@@ -36,6 +38,7 @@ function PlaceRatingSection({
   compact = false,
   autoFetch = true,
   testID = 'place-rating-section',
+  hideDuplicateWebSummary = false,
 }: Props) {
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -58,7 +61,11 @@ function PlaceRatingSection({
 
   if (compact) {
     return (
-      <View style={styles.compactContainer} testID={testID}>
+      <View
+        style={styles.compactContainer}
+        testID={testID}
+        aria-hidden={Platform.OS === 'web' && hideDuplicateWebSummary && !canRate ? true : undefined}
+      >
         <StarRating
           rating={rating}
           ratingCount={ratingCount}

@@ -58,6 +58,8 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
   titleNumberOfLines = 2,
   popupAligned = false,
   actionBudget = false,
+  actionContextName,
+  announceRatingVotes = false,
   relatedTravelUrl,
   relatedTravelImageUrl = imageUrl,
   relatedTravelTitle,
@@ -178,7 +180,7 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
   // the two never collide: the action stack is left-aligned in popup layout and
   // right-aligned otherwise, so the badge takes the other corner accordingly.
   const ratingBadge = rating && rating.value != null ? (
-    <PlaceRatingBadge rating={rating} />
+    <PlaceRatingBadge rating={rating} announceWebVoteCount={announceRatingVotes} />
   ) : null
 
   return (
@@ -350,6 +352,9 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
                   label={overflowActionLabel}
                   styles={styles}
                   title={overflowActionTitle}
+                  accessibilityLabel={Platform.OS === 'web' && actionContextName
+                    ? i18nT('sharedStatic:cardAction.accessibleName', { action: overflowActionTitle, name: actionContextName })
+                    : undefined}
                 />
               )}
 

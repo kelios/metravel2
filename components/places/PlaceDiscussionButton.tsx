@@ -51,7 +51,7 @@ export default function PlaceDiscussionButton({ pointId, placeTitle, requestedFr
       <CardActionPressable
         ref={buttonRef}
         style={styles.button}
-        accessibilityLabel={label}
+        accessibilityLabel={Platform.OS === 'web' ? t('sharedStatic:placeComments.title', { place: placeTitle }) : label}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
         testID={`place-discussion-${pointId}`}
