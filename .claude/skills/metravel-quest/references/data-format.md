@@ -119,6 +119,9 @@ poi_info: {
 - слой: `citywalk`, `park`, `roadtrip`, `street-art`, `art`, `sculpture`,
   `architecture`, `culture`, `urbanism`, `urban-symbols`, `visual-literacy`,
   `music`, `animals`, `logic`, `puzzle`;
+- доступ: `ticket-required` — хотя бы одна обязательная точка за платным
+  входом (SKILL → «Квест внутри замка или музея»); intro тогда говорит, как
+  попасть внутрь, цену, часы и закрытия;
 - место: `castle`, `palace`, `tower`, `monastery`, `pilgrimage`, `unesco`,
   `lake`, `river`, `sea`, `forest`, `mountain`, `nature`, `spring`, `hiking`,
   `railway`, `food`, `wine`, `religion`.

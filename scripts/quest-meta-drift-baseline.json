@@ -78,12 +78,6 @@
       "mogilev-teens-symbol-code|duration_min",
       "mogilev-teens-symbol-code|tags"
     ],
-    "scripts/nesvizh-radziwill-quest-data.js": [
-      "nesvizh-radziwill|lat",
-      "nesvizh-radziwill|lng",
-      "nesvizh-radziwill|difficulty",
-      "nesvizh-radziwill|tags"
-    ],
     "scripts/shchuchin-quest-data.js": [
       "shchuchin-versal|lat",
       "shchuchin-versal|lng"
