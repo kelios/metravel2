@@ -220,25 +220,67 @@ const seedDevice = async (page: Page, opts?: { finishRecord?: unknown; finishKey
 
 /** Прогон квеста до засчитанного финала: интро-шаг плюс обе точки. */
 const finishQuest = async (page: Page) => {
-  const startButton = page.getByRole('button', { name: 'Начать квест' })
-  await expect(startButton).toBeVisible({ timeout: 60_000 })
-  await startButton.click()
+  const wizard = page.getByTestId('quest-main-content-anchor')
+  const stepCard = wizard.locator('[data-screen-content="first"]')
+  const startButton = wizard.getByRole('button', { name: 'Начать квест' })
+  const answerPlaceholder = 'Опиши своими словами...'
+  const expectedTitles = questBundle.steps.map(({ title }) => title)
+  const cardFor = (title: string) => stepCard.filter({ has: page.getByText(title, { exact: true }) })
+  const diagnosticIds = [
+    'quest-main-content-anchor', 'quest-intro-start', 'quest-step-check',
+    'quest-guest-gate', 'quest-step-correct-flip', 'quest-step-continue',
+  ]
+  let expectedStep = 'интро'
 
-  for (let step = 1; step <= questBundle.steps.length; step++) {
-    const answer = page.getByRole('textbox').first()
-    await expect(answer, `шаг ${step}: поле ответа`).toBeVisible({ timeout: 30_000 })
-    await answer.fill(`ответ ${step}`)
-    await page.getByTestId('quest-step-check').click()
+  try {
+    await expect(startButton).toBeVisible({ timeout: 60_000 })
+    await startButton.click()
 
-    // На засчитанном ответе визард сам переходит к следующей точке, и поле
-    // ответа снова пустеет. Ждём именно это, а не исчезновение поля: застрявший
-    // шаг иначе молча съедал бы таймаут всего теста вместо падения на нём.
-    if (step < questBundle.steps.length) {
-      await expect(
-        page.getByRole('textbox').first(),
-        `шаг ${step}: визард перешёл к следующей точке`,
-      ).toHaveValue('', { timeout: 30_000 })
+    for (const [index, { title }] of questBundle.steps.entries()) {
+      const step = index + 1
+      expectedStep = title
+      await test.step(`Шаг ${step}: ${title}`, async () => {
+        const current = cardFor(title)
+        const answer = current.getByPlaceholder(answerPlaceholder, { exact: true })
+        const check = current.getByTestId('quest-step-check')
+        await expect(current, `шаг ${step}: открыта нужная карточка`).toBeVisible({ timeout: 30_000 })
+        await expect(answer, `шаг ${step}: поле ответа`).toBeVisible({ timeout: 30_000 })
+        await expect(check, `шаг ${step}: доступна проверка ответа`).toBeEnabled({ timeout: 30_000 })
+        await answer.fill(`ответ ${step}`)
+        await expect(answer).toHaveValue(`ответ ${step}`)
+        await check.click()
+
+        // После засчитанного ответа должно открыться поле именно следующей точки.
+        const next = questBundle.steps[index + 1]
+        if (next) {
+          await expect(
+            cardFor(next.title).getByPlaceholder(answerPlaceholder, { exact: true }),
+            `шаг ${step}: визард перешёл к следующей точке`,
+          ).toHaveValue('', { timeout: 30_000 })
+        }
+      })
     }
+  } catch (error) {
+    const state = await page.evaluate(({ diagnostics, titles, placeholder }) => {
+      const visible = (element: Element) => element.getClientRects().length > 0
+        && window.getComputedStyle(element).visibility === 'visible'
+      const wizard = document.querySelector('[data-testid="quest-main-content-anchor"]')
+      const inWizard = wizard ?? document.createElement('div')
+      const cardText = Array.from(inWizard.querySelectorAll('[data-screen-content="first"]'))
+        .filter(visible)
+        .flatMap((card) => Array.from(card.querySelectorAll('div,span')).filter(visible).map((el) => el.textContent))
+      return {
+        titles: titles.filter((title) => cardText.includes(title)),
+        stepControls: diagnostics.map((id) => ({
+          id,
+          visible: Array.from(document.querySelectorAll(`[data-testid="${id}"]`)).some(visible),
+        })),
+        answerFields: Array.from(inWizard.querySelectorAll('input'))
+          .filter((input) => input.placeholder === placeholder && visible(input)).length,
+      }
+    }, { diagnostics: diagnosticIds, titles: expectedTitles, placeholder: answerPlaceholder }).catch(() => ({ unavailable: true }))
+    console.error('[quest-return-loop synthetic step state]', JSON.stringify({ expectedStep, ...state }))
+    throw error
   }
 
   // После последней точки визард открывает финал сам; пилюля степпера — запасной путь.
