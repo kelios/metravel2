@@ -117,6 +117,8 @@ export const createQuestFullMapStyles = (colors: ThemedColors) => StyleSheet.cre
         backgroundColor: colors.overlay,
         justifyContent: 'flex-end',
     },
+    // Above both the sticky header and the mobile dock (11000).
+    webExportOverlay: { ...webFixedPosition, top: 0, right: 0, bottom: 0, left: 0, zIndex: 12000 },
     modalContent: {
         backgroundColor: colors.surface,
         borderTopLeftRadius: 20,
