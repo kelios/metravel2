@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Link, type Href } from 'expo-router'
 import type { Travel } from '@/types/types'
 import type { TravelLinkGraph } from '@/utils/travelLinkGraph'
@@ -6,6 +6,7 @@ import { adaptMeta } from '@/utils/questAdapters'
 import { translate as i18nT } from '@/i18n'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
 import { trackRelatedLinksClicked, trackRelatedLinksImpression } from '@/utils/growthFunnelAnalytics'
+import { rememberRelatedTravelDeparture, restoreRelatedTravelReturn } from '../relatedTravelReturn'
 import { QuestForCityMatches } from './QuestForCityMatches'
 import { QUEST_TILE_MEDIA_SIZE, QUEST_TILE_MEDIA_SIZE_COMPACT } from '@/components/quests/questCoverTileGeometry'
 
@@ -26,10 +27,19 @@ export default function TravelSelectedLinks({ travel, styles, graph }: { travel:
     `related_links:${String(travel.id)}`,
     useCallback(() => trackRelatedLinksImpression({ travelId: travel.id, items: relatedCount }), [relatedCount, travel.id]),
   )
+  const navRef = useRef<HTMLElement | null>(null)
+  const setNavRef = useCallback((node: HTMLElement | null) => {
+    navRef.current = node
+    impression.ref(node)
+  }, [impression.ref])
+  useEffect(() => {
+    const nav = navRef.current
+    return nav ? restoreRelatedTravelReturn(nav) : undefined
+  }, [travel.id, relatedCount])
   return <>
     <style>{RESPONSIVE_CARDS_CSS}</style>
     <QuestForCityMatches travel={travel} styles={styles} matches={matches} responsiveWeb />
-    {graph.related.length ? <nav ref={impression.ref} aria-label={heading} data-travel-related-links style={{ margin: '24px 0', color: 'var(--color-text)' }}>
+    {graph.related.length ? <nav ref={setNavRef} onClickCapture={(event) => rememberRelatedTravelDeparture(event.nativeEvent)} aria-label={heading} data-travel-related-links style={{ margin: '24px 0', color: 'var(--color-text)' }}>
       <h2 style={{ fontSize: 22, lineHeight: 1.3 }}>{heading}</h2>
       <ul style={{ paddingInlineStart: 22, lineHeight: 1.65 }}>
         {graph.related.map((link, index) => <li key={link.path}><Link href={link.path as Href} style={{ color: 'var(--color-primary)' }}
