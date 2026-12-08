@@ -1,0 +1,113 @@
+import {test,expect} from './fixtures'
+import {FALLBACK_TRAVEL_SLUG,mockFallbackTravelDetails,preacceptCookies} from './helpers/navigation'
+
+test.use({storageState:{cookies:[],origins:[]}})
+for(const width of [390,1440]){
+  test.describe(`guest accessibility at ${width}px`,()=>{
+    const mobile=width===390
+    test.use({viewport:{width,height:mobile?844:900},hasTouch:mobile,isMobile:mobile})
+    test.beforeEach(async({page})=>{
+      await preacceptCookies(page)
+      await page.addInitScript(()=>{
+        if(window.top===window) localStorage.setItem('@metravel/locale-preference:v1',JSON.stringify({version:1,mode:'explicit',locale:'ru'}))
+      })
+    })
+    test('@smoke visits content below the header on Home, search, Back and a long article (#3635)',async({page})=>{
+      const main=page.locator('#route-main-content')
+      const skip=page.locator('a[href="#route-main-content"]')
+      const skipNav=page.locator('a[href="#main-navigation"]')
+      const nextIsRouteControl=async()=>{
+        await expect(main).toBeFocused()
+        await expect(main).toHaveCount(1)
+        await expect(page.locator('#main-content #route-main-content')).toHaveCount(1)
+        await page.keyboard.press('Tab')
+        await expect.poll(()=>page.evaluate(()=>{
+          const item=document.activeElement
+          const marker=document.getElementById('route-main-content')
+          const boundary=marker?.closest('[data-screen-boundary="active"]')
+          return Boolean(item&&marker&&boundary?.contains(item)
+            && item!==marker && !item.closest('[inert], [aria-hidden="true"], [data-testid="main-header"]')
+            && (marker.compareDocumentPosition(item)&Node.DOCUMENT_POSITION_FOLLOWING))
+        })).toBe(true)
+      }
+      const useContentSkip=async()=>{
+        const previous=page.url()
+        await skip.focus()
+        await page.keyboard.press('Enter')
+        await nextIsRouteControl()
+        expect(page.url()).toBe(previous)
+      }
+      await page.goto('/',{waitUntil:'domcontentloaded'})
+      await expect(skip).toHaveCount(1)
+      await page.keyboard.press('Tab')
+      await expect(skip).toBeFocused()
+      await page.keyboard.press('Enter')
+      await nextIsRouteControl()
+
+      await skipNav.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('#main-navigation')).toBeFocused()
+
+      // Normal SPA navigation retains visited screens but only the focused
+      // screen may expose the public skip target.
+      const catalog=page.getByTestId('home-hero-cta-row').getByRole('button',{name:'Смотреть маршруты',exact:true})
+      if(mobile) await catalog.tap()
+      else await catalog.click()
+      await expect(page).toHaveURL(/\/search(?:[?#]|$)/)
+      await useContentSkip()
+      await expect(page.locator('[data-screen-boundary="active"]').getByRole('searchbox').filter({visible:true}).first()).toBeFocused()
+      await page.goBack()
+      await expect(page).toHaveURL(url=>url.pathname==='/')
+      await useContentSkip()
+      await expect(page.locator('#home-skip-cta')).toBeHidden()
+      await expect.poll(()=>page.evaluate(()=>document.activeElement?.id)).not.toBe('home-skip-cta')
+
+      await mockFallbackTravelDetails(page,{description:'<p>Длинный текст маршрута. '.repeat(800)+'</p>'})
+      await page.goto(`/travels/${FALLBACK_TRAVEL_SLUG}`,{waitUntil:'domcontentloaded'})
+      await useContentSkip()
+    })
+
+    test('@smoke reaches and opens routes before Home hydrates (#3635)',async({browser,baseURL})=>{
+      const raw=await browser.newContext({baseURL,viewport:{width,height:844},javaScriptEnabled:false})
+      try {
+        const page=await raw.newPage()
+        await page.goto('/',{waitUntil:'domcontentloaded'})
+        const skip=page.locator('a[href="#route-main-content"]')
+        const marker=page.locator('#route-main-content')
+        const fallback=page.locator('#home-skip-cta')
+        await expect(page.getByTestId('home-hero-cta-row')).toHaveCount(0)
+        await expect(fallback).toHaveCSS('clip-path','inset(50%)')
+        await skip.focus()
+        await page.keyboard.press('Enter')
+        await expect(marker).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(fallback).toBeFocused()
+        await expect(fallback).toHaveAccessibleName('Смотреть маршруты')
+        await expect(fallback).toHaveCSS('clip-path','none')
+        await page.keyboard.press('Enter')
+        await expect(page).toHaveURL(url=>url.pathname==='/search')
+      } finally { await raw.close() }
+    })
+
+    test('@smoke keeps structural main on raw and hydrated auth (#3635)',async({browser,page,baseURL})=>{
+      const raw=await browser.newContext({baseURL,viewport:{width,height:844},javaScriptEnabled:false})
+      try {
+        const serverPage=await raw.newPage()
+        const response=await serverPage.goto('/login',{waitUntil:'domcontentloaded'})
+        expect(response?.status()).toBe(200)
+        await expect(serverPage.locator('#main-content')).toHaveCount(1)
+        await expect(serverPage.locator('#main-content input')).not.toHaveCount(0)
+        await expect(serverPage.locator('#route-main-content')).toHaveCount(0)
+        await expect(serverPage.locator('a[href="#main-content"]')).toHaveCount(1)
+      } finally { await raw.close() }
+      await page.goto('/login',{waitUntil:'domcontentloaded'})
+      await expect(page.locator('#main-content')).toHaveCount(1)
+      await expect(page.locator('#route-main-content')).toHaveCount(0)
+      const skip=page.locator('a[href="#main-content"]')
+      await skip.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('#main-content')).toBeFocused()
+    })
+
+  })
+}

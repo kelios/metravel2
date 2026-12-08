@@ -62,6 +62,37 @@ describe('SkipLinks in the real React Native Web DOM (#2035)', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
 
+  it('focuses the post-header anchor, but retains structural fallback and separate navigation (#3635)', async () => {
+    const main = document.createElement('div')
+    main.id = 'main-content'
+    const nav = document.createElement('div')
+    nav.id = 'main-navigation'
+    const target = document.createElement('div')
+    target.id = 'route-main-content'
+    nav.appendChild(document.createElement('button'))
+    main.append(nav,target)
+    document.body.appendChild(main)
+    const scrollIntoView = jest.fn()
+    for (const node of [main,nav,target]) node.scrollIntoView = scrollIntoView
+    const key = (link: HTMLElement) =>
+      act(async () => { link.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})) })
+    try {
+      await act(async () => root.render(createElement(SkipLinks,{preferPostHeaderTarget:true})))
+      const skip = container.querySelector<HTMLElement>('a[href="#route-main-content"]')!
+      await key(skip)
+      expect(document.activeElement).toBe(target)
+      expect(target.tabIndex).toBe(-1)
+      await key(container.querySelector<HTMLElement>('a[href="#main-navigation"]')!)
+      expect(document.activeElement).toBe(nav)
+      target.remove()
+      await key(skip)
+      expect(document.activeElement).toBe(main)
+      expect(scrollIntoView).toHaveBeenCalledTimes(3)
+    } finally {
+      main.remove()
+    }
+  })
+
   it('keeps the block visible while Tab moves from one skip link to the next', async () => {
     const links = Array.from(container.querySelectorAll<HTMLElement>('[tabindex="0"]'))
     expect(links).toHaveLength(2)

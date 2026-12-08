@@ -93,17 +93,25 @@ test.describe('Accessibility — keyboard', () => {
     });
     await page.keyboard.press('Tab');
 
+    // This audit can run on /search via E2E_TRAVELS_LIST_PATH or on the
+    // default /travelsby. Assert the real route-specific fragment, not just
+    // whichever element happened to receive focus.
+    const pathname = new URL(page.url()).pathname;
+    const usesPostHeaderTarget = pathname === '/' || pathname === '/search' || /^\/travels\/[^/]+$/.test(pathname);
+    const expectedId = usesPostHeaderTarget ? 'route-main-content' : 'main-content';
     const focusedElement = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement | null;
       return {
         label: element?.getAttribute('aria-label') || '',
         role: element?.getAttribute('role') || '',
+        href: element?.getAttribute('href') || '',
         html: element?.outerHTML.slice(0, 500) || '<none>',
       };
     });
     expect(focusedElement, `first Tab focused ${focusedElement.html}`).toMatchObject({
       label: 'Перейти к основному содержимому',
       role: 'link',
+      href: `#${expectedId}`,
     });
     await page.keyboard.press('Enter');
 
@@ -111,7 +119,7 @@ test.describe('Accessibility — keyboard', () => {
       const element = document.activeElement as HTMLElement | null;
       return { id: element?.id || '', html: element?.outerHTML.slice(0, 500) || '<none>' };
     });
-    expect(activeAfterSkip.id, `skip activation focused ${activeAfterSkip.html}`).toBe('main-content');
+    expect(activeAfterSkip.id, `skip activation focused ${activeAfterSkip.html}`).toBe(expectedId);
   });
 
   test('keyboard focus reaches an interactive control with a visible focus ring', async ({ page }) => {
