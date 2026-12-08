@@ -1,6 +1,7 @@
 import type { ImmutableRequest } from 'expo-server'
 import { loadTravelRoute, projectTravelLoaderPayload, renderCalendarDate, resolveTravelLoaderSegment } from '@/components/travel/details/travelRouteLoader'
 import { setResponseHeaders } from 'expo-server'
+import { getTravelGoogleRouteMode } from '@/utils/travelNavigatorLinks'
 
 jest.mock('expo-server', () => ({ setResponseHeaders: jest.fn() }))
 
@@ -69,6 +70,44 @@ describe('travel route loader', () => {
     expect(first?.linkGraph).toEqual(graph)
     expect(setResponseHeaders).toHaveBeenCalledWith({ 'X-Metravel-Travel-Graph-State': 'available' })
     expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('carries article catalog IDs through the initial server response for #3592', async () => {
+    const categorized = {
+      ...article,
+      categories: [20, 2, 22],
+      transports: [16],
+      travelAddress: [{ id: 700, coord: '49.6358750,6.1755778', categories: [2] }],
+    }
+    fetchMock.mockImplementation(async (url: string) => ({ ok: true, status: 200,
+      json: async () => url.includes('/quests/web/discovery/') ? graph : categorized }))
+    const payload = await loadTravelRoute(request(), { param: 'demo' })
+    expect(payload?.travel).toHaveProperty('categories', [20, 2, 22])
+    expect(payload?.travel).not.toHaveProperty('transports')
+    expect(payload?.travel.travelAddress).toEqual(categorized.travelAddress)
+
+    const serialized = JSON.parse(JSON.stringify(payload)) as { travel: { categories?: number[] } }
+    const filters = {
+      categories: [{ id: 2, name: 'Поход' }, { id: 20, name: 'Самостоятельное путешествие' },
+        { id: 22, name: 'Треккинг' }],
+      quick_filters: [{ id: 'walking', where: { categories: [2, 21, 22] } }],
+    }
+    expect(getTravelGoogleRouteMode(serialized.travel.categories, filters)).toBe('walking')
+    expect(getTravelGoogleRouteMode([20], filters)).toBe('driving')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not project malformed category IDs or infer them from point data', () => {
+    expect(projectTravelLoaderPayload({
+      ...article, categories: [2, '21', 0, 2, {}, null, 2.5, 22],
+    }, 'demo').travel).toHaveProperty('categories', [2, 22])
+    expect(projectTravelLoaderPayload({ ...article, categories: [] }, 'demo').travel)
+      .toHaveProperty('categories', [])
+    for (const raw of [article, { ...article, categories: ['22', 0, null] },
+      { ...article, categories: { id: 22 } },
+      { ...article, travelAddress: [{ id: 7, name: 'Hiking', categories: [22] }] }]) {
+      expect(projectTravelLoaderPayload(raw, 'demo').travel).not.toHaveProperty('categories')
+    }
   })
 
   it('stamps the Minsk calendar day of the render for date-dependent lines (#3563)', async () => {
