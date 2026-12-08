@@ -517,6 +517,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const answerErrorA11yProps: object = Platform.OS === 'web' && emptyAnswerError
     ? { nativeID: answerErrorId, role: 'alert' }
     : {}
+  const navToggleA11yProps: object = Platform.OS === 'web' ? { 'aria-expanded': navExpanded } : {}
   const hintToggleA11yProps: object = Platform.OS === 'web'
     ? { 'aria-expanded': hintVisible, 'aria-controls': hintRegionId }
     : {}
@@ -997,7 +998,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                       <Pressable style={styles.navButton} onPress={openDefaultMap} hitSlop={6} accessibilityRole="button" accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.otkryt_navigatsiyu_4d8f628e')}>
                         <Text style={styles.navButtonText}>{i18nT('quests:components.quests.questWizardStepCard.navigatsiya_01b17385')}</Text>
                       </Pressable>
-                      <Pressable style={styles.navToggle} onPress={toggleNavigationOptions} hitSlop={6} accessibilityRole="button" accessibilityLabel={navExpanded ? i18nT('quests:components.quests.questWizardStepCard.skryt_varianty_navigatsii_6ab5fa55') : i18nT('quests:components.quests.questWizardStepCard.pokazat_varianty_navigatsii_1872f9c6')}>
+                      <Pressable style={styles.navToggle} onPress={toggleNavigationOptions} hitSlop={6} accessibilityRole="button" accessibilityState={{ expanded: navExpanded }} {...navToggleA11yProps} accessibilityLabel={navExpanded ? i18nT('quests:components.quests.questWizardStepCard.skryt_varianty_navigatsii_6ab5fa55') : i18nT('quests:components.quests.questWizardStepCard.pokazat_varianty_navigatsii_1872f9c6')}>
                         <Text style={styles.navToggleText}>{navExpanded ? '▲' : '▼'}</Text>
                       </Pressable>
                       <Pressable style={styles.coordsButton} onPress={copyCoords} hitSlop={6} accessibilityRole="button" accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.kopirovat_koordinaty_value1_value2_6750202e', { value1: step.lat.toFixed(4), value2: step.lng.toFixed(4) })}>
@@ -1011,13 +1012,13 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                     </View>
                     {navExpanded && (
                       <View style={styles.navDropdown}>
-                        <Pressable style={styles.navOption} onPress={() => openNavigationOption('google')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.google_maps_5202efe6')}</Text></Pressable>
-                        {Platform.OS === 'ios' && (<Pressable style={styles.navOption} onPress={() => openNavigationOption('apple')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.apple_maps_7e7eb0fd')}</Text></Pressable>)}
-                        <Pressable style={styles.navOption} onPress={() => openNavigationOption('organic')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.organic_maps_85e3792b')}</Text></Pressable>
-                        <Pressable style={styles.navOption} onPress={() => openNavigationOption('waze')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.waze_219962a9')}</Text></Pressable>
-                        <Pressable style={styles.navOption} onPress={() => openNavigationOption('yandex')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.yandeks_navigator_889d6713')}</Text></Pressable>
-                        <Pressable style={styles.navOption} onPress={() => openNavigationOption('mapsme')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.maps_me_e3d32aec')}</Text></Pressable>
-                        <Pressable style={styles.navOption} onPress={() => openNavigationOption('osm')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.openstreetmap_94cca6ca')}</Text></Pressable>
+                        <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => openNavigationOption('google')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.google_maps_5202efe6')}</Text></Pressable>
+                        {Platform.OS === 'ios' && (<Pressable style={styles.navOption} accessibilityRole="button" onPress={() => openNavigationOption('apple')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.apple_maps_7e7eb0fd')}</Text></Pressable>)}
+                        <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => openNavigationOption('organic')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.organic_maps_85e3792b')}</Text></Pressable>
+                        <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => openNavigationOption('waze')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.waze_219962a9')}</Text></Pressable>
+                        <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => openNavigationOption('yandex')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.yandeks_navigator_889d6713')}</Text></Pressable>
+                        <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => openNavigationOption('mapsme')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.maps_me_e3d32aec')}</Text></Pressable>
+                        <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => openNavigationOption('osm')}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardStepCard.openstreetmap_94cca6ca')}</Text></Pressable>
                       </View>
                     )}
                   </>
