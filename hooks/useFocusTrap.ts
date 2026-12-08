@@ -7,6 +7,8 @@ import { Platform } from 'react-native';
 interface UseFocusTrapOptions {
   enabled?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
+  /** Opt in when the container has tabIndex=-1 and controls can mount later. */
+  focusContainerWhenEmpty?: boolean;
   returnFocus?: RefObject<HTMLElement | null>;
   onEscape?: () => void;
 }
@@ -19,7 +21,7 @@ export function useFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
   options: UseFocusTrapOptions = {}
 ) {
-  const { enabled = true, initialFocus, returnFocus, onEscape } = options;
+  const { enabled = true, initialFocus, focusContainerWhenEmpty = false, returnFocus, onEscape } = options;
   const previousActiveElement = useRef<HTMLElement | null>(null);
 
   const effect = Platform.OS === 'web' ? useLayoutEffect : useEffect;
@@ -103,7 +105,7 @@ export function useFocusTrap(
       const focusTarget = initialTarget && candidates.includes(initialTarget) && isFocusable(initialTarget)
         ? initialTarget
         : candidates.find(isFocusable);
-      focusTarget?.focus();
+      (focusTarget ?? (focusContainerWhenEmpty ? container : null))?.focus();
     };
     focusInitialElement();
     const initialFocusFrame =
@@ -121,6 +123,7 @@ export function useFocusTrap(
       e.preventDefault();
 
       if (focusableElements.length === 0) {
+        if (focusContainerWhenEmpty) container.focus();
         return;
       }
 
@@ -201,5 +204,5 @@ export function useFocusTrap(
         }
       }
     };
-  }, [enabled, containerRef, initialFocus, returnFocus, onEscape]);
+  }, [enabled, containerRef, initialFocus, focusContainerWhenEmpty, returnFocus, onEscape]);
 }

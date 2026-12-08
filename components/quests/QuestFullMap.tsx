@@ -224,6 +224,7 @@ function QuestFullMap({
     const closeFullscreen = useCallback(() => setFullscreenVisible(false), []);
     useFocusTrap(fullscreenDialogRef, {
         enabled: Platform.OS === 'web' && fullscreenVisible,
+        focusContainerWhenEmpty: true,
         returnFocus: fullscreenTriggerRef,
         onEscape: closeFullscreen,
     });
@@ -611,7 +612,7 @@ function QuestFullMap({
                           ref={fullscreenDialogRef}
                           style={styles.fullscreenOverlay}
                           pointerEvents="auto"
-                          {...webAccessibilityProps({ role: 'dialog', 'aria-modal': true, 'aria-label': title })}
+                          {...webAccessibilityProps({ role: 'dialog', tabIndex: -1, 'aria-modal': true, 'aria-label': title })}
                       >
                           <QuestFullMap
                               steps={steps}

@@ -449,6 +449,7 @@ for (const width of [1440, 390]) {
           fullscreenDialog.evaluate((el) => el.contains(document.activeElement))
         ).toBe(true)
         await expect(fullscreenDialog).toHaveAttribute('aria-modal', 'true')
+        await expect(fullscreenDialog).toHaveAttribute('tabindex', '-1')
         await expectMapFocus()
         await introPage.keyboard.press('Tab')
         await expectMapFocus()
