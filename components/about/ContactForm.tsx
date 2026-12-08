@@ -115,6 +115,8 @@ export const ContactForm: React.FC<ContactFormProps> = ({
           style={styles.honeypot}
           value={hp}
           onChangeText={onChangeHp}
+          aria-hidden={true}
+          tabIndex={-1}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           autoComplete="off"
