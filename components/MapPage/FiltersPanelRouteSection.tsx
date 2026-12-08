@@ -200,7 +200,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
           )
         }
       >
-        {/* In the mobile web sheet, keep both choices and Cancel in the scroll flow. */}
+        {/* Keep web address choices in the scroll flow, clear of the draft card and Cancel. */}
         {onAddressSelect && (
           <RouteBuilder
             startSelected={startSelected}
@@ -211,7 +211,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
             onSwap={hasAddressDraft ? undefined : swapStartEnd}
             onClear={onClearRoute}
             addressDrafts={addressDrafts}
-            inlineAddressResults={Platform.OS === 'web' && isMobile}
+            inlineAddressResults={Platform.OS === 'web'}
             compact
           />
         )}
