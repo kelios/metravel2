@@ -10,10 +10,27 @@ const {
   killProcessTree,
   signalExitCode,
   waitForProcessExit,
+  watchBuildFailure,
   withTemporaryEnvOverrides,
 } = require('../../scripts/e2e-webserver');
 
 describe('e2e webserver build lifecycle', () => {
+  it('reports an early exporter exit instead of waiting for a missing HTML file', async () => {
+    const child = new EventEmitter();
+    const failure = watchBuildFailure(child, () => false);
+    child.emit('exit', 1, null);
+    await expect(failure).rejects.toThrow('code=1, signal=null');
+  });
+
+  it('does not report the graceful shutdown after artifacts are ready as an early failure', async () => {
+    const child = new EventEmitter();
+    const onFailure = jest.fn();
+    void watchBuildFailure(child, () => true).catch(onFailure);
+    child.emit('exit', null, 'SIGTERM');
+    await Promise.resolve();
+    expect(onFailure).not.toHaveBeenCalled();
+  });
+
   it('waits for the export process to exit before serving the build', async () => {
     const child = new EventEmitter() as EventEmitter & {
       exitCode: number | null;

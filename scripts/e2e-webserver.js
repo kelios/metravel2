@@ -482,6 +482,19 @@ function getGitBuildStamp(cwd) {
   return result;
 }
 
+function watchBuildFailure(build, artifactsReady) {
+  return new Promise((_, reject) => {
+    build.once('error', (error) => {
+      reject(new Error(`[e2e-webserver] Failed to start web export: ${error.message}`));
+    });
+    build.once('exit', (code, signal) => {
+      if (!artifactsReady() && (code !== 0 || signal)) {
+        reject(new Error(`[e2e-webserver] Web export stopped before the server was ready (code=${code}, signal=${signal})`));
+      }
+    });
+  });
+}
+
 async function main() {
   const buildTimeoutMs = Number(process.env.E2E_BUILD_TIMEOUT_MS || '540000'); // 9 minutes
   const buildExitGraceMs = Number(process.env.E2E_BUILD_EXIT_GRACE_MS || '15000');
@@ -567,11 +580,8 @@ async function main() {
             stdio: ['ignore', 'pipe', 'pipe'],
             env: sanitizedEnv(process.env),
           });
-          const buildStartFailure = new Promise((_, reject) => {
-            build.once('error', (error) => {
-              reject(new Error(`[e2e-webserver] Failed to start web export: ${error.message}`));
-            });
-          });
+          let artifactsReady = false;
+          const onBuildError = watchBuildFailure(build, () => artifactsReady);
           pipeBuildOutput(build.stdout, process.stdout);
           pipeBuildOutput(build.stderr, process.stderr);
 
@@ -584,6 +594,7 @@ async function main() {
               await waitForFile(requiredRoutePath, buildTimeoutMs);
             }
 
+            artifactsReady = true;
             const exitedWithoutInterruption = await waitForProcessExit(build, buildExitGraceMs);
             if (exitedWithoutInterruption && build.exitCode !== 0) {
               throw new Error(`[e2e-webserver] Web export exited with code ${build.exitCode}`);
@@ -602,7 +613,7 @@ async function main() {
             writeJson(distMetaPath, buildMeta);
           };
           try {
-            await Promise.race([buildStartFailure, interruption.promise, buildLifecycle()]);
+            await Promise.race([onBuildError, interruption.promise, buildLifecycle()]);
           } catch (error) {
             buildFailure = error;
           } finally {
@@ -670,4 +681,5 @@ module.exports = {
   signalExitCode,
   withTemporaryEnvOverrides,
   waitForProcessExit,
+  watchBuildFailure,
 };

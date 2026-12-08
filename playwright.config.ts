@@ -29,6 +29,10 @@ const E2E_WEB_PORT = Number(process.env.E2E_WEB_PORT || '8085');
 const baseURL = process.env.BASE_URL || `http://127.0.0.1:${E2E_WEB_PORT}`;
 const USE_EXISTING_SERVER = process.env.E2E_NO_WEBSERVER === '1' && !!process.env.BASE_URL;
 const webServerEnv = { ...process.env } as Record<string, string | undefined>;
+const requestedBuildTimeout = Number(process.env.E2E_BUILD_TIMEOUT_MS);
+const webServerTimeout = Number.isFinite(requestedBuildTimeout) && requestedBuildTimeout > 0
+  ? Math.max(600_000, requestedBuildTimeout + 60_000)
+  : 600_000;
 
 // Regression E2E is fail-closed: an omitted target means the local backend, never production.
 // Production checks are a separate, read-only suite with an explicit opt-in.
@@ -86,7 +90,8 @@ export default defineConfig({
         // Local runs can leave the dev server running if Playwright is interrupted.
         // Reuse it instead of failing with EADDRINUSE.
         reuseExistingServer: process.env.CI ? false : true,
-        timeout: 600_000,
+        timeout: webServerTimeout,
+        stdout: process.env.CI ? 'pipe' : 'ignore',
         env: {
           ...webServerEnv,
           E2E_WEB_PORT: String(E2E_WEB_PORT),

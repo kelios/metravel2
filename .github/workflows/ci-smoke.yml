@@ -302,6 +302,9 @@ jobs:
 
       - name: Run selective e2e smoke
         if: steps.e2e_decision.outputs.should_run == 'true'
+        env:
+          # A cold Expo export can outlast the 9-minute local artifact limit.
+          E2E_BUILD_TIMEOUT_MS: '720000'
         run: node scripts/run-e2e-changed.js --changed-files-file changed_files.txt
 
       - name: Upload selective e2e decision snapshot
