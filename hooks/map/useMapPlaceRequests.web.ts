@@ -6,7 +6,9 @@ import type { PlaceRequest } from '@/api/placeRequests'
 import { queryKeys } from '@/api/queryKeys'
 import { usePlaceRequest, usePlaceRequests } from '@/hooks/usePlaceRequests'
 import { useLocale, useTranslation } from '@/i18n/LocaleProvider'
+import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent'
 import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig'
+import { isMapUrlSyncPath } from './useMapUrlStateSync'
 
 const LAYER_ID = 'belarus-place-requests'
 const EMPTY_REQUESTS: PlaceRequest[] = []
@@ -97,7 +99,20 @@ export function useMapPlaceRequests(isFocused: boolean, urlId: string | null) {
     setState((current) => ({ ...current, panel: 'list' }))
   }, [])
   const openRequest = useCallback((id: string) => {
-    setState((current) => ({ ...current, panel: { requestId: id } }))
+    const requestId = normalizePlaceRequestId(id)
+    if (!requestId) return
+    setState((current) => ({ ...current, panel: { requestId } }))
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (!isMapUrlSyncPath(url.pathname)) return
+    // Like the map's filters, selection enriches the current link rather
+    // than navigating/remounting the map or making a browser history entry.
+    url.searchParams.set('place_request_id', requestId)
+    try {
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    } catch {
+      // Address-bar access is optional; the local invitation still opens.
+    }
   }, [])
   const close = useCallback(() => {
     setState((current) => ({ ...current, panel: null }))

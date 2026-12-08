@@ -134,3 +134,17 @@ it('does not move focus the person already placed elsewhere', async () => {
     elsewhere.remove()
   }
 })
+
+it('recovers focus on the actual invitation title when its collection link disappears', async () => {
+  mockParams = { source: 'author_page', region: 'gomel' }
+  await renderScreen()
+  await waitFor(() => expect(readMore(vetka.id)).not.toBeNull())
+  readMore(vetka.id)!.focus()
+  expect(document.activeElement).toBe(readMore(vetka.id))
+  mockParams = { ...mockParams, request: vetka.id }
+  await renderScreen()
+  const heading = () => container.querySelector(`[data-testid="place-request-card-${vetka.id}"] h3`)
+  await waitFor(() => expect(heading()?.textContent).toBe(vetka.name))
+  await waitFor(() => expect(document.activeElement).toBe(heading()))
+  expect(heading()?.getAttribute('tabindex')).toBe('-1')
+})
