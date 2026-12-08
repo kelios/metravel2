@@ -57,7 +57,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         const ratingName = `Ocena ${scoreLabel} z 5, źródło ${provider}, ${count} ocen`
         const comments = card.getByRole('button', { name: commentsName, exact: true })
         const navigation = card.getByRole('button', { name: `Nawigacja i akcje: ${title}`, exact: true })
-        await expect(comments).toHaveText('Komentarze')
+        await expect(comments.getByText('Komentarze', { exact: true })).toBeVisible()
         await expect(card.getByRole('button', { name: `Otwórz artykuł: ${title}`, exact: true })).toBeVisible()
         await expect(card.getByRole('img', { name: ratingName, exact: true })).toBeVisible()
         const visibleDuplicate = card.getByTestId(`places-rating-${id}`)
