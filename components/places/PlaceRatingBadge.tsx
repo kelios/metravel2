@@ -60,6 +60,8 @@ function PlaceRatingBadge({ rating, style, testID = 'place-rating-badge', announ
   const valueLabel = formatRatingValue(rating.value)
   const countLabel = formatCount(rating.count)
   const webSummary = Platform.OS === 'web' && announceWebVoteCount
+  // Chromium still includes text descendants of an image role in its AX snapshot.
+  const visualTextHidden = webSummary || undefined
   const scoreLabel = i18nT(
     'map:components.places.PlaceRatingBadge.reyting_value1_iz_5_istochnik_value2_dd3a3e3d',
     { value1: valueLabel, value2: providerLabel || '—' },
@@ -80,12 +82,12 @@ function PlaceRatingBadge({ rating, style, testID = 'place-rating-badge', announ
       accessibilityRole={webSummary ? 'image' : 'text'}
       accessibilityLabel={accessibleName}
     >
-      <Text style={styles.star}>★</Text>
-      <Text style={styles.value}>{valueLabel}</Text>
+      <Text aria-hidden={visualTextHidden} style={styles.star}>★</Text>
+      <Text aria-hidden={visualTextHidden} style={styles.value}>{valueLabel}</Text>
       {showProvider ? (
         <>
-          <Text style={styles.separator}>·</Text>
-          <Text style={styles.provider} numberOfLines={1}>
+          <Text aria-hidden={visualTextHidden} style={styles.separator}>·</Text>
+          <Text aria-hidden={visualTextHidden} style={styles.provider} numberOfLines={1}>
             {providerLabel}
           </Text>
         </>
@@ -94,7 +96,7 @@ function PlaceRatingBadge({ rating, style, testID = 'place-rating-badge', announ
         // Пилюля ограничена maxWidth, а русская компактная строка длиннее
         // английской («(12,5 тыс.)» против «(12.5k)») — счётчику нужен свой
         // выход по ширине, иначе Yoga режет его на Android (#1457).
-        <Text style={styles.count} numberOfLines={1}>
+        <Text aria-hidden={visualTextHidden} style={styles.count} numberOfLines={1}>
           ({countLabel})
         </Text>
       ) : null}

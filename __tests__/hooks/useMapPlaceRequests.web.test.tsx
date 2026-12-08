@@ -123,3 +123,29 @@ it('keeps both reads idle when the pilot is off', async () => {
   expect(fetchPlaceRequests).not.toHaveBeenCalled()
   expect(fetchPlaceRequest).not.toHaveBeenCalled()
 })
+
+it('replaces only the invitation anchor, without changing history or map parameters', async () => {
+  const previous = window.location.href
+  const previousState = window.history.state
+  const state = { key: 'router-state' }
+  const original = '/map?place_request_id=ca782c98-f5ed-4d81-b440-3711f0d72128&radius=60&tag=one&tag=two#map'
+  const enteredId = new URL(original, previous).searchParams.get('place_request_id')
+  try {
+    window.history.replaceState(state, '', original)
+    const length = window.history.length
+    const { result } = await renderHook(() => useMapPlaceRequests(true, enteredId), { wrapper: createWrapper() })
+    await act(async () => { result.current.openRequest(invitation.id) })
+    expect(result.current.panel).toEqual({ requestId: invitation.id })
+    expect(window.location.pathname).toBe('/map')
+    expect(window.location.search).toBe(`?place_request_id=${invitation.id}&radius=60&tag=one&tag=two`)
+    expect(window.location.hash).toBe('#map')
+    expect(window.history.state).toEqual(state)
+    expect(window.history.length).toBe(length)
+
+    window.history.replaceState(state, '', '/places/help?region=brest')
+    await act(async () => { result.current.openRequest(invitation.id) })
+    expect(window.location.search).toBe('?region=brest')
+  } finally {
+    window.history.replaceState(previousState, '', previous)
+  }
+})

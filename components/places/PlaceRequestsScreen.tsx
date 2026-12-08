@@ -178,6 +178,7 @@ export default function PlaceRequestsScreen() {
                   request={request}
                   regionLabel={getRegionLabel(request.region)}
                   source={source}
+                  recoverHeadingFocus
                 />
               ))}
             </View>
