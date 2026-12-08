@@ -112,6 +112,8 @@ export type QuestWizardProps = {
     onFinaleVideoRetry?: () => void;
     /** Доп. блок под экскурсиями (напр. «Путешествия по этому городу») */
     relatedTravelsSlot?: React.ReactNode;
+    /** Public web intro only; the existing print handler remains shared. */
+    showIntroPrint?: boolean;
     /** Email-захват под контентом квеста (INV2-06): «пришлём этот квест на почту» */
     subscribeSlot?: React.ReactNode;
     /** Readonly-рейтинг квеста под заголовком в шапке */
@@ -163,7 +165,7 @@ const useQuestWizardTheme = (isMobile: boolean, screenW: number) => {
     return { colors, styles };
 };
 // ===================== ОСНОВНОЙ КОМПОНЕНТ =====================
-export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, cityId, publicQuestUrl, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
+export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, showIntroPrint, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, cityId, publicQuestUrl, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
     const { t } = useTranslation();
     const allSteps = useMemo(() => intro ? [intro, ...steps] : steps, [intro, steps]);
     const resolvedCountModel = useMemo(
@@ -851,6 +853,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 introSummarySlot={Platform.OS === 'web' ? (
                                     <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} />
                                 ) : undefined}
+                                onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}
                                 guestFreeSteps={Platform.OS === 'web' && guestMode ? guestFreeSteps : undefined}
                                 introSlot={introTrustBar}
                             />
