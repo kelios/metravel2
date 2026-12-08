@@ -1,7 +1,7 @@
-import type { Ref } from 'react'
+import { useEffect, useRef, type Ref } from 'react'
 import { useRouter, type Href } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
-import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native'
+import { Platform, Pressable, StyleSheet, View, type ViewInstance, type TextInstance } from 'react-native'
 
 import type { PlaceRequest } from '@/api/placeRequests'
 import Button from '@/components/ui/Button'
@@ -13,6 +13,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { openExternalUrl } from '@/utils/externalLinks'
+import { recoverWebFocus } from '@/utils/webFocusRecovery'
 import { trackPlaceContribution } from '@/utils/placeContributionAnalytics'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { buildPlaceRequestCreateHref, type PlaceContributionSource } from '@/utils/placeRequestCreateIntent'
@@ -23,6 +24,7 @@ export default function PlaceRequestCard({
   source,
   readMoreHref,
   readMoreRef,
+  recoverHeadingFocus = false,
 }: {
   request: PlaceRequest
   regionLabel: string
@@ -34,6 +36,8 @@ export default function PlaceRequestCard({
   readMoreHref?: string
   /** Цель возврата фокуса, когда человек вернулся из подробностей этого места (#3699). */
   readMoreRef?: Ref<ViewInstance>
+  /** The previous link/button disappears when opening this full card on web. */
+  recoverHeadingFocus?: boolean
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -41,6 +45,11 @@ export default function PlaceRequestCard({
   const router = useRouter()
   const { id, name, description, preview, publicTravelUrl, status } = request
   const isOpen = status === 'open'
+  const headingRef = useRef<TextInstance>(null)
+  const isHeadingFocusTarget = Platform.OS === 'web' && recoverHeadingFocus
+  useEffect(() => {
+    if (isHeadingFocusTarget) recoverWebFocus(headingRef.current as unknown as HTMLElement | null)
+  }, [id, isHeadingFocusTarget])
   const impression = useTrackedImpression(`place-contribution:${source}:${id}`, () => {
     if (isOpen) trackPlaceContribution('impression', { source, requestId: id })
   })
@@ -113,7 +122,12 @@ export default function PlaceRequestCard({
       </View>
       <View style={styles.content}>
         <View style={styles.copy}>
-          <Heading level={3}>{name}</Heading>
+          <Heading
+            level={3}
+            {...(isHeadingFocusTarget ? { ref: headingRef, tabIndex: -1 } : null)}
+          >
+            {name}
+          </Heading>
           <Body variant="small" muted>
             {request.categoryName ? `${regionLabel} · ${request.categoryName}` : regionLabel}
           </Body>

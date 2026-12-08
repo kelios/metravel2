@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ScrollView, StyleSheet, View, type ViewInstance } from 'react-native'
+import { ScrollView, StyleSheet, View, type ViewInstance, type TextInstance } from 'react-native'
 
 import PlaceRequestCard from '@/components/places/PlaceRequestCard'
 import WeatherLegend from '@/components/MapPage/WeatherLegend'
@@ -25,15 +25,32 @@ export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
   const colors = useThemedColors()
   const router = useRouter()
   const legendRef = useRef<ViewInstance>(null)
+  const statusRef = useRef<TextInstance>(null)
+  const [listSelection, setListSelection] = useState<string | null>(null)
   const { layer, legendHost, panel, detailData } = state
-  if (!layer) return null
-
   const title = t('places:contributions.map.layer')
   const isList = panel === 'list'
   const isLoading = isList ? state.listLoading : state.detailLoading
   const hasError = isList ? state.listError : state.detailError
   const retry = isList ? state.retryList : state.retryDetail
+  // The dialog stays mounted across list → detail, so its focus trap does not
+  // see the list item's removal. Give the pending state or real title focus
+  // only if that removal left focus on the document.
+  const recoverDetailFocus = !!layer && !!panel && panel !== 'list' && panel.requestId === listSelection
+  const hasDetailStatus = recoverDetailFocus && (isLoading || hasError || !detailData)
+  useEffect(() => {
+    if (hasDetailStatus) recoverWebFocus(statusRef.current as unknown as HTMLElement | null)
+  }, [hasDetailStatus, listSelection])
+  if (!layer) return null
+
+  const statusFocusProps = hasDetailStatus ? { ref: statusRef, tabIndex: -1 } : {}
+  function openList() {
+    setListSelection(null)
+    state.openList()
+  }
+
   function closePanel() {
+    setListSelection(null)
     state.close()
     if (typeof document === 'undefined') return
     // The modal restores its trigger if it still exists. A retired pin can
@@ -43,22 +60,25 @@ export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
 
   const content = (
     <View style={styles.content}>
-      {isLoading ? <Body muted>{t('places:contributions.loading')}</Body> : hasError ? (
+      {isLoading ? <Body muted {...statusFocusProps}>{t('places:contributions.loading')}</Body> : hasError ? (
         <>
-          <Body>{t('places:contributions.loadError')}</Body>
+          <Body {...statusFocusProps}>{t('places:contributions.loadError')}</Body>
           <Button label={t('places:contributions.retry')} onPress={() => { void retry() }} />
         </>
       ) : isList ? (
         <>
           <Body muted>{t('places:contributions.map.legend')}</Body>
           {layer.markers.length ? layer.markers.map(({ id, name }) => (
-            <Button key={id} label={name} variant="secondary" onPress={() => state.openRequest(id)} fullWidth />
+            <Button key={id} label={name} variant="secondary" onPress={() => {
+              setListSelection(id)
+              state.openRequest(id)
+            }} fullWidth />
           )) : <Body>{t('places:contributions.empty')}</Body>}
         </>
       ) : detailData ? (
-        <PlaceRequestCard request={detailData} regionLabel={detailData.address} source="map" />
+        <PlaceRequestCard request={detailData} regionLabel={detailData.address} source="map" recoverHeadingFocus={recoverDetailFocus} />
       ) : (
-        <Body>{t('places:contributions.unavailable')}</Body>
+        <Body {...statusFocusProps}>{t('places:contributions.unavailable')}</Body>
       )}
       {isList ? (
         <Button label={t('places:contributions.backToRequests')} variant="ghost" onPress={() => {
@@ -66,7 +86,7 @@ export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
           router.push(buildPlaceRequestsHref('map') as Href)
         }} />
       ) : (
-        <Button label={t('places:contributions.map.list')} variant="ghost" onPress={state.openList} />
+        <Button label={t('places:contributions.map.list')} variant="ghost" onPress={openList} />
       )}
     </View>
   )
@@ -83,7 +103,7 @@ export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
             icon={<Feather name="heart" size={16} color={colors.dangerDark} />}
             variant="secondary"
             style={styles.legendButton}
-            onPress={state.openList}
+            onPress={openList}
             testID="map-place-requests-legend"
           />
         </View>,
