@@ -20,6 +20,8 @@ export const tripsGenerated1 = {
   "app.tabs.trip_rules.ukazyvayte_dostovernuyu_informatsiyu_o_poezd_7237b770": "Provide accurate information about the trip, requirements for participants, costs and risks.",
   "app.tabs.trip_rules.vse_usloviya_poezdki_marshrut_rashody_sroki__2dae8b64": "All travel conditions (route, expenses, timing, responsibility) are agreed upon by the participants independently.",
   "app.tabs.trip_rules.vy_otvechaete_za_korrektnost_opisaniya_i_za__92909a31": "You are responsible for ensuring that the description is correct and that you comply with applicable laws. Don't promise security guarantees you cannot provide.",
+  "app.tabs.trips.plan.create.account_required_description": "Sign in or create an account to save your route and find travel companions.",
+  "app.tabs.trips.plan.create.account_required_title": "You need an account to create a trip",
   "app.tabs.trips.plan.create.chtoby_sozdavat_poezdki_sobirat_poputchikov__7e4752ea": "to create trips, gather travel companions and save your route.",
   "app.tabs.trips.plan.create.voydite_2712f737": "Sign in",
   "app.tabs.trips.plan.create.voydite_v_akkaunt_ec929ad4": "Login to your account",

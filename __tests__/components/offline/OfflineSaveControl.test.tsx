@@ -4,7 +4,11 @@
 // со страницы. Тач-таргет на mobile/native ≥44 (48 на Android) проверяем здесь,
 // потому что headless-превью не переключает RN Web на мобильный брейкпоинт.
 import React from 'react';
+import { Platform } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 const mockCancelOperation = jest.fn();
 const mockRetryOperation = jest.fn(() => Promise.resolve());
@@ -221,6 +225,20 @@ describe('OfflineSaveControl', () => {
 
     await fireEvent.press(screen.getByTestId('offline-save-chip'));
     expect(mockRetryOperation).toHaveBeenCalledWith('travel:42');
+  });
+
+  it('открывает библиотеку из сохранённой копии на web, не изменяя её', async () => {
+    const originalOS = Platform.OS;
+    (Platform.OS as string) = 'web';
+    try {
+      mockUseOfflineCatalog.mockReturnValue({ ...baseCatalogState, items: [savedManifest] });
+      const { onSave } = await renderControl();
+      await fireEvent.press(screen.getByTestId('offline-save-chip'));
+      await fireEvent.press(screen.getByRole('button', { name: 'offline:settingsTitle' }));
+      expect(mockPush).toHaveBeenCalledWith('/offline');
+      expect(onSave).not.toHaveBeenCalled();
+      expect(mockRemove).not.toHaveBeenCalled();
+    } finally { (Platform.OS as string) = originalOS; }
   });
 
   it('даёт удалить сохранённую копию со страницы, а не только из библиотеки', async () => {

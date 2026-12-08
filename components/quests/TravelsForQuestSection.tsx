@@ -14,6 +14,10 @@ import { buildTravelPath, buildTravelPathFromTravel } from '@/utils/routePaths'
 
 
 const MAX_TRAVELS = 4
+// The existing near-location endpoint measures from a single coordinate: the
+// first actual quest stop. Keep the web detail block local and say so in its copy;
+// a country, title match or an unverified semantic neighbour is not evidence.
+const MAX_QUEST_START_DISTANCE_KM = 3
 
 type Props = {
   cityName?: string | null
@@ -21,6 +25,8 @@ type Props = {
   countryCode?: string | null
   /** Координаты точек квеста для матчинга travel по близости. */
   coords?: Array<{ lat: number; lng: number }>
+  /** The public web quest detail may only show articles near its first stop. */
+  nearQuestStart?: boolean
   /**
    * Статья, у которой на странице уже есть свой вход: на хабе города — статья-маршрут
    * из выбора квеста (`utils/questCityRouteArticles.js`). Раздел её не повторяет,
@@ -33,7 +39,7 @@ type Props = {
  * Блок «Путешествия по этому городу» на странице квеста — обратная
  * перелинковка квест → travel-статьи того же города/рядом.
  */
-export function TravelsForQuestSection({ cityName, countryName, countryCode, coords, excludeTravelId = null }: Props) {
+export function TravelsForQuestSection({ cityName, countryName, countryCode, coords, nearQuestStart = false, excludeTravelId = null }: Props) {
   const router = useRouter()
   const colors = useThemedColors()
   // Узкая раскладка включается только ПОСЛЕ гидратации. До неё `useResponsive`
@@ -46,20 +52,45 @@ export function TravelsForQuestSection({ cityName, countryName, countryCode, coo
   const isNarrowLayout = isHydrated && isMobile
   const styles = useMemo(() => createStyles(colors, isNarrowLayout), [colors, isNarrowLayout])
 
-  const query = useMemo<TravelLocationQuery>(
-    () => ({ cityName, countryName, countryCode, coords }),
-    [cityName, countryName, countryCode, coords],
-  )
-  // Исключённую статью запрашиваем сверх лимита, чтобы раздел остался полным.
-  const { matches: found } = useTravelsForQuest(query, { limit: MAX_TRAVELS + (excludeTravelId == null ? 0 : 1) })
-  const matches = useMemo(
-    () => found.filter(({ travel }) => Number(travel.id) !== excludeTravelId).slice(0, MAX_TRAVELS),
-    [found, excludeTravelId],
-  )
+  const query = useMemo<TravelLocationQuery>(() => {
+    if (!nearQuestStart) return { cityName, countryName, countryCode, coords }
+    const first = coords?.[0]
+    const hasFirst = first && Number.isFinite(first.lat) && Number.isFinite(first.lng)
+      && Math.abs(first.lat) <= 90 && Math.abs(first.lng) <= 180 && (first.lat !== 0 || first.lng !== 0)
+    // Coordinate-only ranking: city/country scores can outrank actual nearby travel addresses.
+    return { coords: hasFirst ? [first] : [] }
+  }, [cityName, countryName, countryCode, coords, nearQuestStart])
+  const hasScope = !nearQuestStart || Boolean(query.coords?.length)
+  const { matches: found } = useTravelsForQuest(query, {
+    // One bounded response. Allow a small buffer before applying the 3 km/unique filters.
+    limit: (nearQuestStart ? MAX_TRAVELS * 2 : MAX_TRAVELS) + (excludeTravelId == null ? 0 : 1),
+    enabled: hasScope,
+    authoritativeOnly: nearQuestStart,
+  })
+  const matches = useMemo(() => {
+    if (!hasScope) return []
+    const seen = new Set<number>()
+    return found.filter(({ travel, distanceKm }) => {
+      const id = Number(travel.id)
+      if (id === excludeTravelId) return false
+      if (!nearQuestStart) return true
+      if (!Number.isFinite(id) || seen.has(id) || !Number.isFinite(distanceKm)
+        || distanceKm < 0 || distanceKm > MAX_QUEST_START_DISTANCE_KM) return false
+      seen.add(id)
+      return true
+    }).slice(0, MAX_TRAVELS)
+  }, [hasScope, found, excludeTravelId, nearQuestStart])
 
   if (!matches.length) return null
 
-  const heading = cityName ? i18nT('quests:components.quests.TravelsForQuestSection.puteshestviya_value1_0b7c9157', { value1: cityName }) : i18nT('quests:components.quests.TravelsForQuestSection.puteshestviya_po_etomu_gorodu_53e4e897')
+  const heading = nearQuestStart
+    ? i18nT('aiPicksStatic:similar.questTitle')
+    : cityName
+      ? i18nT('quests:components.quests.TravelsForQuestSection.puteshestviya_value1_0b7c9157', { value1: cityName })
+      : i18nT('quests:components.quests.TravelsForQuestSection.puteshestviya_po_etomu_gorodu_53e4e897')
+  const subtitle = nearQuestStart
+    ? i18nT('quests:components.quests.TravelsForQuestSection.nearQuestStart')
+    : i18nT('quests:components.quests.TravelsForQuestSection.istorii_i_marshruty_avtorov_po_etim_mestam_8d58fef3')
 
   return (
     <View
@@ -75,7 +106,7 @@ export function TravelsForQuestSection({ cityName, countryName, countryCode, coo
       >
         {heading}
       </QuestEditorialText>
-      <Text style={styles.subtitle}>{i18nT('quests:components.quests.TravelsForQuestSection.istorii_i_marshruty_avtorov_po_etim_mestam_8d58fef3')}</Text>
+      <Text style={styles.subtitle}>{subtitle}</Text>
 
       <View style={styles.grid}>
         {matches.map(({ travel }) => {
