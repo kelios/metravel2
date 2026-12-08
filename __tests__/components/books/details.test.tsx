@@ -300,6 +300,27 @@ it('links the other visual edition of the same country and keeps the selected si
     expect(screen.getByRole('heading',{level:2,name:'chooseTitle'}).nextElementSibling?.textContent).toContain('chooseLead');
   }finally{catalog.readyBooks.splice(0);}
 });
+it('keeps selected size and valid catalogue context only for supported lower style links',async()=>{
+  const catalog=require('@/services/book/readyBooks/catalog');
+  const current=publishedFixture(31);
+  const style={...current,id:'belarus-graphic-memory',slug:'belarus-graphic',visualStyle:'graphic'};
+  const pocketOnly=publishedFixture(31,{id:'belarus-photo-memory',slug:'belarus-photo',visualStyle:'photo'});
+  const unrelated=publishedFixture(31,{country:'PL',id:'poland-memory',slug:'poland'});
+  catalog.readyBooks.push(current,style,{...pocketOnly,profiles:pocketOnly.profiles.slice(0,1)},unrelated);
+  mockBookRouteParams={slug:current.slug,theme:'mixed',country:'BY',stop:'unknown'};
+  givenBook(current);
+  try{
+    await renderDetails();
+    const lower=screen.getByRole('region',{name:'moreTitle'});
+    const hrefs=()=>Array.from(lower.querySelectorAll('a')).map(link=>link.getAttribute('href'));
+    expect(hrefs()).toEqual(['/books/belarus-graphic?theme=mixed&country=BY','/books/belarus-photo?theme=mixed&country=BY','/books/poland']);
+    fireEvent.click(sizeRadio('sizeAlbumTitle'));
+    expect(hrefs()).toEqual(['/books/belarus-graphic?theme=mixed&country=BY&profile=album-a5','/books/belarus-photo?theme=mixed&country=BY','/books/poland']);
+    fireEvent.click(sizeRadio('sizePocketTitle'));
+    expect(hrefs()).toEqual(['/books/belarus-graphic?theme=mixed&country=BY','/books/belarus-photo?theme=mixed&country=BY','/books/poland']);
+  }finally{catalog.readyBooks.splice(0);}
+});
+
 it('opens the edition on the physical size named by the profile query',async()=>{
   const Details=require('@/components/books/ReadyBookDetails.web').default;
   const catalog=require('@/services/book/readyBooks/catalog');

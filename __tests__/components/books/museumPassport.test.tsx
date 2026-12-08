@@ -5,7 +5,7 @@ import {museumPassportFixture} from '../../services/book/readyBooks/museumPasspo
 import {translate} from '@/i18n';
 
 jest.mock('@/components/books/BooksFrame',()=>({BooksFrame:({children}:React.PropsWithChildren)=><main>{children}</main>}));
-jest.mock('expo-router',()=>({useRouter:()=>({push:jest.fn()})}));
+jest.mock('expo-router',()=>({useRouter:()=>({push:jest.fn()}),useLocalSearchParams:()=>({})}));
 jest.mock('@/utils/growthFunnelAnalytics',()=>({trackReadyBookEvent:jest.fn()}));
 
 it('downloads four distinct exact files and exposes print geometry without embedding PDFs',()=>{

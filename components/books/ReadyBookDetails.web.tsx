@@ -178,7 +178,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
         <PrintProviders embedded book={book} profileId={profileId} bodyPageCount={book.bodyPageCount}/>
       </PrintingGuide>
       <EditionFaq/>
-      <EditionMoreBooks books={moreBooks(book,readyBooks)}/>
+      <EditionMoreBooks books={moreBooks(book,readyBooks)} otherStyles={otherStyles} selectedProfileId={profileChosen?profileId:undefined}/>
       <CatalogueBackLink/>
       {download&&!preview&&<EditionStickyBar download={download} onRead={openPreview}/>}
       </div>

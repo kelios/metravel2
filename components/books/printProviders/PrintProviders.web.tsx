@@ -41,7 +41,8 @@ export function PrintProvidersView({directory,profileId,bodyPageCount,initialCou
   const cityId=useId();
   const [country,setCountry]=useState<PrintCountry>(initialCountry);
   const cities=listPrintCities(country,directory);
-  const [selectedCity,setCity]=useState<PrintCityId|undefined>(cities[0]);
+  const [cityByCountry,setCityByCountry]=useState<Partial<Record<PrintCountry,PrintCityId>>>({});
+  const selectedCity=cityByCountry[country];
   const city=selectedCity&&cities.includes(selectedCity)?selectedCity:cities[0];
   const [openError,setOpenError]=useState(false);
   const locations=city?listPrintLocations(city,directory):[];
@@ -50,7 +51,9 @@ export function PrintProvidersView({directory,profileId,bodyPageCount,initialCou
     if(!await openExternalUrlInNewTab(url))setOpenError(true);
     else onProviderOpened?.(providerId);
   };
-  const changeCountry=(next:PrintCountry)=>{setCountry(next);setCity(listPrintCities(next,directory)[0]);};
+  const rememberCity=(next:PrintCityId)=>{
+    if(cities.includes(next))setCityByCountry(previous=>({...previous,[country]:next}));
+  };
   return <section className="rbe-pp" aria-label={t('providerTitle')}>
     {!titleHidden&&<h2>{t('providerTitle')}</h2>}
     <p className="rbe-pp-lead">{t('providerIntro')}</p>
@@ -59,9 +62,9 @@ export function PrintProvidersView({directory,profileId,bodyPageCount,initialCou
       <p>{t('providerPreparation')}</p>
     </div></div>
     <div className="rbe-pp-controls">
-      <div className="rbe-pp-seg" role="group" aria-label={t('providerCountry')}>{COUNTRIES.map(id=><Chip key={id} label={t(id==='BY'?'providerBY':'providerPL')} selected={country===id} onPress={()=>changeCountry(id)}/>)}</div>
+      <div className="rbe-pp-seg" role="group" aria-label={t('providerCountry')}>{COUNTRIES.map(id=><Chip key={id} label={t(id==='BY'?'providerBY':'providerPL')} selected={country===id} onPress={()=>setCountry(id)}/>)}</div>
       {city&&<div className="rbe-pp-city"><label htmlFor={cityId}>{t('providerCity')}</label><span className="rbe-pp-select">
-        <select id={cityId} value={city} onChange={event=>setCity(event.target.value as PrintCityId)}>
+        <select id={cityId} value={city} onChange={event=>rememberCity(event.target.value as PrintCityId)}>
           {cities.map(id=><option key={id} value={id}>{t(cityKey(id))}</option>)}
         </select><EditionIcon name="chevron-down" size={16}/>
       </span></div>}

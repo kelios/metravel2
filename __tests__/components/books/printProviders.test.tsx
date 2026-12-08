@@ -51,7 +51,7 @@ it('shows only capabilities stated by the point and asks to confirm embedded fon
   expect(within(row('ОАО «Витебский картонажно-полиграфический комбинат «Покровский»')).queryByText(/^Печать:/)).toBeNull();
 });
 
-it('resets the city to the capital when the country changes',()=>{
+it('restores different remembered cities and starts an unvisited country at its capital',()=>{
   render(<PrintProvidersView directory={directory} profileId="album-a5" bodyPageCount={108}/>);
   fireEvent.change(citySelect(),{target:{value:'brest'}});
   expect(screen.getByText('CopyStar')).toBeTruthy();
@@ -59,6 +59,24 @@ it('resets the city to the capital when the country changes',()=>{
   expect(citySelect().value).toBe('warszawa');
   expect(screen.getByText('Copy General')).toBeTruthy();
   expect(Array.from(citySelect().options).map(option=>option.textContent)).toEqual(['Варшава','Краков','Вроцлав','Гданьск','Познань','Лодзь','Катовице','Люблин','Щецин','Белосток']);
+  fireEvent.change(citySelect(),{target:{value:'krakow'}});
+  chooseCountry('Беларусь');
+  expect(citySelect().value).toBe('brest');
+  expect(screen.getByText('CopyStar')).toBeTruthy();
+  chooseCountry('Польша');
+  expect(citySelect().value).toBe('krakow');
+  expect(screen.getByText('Kseropak')).toBeTruthy();
+});
+
+it('uses the first available city if a saved selection is removed from the directory',()=>{
+  const props={profileId:'album-a5' as const,bodyPageCount:108,initialCountry:'PL' as const};
+  const view=render(<PrintProvidersView directory={directory} {...props}/>);
+  fireEvent.change(citySelect(),{target:{value:'krakow'}});
+  chooseCountry('Беларусь');
+  view.rerender(<PrintProvidersView directory={{...directory,cities:directory.cities.filter(city=>city.id!=='krakow')}} {...props}/>);
+  chooseCountry('Польша');
+  expect(citySelect().value).toBe('warszawa');
+  expect(screen.queryByText('Kseropak')).toBeNull();
 });
 
 it('opens only a user-selected website/source with the central helper and retains selection on failure',async()=>{
