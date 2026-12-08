@@ -1,8 +1,7 @@
-const { execFileSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
 const { pathToFileURL } = require('url')
-const { makeTempDir } = require('./cli-test-utils')
+const { makeTempDir, runCli } = require('./cli-test-utils')
 const {
   parseArgs,
   normalizeChangedFiles,
@@ -41,12 +40,13 @@ describe('collect-changed-files', () => {
     const checkout = path.join(dir, 'runner')
     const output = path.join(dir, 'changed.txt')
     const script = require.resolve('@/scripts/collect-changed-files')
-    const git = (cwd: string, ...args: string[]) => execFileSync('git', args, {
-      cwd,
-      encoding: 'utf8',
-      timeout: 5000,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    }).trim()
+    const git = (cwd: string, ...args: string[]) => {
+      const result = runCli('git', args, { cwd, timeoutMs: 5000 })
+      if (result.status !== 0) {
+        throw new Error(`git ${args.join(' ')} failed (${result.status}): ${result.stderr}`)
+      }
+      return result.stdout.trim()
+    }
 
     try {
       git(dir, 'init', '-b', 'main', origin)
@@ -65,11 +65,11 @@ describe('collect-changed-files', () => {
       git(dir, 'clone', '--depth=1', pathToFileURL(origin).href, checkout)
 
       expect(() => git(checkout, 'cat-file', '-e', `${head}^{commit}`)).toThrow()
-      execFileSync(process.execPath, [script, '--base-sha', base, '--head-sha', head, '--output-file', output], {
+      const run = runCli(process.execPath, [script, '--base-sha', base, '--head-sha', head, '--output-file', output], {
         cwd: checkout,
-        timeout: 5000,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        timeoutMs: 5000,
       })
+      expect(run).toEqual(expect.objectContaining({ status: 0 }))
       expect(fs.readFileSync(output, 'utf8')).toBe('quest.txt\n')
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
