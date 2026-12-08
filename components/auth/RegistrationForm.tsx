@@ -640,7 +640,9 @@ export default function RegisterForm() {
                                                     : (`/login${intent ? `?intent=${encodeURIComponent(intent)}` : ''}` as any)
                                             )
                                         }
-                                        disabled={busy}
+                                        // On web the pre-rendered button has no navigator yet.
+                                        // Don't offer a click that silently drops the user's only action.
+                                        disabled={busy || (web && !hydrationReady)}
                                         accessibilityRole="button"
                                         accessibilityLabel={i18nT('auth:components.auth.RegistrationForm.voyti_v_akkaunt_c9c50168')}
                                     >
