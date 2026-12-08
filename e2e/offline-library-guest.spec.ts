@@ -39,7 +39,13 @@ for (const width of [390, 1440]) {
         await page.getByTestId('account-menu-anchor').press('Enter')
         const entry = page.getByRole('link', { name: 'Офлайн-материалы', exact: true })
         await expect(entry).toHaveAttribute('href', '/offline')
-        await entry.press('Enter')
+        // The account dialog owns the first focus until the visitor moves it.
+        // Walk there with real Tab events instead of injecting focus via locator.press.
+        for (let step = 0; step < 24 && !(await entry.evaluate((link) => document.activeElement === link)); step++) {
+          await page.keyboard.press('Tab')
+        }
+        await expect(entry).toBeFocused()
+        await page.keyboard.press('Enter')
       }
 
       await expect(page).toHaveURL(/\/offline$/)
