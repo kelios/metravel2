@@ -1,9 +1,11 @@
 import { test, expect } from './fixtures'
 import { seedNecessaryConsent } from './helpers/storage'
 
-const tower = { id: 'ca782c98-f5ed-4d81-b440-3711f0d72128', name: 'Kamyenyets Tower', lat: 52.15, lng: 23.70 }
-const pinsk = { id: '6f5b8a26-26c7-4cf4-a67f-d31c40e68650', name: 'Jesuit Collegium in Pinsk', lat: 52.154, lng: 23.71 }
-const kobryn = { id: '6f5b8a26-26c7-4cf4-a67f-d31c40e68651', name: 'Suvorov House in Kobryn', lat: 52.144, lng: 23.709 }
+// Fake coordinates near the ordinary guest map's Minsk fallback (not owned
+// geodata). Closing an invitation deliberately restores that camera at z12.
+const tower = { id: 'ca782c98-f5ed-4d81-b440-3711f0d72128', name: 'Kamyenyets Tower', lat: 53.9006, lng: 27.529 }
+const pinsk = { id: '6f5b8a26-26c7-4cf4-a67f-d31c40e68650', name: 'Jesuit Collegium in Pinsk', lat: 53.9006, lng: 27.559 }
+const kobryn = { id: '6f5b8a26-26c7-4cf4-a67f-d31c40e68651', name: 'Suvorov House in Kobryn', lat: 53.919, lng: 27.575 }
 const requests = [tower, pinsk, kobryn].map((point, index) => ({
   ...point,
   place_id: `3f5b8a26-26c7-4cf4-a67f-d31c40e6865${index}`,
