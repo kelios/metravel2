@@ -1,8 +1,32 @@
+import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 import { mobileProfile } from './helpers/mobileProfile'
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 }
+
+const DESKTOP_VIEWPORT = { width: 1440, height: 900 }
+const STATION = { place_id: 'station', display_name: 'Брест-Центральный', lat: '52.09762', lon: '23.68443' }
+const FORTRESS = { place_id: 'fortress', display_name: 'Брестская крепость', lat: '52.08252', lon: '23.66165' }
+
+async function mockRouteAddresses(page: Page) {
+  await page.route('https://nominatim.openstreetmap.org/search?*', async route => {
+    const query = new URL(route.request().url()).searchParams.get('q')
+    const result = query ? [STATION, FORTRESS].find(address => address.display_name.startsWith(query)) : undefined
+    await route.fulfill({
+      json: result ? [result] : [],
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+}
+
+async function expectUncoveredOption(option: Locator) {
+  await option.scrollIntoViewIfNeeded()
+  await expect.poll(() => option.evaluate(element => {
+    const { x, y, width, height } = element.getBoundingClientRect()
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  })).toBe(true)
+}
 
 const MOCK_POINTS = [
   {
@@ -145,16 +169,8 @@ test.describe('@smoke mobile web route address selection (#3647)', () => {
     await installTileMock(page)
     await installMapApiMocks(page)
 
-    const station = { place_id: 'station', display_name: 'Брест-Центральный', lat: '52.09762', lon: '23.68443' }
-    const fortress = { place_id: 'fortress', display_name: 'Брестская крепость', lat: '52.08252', lon: '23.66165' }
-    await page.route('https://nominatim.openstreetmap.org/search?*', async route => {
-      const query = new URL(route.request().url()).searchParams.get('q')
-      const result = [station, fortress].find(address => address.display_name === query)
-      await route.fulfill({
-        json: result ? [result] : [],
-        headers: { 'access-control-allow-origin': '*' },
-      })
-    })
+    const [station, fortress] = [STATION, FORTRESS]
+    await mockRouteAddresses(page)
 
     await gotoMobileMap(page)
     await byTid(page, 'map-mobile-filters-button').tap()
@@ -169,11 +185,7 @@ test.describe('@smoke mobile web route address selection (#3647)', () => {
 
     const tapSuggestion = async (label: string) => {
       const option = page.getByRole('option', { name: label, exact: true })
-      await option.scrollIntoViewIfNeeded()
-      await expect.poll(() => option.evaluate(element => {
-        const { x, y, width, height } = element.getBoundingClientRect()
-        return element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
-      })).toBe(true)
+      await expectUncoveredOption(option)
       await option.tap()
     }
 
@@ -202,6 +214,90 @@ test.describe('@smoke mobile web route address selection (#3647)', () => {
     await expect(finish).toHaveCount(0)
     await expect(byTid(page, 'route-hint-start')).toBeVisible()
   })
+})
+
+test.describe('@smoke desktop web route address selection (#3647)', () => {
+  test.use({ viewport: DESKTOP_VIEWPORT })
+
+  for (const inputMethod of ['mouse', 'keyboard'] as const) {
+    test(`selects distinct addresses with ${inputMethod} and resets the route`, async ({ page }) => {
+      await preacceptCookies(page)
+      await seedDeniedLocation(page)
+      await installTileMock(page)
+      await installMapApiMocks(page)
+      await mockRouteAddresses(page)
+
+      await gotoWithRetry(page, '/map')
+      await expect(byTid(page, 'filters-panel')).toBeVisible({ timeout: 60_000 })
+      const routeTab = byTid(page, 'map-panel-tab-route')
+      await routeTab.click()
+
+      const start = byTid(page, 'route-start-address')
+      const finish = byTid(page, 'route-end-address')
+      await expect(start).toBeVisible()
+      await expect(finish).toHaveCount(0)
+
+      const tabTo = async (target: Locator) => {
+        for (let steps = 0; steps < 24; steps++) {
+          if (await target.evaluate(element => document.activeElement === element)) break
+          await page.keyboard.press('Tab')
+        }
+        await expect(target).toBeFocused()
+      }
+      const chooseAddress = async (input: Locator, address: typeof STATION, draft: string) => {
+        if (inputMethod === 'keyboard') {
+          await tabTo(input)
+          await page.keyboard.type(draft)
+        } else {
+          await input.click()
+          await input.fill(draft)
+        }
+        await expect(byTid(page, 'route-address-draft')).toBeVisible()
+        const option = page.getByRole('option', { name: address.display_name, exact: true })
+        await expect(option).toBeVisible()
+        if (inputMethod === 'keyboard') {
+          await page.keyboard.press('ArrowDown')
+          await expect(option).toHaveAttribute('aria-selected', 'true')
+          await page.keyboard.press('Enter')
+        } else {
+          await expectUncoveredOption(option)
+          await option.click()
+        }
+        await expect(input).toHaveValue(address.display_name)
+        await expect(byTid(page, 'route-address-draft')).toHaveCount(0)
+      }
+
+      if (inputMethod === 'keyboard') await routeTab.focus()
+      await chooseAddress(start, FORTRESS, 'Брестская')
+      await expect(finish).toBeEmpty()
+
+      const routeResponse = page.waitForResponse(response =>
+        response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/routing/route/',
+      )
+      if (inputMethod === 'keyboard') await start.focus()
+      await chooseAddress(finish, STATION, 'Брест-Центр')
+      const response = await routeResponse
+      expect(response.status()).toBe(200)
+      expect(response.request().postDataJSON().points).toEqual([
+        { lat: Number(FORTRESS.lat), lng: Number(FORTRESS.lon) },
+        { lat: Number(STATION.lat), lng: Number(STATION.lon) },
+      ])
+      await expect(start).toHaveValue(FORTRESS.display_name)
+      await expect(byTid(page, 'route-stats-block')).toBeVisible()
+
+      const clear = byTid(page, 'route-clear')
+      if (inputMethod === 'keyboard') {
+        await routeTab.focus()
+        await tabTo(clear)
+        await page.keyboard.press('Enter')
+      } else {
+        await clear.click()
+      }
+      await expect(start).toBeEmpty()
+      await expect(finish).toHaveCount(0)
+      await expect(byTid(page, 'route-hint-start')).toBeVisible()
+    })
+  }
 })
 
 test.describe('@smoke mobile map route toolbar (#597)', () => {
