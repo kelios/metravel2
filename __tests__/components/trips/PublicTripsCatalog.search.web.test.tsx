@@ -5,6 +5,8 @@ import type { ScreenMetrics } from '../../../e2e/helpers/mobileScreenBudget'
 let ReactActual: typeof import('react')
 let createRoot: typeof import('react-dom/client').createRoot
 let Catalog: typeof import('@/components/trips/PublicTripsCatalog').default
+let PublicTripFilters: typeof import('@/components/trips/PublicTripFilters').default
+let webStyleSheet: typeof import('react-native').StyleSheet
 let budgetHelpers: typeof import('../../../e2e/helpers/mobileScreenBudget')
 let mockResult: { data: PublicTrip[] | undefined; isPending: boolean; isLoading: boolean; isError: boolean }
 let mockAuth: { authReady: boolean; isAuthenticated: boolean }
@@ -59,6 +61,8 @@ beforeAll(() => {
   ReactActual = require('react')
   ;({ createRoot } = require('react-dom/client'))
   Catalog = require('@/components/trips/PublicTripsCatalog').default
+  PublicTripFilters = jest.requireActual('@/components/trips/PublicTripFilters').default
+  webStyleSheet = jest.requireActual('react-native-web').StyleSheet
   budgetHelpers = require('../../../e2e/helpers/mobileScreenBudget')
 })
 
@@ -85,6 +89,32 @@ const metrics = (): ScreenMetrics => ({
   publicTripsUnfilteredEmpty: budgetHelpers.isPublicTripsUnfilteredEmpty(container),
   ctaOccluded: false, darkBottomMatchesTheme: null, unlabeledInteractive: 0,
   emptyCtaDockGap: null, brandRowVisible: false,
+})
+
+it('renders actual web filters without registering the native-only trigger and modal styles', async () => {
+  const createStyles = jest.spyOn(webStyleSheet, 'create')
+  const onChange = jest.fn()
+  try {
+    await ReactActual.act(async () => root.render(ReactActual.createElement(PublicTripFilters, {
+      trips: [trip], value: {}, onChange,
+    })))
+
+    const styleDefinitions = createStyles.mock.calls.map(([styles]) => styles)
+      .find((styles) => 'selectWrap' in styles)
+    expect(styleDefinitions).toMatchObject({ selectWrap: { width: 138 }, resetButton: { minHeight: 44 } })
+    expect(styleDefinitions).not.toHaveProperty('nativeSelect')
+    expect(styleDefinitions).not.toHaveProperty('modalSheet')
+    expect(styleDefinitions).not.toHaveProperty('optionRow')
+    const region = container.querySelector<HTMLSelectElement>('select[data-testid="trip-filter-region"]')!
+    expect(Array.from(region.options, (option) => option.value)).toEqual(['', 'Minsk'])
+    await ReactActual.act(async () => {
+      region.value = 'Minsk'
+      region.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(onChange).toHaveBeenCalledWith({ region: 'Minsk' })
+  } finally {
+    createStyles.mockRestore()
+  }
 })
 
 it('actual populated catalog requires its RNW input role: removal fails and restoration passes', async () => {
