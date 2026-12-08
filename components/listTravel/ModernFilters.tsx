@@ -131,6 +131,7 @@ interface ModernFiltersProps {
   onFilterChange: (groupKey: string, optionId: string) => void;
   onResetGroup: (groupKey: string, values: string[]) => void;
   onClearAll: () => void;
+  clearAllLabel?: string;
   resultsCount?: number;
   resultsLoading?: boolean;
   resultsError?: boolean;
@@ -165,6 +166,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
   onFilterChange,
   onResetGroup,
   onClearAll,
+  clearAllLabel,
   resultsCount,
   resultsLoading = false,
   resultsError = false,
@@ -389,8 +391,8 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
           >
             {activeFiltersCount > 0 && (useSharedWebFilters ? (
               <Button
-                label={i18nT('travel:components.listTravel.ModernFilters.sbrosit_2f0ddae1')}
-                accessibilityLabel={i18nT('travel:components.listTravel.ModernFilters.ochistit_vse_filtry_value1_0badfc04', { value1: activeFiltersCount })}
+                label={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_2f0ddae1')}
+                accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.ochistit_vse_filtry_value1_0badfc04', { value1: activeFiltersCount })}
                 variant="ghost"
                 size="sm"
                 onPress={onClearAll}
@@ -403,9 +405,9 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                   (hovered || pressed) && styles.clearButtonPressed,
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel={i18nT('travel:components.listTravel.ModernFilters.ochistit_vse_filtry_value1_0badfc04', { value1: activeFiltersCount })}
+                accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.ochistit_vse_filtry_value1_0badfc04', { value1: activeFiltersCount })}
               >
-                <Text style={styles.clearButtonText}>{i18nT('travel:components.listTravel.ModernFilters.sbrosit_2f0ddae1')}</Text>
+                <Text style={styles.clearButtonText}>{clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_2f0ddae1')}</Text>
                 <View style={styles.clearButtonCountBadge}>
                   <Text style={styles.clearButtonCountText}>{activeFiltersCount}</Text>
                 </View>
@@ -687,8 +689,8 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
         <View style={[styles.applyButtonContainer, useSharedWebFilters && styles.applyButtonContainerInSharedWebPanel]} testID="filters-apply-footer">
           {activeFiltersCount > 0 && (useSharedWebFilters ? (
             <Button
-              label={i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_325adc51')}
-              accessibilityLabel={i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_filtry_value1_7c7447fa', { value1: activeFiltersCount })}
+              label={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_325adc51')}
+              accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_filtry_value1_7c7447fa', { value1: activeFiltersCount })}
               variant="ghost"
               onPress={onClearAll}
             />
@@ -700,9 +702,9 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
               ]}
               onPress={onClearAll}
               accessibilityRole="button"
-              accessibilityLabel={i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_filtry_value1_7c7447fa', { value1: activeFiltersCount })}
+              accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_filtry_value1_7c7447fa', { value1: activeFiltersCount })}
             >
-              <Text style={styles.resetMobileButtonText}>{i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_325adc51')}</Text>
+              <Text style={styles.resetMobileButtonText}>{clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_325adc51')}</Text>
             </Pressable>
           ))}
           {useSharedWebFilters ? (
