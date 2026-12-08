@@ -107,6 +107,13 @@ export function projectTravelLoaderPayload(raw: Record<string, unknown>, routeKe
     const value = (normalized as unknown as Record<string, unknown>)[key]
     if (value !== undefined) fields[key] = value
   }
+  // The hero navigator needs the article's catalog IDs in the initial response.
+  // Point categories and transport-to-the-route are different fields (#3592).
+  if (Array.isArray(raw.categories)) {
+    const ids = raw.categories.filter((id): id is number =>
+      typeof id === 'number' && Number.isSafeInteger(id) && id > 0)
+    if (ids.length > 0 || raw.categories.length === 0) fields.categories = [...new Set(ids)]
+  }
   fields.meta_description = buildTravelSeoDescription(normalized, normalized.description, normalized.meta_description)
   const richText = normalized.rich_text
   const safeDescription = richText?.description?.safe_html?.trim()
