@@ -10,7 +10,9 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Card, Title } from '@/ui/paper'
 import ArticleActivationCtaSection from '@/components/article/ArticleActivationCtaSection'
 import ArticleNextStepSection from '@/components/article/ArticleNextStepSection'
-import ArticleAuthorBanner from '@/components/article/ArticleAuthorBanner'
+import ArticlePublicAuthorBanner from '@/components/article/ArticlePublicAuthorBanner'
+import { ArticleArchiveBadge, isArchivedGiveaway } from '@/components/article/ArticleArchiveBadge'
+import { removeRetiredGiveawayEntry } from '@/components/article/archivedArticleBody'
 import OfflineSaveControl from '@/components/offline/OfflineSaveControl'
 import { extractArticleIdFromParam } from '@/api/articles'
 import { articleQueryOptions } from '@/api/articleQueries'
@@ -141,6 +143,7 @@ export default function ArticleDetails() {
 
   // #709: canonical rich_text.description.safe_html с бэка, description — fallback
   const articleContent = resolveServerRichTextHtml(article.rich_text?.description, article.description)
+  const isClosed = isArchivedGiveaway(article)
 
   return (
     <>
@@ -157,7 +160,8 @@ export default function ArticleDetails() {
             <Card style={styles.card}>
               <Card.Content>
                 <h1 style={{ fontSize: 18, fontWeight: '700', margin: 0 } as any}>{article.name}</h1>
-                <ArticleAuthorBanner article={article} />
+                {isClosed && <ArticleArchiveBadge />}
+                <ArticlePublicAuthorBanner article={article} />
                 <ArticleNextStepSection articleId={article.id ?? article.slug} />
                 <OfflineSaveControl
                   type="article"
@@ -165,7 +169,7 @@ export default function ArticleDetails() {
                   onSave={(includePhotos) => saveArticleOffline(article, { pinned: true, includePhotos, routeParam: routeKey })}
                 />
                 <SafeHtml
-                  html={articleContent.html}
+                  html={isClosed ? removeRetiredGiveawayEntry(articleContent.html) : articleContent.html}
                   serverSanitized={articleContent.serverSanitized}
                   imageAlt={article.name}
                   style={{ marginTop: 16 }}

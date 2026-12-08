@@ -1,0 +1,94 @@
+import { test, expect } from './fixtures'
+import { seedNecessaryConsent } from './helpers/storage'
+
+const slug = 'rozygrysh-trekh-termosov-1'
+const name = 'Розыгрыш трех термосов.'
+const closed = 'Konkurs zakończony'
+const description = '<p>2) Добавляем новое путешествие <a href="https://metravel.by/travels/create">https://metravel.by/travels/create</a></p>' +
+  '<p>Акция завершена.</p><a href="/travels/winner">Winner</a>'
+const article = {
+  id: 1, slug, name, author_id: 1, article_type: { id: 1, name: 'Розыгрыш' },
+  description,
+  rich_text: { description: { safe_html: description } },
+}
+const pageSize = 'Elementy na stronę'
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  const touch = viewport.width === 390
+  test(`@smoke Polish news archive, public author and page-size menu at ${viewport.width}px (#3792 #3793 #3794)`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport, hasTouch: touch })
+    try {
+      await context.addInitScript(seedNecessaryConsent)
+      await context.addInitScript(() => localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
+        version: 1, mode: 'explicit', locale: 'pl',
+      })))
+      const pageSizes: string[] = []
+      await context.route(url => /\/api\/articles\/(?:resolve-slug\/[^/]+\/)?$/.test(url.pathname), async route => {
+        const url = new URL(route.request().url())
+        if (url.pathname.endsWith('/articles/')) {
+          pageSizes.push(url.searchParams.get('perPage') ?? '')
+          return route.fulfill({ json: { results: [article], count: 1 } })
+        }
+        return route.fulfill({ json: { status: 'exact', id: 1, slug, item: article } })
+      })
+      await context.route('**/api/user/1/profile/', route => route.fulfill({
+        json: { id: 12, first_name: 'Anna', last_name: 'Nowak', avatar: null },
+      }))
+      const page = await context.newPage()
+      await page.goto('/articles', { waitUntil: 'domcontentloaded' })
+      const link = page.getByRole('link', { name, exact: true })
+      await expect(link.getByTestId('article-archive-status')).toHaveText(closed)
+      await expect(link.getByTestId('article-archive-status')).toBeInViewport()
+
+      const trigger = page.getByRole('button', { name: pageSize + ': 30', exact: true })
+      await expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      await trigger.press('Enter')
+      const menu = page.getByRole('menu', { name: pageSize })
+      await expect(menu).toBeVisible()
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+      const current = menu.locator('[role="menuitemradio"][aria-checked="true"]')
+      await expect(current).toContainText('30')
+      await expect(current).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(menu.getByRole('menuitemradio').filter({ hasText: /50/ })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(menu).toBeHidden()
+      await expect(trigger).toBeFocused()
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+      if (touch) await trigger.tap()
+      else await trigger.press('Enter')
+      const next = menu.getByRole('menuitemradio').filter({ hasText: /20/ })
+      if (touch) await next.tap()
+      else {
+        await expect(current).toBeFocused()
+        await page.keyboard.press('ArrowUp')
+        await expect(next).toBeFocused()
+        await page.keyboard.press('Enter')
+      }
+      await expect(page.getByRole('button', { name: pageSize + ': 20', exact: true })).toBeFocused()
+      await expect(menu).toBeHidden()
+      await expect.poll(() => pageSizes.includes('20')).toBe(true)
+
+      await expect(link).toHaveAttribute('href', '/article/' + slug + '?from=%2Farticles')
+      if (touch) await link.tap()
+      else await link.press('Enter')
+      await expect(page).toHaveURL(url => url.pathname === '/article/' + slug && url.searchParams.get('from') === '/articles')
+      await expect(page.getByTestId('article-archive-status')).toHaveText(closed)
+      await expect(page.getByTestId('article-archive-status')).toBeInViewport()
+      await expect(page.getByText('2) Добавляем новое путешествие')).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Winner' })).toHaveAttribute('href', '/travels/winner')
+      await expect(page.locator('a[href*="/travels/create"]')).toHaveCount(0)
+
+      const author = page.getByRole('button', { name: /Anna Nowak/ })
+      await expect(author.getByText('Anna Nowak', { exact: true })).toBeVisible()
+      await expect(author.getByText('Autor podróży', { exact: true })).toHaveCount(1)
+      if (touch) await author.tap()
+      else await author.press('Enter')
+      await expect(page).toHaveURL(url => url.pathname === '/search' && url.searchParams.get('user_id') === '1')
+    } finally {
+      await context.close()
+    }
+  })
+}

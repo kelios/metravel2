@@ -1,4 +1,5 @@
 import { render, fireEvent } from '@testing-library/react-native'
+import { Platform, TouchableOpacity } from 'react-native'
 import PaginationComponent from '@/components/ui/PaginationComponent'
 
 jest.mock('@/hooks/useResponsive', () => ({
@@ -130,5 +131,21 @@ describe('PaginationComponent', () => {
     await fireEvent(input, 'submitEditing')
     expect(onPageChange).toHaveBeenCalledWith(4) // 0-based
   })
+
+  it('exposes the web menu purpose, selected size, and expanded state', async () => {
+    const original = Platform.OS
+    try {
+      Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+      const { getByLabelText, UNSAFE_getByType } = await render(<PaginationComponent {...defaultProps} />)
+      const triggerProps = () => UNSAFE_getByType(TouchableOpacity).props
+      expect(triggerProps()['aria-haspopup']).toBe('menu')
+      expect(triggerProps()['aria-expanded']).toBe(false)
+      await fireEvent.press(getByLabelText('Элементов на странице: 10'))
+      expect(triggerProps()['aria-expanded']).toBe(true)
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: original, configurable: true })
+    }
+  })
+
 })
 
