@@ -61,7 +61,10 @@ const DROPDOWN_HEIGHT = 200
 const DROPDOWN_SUMMARY_HEIGHT = 84
 
 type Props = {
-  travel: Pick<Travel, 'id' | 'slug' | 'name' | 'travelAddress' | 'userName' | 'categories'>
+  travel: Pick<Travel, 'id' | 'slug' | 'name' | 'travelAddress' | 'userName'> & {
+    /** Article catalog IDs; older snapshots may omit them. */
+    categories?: readonly number[]
+  }
   isMobile: boolean
   style?: StyleProp<ViewStyle>
 }

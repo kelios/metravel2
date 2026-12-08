@@ -87,7 +87,6 @@ const fallbackTravelPayload = {
   monthName: 'Май',
   number_days: 2,
   companions: [],
-  categories: [] as number[],
   youtube_link: '',
   description:
     '<p>Тестовое описание стабильного маршрута без небезопасных скриптов.</p><p>Второй абзац нужен для проверки секций и прокрутки.</p>',

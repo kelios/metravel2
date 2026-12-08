@@ -98,9 +98,13 @@ test.describe('Travel details — deterministic product contracts', () => {
         for (const [categories, expectedMode] of [
           [[20, 2, 22], 'walking'], [[20], 'driving'],
         ] as const) {
-          await mockFallbackTravelDetails(page, { categories: [...categories] });
+          // Keep the title identical so only the article's catalog metadata
+          // can determine the mode. Do not change unrelated travel fixtures.
+          const articleFixture = { name: FALLBACK_TRAVEL_NAME, categories: [...categories] };
+          await mockFallbackTravelDetails(page, articleFixture);
           await gotoWithRetry(page, `/travels/${FALLBACK_TRAVEL_SLUG}`);
           await expect(page.getByTestId('travel-details-page')).toBeVisible();
+          await expect(page.getByRole('heading', { level: 1, name: FALLBACK_TRAVEL_NAME })).toBeVisible();
           const trigger = page.getByTestId('travel-navigator-trigger');
           if (mobile) await trigger.tap();
           else await trigger.press('Enter');

@@ -169,8 +169,6 @@ export type Travel = TravelModerationMetadata & {
     lat?: number | null
     lng?: number | null
     companions: string[]
-    /** Catalog category IDs from travel detail. Missing in older public snapshots. */
-    categories?: number[]
     coordsMeTravel?: Array<{
         id?: number | string
         lat: number
