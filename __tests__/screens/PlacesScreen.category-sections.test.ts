@@ -1,6 +1,8 @@
 import {
   getPlacesCategorySections,
   placesCategoryDisplayLabel,
+  placesCategoryFocusLocation,
+  placesCategoryFocusStage,
   placesCategorySourceQualifier,
 } from '@/screens/tabs/PlacesScreen.helpers'
 
@@ -53,4 +55,25 @@ it('counts an exact out-of-scope active dictionary label as already selected, ne
   expect(getPlacesCategorySections([], 'Brow', ['98'], fallbacks, 'pl').matchCount).toBe(0)
   expect(getPlacesCategorySections([], 'xyz', ['98'], fallbacks, 'pl').matchCount).toBe(0)
   expect(getPlacesCategorySections(facets, 'Browar', ['98'], fallbacks, 'pl').matchCount).toBe(2)
+})
+
+
+it('accepts only the captured Places filter scope and its exact expected category commit', () => {
+  const snapshot = (search: string, pathname = '/places', hash = '') =>
+    placesCategoryFocusLocation({ pathname, search, hash })
+  const before = snapshot('?category=148%2C98&sort=rating&country=PL&q=piwo')
+  expect(placesCategoryFocusStage(before, snapshot('?q=piwo&country=PL&sort=rating&category=98%2C148'), ['98']))
+    .toBe('before')
+  expect(placesCategoryFocusStage(before, snapshot('?country=PL&q=piwo&category=98&sort=rating'), ['98']))
+    .toBe('committed')
+  expect(placesCategoryFocusStage(before, snapshot('?country=PL&q=piwo&category=98%2C43&sort=rating'), ['98']))
+    .toBe('other')
+  expect(placesCategoryFocusStage(before, snapshot('?country=BY&q=piwo&category=98&sort=rating'), ['98']))
+    .toBe('other')
+  expect(placesCategoryFocusStage(before, snapshot('?country=PL&q=piwo&category=98&sort=rating', '/login'), ['98']))
+    .toBe('other')
+  expect(placesCategoryFocusStage(before, snapshot('?country=PL&q=piwo&category=98&sort=rating', '/places', '#main-content'), ['98']))
+    .toBe('other')
+  expect(placesCategoryFocusStage(before, snapshot('?country=PL&q=piwo&sort=rating'), []))
+    .toBe('committed')
 })

@@ -251,6 +251,31 @@ export const isSameCategorySet = (left: string[], right: readonly string[]): boo
   return left.every((item) => rightSet.has(item))
 }
 
+// Track the keyboard transition by its actual web address: unrelated query
+// filters, the pathname and the fragment must not change during the handoff.
+type PlacesCategoryFocusLocation = {
+  scope: string
+  categories: string[]
+}
+
+export const placesCategoryFocusLocation = ({ pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'>): PlacesCategoryFocusLocation => {
+  const params = new URLSearchParams(search)
+  const categories = resolvePlacesCategorySelection(params.get('category') ?? undefined) ?? []
+  params.delete('category')
+  params.sort()
+  return { scope: JSON.stringify([pathname, params.toString(), hash]), categories: [...new Set(categories)] }
+}
+
+export const placesCategoryFocusStage = (
+  origin: PlacesCategoryFocusLocation,
+  current: PlacesCategoryFocusLocation,
+  expectedCategories: string[],
+): 'before' | 'committed' | 'other' => {
+  if (origin.scope !== current.scope) return 'other'
+  if (isSameCategorySet(current.categories, expectedCategories)) return 'committed'
+  return isSameCategorySet(current.categories, origin.categories) ? 'before' : 'other'
+}
+
 const getMatchingCollection = (categories: string[]): CategoryCollectionDefinition | null =>
   INTERESTING_CATEGORY_COLLECTION_DEFINITIONS.find((collection) =>
     isSameCategorySet(categories, collection.categories),
