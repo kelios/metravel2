@@ -327,6 +327,7 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.pravilno_2f264674": "✓ Correct!",
   "components.quests.questWizardStepCard.propustit_0358f4b6": "Skip",
   "components.quests.questWizardStepCard.propustit_shag_1965c65e": "Skip step",
+  "components.quests.questWizardStepCard.submitFreeText": "Save answer and continue",
   "components.quests.questWizardStepCard.proverit_otvet_76814505": "Check answer",
   "components.quests.questWizardStepCard.sayt_mesta_9e0f7d94": "Website of the place",
   "components.quests.questWizardStepCard.skipPrompt": "Not working out? Skip this step and move on",

@@ -275,6 +275,53 @@ describe('QuestStepCard web a11y', () => {
     }
   })
 
+  it('#3609: a free answer explains the rule before the field and has a visible action', async () => {
+    const freeStep = { ...makeStep('free'), answer: buildAnswerChecker('any_text', '{"min_length":4}') }
+    const { host, api, onSubmit, onWrongAttempt, unmount } = await mount(freeStep)
+    try {
+      const field = input(host)
+      const note = document.getElementById(field.getAttribute('aria-describedby')!)!
+      const action = checkButton(host)
+      expect(note.textContent).toContain('правильного варианта нет')
+      expect(note.textContent).toContain('4 символа')
+      expect(note.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(action.textContent).toBe('Сохранить ответ и продолжить')
+      expect(action.getAttribute('aria-label')).toBe(action.textContent)
+
+      await act(async () => { action.click() })
+      const noteAndError = field.getAttribute('aria-describedby')!.split(' ')
+      expect(noteAndError).toHaveLength(2)
+      expect(document.getElementById(noteAndError[0])).toBe(note)
+      expect(document.getElementById(noteAndError[1])?.getAttribute('role')).toBe('alert')
+
+      await typeInto(field, 'да')
+      await act(async () => { action.click() })
+      expect(onWrongAttempt).toHaveBeenCalledTimes(1)
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      const [ruleId, lengthErrorId] = field.getAttribute('aria-describedby')!.split(' ')
+      expect(ruleId).toBe(note.id)
+      const lengthError = document.getElementById(lengthErrorId)
+      expect(lengthError?.getAttribute('role')).toBe('alert')
+      expect(lengthError?.textContent).toContain('Слишком коротко')
+
+      await typeInto(field, 'Просто моё наблюдение')
+      expect(field.hasAttribute('aria-invalid')).toBe(false)
+      expect(field.getAttribute('aria-describedby')).toBe(note.id)
+      await act(async () => {
+        action.click()
+        await new Promise(resolve => setTimeout(resolve, 210))
+      })
+      expect(onSubmit).toHaveBeenCalledWith('Просто моё наблюдение')
+
+      await act(async () => { api.setStep(makeStep('exact')) })
+      expect(checkButton(host).getAttribute('aria-label')).toBe('Проверить ответ')
+      expect(input(host).hasAttribute('aria-describedby')).toBe(false)
+    } finally {
+      await unmount()
+    }
+  })
+
   it('#3678: a real wrong answer keeps its previous, unlinked rendering', async () => {
     const { host, onWrongAttempt, unmount } = await mount(makeStep('p2'))
     try {
