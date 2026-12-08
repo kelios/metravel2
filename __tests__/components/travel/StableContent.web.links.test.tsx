@@ -4,7 +4,7 @@
  */
 
 import { Platform } from 'react-native';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 
 let StableContent: (typeof import('@/components/travel/StableContent.web'))['default'];
 
@@ -177,6 +177,59 @@ describe('StableContent (web) link styles', () => {
     expect(container.querySelector('.rich-inline-photo-flow img')).toBe(image);
     expect(document.activeElement).toBe(image);
     expect(document.body.style.overflow).toBe(overflow);
+  });
+
+  it('keeps author and localized image/video controls separate across EN and PL without losing gallery focus (#3644)', async () => {
+    const i18n = (await import('@/i18n/instance')).default;
+    const html = '<p>Авторский текст.</p><p><img lang="ru" src="https://example.com/river.jpg" alt="Речная долина" /></p>'
+      + '<p><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe></p>';
+    await act(async () => { await i18n.changeLanguage('en'); });
+    const view = render(<StableContent html={html} lang="ru" contentWidth={700} serverSanitized />);
+    const paragraph = view.container.querySelector('p')!;
+    const photo = view.container.querySelector<HTMLImageElement>('img[alt="Речная долина"]')!;
+    const control = view.container.querySelector<HTMLButtonElement>('.rich-image-keyboard-control')!;
+    const video = view.container.querySelector<HTMLElement>('.yt-lite > [role="button"]')!;
+    try {
+      expect(paragraph.closest('[lang]')?.getAttribute('lang')).toBe('ru');
+      expect(photo.closest('[lang]')?.getAttribute('lang')).toBe('ru');
+      expect(photo.getAttribute('tabindex')).toBeNull();
+      expect(photo.getAttribute('role')).toBeNull();
+      expect(control.lang).toBe('en');
+      expect(control.getAttribute('aria-label')).toBe('Open image: Route image 1');
+      expect(video.lang).toBe('en');
+      expect(video.getAttribute('aria-label')).toBe('Watch video');
+
+      control.focus();
+      await act(async () => { await i18n.changeLanguage('pl'); });
+      expect(document.activeElement).toBe(control);
+      expect(control.lang).toBe('pl');
+      expect(control.getAttribute('aria-label')).toBe('Otwórz obraz: Obraz trasy 1');
+      expect(video.lang).toBe('pl');
+      expect(video.getAttribute('aria-label')).toBe('Obejrzyj wideo');
+      expect(photo.getAttribute('alt')).toBe('Речная долина');
+      expect(photo.closest('[lang]')?.getAttribute('lang')).toBe('ru');
+
+      fireEvent.click(control);
+      await waitFor(() => expect(document.querySelector('[data-testid="travel-fullscreen-gallery"]')).toBeTruthy());
+      fireEvent.keyUp(window, { key:'Escape' });
+      await waitFor(() => expect(document.querySelector('[data-testid="travel-fullscreen-gallery"]')).toBeNull());
+      expect(document.activeElement).toBe(control);
+
+      view.rerender(<StableContent html={html} contentWidth={700} serverSanitized />);
+      expect(view.container.querySelector('.rich-image-keyboard-control')).toBeNull();
+      expect(view.container.querySelector('.travel-rich-text')?.hasAttribute('lang')).toBe(false);
+      expect(photo.getAttribute('lang')).toBe('ru');
+      expect(photo.getAttribute('role')).toBe('button');
+      expect(video.lang).toBe('pl');
+      view.unmount();
+      expect(photo.getAttribute('role')).toBeNull();
+      expect(photo.getAttribute('tabindex')).toBeNull();
+      expect(photo.getAttribute('aria-label')).toBeNull();
+      expect(photo.getAttribute('lang')).toBe('ru');
+    } finally {
+      view.unmount();
+      await act(async () => { await i18n.changeLanguage('ru'); });
+    }
   });
 
   it('resolves forward ownership before any backward reorder in the production preparation pipeline', () => {

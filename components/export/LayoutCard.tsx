@@ -17,10 +17,11 @@ export interface GalleryLayoutInfo {
 interface LayoutCardProps {
   layout: GalleryLayoutInfo;
   isSelected: boolean;
+  isTabStop: boolean;
   onSelect: () => void;
 }
 
-export function LayoutCard({ layout, isSelected, onSelect }: LayoutCardProps) {
+export function LayoutCard({ layout, isSelected, isTabStop, onSelect }: LayoutCardProps) {
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -32,6 +33,7 @@ export function LayoutCard({ layout, isSelected, onSelect }: LayoutCardProps) {
       accessibilityState={{ checked: isSelected }}
       accessibilityLabel={i18nT('export:components.export.LayoutCard.raskladka_value1_319910f9', { value1: layout.name })}
       accessibilityHint={layout.description}
+      {...(Platform.OS === 'web' ? { 'aria-checked': isSelected, tabIndex: isTabStop ? 0 : -1 } : {})}
     >
       <View style={styles.layoutIcon}>
         <Feather name={layout.iconName as any} size={24} color={styles.layoutIconText.color} />

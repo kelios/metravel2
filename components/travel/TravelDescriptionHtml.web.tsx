@@ -12,7 +12,7 @@ import { releaseDeferredRichTextImages } from '@/utils/richTextDeferredImages';
 
 export type { TravelDescriptionHtmlProps } from './TravelDescriptionHtml.types';
 
-export default function TravelDescriptionHtml({ html, fullWidth }: TravelDescriptionHtmlProps) {
+export default function TravelDescriptionHtml({ html, fullWidth, lang }: TravelDescriptionHtmlProps) {
   const colors = useThemedColors();
   const islandRef = useRef<HTMLDivElement | null>(null);
   // Keep server and first client markup identical, independent of browser APIs.
@@ -33,6 +33,7 @@ export default function TravelDescriptionHtml({ html, fullWidth }: TravelDescrip
       <div
         ref={islandRef}
         data-ssr-html-island="description"
+        lang={lang}
         className={className}
         dangerouslySetInnerHTML={inertMarkup(html)}
       />

@@ -4,7 +4,7 @@ let createElement: typeof import('react').createElement
 let act: typeof import('react').act
 let renderToString: typeof import('react-dom/server').renderToString
 let hydrateRoot: typeof import('react-dom/client').hydrateRoot
-let Description: React.ComponentType<{ htmlContent: string; serverSanitized: boolean; noBox: boolean; analyticsTravelId?: number }>
+let Description: React.ComponentType<{ htmlContent: string; serverSanitized: boolean; noBox: boolean; analyticsTravelId?: number; contentLang?: string }>
 const trackTravelDetailAction = jest.fn()
 let Provider: React.Provider<unknown>
 let rendererImports = 0
@@ -49,11 +49,12 @@ it.each([390, 768, 1440])('hydrates the actual RNW description island at width %
   const html = '<h1 id="authored-heading">Раздел статьи</h1>'
     + '<p>Канонический текст статьи.</p>'.repeat(400) + `<script>bad()</script><img src="${PHOTO}" onerror="bad()">`
   const tree = createElement(Provider, { value: { travel: { id: 42 } } },
-    createElement(Description, { htmlContent: html, serverSanitized: true, noBox: true }))
+    createElement(Description, { htmlContent: html, serverSanitized: true, noBox: true, contentLang: 'ru' }))
   const container = document.createElement('div')
   container.innerHTML = renderToString(tree)
   document.body.appendChild(container)
   const island = container.querySelector('[data-ssr-html-island="description"]')
+  expect(island?.getAttribute('lang')).toBe('ru')
   expect(island?.classList.contains('travel-rich-text')).toBe(true)
   expect(island?.classList.contains('travel-rich-text--full-width')).toBe(true)
   const styles = container.querySelector('style[data-travel-description-styles]')?.textContent
@@ -90,6 +91,7 @@ it.each([390, 768, 1440])('hydrates the actual RNW description island at width %
     })
     expect(errors).toEqual([])
     expect(container.querySelector('[data-ssr-html-island="description"]')).toBe(island)
+    expect(island?.getAttribute('lang')).toBe('ru')
     expect(island?.querySelector('img')?.getAttribute('src')).toBe(`${PHOTO}?w=800`)
     expect(island?.querySelector('img')?.getAttribute('srcset')).toBe(width <= 768 ? MOBILE_SRCSET : DESKTOP_SRCSET)
     expect(island?.querySelector('img')?.getAttribute('sizes')).toBe(SIZES)

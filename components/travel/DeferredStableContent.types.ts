@@ -4,6 +4,7 @@ import type { ArticleBodyMediaIndex } from '@/components/travel/stableContent/ar
 
 export type DeferredStableContentProps = {
   html: string
+  lang?: string
   contentWidth: number
   fullWidth?: boolean
   serverSanitized?: boolean
