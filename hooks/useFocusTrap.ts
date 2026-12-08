@@ -94,13 +94,18 @@ export function useFocusTrap(
     // Фокусируемся на первом элементе или указанном элементе. RN Web Modal
     // может восстановить фокус родительского диалога в том же commit, поэтому
     // повторяем фокус после paint — это особенно важно для вложенных modal.
-    const focusInitialElement = () => {
+    const focusInitialElement = (recover = false) => {
       // The delayed frame belongs only to the current topmost trap. A newer
       // modal may mount before this callback runs; the stale lower frame must
       // not pull focus back underneath it.
       if (activeFocusTraps.at(-1) !== container) return;
-      const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
       const isFocusable = createFocusablePredicate();
+      const active = container.ownerDocument.activeElement;
+      // Recovery takes focus back from outside the dialog, not from a usable
+      // control the visitor or assistive technology already moved to inside it.
+      if (recover && active instanceof HTMLElement && active !== container &&
+          container.contains(active) && active.matches(FOCUSABLE_SELECTOR) && isFocusable(active)) return;
+      const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
       const initialTarget = navigatedFocus ?? initialFocus?.current;
       const focusTarget = initialTarget && candidates.includes(initialTarget) && isFocusable(initialTarget)
         ? initialTarget
@@ -110,7 +115,7 @@ export function useFocusTrap(
     focusInitialElement();
     const initialFocusFrame =
       typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
-        ? window.requestAnimationFrame(focusInitialElement)
+        ? window.requestAnimationFrame(() => focusInitialElement(true))
         : null;
 
     const handleTab = (e: KeyboardEvent) => {
