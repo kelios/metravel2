@@ -1,6 +1,6 @@
 import React from 'react'
 import { Platform } from 'react-native'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 
 import TravelRouteActions from '@/components/travel/details/TravelRouteActions'
 
@@ -8,6 +8,11 @@ const mockOpenExternalUrlInNewTab = jest.fn((_url: string) => Promise.resolve(tr
 const mockSaveRouteExportFile = jest.fn((_file: any, _title?: string) => Promise.resolve(true))
 const mockSendAnalyticsEvent = jest.fn((_name: string, _params?: Record<string, unknown>) => Promise.resolve())
 const mockShowToast = jest.fn()
+const mockFetchFiltersOptimized = jest.fn((_options: { lang: string; signal?: AbortSignal }): Promise<unknown> => Promise.resolve(null))
+
+jest.mock('@/api/miscOptimized', () => ({
+  fetchFiltersOptimized: (options: { lang: string; signal?: AbortSignal }) => mockFetchFiltersOptimized(options),
+}))
 
 jest.mock('@/utils/externalLinks', () => ({
   openExternalUrlInNewTab: (url: string) => mockOpenExternalUrlInNewTab(url),
@@ -87,6 +92,66 @@ describe('TravelRouteActions (#2902)', () => {
       provider: 'google',
       travel_id: 7,
     })
+  })
+
+  it.each([true, false])('opens Google walking for confirmed Mullerthal (mobile=%s, #3592)', async (isMobile) => {
+    Platform.OS = 'web' as any
+    let finish!: (result: unknown) => void
+    mockFetchFiltersOptimized.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    await render(<TravelRouteActions travel={{ ...travel, id: 761, categories: [20, 2, 22] }} isMobile={isMobile} />)
+
+    const trigger = screen.getByTestId('travel-navigator-trigger')
+    expect(mockFetchFiltersOptimized).not.toHaveBeenCalled()
+    fireEvent.press(trigger)
+    await waitFor(() => expect(screen.getByTestId('travel-navigator-trigger').props.accessibilityState)
+      .toMatchObject({ busy: true, disabled: true }))
+    expect(screen.queryByTestId('travel-navigator-google')).toBeNull()
+    await waitFor(() => expect(mockFetchFiltersOptimized).toHaveBeenCalledTimes(1))
+    await act(async () => finish({
+      categories: [{ id: 2, name: 'Поход' }, { id: 22, name: 'Треккинг' }],
+      quick_filters: [{ id: 'walking', where: { categories: [2, 21, 22] } }],
+    }))
+    fireEvent.press(await screen.findByTestId('travel-navigator-google'))
+    await waitFor(() => expect(mockOpenExternalUrlInNewTab).toHaveBeenCalledTimes(1))
+    expect(new URL(mockOpenExternalUrlInNewTab.mock.calls[0][0]).searchParams.get('travelmode')).toBe('walking')
+  })
+
+  it('cancels the lookup on leaving a route and can reopen after returning to it', async () => {
+    Platform.OS = 'web' as any
+    const walking = { ...travel, id: 761, categories: [2, 22] }
+    let finish!: (result: unknown) => void
+    mockFetchFiltersOptimized.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const view = await render(<TravelRouteActions travel={walking} isMobile={false} />)
+    const trigger = () => screen.getByTestId('travel-navigator-trigger')
+    fireEvent.press(trigger(), { timeStamp: 1 })
+    await waitFor(() => expect(mockFetchFiltersOptimized).toHaveBeenCalledTimes(1))
+    expect(trigger().props.accessibilityState.busy).toBe(true)
+    const signal = mockFetchFiltersOptimized.mock.calls[0][0].signal
+
+    await view.rerender(<TravelRouteActions travel={travel} isMobile={false} />)
+    expect(signal?.aborted).toBe(true)
+    await view.rerender(<TravelRouteActions travel={walking} isMobile={false} />)
+    expect(trigger().props.accessibilityState.busy).toBe(false)
+    expect(screen.queryByTestId('travel-navigator-google')).toBeNull()
+
+    await act(async () => finish({
+      categories: [{ id: 2, name: 'Поход' }, { id: 22, name: 'Треккинг' }],
+      quick_filters: [{ id: 'walking', where: { categories: [2, 21, 22] } }],
+    }))
+    expect(screen.queryByTestId('travel-navigator-google')).toBeNull()
+    fireEvent.press(trigger(), { timeStamp: 2 })
+    await waitFor(() => expect(mockFetchFiltersOptimized).toHaveBeenCalledTimes(2))
+    await screen.findByTestId('travel-navigator-google')
+  })
+
+  it('keeps the existing driving link when the route dictionary is unavailable', async () => {
+    Platform.OS = 'web' as any
+    mockFetchFiltersOptimized.mockRejectedValueOnce(new Error('offline'))
+    await render(<TravelRouteActions travel={{ ...travel, categories: [22] }} isMobile={false} />)
+    fireEvent.press(screen.getByTestId('travel-navigator-trigger'))
+    fireEvent.press(await screen.findByTestId('travel-navigator-google'))
+    await waitFor(() => expect(mockOpenExternalUrlInNewTab).toHaveBeenCalledTimes(1))
+    expect(new URL(mockOpenExternalUrlInNewTab.mock.calls[0][0]).searchParams.get('travelmode')).toBe('driving')
   })
 
   it('shows a dropdown menu on desktop web', async () => {

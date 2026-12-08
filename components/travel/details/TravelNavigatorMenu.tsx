@@ -22,6 +22,7 @@ import {
   buildTravelNavigatorUrl,
   TRAVEL_NAVIGATOR_PROVIDERS,
   type TravelNavigatorProvider,
+  type GoogleTravelRouteMode,
 } from '@/utils/travelNavigatorLinks'
 
 export type TravelNavigatorMenuAnchor = { top: number; left: number }
@@ -34,6 +35,7 @@ type Props = {
   menuId: string
   anchor?: TravelNavigatorMenuAnchor | null
   waypoints: readonly RouteWaypoint[]
+  googleRouteMode?: GoogleTravelRouteMode
   /** «Маршрут по N точкам: от … до …» — куда ведёт навигатор; null — строку не показываем. */
   summary?: string | null
   /** Ширина выпадающего меню — та же, по которой TravelRouteActions считает его позицию. */
@@ -75,6 +77,7 @@ function TravelNavigatorMenu({
   menuId,
   anchor,
   waypoints,
+  googleRouteMode,
   summary,
   dropdownWidth,
   travelId,
@@ -89,7 +92,7 @@ function TravelNavigatorMenu({
 
   const openProvider = useCallback(
     (provider: TravelNavigatorProvider) => {
-      const url = buildTravelNavigatorUrl(provider, waypoints)
+      const url = buildTravelNavigatorUrl(provider, waypoints, googleRouteMode)
       if (!url) return
       // Без await: на web новая вкладка должна открыться в том же жесте.
       void openExternalUrlInNewTab(url).then((opened) => {
@@ -105,7 +108,7 @@ function TravelNavigatorMenu({
         ...(travelId != null ? { travel_id: travelId } : null),
       })
     },
-    [travelId, waypoints],
+    [googleRouteMode, travelId, waypoints],
   )
 
   const items = useMemo(
