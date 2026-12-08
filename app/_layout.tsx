@@ -35,6 +35,7 @@ import { DESIGN_TOKENS } from "@/constants/designSystem";
 import { createOptimizedQueryClient } from "@/utils/reactQueryConfig";
 import { DocumentViewProvider, getDocumentPresentation, useDocumentView, useRootDocumentView } from '@/components/layout/documentView';
 import RootDocumentStack from '@/components/layout/RootDocumentStack';
+import { observeRelatedTravelRoute } from '@/components/travel/details/relatedTravelReturn';
 import { setActiveQueryClient } from "@/api/activeQueryClient";
 import { patchWebShadowStyles } from "@/utils/patchWebShadowStyles";
 import { installChunkErrorReloadHandler } from "@/utils/chunkReload";
@@ -184,6 +185,15 @@ function useDeferredRootWebChrome(isTravelRoute: boolean, isMounted: boolean) {
 
 	function RootLayoutNav() {
 	    const pathname = usePathname();
+      useEffect(() => {
+        if (!isWeb || window.navigation) return;
+        observeRelatedTravelRoute(pathname);
+        // Expo Router may mirror the committed pathname into window after
+        // the React commit. Do not retain an older target during that gap.
+        const frame = window.requestAnimationFrame(() => observeRelatedTravelRoute(pathname));
+        return () => window.cancelAnimationFrame(frame);
+      }, [pathname]);
+
       const segments = useSegments();
       const { width } = useWindowDimensions();
       const [isViewportHydrated, setIsViewportHydrated] = useState(!isWeb);
