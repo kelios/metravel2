@@ -236,6 +236,7 @@ function TravelListItem({
     navigationUrl,
     returnToPath,
     handlePress,
+    usesDocumentNavigation,
     isNavigable,
   } = useTravelListItemNavigation({
     travelUrl,
@@ -367,23 +368,23 @@ function TravelListItem({
       if (!e.defaultPrevented && e.button === 0 && !e.altKey) onOpen?.()
       const openInNewWindow =
         e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
-      if (openInNewWindow) return
+      if (openInNewWindow || usesDocumentNavigation) return
       e.preventDefault()
       handlePress()
     },
-    [isNavigable, handlePress, onOpen],
+    [isNavigable, handlePress, onOpen, usesDocumentNavigation],
   )
 
   const handleAnchorKeyDown = useCallback(
     (e: any) => {
-      if (!isNavigable) return
+      if (!isNavigable || (usesDocumentNavigation && e.key === 'Enter')) return
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
         onOpen?.()
         handlePress()
       }
     },
-    [isNavigable, handlePress, onOpen],
+    [isNavigable, handlePress, onOpen, usesDocumentNavigation],
   )
 
   const distanceOrigin = useTravelCardDistanceOrigin()

@@ -3,7 +3,7 @@ import { useLoaderData, useLocalSearchParams } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 import { translate as i18nT } from '@/i18n'
 import { useThemedColors } from '@/hooks/useTheme'
-import { parseSearchCatalogQuery, searchParamsEntries } from './searchCatalogPage'
+import { parseSearchCatalogQuery, searchParamsEntries, SEARCH_CATALOG_PATH } from './searchCatalogPage'
 import { SearchCatalogPageContext, type SearchCatalogVisiblePage } from './searchCatalogPageContext'
 import type { SearchCatalogLinks, SearchCatalogLinksPayload } from './searchCatalogLinksLoader'
 
@@ -106,7 +106,15 @@ const useCatalogLinks = IS_SERVER ? useServerCatalogLinks : useHydratedCatalogLi
 export default function SearchCatalogLinksBoundary({ children }: { children: ReactNode }) {
   const data = useCatalogLinks()
   const [dismissed, setDismissed] = useState(false)
-  const dismiss = useCallback(() => setDismissed(true), [])
+  // A numbered document must not reload the old slice after a real filter or departure edit.
+  const dismiss = useCallback(() => {
+    setDismissed(true)
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (url.pathname !== SEARCH_CATALOG_PATH || !url.searchParams.has('page')) return
+    url.searchParams.delete('page')
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [])
   const value = useMemo<SearchCatalogVisiblePage | null>(
     () => (data && !dismissed ? { page: data.page, footer: <SearchCatalogLinksNav data={data} />, dismiss } : null),
     [data, dismiss, dismissed],

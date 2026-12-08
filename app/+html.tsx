@@ -25,6 +25,7 @@ import {
 } from '@/utils/travelListPreload';
 import { METRAVEL_SOCIAL_LINKS } from '@/constants/socialLinks';
 import { PER_PAGE } from '@/components/listTravel/utils/listTravelConstants';
+import { SEARCH_CATALOG_PAGE_SIZE, SEARCH_CATALOG_PAGE_PATTERN } from '@/components/listTravel/searchCatalogPage'
 import { translate as i18nT } from '@/i18n'
 import { getActiveLocaleDefinition } from '@/i18n/format'
 import { SECRET_LINK_ROUTE_PATHS } from '@/utils/secretLinkRoutes'
@@ -112,6 +113,8 @@ const TRAVEL_LIST_PRELOAD_ENDPOINT = (() => {
   );
 })();
 
+const TRAVEL_LIST_NUMBERED_PRELOAD = process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR === 'true';
+
 const getTravelListPreloadScript = () => String.raw`
 (function(){
   try {
@@ -124,40 +127,75 @@ const getTravelListPreloadScript = () => String.raw`
     // Фильтр, сортировка или поисковая строка в URL делают запрос другим —
     // греть дефолтный нельзя. Трекинговые параметры (utm_*, fbclid, …) на
     // запрос не влияют и прогрев не гасят.
-    var search = (loc && loc.search) || '';
-    if (search) {
-      var params = new URLSearchParams(search);
-      var filterKeys = ${serializeForInlineScript(TRAVEL_LIST_FILTER_PARAM_KEYS)};
-      for (var i = 0; i < filterKeys.length; i++) {
-        if (params.has(filterKeys[i])) return;
-      }
+    var params = new URLSearchParams((loc && loc.search) || '');
+    var filterKeys = ${serializeForInlineScript(TRAVEL_LIST_FILTER_PARAM_KEYS)};
+    for (var i = 0; i < filterKeys.length; i++) {
+      if (params.has(filterKeys[i])) return;
     }
-    if (window[${serializeForInlineScript(TRAVEL_LIST_PRELOAD_GLOBAL)}]) return;
-    // Свой таймаут обязателен: потребитель ждёт именно этот промис, а
-    // fetchWithTimeout с его LONG_TIMEOUT здесь уже не участвует. Окно то же
-    // самое, поэтому обрыв не может добавить второй полный запрос поверх
-    // уже потраченного времени.
-    var controller = window.AbortController ? new AbortController() : null;
-    var timer = setTimeout(function(){
-      try { if (controller) controller.abort(); } catch (_e) {}
-    }, ${TRAVEL_LIST_PRELOAD_TIMEOUT_MS});
-    // credentials:'omit' повторяет getApiRequestCredentials(skipAuth) для
-    // публичного каталога: с 'include' это был бы другой запрос.
-    var response = fetch(endpoint, {
-      method: 'GET',
-      credentials: 'omit',
-      signal: controller ? controller.signal : undefined
-    });
-    // Отказ обрабатывает потребитель (он уйдёт на обычный запрос); здесь гасим
-    // только unhandled rejection, не подменяя сам промис.
-    try {
-      response.then(function(){ clearTimeout(timer); }, function(){ clearTimeout(timer); });
-    } catch (_e) {}
-    window[${serializeForInlineScript(TRAVEL_LIST_PRELOAD_GLOBAL)}] = {
-      url: endpoint,
-      startedAt: Date.now(),
-      response: response
-    };
+    var explicit = params.getAll('page');
+    var clean = true;
+    params.forEach(function(_v, key){ if (key !== 'page') clean = false; });
+    if (explicit.length && (!clean || explicit.length !== 1 ||
+      !new RegExp(${serializeForInlineScript(SEARCH_CATALOG_PAGE_PATTERN.source)}).test(explicit[0]))) return;
+
+    function start(url) {
+      if (window[${serializeForInlineScript(TRAVEL_LIST_PRELOAD_GLOBAL)}]) return;
+      // Свой таймаут обязателен: потребитель ждёт именно этот промис, а
+      // fetchWithTimeout с его LONG_TIMEOUT здесь уже не участвует. Окно то же
+      // самое, поэтому обрыв не может добавить второй полный запрос поверх
+      // уже потраченного времени.
+      var controller = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function(){
+        try { if (controller) controller.abort(); } catch (_e) {}
+      }, ${TRAVEL_LIST_PRELOAD_TIMEOUT_MS});
+      // credentials:'omit' повторяет getApiRequestCredentials(skipAuth) для
+      // публичного каталога: с 'include' это был бы другой запрос.
+      var response = fetch(url, {
+        method: 'GET',
+        credentials: 'omit',
+        signal: controller ? controller.signal : undefined
+      });
+      // Отказ обрабатывает потребитель (он уйдёт на обычный запрос); здесь гасим
+      // только unhandled rejection, не подменяя сам промис.
+      try {
+        response.then(function(){ clearTimeout(timer); }, function(){ clearTimeout(timer); });
+      } catch (_e) {}
+      window[${serializeForInlineScript(TRAVEL_LIST_PRELOAD_GLOBAL)}] = {
+        url: url,
+        startedAt: Date.now(),
+        response: response
+      };
+    }
+    if (!${TRAVEL_LIST_NUMBERED_PRELOAD} || !clean) {
+      // Static documents do not have a validated numbered catalogue.
+      if (!explicit.length) start(endpoint);
+      return;
+    }
+    var page = explicit[0] || '1';
+    function startFromMarker() {
+      var nav = document.querySelector('nav[data-search-catalog-links]');
+      if (!nav || nav.getAttribute('data-search-catalog-links') !== page) return false;
+      var split = endpoint.indexOf('?');
+      var query = new URLSearchParams(endpoint.slice(split + 1));
+      query.set('page', page);
+      query.set('perPage', ${serializeForInlineScript(String(SEARCH_CATALOG_PAGE_SIZE))});
+      start(endpoint.slice(0, split + 1) + query.toString());
+      return true;
+    }
+    if (startFromMarker()) return;
+    // The marker is in the authoritative SSR response, not in the URL alone.
+    // Start while HTML parses, before hydration; a degraded page one still uses
+    // the existing infinite feed, while an invalid later page gets no request.
+    var observer = typeof MutationObserver === 'function'
+      ? new MutationObserver(function(){ if (startFromMarker()) observer.disconnect(); })
+      : null;
+    if (observer) observer.observe(document.documentElement, { childList: true, subtree: true });
+    function settle() {
+      if (observer) observer.disconnect();
+      if (!startFromMarker() && page === '1') start(endpoint);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', settle, { once: true });
+    else settle();
   } catch (_e) {}
 })();
 `;

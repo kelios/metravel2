@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -13,6 +13,7 @@ import type { MapCitySearchResult } from '@/types/mapUi'
 import { departureOriginNameFromLabel } from '@/utils/departureOrigin'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { recoverWebFocus } from '@/utils/webFocusRecovery'
+import { SearchCatalogPageContext } from './searchCatalogPageContext'
 
 const NOOP = () => {}
 
@@ -37,6 +38,7 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled }
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const origin = useDepartureOrigin()
+  const catalogPage = useContext(SearchCatalogPageContext)
   const setOrigin = useDepartureOriginStore((state) => state.setOrigin)
   const [editing, setEditing] = useState(false)
   const [query, setQuery] = useState('')
@@ -60,11 +62,19 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled }
   const choose = useCallback(
     (city: MapCitySearchResult) => {
       if (onChoose) onChoose(city)
-      else setOrigin({ name: departureOriginNameFromLabel(city.label), lat: city.lat, lng: city.lng })
+      else {
+        catalogPage?.dismiss()
+        setOrigin({ name: departureOriginNameFromLabel(city.label), lat: city.lat, lng: city.lng })
+      }
       close()
     },
-    [close, onChoose, setOrigin],
+    [catalogPage, close, onChoose, setOrigin],
   )
+
+  const clearOrigin = useCallback(() => {
+    catalogPage?.dismiss()
+    setOrigin(null)
+  }, [catalogPage, setOrigin])
 
   const label = i18nT('travel:components.listTravel.DepartureOriginPicker.label')
   if (!editing) {
@@ -76,7 +86,7 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled }
           <>
             <Text style={styles.city} numberOfLines={1} testID="departure-origin-name">{origin.name}</Text>
             <Button ref={editorTrigger} testID="departure-origin-change" label={i18nT('travel:components.listTravel.DepartureOriginPicker.change')} variant="ghost" size="sm" onPress={() => setEditing(true)} />
-            <Button testID="departure-origin-clear" label={i18nT('travel:components.listTravel.DepartureOriginPicker.clear')} variant="ghost" size="sm" onPress={() => setOrigin(null)} />
+            <Button testID="departure-origin-clear" label={i18nT('travel:components.listTravel.DepartureOriginPicker.clear')} variant="ghost" size="sm" onPress={clearOrigin} />
           </>
         ) : (
           <Button ref={editorTrigger} testID="departure-origin-choose" label={i18nT('travel:components.listTravel.DepartureOriginPicker.choose')} variant="ghost" size="sm" onPress={() => setEditing(true)} />

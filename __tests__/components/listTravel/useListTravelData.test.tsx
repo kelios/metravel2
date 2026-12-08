@@ -22,15 +22,17 @@ type HarnessProps = {
   search?: string;
   isQueryEnabled?: boolean;
   relaxCatalog?: boolean;
+  numberedCatalogPage?: number;
 };
 
 const TestHarness = forwardRef<any, HarnessProps>(
-  ({ queryParams, search = '', isQueryEnabled = true, relaxCatalog }, ref) => {
+  ({ queryParams, search = '', isQueryEnabled = true, relaxCatalog, numberedCatalogPage }, ref) => {
     const hook = useListTravelData({
       queryParams,
       search,
       isQueryEnabled,
       relaxCatalog,
+      numberedCatalogPage,
     });
 
     useImperativeHandle(ref, () => hook);
@@ -108,6 +110,31 @@ describe('useListTravelData with infinite query', () => {
 
     await unmount();
     queryClient.clear();
+  });
+
+  it('isolates numbered catalogue windows from each other and the legacy infinite feed (#3790)', async () => {
+    const fetchCatalog = jest.mocked(fetchTravels);
+    fetchCatalog
+      .mockResolvedValueOnce({ data: createTravels('second', 12), total: 36 })
+      .mockResolvedValueOnce({ data: createTravels('first', 12), total: 36 })
+      .mockResolvedValueOnce({ data: createTravels('filtered', 20), total: 36 });
+    const h = await renderWithClient({ queryParams: {}, numberedCatalogPage: 2, relaxCatalog: true });
+    try {
+      await waitFor(() => expect(h.ref.current?.data[0]?.id).toBe('second-0'));
+      expect(fetchCatalog).toHaveBeenNthCalledWith(1, 1, 12, '', {}, expect.anything());
+      expect(h.ref.current?.hasMore).toBe(false);
+      await act(async () => h.ref.current?.handleEndReached());
+      expect(fetchCatalog).toHaveBeenCalledTimes(1);
+      await h.rerender({ queryParams: {}, numberedCatalogPage: 1, relaxCatalog: true });
+      await waitFor(() => expect(h.ref.current?.data[0]?.id).toBe('first-0'));
+      expect(fetchCatalog).toHaveBeenNthCalledWith(2, 0, 12, '', {}, expect.anything());
+      await h.rerender({ queryParams: { countries: [3] }, relaxCatalog: true });
+      await waitFor(() => expect(h.ref.current?.data[0]?.id).toBe('filtered-0'));
+      expect(fetchCatalog).toHaveBeenNthCalledWith(3, 0, 20, '', { countries: [3] }, expect.anything());
+    } finally {
+      await h.unmount();
+      h.queryClient.clear();
+    }
   });
 
   it('pins the first page stage and starts a new decision when the search changes', async () => {
