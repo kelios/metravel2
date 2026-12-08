@@ -1,4 +1,4 @@
-import { advanceWalkRound, startWalkRound } from '@/components/games/walkRound'
+import { advanceWalkRound, startWalkRound, restoreWalkRound } from '@/components/games/walkRound'
 
 describe('walk round', () => {
   it.each([5, 6])('presents the finale once players complete %i ordinary cards', goal => {
@@ -31,4 +31,18 @@ describe('walk round', () => {
     expect(advanceWalkRound(finished, 'complete', 5)).toBe(finished)
     expect(startWalkRound(11)).toMatchObject({ phase: 'cards', completed: 0, cursor: 0 })
   })
+})
+
+it('restores the shuffle and cursor, without replaying completed or skipped cards', () => {
+  const first = startWalkRound(11)
+  const progressed = advanceWalkRound(advanceWalkRound(first, 'complete', 5), 'skip', 5)
+  const restored = restoreWalkRound(JSON.parse(JSON.stringify(progressed)), 11, 5)
+  expect(restored).toEqual(progressed)
+  const seen = first.order.slice(0, 2)
+  expect(seen).not.toContain(restored?.order[restored.cursor])
+  expect(restored?.completed).toBe(1)
+  expect(restoreWalkRound({ ...progressed, order: [...progressed.order.slice(1), progressed.order[1]] }, 11, 5)).toBeNull()
+  expect(restoreWalkRound({ ...progressed, completed: 3 }, 11, 5)).toBeNull()
+  expect(restoreWalkRound({ ...progressed, cursor: 11 }, 11, 5)).toBeNull()
+  expect(restoreWalkRound({ ...progressed, phase: 'finale' }, 11, 5)).toMatchObject({ phase: 'finale', completed: 1 })
 })

@@ -1,4 +1,4 @@
-import { advanceQuizRound, answerQuizQuestion, initialQuizRound } from '@/components/games/quizRound'
+import { advanceQuizRound, answerQuizQuestion, initialQuizRound, restoreQuizRound } from '@/components/games/quizRound'
 
 const question = {
   id: 'q1', prompt: 'A question', correctChoiceId: 'a',
@@ -34,4 +34,17 @@ describe('road quiz round', () => {
     expect(round).toEqual({ index: 10, score: 5, answer: null })
     expect(initialQuizRound).toEqual({ index: 0, score: 0, answer: null })
   })
+})
+
+it('restores valid position and score but rejects stale or inconsistent quiz state', () => {
+  const questions = [question, { ...question, id: 'q2' }]
+  expect(restoreQuizRound({ index: 1, score: 1, answer: null }, questions)).toEqual({ index: 1, score: 1, answer: null })
+  expect(restoreQuizRound({ index: 0, score: 1, answer: 'a' }, questions)).toEqual({ index: 0, score: 1, answer: 'a' })
+  for (const bad of [
+    { index: 3, score: 1, answer: null },
+    { index: 2, score: 2, answer: 'a' },
+    { index: 0, score: 1, answer: 'b' },
+    { index: 1, score: 0, answer: 'retired' },
+    { index: 0, score: 0, answer: 'a' },
+  ]) expect(restoreQuizRound(bad, questions)).toBeNull()
 })
