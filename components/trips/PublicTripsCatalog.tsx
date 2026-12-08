@@ -52,7 +52,9 @@ function PublicTripsCatalog() {
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
-  const showOrganizeAccountHint = useAuthStore((state) => state.authReady && !state.isAuthenticated);
+  const authReady = useAuthStore((state) => state.authReady);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const showOrganizeAccountHint = authReady && !isAuthenticated;
   const { width } = useWindowDimensions();
 
   const [filters, setFilters] = useState<PublicTripsFilters>({});
@@ -97,7 +99,14 @@ function PublicTripsCatalog() {
     primaryAction: {
       icon: 'plus',
       label: i18nT('trips:components.trips.PublicTripsCatalog.organizovat_moyu_poezdku_3ee4dcf9'),
-      onPress: () => router.push(beginTripPlannerEntry('/trips/plan/create', useAuthStore.getState().isAuthenticated, 'navigation', useAuthStore.getState().authReady) as never),
+      // Don't let the organizer route preempt the account disclosure while the
+      // session is still restoring. Browsing the public catalog stays available.
+      disabled: !authReady,
+      onPress: () => {
+        const auth = useAuthStore.getState();
+        if (!authReady || !auth.authReady) return;
+        router.push(beginTripPlannerEntry('/trips/plan/create', auth.isAuthenticated, 'navigation') as never);
+      },
       testID: 'public-trips-organize',
     },
   });
