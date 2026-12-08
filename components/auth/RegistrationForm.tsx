@@ -1,7 +1,8 @@
 import type { TextStyle } from 'react-native';
 // app/registration.tsx (или соответствующий путь)
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+    type TextInputInstance,
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -47,6 +48,7 @@ import { resolveAuthIntentCopy } from '@/utils/authIntentCopy';
 import { usePreferAppleSignIn } from '@/hooks/usePreferAppleSignIn';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { webTouchScrollStyle } from '@/utils';
+import { webAccessibilityProps } from '@/utils/webProps';
 import { buildExplicitLoginHref, readAuthEntryRedirect, resolvePostAuthPath } from '@/utils/authNavigation';
 import { translate as i18nT } from '@/i18n'
 import { authFailureText } from '@/utils/authFailure';
@@ -59,6 +61,15 @@ interface RegistrationFormValues {
     email: string;
     password: string;
 }
+
+// The static web route and its hydrated navigator tree can have different
+// React useId namespaces. Give the active registration screen durable DOM
+// targets; retained, unfocused registrations claim no copies of these IDs.
+const REGISTRATION_WEB_FIELD_IDS = {
+    emailError: 'registration-email-error',
+    passwordError: 'registration-password-error',
+    passwordHelp: 'registration-password-help',
+} as const;
 
 export default function RegisterForm() {
     const [showPass, setShowPass] = useState(false);
@@ -321,6 +332,20 @@ export default function RegisterForm() {
         });
     };
 
+    const emailRef = useRef<TextInputInstance>(null);
+    const passwordRef = useRef<TextInputInstance>(null);
+    const [invalidField, setInvalidField] = useState<{ name: keyof RegistrationFormValues } | null>(null);
+    const web = Platform.OS === 'web';
+    const webFieldIds = web && isFocused ? REGISTRATION_WEB_FIELD_IDS : undefined;
+    const onInvalidSubmit = useCallback((fieldErrors: Partial<Record<keyof RegistrationFormValues, string>>) => {
+        const name = fieldErrors.email ? 'email' : fieldErrors.password ? 'password' : null;
+        if (name) setInvalidField({ name });
+    }, []);
+    useEffect(() => {
+        if (!invalidField) return;
+        (invalidField.name === 'email' ? emailRef : passwordRef).current?.focus();
+    }, [invalidField]);
+
     const {
         values,
         errors,
@@ -333,7 +358,11 @@ export default function RegisterForm() {
         initialValues: { email: '', password: '' },
         validationSchema: registrationEmailSchema,
         onSubmit,
+        onInvalidSubmit: web ? onInvalidSubmit : undefined,
+        revalidateInvalidOnChange: web,
     });
+    const emailError = touched.email ? errors.email : undefined;
+    const passwordError = touched.password ? errors.password : undefined;
     const passwordStrengthMeta = useMemo(
         () => getRegistrationPasswordStrengthMeta(values.password),
         [values.password],
@@ -458,7 +487,8 @@ export default function RegisterForm() {
                                 {/* ---------- email + password ---------- */}
                                 <FormFieldWithValidation
                                     label={i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e')}
-                                    error={touched.email && errors.email ? errors.email : null}
+                                    error={emailError}
+                                    errorId={webFieldIds?.emailError}
                                     required
                                 >
                                     <View style={[
@@ -474,7 +504,13 @@ export default function RegisterForm() {
                                             }
                                         />
                                         <TextInput
+                                            ref={emailRef}
                                             style={[styles.input, globalFocusStyles.focusable]}
+                                            {...(web ? webAccessibilityProps({
+                                                'aria-label': i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e'),
+                                                'aria-invalid': !!emailError,
+                                                'aria-describedby': emailError ? webFieldIds?.emailError : undefined,
+                                            }) : {})}
                                             placeholder={i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e')}
                                             placeholderTextColor={colors.textMuted}
                                             value={values.email}
@@ -485,14 +521,18 @@ export default function RegisterForm() {
                                             autoComplete="email"
                                             textContentType="emailAddress"
                                             returnKeyType="next"
+                                            onSubmitEditing={web ? () => passwordRef.current?.focus() : undefined}
                                         />
                                     </View>
                                 </FormFieldWithValidation>
 
                                 <FormFieldWithValidation
                                     label={i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2')}
-                                    error={touched.password && errors.password ? errors.password : null}
-                                    hint={i18nT('auth:components.auth.RegistrationForm.minimum_8_simvolov_luchshe_ispolzovat_bukvy__47013a93')}
+                                    error={passwordError}
+                                    errorId={webFieldIds?.passwordError}
+                                    inlineHint={web}
+                                    inlineHintId={webFieldIds?.passwordHelp}
+                                    hint={web ? i18nT('authStatic:registration.passwordRequirements') : i18nT('auth:components.auth.RegistrationForm.minimum_8_simvolov_luchshe_ispolzovat_bukvy__47013a93')}
                                     required
                                 >
                                     <View style={[
@@ -508,7 +548,15 @@ export default function RegisterForm() {
                                             }
                                         />
                                         <TextInput
+                                            ref={passwordRef}
                                             style={[styles.input, globalFocusStyles.focusable]}
+                                            {...(web ? webAccessibilityProps({
+                                                'aria-label': i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2'),
+                                                'aria-invalid': !!passwordError,
+                                                'aria-describedby': webFieldIds && (passwordError
+                                                    ? `${webFieldIds.passwordError} ${webFieldIds.passwordHelp}`
+                                                    : webFieldIds.passwordHelp),
+                                            }) : {})}
                                             placeholder={i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2')}
                                             placeholderTextColor={colors.textMuted}
                                             value={values.password}
@@ -592,7 +640,9 @@ export default function RegisterForm() {
                                                     : (`/login${intent ? `?intent=${encodeURIComponent(intent)}` : ''}` as any)
                                             )
                                         }
-                                        disabled={busy}
+                                        // On web the pre-rendered button has no navigator yet.
+                                        // Don't offer a click that silently drops the user's only action.
+                                        disabled={busy || (web && !hydrationReady)}
                                         accessibilityRole="button"
                                         accessibilityLabel={i18nT('auth:components.auth.RegistrationForm.voyti_v_akkaunt_c9c50168')}
                                     >
