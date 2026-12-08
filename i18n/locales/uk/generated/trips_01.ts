@@ -20,6 +20,8 @@ export const tripsGenerated1 = {
   "app.tabs.trip_rules.ukazyvayte_dostovernuyu_informatsiyu_o_poezd_7237b770": "Вказуйте достовірну інформацію про поїздку, вимоги до учасників, витрати та ризики.",
   "app.tabs.trip_rules.vse_usloviya_poezdki_marshrut_rashody_sroki__2dae8b64": "Усі умови поїздки (маршрут, витрати, терміни, відповідальність) узгоджуються учасниками самостійно.",
   "app.tabs.trip_rules.vy_otvechaete_za_korrektnost_opisaniya_i_za__92909a31": "Ви відповідаєте за коректність опису та за дотримання застосовного законодавства. Не обіцяйте гарантій безпеки, які ви не можете забезпечити.",
+  "app.tabs.trips.plan.create.account_required_description": "Увійдіть або зареєструйтеся, щоб зберегти маршрут і знайти попутників.",
+  "app.tabs.trips.plan.create.account_required_title": "Для створення поїздки потрібен акаунт",
   "app.tabs.trips.plan.create.chtoby_sozdavat_poezdki_sobirat_poputchikov__7e4752ea": ", щоб створювати поїздки, збирати попутників та зберігати маршрут.",
   "app.tabs.trips.plan.create.voydite_2712f737": "Увійдіть",
   "app.tabs.trips.plan.create.voydite_v_akkaunt_ec929ad4": "Увійдіть до облікового запису",

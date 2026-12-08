@@ -66,9 +66,12 @@ describe('CreateTripScreen auth gate', () => {
     expect(getByTestId('trip-create-auth-gate')).toBeTruthy();
     expect(queryByTestId('trip-create-form')).toBeNull();
 
+    // #3632: the explicit labels must never be overridden by the register-first
+    // policy for a generic guest entry. Both links keep the identical prefill.
     await fireEvent.press(getByTestId('trip-create-login-link'));
-    // #2898: на устройстве без входа гостевое действие открывает регистрацию.
-    expect(mockPush).toHaveBeenCalledWith('/registration?redirect=%2Ftrips%2Fplan%2Fcreate%3Ftitle%3Dprefill&intent=plan-trip');
+    await fireEvent.press(getByTestId('trip-create-registration-link'));
+    const query = 'redirect=%2Ftrips%2Fplan%2Fcreate%3Ftitle%3Dprefill&intent=plan-trip';
+    expect(mockPush.mock.calls).toEqual([[`/login?${query}`], [`/registration?${query}`]]);
   });
 
   it('renders trip creation form for authenticated users', async () => {
@@ -78,6 +81,7 @@ describe('CreateTripScreen auth gate', () => {
     const { getByTestId, queryByTestId } = await render(<CreateTripScreen />);
 
     expect(queryByTestId('trip-create-auth-gate')).toBeNull();
+    expect(queryByTestId('trip-create-registration-link')).toBeNull();
     expect(getByTestId('trip-create-form')).toBeTruthy();
   });
 
