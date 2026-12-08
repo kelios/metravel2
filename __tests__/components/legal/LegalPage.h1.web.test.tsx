@@ -9,6 +9,8 @@
 import { render } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 
+import { getFixedTranslator, SUPPORTED_LOCALES } from '@/i18n'
+
 import LegalPage from '@/components/legal/LegalPage'
 
 jest.mock('@/hooks/useResponsive', () => ({
@@ -18,12 +20,16 @@ jest.mock('@/hooks/useSafeAreaInsetsSafe', () => ({
   useSafeAreaInsetsSafe: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))
 jest.mock('expo-router', () => ({
+  Link: ({ href, children }: React.PropsWithChildren<{ href: string }>) => {
+    const { Text } = jest.requireActual('react-native')
+    return <Text accessibilityRole="link" testID={href}>{children}</Text>
+  },
   usePathname: () => '/privacy',
   useIsFocused: () => true,
 }))
 jest.mock('@/components/seo/LazyInstantSEO', () => () => null)
 
-describe('LegalPage single H1 (#1617)', () => {
+describe('LegalPage accessible document structure (#1617, #3725, #3726, #3652)', () => {
   const originalOS = Platform.OS
 
   afterEach(() => {
@@ -55,5 +61,60 @@ describe('LegalPage single H1 (#1617)', () => {
     )
     expect(level1).toHaveLength(1)
     expect(level1.map(node => String(node.props.children))).toEqual(['Политика конфиденциальности'])
+  })
+
+  it('exposes numbered sections as level-2 headings under the page H1', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+    const { getByText } = await render(
+      <LegalPage
+        headKey="privacy"
+        seoTitle="Privacy"
+        seoDescription="d"
+        pageTitle="Polityka prywatności"
+        sections={[
+          { heading: '4. Pliki cookie i pamięć lokalna', paragraphs: ['text'] },
+          { heading: '11. Kontakty', paragraphs: ['text'] },
+        ]}
+      />,
+    )
+    for (const title of ['4. Pliki cookie i pamięć lokalna', '11. Kontakty']) {
+      const heading = getByText(title)
+      expect(heading.props.accessibilityRole).toBe('header')
+      expect(heading.props['aria-level']).toBe(2)
+    }
+  })
+
+  it.each(SUPPORTED_LOCALES)('renders the five inline document destinations for %s without losing prose', async locale => {
+    const t = getFixedTranslator(locale)
+    const terms = t('legal:app.tabs.terms.relatedDocuments')
+    const privacy = t('legal:app.tabs.privacy.analiticheskie_instrumenty_takie_kak_yandeks_03d8dc46')
+    const plainTerms = terms.replace(/\[\[\w+:([^\]]+)\]\]/g, '$1')
+    const plainPrivacy = privacy.replace(/\[\[\w+:([^\]]+)\]\]/g, '$1')
+    const document = (
+      <LegalPage
+        headKey="legal"
+        seoTitle="legal"
+        seoDescription="d"
+        pageTitle="Heading"
+        intro={[terms]}
+        sections={[{ paragraphs: [privacy] }]}
+      />
+    )
+
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+    const web = await render(document)
+    const destinations = ['/privacy', '/community-rules', '/trip-rules', '/disclaimer', '/cookies']
+    for (const path of destinations) {
+      expect(web.getByTestId(path).props.children).toMatch(/\S/)
+    }
+    expect(web.getByText(plainTerms)).toBeTruthy()
+    expect(web.getByText(plainPrivacy)).toBeTruthy()
+    await web.unmount()
+
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true })
+    const native = await render(document)
+    expect(native.getByText(plainTerms)).toBeTruthy()
+    expect(native.getByText(plainPrivacy)).toBeTruthy()
+    for (const path of destinations) expect(native.queryByTestId(path)).toBeNull()
   })
 })

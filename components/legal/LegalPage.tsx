@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { usePathname, useIsFocused } from 'expo-router'
+import { Link, usePathname, useIsFocused } from 'expo-router'
 
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
@@ -10,6 +10,43 @@ import { translate as i18nT } from '@/i18n'
 
 
 type Colors = ReturnType<typeof useThemedColors>
+
+const LEGAL_INLINE_LINKS = {
+  privacy: '/privacy',
+  community: '/community-rules',
+  trips: '/trip-rules',
+  disclaimer: '/disclaimer',
+  cookies: '/cookies',
+} as const
+
+// Locale resources may mark an existing phrase as [[routeKey:phrase]]. Only
+// these fixed internal destinations are recognized; the prose is still text.
+const INLINE_LINK = /\[\[(privacy|community|trips|disclaimer|cookies):([^\]]+)\]\]/g
+
+function renderLegalParagraph(paragraph: string): ReactNode {
+  if (Platform.OS !== 'web') return paragraph.replace(INLINE_LINK, '$2')
+
+  const parts: ReactNode[] = []
+  let offset = 0
+  for (const match of paragraph.matchAll(INLINE_LINK)) {
+    const start = match.index
+    const href = LEGAL_INLINE_LINKS[match[1] as keyof typeof LEGAL_INLINE_LINKS]
+    parts.push(paragraph.slice(offset, start))
+    parts.push(
+      <Link key={start} href={href} style={stylesForInlineLink.link}>
+        {match[2]}
+      </Link>,
+    )
+    offset = start + match[0].length
+  }
+  if (parts.length === 0) return paragraph
+  parts.push(paragraph.slice(offset))
+  return parts
+}
+
+const stylesForInlineLink = StyleSheet.create({
+  link: { textDecorationLine: 'underline' },
+})
 
 export interface LegalSection {
   heading?: string
@@ -67,6 +104,7 @@ export default function LegalPage({
         />
       )}
       <ScrollView
+        testID="legal-document"
         style={webTouchScrollStyle}
         contentContainerStyle={[styles.container, { paddingBottom: contentBottomPadding }]}
         {...(Platform.OS === 'web' ? ({ tabIndex: 0 } as any) : {})}
@@ -91,16 +129,24 @@ export default function LegalPage({
 
         {intro?.map((paragraph, index) => (
           <Text key={`intro-${index}`} style={styles.paragraph}>
-            {paragraph}
+            {renderLegalParagraph(paragraph)}
           </Text>
         ))}
 
         {sections.map((section, sectionIndex) => (
           <View key={`section-${sectionIndex}`}>
-            {section.heading ? <Text style={styles.subheading}>{section.heading}</Text> : null}
+            {section.heading ? (
+              <Text
+                style={styles.subheading}
+                accessibilityRole="header"
+                {...({ 'aria-level': 2 } as Record<string, unknown>)}
+              >
+                {section.heading}
+              </Text>
+            ) : null}
             {section.paragraphs.map((paragraph, paragraphIndex) => (
               <Text key={`section-${sectionIndex}-p-${paragraphIndex}`} style={styles.paragraph}>
-                {paragraph}
+                {renderLegalParagraph(paragraph)}
               </Text>
             ))}
           </View>
