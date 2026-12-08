@@ -15,8 +15,10 @@ export type WebAccessibilityProps = {
   'aria-disabled'?: Booleanish
   'aria-expanded'?: Booleanish
   'aria-hidden'?: Booleanish
+  'aria-invalid'?: Booleanish
   'aria-label'?: string
   'aria-labelledby'?: string
+  'aria-level'?: number
   'aria-live'?: 'assertive' | 'off' | 'polite'
   'aria-modal'?: Booleanish
   'aria-pressed'?: Booleanish | 'mixed'

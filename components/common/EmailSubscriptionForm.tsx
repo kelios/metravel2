@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Feather from '@expo/vector-icons/Feather'
@@ -22,6 +22,7 @@ import { useAuth } from '@/context/AuthContext'
 import { queueAnalyticsEvent } from '@/utils/analytics'
 import { useActionConsent } from '@/hooks/useActionConsent'
 import { EMAIL_SUBSCRIPTION_CONSENT } from '@/utils/actionConsent'
+import { webAccessibilityProps } from '@/utils/webProps'
 import { translate as i18nT } from '@/i18n'
 
 
@@ -78,6 +79,11 @@ function EmailSubscriptionForm({
   const styles = useMemo(() => createStyles(colors, isMobile), [colors, isMobile])
 
   const [email, setEmail] = useState('')
+  const [emailErrorShown, setEmailErrorShown] = useState(false)
+  const emailEdited = useRef(false)
+  const emailErrorId = `${useId()}-newsletter-email-error`
+  const web = Platform.OS === 'web'
+  const emailValid = EMAIL_RE.test(email.trim())
   const [localError, setLocalError] = useState<string | null>(null)
   // Согласие спрашиваем на каждой отправке и не подставляем ранее данное:
   // предотмеченный чекбокс не является действительным согласием.
@@ -149,6 +155,8 @@ function EmailSubscriptionForm({
     resetSend()
     resetSubscribe()
     setEmail('')
+    emailEdited.current = false
+    setEmailErrorShown(false)
     setLocalError(null)
   }, [resetSend, resetSubscribe, userId])
 
@@ -167,6 +175,8 @@ function EmailSubscriptionForm({
   const awaitingConfirmation = mutation.data?.status === 'pending'
 
   const handleSubmit = () => {
+    if (mutation.isPending) return
+    if (web) setEmailErrorShown(true)
     if (!consentChecked) {
       // Submit по Enter приходит из поля ввода, где disabled-кнопка вне поля
       // зрения: без явного текста отправка выглядит как молчаливый отказ.
@@ -176,9 +186,8 @@ function EmailSubscriptionForm({
       return
     }
     setConsentMissing(false)
-    const trimmed = email.trim()
-    if (!EMAIL_RE.test(trimmed)) {
-      setLocalError(i18nT('errorsStatic:api.backendErrors.invalidEmail'))
+    if (!emailValid) {
+      if (!web) setLocalError(i18nT('errorsStatic:api.backendErrors.invalidEmail'))
       return
     }
     setLocalError(null)
@@ -188,7 +197,9 @@ function EmailSubscriptionForm({
     mutation.mutate()
   }
 
-  const errorText = localError ?? (mutation.isError ? (mutation.error as Error)?.message : null)
+  const invalidEmailText = web && emailErrorShown && !emailValid
+    ? i18nT('errorsStatic:api.backendErrors.invalidEmail') : null
+  const errorText = invalidEmailText ?? localError ?? (mutation.isError ? (mutation.error as Error)?.message : null)
 
   return (
     <View style={styles.wrapper}>
@@ -273,9 +284,14 @@ function EmailSubscriptionForm({
                   <TextInput
                     value={email}
                     onChangeText={(t) => {
+                      emailEdited.current = true
                       setEmail(t)
                       if (localError) setLocalError(null)
+                      if (web && mutation.isError) resetSubscribe()
                     }}
+                    onBlur={web ? () => {
+                      if (emailEdited.current) setEmailErrorShown(true)
+                    } : undefined}
                     onSubmitEditing={handleSubmit}
                     placeholder={i18nT('shared:components.common.EmailSubscriptionForm.vash_email_com_3f97bbae')}
                     placeholderTextColor={colors.textMuted}
@@ -286,10 +302,14 @@ function EmailSubscriptionForm({
                     editable={!mutation.isPending}
                     returnKeyType="go"
                     style={[styles.input, !!errorText && styles.inputError]}
+                    {...(web ? webAccessibilityProps({
+                      'aria-invalid': !!invalidEmailText,
+                      'aria-describedby': errorText ? emailErrorId : undefined,
+                    }) : {})}
                     accessibilityLabel={i18nT('shared:components.common.EmailSubscriptionForm.email_dlya_podpiski_na_novye_marshruty_54ea0434')}
                   />
                   {!!errorText && (
-                    <Text style={styles.errorText} accessibilityLiveRegion="polite">
+                    <Text nativeID={web ? emailErrorId : undefined} style={styles.errorText} accessibilityLiveRegion="polite">
                       {errorText}
                     </Text>
                   )}
@@ -301,7 +321,7 @@ function EmailSubscriptionForm({
                   size={isMobile ? 'md' : 'md'}
                   fullWidth={isMobile}
                   loading={mutation.isPending}
-                  disabled={mutation.isPending || !consentChecked}
+                  disabled={mutation.isPending || !consentChecked || (web && !emailValid)}
                   style={styles.submitBtn}
                   accessibilityLabel={i18nT('shared:components.common.EmailSubscriptionForm.podpisatsya_na_rassylku_novyh_marshrutov_1ccbe1b4')}
                 />

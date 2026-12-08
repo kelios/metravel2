@@ -8,6 +8,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { webAccessibilityProps } from '@/utils/webProps';
 
 
 interface FormFieldWithValidationProps {
@@ -17,6 +18,9 @@ interface FormFieldWithValidationProps {
   required?: boolean;
   children: React.ReactNode;
   showError?: boolean;
+  errorId?: string;
+  inlineHint?: boolean;
+  inlineHintId?: string;
 }
 
 function FormFieldWithValidation({
@@ -26,6 +30,9 @@ function FormFieldWithValidation({
   required = false,
   children,
   showError = true,
+  errorId,
+  inlineHint = false,
+  inlineHintId,
 }: FormFieldWithValidationProps) {
   const [showHint, setShowHint] = useState(false);
   const [isHintHovered, setIsHintHovered] = useState(false);
@@ -135,7 +142,7 @@ function FormFieldWithValidation({
           {label}
           {required && <Text style={styles.required}> *</Text>}
         </Text>
-        {!!hint && (
+        {!!hint && !inlineHint && (
           <View style={styles.hintContainer}>
             <Pressable
               onPress={() => setShowHint(!showHint)}
@@ -163,18 +170,29 @@ function FormFieldWithValidation({
 
       {children}
 
+      {!!hint && inlineHint && (
+        <Text nativeID={inlineHintId} style={[styles.hintText, { marginTop: DESIGN_TOKENS.spacing.xs }]}>{hint}</Text>
+      )}
+
       {showError && !!error && (
         <View
+          nativeID={errorId}
           style={styles.errorContainer}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
-          <Feather name="alert-circle" size={16} color={colors.dangerDark} style={styles.errorIcon} />
+          <Feather
+            name="alert-circle"
+            size={16}
+            color={colors.dangerDark}
+            style={styles.errorIcon}
+            {...(Platform.OS === 'web' && errorId ? webAccessibilityProps({ 'aria-hidden': true }) : {})}
+          />
           <Text style={styles.errorText}>{error}</Text>
         </View>
       )}
 
-      {!!hint && showHint && Platform.OS !== 'web' && (
+      {!!hint && !inlineHint && showHint && Platform.OS !== 'web' && (
         <View style={styles.hintMobile}>
           <Text style={styles.hintText}>{hint}</Text>
         </View>

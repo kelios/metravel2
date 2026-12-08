@@ -37,7 +37,27 @@ test.describe('@smoke Auth return to filtered catalog (#3664)', () => {
       const article = '/travels/zakopane?returnTo=' + encodeURIComponent(catalog) + '#map';
       const subject = 'Что посмотреть вокруг Закопане';
       const query = new URLSearchParams({ redirect: article, intent: 'favorite', subject });
-      await gotoWithRetry(page, '/registration?' + query);
+      const signIn = page.getByRole('button', { name: 'Войти в аккаунт', exact: true });
+      // Hold the real entry script to exercise the pre-hydration HTML, rather
+      // than hoping that an ordinary page load exposes the cold-click race.
+      let entryHeld = false;
+      let releaseEntry!: () => void;
+      const allowEntry = new Promise<void>(resolve => { releaseEntry = resolve; });
+      await page.route('**/_expo/static/js/web/entry-*.js', async route => {
+        entryHeld = true;
+        await allowEntry;
+        await route.continue();
+      });
+      try {
+        const response = await page.goto('/registration?' + query, { waitUntil: 'commit' });
+        expect(response?.ok()).toBe(true);
+        await expect.poll(() => entryHeld).toBe(true);
+        await expect(signIn).toBeVisible();
+        await expect(signIn).toBeDisabled();
+      } finally {
+        releaseEntry();
+      }
+      await expect(signIn).toBeEnabled();
 
       const hasContext = (url: URL, pathname: string) => {
         if (url.pathname !== pathname || url.searchParams.get('intent') !== 'favorite'
@@ -48,7 +68,7 @@ test.describe('@smoke Auth return to filtered catalog (#3664)', () => {
         return articleUrl.searchParams.get('returnTo') === catalog && articleUrl.hash === '#map';
       };
 
-      await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
+      await signIn.click();
       await expect(page).toHaveURL(url => hasContext(url, '/login'));
       await page.getByRole('link', { name: 'Зарегистрируйтесь', exact: true }).click();
       await expect(page).toHaveURL(url => hasContext(url, '/registration'));
