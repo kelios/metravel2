@@ -175,25 +175,74 @@ export const isPlacesCategoryId = (value: string): boolean => /^\d+$/.test(value
 export const findPlacesCategory = (facets: readonly CatalogFacet[], value: string): CatalogFacet | undefined =>
   facets.find((facet) => placesCategoryValue(facet) === value || facet.name.toLowerCase() === value.toLowerCase())
 
-export const filterPlacesCategoryFacets = (
+// Distinct IDs whose public API translations collide. The qualifier is the
+// source taxonomy name (lang=ru), not an inferred subtype, count or alias ID.
+// Check the translated name too so a later server translation can replace it.
+const sourceCategoryNames: Readonly<Record<number, string>> = {
+  11: 'Башня', 29: 'Гостиница', 87: 'Отель', 98: 'Пивоварня',
+  143: 'Часовня', 148: 'Бровар', 167: 'Амбар', 177: 'Лямус',
+  193: 'Термальные ванны', 199: 'Каплица', 200: 'Вежа', 216: 'Термы',
+}
+const translatedCategoryCollisions: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>> = {
+  pl: { Browar: [148, 98], Hotel: [29, 87], Kaplica: [143, 199], Wieża: [11, 200] },
+  en: { Brewery: [148, 98], Hotel: [29, 87], Chapel: [143, 199], Tower: [11, 200], 'Thermal baths': [193, 216] },
+  be: { Вежа: [11, 200], Капліца: [143, 199] },
+  uk: { Вежа: [11, 200], Готель: [29, 87], Каплиця: [143, 199], Комора: [167, 177] },
+}
+export const placesCategorySourceQualifier = (locale: string, value: string, name: string): string | undefined => {
+  const id = Number(value)
+  const collision = translatedCategoryCollisions[locale]?.[name]
+  if (!Array.isArray(collision) || !collision.includes(id) || sourceCategoryNames[id] === name) return undefined
+  return sourceCategoryNames[id]
+}
+
+export const placesCategoryDisplayLabel = (name: string, qualifier?: string): string =>
+  qualifier ? `${name} (${qualifier})` : name
+
+export const getPlacesCategorySections = (
   facets: readonly CatalogFacet[],
   query: string,
   selected: readonly string[],
   labelFallbacks?: ReadonlyMap<string, string>,
-): CatalogFacet[] => {
+  locale?: string,
+) => {
   const normalized = query.trim().toLocaleLowerCase()
-  const pinned = selected.flatMap((value): CatalogFacet[] => {
-    const facet = findPlacesCategory(facets, value)
-    if (facet) return [facet]
-    if (!isPlacesCategoryId(value)) return [{ id: null, name: value, count: 0 }]
-    const label = labelFallbacks?.get(value)
-    return label ? [{ id: Number(value), name: label, count: 0 }] : []
-  })
-  const selectedSet = new Set(pinned.map(placesCategoryValue))
-  const matches = facets.filter((facet) =>
-    !selectedSet.has(placesCategoryValue(facet)) && (!normalized || facet.name.toLocaleLowerCase().includes(normalized)),
-  )
-  return [...pinned, ...matches]
+  const pinnedByValue = new Map<string, CatalogFacet>()
+  for (const value of selected) {
+    const scoped = findPlacesCategory(facets, value)
+    const fallback = labelFallbacks?.get(value)
+    const facet = scoped ?? (!isPlacesCategoryId(value)
+      ? { id: null, name: value, count: 0 }
+      : fallback ? { id: Number(value), name: fallback, count: 0 } : undefined)
+    if (facet) pinnedByValue.set(placesCategoryValue(facet), facet)
+  }
+  const namesOf = (facet: CatalogFacet) => {
+    const qualifier = locale && placesCategorySourceQualifier(locale, placesCategoryValue(facet), facet.name)
+    return (qualifier ? [facet.name, qualifier, placesCategoryDisplayLabel(facet.name, qualifier)] : [facet.name])
+      .map((name) => name.toLocaleLowerCase())
+  }
+  const scopedIds = new Set(facets.map(placesCategoryValue))
+  const matchingByValue = new Map<string, CatalogFacet>()
+  for (const facet of facets) {
+    if (!normalized || namesOf(facet).some((name) => name.includes(normalized))) {
+      matchingByValue.set(placesCategoryValue(facet), facet)
+    }
+  }
+  // An exact query can describe an active filter recovered from the official
+  // dictionary even if the current country/places query excludes that facet.
+  // It counts as an already selected match, never as a new available option.
+  if (locale && normalized) {
+    for (const [value, facet] of pinnedByValue) {
+      if (!scopedIds.has(value) && labelFallbacks?.has(value) && namesOf(facet).includes(normalized)) {
+        matchingByValue.set(value, facet)
+      }
+    }
+  }
+  return {
+    pinned: [...pinnedByValue.values()],
+    matchCount: matchingByValue.size,
+    matches: [...matchingByValue].flatMap(([value, facet]) => pinnedByValue.has(value) ? [] : [facet]),
+  }
 }
 
 export const isSameCategorySet = (left: string[], right: readonly string[]): boolean => {

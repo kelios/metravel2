@@ -71,6 +71,8 @@ export const mapGenerated3 = {
   "screens.tabs.PlacesScreen.mesta_eff0ba98": "Places",
   "screens.tabs.PlacesScreen.mesta_ne_naydeny_bad57b88": "No places found",
   "screens.tabs.PlacesScreen.mesta_vybrannyh_kategoriy_value1_kartochki_t_005ce7dc": "Places of selected categories: {{value1}}. Cards of points, transition to the map and link to the journey.",
+  "screens.tabs.PlacesScreen.selectedCategoryFilters": "Selected categories",
+  "screens.tabs.PlacesScreen.matchingCategoryFiltersAlreadySelected": "All matching categories are already selected.",
   "screens.tabs.PlacesScreen.naydennye_kategorii_75a4bdc5": "Found categories",
   "screens.tabs.PlacesScreen.nayti_kategoriyu_9e5e9459": "Find category...",
   "screens.tabs.PlacesScreen.nayti_mesto_c5e8b835": "Find a place",
