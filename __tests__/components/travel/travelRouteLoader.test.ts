@@ -237,6 +237,16 @@ describe('travel route loader', () => {
     expect(raw.media.gallery).toHaveLength(1)
   })
 
+  it('keeps the optional article content language and reviewed text-revision timestamp in initial SSR data (#3644)', () => {
+    const payload = projectTravelLoaderPayload({
+      ...article,
+      content_locale: 'be',
+      content_updated_at: '2026-12-03T19:41:22.694491Z',
+    }, 'demo')
+    expect(payload.travel).toMatchObject({ content_locale: 'be', content_updated_at: '2026-12-03T19:41:22.694491Z' })
+    expect(projectTravelLoaderPayload(article, 'demo').travel).not.toHaveProperty('content_locale')
+  })
+
   it.each([0, 1, 10])('retains route file count %s in initial SSR data without waiting for a background fetch (#3436)', (count) => {
     const payload = projectTravelLoaderPayload({ ...article, route_track_files_count: count }, 'demo')
     expect(JSON.parse(JSON.stringify(payload)).travel.route_track_files_count).toBe(count)

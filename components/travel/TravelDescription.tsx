@@ -27,6 +27,7 @@ import { useTravelLoaderPayload } from '@/components/travel/details/travelLoader
 
 interface TravelDescriptionProps {
     htmlContent: string;
+    contentLang?: string;
     title?: string;
     noBox?: boolean;
     // htmlContent — серверный canonical safe_html (#709): без полного sanitize, только дешёвый guard
@@ -67,6 +68,7 @@ type TravelDescriptionContentProps = TravelDescriptionProps & {
 
 const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
                                                                  htmlContent,
+                                                                 contentLang,
                                                                  noBox = false,
                                                                  serverSanitized = false,
                                                                  articleBodyMedia = null,
@@ -351,7 +353,7 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
       </View>
     );
     const initialContent = initialDescriptionHtml === null ? null : (
-        <TravelDescriptionHtml html={initialDescriptionHtml} fullWidth={noBox} />
+        <TravelDescriptionHtml html={initialDescriptionHtml} fullWidth={noBox} lang={contentLang} />
     );
 
     const inner = (
@@ -369,6 +371,7 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
           ) : canParseHtml ? (
             <DeferredStableContent
               html={htmlContent}
+              lang={contentLang}
               contentWidth={contentWidth}
               fullWidth={noBox}
               serverSanitized={serverSanitized}

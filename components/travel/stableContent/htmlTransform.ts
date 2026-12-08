@@ -32,7 +32,7 @@ import {
   applyRichTextImageReserveStyle,
   resolveRichTextImageReserve,
 } from '@/utils/richTextImageReserve'
-import { translate as i18nT } from '@/i18n'
+import { getActiveLocale, translate as i18nT } from '@/i18n'
 
 // #3408: адреса картинок тела строит `articleBodyImageUrls.ts` — тот же
 // построитель берёт серверный остров. Публичные имена остаются доступны отсюда.
@@ -111,9 +111,9 @@ const buildYouTubeFacade = (id: string) => `
      style="position:relative;aspect-ratio:16/9;background:var(--color-backgroundTertiary);border-radius:12px;overflow:hidden;margin:16px 0">
   <img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg"
        width="1280" height="720"
-       alt="YouTube preview" loading="lazy" decoding="async"
+       alt="YouTube preview" lang="en" loading="lazy" decoding="async"
        style="width:100%;height:100%;object-fit:cover;display:block"/>
-  <div role="button" tabindex="0" aria-label="${i18nT("travel:components.travel.stableContent.htmlTransform.div_class_yt_lite_data_yt_value1_style_posit_873857b2.text01")}"
+  <div role="button" tabindex="0" lang="${getActiveLocale()}" aria-label="${escapeHtmlAttr(i18nT("travel:components.travel.stableContent.htmlTransform.div_class_yt_lite_data_yt_value1_style_posit_873857b2.text01"))}"
     style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:transparent;cursor:pointer">
     <span style="width:68px;height:48px;background:var(--color-overlay);clip-path:polygon(20% 10%,20% 90%,85% 50%);"></span>
   </div>
