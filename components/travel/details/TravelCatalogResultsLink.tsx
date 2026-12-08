@@ -1,13 +1,13 @@
-import { useMemo } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import type { Href } from 'expo-router'
 
 import LinkPressable from '@/components/ui/LinkPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
-import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
+import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import { globalFocusStyles } from '@/styles/globalFocus'
+import { isSearchCatalogDocumentReturn } from '@/utils/catalogResultsHref'
 
 type Props = {
   href: string | null
@@ -20,26 +20,29 @@ type Props = {
  */
 export function TravelCatalogResultsLink({ href }: Props) {
   const colors = useThemedColors()
-  const styles = useMemo(() => createStyles(colors), [colors])
   if (!href) return null
   const label = i18nT('travel:components.travel.details.TravelCatalogResultsLink.label')
 
+  const ResultsLink = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR === 'true'
+    && isSearchCatalogDocumentReturn(href) ? Pressable : LinkPressable
+  const hrefProps = { href: href as Href & string }
   return (
-    <LinkPressable
-      href={href as Href}
+    <ResultsLink
+      {...hrefProps}
+      accessibilityRole="link"
       accessibilityLabel={label}
       testID="catalog-results-link"
       style={[styles.link, globalFocusStyles.focusable]}
     >
       <View style={styles.row}>
         <Feather name="arrow-left" size={16} color={colors.primary} />
-        <Text style={styles.label}>{label}</Text>
+        <Text style={[styles.label, { color: colors.primary }]}>{label}</Text>
       </View>
-    </LinkPressable>
+    </ResultsLink>
   )
 }
 
-const createStyles = (colors: ThemedColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   link: {
     alignSelf: 'flex-start',
     marginBottom: DESIGN_TOKENS.spacing.sm,
@@ -55,6 +58,5 @@ const createStyles = (colors: ThemedColors) => StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
     fontWeight: '600',
-    color: colors.primary,
   },
 })

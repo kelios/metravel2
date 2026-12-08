@@ -15,9 +15,10 @@ export const SearchCatalogPageContext = createContext<SearchCatalogVisiblePage |
  * через `history.replaceState` мимо роутера, поэтому параметры маршрута их не
  * видят. Список сам снимает указатель при первом отходе от чистого каталога.
  */
-export function useDismissSearchCatalogPage(isCatalogChanged: boolean): void {
+export function useUntouchedSearchCatalogPage(isCatalogChanged: boolean): number | undefined {
   const catalogPage = useContext(SearchCatalogPageContext)
   useEffect(() => {
     if (isCatalogChanged) catalogPage?.dismiss()
   }, [catalogPage, isCatalogChanged])
+  return isCatalogChanged ? undefined : catalogPage?.page
 }

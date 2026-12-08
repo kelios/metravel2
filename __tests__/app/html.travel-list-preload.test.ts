@@ -7,6 +7,7 @@
 import fs from 'fs'
 import path from 'path'
 
+import { SEARCH_CATALOG_PAGE_SIZE, SEARCH_CATALOG_PAGE_PATTERN } from '@/components/listTravel/searchCatalogPage'
 import { PER_PAGE } from '@/components/listTravel/utils/listTravelConstants'
 import { TEST_API_BASE_URL } from '@/utils/resolveApiBaseUrl'
 import {
@@ -29,7 +30,7 @@ function readSource(): string {
  * подстановками, что делает сборка. `String.raw` обязателен: в теле есть
  * регулярка `/\/+$/`, и обычный шаблонный литерал съел бы экранирование.
  */
-function loadPreloadScript(endpoint: string): string {
+function loadPreloadScript(endpoint: string, numberedSsr = false): string {
   const source = readSource()
   const marker = 'const getTravelListPreloadScript = () => String.raw`'
   const start = source.indexOf(marker)
@@ -45,6 +46,9 @@ function loadPreloadScript(endpoint: string): string {
     'TRAVEL_LIST_FILTER_PARAM_KEYS',
     'TRAVEL_LIST_PRELOAD_TIMEOUT_MS',
     'serializeForInlineScript',
+    'TRAVEL_LIST_NUMBERED_PRELOAD',
+    'SEARCH_CATALOG_PAGE_SIZE',
+    'SEARCH_CATALOG_PAGE_PATTERN',
     `return String.raw\`${body}\``,
   )(
     endpoint,
@@ -52,6 +56,9 @@ function loadPreloadScript(endpoint: string): string {
     TRAVEL_LIST_FILTER_PARAM_KEYS,
     TRAVEL_LIST_PRELOAD_TIMEOUT_MS,
     serializeForInlineScript,
+    numberedSsr,
+    SEARCH_CATALOG_PAGE_SIZE,
+    SEARCH_CATALOG_PAGE_PATTERN,
   )
 }
 
@@ -142,6 +149,54 @@ describe('+html travel list preload script', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
       expect(fetchMock.mock.calls[0][0]).toBe(ENDPOINT)
     }
+  })
+
+  it.each([1, 2])('uses the exact numbered window only after validating the SSR page %i marker', page => {
+    const win = makeWindow('/search', page === 1 ? '' : '?page=2')
+    const fakeDoc = {
+      readyState: 'loading',
+      documentElement: {},
+      querySelector: jest.fn().mockReturnValueOnce(null).mockReturnValue({ getAttribute: () => String(page) }),
+      addEventListener: jest.fn(),
+    }
+    let observeChange = () => {}
+    const disconnect = jest.fn()
+    class Observer {
+      constructor(fn: () => void) { observeChange = fn }
+      observe() {}
+      disconnect = disconnect
+    }
+    new Function('window', 'fetch', 'document', 'MutationObserver', loadPreloadScript(ENDPOINT, true))(
+      win, fetchMock, fakeDoc, Observer,
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+    observeChange()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const actual = new URL(String(fetchMock.mock.calls[0][0]))
+    expect(actual.searchParams.get('page')).toBe(String(page))
+    expect(actual.searchParams.get('perPage')).toBe(String(SEARCH_CATALOG_PAGE_SIZE))
+    expect(actual.toString()).toBe(ENDPOINT.replace(`page=1&perPage=${PER_PAGE}`, `page=${page}&perPage=${SEARCH_CATALOG_PAGE_SIZE}`))
+    expect(disconnect).toHaveBeenCalled()
+    const settle = fakeDoc.addEventListener.mock.calls[0][1] as () => void
+    settle()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps degraded SSR page one on the exact legacy preload; never preloads invalid or missing later pages', () => {
+    const fakeDoc = { readyState: 'complete', documentElement: {}, querySelector: () => null }
+    for (const search of ['?page=2', '?page=02', '?page=3&page=2', '?page=2&countries=3']) {
+      const win = makeWindow('/search', search)
+      new Function('window', 'fetch', 'document', 'MutationObserver', loadPreloadScript(ENDPOINT, true))(
+        win, fetchMock, fakeDoc, undefined,
+      )
+      expect(win[TRAVEL_LIST_PRELOAD_GLOBAL]).toBeUndefined()
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+    new Function('window', 'fetch', 'document', 'MutationObserver', loadPreloadScript(ENDPOINT, true))(
+      makeWindow('/search'), fetchMock, fakeDoc, undefined,
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toBe(ENDPOINT)
   })
 
   it('не греет дважды и не перетирает уже занятую глобаль', () => {

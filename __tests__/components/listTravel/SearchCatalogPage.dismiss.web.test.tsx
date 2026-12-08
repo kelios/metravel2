@@ -42,6 +42,7 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => true,
 }));
 const mockCanonicals: string[] = [];
+const mockDataInputs: unknown[] = [];
 jest.mock('@/components/seo/LazyInstantSEO', () => ({
   __esModule: true,
   default: ({ canonical }: { canonical: string }) => {
@@ -88,10 +89,13 @@ jest.mock('@/components/listTravel/hooks/useListTravelFilters', () => {
 });
 jest.mock('@/components/listTravel/hooks/useListTravelData', () => ({
   __esModule: true,
-  useListTravelData: () => ({
+  useListTravelData: (input: unknown) => {
+    mockDataInputs.push(input);
+    return {
     data: [{ id: 1, slug: 'a', name: 'Mountain Trip' }], total: 1, isFetching: false, isError: false,
     isInitialLoading: false, isNextPageLoading: false, isEmpty: false, refetch: jest.fn(), handleEndReached: jest.fn(),
-  }),
+    };
+  },
 }));
 
 // Серверный HTML указателя страницы 2 (как его отдаёт SSR-рантайм).
@@ -135,6 +139,7 @@ const typeSearch = async (text: string) => {
 beforeEach(() => {
   Platform.OS = 'web';
   mockCanonicals.length = 0;
+  mockDataInputs.length = 0;
   document.body.innerHTML = SERVER_NAV;
   window.history.replaceState(null, '', '/search?page=2');
 });
@@ -148,6 +153,7 @@ it('keeps the server pointer and the page canonical while the catalogue is untou
   await renderSearchPage();
   expect(pointerLinks()).toEqual(['/travels/statya-13', '/search', '/search?page=3']);
   expect(lastCanonical()).toBe('https://metravel.by/search?page=2');
+  expect(mockDataInputs.at(-1)).toMatchObject({ numberedCatalogPage: 2 });
 });
 
 it('drops the pointer and the page canonical after a search typed into the catalogue', async () => {
@@ -158,6 +164,8 @@ it('drops the pointer and the page canonical after a search typed into the catal
 
   expect(pointer()).toBeNull();
   expect(lastCanonical()).toBe('https://metravel.by/search');
+  expect(window.location.search).toBe('?search=%D0%9C%D0%B8%D0%BD%D1%81%D0%BA');
+  expect(mockDataInputs.at(-1)).not.toMatchObject({ numberedCatalogPage: 2 });
   // Сброс поиска не возвращает указатель: данные страницы клиент не перечитывает.
   await typeSearch('');
   expect(pointer()).toBeNull();

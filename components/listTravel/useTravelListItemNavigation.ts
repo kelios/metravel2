@@ -1,9 +1,11 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useContext, useMemo } from 'react'
 import { Platform } from 'react-native'
 import { router, usePathname } from 'expo-router'
 
 import { HEADER_NAV_ITEMS } from '@/constants/headerNavigation'
 import { appendReturnToParam, normalizeInternalReturnPath } from '@/utils/navigationReturnPath'
+import { searchCatalogPagePath } from './searchCatalogPage'
+import { SearchCatalogPageContext } from './searchCatalogPageContext'
 
 type Props = {
   travelUrl: string
@@ -22,6 +24,7 @@ export function useTravelListItemNavigation({
   resultsReturnPath = null,
 }: Props) {
   const pathname = usePathname()
+  const catalogPage = useContext(SearchCatalogPageContext)
 
   const returnToPath = useMemo(() => {
     if (isMetravel) return '/metravel'
@@ -40,19 +43,31 @@ export function useTravelListItemNavigation({
     return appendReturnToParam(travelUrl, returnToPath)
   }, [returnToPath, travelUrl])
 
+  // Keep the numbered SSR catalogue and its article as separate history documents.
+  // Otherwise Back after an explicit return can restore an SPA entry with the
+  // right address but without that document's validated route window.
+  const usesDocumentNavigation = Platform.OS === 'web' && !selectable && catalogPage !== null &&
+    returnToPath === searchCatalogPagePath(catalogPage.page) &&
+    navigationUrl.startsWith('/travels/') && Boolean(normalizeInternalReturnPath(navigationUrl))
+
   const handlePress = useCallback(() => {
     if (selectable) {
       onToggle?.()
       return
     }
     if (!navigationUrl) return
+    if (usesDocumentNavigation && typeof window !== 'undefined') {
+      window.location.assign(navigationUrl)
+      return
+    }
     router.push(navigationUrl as any)
-  }, [navigationUrl, onToggle, selectable])
+  }, [navigationUrl, onToggle, selectable, usesDocumentNavigation])
 
   return {
     navigationUrl,
     returnToPath,
     handlePress,
+    usesDocumentNavigation,
     isNavigable: Boolean(navigationUrl),
   }
 }
