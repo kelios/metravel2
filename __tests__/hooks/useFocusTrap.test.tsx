@@ -9,20 +9,22 @@ function FocusTrapHarness({
   enabled = true,
   externalReturnRef,
   includeFocusableElements = true,
+  focusContainerWhenEmpty = false,
 }: {
   enabled?: boolean
   externalReturnRef?: React.RefObject<HTMLElement>
   includeFocusableElements?: boolean
+  focusContainerWhenEmpty?: boolean
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const initialRef = useRef<HTMLButtonElement>(null)
   const internalReturnRef = useRef<HTMLElement>(null)
   const returnRef = externalReturnRef ?? internalReturnRef
 
-  useFocusTrap(containerRef, { enabled, initialFocus: initialRef, returnFocus: returnRef })
+  useFocusTrap(containerRef, { enabled, initialFocus: initialRef, returnFocus: returnRef, focusContainerWhenEmpty })
 
   return (
-    <div ref={containerRef} data-testid="trap-container">
+    <div ref={containerRef} tabIndex={focusContainerWhenEmpty ? -1 : undefined} data-testid="trap-container">
       {includeFocusableElements ? (
         <>
           <button ref={initialRef} data-testid="initial-btn">Initial</button>
@@ -126,6 +128,27 @@ describe('useFocusTrap', () => {
 
   afterAll(() => {
     ;(Platform as any).OS = originalPlatform
+  })
+
+  it('keeps focus inside while lazy controls arrive after the opening frame', () => {
+    const frames = installAnimationFrameQueue()
+    const view = render(<FocusTrapHarness includeFocusableElements={false} focusContainerWhenEmpty />)
+    const container = view.getByTestId('trap-container')
+    expect(container.tabIndex).toBe(-1)
+    expect(document.activeElement).toBe(container)
+    frames.runNextFrame()
+    fireEvent.keyDown(container, { key: 'Tab' })
+    expect(document.activeElement).toBe(container)
+
+    view.rerender(<FocusTrapHarness focusContainerWhenEmpty />)
+    const first = view.getByTestId('initial-btn')
+    const last = view.getByTestId('last-btn')
+    fireEvent.keyDown(container, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
   })
 
   it.each([undefined, 40])('bounds initial style reads for a large dialog (preferred: %s)', (preferredIndex) => {
