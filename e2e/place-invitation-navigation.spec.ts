@@ -24,9 +24,14 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const pinskResponse = new Promise<void>(resolve => { allowPinsk = resolve })
     try {
       await context.addInitScript(seedNecessaryConsent)
-      await context.addInitScript(() => localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
-        version: 1, mode: 'explicit', locale: 'en',
-      })))
+      await context.addInitScript(() => {
+        localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
+          version: 1, mode: 'explicit', locale: 'en',
+        }))
+        // Returning guest, as in helpers/mapPanelTabs: the mobile-only tour
+        // is not the subject of these map and invitation interactions.
+        localStorage.setItem('metravel_map_onboarding_completed', 'true')
+      })
       await context.route(url => /\/places\/requests\/(?:[\w-]+\/)?$/.test(url.pathname), async route => {
         const id = new URL(route.request().url()).pathname.split('/').filter(Boolean).at(-1)
         if (id === 'requests') {
@@ -79,7 +84,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         // camera's position and send a real touch to the pin's topmost center.
         let hit: { x: number; y: number } | null = null
         await expect.poll(async () => {
-          hit = await pin.evaluate(async el => {
+          const probe = await pin.evaluate(async el => {
             const center = () => {
               const { left, top, width, height } = el.getBoundingClientRect()
               return { x: left + width / 2, y: top + height / 2 }
@@ -87,11 +92,20 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
             const before = center()
             await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
             const point = center()
-            if (Math.hypot(before.x - point.x, before.y - point.y) > 0.5) return null
-            return el.contains(document.elementFromPoint(point.x, point.y)) ? point : null
+            const top = document.elementFromPoint(point.x, point.y)
+            const moving = Math.hypot(before.x - point.x, before.y - point.y) > 0.5
+            return {
+              point,
+              ready: !moving && el.contains(top),
+              moving,
+              hit: top?.outerHTML.split('>')[0].slice(0, 180) ?? null,
+              viewport: [innerWidth, innerHeight],
+              onboardingOpen: document.body.getAttribute('data-map-onboarding-open'),
+            }
           })
-          return hit !== null
-        }, { message: 'selected pin is a stable topmost touch target' }).toBe(true)
+          hit = probe.ready ? probe.point : null
+          return hit ? 'ready' : JSON.stringify(probe)
+        }, { message: 'selected pin is a stable topmost touch target' }).toBe('ready')
         if (!hit) throw new Error('Missing a hittable pin')
         const { x, y } = hit as { x: number; y: number }
         await page.touchscreen.tap(x, y)
