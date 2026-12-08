@@ -71,10 +71,20 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(dialog).toBeHidden()
 
       const pin = page.getByRole('button', { name: `${pinsk.name} · looking for a story`, exact: true })
-      if (touch) await pin.tap()
-      else await pin.press('Enter')
+      if (touch) {
+        // Leaflet pans keyboard-focused pins into view. Tap the actual marker
+        // after that pan rather than dispatching a click to an offscreen pin.
+        await pin.focus()
+        await expect(pin).toBeInViewport({ ratio: 0.9 })
+        await pin.tap()
+      } else await pin.press('Enter')
       await expect(mapHeading(pinsk.name)).toBeVisible()
       await expect(page).toHaveURL(selects(pinsk.id))
+      // RNW activates the dialog role, focus trap and Escape listener only
+      // when the opening animation completes, not when content first paints.
+      const activeDialog = page.getByRole('dialog', { name: 'Looking for stories' })
+      await expect(activeDialog).toBeVisible()
+      await expect.poll(() => activeDialog.evaluate(el => el.contains(document.activeElement))).toBe(true)
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
       if (!touch) await expect(pin).toBeFocused()
