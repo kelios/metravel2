@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { preacceptCookies } from './helpers/navigation';
 
@@ -18,6 +19,29 @@ const makePlace = (id: number, title: string) => ({
 });
 const older = makePlace(148, 'Testowa druga kategoria');
 const brewery = makePlace(98, 'Browar Tenczynek');
+
+// Simulate the real deferred shell focus at the moment React detaches the
+// optimistic trigger, before layout effects can restore from a stable commit.
+const focusAsTriggerDetaches = (page: Page, destination: 'main' | 'sort') =>
+  page.evaluate((targetKind) => {
+    const trigger = document.getElementById('places-category-action-148');
+    const target = targetKind === 'main'
+      ? document.getElementById('main-content')
+      : document.querySelector<HTMLElement>('[data-testid="places-sort-select"]');
+    if (!trigger || !target) throw new Error('Missing focus fixture elements');
+    const removeChild = Node.prototype.removeChild;
+    delete target.dataset.placesFixtureFocus;
+    Node.prototype.removeChild = function removeAndFocus<T extends Node>(this: Node, child: T): T {
+      const removesTrigger = child.contains(trigger);
+      const removed = removeChild.call(this, child) as T;
+      if (removesTrigger) {
+        Node.prototype.removeChild = removeChild;
+        target.focus();
+        target.dataset.placesFixtureFocus = document.activeElement === target ? 'focused' : 'failed';
+      }
+      return removed;
+    };
+  }, destination);
 
 for (const width of [390, 1440]) {
   const touch = width === 390;
@@ -63,7 +87,11 @@ for (const width of [390, 1440]) {
 
       try {
         if (touch) await first.tap();
-        else await first.press('Enter');
+        else {
+          await focusAsTriggerDetaches(page, 'main');
+          await first.press('Enter');
+          await expect(page.locator('#main-content')).toHaveAttribute('data-places-fixture-focus', 'focused');
+        }
         await expect(first).toHaveAttribute('aria-pressed', 'false');
         await expect(active.getByRole('button')).toHaveCount(1);
         await expect.poll(() => new URL(page.url()).searchParams.get('category')).toBe('98');
@@ -86,6 +114,19 @@ for (const width of [390, 1440]) {
         await expect(active.getByRole('button')).toHaveCount(2);
         await expect.poll(() => new URL(page.url()).searchParams.get('category')?.split(',').sort().join(',')).toBe('148,98');
         await expect(first).toBeFocused();
+
+        // Another focused real control cancels the pending return instead of
+        // being treated as an application-shell handoff.
+        const sort = page.getByTestId('places-sort-select');
+        await focusAsTriggerDetaches(page, 'sort');
+        await first.press('Enter');
+        await expect(sort).toHaveAttribute('data-places-fixture-focus', 'focused');
+        await expect.poll(() => new URL(page.url()).searchParams.get('category')).toBe('98');
+        await expect(sort).toBeFocused();
+
+        await first.click();
+        await expect(first).toHaveAttribute('aria-pressed', 'true');
+        await expect(input).not.toBeFocused();
         await first.click();
         await expect(first).toHaveAttribute('aria-pressed', 'false');
         await expect(input).not.toBeFocused();

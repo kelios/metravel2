@@ -33,6 +33,8 @@ import {
   PRESSED_OPACITY,
   getPlacesCountLabel,
   isSameCategorySet,
+  placesCategoryFocusLocation,
+  placesCategoryFocusStage,
   placesCategorySourceQualifier,
   placesCategoryValue,
 } from './PlacesScreen.helpers'
@@ -141,7 +143,14 @@ export default function PlacesScreen() {
   const categoryInputOf = (panel: HTMLElement | null) => panel?.querySelector<HTMLElement>('[data-testid="places-category-search-input"]')
   const categoryChipId = (value: string) => `${categoryActionPrefix}${encodeURIComponent(value)}`
   const keyboardCategoryAction = useRef<HTMLElement | null>(null)
-  const pendingCategoryFocus = useRef<{ id: string; value: string; selected: boolean; trigger: HTMLElement; panel: HTMLElement } | null>(null)
+  const pendingCategoryFocus = useRef<{
+    id: string
+    trigger: HTMLElement
+    panel: HTMLElement
+    origin: ReturnType<typeof placesCategoryFocusLocation>
+    expectedCategories: string[]
+    shellHandoff?: HTMLElement
+  } | null>(null)
   const rememberCategoryKeyboardAction = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
     const action = event.target
@@ -164,35 +173,58 @@ export default function PlacesScreen() {
   }
   useEffect(() => {
     if (!isWeb || !isFocused) return
-    const cancelPointer = () => { pendingCategoryFocus.current = null }
+    const cancelFocusRestore = () => { pendingCategoryFocus.current = null }
     const cancelNavigationKey = (event: KeyboardEvent) => {
-      if (event.key === 'Tab' || event.key === 'Escape') pendingCategoryFocus.current = null
+      if (event.key === 'Tab' || event.key === 'Escape') cancelFocusRestore()
     }
     const cancelNewFocus = (event: FocusEvent) => {
-      if (event.target !== pendingCategoryFocus.current?.trigger) pendingCategoryFocus.current = null
+      const pending = pendingCategoryFocus.current
+      if (!pending || event.target === pending.trigger) return
+      const target = event.target
+      // Deferred site chrome may focus its structural main element after RNW
+      // detached our keyboard trigger, before the filter URL commits. Only this
+      // exact ancestor, in the same pending transaction, is a transient handoff.
+      if (!pending.shellHandoff && !pending.trigger.isConnected && target instanceof HTMLElement &&
+          target === document.getElementById('main-content') && target.contains(pending.panel) &&
+          placesCategoryFocusStage(pending.origin, placesCategoryFocusLocation(window.location), pending.expectedCategories) !== 'other') {
+        pending.shellHandoff = target
+        return
+      }
+      cancelFocusRestore()
     }
-    document.addEventListener('pointerdown', cancelPointer, true)
+    document.addEventListener('pointerdown', cancelFocusRestore, true)
     document.addEventListener('keydown', cancelNavigationKey, true)
     document.addEventListener('focusin', cancelNewFocus, true)
+    window.addEventListener('popstate', cancelFocusRestore)
+    window.addEventListener('hashchange', cancelFocusRestore)
     return () => {
-      pendingCategoryFocus.current = null
-      document.removeEventListener('pointerdown', cancelPointer, true)
+      cancelFocusRestore()
+      document.removeEventListener('pointerdown', cancelFocusRestore, true)
       document.removeEventListener('keydown', cancelNavigationKey, true)
       document.removeEventListener('focusin', cancelNewFocus, true)
+      window.removeEventListener('popstate', cancelFocusRestore)
+      window.removeEventListener('hashchange', cancelFocusRestore)
     }
   }, [isWeb, isFocused])
   useLayoutEffect(() => {
     const pending = pendingCategoryFocus.current
-    if (!pending || typeof document === 'undefined' || !categoryNavigationSettled ||
-        categoryScopeStatus === 'loading' || selectedCategoryValues.includes(pending.value) !== pending.selected) return
-    // Router commit can temporarily unmount category facets after the
-    // optimistic selection render. Only restore after the stable scope render.
+    if (!pending || typeof document === 'undefined') return
+    const stage = placesCategoryFocusStage(pending.origin, placesCategoryFocusLocation(window.location), pending.expectedCategories)
+    if (stage === 'other') {
+      pendingCategoryFocus.current = null
+      return
+    }
+    if (!categoryNavigationSettled || categoryScopeStatus === 'loading' ||
+        !isSameCategorySet(selectedCategoryValues, pending.expectedCategories)) return
+    // Router params and the stable scope are committed; the browser history
+    // write may follow that render. Its URL must still be the captured start
+    // or the exact expected end, not a navigation into another scope.
     pendingCategoryFocus.current = null
     const { panel } = pending
     const field = categoryInputOf(panel)
     if (!field || !panel.isConnected || !field.getClientRects().length) return
     const focused = document.activeElement
-    if (focused && focused !== document.body && focused !== pending.trigger) return
+    if (focused && focused !== document.body && focused !== pending.trigger && focused !== pending.shellHandoff) return
     const target = panel.querySelector<HTMLElement>(`[id="${pending.id}"]`)
     if (target && target.getClientRects().length) {
       if (focused !== target) target.focus()
@@ -215,7 +247,15 @@ export default function PlacesScreen() {
         onPress={(event) => {
           const trigger = takeCategoryKeyboardAction(categoryChipId(value), event)
           const panel = trigger && categoryPanelOf(trigger)
-          pendingCategoryFocus.current = trigger && panel ? { id: categoryChipId(value), value, selected: !selected, trigger, panel } : null
+          pendingCategoryFocus.current = trigger && panel ? {
+            id: categoryChipId(value),
+            trigger,
+            panel,
+            origin: placesCategoryFocusLocation(window.location),
+            expectedCategories: selected
+              ? selectedCategoryValues.filter((category) => category !== value)
+              : [...selectedCategoryValues, value],
+          } : null
           handleToggleCategory(value)
         }}
         style={styles.filterChipCompact}
