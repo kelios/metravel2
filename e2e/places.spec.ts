@@ -143,7 +143,7 @@ test.describe('@smoke Places catalog', () => {
     const card = page.getByTestId('places-card-101');
     await expect(card).toBeVisible();
 
-    await card.getByRole('button', { name: 'Открыть место на карте', exact: true }).click();
+    await card.getByRole('button', { name: 'Открыть место на карте: Мирский замок', exact: true }).click();
 
     await expect(page).toHaveURL(/\/map\?.*placeId=101/);
     const target = new URL(page.url());
@@ -204,7 +204,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       // Both ends of the grid are always mounted for keyboard entry.
       await setOffset(viewport.width === 390 ? 5800 : 2100);
       await expect(interior).toBeAttached();
-      const focused = interior.getByRole('button', { name: 'Открыть место на карте', exact: true });
+      const focused = interior.getByRole('button', { name: /^Открыть место на карте: / });
       await focused.focus();
       await setOffset(16000);
       await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(15000);
@@ -218,7 +218,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         document.activeElement?.closest('[data-testid^="places-card-slot-"]')?.getAttribute('data-testid'),
       )).toMatch(/^places-card-slot-1[34]$/);
       await setOffset(6500);
-      const action = mounted.getByRole('button', { name: 'Открыть место на карте', exact: true });
+      const action = mounted.getByRole('button', { name: /^Открыть место на карте: / });
       const findVisibleAction = () => action.evaluateAll(buttons => buttons.find(button => {
         const { top, bottom } = button.getBoundingClientRect();
         return top > 200 && bottom < window.innerHeight - 100;
@@ -228,7 +228,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const card = page.getByTestId(visibleAction!);
       const beforeNavigation = await scroller.evaluate(el => el.scrollTop);
       expect(beforeNavigation).toBeGreaterThan(5000);
-      await card.getByRole('button', { name: 'Открыть место на карте', exact: true }).click();
+      await card.getByRole('button', { name: /^Открыть место на карте: / }).click();
       await expect(page).toHaveURL(/\/map\?.*focusPlace=1/);
       await page.goBack();
       await expect(card).toBeInViewport();

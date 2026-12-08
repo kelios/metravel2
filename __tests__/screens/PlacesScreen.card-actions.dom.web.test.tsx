@@ -25,7 +25,11 @@ it('names the catalog map button for its place and keeps the article action inde
     ReadyBookRelatedLink: () => null,
   }))
   jest.doMock('@/components/travel/RelatedTravelActionStack', () => ({ __esModule: true, default: () => null }))
-  jest.doMock('@/components/places/PlaceRatingSection', () => ({ __esModule: true, default: () => null }))
+  jest.doMock('@/hooks/usePlaceRating', () => ({
+    usePlaceRating: ({ initialRating, initialCount }: { initialRating: number, initialCount: number }) => ({
+      rating: initialRating, ratingCount: initialCount, canRate: false, handleRate: jest.fn(),
+    }),
+  }))
   jest.doMock('@/components/places/PlaceDiscussionButton', () => ({ __esModule: true, default: () => null }))
   jest.doMock('@/components/ui/ImageCardMedia', () => ({ __esModule: true, default: () => null }))
 
@@ -46,6 +50,7 @@ it('names the catalog map button for its place and keeps the article action inde
       address: 'Туристическая Поляна, Беларусь',
       lat: 53.9,
       lng: 27.5,
+      rating: { value: 4.7, count: 28, sources: [{ provider: 'google', value: 4.7, count: 28 }] },
     },
     {
       id: 15661,
@@ -54,6 +59,7 @@ it('names the catalog map button for its place and keeps the article action inde
       address: 'Плотина Букувка, Польша',
       lat: 50,
       lng: 16,
+      rating: { value: 4.2, count: 17, sources: [{ provider: '2gis', value: 4.2, count: 17 }] },
     },
   ] })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -77,10 +83,24 @@ it('names the catalog map button for its place and keeps the article action inde
     const poliana = container.querySelector<HTMLElement>('[data-testid="places-card-356"]')!
     const bukowka = container.querySelector<HTMLElement>('[data-testid="places-card-15661"]')!
     const mapButton = poliana.querySelector<HTMLElement>('[role="button"][tabindex="0"][aria-label="Открыть на карте: Туристическая Поляна"]')!
-    const article = poliana.querySelector<HTMLElement>('[role="button"][aria-label="Открыть статью"]')!
+    const article = poliana.querySelector<HTMLElement>('[role="button"][aria-label="Открыть статью: Туристическая Поляна"]')!
     expect(mapButton.hasAttribute('href')).toBe(false)
     expect(bukowka.querySelector('[role="button"][aria-label="Открыть на карте: Плотина Букувка"]')).not.toBeNull()
-    expect(bukowka.querySelector('[aria-label="Открыть статью"]')).toBeNull()
+    expect(bukowka.querySelector('[aria-label^="Открыть статью"]')).toBeNull()
+    expect(poliana.querySelector('[aria-label="Навигация и действия: Туристическая Поляна"]')).not.toBeNull()
+    expect(bukowka.querySelector('[aria-label="Навигация и действия: Плотина Букувка"]')).not.toBeNull()
+    for (const [card, id, score, provider, count] of [
+      [poliana, 356, '4,7', 'Google', '28'],
+      [bukowka, 15661, '4,2', '2GIS', '17'],
+    ] as const) {
+      const badge = card.querySelector('[data-testid="place-rating-badge"]')
+      expect(badge?.getAttribute('role')).toBe('img')
+      expect(badge?.getAttribute('aria-label')).toEqual(expect.stringContaining(`${score} из 5, источник ${provider}, ${count}`))
+      const readOnlyStars = card.querySelector(`[data-testid="places-rating-${id}"]`)
+      expect(readOnlyStars?.getAttribute('aria-hidden')).toBe('true')
+      expect(readOnlyStars?.textContent).toContain(score)
+      expect(readOnlyStars?.textContent).toContain(count)
+    }
     expect(container.querySelector('[data-testid="standalone-travel"] [role="button"]')?.getAttribute('aria-label'))
       .toBe('Открыть маршрут «Контрольный маршрут»')
 

@@ -1,4 +1,6 @@
 export const sharedStaticResources = {
+  "cardAction.accessibleName": "{{action}}: {{name}}",
+  "placeRating.accessibleSummary": "{{rating}}, {{count}} {{votes}}",
   "placeComments.pendingModeration": "Komentarz został wysłany do sprawdzenia. Pojawi się po zatwierdzeniu.",
   "placeComments.action": "Komentarze",
   "placeComments.title": "Komentarze · {{place}}",

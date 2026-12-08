@@ -471,6 +471,7 @@ function TravelListItem({
     >
       <FavoriteButton
         variant="overlay"
+        nameInWebAccessibility={IS_WEB}
         id={id}
         type="travel"
         title={title}
@@ -487,6 +488,7 @@ function TravelListItem({
         travelCountry={countries[0]}
         travelYear={travel.year}
         travelMonthName={travel.monthName}
+        nameInWebAccessibility={IS_WEB}
         compact
       />
     </View>

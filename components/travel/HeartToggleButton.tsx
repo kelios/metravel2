@@ -28,6 +28,7 @@ export type HeartToggleButtonProps = {
     onPress: (e?: any) => void;
     /** Подпись кружка на фото (aria-label/title на web, accessibilityLabel на native). */
     overlayLabel: string;
+    overlayWebAccessibilityLabel?: string;
     /** Подпись плоской кнопки на web. */
     plainLabel?: string;
     /** Подпись и подсказка плоской кнопки на native. */
@@ -46,6 +47,7 @@ function HeartToggleButton({
     active,
     onPress,
     overlayLabel,
+    overlayWebAccessibilityLabel = overlayLabel,
     plainLabel = overlayLabel,
     plainAccessibilityLabel = plainLabel,
     plainAccessibilityHint,
@@ -138,7 +140,7 @@ function HeartToggleButton({
                                 handlePress(e);
                             }
                         }}
-                        aria-label={overlayLabel}
+                        aria-label={overlayWebAccessibilityLabel}
                         aria-pressed={active}
                         aria-busy={pending}
                         aria-disabled={disabled || undefined}

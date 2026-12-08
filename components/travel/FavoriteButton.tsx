@@ -15,6 +15,7 @@ type FavoriteButtonProps = {
     size?: number;
     color?: string;
     variant?: HeartToggleVariant;
+    nameInWebAccessibility?: boolean;
     style?: any;
 };
 
@@ -32,6 +33,7 @@ function FavoriteButton({
     size,
     color,
     variant = 'plain',
+    nameInWebAccessibility = false,
     style,
 }: FavoriteButtonProps) {
     const { isFavorite, toggle, pending: isPending } = useFavoriteToggle({ id, type });
@@ -51,6 +53,10 @@ function FavoriteButton({
         });
     }, [toggle, id, type, title, url, imageUrl, country, city]);
 
+    const overlayLabel = isFav
+        ? i18nT('travel:components.travel.OptimizedFavoriteButton.udalit_iz_hochu_poehat_2f50b03f')
+        : i18nT('travel:components.travel.OptimizedFavoriteButton.dobavit_v_hochu_poehat_c9b63a42');
+
     return (
         <HeartToggleButton
             active={isFav}
@@ -60,9 +66,10 @@ function FavoriteButton({
             color={color}
             variant={variant}
             style={style}
-            overlayLabel={isFav
-                ? i18nT('travel:components.travel.OptimizedFavoriteButton.udalit_iz_hochu_poehat_2f50b03f')
-                : i18nT('travel:components.travel.OptimizedFavoriteButton.dobavit_v_hochu_poehat_c9b63a42')}
+            overlayLabel={overlayLabel}
+            overlayWebAccessibilityLabel={nameInWebAccessibility
+                ? i18nT('sharedStatic:cardAction.accessibleName', { action: overlayLabel, name: title })
+                : undefined}
             plainLabel={isFav
                 ? i18nT('travel:components.travel.FavoriteButton.udalit_iz_hochu_poehat_b6ff82c1')
                 : i18nT('travel:components.travel.FavoriteButton.dobavit_v_hochu_poehat_fbf5211c')}

@@ -1,10 +1,10 @@
 import React, { memo, useMemo } from 'react'
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { useThemedColors } from '@/hooks/useTheme'
 import type { PlaceRating } from '@/utils/placesCatalog'
-import { translate as i18nT } from '@/i18n'
-import { formatCompactNumber } from '@/i18n/format'
+import { translate as i18nT, translatePlural } from '@/i18n'
+import { formatCompactNumber, formatInteger } from '@/i18n/format'
 import { formatRatingValue } from '@/utils/ratingHelpers'
 
 // The site's own aggregated user rating. It needs no external attribution, so its
@@ -35,6 +35,7 @@ type Props = {
   rating: PlaceRating | null | undefined
   style?: StyleProp<ViewStyle>
   testID?: string
+  announceWebVoteCount?: boolean
 }
 
 /**
@@ -42,7 +43,7 @@ type Props = {
  * Renders nothing when there is no aggregate score, so it is safe to mount on
  * every card before the backend rating enrichment ships.
  */
-function PlaceRatingBadge({ rating, style, testID = 'place-rating-badge' }: Props) {
+function PlaceRatingBadge({ rating, style, testID = 'place-rating-badge', announceWebVoteCount = false }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
 
@@ -58,17 +59,26 @@ function PlaceRatingBadge({ rating, style, testID = 'place-rating-badge' }: Prop
   const showProvider = !!providerLabel && !isNativeProvider
   const valueLabel = formatRatingValue(rating.value)
   const countLabel = formatCount(rating.count)
+  const webSummary = Platform.OS === 'web' && announceWebVoteCount
+  const scoreLabel = i18nT(
+    'map:components.places.PlaceRatingBadge.reyting_value1_iz_5_istochnik_value2_dd3a3e3d',
+    { value1: valueLabel, value2: providerLabel || '—' },
+  )
+  const accessibleName = webSummary && countLabel
+    ? i18nT('sharedStatic:placeRating.accessibleSummary', {
+      rating: scoreLabel,
+      count: formatInteger(rating.count),
+      votes: translatePlural('map:components.places.PlaceRatingSection.ratingNoun', rating.count),
+    })
+    : scoreLabel
 
   return (
     <View
       style={[styles.pill, style]}
       testID={testID}
       accessible
-      accessibilityRole="text"
-      accessibilityLabel={i18nT(
-        'map:components.places.PlaceRatingBadge.reyting_value1_iz_5_istochnik_value2_dd3a3e3d',
-        { value1: valueLabel, value2: providerLabel || '—' },
-      )}
+      accessibilityRole={webSummary ? 'image' : 'text'}
+      accessibilityLabel={accessibleName}
     >
       <Text style={styles.star}>★</Text>
       <Text style={styles.value}>{valueLabel}</Text>

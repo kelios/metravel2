@@ -42,3 +42,28 @@ it.each(['overlay', 'plain'])('%s favorite action carries its current label as a
     container.remove()
   }
 })
+
+it('adds distinct names to catalog favorites without changing the tooltip or action', async () => {
+  const parent = document.createElement('div')
+  const root = createRoot(parent)
+  favorite = false
+  toggle.mockClear()
+  const travels = [ { id: 501, title: 'Парк' }, { id: 502, title: 'Мост' } ]
+  try {
+    await act(async () => root.render(travels.map(travel => createElement(FavoriteButton, {
+      key: travel.id, ...travel, type: 'travel', url: `/travels/${travel.id}`, variant: 'overlay',
+      nameInWebAccessibility: true,
+    }))))
+    const buttons = Array.from(parent.querySelectorAll<HTMLElement>('[role="button"]'))
+    expect(buttons).toHaveLength(2)
+    for (const [index, button] of buttons.entries()) {
+      const tooltip = button.getAttribute('title')
+      expect(tooltip).toMatch(/Добавить/)
+      expect(button.getAttribute('aria-label')).toBe(`${tooltip}: ${travels[index].title}`)
+    }
+    await act(async () => buttons[1].click())
+    expect(toggle).toHaveBeenCalledWith(expect.objectContaining(travels[1]))
+  } finally {
+    await act(async () => root.unmount())
+  }
+})
