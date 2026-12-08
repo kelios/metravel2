@@ -99,13 +99,11 @@ export function useFocusTrap(
       // modal may mount before this callback runs; the stale lower frame must
       // not pull focus back underneath it.
       if (activeFocusTraps.at(-1) !== container) return;
-      const isFocusable = createFocusablePredicate();
-      const active = container.ownerDocument.activeElement;
-      // Recovery takes focus back from outside the dialog, not from a usable
-      // control the visitor or assistive technology already moved to inside it.
-      if (recover && active instanceof HTMLElement && active !== container &&
-          container.contains(active) && active.matches(FOCUSABLE_SELECTOR) && isFocusable(active)) return;
       const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      const isFocusable = createFocusablePredicate();
+      const active = container.ownerDocument.activeElement as HTMLElement | null;
+      // A recovery frame must not reset focus inside its own dialog.
+      if (recover && active && candidates.includes(active) && isFocusable(active)) return;
       const initialTarget = navigatedFocus ?? initialFocus?.current;
       const focusTarget = initialTarget && candidates.includes(initialTarget) && isFocusable(initialTarget)
         ? initialTarget
