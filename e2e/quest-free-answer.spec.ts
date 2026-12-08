@@ -34,7 +34,9 @@ for (const width of [390, 1440]) {
     await expect(save).toHaveText('Сохранить ответ и продолжить')
     await field.fill('да')
     await save.click()
-    await expect(page.getByText('Слишком коротко — напиши хотя бы 4 символа.')).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'Слишком коротко — напиши хотя бы 4 символа.' })).toBeVisible()
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(field).toHaveAccessibleDescription(/правильного варианта нет.*Слишком коротко/)
     await expect(save).toBeVisible()
 
     await field.fill('Мне запомнились окна')

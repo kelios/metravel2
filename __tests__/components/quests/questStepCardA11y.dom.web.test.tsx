@@ -298,10 +298,16 @@ describe('QuestStepCard web a11y', () => {
       await act(async () => { action.click() })
       expect(onWrongAttempt).toHaveBeenCalledTimes(1)
       expect(onSubmit).not.toHaveBeenCalled()
-      expect(host.textContent).toContain('Слишком коротко')
-      expect(field.getAttribute('aria-describedby')).toBe(note.id)
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      const [ruleId, lengthErrorId] = field.getAttribute('aria-describedby')!.split(' ')
+      expect(ruleId).toBe(note.id)
+      const lengthError = document.getElementById(lengthErrorId)
+      expect(lengthError?.getAttribute('role')).toBe('alert')
+      expect(lengthError?.textContent).toContain('Слишком коротко')
 
       await typeInto(field, 'Просто моё наблюдение')
+      expect(field.hasAttribute('aria-invalid')).toBe(false)
+      expect(field.getAttribute('aria-describedby')).toBe(note.id)
       await act(async () => {
         action.click()
         await new Promise(resolve => setTimeout(resolve, 210))
