@@ -83,22 +83,6 @@ export function normalize(s: string): string {
         .trim();
 }
 
-/** Предлог/союз, который игрок ставит перед уже принимаемым ответом (#1927). */
-const LEADING_FUNCTION_WORDS = new Set(['от', 'и']);
-
-/**
- * Снимает одно ведущее служебное слово. Числовой остаток не трогаем: «от 6»
- * на счётном шаге не имеет права стать «6».
- */
-export function stripLeadingFunctionWords(value: string): string {
-    const words = value.split(' ');
-    if (words.length < 2) return value;
-    if (!LEADING_FUNCTION_WORDS.has(words[0])) return value;
-    const rest = words.slice(1).join(' ');
-    if (!rest || /^\d+$/.test(rest)) return value;
-    return rest;
-}
-
 export type QuestAnswerNormalizer = {
     /** Симметричная косметика: применяется и к вводу, и к эталону. */
     normalize: (value: string) => string;

@@ -248,7 +248,7 @@ function adaptPointRole(apiStep: ApiQuestStep): QuestPointRole | undefined {
 
 // Нормализация ответа и реестр правил по языку контента — `utils/questAnswerNormalization.ts`
 // (#2196). `normalize` (правило RU/BE) реэкспортируется для прежних потребителей.
-export { normalize, stripLeadingFunctionWords } from '@/utils/questAnswerNormalization';
+export { normalize } from '@/utils/questAnswerNormalization';
 
 /**
  * Создаёт функцию проверки ответа из бэкенд-конфига.
