@@ -74,7 +74,9 @@ describe('ContactForm honeypot boundary', () => {
 
     const { getByTestId } = await render(<ContactForm {...props} />)
 
-    expect(getByTestId('contact-form-honeypot', { includeHiddenElements: true })).toBeTruthy()
+    const honeypot = getByTestId('contact-form-honeypot', { includeHiddenElements: true })
+    expect(honeypot.props['aria-hidden']).toBe(true)
+    expect(honeypot.props.tabIndex).toBe(-1)
   })
 
   it.each(['web', 'ios', 'android'])('shows the keyboard shortcut hint only on web (%s)', async (os) => {
