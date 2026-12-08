@@ -9,20 +9,22 @@ function FocusTrapHarness({
   enabled = true,
   externalReturnRef,
   includeFocusableElements = true,
+  focusContainerWhenEmpty = false,
 }: {
   enabled?: boolean
   externalReturnRef?: React.RefObject<HTMLElement>
   includeFocusableElements?: boolean
+  focusContainerWhenEmpty?: boolean
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const initialRef = useRef<HTMLButtonElement>(null)
   const internalReturnRef = useRef<HTMLElement>(null)
   const returnRef = externalReturnRef ?? internalReturnRef
 
-  useFocusTrap(containerRef, { enabled, initialFocus: initialRef, returnFocus: returnRef })
+  useFocusTrap(containerRef, { enabled, initialFocus: initialRef, returnFocus: returnRef, focusContainerWhenEmpty })
 
   return (
-    <div ref={containerRef} data-testid="trap-container">
+    <div ref={containerRef} tabIndex={focusContainerWhenEmpty ? -1 : undefined} data-testid="trap-container">
       {includeFocusableElements ? (
         <>
           <button ref={initialRef} data-testid="initial-btn">Initial</button>
@@ -128,6 +130,27 @@ describe('useFocusTrap', () => {
     ;(Platform as any).OS = originalPlatform
   })
 
+  it('keeps focus inside while lazy controls arrive after the opening frame', () => {
+    const frames = installAnimationFrameQueue()
+    const view = render(<FocusTrapHarness includeFocusableElements={false} focusContainerWhenEmpty />)
+    const container = view.getByTestId('trap-container')
+    expect(container.tabIndex).toBe(-1)
+    expect(document.activeElement).toBe(container)
+    frames.runNextFrame()
+    fireEvent.keyDown(container, { key: 'Tab' })
+    expect(document.activeElement).toBe(container)
+
+    view.rerender(<FocusTrapHarness focusContainerWhenEmpty />)
+    const first = view.getByTestId('initial-btn')
+    const last = view.getByTestId('last-btn')
+    fireEvent.keyDown(container, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+  })
+
   it.each([undefined, 40])('bounds initial style reads for a large dialog (preferred: %s)', (preferredIndex) => {
     const frames = installAnimationFrameQueue()
     const styleReads = jest.spyOn(window, 'getComputedStyle')
@@ -157,6 +180,25 @@ describe('useFocusTrap', () => {
 
     expect(document.activeElement).toBe(view.getByTestId('control-0'))
     view.unmount()
+  })
+
+  it('recovers the keyboard-selected control instead of stealing focus on the opening frame', () => {
+    const frames = installAnimationFrameQueue()
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    const view = render(<FocusTrapHarness />)
+    const middle = view.getByTestId('return-btn')
+    const last = view.getByTestId('last-btn')
+    middle.focus()
+    fireEvent.keyDown(middle, { key: 'Tab' })
+    expect(document.activeElement).toBe(last)
+
+    // Simulate the parent modal's asynchronous focus correction.
+    outside.focus()
+    frames.runNextFrame()
+    expect(document.activeElement).toBe(last)
+    view.unmount()
+    outside.remove()
   })
 
   it('reads shared ancestor styles once per Tab and refreshes visibility on the next event', () => {

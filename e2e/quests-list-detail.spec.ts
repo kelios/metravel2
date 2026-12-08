@@ -429,6 +429,10 @@ for (const width of [1440, 390]) {
         }
 
         await openWithKeyboard(inlineExport)
+        const backdrop = introPage.getByTestId('quest-map-export-backdrop')
+        await expect(backdrop).toBeVisible()
+        expect(await backdrop.evaluate((overlay) => [5, window.innerHeight - 5]
+          .every((y) => overlay.contains(document.elementFromPoint(window.innerWidth / 2, y))))).toBe(true)
         await gpx.focus()
         await expect(gpx).toBeFocused()
         await introPage.keyboard.press('Escape')
@@ -441,11 +445,24 @@ for (const width of [1440, 390]) {
         await expect(sheet).toBeHidden()
         await expect(inlineExport).toBeFocused()
 
-        await inlineToolbar.getByRole('button', { name: 'Открыть карту квеста на весь экран', exact: true }).click()
+        const fullscreenTrigger = inlineToolbar.getByRole('button', { name: 'Открыть карту квеста на весь экран', exact: true })
+        await fullscreenTrigger.press('Enter')
         const fullscreen = introPage.getByTestId('quest-fullscreen-toolbar')
+        const fullscreenDialog = introPage.getByRole('dialog', { name: 'Карта квеста', exact: true })
+        const expectMapFocus = () => expect.poll(() =>
+          fullscreenDialog.evaluate((el) => el.contains(document.activeElement))
+        ).toBe(true)
+        await expect(fullscreenDialog).toHaveAttribute('aria-modal', 'true')
+        await expect(fullscreenDialog).toHaveAttribute('tabindex', '-1')
+        await expectMapFocus()
+        await introPage.keyboard.press('Tab')
+        await expectMapFocus()
+        await introPage.keyboard.press('Shift+Tab')
+        await expectMapFocus()
         const fullscreenExport = fullscreen.getByRole('button', { name: exportButtonName, exact: true })
         await openWithKeyboard(fullscreenExport)
         await gpx.focus()
+        await expect(gpx).toBeFocused()
         await introPage.keyboard.press('Tab')
         await expect(geoJson).toBeFocused()
         await introPage.keyboard.press('Escape')
@@ -455,6 +472,7 @@ for (const width of [1440, 390]) {
 
         await introPage.keyboard.press('Escape')
         await expect(fullscreen).toBeHidden()
+        await expect(fullscreenTrigger).toBeFocused()
       },
     })
     await quest.open(page)

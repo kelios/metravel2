@@ -7,6 +7,8 @@ import { Platform } from 'react-native';
 interface UseFocusTrapOptions {
   enabled?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
+  /** Opt in when the container has tabIndex=-1 and controls can mount later. */
+  focusContainerWhenEmpty?: boolean;
   returnFocus?: RefObject<HTMLElement | null>;
   onEscape?: () => void;
 }
@@ -19,7 +21,7 @@ export function useFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
   options: UseFocusTrapOptions = {}
 ) {
-  const { enabled = true, initialFocus, returnFocus, onEscape } = options;
+  const { enabled = true, initialFocus, focusContainerWhenEmpty = false, returnFocus, onEscape } = options;
   const previousActiveElement = useRef<HTMLElement | null>(null);
 
   const effect = Platform.OS === 'web' ? useLayoutEffect : useEffect;
@@ -85,6 +87,10 @@ export function useFocusTrap(
     // Сохраняем текущий активный элемент для возврата фокуса
     previousActiveElement.current = document.activeElement as HTMLElement;
 
+    // A user can Tab before the recovery frame. If RN Web moved focus in
+    // between, recover the keyboard-selected control, not the initial one.
+    let navigatedFocus: HTMLElement | null = null;
+
     // Фокусируемся на первом элементе или указанном элементе. RN Web Modal
     // может восстановить фокус родительского диалога в том же commit, поэтому
     // повторяем фокус после paint — это особенно важно для вложенных modal.
@@ -95,11 +101,11 @@ export function useFocusTrap(
       if (activeFocusTraps.at(-1) !== container) return;
       const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
       const isFocusable = createFocusablePredicate();
-      const initialTarget = initialFocus?.current;
+      const initialTarget = navigatedFocus ?? initialFocus?.current;
       const focusTarget = initialTarget && candidates.includes(initialTarget) && isFocusable(initialTarget)
         ? initialTarget
         : candidates.find(isFocusable);
-      focusTarget?.focus();
+      (focusTarget ?? (focusContainerWhenEmpty ? container : null))?.focus();
     };
     focusInitialElement();
     const initialFocusFrame =
@@ -117,6 +123,7 @@ export function useFocusTrap(
       e.preventDefault();
 
       if (focusableElements.length === 0) {
+        if (focusContainerWhenEmpty) container.focus();
         return;
       }
 
@@ -134,7 +141,8 @@ export function useFocusTrap(
           ? 0
           : currentIndex + 1;
 
-      focusableElements[nextIndex]?.focus();
+      navigatedFocus = focusableElements[nextIndex] ?? null;
+      navigatedFocus?.focus();
     };
 
     const handleEscape = (e: KeyboardEvent) => {
@@ -196,5 +204,5 @@ export function useFocusTrap(
         }
       }
     };
-  }, [enabled, containerRef, initialFocus, returnFocus, onEscape]);
+  }, [enabled, containerRef, initialFocus, focusContainerWhenEmpty, returnFocus, onEscape]);
 }
