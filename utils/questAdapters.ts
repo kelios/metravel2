@@ -20,13 +20,9 @@ import {
 import { normalizeMediaUrl } from '@/utils/mediaUrl';
 import { normalizeQuestCityLegacyIds } from '@/utils/questCityAlias';
 import { questTagNames } from '@/utils/questTags';
-import { isSameWordForm, matchesAnyWordForm } from '@/utils/questAnswerMorphology';
+import { createQuestTextAnswerMatcher } from '@/utils/questAnswerMatching';
 import { isQuestNumericLiteral, parseQuestNumber } from '@/utils/questNumericAnswer';
-import {
-    normalize,
-    questAnswerNormalizers,
-    type QuestAnswerNormalizer,
-} from '@/utils/questAnswerNormalization';
+import { normalize } from '@/utils/questAnswerNormalization';
 import { devError } from '@/utils/logger';
 import { getQuestAgeCategory, type QuestAgeCategory } from '@/utils/questAudience';
 import {
@@ -254,29 +250,6 @@ function adaptPointRole(apiStep: ApiQuestStep): QuestPointRole | undefined {
 // (#2196). `normalize` (правило RU/BE) реэкспортируется для прежних потребителей.
 export { normalize, stripLeadingFunctionWords } from '@/utils/questAnswerNormalization';
 
-const matchesNormalizedVariants = (
-    value: string,
-    variants: readonly string[],
-    rule: QuestAnswerNormalizer,
-): boolean =>
-    variants.some((variant) => value === variant) || (rule.morphology && matchesAnyWordForm(value, variants));
-
-/**
- * Эталон шага, нормализованный под каждым правилом один раз: правило выбирает
- * язык контента в момент проверки, а не сборки чекера.
- */
-const memoizeByRule = <T>(build: (rule: QuestAnswerNormalizer) => T) => {
-    const cache = new Map<QuestAnswerNormalizer, T>();
-    return (rule: QuestAnswerNormalizer): T => {
-        let value = cache.get(rule);
-        if (value === undefined) {
-            value = build(rule);
-            cache.set(rule, value);
-        }
-        return value;
-    };
-};
-
 /**
  * Создаёт функцию проверки ответа из бэкенд-конфига.
  * Тип паттерна остаётся на самой функции (`_answerType`): телеметрия попыток
@@ -302,21 +275,9 @@ function createAnswerChecker(answerType: string, answerValue: string): QuestStep
             if (numericTarget !== null || isQuestNumericLiteral(answerValue)) {
                 return (input: string) => numericTarget !== null && parseQuestNumber(input) === numericTarget;
             }
-            // Обе стороны сравнения проходят одну нормализацию. Раньше эталон брался
-            // как `toLowerCase()`, и значение с «ё», дефисом или пунктуацией было
-            // недостижимо: ввод игрока их терял, эталон — нет.
-            const targetFor = memoizeByRule((rule) => rule.normalize(answerValue));
-            return (input: string, contentLocale?: string) => {
-                return questAnswerNormalizers(contentLocale).some((rule) => {
-                    const target = targetFor(rule);
-                    const n = rule.normalize(input);
-                    if (n === target) return true;
-                    // Второй проход — словоформа эталона (#1631). Он не способен
-                    // отменить уже работающий ответ: до него доходят только вводы,
-                    // которые строгое сравнение отвергло.
-                    return rule.morphology && isSameWordForm(n, target);
-                });
-            };
+            // Текстовый эталон сверяется языковым профилем контента (#3816):
+            // нормализация обеих сторон, словоформа, ведущее слово, описка.
+            return createQuestTextAnswerMatcher([answerValue]);
         }
 
         case 'exact_any': {
@@ -326,26 +287,12 @@ function createAnswerChecker(answerType: string, answerValue: string): QuestStep
                 const rawVariants = parsed.map(String);
                 const numericVariants = rawVariants.map(parseQuestNumber).filter((value): value is number => value !== null);
                 const textVariants = rawVariants.filter(value => parseQuestNumber(value) === null && !isQuestNumericLiteral(value));
-                // Нормализуем словарь один раз при сборке чекера, а не на каждую
-                // попытку. Пустые после нормализации варианты выкидываем: иначе
-                // словарь с `"-"` принимал бы любой ввод, схлопнувшийся в пустую
-                // строку. Аудит прода 06.08.2026: 161 вариант в 93 шагах был
-                // недостижим, из них 63 — единственная форма ответа на шаге.
-                const variantsFor = memoizeByRule((rule) => textVariants
-                    .map((v) => rule.normalize(v))
-                    .filter((v) => v.length > 0));
+                // Текст сверяется языковым профилем контента (#3816), число — числом.
+                const matchesText = createQuestTextAnswerMatcher(textVariants, { countsMatter: numericVariants.length > 0 });
                 return (input: string, contentLocale?: string) => {
                     const numericInput = parseQuestNumber(input);
                     if (numericInput !== null && numericVariants.includes(numericInput)) return true;
-                    return questAnswerNormalizers(contentLocale).some((rule) => {
-                        const variants = variantsFor(rule);
-                        const n = rule.normalize(input);
-                        if (matchesNormalizedVariants(n, variants, rule)) return true;
-                        // «ад куль» при словаре «куль»: служебное слово не часть
-                        // ответа, его снимаем только после провала полного совпадения.
-                        const stripped = rule.stripLeadingWords?.(n) ?? n;
-                        return stripped !== n && matchesNormalizedVariants(stripped, variants, rule);
-                    });
+                    return matchesText(input, contentLocale);
                 };
             } catch {
                 return () => false;

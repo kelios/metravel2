@@ -175,6 +175,7 @@ describe('буквы-подменыши в слове смешанного ал�
     expect(vincent('вiнцэнт')).toBe(true)
     expect(vincent('вiнцент')).toBe(true)
     expect(evaluateQuestAnswer({ answer: exactAny('вінцэнт'), inputType: 'text', contentLocale: 'be' }, 'вiнцэнт').ok).toBe(true)
+    // Одна замена в слове из 7 букв — не описка (#3816: допуск от 8 букв).
     expect(vincent('винсент')).toBe(false)
   })
 
