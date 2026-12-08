@@ -199,9 +199,17 @@ function QuestMapExportFocusBoundary({ children, enabled, returnFocus, style }: 
     style: StyleProp<ViewStyle>;
 }) {
     const panelRef = useRef<MapFocusHost | null>(null);
-    // The export sheet is a separate web portal. Register it above the
-    // fullscreen map so the map cannot intercept Tab from the nested sheet.
-    useFocusTrap(panelRef, { enabled: Platform.OS === 'web' && enabled, returnFocus });
+    // Reuse a control already focused in this sheet rather than resetting it
+    // on the next frame. Focus outside still falls back to the first option.
+    const initialFocus = useMemo(() => ({
+        get current(): HTMLElement | null {
+            const panel = panelRef.current;
+            const active = panel?.ownerDocument.activeElement as HTMLElement | null;
+            return active && panel?.contains(active) ? active : null;
+        },
+    }), []);
+    // This web portal must own Tab above the fullscreen map.
+    useFocusTrap(panelRef, { enabled: Platform.OS === 'web' && enabled, initialFocus, returnFocus });
     return (
         <View
             ref={panelRef}
