@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   type StyleProp,
   type ViewInstance,
@@ -21,7 +21,7 @@ import type { Travel } from '@/types/types'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import type { RouteWaypoint } from '@/utils/routeExport/types'
 import { showToast } from '@/utils/toast'
-import { getTravelRouteWaypoints, hasTravelRouteForNavigation } from '@/utils/travelNavigatorLinks'
+import { getTravelGoogleRouteMode, getTravelRouteWaypoints, hasTravelRouteForNavigation, type GoogleTravelRouteMode } from '@/utils/travelNavigatorLinks'
 import { isFallbackTravelPointName } from '@/utils/travelPointsExport'
 import { webViewStyle } from '@/utils/webProps'
 
@@ -61,7 +61,10 @@ const DROPDOWN_HEIGHT = 200
 const DROPDOWN_SUMMARY_HEIGHT = 84
 
 type Props = {
-  travel: Pick<Travel, 'id' | 'slug' | 'name' | 'travelAddress' | 'userName'>
+  travel: Pick<Travel, 'id' | 'slug' | 'name' | 'travelAddress' | 'userName'> & {
+    /** Article catalog IDs; older snapshots may omit them. */
+    categories?: readonly number[]
+  }
   isMobile: boolean
   style?: StyleProp<ViewStyle>
 }
@@ -77,6 +80,17 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors])
   const waypoints = useMemo(() => getTravelRouteWaypoints(travel.travelAddress), [travel.travelAddress])
   const [menuMounted, setMenuMounted] = useState(false)
+  const modeRequestRef = useRef<AbortController | null>(null)
+  const [pendingModeRequest, setPendingModeRequest] = useState<{ travelId: number; request: AbortController } | null>(null)
+  const modePending = pendingModeRequest != null && pendingModeRequest.travelId === travel.id &&
+    pendingModeRequest.request === modeRequestRef.current
+  const [googleRouteMode, setGoogleRouteMode] = useState<GoogleTravelRouteMode>('driving')
+  const currentTravel = useRef(travel)
+  currentTravel.current = travel
+  useEffect(() => () => {
+    modeRequestRef.current?.abort()
+    modeRequestRef.current = null
+  }, [travel.id])
   const [menuVisible, setMenuVisible] = useState(false)
   const [anchor, setAnchor] = useState<TravelNavigatorMenuAnchor | null>(null)
   const [gpxBusy, setGpxBusy] = useState(false)
@@ -104,7 +118,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
     waypoints.length,
   )
 
-  const openMenu = useCallback(() => {
+  const showMenu = useCallback(() => {
     setMenuMounted(true)
     setMenuVisible(true)
     if (!useDropdown) return
@@ -125,6 +139,34 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
       setAnchor({ top, left })
     })
   }, [routeSummary, useDropdown])
+
+  const openMenu = useCallback(() => {
+    if (modeRequestRef.current) return
+    if (!Array.isArray(travel.categories) || !travel.categories.length) {
+      setGoogleRouteMode('driving')
+      showMenu()
+      return
+    }
+    const controller = new AbortController()
+    modeRequestRef.current = controller
+    setPendingModeRequest({ travelId: travel.id, request: controller })
+    // The existing dictionary layer deduplicates with the article's other consumers.
+    // Request only on intent; the canonical language is needed for cycling exclusions.
+    void import('@/api/miscOptimized')
+      .then(({ fetchFiltersOptimized }) => fetchFiltersOptimized({ lang: 'ru', signal: controller.signal }))
+      .then(filters => getTravelGoogleRouteMode(currentTravel.current.categories, filters))
+      .catch((): GoogleTravelRouteMode => 'driving')
+      .then(mode => {
+        if (controller.signal.aborted || currentTravel.current.id !== travel.id) return
+        setGoogleRouteMode(mode)
+        showMenu()
+      })
+      .finally(() => {
+        if (modeRequestRef.current !== controller) return
+        modeRequestRef.current = null
+        setPendingModeRequest(null)
+      })
+  }, [showMenu, travel.categories, travel.id])
 
   const closeMenu = useCallback(() => setMenuVisible(false), [])
 
@@ -184,7 +226,8 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
           ref={triggerRef}
           accessibilityLabel={navigatorLabel}
           accessibilityHint={routeSummary ?? undefined}
-          accessibilityState={{ expanded: menuVisible }}
+          accessibilityState={{ expanded: menuVisible, busy: modePending, disabled: modePending }}
+          disabled={modePending}
           aria-haspopup={useDropdown ? 'menu' : undefined}
           aria-controls={useDropdown && menuVisible ? navigatorMenuId : undefined}
           title={routeSummary ?? navigatorLabel}
@@ -194,7 +237,9 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
           style={chipStyle}
         >
           <View style={styles.chipContent}>
-            <Feather name="navigation" size={ICON_SIZE} color={colors.primaryText} />
+            {modePending ? (
+              <ActivityIndicator size="small" color={colors.primaryText} />
+            ) : <Feather name="navigation" size={ICON_SIZE} color={colors.primaryText} />}
             {compact ? null : (
               <>
                 <Text style={styles.label} numberOfLines={1}>
@@ -242,6 +287,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
             menuId={navigatorMenuId}
             anchor={anchor}
             waypoints={waypoints}
+            googleRouteMode={googleRouteMode}
             summary={routeSummary}
             dropdownWidth={DROPDOWN_WIDTH}
             travelId={travel.id}
