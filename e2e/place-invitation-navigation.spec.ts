@@ -74,9 +74,27 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       if (touch) {
         // Leaflet pans keyboard-focused pins into view. Tap the actual marker
         // after that pan rather than dispatching a click to an offscreen pin.
-        await pin.focus()
-        await expect(pin).toBeInViewport({ ratio: 0.9 })
-        await pin.tap()
+        await pin.evaluate(el => (el as HTMLElement).focus({ preventScroll: true }))
+        // locator.tap would auto-scroll the transformed map pane. Keep the
+        // camera's position and send a real touch to the pin's topmost center.
+        let hit: { x: number; y: number } | null = null
+        await expect.poll(async () => {
+          hit = await pin.evaluate(async el => {
+            const center = () => {
+              const { left, top, width, height } = el.getBoundingClientRect()
+              return { x: left + width / 2, y: top + height / 2 }
+            }
+            const before = center()
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+            const point = center()
+            if (Math.hypot(before.x - point.x, before.y - point.y) > 0.5) return null
+            return el.contains(document.elementFromPoint(point.x, point.y)) ? point : null
+          })
+          return hit !== null
+        }, { message: 'selected pin is a stable topmost touch target' }).toBe(true)
+        if (!hit) throw new Error('Missing a hittable pin')
+        const { x, y } = hit as { x: number; y: number }
+        await page.touchscreen.tap(x, y)
       } else await pin.press('Enter')
       await expect(mapHeading(pinsk.name)).toBeVisible()
       await expect(page).toHaveURL(selects(pinsk.id))
