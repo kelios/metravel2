@@ -21,6 +21,8 @@ import { isPrintAvailable } from '@/utils/printAvailability';
 import { devWarn } from '@/utils/logger';
 import { translate as i18nT } from '@/i18n'
 import { buildTravelPathFromTravel } from '@/utils/routePaths'
+import { buildCanonicalUrl } from '@/utils/seo'
+import { getTravelCanonicalUrl } from '@/utils/travelSeo'
 
 
 const ShareButtonsPdfExportBridgeLazy = lazy(() => import('@/components/travel/ShareButtonsPdfExportBridge'));
@@ -66,14 +68,16 @@ function ShareButtons({ travel, url, variant = 'default', surface = 'card' }: Sh
   const [{ isGenerating, progress, currentStage, cancel: cancelPdfExport }, setPdfExportState] =
     useState<ShareButtonsPdfExportState>(INITIAL_PDF_EXPORT_STATE);
 
-  // Формируем URL для поделиться
+  // #3668: контекст возврата остаётся у читателя. Поделиться — адресом статьи,
+  // не её текущим URL с фильтрами, координатами и поисковым запросом.
   const shareUrl = useMemo(() => {
     if (url) return url;
+    const canonical = getTravelCanonicalUrl(travel);
+    if (canonical) return canonical;
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      return window.location.href;
+      return window.location.origin + window.location.pathname;
     }
-    const { getSiteBaseUrl } = require('@/utils/seo');
-    return `${getSiteBaseUrl()}${buildTravelPathFromTravel(travel, { encode: false }) ?? ''}`;
+    return buildCanonicalUrl(buildTravelPathFromTravel(travel, { encode: false }) ?? '/');
   }, [url, travel]);
 
   const shareTitle = travel.name || i18nT('travel:components.travel.ShareButtons.defaultShareTitle');
