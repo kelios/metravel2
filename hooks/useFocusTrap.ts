@@ -85,6 +85,10 @@ export function useFocusTrap(
     // Сохраняем текущий активный элемент для возврата фокуса
     previousActiveElement.current = document.activeElement as HTMLElement;
 
+    // A user can Tab before the recovery frame. If RN Web moved focus in
+    // between, recover the keyboard-selected control, not the initial one.
+    let navigatedFocus: HTMLElement | null = null;
+
     // Фокусируемся на первом элементе или указанном элементе. RN Web Modal
     // может восстановить фокус родительского диалога в том же commit, поэтому
     // повторяем фокус после paint — это особенно важно для вложенных modal.
@@ -95,7 +99,7 @@ export function useFocusTrap(
       if (activeFocusTraps.at(-1) !== container) return;
       const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
       const isFocusable = createFocusablePredicate();
-      const initialTarget = initialFocus?.current;
+      const initialTarget = navigatedFocus ?? initialFocus?.current;
       const focusTarget = initialTarget && candidates.includes(initialTarget) && isFocusable(initialTarget)
         ? initialTarget
         : candidates.find(isFocusable);
@@ -134,7 +138,8 @@ export function useFocusTrap(
           ? 0
           : currentIndex + 1;
 
-      focusableElements[nextIndex]?.focus();
+      navigatedFocus = focusableElements[nextIndex] ?? null;
+      navigatedFocus?.focus();
     };
 
     const handleEscape = (e: KeyboardEvent) => {
