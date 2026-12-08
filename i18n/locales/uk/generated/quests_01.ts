@@ -327,6 +327,7 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.pravilno_2f264674": "✓ Правильно!",
   "components.quests.questWizardStepCard.propustit_0358f4b6": "Пропустити",
   "components.quests.questWizardStepCard.propustit_shag_1965c65e": "Пропустити крок",
+  "components.quests.questWizardStepCard.submitFreeText": "Зберегти відповідь і продовжити",
   "components.quests.questWizardStepCard.proverit_otvet_76814505": "Перевірити відповідь",
   "components.quests.questWizardStepCard.sayt_mesta_9e0f7d94": "Сайт місця",
   "components.quests.questWizardStepCard.skipPrompt": "Не сходиться? Пропустити крок і йти далі",

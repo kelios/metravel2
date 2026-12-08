@@ -98,6 +98,7 @@ const E2E_CATEGORY_DEFINITIONS = [
       // #2896 / #2905: неизвестный slug → 404-экран; мягкий старт первой точки.
       'e2e/quest-not-found.spec.ts',
       'e2e/quest-soft-start.spec.ts',
+      'e2e/quest-free-answer.spec.ts',
     ],
   },
   {

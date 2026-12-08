@@ -350,6 +350,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const domIdBase = useId()
   const hintRegionId = `${domIdBase}-hint`
   const answerErrorId = `${domIdBase}-answer-error`
+  const freeTextNoteId = `${domIdBase}-free-text-note`
 
   // Тик обратного отсчёта живёт только пока пауза активна: на шаге без паузы
   // таймеров не заводим вовсе.
@@ -511,7 +512,8 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
         // RNW снимает фокус с поля после Enter; на пустом вводе он должен
         // остаться в поле, иначе исправлять нечего и некуда (#3678).
         blurOnSubmit: value.trim().length > 0,
-        ...(emptyAnswerError ? { 'aria-invalid': true, 'aria-describedby': answerErrorId } : null),
+        ...(emptyAnswerError ? { 'aria-invalid': true } : null),
+        'aria-describedby': [freeTextMinLength ? freeTextNoteId : '', emptyAnswerError ? answerErrorId : ''].filter(Boolean).join(' ') || undefined,
       }
     : {}
   const answerErrorA11yProps: object = Platform.OS === 'web' && emptyAnswerError
@@ -521,6 +523,10 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const hintToggleA11yProps: object = Platform.OS === 'web'
     ? { 'aria-expanded': hintVisible, 'aria-controls': hintRegionId }
     : {}
+
+  const freeTextSubmitLabel = freeTextMinLength
+    ? i18nT('quests:components.quests.questWizardStepCard.submitFreeText')
+    : null
 
   const handleCheck = useCallback(() => {
     const trimmed = value.trim()
@@ -782,8 +788,13 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
               </Pressable>
             ) : (
               <>
-                <View style={styles.inputRow}>
-                  <Animated.View style={[{ flex: 1 }, { transform: [{ translateX: shakeAnim }] }]}>
+                {!!freeTextMinLength && (
+                  <Text style={styles.freeTextNote} nativeID={freeTextNoteId}>
+                    {translatePlural('quests:components.quests.questWizardStepCard.freeTextNote', freeTextMinLength)}
+                  </Text>
+                )}
+                <View style={[styles.inputRow, !!freeTextMinLength && styles.freeTextInputRow]}>
+                  <Animated.View style={[!freeTextMinLength && { flex: 1 }, { transform: [{ translateX: shakeAnim }] }]}>
                     <TextInput
                       ref={answerInputRef}
                       style={[styles.input, error ? styles.inputError : null, globalFocusStyles.focusable]}
@@ -809,7 +820,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                     />
                   </Animated.View>
                   <Pressable
-                    style={[styles.checkButton, isCoolingDown && styles.checkButtonCooldown]}
+                    style={[freeTextSubmitLabel ? styles.primaryButton : styles.checkButton, isCoolingDown && styles.checkButtonCooldown]}
                     onPress={handleCheck}
                     disabled={isCoolingDown}
                     hitSlop={6}
@@ -817,22 +828,19 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                     accessibilityState={{ disabled: isCoolingDown }}
                     accessibilityLabel={isCoolingDown
                       ? i18nT('quests:components.quests.questWizardStepCard.cooldown.wait', { value1: cooldownSecondsLeft })
-                      : i18nT('quests:components.quests.questWizardStepCard.proverit_otvet_76814505')}
+                      : (freeTextSubmitLabel ?? i18nT('quests:components.quests.questWizardStepCard.proverit_otvet_76814505'))}
                     testID="quest-step-check"
                   >
                     {isCoolingDown
                       ? <Text style={styles.checkButtonCountdown} testID="quest-step-cooldown-countdown">{cooldownSecondsLeft}</Text>
-                      : <Feather name="arrow-right" size={24} color={colors.textOnPrimary} />}
+                      : freeTextSubmitLabel
+                        ? <Text style={styles.buttonText}>{freeTextSubmitLabel}</Text>
+                        : <Feather name="arrow-right" size={24} color={colors.textOnPrimary} />}
                   </Pressable>
                 </View>
                 {isCoolingDown && (
                   <Text style={styles.cooldownNote} testID="quest-step-cooldown-note">
                     {i18nT('quests:components.quests.questWizardStepCard.cooldown.note', { value1: cooldownSecondsLeft })}
-                  </Text>
-                )}
-                {!!freeTextMinLength && !error && (
-                  <Text style={styles.freeTextNote}>
-                    {translatePlural('quests:components.quests.questWizardStepCard.freeTextNote', freeTextMinLength)}
                   </Text>
                 )}
                 {!!error && (
