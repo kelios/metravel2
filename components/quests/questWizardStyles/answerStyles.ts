@@ -88,6 +88,7 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
     buttonText: { color: colors.textOnPrimary, fontWeight: '700', textAlign: 'center', fontSize: Math.round(16 * fontScale) },
 
     inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: isMobile ? SPACING.sm : SPACING.md },
+    freeTextInputRow: { flexDirection: 'column', alignItems: 'stretch' },
     checkButton: {
         width: 52,
         height: 52,
@@ -137,7 +138,7 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
         textAlign: 'center',
         marginTop: SPACING.xs,
     },
-    // Пояснение под полем для шагов со свободным ответом: снимает вопрос
+    // Пояснение перед полем для шагов со свободным ответом: снимает вопрос
     // «что от меня хотят» до первой попытки, а не после отказа.
     freeTextNote: { fontSize: 12, color: colors.textMuted, marginTop: SPACING.xs, lineHeight: 17 },
     hintContainer: {
