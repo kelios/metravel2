@@ -69,7 +69,7 @@ export default function WalkGamesScreen() {
                 <>
                   <Body muted>{t('gamesStatic:walkNote')}</Body>
                   <View style={styles.decks}>
-                    {data.decks.map(deck => <WalkDeckPanel key={deck.id} deck={deck} />)}
+                    {data.decks.map(deck => <WalkDeckPanel key={deck.dataUrl} deck={deck} />)}
                   </View>
                 </>
               )}

@@ -59,6 +59,8 @@ export const gamesStaticResources = {
   earlyFinish: "Перейти до фіналу",
   done: "Завершити гру",
   doneTitle: "Прогулянку завершено",
+  restartRound: "Почати заново",
+  resumeRound: "Продовжити гру",
   replay: "Зіграти ще раз",
   back: "До опису гри",
 } as const

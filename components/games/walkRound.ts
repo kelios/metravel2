@@ -1,3 +1,5 @@
+import { asGameRecord } from './gameSessionStorage'
+
 export type WalkRound = {
   order: number[]
   cursor: number
@@ -29,4 +31,19 @@ export function advanceWalkRound(
   const cursor = round.cursor + 1
   const phase = completed >= goal || cursor >= round.order.length ? 'finale' : 'cards'
   return { ...round, completed, cursor, phase }
+}
+
+export function restoreWalkRound(value: unknown, cardCount: number, goal: number): WalkRound | null {
+  const stored = asGameRecord(value)
+  if (!stored) return null
+  const { order, cursor, completed, phase } = stored
+  if (!Array.isArray(order) || order.length !== cardCount || new Set(order).size !== cardCount ||
+      !order.every(index => Number.isInteger(index) && index >= 0 && index < cardCount) ||
+      typeof cursor !== 'number' || !Number.isInteger(cursor) || cursor < 0 || cursor > order.length ||
+      typeof completed !== 'number' || !Number.isInteger(completed) || completed < 0 || completed > Math.min(cursor, goal) ||
+      (phase !== 'cards' && phase !== 'finale' && phase !== 'done') ||
+      (phase === 'cards' && (cursor === order.length || completed === goal))) {
+    return null
+  }
+  return { order, cursor, completed, phase }
 }
