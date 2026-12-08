@@ -7,6 +7,13 @@ let createRoot: typeof import('react-dom/client').createRoot
 let Catalog: typeof import('@/components/trips/PublicTripsCatalog').default
 let budgetHelpers: typeof import('../../../e2e/helpers/mobileScreenBudget')
 let mockResult: { data: PublicTrip[] | undefined; isPending: boolean; isLoading: boolean; isError: boolean }
+let mockAuth: { authReady: boolean; isAuthenticated: boolean }
+const authListeners = new Set<() => void>()
+const subscribeAuth = (listener: () => void) => {
+  authListeners.add(listener)
+  return () => { authListeners.delete(listener) }
+}
+const mockPush = jest.fn()
 
 beforeAll(() => {
   jest.resetModules()
@@ -14,20 +21,39 @@ beforeAll(() => {
   Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 844 })
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   jest.doMock('@expo/vector-icons/Feather', () => () => null)
-  jest.doMock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+  jest.doMock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
+  jest.doMock('@/stores/authStore', () => ({
+    useAuthStore: Object.assign(
+      (select: (state: typeof mockAuth) => unknown) => require('react').useSyncExternalStore(
+        subscribeAuth, () => select(mockAuth),
+      ),
+      { getState: () => mockAuth },
+    ),
+  }))
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => new Proxy({}, { get: () => '#222222' }) }))
   jest.doMock('@/hooks/usePublicTripsApi', () => ({ usePublicTrips: () => mockResult }))
   jest.doMock('@/utils/tripAnalytics', () => ({ trackTripCatalogViewed: jest.fn() }))
   jest.doMock('@/i18n', () => ({ translate: (key: string) => key }))
   jest.doMock('@/components/layout/ScreenHeaderContext', () => ({ useScreenHeader: (value: unknown) => value }))
-  for (const module of ['@/components/ui/ScreenHeader', '@/components/ui/SafetyNotice', '@/components/trips/PublicTripCard']) {
+  jest.doMock('@/components/ui/ScreenHeader', () => ({ header }: {
+    header: { primaryAction: { label: string; disabled?: boolean; onPress: () => void; testID: string } }
+  }) => {
+    const { label, disabled, onPress, testID } = header.primaryAction
+    return require('react').createElement('button', { 'data-testid': testID, disabled, onClick: onPress }, label)
+  })
+  for (const module of ['@/components/ui/SafetyNotice', '@/components/trips/PublicTripCard']) {
     jest.doMock(module, () => () => null)
   }
   jest.doMock('@/components/trips/PublicTripFilters', () => (props: { onChange: (filters: { region: string }) => void }) =>
-    require('react').createElement('button', { onClick: () => props.onChange({ region: 'missing' }) }, 'Filter'))
-  jest.doMock('@/components/ui/EmptyState', () => (props: { testID: string; action?: { testID: string } }) =>
+    require('react').createElement('button', { 'data-testid': 'catalog-filter-mock', onClick: () => props.onChange({ region: 'missing' }) }, 'Filter'))
+  jest.doMock('@/components/ui/EmptyState', () => (props: {
+    testID: string; description?: string; action?: { testID: string; onPress: () => void; label: string }
+  }) =>
     require('react').createElement('div', { 'data-testid': props.testID },
-      props.action ? require('react').createElement('button', { 'data-testid': props.action.testID }, 'Reset') : null))
+      props.description,
+      props.action ? require('react').createElement('button', {
+        'data-testid': props.action.testID, onClick: props.action.onPress,
+      }, props.action.label) : null))
   jest.doMock('@playwright/test', () => ({ expect: jest.fn() }))
   jest.doMock('../../../e2e/helpers/navigation', () => ({ gotoWithRetry: jest.fn(), preacceptCookies: jest.fn() }))
   ReactActual = require('react')
@@ -40,6 +66,8 @@ const trip = { id: 1, title: 'Minsk', description: '', region: 'Minsk', tripType
 let container: HTMLDivElement
 let root: Root
 beforeEach(() => {
+  mockPush.mockClear()
+  mockAuth = { authReady: true, isAuthenticated: false }
   mockResult = { data: [trip], isPending: false, isLoading: false, isError: false }
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -70,6 +98,7 @@ it('actual populated catalog requires its RNW input role: removal fails and rest
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
   input.removeAttribute('role')
   expect(metrics().publicTripsUnfilteredEmpty).toBe(false)
+  expect(container.querySelector('[data-testid="public-trips-browse-routes"]')).toBeNull()
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips).join()).toContain('searchboxCount ожидалось 1, стало 0')
   input.setAttribute('role', 'searchbox')
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
@@ -80,6 +109,42 @@ it('actual resolved unfiltered empty catalog omits controls and proves the zero-
   await ReactActual.act(async () => root.render(ReactActual.createElement(Catalog)))
   expect(metrics()).toMatchObject({ publicTripsUnfilteredEmpty: true, searchboxCount: 0 })
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
+  expect(container.querySelector('[data-testid="public-trips-organize-account-hint"]')).not.toBeNull()
+  const browseRoutes = container.querySelector<HTMLButtonElement>('[data-testid="public-trips-browse-routes"]')!
+  expect(browseRoutes).not.toBeNull()
+  expect(container.textContent).toContain('trips:components.trips.PublicTripsCatalog.route_catalog_ideas')
+  await ReactActual.act(async () => browseRoutes.click())
+  expect(mockPush).toHaveBeenCalledWith('/search')
+})
+
+const organizer = () => container.querySelector<HTMLButtonElement>('[data-testid="public-trips-organize"]')!
+const accountHint = () => container.querySelector('[data-testid="public-trips-organize-account-hint"]')
+
+it('enables organizer navigation only after a resolved guest can see the account requirement', async () => {
+  mockAuth = { authReady: false, isAuthenticated: false }
+  mockResult.data = []
+  await ReactActual.act(async () => root.render(ReactActual.createElement(Catalog)))
+  expect(accountHint()).toBeNull()
+  expect(organizer().disabled).toBe(true)
+  expect(container.querySelector('[data-testid="public-trips-browse-routes"]')).not.toBeNull()
+  await ReactActual.act(async () => organizer().click())
+  expect(mockPush).not.toHaveBeenCalled()
+
+  await ReactActual.act(async () => {
+    mockAuth = { authReady: true, isAuthenticated: false }
+    authListeners.forEach((listener) => listener())
+  })
+  expect(accountHint()).not.toBeNull()
+  expect(organizer().disabled).toBe(false)
+  await ReactActual.act(async () => organizer().click())
+  expect(mockPush.mock.calls).toEqual([['/trips/plan/create?planner_source=navigation']])
+})
+
+it('keeps the normal organizer entry without a guest hint after restoring an account', async () => {
+  mockAuth = { authReady: true, isAuthenticated: true }
+  await ReactActual.act(async () => root.render(ReactActual.createElement(Catalog)))
+  expect(accountHint()).toBeNull()
+  expect(organizer().disabled).toBe(false)
 })
 
 it.each([
@@ -91,14 +156,17 @@ it.each([
   await ReactActual.act(async () => root.render(ReactActual.createElement(Catalog)))
   expect(container.querySelector('[data-testid="public-trips-loading"]') !== null).toBe(result.isPending)
   expect(metrics().publicTripsUnfilteredEmpty).toBe(false)
+  expect(container.querySelector('[data-testid="public-trips-browse-routes"]')).toBeNull()
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips).join()).toContain('searchboxCount ожидалось 1, стало 0')
 })
 
 it('actual filtered empty results retain the search and cannot claim the no-controls exception', async () => {
   await ReactActual.act(async () => root.render(ReactActual.createElement(Catalog)))
   mockResult.data = []
-  await ReactActual.act(async () => container.querySelector('button')!.click())
+  await ReactActual.act(async () => container.querySelector<HTMLButtonElement>('[data-testid="catalog-filter-mock"]')!.click())
   expect(container.querySelector('[data-testid="public-trips-reset-empty"]')).not.toBeNull()
+  expect(container.querySelector('[data-testid="public-trips-browse-routes"]')).toBeNull()
+  expect(container.textContent).not.toContain('trips:components.trips.PublicTripsCatalog.route_catalog_ideas')
   expect(metrics()).toMatchObject({ publicTripsUnfilteredEmpty: false, searchboxCount: 1 })
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
 })
