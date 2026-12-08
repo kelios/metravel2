@@ -1,6 +1,6 @@
 import type { TextStyle } from 'react-native';
 // app/registration.tsx (или соответствующий путь)
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     type TextInputInstance,
     KeyboardAvoidingView,
@@ -61,6 +61,15 @@ interface RegistrationFormValues {
     email: string;
     password: string;
 }
+
+// The static web route and its hydrated navigator tree can have different
+// React useId namespaces. Give the active registration screen durable DOM
+// targets; retained, unfocused registrations claim no copies of these IDs.
+const REGISTRATION_WEB_FIELD_IDS = {
+    emailError: 'registration-email-error',
+    passwordError: 'registration-password-error',
+    passwordHelp: 'registration-password-help',
+} as const;
 
 export default function RegisterForm() {
     const [showPass, setShowPass] = useState(false);
@@ -326,11 +335,8 @@ export default function RegisterForm() {
     const emailRef = useRef<TextInputInstance>(null);
     const passwordRef = useRef<TextInputInstance>(null);
     const [invalidField, setInvalidField] = useState<{ name: keyof RegistrationFormValues } | null>(null);
-    const formId = useId();
     const web = Platform.OS === 'web';
-    const emailErrorId = `${formId}-email-error`;
-    const passwordErrorId = `${formId}-password-error`;
-    const passwordHintId = `${formId}-password-help`;
+    const webFieldIds = web && isFocused ? REGISTRATION_WEB_FIELD_IDS : undefined;
     const onInvalidSubmit = useCallback((fieldErrors: Partial<Record<keyof RegistrationFormValues, string>>) => {
         const name = fieldErrors.email ? 'email' : fieldErrors.password ? 'password' : null;
         if (name) setInvalidField({ name });
@@ -482,7 +488,7 @@ export default function RegisterForm() {
                                 <FormFieldWithValidation
                                     label={i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e')}
                                     error={emailError}
-                                    errorId={web ? emailErrorId : undefined}
+                                    errorId={webFieldIds?.emailError}
                                     required
                                 >
                                     <View style={[
@@ -503,7 +509,7 @@ export default function RegisterForm() {
                                             {...(web ? webAccessibilityProps({
                                                 'aria-label': i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e'),
                                                 'aria-invalid': !!emailError,
-                                                'aria-describedby': emailError ? emailErrorId : undefined,
+                                                'aria-describedby': emailError ? webFieldIds?.emailError : undefined,
                                             }) : {})}
                                             placeholder={i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e')}
                                             placeholderTextColor={colors.textMuted}
@@ -523,8 +529,9 @@ export default function RegisterForm() {
                                 <FormFieldWithValidation
                                     label={i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2')}
                                     error={passwordError}
-                                    errorId={web ? passwordErrorId : undefined}
-                                    inlineHintId={web ? passwordHintId : undefined}
+                                    errorId={webFieldIds?.passwordError}
+                                    inlineHint={web}
+                                    inlineHintId={webFieldIds?.passwordHelp}
                                     hint={web ? i18nT('authStatic:registration.passwordRequirements') : i18nT('auth:components.auth.RegistrationForm.minimum_8_simvolov_luchshe_ispolzovat_bukvy__47013a93')}
                                     required
                                 >
@@ -546,7 +553,9 @@ export default function RegisterForm() {
                                             {...(web ? webAccessibilityProps({
                                                 'aria-label': i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2'),
                                                 'aria-invalid': !!passwordError,
-                                                'aria-describedby': passwordError ? `${passwordErrorId} ${passwordHintId}` : passwordHintId,
+                                                'aria-describedby': webFieldIds && (passwordError
+                                                    ? `${webFieldIds.passwordError} ${webFieldIds.passwordHelp}`
+                                                    : webFieldIds.passwordHelp),
                                             }) : {})}
                                             placeholder={i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2')}
                                             placeholderTextColor={colors.textMuted}

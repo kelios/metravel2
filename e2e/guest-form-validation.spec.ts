@@ -31,7 +31,34 @@ async function activate(control: Locator, mobile: boolean) {
   }
 }
 
+async function assertUniqueDescriptionTargets(input: Locator, expected: string[]) {
+  const targets = await input.evaluate(element => (
+    (element.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean).map(id => ({
+      id,
+      count: element.ownerDocument.querySelectorAll(`#${CSS.escape(id)}`).length,
+    }))
+  ))
+  expect(targets).toEqual(expected.map(id => ({ id, count: 1 })))
+}
+
+async function chromiumPasswordDescription(page: Page) {
+  const session = await page.context().newCDPSession(page)
+  try {
+    const { root } = await session.send('DOM.getDocument')
+    const { nodeId } = await session.send('DOM.querySelector', {
+      nodeId: root.nodeId, selector: 'input[autocomplete="new-password"][aria-describedby~="registration-password-help"]',
+    })
+    const { nodes } = await session.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })
+    return String(nodes[0]?.description?.value ?? '')
+  } finally {
+    await session.detach()
+  }
+}
+
 const REF_EMAIL = 'route-reader@example.com'
+const PASSWORD_HELP_ID = 'registration-password-help'
+const PASSWORD_ERROR_ID = 'registration-password-error'
+const EMAIL_ERROR_ID = 'registration-email-error'
 
 for (const width of [390, 1440]) {
   const mobile = width === 390
@@ -96,22 +123,34 @@ for (const width of [390, 1440]) {
       expect(attempted).toEqual([])
     })
 
-    test('@smoke keeps registration messages with their fields and focuses the first invalid one (#3638)', async ({ page }) => {
+    test('@smoke keeps registration messages with their fields and focuses the first invalid one (#3638)', async ({ page, browserName }) => {
       const attempted = await guestForms(page)
       await page.goto('/registration')
       const email = page.getByRole('textbox', { name: 'Email', exact: true })
       const password = page.getByLabel('Пароль', { exact: true })
       const submit = page.getByRole('button', { name: 'Зарегистрироваться', exact: true })
-      await expect(password).toHaveAccessibleDescription(/8 символов.+латинские буквы.+цифру/i)
+      const registrationUrl = page.url()
+      const checkPassword = async (expected: RegExp, ids: string[]) => {
+        await expect(password).toHaveAccessibleDescription(expected)
+        await assertUniqueDescriptionTargets(password, ids)
+        if (browserName === 'chromium') {
+          const actualAx = await chromiumPasswordDescription(page)
+          expect(actualAx).toMatch(expected)
+          expect(actualAx).not.toMatch(/[\uE000-\uF8FF]/u)
+        }
+      }
+      await checkPassword(/8 символов.+латинские буквы.+цифру/i, [PASSWORD_HELP_ID])
       await activate(submit, mobile)
       await expect(email).toBeFocused()
       await expect(email).toHaveAttribute('aria-invalid', 'true')
       await expect(email).toHaveAccessibleDescription(/обязател/i)
-      await expect(password).toHaveAccessibleDescription(/обязател.*8 символов/i)
+      await assertUniqueDescriptionTargets(email, [EMAIL_ERROR_ID])
+      await checkPassword(/^Пароль обязателен.*8 символов/i, [PASSWORD_ERROR_ID, PASSWORD_HELP_ID])
       await email.fill('qa@')
       await password.fill('abc')
       await expect(email).toHaveAccessibleDescription(/корректный email/i)
-      await expect(password).toHaveAccessibleDescription(/минимум 8 символов/i)
+      await assertUniqueDescriptionTargets(email, [EMAIL_ERROR_ID])
+      await checkPassword(/минимум 8 символов.*латинские буквы/i, [PASSWORD_ERROR_ID, PASSWORD_HELP_ID])
       await expect(email).toHaveAttribute('aria-invalid', 'true')
       await expect(password).toHaveAttribute('aria-invalid', 'true')
       await activate(submit, mobile)
@@ -123,7 +162,14 @@ for (const width of [390, 1440]) {
       await expect(password).toBeFocused()
       await password.fill('Synthetic2026')
       await expect(password).toHaveAttribute('aria-invalid', 'false')
-      await expect(password).toHaveAccessibleDescription(/^Не менее 8 символов/)
+      await checkPassword(/^Не менее 8 символов/, [PASSWORD_HELP_ID])
+
+      await activate(page.getByRole('button', { name: 'Войти в аккаунт', exact: true }), mobile)
+      await expect(page).toHaveURL(/\/login(?:\?|$)/)
+      await expect(page.locator(`#${PASSWORD_HELP_ID}`)).toHaveCount(0)
+      await page.goBack()
+      await expect(page).toHaveURL(registrationUrl)
+      await checkPassword(/^Не менее 8 символов/, [PASSWORD_HELP_ID])
       expect(attempted).toEqual([])
     })
 
