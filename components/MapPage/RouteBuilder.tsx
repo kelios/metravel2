@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import AddressSearch, { type AddressDraft } from '@/components/MapPage/AddressSearch';
+import AddressSearch, { ADDRESS_SEARCH_FIELD_HEIGHT, type AddressDraft } from '@/components/MapPage/AddressSearch';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import type { MapRouteAddressSelect } from '@/context/MapFiltersContext';
 import MapIcon from './MapIcon';
@@ -23,6 +23,7 @@ interface RouteBuilderProps {
   onClear?: () => void;
   compact?: boolean;
   addressDrafts?: RouteAddressDrafts;
+  inlineAddressResults?: boolean;
 }
 
 const RouteBuilder: React.FC<RouteBuilderProps> = ({
@@ -35,6 +36,7 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
   onClear,
   compact = false,
   addressDrafts,
+  inlineAddressResults = false,
 }) => {
   const colors = useThemedColors();
   const styles = useMemo(() => getStyles(colors, compact), [colors, compact]);
@@ -75,8 +77,8 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
       )}
 
       <View style={styles.addressContainer}>
-        <View style={styles.addressRow}>
-          <View style={[styles.addressIcon, styles.startIcon]}>
+        <View style={[styles.addressRow, inlineAddressResults && styles.inlineAddressRow]}>
+          <View style={[styles.addressIcon, styles.startIcon, inlineAddressResults && styles.inlineAddressIcon]}>
             <MapIcon name="trip-origin" size={compact ? 14 : 16} color={colors.textOnDark} />
           </View>
           <View style={styles.addressInputWrapper}>
@@ -89,6 +91,7 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
               enableCoordinateInput
               onClear={() => onAddressClear?.(true)}
               dense={compact}
+              inlineResults={inlineAddressResults}
             />
           </View>
         </View>
@@ -98,8 +101,8 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
             <View style={styles.connectorContainer}>
               <View style={styles.connectorLine} />
             </View>
-            <View style={styles.addressRow}>
-              <View style={[styles.addressIcon, styles.endIcon]}>
+            <View style={[styles.addressRow, inlineAddressResults && styles.inlineAddressRow]}>
+              <View style={[styles.addressIcon, styles.endIcon, inlineAddressResults && styles.inlineAddressIcon]}>
                 <MapIcon name="location-on" size={compact ? 14 : 16} color={colors.textOnDark} />
               </View>
               <View style={styles.addressInputWrapper}>
@@ -112,6 +115,7 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
                   enableCoordinateInput
                   onClear={() => onAddressClear?.(false)}
                   dense={compact}
+                  inlineResults={inlineAddressResults}
                 />
               </View>
             </View>
@@ -142,6 +146,8 @@ const ACTION_VISUAL_SIZE = (compact: boolean) => (compact ? 26 : 32);
 const actionFrameInset = (compact: boolean) =>
   (ICON_BUTTON_TOUCH_TARGET_BY_SIZE[compact ? 'sm' : 'md'] - ACTION_VISUAL_SIZE(compact)) / 2;
 
+const addressIconSize = (compact: boolean) => (compact ? 22 : 28);
+
 const getStyles = (colors: ThemedColors, compact: boolean) => StyleSheet.create({
   routeBuilder: {
     gap: compact ? 4 : 12,
@@ -159,9 +165,15 @@ const getStyles = (colors: ThemedColors, compact: boolean) => StyleSheet.create(
     alignItems: 'center',
     gap: compact ? 8 : 12,
   },
+  inlineAddressRow: {
+    alignItems: 'flex-start',
+  },
+  inlineAddressIcon: {
+    marginTop: (ADDRESS_SEARCH_FIELD_HEIGHT - addressIconSize(compact)) / 2,
+  },
   addressIcon: {
-    width: compact ? 22 : 28,
-    height: compact ? 22 : 28,
+    width: addressIconSize(compact),
+    height: addressIconSize(compact),
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: compact ? 11 : 14,
