@@ -236,7 +236,7 @@ describe('PlacesScreen category search', () => {
     const readActions = await findAllByText('Прочитать')
     expect(queryByText('Статья')).toBeNull()
     expect(readActions.length).toBeGreaterThan(0)
-    const readControl = getAllByLabelText('Открыть статью')[0]
+    const readControl = getAllByLabelText('Открыть статью: Минск')[0]
     await act(() => readControl.props.onPress())
     expect(mockPush).toHaveBeenCalledWith('/travels/parking')
   })
@@ -344,10 +344,10 @@ describe('PlacesScreen category search', () => {
     expect(within(placeCard).getByText('На карте')).toBeTruthy()
     expect(within(placeCard).queryByText('Сохранить')).toBeNull()
     expect(within(placeCard).getByLabelText('Сохранить в «Мои точки»')).toBeTruthy()
-    const navigationControl = within(placeCard).getByLabelText('Навигация и действия')
+    const navigationControl = within(placeCard).getByLabelText('Навигация и действия: Минск')
     // «На карте» теперь плитка ряда, а не пункт листа «Навигация и действия».
     const openMapControl = within(placeCard)
-      .getAllByLabelText('Открыть место на карте')
+      .getAllByLabelText('Открыть место на карте: Минск')
       .find((node: any) => typeof node.props.onPress === 'function')
     await act(() => openMapControl!.props.onPress())
 
@@ -373,7 +373,7 @@ describe('PlacesScreen category search', () => {
     // «Навигация и действия» — открываем его для этой карточки перед проверкой.
     await act(() => navigationControl.props.onPress())
 
-    const organicButtons = await findAllByLabelText('Открыть точку в Organic Maps')
+    const organicButtons = await findAllByLabelText('Открыть точку в Organic Maps: Минск')
     await act(() => organicButtons[0].props.onPress())
 
     expect(openExternalUrlInNewTab).toHaveBeenCalledWith(

@@ -1,5 +1,6 @@
 import React from 'react'
 import {
+  Platform,
   type StyleProp,
   View,
   type ViewStyle,
@@ -40,6 +41,7 @@ import { showToast } from '@/utils/toast'
 
 import { type PlacesStyles } from './PlacesScreen.styles'
 import { translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
 import { buildTravelPath } from '@/utils/routePaths'
 
 
@@ -96,6 +98,10 @@ export const PlaceCard = React.memo(function PlaceCard({
     [place],
   )
   const cardTitle = placeName.title
+  const { t } = useTranslation()
+  const nameAction = React.useCallback((action: string) => Platform.OS === 'web'
+    ? t('sharedStatic:cardAction.accessibleName', { action, name: cardTitle })
+    : action, [t, cardTitle])
   const addressBadge =
     placeName.subtitle && placeName.subtitle !== place.country ? placeName.subtitle : null
   const mapActions = React.useMemo(() => {
@@ -111,7 +117,7 @@ export const PlaceCard = React.memo(function PlaceCard({
         label: i18nT('map:screens.tabs.PlacesScreen_parts.google_1ed2bb53'),
         icon: 'map-pin' as const,
         onPress: () => openUrl(buildGoogleMapsUrl(coord)),
-        accessibilityLabel: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_google_maps_e92ad312'),
+        accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_google_maps_e92ad312')),
         title: i18nT('map:screens.tabs.PlacesScreen_parts.google_maps_21ccdb93'),
       },
       {
@@ -119,7 +125,7 @@ export const PlaceCard = React.memo(function PlaceCard({
         label: i18nT('map:screens.tabs.PlacesScreen_parts.apple_11b09cc1'),
         icon: 'map' as const,
         onPress: () => openUrl(buildAppleMapsUrl(coord)),
-        accessibilityLabel: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_apple_maps_4f8a4d4c'),
+        accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_apple_maps_4f8a4d4c')),
         title: i18nT('map:screens.tabs.PlacesScreen_parts.apple_maps_f07affbe'),
       },
       {
@@ -127,7 +133,7 @@ export const PlaceCard = React.memo(function PlaceCard({
         label: i18nT('map:screens.tabs.PlacesScreen_parts.organic_17020c34'),
         icon: 'compass' as const,
         onPress: () => openUrl(buildOrganicMapsUrl(coord, place.title)),
-        accessibilityLabel: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_organic_maps_58bf3ebf'),
+        accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_organic_maps_58bf3ebf')),
         title: i18nT('map:screens.tabs.PlacesScreen_parts.organic_maps_e6811b80'),
       },
       {
@@ -135,7 +141,7 @@ export const PlaceCard = React.memo(function PlaceCard({
         label: i18nT('map:screens.tabs.PlacesScreen_parts.waze_70400860'),
         icon: 'navigation' as const,
         onPress: () => openUrl(buildWazeUrl(coord)),
-        accessibilityLabel: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_waze_f566b9af'),
+        accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_waze_f566b9af')),
         title: i18nT('map:screens.tabs.PlacesScreen_parts.waze_70400860'),
       },
       {
@@ -143,7 +149,7 @@ export const PlaceCard = React.memo(function PlaceCard({
         label: i18nT('map:screens.tabs.PlacesScreen_parts.yandeks_karty_7cc978d3'),
         icon: 'map' as const,
         onPress: () => openUrl(buildYandexMapsUrl(coord)),
-        accessibilityLabel: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_yandeks_kartah_dc0d96b1'),
+        accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_yandeks_kartah_dc0d96b1')),
         title: i18nT('map:screens.tabs.PlacesScreen_parts.yandeks_karty_7cc978d3'),
       },
       {
@@ -151,7 +157,7 @@ export const PlaceCard = React.memo(function PlaceCard({
         label: i18nT('map:screens.tabs.PlacesScreen_parts.yandeks_navi_3ac1bd0a'),
         icon: 'navigation-2' as const,
         onPress: () => openUrl(buildYandexNaviUrl(coord)),
-        accessibilityLabel: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_yandeks_navigatore_43357804'),
+        accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_yandeks_navigatore_43357804')),
         title: i18nT('map:screens.tabs.PlacesScreen_parts.yandeks_navigator_8d74e5ee'),
       },
       {
@@ -159,11 +165,11 @@ export const PlaceCard = React.memo(function PlaceCard({
         label: i18nT('map:screens.tabs.PlacesScreen_parts.osm_ed588289'),
         icon: 'map' as const,
         onPress: () => openUrl(buildOpenStreetMapUrl(coord)),
-        accessibilityLabel: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_openstreetmap_2749d390'),
+        accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_tochku_v_openstreetmap_2749d390')),
         title: i18nT('map:screens.tabs.PlacesScreen_parts.openstreetmap_b86b5aff'),
       },
     ]
-  }, [place.coord, place.title])
+  }, [nameAction, place.coord, place.title])
 
   // ─── Popup-parity actions (mirror the map PlacePopupCard) ───
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -299,6 +305,8 @@ export const PlaceCard = React.memo(function PlaceCard({
         categoryLabel={place.category}
         coord={place.coord}
         rating={place.rating}
+        announceRatingVotes
+        actionContextName={cardTitle}
         badges={[
           ...(addressBadge ? [addressBadge] : []),
           ...(place.country ? [place.country] : []),
@@ -312,6 +320,7 @@ export const PlaceCard = React.memo(function PlaceCard({
                   initialRating={place.rating?.value ?? null}
                   initialCount={place.rating?.count ?? 0}
                   compact
+                  hideDuplicateWebSummary={(place.rating?.value ?? 0) > 0}
                   // Агрегат уже в ответе каталога — не дёргаем GET на каждую карточку.
                   autoFetch={false}
                   testID={`places-rating-${place.id}`}
@@ -350,6 +359,7 @@ export const PlaceCard = React.memo(function PlaceCard({
                     icon: 'file-text' as const,
                     onPress: () => onOpenTravel(articleUrl),
                     title: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_statyu_6f4d1411'),
+                    accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_statyu_6f4d1411')),
                   },
                 ]
               : []),
@@ -360,7 +370,7 @@ export const PlaceCard = React.memo(function PlaceCard({
                     label: i18nT('map:screens.tabs.PlacesScreen_parts.na_karte_d98b1d80'),
                     icon: 'map-pin' as const,
                     onPress: () => onOpenMap(place, mapSource),
-                    accessibilityLabel: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_mesto_na_karte_abcb0a9d'),
+                    accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_mesto_na_karte_abcb0a9d')),
                     title: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_na_karte_6b6df4a9'),
                   },
                 ]

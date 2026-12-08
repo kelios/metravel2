@@ -164,6 +164,7 @@ export const CardMeta = React.memo(function CardMeta({
  * живёт здесь же.
  */
 export const PlaceCardOverflowControl = React.memo(function PlaceCardOverflowControl({
+  accessibilityLabel,
   actions,
   colors,
   compact,
@@ -172,6 +173,7 @@ export const PlaceCardOverflowControl = React.memo(function PlaceCardOverflowCon
   styles,
   title,
 }: {
+  accessibilityLabel?: string
   actions: ActionChip[]
   colors: ReturnType<typeof useThemedColors>
   compact: boolean
@@ -185,7 +187,7 @@ export const PlaceCardOverflowControl = React.memo(function PlaceCardOverflowCon
   const close = useCallback(() => setVisible(false), [])
   const trigger = (
     <LabeledActionChip
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ expanded: visible }}
       icon={hasMapActions ? SEMANTIC_ACTION_ICON.navigationMenu : 'more-horizontal'}
       iconColor={colors.textMuted}
