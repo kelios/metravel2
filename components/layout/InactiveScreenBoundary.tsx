@@ -1,6 +1,8 @@
 import React, { type ReactNode } from 'react'
 import { Platform } from 'react-native'
-import { useIsFocused } from 'expo-router'
+import { useIsFocused, usePathname } from 'expo-router'
+import { hasPostHeaderSkipTarget } from '@/components/layout/documentView'
+import { translate as i18nT } from '@/i18n'
 
 /**
  * #2910: неактивные экраны web-навигатора не участвуют в странице.
@@ -26,7 +28,10 @@ export function inactiveScreenWebAttributes(isFocused: boolean) {
 
 export function InactiveScreenBoundary({ children }: { children: ReactNode }) {
   const isFocused = useIsFocused()
+  const pathname = usePathname()
   if (Platform.OS !== 'web') return <>{children}</>
+  // Expo renders the header before descriptor.render(). This out-of-flow
+  // anchor starts the active route's own tab order without resizing its scene.
   return React.createElement(
     'div',
     {
@@ -34,6 +39,19 @@ export function InactiveScreenBoundary({ children }: { children: ReactNode }) {
       style: { display: isFocused ? 'contents' : 'none' },
       ...inactiveScreenWebAttributes(isFocused),
     },
+    isFocused && hasPostHeaderSkipTarget(pathname)
+      ? React.createElement('div', {
+          id: 'route-main-content',
+          tabIndex: -1,
+        })
+      : null,
+    isFocused && pathname === '/'
+      ? React.createElement(
+          'a',
+          { href: '/search', id: 'home-skip-cta' },
+          i18nT('home:components.home.HomeHeroBookLayout.smotret_marshruty_4a0b9a63'),
+        )
+      : null,
     children,
   )
 }

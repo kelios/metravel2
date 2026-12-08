@@ -118,6 +118,10 @@ export function useRootDocumentView(pathname: string, segments: readonly string[
   }), [kind, pathname, denied, deniedPathname, bookHydration, bookHydrationPathname])
 }
 
+export function hasPostHeaderSkipTarget(pathname?: string): boolean {
+  return pathname === '/' || pathname === '/search' || /^\/travels\/[^/]+$/.test(pathname ?? '')
+}
+
 export function getDocumentPresentation(view: DocumentView) {
   const p = view.pathname
   const notFound = view.kind === 'not-found'

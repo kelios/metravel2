@@ -1,10 +1,11 @@
 import type { PressableProps } from 'react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
+import { continueRouteSkipOnTab } from '@/components/layout/continueRouteSkipOnTab'
 
 
 interface SkipLink {
@@ -16,6 +17,7 @@ interface SkipLink {
 interface SkipLinksProps {
   links?: SkipLink[];
   initiallyVisible?: boolean;
+  preferPostHeaderTarget?: boolean;
 }
 
 const DEFAULT_LINKS: SkipLink[] = [
@@ -24,20 +26,30 @@ const DEFAULT_LINKS: SkipLink[] = [
 ];
 
 export default function SkipLinks({
-  links = DEFAULT_LINKS,
+  links,
   initiallyVisible = false,
+  preferPostHeaderTarget = false,
 }: SkipLinksProps) {
   const colors = useThemedColors();
+  const visibleLinks = links ?? (preferPostHeaderTarget
+    ? [{ ...DEFAULT_LINKS[0], targetId: 'route-main-content' }, DEFAULT_LINKS[1]]
+    : DEFAULT_LINKS);
   const [focusedIndex, setFocusedIndex] = useState(initiallyVisible ? 0 : -1);
+
+  const stopTabHandoff = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopTabHandoff.current?.(), []);
 
   const handleSkip = (targetId: string) => {
     if (Platform.OS !== 'web') return;
+    stopTabHandoff.current?.();
 
-    const target = document.getElementById(targetId);
+    const target = document.getElementById(targetId)
+      ?? (targetId === 'route-main-content' ? document.getElementById('main-content') : null);
     if (target) {
       if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
       target.focus();
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      stopTabHandoff.current = continueRouteSkipOnTab(target);
       setFocusedIndex(-1);
     }
   };
@@ -48,7 +60,7 @@ export default function SkipLinks({
 
   return (
 	    <View style={[styles.container, focusedIndex === -1 && styles.containerHidden]}>
-	      {links.map((link, index) => (
+	      {visibleLinks.map((link, index) => (
 	        <Pressable
 	          key={link.id}
 	          style={[
