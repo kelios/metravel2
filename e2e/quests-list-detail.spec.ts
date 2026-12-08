@@ -457,6 +457,7 @@ for (const width of [1440, 390]) {
         const fullscreenExport = fullscreen.getByRole('button', { name: exportButtonName, exact: true })
         await openWithKeyboard(fullscreenExport)
         await gpx.focus()
+        await expect(gpx).toBeFocused()
         await introPage.keyboard.press('Tab')
         await expect(geoJson).toBeFocused()
         await introPage.keyboard.press('Escape')

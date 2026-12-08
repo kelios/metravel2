@@ -159,6 +159,25 @@ describe('useFocusTrap', () => {
     view.unmount()
   })
 
+  it('recovers the keyboard-selected control instead of stealing focus on the opening frame', () => {
+    const frames = installAnimationFrameQueue()
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    const view = render(<FocusTrapHarness />)
+    const middle = view.getByTestId('return-btn')
+    const last = view.getByTestId('last-btn')
+    middle.focus()
+    fireEvent.keyDown(middle, { key: 'Tab' })
+    expect(document.activeElement).toBe(last)
+
+    // Simulate the parent modal's asynchronous focus correction.
+    outside.focus()
+    frames.runNextFrame()
+    expect(document.activeElement).toBe(last)
+    view.unmount()
+    outside.remove()
+  })
+
   it('reads shared ancestor styles once per Tab and refreshes visibility on the next event', () => {
     installAnimationFrameQueue()
     const view = render(<LargeFocusTrapHarness />)
