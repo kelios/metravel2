@@ -310,6 +310,7 @@ jobs:
           # Fault-injection specs require the intended test API to be explicit.
           E2E_API_URL: http://127.0.0.1:8000
           E2E_AUTH_MODE: guest
+          E2E_PROFILE_RETRY_FIXTURE: '1'
         run: node scripts/run-e2e-changed.js --changed-files-file changed_files.txt
 
       - name: Upload selective e2e decision snapshot

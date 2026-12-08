@@ -1,5 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
-import { ensureCurrentTermsAccepted } from './helpers/auth'
+import { ensureAuthedStorageFallback, ensureCurrentTermsAccepted, mockFakeAuthApis } from './helpers/auth'
 import { mobileProfile } from './helpers/mobileProfile'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 
@@ -9,6 +9,9 @@ const profiles = [
   { name: 'mobile', options: mobileProfile() },
   { name: 'desktop', options: { viewport: { width: 1440, height: 900 } } },
 ]
+const useCiAuthorFixture = process.env.E2E_PROFILE_RETRY_FIXTURE === '1'
+const fixtureAuthor = { id: 3441, name: 'E2E pagination author' }
+const fixtureTravel = { userIds: String(fixtureAuthor.id), countries: [], countryName: 'Polska', travelAddress: [], countPoints: 0 }
 const cardSelector = '[data-testid^="travel-card-pagination-3441-"]:not([data-testid$="-safety-menu"])'
 const ACCOUNT_AVATAR_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -20,6 +23,20 @@ type ListProbe = { page2Requests: number; allowPage2: boolean; failFirstPage: bo
 // The default suite is a guest. This list is the signed-in author's, so the
 // spec opens its own cookie session instead of depending on storageState.
 async function ensureAuthorSession(page: Page) {
+  if (useCiAuthorFixture) {
+    // CI has no live author account or backend. This regression owns the
+    // browser's pagination behavior; keep the local authenticated option below.
+    await page.route('**/api/**', route => {
+      if (route.request().method() !== 'GET') return route.abort()
+      const pathname = new URL(route.request().url()).pathname
+      const json = pathname.startsWith('/api/travels/') ? { data: [], count: 0, total: 0 } : {}
+      return route.fulfill({ json })
+    })
+    await ensureAuthedStorageFallback(page, { userId: String(fixtureAuthor.id), userName: fixtureAuthor.name })
+    await mockFakeAuthApis(page)
+    return
+  }
+
   const email = process.env.E2E_EMAIL?.trim()
   const password = process.env.E2E_PASSWORD?.trim()
   expect(Boolean(email && password), 'author pagination needs E2E_EMAIL and E2E_PASSWORD').toBe(true)
@@ -53,7 +70,7 @@ async function stubMissingAccountAvatar(page: Page) {
 }
 
 async function interceptAuthorList(page: Page, probe: ListProbe) {
-  let template: Record<string, unknown> | undefined
+  let template: Record<string, unknown> | undefined = useCiAuthorFixture ? fixtureTravel : undefined
   await page.route(url => url.pathname === '/api/travels/' && url.searchParams.has('where'), async route => {
     if (route.request().method() !== 'GET') return route.fallback()
     const url = new URL(route.request().url())
