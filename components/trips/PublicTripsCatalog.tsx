@@ -52,12 +52,16 @@ function PublicTripsCatalog() {
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
+  const authReady = useAuthStore((state) => state.authReady);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const showOrganizeAccountHint = authReady && !isAuthenticated;
   const { width } = useWindowDimensions();
 
   const [filters, setFilters] = useState<PublicTripsFilters>({});
   const [searchQuery, setSearchQuery] = useState('');
   const hasActiveFilters = hasActivePublicTripFilters(filters);
   const hasActiveSearch = searchQuery.trim().length > 0;
+  const hasActiveQuery = hasActiveFilters || hasActiveSearch;
   // Pending means no confirmed data, including persisted-cache restoration and
   // offline-paused reads. isLoading only covers pending requests already fetching.
   const { data, isPending, isError } = usePublicTrips(filters);
@@ -80,7 +84,7 @@ function PublicTripsCatalog() {
   const showControls =
     !isPending &&
     !isError &&
-    ((filterOptionTrips.length > 0) || hasActiveFilters || hasActiveSearch);
+    (filterOptionTrips.length > 0 || hasActiveQuery);
 
   const openTrip = (trip: PublicTrip) => router.push(`/trips/${trip.id}`);
   const resetFilters = () => setFilters({});
@@ -95,7 +99,14 @@ function PublicTripsCatalog() {
     primaryAction: {
       icon: 'plus',
       label: i18nT('trips:components.trips.PublicTripsCatalog.organizovat_moyu_poezdku_3ee4dcf9'),
-      onPress: () => router.push(beginTripPlannerEntry('/trips/plan/create', useAuthStore.getState().isAuthenticated, 'navigation', useAuthStore.getState().authReady) as never),
+      // Don't let the organizer route preempt the account disclosure while the
+      // session is still restoring. Browsing the public catalog stays available.
+      disabled: !authReady,
+      onPress: () => {
+        const auth = useAuthStore.getState();
+        if (!authReady || !auth.authReady) return;
+        router.push(beginTripPlannerEntry('/trips/plan/create', auth.isAuthenticated, 'navigation') as never);
+      },
       testID: 'public-trips-organize',
     },
   });
@@ -154,6 +165,12 @@ function PublicTripsCatalog() {
       <View style={styles.inner}>
         <ScreenHeader header={header} />
 
+        {showOrganizeAccountHint ? (
+          <Body variant="small" muted testID="public-trips-organize-account-hint">
+            {i18nT('trips:components.trips.PublicTripsCatalog.organize_account_hint')}
+          </Body>
+        ) : null}
+
         <SafetyNotice
           text={i18nT('trips:components.trips.PublicTripsCatalog.metravel_ne_organizuet_poezdki_eto_ploschadk_ef41d388')}
           style={styles.notice}
@@ -188,15 +205,22 @@ function PublicTripsCatalog() {
             <EmptyState
               density="compact"
               variant="search"
-              icon={hasActiveFilters || hasActiveSearch ? 'search' : 'compass'}
-              title={hasActiveFilters || hasActiveSearch
+              icon={hasActiveQuery ? 'search' : 'compass'}
+              title={hasActiveQuery
                 ? i18nT('trips:components.trips.PublicTripsCatalog.nichego_ne_naydeno_sbroste_poisk_ili_filtry_06382c80')
                 : i18nT('trips:components.trips.PublicTripsCatalog.poka_net_otkrytyh_poezdok_zaglyanite_pozzhe_fdb683cb')}
-              action={hasActiveFilters || hasActiveSearch ? {
+              description={hasActiveQuery
+                ? undefined
+                : i18nT('trips:components.trips.PublicTripsCatalog.route_catalog_ideas')}
+              action={hasActiveQuery ? {
                 label: i18nT('trips:components.trips.PublicTripsCatalog.sbrosit_09d93db0'),
                 onPress: resetSearchAndFilters,
                 testID: 'public-trips-reset-empty',
-              } : undefined}
+              } : {
+                label: i18nT('trips:components.trips.PublicTripsCatalog.browse_routes'),
+                onPress: () => router.push('/search'),
+                testID: 'public-trips-browse-routes',
+              }}
               testID="public-trips-empty"
             />
           </View>
