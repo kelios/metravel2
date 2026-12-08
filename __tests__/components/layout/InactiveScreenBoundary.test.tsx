@@ -14,6 +14,7 @@ import {
 } from '@/components/layout/InactiveScreenBoundary'
 
 let mockFocused = true
+let mockPathname = '/search'
 const mockTabsProps: Array<Record<string, unknown>> = []
 jest.mock('expo-router', () => {
   const Tabs = (props: Record<string, unknown> & { children: React.ReactNode }) => {
@@ -21,7 +22,7 @@ jest.mock('expo-router', () => {
     return null
   }
   Tabs.Screen = () => null
-  return { Tabs, usePathname: () => '/search', useIsFocused: () => mockFocused }
+  return { Tabs, usePathname: () => mockPathname, useIsFocused: () => mockFocused }
 })
 jest.mock('@/components/layout/CustomHeader', () => () => null)
 jest.mock('@/components/layout/useListFilterQuery', () => ({ useHasListFilterQuery: () => false }))
@@ -33,6 +34,7 @@ describe('InactiveScreenBoundary (#2910)', () => {
   afterEach(() => {
     Platform.OS = originalPlatform
     mockFocused = true
+    mockPathname = '/search'
     mockTabsProps.length = 0
   })
 
@@ -43,6 +45,9 @@ describe('InactiveScreenBoundary (#2910)', () => {
     expect(out).toContain('display:contents')
     expect(out).not.toContain('inert')
     expect(out).not.toContain('aria-hidden')
+    expect(out.match(/id="route-main-content"/g)).toHaveLength(1)
+    expect(out.indexOf('id="route-main-content"')).toBeLessThan(out.indexOf('<button>'))
+    expect(out).toContain('tabindex="-1"')
   })
 
   it('hides a blurred web screen without unmounting it', () => {
@@ -54,6 +59,27 @@ describe('InactiveScreenBoundary (#2910)', () => {
     expect(out).toContain('inert=""')
     expect(out).toContain('aria-hidden="true"')
     expect(out).toContain('Добавить в план')
+    expect(out).not.toContain('id="route-main-content"')
+  })
+
+  it('provides a same-destination fallback only after the active Home skip marker', () => {
+    Platform.OS = 'web'
+    mockPathname = '/'
+    const out = html(<InactiveScreenBoundary><button>Real action</button></InactiveScreenBoundary>)
+    expect(out).toContain('href="/search" id="home-skip-cta"')
+    expect(out.indexOf('id="route-main-content"')).toBeLessThan(out.indexOf('id="home-skip-cta"'))
+    expect(out.indexOf('id="home-skip-cta"')).toBeLessThan(out.indexOf('<button>'))
+    mockFocused = false
+    expect(html(<InactiveScreenBoundary>Old Home</InactiveScreenBoundary>)).not.toContain('home-skip-cta')
+    mockFocused = true
+    mockPathname = '/search'
+    expect(html(<InactiveScreenBoundary>Routes</InactiveScreenBoundary>)).not.toContain('home-skip-cta')
+  })
+
+  it('leaves the structural root target as the only skip target outside these routes', () => {
+    Platform.OS = 'web'
+    mockPathname = '/login'
+    expect(html(<InactiveScreenBoundary><button>Войти</button></InactiveScreenBoundary>)).not.toContain('id="route-main-content"')
   })
 
   it('adds no wrapper and no attributes on native', () => {

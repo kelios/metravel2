@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { hasPostHeaderSkipTarget } from '@/components/layout/documentView'
 
 interface WebAppRuntimeEffectsProps {
   pathname?: string
@@ -34,21 +35,29 @@ export default function WebAppRuntimeEffects({ pathname }: WebAppRuntimeEffectsP
     const routeChanged = previousPathname.current !== pathname
     previousPathname.current = pathname
     const active = document.activeElement as HTMLElement | null
-    // This chunk can arrive after the user starts navigating page controls.
-    // Its first mount must not override that focus; real route changes still do.
+    const postHeaderTarget = hasPostHeaderSkipTarget(pathname)
+    // On these fresh pages, start Tab at the skip links. Preserve the original
+    // focus policy for other routes, explicitly focused root, and navigation.
+    if (!routeChanged && postHeaderTarget && active?.id !== 'root') return
     if (!routeChanged && active && active !== document.body && active !== document.documentElement && active.id !== 'root') return
+    const scopedMarker = postHeaderTarget ? document.getElementById('route-main-content') : null
+    const main = scopedMarker ?? document.getElementById('main-content')
+    // An explicit skip may already have reached the new route before this
+    // effect. Avoid an artificial blur that would cancel its next Tab.
+    if (scopedMarker && active === scopedMarker) return
     if (active && typeof active.blur === 'function') {
       active.blur()
     }
-
-    const main = document.getElementById('main-content')
     if (!main) return
 
     const hadTabIndex = main.hasAttribute('tabindex')
     if (!hadTabIndex) {
       main.setAttribute('tabindex', '-1')
     }
-    main.focus()
+    // Route focus must not undo browser/article Back scroll restoration.
+    // The explicit SkipLinks action still scrolls to its target separately.
+    if (scopedMarker && routeChanged) main.focus({ preventScroll: true })
+    else main.focus()
     if (!hadTabIndex) {
       main.removeAttribute('tabindex')
     }

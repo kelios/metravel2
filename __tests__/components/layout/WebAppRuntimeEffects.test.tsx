@@ -25,14 +25,48 @@ describe('WebAppRuntimeEffects', () => {
 
     const view = await render(<WebAppRuntimeEffects pathname="/search" />)
 
-    await waitFor(() => {
-      expect(document.activeElement).toBe(main)
-    })
+    // Do not start the fresh document inside the route; first Tab can reach the skip links.
+    expect(document.activeElement).toBe(document.body)
 
     await view.rerender(<WebAppRuntimeEffects pathname="/places" />)
     await waitFor(() => {
       expect(document.activeElement).toBe(main)
     })
+  })
+
+  it('uses the post-header marker only for the scoped web pages and preserves the wrapper fallback', async () => {
+    const main = document.createElement('div')
+    main.id = 'main-content'
+    document.body.appendChild(main)
+    const marker = document.createElement('div')
+    marker.id = 'route-main-content'
+    main.appendChild(marker)
+    const view = await render(<WebAppRuntimeEffects pathname="/login" />)
+    expect(document.activeElement).toBe(main)
+    await view.rerender(<WebAppRuntimeEffects pathname="/search" />)
+    expect(document.activeElement).toBe(marker)
+    marker.remove()
+    await view.rerender(<WebAppRuntimeEffects pathname="/" />)
+    expect(document.activeElement).toBe(main)
+  })
+
+  it('does not scroll a restored article when SPA navigation moves focus to the scoped marker', async () => {
+    const scroller = document.createElement('div')
+    document.body.appendChild(scroller)
+    const marker = document.createElement('div')
+    marker.id = 'route-main-content'
+    scroller.appendChild(marker)
+    const realFocus = marker.focus.bind(marker)
+    const focus = jest.spyOn(marker, 'focus').mockImplementation(options => {
+      if (!options?.preventScroll) scroller.scrollTop = 0
+      realFocus(options)
+    })
+    const view = await render(<WebAppRuntimeEffects pathname="/search" />)
+    scroller.scrollTop = 1234
+    await view.rerender(<WebAppRuntimeEffects pathname="/travels/long-article" />)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(document.activeElement).toBe(marker)
+    expect(scroller.scrollTop).toBe(1234)
   })
 
   it('preserves a control focused before lazy mount, then focuses main on a real navigation', async () => {

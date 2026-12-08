@@ -33,7 +33,7 @@ const RootContainerView: React.ComponentType<any> = View;
 const DOCK_OFF_DATASET = { mtDock: 'off' } as const;
 import { DESIGN_TOKENS } from "@/constants/designSystem";
 import { createOptimizedQueryClient } from "@/utils/reactQueryConfig";
-import { DocumentViewProvider, getDocumentPresentation, useDocumentView, useRootDocumentView } from '@/components/layout/documentView';
+import { DocumentViewProvider, getDocumentPresentation, hasPostHeaderSkipTarget, useDocumentView, useRootDocumentView } from '@/components/layout/documentView';
 import RootDocumentStack from '@/components/layout/RootDocumentStack';
 import { observeRelatedTravelRoute } from '@/components/travel/details/relatedTravelReturn';
 import { setActiveQueryClient } from "@/api/activeQueryClient";
@@ -452,7 +452,7 @@ function ThemedContent({
                               модули входили в синхронный путь гидратации ЛЮБОГО тапа в окне
                               гидратации. Ничего не приостанавливают; на native граница пустая. */}
                           <React.Suspense fallback={null}>
-                          {Platform.OS === 'web' ? <SkipLinks /> : null}
+                          {Platform.OS === 'web' ? <SkipLinks preferPostHeaderTarget={documentView?.kind !== 'not-found' && hasPostHeaderSkipTarget(pathname)} /> : null}
                           <NativeAppRuntime />
                           {/* Досылка прогресса квеста, пройденного без сети (#1922) */}
                           <QuestProgressQueueRuntime />
