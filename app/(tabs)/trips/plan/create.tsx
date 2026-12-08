@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import TripCreateForm from '@/components/trips/planning/TripCreateForm';
 import TripsPageSeo from '@/components/trips/TripsPageSeo';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { useAuthStore } from '@/stores/authStore';
-import { buildLoginHref } from '@/utils/authNavigation';
+import { buildExplicitLoginHref, buildRegistrationHref } from '@/utils/authNavigation';
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import { useTripPlannerAnalytics } from '@/hooks/useTripPlannerAnalytics';
 import { buildTripPlanPrefill } from '@/utils/tripPlanLinks';
@@ -92,20 +92,32 @@ function CreateTripScreenContent() {
   }
 
   if (!isAuthenticated) {
-    const loginHref = buildLoginHref({ redirect: loginRedirect, intent: 'plan-trip' });
+    const authParams = { redirect: loginRedirect, intent: 'plan-trip' };
+    const loginHref = buildExplicitLoginHref(authParams);
+    const registrationHref = buildRegistrationHref(authParams);
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <View style={[styles.inner, styles.state]} testID="trip-create-auth-gate">
-          <Text style={styles.h1}>{i18nT('trips:app.tabs.trips.plan.create.voydite_v_akkaunt_ec929ad4')}</Text>
-          <Text style={styles.lead}>
-            <Text
+          <Text style={styles.h1}>{i18nT('trips:app.tabs.trips.plan.create.account_required_title')}</Text>
+          <Text style={styles.lead}>{i18nT('trips:app.tabs.trips.plan.create.account_required_description')}</Text>
+          <View style={styles.authLinks}>
+            <Pressable
               accessibilityRole="link"
               {...webLinkPressProps({ href: loginHref, navigate: () => router.push(loginHref as never) })}
-              style={styles.loginLink}
+              style={styles.authLinkTarget}
               testID="trip-create-login-link"
             >
-              {i18nT('trips:app.tabs.trips.plan.create.voydite_2712f737')}</Text>
-            {i18nT('trips:app.tabs.trips.plan.create.chtoby_sozdavat_poezdki_sobirat_poputchikov__7e4752ea')}</Text>
+              <Text style={styles.authLinkText}>{i18nT('authStatic:authScreen.guest.signIn')}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="link"
+              {...webLinkPressProps({ href: registrationHref, navigate: () => router.push(registrationHref as never) })}
+              style={styles.authLinkTarget}
+              testID="trip-create-registration-link"
+            >
+              <Text style={styles.authLinkText}>{i18nT('authStatic:authScreen.guest.createAccount')}</Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     );
@@ -142,7 +154,9 @@ const createStyles = (colors: ThemedColors, scrollBottomReserve: number | string
     state: { gap: 14 },
     h1: { fontSize: 26, fontWeight: '800', color: colors.text },
     lead: { fontSize: 15, color: colors.textSecondary, lineHeight: 21 },
-    loginLink: { color: colors.primaryText, fontWeight: '700', textDecorationLine: 'underline' },
+    authLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.md },
+    authLinkTarget: { ...DESIGN_TOKENS.touchTarget, justifyContent: 'center' },
+    authLinkText: { color: colors.primaryText, fontWeight: '700', textDecorationLine: 'underline' },
   });
 
 // #2740: head статического HTML объявляет маршрут (Expo SDK 58 пишет его из

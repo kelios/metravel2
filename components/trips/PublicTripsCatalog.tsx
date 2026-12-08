@@ -52,6 +52,7 @@ function PublicTripsCatalog() {
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
+  const showOrganizeAccountHint = useAuthStore((state) => state.authReady && !state.isAuthenticated);
   const { width } = useWindowDimensions();
 
   const [filters, setFilters] = useState<PublicTripsFilters>({});
@@ -154,6 +155,12 @@ function PublicTripsCatalog() {
       <View style={styles.inner}>
         <ScreenHeader header={header} />
 
+        {showOrganizeAccountHint ? (
+          <Body variant="small" muted testID="public-trips-organize-account-hint">
+            {i18nT('trips:components.trips.PublicTripsCatalog.organize_account_hint')}
+          </Body>
+        ) : null}
+
         <SafetyNotice
           text={i18nT('trips:components.trips.PublicTripsCatalog.metravel_ne_organizuet_poezdki_eto_ploschadk_ef41d388')}
           style={styles.notice}
@@ -196,7 +203,11 @@ function PublicTripsCatalog() {
                 label: i18nT('trips:components.trips.PublicTripsCatalog.sbrosit_09d93db0'),
                 onPress: resetSearchAndFilters,
                 testID: 'public-trips-reset-empty',
-              } : undefined}
+              } : {
+                label: i18nT('trips:components.trips.PublicTripsCatalog.browse_routes'),
+                onPress: () => router.push('/search'),
+                testID: 'public-trips-browse-routes',
+              }}
               testID="public-trips-empty"
             />
           </View>
