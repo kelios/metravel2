@@ -77,7 +77,9 @@ jest.mock('@/i18n/LocaleProvider', () => ({
     t: (key: string, values?: Record<string, unknown>) => (
       key === 'offline:progress'
         ? `${key}:${String(values?.done)}/${String(values?.total)}`
-        : key
+        : key === 'offline:summary'
+          ? `${key}:${String(values?.count)}:${String(values?.size)}`
+          : key
     ),
   }),
 }));
@@ -115,6 +117,34 @@ describe('OfflineLibraryScreen operation states', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseOfflineCatalog.mockReturnValue(baseCatalogState);
+  });
+
+  it('reports the active category and restores the total without counting operations twice', async () => {
+    mockUseOfflineCatalog.mockReturnValue({
+      ...baseCatalogState,
+      items: [
+        { key: 'article:10', sourceId: '10', type: 'article', route: '/articles/saved', title: 'Saved article', status: 'ready', pinned: true, bytes: 75, savedAt: 1 },
+        { key: 'quest:20', sourceId: '20', type: 'quest', route: '/quests/saved', title: 'Saved quest', status: 'ready', pinned: false, bytes: 25, savedAt: 1 },
+      ],
+      summary: { packageCount: 2, bytes: 100 },
+      operations: [{
+        key: 'article:10', sourceId: '10', type: 'article', route: '/articles/saved', title: 'Saved article',
+        status: 'downloading', done: 1, total: 2, errorCode: null,
+      }],
+    });
+    await render(<OfflineLibraryScreen />);
+    const summary = screen.getByTestId('offline-active-filter-summary');
+    expect(summary).toHaveTextContent(/^offline:summary:2:/);
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:articles' }));
+    expect(summary).toHaveTextContent(/^offline:summary:1:/);
+    expect(screen.getByText('offline:progress:1/2')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:maps' }));
+    expect(summary).toHaveTextContent(/^offline:summary:0:/);
+    expect(screen.getByText('offline:filteredEmptyTitle')).toBeTruthy();
+    expect(screen.queryByText('offline:progress:1/2')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:all' }));
+    expect(summary).toHaveTextContent(/^offline:summary:2:/);
+    expect(screen.getByText('Saved quest')).toBeTruthy();
   });
 
   it('waits for the web content and route modules before opening a saved travel', async () => {
