@@ -1,4 +1,4 @@
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -94,9 +94,10 @@ jest.mock('@/components/listTravel/RenderTravelItem', () => {
   const { View, Text } = require('react-native');
   return {
     __esModule: true,
-    default: ({ index }: any) => (
+    default: ({ index, item }: { index: number; item: { name: string } }) => (
       <View testID="roulette-card">
         <Text>{`card-${index}`}</Text>
+        <Text>{item.name}</Text>
       </View>
     ),
   };
@@ -124,9 +125,9 @@ const createTravel = (id: number) => ({
   name: `Travel ${id}`,
 } as any);
 
-async function setupWeb(dataOverrides: Record<string, unknown> = {}) {
+async function setupWeb(dataOverrides: Record<string, unknown> = {}, facetTotal = 3, facetFetching = false) {
   (Platform as any).OS = 'web';
-  mockedUseQuery.mockImplementation(() => ({ data: { total: 3, facets: {} }, isLoading: false }));
+  mockedUseQuery.mockImplementation(() => ({ data: { total: facetTotal, facets: {} }, isLoading: false, isFetching: facetFetching }));
 
   (global as any).__mockResponsive = {
     width: 1400,
@@ -202,12 +203,16 @@ const COUNTRY_DICTIONARY = [
   { country_id: 65, title_ru: 'Германия' },
 ];
 
-async function setupMobile(platform: 'web' | 'android' | 'ios' = 'web') {
+async function setupMobile(
+  platform: 'web' | 'android' | 'ios' = 'web',
+  dataOverrides: Record<string, unknown> = {},
+  facetTotal = 1,
+) {
   (Platform as any).OS = platform;
   mockedUseQuery.mockImplementation(({ queryKey }: { queryKey: readonly unknown[] }) =>
     queryKey[0] === 'filter-options'
       ? { data: { countries: COUNTRY_DICTIONARY }, isLoading: false }
-      : { data: { total: 1, facets: {} }, isLoading: false },
+      : { data: { total: facetTotal, facets: {} }, isLoading: false },
   );
 
   (global as any).__mockResponsive = {
@@ -269,6 +274,7 @@ async function setupMobile(platform: 'web' | 'android' | 'ios' = 'web') {
     handleEndReached: jest.fn(),
     handleRefresh: jest.fn(),
     isRefreshing: false,
+    ...dataOverrides,
   } as any);
 
   const utils = await render(
@@ -303,11 +309,97 @@ describe('RouletteScreen', () => {
 
   // #2375: пустая выдача под фильтрами — плитка «Ничего не нашли»; ошибка запроса
   // пустым состоянием не считается.
-  it('shows roulette-empty when the completed request returned no travels', async () => {
-    const { getByTestId, unmount } = await setupWeb({ data: [], total: 0, isEmpty: true });
+  it('keeps the roll available while a previous zero count is being refreshed', async () => {
+    const { queryByTestId, getByLabelText, getByText, unmount } = await setupWeb({}, 0, true);
+    expect(queryByTestId('roulette-confirmed-zero')).toBeNull();
+    expect(getByLabelText('Крутить рулетку')).toBeTruthy();
+    expect(getByText('Нажми на компас: покажем до трёх маршрутов.')).toBeTruthy();
+    await unmount();
+  });
+
+  it('shows just the two predicted slots for a settled two-route pool', async () => {
+    const { getByText, queryByText, unmount } = await setupWeb({}, 2);
+    expect(getByText('Нажми на компас: покажем два маршрута.')).toBeTruthy();
+    expect(getByText('Идея 1')).toBeTruthy();
+    expect(getByText('Идея 2')).toBeTruthy();
+    expect(queryByText('Идея 3')).toBeNull();
+    await unmount();
+  });
+
+  it('actually rolls a settled single-route pool and shows just that route', async () => {
+    const route = createTravel(1);
+    const refetch = jest.fn().mockResolvedValue({ data: { pages: [{ data: [route, route], total: 1 }] } });
+    const { getByLabelText, getByText, queryByText, getAllByTestId, unmount } = await setupWeb(
+      { data: [route], total: 1, refetch }, 1,
+    );
+
+    expect(getByText('Нажми на компас: покажем один маршрут.')).toBeTruthy();
+    expect(queryByText('Идея 2')).toBeNull();
+    await fireEvent.press(getByLabelText('Крутить рулетку'));
+
+    await waitFor(() => expect(getByText('Travel 1')).toBeTruthy(), { timeout: 2_500 });
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(getAllByTestId('roulette-card')).toHaveLength(1);
+    await unmount();
+  });
+
+  it('discards an in-flight web roll when the country filter changes', async () => {
+    const oldRoute = createTravel(1);
+    const newRoute = createTravel(2);
+    // Keep the old route available in the second scope: stale selection must be
+    // suppressed by the scope guard, not incidentally hidden by the result lookup.
+    const responseFor = (route: ReturnType<typeof createTravel>) => ({
+      data: { pages: [{ data: [route], total: 1 }] },
+    });
+    let resolveOld!: (value: ReturnType<typeof responseFor>) => void;
+    const oldResponse = new Promise<ReturnType<typeof responseFor>>((resolve) => {
+      resolveOld = resolve;
+    });
+    const refetch = jest.fn().mockReturnValueOnce(oldResponse).mockResolvedValueOnce(responseFor(newRoute));
+    const { getByTestId, getByLabelText, getByText, queryByText, queryAllByTestId, unmount } = await setupMobile(
+      'web', { data: [oldRoute, newRoute], total: 1, refetch },
+    );
+
+    const oldPress = fireEvent.press(getByLabelText('Крутить рулетку'));
+    try {
+      // The async event helper awaits the handler; wait only for the request
+      // to start until the simulated network response is explicitly released.
+      await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1));
+      await fireEvent.press(getByTestId('mobile-filters-button'));
+      await fireEvent.press(getByTestId('select-germany'));
+      expect(mockedUseRandomTravelData).toHaveBeenLastCalledWith(expect.objectContaining({
+        queryParams: expect.objectContaining({ countries: [3, 65, 160] }),
+      }));
+
+      await act(async () => {
+        resolveOld(responseFor(oldRoute));
+        await oldResponse;
+      });
+      await oldPress;
+      // The discarded response must never appear, including after the 900 ms
+      // animation window in which a valid response becomes visible.
+      await act(async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 1_000));
+      });
+      expect(queryAllByTestId('roulette-card')).toHaveLength(0);
+
+      await fireEvent.press(getByLabelText('Крутить рулетку'));
+      expect(refetch).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(getByText('Travel 2')).toBeTruthy(), { timeout: 2_500 });
+      expect(queryByText('Travel 1')).toBeNull();
+    } finally {
+      resolveOld(responseFor(oldRoute));
+      await oldPress;
+      await unmount();
+    }
+  });
+
+  it('offers reset and removes the roll when the facets confirm zero', async () => {
+    const { getByTestId, queryByLabelText, unmount } = await setupWeb({ data: [], total: 0, isEmpty: true }, 0);
 
     await waitFor(() => {
-      expect(getByTestId('roulette-empty')).toBeTruthy();
+      expect(getByTestId('roulette-confirmed-zero')).toBeTruthy();
+      expect(queryByLabelText('Крутить рулетку')).toBeNull();
     });
 
     await unmount();
@@ -330,6 +422,26 @@ describe('RouletteScreen', () => {
       expect(getByText('Не знаешь, куда поехать?')).toBeTruthy();
     });
 
+    await unmount();
+  });
+
+  it.each(['android', 'ios'] as const)('keeps the original empty-roll and default country contract on %s', async (platform) => {
+    const refetch = jest.fn().mockResolvedValue({ data: { pages: [{ data: [], total: 0 }] } });
+    const { getByLabelText, queryByTestId, queryByText, unmount } = await setupMobile(
+      platform, { data: [], total: 0, isEmpty: false, refetch }, 0,
+    );
+    expect(mockedUseRandomTravelData).toHaveBeenLastCalledWith(expect.objectContaining({
+      queryParams: expect.objectContaining({ countries: [3, 160] }),
+    }));
+
+    await fireEvent.press(getByLabelText('Крутить рулетку'));
+
+    await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1));
+    expect(getByLabelText('Крутить рулетку')).toBeTruthy();
+    expect(queryByTestId('roulette-confirmed-zero')).toBeNull();
+    expect(queryByText('Не удалось подобрать маршрут. Попробуй ещё раз или измени фильтры.')).toBeNull();
+    expect(queryByTestId('roulette-empty')).toBeNull();
+    expect(queryByTestId('roulette-all-countries')).toBeNull();
     await unmount();
   });
 

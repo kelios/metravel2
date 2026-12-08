@@ -5,6 +5,7 @@ import { preacceptCookies } from './helpers/navigation'
 import { seedActionConsents } from './helpers/actionConsent'
 import { installAnalyticsIntentRecorder, readAnalyticsIntents as readEvents } from './helpers/analytics'
 import { runtimeViewport } from './helpers/runtimeViewport'
+import { buildQuestProgressStorageKey } from '../utils/questProgressStorage'
 
 /**
  * #1484: петля возврата после финиша квеста. До неё взаимодействие с продуктом
@@ -155,6 +156,10 @@ const fulfillJson = (route: Route, value: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(value) })
 
 const mockApis = async (page: Page) => {
+  // A restored browser session can migrate its first local action while this
+  // page loads. The real API persists PATCH and returns the saved snapshot;
+  // replying with the original empty row would manufacture a rollback to intro.
+  let savedProgress = { ...serverProgress }
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url())
     const pathname = url.pathname
@@ -169,8 +174,14 @@ const mockApis = async (page: Page) => {
       })
     }
     if (pathname.includes(`/quests/by-quest-id/${QUEST_ID}/`)) return fulfillJson(route, questBundle)
-    if (pathname.includes(`/quest-progress/quest/${QUEST_ID}/`)) return fulfillJson(route, serverProgress)
-    if (/\/quest-progress\/\d+\/$/.test(pathname)) return fulfillJson(route, serverProgress)
+    if (pathname.includes(`/quest-progress/quest/${QUEST_ID}/`)) return fulfillJson(route, savedProgress)
+    if (pathname.endsWith(`/quest-progress/${serverProgress.id}/`)) {
+      if (route.request().method() === 'PATCH') {
+        const changes = route.request().postDataJSON() as Partial<typeof serverProgress>
+        savedProgress = { ...savedProgress, ...changes, updated_at: new Date().toISOString() }
+      }
+      return fulfillJson(route, savedProgress)
+    }
     if (pathname.includes('/quest-progress/')) return fulfillJson(route, [])
     // Компактный каталог и полный список квестов ходят по одному пути.
     // Отдаём страницами: на проде это `fetchAllPages`, и одностраничный массив
@@ -186,6 +197,7 @@ const mockApis = async (page: Page) => {
     if (pathname.includes('/reviews/')) return fulfillJson(route, [])
     return fulfillJson(route, {})
   })
+  return { readSavedProgress: () => savedProgress }
 }
 
 /**
@@ -220,25 +232,67 @@ const seedDevice = async (page: Page, opts?: { finishRecord?: unknown; finishKey
 
 /** Прогон квеста до засчитанного финала: интро-шаг плюс обе точки. */
 const finishQuest = async (page: Page) => {
-  const startButton = page.getByRole('button', { name: 'Начать квест' })
-  await expect(startButton).toBeVisible({ timeout: 60_000 })
-  await startButton.click()
+  const wizard = page.getByTestId('quest-main-content-anchor')
+  const stepCard = wizard.locator('[data-screen-content="first"]')
+  const startButton = wizard.getByRole('button', { name: 'Начать квест' })
+  const answerPlaceholder = 'Опиши своими словами...'
+  const expectedTitles = questBundle.steps.map(({ title }) => title)
+  const cardFor = (title: string) => stepCard.filter({ has: page.getByText(title, { exact: true }) })
+  const diagnosticIds = [
+    'quest-main-content-anchor', 'quest-intro-start', 'quest-step-check',
+    'quest-guest-gate', 'quest-step-correct-flip', 'quest-step-continue',
+  ]
+  let expectedStep = 'интро'
 
-  for (let step = 1; step <= questBundle.steps.length; step++) {
-    const answer = page.getByRole('textbox').first()
-    await expect(answer, `шаг ${step}: поле ответа`).toBeVisible({ timeout: 30_000 })
-    await answer.fill(`ответ ${step}`)
-    await page.getByTestId('quest-step-check').click()
+  try {
+    await expect(startButton).toBeVisible({ timeout: 60_000 })
+    await startButton.click()
 
-    // На засчитанном ответе визард сам переходит к следующей точке, и поле
-    // ответа снова пустеет. Ждём именно это, а не исчезновение поля: застрявший
-    // шаг иначе молча съедал бы таймаут всего теста вместо падения на нём.
-    if (step < questBundle.steps.length) {
-      await expect(
-        page.getByRole('textbox').first(),
-        `шаг ${step}: визард перешёл к следующей точке`,
-      ).toHaveValue('', { timeout: 30_000 })
+    for (const [index, { title }] of questBundle.steps.entries()) {
+      const step = index + 1
+      expectedStep = title
+      await test.step(`Шаг ${step}: ${title}`, async () => {
+        const current = cardFor(title)
+        const answer = current.getByPlaceholder(answerPlaceholder, { exact: true })
+        const check = current.getByTestId('quest-step-check')
+        await expect(current, `шаг ${step}: открыта нужная карточка`).toBeVisible({ timeout: 30_000 })
+        await expect(answer, `шаг ${step}: поле ответа`).toBeVisible({ timeout: 30_000 })
+        await expect(check, `шаг ${step}: доступна проверка ответа`).toBeEnabled({ timeout: 30_000 })
+        await answer.fill(`ответ ${step}`)
+        await expect(answer).toHaveValue(`ответ ${step}`)
+        await check.click()
+
+        // После засчитанного ответа должно открыться поле именно следующей точки.
+        const next = questBundle.steps[index + 1]
+        if (next) {
+          await expect(
+            cardFor(next.title).getByPlaceholder(answerPlaceholder, { exact: true }),
+            `шаг ${step}: визард перешёл к следующей точке`,
+          ).toHaveValue('', { timeout: 30_000 })
+        }
+      })
     }
+  } catch (error) {
+    const state = await page.evaluate(({ diagnostics, titles, placeholder }) => {
+      const visible = (element: Element) => element.getClientRects().length > 0
+        && window.getComputedStyle(element).visibility === 'visible'
+      const wizard = document.querySelector('[data-testid="quest-main-content-anchor"]')
+      const inWizard = wizard ?? document.createElement('div')
+      const cardText = Array.from(inWizard.querySelectorAll('[data-screen-content="first"]'))
+        .filter(visible)
+        .flatMap((card) => Array.from(card.querySelectorAll('div,span')).filter(visible).map((el) => el.textContent))
+      return {
+        titles: titles.filter((title) => cardText.includes(title)),
+        stepControls: diagnostics.map((id) => ({
+          id,
+          visible: Array.from(document.querySelectorAll(`[data-testid="${id}"]`)).some(visible),
+        })),
+        answerFields: Array.from(inWizard.querySelectorAll('input'))
+          .filter((input) => input.placeholder === placeholder && visible(input)).length,
+      }
+    }, { diagnostics: diagnosticIds, titles: expectedTitles, placeholder: answerPlaceholder }).catch(() => ({ unavailable: true }))
+    console.error('[quest-return-loop synthetic step state]', JSON.stringify({ expectedStep, ...state }))
+    throw error
   }
 
   // После последней точки визард открывает финал сам; пилюля степпера — запасной путь.
@@ -326,6 +380,50 @@ test.describe('Петля возврата после финиша квеста 
       other_city: false,
     })
     expect(Number(click.params.distance_km)).toBeGreaterThan(0)
+  })
+
+  test('первый шаг не теряется при восстановлении сессии после старта', async ({ page }) => {
+    await preacceptCookies(page)
+    await page.setViewportSize(runtimeViewport({ width: 390, height: 844 }))
+    const { readSavedProgress } = await mockApis(page)
+    await seedDevice(page)
+
+    let probeStarted = false
+    let releaseSession!: () => void
+    const session = new Promise<void>(resolve => { releaseSession = resolve })
+    await page.route('**/api/user/me/verifications/', async route => {
+      probeStarted = true
+      await session
+      return fulfillJson(route, { ok: true })
+    })
+    try {
+      await page.goto(`/quests/minsk/${QUEST_ID}`, { waitUntil: 'domcontentloaded' })
+      await expect.poll(() => probeStarted).toBe(true)
+      const intro = page.getByTestId('quest-intro-start')
+      const firstAnswer = page.getByPlaceholder('Опиши своими словами...', { exact: true })
+      await intro.click()
+      await expect(firstAnswer).toBeVisible()
+      expect(readSavedProgress().current_index).toBe(0)
+
+      releaseSession()
+      await expect.poll(readSavedProgress).toMatchObject({
+        current_index: 1,
+        unlocked_index: 1,
+        answers: { intro: 'start' },
+        completed: false,
+      })
+      // The authenticated wizard must hydrate its own device copy, rather
+      // than merely leaving the first guest screen visible during the request.
+      const accountKey = buildQuestProgressStorageKey(questBundle.storage_key, { isAuthenticated: true, userId: USER_ID })
+      await expect.poll(() => page.evaluate(key => {
+        const raw = localStorage.getItem(key)
+        return raw ? JSON.parse(raw).index : null
+      }, accountKey)).toBe(1)
+      await expect(firstAnswer).toBeVisible()
+      await expect(intro).toHaveCount(0)
+    } finally {
+      releaseSession()
+    }
   })
 
   test('возврат в каталог после финиша шлёт return_visit_after_finish', async ({ page }) => {
