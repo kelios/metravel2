@@ -67,27 +67,43 @@ for(const width of [390,1440]){
       await useContentSkip()
     })
 
-    test('@smoke reaches and opens routes before Home hydrates (#3635)',async({browser,baseURL})=>{
-      const raw=await browser.newContext({baseURL,viewport:{width,height:844},javaScriptEnabled:false})
-      try {
-        const page=await raw.newPage()
-        await page.goto('/',{waitUntil:'domcontentloaded'})
-        const skip=page.locator('a[href="#route-main-content"]')
-        const marker=page.locator('#route-main-content')
-        const fallback=page.locator('#home-skip-cta')
-        await expect(page.getByTestId('home-hero-cta-row')).toHaveCount(0)
-        await expect(fallback).toHaveCSS('clip-path','inset(50%)')
-        await skip.focus()
-        await page.keyboard.press('Enter')
-        await expect(marker).toBeFocused()
-        await page.keyboard.press('Tab')
-        await expect(fallback).toBeFocused()
-        await expect(fallback).toHaveAccessibleName('Смотреть маршруты')
-        await expect(fallback).toHaveCSS('clip-path','none')
-        await page.keyboard.press('Enter')
-        await expect(page).toHaveURL(url=>url.pathname==='/search')
-      } finally { await raw.close() }
-    })
+    for(const withServerHero of [false,true]) {
+      test(`@smoke reaches and opens routes before Home hydrates with ${withServerHero?'server-rendered controls':'no hero'} (#3635)`,async({browser,baseURL})=>{
+        const raw=await browser.newContext({baseURL,viewport:{width,height:844},javaScriptEnabled:false})
+        try {
+          if(withServerHero) {
+            // E2E's static export has no hero; production SSR can render
+            // its JS-backed controls before they can respond to Enter.
+            await raw.route(url=>url.pathname==='/',async route=>{
+              const response=await route.fetch()
+              const html=await response.text()
+              const fallback=/(<a [^>]*id="home-skip-cta"[^>]*>.*?<\/a>)/
+              if(!fallback.test(html)) throw new Error('Expected the Home server fallback to be in the response')
+              const hero='<div data-testid="home-hero-cta-row"><button type="button">Hero without handlers</button></div>'
+              const body=html.includes('data-testid="home-hero-cta-row"')?html:html.replace(fallback,'$1'+hero)
+              await route.fulfill({status:response.status(),contentType:'text/html; charset=utf-8',body})
+            })
+          }
+          const page=await raw.newPage()
+          await page.goto('/',{waitUntil:'domcontentloaded'})
+          const skip=page.locator('a[href="#route-main-content"]')
+          const marker=page.locator('#route-main-content')
+          const fallback=page.locator('#home-skip-cta')
+          await expect(page.getByTestId('home-hero-cta-row')).toHaveCount(withServerHero?1:0)
+          await expect(page.locator('html')).not.toHaveClass(/\bapp-hydrated\b/)
+          await expect(fallback).toHaveCSS('clip-path','inset(50%)')
+          await skip.focus()
+          await page.keyboard.press('Enter')
+          await expect(marker).toBeFocused()
+          await page.keyboard.press('Tab')
+          await expect(fallback).toBeFocused()
+          await expect(fallback).toHaveAccessibleName('Смотреть маршруты')
+          await expect(fallback).toHaveCSS('clip-path','none')
+          await page.keyboard.press('Enter')
+          await expect(page).toHaveURL(url=>url.pathname==='/search')
+        } finally { await raw.close() }
+      })
+    }
 
     test('@smoke keeps structural main on raw and hydrated auth (#3635)',async({browser,page,baseURL})=>{
       const raw=await browser.newContext({baseURL,viewport:{width,height:844},javaScriptEnabled:false})
