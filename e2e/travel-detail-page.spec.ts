@@ -67,6 +67,65 @@ test.describe('Travel details — deterministic product contracts', () => {
     await expect(page.getByTestId('travel-gpx-download')).toBeVisible();
   });
 
+  for (const width of [390, 1440]) {
+    const mobile = width === 390;
+    test.describe(`navigator transport mode at ${width}px`, () => {
+      test.use({ viewport: { width, height: 900 }, isMobile: mobile, hasTouch: mobile });
+
+      test('passes walking only for a route in the pedestrian preset (#3592)', async ({ context, page }) => {
+        await preacceptCookies(page);
+        // Keep the externally requested destination in the test: no Google Maps
+        // tab or network request leaves the controlled browser context.
+        await context.route('https://www.google.com/**', route => route.abort());
+        await page.addInitScript(() => {
+          const links: string[] = [];
+          Object.defineProperty(window, 'qaNavigatorLinks', { value: links });
+          window.open = (url) => {
+            links.push(String(url));
+            return { opener: null } as Window;
+          };
+        });
+        await page.route('**/getFiltersTravel/**', route => route.fulfill({ json: {
+          categories: [
+            { id: 2, name: 'Поход' }, { id: 20, name: 'Самостоятельное путешествие' },
+            { id: 22, name: 'Треккинг' },
+          ],
+          categoryTravelAddress: [], companions: [], complexity: [], month: [],
+          over_nights_stay: [], sortings: [], transports: [],
+          quick_filters: [{ id: 'walking', where: { categories: [2, 21, 22] } }],
+        } }));
+
+        for (const [categories, expectedMode] of [
+          [[20, 2, 22], 'walking'], [[20], 'driving'],
+        ] as const) {
+          await mockFallbackTravelDetails(page, { categories: [...categories] });
+          await gotoWithRetry(page, `/travels/${FALLBACK_TRAVEL_SLUG}`);
+          await expect(page.getByTestId('travel-details-page')).toBeVisible();
+          const trigger = page.getByTestId('travel-navigator-trigger');
+          if (mobile) await trigger.tap();
+          else await trigger.press('Enter');
+          const google = page.getByTestId('travel-navigator-google');
+          await expect(google).toBeVisible();
+          if (mobile) await google.tap();
+          else {
+            // Let the menu assign focus normally; this proves the restored
+            // desktop keyboard path after the mode lookup, not locator focus.
+            await expect(google).toBeFocused();
+            await page.keyboard.press('Enter');
+          }
+          const getLinks = () => page.evaluate(() => (window as Window & { qaNavigatorLinks?: string[] }).qaNavigatorLinks ?? []);
+          await expect.poll(getLinks).toHaveLength(1);
+          const url = new URL((await getLinks())[0]);
+          expect(url.origin + url.pathname).toBe('https://www.google.com/maps/dir/');
+          expect(url.searchParams.get('api')).toBe('1');
+          expect(url.searchParams.get('origin')).toBe('52.423894,31.01317');
+          expect(url.searchParams.get('destination')).toBe('52.559742,31.179482');
+          expect(url.searchParams.get('travelmode')).toBe(expectedMode);
+        }
+      });
+    });
+  }
+
   // #2904: mobile first screen reads h1 → meta → gallery; desktop reads
   // gallery → h1 → facts/actions. The order is a CSS media rule, so both
   // viewports share one DOM.

@@ -1,6 +1,7 @@
 import {
   TRAVEL_NAVIGATOR_PROVIDERS,
   buildTravelNavigatorUrl,
+  getTravelGoogleRouteMode,
   getTravelRouteWaypoints,
   hasTravelRouteForNavigation,
 } from '@/utils/travelNavigatorLinks'
@@ -43,6 +44,27 @@ describe('travelNavigatorLinks (#2902)', () => {
     expect(url.searchParams.get('origin')).toBe('53.9,27.56')
     expect(url.searchParams.get('destination')).toBe('54,27.7')
     expect(url.searchParams.get('waypoints')).toBe('53.95,27.6')
+  })
+
+  it('uses the walking preset for Mullerthal but preserves ordinary and mixed modes (#3592)', () => {
+    const filters = {
+      categories: [{ id: 2, name: 'Поход' }, { id: 20, name: 'Самостоятельное путешествие' },
+        { id: 22, name: 'Треккинг' }, { id: 24, name: 'Веломаршрут' }],
+      quick_filters: [{ id: 'walking', where: { categories: [2, 21, 22] } }],
+    }
+    const walking = getTravelGoogleRouteMode([20, 2, 22], filters)
+    expect(walking).toBe('walking')
+    const url = new URL(buildTravelNavigatorUrl('google', waypoints, walking)!)
+    expect(url.searchParams.get('travelmode')).toBe('walking')
+    expect(url.searchParams.get('origin')).toBe('53.9,27.56')
+    expect(url.searchParams.get('destination')).toBe('54,27.7')
+    expect(url.searchParams.get('waypoints')).toBe('53.95,27.6')
+    expect(getTravelGoogleRouteMode([20], filters)).toBe('driving')
+    expect(getTravelGoogleRouteMode([22, 24], filters)).toBe('driving')
+    expect(getTravelGoogleRouteMode([22], { ...filters, quick_filters: [] })).toBe('driving')
+    expect(getTravelGoogleRouteMode([22], null)).toBe('driving')
+    expect(getTravelGoogleRouteMode(undefined, filters)).toBe('driving')
+    expect(new URL(buildTravelNavigatorUrl('apple', waypoints, walking)!).searchParams.get('dirflg')).toBe('d')
   })
 
   it('caps Google intermediate waypoints at 9', () => {
