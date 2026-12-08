@@ -5,6 +5,7 @@ import { preacceptCookies } from './helpers/navigation'
 import { seedActionConsents } from './helpers/actionConsent'
 import { installAnalyticsIntentRecorder, readAnalyticsIntents as readEvents } from './helpers/analytics'
 import { runtimeViewport } from './helpers/runtimeViewport'
+import { buildQuestProgressStorageKey } from '../utils/questProgressStorage'
 
 /**
  * #1484: петля возврата после финиша квеста. До неё взаимодействие с продуктом
@@ -155,6 +156,10 @@ const fulfillJson = (route: Route, value: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(value) })
 
 const mockApis = async (page: Page) => {
+  // A restored browser session can migrate its first local action while this
+  // page loads. The real API persists PATCH and returns the saved snapshot;
+  // replying with the original empty row would manufacture a rollback to intro.
+  let savedProgress = { ...serverProgress }
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url())
     const pathname = url.pathname
@@ -169,8 +174,14 @@ const mockApis = async (page: Page) => {
       })
     }
     if (pathname.includes(`/quests/by-quest-id/${QUEST_ID}/`)) return fulfillJson(route, questBundle)
-    if (pathname.includes(`/quest-progress/quest/${QUEST_ID}/`)) return fulfillJson(route, serverProgress)
-    if (/\/quest-progress\/\d+\/$/.test(pathname)) return fulfillJson(route, serverProgress)
+    if (pathname.includes(`/quest-progress/quest/${QUEST_ID}/`)) return fulfillJson(route, savedProgress)
+    if (pathname.endsWith(`/quest-progress/${serverProgress.id}/`)) {
+      if (route.request().method() === 'PATCH') {
+        const changes = route.request().postDataJSON() as Partial<typeof serverProgress>
+        savedProgress = { ...savedProgress, ...changes, updated_at: new Date().toISOString() }
+      }
+      return fulfillJson(route, savedProgress)
+    }
     if (pathname.includes('/quest-progress/')) return fulfillJson(route, [])
     // Компактный каталог и полный список квестов ходят по одному пути.
     // Отдаём страницами: на проде это `fetchAllPages`, и одностраничный массив
@@ -186,6 +197,7 @@ const mockApis = async (page: Page) => {
     if (pathname.includes('/reviews/')) return fulfillJson(route, [])
     return fulfillJson(route, {})
   })
+  return { readSavedProgress: () => savedProgress }
 }
 
 /**
@@ -368,6 +380,50 @@ test.describe('Петля возврата после финиша квеста 
       other_city: false,
     })
     expect(Number(click.params.distance_km)).toBeGreaterThan(0)
+  })
+
+  test('первый шаг не теряется при восстановлении сессии после старта', async ({ page }) => {
+    await preacceptCookies(page)
+    await page.setViewportSize(runtimeViewport({ width: 390, height: 844 }))
+    const { readSavedProgress } = await mockApis(page)
+    await seedDevice(page)
+
+    let probeStarted = false
+    let releaseSession!: () => void
+    const session = new Promise<void>(resolve => { releaseSession = resolve })
+    await page.route('**/api/user/me/verifications/', async route => {
+      probeStarted = true
+      await session
+      return fulfillJson(route, { ok: true })
+    })
+    try {
+      await page.goto(`/quests/minsk/${QUEST_ID}`, { waitUntil: 'domcontentloaded' })
+      await expect.poll(() => probeStarted).toBe(true)
+      const intro = page.getByTestId('quest-intro-start')
+      const firstAnswer = page.getByPlaceholder('Опиши своими словами...', { exact: true })
+      await intro.click()
+      await expect(firstAnswer).toBeVisible()
+      expect(readSavedProgress().current_index).toBe(0)
+
+      releaseSession()
+      await expect.poll(readSavedProgress).toMatchObject({
+        current_index: 1,
+        unlocked_index: 1,
+        answers: { intro: 'start' },
+        completed: false,
+      })
+      // The authenticated wizard must hydrate its own device copy, rather
+      // than merely leaving the first guest screen visible during the request.
+      const accountKey = buildQuestProgressStorageKey(questBundle.storage_key, { isAuthenticated: true, userId: USER_ID })
+      await expect.poll(() => page.evaluate(key => {
+        const raw = localStorage.getItem(key)
+        return raw ? JSON.parse(raw).index : null
+      }, accountKey)).toBe(1)
+      await expect(firstAnswer).toBeVisible()
+      await expect(intro).toHaveCount(0)
+    } finally {
+      releaseSession()
+    }
   })
 
   test('возврат в каталог после финиша шлёт return_visit_after_finish', async ({ page }) => {
