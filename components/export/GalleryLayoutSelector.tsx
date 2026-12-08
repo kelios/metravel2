@@ -1,12 +1,12 @@
 // components/export/GalleryLayoutSelector.tsx
 // Компонент для выбора раскладки галереи
 
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useHorizontalScroll } from '@/hooks/useHorizontalScroll';
 import { Toggle } from '@/components/ui/Toggle';
-import { SelectionGroup } from '@/components/ui/SelectionGroup';
+import { handleWebRadioGroupKeyDown, SelectionGroup } from '@/components/ui/SelectionGroup';
 import { LayoutCard, type GalleryLayoutInfo } from './LayoutCard';
 import type { GalleryLayout, CaptionPosition } from '@/types/pdf-gallery';
 import { translate as i18nT } from '@/i18n'
@@ -86,6 +86,8 @@ export default function GalleryLayoutSelector({
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const webScrollRef = useHorizontalScroll();
+  const labelId = useId();
+  const layoutTabStop = GALLERY_LAYOUTS.find(layout => layout.id === selectedLayout) ?? GALLERY_LAYOUTS[0];
 
   const renderLayouts = () => (
     <>
@@ -94,6 +96,7 @@ export default function GalleryLayoutSelector({
           key={layout.id}
           layout={layout}
           isSelected={selectedLayout === layout.id}
+          isTabStop={layout === layoutTabStop}
           onSelect={() => onLayoutSelect(layout.id)}
         />
       ))}
@@ -102,7 +105,7 @@ export default function GalleryLayoutSelector({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>{i18nT('export:components.export.GalleryLayoutSelector.raskladka_galerei_d0bddf26')}</Text>
+      <Text style={styles.title} nativeID={Platform.OS === 'web' ? `${labelId}-layout` : undefined}>{i18nT('export:components.export.GalleryLayoutSelector.raskladka_galerei_d0bddf26')}</Text>
       
       {/* Выбор раскладки */}
       {Platform.OS === 'web' ? (
@@ -111,7 +114,7 @@ export default function GalleryLayoutSelector({
           ref={webScrollRef}
           style={styles.layoutsWebScroll as any}
         >
-          <div style={styles.layoutsWebContent as any}>
+          <div style={styles.layoutsWebContent as any} role="radiogroup" aria-labelledby={`${labelId}-layout`} onKeyDown={handleWebRadioGroupKeyDown}>
             {renderLayouts()}
           </div>
         </div>
@@ -131,8 +134,8 @@ export default function GalleryLayoutSelector({
         {/* Колонки (только для grid и masonry) */}
         {(selectedLayout === 'grid' || selectedLayout === 'masonry') && onColumnsChange && (
           <View style={styles.settingRow}>
-            <Text style={styles.settingLabel}>{i18nT('export:components.export.GalleryLayoutSelector.kolonok_49b4f8c6')}</Text>
-            <SelectionGroup
+            <Text style={styles.settingLabel} nativeID={Platform.OS === 'web' ? `${labelId}-columns` : undefined}>{i18nT('export:components.export.GalleryLayoutSelector.kolonok_49b4f8c6')}</Text>
+            <SelectionGroup webLabelledBy={`${labelId}-columns`}
               options={[1, 2, 3, 4]}
               value={columns}
               onChange={onColumnsChange}
@@ -143,8 +146,8 @@ export default function GalleryLayoutSelector({
         {/* Фото на странице */}
         {(selectedLayout === 'grid' || selectedLayout === 'polaroid') && onPhotosPerPageChange && (
           <View style={styles.settingRow}>
-            <Text style={styles.settingLabel}>{i18nT('export:components.export.GalleryLayoutSelector.foto_na_stranitse_d47b7141')}</Text>
-            <SelectionGroup
+            <Text style={styles.settingLabel} nativeID={Platform.OS === 'web' ? `${labelId}-photos` : undefined}>{i18nT('export:components.export.GalleryLayoutSelector.foto_na_stranitse_d47b7141')}</Text>
+            <SelectionGroup webLabelledBy={`${labelId}-photos`}
               options={[
                 { value: 1, label: '1' },
                 { value: 2, label: '2' },
@@ -162,8 +165,8 @@ export default function GalleryLayoutSelector({
           (selectedLayout === 'grid' || selectedLayout === 'polaroid') &&
           onTwoPerPageLayoutChange && (
             <View style={styles.settingRow}>
-              <Text style={styles.settingLabel}>{i18nT('export:components.export.GalleryLayoutSelector.2_foto_58e63034')}</Text>
-              <SelectionGroup
+              <Text style={styles.settingLabel} nativeID={Platform.OS === 'web' ? `${labelId}-orientation` : undefined}>{i18nT('export:components.export.GalleryLayoutSelector.2_foto_58e63034')}</Text>
+              <SelectionGroup webLabelledBy={`${labelId}-orientation`}
                 options={[
                   { value: 'vertical', label: i18nT('export:components.export.GalleryLayoutSelector.vertikalno_d9f1b104') },
                   { value: 'horizontal', label: i18nT('export:components.export.GalleryLayoutSelector.gorizontalno_e78d0ea4') },
@@ -188,8 +191,8 @@ export default function GalleryLayoutSelector({
         {/* Позиция подписей */}
         {showCaptions && onCaptionPositionChange && selectedLayout !== 'polaroid' && (
           <View style={styles.settingRow}>
-            <Text style={styles.settingLabel}>{i18nT('export:components.export.GalleryLayoutSelector.pozitsiya_b1c1fd6b')}</Text>
-            <SelectionGroup
+            <Text style={styles.settingLabel} nativeID={Platform.OS === 'web' ? `${labelId}-caption-position` : undefined}>{i18nT('export:components.export.GalleryLayoutSelector.pozitsiya_b1c1fd6b')}</Text>
+            <SelectionGroup webLabelledBy={`${labelId}-caption-position`}
               options={[
                 { value: 'top', label: i18nT('export:components.export.GalleryLayoutSelector.sverhu_9e51cd60') },
                 { value: 'bottom', label: i18nT('export:components.export.GalleryLayoutSelector.snizu_78ac3509') },
@@ -204,8 +207,8 @@ export default function GalleryLayoutSelector({
         {/* Отступы */}
         {onSpacingChange && (
           <View style={styles.settingRow}>
-            <Text style={styles.settingLabel}>{i18nT('export:components.export.GalleryLayoutSelector.otstupy_50a9780a')}</Text>
-            <SelectionGroup
+            <Text style={styles.settingLabel} nativeID={Platform.OS === 'web' ? `${labelId}-spacing` : undefined}>{i18nT('export:components.export.GalleryLayoutSelector.otstupy_50a9780a')}</Text>
+            <SelectionGroup webLabelledBy={`${labelId}-spacing`}
               options={[
                 { value: 'compact', label: i18nT('export:components.export.GalleryLayoutSelector.kompaktno_08e72636') },
                 { value: 'normal', label: i18nT('export:components.export.GalleryLayoutSelector.obychno_7740f652') },
