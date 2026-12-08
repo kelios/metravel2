@@ -78,3 +78,116 @@ test.describe('Roulette', () => {
     expect(getFullCountriesRequests()).toBe(0);
   });
 });
+
+for (const mobile of [true, false]) {
+  test.describe(`Roulette pool on ${mobile ? '390px touch' : '1440px keyboard'}`, () => {
+    test.use({ viewport: { width: mobile ? 390 : 1440, height: 900 }, hasTouch: mobile });
+
+    test('separates all countries from defaults and caps each roll at the settled unique pool', async ({ page }) => {
+      await preacceptCookies(page);
+      await mockRouletteApi(page);
+      const defaults = [3, 160];
+      await page.route('**/countriesforsearch/**', route => route.fulfill({ json: [
+        { country_id: 3, title_ru: 'Беларусь' },
+        { country_id: 160, title_ru: 'Польша' },
+        { country_id: 112, title_ru: 'Люксембург' },
+      ] }));
+      type Scope = { countries?: number[]; year?: string };
+      const getScope = (url: string): Scope => JSON.parse(new URL(url).searchParams.get('where') ?? '{}');
+      const scopeCount = ({ countries, year }: Scope) =>
+        year === '1900' ? 0 : countries?.includes(112) ? 2 : countries?.length === 1 ? 1 : 5;
+      let releaseZero!: () => void;
+      const zeroResponse = new Promise<void>(resolve => { releaseZero = resolve; });
+      await page.route('**/travels/facets/**', async route => {
+        const scope = getScope(route.request().url());
+        if (scope.year === '1900') await zeroResponse;
+        return route.fulfill({ json: { total: scopeCount(scope), facets: {} } });
+      });
+      const rolls: Scope[] = [];
+      await page.route('**/travels/random/**', route => {
+        const scope = getScope(route.request().url());
+        rolls.push(scope);
+        const candidates = Array.from({ length: scopeCount(scope) }, (_, index) => ({
+          ...rouletteTravel,
+          id: rouletteTravel.id + index,
+          name: `E2E pool route ${index}`,
+          slug: `e2e-pool-route-${index}`,
+          url: `/travels/e2e-pool-route-${index}`,
+        }));
+        return route.fulfill({ json: { data: candidates.length ? [candidates[0], ...candidates] : [], total: candidates.length } });
+      });
+      await page.goto('/roulette', { waitUntil: 'domcontentloaded' });
+      const activate = async (locator: import('@playwright/test').Locator) => {
+        if (mobile) await locator.tap();
+        else { await locator.focus(); await page.keyboard.press('Enter'); }
+      };
+      const panel = async () => {
+        if (mobile) await activate(page.getByTestId('mobile-filters-button'));
+      };
+      const apply = async () => {
+        if (mobile) await activate(page.getByTestId('filters-apply-button'));
+      };
+      const spin = page.getByRole('button', { name: 'Крутить рулетку' }).first();
+      const cards = page.locator('[data-testid="travel-card-link"]');
+      const pool = page.getByTestId('roulette-pool-countries');
+      await expect(pool).toContainText('Беларусь, Польша');
+      await panel();
+      await activate(page.getByTestId('roulette-all-countries'));
+      await apply();
+      await expect(pool).toContainText('Все страны');
+      await activate(spin);
+      await expect(cards).toHaveCount(3);
+      expect(rolls.at(-1)?.countries).toBeUndefined();
+      await panel();
+      await activate(page.getByTestId(mobile ? 'filters-apply-footer' : 'filters-header').getByRole('button', {
+        name: 'Вернуть настройки по умолчанию', exact: true,
+      }));
+      await apply();
+      await expect(pool).toContainText('Беларусь, Польша');
+      await activate(spin);
+      await expect(cards).toHaveCount(3);
+      expect(rolls.at(-1)?.countries?.sort((a, b) => a - b)).toEqual(defaults);
+
+      await panel();
+      const openCountries = page.getByRole('button', { name: 'Развернуть Страны', exact: true });
+      if (await openCountries.isVisible()) await activate(openCountries);
+      await activate(page.getByRole('checkbox', { name: 'Беларусь', exact: true }));
+      await activate(page.getByRole('checkbox', { name: 'Польша', exact: true }));
+      await apply();
+      await expect(pool).toContainText('Все страны');
+      await panel();
+      if (await openCountries.isVisible()) await activate(openCountries);
+      await activate(page.getByRole('checkbox', { name: 'Люксембург', exact: true }));
+      await apply();
+      await expect(page.getByText('Нажми на компас: покажем два маршрута.')).toBeVisible();
+      await activate(spin);
+      await expect(cards).toHaveCount(2);
+      expect(rolls.at(-1)?.countries).toEqual([112]);
+
+      await panel();
+      const year = page.getByRole('textbox', { name: 'Фильтр по году' });
+      await year.fill('1900');
+      await apply();
+      await expect(cards).toHaveCount(0);
+      await expect(page.getByTestId('roulette-confirmed-zero')).toHaveCount(0);
+      releaseZero();
+      const empty = page.getByTestId('roulette-confirmed-zero');
+      await expect(empty).toBeVisible();
+      await expect(spin).toHaveCount(0);
+      await activate(empty.getByRole('button', { name: 'Вернуть настройки по умолчанию' }));
+      await expect(pool).toContainText('Беларусь, Польша');
+      await activate(spin);
+      await expect(cards).toHaveCount(3);
+      expect(rolls.at(-1)?.year).toBeUndefined();
+
+      await panel();
+      if (await openCountries.isVisible()) await activate(openCountries);
+      await activate(page.getByRole('checkbox', { name: 'Беларусь', exact: true }));
+      await apply();
+      await expect(page.getByText('Нажми на компас: покажем один маршрут.')).toBeVisible();
+      await activate(spin);
+      await expect(cards).toHaveCount(1);
+      expect(rolls.at(-1)?.countries).toEqual([160]);
+    });
+  });
+}
