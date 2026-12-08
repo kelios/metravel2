@@ -43,31 +43,64 @@ jest.mock('@/hooks/useTheme', () => ({
   }),
 }))
 
+const mockMatches = [
+  {
+    travel: {
+      id: 196,
+      name: 'Маршрут по Ошмянам',
+      slug: 'oshmyany-route',
+      cityName: 'Ошмяны',
+      countryName: 'Беларусь',
+      travel_image_thumb_url: 'https://metravel.by/travel-image/958/conversions/photo-thumb_200.jpg',
+    },
+    score: 100,
+    distanceKm: 1,
+  },
+]
+const mockUseTravelsForQuest = jest.fn((_query: unknown, _options: unknown) => ({ loading: false, matches: mockMatches }))
 jest.mock('@/hooks/useTravelsForQuest', () => ({
-  useTravelsForQuest: () => ({
-    loading: false,
-    matches: [
-      {
-        travel: {
-          id: 196,
-          name: 'Маршрут по Ошмянам',
-          slug: 'oshmyany-route',
-          cityName: 'Ошмяны',
-          countryName: 'Беларусь',
-          travel_image_thumb_url:
-            'https://metravel.by/travel-image/958/conversions/photo-thumb_200.jpg',
-        },
-        score: 100,
-        distanceKm: 1,
-      },
-    ],
-  }),
+  useTravelsForQuest: (query: unknown, options: unknown) => mockUseTravelsForQuest(query, options),
 }))
 
 describe('TravelsForQuestSection', () => {
   beforeEach(() => {
     mockUnifiedTravelCard.mockClear()
+    mockUseTravelsForQuest.mockClear()
     mockResponsive = { isHydrated: true, isMobile: false }
+  })
+
+  it('uses the literal first tour stop and only accepts a verified distance no greater than 3 km', async () => {
+    const make = (id: number, distanceKm: number) => ({
+      ...mockMatches[0],
+      travel: { ...mockMatches[0].travel, id },
+      distanceKm,
+    })
+    mockUseTravelsForQuest.mockReturnValueOnce({
+      loading: false,
+      matches: [make(664, 0.592), make(664, 1), make(646, Infinity), make(355, 3), make(341, 3.001), make(233, -1)],
+    })
+    const first = { lat: 52.09856, lng: 23.68938 }
+    const { getByTestId, getAllByTestId, queryByTestId } = await render(
+      <TravelsForQuestSection cityName="Брест" countryCode="BY" nearQuestStart
+        coords={[first, { lat: 52.09, lng: 23.68 }]} />,
+    )
+    expect(mockUseTravelsForQuest).toHaveBeenLastCalledWith(
+      { coords: [first] }, { limit: 8, enabled: true, authoritativeOnly: true },
+    )
+    expect(getAllByTestId('quest-travel-card-664')).toHaveLength(1)
+    expect(getByTestId('quest-travel-card-355')).toBeTruthy()
+    for (const id of [646, 341, 233]) expect(queryByTestId('quest-travel-card-' + id)).toBeNull()
+  })
+
+  it('does not use a city-only or country-only fallback when the literal first stop is invalid even with a valid second stop', async () => {
+    const { queryByTestId } = await render(
+      <TravelsForQuestSection cityName="Брест" countryCode="BY" nearQuestStart
+        coords={[{ lat: 0, lng: 0 }, { lat: 52.09, lng: 23.68 }]} />,
+    )
+    expect(mockUseTravelsForQuest).toHaveBeenLastCalledWith(
+      expect.anything(), expect.objectContaining({ enabled: false }),
+    )
+    expect(queryByTestId('quest-travel-card-196')).toBeNull()
   })
 
   // #1414: потолок ширины карточки снимается только на узкой раскладке, и

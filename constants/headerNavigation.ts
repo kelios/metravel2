@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import type { NavigationIconName } from './navigationIcons';
 import { translate as i18nT } from '@/i18n'
 import { isAiAssistantEnabled } from '@/utils/aiAssistantConfig'
@@ -50,6 +51,13 @@ export const HEADER_NAV_ITEMS: HeaderNavItem[] = [
  * навигации (`TOP_LEVEL_SECTION_PATHS`) и потерял бы строку «Назад».
  */
 export const SUPPLEMENTARY_NAV_ITEMS: HeaderNavItem[] = [
+  // The web library is device-local and available before login; native already has an entry in Settings.
+  ...(Platform.OS === 'web' ? [{
+    path: '/offline',
+    get label() { return i18nT('offline:settingsTitle') },
+    icon: 'download-cloud' as const,
+    priority: 'secondary' as const,
+  }] : []),
   { path: '/games', get label() { return i18nT('gamesStatic:title') }, icon: 'compass', priority: 'secondary' },
   // #2866, #3481: виден в анонсе и окне кампании — отсекает общая политика `isNavRouteAvailable`.
   { path: '/advent', get label() { return i18nT('adventStatic:nav.label') }, get hint() { return i18nT('adventStatic:nav.hint') }, icon: 'gift', priority: 'secondary' },

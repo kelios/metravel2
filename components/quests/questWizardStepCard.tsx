@@ -156,6 +156,7 @@ type StepCardProps = {
   /** Метаданные маршрута и раскрытие об ИИ в футере стартовой карточки (#1480). */
   introSlot?: React.ReactNode
   introSummarySlot?: React.ReactNode
+  onPrintIntro?: () => void
   guestFreeSteps?: number
   /** Числовой PK квеста — адрес батча попыток ответа (#1276). */
   questNumericId?: number
@@ -274,6 +275,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     showLocationControls = true,
     introSlot,
     introSummarySlot,
+    onPrintIntro,
     guestFreeSteps,
     questNumericId,
     onAnswerAttempt,
@@ -657,6 +659,18 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
         <Text style={styles.legNote} testID="quest-intro-guest-limit">
           {translatePlural('quests:components.quests.questWizardStepCard.guestLimit', guestFreeSteps, { freeSteps: formatInteger(guestFreeSteps) })}
         </Text>
+      )}
+
+      {step.id === 'intro' && onPrintIntro && (
+        <Button
+          label={i18nT('quests:components.quests.questWizardStepCard.printWithoutAccount')}
+          onPress={onPrintIntro}
+          variant="outline"
+          size="md"
+          fullWidth
+          icon={<Feather name="printer" size={16} color={colors.primaryText} />}
+          testID="quest-intro-print"
+        />
       )}
 
       {showApproachNote && approachLeg && (

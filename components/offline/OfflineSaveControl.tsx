@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
+import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   Platform,
@@ -61,6 +62,7 @@ export default function OfflineSaveControl({
   style,
 }: OfflineSaveControlProps) {
   const { t } = useTranslation();
+  const router = useRouter();
   const colors = useThemedColors();
   const { isMobile } = useResponsive();
   const {
@@ -144,6 +146,13 @@ export default function OfflineSaveControl({
     if (state !== 'saved') return saveActions;
 
     return [
+      ...(Platform.OS === 'web' ? [{
+        key: 'open-library',
+        label: t('offline:settingsTitle'),
+        icon: 'download-cloud' as const,
+        onPress: () => router.push('/offline'),
+        testID: 'offline-save-open-library',
+      }] : []),
       ...saveActions,
       {
         key: 'remove',
@@ -155,7 +164,7 @@ export default function OfflineSaveControl({
         onPress: () => { void removeSaved(); },
       },
     ];
-  }, [colors.danger, removeSaved, save, state, t]);
+  }, [colors.danger, removeSaved, router, save, state, t]);
 
   const tone = useMemo(() => getTones(colors)[state], [colors, state]);
   const label = isDownloading && operation
