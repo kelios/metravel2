@@ -55,7 +55,7 @@ export function handleWebRadioGroupKeyDown(event: KeyboardEvent<HTMLElement>) {
 
 // React Native types View's callback as a native event, but its web implementation
 // forwards the DOM keyboard event unchanged. Never attach this adapter on native.
-const handleWebViewRadioGroupKeyDown: NonNullable<ComponentProps<typeof View>['onKeyDown']> =
+export const handleWebViewRadioGroupKeyDown: NonNullable<ComponentProps<typeof View>['onKeyDown']> =
   event => handleWebRadioGroupKeyDown(event as unknown as KeyboardEvent<HTMLElement>);
 
 export function SelectionGroup<T extends string | number>({
