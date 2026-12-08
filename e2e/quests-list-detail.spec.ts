@@ -512,6 +512,7 @@ for (const width of [390, 1440]) {
     await expect(field).toHaveAccessibleDescription(/правильного варианта нет.*4 символа/)
     await expect(save).toHaveText('Сохранить ответ и продолжить')
     await field.fill('да')
+    await expect(field).toHaveValue('да')
     await save.click()
     await expect(page.getByRole('alert').filter({ hasText: 'Слишком коротко — напиши хотя бы 4 символа.' })).toBeVisible()
     await expect(field).toHaveAttribute('aria-invalid', 'true')
@@ -519,6 +520,7 @@ for (const width of [390, 1440]) {
     await expect(save).toBeVisible()
 
     await field.fill('Мне запомнились окна')
+    await expect(field).toHaveValue('Мне запомнились окна')
     await save.click()
     const progress = width === 390
       ? page.getByRole('button', { name: /Маршрут: Точка 2 из 2/ })
@@ -529,6 +531,7 @@ for (const width of [390, 1440]) {
     const exactAnswer = page.getByPlaceholder(/Ваш ответ/)
     const check = page.getByRole('button', { name: 'Проверить ответ', exact: true })
     await exactAnswer.fill('дерево')
+    await expect(exactAnswer).toHaveValue('дерево')
     await check.click()
     await expect(page.getByText('Неверный ответ', { exact: true })).toBeVisible()
     await expect(progress).toBeVisible()
