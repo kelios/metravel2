@@ -66,18 +66,22 @@ export default function OfflineLibraryScreen() {
   }, [hasSavedTravel, prepareTravelReader]);
 
   const operationKeys = useMemo(() => new Set(operations.map((item) => item.key)), [operations]);
-  const filtered = useMemo(
-    () => items.filter(
-      (item) => !operationKeys.has(item.key) && (filter === 'all' || item.type === filter),
-    ),
-    [filter, items, operationKeys],
+  const matchingPackages = useMemo(
+    () => filter === 'all' ? items : items.filter((item) => item.type === filter),
+    [filter, items],
   );
+  const filtered = matchingPackages.filter((item) => !operationKeys.has(item.key));
   const filteredOperations = operations.filter(
     (item) => filter === 'all' || item.type === filter,
   );
   const pinned = filtered.filter((item) => item.pinned);
   const recent = filtered.filter((item) => !item.pinned);
-  const objectLabel = translatePlural('offline:objectNoun', summary.packageCount);
+  // Active operations are shown separately; they do not add another package to the count.
+  const packageCount = matchingPackages.length;
+  const packageBytes = filter === 'all' ? summary.bytes
+    : matchingPackages.reduce((total, item) => total + Math.max(0, item.bytes), 0);
+  const objectLabel = translatePlural('offline:objectNoun', packageCount);
+  const isFilteredEmpty = filter !== 'all' && (items.length > 0 || operations.length > 0);
   const filterLabels = useMemo(() => ({
     all: t('offline:all'),
     travels: t('offline:travels'),
@@ -251,11 +255,11 @@ export default function OfflineLibraryScreen() {
         <View style={styles.header}>
           <View>
             <Text style={styles.title}>{t('offline:title')}</Text>
-            <Text style={styles.subtitle}>
+            <Text style={styles.subtitle} testID="offline-active-filter-summary" accessibilityLiveRegion="polite">
               {t('offline:summary', {
-                count: formatInteger(summary.packageCount),
+                count: formatInteger(packageCount),
                 objects: objectLabel,
-                size: formatFileSize(summary.bytes),
+                size: formatFileSize(packageBytes),
               })}
             </Text>
           </View>
@@ -285,8 +289,8 @@ export default function OfflineLibraryScreen() {
           <EmptyState
             density="full"
             icon="download-cloud"
-            title={t('offline:emptyTitle')}
-            description={t('offline:emptyDescription')}
+            title={t(isFilteredEmpty ? 'offline:filteredEmptyTitle' : 'offline:emptyTitle')}
+            description={t(isFilteredEmpty ? 'offline:filteredEmptyDescription' : 'offline:emptyDescription')}
             variant="empty"
           />
         ) : (
@@ -314,7 +318,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
       web: { marginLeft: 'auto', marginRight: 'auto' },
     }),
   },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   title: { color: colors.text, fontSize: 24, fontWeight: '800' },
   subtitle: { color: colors.textMuted, fontSize: 14, marginTop: 4 },
   storageBadge: {
