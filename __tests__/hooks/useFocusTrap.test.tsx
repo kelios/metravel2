@@ -182,6 +182,21 @@ describe('useFocusTrap', () => {
     view.unmount()
   })
 
+  it('does not reset focus that is already on another usable control inside the dialog', () => {
+    const frames = installAnimationFrameQueue()
+    const view = render(<FocusTrapHarness />)
+    const middle = view.getByTestId('return-btn')
+    const last = view.getByTestId('last-btn')
+
+    middle.focus()
+    frames.runNextFrame()
+    expect(document.activeElement).toBe(middle)
+
+    fireEvent.keyDown(middle, { key: 'Tab' })
+    expect(document.activeElement).toBe(last)
+    view.unmount()
+  })
+
   it('recovers the keyboard-selected control instead of stealing focus on the opening frame', () => {
     const frames = installAnimationFrameQueue()
     const outside = document.createElement('button')
