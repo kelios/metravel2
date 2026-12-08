@@ -39,7 +39,10 @@ for (const width of [390, 1440]) {
 
     await field.fill('Мне запомнились окна')
     await save.click()
-    await expect(page.getByText('Задания: 1 / 2')).toBeVisible()
+    const progress = width === 390
+      ? page.getByRole('button', { name: /Маршрут: Точка 2 из 2/ })
+      : page.getByText('Задания: 1 / 2', { exact: true })
+    await expect(progress).toBeVisible()
     await expect(save).toHaveCount(0)
 
     const exactAnswer = page.getByPlaceholder(/Ваш ответ/)
@@ -47,6 +50,7 @@ for (const width of [390, 1440]) {
     await exactAnswer.fill('дерево')
     await check.click()
     await expect(page.getByText('Неверный ответ', { exact: true })).toBeVisible()
-    await expect(page.getByText('Задания: 1 / 2')).toBeVisible()
+    await expect(progress).toBeVisible()
+    await expect(exactAnswer).toBeVisible()
   })
 }
