@@ -16,6 +16,8 @@ type SchemaInput<T extends AnyObject> = ObjectSchema<T> | (() => Promise<ObjectS
 interface UseYupFormOptions<T extends AnyObject> {
     initialValues: T
     validationSchema: SchemaInput<T>
+    onInvalidSubmit?: (errors: Partial<Record<keyof T, string>>) => void
+    revalidateInvalidOnChange?: boolean
     onSubmit: (values: T, helpers: { setSubmitting: (v: boolean) => void; resetForm: () => void }) => void | Promise<void>
 }
 
@@ -31,7 +33,7 @@ const isYupValidationError = (err: unknown): err is YupValidationErrorLike => {
     return candidate.name === 'ValidationError' && Array.isArray(candidate.inner)
 }
 
-export function useYupForm<T extends AnyObject>({ initialValues, validationSchema, onSubmit }: UseYupFormOptions<T>) {
+export function useYupForm<T extends AnyObject>({ initialValues, validationSchema, onSubmit, onInvalidSubmit, revalidateInvalidOnChange = false }: UseYupFormOptions<T>) {
     const [values, setValues] = useState<T>(initialValues)
     const [errors, setErrors] = useState<Partial<Record<keyof T, string>>>({})
     const [touched, setTouched] = useState<Partial<Record<keyof T, boolean>>>({})
@@ -43,9 +45,11 @@ export function useYupForm<T extends AnyObject>({ initialValues, validationSchem
     const mountedRef = useRef(true)
     // Актуальный снимок values, чтобы submit/validate не работали с устаревшим замыканием.
     const valuesRef = useRef(values)
+    const errorsRef = useRef(errors)
     useEffect(() => {
-        valuesRef.current = values
-    }, [values])
+        if (!revalidateInvalidOnChange) valuesRef.current = values
+    }, [values, revalidateInvalidOnChange])
+    useEffect(() => { errorsRef.current = errors }, [errors])
     useEffect(() => () => { mountedRef.current = false }, [])
 
     const resolveSchema = useCallback(async (): Promise<ObjectSchema<T>> => {
@@ -58,15 +62,41 @@ export function useYupForm<T extends AnyObject>({ initialValues, validationSchem
     }, [validationSchema])
 
     const handleChange = useCallback((field: keyof T) => (text: string) => {
+        if (revalidateInvalidOnChange) {
+            const nextValues = { ...valuesRef.current, [field]: text }
+            valuesRef.current = nextValues
+            setValues(nextValues)
+            if (!errorsRef.current[field]) return
+            // Keep an already shown error attached until the same schema says
+            // this edit fixes it; a late result must not overwrite a newer edit.
+            const updateField = (message?: string) => {
+                if (!mountedRef.current || valuesRef.current[field] !== text) return
+                setErrors(prev => {
+                    if (!prev[field] || prev[field] === message) return prev
+                    if (message) return { ...prev, [field]: message }
+                    const next = { ...prev }
+                    delete next[field]
+                    return next
+                })
+            }
+            void resolveSchema().then(schema => schema.validateAt(String(field), nextValues)).then(
+                () => updateField(),
+                (error: unknown) => {
+                    if (error instanceof Error && error.name === 'ValidationError') updateField(error.message)
+                },
+            )
+            return
+        }
+
+        // Default consumers keep the existing clear-on-edit behavior.
         setValues(prev => ({ ...prev, [field]: text }))
-        // Clear error on change
         setErrors(prev => {
             if (!prev[field]) return prev
             const next = { ...prev }
             delete next[field]
             return next
         })
-    }, [])
+    }, [revalidateInvalidOnChange, resolveSchema])
 
     const handleBlur = useCallback((field: keyof T) => () => {
         setTouched(prev => {
@@ -99,11 +129,13 @@ export function useYupForm<T extends AnyObject>({ initialValues, validationSchem
                 allTouched[key as keyof T] = true
             }
             setTouched(allTouched)
+            onInvalidSubmit?.(fieldErrors)
             return false
         }
-    }, [resolveSchema])
+    }, [onInvalidSubmit, resolveSchema])
 
     const resetForm = useCallback(() => {
+        valuesRef.current = initialValuesRef.current
         setValues(initialValuesRef.current)
         setErrors({})
         setTouched({})

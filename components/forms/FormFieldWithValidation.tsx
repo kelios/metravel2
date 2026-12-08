@@ -17,6 +17,8 @@ interface FormFieldWithValidationProps {
   required?: boolean;
   children: React.ReactNode;
   showError?: boolean;
+  errorId?: string;
+  inlineHintId?: string;
 }
 
 function FormFieldWithValidation({
@@ -26,6 +28,8 @@ function FormFieldWithValidation({
   required = false,
   children,
   showError = true,
+  errorId,
+  inlineHintId,
 }: FormFieldWithValidationProps) {
   const [showHint, setShowHint] = useState(false);
   const [isHintHovered, setIsHintHovered] = useState(false);
@@ -135,7 +139,7 @@ function FormFieldWithValidation({
           {label}
           {required && <Text style={styles.required}> *</Text>}
         </Text>
-        {!!hint && (
+        {!!hint && !inlineHintId && (
           <View style={styles.hintContainer}>
             <Pressable
               onPress={() => setShowHint(!showHint)}
@@ -163,8 +167,13 @@ function FormFieldWithValidation({
 
       {children}
 
+      {!!hint && inlineHintId && (
+        <Text nativeID={inlineHintId} style={[styles.hintText, { marginTop: DESIGN_TOKENS.spacing.xs }]}>{hint}</Text>
+      )}
+
       {showError && !!error && (
         <View
+          nativeID={errorId}
           style={styles.errorContainer}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
@@ -174,7 +183,7 @@ function FormFieldWithValidation({
         </View>
       )}
 
-      {!!hint && showHint && Platform.OS !== 'web' && (
+      {!!hint && !inlineHintId && showHint && Platform.OS !== 'web' && (
         <View style={styles.hintMobile}>
           <Text style={styles.hintText}>{hint}</Text>
         </View>
