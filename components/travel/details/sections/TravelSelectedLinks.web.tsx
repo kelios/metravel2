@@ -23,15 +23,15 @@ export default function TravelSelectedLinks({ travel, styles, graph }: { travel:
   const heading = i18nT('travel:components.listTravel.parts.ListTravelTopContent.pohozhie_marshruty_f6f509b4')
   const relatedCount = graph.related.length
   // #3505: показ и клик списка — без них нельзя отличить «блок не видят» от «не интересен».
-  const impression = useTrackedImpression(
+  const { ref: impressionRef } = useTrackedImpression(
     `related_links:${String(travel.id)}`,
     useCallback(() => trackRelatedLinksImpression({ travelId: travel.id, items: relatedCount }), [relatedCount, travel.id]),
   )
   const navRef = useRef<HTMLElement | null>(null)
   const setNavRef = useCallback((node: HTMLElement | null) => {
     navRef.current = node
-    impression.ref(node)
-  }, [impression.ref])
+    impressionRef(node)
+  }, [impressionRef])
   useEffect(() => {
     const nav = navRef.current
     return nav ? restoreRelatedTravelReturn(nav) : undefined
