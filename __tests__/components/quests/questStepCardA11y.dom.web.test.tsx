@@ -15,6 +15,7 @@ let createElement: typeof import('react').createElement
 let useState: typeof import('react').useState
 let createRoot: typeof import('react-dom/client').createRoot
 let QuestStepCard: typeof import('@/components/quests/questWizardStepCard').QuestStepCard
+let QuestDesktopMapPanel: typeof import('@/components/quests/questWizardSections').QuestDesktopMapPanel
 let createQuestWizardStyles: typeof import('@/components/quests/questWizardStyles').createQuestWizardStyles
 let buildAnswerChecker: typeof import('@/utils/questAdapters').buildAnswerChecker
 let recordQuestAnswerAttempt: jest.Mock
@@ -35,6 +36,7 @@ beforeAll(() => {
   ;({ act, createElement, useState } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
   ;({ QuestStepCard } = require('@/components/quests/questWizardStepCard'))
+  ;({ QuestDesktopMapPanel } = require('@/components/quests/questWizardSections'))
   ;({ createQuestWizardStyles } = require('@/components/quests/questWizardStyles'))
   ;({ buildAnswerChecker } = require('@/utils/questAdapters'))
   ;({ recordQuestAnswerAttempt } = require('@/utils/questAnswerTelemetry'))
@@ -142,6 +144,44 @@ describe('QuestStepCard web a11y', () => {
       expect(host.contains(options[0])).toBe(false)
     } finally {
       await unmount()
+    }
+  })
+
+  it('#3656: the separate wide-layout map panel exposes the same button names', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    const { getThemedColors } = require('@/constants/designSystem')
+    const colors = getThemedColors(false)
+    const styles = createQuestWizardStyles(colors, false, 1440)
+    const step = makeStep('p2')
+    const openCurrentStepInMap = jest.fn()
+    function Harness() {
+      const [expanded, setExpanded] = useState(false)
+      return createElement(QuestDesktopMapPanel, {
+        colors, styles, currentStep: step, steps: [step], compactDesktopLayout: false,
+        useWideInlineLayout: true, desktopNavExpanded: expanded, setDesktopNavExpanded: setExpanded,
+        showMap: false, toggleMap: jest.fn(), openCurrentStepInMap, copyCurrentStepCoords: jest.fn(),
+      })
+    }
+    try {
+      await act(async () => { root.render(createElement(Harness)) })
+      const toggle = host.querySelector<HTMLElement>('[aria-label="Показать варианты навигации"]')!
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      await act(async () => { toggle.click() })
+      const labels = ['Google Maps', 'Organic Maps', 'Waze', 'Яндекс.Навигатор', 'MAPS.ME', 'OpenStreetMap']
+      const items = Array.from(host.querySelectorAll<HTMLElement>('[role="button"]'))
+        .filter((button) => labels.includes(button.textContent ?? ''))
+      expect(items.map((item) => item.textContent)).toEqual(labels)
+      expect(items.every((item) => item.tabIndex === 0)).toBe(true)
+      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+      await act(async () => { items[0].click() })
+      expect(openCurrentStepInMap).toHaveBeenCalledTimes(1)
+      expect(openCurrentStepInMap).toHaveBeenCalledWith('google')
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
     }
   })
 
