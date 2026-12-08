@@ -36,13 +36,13 @@ function toNearParams(query: TravelLocationQuery, limit?: number): NearLocationP
   }
 }
 
-function nearLocationKey(query: TravelLocationQuery, limit?: number): string {
+function nearLocationKey(query: TravelLocationQuery, limit?: number, exactCoords = false): string {
   const coord = firstCoord(query.coords)
   return [
     query.cityName ?? '',
     query.countryName ?? '',
     query.countryCode ?? '',
-    coord ? `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}` : '',
+    coord ? (exactCoords ? `${coord.lat},${coord.lng}` : `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}`) : '',
     limit ?? '',
   ].join('|')
 }
@@ -61,10 +61,11 @@ function hasLocation(query: TravelLocationQuery): boolean {
  */
 export function useTravelsForQuest(
   query: TravelLocationQuery,
-  opts?: { limit?: number; enabled?: boolean },
+  opts?: { limit?: number; enabled?: boolean; authoritativeOnly?: boolean },
 ): { matches: TravelForLocationMatch[]; loading: boolean } {
   const { cityName, countryName, countryCode, coords } = query
   const limit = opts?.limit
+  const authoritativeOnly = opts?.authoritativeOnly ?? false
   const enabledOpt = opts?.enabled ?? true
   const enabled = enabledOpt && hasLocation(query)
 
@@ -73,7 +74,7 @@ export function useTravelsForQuest(
     isLoading: serverLoading,
     error: serverError,
   } = useQuery({
-    queryKey: queryKeys.travelsNearLocation(nearLocationKey(query, limit)),
+    queryKey: queryKeys.travelsNearLocation(nearLocationKey(query, limit, authoritativeOnly)),
     enabled,
     queryFn: async ({ signal }) => fetchTravelsNearLocation(toNearParams(query, limit), { signal }),
     retry: readRetryTwice,
@@ -93,7 +94,7 @@ export function useTravelsForQuest(
 
   // Клиентский fallback: подгружаем список только если серверный эндпоинт 404.
   const searchTerm = (cityName || countryName || '').trim()
-  const fallbackEnabled = enabledOpt && serverUnavailable && searchTerm.length > 0
+  const fallbackEnabled = !authoritativeOnly && enabledOpt && serverUnavailable && searchTerm.length > 0
 
   const { data: fallbackData, isLoading: fallbackLoading } = useQuery<Travel[]>({
     queryKey: queryKeys.travelsForQuest(searchTerm),

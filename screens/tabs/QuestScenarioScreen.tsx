@@ -48,8 +48,24 @@ export function getQuestScenarioIncludes(): QuestFaqItem[] {
 export function getQuestScenarioSteps(): QuestFaqItem[] {
   return [
     { q: i18nT('quests:screens.tabs.QuestScenarioScreen.step1q'), a: i18nT('quests:screens.tabs.QuestScenarioScreen.step1a') },
-    { q: i18nT('quests:screens.tabs.QuestScenarioScreen.step2q'), a: i18nT('quests:screens.tabs.QuestScenarioScreen.step2a') },
-    { q: i18nT('quests:screens.tabs.QuestScenarioScreen.step3q'), a: i18nT('quests:screens.tabs.QuestScenarioScreen.step3a') },
+    {
+      q: i18nT('quests:screens.tabs.QuestScenarioScreen.step2q'),
+      a: IS_WEB
+        ? i18nT('quests:screens.tabs.QuestScenarioScreen.step2aWeb')
+        : i18nT('quests:screens.tabs.QuestScenarioScreen.step2a'),
+    },
+    {
+      q: IS_WEB
+        ? i18nT('quests:screens.tabs.QuestScenarioScreen.step3qWeb', {
+          action: i18nT('quests:components.quests.questWizardStepCard.printWithoutAccount'),
+        })
+        : i18nT('quests:screens.tabs.QuestScenarioScreen.step3q'),
+      a: IS_WEB
+        ? i18nT('quests:screens.tabs.QuestScenarioScreen.step3aWeb', {
+          start: i18nT('quests:components.quests.questWizardStepCard.nachat_kvest_2847e749'),
+        })
+        : i18nT('quests:screens.tabs.QuestScenarioScreen.step3a'),
+    },
     { q: i18nT('quests:screens.tabs.QuestScenarioScreen.step4q'), a: i18nT('quests:screens.tabs.QuestScenarioScreen.step4a') },
   ]
 }

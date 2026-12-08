@@ -413,10 +413,13 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
 
   const relatedTravelsSlot = useMemo(() => {
     if (!bundle) return null;
-    const coords = bundle.steps
-      .map((step) => ({ lat: step.lat, lng: step.lng }))
-      .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
-    if (bundle.city && Number.isFinite(bundle.city.lat) && Number.isFinite(bundle.city.lng)) {
+    const useNearQuestStart = Platform.OS === 'web' && !offlinePrefix;
+    const firstStop = bundle.steps[0];
+    const coords = useNearQuestStart
+      ? firstStop ? [{ lat: firstStop.lat, lng: firstStop.lng }] : []
+      : bundle.steps.map((step) => ({ lat: step.lat, lng: step.lng }))
+        .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
+    if (!useNearQuestStart && bundle.city && Number.isFinite(bundle.city.lat) && Number.isFinite(bundle.city.lng)) {
       coords.push({ lat: bundle.city.lat, lng: bundle.city.lng });
     }
     return (
@@ -425,13 +428,13 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
           cityName={bundle.city?.name}
           countryCode={bundle.city?.countryCode}
           coords={coords}
+          nearQuestStart={useNearQuestStart}
         />
         <ReadyBookRelatedLink questId={bundle.id} />
-        {/* #2459: статьи по смыслу текста квеста — поверх гео-блока, без дубля квестов. */}
-        <AiSimilarSection type="quest" id={Number(bundle.id)} limit={3} />
+        {!useNearQuestStart && <AiSimilarSection type="quest" id={Number(bundle.id)} limit={3} />}
       </>
     );
-  }, [bundle]);
+  }, [bundle, offlinePrefix]);
 
   // Email-захват (INV2-06) всем; адрес — canonical квеста, не адресная строка (#2124).
   const subscribeSlot = useMemo(
@@ -554,6 +557,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
               questId={questId}
               cityId={cityId}
               publicQuestUrl={publicQuestUrl}
+              showIntroPrint={!offlinePrefix}
               questNumericId={bundle.id}
               guestMode
               guestFreeSteps={guestFlow.guestFreeSteps}
@@ -664,6 +668,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
             onProgressReset={resetProgress}
             initialProgress={initialProgress}
             onFinaleVideoRetry={refetch}
+            showIntroPrint={!offlinePrefix}
             relatedTravelsSlot={relatedTravelsSlot}
               subscribeSlot={subscribeSlot}
             ratingSlot={ratingSlot}
