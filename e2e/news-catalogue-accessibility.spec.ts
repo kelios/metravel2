@@ -57,8 +57,21 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(trigger).toBeFocused()
       await expect(trigger).toHaveAttribute('aria-expanded', 'false')
 
-      if (touch) await trigger.tap()
-      else await trigger.press('Enter')
+      if (touch) {
+        await expect.poll(() => trigger.evaluate(el => {
+          const { left, top, width, height } = el.getBoundingClientRect()
+          const target = document.elementFromPoint(left + width / 2, top + height / 2)
+          const container = el.closest('[data-testid="article-catalogue-content"]')
+          return el.contains(target) ? 'ready' : JSON.stringify({
+            top, height, viewport: innerHeight,
+            dockTop: document.querySelector('[data-testid="web-mobile-dock-shell"]')?.getBoundingClientRect().top,
+            reserved: container && getComputedStyle(container).paddingBottom,
+            dockCss: container && getComputedStyle(container).getPropertyValue('--mt-dock-h'),
+            occluder: target?.closest('[data-testid]')?.getAttribute('data-testid'),
+          })
+        }), { message: 'page-size trigger receives touch above the bottom dock' }).toBe('ready')
+        await trigger.tap()
+      } else await trigger.press('Enter')
       const next = menu.getByRole('menuitemradio').filter({ hasText: /20/ })
       if (touch) await next.tap()
       else {
