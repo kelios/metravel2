@@ -92,6 +92,7 @@ export function QuestDesktopMapPanel({
   sharedRoute?: import('./useQuestRouteGeometry').QuestRouteGeometryState
   deferMapUntilVisible?: boolean
 }) {
+  const navToggleA11yProps: object = Platform.OS === 'web' ? { 'aria-expanded': desktopNavExpanded } : {}
   const mapHeight = useWideInlineLayout ? (compactDesktopLayout ? 460 : 520) : 360
   const fallback = <QuestMapSkeleton height={deferMapUntilVisible ? mapHeight : undefined} />
   return (
@@ -118,6 +119,8 @@ export function QuestDesktopMapPanel({
               onPress={() => setDesktopNavExpanded((value) => !value)}
               hitSlop={6}
               accessibilityRole="button"
+              accessibilityState={{ expanded: desktopNavExpanded }}
+              {...navToggleA11yProps}
               accessibilityLabel={desktopNavExpanded ? i18nT('quests:components.quests.questWizardSections.skryt_varianty_navigatsii_6e9ab15c') : i18nT('quests:components.quests.questWizardSections.pokazat_varianty_navigatsii_60e8c5e0')}
             >
               <Text style={styles.navToggleText}>{desktopNavExpanded ? '▲' : '▼'}</Text>
@@ -145,13 +148,13 @@ export function QuestDesktopMapPanel({
           </View>
           {desktopNavExpanded && (
             <View style={styles.navDropdown}>
-              <Pressable style={styles.navOption} onPress={() => { openCurrentStepInMap('google'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.google_maps_0f9e8da2')}</Text></Pressable>
-              {Platform.OS === 'ios' && (<Pressable style={styles.navOption} onPress={() => { openCurrentStepInMap('apple'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.apple_maps_2428622f')}</Text></Pressable>)}
-              <Pressable style={styles.navOption} onPress={() => { openCurrentStepInMap('organic'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.organic_maps_6ac256f3')}</Text></Pressable>
-              <Pressable style={styles.navOption} onPress={() => { openCurrentStepInMap('waze'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.waze_31869b49')}</Text></Pressable>
-              <Pressable style={styles.navOption} onPress={() => { openCurrentStepInMap('yandex'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.yandeks_navigator_2bb0ac00')}</Text></Pressable>
-              <Pressable style={styles.navOption} onPress={() => { openCurrentStepInMap('mapsme'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.maps_me_e9291555')}</Text></Pressable>
-              <Pressable style={styles.navOption} onPress={() => { openCurrentStepInMap('osm'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.openstreetmap_b6740d2b')}</Text></Pressable>
+              <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => { openCurrentStepInMap('google'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.google_maps_0f9e8da2')}</Text></Pressable>
+              {Platform.OS === 'ios' && (<Pressable style={styles.navOption} accessibilityRole="button" onPress={() => { openCurrentStepInMap('apple'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.apple_maps_2428622f')}</Text></Pressable>)}
+              <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => { openCurrentStepInMap('organic'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.organic_maps_6ac256f3')}</Text></Pressable>
+              <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => { openCurrentStepInMap('waze'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.waze_31869b49')}</Text></Pressable>
+              <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => { openCurrentStepInMap('yandex'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.yandeks_navigator_2bb0ac00')}</Text></Pressable>
+              <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => { openCurrentStepInMap('mapsme'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.maps_me_e9291555')}</Text></Pressable>
+              <Pressable style={styles.navOption} accessibilityRole="button" onPress={() => { openCurrentStepInMap('osm'); setDesktopNavExpanded(false) }}><Text style={styles.navOptionText}>{i18nT('quests:components.quests.questWizardSections.openstreetmap_b6740d2b')}</Text></Pressable>
             </View>
           )}
         </View>
