@@ -21,9 +21,13 @@ export function catalogueHref(path:'/books'|`/books/${string}`,filter:CatalogueF
 }
 
 /** A direct detail URL does not imply a catalogue choice. Unknown/duplicate values are ignored. */
-export function catalogueReturnHref({theme,country}:CatalogueRouteParams){
-  return catalogueHref('/books',{
+export function catalogueFilterFromParams({theme,country}:CatalogueRouteParams):CatalogueFilter{
+  return {
     theme:typeof theme==='string'&&(CATALOGUE_THEMES as readonly string[]).includes(theme)?theme as CatalogueTheme:'all',
     country:typeof country==='string'&&(CATALOGUE_COUNTRIES as readonly string[]).includes(country)?country as CatalogueCountry:'all',
-  });
+  };
+}
+
+export function catalogueReturnHref(params:CatalogueRouteParams){
+  return catalogueHref('/books',catalogueFilterFromParams(params));
 }

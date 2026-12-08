@@ -11,7 +11,7 @@ import contents from '@/data/travelBooks/contents.json';
 
 jest.mock('@/components/books/BooksFrame',()=>({BooksFrame:({children,title}:any)=><main><h1>{title}</h1>{children}</main>}));
 jest.mock('../../../components/books/preview/ReadyBookPreview',()=>({__esModule:true,default:()=>null}),{virtual:true});
-jest.mock('expo-router',()=>({Link:({children,href}:any)=><a href={href}>{children}</a>,useRouter:()=>({push:jest.fn()}),useFocusEffect:()=>{}}));
+jest.mock('expo-router',()=>({Link:({children,href}:any)=><a href={href}>{children}</a>,useRouter:()=>({push:jest.fn()}),useLocalSearchParams:()=>({}),useFocusEffect:()=>{}}));
 jest.mock('@/services/book/readyBooks/bookMetadata',()=>({loadReadyBookMetadata:jest.fn()}));
 
 function streamHtml(element:React.ReactElement){
