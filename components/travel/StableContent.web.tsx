@@ -43,6 +43,7 @@ const LazyFullscreenGallery = React.lazy<React.ComponentType<FullscreenGalleryPr
 
 interface StableContentProps {
   html: string;
+  lang?: string;
   contentWidth: number;
   fullWidth?: boolean;
   // html — серверный canonical safe_html (#709): без полного sanitize, только дешёвый guard
@@ -51,7 +52,7 @@ interface StableContentProps {
   articleBodyMedia?: ArticleBodyMediaIndex | null;
 }
 
-const StableContent: React.FC<StableContentProps> = memo(({ html, fullWidth = false, serverSanitized = false, articleBodyMedia = null }) => {
+const StableContent: React.FC<StableContentProps> = memo(({ html, lang, fullWidth = false, serverSanitized = false, articleBodyMedia = null }) => {
   const colors = useThemedColors();
   const supportsContainerQueries = supportsWebContainerQueries(
     typeof CSS === 'undefined' ? undefined : CSS,
@@ -93,6 +94,7 @@ const StableContent: React.FC<StableContentProps> = memo(({ html, fullWidth = fa
 
   useStableContentWebEffects({
     prepared,
+    authoredLanguage: lang,
     setLightboxGallery,
     webRichTextStyles,
     scrollToHashTarget,
@@ -107,6 +109,7 @@ const StableContent: React.FC<StableContentProps> = memo(({ html, fullWidth = fa
     <>
       <div
         ref={webRootRef}
+        lang={lang}
         className={webRichTextClassName}
         dangerouslySetInnerHTML={preparedMarkup}
       />

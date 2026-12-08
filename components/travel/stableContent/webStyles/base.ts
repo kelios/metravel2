@@ -125,6 +125,20 @@ export const baseStyles = (
   z-index: 1;
 }
 
+.${cls} .rich-image-keyboard-control {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.${cls} .rich-image-keyboard-control:focus-visible {
+  outline: 3px solid ${colors.focus};
+  outline-offset: -3px;
+}
+
 .${cls} .rich-image-frame > img {
   aspect-ratio: var(--travel-rich-image-aspect, 16 / 9);
   background: transparent;
