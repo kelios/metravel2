@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { StyleSheet, View, type ViewInstance } from 'react-native'
 
 import Button from '@/components/ui/Button'
@@ -11,14 +11,20 @@ import { formatInteger } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { webAccessibilityProps } from '@/utils/webProps'
 import { useRoadQuiz, type QuizQuestion, type RoadQuiz } from './gamesMedia'
-import { advanceQuizRound, answerQuizQuestion, initialQuizRound } from './quizRound'
+import { advanceQuizRound, answerQuizQuestion, initialQuizRound, restoreQuizRound } from './quizRound'
+
+import { useGameSession } from './useGameSession.web'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
-function QuizRound({ questions, locale }: { questions: QuizQuestion[]; locale: 'ru' }) {
+function QuizRound({ quiz, questions, locale }: { quiz: RoadQuiz; questions: QuizQuestion[]; locale: 'ru' }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const [round, setRound] = useState(initialQuizRound)
+  const [round, setRound] = useGameSession(
+    { kind: 'quiz', id: quiz.id, edition: quiz.dataUrl },
+    stored => restoreQuizRound(stored, questions),
+    () => initialQuizRound,
+  )
   const questionRef = useRef<ViewInstance>(null)
   const question = questions[round.index]
   const answered = round.answer !== null
@@ -38,7 +44,7 @@ function QuizRound({ questions, locale }: { questions: QuizQuestion[]; locale: '
 
   function replay() {
     questionRef.current?.focus()
-    setRound(initialQuizRound)
+    setRound(() => initialQuizRound)
   }
 
   return (
@@ -103,6 +109,9 @@ function QuizRound({ questions, locale }: { questions: QuizQuestion[]; locale: '
               onPress={next}
             />
           )}
+          {(round.index > 0 || answered) && (
+            <Button label={t('gamesStatic:restartRound')} variant="ghost" onPress={replay} />
+          )}
         </>
       ) : (
         <Button label={t('gamesStatic:replay')} onPress={replay} />
@@ -119,7 +128,7 @@ function QuizSession({ quiz }: { quiz: RoadQuiz }) {
     return (
       <>
         <Heading level={1} lang={data.locale}>{data.title}</Heading>
-        <QuizRound questions={data.questions} locale={data.locale} />
+        <QuizRound key={quiz.dataUrl} quiz={quiz} questions={data.questions} locale={data.locale} />
       </>
     )
   }

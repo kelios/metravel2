@@ -59,6 +59,8 @@ export const gamesStaticResources = {
   earlyFinish: "Go to the finale",
   done: "Finish the game",
   doneTitle: "Walk complete",
+  restartRound: "Start over",
+  resumeRound: "Resume game",
   replay: "Play again",
   back: "Back to game details",
 } as const
