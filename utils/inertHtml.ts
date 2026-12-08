@@ -33,7 +33,7 @@ export type InertHtml = string & { readonly [inertHtmlBrand]: true }
 
 // Выбрасываются вместе с содержимым: исполняемое, меняющее документ или режим
 // разбора браузера (rawtext/RCDATA, foreign content).
-const DROP_WITH_CONTENT = new Set([
+export const INERT_HTML_DROP_WITH_CONTENT: ReadonlySet<string> = new Set([
   'script', 'style', 'object', 'embed', 'applet', 'base', 'link', 'meta', 'textarea', 'title',
   'xmp', 'noembed', 'noframes', 'noscript', 'plaintext', 'svg', 'math', 'template', 'frameset',
   'frame', 'portal',
@@ -216,7 +216,7 @@ export function toInertHtml(html: string | null | undefined, options?: InertHtml
         break
       case 'start': {
         const { name } = token
-        if (DROP_WITH_CONTENT.has(name)) {
+        if (INERT_HTML_DROP_WITH_CONTENT.has(name)) {
           const opensContent = !VOID_ELEMENTS.has(name) && !token.selfClosing
           if (opensContent && !RAW_TEXT_DROPPED.has(name)) {
             dropName = name
@@ -247,7 +247,7 @@ export function toInertHtml(html: string | null | undefined, options?: InertHtml
         imageContext?.(token, index)
         // `</iframe>` уже выведен вместе с открывающим тегом.
         if (token.closesRawText || token.name === 'iframe') break
-        if (DROP_WITH_CONTENT.has(token.name) || DROP_TAG_ONLY.has(token.name)) break
+        if (INERT_HTML_DROP_WITH_CONTENT.has(token.name) || DROP_TAG_ONLY.has(token.name)) break
         if (!VALID_TAG_NAME_RE.test(token.name) || VOID_ELEMENTS.has(token.name)) break
         out += `</${token.name}>`
         break

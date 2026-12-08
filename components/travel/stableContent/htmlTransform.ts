@@ -25,7 +25,7 @@ import {
 } from '@/utils/htmlTokens'
 import { decorateRichImageFrames } from '@/components/travel/stableContent/richImageFrames'
 import { extractYouTubeFacadeVideoId } from '@/components/travel/stableContent/youtubeFacadeId'
-import { demoteRichTextPageHeadings } from '@/utils/richTextHeadings'
+import { normalizeTravelArticleHeadings } from '@/utils/richTextHeadings'
 import { applyRichTextImageAlt } from '@/utils/richTextImageAlt'
 import {
   applyRichTextImageReserveSize,
@@ -232,7 +232,7 @@ export const prepareStableContentHtml = (html: string, options?: PrepareStableCo
   const normalized = replaceYouTubeIframes(
     normalizeImgTags(stripDangerousTags(safe), options?.articleBodyMedia ?? null),
   )
-  const demoted = demoteRichTextPageHeadings(normalized)
+  const demoted = normalizeTravelArticleHeadings(normalized)
   const truncated = truncateInstagramCaptions(demoted)
   const normalizedLists = normalizeRichTextListFragments(truncated)
   return injectAutoHeadingAnchors(decorateRichImageFrames(applySmartImageLayout(normalizedLists)))

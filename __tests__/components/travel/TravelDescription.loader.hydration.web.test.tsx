@@ -47,6 +47,7 @@ it.each([390, 768, 1440])('hydrates the actual RNW description island at width %
     disconnect() {}
   } as unknown as typeof IntersectionObserver
   const html = '<h1 id="authored-heading">Раздел статьи</h1>'
+    + '<h2 id="zadzierna"><br></h2><p>Перед подъёмом</p><h2 id="zadzierna">Гора Задзерна</h2>'
     + '<p>Канонический текст статьи.</p>'.repeat(400) + `<script>bad()</script><img src="${PHOTO}" onerror="bad()">`
   const tree = createElement(Provider, { value: { travel: { id: 42 } } },
     createElement(Description, { htmlContent: html, serverSanitized: true, noBox: true, contentLang: 'ru' }))
@@ -83,6 +84,8 @@ it.each([390, 768, 1440])('hydrates the actual RNW description island at width %
   expect(island?.querySelector('img')?.getAttribute('style')).toBe('display:block;height:auto;margin:0 auto;aspect-ratio:auto 800/450')
   expect(island?.querySelector('h1')).toBeNull()
   expect(island?.querySelector('h2#authored-heading')?.textContent).toBe('Раздел статьи')
+  expect(island?.querySelectorAll('h2#zadzierna')).toHaveLength(1)
+  expect(island?.querySelector('h2#zadzierna')?.textContent).toBe('Гора Задзерна')
   const errors: unknown[] = []
   let root: ReturnType<typeof hydrateRoot> | undefined
   try {
