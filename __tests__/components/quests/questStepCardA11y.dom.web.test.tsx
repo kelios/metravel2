@@ -121,6 +121,30 @@ describe('QuestStepCard web a11y', () => {
     recordQuestAnswerAttempt.mockClear()
   })
 
+  it('#3656: navigation options have named button semantics and a single tab stop each', async () => {
+    const { host, unmount } = await mount(makeStep('p2'), { showLocationControls: true })
+    try {
+      const toggle = host.querySelector<HTMLElement>('[aria-label="Показать варианты навигации"]')!
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      await act(async () => { toggle.click() })
+      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+
+      const labels = ['Google Maps', 'Organic Maps', 'Waze', 'Яндекс.Навигатор', 'MAPS.ME', 'OpenStreetMap']
+      const options = Array.from(host.querySelectorAll<HTMLElement>('[role="button"]'))
+        .filter((button) => labels.includes(button.textContent ?? ''))
+      expect(options.map((button) => button.textContent)).toEqual(labels)
+      for (const option of options) {
+        expect(option.tabIndex).toBe(0)
+        expect(option.querySelector('[tabindex="0"], button, a[href]')).toBeNull()
+      }
+      await act(async () => { toggle.click() })
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      expect(host.contains(options[0])).toBe(false)
+    } finally {
+      await unmount()
+    }
+  })
+
   it('#3679: hint toggle exposes expanded state and controls the real hint region', async () => {
     const { host, api, unmount } = await mount(makeStep('p2', 'Look at the tail'))
     try {
