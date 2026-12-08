@@ -1,11 +1,12 @@
-import React, { memo, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View, Platform, type StyleProp, type ViewStyle } from 'react-native';
+import React, { memo, useId, useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View, Platform, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useBreakpoints } from '@/hooks/useResponsive';
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout';
 import { CHIP_LAYOUT } from './chipLayout';
+import { webAccessibilityProps } from '@/utils/webProps';
 
 interface ChipProps {
   label: string;
@@ -27,7 +28,10 @@ interface ChipProps {
    * (тот же приём, что `globeSlot` у `LanguageSwitcher`, #1298).
    */
   iconSlotSize?: number;
-  onPress?: () => void;
+  onPress?: (event: GestureResponderEvent) => void;
+  nativeID?: string;
+  /** Optional original taxonomy name, kept separate for web language markup. */
+  sourceLabel?: { text: string; language: string };
   testID?: string;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -45,10 +49,14 @@ function Chip({
   iconVisibility = 'always',
   iconSlotSize,
   onPress,
+  nativeID,
+  sourceLabel,
   testID,
   disabled = false,
   style,
 }: ChipProps) {
+  const generatedLabelId = useId();
+  const qualifiedNameId = Platform.OS === 'web' && sourceLabel ? `${nativeID ?? generatedLabelId}-label` : undefined;
   const colors = useThemedColors(); // ✅ РЕДИЗАЙН: Динамическая поддержка тем
   const iconSlotStyle = useMemo(
     () => (iconSlotSize ? { width: iconSlotSize, height: iconSlotSize, alignItems: 'center' as const, justifyContent: 'center' as const } : null),
@@ -133,7 +141,8 @@ function Chip({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={qualifiedNameId ? undefined : label}
+      {...(qualifiedNameId ? webAccessibilityProps({ 'aria-labelledby': qualifiedNameId }) : null)}
       accessibilityState={{ selected, disabled }}
       // Чип — toggle-кнопка: aria-pressed корректно озвучивает выбор. accessibilityState
       // не маппится в aria в RN Web (Expo 55), поэтому дублируем прямым aria-pressed.
@@ -141,6 +150,7 @@ function Chip({
       onPress={onPress}
       disabled={disabled}
       testID={testID}
+      nativeID={nativeID}
       style={({ pressed, hovered }) => [
         styles.base,
         globalFocusStyles.focusable, // ✅ УЛУЧШЕНИЕ: Добавлен focus-индикатор
@@ -160,8 +170,10 @@ function Chip({
           <View style={[styles.icon, iconSlotStyle]} testID={testID ? `${testID}-icon` : undefined}>{icon}</View>
         )
       ) : null}
-      <Text style={[styles.label, selected && styles.labelSelected]} numberOfLines={1}>
-        {label}
+      <Text nativeID={qualifiedNameId} style={[styles.label, selected && styles.labelSelected]} numberOfLines={sourceLabel ? 2 : 1}>
+        {label}{sourceLabel ? (
+          <Text {...webAccessibilityProps({ lang: sourceLabel.language })}> ({sourceLabel.text})</Text>
+        ) : null}
       </Text>
       {typeof count === 'number' ? (
         <Text style={[styles.count, selected && styles.countSelected]}>({count})</Text>

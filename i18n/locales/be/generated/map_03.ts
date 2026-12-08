@@ -71,6 +71,8 @@ export const mapGenerated3 = {
   "screens.tabs.PlacesScreen.mesta_eff0ba98": "Месцы",
   "screens.tabs.PlacesScreen.mesta_ne_naydeny_bad57b88": "Месцы не знойдзены",
   "screens.tabs.PlacesScreen.mesta_vybrannyh_kategoriy_value1_kartochki_t_005ce7dc": "Месцы выбраных катэгорый: {{value1}}. Карткі кропак, пераход на карту і спасылка на падарожжа.",
+  "screens.tabs.PlacesScreen.selectedCategoryFilters": "Выбраныя катэгорыі",
+  "screens.tabs.PlacesScreen.matchingCategoryFiltersAlreadySelected": "Усе знойдзеныя катэгорыі ўжо выбраныя.",
   "screens.tabs.PlacesScreen.naydennye_kategorii_75a4bdc5": "Знойдзеныя катэгорыі",
   "screens.tabs.PlacesScreen.nayti_kategoriyu_9e5e9459": "Знайсьці катэгорыю...",
   "screens.tabs.PlacesScreen.nayti_mesto_c5e8b835": "Знайсці месца",

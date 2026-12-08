@@ -71,6 +71,8 @@ export const mapGenerated3 = {
   "screens.tabs.PlacesScreen.mesta_eff0ba98": "Места",
   "screens.tabs.PlacesScreen.mesta_ne_naydeny_bad57b88": "Места не найдены",
   "screens.tabs.PlacesScreen.mesta_vybrannyh_kategoriy_value1_kartochki_t_005ce7dc": "Места выбранных категорий: {{value1}}. Карточки точек, переход на карту и ссылка на путешествие.",
+  "screens.tabs.PlacesScreen.selectedCategoryFilters": "Выбранные категории",
+  "screens.tabs.PlacesScreen.matchingCategoryFiltersAlreadySelected": "Все найденные категории уже выбраны.",
   "screens.tabs.PlacesScreen.naydennye_kategorii_75a4bdc5": "Найденные категории",
   "screens.tabs.PlacesScreen.nayti_kategoriyu_9e5e9459": "Найти категорию...",
   "screens.tabs.PlacesScreen.nayti_mesto_c5e8b835": "Найти место",
