@@ -9,7 +9,9 @@ type Departure = {
   top: number
   restoreFocus: boolean
 }
-let currentReturn: Departure | null = null
+type ReturnIntent = { departure: Departure; consumed: boolean; focused: boolean }
+let currentReturn: ReturnIntent | null = null
+let observedHref: string | null = null
 let watchedWindow: Window | null = null
 
 const readDeparture = (state: unknown): Departure | undefined =>
@@ -17,23 +19,35 @@ const readDeparture = (state: unknown): Departure | undefined =>
     ? (state as { [RETURN_KEY]: Departure })[RETURN_KEY]
     : undefined
 
+/** Older browsers cannot tell a popstate observer its departure URL. The
+ * committed app route supplies it; an unknown previous route never restores.
+ */
+export function observeRelatedTravelRoute(pathname: string | undefined) {
+  if (typeof window === 'undefined' || window.navigation) return
+  observedHref = pathname === window.location.pathname ? window.location.href : null
+}
+
 function watchHistory() {
   if (watchedWindow === window) return
   watchedWindow = window
   const navigation = window.navigation
   let previousUrl: string | null = null
-  navigation?.addEventListener('navigate', () => {
+  navigation?.addEventListener('navigate', (event) => {
     // This event fires before the URL changes. History shim state is read
     // later from popstate, not from the separate Navigation API state.
     currentReturn = null
-    previousUrl = window.location.href
+    const currentIndex = navigation.currentEntry?.index
+    previousUrl = event.navigationType === 'traverse' && currentIndex !== undefined
+      && event.destination.index >= 0 && event.destination.index < currentIndex
+      ? window.location.href : null
   })
   window.addEventListener('popstate', (event) => {
     const departure = readDeparture(event.state)
-    currentReturn = departure?.from === window.location.href
-      && (!navigation || departure.to === previousUrl)
-      ? departure : null
+    const previous = navigation ? previousUrl : observedHref
+    currentReturn = departure?.from === window.location.href && departure.to === previous
+      ? { departure, consumed: false, focused: false } : null
     previousUrl = null
+    if (!navigation) observedHref = window.location.href
   })
 }
 
@@ -61,27 +75,31 @@ export function rememberRelatedTravelDeparture(event: Pick<MouseEvent,
 }
 
 export function hasRelatedTravelReturn() {
-  return typeof window !== 'undefined' && currentReturn?.from === window.location.href
+  return typeof window !== 'undefined' && currentReturn?.departure.from === window.location.href
 }
 
 export function restoreRelatedTravelReturn(nav: HTMLElement) {
-  const departure = currentReturn
-  if (!departure || departure.from !== window.location.href) return undefined
+  const intent = currentReturn
+  if (!intent || intent.consumed || !hasRelatedTravelReturn()) return undefined
+  const { departure } = intent
   const readerEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
   let frame: number | undefined
   let timer: number | undefined
   let cancelled = false
-  let focusApplied = false
   const deadline = Date.now() + 900
   const cancel = () => {
     cancelled = true
     if (frame !== undefined) window.cancelAnimationFrame(frame)
     if (timer !== undefined) window.clearTimeout(timer)
-    for (const type of readerEvents) window.removeEventListener(type, cancel, true)
+    for (const type of readerEvents) window.removeEventListener(type, finish, true)
+  }
+  const finish = () => {
+    intent.consumed = true
+    cancel()
   }
   const attempt = () => {
     if (cancelled) return
-    if (!nav.isConnected || !hasRelatedTravelReturn()) {
+    if (!nav.isConnected || currentReturn !== intent) {
       cancel()
       return
     }
@@ -98,19 +116,19 @@ export function restoreRelatedTravelReturn(nav: HTMLElement) {
         // writes directly to the actual browser scroller.
         owner.scrollTop += top - viewport.top - inset
       }
-      if (departure.restoreFocus && !focusApplied) {
+      if (departure.restoreFocus && !intent.focused) {
         link.focus({ preventScroll: true })
-        focusApplied = document.activeElement === link
+        intent.focused = document.activeElement === link
       }
     }
     if (Date.now() >= deadline) {
-      cancel()
+      finish()
     } else {
       // The related graph and article's scroll owner may both defer layout.
       timer = window.setTimeout(() => { frame = window.requestAnimationFrame(attempt) }, 70)
     }
   }
-  for (const type of readerEvents) window.addEventListener(type, cancel, { capture: true, passive: true })
+  for (const type of readerEvents) window.addEventListener(type, finish, { capture: true, passive: true })
   frame = window.requestAnimationFrame(attempt)
   return cancel
 }

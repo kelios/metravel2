@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { hasRelatedTravelReturn, rememberRelatedTravelDeparture, restoreRelatedTravelReturn } from '@/components/travel/details/relatedTravelReturn'
+import { hasRelatedTravelReturn, observeRelatedTravelRoute, rememberRelatedTravelDeparture, restoreRelatedTravelReturn } from '@/components/travel/details/relatedTravelReturn'
 
 jest.mock('@/utils/sectionScrollOffset', () => ({ resolveSectionScrollOffset: () => 75 }))
 
@@ -29,6 +29,7 @@ function activation(target: HTMLElement, overrides: Partial<MouseEvent> = {}) {
 function emulateBack() {
   const entry = history.state
   history.pushState({ id: 'target-id' }, '', targetPath)
+  observeRelatedTravelRoute(targetPath)
   expect(hasRelatedTravelReturn()).toBe(false)
   history.replaceState(entry, '', sourcePath)
   window.dispatchEvent(new PopStateEvent('popstate', { state: entry }))
@@ -70,9 +71,24 @@ describe('article related route Back (#3665)', () => {
     expect(document.activeElement).not.toBe(link)
     window.dispatchEvent(new Event('wheel'))
     owner.scrollTop = 180
+    expect(restoreRelatedTravelReturn(nav)).toBeUndefined()
     jest.advanceTimersByTime(920)
     expect(owner.scrollTop).toBe(180)
     clean?.()
+  })
+
+  it('does not restore after skipping the related destination entry in a browser without Navigation API', () => {
+    const { nav, link } = article()
+    activation(link)
+    const sourceEntry = history.state
+    history.pushState({ id: 'target-id' }, '', targetPath)
+    observeRelatedTravelRoute(targetPath)
+    history.pushState({ id: 'other-id' }, '', '/travels/other')
+    observeRelatedTravelRoute('/travels/other')
+    history.replaceState(sourceEntry, '', sourcePath)
+    window.dispatchEvent(new PopStateEvent('popstate', { state: sourceEntry }))
+    expect(hasRelatedTravelReturn()).toBe(false)
+    expect(restoreRelatedTravelReturn(nav)).toBeUndefined()
   })
 
   it('ignores modified new-tab clicks, and does not restore an unrelated entry at the same source URL', () => {
