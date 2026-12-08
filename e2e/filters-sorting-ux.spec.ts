@@ -131,11 +131,11 @@ test.describe('@smoke Filters and sorting — deterministic catalog integration'
     const sortTrigger = page.getByRole('button', { name: /Сортировка:/i }).first();
 
     await sortTrigger.click();
-    const sortMenu = page.getByRole('dialog', { name: 'Сортировка списка', exact: true });
+    const sortMenu = page.getByRole('menu', { name: 'Сортировка списка', exact: true });
     for (const { id } of filterDictionaries.sortings) {
       await expect(sortMenu.getByTestId(`sort-option-${id}`)).toBeVisible();
     }
-    await sortMenu.getByRole('radio', { name: 'Популярные ↓', exact: true }).click();
+    await sortMenu.getByRole('menuitemradio', { name: 'Популярные ↓', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Сортировка: Популярные ↓', exact: true }),
     ).toBeVisible();
