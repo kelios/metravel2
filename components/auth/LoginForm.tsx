@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     type TextInputInstance,
+    type ViewInstance,
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -22,6 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { loginSchema } from '@/utils/validation';
 import { useYupForm } from '@/hooks/useYupForm';
 import FormFieldWithValidation from '@/components/forms/FormFieldWithValidation';
+import PasswordRecoveryForm from '@/components/auth/PasswordRecoveryForm';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import {
@@ -80,6 +82,15 @@ export default function Login() {
     const [facebookBusy, setFacebookBusy] = useState(false);
     const [appleBusy, setAppleBusy] = useState(false);
     const passwordRef = useRef<TextInputInstance>(null);
+    const forgotPasswordRef = useRef<ViewInstance>(null);
+    const restoreForgotFocus = useRef(false);
+    const [showPasswordRecovery, setShowPasswordRecovery] = useState(false);
+    useEffect(() => {
+        if (!showPasswordRecovery && restoreForgotFocus.current) {
+            restoreForgotFocus.current = false;
+            forgotPasswordRef.current?.focus();
+        }
+    }, [showPasswordRecovery]);
     const mountedRef = useRef(true);
 
     useEffect(() => {
@@ -334,6 +345,16 @@ export default function Login() {
                     <View testID="login-scroll-content" style={styles.bg}>
                         <View style={styles.inner}>
                             <View style={styles.card}>
+                                {showPasswordRecovery && Platform.OS === 'web' ? (
+                                    <PasswordRecoveryForm
+                                        initialEmail={values.email}
+                                        requestReset={sendPassword}
+                                        onBack={() => {
+                                            restoreForgotFocus.current = true;
+                                            setShowPasswordRecovery(false);
+                                        }}
+                                    />
+                                ) : <>
                                 {/* ---------- header ---------- */}
                                 {Platform.OS === 'web' ? (
                                     React.createElement(
@@ -487,7 +508,10 @@ export default function Login() {
                                 />
 
                                 <Pressable
-                                    onPress={() => handleResetPassword(values.email)}
+                                    ref={forgotPasswordRef}
+                                    onPress={Platform.OS === 'web'
+                                        ? () => setShowPasswordRecovery(true)
+                                        : () => void handleResetPassword(values.email)}
                                     disabled={busy}
                                     style={({ pressed }) => [
                                         styles.forgotButton,
@@ -495,7 +519,9 @@ export default function Login() {
                                         globalFocusStyles.focusable,
                                     ]}
                                     accessibilityRole="button"
-                                    accessibilityLabel={i18nT('auth:components.auth.LoginForm.sbrosit_parol_ec9af7c3')}
+                                    accessibilityLabel={Platform.OS === 'web'
+                                        ? i18nT('auth:components.auth.LoginForm.zabyli_parol_05f81115')
+                                        : i18nT('auth:components.auth.LoginForm.sbrosit_parol_ec9af7c3')}
                                 >
                                     <Text style={styles.forgot}>{i18nT('auth:components.auth.LoginForm.zabyli_parol_05f81115')}</Text>
                                 </Pressable>
@@ -520,6 +546,7 @@ export default function Login() {
                                     >
                                         {i18nT('auth:components.auth.LoginForm.zaregistriruytes_2bd038aa')}</Link>
                                 </View>
+                                </>}
                             </View>
                         </View>
                     </View>
