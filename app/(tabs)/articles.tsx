@@ -11,6 +11,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import ContributionBanner from '@/components/common/ContributionBanner'
 import EmailSubscriptionForm from '@/components/common/EmailSubscriptionForm'
 import { useThemedColors } from '@/hooks/useTheme'
+import { asBottomDimension, useViewportScreenBottomInset } from '@/components/layout/bottomChromeInset'
 import { FlashList } from '@shopify/flash-list'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { queryConfigs } from '@/utils/reactQueryConfig'
@@ -52,6 +53,7 @@ export default function TabOneScreen() {
   const isFocused = useIsFocused()
   const router = useRouter()
   const colors = useThemedColors()
+  const { bottom: viewportBottomInset } = useViewportScreenBottomInset()
   const styles = useMemo(() => getStyles(colors), [colors])
   const pageTitleStyle = useMemo(() => getArticlesPageTitleStyle(colors), [colors])
   const pageTitle = i18nT('shared:app.tabs.articles.stati_o_puteshestviyah_marshrutah_i_sovetah__d7db8d4c')
@@ -176,7 +178,15 @@ export default function TabOneScreen() {
             robots="noindex, nofollow"
           />
         )}
-        <View style={styles.container}>
+        <View
+          testID="article-catalogue-content"
+          style={[
+            styles.container,
+            // SafeAreaView adds numeric system insets, invalidating a CSS calc
+            // string. Keep the viewport dock reserve on the ordinary web View.
+            Platform.OS === 'web' && { paddingBottom: asBottomDimension(viewportBottomInset) },
+          ]}
+        >
           <View style={styles.content}>
             {webPageHeading}
             {isError && (

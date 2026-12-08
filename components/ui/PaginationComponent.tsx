@@ -1,5 +1,5 @@
 // ✅ УЛУЧШЕНИЕ: Компонент пагинации с поддержкой темной темы
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
     View,
     Text,
@@ -8,14 +8,16 @@ import {
     TouchableOpacity,
     Platform,
     type TextInputSubmitEditingEvent,
+    type ViewInstance,
 } from "react-native";
 import Feather from '@expo/vector-icons/Feather';
 import { IconButton, Menu } from "@/ui/paper";
 import { useResponsive } from '@/hooks/useResponsive';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
-import { translate as i18nT } from '@/i18n'
+import { formatInteger, translate as i18nT } from '@/i18n'
 import { isPhoneLayout } from '@/utils/phoneLayout';
+import { webAccessibilityProps } from '@/utils/webProps';
 
 
 type Props = {
@@ -267,6 +269,48 @@ function PaginationComponent({
       [pageInput, goToPage1Based]
     );
 
+    const pageSizeTriggerRef = useRef<ViewInstance>(null);
+    const perPageLabel = i18nT('shared:components.ui.PaginationComponent.elementov_na_stranitse_6139edbe');
+    const pageSizeMenu = (layout: 'minimal' | 'mobile' | 'desktop') => {
+        const buttonStyle = { minimal: styles.minimalItemsButton, mobile: styles.mobileItemsButton, desktop: styles.desktopItemsButton }[layout];
+        const textStyle = { minimal: styles.minimalItemsText, mobile: styles.mobileItemsText, desktop: styles.desktopItemsText }[layout];
+        const isWeb = Platform.OS === 'web';
+        return (
+          <Menu
+            visible={menuVisible}
+            onDismiss={() => setMenuVisible(false)}
+            {...(isWeb ? { keyboardAnchorRef: pageSizeTriggerRef, accessibilityLabel: perPageLabel } : null)}
+            anchor={
+              <TouchableOpacity
+                ref={isWeb ? pageSizeTriggerRef : undefined}
+                style={buttonStyle}
+                onPress={() => setMenuVisible(true)}
+                accessibilityLabel={isWeb ? `${perPageLabel}: ${formatInteger(itemsPerPage)}` : perPageLabel}
+                {...(isWeb ? webAccessibilityProps({ role: 'button', 'aria-haspopup': 'menu', 'aria-expanded': menuVisible }) : null)}
+              >
+                <Text style={textStyle}>{itemsPerPage}</Text>
+                {layout === 'desktop' && <Text style={styles.desktopItemsIcon}>▼</Text>}
+              </TouchableOpacity>
+            }
+          >
+            {itemsPerPageOptions.map(option => (
+              <Menu.Item
+                key={option}
+                onPress={() => {
+                  setMenuVisible(false);
+                  if (option !== itemsPerPage) onItemsPerPageChange(option);
+                }}
+                title={layout === 'minimal' ? `${option}`
+                  : layout === 'mobile' ? i18nT('shared:components.ui.PaginationComponent.value1_na_str_7c487abf', { value1: option })
+                  : i18nT('shared:components.ui.PaginationComponent.value1_na_stranitse_b10db32c', { value1: option })}
+                accessibilityState={{ checked: option === itemsPerPage }}
+                {...(isWeb ? { role: 'menuitemradio' as const } : null)}
+              />
+            ))}
+          </Menu>
+        );
+    };
+
     // ==== Очень маленькие экраны
     if (isVerySmall) {
         return (
@@ -305,32 +349,7 @@ function PaginationComponent({
                         accessibilityLabel={i18nT('shared:components.ui.PaginationComponent.sleduyuschaya_stranitsa_b4472dd4')}
                       />
 
-                      <Menu
-                        visible={menuVisible}
-                        onDismiss={() => setMenuVisible(false)}
-                        anchor={
-                            <TouchableOpacity
-                              style={styles.minimalItemsButton}
-                              onPress={() => setMenuVisible(true)}
-                              accessibilityLabel={i18nT('shared:components.ui.PaginationComponent.elementov_na_stranitse_6139edbe')}
-                            >
-                                <Text style={styles.minimalItemsText}>{itemsPerPage}</Text>
-                            </TouchableOpacity>
-                        }
-                      >
-                          {itemsPerPageOptions.map((option) => (
-                            <Menu.Item
-                              key={option}
-                              onPress={() => {
-                                  setMenuVisible(false);
-                                  if (option !== itemsPerPage) onItemsPerPageChange(option);
-                              }}
-                              title={`${option}`}
-                              accessibilityState={{ checked: option === itemsPerPage }}
-                              {...(Platform.OS === 'web' ? { role: 'menuitemradio' as const } : null)}
-                            />
-                          ))}
-                      </Menu>
+                      {pageSizeMenu('minimal')}
                   </View>
               </View>
           </View>
@@ -386,32 +405,7 @@ function PaginationComponent({
                         accessibilityLabel={i18nT('shared:components.ui.PaginationComponent.sleduyuschaya_stranitsa_b4472dd4')}
                       />
 
-                      <Menu
-                        visible={menuVisible}
-                        onDismiss={() => setMenuVisible(false)}
-                        anchor={
-                            <TouchableOpacity
-                              style={styles.mobileItemsButton}
-                              onPress={() => setMenuVisible(true)}
-                              accessibilityLabel={i18nT('shared:components.ui.PaginationComponent.elementov_na_stranitse_6139edbe')}
-                            >
-                                <Text style={styles.mobileItemsText}>{itemsPerPage}</Text>
-                            </TouchableOpacity>
-                        }
-                      >
-                          {itemsPerPageOptions.map((option) => (
-                            <Menu.Item
-                              key={option}
-                              onPress={() => {
-                                  setMenuVisible(false);
-                                  if (option !== itemsPerPage) onItemsPerPageChange(option);
-                              }}
-                              title={i18nT('shared:components.ui.PaginationComponent.value1_na_str_7c487abf', { value1: option })}
-                              accessibilityState={{ checked: option === itemsPerPage }}
-                              {...(Platform.OS === 'web' ? { role: 'menuitemradio' as const } : null)}
-                            />
-                          ))}
-                      </Menu>
+                      {pageSizeMenu('mobile')}
                   </View>
               </View>
           </View>
@@ -466,33 +460,7 @@ function PaginationComponent({
                     accessibilityLabel={i18nT('shared:components.ui.PaginationComponent.sleduyuschaya_stranitsa_b4472dd4')}
                   />
 
-                  <Menu
-                    visible={menuVisible}
-                    onDismiss={() => setMenuVisible(false)}
-                    anchor={
-                        <TouchableOpacity
-                          style={styles.desktopItemsButton}
-                          onPress={() => setMenuVisible(true)}
-                          accessibilityLabel={i18nT('shared:components.ui.PaginationComponent.elementov_na_stranitse_6139edbe')}
-                        >
-                            <Text style={styles.desktopItemsText}>{itemsPerPage}</Text>
-                            <Text style={styles.desktopItemsIcon}>▼</Text>
-                        </TouchableOpacity>
-                    }
-                  >
-                      {itemsPerPageOptions.map((option) => (
-                        <Menu.Item
-                          key={option}
-                          onPress={() => {
-                              setMenuVisible(false);
-                              if (option !== itemsPerPage) onItemsPerPageChange(option);
-                          }}
-                          title={i18nT('shared:components.ui.PaginationComponent.value1_na_stranitse_b10db32c', { value1: option })}
-                          accessibilityState={{ checked: option === itemsPerPage }}
-                          {...(Platform.OS === 'web' ? { role: 'menuitemradio' as const } : null)}
-                        />
-                      ))}
-                  </Menu>
+                  {pageSizeMenu('desktop')}
               </View>
           </View>
       </View>

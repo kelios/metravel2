@@ -87,3 +87,21 @@ describe('ArticleAuthorBanner', () => {
     expect(queryByText('Путешествия автора')).toBeNull()
   })
 })
+
+it('shows existing public name with the role and keeps the original filter link (web fallback)', async () => {
+  const article = {
+    name: 'Archived giveaway',
+    description: '',
+    article_image_thumb_url: '',
+    article_image_thumb_small_url: '',
+    article_type: {} as any,
+    author_id: 1,
+  }
+  const screen = await render(<ArticleAuthorBanner article={article} publicName="" />)
+  expect(screen.getAllByText('Автор путешествия')).toHaveLength(1)
+  await screen.rerender(<ArticleAuthorBanner article={article} publicName="Анна Путешественница" />)
+  expect(screen.getByText('Анна Путешественница')).toBeTruthy()
+  expect(screen.getAllByText('Автор путешествия')).toHaveLength(1)
+  await fireEvent.press(screen.getByLabelText('Открыть путешествия автора Анна Путешественница'))
+  expect(mockPush).toHaveBeenLastCalledWith('/search?user_id=1')
+})

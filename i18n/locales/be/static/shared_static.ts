@@ -130,6 +130,7 @@ export const sharedStaticResources = {
   "profileTabs.countUnavailable": "колькасць недаступная",
   "article.loadFailed": "Не атрымалася загрузіць артыкул",
   "article.checkLink": "Праверце спасылку на артыкул.",
+  "article.giveawayClosed": "Розыгрыш завершаны",
   "article.authorFallback": "Аўтар падарожжа",
   "user.fallbackName": "Карыстальнік",
   "content.untitled": "Без назвы",
