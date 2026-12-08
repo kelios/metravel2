@@ -6,7 +6,7 @@ import {translate} from '@/i18n';
 import {trackReadyBookEvent} from '@/utils/growthFunnelAnalytics';
 
 jest.mock('@/components/books/BooksFrame',()=>({BooksFrame:({children}:React.PropsWithChildren)=><main>{children}</main>}));
-jest.mock('expo-router',()=>({useRouter:()=>({push:jest.fn()})}));
+jest.mock('expo-router',()=>({useRouter:()=>({push:jest.fn()}),useLocalSearchParams:()=>({})}));
 jest.mock('@/utils/growthFunnelAnalytics',()=>({trackReadyBookEvent:jest.fn()}));
 
 it.each(miniDiaries)('makes all six pages and the three independent trips usable for $slug',diary=>{
