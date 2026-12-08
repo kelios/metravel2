@@ -5,6 +5,7 @@ import { View, Pressable, Platform, StyleSheet } from 'react-native';
 import { Article } from '@/types/types';
 import { Card, Title, Paragraph, Text } from '@/ui/paper';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
+import { ArticleArchiveBadge, isArchivedGiveaway } from './ArticleArchiveBadge';
 import { widthPercentageToDP as wp } from 'react-native-responsive-screen';
 import { router, usePathname, type Href } from 'expo-router';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -155,6 +156,7 @@ const ArticleListItem: React.FC<ArticleListItemProps> = ({ article, returnHref }
       </View>
       <Card.Content>
         <Title numberOfLines={2}>{name}</Title>
+        {Platform.OS === 'web' && isArchivedGiveaway(article) && <ArticleArchiveBadge />}
         {!!excerpt && (
           <Paragraph style={styles.htmlText} numberOfLines={4}>
             {excerpt}

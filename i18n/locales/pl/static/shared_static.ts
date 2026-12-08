@@ -130,6 +130,7 @@ export const sharedStaticResources = {
   "profileTabs.countUnavailable": "liczba niedostępna",
   "article.loadFailed": "Nie udało się załadować artykułu",
   "article.checkLink": "Sprawdź link do artykułu.",
+  "article.giveawayClosed": "Konkurs zakończony",
   "article.authorFallback": "Autor podróży",
   "user.fallbackName": "Użytkownik",
   "content.untitled": "Bez tytułu",

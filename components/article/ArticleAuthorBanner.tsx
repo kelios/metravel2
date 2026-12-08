@@ -76,9 +76,10 @@ export function resolveArticleAuthor(article: Article): {
 
 type ArticleAuthorBannerProps = {
   article: Article
+  publicName?: string
 }
 
-function ArticleAuthorBanner({ article }: ArticleAuthorBannerProps) {
+function ArticleAuthorBanner({ article, publicName }: ArticleAuthorBannerProps) {
   const router = useRouter()
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
@@ -91,7 +92,8 @@ function ArticleAuthorBanner({ article }: ArticleAuthorBannerProps) {
 
   if (!author.name && !author.userId) return null
 
-  const authorName = author.name || i18nT('sharedStatic:article.authorFallback')
+  const knownName = author.name || cleanName(publicName, STRICT_PLACEHOLDER)
+  const authorName = knownName || i18nT('sharedStatic:article.authorFallback')
   const content = (
     <>
       <View style={styles.iconWrap}>
@@ -99,9 +101,9 @@ function ArticleAuthorBanner({ article }: ArticleAuthorBannerProps) {
       </View>
       <View style={styles.copy}>
         <Text style={styles.label}>{i18nT('shared:components.article.ArticleAuthorBanner.avtor_puteshestviya_ad2f74e1')}</Text>
-        <Text style={styles.name} numberOfLines={2}>
-          {authorName}
-        </Text>
+        {(knownName || publicName === undefined) ? (
+          <Text style={styles.name} numberOfLines={2}>{authorName}</Text>
+        ) : null}
       </View>
       {!!author.userId && (
         <View style={styles.action}>

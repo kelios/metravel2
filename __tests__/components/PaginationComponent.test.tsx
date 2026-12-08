@@ -1,4 +1,5 @@
 import { render, fireEvent } from '@testing-library/react-native'
+import { Platform } from 'react-native'
 import PaginationComponent from '@/components/ui/PaginationComponent'
 
 jest.mock('@/hooks/useResponsive', () => ({
@@ -130,5 +131,18 @@ describe('PaginationComponent', () => {
     await fireEvent(input, 'submitEditing')
     expect(onPageChange).toHaveBeenCalledWith(4) // 0-based
   })
+
+  it('names the web page-size trigger with its purpose and current value', async () => {
+    const original = Platform.OS
+    try {
+      Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+      const { getByLabelText, queryByLabelText } = await render(<PaginationComponent {...defaultProps} />)
+      expect(getByLabelText('Элементов на странице: 10')).toBeTruthy()
+      expect(queryByLabelText('Элементов на странице')).toBeNull()
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: original, configurable: true })
+    }
+  })
+
 })
 
