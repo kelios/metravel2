@@ -266,7 +266,9 @@ jobs:
   e2e-selective:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Infrastructure changes run the full selected suite, including a serial
+    # performance pass. The 30-minute cap cancelled a 721-test run mid-suite.
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -305,6 +307,9 @@ jobs:
         env:
           # A cold Expo export can outlast the 9-minute local artifact limit.
           E2E_BUILD_TIMEOUT_MS: '720000'
+          # Fault-injection specs require the intended test API to be explicit.
+          E2E_API_URL: http://127.0.0.1:8000
+          E2E_AUTH_MODE: guest
         run: node scripts/run-e2e-changed.js --changed-files-file changed_files.txt
 
       - name: Upload selective e2e decision snapshot
@@ -320,7 +325,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-results
-          path: e2e-results.json
+          path: test-results/e2e-results.json
           if-no-files-found: ignore
 
   quality-summary:
