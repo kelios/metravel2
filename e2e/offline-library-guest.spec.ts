@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test'
+import { waitForMoreSheetController, waitForRuntimeHeader } from './helpers/chrome'
+import { FALLBACK_TRAVEL_ID, FALLBACK_TRAVEL_SLUG, mockFallbackTravelDetails, preacceptCookies } from './helpers/navigation'
+import type { OfflinePackageManifest } from '../services/offline/types'
+
+test.use({ storageState: { cookies: [], origins: [] }, locale: 'ru-RU' })
+
+for (const width of [390, 1440]) {
+  const mobile = width === 390
+  test.describe(`guest offline library at ${width}px`, () => {
+    test.use({ viewport: { width, height: 844 }, isMobile: mobile, hasTouch: mobile })
+
+    test('open from the menu, filter local packages and open from a saved copy (#3628 #3655)', async ({ page }) => {
+      await preacceptCookies(page)
+      await mockFallbackTravelDetails(page)
+      const route = `/travels/${FALLBACK_TRAVEL_SLUG}`
+      await page.addInitScript(({ travelId, travelRoute }) => {
+        if (localStorage.getItem('offline-library-qa-fixture')) return
+        const base = {
+          schemaVersion: 1, authScope: 'public', status: 'ready', pinned: true,
+          includePhotos: false, assetCount: 0, etag: null, updatedAt: null,
+          savedAt: Date.now(), lastOpenedAt: Date.now(),
+        } as const
+        const manifests: OfflinePackageManifest[] = [
+          { ...base, key: `travel:${travelId}`, type: 'travel', sourceId: String(travelId), route: travelRoute, title: 'E2E stable travel details', bytes: 1024 },
+          { ...base, key: 'quest:qa-library', type: 'quest', sourceId: 'qa-library', route: '/quests', title: 'QA library quest', bytes: 1024 },
+        ]
+        localStorage.setItem('offline-catalog:manifest:v1', JSON.stringify(manifests))
+        localStorage.setItem('offline-library-qa-fixture', '1')
+      }, { travelId: FALLBACK_TRAVEL_ID, travelRoute: route })
+      await page.goto('/search', { waitUntil: 'domcontentloaded' })
+      await waitForRuntimeHeader(page)
+
+      if (mobile) {
+        await waitForMoreSheetController(page)
+        await page.getByTestId('mobile-menu-open').tap()
+        await page.getByTestId('footer-more-item-offline').tap()
+      } else {
+        await page.getByTestId('account-menu-anchor').press('Enter')
+        const entry = page.getByRole('link', { name: 'Офлайн-материалы', exact: true })
+        await expect(entry).toHaveAttribute('href', '/offline')
+        await entry.press('Enter')
+      }
+
+      await expect(page).toHaveURL(/\/offline$/)
+      const summary = page.getByTestId('offline-active-filter-summary')
+      await expect(summary).toHaveText(/^2 объекта · 2 КБ$/)
+      await expect(page.getByText('QA library quest', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Карты', exact: true }).click()
+      await expect(summary).toHaveText(/^0 объектов · 0 Б$/)
+      await expect(page.getByText('В этой категории нет офлайн-материалов', { exact: true })).toBeVisible()
+      await expect(page.getByText('Всего занято 2 КБ', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Квесты', exact: true }).click()
+      await expect(summary).toHaveText(/^1 объект · 1 КБ$/)
+      await expect(page.getByText('QA library quest', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Все', exact: true }).click()
+      await expect(summary).toHaveText(/^2 объекта · 2 КБ$/)
+
+      await page.goto(route, { waitUntil: 'domcontentloaded' })
+      const saved = page.getByTestId('offline-save-chip')
+      await expect(saved).toHaveAttribute('aria-label', 'Сохранено офлайн', { timeout: 60_000 })
+      if (mobile) await saved.tap()
+      else await saved.press('Enter')
+      const library = page.getByTestId('offline-save-open-library')
+      await expect(library).toHaveAccessibleName('Офлайн-материалы')
+      if (mobile) await library.tap()
+      else await library.press('Enter')
+      await expect(page).toHaveURL(/\/offline$/)
+      await expect(page.getByTestId(`offline-item-travel:${FALLBACK_TRAVEL_ID}`)).toContainText('Доступно офлайн')
+    })
+  })
+}
