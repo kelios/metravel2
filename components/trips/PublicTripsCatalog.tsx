@@ -59,6 +59,7 @@ function PublicTripsCatalog() {
   const [searchQuery, setSearchQuery] = useState('');
   const hasActiveFilters = hasActivePublicTripFilters(filters);
   const hasActiveSearch = searchQuery.trim().length > 0;
+  const hasActiveQuery = hasActiveFilters || hasActiveSearch;
   // Pending means no confirmed data, including persisted-cache restoration and
   // offline-paused reads. isLoading only covers pending requests already fetching.
   const { data, isPending, isError } = usePublicTrips(filters);
@@ -81,7 +82,7 @@ function PublicTripsCatalog() {
   const showControls =
     !isPending &&
     !isError &&
-    ((filterOptionTrips.length > 0) || hasActiveFilters || hasActiveSearch);
+    (filterOptionTrips.length > 0 || hasActiveQuery);
 
   const openTrip = (trip: PublicTrip) => router.push(`/trips/${trip.id}`);
   const resetFilters = () => setFilters({});
@@ -195,11 +196,14 @@ function PublicTripsCatalog() {
             <EmptyState
               density="compact"
               variant="search"
-              icon={hasActiveFilters || hasActiveSearch ? 'search' : 'compass'}
-              title={hasActiveFilters || hasActiveSearch
+              icon={hasActiveQuery ? 'search' : 'compass'}
+              title={hasActiveQuery
                 ? i18nT('trips:components.trips.PublicTripsCatalog.nichego_ne_naydeno_sbroste_poisk_ili_filtry_06382c80')
                 : i18nT('trips:components.trips.PublicTripsCatalog.poka_net_otkrytyh_poezdok_zaglyanite_pozzhe_fdb683cb')}
-              action={hasActiveFilters || hasActiveSearch ? {
+              description={hasActiveQuery
+                ? undefined
+                : i18nT('trips:components.trips.PublicTripsCatalog.route_catalog_ideas')}
+              action={hasActiveQuery ? {
                 label: i18nT('trips:components.trips.PublicTripsCatalog.sbrosit_09d93db0'),
                 onPress: resetSearchAndFilters,
                 testID: 'public-trips-reset-empty',

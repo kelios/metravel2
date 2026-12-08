@@ -25,6 +25,7 @@ export const tripsGenerated2 = {
   "components.trips.PublicTripsCatalog.poisk_po_poezdkam_5627fcb8": "Пошук поїздкам",
   "components.trips.PublicTripsCatalog.poka_net_otkrytyh_poezdok_zaglyanite_pozzhe_fdb683cb": "Поки що немає відкритих подорожей. Загляньте пізніше.",
   "components.trips.PublicTripsCatalog.publichnye_poezdki_ot_drugih_puteshestvennik_facc5972": "Публічні поїздки від інших мандрівників. Знайшли компанію до душі – подайте заявку «Хочу поїхати». Або організуйте свою поїздку та знайдіть попутників.",
+  "components.trips.PublicTripsCatalog.route_catalog_ideas": "У каталозі маршрутів — ідеї для самостійних поїздок, а не оголошення про пошук попутників.",
   "components.trips.PublicTripsCatalog.sbrosit_09d93db0": "Скинути",
   "components.trips.TripApplyForm.hochu_poehat_4a92c1e8": "Хочу поїхати",
   "components.trips.TripApplyForm.i_ad42550a": "і",

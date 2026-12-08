@@ -25,6 +25,7 @@ export const tripsGenerated2 = {
   "components.trips.PublicTripsCatalog.poisk_po_poezdkam_5627fcb8": "Search by trip",
   "components.trips.PublicTripsCatalog.poka_net_otkrytyh_poezdok_zaglyanite_pozzhe_fdb683cb": "There are no open trips yet. Check back later.",
   "components.trips.PublicTripsCatalog.publichnye_poezdki_ot_drugih_puteshestvennik_facc5972": "Public trips from other travelers. If you find a group you like, submit the “I want to go” application. Or organize your own trip and find travel companions.",
+  "components.trips.PublicTripsCatalog.route_catalog_ideas": "The route catalog has ideas for trips you can plan yourself, not open trips you can join.",
   "components.trips.PublicTripsCatalog.sbrosit_09d93db0": "Reset",
   "components.trips.TripApplyForm.hochu_poehat_4a92c1e8": "I want to go",
   "components.trips.TripApplyForm.i_ad42550a": "and",

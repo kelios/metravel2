@@ -33,9 +33,10 @@ beforeAll(() => {
   jest.doMock('@/components/trips/PublicTripFilters', () => (props: { onChange: (filters: { region: string }) => void }) =>
     require('react').createElement('button', { onClick: () => props.onChange({ region: 'missing' }) }, 'Filter'))
   jest.doMock('@/components/ui/EmptyState', () => (props: {
-    testID: string; action?: { testID: string; onPress: () => void; label: string }
+    testID: string; description?: string; action?: { testID: string; onPress: () => void; label: string }
   }) =>
     require('react').createElement('div', { 'data-testid': props.testID },
+      props.description,
       props.action ? require('react').createElement('button', {
         'data-testid': props.action.testID, onClick: props.action.onPress,
       }, props.action.label) : null))
@@ -97,6 +98,7 @@ it('actual resolved unfiltered empty catalog omits controls and proves the zero-
   expect(container.querySelector('[data-testid="public-trips-organize-account-hint"]')).not.toBeNull()
   const browseRoutes = container.querySelector<HTMLButtonElement>('[data-testid="public-trips-browse-routes"]')!
   expect(browseRoutes).not.toBeNull()
+  expect(container.textContent).toContain('trips:components.trips.PublicTripsCatalog.route_catalog_ideas')
   await ReactActual.act(async () => browseRoutes.click())
   expect(mockPush).toHaveBeenCalledWith('/search')
 })
@@ -129,6 +131,7 @@ it('actual filtered empty results retain the search and cannot claim the no-cont
   await ReactActual.act(async () => container.querySelector('button')!.click())
   expect(container.querySelector('[data-testid="public-trips-reset-empty"]')).not.toBeNull()
   expect(container.querySelector('[data-testid="public-trips-browse-routes"]')).toBeNull()
+  expect(container.textContent).not.toContain('trips:components.trips.PublicTripsCatalog.route_catalog_ideas')
   expect(metrics()).toMatchObject({ publicTripsUnfilteredEmpty: false, searchboxCount: 1 })
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
 })
