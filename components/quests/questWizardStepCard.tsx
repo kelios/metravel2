@@ -335,17 +335,6 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     stepShownAtRef.current = Date.now()
   }, [answerDrafts, questNumericId, step.id])
 
-  const handleChangeText = useCallback((text: string) => {
-    setValue(text)
-    const key = cooldownKey(questNumericId, step.id)
-    if (text) answerDrafts?.set(key, text)
-    else answerDrafts?.delete(key)
-    if (emptyAnswerError) {
-      setEmptyAnswerError(false)
-      setError('')
-    }
-  }, [answerDrafts, emptyAnswerError, questNumericId, step.id])
-
   // #3678/#3679: устойчивые DOM-id области подсказки и сообщения об ошибке.
   const domIdBase = useId()
   const hintRegionId = `${domIdBase}-hint`
@@ -421,6 +410,19 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   // только длина — порог показываем игроку, а не отвечаем «Неверный ответ» на
   // короткий текст.
   const freeTextMinLength = answerDescription.freeTextMinLength
+  const linkedAnswerError = emptyAnswerError || (!!freeTextMinLength && !!error)
+
+  const handleChangeText = useCallback((text: string) => {
+    setValue(text)
+    const key = cooldownKey(questNumericId, step.id)
+    if (text) answerDrafts?.set(key, text)
+    else answerDrafts?.delete(key)
+    if (linkedAnswerError) {
+      setEmptyAnswerError(false)
+      setError('')
+    }
+  }, [answerDrafts, linkedAnswerError, questNumericId, step.id])
+
   // Ответ, который можно подобрать перебором, а не решить: между неверными
   // попытками на таком шаге держим паузу (#1428).
   const isBruteForceable = answerDescription.isBruteForceable
@@ -512,11 +514,11 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
         // RNW снимает фокус с поля после Enter; на пустом вводе он должен
         // остаться в поле, иначе исправлять нечего и некуда (#3678).
         blurOnSubmit: value.trim().length > 0,
-        ...(emptyAnswerError ? { 'aria-invalid': true } : null),
-        'aria-describedby': [freeTextMinLength ? freeTextNoteId : '', emptyAnswerError ? answerErrorId : ''].filter(Boolean).join(' ') || undefined,
+        ...(linkedAnswerError ? { 'aria-invalid': true } : null),
+        'aria-describedby': [freeTextMinLength ? freeTextNoteId : '', linkedAnswerError ? answerErrorId : ''].filter(Boolean).join(' ') || undefined,
       }
     : {}
-  const answerErrorA11yProps: object = Platform.OS === 'web' && emptyAnswerError
+  const answerErrorA11yProps: object = Platform.OS === 'web' && linkedAnswerError
     ? { nativeID: answerErrorId, role: 'alert' }
     : {}
   const navToggleA11yProps: object = Platform.OS === 'web' ? { 'aria-expanded': navExpanded } : {}
