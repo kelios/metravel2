@@ -124,9 +124,9 @@ const createTravel = (id: number) => ({
   name: `Travel ${id}`,
 } as any);
 
-async function setupWeb(dataOverrides: Record<string, unknown> = {}) {
+async function setupWeb(dataOverrides: Record<string, unknown> = {}, facetTotal = 3, facetFetching = false) {
   (Platform as any).OS = 'web';
-  mockedUseQuery.mockImplementation(() => ({ data: { total: 3, facets: {} }, isLoading: false }));
+  mockedUseQuery.mockImplementation(() => ({ data: { total: facetTotal, facets: {} }, isLoading: false, isFetching: facetFetching }));
 
   (global as any).__mockResponsive = {
     width: 1400,
@@ -303,11 +303,29 @@ describe('RouletteScreen', () => {
 
   // #2375: пустая выдача под фильтрами — плитка «Ничего не нашли»; ошибка запроса
   // пустым состоянием не считается.
-  it('shows roulette-empty when the completed request returned no travels', async () => {
-    const { getByTestId, unmount } = await setupWeb({ data: [], total: 0, isEmpty: true });
+  it('keeps the roll available while a previous zero count is being refreshed', async () => {
+    const { queryByTestId, getByLabelText, getByText, unmount } = await setupWeb({}, 0, true);
+    expect(queryByTestId('roulette-confirmed-zero')).toBeNull();
+    expect(getByLabelText('Крутить рулетку')).toBeTruthy();
+    expect(getByText('Нажми на компас: покажем до трёх маршрутов.')).toBeTruthy();
+    await unmount();
+  });
+
+  it('shows just the two predicted slots for a settled two-route pool', async () => {
+    const { getByText, queryByText, unmount } = await setupWeb({}, 2);
+    expect(getByText('Нажми на компас: покажем два маршрута.')).toBeTruthy();
+    expect(getByText('Идея 1')).toBeTruthy();
+    expect(getByText('Идея 2')).toBeTruthy();
+    expect(queryByText('Идея 3')).toBeNull();
+    await unmount();
+  });
+
+  it('offers reset and removes the roll when the facets confirm zero', async () => {
+    const { getByTestId, queryByLabelText, unmount } = await setupWeb({ data: [], total: 0, isEmpty: true }, 0);
 
     await waitFor(() => {
-      expect(getByTestId('roulette-empty')).toBeTruthy();
+      expect(getByTestId('roulette-confirmed-zero')).toBeTruthy();
+      expect(queryByLabelText('Крутить рулетку')).toBeNull();
     });
 
     await unmount();

@@ -2,6 +2,7 @@ import { useTranslation } from '@/i18n/LocaleProvider';
 import { resolveSupportedLocale } from '@/i18n/config';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Platform } from 'react-native';
 
 import ModernFilters from '@/components/listTravel/ModernFilters';
 import { useListTravelFilters } from '@/components/listTravel/hooks/useListTravelFilters';
@@ -125,14 +126,15 @@ export function useRoulette() {
     userId: null,
   });
 
+  const [allCountries, setAllCountries] = useState(false);
   const rouletteQueryParams = useMemo(() => {
     const params = { ...queryParams };
     const hasCountry = Array.isArray(params.countries) && params.countries.length > 0;
-    if (!hasCountry && defaultCountries.length > 0) {
+    if (!allCountries && !hasCountry && defaultCountries.length > 0) {
       params.countries = defaultCountries;
     }
     return params;
-  }, [queryParams, defaultCountries]);
+  }, [queryParams, defaultCountries, allCountries]);
 
   // #2375: панель фильтров и переключение чипов читают тот же выбор стран, что
   // уходит в запрос. Раньше `filter.countries` оставался пустым, пока в запрос
@@ -140,9 +142,9 @@ export function useRoulette() {
   // неотмеченными, хотя выдача считалась по ним.
   const effectiveFilter = useMemo(() => {
     const hasCountry = Array.isArray(filter.countries) && filter.countries.length > 0;
-    if (hasCountry || defaultCountries.length === 0) return filter;
+    if (allCountries || hasCountry || defaultCountries.length === 0) return filter;
     return { ...filter, countries: defaultCountries };
-  }, [filter, defaultCountries]);
+  }, [filter, defaultCountries, allCountries]);
 
   // Выбор по умолчанию для панели: страны по умолчанию не считаются активным
   // фильтром, кнопка «Очистить» появляется только при отклонении от него.
@@ -165,6 +167,14 @@ export function useRoulette() {
   );
 
   const totalCount = facetsData?.total;
+  const web = Platform.OS === 'web';
+  const confirmedCount = web && !resultsLoading && !resultsError ? totalCount : undefined;
+  const resultLimit = Math.min(RESULT_SIZE, confirmedCount ?? RESULT_SIZE);
+  const poolEmpty = confirmedCount === 0;
+  const scopeKey = JSON.stringify([owner, rouletteQueryParams]);
+  const scope = useMemo(() => ({ key: scopeKey }), [scopeKey]);
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
 
   const filterGroups = useMemo<FilterGroup[]>(
     () =>
@@ -238,28 +248,45 @@ export function useRoulette() {
     isQueryEnabled: false,
   });
 
-  const [spinning, setSpinning] = useState(false);
-  const [selection, setSelection] = useState<{ owner: string | null; ids: Travel['id'][] }>({ owner, ids: [] });
-  const result = useMemo(() => selection.owner === owner
-    ? selection.ids.flatMap((id) => (travels ?? []).filter((travel) => travel.id === id))
-    : [], [owner, selection, travels]);
+  const [spinningScope, setSpinningScope] = useState<typeof scope | null>(null);
+  const spinning = spinningScope === scope;
+  const [selection, setSelection] = useState<{ scope: typeof scope; ids: Travel['id'][] } | null>(null);
+  const result = useMemo(() => selection?.scope === scope
+    ? selection.ids.flatMap((id) => {
+      const travel = travels?.find((item) => item.id === id);
+      return travel ? [travel] : [];
+    }).slice(0, resultLimit)
+    : [], [scope, selection, resultLimit, travels]);
+  const [emptySpinScope, setEmptySpinScope] = useState<typeof scope | null>(null);
+  const spinEpochRef = useRef(0);
   const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
       mountedRef.current = false;
       if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
+
+  useEffect(() => {
+    setSelection(null);
+    setEmptySpinScope(null);
+    setSpinningScope(null);
+    return () => {
+      if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
+    };
+  }, [scope]);
 
   const handleSpin = useCallback(async () => {
-    if (spinning) return;
+    if (spinning || poolEmpty) return;
     if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
-    setSpinning(true);
+    const spinEpoch = ++spinEpochRef.current;
+    setSpinningScope(scope);
+    setEmptySpinScope(null);
 
-    let pool: Travel[] = travels || [];
+    let pool: Travel[] = deduplicateTravels(travels || []);
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       const timeoutPromise = new Promise<never>((_, reject) => {
@@ -281,27 +308,33 @@ export function useRoulette() {
       if (timeoutId) clearTimeout(timeoutId);
     }
 
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || currentScope.current !== scope || spinEpochRef.current !== spinEpoch) return;
 
     if (pool.length === 0) {
-      setSelection({ owner, ids: [] });
-      setSpinning(false);
+      setSelection(null);
+      setEmptySpinScope(scope);
+      setSpinningScope(null);
       return;
     }
 
-    const next = shuffle(pool).slice(0, RESULT_SIZE);
+    const next = shuffle(pool).slice(0, resultLimit);
     if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
     spinTimerRef.current = setTimeout(() => {
-      if (!mountedRef.current) return;
-      setSelection({ owner, ids: next.map((travel) => travel.id) });
-      setSpinning(false);
+      if (!mountedRef.current || currentScope.current !== scope || spinEpochRef.current !== spinEpoch) return;
+      setSelection({ scope, ids: next.map((travel) => travel.id) });
+      setSpinningScope(null);
     }, SPIN_DURATION_MS);
-  }, [spinning, travels, refetch, owner]);
+  }, [spinning, poolEmpty, travels, refetch, scope, resultLimit]);
 
   const handleClearAll = useCallback(() => {
+    spinEpochRef.current += 1;
+    if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
     resetFilters();
-    setSelection({ owner, ids: [] });
-  }, [resetFilters, owner]);
+    setAllCountries(false);
+    setSelection(null);
+    setEmptySpinScope(null);
+    setSpinningScope(null);
+  }, [resetFilters]);
 
   const handleFilterChange = useCallback(
     (groupKey: string, optionId: string) => {
@@ -311,23 +344,36 @@ export function useRoulette() {
       const nextValues = current.includes(id)
         ? current.filter((v) => v !== id)
         : [...current, id];
+      if (web && groupKey === 'countries') setAllCountries(nextValues.length === 0);
       onSelect(groupKey, nextValues);
     },
-    [effectiveFilter, onSelect],
+    [effectiveFilter, onSelect, web],
   );
 
-  const showLoading = isLoading || isFetching || filtersLoading;
+  const showLoading = filtersLoading || (!web && (isLoading || isFetching));
 
   const handleResetGroup = useCallback((groupKey: string, values: string[]) => {
+    if (groupKey === 'countries') setAllCountries(false);
     onSelect(groupKey, values);
+  }, [onSelect]);
+
+  const handleAllCountries = useCallback(() => {
+    setAllCountries(true);
+    onSelect('countries', []);
   }, [onSelect]);
 
   return {
     filter: effectiveFilter,
     defaultFilter,
     filterGroups,
-    filtersSummary,
-    poolCountriesLabel,
+    filtersSummary: allCountries ? i18nT('shared:app.tabs.roulette.pool_all_countries') : filtersSummary,
+    poolCountriesLabel: allCountries ? i18nT('shared:app.tabs.roulette.pool_all_countries') : poolCountriesLabel,
+    allCountries,
+    handleAllCountries,
+    poolEmpty,
+    noRollResult: emptySpinScope === scope,
+    resultLimit,
+    confirmedCount,
     activeFiltersCount,
     travels,
     totalCount,
