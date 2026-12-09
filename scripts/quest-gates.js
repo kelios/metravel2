@@ -35,7 +35,9 @@
  *        story не читает — кейс «силуэты», хорватская серия 31.08.2026);
  *      - доля проверяемых: ≥6 обязательных шагов с проверяемым ответом и ≤3
  *        `any_text` среди обязательных; пол точек 8 (детские 6/7) — урок
- *        зимней волны 11.10.2026, где авторы без порога сдавали 2–4 проверяемых;
+ *        зимней волны 11.10.2026, где авторы без порога сдавали 2–4 проверяемых.
+ *        Решение владельца оставить квест исключением — строка в
+ *        `scripts/quest-share-allow.json` с замером (#3787);
  *      - короткий ответ-подстрока: словарный вариант из 3–4 букв сидит внутри
  *        чужого слова (не его словоформы) в тексте, который скан утечек читает
  *        подстрокой («лев» в «слева», «две» в «Медвешчак»), и число из 3–4
@@ -216,8 +218,41 @@ function checkSelfLeak(quest) {
   return findings
 }
 
-/** Доля проверяемых и пол точек (урок зимней волны 11.10.2026). */
-function checkCheckableShare(quest) {
+const SHARE_ALLOW_PATH = 'scripts/quest-share-allow.json'
+const SHARE_ALLOW_CONTRACT_VERSION = 1
+const SHARE_VERDICT_LABELS = { exception: 'исключение владельца', unpublished: 'снят владельцем', history: 'запись для истории' }
+
+/**
+ * Решения владельца по доле (#3787): `quest_id` → вердикт с карточкой, датой и
+ * замером на момент решения. Нет файла или он битый — гейт работает без
+ * исключений, как до #3787, и говорит об этом, а не молчит.
+ */
+function loadShareAllow(allowPath = SHARE_ALLOW_PATH, warn = console.warn) {
+  try {
+    return loadBaseline(path.resolve(process.cwd(), allowPath), SHARE_ALLOW_CONTRACT_VERSION).known || {}
+  } catch (error) {
+    warn(`quest-gates: исключения доли не прочитаны (${error.message}) — доля проверяется без исключений`)
+    return {}
+  }
+}
+
+/** Чем квест хуже замера из записи — по тем нарушениям, что есть сейчас. */
+function shareRegressions(now, measured) {
+  const fields = ['steps', 'checkable', 'freeText']
+  if (!measured || fields.some((field) => !Number.isFinite(measured[field]))) return ['в записи исключения нет замера steps/checkable/freeText']
+  const worse = []
+  if (now.belowFloor && now.steps < measured.steps) worse.push(`точек ${now.steps} < замера ${measured.steps}`)
+  if (now.lowCheckable && now.checkable < measured.checkable) worse.push(`проверяемых ${now.checkable} < замера ${measured.checkable}`)
+  if (now.highFreeText && now.freeText > measured.freeText) worse.push(`any_text ${now.freeText} > замера ${measured.freeText}`)
+  return worse
+}
+
+/**
+ * Доля проверяемых и пол точек (урок зимней волны 11.10.2026). Квест из
+ * `allow` с нарушением не хуже записанного замера получает `exception` —
+ * решение владельца, а не долг; хуже замера — `worse`, и гейт снова красный.
+ */
+function checkCheckableShare(quest, allow = {}) {
   const tags = tagsOf(quest)
   const steps = numberedSteps(quest)
   const required = steps.filter((s) => !isOptional(s))
@@ -225,11 +260,33 @@ function checkCheckableShare(quest) {
   const freeText = required.filter((s) => s.answer_pattern?.type === 'any_text').length
   const floor = pointFloor(tags)
   const kids = tags.includes('kids')
+  const belowFloor = steps.length < floor
+  const lowCheckable = !kids && checkable < MIN_CHECKABLE
+  const highFreeText = !kids && freeText > MAX_FREE_TEXT
   const problems = []
-  if (steps.length < floor) problems.push(`точек ${steps.length} < ${floor}: запас якорей меньше пола — это статья, не квест`)
-  if (!kids && checkable < MIN_CHECKABLE) problems.push(`проверяемых обязательных шагов ${checkable} < ${MIN_CHECKABLE}`)
-  if (!kids && freeText > MAX_FREE_TEXT) problems.push(`any_text среди обязательных ${freeText} > ${MAX_FREE_TEXT}`)
-  return { steps: steps.length, required: required.length, checkable, freeText, floor, kids, problems }
+  if (belowFloor) problems.push(`точек ${steps.length} < ${floor}: запас якорей меньше пола — это статья, не квест`)
+  if (lowCheckable) problems.push(`проверяемых обязательных шагов ${checkable} < ${MIN_CHECKABLE}`)
+  if (highFreeText) problems.push(`any_text среди обязательных ${freeText} > ${MAX_FREE_TEXT}`)
+  const entry = problems.length ? allow[quest.quest_id] : undefined
+  const worse = entry
+    ? shareRegressions({ steps: steps.length, checkable, freeText, belowFloor, lowCheckable, highFreeText }, entry.measured)
+    : []
+  const exception = entry && worse.length === 0 ? entry : null
+  return { steps: steps.length, required: required.length, checkable, freeText, floor, kids, problems, exception, worse }
+}
+
+/** Строка отчёта гейта доли: зелёный, исключение владельца или FAIL. */
+function describeShare(share) {
+  if (share.problems.length === 0) {
+    return { ok: true, detail: `точек ${share.steps}, проверяемых ${share.checkable}, any_text ${share.freeText}${share.kids ? ' (детский: доля не меряется)' : ''}` }
+  }
+  if (share.exception) {
+    const { verdict, card, decided } = share.exception
+    const label = SHARE_VERDICT_LABELS[verdict] || 'исключение владельца'
+    return { ok: true, detail: `${label} (${card}, ${decided}): ${share.problems.join('; ')}` }
+  }
+  const regression = share.worse.length ? `хуже замера исключения: ${share.worse.join('; ')}; ` : ''
+  return { ok: false, detail: `${regression}${share.problems.join('; ')}` }
 }
 
 /**
@@ -449,14 +506,14 @@ async function main() {
     }
   }
 
+  const shareAllow = loadShareAllow()
   for (const quest of quests) {
     const leaks = checkSelfLeak(quest)
     report(`${quest.quest_id}: самоутечка в story/task`, leaks.length === 0,
       leaks.map((f) => `${f.step_id} «${f.answer}» в ${f.where}`).join('; '))
 
-    const share = checkCheckableShare(quest)
-    report(`${quest.quest_id}: доля проверяемых`, share.problems.length === 0,
-      share.problems.length ? share.problems.join('; ') : `точек ${share.steps}, проверяемых ${share.checkable}, any_text ${share.freeText}${share.kids ? ' (детский: доля не меряется)' : ''}`)
+    const share = describeShare(checkCheckableShare(quest, shareAllow))
+    report(`${quest.quest_id}: доля проверяемых`, share.ok, share.detail)
 
     const shorts = checkShortSubstring(quest)
     report(`${quest.quest_id}: короткие ответы-подстроки`, shorts.length === 0,
@@ -487,8 +544,10 @@ module.exports = {
   checkCityAlias,
   checkSelfLeak,
   checkShortSubstring,
+  describeShare,
   evaluateRoute,
   loadRouteAllow,
+  loadShareAllow,
   parseArgs,
   sitemapQuestAliases,
 }
