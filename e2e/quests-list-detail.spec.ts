@@ -6,6 +6,7 @@ import { expectNoHorizontalScroll } from './helpers/layoutAsserts'
 import { isRecoverableReactHydrationError } from './helpers/consoleGuards'
 import { createQuestFixture } from './helpers/questWizardFixture'
 import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth'
+import { seedActionConsents } from './helpers/actionConsent'
 
 const WAIT_MS = 30_000
 const QUEST_DETAIL_URL_RE = /\/quests\/[^/]+\/[^/?#]+/
@@ -567,24 +568,54 @@ for (const width of [390, 1440]) {
 }
 
 
+const REPORT_QUEST_ID = 'e2e-point-report-return'
+const REPORT_QUEST_PATH = `/quests/${questCity.id}/${REPORT_QUEST_ID}`
+
+// This guest → sign-in fixture intentionally belongs to this spec. The shared
+// wizard fixture always starts as an account and must retain that contract.
+async function openPointReportQuest(page: Page, width: number) {
+  const bundle = {
+    ...questBundle,
+    id: 93_657,
+    quest_id: REPORT_QUEST_ID,
+    storage_key: REPORT_QUEST_ID,
+    title: 'E2E-квест: отметка точки',
+    steps: [
+      { ...questBundle.steps[0], id: 1, step_id: 'one', title: 'Точка 1' },
+      { ...questBundle.steps[0], id: 2, step_id: 'two', title: 'Точка 2', order: 2, lat: 53.907, lng: 27.567 },
+    ],
+  }
+  await page.route((url) => url.pathname === '/api/user/me/', route =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 401, json: {} })
+      : route.fallback(),
+  )
+  await page.route(`**/api/quests/serving/${questCity.id}/${REPORT_QUEST_ID}/**`, route => fulfillJson(route, {
+    schema_version: 1, release_id: 'e2e-point-report', city_id: questCity.id,
+    quest_slug: REPORT_QUEST_ID, locale: 'ru', state: 'available',
+    canonical_path: REPORT_QUEST_PATH, ru_source_path: REPORT_QUEST_PATH, versions: [],
+  }))
+  await page.route(`**/api/quests/by-quest-id/${REPORT_QUEST_ID}/**`, route => fulfillJson(route, bundle))
+  await page.route('**/api/travels/near-location/**', route => fulfillJson(route, { results: [], count: 0 }))
+  await page.route('**/api/quest-answer-attempts/bulk/**', route => fulfillJson(route, { accepted: 0, duplicates: 0, rejected: 0 }))
+  await page.route('**/api/quest-progress/**', route => fulfillJson(route, {
+    id: 36_570, quest: bundle.id, quest_id: REPORT_QUEST_ID, current_index: 0,
+    unlocked_index: 0, answers: {}, attempts: {}, hints: {}, skipped: {},
+    show_map: true, completed: false, early_finish: false, updated_at: '2026-08-01T00:00:00Z',
+  }))
+  await preacceptCookies(page)
+  await seedActionConsents(page)
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(REPORT_QUEST_PATH, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Начать квест' }).click()
+}
+
 // #3657: do not send a structured correction merely because sign-in finishes.
 test.describe('quest point report auth return', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
   for (const width of [390, 1440]) {
     test(`returns to point 2 with explicit confirmation at ${width}px`, async ({ page }) => {
       test.slow()
-      const quest = createQuestFixture({
-        questId: 'e2e-point-report-return',
-        questTitle: 'E2E-квест: отметка точки',
-        questNumericId: 93_657,
-        progressId: 36_570,
-        viewport: { width, height: 900 },
-        guest: true,
-        points: [
-          { id: 'one', lat: 53.9023, lng: 27.5619 },
-          { id: 'two', lat: 53.907, lng: 27.567 },
-        ],
-      })
       const reports: string[] = []
       await page.route('**/api/quest-steps/*/inaccuracy-reports/', route => {
         if (route.request().method() !== 'POST') return route.fallback()
@@ -595,7 +626,7 @@ test.describe('quest point report auth return', () => {
           body: JSON.stringify({ step_id: 2, created: true, report_count: 1, needs_review: false }),
         })
       })
-      await quest.open(page)
+      await openPointReportQuest(page, width)
       await page.getByPlaceholder(/Опиши своими словами/).fill('Наблюдение')
       await page.getByTestId('quest-step-check').click()
       await expect(page.getByText('Точка 2', { exact: true }).first()).toBeVisible()
@@ -605,7 +636,7 @@ test.describe('quest point report auth return', () => {
       const loginParams = new URL(page.url()).searchParams
       expect(loginParams.get('intent')).toBe('quest-point-report')
       const redirect = loginParams.get('redirect')
-      expect(redirect).toBe('/quests/1/e2e-point-report-return?reportPoint=2')
+      expect(redirect).toBe(`${REPORT_QUEST_PATH}?reportPoint=2`)
       expect(reports).toEqual([])
 
       await page.goBack()
