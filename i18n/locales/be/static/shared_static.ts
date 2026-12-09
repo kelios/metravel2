@@ -247,6 +247,8 @@ export const sharedStaticResources = {
   "appDownload.page.seoTitle": "Дадатак для iPhone і Android | MeTravel",
   "appDownload.page.seoDescription": "Скачайце мабільны дадатак MeTravel для iPhone і Android: карта месцаў і маршрутаў, гарадскія квэсты і даведнікі афлайн. Бясплатна ў App Store і Google Play.",
   "appDownload.page.heroSubtitle": "Карта месцаў, гарадскія квэсты і даведнікі — афлайн, з захаваннем абранага. Дадатак даступны для iPhone, iPad і Android.",
+  "travelWeather.choosePoint": "Кропка прагнозу",
+  "travelWeather.pointNumber": "Кропка {{number}}",
   "appDownload.page.platformNote": "iOS 16.4+ · Android 8.0+ · бясплатна",
   "appDownload.page.availability": "Даступна ў App Store і Google Play",
   "appDownload.page.step1Title": "Адкрыйце App Store або Google Play",
