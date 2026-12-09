@@ -9,6 +9,7 @@ import QuestStepInaccuracyAction from '@/components/quests/QuestStepInaccuracyAc
 const mockReport = jest.fn()
 const mockRequireAuth = jest.fn()
 let mockIsAuthenticated = true
+let mockAuthReady = true
 
 jest.mock('@/api/questStepInaccuracy', () => ({
   reportQuestStepInaccuracy: (...args: unknown[]) => mockReport(...args),
@@ -17,7 +18,7 @@ jest.mock('@/api/questStepInaccuracy', () => ({
 jest.mock('@/hooks/useRequireAuth', () => ({
   useRequireAuth: () => ({
     isAuthenticated: mockIsAuthenticated,
-    authReady: true,
+    authReady: mockAuthReady,
     requireAuth: mockRequireAuth,
   }),
 }))
@@ -39,6 +40,7 @@ describe('QuestStepInaccuracyAction', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockIsAuthenticated = true
+    mockAuthReady = true
     mockReport.mockResolvedValue({ stepId: 903, created: true, reportCount: 1, needsReview: false })
   })
 
@@ -74,6 +76,18 @@ describe('QuestStepInaccuracyAction', () => {
     await fireEvent.press(view.getByTestId('quest-step-inaccuracy-button'))
 
     expect(mockRequireAuth).toHaveBeenCalledTimes(1)
+    expect(mockReport).not.toHaveBeenCalled()
+  })
+
+  it('does not open confirmation until authentication is ready', async () => {
+    mockAuthReady = false
+    const action = <QuestStepInaccuracyAction stepNumericId={903} resumeConfirmation />
+    const view = await render(action)
+    expect(view.queryByLabelText('Отправить отметку')).toBeNull()
+    mockAuthReady = true
+    // Changing a prop forces the memoized component to read the new mock auth snapshot.
+    await view.rerender(<QuestStepInaccuracyAction stepNumericId={903} resumeConfirmation testID="ready-report" />)
+    expect(view.getByLabelText('Отправить отметку')).toBeTruthy()
     expect(mockReport).not.toHaveBeenCalled()
   })
 

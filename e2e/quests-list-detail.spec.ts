@@ -602,7 +602,9 @@ test.describe('quest point report auth return', () => {
       const report = page.getByTestId('quest-step-inaccuracy-button')
       await report.click()
       await expect(page.getByText('Войдите, чтобы сообщить об изменении места')).toBeVisible()
-      const redirect = new URL(page.url()).searchParams.get('redirect')
+      const loginParams = new URL(page.url()).searchParams
+      expect(loginParams.get('intent')).toBe('quest-point-report')
+      const redirect = loginParams.get('redirect')
       expect(redirect).toBe('/quests/1/e2e-point-report-return?reportPoint=2')
       expect(reports).toEqual([])
 

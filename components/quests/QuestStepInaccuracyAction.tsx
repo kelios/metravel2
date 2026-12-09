@@ -44,8 +44,9 @@ function QuestStepInaccuracyAction({
   const redirect = Platform.OS === 'web' && typeof window !== 'undefined'
     ? buildQuestPointReportRedirect(getWebRedirectPath(), stepNumericId)
     : undefined
-  const { isAuthenticated, authReady, requireAuth } = useRequireAuth({ intent: 'report', redirect })
-  const confirm = isAuthenticated && resumeConfirmation
+  const intent = Platform.OS === 'web' ? 'quest-point-report' : 'report'
+  const { isAuthenticated, authReady, requireAuth } = useRequireAuth({ intent, redirect })
+  const confirm = authReady && isAuthenticated && resumeConfirmation
   const sendButtonRef = useRef<ComponentRef<typeof Pressable>>(null)
   useEffect(() => {
     if (!confirm || Platform.OS !== 'web') return

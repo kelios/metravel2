@@ -2,12 +2,18 @@
 import {
   buildQuestPointReportRedirect, rememberQuestPointReport, takeQuestPointReport,
 } from '@/components/quests/questPointReportNavigation'
+import { resolveAuthIntentCopy } from '@/utils/authIntentCopy'
 
 describe('quest report return identity (#3657)', () => {
   const firstQuest = '/pl/quests/15/lida-kids-castle-squire'
   beforeEach(() => {
     window.sessionStorage.clear()
     window.history.replaceState(null, '', firstQuest + '?view=map#route')
+  })
+
+  it('keeps the existing native report sign-in and explains the distinct web intent', () => {
+    expect(resolveAuthIntentCopy('report')).toBeNull()
+    expect(resolveAuthIntentCopy('quest-point-report')?.title).toBe('Войдите, чтобы сообщить об изменении места')
   })
 
   it('keeps locale and other URL state, consumes the authenticated enquiry once', () => {
