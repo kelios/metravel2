@@ -145,11 +145,12 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
         const isFixtureRecommendation = (request: Request) => {
           const url = new URL(request.url())
           return request.method() === 'GET' && url.origin === new URL(page.url()).origin &&
-            url.pathname === '/api/travels/near-location/' && url.searchParams.size === 4 &&
-            url.searchParams.get('city') === quest.city.name &&
+            // On web the quest requests the first stop alone, with an
+            // eight-result buffer before it filters to four unique nearby items.
+            url.pathname === '/api/travels/near-location/' && url.searchParams.size === 3 &&
             url.searchParams.get('lat') === String(firstPoint.lat) &&
             url.searchParams.get('lng') === String(firstPoint.lng) &&
-            url.searchParams.get('limit') === '4'
+            url.searchParams.get('limit') === '8'
         }
         page.on('requestfailed', (request) => {
           const error = request.failure()?.errorText ?? null
