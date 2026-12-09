@@ -410,6 +410,9 @@ export function MenuKeyboard({ panel, returnFocusRef, itemRole, onDismiss }: Men
         return
       }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return
+      // An embedded settings radio group owns arrows while focus is inside it.
+      if (itemRole !== 'radio' && event.target instanceof Element
+        && panel.contains(event.target) && event.target.closest('[role="radiogroup"]')) return
       const items = menuOwnItems(panel, itemRole)
       if (items.length === 0) return
       event.preventDefault()

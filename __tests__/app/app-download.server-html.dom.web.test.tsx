@@ -32,6 +32,18 @@ const renderPage = () => {
   return host
 }
 
+it('nests feature and installation item headings directly under their section headings', () => {
+  const host = renderPage()
+  const headings = Array.from(host.querySelectorAll('h1,h2,h3,h4'))
+  for (const [label, childCount] of [['Что внутри', 4], ['Как установить', 3]] as const) {
+    const index = headings.findIndex(node => node.tagName === 'H2' && node.textContent === label)
+    expect(index).toBeGreaterThan(0)
+    const nextSection = headings.findIndex((node, at) => at > index && node.tagName === 'H2')
+    const children = headings.slice(index + 1, nextSection < 0 ? undefined : nextSection)
+    expect(children.map(node => node.tagName)).toEqual(Array(childCount).fill('H3'))
+  }
+})
+
 it('renders both store buttons as real links in the server HTML', () => {
   const host = renderPage()
   for (const url of [identity.APP_STORE_APP_URL, identity.GOOGLE_PLAY_APP_URL]) {

@@ -20,6 +20,7 @@ import InstantSEO from '@/components/seo/LazyInstantSEO';
 import ModernFilters from '@/components/listTravel/ModernFilters';
 import RenderTravelItem from '@/components/listTravel/RenderTravelItem';
 import UIButton from '@/components/ui/Button';
+import ScreenHeader from '@/components/ui/ScreenHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import type { Travel } from '@/types/types';
 
@@ -172,7 +173,7 @@ export default function RouletteScreen() {
   const isFocused = useIsFocused();
   const { isPhone, isLargePhone, width } = useResponsive();
   // #2099: на телефоне название раздела и «←» рисует строка HeaderContextBar.
-  useScreenHeader({ title: i18nT('navigationStatic:constants.headerNavigation.sluchaynyy_marshrut_3f437e35') });
+  const header = useScreenHeader({ title: i18nT('navigationStatic:constants.headerNavigation.sluchaynyy_marshrut_3f437e35') });
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -301,7 +302,14 @@ export default function RouletteScreen() {
         />
       )}
 
-      <View style={[styles.container, isMobile && styles.containerMobile]}>
+      <View
+        style={[styles.container, isMobile && styles.containerMobile]}
+        {...(Platform.OS === 'web' ? {
+          role: 'main' as const,
+          nativeID: isFocused ? 'route-main-content' : undefined,
+          tabIndex: -1 as const,
+        } : {})}
+      >
         {!isMobile && (
           <View style={styles.sidebar}>
             <FiltersPanel
@@ -323,6 +331,7 @@ export default function RouletteScreen() {
         )}
 
         <View style={[styles.main, isMobile && styles.mainMobile]}>
+          <ScreenHeader header={header} />
           <View style={[styles.heroRow, isMobile && styles.heroRowMobile]}>
             <View style={[styles.heroTextBlock, isMobile && styles.heroTextBlockMobile]}>
               <Text style={styles.heroTitle}>{i18nT('shared:app.tabs.roulette.ne_znaesh_kuda_poehat_aa17da72')}</Text>

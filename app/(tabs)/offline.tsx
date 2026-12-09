@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { Stack, type Href, useRouter } from 'expo-router';
+import { Stack, type Href, useIsFocused, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
@@ -23,6 +23,11 @@ import { routeMetadata } from '@/utils/seoRoutes/routeMetadata';
 import { prepareTravelOfflineOpen } from '@/components/offline/prepareTravelOfflineOpen';
 
 type Filter = 'all' | OfflineContentType;
+const itemAction = (label: string, title: string) => ({
+  label,
+  accessibilityLabel: `${label}: ${title}`,
+});
+
 
 const FILTERS: Array<{ value: Filter; labelKey: 'all' | 'travels' | 'articles' | 'quests' | 'maps' }> = [
   { value: 'all', labelKey: 'all' },
@@ -35,6 +40,7 @@ const FILTERS: Array<{ value: Filter; labelKey: 'all' | 'travels' | 'articles' |
 export default function OfflineLibraryScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const isFocused = useIsFocused();
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { userId } = useAuth();
@@ -139,7 +145,7 @@ export default function OfflineLibraryScreen() {
                 {item.status === 'ready' ? (
                   <>
                     <Button
-                      label={item.type === 'travel' && travelReaderState === 'failed' ? t('offline:retry') : t('offline:open')}
+                      {...itemAction(item.type === 'travel' && travelReaderState === 'failed' ? t('offline:retry') : t('offline:open'), item.title)}
                       variant="secondary"
                       size="sm"
                       loading={item.type === 'travel' && travelReaderState === 'loading'}
@@ -153,13 +159,13 @@ export default function OfflineLibraryScreen() {
                       icon={<Feather name="arrow-right" size={16} color={colors.primaryDark} />}
                     />
                     <Button
-                      label={t('offline:update')}
+                      {...itemAction(t('offline:update'), item.title)}
                       variant="ghost"
                       size="sm"
                       onPress={() => router.push(item.route as Href)}
                     />
                     <Button
-                      label={item.pinned ? t('offline:unpin') : t('offline:pin')}
+                      {...itemAction(item.pinned ? t('offline:unpin') : t('offline:pin'), item.title)}
                       variant="ghost"
                       size="sm"
                       onPress={() => setPinned(item.key, !item.pinned)}
@@ -167,7 +173,7 @@ export default function OfflineLibraryScreen() {
                   </>
                 ) : (
                   <Button
-                    label={t('offline:retry')}
+                    {...itemAction(t('offline:retry'), item.title)}
                     variant="secondary"
                     size="sm"
                     onPress={() => router.push(item.route as Href)}
@@ -175,7 +181,7 @@ export default function OfflineLibraryScreen() {
                   />
                 )}
                 <Button
-                  label={t('offline:remove')}
+                  {...itemAction(t('offline:remove'), item.title)}
                   variant="danger-outline"
                   size="sm"
                   onPress={() => handleRemove(item)}
@@ -218,7 +224,7 @@ export default function OfflineLibraryScreen() {
                 {operation.status === 'failed' ? (
                   <>
                     <Button
-                      label={t('offline:retry')}
+                      {...itemAction(t('offline:retry'), operation.title)}
                       variant="secondary"
                       size="sm"
                       onPress={() => {
@@ -226,7 +232,7 @@ export default function OfflineLibraryScreen() {
                       }}
                     />
                     <Button
-                      label={t('offline:remove')}
+                      {...itemAction(t('offline:remove'), operation.title)}
                       variant="danger-outline"
                       size="sm"
                       onPress={() => clearOperation(operation.key)}
@@ -234,7 +240,7 @@ export default function OfflineLibraryScreen() {
                   </>
                 ) : (
                   <Button
-                    label={t('offline:cancel')}
+                    {...itemAction(t('offline:cancel'), operation.title)}
                     variant="ghost"
                     size="sm"
                     onPress={() => cancelOperation(operation.key)}
@@ -251,10 +257,18 @@ export default function OfflineLibraryScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: t('offline:title') }} />
-      <ScrollView style={webTouchScrollStyle} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={webTouchScrollStyle}
+        contentContainerStyle={styles.content}
+        {...(Platform.OS === 'web' ? {
+          role: 'main' as const,
+          nativeID: isFocused ? 'route-main-content' : undefined,
+          tabIndex: -1 as const,
+        } : {})}
+      >
         <View style={styles.header}>
           <View>
-            <Text style={styles.title}>{t('offline:title')}</Text>
+            <Text style={styles.title} accessibilityRole="header" aria-level={1}>{t('offline:title')}</Text>
             <Text style={styles.subtitle} testID="offline-active-filter-summary" accessibilityLiveRegion="polite">
               {t('offline:summary', {
                 count: formatInteger(packageCount),

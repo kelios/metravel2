@@ -50,6 +50,14 @@ describe('InactiveScreenBoundary (#2910)', () => {
     expect(out).toContain('tabindex="-1"')
   })
 
+  it.each(['/offline', '/roulette'])('does not duplicate the main landmark skip target on %s', (pathname) => {
+    Platform.OS = 'web'
+    mockPathname = pathname
+    const out = html(<InactiveScreenBoundary><main id="route-main-content" tabIndex={-1}>Page</main></InactiveScreenBoundary>)
+    expect(out.match(/id="route-main-content"/g)).toHaveLength(1)
+    expect(out).toContain('<main id="route-main-content" tabindex="-1">')
+  })
+
   it('hides a blurred web screen without unmounting it', () => {
     Platform.OS = 'web'
     mockFocused = false

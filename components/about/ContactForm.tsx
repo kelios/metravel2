@@ -80,6 +80,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
 }) => {
   const styles = useAboutStyles();
   const colors = useThemedColors();
+  const emailErrorId = React.useId();
   return (
   <View style={styles.contactSection}>
     <View style={styles.contactHeader}>
@@ -151,6 +152,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
 
       <TextInput
         ref={emailRef}
+        {...(Platform.OS === 'web' && invalidEmail ? { 'aria-invalid': true, 'aria-describedby': emailErrorId } : {})}
         style={[
           styles.input,
           invalidEmail && styles.inputErr,
@@ -171,9 +173,13 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         onBlur={onBlurEmail}
         onSubmitEditing={onSubmitEditingMessage}
       />
-      {invalidEmail && (
-        <View style={styles.errorContainer}>
-          <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.nevernyy_e_mail_31ba55fd')}</Text>
+      {(Platform.OS === 'web' || invalidEmail) && (
+        <View
+          style={invalidEmail ? styles.errorContainer : undefined}
+          testID="contact-email-error"
+          {...(Platform.OS === 'web' ? { nativeID: emailErrorId, 'aria-live': 'polite' as const } : {})}
+        >
+          {invalidEmail && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.nevernyy_e_mail_31ba55fd')}</Text>}
         </View>
       )}
 

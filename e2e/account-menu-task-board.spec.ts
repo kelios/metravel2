@@ -127,15 +127,33 @@ test.describe('@smoke AccountMenu: task-board item visibility', () => {
 test.describe('@smoke AccountMenu: task-board item hidden for guest', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test('guest does NOT see the task-board item', async ({ page }) => {
+  test('guest sees no task-board item and keeps arrows inside each theme setting (#3696)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await preacceptCookies(page)
     await gotoWithRetry(page, '/', { waitUntil: 'domcontentloaded', timeout: 60_000, attempts: 4 })
 
-    await openAccountMenu(page)
+    const menu = await openAccountMenu(page)
 
-    // guest menu shows login entry, never the task board
-    await expect(menuAction(page, 'Войти')).toBeVisible({ timeout: 10_000 })
+    // Guest menu shows login, never the task board.
+    const login = menuAction(page, 'Войти')
+    await expect(login).toBeVisible({ timeout: 10_000 })
     await expect(taskBoardItem(page)).toHaveCount(0)
+    await login.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(menu.locator('[role="radio"]:focus')).toHaveCount(0)
+
+    for (const id of ['theme-toggle', 'seasonal-theme-toggle']) {
+      const group = menu.getByTestId(id)
+      const selected = group.getByRole('radio', { checked: true })
+      const before = await selected.getAttribute('data-testid')
+      await selected.focus()
+      await page.keyboard.press('ArrowDown')
+      await expect(selected).toBeFocused()
+      await expect(selected).toHaveAttribute('tabindex', '0')
+      expect(await selected.getAttribute('data-testid')).not.toBe(before)
+      await page.keyboard.press('ArrowUp')
+      await expect(selected).toHaveAttribute('data-testid', before!)
+      await expect(selected).toBeFocused()
+    }
   })
 })

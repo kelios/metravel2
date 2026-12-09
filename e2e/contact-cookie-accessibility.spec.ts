@@ -34,6 +34,24 @@ for(const width of [390,1440]){
       await expect(page.getByRole('checkbox',{name:'Согласен на обработку персональных данных',exact:true})).toBeFocused()
     })
 
+    test('@smoke links the email error without changing the address or sending the form (#3732)',async({page})=>{
+      await page.goto('/about',{waitUntil:'domcontentloaded'})
+      const email=page.getByPlaceholder('Email',{exact:true})
+      await email.fill('qa')
+      await email.blur()
+      await expect(email).toHaveAttribute('aria-invalid','true')
+      const id=await email.getAttribute('aria-describedby')
+      expect(id).toBeTruthy()
+      const error=page.locator(`[id="${id}"]`)
+      await expect(error).toHaveAttribute('aria-live','polite')
+      await expect(error).toContainText('Неверный e-mail')
+      await email.fill('qa@example.com')
+      await email.blur()
+      await expect(email).not.toHaveAttribute('aria-invalid','true')
+      await expect(email).not.toHaveAttribute('aria-describedby',/.+/)
+      await expect(error).toBeEmpty()
+    })
+
     test('@smoke names and toggles one cookie choice without saving (#3636)',async({page})=>{
       await page.goto('/cookies',{waitUntil:'domcontentloaded'})
       const group=page.getByRole('radiogroup',{name:'Аналитические инструменты',exact:true})
