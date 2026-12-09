@@ -20,7 +20,9 @@ const {
   findPrivateParams,
   formatReport,
   hamming,
+  isUnnamedCaption,
   isVagueAnchor,
+  placeNameStems,
   questLinks,
   runChecks,
   textMarkers,
@@ -56,6 +58,42 @@ describe('article-acceptance-check: правила по отдельности',
     expect(findPeopleInCaption('Холмы за окном поезда')).toBeNull();
     expect(findPeopleInCaption('Каменные ворота у Наскального')).toBeNull();
     expect(findPeopleInCaption('Карьер в Забежуве: известняковая стена над водой')).toBeNull();
+  });
+
+  it('требует в подписи название места, а не описание кадра', () => {
+    const stems = placeNameStems({ cityName: 'Краков', countryName: 'Польша', points: ['Замок Тенчин / Zamek Tenczyn'] });
+    expect(isUnnamedCaption('Замок за прудом и зелёными зарослями', stems)).toBe(true);
+    expect(isUnnamedCaption('Пруд с кувшинками в зелёном парке', stems)).toBe(true);
+    expect(isUnnamedCaption('Замок на скале', stems)).toBe(true);
+    expect(isUnnamedCaption('Замок в Бендзине', stems)).toBe(false);
+    expect(isUnnamedCaption('Холмы у Могилян', stems)).toBe(false);
+    expect(isUnnamedCaption('Залив Криспинов (Zalew Kryspinów)', stems)).toBe(false);
+    expect(isUnnamedCaption('Форт № 31 «Святой Бенедикт»', stems)).toBe(false);
+    expect(isUnnamedCaption('Мирский замок: красные башни под облаками', stems)).toBe(false);
+    expect(isUnnamedCaption('Краков на велосипеде', stems)).toBe(false);
+    expect(isUnnamedCaption('Тенчин зимой', stems)).toBe(false);
+    expect(isUnnamedCaption('', stems)).toBe(false);
+    // Вторая фраза с заглавной — не имя; сокращение перед именем — имя.
+    expect(isUnnamedCaption('Замок на скале. Вид снизу', stems)).toBe(true);
+    expect(isUnnamedCaption('Берег оз. Нарочь', stems)).toBe(false);
+    // Нарицательные прилагательные на -ский имени не дают.
+    expect(isUnnamedCaption('Готический костёл на холме', stems)).toBe(true);
+    expect(isUnnamedCaption('Городская площадь вечером', stems)).toBe(true);
+  });
+
+  it('берёт основы имён из составных cityName/страны, а не нарицательные слова', () => {
+    // cityName на проде — часто имя первой точки: «Замок Мальборк», «Мёртвое озеро».
+    expect([...placeNameStems({ cityName: 'Замок Мальборк (Muzeum Zamkowe w Malborku)', countryName: 'Польша, Чехия' })])
+      .toEqual(['мальб', 'польш', 'чехия']);
+    expect([...placeNameStems({ cityName: 'Мирский Замок' })]).toEqual(['мирск']);
+    const wawel = placeNameStems({ points: ['Вавельский замок', 'Готический костёл'] });
+    expect([...wawel]).toEqual(['вавел']);
+    expect(isUnnamedCaption('Вавель на рассвете', wawel)).toBe(false);
+    expect([...placeNameStems({ cityName: 'Мёртвое озеро' })]).toEqual([]);
+    expect([...placeNameStems({ cityName: 'Ошмяны - Боруны - граница Минской области' })]).toEqual(['ошмян', 'борун', 'минск']);
+    const stems = placeNameStems({ cityName: 'Замок Мальборк', countryName: 'Польша' });
+    expect(isUnnamedCaption('Замок на скале', stems)).toBe(true);
+    expect(isUnnamedCaption('Мальборк с реки', stems)).toBe(false);
   });
 
   it('разбирает img: абсолютный src, alt с сущностями', () => {
@@ -305,7 +343,7 @@ describe('article-acceptance-check: прогон по статье', () => {
     description: [
       '<p>Крючок.</p>',
       `<p><img src="${img('a')}" alt="Руины замка в Ойцове" /></p>`,
-      `<p><img src="${img('b')}" alt="Тропа к замку" /></p>`,
+      `<p><img src="${img('b')}" alt="Тропа к замку в Ойцове" /></p>`,
       '<h2>Что рядом</h2><ul><li><a href="/travels/x">x</a></li></ul>',
       '<h2>Квесты по городам рядом</h2><ul><li><a href="/quests/1/krakow-dragon">Дракон</a></li></ul>',
     ].join(''),
@@ -346,7 +384,7 @@ describe('article-acceptance-check: прогон по статье', () => {
   it('ловит дубль кадра, address-image, людей в alt, пропавший комментарий редакции и sid=', async () => {
     const detail = {
       ...baseDetail,
-      description: `${baseDetail.description}<h2>Практическая информация</h2><p><img src="${ORIGIN}/address-image/1/conversions/p.webp" alt="Мы на вершине" /></p><p><a href="https://booking.com/h?sid=1">жильё</a></p>`,
+      description: `${baseDetail.description}<h2>Практическая информация</h2><p><img src="${ORIGIN}/address-image/1/conversions/p.webp" alt="Мы на вершине Сокольицы" /></p><p><a href="https://booking.com/h?sid=1">жильё</a></p>`,
     };
     const routesWithPoint = {
       ...routes(detail, { a: Buffer.from('SAME'), b: Buffer.from('SAME'), g: Buffer.from('G') }, [{ id: 5, user: 104 }]),

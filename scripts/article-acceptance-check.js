@@ -13,6 +13,8 @@
  *     копия того же снимка md5 не ловит, #1980); галерея — подписи и дубли;
  *   - люди в подписях: alt и `gallery[].caption` с точки зрения места
  *     (правило владельца 20.09.2026), шаблон с кириллическими границами слов;
+ *   - подпись называет место: «Замок в Бендзине», а не «замок на скале»
+ *     (правило владельца 09.12.2026), признаки имени — `isUnnamedCaption`;
  *   - структура: «Что рядом» ровно один, «Квесты по городам рядом» ровно один,
  *     каждая ссылка квеста — пара (city_id, quest_id) из `/api/quests/`;
  *   - комментарий редакции: ровно один верхнеуровневый от user 120;
@@ -216,6 +218,59 @@ function checkBodyStructure(html) {
 function findPeopleInCaption(text) {
   const m = String(text || '').match(PEOPLE_IN_CAPTION_RE);
   return m ? m[1] : null;
+}
+
+// Подпись называет место (решение владельца 09.12.2026: «замок Бендзин», а не
+// «замок на скале»). Имя видно по любому признаку: латиница (польское имя),
+// кавычки, номер, слово с заглавной не в начале, имя-прилагательное первым
+// словом («Мирский замок», «Брестская крепость») или первое слово — город,
+// страна или имя точки этой статьи («Краков на велосипеде»).
+const CYRILLIC_WORD_RE = /[А-Яа-яЁёІіЎў]+(?:-[А-Яа-яЁёІіЎў]+)*/gu;
+const CAPITALIZED_RE = /^[А-ЯЁІЎ]/u;
+const NAME_MARK_RE = /[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż]|[«»"„“]|\d|№/u;
+const PROPER_ADJECTIVE_RE = /(?:ск|цк)(?:ий|ая|ое|ие|ого|ой|ую|их)$/u;
+// Нарицательные прилагательные на -ский: «Готический костёл», «Городская площадь» — не имя.
+const COMMON_ADJECTIVE_RE = /ческ|^(?:городск|морск|сельск|деревенск)/u;
+// Части составного имени: «Польша, Чехия», «Ошмяны - Боруны», «Подзамче: парковка у…».
+const NAME_PART_SPLIT_RE = /[,;:/()«»]|\s[-–—]\s/u;
+const stem = (word) => word.toLowerCase().slice(0, 5);
+
+function placeNameStems({ cityName, countryName, points = [] } = {}) {
+  const stems = new Set();
+  // `cityName` на проде часто — имя первой точки («Замок Мальборк», «Мёртвое озеро»),
+  // поэтому город, страна и точки разбираются одинаково: однословная часть — имя
+  // целиком, в многословной первое слово нарицательное («Замок Тенчин») и в основу
+  // идут только остальные слова с заглавной.
+  for (const name of [cityName, countryName, ...points]) {
+    for (const part of String(name || '').split(NAME_PART_SPLIT_RE)) {
+      const words = part.match(CYRILLIC_WORD_RE) || [];
+      // «Мирский Замок», «Вавельский замок»: имя — само прилагательное (его основа
+      // совпадает с «Вавель», «Мир…»), второе слово нарицательное.
+      const firstLower = String(words[0]).toLowerCase();
+      const adjectiveName = PROPER_ADJECTIVE_RE.test(firstLower) && !COMMON_ADJECTIVE_RE.test(firstLower);
+      const tail = adjectiveName ? [words[0]] : words.slice(1);
+      for (const word of words.length > 1 ? tail : words) {
+        if (word.length >= 4 && CAPITALIZED_RE.test(word)) stems.add(stem(word));
+      }
+    }
+  }
+  return stems;
+}
+
+function isUnnamedCaption(text, nameStems = new Set()) {
+  const value = String(text || '').trim();
+  if (!value || NAME_MARK_RE.test(value)) return false;
+  const words = [...value.matchAll(CYRILLIC_WORD_RE)];
+  if (!words.length) return false;
+  // Заглавная после конца предложения («Замок на скале. Вид снизу») — не имя; после
+  // сокращения («оз. Нарочь», «костёл св. Анны», «д. Кезики») — имя.
+  const sentenceStart = (index) => /(?:[А-Яа-яЁёІіЎў]{4,}\.|[!?…])\s*$/u.test(value.slice(0, index));
+  const named = words.slice(1).some((m) => CAPITALIZED_RE.test(m[0]) && !sentenceStart(m.index));
+  if (named) return false;
+  const first = words[0][0];
+  const lower = first.toLowerCase();
+  if (CAPITALIZED_RE.test(first) && PROPER_ADJECTIVE_RE.test(lower) && !COMMON_ADJECTIVE_RE.test(lower)) return false;
+  return !(first.length >= 4 && nameStems.has(stem(first)));
 }
 
 function isRawPointName(name) {
@@ -491,6 +546,16 @@ async function runChecks({ id, origin = 'https://metravel.by', fetchImpl = fetch
     if (hit) captionProblems.push(`галерея ${g.id} «${g.caption}»: «${hit}»`);
   }
   results.push(check('captions-place', 'подписи с точки зрения места, не людей', captionProblems));
+  const nameStems = placeNameStems({
+    cityName: detail.cityName,
+    countryName: detail.countryName,
+    points: (detail.travelAddress || []).map((p) => p && p.address),
+  });
+  const unnamed = [
+    ...bodyImages.filter((img) => isUnnamedCaption(img.alt, nameStems)).map((img) => `alt «${img.alt}»`),
+    ...gallery.filter((g) => isUnnamedCaption(g.caption, nameStems)).map((g) => `галерея ${g.id} «${g.caption}»`),
+  ];
+  results.push(check('captions-named', 'подпись называет место, а не описывает кадр', unnamed));
   results.push(check('gallery-captions', 'подписи галереи проставлены',
     gallery.filter((g) => !String(g.caption || '').trim()).map((g) => `галерея ${g.id}: пустая подпись`)));
 
@@ -609,6 +674,8 @@ module.exports = {
   formatReport,
   hamming,
   isRawPointName,
+  isUnnamedCaption,
+  placeNameStems,
   isVagueAnchor,
   questLinks,
   runChecks,
