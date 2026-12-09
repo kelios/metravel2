@@ -107,7 +107,7 @@ describe('resolveQuestStepVisualState — подпись для диктора (
     })
     expect(resolveQuestStepVisualState({ state: 'available', kind: 'finale', colors })).toMatchObject({
       glyph: 'flag',
-      accessibilityLabel: 'Финал, доступен',
+      accessibilityLabel: 'Финал',
     })
   })
 })
