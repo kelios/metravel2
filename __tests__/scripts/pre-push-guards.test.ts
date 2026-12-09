@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { makeTempDir, removeDir, runNodeCli, writeTextFile } from './cli-test-utils';
+import { makeTempDir, removeDir, runCli, runNodeCli, writeTextFile } from './cli-test-utils';
 
 /**
  * Единый список стражей до push (`scripts/pre-push-guards.js`, #3371,
@@ -110,6 +110,21 @@ describe('pre-push guard list ↔ package.json', () => {
 });
 
 describe('preflight ↔ guard list', () => {
+  it('stops real preflight before downstream checks when a dependency patch is absent', () => {
+    const dir = makeTempDir('preflight-stale-patch-');
+    temporaryRoots.push(dir);
+    expect(runCli('env', ['-i', `PATH=${process.env.PATH}`, 'git', 'init', '-q'], { cwd: dir }).status).toBe(0);
+    writeTextFile(path.join(dir, 'patches/fixture+1.0.0.patch'), '');
+    writeTextFile(path.join(dir, 'yarn.lock'), 'fixture@1.0.0:\n  version "1.0.0"\n');
+
+    const result = runNodeCli([path.join(repoRoot, 'scripts/run-preflight-checks.js')], {}, { cwd: dir });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('fixture (patches/fixture+1.0.0.patch)');
+    expect(result.stderr).toContain('yarn install --frozen-lockfile');
+    expect(result.stderr).not.toContain('FAILED fast-scope-checks');
+    expect(result.stdout).not.toContain('preflight-checks: source=');
+  });
+
   it('runs the pre-push stage as its own step, before e2e', () => {
     const names = CHECKS.map((check: { name: string }) => check.name);
     expect(names).toEqual(['fast-scope-checks', 'guard-file-complexity-changed', 'pre-push-guards', 'e2e-changed']);
