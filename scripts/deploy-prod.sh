@@ -194,6 +194,8 @@ git -C "$MT" worktree add --detach --quiet "$WT" "$SHA"
 # них apply_env и адрес прод-хоста не найдутся. Симлинк, а не копия: секреты не
 # размножаются по дереву.
 ln -sfn "$MT/node_modules" "$WT/node_modules"
+# Проверяем патчи целевой ревизии текущим инструментом, включая выкат старых SHA.
+node "$SCRIPT_DIR/lib/installedPatches.js" "$WT" "$MT" "$SHA" 2>&1 | tee -a "$LOG"
 for env_file in .env.prod .env.deploy; do
   ln -sfn "$MT/$env_file" "$WT/$env_file"
 done
