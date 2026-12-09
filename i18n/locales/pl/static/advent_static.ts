@@ -75,6 +75,8 @@ export const adventStaticResources = {
   "share.share": "Udostępnij",
   "share.download": "Pobierz obrazek",
   "share.copied": "Link skopiowany",
+  "share.progressAction": "Udostępnij postęp",
+  "share.progressCopied": "Skopiowano postęp i link",
   "share.failed": "Nie udało się udostępnić. Spróbuj ponownie",
   "yir.title": "Podsumowanie roku {{value1}}",
   "yir.subtitle": "Twój rok podróżnika na MeTravel",

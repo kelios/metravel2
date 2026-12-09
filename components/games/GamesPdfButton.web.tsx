@@ -6,7 +6,7 @@ import { Body } from '@/components/ui/Typography'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { startBrowserFileDownload } from '@/utils/externalLinks'
 
-export default function GamesPdfButton({ url, label, variant }: { url: string; label: string; variant?: 'primary' | 'outline' }) {
+export default function GamesPdfButton({ url, label, variant, accessibilityLabel }: { url: string; label: string; accessibilityLabel?: string; variant?: 'primary' | 'outline' }) {
   const { t } = useTranslation()
   const [failed, setFailed] = useState(false)
 
@@ -16,7 +16,7 @@ export default function GamesPdfButton({ url, label, variant }: { url: string; l
 
   return (
     <View>
-      <Button label={label} variant={variant} onPress={download} />
+      <Button label={label} accessibilityLabel={accessibilityLabel} variant={variant} onPress={download} />
       {failed && <Body accessibilityRole="alert">{t('gamesStatic:pdfError')}</Body>}
     </View>
   )

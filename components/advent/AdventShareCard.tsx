@@ -53,6 +53,8 @@ function AdventShareCard({ openedCount, streak, year }: Props) {
       <AdventShareActions
         status={status}
         canDownload={canDownload}
+        shareLabel={i18nT('adventStatic:share.progressAction')}
+        copiedLabel={i18nT('adventStatic:share.progressCopied')}
         onShare={() => void share()}
         onDownload={() => void download()}
         testIDPrefix="advent-share-card"

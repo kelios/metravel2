@@ -1,6 +1,6 @@
 // Шеринг карточек адвента (#2868): ссылка на `/advent` с UTM-атрибуцией и
 // картинка, если её удалось нарисовать. Web — Web Share API с файлом, без него
-// со ссылкой, иначе копирование ссылки; native — системный share sheet
+// со ссылкой, иначе копирование текста прогресса и ссылки (остальные карточки — ссылки); native — системный share sheet
 // (`utils/shareTravel.ts` — тот же порядок). Окна и внешние URL здесь не
 // открываются — только share/clipboard/скачивание через `downloadBlobOnWeb`.
 
@@ -55,7 +55,8 @@ export async function shareAdventCard(params: {
         return 'shared'
       }
       if (nav?.clipboard) {
-        await nav.clipboard.writeText(buildAdventShareUrl({ channel: 'copy', year, kind }))
+        const copyUrl = buildAdventShareUrl({ channel: 'copy', year, kind })
+        await nav.clipboard.writeText(kind === 'progress' ? `${text}\n${copyUrl}` : copyUrl)
         return 'copied'
       }
       return 'failed'
