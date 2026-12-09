@@ -23,19 +23,31 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         version: 1, mode: 'explicit', locale: 'pl',
       })))
       const pageSizes: string[] = []
-      await context.route(url => /\/api\/articles\/(?:resolve-slug\/[^/]+\/)?$/.test(url.pathname), async route => {
+      // The detail page tries the numeric suffix before resolving the slug.
+      // Stub both transports so an available local API cannot replace the fixture.
+      await context.route(url => [
+        '/api/articles/', `/api/articles/${article.id}/`, `/api/articles/resolve-slug/${slug}/`,
+      ].includes(url.pathname), async route => {
         const url = new URL(route.request().url())
-        if (url.pathname.endsWith('/articles/')) {
+        if (url.pathname === '/api/articles/') {
           pageSizes.push(url.searchParams.get('perPage') ?? '')
           return route.fulfill({ json: { results: [article], count: 1 } })
         }
-        return route.fulfill({ json: { status: 'exact', id: 1, slug, item: article } })
+        if (url.pathname === `/api/articles/${article.id}/`) return route.fulfill({ json: article })
+        return route.fulfill({ json: { status: 'exact', id: article.id, slug, item: article } })
       })
       await context.route('**/api/user/1/profile/', route => route.fulfill({
         json: { id: 12, first_name: 'Anna', last_name: 'Nowak', avatar: null },
       }))
       const page = await context.newPage()
       await page.goto('/articles', { waitUntil: 'domcontentloaded' })
+      await expect(page.getByRole('heading', { name: 'Aktualności i ogłoszenia', exact: true })).toBeVisible()
+      const guides = page.getByRole('link', { name: 'Przewodniki i trasy', exact: true })
+      await expect(guides).toBeVisible()
+      await expect(guides).toHaveAttribute('href', '/search')
+      await expect(page).toHaveTitle('Aktualności i ogłoszenia | MeTravel')
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow')
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://metravel.by/articles')
       const link = page.getByRole('link', { name, exact: true })
       await expect(link.getByTestId('article-archive-status')).toHaveText(closed)
       await expect(link.getByTestId('article-archive-status')).toBeInViewport()

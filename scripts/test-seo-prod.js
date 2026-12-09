@@ -975,7 +975,7 @@ async function main() {
 
   // --- 4. Articles page ---
   await testPage('/articles', {
-    titleContains: 'Статьи',
+    titleContains: 'Новости и объявления',
     descNotFallback: true,
     canonicalPath: '/articles',
     ogType: 'website',
