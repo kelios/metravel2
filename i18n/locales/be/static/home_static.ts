@@ -90,7 +90,7 @@ export const homeStaticResources = {
   "about.features.current.youtube": "Інтэграцыя з YouTube для відэа-кантэнту",
   "about.features.roadmap.reviews": "Сістэма водгукаў і адзнак вандраванняў",
   "about.features.roadmap.communities": "Супольнасці па інтарэсах і тэматычныя групы",
-  "about.features.roadmap.planner": "Планіроўшчык паездак з календаром і бюджэтам",
+  "about.features.current.planner": "Планавальнік паездак: маршрут і план па днях",
   "about.features.roadmap.booking": "Інтэграцыя з браніраваннем гатэляў і білетаў",
   "about.features.roadmap.analytics": "Прасунутая аналітыка і статыстыка падарожжаў",
   "about.features.roadmap.collaboration": "Шматкарыстальніцкія маршруты і сумеснае планаванне",

@@ -62,6 +62,26 @@ describe('utils/seoRoutes/routeMetadata (#2740)', () => {
     expect(staticRouteMetadata('/quests').title).toBe('Городские квесты и маршруты с заданиями | MeTravel');
   });
 
+  it.each([
+    ['ru', 'Новости и объявления'],
+    ['be', 'Навіны і аб’явы'],
+    ['uk', 'Новини й оголошення'],
+    ['pl', 'Aktualności i ogłoszenia'],
+    ['en', 'News and announcements'],
+  ])('uses the localized news head and keeps /articles noindex (%s)', async (locale, title) => {
+    try {
+      await i18n.changeLanguage(locale);
+      const metadata = staticRouteMetadata('/articles');
+      expect(metadata.title).toBe(title + ' | MeTravel');
+      expect(translate('navigationStatic:components.layout.bottomDockModel.stati_ad8e46b8')).toBe(title);
+      expect(metadata.description).toBe(translate('seoStatic:root.articles.description'));
+      expect(metadata.robots).toBe('noindex, nofollow');
+      expect(metadata.alternates?.canonical).toBe('https://metravel.by/articles');
+    } finally {
+      await i18n.changeLanguage('ru');
+    }
+  });
+
   it('refuses a route that is not in the shared table', () => {
     expect(() => staticRouteMetadata('/nope')).toThrow(/not in utils\/seoRoutes\/staticRoutes\.js/);
   });

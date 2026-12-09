@@ -90,7 +90,7 @@ export const homeStaticResources = {
   "about.features.current.youtube": "Интеграция с YouTube для видео-контента",
   "about.features.roadmap.reviews": "Система отзывов и оценок путешествий",
   "about.features.roadmap.communities": "Сообщества по интересам и тематические группы",
-  "about.features.roadmap.planner": "Планировщик поездок с календарем и бюджетом",
+  "about.features.current.planner": "Планировщик поездок: маршрут и план по дням",
   "about.features.roadmap.booking": "Интеграция с бронированием отелей и билетов",
   "about.features.roadmap.analytics": "Продвинутая аналитика и статистика путешествий",
   "about.features.roadmap.collaboration": "Многопользовательские маршруты и совместное планирование",

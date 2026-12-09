@@ -121,6 +121,22 @@ function AppDownloadScreen() {
           </View>
         </View>
 
+        <View style={styles.section}>
+          <Heading level={2} align="center" color={colors.text}>
+            {i18nT('sharedStatic:appDownload.page.offlineHeading')}
+          </Heading>
+          <Body color={colors.textMuted}>
+            {i18nT('sharedStatic:appDownload.page.offlineInstructions', {
+              save: i18nT('offline:saveOffline'),
+              download: i18nT('quests:components.quests.questWizardShell.skachat_oflayn_b6488863'),
+              library: i18nT('offline:settingsTitle'),
+            })}
+          </Body>
+          <Body color={colors.textMuted}>
+            {i18nT('sharedStatic:appDownload.page.offlineMapLimit')}
+          </Body>
+        </View>
+
         {/* How to install */}
         <View style={styles.section}>
           <Heading level={2} align="center" color={colors.text}>

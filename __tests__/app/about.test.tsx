@@ -95,6 +95,10 @@ describe('AboutScreen', () => {
     const offlineCopy =
       'Выбранные маршруты, статьи, квесты и области карты можно сохранить для работы офлайн в приложении';
 
+    const plannerCopy = 'Планировщик поездок: маршрут и план по дням';
+    expect(within(currentFeatures).getByText(plannerCopy)).toBeTruthy();
+    expect(within(roadmapFeatures).queryByText(/Планировщик поездок/)).toBeNull();
+    expect(queryByText(/календарем и бюджетом/)).toBeNull();
     expect(within(currentFeatures).getByText(appsCopy)).toBeTruthy();
     expect(within(currentFeatures).getByText(offlineCopy)).toBeTruthy();
     // iOS вышел 19.10.2026 (#2655): в roadmap его больше нет.

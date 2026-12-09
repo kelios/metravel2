@@ -7,8 +7,7 @@
 // `scripts/postprocess-route-shells.js` (дописывает breadcrumb/h1/skeleton поверх
 // того же head). Значения — исторические литералы STATIC_PAGES генератора и
 // RU-ключи `seoStatic:*`, поэтому прод-HTML остаётся байт-в-байт прежним.
-// Расхождения с рантайм-строками экранов (`/about`, `/articles`)
-// сохранены намеренно: правка SEO-текста требует отдельного «да» владельца.
+// Исторические различия с текстом экранов не меняются без согласования SEO.
 //
 // Plain CommonJS без импортов из приложения: модуль читают и Metro (через
 // `@/utils/seoRoutes/staticRoutes`), и Node-скрипты (`require`).
@@ -83,8 +82,8 @@ const STATIC_ROUTE_SEO = Object.freeze([
   },
   {
     route: '/articles',
-    title: 'Статьи о путешествиях, маршрутах и советах | MeTravel',
-    description: 'Читай статьи и заметки путешественников. Полезные советы, маршруты и лайфхаки.',
+    titleKey: 'seoStatic:root.articles.title',
+    descriptionKey: 'seoStatic:root.articles.description',
     robots: 'noindex, nofollow',
   },
   {
