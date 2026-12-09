@@ -413,17 +413,47 @@ test.describe('/app до и после гидратации (#2258)', () => {
     test(`${viewport.width}: заголовки и карточки не перекладываются гидратацией`, async ({
       browser,
     }) => {
+      const headings = [
+        ['H1', 'MeTravel — путешествия в кармане'],
+        ['H2', 'Что внутри'],
+        ['H3', 'Карта мест'],
+        ['H3', 'Городские квесты'],
+        ['H3', 'Путеводители'],
+        ['H3', 'Своё избранное'],
+        ['H2', 'Перед поездкой: что доступно офлайн'],
+        ['H2', 'Как установить'],
+        ['H3', 'Откройте App Store или Google Play'],
+        ['H3', 'Установите приложение'],
+        ['H3', 'Откройте приложение'],
+      ]
       const measure = (page: Page) =>
-        page.evaluate(() =>
-          // h4 — заголовки карточек возможностей и шагов: их ширина — ширина карточки.
-          [...document.querySelectorAll('#main-content h1, #main-content h2, #main-content h4')].map(
-              (node) => {
-              const rect = node.getBoundingClientRect()
-              const main = document.getElementById('main-content')!.getBoundingClientRect()
-              return [node.tagName, Math.round(rect.x - main.x), Math.round(rect.width), Math.round(rect.height)].join(':')
-            },
-          ),
-        )
+        page.evaluate(() => {
+          const main = document.getElementById('main-content')!
+          const mainRect = main.getBoundingClientRect()
+          // #3736: each feature and installation step is an H3 under its H2.
+          // Include every heading level to catch an extra or misnested heading.
+          return [...main.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')].map((node) => {
+            const rect = node.getBoundingClientRect()
+            const exposed = !node.closest('[aria-hidden="true" i],[hidden],[inert]')
+            let transparent = false
+            for (let ancestor: Element | null = node; ancestor; ancestor = ancestor.parentElement) {
+              if (Number(getComputedStyle(ancestor).opacity) === 0) {
+                transparent = true
+                break
+              }
+            }
+            return {
+              tag: node.tagName,
+              text: node.textContent?.trim(),
+              x: Math.round(rect.x - mainRect.x),
+              y: Math.round(rect.y - mainRect.y),
+              width: Math.round(rect.width),
+              height: Math.round(rect.height),
+              visible: exposed && !transparent && rect.width > 0 && rect.height > 0 &&
+                getComputedStyle(node).visibility === 'visible',
+            }
+          })
+        })
 
       const staticContext = await browser.newContext({ viewport })
       const staticPage = await staticContext.newPage()
@@ -446,7 +476,8 @@ test.describe('/app до и после гидратации (#2258)', () => {
       const hydrated = await measure(livePage)
       await liveContext.close()
 
-      expect(firstFrame.length).toBeGreaterThanOrEqual(7)
+      expect(firstFrame.map(({ tag, text }) => [tag, text])).toEqual(headings)
+      expect(firstFrame.every(({ visible }) => visible)).toBe(true)
       expect(hydrated).toEqual(firstFrame)
     })
   }
