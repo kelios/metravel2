@@ -27,7 +27,11 @@ import {
 } from './bookData';
 import type { NormalizedLocation, TravelSectionMeta } from './types';
 
-import { renderAtlasPages as runtimeRenderAtlasPages } from './atlasPages';
+import {
+  buildAtlasBasemap,
+  buildAtlasEntries,
+  renderAtlasPages as runtimeRenderAtlasPages,
+} from './atlasPages';
 import { assembleBookPages } from './pdfPageAssembly';
 import { renderChecklistPageSection, renderTocPageSection } from './pdfSectionRenderers';
 import {
@@ -410,17 +414,20 @@ export class EnhancedPdfGeneratorBase {
    * Рендерит страницы «Атласа путешествий»: глобальная карта со всеми точками книги
    * + указатель «точки → страницы».
    */
-  private renderAtlasPages(
+  private async renderAtlasPages(
     meta: TravelSectionMeta[],
     startPageNumber: number,
     settings: BookSettings,
-  ): string[] {
+  ): Promise<string[]> {
+    // Подложка из тайлов — как у карты маршрута каждой поездки; без неё атлас остаётся на бумажном фоне.
+    const basemap = await buildAtlasBasemap(buildAtlasEntries(meta));
     return runtimeRenderAtlasPages({
       meta,
       theme: this.theme,
       bookTitle: settings.title || 'MeTravel',
       startPageNumber,
       escapeHtml: (value) => this.escapeHtml(value),
+      basemap,
     });
   }
 

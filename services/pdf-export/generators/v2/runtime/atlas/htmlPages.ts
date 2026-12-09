@@ -2,6 +2,7 @@
 // HTML страницы атласа: карта-страница и страницы указателя
 
 import type { PdfThemeConfig } from '../../../../themes/PdfThemeConfig'
+import type { AtlasBasemap } from './basemap'
 import { buildAtlasMapSvg } from './mapSvg'
 import type { AtlasTravelEntry } from './types'
 import { translatePlural, translate as i18nT } from '@/i18n'
@@ -13,6 +14,7 @@ export function renderAtlasMapPage({
   totalAtlasPages,
   bookTitle,
   escapeHtml,
+  basemap,
 }: {
   entries: AtlasTravelEntry[]
   theme: PdfThemeConfig
@@ -20,6 +22,7 @@ export function renderAtlasMapPage({
   totalAtlasPages: number
   bookTitle?: string
   escapeHtml: (value: string) => string
+  basemap?: AtlasBasemap | null
 }): string {
   const { colors, typography, spacing } = theme
 
@@ -37,7 +40,7 @@ export function renderAtlasMapPage({
     .filter(Boolean)
     .join(' · ')
 
-  const mapSvg = buildAtlasMapSvg(entries, theme)
+  const mapSvg = buildAtlasMapSvg(entries, theme, basemap)
 
   const legendChips = entries
     .map((entry) => {

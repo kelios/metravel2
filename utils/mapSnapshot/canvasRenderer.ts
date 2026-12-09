@@ -7,7 +7,7 @@ import {
   filterValidRouteLine,
 } from './shared'
 import { getOsmTileUrl } from '@/config/mapWebTileContract'
-import {buildCanvasMapViewport} from './viewport'
+import {buildCanvasMapViewport, type CanvasMapViewport} from './viewport'
 
 const MAP_COLORS = {
   route: '#0f5ea8',
@@ -38,12 +38,14 @@ export async function generateCanvasMapSnapshot(
     showMarkers?: boolean
     /** Print authoring must not publish a partially blank geographic basemap. */
     requireCompleteTiles?: boolean
+    /** Заранее посчитанный viewport: растр и векторный слой поверх него проецируют точки одинаково. */
+    viewport?: CanvasMapViewport
   } = {},
 ): Promise<string | null> {
   if (typeof document === 'undefined' || typeof window === 'undefined') return null
 
-  const width = options.width ?? 800
-  const height = options.height ?? 480
+  const width = options.viewport?.width ?? options.width ?? 800
+  const height = options.viewport?.height ?? options.height ?? 480
   const maxZoom = options.maxZoom ?? 15
   const fitPaddingFactor = options.fitPaddingFactor ?? 1.3
   const showLabels = options.showLabels ?? true
@@ -51,7 +53,7 @@ export async function generateCanvasMapSnapshot(
   const validPoints = filterValidCoords(points)
 
   if (!validPoints.length && !routeLine.length) return null
-  const viewport = buildCanvasMapViewport(validPoints, routeLine, width, height, maxZoom, fitPaddingFactor)
+  const viewport = options.viewport ?? buildCanvasMapViewport(validPoints, routeLine, width, height, maxZoom, fitPaddingFactor)
   const {zoom, centerXPx: cxPx, centerYPx: cyPx, startTX, endTX, startTY, endTY} = viewport
   const tileSize = 256
 

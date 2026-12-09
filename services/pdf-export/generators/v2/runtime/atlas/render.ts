@@ -13,6 +13,7 @@ export function renderAtlasPages({
   bookTitle,
   startPageNumber,
   escapeHtml,
+  basemap,
 }: RenderAtlasPagesArgs): string[] {
   const entries = buildEntries(meta)
   if (entries.length < MIN_TRAVELS_FOR_ATLAS) return []
@@ -33,6 +34,7 @@ export function renderAtlasPages({
       totalAtlasPages,
       bookTitle,
       escapeHtml: esc,
+      basemap,
     }),
   )
 
