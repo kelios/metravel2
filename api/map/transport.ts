@@ -57,6 +57,7 @@ export const GET_MAP_CLUSTERS = `${URLAPI}/map/clusters/`; // серверная
 // Ленивая коллекция материалов места (#1567): короткие summary с cursor-пагинацией.
 export const getMapPlaceSourcesUrl = (placeId: string | number) =>
   `${URLAPI}/map/places/${encodeURIComponent(String(placeId))}/sources/`;
+export const getExactMapPointSourceUrl = (pointId: number) => `${URLAPI}/map/point-source/${pointId}/`;
 export const GET_FILTER_FOR_MAP = `${URLAPI}/filterformap/`;
 export const GET_TRAVELS = `${URLAPI}/travels/`;
 export const GET_TRAVELS_OF_MONTH = `${URLAPI}/travels/of-month/`;

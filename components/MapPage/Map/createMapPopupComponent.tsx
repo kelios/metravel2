@@ -1,5 +1,9 @@
 import { renderQuestEditorialText } from '@/components/quests/QuestEditorialText';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchExactMapPointSource } from '@/api/map/placeSources';
+import { resolveMapPointDescription } from '@/api/mapPlaces';
+import { queryKeys } from '@/api/queryKeys';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -37,7 +41,7 @@ import { resolveMapPointRelatedTravelId } from '@/utils/relatedTravel';
 import { osrmRoute } from '@/api/external/osrm';
 import { buildPlaceTitleParts, stripCountryFromCategoryString } from './placeTitle';
 import { useHasUserLocation, type UserLocationSignal } from './userLocationSignal';
-import { translate as i18nT, translatePlural } from '@/i18n'
+import { getActiveLocale, i18n, translate as i18nT, translatePlural } from '@/i18n'
 import { formatQuestDuration } from '@/utils/travelTime'
 
 /**
@@ -162,6 +166,18 @@ export const createMapPopupComponent = ({
     // Материалы места (#1572). Карточка смонтирована = место открыто, поэтому
     // запрос коллекции уходит именно здесь, а не на рендере маркеров.
     const linkedTravel = point.urlLinkedTravel;
+    const sourcePointId = linkedTravel?.sourcePointId;
+    const anchorPointId = linkedTravel?.anchorPointId;
+    const viewerId = useAuthStore(state => state.userId);
+    const descriptionLocale = useSyncExternalStore(subscribeToDescriptionLocale, getActiveLocale, getActiveLocale);
+    const { data: linkedPointSource, isSuccess: linkedSourceReady, isFetching: isLinkedSourceFetching } = useQuery({
+      queryKey: queryKeys.mapExactPointSource(viewerId, anchorPointId, sourcePointId),
+      queryFn: ({ signal }) => fetchExactMapPointSource(sourcePointId!, anchorPointId!, { signal }),
+      enabled: Platform.OS === 'web' && authReady && !isQuest && !!sourcePointId && !!anchorPointId && linkedTravel?.id != null,
+      retry: false,
+      gcTime: 0,
+    });
+
     const sourcePagerState = usePlaceSourcePagerState(point, !isQuest && !linkedTravel);
     const {
       sourceCount: placeSourceCount,
@@ -175,6 +191,14 @@ export const createMapPopupComponent = ({
     // ссылку. Координаты, название/адрес места, навигация, copy и save/status
     // принадлежат физическому месту и остаются прежними.
     const sourceFields = resolvePlaceSourceCardFields(point, sourcePagerState, hasSourcePager);
+    const descriptionSource = !linkedTravel
+      ? sourcePagerState.activeSource
+      : linkedSourceReady && !isLinkedSourceFetching && linkedPointSource?.travelId === linkedTravel.id
+        ? linkedPointSource
+        : null;
+    const placeDescription = Platform.OS === 'web' && !isQuest
+      ? resolveMapPointDescription(descriptionSource, descriptionLocale)
+      : null;
     const sourceArticleUrl = linkedTravel?.url ?? sourceFields.articleUrl;
     const relatedTravelUrl = linkedTravel?.url ?? point.urlTravel;
     const relatedTravelId = linkedTravel ? linkedTravel.id : resolveMapPointRelatedTravelId(point);
@@ -606,6 +630,7 @@ export const createMapPopupComponent = ({
           sourceCount={hasSourcePager ? placeSourceCount : 1}
           activeSourceIndex={activeSourceIndex}
           activeSourceTitle={hasSourcePager ? sourceFields.articleTitle : undefined}
+          placeDescription={placeDescription}
           onPrevSource={hasSourcePager ? goPrevSource : undefined}
           onNextSource={hasSourcePager ? goNextSource : undefined}
           relatedTravelUrl={isQuest ? null : relatedTravelUrl}
@@ -675,4 +700,10 @@ export const createMapPopupComponent = ({
   };
 
   return PopupComponent;
+};
+
+
+const subscribeToDescriptionLocale = (listener: () => void) => {
+  i18n.on('languageChanged', listener);
+  return () => { i18n.off('languageChanged', listener); };
 };

@@ -48,6 +48,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
     placeAddress?: string;
     placeCategory?: string;
     placeTravelUrl?: string;
+    placeSourcePointId?: string;
     placeTravelId?: string;
     placeImageUrl?: string;
     focusPlace?: string;
@@ -85,6 +86,8 @@ export function useMapUrlAnchors(): MapUrlAnchors {
     const coord = `${urlCoordinates.latitude},${urlCoordinates.longitude}`;
     const urlPopupKey = getMapLinkPopupKey(explicitId);
     const urlTravel = getFirstParamText(params.placeTravelUrl) || undefined;
+    const anchorPointId = normalizeRelatedTravelId(explicitId);
+    const sourcePointId = normalizeRelatedTravelId(getFirstParamText(params.placeSourcePointId));
     const travelId = normalizeRelatedTravelId(getFirstParamText(params.placeTravelId));
     const travelImageThumbUrl = getFirstParamText(params.placeImageUrl) || undefined;
 
@@ -97,7 +100,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
       categoryName: category || undefined,
       ...(urlCategoryName ? { urlCategoryName } : {}),
       ...(urlPopupKey ? { urlPopupKey } : {}),
-      ...(urlPopupKey && urlTravel ? { urlLinkedTravel: { url: urlTravel, id: travelId, imageUrl: travelImageThumbUrl } } : {}),
+      ...(urlPopupKey && urlTravel ? { urlLinkedTravel: { url: urlTravel, id: travelId, imageUrl: travelImageThumbUrl, ...(sourcePointId && anchorPointId ? { sourcePointId, anchorPointId } : {}) } } : {}),
       urlTravel,
       // Id статьи `placeTravelUrl` (#1960): у deep-link точки нет `primarySource`.
       travelId: travelId ?? undefined,
@@ -110,6 +113,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
     params.placeId,
     params.placeImageUrl,
     params.placeTitle,
+    params.placeSourcePointId,
     params.placeTravelId,
     params.placeTravelUrl,
     urlCoordinates,

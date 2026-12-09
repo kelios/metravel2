@@ -114,8 +114,8 @@ it('names the catalog map button for its place and keeps the article action inde
       click(bukowka)
     })
     expect(document.activeElement).toBe(mapButton)
-    expect(openMap).toHaveNthReturnedWith(1, expect.objectContaining({ placeId: '356', focusPlace: '1' }))
-    expect(openMap).toHaveNthReturnedWith(2, expect.objectContaining({ placeId: '15661', focusPlace: '1' }))
+    expect(openMap).toHaveNthReturnedWith(1, expect.objectContaining({ placeId: '356', placeSourcePointId: '356', focusPlace: '1' }))
+    expect(openMap).toHaveNthReturnedWith(2, expect.objectContaining({ placeId: '15661', placeSourcePointId: '15661', focusPlace: '1' }))
     expect(openTravel).not.toHaveBeenCalled()
 
     await ReactActual.act(async () => { click(article) })

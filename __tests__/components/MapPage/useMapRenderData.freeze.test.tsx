@@ -27,6 +27,7 @@ jest.mock('@/hooks/map/useMapViewportSnapshot', () => ({
 }))
 
 import { useServerPlaceLayerData } from '@/components/MapPage/Map/useMapRenderData'
+import { getMapPointContentKey, getMapPointIdentityKey } from '@/components/MapPage/Map/utils'
 
 // #2451 — the cluster query lives in the leaf place-layer hook (inside the
 // MapContainer), not in the page-level useMapRenderData.
@@ -77,4 +78,17 @@ describe('useServerPlaceLayerData — server-cluster freeze while a popup is ope
     await renderHook(() => useServerPlaceLayerData({ ...baseArgs(), pointsOnly: true }))
     expect(lastEnabled()).toBe(false)
   })
+})
+
+
+it('updates the render signature but not marker identity when an editorial caption changes', () => {
+  const point = { id: 3604, coord: '53.901,27.559' }
+  const described = { ...point, primarySource: { placeDescription: { text: 'Обзорная точка', translations: {} } } }
+  const translated = {
+    ...point,
+    primarySource: { placeDescription: { text: 'Обзорная точка', translations: { pl: 'Punkt widokowy' } } },
+  }
+  expect(getMapPointIdentityKey(described)).toBe(getMapPointIdentityKey(point))
+  expect(getMapPointContentKey(described)).not.toBe(getMapPointContentKey(point))
+  expect(getMapPointContentKey(translated)).not.toBe(getMapPointContentKey(described))
 })

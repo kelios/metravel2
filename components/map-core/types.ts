@@ -49,7 +49,7 @@ export interface LegacyMapPoint {
   /** Exact marker lookup key supplied by a link with an explicit place identity. */
   urlPopupKey?: string;
   /** Article that the visitor selected before opening the map link. */
-  urlLinkedTravel?: { url: string; id: number | null; imageUrl?: string };
+  urlLinkedTravel?: { url: string; id: number | null; imageUrl?: string; sourcePointId?: number; anchorPointId?: number };
   category?: string | number | Array<string | { name?: string }>;
   categoryId?: string | number;
   category_id?: string | number;
