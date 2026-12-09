@@ -1,7 +1,7 @@
 import React, { type ReactNode } from 'react'
 import { Platform } from 'react-native'
 import { useIsFocused, usePathname } from 'expo-router'
-import { hasPostHeaderSkipTarget } from '@/components/layout/documentView'
+import { hasPostHeaderSkipTarget, hasRouteOwnedMainLandmark } from '@/components/layout/documentView'
 import { translate as i18nT } from '@/i18n'
 
 /**
@@ -39,7 +39,7 @@ export function InactiveScreenBoundary({ children }: { children: ReactNode }) {
       style: { display: isFocused ? 'contents' : 'none' },
       ...inactiveScreenWebAttributes(isFocused),
     },
-    isFocused && hasPostHeaderSkipTarget(pathname)
+    isFocused && hasPostHeaderSkipTarget(pathname) && !hasRouteOwnedMainLandmark(pathname)
       ? React.createElement('div', {
           id: 'route-main-content',
           tabIndex: -1,

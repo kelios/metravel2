@@ -163,8 +163,13 @@ it.each([false, true])('selects a country by code and returns focus to the actua
   }
 })
 
-it('keeps a nested theme radiogroup out of the initial focus and the arrow order', async () => {
+it('keeps outer arrow order while arrows select within each focused theme group', async () => {
   const { act, createElement, useState } = ReactActual
+  const ThemeOptionGroup: typeof import('@/components/layout/ThemeOptionGroup').default =
+    require('@/components/layout/ThemeOptionGroup').default
+  const options = (first: string, last: string) => [first, last].map(label => ({
+    value: label, label, renderIcon: () => null,
+  }))
   jest.useFakeTimers()
   const container = document.createElement('div')
   document.body.appendChild(container)
@@ -172,6 +177,8 @@ it('keeps a nested theme radiogroup out of the initial focus and the arrow order
 
   const Harness = () => {
     const [visible, setVisible] = useState(false)
+    const [theme, setTheme] = useState('Light')
+    const [festive, setFestive] = useState('Spring')
     return createElement(Menu, {
       visible,
       onDismiss: () => setVisible(false),
@@ -180,12 +187,14 @@ it('keeps a nested theme radiogroup out of the initial focus and the arrow order
         createElement(RN.Text, null, 'Account')),
     },
     createElement(Menu.Item, { key: 'profile', title: 'Profile', onPress: () => setVisible(false) }),
-    createElement(RN.View, { key: 'theme', accessibilityRole: 'radiogroup' },
-      createElement(RN.Pressable, {
-        accessibilityRole: 'radio',
-        accessibilityState: { checked: true },
-        'aria-checked': 'true',
-      }, createElement(RN.Text, null, 'Theme'))),
+    createElement(ThemeOptionGroup<string>, {
+      key: 'theme', testID: 'theme', options: options('Light', 'Dark'), value: theme,
+      onChange: setTheme, getAccessibilityLabel: option => option.label,
+    }),
+    createElement(ThemeOptionGroup<string>, {
+      key: 'festive', testID: 'festive', options: options('Spring', 'Winter'), value: festive,
+      onChange: setFestive, getAccessibilityLabel: option => option.label,
+    }),
     createElement(Menu.Item, { key: 'docs', title: 'Documents', onPress: () => setVisible(false) }))
   }
 
@@ -209,6 +218,24 @@ it('keeps a nested theme radiogroup out of the initial focus and the arrow order
     expect(active().textContent).toBe('Documents')
     await key(active(), 'ArrowDown')
     expect(active().textContent).toBe('Profile')
+
+    for (const [prefix, first, last] of [['theme', 'Light', 'Dark'], ['festive', 'Spring', 'Winter']]) {
+      const firstRadio = document.querySelector<HTMLElement>(`[data-testid="${prefix}-${first}"]`)!
+      const lastRadio = document.querySelector<HTMLElement>(`[data-testid="${prefix}-${last}"]`)!
+      expect(firstRadio.tabIndex).toBe(0)
+      expect(lastRadio.tabIndex).toBe(-1)
+      firstRadio.focus()
+      await key(firstRadio, 'ArrowDown')
+      expect(active()).toBe(lastRadio)
+      expect(lastRadio.getAttribute('aria-checked')).toBe('true')
+      expect(lastRadio.tabIndex).toBe(0)
+      await key(lastRadio, 'ArrowUp')
+      expect(active()).toBe(firstRadio)
+      expect(firstRadio.getAttribute('aria-checked')).toBe('true')
+    }
+    await key(active(), 'Escape')
+    expect(document.querySelector('[role="menu"]')).toBeNull()
+    expect(active()).toBe(trigger)
   } finally {
     await act(() => root.unmount())
     container.remove()

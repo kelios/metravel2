@@ -1,7 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useThemedColors } from '@/hooks/useTheme';
 import RadioPressable from '@/components/ui/RadioPressable';
+import { handleWebViewRadioGroupKeyDown } from '@/components/ui/SelectionGroup';
 
 export interface ThemeOptionGroupOption<T extends string> {
   value: T;
@@ -103,9 +104,15 @@ export default function ThemeOptionGroup<T extends string>({
   );
 
   const iconSize = compact ? 16 : 20;
+  const tabStop = options.find(option => option.value === value) ?? options[0];
 
   return (
-    <View style={styles.container} testID={testID} accessibilityRole="radiogroup">
+    <View
+      style={styles.container}
+      testID={testID}
+      accessibilityRole="radiogroup"
+      onKeyDown={Platform.OS === 'web' ? handleWebViewRadioGroupKeyDown : undefined}
+    >
       {options.map((option) => {
         const isActive = value === option.value;
         const accessibilityLabel = getAccessibilityLabel(option);
@@ -120,6 +127,7 @@ export default function ThemeOptionGroup<T extends string>({
               (hovered && !isActive) && styles.buttonHover,
             ]}
             accessibilityState={{ checked: isActive }}
+            {...(Platform.OS === 'web' ? { tabIndex: option === tabStop ? 0 : -1 } : {})}
             accessibilityLabel={accessibilityLabel}
             testID={`${testID}-${option.value}`}
           >

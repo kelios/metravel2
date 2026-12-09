@@ -58,6 +58,17 @@ test.describe('@mobile Mobile dark theme', () => {
       'content',
       THEME_COLOR_DARK,
     )
+
+    // A keyboard in the mobile layout stays inside the focused group (#3696).
+    const seasonal = page.getByTestId('seasonal-theme-toggle').getByRole('radio', { checked: true })
+    await seasonal.focus()
+    const before = await seasonal.getAttribute('data-testid')
+    await page.keyboard.press('ArrowDown')
+    await expect(seasonal).toBeFocused()
+    expect(await seasonal.getAttribute('data-testid')).not.toBe(before)
+    await page.keyboard.press('ArrowUp')
+    await expect(seasonal).toHaveAttribute('data-testid', before!)
+    await expect(seasonal).toBeFocused()
   })
 
   for (const route of ['/', '/search', '/map', '/places', '/quests', '/login']) {

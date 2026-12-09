@@ -14,6 +14,7 @@ jest.mock('@/components/offline/prepareTravelOfflineOpen', () => ({
 
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
+  useIsFocused: () => true,
   useRouter: () => ({ push: mockPush }),
 }));
 
@@ -28,8 +29,10 @@ jest.mock('@expo/vector-icons/Feather', () => {
 
 jest.mock('@/components/ui/Button', () => {
   const { Pressable, Text } = require('react-native');
-  const MockButton = ({ label, onPress, loading }: { label: string; onPress: () => void; loading?: boolean }) => (
-    <Pressable accessibilityRole="button" onPress={onPress} disabled={loading}>
+  const MockButton = ({ label, accessibilityLabel, onPress, loading }: {
+    label: string; accessibilityLabel?: string; onPress: () => void; loading?: boolean;
+  }) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} disabled={loading}>
       <Text>{label}</Text>
     </Pressable>
   );
@@ -134,6 +137,11 @@ describe('OfflineLibraryScreen operation states', () => {
     });
     await render(<OfflineLibraryScreen />);
     const summary = screen.getByTestId('offline-active-filter-summary');
+    expect(screen.getByRole('header', { name: 'offline:title' }).props['aria-level']).toBe(1);
+    expect(screen.getByRole('button', { name: 'offline:open: Saved quest' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'offline:update: Saved quest' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'offline:remove: Saved quest' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'offline:cancel: Saved article' })).toBeTruthy();
     expect(summary).toHaveTextContent(/^offline:summary:2:/);
     await fireEvent.press(screen.getByRole('button', { name: 'offline:articles' }));
     expect(summary).toHaveTextContent(/^offline:summary:1:/);
@@ -158,7 +166,7 @@ describe('OfflineLibraryScreen operation states', () => {
     });
     try {
       await render(<OfflineLibraryScreen />);
-      const open = screen.getByRole('button', { name: 'offline:open' });
+      const open = screen.getByRole('button', { name: 'offline:open: Saved' });
       await fireEvent.press(open);
       expect(mockPush).not.toHaveBeenCalled();
       await act(async () => { resolvePreparation(); });
@@ -177,9 +185,9 @@ describe('OfflineLibraryScreen operation states', () => {
     });
     try {
       await render(<OfflineLibraryScreen />);
-      await fireEvent.press(await screen.findByRole('button', { name: 'offline:retry' }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'offline:retry: Saved' }));
       expect(mockPush).not.toHaveBeenCalled();
-      await fireEvent.press(await screen.findByRole('button', { name: 'offline:open' }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'offline:open: Saved' }));
       expect(mockPrepareTravelOfflineOpen).toHaveBeenCalledTimes(2);
       expect(mockPush).toHaveBeenCalledWith('/travels/saved');
     } finally { (Platform.OS as string) = originalOS; }
@@ -205,7 +213,7 @@ describe('OfflineLibraryScreen operation states', () => {
     await render(<OfflineLibraryScreen />);
 
     expect(screen.getByText('offline:progress:2/5')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'offline:cancel' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:cancel: Saved route' }));
     expect(mockCancelOperation).toHaveBeenCalledWith('travel:42');
   });
 
@@ -229,9 +237,9 @@ describe('OfflineLibraryScreen operation states', () => {
     await render(<OfflineLibraryScreen />);
 
     expect(screen.getByText('offline:storageFull')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'offline:retry' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:retry: Saved article' }));
     expect(mockRetryOperation).toHaveBeenCalledWith('article:7');
-    await fireEvent.press(screen.getByRole('button', { name: 'offline:remove' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:remove: Saved article' }));
     expect(mockClearOperation).toHaveBeenCalledWith('article:7');
   });
 });

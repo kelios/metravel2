@@ -229,6 +229,7 @@ function AboutAndContactScreen() {
 
                   <FeaturesSection isWide={isWide} />
                   <ContactForm
+                    formId="about-contact"
                     response={response}
                     hp={hp}
                     onChangeHp={setHp}
