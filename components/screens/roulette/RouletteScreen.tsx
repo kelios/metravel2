@@ -30,7 +30,7 @@ import { createStyles } from '@/components/roulette/styles';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { getRouteLabelGenitive } from '@/utils/pluralize';
 import { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH } from '@/utils/seo';
-import { translate as i18nT } from '@/i18n'
+import { translate as i18nT, translatePlural } from '@/i18n'
 import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
 import { isPhoneLayout } from '@/utils/phoneLayout';
 
@@ -274,7 +274,7 @@ export default function RouletteScreen() {
   const compassSubtitle = result.length > 0 ? i18nT('shared:app.tabs.roulette.esche_raz_c110bab5') : i18nT('shared:app.tabs.roulette.nazhmi_25dc94f5');
 
   const visiblePoolCount = Platform.OS === 'web' ? confirmedCount : totalCount;
-  const heroCount = result.length || resultLimit;
+  const heroCount = result.length || resultLimit || MAX_RESULTS;
   const heroSubtitle = Platform.OS !== 'web'
     ? isMobile
       ? i18nT('shared:app.tabs.roulette.nazhmi_kompas_pokazhem_3_marshruta_f763a524')
@@ -283,11 +283,7 @@ export default function RouletteScreen() {
       ? i18nT('shared:app.tabs.roulette.pool_change_filters')
       : confirmedCount === undefined && !result.length
         ? i18nT('shared:app.tabs.roulette.pool_up_to_three')
-        : heroCount === 1
-          ? i18nT('shared:app.tabs.roulette.pool_one')
-          : heroCount === 2
-            ? i18nT('shared:app.tabs.roulette.pool_two')
-            : i18nT('shared:app.tabs.roulette.pool_three');
+        : translatePlural('shared:app.tabs.roulette.pool_count', heroCount);
 
   return (
     <View style={styles.root}>
