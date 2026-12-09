@@ -2,7 +2,7 @@
 """
 План статей по годовому фотоархиву: инвентарь → поездки → сверка с сайтом.
 
-Зачем: перед серией статей за год (папка вида «НАШИ ФОТКИ/2026/<месяц>/…»)
+Зачем: перед серией статей за год (папка вида «НАШИ ФОТКИ/2026/<месяц>/…»; дни — «ДД.ММ Место — что внутри»)
 нужно до первой строки текста знать, какие поездки в архиве есть, какие из них
 уже описаны на сайте (та же поездка или то же место в другой год), а какие —
 быт, дом и торговые центры. Глазами по 16 тыс. файлов это не делается, а дубль
@@ -66,16 +66,31 @@ MONTHS_RU = {
     "июл": 7, "август": 8, "сентябр": 9, "октябр": 10, "ноябр": 11, "декабр": 12,
 }
 # Дом — только папка, имя которой начинается словом «Дом» («Дом, 5 января…»,
-# «Дом Краков»); «Домик в горах», «Дом Шагала» в середине имени — не дом.
+# «Дом Краков», после префикса даты — «07.11 Дом — …»); «Домик в горах»,
+# «Дом Шагала» в середине имени — не дом. Проверять по name_core().
 HOME_NAME = re.compile(r"^(дом|home)(?![а-яёa-z])", re.I)
 # Быт без привязки к месту — пропуск.
-SKIP_NAME = re.compile(r"galeria|торгов|(^|[\s,.-])тц([\s,.-]|$)|shopping|^разобрать$|смонтирован|исправленн", re.I)
+SKIP_NAME = re.compile(r"galeria|торгов|(^|[\s,.-])тц([\s,.-]|$)|shopping|^разобрать$|смонтирован|исправленн|^скриншот", re.I)
 # Праздник — пропуск только у дома: «Новый год в Закопане» — поездка.
 HOLIDAY_NAME = re.compile(r"нов(ый|ым) год|рождеств|валентин|(^|\s)др(\s|$)|день рождения", re.I)
 
 
 def nfc(s):
     return unicodedata.normalize("NFC", s)
+
+
+# Папки дней с 09.12.2026 называются «ДД.ММ Место — что внутри», многодневные —
+# «ДД–ДД.ММ …» или «ДД.ММ–ДД.ММ …» (память feedback_photo_month_folders_date_first_caption).
+DATE_PREFIX = re.compile(r"^(\d{1,2})(?:\.(\d{1,2}))?(?:\s*[–-]\s*\d{1,2}\.(\d{1,2}))?\s+")
+
+
+def name_core(name):
+    """«07.11 Дом — собака» → «Дом — собака»; старые имена не меняются."""
+    n = nfc(name).strip()
+    m = DATE_PREFIX.match(n)
+    if m and (m.group(2) or m.group(3)):
+        return n[m.end():]
+    return n
 
 
 def month_num(name):
@@ -86,9 +101,15 @@ def month_num(name):
     return None
 
 
-def folder_date(name):
-    """«Краков, 7 марта 2026 г.» / «28.06.2026 - …» → 'YYYY-MM-DD' или None."""
+def folder_date(name, year=None):
+    """«Краков, 7 марта 2026 г.» / «28.06.2026 - …» / «07.11 Краков — …» (год из
+    папки года; у диапазона — первый день) → 'YYYY-MM-DD' или None."""
     n = nfc(name).lower()
+    m = DATE_PREFIX.match(n)
+    if m and year and re.fullmatch(r"\d{4}", str(year)) and not re.match(r"\d{1,2}\.\d{1,2}\.\d{4}", n):
+        mon = m.group(2) or m.group(3)
+        if mon and 1 <= int(mon) <= 12 and 1 <= int(m.group(1)) <= 31:
+            return f"{year}-{int(mon):02d}-{int(m.group(1)):02d}"
     m = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", n)
     if m:
         return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
@@ -315,7 +336,7 @@ def read_trip(t, year_dir, sample):
             "videos": sum(1 for f in media if os.path.splitext(f)[1].lower() in VIDEO_EXT),
             "screens": sum(1 for f in media if f.lower().endswith(".png")),
             "dates": sorted({r["date"] for r in rows if r["date"]}),
-            "folder_date": folder_date(os.path.basename(alb)),
+            "folder_date": folder_date(os.path.basename(alb), nfc(os.path.basename(year_dir))),
             "gps": [r["gps"] for r in rows if r["gps"]],
             "notes": [nfc(os.path.relpath(f, year_dir)) for f in files_in(alb, NOTE_EXT)],
         })
@@ -351,7 +372,7 @@ def main():
     # 1. Центр дома — по «Дом»-папкам всего года, только в памяти
     home_pts = []
     for t in all_trips:
-        if HOME_NAME.match(t["trip"]):
+        if HOME_NAME.match(name_core(t["trip"])):
             for alb in t["albums"]:
                 home_pts += [r["gps"] for r in exif_sample(files_in(alb, MEDIA_EXT), 15) if r["gps"]]
     home = None
@@ -374,10 +395,11 @@ def main():
         photos = sum(d["photos"] for d in t["days"])
         dates = sorted({x for d in t["days"] for x in d["dates"] + ([d["folder_date"]] if d["folder_date"] else [])})
         flags, skip = [], None
-        if HOME_NAME.match(t["trip"]):
+        core = name_core(t["trip"])
+        if HOME_NAME.match(core):
             skip = "папка «Дом»"
-        elif SKIP_NAME.search(t["trip"]):
-            skip = f"быт: {SKIP_NAME.search(t['trip']).group(0).strip(' ,.-')}"
+        elif SKIP_NAME.search(core):
+            skip = f"быт: {SKIP_NAME.search(core).group(0).strip(' ,.-')}"
         at_home = near_home = 0.0
         if home and pts:
             at_home = sum(1 for p in pts if haversine(p, home) <= HOME_KM) / len(pts)
@@ -386,7 +408,7 @@ def main():
             skip = skip or "кадры у дома"
         elif near_home >= 0.8:
             flags.append("рядом с домом ≤15 км")
-        if HOLIDAY_NAME.search(t["trip"]):
+        if HOLIDAY_NAME.search(core):
             if near_home >= 0.8:
                 skip = skip or "праздник у дома"
             else:
