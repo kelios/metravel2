@@ -17,7 +17,10 @@ jest.mock('expo-router', () => ({
   usePathname: () => '/roulette',
   useIsFocused: () => true,
 }));
-jest.mock('@/components/layout/ScreenHeaderContext', () => ({ useScreenHeader: jest.fn() }));
+jest.mock('@/components/layout/ScreenHeaderContext', () => ({
+  ...jest.requireActual('@/components/layout/ScreenHeaderContext'),
+  useScreenHeader: jest.fn(),
+}));
 jest.mock('@/components/seo/LazyInstantSEO', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/listTravel/RenderTravelItem', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/listTravel/hooks/useListTravelFilters', () => ({ useListTravelFilters: jest.fn() }));
