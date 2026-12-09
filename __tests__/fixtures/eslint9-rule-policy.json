@@ -285,6 +285,10 @@
         {
           "selector": "JSXOpeningElement[name.name='script'] > JSXAttribute[name.name='dangerouslySetInnerHTML']",
           "message": "expo-router/head Helmet drops script tags that use dangerouslySetInnerHTML. Pass stringifyJsonLd(data) as a string child via jsonLdScript() (SEO-JSONLD-HEAD-DROP-001)."
+        },
+        {
+          "selector": "JSXAttribute[name.name='accessibilityRole'][value.value='search']",
+          "message": "accessibilityRole=\"search\" becomes the role=\"search\" landmark on web. Spread searchInputAccessibilityProps() from '@/utils/webProps' on search inputs (#3586)."
         }
       ]
     },
@@ -308,6 +312,10 @@
         {
           "selector": "JSXOpeningElement[name.name='script'] > JSXAttribute[name.name='dangerouslySetInnerHTML']",
           "message": "expo-router/head Helmet drops script tags that use dangerouslySetInnerHTML. Pass stringifyJsonLd(data) as a string child via jsonLdScript() (SEO-JSONLD-HEAD-DROP-001)."
+        },
+        {
+          "selector": "JSXAttribute[name.name='accessibilityRole'][value.value='search']",
+          "message": "accessibilityRole=\"search\" becomes the role=\"search\" landmark on web. Spread searchInputAccessibilityProps() from '@/utils/webProps' on search inputs (#3586)."
         }
       ],
       "@typescript-eslint/no-unused-vars": [
@@ -367,6 +375,10 @@
         {
           "selector": "JSXOpeningElement[name.name='script'] > JSXAttribute[name.name='dangerouslySetInnerHTML']",
           "message": "expo-router/head Helmet drops script tags that use dangerouslySetInnerHTML. Pass stringifyJsonLd(data) as a string child via jsonLdScript() (SEO-JSONLD-HEAD-DROP-001)."
+        },
+        {
+          "selector": "JSXAttribute[name.name='accessibilityRole'][value.value='search']",
+          "message": "accessibilityRole=\"search\" becomes the role=\"search\" landmark on web. Spread searchInputAccessibilityProps() from '@/utils/webProps' on search inputs (#3586)."
         }
       ],
       "@typescript-eslint/no-unused-vars": [

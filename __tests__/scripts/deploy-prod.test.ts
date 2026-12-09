@@ -12,7 +12,7 @@ import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
 
-import { makeTempDir, removeDir, runCli } from './cli-test-utils'
+import { makeTempDir, removeDir, runIsolatedCli } from './cli-test-utils'
 import { liveOriginEnv } from './remote-deploy-test-utils'
 
 const { resolveLockRoot } = require('@/scripts/build-lock')
@@ -95,9 +95,8 @@ const CAPABILITY_STUB = [
 type Fixture = { root: string; repo: string; worktree: string; stubOut: string }
 
 function runFixtureCli(cwd: string, command: string, args: string[], env: Record<string, string> = {}) {
-  // Git hooks may pass a repository-local index and Git directory.
-  const variables = { PATH: process.env.PATH || '/usr/bin:/bin', ...GIT_ENV, ...env }
-  return runCli('env', ['-i', ...Object.entries(variables).map(([name, value]) => `${name}=${value}`), command, ...args], { cwd })
+  // Git hooks may pass a repository-local index and Git directory; HOME stays (#2928).
+  return runIsolatedCli(command, args, cwd, { ...GIT_ENV, ...env })
 }
 
 function git(cwd: string, args: string[]): string {

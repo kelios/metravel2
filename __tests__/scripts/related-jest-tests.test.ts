@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { makeTempDir, removeDir, runCli, writeTextFile } from './cli-test-utils';
 
@@ -20,6 +21,8 @@ const {
   formatRelatedSelection,
   findMockingTests,
   findDocContractTests,
+  findTreeScannerTests,
+  listTestFiles,
   moduleKey,
   mockSpecifierKey,
 } = require('@/scripts/related-jest-tests');
@@ -257,5 +260,61 @@ describe('jest.mock path matching', () => {
     writeTextFile(path.join(root, '__tests__/s/comment.test.ts'), '// `scripts/deploy.sh` только в комментарии\n');
 
     expect(findDocContractTests(['scripts/deploy.sh', '.github/workflows/ci.yml'], root)).toEqual(['__tests__/s/ci.test.ts', '__tests__/s/deploy.test.ts']);
+  });
+});
+
+/**
+ * #3682 → #3836, #3838, #3839, #2928: тест, который сам обходит каталог, граф Jest
+ * не находит — новая мобильная спека или `import().then` в компоненте краснели
+ * только в полном Jest. Сканер дерева входит в обязательную часть выборки.
+ */
+describe('tree scanner tests (#2928, #3838)', () => {
+  const SCANNER_TEST = '__tests__/e2e/profileScan.test.js';
+
+  it('selects the scanner for a new file in its tree, even above the ceiling, and nothing else', () => {
+    const root = fixtureProject({ authGateBody: GREEN_BODY });
+    writeTextFile(
+      path.join(root, SCANNER_TEST),
+      "const fs = require('fs');\ntest('scan', () => { expect(fs.readdirSync('e2e').length).toBeGreaterThan(0); });\n"
+    );
+    writeTextFile(path.join(root, 'e2e/new-mobile.spec.js'), "test.use({ isMobile: true });\n");
+    const treeScanners = [{ test: SCANNER_TEST, inputs: ['e2e/'] }, { test: '__tests__/e2e/missing.test.js', inputs: ['e2e/'] }];
+
+    const selection = selectRelatedTests({ changedFiles: ['e2e/new-mobile.spec.js', 'utils/links.js'], root, ceiling: 1, treeScanners });
+    expect(selection.scanners).toEqual([SCANNER_TEST]);
+    expect(selection.overCeiling).toBe(true);
+    expect(selection.selected).toEqual(expect.arrayContaining([SCANNER_TEST]));
+    expect(formatRelatedSelection(selection)[0]).toContain('сканеры дерева 1');
+
+    expect(selectRelatedTests({ changedFiles: ['utils/other.js'], root, treeScanners }).scanners).toEqual([]);
+    expect(selectRelatedTests({ changedFiles: ['e2e/new-mobile.spec.js'], root, treeScanners, alreadyRun: [SCANNER_TEST] }).scanners).toEqual([]);
+  }, 60_000);
+
+  it('registers real scanner tests and picks them for a new spec, component and lint config', () => {
+    const tests = listTestFiles(repoRoot);
+    for (const scanner of RELATED_TESTS_RULE.treeScanners) expect({ test: scanner.test, exists: tests.includes(scanner.test) }).toEqual({ test: scanner.test, exists: true });
+
+    expect(findTreeScannerTests(['e2e/brand-new-mobile.spec.ts'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([
+      '__tests__/e2e/consentBannerLocators.governance.test.ts',
+      '__tests__/e2e/mobileProfileGuard.test.ts',
+    ]);
+    expect(findTreeScannerTests(['components/layout/newHandler.ts'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([
+      '__tests__/config/native-compat-governance.test.ts',
+    ]);
+    expect(findTreeScannerTests(['eslint.config.js'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual(['__tests__/scripts/eslint-config.test.ts']);
+    // testID баннера читается из исходника, а не импортом.
+    expect(findTreeScannerTests(['components/layout/ConsentBanner.tsx'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([
+      '__tests__/config/native-compat-governance.test.ts',
+      '__tests__/e2e/consentBannerLocators.governance.test.ts',
+    ]);
+    expect(findTreeScannerTests(['docs/RULES.md', 'scripts/eslint.config.js.bak'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([]);
+  });
+
+  it('keeps the native-compat scanner inputs in step with the directories the test walks', () => {
+    const scanner = RELATED_TESTS_RULE.treeScanners.find((entry: { test: string }) => entry.test.endsWith('native-compat-governance.test.ts'));
+    const source = fs.readFileSync(path.join(repoRoot, scanner.test), 'utf8');
+    const walked = [...(source.match(/const SRC_DIRS = \[([^\]]+)\]/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map(([, dir]) => `${dir}/`);
+    expect(walked.length).toBeGreaterThan(0);
+    expect(scanner.inputs).toEqual(expect.arrayContaining(walked));
   });
 });

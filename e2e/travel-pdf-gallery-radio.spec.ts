@@ -1,12 +1,13 @@
 import {test,expect} from './fixtures';
 import type {Locator} from '@playwright/test';
 import {FALLBACK_TRAVEL_SLUG,mockFallbackTravelDetails,preacceptCookies} from './helpers/navigation';
+import { viewportProfile } from './helpers/mobileProfile';
 
 test.use({storageState:{cookies:[],origins:[]}});
 for(const width of [390,1440]){
   test.describe(`PDF gallery at ${width}px`,()=>{
     const mobile=width===390;
-    test.use({viewport:{width,height:mobile?844:900},hasTouch:mobile,isMobile:mobile});
+    test.use(viewportProfile({width,height:mobile?844:900},mobile));
     test('@smoke uses named single-choice radios in the guest article export (#3685, #3686)',async({page})=>{
       await preacceptCookies(page);
       await page.addInitScript(()=>{

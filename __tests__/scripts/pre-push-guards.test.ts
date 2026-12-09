@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { makeTempDir, removeDir, runCli, runNodeCli, writeTextFile } from './cli-test-utils';
+import { makeTempDir, removeDir, runIsolatedGit, runNodeCli, writeTextFile } from './cli-test-utils';
 
 /**
  * Единый список стражей до push (`scripts/pre-push-guards.js`, #3371,
@@ -113,12 +113,8 @@ describe('preflight ↔ guard list', () => {
   it('stops real preflight before downstream checks when a dependency patch is absent', () => {
     const dir = makeTempDir('preflight-stale-patch-');
     temporaryRoots.push(dir);
-    // env -i отрезает GIT_DIR/GIT_INDEX_FILE хука pre-push; HOME остаётся:
-    // системный gitconfig может включать `~/…`, и без HOME git init падает с 128.
-    expect(
-      runCli('env', ['-i', `PATH=${process.env.PATH}`, `HOME=${process.env.HOME}`, 'git', 'init', '-q'], { cwd: dir })
-        .status
-    ).toBe(0);
+    // env -i без хука pre-push, но с HOME — общий хелпер runIsolatedGit.
+    expect(runIsolatedGit(['init', '-q'], dir).status).toBe(0);
     writeTextFile(path.join(dir, 'patches/fixture+1.0.0.patch'), '');
     writeTextFile(path.join(dir, 'yarn.lock'), 'fixture@1.0.0:\n  version "1.0.0"\n');
 

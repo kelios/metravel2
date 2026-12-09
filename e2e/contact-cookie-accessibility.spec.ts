@@ -1,11 +1,12 @@
 import {test,expect} from './fixtures'
 import {preacceptCookies} from "./helpers/navigation"
+import { viewportProfile } from './helpers/mobileProfile'
 
 test.use({storageState:{cookies:[],origins:[]}})
 for(const width of [390,1440]){
   test.describe(`guest accessibility at ${width}px`,()=>{
     const mobile=width===390
-    test.use({viewport:{width,height:mobile?844:900},hasTouch:mobile,isMobile:mobile})
+    test.use(viewportProfile({width,height:mobile?844:900},mobile))
     test.beforeEach(async({page})=>{
       await preacceptCookies(page)
       await page.addInitScript(()=>{

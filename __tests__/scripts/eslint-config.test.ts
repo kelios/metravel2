@@ -50,6 +50,14 @@ const cases = [
     code: `export const schema = <script dangerouslySetInnerHTML={{ __html: '{}' }} />;`,
     ruleIds: ['no-restricted-syntax'],
   },
+  {
+    // #3586/#3836: the landmark role must stay banned in app code, not only listed in the policy snapshot.
+    name: 'rejects accessibilityRole="search" that becomes a web landmark',
+    filePath: 'components/EslintProbe.tsx',
+    code: `import { TextInput } from 'react-native';
+      export const Field = () => <TextInput accessibilityRole="search" />;`,
+    ruleIds: ['no-restricted-syntax'],
+  },
 ]
 
 describe('repository ESLint behavior', () => {

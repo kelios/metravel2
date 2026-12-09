@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { mobileProfile } from '@/e2e/helpers/mobileProfile'
+import { mobileProfile, viewportProfile } from '@/e2e/helpers/mobileProfile'
 
 // Как в остальных jest-тестах e2e-хелперов: настоящий `@playwright/test` в jest не грузим.
 jest.mock('@playwright/test', () => ({ devices: { 'Pixel 7': { userAgent: 'unit-pixel-7' } } }))
@@ -52,5 +52,19 @@ describe('e2e mobile profile guard', () => {
     })
     const custom = mobileProfile({ viewport: { width: 320, height: 640 } })
     expect(custom.screen).toEqual({ width: 320, height: 640 })
+  })
+
+  // Адаптивный цикл ширин (#2928, повтор 09.12.2026): мобильная ширина — полный
+  // профиль телефона с исходным размером, десктопная — только свой viewport.
+  it('keeps the loop size and gives only the mobile width a phone profile', () => {
+    expect(viewportProfile({ width: 390, height: 900 }, true)).toEqual(
+      mobileProfile({ viewport: { width: 390, height: 900 } }),
+    )
+    expect(viewportProfile({ width: 390, height: 900 }, true)).toMatchObject({ screen: { width: 390, height: 900 } })
+    expect(viewportProfile({ width: 1440, height: 900 }, false)).toEqual({
+      viewport: { width: 1440, height: 900 },
+      isMobile: false,
+      hasTouch: false,
+    })
   })
 })

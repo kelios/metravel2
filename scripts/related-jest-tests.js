@@ -14,7 +14,9 @@
  *                  в репозитории 57 пар «тест → подменённый модуль» вне графа
  *                  (платформенные файлы `*.web.tsx`, модуль за другой подменой);
  *   docContracts — тесты, читающие изменённый документ по литералу пути (#3371);
- *   dataSuites   — собственный набор данных вместо графа (локали → `__tests__/i18n`).
+ *   dataSuites   — собственный набор данных вместо графа (локали → `__tests__/i18n`);
+ *   treeScanners — тесты, которые сами обходят каталог (`RELATED_TESTS_RULE.treeScanners`):
+ *                  нарушение приносит новый файл, граф импортов его не видит (#3682).
  *
  * Потолок: граф больше `RELATED_TESTS_RULE.ceiling` не усекается молча — идут
  * только обязательные (изменённые тесты, mocks, docContracts, dataSuites), а
@@ -49,8 +51,18 @@ const toPosix = (filePath) => String(filePath || '').replace(/\\/g, '/')
 const uniqueSorted = (list) => [...new Set(list)].sort()
 const isTestFile = (filePath) => filePath.startsWith(`${TESTS_ROOT}/`) && TEST_FILE_PATTERN.test(filePath)
 const dataSuiteFor = (filePath) => RELATED_TESTS_RULE.dataSuites.find((suite) => filePath.startsWith(suite.prefix))
-const isWholeSuiteInput = (filePath) => RELATED_TESTS_RULE.wholeSuiteInputs
-  .some((input) => (input.endsWith('/') ? filePath.startsWith(input) : filePath === input))
+const matchesInput = (filePath, input) => (input.endsWith('/') ? filePath.startsWith(input) : filePath === input)
+const isWholeSuiteInput = (filePath) => RELATED_TESTS_RULE.wholeSuiteInputs.some((input) => matchesInput(filePath, input))
+
+/** Сканеры дерева, чей каталог или файл задет diff'ом; отсутствующий в проекте тест не выбирается. */
+const findTreeScannerTests = (changedFiles, scanners = RELATED_TESTS_RULE.treeScanners, testFiles = []) => {
+  const existing = new Set(testFiles)
+  const files = (changedFiles || []).map(toPosix)
+  return uniqueSorted(scanners
+    .filter((scanner) => existing.has(scanner.test))
+    .filter((scanner) => files.some((file) => scanner.inputs.some((input) => matchesInput(file, input))))
+    .map((scanner) => scanner.test))
+}
 
 const listTestFiles = (root, dir = TESTS_ROOT) => {
   let entries
@@ -171,6 +183,7 @@ const selectRelatedTests = ({
   ceiling = RELATED_TESTS_RULE.ceiling,
   full = false,
   alreadyRun = [],
+  treeScanners = RELATED_TESTS_RULE.treeScanners,
 } = {}) => {
   const files = uniqueSorted((changedFiles || []).map(toPosix).filter(Boolean))
   const skip = new Set(alreadyRun)
@@ -185,8 +198,9 @@ const selectRelatedTests = ({
   const dataFiles = full ? [] : files.filter((file) => dataSuiteFor(file))
   const suites = uniqueSorted(dataFiles.map((file) => dataSuiteFor(file).suite))
   const dataSuites = keep(index.files().filter((test) => suites.some((suite) => test.startsWith(`${suite}/`))))
+  const scanners = keep(findTreeScannerTests(files, treeScanners, index.files()))
 
-  const mandatory = uniqueSorted([...changedTests, ...mocks, ...docContracts, ...dataSuites])
+  const mandatory = uniqueSorted([...changedTests, ...mocks, ...docContracts, ...dataSuites, ...scanners])
   const overCeiling = !full && graph.length > ceiling
   // Изменена конфигурация Jest: граф затронутых тестов не знает, затронут весь набор.
   const wholeSuiteFiles = files.filter(isWholeSuiteInput)
@@ -208,6 +222,7 @@ const selectRelatedTests = ({
     docContracts,
     dataFiles,
     dataSuites,
+    scanners,
     overCeiling,
     wholeSuiteFiles,
     selected,
@@ -218,11 +233,11 @@ const selectRelatedTests = ({
 /** Строки отчёта шага: состав выборки и, если есть, незапущенное с командой. */
 const formatRelatedSelection = (selection, prefix = 'related tests') => {
   const lines = [
-    `${prefix}: ${selection.selected.length} к запуску — граф Jest ${selection.graph.length} (по ${selection.graphInputs.length} изменённым модулям), подмены jest.mock ${selection.mocks.length} (вне графа ${selection.mocksOutsideGraph.length}), контракты документов ${selection.docContracts.length}, наборы данных ${selection.dataSuites.length}`,
+    `${prefix}: ${selection.selected.length} к запуску — граф Jest ${selection.graph.length} (по ${selection.graphInputs.length} изменённым модулям), подмены jest.mock ${selection.mocks.length} (вне графа ${selection.mocksOutsideGraph.length}), контракты документов ${selection.docContracts.length}, наборы данных ${selection.dataSuites.length}, сканеры дерева ${selection.scanners.length}`,
   ]
   if (selection.overCeiling) {
     lines.push(
-      `${prefix}: ВНИМАНИЕ — граф Jest даёт ${selection.graph.length} тестов, потолок ${selection.ceiling}. Запускаются только обязательные (${selection.selected.length}: изменённые тесты, подмены, контракты документов, наборы данных); НЕ ЗАПУЩЕНО ${selection.notRun.length}.`,
+      `${prefix}: ВНИМАНИЕ — граф Jest даёт ${selection.graph.length} тестов, потолок ${selection.ceiling}. Запускаются только обязательные (${selection.selected.length}: изменённые тесты, подмены, контракты документов, наборы данных, сканеры дерева); НЕ ЗАПУЩЕНО ${selection.notRun.length}.`,
       `${prefix}: обязательный ручной шаг до push: ${RELATED_TESTS_RULE.fullCommand} (после коммита — с \`--base-ref origin/main\`)`,
     )
   }
@@ -285,6 +300,7 @@ module.exports = {
   listTestFiles,
   createTestIndex,
   findDocContractTests,
+  findTreeScannerTests,
   moduleKey,
   mockSpecifierKey,
   findMockingTests,
