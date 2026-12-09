@@ -231,7 +231,8 @@ describe('QuestStepPill — метка отложенной точки', () => {
 describe('QuestStepPill — подпись диктора без повторов (#2146)', () => {
   it('финал не повторяет своё название', async () => {
     const view = await render(<QuestFinalePill colors={colors} styles={desktopStyles} onPress={jest.fn()} />)
-    expect(view.getByLabelText('Финал, доступен')).toBeTruthy()
+    // #3698: доступный финал в навигации — превью, подпись без состояния.
+    expect(view.getByLabelText('Финал')).toBeTruthy()
   })
 
   it('необязательная точка не повторяет роль: она уже в видимой подписи пилюли', async () => {

@@ -54,7 +54,7 @@
 //     npm run quest:funnel -- --quest vitebsk-kids-skazki --days 60 --json
 
 const { buildRemoteScript: buildProdRemoteScript, runProdQuery } = require('./lib/prodReadOnlyQuery')
-const { TELEMETRY_CLEAN_SINCE, TEST_ACCOUNT_USER_IDS: EXCLUDED_USER_IDS } = require('./lib/questAttemptFilter')
+const { TELEMETRY_CLEAN_SINCE, SERVICE_ACCOUNT_USER_IDS: EXCLUDED_USER_IDS } = require('./lib/questAttemptFilter')
 
 const {
   ExpectedFailureError,
