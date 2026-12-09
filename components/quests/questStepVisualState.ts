@@ -122,6 +122,8 @@ function buildAccessibilityLabel(
   total: number,
   role: QuestPointRole | null | undefined,
 ): string {
+  // The navigation row opens a preview, not necessarily the prize.
+  if (kind === 'finale' && state === 'available') return questStepPlaceLabel(kind, index, total)
   const base = i18nT('quests:components.quests.questStepState.label', {
     place: questStepPlaceLabel(kind, index, total),
     state: questStepStateWord(state, kind),
