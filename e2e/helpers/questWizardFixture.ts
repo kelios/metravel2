@@ -34,6 +34,8 @@ export type QuestFixtureOptions = {
   /** Числовой id квеста: под ним уходит телеметрия попыток. */
   questNumericId: number
   progressId: number
+  /** Report-navigation tests start in a fresh guest context. */
+  guest?: boolean
   /** Set before navigation so the first map frame uses the requested viewport. */
   viewport?: { width: number; height: number }
   /** Observe an actual intro frame before the fixture's existing Start click. */
@@ -121,8 +123,16 @@ export function createQuestFixture(options: QuestFixtureOptions): QuestFixture {
     let recommendationsFulfilled = false
     patched.length = 0
 
-    await ensureAuthedStorageFallback(page, { userId: '1', userName: 'Quest E2E User' })
-    await mockFakeAuthApis(page)
+    if (options.guest) {
+      await page.route((url) => url.pathname === '/api/user/me/', (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ status: 401, contentType: 'application/json', body: '{}' })
+          : route.fallback(),
+      )
+    } else {
+      await ensureAuthedStorageFallback(page, { userId: '1', userName: 'Quest E2E User' })
+      await mockFakeAuthApis(page)
+    }
     // Гео-рекомендации не входят в фикстуру визарда: живые карточки зависят от
     // каталога и медиа локального S3. Пустой ответ оставляет сеть и геометрию
     // детерминированными, не скрывая ошибки других запросов.

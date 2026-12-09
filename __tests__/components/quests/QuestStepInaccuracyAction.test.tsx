@@ -77,6 +77,18 @@ describe('QuestStepInaccuracyAction', () => {
     expect(mockReport).not.toHaveBeenCalled()
   })
 
+  it('opens the returned point confirmation without making a report request', async () => {
+    const cancel = jest.fn()
+    const view = await render(<QuestStepInaccuracyAction stepNumericId={903} resumeConfirmation onCancelConfirmation={cancel} />)
+    expect(view.getByLabelText('Отправить отметку')).toBeTruthy()
+    expect(mockReport).not.toHaveBeenCalled()
+    await fireEvent.press(view.getByTestId('quest-step-inaccuracy-cancel'))
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(mockReport).not.toHaveBeenCalled()
+    await fireEvent.press(view.getByTestId('quest-step-inaccuracy-button'))
+    await waitFor(() => expect(mockReport).toHaveBeenCalledWith(903))
+  })
+
   it('reports a network failure without breaking the run and allows a retry', async () => {
     mockReport.mockRejectedValueOnce(new Error('network'))
 

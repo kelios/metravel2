@@ -1,9 +1,11 @@
 import type { Page, Route } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import { test, expect } from './fixtures'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 import { expectNoHorizontalScroll } from './helpers/layoutAsserts'
 import { isRecoverableReactHydrationError } from './helpers/consoleGuards'
 import { createQuestFixture } from './helpers/questWizardFixture'
+import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth'
 
 const WAIT_MS = 30_000
 const QUEST_DETAIL_URL_RE = /\/quests\/[^/]+\/[^/?#]+/
@@ -385,7 +387,8 @@ test.describe('Quests list -> detail', () => {
 
 // #3814: the export sheet owns one Escape, even above a fullscreen map.
 for (const width of [1440, 390]) {
-  test(`quest map export Escape returns focus at ${width}px`, async ({ page }) => {
+  test(`quest map export: focus restoration and PNG save at ${width}px`, async ({ page }) => {
+    test.slow()
     const quest = createQuestFixture({
       questId: 'e2e-quest-map-export-escape',
       questTitle: 'E2E-квест: экспорт карты',
@@ -473,6 +476,30 @@ for (const width of [1440, 390]) {
         await introPage.keyboard.press('Escape')
         await expect(fullscreen).toBeHidden()
         await expect(fullscreenTrigger).toBeFocused()
+
+        // #3700: exercise the real canvas and download, without relying on live tiles.
+        const tiles = '**/proxy/tiles/osm/**/*.png'
+        let tilesAvailable = false
+        await introPage.route(tiles, route => tilesAvailable ? route.fulfill({
+          status: 200,
+          contentType: 'image/png',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: TINY_PNG,
+        }) : route.abort())
+        const png = introPage.getByRole('button', { name: 'Сохранить как PNG', exact: true })
+        await openWithKeyboard(inlineExport)
+        await png.click()
+        await expect(introPage.getByText('Не удалось сохранить PNG. Откройте меню карты и повторите попытку.')).toBeVisible()
+        tilesAvailable = true
+        await openWithKeyboard(inlineExport)
+        const pendingDownload = introPage.waitForEvent('download')
+        await png.click()
+        const download = await pendingDownload
+        expect(download.suggestedFilename()).toMatch(/\.png$/)
+        const mapPng = await readFile(await download.path())
+        expect(mapPng.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        expect(mapPng.readUInt32BE(16)).toBe(1200)
+        expect(mapPng.readUInt32BE(20)).toBe(900)
       },
     })
     await quest.open(page)
@@ -538,3 +565,63 @@ for (const width of [390, 1440]) {
     await expect(exactAnswer).toBeVisible()
   })
 }
+
+
+// #3657: do not send a structured correction merely because sign-in finishes.
+test.describe('quest point report auth return', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+  for (const width of [390, 1440]) {
+    test(`returns to point 2 with explicit confirmation at ${width}px`, async ({ page }) => {
+      test.slow()
+      const quest = createQuestFixture({
+        questId: 'e2e-point-report-return',
+        questTitle: 'E2E-квест: отметка точки',
+        questNumericId: 93_657,
+        progressId: 36_570,
+        viewport: { width, height: 900 },
+        guest: true,
+        points: [
+          { id: 'one', lat: 53.9023, lng: 27.5619 },
+          { id: 'two', lat: 53.907, lng: 27.567 },
+        ],
+      })
+      const reports: string[] = []
+      await page.route('**/api/quest-steps/*/inaccuracy-reports/', route => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        reports.push(new URL(route.request().url()).pathname)
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ step_id: 2, created: true, report_count: 1, needs_review: false }),
+        })
+      })
+      await quest.open(page)
+      await page.getByPlaceholder(/Опиши своими словами/).fill('Наблюдение')
+      await page.getByTestId('quest-step-check').click()
+      await expect(page.getByText('Точка 2', { exact: true }).first()).toBeVisible()
+      const report = page.getByTestId('quest-step-inaccuracy-button')
+      await report.click()
+      await expect(page.getByText('Войдите, чтобы сообщить об изменении места')).toBeVisible()
+      const redirect = new URL(page.url()).searchParams.get('redirect')
+      expect(redirect).toBe('/quests/1/e2e-point-report-return?reportPoint=2')
+      expect(reports).toEqual([])
+
+      await page.goBack()
+      await expect(page.getByText('Точка 2', { exact: true }).first()).toBeVisible()
+      await expect(report).toBeVisible()
+      await report.click()
+      await expect(page.getByText('Войдите, чтобы сообщить об изменении места')).toBeVisible()
+
+      // Authentication itself is a deterministic session fixture, not a real account login.
+      await mockFakeAuthApis(page)
+      await ensureAuthedStorageFallback(page)
+      await page.goto(redirect!)
+      const send = page.getByRole('button', { name: 'Отправить отметку', exact: true })
+      await expect(send).toBeFocused()
+      expect(reports).toEqual([])
+      await send.click()
+      await expect(page.getByTestId('quest-step-inaccuracy-message')).toHaveText('Спасибо, отметка отправлена — точку проверим.')
+      expect(reports).toEqual(['/api/quest-steps/2/inaccuracy-reports/'])
+    })
+  }
+})

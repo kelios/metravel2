@@ -8,8 +8,8 @@
 //
 // Отметка не часть прохождения: её отказ ничего не меняет в состоянии шага.
 
-import { memo, useCallback, useMemo, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { reportQuestStepInaccuracy } from '@/api/questStepInaccuracy'
@@ -17,11 +17,15 @@ import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { translate as i18nT } from '@/i18n'
+import { getWebRedirectPath } from '@/utils/authNavigation'
+import { buildQuestPointReportRedirect, rememberQuestPointReport } from './questPointReportNavigation'
 
 type Props = {
   /** Числовой PK шага: эндпоинт адресуется по нему, а не по строковому `step_id`. */
   stepNumericId: number
   testID?: string
+  resumeConfirmation?: boolean
+  onCancelConfirmation?: () => void
 }
 
 type Outcome = 'idle' | 'sending' | 'created' | 'already' | 'failed'
@@ -32,16 +36,33 @@ const MIN_TOUCH = 44
 function QuestStepInaccuracyAction({
   stepNumericId,
   testID = 'quest-step-inaccuracy',
+  resumeConfirmation = false,
+  onCancelConfirmation,
 }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
-  const { isAuthenticated, authReady, requireAuth } = useRequireAuth({ intent: 'report' })
+  const redirect = Platform.OS === 'web' && typeof window !== 'undefined'
+    ? buildQuestPointReportRedirect(getWebRedirectPath(), stepNumericId)
+    : undefined
+  const { isAuthenticated, authReady, requireAuth } = useRequireAuth({ intent: 'report', redirect })
+  const confirm = isAuthenticated && resumeConfirmation
+  const sendButtonRef = useRef<ComponentRef<typeof Pressable>>(null)
+  useEffect(() => {
+    if (!confirm || Platform.OS !== 'web') return
+    const frame = requestAnimationFrame(() => sendButtonRef.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [confirm])
   const [outcome, setOutcome] = useState<Outcome>('idle')
 
   const handlePress = useCallback(async () => {
     // Автор отметки берётся из авторизации (`IsAuthenticated`), поэтому гостя
     // отправляем ровно в тот же вход, что и остальные действия квеста.
     if (!isAuthenticated) {
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        try {
+          rememberQuestPointReport(window.location, window.sessionStorage, stepNumericId)
+        } catch { /* Browser storage may be disabled. */ }
+      }
       requireAuth()
       return
     }
@@ -73,25 +94,47 @@ function QuestStepInaccuracyAction({
     }
   })()
 
+  const actionLabel = i18nT('quests:components.quests.questWizardStepCard.inaccuracy.action')
+  const sendLabel = i18nT('quests:components.quests.questWizardStepCard.inaccuracy.confirmSend')
+  const cancelLabel = i18nT('common:action.cancel')
+
   return (
     <View style={styles.container} testID={testID}>
+      {confirm && !isResolved && (
+        <Text style={styles.message} accessibilityLiveRegion="polite">
+          {i18nT('quests:components.quests.questWizardStepCard.inaccuracy.resumeConfirm')}
+        </Text>
+      )}
       {!isResolved && (
         <Pressable
+          ref={sendButtonRef}
           onPress={handlePress}
           disabled={!authReady || outcome === 'sending'}
           style={styles.button}
           accessibilityRole="button"
           accessibilityState={{ disabled: !authReady || outcome === 'sending', busy: outcome === 'sending' }}
           accessibilityHint={i18nT('quests:components.quests.questWizardStepCard.inaccuracy.hint')}
-          accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.inaccuracy.action')}
+          accessibilityLabel={confirm ? sendLabel : actionLabel}
           testID={`${testID}-button`}
         >
           <Feather name="alert-triangle" size={14} color={colors.textMuted} />
           <Text style={styles.buttonText}>
             {outcome === 'sending'
               ? i18nT('quests:components.quests.questWizardStepCard.inaccuracy.sending')
-              : i18nT('quests:components.quests.questWizardStepCard.inaccuracy.action')}
+              : (confirm ? sendLabel : actionLabel)}
           </Text>
+        </Pressable>
+      )}
+
+      {confirm && !isResolved && outcome !== 'sending' && (
+        <Pressable
+          style={styles.button}
+          accessibilityRole="button"
+          accessibilityLabel={cancelLabel}
+          testID={`${testID}-cancel`}
+          onPress={onCancelConfirmation}
+        >
+          <Text style={styles.buttonText}>{cancelLabel}</Text>
         </Pressable>
       )}
 

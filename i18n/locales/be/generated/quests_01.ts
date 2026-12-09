@@ -1,4 +1,7 @@
 export const questsGenerated1 = {
+  "components.quests.questWizardStepCard.inaccuracy.confirmSend": "Адправіць пазнаку",
+  "components.quests.questWizardStepCard.inaccuracy.resumeConfirm": "Паведаміць, што гэтае месца змянілася?",
+  "components.quests.QuestFullMap.pngRetry": "Не ўдалося захаваць PNG. Адкрыйце меню карты і паспрабуйце яшчэ раз.",
   "components.quests.questWizardStepCard.guestLimit": "Без акаўнта можна адказаць на {{freeSteps}} любыя заданні. Далей спатрэбіцца бясплатны акаўнт — ён захавае ваш прагрэс.",
   "components.quests.questWizardStepCard.guestLimit_one": "Без акаўнта можна адказаць на {{freeSteps}} любое заданне. Далей спатрэбіцца бясплатны акаўнт — ён захавае ваш прагрэс.",
   "components.quests.questWizardStepCard.guestLimit_few": "Без акаўнта можна адказаць на {{freeSteps}} любыя заданні. Далей спатрэбіцца бясплатны акаўнт — ён захавае ваш прагрэс.",
