@@ -159,7 +159,7 @@ for (const mobile of [true, false]) {
       if (await openCountries.isVisible()) await activate(openCountries);
       await activate(page.getByRole('checkbox', { name: 'Люксембург', exact: true }));
       await apply();
-      await expect(page.getByText('Нажми на компас: покажем два маршрута.')).toBeVisible();
+      await expect(page.getByText('Нажми на компас: покажем 2 маршрута.')).toBeVisible();
       await activate(spin);
       await expect(cards).toHaveCount(2);
       expect(rolls.at(-1)?.countries).toEqual([112]);
@@ -184,7 +184,7 @@ for (const mobile of [true, false]) {
       if (await openCountries.isVisible()) await activate(openCountries);
       await activate(page.getByRole('checkbox', { name: 'Беларусь', exact: true }));
       await apply();
-      await expect(page.getByText('Нажми на компас: покажем один маршрут.')).toBeVisible();
+      await expect(page.getByText('Нажми на компас: покажем 1 маршрут.')).toBeVisible();
       await activate(spin);
       await expect(cards).toHaveCount(1);
       expect(rolls.at(-1)?.countries).toEqual([160]);
