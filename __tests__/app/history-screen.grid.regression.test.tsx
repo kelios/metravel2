@@ -85,6 +85,19 @@ describe('HistoryScreen grid regression', () => {
     return utils;
   };
 
+  it('shows only existing browser-local entries to a guest and does not request server history', async () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true, userId: null });
+    const ensureServerData = jest.fn();
+    mockUseFavorites.mockReturnValue({
+      ...mockUseFavorites.getMockImplementation()!(),
+      ensureServerData,
+    });
+    const utils = await renderLoaded();
+    expect(utils.getByText('Недавно открыто на этом устройстве')).toBeTruthy();
+    expect(utils.getByTestId('tab-travel-card-1')).toBeTruthy();
+    expect(ensureServerData).not.toHaveBeenCalled();
+  });
+
   it('uses 1 column on narrow widths', async () => {
     (global as any).__mockResponsive = { width: 500 };
 

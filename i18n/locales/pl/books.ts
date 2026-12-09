@@ -175,6 +175,7 @@ export const books = {
   "next": "Następna strona",
   "page": "Strona",
   "zoom": "Powiększenie",
+  "previewSection": "Część książki",
   "contents": "Spis treści",
   "pageError": "Nie udało się wczytać strony",
   "coverTab": "Okładka",

@@ -48,3 +48,36 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
     await expect(page.getByRole('link',{name:'All travel memory books',exact:true})).toHaveAttribute('href','/books');
   });
 }
+
+for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+  test(`@smoke Polish preview distinguishes the section from contents and retains boundary focus at ${viewport.width}px (#3729)`,async({page})=>{
+    await page.setViewportSize(viewport);
+    await preacceptCookies(page);
+    await page.addInitScript(()=>localStorage.setItem('@metravel/locale-preference:v1',JSON.stringify({version:1,mode:'explicit',locale:'pl'})));
+    await page.goto('/books/poland-photo',{waitUntil:'domcontentloaded'});
+    await page.getByRole('button',{name:'Przeglądaj książkę',exact:true}).click();
+    const preview=page.locator('.ready-books-preview');
+    const section=preview.getByRole('combobox',{name:'Część książki',exact:true});
+    await expect(section).toHaveValue('body');
+    await section.selectOption('cover');
+    await expect(section).toHaveValue('cover');
+    await section.selectOption('body');
+    await expect(preview.locator('summary')).toHaveText('Spis treści');
+    const input=preview.getByRole('spinbutton');
+    await input.fill('103');
+    await input.press('Enter');
+    const next=preview.getByRole('button',{name:'Następna strona',exact:true});
+    await next.press('Enter');
+    await expect(input).toHaveValue('104');
+    await expect(next).toBeDisabled();
+    await expect(input).toBeFocused();
+    await preview.locator('summary').click();
+    const malbork=preview.getByRole('button',{name:/Мальборк|Malbork/i}).first();
+    await expect(malbork).toBeVisible();
+    const pageNumber=(await malbork.innerText()).match(/^\d+/)?.[0];
+    expect(pageNumber).toBeTruthy();
+    await malbork.click();
+    await expect(input).toHaveValue(pageNumber!);
+
+  });
+}

@@ -25,6 +25,8 @@ export const authStaticResources = {
   "authScreen.intent.author.subtitle": "Route, photos and map points — readers will find them in the catalogue.",
   "authScreen.intent.book.title": "Make your travel book",
   "authScreen.intent.book.subtitle": "A PDF of your routes — to print and to keep.",
+  "authScreen.intent.messageAuthor.title": "Sign in to message the author",
+  "authScreen.intent.messageAuthor.subtitle": "After signing in, the conversation will open. No message will be sent automatically.",
   "authScreen.intent.quest.title": "Save your quest progress",
   "authScreen.intent.quest.subtitle": "Your answers won't be lost — continue on any device.",
   "authScreen.guest.profile.title": "Your profile",

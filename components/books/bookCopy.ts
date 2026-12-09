@@ -125,6 +125,7 @@ const copy = {
   next: () => translate('books:next'),
   page: () => translate('books:page'),
   zoom: () => translate('books:zoom'),
+  previewSection: () => translate('books:previewSection'),
   contents: () => translate('books:contents'),
   pageError: () => translate('books:pageError'),
   coverTab: () => translate('books:coverTab'),

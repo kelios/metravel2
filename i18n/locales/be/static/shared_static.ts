@@ -1,4 +1,7 @@
 export const sharedStaticResources = {
+  "history.recentOnThisDevice": "Нядаўна адкрыта на гэтай прыладзе",
+  "history.syncTitle": "Сінхранізаваць гісторыю",
+  "history.syncDescription": "Увайдзіце, каб праглядаць гісторыю на іншых прыладах.",
   "cardAction.accessibleName": "{{action}}: {{name}}",
   "placeRating.accessibleSummary": "{{rating}}, {{count}} {{votes}}",
   "placeComments.pendingModeration": "Каментарый адпраўлены на праверку. Ён з’явіцца пасля ўхвалення.",
