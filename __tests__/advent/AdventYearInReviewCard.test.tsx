@@ -87,7 +87,7 @@ describe('AdventShareCard (#2868)', () => {
     await i18n.changeLanguage('ru')
   })
 
-  it('shares "My advent N/24" and reports a copied link', async () => {
+  it('shares "My advent N/24" and reports copied progress', async () => {
     mockShare.mockResolvedValue('copied')
     const screen = await render(<AdventShareCard openedCount={12} streak={5} year={2026} />)
     expect(screen.getByText('Мой адвент 12/24')).toBeTruthy()
@@ -97,7 +97,7 @@ describe('AdventShareCard (#2868)', () => {
       expect.objectContaining({ kind: 'progress', text: 'Открыто 12 из 24 дверец моего адвент-календаря путешественника на MeTravel' }),
     )
     expect(await screen.findByTestId('advent-share-card-status')).toBeTruthy()
-    expect(screen.getByText('Ссылка скопирована')).toBeTruthy()
+    expect(screen.getByText('Прогресс и ссылка скопированы')).toBeTruthy()
   })
 
   it('reports a failed share without crashing', async () => {

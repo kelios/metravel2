@@ -48,13 +48,13 @@ describe('HomeAdventPromoSection visibility window (#2866)', () => {
     expect(mockPush).toHaveBeenCalledWith('/advent')
   })
 
-  it('shows door 1 on 01.12 and navigates to /advent', async () => {
+  it('opens the current door directly on 01.12', async () => {
     const screen = await renderAt(new Date(2026, 11, 1, 9))
     expect(screen.getByTestId('home-advent-promo')).toBeTruthy()
     expect(screen.getByText(/Дверца 1:/)).toBeTruthy()
     expect(screen.getByText('Открыто 0 из 24')).toBeTruthy()
     await fireEvent.press(screen.getByTestId('home-advent-cta'))
-    expect(mockPush).toHaveBeenCalledWith('/advent')
+    expect(mockPush).toHaveBeenCalledWith('/advent?day=1')
   })
 
   it('shows the secret door title on its own day and reads the owner progress', async () => {
@@ -68,6 +68,9 @@ describe('HomeAdventPromoSection visibility window (#2866)', () => {
   it('hides the secret door title while it is still locked', async () => {
     const screen = await renderAt(new Date(2027, 0, 3, 12))
     expect(screen.getByText('Бонусная дверца 7 января: Секрет')).toBeTruthy()
+    expect(screen.getByText('Заглянуть в календарь')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('home-advent-cta'))
+    expect(mockPush).toHaveBeenCalledWith('/advent')
   })
 
   it('renders the mobile layout on a phone', async () => {

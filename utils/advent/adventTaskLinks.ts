@@ -23,6 +23,6 @@ export const buildAdventTaskHref = (route: string, day: number): string => {
 export const buildAdventDoorCtaHref = (door: Pick<AdventDoor, 'day' | 'task'>): string | null =>
   door.task.ctaRoute ? buildAdventTaskHref(door.task.ctaRoute, door.day) : null
 
-/** Возврат на календарь после входа/регистрации гостя. */
+/** Календарь с необязательным открытием конкретной дверцы. */
 export const buildAdventReturnPath = (day?: number): string =>
   day ? `${ADVENT_ROUTE}?${ADVENT_DAY_PARAM}=${day}` : ADVENT_ROUTE

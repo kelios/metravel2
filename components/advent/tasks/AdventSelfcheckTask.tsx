@@ -1,5 +1,5 @@
-import { memo, useCallback, useMemo, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { Platform, Pressable, Text, View, type KeyDownEvent } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
@@ -21,8 +21,24 @@ type Props = {
   onComplete: (answers: readonly number[]) => void
   onOpenLink: (link: string) => void
   share: AdventGameShareContext
+  /** Owner-scoped guest web draft, separate from persisted credited answers. */
+  draftKey?: string
   savedAnswers?: readonly number[]
   alreadyCompleted?: boolean
+}
+
+const selectionStorageKey = (key: string) => `metravel:advent-selfcheck-draft:v1:guest:${key}`
+
+function readDraft(key: string | undefined, itemCount: number): ReadonlySet<number> {
+  if (!key || Platform.OS !== 'web') return new Set()
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(selectionStorageKey(key)) ?? 'null')
+    return new Set(Array.isArray(value) ? value.filter(
+      (index): index is number => Number.isSafeInteger(index) && index >= 0 && index < itemCount,
+    ) : [])
+  } catch {
+    return new Set()
+  }
 }
 
 /**
@@ -30,16 +46,25 @@ type Props = {
  * было, и получает звание с медалью. Обидных итогов нет — каждое звание
  * засчитывает дверцу (гостю — после входа, #3519) и зовёт к следующему окну.
  */
-function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, share, savedAnswers, alreadyCompleted }: Props) {
+function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, share, draftKey, savedAnswers, alreadyCompleted }: Props) {
   const { t } = useTranslation()
   const paper = useAdventPaper()
   const styles = useMemo(() => createAdventGameStyles(paper), [paper])
-  const [checked, setChecked] = useState<ReadonlySet<number>>(() => new Set())
+  const [checked, setChecked] = useState<ReadonlySet<number>>(() => readDraft(draftKey, game.items.length))
   const [submittedAnswers, setSubmittedAnswers] = useState<readonly number[]>()
   const answers = savedAnswers ?? submittedAnswers
   const marked = useMemo(() => answers ? new Set(answers.filter((index) => index < game.items.length)) : checked,
     [answers, game.items.length, checked])
   const tier = answers ? adventSelfcheckTier(game, marked.size) : null
+
+  useEffect(() => {
+    if (!draftKey || Platform.OS !== 'web') return
+    try {
+      const storageKey = selectionStorageKey(draftKey)
+      if (answers || checked.size === 0) localStorage.removeItem(storageKey)
+      else localStorage.setItem(storageKey, JSON.stringify([...checked]))
+    } catch { /* The current sheet is playable with browser storage disabled. */ }
+  }, [draftKey, checked, answers])
 
   const toggle = useCallback((index: number) => {
     setChecked((previous) => {
@@ -64,6 +89,15 @@ function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, 
           <Pressable
             key={index}
             onPress={tier ? undefined : () => toggle(index)}
+            {...(Platform.OS === 'web' && !tier ? {
+              // RN Web handles Enter for role=checkbox, but Space only for button.
+              onKeyDown: (event: KeyDownEvent) => {
+                const { key, repeat } = event.nativeEvent
+                if (key !== ' ' && key !== 'Spacebar') return
+                event.preventDefault()
+                if (!repeat) toggle(index)
+              },
+            } : {})}
             disabled={!!tier}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: isOn, disabled: !!tier }}

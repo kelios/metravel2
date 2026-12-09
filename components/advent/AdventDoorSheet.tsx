@@ -230,6 +230,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
             day={door.day}
             share={gameShare}
             savedSelfcheckAnswers={taskKey ? selfcheckAnswers?.[taskKey] : undefined}
+            selfcheckDraftKey={!preview && !isAuthenticated ? `${campaignYear}:${door.day}:${region}` : undefined}
             alreadyCompleted={done && !solvedHere}
           />
         </>

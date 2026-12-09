@@ -10,7 +10,7 @@ import { formatInteger } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import GamesPdfButton from './GamesPdfButton'
 import { useWalkCards, type WalkCard, type WalkDeck } from './gamesMedia'
-import { advanceWalkRound, startWalkRound, restoreWalkRound } from './walkRound'
+import { advanceWalkRound, canResumeWalkRound, startWalkRound, restoreWalkRound } from './walkRound'
 
 import { useGameSession } from './useGameSession.web'
 import { readGameSession, writeGameSession, type GameSessionScope } from './gameSessionStorage'
@@ -66,7 +66,10 @@ function WalkRoundPanel({ cards, deck, goal, visible, onBack }: {
           <Button label={t('gamesStatic:back')} variant="outline" onPress={onBack} />
           {round.cursor > 0 && <Button label={t('gamesStatic:restartRound')} variant="ghost" onPress={restart} />}
         </>}
-        {round.phase === 'finale' && <Button label={t('gamesStatic:done')} onPress={() => advance('finish')} />}
+        {round.phase === 'finale' && <>
+          <Button label={t('gamesStatic:done')} onPress={() => advance('finish')} />
+          {canResumeWalkRound(round, goal) && <Button label={t('gamesStatic:returnToCards')} variant="outline" onPress={() => advance('resume')} />}
+        </>}
         {round.phase === 'done' && <>
           <Button label={t('gamesStatic:replay')} onPress={restart} />
           <Button label={t('gamesStatic:back')} variant="outline" onPress={onBack} />
@@ -105,6 +108,10 @@ export default function WalkDeckPanel({ deck }: { deck: WalkDeck }) {
   const deckRef = useRef<ViewInstance>(null)
   const { id, dataUrl } = deck
   const kids = id === 'kids'
+  const deckTitle = WALK_DECK_TITLES[id]
+  const playLabel = t(view === 'unopened' ? 'gamesStatic:play' : 'gamesStatic:resumeRound')
+  const pdfLabel = t('gamesStatic:pdf')
+  const actionName = (action: string) => t('gamesStatic:deckAction', { action, deck: deckTitle })
 
   useEffect(() => {
     const saved = readGameSession({ kind: 'deck-view', id, edition: dataUrl })
@@ -125,15 +132,15 @@ export default function WalkDeckPanel({ deck }: { deck: WalkDeck }) {
   return (
     <View testID={`walk-game-deck-${id}`} ref={deckRef} tabIndex={-1} style={[styles.deck, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Body variant="small" muted>{kids ? t('gamesStatic:kids') : t('gamesStatic:adults')}</Body>
-      <Heading level={3} lang="ru">{WALK_DECK_TITLES[deck.id]}</Heading>
+      <Heading level={3} lang="ru">{deckTitle}</Heading>
       {sessionMounted && <WalkSession deck={deck} visible={view === 'round'} onBack={() => changeSession('description')} />}
       {view !== 'round' && (
         <>
           <Body variant="small" muted>{kids ? t('gamesStatic:kidsMeta') : t('gamesStatic:adultsMeta')}</Body>
           <Body>{kids ? t('gamesStatic:kidsRules') : t('gamesStatic:adultsRules')}</Body>
           <View style={styles.actions}>
-            <Button label={t(view === 'unopened' ? 'gamesStatic:play' : 'gamesStatic:resumeRound')} onPress={() => changeSession('round')} />
-            <GamesPdfButton url={deck.pdfUrl} label={t('gamesStatic:pdf')} variant="outline" />
+            <Button label={playLabel} accessibilityLabel={actionName(playLabel)} onPress={() => changeSession('round')} />
+            <GamesPdfButton url={deck.pdfUrl} label={pdfLabel} accessibilityLabel={actionName(pdfLabel)} variant="outline" />
           </View>
         </>
       )}
