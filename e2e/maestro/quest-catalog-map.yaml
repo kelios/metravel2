@@ -9,6 +9,12 @@ appId: by.metravel.app
     visible:
       id: "guest-account-prompt-login"
     timeout: 15000
+# Guest guard is checked in Profile, but catalogue must be the map's origin.
+- tapOn:
+    id: "footer-item-quests"
+- extendedWaitUntil:
+    visible: "Все квесты"
+    timeout: 15000
 - openLink: "metravel://quests/map"
 - runFlow: confirm-ios-app-link.yaml
 - extendedWaitUntil:
@@ -30,10 +36,19 @@ appId: by.metravel.app
     index: 0
 - extendedWaitUntil:
     visible:
-      id: "quest-trust-bar"
+      id: "quest-route-strip"
     timeout: 30000
 - assertNotVisible:
     id: "quest-map-native"
+# Trust details are in the intro card footer, below the fold on Android.
+- scrollUntilVisible:
+    element:
+      id: "quest-trust-bar"
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: "quest-trust-bar"
 - tapOn: "^Назад$"
 - extendedWaitUntil:
     visible:
