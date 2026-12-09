@@ -717,5 +717,547 @@
         "sha256": "79f361da4203275e33d2245057617e09969a2f5acad8150dc3892a123eea39f9"
       }
     }
+  ],
+  "museumPassports": [
+    {
+      "id": "krakow-museum-passport",
+      "slug": "krakow-museum-passport",
+      "revision": "2026-11-28-paper-theatre-v1",
+      "title": "Музейный паспорт Кракова",
+      "summary": "97 мест для индивидуального посещения: карточки музеев, обложка и наклейки в стиле «Бумажный театр».",
+      "country": "PL",
+      "contentLocale": "ru",
+      "quality": {
+        "printReady": false,
+        "minIllustrationPpi": 90.2
+      },
+      "museumCount": 97,
+      "logicalPageCount": 32,
+      "bookletPageCount": 16,
+      "stickersPageCount": 4,
+      "museums": [
+        {
+          "number": 1,
+          "title": "Zamek Królewski na Wawelu",
+          "page": 3
+        },
+        {
+          "number": 2,
+          "title": "Muzeum Książąt Czartoryskich",
+          "page": 3
+        },
+        {
+          "number": 3,
+          "title": "Podziemia Rynku",
+          "page": 3
+        },
+        {
+          "number": 4,
+          "title": "Muzeum Lotnictwa Polskiego",
+          "page": 3
+        },
+        {
+          "number": 5,
+          "title": "Fabryka Emalia Oskara Schindlera",
+          "page": 4
+        },
+        {
+          "number": 6,
+          "title": "Muzeum Witrażu",
+          "page": 4
+        },
+        {
+          "number": 7,
+          "title": "Muzeum Inżynierii i Techniki",
+          "page": 4
+        },
+        {
+          "number": 8,
+          "title": "MuFo Rakowicka",
+          "page": 4
+        },
+        {
+          "number": 9,
+          "title": "MNK Gmach Główny",
+          "page": 5
+        },
+        {
+          "number": 10,
+          "title": "WOMAI – Centrum Nauki i Zmysłów",
+          "page": 5
+        },
+        {
+          "number": 11,
+          "title": "Muzeum UJ Collegium Maius",
+          "page": 5
+        },
+        {
+          "number": 12,
+          "title": "MOCAK",
+          "page": 5
+        },
+        {
+          "number": 13,
+          "title": "Muzeum Farmacji UJ",
+          "page": 6
+        },
+        {
+          "number": 14,
+          "title": "Kraków Arcade Museum",
+          "page": 6
+        },
+        {
+          "number": 15,
+          "title": "Pałac Krzysztofory",
+          "page": 6
+        },
+        {
+          "number": 16,
+          "title": "Kraków Pinball Museum",
+          "page": 6
+        },
+        {
+          "number": 17,
+          "title": "Manggha",
+          "page": 7
+        },
+        {
+          "number": 18,
+          "title": "MNK Sukiennice",
+          "page": 7
+        },
+        {
+          "number": 19,
+          "title": "Cricoteka",
+          "page": 7
+        },
+        {
+          "number": 20,
+          "title": "Muzeum Armii Krajowej",
+          "page": 7
+        },
+        {
+          "number": 21,
+          "title": "Muzeum Archeologiczne",
+          "page": 8
+        },
+        {
+          "number": 22,
+          "title": "Muzeum Podgórza",
+          "page": 8
+        },
+        {
+          "number": 23,
+          "title": "Apteka pod Orłem",
+          "page": 8
+        },
+        {
+          "number": 24,
+          "title": "Muzeum Elektroniki",
+          "page": 8
+        },
+        {
+          "number": 25,
+          "title": "Cogiteon",
+          "page": 9
+        },
+        {
+          "number": 26,
+          "title": "Żywe Muzeum Obwarzanka",
+          "page": 9
+        },
+        {
+          "number": 27,
+          "title": "Muzeum Geologiczne ING PAN",
+          "page": 9
+        },
+        {
+          "number": 28,
+          "title": "Krakil – Muzeum Iluzji",
+          "page": 9
+        },
+        {
+          "number": 29,
+          "title": "Van Gogh & Vincent",
+          "page": 10
+        },
+        {
+          "number": 30,
+          "title": "Dom Esterki",
+          "page": 10
+        },
+        {
+          "number": 31,
+          "title": "Muzeum Etnograficzne",
+          "page": 10
+        },
+        {
+          "number": 32,
+          "title": "Podziemna Nowa Huta – Szkolne 22",
+          "page": 10
+        },
+        {
+          "number": 33,
+          "title": "Podziemna Nowa Huta – Szkolne 37",
+          "page": 11
+        },
+        {
+          "number": 34,
+          "title": "Stara Synagoga",
+          "page": 11
+        },
+        {
+          "number": 35,
+          "title": "Żydowskie Muzeum Galicja",
+          "page": 11
+        },
+        {
+          "number": 36,
+          "title": "Muzeum Kościuszkowskie",
+          "page": 11
+        },
+        {
+          "number": 37,
+          "title": "Muzeum Spraw Wojskowych",
+          "page": 12
+        },
+        {
+          "number": 38,
+          "title": "Muzeum i Centrum Ruchu Harcerskiego",
+          "page": 12
+        },
+        {
+          "number": 39,
+          "title": "Ulica Pomorska",
+          "page": 12
+        },
+        {
+          "number": 40,
+          "title": "Rydlówka",
+          "page": 12
+        },
+        {
+          "number": 41,
+          "title": "Thesaurus Cracoviensis",
+          "page": 13
+        },
+        {
+          "number": 42,
+          "title": "Wieża Ratuszowa",
+          "page": 13
+        },
+        {
+          "number": 43,
+          "title": "Barbakan",
+          "page": 13
+        },
+        {
+          "number": 44,
+          "title": "Mury Obronne",
+          "page": 13
+        },
+        {
+          "number": 45,
+          "title": "Muzeum Archeologiczne – Branice",
+          "page": 14
+        },
+        {
+          "number": 46,
+          "title": "KL Płaszów",
+          "page": 14
+        },
+        {
+          "number": 47,
+          "title": "Dom Józefa Mehoffera",
+          "page": 14
+        },
+        {
+          "number": 48,
+          "title": "MNK Wyspiański",
+          "page": 14
+        },
+        {
+          "number": 49,
+          "title": "Dom Jana Matejki",
+          "page": 15
+        },
+        {
+          "number": 50,
+          "title": "Muzeum Emeryka Hutten-Czapskiego",
+          "page": 15
+        },
+        {
+          "number": 51,
+          "title": "Pawilon Józefa Czapskiego",
+          "page": 15
+        },
+        {
+          "number": 52,
+          "title": "Pałac Biskupa Erazma Ciołka",
+          "page": 15
+        },
+        {
+          "number": 53,
+          "title": "Kamienica Szołayskich",
+          "page": 16
+        },
+        {
+          "number": 54,
+          "title": "MNK Arsenał",
+          "page": 16
+        },
+        {
+          "number": 55,
+          "title": "Bunkier Sztuki",
+          "page": 16
+        },
+        {
+          "number": 56,
+          "title": "Galeria Europa – Daleki Wschód",
+          "page": 16
+        },
+        {
+          "number": 57,
+          "title": "Dworek Jana Matejki w Krzesławicach",
+          "page": 17
+        },
+        {
+          "number": 58,
+          "title": "MuFo Józefitów",
+          "page": 17
+        },
+        {
+          "number": 59,
+          "title": "Muzeum Mariana Koniecznego – Ogród Rzeźb",
+          "page": 17
+        },
+        {
+          "number": 60,
+          "title": "Muzeum Przyrodnicze ISEZ PAN",
+          "page": 17
+        },
+        {
+          "number": 61,
+          "title": "Centrum Edukacji Przyrodniczej UJ",
+          "page": 18
+        },
+        {
+          "number": 62,
+          "title": "Muzeum Bursztynu",
+          "page": 18
+        },
+        {
+          "number": 63,
+          "title": "Centrum Edukacji Ekologicznej Symbioza",
+          "page": 18
+        },
+        {
+          "number": 64,
+          "title": "Muzeum Ogrodu Botanicznego UJ",
+          "page": 18
+        },
+        {
+          "number": 65,
+          "title": "Ogród Doświadczeń im. Stanisława Lema",
+          "page": 19
+        },
+        {
+          "number": 66,
+          "title": "Krakowska Huta Szkła",
+          "page": 19
+        },
+        {
+          "number": 67,
+          "title": "MICET – Muzeum Interaktywne",
+          "page": 19
+        },
+        {
+          "number": 68,
+          "title": "Muzeum Fabryka Wódki",
+          "page": 19
+        },
+        {
+          "number": 69,
+          "title": "Wheels & Heels",
+          "page": 20
+        },
+        {
+          "number": 70,
+          "title": "Świat Małych Techników",
+          "page": 20
+        },
+        {
+          "number": 71,
+          "title": "Świat w Budowie",
+          "page": 20
+        },
+        {
+          "number": 72,
+          "title": "House of Illusions",
+          "page": 20
+        },
+        {
+          "number": 73,
+          "title": "Muzeum Żywych Motyli",
+          "page": 21
+        },
+        {
+          "number": 74,
+          "title": "Polonia Wax Museum",
+          "page": 21
+        },
+        {
+          "number": 75,
+          "title": "Muzeum Tortur",
+          "page": 21
+        },
+        {
+          "number": 76,
+          "title": "Muzeum Benedyktynów w Tyńcu",
+          "page": 21
+        },
+        {
+          "number": 77,
+          "title": "Muzeum Dominikanów",
+          "page": 22
+        },
+        {
+          "number": 78,
+          "title": "Muzeum Katedralne na Wawelu",
+          "page": 22
+        },
+        {
+          "number": 79,
+          "title": "Muzeum Archidiecezjalne",
+          "page": 22
+        },
+        {
+          "number": 80,
+          "title": "Muzeum Jana Pawła II Wielkiego",
+          "page": 22
+        },
+        {
+          "number": 81,
+          "title": "Muzeum Historyczno-Misyjne",
+          "page": 23
+        },
+        {
+          "number": 82,
+          "title": "Muzeum Brata Alberta",
+          "page": 23
+        },
+        {
+          "number": 83,
+          "title": "Muzeum Marii Angeli Truszkowskiej",
+          "page": 23
+        },
+        {
+          "number": 84,
+          "title": "Muzeum Uniwersytetu Ekonomicznego",
+          "page": 23
+        },
+        {
+          "number": 85,
+          "title": "Podziemia kościoła św. Wojciecha",
+          "page": 24
+        },
+        {
+          "number": 86,
+          "title": "Muzeum Banksy",
+          "page": 24
+        },
+        {
+          "number": 87,
+          "title": "Muzeum Rodu Książąt Lubomirskich",
+          "page": 24
+        },
+        {
+          "number": 88,
+          "title": "Muzeum Rodu Estreicherów",
+          "page": 24
+        },
+        {
+          "number": 89,
+          "title": "Muzeum Zabawek",
+          "page": 25
+        },
+        {
+          "number": 90,
+          "title": "Muzeum Politechniki Krakowskiej",
+          "page": 25
+        },
+        {
+          "number": 91,
+          "title": "Muzeum Cystersów w Mogile",
+          "page": 25
+        },
+        {
+          "number": 92,
+          "title": "Salonik Historii Pielęgniarstwa CM UJ",
+          "page": 25
+        },
+        {
+          "number": 93,
+          "title": "Pałac Sztuki TPSP",
+          "page": 26
+        },
+        {
+          "number": 94,
+          "title": "Willa Decjusza",
+          "page": 26
+        },
+        {
+          "number": 95,
+          "title": "Zespół klasztorny Paulinów Na Skałce",
+          "page": 26
+        },
+        {
+          "number": 96,
+          "title": "Galeria-Pracownia Tadeusza Kantora",
+          "page": 26
+        },
+        {
+          "number": 97,
+          "title": "Wesoła Immersive",
+          "page": 27
+        }
+      ],
+      "read": {
+        "uri": "https://metravel.by/travel-books/krakow-museum-passport/2026-11-28-paper-theatre-v1/read.pdf",
+        "mime": "application/pdf",
+        "bytes": 749055,
+        "sha256": "24aea6578c1adbd278e77927de5b453bcfe2dc4e4c4d8ce19bea66625322d146"
+      },
+      "booklet": {
+        "uri": "https://metravel.by/travel-books/krakow-museum-passport/2026-11-28-paper-theatre-v1/booklet-a3.pdf",
+        "mime": "application/pdf",
+        "bytes": 718157,
+        "sha256": "5089ad48063e71a5970d7790a20f2739b131cfe910e18ba62292cf56fee24f75"
+      },
+      "wrapCover": {
+        "uri": "https://metravel.by/travel-books/krakow-museum-passport/2026-11-28-paper-theatre-v1/cover-a3.pdf",
+        "mime": "application/pdf",
+        "bytes": 3601543,
+        "sha256": "44648898dae1fa78403e9b850eb71f22d059f609b6002d7bd939ad51b6e20514"
+      },
+      "stickers": {
+        "uri": "https://metravel.by/travel-books/krakow-museum-passport/2026-11-28-paper-theatre-v1/stickers-a4.pdf",
+        "mime": "application/pdf",
+        "bytes": 25424090,
+        "sha256": "96864f0cac7b429d70187a0e0fb4a4adde60b0755bdee570cdf6c92aad97a42f"
+      },
+      "cover": {
+        "uri": "https://metravel.by/travel-books/krakow-museum-passport/2026-11-28-paper-theatre-v1/cover.webp",
+        "mime": "image/webp",
+        "bytes": 119740,
+        "sha256": "a387fcc57a75fecc14bb37e47d08dc0adf28179776d44a3a4cac8e3149ca2e06"
+      },
+      "preview": {
+        "uri": "https://metravel.by/travel-books/krakow-museum-passport/2026-11-28-paper-theatre-v1/preview.webp",
+        "mime": "image/webp",
+        "bytes": 43976,
+        "sha256": "ffbd0bac0b5e8ba6a7f0977aa5b17fd48c34354688a18c34d2cf7c003c2a6c4c"
+      }
+    }
   ]
 }
