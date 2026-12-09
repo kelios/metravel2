@@ -2,6 +2,7 @@ import type { PlacesStyles } from '@/screens/tabs/PlacesScreen.styles'
 import type { CatalogPlaceMapSource } from '@/utils/catalogPlaceNavigation'
 import type { CatalogPlace } from '@/utils/placesCatalog'
 
+// This standalone DOM harness reloads the full RNW graph; this is a semantics test, not a startup budget.
 it('names the catalog map button for its place and keeps the article action independent', async () => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
@@ -127,4 +128,4 @@ it('names the catalog map button for its place and keeps the article action inde
     container.remove()
     client.clear()
   }
-})
+}, 15_000)
