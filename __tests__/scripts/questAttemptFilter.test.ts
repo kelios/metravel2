@@ -6,7 +6,7 @@
 // попытка до смены вопроса отброшена, тестовая сессия отброшена целиком, а
 // агрегат из оставшихся попыток собран по правилам бэкенда answer-stats.
 import fs from 'fs'
-import os from 'os'
+import { makeTempDir, removeDir } from './cli-test-utils'
 import path from 'path'
 
 const {
@@ -328,7 +328,7 @@ describe('дата смены шага по git', () => {
   })
 
   it('резолвер находит data-файл квеста и честно говорит, когда его нет', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quest-attempt-filter-'))
+    const root = makeTempDir('quest-attempt-filter-')
     try {
       fs.mkdirSync(path.join(root, 'scripts'))
       const current = file(
@@ -361,7 +361,7 @@ describe('дата смены шага по git', () => {
         revisions: {},
       })
     } finally {
-      fs.rmSync(root, { recursive: true, force: true })
+      removeDir(root)
     }
   })
 })

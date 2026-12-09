@@ -113,7 +113,12 @@ describe('preflight ↔ guard list', () => {
   it('stops real preflight before downstream checks when a dependency patch is absent', () => {
     const dir = makeTempDir('preflight-stale-patch-');
     temporaryRoots.push(dir);
-    expect(runCli('env', ['-i', `PATH=${process.env.PATH}`, 'git', 'init', '-q'], { cwd: dir }).status).toBe(0);
+    // env -i отрезает GIT_DIR/GIT_INDEX_FILE хука pre-push; HOME остаётся:
+    // системный gitconfig может включать `~/…`, и без HOME git init падает с 128.
+    expect(
+      runCli('env', ['-i', `PATH=${process.env.PATH}`, `HOME=${process.env.HOME}`, 'git', 'init', '-q'], { cwd: dir })
+        .status
+    ).toBe(0);
     writeTextFile(path.join(dir, 'patches/fixture+1.0.0.patch'), '');
     writeTextFile(path.join(dir, 'yarn.lock'), 'fixture@1.0.0:\n  version "1.0.0"\n');
 
