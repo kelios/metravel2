@@ -14,7 +14,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
 import { formatDistance } from '@/utils/distanceCalculator'
 import { formatQuestDuration } from '@/utils/travelTime'
-import { getQuestAgeBadgeLabel, getQuestAgeCategory, isBikeQuest } from '@/utils/questAudience'
+import { getQuestAgeBadgeLabel, getQuestAgeCategory, isBikeQuest, isTicketRequiredQuest } from '@/utils/questAudience'
 import { buildQuestPath } from '@/utils/routePaths'
 import type { QuestMeta } from '@/utils/questAdapters'
 import {
@@ -159,6 +159,8 @@ export function QuestForCityCard({
   if (ageBadgeLabel) chips.push({ key: 'age', icon: 'users', label: ageBadgeLabel })
   if (isBikeQuest(quest.tags))
     chips.push({ key: 'bike', icon: 'bike', label: i18nT('quests:components.quests.QuestForCityCard.veloChip') })
+  if (isTicketRequiredQuest(quest.tags))
+    chips.push({ key: 'ticket', icon: 'credit-card', label: i18nT('quests:components.quests.QuestForCityCard.ticketChip') })
   if (quest.difficulty && difficultyLabels[quest.difficulty])
     chips.push({
       key: 'difficulty',

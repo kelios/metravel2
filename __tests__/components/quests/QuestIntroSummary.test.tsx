@@ -23,6 +23,14 @@ describe('quest introduction summary (#3065)', () => {
     expect(view.queryByText('9')).toBeNull()
   })
 
+  // #3822: территория по билету — «Бесплатно» не обещаем, остальная строка та же.
+  it('replaces the free promise with ticketed entry for a ticketed quest (#3822)', async () => {
+    const view = await render(<QuestIntroSummary durationMin={90} pointsCount={5} routeComplete route={route()} ticketRequired />)
+    expect(view.getByTestId('quest-intro-offer').props.children).toBe('Вход по билету · без гида · 5 точек · 1 ч 30 мин')
+    await view.rerender(<QuestIntroSummary pointsCount={5} routeComplete route={route()} ticketRequired />)
+    expect(view.getByTestId('quest-intro-offer').props.children).toBe('Вход по билету · без гида · 5 точек')
+  })
+
   it('says under the offer that the quest is self-guided, any day, no booking (#3284)', async () => {
     const view = await render(<QuestIntroSummary durationMin={120} pointsCount={7} routeComplete route={route()} />)
     expect(view.getByTestId('quest-intro-self-guided').props.children).toBe('Проходите сами в любой день — без записи и без группы.')

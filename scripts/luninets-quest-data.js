@@ -185,6 +185,7 @@ module.exports = [
                 task: 'Передохни, если нужно, и напиши «дальше», когда будешь готов ехать к церкви.',
                 hint: null,
                 answer_pattern: { type: 'any', value: '' },
+                point_role: 'optional',
                 poi_info: {
                     is_museum: false,
                     opening_hours: 'сельмаг рядом: пн–сб 08:00–20:00',
@@ -340,6 +341,7 @@ module.exports = [
                 task: 'Передохни и напиши «дальше», когда будешь готов ехать к озеру.',
                 hint: null,
                 answer_pattern: { type: 'any', value: '' },
+                point_role: 'optional',
                 poi_info: {
                     is_museum: false,
                 },

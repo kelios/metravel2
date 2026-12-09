@@ -734,6 +734,26 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             fontSize: badgeFontSize,
             fontWeight: '600',
         },
+        // Бейдж «Нужен билет» (#3822) — тот же стек, свой цвет.
+        questCardTicketBadge: {
+            position: 'absolute',
+            top: spacing.sm,
+            right: spacing.sm,
+            backgroundColor: 'rgba(146, 64, 14, 0.95)',
+            paddingHorizontal: spacing.sm,
+            paddingVertical: 4,
+            borderRadius: radii.full,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            zIndex: 6,
+            ...questCardBikeBadgeWebStyle,
+        },
+        questCardTicketText: {
+            color: colors.textOnDark,
+            fontSize: badgeFontSize,
+            fontWeight: '600',
+        },
         // Бейдж тематической подборки (#2377) — тот же стек, свой цвет.
         questCardThemeBadge: {
             position: 'absolute',
