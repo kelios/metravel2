@@ -34,6 +34,7 @@ interface HomeSectionProps {
   title: string
   titleAccent?: string
   subtitle?: string
+  headerAccessory?: React.ReactNode
   queryKey: string
   fetchFn: (options?: { signal?: AbortSignal }) => Promise<any>
   hideAuthor?: boolean
@@ -130,6 +131,7 @@ export function HomeInspirationSection({
   title,
   titleAccent,
   subtitle,
+  headerAccessory,
   queryKey,
   fetchFn,
   hideAuthor = false,
@@ -227,6 +229,7 @@ export function HomeInspirationSection({
         <View
           style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]}
         >
+          {headerAccessory}
           <LoadingSkeleton
             styles={styles}
             isMobile={isMobile}
@@ -247,6 +250,7 @@ export function HomeInspirationSection({
     return (
       <View style={[styles.section, isMobile && styles.sectionMobile]}>
         <View style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]}>
+          {headerAccessory}
           <ErrorDisplay
             title={i18nT('home:components.home.HomeInspirationSection.ne_udalos_zagruzit_podborku_520d6c7c')}
             message={getUserFriendlyError(error)}
@@ -303,6 +307,7 @@ export function HomeInspirationSection({
             {titleAccent && <Text style={styles.heroTitleAccent}>{titleAccent}</Text>}
           </View>
           {subtitle && <Text style={styles.heroSubtitle}>{subtitle}</Text>}
+          {headerAccessory}
         </View>
 
         {travelsList.length === 0 ? (

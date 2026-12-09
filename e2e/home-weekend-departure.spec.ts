@@ -1,0 +1,48 @@
+import { test, expect } from './fixtures'
+import { preacceptCookies } from './helpers/navigation'
+
+for (const width of [390, 1440]) {
+  const mobile = width === 390
+  test.describe(`home weekend departure at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 }, hasTouch: mobile })
+
+    test('@smoke chooses a departure city on home and reuses it on search and map (#3599)', async ({ page }) => {
+      await preacceptCookies(page)
+      await page.route('https://nominatim.openstreetmap.org/search?*', async route => {
+        expect(new URL(route.request().url()).searchParams.get('q')).toBe('Kraków')
+        await route.fulfill({
+          json: [{
+            place_id: '3599', name: 'Kraków', lat: '50.0647', lon: '19.945',
+            display_name: 'Kraków, Polska', type: 'city', address: { city: 'Kraków' },
+          }],
+        })
+      })
+      const activate = (control: ReturnType<typeof page.getByTestId>) =>
+        mobile ? control.tap() : control.press('Enter')
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      const weekendHeading = page.getByText('Идеи для ближайших выходных', { exact: true })
+      await weekendHeading.scrollIntoViewIfNeeded({ timeout: 30_000 })
+      const controls = page.getByTestId('home-weekend-departure')
+      const map = controls.getByTestId('home-weekend-radius-map')
+      await expect(map).not.toContainText('Kraków')
+      await activate(controls.getByTestId('departure-origin-choose'))
+      await controls.getByTestId('departure-origin-input').fill('Kraków')
+      await activate(controls.getByTestId('departure-origin-search'))
+      await activate(controls.getByTestId('departure-origin-result-0'))
+      await expect(controls.getByTestId('departure-origin-name')).toHaveText('Kraków')
+      await expect(map).toContainText(/60.*Kraków/)
+
+      await activate(page.getByRole('button', { name: /Замки.+иде/i }).first())
+      await expect(page).toHaveURL(/\/search\?/)
+      await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+        sort: 'distance', from: 'Kraków', from_lat: '50.06470', from_lng: '19.94500',
+      })
+      await page.goBack()
+      await expect(controls.getByTestId('departure-origin-name')).toHaveText('Kraków')
+
+      await activate(map)
+      await expect(page).toHaveURL(/\/map\?/)
+      await expect(page.getByTestId('map-radius-summary')).toContainText(/60.*Kraków/)
+    })
+  })
+}

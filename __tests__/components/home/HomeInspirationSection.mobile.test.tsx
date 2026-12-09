@@ -1,13 +1,16 @@
 import { StyleSheet } from 'react-native'
-import { render, screen, fireEvent } from '@testing-library/react-native'
+import { act, render, screen, fireEvent } from '@testing-library/react-native'
 import { useQuery } from '@tanstack/react-query'
 import { HomeInspirationSection } from '@/components/home/HomeInspirationSection'
+import HomeWeekendRoutesSection from '@/components/home/HomeWeekendRoutesSection'
+import { useDepartureOriginStore } from '@/stores/departureOriginStore'
 
 const mockPush = jest.fn()
 
 jest.mock('@tanstack/react-query')
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => ({}),
 }))
 // Ширина вьюпорта решает раскладку секции; по умолчанию — телефон 390.
 let mockViewport: { isPhone: boolean; isLargePhone: boolean; width: number } = {
@@ -71,6 +74,29 @@ describe('HomeInspirationSection mobile weekend showcase', () => {
 
   afterEach(() => {
     jest.clearAllMocks()
+  })
+
+
+  it.each([390, 1440])('reuses the selected departure for the weekend map action at %ipx (#3599)', async width => {
+    mockViewport = { width, isPhone: width === 390, isLargePhone: false }
+    await act(() => useDepartureOriginStore.getState().setOrigin(null))
+    try {
+      await render(<HomeWeekendRoutesSection />)
+      const map = screen.getByTestId('home-weekend-radius-map')
+      expect(screen.getByTestId('departure-origin-choose')).toBeTruthy()
+      expect(map.props.accessibilityLabel).not.toContain('Kraków')
+
+      await act(() => useDepartureOriginStore.getState().setOrigin({ name: 'Kraków', lat: 50.0647, lng: 19.945 }))
+      expect(screen.getByTestId('departure-origin-name')).toHaveTextContent('Kraków')
+      expect(screen.getByTestId('home-weekend-radius-map')).toHaveTextContent(/60.*Kraków/)
+      await fireEvent.press(screen.getByTestId('home-weekend-radius-map'))
+      expect(mockPush).toHaveBeenLastCalledWith('/map?radius=60')
+
+      await fireEvent.press(screen.getByTestId('departure-origin-clear'))
+      expect(screen.getByTestId('home-weekend-radius-map').props.accessibilityLabel).not.toContain('Kraków')
+    } finally {
+      await act(() => useDepartureOriginStore.getState().setOrigin(null))
+    }
   })
 
   // #2289: ровная сетка одинаковых карточек вместо зигзага 7/12+5/12 на
