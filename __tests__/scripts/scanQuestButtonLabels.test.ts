@@ -8,13 +8,14 @@
 // Эталон подписей скан берёт из i18n (`readQuestUiStrings`), а не из своего
 // списка: это тот же источник, что у `ui_labels` задания перевода, поэтому
 // «какие кнопки существуют» нигде не дублируется.
-const { findUnknownButtonLabels, loadUiLabels, scanQuests } = require('@/scripts/scan-quest-button-labels')
+const { findUnknownButtonLabels, loadUiLabels, scanQuests, withUploadRoles } = require('@/scripts/scan-quest-button-labels')
 
 const UI = {
-  known: new Set(['далее', 'проверить ответ', 'пропустить', 'подсказка', 'начать квест']),
+  known: new Set(['далее', 'проверить ответ', 'пропустить', 'подсказка', 'начать квест', 'отметить посещение', 'пропустить точку']),
   next: 'Далее',
   check: 'Проверить ответ',
   start: 'Начать квест',
+  optionalStop: ['Отметить посещение', 'Пропустить точку'],
 }
 
 const step = (over: Record<string, unknown> = {}) => ({
@@ -96,6 +97,54 @@ describe('scanQuests — какую кнопку мастер показывае
   })
 })
 
+describe('scanQuests — точка по желанию (#3800): «Далее» там нет', () => {
+  const optional = (over: Record<string, unknown> = {}) => step({ point_role: 'optional', ...over })
+
+  it('optional + any + «нажми «Далее»» — находка с подписями «Отметить посещение» / «Пропустить точку»', () => {
+    const quests = [{
+      id: 1,
+      quest_id: 'krakow-szopka',
+      steps: [optional({ id: 2737, step_id: '5-noworolski-optional', task: 'Загляни в кофейню погреться, если хочется, — или нажми «Далее» и продолжай путь.' })],
+    }]
+    const { findings } = scanQuests(quests, UI)
+    expect(findings).toEqual([expect.objectContaining({
+      step_db_id: 2737,
+      point_role: 'optional',
+      field: 'task',
+      expected: 'Отметить посещение» / «Пропустить точку',
+      hits: [expect.objectContaining({ label: 'Далее' })],
+    })])
+  })
+
+  it('обычный шаг any, «по желанию» только в названии и optional с полем ввода — «Далее» верна', () => {
+    const quests = [{
+      id: 1,
+      quest_id: 'q',
+      steps: [
+        step({ id: 1, task: 'Постой минуту и нажми «Далее».' }),
+        step({ id: 2, title: 'Кофейня (по желанию)', task: 'Зайди погреться или нажми «Далее».' }),
+        optional({ id: 3, answer_pattern: { type: 'any_text', value: '{"min_length":3}' }, task: 'Опиши вкус и нажми «Проверить ответ».' }),
+        optional({ id: 4, task: 'Загляни в музей или иди дальше по маршруту. Отметь посещение кнопкой «Отметить посещение».' }),
+      ],
+    }]
+    expect(scanQuests(quests, UI).findings).toEqual([])
+  })
+})
+
+describe('withUploadRoles — роль точки в data-файле до заливки', () => {
+  it('«(по желанию)» в названии без point_role — optional, как поставит заливщик; явная роль — как есть', () => {
+    const steps = withUploadRoles([
+      { step_id: 'a', title: 'Ратуша', answer_pattern: { type: 'exact', value: 'x' } },
+      { step_id: 'b', title: 'Кофейня (по желанию)', answer_pattern: { type: 'any', value: '' } },
+      { step_id: 'd', title: 'Музей', pointRole: 'optional', answer_pattern: { type: 'any', value: '' } },
+      { step_id: 'c', title: 'Башня', answer_pattern: { type: 'exact', value: 'y' } },
+    ])
+    expect(steps.map((entry: { point_role: string }) => entry.point_role)).toEqual(['required', 'optional', 'optional', 'final'])
+    const [found] = scanQuests([{ quest_id: 'q', steps: [{ ...steps[1], task: 'Погрейся или нажми «Далее».' }] }], UI).findings
+    expect(found).toMatchObject({ step_id: 'b', point_role: 'optional' })
+  })
+})
+
 describe('loadUiLabels — эталон из i18n, а не свой список', () => {
   it('знает обе кнопки мастера и «Пропустить»', () => {
     const ui = loadUiLabels()
@@ -104,5 +153,6 @@ describe('loadUiLabels — эталон из i18n, а не свой список
     expect(ui.known.has('пропустить')).toBe(true)
     expect(ui.known.has('ответить')).toBe(false)
     expect(ui.known.has('дальше')).toBe(false)
+    expect(ui.optionalStop).toEqual(['Отметить посещение', 'Пропустить точку'])
   })
 })

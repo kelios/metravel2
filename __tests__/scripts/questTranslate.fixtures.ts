@@ -72,7 +72,7 @@ export const makePolishTranslation = () => ({
       location: 'Początek przygody',
       story:
         'Podobno pod wzgórzem spał kiedyś smok. Dziś jego tropem pójdziesz ty: czytasz historię, rozglądasz się, wykonujesz zadanie na miejscu i wpisujesz odpowiedź.',
-      task: 'Naciśnij «Rozpocznij zadanie» — trop zaczyna się przy bramie.',
+      task: 'Naciśnij «Rozpocznij quest» — trop zaczyna się przy bramie.',
       hint: '',
       answer_variants: [] as string[],
       poi_opening_hours: '',

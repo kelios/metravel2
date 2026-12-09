@@ -1,8 +1,9 @@
 import type { NavigationIconName } from '@/constants/navigationIcons';
 import { SEASONAL_THEMES, getSeasonalThemeByCalendar, type SeasonalThemeId } from '@/constants/seasonalThemes';
 import type { SeasonalMonthDay } from '@/utils/seasonalCalendarCore';
+import { TICKET_REQUIRED_QUEST_TAG_SLUGS } from '@/utils/questTags';
 
-export type QuestThemeId = 'halloween' | 'christmas' | 'legends' | 'detective' | 'fairytale';
+export type QuestThemeId = 'halloween' | 'christmas' | 'legends' | 'detective' | 'fairytale' | 'ticket';
 
 export type QuestThemeDefinition = {
     id: QuestThemeId;
@@ -21,6 +22,12 @@ export type QuestThemeDefinition = {
      * праздничные поездки планируют заранее. Без поля — только окно сезона.
      */
     previewFrom?: SeasonalMonthDay;
+    /**
+     * `false` — подборка только фильтрует каталог, а подпись темы на карточке
+     * не ставит: у признака свой бейдж («Нужен билет», #3822), и второй с тем
+     * же смыслом занял бы место в стеке.
+     */
+    cardBadge?: false;
     readonly labelKey: string;
 };
 
@@ -60,6 +67,15 @@ const QUEST_THEMES: readonly QuestThemeDefinition[] = [
         tags: ['fairytale'],
         icon: 'book-open',
         labelKey: 'quests:utils.questThemes.fairytale',
+    },
+    // #3822: квесты на территории замка или музея по билету. Подборка нужна
+    // тому, кто едет ради такой прогулки; кто платить не хочет, видит бейдж.
+    {
+        id: 'ticket',
+        tags: TICKET_REQUIRED_QUEST_TAG_SLUGS,
+        icon: 'credit-card',
+        cardBadge: false,
+        labelKey: 'quests:utils.questThemes.ticket',
     },
 ];
 

@@ -451,7 +451,9 @@ describe('локали и справочные данные', () => {
   it('скрипт не содержит собственного списка локалей', () => {
     const files = [
       'scripts/quest-translate.js',
-      ...fs.readdirSync(path.join(ROOT, 'scripts/lib/questTranslation')).map((name: string) => `scripts/lib/questTranslation/${name}`),
+      ...fs.readdirSync(path.join(ROOT, 'scripts/lib/questTranslation'), { withFileTypes: true })
+        .filter((entry: { isFile: () => boolean }) => entry.isFile())
+        .map((entry: { name: string }) => `scripts/lib/questTranslation/${entry.name}`),
     ]
     const codes = [sourceLocale, ...targets].join('|')
     const localeList = new RegExp(`\\[\\s*(['"\`])(?:${codes})\\1\\s*,\\s*(['"\`])(?:${codes})\\2`)
@@ -473,7 +475,9 @@ describe('локали и справочные данные', () => {
     const source = sourceFromBundle(makeBundle())
     for (const locale of targets) {
       const labels = collectUiLabels({ source, sourceLocale, locale })
-      expect(labels.map((label: { source: string }) => label.source)).toEqual(['Начать квест', 'Далее', 'Проверить ответ', 'Пропустить', 'Подсказка'])
+      expect(labels.map((label: { source: string }) => label.source)).toEqual([
+        'Начать квест', 'Далее', 'Проверить ответ', 'Пропустить', 'Подсказка', 'Отметить посещение', 'Пропустить точку',
+      ])
       for (const label of labels) expect({ locale, source: label.source, translated: label.target !== label.source }).toEqual({ locale, source: label.source, translated: true })
     }
     expect(collectUiLabels({ source, sourceLocale, locale: 'pl' }).slice(1)).toEqual([
@@ -481,7 +485,13 @@ describe('локали и справочные данные', () => {
       { source: 'Проверить ответ', target: 'Sprawdź odpowiedź' },
       { source: 'Пропустить', target: 'Pomiń' },
       { source: 'Подсказка', target: 'Wskazówka' },
+      { source: 'Отметить посещение', target: 'Oznacz jako odwiedzony' },
+      { source: 'Пропустить точку', target: 'Pomiń ten punkt' },
     ])
+    // Прежняя подпись переименованной кнопки едет в задание: переводчик видит, как писать нельзя.
+    expect(collectUiLabels({ source, sourceLocale, locale: 'pl' })[0]).toEqual({
+      source: 'Начать квест', target: 'Rozpocznij quest', former: ['Rozpocznij zadanie'],
+    })
     // Квест без кнопки в кавычках всё равно получает кнопки карточки шага.
     const plain = { ...source, steps: source.steps.map((step: { task: string }) => ({ ...step, task: step.task.replace(/[«»]/g, '') })) }
     expect(collectUiLabels({ source: plain, sourceLocale, locale: 'en' })).toEqual([
@@ -490,6 +500,8 @@ describe('локали и справочные данные', () => {
       { source: 'Проверить ответ', target: 'Check answer' },
       { source: 'Пропустить', target: 'Skip' },
       { source: 'Подсказка', target: 'Hint' },
+      { source: 'Отметить посещение', target: 'Mark as visited' },
+      { source: 'Пропустить точку', target: 'Skip this point' },
     ])
   })
 })

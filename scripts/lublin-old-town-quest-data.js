@@ -83,6 +83,7 @@ module.exports = [
                 task: "Необязательная точка ☕. Просто сделай паузу: выпей кофе и отметься, когда будешь готов. Можно и пропустить.",
                 hint: null,
                 answer_pattern: {"type":"any","value":""},
+                point_role: "optional",
                 lat: 51.248576,
                 lng: 22.569062,
                 mapsUrl: "https://maps.google.com/?q=51.2485765,22.5690615",

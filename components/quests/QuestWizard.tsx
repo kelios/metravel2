@@ -18,7 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { generatePrintableQuest } from './QuestPrintable';
 import QuestTrustBar from './QuestTrustBar';
-import { isBikeQuest, isLoopQuest } from '@/utils/questAudience';
+import { isBikeQuest, isLoopQuest, isTicketRequiredQuest } from '@/utils/questAudience';
 import { GUEST_QUEST_FREE_STEPS } from '@/utils/guestQuestLimits';
 import { useQuestFinaleMedia } from './useQuestFinaleMedia';
 import QuestAppOffer from './QuestAppOffer';
@@ -875,7 +875,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 answerDrafts={answerDraftsRef.current}
                                 titleFocusRef={stepTitleRef}
                                 introSummarySlot={Platform.OS === 'web' ? (
-                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} />
+                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} ticketRequired={isTicketRequiredQuest(tags)} />
                                 ) : undefined}
                                 onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}
                                 guestFreeSteps={Platform.OS === 'web' && guestMode ? guestFreeSteps : undefined}

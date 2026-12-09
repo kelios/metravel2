@@ -107,6 +107,16 @@ describe('QuestForCityCard — мета-ряд при длинной подпи�
     },
   )
 
+  // #3822: квест на территории по билету несёт чип «Нужен билет», бесплатный — нет.
+  it('показывает чип «Нужен билет» только у квеста с тегом', async () => {
+    await render(<QuestForCityCard quest={{ ...quest, tags: ['castle', 'ticket-required'] } as any} />)
+    expect(screen.getByTestId('quest-card-meta-ticket')).toBeTruthy()
+    expect(screen.getByText('Нужен билет')).toBeTruthy()
+
+    await renderCard()
+    expect(screen.queryByTestId('quest-card-meta-ticket')).toBeNull()
+  })
+
   it('оставляет подписи явное многоточие вместо тихой обрезки', async () => {
     await renderCard()
 

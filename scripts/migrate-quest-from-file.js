@@ -16,6 +16,7 @@ const path = require('path');
 const { rethrowTerminalAuthError, createToolSession, TokenError  } = require('./lib/metravel-tool-session');
 
 const { parseCliArgs, parseCliTokens, requireNonEmptySelection, requireNoBatchFailures, runCli } = require('./lib/cli-contract');
+const { findQuestCountryCodeGaps } = require('./lib/questCountryCodes');
 
 const USAGE = `Универсальная миграция квеста на прод из data-файла
 
@@ -163,6 +164,16 @@ async function main() {
     });
 
     console.log(`🚀 Миграция из ${path.basename(args.sourceFile)} → ${API_BASE} (${isDryRun ? 'DRY RUN' : 'LIVE'})\n`);
+
+    // #3768: страна без имени в каталоге показалась бы сырым кодом — до любой записи.
+    const countryGaps = findQuestCountryCodeGaps(QUESTS);
+    if (countryGaps.length) {
+        for (const gap of countryGaps) console.error(`❌ Страна: ${gap}`);
+        requireNoBatchFailures(countryGaps.length, {
+            total: QUESTS.length,
+            message: `квестов со страной без кода на фронте: ${countryGaps.length}`,
+        });
+    }
 
     let failed = 0;
     let total = 0;

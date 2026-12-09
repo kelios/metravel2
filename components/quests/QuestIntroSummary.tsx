@@ -16,9 +16,11 @@ export type QuestIntroSummaryProps = {
   routeComplete: boolean
   route: QuestRouteGeometryState
   pointsCount: number
+  /** #3822: территория по билету — оффер не обещает «Бесплатно», сам квест остаётся бесплатным. */
+  ticketRequired?: boolean
 }
 
-export default function QuestIntroSummary({ durationMin, difficulty, metaLoading, routeLoading, routeComplete, route, pointsCount }: QuestIntroSummaryProps) {
+export default function QuestIntroSummary({ durationMin, difficulty, metaLoading, routeLoading, routeComplete, route, pointsCount, ticketRequired = false }: QuestIntroSummaryProps) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const styles = useMemo(() => StyleSheet.create({
@@ -45,8 +47,8 @@ export default function QuestIntroSummary({ durationMin, difficulty, metaLoading
   const points = t('quests:components.quests.QuestTrustBar.pointsCount', { count: pointsCount })
   const hasDuration = typeof durationMin === 'number' && Number.isFinite(durationMin) && durationMin > 0
   const offer = hasDuration
-    ? t('quests:components.quests.QuestIntroSummary.offer', { points, duration: formatTravelTime(durationMin) })
-    : t('quests:components.quests.QuestIntroSummary.offerNoDuration', { points })
+    ? t(ticketRequired ? 'quests:components.quests.QuestIntroSummary.offerTicket' : 'quests:components.quests.QuestIntroSummary.offer', { points, duration: formatTravelTime(durationMin) })
+    : t(ticketRequired ? 'quests:components.quests.QuestIntroSummary.offerTicketNoDuration' : 'quests:components.quests.QuestIntroSummary.offerNoDuration', { points })
   const fields = [
     { label: t('quests:components.quests.QuestIntroSummary.difficulty'), value: difficultyText ?? (metaLoading ? loading : unavailable) },
     { label: t('quests:components.quests.QuestIntroSummary.distance'), value: distance },

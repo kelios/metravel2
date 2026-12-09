@@ -22,6 +22,7 @@
 
 const crypto = require('crypto')
 const { findQuestBundleSpoilerLeaks } = require('../questSpoilerGuard')
+const { describeMismatch, findUiLabelMismatches } = require('./uiLabels')
 
 const EXACT_ANSWER_TYPES = new Set(['exact', 'exact_any'])
 const STEP_TEXT_FIELDS = ['title', 'location', 'story', 'task', 'hint']
@@ -290,10 +291,11 @@ function checkSpoilerGuard(task, translation) {
 
 /**
  * Все структурные проверки одного перевода.
- * @param {{ task: object, translation: object }} input задание `prepare` и файл перевода
+ * @param {{ task: object, translation: object, uiLabels?: object[] }} input задание `prepare`, файл
+ *   перевода и подписи кнопок интерфейса (по умолчанию — снимок `task.ui_labels`)
  * @returns {{ step_id: number|null, check: string, ok: boolean, detail: string }[]}
  */
-function runStructuralChecks({ task, translation }) {
+function runStructuralChecks({ task, translation, uiLabels = task.ui_labels || [] }) {
   const locale = task.locale
   if (!SCRIPT_RULES[locale]) throw new Error(`нет правила письма для локали ${locale}`)
   const checks = []
@@ -353,6 +355,9 @@ function runStructuralChecks({ task, translation }) {
       checkLengthRatio(label, joinFields(sourceStep, STEP_TEXT_FIELDS), joinFields(step, STEP_TEXT_FIELDS)),
     )
     add(id, 'answer_variants', checkAnswerVariants(locale, label, sourceStep, step))
+
+    const labelMismatches = findUiLabelMismatches(sourceStep, step, uiLabels)
+    add(id, 'ui_labels', labelMismatches.length ? `${label}: ${labelMismatches.map(describeMismatch).join('; ')}` : '')
 
     const leak = checkHintLeak(label, sourceStep, step)
     checks.push({ step_id: id, check: 'hint_leak', ok: leak.ok, detail: leak.detail })

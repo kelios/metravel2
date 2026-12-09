@@ -205,7 +205,23 @@ const WIZARD_UI_LABEL_KEYS = [
   'components.quests.questWizardStepCard.proverit_otvet_76814505',
   'components.quests.questWizardStepCard.propustit_0358f4b6',
   'components.quests.questWizardStepCard.podskazka_e3530449',
+  // Точка по желанию (#3727): вместо «Далее» — «Отметить посещение» и «Пропустить точку».
+  'components.quests.questWizardStepCard.optionalStop.markVisited',
+  'components.quests.questWizardStepCard.optionalStop.skip',
 ]
+
+/**
+ * Прежние подписи кнопок по локалям: интерфейс кнопку переименовал, а
+ * опубликованные переводы ещё зовут старую. По этому списку проверка
+ * `ui_labels` даёт отказ, а `fix-ui-labels` меняет подпись без повторного
+ * перевода (#3799). Переименовал кнопку в i18n — допиши сюда прежнее значение.
+ */
+const FORMER_UI_LABELS = {
+  pl: {
+    // #3372: «Rozpocznij zadanie» → «Rozpocznij quest».
+    'components.quests.questWizardStepCard.nachat_kvest_2847e749': ['Rozpocznij zadanie'],
+  },
+}
 
 function readQuestUiStrings(locale, localesDir) {
   const strings = new Map()
@@ -237,8 +253,11 @@ function collectUiLabels({ source, sourceLocale, locale, localesDir = path.join(
   const origin = readQuestUiStrings(sourceLocale, localesDir)
   const target = readQuestUiStrings(locale, localesDir)
   const labels = new Map()
+  const formerByKey = FORMER_UI_LABELS[locale] || {}
   const add = (key, value) => {
-    if (target.has(key) && !labels.has(value)) labels.set(value, { source: value, target: target.get(key) })
+    if (!target.has(key) || labels.has(value)) return
+    const former = formerByKey[key] || []
+    labels.set(value, { source: value, target: target.get(key), ...(former.length ? { former } : {}) })
   }
   for (const key of WIZARD_UI_LABEL_KEYS) if (origin.has(key)) add(key, origin.get(key))
   for (const [key, value] of origin) if (quoted.has(value)) add(key, value)
@@ -392,6 +411,7 @@ function buildReviewTask({ task, translation, paths }) {
 
 module.exports = {
   DEFAULT_WORK_DIR,
+  FORMER_UI_LABELS,
   GUIDE_PATH,
   QUEST_ID_PATTERN,
   ROOT,

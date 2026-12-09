@@ -21,12 +21,27 @@
 //     npm run quest:translate -- upload --quest krakow-dragon --locale pl [--publish]
 //     npm run quest:translate -- sweep krakow-dragon warsaw-mermaid … | --from-next 10
 //     npm run quest:translate -- city-name --city 1 --locale pl --name Kraków
+//     npm run quest:translate -- fix-ui-labels --locale pl [quest_id…] [--apply]
+//     npm run quest:translate -- fix-phrases --locale pl --dict <словарь.json> [quest_id…] [--emulate-patch | --apply]
 //     npm run quest:translations:status -- [--locale pl]
 //
 // Волна «10 квестов × 4 локали» — это 40 пар, и без `sweep` оператор гонял
 // `check` и `upload --publish` по 40 раз, ведя учёт состояний вручную (сессия
 // 07.10.2026 закрывала это одноразовым shell-скриптом). `sweep` проходит все пары
 // списка, публикует готовые и печатает состояние остальных одной строкой на пару.
+//
+// Переименование кнопки в интерфейсе (#3372: PL «Rozpocznij zadanie» →
+// «Rozpocznij quest») оставляет прежнюю подпись в сотне опубликованных пар, и
+// прогон каждой через переводчика и проверяющего — сотни агентов ради одной
+// цитаты. `fix-ui-labels` меняет прежнюю подпись на действующую сам и
+// публикует без повторной смысловой проверки только тогда, когда обратная
+// подстановка возвращает принятый перевод байт в байт (#3799).
+//
+// Та же беда у массовой правки русского текста: патч одной формулы на 365
+// шагов (#3800: «нажми «Далее»» → «продолжай маршрут» на точках по желанию)
+// делает устаревшими ~1100 пар «шаг + локаль». `fix-phrases` переносит правку
+// словарём фраз локали, который один раз проверяет переводчик, и публикует
+// пару без повторной проверки только через гейт `phraseFixes.verifyPhraseFixGate`.
 //
 // Правила перевода и порядок работы — docs/QUEST_TRANSLATION_GUIDE.md.
 
@@ -54,6 +69,14 @@ const {
   uploadBlockers,
 } = require('./lib/questTranslation/checks')
 const { getQuestContentLocales } = require('./lib/questTranslation/locales')
+const { describeMismatch, documentDigest, planUiLabelFix, verifyUiLabelOnlyDiff } = require('./lib/questTranslation/uiLabels')
+const {
+  loadPhraseDict,
+  planPhraseFix,
+  rawSourceSteps,
+  sourceAtPatch,
+  verifyPhraseFixGate,
+} = require('./lib/questTranslation/phraseFixes')
 const {
   DEFAULT_WORK_DIR,
   QUEST_ID_PATTERN,
@@ -62,6 +85,7 @@ const {
   artifactPaths,
   buildReviewTask,
   buildTask,
+  collectUiLabels,
   loadGlossary,
   planSteps,
   readJsonFile,
@@ -86,7 +110,11 @@ const COMMANDS = {
   sweep: { required: [], optional: ['from-next', 'order', 'json'] },
   status: { required: [], optional: ['locale', 'json'] },
   'city-name': { required: ['city', 'locale', 'name'], optional: [] },
+  'fix-ui-labels': { required: ['locale'], optional: ['apply', 'json'] },
+  'fix-phrases': { required: ['locale', 'dict'], optional: ['apply', 'emulate-patch', 'json'] },
 }
+// Подкоманды, которые принимают список quest_id операндами.
+const QUEST_LIST_COMMANDS = new Set(['sweep', 'fix-ui-labels', 'fix-phrases'])
 const SHARED_FLAGS = ['api-url', 'token', 'work-dir']
 
 // Состояния пары «квест + локаль» в отчёте `sweep` — в порядке конвейера.
@@ -114,6 +142,8 @@ const USAGE = `Usage:
   node scripts/quest-translate.js sweep <quest_id>… | --from-next <n> [--order starts|catalog] [--json]
   node scripts/quest-translate.js status [--locale <код>] [--json]
   node scripts/quest-translate.js city-name --city <id> --locale <код> --name <название>
+  node scripts/quest-translate.js fix-ui-labels --locale <код> [<quest_id>…] [--apply] [--json]
+  node scripts/quest-translate.js fix-phrases --locale <код> --dict <файл> [<quest_id>…] [--emulate-patch | --apply] [--json]
 
 Подкоманды:
   next        следующие квесты без полного перевода и города без названия на локали
@@ -123,6 +153,10 @@ const USAGE = `Usage:
   sweep       волна: по каждой паре «квест + локаль» — состояние, готовые публикуются
   status      сводка published/draft/missing/stale по локалям
   city-name   название города квеста на локали
+  fix-ui-labels  прежняя подпись кнопки → действующая в опубликованных переводах;
+              без --apply только отчёт, публикуется лишь diff из одной подписи
+  fix-phrases  принятая правка русского текста → перевод по словарю фраз локали;
+              без --apply только отчёт, публикуется лишь пара, прошедшая гейт
 
 Опции:
   --count <n>          сколько квестов вернуть (next)
@@ -131,6 +165,9 @@ const USAGE = `Usage:
   --publish            опубликовать: только при зелёных структурных и смысловой проверках
   --unpublish          записать черновик поверх опубликованного перевода: игроки вернутся на русский
   --force              переводить и перезаписывать шаги с ручным переводом (origin: human)
+  --apply              fix-ui-labels, fix-phrases: записать исправленные пары (без флага — dry-run)
+  --dict <файл>        fix-phrases: словарь фраз локали (scripts/lib/questTranslation/phrase-fixes/)
+  --emulate-patch      fix-phrases, dry-run: считать русский патч словаря уже опубликованным
   --api-url <url>      API (по умолчанию https://metravel.by)
   --token <token>      токен администратора; по умолчанию METRAVEL_TOKEN или ~/.metravel_token
   --work-dir <путь>    каталог артефактов (по умолчанию ${DEFAULT_WORK_DIR})
@@ -154,6 +191,9 @@ const CLI_SPEC = {
     publish: { type: 'boolean' },
     force: { type: 'boolean' },
     unpublish: { type: 'boolean' },
+    apply: { type: 'boolean' },
+    dict: { type: 'string', valueName: 'путь' },
+    'emulate-patch': { type: 'boolean' },
     json: { type: 'boolean' },
     'api-url': { type: 'string', default: 'https://metravel.by', stripTrailingSlash: true },
     token: { type: 'string', allowLeadingDash: true },
@@ -171,16 +211,19 @@ const isSet = (value) => value !== null && value !== false && value !== undefine
  */
 function resolveInvocation(args) {
   const [command, ...operands] = args.commands
-  if (!Object.hasOwn(COMMANDS, command) || (operands.length && command !== 'sweep')) {
+  if (!Object.hasOwn(COMMANDS, command) || (operands.length && !QUEST_LIST_COMMANDS.has(command))) {
     throw new UsageError(`нужна одна подкоманда: ${Object.keys(COMMANDS).join(', ')}`)
   }
   if (command === 'sweep') {
     if (operands.length && isSet(args.fromNext)) throw new UsageError('sweep: либо список quest_id, либо --from-next')
     if (!operands.length && !isSet(args.fromNext)) throw new UsageError('sweep: нужен список quest_id или --from-next <n>')
     if (operands.length && isSet(args.order)) throw new UsageError('sweep: --order имеет смысл только с --from-next')
-    const bad = operands.find((questId) => !QUEST_ID_PATTERN.test(questId))
-    if (bad) throw new UsageError(`sweep: "${bad}" — не quest_id (slug вида krakow-dragon)`)
   }
+  if (command === 'fix-phrases' && args.apply && args.emulatePatch) {
+    throw new UsageError('fix-phrases: --emulate-patch только для dry-run — записывать пару по непубликованному источнику нельзя')
+  }
+  const bad = operands.find((questId) => !QUEST_ID_PATTERN.test(questId))
+  if (bad) throw new UsageError(`${command}: "${bad}" — не quest_id (slug вида krakow-dragon)`)
   const { required, optional } = COMMANDS[command]
   const allowed = new Set([...required, ...optional, ...SHARED_FLAGS])
   for (const flag of Object.keys(CLI_SPEC.flags)) {
@@ -364,6 +407,17 @@ async function commandPrepare(args, api) {
     console.log(`${args.quest} → ${args.locale}: перевод опубликован и актуален, переводить нечего — задание не создано`)
     return
   }
+  // Шаг вне задания копируется без изменений: с прежней подписью кнопки он навсегда
+  // держал бы проверку ui_labels красной, поэтому подпись меняется уже в existing.
+  if (existing) {
+    const uiLabels = collectUiLabels({ source, sourceLocale, locale: args.locale })
+    const migrated = planUiLabelFix({ source, accepted: existing, uiLabels })
+    if (migrated.replacements.length) {
+      existing = migrated.translation
+      const ids = [...new Set(migrated.replacements.map((entry) => entry.step_id))]
+      notes.push(`В existing прежняя подпись кнопки заменена на действующую (шаги ${ids.join(', ')}).`)
+    }
+  }
 
   const task = buildTask({
     bundle,
@@ -402,7 +456,9 @@ function loadArtifacts(args) {
 /** Проверки одного перевода; итог записывается в `checks` файла перевода. */
 function evaluate(args) {
   const { paths, task, translation } = loadArtifacts(args)
-  const structural = runStructuralChecks({ task, translation })
+  // Подписи кнопок — по интерфейсу сейчас, а не по снимку prepare: кнопку могли переименовать.
+  const uiLabels = collectUiLabels({ source: task.source, sourceLocale: task.source_locale, locale: task.locale })
+  const structural = runStructuralChecks({ task, translation, uiLabels })
   const structuralOk = structural.every((entry) => entry.ok)
   const review = structuralOk ? readAgentJson(paths.review) : null
   const semantic = structuralOk ? mergeReview({ task, translation, review }) : []
@@ -412,7 +468,7 @@ function evaluate(args) {
   }
   // Задание проверяющему пересобирается каждый раз: после правки перевода старый
   // вердикт недействителен, и проверять нужно уже новую версию.
-  if (structuralOk) writeJsonFile(paths.reviewTask, buildReviewTask({ task, translation, paths }))
+  if (structuralOk) writeJsonFile(paths.reviewTask, buildReviewTask({ task: { ...task, ui_labels: uiLabels }, translation, paths }))
   return {
     paths,
     task,
@@ -723,6 +779,272 @@ async function commandStatus(args, api) {
   return undefined
 }
 
+// Состояния пары в отчёте `fix-ui-labels`.
+const FIX = {
+  CLEAN: 'clean',
+  NOT_PUBLISHED: 'not_published',
+  FIXABLE: 'fixable',
+  FIXED: 'fixed',
+  // Подпись не сводится к замене прежней на действующую — обычный путь prepare → check → проверяющий.
+  MANUAL: 'manual',
+  ERROR: 'error',
+}
+
+/** Структурные проверки принятого перевода вне конвейера: шагов к переводу нет, existing — он сам. */
+const structuralOf = ({ source, locale, translation, uiLabels }) =>
+  runStructuralChecks({ task: { locale, source, translate_step_ids: [], existing: translation }, translation, uiLabels })
+// Деталь отказа (длина перевода до сотых) сдвигается от любой замены — сравнивается правило и шаг.
+const failureKey = (entry) => `${entry.check}:${entry.step_id}`
+
+/**
+ * Одна опубликованная пара: что заменит `fix-ui-labels` и вправе ли он писать
+ * без смысловой проверки. Вправе, только если (1) все расхождения подписей
+ * закрыты заменой прежней подписи, (2) обратная подстановка даёт принятый текст
+ * байт в байт, (3) замена не добавила ни одного структурного отказа, (4) сервер
+ * считает пару полной и актуальной — иначе PUT отметил бы непроверенные шаги
+ * актуальными.
+ */
+async function planFixPair({ api, quest, locale, statusRow, sourceLocale }) {
+  const source = sourceFromBundle(await api.getBundle(quest))
+  const accepted = await api.getTranslation(statusRow.id, locale)
+  if (!accepted || accepted.status !== 'published') return { status: FIX.NOT_PUBLISHED, details: ['сервер не отдал опубликованный перевод'] }
+  const uiLabels = collectUiLabels({ source, sourceLocale, locale })
+  const plan = planUiLabelFix({ source, accepted, uiLabels })
+  const touched = new Set([...plan.replacements, ...plan.unresolved].map((entry) => entry.step_id).concat(plan.human))
+  if (!touched.size) return { status: FIX.CLEAN, details: [] }
+
+  const details = plan.human.map((id) => `шаг ${id}: ручной перевод (origin: human) — правит человек`)
+  details.push(...plan.unresolved.map((left) => `шаг ${left.step_id}: ${describeMismatch(left)}`))
+  if (isIncomplete(statusRow)) details.push('пара неполная или устарела на сервере — запись отметила бы непроверенные шаги актуальными')
+  let preexisting = 0
+  if (plan.replacements.length) {
+    details.push(...verifyUiLabelOnlyDiff({ source, accepted, candidate: plan.translation, replacements: plan.replacements, uiLabels }))
+    const before = structuralOf({ source, locale, translation: accepted, uiLabels }).filter((entry) => !entry.ok)
+    const known = new Set(before.map(failureKey))
+    preexisting = before.filter((entry) => entry.check !== 'ui_labels').length
+    const added = structuralOf({ source, locale, translation: plan.translation, uiLabels })
+      .filter((entry) => !entry.ok && entry.check !== 'ui_labels' && !known.has(failureKey(entry)))
+    details.push(...added.map((entry) => `замена добавила отказ ${entry.check}: ${entry.detail}`))
+  }
+  return {
+    status: details.length || !plan.replacements.length ? FIX.MANUAL : FIX.FIXABLE,
+    details,
+    steps: [...touched],
+    replacements: plan.replacements,
+    preexisting,
+    accepted,
+    candidate: plan.translation,
+  }
+}
+
+/** Запись исправленной пары и сверка GET: сервер отдаёт ровно исправленный текст. */
+async function applyFixPair({ api, workDir, quest, locale, questPk, outcome, evidenceKind = 'ui-label-fix', extra = {} }) {
+  const { document } = buildDocument({ translation: outcome.candidate, existing: outcome.accepted, publish: true, force: false })
+  const response = await api.putTranslation(questPk, locale, document)
+  if (response.status === 400) throw new ExpectedFailureError(safeTranslationRejection(response.json))
+  if (response.status !== 200) {
+    throw new ExpectedFailureError(formatTokenError(new TokenError(
+      response.status === 401 || response.status === 403 ? 'authentication' : 'response', { status: response.status },
+    )))
+  }
+  const after = await api.getTranslation(questPk, locale)
+  if (!after || after.status !== 'published' || documentDigest(after) !== documentDigest(outcome.candidate)) {
+    throw new ExpectedFailureError(`${quest} → ${locale}: GET после записи не совпал с исправленным переводом`)
+  }
+  const evidence = artifactPaths(workDir, locale, quest).translation.replace(/\.json$/, `.${evidenceKind}.json`)
+  writeJsonFile(evidence, {
+    kind: `quest-translation-${evidenceKind}`,
+    ...extra,
+    accepted_sha256: documentDigest(outcome.accepted),
+    published_sha256: documentDigest(after),
+    replacements: outcome.replacements,
+  })
+  return relative(evidence)
+}
+
+async function commandFixUiLabels(args, api) {
+  const { sourceLocale } = getQuestContentLocales()
+  const { locale } = args
+  const operands = [...new Set(args.commands.slice(1))]
+  const rows = (await api.getStatus(locale)).filter((row) => row.locale === locale)
+  const byQuest = new Map(rows.map((row) => [row.quest_id, row]))
+  const quests = operands.length ? operands : rows.filter((row) => row.state === 'published').map((row) => row.quest_id)
+  requireNonEmptySelection(quests, { message: `fix-ui-labels: опубликованных переводов на ${locale} нет` })
+
+  const pairs = []
+  for (const quest of quests) {
+    const statusRow = byQuest.get(quest)
+    if (!statusRow || statusRow.state !== 'published') {
+      pairs.push({ quest_id: quest, status: FIX.NOT_PUBLISHED, details: ['перевод не опубликован — не трогается'] })
+      continue
+    }
+    let outcome
+    try {
+      outcome = await planFixPair({ api, quest, locale, statusRow, sourceLocale })
+      if (args.apply && outcome.status === FIX.FIXABLE) {
+        const evidence = await applyFixPair({ api, workDir: args.workDir, quest, locale, questPk: statusRow.id, outcome })
+        outcome = { ...outcome, status: FIX.FIXED, details: [`опубликован; ${evidence}`] }
+      }
+    } catch (error) {
+      if (!(error instanceof ExpectedFailureError)) throw error
+      outcome = { status: FIX.ERROR, details: [error.message] }
+    }
+    // Документы перевода целиком в отчёт не идут: в нём замены, а не тексты.
+    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate'))
+    pairs.push({ quest_id: quest, ...shown })
+  }
+
+  const summary = {}
+  for (const name of Object.values(FIX)) {
+    const count = pairs.filter((pair) => pair.status === name).length
+    if (count) summary[name] = count
+  }
+  const stepsOf = (status) => pairs.filter((pair) => pair.status === status).reduce((sum, pair) => sum + pair.steps.length, 0)
+  const report = {
+    locale,
+    apply: Boolean(args.apply),
+    summary,
+    steps: { fixable: stepsOf(FIX.FIXABLE) + stepsOf(FIX.FIXED), manual: stepsOf(FIX.MANUAL) },
+    pairs: pairs.filter((pair) => pair.status !== FIX.CLEAN),
+  }
+  if (args.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+  else {
+    console.log(`fix-ui-labels ${locale}${args.apply ? '' : ' (dry-run)'}: пар ${pairs.length}`)
+    for (const pair of report.pairs) {
+      const replaced = pair.replacements ? `; замен ${pair.replacements.length}` : ''
+      console.log(`  ${pair.quest_id}  ${pair.status}${replaced}${pair.details.length ? `  ${pair.details.slice(0, SWEEP_DETAILS_SHOWN).join('; ')}` : ''}`)
+    }
+    console.log(`Итого: ${Object.entries(summary).map(([status, count]) => `${status} ${count}`).join(', ')}; шагов: исправимо ${report.steps.fixable}, обычным путём ${report.steps.manual}`)
+  }
+  const failed = pairs.filter((pair) => pair.status === FIX.ERROR).length
+  requireNoBatchFailures(failed, { total: pairs.length, what: 'пар', message: `${failed} из ${pairs.length} пар с ошибкой — см. отчёт` })
+}
+
+/**
+ * Шаги и строка статуса так, как их увидит гейт после публикации русского
+ * патча: с `--emulate-patch` текущий источник обязан совпадать с `before`
+ * патча, поля патча подменяются на `after`, а шаги патча считаются устаревшими.
+ */
+function emulatePublishedPatch({ rawSteps, statusRow, accepted, patchSteps }) {
+  const drift = []
+  const steps = new Map(rawSteps)
+  for (const [stepId, patched] of patchSteps) {
+    const raw = rawSteps.get(stepId)
+    if (!raw) continue
+    const changed = Object.entries(patched.fields).filter(([field, pair]) => raw[field] !== pair.before).map(([field]) => field)
+    if (changed.length) drift.push(`эмуляция: шаг ${patched.step_id} (${stepId}): русский ${changed.join(', ')} уже не равен before патча`)
+    steps.set(stepId, { ...raw, ...Object.fromEntries(Object.entries(patched.fields).map(([field, pair]) => [field, pair.after])) })
+  }
+  const have = new Set(accepted.steps.map((step) => step.step_id))
+  const stale = new Set([...(statusRow.stale_step_ids || []), ...[...patchSteps.keys()].filter((id) => have.has(id))])
+  return { drift, rawSteps: steps, statusRow: { ...statusRow, stale_step_ids: [...stale] } }
+}
+
+/** Одна опубликованная пара: что заменит словарь и пропускает ли пару гейт. */
+async function planPhrasePair({ api, quest, locale, statusRow, sourceLocale, dict, patchSteps, emulate }) {
+  const bundle = await api.getBundle(quest)
+  const accepted = await api.getTranslation(statusRow.id, locale)
+  if (!accepted || accepted.status !== 'published') return { status: FIX.NOT_PUBLISHED, details: ['сервер не отдал опубликованный перевод'] }
+  let rawSteps = rawSourceSteps(bundle)
+  let row = statusRow
+  const details = []
+  if (emulate) {
+    const emulated = emulatePublishedPatch({ rawSteps, statusRow, accepted, patchSteps })
+    details.push(...emulated.drift)
+    rawSteps = emulated.rawSteps
+    row = emulated.statusRow
+  }
+  const source = sourceAtPatch(sourceFromBundle(bundle), patchSteps, 'after')
+  const uiLabels = collectUiLabels({ source, sourceLocale, locale })
+  const plan = planPhraseFix({ accepted, patchSteps, dict })
+  details.push(...verifyPhraseFixGate({ locale, rawSteps, source, statusRow: row, accepted, patchSteps, dict, plan, button: dict.button, uiLabels }))
+  return {
+    status: details.length ? FIX.MANUAL : FIX.FIXABLE,
+    details,
+    steps: [...patchSteps.keys()],
+    replacements: plan.replacements,
+    accepted,
+    candidate: plan.translation,
+  }
+}
+
+async function commandFixPhrases(args, api) {
+  const { sourceLocale } = getQuestContentLocales()
+  const { locale } = args
+  let loaded
+  try {
+    loaded = loadPhraseDict(args.dict)
+  } catch (error) {
+    throw new UsageError(`--dict ${args.dict}: ${error.message}`)
+  }
+  const { dict, patch } = loaded
+  if (dict.locale !== locale) throw new UsageError(`--dict ${args.dict}: словарь для ${dict.locale}, а --locale ${locale}`)
+  const operands = [...new Set(args.commands.slice(1))]
+  const foreign = operands.find((quest) => !patch.has(quest))
+  if (foreign) throw new UsageError(`fix-phrases: в русском патче словаря нет квеста ${foreign}`)
+  const quests = operands.length ? operands : [...patch.keys()]
+  requireNonEmptySelection(quests, { message: 'fix-phrases: русский патч словаря пуст' })
+  const byQuest = new Map((await api.getStatus(locale)).filter((row) => row.locale === locale).map((row) => [row.quest_id, row]))
+
+  const pairs = []
+  for (const quest of quests) {
+    const statusRow = byQuest.get(quest)
+    if (!statusRow || statusRow.state !== 'published') {
+      pairs.push({ quest_id: quest, status: FIX.NOT_PUBLISHED, details: ['перевод не опубликован — не трогается'] })
+      continue
+    }
+    let outcome
+    try {
+      outcome = await planPhrasePair({ api, quest, locale, statusRow, sourceLocale, dict, patchSteps: patch.get(quest), emulate: Boolean(args.emulatePatch) })
+      if (args.apply && outcome.status === FIX.FIXABLE) {
+        const evidence = await applyFixPair({
+          api, workDir: args.workDir, quest, locale, questPk: statusRow.id, outcome,
+          evidenceKind: 'phrase-fix', extra: { card: dict.card, dict: args.dict },
+        })
+        outcome = { ...outcome, status: FIX.FIXED, details: [`опубликован; ${evidence}`] }
+      }
+    } catch (error) {
+      if (!(error instanceof ExpectedFailureError)) throw error
+      outcome = { status: FIX.ERROR, details: [error.message] }
+    }
+    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate'))
+    pairs.push({ quest_id: quest, ...shown })
+  }
+
+  const summary = {}
+  for (const name of Object.values(FIX)) {
+    const count = pairs.filter((pair) => pair.status === name).length
+    if (count) summary[name] = count
+  }
+  // Условия гейта (а…д), по которым пары ушли обычным путём: пара считается по каждому своему условию.
+  const gate = {}
+  for (const pair of pairs.filter((entry) => entry.status === FIX.MANUAL)) {
+    for (const condition of new Set(pair.details.map((detail) => detail.split(':')[0]))) gate[condition] = (gate[condition] || 0) + 1
+  }
+  const stepsOf = (...statuses) => pairs.filter((pair) => statuses.includes(pair.status)).reduce((sum, pair) => sum + pair.steps.length, 0)
+  const report = {
+    locale,
+    dict: args.dict,
+    apply: Boolean(args.apply),
+    emulate_patch: Boolean(args.emulatePatch),
+    summary,
+    gate,
+    steps: { fixable: stepsOf(FIX.FIXABLE, FIX.FIXED), manual: stepsOf(FIX.MANUAL) },
+    pairs,
+  }
+  if (args.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+  else {
+    console.log(`fix-phrases ${locale}${args.apply ? '' : ' (dry-run)'}${args.emulatePatch ? ', русский патч эмулирован' : ''}: пар ${pairs.length}`)
+    for (const pair of pairs.filter((entry) => entry.status !== FIX.FIXABLE)) {
+      console.log(`  ${pair.quest_id}  ${pair.status}${pair.details.length ? `  ${pair.details.slice(0, SWEEP_DETAILS_SHOWN).join('; ')}` : ''}`)
+    }
+    console.log(`Итого: ${Object.entries(summary).map(([status, count]) => `${status} ${count}`).join(', ')}; шагов: по словарю ${report.steps.fixable}, обычным путём ${report.steps.manual}`)
+    if (Object.keys(gate).length) console.log(`Обычным путём по условиям гейта: ${Object.entries(gate).map(([condition, count]) => `${condition} ${count}`).join(', ')}`)
+  }
+  const failed = pairs.filter((pair) => pair.status === FIX.ERROR).length
+  requireNoBatchFailures(failed, { total: pairs.length, what: 'пар', message: `${failed} из ${pairs.length} пар с ошибкой — см. отчёт` })
+}
+
 async function commandCityName(args, api) {
   const name = args.name.trim()
   if (!name) throw new UsageError('--name пуст')
@@ -741,6 +1063,8 @@ async function run(args, { tokenSources, testFixture } = {}) {
   if (command === 'upload') return commandUpload(args, api)
   if (command === 'sweep') return commandSweep(args, api)
   if (command === 'status') return commandStatus(args, api)
+  if (command === 'fix-ui-labels') return commandFixUiLabels(args, api)
+  if (command === 'fix-phrases') return commandFixPhrases(args, api)
   return commandCityName(args, api)
 }
 
@@ -752,4 +1076,4 @@ if (require.main === module) {
   runCli(main, { name: NAME, usage: USAGE })
 }
 
-module.exports = { CLI_SPEC, COMMANDS, SWEEP, SWEEP_FAILURES, buildDocument, indexStatus, isIncomplete, parseArgs, resolveInvocation, run }
+module.exports = { CLI_SPEC, COMMANDS, FIX, SWEEP, SWEEP_FAILURES, buildDocument, indexStatus, isIncomplete, parseArgs, resolveInvocation, run }

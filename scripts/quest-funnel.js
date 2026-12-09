@@ -53,8 +53,8 @@
 //     npm run quest:funnel -- --since 2026-08-24
 //     npm run quest:funnel -- --quest vitebsk-kids-skazki --days 60 --json
 
-const path = require('path')
-const { spawnSyncWithStdin } = require('./lib/runSyncWithStdin')
+const { buildRemoteScript: buildProdRemoteScript, runProdQuery } = require('./lib/prodReadOnlyQuery')
+const { TELEMETRY_CLEAN_SINCE, TEST_ACCOUNT_USER_IDS: EXCLUDED_USER_IDS } = require('./lib/questAttemptFilter')
 
 const {
   ExpectedFailureError,
@@ -64,16 +64,9 @@ const {
   runCli,
 } = require('./lib/cli-contract')
 
-const ROOT = path.resolve(__dirname, '..')
-
 const DEFAULT_DAYS = 30
-// 06.08.2026 — день запуска телеметрии ответов; строки того дня писал клиент
-// разработки, а не игроки.
-const TELEMETRY_CLEAN_SINCE = '2026-08-07'
 // С этой даты строку `quest_progress` создаёт первое действие игрока (#1803).
 const PROGRESS_STARTS_RELIABLE_SINCE = '2026-09-06'
-// «Редакция metravel»: не staff, но служебный вход, а не игрок.
-const EXCLUDED_USER_IDS = [120]
 // Равно GUEST_QUEST_FREE_STEPS из utils/guestQuestProgress.ts — равенство держит тест.
 const GUEST_FREE_STEPS = 2
 const MILESTONES = [25, 50, 75]
@@ -105,9 +98,7 @@ const PROBE_MAX_PAIR_SECONDS = 3
 const PROBE_CLUSTER_MIN_PAIRS = 3
 const PROBE_CLUSTER_WINDOW_MINUTES = 15
 const TOP_QUESTS_LIMIT = 10
-const DB_SERVICE = 'metravel-gis'
 const SQL_HEREDOC = 'METRAVEL_QUEST_FUNNEL_SQL'
-const SSH_TIMEOUT_MS = 120000
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const QUEST_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,99}$/
@@ -306,46 +297,7 @@ SELECT json_build_object(
 );`
 }
 
-/**
- * Тело удалённого скрипта для `ssh … bash -s`: резолв контейнера базы и psql с
- * SQL в собственном heredoc. docker читает heredoc, а не stdin ssh, поэтому
- * остаток скрипта не проглатывается (правило scripts/deploy-target.sh).
- */
-function buildRemoteScript(sql) {
-  if (sql.split('\n').some((line) => line.trim() === SQL_HEREDOC)) {
-    throw new Error(`buildRemoteScript: SQL содержит строку-ограничитель ${SQL_HEREDOC}`)
-  }
-  return `db="$(metravel_resolve_container ${DB_SERVICE})" || exit 1
-docker exec -i "$db" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -q -tA -v ON_ERROR_STOP=1' <<'${SQL_HEREDOC}'
-SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY;
-${sql}
-${SQL_HEREDOC}
-`
-}
-
-/** Выполняет SQL на проде и возвращает разобранный JSON-документ. */
-function runProdQuery(sql) {
-  const result = spawnSyncWithStdin(
-    'bash',
-    [
-      '-c',
-      'source scripts/deploy-target.sh && require_deploy_target >/dev/null && ' +
-        '{ metravel_container_remote_snippet; cat; } | ' +
-        'ssh -o ConnectTimeout=20 -o BatchMode=yes "$PROD_SSH_TARGET" bash -s',
-    ],
-    { cwd: ROOT, input: buildRemoteScript(sql), encoding: 'utf8', timeout: SSH_TIMEOUT_MS },
-  )
-  if (result.error) throw new Error(`ssh не отработал: ${result.error.message}`)
-  if (result.status !== 0) {
-    throw new Error(`прод-база недоступна (exit ${result.status}): ${String(result.stderr).trim()}`)
-  }
-  const text = String(result.stdout).trim()
-  try {
-    return JSON.parse(text)
-  } catch {
-    throw new Error(`база ответила не JSON-документом: ${text.slice(0, 200)}`)
-  }
-}
+const buildRemoteScript = (sql) => buildProdRemoteScript(sql, { heredoc: SQL_HEREDOC })
 
 const toCount = (value) => Number(value) || 0
 
@@ -717,7 +669,7 @@ function formatReport(report) {
 async function main() {
   const args = parseCliArgs(process.argv, CLI_SPEC)
   const window = resolveWindow(args)
-  const data = runProdQuery(buildFunnelSql(window))
+  const data = runProdQuery(buildFunnelSql(window), { heredoc: SQL_HEREDOC })
   if (!data.quest_found) {
     throw new ExpectedFailureError(`квест ${window.quest} не найден в прод-базе`)
   }

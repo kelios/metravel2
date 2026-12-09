@@ -9,7 +9,8 @@ import { translate as i18nT, type TranslationKey } from '@/i18n';
 // ISO alpha-2 коды из поля `country_code` ответа `/quests/`. Держи в синхроне:
 // у каждого кода, который может прийти с бэкенда, должно быть имя, иначе
 // заголовок группы падает на сырой код («GR», «HR»). Добавляешь квест в новой
-// стране — добавь сюда её код.
+// стране — добавь сюда её код; `migrate-quest-from-file.js` читает этот список
+// и не зальёт квест страны без кода (#3768).
 //
 // #1393: раньше здесь стояла ссылка на `utils/geoCountry.ts`
 // (`getCountryCodeByCoords`), и тест сторожил именно его таблицу. Координатный
@@ -86,6 +87,13 @@ export const COUNTRY_NAME_KEYS: Record<string, TranslationKey> = {
     MX: 'quests:screens.tabs.QuestsScreen.country.MX',
     CU: 'quests:screens.tabs.QuestsScreen.country.CU',
     ID: 'quests:screens.tabs.QuestsScreen.country.ID',
+    // #3768: пакеты H15 и H16 — первые квесты в Шри-Ланке, Тунисе,
+    // Таджикистане, Аргентине и Малайзии.
+    LK: 'quests:screens.tabs.QuestsScreen.country.LK',
+    TN: 'quests:screens.tabs.QuestsScreen.country.TN',
+    TJ: 'quests:screens.tabs.QuestsScreen.country.TJ',
+    AR: 'quests:screens.tabs.QuestsScreen.country.AR',
+    MY: 'quests:screens.tabs.QuestsScreen.country.MY',
 };
 
 export const getQuestCountryName = (code: string): string => {
