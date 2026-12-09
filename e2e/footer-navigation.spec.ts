@@ -81,7 +81,7 @@ test.describe('@smoke Footer navigation', () => {
 
     const targets = [
       { label: 'Места', path: /\/places/ },
-      { label: 'Статьи', path: /\/articles/ },
+      { label: 'Новости и объявления', path: /\/articles/ },
       { label: 'Связаться с нами', path: /\/contact/ },
     ];
 
