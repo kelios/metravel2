@@ -20,10 +20,9 @@ for (const width of [390, 1440]) {
       const activate = (control: ReturnType<typeof page.getByTestId>) =>
         mobile ? control.tap() : control.press('Enter')
       await page.goto('/', { waitUntil: 'domcontentloaded' })
-      const weekendHeading = page.getByText('Идеи для ближайших выходных', { exact: true })
-      await weekendHeading.scrollIntoViewIfNeeded({ timeout: 30_000 })
       const controls = page.getByTestId('home-weekend-departure')
       const map = controls.getByTestId('home-weekend-radius-map')
+      await expect(map).toBeVisible()
       await expect(map).not.toContainText('Kraków')
       await activate(controls.getByTestId('departure-origin-choose'))
       await controls.getByTestId('departure-origin-input').fill('Kraków')
