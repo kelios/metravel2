@@ -16,6 +16,13 @@ describe('authIntentCopy (#2898)', () => {
     expect(resolveAuthIntentGroup(undefined)).toBeNull()
   })
 
+  it('explains why login opens from the public profile message action', () => {
+    expect(resolveAuthIntentCopy('message-author')).toMatchObject({
+      group: 'message-author',
+      title: 'Войдите, чтобы написать автору',
+    })
+  })
+
   it('uses place copy rather than trip favourites for the save-point intent (#3806)', () => {
     expect(resolveAuthIntentCopy('save-point', 'Старый замок')).toEqual({
       group: 'save-point',

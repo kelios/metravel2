@@ -175,6 +175,7 @@ export const books = {
   "next": "Наступна сторінка",
   "page": "Сторінка",
   "zoom": "Масштаб",
+  "previewSection": "Частина книжки",
   "contents": "Зміст",
   "pageError": "Не вдалося завантажити сторінку",
   "coverTab": "Обкладинка",

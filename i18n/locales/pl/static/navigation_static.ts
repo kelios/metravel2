@@ -15,7 +15,7 @@ export const navigationStaticResources = {
   "breadcrumb.about": "O serwisie",
   "breadcrumb.export": "Eksportuj",
   "breadcrumb.settings": "Ustawienia",
-  "breadcrumb.history": "Czy oglądałeś?",
+  "breadcrumb.history": "Historia przeglądania",
   "breadcrumb.favorites": "Chcę pojechać",
   "breadcrumb.accountconfirmation": "Potwierdzenie konta",
   "breadcrumb.setPassword": "Ustawianie hasła",

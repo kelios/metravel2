@@ -130,3 +130,84 @@ test.describe('Public profile inline sections', () => {
     expect(consoleErrors).toEqual([]);
   });
 });
+
+test.describe('Guest public profile',()=>{
+  test.use({storageState:{cookies:[],origins:[]}});
+  for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+    test(`@smoke selection, tab semantics and message login at ${viewport.width}px (#3711, #3645)`,async({page})=>{
+      await page.setViewportSize(viewport);
+      await preacceptCookies(page);
+      await page.route('**/api/user/1/profile/**',route=>route.fulfill({json:{
+        id:1,user:1,first_name:'Юлия',rank_summary:{level:5,title:'Эксперт'},
+      }}));
+      await page.route(/\/api\/achievements\/user\/1\/(?:\?.*)?$/,route=>route.fulfill({json:{
+        rank:{level:5,title:'Эксперт',total_points:700,badges_count:13},earned_badges:[],peer_received:[],
+      }}));
+      await gotoWithRetry(page,'/user/1');
+      const tablist=page.getByRole('tablist');
+      const travels=tablist.getByRole('tab',{name:/Маршруты/});
+      const achievements=tablist.getByRole('tab',{name:/Уровень, значки и достижения/});
+      await expect(travels).toHaveAttribute('aria-selected','true');
+      if(viewport.width===1440){
+        await travels.press('ArrowRight');
+        await expect(achievements).toBeFocused();
+      }else await achievements.click();
+      await expect(achievements).toHaveAttribute('aria-selected','true');
+      const panel=page.getByRole('tabpanel');
+      await expect(panel).toHaveAttribute('id',(await achievements.getAttribute('aria-controls'))!);
+      await expect(panel).toHaveAttribute('aria-labelledby',(await achievements.getAttribute('id'))!);
+      await expect(page).toHaveURL(url=>url.searchParams.get('tab')==='achievements');
+      const direct=page.url();
+      await page.reload({waitUntil:'domcontentloaded'});
+      await expect(achievements).toHaveAttribute('aria-selected','true');
+      await gotoWithRetry(page,direct);
+      await expect(achievements).toHaveAttribute('aria-selected','true');
+      if(viewport.width===1440){
+        await achievements.press('ArrowLeft');
+        await expect(travels).toBeFocused();
+        await travels.press('Tab');
+        await expect(achievements).not.toBeFocused();
+      }else await travels.click();
+      await expect(travels).toHaveAttribute('aria-selected','true');
+      await expect(page).toHaveURL(url=>!url.searchParams.has('tab'));
+
+      await page.getByTestId('public-profile-write-message').click();
+      await expect(page).toHaveURL(url=>url.pathname==='/login'&&url.searchParams.get('redirect')==='/messages?userId=1'&&url.searchParams.get('intent')==='message-author');
+      await expect(page.getByText('Войдите, чтобы написать автору',{exact:true})).toBeVisible();
+      await page.getByRole('link',{name:/Зарегистрируйтесь/i}).click();
+      await expect(page).toHaveURL(url=>url.pathname==='/registration'&&url.searchParams.get('redirect')==='/messages?userId=1');
+    });
+  }
+});
+
+test.describe('Polish public achievements (#3712)',()=>{
+  test.use({storageState:{cookies:[],origins:[]}});
+  for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+    test(`@smoke stock rank, progression and gear share the Polish locale at ${viewport.width}px`,async({page})=>{
+      await page.setViewportSize(viewport);
+      await preacceptCookies(page);
+      await page.addInitScript(()=>localStorage.setItem('@metravel/locale-preference:v1',JSON.stringify({version:1,mode:'explicit',locale:'pl'})));
+      const rank={level:5,title:'Эксперт',total_points:700,badges_count:13};
+      const line={
+        slug:'fox',name:'Лисья',activity_type:'reader',activity_label:'Читатель',
+        description:'Ветка внимательного читателя за просмотры, сохранения и изучение маршрутов.',
+        score:250,level:{level:4,title:'Хранитель маршрутов',min_score:150},
+        next_level:{level:5,title:'Мудрая лиса',min_score:300},
+      };
+      await page.route(/\/api\/user\/1\/profile\//,route=>route.fulfill({json:{id:1,user:1,first_name:'Юлия',rank_summary:rank}}));
+      await page.route(/\/api\/achievements\/user\/1\/(?:\?.*)?$/,route=>route.fulfill({json:{rank,earned_badges:[],peer_received:[]}}));
+      await page.route('**/api/achievements/user/1/progression-lines/**',route=>route.fulfill({json:[line]}));
+      await page.route('**/api/achievements/user/1/character/**',route=>route.fulfill({json:{
+        user_id:1,active_path:line,visual_details:[{key:'collar',label:'Ошейник',unlocked:true,min_level:1}],
+      }}));
+      await gotoWithRetry(page,'/user/1?tab=achievements');
+      const panel=page.getByRole('tabpanel');
+      await expect(panel.getByText('Obroża',{exact:true})).toBeVisible();
+      await expect(panel.getByText('Czytelnik',{exact:true})).toBeVisible();
+      await expect(panel.getByText(/Ścieżka uważnego czytelnika/)).toBeVisible();
+      await expect(panel.locator('[aria-label]').filter({hasText:'Czytelnik'}).first()).toHaveAttribute('aria-label',/Czytelnik.*Strażnik szlaków/);
+      await expect(page.getByText(/Ekspert/).first()).toBeVisible();
+      await expect(page.getByText(/Эксперт|Ошейник|Лисья/)).toHaveCount(0);
+    });
+  }
+});

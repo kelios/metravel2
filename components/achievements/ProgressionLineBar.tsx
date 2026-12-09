@@ -13,6 +13,8 @@ import type {
   ProgressionLine,
   ProgressionLineSlug,
 } from '@/api/gamification'
+import { achievementCatalogLabel } from '@/utils/achievementCatalogLabel'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { translate as i18nT } from '@/i18n'
 
 
@@ -42,6 +44,7 @@ const createActivityDescriptions = (): Record<ActivityKind, string> => ({
 
 /** Одна линейка прогрессии: маскот ветки, тип активности, уровень и % до следующего. */
 function ProgressionLineBar({ line, testID, style }: Props) {
+  const locale = useLocaleRevision()
   const colors = useThemedColors()
 
   const { ratio, remaining } = useMemo(() => {
@@ -67,11 +70,16 @@ function ProgressionLineBar({ line, testID, style }: Props) {
   const fillColor = TIER_VISUALS[LINE_FILL_TIER[line.slug]].ring
   const styles = useMemo(() => getStyles(colors), [colors])
 
-  const description = line.description ?? createActivityDescriptions()[line.activityKind]
+  const description = line.description
+    ? achievementCatalogLabel(line.description, locale)
+    : createActivityDescriptions()[line.activityKind]
+  const activityName = achievementCatalogLabel(line.activityName, locale)
+  const levelTitle = achievementCatalogLabel(line.levelTitle, locale)
+  const nextLevelTitle = line.nextLevelTitle == null ? null : achievementCatalogLabel(line.nextLevelTitle, locale)
   const nextLevelDescription = line.isMaxLevel
     ? i18nT('achievements:components.achievements.ProgressionLineBar.accessibility.maxLevel')
     : i18nT('achievements:components.achievements.ProgressionLineBar.accessibility.nextLevel', {
-        value1: line.nextLevelTitle,
+        value1: nextLevelTitle,
         value2: remaining,
       })
 
@@ -80,14 +88,14 @@ function ProgressionLineBar({ line, testID, style }: Props) {
       style={[styles.container, style]}
       testID={testID}
       accessibilityRole="summary"
-      accessibilityLabel={i18nT('achievements:components.achievements.ProgressionLineBar.value1_value2_uroven_value3_value4_value5_8cac0332', { value1: line.activityName, value2: description, value3: line.level, value4: line.levelTitle, value5: nextLevelDescription })}
+      accessibilityLabel={i18nT('achievements:components.achievements.ProgressionLineBar.value1_value2_uroven_value3_value4_value5_8cac0332', { value1: activityName, value2: description, value3: line.level, value4: levelTitle, value5: nextLevelDescription })}
     >
       <View style={styles.row}>
         <ProgressionAnimalMedallion slug={line.slug} size={40} />
         <View style={styles.titleWrap}>
           <View style={styles.titleLine}>
             <Text style={styles.activity} numberOfLines={1}>
-              {line.activityName}
+              {activityName}
             </Text>
             <View style={styles.levelChip}>
               <Text style={styles.levelChipText}>{i18nT('achievements:components.achievements.ProgressionLineBar.levelChip', { value1: line.level })}</Text>
@@ -113,14 +121,14 @@ function ProgressionLineBar({ line, testID, style }: Props) {
         <View style={styles.captionRow}>
           <MaxLevelLaurel size={16} color={colors.textMuted} />
           <Text style={styles.caption} numberOfLines={1}>
-            «{line.levelTitle}{i18nT('achievements:components.achievements.ProgressionLineBar.maksimalnyy_uroven_4f223f42')}</Text>
+            «{levelTitle}{i18nT('achievements:components.achievements.ProgressionLineBar.maksimalnyy_uroven_4f223f42')}</Text>
         </View>
       ) : (
         <Text style={styles.caption} numberOfLines={1}>
           {i18nT('achievements:components.achievements.ProgressionLineBar.nextLevelCaption', {
-            value1: line.levelTitle,
+            value1: levelTitle,
             value2: remaining,
-            value3: line.nextLevelTitle,
+            value3: nextLevelTitle,
           })}
         </Text>
       )}

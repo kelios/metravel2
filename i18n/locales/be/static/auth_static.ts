@@ -25,6 +25,8 @@ export const authStaticResources = {
   "authScreen.intent.author.subtitle": "Маршрут, фота і кропкі на карце — чытачы знойдуць іх у каталогу.",
   "authScreen.intent.book.title": "Збярыце кнігу падарожжаў",
   "authScreen.intent.book.subtitle": "PDF з вашых маршрутаў — для друку і на памяць.",
+  "authScreen.intent.messageAuthor.title": "Увайдзіце, каб напісаць аўтару",
+  "authScreen.intent.messageAuthor.subtitle": "Пасля ўваходу адкрыецца дыялог з аўтарам. Паведамленне не адправіцца аўтаматычна.",
   "authScreen.intent.quest.title": "Захавайце прагрэс квэсту",
   "authScreen.intent.quest.subtitle": "Адказы не страцяцца — працягвайце з любой прылады.",
   "authScreen.guest.profile.title": "Ваш профіль",

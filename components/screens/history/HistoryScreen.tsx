@@ -412,19 +412,32 @@ export default function HistoryScreen() {
     }
 
     if (!isAuthenticated) {
+        const syncPrompt = (
+            <EmptyState
+                density={data.length ? 'compact' : 'full'}
+                icon="clock"
+                title={i18nT('sharedStatic:history.syncTitle')}
+                description={i18nT('sharedStatic:history.syncDescription')}
+                action={{
+                    label: i18nT('shared:app.tabs.history.voyti_a42df773'),
+                    onPress: () => router.push(buildLoginHref({ redirect: '/history', intent: 'history' }) as any),
+                }}
+            />
+        );
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-                {renderHeader(false)}
-                <EmptyState
-                    density="full"
-                    icon="clock"
-                    title={i18nT('shared:app.tabs.history.voydite_v_akkaunt_329ef9aa')}
-                    description={i18nT('shared:app.tabs.history.voydite_chtoby_sohranyat_istoriyu_prosmotrov_0fcb9b17')}
-                    action={{
-                        label: i18nT('shared:app.tabs.history.voyti_a42df773'),
-                        onPress: () => router.push(buildLoginHref({ redirect: '/history', intent: 'history' }) as any),
-                    }}
-                />
+                {renderHeader(canClear)}
+                {data.length > 0 ? (
+                    <ScrollView style={webTouchScrollStyle} contentContainerStyle={styles.gridContent}>
+                        <Text style={styles.summaryTitle}>
+                            {i18nT('sharedStatic:history.recentOnThisDevice')}
+                        </Text>
+                        <View style={Platform.OS === 'web' ? styles.webGrid : undefined}>
+                            {data.map(renderCard)}
+                        </View>
+                        {syncPrompt}
+                    </ScrollView>
+                ) : syncPrompt}
             </SafeAreaView>
         );
     }

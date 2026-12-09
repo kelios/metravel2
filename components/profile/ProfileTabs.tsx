@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, Platform, type ScrollViewInstance } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Platform, type PressableProps, type ScrollViewInstance } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -35,6 +35,7 @@ interface ProfileTabsProps {
   counts?: Partial<Record<ProfileTabKey, number | null | undefined>>;
   /** Какие табы показывать и в каком порядке. По умолчанию — все четыре. */
   tabKeys?: ProfileTabKey[];
+  webTabIdPrefix?: string;
 }
 
 // Прочерк, а не «0»: пользователь должен видеть, что цифры нет, а не верить
@@ -55,7 +56,7 @@ const TAB_ICONS: Record<ProfileTabKey, React.ComponentProps<typeof Feather>['nam
   subscriptions: 'user-check',
 };
 
-export function ProfileTabs({ activeTab, onChangeTab, counts, tabKeys }: ProfileTabsProps) {
+export function ProfileTabs({ activeTab, onChangeTab, counts, tabKeys, webTabIdPrefix }: ProfileTabsProps) {
   const colors = useThemedColors();
   // Оба потребителя (своя и чужая шапка профиля) монтируются после гидратации:
   // `clientOnly` снимает нулевой кадр с desktop-вкладками перед телефонными (#2174).
@@ -256,6 +257,24 @@ export function ProfileTabs({ activeTab, onChangeTab, counts, tabKeys }: Profile
         ]}
         onPress={() => onChangeTab(tab.key)}
         {...getTabA11yProps(isActive)}
+        {...(webTabIdPrefix && Platform.OS === 'web' ? {
+          nativeID: `${webTabIdPrefix}-tab-${tab.key}`,
+          'aria-controls': `${webTabIdPrefix}-panel-${tab.key}`,
+          tabIndex: isActive ? 0 : -1,
+          onKeyDown: ((event: React.KeyboardEvent<HTMLElement>) => {
+            const index = tabs.findIndex(({ key }) => key === tab.key);
+            const nextIndex = event.key === 'Home' ? 0
+              : event.key === 'End' ? tabs.length - 1
+              : event.key === 'ArrowRight' ? (index + 1) % tabs.length
+              : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+              : -1;
+            if (event.target !== event.currentTarget || nextIndex < 0) return;
+            event.preventDefault();
+            const next = tabs[nextIndex].key;
+            event.currentTarget.ownerDocument.getElementById(`${webTabIdPrefix}-tab-${next}`)?.focus();
+            onChangeTab(next);
+          }) as unknown as NonNullable<PressableProps['onKeyDown']>,
+        } : {})}
         accessibilityLabel={a11yLabel}
         accessibilityHint={tab.hint}
         onLayout={(event) => {
