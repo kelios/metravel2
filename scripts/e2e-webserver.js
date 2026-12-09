@@ -191,34 +191,36 @@ function assertE2EArtifactConfig({
   }
 }
 
-async function waitForFile(filePath, timeoutMs) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      if (fs.existsSync(filePath)) return;
-    } catch {
-      // ignore and keep polling
-    }
-    await sleep(500);
-  }
-  throw new Error(`Timed out waiting for ${filePath} (${timeoutMs}ms)`);
+function describeBuildExit(child) {
+  if (child.signalCode != null) return `signal ${child.signalCode}`;
+  if (child.exitCode != null) return `code ${child.exitCode}`;
+  return null;
 }
 
-async function waitForEntryBundle(timeoutMs) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      if (fs.existsSync(distJsDir)) {
-        const files = fs.readdirSync(distJsDir);
-        const entry = files.find((f) => f.startsWith('entry-') && f.endsWith('.js'));
-        if (entry) return;
-      }
-    } catch {
-      // ignore and keep polling
+async function waitForBuildArtifact(child, isReady, artifactName, timeoutMs) {
+  const startedAt = Date.now();
+  while (true) {
+    const exit = describeBuildExit(child);
+    // A nonzero exit is still a failure if the exporter left behind a file.
+    if (exit && (child.signalCode != null || child.exitCode !== 0)) {
+      throw new Error(`[e2e-webserver] Web export exited with ${exit} while waiting for ${artifactName}`);
     }
-    await sleep(500);
+
+    let ready = false;
+    try {
+      ready = isReady();
+    } catch {
+      // A file can disappear between stat and readdir; retry while the child is alive.
+    }
+    if (ready) return;
+    if (exit) {
+      throw new Error(`[e2e-webserver] Web export exited with ${exit} before writing ${artifactName}`);
+    }
+
+    const remaining = timeoutMs - (Date.now() - startedAt);
+    if (remaining <= 0) throw new Error(`Timed out waiting for ${artifactName} (${timeoutMs}ms); web export still running`);
+    await sleep(Math.min(500, remaining));
   }
-  throw new Error(`Timed out waiting for entry bundle in ${distJsDir} (${timeoutMs}ms)`);
 }
 
 function hasEntryBundleSync() {
@@ -578,15 +580,15 @@ async function main() {
           let buildFailure = null;
           let stopFailure = null;
           const buildLifecycle = async () => {
-            await waitForFile(distIndex, buildTimeoutMs);
-            await waitForEntryBundle(buildTimeoutMs);
+            await waitForBuildArtifact(build, () => fs.existsSync(distIndex), distIndex, buildTimeoutMs);
+            await waitForBuildArtifact(build, hasEntryBundleSync, `entry bundle in ${distJsDir}`, buildTimeoutMs);
             for (const requiredRoutePath of requiredStaticRoutePaths) {
-              await waitForFile(requiredRoutePath, buildTimeoutMs);
+              await waitForBuildArtifact(build, () => fs.existsSync(requiredRoutePath), requiredRoutePath, buildTimeoutMs);
             }
 
             const exitedWithoutInterruption = await waitForProcessExit(build, buildExitGraceMs);
-            if (exitedWithoutInterruption && build.exitCode !== 0) {
-              throw new Error(`[e2e-webserver] Web export exited with code ${build.exitCode}`);
+            if (exitedWithoutInterruption && (build.exitCode !== 0 || build.signalCode != null)) {
+              throw new Error(`[e2e-webserver] Web export exited with ${describeBuildExit(build)} after writing artifacts`);
             }
             if (!exitedWithoutInterruption) {
               killProcessTree(build);
@@ -669,5 +671,6 @@ module.exports = {
   killProcessTree,
   signalExitCode,
   withTemporaryEnvOverrides,
+  waitForBuildArtifact,
   waitForProcessExit,
 };

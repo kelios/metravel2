@@ -9,11 +9,46 @@ const {
   createSignalInterruption,
   killProcessTree,
   signalExitCode,
+  waitForBuildArtifact,
   waitForProcessExit,
   withTemporaryEnvOverrides,
 } = require('../../scripts/e2e-webserver');
 
 describe('e2e webserver build lifecycle', () => {
+  it.each([
+    { exitCode: 23, signalCode: null, message: 'exited with code 23 while waiting for dist/index.html' },
+    { exitCode: null, signalCode: 'SIGKILL', message: 'exited with signal SIGKILL while waiting for dist/index.html' },
+    { exitCode: 0, signalCode: null, message: 'exited with code 0 before writing dist/index.html' },
+  ])('reports a premature build exit ($message) on the first poll', async ({ exitCode, signalCode, message }) => {
+    jest.useFakeTimers();
+    const child: { exitCode: number | null; signalCode: string | null } = { exitCode: null, signalCode: null };
+    try {
+      const completed = expect(waitForBuildArtifact(child, () => false, 'dist/index.html', 540_000))
+        .rejects.toThrow(message);
+      child.exitCode = exitCode;
+      child.signalCode = signalCode;
+      await jest.advanceTimersByTimeAsync(500);
+      await completed;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not accept an artifact left by a failed exporter', async () => {
+    await expect(waitForBuildArtifact({ exitCode: 1, signalCode: null }, () => true, 'dist/index.html', 540_000))
+      .rejects.toThrow('exited with code 1 while waiting for dist/index.html');
+  });
+
+  it('accepts a complete artifact after a successful exit', async () => {
+    await expect(waitForBuildArtifact({ exitCode: 0, signalCode: null }, () => true, 'dist/index.html', 540_000))
+      .resolves.toBeUndefined();
+  });
+
+  it('distinguishes a live timeout from an already exited exporter', async () => {
+    await expect(waitForBuildArtifact({ exitCode: null, signalCode: null }, () => false, 'dist/index.html', 1))
+      .rejects.toThrow('Timed out waiting for dist/index.html (1ms); web export still running');
+  });
+
   it('waits for the export process to exit before serving the build', async () => {
     const child = new EventEmitter() as EventEmitter & {
       exitCode: number | null;
