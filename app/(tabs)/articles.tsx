@@ -5,7 +5,7 @@ import {Articles} from '@/types/types'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
 import {fetchArticles} from '@/api/articles'
 import PaginationComponent from '@/components/ui/PaginationComponent'
-import {useLocalSearchParams, useRouter, type Href} from 'expo-router'
+import {Link, useLocalSearchParams, useRouter, type Href} from 'expo-router'
 import ErrorDisplay from '@/components/ui/ErrorDisplay'
 import EmptyState from '@/components/ui/EmptyState'
 import ContributionBanner from '@/components/common/ContributionBanner'
@@ -56,11 +56,16 @@ export default function TabOneScreen() {
   const { bottom: viewportBottomInset } = useViewportScreenBottomInset()
   const styles = useMemo(() => getStyles(colors), [colors])
   const pageTitleStyle = useMemo(() => getArticlesPageTitleStyle(colors), [colors])
-  const pageTitle = i18nT('shared:app.tabs.articles.stati_o_puteshestviyah_marshrutah_i_sovetah__d7db8d4c')
+  const pageTitle = i18nT('seoStatic:root.articles.title')
   const pageHeading = pageTitle.replace(/\s*\|\s*MeTravel\s*$/i, '')
 
   const webPageHeading = Platform.OS === 'web' ? (
-    <h1 style={pageTitleStyle}>{pageHeading}</h1>
+    <>
+      <h1 style={pageTitleStyle}>{pageHeading}</h1>
+      <Link href="/search" style={styles.guideLink}>
+        {i18nT('sharedStatic:newsCatalog.guidesLink')}
+      </Link>
+    </>
   ) : null
 
   const itemsPerPageOptions = [10, 20, 30, 50, 100]
@@ -171,7 +176,7 @@ export default function TabOneScreen() {
           <InstantSEO
             headKey="articles"
             title={pageTitle}
-            description={i18nT('shared:app.tabs.articles.stati_puteshestvennikov_na_platforme_metrave_74ef2809')}
+            description={i18nT('seoStatic:root.articles.description')}
             canonical={buildCanonicalUrl('/articles')}
             image={buildOgImageUrl(DEFAULT_OG_IMAGE_PATH)}
             ogType="website"
@@ -254,6 +259,14 @@ export default function TabOneScreen() {
 
 const getStyles = (colors: ReturnType<typeof useThemedColors>) => {
   return StyleSheet.create({
+    guideLink: {
+      alignSelf: 'center',
+      color: colors.primaryDark,
+      paddingHorizontal: DESIGN_TOKENS.spacing.md,
+      paddingVertical: DESIGN_TOKENS.spacing.sm,
+      textDecorationLine: 'underline',
+      fontWeight: '600',
+    },
     safeArea: {
       flex: 1,
       backgroundColor: colors.background,

@@ -90,7 +90,7 @@ export const homeStaticResources = {
   "about.features.current.youtube": "Integracja z YouTube dla treści wideo",
   "about.features.roadmap.reviews": "System recenzji i ocen podróży",
   "about.features.roadmap.communities": "Wspólnoty zainteresowań i grupy tematyczne",
-  "about.features.roadmap.planner": "Planer podróży z kalendarzem i budżetem",
+  "about.features.current.planner": "Planer podróży: trasa i plan na każdy dzień",
   "about.features.roadmap.booking": "Integracja z rezerwacją hoteli i biletów",
   "about.features.roadmap.analytics": "Zaawansowana analityka i statystyki podróży",
   "about.features.roadmap.collaboration": "Trasy dla wielu użytkowników i wspólne planowanie",
