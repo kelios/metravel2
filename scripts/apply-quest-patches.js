@@ -229,11 +229,16 @@ function validateCreate(p, file) {
  * Чистый план вставки: order новой точки — сразу за `after_step_id`, все точки
  * с order не меньше него сдвигаются на +1. Временный order для POST лежит выше
  * любого занятого, чтобы unique (quest, order) не сработал до сдвига.
+ * За финалом допустим только хвост «по желанию» (#3824, `questPointRoles.js` →
+ * `expectedRoles`), поэтому туда встаёт лишь точка с ролью `optional`.
  */
-function planInsert(steps, afterStepId) {
+function planInsert(steps, afterStepId, role = 'required') {
   const after = steps.find((s) => !s.is_intro && s.step_id === afterStepId)
   if (!after) throw new PatchValidationError(`нет точки ${afterStepId}`)
-  if (after.point_role === 'final') throw new PatchValidationError(`${afterStepId} — финальная точка, после неё вставлять нельзя`)
+  const final = steps.find((s) => !s.is_intro && s.point_role === 'final')
+  if (final && Number(after.order) >= Number(final.order) && role !== 'optional') {
+    throw new PatchValidationError(`${afterStepId} — финальная точка или хвост после неё: вставлять можно только point_role: optional`)
+  }
   const order = Number(after.order) + 1
   const shifts = steps
     .filter((s) => !s.is_intro && Number(s.order) >= order)
@@ -264,7 +269,7 @@ async function applyCreate(p, file, transport, { fetchBundle = fetchQuestBundles
     }
     return { label, skipped: true }
   }
-  const plan = planInsert([...intro, ...steps], p.after_step_id)
+  const plan = planInsert([...intro, ...steps], p.after_step_id, payload.point_role)
   const newId = transport.dryRun ? `dry-run:${p.quest_id}:${payload.step_id}` : null
   const created = await apiRequest('POST', '/api/quest-steps/', { ...payload, quest: bundle.id, order: plan.tempOrder }, transport)
   for (const s of plan.shifts) await apiRequest('PATCH', `/api/quest-steps/${s.pk}/`, { order: s.from + 10000 }, transport)

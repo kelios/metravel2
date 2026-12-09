@@ -38,8 +38,13 @@ describe('apply-quest-patches create_step #2423', () => {
     expect(plan.tempOrder).toBe(5003)
   })
 
-  it('после финальной точки и после несуществующей вставлять нельзя', () => {
+  it('после финальной точки — только optional, после несуществующей нельзя', () => {
     expect(() => planInsert(STEPS, 'c')).toThrow('финальная')
+    expect(() => planInsert(STEPS, 'c', 'required')).toThrow('только point_role: optional')
+    expect(planInsert(STEPS, 'c', 'optional')).toEqual({ order: 4, shifts: [], tempOrder: 5003 })
+    const withTail = [...STEPS, { id: 14, step_id: 'tail', order: 4, point_role: 'optional' }]
+    expect(() => planInsert(withTail, 'tail')).toThrow('хвост после неё')
+    expect(planInsert(withTail, 'tail', 'optional').order).toBe(5)
     expect(() => planInsert(STEPS, 'zzz')).toThrow('нет точки zzz')
     expect(() => planInsert(STEPS, 'intro')).toThrow('нет точки intro')
   })

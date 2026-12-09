@@ -104,22 +104,21 @@ function orderedSteps(steps) {
  * Возвращает Map `stepKey(step) → role`. Интро не трогаем вовсе: его роль
  * (`start`) ставит бэкенд и валидирует сериализатор.
  *
- * `final` получает последняя точка маршрута — но только если она сама не
- * обещана необязательной. Квест, который заканчивается привалом, остаётся без
- * финала намеренно: выбирать «настоящий финал» за автора скрипт не должен, и
- * такие квесты уходят в отчёт отдельной строкой.
+ * `final` получает последняя точка маршрута, которую сам квест не обещал
+ * необязательной. За финалом допустимы только точки «по желанию» — продолжение
+ * маршрута для упорных (#3824, правило `metravel-quest` → research-route.md →
+ * «Продолжение маршрута после финала»): Тум за 3 км от Ленчицы, Чорштын за
+ * плотиной Недзицы. Квест, где «по желанию» все точки, остаётся без финала.
  */
 function expectedRoles(steps) {
   const numbered = orderedSteps(steps)
+  const optional = numbered.map(isOptionalByTitle)
+  const finalIndex = optional.lastIndexOf(false)
 
   const roles = new Map()
   numbered.forEach((step, index) => {
-    const isLast = index === numbered.length - 1
-    if (isOptionalByTitle(step)) {
-      roles.set(stepKey(step), 'optional')
-      return
-    }
-    roles.set(stepKey(step), isLast ? 'final' : 'required')
+    if (optional[index]) roles.set(stepKey(step), 'optional')
+    else roles.set(stepKey(step), index === finalIndex ? 'final' : 'required')
   })
   return roles
 }
@@ -147,7 +146,7 @@ function findRoleMismatches(bundle, steps) {
   return rows
 }
 
-/** Квест закончился точкой «по желанию» — финал за автора не выбираем. */
+/** Квест закончился точкой «по желанию»: финал стоит раньше, на последней обязательной. */
 function endsWithOptional(steps) {
   const numbered = orderedSteps(steps)
   const last = numbered[numbered.length - 1]

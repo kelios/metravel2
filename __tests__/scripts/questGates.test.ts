@@ -17,8 +17,10 @@ const {
   checkCityAlias,
   checkSelfLeak,
   checkShortSubstring,
+  describeShare,
   evaluateRoute,
   loadRouteAllow,
+  loadShareAllow,
   parseArgs,
   sitemapQuestAliases,
 } = require('@/scripts/quest-gates')
@@ -123,6 +125,85 @@ describe('checkCheckableShare — урок зимней волны', () => {
       meta: { tags: ['kids', 'age-5-7'] },
     })
     expect(checkCheckableShare(kids).problems).toEqual([])
+  })
+})
+
+/**
+ * #3787 — решения владельца по доле записаны в `scripts/quest-share-allow.json`:
+ * квест из файла с нарушением не хуже замера — «исключение владельца», хуже —
+ * снова FAIL, квест вне файла — красный, как и был.
+ */
+describe('checkCheckableShare — исключения владельца #3787', () => {
+  // 9 точек: 3 проверяемых и 3 any_text среди обязательных, 3 привала.
+  const recorded = () => [
+    ...eightCheckable().slice(0, 3),
+    ...['f1', 'f2', 'f3'].map((id) => step(id, { answer_pattern: free })),
+    ...['o1', 'o2', 'o3'].map((id) => step(id, { point_role: 'optional', answer_pattern: free })),
+  ]
+  const allow = {
+    'minsk-test': {
+      verdict: 'exception', card: '#9999', decided: '2026-12-09',
+      measured: { steps: 9, checkable: 3, freeText: 3 }, reason: 'тест',
+    },
+  }
+
+  it('квест из файла с нарушением не хуже замера — исключение, гейт зелёный', () => {
+    const share = checkCheckableShare(quest(recorded()), allow)
+    expect(share.problems).toEqual(['проверяемых обязательных шагов 3 < 6'])
+    expect(share.exception).toEqual(expect.objectContaining({ card: '#9999' }))
+    expect(describeShare(share)).toEqual({
+      ok: true,
+      detail: 'исключение владельца (#9999, 2026-12-09): проверяемых обязательных шагов 3 < 6',
+    })
+  })
+
+  it('доля хуже замера — снова FAIL с причиной', () => {
+    const fewerCheckable = recorded().map((s, i) => (i === 0 ? { ...s, answer_pattern: free } : s))
+    const share = checkCheckableShare(quest(fewerCheckable), allow)
+    expect(share.exception).toBeNull()
+    expect(share.worse).toEqual(['проверяемых 2 < замера 3', 'any_text 4 > замера 3'])
+    expect(describeShare(share).ok).toBe(false)
+    expect(describeShare(share).detail).toMatch(/^хуже замера исключения: проверяемых 2 < замера 3/)
+  })
+
+  it('точек меньше пола и меньше замера — FAIL; меньше замера без нарушения пола — нет', () => {
+    const fewerPoints = recorded().slice(0, 7)
+    expect(describeShare(checkCheckableShare(quest(fewerPoints), allow)).detail).toMatch(/точек 7 < замера 9/)
+    const droppedOptional = recorded().slice(0, 8)
+    expect(checkCheckableShare(quest(droppedOptional), allow).exception).not.toBeNull()
+  })
+
+  it('квест вне файла по-прежнему красный, запись без замера не спасает', () => {
+    expect(describeShare(checkCheckableShare(quest(recorded(), { quest_id: 'other' }), allow)).ok).toBe(false)
+    const noMeasure = { 'minsk-test': { ...allow['minsk-test'], measured: undefined } }
+    expect(checkCheckableShare(quest(recorded()), noMeasure).worse).toEqual([expect.stringContaining('нет замера')])
+  })
+
+  it('снятый владельцем квест подписан «снят владельцем»', () => {
+    const unpublished = { 'minsk-test': { ...allow['minsk-test'], verdict: 'unpublished' } }
+    expect(describeShare(checkCheckableShare(quest(recorded()), unpublished)).detail).toMatch(/^снят владельцем \(#9999/)
+  })
+
+  it('нет файла или он битый — предупреждение и гейт без исключений', () => {
+    const warnings: string[] = []
+    expect(loadShareAllow('scripts/no-such-share-allow.json', (m: string) => warnings.push(m))).toEqual({})
+    expect(warnings).toEqual([expect.stringMatching(/исключения доли не прочитаны .*без исключений/)])
+  })
+
+  it('scripts/quest-share-allow.json: каждая запись — вердикт с карточкой, датой и замером', () => {
+    const warnings: string[] = []
+    const known = loadShareAllow(undefined, (m: string) => warnings.push(m))
+    expect(warnings).toEqual([])
+    expect(Object.keys(known).length).toBeGreaterThanOrEqual(25)
+    expect(known['ozero-glubokoe-crystal'].verdict).toBe('unpublished')
+    for (const [questId, entry] of Object.entries(known) as Array<[string, any]>) {
+      expect(questId).toMatch(/^[a-z0-9-]+$/)
+      expect(['exception', 'unpublished', 'history']).toContain(entry.verdict)
+      expect(entry.card).toMatch(/^#\d+$/)
+      expect(entry.decided).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      for (const field of ['steps', 'checkable', 'freeText']) expect(Number.isInteger(entry.measured[field])).toBe(true)
+      expect(String(entry.reason).length).toBeGreaterThan(20)
+    }
   })
 })
 
