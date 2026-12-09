@@ -20,7 +20,13 @@
 const { fetchQuestBundles, fetchQuestCatalog, loadLocalBundles, parseSteps } = require('./lib/questBundles')
 const { expectedRoles, stepKey } = require('./lib/questPointRoles')
 const { isTicketRequiredQuest } = require('../utils/questTags')
-const { parseCliArgs, parseCliTokens, requireNonEmptySelection, runCli } = require('./lib/cli-contract')
+const {
+  parseCliArgs,
+  parseCliTokens,
+  requireNonEmptySelection,
+  requireNoBatchFailures,
+  runCli,
+} = require('./lib/cli-contract')
 
 const DEFAULT_API = process.env.METRAVEL_API_URL || 'https://metravel.by'
 
@@ -113,15 +119,22 @@ async function main() {
     { what: 'квестов', source, hint: 'проверь --source / --quest-id / --api-url' },
   )
   const { candidates, tagged } = scanTicketCandidates(quests)
+  // Квест без пронумерованных шагов — битая выгрузка, а не «нет музеев»:
+  // молчаливый ноль кандидатов по нему выглядел бы как чистый результат.
+  const broken = quests.filter((quest) => !(quest.steps || []).some((step) => !step.is_intro))
   if (args.json) {
-    console.log(JSON.stringify({ source, quests: quests.length, candidates, tagged }, null, 2))
-    return
+    console.log(JSON.stringify({ source, quests: quests.length, candidates, tagged, broken: broken.map((q) => q.quest_id) }, null, 2))
+  } else {
+    console.log(`Кандидаты на ticket-required: ${source} — ${quests.length} квестов`)
+    console.log(`\nУже с тегом: ${tagged.length}`)
+    for (const row of tagged) console.log(formatRow(row))
+    console.log(`\nБез тега, обязательная точка — музей: ${candidates.length}`)
+    for (const row of candidates) console.log(formatRow(row))
   }
-  console.log(`Кандидаты на ticket-required: ${source} — ${quests.length} квестов`)
-  console.log(`\nУже с тегом: ${tagged.length}`)
-  for (const row of tagged) console.log(formatRow(row))
-  console.log(`\nБез тега, обязательная точка — музей: ${candidates.length}`)
-  for (const row of candidates) console.log(formatRow(row))
+  requireNoBatchFailures(broken.length, {
+    total: quests.length,
+    message: `квестов без шагов маршрута: ${broken.length} (${broken.map((q) => q.quest_id).join(', ')})`,
+  })
 }
 
 module.exports = { scanTicketCandidates, museumStops, parseArgs }
