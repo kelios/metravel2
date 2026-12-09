@@ -229,6 +229,7 @@ function ContactScreen() {
                   />
                   <View style={isWide ? styles.column : null}>
                     <ContactForm
+                      formId="contact-page"
                       response={response}
                       hp={hp}
                       onChangeHp={setHp}

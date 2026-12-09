@@ -9,6 +9,7 @@ import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
 
 type ContactFormProps = {
+  formId: string;
   response: { text: string; error: boolean };
   hp: string;
   onChangeHp: (v: string) => void;
@@ -45,6 +46,7 @@ type ContactFormProps = {
 };
 
 export const ContactForm: React.FC<ContactFormProps> = ({
+  formId,
   response,
   hp,
   onChangeHp,
@@ -80,7 +82,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
 }) => {
   const styles = useAboutStyles();
   const colors = useThemedColors();
-  const emailErrorId = React.useId();
+  const emailErrorId = `${formId}-email-error`;
   return (
   <View style={styles.contactSection}>
     <View style={styles.contactHeader}>
@@ -177,7 +179,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         <View
           style={invalidEmail ? styles.errorContainer : undefined}
           testID="contact-email-error"
-          {...(Platform.OS === 'web' ? { nativeID: emailErrorId, 'aria-live': 'polite' as const } : {})}
+          {...(Platform.OS === 'web' ? { id: emailErrorId, 'aria-live': 'polite' as const } : {})}
         >
           {invalidEmail && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.nevernyy_e_mail_31ba55fd')}</Text>}
         </View>

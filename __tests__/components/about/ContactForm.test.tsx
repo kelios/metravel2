@@ -22,6 +22,7 @@ jest.mock('@/i18n', () => ({
 const originalPlatform = Platform.OS
 
 const props = {
+  formId: 'about-contact',
   response: { text: '', error: false },
   hp: '',
   onChangeHp: jest.fn(),
@@ -90,7 +91,7 @@ describe('ContactForm honeypot boundary', () => {
     const liveRegion = () => getByTestId('contact-email-error')
     expect(getEmail().props['aria-invalid']).toBe(true)
     expect(id).toBeTruthy()
-    expect(liveRegion().props.nativeID).toBe(id)
+    expect(liveRegion().props.id).toBe(id)
     expect(liveRegion().props['aria-live']).toBe('polite')
     expect(liveRegion()).toHaveTextContent(emailError().props.children)
 
