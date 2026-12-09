@@ -51,6 +51,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     gap: DESIGN_TOKENS.spacing.xs,
+    marginBottom: DESIGN_TOKENS.spacing.md,
   },
 })
 

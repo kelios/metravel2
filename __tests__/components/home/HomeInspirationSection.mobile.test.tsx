@@ -99,6 +99,20 @@ describe('HomeInspirationSection mobile weekend showcase', () => {
     }
   })
 
+
+  it('keeps the active city search when the weekend cards finish loading (#3599)', async () => {
+    const settledQuery = mockUseQuery()
+    mockUseQuery.mockReturnValue({ ...settledQuery, isLoading: true })
+    await act(() => useDepartureOriginStore.getState().setOrigin(null))
+    const view = await render(<HomeWeekendRoutesSection />)
+    await fireEvent.press(view.getByTestId('departure-origin-choose'))
+    await fireEvent.changeText(view.getByTestId('departure-origin-input'), 'Kraków')
+
+    mockUseQuery.mockReturnValue(settledQuery)
+    await view.rerender(<HomeWeekendRoutesSection />)
+    expect(view.getByTestId('departure-origin-input').props.value).toBe('Kraków')
+  })
+
   // #2289: ровная сетка одинаковых карточек вместо зигзага 7/12+5/12 на
   // десктопе и шести карточек столбцом (блок 2941 px) на телефоне.
   describe('weekend showcase grid', () => {

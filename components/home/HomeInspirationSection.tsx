@@ -282,6 +282,8 @@ export function HomeInspirationSection({
   return (
     <View style={[styles.section, isMobile && styles.sectionMobile]}>
       <View style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]}>
+        {/* Keep the picker in the same slot while the feed loads or retries. */}
+        {headerAccessory}
         <View style={[styles.heroHeader, { marginBottom: isMobile ? 20 : 32 }]}>
           {/* На мобиле бейдж дублировал заголовок слово в слово («НОВИНКИ» над
               «Новые маршруты», «ПОПУЛЯРНОЕ» над «Популярное у путешественников»)
@@ -307,7 +309,6 @@ export function HomeInspirationSection({
             {titleAccent && <Text style={styles.heroTitleAccent}>{titleAccent}</Text>}
           </View>
           {subtitle && <Text style={styles.heroSubtitle}>{subtitle}</Text>}
-          {headerAccessory}
         </View>
 
         {travelsList.length === 0 ? (
