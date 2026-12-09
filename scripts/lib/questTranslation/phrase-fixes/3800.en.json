@@ -2,7 +2,7 @@
   "card": 3800,
   "locale": "en",
   "description": "Точка по желанию (point_role optional + answer any): русский текст звал нажать «Далее», которой на этой точке нет. Русский патч заменил призыв на «продолжай маршрут» (правила R1–R6 generate-patches.js); словарь переносит ту же правку в опубликованный перевод.",
-  "patch": ".codex-temp/quest-audit/share/train13-20261209/3800/patches.accepted.json",
+  "patch": "scripts/lib/questTranslation/phrase-fixes/3800.patch.json",
   "button": {
     "label": "Next",
     "residual": [

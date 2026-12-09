@@ -187,7 +187,9 @@ describe('словари #3800', () => {
   it.each(['be', 'uk', 'pl', 'en'])('%s: записи компилируются, ни одна не зовёт кнопку «Далее»', (locale) => {
     const dict = compilePhraseDict(JSON.parse(fs.readFileSync(dictFile.replace('.pl.', `.${locale}.`), 'utf8')))
     expect(dict.locale).toBe(locale)
-    expect(dict.patch).toMatch(/3800\/patches\.accepted\.json$/)
+    // Патч лежит в репозитории рядом со словарём: .codex-temp чистится, а гейт (а) без него не работает.
+    expect(dict.patch).toBe('scripts/lib/questTranslation/phrase-fixes/3800.patch.json')
+    expect(fs.existsSync(path.join(process.cwd(), dict.patch))).toBe(true)
     for (const entry of dict.entries) expect(buttonMentions(entry.to, dict.button)).toEqual([])
   })
 
