@@ -6,7 +6,9 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import ErrorBoundary from '@/components/ui/ErrorBoundary'
 import type { Travel } from '@/types/types'
 import { isWebAutomation } from '@/utils/isWebAutomation'
+import { parseCoordinateString } from '@/utils/coordinates'
 import { translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
 
 
 const WeatherWidget = React.lazy(() => import('@/components/home/WeatherWidget'))
@@ -18,17 +20,17 @@ const WeatherWidget = React.lazy(() => import('@/components/home/WeatherWidget')
 export const toWeatherPoints = (
   travelAddress: Travel['travelAddress'],
 ): { coord: string; address?: string }[] =>
-  (travelAddress ?? [])
-    .map((item) => {
-      if (typeof item === 'string') return { coord: item.trim() }
-      const p = item as any
-      const coord =
-        (typeof p?.coord === 'string' && p.coord) ||
-        (typeof p?.coords === 'string' && p.coords) ||
-        (p?.lat != null && p?.lng != null ? `${p.lat},${p.lng}` : '')
-      return { coord: String(coord).trim(), address: p?.address ?? p?.name }
-    })
-    .filter((p) => p.coord.length > 0)
+  (travelAddress ?? []).flatMap((point) => {
+    const row = point && typeof point === 'object' ? point : undefined
+    const rawCoord = typeof point === 'string' ? point
+      : row && 'coord' in row && typeof row.coord === 'string' && row.coord.trim() ? row.coord
+      : row?.coords || (row?.lat != null && row?.lng != null ? `${row.lat},${row.lng}` : '')
+    const position = typeof rawCoord === 'string' ? parseCoordinateString(rawCoord) : null
+    if (!position) return []
+    const address = row && 'address' in row && typeof row.address === 'string' ? row.address.trim() : ''
+    const name = typeof row?.name === 'string' ? row.name.trim() : ''
+    return [{ coord: `${position.lat},${position.lng}`, address: address || name || undefined }]
+  })
 
 const WEATHER_PLACEHOLDER_STYLE = {
   minHeight: 120,
@@ -71,9 +73,15 @@ export const TravelWeatherBlock: React.FC<{
   travel: Travel
   weatherVisible: boolean
 }> = ({ colors, setWeatherVisible, styles, travel, weatherVisible }) => {
+  const { t } = useTranslation()
   const [retryKey, setRetryKey] = React.useState(0)
+  const [selection, setSelection] = React.useState<{ travelId: Travel['id']; index: number }>()
   const weatherPoints = React.useMemo(() => toWeatherPoints(travel.travelAddress), [travel.travelAddress])
-  if (weatherPoints.length <= 0 || isWebAutomation) return null
+  const selectedIndex = selection?.travelId === travel.id ? selection.index : 0
+  const activeIndex = weatherPoints[selectedIndex] ? selectedIndex : 0
+  const selectedPoint = weatherPoints[activeIndex]
+  const selectedPoints = React.useMemo(() => selectedPoint ? [selectedPoint] : [], [selectedPoint])
+  if (!selectedPoint || isWebAutomation) return null
 
   return (
     <View
@@ -114,8 +122,32 @@ export const TravelWeatherBlock: React.FC<{
         </Pressable>
       ) : (
         <View style={{ marginTop: DESIGN_TOKENS.spacing.sm }}>
+          {Platform.OS === 'web' && weatherPoints.length > 1 && (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: DESIGN_TOKENS.spacing.xs, color: colors.text }}>
+              {t('sharedStatic:travelWeather.choosePoint')}
+              <select
+                value={activeIndex}
+                onChange={(event) => setSelection({ travelId: travel.id, index: Number(event.currentTarget.value) })}
+                style={{
+                  minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+                  maxWidth: '100%',
+                  paddingInline: DESIGN_TOKENS.spacing.sm,
+                  borderRadius: DESIGN_TOKENS.radii.md,
+                  borderColor: colors.border,
+                  color: colors.text,
+                  backgroundColor: colors.surface,
+                }}
+              >
+                {weatherPoints.map((point, index) => (
+                  <option value={index} key={`${point.coord}:${index}`}>
+                    {point.address || t('sharedStatic:travelWeather.pointNumber', { number: index + 1 })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <ErrorBoundary
-            key={retryKey}
+            key={`${travel.id}:${activeIndex}:${retryKey}`}
             fallback={
               <WeatherErrorFallback colors={colors} onRetry={() => setRetryKey((k) => k + 1)} />
             }
@@ -127,7 +159,7 @@ export const TravelWeatherBlock: React.FC<{
                 </View>
               }
             >
-              <WeatherWidget points={weatherPoints} countryName={travel.countryName} />
+              <WeatherWidget points={selectedPoints} countryName={travel.countryName} />
             </Suspense>
           </ErrorBoundary>
         </View>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
@@ -9,12 +9,19 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import type { Travel } from '@/types/types'
 import { type RouteTask, type RouteTaskEdition, useGamesMediaManifest, useRouteTasks } from './gamesMedia'
 import { matchRouteTaskStops } from './routeTaskStops'
+import { readRouteTaskStatus, writeRouteTaskStatus, type RouteTaskStatus } from './routeTaskProgress'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
-type RouteTaskStatus = 'done' | 'skipped'
 
-function StopTask({ task, lang }: { task: RouteTask & { stopName: string }; lang: string }) {
+function StopTask({ task, lang, travelId }: { task: RouteTask & { stopName: string }; lang: string; travelId: number }) {
   const [status, setStatus] = useState<RouteTaskStatus>()
+  useEffect(() => {
+    setStatus(readRouteTaskStatus(travelId, task.id))
+  }, [travelId, task.id])
+  const updateStatus = (next: RouteTaskStatus) => {
+    setStatus(next)
+    writeRouteTaskStatus(travelId, task.id, next)
+  }
   const { t } = useTranslation()
   const colors = useThemedColors()
 
@@ -27,8 +34,8 @@ function StopTask({ task, lang }: { task: RouteTask & { stopName: string }; lang
         <Heading level={3} lang={lang}>{task.title}</Heading>
         <Body lang={lang}>{task.instruction}</Body>
         <View style={styles.actions}>
-          <Button label={t('gamesStatic:routeTaskDone')} variant={status === 'done' ? 'soft' : 'primary'} onPress={() => setStatus('done')} />
-          <Button label={t('gamesStatic:skip')} variant={status === 'skipped' ? 'soft' : 'outline'} onPress={() => setStatus('skipped')} />
+          <Button label={t('gamesStatic:routeTaskDone')} variant={status === 'done' ? 'soft' : 'primary'} onPress={() => updateStatus('done')} />
+          <Button label={t('gamesStatic:skip')} variant={status === 'skipped' ? 'soft' : 'outline'} onPress={() => updateStatus('skipped')} />
         </View>
         <Body muted aria-live="polite">
           {status === 'done' && t('gamesStatic:routeTaskDoneStatus')}
@@ -63,7 +70,7 @@ function PublishedRouteTasks({ edition, points }: { edition: RouteTaskEdition; p
       {data && (stops.length === 0 ? <Body>{t('gamesStatic:routeTasksUnavailable')}</Body> : (
         <>
           <Body muted>{t('gamesStatic:routeTasksNote')}</Body>
-          {stops.map(task => <StopTask key={task.id} task={task} lang={edition.locale} />)}
+          {stops.map(task => <StopTask key={task.id} task={task} lang={edition.locale} travelId={edition.travelId} />)}
         </>
       ))}
     </View>
@@ -73,7 +80,7 @@ function PublishedRouteTasks({ edition, points }: { edition: RouteTaskEdition; p
 export default function TravelRouteTasks({ travelId, points }: { travelId: number; points: Travel['travelAddress'] }) {
   const { data } = useGamesMediaManifest()
   const edition = data?.routeTasks.find(item => item.travelId === travelId)
-  return edition ? <PublishedRouteTasks key={edition.dataUrl} edition={edition} points={points} /> : null
+  return edition ? <PublishedRouteTasks key={`${edition.travelId}:${edition.dataUrl}`} edition={edition} points={points} /> : null
 }
 
 const styles = StyleSheet.create({

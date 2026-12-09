@@ -247,6 +247,8 @@ export const sharedStaticResources = {
   "appDownload.page.seoTitle": "App for iPhone and Android | MeTravel",
   "appDownload.page.seoDescription": "Download the MeTravel mobile app for iPhone and Android: a map of places and routes, city quests and offline guides. Free on the App Store and Google Play.",
   "appDownload.page.heroSubtitle": "Places map, city quests and guides — offline, with saved favorites. The app is available for iPhone, iPad and Android.",
+  "travelWeather.choosePoint": "Forecast location",
+  "travelWeather.pointNumber": "Point {{number}}",
   "appDownload.page.platformNote": "iOS 16.4+ · Android 8.0+ · free",
   "appDownload.page.availability": "Available on the App Store and Google Play",
   "appDownload.page.step1Title": "Open the App Store or Google Play",

@@ -247,6 +247,8 @@ export const sharedStaticResources = {
   "appDownload.page.seoTitle": "Застосунок для iPhone і Android | MeTravel",
   "appDownload.page.seoDescription": "Завантажте мобільний застосунок MeTravel для iPhone і Android: карта місць і маршрутів, міські квести та путівники офлайн. Безкоштовно в App Store і Google Play.",
   "appDownload.page.heroSubtitle": "Карта місць, міські квести та путівники — офлайн, зі збереженням обраного. Застосунок доступний для iPhone, iPad і Android.",
+  "travelWeather.choosePoint": "Точка прогнозу",
+  "travelWeather.pointNumber": "Точка {{number}}",
   "appDownload.page.platformNote": "iOS 16.4+ · Android 8.0+ · безкоштовно",
   "appDownload.page.availability": "Доступно в App Store і Google Play",
   "appDownload.page.step1Title": "Відкрийте App Store або Google Play",
