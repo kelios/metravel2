@@ -16,6 +16,7 @@ export const MAP_FOCUS_RADIUS_KM = '5'
  */
 export type CatalogPlaceMapSource = {
   travelUrl: string
+  pointId?: number | null
   travelId: number | null
   imageUrl: string
 }
@@ -33,7 +34,11 @@ export function getCatalogPlaceTitleParts(place: Pick<CatalogPlace, 'placeId' | 
 }
 
 export function buildCatalogPlaceMapParams(place: CatalogPlace, source?: CatalogPlaceMapSource): Record<string, string> {
+  const pointId = source ? source.pointId : place.primarySource?.pointId ?? Number(place.id)
   return {
+    ...(pointId != null && Number.isSafeInteger(pointId) && pointId > 0
+      ? { placeSourcePointId: String(pointId) }
+      : {}),
     lat: String(place.latNumber),
     lng: String(place.lngNumber),
     radius: MAP_FOCUS_RADIUS_KM,

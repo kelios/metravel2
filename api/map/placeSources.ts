@@ -2,7 +2,7 @@ import { normalizeMapPlaceSource, type MapPlaceSource, type MapPlaceSourcesPage 
 import type { ApiOptions } from './contracts';
 import { safeJsonParse } from '@/utils/safeJsonParse';
 import { normalizeImageUrl } from './pointAdapters';
-import { DEFAULT_TIMEOUT, fetchWithTransientRetry, getMapPlaceSourcesUrl } from './transport';
+import { DEFAULT_TIMEOUT, fetchWithTransientRetry, getExactMapPointSourceUrl, getMapPlaceSourcesUrl } from './transport';
 
 // --- Ленивые sources места (#1567/#1571) -------------------------------------
 // Запрашивается только после первого открытия карточки места с sourceCount > 1
@@ -39,6 +39,22 @@ const resolveMapPlaceSourcesCursor = (next: string | null): string | null => {
   if (!isUrlLike) return value;
   const match = value.match(/[?&]cursor=([^&]+)/);
   return match ? decodeURIComponent(match[1]) : null;
+};
+
+/** Read only the point explicitly selected by a catalog deep link. */
+export const fetchExactMapPointSource = async (
+  pointId: number,
+  anchorPointId: number,
+  options?: ApiOptions,
+): Promise<MapPlaceSource | null> => {
+  if (![pointId, anchorPointId].every(value => Number.isSafeInteger(value) && value > 0)) return null;
+  const res = await fetchWithTransientRetry(
+    `${getExactMapPointSourceUrl(pointId)}?anchor_point_id=${anchorPointId}`,
+    { signal: options?.signal }, DEFAULT_TIMEOUT, 0,
+  );
+  if (!res.ok) return null;
+  const source = normalizeMapPlaceSource(await safeJsonParse<unknown>(res, null), normalizeImageUrl);
+  return source?.pointId === pointId ? source : null;
 };
 
 /** Одна страница sources места. Ошибки бросаются: запрос ленивый и user-triggered. */

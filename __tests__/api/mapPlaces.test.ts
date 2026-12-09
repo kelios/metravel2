@@ -12,6 +12,7 @@ import {
   materializeMapPlaceRecord,
   normalizeMapPlaceSource,
   resolveMapPointSourceId,
+  resolveMapPointDescription,
   type MapPlaceRecordLike,
   type MapPlaceSource,
 } from '@/api/mapPlaces';
@@ -542,5 +543,23 @@ describe('fetchAllMapPlaceSources', () => {
 
     expect(mockFetchWithTimeout).toHaveBeenCalledTimes(1);
     expect(sources.map((s) => s.sourceId)).toEqual([RAW_LIBRARY_SOURCE_A.source_id]);
+  });
+});
+
+
+describe('editorial descriptions of exact map point sources', () => {
+  it('uses the translation or original of only the current point, and omits malformed or absent entries', () => {
+    const source = normalizeMapPlaceSource({
+      ...RAW_LIBRARY_SOURCE_A,
+      place_description: '  Вид со смотровой площадки.  ',
+      place_description_translations: { pl: 'Widok z tarasu.', en: ' ', fr: 'Ignore', ru: 1 },
+    });
+    const sibling = normalizeMapPlaceSource({ ...RAW_LIBRARY_SOURCE_B, place_description: 'У другого входа.' });
+    expect(resolveMapPointDescription(source, 'pl')).toBe('Widok z tarasu.');
+    expect(resolveMapPointDescription(source, 'en')).toBe('Вид со смотровой площадки.');
+    expect(resolveMapPointDescription(sibling, 'pl')).toBe('У другого входа.');
+    expect(resolveMapPointDescription(normalizeMapPlaceSource(RAW_LIBRARY_SOURCE_B), 'pl')).toBeNull();
+    expect(normalizeMapPlaceSource({ ...RAW_LIBRARY_SOURCE_A, place_description: {}, place_description_translations: { pl: 'Ignore' } })?.placeDescription).toBeUndefined();
+    expect(normalizeMapPlaceSource({ ...RAW_LIBRARY_SOURCE_A, place_description: 'x'.repeat(281) })?.placeDescription).toBeUndefined();
   });
 });

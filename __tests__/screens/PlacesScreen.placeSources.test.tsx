@@ -108,8 +108,13 @@ it('loads the selected place on the first arrow and pages photos and routes with
   expect(card().getByText('Национальная библиотека')).toBeTruthy()
   expect(card().getByText('Минск, проспект Независимости 116')).toBeTruthy()
   await fireEvent.press(card().getByTestId('open-map'))
-  // #3705: карта получает выбранный материал — статью, id и фото второго, а не первого.
-  const selectedSource = { travelUrl: second.article_url, travelId: second.travel_id, imageUrl: second.thumbnail_url }
+  // #3705/#3604: карта получает статью, фото и точный point_id второго источника.
+  const selectedSource = {
+    travelUrl: second.article_url,
+    travelId: second.travel_id,
+    pointId: second.point_id,
+    imageUrl: second.thumbnail_url,
+  }
   expect(view.openMap).toHaveBeenLastCalledWith(expect.objectContaining({ coord: '53.93129,27.6459' }), selectedSource)
   await fireEvent.press(card().getByLabelText('Открыть место на карте'))
   expect(view.openMap).toHaveBeenLastCalledWith(expect.objectContaining({ coord: '53.93129,27.6459' }), selectedSource)

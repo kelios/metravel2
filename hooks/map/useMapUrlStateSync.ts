@@ -17,7 +17,7 @@ const MAP_PATH_RE = /^\/map\/?$/;
 const MAP_FILTER_KEYS = ['radius', 'search', 'categories'] as const;
 const PLACE_ANCHOR_KEYS = [
   'lat', 'lng', 'placeId', 'placeTitle', 'placeAddress', 'placeCategory',
-  'placeTravelUrl', 'placeTravelId', 'placeImageUrl', 'focusPlace',
+  'placeTravelUrl', 'placeTravelId', 'placeSourcePointId', 'placeImageUrl', 'focusPlace',
 ];
 
 type ParamsLike = URLSearchParams | Record<string, string | string[] | undefined>;

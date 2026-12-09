@@ -37,6 +37,7 @@ type Props = {
   /** Optional editorial language markup supplied by the owning feature. */
   renderText?: (text: string) => React.ReactNode;
   subtitle?: string | null;
+  placeDescription?: string | null;
   imageUrl?: string | null;
   categoryLabel?: string | null;
   coord?: string | null;
@@ -172,6 +173,7 @@ const PlacePopupCard: React.FC<Props> = ({
   title,
   renderText,
   subtitle: _subtitle,
+  placeDescription,
   imageUrl: imageUrlProp,
   categoryLabel,
   coord,
@@ -773,6 +775,9 @@ const PlacePopupCard: React.FC<Props> = ({
         </View>
       ) : null}
 
+      {placeDescription ? (
+        <Text testID="map-place-description" style={styles.descriptionText}>{placeDescription}</Text>
+      ) : null}
       <View style={styles.actionsStack}>
         {primaryActionOverride && primaryAction ? (
           // Feature popups (e.g. quest «Начать квест») keep the prominent CTA button;
@@ -982,6 +987,7 @@ const PlacePopupCard: React.FC<Props> = ({
       ) : null}
     </View>
   ), [
+    placeDescription,
     placeId,
     initialRating,
     initialCount,

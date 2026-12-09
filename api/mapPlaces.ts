@@ -1,3 +1,5 @@
+import { isSupportedLocale, type SupportedLocale } from '@/i18n/config';
+
 /**
  * Shared place/source model карты (#1571, problem MAP-POI-SOURCE-GROUPING-001).
  *
@@ -24,6 +26,7 @@ export type MapPlaceSource = {
   thumbnailUrl: string | null;
   thumbnailWidth: number | null;
   thumbnailHeight: number | null;
+  placeDescription?: { text: string; translations: Partial<Record<SupportedLocale, string>> };
 };
 
 /** Ответ `GET /api/map/places/{place_id}/sources/` после нормализации. */
@@ -166,6 +169,31 @@ export type NormalizeMediaUrl = (value: unknown) => string;
 
 const identityUrl: NormalizeMediaUrl = (value) => readStringOrNull(value) ?? '';
 
+const readPointDescriptionText = (value: unknown) => {
+  const text = readStringOrNull(value);
+  return text && [...text].length <= 280 ? text : null;
+};
+
+const normalizePointDescription = (source: Record<string, unknown>): MapPlaceSource['placeDescription'] => {
+  const normalized = source.placeDescription as Record<string, unknown> | undefined;
+  const text = readPointDescriptionText(source.place_description ?? normalized?.text);
+  if (!text) return undefined;
+  const translations: Partial<Record<SupportedLocale, string>> = {};
+  const raw = source.place_description_translations ?? normalized?.translations;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [locale, value] of Object.entries(raw)) {
+      const translation = readPointDescriptionText(value);
+      if (isSupportedLocale(locale) && translation) translations[locale] = translation;
+    }
+  }
+  return { text, translations };
+};
+
+export const resolveMapPointDescription = (
+  source: MapPlaceSource | null | undefined,
+  locale: SupportedLocale,
+) => source?.placeDescription?.translations[locale] ?? source?.placeDescription?.text ?? null;
+
 /**
  * Нормализация одного source summary из DTO (`primary_source` или элемент
  * `results`). `normalizeUrl` инжектится вызывающим слоем (`api/map.ts` передаёт
@@ -186,6 +214,7 @@ export const normalizeMapPlaceSource = (
   if (!sourceId) return null;
 
   const thumbnailUrl = normalizeUrl(t.thumbnailUrl ?? t.thumbnail_url) || null;
+  const placeDescription = normalizePointDescription(t);
 
   return {
     sourceId,
@@ -196,6 +225,7 @@ export const normalizeMapPlaceSource = (
     thumbnailUrl,
     thumbnailWidth: readNumberOrNull(t.thumbnailWidth ?? t.thumbnail_width),
     thumbnailHeight: readNumberOrNull(t.thumbnailHeight ?? t.thumbnail_height),
+    ...(placeDescription ? { placeDescription } : {}),
   };
 };
 
