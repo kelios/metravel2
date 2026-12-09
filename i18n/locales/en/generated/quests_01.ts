@@ -1,4 +1,7 @@
 export const questsGenerated1 = {
+  "components.quests.questWizardStepCard.inaccuracy.confirmSend": "Send report",
+  "components.quests.questWizardStepCard.inaccuracy.resumeConfirm": "Report that this place has changed?",
+  "components.quests.QuestFullMap.pngRetry": "Could not save the PNG. Open the map menu and try again.",
   "components.quests.questWizardStepCard.guestLimit": "Without an account, you can answer any {{freeSteps}} tasks. After that, a free account keeps your progress.",
   "components.quests.questWizardStepCard.guestLimit_one": "Without an account, you can answer any {{freeSteps}} task. After that, a free account keeps your progress.",
   "components.quests.questWizardStepCard.guestLimit_few": "Without an account, you can answer any {{freeSteps}} tasks. After that, a free account keeps your progress.",
@@ -377,6 +380,8 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.unavailable": "Unavailable",
   "components.quests.QuestIntroSummary.offer": "Free · self-guided · {{points}} · {{duration}}",
   "components.quests.QuestIntroSummary.offerNoDuration": "Free · self-guided · {{points}}",
+  "components.quests.QuestIntroSummary.offerTicket": "Ticketed entry · self-guided · {{points}} · {{duration}}",
+  "components.quests.QuestIntroSummary.offerTicketNoDuration": "Ticketed entry · self-guided · {{points}}",
   "components.quests.QuestIntroSummary.selfGuided": "Play on your own, any day — no booking, no group to join.",
   "components.quests.QuestStoryText.more": "Read more",
   "components.quests.QuestStoryText.less": "Show less",

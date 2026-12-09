@@ -17,7 +17,7 @@ type AssembleBookPagesArgs = {
     totalCount: number,
     startIndex: number,
   ) => string
-  renderAtlasPages: (meta: TravelSectionMeta[], startPageNumber: number) => string[]
+  renderAtlasPages: (meta: TravelSectionMeta[], startPageNumber: number) => string[] | Promise<string[]>
   renderSeparatorPage: (
     travel: TravelForBook,
     travelIndex: number,
@@ -73,7 +73,7 @@ export async function assembleBookPages({
 
   if (atlasEnabled) {
     const atlasStartPage = settings.includeToc ? 2 + getTocPageCount(meta.length) : 2
-    const atlasPages = renderAtlasPages(meta, atlasStartPage)
+    const atlasPages = await renderAtlasPages(meta, atlasStartPage)
     pages.push(...atlasPages)
   }
 

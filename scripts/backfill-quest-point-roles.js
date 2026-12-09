@@ -80,7 +80,7 @@ async function main() {
   const byRole = planned.reduce((acc, row) => ({ ...acc, [row.want]: (acc[row.want] || 0) + 1 }), {})
   console.log(`Разбивка: ${JSON.stringify(byRole)}`)
   if (openEnded.length > 0) {
-    console.log(`Квестов, заканчивающихся точкой «по желанию» (финал не ставим): ${openEnded.length}`)
+    console.log(`Квестов с хвостом «по желанию» после финала (финал — на последней обязательной, #3824): ${openEnded.length}`)
   }
 
   if (!apply) {

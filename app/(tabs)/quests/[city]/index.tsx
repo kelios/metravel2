@@ -280,29 +280,18 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
     [footer, handleLeave, intro, selectionId, seo],
   )
 
-  if (notFound) {
-    return (
-      <Suspense fallback={<QuestLandingLoading styles={s} colors={colors} />}>
-        <QuestNotFoundScreen kind="city" segment={cityParam} quests={quests} styles={s} />
-      </Suspense>
-    )
-  }
-
-  if (loadError) {
-    return (
-      <Suspense fallback={<QuestLandingLoading styles={s} colors={colors} />}>
-        <QuestLandingLoadError styles={s} onRetry={refetch} retrying={refetching} />
-      </Suspense>
-    )
-  }
-
-  if (loading || !cityGroup) {
-    return <QuestLandingLoading styles={s} colors={colors} />
-  }
+  const fallback = <QuestLandingLoading styles={s} colors={colors} />
+  if (!notFound && !loadError && (loading || !cityGroup)) return fallback
 
   return (
-    <Suspense fallback={<QuestLandingLoading styles={s} colors={colors} />}>
-      <QuestsScreen route={route} />
+    <Suspense fallback={fallback}>
+      {notFound ? (
+        <QuestNotFoundScreen kind="city" segment={cityParam} quests={quests} styles={s} />
+      ) : loadError ? (
+        <QuestLandingLoadError styles={s} onRetry={refetch} retrying={refetching} />
+      ) : (
+        <QuestsScreen route={route} />
+      )}
     </Suspense>
   )
 }

@@ -17,7 +17,11 @@ const MOBILE_DEVICE = mobileProfile({
   userAgent: PIXEL_7.userAgent,
 });
 const AUTH_ROUTES = ['/login', '/registration'] as const;
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+const GOOGLE_CONFIGURED = Boolean(process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim());
+const GOOGLE_LOCAL_OVERRIDE =
+  String(process.env.EXPO_PUBLIC_ENABLE_GOOGLE_SIGN_IN_LOCAL || '').trim().toLowerCase() === 'true';
+const GOOGLE_NOT_CONFIGURED = /^(?:Google Sign-In (?:is not configured|не настроен|не настроены|не налаштований)|Logowanie Google nie jest skonfigurowane)\.$/iu;
 const FACEBOOK_LOGIN_ENABLED =
   String(process.env.EXPO_PUBLIC_FACEBOOK_LOGIN_ENABLED || '').trim().toLowerCase() === 'true';
 type BoundingBox = { x: number; y: number; width: number; height: number };
@@ -124,7 +128,12 @@ async function verifyAuthHydrationAtViewport(
     }
 
     const hostname = new URL(page.url()).hostname;
-    if (LOOPBACK_HOSTS.has(hostname)) {
+    if (!GOOGLE_CONFIGURED) {
+      // The unconfigured fallback takes precedence over hostname policy.
+      await expect(googleButton).toBeDisabled();
+      await expect(googleButton).toHaveText(GOOGLE_NOT_CONFIGURED);
+    } else if (LOOPBACK_HOSTS.has(hostname) && !GOOGLE_LOCAL_OVERRIDE) {
+      await expect(googleButton).toBeDisabled();
       await expect(googleButton).toContainText(/localhost/i);
     } else {
       await expect(googleButton).not.toContainText(/localhost/i);

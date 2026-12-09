@@ -317,8 +317,8 @@ describe('check', () => {
   it('зелёный перевод: отчёт по каждому шагу, checks в файле, задание проверяющему', async () => {
     await prepareAndTranslate()
     await cli(['check', ...QUEST])
-    expect(logged()).toMatch(/ok\s+шаг «intro»: 7\/7/)
-    expect(logged()).toMatch(/ok\s+шаг «1-gate»: 7\/7/)
+    expect(logged()).toMatch(/ok\s+шаг «intro»: 8\/8/)
+    expect(logged()).toMatch(/ok\s+шаг «1-gate»: 8\/8/)
     expect(logged()).toContain('без её вердикта публикация закрыта')
     expect(readArtifact('.json').checks.every((entry: Json) => entry.ok)).toBe(true)
     expect(readArtifact('.review-task.json').translation_sha256).toBe(
@@ -465,12 +465,17 @@ describe('sweep', () => {
     await cli(['prepare', '--quest', 'demo-quest', '--locale', locale])
     if (translation) fs.writeFileSync(artifact('.json', locale), JSON.stringify(translation))
   }
+  // Польский текст с английской подписью кнопки: проверка ui_labels сверяет её с интерфейсом en.
+  const withEnglishButton = (translation: ReturnType<typeof makePolishTranslation>) => {
+    translation.steps[0].task = translation.steps[0].task.replace('Rozpocznij quest', 'Start quest')
+    return translation
+  }
 
   it('одна волна: готовая пара публикуется, остальные получают состояние по месту в конвейере', async () => {
     await prepareAndTranslate()
     writeReview(makePolishTranslation())
     // Польский текст проходит структурные проверки и для en: ни кириллицы, ни потерь.
-    await prepareLocale('en', makePolishTranslation())
+    await prepareLocale('en', withEnglishButton(makePolishTranslation()))
     await prepareLocale('be')
     requests = []
     identityRequests = []
@@ -526,7 +531,7 @@ describe('sweep', () => {
     writeReview(makePolishTranslation(), false)
     const broken = makePolishTranslation()
     broken.steps[1].hint = 'Барельеф bardzo wysoko, pod dachem bramy.'
-    await prepareLocale('en', broken)
+    await prepareLocale('en', withEnglishButton(broken))
     await expect(cli(['sweep', 'demo-quest'])).rejects.toThrow('2 из 4 пар с отказом')
     expect(logged()).toMatch(/demo-quest\s+pl\s+review_refused\s+semantic: смысл искажён; semantic: смысл искажён \(и ещё 2\)/)
     expect(logged()).toMatch(/demo-quest\s+en\s+struct_fail\s+script: шаг «1-gate» \(Флорианские ворота — страж на рубеже\): кириллица/)
@@ -688,6 +693,84 @@ describe('sweep', () => {
     }
     await expect(cli(['sweep', '--from-next', '5', '--order', 'catalog'])).rejects.toThrow(EmptySelectionError)
     expect(writes()).toEqual([])
+  })
+})
+
+describe('fix-ui-labels (#3799)', () => {
+  const printed = () => JSON.parse(stdoutSpy.mock.calls.map((call) => call[0]).join(''))
+  const FIX = ['fix-ui-labels', '--locale', 'pl']
+  const publishedWithFormerLabel = () => {
+    const translation = makePolishTranslation() as Json
+    translation.steps[0].task = 'Naciśnij «Rozpocznij zadanie» — trop zaczyna się przy bramie.'
+    return { ...translation, status: 'published' }
+  }
+
+  it('dry-run: прежняя подпись кнопки — fixable, записи нет', async () => {
+    translations.set('7:pl', publishedWithFormerLabel())
+    await cli([...FIX, '--json'])
+    const report = printed()
+    expect(report).toMatchObject({ locale: 'pl', apply: false, summary: { fixable: 1 }, steps: { fixable: 1, manual: 0 } })
+    expect(report.pairs[0]).toMatchObject({
+      quest_id: 'demo-quest',
+      status: 'fixable',
+      replacements: [{ step_id: INTRO_ID, field: 'task', from: 'Rozpocznij zadanie', to: 'Rozpocznij quest' }],
+    })
+    expect(writes()).toEqual([])
+  })
+
+  it('--apply публикует только замену подписи, сверяет GET и оставляет след; повтор — clean', async () => {
+    translations.set('7:pl', publishedWithFormerLabel())
+    await cli([...FIX, '--apply'])
+    expect(writes()).toEqual(['PUT /api/quests/7/translations/pl/'])
+    const expected = makePolishTranslation()
+    expect(stored()).toMatchObject({ status: 'published', title: expected.title })
+    expect(stored()!.steps.map((step: Json) => step.task)).toEqual(expected.steps.map((step) => step.task))
+    expect(JSON.parse(fs.readFileSync(artifact('.ui-label-fix.json'), 'utf8'))).toMatchObject({
+      kind: 'quest-translation-ui-label-fix',
+      replacements: [{ from: 'Rozpocznij zadanie', to: 'Rozpocznij quest' }],
+    })
+    requests = []
+    stdoutSpy.mockClear()
+    await cli([...FIX, '--apply', '--json'])
+    expect(printed().summary).toEqual({ clean: 1 })
+    expect(writes()).toEqual([])
+  })
+
+  it('устаревшая пара и иное расхождение — manual: обычный путь, без записи', async () => {
+    translations.set('7:pl', publishedWithFormerLabel())
+    staleStepIds = [TOWER_ID]
+    await cli([...FIX, '--apply', '--json'])
+    expect(printed().pairs[0]).toMatchObject({ status: 'manual', details: [expect.stringContaining('устарела на сервере')] })
+
+    const invented = publishedWithFormerLabel()
+    invented.steps[0].task = 'Naciśnij «Zaczynamy» — trop zaczyna się przy bramie.'
+    translations.set('7:pl', invented)
+    staleStepIds = []
+    stdoutSpy.mockClear()
+    await cli([...FIX, '--apply', 'demo-quest', 'second-quest', '--json'])
+    const report = printed()
+    expect(report.pairs.map((pair: Json) => [pair.quest_id, pair.status])).toEqual([['demo-quest', 'manual'], ['second-quest', 'not_published']])
+    expect(report.pairs[0].details[0]).toContain('«Zaczynamy»')
+    expect(writes()).toEqual([])
+  })
+
+  it('prepare по устаревшей паре кладёт в existing уже исправленную подпись: шаг вне задания не держит check красным', async () => {
+    translations.set('7:pl', publishedWithFormerLabel())
+    staleStepIds = [TOWER_ID]
+    await cli(['prepare', ...QUEST])
+    const task = readArtifact('.task.json')
+    expect(task.translate_step_ids).toEqual([TOWER_ID])
+    expect(task.existing.steps[0].task).toBe(makePolishTranslation().steps[0].task)
+    expect(task.notes.join(' ')).toContain('прежняя подпись кнопки')
+  })
+
+  it.each([
+    [['fix-ui-labels', '--locale', 'pl', 'Demo_Quest'], '"Demo_Quest" — не quest_id'],
+    [['fix-ui-labels'], 'нужен --locale'],
+    [['check', ...QUEST, '--apply'], '--apply не относится к check'],
+  ])('%j — ошибка вызова', async (tokens, message) => {
+    await expect(cli(tokens)).rejects.toThrow(message)
+    expect(requests).toEqual([])
   })
 })
 

@@ -31,5 +31,7 @@ describe('/about app and offline status copy (#1611, #2655)', () => {
     expect('about.features.roadmap.ios' in copy).toBe(false);
     expect('about.features.roadmap.mobile' in copy).toBe(false);
     expect('about.features.roadmap.offline' in copy).toBe(false);
+    expect('about.features.roadmap.planner' in copy).toBe(false);
+    expect(copy['about.features.current.planner']).toBeTruthy();
   });
 });

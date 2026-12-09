@@ -16,6 +16,7 @@ const path = require('path');
 const { rethrowTerminalAuthError, createToolSession, TokenError  } = require('./lib/metravel-tool-session');
 
 const { parseCliArgs, parseCliTokens, requireNonEmptySelection, requireNoBatchFailures, runCli } = require('./lib/cli-contract');
+const { findQuestCountryCodeGaps } = require('./lib/questCountryCodes');
 
 const USAGE = `Универсальная миграция квеста на прод из data-файла
 
@@ -103,8 +104,9 @@ function finaleText(finale) {
 // каждого нумерованного шага активного квеста: 'required' | 'optional' | 'final';
 // интро — 'start'. Явное поле point_role в data-файле имеет приоритет; иначе
 // роль выводится по тому же правилу, что чинит прод и стережёт гвардия, —
-// `scripts/lib/questPointRoles.js`: точка «по желанию» → optional, последняя →
-// final, остальные → required.
+// `scripts/lib/questPointRoles.js` → `expectedRoles`: точка «по желанию» →
+// optional, последняя не-«по желанию» → final (за ней допустим хвост «по
+// желанию», #3824), остальные → required.
 //
 // Раньше здесь стояла собственная эвристика «answer_pattern.type === 'any' →
 // optional». На новом контенте она давала тот же ответ (у всех optional-точек
@@ -113,9 +115,9 @@ function finaleText(finale) {
 // плохими вопросами, и перезаливка такого квеста выкинула бы их из зачёта
 // (#1802).
 const POINT_ROLES = ['required', 'optional', 'final'];
-const { isOptionalByTitle } = require('./lib/questPointRoles');
+const { expectedRoles, stepKey } = require('./lib/questPointRoles');
 const { questBundleHasIntro } = require('./lib/questBundles');
-function pointRoleFor(step, index, steps) {
+function pointRoleFor(step, expected) {
     const explicit = step.point_role || step.pointRole;
     if (explicit) {
         if (!POINT_ROLES.includes(explicit)) {
@@ -123,8 +125,7 @@ function pointRoleFor(step, index, steps) {
         }
         return explicit;
     }
-    if (isOptionalByTitle(step)) return 'optional';
-    return index === steps.length - 1 ? 'final' : 'required';
+    return expected.get(stepKey(step));
 }
 
 // poi_info: бэкенд принимает строго {is_museum: bool(об.), opening_hours?, ticket_price?, website?}
@@ -163,6 +164,16 @@ async function main() {
     });
 
     console.log(`🚀 Миграция из ${path.basename(args.sourceFile)} → ${API_BASE} (${isDryRun ? 'DRY RUN' : 'LIVE'})\n`);
+
+    // #3768: страна без имени в каталоге показалась бы сырым кодом — до любой записи.
+    const countryGaps = findQuestCountryCodeGaps(QUESTS);
+    if (countryGaps.length) {
+        for (const gap of countryGaps) console.error(`❌ Страна: ${gap}`);
+        requireNoBatchFailures(countryGaps.length, {
+            total: QUESTS.length,
+            message: `квестов со страной без кода на фронте: ${countryGaps.length}`,
+        });
+    }
 
     let failed = 0;
     let total = 0;
@@ -301,6 +312,7 @@ async function main() {
         }
 
         // 4. Regular steps
+        const expectedPointRoles = expectedRoles(q.steps);
         for (let i = 0; i < q.steps.length; i++) {
             const s = q.steps[i];
             if (existingStepIds.has(s.step_id)) {
@@ -323,7 +335,7 @@ async function main() {
                     input_type: s.inputType || (s.answer_pattern && (s.answer_pattern.type === 'range' || s.answer_pattern.type === 'exact' || s.answer_pattern.type === 'any_number') ? 'number' : 'text'),
                     order: i + 1,
                     is_intro: false,
-                    point_role: pointRoleFor(s, i, q.steps),
+                    point_role: pointRoleFor(s, expectedPointRoles),
                 };
                 const poiInfo = poiInfoPayload(s);
                 if (poiInfo) stepPayload.poi_info = poiInfo;

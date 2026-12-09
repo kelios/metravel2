@@ -24,6 +24,7 @@ const getCurrentFeatures = () => [
   i18nT('homeStatic:about.features.current.recommendations'),
   i18nT('homeStatic:about.features.current.monthly'),
   i18nT('homeStatic:about.features.current.wishlist'),
+  i18nT('homeStatic:about.features.current.planner'),
   i18nT('homeStatic:about.features.current.social'),
   i18nT('homeStatic:about.features.current.pdf'),
   i18nT('homeStatic:about.features.current.responsive'),
@@ -33,7 +34,6 @@ const getCurrentFeatures = () => [
 const getRoadmapFeatures = () => [
   i18nT('homeStatic:about.features.roadmap.reviews'),
   i18nT('homeStatic:about.features.roadmap.communities'),
-  i18nT('homeStatic:about.features.roadmap.planner'),
   i18nT('homeStatic:about.features.roadmap.booking'),
   i18nT('homeStatic:about.features.roadmap.analytics'),
   i18nT('homeStatic:about.features.roadmap.collaboration'),

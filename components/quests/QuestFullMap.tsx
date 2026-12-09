@@ -122,34 +122,6 @@ function downloadText(filename: string, text: string, type = 'text/plain') {
     URL.revokeObjectURL(url);
 }
 
-async function ensureDomToImage(): Promise<any> {
-    const w = window as any;
-    if (w.domtoimage) return w.domtoimage;
-
-    if (!(ensureDomToImage as any)._loader) {
-        (ensureDomToImage as any)._loader = new Promise<void>((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/dom-to-image-more@3.3.0/dist/dom-to-image-more.min.js';
-            script.async = true;
-            script.onload = () => resolve();
-            script.onerror = (err) => {
-                (ensureDomToImage as any)._loader = null;
-                reject(err);
-            };
-            document.body.appendChild(script);
-        });
-    }
-
-    await (ensureDomToImage as any)._loader;
-
-    if (!w.domtoimage) {
-        (ensureDomToImage as any)._loader = null;
-        throw new Error(i18nT('quests:components.quests.QuestFullMap.ne_udalos_zagruzit_dom_to_image_iz_cdn_8179dcf1'));
-    }
-
-    return w.domtoimage;
-}
-
 // На web RN-Web ScrollView-предок может иметь transform → position:fixed
 // привязывается к нему, а не к вьюпорту, и кнопка закрытия уезжает за экран.
 // Портал в document.body выносит оверлей из трансформированного контекста.
@@ -263,7 +235,6 @@ function QuestFullMap({
         returnFocus: fullscreenTriggerRef,
         onEscape: closeFullscreen,
     });
-    const mapDivRef = useRef<HTMLDivElement | null>(null);
     const insets = useSafeAreaInsets();
     const { height: viewportHeight } = useWindowDimensions();
     const colors = useThemedColors();
@@ -360,7 +331,7 @@ function QuestFullMap({
     const shareAsPNG = async () => {
         try {
             if (Platform.OS === 'web') {
-                exportPNG();
+                await exportPNG();
                 return;
             }
 
@@ -370,8 +341,13 @@ function QuestFullMap({
                 text2: i18nT('quests:components.quests.QuestFullMap.funktsiya_eksporta_png_na_mobilnyh_ustroystv_38234d18'),
                 position: 'bottom',
             });
-        } catch (error) {
-            console.error('Error sharing PNG:', error);
+        } catch {
+            void showToast({
+                type: 'error',
+                text1: i18nT('quests:components.quests.QuestFullMap.eksport_a573001b'),
+                text2: i18nT('quests:components.quests.QuestFullMap.pngRetry'),
+                position: 'bottom',
+            });
         }
     };
 
@@ -464,17 +440,24 @@ function QuestFullMap({
     };
 
     const exportPNG = async () => {
+        // Use the print-map renderer and its CORS-safe tile proxy; exporting
+        // the live Leaflet DOM depends on third-party scripts and tile CORS.
+        // Keep the same lazy entry as the printable quest map so Metro does
+        // not create a second boundary around the canvas renderer.
+        const { generateCanvasMapSnapshot } = await import('@/utils/mapImageGenerator');
+        const image = await generateCanvasMapSnapshot(
+            points.map((point) => ({ lat: point.lat, lng: point.lng, label: formatQuestMapPointTitle(point) ?? point.title })),
+            { width: 1200, height: 900, routeLine: routeLinePositions, requireCompleteTiles: true },
+        );
+        if (!image?.startsWith('data:image/png;base64,')) throw new Error('Quest map PNG unavailable');
+        const link = document.createElement('a');
+        link.href = image;
+        link.download = `${title.replace(/\s+/g, '_')}.png`;
+        document.body.appendChild(link);
         try {
-            const domtoimage = await ensureDomToImage();
-            const node = mapDivRef.current;
-            if (!node) return;
-            const dataUrl = await (domtoimage as any).toPng(node, { quality: 1 });
-            const a = document.createElement('a');
-            a.href = dataUrl;
-            a.download = `${title.replace(/\s+/g, '_')}.png`;
-            a.click();
-        } catch {
-            window.print();
+            link.click();
+        } finally {
+            link.remove();
         }
     };
 
@@ -723,7 +706,7 @@ function QuestFullMap({
                 </TouchableOpacity>
             </QuestMapExportLayer>
 
-            <View ref={mapDivRef as any} style={styles.mapBox}
+            <View style={styles.mapBox}
                 {...(Platform.OS === 'web' ? { dataSet: { questMap: 'true' } } : {})}
             >
                 <MapCanvas

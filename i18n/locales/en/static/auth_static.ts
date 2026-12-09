@@ -1,4 +1,6 @@
 export const authStaticResources = {
+  "authScreen.intent.report.title": "Sign in to report a change to this place",
+  "authScreen.intent.report.subtitle": "After signing in, you’ll return to the selected stop. Nothing is sent until you confirm.",
   "authScreen.login.title": "Welcome back",
   "authScreen.login.subtitle": "Log in to pick up right where you left off.",
   "authScreen.register.title": "Create your MeTravel account",

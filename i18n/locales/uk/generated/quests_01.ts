@@ -1,4 +1,7 @@
 export const questsGenerated1 = {
+  "components.quests.questWizardStepCard.inaccuracy.confirmSend": "Надіслати позначку",
+  "components.quests.questWizardStepCard.inaccuracy.resumeConfirm": "Повідомити, що це місце змінилося?",
+  "components.quests.QuestFullMap.pngRetry": "Не вдалося зберегти PNG. Відкрийте меню карти й спробуйте ще раз.",
   "components.quests.questWizardStepCard.guestLimit": "Без облікового запису можна відповісти на {{freeSteps}} будь-які завдання. Далі знадобиться безкоштовний обліковий запис — він збереже ваш прогрес.",
   "components.quests.questWizardStepCard.guestLimit_one": "Без облікового запису можна відповісти на {{freeSteps}} будь-яке завдання. Далі знадобиться безкоштовний обліковий запис — він збереже ваш прогрес.",
   "components.quests.questWizardStepCard.guestLimit_few": "Без облікового запису можна відповісти на {{freeSteps}} будь-які завдання. Далі знадобиться безкоштовний обліковий запис — він збереже ваш прогрес.",
@@ -377,6 +380,8 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.unavailable": "Немає даних",
   "components.quests.QuestIntroSummary.offer": "Безкоштовно · без гіда · {{points}} · {{duration}}",
   "components.quests.QuestIntroSummary.offerNoDuration": "Безкоштовно · без гіда · {{points}}",
+  "components.quests.QuestIntroSummary.offerTicket": "Вхід за квитком · без гіда · {{points}} · {{duration}}",
+  "components.quests.QuestIntroSummary.offerTicketNoDuration": "Вхід за квитком · без гіда · {{points}}",
   "components.quests.QuestIntroSummary.selfGuided": "Проходьте самі будь-якого дня — без запису і без групи.",
   "components.quests.QuestStoryText.more": "Читати далі",
   "components.quests.QuestStoryText.less": "Згорнути",

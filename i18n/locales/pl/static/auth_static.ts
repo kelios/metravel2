@@ -1,4 +1,6 @@
 export const authStaticResources = {
+  "authScreen.intent.report.title": "Zaloguj się, aby zgłosić zmianę miejsca",
+  "authScreen.intent.report.subtitle": "Po zalogowaniu wrócisz do wybranego punktu. Zgłoszenie zostanie wysłane dopiero po potwierdzeniu.",
   "authScreen.login.title": "Witaj ponownie",
   "authScreen.login.subtitle": "Zaloguj się, aby wrócić do miejsca, w którym skończyłeś.",
   "authScreen.register.title": "Załóż konto MeTravel",
