@@ -87,6 +87,16 @@ const fulfillJson = (route: Route, value: unknown) =>
 
 const mockApis = async (page: Page, options: { resultCard?: boolean } = {}) => {
   const resultCard = options.resultCard ?? true
+  // The map is incidental to this test. Never depend on live tiles or routing
+  // while exercising a synthetic quest's share sheet.
+  await page.route(url => url.origin === 'https://metravel.by' && /^\/proxy\/tiles\/osm\/\d+\/\d+\/\d+\.png$/.test(url.pathname), route =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: PNG_1X1 })
+      : route.abort())
+  await page.route(url => url.origin === 'https://valhalla1.openstreetmap.de' && url.pathname === '/route' && url.searchParams.has('json'), route =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { trip: { legs: [] } }, headers: { 'Access-Control-Allow-Origin': '*' } })
+      : route.abort())
   // Картинка-диплом: и прямой URL, и любой проксированный вариант (в query
   // прокси исходный адрес остаётся подстрокой).
   await page.route('**e2e-quest-result-card**', (route) =>
@@ -192,7 +202,21 @@ const finishQuest = async (page: Page) => {
     const answer = page.getByRole('textbox').first()
     await expect(answer, `шаг ${step}: поле ответа`).toBeVisible({ timeout: 30_000 })
     await answer.fill(`ответ ${step}`)
-    await page.getByTestId('quest-step-check').click()
+    try {
+      await page.getByTestId('quest-step-check').click()
+    } catch (error) {
+      // The workflow uploads the JSON report, not the failed test's DOM trace.
+      // Report only control state, never textbox values.
+      const controls = await page.evaluate(() => ({
+        intro: Boolean(document.querySelector('[data-testid="quest-intro-start"]')),
+        submit: Boolean(document.querySelector('[data-testid="quest-step-check"]')),
+        continue: Boolean(document.querySelector('[data-testid="quest-step-continue"]')),
+        visibleInputTypes: Array.from(document.querySelectorAll('input, textarea'))
+          .filter(input => input.getClientRects().length > 0)
+          .map(input => input.getAttribute('type') ?? input.tagName.toLowerCase()),
+      })).catch(() => null)
+      throw new Error(`Quest share setup: step ${step}, controls ${JSON.stringify(controls)}. ${String(error)}`)
+    }
 
     if (step < questBundle.steps.length) {
       await expect(
