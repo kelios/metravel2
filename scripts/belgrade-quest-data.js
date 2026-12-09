@@ -128,6 +128,7 @@ module.exports = [
                 task: 'Если не планируешь посещение музея, продолжай к Римскому колодцу.',
                 hint: null,
                 answer_pattern: { type: 'any', value: '' },
+                point_role: 'optional',
                 lat: 44.8219194,
                 lng: 20.4498063,
                 mapsUrl: 'https://maps.google.com/?q=44.8219194,20.4498063',

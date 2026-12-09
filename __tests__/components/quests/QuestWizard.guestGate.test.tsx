@@ -15,7 +15,7 @@ import { __resetAppTelemetry, setAppTelemetryEnabled } from '@/utils/appTelemetr
 const mockQueueAnalyticsEvent = jest.fn()
 const mockQuestExcursionsInline = jest.fn(() => null)
 const mockQuestDesktopMapPanel = jest.fn(() => null)
-const mockQuestFinalePanel = jest.fn(() => null)
+const mockQuestFinalePanel = jest.fn((props: { guestGate?: React.ReactNode }) => props.guestGate ?? null)
 let mockQuestWizardResponsiveModel = {
   screenW: 390,
   screenH: 844,
@@ -261,6 +261,40 @@ describe('QuestWizard guest gate', () => {
   // Регрессия: «Вернуться к пройденным точкам» уводило гостя на СЛЕДУЮЩУЮ (ещё не
   // отвеченную) точку и снимало гейт до конца сессии — гость проходил весь квест
   // без регистрации (завершения в аналитике без пользователя и прогресса).
+  it.each([true, false])('#3610: shows the finale sign-in actions only for the guest at the cap: guest=%s', async guest => {
+    const onGuestLogin = jest.fn()
+    const onGuestRegister = jest.fn()
+    const view = await render(<QuestWizard title="Квест" steps={steps} intro={intro} finale={finale}
+      storageKey={`finale_guest_cap_${guest}`} guestMode={guest} guestFreeSteps={2}
+      onGuestLogin={onGuestLogin} onGuestRegister={onGuestRegister} />)
+
+    const openRoute = () => fireEvent.press(view.getByTestId('quest-route-strip'))
+    const openFinale = async () => {
+      await openRoute()
+      const entry = view.getByTestId('quest-nav-finale')
+      expect(entry).toHaveProp('accessibilityLabel', 'Финал')
+      await fireEvent.press(entry)
+    }
+    await fireEvent.press(view.getByText('Начать квест'))
+    await openFinale()
+    expect(view.queryByTestId('quest-finale-guest-gate')).toBeNull()
+
+    await openRoute()
+    await fireEvent.press(view.getByTestId('quest-route-row-s1'))
+    await fireEvent.press(view.getByLabelText('Далее'))
+    await fireEvent.press(view.getByLabelText('Далее'))
+    await openFinale()
+    if (guest) {
+      expect(view.getByTestId('quest-finale-guest-gate')).toBeTruthy()
+      await fireEvent.press(view.getByTestId('quest-guest-gate-login'))
+      expect(onGuestLogin).toHaveBeenCalledTimes(1)
+      await fireEvent.press(view.getByTestId('quest-guest-gate-register'))
+      expect(onGuestRegister).toHaveBeenCalledTimes(1)
+    } else {
+      expect(view.queryByTestId('quest-finale-guest-gate')).toBeNull()
+    }
+  })
+
   it('returns the guest to a passed point on dismiss and re-gates the next unanswered one', async () => {
     const { getByLabelText, getByRole, getByText, getByTestId, queryByLabelText, queryByTestId } = await render(
       <QuestWizard

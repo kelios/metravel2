@@ -1,6 +1,13 @@
+const path = require('node:path');
+const { artifactDirectories, pathPattern } = require('./scripts/lib/artifactDirectories');
 const expoPreset = require('jest-expo/jest-preset');
 
 const { setupFiles = [], setupFilesAfterEnv = [], moduleNameMapper = {} } = expoPreset;
+
+const rootPattern = pathPattern(__dirname.split(path.sep).join('/'));
+const ignoredDirectoryPatterns = [...artifactDirectories, '.claude'].map((dir) =>
+  `^${rootPattern}/${pathPattern(dir)}(?:/|$)`,
+);
 
 const allowListedModules =
   '((jest-)?react-native|@react-native(-community)?|@react-navigation/.*|react-navigation|expo(nent)?|expo-.*|@expo(nent)?/.*|@expo-google-fonts/.*|expo-modules-core|expo-router|standard-navigation|unimodules|@unimodules/.*|sentry-expo|native-base|@sentry/.*|@gorhom/.*|escape-string-regexp|react-native-toast-message|react-native-responsive-screen|react-native-reanimated|yaml|sanitize-html|htmlparser2|domutils|dom-serializer|domhandler|domelementtype|entities)';
@@ -37,18 +44,9 @@ module.exports = {
     '\\.(svg|png|jpe?g|gif|webp)$': '<rootDir>/__mocks__/fileMock.js',
     '\\.(css|less|scss|sass)$': '<rootDir>/__mocks__/styleMock.js',
   },
-  modulePathIgnorePatterns: [
-    '<rootDir>/.claude/',
-    '<rootDir>/.codex-temp/',
-  ],
-  testPathIgnorePatterns: [
-    '<rootDir>/.claude/',
-    '<rootDir>/.codex-temp/',
-  ],
-  watchPathIgnorePatterns: [
-    '<rootDir>/.claude/',
-    '<rootDir>/.codex-temp/',
-  ],
+  modulePathIgnorePatterns: ignoredDirectoryPatterns,
+  testPathIgnorePatterns: ignoredDirectoryPatterns,
+  watchPathIgnorePatterns: ignoredDirectoryPatterns,
   coveragePathIgnorePatterns: [
     '/node_modules/',
   ],

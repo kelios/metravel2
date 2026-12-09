@@ -79,6 +79,7 @@ module.exports = [
                 task: 'Точка по желанию: сверни во двор, съешь штрукли и напиши, с какой начинкой брал. Ответ свободный.',
                 hint: null,
                 answer_pattern: { type: 'any', value: '' },
+                point_role: 'optional',
                 poi_info: {
                     is_museum: false,
                     opening_hours: 'обычно ежедневно с 11:00 до позднего вечера — часы меняются по сезону, проверяйте на месте',

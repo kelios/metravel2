@@ -1,4 +1,7 @@
 export const questsGenerated1 = {
+  "components.quests.questWizardStepCard.inaccuracy.confirmSend": "Wyślij zgłoszenie",
+  "components.quests.questWizardStepCard.inaccuracy.resumeConfirm": "Zgłosić, że to miejsce się zmieniło?",
+  "components.quests.QuestFullMap.pngRetry": "Nie udało się zapisać PNG. Otwórz menu mapy i spróbuj ponownie.",
   "components.quests.questWizardStepCard.guestLimit": "Bez konta odpowiesz na {{freeSteps}} dowolne zadania. Dalej przyda się bezpłatne konto — zapisze Twój postęp.",
   "components.quests.questWizardStepCard.guestLimit_one": "Bez konta odpowiesz na {{freeSteps}} dowolne zadanie. Dalej przyda się bezpłatne konto — zapisze Twój postęp.",
   "components.quests.questWizardStepCard.guestLimit_few": "Bez konta odpowiesz na {{freeSteps}} dowolne zadania. Dalej przyda się bezpłatne konto — zapisze Twój postęp.",
@@ -377,6 +380,8 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.unavailable": "Brak danych",
   "components.quests.QuestIntroSummary.offer": "Za darmo · bez przewodnika · {{points}} · {{duration}}",
   "components.quests.QuestIntroSummary.offerNoDuration": "Za darmo · bez przewodnika · {{points}}",
+  "components.quests.QuestIntroSummary.offerTicket": "Wstęp z biletem · bez przewodnika · {{points}} · {{duration}}",
+  "components.quests.QuestIntroSummary.offerTicketNoDuration": "Wstęp z biletem · bez przewodnika · {{points}}",
   "components.quests.QuestIntroSummary.selfGuided": "Przejdź samodzielnie w dowolny dzień — bez zapisów i bez grupy.",
   "components.quests.QuestStoryText.more": "Czytaj dalej",
   "components.quests.QuestStoryText.less": "Zwiń",

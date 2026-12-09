@@ -32,6 +32,7 @@ import { useQuestRatingMeta } from '@/hooks/useQuestRatingMeta';
 import { useQuestServing } from '@/hooks/useQuestServing';
 import { usePublishQuestVersionNavigation } from '@/hooks/useQuestVersionNavigation';
 import QuestLocaleUnavailable from '@/components/quests/QuestLocaleUnavailable';
+import { buildPrintableQuestPublicUrl } from '@/utils/questPrintRequest';
 import { questServingAlternates, type QuestLocaleRoute, type QuestServingProjection } from '@/utils/questLocaleRouting';
 import { useQuestCompletionMeta } from '@/hooks/useQuestCompletionMeta';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -343,10 +344,11 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     [defaultQuestPath, route, serving.projection?.canonical_path],
   );
   const publicQuestUrl = offlinePrefix ? buildCanonicalUrl(defaultQuestPath) : canonical;
+  const printQuestUrl = buildPrintableQuestPublicUrl(canonicalCityId, questId, usableBundle?.contentLocale) ?? publicQuestUrl;
   useQuestPrintLanding({
     enabled: isFocused && Boolean(usableBundle) && isQuestPrintRequested(params[QUEST_PRINT_PARAM]),
     bundle: usableBundle,
-    questUrl: canonical,
+    questUrl: printQuestUrl,
   });
   const showQuestSeo = isFocused && !offlinePrefix && !isQuestPrintRequested(params[QUEST_PRINT_PARAM]);
   const seo = useMemo(() => getQuestSeo(bundle, questId, isLoading), [bundle, isLoading, questId]);
@@ -557,6 +559,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
               questId={questId}
               cityId={cityId}
               publicQuestUrl={publicQuestUrl}
+              printQuestUrl={printQuestUrl}
+              reportResumeEnabled={isFocused}
               showIntroPrint={!offlinePrefix}
               questNumericId={bundle.id}
               guestMode
@@ -592,6 +596,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
             questId={questId}
             cityId={cityId}
             publicQuestUrl={publicQuestUrl}
+            printQuestUrl={printQuestUrl}
+            reportResumeEnabled={isFocused}
             questNumericId={bundle.id}
             guestMode
             guestFreeSteps={guestFlow.guestFreeSteps}
@@ -679,6 +685,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
             questId={questId}
             cityId={cityId}
             publicQuestUrl={publicQuestUrl}
+            printQuestUrl={printQuestUrl}
+            reportResumeEnabled={isFocused}
             questNumericId={bundle.id}
           />
         </Suspense>
@@ -710,6 +718,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
           questId={questId}
           cityId={cityId}
           publicQuestUrl={publicQuestUrl}
+          printQuestUrl={printQuestUrl}
+          reportResumeEnabled={isFocused}
           questNumericId={bundle.id}
         />
       )}

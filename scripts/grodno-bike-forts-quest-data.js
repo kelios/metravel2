@@ -73,6 +73,7 @@ module.exports = [
                 task: 'Передохни у воды, если хочется, долей фляги и напиши «дальше», когда будешь готов ехать к крепости.',
                 hint: null,
                 answer_pattern: { type: 'any', value: '' },
+                point_role: 'optional',
                 poi_info: {
                     is_museum: false,
                     opening_hours: 'пляж — круглосуточно; спасательный пост и прокаты — в летний сезон',
@@ -113,6 +114,7 @@ module.exports = [
                 task: 'Передохни и напиши «дальше», когда будешь готов крутить к «скалам».',
                 hint: null,
                 answer_pattern: { type: 'any', value: '' },
+                point_role: 'optional',
                 poi_info: {
                     is_museum: false,
                     opening_hours: 'ресторан «Замок Зеваны» — ср–вс 12:00–24:00; кафе «Аллюр» — ср–вс 10:00–22:00; пн–вт — выходные',

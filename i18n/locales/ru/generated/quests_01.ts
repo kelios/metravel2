@@ -1,4 +1,7 @@
 export const questsGenerated1 = {
+  "components.quests.questWizardStepCard.inaccuracy.confirmSend": "Отправить отметку",
+  "components.quests.questWizardStepCard.inaccuracy.resumeConfirm": "Сообщить, что это место изменилось?",
+  "components.quests.QuestFullMap.pngRetry": "Не удалось сохранить PNG. Откройте меню карты и повторите попытку.",
   "components.quests.questWizardStepCard.guestLimit": "Без аккаунта можно ответить на {{freeSteps}} любых задания. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.",
   "components.quests.questWizardStepCard.guestLimit_one": "Без аккаунта можно ответить на {{freeSteps}} любое задание. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.",
   "components.quests.questWizardStepCard.guestLimit_few": "Без аккаунта можно ответить на {{freeSteps}} любых задания. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.",
@@ -377,6 +380,8 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.unavailable": "Нет данных",
   "components.quests.QuestIntroSummary.offer": "Бесплатно · без гида · {{points}} · {{duration}}",
   "components.quests.QuestIntroSummary.offerNoDuration": "Бесплатно · без гида · {{points}}",
+  "components.quests.QuestIntroSummary.offerTicket": "Вход по билету · без гида · {{points}} · {{duration}}",
+  "components.quests.QuestIntroSummary.offerTicketNoDuration": "Вход по билету · без гида · {{points}}",
   "components.quests.QuestIntroSummary.selfGuided": "Проходите сами в любой день — без записи и без группы.",
   "components.quests.QuestStoryText.more": "Читать дальше",
   "components.quests.QuestStoryText.less": "Свернуть",

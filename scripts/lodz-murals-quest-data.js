@@ -122,6 +122,7 @@ module.exports = [
                 task: 'Необязательная точка. Зайди во двор OFF Piotrkowska, сделай паузу и отметься, когда будешь готов идти дальше. Можно и пропустить.',
                 hint: null,
                 answer_pattern: { type: 'any', value: '' },
+                point_role: 'optional',
                 poi_info: {
                     is_museum: false,
                     opening_hours: 'территория открыта ежедневно примерно с 8:00 до поздней ночи; у кафе и ресторанов свои часы',

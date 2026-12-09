@@ -22,11 +22,7 @@ const path = require('path')
 const { pipeline } = require('stream')
 const { URL } = require('url')
 
-// metro-config doesn't export exclusionList in all versions; load it via absolute path.
-const exclusionList = require(path.join(
-  path.dirname(require.resolve('metro-config')),
-  'defaults/exclusionList'
-)).default
+const { artifactDirectories, pathPattern } = require('./scripts/lib/artifactDirectories')
 
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname)
@@ -79,32 +75,14 @@ const isSameLocalOrigin = (targetUrl, requestHost) => {
 // ✅ PERF: Don't watch or crawl large generated folders.
 // This repo contains sizeable build/test artifacts (dist, reports, etc.) that can
 // cause Metro's file crawling to balloon memory usage and crash with V8 OOM.
-const escapeForRegex = (value) => value.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
-const ignoredDirs = [
-  'dist',
-  'coverage',
-  'output',
-  'tmp',
-  'test-results',
-  'playwright-report',
-  '.playwright-report-extracted',
-  '.pwtrace_tmp',
-  '.pwtrace_tmp_wizard',
-  'lighthouse-reports',
-  'e2e',
-]
-const ignoredRegexes = ignoredDirs.map((dir) => {
-  const abs = path.resolve(__dirname, dir)
-  // Keep the regex on the current platform separator only; Metro's exclusionList
-  // rewrites path separators internally and breaks custom character classes on Windows.
-  return new RegExp(`^${escapeForRegex(`${abs}${path.sep}`)}.*`)
-})
-config.resolver = config.resolver || {}
-const existingBlockList = config.resolver.blockList
-const additionalBlockList = exclusionList(ignoredRegexes)
-config.resolver.blockList = existingBlockList instanceof RegExp
-  ? new RegExp(`${existingBlockList.source}|${additionalBlockList.source}`)
-  : additionalBlockList
+// Expo crawls absolute paths and watches project-relative paths. On Windows the
+// watcher normalizes separators to '/', while the crawler uses native paths.
+const separator = String.raw`[/\\]`
+const rootPattern = pathPattern(__dirname.split(path.sep).join('/'), separator)
+const metroIgnored = [...artifactDirectories, 'e2e'].map((dir) =>
+  new RegExp(`^(?:${rootPattern}${separator})?${pathPattern(dir, separator)}(?:${separator}|$)`),
+)
+config.resolver.blockList = [config.resolver.blockList ?? []].flat().concat(metroIgnored)
 
 // ✅ PERF: Enable inline requires — defers module execution until first use.
 // This dramatically reduces TBT because heavy modules (reanimated, leaflet, PDF, quill, etc.)

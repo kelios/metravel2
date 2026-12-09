@@ -78,13 +78,109 @@ describe('expectedRoles', () => {
     expect(expectedRoles(shuffled).get(11)).toBe('required')
   })
 
-  it('не назначает финалом точку, которую сам квест объявил необязательной', () => {
+  it('не назначает финалом точку «по желанию»: финал — последняя обязательная перед хвостом', () => {
     const endsOptional = [
       step({ id: 21, step_id: '1-a', order: 1, title: 'Первая точка' }),
       step({ id: 22, step_id: 'spot', order: 2, title: '✨ Бар (по желанию)', answer_pattern: '{"type":"any","value":""}' }),
     ]
-    expect([...expectedRoles(endsOptional)]).toEqual([[21, 'required'], [22, 'optional']])
+    expect([...expectedRoles(endsOptional)]).toEqual([[21, 'final'], [22, 'optional']])
     expect(endsWithOptional(endsOptional)).toBe(true)
+  })
+
+  it('квест, где все точки «по желанию», остаётся без финала', () => {
+    const allOptional = [
+      step({ id: 23, step_id: 'a', order: 1, title: 'Кофе (по желанию)' }),
+      step({ id: 24, step_id: 'b', order: 2, title: 'Бар (по желанию)' }),
+    ]
+    expect([...expectedRoles(allOptional).values()]).toEqual(['optional', 'optional'])
+  })
+
+  it('опциональная точка в середине финал не сдвигает', () => {
+    const middle = [
+      step({ id: 25, step_id: '1-a', order: 1, title: 'Первая' }),
+      step({ id: 26, step_id: 'cafe', order: 2, title: 'Перекус по желанию' }),
+      step({ id: 27, step_id: '2-b', order: 3, title: 'Вторая' }),
+      step({ id: 28, step_id: 'tail', order: 4, title: 'Замок (по желанию)' }),
+    ]
+    expect([...expectedRoles(middle)]).toEqual([
+      [25, 'required'], [26, 'optional'], [27, 'final'], [28, 'optional'],
+    ])
+  })
+})
+
+/**
+ * #3824 — продолжение маршрута «по желанию» после финала. Оба образца —
+ * опубликованные квесты, где редактор поставил `final` на последнюю
+ * обязательную точку (#3782, #3783); до правки правило требовало снять его.
+ */
+describe('#3824 — хвост «по желанию» после явного финала', () => {
+  const bundleSteps = (questSteps: Array<[string, string, string]>) =>
+    questSteps.map(([stepId, title, role], index) =>
+      step({ id: 100 + index, step_id: stepId, order: index + 2, title, point_role: role }),
+    )
+
+  it('leczyca-boruta: 7-muzeum-diablow — final, 8-tum — optional, расхождений нет', () => {
+    const steps = [
+      step({ id: 99, step_id: 'intro', order: 1, is_intro: true, title: 'Интро', point_role: 'start' }),
+      ...bundleSteps([
+        ['1-ratusz', 'Ратуша', 'required'],
+        ['6-zamek', 'Замок', 'required'],
+        ['7-muzeum-diablow', 'Четыреста чертей под одной крышей', 'final'],
+        ['8-tum', 'Тум — романская коллегиата (по желанию)', 'optional'],
+      ]),
+    ]
+    const roles = expectedRoles(steps)
+    expect(roles.get(102)).toBe('final')
+    expect(roles.get(103)).toBe('optional')
+    expect(findRoleMismatches({ quest_id: 'leczyca-boruta' }, steps)).toEqual([])
+  })
+
+  it('niedzica-skarb-inkow: 6-zapora — final, 7-czorsztyn — optional, расхождений нет', () => {
+    const steps = bundleSteps([
+      ['1-zamek', 'Замок Недзица', 'required'],
+      ['6-zapora', 'Плотина — прогулка по стене воды', 'final'],
+      ['7-czorsztyn', 'Руины Чорштына (по желанию)', 'optional'],
+    ])
+    expect(findRoleMismatches({ quest_id: 'niedzica-skarb-inkow' }, steps)).toEqual([])
+  })
+
+  it.each([
+    ['scripts/leczyca-quest-data.js', '7-muzeum-diablow', '8-tum'],
+    ['scripts/niedzica-quest-data.js', '6-zapora', '7-czorsztyn'],
+  ])('%s: правило совпадает с ролями, объявленными в data-файле', (file, finalId, tailId) => {
+    const { loadLocalBundles, parseSteps } = require('@/scripts/lib/questBundles')
+    const [bundle] = loadLocalBundles(file, null)
+    const steps = parseSteps(bundle)
+    const roles = expectedRoles(steps)
+    const roleOf = (stepId: string) => roles.get(stepKey(steps.find((s: any) => s.step_id === stepId)))
+
+    expect(roleOf(finalId)).toBe('final')
+    expect(roleOf(tailId)).toBe('optional')
+    for (const s of orderedSteps(steps)) {
+      expect([s.step_id, roles.get(stepKey(s))]).toEqual([s.step_id, s.point_role])
+    }
+  })
+
+  it('хвост без проставленного финала — расхождение на последней обязательной', () => {
+    const steps = bundleSteps([
+      ['1-a', 'Первая', 'required'],
+      ['2-b', 'Вторая', 'required'],
+      ['3-tail', 'Музей (по желанию)', 'optional'],
+    ])
+    expect(findRoleMismatches({ quest_id: 'demo' }, steps)).toEqual([
+      expect.objectContaining({ stepId: '2-b', have: 'required', want: 'final' }),
+    ])
+  })
+
+  it('финал на точке «по желанию» по-прежнему расхождение', () => {
+    const steps = bundleSteps([
+      ['1-a', 'Первая', 'required'],
+      ['2-tail', 'Музей (по желанию)', 'final'],
+    ])
+    expect(findRoleMismatches({ quest_id: 'demo' }, steps).map((row: any) => [row.stepId, row.want])).toEqual([
+      ['1-a', 'final'],
+      ['2-tail', 'optional'],
+    ])
   })
 })
 
@@ -173,6 +269,7 @@ describe('#1810 — форма локального файла квеста (б�
 
     expect(endsWithOptional(endsOptional)).toBe(true)
     expect(expectedRoles(endsOptional).get('slug:2-bar')).toBe('optional')
+    expect(expectedRoles(endsOptional).get('slug:1-a')).toBe('final')
   })
 
   it('order у прод-бандла по-прежнему главнее позиции в массиве', () => {

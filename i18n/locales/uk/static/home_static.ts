@@ -90,7 +90,7 @@ export const homeStaticResources = {
   "about.features.current.youtube": "Інтеграція з YouTube для відео-контенту",
   "about.features.roadmap.reviews": "Система відгуків та оцінок подорожей",
   "about.features.roadmap.communities": "Спільноти з інтересів та тематичні групи",
-  "about.features.roadmap.planner": "Планувальник поїздок з календарем та бюджетом",
+  "about.features.current.planner": "Планувальник подорожей: маршрут і план за днями",
   "about.features.roadmap.booking": "Інтеграція з бронюванням готелів та квитків",
   "about.features.roadmap.analytics": "Просунута аналітика та статистика подорожей",
   "about.features.roadmap.collaboration": "Багатокористувацькі маршрути та спільне планування",

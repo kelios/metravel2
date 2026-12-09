@@ -43,7 +43,7 @@ describe('questThemes', () => {
     expect(isQuestThemeActive(christmas, outOfWindow, 'halloween')).toBe(false);
     expect(isQuestThemeActive(christmas, outOfWindow, null)).toBe(false);
     expect(getActiveQuestThemes(new Date(2026, 9, 11), 'christmas').map((t) => t.id))
-      .toEqual(['halloween', 'christmas', 'legends', 'detective', 'fairytale']);
+      .toEqual(['halloween', 'christmas', 'legends', 'detective', 'fairytale', 'ticket']);
     expect(getPrimaryQuestTheme(['christmas'], outOfWindow, 'christmas')?.id).toBe('christmas');
     expect(getPrimaryQuestTheme(['christmas'], outOfWindow)).toBeNull();
   });
@@ -65,9 +65,9 @@ describe('questThemes', () => {
 
   it('always activates evergreen themes and lists seasonal ones first', () => {
     expect(isQuestThemeActive(legends, new Date(2026, 6, 15))).toBe(true);
-    expect(getActiveQuestThemes(new Date(2026, 6, 15)).map((t) => t.id)).toEqual(['legends', 'detective', 'fairytale']);
-    expect(getActiveQuestThemes(new Date(2026, 9, 11)).map((t) => t.id)).toEqual(['halloween', 'legends', 'detective', 'fairytale']);
-    expect(getActiveQuestThemes(new Date(2026, 9, 20)).map((t) => t.id)).toEqual(['halloween', 'legends', 'detective', 'fairytale']);
+    expect(getActiveQuestThemes(new Date(2026, 6, 15)).map((t) => t.id)).toEqual(['legends', 'detective', 'fairytale', 'ticket']);
+    expect(getActiveQuestThemes(new Date(2026, 9, 11)).map((t) => t.id)).toEqual(['halloween', 'legends', 'detective', 'fairytale', 'ticket']);
+    expect(getActiveQuestThemes(new Date(2026, 9, 20)).map((t) => t.id)).toEqual(['halloween', 'legends', 'detective', 'fairytale', 'ticket']);
   });
 
   it('matches quests by any canonical tag, case- and whitespace-insensitive', () => {
@@ -94,6 +94,20 @@ describe('questThemes', () => {
     expect(getPrimaryQuestTheme(tags, new Date(2026, 6, 15))?.id).toBe('legends');
     expect(getPrimaryQuestTheme(['halloween'], new Date(2026, 6, 15))).toBeNull();
     expect(getPrimaryQuestTheme(['citywalk'], new Date(2026, 9, 20))).toBeNull();
+  });
+
+  // #3822: подборка «Вход по билету» фильтрует каталог по обоим форматам тега,
+  // но подписи темы на карточке не ставит — у признака свой бейдж «Нужен билет».
+  it('collects ticketed quests without a second card badge (#3822)', () => {
+    const ticket = getQuestThemeById('ticket')!;
+    const quests = [
+      { id: 'castle', tags: ['castle', 'ticket-required'] },
+      { id: 'walk', tags: ['citywalk'] },
+    ];
+    expect(filterQuestsByTheme(quests, ticket).map((q) => q.id)).toEqual(['castle']);
+    expect(ticket.label).toBe('Вход по билету');
+    expect(getPrimaryQuestTheme(['ticket-required'], new Date(2026, 6, 15))).toBeNull();
+    expect(getPrimaryQuestTheme(['ticket-required', 'mystic'], new Date(2026, 6, 15))?.id).toBe('legends');
   });
 
   it('resolves theme labels through i18n', () => {

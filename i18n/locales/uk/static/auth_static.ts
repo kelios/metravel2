@@ -1,4 +1,6 @@
 export const authStaticResources = {
+  "authScreen.intent.report.title": "Увійдіть, щоб повідомити про зміну місця",
+  "authScreen.intent.report.subtitle": "Після входу відкриється вибрана точка. Позначку буде надіслано лише після підтвердження.",
   "authScreen.login.title": "З поверненням",
   "authScreen.login.subtitle": "Увійдіть, щоб продовжити з того місця, де зупинилися.",
   "authScreen.register.title": "Створіть акаунт MeTravel",

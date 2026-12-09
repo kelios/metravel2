@@ -1,4 +1,4 @@
-import { isBikeQuest, isLoopQuest } from '@/utils/questAudience';
+import { isBikeQuest, isLoopQuest, isTicketRequiredQuest } from '@/utils/questAudience';
 import { enabledQuestTags, normalizeQuestTags, questTagNames } from '@/utils/questTags';
 
 // Quest.tags is JSONField(default=list) on the backend: untouched rows keep a slug
@@ -54,5 +54,22 @@ describe('enabledQuestTags', () => {
     expect(enabledQuestTags(null)).toEqual([]);
     expect(enabledQuestTags(['kids', 5])).toEqual([]);
     expect(enabledQuestTags('kids')).toEqual([]);
+  });
+});
+
+// #3822: квест на территории по билету — оба формата тегов, выключенный и отсутствующий тег не считаются.
+describe('isTicketRequiredQuest', () => {
+  it('recognizes the tag in a slug list and in a boolean map', () => {
+    expect(isTicketRequiredQuest(['castle', 'ticket-required'])).toBe(true);
+    expect(isTicketRequiredQuest({ 'ticket-required': true })).toBe(true);
+    expect(isTicketRequiredQuest([' Ticket-Required '])).toBe(true);
+  });
+
+  it('ignores a switched-off, absent or malformed tag', () => {
+    expect(isTicketRequiredQuest({ 'ticket-required': false })).toBe(false);
+    expect(isTicketRequiredQuest(['castle'])).toBe(false);
+    expect(isTicketRequiredQuest([])).toBe(false);
+    expect(isTicketRequiredQuest(undefined)).toBe(false);
+    expect(isTicketRequiredQuest('ticket-required')).toBe(false);
   });
 });

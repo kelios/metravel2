@@ -78,3 +78,16 @@ it('lists the same store apps as related_applications in the web manifest', () =
     { platform: 'itunes', url: identity.APP_STORE_APP_URL },
   ])
 })
+
+it('explains the limits of saved offline content without promising an offline map', () => {
+  const host = renderPage()
+  const text = host.textContent || ''
+  expect(text).toContain('Перед поездкой: что доступно офлайн')
+  expect(text).toContain('«Сохранить офлайн» (для квеста — «Скачать офлайн»)')
+  expect(text).toContain('«Офлайн-материалы» без сети')
+  expect(text).toContain('для подгрузки новых областей и построения новых маршрутов нужен интернет')
+  expect(text).not.toContain('путеводители — офлайн')
+  const script = host.querySelector('script[data-seo-jsonld="app-download"]')
+  const graph = JSON.parse(script!.textContent || '{}')['@graph'] as { description: string }[]
+  expect(graph.every(node => !/офлайн/i.test(node.description))).toBe(true)
+})

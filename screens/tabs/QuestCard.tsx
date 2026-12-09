@@ -22,7 +22,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { IMAGE_QUALITY, IMAGE_WIDTHS } from '@/constants/imageContract';
 import { QUEST_CARD_BASE_HEIGHT, QUEST_CARD_PHONE_HEIGHT, QUESTS_GRID_MIN_COLUMN_WIDTH } from '@/constants/questLayout';
 
-import { getQuestAgeBadgeLabel, getQuestAgeCategory } from '@/utils/questAudience';
+import { getQuestAgeBadgeLabel, getQuestAgeCategory, isTicketRequiredQuest } from '@/utils/questAudience';
 import { getPrimaryQuestTheme } from '@/utils/questThemes';
 import { isBikeQuest } from './QuestsScreen.helpers';
 
@@ -98,6 +98,7 @@ function QuestCard({
     const ageCategory = quest.ageCategory ?? getQuestAgeCategory(quest.tags);
     const ageBadgeLabel = getQuestAgeBadgeLabel(ageCategory);
     const isBike = isBikeQuest(quest.tags);
+    const needsTicket = isTicketRequiredQuest(quest.tags);
     // Одна подпись темы (#2377): активная сезонная важнее вечной; ручная тема
     // оформления сайта включает свою подборку и здесь (#2409).
     const theme = getPrimaryQuestTheme(quest.tags, new Date(), activeSeasonalTheme);
@@ -365,12 +366,28 @@ function QuestCard({
                     </View>
                 )}
 
+                {needsTicket && (
+                    <View
+                        style={[
+                            styles.questCardTicketBadge,
+                            // #3822: вход на территорию платный — ниже сложности, возраста и «Вело».
+                            { top: 8 + (difficultyInfo ? 36 : 0) + (ageBadgeLabel ? 36 : 0) + (isBike ? 36 : 0) },
+                        ]}
+                        testID={`quest-card-ticket-${quest.id}`}
+                    >
+                        <Feather name="credit-card" size={12} color={colors.textOnDark} />
+                        <Text style={styles.questCardTicketText} numberOfLines={1}>
+                            {i18nT('quests:screens.tabs.QuestCard.ticketBadge')}
+                        </Text>
+                    </View>
+                )}
+
                 {theme && (
                     <View
                         style={[
                             styles.questCardThemeBadge,
-                            // Тот же правый стек бейджей: ниже сложности, возраста и «Вело».
-                            { top: 8 + (difficultyInfo ? 36 : 0) + (ageBadgeLabel ? 36 : 0) + (isBike ? 36 : 0) },
+                            // Тот же правый стек бейджей: ниже сложности, возраста, «Вело» и билета.
+                            { top: 8 + (difficultyInfo ? 36 : 0) + (ageBadgeLabel ? 36 : 0) + (isBike ? 36 : 0) + (needsTicket ? 36 : 0) },
                         ]}
                         testID={`quest-card-theme-${quest.id}`}
                     >

@@ -113,6 +113,7 @@ module.exports = [
                 type: 'any',
                 value: '',
             },
+            point_role: 'optional',
             poi_info: {
                 is_museum: false,
                 opening_hours: 'ежедневно 10:00–22:00',

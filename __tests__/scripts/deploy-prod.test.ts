@@ -126,7 +126,7 @@ function makeFixture(): Fixture {
   fs.copyFileSync(DEPLOY_SCRIPT, path.join(repo, 'scripts/deploy-prod.sh'))
   // assert-deployable-source.js is the shipped live-revision gate (#3207).
   for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'build-lock.js', 'run-with-build-lock.js', 'run-with-deploy-worktree-lock.py', 'lib/bundleBudgetReport.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
-    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js']) {
+    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js']) {
     const target = path.join(repo, 'scripts', script)
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(path.join(process.cwd(), 'scripts', script), target)
@@ -264,6 +264,39 @@ describe('scripts/deploy-prod.sh', () => {
         canonical_root: fixture.repo, dependency_root: fs.realpathSync(path.join(fixture.repo, 'node_modules')), canonical: true })
       expect(fs.existsSync(fixture.worktree)).toBe(false)
       expect(worktreeCount(fixture)).toBe(1)
+    } finally { removeDir(fixture.root) }
+  })
+
+  it('checks the requested revision using the current operator before capability or build', () => {
+    const fixture = makeFixture()
+    try {
+      const initial = git(fixture.repo, ['rev-parse', 'HEAD'])
+      const checker = 'scripts/lib/installedPatches.js'
+      git(fixture.repo, ['rm', checker])
+      writeFile(path.join(fixture.repo, 'patches/missing-pkg+1.0.0.patch'), '')
+      writeFile(path.join(fixture.repo, 'yarn.lock'), 'missing-pkg@1.0.0:\n  version "1.0.0"')
+      git(fixture.repo, ['add', 'patches', 'yarn.lock'])
+      git(fixture.repo, ['commit', '-qm', 'target with a stale dependency and no checker'])
+      const stale = git(fixture.repo, ['rev-parse', 'HEAD'])
+      git(fixture.repo, ['restore', '--source', initial, '--staged', '--worktree', checker])
+      git(fixture.repo, ['rm', 'patches/missing-pkg+1.0.0.patch'])
+      git(fixture.repo, ['commit', '-qm', 'current operator and dependencies'])
+
+      const result = runDeploy(fixture, [stale])
+      expect(result.status).toBe(1)
+      expect(result.stdout).toContain('missing-pkg (patches/missing-pkg+1.0.0.patch)')
+      expect(result.stdout).toContain('yarn install --frozen-lockfile')
+      expect(result.stdout).not.toContain('✅ Backend SSR')
+      expect(fs.existsSync(fixture.stubOut)).toBe(false)
+
+      const recovery = result.stdout.split('\n').find((line) => line.startsWith('cd ') && line.includes('yarn install --frozen-lockfile'))
+      expect(recovery).toBeDefined()
+      const bin = path.join(fixture.root, 'bin')
+      writeFile(path.join(bin, 'yarn'), '#!/bin/sh\ntest "$*" = "install --frozen-lockfile" && git rev-parse HEAD > node_modules/installed-from', 0o755)
+      const recovered = runFixtureCli(fixture.root, 'sh', ['-c', recovery!], { PATH: `${bin}:${process.env.PATH}` })
+      expect(recovered.status).toBe(0)
+      expect(fs.readFileSync(path.join(fixture.repo, 'node_modules/installed-from'), 'utf8').trim()).toBe(stale)
+      expect(git(fixture.repo, ['rev-parse', 'HEAD'])).not.toBe(stale)
     } finally { removeDir(fixture.root) }
   })
 

@@ -1,0 +1,281 @@
+{
+  "contractVersion": 1,
+  "note": "Решения владельца по гейту доли проверяемых quest-gates (checkCheckableShare, #3787). Ключ — quest_id. verdict: exception — оставлен исключением, unpublished — снят владельцем с публикации, history — гейт зелёный, запись для истории. measured — замер на момент решения (точек, проверяемых обязательных, any_text среди обязательных); квест, у которого доля стала хуже замера (проверяемых меньше, any_text больше, точек меньше при нарушенном поле), снова FAIL. Запись — вердикт, а не индульгенция: переработка квеста требует нового замера.",
+  "known": {
+    "karpacz-duch-gor": {
+      "verdict": "exception",
+      "card": "#3169",
+      "decided": "2026-11-14",
+      "measured": {
+        "steps": 10,
+        "checkable": 3,
+        "freeText": 3
+      },
+      "reason": "Волна R7 (b140ff4b3): переписан сквозным сюжетом, доля оставлена исключением по решению владельца."
+    },
+    "istanbul-galata": {
+      "verdict": "exception",
+      "card": "#3168",
+      "decided": "2026-11-11",
+      "measured": {
+        "steps": 10,
+        "checkable": 5,
+        "freeText": 3
+      },
+      "reason": "Волна R6 (7e5ee0503): переписан, доля оставлена исключением по решению владельца."
+    },
+    "split-dioklecijanova-palaca": {
+      "verdict": "exception",
+      "card": "#3168",
+      "decided": "2026-11-11",
+      "measured": {
+        "steps": 10,
+        "checkable": 5,
+        "freeText": 3
+      },
+      "reason": "Волна R6 (7e5ee0503): переписан, доля оставлена исключением по решению владельца."
+    },
+    "mogilev-night-watch": {
+      "verdict": "exception",
+      "card": "#3167",
+      "decided": "2026-11-11",
+      "measured": {
+        "steps": 11,
+        "checkable": 5,
+        "freeText": 3
+      },
+      "reason": "Волна R5 (bf10b85ae): новый маршрут до площади Звёзд, доля оставлена исключением по решению владельца."
+    },
+    "zheludok-palace": {
+      "verdict": "exception",
+      "card": "#3165",
+      "decided": "2026-11-09",
+      "measured": {
+        "steps": 9,
+        "checkable": 4,
+        "freeText": 3
+      },
+      "reason": "Волна R3 (df1048104): оставлен по решению владельца."
+    },
+    "malbork-marienburg": {
+      "verdict": "exception",
+      "card": "#3777",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 9,
+        "checkable": 1,
+        "freeText": 3
+      },
+      "reason": "Поезд 7 (fb9cae9c6): залит исключением по доле."
+    },
+    "astana-samruk-tree": {
+      "verdict": "exception",
+      "card": "#3775",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 9,
+        "checkable": 5,
+        "freeText": 3
+      },
+      "reason": "Поезд 7 (fb9cae9c6): залит исключением по доле."
+    },
+    "odense-ugly-duckling": {
+      "verdict": "exception",
+      "card": "#3774",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 9,
+        "checkable": 5,
+        "freeText": 3
+      },
+      "reason": "Поезд 7 (fb9cae9c6): залит исключением по доле."
+    },
+    "prague-vysehrad-libuse": {
+      "verdict": "exception",
+      "card": "#3773",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 12,
+        "checkable": 7,
+        "freeText": 4
+      },
+      "reason": "Поезд 7 (fb9cae9c6): any_text 4 при норме ≤3, залит исключением."
+    },
+    "gomel-palace": {
+      "verdict": "exception",
+      "card": "#3798",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 10,
+        "checkable": 4,
+        "freeText": 4
+      },
+      "reason": "Поезд 8 (1f5120c79): залит исключением по доле."
+    },
+    "gomel-soviet": {
+      "verdict": "exception",
+      "card": "#3780",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 8,
+        "checkable": 4,
+        "freeText": 2
+      },
+      "reason": "Поезд 8 (1f5120c79): залит исключением по доле."
+    },
+    "jaworzno-grodek": {
+      "verdict": "history",
+      "card": "#3797",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 12,
+        "checkable": 8,
+        "freeText": 3
+      },
+      "reason": "Поезд 8 (1f5120c79): гейт зелёный, честно проверяемых 3 — запись для истории."
+    },
+    "niedzica-skarb-inkow": {
+      "verdict": "exception",
+      "card": "#3783",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 9,
+        "checkable": 2,
+        "freeText": 3
+      },
+      "reason": "Поезд 9 (7d7790065): квест внутри замка, залит исключением по доле."
+    },
+    "pinsk-polesie": {
+      "verdict": "exception",
+      "card": "#3786",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 10,
+        "checkable": 5,
+        "freeText": 2
+      },
+      "reason": "Поезд 9 (7d7790065): залит исключением по доле."
+    },
+    "nesvizh-radziwill": {
+      "verdict": "exception",
+      "card": "#3785",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 9,
+        "checkable": 5,
+        "freeText": 2
+      },
+      "reason": "Поезд 9 (7d7790065): залит исключением по доле."
+    },
+    "oshmyany-crossroads": {
+      "verdict": "exception",
+      "card": "#3784",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 8,
+        "checkable": 2,
+        "freeText": 4
+      },
+      "reason": "Поезд 9: оставлен как есть по решению владельца."
+    },
+    "leczyca-boruta": {
+      "verdict": "exception",
+      "card": "#3782",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 9,
+        "checkable": 3,
+        "freeText": 2
+      },
+      "reason": "Поезд 10 (cd707fcf3): залит исключением по доле."
+    },
+    "krakow-bike-wanda": {
+      "verdict": "exception",
+      "card": "#3781",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 11,
+        "checkable": 5,
+        "freeText": 3
+      },
+      "reason": "Поезд 10 (cd707fcf3): залит исключением по доле."
+    },
+    "banska-stiavnica-silver-love": {
+      "verdict": "history",
+      "card": "#3779",
+      "decided": "2026-12-08",
+      "measured": {
+        "steps": 12,
+        "checkable": 6,
+        "freeText": 3
+      },
+      "reason": "Поезд 10 (cd707fcf3): гейт 6/6, честно проверяемых 3 — запись для истории."
+    },
+    "mozyr-polesie-capital": {
+      "verdict": "exception",
+      "card": "#3742",
+      "decided": "2026-12-09",
+      "measured": {
+        "steps": 8,
+        "checkable": 3,
+        "freeText": 3
+      },
+      "reason": "Поезд 11 (8967ae3e3): залит исключением по доле."
+    },
+    "vlora-independence": {
+      "verdict": "exception",
+      "card": "#3741",
+      "decided": "2026-12-09",
+      "measured": {
+        "steps": 10,
+        "checkable": 3,
+        "freeText": 3
+      },
+      "reason": "Поезд 11 (8967ae3e3): залит исключением по доле."
+    },
+    "paphos-ktima": {
+      "verdict": "exception",
+      "card": "#3745",
+      "decided": "2026-12-09",
+      "measured": {
+        "steps": 10,
+        "checkable": 3,
+        "freeText": 3
+      },
+      "reason": "Поезд 11 (8967ae3e3): залит исключением по доле."
+    },
+    "szklarska-poreba-glass-town": {
+      "verdict": "exception",
+      "card": "#3744",
+      "decided": "2026-12-09",
+      "measured": {
+        "steps": 8,
+        "checkable": 3,
+        "freeText": 3
+      },
+      "reason": "Поезд 11 (8967ae3e3): залит исключением по доле."
+    },
+    "sleza-swieta-gora": {
+      "verdict": "history",
+      "card": "#3743",
+      "decided": "2026-12-09",
+      "measured": {
+        "steps": 12,
+        "checkable": 6,
+        "freeText": 3
+      },
+      "reason": "Поезд 11 (8967ae3e3): гейт 6/6, честно проверяемых 2 — запись для истории."
+    },
+    "ozero-glubokoe-crystal": {
+      "verdict": "unpublished",
+      "card": "#1652",
+      "decided": "2026-08-31",
+      "measured": {
+        "steps": 10,
+        "checkable": 5,
+        "freeText": 5
+      },
+      "reason": "Снят владельцем (5e7e235c34), на проде 404; data-файл остаётся в корпусе."
+    }
+  }
+}
