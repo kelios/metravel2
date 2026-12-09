@@ -3,6 +3,7 @@
 
 import type { PdfThemeConfig } from '../../../../themes/PdfThemeConfig'
 import type { NormalizedLocation, TravelSectionMeta } from '../types'
+import type { AtlasBasemap } from './basemap'
 
 // Палитра обложечных «журнальных» цветов для маркировки путешествий на карте/в указателе
 export const TRAVEL_PALETTE = [
@@ -38,4 +39,6 @@ export interface RenderAtlasPagesArgs {
   bookTitle?: string
   startPageNumber: number
   escapeHtml?: (value: string) => string
+  /** Растр тайлов под булавками; без него карта рисуется на бумажном фоне. */
+  basemap?: AtlasBasemap | null
 }
