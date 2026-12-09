@@ -1,5 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
-import { ensureAuthedStorageFallback, ensureCurrentTermsAccepted, mockFakeAuthApis } from './helpers/auth'
+import { ensureAuthedStorageFallback, ensureCurrentTermsAccepted } from './helpers/auth'
 import { mobileProfile } from './helpers/mobileProfile'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 
@@ -18,22 +18,67 @@ const ACCOUNT_AVATAR_PNG = Buffer.from(
   'base64',
 )
 
+const unexpectedFixtureRequests = new WeakMap<Page, string[]>()
+
 type ListProbe = { page2Requests: number; allowPage2: boolean; failFirstPage: boolean; page1Requests: number }
+
+function readAuthorFilter(url: URL): { user_id?: string; publication_status?: string[] } | null {
+  try {
+    const where: unknown = JSON.parse(url.searchParams.get('where') || '')
+    return where && typeof where === 'object' && !Array.isArray(where) ? where : null
+  } catch {
+    return null
+  }
+}
+
 
 // The default suite is a guest. This list is the signed-in author's, so the
 // spec opens its own cookie session instead of depending on storageState.
-async function ensureAuthorSession(page: Page) {
+async function ensureAuthorSession(page: Page, origin: string) {
   if (useCiAuthorFixture) {
-    // CI has no live author account or backend. This regression owns the
-    // browser's pagination behavior; keep the local authenticated option below.
-    await page.route('**/api/**', route => {
-      if (route.request().method() !== 'GET') return route.abort()
-      const pathname = new URL(route.request().url()).pathname
-      const json = pathname.startsWith('/api/travels/') ? { data: [], count: 0, total: 0 } : {}
-      return route.fulfill({ json })
+    // All unowned API requests must fail closed, even when the app ignores
+    // them. The scoped pagination handler falls back here for other slices.
+    const unexpected: string[] = []
+    unexpectedFixtureRequests.set(page, unexpected)
+    await page.route(url => url.pathname === '/api' || url.pathname.startsWith('/api/'), route => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (request.method() === 'GET' && url.origin === origin) {
+        if (!url.search) {
+          switch (url.pathname) {
+            case '/api/user/me/':
+              return route.fulfill({ json: { id: fixtureAuthor.id, terms_accepted_current: true } })
+            case '/api/user/blocked/':
+              return route.fulfill({ json: [] })
+            case '/api/user/me/verifications/':
+              return route.fulfill({ json: {} })
+            case `/api/user/${fixtureAuthor.id}/profile/`:
+              return route.fulfill({ json: { id: fixtureAuthor.id, user: fixtureAuthor.id, first_name: fixtureAuthor.name, avatar: null } })
+            case '/api/message-threads/unread-count/':
+              return route.fulfill({ json: { count: 0 } })
+          }
+        }
+        const query = url.searchParams
+        if (url.pathname === '/api/user/blocked/' && query.size === 1 && query.get('page') === '1') {
+          return route.fulfill({ json: { results: [], count: 0, next: null, previous: null } })
+        }
+        if ((url.pathname === '/api/user/subscriptions/' || url.pathname === '/api/user/subscribers/') &&
+            query.size === 3 && query.get('view') === 'compact' && query.get('page') === '1' && query.get('page_size') === '20') {
+          return route.fulfill({ json: { results: [], count: 0, next: null, previous: null } })
+        }
+        if (url.pathname === '/api/travels/' && query.size === 3 && query.get('page') === '1' && query.get('perPage') === '1') {
+          const where = readAuthorFilter(url)
+          const status = where?.publication_status
+          if (where?.user_id === String(fixtureAuthor.id) && Object.keys(where).length === 2 &&
+              Array.isArray(status) && status.length === 2 && status.includes('draft') && status.includes('pending_review')) {
+            return route.fulfill({ json: { data: [], count: 0, total: 0 } })
+          }
+        }
+      }
+      unexpected.push(`${request.method()} ${url.origin}${url.pathname} [query keys: ${Array.from(url.searchParams.keys()).join(', ')}]`)
+      return route.abort()
     })
     await ensureAuthedStorageFallback(page, { userId: String(fixtureAuthor.id), userName: fixtureAuthor.name })
-    await mockFakeAuthApis(page)
     return
   }
 
@@ -69,18 +114,23 @@ async function stubMissingAccountAvatar(page: Page) {
   })
 }
 
-async function interceptAuthorList(page: Page, probe: ListProbe) {
+async function interceptAuthorList(page: Page, probe: ListProbe, origin: string) {
   let template: Record<string, unknown> | undefined = useCiAuthorFixture ? fixtureTravel : undefined
   await page.route(url => url.pathname === '/api/travels/' && url.searchParams.has('where'), async route => {
     if (route.request().method() !== 'GET') return route.fallback()
     const url = new URL(route.request().url())
-    const where = JSON.parse(url.searchParams.get('where') || '{}') as { user_id?: string; publication_status?: string[] }
-    const owner = await page.evaluate(() => localStorage.getItem('userId'))
-    // Counter probes, other authors and publication slices remain live.
-    if (!owner || String(where.user_id) !== owner || where.publication_status || url.searchParams.get('perPage') !== '20') {
+    if (useCiAuthorFixture && url.origin !== origin) return route.fallback()
+    const where = readAuthorFilter(url)
+    const owner = useCiAuthorFixture ? String(fixtureAuthor.id) : await page.evaluate(() => localStorage.getItem('userId'))
+    // Other slices fall back to the explicit allowlist in synthetic mode.
+    if (!owner || !where || String(where.user_id) !== owner || where.publication_status || url.searchParams.get('perPage') !== '20') {
       return route.fallback()
     }
     const pageNumber = Number(url.searchParams.get('page') || 1)
+    if (useCiAuthorFixture && (Object.keys(where).length !== 1 || url.searchParams.size !== 3 ||
+        !['1', '2', '3'].includes(url.searchParams.get('page') ?? ''))) {
+      return route.fallback()
+    }
     if (!template) {
       const response = await route.fetch({ headers: await route.request().allHeaders() })
       expect(response.ok(), 'local author list must be healthy before browser-only injection').toBe(true)
@@ -144,8 +194,8 @@ async function attachProbe(info: TestInfo, probe: ListProbe, errors: ReturnType<
 
 for (const profile of profiles) {
   test.describe(`#3441 ${profile.name}`, () => {
-    test.use(profile.options)
-    test.beforeEach(async ({ page }) => {
+    test.use({ ...profile.options, ...(useCiAuthorFixture ? { serviceWorkers: 'block' } : {}) })
+    test.beforeEach(async ({ page, baseURL }) => {
       const apiUrl = new URL(process.env.E2E_API_URL || 'http://not-configured.invalid')
       expect(['localhost', '127.0.0.1'], 'fault injection requires an explicit loopback API').toContain(apiUrl.hostname)
       expect(apiUrl.protocol).toBe('http:')
@@ -155,14 +205,20 @@ for (const profile of profiles) {
         expect(apiUrl.port).toBe('8000')
       }
       await preacceptCookies(page)
-      await ensureAuthorSession(page)
+      await ensureAuthorSession(page, new URL(baseURL!).origin)
     })
 
-    test('persistent footer, repeated 503, same-page retry appends 20 → 40 cards', async ({ page }, info) => {
+    test.afterEach(async ({ page }) => {
+      if (useCiAuthorFixture) {
+        expect(unexpectedFixtureRequests.get(page), 'unexpected synthetic author API requests').toEqual([])
+      }
+    })
+
+    test('persistent footer, repeated 503, same-page retry appends 20 → 40 cards', async ({ page, baseURL }, info) => {
       const probe: ListProbe = { page2Requests: 0, allowPage2: false, failFirstPage: false, page1Requests: 0 }
       const errors = captureErrors(page)
       await stubMissingAccountAvatar(page)
-      await interceptAuthorList(page, probe)
+      await interceptAuthorList(page, probe, new URL(baseURL!).origin)
       await gotoWithRetry(page, '/profile')
       const cards = page.locator(cardSelector)
       await expect(cards).toHaveCount(20, { timeout: 20_000 })
@@ -198,11 +254,11 @@ for (const profile of profiles) {
       await attachProbe(info, probe, errors)
     })
 
-    test('empty first-page error keeps its existing retry and no next-page footer', async ({ page }, info) => {
+    test('empty first-page error keeps its existing retry and no next-page footer', async ({ page, baseURL }, info) => {
       const probe: ListProbe = { page2Requests: 0, allowPage2: false, failFirstPage: true, page1Requests: 0 }
       const errors = captureErrors(page)
       await stubMissingAccountAvatar(page)
-      await interceptAuthorList(page, probe)
+      await interceptAuthorList(page, probe, new URL(baseURL!).origin)
       await gotoWithRetry(page, '/profile')
       const retry = page.getByRole('button', { name: 'Повторить', exact: true })
       await expect(retry).toBeVisible()
