@@ -34,6 +34,8 @@ const LIBRARY_SOURCE_A = {
   point_id: 14029,
   travel_id: 389,
   article_title: 'Из Мозыря в Микашевичи через Минск',
+  place_description: 'Обзорная площадка у главного входа.',
+  place_description_translations: { pl: 'Taras widokowy przy głównym wejściu.' },
   article_url: '/travels/iz-mozyrya-v-mikashevichi',
   thumbnail_url: 'https://images.example.test/e2e-source-a.png',
   thumbnail_width: 400,
@@ -45,6 +47,7 @@ const LIBRARY_SOURCE_B = {
   point_id: 15688,
   travel_id: 646,
   article_title: 'Минск за выходные: путеводитель по столице Беларуси',
+  place_description: 'Выставочный зал у второго входа.',
   article_url: '/travels/minsk-za-vykhodnye',
   thumbnail_url: 'https://images.example.test/e2e-source-b.png',
   thumbnail_width: 400,
@@ -231,12 +234,14 @@ test.describe('#1568 map place sources — one marker, paged sources', () => {
     const counter = page.getByTestId('place-source-pager-counter')
     await expect(counter).toHaveText('Материал 1 из 2', { timeout: 15_000 })
     await expect.poll(async () => sources.count, { timeout: 10_000 }).toBe(1)
+    await expect(page.getByTestId('map-place-description')).toHaveText(LIBRARY_SOURCE_A.place_description)
 
     await expect(page.getByTestId('popup-article-action').first()).toBeVisible()
 
     // Вперёд: второй материал со своей статьёй.
     await page.getByTestId('place-source-pager-next').click()
     await expect(counter).toHaveText('Материал 2 из 2', { timeout: 10_000 })
+    await expect(page.getByTestId('map-place-description')).toHaveText(LIBRARY_SOURCE_B.place_description)
 
     // Назад: снова первый.
     await page.getByTestId('place-source-pager-prev').click()
@@ -277,6 +282,7 @@ test.describe('#1568 map place sources — one marker, paged sources', () => {
     if (!opened) await expect(overlayClose).toBeVisible({ timeout: 10_000 })
 
     await expect(page.getByTestId('place-source-pager')).toHaveCount(0)
+    await expect(page.getByTestId('map-place-description')).toHaveCount(0)
     expect(sources.count).toBe(0)
     // Grouped DTO: id статьи в primary_source — slug-запроса нет (#1963).
     expect(sources.slugRequests).toBe(0)
@@ -305,9 +311,11 @@ test.describe('#1568 map place sources — mobile web surface', () => {
     const counter = page.getByTestId('place-source-pager-counter')
     await expect(counter).toHaveText('Материал 1 из 2', { timeout: 15_000 })
     await expect.poll(async () => sources.count, { timeout: 10_000 }).toBe(1)
+    await expect(page.getByTestId('map-place-description')).toHaveText(LIBRARY_SOURCE_A.place_description)
 
     await page.getByTestId('place-source-pager-next').tap()
     await expect(counter).toHaveText('Материал 2 из 2', { timeout: 10_000 })
+    await expect(page.getByTestId('map-place-description')).toHaveText(LIBRARY_SOURCE_B.place_description)
 
     await page.getByTestId('place-source-pager-prev').tap()
     await expect(counter).toHaveText('Материал 1 из 2', { timeout: 10_000 })
@@ -316,3 +324,62 @@ test.describe('#1568 map place sources — mobile web surface', () => {
     expect(sources.slugRequests).toBe(0)
   })
 })
+
+for (const width of [390, 1440]) {
+  test.describe(`#3604 exact linked point at ${width}px`, () => {
+    test.use(width === 390 ? mobileProfile({ deviceScaleFactor: 1 }) : { viewport: { width, height: 900 } })
+
+    test('@smoke loads the selected article point description without borrowing sibling text', async ({ page }) => {
+      test.setTimeout(120_000)
+      await preacceptCookies(page)
+      await page.addInitScript(() => {
+        window.localStorage.setItem('metravel_map_onboarding_completed', 'true')
+        window.localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
+          version: 1, mode: 'explicit', locale: 'pl',
+        }))
+      })
+      await installMapMocks(page)
+      const responses = new Map<number, { source_id: string; point_id: number; travel_id: number; article_url: string }>([
+        [LIBRARY_SOURCE_A.point_id, LIBRARY_SOURCE_A],
+        [LIBRARY_SOURCE_B.point_id, LIBRARY_SOURCE_B],
+        [15687, {
+          source_id: '15687', point_id: 15687, travel_id: 124,
+          article_url: '/travels/empty-description-control',
+        }],
+      ])
+      await page.route(/\/api\/map\/point-source\/\d+\//, async (route) => {
+        const responseUrl = new URL(route.request().url())
+        const pointId = Number(responseUrl.pathname.split('/').filter(Boolean).at(-1))
+        const anchorId = Number(responseUrl.searchParams.get('anchor_point_id'))
+        const sameCanonicalPlace = pointId === LIBRARY_SOURCE_B.point_id && anchorId === LIBRARY_SOURCE_A.point_id
+        const data = pointId === anchorId || sameCanonicalPlace ? responses.get(pointId) : undefined
+        await route.fulfill(data ? { json: data } : { status: 404 })
+      })
+
+      for (const [source, expected] of [
+        [LIBRARY_SOURCE_B, LIBRARY_SOURCE_B.place_description],
+        [LIBRARY_SOURCE_A, LIBRARY_SOURCE_A.place_description_translations.pl],
+        [responses.get(15687)!, null],
+      ] as const) {
+        const query = new URLSearchParams({
+          lat: LIBRARY_ROW_A.lat,
+          lng: LIBRARY_ROW_A.lng,
+          radius: '5',
+          focusPlace: '1',
+          placeId: String(source === LIBRARY_SOURCE_B ? LIBRARY_SOURCE_A.point_id : source.point_id),
+          placeSourcePointId: String(source.point_id),
+          placeTitle: 'Punkt na mapie',
+          placeTravelUrl: source.article_url,
+          placeTravelId: String(source.travel_id),
+        })
+        const exactResponse = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/map/point-source/${source.point_id}/`) && r.ok())
+        await page.goto(`/map?${query}`, { waitUntil: 'domcontentloaded' })
+        await exactResponse
+        const caption = page.getByTestId('map-place-description')
+        await expect(page.getByTestId('popup-article-action').first()).toBeVisible()
+        if (expected) await expect(caption).toHaveText(expected)
+        else await expect(caption).toHaveCount(0)
+      }
+    })
+  })
+}

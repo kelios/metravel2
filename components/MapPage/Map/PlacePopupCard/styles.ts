@@ -553,6 +553,11 @@ export const getStyles = (
       letterSpacing: 0,
       ...webLineClamp(bottomCardLayout ? 2 : splitLayout ? 2 : bp === 'narrow' ? 3 : 2),
     },
+    descriptionText: {
+      color: colors.text,
+      fontSize: fs.small,
+      lineHeight: fs.small * 1.45,
+    },
     subtitleText: {
       fontSize: bottomCardLayout ? fs.small - 1 : compactLayout ? fs.small - 1 : splitLayout ? fs.small + 1 : fs.small,
       color: colors.textMuted,
