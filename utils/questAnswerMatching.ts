@@ -27,10 +27,10 @@
 //   - короткое слово (до 8 букв) опечаток не прощает: `камешки` и `кафешки` — разные слова.
 
 import { parseQuestNumber } from '@/utils/questNumericAnswer'
+import { UNIVERSAL_QUEST_ANSWER_NORMALIZER } from '@/utils/questAnswerNormalization'
 import {
     QUEST_ANSWER_LANGUAGE_PROFILES,
     questAnswerLanguageProfiles,
-    resolveQuestAnswerLanguageProfile,
     type QuestAnswerLanguageProfile,
 } from '@/utils/questAnswerLanguageProfiles'
 
@@ -88,7 +88,7 @@ export function boundedEditDistance(a: string, b: string, limit: number): number
 const ALL_NUMERALS: ReadonlySet<string> = new Set(
     Object.values(QUEST_ANSWER_LANGUAGE_PROFILES).flatMap((profile) => [...profile.numerals]),
 )
-const foldForNumerals = resolveQuestAnswerLanguageProfile('und').normalize
+const foldForNumerals = UNIVERSAL_QUEST_ANSWER_NORMALIZER.normalize
 
 const isNumeralWord = (word: string): boolean =>
     ALL_NUMERALS.has(word) || ALL_NUMERALS.has(foldForNumerals(word)) || parseQuestNumber(word) !== null

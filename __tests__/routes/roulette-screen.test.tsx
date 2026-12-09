@@ -319,7 +319,7 @@ describe('RouletteScreen', () => {
 
   it('shows just the two predicted slots for a settled two-route pool', async () => {
     const { getByText, queryByText, unmount } = await setupWeb({}, 2);
-    expect(getByText('Нажми на компас: покажем два маршрута.')).toBeTruthy();
+    expect(getByText('Нажми на компас: покажем 2 маршрута.')).toBeTruthy();
     expect(getByText('Идея 1')).toBeTruthy();
     expect(getByText('Идея 2')).toBeTruthy();
     expect(queryByText('Идея 3')).toBeNull();
@@ -333,7 +333,7 @@ describe('RouletteScreen', () => {
       { data: [route], total: 1, refetch }, 1,
     );
 
-    expect(getByText('Нажми на компас: покажем один маршрут.')).toBeTruthy();
+    expect(getByText('Нажми на компас: покажем 1 маршрут.')).toBeTruthy();
     expect(queryByText('Идея 2')).toBeNull();
     await fireEvent.press(getByLabelText('Крутить рулетку'));
 
