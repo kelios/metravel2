@@ -22,6 +22,7 @@ jest.mock('@/i18n', () => ({
 const originalPlatform = Platform.OS
 
 const props = {
+  formId: 'about-contact',
   response: { text: '', error: false },
   hp: '',
   onChangeHp: jest.fn(),
@@ -77,6 +78,28 @@ describe('ContactForm honeypot boundary', () => {
     const honeypot = getByTestId('contact-form-honeypot', { includeHiddenElements: true })
     expect(honeypot.props['aria-hidden']).toBe(true)
     expect(honeypot.props.tabIndex).toBe(-1)
+  })
+
+  it('associates the visible email error with the field and retains an empty live region after correction', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    const { getByPlaceholderText, getByText, queryByText, getByTestId, rerender } = await render(
+      <ContactForm {...props} email="qa" invalidEmail />,
+    )
+    const getEmail = () => getByPlaceholderText('home:components.about.ContactForm.email_9d826bfd')
+    const emailError = () => getByText('home:components.about.ContactForm.nevernyy_e_mail_31ba55fd')
+    const id = getEmail().props['aria-describedby']
+    const liveRegion = () => getByTestId('contact-email-error')
+    expect(getEmail().props['aria-invalid']).toBe(true)
+    expect(id).toBeTruthy()
+    expect(liveRegion().props.id).toBe(id)
+    expect(liveRegion().props['aria-live']).toBe('polite')
+    expect(liveRegion()).toHaveTextContent(emailError().props.children)
+
+    await rerender(<ContactForm {...props} email="qa@example.com" />)
+    expect(getEmail().props['aria-invalid']).toBeUndefined()
+    expect(getEmail().props['aria-describedby']).toBeUndefined()
+    expect(queryByText('home:components.about.ContactForm.nevernyy_e_mail_31ba55fd')).toBeNull()
+    expect(liveRegion()?.props['aria-live']).toBe('polite')
   })
 
   it.each(['web', 'ios', 'android'])('shows the keyboard shortcut hint only on web (%s)', async (os) => {

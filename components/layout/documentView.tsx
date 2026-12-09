@@ -118,8 +118,13 @@ export function useRootDocumentView(pathname: string, segments: readonly string[
   }), [kind, pathname, denied, deniedPathname, bookHydration, bookHydrationPathname])
 }
 
+export function hasRouteOwnedMainLandmark(pathname?: string): boolean {
+  return pathname === '/offline' || pathname === '/roulette'
+}
+
 export function hasPostHeaderSkipTarget(pathname?: string): boolean {
-  return pathname === '/' || pathname === '/search' || /^\/travels\/[^/]+$/.test(pathname ?? '')
+  return pathname === '/' || pathname === '/search' || hasRouteOwnedMainLandmark(pathname)
+    || /^\/travels\/[^/]+$/.test(pathname ?? '')
 }
 
 export function getDocumentPresentation(view: DocumentView) {

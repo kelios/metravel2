@@ -1,6 +1,6 @@
 /* Global CSS for web - box-sizing fix */
 
-#route-main-content {
+#route-main-content:not(main):not([role="main"]) {
   position: absolute;
   width: 1px;
   height: 1px;

@@ -110,7 +110,7 @@ function AppDownloadScreen() {
                 {...breakpointLayoutProps(APP_DOWNLOAD_LAYOUT, 'featureCard')}
               >
                 <Feather name={f.icon} size={28} color={colors.primary} style={styles.featureIcon} />
-                <Heading level={4} color={colors.text}>
+                <Heading level={3} color={colors.text}>
                   {f.title}
                 </Heading>
                 <Body color={colors.textMuted} style={styles.featureText}>
@@ -134,7 +134,7 @@ function AppDownloadScreen() {
                   </Body>
                 </View>
                 <View style={styles.stepBody}>
-                  <Heading level={4} color={colors.text}>
+                  <Heading level={3} color={colors.text}>
                     {s.title}
                   </Heading>
                   <Body color={colors.textMuted}>{s.text}</Body>

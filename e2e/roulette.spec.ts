@@ -117,6 +117,14 @@ for (const mobile of [true, false]) {
         return route.fulfill({ json: { data: candidates.length ? [candidates[0], ...candidates] : [], total: candidates.length } });
       });
       await page.goto('/roulette', { waitUntil: 'domcontentloaded' });
+      const main = page.getByRole('main');
+      await expect(main).toHaveCount(1);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+      const skipMain = page.locator('a[data-skip-link][href="#route-main-content"]');
+      await skipMain.focus();
+      await skipMain.press('Enter');
+      await expect(main).toHaveAttribute('id', 'route-main-content');
+      await expect(main).toBeFocused();
       const activate = async (locator: import('@playwright/test').Locator) => {
         if (mobile) await locator.tap();
         else { await locator.focus(); await page.keyboard.press('Enter'); }
