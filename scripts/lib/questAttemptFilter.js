@@ -26,12 +26,15 @@ const vm = require('vm')
 const { createRequire } = require('module')
 const { execFileSync } = require('child_process')
 
-// Единственный список служебных аккаунтов отчётов по попыткам (его же берёт
-// scripts/quest-funnel.js). Staff и superuser отсекаются по флагам users;
-// здесь — те, кого флаги не покрывают или могут перестать покрывать:
-// 104 — e2e-аккаунт `E2E_EMAIL` (#2302), 120 — демо-вход App Review
-// «Редакция metravel»: не staff, но и не игрок.
-const TEST_ACCOUNT_USER_IDS = Object.freeze([104, 120])
+// Служебные входы, которые не staff на бэкенде, но и не читатели: 120 — демо-вход
+// App Review «Редакция metravel». Этот же список берёт воронка
+// (scripts/quest-funnel.js), а он обязан совпадать с SERVICE_ACCOUNT_USER_IDS
+// аналитики сайта (utils/analyticsInlineScript.ts; равенство держит
+// analyticsInlineScript.test.ts). Staff и superuser отсекаются по флагам users.
+const SERVICE_ACCOUNT_USER_IDS = Object.freeze([120])
+// Только для разбора попыток: 104 — e2e-аккаунт `E2E_EMAIL` (#2302). Его
+// прогоны пишут попытки ответов, но в воронку и аналитику он не входит.
+const TEST_ACCOUNT_USER_IDS = Object.freeze([...SERVICE_ACCOUNT_USER_IDS, 104])
 // 06.08.2026 — день запуска телеметрии ответов; строки того дня писал клиент
 // разработки, а не игроки.
 const TELEMETRY_CLEAN_SINCE = '2026-08-07'
@@ -478,6 +481,7 @@ module.exports = {
   DROP_REASON,
   DROP_REASON_LABEL,
   STUB_INPUT_PATTERN_SOURCE,
+  SERVICE_ACCOUNT_USER_IDS,
   TELEMETRY_CLEAN_SINCE,
   TEST_ACCOUNT_USER_IDS,
   aggregateAttempts,

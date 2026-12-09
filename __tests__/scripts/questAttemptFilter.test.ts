@@ -12,6 +12,7 @@ import path from 'path'
 const {
   DROP_REASON,
   STUB_INPUT_PATTERN_SOURCE,
+  SERVICE_ACCOUNT_USER_IDS,
   TEST_ACCOUNT_USER_IDS,
   aggregateAttempts,
   buildAttemptsSql,
@@ -386,9 +387,10 @@ describe('buildAttemptsSql', () => {
     expect(parseSinceDays('365d')).toBe(365)
   })
 
-  it('список служебных аккаунтов один на insights и воронку', () => {
-    expect(EXCLUDED_USER_IDS).toBe(TEST_ACCOUNT_USER_IDS)
-    expect(TEST_ACCOUNT_USER_IDS).toEqual(expect.arrayContaining([104, 120]))
+  it('служебные аккаунты воронки — подмножество отсеянных в попытках, e2e только в попытках', () => {
+    expect(EXCLUDED_USER_IDS).toBe(SERVICE_ACCOUNT_USER_IDS)
+    expect(TEST_ACCOUNT_USER_IDS).toEqual(expect.arrayContaining([...SERVICE_ACCOUNT_USER_IDS, 104]))
+    expect(EXCLUDED_USER_IDS).not.toContain(104)
   })
 })
 
