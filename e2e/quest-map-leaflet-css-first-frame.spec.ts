@@ -149,6 +149,15 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           },
           points,
         })
+        await page.route(url => url.origin === origin && url.pathname === `/api/quests/by-city/${quest.city.id}/` &&
+          url.searchParams.size === 1 && url.searchParams.get('lang') === 'ru', (route) => {
+          if (route.request().method() !== 'GET') return route.fallback()
+          return route.fulfill({ json: [{
+            id: 91_724, quest_id: 'e2e-quest-map-css-first-frame', title: 'E2E-квест карты: первый кадр',
+            points: points.length, city_id: String(quest.city.id), city_name: quest.city.name,
+            country_code: 'BY', lat: firstPoint.lat, lng: firstPoint.lng, tags: [], cover_url: null,
+          }] })
+        })
         const raw = {
           requestFailures: [] as Array<{ url: string; error: string | null; canceledFixtureRecommendation: boolean }>,
           finishedFixtureRecommendations: [] as string[],
@@ -385,7 +394,9 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
             }
             for (let index = 1; index < probe.geometryFrames.length; index += 1) {
               expect(parentMovementIsExplained(probe.geometryFrames[index - 1], probe.geometryFrames[index], probe.actions),
-                `${label}: unexplained parent movement at geometry frame ${index}`).toBe(true)
+                `${label}: unexplained parent movement at geometry frame ${index}; ${JSON.stringify({
+                  previous: probe.geometryFrames[index - 1], current: probe.geometryFrames[index], shifts: probe.layoutShifts,
+                })}`).toBe(true)
             }
             expect(probe.firstTilePosition, `${label}: first tile inserted before layout CSS`).toBe('absolute')
             expect(probe.mapShifts, `${label}: layout shift from map nodes`).toEqual([])
@@ -396,9 +407,14 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           await page.waitForLoadState('networkidle')
           const recommendationsBeforeReload = raw.finishedFixtureRecommendations.length
           expect(recommendationsBeforeReload, 'quest start: mocked recommendations completed').toBeGreaterThan(0)
+          // This reload tests a resumed step, not a simultaneous progress write.
+          await expect.poll(() => quest.lastPatch()?.current_index, {
+            message: 'first step persisted before the cold reload',
+          }).toBe(1)
           cssGate = resetCssGate()
           await page.reload({ waitUntil: 'domcontentloaded' })
           await check('cold reload')
+          expect((await readProbe(page)).geometryFrames[0]?.activeCard.kind).toBe('step')
           await page.waitForLoadState('networkidle')
           expect(raw.finishedFixtureRecommendations.length, 'cold reload: mocked recommendations completed')
             .toBeGreaterThan(recommendationsBeforeReload)
