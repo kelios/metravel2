@@ -162,3 +162,117 @@ index 0dedc7f..f8b2b45 100644
  function removeReplacedRouteFromHistory(previousState, nextState) {
      const replacedRouteKey = previousState.routes[previousState.index]?.key;
      const focusedRouteKey = nextState.routes[nextState.index]?.key;
+diff --git a/node_modules/expo-router/build/global-state/browserHistory.js b/node_modules/expo-router/build/global-state/browserHistory.js
+index d750455..c5e8d75 100644
+--- a/node_modules/expo-router/build/global-state/browserHistory.js
++++ b/node_modules/expo-router/build/global-state/browserHistory.js
+@@ -54,12 +54,13 @@ function createBrowserHistory(state, config) {
+         ]
+     };
+ }
+-function createReplaceEvent(id, path) {
++function createReplaceEvent(id, path, expectedBrowserEntry) {
+     return {
+         type: 'browser-history',
+         op: 'replace',
+         entryId: id,
+-        path
++        path,
++        ...(expectedBrowserEntry ? { expectedBrowserEntry } : {})
+     };
+ }
+ function applyRouterHistoryAction(history, nextState, config, action) {
+@@ -76,7 +77,7 @@ function applyRouterHistoryAction(history, nextState, config, action) {
+     // while nested routers compose their instructions, where it can override a child push.
+     return selectAndUpdateHistoryEntry(history, history.index, nextState, path);
+ }
+-/** Adds a snapshot and assigns its ID to a new or already-created browser entry. */ function addHistoryEntry(history, state, path, browserOperation) {
++/** Adds a snapshot and assigns its ID to a new or already-created browser entry. */ function addHistoryEntry(history, state, path, browserOperation, expectedBrowserEntry) {
+     const id = `${history.idPrefix}:${history.entrySeq}`;
+     // Navigating after Back discards the forward branch: A -> B, Back, then C becomes A -> C.
+     const entries = [
+@@ -99,7 +100,8 @@ function applyRouterHistoryAction(history, nextState, config, action) {
+                 type: 'browser-history',
+                 op: browserOperation,
+                 entryId: id,
+-                path
++                path,
++                ...(expectedBrowserEntry ? { expectedBrowserEntry } : {})
+             }
+         ]
+     };
+@@ -241,7 +243,7 @@ function restoreUntrackedEntry(history, result, change, config, reduce) {
+         // The browser created this entry (e.g. a hash link). Assign an ID without pushing it again.
+         return {
+             result: reduced,
+-            ...addHistoryEntry(history, reduced.state, path, 'replace')
++            ...addHistoryEntry(history, reduced.state, path, 'replace', change)
+         };
+     }
+     // An ID from a previous page load has no saved snapshot. Start tracking from this entry.
+@@ -259,7 +261,7 @@ function restoreUntrackedEntry(history, result, change, config, reduce) {
+             index: 0
+         },
+         events: [
+-            createReplaceEvent(change.id, path)
++            createReplaceEvent(change.id, path, change)
+         ]
+     };
+ }
+diff --git a/node_modules/expo-router/build/global-state/browserHistory.types.d.ts b/node_modules/expo-router/build/global-state/browserHistory.types.d.ts
+index 5b2aa1a..dfc33a1 100644
+--- a/node_modules/expo-router/build/global-state/browserHistory.types.d.ts
++++ b/node_modules/expo-router/build/global-state/browserHistory.types.d.ts
+@@ -20,6 +20,7 @@ export type BrowserHistoryEvent = {
+     op: 'push' | 'replace';
+     entryId: string;
+     path: string;
++    expectedBrowserEntry?: BrowserHistoryChange;
+ } | {
+     type: 'browser-history';
+     op: 'go';
+@@ -33,6 +34,7 @@ export type ReducibleIntent = Exclude<RoutingIntent, {
+ export type BrowserHistoryChange = {
+     id: string | null;
+     path: string;
++    key?: string;
+ };
+ export type BrowserHistoryAdapter = {
+     /** Runs a browser command produced by the navigation reducer. Commands run in order. */
+diff --git a/node_modules/expo-router/build/global-state/browserHistoryAdapter.js b/node_modules/expo-router/build/global-state/browserHistoryAdapter.js
+index 3fc693e..0cb3352 100644
+--- a/node_modules/expo-router/build/global-state/browserHistoryAdapter.js
++++ b/node_modules/expo-router/build/global-state/browserHistoryAdapter.js
+@@ -15,7 +15,8 @@ function readChange() {
+     const { pathname, search, hash } = window.location;
+     return {
+         id: typeof id === 'string' ? id : null,
+-        path: pathname + search + hash
++        path: pathname + search + hash,
++        key: window.navigation?.currentEntry?.key
+     };
+ }
+ function createBrowserHistoryAdapter() {
+@@ -84,9 +85,21 @@ function createBrowserHistoryAdapter() {
+                 case 'push':
+                     push(event.entryId, event.path);
+                     return undefined;
+-                case 'replace':
++                case 'replace': {
++                    // Register browser-originated entries only if this is still the
++                    // entry observed by the reducer. In particular, Back can select
++                    // the source while a native hash entry awaits registration.
++                    const expected = event.expectedBrowserEntry;
++                    if (expected) {
++                        const current = readChange();
++                        if (current.id !== expected.id || current.path !== expected.path ||
++                            (expected.key != null && current.key !== expected.key)) {
++                            return undefined;
++                        }
++                    }
+                     replace(event.entryId, event.path);
+                     return undefined;
++                }
+                 case 'go':
+                     return go(event.delta);
+             }
