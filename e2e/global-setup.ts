@@ -5,6 +5,7 @@ import { getTravelsListPath } from './helpers/routes';
 import { acceptAuthTerms, ensureCurrentTermsAccepted, webAuthTokenFromCookies } from './helpers/auth';
 
 const { resolveE2EAuthMode, resolveE2ETargets } = require('../scripts/e2e-target-safety');
+const { MIN_SERVER_TIMEOUT_MS, resolveE2EStartupBudget } = require('../scripts/e2e-startup-budget');
 
 const STORAGE_STATE_PATH = 'e2e/.auth/storageState.json';
 const STORAGE_STATE_B_PATH = 'e2e/.auth/storageState.b.json';
@@ -305,7 +306,8 @@ export default async function globalSetup(config: FullConfig) {
   }
 
   // `webServer` can be started in parallel with `globalSetup`. Avoid flaky connection refused errors.
-  await waitForBaseURL(baseURL, 600_000);
+  const externallyManaged = process.env.E2E_NO_WEBSERVER === '1' && Boolean(process.env.BASE_URL);
+  await waitForBaseURL(baseURL, externallyManaged ? MIN_SERVER_TIMEOUT_MS : resolveE2EStartupBudget().serverTimeoutMs);
 
   if (authMode === 'guest') {
     const browser = await chromium.launch();

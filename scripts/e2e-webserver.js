@@ -197,8 +197,7 @@ function describeBuildExit(child) {
   return null;
 }
 
-async function waitForBuildArtifact(child, isReady, artifactName, timeoutMs) {
-  const startedAt = Date.now();
+async function waitForBuildArtifact(child, isReady, artifactName, { startedAt, timeoutMs }) {
   while (true) {
     const exit = describeBuildExit(child);
     // A nonzero exit is still a failure if the exporter left behind a file.
@@ -484,9 +483,10 @@ function getGitBuildStamp(cwd) {
   return result;
 }
 
+const { resolveE2EStartupBudget } = require('./e2e-startup-budget');
+
 async function main() {
-  const buildTimeoutMs = Number(process.env.E2E_BUILD_TIMEOUT_MS || '540000'); // 9 minutes
-  const buildExitGraceMs = Number(process.env.E2E_BUILD_EXIT_GRACE_MS || '15000');
+  const { exportTimeoutMs: buildTimeoutMs, exitGraceMs: buildExitGraceMs } = resolveE2EStartupBudget();
   const e2eWebPort = Number(process.env.E2E_WEB_PORT || '8085');
   const e2eApiBase = `http://127.0.0.1:${e2eWebPort}`;
   const forceRebuild = String(process.env.E2E_FORCE_REBUILD || '') === '1';
@@ -564,6 +564,7 @@ async function main() {
             process.platform === 'win32'
               ? ['/d', '/s', '/c', 'npm run build:web -- --no-bytecode --clear']
               : ['run', 'build:web', '--', '--no-bytecode', '--clear'];
+          const exportBudget = { startedAt: Date.now(), timeoutMs: buildTimeoutMs };
           const build = spawn(buildCommand, buildArgs, {
             cwd: rootDir,
             stdio: ['ignore', 'pipe', 'pipe'],
@@ -580,10 +581,10 @@ async function main() {
           let buildFailure = null;
           let stopFailure = null;
           const buildLifecycle = async () => {
-            await waitForBuildArtifact(build, () => fs.existsSync(distIndex), distIndex, buildTimeoutMs);
-            await waitForBuildArtifact(build, hasEntryBundleSync, `entry bundle in ${distJsDir}`, buildTimeoutMs);
+            await waitForBuildArtifact(build, () => fs.existsSync(distIndex), distIndex, exportBudget);
+            await waitForBuildArtifact(build, hasEntryBundleSync, `entry bundle in ${distJsDir}`, exportBudget);
             for (const requiredRoutePath of requiredStaticRoutePaths) {
-              await waitForBuildArtifact(build, () => fs.existsSync(requiredRoutePath), requiredRoutePath, buildTimeoutMs);
+              await waitForBuildArtifact(build, () => fs.existsSync(requiredRoutePath), requiredRoutePath, exportBudget);
             }
 
             const exitedWithoutInterruption = await waitForProcessExit(build, buildExitGraceMs);

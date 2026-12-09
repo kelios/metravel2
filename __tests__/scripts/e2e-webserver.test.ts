@@ -14,6 +14,26 @@ const {
   withTemporaryEnvOverrides,
 } = require('../../scripts/e2e-webserver');
 
+const { resolveE2EStartupBudget } = require('../../scripts/e2e-startup-budget');
+
+describe('e2e startup budgets', () => {
+  it.each([
+    [{}, 540_000, 600_000],
+    [{ CI: 'true' }, 900_000, 960_000],
+    [{ CI: 'true', E2E_BUILD_TIMEOUT_MS: '720000' }, 720_000, 780_000],
+    [{ E2E_BUILD_TIMEOUT_MS: '1000' }, 1000, 600_000],
+    [{ CI: 'true', E2E_BUILD_TIMEOUT_MS: 'Infinity' }, 900_000, 960_000],
+    [{ E2E_BUILD_TIMEOUT_MS: '-1' }, 540_000, 600_000],
+  ])('keeps the web-server deadline outside the build deadline (%j)', (env, exportTimeoutMs, serverTimeoutMs) => {
+    expect(resolveE2EStartupBudget(env)).toEqual({ exportTimeoutMs, exitGraceMs: 15_000, serverTimeoutMs });
+  });
+
+  it('reserves an explicitly longer exit grace in the outer deadline', () => {
+    expect(resolveE2EStartupBudget({ CI: 'true', E2E_BUILD_EXIT_GRACE_MS: '75000' }))
+      .toEqual({ exportTimeoutMs: 900_000, exitGraceMs: 75_000, serverTimeoutMs: 1_020_000 });
+  });
+});
+
 describe('e2e webserver build lifecycle', () => {
   it.each([
     { exitCode: 23, signalCode: null, message: 'exited with code 23 while waiting for dist/index.html' },
@@ -23,7 +43,7 @@ describe('e2e webserver build lifecycle', () => {
     jest.useFakeTimers();
     const child: { exitCode: number | null; signalCode: string | null } = { exitCode: null, signalCode: null };
     try {
-      const completed = expect(waitForBuildArtifact(child, () => false, 'dist/index.html', 540_000))
+      const completed = expect(waitForBuildArtifact(child, () => false, 'dist/index.html', { startedAt: Date.now(), timeoutMs: 540_000 }))
         .rejects.toThrow(message);
       child.exitCode = exitCode;
       child.signalCode = signalCode;
@@ -35,17 +55,36 @@ describe('e2e webserver build lifecycle', () => {
   });
 
   it('does not accept an artifact left by a failed exporter', async () => {
-    await expect(waitForBuildArtifact({ exitCode: 1, signalCode: null }, () => true, 'dist/index.html', 540_000))
+    await expect(waitForBuildArtifact({ exitCode: 1, signalCode: null }, () => true, 'dist/index.html', { startedAt: Date.now(), timeoutMs: 540_000 }))
       .rejects.toThrow('exited with code 1 while waiting for dist/index.html');
   });
 
   it('accepts a complete artifact after a successful exit', async () => {
-    await expect(waitForBuildArtifact({ exitCode: 0, signalCode: null }, () => true, 'dist/index.html', 540_000))
+    await expect(waitForBuildArtifact({ exitCode: 0, signalCode: null }, () => true, 'dist/index.html', { startedAt: Date.now(), timeoutMs: 540_000 }))
       .resolves.toBeUndefined();
   });
 
+  it('shares one export deadline across a late first artifact and missing later artifacts', async () => {
+    jest.useFakeTimers();
+    const child = { exitCode: null, signalCode: null };
+    const budget = { startedAt: Date.now(), timeoutMs: 1000 };
+    let indexReady = false;
+    try {
+      const completed = expect((async () => {
+        await waitForBuildArtifact(child, () => indexReady, 'dist/index.html', budget);
+        await waitForBuildArtifact(child, () => false, 'entry.js', budget);
+      })()).rejects.toThrow('Timed out waiting for entry.js (1000ms); web export still running');
+      indexReady = true;
+      await jest.advanceTimersByTimeAsync(500);
+      await jest.advanceTimersByTimeAsync(500);
+      await completed;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('distinguishes a live timeout from an already exited exporter', async () => {
-    await expect(waitForBuildArtifact({ exitCode: null, signalCode: null }, () => false, 'dist/index.html', 1))
+    await expect(waitForBuildArtifact({ exitCode: null, signalCode: null }, () => false, 'dist/index.html', { startedAt: Date.now(), timeoutMs: 1 }))
       .rejects.toThrow('Timed out waiting for dist/index.html (1ms); web export still running');
   });
 

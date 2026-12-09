@@ -266,7 +266,8 @@ jobs:
   e2e-selective:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Keep time for the full selected browser suite after a cold export.
+    timeout-minutes: 60
 
     steps:
       - name: Checkout

@@ -28,6 +28,8 @@ clearColorEnv();
 const E2E_WEB_PORT = Number(process.env.E2E_WEB_PORT || '8085');
 const baseURL = process.env.BASE_URL || `http://127.0.0.1:${E2E_WEB_PORT}`;
 const USE_EXISTING_SERVER = process.env.E2E_NO_WEBSERVER === '1' && !!process.env.BASE_URL;
+const { resolveE2EStartupBudget } = require('./scripts/e2e-startup-budget');
+const { serverTimeoutMs } = resolveE2EStartupBudget();
 const webServerEnv = { ...process.env } as Record<string, string | undefined>;
 
 // Regression E2E is fail-closed: an omitted target means the local backend, never production.
@@ -86,7 +88,8 @@ export default defineConfig({
         // Local runs can leave the dev server running if Playwright is interrupted.
         // Reuse it instead of failing with EADDRINUSE.
         reuseExistingServer: process.env.CI ? false : true,
-        timeout: 600_000,
+        timeout: serverTimeoutMs,
+        stdout: process.env.CI ? 'pipe' : 'ignore',
         env: {
           ...webServerEnv,
           E2E_WEB_PORT: String(E2E_WEB_PORT),
