@@ -117,8 +117,25 @@ const readControlCssFixture = (page: Page) => page.evaluate(() => {
 test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #2332)', () => {
   for (const width of [390, 1280]) {
     for (const cssMode of ['immediate', 'late', 'failed'] as const) {
-      test(`${width}px ${cssMode} CSS: first tiles and complete controls keep their geometry`, async ({ page }, testInfo) => {
+      test(`${width}px ${cssMode} CSS: first tiles and complete controls keep their geometry`, async ({ page, baseURL }, testInfo) => {
         const firstPoint = { id: 'css-step-1', lat: 53.9023, lng: 27.5619 }
+        const points = [firstPoint,
+          { id: 'css-step-2', lat: 53.9041, lng: 27.5652 },
+          { id: 'css-step-3', lat: 53.9062, lng: 27.5598 }]
+        const origin = new URL(baseURL!).origin
+        await page.route(url => url.origin === origin && url.pathname === '/api/routing/route/' && !url.search, (route) => {
+          const request = route.request()
+          if (request.method() !== 'POST') return route.fallback()
+          const body = request.postDataJSON()
+          if (body?.transport_mode !== 'foot' || !Array.isArray(body.points) || body.points.length !== points.length ||
+            !body.points.every((point: { lat: number; lng: number }, index: number) =>
+              point && point.lat === points[index].lat && point.lng === points[index].lng)) return route.fallback()
+          // These synthetic points only exercise CSS geometry, not an external routing provider.
+          return route.fulfill({ json: {
+            geometry: points.map(point => [point.lng, point.lat]),
+            distance_m: 1400, duration_s: 1080, provider: 'ors', is_optimal: true,
+          } })
+        })
         const quest = createQuestFixture({
           questId: 'e2e-quest-map-css-first-frame', questTitle: 'E2E-квест карты: первый кадр',
           questNumericId: 91_724, progressId: 90_724, viewport: { width, height: 900 },
@@ -130,9 +147,7 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
                 .some(frame => frame.activeCard.kind === 'intro' && frame.mapFlow !== null),
             undefined, { timeout: 60_000 })
           },
-          points: [firstPoint,
-            { id: 'css-step-2', lat: 53.9041, lng: 27.5652 },
-            { id: 'css-step-3', lat: 53.9062, lng: 27.5598 }],
+          points,
         })
         const raw = {
           requestFailures: [] as Array<{ url: string; error: string | null; canceledFixtureRecommendation: boolean }>,
