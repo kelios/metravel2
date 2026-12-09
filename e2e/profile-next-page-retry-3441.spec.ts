@@ -132,11 +132,7 @@ for (const profile of profiles) {
       const apiUrl = new URL(process.env.E2E_API_URL || 'http://not-configured.invalid')
       expect(['localhost', '127.0.0.1'], 'fault injection requires an explicit loopback API').toContain(apiUrl.hostname)
       expect(apiUrl.protocol).toBe('http:')
-      if (useCiAuthorFixture) {
-        expect(apiUrl.port, 'fixture mode needs an explicit loopback port').toMatch(/^\d+$/)
-      } else {
-        expect(apiUrl.port).toBe('8000')
-      }
+      expect(apiUrl.port).toBe('8000')
       await preacceptCookies(page)
       await ensureAuthorSession(page)
     })
