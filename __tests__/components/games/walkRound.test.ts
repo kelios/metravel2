@@ -46,3 +46,17 @@ it('restores the shuffle and cursor, without replaying completed or skipped card
   expect(restoreWalkRound({ ...progressed, cursor: 11 }, 11, 5)).toBeNull()
   expect(restoreWalkRound({ ...progressed, phase: 'finale' }, 11, 5)).toMatchObject({ phase: 'finale', completed: 1 })
 })
+
+it('resumes an early finale without changing the order, cursor or score', () => {
+  for (const original of [startWalkRound(11), advanceWalkRound(startWalkRound(11), 'complete', 5)]) {
+    const finale = advanceWalkRound(original, 'finish', 5)
+    expect(advanceWalkRound(finale, 'resume', 5)).toEqual(original)
+    const done = advanceWalkRound(finale, 'finish', 5)
+    expect(advanceWalkRound(done, 'resume', 5)).toBe(done)
+  }
+  const shortRound = startWalkRound(1)
+  const exhausted = advanceWalkRound(shortRound, 'skip', 5)
+  const reachedGoal = advanceWalkRound(startWalkRound(11), 'complete', 1)
+  expect(advanceWalkRound(exhausted, 'resume', 5)).toBe(exhausted)
+  expect(advanceWalkRound(reachedGoal, 'resume', 1)).toBe(reachedGoal)
+})

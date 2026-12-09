@@ -9,7 +9,10 @@ const manifest = {
   revision,
   coloringIndexUrl: media + '/coloring.json',
   collections: [],
-  decks: [{ id: 'kids', dataUrl: media + '/city.json', pdfUrl: media + '/city.pdf' }],
+  decks: [
+    { id: 'kids', dataUrl: media + '/city.json', pdfUrl: media + '/city.pdf' },
+    { id: 'adults', dataUrl: media + '/two.json', pdfUrl: media + '/two.pdf' },
+  ],
   quizzes: [{ id: 'poland', dataUrl: media + '/poland.json' }],
 }
 
@@ -73,7 +76,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     } finally { await context.close() }
   })
 
-  test(`@smoke PL walk game resumes after reload and description without repeating visited cards at ${viewport.width}px (#3630 #3796)`, async ({ browser, baseURL }) => {
+  test(`@smoke PL walk game resumes after reload and description without repeating visited cards at ${viewport.width}px (#3630 #3796 #3731 #3735)`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, viewport, hasTouch: mobile })
     try {
       await setup(context, 'pl')
@@ -85,13 +88,26 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const title = card.getByRole('heading')
       const progress = (done: number) => card.getByText(`Ukończono ${done} z 5`, { exact: true })
       const click = (name: string) => action(deck.getByRole('button', { name, exact: true }))
-      await click('Graj online')
+      for (const name of ['Городские следопыты', 'Город на двоих']) {
+        await expect(page.getByRole('button', { name: `Graj online: ${name}`, exact: true })).toBeVisible()
+        await expect(page.getByRole('button', { name: `Pobierz PDF · A4: ${name}`, exact: true })).toBeVisible()
+      }
+      await click('Graj online: Городские следопыты')
       await expect(progress(0)).toBeVisible()
       const first = await title.innerText()
+      await click('Przejdź do finału')
+      await expect(deck.getByRole('button', { name: 'Zakończ grę', exact: true })).toBeVisible()
+      await click('Wróć do zadań')
+      await expect(title).toHaveText(first)
+      await expect(progress(0)).toBeVisible()
       await click('Zrobione')
       await expect(progress(1)).toBeVisible()
       await expect(title).not.toHaveText(first)
       const second = await title.innerText()
+      await click('Przejdź do finału')
+      await click('Wróć do zadań')
+      await expect(title).toHaveText(second)
+      await expect(progress(1)).toBeVisible()
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(progress(1)).toBeVisible()
       await expect(title).toHaveText(second)
@@ -102,13 +118,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await click('Wróć do opisu gry')
       await expect(card).toBeHidden()
       await expect(deck.getByText(/Znajdźcie pięć/)).toBeVisible()
-      await click('Wznów grę')
+      await click('Wznów grę: Городские следопыты')
       await expect(title).toHaveText(third)
       await expect(progress(1)).toBeVisible()
       await click('Wróć do opisu gry')
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(card).toBeHidden()
-      await click('Wznów grę')
+      await click('Wznów grę: Городские следопыты')
       await expect(title).toHaveText(third)
       await expect(progress(1)).toBeVisible()
       const seen = [first, second, third]

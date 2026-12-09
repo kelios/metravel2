@@ -16,6 +16,7 @@ type Props = {
   onDownload: () => void
   /** Подпись главной кнопки; по умолчанию «Поделиться». */
   shareLabel?: string
+  copiedLabel?: string
   /**
    * `night` — на ночной подложке иллюстрации (грамота «Итоги года»): цвета
    * не из темы интерфейса, иначе статус и контурная кнопка теряют контраст (#3488).
@@ -49,7 +50,7 @@ export function resolveAdventShareToneColors(
 }
 
 /** Кнопки «Поделиться» / «Скачать картинку» и строка результата (#2868). */
-function AdventShareActions({ status, canDownload, onShare, onDownload, shareLabel, tone = 'theme', testIDPrefix }: Props) {
+function AdventShareActions({ status, canDownload, onShare, onDownload, shareLabel, copiedLabel, tone = 'theme', testIDPrefix }: Props) {
   const colors = useThemedColors()
   const toneColors = resolveAdventShareToneColors(tone, colors)
   const busy = status === 'busy'
@@ -84,7 +85,7 @@ function AdventShareActions({ status, canDownload, onShare, onDownload, shareLab
           accessibilityLiveRegion="polite"
           testID={`${testIDPrefix}-status`}
         >
-          {status === 'copied' ? i18nT('adventStatic:share.copied') : i18nT('adventStatic:share.failed')}
+          {status === 'copied' ? (copiedLabel ?? i18nT('adventStatic:share.copied')) : i18nT('adventStatic:share.failed')}
         </Text>
       ) : null}
     </View>

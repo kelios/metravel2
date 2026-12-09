@@ -5,7 +5,7 @@ import { ResponsiveContainer } from '@/components/layout'
 import AdventWindowCrop from '@/components/advent/AdventWindowCrop'
 import { doorName, formatDoorDate } from '@/components/advent/adventDoorVisuals'
 import Button from '@/components/ui/Button'
-import { ADVENT_MAIN_DOORS, ADVENT_ROUTE } from '@/constants/advent'
+import { ADVENT_MAIN_DOORS } from '@/constants/advent'
 import { ADVENT_FACADE_BANNER_SOURCES } from '@/constants/adventFacadeBannerSources'
 import { ADVENT_ART_COLORS } from '@/constants/adventVisuals'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -15,6 +15,7 @@ import { formatInteger } from '@/i18n/format'
 import { translate as i18nT } from '@/i18n'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import { isPhoneLayout } from '@/utils/phoneLayout'
+import { buildAdventReturnPath } from '@/utils/advent/adventTaskLinks'
 
 /**
  * Баннер адвент-календаря на главной (#2866): виден в окне кампании
@@ -35,10 +36,11 @@ function HomeAdventPromoSection({ enabled = true, topGap }: { enabled?: boolean;
   const styles = useMemo(() => createStyles(isMobile), [isMobile])
   const { isInWindow, isAnnounce, todayDoor, nextDoor, openedCount } = useAdventCampaign()
 
+  const openDay = !isAnnounce && todayDoor?.state !== 'locked' ? todayDoor?.day : undefined
   const handleOpen = useCallback(() => {
     sendAnalyticsEvent('HomeClick_Advent', { day: todayDoor?.day ?? null, announce: isAnnounce })
-    router.push(ADVENT_ROUTE as never)
-  }, [router, todayDoor?.day, isAnnounce])
+    router.push(buildAdventReturnPath(openDay) as never)
+  }, [router, todayDoor?.day, isAnnounce, openDay])
 
   if (!enabled || (!isInWindow && !isAnnounce)) return null
 
@@ -80,7 +82,7 @@ function HomeAdventPromoSection({ enabled = true, topGap }: { enabled?: boolean;
           </View>
           <View style={styles.ctaCol}>
             <Button
-              label={i18nT(isAnnounce ? 'adventStatic:home.ctaAnnounce' : 'adventStatic:home.cta')}
+              label={i18nT(openDay ? 'adventStatic:home.cta' : 'adventStatic:home.ctaAnnounce')}
               onPress={handleOpen}
               size={isMobile ? 'sm' : 'md'}
               fullWidth={isMobile}

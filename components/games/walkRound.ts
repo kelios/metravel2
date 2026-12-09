@@ -16,11 +16,16 @@ export function startWalkRound(cardCount: number): WalkRound {
   return { order, cursor: 0, completed: 0, phase: 'cards' }
 }
 
+export function canResumeWalkRound(round: WalkRound, goal: number): boolean {
+  return round.phase === 'finale' && round.completed < goal && round.cursor < round.order.length
+}
+
 export function advanceWalkRound(
   round: WalkRound,
-  action: 'complete' | 'skip' | 'finish',
+  action: 'complete' | 'skip' | 'finish' | 'resume',
   goal: number,
 ): WalkRound {
+  if (action === 'resume') return canResumeWalkRound(round, goal) ? { ...round, phase: 'cards' } : round
   if (round.phase === 'done') return round
   if (round.phase === 'finale') {
     return action === 'finish' ? { ...round, phase: 'done' } : round

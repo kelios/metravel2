@@ -75,6 +75,8 @@ export const adventStaticResources = {
   "share.share": "Поделиться",
   "share.download": "Скачать картинку",
   "share.copied": "Ссылка скопирована",
+  "share.progressAction": "Поделиться прогрессом",
+  "share.progressCopied": "Прогресс и ссылка скопированы",
   "share.failed": "Не получилось поделиться. Попробуйте ещё раз",
   "yir.title": "Итоги {{value1}} года",
   "yir.subtitle": "Ваш год путешественника на MeTravel",

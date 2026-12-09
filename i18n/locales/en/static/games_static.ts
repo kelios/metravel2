@@ -61,6 +61,8 @@ export const gamesStaticResources = {
   doneTitle: "Walk complete",
   restartRound: "Start over",
   resumeRound: "Resume game",
+  returnToCards: "Return to tasks",
+  deckAction: "{{action}}: {{deck}}",
   replay: "Play again",
   back: "Back to game details",
 } as const
