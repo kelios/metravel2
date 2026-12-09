@@ -117,8 +117,25 @@ const readControlCssFixture = (page: Page) => page.evaluate(() => {
 test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #2332)', () => {
   for (const width of [390, 1280]) {
     for (const cssMode of ['immediate', 'late', 'failed'] as const) {
-      test(`${width}px ${cssMode} CSS: first tiles and complete controls keep their geometry`, async ({ page }, testInfo) => {
+      test(`${width}px ${cssMode} CSS: first tiles and complete controls keep their geometry`, async ({ page, baseURL }, testInfo) => {
         const firstPoint = { id: 'css-step-1', lat: 53.9023, lng: 27.5619 }
+        const points = [firstPoint,
+          { id: 'css-step-2', lat: 53.9041, lng: 27.5652 },
+          { id: 'css-step-3', lat: 53.9062, lng: 27.5598 }]
+        const origin = new URL(baseURL!).origin
+        await page.route(url => url.origin === origin && url.pathname === '/api/routing/route/' && !url.search, (route) => {
+          const request = route.request()
+          if (request.method() !== 'POST') return route.fallback()
+          const body = request.postDataJSON()
+          if (body?.transport_mode !== 'foot' || !Array.isArray(body.points) || body.points.length !== points.length ||
+            !body.points.every((point: { lat: number; lng: number }, index: number) =>
+              point && point.lat === points[index].lat && point.lng === points[index].lng)) return route.fallback()
+          // These synthetic points only exercise CSS geometry, not an external routing provider.
+          return route.fulfill({ json: {
+            geometry: points.map(point => [point.lng, point.lat]),
+            distance_m: 1400, duration_s: 1080, provider: 'ors', is_optimal: true,
+          } })
+        })
         const quest = createQuestFixture({
           questId: 'e2e-quest-map-css-first-frame', questTitle: 'E2E-квест карты: первый кадр',
           questNumericId: 91_724, progressId: 90_724, viewport: { width, height: 900 },
@@ -130,9 +147,16 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
                 .some(frame => frame.activeCard.kind === 'intro' && frame.mapFlow !== null),
             undefined, { timeout: 60_000 })
           },
-          points: [firstPoint,
-            { id: 'css-step-2', lat: 53.9041, lng: 27.5652 },
-            { id: 'css-step-3', lat: 53.9062, lng: 27.5598 }],
+          points,
+        })
+        await page.route(url => url.origin === origin && url.pathname === `/api/quests/by-city/${quest.city.id}/` &&
+          url.searchParams.size === 1 && url.searchParams.get('lang') === 'ru', (route) => {
+          if (route.request().method() !== 'GET') return route.fallback()
+          return route.fulfill({ json: [{
+            id: 91_724, quest_id: 'e2e-quest-map-css-first-frame', title: 'E2E-квест карты: первый кадр',
+            points: points.length, city_id: String(quest.city.id), city_name: quest.city.name,
+            country_code: 'BY', lat: firstPoint.lat, lng: firstPoint.lng, tags: [], cover_url: null,
+          }] })
         })
         const raw = {
           requestFailures: [] as Array<{ url: string; error: string | null; canceledFixtureRecommendation: boolean }>,
@@ -145,11 +169,12 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
         const isFixtureRecommendation = (request: Request) => {
           const url = new URL(request.url())
           return request.method() === 'GET' && url.origin === new URL(page.url()).origin &&
-            url.pathname === '/api/travels/near-location/' && url.searchParams.size === 4 &&
-            url.searchParams.get('city') === quest.city.name &&
+            // On web the quest requests the first stop alone, with an
+            // eight-result buffer before it filters to four unique nearby items.
+            url.pathname === '/api/travels/near-location/' && url.searchParams.size === 3 &&
             url.searchParams.get('lat') === String(firstPoint.lat) &&
             url.searchParams.get('lng') === String(firstPoint.lng) &&
-            url.searchParams.get('limit') === '4'
+            url.searchParams.get('limit') === '8'
         }
         page.on('requestfailed', (request) => {
           const error = request.failure()?.errorText ?? null
@@ -369,7 +394,9 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
             }
             for (let index = 1; index < probe.geometryFrames.length; index += 1) {
               expect(parentMovementIsExplained(probe.geometryFrames[index - 1], probe.geometryFrames[index], probe.actions),
-                `${label}: unexplained parent movement at geometry frame ${index}`).toBe(true)
+                `${label}: unexplained parent movement at geometry frame ${index}; ${JSON.stringify({
+                  previous: probe.geometryFrames[index - 1], current: probe.geometryFrames[index], shifts: probe.layoutShifts,
+                })}`).toBe(true)
             }
             expect(probe.firstTilePosition, `${label}: first tile inserted before layout CSS`).toBe('absolute')
             expect(probe.mapShifts, `${label}: layout shift from map nodes`).toEqual([])
@@ -380,9 +407,14 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           await page.waitForLoadState('networkidle')
           const recommendationsBeforeReload = raw.finishedFixtureRecommendations.length
           expect(recommendationsBeforeReload, 'quest start: mocked recommendations completed').toBeGreaterThan(0)
+          // This reload tests a resumed step, not a simultaneous progress write.
+          await expect.poll(() => quest.lastPatch()?.current_index, {
+            message: 'first step persisted before the cold reload',
+          }).toBe(1)
           cssGate = resetCssGate()
           await page.reload({ waitUntil: 'domcontentloaded' })
           await check('cold reload')
+          expect((await readProbe(page)).geometryFrames[0]?.activeCard.kind).toBe('step')
           await page.waitForLoadState('networkidle')
           expect(raw.finishedFixtureRecommendations.length, 'cold reload: mocked recommendations completed')
             .toBeGreaterThan(recommendationsBeforeReload)
