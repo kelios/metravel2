@@ -284,6 +284,7 @@ const TRANSFORM_CACHE_INPUTS = [
   ['scaled-assets', (projectRoot) => getScaledAssetsRevision(projectRoot)],
   ['metro-config', (projectRoot) => fileDigest(projectRoot, [
     'metro.config.js', 'scripts/lib/metroCacheInputs.js', 'scripts/lib/webExpoManifestTransformer.js',
+    'scripts/lib/artifactDirectories.js',
   ])],
 ]
 

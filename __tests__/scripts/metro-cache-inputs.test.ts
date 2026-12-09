@@ -118,12 +118,14 @@ describe('Metro transform cache inputs', () => {
     )
   })
 
-  it('invalidates Metro transforms when the web manifest worker changes', () => {
-    const before = parts(root)
-    write(root, 'scripts/lib/webExpoManifestTransformer.js', '// transformed manifest changed')
-    const after = parts(root)
-    expect(Object.keys(after).filter((key) => after[key] !== before[key])).toEqual(['metro-config'])
-  })
+  it.each(['scripts/lib/webExpoManifestTransformer.js', 'scripts/lib/artifactDirectories.js'])(
+    'invalidates the production cache when %s changes', (file) => {
+      const before = parts(root)
+      write(root, file, '// changed')
+      const after = parts(root)
+      expect(Object.keys(after).filter((key) => after[key] !== before[key])).toEqual(['metro-config'])
+    },
+  )
 
   // Metro picks `foo.web.png` and every scale next to `foo.png` while keying the
   // asset module by `foo.png` alone, wherever the asset lives in the project.

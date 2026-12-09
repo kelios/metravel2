@@ -1,0 +1,65 @@
+{
+  "card": 3800,
+  "locale": "en",
+  "description": "Точка по желанию (point_role optional + answer any): русский текст звал нажать «Далее», которой на этой точке нет. Русский патч заменил призыв на «продолжай маршрут» (правила R1–R6 generate-patches.js); словарь переносит ту же правку в опубликованный перевод.",
+  "patch": "scripts/lib/questTranslation/phrase-fixes/3800.patch.json",
+  "button": {
+    "label": "Next",
+    "residual": [
+      "\\b(?:tap|press|click|hit|select|Tap|Press|Click|Hit|Select)(?: on)?(?: the)? Next\\b",
+      "\\bNext button\\b"
+    ]
+  },
+  "entries": [
+    {
+      "from": "(?:tap(?: on)?(?: the)?|press(?: on)?(?: the)?|click(?: on)?(?: the)?|hit(?: on)?(?: the)?|select(?: on)?(?: the)?) [“‘\"«]Next\\.[”’\"»]",
+      "to": "continue along the route.",
+      "note": "R3, точка внутри кавычек: «tap “Next.”»"
+    },
+    {
+      "from": "\\b([Ww]hen) (you(?: are|’re|'re)) ready to ([^,.;:!?“”‘’\"«»—]{1,60}), (?:tap(?: on)?(?: the)?|press(?: on)?(?: the)?|click(?: on)?(?: the)?|hit(?: on)?(?: the)?|select(?: on)?(?: the)?) [“‘\"«]Next[”’\"»](?: button)?(?! and )",
+      "to": "$1 $2 ready, $3",
+      "note": "R6: «когда будешь готов идти X, нажми «Далее»» → «когда будешь готов, иди X»"
+    },
+    {
+      "from": " and (?:(?:simply|just) )?(?:tap(?: on)?(?: the)?|press(?: on)?(?: the)?|click(?: on)?(?: the)?|hit(?: on)?(?: the)?|select(?: on)?(?: the)?) [“‘\"«]Next[”’\"»](?: button)? when (you(?: are|’re|'re)) ready to ",
+      "to": " and, when $1 ready, ",
+      "note": "R2: «и нажми «Далее», когда будешь готов идти X»"
+    },
+    {
+      "from": "(?:Tap(?: on)?(?: the)?|Press(?: on)?(?: the)?|Click(?: on)?(?: the)?|Hit(?: on)?(?: the)?|Select(?: on)?(?: the)?) [“‘\"«]Next[”’\"»](?: button)? when (you(?: are|’re|'re)) ready to ",
+      "to": "When $1 ready, ",
+      "note": "R2 с начала предложения"
+    },
+    {
+      "from": ", then (?:simply )?(?:tap(?: on)?(?: the)?|press(?: on)?(?: the)?|click(?: on)?(?: the)?|hit(?: on)?(?: the)?|select(?: on)?(?: the)?) [“‘\"«]Next[”’\"»](?: button)? when (you(?: are|’re|'re)) ready to ",
+      "to": ", then, when $1 ready, ",
+      "note": "R2 после «then»: запятая после наречия (вердикт EN, kaunas-capital 391)"
+    },
+    {
+      "from": "(?:(?:simply|just) )?(?:tap(?: on)?(?: the)?|press(?: on)?(?: the)?|click(?: on)?(?: the)?|hit(?: on)?(?: the)?|select(?: on)?(?: the)?) [“‘\"«]Next[”’\"»](?: button)? when (you(?: are|’re|'re)) ready to ",
+      "to": "when $1 ready, ",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:Tap(?: on)?(?: the)?|Press(?: on)?(?: the)?|Click(?: on)?(?: the)?|Hit(?: on)?(?: the)?|Select(?: on)?(?: the)?) [“‘\"«]Next[”’\"»](?: button)? (?:and|to) (\\p{Ll})",
+      "to": "$^1",
+      "note": "R1/R5 с начала предложения: «Нажми «Далее» и иди» → «Иди»"
+    },
+    {
+      "from": "(?:tap(?: on)?(?: the)?|press(?: on)?(?: the)?|click(?: on)?(?: the)?|hit(?: on)?(?: the)?|select(?: on)?(?: the)?) [“‘\"«]Next[”’\"»](?: button)? (?:and|to) ",
+      "to": "",
+      "note": "R1/R5: «…, then tap “Next” and head east» → «…, then head east»"
+    },
+    {
+      "from": "(?:Tap(?: on)?(?: the)?|Press(?: on)?(?: the)?|Click(?: on)?(?: the)?|Hit(?: on)?(?: the)?|Select(?: on)?(?: the)?) [“‘\"«]Next[”’\"»](?: button)?(?! right away)",
+      "to": "Continue along the route",
+      "note": "R3 с начала предложения"
+    },
+    {
+      "from": "(?:tap(?: on)?(?: the)?|press(?: on)?(?: the)?|click(?: on)?(?: the)?|hit(?: on)?(?: the)?|select(?: on)?(?: the)?) [“‘\"«]Next[”’\"»](?: button)?(?! right away)",
+      "to": "continue along the route",
+      "note": "R3: «нажми «Далее»» → «продолжай маршрут»"
+    }
+  ]
+}

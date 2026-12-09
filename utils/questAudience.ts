@@ -59,6 +59,10 @@ export function isBikeQuest(tags?: string[] | null): boolean {
   return tags.some((tag) => BIKE_QUEST_TAGS.has(normalizeQuestTag(tag)));
 }
 
+// Квест на территории по билету (#3822): одна функция на приложение и скрипты,
+// читает и список тегов, и `{tag: boolean}` бэкенда.
+export { isTicketRequiredQuest } from '@/utils/questTags'
+
 // Тег кольцевых маршрутов: последняя точка возвращается к старту, и маршрут на
 // карте/в GPX должен замыкаться сегментом «финиш → старт». Ставится вручную в
 // данных квеста (кольцевая геометрия — авторское намерение, не выводится из

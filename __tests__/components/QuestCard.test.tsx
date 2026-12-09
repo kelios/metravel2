@@ -397,6 +397,28 @@ describe('QuestCard', () => {
         expect(queryByText('Для детей')).toBeNull();
     });
 
+    // #3822: вход на территорию по билету виден до перехода в квест; тег в любом
+    // из двух форматов бэкенда уже приведён адаптером к списку.
+    it('marks a ticketed quest and leaves a free one unmarked (#3822)', async () => {
+        const { getByTestId, getByText, queryByTestId } = await renderWithQueryClient(
+            <QuestCard
+                styles={styles}
+                cardWidth={340}
+                cityId="niedzica"
+                quest={makeQuest({ id: 'niedzica-castle', tags: ['castle', 'ticket-required'] })}
+            />,
+        );
+        expect(getByTestId('quest-card-ticket-niedzica-castle')).toBeTruthy();
+        expect(getByText('Нужен билет')).toBeTruthy();
+        // Подборка «Вход по билету» второй подписью на карточке не встаёт.
+        expect(queryByTestId('quest-card-theme-niedzica-castle')).toBeNull();
+
+        const free = await renderWithQueryClient(
+            <QuestCard styles={styles} cardWidth={340} cityId="krakow" quest={makeQuest({ tags: ['castle'] })} />,
+        );
+        expect(free.queryByTestId('quest-card-ticket-krakow-dragon')).toBeNull();
+    });
+
     it('passes a resized proxy cover URL to native image instead of the full-size original', async () => {
         (Platform as { OS: string }).OS = 'android';
         const prevApiUrl = process.env.EXPO_PUBLIC_API_URL;

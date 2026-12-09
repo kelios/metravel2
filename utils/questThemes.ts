@@ -59,5 +59,5 @@ export function getPrimaryQuestTheme(
     siteSeason: SeasonalThemeId | null = null,
 ): QuestTheme | null {
     if (!tags?.length) return null;
-    return getActiveQuestThemes(now, siteSeason).find((theme) => isQuestInTheme(theme, tags)) ?? null;
+    return getActiveQuestThemes(now, siteSeason).find((theme) => theme.cardBadge !== false && isQuestInTheme(theme, tags)) ?? null;
 }

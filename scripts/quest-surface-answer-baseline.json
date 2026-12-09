@@ -60,12 +60,16 @@
     "scripts/bobruisk-quest-data.js": [
       "bobruisk-beaver-odessa|2-sinagoga|task-color-word|синагоги",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белая",
+      "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белая церковь",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белого",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белого цвета",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белоснежная",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белоснежный",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белые",
+      "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белые стены",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белый",
+      "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белый храм",
+      "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белый цвет",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|белым",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|dict-color|в белый",
       "bobruisk-beaver-odessa|8-georgievskiy-hram|task-asks-color|формулировка"

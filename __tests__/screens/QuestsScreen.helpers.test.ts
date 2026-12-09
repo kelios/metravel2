@@ -46,6 +46,15 @@ describe('QuestsScreen helpers', () => {
     expect(getQuestCountryName('ID')).toBe('Индонезия');
   });
 
+  // #3768: пакеты H15 и H16 заводят первые квесты в этих пяти странах.
+  it('names the countries of quest packages H15 and H16 (#3768)', () => {
+    expect(getQuestCountryName('LK')).toBe('Шри-Ланка');
+    expect(getQuestCountryName('TN')).toBe('Тунис');
+    expect(getQuestCountryName('TJ')).toBe('Таджикистан');
+    expect(getQuestCountryName('AR')).toBe('Аргентина');
+    expect(getQuestCountryName('MY')).toBe('Малайзия');
+  });
+
   it('falls back to the raw code for a country without a name key', () => {
     expect(getQuestCountryName('ZZ')).toBe('ZZ');
   });

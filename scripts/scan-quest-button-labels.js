@@ -22,6 +22,15 @@
  * `ui_labels`, поэтому скан и переводчик не могут разойтись в том, какие
  * кнопки существуют. Своего списка «правильных» подписей у скана нет.
  *
+ * Точка по желанию (`point_role: 'optional'` на шаге `any`, #3727): мастер
+ * показывает «Отметить посещение» и «Пропустить точку», а «Далее» там нет.
+ * Подпись «Далее» на такой точке — тоже несуществующая кнопка (#3800), хотя в
+ * интерфейсе она есть: роль точки решает, какие кнопки на экране. В локальном
+ * data-файле `point_role` может быть не задан: тогда роль ставит заливщик по
+ * слову «(по желанию)» в названии (`expectedRoles`), и `--source` выводит её тем
+ * же правилом — иначе до заливки скан молчал бы на таких точках (до #3800 —
+ * 148 из 268; им явную роль дописали, но новый файл может её опустить).
+ *
  * Чего скан НЕ ловит и не должен: цитаты без глагола действия («табличка
  * „Вход“»), названия мест и надписи «как на табличке» — у них перед кавычкой
  * нет приглашения нажать.
@@ -37,6 +46,7 @@
 const path = require('path')
 
 const { fetchQuestBundles, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { expectedRoles, stepKey } = require('./lib/questPointRoles')
 const { readQuestUiStrings } = require('./lib/questTranslation/task')
 const {
   parseCliArgs,
@@ -83,6 +93,10 @@ const AUTO_PASS_TYPES = new Set(['any'])
 const NEXT_LABEL_KEY = 'components.quests.questWizardStepCard.dalee_74add698'
 const CHECK_LABEL_KEY = 'components.quests.questWizardStepCard.proverit_otvet_76814505'
 const START_LABEL_KEY = 'components.quests.questWizardStepCard.nachat_kvest_2847e749'
+const MARK_VISITED_LABEL_KEY = 'components.quests.questWizardStepCard.optionalStop.markVisited'
+const SKIP_POINT_LABEL_KEY = 'components.quests.questWizardStepCard.optionalStop.skip'
+/** Что предложить вместо «Далее» на точке по желанию: формулировку без кнопки. */
+const OPTIONAL_NEXT_ADVICE = 'на точке по желанию кнопки «Далее» нет — напиши без кнопки («…или продолжай маршрут»)'
 
 /** Подпись в «ёлочках» длиной от 2 до 40 знаков — больше кнопка не бывает. */
 const QUOTED_LABEL_RE = /«([^«»\n]{2,40})»/gu
@@ -94,7 +108,7 @@ const QUOTED_LABEL_RE = /«([^«»\n]{2,40})»/gu
  * входит: «выбери самый „детективный“ вкус» (warsaw-kids / icecream) — это
  * выбор мороженого, а не элемента интерфейса.
  */
-const BUTTON_ACTION_RE = /(?<![\p{L}\p{N}_])(?:нажм|жми|тапн|кликн|кнопк|ссылк)[^.!?«»]{0,40}$/iu
+const BUTTON_ACTION_RE = /(?<![\p{L}\p{N}_])(?:нажм|нажим|жми|тапн|кликн|кнопк|ссылк)[^.!?«»]{0,40}$/iu
 
 /** Нормализация для сравнения подписей: регистр, ё и пробелы не значимы. */
 const foldLabel = (value) => String(value ?? '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim()
@@ -109,26 +123,37 @@ function loadUiLabels(localesDir = DEFAULT_LOCALES_DIR) {
   const next = strings.get(NEXT_LABEL_KEY)
   const check = strings.get(CHECK_LABEL_KEY)
   const start = strings.get(START_LABEL_KEY)
-  if (!next || !check || !start) throw new Error(`${localesDir}/ru: нет подписей кнопок мастера (${NEXT_LABEL_KEY}, ${CHECK_LABEL_KEY}, ${START_LABEL_KEY})`)
-  return { known, next, check, start }
+  const markVisited = strings.get(MARK_VISITED_LABEL_KEY)
+  const skipPoint = strings.get(SKIP_POINT_LABEL_KEY)
+  const keys = [NEXT_LABEL_KEY, CHECK_LABEL_KEY, START_LABEL_KEY, MARK_VISITED_LABEL_KEY, SKIP_POINT_LABEL_KEY]
+  if (!next || !check || !start || !markVisited || !skipPoint) throw new Error(`${localesDir}/ru: нет подписей кнопок мастера (${keys.join(', ')})`)
+  return { known, next, check, start, optionalStop: [markVisited, skipPoint] }
 }
 
-/** Обращения к несуществующей кнопке в одном поле шага. */
-function findUnknownButtonLabels(text, uiLabels) {
+/** Кнопки, которые мастер показывает на шаге: у точки по желанию «Далее» нет. */
+const isOptionalStop = (step) => step.point_role === 'optional' && AUTO_PASS_TYPES.has(step.answer_pattern?.type ?? 'any')
+
+/** Все обращения к кнопке в одном поле: подпись в «ёлочках» после приглашения нажать. */
+function findButtonReferences(text) {
   const source = String(text ?? '')
   if (!source) return []
   const hits = []
   for (const match of source.matchAll(QUOTED_LABEL_RE)) {
-    const label = match[1].trim()
     const before = source.slice(Math.max(0, match.index - 60), match.index)
     if (!BUTTON_ACTION_RE.test(before)) continue
-    if (uiLabels.known.has(foldLabel(label))) continue
     hits.push({
-      label,
+      label: match[1].trim(),
       excerpt: source.slice(Math.max(0, match.index - 45), match.index + match[0].length + 15).trim(),
     })
   }
   return hits
+}
+
+/** Обращения к несуществующей кнопке в одном поле шага. */
+function findUnknownButtonLabels(text, uiLabels, { optionalStop = false } = {}) {
+  return findButtonReferences(text).filter(
+    (hit) => !uiLabels.known.has(foldLabel(hit.label)) || (optionalStop && foldLabel(hit.label) === foldLabel(uiLabels.next)),
+  )
 }
 
 function scanQuests(quests, uiLabels) {
@@ -139,9 +164,15 @@ function scanQuests(quests, uiLabels) {
     for (const step of steps) {
       scannedSteps++
       const type = step.answer_pattern?.type ?? 'any'
-      const expected = step === quest.intro || step.is_intro ? uiLabels.start : AUTO_PASS_TYPES.has(type) ? uiLabels.next : uiLabels.check
+      const intro = step === quest.intro || Boolean(step.is_intro)
+      const optionalStop = !intro && isOptionalStop(step)
+      const expected = intro
+        ? uiLabels.start
+        : optionalStop
+          ? uiLabels.optionalStop.join('» / «')
+          : AUTO_PASS_TYPES.has(type) ? uiLabels.next : uiLabels.check
       for (const field of SCANNED_FIELDS) {
-        const hits = findUnknownButtonLabels(step[field], uiLabels)
+        const hits = findUnknownButtonLabels(step[field], uiLabels, { optionalStop })
         if (!hits.length) continue
         findings.push({
           quest_db_id: quest.id ?? null,
@@ -149,6 +180,7 @@ function scanQuests(quests, uiLabels) {
           step_db_id: step.id ?? null,
           step_id: step.step_id,
           answer_type: type,
+          point_role: step.point_role ?? null,
           field,
           expected,
           hits,
@@ -174,12 +206,18 @@ async function loadFromApi(apiUrl, questId) {
   return bundles.map(toScanBundle)
 }
 
+/** Роль точки до заливки — та, что поставит `migrate-quest-from-file.js`: явная либо по названию. */
+function withUploadRoles(steps) {
+  const roles = expectedRoles(steps)
+  return steps.map((step) => (step.is_intro ? step : { ...step, point_role: step.point_role || step.pointRole || roles.get(stepKey(step)) }))
+}
+
 function loadFromFile(sourceFile, questId) {
   return loadLocalBundles(sourceFile, questId).map((bundle) => ({
     id: bundle.id,
     quest_id: bundle.quest_id,
     intro: bundle.intro,
-    steps: bundle.steps,
+    steps: withUploadRoles(bundle.steps || []),
   }))
 }
 
@@ -208,7 +246,8 @@ async function main() {
     console.log(`Скан кнопок мастера: ${source} — ${quests.length} квестов, ${scannedSteps} шагов`)
     for (const f of findings) {
       console.log(`\n  [quest ${f.quest_db_id ?? '?'}] ${f.quest_id} / шаг ${f.step_db_id ?? '?'} ${f.step_id}`)
-      console.log(`    поле ${f.field} (${f.answer_type}) зовёт нажать ${f.hits.map((h) => `«${h.label}»`).join(', ')} — в мастере здесь «${f.expected}»: ${f.hits.map((h) => h.excerpt).join(' | ')}`)
+      const advice = f.point_role === 'optional' && f.answer_type === 'any' ? `; ${OPTIONAL_NEXT_ADVICE}` : ''
+      console.log(`    поле ${f.field} (${f.answer_type}) зовёт нажать ${f.hits.map((h) => `«${h.label}»`).join(', ')} — в мастере здесь «${f.expected}»${advice}: ${f.hits.map((h) => h.excerpt).join(' | ')}`)
     }
     console.log(findings.length ? `\nОбращений к несуществующей кнопке: ${findings.length}` : '\nОбращений к несуществующей кнопке нет.')
   }
@@ -222,10 +261,13 @@ async function main() {
 module.exports = {
   AUTO_PASS_TYPES,
   SCANNED_FIELDS,
+  findButtonReferences,
   findUnknownButtonLabels,
+  isOptionalStop,
   loadUiLabels,
   scanQuests,
   toScanBundle,
+  withUploadRoles,
   parseArgs,
 }
 

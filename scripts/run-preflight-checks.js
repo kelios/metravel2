@@ -5,6 +5,8 @@ const { spawnSync } = require('child_process')
 const { resolveChangedFilesInput } = require('./run-local-selective-checks')
 const { PREFLIGHT_SELECTIVE_TESTS_ENV } = require('./pre-push-guards')
 
+const { verifyInstalledPatches } = require('./lib/installedPatches')
+
 const CHECKS = [
   {
     name: 'fast-scope-checks',
@@ -122,6 +124,11 @@ const main = () => {
     if (args.output === 'json' && !args.dryRun) {
       console.error('preflight-checks: --json is supported only with --dry-run.')
       process.exit(2)
+    }
+
+    if (!args.dryRun && !verifyInstalledPatches()) {
+      process.exitCode = 1
+      return
     }
 
     const input = resolveChangedFilesInput(args)

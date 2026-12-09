@@ -36,4 +36,17 @@ function hasBikeQuestTag(value) {
   return enabledQuestTags(value).some((tag) => BIKE_QUEST_TAG_SLUGS.includes(tag.trim().toLowerCase()));
 }
 
-module.exports = { normalizeQuestTags, questTagNames, enabledQuestTags, BIKE_QUEST_TAG_SLUGS, hasBikeQuestTag };
+// #3822: a quest inside a castle or museum territory that needs an entry ticket.
+// The quest itself stays free; the tag drives the "ticket required" badge, the
+// start card offer and the catalog collection (utils/questThemeRegistry.ts).
+const TICKET_REQUIRED_QUEST_TAG_SLUGS = ['ticket-required'];
+
+/** Whether the quest needs an entry ticket; reads a slug list and a `{tag: boolean}` map alike. */
+function isTicketRequiredQuest(value) {
+  return enabledQuestTags(value).some((tag) => TICKET_REQUIRED_QUEST_TAG_SLUGS.includes(tag.trim().toLowerCase()));
+}
+
+module.exports = {
+  normalizeQuestTags, questTagNames, enabledQuestTags, BIKE_QUEST_TAG_SLUGS, hasBikeQuestTag,
+  TICKET_REQUIRED_QUEST_TAG_SLUGS, isTicketRequiredQuest,
+};

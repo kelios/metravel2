@@ -15,6 +15,15 @@ const fs = require('fs')
 const path = require('path')
 
 const { normalizeAnswer } = require('./lib/questAnswerNormalize')
+const { runProdQuery } = require('./lib/prodReadOnlyQuery')
+const {
+  DROP_REASON_LABEL,
+  aggregateAttempts,
+  buildAttemptsSql,
+  createGitRevisionResolver,
+  filterAttempts,
+  parseSinceDays,
+} = require('./lib/questAttemptFilter')
 const {
   EmptySelectionError,
   UsageError,
@@ -28,6 +37,11 @@ const {
 const DEFAULT_BASE_URL = process.env.METRAVEL_API_URL || 'https://metravel.by'
 const TOKEN_FILE = '.secrets/metravel-task-board.env'
 const REQUEST_TIMEOUT_MS = 30000
+const ATTEMPTS_SQL_HEREDOC = 'METRAVEL_QUEST_INSIGHTS_SQL'
+// db — сырые попытки из прод-базы с отсевом тестовых сессий и ответов на
+// прежнюю формулировку шага (#3834); api — staff-агрегат answer-stats как есть:
+// ни сессии, ни времени попытки в нём нет, отфильтровать его нельзя.
+const SOURCES = ['db', 'api']
 
 // Веса трения. Бросивший игрок дороже открытой подсказки, подсказка дороже
 // лишней попытки — иначе шаг с десятком мелких опечаток обгонит шаг, на
@@ -303,7 +317,7 @@ function computeFriction(step) {
  * Разбор ответа `answer-stats` в отчёт: шаги по убыванию трения, у каждого —
  * отклонённые вводы, разложенные по группам.
  */
-function buildInsights({ stats, patternsByStepKey = {}, textsByStepKey = {}, minCount = 2 } = {}) {
+function buildInsights({ stats, patternsByStepKey = {}, textsByStepKey = {}, minCount = 2, filter = null } = {}) {
   const steps = Array.isArray(stats?.steps) ? stats.steps : []
 
   const enriched = steps.map((step) => {
@@ -351,8 +365,59 @@ function buildInsights({ stats, patternsByStepKey = {}, textsByStepKey = {}, min
     questId: stats?.quest_id,
     steps: enriched,
     totalFriction: enriched.reduce((sum, step) => sum + step.friction, 0),
-    hasData: enriched.some((step) => step.playersReached > 0 || step.rejectedTotal > 0),
+    // Квест, где всё отброшено фильтром, остаётся в отчёте: «ноль попыток после
+    // смены вопроса» — тоже ответ редактору, и он должен видеть, сколько и почему.
+    hasData:
+      enriched.some((step) => step.playersReached > 0 || step.rejectedTotal > 0) ||
+      Boolean(filter && filter.droppedTotal > 0),
+    filter,
   }
+}
+
+/**
+ * Шаг квеста по API → ключи и типы ответа в порядке квеста (intro первым, как
+ * у бэкенда: там intro — обычная строка `quest_steps`).
+ */
+function questStepMeta(quest) {
+  const stepKeys = []
+  const answerTypeByStep = {}
+  for (const step of [quest?.intro, ...(quest?.steps ?? [])]) {
+    const key = String(step?.step_id ?? step?.id ?? '')
+    if (!key || stepKeys.includes(key)) continue
+    stepKeys.push(key)
+    const pattern = step.answer_pattern
+    answerTypeByStep[key] = (typeof pattern === 'string' ? pattern : pattern?.type) ?? ''
+  }
+  return { stepKeys, answerTypeByStep }
+}
+
+/**
+ * Отчёт по сырым попыткам: отсев → агрегат в форме answer-stats → тот же разбор
+ * кандидатов. Что и почему отброшено, едет в отчёт вместе с источником даты.
+ */
+function buildFilteredInsights({ quest, attempts, revisionInfo, minCount = 2 }) {
+  const { kept, dropped, droppedByStep, droppedTotal } = filterAttempts(attempts, {
+    revisions: revisionInfo.revisions,
+  })
+  const steps = aggregateAttempts(kept, questStepMeta(quest))
+  return buildInsights({
+    stats: { quest_id: quest.id, steps },
+    patternsByStepKey: patternsFromQuest(quest),
+    textsByStepKey: textsFromQuest(quest),
+    minCount,
+    filter: {
+      totalAttempts: attempts.length,
+      keptAttempts: kept.length,
+      droppedTotal,
+      dropped,
+      droppedByStep,
+      revisionSource: revisionInfo.source,
+      revisionFile: revisionInfo.file ?? null,
+      revisionReason: revisionInfo.reason ?? null,
+      revisions: revisionInfo.revisions,
+      unreadableRevisions: revisionInfo.unreadable ?? [],
+    },
+  })
 }
 
 // ===================== I/O =====================
@@ -360,13 +425,16 @@ function buildInsights({ stats, patternsByStepKey = {}, textsByStepKey = {}, min
 const USAGE = `Отчёт «трение шага» для редактора квестов — #1278
 
 Usage:
-  node scripts/quest-answer-insights.js (--quest <id|slug> | --all) [--since <window>] [--min-count <n>] [--base-url <url>] [--json]
+  node scripts/quest-answer-insights.js (--quest <id|slug> | --all) [--since <window>] [--min-count <n>] [--source db|api] [--base-url <url>] [--json]
 
 Options:
   --quest <id|slug>     один квест (числовой PK или quest_id)
   --all                 все квесты API
   --since <window>      окно телеметрии (по умолчанию 90d)
   --min-count <n>       минимум игроков у кандидата (по умолчанию 2)
+  --source db|api       db (по умолчанию) — сырые попытки из прод-базы по ssh, без
+                        тестовых сессий и ответов на прежнюю формулировку шага;
+                        api — агрегат answer-stats без фильтра
   --base-url <url>      адрес API (по умолчанию METRAVEL_API_URL или https://metravel.by)
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
@@ -379,6 +447,7 @@ const CLI_SPEC = {
     quest: { type: 'string' },
     since: { type: 'string', default: '90d' },
     'min-count': { type: 'int', min: 1, default: 2 },
+    source: { type: 'string', default: 'db' },
     'base-url': { type: 'string', default: DEFAULT_BASE_URL, stripTrailingSlash: true },
     all: { type: 'boolean' },
     json: { type: 'boolean' },
@@ -433,7 +502,7 @@ async function resolveQuest(baseUrl, token, questRef) {
 
 const patternsFromQuest = (quest) => {
   const map = {}
-  for (const step of quest?.steps ?? []) {
+  for (const step of [quest?.intro, ...(quest?.steps ?? [])].filter(Boolean)) {
     const key = String(step.step_id ?? step.id ?? '')
     if (key) map[key] = step.answer_pattern
   }
@@ -443,7 +512,7 @@ const patternsFromQuest = (quest) => {
 /** Видимый игроку текст шагов — по нему считается эхо отклонённого ввода (#1923). */
 const textsFromQuest = (quest) => {
   const map = {}
-  for (const step of quest?.steps ?? []) {
+  for (const step of [quest?.intro, ...(quest?.steps ?? [])].filter(Boolean)) {
     const key = String(step.step_id ?? step.id ?? '')
     if (key) map[key] = { title: step.title, task: step.task, hint: step.hint }
   }
@@ -453,12 +522,45 @@ const textsFromQuest = (quest) => {
 const formatMs = (ms) => (ms > 0 ? `${Math.round(ms / 1000)}с` : '—')
 const formatRate = (rate) => `${Math.round(rate * 100)}%`
 
+const formatDropped = (counts) =>
+  Object.entries(counts ?? {})
+    .filter(([, count]) => count > 0)
+    .map(([reason, count]) => `${DROP_REASON_LABEL[reason]} ${count}`)
+    .join(', ')
+
+function printFilterSummary(filter) {
+  if (!filter) {
+    console.log('Источник answer-stats (--source api): тестовые сессии и ответы на прежнюю формулировку НЕ отсеяны.')
+    return
+  }
+  console.log(
+    `Попыток в окне ${filter.totalAttempts}: учтено ${filter.keptAttempts}, отброшено ${filter.droppedTotal}` +
+      (filter.droppedTotal ? ` (${formatDropped(filter.dropped)})` : ''),
+  )
+  if (filter.revisionSource === 'git') {
+    const unreadable = filter.unreadableRevisions.length
+      ? `; не прочитаны ревизии ${filter.unreadableRevisions.map((sha) => sha.slice(0, 9)).join(', ')}`
+      : ''
+    console.log(`Дата смены шага — дата по git (${filter.revisionFile})${unreadable}`)
+  } else {
+    const why = filter.revisionReason === 'ambiguous' ? 'квест найден в нескольких data-файлах' : 'data-файла квеста нет'
+    console.log(`Дата смены шага неизвестна (${why}): старые формулировки НЕ отсеяны`)
+  }
+}
+
 function printReport(report, { minCount }) {
   console.log(`Квест ${report.questId}: ${report.steps.length} шагов, суммарное трение ${report.totalFriction.toFixed(2)}`)
+  printFilterSummary(report.filter)
   console.log('')
 
   for (const step of report.steps) {
     console.log(`▸ ${step.stepKey}  [${step.answerType}]  трение ${step.friction.toFixed(2)}`)
+    const stepDropped = formatDropped(report.filter?.droppedByStep?.[step.stepKey])
+    if (stepDropped) {
+      const revision = report.filter.revisions?.[step.stepKey]
+      const since = revision ? `; формулировка с ${revision.at.slice(0, 10)}, дата по git` : ''
+      console.log(`  отброшено: ${stepDropped}${since}`)
+    }
     console.log(
       `  дошло ${step.playersReached} · решило ${step.playersSolved} · ` +
         `отклонено ${step.rejectedTotal} (${step.rejectedPerSolver.toFixed(1)} на решившего) · ` +
@@ -509,14 +611,28 @@ async function main() {
   if (!args.quest && !args.all) {
     throw new UsageError('quest:insights: укажите --quest <id|slug> или --all')
   }
+  if (!SOURCES.includes(args.source)) {
+    throw new UsageError(`quest:insights: --source ожидает ${SOURCES.join(' или ')}, получено: ${args.source}`)
+  }
+  let sinceDays
+  try {
+    sinceDays = parseSinceDays(args.since)
+  } catch (error) {
+    throw new UsageError(`quest:insights: --since ${error.message}`)
+  }
 
   const token = readStaffToken(rootDir)
   // Список квестов приходит и пагинированным конвертом, и голым массивом —
-  // берём обе формы, иначе `--all` молча обходит ноль квестов.
+  // берём обе формы, иначе `--all` молча обходит ноль квестов. Конверт
+  // пагинирован: с 370 квестами первая страница из 300 теряла 70 (#3834).
   const listAll = async () => {
-    const payload = await apiGet(args.baseUrl, '/api/quests/?page_size=300', token)
-    const rows = Array.isArray(payload) ? payload : (payload?.results ?? [])
-    return rows.map((quest) => quest.id).filter(Boolean)
+    const ids = []
+    for (let page = 1; ; page += 1) {
+      const payload = await apiGet(args.baseUrl, `/api/quests/?page_size=300&page=${page}`, token)
+      if (Array.isArray(payload)) return payload.map((quest) => quest.id).filter(Boolean)
+      ids.push(...(payload?.results ?? []).map((quest) => quest.id).filter(Boolean))
+      if (!payload?.next) return ids
+    }
   }
   const questRefs = requireNonEmptySelection(
     args.all ? await listAll() : [args.quest],
@@ -527,34 +643,69 @@ async function main() {
     },
   )
 
-  const reports = []
+  const quests = []
   let failed = 0
   for (const questRef of questRefs) {
-    let quest
-    let stats
     try {
-      quest = await resolveQuest(args.baseUrl, token, questRef)
-      stats = await apiGet(
-        args.baseUrl,
-        `/api/quests/${quest.id}/answer-stats/?since=${encodeURIComponent(args.since)}`,
-        token,
-      )
+      quests.push(await resolveQuest(args.baseUrl, token, questRef))
     } catch (error) {
       console.error(`quest:insights: ${error.message}`)
       if (!args.all) throw error
       failed += 1
-      continue
     }
+  }
 
-    const report = buildInsights({
-      stats,
-      patternsByStepKey: patternsFromQuest(quest),
-      textsByStepKey: textsFromQuest(quest),
-      minCount: args.minCount,
-    })
-    report.questSlug = quest.quest_id
-    report.questTitle = quest.title
-    reports.push(report)
+  const reports = []
+  if (args.source === 'db') {
+    const attempts = runProdQuery(
+      buildAttemptsSql({ sinceDays, questIds: args.all ? null : quests.map((quest) => Number(quest.id)) }),
+      { heredoc: ATTEMPTS_SQL_HEREDOC },
+    )
+    const attemptsByQuest = new Map()
+    for (const attempt of attempts) {
+      const list = attemptsByQuest.get(Number(attempt.quest_id)) ?? []
+      list.push(attempt)
+      attemptsByQuest.set(Number(attempt.quest_id), list)
+    }
+    const resolveRevisions = createGitRevisionResolver({ rootDir })
+    for (const quest of quests) {
+      const questAttempts = attemptsByQuest.get(Number(quest.id)) ?? []
+      if (!questAttempts.length) continue
+      const report = buildFilteredInsights({
+        quest,
+        attempts: questAttempts,
+        revisionInfo: resolveRevisions(quest.quest_id),
+        minCount: args.minCount,
+      })
+      report.questSlug = quest.quest_id
+      report.questTitle = quest.title
+      reports.push(report)
+    }
+  } else {
+    for (const quest of quests) {
+      let stats
+      try {
+        stats = await apiGet(
+          args.baseUrl,
+          `/api/quests/${quest.id}/answer-stats/?since=${encodeURIComponent(args.since)}`,
+          token,
+        )
+      } catch (error) {
+        console.error(`quest:insights: ${error.message}`)
+        if (!args.all) throw error
+        failed += 1
+        continue
+      }
+      const report = buildInsights({
+        stats,
+        patternsByStepKey: patternsFromQuest(quest),
+        textsByStepKey: textsFromQuest(quest),
+        minCount: args.minCount,
+      })
+      report.questSlug = quest.quest_id
+      report.questTitle = quest.title
+      reports.push(report)
+    }
   }
 
   const withData = reports.filter((report) => report.hasData)
@@ -590,6 +741,7 @@ module.exports = {
   CATEGORY_LABEL,
   FRICTION_WEIGHTS,
   acceptedVariantsFromPattern,
+  buildFilteredInsights,
   buildInsights,
   classifyRejectedValue,
   computeFriction,
@@ -597,5 +749,6 @@ module.exports = {
   levenshtein,
   normalizeValue,
   parseArgs,
+  questStepMeta,
   typoThreshold,
 }

@@ -555,6 +555,7 @@ for (const width of [390, 1440]) {
       : page.getByText('Задания: 1 / 2', { exact: true })
     await expect(progress).toBeVisible()
     await expect(save).toHaveCount(0)
+    await expect(page.getByText('Из чего сложены стены?', { exact: true })).toBeVisible()
 
     const exactAnswer = page.getByPlaceholder(/Ваш ответ/)
     const check = page.getByRole('button', { name: 'Проверить ответ', exact: true })
@@ -598,11 +599,27 @@ async function openPointReportQuest(page: Page, width: number) {
   await page.route(`**/api/quests/by-quest-id/${REPORT_QUEST_ID}/**`, route => fulfillJson(route, bundle))
   await page.route('**/api/travels/near-location/**', route => fulfillJson(route, { results: [], count: 0 }))
   await page.route('**/api/quest-answer-attempts/bulk/**', route => fulfillJson(route, { accepted: 0, duplicates: 0, rejected: 0 }))
-  await page.route('**/api/quest-progress/**', route => fulfillJson(route, {
+  // The account starts with a blank row. During sign-in the wizard merges
+  // the guest answer into that row; PATCH must return and persist the merged
+  // progress so the migration and subsequent GET see the same server state.
+  let progressRow = {
     id: 36_570, quest: bundle.id, quest_id: REPORT_QUEST_ID, current_index: 0,
     unlocked_index: 0, answers: {}, attempts: {}, hints: {}, skipped: {},
     show_map: true, completed: false, early_finish: false, updated_at: '2026-08-01T00:00:00Z',
-  }))
+  }
+  await page.route('**/api/quest-progress/**', route => {
+    const request = route.request()
+    const { pathname } = new URL(request.url())
+    if (request.method() === 'GET') {
+      if (pathname === '/api/quest-progress/') return fulfillJson(route, [progressRow])
+      if (pathname === `/api/quest-progress/quest/${REPORT_QUEST_ID}/`) return fulfillJson(route, progressRow)
+    }
+    if (request.method() === 'PATCH' && pathname === `/api/quest-progress/${progressRow.id}/`) {
+      progressRow = { ...progressRow, ...request.postDataJSON(), updated_at: new Date().toISOString() }
+      return fulfillJson(route, progressRow)
+    }
+    return route.fallback()
+  })
   await preacceptCookies(page)
   await seedActionConsents(page)
   await page.setViewportSize({ width, height: 900 })
@@ -649,6 +666,7 @@ test.describe('quest point report auth return', () => {
       await mockFakeAuthApis(page)
       await ensureAuthedStorageFallback(page)
       await page.goto(redirect!)
+      await expect(report).toBeEnabled()
       const send = page.getByRole('button', { name: 'Отправить отметку', exact: true })
       await expect(send).toBeFocused()
       expect(reports).toEqual([])

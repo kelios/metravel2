@@ -142,6 +142,7 @@ module.exports = [
                 task: 'Точка по желанию ✨. Пообедай или хотя бы возьми воду и что-нибудь с собой. Отметься, когда будешь готов идти дальше — впереди восточная оконечность мыса.',
                 hint: null,
                 answer_pattern: { type: 'any', value: '' },
+                point_role: 'optional',
                 lat: 47.30038,
                 lng: 28.97044,
                 mapsUrl: 'https://maps.google.com/?q=47.30038,28.97044',

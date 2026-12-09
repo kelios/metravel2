@@ -1,0 +1,359 @@
+{
+  "card": 3800,
+  "locale": "pl",
+  "description": "Точка по желанию (point_role optional + answer any): русский текст звал нажать «Далее», которой на этой точке нет. Русский патч заменил призыв на «продолжай маршрут» (правила R1–R6 generate-patches.js); словарь переносит ту же правку в опубликованный перевод.",
+  "patch": "scripts/lib/questTranslation/phrase-fixes/3800.patch.json",
+  "button": {
+    "label": "Następny",
+    "residual": [
+      "(?<!\\p{L})(?:naciśnij|Naciśnij|kliknij|Kliknij|wybierz|Wybierz|dotknij|Dotknij|stuknij|Stuknij|naciśnijcie|Naciśnijcie|kliknijcie|Kliknijcie|wybierzcie|Wybierzcie|dotknijcie|Dotknijcie|stuknijcie|Stuknijcie|nacisnąć|Nacisnąć|kliknąć|Kliknąć|wybrać|Wybrać) Następny(?!\\p{L})"
+    ]
+  },
+  "entries": [
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) iść ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, idź $3",
+      "note": "R6: «gdy … iść …, naciśnij \"Następny\"» → «gdy …, idź …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) pójść ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, idź $3",
+      "note": "R6: «gdy … pójść …, naciśnij \"Następny\"» → «gdy …, idź …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) ruszyć ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, rusz $3",
+      "note": "R6: «gdy … ruszyć …, naciśnij \"Następny\"» → «gdy …, rusz …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) ruszać ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, ruszaj $3",
+      "note": "R6: «gdy … ruszać …, naciśnij \"Następny\"» → «gdy …, ruszaj …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) przejść ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, przejdź $3",
+      "note": "R6: «gdy … przejść …, naciśnij \"Następny\"» → «gdy …, przejdź …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) wrócić ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, wróć $3",
+      "note": "R6: «gdy … wrócić …, naciśnij \"Następny\"» → «gdy …, wróć …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) zakończyć ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, zakończ $3",
+      "note": "R6: «gdy … zakończyć …, naciśnij \"Następny\"» → «gdy …, zakończ …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) dojść ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, dojdź $3",
+      "note": "R6: «gdy … dojść …, naciśnij \"Następny\"» → «gdy …, dojdź …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) zejść ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, zejdź $3",
+      "note": "R6: «gdy … zejść …, naciśnij \"Następny\"» → «gdy …, zejdź …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) schodzić ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, schodź $3",
+      "note": "R6: «gdy … schodzić …, naciśnij \"Następny\"» → «gdy …, schodź …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) kontynuować ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, kontynuuj $3",
+      "note": "R6: «gdy … kontynuować …, naciśnij \"Następny\"» → «gdy …, kontynuuj …»"
+    },
+    {
+      "from": "(?<!\\p{L})((?:gdy|Gdy|kiedy|Kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) podejść ((?:(?!\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))[^,.;:!?«»„”“\"—\\n]){1,60}), (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“](?! (?:i) )",
+      "to": "$1 $2, podejdź $3",
+      "note": "R6: «gdy … podejść …, naciśnij \"Następny\"» → «gdy …, podejdź …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) iść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, idź",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … iść …» → «Gdy …, idź …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) iść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, idź",
+      "note": "R2: «i naciśnij …, gdy … iść …» → «i, gdy …, idź …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) iść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, idź",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) iść(?= )",
+      "to": "idź",
+      "note": "R5: «naciśnij …, żeby iść …» → «idź …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) pójść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, idź",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … pójść …» → «Gdy …, idź …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) pójść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, idź",
+      "note": "R2: «i naciśnij …, gdy … pójść …» → «i, gdy …, idź …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) pójść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, idź",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) pójść(?= )",
+      "to": "idź",
+      "note": "R5: «naciśnij …, żeby pójść …» → «idź …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) ruszyć(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, rusz",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … ruszyć …» → «Gdy …, rusz …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) ruszyć(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, rusz",
+      "note": "R2: «i naciśnij …, gdy … ruszyć …» → «i, gdy …, rusz …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) ruszyć(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, rusz",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) ruszyć(?= )",
+      "to": "rusz",
+      "note": "R5: «naciśnij …, żeby ruszyć …» → «rusz …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) ruszać(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, ruszaj",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … ruszać …» → «Gdy …, ruszaj …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) ruszać(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, ruszaj",
+      "note": "R2: «i naciśnij …, gdy … ruszać …» → «i, gdy …, ruszaj …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) ruszać(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, ruszaj",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) ruszać(?= )",
+      "to": "ruszaj",
+      "note": "R5: «naciśnij …, żeby ruszać …» → «ruszaj …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) przejść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, przejdź",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … przejść …» → «Gdy …, przejdź …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) przejść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, przejdź",
+      "note": "R2: «i naciśnij …, gdy … przejść …» → «i, gdy …, przejdź …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) przejść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, przejdź",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) przejść(?= )",
+      "to": "przejdź",
+      "note": "R5: «naciśnij …, żeby przejść …» → «przejdź …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) wrócić(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, wróć",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … wrócić …» → «Gdy …, wróć …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) wrócić(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, wróć",
+      "note": "R2: «i naciśnij …, gdy … wrócić …» → «i, gdy …, wróć …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) wrócić(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, wróć",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) wrócić(?= )",
+      "to": "wróć",
+      "note": "R5: «naciśnij …, żeby wrócić …» → «wróć …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) zakończyć(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, zakończ",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … zakończyć …» → «Gdy …, zakończ …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) zakończyć(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, zakończ",
+      "note": "R2: «i naciśnij …, gdy … zakończyć …» → «i, gdy …, zakończ …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) zakończyć(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, zakończ",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) zakończyć(?= )",
+      "to": "zakończ",
+      "note": "R5: «naciśnij …, żeby zakończyć …» → «zakończ …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) dojść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, dojdź",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … dojść …» → «Gdy …, dojdź …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) dojść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, dojdź",
+      "note": "R2: «i naciśnij …, gdy … dojść …» → «i, gdy …, dojdź …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) dojść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, dojdź",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) dojść(?= )",
+      "to": "dojdź",
+      "note": "R5: «naciśnij …, żeby dojść …» → «dojdź …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) zejść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, zejdź",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … zejść …» → «Gdy …, zejdź …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) zejść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, zejdź",
+      "note": "R2: «i naciśnij …, gdy … zejść …» → «i, gdy …, zejdź …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) zejść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, zejdź",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) zejść(?= )",
+      "to": "zejdź",
+      "note": "R5: «naciśnij …, żeby zejść …» → «zejdź …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) schodzić(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, schodź",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … schodzić …» → «Gdy …, schodź …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) schodzić(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, schodź",
+      "note": "R2: «i naciśnij …, gdy … schodzić …» → «i, gdy …, schodź …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) schodzić(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, schodź",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) schodzić(?= )",
+      "to": "schodź",
+      "note": "R5: «naciśnij …, żeby schodzić …» → «schodź …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) kontynuować(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, kontynuuj",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … kontynuować …» → «Gdy …, kontynuuj …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) kontynuować(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, kontynuuj",
+      "note": "R2: «i naciśnij …, gdy … kontynuować …» → «i, gdy …, kontynuuj …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) kontynuować(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, kontynuuj",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) kontynuować(?= )",
+      "to": "kontynuuj",
+      "note": "R5: «naciśnij …, żeby kontynuować …» → «kontynuuj …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) podejść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "Gdy $1, podejdź",
+      "note": "R2 с начала предложения: «Naciśnij …, gdy … podejść …» → «Gdy …, podejdź …»"
+    },
+    {
+      "from": " (?:i) (?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], (?:gdy|kiedy) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) podejść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": " i, gdy $1, podejdź",
+      "note": "R2: «i naciśnij …, gdy … podejść …» → «i, gdy …, podejdź …»"
+    },
+    {
+      "from": "(?:po prostu )?(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“], ((?:gdy|kiedy)) (będziesz gotowy|będziesz gotowa|będziesz gotów|zechcesz) podejść(?= )(?![^.!?\\n]*\\s(?:i|oraz|a)\\s\\p{L}+(?:ć|c)(?!\\p{L}))",
+      "to": "$1 $2, podejdź",
+      "note": "R2 внутри предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“],? (?:żeby|aby|by) podejść(?= )",
+      "to": "podejdź",
+      "note": "R5: «naciśnij …, żeby podejść …» → «podejdź …»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“] (?:i) (\\p{Ll})",
+      "to": "$^1",
+      "note": "R1 с начала предложения: «Нажми «Далее» и иди» → «Иди»"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij|nacisnąć|kliknąć|wybrać) [„«“\"]Następny[”»\"“] (?:i) ",
+      "to": "",
+      "note": "R1: «или нажми «Далее» и иди…» → «или иди…»"
+    },
+    {
+      "from": "(?:Naciśnijcie|Kliknijcie|Wybierzcie|Dotknijcie|Stuknijcie) [„«“\"]Następny[”»\"“] (?:i) (\\p{Ll})",
+      "to": "$^1",
+      "note": "R1 мн. ч. с начала предложения (вердикт: «Натисніть «Далі» та йдіть» → «Йдіть»)"
+    },
+    {
+      "from": "(?:naciśnijcie|kliknijcie|wybierzcie|dotknijcie|stuknijcie) [„«“\"]Następny[”»\"“] (?:i) ",
+      "to": "",
+      "note": "R1 мн. ч.: «а потом нажмите «Далее» и идите дальше» → «а потом идите дальше» (вердикт, minsk-kids-bronze-friends 960)"
+    },
+    {
+      "from": "Naciśnijcie [„«“\"]Następny[”»\"“]",
+      "to": "Kontynuujcie trasę",
+      "note": "R3p"
+    },
+    {
+      "from": "naciśnijcie [„«“\"]Następny[”»\"“]",
+      "to": "kontynuujcie trasę",
+      "note": "R3p"
+    },
+    {
+      "from": "(?:nacisnąć|kliknąć|wybrać) [„«“\"]Następny[”»\"“]",
+      "to": "kontynuować trasę",
+      "note": "R3i: «нажать «Далее»» → «продолжить маршрут»"
+    },
+    {
+      "from": "(?:Naciśnij|Kliknij|Wybierz|Dotknij|Stuknij) [„«“\"]Następny[”»\"“]",
+      "to": "Kontynuuj trasę",
+      "note": "R3 с начала предложения"
+    },
+    {
+      "from": "(?:naciśnij|kliknij|wybierz|dotknij|stuknij) [„«“\"]Następny[”»\"“]",
+      "to": "kontynuuj trasę",
+      "note": "R3: «нажми «Далее»» → «kontynuuj trasę»"
+    }
+  ]
+}
