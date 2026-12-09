@@ -13,12 +13,12 @@ describe('preview interaction',()=>{
     const image=screen.getByRole('img',{hidden:true});expect(image.getAttribute('src')).toBe(book.preview.find(p=>p.component==='body'&&p.profileId==='pocket-150x100')!.pages[5].uri);
     fireEvent.error(image);fireEvent.click(screen.getByText('retry'));expect((page as HTMLInputElement).value).toBe('6');
     fireEvent.change(screen.getByLabelText('zoom'),{target:{value:'2'}});expect((page as HTMLInputElement).value).toBe('6');
-    fireEvent.change(screen.getByRole('combobox',{name:'contents'}),{target:{value:'cover'}});
+    fireEvent.change(screen.getByRole('combobox',{name:'previewSection'}),{target:{value:'cover'}});
     expect((page as HTMLInputElement).value).toBe('1');
     fireEvent.change(page,{target:{value:'3'}});
-    fireEvent.change(screen.getByRole('combobox',{name:'contents'}),{target:{value:'body'}});
+    fireEvent.change(screen.getByRole('combobox',{name:'previewSection'}),{target:{value:'body'}});
     expect((page as HTMLInputElement).value).toBe('6');
-    fireEvent.change(screen.getByRole('combobox',{name:'contents'}),{target:{value:'cover'}});
+    fireEvent.change(screen.getByRole('combobox',{name:'previewSection'}),{target:{value:'cover'}});
     expect((page as HTMLInputElement).value).toBe('3');
     fireEvent.keyDown(screen.getByRole('region'),{key:'Escape'});expect(close).toHaveBeenCalledTimes(1);
   });
@@ -37,6 +37,25 @@ it('loads only the current page and reaches the real final folio beyond page 56'
   expect(image.getAttribute('src')).toBe(body.pages[book.bodyPageCount-1].uri);
   expect((screen.getByRole('button',{name:'next'}) as HTMLButtonElement).disabled).toBe(true);
 });
+it.each([false,true])('keeps focus inside preview when Next disables (spread %s)',(spread)=>{
+  Object.defineProperty(window,'matchMedia',{configurable:true,value:()=>({matches:spread,addEventListener:jest.fn(),removeEventListener:jest.fn()})});
+  const book=publishedFixture();
+  render(<ReadyBookPreview book={book} profileId="pocket-150x100" onClose={jest.fn()}/>);
+  const page=screen.getByRole('spinbutton') as HTMLInputElement;
+  fireEvent.change(page,{target:{value:String(book.bodyPageCount-1)}});
+  const next=screen.getByRole('button',{name:'next'}) as HTMLButtonElement;
+  next.focus();
+  const matches=next.matches.bind(next);
+  jest.spyOn(next,'matches').mockImplementation(selector=>selector===':focus-visible'||matches(selector));
+  const moveFocus=jest.spyOn(page,'focus');
+  fireEvent.click(next);
+  expect(page.value).toBe(String(book.bodyPageCount));
+  expect(next.disabled).toBe(true);
+  expect(moveFocus).toHaveBeenCalledWith({preventScroll:true});
+  expect(document.activeElement).toBe(page);
+  expect(screen.getByText('contents',{selector:'summary'})).toBeTruthy();
+});
+
 it('opens at most two images on desktop and keeps keyboard focus in the preview after retry',()=>{
   Object.defineProperty(window,'matchMedia',{configurable:true,value:()=>({matches:true,addEventListener:jest.fn(),removeEventListener:jest.fn()})});
   render(<ReadyBookPreview book={publishedFixture()} profileId="album-a5" onClose={jest.fn()}/>);
@@ -65,7 +84,7 @@ it('opens the body on the page of a linked place and names it (#3617)',()=>{
   const stop=book.stops[3];
   render(<ReadyBookPreview book={book} profileId="pocket-150x100" stop={stop} onClose={jest.fn()}/>);
   expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe(String(stop.page));
-  expect(screen.getByRole('combobox',{name:'contents'})).toHaveProperty('value','body');
+  expect(screen.getByRole('combobox',{name:'previewSection'})).toHaveProperty('value','body');
   const body=book.preview.find(p=>p.component==='body'&&p.profileId==='pocket-150x100')!;
   expect(screen.getByRole('img',{hidden:true}).getAttribute('src')).toBe(body.pages[stop.page-1].uri);
   // The place name keeps the book language inside the UI caption.
