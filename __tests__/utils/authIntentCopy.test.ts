@@ -6,6 +6,11 @@ describe('authIntentCopy (#2898)', () => {
     expect(resolveAuthIntentGroup(['plan-trip'])).toBe('calendar')
     expect(resolveAuthIntentGroup('save-point')).toBe('save-point')
     expect(resolveAuthIntentGroup('share-trip')).toBe('author')
+    expect(resolveAuthIntentCopy('add-place')).toMatchObject({
+      group: 'add-place',
+      title: 'Добавьте место на карту',
+      subtitle: expect.stringContaining('одно место короткой заметкой с фото'),
+    })
     expect(resolveAuthIntentGroup('build-pdf')).toBe('book')
     expect(resolveAuthIntentGroup('profile')).toBeNull()
     expect(resolveAuthIntentGroup(undefined)).toBeNull()

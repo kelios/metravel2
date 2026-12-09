@@ -10,7 +10,8 @@ import { useAuthStore } from '@/stores/authStore'
 import { ResponsiveContainer } from '@/components/layout'
 import Button from '@/components/ui/Button'
 import LinkPressable from '@/components/ui/LinkPressable'
-import { buildExplicitLoginHref } from '@/utils/authNavigation'
+import { buildExplicitLoginHref, buildRegistrationHref } from '@/utils/authNavigation'
+import { TRAVEL_NOTE_CREATE_HREF } from '@/utils/travelArticleCreateIntent'
 import {
   trackContentCreateCtaClicked,
   trackContentCreateCtaImpression,
@@ -104,8 +105,6 @@ const COPY: Record<
   },
 }
 
-const ADD_PLACE_PATH = '/travel/new'
-
 function ContributionBanner({ variant = 'default', density = 'regular', campaign }: ContributionBannerProps) {
   const { t } = useTranslation()
   const router = useRouter()
@@ -120,6 +119,7 @@ function ContributionBanner({ variant = 'default', density = 'regular', campaign
     [colors, isCompact, isMobile, width],
   )
 
+  const placeNoteHint = variant === 'places' && !campaign
   const copy = campaign ? {
     icon: 'heart',
     title: t('places:contributions.title'),
@@ -171,13 +171,13 @@ function ContributionBanner({ variant = 'default', density = 'regular', campaign
       authState,
       intent: 'add-place',
       action: isAuthenticated ? 'create' : 'login',
-      mode: 'full',
+      mode: 'note',
     })
     if (isAuthenticated) {
-      router.push(ADD_PLACE_PATH as any)
+      router.push(TRAVEL_NOTE_CREATE_HREF as any)
     } else {
       // #2898: рядом уже есть отдельная кнопка регистрации — эта ведёт именно на вход.
-      router.push(buildExplicitLoginHref({ redirect: ADD_PLACE_PATH, intent: 'add-place' }) as any)
+      router.push(buildExplicitLoginHref({ redirect: TRAVEL_NOTE_CREATE_HREF, intent: 'add-place' }) as any)
     }
   }
 
@@ -189,10 +189,10 @@ function ContributionBanner({ variant = 'default', density = 'regular', campaign
       authState,
       intent: 'add-place',
       action: 'register',
-      mode: 'full',
+      mode: 'note',
     })
     router.push(
-      (`/registration?redirect=${encodeURIComponent(ADD_PLACE_PATH)}&intent=add-place`) as any,
+      buildRegistrationHref({ redirect: TRAVEL_NOTE_CREATE_HREF, intent: 'add-place' }) as Href,
     )
   }
 
@@ -222,7 +222,11 @@ function ContributionBanner({ variant = 'default', density = 'regular', campaign
               {copy.title}
             </Text>
             <Text style={styles.subtitle} numberOfLines={isCompact ? 2 : undefined} {...breakpointLayoutProps(layout, 'subtitle')}>
-              {copy.subtitle}
+              {placeNoteHint
+                ? isAuthenticated
+                  ? t('authStatic:authScreen.intent.addPlace.noteSubtitle')
+                  : t('authStatic:authScreen.intent.addPlace.subtitle')
+                : copy.subtitle}
             </Text>
           </View>
 

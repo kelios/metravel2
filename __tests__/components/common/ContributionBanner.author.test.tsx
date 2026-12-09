@@ -42,12 +42,17 @@ describe('author ContributionBanner variants', () => {
     expect(mockPush).not.toHaveBeenCalled()
   })
 
-  it('keeps an existing guest search banner on its registration and login destinations', async () => {
-    const screen = await render(<ContributionBanner variant="search" />)
+  it('keeps an guest places banner on its registration and login destinations', async () => {
+    const screen = await render(<ContributionBanner variant="places" />)
+    expect(screen.getByText(/Нужен аккаунт.+одно место/)).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'Зарегистрироваться и добавить место' }))
-    expect(new URL(mockPush.mock.calls[0][0], 'https://metravel.by').pathname).toBe('/registration')
+    const registration = new URL(mockPush.mock.calls[0][0], 'https://metravel.by')
+    expect(registration.pathname).toBe('/registration')
+    expect(registration.searchParams.get('redirect')).toBe('/travel/new?mode=note')
     await fireEvent.press(screen.getByRole('button', { name: 'Добавить место на карту' }))
-    expect(new URL(mockPush.mock.calls[1][0], 'https://metravel.by').pathname).toBe('/login')
+    const login = new URL(mockPush.mock.calls[1][0], 'https://metravel.by')
+    expect(login.pathname).toBe('/login')
+    expect(login.searchParams.get('redirect')).toBe('/travel/new?mode=note')
     expect(Link).not.toHaveBeenCalled()
   })
 
@@ -55,7 +60,7 @@ describe('author ContributionBanner variants', () => {
     mockAuthStore.mockImplementation((select) => select({ isAuthenticated: true }))
     const screen = await render(<ContributionBanner variant="about" />)
     await fireEvent.press(screen.getByRole('button', { name: 'Добавить место на карту' }))
-    expect(mockPush).toHaveBeenCalledWith('/travel/new')
+    expect(mockPush).toHaveBeenCalledWith('/travel/new?mode=note')
   })
 
   it('updates the author invitation without remounting after a locale change', async () => {
