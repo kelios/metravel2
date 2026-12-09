@@ -6,7 +6,7 @@ import { sanitizeAuthSubject } from '@/utils/authNavigation'
  * (`docs/features/ux-audit-2026-11-mocks.md` §1). Экран говорит, зачем
  * аккаунт именно сейчас, а не «С возвращением» на всё.
  */
-export type AuthIntentGroup = 'calendar' | 'favorite' | 'save-point' | 'offline' | 'author' | 'add-place' | 'book' | 'quest' | 'message-author'
+export type AuthIntentGroup = 'calendar' | 'favorite' | 'save-point' | 'offline' | 'author' | 'add-place' | 'book' | 'quest' | 'message-author' | 'report'
 
 const INTENT_GROUPS: Record<string, AuthIntentGroup> = {
   calendar: 'calendar',
@@ -23,6 +23,7 @@ const INTENT_GROUPS: Record<string, AuthIntentGroup> = {
   'build-pdf': 'book',
   quest: 'quest',
   'message-author': 'message-author',
+  'quest-point-report': 'report',
 }
 
 // Ключи — литералами: веб-компиляция переводов не принимает ключи из шаблонных строк.
@@ -63,6 +64,10 @@ const INTENT_KEYS: Record<AuthIntentGroup, { title: string; titleWithSubject?: s
   'message-author': {
     title: 'authStatic:authScreen.intent.messageAuthor.title',
     subtitle: 'authStatic:authScreen.intent.messageAuthor.subtitle',
+  },
+  report: {
+    title: 'authStatic:authScreen.intent.report.title',
+    subtitle: 'authStatic:authScreen.intent.report.subtitle',
   },
   quest: {
     title: 'authStatic:authScreen.intent.quest.title',

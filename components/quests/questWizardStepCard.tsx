@@ -118,6 +118,8 @@ type StepCardProps = {
   continueLabel: string
   onContinue: () => void
   onSubmit: (v: string) => void
+  resumePointReport?: boolean
+  onCancelPointReport?: () => void
   onWrongAttempt: () => void
   onToggleHint: () => void
   onSkip: () => void
@@ -256,6 +258,8 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     continueLabel,
     onContinue,
     onSubmit,
+    resumePointReport,
+    onCancelPointReport,
     onWrongAttempt,
     onToggleHint,
     onSkip,
@@ -927,7 +931,12 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
             смену точки и следующая точка открывалась бы с чужим «спасибо,
             отметка отправлена» и без самой кнопки. */}
         {step.id !== 'intro' && typeof step.numericId === 'number' && (
-          <QuestStepInaccuracyAction key={step.numericId} stepNumericId={step.numericId} />
+          <QuestStepInaccuracyAction
+            key={step.numericId}
+            stepNumericId={step.numericId}
+            resumeConfirmation={resumePointReport}
+            onCancelConfirmation={onCancelPointReport}
+          />
         )}
 
         {showPendingBlock && pendingBehind && (

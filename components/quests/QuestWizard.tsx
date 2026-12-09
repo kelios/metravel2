@@ -37,6 +37,7 @@ import {
 } from './questWizardSections';
 import { QuestStepCard, clearQuestCooldowns } from './questWizardStepCard';
 import QuestGuestGate from './QuestGuestGate';
+import { takeQuestPointReport } from './questPointReportNavigation';
 import { useQuestWizardProgress } from './useQuestWizardProgress';
 import { useQuestReminder } from './useQuestReminder';
 import {
@@ -136,6 +137,8 @@ export type QuestWizardProps = {
     questId?: string;
     cityId?: string;
     publicQuestUrl?: string;
+    printQuestUrl?: string;
+    reportResumeEnabled?: boolean;
     /** Числовой PK квеста (для отзыва после прохождения) */
     questNumericId?: number;
     /** Гостевой режим: первые N точек доступны без логина, дальше — мягкий гейт */
@@ -165,7 +168,7 @@ const useQuestWizardTheme = (isMobile: boolean, screenW: number) => {
     return { colors, styles };
 };
 // ===================== ОСНОВНОЙ КОМПОНЕНТ =====================
-export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, showIntroPrint, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, cityId, publicQuestUrl, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
+export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, showIntroPrint, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, cityId, publicQuestUrl, printQuestUrl, reportResumeEnabled = false, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
     const { t } = useTranslation();
     const allSteps = useMemo(() => intro ? [intro, ...steps] : steps, [intro, steps]);
     const resolvedCountModel = useMemo(
@@ -241,6 +244,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         questFinished,
     });
     const [showFinaleOnly, setShowFinaleOnly] = useState(false);
+    const [resumedReportPoint, setResumedReportPoint] = useState<number>();
     const [desktopNavExpanded, setDesktopNavExpanded] = useState(false);
     const currentStep = allSteps[currentIndex];
     const onRealStep = !!currentStep && currentStep.id !== intro?.id;
@@ -394,6 +398,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
 
     const goToStep = useCallback((index: number) => {
         if (!allSteps[index]) return;
+        setResumedReportPoint(undefined);
         focusStepIdAfterNavRef.current = allSteps[index].id;
         setShowFinaleOnly(false);
         setCurrentIndex(index);
@@ -621,6 +626,25 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         if (questFinished) { setShowFinaleOnly(true); setUnlockedIndex(allSteps.length - 1); }
     }, [questFinished, allSteps.length, setUnlockedIndex]);
 
+    // Report restoration is only a navigation intent; it never submits a report.
+    useEffect(() => {
+        if (!reportResumeEnabled || Platform.OS !== 'web' || typeof window === 'undefined') return;
+        const point = takeQuestPointReport(window, !guestMode);
+        if (point) setResumedReportPoint(point);
+    }, [reportResumeEnabled, guestMode, questId]);
+
+    useEffect(() => {
+        if (!reportResumeEnabled || !resumedReportPoint) return;
+        const index = allSteps.findIndex((step) => step.id !== 'intro' && step.numericId === resumedReportPoint);
+        if (index < 0) return;
+        if (currentIndex !== index) {
+            // The confirmation focuses its own Send button on successful login.
+            if (guestMode) focusStepIdAfterNavRef.current = allSteps[index].id;
+            setCurrentIndex(index);
+        }
+        setShowFinaleOnly(false);
+    }, [allSteps, currentIndex, guestMode, reportResumeEnabled, resumedReportPoint, setCurrentIndex]);
+
     const {
         frameW,
         videoOk,
@@ -640,15 +664,13 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     });
 
     const handlePrintDownload = useCallback(() => {
-        const questUrl = typeof window !== 'undefined'
-            ? window.location.href.replace(/^http:\/\/localhost:\d+/, 'https://metravel.by')
-            : undefined;
+        const questUrl = printQuestUrl ?? publicQuestUrl;
         generatePrintableQuest({ title, steps, intro, coverUrl, questUrl, finaleText: finale?.text, closeLoop: closeLoopRoute, countryCode: city?.countryCode })
             .then((result) => {
                 if (result === 'unavailable') notifyQuest(i18nT('common:print.unavailable'));
             })
             .catch(() => notifyQuest(i18nT('common:print.unavailable')));
-    }, [coverUrl, intro, steps, title, finale?.text, closeLoopRoute, city?.countryCode]);
+    }, [coverUrl, intro, steps, title, finale?.text, closeLoopRoute, city?.countryCode, printQuestUrl, publicQuestUrl]);
 
     const offlineMapPointsCount = useMemo(() => getQuestOfflineMapPoints(steps).length, [steps]);
 
@@ -840,6 +862,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onFinishHere={finishQuestHere}
                                 pendingBehind={isLastStep ? pendingBehind : EMPTY_PENDING}
                                 onGoToStep={goToStep}
+                                resumePointReport={!guestMode && resumedReportPoint === currentStep.numericId && resumedReportPoint != null}
+                                onCancelPointReport={() => setResumedReportPoint(undefined)}
                                 showMap={showMap}
                                 onToggleMap={toggleMap}
                                 showLocationControls={!useWideInlineLayout}
@@ -921,6 +945,15 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                         handleVideoRetry={handleVideoRetry}
                         setVideoOk={setVideoOk}
                         onContinue={() => setShowFinaleOnly(false)}
+                        guestGate={guestReachedLimit && !questFinished ? (
+                            <QuestGuestGate
+                                passedCount={guestAnsweredCount}
+                                onLogin={() => onGuestLogin?.()}
+                                onRegister={() => onGuestRegister?.()}
+                                onDismiss={() => { setShowFinaleOnly(false); handleGuestGateDismiss(); }}
+                                testID="quest-finale-guest-gate"
+                            />
+                        ) : undefined}
                         questId={questId}
                         questNumericId={questNumericId}
                         questTitle={title}

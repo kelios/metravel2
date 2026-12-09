@@ -1,4 +1,7 @@
 export const questsGenerated1 = {
+  "components.quests.questWizardStepCard.inaccuracy.confirmSend": "Send report",
+  "components.quests.questWizardStepCard.inaccuracy.resumeConfirm": "Report that this place has changed?",
+  "components.quests.QuestFullMap.pngRetry": "Could not save the PNG. Open the map menu and try again.",
   "components.quests.questWizardStepCard.guestLimit": "Without an account, you can answer any {{freeSteps}} tasks. After that, a free account keeps your progress.",
   "components.quests.questWizardStepCard.guestLimit_one": "Without an account, you can answer any {{freeSteps}} task. After that, a free account keeps your progress.",
   "components.quests.questWizardStepCard.guestLimit_few": "Without an account, you can answer any {{freeSteps}} tasks. After that, a free account keeps your progress.",

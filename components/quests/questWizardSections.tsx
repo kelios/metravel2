@@ -442,6 +442,7 @@ export function QuestFinalePanel({
   handleVideoRetry,
   setVideoOk,
   onContinue,
+  guestGate,
   questId,
   questNumericId,
   questTitle,
@@ -473,6 +474,7 @@ export function QuestFinalePanel({
   handleVideoRetry: () => void
   setVideoOk: React.Dispatch<React.SetStateAction<boolean>>
   onContinue?: () => void
+  guestGate?: React.ReactNode
   questId?: string
   questNumericId?: number
   /** Название квеста — для возвратного напоминания через неделю. */
@@ -683,7 +685,7 @@ export function QuestFinalePanel({
         <>
           <Text style={[styles.completionText, { opacity: 0.8 }]}>
             {i18nT('quests:components.quests.questWizardSections.chtoby_otkryt_priz_i_video_zavershite_vse_sh_fd0438f8', { value1: completedCount, value2: stepsCount })}</Text>
-          <QuestFinaleContinueButton styles={styles} onContinue={onContinue} />
+          {guestGate ?? <QuestFinaleContinueButton styles={styles} onContinue={onContinue} />}
         </>
       )}
     </View>
