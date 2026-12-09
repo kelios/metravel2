@@ -442,7 +442,9 @@ function QuestFullMap({
     const exportPNG = async () => {
         // Use the print-map renderer and its CORS-safe tile proxy; exporting
         // the live Leaflet DOM depends on third-party scripts and tile CORS.
-        const { generateCanvasMapSnapshot } = await import('@/utils/mapSnapshot/canvasRenderer');
+        // Keep the same lazy entry as the printable quest map so Metro does
+        // not create a second boundary around the canvas renderer.
+        const { generateCanvasMapSnapshot } = await import('@/utils/mapImageGenerator');
         const image = await generateCanvasMapSnapshot(
             points.map((point) => ({ lat: point.lat, lng: point.lng, label: formatQuestMapPointTitle(point) ?? point.title })),
             { width: 1200, height: 900, routeLine: routeLinePositions, requireCompleteTiles: true },
