@@ -2,7 +2,7 @@ import React from 'react';
 import {render,fireEvent,screen} from '@testing-library/react';
 import ReadyBookPreview from '@/components/books/preview/ReadyBookPreview.web';
 import {publishedFixture} from '../../services/book/readyBooks/publicationFixtures';
-jest.mock('@/components/ui/Button',()=>({__esModule:true,default:({label,onPress,disabled}:any)=><button disabled={disabled} onClick={onPress}>{label}</button>}));
+jest.mock('@/components/ui/Button',()=>({__esModule:true,default:jest.requireActual<typeof import('react')>('react').forwardRef<HTMLButtonElement,{label:string;onPress:()=>void;disabled?:boolean}>(({label,onPress,disabled},ref)=><button ref={ref} disabled={disabled} onClick={onPress}>{label}</button>)}));
 jest.mock('@/components/books/bookCopy',()=>({useBookCopy:()=>((key:string,params?:Record<string,string>)=>key==='previewAtStop'&&params?`${params.title}:${params.page}`:key)}));
 beforeEach(()=>{Object.defineProperty(window,'matchMedia',{configurable:true,value:()=>({matches:false,addEventListener:jest.fn(),removeEventListener:jest.fn()})});});
 describe('preview interaction',()=>{
@@ -37,7 +37,7 @@ it('loads only the current page and reaches the real final folio beyond page 56'
   expect(image.getAttribute('src')).toBe(body.pages[book.bodyPageCount-1].uri);
   expect((screen.getByRole('button',{name:'next'}) as HTMLButtonElement).disabled).toBe(true);
 });
-it.each([false,true])('keeps focus inside preview when Next disables (spread %s)',(spread)=>{
+it.each([[false,'click'],[true,'click'],[false,'arrow'],[true,'arrow']] as const)('keeps focus inside preview when Next disables (spread %s, %s)',(spread, action)=>{
   Object.defineProperty(window,'matchMedia',{configurable:true,value:()=>({matches:spread,addEventListener:jest.fn(),removeEventListener:jest.fn()})});
   const book=publishedFixture();
   render(<ReadyBookPreview book={book} profileId="pocket-150x100" onClose={jest.fn()}/>);
@@ -48,7 +48,8 @@ it.each([false,true])('keeps focus inside preview when Next disables (spread %s)
   const matches=next.matches.bind(next);
   jest.spyOn(next,'matches').mockImplementation(selector=>selector===':focus-visible'||matches(selector));
   const moveFocus=jest.spyOn(page,'focus');
-  fireEvent.click(next);
+  if(action==='arrow')fireEvent.keyDown(next,{key:'ArrowRight'});
+  else fireEvent.click(next);
   expect(page.value).toBe(String(book.bodyPageCount));
   expect(next.disabled).toBe(true);
   expect(moveFocus).toHaveBeenCalledWith({preventScroll:true});

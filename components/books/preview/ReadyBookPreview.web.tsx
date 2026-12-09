@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import type { ViewInstance } from 'react-native';
 import Button from '@/components/ui/Button';
 import type {PublishedBook} from '@/services/book/readyBooks/publication';
 import {bookPreview,previewWindow} from '@/services/book/readyBooks/preview';
@@ -31,18 +32,21 @@ export default function ReadyBookPreview({book,profileId,stop,onClose}:{book:Pub
   const [spread,setSpread]=useState(false);
   const title=useRef<HTMLHeadingElement>(null);
   const pageInput=useRef<HTMLInputElement>(null);
+  const previousButton=useRef<ViewInstance>(null),nextButton=useRef<ViewInstance>(null);
   useEffect(()=>{const query=matchMedia('(min-width: 800px)');const update=()=>setSpread(query.matches);update();query.addEventListener('change',update);return()=>query.removeEventListener('change',update);},[]);
   useEffect(()=>{title.current?.focus();},[]);
   const preview=bookPreview(book,profileId,component);
   const pages=previewWindow(page,spread,preview.pages.length);
   const profile=book.profiles.find(p=>p.id===profileId)!;
-  const move=(delta:number, fromButton=false)=>{
+  const move=(delta:number)=>{
     const next=Math.max(1,Math.min(preview.pages.length,page+delta));
     const nextPages=previewWindow(next,spread,preview.pages.length);
-    const atBoundary=delta<0?nextPages[0]===1:nextPages.at(-1)===preview.pages.length;
+    const focused=document.activeElement;
+    const disablesFocusedButton=Object.is(focused,previousButton.current)&&nextPages[0]===1
+      ||Object.is(focused,nextButton.current)&&nextPages.at(-1)===preview.pages.length;
     // Transfer only when a focused pagination button is about to become disabled.
     // Avoid focusing the number input (and opening the keyboard) on a touch tap.
-    if(fromButton&&atBoundary&&document.activeElement?.matches(':focus-visible')){
+    if(disablesFocusedButton&&focused?.matches(':focus-visible')){
       pageInput.current?.focus({preventScroll:true});
     }
     setPage(next);
@@ -57,9 +61,9 @@ export default function ReadyBookPreview({book,profileId,stop,onClose}:{book:Pub
     <Button label={bookT('close')} onPress={onClose}/>
     <div className="ready-books-controls">
       <label>{bookT('previewSection')}<select value={component} onChange={event=>setComponent(event.target.value as 'body'|'cover')}><option value="body">{bookT('bodyTab')}</option><option value="cover">{bookT('coverTab')}</option></select></label>
-      <Button label={bookT('previous')} disabled={pages[0]===1} onPress={()=>move(spread?-2:-1,true)}/>
+      <Button ref={previousButton} label={bookT('previous')} disabled={pages[0]===1} onPress={()=>move(spread?-2:-1)}/>
       <label>{bookT('page')}<input ref={pageInput} type="number" min={1} max={preview.pages.length} value={page} onChange={event=>setPage(Math.max(1,Math.min(preview.pages.length,Math.trunc(Number(event.target.value))||1)))} style={{width:80}}/> / {formatNumber(preview.pages.length)}</label>
-      <Button label={bookT('next')} disabled={pages[pages.length-1]>=preview.pages.length} onPress={()=>move(spread?2:1,true)}/>
+      <Button ref={nextButton} label={bookT('next')} disabled={pages[pages.length-1]>=preview.pages.length} onPress={()=>move(spread?2:1)}/>
       <label>{bookT('zoom')}<select value={scale} onChange={event=>setScale(Number(event.target.value))}>{[1,1.5,2].map(value=><option key={value} value={value}>{formatNumber(value,{style:'percent'})}</option>)}</select></label>
     </div>
     <div style={{overflowX:'auto'}}><div className="ready-books-pages" style={{width:`${scale*100}%`}}>{pages.map(number=>{const item=preview.pages[number-1];return <PreviewPage key={`${profileId}:${component}:${number}`} uri={item.uri} alt={item.alt} ratio={profile.widthMm/profile.heightMm}/>;})}</div></div>
