@@ -144,9 +144,13 @@ test.describe('Guest public profile',()=>{
         rank:{level:5,title:'Эксперт',total_points:700,badges_count:13},earned_badges:[],peer_received:[],
       }}));
       await gotoWithRetry(page,'/user/1');
-      const tablist=page.getByRole('tablist');
+      const achievementsName=/Уровень, значки и достижения/;
+      // The mobile footer has its own tablist, with a different «Маршруты» tab.
+      const tablist=page.getByRole('tablist').filter({
+        has:page.getByRole('tab',{name:achievementsName}),
+      });
       const travels=tablist.getByRole('tab',{name:/Маршруты/});
-      const achievements=tablist.getByRole('tab',{name:/Уровень, значки и достижения/});
+      const achievements=tablist.getByRole('tab',{name:achievementsName});
       await expect(travels).toHaveAttribute('aria-selected','true');
       if(viewport.width===1440){
         await travels.press('ArrowRight');
