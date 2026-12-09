@@ -42,9 +42,9 @@ describe('author ContributionBanner variants', () => {
     expect(mockPush).not.toHaveBeenCalled()
   })
 
-  it('keeps an guest places banner on its registration and login destinations', async () => {
-    const screen = await render(<ContributionBanner variant="places" />)
-    expect(screen.getByText(/Нужен аккаунт.+одно место/)).toBeTruthy()
+  it.each(['places', 'search'] as const)('keeps the guest %s banner on its registration and login destinations', async variant => {
+    const screen = await render(<ContributionBanner variant={variant} />)
+    if (variant === 'places') expect(screen.getByText(/Нужен аккаунт.+одно место/)).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'Зарегистрироваться и добавить место' }))
     const registration = new URL(mockPush.mock.calls[0][0], 'https://metravel.by')
     expect(registration.pathname).toBe('/registration')
