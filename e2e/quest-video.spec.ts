@@ -145,7 +145,7 @@ test.describe('Quest finale video', () => {
     const answer = page.getByRole('textbox', { name: /Опиши своими словами/i })
     await expect(answer).toBeVisible({ timeout: 30_000 })
     await answer.fill('готово')
-    await page.getByRole('button', { name: 'Проверить ответ' }).click()
+    await page.getByRole('button', { name: 'Сохранить ответ и продолжить', exact: true }).click()
 
     const finaleVideo = page.locator(`iframe[src*="youtube.com/embed/${YOUTUBE_ID}"]`)
     await expect(finaleVideo).toBeVisible({ timeout: 15_000 })

@@ -259,7 +259,7 @@ async function stubSquareImages(page: Page) {
 
 test.describe('#1542 square quest cover tile', () => {
   test('square manifest keeps letterbox ≤ 0.10 on home, travel details and finale', async ({
-    page,
+    page, baseURL,
   }, testInfo) => {
     const httpErrors: string[] = []
     page.on('response', (response) => {
@@ -299,6 +299,10 @@ test.describe('#1542 square quest cover tile', () => {
           quest_slug: QUEST_ID, locale: 'ru', state: 'available',
           canonical_path: `/quests/1/${QUEST_ID}`, ru_source_path: `/quests/1/${QUEST_ID}`, versions: [],
         })
+      }
+      if (route.request().method() === 'GET' && url.origin === new URL(baseURL!).origin &&
+        pathname === '/api/quests/by-city/1' && url.searchParams.size === 1 && url.searchParams.get('lang') === 'ru') {
+        return fulfillJson(route, catalog)
       }
       if (pathname.includes(`/quests/by-quest-id/${QUEST_ID}`)) return fulfillJson(route, questBundle)
       if (pathname.includes(`/quest-progress/quest/${QUEST_ID}`)) {

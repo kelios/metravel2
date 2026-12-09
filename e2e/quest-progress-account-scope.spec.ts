@@ -167,7 +167,7 @@ test.describe('Quest progress is scoped to the signed-in account (#1456)', () =>
     await expect(answer).toHaveValue('')
 
     await answer.fill(B_ANSWER_1)
-    await page.getByRole('button', { name: 'Проверить ответ' }).click()
+    await page.getByRole('button', { name: 'Сохранить ответ и продолжить', exact: true }).click()
 
     await expect
       .poll(() => patches.length, { timeout: 20_000 })
