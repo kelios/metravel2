@@ -1,5 +1,5 @@
 import { readRetryTwice } from '@/utils/queryRetryPolicy';
-import { useMemo, useCallback, useState, useEffect } from 'react';
+import { useMemo, useCallback, useState, useEffect, useId } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRoute, useRouter } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -17,6 +17,7 @@ import { mapProfileRank } from '@/api/user';
 import { queryKeys } from '@/api/queryKeys';
 import { webTouchScrollStyle } from '@/utils';
 import { routes } from '@/utils/routes';
+import { buildLoginHref } from '@/utils/authNavigation';
 import { fetchTravels } from '@/api/travelListQueries';
 import { resolveTravelUrl } from '@/utils/subscriptionsHelpers';
 import { type ProfileTabKey } from '@/components/profile/ProfileTabs';
@@ -109,7 +110,8 @@ export default function PublicUserProfileScreen() {
     setAvatarError(false);
   }, [userId, profile?.avatar]);
 
-  const [activeTab, setActiveTab] = useState<ProfileTabKey>('travels');
+  const [localTab, setActiveTab] = useState<ProfileTabKey>('travels');
+  const tabIdPrefix = useId();
 
   useEffect(() => {
     setActiveTab('travels');
@@ -130,11 +132,14 @@ export default function PublicUserProfileScreen() {
     [profile]
   );
 
-  const { userId: currentUserId } = useAuth();
+  const { userId: currentUserId, isAuthenticated, authReady } = useAuth();
   // userId уже нормализован (Number→String); нормализуем currentUserId симметрично,
   // иначе разное форматирование (ведущие нули и т.п.) ломает own-profile UI.
   const isOwnProfile =
     currentUserId != null && userId != null && String(Number(currentUserId)) === userId;
+  const publicWebTabs = Platform.OS === 'web' && !isOwnProfile;
+  const routeTab = routeParams && 'tab' in routeParams ? routeParams.tab : undefined;
+  const activeTab = publicWebTabs ? (routeTab === 'achievements' ? 'overview' : 'travels') : localTab;
   // #2134: заблокированный вами — путешествия не запрашиваются и не показываются.
   const isBlockedByMe = !isOwnProfile && profile?.is_blocked_by_me === true;
 
@@ -185,9 +190,14 @@ export default function PublicUserProfileScreen() {
   );
 
   const handleWriteMessage = useCallback(() => {
-    if (!userId) return;
-    router.push(routes.messages(userId));
-  }, [router, userId]);
+    if (!userId || !authReady) return;
+    router.push(isAuthenticated
+      ? routes.messages(userId)
+      : buildLoginHref({
+          redirect: `/messages?userId=${encodeURIComponent(userId)}`,
+          intent: 'message-author',
+        }) as ReturnType<typeof routes.messages>);
+  }, [authReady, isAuthenticated, router, userId]);
 
   const handleMessageUser = useCallback((messageUserId: number) => {
     router.push(`/messages?userId=${encodeURIComponent(messageUserId)}` as any);
@@ -205,7 +215,10 @@ export default function PublicUserProfileScreen() {
     router.push('/search' as any);
   }, [router]);
 
-  const handleChangeTab = useCallback((tab: ProfileTabKey) => setActiveTab(tab), []);
+  const handleChangeTab = useCallback((tab: ProfileTabKey) => {
+    if (publicWebTabs) router.setParams({ tab: tab === 'overview' ? 'achievements' : undefined });
+    else setActiveTab(tab);
+  }, [publicWebTabs, router]);
 
   // Таб «Уровень» без счётчика: badgesCount на нём читался как «Уровень 13»
   // и противоречил рангу в шапке («Ур.5»). Число достижений остаётся в пилюле.
@@ -289,6 +302,44 @@ export default function PublicUserProfileScreen() {
   const isOverview = activeTab === 'overview';
   const isSubscriptionsSection = activeTab === 'subscriptions' || activeTab === 'subscribers';
 
+  const panelContent = isBlockedByMe ? (
+      <PublicProfileBlockedState userId={userId} fullName={fullName || undefined} />
+    ) : isOverview ? (
+      <PublicProfileOverviewTab userId={userId} fullName={fullName || ''} isOwnProfile={isOwnProfile} />
+    ) : isSubscriptionsSection && isOwnProfile ? (
+      <SubscriptionsTabContent
+        activeTab={activeTab}
+        showTabBar={false}
+        subscriptionsCount={subscriptionsCount}
+        subscribersCount={subscribersCount}
+        subscriptionsPage={subscriptionsPage}
+        subscribersPage={subscribersPage}
+        subscribers={subscribers}
+        authors={authors}
+        subscriptionsLoading={subscriptionsLoading}
+        subscribersLoading={subscribersLoading}
+        handleUnsubscribe={handleUnsubscribe}
+        onMessage={handleMessageUser}
+        onOpenTravel={handleOpenSubscribedTravel}
+        onOpenProfile={handleOpenSubscribedProfile}
+        onFindTravels={handleFindTravels}
+      />
+    ) : (
+      <PublicProfileTravelsTab
+        travels={displayedRoutes}
+        total={routesQuery.data?.pages.at(-1)?.total ?? 0}
+        searchText={searchText}
+        onSearchChange={handleSearchChange}
+        isLoading={searchPending || routesQuery.isLoading}
+        isError={routesQuery.isError}
+        hasNextPage={routesQuery.hasNextPage}
+        isLoadingMore={routesQuery.isFetchingNextPage}
+        isMobile={isMobile}
+        onOpenTravel={handleOpenTravel}
+        onLoadMore={() => { void routesQuery.fetchNextPage({ cancelRefetch: false }); }}
+      />
+    );
+
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       {isFocused && (
@@ -334,46 +385,23 @@ export default function PublicUserProfileScreen() {
           activeTab={activeTab}
           onChangeTab={handleChangeTab}
           tabCounts={tabCounts}
+          webTabIdPrefix={publicWebTabs ? tabIdPrefix : undefined}
           onWriteMessage={handleWriteMessage}
         />
 
-        {isBlockedByMe ? (
-          <PublicProfileBlockedState userId={userId} fullName={fullName || undefined} />
-        ) : isOverview ? (
-          <PublicProfileOverviewTab userId={userId} fullName={fullName || ''} isOwnProfile={isOwnProfile} />
-        ) : isSubscriptionsSection && isOwnProfile ? (
-          <SubscriptionsTabContent
-            activeTab={activeTab}
-            showTabBar={false}
-            subscriptionsCount={subscriptionsCount}
-            subscribersCount={subscribersCount}
-            subscriptionsPage={subscriptionsPage}
-            subscribersPage={subscribersPage}
-            subscribers={subscribers}
-            authors={authors}
-            subscriptionsLoading={subscriptionsLoading}
-            subscribersLoading={subscribersLoading}
-            handleUnsubscribe={handleUnsubscribe}
-            onMessage={handleMessageUser}
-            onOpenTravel={handleOpenSubscribedTravel}
-            onOpenProfile={handleOpenSubscribedProfile}
-            onFindTravels={handleFindTravels}
-          />
-        ) : (
-          <PublicProfileTravelsTab
-            travels={displayedRoutes}
-            total={routesQuery.data?.pages.at(-1)?.total ?? 0}
-            searchText={searchText}
-            onSearchChange={handleSearchChange}
-            isLoading={searchPending || routesQuery.isLoading}
-            isError={routesQuery.isError}
-            hasNextPage={routesQuery.hasNextPage}
-            isLoadingMore={routesQuery.isFetchingNextPage}
-            isMobile={isMobile}
-            onOpenTravel={handleOpenTravel}
-            onLoadMore={() => { void routesQuery.fetchNextPage({ cancelRefetch: false }); }}
-          />
-        )}
+        {publicWebTabs && !isBlockedByMe ? (
+          (['travels', 'overview'] as const).map((tab) => (
+            <View
+              key={tab}
+              role="tabpanel"
+              nativeID={`${tabIdPrefix}-panel-${tab}`}
+              aria-labelledby={`${tabIdPrefix}-tab-${tab}`}
+              style={tab !== activeTab ? { display: 'none' } : undefined}
+            >
+              {tab === activeTab ? panelContent : null}
+            </View>
+          ))
+        ) : panelContent}
       </ScrollView>
     </SafeAreaView>
   );

@@ -6,6 +6,8 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { MaxLevelLaurel } from '@/components/achievements/GamificationIcons';
 import type { UserRank } from '@/api/achievements';
+import { achievementCatalogLabel } from '@/utils/achievementCatalogLabel'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { translate as i18nT, translatePlural } from '@/i18n'
 
 
@@ -21,7 +23,10 @@ interface Props {
 }
 
 function RankBar({ rank, compact = false, titlePrefix = '', title, testID, style }: Props) {
+  const locale = useLocaleRevision()
   const colors = useThemedColors();
+  const rankTitle = achievementCatalogLabel(rank.title, locale);
+  const nextLevelTitle = rank.nextLevelTitle == null ? null : achievementCatalogLabel(rank.nextLevelTitle, locale);
 
   // 'max' — достигнут максимум; 'progress' — есть следующий уровень; 'unknown' —
   // пороги не пришли (legacy-ответ без summary и без rank_levels), полосу не рисуем.
@@ -101,10 +106,10 @@ function RankBar({ rank, compact = false, titlePrefix = '', title, testID, style
       accessibilityRole="summary"
       accessibilityLabel={
         mode === 'max'
-          ? i18nT('achievements:components.achievements.RankBar.uroven_value1_value2_maksimalnyy_uroven_87b25d43', { value1: rank.level, value2: rank.title })
+          ? i18nT('achievements:components.achievements.RankBar.uroven_value1_value2_maksimalnyy_uroven_87b25d43', { value1: rank.level, value2: rankTitle })
           : mode === 'progress'
-            ? i18nT('achievements:components.achievements.RankBar.uroven_value1_value2_value3_ochkov_do_urovny_11997ee8', { value1: rank.level, value2: rank.title, value3: rank.totalPoints, value4: rank.nextLevelTitle ?? '', value5: remaining })
-            : i18nT('achievements:components.achievements.RankBar.uroven_value1_value2_value3_ochkov_42b9cc01', { value1: rank.level, value2: rank.title, value3: rank.totalPoints })
+            ? i18nT('achievements:components.achievements.RankBar.uroven_value1_value2_value3_ochkov_do_urovny_11997ee8', { value1: rank.level, value2: rankTitle, value3: rank.totalPoints, value4: nextLevelTitle ?? '', value5: remaining })
+            : i18nT('achievements:components.achievements.RankBar.uroven_value1_value2_value3_ochkov_42b9cc01', { value1: rank.level, value2: rankTitle, value3: rank.totalPoints })
       }
     >
       <View style={styles.row}>
@@ -119,7 +124,7 @@ function RankBar({ rank, compact = false, titlePrefix = '', title, testID, style
         </View>
         <View style={styles.titleWrap}>
           <Text style={styles.title} numberOfLines={1}>
-            {title ?? `${titlePrefix}${rank.title}`}
+            {title ?? `${titlePrefix}${rankTitle}`}
           </Text>
           {!compact ? (
             <Text style={styles.points}>
@@ -148,7 +153,7 @@ function RankBar({ rank, compact = false, titlePrefix = '', title, testID, style
           </View>
         ) : (
           <Text style={styles.caption}>
-            {translatePlural('achievements:components.achievements.RankBar.nextRankCaption', remaining, { value1: rank.nextLevelTitle })}</Text>
+            {translatePlural('achievements:components.achievements.RankBar.nextRankCaption', remaining, { value1: nextLevelTitle })}</Text>
         )
       ) : null}
     </View>

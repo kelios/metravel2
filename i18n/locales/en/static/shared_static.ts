@@ -1,4 +1,7 @@
 export const sharedStaticResources = {
+  "history.recentOnThisDevice": "Recently opened on this device",
+  "history.syncTitle": "Sync viewing history",
+  "history.syncDescription": "Sign in to see your history on other devices.",
   "cardAction.accessibleName": "{{action}}: {{name}}",
   "placeRating.accessibleSummary": "{{rating}}, {{count}} {{votes}}",
   "placeComments.pendingModeration": "Your comment was sent for review. It will appear after approval.",

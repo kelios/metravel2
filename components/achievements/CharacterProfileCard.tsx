@@ -20,6 +20,8 @@ import {
   InventoryLineIcon,
   type InventoryIconKey,
 } from '@/components/achievements/GamificationIcons'
+import { achievementCatalogLabel } from '@/utils/achievementCatalogLabel'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import type { CharacterDetail } from '@/api/gamification'
 import { translate as i18nT } from '@/i18n'
 
@@ -57,6 +59,7 @@ const detailStatusLabel = (d: CharacterDetail): string => {
 
 /** Блок персонажа в профиле: уровень + визуальные детали + выбор пути. FE-character-profile. */
 function CharacterProfileCard({ userId, bare = false, testID, style }: Props) {
+  const locale = useLocaleRevision()
   const colors = useThemedColors()
   const isOwn = userId == null
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -77,7 +80,7 @@ function CharacterProfileCard({ userId, bare = false, testID, style }: Props) {
   // Сырое имя ветки (Собачья/Лисья/…) показываем только при наличии стабильного
   // pathSlug. Так UI не зависит от локализованного дефолтного имени маппера.
   const rawBranch = data?.pathName ?? data?.name ?? null
-  const branchName = data?.pathSlug && rawBranch?.trim() ? rawBranch : null
+  const branchName = data?.pathSlug && rawBranch?.trim() ? achievementCatalogLabel(rawBranch, locale) : null
 
   if (isError) return null
   if (isOwn && !isAuthenticated) return null
@@ -135,7 +138,7 @@ function CharacterProfileCard({ userId, bare = false, testID, style }: Props) {
                           ]}
                           numberOfLines={1}
                         >
-                          {d.name}
+                          {achievementCatalogLabel(d.name, locale)}
                         </Text>
                         <Text style={styles.detailStatus} numberOfLines={1}>
                           {detailStatusLabel(d)}

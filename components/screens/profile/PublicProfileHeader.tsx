@@ -22,6 +22,8 @@ import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import { CoverTopoTexture } from '@/components/profile/CoverTopoTexture';
 import { CoverScrim } from '@/components/profile/CoverScrim';
 import { resolveProfileHeaderLayout, type ProfileHeaderLayout } from '@/components/profile/profileHeaderLayout';
+import { achievementCatalogLabel } from '@/utils/achievementCatalogLabel'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { translate as i18nT } from '@/i18n'
 import { isPhoneLayout } from '@/utils/phoneLayout';
 
@@ -52,6 +54,7 @@ interface PublicProfileHeaderProps {
   onChangeTab: (tab: ProfileTabKey) => void;
   tabCounts: Partial<Record<ProfileTabKey, number | null>>;
   onWriteMessage: () => void;
+  webTabIdPrefix?: string;
 }
 
 export function PublicProfileHeader({
@@ -70,7 +73,9 @@ export function PublicProfileHeader({
   onChangeTab,
   tabCounts,
   onWriteMessage,
+  webTabIdPrefix,
 }: PublicProfileHeaderProps) {
+  const locale = useLocaleRevision()
   const colors = useThemedColors();
   const [defaultCoverFailed, setDefaultCoverFailed] = useState(false);
   // `user/[id]` монтирует шапку после гидратации (загрузчик до `hydrationReady`),
@@ -90,7 +95,8 @@ export function PublicProfileHeader({
   const isBlockedView = !isOwnProfile && profile.is_blocked_by_me === true;
   const rating = profile.participant_rating;
   // Ранг — единственный первичный статус под именем (#847). Компактно: «Ур.5 · Эксперт».
-  const rankChipText = rank ? i18nT('profile:components.screens.profile.PublicProfileHeader.ur_value1_value2_8cacab38', { value1: rank.level, value2: rank.title }) : null;
+  const rankTitle = rank ? achievementCatalogLabel(rank.title, locale) : null;
+  const rankChipText = rank ? i18nT('profile:components.screens.profile.PublicProfileHeader.ur_value1_value2_8cacab38', { value1: rank.level, value2: rankTitle }) : null;
   const coverPhoto = profile.cover_photo
     ? optimizeImageUrl(profile.cover_photo, {
         width: 1024,
@@ -174,7 +180,7 @@ export function PublicProfileHeader({
             )}
           </View>
           {rankChipText ? (
-            <View style={styles.rankChip} accessibilityRole="text" accessibilityLabel={i18nT('profile:components.screens.profile.PublicProfileHeader.uroven_value1_value2_509cab7b', { value1: rank?.level, value2: rank?.title })}>
+            <View style={styles.rankChip} accessibilityRole="text" accessibilityLabel={i18nT('profile:components.screens.profile.PublicProfileHeader.uroven_value1_value2_509cab7b', { value1: rank?.level, value2: rankTitle })}>
               <Feather name="award" size={12} color={colors.primaryDark} />
               <Text style={styles.rankChipText} numberOfLines={1}>{rankChipText}</Text>
             </View>
@@ -206,6 +212,7 @@ export function PublicProfileHeader({
                   onPress={onWriteMessage}
                   variant="secondary"
                   size="sm"
+                  testID="public-profile-write-message"
                   icon={<Feather name="mail" size={16} color={colors.primaryDark} />}
                   accessibilityLabel={i18nT('profile:components.screens.profile.PublicProfileHeader.napisat_value1_1156a332', { value1: fullName || i18nT('profile:components.screens.profile.PublicProfileHeader.defaultUserReference') })}
                 />
@@ -241,6 +248,7 @@ export function PublicProfileHeader({
             activeTab={activeTab}
             onChangeTab={onChangeTab}
             counts={tabCounts}
+            webTabIdPrefix={webTabIdPrefix}
             tabKeys={isOwnProfile ? ['travels', 'subscribers', 'subscriptions', 'overview'] : ['travels', 'overview']}
           />
         </>
