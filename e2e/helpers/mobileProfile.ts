@@ -41,3 +41,10 @@ export function mobileProfile(options: {
     userAgent: options.userAgent ?? devices['Pixel 7'].userAgent,
   }
 }
+
+// #2928: адаптивная спека перебирает ширины в одном цикле. Мобильная ширина
+// получает полный профиль телефона (`screen` = viewport), десктопная — только
+// свой viewport без эмуляции касаний. Так цикл не собирает профиль вручную.
+export function viewportProfile(viewport: Size, mobile: boolean): BrowserContextOptions {
+  return mobile ? mobileProfile({ viewport }) : { viewport, isMobile: false, hasTouch: false }
+}

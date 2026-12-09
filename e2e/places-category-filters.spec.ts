@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { preacceptCookies } from './helpers/navigation';
+import { viewportProfile } from './helpers/mobileProfile';
 
 const facets = {
   countries: [{ code: 'PL', name: 'Polska', count: 9 }],
@@ -46,7 +47,7 @@ const focusAsTriggerDetaches = (page: Page, destination: 'main' | 'sort') =>
 for (const width of [390, 1440]) {
   const touch = width === 390;
   test.describe(`Places category search at ${width}px`, () => {
-    test.use({ viewport: { width, height: 900 }, hasTouch: touch, isMobile: touch, storageState: { cookies: [], origins: [] } });
+    test.use({ ...viewportProfile({ width, height: 900 }, touch), storageState: { cookies: [], origins: [] } });
     test('@smoke separates active filters from matches and retains the category action (#3803, #3804, #3805)', async ({ page }) => {
       await preacceptCookies(page);
       await page.addInitScript(() => {

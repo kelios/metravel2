@@ -1,6 +1,7 @@
 import {test,expect} from './fixtures'
 import {FALLBACK_TRAVEL_SLUG,mockFallbackTravelDetails,preacceptCookies} from './helpers/navigation'
 import {AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1} from '../components/travel/details/travelAuthoredLocale'
+import { viewportProfile } from './helpers/mobileProfile'
 
 const [declaration]=AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1
 const title='Проверенная авторская статья'
@@ -19,7 +20,7 @@ const path=`/travels/${FALLBACK_TRAVEL_SLUG}?returnTo=${encodeURIComponent(catal
 test.use({storageState:{cookies:[],origins:[]}})
 for(const width of [390,1440]){
   test.describe(`authored language at ${width}px`,()=>{
-    test.use({viewport:{width,height:width===390?844:900},hasTouch:width===390,isMobile:width===390})
+    test.use(viewportProfile({width,height:width===390?844:900},width===390))
     test('@smoke keeps the Russian authored language across PL/EN/RU and the filtered return link (#3644)',async({page})=>{
       await preacceptCookies(page)
       await page.addInitScript(()=>{ if(window.top===window) localStorage.setItem('@metravel/locale-preference:v1',JSON.stringify({version:1,mode:'explicit',locale:'pl'})) })

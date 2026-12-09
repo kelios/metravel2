@@ -1,6 +1,6 @@
 const fs = require('fs')
 const path = require('path')
-const { runCli, runNodeCli, makeTempDir, writeTextFile } = require('./cli-test-utils')
+const { runCli, runIsolatedGit, runNodeCli, makeTempDir, writeTextFile } = require('./cli-test-utils')
 const {
   CHECKS,
   parseArgs,
@@ -100,7 +100,7 @@ describe('run-preflight-checks', () => {
     // без итоговой строки красный прогон читается как зелёный. В пустом каталоге
     // ни один шаг не стартует — это и есть красный прогон без побочных действий.
     const dir = makeTempDir('preflight-checks-red-')
-    expect(runCli('env', ['-i', `PATH=${process.env.PATH}`, 'git', 'init', '-q'], { cwd: dir }).status).toBe(0)
+    expect(runIsolatedGit(['init', '-q'], dir).status).toBe(0)
     const changedFilesFile = path.join(dir, 'changed.txt')
     writeTextFile(changedFilesFile, 'docs/TESTING.md\n')
 

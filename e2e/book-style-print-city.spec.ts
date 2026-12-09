@@ -1,6 +1,7 @@
 import {test,expect} from './fixtures';
 import type {Locator} from '@playwright/test';
 import {preacceptCookies} from './helpers/navigation';
+import { viewportProfile } from './helpers/mobileProfile';
 
 test.use({storageState:{cookies:[],origins:[]}});
 test.beforeEach(async({page})=>{
@@ -11,7 +12,7 @@ test.beforeEach(async({page})=>{
 for(const width of [390,1440]){
   test.describe(`Polish guest books at ${width}px`,()=>{
     const mobile=width===390;
-    test.use({viewport:{width,height:mobile?844:900},hasTouch:mobile,isMobile:mobile});
+    test.use(viewportProfile({width,height:mobile?844:900},mobile));
     const activate=async(locator:Locator)=>{
       if(mobile){
         await locator.evaluate(element=>element.scrollIntoView({block:'center'}));

@@ -6,6 +6,7 @@ import {
   openFallbackTravelDetails,
   preacceptCookies,
 } from './helpers/navigation';
+import { viewportProfile } from './helpers/mobileProfile';
 
 const FALLBACK_TRAVEL_NAME = 'E2E stable travel details';
 
@@ -70,7 +71,7 @@ test.describe('Travel details — deterministic product contracts', () => {
   for (const width of [390, 1440]) {
     const mobile = width === 390;
     test.describe(`navigator transport mode at ${width}px`, () => {
-      test.use({ viewport: { width, height: 900 }, isMobile: mobile, hasTouch: mobile });
+      test.use(viewportProfile({ width, height: 900 }, mobile));
 
       test('passes walking only for a route in the pedestrian preset (#3592)', async ({ context, page }) => {
         await preacceptCookies(page);

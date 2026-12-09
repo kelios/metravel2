@@ -22,16 +22,16 @@ describe('install-git-hooks', () => {
 
 it('pre-push runs checks in the linked checkout without leaking its Git directory into fixtures', () => {
   const fs = require('node:fs')
-  const { runCli, makeTempDir, removeDir } = require('./cli-test-utils')
+  const { runIsolatedCli, makeTempDir, removeDir } = require('./cli-test-utils')
   const scratch = makeTempDir('pre-push fixture ')
   const repo = path.join(scratch, 'repo')
   const linked = path.join(scratch, 'linked')
   const remote = path.join(scratch, 'origin.git')
   const bin = path.join(scratch, 'bin')
-  // Start each fixture Git process with only the paths this POSIX hook needs.
-  const fixtureEnv = ['-i', `HOME=${scratch}`, `PATH=${bin}${path.delimiter}${process.env.PATH}`, 'GIT_CONFIG_NOSYSTEM=1']
+  // Start each fixture Git process with only the paths this POSIX hook needs; HOME is the scratch dir.
+  const fixtureEnv = { HOME: scratch, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GIT_CONFIG_NOSYSTEM: '1' }
   const git = (...args: string[]) => {
-    const result = runCli('env', [...fixtureEnv, 'git', ...args], { cwd: scratch })
+    const result = runIsolatedCli('git', args, scratch, fixtureEnv)
     if (result.status !== 0) throw new Error(result.stderr)
     return result.stdout.trim()
   }

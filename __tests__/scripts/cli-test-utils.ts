@@ -91,6 +91,24 @@ export const runCli = (
   };
 };
 
+/**
+ * Команда в чистом окружении (`env -i`): отрезает GIT_DIR/GIT_INDEX_FILE хука
+ * pre-push, но сохраняет PATH и HOME — системный gitconfig может включать
+ * `~/…`, и без HOME git падает с 128 (#3681, #2928). Единственный способ
+ * собрать `env -i` в тестах: переменные теста идут поверх PATH и HOME.
+ */
+export const runIsolatedCli = (
+  command: string,
+  args: string[],
+  cwd: string,
+  env: Record<string, string> = {},
+): CliRunResult => {
+  const variables = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: process.env.HOME || '', ...env };
+  return runCli('env', ['-i', ...Object.entries(variables).map(([name, value]) => `${name}=${value}`), command, ...args], { cwd });
+};
+
+export const runIsolatedGit = (args: string[], cwd: string): CliRunResult => runIsolatedCli('git', args, cwd);
+
 export const writeJsonFile = (filePath: string, payload: unknown) => {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, JSON.stringify(payload), 'utf8');

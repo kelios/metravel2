@@ -5,6 +5,18 @@ const lockModule = require('@/scripts/quality-gate-lock')
 
 describe('quality-gate-lock', () => {
   const originalOwned = process.env.MT_QUALITY_GATE_LOCK_OWNED
+  const originalBusyExit = process.env[lockModule.QUALITY_GATE_BUSY_EXIT_ENV]
+
+  /**
+   * Окружение дочернего процесса задаётся явно для обеих переменных гейта (#3837):
+   * `runNodeCli` наследует `process.env`, и обязательный шаг с
+   * MT_QUALITY_GATE_BUSY_EXIT_CODE=75 иначе превращал нейтральный пропуск в 75.
+   * Пустая строка — «не задано»: `resolveQualityGateBusyExitCode('')` даёт 0.
+   */
+  const gateChildEnv = ({ busyExitCode = '' }: { busyExitCode?: string } = {}) => ({
+    MT_QUALITY_GATE_LOCK_OWNED: '',
+    [lockModule.QUALITY_GATE_BUSY_EXIT_ENV]: busyExitCode,
+  })
 
   /**
    * Обе проверки «занятого гейта» требуют, чтобы гейт кто-то держал. Раньше это
@@ -29,6 +41,8 @@ describe('quality-gate-lock', () => {
     lockModule.releaseQualityGateLock()
     if (originalOwned === undefined) delete process.env.MT_QUALITY_GATE_LOCK_OWNED
     else process.env.MT_QUALITY_GATE_LOCK_OWNED = originalOwned
+    if (originalBusyExit === undefined) delete process.env[lockModule.QUALITY_GATE_BUSY_EXIT_ENV]
+    else process.env[lockModule.QUALITY_GATE_BUSY_EXIT_ENV] = originalBusyExit
   })
 
   it('parses process rows and ignores the current command ancestry', () => {
@@ -89,7 +103,7 @@ describe('quality-gate-lock', () => {
             `try{lock.acquireQualityGateLock({name:${JSON.stringify(name)},lockPath:${JSON.stringify(lockPath)},detectProcesses:false});lock.releaseQualityGateLock();}` +
             `catch(error){console.error(error.code+':'+error.message);process.exit(73)}`,
         ],
-        { MT_QUALITY_GATE_LOCK_OWNED: '' }
+        gateChildEnv()
       )
 
     const blocked = attempt('blocked')
@@ -109,7 +123,7 @@ describe('quality-gate-lock', () => {
     ensureGateHeld()
     const result = runNodeCli(
       [wrapperPath, 'concurrent-test', '--', process.execPath, '-e', 'process.exit(41)'],
-      { MT_QUALITY_GATE_LOCK_OWNED: '' }
+      gateChildEnv()
     )
 
     expect(result.status).toBe(0)
@@ -117,7 +131,14 @@ describe('quality-gate-lock', () => {
     expect(result.stdout).toContain('do not wait, poll, or rerun this command')
   })
 
-  it('returns the same skipped result for direct Jest setup contention', () => {
+  // Вызывающий процесс может сам быть обязательным шагом (#3837): нейтральный
+  // режим дочернего процесса не зависит от его MT_QUALITY_GATE_BUSY_EXIT_CODE.
+  it.each([
+    ['without a caller busy code', undefined],
+    ['when the caller is a mandatory step with busy code 75', '75'],
+  ])('returns the same skipped result for direct Jest setup contention %s', (_label, callerBusyExit) => {
+    if (callerBusyExit === undefined) delete process.env[lockModule.QUALITY_GATE_BUSY_EXIT_ENV]
+    else process.env[lockModule.QUALITY_GATE_BUSY_EXIT_ENV] = callerBusyExit
     const setupPath = require.resolve('@/scripts/jest-quality-gate-setup')
     ensureGateHeld()
     const result = runNodeCli(
@@ -125,7 +146,7 @@ describe('quality-gate-lock', () => {
         '-e',
         `Promise.resolve(require(${JSON.stringify(setupPath)})()).then(()=>process.exit(41))`,
       ],
-      { MT_QUALITY_GATE_LOCK_OWNED: '' }
+      gateChildEnv()
     )
 
     expect(result.status).toBe(0)
@@ -138,10 +159,7 @@ describe('quality-gate-lock', () => {
     const script = `Promise.resolve(require(${JSON.stringify(setupPath)})()).then(()=>process.exit(41))`
     ensureGateHeld()
 
-    const mandatory = runNodeCli(['-e', script], {
-      MT_QUALITY_GATE_LOCK_OWNED: '',
-      [lockModule.QUALITY_GATE_BUSY_EXIT_ENV]: '75',
-    })
+    const mandatory = runNodeCli(['-e', script], gateChildEnv({ busyExitCode: '75' }))
     expect(mandatory.status).toBe(75)
     expect(mandatory.stdout).toContain('quality-gate-lock: SKIPPED')
 

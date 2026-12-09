@@ -201,6 +201,35 @@ const RELATED_TESTS_RULE = Object.freeze({
     'yarn.lock',
     '__mocks__/',
   ]),
+  // Тесты-сканеры дерева: читают каждый файл каталога сами (`readdirSync`), а не
+  // импортируют его, поэтому граф Jest их не находит, а нарушение приносит НОВЫЙ
+  // файл. Четыре таких теста были красными только в полном Jest (#3682 → #3836,
+  // #3838, #3839, #2928): новые мобильные спеки, цепочка `import().then` в
+  // компоненте, правило в eslint.config.js. Изменённый путь под префиксом
+  // (`…/` — каталог, иначе точный файл) включает сканер в обязательную часть.
+  treeScanners: Object.freeze([
+    Object.freeze({
+      test: '__tests__/e2e/mobileProfileGuard.test.ts',
+      inputs: Object.freeze(['e2e/']),
+      why: '#2928: мобильный профиль спеки только через `mobileProfile()`',
+    }),
+    Object.freeze({
+      test: '__tests__/e2e/consentBannerLocators.governance.test.ts',
+      // Тест читает и testID баннера из его исходника — импортом граф его не видит.
+      inputs: Object.freeze(['e2e/', 'components/layout/ConsentBanner.tsx']),
+      why: '#2162, #3839: cookie-баннер только через `e2e/helpers/consentBanner.ts`',
+    }),
+    Object.freeze({
+      test: '__tests__/config/native-compat-governance.test.ts',
+      inputs: Object.freeze(['app/', 'components/', 'hooks/', 'utils/', 'screens/', 'context/', 'services/', 'stores/', 'api/', 'package.json']),
+      why: '#2931, #3838: правила docs/NATIVE_COMPAT_RULES.md по всем исходникам',
+    }),
+    Object.freeze({
+      test: '__tests__/scripts/eslint-config.test.ts',
+      inputs: Object.freeze(['eslint.config.js']),
+      why: '#2733, #3836: снимок принятой политики правил ESLint',
+    }),
+  ]),
   // Обязательный ручной шаг, когда шаг сообщил о незапущенных тестах.
   fullCommand: 'npm run test:related -- --full',
   fullCost: '1526 тестов (diff `39cb12a1f` с локалями) — 123 с на четырёх воркерах',

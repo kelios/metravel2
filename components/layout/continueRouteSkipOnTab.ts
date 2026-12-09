@@ -18,7 +18,8 @@ export function continueRouteSkipOnTab(anchor: HTMLElement): (() => void) | null
   const ownsFocus = () => document.activeElement === anchor && location.pathname === path
     && boundary.dataset.screenBoundary === 'active'
   let requested = false
-  const load = import('./routeSkipTarget').catch(() => { stop() })
+  // Metro may return a bare thenable or the module itself (docs/NATIVE_COMPAT_RULES.md §3).
+  const load = Promise.resolve(import('./routeSkipTarget')).catch(() => { stop() })
 
   window.addEventListener('keydown', (event) => {
     if (!ownsFocus() || requested || event.defaultPrevented || event.key !== 'Tab'
