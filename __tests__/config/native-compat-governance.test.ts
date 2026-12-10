@@ -7,6 +7,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import ts from 'typescript';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SRC_DIRS = ['app', 'components', 'hooks', 'utils', 'screens', 'context', 'services', 'stores', 'api'];
@@ -27,6 +28,52 @@ function walkSourceFiles(dir: string, out: string[] = []): string[] {
 
 const sourceFiles = SRC_DIRS.flatMap((d) => walkSourceFiles(path.join(ROOT, d)));
 
+// Правило 3 по синтаксическому дереву, а не по литералу `import('x').then`:
+// голый import() опасен и тогда, когда его результат сохраняют (переменная,
+// присваивание, поле объекта) — его потом чейнят или отдают в React.lazy (#3846).
+// Прозрачные обёртки (скобки, `as`, `!`, ветки тернарника) пропускаются.
+function findUnwrappedDynamicImports(file: string, text: string): string[] {
+  const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const hits: string[] = [];
+  const isAssignment = (op: ts.SyntaxKind) =>
+    op === ts.SyntaxKind.EqualsToken ||
+    op === ts.SyntaxKind.QuestionQuestionEqualsToken ||
+    op === ts.SyntaxKind.BarBarEqualsToken ||
+    op === ts.SyntaxKind.AmpersandAmpersandEqualsToken;
+  const classify = (call: ts.CallExpression): string | null => {
+    let child: ts.Node = call;
+    let parent = call.parent;
+    while (
+      ts.isParenthesizedExpression(parent) ||
+      ts.isAsExpression(parent) ||
+      ts.isSatisfiesExpression(parent) ||
+      ts.isNonNullExpression(parent) ||
+      ts.isTypeAssertionExpression(parent) ||
+      (ts.isConditionalExpression(parent) && parent.condition !== child)
+    ) {
+      child = parent;
+      parent = parent.parent;
+    }
+    if ((ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) && parent.expression === child) {
+      return 'chained';
+    }
+    if (ts.isVariableDeclaration(parent) && parent.initializer === child) return 'stored';
+    if (ts.isBinaryExpression(parent) && parent.right === child && isAssignment(parent.operatorToken.kind)) return 'stored';
+    if (ts.isPropertyAssignment(parent) && parent.initializer === child) return 'stored';
+    return null;
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const verdict = classify(node);
+      if (verdict) hits.push(`${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${verdict}`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return hits;
+}
+
 describe('Native compatibility governance (docs/NATIVE_COMPAT_RULES.md)', () => {
   it('правило 2: каждый expo-* пакет существует в bundledNativeModules SDK и стоит blessed-версии (зомби типа expo-av ловятся здесь)', () => {
     const pkg = require(path.join(ROOT, 'package.json'));
@@ -40,16 +87,42 @@ describe('Native compatibility governance (docs/NATIVE_COMPAT_RULES.md)', () => 
     expect({ zombies, drifted }).toEqual({ zombies: [], drifted: [] });
   });
 
-  it('правило 3: нет прямых .then/.catch/.finally на import(...) — только через Promise.resolve(...)', () => {
-    // Ловим `import('x').then(` / `.catch(` / `.finally(` в т.ч. с переносами строк,
-    // но не Promise.resolve(import('x')).then(...) — там чейн идёт после `)`.
-    const direct = /(?<!Promise\.resolve\(\s{0,8})import\(\s*['"][^'"]+['"]\s*\)\s*[\r\n\s]*\.(then|catch|finally)\(/;
-    const offenders: string[] = [];
-    for (const file of sourceFiles) {
-      const text = fs.readFileSync(file, 'utf8');
-      if (direct.test(text)) offenders.push(path.relative(ROOT, file));
-    }
-    expect(offenders).toEqual([]);
+  describe('правило 3: import() чейнится или сохраняется только через Promise.resolve(...)', () => {
+    it('классификатор ловит чейн и сохранение, пропускает безопасные формы', () => {
+      const unsafe = [
+        "import('x').then(m => m)",
+        "import('x')\n  .catch(() => null)",
+        "(import('x') as Promise<unknown>).finally(() => null)",
+        "const loader = import('x')",
+        "const loader: Promise<unknown> = (import('x'))",
+        "let loader; loader = import('x')",
+        "let loader; loader ??= import('x')",
+        "const loader = flag\n  ? import('x')\n  : null",
+        "const registry = { map: import('x') }",
+      ];
+      const safe = [
+        "const m = await import('x')",
+        "const loader = Promise.resolve(import('x'))",
+        "Promise.resolve(import('x')).then(m => m)",
+        "const Lazy = React.lazy(() => import('x'))",
+        "const [a, b] = await Promise.all([import('x'), import('y')])",
+        "type M = typeof import('x')",
+        "import { a } from 'x'",
+      ];
+      expect(unsafe.map((code) => [code, findUnwrappedDynamicImports('fixture.tsx', code).length])).toEqual(
+        unsafe.map((code) => [code, 1]),
+      );
+      expect(safe.flatMap((code) => findUnwrappedDynamicImports('fixture.tsx', code))).toEqual([]);
+    });
+
+    it('дерево исходников соблюдает правило', () => {
+      const offenders = sourceFiles.flatMap((file) =>
+        findUnwrappedDynamicImports(file, fs.readFileSync(file, 'utf8')).map(
+          (hit) => `${path.relative(ROOT, file)}:${hit}`,
+        ),
+      );
+      expect(offenders).toEqual([]);
+    });
   });
 
   it('правило 1: babel применяет react-native-web только для web-платформы', () => {

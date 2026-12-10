@@ -53,7 +53,7 @@ import type { QuestScreenMeta } from '@/components/quests/questScreenHeaderModel
 import { translate as i18nT } from '@/i18n'
 import { formatRatingValue } from '@/utils/ratingHelpers';
 import { hasPublicQuestRating } from '@/api/questRating';
-import { readSyncImport } from '@/utils/syncImport';
+import { startImport } from '@/utils/syncImport';
 import { shellRouteMetadata } from '@/utils/seoRoutes/routeMetadata';
 import { buildActiveQuestHref } from '@/utils/activeQuestResume';
 import { useRememberActiveQuestRoute } from '@/hooks/useRememberActiveQuestRoute';
@@ -78,8 +78,7 @@ type QuestWizardComponentType = React.ComponentType<QuestWizardProps>;
 let loadedQuestWizard: QuestWizardComponentType | null = null;
 const pickQuestWizard = (module: any): QuestWizardComponentType => module.QuestWizard || module.default;
 const loadQuestWizard = () => {
-  const pending = import('@/components/quests/QuestWizard');
-  const ready = readSyncImport(pending);
+  const [ready, pending] = startImport(import('@/components/quests/QuestWizard'));
   if (ready) loadedQuestWizard = pickQuestWizard(ready);
   return pending.then((module) => {
     loadedQuestWizard = pickQuestWizard(module);

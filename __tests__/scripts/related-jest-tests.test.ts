@@ -297,6 +297,8 @@ describe('tree scanner tests (#2928, #3838)', () => {
     expect(findTreeScannerTests(['e2e/brand-new-mobile.spec.ts'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([
       '__tests__/e2e/consentBannerLocators.governance.test.ts',
       '__tests__/e2e/mobileProfileGuard.test.ts',
+      '__tests__/e2e/moreSheetController.governance.test.ts',
+      '__tests__/e2e/nativeSelectKeys.governance.test.ts',
     ]);
     expect(findTreeScannerTests(['components/layout/newHandler.ts'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([
       '__tests__/config/native-compat-governance.test.ts',

@@ -11,3 +11,12 @@ export function readSyncImport<T extends object>(pending: Promise<T>): T | null 
   if (!result || typeof result !== 'object' || typeof (result as { then?: unknown }).then === 'function') return null
   return result as T
 }
+
+/**
+ * Start an `import()`: the module if Metro handed it over synchronously, and
+ * the promise to chain on, wrapped in `Promise.resolve` — Metro may return a
+ * bare thenable or the module itself (docs/NATIVE_COMPAT_RULES.md §3, #3846).
+ */
+export function startImport<T extends object>(pending: Promise<T>): [T | null, Promise<T>] {
+  return [readSyncImport(pending), Promise.resolve(pending)]
+}

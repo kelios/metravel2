@@ -3,6 +3,7 @@ import path from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { gotoWithRetry, preacceptCookies } from './navigation'
 import { classifyDarkBottomPixels, type BottomPixelResult } from './darkBottomPixels'
+import { waitForMoreSheetController } from './chrome'
 
 /**
  * #2094: общий замер мобильного бюджета экрана. Делится между тремя спеками:
@@ -900,6 +901,8 @@ async function waitForScreenSettled(page: Page, title: string, timeoutMs = 15_00
 async function toggleThemeViaMenu(page: Page, theme: Theme): Promise<boolean> {
   const menuOpen = page.getByTestId('mobile-menu-open')
   if ((await menuOpen.count()) === 0) return false
+  // Без контроллера листа кнопка по контракту уводит на /more (#2779, #3844).
+  if (!(await waitForMoreSheetController(page).then(() => true, () => false))) return false
   await menuOpen.click().catch(() => null)
   const panel = page.getByTestId('footer-more-sheet')
   const opened = await panel
