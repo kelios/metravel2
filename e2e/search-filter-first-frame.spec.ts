@@ -22,6 +22,12 @@ const dictionaries = {
   complexity: [{ id: 30, name: 'Легко' }],
   month: [{ id: 7, name: 'Июль' }],
   over_nights_stay: [{ id: 40, name: 'Отель' }],
+  // A healthy reference response always includes both duration presets, even
+  // if the list of countries or the dictionaries behind other chips is empty.
+  quick_filters: [
+    { id: 'half_day', where: { duration: 'half_day' } },
+    { id: 'day', where: { duration: 'day' } },
+  ],
   sortings: [{ id: 'newest', name: 'Сначала новые', sortBy: 'created_at', sortOrder: 'desc' }],
   transports: [{ id: 50, name: 'Поезд' }],
 };
@@ -119,12 +125,17 @@ test.describe('@smoke /search 1440 — первый кадр фильтров (#
         await expect(sidebar).toBeVisible({ timeout: 30_000 });
         if (scenario.delayed) {
           await expect(page.getByTestId('filter-options-loading-countries')).toBeVisible();
+          await expect(page.getByTestId('catalog-quick-filters-pending')).toBeVisible();
           await page.screenshot({ path: testInfo.outputPath('filters-loading.png') });
         }
         releaseOptions();
         await expect(sidebar.getByRole('checkbox', { name: 'Горы', exact: true })).toHaveCount(1, { timeout: 30_000 });
         await expect(page.getByTestId('filter-options-loading-countries')).toHaveCount(0);
         await expect(sidebar.getByRole('checkbox', { name: /^Страна / })).toHaveCount(scenario.countryCount);
+        const quickFilters = page.getByRole('toolbar').and(page.getByTestId('catalog-quick-filters'));
+        await expect(quickFilters.getByTestId('catalog-quick-filter-half_day')).toBeVisible();
+        await expect(quickFilters.getByTestId('catalog-quick-filter-day')).toBeVisible();
+        await expect(page.getByTestId('catalog-quick-filters-pending')).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         // DOM assertions can pass before the response has painted. Start the quiet
         // window after that paint so lastShift=0 cannot finish the probe early.

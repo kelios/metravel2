@@ -2,9 +2,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import type { Page, Route } from '@playwright/test'
+import type { ApiQuestProgress } from '../api/questTypes'
+import type { QuestProgressServerPayload } from '../utils/questProgressMerge'
 
 import { test, expect } from './fixtures'
-import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth'
+import { ensureAuthedStorageFallback } from './helpers/auth'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 import { seedActionConsents } from './helpers/actionConsent'
 
@@ -222,94 +224,172 @@ test.describe('#1486 quest review UGC', () => {
 
   test('finale submit shows an error that can be retried, then thanks only after 200', async ({
     page,
+    baseURL,
   }) => {
     fs.mkdirSync(ARTIFACT_DIR, { recursive: true })
     let reviewPosts = 0
+    let servingHits = 0
+    let cityHits = 0
     const postedBodies: unknown[] = []
 
     await preacceptCookies(page)
     await seedActionConsents(page)
     await ensureAuthedStorageFallback(page, { userId: USER_ID, userName: 'E2E' })
-    await mockFakeAuthApis(page)
+    if (!baseURL) throw new Error('Review submit fixture requires a Playwright baseURL')
+    const origin = new URL(baseURL).origin
+    const numericUserId = Number(USER_ID)
+    const progressId = 1486
+    const initialProgress: ApiQuestProgress = {
+      id: progressId,
+      user: numericUserId,
+      quest: submitBundle.id,
+      current_index: 0,
+      unlocked_index: 0,
+      answers: {},
+      attempts: {},
+      hints: {},
+      skipped: {},
+      show_map: true,
+      completed: false,
+      early_finish: false,
+      completed_at: null,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    }
+    const readProgress = (): ApiQuestProgress | null => progress
+    let progress: ApiQuestProgress | null = null
+    let progressReads = 0
+    const unexpectedApi: string[] = []
+    const expectedReview = {
+      user: numericUserId,
+      quest: submitBundle.id,
+      rating: 5,
+      liked: 'Сюжет',
+      disliked: '',
+    }
+    const catalogEntry = catalogQuest({
+      quest_id: SUBMIT_ID,
+      title: submitBundle.title,
+      rating_avg: null,
+      rating_count: 0,
+      id: submitBundle.id,
+    })
+    // This account and all writes exist only in the fixture, never at the proxy.
+    await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      const method = request.method()
+      const pathname = url.pathname.replace(/\/+$/, '')
+      const rejectRequest = () => {
+        unexpectedApi.push(`${method} ${pathname}`)
+        return route.abort('blockedbyclient')
+      }
+      if (url.origin !== origin) return rejectRequest()
+      const isRussian = url.searchParams.size === 1 && url.searchParams.get('lang') === 'ru'
 
-    await page.route('**/api/quest-reviews/**', async (route) => {
-      if (route.request().method() !== 'POST') return route.fallback()
-      reviewPosts += 1
-      postedBodies.push(route.request().postDataJSON())
-      if (reviewPosts === 1) {
-        return fulfillJson(route, { detail: 'save failed' }, 500)
+      if (method === 'POST' && pathname === '/api/quest-reviews') {
+        if (!progress?.completed) return rejectRequest()
+        reviewPosts += 1
+        postedBodies.push(request.postDataJSON())
+        return reviewPosts === 1
+          ? fulfillJson(route, { detail: 'save failed' }, 500)
+          : fulfillJson(route, { id: 77, ...expectedReview })
       }
-      return fulfillJson(route, {
-        id: 77,
-        user: Number(USER_ID),
-        quest: submitBundle.id,
-        rating: 5,
-        liked: 'Сюжет',
-        disliked: '',
-      })
-    })
-    await page.route(`**/quests/quest${submitBundle.id}/review/users/**`, (route) =>
-      route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }),
-    )
-    await page.route(`**/quests/by-quest-id/${SUBMIT_ID}/**`, (route) => fulfillJson(route, submitBundle))
-    await page.route(`**/quest-progress/quest/${SUBMIT_ID}/**`, (route) =>
-      fulfillJson(route, {
-        id: 1486,
-        quest: submitBundle.id,
-        current_index: 0,
-        unlocked_index: 0,
-        answers: {},
-        attempts: {},
-        hints: {},
-        show_map: true,
-        completed: false,
-      }),
-    )
-    await page.route('**/quest-progress/**', (route) => {
-      if (route.request().url().includes(`/quest/${SUBMIT_ID}`) && route.request().method() === 'GET') {
-        return route.fallback()
+      if (pathname === '/api/quest-progress') {
+        if (method === 'GET') return fulfillJson(route, progress ? [progress] : [])
+        if (method === 'POST' && !progress && request.postDataJSON()?.quest === submitBundle.id) {
+          progress = { ...initialProgress }
+          return fulfillJson(route, progress, 201)
+        }
+        return rejectRequest()
       }
-      return fulfillJson(route, {
-        id: 1486,
-        quest: submitBundle.id,
-        current_index: 1,
-        unlocked_index: 1,
-        answers: { 'review-submit-step-1': 'ответ 1' },
-        attempts: {},
-        hints: {},
-        show_map: true,
-        completed: true,
-      })
-    })
-    await page.route('**/quests/quest*/reviews/**', (route) =>
-      fulfillJson(route, { results: [], next: null }),
-    )
-    await page.route('**/api/quests/**', async (route) => {
-      const pathname = new URL(route.request().url()).pathname.replace(/\/+$/, '')
-      if (!pathname.endsWith('/quests')) return route.fallback()
-      return fulfillJson(route, {
-        results: [
-          catalogQuest({
-            quest_id: SUBMIT_ID,
-            title: submitBundle.title,
-            rating_avg: null,
-            rating_count: 0,
-            id: submitBundle.id,
-          }),
-        ],
-        next: null,
-      })
+      if (pathname === `/api/quest-progress/${progressId}` && method === 'PATCH' && progress) {
+        const update = request.postDataJSON() as QuestProgressServerPayload
+        progress = {
+          ...progress,
+          ...update,
+          id: progressId,
+          user: numericUserId,
+          quest: submitBundle.id,
+          completed_at: update.completed ? '2026-01-01T00:01:00Z' : progress.completed_at,
+        }
+        return fulfillJson(route, progress)
+      }
+      if (method !== 'GET') return rejectRequest()
+      switch (pathname) {
+        case `/api/quest-progress/quest/${SUBMIT_ID}`:
+          progressReads += 1
+          return progress ? fulfillJson(route, progress) : fulfillJson(route, { detail: 'Not found' }, 404)
+        case '/api/user/me':
+          return fulfillJson(route, { id: numericUserId, terms_accepted_current: true })
+        case '/api/user/blocked':
+          return fulfillJson(route, [])
+        case '/api/user/me/verifications':
+          return fulfillJson(route, {})
+        case `/api/user/${USER_ID}/profile`:
+          return fulfillJson(route, { id: numericUserId, user: numericUserId, first_name: 'E2E', last_name: 'User', avatar: null })
+        case '/api/subscribe/status':
+          return fulfillJson(route, { subscribed: false, email: '' })
+        case `/api/quests/quest${submitBundle.id}/review/users/${USER_ID}`:
+          return fulfillJson(route, { detail: 'Not found' }, 404)
+        case `/api/quests/by-quest-id/${SUBMIT_ID}`:
+          return fulfillJson(route, submitBundle)
+        case `/api/quests/quest${submitBundle.id}/reviews`:
+          return fulfillJson(route, { results: [], next: null })
+        case '/api/travels/near-location':
+          return fulfillJson(route, [])
+        case '/api/achievements/me':
+          return fulfillJson(route, { detail: 'Not available in fixture' }, 404)
+      }
+      if (isRussian && pathname === `/api/quests/serving/1/${SUBMIT_ID}`) {
+        servingHits += 1
+        return fulfillJson(route, {
+          schema_version: 1,
+          release_id: 'e2e-review-submit',
+          city_id: 1,
+          quest_slug: SUBMIT_ID,
+          locale: 'ru',
+          state: 'available',
+          canonical_path: `/quests/1/${SUBMIT_ID}`,
+          ru_source_path: `/quests/1/${SUBMIT_ID}`,
+          versions: [],
+        })
+      }
+      if (isRussian && pathname === '/api/quests/by-city/1') {
+        cityHits += 1
+        return fulfillJson(route, [catalogEntry])
+      }
+      if (pathname === '/api/quests') {
+        return fulfillJson(route, { results: [catalogEntry], next: null })
+      }
+      return rejectRequest()
     })
 
     await page.setViewportSize({ width: 1280, height: 900 })
     await gotoWithRetry(page, `/quests/1/${SUBMIT_ID}`)
     const startButton = page.getByRole('button', { name: 'Начать квест' })
     await expect(startButton).toBeVisible({ timeout: WAIT_MS })
+    await expect.poll(() => servingHits, { message: 'Quest serving fixture requested' }).toBeGreaterThan(0)
+    await expect.poll(() => cityHits, { message: 'City quest classification fixture requested' }).toBeGreaterThan(0)
+    await expect.poll(() => progressReads, { message: 'Initial quest progress requested' }).toBeGreaterThan(0)
+    expect(readProgress()).toBeNull()
+    await expect(page.getByTestId('quest-review-section')).toHaveCount(0)
     await startButton.click()
-    const answer = page.getByRole('textbox').first()
+
+    const answer = page.getByPlaceholder('Опиши своими словами...', { exact: true })
     await expect(answer).toBeVisible({ timeout: 30_000 })
+    const activeProgress = readProgress() ?? initialProgress
+    expect(activeProgress.completed).toBe(false)
+    expect(activeProgress.answers).not.toHaveProperty('review-submit-step-1')
     await answer.fill('ответ 1')
-    await page.getByTestId('quest-step-check').click()
+    await expect(answer).toHaveValue('ответ 1')
+    await page.getByRole('button', { name: 'Сохранить ответ и продолжить', exact: true }).click()
+    await expect.poll(readProgress).toMatchObject({
+      current_index: 1,
+      unlocked_index: 1,
+      answers: { 'review-submit-step-1': 'ответ 1' },
+      completed: true,
+    })
     await expect(page.getByText('Квест завершён.', { exact: true }).first()).toBeVisible({
       timeout: 30_000,
     })
@@ -327,6 +407,7 @@ test.describe('#1486 quest review UGC', () => {
     await expect(section.getByText('Спасибо за отзыв!')).toHaveCount(0)
     await expect(section.getByPlaceholder('Расскажите, что было интересно')).toHaveValue('Сюжет')
     await page.screenshot({ path: path.join(ARTIFACT_DIR, 'submit-error.png') })
+    expect(reviewPosts).toBe(1)
 
     await section.getByTestId('quest-review-section-submit').click()
     await expect(section.getByText('Спасибо за отзыв!')).toBeVisible({ timeout: WAIT_MS })
@@ -334,10 +415,13 @@ test.describe('#1486 quest review UGC', () => {
     await page.screenshot({ path: path.join(ARTIFACT_DIR, 'submit-success.png') })
 
     expect(reviewPosts).toBe(2)
-    expect(postedBodies[0]).toMatchObject({ quest: submitBundle.id, rating: 5, liked: 'Сюжет' })
+    for (const body of postedBodies) {
+      expect(body).toEqual(expectedReview)
+    }
+    expect(unexpectedApi, 'Unexpected API requests were blocked').toEqual([])
     fs.writeFileSync(
       path.join(ARTIFACT_DIR, 'submit.json'),
-      JSON.stringify({ reviewPosts, postedBodies }, null, 2),
+      JSON.stringify({ reviewPosts, postedBodies, servingHits, cityHits, progress }, null, 2),
     )
   })
 })

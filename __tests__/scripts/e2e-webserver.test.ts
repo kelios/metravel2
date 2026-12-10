@@ -9,11 +9,85 @@ const {
   createSignalInterruption,
   killProcessTree,
   signalExitCode,
+  waitForBuildArtifact,
   waitForProcessExit,
   withTemporaryEnvOverrides,
 } = require('../../scripts/e2e-webserver');
 
+const { resolveE2EStartupBudget } = require('../../scripts/e2e-startup-budget');
+
+describe('e2e startup budgets', () => {
+  it.each([
+    [{}, 540_000, 600_000],
+    [{ CI: 'true' }, 540_000, 600_000],
+    [{ CI: 'true', E2E_BUILD_TIMEOUT_MS: '720000' }, 720_000, 780_000],
+    [{ E2E_BUILD_TIMEOUT_MS: '1000' }, 1000, 600_000],
+    [{ CI: 'true', E2E_BUILD_TIMEOUT_MS: 'Infinity' }, 540_000, 600_000],
+    [{ E2E_BUILD_TIMEOUT_MS: '-1' }, 540_000, 600_000],
+  ])('keeps the web-server deadline outside the build deadline (%j)', (env, exportTimeoutMs, serverTimeoutMs) => {
+    expect(resolveE2EStartupBudget(env)).toEqual({ exportTimeoutMs, exitGraceMs: 15_000, serverTimeoutMs });
+  });
+
+  it('reserves an explicitly longer exit grace in the outer deadline', () => {
+    expect(resolveE2EStartupBudget({ CI: 'true', E2E_BUILD_EXIT_GRACE_MS: '75000' }))
+      .toEqual({ exportTimeoutMs: 540_000, exitGraceMs: 75_000, serverTimeoutMs: 660_000 });
+  });
+});
+
 describe('e2e webserver build lifecycle', () => {
+  it.each([
+    { exitCode: 23, signalCode: null, message: 'exited with code 23 while waiting for dist/index.html' },
+    { exitCode: null, signalCode: 'SIGKILL', message: 'exited with signal SIGKILL while waiting for dist/index.html' },
+    { exitCode: 0, signalCode: null, message: 'exited with code 0 before writing dist/index.html' },
+  ])('reports a premature build exit ($message) on the first poll', async ({ exitCode, signalCode, message }) => {
+    jest.useFakeTimers();
+    const child: { exitCode: number | null; signalCode: string | null } = { exitCode: null, signalCode: null };
+    try {
+      const completed = expect(waitForBuildArtifact(child, () => false, 'dist/index.html', { startedAt: Date.now(), timeoutMs: 540_000 }))
+        .rejects.toThrow(message);
+      child.exitCode = exitCode;
+      child.signalCode = signalCode;
+      await jest.advanceTimersByTimeAsync(500);
+      await completed;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not accept an artifact left by a failed exporter', async () => {
+    await expect(waitForBuildArtifact({ exitCode: 1, signalCode: null }, () => true, 'dist/index.html', { startedAt: Date.now(), timeoutMs: 540_000 }))
+      .rejects.toThrow('exited with code 1 while waiting for dist/index.html');
+  });
+
+  it('accepts a complete artifact after a successful exit', async () => {
+    await expect(waitForBuildArtifact({ exitCode: 0, signalCode: null }, () => true, 'dist/index.html', { startedAt: Date.now(), timeoutMs: 540_000 }))
+      .resolves.toBeUndefined();
+  });
+
+  it('shares one export deadline across a late first artifact and missing later artifacts', async () => {
+    jest.useFakeTimers();
+    const child = { exitCode: null, signalCode: null };
+    const budget = { startedAt: Date.now(), timeoutMs: 1000 };
+    let indexReady = false;
+    try {
+      const completed = expect((async () => {
+        await waitForBuildArtifact(child, () => indexReady, 'dist/index.html', budget);
+        await waitForBuildArtifact(child, () => false, 'entry.js', budget);
+      })()).rejects.toThrow('Timed out waiting for entry.js (1000ms); web export still running');
+      indexReady = true;
+      await jest.advanceTimersByTimeAsync(500);
+      await jest.advanceTimersByTimeAsync(500);
+      await completed;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('distinguishes a live timeout from an already exited exporter', async () => {
+    await expect(waitForBuildArtifact({ exitCode: null, signalCode: null }, () => false, 'dist/index.html', { startedAt: Date.now(), timeoutMs: 1 }))
+      .rejects.toThrow('Timed out waiting for dist/index.html (1ms); web export still running');
+  });
+
   it('waits for the export process to exit before serving the build', async () => {
     const child = new EventEmitter() as EventEmitter & {
       exitCode: number | null;

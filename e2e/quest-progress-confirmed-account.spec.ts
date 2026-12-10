@@ -224,7 +224,7 @@ test.describe('Quest progress after email confirmation (#1462)', () => {
     await expect(answer).toHaveValue('')
 
     await answer.fill(OWN_ANSWER)
-    await page.getByRole('button', { name: 'Проверить ответ' }).click()
+    await page.getByRole('button', { name: 'Сохранить ответ и продолжить', exact: true }).click()
 
     await expect
       .poll(

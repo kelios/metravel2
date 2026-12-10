@@ -1,4 +1,6 @@
 import type { Page, Route } from '@playwright/test'
+import type { ApiQuestProgress } from '../api/questTypes'
+import type { QuestProgressServerPayload } from '../utils/questProgressMerge'
 
 import { test, expect } from './fixtures'
 import { preacceptCookies } from './helpers/navigation'
@@ -74,9 +76,10 @@ const leftoverRecordOfUserA = {
   answeredAt: { 'shared-step-1': 1_760_000_000_000, 'shared-step-2': 1_760_000_000_000 },
 }
 
-const serverProgressOf = (userId: string) => ({
+const serverProgressOf = (userId: string): ApiQuestProgress & { quest_id: string } => ({
   id: userId === USER_A_ID ? 501 : 502,
   quest: questBundle.id,
+  user: Number(userId),
   quest_id: QUEST_ID,
   current_index: 0,
   unlocked_index: 0,
@@ -85,17 +88,24 @@ const serverProgressOf = (userId: string) => ({
   hints: {},
   show_map: true,
   completed: false,
+  skipped: {},
+  early_finish: false,
+  completed_at: null,
+  created_at: '2026-08-01T00:00:00Z',
   updated_at: '2026-08-01T00:00:00Z',
 })
 
 const fulfillJson = (route: Route, value: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(value) })
 
-type ProgressPatch = { id: string; body: any }
+type ProgressPatch = { id: string; body: QuestProgressServerPayload }
 
 const mockApis = async (page: Page, userId: string, patches: ProgressPatch[]) => {
+  let serverProgress = serverProgressOf(userId)
   await page.route('**/api/**', (route) => {
-    const url = new URL(route.request().url())
+    const request = route.request()
+    const url = new URL(request.url())
+    const method = request.method()
     const pathname = url.pathname
 
     if (pathname.includes('/user/me/verifications/')) return fulfillJson(route, { ok: true })
@@ -103,19 +113,27 @@ const mockApis = async (page: Page, userId: string, patches: ProgressPatch[]) =>
       return fulfillJson(route, { id: Number(userId), name: 'E2E', email: 'e2e@example.com', is_premium: false })
     }
     if (pathname.includes(`/quests/by-quest-id/${QUEST_ID}/`)) return fulfillJson(route, questBundle)
-    if (pathname.includes(`/quest-progress/quest/${QUEST_ID}/`)) return fulfillJson(route, serverProgressOf(userId))
-
-    const patchMatch = pathname.match(/\/quest-progress\/(\d+)\/$/)
-    if (patchMatch) {
-      let body: any = null
-      try {
-        body = route.request().postDataJSON()
-      } catch {
-        body = null
-      }
-      if (body) patches.push({ id: patchMatch[1], body })
-      return fulfillJson(route, { ...serverProgressOf(userId), ...body })
+    if (method === 'GET' && pathname === `/api/quest-progress/quest/${QUEST_ID}/`) {
+      return fulfillJson(route, serverProgress)
     }
+    if (method === 'GET' && pathname === '/api/quest-progress/') {
+      return fulfillJson(route, [serverProgress])
+    }
+
+    const patchMatch = pathname.match(/^\/api\/quest-progress\/(\d+)\/$/)
+    if (method === 'PATCH' && patchMatch) {
+      const body = request.postDataJSON() as QuestProgressServerPayload
+      const id = patchMatch[1]
+      patches.push({ id, body })
+      if (id !== String(serverProgress.id)) return route.abort('blockedbyclient')
+      serverProgress = {
+        ...serverProgress,
+        ...body,
+        updated_at: new Date().toISOString(),
+      }
+      return fulfillJson(route, serverProgress)
+    }
+    if (pathname.startsWith('/api/quest-progress/')) return route.abort('blockedbyclient')
 
     if (pathname.includes('/reviews/')) return fulfillJson(route, [])
     return fulfillJson(route, {})
@@ -162,26 +180,27 @@ test.describe('Quest progress is scoped to the signed-in account (#1456)', () =>
 
     await startButton.click()
 
-    const answer = page.getByRole('textbox').first()
+    const answer = page.getByPlaceholder('Опиши своими словами...', { exact: true })
     await expect(answer).toBeVisible({ timeout: 30_000 })
     await expect(answer).toHaveValue('')
 
+    // Start can persist its own revision while the player is still reading the
+    // point. It is not evidence that the first answer was accepted or saved.
+    await expect.poll(() => patches.some(({ id, body }) =>
+      id === '502' && body.answers?.intro === 'start'
+      && body.answers?.['shared-step-1'] === undefined,
+    ), { timeout: 20_000, message: 'B persisted the Start revision without an answer' }).toBe(true)
+
     await answer.fill(B_ANSWER_1)
-    await page.getByRole('button', { name: 'Проверить ответ' }).click()
+    await expect(answer).toHaveValue(B_ANSWER_1)
+    await page.getByRole('button', { name: 'Сохранить ответ и продолжить', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Точка 2: Точка 2 из 2, текущая', exact: true })).toBeVisible()
+    await expect.poll(() => patches.some(({ id, body }) =>
+      id === '502' && body.answers?.['shared-step-1'] === B_ANSWER_1
+      && body.current_index === 2 && body.unlocked_index === 2,
+    ), { timeout: 20_000, message: 'The next server revision contains the accepted B answer' }).toBe(true)
 
-    await expect
-      .poll(() => patches.length, { timeout: 20_000 })
-      .toBeGreaterThan(0)
-
-    // Всё, что улетело на сервер, — прогресс самого B: его запись (id 502),
-    // его ответ, без чужого второго ответа и без чужого `completed`.
-    for (const patch of patches) {
-      expect(patch.id).toBe('502')
-      expect(patch.body.completed).not.toBe(true)
-      expect(JSON.stringify(patch.body.answers ?? {})).not.toContain(A_ANSWER_2)
-    }
-
-    const storage = await page.evaluate(
+    const readStorage = () => page.evaluate(
       ({ legacyKey, userAKey, userBKey }) => ({
         legacy: window.localStorage.getItem(legacyKey),
         userA: window.localStorage.getItem(userAKey),
@@ -189,6 +208,21 @@ test.describe('Quest progress is scoped to the signed-in account (#1456)', () =>
       }),
       { legacyKey: LEGACY_KEY, userAKey: USER_A_KEY, userBKey: USER_B_KEY },
     )
+    await expect.poll(async () => {
+      const { userB } = await readStorage()
+      return userB ? JSON.parse(userB).answers?.['shared-step-1'] : undefined
+    }, { message: 'The accepted B answer reached the scoped local record' }).toBe(B_ANSWER_1)
+
+    // Всё, что улетело на сервер, — прогресс самого B: его запись (id 502),
+    // его ответ, без чужого второго ответа и без чужого `completed`.
+    for (const patch of patches) {
+      expect(patch.id).toBe('502')
+      expect(patch.body.completed).not.toBe(true)
+      expect(JSON.stringify(patch.body.answers ?? {})).not.toContain(A_ANSWER_1)
+      expect(JSON.stringify(patch.body.answers ?? {})).not.toContain(A_ANSWER_2)
+    }
+
+    const storage = await readStorage()
 
     // B пишет под своим ключом; чужие записи не тронуты и не прочитаны.
     expect(storage.userB, 'запись аккаунта B должна появиться').toBeTruthy()
@@ -197,7 +231,7 @@ test.describe('Quest progress is scoped to the signed-in account (#1456)', () =>
     expect(userBRecord.answers['shared-step-2']).toBeUndefined()
     expect(userBRecord.completed).not.toBe(true)
 
-    expect(JSON.parse(storage.legacy as string)).toMatchObject({ completed: true })
-    expect(JSON.parse(storage.userA as string)).toMatchObject({ completed: true })
+    expect(JSON.parse(storage.legacy as string)).toEqual(leftoverRecordOfUserA)
+    expect(JSON.parse(storage.userA as string)).toEqual(leftoverRecordOfUserA)
   })
 })
