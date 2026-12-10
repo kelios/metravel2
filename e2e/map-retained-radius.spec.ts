@@ -15,8 +15,8 @@ test('a home shortcut overrides the radius of a retained map tab', async ({ page
 
   await page.locator('a[href="/"]').filter({ has: page.locator('[data-header-logo-wordmark]') }).click()
   await expect(page).toHaveURL((url) => url.pathname === '/')
-  await page.locator('[data-home-book-note-text="true"]')
-    .filter({ hasText: /^Карта до 60 км$/ })
+  await page.getByTestId('home-hero')
+    .getByRole('button', { name: 'Карта до 60 км. Подобрать идею поездки', exact: true })
     .click()
 
   await expect(page).toHaveURL((url) => url.pathname === '/map' && url.searchParams.get('radius') === '60')
