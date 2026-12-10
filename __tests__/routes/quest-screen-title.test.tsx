@@ -491,12 +491,16 @@ describe('Quest screen title sync', () => {
     expect(
       document.querySelector('meta[property="og:title"]')?.getAttribute('content')
     ).toBe('Минск — Тайна Свислочского Цмока: Легенда оживает | MeTravel')
-    expect(
-      document.querySelector('meta[name="description"]')?.getAttribute('content')
-    ).toContain('Город Минск: бесплатный пеший маршрут')
+    // #69/#3891: сниппет называет населённый пункт без «Город», реальный вид
+    // маршрута (пеший — квест без тега велосипеда) и название квеста целиком;
+    // у фикстуры нет intro.story и точек, поэтому за лидом идёт только формат.
+    const description = document.querySelector('meta[name="description"]')?.getAttribute('content')
+    expect(description).toBe(
+      'Минск: пеший маршрут «Тайна Свислочского Цмока: Легенда оживает». Проходите сами в любой день, без записи.',
+    )
     expect(
       document.querySelector('meta[property="og:description"]')?.getAttribute('content')
-    ).toContain('по достопримечательностям')
+    ).toBe(description)
     expect(
       document.querySelector('link[rel="canonical"]')?.getAttribute('href')
     ).toBe('https://metravel.by/quests/4/minsk-cmok')
