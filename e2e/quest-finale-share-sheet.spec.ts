@@ -87,6 +87,8 @@ const fulfillJson = (route: Route, value: unknown) =>
 
 const mockApis = async (page: Page, options: { resultCard?: boolean } = {}) => {
   const resultCard = options.resultCard ?? true
+  // A fresh GET must see the latest PATCH, like the real progress API.
+  let savedProgress = { ...serverProgress }
   // The map is incidental to this test. Never depend on live tiles or routing
   // while exercising a synthetic quest's share sheet.
   await page.route(url => url.origin === 'https://metravel.by' && /^\/proxy\/tiles\/osm\/\d+\/\d+\/\d+\.png$/.test(url.pathname), route =>
@@ -133,8 +135,14 @@ const mockApis = async (page: Page, options: { resultCard?: boolean } = {}) => {
       })
     }
     if (pathname.includes(`/quests/by-quest-id/${QUEST_ID}/`)) return fulfillJson(route, questBundle)
-    if (pathname.includes(`/quest-progress/quest/${QUEST_ID}/`)) return fulfillJson(route, serverProgress)
-    if (/\/quest-progress\/\d+\/$/.test(pathname)) return fulfillJson(route, serverProgress)
+    if (pathname.endsWith(`/quest-progress/quest/${QUEST_ID}/`)) return fulfillJson(route, savedProgress)
+    if (pathname.endsWith(`/quest-progress/${serverProgress.id}/`)) {
+      if (route.request().method() === 'PATCH') {
+        const changes = route.request().postDataJSON() as Partial<typeof serverProgress>
+        savedProgress = { ...savedProgress, ...changes, updated_at: new Date().toISOString() }
+      }
+      return fulfillJson(route, savedProgress)
+    }
     if (pathname.includes('/quest-progress/')) return fulfillJson(route, [])
     if (/\/quests\/?$/.test(pathname)) return fulfillJson(route, { results: [], next: null })
     if (pathname.includes('/reviews/')) return fulfillJson(route, [])
@@ -193,37 +201,26 @@ const seedDevice = async (
 
 /** Прогон квеста до засчитанного финала. */
 const finishQuest = async (page: Page) => {
-  // По testID, а не по подписи: те же шаги проигрываются в пяти локалях.
-  const startButton = page.getByTestId('quest-intro-start')
+  const wizard = page.getByTestId('quest-main-content-anchor')
+  const startButton = wizard.getByTestId('quest-intro-start')
+  const cards = wizard.locator('[data-screen-content="first"]')
+  const cardFor = (title: string) => cards.filter({ has: page.getByText(title, { exact: true }) })
+
   await expect(startButton).toBeVisible({ timeout: 60_000 })
   await startButton.click()
 
-  for (let step = 1; step <= questBundle.steps.length; step++) {
-    const answer = page.getByRole('textbox').first()
-    await expect(answer, `шаг ${step}: поле ответа`).toBeVisible({ timeout: 30_000 })
-    await answer.fill(`ответ ${step}`)
-    try {
-      await page.getByTestId('quest-step-check').click()
-    } catch (error) {
-      // The workflow uploads the JSON report, not the failed test's DOM trace.
-      // Report only control state, never textbox values.
-      const controls = await page.evaluate(() => ({
-        intro: Boolean(document.querySelector('[data-testid="quest-intro-start"]')),
-        submit: Boolean(document.querySelector('[data-testid="quest-step-check"]')),
-        continue: Boolean(document.querySelector('[data-testid="quest-step-continue"]')),
-        visibleInputTypes: Array.from(document.querySelectorAll('input, textarea'))
-          .filter(input => input.getClientRects().length > 0)
-          .map(input => input.getAttribute('type') ?? input.tagName.toLowerCase()),
-      })).catch(() => null)
-      throw new Error(`Quest share setup: step ${step}, controls ${JSON.stringify(controls)}. ${String(error)}`)
-    }
-
-    if (step < questBundle.steps.length) {
-      await expect(
-        page.getByRole('textbox').first(),
-        `шаг ${step}: визард перешёл к следующей точке`,
-      ).toHaveValue('', { timeout: 30_000 })
-    }
+  for (const [index, { title }] of questBundle.steps.entries()) {
+    const step = index + 1
+    await test.step(`Шаг ${step}: ${title}`, async () => {
+      const current = cardFor(title)
+      const answer = current.getByRole('textbox')
+      const check = current.getByTestId('quest-step-check')
+      await expect(current, `шаг ${step}: открыта нужная карточка`).toBeVisible({ timeout: 30_000 })
+      await expect(answer, `шаг ${step}: поле ответа`).toHaveValue('', { timeout: 30_000 })
+      await answer.fill(`ответ ${step}`)
+      await expect(answer).toHaveValue(`ответ ${step}`)
+      await check.click()
+    })
   }
 
   // Визард открывает финал сам после последней точки. Пилюлю степпера здесь не
@@ -311,6 +308,10 @@ const captionOverflow = (page: Page, caption: string) =>
     if (!node) return null
     return { scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }
   }, caption)
+
+// This spec owns a synthetic signed-in session and API responses. An inherited
+// account or service worker can bypass the mocks or hydrate a different owner.
+test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' })
 
 test.describe('Лист шаринга результата квеста (#1667)', () => {
   test('mobile web 390×844: каналы подписаны, лист не выходит за нижнюю кромку', async ({ page }) => {
