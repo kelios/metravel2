@@ -263,6 +263,18 @@ const getStorageHardeningScript = () => String.raw`
 })();
 `;
 
+const getLocaleHubRedirectScript = () => String.raw`
+(function(){
+  try {
+    if (typeof window === 'undefined' || !window.location) return;
+    var path = String(window.location.pathname || '');
+    if (path.length > 1 && path.charAt(path.length - 1) === '/') path = path.slice(0, -1);
+    if (path !== '/be' && path !== '/uk' && path !== '/pl' && path !== '/en') return;
+    window.location.replace(path + '/quests' + String(window.location.search || '') + String(window.location.hash || ''));
+  } catch (_e) {}
+})();
+`;
+
 const getLegacyParamRedirectScript = () => String.raw`
 (function(){
   try {
@@ -487,7 +499,12 @@ const getCriticalHeadScript = () => {
 
 export default function Root({ children }: { children: React.ReactNode }) {
   const locale = getActiveLocaleDefinition();
-  const ssrCriticalCssHref = resolveSsrCriticalCssHref(undefined, readRequestPathname());
+  const requestPathname = readRequestPathname()
+  const requestPath = typeof requestPathname === 'string' ? requestPathname.replace(/\/+$/, '') || '/' : ''
+  const localeHubTarget = requestPath === '/be' || requestPath === '/uk' || requestPath === '/pl' || requestPath === '/en'
+    ? `${requestPath}/quests`
+    : null
+  const ssrCriticalCssHref = resolveSsrCriticalCssHref(undefined, requestPathname);
   // Expo SDK 58 (#2727): статический рендер больше не дописывает ассеты текстом в
   // конец head и body — RNW-стили, шрифты, preload и `<script defer src>` чанков
   // приходят узлами через контекст документа, и шаблон обязан их отрендерить сам.
@@ -545,6 +562,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
           one of each per exported page. The inline critical script below only patches
           SPA-only transitions. */}
       {routeMetadataNodes}
+      {localeHubTarget ? <meta httpEquiv="refresh" content={`0;url=${localeHubTarget}`} /> : null}
 
       {/* Recovery must run before Expo scripts and capture native sessionStorage
           before storage hardening can replace it with a per-document shim. */}
@@ -576,6 +594,10 @@ export default function Root({ children }: { children: React.ReactNode }) {
       {/* Legacy URL guard: /?param=<id|slug> -> /travels/<id|slug> */}
       <script
         dangerouslySetInnerHTML={{ __html: getLegacyParamRedirectScript() }}
+      />
+      {/* /en /be /uk /pl have no page of their own; the slash form 301s here. */}
+      <script
+        dangerouslySetInnerHTML={{ __html: getLocaleHubRedirectScript() }}
       />
 
       {/* Consolidated critical head script: title fallback + theme detection + canonical fix */}

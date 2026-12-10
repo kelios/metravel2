@@ -21,6 +21,7 @@ import { useResponsive } from '@/hooks/useResponsive';
 import { toInertHtml } from '@/utils/inertHtml';
 import { normalizeTravelArticleHeadings } from '@/utils/richTextHeadings';
 import { ensureRichTextImageAlt } from '@/utils/richTextImageAlt';
+import { ensureEmbeddedFrameTitles } from '@/utils/embeddedFrameTitle';
 import { trackTravelDetailAction } from '@/utils/travelDetailAnalytics';
 import { useTravelLoaderPayload } from '@/components/travel/details/travelLoaderData';
 
@@ -137,7 +138,7 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
             // #3316: адреса картинок отложены до LCP-фото первого экрана.
             // #3408: адреса — те же ступени, что у полного рендера, а не оригинал без `w`.
             // #3414: и тот же резерв места — подмена острова не двигает текст.
-            ? toInertHtml(ensureRichTextImageAlt(normalizeTravelArticleHeadings(htmlContent)), {
+            ? toInertHtml(ensureEmbeddedFrameTitles(ensureRichTextImageAlt(normalizeTravelArticleHeadings(htmlContent))), {
                 deferImages: articleBodyIslandDeferredImages(articleBodyMedia),
             })
             : null,

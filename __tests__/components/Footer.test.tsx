@@ -218,12 +218,11 @@ describe('Footer', () => {
       expect(getByTestId('footer-item-about')).toBeTruthy()
       // #1999: Meta Business Verification сверяет имя владельца с текстом сайта —
       // строка копирайта несёт его на каждой desktop-странице.
-      expect(getByText(new RegExp(`© MeTravel 2020–\\d{4} · ${SITE_OWNER_LEGAL_NAME}$`))).toBeTruthy()
-      // #3489: до гидратации год не берётся из живой даты — статический HTML собран в
-      // другом году, чем открыт (React #418). Имя владельца (#1999) в строке остаётся.
+      expect(getByText(new RegExp(`© MeTravel 2020–${new Date().getFullYear()} · ${SITE_OWNER_LEGAL_NAME}$`))).toBeTruthy()
+      // Год есть уже в первом рендере (его читает краулер до гидратации).
       mockHydrationReady = false
       const preHydration = await render(<FooterDesktop />)
-      expect(preHydration.getByText(`© MeTravel 2020– · ${SITE_OWNER_LEGAL_NAME}`)).toBeTruthy()
+      expect(preHydration.getByText(new RegExp(`© MeTravel 2020–${new Date().getFullYear()} · ${SITE_OWNER_LEGAL_NAME}$`))).toBeTruthy()
       preHydration.unmount()
       mockHydrationReady = null
       expect(getByTestId('footer-item-privacy')).toBeTruthy()

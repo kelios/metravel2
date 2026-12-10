@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 
 import { safeGetYoutubeId } from '@/utils/travelMedia'
+import { translate as i18nT } from '@/i18n'
 
 /**
  * Origin, от имени которого нативный WebView открывает YouTube-эмбед.
@@ -71,7 +72,7 @@ export function useYoutubeEmbedModel(url: string): UseYoutubeEmbedModelResult {
         '<style>html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}',
         'iframe{display:block;border:0;width:100%;height:100%}</style>',
         '</head><body>',
-        `<iframe src="${nativeEmbedUrl}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`,
+        `<iframe src="${nativeEmbedUrl}" title="${i18nT('travel:components.travel.details.sections.LazyYouTubeSection.youtube_video_2e756db5').replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`,
         '</body></html>',
       ].join(''),
     }

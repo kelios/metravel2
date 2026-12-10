@@ -156,6 +156,7 @@ export function HomeInspirationSection({
     isError,
     isFetching,
     isLoading,
+    isPending,
     refetch,
   } = useQuery({
     queryKey: [queryKey, owner],
@@ -221,7 +222,11 @@ export function HomeInspirationSection({
     />
   )
 
-  if (isLoading) {
+  // Запрос выходных не успевает завершиться в синхронном SSR, и первый кадр
+  // раньше рисовал «Пока без совпадений». Пока ответа нет — скелетон, не пустое
+  // состояние. Полный ответ /travels/of-month/ (~450 КиБ на 6 карточек) в HTML
+  // не вшиваем: он раздул бы документ сильнее, чем помогает сниппету.
+  if ((isPending || isLoading) && !isError) {
     return (
       <View style={[styles.section, isMobile && styles.sectionMobile]}>
         <View

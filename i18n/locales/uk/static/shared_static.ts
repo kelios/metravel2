@@ -269,4 +269,8 @@ export const sharedStaticResources = {
   "publicProfileTravels.emptySearchTitle": "Маршрути не знайдено",
   "publicProfileTravels.emptySearchDescription": "За запитом «{{query}}» в автора нічого не знайдено.",
   "publicProfileTravels.resetSearch": "Скинути пошук",
+  "embed.video": "Вбудоване відео",
+  "embed.vimeo": "Відео Vimeo",
+  "embed.rutube": "Відео Rutube",
+  "embed.vk": "Відео ВКонтакті",
 } as const

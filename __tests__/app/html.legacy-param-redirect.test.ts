@@ -29,6 +29,46 @@ function runOn(pathname: string, search: string): string | null {
   return replacedWith
 }
 
+function loadLocaleHubScript(): string {
+  const source = fs.readFileSync(path.resolve(process.cwd(), 'app/+html.tsx'), 'utf8')
+  const marker = 'const getLocaleHubRedirectScript = () => String.raw`'
+  const start = source.indexOf(marker)
+  expect(start).toBeGreaterThan(-1)
+  const bodyStart = start + marker.length
+  const end = source.indexOf('`', bodyStart)
+  expect(end).toBeGreaterThan(bodyStart)
+  return source.slice(bodyStart, end)
+}
+
+function runLocaleHub(pathname: string, search = '', hash = ''): string | null {
+  let replacedWith: string | null = null
+  const win: any = {
+    location: {
+      pathname,
+      search,
+      hash,
+      replace: (target: string) => {
+        replacedWith = target
+      },
+    },
+  }
+  new Function('window', loadLocaleHubScript())(win)
+  return replacedWith
+}
+
+describe('+html locale hub redirect', () => {
+  it.each(['/en', '/en/', '/be', '/uk', '/pl/'])('sends %s to that language quest catalogue', (pathname) => {
+    const bare = pathname.replace(/\/+$/, '')
+    expect(runLocaleHub(pathname, '?from=audit', '#top')).toBe(`${bare}/quests?from=audit#top`)
+  })
+
+  it('leaves ordinary paths alone', () => {
+    expect(runLocaleHub('/')).toBeNull()
+    expect(runLocaleHub('/en/quests')).toBeNull()
+    expect(runLocaleHub('/travels/grodno')).toBeNull()
+  })
+})
+
 describe('+html legacy ?param= redirect', () => {
   it('still forwards a real slug to the travel page', () => {
     expect(runOn('/', '?param=grodno')).toBe('/travels/grodno')
