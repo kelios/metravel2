@@ -24,6 +24,44 @@ const listSources = (dir: string): string[] =>
     return /\.(ts|tsx|js|mjs|cjs)$/.test(entry.name) ? [full] : []
   })
 
+// Контексты с голым `viewport`, существовавшие до правила (#3846). Каждый —
+// отдельная причина; перевод на профиль меняет UA, `screen` и касания, поэтому
+// идёт своей карточкой с прогоном спеки, а не попутно.
+const RAW_VIEWPORT_CONTEXT_EXCEPTIONS = new Map<string, string>([
+  ['cls-audit.spec.ts', 'замер CLS 390: базовая линия снята на этом контексте, смена профиля меняет цифры'],
+  ['helpers/travelMobileCls.ts', 'замер CLS 390: базовая линия снята на этом контексте'],
+  ['helpers/travelFastScrollCls.ts', 'замер CLS при быстрой прокрутке: базовая линия снята на этом контексте'],
+  ['helpers/travelFullScrollCls.ts', 'замер CLS полной прокрутки: базовая линия снята на этом контексте'],
+  ['travel-body-island-production-smoke.spec.ts', 'прод-смоук счёта запросов картинок: перевод — отдельной карточкой'],
+  ['first-frame-before-hydration.spec.ts', 'сравнение статического и живого первого кадра в одинаковых контекстах'],
+  ['news-catalogue-accessibility.spec.ts', 'телефон без профиля (hasTouch): перевод — отдельной карточкой'],
+  ['legal-document-navigation.spec.ts', 'телефон без профиля (hasTouch): перевод — отдельной карточкой'],
+  ['place-invitation-navigation.spec.ts', 'телефон без профиля (hasTouch): перевод — отдельной карточкой'],
+  ['guest-games-session.spec.ts', 'телефон без профиля (hasTouch): перевод — отдельной карточкой'],
+  ['travel-map-popup-close.spec.ts', 'телефон с iPhone-UA без isMobile: перевод — отдельной карточкой'],
+  ['travel-header-hydration.spec.ts', 'геометрия без JS сверяется с живой страницей десктоп-проекта (setViewportSize): контексты обязаны совпадать'],
+  ['prod-probe/prodProbe.js', 'CLI прод-проб на обычном node: размер из флага, профиль телефона — через contextOptions вызывающего'],
+])
+
+/** Строки вызовов `newContext({...})`, чьи опции задают `viewport` не через хелпер профиля. */
+function rawViewportContexts(source: string): number[] {
+  const lines: number[] = []
+  for (const match of source.matchAll(/\bnewContext\(\s*\{/g)) {
+    const open = (match.index ?? 0) + match[0].length - 1
+    let depth = 0
+    let end = open
+    for (; end < source.length; end += 1) {
+      if (source[end] === '{') depth += 1
+      else if (source[end] === '}' && --depth === 0) break
+    }
+    const options = source.slice(open, end + 1)
+    if (/\.\.\.\s*(?:viewportProfile|mobileProfile)\(/.test(options)) continue
+    // Ключ `viewport` верхнего уровня опций: `viewport:` или сокращённое `viewport,`/`viewport }`.
+    if (/[{,]\s*viewport\s*(?::|,|\})/.test(options)) lines.push(source.slice(0, match.index).split('\n').length)
+  }
+  return lines
+}
+
 describe('e2e mobile profile guard', () => {
   it('builds every mobile emulation profile through mobileProfile()', () => {
     const offenders = listSources(E2E_ROOT)
@@ -35,6 +73,34 @@ describe('e2e mobile profile guard', () => {
         fs.readFileSync(path.join(E2E_ROOT, rel), 'utf8'),
       ))
     expect(offenders).toEqual([])
+  })
+
+  // #3846: свой контекст (`browser.newContext`) с голым `viewport` — та же дыра
+  // в обход `isMobile`: телефонная ширина с десктопным `screen`, без касаний и
+  // мобильного UA. Размер передаётся только через `viewportProfile`/`mobileProfile`;
+  // прежний контекст остаётся лишь явным исключением с причиной.
+  it('sizes every browser.newContext through the profile helpers', () => {
+    const offenders = listSources(E2E_ROOT)
+      .map((file) => path.relative(E2E_ROOT, file).split(path.sep).join('/'))
+      .filter((rel) => rel !== HELPER && !PLAIN_NODE_FILES.has(rel))
+      .flatMap((rel) =>
+        rawViewportContexts(fs.readFileSync(path.join(E2E_ROOT, rel), 'utf8')).map((line) => `${rel}:${line}`),
+      )
+      .filter((hit) => !RAW_VIEWPORT_CONTEXT_EXCEPTIONS.has(hit.replace(/:\d+$/, '')))
+    expect(offenders).toEqual([])
+    // Переведённый файл уходит из списка: исключение без голого контекста — мёртвое.
+    const stale = [...RAW_VIEWPORT_CONTEXT_EXCEPTIONS.keys()].filter(
+      (rel) => rawViewportContexts(fs.readFileSync(path.join(E2E_ROOT, rel), 'utf8')).length === 0,
+    )
+    expect(stale).toEqual([])
+  })
+
+  it('detects a raw viewport in a context and accepts the profile spread', () => {
+    expect(rawViewportContexts('await browser.newContext({ baseURL, viewport, hasTouch: true })')).toEqual([1])
+    expect(rawViewportContexts('browser.newContext({\n  viewport: { width: 390, height: 844 },\n})')).toEqual([1])
+    expect(rawViewportContexts('browser.newContext({ baseURL, ...viewportProfile({ width, height }, mobile), javaScriptEnabled: false })')).toEqual([])
+    expect(rawViewportContexts('browser.newContext({ ...mobileProfile(), baseURL })')).toEqual([])
+    expect(rawViewportContexts('browser.newContext({ baseURL })')).toEqual([])
   })
 
   it('keeps an explicit phone screen in plain-node profiles', () => {

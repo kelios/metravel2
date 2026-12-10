@@ -88,8 +88,25 @@ quality-gate lock — в §5 «Validation и handoff».
   процесса в `ps`; повисший процесс снимается `pkill -f 'manage.py runserver'` и
   поднимается заново.
 
-Готовность к первой пробе доказывается четырьмя проверками, а не тем, что
-«сайт открылся»:
+Готовность к первой пробе доказывается проверками, а не тем, что «сайт
+открылся». Их собирает один скрипт (#3846):
+
+```bash
+npm run local:preflight                                   # localhost:8000 и .env
+node scripts/local-stack-preflight.js --api http://127.0.0.1:8010   # свой порт
+```
+
+Он отказывает с кодом причины: `PORT_DOCKER_CONTAINER` — порт опубликован
+docker-контейнером (на маке его слушает проброс colima `ssh`, а не python;
+09.12.2026 на :8000 так стоял `metravel-app-1` из полного compose бэкенда и
+отвечал 500 `FIELD_ENCRYPTION_KEY …`), `API_NOT_200` с текстом исключения
+Django, `MIGRATIONS_UNAPPLIED` со списком, `BACKEND_BEHIND` (сверка с последним
+`fetch`), `ENV_API_URL` и `ENV_IS_LOCAL_API`. Чужой контейнер без нужды не останавливают: бэкенд с
+хоста поднимается на свободном порту — `bash
+/Users/juliasavran/Sites/metravel/run-backend.sh 127.0.0.1:8010` (список
+доверенных портов ниже касается Metro, а не API), e2e получает
+`E2E_API_URL=http://127.0.0.1:8010`. Ручной
+эквивалент тех же проверок:
 
 ```bash
 # запускать из фронтового репозитория; блок с миграциями уходит в subshell,

@@ -220,6 +220,16 @@ const RELATED_TESTS_RULE = Object.freeze({
       why: '#2162, #3839: cookie-баннер только через `e2e/helpers/consentBanner.ts`',
     }),
     Object.freeze({
+      test: '__tests__/e2e/moreSheetController.governance.test.ts',
+      inputs: Object.freeze(['e2e/']),
+      why: '#3844: лист «Ещё» в спеке только после `waitForMoreSheetController`',
+    }),
+    Object.freeze({
+      test: '__tests__/e2e/nativeSelectKeys.governance.test.ts',
+      inputs: Object.freeze(['e2e/']),
+      why: '#3845: нативный select в e2e — `selectOption`, не стрелки',
+    }),
+    Object.freeze({
       test: '__tests__/config/native-compat-governance.test.ts',
       inputs: Object.freeze(['app/', 'components/', 'hooks/', 'utils/', 'screens/', 'context/', 'services/', 'stores/', 'api/', 'package.json']),
       why: '#2931, #3838: правила docs/NATIVE_COMPAT_RULES.md по всем исходникам',

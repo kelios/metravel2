@@ -61,7 +61,10 @@ for(const width of [390,1440]){
         }else{
           await city.focus();
           await expect(city).toBeFocused();
-          await city.press('ArrowDown');
+          // Not ArrowDown: on macOS a closed native <select> opens its popup on
+          // arrow keys instead of moving the value (#3845), and the step would
+          // pick by option order rather than by the city it names.
+          await city.selectOption({label});
         }
       };
       await expect(city).toHaveValue('warszawa');

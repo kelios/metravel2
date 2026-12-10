@@ -6,7 +6,7 @@ import CustomHeader from '@/components/layout/CustomHeader'
 import FreezeWhenBlurred from '@/components/layout/FreezeWhenBlurred'
 import { useThemedColors } from '@/hooks/useTheme'
 import { parseQuestLocaleHubRoute, parseQuestLocaleRoute, type QuestServingProjection } from '@/utils/questLocaleRouting'
-import { readSyncImport } from '@/utils/syncImport'
+import { startImport } from '@/utils/syncImport'
 import { useDocumentRouteRegistration } from '@/components/layout/documentView'
 
 // Явное расширение: без него платформенное разрешение вернуло бы этот же адаптер.
@@ -28,11 +28,11 @@ type QuestScreenModule = typeof import('@/app/(tabs)/quests/[city]/[questId]')
 // retry is throttled 300 ms after the last fallback commit — on a translated
 // member, whose document ships the chunk, that held the quest screen back.
 // This module is evaluated inside the route's first render: only the module
-// Metro hands over synchronously (`readSyncImport`) is in time for it.
+// Metro hands over synchronously (`startImport`) is in time for it.
 let loadedQuestScreen: QuestScreenModule['default'] | null = null
 const loadQuestScreen = () => {
-  const pending = import('@/app/(tabs)/quests/[city]/[questId]')
-  loadedQuestScreen = readSyncImport(pending)?.default ?? loadedQuestScreen
+  const [ready, pending] = startImport(import('@/app/(tabs)/quests/[city]/[questId]'))
+  loadedQuestScreen = ready?.default ?? loadedQuestScreen
   return pending.then((module) => {
     loadedQuestScreen = module.default
     return module

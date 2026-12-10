@@ -2,6 +2,7 @@ import {test,expect} from './fixtures'
 import {FALLBACK_TRAVEL_SLUG,mockFallbackTravelDetails,preacceptCookies} from './helpers/navigation'
 import {AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1} from '../components/travel/details/travelAuthoredLocale'
 import { viewportProfile } from './helpers/mobileProfile'
+import { waitForMoreSheetController } from './helpers/chrome'
 
 const [declaration]=AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1
 const title='Проверенная авторская статья'
@@ -53,6 +54,8 @@ for(const width of [390,1440]){
       }
       const setLocale=async(locale:'en'|'ru')=>{
         if(width===390){
+          // До ленивого контроллера листа «Ещё» док по контракту ведёт на /more (#2779, #3844).
+          await waitForMoreSheetController(page)
           await page.getByTestId('footer-item-more').tap()
           await page.getByTestId('footer-more-sheet').getByRole('button',{name:/^(Język interfejsu|Interface language)$/}).tap()
           await page.getByTestId(`more-language-option-${locale}`).tap()
