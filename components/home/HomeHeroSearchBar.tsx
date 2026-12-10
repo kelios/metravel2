@@ -1,4 +1,4 @@
-import { searchInputAccessibilityProps, webDataSetProps } from '@/utils/webProps'
+import { searchInputAccessibilityProps } from '@/utils/webProps'
 import React, { memo, useCallback, useState } from 'react'
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
@@ -6,6 +6,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
+import { homeDataMark } from './HomeHeroParts'
 
 
 type HomeHeroSearchBarProps = {
@@ -40,7 +41,7 @@ function HomeHeroSearchBar({
   }, [onSubmit, value])
 
   return (
-    <View style={styles.wrap} {...(responsiveWeb ? webDataSetProps({ homeBookSearch: true }) : {})}>
+    <View style={styles.wrap} {...homeDataMark(responsiveWeb, 'homeBookSearch')}>
       <View style={styles.field}>
         <Feather name="search" size={18} color={inputMutedColor} />
         <TextInput

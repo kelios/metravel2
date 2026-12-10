@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, View } from 'react-native'
 import { useRouter, type Href } from 'expo-router'
 
@@ -34,8 +34,8 @@ import { translate as i18nT } from '@/i18n'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 import { getHomeBookWidth, HOME_BOOK_GEOMETRY, resolveHomeBookGeometry } from './homeBookGeometry'
 import { useQuestDiscovery } from '@/components/quests/runtime/QuestDiscoveryContext'
-import { webDataSetProps } from '@/utils/webProps'
 import { shouldHandleLinkClick } from '@/components/ui/LinkPressable'
+import { HomeResponsivePart, homeDataMark } from './HomeHeroParts'
 
 
 const IS_WEB = Platform.OS === 'web'
@@ -320,11 +320,10 @@ const HomeHero = memo(function HomeHero({
     ],
   )
 
-  const heroSubtitle = responsiveWeb
-    ? i18nT('home:components.home.HomeHero.realnye_marshruty_po_belarusi_i_evrope_ot_te_3f0b1078')
-    : isMobile
+  // Адаптивный документ всегда несёт полную строку; короткие — только у измеренной раскладки.
+  const heroSubtitle = !responsiveWeb && isMobile
     ? i18nT('home:components.home.HomeHero.realnye_marshruty_po_belarusi_i_evrope_s_fot_9e18c02e')
-    : showSideSlider && bookHeight > 0 && bookHeight < COMPACT_BOOK_MAX_HEIGHT
+    : !responsiveWeb && showSideSlider && bookHeight > 0 && bookHeight < COMPACT_BOOK_MAX_HEIGHT
       ? i18nT('home:components.home.HomeHero.realnye_marshruty_po_belarusi_i_evrope_s_fot_3bbf5fae')
       : i18nT('home:components.home.HomeHero.realnye_marshruty_po_belarusi_i_evrope_ot_te_3f0b1078')
   const moodRail = <HomeHeroMoodRail
@@ -333,14 +332,14 @@ const HomeHero = memo(function HomeHero({
 
   return (
     <View testID="home-hero" {...SCREEN_CONTENT_FIRST_PROPS} style={styles.container}
-      {...(responsiveWeb ? webDataSetProps({ homeResponsiveHero: true }) : {})}>
+      {...homeDataMark(responsiveWeb, 'homeResponsiveHero')}>
       <ResponsiveContainer maxWidth={1920} padding clientOnly={!responsiveWeb}
         dataSet={responsiveWeb ? { homeHeroContainer: true } : undefined}>
         <View style={styles.heroShell}>
           <HomeHeroBookLayout
             responsiveWeb={responsiveWeb}
             responsiveMoodRail={responsiveWeb
-              ? <ResponsiveHeroPart enabled name="homeResponsiveMoodRail">{moodRail}</ResponsiveHeroPart>
+              ? <HomeResponsivePart enabled name="homeResponsiveMoodRail">{moodRail}</HomeResponsivePart>
               : undefined}
             colors={colors}
             styles={styles}
@@ -382,7 +381,7 @@ const HomeHero = memo(function HomeHero({
         </View>
 
         {(responsiveWeb || (!showSideSlider && !isTabletLayout)) && (
-          <ResponsiveHeroPart enabled={responsiveWeb} name="homeResponsivePopular">
+          <HomeResponsivePart enabled={responsiveWeb} name="homeResponsivePopular">
           <HomeHeroPopularSection
             responsiveWeb={responsiveWeb}
             hideFeatured={responsiveWeb}
@@ -396,15 +395,11 @@ const HomeHero = memo(function HomeHero({
             bookImages={BOOK_IMAGES}
             onOpenArticle={handleOpenArticle}
           />
-          </ResponsiveHeroPart>
+          </HomeResponsivePart>
         )}
       </ResponsiveContainer>
     </View>
   )
 })
-
-function ResponsiveHeroPart({ enabled, name, children }: { enabled: boolean; name: string; children: ReactNode }) {
-  return enabled ? <View {...webDataSetProps({ [name]: true })}>{children}</View> : <>{children}</>
-}
 
 export default HomeHero

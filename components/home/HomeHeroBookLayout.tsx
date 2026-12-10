@@ -13,6 +13,7 @@ import type { QuickFilterParams } from './homeHeroShared'
 import { translate as i18nT } from '@/i18n'
 import { webDataSetProps } from '@/utils/webProps'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
+import { HomeResponsivePart, HomeWeekEyebrow, homeDataMark, homeFocusRing } from './HomeHeroParts'
 import { resolveSitePath } from '@/utils/siteLinks'
 
 
@@ -112,32 +113,6 @@ function usePageNotesFit(enabled: boolean, bookHeight: number, layoutKey: string
 
 const SLIDE_WRAPPER_POINTER_NONE = { pointerEvents: 'none' as const }
 
-function ResponsiveBookPart({ enabled, name, children }: { enabled: boolean; name: string; children: ReactNode }) {
-  return enabled ? <View {...webDataSetProps({ [name]: true })}>{children}</View> : <>{children}</>
-}
-
-function HeroWeekEyebrow({
-  styles,
-  iconColor,
-  markCaption = false,
-}: {
-  styles: Styles
-  iconColor: string
-  markCaption?: boolean
-}) {
-  return (
-    <View style={styles.slideEyebrow}>
-      <Feather
-        name="map-pin"
-        size={11}
-        color={iconColor}
-        {...({ 'aria-hidden': true, focusable: false } as any)}
-      />
-      <Text style={styles.slideEyebrowText} {...(markCaption ? webDataSetProps({ homePrimaryEyebrow: true }) : {})}>{i18nT('home:components.home.HomeHeroBookLayout.marshrut_nedeli_2ae93682')}</Text>
-    </View>
-  )
-}
-
 function HeroPageNotes({
   responsiveWeb = false,
   activeKey,
@@ -200,12 +175,7 @@ function HeroPageNote({
         styles.pageNote,
         (pressed || hovered) && styles.pageNoteHover,
         active && styles.pageNoteActive,
-        focused && {
-          outlineWidth: 2,
-          outlineStyle: 'solid',
-          outlineColor: colors.primary,
-          outlineOffset: 2,
-        },
+        focused && homeFocusRing(colors.primary),
       ]}
       accessibilityRole="button"
       accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.value1_podobrat_ideyu_poezdki_228a0972', { value1: card.title })}
@@ -221,12 +191,12 @@ function HeroPageNote({
       </View>
       <View style={styles.pageNoteTextWrap}>
         <Text style={[styles.pageNoteText, compact && styles.pageNoteTextCompact, active && styles.pageNoteTextActive]}
-          {...(responsiveWeb ? webDataSetProps({ homeBookNoteText: true }) : {})}>
+          {...homeDataMark(responsiveWeb, 'homeBookNoteText')}>
           {card.title}
         </Text>
         {(active || (card.meta && !compact)) && (
           <Text style={[styles.pageNoteMeta, active && styles.pageNoteMetaActive]}
-            {...(responsiveWeb ? webDataSetProps({ homeBookNoteMeta: true }) : {})}>
+            {...homeDataMark(responsiveWeb, 'homeBookNoteMeta')}>
             {active ? i18nT('home:components.home.HomeHeroBookLayout.otkryvaem_0d829dc9') : card.meta}
           </Text>
         )}
@@ -257,12 +227,7 @@ function TabletFeaturedRoute({
       {...webLinkPressProps({ href: resolveSitePath(bookImage.href) ?? bookImage.href ?? '/search', navigate: () => onOpenArticle(bookImage.href) })}
       style={({ focused }: any) => [
         styles.tabletHeroRight,
-        focused && {
-          outlineWidth: 2,
-          outlineStyle: 'solid',
-          outlineColor: iconColor,
-          outlineOffset: 2,
-        },
+        focused && homeFocusRing(iconColor),
       ]}
       accessibilityRole="link"
       accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.otkryt_marshrut_value1_value2_9356f203', { value1: bookImage.title, value2: bookImage.subtitle })}
@@ -282,10 +247,46 @@ function TabletFeaturedRoute({
         style={styles.tabletFeaturedImage}
       />
       <View style={styles.tabletFeaturedOverlay}>
-        <HeroWeekEyebrow styles={styles} iconColor={iconColor} />
+        <HomeWeekEyebrow styles={styles} iconColor={iconColor} />
         <Text style={styles.tabletFeaturedTitle}>{bookImage.title}</Text>
         <Text style={styles.tabletFeaturedSubtitle}>{bookImage.subtitle}</Text>
       </View>
+    </Pressable>
+  )
+}
+
+function SliderNavButton({
+  direction,
+  isWeb,
+  label,
+  onPress,
+  sliderIconColor,
+  styles,
+}: {
+  direction: 'left' | 'right'
+  isWeb: boolean
+  label: string
+  onPress: () => void
+  sliderIconColor: string
+  styles: Styles
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ focused }: any) => [styles.sliderNavBtnHitArea, isWeb && focused && homeFocusRing(sliderIconColor)]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      {({ hovered }: any) => (
+        <View style={[styles.sliderNavBtn, hovered && styles.sliderNavBtnHover]}>
+          <Feather
+            name={direction === 'left' ? 'chevron-left' : 'chevron-right'}
+            size={14}
+            color={sliderIconColor}
+            {...({ 'aria-hidden': true, focusable: false } as any)}
+          />
+        </View>
+      )}
     </Pressable>
   )
 }
@@ -333,26 +334,21 @@ function HeroSlider({
   bottomWaveAnimatedStyle,
   visibleSlide,
 }: HeroSliderProps) {
-  const decoration = responsiveWeb ? webDataSetProps({ homeBookDecoration: true }) : {}
+  const decoration = homeDataMark(responsiveWeb, 'homeBookDecoration')
   return (
-    <View style={styles.sliderSection} {...(responsiveWeb ? webDataSetProps({ homeBookRight: true }) : {})}>
+    <View style={styles.sliderSection} {...homeDataMark(responsiveWeb, 'homeBookRight')}>
       {isWeb && <View style={styles.sliderPageGoldLine} {...decoration} />}
       {isWeb && <View style={styles.heroPageCurlRight} {...decoration} />}
       <Text style={styles.sliderPageNumber} {...decoration}
         {...(responsiveWeb ? webDataSetProps({ homeBookPageNumber: 'right', homeBookDecoration: true }) : {})}>2</Text>
 
-      <View testID="home-hero-slider-frame" style={styles.sliderFrame} {...(responsiveWeb ? webDataSetProps({ homeBookMedia: true }) : {})}>
+      <View testID="home-hero-slider-frame" style={styles.sliderFrame} {...homeDataMark(responsiveWeb, 'homeBookMedia')}>
         <Pressable
           {...webLinkPressProps({ href: resolveSitePath(currentSlide.href) ?? currentSlide.href ?? '/search', navigate: () => onOpenArticle(currentSlide.href) })}
           testID="home-hero-slider-container"
           style={({ focused }: any) => [
             styles.sliderContainer,
-            isWeb && focused && {
-              outlineWidth: 2,
-              outlineStyle: 'solid',
-              outlineColor: sliderIconColor,
-              outlineOffset: 2,
-            },
+            isWeb && focused && homeFocusRing(sliderIconColor),
           ]}
           {...((isWeb ? { dataSet: { bookSlider: 'true' } } : {}) as any)}
           accessibilityRole="link"
@@ -369,7 +365,7 @@ function HeroSlider({
             return (
               <View
                 key={`hero-slide-${slideIndex}`}
-                {...(responsiveWeb ? webDataSetProps({ homePrimarySlide: true }) : {})}
+                {...homeDataMark(responsiveWeb, 'homePrimarySlide')}
                 style={[
                   styles.slideWrapper,
                   SLIDE_WRAPPER_POINTER_NONE,
@@ -395,11 +391,11 @@ function HeroSlider({
                   onLoad={() => onMarkSlideLoaded(slideIndex)}
                 />
                 <View style={styles.slideOverlay} {...(markCaption ? webDataSetProps({ homePrimaryOverlay: isCurrent ? 'current' : true }) : {})}>
-                  <HeroWeekEyebrow styles={styles} iconColor={sliderIconColor} markCaption={markCaption} />
-                  <View style={styles.slideCaption} {...(markCaption ? webDataSetProps({ homePrimaryCaption: true }) : {})}>
-                    <Text style={styles.slideTitle} {...(markCaption ? webDataSetProps({ homePrimaryTitle: true }) : {})}>{slide.title}</Text>
-                    <Text style={styles.slideSubtitle} {...(markCaption ? webDataSetProps({ homePrimarySubtitle: true }) : {})}>{slide.subtitle}</Text>
-                    <View style={styles.slideActionPill} {...(markCaption ? webDataSetProps({ homePrimaryAction: true }) : {})}>
+                  <HomeWeekEyebrow styles={styles} iconColor={sliderIconColor} markCaption={markCaption} />
+                  <View style={styles.slideCaption} {...homeDataMark(markCaption, 'homePrimaryCaption')}>
+                    <Text style={styles.slideTitle} {...homeDataMark(markCaption, 'homePrimaryTitle')}>{slide.title}</Text>
+                    <Text style={styles.slideSubtitle} {...homeDataMark(markCaption, 'homePrimarySubtitle')}>{slide.subtitle}</Text>
+                    <View style={styles.slideActionPill} {...homeDataMark(markCaption, 'homePrimaryAction')}>
                       <Text style={styles.slideActionText}>{i18nT('home:components.home.HomeHeroBookLayout.otkryt_marshrut_6490dda0')}</Text>
                       <Feather name="arrow-up-right" size={12} color={sliderIconColor} />
                     </View>
@@ -438,66 +434,32 @@ function HeroSlider({
             и клик по кнопке внутри ссылки уходил бы браузеру по адресу слайда. */}
         <View
           style={styles.sliderNav}
-          {...(responsiveWeb ? webDataSetProps({ homeBookSliderNav: true }) : {})}
+          {...homeDataMark(responsiveWeb, 'homeBookSliderNav')}
           role="group"
           {...({ 'aria-label': i18nT('home:components.home.HomeHeroBookLayout.navigatsiya_po_slaydam_9bc3e838') } as any)}
         >
-          <Pressable
+          <SliderNavButton
+            direction="left"
+            isWeb={isWeb}
+            label={i18nT('home:components.home.HomeHeroBookLayout.predyduschiy_slayd_9dd70d5f')}
             onPress={onPrevSlide}
-            style={({ focused }: any) => [
-              styles.sliderNavBtnHitArea,
-              isWeb && focused && {
-                outlineWidth: 2,
-                outlineStyle: 'solid',
-                outlineColor: sliderIconColor,
-                outlineOffset: 2,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.predyduschiy_slayd_9dd70d5f')}
-          >
-            {({ hovered }: any) => (
-              <View style={[styles.sliderNavBtn, hovered && styles.sliderNavBtnHover]}>
-                <Feather
-                  name="chevron-left"
-                  size={14}
-                  color={sliderIconColor}
-                  {...({ 'aria-hidden': true, focusable: false } as any)}
-                />
-              </View>
-            )}
-          </Pressable>
-          <Pressable
+            sliderIconColor={sliderIconColor}
+            styles={styles}
+          />
+          <SliderNavButton
+            direction="right"
+            isWeb={isWeb}
+            label={i18nT('home:components.home.HomeHeroBookLayout.sleduyuschiy_slayd_83547ab9')}
             onPress={onNextSlide}
-            style={({ focused }: any) => [
-              styles.sliderNavBtnHitArea,
-              isWeb && focused && {
-                outlineWidth: 2,
-                outlineStyle: 'solid',
-                outlineColor: sliderIconColor,
-                outlineOffset: 2,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.sleduyuschiy_slayd_83547ab9')}
-          >
-            {({ hovered }: any) => (
-              <View style={[styles.sliderNavBtn, hovered && styles.sliderNavBtnHover]}>
-                <Feather
-                  name="chevron-right"
-                  size={14}
-                  color={sliderIconColor}
-                  {...({ 'aria-hidden': true, focusable: false } as any)}
-                />
-              </View>
-            )}
-          </Pressable>
+            sliderIconColor={sliderIconColor}
+            styles={styles}
+          />
         </View>
         {/* Счётчик «N/M» — в правом верхнем углу кадра, а не между стрелками:
             посреди слайда он перекрывал фото. Видимость — вместе со стрелками. */}
         <Text
           style={[styles.sliderCounter, { color: sliderIconColor }]}
-          {...(responsiveWeb ? webDataSetProps({ homeBookSliderNav: true }) : {})}
+          {...homeDataMark(responsiveWeb, 'homeBookSliderNav')}
           accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.slayd_value1_iz_value2_91fd59a1', { value1: visibleSlide + 1, value2: bookImages.length })}
           {...({ 'aria-live': 'polite', 'aria-atomic': true } as any)}
         >
@@ -571,54 +533,54 @@ export default function HomeHeroBookLayout({
   useEffect(() => {
     onPageNotesVisibilityChange?.(showPageNotes || showCompactNotes)
   }, [onPageNotesVisibilityChange, showCompactNotes, showPageNotes])
-  const decoration = responsiveWeb ? webDataSetProps({ homeBookDecoration: true }) : {}
+  const decoration = homeDataMark(responsiveWeb, 'homeBookDecoration')
 
   return (
     <View style={styles.heroShell}>
       <View
         style={styles.bookWrapper}
-        {...(responsiveWeb ? webDataSetProps({ homeBookWrapper: true }) : {})}
+        {...homeDataMark(responsiveWeb, 'homeBookWrapper')}
         onLayout={!responsiveWeb && showSideSlider ? onBookWrapperLayout : undefined}
       >
         {withBookFrame && <View style={styles.bookCoverOuter} {...decoration} />}
 
-        <View style={styles.heroRow} {...(responsiveWeb ? webDataSetProps({ homeBookRow: true }) : {})}>
+        <View style={styles.heroRow} {...homeDataMark(responsiveWeb, 'homeBookRow')}>
           {withBookFrame && <View style={styles.heroBookSpine} {...decoration} />}
 
-          <View testID="home-hero-left-page" style={styles.heroSection} {...(responsiveWeb ? webDataSetProps({ homeBookLeft: true }) : {})}>
+          <View testID="home-hero-left-page" style={styles.heroSection} {...homeDataMark(responsiveWeb, 'homeBookLeft')}>
             {withBookFrame && <View style={styles.heroPageCurlLeft} {...decoration} />}
 
             <View
               testID="home-hero-left-frame"
               style={styles.leftPageFrame}
               onLayout={responsiveWeb ? undefined : handleFrameLayout}
-              {...(responsiveWeb ? webDataSetProps({ homeBookFrame: true }) : {})}
+              {...homeDataMark(responsiveWeb, 'homeBookFrame')}
             >
               <View
                 style={styles.leftPageContent}
                 onLayout={responsiveWeb ? undefined : handleContentLayout}
-                {...(responsiveWeb ? webDataSetProps({ homeBookContent: true }) : {})}
+                {...homeDataMark(responsiveWeb, 'homeBookContent')}
               >
                 <View>
                   {showChapterHeader && (
-                    <View style={styles.chapterHeader} {...(responsiveWeb ? webDataSetProps({ homeBookChapter: true }) : {})}>
+                    <View style={styles.chapterHeader} {...homeDataMark(responsiveWeb, 'homeBookChapter')}>
                       <Text style={styles.chapterLabel}>{i18nT('home:components.home.HomeHeroBookLayout.idei_puteshestviy_21ae7112')}</Text>
                       <View style={styles.chapterDivider} />
                     </View>
                   )}
                   <View
                     accessibilityRole="header"
-                    {...(responsiveWeb ? webDataSetProps({ homeBookHeading: true }) : {})}
+                    {...homeDataMark(responsiveWeb, 'homeBookHeading')}
                     {...({ 'aria-level': 1 } as any)}
                     accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.kuda_poehat_v_eti_vyhodnye_018894bf')}
                   >
-                    <Text style={styles.title} {...(responsiveWeb ? webDataSetProps({ homeBookTitle: true }) : {})}>
+                    <Text style={styles.title} {...homeDataMark(responsiveWeb, 'homeBookTitle')}>
                       {i18nT('home:components.home.HomeHeroBookLayout.kuda_poehat_07cb7b59')}{responsiveWeb || !isNarrowLayout ? '\n' : ' '}
                     </Text>
                     <Text style={styles.titleAccent} {...(responsiveWeb ? webDataSetProps({ homeBookTitle: true, homeBookAccent: true }) : {})}>{i18nT('home:components.home.HomeHeroBookLayout.v_eti_vyhodnye_c69482dd')}</Text>
                   </View>
 
-                  <Text testID="home-hero-subtitle" style={styles.subtitle} {...(responsiveWeb ? webDataSetProps({ homeBookSubtitle: true }) : {})}>{heroSubtitle}</Text>
+                  <Text testID="home-hero-subtitle" style={styles.subtitle} {...homeDataMark(responsiveWeb, 'homeBookSubtitle')}>{heroSubtitle}</Text>
 
                   {showPageNotes && (
                     <HeroPageNotes
@@ -632,15 +594,15 @@ export default function HomeHeroBookLayout({
                 </View>
 
                 {(responsiveWeb || isTabletLayout) && (
-                  <ResponsiveBookPart enabled={responsiveWeb} name="homeBookTablet"><HomeHeroFeatureGrid
+                  <HomeResponsivePart enabled={responsiveWeb} name="homeBookTablet"><HomeHeroFeatureGrid
                     colors={colors}
                     heroHighlights={heroHighlights}
                     onHighlightPress={onHighlightPress}
                     styles={styles}
-                  /></ResponsiveBookPart>
+                  /></HomeResponsivePart>
                 )}
 
-                <View style={styles.heroControls} {...(responsiveWeb ? webDataSetProps({ homeBookControls: true }) : {})}>
+                <View style={styles.heroControls} {...homeDataMark(responsiveWeb, 'homeBookControls')}>
                   <HomeHeroSearchBar
                     responsiveWeb={responsiveWeb}
                     colors={colors}
@@ -649,7 +611,7 @@ export default function HomeHeroBookLayout({
                     useBookPaperColors={withBookFrame}
                   />
 
-                  <View testID="home-hero-cta-row" style={styles.buttonsContainer} {...(responsiveWeb ? webDataSetProps({ homeBookCta: true }) : {})}>
+                  <View testID="home-hero-cta-row" style={styles.buttonsContainer} {...homeDataMark(responsiveWeb, 'homeBookCta')}>
                     <Button
                       onPress={onOpenSearch}
                       label={i18nT('home:components.home.HomeHeroBookLayout.smotret_marshruty_4a0b9a63')}
@@ -674,7 +636,7 @@ export default function HomeHeroBookLayout({
                 </View>
 
                 {showCompactNotes && (
-                  <ResponsiveBookPart enabled={responsiveWeb} name="homeBookNotes"><HeroPageNotes
+                  <HomeResponsivePart enabled={responsiveWeb} name="homeBookNotes"><HeroPageNotes
                     activeKey={pendingAction}
                     colors={colors}
                     compact={!responsiveWeb}
@@ -682,7 +644,7 @@ export default function HomeHeroBookLayout({
                     moodCards={moodCards}
                     onQuickFilterPress={onQuickFilterPress}
                     styles={styles}
-                  /></ResponsiveBookPart>
+                  /></HomeResponsivePart>
                 )}
               </View>
             </View>

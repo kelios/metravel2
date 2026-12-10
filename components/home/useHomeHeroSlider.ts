@@ -53,65 +53,20 @@ export const shouldDisableHomeHeroSliderBlur = (
   maxTouchPoints = 0,
 ): boolean => isIOSSafariUserAgent(userAgent, maxTouchPoints)
 
-type PreloadWebImageHandle = {
-  promise: Promise<boolean>
-  cancel: () => void
-}
+const SLIDE_PRELOAD_TIMEOUT_MS = 1000
 
-const preloadWebImage = (uri: string): PreloadWebImageHandle => {
-  if (!uri || Platform.OS !== 'web') {
-    return { promise: Promise.resolve(false), cancel: () => {} }
-  }
-  if (typeof window === 'undefined' || typeof window.Image === 'undefined') {
-    return { promise: Promise.resolve(false), cancel: () => {} }
-  }
-
-  const image = new window.Image()
-  let settled = false
-  let timeoutId: ReturnType<typeof setTimeout> | null = null
-  let resolvePromise: (result: boolean) => void = () => {}
-
-  const cleanup = () => {
-    if (timeoutId !== null) {
-      clearTimeout(timeoutId)
-      timeoutId = null
-    }
-    image.onload = null
-    image.onerror = null
-  }
-
-  const promise = new Promise<boolean>((resolve) => {
-    resolvePromise = resolve
-
-    const settle = (result: boolean) => {
-      if (settled) return
-      settled = true
-      cleanup()
-      resolve(result)
-    }
-
-    image.onload = () => settle(true)
-    image.onerror = () => settle(false)
-    image.decoding = 'async'
-    image.src = uri
-
-    if (image.complete && image.naturalWidth > 0) {
-      settle(true)
-      return
-    }
-
-    timeoutId = setTimeout(() => settle(false), 1000)
+// Загрузку кадра ведёт `Image.prefetch` платформы (на web — RN-Web ImageLoader
+// из entry): своего загрузчика с `window.Image` в чанке главной нет. Ждём не
+// дольше секунды, как и раньше; `false` — кадр не помечается загруженным.
+const prefetchSlideImage = (uri: string): Promise<boolean> => {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<boolean>((resolve) => {
+    timeoutId = setTimeout(() => resolve(false), SLIDE_PRELOAD_TIMEOUT_MS)
   })
-
-  const cancel = () => {
-    if (settled) return
-    settled = true
-    cleanup()
-    image.src = ''
-    resolvePromise(false)
-  }
-
-  return { promise, cancel }
+  return Promise.race([
+    RNImage.prefetch(uri).then(() => true, () => false),
+    timeout,
+  ]).finally(() => clearTimeout(timeoutId))
 }
 
 type UseHomeHeroSliderParams<TSlide> = {
@@ -175,7 +130,6 @@ export const useHomeHeroSlider = <TSlide>({
     if (totalSlides === 0) return
 
     let cancelled = false
-    const preloadHandles: PreloadWebImageHandle[] = []
 
     const preloadSlide = async (slideIndex: number) => {
       if (loadedSlidesRef.current.has(slideIndex)) return
@@ -190,9 +144,7 @@ export const useHomeHeroSlider = <TSlide>({
         return
       }
 
-      const handle = preloadWebImage(remoteUri)
-      preloadHandles.push(handle)
-      const preloadSucceeded = await handle.promise
+      const preloadSucceeded = await prefetchSlideImage(remoteUri)
       if (!cancelled && preloadSucceeded) {
         markSlideAsLoaded(slideIndex)
       }
@@ -204,7 +156,6 @@ export const useHomeHeroSlider = <TSlide>({
 
     return () => {
       cancelled = true
-      preloadHandles.forEach((handle) => handle.cancel())
     }
   }, [
     activeSlide,

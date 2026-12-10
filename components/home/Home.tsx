@@ -37,15 +37,6 @@ import {
 
 const IS_WEB = Platform.OS === 'web'
 
-// Ключи секций главной, чей queryKey[0] не начинается с 'home-'.
-// Используются в предикате pull-to-refresh, чтобы не сбрасывать глобальный кэш.
-const HOME_INVALIDATE_KEYS = new Set<string>([
-  'my-travels-count',
-  'quests',
-])
-
-const FAQ_PLACEHOLDER_STYLE = { minHeight: 360 } as const
-
 const WEB_SCROLL_STYLE = IS_WEB
   ? ({
       WebkitOverflowScrolling: 'touch',
@@ -140,62 +131,6 @@ const SectionSkeleton = memo(function SectionSkeleton() {
   )
 })
 
-type FallbackProps = {
-  colors: ReturnType<typeof useThemedColors>
-  isMobile: boolean
-  padH: number
-  padV: number
-}
-
-const skeletonShellStyle = (padH: number, padV: number) =>
-  ({
-    paddingHorizontal: padH,
-    paddingVertical: padV,
-    maxWidth: 1200,
-    alignSelf: 'center' as const,
-    width: '100%' as const,
-  })
-
-const FaqFallback = memo(function FaqFallback({
-  colors,
-  isMobile,
-  padH,
-  padV,
-}: FallbackProps) {
-  return (
-    <View style={FAQ_PLACEHOLDER_STYLE}>
-      <View style={skeletonShellStyle(padH, padV)}>
-        <SkeletonLoader
-          width={100}
-          height={28}
-          borderRadius={8}
-          style={{ alignSelf: 'center', marginBottom: isMobile ? 20 : 32 }}
-        />
-        <View style={{ gap: isMobile ? 8 : 12 }}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <View
-              key={i}
-              style={{
-                backgroundColor: colors.surface,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: colors.border,
-                padding: isMobile ? 12 : 16,
-              }}
-            >
-              <SkeletonLoader
-                width={i % 2 === 0 ? '70%' : '55%'}
-                height={16}
-                borderRadius={4}
-              />
-            </View>
-          ))}
-        </View>
-      </View>
-    </View>
-  )
-})
-
 function Home() {
   const discovery = useQuestDiscovery()
   const responsiveHome = IS_WEB && discovery?.view === 'home'
@@ -215,6 +150,9 @@ function Home() {
 
   const [refreshing, setRefreshing] = useState(false)
   const onRefresh = useCallback(async () => {
+    // Pull-to-refresh есть только у native (`refreshControl` ниже); на web тело
+    // обработчика — мёртвый код, и сборка не везёт его в чанк главной.
+    if (IS_WEB) return
     hapticImpact('light')
     setRefreshing(true)
     try {
@@ -224,10 +162,9 @@ function Home() {
         predicate: (query) => {
           const first = query.queryKey[0]
           if (typeof first !== 'string') return false
-          return (
-            first.startsWith('home-') ||
-            HOME_INVALIDATE_KEYS.has(first)
-          )
+          // Ключи секций главной, чей queryKey[0] не начинается с 'home-':
+          // глобальный кэш (travel-деталь, карта, профиль) не сбрасываем.
+          return first.startsWith('home-') || first === 'my-travels-count' || first === 'quests'
         },
       })
     } finally {
@@ -263,19 +200,11 @@ function Home() {
   const layout = useMemo(
     () =>
       isMobile
-        ? {
-            gap: { hero: 28, howItWorks: 32, weekends: 36, history: 24, sections: 40, faq: 48, finalCta: 24 },
-            padH: 8,
-            padV: 36,
-          }
-        : {
-            gap: { hero: 48, howItWorks: 56, weekends: 64, history: 40, sections: 72, faq: 80, finalCta: 40 },
-            padH: 24,
-            padV: 64,
-          },
+        ? { gap: { hero: 28, weekends: 36, sections: 40, faq: 48, finalCta: 24 } }
+        : { gap: { hero: 48, weekends: 64, sections: 72, faq: 80, finalCta: 40 } },
     [isMobile],
   )
-  const { gap, padH, padV } = layout
+  const { gap } = layout
   const sectionGap = (name: 'hero' | 'weekends' | 'sections' | 'faq' | 'finalCta') =>
     responsiveHome ? `var(--home-gap-${name === 'finalCta' ? 'final' : name})` : gap[name]
   const sectionHeight = (name: 'weekends' | 'feed', phone: number, desktop: number) =>
@@ -307,7 +236,7 @@ function Home() {
       />
 
       {!IS_WEB && (
-        <View style={styles.quickActions}>
+        <View style={{ marginTop: isMobile ? 16 : 20 }}>
           <HomeQuickActions />
         </View>
       )}
@@ -380,12 +309,8 @@ function Home() {
         <HomeInspirationSections />
       </DeferredSection>
 
-      <DeferredSection
-        marginTop={sectionGap('faq')}
-        minHeight={360}
-        fallback={<FaqFallback colors={colors} isMobile={isMobile} padH={padH} padV={padV} />}
-        priority="low"
-      >
+      {/* FAQ глубоко под первым экраном: заглушка — общий скелетон секций, место держит minHeight. */}
+      <DeferredSection marginTop={sectionGap('faq')} minHeight={360} fallback={<SectionSkeleton />} priority="low">
         <HomeFAQSection />
       </DeferredSection>
 
@@ -403,7 +328,6 @@ function Home() {
 const createStyles = (colors: ReturnType<typeof useThemedColors>, isMobile: boolean) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    quickActions: { marginTop: isMobile ? 16 : 20 },
     contentContainer: {
       flexGrow: 1,
       // On web also reserve the floating cookie banner height (ConsentBanner publishes

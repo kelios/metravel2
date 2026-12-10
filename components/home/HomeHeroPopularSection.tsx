@@ -12,6 +12,7 @@ import { resolveSitePath } from '@/utils/siteLinks'
 import { webDataSetProps } from '@/utils/webProps'
 import type { BookImage } from './homeHeroContent'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
+import { HomeWeekEyebrow, homeDataMark, homeFocusRing } from './HomeHeroParts'
 
 type RouteImage = Pick<BookImage, 'source' | 'compactSource' | 'alt' | 'title' | 'subtitle' | 'href' | 'dominantColor'>
 
@@ -69,9 +70,7 @@ function HomeCardLink({ href, onOpenArticle, style, hoverStyle, focusColor, chil
   const cardStyle = (active: boolean, isFocused: boolean): StyleProp<ViewStyle> => [
     style,
     active && hoverStyle,
-    Platform.OS === 'web' && isFocused && focusColor
-      ? ({ outlineWidth: 2, outlineStyle: 'solid', outlineColor: focusColor, outlineOffset: 2 } as ViewStyle)
-      : null,
+    Platform.OS === 'web' && isFocused && focusColor ? homeFocusRing(focusColor) : null,
   ]
 
   if (!sitePath) {
@@ -149,19 +148,11 @@ function FeaturedRouteCard({
         style={styles.featuredCardImage}
       />
       <View style={styles.featuredCardOverlay} {...(markCaption ? webDataSetProps({ homePrimaryOverlay: 'current' }) : {})}>
-        <View style={styles.slideEyebrow}>
-          <Feather
-            name="map-pin"
-            size={11}
-            color={colors.textOnDark}
-            {...({ 'aria-hidden': true, focusable: false } as any)}
-          />
-          <Text style={styles.slideEyebrowText} {...(markCaption ? webDataSetProps({ homePrimaryEyebrow: true }) : {})}>{i18nT('home:components.home.HomeHeroPopularSection.marshrut_nedeli_b1be152b')}</Text>
-        </View>
-        <Text style={styles.featuredCardTitle} numberOfLines={1} {...(markCaption ? webDataSetProps({ homePrimaryTitle: true }) : {})}>
+        <HomeWeekEyebrow styles={styles} iconColor={colors.textOnDark} markCaption={markCaption} />
+        <Text style={styles.featuredCardTitle} numberOfLines={1} {...homeDataMark(markCaption, 'homePrimaryTitle')}>
           {image.title}
         </Text>
-        <Text style={styles.featuredCardSubtitle} numberOfLines={1} {...(markCaption ? webDataSetProps({ homePrimarySubtitle: true }) : {})}>
+        <Text style={styles.featuredCardSubtitle} numberOfLines={1} {...homeDataMark(markCaption, 'homePrimarySubtitle')}>
           {image.subtitle}
         </Text>
       </View>
@@ -193,7 +184,7 @@ function PopularRouteCard({
 
   return (
     <HomeCardLink
-      {...(responsiveWeb ? webDataSetProps({ homePopularCard: true }) : {})}
+      {...homeDataMark(responsiveWeb, 'homePopularCard')}
       href={image.href}
       onOpenArticle={onOpenArticle}
       style={[
@@ -224,13 +215,13 @@ function PopularRouteCard({
             : styles.imageCardImage
         }
       />
-      <View style={styles.imageCardContent} {...(responsiveWeb ? webDataSetProps({ homePopularContent: true }) : {})}>
+      <View style={styles.imageCardContent} {...homeDataMark(responsiveWeb, 'homePopularContent')}>
         <Text style={styles.imageCardTitle} numberOfLines={useGridLayout ? 2 : 1}
-          {...(responsiveWeb ? webDataSetProps({ homePopularTitle: true }) : {})}>
+          {...homeDataMark(responsiveWeb, 'homePopularTitle')}>
           {image.title}
         </Text>
         <Text style={styles.imageCardSubtitle} numberOfLines={useGridLayout ? 2 : 1}
-          {...(responsiveWeb ? webDataSetProps({ homePopularSubtitle: true }) : {})}>
+          {...homeDataMark(responsiveWeb, 'homePopularSubtitle')}>
           {image.subtitle}
         </Text>
       </View>
@@ -260,7 +251,7 @@ export default function HomeHeroPopularSection({
   })
 
   return (
-    <View style={styles.popularSection} {...(responsiveWeb ? webDataSetProps({ homePopularSection: true }) : {})}>
+    <View style={styles.popularSection} {...homeDataMark(responsiveWeb, 'homePopularSection')}>
       {!hideFeatured && <FeaturedRouteCard
         colors={colors}
         featuredCardWidth={featuredCardWidth}
@@ -278,7 +269,7 @@ export default function HomeHeroPopularSection({
           {i18nT('home:components.home.HomeHeroPopularSection.populyarnye_marshruty_870b269e')}</Text>
         {(!useMobileGrid || responsiveWeb) && (
           <HomeCardLink
-            {...(responsiveWeb ? webDataSetProps({ homePopularSeeAll: true }) : {})}
+            {...homeDataMark(responsiveWeb, 'homePopularSeeAll')}
             href="/search"
             onOpenArticle={onOpenArticle}
             style={styles.popularSeeAll}
@@ -291,7 +282,7 @@ export default function HomeHeroPopularSection({
         )}
       </View>
       {useMobileGrid ? (
-        <View style={styles.popularGrid} {...(responsiveWeb ? webDataSetProps({ homePopularGrid: true }) : {})}>
+        <View style={styles.popularGrid} {...homeDataMark(responsiveWeb, 'homePopularGrid')}>
           {popularItems.map((image) => (
             <PopularRouteCard
               responsiveWeb={responsiveWeb}

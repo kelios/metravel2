@@ -6,6 +6,7 @@ import type { Href } from 'expo-router'
 import LinkPressable from '@/components/ui/LinkPressable'
 import type { ThemedColors } from '@/hooks/useTheme'
 import type { HeroHighlight, HeroHighlightPressEvent } from './homeHeroContent'
+import { homeFocusRing } from './HomeHeroParts'
 
 type Styles = any
 
@@ -29,12 +30,7 @@ function TabletFeatureLink({
   const cardStyle = [
     styles.tabletFeatureCard,
     (pressed || hovered) && styles.tabletFeatureCardHover,
-    Platform.OS === 'web' && focused && {
-      outlineWidth: 2,
-      outlineStyle: 'solid' as const,
-      outlineColor: colors.primary,
-      outlineOffset: 2,
-    },
+    Platform.OS === 'web' && focused && homeFocusRing(colors.primary),
   ]
 
   return (

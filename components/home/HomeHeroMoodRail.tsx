@@ -11,6 +11,7 @@ import type { MoodCard } from './homeHeroContent'
 import type { QuickFilterParams } from './homeHeroShared'
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
 import { translate as i18nT } from '@/i18n'
+import { homeFocusRing } from './HomeHeroParts'
 
 
 type HomeHeroMoodRailProps = {
@@ -44,12 +45,7 @@ const renderMoodChip = (
       styles.moodChip,
       flexible && styles.moodChipWrapItem,
       (pressed || hovered) && styles.moodChipHover,
-      Platform.OS === 'web' && focused && {
-        outlineWidth: 2,
-        outlineStyle: 'solid',
-        outlineColor: colors.primary,
-        outlineOffset: 2,
-      },
+      Platform.OS === 'web' && focused && homeFocusRing(colors.primary),
     ]}
     accessibilityRole="button"
     accessibilityLabel={i18nT('home:components.home.HomeHeroMoodRail.value1_ideya_poezdki_c416349a', { value1: card.title })}
