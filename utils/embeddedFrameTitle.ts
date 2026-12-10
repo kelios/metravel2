@@ -22,5 +22,6 @@ export function ensureEmbeddedFrameTitles(html: string): string {
     const current = getAttribute(tag.attrs, 'title')
     if (current && current.trim()) return false
     setAttribute(tag.attrs, 'title', titleForEmbedSrc(getAttribute(tag.attrs, 'src') ?? ''))
+    return undefined
   })
 }

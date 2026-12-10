@@ -160,10 +160,22 @@ describe('quest SEO metadata', () => {
       cityName: 'д.Вашково (Ушачского района)',
       summary: 'Барковщина — место, которое в этих краях зовут заповедным. Дальше родники.',
     })
-    expect(village.description.startsWith('деревня Вашково: пеший маршрут. Барковщина — место, которое в этих краях зовут заповедным.')).toBe(true)
+    expect(village.description.startsWith('Деревня Вашково: пеший маршрут. Барковщина — место, которое в этих краях зовут заповедным.')).toBe(true)
     expect(village.description).not.toContain('Город')
     expect(village.description).not.toContain('д.Вашково')
     expect(encodedAttributeLength(village.description)).toBeLessThanOrEqual(160)
+  })
+
+  it('opens the snippet with a capital and keeps whole settlement names', () => {
+    const plain = buildQuestSeoMetadata({ title: 'Огни старого парка', points: 5 })
+    expect(plain.description.startsWith('Пеший маршрут «Огни старого парка».')).toBe(true)
+
+    const spelledVillage = buildQuestSeoMetadata({ title: 'Огни старого парка', cityName: 'деревня Вашково' })
+    expect(spelledVillage.description.startsWith('Деревня Вашково: пеший маршрут')).toBe(true)
+    expect(spelledVillage.description).not.toMatch(/деревня деревня/iu)
+
+    const ozerovo = buildQuestSeoMetadata({ title: 'Огни старого парка', cityName: 'Озерово' })
+    expect(ozerovo.description.startsWith('Озерово: пеший маршрут')).toBe(true)
   })
 
   it('builds native quest metadata when Intl.PluralRules is unavailable', () => {

@@ -1,9 +1,9 @@
 import { Redirect } from 'expo-router'
 
-import { localeHubMetadata } from '@/utils/localeHubMetadata'
+import { localeHubHref, localeHubMetadata } from '@/utils/localeHubMetadata'
 
 export default function UkLocaleHub() {
-  return <Redirect href="/uk/quests" />
+  return <Redirect href={localeHubHref('uk')} />
 }
 
 export function generateMetadata() {

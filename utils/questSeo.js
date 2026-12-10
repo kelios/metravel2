@@ -58,7 +58,9 @@ function buildBrandedSeoTitle(base, maxLength = SEO_TITLE_MAX_LENGTH) {
 function questCitySerpLabel(cityName) {
   return normalizeText(cityName)
     .replace(/\s*\([^)]*\)\s*/gu, ' ')
-    .replace(/^(?:урочище|болото|озеро|оз\.|д\.|г\.|с\.)\s*/iu, '')
+    // Тип пункта — целым словом: «Озерово» не теряет начало, «деревня X» не даёт
+    // «деревня деревня X» в сниппете.
+    .replace(/^(?:(?:урочище|болото|озеро|деревня|село)\s+|(?:оз|д|г|с)\.\s*)/iu, '')
     .replace(/\s+/gu, ' ')
     .trim();
 }
@@ -144,6 +146,13 @@ function formatDuration(durationMin, translate) {
   return minutes > 0 ? translate('seo:utils.questSeo.value1_ch_value2_min_a31b9fed', { value1: hours, value2: minutes }) : translate('seo:utils.questSeo.value1_ch_d6644461', { value1: hours });
 }
 
+// Сниппет открывается типом пункта или маршрута («деревня …», «пеший маршрут …»),
+// а начало описания должно быть с заглавной.
+function capitalizeFirst(value) {
+  const text = String(value || '');
+  return text ? `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}` : text;
+}
+
 function firstPublicSentence(value) {
   const paragraph = String(value || '').split(/\n{2,}/u)[0] || '';
   const text = normalizeText(paragraph);
@@ -204,7 +213,8 @@ function buildQuestSeoMetadata({
   const route = translate(bike ? 'seo:utils.questSeo.routeBike' : 'seo:utils.questSeo.routeFoot');
   const own = firstPublicSentence(summary);
   const quotedTitle = city ? shortTitle : questTitle;
-  const renderLead = (body) => {
+  const renderLead = (body) => capitalizeFirst(renderLeadText(body));
+  const renderLeadText = (body) => {
     if (own) {
       return place
         ? translate('seo:utils.questSeo.placeRouteOwn', { value1: place, value2: route, value3: body })
