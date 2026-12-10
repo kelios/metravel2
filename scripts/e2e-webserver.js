@@ -28,7 +28,6 @@ const requiredStaticRoutePaths = [
   path.join(rootDir, 'dist', 'travelsby.html'),
   path.join(rootDir, 'dist', 'travels', '[param].html'),
 ];
-const envPath = path.join(rootDir, '.env');
 const BENIGN_EXPO_EXPORT_SHUTDOWN_WARNING =
   'Something prevented Expo from exiting, forcefully exiting now.';
 
@@ -82,40 +81,6 @@ function readJsonIfExists(filePath) {
 
 function writeJson(filePath, data) {
   fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-}
-
-function buildEnvFileContent(originalContent, overrides) {
-  const newline = originalContent.includes('\r\n') ? '\r\n' : '\n';
-  const overrideKeys = new Set(Object.keys(overrides));
-  const preservedLines = originalContent.split(/\r?\n/).filter((line) => {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) return true;
-    const separatorIndex = trimmed.indexOf('=');
-    if (separatorIndex === -1) return true;
-    return !overrideKeys.has(trimmed.slice(0, separatorIndex).trim());
-  });
-
-  while (preservedLines.at(-1) === '') preservedLines.pop();
-
-  const overrideLines = Object.entries(overrides).map(([key, value]) => `${key}=${value}`);
-  return `${[...preservedLines, ...overrideLines].join(newline)}${newline}`;
-}
-
-async function withTemporaryEnvOverrides(filePath, overrides, action) {
-  const existed = fs.existsSync(filePath);
-  const originalContents = existed ? fs.readFileSync(filePath) : null;
-  const originalText = originalContents ? originalContents.toString('utf8') : '';
-
-  try {
-    fs.writeFileSync(filePath, buildEnvFileContent(originalText, overrides), 'utf8');
-    return await action();
-  } finally {
-    if (existed) {
-      fs.writeFileSync(filePath, originalContents);
-    } else {
-      fs.rmSync(filePath, { force: true });
-    }
-  }
 }
 
 function listJavaScriptFiles(directoryPath) {
@@ -535,94 +500,91 @@ async function main() {
   }
 
   if (!canReuseBuild) {
-    // The child build normally acquires this mutex itself, but that would be
-    // too late: .env is patched before it starts. Hold the shared build lock
-    // across both the temporary override and its exact restoration.
+    // #3849: the E2E values travel only in process.env (set above and passed
+    // to the build via sanitizedEnv). Expo's dotenv loader never overwrites a
+    // key that is already in the environment, so they win over `.env` without
+    // touching it. The shared `.env` used to be patched and restored in a
+    // `finally`; a SIGKILL of the web server (Playwright teardown, a killed
+    // session) skipped the restore and left EXPO_PUBLIC_API_URL pointing at
+    // this port for every other session. assertE2EArtifactConfig below still
+    // fails closed if the bundle did not pick the values up.
+    // The child build inherits this lock (MT_BUILD_LOCK_OWNED); holding it here
+    // keeps the dist/index.html removal and the build in one critical section.
     const interruption = createSignalInterruption();
     let preparationFailure = null;
     acquireBuildLock();
     try {
-      await withTemporaryEnvOverrides(
-        envPath,
-        {
-          EXPO_PUBLIC_E2E: 'true',
-          EXPO_PUBLIC_IS_LOCAL_API: 'false',
-          EXPO_PUBLIC_API_URL: e2eApiBase,
-        },
-        async () => {
-          // Force a rebuild even if a previous `dist/index.html` exists.
-          // Otherwise the readiness check can pass before the new env reaches the bundle.
-          if (fs.existsSync(distIndex)) {
-            fs.unlinkSync(distIndex);
-          }
+      // Force a rebuild even if a previous `dist/index.html` exists.
+      // Otherwise the readiness check can pass before the new env reaches the bundle.
+      if (fs.existsSync(distIndex)) {
+        fs.unlinkSync(distIndex);
+      }
 
-          // `--clear` is mandatory because Metro does not invalidate transformed
-          // modules when only Expo public env values change.
-          const buildCommand =
-            process.platform === 'win32' ? process.env.ComSpec || 'cmd.exe' : 'npm';
-          const buildArgs =
-            process.platform === 'win32'
-              ? ['/d', '/s', '/c', 'npm run build:web -- --no-bytecode --clear']
-              : ['run', 'build:web', '--', '--no-bytecode', '--clear'];
-          const exportBudget = { startedAt: Date.now(), timeoutMs: buildTimeoutMs };
-          const build = spawn(buildCommand, buildArgs, {
-            cwd: rootDir,
-            stdio: ['ignore', 'pipe', 'pipe'],
-            env: sanitizedEnv(process.env),
-          });
-          const buildStartFailure = new Promise((_, reject) => {
-            build.once('error', (error) => {
-              reject(new Error(`[e2e-webserver] Failed to start web export: ${error.message}`));
-            });
-          });
-          pipeBuildOutput(build.stdout, process.stdout);
-          pipeBuildOutput(build.stderr, process.stderr);
+      // `--clear` is mandatory because Metro does not invalidate transformed
+      // modules when only Expo public env values change.
+      const buildCommand =
+        process.platform === 'win32' ? process.env.ComSpec || 'cmd.exe' : 'npm';
+      const buildArgs =
+        process.platform === 'win32'
+          ? ['/d', '/s', '/c', 'npm run build:web -- --no-bytecode --clear']
+          : ['run', 'build:web', '--', '--no-bytecode', '--clear'];
+      const exportBudget = { startedAt: Date.now(), timeoutMs: buildTimeoutMs };
+      const build = spawn(buildCommand, buildArgs, {
+        cwd: rootDir,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: sanitizedEnv(process.env),
+      });
+      const buildStartFailure = new Promise((_, reject) => {
+        build.once('error', (error) => {
+          reject(new Error(`[e2e-webserver] Failed to start web export: ${error.message}`));
+        });
+      });
+      pipeBuildOutput(build.stdout, process.stdout);
+      pipeBuildOutput(build.stderr, process.stderr);
 
-          let buildFailure = null;
-          let stopFailure = null;
-          const buildLifecycle = async () => {
-            await waitForBuildArtifact(build, () => fs.existsSync(distIndex), distIndex, exportBudget);
-            await waitForBuildArtifact(build, hasEntryBundleSync, `entry bundle in ${distJsDir}`, exportBudget);
-            for (const requiredRoutePath of requiredStaticRoutePaths) {
-              await waitForBuildArtifact(build, () => fs.existsSync(requiredRoutePath), requiredRoutePath, exportBudget);
-            }
-
-            const exitedWithoutInterruption = await waitForProcessExit(build, buildExitGraceMs);
-            if (exitedWithoutInterruption && (build.exitCode !== 0 || build.signalCode != null)) {
-              throw new Error(`[e2e-webserver] Web export exited with ${describeBuildExit(build)} after writing artifacts`);
-            }
-            if (!exitedWithoutInterruption) {
-              killProcessTree(build);
-              const stopped = await waitForProcessExit(build, 7000);
-              if (!stopped) {
-                throw new Error(
-                  '[e2e-webserver] Web export did not stop before artifact verification'
-                );
-              }
-            }
-            await sleep(500);
-            assertStableE2EBuild();
-            writeJson(distMetaPath, buildMeta);
-          };
-          try {
-            await Promise.race([buildStartFailure, interruption.promise, buildLifecycle()]);
-          } catch (error) {
-            buildFailure = error;
-          } finally {
-            if (build.exitCode == null && build.signalCode == null) {
-              killProcessTree(build);
-              const stopped = await waitForProcessExit(build, 7000);
-              if (!stopped) {
-                stopFailure = new Error(
-                  '[e2e-webserver] Web export did not stop before .env restoration'
-                );
-              }
-            }
-          }
-          if (buildFailure) throw buildFailure;
-          if (stopFailure) throw stopFailure;
+      let buildFailure = null;
+      let stopFailure = null;
+      const buildLifecycle = async () => {
+        await waitForBuildArtifact(build, () => fs.existsSync(distIndex), distIndex, exportBudget);
+        await waitForBuildArtifact(build, hasEntryBundleSync, `entry bundle in ${distJsDir}`, exportBudget);
+        for (const requiredRoutePath of requiredStaticRoutePaths) {
+          await waitForBuildArtifact(build, () => fs.existsSync(requiredRoutePath), requiredRoutePath, exportBudget);
         }
-      );
+
+        const exitedWithoutInterruption = await waitForProcessExit(build, buildExitGraceMs);
+        if (exitedWithoutInterruption && (build.exitCode !== 0 || build.signalCode != null)) {
+          throw new Error(`[e2e-webserver] Web export exited with ${describeBuildExit(build)} after writing artifacts`);
+        }
+        if (!exitedWithoutInterruption) {
+          killProcessTree(build);
+          const stopped = await waitForProcessExit(build, 7000);
+          if (!stopped) {
+            throw new Error(
+              '[e2e-webserver] Web export did not stop before artifact verification'
+            );
+          }
+        }
+        await sleep(500);
+        assertStableE2EBuild();
+        writeJson(distMetaPath, buildMeta);
+      };
+      try {
+        await Promise.race([buildStartFailure, interruption.promise, buildLifecycle()]);
+      } catch (error) {
+        buildFailure = error;
+      } finally {
+        if (build.exitCode == null && build.signalCode == null) {
+          killProcessTree(build);
+          const stopped = await waitForProcessExit(build, 7000);
+          if (!stopped) {
+            stopFailure = new Error(
+              '[e2e-webserver] Web export did not stop before the build lock release'
+            );
+          }
+        }
+      }
+      if (buildFailure) throw buildFailure;
+      if (stopFailure) throw stopFailure;
     } catch (error) {
       preparationFailure = error;
     } finally {
@@ -666,12 +628,10 @@ if (require.main === module) {
 module.exports = {
   assertE2EArtifactConfig,
   assertStableE2EBuild,
-  buildEnvFileContent,
   createSignalInterruption,
   hasRequiredStaticRoutesSync,
   killProcessTree,
   signalExitCode,
-  withTemporaryEnvOverrides,
   waitForBuildArtifact,
   waitForProcessExit,
 };

@@ -221,8 +221,9 @@ const RELATED_TESTS_RULE = Object.freeze({
     }),
     Object.freeze({
       test: '__tests__/e2e/moreSheetController.governance.test.ts',
-      inputs: Object.freeze(['e2e/']),
-      why: '#3844: лист «Ещё» в спеке только после `waitForMoreSheetController`',
+      // Тест читает маркер готовности из исходника дока — импортом граф его не видит.
+      inputs: Object.freeze(['e2e/', 'components/layout/BottomDock.tsx']),
+      why: '#3844, #3849: лист «Ещё» в спеке только после `waitForMoreSheetController` и маркера готовности',
     }),
     Object.freeze({
       test: '__tests__/e2e/nativeSelectKeys.governance.test.ts',
@@ -233,6 +234,11 @@ const RELATED_TESTS_RULE = Object.freeze({
       test: '__tests__/config/native-compat-governance.test.ts',
       inputs: Object.freeze(['app/', 'components/', 'hooks/', 'utils/', 'screens/', 'context/', 'services/', 'stores/', 'api/', 'package.json']),
       why: '#2931, #3838: правила docs/NATIVE_COMPAT_RULES.md по всем исходникам',
+    }),
+    Object.freeze({
+      test: '__tests__/scripts/sharedDotenvWriters.governance.test.ts',
+      inputs: Object.freeze(['scripts/', 'build-prod.sh', 'build-dev.sh', 'verify-security-fixes.sh', 'tools/', '.claude/skills/', '.agents/skills/']),
+      why: '#3849: сборочные и e2e-скрипты не переписывают общий `.env`',
     }),
     Object.freeze({
       test: '__tests__/scripts/eslint-config.test.ts',

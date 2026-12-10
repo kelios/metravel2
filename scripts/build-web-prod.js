@@ -12,7 +12,6 @@ if (!fs.existsSync(envProdPath)) {
   console.error('Missing .env.prod. Run npm run worktree:bootstrap in an owned worktree; initialize the primary checkout environment if it is missing there too.')
   process.exit(1)
 }
-const envPath = path.join(repoRoot, '.env')
 const distProdPath = path.join(repoRoot, 'dist', 'prod')
 // Build into a staging dir and swap into dist/prod only after every step
 // succeeds. This keeps the previous good build intact on failure — a crashed
@@ -80,7 +79,7 @@ function swapIntoPlace(from, to) {
 }
 
 // Serialize prod builds: a concurrent build would corrupt the shared staging
-// dir and the .env copy below. The lock is released on any process exit.
+// dir. The lock is released on any process exit.
 acquireBuildLock()
 
 const allowDirty =
@@ -97,7 +96,6 @@ runStep('node', [
   allowDirty ? '1' : '0',
 ])
 
-fs.copyFileSync(envProdPath, envPath)
 // Do NOT touch dist/prod here — the last good build stays in place until the
 // new build is fully assembled in staging.
 fs.rmSync(stagingPath, { recursive: true, force: true })
@@ -108,11 +106,16 @@ fs.rmSync(exportPath, { recursive: true, force: true })
 // local API URL (e.g. a LAN IP like http://192.168.50.36) would otherwise be
 // baked into the prod build and break login/API for all users. Values present
 // in process.env win over every dotenv file, so injecting the parsed .env.prod
-// vars into the build env closes that hole.
+// vars into the build env closes that hole, and EXPO_NO_DOTENV keeps keys that
+// exist only in a local dotenv file out of the bundle.
+// #3849: the shared `.env` is no longer overwritten with `.env.prod`. The copy
+// was never restored, so every local prod build left the checkout's `.env`
+// pointing at production for all parallel sessions.
 const prodEnvVars = parseEnvFile(envProdPath)
 
 const buildEnv = {
   ...prodEnvVars,
+  EXPO_NO_DOTENV: '1',
   NODE_ENV: 'production',
   EXPO_ENV: 'prod',
   EXPO_PUBLIC_RNW_SLIM: '1',

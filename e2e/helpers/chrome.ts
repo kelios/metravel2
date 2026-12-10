@@ -1,8 +1,13 @@
 import { expect, type Page } from '@playwright/test'
 
-/** The eager dock works before its optional sheet controller has loaded. */
+/**
+ * The eager dock works before its optional sheet controller has loaded.
+ * The controller node appears a frame before its "More" listener is
+ * registered; `data-footer-more-ready` on <body> is set right after it (#3849).
+ */
 export async function waitForMoreSheetController(page: Page): Promise<void> {
   await expect(page.getByTestId('footer-more-controller')).toBeAttached({ timeout: 30_000 })
+  await expect(page.locator('body[data-footer-more-ready]')).toBeAttached({ timeout: 30_000 })
 }
 
 /** Account is a permanent responsive slot; its controls load after hydration. */

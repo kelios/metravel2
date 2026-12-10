@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type TestInfo } from '@playwright/test';
 import { preacceptCookies } from './navigation';
+import { mobileProfile } from './mobileProfile';
 import { installReadOnlyTravelApi } from './readOnlyTravelApi';
 
 const { resolveApiProxyTarget } = require('../../scripts/serve-web-build') as { resolveApiProxyTarget: () => string };
@@ -19,7 +20,7 @@ export async function assertTravelMobileCls(
   const webOrigin = baseURL ? new URL(baseURL) : null;
   const mediaProxy = new URL(resolveApiProxyTarget());
   for (let sample = 1; sample <= 5; sample++) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: { cookies: [], origins: [] }, baseURL });
+    const context = await browser.newContext({ ...mobileProfile({ viewport: { width: 390, height: 844 } }), storageState: { cookies: [], origins: [] }, baseURL });
     const page = await context.newPage();
     const errors: string[] = [];
     const localImageFallbacks: string[] = [];
@@ -87,7 +88,13 @@ export async function assertTravelMobileCls(
       if (!owner) return null;
       const bounds = owner.getBoundingClientRect();
       const x = bounds.x + bounds.width / 2;
-      const y = Math.min(744, bounds.y + bounds.height * 0.7);
+      // #3848: on a real phone profile the travel sticky actions bar slides in
+      // near the article end (portal in <body>, `TravelStickyActionsSlot.web.tsx`)
+      // and covers the lower probe point. A viewport overlay outside the article
+      // is not a nested scroller, so the wheel probe steps up above it; a nested
+      // scroller inside the article still fails `wheelHitIsOwner`.
+      let y = Math.min(744, bounds.y + bounds.height * 0.7);
+      while (y > bounds.y + bounds.height * 0.3 && !owner.contains(document.elementFromPoint(x, y))) y -= 24;
       let hit = document.elementFromPoint(x, y) as HTMLElement | null;
       while (hit && !(hit.scrollHeight > hit.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(hit).overflowY))) hit = hit.parentElement;
       const footer = document.querySelector('[data-testid="travel-details-footer-transition-runtime"]')?.getBoundingClientRect();
@@ -151,6 +158,9 @@ export async function assertTravelMobileCls(
       failure = error instanceof Error ? `${error.name}: ${error.message}` : 'runtime-failure';
       observation = await page.evaluate(() => (window as any).__travelMobileCls).catch(() => null);
     }
+    // A media fetch still in flight must not turn the recorded sample into an
+    // unrelated "Request context disposed" failure of the whole test (#3848).
+    await context.unrouteAll({ behavior: 'ignoreErrors' });
     await context.close();
     const valid = observation?.supported === true && observation.installed === true && observation.error === false &&
       Array.isArray(observation.entries) && observation.entries.every((entry: any) => Number.isFinite(entry.value) && Number.isFinite(entry.time));

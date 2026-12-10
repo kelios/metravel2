@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type TestInfo } from '@playwright/test';
 import { installReadOnlyTravelApi } from './readOnlyTravelApi';
+import { viewportProfile } from './mobileProfile';
 import { hideRecommendationsBanner, seedNecessaryConsent } from './storage';
 
 // #3419: статья с десятью GPX-файлами — профили высот приходят после показа
@@ -66,7 +67,7 @@ export async function assertTravelFastScrollCls(
   test.setTimeout(300_000 * ARTICLES.length);
   const results = [];
   for (const article of ARTICLES) for (let sample = 1; sample <= SAMPLES; sample++) {
-    const context = await browser.newContext({ viewport, baseURL, storageState: { cookies: [], origins: [] } });
+    const context = await browser.newContext({ ...viewportProfile(viewport, viewport.width < 768), baseURL, storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(`${error.name}: ${error.message}`));

@@ -25,20 +25,10 @@ const listSources = (dir: string): string[] =>
   })
 
 // Контексты с голым `viewport`, существовавшие до правила (#3846). Каждый —
-// отдельная причина; перевод на профиль меняет UA, `screen` и касания, поэтому
-// идёт своей карточкой с прогоном спеки, а не попутно.
+// отдельная причина, не «перевод потом»: десять телефонных контекстов и CLS-замеры
+// переведены на профиль в #3848 с перемером базовой линии.
 const RAW_VIEWPORT_CONTEXT_EXCEPTIONS = new Map<string, string>([
-  ['cls-audit.spec.ts', 'замер CLS 390: базовая линия снята на этом контексте, смена профиля меняет цифры'],
-  ['helpers/travelMobileCls.ts', 'замер CLS 390: базовая линия снята на этом контексте'],
-  ['helpers/travelFastScrollCls.ts', 'замер CLS при быстрой прокрутке: базовая линия снята на этом контексте'],
-  ['helpers/travelFullScrollCls.ts', 'замер CLS полной прокрутки: базовая линия снята на этом контексте'],
-  ['travel-body-island-production-smoke.spec.ts', 'прод-смоук счёта запросов картинок: перевод — отдельной карточкой'],
   ['first-frame-before-hydration.spec.ts', 'сравнение статического и живого первого кадра в одинаковых контекстах'],
-  ['news-catalogue-accessibility.spec.ts', 'телефон без профиля (hasTouch): перевод — отдельной карточкой'],
-  ['legal-document-navigation.spec.ts', 'телефон без профиля (hasTouch): перевод — отдельной карточкой'],
-  ['place-invitation-navigation.spec.ts', 'телефон без профиля (hasTouch): перевод — отдельной карточкой'],
-  ['guest-games-session.spec.ts', 'телефон без профиля (hasTouch): перевод — отдельной карточкой'],
-  ['travel-map-popup-close.spec.ts', 'телефон с iPhone-UA без isMobile: перевод — отдельной карточкой'],
   ['travel-header-hydration.spec.ts', 'геометрия без JS сверяется с живой страницей десктоп-проекта (setViewportSize): контексты обязаны совпадать'],
   ['prod-probe/prodProbe.js', 'CLI прод-проб на обычном node: размер из флага, профиль телефона — через contextOptions вызывающего'],
 ])

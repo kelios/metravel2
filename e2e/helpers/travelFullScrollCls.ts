@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type TestInfo } from '@playwright/test';
 import { installReadOnlyTravelApi } from './readOnlyTravelApi';
+import { viewportProfile } from './mobileProfile';
 import { hideRecommendationsBanner, seedNecessaryConsent } from './storage';
 
 const ARTICLE = '/travels/tropa-vedm-v-gartse-kak-proiti-hexenstieg';
@@ -99,7 +100,7 @@ export async function assertTravelFullScrollCls(
   test.setTimeout(300_000);
   const results = [];
   for (let sample = 1; sample <= 5; sample++) {
-    const context = await browser.newContext({ viewport, baseURL, storageState: { cookies: [], origins: [] } });
+    const context = await browser.newContext({ ...viewportProfile(viewport, viewport.width < 768), baseURL, storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     const errors: string[] = [], consoleErrors: string[] = [];
     page.on('pageerror', error => errors.push(`${error.name}: ${error.message}`));

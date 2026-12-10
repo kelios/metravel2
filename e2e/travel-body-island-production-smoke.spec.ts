@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { installReadOnlyTravelApi } from './helpers/readOnlyTravelApi';
+import { viewportProfile } from './helpers/mobileProfile';
 
 const { fetchLiveSha } = require('../scripts/lib/live-build-source') as {
   fetchLiveSha(origin: string): { sha: string; reason?: string };
@@ -26,7 +27,7 @@ test.describe('@perf Travel Details — article body images across the server is
   for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     test(`each body image file is requested once @ ${viewport.width}`, async ({ browser, baseURL }, testInfo) => {
       test.setTimeout(120_000);
-      const context = await browser.newContext({ viewport, baseURL, storageState: { cookies: [], origins: [] } });
+      const context = await browser.newContext({ ...viewportProfile(viewport, viewport.width < 768), baseURL, storageState: { cookies: [], origins: [] } });
       try {
         const page = await context.newPage();
         const { unexpectedWrites } = await installReadOnlyTravelApi(context, { baseURL, travelId: ARTICLE_ID });

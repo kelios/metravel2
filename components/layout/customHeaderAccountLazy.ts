@@ -18,7 +18,8 @@ const loadAccountMenu = () => import('./AccountMenu')
 
 /** Подгрузить код меню заранее — по наведению или фокусу на якорь. */
 export const preloadAccountMenu = (): void => {
-  void loadAccountMenu().catch(() => undefined)
+  // Голый import() из Metro может не иметь `.catch` (docs/NATIVE_COMPAT_RULES.md §3).
+  void Promise.resolve(loadAccountMenu()).catch(() => undefined)
 }
 
 export const AccountMenuComp = lazy(loadAccountMenu)

@@ -221,7 +221,9 @@ async function ensureProbeSession({ browser, baseUrl = PROD_BASE_URL, fresh = fa
  * @param {object} [options]
  * @param {string} [options.baseUrl] — по умолчанию https://metravel.by
  * @param {'narrow'|'mobile'|'desktop'|{width:number,height:number}} [options.viewport] — 320/390/1440
- * @param {boolean} [options.auth] — false = гость (вход не выполняется)
+ * @param {boolean} [options.auth] — по умолчанию гость (вход не выполняется);
+ *   true = сессия e2e-аккаунта 104. Вход — явный выбор вызывающего (#3849):
+ *   приёмка гостевых сценариев не должна молча идти под аккаунтом.
  * @param {false|'necessary'|'all'} [options.consent] — предзапись согласия; false = баннер остаётся
  * @param {boolean} [options.fresh] — игнорировать кэш сессии и войти заново
  * @param {boolean} [options.headless]
@@ -231,7 +233,7 @@ async function openProdProbe(options = {}) {
   const {
     baseUrl = PROD_BASE_URL,
     viewport = 'desktop',
-    auth = true,
+    auth = false,
     consent = 'necessary',
     fresh = false,
     headless = true,

@@ -1,6 +1,7 @@
 import type { BrowserContext, Locator } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { seedNecessaryConsent } from './helpers/storage'
+import { viewportProfile } from './helpers/mobileProfile'
 
 const revision = 'games-qa'
 const media = '/travel-games-media/' + revision
@@ -40,7 +41,7 @@ async function setup(context: BrowserContext, locale: 'ru' | 'pl') {
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   const mobile = viewport.width === 390
   test(`@smoke RU road quiz retains the question, answers, and score across refresh at ${viewport.width}px (#3630)`, async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL, viewport, hasTouch: mobile })
+    const context = await browser.newContext({ baseURL, ...viewportProfile(viewport, mobile) })
     try {
       await setup(context, 'ru')
       const page = await context.newPage()
@@ -77,7 +78,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   })
 
   test(`@smoke PL walk game resumes after reload and description without repeating visited cards at ${viewport.width}px (#3630 #3796 #3731 #3735)`, async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL, viewport, hasTouch: mobile })
+    const context = await browser.newContext({ baseURL, ...viewportProfile(viewport, mobile) })
     try {
       await setup(context, 'pl')
       const page = await context.newPage()

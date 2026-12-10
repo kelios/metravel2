@@ -1,0 +1,17 @@
+{
+  "_comment": "Адреса, которыми можно подписывать коммиты и строки Co-authored-by (#3858). GitHub приписывает коммит аккаунту по почте: адрес <логин>@users.noreply.github.com чужого логина делает постороннего человека контрибьютором. Новый адрес добавлять, только если он точно наш или служебный.",
+  "emails": [
+    "kelios@inbox.ru",
+    "savran.juli@gmail.com",
+    "966309+kelios@users.noreply.github.com",
+    "ssauran@cloudlinux.com",
+    "noreply@anthropic.com",
+    "noreply@github.com",
+    "198982749+copilot@users.noreply.github.com",
+    "223556219+copilot@users.noreply.github.com",
+    "cursoragent@cursor.com"
+  ],
+  "domains": [
+    "metravel.by"
+  ]
+}
