@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useMapFilters } from '@/hooks/map/useMapFilters';
 import { fetchFiltersMap } from '@/api/map';
 import { mapCategoryNamesToIds } from '@/utils/filterQuery';
+import { i18n } from '@/i18n';
 
 jest.mock('@/api/map', () => ({
   fetchFiltersMap: jest.fn(),
@@ -111,5 +112,60 @@ describe('useMapFilters', () => {
     await waitFor(() => expect(result.current.filters.categoryDictionaryState).toBe('ready'));
     expect(result.current.filters.categoryTravelAddress).toEqual([]);
     expect(result.current.filterValues.categoryTravelAddress).toEqual(['43']);
+  });
+
+  // #3864 (MAP-FILTER-CATEGORY-LABELS-001): словарь запрашивается на языке интерфейса,
+  // `localized_name` — только подпись, выбор остаётся на русском ключе при смене языка.
+  describe('localized dictionary', () => {
+    afterEach(async () => {
+      await act(async () => { await i18n.changeLanguage('ru'); });
+    });
+
+    it('requests the active locale, keeps localized_name as a label and refetches on locale change', async () => {
+      await act(async () => { await i18n.changeLanguage('pl'); });
+      mockedFetchFiltersMap.mockImplementation(async (options) => ({
+        categories: [
+          { id: '76', name: 'Музей', ...(options?.lang === 'pl' ? { localized_name: 'Muzeum' } : {}),
+            ...(options?.lang === 'en' ? { localized_name: 'Museum' } : {}) },
+          { id: '136', name: 'Усадьба' },
+        ],
+        radius: [],
+      }) as any);
+
+      const { result } = await renderHook(() => useMapFilters({ initialCategories: ['76'] }));
+
+      await waitFor(() => {
+        expect(result.current.filters.categoryTravelAddress).toEqual([
+          { id: '76', name: 'Музей', localizedName: 'Muzeum' },
+          { id: '136', name: 'Усадьба' },
+        ]);
+      });
+      expect(mockedFetchFiltersMap).toHaveBeenLastCalledWith(expect.objectContaining({ lang: 'pl' }));
+      expect(result.current.filterValues.categoryTravelAddress).toEqual(['Музей']);
+
+      await act(async () => { await i18n.changeLanguage('en'); });
+
+      await waitFor(() => {
+        expect(result.current.filters.categoryTravelAddress[0]).toEqual(
+          { id: '76', name: 'Музей', localizedName: 'Museum' },
+        );
+      });
+      expect(mockedFetchFiltersMap).toHaveBeenLastCalledWith(expect.objectContaining({ lang: 'en' }));
+      expect(result.current.filterValues.categoryTravelAddress).toEqual(['Музей']);
+      expect(mapCategoryNamesToIds(['Музей'], result.current.filters.categoryTravelAddress)).toEqual([76]);
+    });
+
+    it('ignores an empty localized_name', async () => {
+      mockedFetchFiltersMap.mockResolvedValue({
+        categories: [{ id: '76', name: 'Музей', localized_name: '  ' }],
+        radius: [],
+      } as any);
+
+      const { result } = await renderHook(() => useMapFilters());
+
+      await waitFor(() => {
+        expect(result.current.filters.categoryTravelAddress).toEqual([{ id: '76', name: 'Музей' }]);
+      });
+    });
   });
 });

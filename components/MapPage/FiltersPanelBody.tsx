@@ -7,7 +7,7 @@ import FiltersPanelRadiusSection from '@/components/MapPage/FiltersPanelRadiusSe
 import FiltersPanelRouteSection from '@/components/MapPage/FiltersPanelRouteSection'
 import type { RouteAddressDrafts } from '@/components/MapPage/RouteBuilder'
 import Button from '@/components/ui/Button'
-import { getCategoryName, type CategoryOption } from '@/components/MapPage/categoryName'
+import { createCategoryLabelLookup, getCategoryName, type CategoryOption } from '@/components/MapPage/categoryName'
 import type { RoutePoint } from '@/types/route'
 import type { MapRouteAddressSelect } from '@/context/MapFiltersContext'
 import type { ThemedColors } from '@/hooks/useTheme'
@@ -133,13 +133,14 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
   enabledOverlays,
   onOverlayToggle,
 }) => {
-  const selectedCategoryNames = useMemo(
-    () =>
-      (Array.isArray(filterValue.categoryTravelAddress) ? filterValue.categoryTravelAddress : [])
-        .map(getCategoryName)
-        .filter(Boolean),
-    [filterValue.categoryTravelAddress],
-  )
+  // Сводка показывает подпись на языке интерфейса (#3864); выбор хранит русский ключ.
+  const selectedCategoryNames = useMemo(() => {
+    const labelOf = createCategoryLabelLookup(filters.categoryTravelAddress)
+    return (Array.isArray(filterValue.categoryTravelAddress) ? filterValue.categoryTravelAddress : [])
+      .map(getCategoryName)
+      .filter(Boolean)
+      .map(labelOf)
+  }, [filterValue.categoryTravelAddress, filters.categoryTravelAddress])
 
   // Расчёт вынесен в общий mapEmptyState: ту же логику переиспользует плашка
   // empty-state на самой карте (MapEmptyStateToast) при закрытой панели.

@@ -593,3 +593,95 @@ describe('Map layers controls (MapMobileLayersPopover)', () => {
     expect(mapUiApi.setOverlayEnabled).toHaveBeenCalledWith('waymarked-cycling', true)
   })
 })
+
+// #3864 (MAP-FILTER-CATEGORY-LABELS-001): `localized_name` словаря карты — только
+// подпись и поиск; выбор, счётчики и URL остаются на русском ключе `name`.
+describe('FiltersPanel — localized point-type labels', () => {
+  const dictionary = [
+    { id: '76', name: 'Музей', localizedName: 'Muzeum' },
+    { id: '136', name: 'Усадьба', localizedName: 'Dwór' },
+    { id: '43', name: 'Замок', localizedName: 'Zamek' },
+    { id: '20', name: 'Водопад', localizedName: 'Wodospad' },
+    { id: '26', name: 'Гора', localizedName: 'Góra' },
+    { id: '84', name: 'Озеро', localizedName: 'Jezioro' },
+    { id: '33', name: 'Дворец', localizedName: 'Pałac' },
+    { id: '35', name: 'Церковь', localizedName: 'Cerkiew' },
+    { id: '46', name: 'Костёл', localizedName: 'Kościół' },
+    { id: '200', name: 'Граффити' },
+  ]
+  const travelsData = [
+    { categoryName: 'Музей' },
+    { categoryName: 'Музей, Усадьба' },
+    { categoryName: 'Граффити' },
+  ]
+  const localizedProps = (overrides: Record<string, unknown> = {}) => ({
+    ...defaultProps,
+    filters: { ...mockFilters, categories: [], categoryTravelAddress: dictionary },
+    travelsData,
+    onFilterChange: jest.fn(),
+    ...overrides,
+  })
+
+  beforeEach(() => {
+    mockGeocode.mockReturnValue({ data: [], isFetching: false, isPending: false, isError: false, refetch: jest.fn() } as any)
+  })
+
+  it('shows localized labels with counts keyed by the Russian name and keeps untranslated names', async () => {
+    const { getByText, queryByText, getByLabelText } = await renderWithTheme(<FiltersPanel />, localizedProps())
+
+    expect(getByText('Muzeum')).toBeTruthy()
+    expect(getByText('Dwór')).toBeTruthy()
+    expect(getByText('Граффити')).toBeTruthy()
+    expect(queryByText('Музей')).toBeNull()
+    expect(getByLabelText(/Muzeum/)).toBeTruthy()
+  })
+
+  it('toggles a localized chip with the Russian filter key', async () => {
+    const props = localizedProps()
+    const { getByText } = await renderWithTheme(<FiltersPanel />, props)
+
+    await act(async () => { fireEvent.press(getByText('Muzeum')) })
+
+    expect(props.onFilterChange).toHaveBeenCalledWith('categoryTravelAddress', ['Музей'])
+  })
+
+  it('finds categories by the localized label and by the original name', async () => {
+    const { getByTestId, queryByText, getByText } = await renderWithTheme(<FiltersPanel />, localizedProps())
+
+    await act(async () => { fireEvent.changeText(getByTestId('category-search-input'), 'wodo') })
+    expect(getByText('Wodospad')).toBeTruthy()
+    expect(queryByText('Muzeum')).toBeNull()
+
+    await act(async () => { fireEvent.changeText(getByTestId('category-search-input'), 'музей') })
+    expect(getByText('Muzeum')).toBeTruthy()
+  })
+
+  it('keeps a selected Russian key resolvable and labels it in the selected list', async () => {
+    const { getByText, queryByText } = await renderWithTheme(<FiltersPanel />, localizedProps({
+      filterValue: { ...mockFilterValue, categoryTravelAddress: ['76'] },
+    }))
+
+    expect(getByText('Muzeum')).toBeTruthy()
+    expect(queryByText('76')).toBeNull()
+  })
+
+  it('labels the mobile selected-type summary in the interface language', async () => {
+    const { getByTestId } = await renderWithTheme(<FiltersPanel />, localizedProps({
+      isMobile: true,
+      filterValue: { ...mockFilterValue, categoryTravelAddress: ['Музей'] },
+    }))
+
+    expect(within(getByTestId('filters-mobile-context')).getByText('Muzeum')).toBeTruthy()
+  })
+
+  it('falls back to the Russian name for a dictionary without localized_name', async () => {
+    const legacy = dictionary.map(({ id, name }) => ({ id, name }))
+    const props = localizedProps({ filters: { ...mockFilters, categories: [], categoryTravelAddress: legacy } })
+    const { getByText, queryByText } = await renderWithTheme(<FiltersPanel />, props)
+
+    expect(getByText('Музей')).toBeTruthy()
+    expect(queryByText('Muzeum')).toBeNull()
+    await act(async () => { fireEvent.press(getByText('Музей')) })
+    expect(props.onFilterChange).toHaveBeenCalledWith('categoryTravelAddress', ['Музей'])
+  })
+})

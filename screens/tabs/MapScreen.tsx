@@ -329,8 +329,10 @@ export default function MapScreen() {
     : undefined
   const mobileRadiusSummaryVisible = isMobile && Boolean(radiusSummary)
   const activeFilterItems = useMemo(
-    () => buildActiveFilterItems(quickFilters.selected, currentRadius, currentMode, currentTransport),
-    [quickFilters.selected, currentRadius, currentMode, currentTransport],
+    () => buildActiveFilterItems(
+      quickFilters.selected, currentRadius, currentMode, currentTransport, quickFilters.categoryLabel,
+    ),
+    [quickFilters.selected, quickFilters.categoryLabel, currentRadius, currentMode, currentTransport],
   )
 
   // Ряд чипов активных фильтров (overlay-слой, zIndex 1500) и плашка

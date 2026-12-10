@@ -10,6 +10,7 @@ import {
 import { fetchFiltersMap, type MapFiltersResponse } from '@/api/map';
 import { DEFAULT_RADIUS_KM, RADIUS_OPTIONS } from '@/constants/mapConfig';
 import { translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { resolveMapCategorySelection, type MapCategoryDictionaryState } from '@/utils/mapCategorySelection'
 import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent';
 import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig';
@@ -22,12 +23,17 @@ export interface FiltersData {
    * не отдаёт, поэтому на карте он пуст — не путать со словарём типов мест.
    */
   categories: { id: string; name: string }[];
-  /** Единственный словарь чипов «тип места»: имя чипа → ID для сервера. */
-  categoryTravelAddress: { id: string; name: string }[];
+  /**
+   * Единственный словарь чипов «тип места»: имя чипа → ID для сервера.
+   * `localizedName` — только подпись на языке интерфейса (#3864); ключ — `name`.
+   */
+  categoryTravelAddress: MapPointCategory[];
   categoryDictionaryState?: MapCategoryDictionaryState;
   radius: { id: string; name: string }[];
   address: string;
 }
+
+export type MapPointCategory = { id: string; name: string; localizedName?: string };
 
 const DEFAULT_FILTER_VALUES: MapFilterValues = {
   categories: [],
@@ -43,7 +49,7 @@ function getWebStorage(): StorageLike | null {
   return localStorage;
 }
 
-function normalizeCategory(cat: unknown): { id: string; name: string } | null {
+function normalizeCategory(cat: unknown): MapPointCategory | null {
   if (cat == null) return null;
 
   const rec = cat && typeof cat === 'object' ? (cat as Record<string, unknown>) : null;
@@ -65,11 +71,14 @@ function normalizeCategory(cat: unknown): { id: string; name: string } | null {
   const normalizedName = String(name ?? cat ?? '').trim();
   if (!normalizedName) return null;
 
+  const localizedName = typeof rec?.localized_name === 'string' ? rec.localized_name.trim() : '';
+
   // Без реального ID имя остаётся ключом: позиционный индекс выдавался бы за ID
   // чужой категории и уходил серверу. Нечисловой id resolver не выдаёт за backend-ID.
   return {
     id: String(realId ?? normalizedName),
     name: normalizedName,
+    ...(localizedName ? { localizedName } : {}),
   };
 }
 
@@ -81,13 +90,13 @@ function normalizeCategory(cat: unknown): { id: string; name: string } | null {
  */
 export function resolveMapPointCategoryDictionary(
   data: Partial<MapFiltersResponse> | null | undefined,
-): { id: string; name: string }[] {
+): MapPointCategory[] {
   const raw = [
     ...(Array.isArray(data?.categories) ? data.categories : []),
     ...(Array.isArray(data?.categoryTravelAddress) ? data.categoryTravelAddress : []),
   ];
   const seen = new Set<string>();
-  const dictionary: { id: string; name: string }[] = [];
+  const dictionary: MapPointCategory[] = [];
   raw.forEach((cat) => {
     const normalized = normalizeCategory(cat);
     if (!normalized) return;
@@ -121,6 +130,7 @@ export function useMapFilters({
   syncIncomingUrl,
 }: UseMapFiltersOptions = {}) {
   const webStorage = useMemo(() => getWebStorage(), []);
+  const locale = useLocaleRevision();
   const incomingRouterKey = JSON.stringify([initialRadius, initialSearchQuery, initialCategories]);
   const appliedRouterKey = useRef<string | null>(null);
   const [restoredUrlState, setRestoredUrlState] = useState<MapUrlState | null>(null);
@@ -203,7 +213,8 @@ export function useMapFilters({
     });
   }, [filters.categoryTravelAddress, incomingRouterKey, initialCategories, initialRadius, initialSearchQuery, restoredUrlState, syncIncomingUrl]);
 
-  // Загрузка фильтров с сервера
+  // Загрузка фильтров с сервера; подписи словаря зависят от языка (#3864), поэтому
+  // смена языка перезапрашивает его, а выбор остаётся на тех же русских ключах.
   useEffect(() => {
     let isMounted = true;
     const controller = new AbortController();
@@ -213,7 +224,7 @@ export function useMapFilters({
       setError(null);
 
       try {
-        const data = await fetchFiltersMap({ signal: controller.signal });
+        const data = await fetchFiltersMap({ signal: controller.signal, lang: locale });
 
         if (!isMounted) return;
 
@@ -248,7 +259,7 @@ export function useMapFilters({
       isMounted = false;
       controller.abort();
     };
-  }, []);
+  }, [locale]);
 
   // Сохранение значений фильтров в localStorage
   useEffect(() => {

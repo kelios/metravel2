@@ -71,7 +71,9 @@ export interface MapClustersFilters {
 /**
  * Контракт `GET /api/filterformap/` (бэк `MapFilterView`): `categories` — словарь
  * типов мест (TravelCategoryAddress, те же ID, что `where.categoryTravelAddress`
- * гео-выдачи и `?category=` кластеров), `radius` — варианты радиуса. Ключа
+ * гео-выдачи и `?category=` кластеров), `radius` — варианты радиуса. С `?lang=`
+ * (#3863/#3864) элемент словаря может нести `localized_name` — только подпись;
+ * `id` и русское `name` остаются ключами фильтра, URL и счётчиков. Ключа
  * `categoryTravelAddress` живой ответ не содержит: он оставлен опциональным только
  * для обратной совместимости. Читать словарь — через `resolveMapPointCategoryDictionary`.
  */

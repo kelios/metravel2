@@ -122,6 +122,8 @@ export function useMapFiltersPanelProps(params: UseMapFiltersPanelPropsParams) {
           .map((c) => ({
             id: c.id,
             name: String(c.name || '').trim(),
+            // #3864: подпись на языке интерфейса едет вместе с русским ключом.
+            ...(c.localizedName ? { localizedName: c.localizedName } : {}),
           }))
           .filter((c) => c.name)
       : [];

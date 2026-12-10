@@ -1,6 +1,7 @@
 import { DEFAULT_RADIUS_KM, formatRadiusLabel } from '@/constants/mapConfig'
 import { translate as i18nT } from '@/i18n'
 import { getTransportLabel, type TransportMode } from '@/components/MapPage/transportModes'
+import { createCategoryLabelLookup } from '@/components/MapPage/categoryName'
 
 
 export function buildQuickFiltersData(
@@ -17,11 +18,12 @@ export function buildQuickFiltersData(
   const overlayOptions = ctx?.overlayOptions ?? []
   const enabledOverlays = ctx?.enabledOverlays ?? {}
 
+  const categoryLabel = createCategoryLabelLookup(categoryOptions)
   const categoriesValue =
     selected.length === 0
       ? i18nT('shared:screens.tabs.mapScreenHelpers.vse_6cde58a0')
       : selected.length === 1
-        ? selected[0]
+        ? categoryLabel(selected[0])
         : i18nT('shared:screens.tabs.mapScreenHelpers.value1_vybrano_231632d5', { value1: selected.length })
 
   const radiusValue = formatRadiusLabel(currentRadius || DEFAULT_RADIUS_KM)
@@ -34,6 +36,7 @@ export function buildQuickFiltersData(
 
   return {
     selected,
+    categoryLabel,
     radiusOptions,
     categoryOptions,
     overlayOptions,
@@ -49,9 +52,11 @@ export function buildActiveFilterItems(
   currentRadius: string | number | undefined,
   currentMode: string | undefined,
   currentTransport: string,
+  categoryLabel: (token: string) => string = (token) => token,
 ): { key: string; label: string }[] {
   const items: { key: string; label: string }[] = []
-  selectedCategories.forEach((cat: string) => items.push({ key: `cat:${cat}`, label: cat }))
+  // Ключ — русский токен выбора (снятие фильтра), подпись — на языке интерфейса (#3864).
+  selectedCategories.forEach((cat: string) => items.push({ key: `cat:${cat}`, label: categoryLabel(cat) }))
   items.push({ key: 'radius', label: formatRadiusLabel(currentRadius || DEFAULT_RADIUS_KM) })
   if (currentMode === 'route' && currentTransport !== 'car') {
     items.push({

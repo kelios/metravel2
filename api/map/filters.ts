@@ -3,10 +3,19 @@ import { devWarn } from '@/utils/logger';
 import { safeJsonParse } from '@/utils/safeJsonParse';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { DEFAULT_TIMEOUT, GET_FILTER_FOR_MAP } from './transport';
+import type { SupportedLocale } from '@/i18n';
 
-export const fetchFiltersMap = async (options?: ApiOptions): Promise<MapFiltersResponse> => {
+/**
+ * `lang` (#3864) добавляет `categories[].localized_name` для подписи; `id`/`name`
+ * остаются ключами фильтра. Без `lang` бэк отдаёт прежний русский словарь.
+ */
+export const fetchFiltersMap = async (
+  options?: ApiOptions & { lang?: SupportedLocale },
+): Promise<MapFiltersResponse> => {
   try {
-    const res = await fetchWithTimeout(GET_FILTER_FOR_MAP, { signal: options?.signal }, DEFAULT_TIMEOUT);
+    const langQuery = options?.lang ? `?lang=${encodeURIComponent(options.lang)}` : '';
+    // Публичный анонимный справочник (поимённое исключение geoReadsSession), тот же адрес с ?lang.
+    const res = await fetchWithTimeout(GET_FILTER_FOR_MAP + langQuery, { signal: options?.signal }, DEFAULT_TIMEOUT);
     // Возвращаем пустой объект фильтров вместо неправильного типа assertion
     const emptyFilters: MapFiltersResponse = { categories: [] };
     if (!res.ok) {

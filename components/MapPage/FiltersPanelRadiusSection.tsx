@@ -13,7 +13,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 
 import { CATEGORY_ICONS } from './mapCategoryIcons'
 import { getNextRadiusOption } from './mapEmptyState'
-import { getCategoryName, type CategoryOption } from '@/components/MapPage/categoryName'
+import { getCategoryLabel, getCategoryName, type CategoryOption } from '@/components/MapPage/categoryName'
 import { createCollator, translate as i18nT, translatePlural } from '@/i18n'
 import { resolveMapCategorySelection } from '@/utils/mapCategorySelection'
 import DepartureOriginPicker from '@/components/listTravel/DepartureOriginPicker'
@@ -118,10 +118,10 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
           typeof category === 'object' && category !== null && 'id' in category
             ? (category as { id?: string | number }).id || name
             : name
-        return { id, value: name, count: travelCategoriesCount[name] || 0 }
+        return { id, value: name, label: getCategoryLabel(category), count: travelCategoriesCount[name] || 0 }
       })
       .filter(
-        (category): category is { id: string | number; value: string; count: number } =>
+        (category): category is { id: string | number; value: string; label: string; count: number } =>
           category !== null,
       )
     // Pending/unknown URL selections remain visible and removable even when
@@ -130,7 +130,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
     selectedCategoryValues.forEach((name) => {
       if (known.has(name.toLowerCase())) return
       known.add(name.toLowerCase())
-      options.push({ id: name, value: name, count: travelCategoriesCount[name] || 0 })
+      options.push({ id: name, value: name, label: name, count: travelCategoriesCount[name] || 0 })
     })
     return options
   }, [categoryCollator, filters.categoryTravelAddress, selectedCategoryValues, travelCategoriesCount])
@@ -147,7 +147,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
       .filter((category) => !selectedSet.has(category.value))
       .sort((left, right) => {
         if (right.count !== left.count) return right.count - left.count
-        return categoryCollator.compare(left.value, right.value)
+        return categoryCollator.compare(left.label, right.label)
       })
     return { selected, unselected }
   }, [categoryCollator, categoryOptions, selectedCategoryValues])
@@ -158,8 +158,10 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
   const isCategorySearchActive = normalizedCategoryQuery.length > 0
   const matchedUnselected = useMemo(() => {
     if (!normalizedCategoryQuery) return orderedCategories.unselected
+    // Ищем и по подписи на языке интерфейса, и по исходному ключу (#3864).
     return orderedCategories.unselected.filter((category) =>
-      category.value.toLocaleLowerCase().includes(normalizedCategoryQuery),
+      category.label.toLocaleLowerCase().includes(normalizedCategoryQuery)
+      || category.value.toLocaleLowerCase().includes(normalizedCategoryQuery),
     )
   }, [normalizedCategoryQuery, orderedCategories.unselected])
 
@@ -305,7 +307,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
                 return (
                   <Chip
                     key={String(category.id)}
-                    label={category.value}
+                    label={category.label}
                     count={category.count}
                     selected={selected}
                     onPress={() => handleCategoryToggle(category.value)}
