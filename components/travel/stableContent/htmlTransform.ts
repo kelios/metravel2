@@ -33,6 +33,7 @@ import {
   resolveRichTextImageReserve,
 } from '@/utils/richTextImageReserve'
 import { getActiveLocale, translate as i18nT } from '@/i18n'
+import { ensureEmbeddedFrameTitles } from '@/utils/embeddedFrameTitle'
 
 // #3408: адреса картинок тела строит `articleBodyImageUrls.ts` — тот же
 // построитель берёт серверный остров. Публичные имена остаются доступны отсюда.
@@ -235,5 +236,5 @@ export const prepareStableContentHtml = (html: string, options?: PrepareStableCo
   const demoted = normalizeTravelArticleHeadings(normalized)
   const truncated = truncateInstagramCaptions(demoted)
   const normalizedLists = normalizeRichTextListFragments(truncated)
-  return injectAutoHeadingAnchors(decorateRichImageFrames(applySmartImageLayout(normalizedLists)))
+  return ensureEmbeddedFrameTitles(injectAutoHeadingAnchors(decorateRichImageFrames(applySmartImageLayout(normalizedLists))))
 }

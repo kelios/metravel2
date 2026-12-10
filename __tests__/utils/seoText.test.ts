@@ -106,6 +106,13 @@ describe('seoText', () => {
       const name = 'Смолевуд: натурная площадка Беларусьфильма под Минском';
       expect(buildSeoTitle(name)).toBe(name);
     });
+
+    it('keeps a long name whole instead of cutting it with an ellipsis', () => {
+      const name = 'Квест по Санкт-Петербургу: Достоевский и «Преступление и наказание»';
+      expect(buildSeoTitle(name)).toBe(name);
+      expect(buildSeoTitle(name)).not.toContain('…');
+      expect(buildSeoTitle(name)).not.toContain('| MeTravel');
+    });
   });
 
   describe('normalizeSeoLead', () => {

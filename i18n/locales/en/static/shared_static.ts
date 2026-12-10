@@ -269,4 +269,8 @@ export const sharedStaticResources = {
   "publicProfileTravels.emptySearchTitle": "No routes found",
   "publicProfileTravels.emptySearchDescription": "No routes by this author matched “{{query}}”.",
   "publicProfileTravels.resetSearch": "Reset search",
+  "embed.video": "Embedded video",
+  "embed.vimeo": "Vimeo video",
+  "embed.rutube": "Rutube video",
+  "embed.vk": "VK video",
 } as const

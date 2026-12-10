@@ -7,6 +7,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { questServingAlternates } from '@/utils/questLocaleRouting';
 import { buildCanonicalUrl } from '@/utils/seo';
 import { buildQuestSeoMetadata } from '@/utils/questSeo';
+import { isBikeQuest } from '@/utils/questAudience';
 import { buildQuestCountModel } from '@/utils/questCountModel';
 import type { FrontendQuestBundle } from '@/utils/questAdapters';
 import { getFormatLocale, translate as i18nT, translatePlural } from '@/i18n';
@@ -53,6 +54,8 @@ export const getQuestSeo = (bundle: FrontendQuestBundle | null, questId: string,
     title: bundle.title,
     cityName: bundle.city?.name,
     points: resolveBundleCountModel(bundle).total,
+    bike: isBikeQuest(bundle.tags),
+    summary: bundle.intro?.story,
     translate: i18nT,
     translatePlural,
     locale: getFormatLocale(),

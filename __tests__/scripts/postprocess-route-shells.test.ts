@@ -828,38 +828,17 @@ describe('buildSeoTitle', () => {
     expect(out).not.toContain(SUFFIX);
   });
 
-  it('clips an over-long title to <= 60 chars without the suffix', () => {
+  it('keeps an over-long title whole and drops the brand instead of an ellipsis', () => {
     const name = 'Маршрут на 1 день: экотропа Ельня и усадьбы Нитославичи и Бенюличи';
     const out = buildSeoTitle(name);
-    expect(out.length).toBeLessThanOrEqual(60);
-    expect(out.endsWith('…')).toBe(true);
+    expect(out).toBe(name);
+    expect(out).not.toContain('…');
     expect(out).not.toContain(SUFFIX);
   });
 
-  it('clips on a word boundary, not mid-word', () => {
-    const name = 'Маршрут на 1 день: экотропа Ельня и усадьбы Нитославичи и Бенюличи';
-    const out = buildSeoTitle(name);
-    expect(out.endsWith('…')).toBe(true);
-    const beforeEllipsis = out.slice(0, -1);
-    // The clipped stem is a prefix of the source words — no half-word fragment.
-    expect(name.startsWith(beforeEllipsis)).toBe(true);
-    expect(beforeEllipsis.endsWith(' ')).toBe(false);
-    // The kept text ends at a real word from the source.
-    const lastWord = beforeEllipsis.split(' ').pop();
-    expect(name.split(' ')).toContain(lastWord);
-  });
-
-  it('strips trailing punctuation before the ellipsis', () => {
-    const name = 'Что посмотреть в Ошмянах: Костел францисканцев, ратуша и старый центр';
-    const out = buildSeoTitle(name);
-    expect(out).not.toMatch(/[\s.,;:!?–—-]…$/u);
-  });
-
-  it('hard-clips when the leading word alone exceeds the budget', () => {
-    const name = `${'a'.repeat(80)} bcd`;
-    const out = buildSeoTitle(name);
-    expect(out.length).toBeLessThanOrEqual(60);
-    expect(out.endsWith('…')).toBe(true);
+  it('does not cut a quoted title mid-word', () => {
+    const name = 'Квест по Санкт-Петербургу: Достоевский и «Преступление и наказание»';
+    expect(buildSeoTitle(name)).toBe(name);
   });
 });
 

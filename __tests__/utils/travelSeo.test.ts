@@ -19,11 +19,11 @@ describe('travelSeo', () => {
   });
 
   it('builds stable travel seo title and description fallbacks', () => {
-    // Длинный заголовок держится в бюджете SERP за счёт бренд-суффикса, а не ключевых слов.
+    // Длинный заголовок теряет бренд-суффикс, но не своё имя: без «…» посередине.
     const long = buildTravelSeoTitle('  Очень длинный   заголовок маршрута   '.repeat(4));
-    expect(long).toMatch(/…$/);
+    expect(long).toBe(Array(4).fill('Очень длинный заголовок маршрута').join(' '));
+    expect(long).not.toContain('…');
     expect(long).not.toContain(' | MeTravel');
-    expect(long.length).toBeLessThanOrEqual(60);
     expect(buildTravelSeoTitle('Смолевуд: натурная площадка Беларусьфильма под Минском')).toBe(
       'Смолевуд: натурная площадка Беларусьфильма под Минском',
     );

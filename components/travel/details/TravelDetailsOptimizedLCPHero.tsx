@@ -296,6 +296,19 @@ function OptimizedLCPHeroInner({
     />
   );
 
+  const heroPreload = (href: string, srcSet: string | undefined, sizes: string | undefined, media?: string) => (
+    <link
+      rel="preload"
+      as="image"
+      href={href}
+      imageSrcSet={srcSet || undefined}
+      imageSizes={sizes || undefined}
+      media={media}
+      fetchPriority="high"
+    />
+  )
+  const tablet = METRICS.breakpoints.tablet
+
   return (
     <div
       style={{
@@ -304,6 +317,20 @@ function OptimizedLCPHeroInner({
         ...(height ? { minHeight: fixedHeight } : null),
       }}
     >
+      {mobileResponsive && !overrideSrc
+        ? heroPreload(
+          mobileResponsive.src,
+          mobileResponsive.srcSet,
+          mobileResponsive.sizes,
+          `(max-width: ${tablet - 1}px)`,
+        )
+        : null}
+      {heroPreload(
+        srcWithRetry,
+        overrideSrc ? undefined : responsive.srcSet,
+        responsive.sizes,
+        mobileResponsive && !overrideSrc ? `(min-width: ${tablet}px)` : undefined,
+      )}
       {loadError ? (
         <NeutralHeroPlaceholder height={height} variant="error" />
       ) : (

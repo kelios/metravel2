@@ -58,7 +58,9 @@ function buildBrandedSeoTitle(base, maxLength = SEO_TITLE_MAX_LENGTH) {
 function questCitySerpLabel(cityName) {
   return normalizeText(cityName)
     .replace(/\s*\([^)]*\)\s*/gu, ' ')
-    .replace(/^(?:урочище|болото|озеро|оз\.|д\.|г\.|с\.)\s*/iu, '')
+    // Тип пункта — целым словом: «Озерово» не теряет начало, «деревня X» не даёт
+    // «деревня деревня X» в сниппете.
+    .replace(/^(?:(?:урочище|болото|озеро|деревня|село)\s+|(?:оз|д|г|с)\.\s*)/iu, '')
     .replace(/\s+/gu, ' ')
     .trim();
 }
@@ -144,11 +146,41 @@ function formatDuration(durationMin, translate) {
   return minutes > 0 ? translate('seo:utils.questSeo.value1_ch_value2_min_a31b9fed', { value1: hours, value2: minutes }) : translate('seo:utils.questSeo.value1_ch_d6644461', { value1: hours });
 }
 
+// Сниппет открывается типом пункта или маршрута («деревня …», «пеший маршрут …»),
+// а начало описания должно быть с заглавной.
+function capitalizeFirst(value) {
+  const text = String(value || '');
+  return text ? `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}` : text;
+}
+
+function firstPublicSentence(value) {
+  const paragraph = String(value || '').split(/\n{2,}/u)[0] || '';
+  const text = normalizeText(paragraph);
+  if (!text) return '';
+  const match = text.match(/^[\s\S]+?[.!?…](?=\s|$)/u);
+  return match ? match[0].trim() : text;
+}
+
+// «д.Вашково (Ушачского района)» → «деревня Вашково», а не «Город д.Вашково».
+// Город без типа населённого пункта остаётся самим именем: «Краков», не «Город Краков».
+function questPlaceLabel(cityName, translate) {
+  const raw = normalizeText(cityName);
+  const label = questCitySerpLabel(raw);
+  if (!label) return '';
+  if (/^(?:д\.\s*|деревня\s+)/iu.test(raw)) return translate('seo:utils.questSeo.settlementVillage', { value1: label });
+  if (/^(?:с\.\s*|село\s+)/iu.test(raw)) return translate('seo:utils.questSeo.settlementSelo', { value1: label });
+  if (/^урочище\s+/iu.test(raw)) return translate('seo:utils.questSeo.settlementTract', { value1: label });
+  if (/^(?:озеро\s+|оз\.\s*)/iu.test(raw)) return translate('seo:utils.questSeo.settlementLake', { value1: label });
+  return label;
+}
+
 function buildQuestSeoMetadata({
   title,
   cityName,
   points,
   durationMin,
+  bike = false,
+  summary,
   translate = defaultTranslate,
   translatePlural,
   locale = DEFAULT_QUEST_SEO_LOCALE,
@@ -173,14 +205,27 @@ function buildQuestSeoMetadata({
     : questTitle;
   const shortTitle = stripCityHeadPrefix(questTitle, (prefix) => isBareCityPrefix(prefix, city, cityLabel));
 
-  // #3284: сразу после названия идёт формат — «сами, в любой день, без записи».
-  // Посетитель из поиска принял квест за мероприятие с датой, записью и ценой:
-  // слово «бесплатный» в сниппете на вопрос «когда и с кем» не отвечает.
-  const renderLead = (leadTitle) => (city
-    ? translate('seo:utils.questSeo.gorod_value1_besplatnyy_peshiy_marshrut_valu_951719a3', { value1: city, value2: leadTitle })
-    : translate('seo:utils.questSeo.besplatnyy_peshiy_marshrut_value1_po_dostopr_8cbbea0f', { value1: leadTitle }));
+  // Сниппет называет реальный вид маршрута и населённый пункт, а не шаблон
+  // «Город X: бесплатный пеший маршрут» на все квесты. Если есть публичный
+  // текст квеста, он идёт следом; формат «сами, в любой день» (#3284) остаётся,
+  // пока влезает в бюджет целиком.
+  const place = questPlaceLabel(city, translate);
+  const route = translate(bike ? 'seo:utils.questSeo.routeBike' : 'seo:utils.questSeo.routeFoot');
+  const own = firstPublicSentence(summary);
+  const quotedTitle = city ? shortTitle : questTitle;
+  const renderLead = (body) => capitalizeFirst(renderLeadText(body));
+  const renderLeadText = (body) => {
+    if (own) {
+      return place
+        ? translate('seo:utils.questSeo.placeRouteOwn', { value1: place, value2: route, value3: body })
+        : translate('seo:utils.questSeo.routeOwn', { value1: route, value2: body });
+    }
+    return place
+      ? translate('seo:utils.questSeo.placeRouteTitle', { value1: place, value2: route, value3: body })
+      : translate('seo:utils.questSeo.routeTitle', { value1: route, value2: body });
+  };
   const format = translate('seo:utils.questSeo.selfGuidedAnyDay');
-  const descriptionParts = [fitLeadBeforeFormat(renderLead, city ? shortTitle : questTitle, format), format];
+  const descriptionParts = [fitLeadBeforeFormat(renderLead, own || quotedTitle, format), format];
   const pointsCount = Number(points) || 0;
   if (pointsCount > 0) {
     descriptionParts.push(`${pointsCount} ${pluralize('seo:utils.questSeo.pointNoun', pointsCount)}.`);
