@@ -1,6 +1,7 @@
 import {test,expect} from './fixtures';
 import type {Locator} from '@playwright/test';
 import {preacceptCookies} from './helpers/navigation';
+import { viewportProfile } from './helpers/mobileProfile';
 
 test.use({storageState:{cookies:[],origins:[]}});
 test.beforeEach(async({page})=>{
@@ -11,7 +12,7 @@ test.beforeEach(async({page})=>{
 for(const width of [390,1440]){
   test.describe(`Polish guest books at ${width}px`,()=>{
     const mobile=width===390;
-    test.use({viewport:{width,height:mobile?844:900},hasTouch:mobile,isMobile:mobile});
+    test.use(viewportProfile({width,height:mobile?844:900},mobile));
     const activate=async(locator:Locator)=>{
       if(mobile){
         await locator.evaluate(element=>element.scrollIntoView({block:'center'}));
@@ -60,7 +61,10 @@ for(const width of [390,1440]){
         }else{
           await city.focus();
           await expect(city).toBeFocused();
-          await city.press('ArrowDown');
+          // Not ArrowDown: on macOS a closed native <select> opens its popup on
+          // arrow keys instead of moving the value (#3845), and the step would
+          // pick by option order rather than by the city it names.
+          await city.selectOption({label});
         }
       };
       await expect(city).toHaveValue('warszawa');

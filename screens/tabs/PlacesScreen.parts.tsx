@@ -89,6 +89,7 @@ export const PlaceCard = React.memo(function PlaceCard({
     ? {
         travelUrl: articleUrl,
         travelId: sourceTravelId,
+        pointId: pager.activeSource?.pointId,
         imageUrl: sourceFields.imageUrl,
       }
     : undefined

@@ -1,8 +1,22 @@
 jest.mock('@/hooks/useQuestContentLocale', () => ({ useQuestContentLocale: () => 'en' }));
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRootRegistry } from '@/__tests__/helpers/rawRootLifecycle';
 
-const renderer = createRootRegistry();
+const registry = createRootRegistry();
+const renderer = {
+  cleanup: registry.cleanup,
+  createRoot() {
+    const root = registry.createRoot();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return {
+      container: root.container,
+      render(node: React.ReactNode) {
+        root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+      },
+    };
+  },
+};
 
 afterEach(renderer.cleanup);
 
@@ -74,7 +88,11 @@ jest.mock('@/api/external/osrm', () => ({ osrmRoute: jest.fn() }));
 jest.mock('@/utils/toast', () => ({ showToast: jest.fn() }));
 jest.mock('@/utils/externalLinks', () => ({ openExternalUrlInNewTab: jest.fn() }));
 jest.mock('@/utils/seo', () => ({ getSiteBaseUrl: () => 'https://metravel.by' }));
-jest.mock('@/i18n', () => ({ translate: (key: string) => key }));
+jest.mock('@/i18n', () => ({
+  translate: (key: string) => key,
+  getActiveLocale: () => 'ru',
+  i18n: { on: jest.fn(), off: jest.fn() },
+}));
 jest.mock('@/i18n/format', () => ({ formatInteger: (value: number) => String(value) }));
 
 const { createMapPopupComponent } = require('@/components/MapPage/Map/createMapPopupComponent');

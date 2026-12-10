@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { makeTempDir, removeDir, runCli, writeTextFile } from './cli-test-utils'
+import { makeTempDir, removeDir, runIsolatedGit, writeTextFile } from './cli-test-utils'
 
 const { findUnappliedPatches } = require('@/scripts/lib/installedPatches')
 const file = 'patches/@scope+fixture+1.0.0.patch'
@@ -26,7 +26,7 @@ describe('installed dependency patches', () => {
     root = makeTempDir('installed-patches-')
     modules = path.join(root, 'shared/node_modules')
     pkg = path.join(modules, '@scope/fixture')
-    expect(runCli('env', ['-i', `PATH=${process.env.PATH}`, 'git', 'init', '-q'], { cwd: root }).status).toBe(0)
+    expect(runIsolatedGit(['init', '-q'], root).status).toBe(0)
     fs.mkdirSync(pkg, { recursive: true })
     fs.symlinkSync(modules, path.join(root, 'node_modules'), 'dir')
     writeTextFile(path.join(root, file), patch)
@@ -35,7 +35,7 @@ describe('installed dependency patches', () => {
     writeTextFile(path.join(pkg, 'package.json'), '{"version":"1.1.0"}')
     writeTextFile(path.join(pkg, 'main.js'), 'before\nnew\nafter\n')
     writeTextFile(path.join(pkg, 'added.js'), 'added\n')
-    expect(runCli('env', ['-i', `PATH=${process.env.PATH}`, 'git', 'add', file], { cwd: root }).status).toBe(0)
+    expect(runIsolatedGit(['add', file], root).status).toBe(0)
   })
   afterEach(() => removeDir(root))
 

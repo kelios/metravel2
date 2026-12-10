@@ -1,11 +1,12 @@
 import {test,expect} from './fixtures'
 import {FALLBACK_TRAVEL_SLUG,mockFallbackTravelDetails,preacceptCookies} from './helpers/navigation'
+import { viewportProfile } from './helpers/mobileProfile'
 
 test.use({storageState:{cookies:[],origins:[]}})
 for(const width of [390,1440]){
   test.describe(`guest accessibility at ${width}px`,()=>{
     const mobile=width===390
-    test.use({viewport:{width,height:mobile?844:900},hasTouch:mobile,isMobile:mobile})
+    test.use(viewportProfile({width,height:mobile?844:900},mobile))
     test.beforeEach(async({page})=>{
       await preacceptCookies(page)
       await page.addInitScript(()=>{
@@ -69,7 +70,7 @@ for(const width of [390,1440]){
 
     for(const withServerHero of [false,true]) {
       test(`@smoke reaches and opens routes before Home hydrates with ${withServerHero?'server-rendered controls':'no hero'} (#3635)`,async({browser,baseURL})=>{
-        const raw=await browser.newContext({baseURL,viewport:{width,height:844},javaScriptEnabled:false})
+        const raw=await browser.newContext({baseURL,...viewportProfile({width,height:844},mobile),javaScriptEnabled:false})
         try {
           if(withServerHero) {
             // E2E's static export has no hero; production SSR can render
@@ -106,7 +107,7 @@ for(const width of [390,1440]){
     }
 
     test('@smoke keeps structural main on raw and hydrated auth (#3635)',async({browser,page,baseURL})=>{
-      const raw=await browser.newContext({baseURL,viewport:{width,height:844},javaScriptEnabled:false})
+      const raw=await browser.newContext({baseURL,...viewportProfile({width,height:844},mobile),javaScriptEnabled:false})
       try {
         const serverPage=await raw.newPage()
         const response=await serverPage.goto('/login',{waitUntil:'domcontentloaded'})

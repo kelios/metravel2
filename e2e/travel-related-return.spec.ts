@@ -1,6 +1,7 @@
 import { build, type Plugin } from 'esbuild'
 import { resolve } from 'node:path'
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { viewportProfile } from './helpers/mobileProfile'
 
 const origin = 'https://related-return.test'
 const source = '/travels/related-fixture-source'
@@ -82,7 +83,7 @@ test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' }
 for (const width of [390, 1440]) {
   const mobile = width === 390
   test.describe(`Related article return at ${width}px`, () => {
-    test.use({ viewport: { width, height: 820 }, hasTouch: mobile, isMobile: mobile })
+    test.use(viewportProfile({ width, height: 820 }, mobile))
     test('@smoke Back places the selected related link in view with keyboard-only focus (#3665)', async ({ page }) => {
       const link = await openArticle(page, true)
       await link.scrollIntoViewIfNeeded()

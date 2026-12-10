@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { mockUnavailableApi } from './helpers/navigation';
 import { getTravelsListPath } from './helpers/routes';
+import { waitForMoreSheetController } from './helpers/chrome';
 
 const waitForConsentBanner = async (page: any) => {
   const banner = page.getByTestId('consent-banner');
@@ -81,6 +82,7 @@ test.describe('@smoke Footer navigation', () => {
 
     const targets = [
       { label: 'Места', path: /\/places/ },
+      // The /articles item of the sheet is labelled «Новости и объявления» now.
       { label: 'Новости и объявления', path: /\/articles/ },
       { label: 'Связаться с нами', path: /\/contact/ },
     ];
@@ -92,6 +94,7 @@ test.describe('@smoke Footer navigation', () => {
       const dock = page.getByTestId('footer-dock-wrapper');
       await expect(dock).toBeVisible({ timeout: 30_000 });
 
+      await waitForMoreSheetController(page);
       await page.getByTestId('footer-item-more').click();
       await expect(page.getByTestId('footer-more-sheet')).toBeVisible({ timeout: 10_000 });
       const moreOpen = await page.evaluate(() => document.body.getAttribute('data-footer-more-open'));

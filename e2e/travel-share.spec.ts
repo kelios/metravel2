@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { preacceptCookies, openFallbackTravelDetails, FALLBACK_TRAVEL_SLUG, mockFallbackTravelDetails } from './helpers/navigation';
+import { viewportProfile } from './helpers/mobileProfile';
 
 /**
  * Share affordances on the travel detail page (ShareButtons, mounted in the
@@ -34,7 +35,7 @@ test.describe('Travel detail — share', () => {
 
 for (const width of [390, 1440]) {
   test.describe(`public travel share at ${width}px`, () => {
-    test.use({ viewport: { width, height: 900 }, hasTouch: width === 390, isMobile: width === 390 });
+    test.use(viewportProfile({ width, height: 900 }, width === 390));
     test('#3668 copies the canonical article, not the sender’s filters', async ({ page }) => {
       await preacceptCookies(page);
       await mockFallbackTravelDetails(page);

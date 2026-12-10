@@ -57,7 +57,7 @@ describe('одно меню телефона (#2779)', () => {
     }
   })
 
-  it('дополнительные пункты («Статьи», «Вы смотрели»…) — один список с меню аккаунта desktop', () => {
+  it('дополнительные пункты («Новости и объявления», «Вы смотрели»…) — один список с меню аккаунта desktop', () => {
     const primary = BOTTOM_DOCK_MORE_MENU_SECTIONS.find((section) => section.key === 'primary')!.items
     expect(SUPPLEMENTARY_NAV_ITEMS.map((item) => item.path)).toEqual(expect.arrayContaining(['/articles', '/history']))
     for (const item of SUPPLEMENTARY_NAV_ITEMS) {
@@ -65,12 +65,12 @@ describe('одно меню телефона (#2779)', () => {
     }
   })
 
-  it('«Беларусь», «Места», «Статьи» несут короткое пояснение раздела', () => {
+  it('«Беларусь», «Места», «Новости и объявления» несут короткое пояснение раздела', () => {
     const primary = BOTTOM_DOCK_MORE_MENU_SECTIONS.find((section) => section.key === 'primary')!.items
     const hintOf = (route: string) => primary.find((item) => item.route === route)?.hint
     expect(hintOf('/travelsby')).toBe('Маршруты по Беларуси')
     expect(hintOf('/places')).toBe('Замки, музеи, природа на карте')
-    expect(hintOf('/articles')).toBe('Советы и заметки путешественников')
+    expect(hintOf('/articles')).toBe('Новости проекта MeTravel, объявления и конкурсы.')
   })
 
   it('строка desktop-шапки — подмножество того же источника', () => {
@@ -81,7 +81,7 @@ describe('одно меню телефона (#2779)', () => {
     const labels = sheetItems(os).map((item) => item.label)
     expect(labels).toEqual(
       expect.arrayContaining([
-        'Беларусь', 'Места', 'Попутчики', 'Случайный маршрут', 'Статьи', 'Travel-блогеры Беларуси',
+        'Беларусь', 'Места', 'Попутчики', 'Случайный маршрут', 'Новости и объявления', 'Travel-блогеры Беларуси',
         'Вы смотрели', 'Создать маршрут', 'Тема оформления', 'Язык интерфейса',
       ]),
     )

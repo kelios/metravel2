@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { FALLBACK_TRAVEL_SLUG, mockFallbackTravelDetails, preacceptCookies } from './helpers/navigation'
+import { viewportProfile } from './helpers/mobileProfile'
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' })
 
@@ -63,7 +64,7 @@ const EMAIL_ERROR_ID = 'registration-email-error'
 for (const width of [390, 1440]) {
   const mobile = width === 390
   test.describe(`Guest form feedback at ${width}px`, () => {
-    test.use({ viewport: { width, height: mobile ? 844 : 900 }, hasTouch: mobile, isMobile: mobile })
+    test.use(viewportProfile({ width, height: mobile ? 844 : 900 }, mobile))
 
     test('@smoke opens an explicit password recovery step and keeps neutral recovery copy (#3637)', async ({ page }) => {
       const attempted = await guestForms(page)

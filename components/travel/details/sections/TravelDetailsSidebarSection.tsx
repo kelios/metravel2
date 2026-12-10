@@ -30,7 +30,7 @@ const SIDEBAR_CONTENT_MARGIN_STYLE = { marginTop: 8 } as const
 // чанку сайдбара лишних байт сверх бюджета, а при выключенном блоке секция — `null`.
 const aiSimilarSectionImport =
   process.env.EXPO_PUBLIC_AI_PICKS || process.env.EXPO_PUBLIC_AI_SIMILAR_SOURCE
-    ? import('@/components/aiPicks/AiSimilarSection')
+    ? Promise.resolve(import('@/components/aiPicks/AiSimilarSection'))
     : null
 const AiSimilarSectionLazy = aiSimilarSectionImport ? React.lazy(() => aiSimilarSectionImport) : null
 const LIST_FALLBACK_STYLE = { minHeight: 220 } as const

@@ -1,6 +1,6 @@
 // components/MapPage/map/utils.ts
 import { CoordinateConverter } from '@/utils/coordinateConverter';
-import { getMapPointIdentityKey } from '@/api/mapPlaces';
+import { getMapPointIdentityKey, type MapPlaceSource } from '@/api/mapPlaces';
 
 const parseCache = new Map<string, [number, number] | null>();
 const MAX_PARSE_CACHE = 6000;
@@ -105,6 +105,7 @@ export const getMapPointContentKey = (point: {
   urlTravel?: unknown;
   placeId?: unknown;
   sourceCount?: unknown;
+  primarySource?: Pick<MapPlaceSource, 'placeDescription'> | null;
   urlPopupKey?: unknown;
   urlLinkedTravel?: unknown;
 }): string => {
@@ -132,6 +133,7 @@ export const getMapPointContentKey = (point: {
     part(point?.urlTravel),
     part(point?.placeId),
     part(point?.sourceCount),
+    part(point?.primarySource?.placeDescription),
     part(point?.urlPopupKey),
     part(point?.urlLinkedTravel),
   ].join('|');

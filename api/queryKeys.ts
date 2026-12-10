@@ -103,6 +103,9 @@ export const queryKeys = {
   // на cache lifetime, повторное открытие карточки идёт из кэша.
   mapPlaceSources: (placeKey: string) => ['map-place-sources', placeKey] as const,
   mapPlaceSourcesAll: () => ['map-place-sources'] as const,
+  mapExactPointSource: (viewerId: string | null, anchorPointId?: number, sourcePointId?: number) =>
+    ['map-exact-point-source', viewerId, anchorPointId, sourcePointId] as const,
+  mapExactPointSourceAll: () => ['map-exact-point-source'] as const,
   placeRequests: (locale: SupportedLocale) => ['place-requests', 'collection', 'by', locale] as const,
   placeRequestDetail: placeRequestDetailKey,
   placeRequest: (id: string | null, locale: SupportedLocale) => [...placeRequestDetailKey(id), locale] as const,

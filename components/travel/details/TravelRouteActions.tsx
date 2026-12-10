@@ -152,7 +152,8 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
     setPendingModeRequest({ travelId: travel.id, request: controller })
     // The existing dictionary layer deduplicates with the article's other consumers.
     // Request only on intent; the canonical language is needed for cycling exclusions.
-    void import('@/api/miscOptimized')
+    // Promise.resolve: Metro may return a bare thenable (docs/NATIVE_COMPAT_RULES.md §3).
+    void Promise.resolve(import('@/api/miscOptimized'))
       .then(({ fetchFiltersOptimized }) => fetchFiltersOptimized({ lang: 'ru', signal: controller.signal }))
       .then(filters => getTravelGoogleRouteMode(currentTravel.current.categories, filters))
       .catch((): GoogleTravelRouteMode => 'driving')

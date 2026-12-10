@@ -2,13 +2,14 @@ import { expect, test } from '@playwright/test'
 import { waitForMoreSheetController, waitForRuntimeHeader } from './helpers/chrome'
 import { FALLBACK_TRAVEL_ID, FALLBACK_TRAVEL_SLUG, mockFallbackTravelDetails, preacceptCookies } from './helpers/navigation'
 import type { OfflinePackageManifest } from '../services/offline/types'
+import { viewportProfile } from './helpers/mobileProfile'
 
 test.use({ storageState: { cookies: [], origins: [] }, locale: 'ru-RU' })
 
 for (const width of [390, 1440]) {
   const mobile = width === 390
   test.describe(`guest offline library at ${width}px`, () => {
-    test.use({ viewport: { width, height: 844 }, isMobile: mobile, hasTouch: mobile })
+    test.use(viewportProfile({ width, height: 844 }, mobile))
 
     test('open from the menu, filter local packages and open from a saved copy (#3628 #3655)', async ({ page }) => {
       await preacceptCookies(page)

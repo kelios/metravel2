@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { gotoWithRetry } from './helpers/navigation';
+import { mobileProfile } from './helpers/mobileProfile';
 
 /**
  * #3509: экран адвента занимает ровно высоту окна. Раньше его нижний отступ
@@ -14,7 +15,7 @@ import { gotoWithRetry } from './helpers/navigation';
  */
 const CLS_MAX = 0.05;
 
-test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+test.use(mobileProfile());
 
 // Две ветки экрана: до старта (отсчёт, без плашки дня) и в кампании (плашка дня над домом).
 const CLOCKS = [

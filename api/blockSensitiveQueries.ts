@@ -82,6 +82,7 @@ export const BLOCK_SENSITIVE_ENTRIES: readonly SensitiveEntry[] = [
   // #2165: каталог мест и материалы места несут путешествия авторов; бэк режет их по сессии (#2164).
   { key: queryKeys.placesCatalogAll() },
   { key: queryKeys.mapPlaceSourcesAll() },
+  { key: queryKeys.mapExactPointSourceAll() },
   // #3095–#3098: приглашения кампании мест; `preview`/`publicTravelUrl` исполненной заявки — чужая статья, бэк режет по сессии.
   { key: ['place-requests'] },
   { key: ['recommendations'] },
