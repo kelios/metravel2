@@ -83,6 +83,15 @@ describe('TravelRouteMapBlock', () => {
     expect(screen.queryByTestId('route-elevation-profiles')).toBeNull()
   })
 
+  it('passes the article id to the embedded web map separately from its marker ids', async () => {
+    const travel = { ...baseProps.travel, id: 643, travelAddress: [{ id: 15661, coord: '50.72423,15.94816' }] }
+    await render(<TravelRouteMapBlock {...baseProps} travel={travel} />)
+    expect(mockTravelMap).toHaveBeenCalledWith(expect.objectContaining({
+      articleCaptionTravelId: 643,
+      travelData: [{ id: 15661, coord: '50.72423,15.94816' }],
+    }))
+  })
+
   it('reserves from the first route frame even before map data and file parsing', async () => {
     mockUseTravelRouteMapBlockModel.mockReturnValue({ routeProfiles: [], routeFileMarkers: [], shouldShowMapLoadingState: true })
     const tree = await render(<TravelRouteMapBlock {...baseProps} hasMapData={false}

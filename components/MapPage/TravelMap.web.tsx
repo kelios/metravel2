@@ -50,6 +50,7 @@ function CtrlWheelZoom({ useMap }: { useMap: () => any }) {
 
 interface TravelMapProps extends TravelMapPointSelectionProps {
   travelData: any[]
+  articleCaptionTravelId?: number
   compact?: boolean
   initialZoom?: number
   height?: number
@@ -63,6 +64,7 @@ interface TravelMapProps extends TravelMapPointSelectionProps {
 
 export const TravelMap: React.FC<TravelMapProps> = ({
   travelData = [],
+  articleCaptionTravelId,
   highlightedPoint,
   selectedPointId,
   onPointSelect,
@@ -186,6 +188,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       colors,
       themeContextValue,
       userLocation: null,
+      articleCaptionTravelId,
       compactLayout: compact,
       // Desktop: split-layout закрепляет фото хедером и скроллит низ под ним, бокс держится
       // в CSS-cap (как на /map). На мобиле compact===true → popupSplit=false (там
@@ -195,7 +198,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       fullscreenTopInset: LAYOUT.headerHeight,
       fullscreenBottomInset: dockPx,
     })
-  }, [colors, compact, dockPx, rl, themeContextValue])
+  }, [articleCaptionTravelId, colors, compact, dockPx, rl, themeContextValue])
 
   const handlePopupOpen = useCallback((e: any) => {
     const popupEl: HTMLElement | null = e?.popup?.getElement?.()

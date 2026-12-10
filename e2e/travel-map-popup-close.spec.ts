@@ -6,7 +6,8 @@
  */
 
 import { test, expect } from './fixtures'
-import { preacceptCookies, openFallbackTravelDetails } from './helpers/navigation'
+import { IPHONE_SAFARI_USER_AGENT, mobileProfile } from './helpers/mobileProfile'
+import { preacceptCookies, openFallbackTravelDetails, FALLBACK_TRAVEL_ID, FALLBACK_TRAVEL_SLUG, mockFallbackTravelDetails, mockUnavailableApi } from './helpers/navigation'
 
 /** Mock tile requests with 1×1 transparent PNG to speed up tests */
 async function installTileMock(page: import('@playwright/test').Page) {
@@ -276,4 +277,72 @@ test.describe('Travel detail page — map popup close @smoke', () => {
       await context.close()
     }
   })
+})
+
+test.describe('Embedded article map captions', () => {
+  for (const width of [390, 1440]) {
+    test(`renders the correct article address caption at ${width}px`, async ({ browser, baseURL }) => {
+      const touch = width === 390
+      const context = await browser.newContext({
+        baseURL,
+        ...(touch
+          ? mobileProfile({ viewport: { width, height: 900 }, userAgent: IPHONE_SAFARI_USER_AGENT, deviceScaleFactor: 1 })
+          : { viewport: { width, height: 900 } }),
+        serviceWorkers: 'block',
+      })
+      const page = await context.newPage()
+      const exactRequests: number[] = []
+      const caption = 'Подпись есть только у этой точки исходной статьи.'
+      try {
+        await preacceptCookies(page)
+        await mockUnavailableApi(page)
+        await installTileMock(page)
+        await mockFallbackTravelDetails(page)
+        await page.route(/\/api\/map\/point-source\/[12]\//, async route => {
+          const url = new URL(route.request().url())
+          const id = Number(url.pathname.split('/').filter(Boolean).at(-1))
+          expect(route.request().method()).toBe('GET')
+          expect(url.searchParams.get('anchor_point_id')).toBe(String(id))
+          exactRequests.push(id)
+          await route.fulfill({ json: {
+            source_id: String(id),
+            point_id: id,
+            travel_id: FALLBACK_TRAVEL_ID,
+            ...(id === 1 ? { place_description: caption } : {}),
+          } })
+        })
+
+        await page.goto(`/travels/${FALLBACK_TRAVEL_SLUG}`)
+        await expect(page.getByTestId('travel-details-page').first()).toBeVisible()
+        expect(await scrollToMapAndWaitForMarkers(page)).toBe(true)
+        const marker = (name: string) => page.getByTestId('travel-details-map').getByRole('button', { name, exact: true })
+        await expect(marker('Гомель')).toBeVisible()
+        expect(exactRequests).toEqual([])
+
+        const tapPoint = async (point: ReturnType<typeof marker>) => {
+          if (!touch) return point.click()
+          await point.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center' }))
+          await tapMobileMarker(point, page)
+        }
+        await tapPoint(marker('Гомель'))
+        await expect(page.getByTestId('map-place-description')).toHaveText(caption)
+        expect(exactRequests).toEqual([1])
+
+        const close = touch
+          ? page.getByRole('button', { name: 'Закрыть', exact: true })
+          : page.locator('.leaflet-popup').getByRole('button', { name: 'Закрыть попап' })
+        await close.click()
+        await expect(close).not.toBeVisible()
+        const emptyMarker = marker('Ветка')
+        const blank = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/map/point-source/2/') && r.ok())
+        await tapPoint(emptyMarker)
+        await blank
+        await expect(close).toBeVisible()
+        await expect(page.getByTestId('map-place-description')).toHaveCount(0)
+        expect(exactRequests).toEqual([1, 2])
+      } finally {
+        await context.close()
+      }
+    })
+  }
 })

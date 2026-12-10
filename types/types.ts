@@ -43,6 +43,8 @@ export type TravelAddressItem = string | {
     id: number;
     name: string;
     description?: string;
+    place_description?: string;
+    place_description_translations?: Partial<Record<import('@/i18n/config').SupportedLocale, string>>;
     coords?: string;
     lat?: number;
     lng?: number;

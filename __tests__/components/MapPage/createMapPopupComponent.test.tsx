@@ -1,6 +1,8 @@
 jest.mock('@/hooks/useQuestContentLocale', () => ({ useQuestContentLocale: () => 'en' }));
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { createRootRegistry } from '@/__tests__/helpers/rawRootLifecycle';
 
 const registry = createRootRegistry();
@@ -24,6 +26,11 @@ const mockPlacePopupCard = jest.fn((props: any) =>
   React.createElement('mock-place-popup-card', props),
 );
 const mockUseSavedPointToggle = jest.fn();
+const mockFetchExactMapPointSource = jest.fn();
+
+jest.mock('@/api/map/placeSources', () => ({
+  fetchExactMapPointSource: (...args: unknown[]) => mockFetchExactMapPointSource(...args),
+}));
 let mockSourceCardFields: { articleUrl: string | null; imageUrl: string | null; articleTitle: string | null } = {
   articleUrl: null,
   imageUrl: null,
@@ -461,5 +468,74 @@ describe('createMapPopupComponent route endpoint action', () => {
     const props = await renderPopup(true);
     expect(props.routeEndpointAction).toBeUndefined();
     expect(props.onBuildRoute).toEqual(expect.any(Function));
+  });
+});
+
+describe('embedded article marker captions', () => {
+  const originalPlatform = Platform.OS;
+  const point = { id: '15661', coord: '50.72423,15.94816', address: 'Плотина Букувка' };
+  const exact = {
+    pointId: 15661,
+    travelId: 643,
+    placeDescription: { text: 'Original caption', translations: { ru: 'Утверждённая подпись' } },
+  };
+  const lastCaption = () => mockPlacePopupCard.mock.calls.at(-1)?.[0].placeDescription;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
+    mockFetchExactMapPointSource.mockResolvedValue(exact);
+  });
+
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
+  });
+
+  const open = async (
+    marker: typeof point & { questMeta?: { id: string; title: string; cityId: string } },
+    articleCaptionTravelId: number | undefined = 643,
+  ) => {
+    const Popup = createMapPopupComponent({ articleCaptionTravelId, colors: {} as any, themeContextValue: {} as any });
+    const tree = renderer.createRoot();
+    await React.act(async () => tree.render(<Popup point={marker} />));
+    return { tree, Popup };
+  };
+
+  it('uses the exact marker after opening and clears it for a neighbour at the same coordinates', async () => {
+    const { tree, Popup } = await open(point);
+    await waitFor(() => expect(lastCaption()).toBe('Утверждённая подпись'));
+    expect(mockFetchExactMapPointSource).toHaveBeenCalledTimes(1);
+    expect(mockFetchExactMapPointSource).toHaveBeenCalledWith(15661, 15661, { signal: expect.anything() });
+    mockFetchExactMapPointSource.mockResolvedValueOnce({ pointId: 15662, travelId: 643 });
+    await React.act(async () => tree.render(<Popup point={{ ...point, id: '15662', address: 'Соседняя точка' }} />));
+    await waitFor(() => expect(mockFetchExactMapPointSource).toHaveBeenLastCalledWith(15662, 15662, { signal: expect.anything() }));
+    expect(lastCaption()).toBeNull();
+  });
+
+  it('does not render a caption belonging to another article', async () => {
+    mockFetchExactMapPointSource.mockResolvedValueOnce({ ...exact, travelId: 638 });
+    await open(point);
+    expect(mockFetchExactMapPointSource).toHaveBeenCalledWith(15661, 15661, { signal: expect.anything() });
+    expect(lastCaption()).toBeNull();
+  });
+
+  it.each(['route-file-3-point-2', 'idx-4'])('does not request a caption for a synthetic marker %s', async id => {
+    await open({ ...point, id });
+    expect(mockFetchExactMapPointSource).not.toHaveBeenCalled();
+    expect(lastCaption()).toBeNull();
+  });
+
+  it('does not request a caption for a quest marker', async () => {
+    await open({ ...point, questMeta: { id: '1', cityId: 'minsk', title: 'Квест' } });
+    expect(mockFetchExactMapPointSource).not.toHaveBeenCalled();
+    expect(lastCaption()).toBeNull();
+  });
+
+  it('does not request an article caption on native', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    await open(point);
+    expect(mockFetchExactMapPointSource).not.toHaveBeenCalled();
+    expect(lastCaption()).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { renderQuestEditorialText } from '@/components/quests/QuestEditorialText
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchExactMapPointSource } from '@/api/map/placeSources';
-import { resolveMapPointDescription } from '@/api/mapPlaces';
+import { resolveMapPointDescription, resolveMapPointSourceId } from '@/api/mapPlaces';
 import { queryKeys } from '@/api/queryKeys';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
@@ -104,6 +104,8 @@ interface CreatePopupComponentArgs {
    * квестовая карта маршрут `/map` не строят и флаг не передают.
    */
   offerRouteEndpoints?: boolean;
+  /** Article web map: captions belong to this exact published article. */
+  articleCaptionTravelId?: number;
   fullscreenTopInset?: number;
   fullscreenBottomInset?: number;
   colors: ThemedColors;
@@ -122,6 +124,7 @@ export const createMapPopupComponent = ({
   bottomCardImageHeight,
   shareInActionRow = false,
   offerRouteEndpoints = false,
+  articleCaptionTravelId,
   fullscreenTopInset = 0,
   fullscreenBottomInset = 0,
   colors,
@@ -166,14 +169,20 @@ export const createMapPopupComponent = ({
     // Материалы места (#1572). Карточка смонтирована = место открыто, поэтому
     // запрос коллекции уходит именно здесь, а не на рендере маркеров.
     const linkedTravel = point.urlLinkedTravel;
-    const sourcePointId = linkedTravel?.sourcePointId;
-    const anchorPointId = linkedTravel?.anchorPointId;
+    // The article only carries route addresses, not caption DTOs. GPX waypoints
+    // and synthetic ids aren't TravelAddress ids and must never hit this API.
+    const articlePointId = !linkedTravel && articleCaptionTravelId != null
+      ? resolveMapPointSourceId({ id: point.id }) ?? undefined
+      : undefined;
+    const sourcePointId = linkedTravel ? linkedTravel.sourcePointId : articlePointId;
+    const anchorPointId = linkedTravel ? linkedTravel.anchorPointId : articlePointId;
+    const captionTravelId = linkedTravel?.id ?? articleCaptionTravelId;
     const viewerId = useAuthStore(state => state.userId);
     const descriptionLocale = useSyncExternalStore(subscribeToDescriptionLocale, getActiveLocale, getActiveLocale);
-    const { data: linkedPointSource, isSuccess: linkedSourceReady, isFetching: isLinkedSourceFetching } = useQuery({
+    const { data: exactPointSource, isSuccess: exactSourceReady, isFetching: isExactSourceFetching } = useQuery({
       queryKey: queryKeys.mapExactPointSource(viewerId, anchorPointId, sourcePointId),
       queryFn: ({ signal }) => fetchExactMapPointSource(sourcePointId!, anchorPointId!, { signal }),
-      enabled: Platform.OS === 'web' && authReady && !isQuest && !!sourcePointId && !!anchorPointId && linkedTravel?.id != null,
+      enabled: Platform.OS === 'web' && authReady && !isQuest && !!sourcePointId && !!anchorPointId && captionTravelId != null,
       retry: false,
       gcTime: 0,
     });
@@ -191,11 +200,11 @@ export const createMapPopupComponent = ({
     // ссылку. Координаты, название/адрес места, навигация, copy и save/status
     // принадлежат физическому месту и остаются прежними.
     const sourceFields = resolvePlaceSourceCardFields(point, sourcePagerState, hasSourcePager);
-    const descriptionSource = !linkedTravel
-      ? sourcePagerState.activeSource
-      : linkedSourceReady && !isLinkedSourceFetching && linkedPointSource?.travelId === linkedTravel.id
-        ? linkedPointSource
-        : null;
+    const descriptionSource = linkedTravel || articleCaptionTravelId != null
+      ? exactSourceReady && !isExactSourceFetching && exactPointSource?.travelId === captionTravelId
+        ? exactPointSource
+        : null
+      : sourcePagerState.activeSource;
     const placeDescription = Platform.OS === 'web' && !isQuest
       ? resolveMapPointDescription(descriptionSource, descriptionLocale)
       : null;
