@@ -19,6 +19,26 @@ jobs:
       - run: npm run audit:prompts
       - run: npm run test:agent-tooling
 
+  # #3858: GitHub приписывает коммит аккаунту по почте автора, коммиттера и
+  # Co-authored-by; чужой адрес делает постороннего человека контрибьютором.
+  commit-identities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+      - name: Check commit author, committer and co-author emails
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event.after }}
+        run: node scripts/guard-commit-identities.js
+
   app-targeted-tests:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
