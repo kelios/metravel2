@@ -94,6 +94,20 @@ it('first-frame chrome matches canonical header bands and actual search/list pro
   expect(c.wideSearchHeight).toBe(searchStyles!.actionButton.height + searchStyles!.container.paddingVertical * 2 + searchStyles!.container.borderWidth * 2)
 })
 
+it('reserves the wrapped desktop search band on a narrow embedded catalog', () => {
+  const CatalogIntroShell = require('@/components/listTravel/CatalogIntroShell').default
+  const html = renderToStaticMarkup(createElement(CatalogIntroShell, null, 'intro'))
+  const paddingTop = (minWidth: number) => {
+    const rules = [...html.matchAll(/min-width:(\d+)px\)\{[^{]*\{[^}]*padding:(\d+)px/g)]
+    const applied = rules.filter((match) => Number(match[1]) <= minWidth).at(-1)
+    if (!applied) throw new Error(`no intro padding rule at ${minWidth}`)
+    return Number(applied[2])
+  }
+  // 1024 leaves a 728px search row, so the action band wraps (+38). 1280 fits one row.
+  expect(paddingTop(1024) - paddingTop(1280)).toBe(38)
+  expect(paddingTop(390)).toBe(paddingTop(767))
+})
+
 it('first frame drops the separate toolbar band where the runtime puts the toolbar into the search row (#2755)', () => {
   const css: string = buildCatalogSkeletonCSS()
   expect(css).toContain('@media(min-width:1024px){.ssg-search-layout{gap:16px}.ssg-search-aside{display:block;width:280px;')

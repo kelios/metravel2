@@ -119,11 +119,11 @@ function ResponsiveBookPart({ enabled, name, children }: { enabled: boolean; nam
 function HeroWeekEyebrow({
   styles,
   iconColor,
-  responsiveWeb = false,
+  markCaption = false,
 }: {
   styles: Styles
   iconColor: string
-  responsiveWeb?: boolean
+  markCaption?: boolean
 }) {
   return (
     <View style={styles.slideEyebrow}>
@@ -133,7 +133,7 @@ function HeroWeekEyebrow({
         color={iconColor}
         {...({ 'aria-hidden': true, focusable: false } as any)}
       />
-      <Text style={styles.slideEyebrowText} {...(responsiveWeb ? webDataSetProps({ homePrimaryEyebrow: true }) : {})}>{i18nT('home:components.home.HomeHeroBookLayout.marshrut_nedeli_2ae93682')}</Text>
+      <Text style={styles.slideEyebrowText} {...(markCaption ? webDataSetProps({ homePrimaryEyebrow: true }) : {})}>{i18nT('home:components.home.HomeHeroBookLayout.marshrut_nedeli_2ae93682')}</Text>
     </View>
   )
 }
@@ -365,6 +365,7 @@ function HeroSlider({
             const isLoaded = loadedSlides.has(slideIndex)
             const isFirst = slideIndex === 0
 
+            const markCaption = isWeb && (responsiveWeb || isCurrent)
             return (
               <View
                 key={`hero-slide-${slideIndex}`}
@@ -393,12 +394,12 @@ function HeroSlider({
                   style={styles.slideImage}
                   onLoad={() => onMarkSlideLoaded(slideIndex)}
                 />
-                <View style={styles.slideOverlay} {...(responsiveWeb ? webDataSetProps({ homePrimaryOverlay: true }) : {})}>
-                  <HeroWeekEyebrow styles={styles} iconColor={sliderIconColor} responsiveWeb={responsiveWeb} />
-                  <View style={styles.slideCaption} {...(responsiveWeb ? webDataSetProps({ homePrimaryCaption: true }) : {})}>
-                    <Text style={styles.slideTitle} {...(responsiveWeb ? webDataSetProps({ homePrimaryTitle: true }) : {})}>{slide.title}</Text>
-                    <Text style={styles.slideSubtitle} {...(responsiveWeb ? webDataSetProps({ homePrimarySubtitle: true }) : {})}>{slide.subtitle}</Text>
-                    <View style={styles.slideActionPill} {...(responsiveWeb ? webDataSetProps({ homePrimaryAction: true }) : {})}>
+                <View style={styles.slideOverlay} {...(markCaption ? webDataSetProps({ homePrimaryOverlay: isCurrent ? 'current' : true }) : {})}>
+                  <HeroWeekEyebrow styles={styles} iconColor={sliderIconColor} markCaption={markCaption} />
+                  <View style={styles.slideCaption} {...(markCaption ? webDataSetProps({ homePrimaryCaption: true }) : {})}>
+                    <Text style={styles.slideTitle} {...(markCaption ? webDataSetProps({ homePrimaryTitle: true }) : {})}>{slide.title}</Text>
+                    <Text style={styles.slideSubtitle} {...(markCaption ? webDataSetProps({ homePrimarySubtitle: true }) : {})}>{slide.subtitle}</Text>
+                    <View style={styles.slideActionPill} {...(markCaption ? webDataSetProps({ homePrimaryAction: true }) : {})}>
                       <Text style={styles.slideActionText}>{i18nT('home:components.home.HomeHeroBookLayout.otkryt_marshrut_6490dda0')}</Text>
                       <Feather name="arrow-up-right" size={12} color={sliderIconColor} />
                     </View>

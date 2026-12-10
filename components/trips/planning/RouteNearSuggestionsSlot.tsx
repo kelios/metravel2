@@ -1,22 +1,17 @@
 import React, { Suspense, useCallback } from 'react';
 
-import type { RouteNearSuggestionsProps } from '@/components/trips/planning/RouteNearSuggestions';
+import RouteNearSuggestions, {
+  type RouteNearSuggestionsProps,
+} from '@/components/trips/planning/RouteNearSuggestions';
 import { type RoutePoint, type RoutePointType } from '@/api/plannedTrips';
 import { isAiPicksEnabled } from '@/utils/aiPicksConfig';
 import { trackRoutePointAdded } from '@/utils/tripAnalytics';
 
-// #2911: блок «Рядом с маршрутом» — отложенный чанк по литеральному флагу (#2738, как
-// `TravelWizardStepExtras` грузит подсказку значений): без `EXPO_PUBLIC_AI_PICKS` в сборке
-// нет ни блока, ни `api/aiPicks`, а запросов к `/ai/*` планировщик не делает. Вынесен из
-// `RouteBuilder.tsx`, чтобы контейнер оставался под порогом 800 LOC (`guard:file-complexity`).
-type NearSuggestionsModule = { default: React.ComponentType<RouteNearSuggestionsProps> };
-const EmptyNearSuggestions: React.ComponentType<RouteNearSuggestionsProps> = () => null;
-const RouteNearSuggestions = React.lazy<React.ComponentType<RouteNearSuggestionsProps>>(
-  () =>
-    (process.env.EXPO_PUBLIC_AI_PICKS
-      ? import('@/components/trips/planning/RouteNearSuggestions')
-      : Promise.resolve({ default: EmptyNearSuggestions })) as Promise<NearSuggestionsModule>,
-);
+// #2911: сам модуль уже `React.lazy` с литеральным `EXPO_PUBLIC_AI_PICKS` (#2738):
+// без флага рантайм и `api/aiPicks` в сборку не попадают. Второй `React.lazy`
+// вокруг этого default резолвится в объект lazy, и React бросает #306
+// («Element type is invalid … object») на вкладке маршрута. Вынесен из
+// `RouteBuilder.tsx`, чтобы контейнер оставался под порогом 800 LOC.
 
 export interface RouteNearSuggestionsSlotProps {
   route: RoutePoint[];

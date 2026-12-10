@@ -182,6 +182,18 @@ describe('useFocusTrap', () => {
     view.unmount()
   })
 
+  it('keeps an arrow-moved control inside the trap when the recovery frame runs', () => {
+    const frames = installAnimationFrameQueue()
+    const view = render(<FocusTrapHarness />)
+    const initial = view.getByTestId('initial-btn')
+    const moved = view.getByTestId('last-btn')
+    expect(document.activeElement).toBe(initial)
+    moved.focus()
+    frames.runNextFrame()
+    expect(document.activeElement).toBe(moved)
+    view.unmount()
+  })
+
   it('recovers the keyboard-selected control instead of stealing focus on the opening frame', () => {
     const frames = installAnimationFrameQueue()
     const outside = document.createElement('button')

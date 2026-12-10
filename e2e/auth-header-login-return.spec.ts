@@ -60,6 +60,7 @@ test.describe('header login keeps the create-travel return (#3623)', () => {
     })}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('html')).toHaveClass(/app-hydrated/)
     await clickHeaderLogin(page, 1440)
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/login')
     const afterRegistration = new URL(page.url())
     expectCreateTravelLogin(afterRegistration)
     expect(afterRegistration.searchParams.get('subject')).toBe('Жиличи')

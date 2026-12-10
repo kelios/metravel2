@@ -125,30 +125,31 @@ async function installDelayedFacets(page: Page) {
   }
   await page.route('**/getFiltersTravel/**', route => fulfillJson(route, dictionaries))
   await page.route('**/countriesforsearch/**', route => fulfillJson(route, [{ country_id: 112, title_ru: 'Беларусь' }]))
+  const facetPayload = {
+    total: 4,
+    facets: {
+      categories: [{ id: 1, name: 'Food', count: 0 }, { id: 2, name: 'Природа', count: 4 }],
+      categoryTravelAddress: [{ id: 10, name: 'Музей', count: 2 }],
+      companions: [{ id: 20, name: 'С друзьями', count: 2 }],
+      complexity: [{ id: 30, name: 'Легко', count: 2 }],
+      month: [{ id: 7, name: 'Июль', count: 2 }],
+      over_nights_stay: [{ id: 40, name: 'Отель', count: 2 }],
+      transports: [{ id: 50, name: 'Поезд', count: 2 }],
+    },
+  }
   await page.route('**/api/travels/**', async route => {
     const url = new URL(route.request().url())
     const path = url.pathname.replace(/\/$/, '')
-    if (path.endsWith('/travels/facets')) {
-      await facetsReady
-      await fulfillJson(route, {
-        total: 4,
-        facets: {
-          categories: [{ id: 1, count: 0 }, { id: 2, count: 4 }],
-          categoryTravelAddress: [{ id: 10, count: 2 }],
-          companions: [{ id: 20, count: 2 }],
-          complexity: [{ id: 30, count: 2 }],
-          month: [{ id: 7, count: 2 }],
-          over_nights_stay: [{ id: 40, count: 2 }],
-          transports: [{ id: 50, count: 2 }],
-        },
-      })
-      return
-    }
     if (path.endsWith('/travels')) {
       await fulfillJson(route, { data: [], total: 0 })
       return
     }
     await route.fallback()
+  })
+  // Last route wins. Names stay on the rows so a zero count is a zero count.
+  await page.route('**/travels/facets**', async route => {
+    await facetsReady
+    await fulfillJson(route, facetPayload)
   })
   return releaseFacets
 }

@@ -160,6 +160,15 @@ async function mockTruthfulRouteScenario(
   await page.route('**/proxy/tiles/osm/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: TRANSPARENT_PNG }),
   )
+  // The route tab mounts near-route suggestions when AI picks are inlined.
+  // The local assist service is optional; a 502 must not look like an app error.
+  await page.route('**/ai/near-route**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], took_ms: 0 }),
+    }),
+  )
 
   await page.route('**/api/trips/route-templates/', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),

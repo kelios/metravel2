@@ -167,7 +167,10 @@ export const fetchTravelFacets = async (
                         name: typeof item.name === 'string' ? item.name : String(item.name ?? ''),
                         count: coerceTotal(item.count, 0),
                     }))
-                    .filter((item) => item.name.trim().length > 0);
+                    // Имя в справочнике. Строка только с id и count (в том числе 0)
+                    // всё равно несёт счётчик: без неё пустая категория снова
+                    // считается неизвестной и показывается.
+                    .filter((item) => String(item.id ?? '').trim().length > 0);
 
                 return acc;
             },

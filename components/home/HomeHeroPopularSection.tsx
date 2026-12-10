@@ -114,12 +114,14 @@ function FeaturedRouteCard({
   colors,
   featuredCardWidth,
   image,
+  markCaption = false,
   onOpenArticle,
   styles,
 }: {
   colors: ThemedColors
   featuredCardWidth?: number
   image: RouteImage
+  markCaption?: boolean
   onOpenArticle: (href?: string | null) => void
   styles: any
 }) {
@@ -146,7 +148,7 @@ function FeaturedRouteCard({
         priority="high"
         style={styles.featuredCardImage}
       />
-      <View style={styles.featuredCardOverlay}>
+      <View style={styles.featuredCardOverlay} {...(markCaption ? webDataSetProps({ homePrimaryOverlay: 'current' }) : {})}>
         <View style={styles.slideEyebrow}>
           <Feather
             name="map-pin"
@@ -154,12 +156,12 @@ function FeaturedRouteCard({
             color={colors.textOnDark}
             {...({ 'aria-hidden': true, focusable: false } as any)}
           />
-          <Text style={styles.slideEyebrowText}>{i18nT('home:components.home.HomeHeroPopularSection.marshrut_nedeli_b1be152b')}</Text>
+          <Text style={styles.slideEyebrowText} {...(markCaption ? webDataSetProps({ homePrimaryEyebrow: true }) : {})}>{i18nT('home:components.home.HomeHeroPopularSection.marshrut_nedeli_b1be152b')}</Text>
         </View>
-        <Text style={styles.featuredCardTitle} numberOfLines={1}>
+        <Text style={styles.featuredCardTitle} numberOfLines={1} {...(markCaption ? webDataSetProps({ homePrimaryTitle: true }) : {})}>
           {image.title}
         </Text>
-        <Text style={styles.featuredCardSubtitle} numberOfLines={1}>
+        <Text style={styles.featuredCardSubtitle} numberOfLines={1} {...(markCaption ? webDataSetProps({ homePrimarySubtitle: true }) : {})}>
           {image.subtitle}
         </Text>
       </View>
@@ -263,6 +265,7 @@ export default function HomeHeroPopularSection({
         colors={colors}
         featuredCardWidth={featuredCardWidth}
         image={featuredImage}
+        markCaption={isWeb}
         onOpenArticle={onOpenArticle}
         styles={styles}
       />}

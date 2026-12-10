@@ -4,7 +4,8 @@ import { mobileProfile } from './helpers/mobileProfile'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 
 // Browser-only fault injection for the authenticated author's list. The first
-// response comes from local API8000; no backend or production state is changed.
+// response comes from the configured loopback API (8000, or 8010 when 8000 is
+// the Colima container). No backend or production state is changed.
 const profiles = [
   { name: 'mobile', options: mobileProfile() },
   { name: 'desktop', options: { viewport: { width: 1440, height: 900 } } },
@@ -132,7 +133,7 @@ for (const profile of profiles) {
       const apiUrl = new URL(process.env.E2E_API_URL || 'http://not-configured.invalid')
       expect(['localhost', '127.0.0.1'], 'fault injection requires an explicit loopback API').toContain(apiUrl.hostname)
       expect(apiUrl.protocol).toBe('http:')
-      expect(apiUrl.port).toBe('8000')
+      expect(['8000', '8010'], 'fault injection stays on the local API').toContain(apiUrl.port)
       await preacceptCookies(page)
       await ensureAuthorSession(page)
     })

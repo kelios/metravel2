@@ -92,9 +92,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect.poll(async () => Math.abs((await getSwitcherX()) - originalX)).toBeLessThanOrEqual(1)
     }
 
-    const overlay = page.locator('[data-home-primary-slide]:is([style*="z-index: 2"],[style*="z-index:2"])')
-      .locator('[data-home-primary-overlay]')
-    await expect(overlay).toBeVisible()
+    // The painted caption is the mobile week card or the current book slide.
+    // Sibling slides stay mounted at opacity 0, and Playwright still treats
+    // those boxes as :visible, so the current marker is the one overlay.
+    const overlay = page.locator('[data-home-primary-overlay="current"]')
+    await expect(overlay).toHaveCount(1)
     const contrasts = await contrastOverWhitePhoto(overlay)
     expect(contrasts.map(({ label }) => label)).toEqual(
       viewport.width < 1280 ? ['eyebrow', 'title', 'subtitle'] : ['eyebrow', 'title', 'subtitle', 'action'],

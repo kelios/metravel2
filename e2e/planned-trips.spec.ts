@@ -207,6 +207,13 @@ async function mockTransportTrip(
     }
   })
 
+  await page.route('**/ai/near-route**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], took_ms: 0 }),
+    }),
+  )
   await page.route('**/api/trips/route-templates/', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )

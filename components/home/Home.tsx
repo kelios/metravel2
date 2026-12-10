@@ -281,9 +281,10 @@ function Home() {
   const sectionHeight = (name: 'weekends' | 'feed', phone: number, desktop: number) =>
     responsiveHome ? `var(--home-height-${name})` : isMobile ? phone : desktop
 
+  // Маркер скролла есть и без SSR: нижние секции монтируются только после прокрутки этого узла.
   return (
     <ScrollView
-      {...(responsiveHome ? webDataSetProps({ homeRuntimeLayout: true }) : {})}
+      {...(IS_WEB ? webDataSetProps({ homeRuntimeLayout: true }) : {})}
       style={[styles.container, WEB_SCROLL_STYLE]}
       contentContainerStyle={[styles.contentContainer, responsiveHome && { paddingBottom: 'var(--home-scroll-end)' as DimensionValue }]}
       showsVerticalScrollIndicator={false}

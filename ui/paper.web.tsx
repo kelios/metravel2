@@ -301,6 +301,9 @@ export const Menu: React.FC<MenuProps> & { Item: React.FC<MenuItemProps> } = ({
     setPanelNode((current) => current === node ? current : node)
   }, [])
 
+  const onDismissRef = React.useRef(onDismiss)
+  onDismissRef.current = onDismiss
+
   React.useEffect(() => {
     if (!visible || loadedMenuKeyboard) return undefined
     let cancelled = false
@@ -312,6 +315,20 @@ export const Menu: React.FC<MenuProps> & { Item: React.FC<MenuItemProps> } = ({
     })
     return () => { cancelled = true }
   }, [visible])
+
+  // Пункты видны сразу, а клавиатурный чанк приезжает следом. До его paint
+  // Escape всё равно закрывает меню: иначе первый жест промахивается.
+  React.useEffect(() => {
+    if (!visible || (loadedMenuKeyboard && panelNode)) return undefined
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      event.stopPropagation()
+      onDismissRef.current()
+    }
+    document.addEventListener('keydown', handleEscape, true)
+    return () => document.removeEventListener('keydown', handleEscape, true)
+  }, [visible, keyboardVersion, panelNode])
 
   React.useEffect(() => {
     if (!visible) {

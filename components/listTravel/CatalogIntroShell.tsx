@@ -9,16 +9,27 @@ const {
   headerMinMobile, headerMinDesktop, rightColumnPaddingTop, toolbarHeight, listPaddingTop,
 } = CATALOG_CHROME_GEOMETRY
 
+// Desktop search keeps the field (40px) and the 52px action band on one line
+// until their flex bases no longer fit. Below that content width the band wraps
+// with a 12px row gap. The 76px header min-height already covers one 62px band,
+// so the first frame has to reserve the extra 38px or the intro jumps (#belarus).
+const DESKTOP_SEARCH_ONE_ROW_MIN = 900
+const WRAPPED_DESKTOP_SEARCH_EXTRA =
+  DESIGN_TOKENS.spacing.xxs * 2 + 2 + 40 + DESIGN_TOKENS.spacing.sm + 52 - headerMinDesktop
+
 function buildFirstFrameCss() {
   let css = `${selector}{flex:1;min-width:0;min-height:0;overflow:auto;box-sizing:border-box}`
   let previousGeometry = ''
 
   for (let width = 0; width <= BREAKPOINTS.XXL; width += 1) {
-    const { sidebarWidth, sidebarGap, contentPadding, isCardsSingleColumn } = getCatalogViewportGeometry({ width })
+    const { sidebarWidth, sidebarGap, contentPadding, effectiveWidth, isCardsSingleColumn } = getCatalogViewportGeometry({ width })
     const headerHeight = isCardsSingleColumn ? headerMinMobile : headerMinDesktop
     const toolbarSpace = sidebarWidth ? rightColumnPaddingTop : toolbarHeight + DESIGN_TOKENS.spacing.xxs
+    const wrappedSearchExtra = sidebarWidth && effectiveWidth < DESKTOP_SEARCH_ONE_ROW_MIN
+      ? WRAPPED_DESKTOP_SEARCH_EXTRA
+      : 0
     // FlashList and its intro wrapper both apply the catalog's content padding.
-    const geometry = `margin-inline-start:${sidebarWidth + sidebarGap}px;padding:${headerHeight + toolbarSpace + listPaddingTop}px ${contentPadding * 2}px 0`
+    const geometry = `margin-inline-start:${sidebarWidth + sidebarGap}px;padding:${headerHeight + toolbarSpace + listPaddingTop + wrappedSearchExtra}px ${contentPadding * 2}px 0`
     if (geometry === previousGeometry) continue
 
     const rule = `${selector}{${geometry}}`

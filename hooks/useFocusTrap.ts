@@ -101,6 +101,20 @@ export function useFocusTrap(
       if (activeFocusTraps.at(-1) !== container) return;
       const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
       const isFocusable = createFocusablePredicate();
+      const active = container.ownerDocument.activeElement;
+      // Arrow keys move focus inside the menu before this recovery frame.
+      // Tab records `navigatedFocus`; arrows do not. A focusable control
+      // already inside the trap is the user's target and must stay there.
+      if (
+        !navigatedFocus
+        && active instanceof HTMLElement
+        && active !== container
+        && container.contains(active)
+        && candidates.includes(active)
+        && isFocusable(active)
+      ) {
+        navigatedFocus = active;
+      }
       const initialTarget = navigatedFocus ?? initialFocus?.current;
       const focusTarget = initialTarget && candidates.includes(initialTarget) && isFocusable(initialTarget)
         ? initialTarget

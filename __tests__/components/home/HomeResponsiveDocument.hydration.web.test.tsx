@@ -73,6 +73,7 @@ it.each([[390, 844], [768, 1024], [1440, 900], [2048, 900], [2560, 640]])(
     expect(container.querySelectorAll('input')).toHaveLength(1);
     expect(container.querySelectorAll('[data-home-book-cta]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-home-primary-slide] img[loading="eager"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-home-primary-overlay="current"]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-home-popular-card] img[loading="lazy"]')).toHaveLength(4);
     expect(container.querySelector('[data-home-quest-grid]')?.children).toHaveLength(6);
     const cardHrefs = [...container.querySelectorAll('[data-home-quest-grid] a')].map((link) => link.getAttribute('href'));

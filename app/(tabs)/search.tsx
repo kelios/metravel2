@@ -65,7 +65,19 @@ function SearchScreen() {
     ? pathname
     : searchCatalogPagePath(catalogPage?.page ?? 1)
 
+  // The assistant row sits above the search chrome. On a phone that extra
+  // 44px pushes the toolbar past the 20% header budget, so the compact web
+  // bar takes the same action as an icon beside the field.
+  const compactWeb = Platform.OS === 'web' && viewportWidth > 0 && viewportWidth < 768
   const createTravelAction = useMemo(() => {
+    if (assistantEnabled && compactWeb) {
+      return {
+        iconName: 'message-circle' as const,
+        label: i18nT('aiAssistStatic:ask.searchCta'),
+        onPress: handleAskAssistantPress,
+        testID: 'search-ask-assistant',
+      }
+    }
     if (!isAuthenticated || Platform.OS === 'web') return undefined
 
     return {
@@ -75,7 +87,7 @@ function SearchScreen() {
       onPress: handleCreateTravelPress,
       testID: 'create-travel-toolbar-button',
     }
-  }, [handleCreateTravelPress, isAuthenticated])
+  }, [assistantEnabled, compactWeb, handleAskAssistantPress, handleCreateTravelPress, isAuthenticated])
 
   const styles = useMemo(
     () =>
@@ -129,7 +141,7 @@ function SearchScreen() {
       )}
       <View style={styles.container} testID="search-container">
         {Platform.OS === 'web' && <h1 style={styles.srOnly as any}>{pageHeading}</h1>}
-        {assistantEnabled ? (
+        {assistantEnabled && !compactWeb ? (
           <View style={styles.assistantCta}>
             <UIButton
               variant="soft"

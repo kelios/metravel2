@@ -658,6 +658,21 @@ describe('src/api/travelsApi.ts', () => {
       });
     });
 
+    it('сохраняет строку facets без имени, чтобы нулевой счётчик не стал неизвестным', async () => {
+      const { fetchTravelFacets } = loadTravelsApi();
+      mockedFetchWithTimeout.mockResolvedValueOnce({ ok: true } as any);
+      mockedSafeJsonParse.mockResolvedValueOnce({
+        total: 4,
+        facets: {
+          categories: [{ id: 1, count: 0 }, { id: '', name: 'пусто', count: 1 }],
+        },
+      } as any);
+
+      const result = await fetchTravelFacets('', {}, { suppressErrors: true } as any);
+
+      expect(result.facets.categories).toEqual([{ id: 1, name: '', count: 0 }]);
+    });
+
     it('пробрасывает неуспешный HTTP-ответ facets со статусом', async () => {
       const { fetchTravelFacets } = loadTravelsApi();
       mockedFetchWithTimeout.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Server Error' } as any);
