@@ -209,6 +209,25 @@ jobs:
           path: test-results/runtime-config-diagnostics.json
           if-no-files-found: ignore
 
+  # Уязвимости зависимостей: high/critical роняют проверку всегда, low/moderate —
+  # если их нет в разобранном списке scripts/yarn-audit-accepted.json (#3407).
+  # yarn audit читает только package.json и yarn.lock, установка не нужна.
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+
+      - name: Audit dependencies (high/critical block, low/moderate must be triaged)
+        run: yarn audit:high
+
   # Gating job: static analysis must pass for merge.
   # Always publishes a JSON artifact + markdown summary for fast diagnosis.
   lint:

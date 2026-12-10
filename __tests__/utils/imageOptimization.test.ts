@@ -148,6 +148,28 @@ describe('utils/imageOptimization', () => {
       }
     })
 
+    it('adds w after rewriting upstream private media onto the page origin', () => {
+      const previousApiUrl = process.env.EXPO_PUBLIC_API_URL
+      const previousE2e = process.env.EXPO_PUBLIC_E2E
+      process.env.EXPO_PUBLIC_API_URL = 'http://127.0.0.1:8095/api'
+      process.env.EXPO_PUBLIC_E2E = 'true'
+
+      try {
+        const result = optimizeImageUrl(
+          'http://127.0.0.1:8010/travel-image/646/conversions/abc.webp',
+          { width: 640 },
+        )!
+        const url = new URL(result)
+        expect(url.origin).toBe('http://127.0.0.1:8095')
+        expect(url.pathname).toBe('/travel-image/646/conversions/abc.webp')
+        expect(url.searchParams.get('w')).toBe('640')
+      } finally {
+        process.env.EXPO_PUBLIC_API_URL = previousApiUrl
+        if (previousE2e == null) delete process.env.EXPO_PUBLIC_E2E
+        else process.env.EXPO_PUBLIC_E2E = previousE2e
+      }
+    })
+
     it('adds width/height/quality/format/fit params and respects dpr on web', () => {
       withPlatform('web', () => {
         ;(window as any).devicePixelRatio = 2

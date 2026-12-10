@@ -7,8 +7,8 @@ React Native codebase. Репозиторий содержит frontend/app и �
 
 ## Стек
 
-- Expo SDK 57, Expo Router 57
-- React 19.2, React Native 0.86, React Native Web
+- Expo SDK 58, Expo Router 58
+- React 19.3, React Native 0.88, React Native Web 0.21
 - TypeScript 6 в strict mode
 - TanStack Query для server state, Zustand для client state
 - Leaflet на web и Leaflet в WebView для основных native-карт

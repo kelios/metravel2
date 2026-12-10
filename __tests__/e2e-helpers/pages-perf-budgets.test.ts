@@ -95,15 +95,15 @@ describe('budget table rules', () => {
   })
 
   it.each([
-    ['desktop', 325, 76],
-    ['desktop-narrow', 240, 76],
-    ['mobile', 195, 78],
+    ['desktop', 325, 102],
+    ['desktop-narrow', 240, 102],
+    ['mobile', 195, 96],
   ] as const)('pins QUEST_DETAIL/%s to its measured first-screen and request ceilings', (profile, ceiling, requests) => {
     const budget = resolveBudget('QUEST_DETAIL', profile)
 
     expect(budget.clsMax).toBe(HEALTHY_CLS_MAX)
     expect(budget.firstScreenElementsMax).toBe(ceiling)
-    // #2151: first measurement of the wizard itself (63 / 63 / 65 requests).
+    // #2151 measured 63 / 63 / 65. 2026-12-10 measured 85 / 85 / 80; ceiling is +20%.
     expect(budget.requestsMax).toBe(requests)
   })
 

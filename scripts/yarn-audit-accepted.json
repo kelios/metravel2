@@ -20,6 +20,55 @@
       "severity": "low",
       "reviewBy": "2027-02-14",
       "reason": "Исправленной версии нет. Уязвим только getSemanticHTML(); редактор статей читает quill.root.innerHTML, а вызов getSemanticHTML запрещён правилом quill-html-export в scripts/guard-rich-text-sinks.js."
+    },
+    {
+      "id": "GHSA-c859-jr93-m5j4",
+      "module": "minimatch",
+      "severity": "moderate",
+      "reviewBy": "2027-03-10",
+      "reason": "Исправление только в minimatch 11.0.8, а eslint, typescript-eslint, jest, glob и babel-plugin-module-resolver требуют 3/8/9/10, поэтому общий resolutions в yarn 1 невозможен. Уязвим только minimatch.escape(); шаблоны задаём мы сами в конфигах сборки и тестов, пользовательский ввод в minimatch не попадает."
+    },
+    {
+      "id": "GHSA-qxr8-q827-836c",
+      "module": "glob",
+      "severity": "moderate",
+      "reviewBy": "2027-03-10",
+      "reason": "Исправление только в glob 14.0.6; expo и jest требуют glob 13, рядом живут потребители glob@^7/^9/^10 с другим API, общий resolutions в yarn 1 невозможен. Шаблоны ignore задаём мы сами при сборке и тестах, пользовательский ввод в glob не попадает."
+    },
+    {
+      "id": "GHSA-c6wh-w8c3-cv3g",
+      "module": "glob",
+      "severity": "moderate",
+      "reviewBy": "2027-03-10",
+      "reason": "Исправление только в glob 14.0.6 (та же причина, что у GHSA-qxr8-q827-836c). Обход абсолютного ignore требует фигурных скобок в root/cwd; пути сборки и тестов наши и скобок не содержат."
+    },
+    {
+      "id": "GHSA-6jpm-p5cq-9q44",
+      "module": "terser",
+      "severity": "moderate",
+      "reviewBy": "2027-03-10",
+      "reason": "Утечка sourcesContent из входной карты исходников. Terser приходит через metro-minify-terser только при сборке; build-prod.sh не публикует .map, входных карт мы не подаём. Подъём до 5.51.3 меняет минифицированные байты eager-чанков, бюджет которых без запаса, поэтому — отдельным подъёмом с замером бюджета."
+    },
+    {
+      "id": "GHSA-4x64-245j-54h4",
+      "module": "css-what",
+      "severity": "moderate",
+      "reviewBy": "2027-03-10",
+      "reason": "Исправление только в css-what 8, а css-select@5 из react-native-svg требует ^6. Парсер селекторов работает лишь в CSS-API react-native-svg (SvgCss/SvgXml), которые в коде не используются; селекторы из внешнего ввода не разбираются."
+    },
+    {
+      "id": "GHSA-2xp8-p559-r942",
+      "module": "css-what",
+      "severity": "moderate",
+      "reviewBy": "2027-03-10",
+      "reason": "Та же цепочка, что у GHSA-4x64-245j-54h4: css-what@6 только через CSS-API react-native-svg (SvgCss/SvgXml), который в коде не используется."
+    },
+    {
+      "id": "GHSA-9j36-46c5-8qff",
+      "module": "css-what",
+      "severity": "moderate",
+      "reviewBy": "2027-03-10",
+      "reason": "Та же цепочка, что у GHSA-4x64-245j-54h4: css-what@6 только через CSS-API react-native-svg (SvgCss/SvgXml), который в коде не используется."
     }
   ]
 }

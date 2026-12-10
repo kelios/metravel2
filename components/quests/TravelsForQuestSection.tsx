@@ -4,6 +4,7 @@ import { useRouter, type Href } from 'expo-router'
 
 import QuestEditorialText, { renderQuestEditorialText } from './QuestEditorialText'
 import UnifiedTravelCard from '@/components/ui/UnifiedTravelCard'
+import { useProgressiveLoad, type ProgressiveLoadConfig } from '@/hooks/useProgressiveLoading'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useTravelsForQuest } from '@/hooks/useTravelsForQuest'
@@ -18,6 +19,16 @@ const MAX_TRAVELS = 4
 // first actual quest stop. Keep the web detail block local and say so in its copy;
 // a country, title match or an unverified semantic neighbour is not evidence.
 const MAX_QUEST_START_DISTANCE_KM = 3
+
+// Web detail only. The near-location body is ~300 KB and the cards sit below
+// the first screen, inside the quest scroller. No timer: a fallback would
+// download it for every open. City hub (`nearQuestStart` false) stays eager.
+// Native loads at once. Registry: docs/RULES.md, web loading policy.
+const NEAR_QUEST_LOAD_CONFIG: ProgressiveLoadConfig = {
+  priority: 'low',
+  threshold: 0,
+  disableFallbackOnWeb: true,
+}
 
 type Props = {
   cityName?: string | null
@@ -61,14 +72,19 @@ export function TravelsForQuestSection({ cityName, countryName, countryCode, coo
     return { coords: hasFirst ? [first] : [] }
   }, [cityName, countryName, countryCode, coords, nearQuestStart])
   const hasScope = !nearQuestStart || Boolean(query.coords?.length)
-  const { matches: found } = useTravelsForQuest(query, {
+  const { shouldLoad: sectionVisible, setElementRef } = useProgressiveLoad({
+    ...NEAR_QUEST_LOAD_CONFIG,
+    enabled: nearQuestStart && hasScope,
+  })
+  const travelsReady = !nearQuestStart || sectionVisible
+  const { matches: found, loading } = useTravelsForQuest(query, {
     // One bounded response. Allow a small buffer before applying the 3 km/unique filters.
     limit: (nearQuestStart ? MAX_TRAVELS * 2 : MAX_TRAVELS) + (excludeTravelId == null ? 0 : 1),
-    enabled: hasScope,
+    enabled: hasScope && travelsReady,
     authoritativeOnly: nearQuestStart,
   })
   const matches = useMemo(() => {
-    if (!hasScope) return []
+    if (!hasScope || !travelsReady) return []
     const seen = new Set<number>()
     return found.filter(({ travel, distanceKm }) => {
       const id = Number(travel.id)
@@ -79,9 +95,15 @@ export function TravelsForQuestSection({ cityName, countryName, countryCode, coo
       seen.add(id)
       return true
     }).slice(0, MAX_TRAVELS)
-  }, [hasScope, found, excludeTravelId, nearQuestStart])
+  }, [hasScope, travelsReady, found, excludeTravelId, nearQuestStart])
 
-  if (!matches.length) return null
+  if (!matches.length) {
+    // 1px, not 0: the observer never fires on a target with no area, and there is no timer.
+    if (nearQuestStart && hasScope && (!sectionVisible || loading)) {
+      return <View ref={setElementRef} style={styles.anchor} testID="quest-travels-anchor" />
+    }
+    return null
+  }
 
   const heading = nearQuestStart
     ? i18nT('aiPicksStatic:similar.questTitle')
@@ -161,6 +183,10 @@ function createStyles(colors: ThemedColors, isNarrowLayout: boolean) {
     section: {
       marginTop: 24,
       gap: 4,
+    },
+    anchor: {
+      width: '100%',
+      height: 1,
     },
     title: {
       fontSize: 18,

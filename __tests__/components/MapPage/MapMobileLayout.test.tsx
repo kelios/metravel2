@@ -292,6 +292,38 @@ describe('MapMobileLayout', () => {
     expect(mockSnapToHalf).not.toHaveBeenCalled()
   })
 
+  // Регрессия: упавший поиск мест вдоль маршрута выглядел пустой картой без сообщения.
+  it('shows a retry toast on the map when the search along the route failed', async () => {
+    const retry = jest.fn()
+    const screen = await render(
+      <MapMobileLayout
+        mapComponent={<View testID="mock-map" />}
+        travelsData={[]}
+        totalCount={0}
+        coordinates={{ latitude: 53.9, longitude: 27.56 }}
+        transportMode="car"
+        buildRouteTo={jest.fn()}
+        onCenterOnUser={jest.fn()}
+        onOpenFilters={jest.fn()}
+        filtersPanelProps={{
+          Component: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
+          Panel: () => <View />,
+          contextValue: { mode: 'route', setMode: jest.fn(), filterValue: {}, routeSearch: { retry } },
+        } as any}
+      />,
+    )
+
+    expect(screen.getByText('Не удалось загрузить результаты.')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('map-route-search-retry'))
+    expect(retry).toHaveBeenCalledTimes(1)
+
+    // Открытая шторка маршрута показывает сбой сама — плашка над ней не висит.
+    await act(async () => {
+      mockMapBottomSheet.mock.calls.at(-1)?.[0]?.onStateChange('half')
+    })
+    expect(screen.queryByTestId('map-route-search-error-toast')).toBeNull()
+  })
+
   it('hides search-this-area when the map sheet is open', async () => {
     const screen = await render(
       <MapMobileLayout

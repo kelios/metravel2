@@ -58,6 +58,25 @@ const getPublicApiOrigin = (): string | null => {
   }
 };
 
+const isProxyMediaPath = (pathname: string): boolean =>
+  MEDIA_FILE_PATH.test(pathname) ||
+  PROXY_MEDIA_PREFIX.test(pathname) ||
+  LEGACY_RESIZE_PREFIX.test(pathname);
+
+// E2E отдаёт страницу с web-origin (прокси), а Django пишет абсолютные media-URL
+// своим upstream-хостом. Такой путь — наш прокси, и ему нужна та же лестница `w`.
+// Вне e2e переписываем только когда страница сама открыта на публичном origin.
+// Чужой порт при другом location не переписываем.
+const shouldRewritePrivateMediaOntoPublicOrigin = (publicOrigin: string | null): boolean => {
+  if (String(process.env.EXPO_PUBLIC_E2E || '').trim().toLowerCase() === 'true') return true;
+  if (!publicOrigin) return false;
+  try {
+    return typeof window !== 'undefined' && window.location?.origin === publicOrigin;
+  } catch {
+    return false;
+  }
+};
+
 const isTestEnv = () =>
   typeof process !== 'undefined' &&
   (process.env as Record<string, unknown>)?.NODE_ENV === 'test';
@@ -251,6 +270,18 @@ export function optimizeImageUrl(
     // Exported assets are immutable files, not image-proxy endpoints. Query
     // variants download identical bytes and split the cache on hydration.
     if (/^\/assets\//i.test(parsedUrl.pathname)) return sourceUrl;
+
+    if (
+      publicOrigin &&
+      isPrivateOrLocalHost(parsedUrl.hostname) &&
+      parsedUrl.origin !== publicOrigin &&
+      shouldRewritePrivateMediaOntoPublicOrigin(publicOrigin) &&
+      isProxyMediaPath(parsedUrl.pathname)
+    ) {
+      const target = new URL(publicOrigin);
+      parsedUrl.protocol = target.protocol;
+      parsedUrl.host = target.host;
+    }
 
     // Local dev/E2E still serves first-party media through the configured API
     // origin, so it must exercise the same proxy parameters as production.

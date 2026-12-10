@@ -26,6 +26,7 @@ jest.mock('@/api/plannedTrips', () => ({ fetchPlannedTrip: jest.fn() }));
 jest.mock('@/api/publicTrips', () => ({ fetchPublicTrip: jest.fn() }));
 
 const APP_DIR = path.resolve(__dirname, '../../app');
+const REDIRECT_ONLY_SCREEN = /export default function \w+\(\)\s*\{\s*return <Redirect\b[^>]*\/>\s*;?\s*\}/;
 
 function collectStaticRoutes(dir: string, prefix = ''): string[] {
   const out = new Set<string>();
@@ -38,6 +39,9 @@ function collectStaticRoutes(dir: string, prefix = ''): string[] {
       continue;
     }
     if (!/\.tsx$/.test(name)) continue;
+    // Экран, который только перенаправляет (корни языков `/be`… из #69), сам
+    // крошек не рисует: их покажет страница назначения, у которой свой роут.
+    if (REDIRECT_ONLY_SCREEN.test(fs.readFileSync(path.join(dir, name), 'utf8'))) continue;
     const base = name.replace(/\.(web|native)\.tsx$/, '').replace(/\.tsx$/, '');
     if (base === 'index') {
       if (prefix) out.add(prefix);

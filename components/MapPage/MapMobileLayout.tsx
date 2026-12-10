@@ -552,7 +552,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
   const {
     radiusBadge, listBadge, listHeaderSummaryText, handleRadiusSelect,
     nextRadiusOption, showEmptyStateToast, handleExpandRadiusFromToast,
-    showAllPlacesButton,
+    showAllPlacesButton, routeSearchRetry,
   } = useMapMobilePointSummary({
     activeRadius, totalCount, loadedCount: travelsData.length, filtersContextProps,
     routeMode, sheetState, hasSelectedPlace, activePopover, activeFilterItems,
@@ -758,14 +758,14 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
 
         {/* Плашка «В этой области ничего не нашлось» — над «Искать в этой
             области» / FAB «Маршрут», чтобы не перекрывать ни их, ни нижний док. */}
-        {showEmptyStateToast && (!filtersContextProps?.placeSearch?.status || filtersContextProps.placeSearch.status === 'empty') && (
+        {(routeSearchRetry || (showEmptyStateToast && (!filtersContextProps?.placeSearch?.status || filtersContextProps.placeSearch.status === 'empty'))) && (
           <MapEmptyStateToast
             colors={colors}
             nextRadiusOption={nextRadiusOption}
             onExpandRadius={handleExpandRadiusFromToast}
             hasActiveFilters={hasActiveFilters}
             onResetFilters={onResetFilters}
-            bottom={emptyStateToastBottom}
+            bottom={emptyStateToastBottom} onRetry={routeSearchRetry}
           />
         )}
 

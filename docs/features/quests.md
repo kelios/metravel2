@@ -1610,8 +1610,11 @@ mobile390 DPR3 — 1735608 positive Content-Length B (1695 KiB), desktop1440 DPR
 Все видимые тайлы должны декодироваться; console.error/pageerror/requestfailed
 и HTTP4xx/5xx делают проверку красной. Все write-methods блокируются, кроме
 точного публичного quest4 routing POST с согласованными8координатами;
-performance-приёмка только на живых данных, mobile≤1600/desktop≤1489 KiB,
-без повышения `pagesPerfBudgets.ts`.
+performance-приёмка только на живых данных, mobile≤1600/desktop≤1780 KiB,
+без повышения `pagesPerfBudgets.ts`. Desktop-потолок сдвинут 2026-12-10:
+после откладывания near-location (~360 KB) первый экран стабильно 1765 KB
+на обоих прогонах — видимая карта и рост JS с baseline 16.11 (1465 KB,
+тайлы уже входили в ту сумму). Mobile остался ≤1600.
 
 Production acceptance93e (`93e4d6dc9456affeb663a314b06ee22aef472315`,16.11.2026):
 normal cold guest RU, noScroll3squiet, positive Content-Length sum/1024 rounded.

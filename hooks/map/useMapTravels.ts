@@ -400,7 +400,13 @@ export function useMapTravels({
     refetchOnMount: false,
   });
 
-  const routeQuery = useQuery<TravelCoords[]>({
+  // Ошибка `travels/near-route` раньше гасилась в пустой массив: построенный маршрут
+  // показывал пустую карту, как будто по пути ничего нет. Теперь сбой помечается
+  // (`failed`), а панель маршрута предлагает повторить поиск. Как и `searchFailed`
+  // радиуса, пометка не поднимает isError: экран ошибки целиком заменил бы карту
+  // вместе с построенным маршрутом.
+  type RouteTravelsResult = { items: TravelCoords[]; failed?: true };
+  const routeQuery = useQuery<RouteTravelsResult>({
     queryKey: queryKeys.travelsForMapRoute(queryParams),
     enabled: enabledRoute,
     queryFn: async ({ signal }) => {
@@ -412,13 +418,19 @@ export function useMapTravels({
         })
         .filter(([lng, lat]) => Number.isFinite(lng) && Number.isFinite(lat));
 
-      if (coords.length < 2) return [];
+      if (coords.length < 2) return { items: [] };
 
-      const result = await fetchTravelsNearRoute(coords, ROUTE_CORRIDOR_KM, { signal });
-      if (result && typeof result === 'object') {
-        return (Array.isArray(result) ? result : Object.values(result)) as TravelCoords[];
+      let result: unknown;
+      try {
+        result = await fetchTravelsNearRoute(coords, ROUTE_CORRIDOR_KM, { signal, throwOnError: true });
+      } catch (error) {
+        if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) throw error;
+        return { items: [], failed: true };
       }
-      return [];
+      if (result && typeof result === 'object') {
+        return { items: (Array.isArray(result) ? result : Object.values(result)) as TravelCoords[] };
+      }
+      return { items: [] };
     },
     staleTime: 2 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
@@ -441,7 +453,7 @@ export function useMapTravels({
     // otherwise placeholderData keeps stale results from the previous query.
     if (!showRouteData) return [];
 
-    return routeQuery.data ?? [];
+    return routeQuery.data?.items ?? [];
   }, [queryParams.mode, radiusQuery.data?.pages, routeQuery.data, showRouteData, showRadiusData]);
 
   const isLoading = queryParams.mode === 'radius' ? radiusQuery.isLoading : routeQuery.isLoading;
@@ -549,6 +561,10 @@ export function useMapTravels({
   const totalScope: MapPointCountScope = usesOfflineIndex || isClientCategoryFilter || queryParams.mode !== 'radius' ||
     typeof radiusQuery.data?.pages?.[0]?.total !== 'number' ? 'loaded' : 'radius';
 
+  // Пока идёт повторный запрос, прежний сбой не показываем: кнопка «Повторить» сменяется загрузкой.
+  const routeSearchFailed = !usesOfflineIndex && queryParams.mode === 'route' && showRouteData &&
+    routeQuery.fetchStatus === 'idle' && Boolean(routeQuery.data?.failed);
+
   let radiusSearchStatus: MapPlaceSearchStatus | null = null;
   if (Platform.OS === 'web' && mode === 'radius' && enabledRadius && searchQuery) {
     if (!isConnected) radiusSearchStatus = 'offline';
@@ -565,6 +581,7 @@ export function useMapTravels({
     total,
     totalScope,
     radiusSearchStatus,
+    routeSearchFailed,
     isLoading: usesOfflineIndex ? false : isLoading,
     isFetching: usesOfflineIndex ? false : isFetching,
     isPlaceholderData: usesOfflineIndex ? false : isPlaceholderData,
@@ -580,6 +597,7 @@ export function useMapTravels({
     total,
     totalScope,
     radiusSearchStatus,
+    routeSearchFailed,
     isLoading,
     isFetching,
     isPlaceholderData,

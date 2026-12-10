@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, ReactNode } from 'react';
 import type { RoutePoint } from '@/types/route';
 import type { LatLng } from '@/types/coordinates';
-import type { MapCitySelection, MapPlaceSearchFeedback, MapUiApi } from '@/types/mapUi';
+import type { MapCitySelection, MapPlaceSearchFeedback, MapRouteSearchFeedback, MapUiApi } from '@/types/mapUi';
 import type { MapPointCountScope } from '@/utils/mapPointCount';
 
 type CategoryOption = string | { id?: string | number; name?: string; value?: string };
@@ -41,6 +41,8 @@ export interface FiltersContextValue {
   resultsTotal?: number;
   resultsTotalScope?: MapPointCountScope;
   placeSearch?: MapPlaceSearchFeedback;
+  /** Сбой поиска мест вдоль маршрута; панель маршрута показывает ошибку и «Повторить». */
+  routeSearch?: MapRouteSearchFeedback;
   /** #3567: выбор «Откуда едем» — центр радиуса, снять текст, перевести вид. */
   selectDepartureCity?: (city: MapCitySelection) => void;
   // #211 — карта/список грузятся или фильтры дебаунсятся (для гейта empty-state).
@@ -144,6 +146,7 @@ const FILTERS_CONTEXT_KEYS = [
   'resultsTotal',
   'resultsTotalScope',
   'placeSearch',
+  'routeSearch',
   'selectDepartureCity',
   'isBusy',
   'isMobile',

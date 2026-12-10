@@ -1,4 +1,4 @@
-import type { MapCitySelection, MapPlaceSearchFeedback } from '@/types/mapUi'
+import type { MapCitySelection, MapPlaceSearchFeedback, MapRouteSearchFeedback } from '@/types/mapUi'
 import React, { Suspense, useMemo } from 'react'
 import { Platform, ScrollView, Text, View } from 'react-native'
 
@@ -75,6 +75,7 @@ interface FiltersPanelBodyProps {
   endAddress: string
   routingLoading?: boolean
   routingError?: string | boolean | null
+  routeSearch?: MapRouteSearchFeedback
   routeDistance?: number | null
   routeDuration?: number | null
   routeElevationGain?: number | null
@@ -115,6 +116,7 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
   endAddress,
   routingLoading,
   routingError,
+  routeSearch,
   routeDistance,
   routeDuration,
   routeElevationGain,
@@ -234,6 +236,7 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
             endAddress={endAddress}
             routingLoading={routingLoading}
             routingError={routingError}
+            routeSearch={routeSearch}
             routeDistance={routeDistance}
             routeDuration={routeDuration}
             routeElevationGain={routeElevationGain}

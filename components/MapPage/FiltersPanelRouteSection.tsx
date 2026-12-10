@@ -3,6 +3,7 @@ import { Platform, Text, View } from 'react-native'
 import { haversineMeters as haversineMetersLatLng } from '@/utils/geoDistance'
 
 import Button from '@/components/ui/Button'
+import Chip from '@/components/ui/Chip'
 import IconButton from '@/components/ui/IconButton'
 import RouteBuilder, { type RouteAddressDrafts } from '@/components/MapPage/RouteBuilder'
 import RoutingStatus from '@/components/MapPage/RoutingStatus'
@@ -14,6 +15,7 @@ import { RouteValidator } from '@/utils/routeValidator'
 import type { ThemedColors } from '@/hooks/useTheme'
 import type { MapRouteAddressSelect } from '@/context/MapFiltersContext'
 import type { RoutePoint } from '@/types/route'
+import type { MapRouteSearchFeedback } from '@/types/mapUi'
 import {
   getTransportLabel,
   getTransportModes,
@@ -77,6 +79,8 @@ interface FiltersPanelRouteSectionProps {
   endAddress: string
   routingLoading?: boolean
   routingError?: string | boolean | null
+  /** Есть только при сбое `travels/near-route`: без него пустая карта читалась как «по пути ничего нет». */
+  routeSearch?: MapRouteSearchFeedback
   routeDistance?: number | null
   routeDuration?: number | null
   routeElevationGain?: number | null
@@ -102,6 +106,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
   endAddress,
   routingLoading,
   routingError,
+  routeSearch,
   routeDistance,
   routeDuration,
   routeElevationGain,
@@ -289,6 +294,15 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
             />
           </View>
         </RouteStepBlock>
+      )}
+
+      {mode === 'route' && routeSearch && (
+        <View testID="route-places-search-error">
+          <Text accessibilityLiveRegion="polite" style={styles.lightStepHint}>
+            {i18nT('map:placeSearch.error')}
+          </Text>
+          <Chip label={i18nT('map:placeSearch.retry')} onPress={routeSearch.retry} testID="route-places-search-retry" />
+        </View>
       )}
 
       {!onAddressSelect && mode === 'route' && routePoints.length > 0 && (

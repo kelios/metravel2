@@ -17,6 +17,22 @@ const routeData = {
 }
 type Slug = keyof typeof routeData
 
+/** The near-location block stays a 1px anchor until the quest scroller brings it on screen. */
+async function revealQuestTravels(page: Page) {
+  const anchor = page.getByTestId('quest-travels-anchor')
+  const block = page.getByRole('region', { name: region, exact: true })
+  await expect.poll(async () => {
+    if (await block.count()) return 'ready'
+    if (await anchor.count()) {
+      await anchor.evaluate((node) => {
+        node.scrollIntoView({ block: 'center', inline: 'nearest' })
+      }).catch(() => undefined)
+    }
+    return 'waiting'
+  }, { timeout: 15_000 }).toBe('ready')
+  return block
+}
+
 function article(id: number, name: string, slug: string, distance_km: number | null) {
   return { travel: { id, name, slug, url: `https://metravel.by/travels/${slug}`, gallery: [] }, score: 100, distance_km }
 }
@@ -147,7 +163,7 @@ for (const width of [390, 1440]) {
     test('@smoke quest article cards require a verified nearby stop, not the same country (#3627)', async ({ page }) => {
       const { path, first, scopeQueries } = await setupQuest(page, 'e2e-brest-print')
       await page.goto(path, { waitUntil: 'domcontentloaded' })
-      const block = page.getByRole('region', { name: region, exact: true })
+      const block = await revealQuestTravels(page)
       await expect(block).toHaveCount(1)
       await expect(block.getByTestId('quest-travel-card-664')).toBeVisible()
       await expect(block.getByTestId('quest-travel-card-355')).toBeVisible()
@@ -166,6 +182,11 @@ test('@smoke a settled unverified recommendation response leaves no quest articl
   )
   await page.goto(path, { waitUntil: 'domcontentloaded' })
   await expect(page.getByTestId('quest-intro-start')).toBeVisible()
+  const anchor = page.getByTestId('quest-travels-anchor')
+  await expect(anchor).toBeAttached()
+  await anchor.evaluate((node) => {
+    node.scrollIntoView({ block: 'center', inline: 'nearest' })
+  })
   expect((await (await near).json()).count).toBe(2)
   await page.evaluate(() => new Promise<void>((resolve) => {
     requestAnimationFrame(() => { requestAnimationFrame(() => resolve()) })
@@ -178,7 +199,7 @@ test('@smoke a settled unverified recommendation response leaves no quest articl
 test('@smoke a verified stop retains a multi-city article in the quest recommendations (#3627)', async ({ page }) => {
   const { path } = await setupQuest(page, 'e2e-krakow-print')
   await page.goto(path, { waitUntil: 'domcontentloaded' })
-  const block = page.getByRole('region', { name: region, exact: true })
+  const block = await revealQuestTravels(page)
   await expect(block.getByTestId('quest-travel-card-568')).toBeVisible()
   await expect(block.getByTestId('quest-travel-card-177')).toBeVisible()
   await expect(block.getByTestId('quest-travel-card-646')).toHaveCount(0)

@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useRouteStore } from '@/stores/routeStore';
 import { createCollator } from '@/i18n';
 import type { TravelCoords } from '@/types/types';
-import type { MapCitySelection, MapPlaceSearchFeedback, MapUiApi } from '@/types/mapUi';
+import type { MapCitySelection, MapPlaceSearchFeedback, MapRouteSearchFeedback, MapUiApi } from '@/types/mapUi';
 import type { MapPointCountScope } from '@/utils/mapPointCount';
 import type { useMapFilters } from '@/hooks/map/useMapFilters';
 import type { useMapOverlays } from '@/hooks/map/useMapOverlays';
@@ -53,6 +53,7 @@ interface UseMapFiltersPanelPropsParams extends FiltersPick, OverlaysPick, Route
   travelsCount: number;
   resultsTotalScope?: MapPointCountScope;
   placeSearch?: MapPlaceSearchFeedback;
+  routeSearch?: MapRouteSearchFeedback;
   /** #3567: «Откуда едем» на любой платформе (placeSearch есть только на web). */
   selectDepartureCity?: (city: MapCitySelection) => void;
   isMobile: boolean;
@@ -100,6 +101,7 @@ export function useMapFiltersPanelProps(params: UseMapFiltersPanelPropsParams) {
     travelsCount,
     resultsTotalScope,
     placeSearch,
+    routeSearch,
     selectDepartureCity,
     isMobile,
     mapUiApi,
@@ -257,6 +259,7 @@ export function useMapFiltersPanelProps(params: UseMapFiltersPanelPropsParams) {
       resultsTotal: travelsCount,
       resultsTotalScope,
       placeSearch,
+      routeSearch,
       selectDepartureCity,
       isMobile,
       mapUiApi,
@@ -276,6 +279,7 @@ export function useMapFiltersPanelProps(params: UseMapFiltersPanelPropsParams) {
       travelsCount,
       resultsTotalScope,
       placeSearch,
+      routeSearch,
       selectDepartureCity,
       isMobile,
       mapUiApi,

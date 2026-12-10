@@ -368,6 +368,7 @@ export function useMapController({
     radiusQuery,
     placeSearchStatus,
     retryPlaceSearch,
+    routeSearchFailed,
   } = dataController;
 
   const categorySelection = useMemo(
@@ -695,6 +696,7 @@ export function useMapController({
     radiusQuery,
     placeSearchStatus,
     retryPlaceSearch,
+    routeSearchFailed,
     allTravelsData,
     travelsData,
     total,

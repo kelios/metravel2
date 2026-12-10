@@ -6,6 +6,7 @@ const {
   loadAcceptedAdvisories,
   parseAcceptedAdvisories,
   runAudit,
+  AUDIT_MAX_BUFFER_BYTES,
 } = require('../../scripts/yarn-audit-high')
 
 const fixture = (name: string) => fs.readFileSync(
@@ -31,6 +32,21 @@ const validZeroAudit = `${JSON.stringify({
 })}\n`
 
 describe('yarn audit high wrapper', () => {
+  it('reads the full multi-megabyte audit stream instead of dying on the default 1 MiB buffer', () => {
+    let options: { maxBuffer?: number } = {}
+    runAudit({
+      spawnAudit: (_cmd: string, _args: string[], spawnOptions: { maxBuffer?: number }) => {
+        options = spawnOptions
+        return { status: 0, stdout: validZeroAudit, stderr: '' }
+      },
+      stdout: { write: () => true },
+      stderr: { write: () => true },
+    })
+
+    expect(AUDIT_MAX_BUFFER_BYTES).toBeGreaterThanOrEqual(64 * 1024 * 1024)
+    expect(options.maxBuffer).toBe(AUDIT_MAX_BUFFER_BYTES)
+  })
+
   it('fails closed for a JSON registry error and unsuccessful child exit', () => {
     const secretSentinel = 'synthetic-registry-token-never-print'
     const stdout: string[] = []

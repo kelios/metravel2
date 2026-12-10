@@ -16,6 +16,8 @@ interface PointSummaryParams {
     resultsTotalScope?: MapPointCountScope
     isBusy?: boolean
     onFilterChange?: (field: string, value: unknown) => void
+    /** Есть только при сбое поиска мест вдоль маршрута. */
+    routeSearch?: { retry: () => void }
   } | null
   routeMode: 'radius' | 'route'
   sheetState: string
@@ -64,11 +66,16 @@ export function useMapMobilePointSummary({
   const nextRadiusOption = useMemo(
     () => getNextRadiusOption(radiusOptions, currentRadiusKm), [radiusOptions, currentRadiusKm],
   )
+  // Плашка поверх карты — только при свёрнутой шторке без карточки места и поповера:
+  // открытая шторка сама показывает и пустую выдачу, и сбой маршрута с «Повторить».
+  const mapToastAllowed = sheetState === 'collapsed' && !hasSelectedPlace && !activePopover
   const showEmptyStateToast = shouldShowMapEmptyState({
     mode: routeMode === 'route' ? 'route' : 'radius',
     totalPoints: displayCount,
     isBusy: Boolean(filtersContextProps?.isBusy),
-  }) && sheetState === 'collapsed' && !hasSelectedPlace && !activePopover
+  }) && mapToastAllowed
+  // Сбой `travels/near-route` иначе выглядел бы пустой картой, как «по пути ничего нет».
+  const routeSearchRetry = mapToastAllowed ? filtersContextProps?.routeSearch?.retry : undefined
   const handleExpandRadiusFromToast = useCallback(
     (radiusId: string) => { onFilterChange?.('radius', radiusId) }, [onFilterChange],
   )
@@ -85,5 +92,6 @@ export function useMapMobilePointSummary({
   return {
     radiusBadge, listBadge, listHeaderSummaryText, handleRadiusSelect,
     nextRadiusOption, showEmptyStateToast, handleExpandRadiusFromToast, showAllPlacesButton,
+    routeSearchRetry,
   }
 }

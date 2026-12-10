@@ -50,6 +50,11 @@ export type MapPlaceSearchFeedback = {
   selectCity?: (city: MapCitySelection) => void;
 };
 
+/** Сбой поиска мест вдоль построенного маршрута (`travels/near-route`); нет сбоя — нет объекта. */
+export type MapRouteSearchFeedback = {
+  retry: () => void;
+};
+
 export type MapCitySelection = {
   lat: number;
   lng: number;

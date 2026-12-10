@@ -174,9 +174,21 @@ export function createQuestFixture(options: QuestFixtureOptions): QuestFixture {
     await page.goto(`/quests/${questCity.id}/${questId}`, { waitUntil: 'domcontentloaded' })
     const startButton = page.getByRole('button', { name: 'Начать квест' })
     await expect(startButton).toBeVisible({ timeout: 60_000 })
-    // Await our stub's fulfilled response rather than Response.finished(): the
-    // latter stalled three parallel specs for 120s with the intro already ready.
-    await expect.poll(() => recommendationsFulfilled, { timeout: 10_000 }).toBe(true)
+    // The empty near-location stub used to be awaited on every intro. Quest
+    // detail now fetches that list only once its anchor is visible, so a 390px
+    // intro never sends the request. Wait for the stub when the anchor is
+    // already on screen; otherwise continue. Response.finished() is not used:
+    // it stalled three parallel specs for 120s with the intro already ready.
+    await expect.poll(async () => {
+      if (recommendationsFulfilled) return 'ready'
+      const anchor = page.getByTestId('quest-travels-anchor')
+      if ((await anchor.count()) === 0) return 'waiting'
+      const inView = await anchor.evaluate((node) => {
+        const box = node.getBoundingClientRect()
+        return box.bottom > 0 && box.top < window.innerHeight && box.width > 0
+      }).catch(() => true)
+      return inView ? 'waiting' : 'ready'
+    }, { timeout: 10_000 }).toBe('ready')
     await options.beforeStart?.(page)
     await startButton.click()
   }

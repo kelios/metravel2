@@ -228,6 +228,20 @@ describe('FiltersPanel', () => {
     expect(useDepartureOriginStore.getState().origin).toBeNull()
   })
 
+  // Регрессия: упавший поиск мест вдоль маршрута выглядел пустой картой без сообщения.
+  it('shows a failed search along the route with a retry in the route panel', async () => {
+    const retry = jest.fn()
+    const { getByTestId, getByText } = await renderWithTheme(<FiltersPanel />, {
+      ...defaultProps,
+      mode: 'route',
+      routeSearch: { retry },
+    })
+    expect(getByTestId('route-places-search-error')).toBeTruthy()
+    expect(getByText('Не удалось загрузить результаты.')).toBeTruthy()
+    await fireEvent.press(getByTestId('route-places-search-retry'))
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
   it('exposes the existing quest map as an internal discovery link', async () => {
     const { getByTestId } = await renderWithTheme(<FiltersPanel />)
     const link = getByTestId('map-quests-map-link')

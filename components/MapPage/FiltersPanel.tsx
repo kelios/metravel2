@@ -57,6 +57,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
     resultsTotal,
     resultsTotalScope,
     placeSearch,
+    routeSearch,
     selectDepartureCity,
     isMobile,
     closeMenu,
@@ -239,6 +240,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
         endAddress={endAddress}
         routingLoading={routingLoading}
         routingError={routingError}
+        routeSearch={routeSearch}
         routeDistance={routeDistance}
         routeDuration={routeDuration}
         routeElevationGain={routeElevationGain}

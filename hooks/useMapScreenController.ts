@@ -121,6 +121,7 @@ export function useMapScreenController() {
     radiusQuery,
     placeSearchStatus,
     retryPlaceSearch,
+    routeSearchFailed,
     searchAtCity,
     locationState,
     geoError,
@@ -292,6 +293,10 @@ export function useMapScreenController() {
     () => placeSearchScope ? { scope: placeSearchScope, status: placeSearchStatus, retry: retryPlaceSearch, selectCity } : undefined,
     [placeSearchScope, placeSearchStatus, retryPlaceSearch, selectCity],
   );
+  const routeSearch = useMemo(
+    () => routeSearchFailed ? { retry: () => { void refetchMapData(); } } : undefined,
+    [routeSearchFailed, refetchMapData],
+  );
 
   // #3567: адрес /map ↔ условия. Город отправления — общий модуль каталога и
   // карты (`from*`); радиус, текст и типы мест — useMapUrlStateSync. Оба только
@@ -341,6 +346,7 @@ export function useMapScreenController() {
     travelsCount,
     resultsTotalScope: totalScope,
     placeSearch,
+    routeSearch,
     selectDepartureCity: selectCity,
     isMobile,
     mapUiApi,

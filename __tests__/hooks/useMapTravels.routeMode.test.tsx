@@ -143,6 +143,25 @@ describe('useMapTravels — data source while a route is being built', () => {
     ))
   })
 
+  // Регрессия: ошибка `travels/near-route` превращалась в пустой массив — построенный
+  // маршрут показывал пустую карту без сообщения, как будто по пути ничего нет.
+  it('reports a failed corridor search instead of an empty route and clears it after a retry', async () => {
+    mockFetchTravelsNearRoute.mockRejectedValueOnce(new Error('HTTP 502: Bad Gateway'))
+    const { result } = await renderTravels('route', [
+      [27.56, 53.9],
+      [27.1, 53.5],
+    ])
+
+    await waitFor(() => expect(result.current.routeSearchFailed).toBe(true))
+    expect(result.current.allTravelsData).toEqual([])
+    expect(result.current.isError).toBe(false)
+    expect(mockFetchTravelsNearRoute.mock.calls[0][2]).toMatchObject({ throwOnError: true })
+
+    await result.current.refetch()
+    await waitFor(() => expect(result.current.routeSearchFailed).toBe(false))
+    expect(result.current.allTravelsData[0]).toMatchObject({ address: 'Corridor point' })
+  })
+
   it('still uses the radius query in plain radius mode', async () => {
     const { result } = await renderTravels('radius', [])
 

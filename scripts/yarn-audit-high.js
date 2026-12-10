@@ -297,9 +297,15 @@ const evaluateAuditResult = (result, policy = {}) => {
   return outcome;
 };
 
+// JSON-поток yarn audit — по строке на каждый путь до уязвимого пакета; на нашем дереве он
+// давно больше дефолтного maxBuffer spawnSync (1 МиБ), и тогда Node убивает дочерний процесс с
+// ENOBUFS, а проверка падает как «could not start», не показав ни одной находки.
+const AUDIT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
+
 const runAudit = ({ spawnAudit = spawnSync, stdout = process.stdout, stderr = process.stderr } = {}) => {
   const result = spawnAudit('yarn', ['audit', '--json'], {
     encoding: 'utf8',
+    maxBuffer: AUDIT_MAX_BUFFER_BYTES,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const outcome = evaluateAuditResult(result);
@@ -314,6 +320,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  AUDIT_MAX_BUFFER_BYTES,
   evaluateAuditResult,
   evaluateSuccessfulAudit,
   loadAcceptedAdvisories,
