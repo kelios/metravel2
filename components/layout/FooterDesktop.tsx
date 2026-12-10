@@ -132,12 +132,17 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
           alignItems: 'flex-end',
           gap: 8,
         },
+        // #3851: на 1280 ряд «соцсети 194 + ссылки + копирайт» обязан помещаться
+        // в одну строку во всех локалях — иначе высота панели зависит от метрик
+        // шрифта и текста кадра. Самая широкая подпись — RU, 721 px текста на macOS
+        // (Linux CI уже ~679): отступы ссылок 9×(2×3) + 8×4 = 86 px оставляют запас
+        // ~15 px на macOS и ~70 px на Linux. Отступ шире — снова перенос в RU.
         utilityRow: {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'flex-end',
-          gap: 6 as any,
-          // #1999: при нехватке ширины (1280px) ссылки переносятся на вторую
+          gap: 4 as any,
+          // #1999: при нехватке ширины (уже 1280px) ссылки переносятся на вторую
           // строку, а не ужимают строку копирайта с именем владельца до «…».
           flexWrap: 'wrap',
           flexShrink: 1,
@@ -177,6 +182,10 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
               cursor: 'pointer',
             } as any,
           }),
+        },
+        // #3851: текстовая ссылка ряда — узкие поля (см. бюджет ширины у utilityRow).
+        itemTextLink: {
+          paddingHorizontal: 3,
         },
         // Наведение мыши — состояние `hovered` у Pressable (#2036): ключи-псевдоклассы
         // в StyleSheet react-native-web компилирует в битое правило. Подъём снимается
@@ -291,6 +300,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
         testID={itemTestID}
         style={({ pressed, hovered }) => [
           styles.item,
+          !iconNode && styles.itemTextLink,
           hovered && styles.itemHovered,
           hovered && !pressed && styles.itemHoverLift,
           pressed && styles.pressed,

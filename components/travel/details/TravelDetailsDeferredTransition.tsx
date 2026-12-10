@@ -128,17 +128,34 @@ type MeasuredReserveSlack = {
 // The highest measured owner with a visible following frame owns the anchor. Fall back to the leaf when no
 // ancestor has one, then commit all heights before a single correction.
 const measuredTransitions = new WeakMap<HTMLElement, {
-  measure: () => boolean
+  measure: (holdShrink?: boolean) => boolean
   hasResponsiveWidthChange: () => boolean
   payloadState: () => 'settled' | 'pending' | 'unknown'
   captureReserveSlack: () => void
 }>()
 
-function measureAncestorTransitions(node: HTMLElement) {
+// #3855: a fresh ancestor payload (the map section swapping its loading frame
+// for excursions + route + points) is measured leaf by leaf within one commit.
+// Publishing it after the first leaf collapsed the map 1660 → 52 px, pulled
+// «Рядом» into view, and the next leaves — no longer seeing a fresh payload —
+// anchored it there: +1252 and +1887 px of scroll for 1531 px of growth (CLS
+// 0.5476 on article 470 at 1280). The fresh verdict is therefore pinned for the
+// commit, and the ancestor keeps its occupied height until the payload is whole;
+// growth still publishes at once, a real shrink leaves through the held release.
+const freshPayloadAncestors = new WeakSet<HTMLElement>()
+
+function pinFreshPayload(ancestor: HTMLElement) {
+  if (freshPayloadAncestors.has(ancestor)) return
+  freshPayloadAncestors.add(ancestor)
+  // A commit's layout effects run in one task; the pin ends with it.
+  queueMicrotask(() => freshPayloadAncestors.delete(ancestor))
+}
+
+function measureAncestorTransitions(node: HTMLElement, initialMeasurement = false) {
   const owner = findMeasuredScrollOwner(node)
   let ancestor = node.parentElement
   while (ancestor && ancestor !== owner) {
-    measuredTransitions.get(ancestor)?.measure()
+    measuredTransitions.get(ancestor)?.measure(initialMeasurement && freshPayloadAncestors.has(ancestor))
     ancestor = ancestor.parentElement
   }
 }
@@ -169,7 +186,9 @@ function findMeasuredTransactionAnchor(node: HTMLElement, initialMeasurement = f
       // A first measurement cannot treat new payload siblings as prior anchors.
       // Later measurements have a published reading frame; ancestor differences
       // can then be existing nested flow/reserve changes, not a fresh payload.
-      const freshPayload = initialMeasurement && transition.payloadState() !== 'settled'
+      const freshPayload = initialMeasurement &&
+        (freshPayloadAncestors.has(ancestor) || transition.payloadState() !== 'settled')
+      if (freshPayload) pinFreshPayload(ancestor)
       if (freshPayload || following) capture = following
       if (freshPayload) origin = ancestor
     } else if (initialMeasurement && ancestor.hasAttribute('data-deferred-transition-state')) {
@@ -279,7 +298,7 @@ export function TravelDetailsDeferredTransition({
   const measuredWidthRef = useRef<number | null>(null)
   const reserveSlackRef = useRef<MeasuredReserveSlack | null>(null)
   const currentReserveSlackCaptureRef = useRef<(() => void) | null>(null)
-  const currentMeasureRef = useRef<(() => boolean) | null>(null)
+  const currentMeasureRef = useRef<((holdShrink?: boolean) => boolean) | null>(null)
   const currentResponsiveWidthChangeRef = useRef<(() => boolean) | null>(null)
   const observerGenerationRef = useRef(0)
   const revealCorrectionRef = useRef<ReserveReleaseState | null>(null)
@@ -324,7 +343,7 @@ export function TravelDetailsDeferredTransition({
     const node = connectedDOMView(transitionRef.current)
     if (!node) return
     const transition = {
-      measure: () => currentMeasureRef.current?.() ?? false,
+      measure: (holdShrink?: boolean) => currentMeasureRef.current?.(holdShrink) ?? false,
       hasResponsiveWidthChange: () => currentResponsiveWidthChangeRef.current?.() ?? false,
       payloadState: (): 'settled' | 'pending' | 'unknown' => {
         const runtime = connectedDOMView(runtimeRef.current)
@@ -543,20 +562,25 @@ export function TravelDetailsDeferredTransition({
         if (!obsoleteSlack) currentReserveSlackCaptureRef.current?.()
         captureAncestorReserveSlack(node)
       }
-      const capture = obsoleteSlack ? null : findMeasuredTransactionAnchor(node, measuredHeightRef.current == null)
+      const initialMeasurement = measuredHeightRef.current == null
+      const capture = obsoleteSlack ? null : findMeasuredTransactionAnchor(node, initialMeasurement)
       const measured = measureRuntimeHeight(generation, capture, inTask)
       if (heldFlowRef.current != null) scheduleHeldRelease()
       if (growthHeld) scheduleHeldGrowth()
       if (!measured) return
-      measureAncestorTransitions(node)
+      measureAncestorTransitions(node, initialMeasurement)
       recordCorrection(correctMeasuredAnchor(capture, node))
     }
     // Child-dependent React cleanup may precede a leaf layout commit. The
     // registry owns this still-connected drawn DOM; stale observer callbacks
     // remain fenced by their captured generation above.
-    currentMeasureRef.current = () => {
+    // `holdShrink`: a partly measured fresh payload (#3855) — a `null` shrink
+    // anchor keeps the occupied height instead of publishing the partial frame.
+    currentMeasureRef.current = (holdShrink = false) => {
       const owner = node ? findMeasuredScrollOwner(node) : null
-      return owner && runtime && isDrawnWithinOwner(runtime, owner) ? measureRuntimeHeight(generationRef.current) : false
+      return owner && runtime && isDrawnWithinOwner(runtime, owner)
+        ? measureRuntimeHeight(generationRef.current, holdShrink ? null : undefined)
+        : false
     }
     scheduleHeldGrowth = () => {
       if (growthFrame != null || !heldReleaseView || !growthHeld || generationRef.current !== generation || !node?.isConnected) return

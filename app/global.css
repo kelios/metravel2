@@ -1737,6 +1737,20 @@ html[data-season="christmas"] [data-header-logo-frame]::after {
 html[data-season="christmas"] [data-christmas-logo-decoration] {
   display: flex !important;
 }
+/*
+ * #3851: ёлка у логотипа монтируется только после гидратации (сезон по живой дате,
+ * #3489) и стоит в потоке между картинкой и словом MeTravel — слово уезжало
+ * на 26 px (x 64 → 90 на 1280). Слот резервирует сама рамка логотипа ещё в
+ * статическом кадре (атрибут ставит стартовый скрипт), а ёлка ложится в него
+ * отрицательным полем: ширина ссылки и место слова одинаковы до и после React.
+ * Числа — из ChristmasLogoDecoration (ширина 24 + поле 2).
+ */
+html[data-season="christmas"] [data-header-logo-frame] {
+  margin-right: 26px !important;
+}
+html[data-season="christmas"] [data-christmas-logo-decoration="tree"] {
+  margin-left: -24px !important;
+}
 html[data-season] [data-header-logo-travel] {
   color: var(--season-logo-wordmark) !important;
 }
@@ -1752,6 +1766,10 @@ html[data-season] [data-header-logo-travel] {
 @media print {
   html[data-season="christmas"] [data-christmas-logo-decoration] {
     display: none !important;
+  }
+  /* #3851: ёлки на бумаге нет — нет и её слота у рамки логотипа. */
+  html[data-season="christmas"] [data-header-logo-frame] {
+    margin-right: 0 !important;
   }
   html[data-season] [data-testid="main-header-row"],
   html[data-season="christmas"] [data-testid="home-hero"] {

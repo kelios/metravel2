@@ -111,8 +111,19 @@ test('@map-mobile-cls390 five fresh guest frames stay <=0.05', async ({ browser,
     const errors: string[] = [], writes: string[] = [], apiFailures: string[] = [];
     page.on('pageerror', error => errors.push(error.name));
     page.on('console', message => { if (message.type() === 'error') errors.push('console-error'); });
+    // #3856: журнал requestfailed (url, ошибка, момент относительно старта) идёт в сырой отчёт.
+    // Исключений нет: обрыв `/api/` — сбой. Раньше его давал продукт (preload карты отвергался
+    // из-за собственной записи `?radius=` и тот же запрос уходил второй раз), см. mapRadiusPreload.
     page.on('response', response => { if (new URL(response.url()).pathname.startsWith('/api/') && response.status() >= 400) apiFailures.push(String(response.status())); });
-    page.on('requestfailed', request => { if (new URL(request.url()).pathname.startsWith('/api/')) apiFailures.push(request.failure()?.errorText || 'request-failed'); });
+    const startedAt = Date.now();
+    const requestFailures: { url: string; error: string; at: number; resourceType: string }[] = [];
+    page.on('requestfailed', request => {
+      const { pathname, search } = new URL(request.url());
+      if (!pathname.startsWith('/api/')) return;
+      const error = request.failure()?.errorText || 'request-failed';
+      requestFailures.push({ url: pathname + search, error, at: Date.now() - startedAt, resourceType: request.resourceType() });
+      apiFailures.push(error);
+    });
     await context.route('**/api/**', async route => {
       if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) {
         writes.push(route.request().method()); await route.abort('blockedbyclient');
@@ -131,18 +142,19 @@ test('@map-mobile-cls390 five fresh guest frames stay <=0.05', async ({ browser,
       observation = await page.evaluate(() => (window as any).__mapMobileCls);
       await page.screenshot({ path: testInfo.outputPath(`map-mobile-cls390-${sample}.png`) });
     } catch (error) { failure = error instanceof Error ? error.name : 'runtime-failure'; }
+    const closingAt = Date.now() - startedAt;
     await context.close();
     const valid = observation?.supported === true && !observation.observerError && observation.fontsReady === true &&
       observation.readyAt !== null && observation.marks?.some((mark: any) => mark.name === 'observer-init') && Array.isArray(observation.entries);
     const entries = valid ? observation.entries.filter((entry: any) => !entry.hadRecentInput) : [];
     const finite = entries.every((entry: any) => Number.isFinite(entry.value) && Number.isFinite(entry.time));
     const cumulative = valid && finite ? entries.reduce((total: number, entry: any) => total + entry.value, 0) : null;
-    results.push({ sample, viewport: { width: 390, height: 844 }, observation, cumulative, errors, writes, apiFailures, failure,
+    results.push({ sample, viewport: { width: 390, height: 844 }, observation, cumulative, errors, writes, apiFailures, failure, requestFailures, closingAt,
       pass: valid && finite && cumulative <= 0.05 && errors.length === 0 && writes.length === 0 && apiFailures.length === 0 && !failure });
   }
   await testInfo.attach('map-mobile-cls390-five-raw', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
   expect(results).toHaveLength(5);
-  expect(results.filter(result => !result.pass).map(result => ({ sample: result.sample, cumulative: result.cumulative, failure: result.failure, supported: result.observation?.supported }))).toEqual([]);
+  expect(results.filter(result => !result.pass).map(result => ({ sample: result.sample, cumulative: result.cumulative, failure: result.failure, supported: result.observation?.supported, apiFailures: result.apiFailures, requestFailures: result.requestFailures }))).toEqual([]);
 });
 
 // #2329: real article data and the actual RN-Web scroll owner are required.

@@ -6,7 +6,7 @@
  */
 
 import { test, expect } from './fixtures'
-import { IPHONE_SAFARI_USER_AGENT, mobileProfile } from './helpers/mobileProfile'
+import { IPHONE_SAFARI_USER_AGENT, mobileProfile, viewportProfile } from './helpers/mobileProfile'
 import { preacceptCookies, openFallbackTravelDetails, FALLBACK_TRAVEL_ID, FALLBACK_TRAVEL_SLUG, mockFallbackTravelDetails, mockUnavailableApi } from './helpers/navigation'
 
 /** Mock tile requests with 1×1 transparent PNG to speed up tests */
@@ -100,6 +100,20 @@ async function tapMobileMarker(
     if (opened) return
   }
 
+  // #3854: без этого сообщения красный выглядел как «оверлей не виден» без причины.
+  // Тап не открыл окно точки ни одним из способов, поэтому падаем здесь и называем состояние.
+  const overlayCount = await page
+    .locator('body > div[style*="position: fixed"][style*="z-index: 99990"]')
+    .count()
+    .catch(() => -1)
+  const markerCount = await page.locator('.leaflet-marker-icon').count().catch(() => -1)
+  const markerState = await marker
+    .evaluate(el => ({ className: el.className, pointId: el.getAttribute('data-point-id') }))
+    .catch(() => 'marker detached')
+  throw new Error(
+    `Marker tap did not open the point popup after ${attempts.length} attempts: ` +
+      `markers=${markerCount}, overlays=${overlayCount}, closeButtonVisible=false, marker=${JSON.stringify(markerState)}`,
+  )
 }
 
 const fixturePoints = [{ id: 1, name: 'Гомель' }, { id: 2, name: 'Ветка' }] as const
@@ -293,11 +307,12 @@ test.describe('Embedded article map captions', () => {
   for (const width of [390, 1440]) {
     test(`renders the correct article address caption at ${width}px`, async ({ browser, baseURL }) => {
       const touch = width === 390
+      const profile = touch
+        ? mobileProfile({ viewport: { width, height: 900 }, userAgent: IPHONE_SAFARI_USER_AGENT, deviceScaleFactor: 1 })
+        : viewportProfile({ width, height: 900 }, false)
       const context = await browser.newContext({
         baseURL,
-        ...(touch
-          ? mobileProfile({ viewport: { width, height: 900 }, userAgent: IPHONE_SAFARI_USER_AGENT, deviceScaleFactor: 1 })
-          : { viewport: { width, height: 900 } }),
+        ...profile,
         serviceWorkers: 'block',
       })
       const page = await context.newPage()

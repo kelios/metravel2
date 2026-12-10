@@ -13,6 +13,8 @@ if (Object.prototype.hasOwnProperty.call(process.env, 'FORCE_COLOR')) {
   delete process.env.FORCE_COLOR;
 }
 
+const { E2E_JSON_REPORT_ENV, getFastReportPath, getPerfReportPath } = require('./lib/e2eReportPaths');
+
 const playwrightCli = path.join(rootDir, 'node_modules', 'playwright', 'cli.js');
 
 function getNumberEnv(name, fallback) {
@@ -79,7 +81,7 @@ async function observeManagedWebServer(port) {
   }
 }
 
-function runPlaywright(args) {
+function runPlaywright(args, { reportFile } = {}) {
   return new Promise((resolve, reject) => {
     const childEnv = { ...process.env };
     if (Object.prototype.hasOwnProperty.call(childEnv, 'NO_COLOR')) {
@@ -88,6 +90,8 @@ function runPlaywright(args) {
     if (Object.prototype.hasOwnProperty.call(childEnv, 'FORCE_COLOR')) {
       delete childEnv.FORCE_COLOR;
     }
+
+    if (reportFile) childEnv[E2E_JSON_REPORT_ENV] = reportFile;
 
     const child = spawn(process.execPath, [playwrightCli, ...args], {
       cwd: rootDir,
@@ -141,7 +145,7 @@ async function runFastPlaywrightPass({
           shardOutput,
           ...shardArgs,
           ...forwarded,
-        ]);
+        ], { reportFile: getFastReportPath(shardIndex, shardCount) });
         break;
       } catch (err) {
         if (attempt >= shardRetries) throw err;
@@ -258,7 +262,7 @@ async function main() {
           '--output',
           path.join(outputRoot, 'e2e-perf'),
           ...forwardedWithoutOutput,
-        ]);
+        ], { reportFile: getPerfReportPath() });
         break;
       } catch (err) {
         if (perfAttempt >= perfRetries) throw err;

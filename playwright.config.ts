@@ -5,6 +5,7 @@ import { PERF_BUDGET_TEST_MATCH, PERF_DESKTOP_VIEWPORTS } from './e2e/helpers/pe
 const { resolveE2ETargets } = require('./scripts/e2e-target-safety');
 const { getE2ESuiteSelection } = require('./scripts/e2e-suite-classification');
 const { applyE2EEnvFiles } = require('./scripts/e2e-env-files');
+const { resolveJsonReportPath } = require('./scripts/lib/e2eReportPaths');
 
 function clearColorEnv() {
   if (Object.prototype.hasOwnProperty.call(process.env, 'NO_COLOR')) {
@@ -63,7 +64,7 @@ const reporter: Array<['list'] | ['html', { open: 'never' }] | ['json', { output
   ? [
       ['list'],
       ...(hasPlaywrightCore ? [['html', { open: 'never' }] as ['html', { open: 'never' }]] : []),
-      ['json', { outputFile: 'test-results/e2e-results.json' }],
+      ['json', { outputFile: resolveJsonReportPath() }],
     ]
   : [
       ['list'],

@@ -6,6 +6,9 @@ import { webDataSetProps } from '@/utils/webProps'
 
 type Props = { variant: 'hat' | 'tree' }
 
+/** #3851: слот ёлки резервирует `app/global.css` до гидратации — числа общие. */
+export const CHRISTMAS_LOGO_TREE_SLOT = { width: 24, height: 32, gap: 2 } as const
+
 const SOURCES = {
   hat: require('@/assets/seasonal/christmas-hat.png'),
   tree: require('@/assets/seasonal/christmas-tree.png'),
@@ -51,6 +54,11 @@ const styles = StyleSheet.create({
     zIndex: 2,
     overflow: 'visible',
   },
-  tree: { width: 24, height: 32, marginLeft: 2, flexShrink: 0 },
+  tree: {
+    width: CHRISTMAS_LOGO_TREE_SLOT.width,
+    height: CHRISTMAS_LOGO_TREE_SLOT.height,
+    marginLeft: CHRISTMAS_LOGO_TREE_SLOT.gap,
+    flexShrink: 0,
+  },
   media: { ...StyleSheet.absoluteFill, width: '100%', height: '100%', backgroundColor: 'transparent' },
 })

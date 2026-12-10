@@ -210,6 +210,37 @@ describe('early map radius request', () => {
     expect(result[0]).toMatchObject({ coord: '53.9,27.56' })
   })
 
+  it('keeps a slow preload when the map writes its own radius into the address (#3856)', async () => {
+    let settle!: (value: ReturnType<typeof response>) => void
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { settle = resolve }))
+    startBootstrap()
+    const pending = fetchTravelsForMap(0, MAP_TRAVELS_PER_PAGE, filter, { throwOnError: true })
+    await Promise.resolve()
+    window.history.replaceState(null, '', `/map?radius=${DEFAULT_RADIUS_KM}`)
+    settle(response())
+
+    const result = await pending
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(result[0]).toMatchObject({ coord: '53.9,27.56' })
+  })
+
+  it('still falls back when the address carries another radius or extra parameters', async () => {
+    for (const search of [`?radius=${DEFAULT_RADIUS_KM + 50}`, `?radius=${DEFAULT_RADIUS_KM}&lat=54`]) {
+      fetchMock.mockClear()
+      window.history.replaceState(null, '', '/map')
+      let settle!: (value: ReturnType<typeof response>) => void
+      fetchMock.mockReturnValueOnce(new Promise((resolve) => { settle = resolve }))
+      startBootstrap()
+      const pending = fetchTravelsForMap(0, MAP_TRAVELS_PER_PAGE, filter)
+      await Promise.resolve()
+      window.history.replaceState(null, '', `/map${search}`)
+      settle(response())
+      await pending
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    }
+  })
+
   it.each([
     ['session', () => window.localStorage.setItem('userId', '42')],
     ['route', () => window.history.replaceState(null, '', '/map?radius=100')],

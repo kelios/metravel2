@@ -1,7 +1,10 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { parse } from 'postcss'
 import { render } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 
-import ChristmasLogoDecoration from '@/components/layout/ChristmasLogoDecoration'
+import ChristmasLogoDecoration, { CHRISTMAS_LOGO_TREE_SLOT } from '@/components/layout/ChristmasLogoDecoration'
 
 let mockSeason: string | null = 'christmas'
 jest.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ activeSeasonalTheme: mockSeason }) }))
@@ -39,5 +42,29 @@ describe('Christmas brand decoration', () => {
     expect(media.props.width).toBeUndefined()
     expect(media.props.height).toBeUndefined()
     expect(StyleSheet.flatten(media.props.style)).toMatchObject({ width: '100%', height: '100%', backgroundColor: 'transparent' })
+  })
+
+  // #3851: ёлка монтируется после гидратации; её место держит рамка логотипа уже
+  // в статическом кадре, иначе слово MeTravel уезжает на ширину ёлки (x 64 → 90).
+  it('reserves the tree slot in the static frame so the wordmark keeps its position', async () => {
+    const stylesheet = parse(fs.readFileSync(path.join(process.cwd(), 'app/global.css'), 'utf8'))
+    const declaration = (selector: string, prop: string) => {
+      const values: string[] = []
+      stylesheet.walkRules((rule) => {
+        if (rule.selector !== selector || rule.parent?.type !== 'root') return
+        rule.walkDecls(prop, (decl) => { values.push(`${decl.value}${decl.important ? ' !important' : ''}`) })
+      })
+      return values
+    }
+    const { width, gap } = CHRISTMAS_LOGO_TREE_SLOT
+    expect(declaration('html[data-season="christmas"] [data-header-logo-frame]', 'margin-right'))
+      .toEqual([`${width + gap}px !important`])
+    expect(declaration('html[data-season="christmas"] [data-christmas-logo-decoration="tree"]', 'margin-left'))
+      .toEqual([`-${width}px !important`])
+
+    const screen = await render(<ChristmasLogoDecoration variant="tree" />)
+    const tree = screen.getByTestId('christmas-logo-tree', { includeHiddenElements: true })
+    // Ёлка = поле + ширина: ровно столько, сколько зарезервировала рамка.
+    expect(StyleSheet.flatten(tree.props.style)).toMatchObject({ width, marginLeft: gap, flexShrink: 0 })
   })
 })

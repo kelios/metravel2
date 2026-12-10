@@ -2,6 +2,10 @@ import { test, expect } from './fixtures';
 import { installNoConsoleErrorsGuard } from './helpers/consoleGuards';
 import { preacceptCookies, gotoWithRetry, assertNoHorizontalScroll } from './helpers/navigation';
 import { getTravelsListPath } from './helpers/routes';
+import { seedNecessaryConsent } from './helpers/storage';
+import { viewportProfile } from './helpers/mobileProfile';
+import { LOCALE_PREFERENCE_STORAGE_KEY } from '../i18n/localeStorage';
+import { SUPPORTED_LOCALES } from '../i18n/config';
 
 // Alias for backward compat within this file
 const preacceptCookiesAndStabilize = preacceptCookies;
@@ -26,7 +30,77 @@ async function waitForNonNullBoundingBoxes(
   return last;
 }
 
+type DesktopBarFrame = { height: number; rows: number; year: string; lang: string };
+
+// Геометрия панели: высота и число различных строк пунктов (по top, допуск 2 px).
+const readDesktopBarFrame = () => {
+  const bar = document.querySelector<HTMLElement>('[data-testid="footer-desktop-bar"]');
+  if (!bar) return null;
+  const tops: number[] = [];
+  for (const item of bar.querySelectorAll('[data-testid^="footer-item-"]')) {
+    const top = item.getBoundingClientRect().top;
+    if (!tops.some((known) => Math.abs(known - top) <= 2)) tops.push(top);
+  }
+  return {
+    height: bar.getBoundingClientRect().height,
+    rows: tops.length,
+    year: /2020–(\d{4})/.exec(bar.textContent ?? '')?.[1] ?? '',
+    lang: document.documentElement.lang,
+  };
+};
+
 test.describe('@perf Footer layout invariants (web)', () => {
+  // #3851: на 1280 панель переносилась в две строки после гидратации (год копирайта
+  // появлялся только в React, #3489; с #69 год в первом HTML) — CLS 0,0106 в CI.
+  // Плюс ряд RU был впритык ширине 1280. Статический кадр всегда
+  // русский; в каждой локали гидратированная панель обязана остаться одной строкой
+  // той же высоты, что статический кадр.
+  test('1280: desktop bar keeps its static-frame height after hydration in every locale', async ({ browser, baseURL }) => {
+    test.setTimeout(180_000);
+    const openFrame = async (locale: string, hydrate: boolean): Promise<DesktopBarFrame> => {
+      const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 1280, height: 800 }, false) });
+      try {
+        await context.addInitScript(seedNecessaryConsent);
+        await context.addInitScript(({ key, value }) => {
+          try { window.localStorage.setItem(key, value); } catch { /* ignore */ }
+        }, {
+          key: LOCALE_PREFERENCE_STORAGE_KEY,
+          value: JSON.stringify({ version: 1, mode: 'explicit', locale }),
+        });
+        const page = await context.newPage();
+        // Статический кадр: чанки приложения не исполняются.
+        if (!hydrate) await page.route('**/_expo/static/js/**', (route) => route.abort());
+        await gotoWithRetry(page, getTravelsListPath());
+        await expect(page.getByTestId('footer-desktop-bar')).toBeVisible({ timeout: 30_000 });
+        if (hydrate) {
+          await page.waitForFunction(
+            (expected) => document.documentElement.classList.contains('app-hydrated') &&
+              document.documentElement.lang === expected,
+            locale,
+            { timeout: 30_000 },
+          );
+        }
+        const frame = await page.evaluate(readDesktopBarFrame);
+        expect(frame, 'desktop bar is measurable').not.toBeNull();
+        return frame!;
+      } finally {
+        await context.close();
+      }
+    };
+
+    const staticFrame = await openFrame('ru', false);
+    expect(staticFrame.year, 'the static frame already carries the year (#69 removed the hydration gate)').toMatch(/^\d{4}$/);
+    expect(staticFrame.rows, `static desktop bar is one row (${JSON.stringify(staticFrame)})`).toBe(1);
+    for (const locale of SUPPORTED_LOCALES) {
+      const hydrated = await openFrame(locale, true);
+      expect(hydrated.rows, `${locale}: hydrated desktop bar is one row (${JSON.stringify(hydrated)})`).toBe(1);
+      expect(
+        Math.abs(hydrated.height - staticFrame.height),
+        `${locale}: desktop bar height static=${staticFrame.height} hydrated=${hydrated.height}`,
+      ).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('initial load: footer height does not jump during the first second', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await preacceptCookiesAndStabilize(page);

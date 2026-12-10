@@ -9,6 +9,14 @@ const {
   findMissingContractEntries,
 } = require('@/scripts/ci-smoke-workflow-contract')
 
+const {
+  DEFAULT_E2E_JSON_REPORT,
+  E2E_JSON_REPORT_ENV,
+  getFastReportPath,
+  listRunnerReportPaths,
+  resolveJsonReportPath,
+} = require('@/scripts/lib/e2eReportPaths')
+
 const workflowPath = path.resolve(__dirname, '..', '..', '.github', 'workflows', 'ci-smoke.yml')
 
 describe('ci-smoke workflow artifact-name contract', () => {
@@ -24,12 +32,56 @@ describe('ci-smoke workflow artifact-name contract', () => {
     }
   })
 
-  it('uploads the report produced by the Playwright CI JSON reporter', () => {
-    const workflow = fs.readFileSync(workflowPath, 'utf8')
-    const playwrightConfig = fs.readFileSync(path.resolve(path.dirname(workflowPath), '../..', 'playwright.config.ts'), 'utf8')
-    const reportPath = playwrightConfig.match(/\['json', \{ outputFile: '([^']+)' \}\]/)?.[1]
-    expect(reportPath).toBe('test-results/e2e-results.json')
-    expect(workflow).toContain(`name: e2e-results\n          path: ${reportPath}\n          if-no-files-found: warn`)
+  describe('e2e JSON reports (#3852)', () => {
+    const repoRoot = path.resolve(path.dirname(workflowPath), '../..')
+    const uploadPattern = (workflow: string) =>
+      workflow.match(/name: e2e-results\n\s+path: (\S+)\n\s+if-no-files-found: warn/)?.[1]
+    // upload-artifact понимает `*` внутри сегмента пути: достаточно для имён раннера.
+    const globCovers = (pattern: string, file: string) =>
+      new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`).test(file)
+    const uncovered = (pattern: string | undefined) =>
+      listRunnerReportPaths(3).filter((file) => !pattern || !globCovers(pattern, file))
+
+    it('uploads every report name the runner can produce', () => {
+      const workflow = fs.readFileSync(workflowPath, 'utf8')
+      const pattern = uploadPattern(workflow)
+      expect(pattern).toBeDefined()
+      expect(uncovered(pattern)).toEqual([])
+      // Раннер без шардов тоже укладывается в шаблон.
+      expect(globCovers(pattern as string, getFastReportPath(1, 1))).toBe(true)
+    })
+
+    it('rejects an upload pattern that covers only the default report (negative case)', () => {
+      const workflow = fs.readFileSync(workflowPath, 'utf8')
+      const broken = workflow.replace('path: test-results/e2e-results*.json', `path: ${DEFAULT_E2E_JSON_REPORT}`)
+      expect(broken).not.toBe(workflow)
+      expect(uncovered(uploadPattern(broken))).toEqual(listRunnerReportPaths(3))
+    })
+
+    it('gives each pass and shard its own file', () => {
+      const names = listRunnerReportPaths(3)
+      expect(new Set(names).size).toBe(names.length)
+      expect(names).toEqual([
+        'test-results/e2e-results-fast-shard-1-of-3.json',
+        'test-results/e2e-results-fast-shard-2-of-3.json',
+        'test-results/e2e-results-fast-shard-3-of-3.json',
+        'test-results/e2e-results-perf.json',
+      ])
+      expect(getFastReportPath(1, 1)).toBe('test-results/e2e-results-fast.json')
+    })
+
+    it('wires the runner and the Playwright config through the shared helper', () => {
+      const runner = fs.readFileSync(path.join(repoRoot, 'scripts/e2e-run.js'), 'utf8')
+      expect(runner).toContain("require('./lib/e2eReportPaths')")
+      expect(runner).toContain('getFastReportPath(shardIndex, shardCount)')
+      expect(runner).toContain('getPerfReportPath()')
+      const config = fs.readFileSync(path.join(repoRoot, 'playwright.config.ts'), 'utf8')
+      expect(config).toContain("['json', { outputFile: resolveJsonReportPath() }]")
+      expect(resolveJsonReportPath({})).toBe('test-results/e2e-results.json')
+      expect(resolveJsonReportPath({ [E2E_JSON_REPORT_ENV]: 'test-results/e2e-results-perf.json' })).toBe(
+        'test-results/e2e-results-perf.json',
+      )
+    })
   })
 
   it('keeps critical upload step ids and artifact output references stable', () => {
