@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures'
 import { seedNecessaryConsent } from './helpers/storage'
+import { viewportProfile } from './helpers/mobileProfile'
 
 // Fake coordinates near the ordinary guest map's Minsk fallback (not owned
 // geodata). Closing an invitation deliberately restores that camera at z12.
@@ -21,7 +22,7 @@ const WRITE_TRIP = 'Tell the story of your trip'
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   const touch = viewport.width === 390
   test(`@smoke invitations share the selected place, recover focus and return at ${viewport.width}px (#3809, #3810, #3811)`, async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL, viewport, hasTouch: touch })
+    const context = await browser.newContext({ baseURL, ...viewportProfile(viewport, touch) })
     let allowPinsk = () => {}
     const pinskResponse = new Promise<void>(resolve => { allowPinsk = resolve })
     try {

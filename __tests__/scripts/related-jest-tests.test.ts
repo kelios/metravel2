@@ -309,7 +309,15 @@ describe('tree scanner tests (#2928, #3838)', () => {
       '__tests__/config/native-compat-governance.test.ts',
       '__tests__/e2e/consentBannerLocators.governance.test.ts',
     ]);
-    expect(findTreeScannerTests(['docs/RULES.md', 'scripts/eslint.config.js.bak'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([]);
+    // Новый сборочный скрипт и корневой build-скрипт — сканер записи общего `.env` (#3849).
+    expect(findTreeScannerTests(['scripts/new-build-step.js'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([
+      '__tests__/scripts/sharedDotenvWriters.governance.test.ts',
+    ]);
+    expect(findTreeScannerTests(['build-prod.sh'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([
+      '__tests__/scripts/sharedDotenvWriters.governance.test.ts',
+    ]);
+    // Точный вход `eslint.config.js` не совпадает с похожим путём вне каталогов сканеров.
+    expect(findTreeScannerTests(['docs/RULES.md', 'config/eslint.config.js.bak'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([]);
   });
 
   it('keeps the native-compat scanner inputs in step with the directories the test walks', () => {

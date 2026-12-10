@@ -208,7 +208,13 @@ function BottomDock({ onDockHeight, renderDock = true }: BottomDockProps) {
     if (Platform.OS !== 'web' || !isMobile || renderDock) return;
     const openMore = (event: Event) => { event.preventDefault(); setShowMore(true); };
     document.addEventListener(OPEN_WEB_DOCK_MORE_EVENT, openMore);
-    return () => document.removeEventListener(OPEN_WEB_DOCK_MORE_EVENT, openMore);
+    // Маркер готовности: слушатель стоит, тап «Ещё» откроет лист, а не /more.
+    // Его ждёт waitForMoreSheetController (e2e/helpers/chrome.ts, #3849).
+    document.body.dataset.footerMoreReady = '1';
+    return () => {
+      delete document.body.dataset.footerMoreReady;
+      document.removeEventListener(OPEN_WEB_DOCK_MORE_EVENT, openMore);
+    };
   }, [isMobile, renderDock]);
 
   const styles = useMemo(

@@ -12,7 +12,7 @@ type WebMapModule = typeof import('@/components/quests/QuestFullMap') & {
 }
 const loadMapModule = () => import('@/components/quests/QuestFullMap') as Promise<WebMapModule>
 const MapRenderer = lazy(loadMapModule)
-const VisibilityGate = lazy(() => loadMapModule().then((module) => ({ default: module.QuestMapVisibilityGate })))
+const VisibilityGate = lazy(() => Promise.resolve(loadMapModule()).then((module) => ({ default: module.QuestMapVisibilityGate })))
 type Props = ComponentProps<typeof MapRenderer> & { deferUntilVisible?: boolean }
 
 function DeferredMapSession({ deferUntilVisible = false, height = 520, ...props }: Props) {

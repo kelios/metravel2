@@ -7,6 +7,7 @@
 
 import { test, expect } from './fixtures'
 import { preacceptCookies, openFallbackTravelDetails } from './helpers/navigation'
+import { mobileProfile } from './helpers/mobileProfile'
 
 /** Mock tile requests with 1×1 transparent PNG to speed up tests */
 async function installTileMock(page: import('@playwright/test').Page) {
@@ -135,9 +136,11 @@ test.describe('Travel detail page — map popup close @smoke', () => {
     browser,
   }) => {
     const context = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      userAgent:
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+      ...mobileProfile({
+        viewport: { width: 390, height: 844 },
+        userAgent:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+      }),
       storageState: 'e2e/.auth/storageState.json',
       serviceWorkers: 'block',
     })
@@ -224,9 +227,11 @@ test.describe('Travel detail page — map popup close @smoke', () => {
     browser,
   }) => {
     const context = await browser.newContext({
-      viewport: { width: 375, height: 667 },
-      userAgent:
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1',
+      ...mobileProfile({
+        viewport: { width: 375, height: 667 },
+        userAgent:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1',
+      }),
       storageState: 'e2e/.auth/storageState.json',
       serviceWorkers: 'block',
     })

@@ -317,7 +317,7 @@ async function run(options) {
     const source = await buildSource()
     if (!source.sha || source.dirty !== false) throw new Error('Production source must have a SHA and dirty=false')
     advance('account-and-snapshots')
-    probe = await openProdProbe({ viewport: VIEWPORT, contextOptions: { deviceScaleFactor: 1, serviceWorkers: 'block' } })
+    probe = await openProdProbe({ viewport: VIEWPORT, auth: true, contextOptions: { deviceScaleFactor: 1, serviceWorkers: 'block' } })
     if (probe.userId !== '104') throw new Error('Probe must use account 104')
     // A fresh isolated context starts without an HTTP cache. Restore only the
     // authenticated cookies/storage; let real catalog/print requests run freely.

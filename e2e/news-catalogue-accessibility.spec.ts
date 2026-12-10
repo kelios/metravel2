@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures'
 import { seedNecessaryConsent } from './helpers/storage'
+import { viewportProfile } from './helpers/mobileProfile'
 
 const slug = 'rozygrysh-trekh-termosov-1'
 const name = 'Розыгрыш трех термосов.'
@@ -16,7 +17,7 @@ const pageSize = 'Elementy na stronę'
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   const touch = viewport.width === 390
   test(`@smoke Polish news archive, public author and page-size menu at ${viewport.width}px (#3792 #3793 #3794)`, async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL, viewport, hasTouch: touch })
+    const context = await browser.newContext({ baseURL, ...viewportProfile(viewport, touch) })
     try {
       await context.addInitScript(seedNecessaryConsent)
       await context.addInitScript(() => localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({

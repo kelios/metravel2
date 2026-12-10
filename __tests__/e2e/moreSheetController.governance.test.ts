@@ -33,6 +33,23 @@ describe('e2e More sheet controller contract (#3844)', () => {
     expect(offenders).toEqual([])
   })
 
+  // #3849: контроллер появляется в DOM на кадр раньше, чем его слушатель «Ещё»
+  // (passive effect). Ожидание узла это окно не закрывает — хелпер ждёт маркер
+  // готовности, который продукт ставит сразу после addEventListener и снимает
+  // вместе со слушателем.
+  it('the helper waits for the readiness marker that BottomDock sets right after registering the listener', () => {
+    const helper = fs.readFileSync(path.join(E2E_DIR, HELPER), 'utf8')
+    const dock = fs.readFileSync(path.resolve(__dirname, '../../components/layout/BottomDock.tsx'), 'utf8')
+    const waitBody = helper.slice(helper.indexOf('export async function waitForMoreSheetController'))
+    expect(waitBody.slice(0, waitBody.indexOf('\n}'))).toMatch(/body\[data-footer-more-ready\]/)
+    expect(dock).toMatch(
+      /addEventListener\(OPEN_WEB_DOCK_MORE_EVENT, openMore\);\s*(?:\/\/[^\n]*\s*)*document\.body\.dataset\.footerMoreReady = '1';/,
+    )
+    expect(dock).toMatch(
+      /delete document\.body\.dataset\.footerMoreReady;\s*document\.removeEventListener\(OPEN_WEB_DOCK_MORE_EVENT, openMore\);/,
+    )
+  })
+
   it('flags a tap that expects the sheet without the wait and accepts the /more fallback check', () => {
     expect(opensSheetWithoutController(
       "await page.getByTestId('footer-item-more').tap()\nawait page.getByTestId('footer-more-sheet').waitFor()",

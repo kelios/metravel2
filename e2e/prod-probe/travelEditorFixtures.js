@@ -300,7 +300,7 @@ async function openOwnedBatch({ baseUrl, backendUrl, runId, needOther = true, in
   async function setup() {
     assert(!initialRegistry, 'Cleanup recovery cannot create new fixtures')
     verifyLocalDbBinding(config, reg.localDbBinding)
-    admin = await openProdProbe({ baseUrl: reg.origin, consent: 'necessary' })
+    admin = await openProdProbe({ baseUrl: reg.origin, auth: true, consent: 'necessary' })
     await identity(admin.context.request, 104, true)
     await account('author'); if (needOther) await account('other')
     const api = await authorApi()

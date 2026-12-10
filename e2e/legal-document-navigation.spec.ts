@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures'
+import { viewportProfile } from './helpers/mobileProfile'
 
 const TERMS_LINKS = [
   ['/privacy', 'Polityką prywatności'],
@@ -11,7 +12,7 @@ const CONSENT = JSON.stringify({ necessary: true, analytics: false, date: '2026-
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   const mobile = viewport.width === 390
   test(`@smoke Polish legal document headings and inline navigation at ${viewport.width}px (#3725, #3726, #3652)`, async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL, viewport, hasTouch: mobile })
+    const context = await browser.newContext({ baseURL, ...viewportProfile(viewport, mobile) })
     try {
       const page = await context.newPage()
       await page.addInitScript(consent => {

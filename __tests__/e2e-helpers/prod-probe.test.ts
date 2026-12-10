@@ -14,6 +14,40 @@ const { identity } = require('../../e2e/prod-probe/travelEditorFixtures');
 const BASE = 'https://metravel.by';
 const NOW = Date.UTC(2026, 8, 23, 12, 0, 0);
 
+describe('openProdProbe по умолчанию — гость (#3849)', () => {
+  it('без опции auth не читает учётку, не входит и не подкладывает storageState', async () => {
+    const page = { goto: jest.fn() };
+    const context = { addInitScript: jest.fn(), newPage: jest.fn(async () => page) };
+    const browser = { newContext: jest.fn(async () => context), close: jest.fn() };
+    require('playwright').chromium.launch = jest.fn(async () => browser);
+    const saved = { ...process.env };
+    // Учётки нет: если бы проба пошла входить, resolveProbeCredentials бросил бы до браузера.
+    delete process.env.E2E_EMAIL;
+    delete process.env.E2E_PASSWORD;
+    try {
+      const handle = await probe.openProdProbe({ viewport: 'mobile' });
+      expect(handle.userId).toBeNull();
+      expect(handle.reusedSession).toBe(false);
+      expect(browser.newContext).toHaveBeenCalledTimes(1);
+      expect(browser.newContext).toHaveBeenCalledWith(expect.not.objectContaining({ storageState: expect.anything() }));
+      await handle.close();
+    } finally {
+      process.env = saved;
+    }
+  });
+
+  it('каждый вызывающий, которому нужна сессия, просит её явно (auth: true)', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const root = path.resolve(__dirname, '..', '..');
+    const callers = ['e2e/prod-probe/smoke.js', 'e2e/prod-probe/travelEditorFixtures.js', 'scripts/pdf-book-acceptance-benchmark.cjs'];
+    for (const rel of callers) {
+      const calls = fs.readFileSync(path.join(root, rel), 'utf8').match(/openProdProbe\(\{[^}]*\}/g) ?? [];
+      expect([rel, calls.length > 0 && calls.every((call: string) => /\bauth: true\b/.test(call))]).toEqual([rel, true]);
+    }
+  });
+});
+
 describe('openProdProbe relative request consumers (#2702)', () => {
   it.each(['https://metravel.by', 'http://127.0.0.1:8085'])('binds browser-context requests to %s while preserving absolute URLs and context options', async baseUrl => {
     const requests: string[] = [];

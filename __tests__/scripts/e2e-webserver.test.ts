@@ -5,13 +5,11 @@ const { makeTempDir, removeDir } = require('./cli-test-utils');
 
 const {
   assertE2EArtifactConfig,
-  buildEnvFileContent,
   createSignalInterruption,
   killProcessTree,
   signalExitCode,
   waitForBuildArtifact,
   waitForProcessExit,
-  withTemporaryEnvOverrides,
 } = require('../../scripts/e2e-webserver');
 
 const { resolveE2EStartupBudget } = require('../../scripts/e2e-startup-budget');
@@ -141,96 +139,27 @@ describe('e2e webserver build lifecycle', () => {
     }
   });
 
-  it('turns SIGTERM into a catchable interruption so env restoration can finish', async () => {
+  it('turns SIGTERM into a catchable interruption with the conventional exit code', async () => {
     const targetProcess = new EventEmitter();
     const interruption = createSignalInterruption(targetProcess);
-    const tempDir = makeTempDir('metravel-e2e-env-');
-    const envPath = path.join(tempDir, '.env');
-    const original = Buffer.from('ORIGINAL=value\r\nEXPO_PUBLIC_E2E=false\r\n', 'utf8');
-    fs.writeFileSync(envPath, original);
 
     try {
-      const action = withTemporaryEnvOverrides(
-        envPath,
-        { EXPO_PUBLIC_E2E: 'true' },
-        async () => interruption.promise
-      );
       targetProcess.emit('SIGTERM');
-
-      await expect(action).rejects.toThrow('Interrupted by SIGTERM');
-      expect(fs.readFileSync(envPath)).toEqual(original);
+      await expect(interruption.promise).rejects.toThrow('Interrupted by SIGTERM');
       expect(interruption.signal).toBe('SIGTERM');
       expect(signalExitCode(interruption.signal)).toBe(143);
     } finally {
       interruption.dispose();
-      removeDir(tempDir);
     }
   });
 
-  it('replaces stale E2E values instead of preserving them', () => {
-    const result = buildEnvFileContent(
-      '# EXPO_PUBLIC_E2E=false\nEXPO_PUBLIC_E2E=false\nEXPO_PUBLIC_API_URL=https://metravel.by\n',
-      {
-        EXPO_PUBLIC_E2E: 'true',
-        EXPO_PUBLIC_IS_LOCAL_API: 'false',
-        EXPO_PUBLIC_API_URL: 'http://127.0.0.1:8085',
-      }
-    );
-
-    expect(result).toContain('# EXPO_PUBLIC_E2E=false');
-    expect(result).not.toContain('\nEXPO_PUBLIC_E2E=false\n');
-    expect(result.match(/^EXPO_PUBLIC_E2E=/gm)).toHaveLength(1);
-    expect(result).toContain('EXPO_PUBLIC_E2E=true');
-    expect(result).toContain('EXPO_PUBLIC_API_URL=http://127.0.0.1:8085');
-  });
-
-  it('restores the exact env file after a forced build failure', async () => {
-    const tempDir = makeTempDir('metravel-e2e-env-');
-    const envPath = path.join(tempDir, '.env');
-    const original = Buffer.from('ORIGINAL=value\r\nEXPO_PUBLIC_E2E=false\r\n', 'utf8');
-    fs.writeFileSync(envPath, original);
-
-    try {
-      await expect(
-        withTemporaryEnvOverrides(envPath, { EXPO_PUBLIC_E2E: 'true' }, async () => {
-          expect(fs.readFileSync(envPath, 'utf8')).toContain('EXPO_PUBLIC_E2E=true');
-          throw new Error('forced build failure');
-        })
-      ).rejects.toThrow('forced build failure');
-      expect(fs.readFileSync(envPath)).toEqual(original);
-    } finally {
-      removeDir(tempDir);
-    }
-  });
-
-  it('restores the exact env file after a successful build action', async () => {
-    const tempDir = makeTempDir('metravel-e2e-env-');
-    const envPath = path.join(tempDir, '.env');
-    const original = Buffer.from('ORIGINAL=value\nEXPO_PUBLIC_E2E=false\n', 'utf8');
-    fs.writeFileSync(envPath, original);
-
-    try {
-      await withTemporaryEnvOverrides(envPath, { EXPO_PUBLIC_E2E: 'true' }, async () => {
-        expect(fs.readFileSync(envPath, 'utf8')).toContain('EXPO_PUBLIC_E2E=true');
-      });
-      expect(fs.readFileSync(envPath)).toEqual(original);
-    } finally {
-      removeDir(tempDir);
-    }
-  });
-
-  it('removes a temporary env file that did not exist before the build', async () => {
-    const tempDir = makeTempDir('metravel-e2e-env-');
-    const envPath = path.join(tempDir, '.env');
-
-    try {
-      await withTemporaryEnvOverrides(envPath, { EXPO_PUBLIC_E2E: 'true' }, async () => {
-        expect(fs.existsSync(envPath)).toBe(true);
-      });
-      expect(fs.existsSync(envPath)).toBe(false);
-    } finally {
-      removeDir(tempDir);
-    }
+  // #3849: E2E values travel in process.env only. A patched-and-restored
+  // shared `.env` survived a SIGKILL of the web server with the E2E API URL.
+  it('passes E2E values through the build environment and never touches the shared .env', () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../scripts/e2e-webserver.js'), 'utf8');
+    expect(source).not.toMatch(/path\.(?:join|resolve)\([^)]*['"`]\.env['"`]\s*\)/);
+    expect(source).toMatch(/process\.env\.EXPO_PUBLIC_API_URL = e2eApiBase;/);
+    expect(source).toMatch(/env: sanitizedEnv\(process\.env\)/);
   });
 
   it('fails closed when artifact metadata or bundled API config is stale', () => {

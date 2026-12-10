@@ -43,7 +43,7 @@ async function firstOwnTripId(probe) {
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   const build = await buildSource()
-  const probe = await openProdProbe({ viewport: args.viewport, fresh: args.fresh })
+  const probe = await openProdProbe({ viewport: args.viewport, auth: true, fresh: args.fresh })
   try {
     const tripId = args.trip || (await firstOwnTripId(probe))
     const trips = captureRequests(probe.page, '/api/trips/')

@@ -121,8 +121,14 @@ grep -E '^EXPO_PUBLIC_(API_URL|IS_LOCAL_API)=' .env   # localhost:8000 + false
 Последняя проверка не формальность: `.env` — общий файл всех параллельных
 сессий, и содержимое ему меняет не только человек. `build-prod.sh` копирует
 `.env.prod` поверх него на время сборки (с 08.09.2026 возвращает исходник
-EXIT-trap'ом, #1881), e2e-прогон оставляет там свой адрес, а прерванный деплой
-до фикса оставлял гибрид `APP_ENV=production` с мёртвым локальным API. Именно
+EXIT-trap'ом, #1881), а прерванный деплой до фикса оставлял гибрид
+`APP_ENV=production` с мёртвым локальным API. До #3849 e2e-сервер
+(`scripts/e2e-webserver.js`) патчил `.env` на время сборки и после SIGKILL
+оставлял там `EXPO_PUBLIC_API_URL=http://127.0.0.1:<E2E_WEB_PORT>` с
+`EXPO_PUBLIC_E2E=true`, а `npm run build:web:prod` навсегда копировал поверх
+`.env.prod`. Теперь оба передают значения только окружением процесса; страж
+`__tests__/scripts/sharedDotenvWriters.governance.test.ts` не пускает новых
+писателей общего `.env`. Именно
 так `.env` и был найден 29.08.2026 — с `EXPO_PUBLIC_API_URL=https://metravel.by`
 при живом локальном бэке. Правильные значения для локальной проверки:
 
@@ -596,7 +602,8 @@ const {
 
 ;(async () => {
   console.log((await buildSource()).sha) // выкаченный sha
-  const probe = await openProdProbe({ viewport: 'mobile' }) // narrow 320 | mobile 390 | desktop 1440
+  // narrow 320 | mobile 390 | desktop 1440; без `auth: true` проба идёт гостем
+  const probe = await openProdProbe({ viewport: 'mobile', auth: true })
   try {
     const api = captureRequests(probe.page, '/api/trips/')
     await probe.goto('/trips/plan/59')
@@ -620,7 +627,10 @@ const {
   `POST /api/user/login/`. `fresh: true` / `--fresh` — принудительный вход.
 - `consent: 'necessary'` (дефолт) пишет `metravel_consent_v1` в формате
   `utils/consent.ts` до загрузки страницы; `'all'` — с аналитикой; `false` —
-  баннер остаётся (проба самого баннера). `auth: false` — гость.
+  баннер остаётся (проба самого баннера).
+- По умолчанию проба — гость (#3849); вход e2e-аккаунтом — только явным
+  `auth: true` (`smoke.js` передаёт его сам). Гостевой сценарий не передаёт
+  ничего и не может молча пойти под аккаунтом.
 - `captureRequests(page, pattern)` → `entries` с `body()` по запросу (читать до
   ухода со страницы) и `summary()` для JSON; тела login/refresh/token-ответов
   не отдаются, ключи `*token*`/`*refresh*`/`*password*` в JSON маскируются.

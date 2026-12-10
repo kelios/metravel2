@@ -32,10 +32,132 @@ const sourceFiles = SRC_DIRS.flatMap((d) => walkSourceFiles(path.join(ROOT, d)))
 // голый import() опасен и тогда, когда его результат сохраняют (переменная,
 // присваивание, поле объекта) — его потом чейнят или отдают в React.lazy (#3846).
 // Прозрачные обёртки (скобки, `as`, `!`, ветки тернарника) пропускаются.
-function findUnwrappedDynamicImports(file: string, text: string): string[] {
-  const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+//
+// Функция-загрузчик, которая возвращает голый import() (`const load = () =>
+// import('x')`), переносит ту же опасность на свой вызов: `load().then(...)`
+// падает на native так же, как `import('x').then(...)` (#3849). Поэтому вызов
+// загрузчика классифицируется как сам import(). Загрузчики находятся по всему
+// дереву до неподвижной точки: функция, возвращающая вызов загрузчика, тоже
+// загрузчик, а импорт по имени (`@/…` или относительный путь) связывает вызов
+// с объявлением в другом модуле. async-функции загрузчиками не считаются:
+// они сами возвращают настоящий Promise.
+const PLATFORM_SUFFIX = /\.(web|native|ios|android)$/;
+const SOURCE_EXT = /\.(tsx?|jsx?)$/;
+
+function moduleKey(absPath: string): string {
+  return absPath.replace(SOURCE_EXT, '').replace(PLATFORM_SUFFIX, '').replace(/\/index$/, '');
+}
+
+function resolveImportKey(fromFile: string, spec: string): string | null {
+  if (spec.startsWith('@/')) return moduleKey(path.join(ROOT, spec.slice(2)));
+  if (spec.startsWith('.')) return moduleKey(path.resolve(path.dirname(fromFile), spec));
+  return null;
+}
+
+function unwrapTransparent(node: ts.Expression): ts.Expression[] {
+  let expr = node;
+  while (
+    ts.isParenthesizedExpression(expr) ||
+    ts.isAsExpression(expr) ||
+    ts.isSatisfiesExpression(expr) ||
+    ts.isNonNullExpression(expr) ||
+    ts.isTypeAssertionExpression(expr)
+  ) {
+    expr = expr.expression;
+  }
+  if (ts.isConditionalExpression(expr)) return [...unwrapTransparent(expr.whenTrue), ...unwrapTransparent(expr.whenFalse)];
+  return [expr];
+}
+
+const isAsync = (fn: ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration) =>
+  (ts.getModifiers(fn) ?? []).some((m) => m.kind === ts.SyntaxKind.AsyncKeyword);
+
+function returnedExpressions(fn: ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration): ts.Expression[] {
+  if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) return [fn.body];
+  const out: ts.Expression[] = [];
+  const walk = (node: ts.Node) => {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isReturnStatement(node) && node.expression) out.push(node.expression);
+    ts.forEachChild(node, walk);
+  };
+  if (fn.body) ts.forEachChild(fn.body, walk);
+  return out;
+}
+
+type ParsedModule = {
+  file: string;
+  source: ts.SourceFile;
+  functions: Array<{ name: string; fn: ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration }>;
+  imports: Map<string, { key: string; imported: string }>;
+};
+
+function parseModule(file: string, text: string): ParsedModule {
+  const kind = /\.(tsx|jsx)$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
-  const hits: string[] = [];
+  const functions: ParsedModule['functions'] = [];
+  const imports: ParsedModule['imports'] = new Map();
+  const visit = (node: ts.Node) => {
+    if (ts.isFunctionDeclaration(node) && node.name && node.body) {
+      functions.push({ name: node.name.text, fn: node });
+    } else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const [init] = unwrapTransparent(node.initializer);
+      if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) functions.push({ name: node.name.text, fn: init });
+    } else if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.importClause?.namedBindings &&
+      ts.isNamedImports(node.importClause.namedBindings) &&
+      !node.importClause.isTypeOnly
+    ) {
+      const key = resolveImportKey(file, node.moduleSpecifier.text);
+      if (key) {
+        for (const el of node.importClause.namedBindings.elements) {
+          imports.set(el.name.text, { key, imported: (el.propertyName ?? el.name).text });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return { file, source, functions, imports };
+}
+
+function isImportCall(node: ts.Node): node is ts.CallExpression {
+  return ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
+}
+
+// Голые import() и вызовы загрузчиков, которые чейнят или сохраняют.
+function findUnwrappedDynamicImportsInModules(files: Array<[string, string]>): string[] {
+  const modules = files.map(([file, text]) => parseModule(file, text));
+  // moduleKey → имена загрузчиков, объявленных в модуле (и его платформенных вариантах).
+  const loadersByModule = new Map<string, Set<string>>();
+  const loaderNamesIn = (mod: ParsedModule): Set<string> => {
+    const names = new Set(loadersByModule.get(moduleKey(mod.file)) ?? []);
+    for (const [local, { key, imported }] of mod.imports) {
+      if (loadersByModule.get(key)?.has(imported)) names.add(local);
+    }
+    return names;
+  };
+  const isBareSource = (expr: ts.Expression, loaders: Set<string>) =>
+    unwrapTransparent(expr).some(
+      (e) => isImportCall(e) || (ts.isCallExpression(e) && ts.isIdentifier(e.expression) && loaders.has(e.expression.text)),
+    );
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const mod of modules) {
+      const loaders = loaderNamesIn(mod);
+      const key = moduleKey(mod.file);
+      for (const { name, fn } of mod.functions) {
+        if (loadersByModule.get(key)?.has(name) || isAsync(fn)) continue;
+        if (!returnedExpressions(fn).some((expr) => isBareSource(expr, loaders))) continue;
+        if (!loadersByModule.has(key)) loadersByModule.set(key, new Set());
+        loadersByModule.get(key)!.add(name);
+        loaders.add(name);
+        changed = true;
+      }
+    }
+  }
+
   const isAssignment = (op: ts.SyntaxKind) =>
     op === ts.SyntaxKind.EqualsToken ||
     op === ts.SyntaxKind.QuestionQuestionEqualsToken ||
@@ -63,15 +185,30 @@ function findUnwrappedDynamicImports(file: string, text: string): string[] {
     if (ts.isPropertyAssignment(parent) && parent.initializer === child) return 'stored';
     return null;
   };
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const verdict = classify(node);
-      if (verdict) hits.push(`${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${verdict}`);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+
+  const hits: string[] = [];
+  for (const mod of modules) {
+    const loaders = loaderNamesIn(mod);
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node)) {
+        const viaLoader = ts.isIdentifier(node.expression) && loaders.has(node.expression.text) ? node.expression.text : null;
+        if (isImportCall(node) || viaLoader) {
+          const verdict = classify(node);
+          if (verdict) {
+            const line = mod.source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+            hits.push(`${mod.file}:${line} ${verdict}${viaLoader ? ` via ${viaLoader}()` : ''}`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(mod.source);
+  }
   return hits;
+}
+
+function findUnwrappedDynamicImports(file: string, text: string): string[] {
+  return findUnwrappedDynamicImportsInModules([[file, text]]).map((hit) => hit.slice(file.length + 1));
 }
 
 describe('Native compatibility governance (docs/NATIVE_COMPAT_RULES.md)', () => {
@@ -87,7 +224,7 @@ describe('Native compatibility governance (docs/NATIVE_COMPAT_RULES.md)', () => 
     expect({ zombies, drifted }).toEqual({ zombies: [], drifted: [] });
   });
 
-  describe('правило 3: import() чейнится или сохраняется только через Promise.resolve(...)', () => {
+  describe('правило 3: import() и вызов загрузчика с голым import() чейнятся или сохраняются только через Promise.resolve(...)', () => {
     it('классификатор ловит чейн и сохранение, пропускает безопасные формы', () => {
       const unsafe = [
         "import('x').then(m => m)",
@@ -115,12 +252,55 @@ describe('Native compatibility governance (docs/NATIVE_COMPAT_RULES.md)', () => 
       expect(safe.flatMap((code) => findUnwrappedDynamicImports('fixture.tsx', code))).toEqual([]);
     });
 
-    it('дерево исходников соблюдает правило', () => {
-      const offenders = sourceFiles.flatMap((file) =>
-        findUnwrappedDynamicImports(file, fs.readFileSync(file, 'utf8')).map(
-          (hit) => `${path.relative(ROOT, file)}:${hit}`,
-        ),
+    it('вызов функции-загрузчика с голым import() классифицируется как сам import() (#3849)', () => {
+      const unsafe = [
+        "const load = () => import('x')\nload().then(m => m)",
+        "const load = (): Promise<unknown> => (import('x') as Promise<unknown>)\nconst pending = load()",
+        "function load() { return import('x') }\nload().catch(() => null)",
+        "const load = function () { return flag ? import('x') : import('y') }\nlet p; p ??= load()",
+        // Обёртка над загрузчиком — тоже загрузчик (неподвижная точка).
+        "const inner = () => import('x')\nconst outer = () => inner()\nouter().finally(() => null)",
+      ];
+      const safe = [
+        "const load = () => import('x')\nconst m = await load()",
+        "const load = () => import('x')\nPromise.resolve(load()).then(m => m)",
+        "const load = () => import('x')\nconst [m] = await Promise.all([load()])",
+        "const load = () => import('x')\nconst [mod, pending] = startImport(load())",
+        "const load = () => import('x')\nconst Lazy = React.lazy(() => load())",
+        // async-функция сама возвращает настоящий Promise.
+        "const load = async () => import('x')\nload().then(m => m)",
+        "async function load() { return import('x') }\nconst pending = load()",
+        // Внутренний return вложенной функции не делает внешнюю загрузчиком.
+        "function outer() { const f = () => import('x'); return null }\nouter().then",
+        "const load = () => Promise.resolve(import('x'))\nload().then(m => m)",
+      ];
+      expect(unsafe.map((code) => [code, findUnwrappedDynamicImports('fixture.tsx', code).length])).toEqual(
+        unsafe.map((code) => [code, 1]),
       );
+      expect(safe.flatMap((code) => findUnwrappedDynamicImports('fixture.tsx', code))).toEqual([]);
+    });
+
+    it('загрузчик из другого модуля связывается по импорту (@/ и относительный путь, платформенные варианты)', () => {
+      const loaderFile = path.join(ROOT, 'services', 'fixture', 'loadThing.ts');
+      const loader = "export const loadThing = () => import('./thing')";
+      const hits = findUnwrappedDynamicImportsInModules([
+        [loaderFile, loader],
+        [path.join(ROOT, 'hooks', 'a.ts'), "import { loadThing } from '@/services/fixture/loadThing'\nloadThing().then(m => m)"],
+        [path.join(ROOT, 'services', 'fixture', 'b.web.ts'), "import { loadThing as lt } from './loadThing'\nconst p = lt()"],
+        [path.join(ROOT, 'hooks', 'c.ts'), "import { loadThing } from '@/services/fixture/loadThing'\nconst m = await loadThing()"],
+        // Тёзка из другого модуля загрузчиком не считается.
+        [path.join(ROOT, 'hooks', 'd.ts'), "import { loadThing } from '@/services/other'\nloadThing().then(m => m)"],
+      ]).map((hit) => path.relative(ROOT, hit));
+      expect(hits).toEqual([
+        'hooks/a.ts:2 chained via loadThing()',
+        'services/fixture/b.web.ts:2 stored via lt()',
+      ]);
+    });
+
+    it('дерево исходников соблюдает правило', () => {
+      const offenders = findUnwrappedDynamicImportsInModules(
+        sourceFiles.map((file) => [file, fs.readFileSync(file, 'utf8')] as [string, string]),
+      ).map((hit) => path.relative(ROOT, hit));
       expect(offenders).toEqual([]);
     });
   });

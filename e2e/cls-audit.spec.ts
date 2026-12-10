@@ -3,6 +3,7 @@ import { preacceptCookies } from './helpers/navigation';
 import { assertTravelMobileCls } from './helpers/travelMobileCls';
 import { assertTravelFullScrollCls } from './helpers/travelFullScrollCls';
 import { assertTravelFastScrollCls } from './helpers/travelFastScrollCls';
+import { mobileProfile } from './helpers/mobileProfile';
 
 type ClsEntry = {
   value: number;
@@ -105,7 +106,7 @@ const MAP_MOBILE_CLS_OBSERVER = String.raw`function installMapClsObserver() {
 test('@map-mobile-cls390 five fresh guest frames stay <=0.05', async ({ browser, baseURL }, testInfo) => {
   const results: any[] = [];
   for (let sample = 1; sample <= 5; sample++) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: { cookies: [], origins: [] }, baseURL });
+    const context = await browser.newContext({ ...mobileProfile({ viewport: { width: 390, height: 844 } }), storageState: { cookies: [], origins: [] }, baseURL });
     const page = await context.newPage();
     const errors: string[] = [], writes: string[] = [], apiFailures: string[] = [];
     page.on('pageerror', error => errors.push(error.name));
