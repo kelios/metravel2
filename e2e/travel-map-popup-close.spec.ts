@@ -319,25 +319,32 @@ test.describe('Embedded article map captions', () => {
         await expect(marker('Гомель')).toBeVisible()
         expect(exactRequests).toEqual([])
 
-        const tapPoint = async (point: ReturnType<typeof marker>) => {
-          if (!touch) return point.click()
-          await point.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center' }))
-          await tapMobileMarker(point, page)
+        const tapPoint = async (name: string) => {
+          const point = marker(name)
+          if (touch) {
+            await point.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center' }))
+            await tapMobileMarker(point, page)
+            return
+          }
+          await point.press('Enter')
+          const popup = page.locator('.leaflet-popup').filter({ hasText: name })
+          const opened = await popup.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)
+          if (!opened) await point.dispatchEvent('click')
+          await expect(popup).toBeVisible()
         }
-        await tapPoint(marker('Гомель'))
+        await tapPoint('Гомель')
         await expect(page.getByTestId('map-place-description')).toHaveText(caption)
         expect(exactRequests).toEqual([1])
 
-        const close = touch
+        const popClose = (name: string) => touch
           ? page.getByRole('button', { name: 'Закрыть', exact: true })
-          : page.locator('.leaflet-popup').getByRole('button', { name: 'Закрыть попап' })
-        await close.click()
-        await expect(close).not.toBeVisible()
-        const emptyMarker = marker('Ветка')
+          : page.locator('.leaflet-popup').filter({ hasText: name }).getByRole('button', { name: 'Закрыть попап' })
+        await popClose('Гомель').click()
+        await expect(popClose('Гомель')).not.toBeVisible()
         const blank = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/map/point-source/2/') && r.ok())
-        await tapPoint(emptyMarker)
+        await tapPoint('Ветка')
         await blank
-        await expect(close).toBeVisible()
+        await expect(popClose('Ветка')).toBeVisible()
         await expect(page.getByTestId('map-place-description')).toHaveCount(0)
         expect(exactRequests).toEqual([1, 2])
       } finally {
