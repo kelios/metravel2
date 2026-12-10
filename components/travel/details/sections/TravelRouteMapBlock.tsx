@@ -156,6 +156,7 @@ export const TravelRouteMapBlock: React.FC<{
                 <Suspense fallback={<MapFallback />}>
                   <TravelMap
                     travelData={travelMapPoints}
+                    articleCaptionTravelId={travel.id}
                     highlightedPoint={highlightedPoint ?? undefined}
                     selectedPointId={selectedPointId}
                     onPointSelect={onPointSelect}

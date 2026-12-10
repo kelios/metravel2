@@ -72,6 +72,22 @@ describe('travel route loader', () => {
     expect(jest.getTimerCount()).toBe(0)
   })
 
+  it('keeps marker identity but never includes editorial captions in shared loader JSON', () => {
+    const point = {
+      id: 15661,
+      address: 'Плотина Букувка',
+      coord: '50.72423,15.94816',
+      place_description: 'Public once; privacy can change.',
+      place_description_translations: { pl: 'Opis' },
+    }
+    const projected = projectTravelLoaderPayload({ ...article, travelAddress: [point] }, 'demo')
+    expect(projected.travel.travelAddress).toEqual([
+      { id: point.id, address: point.address, coord: point.coord },
+    ])
+    expect(JSON.stringify(projected)).not.toContain('Public once')
+    expect(point).toHaveProperty('place_description')
+  })
+
   it('carries article catalog IDs through the initial server response for #3592', async () => {
     const categorized = {
       ...article,

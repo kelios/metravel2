@@ -107,6 +107,16 @@ export function projectTravelLoaderPayload(raw: Record<string, unknown>, routeKe
     const value = (normalized as unknown as Record<string, unknown>)[key]
     if (value !== undefined) fields[key] = value
   }
+  // A shared HTML cache can outlive a change of visited-place privacy. Keep
+  // marker identity but never embed captions into cached page or loader JSON.
+  if (Array.isArray(fields.travelAddress)) {
+    fields.travelAddress = fields.travelAddress.map((point: unknown) => {
+      if (!point || typeof point !== 'object' || Array.isArray(point)) return point
+      const { place_description: _caption, place_description_translations: _translations, ...address } =
+        point as Record<string, unknown>
+      return address
+    })
+  }
   // The hero navigator needs the article's catalog IDs in the initial response.
   // Point categories and transport-to-the-route are different fields (#3592).
   if (Array.isArray(raw.categories)) {

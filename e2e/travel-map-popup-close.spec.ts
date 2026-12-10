@@ -6,8 +6,8 @@
  */
 
 import { test, expect } from './fixtures'
-import { preacceptCookies, openFallbackTravelDetails } from './helpers/navigation'
-import { mobileProfile } from './helpers/mobileProfile'
+import { IPHONE_SAFARI_USER_AGENT, mobileProfile } from './helpers/mobileProfile'
+import { preacceptCookies, openFallbackTravelDetails, FALLBACK_TRAVEL_ID, FALLBACK_TRAVEL_SLUG, mockFallbackTravelDetails, mockUnavailableApi } from './helpers/navigation'
 
 /** Mock tile requests with 1×1 transparent PNG to speed up tests */
 async function installTileMock(page: import('@playwright/test').Page) {
@@ -83,13 +83,13 @@ async function tapMobileMarker(
 ) {
   const closeBtn = page.locator('button[aria-label="Закрыть"]')
   const attempts = [
-    () => marker.tap({ force: true }),
-    () => marker.click({ force: true }),
-    () => marker.dispatchEvent('click'),
+    () => marker.tap({ timeout: 3_000 }),
+    () => marker.click({ timeout: 3_000 }),
+    () => marker.dispatchEvent('click', {}, { timeout: 3_000 }),
   ]
 
   for (const attempt of attempts) {
-    await marker.scrollIntoViewIfNeeded().catch(() => null)
+    await marker.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center' }), undefined, { timeout: 3_000 }).catch(() => null)
     await attempt().catch(() => null)
 
     const opened = await closeBtn
@@ -100,6 +100,20 @@ async function tapMobileMarker(
     if (opened) return
   }
 
+}
+
+const fixturePoints = [{ id: 1, name: 'Гомель' }, { id: 2, name: 'Ветка' }] as const
+
+async function fixtureMarker(page: import('@playwright/test').Page, point: typeof fixturePoints[number]) {
+  const marker = page.getByTestId('travel-details-map').locator(`.leaflet-marker-icon[data-point-id="${point.id}"]`)
+  // Explicitly focus the next point: after a popup closes, the previous
+  // pan can finish AFTER the next icon first appears and remove it again.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('open-section', { detail: { key: 'points' } })))
+  const card = page.getByTestId(`travel-point-card-${point.id}`)
+  await card.getByText(point.name, { exact: true }).click({ timeout: 10_000 })
+  await expect(marker).toHaveClass(/metravel-travel-highlighted-marker/)
+  await expect(marker).toBeVisible()
+  return marker
 }
 
 async function openDesktopPopup(page: import('@playwright/test').Page) {
@@ -133,14 +147,11 @@ async function openDesktopPopup(page: import('@playwright/test').Page) {
 
 test.describe('Travel detail page — map popup close @smoke', () => {
   test('mobile: fullscreen popup overlay opens and closes on marker tap', async ({
-    browser,
+    browser, baseURL,
   }) => {
     const context = await browser.newContext({
-      ...mobileProfile({
-        viewport: { width: 390, height: 844 },
-        userAgent:
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-      }),
+      baseURL,
+      ...mobileProfile({ viewport: { width: 390, height: 844 }, userAgent: IPHONE_SAFARI_USER_AGENT, deviceScaleFactor: 1 }),
       storageState: 'e2e/.auth/storageState.json',
       serviceWorkers: 'block',
     })
@@ -148,6 +159,7 @@ test.describe('Travel detail page — map popup close @smoke', () => {
 
     try {
       await preacceptCookies(page)
+      await mockUnavailableApi(page)
       await installTileMock(page)
 
       // Navigate to a stable travel detail page with deterministic map markers.
@@ -159,7 +171,7 @@ test.describe('Travel detail page — map popup close @smoke', () => {
       expect(hasMarkers, 'No map markers found on travel detail page').toBe(true)
 
       // Click the first marker
-      const marker = page.locator('.leaflet-marker-icon').first()
+      const marker = await fixtureMarker(page, fixturePoints[0])
       await tapMobileMarker(marker, page)
 
       // On mobile web, the card is promoted to a fullscreen overlay portal.
@@ -179,9 +191,7 @@ test.describe('Travel detail page — map popup close @smoke', () => {
       // Verify the map is still interactive after closing. Re-open a different
       // marker because Leaflet keeps the just-closed marker in an internal
       // "already opened" state under mobile emulation.
-      const reopenMarker = (await page.locator('.leaflet-marker-icon').count()) > 1
-        ? page.locator('.leaflet-marker-icon').nth(1)
-        : marker
+      const reopenMarker = await fixtureMarker(page, fixturePoints[1])
       await tapMobileMarker(reopenMarker, page)
       await expect(overlay).toBeVisible({ timeout: 10_000 })
       await expect(closeBtn).toBeVisible({ timeout: 5_000 })
@@ -196,6 +206,7 @@ test.describe('Travel detail page — map popup close @smoke', () => {
 
   test('desktop: leaflet popup opens and closes via the popup card action', async ({ page }) => {
     await preacceptCookies(page)
+    await mockUnavailableApi(page)
     await installTileMock(page)
 
     const navigated = await openFallbackTravelDetails(page)
@@ -224,14 +235,11 @@ test.describe('Travel detail page — map popup close @smoke', () => {
   })
 
   test('mobile: popup closes and does not leave orphan portal', async ({
-    browser,
+    browser, baseURL,
   }) => {
     const context = await browser.newContext({
-      ...mobileProfile({
-        viewport: { width: 375, height: 667 },
-        userAgent:
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1',
-      }),
+      baseURL,
+      ...mobileProfile({ viewport: { width: 375, height: 667 }, userAgent: IPHONE_SAFARI_USER_AGENT, deviceScaleFactor: 1 }),
       storageState: 'e2e/.auth/storageState.json',
       serviceWorkers: 'block',
     })
@@ -239,6 +247,7 @@ test.describe('Travel detail page — map popup close @smoke', () => {
 
     try {
       await preacceptCookies(page)
+      await mockUnavailableApi(page)
       await installTileMock(page)
 
       const navigated = await openFallbackTravelDetails(page)
@@ -248,11 +257,8 @@ test.describe('Travel detail page — map popup close @smoke', () => {
       expect(hasMarkers, 'No map markers found on travel detail page').toBe(true)
 
       // Open and close multiple markers to catch portal leaks
-      const markerCount = await page.locator('.leaflet-marker-icon').count()
-      const markersToTest = Math.min(markerCount, 3)
-
-      for (let i = 0; i < markersToTest; i++) {
-        const m = page.locator('.leaflet-marker-icon').nth(i)
+      for (const point of fixturePoints) {
+        const m = await fixtureMarker(page, point)
 
         // Scroll marker into view
         await tapMobileMarker(m, page)
@@ -281,4 +287,79 @@ test.describe('Travel detail page — map popup close @smoke', () => {
       await context.close()
     }
   })
+})
+
+test.describe('Embedded article map captions', () => {
+  for (const width of [390, 1440]) {
+    test(`renders the correct article address caption at ${width}px`, async ({ browser, baseURL }) => {
+      const touch = width === 390
+      const context = await browser.newContext({
+        baseURL,
+        ...(touch
+          ? mobileProfile({ viewport: { width, height: 900 }, userAgent: IPHONE_SAFARI_USER_AGENT, deviceScaleFactor: 1 })
+          : { viewport: { width, height: 900 } }),
+        serviceWorkers: 'block',
+      })
+      const page = await context.newPage()
+      const exactRequests: number[] = []
+      const caption = 'Подпись есть только у этой точки исходной статьи.'
+      try {
+        await preacceptCookies(page)
+        await mockUnavailableApi(page)
+        await installTileMock(page)
+        await mockFallbackTravelDetails(page)
+        await page.route(/\/api\/map\/point-source\/[12]\//, async route => {
+          const url = new URL(route.request().url())
+          const id = Number(url.pathname.split('/').filter(Boolean).at(-1))
+          expect(route.request().method()).toBe('GET')
+          expect(url.searchParams.get('anchor_point_id')).toBe(String(id))
+          exactRequests.push(id)
+          await route.fulfill({ json: {
+            source_id: String(id),
+            point_id: id,
+            travel_id: FALLBACK_TRAVEL_ID,
+            ...(id === 1 ? { place_description: caption } : {}),
+          } })
+        })
+
+        await page.goto(`/travels/${FALLBACK_TRAVEL_SLUG}`)
+        await expect(page.getByTestId('travel-details-page').first()).toBeVisible()
+        expect(await scrollToMapAndWaitForMarkers(page)).toBe(true)
+        const marker = (name: string) => page.getByTestId('travel-details-map').getByRole('button', { name, exact: true })
+        await expect(marker('Гомель')).toBeVisible()
+        expect(exactRequests).toEqual([])
+
+        const tapPoint = async (name: string) => {
+          const point = marker(name)
+          if (touch) {
+            await point.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center' }))
+            await tapMobileMarker(point, page)
+            return
+          }
+          await point.press('Enter')
+          const popup = page.locator('.leaflet-popup').filter({ hasText: name })
+          const opened = await popup.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)
+          if (!opened) await point.dispatchEvent('click')
+          await expect(popup).toBeVisible()
+        }
+        await tapPoint('Гомель')
+        await expect(page.getByTestId('map-place-description')).toHaveText(caption)
+        expect(exactRequests).toEqual([1])
+
+        const popClose = (name: string) => touch
+          ? page.getByRole('button', { name: 'Закрыть', exact: true })
+          : page.locator('.leaflet-popup').filter({ hasText: name }).getByRole('button', { name: 'Закрыть попап' })
+        await popClose('Гомель').click()
+        await expect(popClose('Гомель')).not.toBeVisible()
+        const blank = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/map/point-source/2/') && r.ok())
+        await tapPoint('Ветка')
+        await blank
+        await expect(popClose('Ветка')).toBeVisible()
+        await expect(page.getByTestId('map-place-description')).toHaveCount(0)
+        expect(exactRequests).toEqual([1, 2])
+      } finally {
+        await context.close()
+      }
+    })
+  }
 })
