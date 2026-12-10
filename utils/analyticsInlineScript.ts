@@ -437,8 +437,7 @@ export const getAnalyticsInlineScript = (metrikaId: number, gaId: string) => {
     }
 
     function scheduleAfterLoad() {
-      // Past the Lighthouse TBT window. Interaction and page-hide still load immediately.
-      loadTimer = setTimeout(trigger, 4500);
+      loadTimer = setTimeout(trigger, 1000);
     }
 
     if (document.readyState === 'complete') {

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import {
   FavoritesContext,
@@ -21,9 +21,15 @@ import {
 } from '@/hooks/useViewHistory';
 import { consumeGuestFavoriteIntent } from '@/utils/guestFavoriteIntent';
 import { showToast } from '@/utils/toast';
-
-const GuestPlanIntentCompletion = lazy(() => import('@/components/favorites/GuestPlanIntentCompletion'))
 import { translate as i18nT } from '@/i18n';
+import { safeLazy } from '@/components/layout/safeLazy';
+
+// safeLazy: a failed chunk renders nothing instead of throwing into the
+// app-wide ErrorBoundary above AppProviders.
+const GuestPlanIntentCompletion = safeLazy(
+  () => import('@/components/favorites/GuestPlanIntentCompletion'),
+  'GuestPlanIntentCompletion',
+);
 
 export function FavoritesProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, userId } = useAuth((auth) => ({

@@ -459,15 +459,17 @@ function ThemedContent({
                           {/* Скрытие контента заблокированных авторов во всех лентах (#2134).
                               Guard ставится до первой отрисовки лент, поэтому остаётся в корневом чанке. */}
                           <BlockedAuthorsRuntime />
+                          </React.Suspense>
                           {/* Очередь прогресса квеста и синхронизация языка профиля не нужны
-                              первому кадру. На web их модули — отдельные чанки после гидратации. */}
+                              первому кадру: на web это lazy-чанки после гидратации. Своя
+                              Suspense-граница — их загрузка не прячет skip-ссылки и
+                              рантаймы выше, граница #3467 по-прежнему ничего не ждёт. */}
                           {(!isWeb || isMounted) && (
-                            <>
+                            <React.Suspense fallback={null}>
                               <QuestProgressQueueRuntime />
                               <ProfileLanguageSyncRuntime />
-                            </>
+                            </React.Suspense>
                           )}
-                          </React.Suspense>
                           {/* AND-08: Global StatusBar — syncs barStyle with current theme (native only) */}
                           {Platform.OS !== 'web' && (
                             <RNStatusBar

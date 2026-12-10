@@ -29,12 +29,13 @@ import { useTravelLoaderPayload } from '../travelLoaderData'
 import { TravelDetailsDeferredTransition } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import TravelRegisterCtaSection from './TravelRegisterCtaSection'
 import TravelArticleShareTripCta from './TravelArticleShareTripCta'
-const TravelPeerBadgePrompt = React.lazy(() => import('./TravelPeerBadgePrompt'))
 import { translate as i18nT } from '@/i18n'
 import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles'
 import { buildTravelPath } from '@/utils/routePaths'
 import { getPublishedTravelAnalyticsId } from '@/utils/travelDetailAnalytics'
 import { ArticleAnswerNativeTargetsContext, useTravelArticleAnswerBody } from '../useTravelArticleAnswer'
+
+const TravelPeerBadgePrompt = React.lazy(() => import('./TravelPeerBadgePrompt'))
 
 
 // #1499: выбор web/native переехал в платформенную пару
