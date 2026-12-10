@@ -897,11 +897,14 @@ select:focus-visible {
     min-height: 28px !important;
   }
 
-  /* The saved slice uses two rows before and after the desktop header mounts. */
+  /* Срез каталога — ряд заголовка двухэтажный до и после монтирования desktop-шапки:
+     сохранённый срез узнаётся по классу головы, срез из адреса (страница города) —
+     по метке узкой разметки `data-quests-title-stacked` (#3870). */
   html.quests-slice-restored :is(
     [data-testid="quests-mobile-title"],
     [data-testid="quests-content-header"]:not(:has([data-testid="quests-mobile-chips"])) > :first-child
-  ) {
+  ),
+  [data-testid="quests-mobile-title"][data-quests-title-stacked="true"] {
     flex-direction: column !important;
     flex-wrap: nowrap !important;
     align-items: flex-start !important;
@@ -960,7 +963,8 @@ select:focus-visible {
   }
 
   /* Filtered title: two 28px rows + 4px gap + this SSR node's padding. */
-  html.quests-slice-restored [data-testid="quests-mobile-title"] {
+  html.quests-slice-restored [data-testid="quests-mobile-title"],
+  [data-testid="quests-mobile-title"][data-quests-title-stacked="true"] {
     min-height: 84px;
   }
 
@@ -970,15 +974,18 @@ select:focus-visible {
   }
 }
 
-/* От 1280: один ряд 64px — шапка с поиском справа от заголовка, её ширина =
-   поиск 352 + зазор 16 + паддинг 24. */
+/* От 1280: шапка с поиском справа от заголовка, её ширина = поиск 352 + зазор 16 +
+   паддинг 24. От 1440 (`QUESTS_HEADER_ONE_ROW_MIN_WIDTH`) — один ряд 64px; у среза
+   и на 1280–1439 ряд заголовка двухэтажный, шапка 88px (#3870). */
 @media (min-width: 1280px) {
   [data-testid="quests-mobile-title"] {
     flex: 0 1 auto !important;
+    flex-wrap: nowrap !important;
     padding: 16px 0 12px 24px !important;
   }
 
-  html.quests-slice-restored [data-testid="quests-mobile-title"] {
+  html.quests-slice-restored [data-testid="quests-mobile-title"],
+  [data-testid="quests-mobile-title"][data-quests-title-stacked="true"] {
     flex: 1 1 0 !important;
     min-height: 88px;
   }
@@ -993,6 +1000,17 @@ select:focus-visible {
     min-width: 260px;
     margin-left: auto;
     padding: 16px 24px 12px 16px !important;
+  }
+}
+
+/* 1280–1439: полный каталог тоже двухэтажный — счётчик с «Популярными» (до 570px)
+   не помещается в 520px рядом с поиском, а заглушка первого кадра короче него. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  [data-testid="quests-mobile-title"] {
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    min-height: 88px;
   }
 }
 

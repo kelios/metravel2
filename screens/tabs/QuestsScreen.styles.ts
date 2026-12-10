@@ -8,6 +8,7 @@ import {
     QUEST_CARD_PHONE_HEIGHT,
     QUESTS_GRID_WEB_GAP,
     QUESTS_GRID_MIN_COLUMN_WIDTH,
+    QUESTS_HEADER_ONE_ROW_MIN_WIDTH,
 } from '@/constants/questLayout';
 import type { ThemedColors } from '@/hooks/useTheme';
 
@@ -32,6 +33,12 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
     // Шапка каталога в один ряд (заголовок | поиск) — от 1280: уже счётчик с
     // чипом «Популярные» и поиском не помещаются в колонку контента.
     const isWideDesktop = screenWidth >= DESIGN_TOKENS.breakpoints.xl;
+    // #3870: счётчик рядом с заголовком — только от этой ширины; уже неё (1280–1439)
+    // ряд заголовка всегда двухэтажный, как у среза. Перенос больше не решает длина
+    // текста: заглушка счётчика в первом кадре короче настоящего, и шапка прыгала.
+    const isOneRowHeader = screenWidth >= QUESTS_HEADER_ONE_ROW_MIN_WIDTH;
+    // Однострочный счётчик — только web desktop: native-планшеты сохраняют перенос.
+    const isWebDesktop = Platform.OS === 'web' && !isMobileW;
     const headerPadding = isMobileW ? spacing.md : spacing.lg;
     const badgeFontSize = isSmallPhone ? 12 : 11;
     const categoryFontSize = isSmallPhone ? 12 : 10;
@@ -45,6 +52,19 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
     // Контекстные чипы шапки каталога (сброс фильтров, сортировка «Популярные»)
     // — одна пилюля с контуром `primary`. Форма живёт в одном месте, иначе
     // соседние по ряду чипы разъезжаются при первой же правке отступов.
+    // Двухэтажный ряд заголовка (заголовок / счётчик с чипами): срез каталога на
+    // любой desktop-ширине и полный каталог на 1280–1439. Первый кадр повторяет его
+    // в `app/global.css` (`data-quests-title-stacked`, `quests-slice-restored`).
+    const stackedTitleBlock: ViewStyle = Platform.OS === 'web'
+        ? {
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            flexWrap: 'nowrap',
+            minHeight: 2 * 28 + spacing.xxs,
+            ...(isWideDesktop && { flexGrow: 1, flexBasis: 0 }),
+        }
+        : {};
+
     const headerChip: ViewStyle = {
         flexDirection: 'row',
         alignItems: 'center',
@@ -200,27 +220,20 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
                 web: { cursor: 'pointer' } as any,
             }),
         },
-        // Desktop: счётчик и чипы стоят справа от заголовка, а при длинном
-        // названии города переносятся под него — заголовок не обрезается.
+        // Desktop: счётчик и чипы стоят справа от заголовка; 768–1279 — ряд
+        // переносимый (заголовок не обрезается), от 1440 — один ряд без переноса,
+        // 1280–1439 — двухэтажный (#3870).
         contentTitleBlock: {
             flexDirection: 'row',
-            flexWrap: 'wrap',
+            flexWrap: isOneRowHeader && Platform.OS === 'web' ? 'nowrap' : 'wrap',
             alignItems: 'center',
             columnGap: spacing.sm,
             rowGap: spacing.xxs,
             flexShrink: 1,
             minWidth: 0,
+            ...(isWideDesktop && !isOneRowHeader && stackedTitleBlock),
         },
-        filteredContentTitleBlock: {
-            ...(Platform.OS === 'web' && {
-                // Match the restored slice's first frame in app/global.css.
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                flexWrap: 'nowrap',
-                minHeight: 2 * 28 + spacing.xxs,
-                ...(isWideDesktop && { flexGrow: 1, flexBasis: 0 }),
-            }),
-        },
+        filteredContentTitleBlock: stackedTitleBlock,
         mobileTitleRow: {
             paddingHorizontal: headerPadding,
             paddingTop: spacing.sm,
@@ -292,12 +305,17 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             fontSize: typography.sizes.sm,
             marginTop: isMobileW ? 2 : 0,
             fontWeight: '500',
+            // Desktop: счётчик в одну строку, длинный уходит в многоточие (#3870).
+            ...(isWebDesktop && { flexShrink: 1, minWidth: 0 }),
         },
         contentCountRow: {
             flexDirection: 'row',
             alignItems: 'center',
             gap: spacing.sm,
-            flexWrap: 'wrap',
+            // Desktop: ряд счётчика не переносится — его высота не зависит от длины
+            // текста, который приходит позже заглушки (прохождения, игроки; #3870).
+            flexWrap: isWebDesktop ? 'nowrap' : 'wrap',
+            ...(isWebDesktop && { flexShrink: 1, minWidth: 0, maxWidth: '100%' }),
             // Keep the header height stable while the quest count is loading.
             minHeight: 20,
         },

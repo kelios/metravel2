@@ -69,7 +69,7 @@ describe('local stack preflight (#3846)', () => {
     expect(result.errors).toEqual([])
   })
 
-  it('checks both .env lines of the local stack on the default port', async () => {
+  it('checks the .env lines of the local stack on the default port', async () => {
     const dir = makeTempDir('preflight-env-')
     const envPath = path.join(dir, '.env')
     const spawn = fakeSpawn({
@@ -89,6 +89,10 @@ describe('local stack preflight (#3846)', () => {
       expect(await codes('EXPO_PUBLIC_API_URL=http://localhost:8000\nEXPO_PUBLIC_IS_LOCAL_API=false\n')).toEqual([])
       expect(await codes('EXPO_PUBLIC_API_URL=http://127.0.0.1:8096\nEXPO_PUBLIC_IS_LOCAL_API=true\n'))
         .toEqual(['ENV_API_URL', 'ENV_IS_LOCAL_API'])
+      // #3857: след прерванной e2e-подмены — флаг e2e-режима в общем .env.
+      expect(await codes('EXPO_PUBLIC_API_URL=http://localhost:8000\nEXPO_PUBLIC_IS_LOCAL_API=false\nEXPO_PUBLIC_E2E=true\n'))
+        .toEqual(['ENV_E2E'])
+      expect(await codes('EXPO_PUBLIC_API_URL=http://localhost:8000\nEXPO_PUBLIC_IS_LOCAL_API=false\nEXPO_PUBLIC_E2E=false\n')).toEqual([])
     } finally {
       removeDir(dir)
     }

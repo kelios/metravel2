@@ -126,7 +126,9 @@ EXIT-trap'ом, #1881), а прерванный деплой до фикса о�
 (`scripts/e2e-webserver.js`) патчил `.env` на время сборки и после SIGKILL
 оставлял там `EXPO_PUBLIC_API_URL=http://127.0.0.1:<E2E_WEB_PORT>` с
 `EXPO_PUBLIC_E2E=true`, а `npm run build:web:prod` навсегда копировал поверх
-`.env.prod`. Теперь оба передают значения только окружением процесса; страж
+`.env.prod`, а `build-dev.sh` так же оставлял `.env.dev` (#3857). Теперь все
+три передают значения только окружением процесса (`build-dev.sh` — через
+`scripts/run-with-env-file.js`); страж
 `__tests__/scripts/sharedDotenvWriters.governance.test.ts` не пускает новых
 писателей общего `.env`. Именно
 так `.env` и был найден 29.08.2026 — с `EXPO_PUBLIC_API_URL=https://metravel.by`

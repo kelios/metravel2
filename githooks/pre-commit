@@ -29,5 +29,14 @@ if (files.some((file) => /[\r\n]/.test(file) || file !== file.trim())) {
 writeFileSync(process.argv[2], files.length ? `${files.join('\n')}\n` : '')
 NODE
 
+# #3861: git exports repository-local variables to the hook: GIT_INDEX_FILE (for
+# `commit -a` and `commit -- <paths>` a temporary index) and, in a linked
+# checkout, GIT_DIR. The scope above is their only consumer; checks get it via
+# the manifest. Inherited, they redirect any temporary repository a check
+# creates into this commit's index or the live repository, as in pre-push.
+for name in $(git rev-parse --local-env-vars); do
+  unset "$name"
+done
+
 echo "githook(pre-commit): npm run check:fast (staged scope)"
 npm run check:fast -- --changed-files-file "$scope_file"

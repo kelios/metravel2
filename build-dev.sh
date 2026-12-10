@@ -10,7 +10,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/scripts/use-node.sh"
 
 IFS=$'\n\t'
 
-function apply_env() {
+# #3857: значения `.env.$ENV` идут в сборку окружением процесса
+# (scripts/run-with-env-file.js, EXPO_NO_DOTENV=1), а общий `.env` в корне
+# чекаута не меняется: его читают все параллельные сессии, а прежний
+# `cp ".env.$ENV" .env` назад его не возвращал.
+function check_env_file() {
   local ENV="$1"
 
   if [ "$ENV" != "dev" ] && [ "$ENV" != "prod" ] && [ "$ENV" != "preprod" ]; then
@@ -23,8 +27,7 @@ function apply_env() {
     exit 1
   fi
 
-  echo "📦 Применяю .env.$ENV → .env"
-  cp ".env.$ENV" .env
+  echo "📦 Значения .env.$ENV передаются сборке окружением; общий .env не меняется"
 }
 
 function clean_all() {
@@ -51,7 +54,7 @@ function build_env() {
   trap 'rm -f "${EXPORT_LOG:-}"' EXIT
 
   echo "🚀 Сборка для $ENV → $DIR"
-  apply_env "$ENV"
+  check_env_file "$ENV"
 
   echo "🛠️ NODE_ENV=dev"
   CI=1 \
@@ -61,6 +64,7 @@ function build_env() {
   EXPO_NO_METRO_LAZY=true \
   EXPO_WEB_BUILD_MINIFY=true \
   EXPO_WEB_BUILD_GENERATE_SOURCE_MAP=false \
+    node scripts/run-with-env-file.js ".env.$ENV" -- \
     npx expo export --output-dir "$DIR" -p web -c > "$EXPORT_LOG" 2>&1 &
 
   local EXPO_PID=$!

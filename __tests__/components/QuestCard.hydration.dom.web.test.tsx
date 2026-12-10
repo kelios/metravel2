@@ -38,6 +38,14 @@ function setup(width: number) {
   return { react, Card, useHydrationReady, useBreakpoints, createRoot, hydrateRoot, renderToString }
 }
 
+// Каждый случай делает resetModules и заново требует дерево QuestCard. Первый
+// require платит за холодную трансформацию модулей (свежий worktree, нагрузка),
+// и под нагрузкой это одно превышало 5 с лимита теста (#3891, pre-push).
+// Прогрев здесь переносит трансформацию в кэш до первого случая.
+beforeAll(() => {
+  setup(1280)
+}, 60_000)
+
 const quest = {
   id: 'hydration-card', cityId: 'minsk', cityName: 'Минск', title: 'Квест первого кадра',
   points: 6, durationMin: 90, difficulty: 'easy', cover: 'https://example.test/quest.webp',

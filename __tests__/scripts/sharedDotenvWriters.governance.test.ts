@@ -27,8 +27,6 @@ const ROOT = path.resolve(__dirname, '..', '..')
 const EXCEPTIONS: Record<string, string> = {
   'build-prod.sh':
     'снимок .env до `cp .env.$ENV .env` и возврат в trap на EXIT/INT/TERM (restore_env_file); выкат идёт в изолированном worktree',
-  'build-dev.sh':
-    'находка #3849: `apply_env` копирует .env.dev поверх .env без возврата; перевод на окружение процесса — отдельной карточкой',
 }
 
 const JS_WRITE = /\b(?:writeFileSync|copyFileSync|appendFileSync|renameSync|cpSync|createWriteStream|writeFile|copyFile|appendFile|rename|cp)\(([^)]*)\)/g

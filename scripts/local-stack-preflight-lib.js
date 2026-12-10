@@ -92,6 +92,11 @@ async function inspectLocalStack(options = {}) {
     // С `true` web уходит в CORS-прокси Metro (§3.0): локальная проверка держит `false`.
     const envLocalApi = readEnvValue(envText, 'EXPO_PUBLIC_IS_LOCAL_API')
     if (envLocalApi !== 'false') errors.push({ code: 'ENV_IS_LOCAL_API', detail: `.env EXPO_PUBLIC_IS_LOCAL_API=${envLocalApi ?? '(нет)'}, нужен false` })
+    // #3857: e2e-режим бандла (моки, e2e-ветки api/*) задаёт только окружение
+    // e2e-сервера (#3849); в общем `.env` его оставляла прерванная подмена.
+    if (String(readEnvValue(envText, 'EXPO_PUBLIC_E2E') ?? '').toLowerCase() === 'true') {
+      errors.push({ code: 'ENV_E2E', detail: '.env включает EXPO_PUBLIC_E2E: dev-бандл соберётся в e2e-режиме; строку убрать, e2e-сервер задаёт её окружением' })
+    }
   } else {
     notes.push(`.env не сверяется: проба на ${apiUrl}; e2e — E2E_API_URL=${apiUrl}, Metro — EXPO_NO_DOTENV=1 и явный EXPO_PUBLIC_API_URL`)
   }

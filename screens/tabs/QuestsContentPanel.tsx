@@ -392,6 +392,9 @@ function QuestsContentPanel({
                 filtersActive && styles.filteredContentTitleBlock,
             ]}
             testID={isMobile ? 'quests-mobile-title' : undefined}
+            // #3870: первый кадр (узкая разметка до гидратации) узнаёт по метке
+            // двухэтажный ряд среза — `app/global.css`, «Quests catalog hydration layout».
+            {...(isMobile ? webDataSetProps({ questsTitleStacked: filtersActive }) : null)}
         >
             <Text
                 style={styles.contentTitle}
@@ -412,7 +415,7 @@ function QuestsContentPanel({
                         count={catalogTotal}
                     />
                 )}
-                {dataLoaded && <Text style={styles.contentCount}>{countText}</Text>}
+                {dataLoaded && <Text style={styles.contentCount} numberOfLines={Platform.OS === 'web' && !isMobile ? 1 : undefined}>{countText}</Text>}
                 {!isMobile && showResetChip && (
                     <Pressable
                         style={styles.resetFiltersChip}

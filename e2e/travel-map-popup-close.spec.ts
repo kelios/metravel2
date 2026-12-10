@@ -124,9 +124,24 @@ async function fixtureMarker(page: import('@playwright/test').Page, point: typeo
   // pan can finish AFTER the next icon first appears and remove it again.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('open-section', { detail: { key: 'points' } })))
   const card = page.getByTestId(`travel-point-card-${point.id}`)
-  await card.getByText(point.name, { exact: true }).click({ timeout: 10_000 })
+  // #3871: the project action budget (actionTimeout 30 s), not a tighter 10 s:
+  // the card click mounts the points section, and under parallel workers that
+  // render alone outlasted 10 s while the click kept waiting for the element.
+  await card.getByText(point.name, { exact: true }).click()
   await expect(marker).toHaveClass(/metravel-travel-highlighted-marker/)
   await expect(marker).toBeVisible()
+  // #3871: the card focuses the map with an animated `setView`; the icon is
+  // visible and highlighted while the map is still moving. A tap computed on a
+  // moving icon lands on the map instead, which only closes popups. Wait until
+  // the icon holds the same place on two consecutive reads.
+  let lastBox = ''
+  await expect.poll(async () => {
+    const box = await marker.boundingBox()
+    const current = box ? `${Math.round(box.x)},${Math.round(box.y)}` : ''
+    const atRest = current !== '' && current === lastBox
+    lastBox = current
+    return atRest
+  }, { intervals: [250] }).toBe(true)
   return marker
 }
 
@@ -317,6 +332,7 @@ test.describe('Embedded article map captions', () => {
       })
       const page = await context.newPage()
       const exactRequests: number[] = []
+      const answeredRequests: number[] = []
       const caption = 'Подпись есть только у этой точки исходной статьи.'
       try {
         await preacceptCookies(page)
@@ -335,6 +351,7 @@ test.describe('Embedded article map captions', () => {
             travel_id: FALLBACK_TRAVEL_ID,
             ...(id === 1 ? { place_description: caption } : {}),
           } })
+          answeredRequests.push(id)
         })
 
         await page.goto(`/travels/${FALLBACK_TRAVEL_SLUG}`)
@@ -344,20 +361,28 @@ test.describe('Embedded article map captions', () => {
         await expect(marker('Гомель')).toBeVisible()
         expect(exactRequests).toEqual([])
 
-        const tapPoint = async (name: string) => {
-          const point = marker(name)
+        // #3871: the open popup auto-pans the map; once Гомель's popup has
+        // moved Ветка outside the map's visible bounds, the cluster layer
+        // (markercluster `removeOutsideVisibleBounds`) takes Ветка's icon out
+        // of the DOM and closing the popup does not pan back. A tap by name
+        // then had no element to hit and point-source/2 was never requested.
+        // Each point is brought into view the way a reader does it, from its
+        // card in the points list (`fixtureMarker`, which also waits for the
+        // map to stop moving), before the marker is tapped.
+        const tapPoint = async (fixture: typeof fixturePoints[number]) => {
+          const point = await fixtureMarker(page, fixture)
+          await expect(point).toHaveAccessibleName(fixture.name)
           if (touch) {
-            await point.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center' }))
             await tapMobileMarker(point, page)
             return
           }
           await point.press('Enter')
-          const popup = page.locator('.leaflet-popup').filter({ hasText: name })
+          const popup = page.locator('.leaflet-popup').filter({ hasText: fixture.name })
           const opened = await popup.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)
           if (!opened) await point.dispatchEvent('click')
           await expect(popup).toBeVisible()
         }
-        await tapPoint('Гомель')
+        await tapPoint(fixturePoints[0])
         await expect(page.getByTestId('map-place-description')).toHaveText(caption)
         expect(exactRequests).toEqual([1])
 
@@ -366,9 +391,13 @@ test.describe('Embedded article map captions', () => {
           : page.locator('.leaflet-popup').filter({ hasText: name }).getByRole('button', { name: 'Закрыть попап' })
         await popClose('Гомель').click()
         await expect(popClose('Гомель')).not.toBeVisible()
-        const blank = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/map/point-source/2/') && r.ok())
-        await tapPoint('Ветка')
-        await blank
+        // The card hides at once, Leaflet removes its popup after the fade: a tap
+        // during the fade went to the closing popup and the map, not to Ветка.
+        await expect(page.locator('.leaflet-popup')).toHaveCount(0)
+        await tapPoint(fixturePoints[1])
+        // Bound to the answered request, not to a response clock started before
+        // the point was focused: the wait covers only the tap and the fetch.
+        await expect.poll(() => answeredRequests).toEqual([1, 2])
         await expect(popClose('Ветка')).toBeVisible()
         await expect(page.getByTestId('map-place-description')).toHaveCount(0)
         expect(exactRequests).toEqual([1, 2])

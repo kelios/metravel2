@@ -5,6 +5,8 @@ import { runCli, writeTextFile, removeDir } from './cli-test-utils';
 const repositoryRoot = process.cwd();
 const hook = path.join(repositoryRoot, 'githooks/pre-commit');
 const resolver = path.join(repositoryRoot, 'scripts/run-local-selective-checks.js');
+// `git rev-parse --local-env-vars`, read once outside any hook.
+const LOCAL_GIT_VARIABLES = runCli('git', ['rev-parse', '--local-env-vars']).stdout.split('\n').filter(Boolean);
 const fastRunner = path.join(repositoryRoot, 'scripts/run-fast-scope-checks.js');
 
 describe('pre-commit scope isolation', () => {
@@ -37,7 +39,7 @@ describe('pre-commit scope isolation', () => {
     git('init', '-q');
     git('config', 'user.name', 'Hook fixture');
     git('config', 'user.email', 'hook@example.invalid');
-    writeTextFile(path.join(fixture, '.gitignore'), '.codex-temp/\nbin/\ninvocation.json\n');
+    writeTextFile(path.join(fixture, '.gitignore'), '.codex-temp/\nbin/\nhooks/\nprobe/\ninvocation.json\n');
     writeTextFile(path.join(fixture, 'eslint.config.js'), 'module.exports = [{ignores: []}];\n');
     for (const file of ['owned.ts', 'foreign.ts', 'deleted.ts', 'old name.ts']) {
       writeTextFile(path.join(fixture, file), 'before\n');
@@ -48,6 +50,11 @@ describe('pre-commit scope isolation', () => {
     // Observe the real hook command and use the production manifest resolver.
     // The standard check:fast runner owns selective checks and global guards.
     writeTextFile(path.join(fixture, 'bin/npm'), `#!/bin/sh
+# #3861: a check that builds its own temporary repository, as guard tests do.
+if [ -n "\${HOOK_TEST_PROBE_REPO:-}" ] && [ "$2" = "check:fast" ]; then
+  ( mkdir -p "$HOOK_TEST_PROBE_REPO" && cd "$HOOK_TEST_PROBE_REPO" && git init -q \\
+    && git config user.name 'Probe check' && echo probe > probe.txt && git add probe.txt ) || exit 1
+fi
 exec "${process.execPath}" "$0.js" "$@"
 `);
     fs.chmodSync(path.join(fixture, 'bin/npm'), 0o755);
@@ -60,7 +67,9 @@ if (args[1] !== 'check:fast') {
   process.exit(0);
 }
 const manifest = args[args.indexOf('--changed-files-file') + 1];
-fs.writeFileSync('invocation.json', JSON.stringify({args, manifest, input: resolveChangedFilesInput({changedFilesFile: manifest})}));
+// #3861: what a check started by the hook inherits from git.
+const gitVariables = ${JSON.stringify(LOCAL_GIT_VARIABLES)}.filter((name) => name in process.env);
+fs.writeFileSync('invocation.json', JSON.stringify({args, manifest, gitVariables, input: resolveChangedFilesInput({changedFilesFile: manifest})}));
 if (process.env.HOOK_TEST_RUN_FAST === 'true') {
   const child = require('child_process').spawn(process.execPath, [${JSON.stringify(fastRunner)}, ...args.slice(3)], {stdio: 'inherit'});
   child.on('exit', (code) => process.exit(code === null ? 1 : code));
@@ -123,6 +132,81 @@ if (process.env.HOOK_TEST_RUN_FAST === 'true') {
     expect(result.stderr).toContain('index');
     expect(fs.existsSync(path.join(fixture, 'invocation.json'))).toBe(false);
     expectCleanup();
+  });
+
+  // #3861: through a real `git commit` the hook receives GIT_INDEX_FILE (a
+  // temporary index for `-a` and `-- <paths>`) and, in a linked checkout,
+  // GIT_DIR. Scope must still come from that index; checks must not inherit it.
+  describe('real git commit', () => {
+    const commitThroughHook = (cwd: string, ...args: string[]) => {
+      fs.mkdirSync(path.join(fixture, 'hooks'), { recursive: true });
+      fs.copyFileSync(hook, path.join(fixture, 'hooks/pre-commit'));
+      fs.chmodSync(path.join(fixture, 'hooks/pre-commit'), 0o755);
+      return runCli('git', ['-c', `core.hooksPath=${path.join(fixture, 'hooks')}`, 'commit', '-q', ...args], {
+        cwd,
+        env: {
+          PATH: `${path.join(fixture, 'bin')}${path.delimiter}${process.env.PATH}`,
+          HOOK_TEST_EXIT_CODE: '0',
+          HOOK_TEST_RUN_FAST: 'false',
+          HOOK_TEST_PROBE_REPO: path.join(cwd, 'probe'),
+        },
+      });
+    };
+    const committedFiles = (cwd: string) =>
+      runCli('git', ['show', '--name-only', '--format=', 'HEAD'], { cwd }).stdout.split('\n').filter(Boolean);
+    const observedIn = (cwd: string) => JSON.parse(fs.readFileSync(path.join(cwd, 'invocation.json'), 'utf8'));
+
+    it('checks exactly the paths of a partial commit and hides the temporary index from them', () => {
+      writeTextFile(path.join(fixture, 'owned.ts'), 'partial\n');
+      writeTextFile(path.join(fixture, 'foreign.ts'), 'staged by another session\n');
+      git('add', 'foreign.ts');
+
+      const result = commitThroughHook(fixture, '-m', 'partial', '--', 'owned.ts');
+      expect(result.status).toBe(0);
+      const observed = observedIn(fixture);
+      expect(observed.input).toEqual({ source: 'file', files: ['owned.ts'] });
+      expect(observed.gitVariables).toEqual([]);
+      // The probe repository's `git add` stayed in the probe: nothing leaked into the commit.
+      expect(committedFiles(fixture)).toEqual(['owned.ts']);
+      expect(git('diff', '--cached', '--name-only').stdout.trim()).toBe('foreign.ts');
+      expectCleanup();
+    });
+
+    it('checks every tracked change of `commit -a` and hides the temporary index from them', () => {
+      writeTextFile(path.join(fixture, 'owned.ts'), 'all\n');
+      writeTextFile(path.join(fixture, 'foreign.ts'), 'all\n');
+      writeTextFile(path.join(fixture, 'untracked.ts'), 'not part of -a\n');
+
+      const result = commitThroughHook(fixture, '-a', '-m', 'all');
+      expect(result.status).toBe(0);
+      const observed = observedIn(fixture);
+      expect(observed.input).toEqual({ source: 'file', files: ['foreign.ts', 'owned.ts'] });
+      expect(observed.gitVariables).toEqual([]);
+      expect(committedFiles(fixture)).toEqual(['foreign.ts', 'owned.ts']);
+      expectCleanup();
+    });
+
+    it('keeps GIT_DIR of a linked checkout away from checks and the live repository config', () => {
+      const linked = `${fixture}-linked`;
+      git('worktree', 'add', '-q', '--detach', linked);
+      try {
+        writeTextFile(path.join(linked, 'owned.ts'), 'linked\n');
+        expect(runCli('git', ['add', 'owned.ts'], { cwd: linked }).status).toBe(0);
+
+        const result = commitThroughHook(linked, '-m', 'linked');
+        expect(result.status).toBe(0);
+        const observed = observedIn(linked);
+        expect(observed.input).toEqual({ source: 'file', files: ['owned.ts'] });
+        expect(observed.gitVariables).toEqual([]);
+        expect(committedFiles(linked)).toEqual(['owned.ts']);
+        // A leaked GIT_DIR would have turned the probe's `git init`/`git config` into writes here.
+        expect(git('config', '--get', 'user.name').stdout.trim()).toBe('Hook fixture');
+        expect(fs.readdirSync(path.join(linked, '.codex-temp/ops'))).toEqual([]);
+      } finally {
+        runCli('git', ['worktree', 'remove', '--force', linked], { cwd: fixture });
+        removeDir(linked);
+      }
+    });
   });
 
   it.each(['ambiguous\nname.ts', 'ambiguous\rname.ts', ' leading.ts', 'trailing.ts '])(

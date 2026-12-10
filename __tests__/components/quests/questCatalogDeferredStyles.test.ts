@@ -8,6 +8,7 @@ import { getStyles } from '@/screens/tabs/QuestsScreen.styles';
 import { getQuestsMapStyles } from '@/screens/tabs/QuestsMapSection.styles';
 import { getQuestsSidebarStyles } from '@/screens/tabs/QuestsSidebar.styles';
 import { getQuestSectionStyles } from '@/components/quests/questSectionStyles';
+import { QUESTS_HEADER_ONE_ROW_MIN_WIDTH } from '@/constants/questLayout';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const originalPlatform = Platform.OS;
@@ -198,5 +199,41 @@ describe.each(['web', 'android', 'ios'])('%s geometry and theme parity', (platfo
                 expect(sidebar.sidebarScroll).not.toHaveProperty('overflowY');
             }
         }
+    });
+});
+
+// #3870: высота шапки каталога — функция ширины окна и среза, а не длины счётчика;
+// первый кадр (`app/global.css`) повторяет тот же порог.
+describe('catalog header rows (#3870)', () => {
+    const stacked = { flexDirection: 'column', alignItems: 'flex-start', flexWrap: 'nowrap', minHeight: 2 * 28 + DESIGN_TOKENS.spacing.xxs };
+
+    it.each([
+        { width: 1024, titleBlock: { flexDirection: 'row', flexWrap: 'wrap' } },
+        { width: 1280, titleBlock: { ...stacked, flexGrow: 1, flexBasis: 0 } },
+        { width: QUESTS_HEADER_ONE_ROW_MIN_WIDTH - 1, titleBlock: { ...stacked, flexGrow: 1, flexBasis: 0 } },
+        { width: QUESTS_HEADER_ONE_ROW_MIN_WIDTH, titleBlock: { flexDirection: 'row', flexWrap: 'nowrap' } },
+    ])('web $width: title block and single-line count row', ({ width, titleBlock }) => {
+        (Platform as { OS: string }).OS = 'web';
+        const styles = getStyles(getThemedColors(false), width, 900);
+        expect(styles.contentTitleBlock).toEqual(expect.objectContaining(titleBlock));
+        expect(styles.filteredContentTitleBlock).toEqual(expect.objectContaining(stacked));
+        expect(styles.contentCountRow).toEqual(expect.objectContaining({ flexWrap: 'nowrap', minWidth: 0 }));
+    });
+
+    it.each(['android', 'ios'])('%s tablets keep the wrapping row', (platform) => {
+        (Platform as { OS: string }).OS = platform;
+        for (const width of [1024, 1280, QUESTS_HEADER_ONE_ROW_MIN_WIDTH]) {
+            const styles = getStyles(getThemedColors(false), width, 900);
+            expect(styles.contentTitleBlock).toEqual(expect.objectContaining({ flexDirection: 'row', flexWrap: 'wrap' }));
+            expect(styles.contentTitleBlock).not.toHaveProperty('minHeight');
+            expect(styles.filteredContentTitleBlock).toEqual({});
+            expect(styles.contentCountRow.flexWrap).toBe('wrap');
+        }
+    });
+
+    it('first-frame CSS switches to one row at the same width', () => {
+        const css = fs.readFileSync(path.join(ROOT, 'app/global.css'), 'utf8');
+        expect(css).toContain(`@media (min-width: 1280px) and (max-width: ${QUESTS_HEADER_ONE_ROW_MIN_WIDTH - 1}px) {\n  [data-testid="quests-mobile-title"] {`);
+        expect(css).toContain('[data-testid="quests-mobile-title"][data-quests-title-stacked="true"]');
     });
 });
