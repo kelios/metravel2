@@ -5,12 +5,14 @@ import AppProviders from "@/components/layout/AppProviders";
 import NativeAppRuntime from "@/components/layout/NativeAppRuntime";
 import LaunchCover from "@/components/layout/LaunchCover";
 import { useLaunchSplash } from "@/hooks/useLaunchSplash";
-import QuestProgressQueueRuntime from "@/components/quests/QuestProgressQueueRuntime";
 import BlockedAuthorsRuntime from "@/components/profile/BlockedAuthorsRuntime";
-import ProfileLanguageSyncRuntime from "@/components/profile/ProfileLanguageSyncRuntime";
 import ErrorBoundary from "@/components/ui/ErrorBoundary";
 import ConfirmDialogHost from "@/components/ui/ConfirmDialogHost";
-import TermsReacceptGate from "@/components/auth/TermsReacceptGate";
+import {
+  ProfileLanguageSyncRuntime,
+  QuestProgressQueueRuntime,
+  TermsReacceptGate,
+} from "@/components/layout/rootIdleRuntimes";
 import {
   NativeFooterComponent,
   ReactQueryDevtoolsComponent,
@@ -454,12 +456,20 @@ function ThemedContent({
                           <React.Suspense fallback={null}>
                           {Platform.OS === 'web' ? <SkipLinks preferPostHeaderTarget={documentView?.kind !== 'not-found' && hasPostHeaderSkipTarget(pathname)} /> : null}
                           <NativeAppRuntime />
-                          {/* Досылка прогресса квеста, пройденного без сети (#1922) */}
-                          <QuestProgressQueueRuntime />
-                          {/* Скрытие контента заблокированных авторов во всех лентах (#2134) */}
+                          {/* Скрытие контента заблокированных авторов во всех лентах (#2134).
+                              Guard ставится до первой отрисовки лент, поэтому остаётся в корневом чанке. */}
                           <BlockedAuthorsRuntime />
-                          <ProfileLanguageSyncRuntime />
                           </React.Suspense>
+                          {/* Очередь прогресса квеста и синхронизация языка профиля не нужны
+                              первому кадру: на web это lazy-чанки после гидратации. Своя
+                              Suspense-граница — их загрузка не прячет skip-ссылки и
+                              рантаймы выше, граница #3467 по-прежнему ничего не ждёт. */}
+                          {(!isWeb || isMounted) && (
+                            <React.Suspense fallback={null}>
+                              <QuestProgressQueueRuntime />
+                              <ProfileLanguageSyncRuntime />
+                            </React.Suspense>
+                          )}
                           {/* AND-08: Global StatusBar — syncs barStyle with current theme (native only) */}
                           {Platform.OS !== 'web' && (
                             <RNStatusBar
@@ -526,7 +536,11 @@ function ThemedContent({
               <ToastComponent />
             )}
             {/* #2132: повторное согласие с условиями для вошедшего аккаунта. */}
-            {isMounted && <TermsReacceptGate />}
+            {isMounted && (
+              <React.Suspense fallback={null}>
+                <TermsReacceptGate />
+              </React.Suspense>
+            )}
     </AppProviders>
     </BottomChromeInsetProvider>
   );
