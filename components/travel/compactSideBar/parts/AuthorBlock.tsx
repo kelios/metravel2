@@ -1,12 +1,10 @@
-import { memo, useMemo } from 'react'
+import { memo, Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { Text } from '@/ui/paper'
 import type { Travel } from '@/types/types'
-import { useUserAchievements } from '@/hooks/useAchievementsApi'
 import { useThemedColors } from '@/hooks/useTheme'
-import PublicationMedals from '@/components/achievements/PublicationMedals'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import SubscribeButton from '@/components/ui/SubscribeButton'
 import { globalFocusStyles } from '@/styles/globalFocus'
@@ -22,17 +20,14 @@ import { webTitleRef } from '@/utils/webProps'
 import { travelAuthorProfilePath } from '@/utils/travelAuthorProfile'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
+const AuthorPublicationMedals = lazy(() => import('./AuthorPublicationMedals'))
+
 
 // Детерминированное форматирование тысяч: встроенное locale-форматирование может давать
 // разный разделитель (U+00A0 в Node ICU vs U+202F в браузере) → расхождение
 // текста при гидрации и React #418. Группируем неразрывным пробелом сами.
 const formatViews = (n: number) =>
   String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-
-function DesktopPublicationMedals({ authorId }: { authorId: string }) {
-  const { data } = useUserAchievements(authorId)
-  return <PublicationMedals earned={data?.earned} />
-}
 
 type AuthorBlockProps = {
   styles: ReturnType<typeof createStyles>
@@ -89,6 +84,10 @@ export const AuthorBlock = memo(function AuthorBlock({
   const profilePath = useMemo(() => travelAuthorProfilePath(travel), [travel])
   // #3511: `href` и SPA-клик — через webLinkPressProps (guard видит адрес у роли link).
   const isWebLink = Platform.OS === 'web' && !!authorUserId && !!profilePath
+  const [showMedals, setShowMedals] = useState(false)
+  useEffect(() => {
+    setShowMedals(true)
+  }, [])
 
   return (
     <View
@@ -210,8 +209,10 @@ export const AuthorBlock = memo(function AuthorBlock({
           не раздувается до высоты кнопок, а имя, дата и бейдж стоят по одной
           левой линии сетки. */}
       <View style={styles.footerRow}>
-        {showPublicationMedals && authorUserId ? (
-          <DesktopPublicationMedals key={authorUserId} authorId={authorUserId} />
+        {showPublicationMedals && authorUserId && showMedals ? (
+          <Suspense fallback={null}>
+            <AuthorPublicationMedals key={authorUserId} authorId={authorUserId} />
+          </Suspense>
         ) : null}
         <View style={styles.actionsRow}>
           {canEdit && (

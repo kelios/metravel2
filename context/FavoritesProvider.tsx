@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import {
   FavoritesContext,
@@ -20,8 +20,9 @@ import {
   ensureViewHistoryServerData,
 } from '@/hooks/useViewHistory';
 import { consumeGuestFavoriteIntent } from '@/utils/guestFavoriteIntent';
-import { useGuestPlanIntentCompletion } from '@/hooks/useGuestPlanIntentCompletion';
 import { showToast } from '@/utils/toast';
+
+const GuestPlanIntentCompletion = lazy(() => import('@/components/favorites/GuestPlanIntentCompletion'))
 import { translate as i18nT } from '@/i18n';
 
 export function FavoritesProvider({ children }: { children: React.ReactNode }) {
@@ -30,6 +31,10 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     userId: auth.userId,
   }));
   const auth = useMemo(() => ({ isAuthenticated, userId }), [isAuthenticated, userId]);
+  const [completeGuestPlan, setCompleteGuestPlan] = useState(false);
+  useEffect(() => {
+    setCompleteGuestPlan(true);
+  }, []);
 
   // Boot-загрузка favorites/history/recommendations удалена: серверный стейт
   // и офлайн держат React Query + persistQueryClient (#994/#1015), список
@@ -47,8 +52,8 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     [auth]
   );
 
-  // #2898: отложенное «Добавить в план» гостя — тот же момент, что избранное ниже.
-  useGuestPlanIntentCompletion(isAuthenticated, userId);
+  // #2898: отложенное «Добавить в план» гостя. Магазин статусов не входит в
+  // первый чанк: завершение намерения стартует после гидратации.
 
   // Deferred first value action: a guest tapped "save" before the auth wall
   // (utils/guestFavoriteIntent). Complete it once after login/registration so
@@ -132,5 +137,14 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
+  return (
+    <FavoritesContext.Provider value={value}>
+      {children}
+      {completeGuestPlan ? (
+        <Suspense fallback={null}>
+          <GuestPlanIntentCompletion isAuthenticated={isAuthenticated} userId={userId} />
+        </Suspense>
+      ) : null}
+    </FavoritesContext.Provider>
+  );
 }

@@ -29,7 +29,7 @@ import { useTravelLoaderPayload } from '../travelLoaderData'
 import { TravelDetailsDeferredTransition } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import TravelRegisterCtaSection from './TravelRegisterCtaSection'
 import TravelArticleShareTripCta from './TravelArticleShareTripCta'
-import TravelPeerBadgePrompt from './TravelPeerBadgePrompt'
+const TravelPeerBadgePrompt = React.lazy(() => import('./TravelPeerBadgePrompt'))
 import { translate as i18nT } from '@/i18n'
 import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles'
 import { buildTravelPath } from '@/utils/routePaths'
@@ -94,6 +94,10 @@ export const TravelDetailsContentSection: React.FC<{
   const descriptionContent = answerBody ?? resolveServerRichTextHtml(travel.rich_text?.description, travel.description || '')
   const openRevision = answerBody?.openRevision ?? 0
   const [descriptionOpen, setDescriptionOpen] = useState(true)
+  const [showPeerBadgePrompt, setShowPeerBadgePrompt] = useState(false)
+  useEffect(() => {
+    setShowPeerBadgePrompt(true)
+  }, [])
   useEffect(() => {
     if (openRevision) setDescriptionOpen(true)
   }, [openRevision])
@@ -207,7 +211,11 @@ export const TravelDetailsContentSection: React.FC<{
         </View>
       )}
 
-      <TravelPeerBadgePrompt travel={travel} isMobile={isMobile} hasArticleText={hasArticleText} />
+      {showPeerBadgePrompt ? (
+        <Suspense fallback={null}>
+          <TravelPeerBadgePrompt travel={travel} isMobile={isMobile} hasArticleText={hasArticleText} />
+        </Suspense>
+      ) : null}
 
       {!shouldRenderDescriptionSection && (
         <TravelArticleShareTripCta travel={travel} isMobile={isMobile} />

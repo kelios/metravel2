@@ -19,7 +19,7 @@ describe('getAnalyticsInlineScript', () => {
   it('schedules analytics bootstrap shortly after page load', () => {
     const script = getAnalyticsInlineScript(12345678, 'G-TEST123456')
     expect(script).toContain("window.addEventListener('load', scheduleAfterLoad, { once: true })")
-    expect(script).toContain('loadTimer = setTimeout(trigger, 1000);')
+    expect(script).toContain('loadTimer = setTimeout(trigger, 4500);')
     expect(script).toContain("metrikaScript.src = 'https://mc.yandex.ru/metrika/tag.js';")
     expect(script).toContain('webvisor: METRIKA_WEBVISOR_ENABLED')
   })
