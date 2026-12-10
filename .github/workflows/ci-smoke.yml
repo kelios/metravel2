@@ -317,8 +317,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-results
-          path: e2e-results.json
-          if-no-files-found: ignore
+          path: test-results/e2e-results.json
+          if-no-files-found: warn
 
   quality-summary:
     # Non-gating aggregation job: provides one combined quality snapshot.

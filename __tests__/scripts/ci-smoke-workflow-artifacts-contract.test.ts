@@ -24,6 +24,14 @@ describe('ci-smoke workflow artifact-name contract', () => {
     }
   })
 
+  it('uploads the report produced by the Playwright CI JSON reporter', () => {
+    const workflow = fs.readFileSync(workflowPath, 'utf8')
+    const playwrightConfig = fs.readFileSync(path.resolve(path.dirname(workflowPath), '../..', 'playwright.config.ts'), 'utf8')
+    const reportPath = playwrightConfig.match(/\['json', \{ outputFile: '([^']+)' \}\]/)?.[1]
+    expect(reportPath).toBe('test-results/e2e-results.json')
+    expect(workflow).toContain(`name: e2e-results\n          path: ${reportPath}\n          if-no-files-found: warn`)
+  })
+
   it('keeps critical upload step ids and artifact output references stable', () => {
     const workflow = fs.readFileSync(workflowPath, 'utf8')
 
