@@ -35,7 +35,10 @@ import { buildTravelPath } from '@/utils/routePaths'
 import { getPublishedTravelAnalyticsId } from '@/utils/travelDetailAnalytics'
 import { ArticleAnswerNativeTargetsContext, useTravelArticleAnswerBody } from '../useTravelArticleAnswer'
 
-const TravelPeerBadgePrompt = React.lazy(() => import('./TravelPeerBadgePrompt'))
+// Один async-чанк с медалями автора в сайдбаре (travelAchievementWidgets).
+const TravelPeerBadgePrompt = React.lazy(() =>
+  Promise.resolve(import('../travelAchievementWidgets')).then((m) => ({ default: m.TravelPeerBadgePrompt })),
+)
 
 
 // #1499: выбор web/native переехал в платформенную пару

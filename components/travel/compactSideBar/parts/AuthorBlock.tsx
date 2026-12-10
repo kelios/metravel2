@@ -20,7 +20,10 @@ import { webTitleRef } from '@/utils/webProps'
 import { travelAuthorProfilePath } from '@/utils/travelAuthorProfile'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
-const AuthorPublicationMedals = lazy(() => import('./AuthorPublicationMedals'))
+// Один async-чанк с плашкой peer-badge статьи (travelAchievementWidgets).
+const AuthorPublicationMedals = lazy(() =>
+  Promise.resolve(import('@/components/travel/details/travelAchievementWidgets')).then((m) => ({ default: m.AuthorPublicationMedals })),
+)
 
 
 // Детерминированное форматирование тысяч: встроенное locale-форматирование может давать
