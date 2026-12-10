@@ -61,8 +61,11 @@ function buildDetail(quest, bundle, route, record, locale, city, snapshot, ssg) 
   const translated = locale !== 'ru';
   const heading = String(translated ? bundle.title : quest.title).trim();
   const cityName = translated ? bundle.city?.name || quest.city_name : quest.city_name;
+  const introParagraphs = paragraphList(getQuestIntro(bundle)?.story);
   const seo = buildQuestSeoMetadata({ title: heading, cityName, points: quest.points,
     durationMin: quest.duration_min ?? quest.durationMin,
+    bike: hasBikeQuestTag(quest.tags),
+    summary: introParagraphs[0],
     ...(translated ? { translate: ssg.t, translatePlural: ssg.tp, locale: ssg.languageTag } : {}) });
   const path = buildQuestLocalePath(Number(route.cityId), route.questId, locale);
   const intro = introModel({ ...quest, city_name: cityName }, bundle, ssg);

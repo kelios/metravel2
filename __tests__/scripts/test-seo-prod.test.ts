@@ -36,7 +36,7 @@ describe('production SEO gate: indexability check (#1107)', () => {
   });
 
   it('accepts every title shape buildSeoTitle can produce', () => {
-    // Три формы контракта: с брендом, без бренда (не влез) и срезанная.
+    // Две формы: с брендом, либо полное имя без бренда, если суффикс не влезает.
     const bases = [
       'Веницейские окна',
       'Брест: путеводитель по крепости, фонарщику и старому городу',
@@ -54,11 +54,14 @@ describe('production SEO gate: indexability check (#1107)', () => {
     expect(failed[0].label).toMatch(/brand suffix/);
   });
 
-  it('fires when a title overflows the SERP budget', () => {
-    // Бренд у такого заголовка отсутствует законно — он не влезал; красным
-    // должен гореть только выход за бюджет, иначе в отчёте два дубля на одну причину.
+  it('keeps a long unbranded title when the suffix does not fit', () => {
     const failed = checkSeoTitleContract('А'.repeat(61)).filter((c: any) => !c.ok);
-    expect(failed.map((c: any) => c.label)).toEqual([expect.stringMatching(/fits SERP budget/)]);
+    expect(failed).toEqual([]);
+  });
+
+  it('rejects a title that was cut with an ellipsis', () => {
+    const failed = checkSeoTitleContract(`${'Квест по Санкт-Петербургу: Достоевский и '.repeat(2)}…`).filter((c: any) => !c.ok);
+    expect(failed.map((c: any) => c.label)).toEqual([expect.stringMatching(/ellipsis/)]);
   });
 
   it('wires the gate into the daily SEO routine as a blocking first step', () => {

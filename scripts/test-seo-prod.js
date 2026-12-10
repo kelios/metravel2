@@ -191,29 +191,33 @@ function isBlockedFromIndexing(robots) {
  * отработало верно, — и держал блокирующий гейт красным, из-за чего дневная
  * SEO-рутина каждый раз останавливалась на шаге 0.
  *
- * `buildSeoTitle` возвращает ровно три формы, их и проверяем:
+ * `buildSeoTitle` возвращает две формы:
  *   1. `base | MeTravel` — суффикс влез в бюджет;
- *   2. `base`            — без суффикса он влезает, с суффиксом уже нет;
- *   3. `clipped…`        — не влез даже без бренда, срез по границе слова.
+ *   2. `base`            — имя целиком, бренд отброшен (даже если имя длиннее 60).
+ * Свой многоточие посередине названия не ставим.
  */
 function checkSeoTitleContract(title) {
   const value = String(title == null ? '' : title);
   const checks = [
     {
-      ok: value.length <= SEO_TITLE_MAX_LENGTH,
-      label: `title fits SERP budget (≤${SEO_TITLE_MAX_LENGTH} chars)`,
-      detail: `got ${value.length}: "${value}"`,
+      ok: !value.endsWith('…'),
+      label: 'title is not cut with an ellipsis',
+      detail: `got "${value}"`,
     },
   ];
 
-  // Формы 1 и 3 контракта самодостаточны: суффикс на месте либо заголовок был
-  // срезан по бюджету. Осталась форма 2 — бренд отброшен, и это законно только
-  // когда он действительно не влезал.
-  if (!value.endsWith(SEO_TITLE_SUFFIX) && !value.endsWith('…')) {
+  // Бренд отбрасывается только когда он не влезает. Длинное имя остаётся целиком.
+  if (!value.endsWith(SEO_TITLE_SUFFIX)) {
     checks.push({
       ok: value.length + SEO_TITLE_SUFFIX.length > SEO_TITLE_MAX_LENGTH,
       label: `brand suffix "${SEO_TITLE_SUFFIX.trim()}" dropped only when it does not fit`,
       detail: `got ${value.length} chars: "${value}" — suffix still fits the budget`,
+    });
+  } else {
+    checks.push({
+      ok: value.length <= SEO_TITLE_MAX_LENGTH,
+      label: `branded title fits SERP budget (≤${SEO_TITLE_MAX_LENGTH} chars)`,
+      detail: `got ${value.length}: "${value}"`,
     });
   }
 

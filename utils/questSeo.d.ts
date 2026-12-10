@@ -10,6 +10,10 @@ export type QuestSeoInput = {
   cityName?: string | null;
   points?: number | string | null;
   durationMin?: number | string | null;
+  /** Велоквест (`bike` / `velo`). Без флага описание говорит о пешем маршруте. */
+  bike?: boolean;
+  /** Публичный текст квеста (intro). В сниппет берётся первое предложение. */
+  summary?: string | null;
   translate?: (key: QuestSeoTranslationKey, params?: TranslationParams) => string;
   translatePlural?: (key: QuestSeoTranslationKey, count: number, params?: TranslationParams) => string;
   locale?: string;

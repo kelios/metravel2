@@ -24,7 +24,8 @@ describe('quest SEO metadata', () => {
 
     expect(seo.title).toBe('Витебск: столица авангарда | MeTravel')
     expect(seo.title).not.toContain('что посмотреть')
-    expect(seo.description).toContain('Город Витебск: бесплатный пеший маршрут «Столица авангарда»')
+    expect(seo.description).toContain('Витебск: пеший маршрут «Столица авангарда»')
+    expect(seo.description).not.toContain('Город ')
     expect(seo.description).toContain('8 точек. Примерно 2 ч.')
     expect(encodedAttributeLength(seo.description)).toBeLessThanOrEqual(160)
   })
@@ -88,20 +89,20 @@ describe('quest SEO metadata', () => {
     })
 
     expect(encodedAttributeLength(seo.description)).toBeLessThanOrEqual(160)
-    expect(seo.description).toMatch(/^Город Санкт-Петербург: бесплатный пеший маршрут «Очень длинный [^»]*…» по достопримечательностям\. Проходите сами в любой день, без записи\.$/u)
+    expect(seo.description).toMatch(/^Санкт-Петербург: пеший маршрут «Очень длинный [^»]*…»\. Проходите сами в любой день, без записи\.$/u)
   })
 
   it('keeps the format sentence for a catalog title that alone overflows with it (#3284)', () => {
     const seo = buildQuestSeoMetadata({ title: 'Квест по Дубровнику: республика одного слова — Libertas', cityName: 'Дубровник', points: 9, durationMin: 150 })
 
-    expect(seo.description).toContain('…» по достопримечательностям. Проходите сами в любой день, без записи.')
+    expect(seo.description).toContain('Дубровник: пеший маршрут «Квест по Дубровнику: республика одного слова — Libertas». Проходите сами в любой день, без записи.')
     expect(encodedAttributeLength(seo.description)).toBeLessThanOrEqual(160)
   })
 
   it('says the quest is self-guided right after the title and never cuts a sentence (#3284)', () => {
     const fits = buildQuestSeoMetadata({ title: 'Витебск: столица авангарда', cityName: 'Витебск', points: 8, durationMin: 120 })
     expect(fits.description).toBe(
-      'Город Витебск: бесплатный пеший маршрут «Столица авангарда» по достопримечательностям. Проходите сами в любой день, без записи. 8 точек. Примерно 2 ч.',
+      'Витебск: пеший маршрут «Столица авангарда». Проходите сами в любой день, без записи. 8 точек. Примерно 2 ч.',
     )
 
     // Длинное название: формат помещается, а число точек и время опускаются целиком.
@@ -115,10 +116,10 @@ describe('quest SEO metadata', () => {
   // lead carries the searched phrase «gra miejska»; both stay whole sentences.
   // #3367: BE/UK follow the same pattern instead of «Горад X:» / «Місто X:».
   it.each([
-    ['be', 'Grodno: бясплатны пешы маршрут «The Royal City on the Neman» па славутасцях.'],
-    ['uk', 'Grodno: безкоштовний піший маршрут «The Royal City on the Neman» за пам\'ятками.'],
-    ['en', 'Grodno: a free walking route “The Royal City on the Neman” past the sights. Self-guided, any day, no booking.'],
-    ['pl', 'Grodno: bezpłatna gra miejska „The Royal City on the Neman” — trasa piesza po zabytkach. Przejdź samodzielnie'],
+    ['be', 'Grodno: пешы маршрут «The Royal City on the Neman».'],
+    ['uk', 'Grodno: піший маршрут «The Royal City on the Neman».'],
+    ['en', 'Grodno: walking route “The Royal City on the Neman”. Self-guided, any day, no booking.'],
+    ['pl', 'Grodno: trasa piesza „The Royal City on the Neman”.'],
   ])('builds the %s detail lead from its own catalog', (locale, lead) => {
     const ssg = createSsgTranslator(loadSsgCatalogs(path.resolve(__dirname, '../..')).catalogs, locale)
     const seo = buildQuestSeoMetadata({
@@ -140,7 +141,29 @@ describe('quest SEO metadata', () => {
     ['Вашково: усадьба у озера', 'д.Вашково (Ушачского района)', '«Усадьба у озера»'],
   ])('names «%s» in the description whole unless the city is its own head', (title, cityName, quoted) => {
     const seo = buildQuestSeoMetadata({ title, cityName, points: 8 })
-    expect(seo.description).toContain(`маршрут ${quoted} по достопримечательностям.`)
+    expect(seo.description).toContain(`маршрут ${quoted}.`)
+  })
+
+  it('names a bike route and a village without calling it a city on foot', () => {
+    const bike = buildQuestSeoMetadata({
+      title: 'Велоквест из Кракова: долина Прондника',
+      cityName: 'Краков',
+      bike: true,
+      summary: 'Из Кракова на север течёт маленькая река Прондник. Дальше замок.',
+    })
+    expect(bike.description.startsWith('Краков: веломаршрут. Из Кракова на север течёт маленькая река Прондник.')).toBe(true)
+    expect(bike.description).not.toContain('пеший')
+    expect(encodedAttributeLength(bike.description)).toBeLessThanOrEqual(160)
+
+    const village = buildQuestSeoMetadata({
+      title: 'Квест по Барковщине: озёра и легенды',
+      cityName: 'д.Вашково (Ушачского района)',
+      summary: 'Барковщина — место, которое в этих краях зовут заповедным. Дальше родники.',
+    })
+    expect(village.description.startsWith('деревня Вашково: пеший маршрут. Барковщина — место, которое в этих краях зовут заповедным.')).toBe(true)
+    expect(village.description).not.toContain('Город')
+    expect(village.description).not.toContain('д.Вашково')
+    expect(encodedAttributeLength(village.description)).toBeLessThanOrEqual(160)
   })
 
   it('builds native quest metadata when Intl.PluralRules is unavailable', () => {
