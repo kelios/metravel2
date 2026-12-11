@@ -63,6 +63,8 @@ import { isAiPicksEnabled } from '@/utils/aiPicksConfig';
 import { translate as i18nT } from '@/i18n';
 import { useLocaleRevision } from '@/i18n/useLocaleRevision';
 import { useUntouchedSearchCatalogPage } from './searchCatalogPageContext';
+import { DepartureOriginChoiceContext } from './departureOriginChoiceContext';
+import { DISTANCE_SORT_ID } from './utils/catalogSort';
 import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
 import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
 import { readDepartureOriginFromParams } from '@/utils/departureOrigin';
@@ -657,17 +659,29 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       ) : null),
       [filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, quickFilterPresets],
     );
+    // #3918: выбор города «Расстояния от» в шапке каталога включает «Ближе · <город>»
+    // тем же путём, что переключатель сортировки: выбор видно по выдаче.
+    const selectDistanceSortOnDepartureChoice = useCallback(() => {
+      if (sortValue !== DISTANCE_SORT_ID) handleFilterSelect('sort', DISTANCE_SORT_ID);
+    }, [handleFilterSelect, sortValue]);
+    const departureOriginChoice = isPublicCatalog ? selectDistanceSortOnDepartureChoice : null;
     const listIntroContent = useMemo(
-      () => (isSiteSearch || showAiSearchPanel || searchAlsoFoundHeader || quickFilterChips
-        ? (<>
-          {catalogIntro}
-          {isSiteSearch ? <CatalogEntryLinks current="routes" /> : null}
-          {quickFilterChips}
-          {showAiSearchPanel ? <AiSearchPanel /> : null}
-          {searchAlsoFoundHeader}
-        </>)
-        : catalogIntro),
-      [catalogIntro, isSiteSearch, quickFilterChips, searchAlsoFoundHeader, showAiSearchPanel],
+      () => {
+        const content = isSiteSearch || showAiSearchPanel || searchAlsoFoundHeader || quickFilterChips
+          ? (<>
+            {catalogIntro}
+            {isSiteSearch ? <CatalogEntryLinks current="routes" /> : null}
+            {quickFilterChips}
+            {showAiSearchPanel ? <AiSearchPanel /> : null}
+            {searchAlsoFoundHeader}
+          </>)
+          : catalogIntro;
+        // Пустая шапка остаётся пустой: `RightColumn` не рисует под неё отступ.
+        return content ? (
+          <DepartureOriginChoiceContext.Provider value={departureOriginChoice}>{content}</DepartureOriginChoiceContext.Provider>
+        ) : content;
+      },
+      [catalogIntro, departureOriginChoice, isSiteSearch, quickFilterChips, searchAlsoFoundHeader, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {

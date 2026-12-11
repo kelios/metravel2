@@ -2,6 +2,7 @@ import React from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
 
 import DepartureOriginPicker from '@/components/listTravel/DepartureOriginPicker'
+import { DepartureOriginChoiceContext } from '@/components/listTravel/departureOriginChoiceContext'
 import { useDepartureOriginStore } from '@/stores/departureOriginStore'
 
 const mockRequest = jest.fn()
@@ -28,20 +29,84 @@ describe('DepartureOriginPicker (#3567)', () => {
   })
 
   it('выбор города пишет короткое имя и координаты, без текстового фильтра мест', async () => {
-    mockSearch = {
-      status: 'settled',
-      results: [{ id: '1:50.06,19.94', label: 'Kraków, województwo małopolskie, Polska', lat: 50.06, lng: 19.94 }],
-    }
+    mockSearch = { status: 'idle', results: [] }
     const screen = await render(<DepartureOriginPicker />)
     await fireEvent.press(screen.getByTestId('departure-origin-choose'))
     await fireEvent.changeText(screen.getByTestId('departure-origin-input'), 'Kraków')
     await fireEvent.press(screen.getByTestId('departure-origin-search'))
     expect(mockRequest).toHaveBeenCalledTimes(1)
 
+    mockSearch = {
+      status: 'settled',
+      results: [{ id: '1:50.06,19.94', label: 'Kraków, województwo małopolskie, Polska', lat: 50.06, lng: 19.94 }],
+    }
+    // Компонент в memo: ответ геокодера приходит новым рендером, его даёт ввод.
+    await fireEvent.changeText(screen.getByTestId('departure-origin-input'), 'Kraków ')
+    // #3918: подпись ответа геокодера — «город, страна», без воеводства и индекса.
+    expect(screen.getByText('Kraków, Polska')).toBeTruthy()
     await fireEvent.press(screen.getByTestId('departure-origin-result-0'))
 
     expect(useDepartureOriginStore.getState().origin).toEqual({ name: 'Kraków', lat: 50.06, lng: 19.94 })
     expect(screen.getByTestId('departure-origin-name').props.children).toBe('Kraków')
+  })
+
+  it('пустое поле сразу предлагает популярные города, ввод сужает их без геокодера (#3918)', async () => {
+    mockSearch = { status: null, results: [] }
+    const screen = await render(<DepartureOriginPicker />)
+    await fireEvent.press(screen.getByTestId('departure-origin-choose'))
+    expect(screen.getByTestId('departure-origin-suggestion-minsk')).toBeTruthy()
+    expect(screen.getByTestId('departure-origin-suggestion-krakow')).toBeTruthy()
+
+    await fireEvent.changeText(screen.getByTestId('departure-origin-input'), 'кра')
+    expect(screen.getByTestId('departure-origin-suggestion-krakow')).toBeTruthy()
+    expect(screen.queryByTestId('departure-origin-suggestion-minsk')).toBeNull()
+    expect(screen.getByText('Краков, Польша')).toBeTruthy()
+
+    await fireEvent.press(screen.getByTestId('departure-origin-suggestion-krakow'))
+    expect(mockRequest).not.toHaveBeenCalled()
+    expect(useDepartureOriginStore.getState().origin).toEqual({ name: 'Краков', lat: 50.0614, lng: 19.9366 })
+    expect(screen.getByTestId('departure-origin-name').props.children).toBe('Краков')
+  })
+
+  it('Enter выбирает первую подсказку, а без совпадений идёт в геокодер (#3918)', async () => {
+    mockSearch = { status: 'idle', results: [] }
+    const screen = await render(<DepartureOriginPicker />)
+    await fireEvent.press(screen.getByTestId('departure-origin-choose'))
+    await fireEvent.changeText(screen.getByTestId('departure-origin-input'), 'Гиссен')
+    await fireEvent(screen.getByTestId('departure-origin-input'), 'submitEditing')
+    expect(mockRequest).toHaveBeenCalledTimes(1)
+    expect(useDepartureOriginStore.getState().origin).toBeNull()
+
+    await fireEvent.changeText(screen.getByTestId('departure-origin-input'), 'vilni')
+    await fireEvent(screen.getByTestId('departure-origin-input'), 'submitEditing')
+    expect(mockRequest).toHaveBeenCalledTimes(1)
+    expect(useDepartureOriginStore.getState().origin).toEqual({ name: 'Вильнюс', lat: 54.6872, lng: 25.2797 })
+  })
+
+  it('в каталоге выбор города сообщает каталогу, чтобы тот включил «Ближе · <город>» (#3918)', async () => {
+    const onCatalogChoice = jest.fn()
+    const screen = await render(
+      <DepartureOriginChoiceContext.Provider value={onCatalogChoice}>
+        <DepartureOriginPicker />
+      </DepartureOriginChoiceContext.Provider>,
+    )
+    await fireEvent.press(screen.getByTestId('departure-origin-choose'))
+    await fireEvent.press(screen.getByTestId('departure-origin-suggestion-brest'))
+    expect(onCatalogChoice).toHaveBeenCalledTimes(1)
+  })
+
+  it('свой обработчик выбора (карта) не трогает сортировку каталога', async () => {
+    const onCatalogChoice = jest.fn()
+    const onChoose = jest.fn()
+    const screen = await render(
+      <DepartureOriginChoiceContext.Provider value={onCatalogChoice}>
+        <DepartureOriginPicker onChoose={onChoose} />
+      </DepartureOriginChoiceContext.Provider>,
+    )
+    await fireEvent.press(screen.getByTestId('departure-origin-choose'))
+    await fireEvent.press(screen.getByTestId('departure-origin-suggestion-brest'))
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ label: 'Брест', lat: 52.0976, lng: 23.7341 }))
+    expect(onCatalogChoice).not.toHaveBeenCalled()
   })
 
   it('«Убрать» снимает выбор', async () => {
@@ -57,6 +122,15 @@ describe('DepartureOriginPicker (#3567)', () => {
     const screen = await render(<DepartureOriginPicker />)
     await fireEvent.press(screen.getByTestId('departure-origin-choose'))
     expect(screen.getByText(/не нашёлся/)).toBeTruthy()
+  })
+
+  it('после ошибки геокодера повтор — только «Повторить», без мёртвой кнопки поиска (#3918)', async () => {
+    mockSearch = { status: 'error', results: [] }
+    const screen = await render(<DepartureOriginPicker />)
+    await fireEvent.press(screen.getByTestId('departure-origin-choose'))
+    await fireEvent.changeText(screen.getByTestId('departure-origin-input'), 'Гиссен')
+    expect(screen.getByTestId('departure-origin-retry')).toBeTruthy()
+    expect(screen.queryByTestId('departure-origin-search')).toBeNull()
   })
 
   it('opens the mounted editor on request and keeps the selected city on cancel', async () => {
