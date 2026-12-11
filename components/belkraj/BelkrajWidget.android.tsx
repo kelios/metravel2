@@ -33,6 +33,7 @@ type Props = {
   expandedHeight?: number
   allowScroll?: boolean
   className?: string
+  renderStatus?: (status: 'pending' | 'unavailable') => React.ReactNode
 }
 
 type LoadState =

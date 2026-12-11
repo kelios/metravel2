@@ -27,6 +27,7 @@ export const travelGenerated2 = {
   "components.travel.details.sections.CollapsibleSection.razvernuto_20293f70": "розгорнуто",
   "components.travel.details.sections.CollapsibleSection.svernuto_f932e3ff": "згорнуто",
   "components.travel.details.sections.ExcursionsSection.ekskursii_ff03bd20": "Екскурсії",
+  "components.travel.details.sections.ExcursionsSection.offersUnavailable": "Екскурсії зараз недоступні",
   "components.travel.details.sections.ExcursionsSection.pokazhem_ekskursii_ryadom_s_tochkami_marshru_e864b7dc": "Покажемо екскурсії поряд з точками маршруту",
   "components.travel.details.sections.ExcursionsSection.zagruzka_ekskursiy_49fb29be": "Завантаження екскурсій",
   "components.travel.details.sections.LazyYouTubeSection.prevyu_video_youtube_43c600fa": "Перев'ю відео YouTube",

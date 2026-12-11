@@ -1,5 +1,5 @@
 // components/belkraj/BelkrajWidget.tsx
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
     canRenderBelkrajWidget,
     parseBelkrajCoord,
@@ -27,9 +27,12 @@ type Props = {
     className?: string;
     allowScroll?: boolean;
     cardsCount?: number; // количество карточек для отображения
+    renderStatus?: (status: 'pending' | 'unavailable') => React.ReactNode;
 };
 
 const MIN_WIDGET_HEIGHT = 320;
+const WIDGET_READY_TIMEOUT_MS = 15_000;
+type WidgetStatus = 'pending' | 'ready' | 'unavailable';
 
 // width приходит из useResponsiveWidth (hydration-safe): на сервере и до конца
 // гидрации он 0 → возвращаем стабильный fallback 980, совпадающий с SSR-HTML.
@@ -55,25 +58,44 @@ const getEstimatedWidgetHeight = (cardsCount: number, width: number) => {
     );
 };
 
-function BelkrajWidget({
-                                          points,
-                                          countryCode,
-                                          collapsedHeight,
-                                          expandedHeight = 1200,
-                                          className,
-                                          allowScroll = false,
-                                          cardsCount = 6,
-                                      }: Props) {
-    const expanded = false;
+function BelkrajWidget({ points, countryCode, cardsCount = 6, ...frameProps }: Props) {
+    const reactId = useId();
+    const widgetId = `metravel-${reactId.replace(/[:]/g, '')}`;
+    if (!canRenderBelkrajWidget(points, countryCode)) return null;
+    const coord = parseBelkrajCoord(points?.[0]);
+    if (!coord) return null;
+    const iframeSrc = buildBelkrajWidgetUrl({
+        coord,
+        countryCode: resolveBelkrajCountryCode(points, countryCode),
+        cardsCount,
+        widgetId,
+    });
+    return <BelkrajWidgetFrame key={iframeSrc} {...frameProps} cardsCount={cardsCount} iframeSrc={iframeSrc} widgetId={widgetId} />;
+}
+
+type FrameProps = Omit<Props, 'points' | 'countryCode' | 'cardsCount'> & {
+    cardsCount: number;
+    iframeSrc: string;
+    widgetId: string;
+};
+
+function BelkrajWidgetFrame({
+    collapsedHeight,
+    className,
+    allowScroll = false,
+    cardsCount,
+    renderStatus,
+    iframeSrc,
+    widgetId,
+}: FrameProps) {
     const iframeRef = useRef<HTMLIFrameElement | null>(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
     const resizeSyncTimeoutsRef = useRef<number[]>([]);
-    const reactId = useId();
-    // Defer the third-party iframe (belkraj.by → tripvenue, ~165 KB + widget JS)
-    // until the slot scrolls near the viewport. The Excursions section sits below
-    // the fold, so eager-mounting it competed for bandwidth during LCP (FE-1).
+    // Defer the third-party iframe until the slot approaches the viewport.
     const [shouldLoad, setShouldLoad] = useState(false);
-    const widgetId = useMemo(() => `metravel-${reactId.replace(/[:]/g, '')}`, [reactId]);
+    const [status, setStatus] = useState<WidgetStatus>('pending');
+    const hasCompactStatus = renderStatus != null;
+    const showCompactStatus = hasCompactStatus && status !== 'ready';
 
     const responsiveWidth = useResponsiveWidth();
     const calculatedHeight = useMemo(
@@ -82,39 +104,11 @@ function BelkrajWidget({
     );
     const finalCollapsedHeight = collapsedHeight ?? calculatedHeight;
     const [measuredHeight, setMeasuredHeight] = useState(finalCollapsedHeight);
-
-    const firstCoord = useMemo(() => {
-        return parseBelkrajCoord(points?.[0]);
-    }, [points]);
-
-    // Текущая целевая высота iframe
-    const targetHeight = expanded ? expandedHeight : finalCollapsedHeight;
-    const finalHeight = allowScroll ? Math.max(targetHeight, measuredHeight) : measuredHeight;
-
-    const resolvedCountryCode = useMemo(
-        () => resolveBelkrajCountryCode(points, countryCode),
-        [countryCode, points],
-    );
-
-    // Гейт тот же, что спрашивают секции вокруг виджета: расходиться им нельзя.
-    const canRender = useMemo(
-        () => canRenderBelkrajWidget(points, countryCode),
-        [countryCode, points],
-    );
-
-    const iframeSrc = useMemo(() => {
-        if (!firstCoord) return null;
-        return buildBelkrajWidgetUrl({
-            coord: firstCoord,
-            countryCode: resolvedCountryCode,
-            cardsCount,
-            widgetId,
-        });
-    }, [firstCoord, resolvedCountryCode, cardsCount, widgetId]);
+    const finalHeight = allowScroll ? Math.max(finalCollapsedHeight, measuredHeight) : measuredHeight;
 
     useEffect(() => {
         setMeasuredHeight(finalCollapsedHeight);
-    }, [finalCollapsedHeight, iframeSrc]);
+    }, [finalCollapsedHeight]);
 
     useEffect(() => {
         if (typeof window === 'undefined' || shouldLoad) return undefined;
@@ -135,77 +129,65 @@ function BelkrajWidget({
         );
         observer.observe(node);
         return () => observer.disconnect();
-    }, [shouldLoad, iframeSrc]);
+    }, [shouldLoad]);
+
+    const syncHeight = useCallback(() => {
+        iframeRef.current?.contentWindow?.postMessage(
+            { service: 'tripvenue', widgetId, event: 'getHeight' },
+            BELKRAJ_ORIGIN,
+        );
+    }, [widgetId]);
 
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (!shouldLoad) return undefined;
 
-        const syncHeight = () => {
-            iframeRef.current?.contentWindow?.postMessage(
-                { service: 'tripvenue', widgetId, event: 'getHeight' },
-                BELKRAJ_ORIGIN,
-            );
-        };
+        let timedOut = false;
+        // A cross-origin load event also fires for HTTP errors. Only the current
+        // frame's height handshake demonstrates that the partner script is alive.
+        const deadline = hasCompactStatus ? window.setTimeout(() => {
+            timedOut = true;
+            setStatus('unavailable');
+        }, WIDGET_READY_TIMEOUT_MS) : undefined;
 
         const handleMessage = (event: MessageEvent) => {
-            if (event.origin !== BELKRAJ_ORIGIN) return;
+            if (timedOut || event.origin !== BELKRAJ_ORIGIN || event.source !== iframeRef.current?.contentWindow) return;
 
             const data = event.data;
-            if (
-                !data ||
-                data.service !== 'tripvenue' ||
-                data.widgetId !== widgetId ||
-                data.event !== 'setHeight'
-            ) {
-                return;
-            }
+            if (data?.service !== 'tripvenue' || data.widgetId !== widgetId || data.event !== 'setHeight') return;
 
             const nextHeight = Number(data.payload?.height);
-            if (!Number.isFinite(nextHeight)) return;
+            if (!Number.isFinite(nextHeight) || nextHeight <= 0) return;
 
+            if (hasCompactStatus) {
+                window.clearTimeout(deadline);
+                setStatus('ready');
+            }
             setMeasuredHeight(Math.max(MIN_WIDGET_HEIGHT, Math.ceil(nextHeight)));
         };
 
-        const handleResize = () => {
-            syncHeight();
-        };
-
         window.addEventListener('message', handleMessage);
-        window.addEventListener('resize', handleResize);
+        window.addEventListener('resize', syncHeight);
 
         return () => {
+            window.clearTimeout(deadline);
             window.removeEventListener('message', handleMessage);
-            window.removeEventListener('resize', handleResize);
+            window.removeEventListener('resize', syncHeight);
             resizeSyncTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
             resizeSyncTimeoutsRef.current = [];
         };
-    }, [widgetId]);
+    }, [hasCompactStatus, shouldLoad, syncHeight, widgetId]);
 
     const handleIframeLoad = () => {
-        if (typeof window === 'undefined') return;
-
         resizeSyncTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
-        resizeSyncTimeoutsRef.current = [];
-
-        const syncHeight = () => {
-            iframeRef.current?.contentWindow?.postMessage(
-                { service: 'tripvenue', widgetId, event: 'getHeight' },
-                BELKRAJ_ORIGIN,
-            );
-        };
-
         syncHeight();
         resizeSyncTimeoutsRef.current = [250, 750].map((delay) => window.setTimeout(syncHeight, delay));
     };
-
-    // Не рендерим ничего, если нет координат либо страна вне каталога партнёра
-    if (!canRender || !iframeSrc) return null;
 
     return (
         <div
             ref={containerRef}
             className={className ?? 'belkraj-slot'}
-            style={{
+            style={showCompactStatus ? { position: 'relative', overflow: 'hidden' } : {
                 borderRadius: 12,
                 overflow: allowScroll ? 'auto' : 'hidden',
                 overflowX: 'hidden',
@@ -229,7 +211,8 @@ function BelkrajWidget({
                 } : { height: finalHeight }),
             }}
         >
-            {shouldLoad ? (
+            {showCompactStatus && renderStatus?.(status)}
+            {shouldLoad && status !== 'unavailable' ? (
                 <iframe
                     ref={iframeRef}
                     src={iframeSrc}
@@ -239,6 +222,8 @@ function BelkrajWidget({
                     loading="lazy"
                     scrolling={allowScroll ? 'yes' : 'no'}
                     frameBorder={0}
+                    aria-hidden={showCompactStatus || undefined}
+                    tabIndex={showCompactStatus ? -1 : undefined}
                     onLoad={handleIframeLoad}
                     style={{
                         width: '100%',
@@ -247,6 +232,7 @@ function BelkrajWidget({
                         border: 'none',
                         pointerEvents: 'auto',
                         ...(allowScroll ? { touchAction: 'pan-y' as const } : null),
+                        ...(showCompactStatus ? { position: 'absolute', top: 0, left: 0, visibility: 'hidden' } : null),
                     }}
                 />
             ) : null}

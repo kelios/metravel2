@@ -27,6 +27,7 @@ export const travelGenerated2 = {
   "components.travel.details.sections.CollapsibleSection.razvernuto_20293f70": "rozszerzony",
   "components.travel.details.sections.CollapsibleSection.svernuto_f932e3ff": "upadł",
   "components.travel.details.sections.ExcursionsSection.ekskursii_ff03bd20": "Wycieczki",
+  "components.travel.details.sections.ExcursionsSection.offersUnavailable": "Wycieczki są teraz niedostępne",
   "components.travel.details.sections.ExcursionsSection.pokazhem_ekskursii_ryadom_s_tochkami_marshru_e864b7dc": "Pokażemy wycieczki w pobliżu punktów trasy",
   "components.travel.details.sections.ExcursionsSection.zagruzka_ekskursiy_49fb29be": "Ładowanie wycieczek",
   "components.travel.details.sections.LazyYouTubeSection.prevyu_video_youtube_43c600fa": "Podgląd wideo YouTube",

@@ -27,6 +27,9 @@ beforeAll(() => {
     useWindowDimensions: () => ({ width: mockViewportWidth, height: 844, scale: 1, fontScale: 1 }),
   }))
   jest.doMock('@/i18n', () => ({ translate: (key: string) => key }))
+  jest.doMock('@/i18n/LocaleProvider', () => ({
+    useTranslation: () => ({ t: (key: string) => key }),
+  }))
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => ({}) }))
   jest.doMock('@/components/travel/details/TravelDetailsStyles', () => ({
     useTravelDetailsStyles: () => ({ sectionContainer: { marginBottom: 32, width: '100%' } }),
@@ -210,6 +213,10 @@ async function scene(natural: boolean) {
   owner.style.overflowY = 'auto'
   owner.append(mount); host.append(owner); document.body.append(host)
   const initialTop = 43000
+  const sectionChromeHeight = 100 + 32
+  const pendingExcursionsHeight = 64 + sectionChromeHeight
+  const otherMapSectionsHeight = 1430
+  const pendingMapSlotHeight = otherMapSectionsHeight + pendingExcursionsHeight
   let top = initialTop
   const writes: number[] = []
   const anchors = { map: { current: null }, points: { current: null }, excursions: { current: null } }
@@ -218,16 +225,16 @@ async function scene(natural: boolean) {
   const intrinsicExcursions = () => {
     if (!mockEligible) return 0
     const widget = node('widget-payload')
-    // Production reference: fallback160, real section1050 plus32 outer margin.
-    return widget ? Number.parseFloat(widget.style.height) + 100 + 32 : 160
+    // Both the pending slot and the ready iframe include the section chrome.
+    return widget ? Number.parseFloat(widget.style.height) + sectionChromeHeight : pendingExcursionsHeight
   }
   const excursionsFlow = () => node('travel-details-excursions-transition') ? height('travel-details-excursions-transition') : intrinsicExcursions()
   const mapTop = () => -1578.125 - (owner.scrollTop - initialTop)
   Object.defineProperties(owner, {
     clientHeight: { value: 790 }, clientWidth: { value: 390 },
-    scrollHeight: { get: () => 45961 + height('map-slot') - 1590 },
+    scrollHeight: { get: () => 45961 + height('map-slot') - pendingMapSlotHeight },
     scrollTop: {
-      get: () => natural ? initialTop + height('map-slot') - 1590 : top,
+      get: () => natural ? initialTop + height('map-slot') - pendingMapSlotHeight : top,
       set: value => { top = value; writes.push(value) },
     },
   })
@@ -236,11 +243,11 @@ async function scene(natural: boolean) {
   HTMLElement.prototype.getBoundingClientRect = function () {
     switch (this.dataset.testid) {
       case 'map-slot': return rect(mapTop(), height('map-slot'))
-      case 'map-slot-runtime': return rect(mapTop(), 1430 + excursionsFlow())
+      case 'map-slot-runtime': return rect(mapTop(), otherMapSectionsHeight + excursionsFlow())
       case 'travel-details-excursions-transition': return rect(mapTop() + 88, excursionsFlow())
       case 'travel-details-excursions-transition-runtime': return rect(mapTop() + 88, intrinsicExcursions())
       case 'travel-details-points': return rect(mapTop() + 88 + excursionsFlow() + 692, 618)
-      case 'following-sidebar': return rect(11.875 + height('map-slot') - 1590 - (owner.scrollTop - initialTop), 981)
+      case 'following-sidebar': return rect(11.875 + height('map-slot') - pendingMapSlotHeight - (owner.scrollTop - initialTop), 981)
       default:
         if (this.dataset.sectionKey === 'map') return rect(mapTop() + 88 + excursionsFlow(), 692)
         return originalRect.call(this)
@@ -275,11 +282,14 @@ async function scene(natural: boolean) {
   }
 }
 
-it.each([false, true])('isolates real Excursions fallback resolution before RO and preserves Map/Points through ancestors (natural=%s)', async natural => {
+it.each([false, true])('keeps the Excursions anchor through fallback resolution and preserves Map/Points (natural=%s)', async natural => {
   const f = await scene(natural)
   try {
     expect(f.node('widget-payload')).toBeNull()
-    expect(f.height('map-slot')).toBe(1590)
+    const excursions = f.anchors.excursions.current as unknown as HTMLElement
+    expect(excursions.getAttribute('data-section-key')).toBe('excursions')
+    expect(excursions.querySelector('[role="status"]')?.textContent).toContain('zagruzka_ekskursiy')
+    expect(f.height('map-slot')).toBe(1626)
     expect(f.writes).toEqual([])
     const pointsBefore = f.node('travel-details-points')!.getBoundingClientRect().top
     const mapBefore = (f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top
@@ -287,17 +297,17 @@ it.each([false, true])('isolates real Excursions fallback resolution before RO a
     await f.resolve()
     expect(f.node('widget-payload')).not.toBeNull()
     // This fails without the leaf owner: production Points−638→284 before
-    // the aggregate map-slot ResizeObserver can update its fixed1590 height.
+    // the aggregate map-slot ResizeObserver can update its fixed height.
     expect(f.node('travel-details-points')!.getBoundingClientRect().top).toBe(pointsBefore)
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     expect(f.owner.scrollTop).toBe(43000)
     f.notify()
     expect(f.height('map-slot')).toBe(2512)
-    expect(f.owner.scrollTop).toBe(43922)
+    expect(f.owner.scrollTop).toBe(43886)
     expect(f.node('travel-details-points')!.getBoundingClientRect().top).toBe(pointsBefore)
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     expect(f.node('following-sidebar')!.getBoundingClientRect().top).toBe(sidebarBefore)
-    expect((f.anchors.excursions.current as unknown as HTMLElement).getAttribute('data-section-key')).toBe('excursions')
+    expect(f.anchors.excursions.current).toBe(excursions)
     expect(f.writes).toHaveLength(natural ? 0 : 1)
     f.writes.length = 0
     f.grow(1214)
@@ -305,7 +315,7 @@ it.each([false, true])('isolates real Excursions fallback resolution before RO a
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     f.notify()
     expect(f.height('map-slot')).toBe(2776)
-    expect(f.owner.scrollTop).toBe(44186)
+    expect(f.owner.scrollTop).toBe(44150)
     expect(f.node('travel-details-points')!.getBoundingClientRect().top).toBe(pointsBefore)
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     expect(f.writes).toHaveLength(natural ? 0 : 1)
@@ -315,7 +325,7 @@ it.each([false, true])('isolates real Excursions fallback resolution before RO a
     expect(f.height('travel-details-excursions-transition')).toBe(0)
     expect(f.node('travel-details-excursions-transition')!.style.minHeight).toBe('')
     expect(f.height('map-slot')).toBe(1430)
-    expect(f.owner.scrollTop).toBe(42840)
+    expect(f.owner.scrollTop).toBe(42804)
     expect(f.node('travel-details-points')!.getBoundingClientRect().top).toBe(pointsBefore)
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     expect(f.writes).toHaveLength(natural ? 0 : 1)
