@@ -140,6 +140,7 @@ test.describe('home route shelf at 390px (#3900)', () => {
     expect(await links.evaluateAll(cards => new Set(cards.map(card => Math.round(card.getBoundingClientRect().top))).size)).toBe(1)
     expect(await links.evaluateAll(cards => Math.min(...cards.map(card => card.getBoundingClientRect().width)))).toBeGreaterThanOrEqual(140)
     expect(await grid.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
+    await expect(links.first()).toHaveCSS('touch-action', 'manipulation')
     await links.first().focus()
     for (let index = 1; index < 4; index += 1) await page.keyboard.press('Tab')
     await expect(links.last()).toBeFocused()

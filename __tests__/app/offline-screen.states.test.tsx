@@ -166,6 +166,7 @@ describe('OfflineLibraryScreen operation states', () => {
     });
     try {
       await render(<OfflineLibraryScreen />);
+      expect(screen.getByTestId('offline-item-travel:42')).toHaveTextContent(/offline:webTravelKeepTabOpen/);
       const open = screen.getByRole('button', { name: 'offline:open: Saved' });
       await fireEvent.press(open);
       expect(mockPush).not.toHaveBeenCalled();

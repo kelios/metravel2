@@ -14,6 +14,7 @@ export const travelGenerated1 = {
   "components.listTravel.sortings.distanceFromCity": "Ближче · {{city}}",
   "components.listTravel.sortings.distanceFromDefault": "Ближче до Мінська",
   "components.listTravel.travelCardDecisionMeta.distanceFromCity": "{{city}} — {{value1}}",
+  "components.listTravel.travelCardDecisionMeta.taggedMonths": "Місяці: {{months}}",
   "components.listTravel.travelCardDecisionMeta.matchedPoint": "У маршруті: {{name}}",
   "components.travel.WeeklyHighlights.collectionLoading": "Завантажуємо добірку…",
   "components.travel.WeeklyHighlights.collectionUnavailable": "Не вдалося завантажити добірку",

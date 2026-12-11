@@ -28,15 +28,18 @@ jest.mock('@/components/ui/ActionListSheet', () => {
     visible,
     title,
     actions,
+    children,
   }: {
     visible: boolean;
     title: string;
     actions: { key: string; label: string; onPress: () => void }[];
+    children?: React.ReactNode;
   }) => {
     if (!visible) return null;
     return (
       <View testID="action-sheet">
         <Text>{title}</Text>
+        {children}
         {actions.map((action) => (
           <Pressable key={action.key} accessibilityRole="button" onPress={action.onPress}>
             <Text>{action.label}</Text>
@@ -172,6 +175,19 @@ describe('OfflineSaveControl', () => {
     await waitFor(() => {
       expect(onSave).toHaveBeenCalledWith(true);
     });
+  });
+
+  it.each(['web', 'ios'] as const)('shows the right travel offline notice on %s', async (os) => {
+    const originalOS = Platform.OS;
+    (Platform.OS as string) = os;
+    try {
+      await renderControl();
+      const chip = screen.getByTestId('offline-save-chip');
+      const expected = os === 'web' ? 'offline:webTravelKeepTabOpen' : 'offline:saveHint';
+      expect(chip.props.accessibilityHint).toBe(expected);
+      await fireEvent.press(chip);
+      expect(screen.queryAllByText('offline:webTravelKeepTabOpen')).toHaveLength(os === 'web' ? 1 : 0);
+    } finally { (Platform.OS as string) = originalOS; }
   });
 
   it('сохраняет только текст и маршрут, когда фото не нужны', async () => {

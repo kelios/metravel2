@@ -136,6 +136,9 @@ export default function OfflineLibraryScreen() {
                   {item.status === 'failed' ? t('offline:saveFailed') : t('offline:saving')}
                 </Text>
               )}
+              {Platform.OS === 'web' && item.type === 'travel' && item.status === 'ready' ? (
+                <Text style={styles.cardMeta}>{t('offline:webTravelKeepTabOpen')}</Text>
+              ) : null}
               <Text style={styles.cardMeta}>
                 {t('offline:updated', {
                   date: formatDate(item.updatedAt ?? item.savedAt, { day: 'numeric', month: 'short' }),

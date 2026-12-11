@@ -166,6 +166,8 @@ export type Travel = TravelModerationMetadata & {
     authorProfileLinkable?: boolean
     year: string
     monthName: string
+    /** Calendar month tags selected for the route. */
+    month?: readonly number[]
     number_days: number
     /** Опорная точка списка (#2783). На старом payload и на детальной странице может не быть. */
     lat?: number | null

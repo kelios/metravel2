@@ -59,6 +59,16 @@ describe('buildTravelCardDecisionMeta', () => {
     expect(meta.line).toBe(`1 день · ${meta.distance}`)
   })
 
+  it('shows only known, compact calendar month tags with duration', async () => {
+    await i18n.changeLanguage('en')
+    const meta = buildTravelCardDecisionMeta({ numberDays: 2, monthTags: [7, 5, 5, 0, 13] })
+    expect(meta.months).toMatch(/^Months: May.*Jul$/)
+    expect(meta.line).toBe(`2 days · ${meta.months}`)
+    expect(buildTravelCardDecisionMeta({ monthTags: [] }).line).toBeNull()
+    expect(buildTravelCardDecisionMeta({ monthTags: [0, 13] }).line).toBeNull()
+    expect(buildTravelCardDecisionMeta({ monthTags: [5, 6, 7, 8, 9, 10] }).line).toBeNull()
+  })
+
   it('localizes the distance phrase', async () => {
     await i18n.changeLanguage('en')
     const meta = buildTravelCardDecisionMeta({ numberDays: 1, lat: USER.lat + 0.2, lng: USER.lng, origin: USER })

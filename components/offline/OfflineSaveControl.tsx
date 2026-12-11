@@ -62,6 +62,7 @@ export default function OfflineSaveControl({
   style,
 }: OfflineSaveControlProps) {
   const { t } = useTranslation();
+  const webTravelNotice = Platform.OS === 'web' && type === 'travel' ? t('offline:webTravelKeepTabOpen') : undefined;
   const router = useRouter();
   const colors = useThemedColors();
   const { isMobile } = useResponsive();
@@ -191,15 +192,17 @@ export default function OfflineSaveControl({
     setVisible(true);
   }, [operation, retryOperation, saving]);
 
+  const saveHint = state === 'failed' ? undefined : webTravelNotice ?? t('offline:saveHint');
+
   return (
     <View style={[styles.root, style]} testID="offline-save-control">
       <View style={styles.row}>
         <CardActionPressable
           accessibilityRole="button"
           accessibilityLabel={label}
-          accessibilityHint={state === 'failed' ? undefined : t('offline:saveHint')}
+          accessibilityHint={saveHint}
           accessibilityState={{ disabled: state === 'busy', busy: state === 'busy' }}
-          title={state === 'failed' ? undefined : t('offline:saveHint')}
+          title={saveHint}
           disabled={state === 'busy'}
           onPress={handlePress}
           onHoverIn={IS_WEB ? () => setHovered(true) : undefined}
@@ -293,7 +296,11 @@ export default function OfflineSaveControl({
         onClose={() => setVisible(false)}
         title={state === 'saved' ? t('offline:manageTitle') : t('offline:saveTitle')}
         actions={actions}
-      />
+      >
+        {webTravelNotice ? (
+          <Text style={[styles.webTravelNotice, { color: colors.textMuted }]}>{webTravelNotice}</Text>
+        ) : null}
+      </ActionListSheet>
     </View>
   );
 }
@@ -399,6 +406,11 @@ const styles = StyleSheet.create({
     ...Platform.select({
       web: webViewStyle({ cursor: 'pointer' }),
     }),
+  },
+  webTravelNotice: {
+    fontSize: DESIGN_TOKENS.typography.sizes.sm,
+    lineHeight: 20,
+    marginBottom: DESIGN_TOKENS.spacing.sm,
   },
   errorText: {
     fontSize: DESIGN_TOKENS.typography.sizes.xs,

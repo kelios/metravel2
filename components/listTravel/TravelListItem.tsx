@@ -390,6 +390,7 @@ function TravelListItem({
   const distanceOrigin = useTravelCardDistanceOrigin()
   const decisionMeta = buildTravelCardDecisionMeta({
     numberDays: travel.number_days,
+    monthTags: IS_WEB && resultsReturnPath !== null ? travel.month : undefined,
     lat: travel.lat,
     lng: travel.lng,
     origin: distanceOrigin,
@@ -404,6 +405,7 @@ function TravelListItem({
     (countries.length ? i18nT('travel:components.listTravel.TravelListItem.strany_value1_755975ff', { value1: countries.join(', ') }) : '') +
     (decisionMeta.duration ? i18nT('travel:components.listTravel.TravelListItem.dlitelnost_value1', { value1: decisionMeta.duration }) : '') +
     (decisionMeta.distance ? i18nT('travel:components.listTravel.TravelListItem.rasstoyanie_value1', { value1: decisionMeta.distance }) : '') +
+    (decisionMeta.months ? `. ${decisionMeta.months}` : '') +
     (decisionMeta.match ? `. ${decisionMeta.match.label}${decisionMeta.match.more ? ` ${decisionMeta.match.more}` : ''}` : '') +
     (showViews ? i18nT('travel:components.listTravel.TravelListItem.prosmotrov_value1_aadc926b', { value1: viewsFormatted }) : '')
 

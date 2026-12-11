@@ -1,5 +1,5 @@
 import { translate as i18nT } from '@/i18n'
-import { formatNumber } from '@/i18n/format'
+import { formatDate, formatList, formatNumber } from '@/i18n/format'
 import type { TravelMatchedPoint } from '@/types/types'
 import { calculateDistance, formatDistance } from '@/utils/distanceCalculator'
 import { formatDays } from '@/utils/pluralize'
@@ -20,6 +20,7 @@ export type CardDistanceOrigin =
 export type TravelCardDecisionMeta = {
   duration: string | null
   distance: string | null
+  months: string | null
   line: string | null
   match: { label: string; more: string | null } | null
 }
@@ -61,8 +62,21 @@ export function formatTravelCardDistance(
     : i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromYou', { value1: formatDistance(km) })
 }
 
+function readTravelCardMonths(rawMonths: readonly number[] | undefined): string | null {
+  if (!Array.isArray(rawMonths)) return null
+  const months = [...new Set(rawMonths.filter((month) => Number.isInteger(month) && month >= 1 && month <= 12))]
+  if (months.length === 0 || months.length > 3) return null
+  const names = months.sort((a, b) => a - b).map((month) =>
+    formatDate(Date.UTC(2020, month - 1, 1), { month: 'short', timeZone: 'UTC' }),
+  )
+  return i18nT('travel:components.listTravel.travelCardDecisionMeta.taggedMonths', {
+    months: formatList(names, { style: 'short', type: 'unit' }),
+  })
+}
+
 export function buildTravelCardDecisionMeta(input: {
   numberDays?: unknown
+  monthTags?: readonly number[]
   lat?: unknown
   lng?: unknown
   origin?: CardDistanceOrigin | null
@@ -71,12 +85,13 @@ export function buildTravelCardDecisionMeta(input: {
   const duration = readTravelCardDuration(input.numberDays)
   const anchor = readTravelCardAnchor(input)
   const distance = anchor && input.origin ? formatTravelCardDistance(anchor, input.origin) : null
-  const line = [duration, distance].filter(Boolean).join(' · ') || null
+  const months = readTravelCardMonths(input.monthTags)
+  const line = [duration, distance, months].filter(Boolean).join(' · ') || null
   const points = Array.isArray(input.matchedPoints) ? input.matchedPoints : []
   const name = points[0]?.name
   const match = typeof name === 'string' && name.trim() ? {
     label: i18nT('travel:components.listTravel.travelCardDecisionMeta.matchedPoint', { name }),
     more: points.length > 1 ? `+${formatNumber(points.length - 1)}` : null,
   } : null
-  return { duration, distance, line, match }
+  return { duration, distance, months, line, match }
 }

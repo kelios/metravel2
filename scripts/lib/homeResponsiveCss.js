@@ -70,6 +70,7 @@ ${hero} [data-home-popular-see-all]{display:none!important}
 ${hero} [data-home-popular-card]>:first-child{height:auto!important}
 @media(max-width:767.98px){
 ${hero} [data-home-responsive-popular] [data-home-popular-grid]{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:clamp(140px,44%,190px);overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding-bottom:4px}
+${hero} [data-home-popular-grid] [data-home-popular-card]{touch-action:manipulation!important}
 ${hero} [data-home-popular-see-all]{display:flex!important;min-height:44px!important}
 }
 

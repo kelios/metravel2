@@ -25,6 +25,7 @@ export const offline = {
   recentAvailable: 'Temporary copy',
   saveOffline: 'Save offline',
   saveHint: 'This content will open without a connection',
+  webTravelKeepTabOpen: 'Keep this tab open. The route may not open offline after you close or reload the page.',
   saveTitle: 'What should be saved offline?',
   manageTitle: 'Offline copy',
   textAndRoute: 'Text, points, and route',

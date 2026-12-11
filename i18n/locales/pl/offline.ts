@@ -25,6 +25,7 @@ export const offline = {
   recentAvailable: 'Kopia tymczasowa',
   saveOffline: 'Zapisz offline',
   saveHint: 'Materiał otworzy się bez internetu',
+  webTravelKeepTabOpen: 'Zostaw kartę otwartą. Po zamknięciu lub odświeżeniu strony trasa może się nie otworzyć bez internetu.',
   saveTitle: 'Co zapisać offline?',
   manageTitle: 'Kopia offline',
   textAndRoute: 'Tekst, punkty i trasa',
