@@ -71,5 +71,8 @@ it('reserves the lazy FAQ on web without clipping the loaded answers', () => {
 it('keeps every mobile popular route in one scrollable row with its existing catalogue action', () => {
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('grid-auto-flow:column;grid-auto-columns:clamp(140px,44%,190px);overflow-x:auto');
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('[data-home-popular-grid] [data-home-popular-card]{touch-action:manipulation!important}');
+  const mobileShelfCss = HOME_RESPONSIVE_WEB_CSS.match(/@media\(max-width:767\.98px\)\{([\s\S]*?)\n\}/)?.[1];
+  expect(mobileShelfCss).toContain('[data-home-popular-grid]:focus-within{scroll-snap-type:x mandatory}');
+  expect(mobileShelfCss).toContain('[data-home-popular-grid] [data-home-popular-card]:focus-visible{scroll-snap-align:start}');
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('[data-home-popular-see-all]{display:flex!important;min-height:44px!important}');
 });

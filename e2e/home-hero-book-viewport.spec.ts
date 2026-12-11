@@ -127,27 +127,45 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1440, height: 768
   })
 }
 
-test.describe('home route shelf at 390px (#3900)', () => {
-  test.use(viewportProfile({ width: 390, height: 844 }, true))
+for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) {
+  test.describe(`home route shelf at ${viewport.width}px (#3900)`, () => {
+    test.use(viewportProfile(viewport, true))
 
-  test('keeps four links on one line and leaves the route catalogue easy to reach', async ({ page }) => {
-    await preacceptCookies(page)
-    await page.goto('/', { waitUntil: 'domcontentloaded' })
-    const hero = page.getByTestId('home-hero')
-    const grid = hero.locator('[data-home-popular-grid]')
-    const links = grid.getByRole('link')
-    await expect(links).toHaveCount(4)
-    expect(await links.evaluateAll(cards => new Set(cards.map(card => Math.round(card.getBoundingClientRect().top))).size)).toBe(1)
-    expect(await links.evaluateAll(cards => Math.min(...cards.map(card => card.getBoundingClientRect().width)))).toBeGreaterThanOrEqual(140)
-    expect(await grid.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
-    await expect(links.first()).toHaveCSS('touch-action', 'manipulation')
-    await links.first().focus()
-    for (let index = 1; index < 4; index += 1) await page.keyboard.press('Tab')
-    await expect(links.last()).toBeFocused()
-    await expect.poll(() => grid.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
-    const catalogue = hero.locator('[data-home-popular-see-all]')
-    await expect(catalogue).toHaveAttribute('href', '/search')
-    await expect(catalogue).toHaveCSS('min-height', '44px')
-    await expect(page.locator('[data-home-quest-title]')).toBeAttached()
+    test('keeps four links on one line and leaves the route catalogue easy to reach', async ({ page }) => {
+      await preacceptCookies(page)
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      const hero = page.getByTestId('home-hero')
+      const grid = hero.locator('[data-home-popular-grid]')
+      const links = grid.getByRole('link')
+      await expect(links).toHaveCount(4)
+      expect(await links.evaluateAll(cards => new Set(cards.map(card => Math.round(card.getBoundingClientRect().top))).size)).toBe(1)
+      expect(await links.evaluateAll(cards => Math.min(...cards.map(card => card.getBoundingClientRect().width)))).toBeGreaterThanOrEqual(140)
+      expect(await grid.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
+      await expect(links.first()).toHaveCSS('touch-action', 'manipulation')
+      await expect(grid).toHaveCSS('scroll-snap-type', 'none')
+      const expectFocusedTitleVisible = async (card: Locator) => {
+        await expect(card).toBeFocused()
+        const title = card.locator('[data-home-popular-title]')
+        await expect.poll(async () => (await clipping(title)).clipped).toBeLessThan(0.01)
+      }
+      await grid.scrollIntoViewIfNeeded()
+      await links.first().focus()
+      await expectFocusedTitleVisible(links.first())
+      for (let index = 1; index < 4; index += 1) {
+        await page.keyboard.press('Tab')
+        await expectFocusedTitleVisible(links.nth(index))
+      }
+      await expect.poll(() => grid.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
+      for (let index = 2; index >= 0; index -= 1) {
+        await page.keyboard.press('Shift+Tab')
+        await expectFocusedTitleVisible(links.nth(index))
+      }
+      const catalogue = hero.locator('[data-home-popular-see-all]')
+      await catalogue.focus()
+      await expect(grid).toHaveCSS('scroll-snap-type', 'none')
+      await expect(catalogue).toHaveAttribute('href', '/search')
+      await expect(catalogue).toHaveCSS('min-height', '44px')
+      await expect(page.locator('[data-home-quest-title]')).toBeAttached()
+    })
   })
-})
+}

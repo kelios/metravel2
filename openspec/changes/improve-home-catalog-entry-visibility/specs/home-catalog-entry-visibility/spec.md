@@ -15,3 +15,9 @@ The web home SHALL preserve the existing route discovery choices and improve the
 - **WHEN** a visitor scrolls beyond the mobile hero
 - **THEN** the four existing featured route cards are available in a single row with a direct route catalogue link
 - **AND** Advent and city quests remain reachable in their existing order
+
+#### Scenario: Revealing a mobile route by keyboard
+
+- **WHEN** a visitor tabs forward or backward through the shelf at 320 or 390 px
+- **THEN** the focused card’s heading is fully visible within the shelf
+- **AND** an unfocused shelf can still scroll horizontally by touch
