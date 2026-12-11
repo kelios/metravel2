@@ -1,8 +1,9 @@
 import React from 'react';
-import {render,screen} from '@testing-library/react';
+import {fireEvent,render,screen,within} from '@testing-library/react';
 import MuseumPassportDetails from '@/components/books/MuseumPassportDetails.web';
 import {museumPassportFixture} from '../../services/book/readyBooks/museumPassportFixture';
 import {translate} from '@/i18n';
+import {trackReadyBookEvent} from '@/utils/growthFunnelAnalytics';
 
 jest.mock('@/components/books/BooksFrame',()=>({BooksFrame:({children}:React.PropsWithChildren)=><main>{children}</main>}));
 jest.mock('expo-router',()=>({useRouter:()=>({push:jest.fn()}),useLocalSearchParams:()=>({})}));
@@ -31,4 +32,35 @@ it('keeps all numbered PDF destinations in the document with a native pre-hydrat
     expect(destination?.getAttribute('href')).toBe(`${passport.read.uri}#page=${museum.page}`);
   }
   expect(disclosure?.querySelector('a')?.textContent).toBe('Muzeum 13');
+});
+
+
+it('offers a direct A4 reading action and puts print disclosure before the print files',()=>{
+  const passport=museumPassportFixture();
+  render(<MuseumPassportDetails passport={passport}/>);
+  const read=screen.getByRole('link',{name:translate('books:museumRead'),exact:true});
+  const print=screen.getByRole('link',{name:translate('books:museumFiles'),exact:true});
+  expect(read.getAttribute('href')).toBe(passport.read.uri);
+  expect(read.classList.contains('rbe-btn-primary')).toBe(true);
+  expect(read.hasAttribute('download')).toBe(false);
+  expect(print.getAttribute('href')).toBe('#museum-passport-downloads');
+
+  const reading=screen.getByRole('region',{name:translate('books:read')});
+  expect(reading.querySelectorAll('a[download]')).toHaveLength(1);
+  const printing=screen.getByRole('region',{name:translate('books:museumFiles')});
+  const note=within(printing).getByText(/90 ppi/);
+  const downloads=Array.from(printing.querySelectorAll('a[download]'));
+  expect(downloads.map(link=>link.getAttribute('href'))).toEqual([
+    passport.booklet.uri,passport.wrapCover.uri,passport.stickers.uri,
+  ]);
+  expect(note.compareDocumentPosition(downloads[0])&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  read.addEventListener('click',event=>event.preventDefault(),{once:true});
+  downloads[0].addEventListener('click',event=>event.preventDefault(),{once:true});
+  fireEvent.click(read);
+  fireEvent.click(downloads[0]);
+  expect(trackReadyBookEvent).toHaveBeenCalledWith('ReadyBookPreviewOpened',passport,expect.any(String));
+  expect(trackReadyBookEvent).toHaveBeenCalledWith('ReadyBookDownloadRequested',passport,expect.any(String),{
+    artifactPurpose:'booklet',artifactComponent:'body',
+  });
 });

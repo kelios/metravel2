@@ -242,7 +242,8 @@ export const catalogCss=`
 .rbe .rmd-inside .rbe-route{grid-template-columns:1fr}
 .rbe .rmd-inside figure{margin:0;max-width:420px}
 .rbe .rmd-inside figcaption{margin-top:${sp.sm}px}
-.rbe .rmd-print-note{margin-top:${sp.lg}px;max-width:720px}
+.rbe .rmd-reading-files{grid-template-columns:1fr;max-width:720px}
+.rbe .rmd-print-note{margin:0 0 ${sp.md}px;max-width:720px}
 .rbe.rmd .rbe-btn{white-space:normal;text-align:center;padding-top:${sp.xs}px;padding-bottom:${sp.xs}px}
 @media(max-width:959px){.rbe.rmd .rbc-hero-copy{order:-1}}
 @media(max-width:799px){
