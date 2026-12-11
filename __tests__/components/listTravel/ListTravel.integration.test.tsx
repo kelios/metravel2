@@ -1020,6 +1020,76 @@ describe('ListTravel Integration Tests', () => {
     expect(window.location.hash).toBe('#catalog');
   });
 
+  it('uses one pending state for both desktop counts until a search response settles', async () => {
+    (global as any).__mockPathname = '/search';
+    (global as any).__mockLocalSearchParams = { search: 'Кракова' };
+    const catalog = mockUseListTravelData.getMockImplementation()!();
+    mockUseListTravelData.mockReturnValue({
+      ...catalog, data: [], total: 0, isFetching: true, isInitialLoading: true,
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (renderWidth: number) => (
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider value={authContext}>
+          <ThemeProvider><ListTravel initialViewportWidth={renderWidth} /></ThemeProvider>
+        </AuthContext.Provider>
+      </QueryClientProvider>
+    );
+    const view = await render(tree(1440));
+    expect(screen.getByTestId('search-pending-status')).toBeTruthy();
+    expect(screen.getByTestId('filters-results-status')).toBeTruthy();
+    expect(screen.queryByText('0 маршрутов')).toBeNull();
+
+    mockUseListTravelData.mockReturnValue(catalog);
+    await view.rerender(tree(1441));
+    expect(within(screen.getByTestId('filters-results-chip')).getByText('2 маршрута')).toBeTruthy();
+    expect(screen.getByTestId('results-count-text')).toHaveTextContent('2 маршрута');
+
+    mockUseListTravelData.mockReturnValue({ ...catalog, data: [], total: 0, isEmpty: true });
+    await view.rerender(tree(1442));
+    expect(screen.getByText('Ничего не найдено')).toBeTruthy();
+    expect(within(screen.getByTestId('filters-results-chip')).getByText('0 маршрутов')).toBeTruthy();
+    expect(screen.getByTestId('results-count-text')).toHaveTextContent('0 маршрутов');
+  });
+
+  it('uses the same mobile toolbar row for pending and confirmed search counts', async () => {
+    (global as any).__mockResponsive = {
+      ...(global as any).__mockResponsive,
+      width: 390,
+      isPhone: true,
+      isDesktop: false,
+      isMobile: true,
+      isPortrait: true,
+    };
+    (global as any).__mockPathname = '/search';
+    (global as any).__mockLocalSearchParams = { search: 'Кракова' };
+    const catalog = mockUseListTravelData.getMockImplementation()!();
+    mockUseListTravelData.mockReturnValue({
+      ...catalog, data: [], total: 0, isFetching: true, isInitialLoading: true,
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (renderWidth: number) => (
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider value={authContext}>
+          <ThemeProvider><ListTravel initialViewportWidth={renderWidth} /></ThemeProvider>
+        </AuthContext.Provider>
+      </QueryClientProvider>
+    );
+    const view = await render(tree(390));
+    const header = screen.getByTestId('travel-catalog-search-header');
+    expect(screen.getByTestId('search-pending-status')).toBeTruthy();
+    expect(within(header).queryByTestId('search-pending-status')).toBeNull();
+    expect(within(header).queryByText('Ищем...')).toBeNull();
+    expect(screen.queryByText('0 маршрутов')).toBeNull();
+
+    mockUseListTravelData.mockReturnValue({ ...catalog, data: [], total: 0, isEmpty: true });
+    await view.rerender(tree(391));
+    expect(screen.getByTestId('toolbar-results-count')).toHaveTextContent('0 маршрутов');
+    expect(screen.getByText('Ничего не найдено')).toBeTruthy();
+  });
+
   it('keeps a text-only zero result empty instead of enabling a searchless fallback', async () => {
     (global as any).__mockPathname = '/search';
     (global as any).__mockLocalSearchParams = { search: 'no-match-query' };

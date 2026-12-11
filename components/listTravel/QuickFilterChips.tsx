@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 
 import Chip from '@/components/ui/Chip'
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
@@ -56,7 +56,12 @@ function QuickFilterChips({ presets, filter, onSelect, pending = false, inline =
       accessibilityLabel={i18nT('travel:components.listTravel.QuickFilterChips.groupLabel')}
       testID="catalog-quick-filters"
     >
-      <EdgeFadeScrollRow contentContainerStyle={styles.row} fadeColor={colors.background}>
+      <EdgeFadeScrollRow
+        contentContainerStyle={styles.row}
+        fadeColor={colors.background}
+        fadeWidth={Platform.OS === 'web' ? DESIGN_TOKENS.spacing.xxl : undefined}
+        showWebEdgeChevron
+      >
         {presets.map((preset) => (
           <Chip
             key={preset.id}

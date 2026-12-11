@@ -31,8 +31,8 @@ interface ListCatalogToolbarProps {
    */
   showSort?: boolean
   /**
-   * Desktop: the toolbar is embedded in the search bar row (#2755), so it drops its own
-   * paddings and lets the search field take the remaining width.
+   * The toolbar is embedded in the search row and drops its own padding.
+   * Compact web still keeps sorting in the filter sheet.
    */
   inline?: boolean
   contentPadding?: number
@@ -41,6 +41,7 @@ interface ListCatalogToolbarProps {
    * standalone sticky row above, keeping the pinned header height within the 20% budget (#336).
    */
   resultsCount?: number
+  resultsPending?: boolean
   showResultsCount?: boolean
   statusMode?: ListStatusMode
   onStatusModeChange?: (mode: ListStatusMode) => void
@@ -62,6 +63,7 @@ function ListCatalogToolbar({
   showDensityToggle = true,
   contentPadding = 0,
   resultsCount,
+  resultsPending = false,
   showResultsCount = false,
   showSort = true,
   statusMode = 'all',
@@ -100,9 +102,13 @@ function ListCatalogToolbar({
 
   const statusVisible = showStatusModeToggle && !!onStatusModeChange
 
-  if (!sortVisible && !showDensityToggle && !countVisible && !statusVisible) return null
+  if (!sortVisible && !showDensityToggle && !countVisible && !resultsPending && !statusVisible) return null
 
-  const countNode = countVisible ? (
+  const countNode = resultsPending ? (
+    <Text style={styles.countText} numberOfLines={1} testID="search-pending-status" accessibilityLiveRegion="polite">
+      {i18nT('home:components.mainPage.StickySearchBar.ischem_ff4b9bf4')}
+    </Text>
+  ) : countVisible ? (
     <Text style={styles.countText} numberOfLines={1} testID="toolbar-results-count">
       {resultsCount} {getRouteLabel(resultsCount as number)}
     </Text>
@@ -211,7 +217,7 @@ function ListCatalogToolbar({
     </View>
   ) : null
 
-  if (useCompactLayout) {
+  if (useCompactLayout && !inline) {
     if (!countNode && !controlsNode) return null
     return (
       <View

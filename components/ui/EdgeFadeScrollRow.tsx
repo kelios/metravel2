@@ -13,6 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
+import Feather from '@expo/vector-icons/Feather'
 
 import { useHorizontalScrollEdges } from '@/hooks/useHorizontalScrollEdges'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -58,9 +59,10 @@ type EdgeFadeProps = {
   side: 'left' | 'right'
   color: string
   width: number
+  chevronColor?: string
 }
 
-const EdgeFade = memo(function EdgeFade({ side, color, width }: EdgeFadeProps) {
+const EdgeFade = memo(function EdgeFade({ side, color, width, chevronColor }: EdgeFadeProps) {
   const style: StyleProp<ViewStyle> = [
     styles.fade,
     side === 'left' ? styles.fadeLeft : styles.fadeRight,
@@ -74,7 +76,13 @@ const EdgeFade = memo(function EdgeFade({ side, color, width }: EdgeFadeProps) {
       backgroundImage: `linear-gradient(${direction}, transparent, ${color})`,
     }
     return (
-      <View pointerEvents="none" testID={`edge-fade-${side}`} style={[style, gradient]} />
+      <View pointerEvents="none" aria-hidden testID={`edge-fade-${side}`} style={[style, gradient]}>
+        {chevronColor && (
+          <View testID={`edge-chevron-${side}`} style={[styles.chevron, side === 'left' ? styles.fadeLeft : styles.fadeRight]}>
+            <Feather name={side === 'left' ? 'chevron-left' : 'chevron-right'} size={18} color={chevronColor} />
+          </View>
+        )}
+      </View>
     )
   }
 
@@ -100,6 +108,8 @@ export type EdgeFadeScrollRowProps = Omit<ScrollViewProps, 'horizontal'> & {
    */
   fadeColor?: string
   fadeWidth?: number
+  /** Show a decorative directional cue on web when there is hidden content. */
+  showWebEdgeChevron?: boolean
   /**
    * Ключ пересчёта краёв. По умолчанию — число элементов ряда: сам массив
    * `children` пересоздаётся на каждом рендере и перезапускал бы досчёт впустую.
@@ -124,6 +134,7 @@ const EdgeFadeScrollRow = forwardRef<ScrollViewInstance, EdgeFadeScrollRowProps>
     children,
     fadeColor,
     fadeWidth = DEFAULT_FADE_WIDTH,
+    showWebEdgeChevron = false,
     contentKey,
     style,
     onScroll,
@@ -175,6 +186,7 @@ const EdgeFadeScrollRow = forwardRef<ScrollViewInstance, EdgeFadeScrollRowProps>
   )
 
   const resolvedFadeColor = fadeColor ?? colors.surface ?? colors.background
+  const chevronColor = showWebEdgeChevron ? colors.textMuted : undefined
   const hasFadeColor = typeof resolvedFadeColor === 'string' && resolvedFadeColor.length > 0
 
   return (
@@ -194,10 +206,10 @@ const EdgeFadeScrollRow = forwardRef<ScrollViewInstance, EdgeFadeScrollRowProps>
       </ScrollView>
 
       {hasFadeColor && canScrollLeft ? (
-        <EdgeFade side="left" color={resolvedFadeColor} width={fadeWidth} />
+        <EdgeFade side="left" color={resolvedFadeColor} width={fadeWidth} chevronColor={chevronColor} />
       ) : null}
       {hasFadeColor && canScrollRight ? (
-        <EdgeFade side="right" color={resolvedFadeColor} width={fadeWidth} />
+        <EdgeFade side="right" color={resolvedFadeColor} width={fadeWidth} chevronColor={chevronColor} />
       ) : null}
     </View>
   )
@@ -216,6 +228,7 @@ const styles = StyleSheet.create({
     // Дублируем проп стилем: затухание лежит поверх чипов и не должно съедать тапы.
     pointerEvents: 'none',
   },
+  chevron: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
   fadeLeft: { left: 0 },
   fadeRight: { right: 0 },
 })

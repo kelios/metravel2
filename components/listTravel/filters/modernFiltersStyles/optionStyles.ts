@@ -1,6 +1,6 @@
 import { Platform } from 'react-native'
 import type { StylesCtx } from './tokens'
-import { webViewStyle } from '@/utils/webProps'
+import { webTextStyle, webViewStyle } from '@/utils/webProps'
 
 export const createOptionStyles = (ctx: StylesCtx) => {
   const { colors, spacing, typography, radii, CONTROL_RADIUS } = ctx
@@ -38,6 +38,9 @@ export const createOptionStyles = (ctx: StylesCtx) => {
       color: colors.text,
       marginLeft: spacing.sm,
       fontWeight: typography.weights.regular as any,
+      ...Platform.select({
+        web: webTextStyle({ minWidth: 0, overflowWrap: 'anywhere' }),
+      }),
     },
     sortOptionText: {
       flex: 1,
@@ -57,6 +60,9 @@ export const createOptionStyles = (ctx: StylesCtx) => {
       paddingHorizontal: spacing.xs,
       paddingVertical: 2,
       borderRadius: radii.pill,
+      ...Platform.select({
+        web: { flexShrink: 0, marginLeft: spacing.xs },
+      }),
     },
     checkbox: {
       width: 20,

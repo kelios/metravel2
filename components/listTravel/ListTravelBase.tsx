@@ -7,6 +7,7 @@ import ListTravelRelaxationNotice from './parts/ListTravelTopContent'
 import ListTravelExportControls from './ListTravelExportControls'
 import QuickFilterChips from './QuickFilterChips'
 import CatalogEntryLinks from './CatalogEntryLinks'
+import { useBelarusCatalogChrome } from './belarusCatalogChrome'
 import ListTravelLayout from './parts/ListTravelLayout'
 import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -101,6 +102,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
 
     const isMeTravel = (route as any).name === "metravel" || pathname?.includes('/metravel');
     const isTravelBy = (route as any).name === "travelsby";
+    const belarusCatalogChrome = useBelarusCatalogChrome(Platform.OS === 'web' && isTravelBy);
     const isExport = (route as any).name === "export" || pathname?.includes('/export');
     // #2903: «Ближе ко мне» — только публичный каталог; точка — та же, от которой
     // карточки пишут «N км»: выбранный город отправления, иначе позиция с уже
@@ -416,8 +418,12 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     );
 
     const rightColumnContainerStyle = useMemo(
-      () => isMobileDevice ? [styles.rightColumn, styles.rightColumnMobile] : styles.rightColumn,
-      [isMobileDevice, styles.rightColumn, styles.rightColumnMobile]
+      () => [
+        styles.rightColumn,
+        isMobileDevice && styles.rightColumnMobile,
+        belarusCatalogChrome === 'shortDesktop' && styles.rightColumnShortDesktop,
+      ],
+      [belarusCatalogChrome, isMobileDevice, styles.rightColumn, styles.rightColumnMobile, styles.rightColumnShortDesktop]
     );
 
     const searchHeaderStyle = useMemo(
@@ -477,6 +483,12 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       : undefined;
     const hasDisplayedItems = travels.length > 0;
     const strictResultCount = relaxedStage && hasDisplayedItems && relaxation ? relaxation.strictCount : total;
+    const isWebSiteSearch = Platform.OS === 'web' && isSiteSearch;
+    const areSearchResultsPending = isWebSiteSearch && !isError && (isInitialLoading || isSearchPending);
+    const visibleResultCount = isWebSiteSearch &&
+      (areSearchResultsPending || (!hasDisplayedItems && !showEmptyState))
+      ? undefined
+      : strictResultCount;
     // The hub always requests Belarus, even when its URL contains another country.
     const catalogCountryName = isTravelBy ? i18nT('navigationStatic:constants.headerNavigation.belarus_df5087c4') : undefined;
     const relaxationNotice = useMemo(() => {
@@ -734,7 +746,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         filterGroups,
         filter,
         onSelect: handleFilterSelect,
-        total: strictResultCount,
+        total: visibleResultCount,
         isSuper,
         isMeTravel,
         setSearch,
@@ -746,12 +758,14 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         // /api/travels/**), отдельно от isError выше (сбой опций фильтров) —
         // тот же isError, что уходит в rightColumn ниже.
         hasResultsError: isError,
+        hasResultsLoading: areSearchResultsPending,
         onRetry: () => { void refetchFilterOptions(); },
         onClose: usesOverlaySidebar ? handleCloseFilters : undefined,
         containerStyle: sidebarContainerStyle,
       }}
       rightColumn={{
         contributionBannerVariant: isTravelBy ? 'author-catalog' : 'search',
+        belarusCatalogChrome,
         listIntroContent,
         search,
         setSearch,
@@ -763,10 +777,11 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         isRecommendationsVisible,
         handleRecommendationsVisibilityChange,
         activeFiltersCount,
-        total: strictResultCount,
+        total: visibleResultCount,
+        searchCountInToolbar: isWebSiteSearch,
         contentPadding,
         showInitialLoading: isInitialLoading,
-        isSearchPending,
+        isSearchPending: isSearchPending || areSearchResultsPending,
         isError,
         showEmptyState,
         getEmptyStateMessage,

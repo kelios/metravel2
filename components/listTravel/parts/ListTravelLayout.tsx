@@ -31,6 +31,7 @@ type ListTravelLayoutProps = {
     | 'isLoading'
     | 'isError'
     | 'hasResultsError'
+    | 'hasResultsLoading'
     | 'onRetry'
     | 'onClose'
     | 'containerStyle'

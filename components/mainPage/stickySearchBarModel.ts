@@ -43,7 +43,7 @@ export function getStickySearchUiState(params: {
   const showPendingState = !!params.isSearchPending;
   const showResultsCount =
     params.resultsCount !== undefined &&
-    params.resultsCount > 0 &&
+    (params.resultsCount > 0 || (Platform.OS === 'web' && params.search.trim().length > 0)) &&
     !params.isMobile &&
     !showPendingState;
 

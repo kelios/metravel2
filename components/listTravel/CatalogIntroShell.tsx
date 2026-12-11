@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Platform } from 'react-native'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { BELARUS_CATALOG_CHROME } from './belarusCatalogChrome'
 import { BREAKPOINTS, CATALOG_CHROME_GEOMETRY, getCatalogViewportGeometry } from './travelCatalogGeometry'
 
 const selector = '[data-testid="travel-catalog-intro-shell"]'
@@ -37,6 +38,9 @@ function buildFirstFrameCss() {
     previousGeometry = geometry
   }
 
+  for (const { query, height } of Object.values(BELARUS_CATALOG_CHROME)) {
+    css += `@media${query}{${selector}{padding-top:${height + listPaddingTop}px}}`
+  }
   return css
 }
 

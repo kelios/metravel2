@@ -1,3 +1,4 @@
+import type { BelarusCatalogChrome } from '@/components/listTravel/belarusCatalogChrome'
 import { CATALOG_CHROME_GEOMETRY } from '@/components/listTravel/travelCatalogGeometry'
 import { Platform, type ViewStyle } from 'react-native'
 import type { Travel } from '@/types/types'
@@ -139,6 +140,7 @@ type RightColumnComparableProps = {
   isError: boolean
   isExport?: boolean
   isCompactToolbar?: boolean
+  belarusCatalogChrome?: BelarusCatalogChrome
   isMobile: boolean
   isMobileViewport?: boolean
   isRecommendationsVisible: boolean
@@ -158,7 +160,8 @@ type RightColumnComparableProps = {
   listIntroContent?: unknown
   relaxationNotice?: unknown
   monthlyHighlightsCountryId?: number
-  total: number
+  total?: number
+  searchCountInToolbar?: boolean
   travels: Travel[]
   sortOptions?: unknown
   onSortChange?: unknown
@@ -193,9 +196,11 @@ export function areRightColumnPropsEqual(
     prev.cardSpacing === next.cardSpacing &&
     prev.showInitialLoading === next.showInitialLoading &&
     prev.isSearchPending === next.isSearchPending &&
+    prev.searchCountInToolbar === next.searchCountInToolbar &&
     prev.isError === next.isError &&
     prev.isExport === next.isExport &&
     prev.isCompactToolbar === next.isCompactToolbar &&
+    prev.belarusCatalogChrome === next.belarusCatalogChrome &&
     prev.onFiltersPress === next.onFiltersPress &&
     prev.showEmptyState === next.showEmptyState &&
     prev.showNextPageLoading === next.showNextPageLoading &&

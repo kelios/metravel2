@@ -1,5 +1,5 @@
 import React, { memo, Suspense } from 'react'
-import { View, type StyleProp, type ViewStyle } from 'react-native'
+import { Platform, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import EmptyState from '@/components/ui/EmptyState'
 import { RecommendationsPlaceholder, SearchEmptyPopularRoutes } from '@/components/listTravel/RightColumn.parts'
@@ -122,8 +122,8 @@ function RightColumnListStatus({
         getEmptyStateMessage && (
           <View>
             <EmptyState
-              // Поиск с подсказками сохраняет полный вид (#2104 вне scope), прочее — компактно.
-              density={getEmptyStateMessage.variant === 'search' ? 'full' : 'compact'}
+              density={getEmptyStateMessage.variant === 'search' &&
+                !(Platform.OS === 'web' && getEmptyStateMessage.popularFallback) ? 'full' : 'compact'}
               icon={getEmptyStateMessage.icon}
               title={getEmptyStateMessage.title}
               description={getEmptyStateMessage.description}
@@ -134,10 +134,7 @@ function RightColumnListStatus({
                   : activeFiltersCount > 0 || search
                     ? {
                         label: i18nT('travel:components.listTravel.RightColumn.sbrosit_usloviya_60d7d2cf'),
-                        onPress: () => {
-                          onClearAll?.();
-                          setSearch?.('');
-                        },
+                        onPress: onClearAll ?? (() => setSearch('')),
                       }
                     : undefined
               }

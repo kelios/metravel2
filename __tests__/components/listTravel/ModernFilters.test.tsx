@@ -108,6 +108,30 @@ describe('ModernFilters Component', () => {
       expect(screen.queryByTestId('filters-apply-footer')).toBeNull();
     });
 
+    it('keeps long web option text wrapped beside its own count and 44px control', async () => {
+      const select = jest.spyOn(Platform, 'select').mockImplementation(options => options.web ?? options.default);
+      const label = 'Археологическая достопримечательность';
+      try {
+        await render(createFrame()({
+          filterGroups: [{
+            ...mockFilterGroups[0],
+            options: [{ id: '39', name: label, count: 163 }],
+          }],
+        }));
+
+        const row = screen.getByRole('checkbox', { name: label });
+        expect(StyleSheet.flatten(row.props.style).minHeight).toBe(44);
+        const text = screen.getByText(label);
+        expect(text.props.numberOfLines).toBeUndefined();
+        expect(StyleSheet.flatten(text.props.style)).toMatchObject({ minWidth: 0, overflowWrap: 'anywhere' });
+        expect(StyleSheet.flatten(screen.getByText('163').props.style)).toMatchObject({ flexShrink: 0 });
+        await fireEvent.press(row);
+        expect(mockOnFilterChange).toHaveBeenCalledWith('categories', '39');
+      } finally {
+        select.mockRestore();
+      }
+    });
+
     it('replaces reserved rows with options and preserves a manually collapsed group', async () => {
       const frame = createFrame();
       const pendingGroups = mockFilterGroups.map(group => ({ ...group, options: [] }));

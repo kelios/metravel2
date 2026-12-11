@@ -36,6 +36,7 @@ interface StickySearchBarProps {
   onSearchChange: (value: string) => void;
   onFiltersPress?: () => void;
   compactMode?: boolean;
+  compactResultsBelow?: boolean;
   hasActiveFilters: boolean;
   isSearchPending?: boolean;
   flush?: boolean;
@@ -64,6 +65,7 @@ function StickySearchBar({
   onSearchChange,
   onFiltersPress,
   compactMode,
+  compactResultsBelow = false,
   hasActiveFilters,
   isSearchPending = false,
   flush = false,
@@ -160,10 +162,9 @@ function StickySearchBar({
     resultsCount,
     search,
   });
-  // The results count is surfaced in the catalog toolbar's sort row on mobile (#336), so the
-  // sticky search bar only keeps the transient pending state here to hold the pinned header
-  // height within budget.
-  const showMobileSummary = isMobile && showPendingState;
+  // The regular mobile catalog shows the count beside the separate density toolbar.
+  // The short catalog keeps the controls inline and the count under the search field.
+  const showMobileSummary = isMobile && (showPendingState || compactResultsBelow);
 
   // Keyboard shortcut для фокуса (Ctrl+K / Cmd+K)
   useEffect(() => {
@@ -251,13 +252,14 @@ function StickySearchBar({
         flush && Platform.OS === 'web' ? styles.containerFlush : null,
         isMobile && Platform.OS === 'web' ? styles.containerMobileWeb : null,
         isMobile ? styles.containerMobile : null,
+        compactResultsBelow ? styles.containerShortMobile : null,
         isFocused && styles.containerFocused,
       ]}
     >
       <View
         style={[styles.inner, flush && Platform.OS === 'web' ? styles.innerFlush : null]}
       >
-        <View style={[styles.contentRow, isMobile && styles.contentRowMobile]}>
+        <View style={[styles.contentRow, isMobile && styles.contentRowMobile, compactResultsBelow && styles.shortMobileGap]}>
           <View
             style={[
               styles.searchBox,
@@ -322,7 +324,7 @@ function StickySearchBar({
           </View>
 
           {/* Действия */}
-          <View style={[styles.actions, !isMobile && styles.actionsDesktop, isMobile && styles.actionsMobile]}>
+          <View style={[styles.actions, !isMobile && styles.actionsDesktop, isMobile && styles.actionsMobile, compactResultsBelow && styles.shortMobileGap]}>
             {primaryAction ? (
               renderActionButton({
                 accessibilityHint: primaryAction.accessibilityHint,
@@ -359,7 +361,7 @@ function StickySearchBar({
             </View>
           )}
 
-          {inlineControls}
+          {isMobile ? null : inlineControls}
 
           {/* Рекомендации */}
           {onToggleRecommendations && (
@@ -393,6 +395,8 @@ function StickySearchBar({
             })
           )}
 
+          {isMobile ? inlineControls : null}
+
           {/* Сбросить все (если есть активные фильтры или поиск) */}
           {(showClearAll || shouldReserveDesktopClearAllSlot) && (
             <Pressable
@@ -417,9 +421,13 @@ function StickySearchBar({
         </View>
       </View>
       {showMobileSummary ? (
-        <View style={styles.mobileSummaryRow}>
+        <View style={[styles.mobileSummaryRow, compactResultsBelow && styles.shortMobileSummaryRow]}>
           {showPendingState ? (
             <Text style={styles.mobileSummaryText}>{i18nT('home:components.mainPage.StickySearchBar.ischem_ff4b9bf4')}</Text>
+          ) : resultsCount !== undefined ? (
+            <Text style={styles.mobileSummaryText} testID="toolbar-results-count">
+              {resultsCount} {getRouteLabel(resultsCount)}
+            </Text>
           ) : null}
         </View>
       ) : null}

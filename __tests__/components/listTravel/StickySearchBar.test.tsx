@@ -374,6 +374,29 @@ describe('StickySearchBar Component', () => {
     expect(screen.getByRole('button', { name: 'Подборки' })).toBeTruthy();
   });
 
+  it.each([false, true])('uses the compact summary row for the count or pending (%s)', async (pending) => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    await renderWithProviders(
+      <StickySearchBar
+        search="брест"
+        onSearchChange={mockOnSearchChange}
+        hasActiveFilters={false}
+        compactMode
+        compactResultsBelow
+        isSearchPending={pending}
+        resultsCount={25}
+      />,
+    );
+
+    expect(screen.queryByTestId('results-count-wrapper')).toBeNull();
+    if (pending) {
+      expect(screen.queryByTestId('toolbar-results-count')).toBeNull();
+      expect(screen.getByText('Ищем...')).toBeTruthy();
+    } else {
+      expect(screen.getByTestId('toolbar-results-count')).toHaveTextContent('25 маршрутов');
+    }
+  });
+
   it('renders quick filters and triggers onQuickFilterPress', async () => {
     const mockOnQuickFilterPress = jest.fn();
 

@@ -16,7 +16,7 @@ interface SidebarFiltersProps {
   filterGroups: TravelFilterGroup[]
   filter: FilterState
   onSelect: (groupKey: string, value: any) => void
-  total: number
+  total?: number
   isSuper: boolean
   isMeTravel?: boolean
   setSearch: (value: string) => void
@@ -30,6 +30,7 @@ interface SidebarFiltersProps {
   // чип результатов должен спрятаться — как resultsCount в RightColumn
   // (components/listTravel/RightColumn.tsx).
   hasResultsError?: boolean
+  hasResultsLoading?: boolean
   onRetry?: () => void
   onClose?: () => void
   containerStyle?: StyleProp<ViewStyle>
@@ -52,6 +53,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
     isLoading = false,
     isError = false,
     hasResultsError = false,
+    hasResultsLoading = false,
     onRetry,
     onClose,
     containerStyle,
@@ -128,6 +130,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
         onResetGroup={handleResetGroup}
         onClearAll={handleClearAll}
         resultsCount={hasResultsError ? undefined : total}
+        resultsLoading={hasResultsLoading}
         isLoading={isLoading}
         year={filter.year}
         onYearChange={handleYearChange}

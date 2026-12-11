@@ -60,7 +60,7 @@ const FilterOptionItem = memo(({
           styles.filterOptionText,
           isSelected && styles.filterOptionTextSelected
         ]}
-        numberOfLines={1}
+        numberOfLines={Platform.OS === 'web' ? undefined : 1}
       >
         {option.name}
       </Text>

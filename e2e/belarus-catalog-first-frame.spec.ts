@@ -17,13 +17,15 @@ declare global {
 }
 
 const viewports = [
+  { width: 390, height: 664 },
   { width: 390, height: 844 },
+  { width: 1440, height: 768 },
   { width: 1024, height: 800 },
   { width: 1280, height: 800 },
 ]
 
 for (const viewport of viewports) {
-  test.describe(`Belarus catalog at ${viewport.width}px`, () => {
+  test.describe(`Belarus catalog at ${viewport.width}×${viewport.height}`, () => {
     test.use(viewport.width === 390 ? mobileProfile({ viewport }) : { viewport })
 
     test('keeps its heading in place from the first frame', async ({ page }) => {
@@ -219,6 +221,107 @@ for (const width of [1024, 1280]) {
       } finally {
         releaseFacets()
       }
+    })
+  })
+}
+
+
+const shortBelarusPath = '/travelsby?from=%D0%93%D0%B8%D1%81%D1%81%D0%B5%D0%BD&from_lat=50.58621&from_lng=8.67423'
+const chromeViewports = [
+  { width: 1440, height: 768, compact: true },
+  { width: 390, height: 664, compact: true },
+  { width: 1440, height: 900, compact: false },
+  { width: 390, height: 844, compact: false },
+]
+
+async function installBelarusChromeCatalog(page: Page) {
+  await page.route('**/getFiltersTravel/**', route => fulfillJson(route, {
+    categories: [{ id: 1, name: 'Поход' }],
+    categoryTravelAddress: [],
+    companions: [],
+    complexity: [],
+    month: [],
+    over_nights_stay: [],
+    sortings: [
+      { id: 'newest', name: 'Сначала новые', sortBy: 'created_at', sortOrder: 'desc' },
+      { id: 'oldest', name: 'Сначала старые', sortBy: 'created_at', sortOrder: 'asc' },
+    ],
+    transports: [],
+  }))
+  await page.route('**/countriesforsearch/**', route => fulfillJson(route, [{ country_id: 112, title_ru: 'Беларусь' }]))
+  await page.route(url => url.pathname.endsWith('/api/travels/facets/'), route =>
+    fulfillJson(route, { total: 26, facets: { categories: [{ id: 1, name: 'Поход', count: 26 }] } }),
+  )
+  await page.route(url => url.pathname.endsWith('/api/travels/'), route => fulfillJson(route, {
+    data: [{
+      id: 339_986, slug: 'short-belarus-fixture', name: 'Маршрут по Беларуси',
+      url: '/travels/short-belarus-fixture', publish: true, moderation: true, countryName: 'Беларусь',
+    }],
+    total: 26,
+  }))
+}
+
+for (const { width, height, compact } of chromeViewports) {
+  const viewport = { width, height }
+  const mobile = width === 390
+  test.describe(`@smoke Belarus catalog controls at ${width}×${height} (#3866)`, () => {
+    test.use(mobile ? mobileProfile({ viewport }) : { viewport })
+
+    test('fits the upper controls in the short window and keeps them operable', async ({ page }) => {
+      await preacceptCookies(page)
+      await installBelarusChromeCatalog(page)
+      await page.goto(shortBelarusPath, { waitUntil: 'domcontentloaded' })
+      const header = page.getByTestId('travel-catalog-search-header')
+      const input = header.getByPlaceholder('Найти маршрут…')
+      const density = page.getByTestId('density-compact')
+      const count = page.getByTestId(mobile ? 'toolbar-results-count' : 'results-count-text')
+      await expect(input).toBeVisible()
+      await expect(density).toBeVisible()
+      await expect(count).toHaveText('26 маршрутов')
+      await expect(page.getByTestId('belarus-travel-seo-hub').getByTestId('catalog-entry-poland'))
+        .toHaveAttribute('href', '/search?countries=25')
+      await page.evaluate(() => document.fonts.ready)
+
+      const [headerBox, densityBox, countBox] = await Promise.all([
+        header.boundingBox(), density.boundingBox(), count.boundingBox(),
+      ])
+      if (!headerBox || !densityBox || !countBox) throw new Error('Expected the search, density and count geometry')
+      expect(densityBox.height).toBeGreaterThanOrEqual(44)
+      expect(densityBox.width).toBeGreaterThanOrEqual(44)
+      if (compact) {
+        const bottom = Math.max(headerBox.y + headerBox.height, densityBox.y + densityBox.height, countBox.y + countBox.height)
+        const viewportHeight = await page.evaluate(() => window.innerHeight)
+        expect(bottom, 'navigation, gaps and all catalog controls fit in 20%').toBeLessThanOrEqual(Math.floor(viewportHeight * 0.2))
+      }
+      if (mobile) {
+        await expect(header.getByTestId('density-compact')).toHaveCount(compact ? 1 : 0)
+      }
+
+      await density.click()
+      await expect(density).toHaveAttribute('aria-pressed', 'true')
+      await input.fill('Минск')
+      await input.press('Enter')
+      await expect(page).toHaveURL(url => url.searchParams.get('search') === 'Минск')
+      await input.fill('')
+      await expect(page).toHaveURL(url => !url.searchParams.has('search'))
+
+      if (mobile) {
+        const filters = header.getByTestId('filters-button')
+        await filters.tap()
+        const panel = page.getByTestId('filter-scrollview')
+        await expect(panel).toBeVisible()
+        await panel.getByRole('button', { name: /^Сортировка:/ }).tap()
+        await panel.getByRole('radio', { name: 'Сначала старые', exact: true }).tap()
+        await page.getByTestId('filters-apply-button').tap()
+        await expect(panel).toHaveCount(0)
+        await expect(filters).toBeVisible()
+      } else {
+        const sort = header.getByTestId('catalog-sort-trigger')
+        await sort.click()
+        await page.getByTestId('sort-option-oldest').click()
+        await expect(sort).toHaveAccessibleName(/Сначала старые/)
+      }
+      await expect(page).toHaveURL(url => url.searchParams.get('sort') === 'oldest')
     })
   })
 }

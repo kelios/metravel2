@@ -34,6 +34,10 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
     minHeight: 42,
     borderRadius: radii.md,
   },
+  containerShortMobile: {
+    paddingVertical: 0,
+    gap: 0,
+  },
   containerFlush: {
     paddingHorizontal: 0,
   },
@@ -87,6 +91,9 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
         flexWrap: 'wrap',
       }),
     }),
+  },
+  shortMobileGap: {
+    gap: spacing.xxs,
   },
   contentRowMobile: {
     flexDirection: 'row',
@@ -219,6 +226,10 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
     alignItems: 'center',
     gap: spacing.xs,
     flexWrap: 'wrap',
+  },
+  shortMobileSummaryRow: {
+    minHeight: 16,
+    paddingTop: 0,
   },
   mobileSummaryText: {
     fontSize: 12,

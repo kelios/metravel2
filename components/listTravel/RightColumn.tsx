@@ -19,6 +19,7 @@ import StickySearchBar from '@/components/mainPage/StickySearchBar'
 import ContributionBanner, { type ContributionBannerVariant } from '@/components/common/ContributionBanner'
 import { useThemedColors } from '@/hooks/useTheme'
 import type { Travel } from '@/types/types'
+import { BELARUS_CATALOG_CHROME, type BelarusCatalogChrome } from '@/components/listTravel/belarusCatalogChrome'
 import {
   areRightColumnPropsEqual,
   buildTravelRows,
@@ -48,6 +49,7 @@ import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 
 export interface RightColumnProps {
   contributionBannerVariant?: ContributionBannerVariant
+  belarusCatalogChrome?: BelarusCatalogChrome
   listIntroContent?: React.ReactNode
   search: string
   setSearch: (value: string) => void
@@ -63,7 +65,8 @@ export interface RightColumnProps {
   isRecommendationsVisible: boolean
   handleRecommendationsVisibilityChange: (visible: boolean) => void
   activeFiltersCount: number
-  total: number
+  total?: number
+  searchCountInToolbar?: boolean
   contentPadding: number
   showInitialLoading: boolean
   isSearchPending?: boolean
@@ -140,7 +143,9 @@ const RightColumn: React.FC<RightColumnProps> = (
      contentPadding,
      showInitialLoading,
      isSearchPending = false,
+     searchCountInToolbar = false,
      contributionBannerVariant = 'search',
+     belarusCatalogChrome = 'regular',
      isError,
      showEmptyState,
      getEmptyStateMessage,
@@ -285,7 +290,12 @@ const RightColumn: React.FC<RightColumnProps> = (
     const isMobileViewport = isMobileViewportProp ?? isMobile
     const isCompactToolbar = isCompactToolbarProp ?? isMobileViewport
     // Desktop web: search, sort and view controls share one row (#2755).
-    const isToolbarInline = isWeb && !isCompactToolbar
+    const shortPhoneChrome = isWeb && isMobileViewport && belarusCatalogChrome === 'shortPhone'
+    const showToolbarSearchStatus = searchCountInToolbar && isMobileViewport
+    const isToolbarInline = isWeb && (!isCompactToolbar || shortPhoneChrome)
+    const headerMinHeight = isWeb && belarusCatalogChrome !== 'regular'
+      ? BELARUS_CATALOG_CHROME[belarusCatalogChrome].height
+      : getRightColumnHeaderMinHeight(isMobileViewport)
     const isWebMobile = isWeb && isMobileViewport
     const hasTextSearch = search.trim().length > 0
     const showRecommendations =
@@ -667,8 +677,9 @@ const RightColumn: React.FC<RightColumnProps> = (
           showStatusModeToggle={showStatusModeToggle && !!onStatusModeChange}
           contentPadding={contentPadding}
           resultsCount={isError ? undefined : total}
+          resultsPending={showToolbarSearchStatus && isSearchPending}
           showResultsCount={
-            isMobileViewport && !isSearchPending && !showInitialLoading && !isError
+            isMobileViewport && !shortPhoneChrome && !isSearchPending && !showInitialLoading && !isError
           }
           compactLayout={isCompactToolbar}
           inline={isToolbarInline}
@@ -679,10 +690,8 @@ const RightColumn: React.FC<RightColumnProps> = (
       <View testID={testID} style={containerStyle}>
         {/* Search Header - Sticky */}
         <View
-          style={[
-            searchHeaderStyle,
-            ({ minHeight: getRightColumnHeaderMinHeight(isMobileViewport) } as any),
-          ]}
+          testID="travel-catalog-search-header"
+          style={[searchHeaderStyle, { minHeight: headerMinHeight }]}
         >
           <StickySearchBar
             search={search}
@@ -693,8 +702,9 @@ const RightColumn: React.FC<RightColumnProps> = (
             onToggleRecommendations={handleRecommendationsToggle}
             isRecommendationsVisible={showRecommendations}
             hasActiveFilters={activeFiltersCount > 0}
-            isSearchPending={isSearchPending}
-            resultsCount={isError ? undefined : total}
+            isSearchPending={!showToolbarSearchStatus && isSearchPending}
+            resultsCount={isError || (shortPhoneChrome && showInitialLoading) ? undefined : total}
+            compactResultsBelow={shortPhoneChrome}
             activeFiltersCount={activeFiltersCount}
             onClearAll={onClearAll ?? (() => setSearch(''))}
             primaryAction={primaryAction}

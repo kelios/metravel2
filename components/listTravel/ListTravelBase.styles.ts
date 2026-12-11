@@ -83,6 +83,9 @@ export const createListTravelBaseStyles = (
       paddingTop: 0,
       ...(Platform.OS === 'web' ? ({ minHeight: 0, height: 'auto' } as any) : null),
     },
+    rightColumnShortDesktop: {
+      paddingTop: 0,
+    },
     searchHeader: {
       position: 'relative',
       zIndex: 10,
