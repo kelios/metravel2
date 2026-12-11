@@ -494,7 +494,7 @@ QUEST_DEMAND_LOG.md, запись 2026-12-06. Срез прода: **370 кве�
 
 | Пакет | Квесты | Карточка | Приоритет | Статус |
 |---|---|---|---|---|
-| G1 | Мир 8–10 (`mir-kids-castle-keys`), Новогрудок 8–10 (`novogrudok-kids-mickiewicz-mound`), Ошмяны 8–10 (`oshmyany-kids-four-flags`), Ивье (`ivye-four-faiths`, новый город) | #3749 | high | todo |
+| G1 | Мир 8–10 (`mir-kids-castle-keys`), Новогрудок 8–10 (`novogrudok-kids-mickiewicz-mound`), Ошмяны 8–10 (`oshmyany-kids-four-flags`), Ивье (`ivye-four-faiths`, новый город) | #3749 | high | В работе. Новогрудок — 9,5/10, опубликован на RU/BE/UK/PL/EN. Ивье — 8/10, опубликован на RU/BE/UK/PL/EN. Для Мира и Ошмян продолжается поиск проверяемых остановок. |
 | G2 | Пинск, второй взрослый (`pinsk-karolin-flotilla`), Бобруйск, крепость (`bobruisk-fortress-opperman`), Борисов (`borisov-prince-battery`, новый город), Орша 8–10 (`orsha-kids-mill-secret`) | #3750 | high | todo |
 | G3 | Минск, Осмоловка (`minsk-osmolovka-opera`), Минск 8–10, парк Челюскинцев (`minsk-kids-chelyuskintsev-railway`), Алматы 8–10 (`almaty-kids-apple-keeper`), Анталья (`antalya-karaalioglu-hidirlik`) | #3751 | medium | todo |
 
