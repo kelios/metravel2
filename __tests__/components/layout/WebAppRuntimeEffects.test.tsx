@@ -1,6 +1,7 @@
 import { render, waitFor } from '@testing-library/react-native'
 
 import WebAppRuntimeEffects from '@/components/layout/WebAppRuntimeEffects'
+import { recoverWebFocus } from '@/utils/webFocusRecovery'
 
 describe('WebAppRuntimeEffects', () => {
   afterEach(() => {
@@ -84,6 +85,39 @@ describe('WebAppRuntimeEffects', () => {
 
     await view.rerender(<WebAppRuntimeEffects pathname="/places" />)
     expect(document.activeElement).toBe(main)
+  })
+
+  it('leaves focus recovery to the detail after the keyboard link disappears before lazy mount', async () => {
+    const originalActivation = Object.getOwnPropertyDescriptor(navigator, 'userActivation')
+    Object.defineProperty(navigator, 'userActivation', {
+      configurable: true,
+      value: { hasBeenActive: true, isActive: false },
+    })
+    try {
+      const main = document.createElement('div')
+      main.id = 'main-content'
+      const link = document.createElement('a')
+      link.href = '/places/help?request=example'
+      main.appendChild(link)
+      document.body.appendChild(main)
+      link.focus()
+      expect(document.activeElement).toBe(link)
+      link.remove()
+
+      const view = await render(<WebAppRuntimeEffects pathname="/places/help" />)
+      expect(document.activeElement).toBe(document.body)
+      const heading = document.createElement('h2')
+      heading.tabIndex = -1
+      main.appendChild(heading)
+      expect(recoverWebFocus(heading)).toBe(true)
+      expect(document.activeElement).toBe(heading)
+
+      await view.rerender(<WebAppRuntimeEffects pathname="/places" />)
+      expect(document.activeElement).toBe(main)
+    } finally {
+      if (originalActivation) Object.defineProperty(navigator, 'userActivation', originalActivation)
+      else Reflect.deleteProperty(navigator, 'userActivation')
+    }
   })
 
   it('focuses main when the initial active element is the application root', async () => {

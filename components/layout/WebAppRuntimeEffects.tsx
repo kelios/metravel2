@@ -36,9 +36,9 @@ export default function WebAppRuntimeEffects({ pathname }: WebAppRuntimeEffectsP
     previousPathname.current = pathname
     const active = document.activeElement as HTMLElement | null
     const postHeaderTarget = hasPostHeaderSkipTarget(pathname)
-    // On these fresh pages, start Tab at the skip links. Preserve the original
-    // focus policy for other routes, explicitly focused root, and navigation.
-    if (!routeChanged && postHeaderTarget && active?.id !== 'root') return
+    // Keep fresh skip links first and let an already-interactive screen recover
+    // focus when its clicked control disappears before this chunk mounts.
+    if (!routeChanged && active?.id !== 'root' && (postHeaderTarget || navigator.userActivation?.hasBeenActive)) return
     if (!routeChanged && active && active !== document.body && active !== document.documentElement && active.id !== 'root') return
     const scopedMarker = postHeaderTarget ? document.getElementById('route-main-content') : null
     const main = scopedMarker ?? document.getElementById('main-content')
