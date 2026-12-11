@@ -26,6 +26,7 @@ import ContributionBanner from '@/components/common/ContributionBanner';
 import { translate as i18nT } from '@/i18n'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 import { METRAVEL_SOCIAL_LINKS } from '@/constants/socialLinks';
+import { METRAVEL_PROJECT_AUTHOR } from '@/constants/projectAuthor';
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata';
 
 
@@ -212,6 +213,10 @@ function AboutAndContactScreen() {
                         onOpenCookies={() => router.push('/cookies' as any)}
                         privacyHref="/privacy"
                         cookiesHref="/cookies"
+                        authorProfileLink={{
+                          ...METRAVEL_PROJECT_AUTHOR,
+                          navigate: () => router.push(METRAVEL_PROJECT_AUTHOR.href),
+                        }}
                         socialLinks={METRAVEL_SOCIAL_LINKS}
                         versionInfo={{
                           ...appVersionInfo,

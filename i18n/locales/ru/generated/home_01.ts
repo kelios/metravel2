@@ -30,6 +30,8 @@ export const homeGenerated1 = {
   "components.about.AboutIntroCard.proekt_zapuschen_v_iyune_2020_ispolzovanie_m_39f4469b": "Проект запущен в июне 2020. Использование материалов — только с разрешения автора.",
   "components.about.AboutIntroCard.registriruemsya_32afe09e": "Регистрируемся",
   "components.about.AboutIntroCard.stavim_status_opublikovat_3562dad7": "Ставим статус «Опубликовать»",
+  "components.about.AboutIntroCard.authorHeading": "Кто это делает",
+  "components.about.AboutIntroCard.authorProfile": "{{name}} · профиль автора",
   "components.about.AboutIntroCard.versionLine": "Версия приложения: {{value1}}",
   "components.about.AboutIntroCard.webBuildLine": "Web build: {{value1}}",
   "components.about.AboutIntroCard.vladelets_sayta_value1_5dd33620": "Владелец сайта: {{value1}}",

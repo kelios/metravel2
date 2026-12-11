@@ -129,4 +129,25 @@ describe('about page links carry a real href (#3511)', () => {
     expect(click.defaultPrevented).toBe(true)
     expect(onOpenPrivacy).toHaveBeenCalledTimes(1)
   })
+
+  it('intro card: the author section links to the existing public profile when enabled', async () => {
+    const openProfile = jest.fn()
+    await renderInto(createElement(AboutIntroCard, {
+      email: 'metraveldev@gmail.com',
+      onSendMail: jest.fn(),
+      onOpenUrl: jest.fn(),
+      onOpenPrivacy: jest.fn(),
+      onOpenCookies: jest.fn(),
+      privacyHref: '/privacy',
+      cookiesHref: '/cookies',
+      socialLinks: METRAVEL_SOCIAL_LINKS,
+      authorProfileLink: { href: '/user/1', name: 'Юля Sauran', navigate: openProfile },
+    }))
+    const authorLink = container.querySelectorAll('a[href="/user/1"]')
+    expect(authorLink).toHaveLength(1)
+    expect(authorLink[0].textContent).toContain('Юля Sauran')
+    const click = await plainClick(authorLink[0])
+    expect(click.defaultPrevented).toBe(true)
+    expect(openProfile).toHaveBeenCalledTimes(1)
+  })
 })

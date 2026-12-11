@@ -6,6 +6,7 @@ import { useAboutStyles } from './aboutStyles';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
 import { SCREEN_HEADER_DESKTOP_PROPS } from '@/utils/webProps'
 import { SITE_OWNER_LEGAL_NAME } from '@/constants/legal'
 import { COOKIE_SETTINGS_ROUTE, isNavRouteAvailable } from '@/constants/platformNavRoutes'
@@ -25,6 +26,7 @@ type Props = {
   privacyHref: string;
   /** Адрес настроек cookies — `href` ссылки на web (#3511), туда же ведёт `onOpenCookies`. */
   cookiesHref: string;
+  authorProfileLink?: { href: string; name: string; navigate: () => void };
   socialLinks: { facebook: string; instagram: string; tiktok: string; youtube: string };
   versionInfo?: {
     appVersion: string;
@@ -44,11 +46,13 @@ export const AboutIntroCard: React.FC<Props> = ({
   onOpenCookies,
   privacyHref,
   cookiesHref,
+  authorProfileLink,
   socialLinks,
   versionInfo,
 }) => {
   const styles = useAboutStyles();
   const colors = useThemedColors();
+  const { t } = useTranslation();
   const isWebPageHeading = Platform.OS === 'web' && isPageHeading;
   return (
   <View style={[styles.infoCard, style]}>
@@ -65,6 +69,26 @@ export const AboutIntroCard: React.FC<Props> = ({
     )}
     <Paragraph style={styles.paragraph}>
       {i18nT('home:components.about.AboutIntroCard.metravel_by_eto_nekommercheskiy_proekt_dlya__875e611a')}</Paragraph>
+
+    {authorProfileLink && (
+      <>
+        <View style={styles.sectionDivider} />
+        <Text style={styles.sectionTitle} accessibilityRole="header" aria-level={2}>
+          {t('home:components.about.AboutIntroCard.authorHeading')}
+        </Text>
+        <View style={styles.utilityLinksRow}>
+          <Pressable
+            {...webLinkPressProps(authorProfileLink)}
+            accessibilityRole="link"
+            style={({ pressed }) => [styles.textLink, pressed && styles.textLinkPressed, globalFocusStyles.focusable]}
+          >
+            <Text style={styles.textLinkLabel}>
+              {t('home:components.about.AboutIntroCard.authorProfile', { name: authorProfileLink.name })}
+            </Text>
+          </Pressable>
+        </View>
+      </>
+    )}
 
     <View style={styles.sectionDivider} />
 

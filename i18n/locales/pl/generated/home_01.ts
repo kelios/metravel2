@@ -30,6 +30,8 @@ export const homeGenerated1 = {
   "components.about.AboutIntroCard.proekt_zapuschen_v_iyune_2020_ispolzovanie_m_39f4469b": "Projekt ruszył w czerwcu 2020. Wykorzystanie materiałów wyłącznie za zgodą autora.",
   "components.about.AboutIntroCard.registriruemsya_32afe09e": "Zarejestruj się",
   "components.about.AboutIntroCard.stavim_status_opublikovat_3562dad7": "Ustaw status na „Publikuj”",
+  "components.about.AboutIntroCard.authorHeading": "Kto tworzy MeTravel",
+  "components.about.AboutIntroCard.authorProfile": "{{name}} · profil autorki",
   "components.about.AboutIntroCard.versionLine": "Wersja aplikacji: {{value1}}",
   "components.about.AboutIntroCard.webBuildLine": "Web build: {{value1}}",
   "components.about.AboutIntroCard.vladelets_sayta_value1_5dd33620": "Właściciel strony: {{value1}}",
