@@ -389,7 +389,7 @@ test.describe('User points', () => {
         body: JSON.stringify({
           countries: [],
           categories: ['other', 'Food'],
-          categoryTravelAddress: [],
+          categoryTravelAddress: [{ id: 2, name: 'Test category' }],
           companions: [],
           complexity: [],
           month: [],
@@ -447,6 +447,13 @@ test.describe('User points', () => {
             status: 400,
             contentType: 'application/json',
             body: JSON.stringify({ detail: 'Invalid payload' }),
+          });
+        }
+        if (p.color.length > 16) {
+          return route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({ color: ['Ensure this field has no more than 16 characters.'] }),
           });
         }
 
@@ -545,6 +552,37 @@ test.describe('User points', () => {
     await actionsDialog.waitFor({ state: 'visible', timeout: 30_000 });
     return actionsDialog;
   }
+
+  test('saves a manual point with the default color and shows it after reload', async ({ page }) => {
+    await preacceptCookies(page);
+    await installTileMock(page);
+    const api = await installUserPointsApiMock(page);
+    await openUserPoints(page);
+
+    const actions = await openActionsMenu(page);
+    await actions.getByRole('button', { name: 'Добавить вручную', exact: true }).click();
+    const save = page.getByRole('button', { name: 'Сохранить точку', exact: true });
+    const form = page.getByRole('dialog').filter({ has: save }).last();
+    const pointName = uniqueName('Manual point');
+    await form.getByPlaceholder('Например: Любимое кафе').fill(pointName);
+    await form.getByPlaceholder('50.000000').fill('50.062');
+    await form.getByPlaceholder('20.000000').fill('19.938');
+    await form.getByTestId('simple-multiselect.open-button').click();
+    await page.getByTestId('simple-multiselect.item.2').click();
+    await page.getByRole('button', { name: 'Готово', exact: true }).click();
+
+    const created = page.waitForResponse((response) =>
+      response.request().method() === 'POST' && /\/api\/user-points\/?$/.test(response.url()),
+    );
+    await save.click();
+    expect((await created).status()).toBe(201);
+    await expect(save).toBeHidden();
+    expect(api.points).toContainEqual(expect.objectContaining({ name: pointName, color: 'rgb(33,150,243)' }));
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await openListPanelTab(page);
+    await expect(page.getByTestId('userpoints-panel-content-list').getByText(pointName, { exact: true })).toBeVisible();
+  });
 
 	  test('list + selection mode + map view (smoke)', async ({ page }) => {
 	    const pointNameA = uniqueName('E2E Point A');

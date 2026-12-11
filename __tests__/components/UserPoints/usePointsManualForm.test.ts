@@ -1,6 +1,10 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 
 import { i18n, translate as i18nT } from '@/i18n';
+import { userPointsApi } from '@/api/userPoints';
+import { ApiError } from '@/api/clientErrors';
+import { DESIGN_COLORS } from '@/constants/designSystem';
+import { PointStatus, type ImportedPoint } from '@/types/userPoints';
 
 const mockBigDataCloudReverse = jest.fn();
 const mockNominatimReverse = jest.fn();
@@ -145,5 +149,80 @@ describe('usePointsManualForm — автоимя ручной точки', () =>
 
     await waitFor(() => expect(mockNominatimReverse).toHaveBeenCalled());
     expect(result.current.manualName).toBe('Моя точка');
+  });
+});
+
+describe('usePointsManualForm — persisted colors', () => {
+  const api = jest.mocked(userPointsApi);
+  const point: ImportedPoint = {
+    id: 21,
+    name: 'Test point',
+    latitude: COORDS.lat,
+    longitude: COORDS.lng,
+    color: 'rgb(33,150,243)',
+    status: PointStatus.PLANNING,
+    source: 'osm',
+    imported_at: '2026-12-11T00:00:00Z',
+    created_at: '2026-12-11T00:00:00Z',
+    updated_at: '2026-12-11T00:00:00Z',
+  };
+
+  beforeEach(() => {
+    api.createPoint.mockReset().mockResolvedValue(point);
+    api.updatePoint.mockReset().mockResolvedValue(point);
+  });
+
+  const colors = [
+    [undefined, 'rgb(33,150,243)'],
+    ...DESIGN_COLORS.userPointPalette.map((color) => [color, color] as const),
+    ['red', 'red'],
+    ['#214566', '#214566'],
+    ['rgb(0, 0, 0)', 'rgb(0, 0, 0)'],
+    ['rgb(0,0,0)', 'rgb(0,0,0)'],
+    ['rgb(255, 107, 107)', 'rgb(255,107,107)'],
+  ] as const;
+
+  it.each(colors)('sends an accepted representation for %s on create and edit', async (color, expected) => {
+    const { result } = await renderManualForm();
+
+    await act(() => {
+      result.current.openManualAdd();
+      result.current.setManualNameTouched(true);
+      result.current.setManualName(point.name);
+      result.current.syncCoordsFromInputs(String(COORDS.lat), String(COORDS.lng));
+      result.current.setManualCategoryIds(['2']);
+      if (color) result.current.setManualColor(color);
+    });
+
+    await act(async () => result.current.handleSaveManual());
+    expect(api.createPoint).toHaveBeenCalledWith(expect.objectContaining({ color: expected, categoryIds: ['2'] }));
+    expect(api.createPoint.mock.calls[0][0].color?.length).toBeLessThanOrEqual(16);
+    expect(result.current.showManualAdd).toBe(false);
+
+    await act(() => {
+      result.current.openEditPoint({ ...point, color });
+      result.current.setManualCategoryIds(['2']);
+    });
+    expect(result.current.manualColor).toBe(color ?? DESIGN_COLORS.userPointDefault);
+
+    await act(async () => result.current.handleSaveManual());
+    expect(api.updatePoint).toHaveBeenCalledWith(point.id, expect.objectContaining({ color: expected }));
+    expect(api.updatePoint.mock.calls[0][1].color?.length).toBeLessThanOrEqual(16);
+    expect(result.current.showManualAdd).toBe(false);
+  });
+
+  it('keeps the existing category validation visible without retrying a manual write', async () => {
+    api.updatePoint.mockRejectedValue(new ApiError(400, 'Unknown category', { categoryIds: ['Unknown category'] }));
+    const { result } = await renderManualForm();
+
+    await act(() => {
+      result.current.openEditPoint(point);
+      result.current.setManualCategoryIds(['2']);
+    });
+    await act(async () => result.current.handleSaveManual());
+
+    expect(api.updatePoint).toHaveBeenCalledTimes(1);
+    expect(result.current.manualError).toBe('Unknown category');
+    expect(result.current.showManualAdd).toBe(true);
   });
 });

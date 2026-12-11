@@ -54,16 +54,16 @@ export const DESIGN_COLORS = {
   criticalFocusLight: MODERN_MATTE_PALETTE.focusStrong,
   criticalFocusDark: MODERN_MATTE_PALETTE_DARK.focusStrong,
 
-  // User-defined palette values (stored as strings).
-  userPointDefault: 'rgb(33, 150, 243)',
+  // Point colors are persisted as strings in a 16-character field.
+  userPointDefault: 'rgb(33,150,243)',
   userPointPalette: [
-    'rgb(255, 107, 107)',
-    'rgb(240, 101, 149)',
-    'rgb(132, 94, 247)',
-    'rgb(51, 154, 240)',
-    'rgb(34, 184, 207)',
-    'rgb(81, 207, 102)',
-    'rgb(252, 196, 25)',
+    'rgb(255,107,107)',
+    'rgb(240,101,149)',
+    'rgb(132,94,247)',
+    'rgb(51,154,240)',
+    'rgb(34,184,207)',
+    'rgb(81,207,102)',
+    'rgb(252,196,25)',
   ],
 } as const
 

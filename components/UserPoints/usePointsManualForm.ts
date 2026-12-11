@@ -36,6 +36,12 @@ const parseCoordinate = (value: string): number | null => {
   return num;
 };
 
+const writableColor = (value: string): string => {
+  // Keep accepted legacy strings stable: the point's color is also a filter key.
+  if (value.length <= 16) return value;
+  return value.replace(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i, 'rgb($1,$2,$3)');
+};
+
 /**
  * Имя ручной точки — тем же разбором, что и у точек маршрута
  * (`buildPointTitleFromGeocode`, #1717): вторая копия списка ключей объекта
@@ -261,7 +267,7 @@ export const usePointsManualForm = ({
         address: manualAddress || undefined,
         latitude: manualCoords.lat,
         longitude: manualCoords.lng,
-        color: manualColor,
+        color: writableColor(manualColor),
         categoryIds: manualCategoryIds,
         status: manualStatus,
       };
