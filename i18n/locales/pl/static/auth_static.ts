@@ -46,6 +46,7 @@ export const authStaticResources = {
   "accountConfirmation.signInNotice": "Jeśli przejdziesz dalej, potwierdzisz adres e-mail i zalogujesz się na konto powiązane z tym linkiem. Jeśli korzystasz już z innego konta, zostanie ono przełączone.",
   "accountConfirmation.confirmAndSignIn": "Potwierdź e-mail i zaloguj się",
   "registration.failed": "Nie udało się zarejestrować.",
+  "google.unavailableUseEmail": "Google jest teraz niedostępny. Użyj adresu e-mail i hasła.",
   "google.signInFailed": "Błąd logowania przez Google.",
   "apple.signInFailed": "Nie udało się zalogować przez Apple.",
   "apple.signIn": "Zaloguj się przez Apple",

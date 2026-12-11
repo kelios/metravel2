@@ -46,6 +46,7 @@ export const authStaticResources = {
   "accountConfirmation.signInNotice": "Продолжая, вы подтвердите email и войдёте в аккаунт, к которому относится эта ссылка. Если вы уже вошли в другой аккаунт, он сменится.",
   "accountConfirmation.confirmAndSignIn": "Подтвердить email и войти",
   "registration.failed": "Не удалось зарегистрироваться.",
+  "google.unavailableUseEmail": "Google сейчас недоступен. Продолжите с email и паролем.",
   "google.signInFailed": "Ошибка при входе через Google.",
   "apple.signInFailed": "Не удалось войти через Apple.",
   "apple.signIn": "Войти через Apple",

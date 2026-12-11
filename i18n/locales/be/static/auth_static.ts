@@ -46,6 +46,7 @@ export const authStaticResources = {
   "accountConfirmation.signInNotice": "Калі вы працягнеце, то пацвердзіце email і ўвойдзеце ва ўліковы запіс, да якога адносіцца гэтая спасылка. Калі вы ўжо ўвайшлі ў іншы ўліковы запіс, ён зменіцца.",
   "accountConfirmation.confirmAndSignIn": "Пацвердзіць email і ўвайсці",
   "registration.failed": "Не ўдалося зарэгістравацца.",
+  "google.unavailableUseEmail": "Google зараз недаступны. Працягніце з электроннай поштай і паролем.",
   "google.signInFailed": "Памылка пры ўваходзе праз Google.",
   "apple.signInFailed": "Не атрымалася ўвайсці праз Apple.",
   "apple.signIn": "Увайсці праз Apple",

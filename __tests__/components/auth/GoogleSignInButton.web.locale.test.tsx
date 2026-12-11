@@ -2,7 +2,8 @@
  * @jest-environment jsdom
  */
 
-import { render } from '@testing-library/react-native';
+import { createContext } from 'react';
+import { act, render } from '@testing-library/react-native';
 
 import GoogleSignInButton, {
     buildGoogleSignInButtonOptions,
@@ -10,7 +11,12 @@ import GoogleSignInButton, {
     getGoogleGsiScriptSrc,
     resetGoogleGsiSession,
 } from '@/components/auth/GoogleSignInButton.web';
-import type { SupportedLocale } from '@/i18n';
+import { translate, type SupportedLocale } from '@/i18n';
+
+const mockFocusContext = createContext(true);
+jest.mock('expo-router', () => ({
+    useIsFocused: () => require('react').useContext(mockFocusContext),
+}));
 
 const mockLocaleState: { locale: SupportedLocale; isHydrated: boolean } = {
     locale: 'ru',
@@ -107,6 +113,114 @@ describe('GoogleSignInButton.web GSI locale (#3624)', () => {
             expect(readScriptSrc()).toBe(getGoogleGsiScriptSrc(locale));
         },
     );
+
+    it('moves one initialized SDK callback between retained login and registration forms', async () => {
+        mockLocaleState.isHydrated = true;
+        const login = jest.fn();
+        const register = jest.fn();
+        const renderForms = (activeLogin: boolean) => (
+            <>
+                <mockFocusContext.Provider value={activeLogin}>
+                    <GoogleSignInButton onSuccess={login} />
+                </mockFocusContext.Provider>
+                <mockFocusContext.Provider value={!activeLogin}>
+                    <GoogleSignInButton onSuccess={register} />
+                </mockFocusContext.Provider>
+            </>
+        );
+        const screen = await render(renderForms(true));
+        const initialize = jest.fn();
+        window.google = { accounts: { id: { initialize, renderButton: jest.fn() } } };
+        await act(() => { document.getElementById(SCRIPT_ID)?.dispatchEvent(new Event('load')); });
+        expect(initialize).toHaveBeenCalledTimes(1);
+
+        const receive = initialize.mock.calls[0][0].callback;
+        receive({ credential: 'login-credential' });
+        expect(login).toHaveBeenCalledWith('login-credential');
+        expect(register).not.toHaveBeenCalled();
+
+        await screen.rerender(renderForms(false));
+        expect(initialize).toHaveBeenCalledTimes(1);
+        receive({ credential: 'registration-credential' });
+        expect(register).toHaveBeenCalledWith('registration-credential');
+        expect(login).toHaveBeenCalledTimes(1);
+
+        await screen.rerender(renderForms(true));
+        expect(initialize).toHaveBeenCalledTimes(1);
+        receive({ credential: 'return-credential' });
+        expect(login).toHaveBeenLastCalledWith('return-credential');
+        expect(document.querySelectorAll(`#${SCRIPT_ID}`)).toHaveLength(1);
+        await screen.unmount();
+        receive({ credential: 'closed-credential' });
+        expect(login).toHaveBeenCalledTimes(2);
+    });
+
+    it('reuses the newly localized SDK when the previously inactive form regains focus', async () => {
+        mockLocaleState.isHydrated = true;
+        const login = jest.fn();
+        const registration = jest.fn();
+        const onError = jest.fn();
+        const forms = (loginFocused: boolean) => (
+            <>
+                <mockFocusContext.Provider value={loginFocused}>
+                    <GoogleSignInButton onSuccess={login} onError={onError} />
+                </mockFocusContext.Provider>
+                <mockFocusContext.Provider value={!loginFocused}>
+                    <GoogleSignInButton onSuccess={registration} onError={onError} />
+                </mockFocusContext.Provider>
+            </>
+        );
+        const view = await render(forms(true));
+        const ruInitialize = jest.fn();
+        window.google = { accounts: { id: { initialize: ruInitialize, renderButton: jest.fn() } } };
+        await act(() => { document.getElementById(SCRIPT_ID)?.dispatchEvent(new Event('load')); });
+        expect(ruInitialize).toHaveBeenCalledTimes(1);
+        await view.rerender(forms(false));
+
+        mockLocaleState.locale = 'pl';
+        await view.rerender(forms(false));
+        const plInitialize = jest.fn();
+        const plSdk = { accounts: { id: { initialize: plInitialize, renderButton: jest.fn() } } };
+        const plScript = document.getElementById(SCRIPT_ID);
+        expect(readScriptSrc()).toBe(getGoogleGsiScriptSrc('pl'));
+        window.google = plSdk;
+        await act(() => { plScript?.dispatchEvent(new Event('load')); });
+        expect(plInitialize).toHaveBeenCalledTimes(1);
+
+        await view.rerender(forms(true));
+        expect(window.google).toBe(plSdk);
+        expect(document.getElementById(SCRIPT_ID)).toBe(plScript);
+        expect(plInitialize).toHaveBeenCalledTimes(1);
+        expect(onError).not.toHaveBeenCalled();
+        plInitialize.mock.calls[0][0].callback({ credential: 'localized-credential' });
+        expect(login).toHaveBeenCalledWith('localized-credential');
+        expect(registration).not.toHaveBeenCalled();
+    });
+
+    it('offers email and password when the provider script is blocked', async () => {
+        mockLocaleState.isHydrated = true;
+        const onError = jest.fn();
+        const screen = await render(<GoogleSignInButton onSuccess={jest.fn()} onError={onError} />);
+        const script = document.getElementById(SCRIPT_ID);
+        expect(script).not.toBeNull();
+        await act(() => { script?.dispatchEvent(new Event('error')); });
+        expect(screen.getByText(translate('authStatic:google.unavailableUseEmail'))).toBeTruthy();
+        expect(onError).toHaveBeenCalledTimes(1);
+        expect(screen.getByLabelText('Войти через Google').props.accessibilityState.disabled).toBe(true);
+    });
+
+    it('offers the same alternative when a loaded client cannot initialize', async () => {
+        mockLocaleState.isHydrated = true;
+        const onError = jest.fn();
+        const initialize = jest.fn(() => { throw new Error('SDK configuration rejected'); });
+        const renderButton = jest.fn();
+        const screen = await render(<GoogleSignInButton onSuccess={jest.fn()} onError={onError} />);
+        window.google = { accounts: { id: { initialize, renderButton } } };
+        await act(() => { document.getElementById(SCRIPT_ID)?.dispatchEvent(new Event('load')); });
+        expect(screen.getByText(translate('authStatic:google.unavailableUseEmail'))).toBeTruthy();
+        expect(onError).toHaveBeenCalledTimes(1);
+        expect(renderButton).not.toHaveBeenCalled();
+    });
 
     it('replaces the client and drops the previous SDK when the site language changes', async () => {
         mockLocaleState.isHydrated = true;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import { StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useTheme, useThemedColors } from '@/hooks/useTheme';
@@ -51,6 +52,30 @@ const GOOGLE_GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 // so a second auth form does not keep a client pinned to the previous language.
 let loadedGsiLocale: SupportedLocale | null = null;
 
+type GoogleIdentity = NonNullable<Window['google']>['accounts']['id'];
+type GoogleCredentialResponse = { credential?: string };
+type GoogleIdentitySession = {
+    clientId: string;
+    receive: ((response: GoogleCredentialResponse) => void) | null;
+};
+let identitySessions = new WeakMap<GoogleIdentity, GoogleIdentitySession>();
+
+function getIdentitySession(identity: GoogleIdentity, clientId: string): GoogleIdentitySession {
+    const existing = identitySessions.get(identity);
+    if (existing?.clientId === clientId) return existing;
+
+    const session: GoogleIdentitySession = { clientId, receive: null };
+    identity.initialize({
+        client_id: clientId,
+        itp_support: true,
+        use_fedcm_for_prompt: true,
+        callback: (response) => session.receive?.(response),
+    });
+    identitySessions.set(identity, session);
+    return session;
+}
+
+
 /**
  * GSI language code for a site locale. Short ISO 639 codes match the `hl`
  * example in Google's button guide (`?hl=fr`) and our `htmlLang` registry.
@@ -85,6 +110,7 @@ export function buildGoogleSignInButtonOptions(
 
 export function resetGoogleGsiSession(): void {
     loadedGsiLocale = null;
+    identitySessions = new WeakMap();
 }
 // Matches the Facebook button block (minHeight 48) so the two social buttons
 // read as one pair; also pins the host against GSI's 44->80px resize (#1299).
@@ -192,8 +218,12 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
     const colors = useThemedColors();
     const { isDark } = useTheme();
     const { locale, isHydrated } = useLocale();
+    const isFocused = useIsFocused();
+    const focusedRef = useRef(isFocused);
+    focusedRef.current = isFocused;
     const styles = useMemo(() => createStyles(colors), [colors]);
     const [isGoogleLoaded, setIsGoogleLoaded] = useState(false);
+    const [providerFailed, setProviderFailed] = useState(false);
     // INV2-07: render the Google button at the column width so it carries the same
     // visual weight as the full-width Facebook button. If a locale's label cannot
     // fit that width, GSI renders wider than the host; the container's
@@ -221,26 +251,38 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
         () => getGoogleAvailability(hasClientId, hydrationReady),
         [hasClientId, hydrationReady],
     );
-    const shouldShowFallback = !googleAvailability.enabled;
-    const isButtonDisabled = disabled || !isGoogleLoaded || shouldShowFallback || !hasClientId;
+    const shouldShowFallback = !googleAvailability.enabled || providerFailed;
+    const isButtonDisabled = disabled || !isFocused || !isGoogleLoaded || shouldShowFallback || !hasClientId;
 
     const localeRef = useRef(locale);
     localeRef.current = locale;
     const gsiSrc = getGoogleGsiScriptSrc(locale);
     const gsiSrcRef = useRef(gsiSrc);
 
-    const markGoogleLoaded = useCallback(() => {
-        loadedGsiLocale = localeRef.current;
-        setIsGoogleLoaded(true);
+    const reportProviderFailure = useCallback((message: string) => {
+        if (!focusedRef.current) return;
+        setProviderFailed(true);
+        onErrorRef.current?.(message);
     }, []);
 
     const handleGoogleScriptError = useCallback(() => {
-        onErrorRef.current?.(i18nT('auth:components.auth.GoogleSignInButton.ne_udalos_zagruzit_google_sign_in_3373f8ec'));
-    }, []);
+        reportProviderFailure(i18nT('auth:components.auth.GoogleSignInButton.ne_udalos_zagruzit_google_sign_in_3373f8ec'));
+    }, [reportProviderFailure]);
+
+    const markGoogleLoaded = useCallback(() => {
+        if (!focusedRef.current) return;
+        if (!window.google?.accounts?.id) {
+            handleGoogleScriptError();
+            return;
+        }
+        loadedGsiLocale = localeRef.current;
+        setIsGoogleLoaded(true);
+    }, [handleGoogleScriptError]);
 
     const hasGoogleSdk = typeof window !== 'undefined' && Boolean(window.google?.accounts?.id);
 
     useEffect(() => {
+        if (!isFocused) return;
         if (!hasClientId) {
             onErrorRef.current?.(i18nT('auth:components.auth.GoogleSignInButton.google_sign_in_ne_nastroen_otsutstvuet_expo__4517e59c'));
             return;
@@ -253,26 +295,27 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
         ) {
             markGoogleLoaded();
         }
-    }, [googleAvailability.enabled, hasClientId, hasGoogleSdk, isHydrated, locale, markGoogleLoaded]);
+    }, [googleAvailability.enabled, hasClientId, hasGoogleSdk, isFocused, isHydrated, locale, markGoogleLoaded]);
 
-    // Drop the GSI singleton when the locale URL changes so the replacement
-    // tag loads that language. Skip the first commit when this src is the one
-    // we are about to load and no earlier client is pinned to another locale.
+    // A retained form may see a new locale after the other form has already
+    // installed its SDK. Only the installed locale can make the singleton stale.
     useEffect(() => {
+        if (!isFocused) return;
         const srcChanged = gsiSrcRef.current !== gsiSrc;
         const staleSdk = loadedGsiLocale != null && loadedGsiLocale !== locale;
         if (!srcChanged && !staleSdk) return;
         gsiSrcRef.current = gsiSrc;
         lastRenderedKeyRef.current = null;
-        loadedGsiLocale = null;
-        setIsGoogleLoaded(false);
-        if (typeof window !== 'undefined' && 'google' in window) {
-            delete window.google;
+        setProviderFailed(false);
+        if (loadedGsiLocale !== locale) {
+            loadedGsiLocale = null;
+            setIsGoogleLoaded(false);
+            if (typeof window !== 'undefined' && 'google' in window) delete window.google;
         }
         if (buttonContainerRef.current) {
             buttonContainerRef.current.innerHTML = '';
         }
-    }, [gsiSrc, locale]);
+    }, [gsiSrc, isFocused, locale]);
 
     useExternalScript({
         id: GOOGLE_GSI_SCRIPT_ID,
@@ -283,41 +326,44 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
         // insert would otherwise be the RU boot default and the widget would
         // keep the browser or Google-session language (#3624, same class as #1975).
         enabled: hasClientId
-            && googleAvailability.enabled
+            && isFocused
+            && !shouldShowFallback
             && isHydrated
             && !(isGoogleLoaded && loadedGsiLocale === locale),
     });
 
     useEffect(() => {
-        if (!googleAvailability.enabled) return;
-        if (!isGoogleLoaded || !window.google) return;
-        if (!hasClientId) return;
+        if (!isFocused || shouldShowFallback || !isGoogleLoaded || !hasClientId || loadedGsiLocale !== locale) return undefined;
+        const identity = window.google?.accounts?.id;
+        if (!identity) return undefined;
 
         try {
-            window.google.accounts.id.initialize({
-                client_id: googleClientId,
-                itp_support: true,
-                use_fedcm_for_prompt: true,
-                callback: (response) => {
-                    if (response.credential) {
-                        onSuccessRef.current(response.credential);
-                    } else {
-                        onErrorRef.current?.(i18nT('auth:components.auth.GoogleSignInButton.ne_udalos_poluchit_dannye_ot_google_cf8f67c9'));
-                    }
-                },
-            });
-        } catch (error) {
-            if (__DEV__) {
-                console.error('Google Sign-In initialization error:', error);
-            }
-            onErrorRef.current?.(i18nT('auth:components.auth.GoogleSignInButton.oshibka_initsializatsii_google_sign_in_0e857099'));
+            const session = getIdentitySession(identity, googleClientId);
+            const receive = (response: GoogleCredentialResponse) => {
+                if (!focusedRef.current) return;
+                if (response.credential) {
+                    onSuccessRef.current(response.credential);
+                } else {
+                    onErrorRef.current?.(i18nT('auth:components.auth.GoogleSignInButton.ne_udalos_poluchit_dannye_ot_google_cf8f67c9'));
+                }
+            };
+            session.receive = receive;
+            const container = buttonContainerRef.current;
+            return () => {
+                if (session.receive === receive) session.receive = null;
+                lastRenderedKeyRef.current = null;
+                if (container) container.innerHTML = '';
+            };
+        } catch {
+            reportProviderFailure(i18nT('auth:components.auth.GoogleSignInButton.oshibka_initsializatsii_google_sign_in_0e857099'));
+            return undefined;
         }
-    }, [googleAvailability.enabled, googleClientId, hasClientId, isGoogleLoaded]);
+    }, [googleClientId, hasClientId, isFocused, isGoogleLoaded, locale, reportProviderFailure, shouldShowFallback]);
 
     // Measure the available width (the host View, unaffected by the button's own
     // min-width) and re-render the GSI button when it changes.
     useEffect(() => {
-        if (!googleAvailability.enabled || !isGoogleLoaded) return;
+        if (!isFocused || shouldShowFallback || !isGoogleLoaded) return;
         const host = buttonContainerRef.current?.parentElement;
         if (!host) return;
 
@@ -348,29 +394,27 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
             if (timer != null) clearTimeout(timer);
             observer.disconnect();
         };
-    }, [googleAvailability.enabled, isGoogleLoaded]);
+    }, [isFocused, isGoogleLoaded, shouldShowFallback]);
 
     useEffect(() => {
-        if (!googleAvailability.enabled) return;
-        if (!isGoogleLoaded || !window.google || !hasClientId) return;
+        if (!isFocused || shouldShowFallback || !isGoogleLoaded || !hasClientId) return;
         if (!buttonContainerRef.current || renderWidth == null || loadedGsiLocale !== locale) return;
+        const identity = window.google?.accounts?.id;
+        if (!identity || identitySessions.get(identity)?.clientId !== googleClientId) return;
         const renderKey = `${renderWidth}:${isDark ? 'dark' : 'light'}:${locale}`;
         if (lastRenderedKeyRef.current === renderKey) return;
 
         try {
             buttonContainerRef.current.innerHTML = '';
-            window.google.accounts.id.renderButton(
+            identity.renderButton(
                 buttonContainerRef.current,
                 buildGoogleSignInButtonOptions(isDark, renderWidth, locale),
             );
             lastRenderedKeyRef.current = renderKey;
-        } catch (error) {
-            if (__DEV__) {
-                console.error('Google Sign-In button render error:', error);
-            }
-            onErrorRef.current?.(i18nT('auth:components.auth.GoogleSignInButton.oshibka_otobrazheniya_knopki_google_sign_in_9e8d05a4'));
+        } catch {
+            reportProviderFailure(i18nT('auth:components.auth.GoogleSignInButton.oshibka_otobrazheniya_knopki_google_sign_in_9e8d05a4'));
         }
-    }, [googleAvailability.enabled, hasClientId, isDark, isGoogleLoaded, locale, renderWidth]);
+    }, [googleClientId, hasClientId, isDark, isFocused, isGoogleLoaded, locale, renderWidth, reportProviderFailure, shouldShowFallback]);
 
     // GSI ignores a `width` narrower than its localized label needs, and paints
     // asynchronously into the container, so the overflow is not measurable on the
@@ -379,7 +423,7 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
     // for), never the live clientWidth: applying the minWidth grows clientWidth, so
     // comparing against it would clear the value again on the next check.
     useEffect(() => {
-        if (!googleAvailability.enabled || !isGoogleLoaded || renderWidth == null) return;
+        if (!isFocused || shouldShowFallback || !isGoogleLoaded || renderWidth == null) return;
         const container = buttonContainerRef.current;
         if (!container) return;
 
@@ -409,7 +453,7 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
             observers.push(resize);
         }
         return () => observers.forEach((observer) => observer.disconnect());
-    }, [googleAvailability.enabled, isDark, isGoogleLoaded, renderWidth]);
+    }, [isDark, isFocused, isGoogleLoaded, renderWidth, shouldShowFallback]);
 
     return (
         <View
@@ -426,7 +470,9 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
         >
             {shouldShowFallback ? (
                 <View style={styles.fallbackContainer}>
-                    <Text style={styles.fallbackText}>{googleAvailability.fallbackText}</Text>
+                    <Text style={styles.fallbackText} accessibilityLiveRegion="polite">
+                        {providerFailed ? i18nT('authStatic:google.unavailableUseEmail') : googleAvailability.fallbackText}
+                    </Text>
                 </View>
             ) : !isGoogleLoaded && (
                 <View style={styles.loadingContainer}>
@@ -446,7 +492,7 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
                     // settles; keep the social-auth stack geometry stable (#1299).
                     height: GOOGLE_GSI_BUTTON_HEIGHT,
                     maxHeight: GOOGLE_GSI_BUTTON_HEIGHT,
-                    display: isGoogleLoaded && !shouldShowFallback ? 'flex' : 'none',
+                    display: isFocused && isGoogleLoaded && !shouldShowFallback ? 'flex' : 'none',
                     alignItems: 'center',
                     justifyContent: 'center',
                     // Both axes, and overflowX spelled out: `overflowY:'hidden'`
