@@ -1,30 +1,7 @@
 import { test, expect } from './fixtures'
-import type { Locator } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { preacceptCookies } from './helpers/navigation'
-import { viewportProfile } from './helpers/mobileProfile'
-
-// Visibility alone does not detect content clipped by nested book frames.
-async function clipping(locator: Locator) {
-  return locator.evaluate((node) => {
-    const box = node.getBoundingClientRect()
-    let left = Math.max(0, box.left), top = Math.max(0, box.top)
-    let right = Math.min(innerWidth, box.right), bottom = Math.min(innerHeight, box.bottom)
-    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-      const css = getComputedStyle(parent), rect = parent.getBoundingClientRect()
-      if (/(auto|scroll|hidden|clip)/.test(css.overflowX)) {
-        left = Math.max(left, rect.left + parent.clientLeft)
-        right = Math.min(right, rect.left + parent.clientLeft + parent.clientWidth)
-      }
-      if (/(auto|scroll|hidden|clip)/.test(css.overflowY)) {
-        top = Math.max(top, rect.top + parent.clientTop)
-        bottom = Math.min(bottom, rect.top + parent.clientTop + parent.clientHeight)
-      }
-    }
-    const area = box.width * box.height
-    return { clipped: area ? 1 - Math.max(0, right - left) * Math.max(0, bottom - top) / area : 1, width: box.width, height: box.height }
-  })
-}
+import { clipping } from './helpers/homeElementClipping'
 
 async function revealWithWheel(page: Page, frame: Locator, element: Locator) {
   for (let step = 0; step < 12; step += 1) {
@@ -103,69 +80,5 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1279, height: 900
     expect(box.height).toBeGreaterThanOrEqual(44)
     await page.mouse.click(box.x + 30, field.y + 4)
     await expect(input).toBeFocused()
-  })
-}
-
-
-for (const viewport of [{ width: 1440, height: 900 }, { width: 1440, height: 768 }]) {
-  test.describe(`home book reading at ${viewport.width}×${viewport.height} (#3900)`, () => {
-    test.use({ viewport, reducedMotion: 'reduce' })
-
-    test('keeps introductory type readable and shows both search actions', async ({ page }) => {
-      await preacceptCookies(page)
-      await page.goto('/', { waitUntil: 'domcontentloaded' })
-      const bookPage = page.getByTestId('home-hero-left-page')
-      await expect(bookPage.getByTestId('home-hero-subtitle')).toHaveCSS('font-size', '16px')
-      const search = bookPage.getByRole('searchbox')
-      await search.focus()
-      await expect.poll(async () => (await clipping(search)).clipped).toBeLessThan(0.01)
-      const action = bookPage.getByRole('button', { name: 'Смотреть маршруты', exact: true })
-      await action.focus()
-      await expect.poll(async () => (await clipping(action)).clipped).toBeLessThan(0.01)
-      expect((await clipping(action)).height).toBeGreaterThanOrEqual(44)
-    })
-  })
-}
-
-for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) {
-  test.describe(`home route shelf at ${viewport.width}px (#3900)`, () => {
-    test.use(viewportProfile(viewport, true))
-
-    test('keeps four links on one line and leaves the route catalogue easy to reach', async ({ page }) => {
-      await preacceptCookies(page)
-      await page.goto('/', { waitUntil: 'domcontentloaded' })
-      const hero = page.getByTestId('home-hero')
-      const grid = hero.locator('[data-home-popular-grid]')
-      const links = grid.getByRole('link')
-      await expect(links).toHaveCount(4)
-      expect(await links.evaluateAll(cards => new Set(cards.map(card => Math.round(card.getBoundingClientRect().top))).size)).toBe(1)
-      expect(await links.evaluateAll(cards => Math.min(...cards.map(card => card.getBoundingClientRect().width)))).toBeGreaterThanOrEqual(140)
-      expect(await grid.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
-      await expect(links.first()).toHaveCSS('touch-action', 'manipulation')
-      await expect(grid).toHaveCSS('scroll-snap-type', 'none')
-      const expectFocusedTitleVisible = async (card: Locator) => {
-        await expect(card).toBeFocused()
-        const title = card.locator('[data-home-popular-title]')
-        await expect.poll(async () => (await clipping(title)).clipped).toBeLessThan(0.01)
-      }
-      await grid.scrollIntoViewIfNeeded()
-      await links.first().focus()
-      await expectFocusedTitleVisible(links.first())
-      for (let index = 1; index < 4; index += 1) {
-        await page.keyboard.press('Tab')
-        await expectFocusedTitleVisible(links.nth(index))
-      }
-      await expect.poll(() => grid.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
-      for (let index = 2; index >= 0; index -= 1) {
-        await page.keyboard.press('Shift+Tab')
-        await expectFocusedTitleVisible(links.nth(index))
-      }
-      const catalogue = hero.locator('[data-home-popular-see-all]')
-      await catalogue.focus()
-      await expect(grid).toHaveCSS('scroll-snap-type', 'none')
-      await expect(catalogue).toHaveAttribute('href', '/search')
-      await expect(catalogue).toHaveCSS('min-height', '44px')
-      await expect(page.locator('[data-home-quest-title]')).toBeAttached()
-    })
   })
 }

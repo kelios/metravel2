@@ -22,6 +22,7 @@ const LIVE_CONTRACT_SPECS = [
 ]
 
 const PRODUCTION_SMOKE_SPECS = [
+  'home-discovery-production-smoke.spec.ts',
   'travel-body-island-production-smoke.spec.ts',
   'media-resource-production-smoke.spec.ts',
   'google-signin.spec.ts',
