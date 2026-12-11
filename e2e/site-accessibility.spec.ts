@@ -13,6 +13,31 @@ for(const width of [390,1440]){
         if(window.top===window) localStorage.setItem('@metravel/locale-preference:v1',JSON.stringify({version:1,mode:'explicit',locale:'ru'}))
       })
     })
+    test('@smoke the shared HTTP 404 offers three catalogue links and a working keyboard exit (#3893)', async ({ page }) => {
+      const missingPath = '/ux-audit-page-not-found-check'
+      const response = await page.goto(missingPath, { waitUntil: 'domcontentloaded' })
+      expect(response?.status()).toBe(404)
+      const content = page.getByTestId('static-not-found')
+      await expect(content.getByRole('heading', { level: 1, name: 'Страница не найдена' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+      const navigation = content.getByRole('navigation', { name: 'Навигация' })
+      await expect(navigation).toHaveCount(1)
+      const links = navigation.getByRole('link')
+      await expect(links).toHaveCount(3)
+      for (const [index, path] of ['/search', '/quests', '/books'].entries()) {
+        await expect(links.nth(index)).toHaveAttribute('href', path)
+      }
+      await links.first().focus()
+      await page.keyboard.press('Tab')
+      await expect(links.nth(1)).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(url => url.pathname === '/search')
+      expect((await page.reload({ waitUntil: 'domcontentloaded' }))?.status()).toBe(200)
+      await page.goBack()
+      await expect(page).toHaveURL(url => url.pathname === missingPath)
+    })
+
     test('@smoke visits content below the header on Home, search, Back and a long article (#3635)',async({page})=>{
       const main=page.locator('#route-main-content')
       const skip=page.locator('a[href="#route-main-content"]')

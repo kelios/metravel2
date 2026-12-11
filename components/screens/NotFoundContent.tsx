@@ -9,6 +9,7 @@ import Button from '@/components/ui/Button'
 import { Text, View } from '@/components/ui/Themed'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
+import { headingLevel1Props, webAccessibilityProps } from '@/utils/webProps'
 import { translate as i18nT } from '@/i18n'
 import {
   takeUnknownCityHydrationPath,
@@ -24,6 +25,7 @@ export function NotFoundContent() {
   const styles = useMemo(() => createStyles(colors), [colors])
   const screenTitle = i18nT('shared:app.missing.oops_a237d9cd')
   const screenOptions = useMemo(() => ({ title: screenTitle }), [screenTitle])
+  const isWeb = Platform.OS === 'web'
 
   // Кадр гидратации уже совпал с +not-found.html. Дальше возвращаем настоящий
   // URL города: это клиентский переход, не вторая гидратация, и редирект
@@ -59,7 +61,9 @@ export function NotFoundContent() {
           testID={UNKNOWN_CITY_NOT_FOUND_ELEMENT_ID}
           style={styles.container}
         >
-          <Text style={styles.title}>{i18nT('shared:app.missing.stranitsa_ne_naydena_8663ccb9')}</Text>
+          <Text style={styles.title} {...(isWeb ? headingLevel1Props() : undefined)}>
+            {i18nT('shared:app.missing.stranitsa_ne_naydena_8663ccb9')}
+          </Text>
 
           <Text style={styles.subtitle}>
             {i18nT('shared:app.missing.pohozhe_vy_pereshli_po_nevernoy_ssylke_ili_s_3d66babf')}</Text>
@@ -71,8 +75,23 @@ export function NotFoundContent() {
             onPress={() => router.replace('/')}
           />
 
-          {/* The shared static404 must remain useful before JavaScript starts. */}
-          {Platform.OS === 'web' && <Link href="/books" style={styles.catalogueLink}>{i18nT('books:back')}</Link>}
+          {isWeb && (
+            <View
+              style={styles.catalogueNavigation}
+              {...webAccessibilityProps({
+                role: 'navigation',
+                'aria-label': i18nT('navigation:components.layout.AccountMenu.navigatsiya_13ffe5a4'),
+              })}
+            >
+              <Link href="/search" style={styles.catalogueLink}>
+                {i18nT('navigationStatic:constants.headerNavigation.marshruty_a87bf12a')}
+              </Link>
+              <Link href="/quests" style={styles.catalogueLink}>
+                {i18nT('navigationStatic:breadcrumb.quests')}
+              </Link>
+              <Link href="/books" style={styles.catalogueLink}>{i18nT('books:back')}</Link>
+            </View>
+          )}
 
           <Button
             variant="ghost"
@@ -114,9 +133,14 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     marginTop: DESIGN_TOKENS.spacing.sm,
     minWidth: 200,
   },
-  catalogueLink: {
+  catalogueNavigation: {
     marginTop: DESIGN_TOKENS.spacing.sm,
-    minWidth: 200,
+    gap: DESIGN_TOKENS.spacing.sm,
+    alignItems: 'stretch',
+    width: '100%',
+    maxWidth: 240,
+  },
+  catalogueLink: {
     minHeight: 44,
     padding: DESIGN_TOKENS.spacing.sm,
     display: 'flex',

@@ -21,10 +21,16 @@ beforeAll(()=>{
   ({translate}=require('@/i18n'));
 });
 
-it('includes a usable catalogue anchor in the shared404 before any effect or JavaScript',()=>{
+it('provides one heading and all three catalogue anchors before JavaScript on the shared 404',()=>{
   const host=document.createElement('div');
   host.innerHTML=renderToStaticMarkup(createElement(NotFoundContent));
-  expect(host.querySelector('a[href="/books"]')?.textContent).toBe(translate('books:back'));
-  expect(host.querySelectorAll('a[href="/books"]')).toHaveLength(1);
+  expect(host.querySelectorAll('h1')).toHaveLength(1);
+  expect(host.querySelector('h1')?.textContent).toBe(translate('shared:app.missing.stranitsa_ne_naydena_8663ccb9'));
+  const landmarks = host.querySelectorAll('nav, [role="navigation"]');
+  expect(landmarks).toHaveLength(1);
+  expect(Array.from(landmarks[0].querySelectorAll('a'), (link) => link.getAttribute('href'))).toEqual([
+    '/search', '/quests', '/books',
+  ]);
+  expect(landmarks[0].querySelector('a[href="/books"]')?.textContent).toBe(translate('books:back'));
   expect(host.textContent).toContain(translate('shared:app.missing.na_glavnuyu_58d8ad67'));
 });
