@@ -60,7 +60,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
           maxWidth: '100%',
           width: '100%',
           alignSelf: 'center',
-          paddingHorizontal: 16,
+          paddingHorizontal: DESIGN_TOKENS.spacing.sm,
           paddingVertical: 4,
           backgroundColor: colors.surface,
           borderRadius: 12,
@@ -132,16 +132,13 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
           alignItems: 'flex-end',
           gap: 8,
         },
-        // #3851: на 1280 ряд «соцсети 194 + ссылки + копирайт» обязан помещаться
-        // в одну строку во всех локалях — иначе высота панели зависит от метрик
-        // шрифта и текста кадра. Самая широкая подпись — RU, 721 px текста на macOS
-        // (Linux CI уже ~679): отступы ссылок 9×(2×3) + 8×4 = 86 px оставляют запас
-        // ~15 px на macOS и ~70 px на Linux. Отступ шире — снова перенос в RU.
+        // #3851: служебные ссылки и копирайт помещаются в одну строку на 1280 px.
+        // #3901 добавляет контакты за счёт промежутков, сохраняя цели нажатия.
         utilityRow: {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'flex-end',
-          gap: 4 as any,
+          gap: 2,
           // #1999: при нехватке ширины (уже 1280px) ссылки переносятся на вторую
           // строку, а не ужимают строку копирайта с именем владельца до «…».
           flexWrap: 'wrap',
@@ -185,7 +182,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
         },
         // #3851: текстовая ссылка ряда — узкие поля (см. бюджет ширины у utilityRow).
         itemTextLink: {
-          paddingHorizontal: 3,
+          paddingHorizontal: 1,
         },
         // Наведение мыши — состояние `hovered` у Pressable (#2036): ключи-псевдоклассы
         // в StyleSheet react-native-web компилирует в битое правило. Подъём снимается
@@ -250,7 +247,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
           // #1999: строка несёт зарегистрированное имя владельца для Meta —
           // она не ужимается (на 1280px иначе получала text-overflow: ellipsis).
           flexShrink: 0,
-          marginLeft: 12,
+          marginLeft: DESIGN_TOKENS.spacing.sm,
         },
       }),
     [colors],
@@ -316,6 +313,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
     { key: 'quests', label: i18nT('navigation:components.layout.FooterDesktop.kvesty_a13429c0'), route: localizeHref('/quests') },
     { key: 'app', label: i18nT('navigation:components.layout.FooterDesktop.prilozhenie_ac8200d5'), route: '/app' as any },
     { key: 'about', label: i18nT('navigation:components.layout.FooterDesktop.o_sayte_f17fcfd7'), route: '/about' as any },
+    { key: 'contact', label: i18nT('navigationStatic:breadcrumb.contact'), route: '/contact' },
     { key: 'privacy', label: i18nT('navigation:components.layout.FooterDesktop.politika_569007d9'), route: '/privacy' as any },
     { key: 'cookies', label: i18nT('navigation:components.layout.FooterDesktop.cookies_52e35ac6'), route: '/cookies' as any },
     { key: 'terms', label: i18nT('navigation:components.layout.FooterDesktop.soglashenie_eed97b3c'), route: '/terms' as any },

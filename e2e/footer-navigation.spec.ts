@@ -38,6 +38,7 @@ test.describe('@smoke Footer navigation', () => {
 
     const actions = [
       { testId: 'footer-item-about', path: /\/about/ },
+      { testId: 'footer-item-contact', path: /\/contact/ },
       { testId: 'footer-item-privacy', path: /\/privacy/ },
       { testId: 'footer-item-cookies', path: /\/cookies/ },
     ];
@@ -55,7 +56,15 @@ test.describe('@smoke Footer navigation', () => {
       // #2788: the floating banner anchors above the desktop footer, not over its links.
       const [itemBox, bannerBox] = await Promise.all([item.boundingBox(), page.getByTestId('consent-banner').boundingBox()]);
       expect(bannerBox!.y + bannerBox!.height).toBeLessThanOrEqual(itemBox!.y);
-      await item.click();
+      if (action.testId === 'footer-item-contact') {
+        await expect(item).toHaveAttribute('href', '/contact');
+        await page.getByTestId('footer-item-about').focus();
+        await page.keyboard.press('Tab');
+        await expect(item).toBeFocused();
+        await page.keyboard.press('Enter');
+      } else {
+        await item.click();
+      }
 
       await expect(page).toHaveURL(action.path);
     }

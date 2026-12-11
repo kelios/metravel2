@@ -214,8 +214,9 @@ describe('Footer', () => {
       }
 
       const FooterDesktop = require('@/components/layout/FooterDesktop').default
-      const { getByTestId, getByText } = await render(<FooterDesktop />)
+      const { getByTestId, getByText, getAllByRole } = await render(<FooterDesktop />)
       expect(getByTestId('footer-item-about')).toBeTruthy()
+      expect(getAllByRole('link', { name: 'Контакты' })).toHaveLength(1)
       // #1999: Meta Business Verification сверяет имя владельца с текстом сайта —
       // строка копирайта несёт его на каждой desktop-странице.
       expect(getByText(new RegExp(`© MeTravel 2020–${new Date().getFullYear()} · ${SITE_OWNER_LEGAL_NAME}$`))).toBeTruthy()
