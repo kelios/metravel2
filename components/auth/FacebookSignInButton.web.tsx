@@ -201,9 +201,9 @@ export default function FacebookSignInButton({
             accessibilityLabel={unavailable
                 ? i18nT('authStatic:facebook.unavailableA11y')
                 : idleLabel}
-            icon={<Feather name="facebook" size={20} color={colors.textOnPrimary} />}
+            icon={<Feather name="facebook" size={20} color={colors.surface} />}
             backgroundColor={colors.info}
-            foregroundColor={colors.textOnPrimary}
+            foregroundColor={colors.surface}
             onPress={handlePress}
             testID="facebook-sign-in-button"
             loading={loading}

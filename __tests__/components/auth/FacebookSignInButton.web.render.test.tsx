@@ -3,6 +3,7 @@
  */
 
 import { fireEvent, render } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import FacebookSignInButton from '@/components/auth/FacebookSignInButton.web';
 
@@ -12,8 +13,9 @@ jest.mock('@/hooks/useHydrationReady', () => ({
 
 jest.mock('@/hooks/useTheme', () => ({
     useThemedColors: () => ({
-        info: '#000000',
-        textOnPrimary: '#ffffff',
+        info: '#557588',
+        surface: '#ffffff',
+        textOnPrimary: '#111827',
     }),
 }));
 
@@ -61,7 +63,8 @@ describe('FacebookSignInButton.web unavailable state', () => {
             disabled: true,
             busy: false,
         });
-        expect(screen.getByText('authStatic:facebook.unavailable')).toBeTruthy();
+        const label = screen.getByText('authStatic:facebook.unavailable');
+        expect(StyleSheet.flatten(label.props.style).color).toBe('#ffffff');
         expect(document.getElementById('facebook-jssdk')).toBeNull();
 
         await fireEvent.press(button);

@@ -1,4 +1,4 @@
-import { devices, type Page } from '@playwright/test';
+import { devices, type Locator, type Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { gotoWithRetry, mockUnavailableApi, preacceptCookies } from './helpers/navigation';
@@ -44,6 +44,27 @@ async function nextPaint(page: Page): Promise<void> {
   await page.evaluate(
     () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );
+}
+
+async function expectFacebookContrast(button: Locator, route: string) {
+  const ratio = await button.evaluate(node => {
+    const label = Array.from(node.querySelectorAll('div,span'))
+      .find(element => !element.childElementCount && element.textContent?.includes('Facebook'));
+    if (!label) return null;
+    const luminance = (color: string) => {
+      const match = color.match(/^rgba?\(([^)]+)\)$/i);
+      if (!match) throw new Error(`Unexpected computed color: ${color}`);
+      const [red, green, blue] = match[1].split(',').map(Number).map(channel => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return red * 0.2126 + green * 0.7152 + blue * 0.0722;
+    };
+    const foreground = luminance(getComputedStyle(label).color);
+    const background = luminance(getComputedStyle(node).backgroundColor);
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  });
+  expect(ratio ?? 0, `${route} Facebook label contrast`).toBeGreaterThanOrEqual(4.5);
 }
 
 async function waitForStableFonts(page: Page): Promise<void> {
@@ -108,6 +129,11 @@ async function verifyAuthHydrationAtViewport(
     let facebookBox: Awaited<ReturnType<typeof facebookButton.boundingBox>> = null;
     if (FACEBOOK_LOGIN_ENABLED) {
       await expect(facebookButton).toBeVisible();
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+        await expectFacebookContrast(facebookButton, route);
+      }
       facebookBox = await facebookButton.boundingBox();
       expect(facebookBox, `${route} Facebook button box at ${viewport.width}px`).not.toBeNull();
       if (!facebookBox) continue;
