@@ -19,7 +19,14 @@ export type CardDistanceOrigin =
 
 export type TravelCardDecisionMeta = {
   duration: string | null
+  /** Полная подпись «Краков — 120 км»: для озвучки и текстовых сводок. */
   distance: string | null
+  /**
+   * Видимое на карточке значение «120 км» (#3918): точка отсчёта уже названа в
+   * переключателе «Расстояния от» рядом с выдачей, а значок навигации на
+   * карточке связывает число с ним. Повтор города в каждой карточке убран.
+   */
+  distanceValue: string | null
   months: string | null
   line: string | null
   match: { label: string; more: string | null } | null
@@ -50,16 +57,24 @@ export function readTravelCardDuration(numberDays: unknown): string | null {
   return formatDays(Math.round(days)) || null
 }
 
+function readTravelCardDistanceValue(anchor: { lat: number; lng: number }, origin: CardDistanceOrigin): string | null {
+  const km = calculateDistance(anchor, { lat: origin.lat, lng: origin.lng })
+  return Number.isFinite(km) && km > 0 ? formatDistance(km) : null
+}
+
+function formatTravelCardDistanceLabel(value: string, origin: CardDistanceOrigin): string {
+  // «Краков — 120 км»: подпись без падежа названия города во всех локалях.
+  return origin.kind === 'city'
+    ? i18nT('travel:components.listTravel.travelCardDecisionMeta.distanceFromCity', { city: origin.name, value1: value })
+    : i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromYou', { value1: value })
+}
+
 export function formatTravelCardDistance(
   anchor: { lat: number; lng: number },
   origin: CardDistanceOrigin,
 ): string | null {
-  const km = calculateDistance(anchor, { lat: origin.lat, lng: origin.lng })
-  if (!Number.isFinite(km) || km <= 0) return null
-  // «Краков — 120 км»: подпись без падежа названия города во всех локалях.
-  return origin.kind === 'city'
-    ? i18nT('travel:components.listTravel.travelCardDecisionMeta.distanceFromCity', { city: origin.name, value1: formatDistance(km) })
-    : i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromYou', { value1: formatDistance(km) })
+  const value = readTravelCardDistanceValue(anchor, origin)
+  return value ? formatTravelCardDistanceLabel(value, origin) : null
 }
 
 function readTravelCardMonths(rawMonths: readonly number[] | undefined): string | null {
@@ -84,7 +99,8 @@ export function buildTravelCardDecisionMeta(input: {
 }): TravelCardDecisionMeta {
   const duration = readTravelCardDuration(input.numberDays)
   const anchor = readTravelCardAnchor(input)
-  const distance = anchor && input.origin ? formatTravelCardDistance(anchor, input.origin) : null
+  const distanceValue = anchor && input.origin ? readTravelCardDistanceValue(anchor, input.origin) : null
+  const distance = distanceValue && input.origin ? formatTravelCardDistanceLabel(distanceValue, input.origin) : null
   const months = readTravelCardMonths(input.monthTags)
   const line = [duration, distance, months].filter(Boolean).join(' · ') || null
   const points = Array.isArray(input.matchedPoints) ? input.matchedPoints : []
@@ -93,5 +109,5 @@ export function buildTravelCardDecisionMeta(input: {
     label: i18nT('travel:components.listTravel.travelCardDecisionMeta.matchedPoint', { name }),
     more: points.length > 1 ? `+${formatNumber(points.length - 1)}` : null,
   } : null
-  return { duration, distance, months, line, match }
+  return { duration, distance, distanceValue, months, line, match }
 }

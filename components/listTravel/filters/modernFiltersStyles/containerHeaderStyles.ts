@@ -105,6 +105,14 @@ export const createContainerHeaderStyles = (ctx: StylesCtx) => {
       marginBottom: spacing.sm,
       gap: spacing.sm,
     },
+    // Web-сайдбар 272px (#3918): «455 маршрутов», «Сбросить» и переключатель
+    // групп в один ряд без обрезки чипа многоточием.
+    headerCompactWeb: {
+      gap: spacing.xs,
+    },
+    headerCountChipCompactWeb: {
+      paddingHorizontal: spacing.xs,
+    },
     headerStacked: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -202,6 +210,12 @@ export const createContainerHeaderStyles = (ctx: StylesCtx) => {
       alignItems: 'center',
       gap: spacing.xs,
       flexShrink: 0,
+    },
+    headerRightCompactWeb: {
+      gap: spacing.xxs,
+    },
+    clearAllCompact: {
+      paddingHorizontal: spacing.xs,
     },
     headerRightNativeStacked: {
       alignSelf: 'flex-end',

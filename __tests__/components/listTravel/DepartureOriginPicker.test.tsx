@@ -1,5 +1,6 @@
 import React from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
+import { StyleSheet } from 'react-native'
 
 import DepartureOriginPicker from '@/components/listTravel/DepartureOriginPicker'
 import { DepartureOriginChoiceContext } from '@/components/listTravel/departureOriginChoiceContext'
@@ -26,6 +27,16 @@ describe('DepartureOriginPicker (#3567)', () => {
     mockRequest.mockClear()
     mockSearch = { status: null, results: [] }
     await act(() => useDepartureOriginStore.getState().setOrigin(null))
+  })
+
+  // #3918: таблетка не растягивается в колонке карты, но внешний блок не
+  // перебивает выравнивание родителя — на главной она остаётся по центру.
+  it('свёрнутая таблетка держит выравнивание, заданное родителем', async () => {
+    const screen = await render(<DepartureOriginPicker />)
+    const host = screen.getByTestId('departure-origin-picker')
+    expect(StyleSheet.flatten(host.props.style).alignSelf).toBeUndefined()
+    const pill = host.children[0]
+    expect(typeof pill === 'string' ? null : StyleSheet.flatten(pill.props.style).alignSelf).toBe('flex-start')
   })
 
   it('выбор города пишет короткое имя и координаты, без текстового фильтра мест', async () => {

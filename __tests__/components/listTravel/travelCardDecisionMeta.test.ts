@@ -24,6 +24,20 @@ describe('buildTravelCardDecisionMeta', () => {
     expect(meta.line).toBe(`${meta.duration} · ${meta.distance}`)
   })
 
+  // #3918: на карточке видно только «120 км» — город назван в «Расстояния от».
+  it('keeps the city in the full label but not in the visible value', () => {
+    const meta = buildTravelCardDecisionMeta({
+      numberDays: 1,
+      lat: 49.3,
+      lng: 19.95,
+      origin: { lat: 50.0614, lng: 19.9366, kind: 'city', name: 'Краков' },
+    })
+    expect(meta.distance).toMatch(/^Краков — /)
+    expect(meta.distanceValue).toMatch(/км$/)
+    expect(meta.distanceValue).not.toMatch(/Краков/)
+    expect(meta.distance).toContain(meta.distanceValue)
+  })
+
   // #3566: без точки отсчёта расстояние не считается от «запасного» города.
   it('shows only the duration when no origin is known', () => {
     for (const origin of [undefined, null]) {

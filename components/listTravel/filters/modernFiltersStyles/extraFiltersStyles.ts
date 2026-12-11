@@ -48,8 +48,9 @@ export const createExtraFiltersStyles = (ctx: StylesCtx) => {
       fontWeight: typography.weights.semibold as any,
     },
     yearInput: {
-      flexBasis: 112,
-      maxWidth: 112,
+      // Плейсхолдер «Любой год» / «Будзь які год» целиком, без обрезки (#3918).
+      flexBasis: 148,
+      maxWidth: 148,
       paddingHorizontal: spacing.sm,
       paddingVertical: 6,
       borderRadius: CONTROL_RADIUS,

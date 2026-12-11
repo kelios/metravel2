@@ -71,7 +71,6 @@ export const travelGenerated1 = {
   "components.listTravel.ListTravelBase_helpers.slozhnost_86555384": "сложность",
   "components.listTravel.ListTravelBase_helpers.slozhnost_91d3c863": "Сложность",
   "components.listTravel.ListTravelBase_helpers.sortirovka_37dd0492": "сортировка",
-  "components.listTravel.ListTravelBase_helpers.sortirovka_value1_31551a22": "Сортировка: {{value1}}",
   "components.listTravel.ListTravelBase_helpers.sozdat_puteshestvie_1ae72747": "Создать путешествие",
   "components.listTravel.ListTravelBase_helpers.sozdayte_pervoe_rasskazhite_o_marshrute_doba_41871790": "Создайте первое — расскажите о маршруте, добавьте фото и сохраните воспоминания.",
   "components.listTravel.ListTravelBase_helpers.sputniki_0b9def2a": "Спутники",

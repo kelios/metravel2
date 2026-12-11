@@ -84,6 +84,8 @@ const styles = StyleSheet.create({
     paddingBottom: DESIGN_TOKENS.spacing.sm,
   },
   inline: {
+    // В ряду управления каталогом отступ снизу даёт сам ряд (#3918).
+    paddingBottom: 0,
     // Reserve room for the localized presets before the options arrive.
     flexBasis: 560,
     flexGrow: 1,

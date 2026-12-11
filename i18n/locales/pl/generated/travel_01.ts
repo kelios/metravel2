@@ -71,7 +71,6 @@ export const travelGenerated1 = {
   "components.listTravel.ListTravelBase_helpers.slozhnost_86555384": "trudność",
   "components.listTravel.ListTravelBase_helpers.slozhnost_91d3c863": "Trudność",
   "components.listTravel.ListTravelBase_helpers.sortirovka_37dd0492": "sortowanie",
-  "components.listTravel.ListTravelBase_helpers.sortirovka_value1_31551a22": "Sortuj: {{value1}}",
   "components.listTravel.ListTravelBase_helpers.sozdat_puteshestvie_1ae72747": "Utwórz wycieczkę",
   "components.listTravel.ListTravelBase_helpers.sozdayte_pervoe_rasskazhite_o_marshrute_doba_41871790": "Stwórz pierwszą - opowiedz nam o trasie, dodaj zdjęcie i zachowaj wspomnienia.",
   "components.listTravel.ListTravelBase_helpers.sputniki_0b9def2a": "Towarzystwo",

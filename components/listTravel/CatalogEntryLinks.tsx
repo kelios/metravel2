@@ -15,7 +15,16 @@ const entries = [
 
 type CatalogSurface = Exclude<(typeof entries)[number]['id'], 'poland'> | 'belarus'
 
-export default function CatalogEntryLinks({ current }: { current: CatalogSurface }) {
+type CatalogEntryLinksProps = {
+  current: CatalogSurface
+  /**
+   * `inline` — компактные текстовые ссылки в ряду управления каталогом
+   * (#3918): по виду не путаются с чипами-фильтрами и не занимают свой ряд.
+   */
+  variant?: 'pills' | 'inline'
+}
+
+export default function CatalogEntryLinks({ current, variant = 'pills' }: CatalogEntryLinksProps) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   if (Platform.OS !== 'web') return null
@@ -23,17 +32,19 @@ export default function CatalogEntryLinks({ current }: { current: CatalogSurface
   return (
     <View
       testID="catalog-entry-links"
-      style={styles.group}
+      style={[styles.group, variant === 'inline' && styles.groupInline]}
       {...webAccessibilityProps({ role: 'navigation', 'aria-label': t('navigationStatic:bottomDock.moreSection.catalogs') })}
     >
       {entries.filter(({ id }) => id !== current).map(({ id, href, label }) => (
         <LinkPressable
           key={id}
           href={href}
-          style={[styles.link, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          style={variant === 'inline'
+            ? styles.linkInline
+            : [styles.link, { backgroundColor: colors.surface, borderColor: colors.border }]}
           testID={`catalog-entry-${id}`}
         >
-          <Text style={{ color: colors.primaryText }}>{t(label)}</Text>
+          <Text style={variant === 'inline' ? [styles.linkInlineText, { color: colors.primaryText }] : { color: colors.primaryText }}>{t(label)}</Text>
         </LinkPressable>
       ))}
     </View>
@@ -47,11 +58,25 @@ const styles = StyleSheet.create({
     gap: DESIGN_TOKENS.spacing.xs,
     paddingHorizontal: DESIGN_TOKENS.spacing.sm,
   },
+  groupInline: {
+    flexWrap: 'nowrap',
+    gap: 0,
+    paddingHorizontal: 0,
+  },
   link: {
     minHeight: DESIGN_TOKENS.touchTarget.minHeight,
     paddingHorizontal: DESIGN_TOKENS.spacing.sm,
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: DESIGN_TOKENS.radii.pill,
+  },
+  linkInline: {
+    minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+    paddingHorizontal: DESIGN_TOKENS.spacing.xs,
+    justifyContent: 'center',
+  },
+  linkInlineText: {
+    fontSize: DESIGN_TOKENS.typography.sizes.sm,
+    textDecorationLine: 'underline',
   },
 })

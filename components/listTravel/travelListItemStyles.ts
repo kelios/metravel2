@@ -443,15 +443,31 @@ export const createTravelListItemStyles = (colors: ReturnType<typeof useThemedCo
       minWidth: 0,
     },
 
+    // Страны рядом с автором важнее него: автор сжимается первым, а страны не
+    // шире 70%. Без автора (узкая карточка) страны занимают всю строку (#3918).
+    tagsBesideAuthor: {
+      flexShrink: 0,
+      maxWidth: '70%',
+    },
+
     tagTxt: {
       fontSize: META_TEXT_FONT_SIZE,
       color: colors.textSecondary,
       fontWeight: DESIGN_TOKENS.typography.weights.medium as any,
       lineHeight: META_TEXT_LINE_HEIGHT,
       flexShrink: 1,
-      // Guarantee the country fits ~8-10 chars before truncating, so it never
-      // collapses to ".:.." on narrow 2-col cards.
-      minWidth: 64,
+      // Без минимальной ширины: короткая страна («Польша») раньше получала
+      // пустое поле до 64px перед «· автор» (#3918). От схлопывания на узкой
+      // карточке страну бережёт `tagsBesideAuthor` (не сжимается раньше автора).
+      minWidth: 0,
+    },
+
+    tagMore: {
+      fontSize: META_TEXT_FONT_SIZE,
+      color: colors.textMuted,
+      fontWeight: DESIGN_TOKENS.typography.weights.medium,
+      lineHeight: META_TEXT_LINE_HEIGHT,
+      flexShrink: 0,
     },
 
     // Чекбоксы выбора

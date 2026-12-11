@@ -9,14 +9,15 @@ describe('distance sort label', () => {
     expect(getDistanceSortLabel(null)).toBe('Ближе к Минску')
   })
 
-  it('sort condition chip uses the same origin-aware label', () => {
+  // #3918: сортировку показывает переключатель тулбара; чипа условия у неё нет.
+  it('does not duplicate the sort as an active condition chip', () => {
     const chips = buildActiveConditionChips({
-      debSearch: '',
+      debSearch: 'Татры',
       filter: { sort: 'distance' } as any,
       onSelect: jest.fn(),
       setSearch: jest.fn(),
-      distanceSortLabel: getDistanceSortLabel({ kind: 'city', name: 'Kraków' }),
     })
-    expect(chips.find((chip) => chip.key === 'sort')?.label).toContain('Ближе · Kraków')
+    expect(chips.find((chip) => chip.key === 'sort')).toBeUndefined()
+    expect(chips.map((chip) => chip.key)).toEqual(['search'])
   })
 })

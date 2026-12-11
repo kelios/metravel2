@@ -342,6 +342,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
         <View
           style={[
             styles.header,
+            useSharedWebFilters && styles.headerCompactWeb,
             useStackedHeader && styles.headerStacked,
             useNativeStackedHeader && styles.headerNativeStacked,
           ]}
@@ -368,6 +369,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                 style={[
                   styles.headerCountChip,
                   embeddedSidebar && styles.headerCountChipEmbeddedSidebar,
+                  useSharedWebFilters && styles.headerCountChipCompactWeb,
                   !!resultsStatusText && { flexShrink: 1 },
                 ]}
                 testID="filters-results-chip"
@@ -384,6 +386,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
           <View
             style={[
               styles.headerRight,
+              useSharedWebFilters && styles.headerRightCompactWeb,
               useStackedHeader && styles.headerRightStacked,
               useNativeStackedHeader && styles.headerRightNativeStacked,
             ]}
@@ -395,6 +398,9 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                 accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.ochistit_vse_filtry_value1_0badfc04', { value1: activeFiltersCount })}
                 variant="ghost"
                 size="sm"
+                // Узкий сайдбар: с паддингом `sm` по умолчанию кнопка отнимала у
+                // чипа «455 маршрутов» место и он обрезался до «455 мар…» (#3918).
+                style={styles.clearAllCompact}
                 onPress={onClearAll}
               />
             ) : (

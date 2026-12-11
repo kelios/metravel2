@@ -218,7 +218,8 @@ describe('TravelListItem content & metadata', () => {
     expect(queryByTestId('year-meta')).toBeNull();
     expect(queryByText('2020')).toBeNull();
     // #3566: без геопозиции нет «от Минска» — только длительность.
-    expect(getByTestId('decision-meta').props.children).toBe('1 день');
+    expect(getByTestId('decision-meta').props.accessibilityLabel).toBe('1 день');
+    expect(queryByTestId('decision-meta-distance')).toBeNull();
   });
 
   it('omits the decision line when duration and coordinates are missing', async () => {
@@ -279,10 +280,23 @@ describe('TravelListItem content & metadata', () => {
     expect(queryByText('Эксперт')).toBeNull();
   });
 
-  it('renders countries list with up to 2 countries joined inline', async () => {
+  it('renders up to 2 countries inline and counts the hidden ones', async () => {
     const { getByText, queryByText } = await renderItem({ countryName: 'USA, France, Germany' } as any);
     expect(getByText('USA, France')).toBeTruthy();
     expect(queryByText('Germany')).toBeNull();
+    // #3918: третья страна не пропадает молча.
+    expect(getByText('+1')).toBeTruthy();
+  });
+
+  // #3918: потолок 70% нужен, только чтобы рядом уместился автор.
+  it('caps the countries width when the author follows them', async () => {
+    const { getByTestId } = await renderItem({ countryName: 'USA, France' } as any);
+    expect(StyleSheet.flatten(getByTestId('card-countries').props.style).maxWidth).toBe('70%');
+  });
+
+  it('lets the countries take the whole row on a compact card without the author', async () => {
+    const { getByTestId } = await renderItem({ countryName: 'USA, France' } as any, { isMobile: true });
+    expect(StyleSheet.flatten(getByTestId('card-countries').props.style).maxWidth).toBeUndefined();
   });
 
   it('prefers travel.user name fields and allows navigating to author profile', async () => {

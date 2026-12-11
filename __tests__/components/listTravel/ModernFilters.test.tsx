@@ -517,7 +517,8 @@ describe('ModernFilters Component', () => {
 
     const yearInput = screen.getByDisplayValue('2026');
     const yearStyle = StyleSheet.flatten(yearInput.props.style);
-    expect(yearStyle.maxWidth).toBe(112);
+    // #3918: ширина под плейсхолдер «Любой год» во всех локалях.
+    expect(yearStyle.maxWidth).toBe(148);
     expect(yearStyle.minHeight).toBe(38);
   });
 

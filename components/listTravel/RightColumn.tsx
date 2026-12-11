@@ -469,9 +469,10 @@ const RightColumn: React.FC<RightColumnProps> = (
 
       return (
         <>
-          {listIntroContent ? (
-            <View style={paddingHorizontalStyle}>{listIntroContent}</View>
-          ) : null}
+          {/* Шапка — внутри списка, а его contentContainer уже даёт поле
+              `contentPadding`: вторая обёртка с тем же отступом сдвигала её на
+              16px правее карточек (#3918). */}
+          {listIntroContent ?? null}
           {/* Публичные подборки веб-каталога доступны при любом результате поиска. */}
           {hasLoadedResults || (isWeb && showRecommendations) ? (
           <View
@@ -493,7 +494,7 @@ const RightColumn: React.FC<RightColumnProps> = (
             )}
           </View>
           ) : null}
-          {relaxationNotice ? <View style={paddingHorizontalStyle}>{relaxationNotice}</View> : null}
+          {relaxationNotice ?? null}
         </>
       )
     }, [
@@ -502,7 +503,6 @@ const RightColumn: React.FC<RightColumnProps> = (
       isMobile,
       listIntroContent,
       monthlyHighlightsCountryId,
-      paddingHorizontalStyle,
       relaxationNotice,
       showRecommendations,
     ]);

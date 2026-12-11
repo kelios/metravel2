@@ -2,7 +2,6 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query'
 import type { Travel } from '@/types/types'
 import { queryKeys } from '@/api/queryKeys'
 import type { FilterOptions, FilterState } from './utils/listTravelTypes'
-import { getSortingLabel } from './utils/sortings'
 import { getQuickFilterLabel, isQuickFilterDuration, normalizeQuickFilters } from './utils/quickFilters'
 import { getModernFiltersActiveCount } from './filters/filterSelectionDefaults'
 import { translate as i18nT } from '@/i18n'
@@ -236,20 +235,6 @@ export const describeTravelDeleteError = (
   return { errorMessage, errorDetails }
 }
 
-export const SORT_LABEL_FALLBACKS: Record<string, string> = {
-  get newest() { return i18nT('travel:components.listTravel.sortings.newest') },
-  get oldest() { return i18nT('travel:components.listTravel.sortings.oldest') },
-  get popular_desc() { return i18nT('travel:components.listTravel.sortings.popularDesc') },
-  get popular_asc() { return i18nT('travel:components.listTravel.sortings.popularAsc') },
-  get rating_desc() { return i18nT('travel:components.listTravel.sortings.ratingDesc') },
-  get added_desc() { return i18nT('travel:components.listTravel.sortings.createdDesc') },
-  get added_asc() { return i18nT('travel:components.listTravel.sortings.createdAsc') },
-  get title_asc() { return i18nT('travel:components.listTravel.sortings.nameAsc') },
-  get title_desc() { return i18nT('travel:components.listTravel.sortings.nameDesc') },
-  get year_desc() { return i18nT('travel:components.listTravel.sortings.yearDesc') },
-  get year_asc() { return i18nT('travel:components.listTravel.sortings.yearAsc') },
-}
-
 export const getOptionName = (
   options:
     | Array<{ id?: string | number; country_id?: string | number; name?: string; title_ru?: string }>
@@ -289,15 +274,12 @@ export const buildActiveConditionChips = ({
   options,
   onSelect,
   setSearch,
-  distanceSortLabel,
 }: {
   debSearch: string
   filter: FilterState
   options?: FilterOptions
   onSelect: (key: string, value: unknown) => void
   setSearch: (value: string) => void
-  /** #3567: подпись «Ближе…» с названной точкой отсчёта (как в переключателе сортировки). */
-  distanceSortLabel?: string
 }): ActiveConditionChip[] => {
   const chips: ActiveConditionChip[] = []
   const addArrayChip = (
@@ -324,23 +306,8 @@ export const buildActiveConditionChips = ({
     })
   }
 
-  const sortValue = typeof filter.sort === 'string' ? filter.sort.trim() : ''
-  if (sortValue) {
-    // Prefer the localized Russian label (SORTING_NAME_MAP) over the backend's
-    // `name`, which can come through in English ("Newest first" / "Most viewed").
-    const backendSortName = options?.sortings?.find((item) => item.id === sortValue)?.name
-    const sortLabel = sortValue === 'distance' && distanceSortLabel
-      ? distanceSortLabel
-      : getSortingLabel(
-          sortValue,
-          SORT_LABEL_FALLBACKS[sortValue] || backendSortName || sortValue,
-        )
-    chips.push({
-      key: 'sort',
-      label: i18nT('travel:components.listTravel.ListTravelBase_helpers.sortirovka_value1_31551a22', { value1: sortLabel }),
-      onRemove: () => onSelect('sort', undefined),
-    })
-  }
+  // #3918: сортировка — не условие отбора, её показывает и меняет переключатель
+  // в тулбаре; отдельный чип «Сортировка: …» дублировал его рядом с ним.
 
   addArrayChip('countries', i18nT('travel:components.listTravel.ListTravelBase_helpers.strany_66fde7cb'), filter.countries, options?.countries)
   addArrayChip('categories', i18nT('travel:components.listTravel.ListTravelBase_helpers.kategorii_bfc0cf0b'), filter.categories, options?.categories)

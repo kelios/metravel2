@@ -550,6 +550,7 @@ function TravelListItem({
     (IS_WEB && typeof cardWidth === 'number' && cardWidth < 420)
 
   const topRowItems: React.ReactNode[] = []
+  const showAuthorMeta = !compactMeta && hasAuthorMeta
   if (countries.length > 0) {
     topRowItems.push(
       <TravelListItemCountriesList
@@ -557,10 +558,11 @@ function TravelListItem({
         countries={countries}
         styles={styles}
         iconColor={colors.textSecondary}
+        besideAuthor={showAuthorMeta}
       />,
     )
   }
-  if (!compactMeta && hasAuthorMeta) {
+  if (showAuthorMeta) {
     if (countries.length > 0) {
       topRowItems.push(<View key="author-dot" style={styles.metaDot} />)
     }

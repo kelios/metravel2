@@ -13,7 +13,6 @@ import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
 import Chip from '@/components/ui/Chip'
-import IconButton from '@/components/ui/IconButton'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useDepartureOrigin } from '@/hooks/useDepartureOrigin'
@@ -145,36 +144,45 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled }
 
   const label = i18nT('travel:components.listTravel.DepartureOriginPicker.label')
   if (!editing) {
+    // #3918: одна «таблетка» в ряду управления каталогом — подпись, город и
+    // снятие внутри общей рамки. Две кнопки рядом, а не вложенные: `<button>`
+    // внутри `<button>` на web недопустим. Внешний `host` без своего
+    // выравнивания держит позицию, которую задаёт родитель (по центру на главной),
+    // а таблетка внутри не растягивается на всю ширину панели карты.
     return (
-      <View style={styles.row} testID="departure-origin-picker">
-        <Pressable
-          ref={editorTrigger}
-          testID={origin ? 'departure-origin-change' : 'departure-origin-choose'}
-          accessibilityRole="button"
-          accessibilityHint={i18nT('travel:components.listTravel.DepartureOriginPicker.hint')}
-          onPress={() => setEditing(true)}
-          style={({ pressed }) => [styles.trigger, globalFocusStyles.focusable, pressed && styles.triggerPressed]}
-        >
-          <Feather name="navigation" size={14} color={colors.textMuted} />
-          <Text style={styles.label} numberOfLines={1}>{label}</Text>
+      <View style={styles.host} testID="departure-origin-picker">
+        <View style={[styles.pill, origin && styles.pillActive]}>
+          <Pressable
+            ref={editorTrigger}
+            testID={origin ? 'departure-origin-change' : 'departure-origin-choose'}
+            accessibilityRole="button"
+            accessibilityHint={i18nT('travel:components.listTravel.DepartureOriginPicker.hint')}
+            onPress={() => setEditing(true)}
+            style={({ pressed }) => [styles.trigger, origin && styles.triggerWithClear, globalFocusStyles.focusable, pressed && styles.triggerPressed]}
+          >
+            <Feather name="navigation" size={14} color={origin ? colors.primaryText : colors.textMuted} />
+            <Text style={styles.label} numberOfLines={1}>{label}</Text>
+            {origin ? (
+              <Text style={styles.city} numberOfLines={1} testID="departure-origin-name">{origin.name}</Text>
+            ) : (
+              <Text style={styles.action} numberOfLines={1}>
+                {i18nT('travel:components.listTravel.DepartureOriginPicker.choose')}
+              </Text>
+            )}
+            <Feather name="chevron-down" size={14} color={colors.textMuted} />
+          </Pressable>
           {origin ? (
-            <Text style={styles.city} numberOfLines={1} testID="departure-origin-name">{origin.name}</Text>
-          ) : (
-            <Text style={styles.action} numberOfLines={1}>
-              {i18nT('travel:components.listTravel.DepartureOriginPicker.choose')}
-            </Text>
-          )}
-          <Feather name="chevron-down" size={14} color={colors.textMuted} />
-        </Pressable>
-        {origin ? (
-          <IconButton
-            testID="departure-origin-clear"
-            icon={<Feather name="x" size={16} color={colors.textMuted} />}
-            label={i18nT('travel:components.listTravel.DepartureOriginPicker.clear')}
-            size="sm"
-            onPress={clearOrigin}
-          />
-        ) : null}
+            <Pressable
+              testID="departure-origin-clear"
+              accessibilityRole="button"
+              accessibilityLabel={i18nT('travel:components.listTravel.DepartureOriginPicker.clear')}
+              onPress={clearOrigin}
+              style={({ pressed }) => [styles.clear, globalFocusStyles.focusable, pressed && styles.triggerPressed]}
+            >
+              <Feather name="x" size={14} color={colors.textMuted} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
     )
   }
@@ -268,12 +276,36 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled }
 
 const createStyles = (colors: ThemedColors) =>
   StyleSheet.create({
-    row: {
+    host: {
+      flexShrink: 1,
+      minWidth: 0,
+      maxWidth: '100%',
+    },
+    pill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: DESIGN_TOKENS.spacing.xs,
-      minHeight: 44,
-      paddingHorizontal: DESIGN_TOKENS.spacing.xs,
+      alignSelf: 'flex-start',
+      flexShrink: 1,
+      minWidth: 0,
+      maxWidth: '100%',
+      minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+      borderRadius: DESIGN_TOKENS.radii.lg,
+      // Как `Chip` рядом: фон и мягкая тень без рамки — одна высота ряда.
+      backgroundColor: colors.surface,
+      ...Platform.select({
+        web: { boxShadow: DESIGN_TOKENS.shadows.light } as object,
+        // Без рамки таблетку на native отделяет от фона только тень, как у `Chip`.
+        default: {
+          shadowColor: colors.text,
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.04,
+          shadowRadius: 3,
+          elevation: 1,
+        },
+      }),
+    },
+    pillActive: {
+      backgroundColor: colors.primarySoft,
     },
     trigger: {
       flexDirection: 'row',
@@ -282,17 +314,28 @@ const createStyles = (colors: ThemedColors) =>
       minWidth: 0,
       gap: DESIGN_TOKENS.spacing.xs,
       minHeight: DESIGN_TOKENS.touchTarget.minHeight,
-      paddingHorizontal: DESIGN_TOKENS.spacing.sm,
-      borderRadius: DESIGN_TOKENS.radii.pill,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
+      paddingHorizontal: DESIGN_TOKENS.spacing.md,
+      borderRadius: DESIGN_TOKENS.radii.lg,
+      ...Platform.select({ web: { cursor: 'pointer' } as object }),
+    },
+    triggerWithClear: {
+      paddingRight: DESIGN_TOKENS.spacing.xs,
+    },
+    clear: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: DESIGN_TOKENS.touchTarget.minWidth,
+      minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+      borderRadius: DESIGN_TOKENS.radii.lg,
       ...Platform.select({ web: { cursor: 'pointer' } as object }),
     },
     triggerPressed: {
       opacity: 0.8,
     },
     panel: {
+      // В ряду управления каталогом (#3918) редактор не сжимается до ширины
+      // свёрнутой таблетки: остальной ряд переносится под него.
+      minWidth: 280,
       gap: DESIGN_TOKENS.spacing.xs,
       paddingHorizontal: DESIGN_TOKENS.spacing.xs,
       paddingVertical: DESIGN_TOKENS.spacing.xs,

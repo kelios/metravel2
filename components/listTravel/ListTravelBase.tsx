@@ -7,6 +7,8 @@ import ListTravelRelaxationNotice from './parts/ListTravelTopContent'
 import ListTravelExportControls from './ListTravelExportControls'
 import QuickFilterChips from './QuickFilterChips'
 import CatalogEntryLinks from './CatalogEntryLinks'
+import CatalogControlsRow from './CatalogControlsRow'
+import { CardDistanceOriginNamedContext } from './cardDistanceOriginNamedContext'
 import { useBelarusCatalogChrome } from './belarusCatalogChrome'
 import ListTravelLayout from './parts/ListTravelLayout'
 import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
@@ -372,7 +374,6 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       [isMeTravel, onSelect],
     );
 
-    const distanceSortLabel = sortOptions.find((option) => option.id === 'distance')?.name;
     const activeConditionChips = useMemo<ActiveConditionChip[]>(() => {
       return buildActiveConditionChips({
         debSearch,
@@ -380,13 +381,11 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         options,
         onSelect: handleFilterSelect,
         setSearch,
-        distanceSortLabel,
       })
     // Intentional granular deps (filter.* sub-keys) to avoid recompute on filter object-identity change
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
       debSearch,
-      distanceSortLabel,
       filter.categories,
       filter.categoryTravelAddress,
       filter.companions,
@@ -398,7 +397,6 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       filter.allAuthorsUnpublishedOnly,
       filter.month,
       filter.over_nights_stay,
-      filter.sort,
       filter.transports,
       filter.without_car,
       filter.year,
@@ -410,7 +408,6 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       options?.countries,
       options?.month,
       options?.over_nights_stay,
-      options?.sortings,
       options?.transports,
     ]);
 
@@ -655,9 +652,10 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           filter={filter}
           onSelect={handleFilterSelect}
           pending={filterOptionsLoading}
+          inline={isSiteSearch}
         />
       ) : null),
-      [filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, quickFilterPresets],
+      [filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, isSiteSearch, quickFilterPresets],
     );
     // #3918: выбор города «Расстояния от» в шапке каталога включает «Ближе · <город>»
     // тем же путём, что переключатель сортировки: выбор видно по выдаче.
@@ -667,11 +665,22 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const departureOriginChoice = isPublicCatalog ? selectDistanceSortOnDepartureChoice : null;
     const listIntroContent = useMemo(
       () => {
+        // #3918: на /search город отсчёта, быстрые фильтры и ссылки на соседние
+        // каталоги — один ряд; на остальных поверхностях шапка прежняя.
         const content = isSiteSearch || showAiSearchPanel || searchAlsoFoundHeader || quickFilterChips
           ? (<>
-            {catalogIntro}
-            {isSiteSearch ? <CatalogEntryLinks current="routes" /> : null}
-            {quickFilterChips}
+            {isSiteSearch ? (
+              <CatalogControlsRow
+                origin={catalogIntro}
+                filters={quickFilterChips}
+                // Ссылки только на web: на native их нет, а пустой элемент ряда
+                // переносился бы на свою строку и добавлял `rowGap`.
+                links={isWebSiteSearch ? <CatalogEntryLinks current="routes" variant="inline" /> : null}
+              />
+            ) : (<>
+              {catalogIntro}
+              {quickFilterChips}
+            </>)}
             {showAiSearchPanel ? <AiSearchPanel /> : null}
             {searchAlsoFoundHeader}
           </>)
@@ -681,7 +690,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           <DepartureOriginChoiceContext.Provider value={departureOriginChoice}>{content}</DepartureOriginChoiceContext.Provider>
         ) : content;
       },
-      [catalogIntro, departureOriginChoice, isSiteSearch, quickFilterChips, searchAlsoFoundHeader, showAiSearchPanel],
+      [catalogIntro, departureOriginChoice, isSiteSearch, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {
@@ -747,6 +756,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     }
 
   return (
+    // #3919: на /search город отсчёта назван в ряду управления — карточкам
+    // хватает «➤ N км».
+    <CardDistanceOriginNamedContext.Provider value={isSiteSearch}>
     <ListTravelLayout
       rootStyle={[styles.root, usesOverlaySidebar ? styles.rootMobile : { gap: viewportState.sidebarGap }]}
       deleteId={deleteId}
@@ -831,6 +843,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         primaryAction,
       }}
     />
+    </CardDistanceOriginNamedContext.Provider>
   );
 }
 

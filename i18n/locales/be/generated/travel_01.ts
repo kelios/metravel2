@@ -71,7 +71,6 @@ export const travelGenerated1 = {
   "components.listTravel.ListTravelBase_helpers.slozhnost_86555384": "складанасць",
   "components.listTravel.ListTravelBase_helpers.slozhnost_91d3c863": "Складанасць",
   "components.listTravel.ListTravelBase_helpers.sortirovka_37dd0492": "сартаванне",
-  "components.listTravel.ListTravelBase_helpers.sortirovka_value1_31551a22": "Сартаванне: {{value1}}",
   "components.listTravel.ListTravelBase_helpers.sozdat_puteshestvie_1ae72747": "Стварыць падарожжа",
   "components.listTravel.ListTravelBase_helpers.sozdayte_pervoe_rasskazhite_o_marshrute_doba_41871790": "Стварыце першае — раскажыце пра маршрут, дадайце фота і захавайце ўспаміны.",
   "components.listTravel.ListTravelBase_helpers.sputniki_0b9def2a": "Спадарожнікі",
