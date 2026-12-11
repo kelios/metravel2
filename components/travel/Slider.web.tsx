@@ -557,7 +557,7 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
           <View
             style={[styles.counter, isMobile && styles.counterMobile, POINTER_EVENTS_NONE]}
           >
-            <View style={styles.counterContainer}>
+            <View style={styles.counterContainer} testID="travel-slider-counter">
               <Text style={styles.counterText}>
                 {currentIndex + 1}/{imagesLen}
               </Text>

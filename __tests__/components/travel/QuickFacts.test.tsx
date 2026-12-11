@@ -1,4 +1,5 @@
 import { render, fireEvent } from '@testing-library/react-native'
+import { Platform } from 'react-native'
 import QuickFacts from '@/components/travel/QuickFacts'
 import { getTravelQuickFactCategories } from '@/components/travel/travelQuickFactCategories'
 
@@ -23,6 +24,15 @@ const baseTravel: any = {
   countryName: 'Польша',
   travelAddress: [],
 }
+
+const originalPlatform = Platform.OS
+
+beforeEach(() => {
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+})
+afterEach(() => {
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform })
+})
 
 describe('QuickFacts', () => {
   it('uses the joined point category ID independently of the dictionary language', async () => {
@@ -49,6 +59,7 @@ describe('QuickFacts', () => {
 
     const select = jest.fn()
     const view = await render(<QuickFacts travel={travel} onCategoryPress={select} filterCategoriesById />)
+    expect(view.getByRole('button', { name: 'Категория: Pałac' })).toHaveStyle({ minWidth: 44, minHeight: 44 })
     await fireEvent.press(view.getByText('Pałac'))
     expect(select).toHaveBeenCalledWith('33')
     await fireEvent.press(view.getByText('Старая категория'))

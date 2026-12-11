@@ -1,10 +1,9 @@
 import { useMemo } from 'react'
+import { Platform } from 'react-native'
 
 import type { TravelSectionLink } from '@/components/travel/sectionLinks'
 
 const HERO_QUICK_JUMP_KEYS = [
-  'map',
-  'description',
   'points',
   'comments',
   'video',
@@ -22,9 +21,10 @@ export function useTravelHeroExtrasModel(sectionLinks: TravelSectionLink[]) {
 
   const quickJumpLinks = useMemo(() => {
     const linksByKey = new Map(sectionLinks.map((link) => [link.key, link]))
-    return HERO_QUICK_JUMP_KEYS.map((key) => linksByKey.get(key)).filter(
-      Boolean,
-    ) as TravelSectionLink[]
+    const leadingKeys = Platform.OS === 'web' ? ['description', 'map'] : ['map', 'description']
+    return [...leadingKeys, ...HERO_QUICK_JUMP_KEYS]
+      .map((key) => linksByKey.get(key))
+      .filter((link): link is TravelSectionLink => link !== undefined)
   }, [sectionLinks])
 
   return {

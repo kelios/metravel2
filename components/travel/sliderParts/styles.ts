@@ -229,7 +229,7 @@ export const createSliderStyles = (colors: Record<string, any>) =>
       left: 12,
     },
     counterContainer: {
-      backgroundColor: 'rgba(0,0,0,0.5)',
+      backgroundColor: Platform.OS === 'web' ? DESIGN_TOKENS.colors.mediaCaptionOverlay : 'rgba(0,0,0,0.5)',
       paddingHorizontal: 12,
       paddingVertical: 5,
       borderRadius: 12,

@@ -380,7 +380,7 @@ ${buildCatalogSkeletonCSS()}
    её высоту резервирует плашка. */
 .ssg-travel-first-meta{display:none}
 @media(min-width:1280px){.ssg-travel-wrap>.ssg-travel-h1{width:calc(100% - 323px);margin-left:323px}}
-@media(max-width:767.98px){.ssg-travel-wrap{display:flex;flex-direction:column}.ssg-travel-wrap>.ssg-travel-h1,.ssg-travel-first-meta{order:-1}.ssg-travel-wrap>.ssg-travel-h1{margin:12px 0 4px}.ssg-travel-first-meta{display:block;width:62%;height:20px;margin:0 0 12px;border-radius:6px}}
+@media(max-width:767.98px){.ssg-travel-wrap{display:flex;flex-direction:column}.ssg-travel-wrap>.ssg-travel-h1,.ssg-travel-first-meta{order:-1}.ssg-travel-wrap>.ssg-travel-h1{margin:12px 0 4px}.ssg-travel-first-meta{display:block;width:62%;height:44px;margin:0 0 12px;border-radius:6px}}
 .ssg-travel-article{max-width:760px;font:400 16px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:${COLORS.light.text}}
 .ssg-travel-article p{margin:0 0 16px}
 .ssg-travel-article h2{margin:28px 0 12px;font:700 22px/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:-0.01em;color:${COLORS.light.text}}

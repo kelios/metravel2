@@ -39,13 +39,16 @@ describe('travel mobile first screen contract (#2904)', () => {
     )
 
     // Meta: the shell has no author/date values, so a bar reserves the exact
-    // line height and bottom margin of the React meta line.
+    // hit area and bottom margin of the React meta line.
     expect(mobile).toContain(
-      `.ssg-travel-first-meta{display:block;width:62%;height:${F.metaLineHeightPx}px;margin:0 0 ${F.metaMarginBottomPx}px;`,
+      `.ssg-travel-first-meta{display:block;width:62%;height:${F.metaReservePx}px;margin:0 0 ${F.metaMarginBottomPx}px;`,
     )
     expect(TRAVEL_FIRST_SCREEN_STYLES).toContain(
-      `display:block;height:${F.metaLineHeightPx}px;margin:0 0 ${F.metaMarginBottomPx}px;font:400 ${F.metaFontSizePx}px/${F.metaLineHeightPx}px `,
+      `display:block;height:${F.metaReservePx}px;margin:0 0 ${F.metaMarginBottomPx}px;font:400 ${F.metaFontSizePx}px/${F.metaReservePx}px `,
     )
+
+    expect(F.metaReservePx).toBe(44)
+    expect(TRAVEL_FIRST_SCREEN_STYLES).toContain('[data-travel-author-link]{display:inline-block;min-width:44px;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top;outline-offset:-2px}')
 
     // Same mechanism on both sides: DOM order stays desktop, order:-1 lifts.
     expect(mobile).toContain('.ssg-travel-wrap>.ssg-travel-h1,.ssg-travel-first-meta{order:-1}')

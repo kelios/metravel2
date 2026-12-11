@@ -96,11 +96,12 @@ describe('TravelHeroExtras', () => {
     )
   })
 
-  it('renders hero-priority quick jumps on web too', async () => {
+  it('starts the web quick jumps with Description and retains Map and Points', async () => {
     Platform.OS = 'web' as any
     const sectionLinks = [
-      { key: 'description', label: 'Описание', icon: 'file-text' },
       { key: 'map', label: 'Карта', icon: 'map' },
+      { key: 'points', label: 'Точки', icon: 'map-pin' },
+      { key: 'description', label: 'Описание', icon: 'file-text' },
     ]
 
     await render(
@@ -116,7 +117,7 @@ describe('TravelHeroExtras', () => {
     expect(mockTravelHeroQuickJumps).toHaveBeenCalledWith(
       expect.objectContaining({
         isMobile: false,
-        links: [sectionLinks[1], sectionLinks[0]],
+        links: [sectionLinks[2], sectionLinks[0], sectionLinks[1]],
       })
     )
   })

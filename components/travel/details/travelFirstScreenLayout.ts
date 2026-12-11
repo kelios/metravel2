@@ -1,4 +1,5 @@
 import { METRICS } from '@/constants/layout'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { resolveTravelAuthorName } from '@/components/listTravel/travelListItemHelpers'
 import type { Travel } from '@/types/types'
 import { formatDays } from '@/utils/pluralize'
@@ -44,6 +45,7 @@ export const TRAVEL_FIRST_SCREEN = {
   titleMarginBottomPx: 4,
   metaFontSizePx: 14,
   metaLineHeightPx: 20,
+  metaReservePx: DESIGN_TOKENS.touchTarget.minHeight,
   metaMarginBottomPx: 12,
   /** Высота слота «Хочу поехать» до загрузки ленивой кнопки (touch target). */
   favoriteReservePx: 44,
@@ -80,7 +82,11 @@ ${SCREEN}="favorite"]{min-height:${F.favoriteReservePx}px;margin-bottom:12px}
 [data-testid="travel-details-stale-content-banner"]{order:-2}
 ${SCREEN}="heading"]{order:-1}
 [${TRAVEL_FIRST_SCREEN_ATTR}="title"]{order:-1;margin:${F.titleMarginTopPx}px 0 ${F.titleMarginBottomPx}px!important}
-[${TRAVEL_FIRST_SCREEN_ATTR}="meta"]{order:-1;display:block;height:${F.metaLineHeightPx}px;margin:0 0 ${F.metaMarginBottomPx}px;font:400 ${F.metaFontSizePx}px/${F.metaLineHeightPx}px ${MOBILE_SANS_FONT};color:var(--color-textMuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[${TRAVEL_FIRST_SCREEN_ATTR}="meta"]{order:-1;display:block;height:${F.metaReservePx}px;margin:0 0 ${F.metaMarginBottomPx}px;font:400 ${F.metaFontSizePx}px/${F.metaReservePx}px ${MOBILE_SANS_FONT};color:var(--color-textMuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-travel-loading-heading] ${SCREEN}="meta"]{display:flex;align-items:center}
+${SCREEN}="meta"] [data-travel-author-link]{display:inline-block;min-width:${DESIGN_TOKENS.touchTarget.minWidth}px;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top;outline-offset:-2px}
+[${TRAVEL_QUICK_JUMPS_ATTR}="true"] [role="button"]{padding-inline:${DESIGN_TOKENS.spacing.xs}px;margin-inline-end:${DESIGN_TOKENS.spacing.xxs}px}
+[${TRAVEL_QUICK_JUMPS_ATTR}="true"] [data-travel-quick-jump-icon]{display:none}
 ${CAPTION}="root"]{padding:6px 4px 8px!important;gap:8px!important;align-items:baseline!important}
 ${CAPTION}="counter"]{flex-direction:row!important;align-items:baseline!important;gap:4px!important;padding-right:8px!important}
 ${CAPTION}="position"],${CAPTION}="total"]{font:400 13px/21px ${MOBILE_SANS_FONT}!important;font-style:normal!important;color:var(--color-textMuted)!important}

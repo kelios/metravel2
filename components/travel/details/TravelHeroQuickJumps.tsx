@@ -3,6 +3,8 @@ import { Platform, Pressable, Text } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { webDataSetProps } from '@/utils/webProps'
 import { useThemedColors } from '@/hooks/useTheme'
 import { getActiveHeroQuickJumpKey } from './hooks/useTravelHeroExtrasModel'
 import type { TravelSectionLink } from '@/components/travel/sectionLinks'
@@ -80,6 +82,8 @@ export function TravelHeroQuickJumps({
 
   return (
     <EdgeFadeScrollRow
+      testID="travel-quick-jumps-scroll"
+      fadeWidth={Platform.OS === 'web' ? DESIGN_TOKENS.spacing.md : undefined}
       keyboardShouldPersistTaps="always"
       nestedScrollEnabled
       contentContainerStyle={styles.quickJumpScrollContent}
@@ -173,6 +177,7 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
         name={link.icon as any}
         size={16}
         color={isPrimary ? colors.textOnPrimary : colors.primary}
+        {...(Platform.OS === 'web' ? webDataSetProps({ travelQuickJumpIcon: true }) : null)}
       />
       <Text
         testID={`travel-quick-jump-label-${link.key}`}

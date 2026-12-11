@@ -303,9 +303,12 @@ it('hydrates only the tapped photo while scrollspy selects the gallery (#3467)',
       expect(hydrated('slider-caption')).toBe(false)
       expect(hydrated('travel-details-quick-facts')).toBe(false)
     })
-    expect(node('travel-details-quick-facts').dataset.activeChip).toBe('map')
-    await act(async () => selectSection('description'))
+    // Gallery has no quick-jump chip, so the first web entry stays highlighted.
     expect(node('travel-details-quick-facts').dataset.activeChip).toBe('description')
+    for (const section of ['map', 'points']) {
+      await act(async () => selectSection(section))
+      expect(node('travel-details-quick-facts').dataset.activeChip).toBe(section)
+    }
     expect(errors).toEqual([])
   } finally {
     await act(async () => root?.unmount())

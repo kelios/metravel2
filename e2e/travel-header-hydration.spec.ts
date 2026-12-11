@@ -211,3 +211,78 @@ test.describe('Travel header hydration geometry #1563', () => {
     },
   )
 })
+
+test.describe('Article section navigation #3896', () => {
+  const articlePath = `/travels/${FALLBACK_TRAVEL_SLUG}`
+
+  test('mobile readers can see and Tab through the primary sections', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await preacceptCookies(page)
+    await mockFallbackTravelDetails(page, { userIds: '91234' })
+    await blockUnmockedApiAroundTravelFixture(page)
+    await gotoWithRetry(page, articlePath)
+
+    const article = page.getByTestId('travel-details-page')
+    await expect(article.getByRole('heading', { level: 1 })).toHaveCount(1)
+    await expect(article.getByTestId('travel-first-screen-favorite')).toBeVisible()
+
+    const author = article.getByTestId('travel-details-first-screen-meta').getByRole('link', { name: 'E2E', exact: true })
+    await expect(author).toHaveAttribute('href', '/user/91234')
+    const authorBox = await author.boundingBox()
+    expect(authorBox?.width).toBeGreaterThanOrEqual(44)
+    expect(authorBox?.height).toBeGreaterThanOrEqual(44)
+    await author.focus()
+    await expect(author).toBeFocused()
+
+    const navigation = article.getByTestId('travel-quick-jumps-scroll')
+    const description = navigation.getByRole('button', { name: 'Перейти к разделу Описание', exact: true })
+    const map = navigation.getByRole('button', { name: 'Перейти к разделу Карта маршрута', exact: true })
+    const points = navigation.getByRole('button', { name: 'Перейти к разделу Координаты мест', exact: true })
+    await navigation.scrollIntoViewIfNeeded()
+    const navBox = await navigation.boundingBox()
+    expect(navBox).not.toBeNull()
+    for (const control of [description, map, points]) {
+      const box = await control.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(navBox!.x - 1)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(navBox!.x + navBox!.width + 1)
+    }
+
+    await description.focus()
+    await page.keyboard.press('Tab')
+    await expect(map).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(points).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(map).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(article.locator('[data-section-key="map"]')).toBeInViewport()
+    await expect(page).toHaveURL(new RegExp(`${articlePath}/?$`))
+  })
+
+  test('desktop navigation preserves browser Back and omits unavailable route points', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await preacceptCookies(page)
+    await mockFallbackTravelDetails(page, { travelAddress: [], coordsMeTravel: [] })
+    await blockUnmockedApiAroundTravelFixture(page)
+    await gotoWithRetry(page, '/')
+    await expect(page.getByTestId('home-hero')).toBeVisible()
+    await gotoWithRetry(page, articlePath)
+
+    const article = page.getByTestId('travel-details-page')
+    const sidebar = article.getByTestId('travel-details-sidebar-menu')
+    await expect(article.getByRole('heading', { level: 1 })).toHaveCount(1)
+    await expect(article.getByTestId('travel-first-screen-favorite')).toBeVisible()
+    const description = sidebar.getByRole('button', { name: 'Описание', exact: true })
+    await expect(description).toBeVisible()
+    await expect(sidebar.getByRole('button', { name: 'Координаты мест', exact: true })).toHaveCount(0)
+    await description.press('Enter')
+    await expect(article.getByTestId('travel-details-description')).toBeInViewport()
+
+    await page.goBack()
+    await expect(page.getByTestId('home-hero')).toBeVisible()
+    await page.goForward()
+    await expect(article.getByRole('heading', { level: 1, name: 'E2E stable travel details' })).toBeVisible()
+    await expect(description).toBeVisible()
+  })
+})

@@ -150,7 +150,11 @@ function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false }: Q
               <Pressable
                 key={id ? `id:${id}` : `name:${label}`}
                 onPress={filterValue ? () => onCategoryPress?.(filterValue) : undefined}
-                style={({ hovered }) => [styles.categoryTag, hovered && canFilter && styles.categoryTagHovered]}
+                style={({ hovered }) => [
+                  styles.categoryTag,
+                  canFilter && Platform.OS === 'web' && styles.webCategoryTarget,
+                  hovered && canFilter && styles.categoryTagHovered,
+                ]}
                 disabled={!canFilter}
                 accessibilityRole={categoryRole}
                 accessibilityLabel={categoryLabel}
@@ -247,6 +251,11 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         transition: 'background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease' as any,
       },
     }),
+  },
+  webCategoryTarget: {
+    minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+    minWidth: DESIGN_TOKENS.touchTarget.minWidth,
+    maxWidth: '100%',
   },
   // Наведение мыши на кликабельную категорию — состояние `hovered` у Pressable:
   // ключ-псевдокласс в StyleSheet react-native-web компилирует в битое правило (#2036).

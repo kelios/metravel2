@@ -258,7 +258,7 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
 
       expect(mobile).toContain('[data-travel-first-screen="heading"]{order:-1}')
       expect(mobile).toMatch(/\[data-travel-first-screen="title"\]\{order:-1;/)
-      expect(mobile).toMatch(/\[data-travel-first-screen="meta"\]\{order:-1;display:block;height:20px;/)
+      expect(mobile).toMatch(/\[data-travel-first-screen="meta"\]\{order:-1;display:block;height:44px;/)
       // Never clipped: post-deploy SEO check rejects a clamped travel H1.
       for (const block of [mobile, desktop]) {
         const titleRule = block.match(/\[data-travel-first-screen="title"\]\{([^}]*)\}/)?.[1] ?? ''
@@ -282,8 +282,9 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
       expect(outside).not.toContain('data-travel-quick-jumps')
       const sidebarStart = rest.indexOf('@media(min-width:1280px){')
       expect(sidebarStart).toBeGreaterThan(-1)
-      expect(rest.slice(0, sidebarStart)).not.toContain('data-travel-quick-jumps')
-      expect(rest.slice(sidebarStart)).toContain('[data-travel-quick-jumps="true"]{display:none!important}')
+      const hideQuickJumps = '[data-travel-quick-jumps="true"]{display:none!important}'
+      expect(rest.slice(0, sidebarStart)).not.toContain(hideQuickJumps)
+      expect(rest.slice(sidebarStart)).toContain(hideQuickJumps)
     })
 
     it('omits the meta line when the travel has no author, date, days or country', () => {
