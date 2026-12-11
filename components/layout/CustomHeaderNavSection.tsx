@@ -8,7 +8,8 @@ import { globalFocusStyles } from '@/styles/globalFocus';
 import { useThemedColors } from '@/hooks/useTheme';
 import { handleHeaderNavPress } from './customHeaderNavModel';
 import NavigationIcon from './NavigationIcon';
-import { webDataSetProps } from '@/utils/webProps';
+import { webAccessibilityProps, webDataSetProps } from '@/utils/webProps';
+import { translate as i18nT } from '@/i18n';
 import { useLocalizedNavHref } from '@/hooks/useLocalizedNavHref';
 import { usePlacesCatalogNavigation } from '@/hooks/usePlacesCatalogNavigation';
 import { placesCatalogHref } from '@/utils/placesCatalogAnalytics';
@@ -101,5 +102,16 @@ export default function CustomHeaderNavSection({
       {DESKTOP_BAR_NAV_ITEMS.filter(item => item !== books).map(renderItem)}
     </ScrollView>
   );
-  return books ? <View style={[styles.navScroll, styles.navRow]}>{scroll}{renderItem(books)}</View> : scroll;
+  if (!books) return scroll;
+  return (
+    <View
+      style={[styles.navScroll, styles.navRow]}
+      {...webAccessibilityProps({
+        role: 'navigation',
+        'aria-label': i18nT('navigation:components.layout.AccountMenu.navigatsiya_13ffe5a4'),
+      })}
+    >
+      {scroll}{renderItem(books)}
+    </View>
+  );
 }

@@ -7,7 +7,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { useLocalizedNavHref } from '@/hooks/useLocalizedNavHref'
 import { translate as i18nT } from '@/i18n'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
-import { webViewStyle } from '@/utils/webProps'
+import { webAccessibilityProps, webViewStyle } from '@/utils/webProps'
 import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles'
 import NavigationIcon from './NavigationIcon'
 import { BOTTOM_DOCK_HEIGHT, BOTTOM_DOCK_ITEM_DEFS, normalizeBottomDockActivePath, requestOpenDockMore } from './bottomDockItemDefs'
@@ -31,11 +31,17 @@ export default function WebMobileDockShell() {
     event.preventDefault()
     router.navigate(route)
   }
+  const navigationLabel = i18nT('navigation:components.layout.BottomDock.navigatsiya_24d0f434')
   return (
-    <View testID="web-mobile-dock-shell" style={[styles.shell, breakpointStyle(WEB_MOBILE_DOCK_LAYOUT, 'shell', false)]} {...breakpointLayoutProps(WEB_MOBILE_DOCK_LAYOUT, 'shell')}>
+    <View
+      testID="web-mobile-dock-shell"
+      style={[styles.shell, breakpointStyle(WEB_MOBILE_DOCK_LAYOUT, 'shell', false)]}
+      {...breakpointLayoutProps(WEB_MOBILE_DOCK_LAYOUT, 'shell')}
+      {...webAccessibilityProps({ role: 'navigation', 'aria-label': navigationLabel })}
+    >
       <View testID="footer-dock-wrapper" style={styles.wrapper}>
         <View testID="footer-dock-measure" style={styles.measure}>
-          <View testID="footer-dock-row" style={styles.row} {...getTabListA11yProps()} accessibilityLabel={i18nT('navigation:components.layout.BottomDock.navigatsiya_24d0f434')}>
+          <View testID="footer-dock-row" style={styles.row} {...getTabListA11yProps()} accessibilityLabel={navigationLabel}>
             {BOTTOM_DOCK_ITEM_DEFS.map(item => {
               const active = activePath === String(item.route)
               const tabProps = getTabA11yProps(active)

@@ -18,7 +18,8 @@ import { translate as i18nT } from '@/i18n'
  * с его состоянием и прокруткой (`backBehavior: 'fullHistory'`). Поэтому экран
  * остаётся в DOM, но становится `inert` + `aria-hidden`: браузер исключает его
  * из фокуса, кликов и дерева скринридера. `display: none` также исключает
- * отрисовку прежнего экрана. В фокусе `display: contents` сохраняет раскладку.
+ * отрисовку прежнего экрана. В фокусе `display: contents` сохраняет раскладку
+ * экранов со своей семантикой; для общего main нужен видимый бокс в AX-дереве.
  * Одна и та же обёртка сохраняет дерево экрана при смене фокуса и гидрации.
  */
 export function inactiveScreenWebAttributes(isFocused: boolean) {
@@ -30,13 +31,18 @@ export function InactiveScreenBoundary({ children }: { children: ReactNode }) {
   const isFocused = useIsFocused()
   const pathname = usePathname()
   if (Platform.OS !== 'web') return <>{children}</>
+  const hasSharedMain = isFocused && (pathname === '/' || pathname === '/search' || pathname === '/travelsby')
+  const style = hasSharedMain
+    ? { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }
+    : { display: isFocused ? 'contents' : 'none' }
   // Expo renders the header before descriptor.render(). This out-of-flow
   // anchor starts the active route's own tab order without resizing its scene.
   return React.createElement(
     'div',
     {
       'data-screen-boundary': isFocused ? 'active' : 'inactive',
-      style: { display: isFocused ? 'contents' : 'none' },
+      role: hasSharedMain ? 'main' : undefined,
+      style,
       ...inactiveScreenWebAttributes(isFocused),
     },
     isFocused && hasPostHeaderSkipTarget(pathname) && !hasRouteOwnedMainLandmark(pathname)

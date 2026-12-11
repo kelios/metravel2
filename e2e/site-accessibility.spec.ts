@@ -68,6 +68,31 @@ for(const width of [390,1440]){
       expect(hydrationFailures).toEqual([])
     })
 
+    test('@smoke exposes one main and named primary navigation on the public catalogues (#3908)', async ({ page }) => {
+      for (const [pathname, skipTarget] of [
+        ['/', '#route-main-content'],
+        ['/search', '#route-main-content'],
+        ['/travelsby', '#main-content'],
+      ]) {
+        const response = await page.goto(pathname, { waitUntil: 'domcontentloaded' })
+        expect(response?.status()).toBe(200)
+        const main = page.getByRole('main')
+        await expect(main).toHaveCount(1)
+        await expect(main).toHaveAttribute('data-screen-boundary', 'active')
+
+        const primary = mobile
+          ? page.getByTestId('web-mobile-dock-shell').and(page.getByRole('navigation', { name: 'Навигация', exact: true }))
+          : page.getByTestId('main-header').getByRole('navigation', { name: 'Навигация', exact: true })
+        await expect(primary).toBeVisible()
+        await expect(primary.locator('a[href]').first()).toBeVisible()
+
+        const skip = page.locator(`a[href="${skipTarget}"]`)
+        await skip.focus()
+        await page.keyboard.press('Enter')
+        await expect(page.locator(skipTarget)).toBeFocused()
+      }
+    })
+
     test('@smoke visits content below the header on Home, search, Back and a long article (#3635)',async({page})=>{
       const main=page.locator('#route-main-content')
       const skip=page.locator('a[href="#route-main-content"]')
@@ -120,6 +145,9 @@ for(const width of [390,1440]){
 
       await mockFallbackTravelDetails(page,{description:'<p>Длинный текст маршрута. '.repeat(800)+'</p>'})
       await page.goto(`/travels/${FALLBACK_TRAVEL_SLUG}`,{waitUntil:'domcontentloaded'})
+      const articleMain = page.getByRole('main')
+      await expect(articleMain).toHaveCount(1)
+      await expect(articleMain).toHaveAttribute('id', 'travel-main-content')
       await useContentSkip()
     })
 

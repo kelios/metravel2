@@ -38,16 +38,35 @@ describe('InactiveScreenBoundary (#2910)', () => {
     mockTabsProps.length = 0
   })
 
-  it('keeps the focused web screen fully interactive and layout-neutral', () => {
+  it.each(['/', '/search'])('provides one active web main and preserves the skip target on %s', (pathname) => {
     Platform.OS = 'web'
+    mockPathname = pathname
     const out = html(<InactiveScreenBoundary><button>Добавить в план</button></InactiveScreenBoundary>)
     expect(out).toContain('data-screen-boundary="active"')
-    expect(out).toContain('display:contents')
+    expect(out).toContain('role="main"')
+    expect(out).toContain('display:flex')
     expect(out).not.toContain('inert')
     expect(out).not.toContain('aria-hidden')
     expect(out.match(/id="route-main-content"/g)).toHaveLength(1)
     expect(out.indexOf('id="route-main-content"')).toBeLessThan(out.indexOf('<button>'))
     expect(out).toContain('tabindex="-1"')
+  })
+
+  it('provides the Belarus catalog main while preserving its root skip target', () => {
+    Platform.OS = 'web'
+    mockPathname = '/travelsby'
+    const out = html(<InactiveScreenBoundary><button>Маршрут</button></InactiveScreenBoundary>)
+    expect(out).toContain('role="main"')
+    expect(out).not.toContain('id="route-main-content"')
+  })
+
+  it.each(['/books', '/quests', '/travels/route'])('leaves the route-owned landmark on %s', (pathname) => {
+    Platform.OS = 'web'
+    mockPathname = pathname
+    const out = html(<InactiveScreenBoundary><main>Page</main></InactiveScreenBoundary>)
+    expect(out).toContain('display:contents')
+    expect(out).toContain('<main>Page</main>')
+    expect(out).not.toContain('role="main"')
   })
 
   it.each(['/offline', '/roulette'])('does not duplicate the main landmark skip target on %s', (pathname) => {
@@ -66,6 +85,7 @@ describe('InactiveScreenBoundary (#2910)', () => {
     expect(out).toContain('display:none')
     expect(out).toContain('inert=""')
     expect(out).toContain('aria-hidden="true"')
+    expect(out).not.toContain('role="main"')
     expect(out).toContain('Добавить в план')
     expect(out).not.toContain('id="route-main-content"')
   })
