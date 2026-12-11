@@ -1,11 +1,11 @@
 ## Why
 
-During the December 10 checks for #3909, a 3.5-second delay or controlled 503 left 1040–1244 px of blank space under Excursions on eligible articles. Ticket #3914 covers the site's response to those states.
+During the December 10 checks for #3909, a 3.5-second delay or controlled 503 left 1040–1244 px of blank space under Excursions on eligible articles. On December 11 the first compact-state fix kept the error case stable, but real offers expanded the section from 134 px to 1056–1074 px. The resulting layout shifts were 0.31474 on mobile and up to 0.14499 on desktop.
 
 ## What Changes
 
 - Show a compact, localized status while the article's partner offers are loading and when the request cannot complete.
-- Keep the article heading and anchor available during loading and failure. Show the real offers after a successful response and preserve the reader's scroll position.
+- Keep the article heading and anchor available in every state. Present real offers in a stable preview with an accessible scroll region for the full selection.
 
 ## Capabilities
 

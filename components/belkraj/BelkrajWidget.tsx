@@ -94,8 +94,9 @@ function BelkrajWidgetFrame({
     // Defer the third-party iframe until the slot approaches the viewport.
     const [shouldLoad, setShouldLoad] = useState(false);
     const [status, setStatus] = useState<WidgetStatus>('pending');
-    const hasCompactStatus = renderStatus != null;
-    const showCompactStatus = hasCompactStatus && status !== 'ready';
+    const usePreview = renderStatus != null;
+    const previewReady = usePreview && status === 'ready';
+    const showStatus = usePreview && status !== 'ready';
 
     const responsiveWidth = useResponsiveWidth();
     const calculatedHeight = useMemo(
@@ -144,7 +145,7 @@ function BelkrajWidgetFrame({
         let timedOut = false;
         // A cross-origin load event also fires for HTTP errors. Only the current
         // frame's height handshake demonstrates that the partner script is alive.
-        const deadline = hasCompactStatus ? window.setTimeout(() => {
+        const deadline = usePreview ? window.setTimeout(() => {
             timedOut = true;
             setStatus('unavailable');
         }, WIDGET_READY_TIMEOUT_MS) : undefined;
@@ -158,7 +159,7 @@ function BelkrajWidgetFrame({
             const nextHeight = Number(data.payload?.height);
             if (!Number.isFinite(nextHeight) || nextHeight <= 0) return;
 
-            if (hasCompactStatus) {
+            if (usePreview) {
                 window.clearTimeout(deadline);
                 setStatus('ready');
             }
@@ -175,7 +176,7 @@ function BelkrajWidgetFrame({
             resizeSyncTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
             resizeSyncTimeoutsRef.current = [];
         };
-    }, [hasCompactStatus, shouldLoad, syncHeight, widgetId]);
+    }, [usePreview, shouldLoad, syncHeight, widgetId]);
 
     const handleIframeLoad = () => {
         resizeSyncTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
@@ -187,7 +188,19 @@ function BelkrajWidgetFrame({
         <div
             ref={containerRef}
             className={className ?? 'belkraj-slot'}
-            style={showCompactStatus ? { position: 'relative', overflow: 'hidden' } : {
+            role={previewReady ? 'region' : undefined}
+            aria-label={previewReady ? i18nT('shared:components.belkraj.BelkrajWidget.nativeLinkTitle') : undefined}
+            tabIndex={previewReady ? 0 : undefined}
+            style={usePreview ? {
+                // The article owns this viewport. The full-height iframe scrolls
+                // inside it without changing where the rest of the article starts.
+                height: '100%',
+                position: 'relative',
+                outlineOffset: -2,
+                overflowX: 'hidden',
+                overflowY: previewReady ? 'auto' : 'hidden',
+                ...(previewReady ? { background: BELKRAJ_WIDGET_SURFACE, colorScheme: 'light' } : null),
+            } : {
                 borderRadius: 12,
                 overflow: allowScroll ? 'auto' : 'hidden',
                 overflowX: 'hidden',
@@ -211,7 +224,7 @@ function BelkrajWidgetFrame({
                 } : { height: finalHeight }),
             }}
         >
-            {showCompactStatus && renderStatus?.(status)}
+            {showStatus && renderStatus?.(status)}
             {shouldLoad && status !== 'unavailable' ? (
                 <iframe
                     ref={iframeRef}
@@ -222,8 +235,8 @@ function BelkrajWidgetFrame({
                     loading="lazy"
                     scrolling={allowScroll ? 'yes' : 'no'}
                     frameBorder={0}
-                    aria-hidden={showCompactStatus || undefined}
-                    tabIndex={showCompactStatus ? -1 : undefined}
+                    aria-hidden={showStatus || undefined}
+                    tabIndex={showStatus ? -1 : undefined}
                     onLoad={handleIframeLoad}
                     style={{
                         width: '100%',
@@ -232,7 +245,7 @@ function BelkrajWidgetFrame({
                         border: 'none',
                         pointerEvents: 'auto',
                         ...(allowScroll ? { touchAction: 'pan-y' as const } : null),
-                        ...(showCompactStatus ? { position: 'absolute', top: 0, left: 0, visibility: 'hidden' } : null),
+                        ...(showStatus ? { position: 'absolute', top: 0, left: 0, visibility: 'hidden' } : null),
                     }}
                 />
             ) : null}

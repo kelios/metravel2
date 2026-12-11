@@ -208,25 +208,27 @@ it('keeps the first added point in view when the points block grows beside a vis
 async function scene(natural: boolean) {
   mockEligible = true
   mockWidgetReady = false
+  mockViewportWidth = 390
   mockWidgetGate = new Promise(resolve => { mockResolveWidget = resolve })
   const host = document.createElement('div'), owner = document.createElement('div'), mount = document.createElement('div')
   owner.style.overflowY = 'auto'
   owner.append(mount); host.append(owner); document.body.append(host)
   const initialTop = 43000
   const sectionChromeHeight = 100 + 32
-  const pendingExcursionsHeight = 64 + sectionChromeHeight
+  const mobilePreviewHeight = 208
   const otherMapSectionsHeight = 1430
-  const pendingMapSlotHeight = otherMapSectionsHeight + pendingExcursionsHeight
+  const pendingMapSlotHeight = otherMapSectionsHeight + mobilePreviewHeight + sectionChromeHeight
   let top = initialTop
   const writes: number[] = []
   const anchors = { map: { current: null }, points: { current: null }, excursions: { current: null } }
   const node = (id: string) => mount.querySelector<HTMLElement>(`[data-testid="${id}"]`)
   const height = (id: string) => Number.parseFloat(node(id)?.style.height || '0')
   const intrinsicExcursions = () => {
-    if (!mockEligible) return 0
-    const widget = node('widget-payload')
-    // Both the pending slot and the ready iframe include the section chrome.
-    return widget ? Number.parseFloat(widget.style.height) + sectionChromeHeight : pendingExcursionsHeight
+    const preview = node('travel-excursions-preview')
+    if (!preview) return 0
+    // JSDOM has no layout engine. At 390 px the clamp resolves to its minimum.
+    const previewHeight = preview.style.height.startsWith('clamp(') ? mobilePreviewHeight : height('travel-excursions-preview')
+    return previewHeight + sectionChromeHeight
   }
   const excursionsFlow = () => node('travel-details-excursions-transition') ? height('travel-details-excursions-transition') : intrinsicExcursions()
   const mapTop = () => -1578.125 - (owner.scrollTop - initialTop)
@@ -273,49 +275,59 @@ async function scene(natural: boolean) {
     }
   }
   return {
-    node, height, anchors, owner, writes,
+    node, height, anchors, owner, writes, pendingMapSlotHeight,
     resolve: async () => { await React.act(async () => { mockWidgetReady = true; mockResolveWidget(); await mockWidgetGate }) },
-    grow: (next: number) => { node('widget-payload')!.style.height = `${next}px` },
+    growFrame: (next: number) => { node('widget-payload')!.style.height = `${next}px` },
+    resizePreview: (next: number) => { node('travel-excursions-preview')!.style.height = `${next}px` },
     notify: () => React.act(() => { notify('travel-details-excursions-transition'); notify('map-slot') }),
     clear: async () => { await React.act(async () => { mockEligible = false; root.render(tree()) }) },
     cleanup: async () => { await React.act(async () => root.unmount()); host.remove(); HTMLElement.prototype.getBoundingClientRect = originalRect },
   }
 }
 
-it.each([false, true])('keeps the Excursions anchor through fallback resolution and preserves Map/Points (natural=%s)', async natural => {
+it.each([false, true])('keeps the Excursions footprint and preserves Map/Points through outer resize (natural=%s)', async natural => {
   const f = await scene(natural)
   try {
     expect(f.node('widget-payload')).toBeNull()
     const excursions = f.anchors.excursions.current as unknown as HTMLElement
     expect(excursions.getAttribute('data-section-key')).toBe('excursions')
-    expect(excursions.querySelector('[role="status"]')?.textContent).toContain('zagruzka_ekskursiy')
-    expect(f.height('map-slot')).toBe(1626)
+    const preview = f.node('travel-excursions-preview')!
+    const previewHeight = preview.style.height
+    expect(previewHeight).toMatch(/clamp\(208px, 30vw, 324px\)/)
+    expect(preview.querySelector('[role="status"]')?.textContent).toContain('zagruzka_ekskursiy')
+    expect(f.height('map-slot')).toBe(f.pendingMapSlotHeight)
     expect(f.writes).toEqual([])
     const pointsBefore = f.node('travel-details-points')!.getBoundingClientRect().top
     const mapBefore = (f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top
     const sidebarBefore = f.node('following-sidebar')!.getBoundingClientRect().top
     await f.resolve()
-    expect(f.node('widget-payload')).not.toBeNull()
-    // This fails without the leaf owner: production Points−638→284 before
-    // the aggregate map-slot ResizeObserver can update its fixed height.
+    expect(f.node('travel-excursions-preview')).toBe(preview)
+    expect(preview.style.height).toBe(previewHeight)
+    expect(preview.contains(f.node('widget-payload'))).toBe(true)
+    f.notify()
     expect(f.node('travel-details-points')!.getBoundingClientRect().top).toBe(pointsBefore)
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     expect(f.owner.scrollTop).toBe(43000)
+    expect(f.height('map-slot')).toBe(f.pendingMapSlotHeight)
+    expect(f.writes).toEqual([])
+
+    f.growFrame(1214)
     f.notify()
-    expect(f.height('map-slot')).toBe(2512)
-    expect(f.owner.scrollTop).toBe(43886)
+    expect(f.height('map-slot')).toBe(f.pendingMapSlotHeight)
+    expect(f.owner.scrollTop).toBe(43000)
+    expect(f.writes).toEqual([])
     expect(f.node('travel-details-points')!.getBoundingClientRect().top).toBe(pointsBefore)
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     expect(f.node('following-sidebar')!.getBoundingClientRect().top).toBe(sidebarBefore)
     expect(f.anchors.excursions.current).toBe(excursions)
-    expect(f.writes).toHaveLength(natural ? 0 : 1)
-    f.writes.length = 0
-    f.grow(1214)
+
+    // A real resize of the outer preview must still use the existing leaf owner.
+    f.resizePreview(1214)
     expect(f.node('travel-details-points')!.getBoundingClientRect().top).toBe(pointsBefore)
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     f.notify()
     expect(f.height('map-slot')).toBe(2776)
-    expect(f.owner.scrollTop).toBe(44150)
+    expect(f.owner.scrollTop).toBe(44006)
     expect(f.node('travel-details-points')!.getBoundingClientRect().top).toBe(pointsBefore)
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     expect(f.writes).toHaveLength(natural ? 0 : 1)
@@ -325,7 +337,7 @@ it.each([false, true])('keeps the Excursions anchor through fallback resolution 
     expect(f.height('travel-details-excursions-transition')).toBe(0)
     expect(f.node('travel-details-excursions-transition')!.style.minHeight).toBe('')
     expect(f.height('map-slot')).toBe(1430)
-    expect(f.owner.scrollTop).toBe(42804)
+    expect(f.owner.scrollTop).toBe(42660)
     expect(f.node('travel-details-points')!.getBoundingClientRect().top).toBe(pointsBefore)
     expect((f.anchors.map.current as unknown as HTMLElement).getBoundingClientRect().top).toBe(mapBefore)
     expect(f.writes).toHaveLength(natural ? 0 : 1)

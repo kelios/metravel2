@@ -12,7 +12,8 @@ import { getAccessibilityRole } from '@/utils/a11y'
 
 const EXCURSION_CONTAINER_STYLE = { marginTop: 12 } as const
 const EXCURSION_FALLBACK_STYLE = { minHeight: 160, paddingVertical: 16, alignItems: 'center' as const }
-const EXCURSION_STATUS_STYLE = { minHeight: 64, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 } as const
+const EXCURSION_STATUS_STYLE = { height: '100%', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 } as const
+const EXCURSION_PREVIEW_STYLE = { height: 'clamp(208px, 30vw, 324px)' } as const
 
 const LazyBelkrajWidget = React.lazy(() => import('@/components/belkraj/BelkrajWidget'))
 
@@ -88,7 +89,9 @@ export const ExcursionsSection: React.FC<{
 
       <View style={[EXCURSION_CONTAINER_STYLE, styles.excursionsWidgetCard]}>
         {Platform.OS === 'web' ? (
-          <Suspense fallback={renderStatus('pending')}>{widget}</Suspense>
+          <div data-testid="travel-excursions-preview" style={EXCURSION_PREVIEW_STYLE}>
+            <Suspense fallback={renderStatus('pending')}>{widget}</Suspense>
+          </div>
         ) : widget}
       </View>
     </View>
