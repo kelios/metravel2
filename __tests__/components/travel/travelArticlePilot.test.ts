@@ -1,4 +1,4 @@
-import { selectTravelArticleNextAction } from '@/components/travel/details/sections/TravelArticleNextAction'
+import { selectTravelArticleNextAction } from '@/components/travel/details/sections/selectTravelArticleNextAction'
 import { selectTravelArticlePracticalDetails } from '@/components/travel/details/travelArticlePracticalDetails'
 import type { TravelLinkGraph } from '@/utils/travelLinkGraph'
 

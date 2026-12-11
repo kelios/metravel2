@@ -28,7 +28,7 @@ import TravelRouteTasksSlot from './TravelRouteTasksSlot'
 import { useTravelLoaderPayload } from '../travelLoaderData'
 import { TravelDetailsDeferredTransition } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import TravelRegisterCtaSection from './TravelRegisterCtaSection'
-import { selectTravelArticleNextAction, TravelArticleNextAction } from './TravelArticleNextAction'
+import { selectTravelArticleNextAction } from './selectTravelArticleNextAction'
 import TravelArticleShareTripCta from './TravelArticleShareTripCta'
 import { translate as i18nT } from '@/i18n'
 import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles'
@@ -36,9 +36,13 @@ import { buildTravelPath } from '@/utils/routePaths'
 import { getPublishedTravelAnalyticsId } from '@/utils/travelDetailAnalytics'
 import { ArticleAnswerNativeTargetsContext, useTravelArticleAnswerBody } from '../useTravelArticleAnswer'
 
-// Один async-чанк с медалями автора в сайдбаре (travelAchievementWidgets).
+// Один async-чанк отложенных виджетов страницы (travelPageDeferredWidgets):
+// медали автора в сайдбаре, плашка peer-badge и ссылка «что дальше» под статьёй.
 const TravelPeerBadgePrompt = React.lazy(() =>
-  Promise.resolve(import('../travelAchievementWidgets')).then((m) => ({ default: m.TravelPeerBadgePrompt })),
+  Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelPeerBadgePrompt })),
+)
+const TravelArticleNextAction = React.lazy(() =>
+  Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelArticleNextAction })),
 )
 
 
@@ -204,7 +208,9 @@ export const TravelDetailsContentSection: React.FC<{
                 />
               </ArticleAnswerNativeTargetsContext.Provider>
               {nextArticleAction ? (
-                <TravelArticleNextAction action={nextArticleAction} travel={travel} isMobile={isMobile} />
+                <Suspense fallback={null}>
+                  <TravelArticleNextAction action={nextArticleAction} travel={travel} isMobile={isMobile} />
+                </Suspense>
               ) : null}
               <TravelColoringSlot key={travel.id} travelId={travel.id} />
 

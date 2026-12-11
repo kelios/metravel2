@@ -20,9 +20,9 @@ import { webTitleRef } from '@/utils/webProps'
 import { travelAuthorProfilePath } from '@/utils/travelAuthorProfile'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 
-// Один async-чанк с плашкой peer-badge статьи (travelAchievementWidgets).
+// Один async-чанк отложенных виджетов страницы (travelPageDeferredWidgets).
 const AuthorPublicationMedals = lazy(() =>
-  Promise.resolve(import('@/components/travel/details/travelAchievementWidgets')).then((m) => ({ default: m.AuthorPublicationMedals })),
+  Promise.resolve(import('@/components/travel/details/travelPageDeferredWidgets')).then((m) => ({ default: m.AuthorPublicationMedals })),
 )
 
 
