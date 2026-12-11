@@ -17,7 +17,7 @@ it('uses the same parameterized geometry for the old shell and the visible respo
   expect(css).toContain(`calc(100vw - ${HOME_BOOK_GEOMETRY.horizontalReserve}px)`);
   expect(css).toContain(`height:var(--home-book-height)!important`);
   expect(css).toContain('max(24px,min(');
-  expect(css).toContain('max(12px,min(');
+  expect(css).toContain('max(16px,min(');
   for (const cap of [1200, 1360, 1520]) expect(css).toContain(`),${cap}px)!important`);
 });
 
@@ -55,4 +55,20 @@ it('repairs only its generated region and rejects ambiguous or reordered ownersh
 it('keeps caption background and text colors under the common photo token at every breakpoint', () => {
   expect(HOME_RESPONSIVE_WEB_CSS).not.toMatch(/\[data-home-primary-overlay\]\{[^}]*background-/);
   expect(HOME_RESPONSIVE_WEB_CSS).not.toMatch(/\[data-home-primary-subtitle\]\{[^}]*color:/);
+});
+
+
+it('reserves the lazy FAQ on web without clipping the loaded answers', () => {
+  const slot = '[data-home-runtime-layout] [style*="var(--home-gap-faq)"]';
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain('--home-height-faq:748px');
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain('--home-height-faq:922px');
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${slot}{min-height:var(--home-height-faq)!important}`);
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${slot}:not(:has([data-testid="home-faq"]))>*{display:none!important}`);
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${slot}:not(:has([data-testid="home-faq"]))::before`);
+});
+
+
+it('keeps every mobile popular route in one scrollable row with its existing catalogue action', () => {
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain('grid-auto-flow:column;grid-auto-columns:minmax(0,44%);overflow-x:auto');
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain('[data-home-popular-see-all]{display:flex!important;min-height:44px!important}');
 });

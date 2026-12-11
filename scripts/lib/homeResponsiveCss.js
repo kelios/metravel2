@@ -9,13 +9,24 @@ const hero = '[data-home-responsive-hero="true"]';
 const book = `${hero} [data-home-book-wrapper]`;
 const left = `${hero} [data-home-book-left]`;
 const media = `${hero} [data-home-book-media]`;
+// The deferred Home wrapper already marks this slot through sectionGap('faq').
+// Keep the eager Home asset byte-identical by owning its reserve in this CSS.
+const faqSlot = '[data-home-runtime-layout] [style*="var(--home-gap-faq)"]';
+const faq = '[data-testid="home-faq"]';
+const faqPendingSlot = `${faqSlot}:not(:has(${faq}))`;
+
 
 // #3591: в сетке популярных маршрутов рамку фото задаёт ширина и инлайн aspectRatio 3:2
 // (фиксированная height ряда давала 172×165 с полями), а длинная подсказка поиска
 // получает многоточие. Правка живёт здесь, а не в JS-чанке главной: тот упирается в eager-бюджет.
 function buildHomeResponsiveCss() {
   return `
-[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-scroll-end:${homeWebScrollEndPadding(96)}}
+[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-height-faq:748px;--home-scroll-end:${homeWebScrollEndPadding(96)}}
+${faqSlot}{min-height:var(--home-height-faq)!important}
+${faqPendingSlot}>*{display:none!important}
+${faqPendingSlot}::before{content:"";display:block;width:calc(100% - 32px);max-width:680px;min-height:var(--home-height-faq);margin:0 auto;background:linear-gradient(var(--color-surfaceMuted) 0 0) center 48px/48% 28px no-repeat,repeating-linear-gradient(to bottom,var(--color-surfaceMuted) 0 64px,transparent 64px 80px) center 128px/100% calc(100% - 184px) no-repeat}
+@media(max-width:374px){[data-home-runtime-layout]{--home-height-faq:800px}}
+@media(min-width:480px){[data-home-runtime-layout]{--home-height-faq:922px}}
 ${hero}{padding-top:8px!important;padding-bottom:16px!important}
 ${hero} [data-home-hero-container]{padding:8px 16px!important;max-width:1920px!important}
 ${book}{position:relative!important;display:flex!important;flex-direction:column!important;gap:0!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0 auto!important;background-image:none!important;visibility:visible!important;overflow:visible!important}
@@ -57,6 +68,11 @@ ${hero} [data-home-popular-title]{font:700 14px/18px system-ui,-apple-system,san
 ${hero} [data-home-popular-subtitle]{font:400 12px/16px system-ui,-apple-system,sans-serif!important;color:var(--color-textMuted,var(--color-text-muted))!important}
 ${hero} [data-home-popular-see-all]{display:none!important}
 ${hero} [data-home-popular-card]>:first-child{height:auto!important}
+@media(max-width:767.98px){
+${hero} [data-home-responsive-popular] [data-home-popular-grid]{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,44%);overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding-bottom:4px}
+${hero} [data-home-popular-see-all]{display:flex!important;min-height:44px!important}
+}
+
 [data-home-quest-promo]{padding:12px 0!important}
 [data-home-quest-container]{padding:16px!important;max-width:1200px!important}
 [data-home-quest-header]{gap:6px!important;margin-bottom:20px!important}
@@ -109,6 +125,7 @@ ${hero} [data-home-book-accent]{color:var(--color-bookPageAccent)!important}
 ${hero} [data-home-book-subtitle]{font-family:Baskerville,Georgia,serif!important;max-width:88%!important;margin-top:10px!important;color:var(--color-bookPageTextMuted)!important}
 ${hero} [data-home-book-search] input{color:var(--color-bookPageText)!important}
 ${hero} [data-home-book-chapter],${hero} [data-home-book-notes]{display:flex!important}
+${hero} [data-home-book-chapter]>:first-child{font-size:12px!important;white-space:normal!important}
 ${hero} [data-home-book-notes]>div{margin-top:14px!important;margin-bottom:0!important;max-width:100%!important}
 ${hero} [data-home-book-note-text]{font-size:13px!important;line-height:16px!important}
 ${hero} [data-home-book-note-meta]{display:none!important}

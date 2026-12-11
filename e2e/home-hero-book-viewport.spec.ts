@@ -2,6 +2,7 @@ import { test, expect } from './fixtures'
 import type { Locator } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { preacceptCookies } from './helpers/navigation'
+import { viewportProfile } from './helpers/mobileProfile'
 
 // Visibility alone does not detect content clipped by nested book frames.
 async function clipping(locator: Locator) {
@@ -104,3 +105,45 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1279, height: 900
     await expect(input).toBeFocused()
   })
 }
+
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1440, height: 768 }]) {
+  test.describe(`home book reading at ${viewport.width}×${viewport.height} (#3900)`, () => {
+    test.use({ viewport, reducedMotion: 'reduce' })
+
+    test('keeps introductory type readable and shows both search actions', async ({ page }) => {
+      await preacceptCookies(page)
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      const bookPage = page.getByTestId('home-hero-left-page')
+      await expect(bookPage.getByTestId('home-hero-subtitle')).toHaveCSS('font-size', '16px')
+      const search = bookPage.getByRole('searchbox')
+      await search.focus()
+      await expect.poll(async () => (await clipping(search)).clipped).toBeLessThan(0.01)
+      const action = bookPage.getByRole('button', { name: 'Смотреть маршруты', exact: true })
+      await action.focus()
+      await expect.poll(async () => (await clipping(action)).clipped).toBeLessThan(0.01)
+      expect((await clipping(action)).height).toBeGreaterThanOrEqual(44)
+    })
+  })
+}
+
+test.describe('home route shelf at 390px (#3900)', () => {
+  test.use(viewportProfile({ width: 390, height: 844 }, true))
+
+  test('keeps four links on one line and leaves the route catalogue easy to reach', async ({ page }) => {
+    await preacceptCookies(page)
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const hero = page.getByTestId('home-hero')
+    const grid = hero.locator('[data-home-popular-grid]')
+    const links = grid.getByRole('link')
+    await expect(links).toHaveCount(4)
+    expect(await links.evaluateAll(cards => new Set(cards.map(card => Math.round(card.getBoundingClientRect().top))).size)).toBe(1)
+    expect(await grid.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
+    await links.last().focus()
+    await expect(links.last()).toBeFocused()
+    const catalogue = hero.locator('[data-home-popular-see-all]')
+    await expect(catalogue).toHaveAttribute('href', '/search')
+    await expect(catalogue).toHaveCSS('min-height', '44px')
+    await expect(page.locator('[data-home-quest-title]')).toBeAttached()
+  })
+})

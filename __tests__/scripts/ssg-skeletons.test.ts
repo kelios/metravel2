@@ -31,7 +31,7 @@ describe('ssg-skeletons', () => {
       }
       expect(css).toContain('--home-book-height:max(240px,min(calc(100vh - 180px)')
       expect(css).toContain('font-size:max(24px,min(2.8vw,74px,calc(var(--home-book-usable-height) * .1)))')
-      expect(css).toContain('font-size:max(12px,min(1.1vw,22px,calc(var(--home-book-usable-height) * .03)))')
+      expect(css).toContain('font-size:max(16px,min(1.1vw,22px,calc(var(--home-book-usable-height) * .03)))')
       expect(css).toContain('overflow-y:auto;overflow-x:hidden')
       expect(css).not.toContain('top:11.0%')
       const { homeGenerated1 } = require('../../i18n/locales/ru/generated/home_01')
