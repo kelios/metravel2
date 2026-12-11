@@ -15,10 +15,13 @@ jest.mock('@/api/miscOptimized', () => ({
 
 const OWNER = '7';
 
-jest.mock('@/stores/authStore', () => ({
-  useAuthStore: (selector: (s: { isAuthenticated: boolean; userId: string | null }) => unknown) =>
-    selector({ isAuthenticated: true, userId: OWNER }),
-}));
+jest.mock('@/stores/authStore', () => {
+  const getState = () => ({ isAuthenticated: true, userId: OWNER });
+  return {
+    useAuthStore: Object.assign((selector: (state: ReturnType<typeof getState>) => unknown) =>
+      selector(getState()), { getState }),
+  };
+});
 
 jest.mock('@/api/userPoints', () => ({
   userPointsApi: {

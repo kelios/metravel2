@@ -1,11 +1,26 @@
 import React from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Platform } from 'react-native';
 
 import { useSavedPointToggle, findSavedPointByCoord } from '@/hooks/map/useSavedPointToggle';
 import { userPointsApi } from '@/api/userPoints';
+import { ApiError } from '@/api/clientErrors';
+import { buildDetailedApiError } from '@/api/clientResponse';
 import { queryKeys } from '@/api/queryKeys';
 import type { ImportedPoint } from '@/types/userPoints';
+import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
+import { readSecureItem } from '@/utils/secureStorage';
+
+jest.mock('@/utils/fetchWithTimeout', () => ({
+  ...jest.requireActual('@/utils/fetchWithTimeout'),
+  fetchWithTimeout: jest.fn(),
+}));
+
+jest.mock('@/utils/secureStorage', () => ({
+  ...jest.requireActual('@/utils/secureStorage'),
+  readSecureItem: jest.fn(),
+}));
 
 jest.mock('@/api/userPoints', () => ({
   userPointsApi: {
@@ -20,12 +35,16 @@ let mockIsAuthenticated = true;
 // #1831: ключ коллекции несёт владельца, поэтому мок стора отдаёт и `userId` —
 // иначе набор писал бы в кэш не тот ключ, по которому ходит хук.
 const OWNER = '7';
+let mockUserId = OWNER;
 
 // Хук читает `isAuthenticated` и владельца из zustand-стора через селектор.
-jest.mock('@/stores/authStore', () => ({
-  useAuthStore: (selector: (s: { isAuthenticated: boolean; userId: string | null }) => unknown) =>
-    selector({ isAuthenticated: mockIsAuthenticated, userId: OWNER }),
-}));
+jest.mock('@/stores/authStore', () => {
+  const getState = () => ({ isAuthenticated: mockIsAuthenticated, userId: mockUserId });
+  return {
+    useAuthStore: Object.assign((selector: (state: ReturnType<typeof getState>) => unknown) =>
+      selector(getState()), { getState }),
+  };
+});
 
 const mockedApi = userPointsApi as jest.Mocked<typeof userPointsApi>;
 
@@ -67,6 +86,7 @@ describe('useSavedPointToggle — optimistic toggle', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsAuthenticated = true;
+    mockUserId = OWNER;
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -357,6 +377,88 @@ describe('useSavedPointToggle — optimistic toggle', () => {
     });
 
     await waitFor(() => expect(result.current.isSaved).toBe(false));
+  });
+
+  it('retries the map save once without stale category IDs and replaces the optimistic point', async () => {
+    mockedApi.getAllPins.mockResolvedValue([]);
+    mockedApi.createPoint
+      .mockRejectedValueOnce(buildDetailedApiError(400, 'Bad Request', '{"categoryIds":["Неизвестные категории: [123]."]}'))
+      .mockResolvedValueOnce(makePoint({ id: 777 }));
+
+    const { result } = await renderHook(() => useSavedPointToggle({ coord: COORD }), { wrapper });
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+
+    const point = { latitude: COORD.lat, longitude: COORD.lng };
+    await act(async () => {
+      await result.current.createPoint({ ...point, categoryIds: ['123'] });
+    });
+
+    expect(mockedApi.createPoint.mock.calls).toEqual([
+      [{ ...point, categoryIds: ['123'] }],
+      [point, expect.any(Function)],
+    ]);
+    await waitFor(() => expect(result.current.savedPointId).toBe(777));
+  });
+
+  it('does not send the retry if the owner changes while the API client reads credentials', async () => {
+    const originalPlatform = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      const actualApi = jest.requireActual<typeof import('@/api/userPoints')>('@/api/userPoints').userPointsApi;
+      mockedApi.getAllPins.mockResolvedValue([]);
+      mockedApi.createPoint.mockImplementationOnce(actualApi.createPoint).mockImplementationOnce(actualApi.createPoint);
+      jest.mocked(readSecureItem)
+        .mockResolvedValueOnce({ value: 'test-owner-token', unavailable: false })
+        .mockImplementationOnce(async () => {
+          mockUserId = '8';
+          return { value: 'test-next-owner-token', unavailable: false };
+        });
+      jest.mocked(fetchWithTimeout).mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        statusText: 'Bad Request',
+        text: async () => '{"categoryIds":["Неизвестные категории: [123]."]}',
+      } as Response);
+
+      const { result } = await renderHook(() => useSavedPointToggle({ coord: COORD }), { wrapper });
+      await waitFor(() => expect(result.current.isReady).toBe(true));
+
+      await act(async () => {
+        await expect(
+          result.current.createPoint({ latitude: COORD.lat, longitude: COORD.lng, categoryIds: ['123'] }),
+        ).rejects.toMatchObject({ status: 400 });
+      });
+
+      expect(readSecureItem).toHaveBeenCalledTimes(2);
+      expect(fetchWithTimeout).toHaveBeenCalledTimes(1);
+      expect(result.current.isSaved).toBe(false);
+      expect(queryClient.getQueryData(queryKeys.userPointsAll(OWNER))).toEqual([]);
+    } finally {
+      Platform.OS = originalPlatform;
+    }
+  });
+
+  it.each([
+    [400, { categoryIds: ['Unknown category'], name: ['Required'] }, 1],
+    [400, { categoryIds: null }, 1],
+    [400, { categoryIds: { 0: ['A valid integer is required.'] } }, 1],
+    [403, { categoryIds: ['Forbidden'] }, 1],
+    [400, { categoryIds: ['Unknown category'] }, 2],
+  ] as const)('rolls back on HTTP %i with %p after %i attempt(s)', async (status, data, attempts) => {
+    mockedApi.getAllPins.mockResolvedValue([]);
+    const error = new ApiError(status, 'Save rejected', data);
+    mockedApi.createPoint.mockRejectedValue(error);
+
+    const { result } = await renderHook(() => useSavedPointToggle({ coord: COORD }), { wrapper });
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+
+    await act(async () => {
+      await expect(
+        result.current.createPoint({ latitude: COORD.lat, longitude: COORD.lng, categoryIds: ['123'] }),
+      ).rejects.toBe(error);
+    });
+    expect(mockedApi.createPoint).toHaveBeenCalledTimes(attempts);
+    expect(result.current.isSaved).toBe(false);
   });
 
   it('removeSaved flips isSaved to false immediately, before the server responds', async () => {

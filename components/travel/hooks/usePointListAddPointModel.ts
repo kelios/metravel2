@@ -3,7 +3,7 @@ import * as ReactQuery from '@tanstack/react-query';
 
 import { userPointsApi } from '@/api/userPoints';
 import { queryKeys } from '@/api/queryKeys';
-import { removeSavedPointFromCollection, type SavedPointLike } from '@/hooks/map/useSavedPointToggle';
+import { createAutosavedPoint, removeSavedPointFromCollection, type SavedPointLike } from '@/hooks/map/useSavedPointToggle';
 import { toUserPointPin } from '@/components/UserPoints/userPointPin';
 import { DESIGN_COLORS } from '@/constants/designSystem';
 import { useAuth } from '@/context/AuthContext';
@@ -152,7 +152,7 @@ export function usePointListAddPointModel({
         await run({
           key: 'save-point',
           commit: async () => {
-        const created = await userPointsApi.createPoint(payload);
+        const created = await createAutosavedPoint(payload);
         // Летящее постраничное чтение коллекции (#1706) резолвится долго и
         // затёрло бы оптимистичную запись ниже — отменяем его заранее. Только
         // если коллекция уже прочитана: `cancelQueries` откатывает данные к

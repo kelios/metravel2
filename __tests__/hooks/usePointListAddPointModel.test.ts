@@ -1,6 +1,7 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 
 import { usePointListAddPointModel } from '@/components/travel/hooks/usePointListAddPointModel';
+import { ApiError } from '@/api/clientErrors';
 import { queryKeys } from '@/api/queryKeys';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -208,6 +209,31 @@ describe('usePointListAddPointModel', () => {
    * (`utils/rateLimiter.ts:58`, 60 запросов в минуту), и серия сохранений
    * упиралась бы в ложное 429. Серверная запись уже легла в кэш — рефетч лишний.
    */
+  it('shows the ordinary saved feedback after retrying without stale category IDs', async () => {
+    mockCreatePoint
+      .mockRejectedValueOnce(new ApiError(400, 'Unknown category', { categoryIds: ['Unknown category'] }))
+      .mockResolvedValueOnce({ id: 12, latitude: 53.9, longitude: 27.56 });
+
+    const { result } = await renderHook(() =>
+      usePointListAddPointModel({
+        categoryIdToName: new Map([['10', 'Озёра']]),
+        categoryNameToIds: new Map([['озёра', ['10']]]),
+      })
+    );
+
+    await act(async () => {
+      await result.current.handleAddPoint({ id: '4', address: 'Минск', coord: '53.9,27.56', categoryName: 'Озёра' });
+    });
+
+    expect(mockCreatePoint).toHaveBeenCalledTimes(2);
+    expect(mockCreatePoint.mock.calls[0][0].categoryIds).toEqual(['10']);
+    expect(mockCreatePoint.mock.calls[1][0]).not.toHaveProperty('categoryIds');
+    expect(mockSetQueryData).toHaveBeenCalledWith(queryKeys.userPointsAll(OWNER), expect.any(Function));
+    expect(mockShowToast).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'success', text1: 'Точка добавлена в «Мои точки»' })
+    );
+  });
+
   /**
    * Поле `color` на бэке — CharField(max_length=16). На web `DESIGN_TOKENS` отдаёт
    * `var(--color-travelPoint, #ff922b)` (33 символа), из-за чего POST падал 400

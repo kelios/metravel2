@@ -380,8 +380,11 @@ export const userPointsApi = {
     return apiClient.get<ImportedPoint>(`/user-points/${id}/`);
   },
   
-  async createPoint(point: Partial<ImportedPoint>) {
-    return apiClient.post<ImportedPoint>('/user-points/', point);
+  async createPoint(point: Partial<ImportedPoint>, beforeFetch?: () => void) {
+    const endpoint = '/user-points/';
+    return beforeFetch
+      ? apiClient.post<ImportedPoint>(endpoint, point, undefined, { beforeFetch })
+      : apiClient.post<ImportedPoint>(endpoint, point);
   },
   
   async updatePoint(id: number, updates: Partial<ImportedPoint>) {

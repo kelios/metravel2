@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { userPointsApi } from '@/api/userPoints';
+import { ApiError } from '@/api/clientErrors';
 import { queryKeys } from '@/api/queryKeys';
 import { userPointDetailsStore } from '@/components/UserPoints/userPointDetailsStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -9,6 +10,8 @@ import { useSavedPointsCollection } from '@/hooks/useSavedPointsCollection';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 import type { ImportedPoint, UserPointPin } from '@/types/userPoints';
 import { USER_POINTS_COLLECTION_STALE_TIME_MS, toUserPointPin } from '@/components/UserPoints/userPointPin';
+import { getSessionWriteMark } from '@/utils/authTokenStore';
+import { isRecord } from '@/utils/errorHelpers';
 
 /** Запись общей коллекции: пин (#3161) или полная карточка, записанная мутацией до перевода на пины. */
 export type SavedPointLike = UserPointPin | ImportedPoint;
@@ -110,6 +113,34 @@ export function findSavedPointByCoord(
 ): SavedPointLike | null {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   return findSavedPointInIndex(buildSavedPointCoordIndex(points), lat, lng);
+}
+
+export async function createAutosavedPoint(payload: Partial<ImportedPoint>): Promise<ImportedPoint> {
+  const ownerAtStart = useAuthStore.getState().userId;
+  const sessionAtStart = getSessionWriteMark();
+  try {
+    return await userPointsApi.createPoint(payload);
+  } catch (error) {
+    const { categoryIds, ...point } = payload;
+    if (!categoryIds?.length || !(error instanceof ApiError) || error.status !== 400) throw error;
+
+    const errors = error.data;
+    if (!isRecord(errors) || Object.keys(errors).length !== 1) throw error;
+    const messages = errors.categoryIds;
+    if (!Array.isArray(messages) || !messages.some((message) => typeof message === 'string' && message.trim())) {
+      throw error;
+    }
+
+    // The transport reads credentials asynchronously before sending the retry.
+    // Recheck the owner there as well as before starting the request.
+    const checkOriginalSession = () => {
+      if (useAuthStore.getState().userId !== ownerAtStart || getSessionWriteMark() !== sessionAtStart) {
+        throw error;
+      }
+    };
+    checkOriginalSession();
+    return userPointsApi.createPoint(point, checkOriginalSession);
+  }
 }
 
 /**
@@ -220,7 +251,7 @@ export function useSavedPointToggle({ coord, enabled = true }: UseSavedPointTogg
       ]);
       let created: ImportedPoint;
       try {
-        created = await userPointsApi.createPoint(payload);
+        created = await createAutosavedPoint(payload);
       } catch (e) {
         // Откат: убираем оптимистичную точку.
         queryClient.setQueryData<SavedPointLike[]>(key, (old) =>
