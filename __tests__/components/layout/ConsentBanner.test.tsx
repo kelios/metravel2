@@ -5,11 +5,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { act, fireEvent, render } from '@testing-library/react-native'
-import type { ComponentType } from 'react'
+import { createContext, type ComponentType } from 'react'
 import { Platform } from 'react-native'
 
 import { resources } from '@/i18n/resources'
-import { writeConsent } from '@/utils/consent'
+import { readConsent, writeConsent } from '@/utils/consent'
 import {
   getBottomChromeReserve,
   resetBottomChromeReserve,
@@ -17,13 +17,9 @@ import {
   setCriticalBottomChromeOwner,
 } from '@/utils/bottomChromeReserve'
 
-// #2135: на мобильном web текст баннера ограничен `numberOfLines={2}` (решение
-// дизайна: баннер компактный). На ширине 320 бокс текста — 262 px (320 − 2×16
-// отступы обёртки − 2×1 рамка − 2×12 паддинг), шрифт 11 px / 500. Прежний текст
-// в 80 символов занимал на 320 три строки в RU/BE/PL, и многоточие съедало конец
-// утверждения («…третьим лицам для …»). Лечится длиной строки во всех пяти
-// локалях, а не подъёмом `numberOfLines`.
-const MAX_BANNER_TEXT_LENGTH = 65
+// #3894: сообщение короткое во всех пяти локалях, две строки остаются
+// запасом для увеличенного шрифта и узкого окна.
+const MAX_BANNER_TEXT_LENGTH = 42
 const LOCALES = ['ru', 'be', 'uk', 'pl', 'en'] as const
 
 type NavigationBundle = Record<string, string>
@@ -47,9 +43,11 @@ const readBannerTextKey = (): string => {
   return match[1]
 }
 
+const MockPathnameContext = createContext('/')
+
 jest.mock('expo-router', () => ({
   __esModule: true,
-  usePathname: () => '/',
+  usePathname: () => jest.requireActual('react').useContext(MockPathnameContext),
   Link: ({ children }: { children: unknown }) => children,
 }))
 
@@ -71,9 +69,14 @@ jest.mock('@/hooks/useFooterOverlayOpen', () => ({
 
 jest.mock('@/utils/consent', () => ({
   __esModule: true,
-  readConsent: () => null,
+  readConsent: jest.fn(() => null),
   writeConsent: jest.fn(),
 }))
+
+afterEach(() => {
+  jest.mocked(readConsent).mockReset().mockReturnValue(null)
+  document.body.removeAttribute('data-consent-choice-made')
+})
 
 describe('ConsentBanner text (#2135)', () => {
   const bannerTextKey = readBannerTextKey()
@@ -148,6 +151,27 @@ describe('ConsentBanner choice buttons are addressable by testID (#2162)', () =>
     await act(() => screen.getByTestId(testID).props.onPress())
 
     expect(writeConsent).toHaveBeenCalledWith(expect.objectContaining({ necessary: true, analytics }))
+    expect(document.body.getAttribute('data-consent-choice-made')).toBe('true')
+  })
+
+  it('respects a decision saved in cookie settings on return to the map', async () => {
+    Platform.OS = 'web'
+    const ConsentBanner: ComponentType = require('@/components/layout/ConsentBanner').default
+    const renderPath = (pathname: string) => (
+      <MockPathnameContext.Provider value={pathname}><ConsentBanner /></MockPathnameContext.Provider>
+    )
+    const screen = await render(renderPath('/map'))
+    expect(screen.getByTestId('consent-banner')).toBeTruthy()
+
+    await screen.rerender(renderPath('/cookies'))
+    expect(screen.queryByTestId('consent-banner')).toBeNull()
+    expect(document.body.hasAttribute('data-consent-banner-open')).toBe(false)
+
+    jest.mocked(readConsent).mockReturnValue({ necessary: true, analytics: false, date: 'test' })
+    await screen.rerender(renderPath('/map'))
+    expect(screen.queryByTestId('consent-banner')).toBeNull()
+    expect(document.body.hasAttribute('data-consent-banner-open')).toBe(false)
+    expect(writeConsent).not.toHaveBeenCalled()
   })
 })
 
@@ -167,7 +191,7 @@ describe('ConsentBanner measured bottom reserve', () => {
   it('replaces the estimate with the rendered height so another panel can stack above consent', async () => {
     const ConsentBanner: ComponentType = require('@/components/layout/ConsentBanner').default
     const screen = await render(<ConsentBanner />)
-    expect(getBottomChromeReserve()).toBe(120)
+    expect(getBottomChromeReserve()).toBe(112)
 
     await fireEvent(screen.getByTestId('consent-banner'), 'layout', {
       nativeEvent: { layout: { height: 156, width: 288, x: 0, y: 0 } },
@@ -193,7 +217,7 @@ describe('ConsentBanner measured bottom reserve', () => {
     await fireEvent(screen.getByTestId('consent-banner'), 'layout', {
       nativeEvent: { layout: { height: 0, width: 0, x: 0, y: 0 } },
     })
-    expect(getBottomChromeReserve()).toBe(120)
+    expect(getBottomChromeReserve()).toBe(112)
 
     await screen.unmount()
     expect(getBottomChromeReserve()).toBe(0)

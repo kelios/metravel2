@@ -11,6 +11,7 @@ import Button from '@/components/ui/Button'
 import IconButton from '@/components/ui/IconButton'
 import { translate as i18nT } from '@/i18n'
 import { webAccessibilityProps } from '@/utils/webProps'
+import { readConsent } from '@/utils/consent'
 import { requestMapOnboardingRestart, registerMapOnboardingRestart, consumeMapOnboardingRestart } from './mapOnboardingCommands'
 import { MAP_ACTION_ICON } from './mapActionIcons'
 
@@ -70,11 +71,12 @@ function isMobileWebViewport() {
   return Math.min(getViewportWidth(), documentWidth || Number.MAX_SAFE_INTEGER) <= MOBILE_WEB_ONBOARDING_MAX_WIDTH
 }
 
-function isConsentBannerOpen() {
+function isConsentChoicePending() {
   if (!IS_WEB || typeof document === 'undefined') return false
   return (
     document.body?.getAttribute('data-consent-banner-open') === 'true' ||
-    document.documentElement?.getAttribute('data-consent-banner-open') === 'true'
+    document.documentElement?.getAttribute('data-consent-banner-open') === 'true' ||
+    (document.body?.getAttribute('data-consent-choice-made') !== 'true' && !readConsent())
   )
 }
 
@@ -291,7 +293,7 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
   )
   const [currentStep, setCurrentStep] = useState(0)
   const [visible, setVisible] = useState(false)
-  const [consentBannerOpen, setConsentBannerOpen] = useState(isConsentBannerOpen)
+  const [consentChoicePending, setConsentChoicePending] = useState(isConsentChoicePending)
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null)
   const overlayRef = useRef<ViewInstance>(null)
   const dialogRef = useRef<HTMLElement>(null)
@@ -307,7 +309,7 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
   const remeasureRef = useRef<() => void>(() => {})
   const [cardHeight, setCardHeight] = useState(0)
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const shouldSuspendAutoOpen = Boolean(suspendAutoOpen || (mobileWebCoachmark && consentBannerOpen))
+  const shouldSuspendAutoOpen = Boolean(suspendAutoOpen || (mobileWebCoachmark && consentChoicePending))
   // #2251 — overlays show one at a time (#607, #1008): a manual restart while the
   // cookie banner is open waits for it to close instead of covering it.
   const shown = visible && !shouldSuspendAutoOpen
@@ -323,12 +325,12 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
     if (!IS_WEB || !mobileWebCoachmark || typeof document === 'undefined') return
     const body = document.body
     if (!body) return
-    const update = () => setConsentBannerOpen(isConsentBannerOpen())
+    const update = () => setConsentChoicePending(isConsentChoicePending())
     update()
     const observer = new MutationObserver(update)
     observer.observe(body, {
       attributes: true,
-      attributeFilter: ['data-consent-banner-open'],
+      attributeFilter: ['data-consent-banner-open', 'data-consent-choice-made'],
     })
     return () => observer.disconnect()
   }, [mobileWebCoachmark])
@@ -358,7 +360,7 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
       if (IS_WEB && !mobileWebCoachmark) return
       if (shouldSuspendAutoOpen) return
       openTimerRef.current = setTimeout(() => {
-        if (!cancelled && !(mobileWebCoachmark && isConsentBannerOpen())) setVisible(true)
+        if (!cancelled && !(mobileWebCoachmark && isConsentChoicePending())) setVisible(true)
       }, ONBOARDING_DELAY_MS)
     })()
     return () => {

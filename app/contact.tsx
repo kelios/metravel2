@@ -31,6 +31,7 @@ function ContactScreen() {
   const styles = useAboutStyles()
   const { width } = useResponsive()
   const isWide = width >= 900
+  const isWeb = Platform.OS === 'web'
   const router = useRouter()
   const isFocused = useIsFocused()
   const scrollBottomPadding = useScrollBottomPadding(DESIGN_TOKENS.spacing.xl)
@@ -212,8 +213,12 @@ function ContactScreen() {
                   </View>
                 )}
 
-                <View style={isWide ? styles.twoColumns : styles.oneColumn} {...SCREEN_CONTENT_FIRST_PROPS}>
+                <View
+                  style={isWeb ? styles.contactWebColumns : isWide ? styles.twoColumns : styles.oneColumn}
+                  {...SCREEN_CONTENT_FIRST_PROPS}
+                >
                   <AboutIntroCard
+                    style={isWeb ? styles.contactWebColumn : undefined}
                     email={EMAIL}
                     onSendMail={sendMail}
                     onOpenUrl={openUrl}
@@ -227,7 +232,7 @@ function ContactScreen() {
                       ...(Platform.OS === 'web' ? { webBuildVersion } : {}),
                     }}
                   />
-                  <View style={isWide ? styles.column : null}>
+                  <View style={isWeb ? styles.contactWebColumn : isWide ? styles.column : undefined}>
                     <ContactForm
                       formId="contact-page"
                       response={response}

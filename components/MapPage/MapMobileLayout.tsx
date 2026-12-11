@@ -7,7 +7,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useSafeAreaInsetsSafe as useSafeAreaInsets } from '@/hooks/useSafeAreaInsetsSafe'
 import CatalogFilterCloseButton from '@/components/layout/CatalogFilterCloseButton'
-import { useDockReservePx } from '@/components/layout/bottomChromeInset'
+import { useBottomChromeReservePx } from '@/components/layout/bottomChromeInset'
 import { useBottomSheetStore } from '@/stores/bottomSheetStore'
 import { useMapPanelStore } from '@/stores/mapPanelStore'
 import { useRouteStore } from '@/stores/routeStore'
@@ -38,10 +38,6 @@ const IS_WEB = Platform.OS === 'web'
 const PHONE_COMPACT_LAYOUT_MAX_WIDTH = 430
 const PHONE_COMPACT_ACTIONS_MAX_WIDTH = 520
 const PHONE_STACKED_TOOLBAR_MAX_WIDTH = 360
-// Every mobile-web map surface ends flush at the real web dock. The previous
-// 104px sheet inset left a visible strip of map between an open panel and the
-// 56px dock, while selected-place cards already used the correct boundary.
-const WEB_MOBILE_CONSENT_BANNER_INSET = 112
 const NATIVE_DOCK_BREATHING_ROOM = 16
 
 export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
@@ -78,14 +74,13 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
 }) => {
   const colors = useThemedColors()
   const insets = useSafeAreaInsets()
-  const dockPx = useDockReservePx()
+  const bottomChromePx = useBottomChromeReservePx()
   const { width: viewportWidth } = useWindowDimensions()
   const isNarrow = viewportWidth <= PHONE_COMPACT_LAYOUT_MAX_WIDTH
   const compactSheetActions = viewportWidth <= PHONE_COMPACT_ACTIONS_MAX_WIDTH
   const stackSheetToolbar = viewportWidth <= PHONE_STACKED_TOOLBAR_MAX_WIDTH
 
   const bottomSheetRef = useRef<MapBottomSheetRef>(null)
-  const [consentBannerVisible, setConsentBannerVisible] = useState(false)
 
   // Контент шторки = list (по умолчанию) | filters (поиск/радиус/категории) | route.
   const [sheetContent, setSheetContent] = useState<SheetContentKind>('list')
@@ -255,27 +250,6 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
     openFiltersSheet,
     openRouteSheet,
   ])
-
-  useEffect(() => {
-    if (!IS_WEB || typeof document === 'undefined') return
-    const body = document.body
-    if (!body) return
-
-    const update = () => {
-      setConsentBannerVisible(
-        body.getAttribute('data-consent-banner-open') === 'true',
-      )
-    }
-    update()
-
-    const observer = new MutationObserver(update)
-    observer.observe(body, {
-      attributes: true,
-      attributeFilter: ['data-consent-banner-open'],
-    })
-
-    return () => observer.disconnect()
-  }, [])
 
   const derivations = useMapMobileDerivations(
     filtersContextProps,
@@ -527,12 +501,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
     sheetState === 'collapsed' &&
     !hasSelectedPlace
 
-  const bottomSheetInset = IS_WEB
-    ? dockPx + (consentBannerVisible ? WEB_MOBILE_CONSENT_BANNER_INSET : 0)
-    : dockPx + NATIVE_DOCK_BREATHING_ROOM
-  const selectedPlaceBottomInset = IS_WEB
-    ? dockPx + (consentBannerVisible ? WEB_MOBILE_CONSENT_BANNER_INSET : 0)
-    : bottomSheetInset
+  const bottomSheetInset = bottomChromePx + (IS_WEB ? 0 : NATIVE_DOCK_BREATHING_ROOM)
   const searchAreaButtonBottom = getSearchAreaButtonBottom(IS_WEB, isNarrow)
   // Нижнюю зону карты занимает ровно одна кнопка — «Искать в этой области».
   // Плашка empty-state встаёт НАД ней (высота pill 44 + воздух), а когда pill
@@ -780,7 +749,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
             userLocation={selectedPlaceUserLocation ?? null}
             onClose={handleClearSelectedPlace}
             topInset={insets?.top ?? 0}
-            bottomInset={selectedPlaceBottomInset}
+            bottomInset={bottomSheetInset}
             offerRouteEndpoints
           />
         )}

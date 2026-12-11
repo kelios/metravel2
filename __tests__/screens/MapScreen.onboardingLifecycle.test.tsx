@@ -1,6 +1,7 @@
 // RNTL auto cleanup flushes setImmediate before restoring fake timers. The
 // setup polyfill schedules that on timeout0; use its supported explicit entry.
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native/pure'
+import { CONSENT_KEY, readConsent, writeConsent } from '@/utils/consent'
 // The shared setup caches RN before this file; set the actual module-time
 // platform before importing the production screen and lazy tour.
 const cachedRN = require('react-native')
@@ -9,6 +10,9 @@ cachedRN.Platform.OS = 'web'
 const MapScreen = require('@/screens/tabs/MapScreen').default as typeof import('@/screens/tabs/MapScreen').default
 const { MapOnboarding, restartMapOnboarding } = require('@/components/MapPage/MapOnboarding') as typeof import('@/components/MapPage/MapOnboarding')
 afterAll(() => { cachedRN.Platform.OS = initialPlatform })
+
+const ONBOARDING_KEY = 'metravel_map_onboarding_completed'
+const necessaryOnly = { necessary: true, analytics: false, date: '2026-12-11T00:00:00.000Z' }
 
 jest.mock('react-native', () => ({ ...jest.requireActual('react-native'), Platform: { ...jest.requireActual('react-native').Platform, OS: 'web' } }))
 let mockIsFocused = true
@@ -54,10 +58,19 @@ beforeEach(() => {
   mockMapError = null
   mockMapCanvasMount.mockClear()
   mockMapCanvasUnmount.mockClear()
-  localStorage.setItem('metravel_map_onboarding_completed', 'true')
+  writeConsent(necessaryOnly)
+  localStorage.setItem(ONBOARDING_KEY, 'true')
 })
 afterEach(async () => {
-  try { await cleanup() } finally { jest.useRealTimers() }
+  try {
+    await cleanup()
+  } finally {
+    localStorage.removeItem(CONSENT_KEY)
+    localStorage.removeItem(ONBOARDING_KEY)
+    document.body.removeAttribute('data-consent-banner-open')
+    document.body.removeAttribute('data-consent-choice-made')
+    jest.useRealTimers()
+  }
 })
 
 const settle = async (milliseconds = 1200) => {
@@ -87,7 +100,7 @@ it('blur closes a manually reopened real mobile Modal while retaining MapScreen 
   await changeFocus(screen, true)
   await settle()
   expect(screen.queryByTestId('onboarding-card')).toBeNull()
-  expect(localStorage.getItem('metravel_map_onboarding_completed')).toBe('true')
+  expect(localStorage.getItem(ONBOARDING_KEY)).toBe('true')
   // This visit still supports an ordinary manual replay after returning.
   await act(() => restartMapOnboarding())
   expect(screen.getAllByTestId('onboarding-card')).toHaveLength(1)
@@ -103,7 +116,7 @@ it('blur cancels a manual restart before deferred mount; returning does not repl
   await changeFocus(screen, true)
   await settle()
   expect(screen.queryByTestId('onboarding-card')).toBeNull()
-  expect(localStorage.getItem('metravel_map_onboarding_completed')).toBe('true')
+  expect(localStorage.getItem(ONBOARDING_KEY)).toBe('true')
   expect(mockMapCanvasMount).toHaveBeenCalledTimes(1)
   expect(mockMapCanvasUnmount).not.toHaveBeenCalled()
 })
@@ -113,18 +126,31 @@ it('same-visit manual restart before deferred mount still opens exactly one tour
   await act(() => restartMapOnboarding())
   await settle()
   expect(screen.getAllByTestId('onboarding-card')).toHaveLength(1)
-  expect(localStorage.getItem('metravel_map_onboarding_completed')).toBe('true')
+  expect(localStorage.getItem(ONBOARDING_KEY)).toBe('true')
 })
 
-it('a genuine first-time mobile visit still auto-opens and completing persists the flag', async () => {
-  localStorage.removeItem('metravel_map_onboarding_completed')
+it('a first mobile visit waits for a decision, then opens and remembers tour completion', async () => {
+  localStorage.removeItem(CONSENT_KEY)
+  localStorage.removeItem(ONBOARDING_KEY)
   const screen = await render(<MapScreen />)
   await settle(600)
   await settle(800)
+  expect(screen.queryByTestId('onboarding-card')).toBeNull()
+  expect(localStorage.getItem(ONBOARDING_KEY)).toBeNull()
+
+  await act(() => { document.body.setAttribute('data-consent-banner-open', 'true') })
+  expect(screen.queryByTestId('onboarding-card')).toBeNull()
+  await act(() => {
+    writeConsent(necessaryOnly)
+    document.body.setAttribute('data-consent-choice-made', 'true')
+    document.body.removeAttribute('data-consent-banner-open')
+  })
+  await settle(800)
+  expect(readConsent()).toEqual(necessaryOnly)
   expect(screen.getByTestId('onboarding-card')).toBeTruthy()
   for (let step = 0; step < 4; step++) await fireEvent.press(screen.getByTestId('onboarding-next'))
   expect(screen.queryByTestId('onboarding-card')).toBeNull()
-  expect(localStorage.getItem('metravel_map_onboarding_completed')).toBe('true')
+  expect(localStorage.getItem(ONBOARDING_KEY)).toBe('true')
 })
 
 it('actual MapScreen unmount cancels the restart while its tour UI is still deferred', async () => {
@@ -136,7 +162,7 @@ it('actual MapScreen unmount cancels the restart while its tour UI is still defe
   await act(async () => Promise.resolve())
   await act(() => jest.advanceTimersByTime(1200))
   expect(tour.queryByTestId('onboarding-card')).toBeNull()
-  expect(localStorage.getItem('metravel_map_onboarding_completed')).toBe('true')
+  expect(localStorage.getItem(ONBOARDING_KEY)).toBe('true')
   await tour.unmount()
   jest.useRealTimers()
 })

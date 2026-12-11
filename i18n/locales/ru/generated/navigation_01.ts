@@ -30,7 +30,7 @@ export const navigationGenerated1 = {
   "components.layout.BottomDock.esche_d5fa4e69": "Ещё",
   "components.layout.BottomDock.navigatsiya_24d0f434": "Навигация",
   "components.layout.BottomDock.zakryt_menyu_2bc0d545": "Закрыть меню",
-  "components.layout.ConsentBanner.analitika_bez_reklamy_dannye_dlya_reklamy_ne_615618ed": "Аналитика без рекламы, данные для рекламы не передаём.",
+  "components.layout.ConsentBanner.analitika_bez_reklamy_dannye_dlya_reklamy_ne_615618ed": "Аналитика по выбору, без рекламы.",
   "components.layout.ConsentBanner.otklonit_054e0823": "Отклонить",
   "components.layout.ConsentBanner.podrobnee_1db70e5c": "Подробнее",
   "components.layout.ConsentBanner.podrobnee_o_cookies_caf7ecdc": "Подробнее о cookies",

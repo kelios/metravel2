@@ -88,7 +88,9 @@ describe('MapOnboarding', () => {
     jest.useFakeTimers();
     setViewportWidth(1280);
     localStorage.clear();
+    localStorage.setItem('metravel_consent_v1', JSON.stringify({ necessary: true, analytics: false, date: 'test' }));
     document.body.removeAttribute('data-consent-banner-open');
+    document.body.removeAttribute('data-consent-choice-made');
     document.documentElement.removeAttribute('data-consent-banner-open');
   });
 
@@ -163,6 +165,23 @@ describe('MapOnboarding', () => {
 
     expect(getByText('Карта путешествий')).toBeTruthy();
   });
+
+  it('waits for the choice before a delayed cookie banner mounts and resumes even without storage', async () => {
+    setViewportWidth(390)
+    localStorage.removeItem('metravel_consent_v1')
+    const { queryByTestId, getByTestId } = await render(<MapOnboarding mobileWebCoachmark />)
+
+    await act(async () => { await Promise.resolve() })
+    await act(() => { jest.advanceTimersByTime(1200) })
+    expect(queryByTestId('onboarding-next')).toBeNull()
+
+    await act(async () => {
+      document.body.setAttribute('data-consent-choice-made', 'true')
+      await Promise.resolve()
+    })
+    await act(() => { jest.advanceTimersByTime(1200) })
+    expect(getByTestId('onboarding-next')).toBeTruthy()
+  })
 
   it('still opens when restarted manually', async () => {
     const { getByText, getByTestId } = await render(<MapOnboarding mobileWebCoachmark={false} />);

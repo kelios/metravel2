@@ -28,28 +28,27 @@ function ConsentBanner() {
   const criticalOwner = useSyncExternalStore(subscribeBottomChromeReserve, getCriticalBottomChromeOwner, () => null);
   const suspendForOverlay = footerOverlayOpen || keyboardInset > 0 || criticalOwner !== null;
   // RootWebDeferredChrome mounts this banner only after its client effect.
-  const { isMobile, width } = useResponsive({ clientOnly: true });
-  const isNarrowMobile = isMobile && width > 0 && width < 360;
+  const { isMobile } = useResponsive({ clientOnly: true });
   const anchorPx = useFloatingAnchorPx();
   const anchorGap = isMobile ? 8 : DESIGN_TOKENS.spacing.xs;
   const bottomOffset = anchorPx + anchorGap;
   const bottomPosition = isWeb ? webFloatingAnchor(anchorGap) : bottomOffset;
   const isConsentSettingsRoute = pathname === '/cookies' || pathname === '/privacy';
+  const shouldExposeBanner = visible && !suspendForOverlay && !isConsentSettingsRoute;
+  const outlineSurface = { borderColor: colors.border, borderWidth: 1, backgroundColor: 'transparent' };
 
   useEffect(() => {
     if (!isWeb || typeof window === 'undefined') return;
-    const existing = readConsent();
-    if (!existing) {
-      setVisible(true);
-    }
-  }, []);
+    // The settings route can save consent without remounting this root banner.
+    const choseOnThisPage = document.body?.getAttribute('data-consent-choice-made') === 'true';
+    setVisible(!choseOnThisPage && !readConsent());
+  }, [pathname]);
 
   useEffect(() => {
     if (!isWeb || typeof document === 'undefined') return;
     const body = document.body;
     if (!body) return;
 
-    const shouldExposeBanner = visible && !suspendForOverlay;
     if (shouldExposeBanner) {
       body.setAttribute('data-consent-banner-open', 'true');
     } else {
@@ -59,23 +58,30 @@ function ConsentBanner() {
     return () => {
       body.removeAttribute('data-consent-banner-open');
     };
-  }, [suspendForOverlay, visible]);
+  }, [shouldExposeBanner]);
 
   useEffect(() => {
     if (!isWeb || typeof document === 'undefined') return;
-    const shouldExpose = visible && !suspendForOverlay && !isConsentSettingsRoute;
-    if (!shouldExpose) {
+    if (!shouldExposeBanner) {
       releaseBottomChromeReserve('consent-banner');
       return;
     }
     // Keep an estimate until onLayout measures the current wrapping/font size.
     // Other bottom chrome can stack above this reserve without covering consent.
-    const bannerH = measuredHeight ?? (isMobile ? 104 : 64);
+    const bannerH = measuredHeight ?? (isMobile ? 96 : 64);
     setBottomChromeReserve('consent-banner', bottomOffset + bannerH + 8);
     return () => {
       releaseBottomChromeReserve('consent-banner');
     };
-  }, [bottomOffset, isConsentSettingsRoute, isMobile, measuredHeight, suspendForOverlay, visible]);
+  }, [bottomOffset, isMobile, measuredHeight, shouldExposeBanner]);
+
+  const recordChoice = (consent: ConsentState) => {
+    writeConsent(consent);
+    // The map tip can follow an explicit choice on this page even if storage is unavailable.
+    if (typeof document !== 'undefined') {
+      document.body?.setAttribute('data-consent-choice-made', 'true');
+    }
+  };
 
   const handleAcceptAll = () => {
     const consent: ConsentState = {
@@ -83,7 +89,7 @@ function ConsentBanner() {
       analytics: true,
       date: new Date().toISOString(),
     };
-    writeConsent(consent);
+    recordChoice(consent);
     if (isWeb && typeof window !== 'undefined') {
       const gaId = (window as any).__metravelGaId;
       if (gaId) {
@@ -110,7 +116,7 @@ function ConsentBanner() {
       analytics: false,
       date: new Date().toISOString(),
     };
-    writeConsent(consent);
+    recordChoice(consent);
     if (isWeb && typeof window !== 'undefined') {
       const gaId = (window as any).__metravelGaId;
       if (gaId) {
@@ -155,7 +161,6 @@ function ConsentBanner() {
             borderColor: colors.borderLight,
           },
           isMobile && styles.containerMobile,
-          isNarrowMobile && styles.containerNarrow,
           !isMobile && styles.containerDesktop,
         ]}
       >
@@ -169,8 +174,7 @@ function ConsentBanner() {
         <View
           style={[
             styles.buttonsRow,
-            isMobile && !isNarrowMobile && styles.buttonsRowMobile,
-            isNarrowMobile && styles.buttonsRowNarrow,
+            isMobile && styles.buttonsRowMobile,
           ]}
         >
           <LinkPressable
@@ -182,6 +186,7 @@ function ConsentBanner() {
               <View
                 style={[
                   styles.detailsLinkPill,
+                  isMobile && styles.detailsLinkPillMobile,
                   { borderColor: colors.border },
                   pressed && styles.detailsLinkPressed,
                 ]}
@@ -191,32 +196,30 @@ function ConsentBanner() {
               </View>
             )}
           </LinkPressable>
-          <Button
-            label={i18nT('navigation:components.layout.ConsentBanner.otklonit_054e0823')}
-            onPress={handleNecessaryOnly}
-            variant="outline"
-            size="sm"
-            style={[
-              styles.button,
-              isNarrowMobile && styles.buttonNarrow,
-              { borderColor: colors.border, borderWidth: 1, backgroundColor: 'transparent' },
-            ]}
-            accessibilityLabel={i18nT('navigation:components.layout.ConsentBanner.otklonit_054e0823')}
-            testID="consent-decline"
-          />
-          <Button
-            label={i18nT('navigation:components.layout.ConsentBanner.prinyat_007a0122')}
-            onPress={handleAcceptAll}
-            variant="primary"
-            size="sm"
-            style={[
-              styles.button,
-              isNarrowMobile && styles.buttonNarrow,
-              { backgroundColor: colors.primary },
-            ]}
-            accessibilityLabel={i18nT('navigation:components.layout.ConsentBanner.prinyat_007a0122')}
-            testID="consent-accept"
-          />
+          <View style={[styles.choices, isMobile && styles.choicesMobile]}>
+            <Button
+              label={i18nT('navigation:components.layout.ConsentBanner.otklonit_054e0823')}
+              onPress={handleNecessaryOnly}
+              variant="outline"
+              size="sm"
+              style={[styles.button, isMobile && styles.buttonMobile, outlineSurface]}
+              accessibilityLabel={i18nT('navigation:components.layout.ConsentBanner.otklonit_054e0823')}
+              testID="consent-decline"
+            />
+            <Button
+              label={i18nT('navigation:components.layout.ConsentBanner.prinyat_007a0122')}
+              onPress={handleAcceptAll}
+              variant={isMobile ? 'outline' : 'primary'}
+              size="sm"
+              style={[
+                styles.button,
+                isMobile && styles.buttonMobile,
+                isMobile ? outlineSurface : { backgroundColor: colors.primary },
+              ]}
+              accessibilityLabel={i18nT('navigation:components.layout.ConsentBanner.prinyat_007a0122')}
+              testID="consent-accept"
+            />
+          </View>
         </View>
       </View>
     </View>
@@ -286,15 +289,9 @@ const styles = StyleSheet.create({
   containerMobile: {
     flexDirection: 'column',
     alignItems: 'stretch',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 6 as any,
-  },
-  containerNarrow: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+    paddingVertical: 6,
+    gap: DESIGN_TOKENS.spacing.xs,
   },
   textBlock: {
     flexShrink: 1,
@@ -319,11 +316,17 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   buttonsRowMobile: {
-    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
   },
-  buttonsRowNarrow: {
-    flexDirection: 'column',
+  choices: {
+    flexDirection: 'row',
     alignItems: 'stretch',
+    gap: DESIGN_TOKENS.spacing.xs,
+  },
+  choicesMobile: {
+    flexBasis: 176,
+    flexGrow: 1,
+    flexShrink: 1,
   },
   button: {
     borderRadius: DESIGN_TOKENS.radii.pill,
@@ -333,8 +336,10 @@ const styles = StyleSheet.create({
     // bump only these two to a ≥44px tap target without touching the shared sm variant.
     minHeight: 44,
   },
-  buttonNarrow: {
-    width: '100%',
+  buttonMobile: {
+    flex: 1,
+    minWidth: 44,
+    paddingHorizontal: DESIGN_TOKENS.spacing.sm,
   },
   detailsLink: {
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
@@ -353,6 +358,9 @@ const styles = StyleSheet.create({
   },
   detailsLinkPressed: {
     opacity: 0.78,
+  },
+  detailsLinkPillMobile: {
+    paddingHorizontal: DESIGN_TOKENS.spacing.sm,
   },
   detailsLinkText: {
     fontSize: 12,

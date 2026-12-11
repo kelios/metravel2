@@ -3,6 +3,86 @@ import {preacceptCookies} from "./helpers/navigation"
 import { viewportProfile } from './helpers/mobileProfile'
 
 test.use({storageState:{cookies:[],origins:[]}})
+
+for (const { width, locale, analytics } of [
+  { width: 320, locale: 'pl', analytics: false },
+  { width: 390, locale: 'ru', analytics: true },
+]) {
+  test.describe(`mobile map consent at ${width}px`, () => {
+    test.use(viewportProfile({ width, height: 844 }, true))
+
+    test('keeps the choice accessible and shows the map tip after the decision (#3894)', async ({ page }) => {
+      await page.addInitScript((value) => {
+        if (window.top === window) {
+          localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
+            version: 1, mode: 'explicit', locale: value,
+          }))
+        }
+      }, locale)
+      await page.goto('/map', { waitUntil: 'domcontentloaded' })
+      const notice = page.getByTestId('consent-banner')
+      const tip = page.getByTestId('onboarding-card')
+      const accept = notice.getByTestId('consent-accept')
+      const decline = notice.getByTestId('consent-decline')
+      const dock = page.getByTestId('footer-dock-wrapper')
+      await expect(notice).toBeVisible()
+      await expect(tip).toBeHidden()
+      await expect(notice.locator('a[href="/cookies"]')).toBeVisible()
+      const [bannerBox, dockBox, acceptBox, declineBox] = await Promise.all([
+        notice.boundingBox(), dock.boundingBox(), accept.boundingBox(), decline.boundingBox(),
+      ])
+      // The 390px baseline was 98px. At 320px the details link may take
+      // an extra row: two 44px rows, two 15px text lines and 30px of gaps/padding.
+      expect(bannerBox!.height).toBeLessThan(width === 320 ? 149 : 98)
+      expect(bannerBox!.y + bannerBox!.height).toBeLessThanOrEqual(dockBox!.y + 1)
+      expect(acceptBox!.height).toBeGreaterThanOrEqual(44)
+      expect(declineBox!.height).toBe(acceptBox!.height)
+      expect(Math.abs(declineBox!.width - acceptBox!.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(declineBox!.y - acceptBox!.y)).toBeLessThanOrEqual(1)
+
+      await (analytics ? accept : decline).click()
+      await expect(notice).toBeHidden()
+      await expect(tip.getByTestId('onboarding-skip')).toBeVisible()
+      await tip.getByTestId('onboarding-skip').click()
+      await expect(tip).toBeHidden()
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('metravel_consent_v1') ?? '{}').analytics)).toBe(analytics)
+      await page.reload({ waitUntil: 'load' })
+      await expect(notice).toBeHidden()
+      await expect(dock).toBeVisible()
+    })
+  })
+}
+
+for (const width of [390, 1440]) {
+  test.describe(`contact field geometry at ${width}px`, () => {
+    test.use(viewportProfile({ width, height: width === 390 ? 844 : 900 }, width === 390))
+
+    for (const [locale, fieldNames] of [
+      ['ru', ['Имя', 'Email', 'Сообщение']],
+      ['pl', ['Imię', 'Email', 'Wiadomość']],
+    ] as const) {
+      test(`keeps the ${locale} fields readable without horizontal overflow (#3912)`, async ({ page }) => {
+        await preacceptCookies(page)
+        await page.addInitScript((value) => {
+          if (window.top === window) {
+            localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
+              version: 1, mode: 'explicit', locale: value,
+            }))
+          }
+        }, locale)
+        await page.goto('/contact', { waitUntil: 'load' })
+
+        for (const name of fieldNames) {
+          const field = page.getByRole('textbox', { name, exact: true })
+          await expect(field).toBeVisible()
+          await expect.poll(async () => (await field.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(300)
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      })
+    }
+  })
+}
+
 for(const width of [390,1440]){
   test.describe(`guest accessibility at ${width}px`,()=>{
     const mobile=width===390

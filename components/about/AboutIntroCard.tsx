@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Paragraph } from '@/ui/paper';
 import Feather from '@expo/vector-icons/Feather';
 import { useAboutStyles } from './aboutStyles';
@@ -15,6 +15,7 @@ import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 type Props = {
   isPageHeading?: boolean;
   hideTitle?: boolean;
+  style?: StyleProp<ViewStyle>;
   email: string;
   onSendMail: () => void;
   onOpenUrl: (url: string) => void;
@@ -35,6 +36,7 @@ type Props = {
 export const AboutIntroCard: React.FC<Props> = ({
   isPageHeading = false,
   hideTitle = false,
+  style,
   email,
   onSendMail,
   onOpenUrl,
@@ -49,7 +51,7 @@ export const AboutIntroCard: React.FC<Props> = ({
   const colors = useThemedColors();
   const isWebPageHeading = Platform.OS === 'web' && isPageHeading;
   return (
-  <View style={styles.infoCard}>
+  <View style={[styles.infoCard, style]}>
     {hideTitle ? null : (
     <View style={styles.cardHeader} {...(isPageHeading ? SCREEN_HEADER_DESKTOP_PROPS : null)}>
       <Text

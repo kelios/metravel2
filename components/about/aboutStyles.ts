@@ -69,6 +69,13 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
   },
   oneColumn: { flexDirection: 'column', gap: DESIGN_TOKENS.spacing.md },
   column: { flex: 1 },
+  contactWebColumns: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: DESIGN_TOKENS.spacing.md,
+    alignItems: 'flex-start',
+  },
+  contactWebColumn: { flexGrow: 1, flexShrink: 1, flexBasis: 400, minWidth: 0 },
   columnMain: { flex: 1.5, minWidth: 0 },
   columnSide: { flex: 1, minWidth: 0 },
   infoCard: {
