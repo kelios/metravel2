@@ -71,6 +71,7 @@ describe('useMapCoordinates live location updates', () => {
     }
 
     const { result, unmount } = await renderHook(() => useMapCoordinates())
+    await act(async () => result.current.refreshLocation())
 
     await waitFor(() => {
       expect(result.current.coordinates).toEqual({ latitude: 52.2, longitude: 20.98 })
@@ -161,6 +162,7 @@ describe('useMapCoordinates live location updates', () => {
     }
 
     const { result, unmount } = await renderHook(() => useMapCoordinates())
+    await act(async () => result.current.refreshLocation())
 
     await waitFor(() => {
       expect(result.current.coordinates).toEqual({ latitude: 50.0614, longitude: 19.9366 })
@@ -224,6 +226,7 @@ describe('useMapCoordinates live location updates', () => {
     }
 
     const { result } = await renderHook(() => useMapCoordinates())
+    await act(async () => result.current.refreshLocation())
 
     await waitFor(() => expect(result.current.currentLocation).toEqual({
       latitude: 50.0614,
@@ -295,6 +298,7 @@ describe('useMapCoordinates live location updates', () => {
     }
 
     const { result } = await renderHook(() => useMapCoordinates())
+    await act(async () => result.current.refreshLocation())
 
     await waitFor(() => {
       expect(result.current.locationState).toEqual(expect.objectContaining({
@@ -326,6 +330,7 @@ describe('useMapCoordinates live location updates', () => {
     }
 
     const { result } = await renderHook(() => useMapCoordinates())
+    await act(async () => result.current.refreshLocation())
 
     await waitFor(() => expect(result.current.locationState.status).toBe('unavailable'))
     expect(result.current.coordinatesSource).toBe('default')
@@ -365,6 +370,7 @@ describe('useMapCoordinates live location updates', () => {
     }
 
     const { result } = await renderHook(() => useMapCoordinates())
+    await act(async () => result.current.refreshLocation())
 
     await waitFor(() => expect(result.current.locationState.status).toBe('error'))
     expect(result.current.coordinatesSource).toBe('default')
@@ -409,6 +415,7 @@ describe('useMapCoordinates live location updates', () => {
     }
 
     const { result } = await renderHook(() => useMapCoordinates())
+    await act(async () => result.current.refreshLocation())
 
     await waitFor(() => expect(result.current.locationState.status).toBe('current'))
     expect(calls).toHaveLength(2)
@@ -445,6 +452,7 @@ describe('useMapCoordinates live location updates', () => {
     }
 
     const { result } = await renderHook(() => useMapCoordinates())
+    await act(async () => result.current.refreshLocation())
 
     await waitFor(() => expect(result.current.locationState.status).toBe('denied'))
     expect(getCurrentPosition).toHaveBeenCalledTimes(1)
@@ -726,7 +734,7 @@ describe('useMapCoordinates live location updates', () => {
     expect(result.current.locationState.status).toBe('denied')
   })
 
-  it('starts location work only while the map screen is focused and clears the watch on blur', async () => {
+  it('starts location work after an explicit request and clears the watch on blur', async () => {
     ;(Platform as any).OS = 'web'
     const getCurrentPosition = jest.fn((success: PositionCallback) => {
       success({
@@ -741,7 +749,7 @@ describe('useMapCoordinates live location updates', () => {
       value: { geolocation: { getCurrentPosition, watchPosition, clearWatch } },
     })
 
-    const { rerender } = await renderHook(
+    const { result, rerender } = await renderHook(
       ({ focused }: { focused: boolean }) => useMapCoordinates({ isFocused: focused }),
       { initialProps: { focused: false } },
     )
@@ -750,6 +758,8 @@ describe('useMapCoordinates live location updates', () => {
     expect(watchPosition).not.toHaveBeenCalled()
 
     await rerender({ focused: true })
+    expect(getCurrentPosition).not.toHaveBeenCalled()
+    await act(async () => result.current.refreshLocation())
     await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1))
     expect(getCurrentPosition).toHaveBeenCalledTimes(1)
 

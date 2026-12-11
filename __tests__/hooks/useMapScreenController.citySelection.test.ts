@@ -12,6 +12,9 @@ import { Platform } from 'react-native'
 const mockFilterChange = jest.fn()
 const mockFilterValues = { categories: [], categoryTravelAddress: [], radius: '60', address: '', searchQuery: 'Kraków' }
 const mockAnchors: unknown[] = []
+let mockCurrentLocation: { latitude: number; longitude: number } | null = null
+let mockIsLocationLoading = false
+const mockRefreshLocation = jest.fn(() => { mockIsLocationLoading = true })
 let mockSearchParams: Record<string, string> = {}
 
 jest.mock('expo-router', () => ({
@@ -25,7 +28,12 @@ jest.mock('react-native-safe-area-context', () => ({
 
 jest.mock('@/hooks/map/useMapCoordinates', () => ({
   useMapCoordinates: () => ({
-    coordinates: { latitude: 53.9, longitude: 27.5667 },
+    coordinates: mockCurrentLocation ?? { latitude: 53.9, longitude: 27.5667 },
+    coordinatesSource: mockCurrentLocation ? 'geolocation' : 'default',
+    coordinatesAreFallback: mockCurrentLocation === null,
+    currentLocation: mockCurrentLocation,
+    isLoading: mockIsLocationLoading,
+    refreshLocation: mockRefreshLocation,
     updateCoordinates: jest.fn(),
     error: null,
   }),
@@ -189,6 +197,9 @@ describe('useMapScreenController — выбор города на карте', (
   const originalOS = Platform.OS
   beforeEach(() => {
     mockFilterChange.mockClear()
+    mockRefreshLocation.mockClear()
+    mockCurrentLocation = null
+    mockIsLocationLoading = false
     mockAnchors.length = 0
     mockSearchParams = {}
     useDepartureOriginStore.getState().setOrigin(null)
@@ -205,7 +216,7 @@ describe('useMapScreenController — выбор города на карте', (
   it('не оставляет текстовый фильтр и делает город точкой отсчёта', async () => {
     const { result } = await renderHook(() => useMapScreenController())
     const placeSearch = (result.current.filtersPanelProps.contextValue as { placeSearch?: { scope: string; selectCity?: (city: typeof KRAKOW) => void } }).placeSearch
-    expect(placeSearch?.scope).toBe('60 км от центра карты')
+    expect(placeSearch?.scope).toBe('60 км · окрестности Минска')
     expect(placeSearch?.selectCity).toEqual(expect.any(Function))
 
     await act(() => {
@@ -271,16 +282,35 @@ describe('useMapScreenController — выбор города на карте', (
     expect(useDepartureOriginStore.getState().origin).toEqual({ name: 'Kraków', lat: 50.06143, lng: 19.93658 })
     await waitFor(() => expect(mockAnchors[mockAnchors.length - 1]).toMatchObject({ source: 'origin', originName: 'Kraków' }))
   })
-  it('«Моё местоположение» снимает город отправления: радиус снова вокруг человека', async () => {
-    useDepartureOriginStore.getState().setOrigin({ name: 'Kraków', lat: 50.06143, lng: 19.93658 })
-    const { result } = await renderHook(() => useMapScreenController())
-    await waitFor(() => expect(mockAnchors[mockAnchors.length - 1]).toMatchObject({ source: 'origin' }))
+  it('«Моё местоположение» сохраняет выбранный город до успешного определения позиции', async () => {
+    const origin = { name: 'Kraków', lat: 50.06143, lng: 19.93658 }
+    useDepartureOriginStore.getState().setOrigin(origin)
+    const { result, rerender } = await renderHook(() => useMapScreenController())
+    await waitFor(() => expect(mockAnchors.at(-1)).toMatchObject({ source: 'origin', originName: 'Kraków' }))
 
     await act(() => {
-      ;(result.current as unknown as { centerOnUser: () => void }).centerOnUser()
+      result.current.centerOnUser()
     })
+    await rerender({})
+    expect(mockRefreshLocation).toHaveBeenCalledTimes(1)
+    expect(useDepartureOriginStore.getState().origin).toEqual(origin)
+    expect(mockAnchors.at(-1)).toMatchObject({ source: 'origin', originName: 'Kraków' })
 
+    mockIsLocationLoading = false
+    await rerender({})
+    expect(useDepartureOriginStore.getState().origin).toEqual(origin)
+    expect(mockAnchors.at(-1)).toMatchObject({ source: 'origin', originName: 'Kraków' })
+
+    await act(() => { result.current.centerOnUser() })
+    await rerender({})
+    expect(mockRefreshLocation).toHaveBeenCalledTimes(2)
+    mockCurrentLocation = { latitude: 53.9, longitude: 27.5667 }
+    mockIsLocationLoading = false
+    await rerender({})
     expect(useDepartureOriginStore.getState().origin).toBeNull()
-    await waitFor(() => expect(mockAnchors[mockAnchors.length - 1]).not.toMatchObject({ source: 'origin' }))
+    await waitFor(() => expect(mockAnchors.at(-1)).toEqual({
+      coordinates: mockCurrentLocation,
+      source: 'geolocation',
+    }))
   })
 })

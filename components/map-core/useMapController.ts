@@ -117,7 +117,7 @@ export function useMapController({
     coordinatesAreFallback,
     locationState,
     currentLocation,
-    webStartupLocationPending,
+    isLoading: isLocationLoading,
     error: geoError,
     refreshLocation,
     openLocationSettings,
@@ -135,6 +135,7 @@ export function useMapController({
   // mode/radius); a user gesture cancels a pending centre via the onUserInitiatedMove
   // callback wired into that hook below.
   const pendingCenterOnUserRef = useRef(false);
+  const locationBeforeRequestRef = useRef(userLocation);
   const cancelPendingCenterOnUser = useCallback(() => {
     pendingCenterOnUserRef.current = false;
   }, []);
@@ -423,8 +424,7 @@ export function useMapController({
     }
   }, []);
 
-  // Center on user location
-  const centerOnUser = useCallback(() => {
+  const clearExplicitAreaForGps = useCallback(() => {
     // F-49 — returning to the GPS anchor clears the explicit "search this area"
     // pick so the nearby query revolves around the user again.
     setSearchAreaCenter(null);
@@ -434,9 +434,20 @@ export function useMapController({
     // каталогом и честно снимается везде: строка «Откуда едем» не врёт.
     setDepartureOrigin(null);
     releaseUrlPlaceAnchor();
+  }, [setSearchAreaCenter, setDepartureOrigin, releaseUrlPlaceAnchor]);
+
+  // Keep the current web area visible while the browser is waiting for consent.
+  const centerOnUser = useCallback(() => {
     // One press = one location request. The fix it produces centres the map once
     // (effect below); the flag stays armed only until then.
     pendingCenterOnUserRef.current = true;
+    locationBeforeRequestRef.current = userLocation;
+    if (Platform.OS === 'web') {
+      void refreshLocation();
+      return;
+    }
+
+    clearExplicitAreaForGps();
     void refreshLocation?.();
     if (!userLocation) return;
     // Instant feedback on the last trusted point while the fresh fix is in flight.
@@ -445,7 +456,7 @@ export function useMapController({
     } catch {
       // noop
     }
-  }, [mapUiApi, refreshLocation, userLocation, setSearchAreaCenter, setDepartureOrigin, releaseUrlPlaceAnchor]);
+  }, [clearExplicitAreaForGps, mapUiApi, refreshLocation, userLocation]);
 
   const startManualRouteFromLocationState = useCallback(() => {
     cancelPendingCenterOnUser();
@@ -456,6 +467,7 @@ export function useMapController({
   // later watch tick re-centred the map (setView → new viewport → cluster/tile
   // refetch), which is the "map keeps redrawing while I drive" regression.
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     if (!pendingCenterOnUserRef.current) return;
     if (!userLocation) return;
     pendingCenterOnUserRef.current = false;
@@ -465,6 +477,19 @@ export function useMapController({
       // noop
     }
   }, [mapUiApi, userLocation]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !pendingCenterOnUserRef.current) return;
+    if (isFocused && isLocationLoading) return;
+    cancelPendingCenterOnUser();
+    if (!isFocused || !userLocation || userLocation === locationBeforeRequestRef.current) return;
+    clearExplicitAreaForGps();
+    try {
+      latestMapUiApiRef.current?.centerOnUser?.(toMapTarget(userLocation));
+    } catch {
+      // noop
+    }
+  }, [cancelPendingCenterOnUser, clearExplicitAreaForGps, isFocused, isLocationLoading, userLocation]);
 
   // #211 — не терять контекст карты при возврате в режим «Места» (radius).
   // Режим «Маршрут» уводит вьюпорт к общереспубликанскому виду (fit по маршруту).
@@ -551,12 +576,8 @@ export function useMapController({
   // in `mapPanelProps` deps, otherwise every radius/filter change rebuilt the
   // renderer props ~5 times (pending → debounced → fetching → data → settled) and
   // re-rendered the whole map tree each time.
-  // A fresh authorized fix can replace Minsk before the map has an anchor.
-  // The controller still lets a URL, cached center or route render immediately.
-  const waitingForInitialWebAnchor =
-    mode === 'radius' && queryAnchor.source === 'default' && webStartupLocationPending;
   const resultsSettledNow =
-    isFocused && !waitingForInitialWebAnchor && !loading && !isFetching &&
+    isFocused && !loading && !isFetching &&
     !isPlaceholderData && !isDebouncingFilters;
   const [initialResultsSettled, setInitialResultsSettled] = useState(false);
   useEffect(() => {

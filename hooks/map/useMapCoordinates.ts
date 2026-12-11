@@ -6,9 +6,6 @@ import { logError, logMessage } from '@/utils/logger';
 import { loadExpoLocation } from '@/hooks/map/expoLocationLoader';
 import { markLiveUserPositionFix, publishLiveUserPosition } from '@/hooks/map/liveUserPosition';
 import { DEFAULT_MAP_CENTER } from '@/constants/mapConfig';
-import {
-  consumeMapStartupLocation, MAP_PRECISE_WEB_LOCATION_OPTIONS, MAP_WEB_LOCATION_PERMISSION_TIMEOUT_MS,
-} from '@/utils/mapStartupLocation';
 import { MAP_LOCATION_STORAGE_KEY } from '@/utils/mapStartupStorage';
 import { translate as i18nT } from '@/i18n'
 
@@ -44,6 +41,11 @@ const LIVE_LOCATION_MAXIMUM_AGE_MS = 15000;
 // spinner up for 8 s + 12 s.
 const FALLBACK_LOCATION_TIMEOUT_MS = 4000;
 const FALLBACK_LOCATION_MAXIMUM_AGE_MS = 60000;
+const MAP_PRECISE_WEB_LOCATION_OPTIONS = {
+  enableHighAccuracy: true,
+  timeout: 8000,
+  maximumAge: 10000,
+} satisfies PositionOptions;
 
 export type LocationSnapshot = Coordinates & {
   accuracy?: number | null;
@@ -51,7 +53,7 @@ export type LocationSnapshot = Coordinates & {
 };
 
 export type MapLocationState =
-  | { status: 'loading'; coordinates: null; accuracy: null; timestamp: null; canAskAgain: true }
+  | { status: 'idle' | 'loading'; coordinates: null; accuracy: null; timestamp: null; canAskAgain: true }
   | { status: 'current'; coordinates: Coordinates; accuracy: number | null; timestamp: number; canAskAgain: true; isRefreshing?: boolean }
   | { status: 'cached'; coordinates: Coordinates; accuracy: number | null; timestamp: number | null; canAskAgain: true }
   | { status: 'denied'; coordinates: null; accuracy: null; timestamp: null; canAskAgain: boolean }
@@ -113,8 +115,7 @@ function distanceMeters(a: Coordinates, b: Coordinates): number {
 
 /**
  * Хук для управления координатами пользователя.
- * На web стартует с кеша/дефолта, затем получает current fix; только подтверждённый
- * fix становится current/userLocation, а viewport anchors остаются недоверенными.
+ * На web стартует с кеша или дефолта. Текущая позиция запрашивается по кнопке.
  */
 /** Свежий доверенный фикс, при котором возврат на экран не заказывает новый (#2450). */
 export const LOCATION_REFOCUS_TTL_MS = 5 * 60 * 1000;
@@ -123,23 +124,16 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
   const routeIsFocused = useIsFocused();
   const isFocused = options.isFocused ?? routeIsFocused;
   const focusedRef = useRef(false);
+  const webRequestRef = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
     focusedRef.current = isFocused;
-    return () => { focusedRef.current = false; };
+    return () => {
+      focusedRef.current = false;
+      webRequestRef.current?.abort();
+      webRequestRef.current = null;
+    };
   }, [isFocused]);
   const lastTrustedLocationRef = useRef<LocationSnapshot | null>(null);
-  const startupWebLocationRef = useRef<ReturnType<typeof consumeMapStartupLocation>>(undefined);
-  // undefined starts a new probe; null retires the gate once startup opens.
-  const startupWebPermissionRef = useRef<Promise<PermissionState | null> | null | undefined>(undefined);
-  const [webStartupLocationPending, setWebStartupLocationPending] = useState(() =>
-    Platform.OS === 'web' && typeof navigator !== 'undefined' &&
-    Boolean(navigator.geolocation && navigator.permissions?.query),
-  );
-  const finishWebStartupLocation = useCallback(() => {
-    if (startupWebPermissionRef.current === null) return;
-    startupWebPermissionRef.current = null;
-    setWebStartupLocationPending(false);
-  }, []);
   // Last point actually pushed to the live channel / localStorage — the reference the
   // 12 m movement filter compares against (see applyTrustedLocation).
   const lastPublishedLocationRef = useRef<LocationSnapshot | null>(null);
@@ -192,14 +186,14 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
           canAskAgain: true,
         }
       : {
-          status: 'loading',
+          status: Platform.OS === 'web' ? 'idle' : 'loading',
           coordinates: null,
           accuracy: null,
           timestamp: null,
           canAskAgain: true,
         },
   );
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(Platform.OS !== 'web');
   const [error, setError] = useState<string | null>(null);
 
   const cacheWebCoordinates = useCallback((next: LocationSnapshot) => {
@@ -343,10 +337,15 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
     if (Platform.OS !== 'web') return;
     if (liveWatchActiveRef.current) return;
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
+    const geolocation = navigator.geolocation;
+    const generation = ++liveWatchGenerationRef.current;
+    const isCurrentWatch = () => focusedRef.current && generation === liveWatchGenerationRef.current;
     try {
-      const watchId = navigator.geolocation.watchPosition(
+      const watchId = geolocation.watchPosition(
         (position) => {
+          if (!isCurrentWatch()) return;
           const { latitude, longitude, accuracy } = position.coords;
           applyTrustedLocation({
             latitude,
@@ -356,6 +355,7 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
           });
         },
         () => {
+          if (!isCurrentWatch()) return;
           // Temporary watch failures keep the last trusted point visible; fallback
           // centers must still never become current user position.
           markLiveLocationRefreshing();
@@ -377,7 +377,7 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
 
       liveWatchActiveRef.current = true;
       liveWatchCleanupRef.current = () => {
-        navigator.geolocation.clearWatch(watchId);
+        geolocation.clearWatch(watchId);
       };
     } catch {
       liveWatchActiveRef.current = false;
@@ -455,6 +455,7 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
 
   const requestWebLocation = useCallback(async (signal?: AbortSignal) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      lastTrustedLocationRef.current = null;
       const cached = readWebCachedCoordinates();
       if (cached) {
         setCoordinates({ latitude: cached.latitude, longitude: cached.longitude });
@@ -480,17 +481,20 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
       return;
     }
 
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve) => {
       if (signal?.aborted) {
         resolve();
         return;
       }
 
+      const finish = () => {
+        signal?.removeEventListener('abort', finish);
+        resolve();
+      };
+      signal?.addEventListener('abort', finish, { once: true });
+
       const handleSuccess = (position: GeolocationPosition) => {
-        if (signal?.aborted) {
-          resolve();
-          return;
-        }
+        if (signal?.aborted) return;
         const { latitude, longitude } = position.coords;
         applyTrustedLocation({
           latitude,
@@ -499,14 +503,12 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
           timestamp: position.timestamp,
         }, { force: true });
         startLocationWatch();
-        resolve();
+        finish();
       };
 
       const handleError = (positionError: GeolocationPositionError) => {
-        if (signal?.aborted) {
-          resolve();
-          return;
-        }
+        if (signal?.aborted) return;
+        lastTrustedLocationRef.current = null;
         const cached = readWebCachedCoordinates();
         if (cached) {
           setCoordinates({ latitude: cached.latitude, longitude: cached.longitude });
@@ -537,17 +539,14 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
               },
         );
         setError(i18nT('map:hooks.map.useMapCoordinates.mestopolozhenie_ne_opredeleno_8f1bec27'));
-        resolve();
+        finish();
       };
 
       // #1349 — ask for a precise, fresh fix first. If the GPS cannot deliver in time
       // (indoors, cold start) fall back ONCE to the cheap network fix rather than
       // leaving the user without a position; a denied permission never retries.
       const handlePreciseError = (positionError: GeolocationPositionError) => {
-        if (signal?.aborted) {
-          resolve();
-          return;
-        }
+        if (signal?.aborted) return;
         const canDegrade =
           positionError.code === positionError.TIMEOUT ||
           positionError.code === positionError.POSITION_UNAVAILABLE;
@@ -562,42 +561,9 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
         });
       };
 
-      const requestPreciseLocation = () => {
-        navigator.geolocation.getCurrentPosition(handleSuccess, handlePreciseError, MAP_PRECISE_WEB_LOCATION_OPTIONS);
-      };
-      const startupLocation = startupWebLocationRef.current ?? consumeMapStartupLocation();
-      if (startupWebPermissionRef.current !== null && navigator.permissions?.query) {
-        const permissionProbe = startupWebPermissionRef.current ?? startupLocation?.permission ?? withTimeout(
-          Promise.resolve().then(() => navigator.permissions.query({ name: 'geolocation' })),
-          MAP_WEB_LOCATION_PERMISSION_TIMEOUT_MS,
-        ).then((permission) => permission?.state ?? null, () => null);
-        startupWebPermissionRef.current = permissionProbe;
-        void permissionProbe.then((permission) => {
-          if (startupWebPermissionRef.current === permissionProbe) startupWebPermissionRef.current = undefined;
-          // An unanswered prompt must not hold the map. A later focus can
-          // classify again if this request was abandoned before startup opened.
-          if (!signal?.aborted && permission !== 'granted') finishWebStartupLocation();
-        });
-      }
-      if (!startupLocation) {
-        requestPreciseLocation();
-        return;
-      }
-      startupWebLocationRef.current = startupLocation;
-      void startupLocation.result.then((result) => {
-        // A canceled focus may share the pending result, but no future focus
-        // should inherit a result that settled while the map was closed.
-        if (startupWebLocationRef.current === startupLocation) startupWebLocationRef.current = undefined;
-        if (signal?.aborted) {
-          resolve();
-          return;
-        }
-        if (result && 'position' in result) handleSuccess(result.position);
-        else if (result) handlePreciseError(result.error);
-        else requestPreciseLocation();
-      }).catch(reject);
+      navigator.geolocation.getCurrentPosition(handleSuccess, handlePreciseError, MAP_PRECISE_WEB_LOCATION_OPTIONS);
     });
-  }, [applyTrustedLocation, clearLocationWatch, finishWebStartupLocation, readWebCachedCoordinates, setCoordinates, startLocationWatch]);
+  }, [applyTrustedLocation, clearLocationWatch, readWebCachedCoordinates, setCoordinates, startLocationWatch]);
 
   const requestLocation = useCallback(async (signal?: AbortSignal) => {
     let nativePermissionGranted = false;
@@ -605,23 +571,24 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
 
     setIsLoading(true);
     setError(null);
-    setLocationState((current) =>
-      current.status === 'current'
-        ? current
-        : {
-            status: 'loading',
-            coordinates: null,
-            accuracy: null,
-            timestamp: null,
-            canAskAgain: true,
-          },
-    );
 
     try {
       if (Platform.OS === 'web') {
         await requestWebLocation(signal);
         return;
       }
+
+      setLocationState((current) =>
+        current.status === 'current'
+          ? current
+          : {
+              status: 'loading',
+              coordinates: null,
+              accuracy: null,
+              timestamp: null,
+              canAskAgain: true,
+            },
+      );
 
       const Location = await loadExpoLocation();
       const permission = await withTimeout(
@@ -780,7 +747,6 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
       if (!nativePermissionGranted) clearLocationWatch();
     } finally {
       if (!signal?.aborted) {
-        if (Platform.OS === 'web') finishWebStartupLocation();
         setIsLoading(false);
       }
     }
@@ -789,12 +755,57 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
     applyCachedViewportLocation,
     applyTrustedLocation,
     clearLocationWatch,
-    finishWebStartupLocation,
     requestWebLocation,
     startLocationWatch,
   ]);
 
+  const refreshLocation = useCallback(async () => {
+    if (Platform.OS !== 'web') return requestLocation();
+    if (!focusedRef.current) return;
+
+    webRequestRef.current?.abort();
+    clearLocationWatch();
+    const controller = new AbortController();
+    webRequestRef.current = controller;
+    try {
+      await requestLocation(controller.signal);
+    } finally {
+      if (webRequestRef.current === controller) webRequestRef.current = null;
+    }
+  }, [clearLocationWatch, requestLocation]);
+
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      setIsLoading(false);
+      if (!isFocused || typeof document === 'undefined') return;
+
+      const controller = new AbortController();
+      const resumeGrantedWatch = async () => {
+        const trusted = lastTrustedLocationRef.current;
+        if (!trusted?.timestamp || Date.now() - trusted.timestamp >= LOCATION_REFOCUS_TTL_MS ||
+          webRequestRef.current || !navigator.permissions?.query) return;
+        try {
+          const permission = await navigator.permissions.query({ name: 'geolocation' });
+          if (!controller.signal.aborted && !webRequestRef.current &&
+            lastTrustedLocationRef.current === trusted && permission.state === 'granted') startLocationWatch();
+        } catch {
+          // A browser without a readable grant needs another explicit action.
+        }
+      };
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'hidden') clearLocationWatch();
+        else void resumeGrantedWatch();
+      };
+
+      void resumeGrantedWatch();
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      return () => {
+        controller.abort();
+        clearLocationWatch();
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      };
+    }
+
     if (!isFocused) {
       clearLocationWatch();
       return;
@@ -821,21 +832,7 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
   }, [clearLocationWatch, isFocused, requestLocation, startLocationWatch]);
 
   useEffect(() => {
-    if (Platform.OS === 'web') {
-      if (!isFocused || locationState.status !== 'current') return;
-      if (typeof document === 'undefined') return;
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === 'hidden') {
-          clearLocationWatch();
-          return;
-        }
-        startLocationWatch();
-      };
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-      return () => {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-      };
-    }
+    if (Platform.OS === 'web') return;
 
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
@@ -900,11 +897,10 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
     coordinatesAreFallback,
     locationState,
     currentLocation,
-    webStartupLocationPending,
     isLoading,
     error,
     updateCoordinates,
-    refreshLocation: requestLocation,
+    refreshLocation,
     openLocationSettings,
   }), [
     coordinates,
@@ -912,11 +908,10 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
     coordinatesAreFallback,
     locationState,
     currentLocation,
-    webStartupLocationPending,
     isLoading,
     error,
     updateCoordinates,
-    requestLocation,
+    refreshLocation,
     openLocationSettings,
   ]);
 }

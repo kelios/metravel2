@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Platform } from 'react-native'
 
 import { normalizeDepartureOrigin, type DepartureOrigin } from '@/utils/departureOrigin'
+import { DEPARTURE_ORIGIN_STORAGE_KEY } from '@/utils/mapStartupStorage'
 
 interface DepartureOriginState {
   origin: DepartureOrigin | null
@@ -20,7 +21,7 @@ export const useDepartureOriginStore = create<DepartureOriginState>()(
       setOrigin: (origin) => set({ origin: normalizeDepartureOrigin(origin) }),
     }),
     {
-      name: 'departure-origin-storage',
+      name: DEPARTURE_ORIGIN_STORAGE_KEY,
       storage: createJSONStorage(() => (Platform.OS === 'web' && typeof localStorage !== 'undefined' ? localStorage : AsyncStorage)),
       partialize: (state) => ({ origin: state.origin }),
       merge: (persisted, current) => ({

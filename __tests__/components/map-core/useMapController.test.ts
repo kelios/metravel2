@@ -8,6 +8,7 @@
  *  - resetCoreForFilters сбрасывает search-area якорь и маршрут атомарно.
  */
 import { renderHook, act } from '@testing-library/react-native'
+import { Platform } from 'react-native'
 
 const mockSetSearchAreaCenter = jest.fn()
 const mockClearRouteAndSetMode = jest.fn()
@@ -110,6 +111,7 @@ jest.mock('@/hooks/map/useMapDataController', () => ({
 }))
 
 import { useMapController, type UseMapControllerParams } from '@/components/map-core/useMapController'
+import { useDepartureOriginStore } from '@/stores/departureOriginStore'
 
 const baseParams = {
   isMobile: false,
@@ -143,7 +145,7 @@ describe('useMapController (#991 smoke)', () => {
       coordinatesAreFallback: true,
       locationState: { status: 'unavailable' },
       currentLocation: null,
-      webStartupLocationPending: false,
+      isLoading: false,
     })
   })
 
@@ -241,35 +243,12 @@ describe('useMapController (#991 smoke)', () => {
     expect(result.current.mapPanelProps.travelsTotal).toBe(0)
   })
 
-  it('keeps the first viewport closed until an authorized location and its radius data settle', async () => {
-    mockMapCoordinatesResult.webStartupLocationPending = true
-    const { result, rerender } = await renderHook(() => useMapController(baseParams))
-    expect(result.current.mapPanelProps.initialResultsSettled).toBe(false)
-
-    const actualLocation = { latitude: 53.6833, longitude: 23.8333 }
-    Object.assign(mockMapCoordinatesResult, {
-      webStartupLocationPending: false,
-      coordinates: actualLocation,
-      coordinatesSource: 'geolocation',
-      coordinatesAreFallback: false,
-      currentLocation: actualLocation,
-    })
-    mockMapDebouncing = true
-    await rerender()
-    expect(result.current.mapPanelProps.initialResultsSettled).toBe(false)
-
-    mockMapDebouncing = false
-    await rerender()
-    expect(result.current.mapPanelProps.initialResultsSettled).toBe(true)
-    expect(result.current.mapPanelProps.coordinates).toEqual(actualLocation)
-  })
-
-  it.each(['url', 'cache'])('lets a %s anchor render while the initial fix is pending', async (source) => {
-    mockMapCoordinatesResult.webStartupLocationPending = true
+  it.each(['default', 'url', 'cache'])('opens on settled %s radius data without live geolocation', async (source) => {
     if (source === 'cache') mockMapCoordinatesResult.coordinatesSource = 'cache'
     const urlCoordinates = source === 'url' ? { latitude: 53.6833, longitude: 23.8333 } : null
     const { result } = await renderHook(() => useMapController({ ...baseParams, urlCoordinates }))
     expect(result.current.mapPanelProps.initialResultsSettled).toBe(true)
+    expect(result.current.mapPanelProps.coordinatesAreFallback).toBe(true)
   })
 
   it('#2450 — a background refetch of the same key (next page) keeps the total for the auto-fit', async () => {
@@ -498,6 +477,43 @@ describe('useMapController (#991 smoke)', () => {
     })
     expect(mapCenterOnUser).toHaveBeenCalledTimes(1)
     expect(mockMapCoordinatesResult.refreshLocation).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['denied', 'current'] as const)('keeps the web departure city until an explicit fix succeeds (%s)', async (status) => {
+    const platform = Platform.OS
+    const store = useDepartureOriginStore.getState()
+    const departureOrigin = { name: 'Kraków', lat: 50.06, lng: 19.94 }
+    Platform.OS = 'web'
+    store.setOrigin(departureOrigin)
+
+    try {
+      const { result, rerender } = await renderHook(() => useMapController(baseParams))
+      const centerOnUser = jest.fn()
+      await act(() => result.current.mapPanelProps.onMapUiApiReady({ centerOnUser } as any))
+      await act(async () => {
+        mockMapCoordinatesResult.isLoading = true
+        result.current.centerOnUser()
+        await rerender()
+      })
+      expect(result.current.radiusQuery.source).toBe('origin')
+      expect(useDepartureOriginStore.getState().origin).toEqual(departureOrigin)
+      expect(centerOnUser).not.toHaveBeenCalled()
+
+      const fixed = status === 'current'
+      await act(async () => {
+        Object.assign(mockMapCoordinatesResult, {
+          isLoading: false,
+          locationState: { status },
+          currentLocation: fixed ? { latitude: 52.2, longitude: 20.98 } : null,
+        })
+        await rerender()
+      })
+      expect(useDepartureOriginStore.getState().origin).toEqual(fixed ? null : departureOrigin)
+      expect(centerOnUser).toHaveBeenCalledTimes(fixed ? 1 : 0)
+    } finally {
+      Platform.OS = platform
+      await act(() => store.setOrigin(store.origin))
+    }
   })
 
   it('resetCoreForFilters сбрасывает search-area якорь и маршрут атомарно', async () => {

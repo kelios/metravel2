@@ -317,6 +317,7 @@ test.describe('@smoke mobile map route toolbar (#597)', () => {
     const hint = byTid(page, 'map-mobile-route-hint')
 
     await test.step('Selected place offers a one-tap route from the trusted position', async () => {
+      await byTid(page, 'map-center-user-quick').click()
       // The first fixture equals the GPS fix, so the <100 m guard correctly
       // refuses a route there. Pick the distant fixture by name instead of
       // depending on marker order or overlapping live-location pins.
@@ -439,6 +440,7 @@ test.describe('@smoke mobile map route toolbar (#597)', () => {
     await installTileMock(page)
     await installMapApiMocks(page)
     await gotoMobileMap(page)
+    await byTid(page, 'map-center-user-quick').click()
 
     const persistedPointCount = () =>
       page.evaluate(() => {

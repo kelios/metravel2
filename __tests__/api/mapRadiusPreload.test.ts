@@ -5,8 +5,7 @@ import { fetchTravelsForMap } from '@/api/map/radiusQueries'
 import { DEFAULT_MAP_CENTER, DEFAULT_RADIUS_KM, MAP_TRAVELS_PER_PAGE } from '@/constants/mapDefaults'
 import { buildMapHeadBootstrapScript } from '@/utils/mapHeadBootstrap'
 import { MAP_RADIUS_PRELOAD_GLOBAL, MAP_RADIUS_PRELOAD_TTL_MS } from '@/utils/mapRadiusPreload'
-import { MAP_FILTERS_STORAGE_KEY, MAP_LOCATION_STORAGE_KEY, MAP_ROUTE_STORAGE_KEY } from '@/utils/mapStartupStorage'
-import { consumeMapStartupLocation, MAP_PRECISE_WEB_LOCATION_OPTIONS } from '@/utils/mapStartupLocation'
+import { DEPARTURE_ORIGIN_STORAGE_KEY, MAP_FILTERS_STORAGE_KEY, MAP_LOCATION_STORAGE_KEY, MAP_ROUTE_STORAGE_KEY } from '@/utils/mapStartupStorage'
 
 const filter = {
   lat: String(DEFAULT_MAP_CENTER.latitude),
@@ -76,21 +75,20 @@ describe('early map radius request', () => {
   })
 
   it.each([
-    ['compact, denied', true, 'denied', '', true, null, false],
-    ['compact, denied before shell', true, 'denied', '', true, null, true],
-    ['compact, prompt denied', true, 'prompt', '', true, 'denied', false],
-    ['compact, prompt granted', true, 'prompt', '', false, 'granted', false],
-    ['compact, prompt timed out', true, 'prompt', '', false, 'timeout', false],
-    ['compact, granted', true, 'granted', '', false, 'granted', false],
-    ['desktop', false, 'denied', '', false, null, false],
-    ['coordinate link', true, 'denied', '?lat=54&lng=25', false, null, false],
-  ] as const)('paints only a confirmed compact tile (%s)', async (_, matches, state, search, expected, promptOutcome, shellPending) => {
+    ['compact, denied', true, 'denied', '', true, false],
+    ['compact before shell', true, 'denied', '', true, true],
+    ['compact, prompt', true, 'prompt', '', true, false],
+    ['compact, granted', true, 'granted', '', true, false],
+    ['desktop', false, 'denied', '', false, false],
+    ['coordinate link', true, 'denied', '?lat=54&lng=25', false, false],
+  ] as const)('paints the clean compact default tile without asking for location (%s)', async (_, matches, state, search, expected, shellPending) => {
     const matchMedia = window.matchMedia
     const permissions = Object.getOwnPropertyDescriptor(navigator, 'permissions')
     const geolocation = Object.getOwnPropertyDescriptor(navigator, 'geolocation')
-    const getCurrentPosition = jest.fn<void, Parameters<Geolocation['getCurrentPosition']>>()
+    const getCurrentPosition = jest.fn()
+    const queryPermission = jest.fn(async () => ({ state }))
     Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: () => ({ matches }) })
-    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state }) } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: queryPermission } })
     Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
     const shell = '<div id="ssg-skeleton"><img data-ssg-map-tile></div>'
     document.body.innerHTML = shellPending ? '' : shell
@@ -109,28 +107,8 @@ describe('early map radius request', () => {
         await jest.advanceTimersByTimeAsync(0)
       }
       const tile = document.querySelector('img[data-ssg-map-tile]')
-      if (promptOutcome) {
-        expect(tile?.getAttribute('src')).toBeNull()
-        expect(getCurrentPosition).toHaveBeenCalledTimes(1)
-        const [success, failure, options] = getCurrentPosition.mock.calls[0]
-        expect(options).toEqual(MAP_PRECISE_WEB_LOCATION_OPTIONS)
-        const pending = consumeMapStartupLocation()
-        expect(pending).toBeDefined()
-        await expect(pending?.permission).resolves.toBe(state)
-        expect(consumeMapStartupLocation()).toBeUndefined()
-        if (promptOutcome === 'granted') {
-          const position = { coords: { latitude: 52.2, longitude: 20.98 }, timestamp: Date.now() } as GeolocationPosition
-          success(position)
-          await expect(pending?.result).resolves.toEqual({ position })
-        } else {
-          const error = { code: promptOutcome === 'denied' ? 1 : 3 } as GeolocationPositionError
-          failure?.(error)
-          await expect(pending?.result).resolves.toEqual({ error })
-        }
-        await jest.advanceTimersByTimeAsync(0)
-      } else {
-        expect(getCurrentPosition).not.toHaveBeenCalled()
-      }
+      expect(queryPermission).not.toHaveBeenCalled()
+      expect(getCurrentPosition).not.toHaveBeenCalled()
       expect(tile?.getAttribute('src')).toBe(expected ? '/proxy/tiles/osm/11/1180/658.png' : null)
       expect(tile?.hasAttribute('data-ssg-map-startup-circle')).toBe(expected)
       if (expected) {
@@ -152,7 +130,7 @@ describe('early map radius request', () => {
     }
   })
 
-  it.each([MAP_FILTERS_STORAGE_KEY, MAP_LOCATION_STORAGE_KEY, MAP_ROUTE_STORAGE_KEY, 'userId'])(
+  it.each([MAP_FILTERS_STORAGE_KEY, MAP_LOCATION_STORAGE_KEY, MAP_ROUTE_STORAGE_KEY, DEPARTURE_ORIGIN_STORAGE_KEY, 'userId'])(
     'skips the early request when %s is present',
     (key) => {
       window.localStorage.setItem(key, '')

@@ -286,6 +286,7 @@ export const mapGenerated3 = {
   "radiusSummary.lastLocation": "{{distance}} ад апошняга месцазнаходжання",
   "radiusSummary.selectedPoint": "{{distance}} ад абранай кропкі",
   "radiusSummary.mapCenter": "{{distance}} ад цэнтра карты",
+  "radiusSummary.minskArea": "{{distance}} · ваколіцы Мінска",
   "radiusSummary.origin": "{{distance}} · {{city}}",
   "radiusSummary.invitation": "Прагляд запрашэння",
 } as const

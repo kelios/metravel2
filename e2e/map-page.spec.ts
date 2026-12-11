@@ -604,6 +604,52 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
     await expect(page.getByRole('button', { name: 'Слои и настройки карты' })).toBeVisible();
   });
 
+  test('starts around Minsk without GPS and restores a chosen city after denial (#3903)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => {
+      let requests = 0;
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition: (_success: PositionCallback, failure: PositionErrorCallback) => {
+            requests += 1;
+            failure({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError);
+          },
+        },
+      });
+      Object.defineProperty(window, 'qaMapLocationRequests', { get: () => requests });
+    });
+    await page.route('https://nominatim.openstreetmap.org/search?*', (route) => route.fulfill({
+      json: [{
+        place_id: '3903', name: 'Kraków', lat: '50.0647', lon: '19.945',
+        display_name: 'Kraków, Polska', type: 'city', address: { city: 'Kraków' },
+      }],
+    }));
+
+    await gotoMapWithRecovery(page);
+    const area = page.getByTestId('map-radius-summary');
+    const locationRequests = () => page.evaluate(() => Reflect.get(window, 'qaMapLocationRequests'));
+    await expect(area).toContainText('окрестности Минска');
+    expect(await locationRequests()).toBe(0);
+
+    await page.getByRole('button', { name: 'Определить моё местоположение' }).click();
+    await expect(page.getByTestId('map-geo-banner')).toBeVisible();
+    expect(await locationRequests()).toBe(1);
+
+    await area.click();
+    const cityInput = page.getByTestId('departure-origin-input');
+    await expect(cityInput).toBeFocused();
+    await cityInput.fill('Kraków');
+    await page.getByTestId('departure-origin-search').click();
+    await page.getByTestId('departure-origin-result-0').click();
+    await expect(area).toContainText('Kraków');
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(area).toContainText('Kraków');
+    expect(await locationRequests()).toBe(0);
+    await expect(page.getByTestId('map-panel-tab-route')).toBeVisible();
+  });
+
   test('desktop: sightseeing categories stay visible in the filters panel when API uses localized fields', async ({ page }) => {
     const mockedPoints = [
       {
@@ -1830,6 +1876,7 @@ test.describe('Map location-quality pill vs collapse chevron (#2220)', () => {
       const chevron = page.getByTestId('map-panel-collapse-button');
       const pill = page.getByTestId('map-location-quality');
       await expect(chevron).toBeVisible({ timeout: 60_000 });
+      await page.getByRole('button', { name: 'Определить моё местоположение' }).click();
       await expect(pill).toBeVisible({ timeout: 60_000 });
 
       const a = await chevron.boundingBox();

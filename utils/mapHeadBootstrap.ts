@@ -9,10 +9,9 @@ import {
 } from '@/constants/mapDefaults'
 import { buildMapRadiusQuery, MAP_RADIUS_QUERY_PATH, roundMapRadiusAnchorCoordinate } from '@/utils/mapRadiusQuery'
 import { MAP_RADIUS_PRELOAD_GLOBAL, MAP_RADIUS_PRELOAD_TTL_MS } from '@/utils/mapRadiusPreload'
-import { MAP_FILTERS_STORAGE_KEY, MAP_LOCATION_STORAGE_KEY, MAP_ROUTE_STORAGE_KEY } from '@/utils/mapStartupStorage'
 import {
-  MAP_PRECISE_WEB_LOCATION_OPTIONS, MAP_STARTUP_LOCATION_KEY, MAP_WEB_LOCATION_PERMISSION_TIMEOUT_MS,
-} from '@/utils/mapStartupLocation'
+  DEPARTURE_ORIGIN_STORAGE_KEY, MAP_FILTERS_STORAGE_KEY, MAP_LOCATION_STORAGE_KEY, MAP_ROUTE_STORAGE_KEY,
+} from '@/utils/mapStartupStorage'
 import { serializeForInlineScript } from '@/utils/webViewBridge'
 import { isLikelySelfProxyApiUrl, resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl'
 
@@ -100,7 +99,9 @@ export function buildMapHeadBootstrapScript(
   })
   const preloadPath = `${MAP_RADIUS_QUERY_PATH}?${query}`
   const preloadEndpoint = usePageOrigin ? `/api${preloadPath}` : apiBase && `${apiBase}${preloadPath}`
-  const storedStateKeys = [MAP_FILTERS_STORAGE_KEY, MAP_LOCATION_STORAGE_KEY, MAP_ROUTE_STORAGE_KEY, 'userId']
+  const storedStateKeys = [
+    MAP_FILTERS_STORAGE_KEY, MAP_LOCATION_STORAGE_KEY, MAP_ROUTE_STORAGE_KEY, DEPARTURE_ORIGIN_STORAGE_KEY, 'userId',
+  ]
 
   return String.raw`
 (function(){
@@ -180,88 +181,48 @@ export function buildMapHeadBootstrapScript(
     var compact = window.matchMedia && window.matchMedia(
       '(max-width: ${MAP_COMPACT_PANE_MAX_WIDTH}px) and (orientation: portrait)'
     );
-    if (isLocal || !compact || !compact.matches || !window.navigator.permissions) return;
+    if (isLocal || !compact || !compact.matches) return;
     function isCleanCompactMap() {
       return /^\/map\/?$/.test(window.location.pathname) && !window.location.search &&
         compact.matches && !hasStoredState();
     }
-    var locationPermission = new Promise(function(resolve) {
-      var deadline = setTimeout(function() { resolve(null); }, ${MAP_WEB_LOCATION_PERMISSION_TIMEOUT_MS});
-      function settle(permission) {
-        clearTimeout(deadline);
-        resolve(permission);
-      }
-      Promise.resolve().then(function() {
-        return window.navigator.permissions.query({ name: 'geolocation' });
-      }).then(settle, function() { settle(null); });
-    });
-    var locationResult = locationPermission.then(function(permission) {
-      if (!permission || permission.state === 'denied' || !window.navigator.geolocation ||
-          !isCleanCompactMap()) return null;
-      return new Promise(function(resolve) {
-        window.navigator.geolocation.getCurrentPosition(
-          function(position) { resolve({ position: position }); },
-          function(error) { resolve({ error: error }); },
-          ${serializeForInlineScript(MAP_PRECISE_WEB_LOCATION_OPTIONS)}
-        );
-      });
-    }).catch(function() { return null; });
-    var locationKey = ${serializeForInlineScript(MAP_STARTUP_LOCATION_KEY)};
-    var locationEntry = {
-      permission: locationPermission.then(function(permission) { return permission ? permission.state : null; }),
-      result: locationResult
-    };
-    window[locationKey] = locationEntry;
-    locationResult.then(function() {
-      if (window[locationKey] !== locationEntry) return;
-      setTimeout(function() {
-        if (window[locationKey] === locationEntry) delete window[locationKey];
-      }, ${MAP_RADIUS_PRELOAD_TTL_MS});
-    });
+    var shellTileSelector = '#ssg-skeleton img[data-ssg-map-tile]';
+    var request = ${serializeForInlineScript(compactStartupTile())};
+    function paintConfirmedTile(tile) {
+      if (!isCleanCompactMap() || tile.hasAttribute('src') ||
+          document.querySelector('#root .leaflet-tile')) return;
+      tile.parentElement.style.setProperty('--metravel-map-shell-tile-offset-x', request.offsetX);
+      tile.parentElement.style.setProperty('--metravel-map-shell-tile-offset-y', request.offsetY);
+      tile.setAttribute('fetchpriority', 'high');
+      if (request.crossOrigin) tile.crossOrigin = request.crossOrigin;
+      tile.setAttribute('data-ssg-map-startup-circle', 'true');
+      tile.src = request.href;
+    }
+    var tile = document.querySelector(shellTileSelector);
+    if (tile) return paintConfirmedTile(tile);
+    if (document.readyState !== 'loading' || !window.MutationObserver) return;
 
-    Promise.all([locationPermission, locationResult]).then(function(values) {
-      var permission = values[0];
-      var location = values[1];
-      if (!permission || !isCleanCompactMap() || permission.state === 'granted' ||
-          (permission.state !== 'denied' && !(location && location.error && location.error.code === 1))) return;
-      var shellTileSelector = '#ssg-skeleton img[data-ssg-map-tile]';
-      var request = ${serializeForInlineScript(compactStartupTile())};
-      function paintConfirmedTile(tile) {
-        if (!isCleanCompactMap() || permission.state === 'granted' || tile.hasAttribute('src') ||
-            document.querySelector('#root .leaflet-tile')) return;
-        tile.parentElement.style.setProperty('--metravel-map-shell-tile-offset-x', request.offsetX);
-        tile.parentElement.style.setProperty('--metravel-map-shell-tile-offset-y', request.offsetY);
-        tile.setAttribute('fetchpriority', 'high');
-        if (request.crossOrigin) tile.crossOrigin = request.crossOrigin;
-        tile.setAttribute('data-ssg-map-startup-circle', 'true');
-        tile.src = request.href;
-      }
-      var tile = document.querySelector(shellTileSelector);
-      if (tile) return paintConfirmedTile(tile);
-      if (document.readyState !== 'loading' || !window.MutationObserver) return;
-
-      // Permission may resolve before the shell arrives in the HTML stream.
-      // Discover the image now, then paint it as soon as the parser adds it.
-      var preload = document.createElement('link');
-      preload.rel = 'preload';
-      preload.setAttribute('as', 'image');
-      preload.setAttribute('fetchpriority', 'high');
-      if (request.crossOrigin) preload.crossOrigin = request.crossOrigin;
-      preload.href = request.href;
-      document.head.appendChild(preload);
-      function paintParsedTile() {
-        var parsedTile = document.querySelector(shellTileSelector);
-        if (!parsedTile) return;
-        observer.disconnect();
-        paintConfirmedTile(parsedTile);
-      }
-      var observer = new MutationObserver(paintParsedTile);
-      observer.observe(document.documentElement, { childList: true, subtree: true });
-      document.addEventListener('DOMContentLoaded', function() {
-        observer.disconnect();
-        paintParsedTile();
-      }, { once: true });
-    }).catch(function(){});
+    // The shell can arrive later in the HTML stream. Discover the image now
+    // and paint it as soon as the parser adds the shell.
+    var preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.setAttribute('as', 'image');
+    preload.setAttribute('fetchpriority', 'high');
+    if (request.crossOrigin) preload.crossOrigin = request.crossOrigin;
+    preload.href = request.href;
+    document.head.appendChild(preload);
+    function paintParsedTile() {
+      var parsedTile = document.querySelector(shellTileSelector);
+      if (!parsedTile) return;
+      observer.disconnect();
+      paintConfirmedTile(parsedTile);
+    }
+    var observer = new MutationObserver(paintParsedTile);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', function() {
+      observer.disconnect();
+      paintParsedTile();
+    }, { once: true });
   } catch (_e) {}
 })();
 `;

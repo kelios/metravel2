@@ -1,17 +1,29 @@
 import { fireEvent, render, within } from '@testing-library/react-native'
+import { Platform, StyleSheet } from 'react-native'
 
 import { MapMobileRadiusPopover } from '@/components/MapPage/MapMobile/MapMobileRadiusPopover'
-import { formatMapRadiusSummary } from '@/components/MapPage/MapRadiusSummary'
+import { formatMapRadiusSummary, MapRadiusSummary } from '@/components/MapPage/MapRadiusSummary'
 import { getThemedColors } from '@/constants/designSystem'
 import { mapGenerated3 as beMap } from '@/i18n/locales/be/generated/map_03'
 import { mapGenerated3 as enMap } from '@/i18n/locales/en/generated/map_03'
 import { mapGenerated3 as plMap } from '@/i18n/locales/pl/generated/map_03'
 import { mapGenerated3 as ruMap } from '@/i18n/locales/ru/generated/map_03'
 import { mapGenerated3 as ukMap } from '@/i18n/locales/uk/generated/map_03'
+import { useMapPanelStore } from '@/stores/mapPanelStore'
 
 describe('Map radius summary', () => {
+  const platform = Platform.OS
+
+  beforeEach(() => {
+    Platform.OS = 'web'
+  })
+
+  afterEach(() => {
+    Platform.OS = platform
+  })
+
   it.each([
-    ['default', '60 км от центра карты'],
+    ['default', '60 км · окрестности Минска'],
     ['geolocation', '60 км от вас'],
     ['manual', '60 км от выбранной точки'],
     ['cache', '60 км от последнего местоположения'],
@@ -25,20 +37,48 @@ describe('Map radius summary', () => {
     expect(formatMapRadiusSummary('50', 'origin', '  ')).toBe('50 км от выбранной точки')
   })
 
-  // #3567: без геопозиции и без выбора человек Минск не выбирал — подпись не
-  // называет запасной центр карты городом ни в одной локали.
   it.each([
     ['ru', ruMap],
     ['be', beMap],
     ['uk', ukMap],
     ['pl', plMap],
     ['en', enMap],
-  ] as const)('does not call the default anchor Minsk in %s', (_locale, resources) => {
+  ] as const)('names the default area around Minsk in %s', (_locale, resources) => {
     const resourceMap = resources as Record<string, string>
-    expect(resourceMap['radiusSummary.mapCenter']).toContain('{{distance}}')
-    expect(resourceMap['radiusSummary.mapCenter']).not.toMatch(/Минск|Мінск|Мінськ|Mińsk|Minsk/i)
-    expect(resourceMap['radiusSummary.minsk']).toBeUndefined()
+    expect(resourceMap['radiusSummary.minskArea']).toContain('{{distance}}')
+    expect(resourceMap['radiusSummary.minskArea']).toMatch(/Минск|Мінск|Мінськ|Mińsk|Minsk/i)
     expect(resourceMap['radiusSummary.origin']).toBe('{{distance}} · {{city}}')
+  })
+
+  it('opens the existing city editor from the starting-area button', async () => {
+    const state = useMapPanelStore.getState()
+    try {
+      const { getByRole } = await render(
+        <MapRadiusSummary label={formatMapRadiusSummary('60', 'default')} colors={getThemedColors(false)} />,
+      )
+      await fireEvent.press(getByRole('button', { name: /60 км · окрестности Минска/ }))
+      expect(useMapPanelStore.getState()).toMatchObject({
+        command: { kind: 'open', tab: 'filters' },
+        pendingDepartureOriginEditor: true,
+        commandNonce: state.commandNonce + 1,
+      })
+    } finally {
+      useMapPanelStore.setState(state)
+    }
+  })
+
+  it('keeps the existing native summary passive and compact', async () => {
+    Platform.OS = 'ios'
+    const label = formatMapRadiusSummary('60', 'default')
+    const { getByTestId, queryByRole } = await render(
+      <MapRadiusSummary label={label} colors={getThemedColors(false)} />,
+    )
+
+    expect(label).toBe('60 км от центра карты')
+    const summary = getByTestId('map-radius-summary')
+    expect(summary.props.pointerEvents).toBe('none')
+    expect(StyleSheet.flatten(summary.props.style).height).toBe(32)
+    expect(queryByRole('button')).toBeNull()
   })
 
   it.each(['60', '60.9'])('shows the query radius once for ?radius=%s', async (radius) => {
@@ -57,7 +97,7 @@ describe('Map radius summary', () => {
     )
     const popover = within(getByTestId('map-mobile-radius-popover'))
 
-    expect(popover.getByText('60 км от центра карты')).toBeTruthy()
+    expect(popover.getByText('60 км · окрестности Минска')).toBeTruthy()
     expect(popover.getByRole('radio', { name: '60 км', checked: true })).toBeTruthy()
     await fireEvent.press(popover.getByRole('radio', { name: '50 км', checked: false }))
 
