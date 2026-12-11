@@ -15,8 +15,21 @@ for(const width of [390,1440]){
     })
     test('@smoke the shared HTTP 404 offers three catalogue links and a working keyboard exit (#3893)', async ({ page }) => {
       const missingPath = '/ux-audit-page-not-found-check'
+      const hydrationFailures: string[] = []
+      const trackHydrationFailure = (message: string) => {
+        if (/Minified React error #418|Hydration failed|while hydrating/i.test(message)) {
+          hydrationFailures.push(message)
+        }
+      }
+      page.on('pageerror', error => trackHydrationFailure(error.message))
+      page.on('console', message => {
+        if (message.type() === 'error') trackHydrationFailure(message.text())
+      })
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/)
       const response = await page.goto(missingPath, { waitUntil: 'domcontentloaded' })
       expect(response?.status()).toBe(404)
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/i)
       const content = page.getByTestId('static-not-found')
       await expect(content.getByRole('heading', { level: 1, name: 'Страница не найдена' })).toBeVisible()
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
@@ -27,15 +40,32 @@ for(const width of [390,1440]){
       for (const [index, path] of ['/search', '/quests', '/books'].entries()) {
         await expect(links.nth(index)).toHaveAttribute('href', path)
       }
+      await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/)
+      expect(hydrationFailures).toEqual([])
       await links.first().focus()
       await page.keyboard.press('Tab')
       await expect(links.nth(1)).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(links.nth(2)).toBeFocused()
       await page.keyboard.press('Shift+Tab')
-      await page.keyboard.press('Enter')
+      await page.keyboard.press('Shift+Tab')
+      await expect(links.first()).toBeFocused()
+      const [searchDocument] = await Promise.all([
+        page.waitForResponse(response => response.request().isNavigationRequest()
+          && response.request().frame() === page.mainFrame()
+          && new URL(response.url()).pathname === '/search'),
+        page.keyboard.press('Enter'),
+      ])
+      expect(searchDocument.status()).toBe(200)
       await expect(page).toHaveURL(url => url.pathname === '/search')
       expect((await page.reload({ waitUntil: 'domcontentloaded' }))?.status()).toBe(200)
-      await page.goBack()
+      const restoredDocument = await page.goBack({ waitUntil: 'domcontentloaded' })
+      if (restoredDocument) expect(restoredDocument.status()).toBe(404)
       await expect(page).toHaveURL(url => url.pathname === missingPath)
+      await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/)
+      await expect(content.getByRole('heading', { level: 1, name: 'Страница не найдена' })).toBeVisible()
+      await expect(links).toHaveCount(3)
+      expect(hydrationFailures).toEqual([])
     })
 
     test('@smoke visits content below the header on Home, search, Back and a long article (#3635)',async({page})=>{

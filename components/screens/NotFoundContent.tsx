@@ -1,5 +1,5 @@
 import { goBackOrReplace } from '@/utils/backNavigation'
-import { Link, Stack, router } from 'expo-router'
+import { Stack, router } from 'expo-router'
 import type { Href } from 'expo-router'
 import { Platform, StyleSheet } from 'react-native'
 import { useEffect, useMemo } from 'react'
@@ -15,6 +15,12 @@ import {
   takeUnknownCityHydrationPath,
   UNKNOWN_CITY_NOT_FOUND_ELEMENT_ID,
 } from '@/utils/unknownCityNotFoundHydration'
+
+const catalogueLinks = [
+  { href: '/search', label: 'navigationStatic:constants.headerNavigation.marshruty_a87bf12a' },
+  { href: '/quests', label: 'navigationStatic:breadcrumb.quests' },
+  { href: '/books', label: 'books:back' },
+] as const
 
 // Содержимое экрана «страница не найдена», общее для catch-all маршрута
 // `app/[...missing].tsx`, его web-адаптера и экранов, которые прячутся за
@@ -83,13 +89,13 @@ export function NotFoundContent() {
                 'aria-label': i18nT('navigation:components.layout.AccountMenu.navigatsiya_13ffe5a4'),
               })}
             >
-              <Link href="/search" style={styles.catalogueLink}>
-                {i18nT('navigationStatic:constants.headerNavigation.marshruty_a87bf12a')}
-              </Link>
-              <Link href="/quests" style={styles.catalogueLink}>
-                {i18nT('navigationStatic:breadcrumb.quests')}
-              </Link>
-              <Link href="/books" style={styles.catalogueLink}>{i18nT('books:back')}</Link>
+              {/* RN Web renders Text with href as a plain anchor. A document visit
+                  keeps this HTTP 404 separate from the catalogue's browser history. */}
+              {catalogueLinks.map(({ href, label }) => (
+                <Text key={href} {...{ href }} style={styles.catalogueLink}>
+                  {i18nT(label)}
+                </Text>
+              ))}
             </View>
           )}
 
