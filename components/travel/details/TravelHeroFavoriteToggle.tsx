@@ -18,7 +18,8 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 export const TravelHeroFavoriteToggle: React.FC<{
   travel: Travel
   isMobile: boolean
-}> = ({ travel, isMobile }) => {
+  placement?: 'hero' | 'article'
+}> = ({ travel, isMobile, placement = 'hero' }) => {
   const styles = useTravelDetailsHeroStyles()
   const colors = useThemedColors()
   const { isAuthenticated } = useAuth()
@@ -32,6 +33,7 @@ export const TravelHeroFavoriteToggle: React.FC<{
   } = useTravelHeroFavoriteToggleModel({
     isMobile,
     travel,
+    placement,
   })
 
   // Гостю подсказка о входе — не постоянный текст под кнопкой: нажатие само
@@ -44,7 +46,7 @@ export const TravelHeroFavoriteToggle: React.FC<{
     return (
       <View style={webStyles.container}>
         <Button
-          testID="travel-first-screen-favorite"
+          testID={placement === 'article' ? 'travel-next-action-favorite' : 'travel-first-screen-favorite'}
           label={favoriteButtonLabel}
           accessibilityLabel={favoriteButtonA11yLabel}
           accessibilityHint={guestSaveHint}

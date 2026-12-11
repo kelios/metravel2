@@ -203,9 +203,13 @@ export default function TravelDetailsCriticalShell({
   const isRouterSsrTravel = Platform.OS === 'web' && Boolean(loaderPayload?.travel);
   const hasWebLayout = Platform.OS === 'web' && Boolean(travel);
   const { answer, body: articleBody, onChoice } = useTravelArticleAnswer(travel, onArticleChoice);
-  const answerCard = useMemo(() => answer ? (
-    <TravelArticleAnswer answer={answer} onChoice={onChoice} />
-  ) : null, [answer, onChoice]);
+  const practicalDetails = Platform.OS === 'web' && loaderPayload?.travel.id === travel?.id
+    ? loaderPayload?.articlePracticalDetails
+    : undefined;
+  const answerCard = useMemo(() => {
+    const visibleAnswer = answer ?? (practicalDetails && { kind: 'practical' as const, ...practicalDetails });
+    return visibleAnswer ? <TravelArticleAnswer answer={visibleAnswer} onChoice={onChoice} /> : null;
+  }, [answer, onChoice, practicalDetails]);
 
   // Drop legacy sr-only headings once the real React H1 has mounted. The current
   // SSG title is a visible normal-flow H1, so demote it to a same-class div

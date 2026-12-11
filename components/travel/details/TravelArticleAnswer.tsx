@@ -7,12 +7,13 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable'
 
 import type { TravelArticleAnswer as Answer, TravelArticleAnswerField } from './travelArticleAnswerMarkup'
+import type { TravelArticlePracticalDetails } from './travelArticlePracticalDetails'
 
 export function TravelArticleAnswer({
   answer,
   onChoice,
 }: {
-  answer: Answer
+  answer: Answer | ({ kind: 'practical' } & TravelArticlePracticalDetails)
   onChoice: (id: string, link?: HTMLAnchorElement) => void
 }) {
   const { t } = useTranslation()
@@ -24,13 +25,23 @@ export function TravelArticleAnswer({
     dog: t('travel:articleAnswer.dog'),
   } satisfies Record<TravelArticleAnswerField, string>
   const linkStyle = { color: colors.primaryText }
+  const webLinkStyle: React.CSSProperties = {
+    ...linkStyle,
+    display: 'flex',
+    alignItems: 'center',
+    minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+    overflowWrap: 'anywhere',
+    textDecoration: 'underline',
+  }
   const heading = answer.kind === 'walk'
     ? t('travel:articleAnswer.walkSummary')
-    : t('travel:articleAnswer.threeChoices')
+    : answer.kind === 'collection'
+      ? t('travel:articleAnswer.threeChoices')
+      : t('travel:articlePractical.heading')
 
   return (
     <View
-      testID="travel-article-answer"
+      testID={answer.kind === 'practical' ? 'travel-article-practical' : 'travel-article-answer'}
       style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
       <Text accessibilityRole="header" aria-level={2} style={[styles.heading, { color: colors.text }]}>{heading}</Text>
@@ -43,20 +54,13 @@ export function TravelArticleAnswer({
             </View>
           ))}
         </View>
-      ) : (
+      ) : answer.kind === 'collection' ? (
         <>
           {answer.choices.map(({ id, text }) => Platform.OS === 'web' ? (
             <a
               key={id}
               href={`#${id}`}
-              style={{
-                ...linkStyle,
-                display: 'flex',
-                alignItems: 'center',
-                minHeight: 44,
-                overflowWrap: 'anywhere',
-                textDecoration: 'underline',
-              }}
+              style={webLinkStyle}
               onClick={(event) => {
                 if (shouldHandleLinkClick(event as unknown as LinkPressEvent)) {
                   onChoice(id, event.currentTarget)
@@ -71,6 +75,17 @@ export function TravelArticleAnswer({
             </Pressable>
           ))}
           {answer.note ? <Text style={[styles.note, { color: colors.text }]}>{answer.note}</Text> : null}
+        </>
+      ) : (
+        <>
+          {answer.byCar ? (
+            <Text style={[styles.value, { color: colors.text }]}>
+              {t('travel:articlePractical.transportUsed', { mode: t('tripsStatic:plan.transport.car') })}
+            </Text>
+          ) : null}
+          {answer.sourceUrl ? (
+            <a href={answer.sourceUrl} style={webLinkStyle}>{t('travel:articlePractical.source')}</a>
+          ) : null}
         </>
       )}
     </View>

@@ -9,11 +9,16 @@ const mockRequireAuth = jest.fn()
 const mockAdd = jest.fn()
 const mockRemove = jest.fn()
 const mockIsFavorite = jest.fn()
+const mockMutationInFlight = jest.fn()
 
 jest.mock('@/context/AuthContext', () => ({ useAuth: () => mockUseAuth() }))
 jest.mock('@/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ requireAuth: mockRequireAuth, requireAuthFor: mockRequireAuth }) }))
 jest.mock('@/context/FavoritesContext', () => ({
   useFavorites: () => ({ addFavorite: mockAdd, removeFavorite: mockRemove, isFavorite: mockIsFavorite }),
+}))
+jest.mock('@/hooks/useFavoritesData', () => ({
+  ...jest.requireActual('@/hooks/useFavoritesData'),
+  isFavoriteMutationInFlight: (...args: unknown[]) => mockMutationInFlight(...args),
 }))
 jest.mock('@/utils/toast', () => ({ showToast: jest.fn() }))
 jest.mock('@/utils/haptics', () => ({ hapticImpact: jest.fn(), hapticNotification: jest.fn() }))
@@ -30,6 +35,7 @@ describe('useFavoriteToggle', () => {
     ;(Platform as any).OS = 'ios'
     mockUseAuth.mockReturnValue({ isAuthenticated: true, authReady: true })
     mockIsFavorite.mockReturnValue(false)
+    mockMutationInFlight.mockReturnValue(false)
     mockAdd.mockResolvedValue(undefined)
     mockRemove.mockResolvedValue(undefined)
   })
@@ -91,6 +97,19 @@ describe('useFavoriteToggle', () => {
       release()
       await first
     })
+  })
+
+  it('does not confirm a toggle while another control is saving the same travel', async () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: true, authReady: true, userId: '104' })
+    mockMutationInFlight.mockReturnValue(true)
+    const { result } = await renderHook(() => useFavoriteToggle())
+    await act(async () => {
+      expect(await result.current.toggle(target)).toBe('busy')
+    })
+    expect(mockMutationInFlight).toHaveBeenCalledWith('104', 'travel', 7)
+    expect(mockAdd).not.toHaveBeenCalled()
+    expect(mockRemove).not.toHaveBeenCalled()
+    expect(toast).not.toHaveBeenCalled()
   })
 
   it('guest: explains and opens sign-in, does not call the API', async () => {

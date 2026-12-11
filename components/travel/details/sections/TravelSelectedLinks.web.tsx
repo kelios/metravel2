@@ -3,7 +3,7 @@ import { Link, type Href } from 'expo-router'
 import type { Travel } from '@/types/types'
 import type { TravelLinkGraph } from '@/utils/travelLinkGraph'
 import { adaptMeta } from '@/utils/questAdapters'
-import { translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
 import { trackRelatedLinksClicked, trackRelatedLinksImpression } from '@/utils/growthFunnelAnalytics'
 import { rememberRelatedTravelDeparture, restoreRelatedTravelReturn } from '../relatedTravelReturn'
@@ -20,7 +20,8 @@ export default function TravelSelectedLinks({ travel, styles, graph }: { travel:
   const matches = useMemo(() => graph.quests.map((match) => ({
     quest: adaptMeta(match.quest), distanceKm: match.distance_km ?? Number.POSITIVE_INFINITY,
   })), [graph.quests])
-  const heading = i18nT('travel:components.listTravel.parts.ListTravelTopContent.pohozhie_marshruty_f6f509b4')
+  const { t } = useTranslation()
+  const heading = t('travel:articleNext.otherRoutes')
   const relatedCount = graph.related.length
   // #3505: показ и клик списка — без них нельзя отличить «блок не видят» от «не интересен».
   const { ref: impressionRef } = useTrackedImpression(

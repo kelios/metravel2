@@ -1,4 +1,10 @@
 export const travelGenerated4 = {
+  "articlePractical.heading": "W skrócie",
+  "articlePractical.transportUsed": "Jak dotarliśmy — {{mode}}",
+  "articlePractical.source": "Oficjalne informacje o parkach",
+  "articleNext.book": "Otwórz w książce „{{title}}”",
+  "articleNext.quest": "Przejdź quest przy Zakrzówku",
+  "articleNext.otherRoutes": "Inne trasy",
   "articleAnswer.walkSummary": "Spacer w skrócie",
   "articleAnswer.walkTime": "Czas przejścia",
   "articleAnswer.distance": "Długość",

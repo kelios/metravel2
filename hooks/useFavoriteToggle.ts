@@ -3,7 +3,7 @@ import { Platform } from 'react-native'
 
 import { useAuth } from '@/context/AuthContext'
 import { useFavorites, type FavoriteItem } from '@/context/FavoritesContext'
-import { isFavoriteInCache, type FavoriteIdentity } from '@/hooks/useFavoritesData'
+import { isFavoriteInCache, isFavoriteMutationInFlight, type FavoriteIdentity } from '@/hooks/useFavoritesData'
 import { translate as i18nT } from '@/i18n'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
@@ -87,6 +87,10 @@ export function useFavoriteToggle(watchedTarget?: FavoriteIdentity) {
         requireAuthFor(target.title)
         return 'auth'
       }
+
+      // A second control for the same item must not confirm or offer undo for
+      // an operation that the shared mutation layer would discard as busy.
+      if (isFavoriteMutationInFlight(userId ?? null, target.type, target.id)) return 'busy'
 
       // A deferred tap can outlive the target currently displayed by this hook.
       const wasFavorite = watchedId !== undefined && (target.id !== watchedId || target.type !== watchedType)

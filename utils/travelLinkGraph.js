@@ -3,7 +3,7 @@
 const { questRouteKey } = require('./questCityAlias');
 const { getQuestSteps } = require('./questStoryText');
 const { projectQuestDiscoveryRow } = require('./questDiscovery');
-const { normalizeLocationText, extractTravelCoordsForQuestPromo, minDistanceKm } = require('./questTravelLinks');
+const { normalizeLocationText, extractTravelCoordsForQuestPromo, minDistanceKm, haversineKm } = require('./questTravelLinks');
 
 function buildQuestPromoMeta(quest, bundle) {
   const route = questRouteKey(quest) || questRouteKey({ quest_id: bundle?.quest_id || bundle?.id, city_id: bundle?.city?.id });
@@ -57,7 +57,11 @@ function findTravelQuestPromoMatches(travel, questCatalog, limit = 6) {
     if ((qCountry && cCountry && qCountry === cCountry) || (qCode && cCode && qCode === cCode)) score += 15;
     if (score >= 55) matches.push({ quest, score, distanceKm });
   }
-  return matches.sort((a, b) => b.score - a.score || a.distanceKm - b.distanceKm).slice(0, Math.max(1, limit));
+  // This article describes the actual quest site. Keep its exact published quest
+  // in the bounded graph even when other Kraków quests have the same score.
+  const isExactQuest = ({ quest }) => Number(travel.id) === 384 && quest.route.questId === 'krakow-zakrzowek';
+  return matches.sort((a, b) => Number(isExactQuest(b)) - Number(isExactQuest(a))
+    || b.score - a.score || a.distanceKm - b.distanceKm).slice(0, Math.max(1, limit));
 }
 
 function travelPublicPath(travel) {
@@ -71,21 +75,71 @@ function relatedCountryKey(travel) {
   return [...new Set(names)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join(', ');
 }
 
+const NEARBY_KM = 50;
+const RELATED_POINT_LIMIT = 4;
+const RELATED_TOPICS = [
+  /^(?:оз[её]р|пляж|купани|лагун|карьер|возер|возяр|lake|beach|jezior|plaż|kąpiel)/u,
+  /^(?:парк|park|сквер)/u,
+  /^(?:замок|замк|палац|дворец|дворц|castle|zamek|pałac)/u,
+];
+
+function relatedProfile(travel) {
+  const name = String(travel?.name || '').trim();
+  const words = name.toLowerCase().match(/\p{L}+/gu) || [];
+  const coords = extractTravelCoordsForQuestPromo(travel)
+    .filter(({ lat, lng }) => Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0))
+    .slice(0, RELATED_POINT_LIMIT);
+  return {
+    path: travelPublicPath(travel),
+    name,
+    country: relatedCountryKey(travel),
+    topics: RELATED_TOPICS.filter((pattern) => words.some((word) => pattern.test(word))),
+    coords,
+  };
+}
+
 function buildRelatedIndex(travels) {
-  const byCountry = new Map(), all = [];
+  const byCountry = new Map(), byPath = new Map(), all = [];
   for (const travel of travels) {
-    const path = travelPublicPath(travel), name = String(travel.name || '').trim();
-    if (!path || !name) continue;
-    const country = relatedCountryKey(travel), entry = { path, name, country };
+    const entry = relatedProfile(travel);
+    if (!entry.path || !entry.name || byPath.has(entry.path)) continue;
     all.push(entry);
-    if (!byCountry.has(country)) byCountry.set(country, []);
-    byCountry.get(country).push(entry);
+    byPath.set(entry.path, entry);
+    if (!byCountry.has(entry.country)) byCountry.set(entry.country, []);
+    byCountry.get(entry.country).push(entry);
   }
-  return { byCountry, all };
+  return { byCountry, byPath, all };
+}
+
+function nearbyRelatedTravels(source, candidates, limit) {
+  if (!source.coords.length) return [];
+
+  const matches = [];
+  for (const candidate of candidates) {
+    if (candidate.path === source.path) continue;
+    let distance = Infinity;
+    for (const point of source.coords) {
+      for (const other of candidate.coords) {
+        // One degree of latitude is over 111 km. Keep the inner scan cheap
+        // for the majority of the catalog, including routes in other countries.
+        if (Math.abs(point.lat - other.lat) > NEARBY_KM / 111) continue;
+        distance = Math.min(distance, haversineKm(point.lat, point.lng, other.lat, other.lng));
+      }
+    }
+    if (distance > NEARBY_KM) continue;
+    matches.push({ candidate, distance, sameTopic: source.topics.some((topic) => candidate.topics.includes(topic)) });
+  }
+  matches.sort((a, b) => Number(b.sameTopic) - Number(a.sameTopic) || a.distance - b.distance
+    || (a.candidate.path < b.candidate.path ? -1 : 1));
+  return matches.slice(0, limit).map(({ candidate: { path, name } }) => ({ path, name }));
 }
 
 function pickRelatedTravels(travel, index, limit = 6) {
-  const selfPath = travelPublicPath(travel), country = relatedCountryKey(travel);
+  const selfPath = travelPublicPath(travel);
+  const source = index.byPath.get(selfPath) || relatedProfile(travel);
+  const nearby = nearbyRelatedTravels(source, index.all, limit);
+  if (nearby.length) return nearby;
+  const { country } = source;
   const seen = new Set([selfPath]), out = [];
   const add = (entry) => {
     if (out.length >= limit || !entry || seen.has(entry.path)) return;

@@ -41,6 +41,9 @@ const getInFlightKey = (
   id: number | string,
 ): string => `${userId ?? 'guest'}:${type}:${String(id)}`;
 
+export const isFavoriteMutationInFlight = (userId: string | null, type: FavoriteItem['type'], id: number | string): boolean =>
+  inFlightKeys.has(getInFlightKey(userId, type, id));
+
 const readFavorites = (userId: string | null): FavoriteItem[] =>
   getActiveQueryClient()?.getQueryData<FavoriteItem[]>(queryKeys.favorites(userId)) ?? [];
 

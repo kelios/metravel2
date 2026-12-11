@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Travel } from '@/types/types'
 import type { TravelLinkGraphResult } from '@/utils/travelLinkGraph'
+import type { TravelArticlePracticalDetails } from './travelArticlePracticalDetails'
 
 export type TravelLoaderPayload = {
   travel: Travel
@@ -10,6 +11,7 @@ export type TravelLoaderPayload = {
   /** FAQPage from the author's description before sanitizing strips data-faq/itemprop. */
   faqJsonLd?: Record<string, unknown> | null
   linkGraph?: TravelLinkGraphResult
+  articlePracticalDetails?: TravelArticlePracticalDetails
   /** #3237: соцсети автора из публичного профиля для `author.sameAs`. */
   authorSameAs?: string[]
   /**

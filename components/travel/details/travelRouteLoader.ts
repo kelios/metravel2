@@ -8,6 +8,7 @@ import { fetchPublicRouteJson, fetchPublicRouteJsonResponse, publicRouteError } 
 import { buildTravelSeoDescription } from '@/utils/travelSeoDescription'
 import { buildTravelFaqJsonLd } from '@/utils/travelFaq'
 import type { TravelLoaderPayload } from './travelLoaderData'
+import { selectTravelArticlePracticalDetails } from './travelArticlePracticalDetails'
 import { loadTravelLinkGraph } from './travelLinkGraphLoader'
 import { fetchPublicUserProfile } from '@/components/screens/profile/userProfileRouteLoader'
 import { resolveTravelAuthorId } from '@/utils/travelAuthorProfile'
@@ -136,11 +137,17 @@ export function projectTravelLoaderPayload(raw: Record<string, unknown>, routeKe
     fields.rich_text = Object.keys(otherBlocks).length ? otherBlocks : undefined
   }
   const mediaPartial = Boolean(media && (media.gallery != null || media.address_images != null || media.article_body != null))
+  const articlePracticalDetails = selectTravelArticlePracticalDetails({
+    id: normalized.id,
+    transports: normalized.transports,
+    description: safeDescription,
+  })
   return {
     travel: fields as unknown as Travel,
     routeKey,
     mediaPartial,
     serverDescriptionSanitized,
+    ...(articlePracticalDetails ? { articlePracticalDetails } : null),
     // Same input as the static generator: safe_html drops the data-faq/itemprop FAQ markers.
     faqJsonLd: buildTravelFaqJsonLd(normalized.description),
   }

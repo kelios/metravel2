@@ -173,6 +173,7 @@ export type Travel = TravelModerationMetadata & {
     lat?: number | null
     lng?: number | null
     companions: string[]
+    transports?: readonly (number | string)[]
     coordsMeTravel?: Array<{
         id?: number | string
         lat: number

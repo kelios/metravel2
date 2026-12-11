@@ -1,4 +1,10 @@
 export const travelGenerated4 = {
+  "articlePractical.heading": "At a glance",
+  "articlePractical.transportUsed": "How we got there — {{mode}}",
+  "articlePractical.source": "Official information about the parks",
+  "articleNext.book": "Open in “{{title}}”",
+  "articleNext.quest": "Explore the Zakrzówek quest",
+  "articleNext.otherRoutes": "More routes",
   "articleAnswer.walkSummary": "Walk at a glance",
   "articleAnswer.walkTime": "Walking time",
   "articleAnswer.distance": "Distance",

@@ -9,9 +9,11 @@ import { translate as i18nT } from '@/i18n'
 export function useTravelHeroFavoriteToggleModel({
   isMobile,
   travel,
+  placement = 'hero',
 }: {
   isMobile: boolean
   travel: Travel
+  placement?: 'hero' | 'article'
 }) {
   const { toggle, isFavorite: checkIsFavorite, pending: isPending } = useFavoriteToggle({ id: travel.id, type: 'travel' })
 
@@ -31,9 +33,9 @@ export function useTravelHeroFavoriteToggleModel({
       imageUrl: travel.travel_image_thumb_url,
       url: buildTravelPath(travel) ?? '',
       country: (travel as Record<string, unknown>).countryName as string | undefined,
-      source: 'travel_hero',
+      source: placement === 'article' ? 'travel_article_end' : 'travel_hero',
     })
-  }, [toggle, travel])
+  }, [placement, toggle, travel])
 
   return {
     favoriteButtonA11yLabel,

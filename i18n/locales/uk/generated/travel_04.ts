@@ -1,4 +1,10 @@
 export const travelGenerated4 = {
+  "articlePractical.heading": "Коротко",
+  "articlePractical.transportUsed": "Як дісталися — {{mode}}",
+  "articlePractical.source": "Офіційне джерело про парки",
+  "articleNext.book": "Відкрити в книзі «{{title}}»",
+  "articleNext.quest": "Пройти квест біля Закшувека",
+  "articleNext.otherRoutes": "Інші маршрути",
   "articleAnswer.walkSummary": "Коротко про прогулянку",
   "articleAnswer.walkTime": "Пішки",
   "articleAnswer.distance": "Довжина",

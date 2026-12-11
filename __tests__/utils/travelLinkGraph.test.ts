@@ -53,3 +53,36 @@ it('groups a multi-country travel by its set of countries, whatever order the so
   expect(related(joined)).toEqual(['/travels/sk-pl', '/travels/by'])
   expect(related(reversed)).toEqual(related(joined))
 })
+
+it('ranks nearby routes by theme and distance without using distant or duplicate links as filler', () => {
+  const localTravels = [
+    { id: 384, slug: 'quarry', name: 'Карьер Закшувек', travelAddress: [{ coord: '50.0364,19.9098' }] },
+    { id: 7, slug: 'castle', name: 'Замок', travelAddress: [{ coord: '50.038,19.91' }] },
+    { id: 465, slug: 'beaches', name: 'Пляжи недалеко от Кракова', travelAddress: [
+      { coord: '50.06,19.80' }, { coord: '50.0333,19.912' },
+    ] },
+    { id: 9, slug: 'distant-lake', name: 'Озеро', travelAddress: [{ coord: '51.55,19.90' }] },
+    { id: 17, slug: 'beaches', name: 'Пляжи недалеко от Кракова', travelAddress: [{ coord: '50.0333,19.912' }] },
+    { id: 19, slug: 'unknown', name: 'Озеро', travelAddress: [{ coord: '0,0' }] },
+  ]
+  const selection = (rows: typeof localTravels) => buildTravelLinkGraphs(rows, [], {})['384'].related
+  const expected = [
+    { path: '/travels/beaches', name: 'Пляжи недалеко от Кракова' },
+    { path: '/travels/castle', name: 'Замок' },
+  ]
+  expect(selection(localTravels)).toEqual(expected)
+  expect(selection([...localTravels].reverse())).toEqual(expected)
+})
+
+it('keeps the exact published Zakrzówek quest when other city quests would fill the graph', () => {
+  const [base] = source.catalog
+  const city = { ...base, city_id: '1', city_name: 'Kraków', lat: 50.0364, lng: 19.9098, country_code: 'PL', country_name: 'Polska' }
+  const ordinaryQuests = Array.from({ length: 7 }, (_, index) => ({ ...city, id: index + 10, quest_id: `krakow-walk-${index}` }))
+  const exactQuest = { ...city, id: 92, quest_id: 'krakow-zakrzowek' }
+  const travel = { id: 384, name: 'Карьер Закшувек', travelAddress: [{ coord: '50.0364,19.9098' }], countryCode: 'pl' }
+  const getQuests = (catalog: typeof ordinaryQuests) => buildTravelLinkGraphs([travel], catalog, {})['384'].quests
+    .map(({ quest }: { quest: { quest_id: string } }) => quest.quest_id)
+  expect(getQuests([...ordinaryQuests, exactQuest])).toHaveLength(6)
+  expect(getQuests([...ordinaryQuests, exactQuest])[0]).toBe('krakow-zakrzowek')
+  expect(getQuests(ordinaryQuests)).not.toContain('krakow-zakrzowek')
+})

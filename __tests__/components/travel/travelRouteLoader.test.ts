@@ -113,6 +113,24 @@ describe('travel route loader', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('projects only the supported practical facts into SSR and hydration data', () => {
+    const transportIds = [null, 16, '1', { id: 1 }]
+    const castle = projectTravelLoaderPayload({ ...article, id: 335, transports: transportIds }, 'castle')
+    expect(castle.articlePracticalDetails).toEqual({ byCar: true })
+    expect(castle.travel).not.toHaveProperty('transports')
+    expect(projectTravelLoaderPayload({ ...article, id: 334, transports: [16] }, 'castle'))
+      .not.toHaveProperty('articlePracticalDetails')
+    expect(projectTravelLoaderPayload({ ...article, transports: [1] }, 'other'))
+      .not.toHaveProperty('articlePracticalDetails')
+
+    const sourceUrl = 'https://zzm.krakow.pl/pl/'
+    const description = { safe_html: `<a href="${sourceUrl}">Информация о парках</a>` }
+    const parks = projectTravelLoaderPayload({ ...article, id: 737, rich_text: { description } }, 'parks')
+    expect(parks.articlePracticalDetails).toEqual({ byCar: false, sourceUrl })
+    expect(projectTravelLoaderPayload({ ...article, id: 737, description: description.safe_html }, 'parks'))
+      .not.toHaveProperty('articlePracticalDetails')
+  })
+
   it('does not project malformed category IDs or infer them from point data', () => {
     expect(projectTravelLoaderPayload({
       ...article, categories: [2, '21', 0, 2, {}, null, 2.5, 22],

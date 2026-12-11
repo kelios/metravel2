@@ -28,6 +28,7 @@ import TravelRouteTasksSlot from './TravelRouteTasksSlot'
 import { useTravelLoaderPayload } from '../travelLoaderData'
 import { TravelDetailsDeferredTransition } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import TravelRegisterCtaSection from './TravelRegisterCtaSection'
+import { selectTravelArticleNextAction, TravelArticleNextAction } from './TravelArticleNextAction'
 import TravelArticleShareTripCta from './TravelArticleShareTripCta'
 import { translate as i18nT } from '@/i18n'
 import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles'
@@ -91,6 +92,9 @@ export const TravelDetailsContentSection: React.FC<{
   const loaderPayload = useTravelLoaderPayload()
   const contentLocale = Platform.OS === 'web' ? resolveTravelAuthoredLocale(travel) : undefined
   const hasSelectedGraph = Platform.OS === 'web' && Boolean(loaderPayload?.linkGraph)
+  const nextArticleAction = Platform.OS === 'web'
+    ? selectTravelArticleNextAction(travel.id, loaderPayload?.linkGraph)
+    : null
   const publish = (travel as any).publish
   const moderation = (travel as any).moderation
   // #709: canonical rich_text.*.safe_html с бэка, legacy-поля — fallback для старого payload
@@ -199,14 +203,19 @@ export const TravelDetailsContentSection: React.FC<{
                   noBox
                 />
               </ArticleAnswerNativeTargetsContext.Provider>
+              {nextArticleAction ? (
+                <TravelArticleNextAction action={nextArticleAction} travel={travel} isMobile={isMobile} />
+              ) : null}
               <TravelColoringSlot key={travel.id} travelId={travel.id} />
 
-              <TravelRegisterCtaSection
-                redirect={buildTravelPath(travel.slug, { encode: false }) ?? undefined}
-                travelId={travel.id}
-                title={travel.name}
-                imageUrl={travel.travel_image_thumb_url || travel.travel_image_thumb_small_url}
-              />
+              {!nextArticleAction ? (
+                <TravelRegisterCtaSection
+                  redirect={buildTravelPath(travel.slug, { encode: false }) ?? undefined}
+                  travelId={travel.id}
+                  title={travel.name}
+                  imageUrl={travel.travel_image_thumb_url || travel.travel_image_thumb_small_url}
+                />
+              ) : null}
               <TravelArticleShareTripCta travel={travel} isMobile={isMobile} />
 
               {/* Кнопки «наверх» нет намеренно (#1023): навигацию покрывают sticky-табы секций */}
