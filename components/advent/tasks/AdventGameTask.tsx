@@ -33,6 +33,7 @@ type Props = {
   selfcheckDraftKey?: string
   savedSelfcheckAnswers?: readonly number[]
   alreadyCompleted?: boolean
+  storyEndingKey?: string
 }
 
 /**
@@ -40,7 +41,7 @@ type Props = {
  * `task.game` сюда. Неизвестный вид (новее клиента) — `null`, и лист ведёт
  * задание по `task.type`, как старые сборки.
  */
-function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, share, selfcheckDraftKey, savedSelfcheckAnswers, alreadyCompleted }: Props) {
+function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, share, selfcheckDraftKey, savedSelfcheckAnswers, alreadyCompleted, storyEndingKey }: Props) {
   switch (game.kind) {
     case 'selfcheck':
       return (
@@ -70,7 +71,7 @@ function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, 
     case 'bracket':
       return <AdventBracketTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} />
     case 'story':
-      return <AdventStoryTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
+      return <AdventStoryTask key={storyEndingKey} game={game} xp={xp} guest={guest} onComplete={onComplete} endingKey={storyEndingKey} alreadyCompleted={Boolean(storyEndingKey) && alreadyCompleted} />
     case 'truefalse':
       return <AdventTrueFalseTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
     case 'thisorthat':

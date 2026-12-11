@@ -239,6 +239,7 @@ export default function AdventScreen() {
         <AdventDoorSheet
           key={`${campaign.ownerKey}:${preview.active}`}
           door={preview.active ? preview.selectedDoor : selectedDoor}
+          ownerKey={campaign.ownerKey}
           selfcheckAnswers={preview.active ? undefined : campaign.progress.selfcheckAnswers}
           preview={preview.active}
           isAuthenticated={isAuthenticated}

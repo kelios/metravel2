@@ -406,7 +406,12 @@ function QuestCard({
                         { pointerEvents: 'none' },
                     ]}
                 >
-                    <Feather name="play" size={18} color={colors.textOnDark} style={{ marginLeft: 2 } as any} />
+                    <Feather
+                        name={Platform.OS === 'web' ? 'arrow-right' : 'play'}
+                        size={18}
+                        color={colors.textOnDark}
+                        style={Platform.OS === 'web' ? undefined : { marginLeft: 2 }}
+                    />
                 </View>
 
                 <View style={[styles.questCardContent, { pointerEvents: 'none' }]}>
@@ -534,7 +539,11 @@ function QuestCard({
                                 testID={`quest-card-completions-${quest.id}`}
                             >
                                 <Feather name="check-circle" size={13} color={colors.textMuted} />
-                                <Text style={styles.questCardDetailsText}>{quest.completionsCount}</Text>
+                                <Text style={styles.questCardDetailsText}>
+                                    {Platform.OS === 'web'
+                                        ? translatePlural('quests:components.quests.QuestCompletionBadge.completionCount', quest.completionsCount)
+                                        : quest.completionsCount}
+                                </Text>
                             </View>
                         )}
                     </View>

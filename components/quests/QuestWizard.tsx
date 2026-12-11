@@ -775,9 +775,12 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
 
     // #2148: шапка экрана объявляется один раз; на телефоне её рисует строка
     // экрана, на desktop — панель визарда (декларация там не показывается).
+    const introActive = isQuestIntroActive(allSteps, currentIndex, showFinaleOnly);
+    const titleInContent = Platform.OS === 'web' && wizardModel.headerInScreenRow && stepCardVisible && introActive;
     const { fontScaleSheetOpen, closeFontScaleSheet, introSharing } = useQuestScreenHeader({
         title,
-        publicQuestUrl: isQuestIntroActive(allSteps, currentIndex, showFinaleOnly) ? publicQuestUrl : undefined,
+        titleInContent,
+        publicQuestUrl: introActive ? publicQuestUrl : undefined,
         countModel: resolvedCountModel,
         meta: screenMeta,
         offlineQuestState,
@@ -874,6 +877,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onAnswerFeedback={handleAnswerFeedback}
                                 answerDrafts={answerDraftsRef.current}
                                 titleFocusRef={stepTitleRef}
+                                introTitle={titleInContent ? title : undefined}
                                 introSummarySlot={Platform.OS === 'web' ? (
                                     <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} ticketRequired={isTicketRequiredQuest(tags)} />
                                 ) : undefined}

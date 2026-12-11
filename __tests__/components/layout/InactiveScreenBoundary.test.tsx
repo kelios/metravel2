@@ -52,12 +52,12 @@ describe('InactiveScreenBoundary (#2910)', () => {
     expect(out).toContain('tabindex="-1"')
   })
 
-  it('provides the Belarus catalog main while preserving its root skip target', () => {
+  it('places the Belarus catalog skip target inside its main landmark', () => {
     Platform.OS = 'web'
     mockPathname = '/travelsby'
     const out = html(<InactiveScreenBoundary><button>Маршрут</button></InactiveScreenBoundary>)
     expect(out).toContain('role="main"')
-    expect(out).not.toContain('id="route-main-content"')
+    expect(out).toMatch(/role="main"[^>]*><div id="route-main-content" tabindex="-1"><\/div><button>/)
   })
 
   it.each(['/books', '/quests', '/travels/route'])('leaves the route-owned landmark on %s', (pathname) => {

@@ -1886,7 +1886,7 @@ html[data-season] [data-header-logo-travel] {
 [data-home-responsive-hero="true"] [data-home-popular-see-all]{display:none!important}
 [data-home-responsive-hero="true"] [data-home-popular-card]>:first-child{height:auto!important}
 @media(max-width:767.98px){
-[data-home-responsive-hero="true"] [data-home-responsive-popular] [data-home-popular-grid]{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,44%);overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding-bottom:4px}
+[data-home-responsive-hero="true"] [data-home-responsive-popular] [data-home-popular-grid]{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:clamp(140px,44%,190px);overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding-bottom:4px}
 [data-home-responsive-hero="true"] [data-home-popular-see-all]{display:flex!important;min-height:44px!important}
 }
 

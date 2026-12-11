@@ -336,7 +336,7 @@ export function QuestCompactSidebar(props: QuestCompactSidebarProps) {
             заголовок и лежал во всю ширину страницы мимо контейнера. */}
         <QuestContentText
           style={styles.compactSidebarTitle}
-          numberOfLines={2}
+          numberOfLines={Platform.OS === 'web' ? undefined : 2}
           accessibilityRole="header"
           {...({ 'aria-level': 1 } as Record<string, unknown>)}
         >

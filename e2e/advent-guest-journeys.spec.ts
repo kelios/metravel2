@@ -81,6 +81,53 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(result.getByTestId('advent-selfcheck-celebration')).toHaveCount(0)
     })
 
+    test('reopens the latest story ending and lets legacy completions choose again (#3867)', async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2026-12-10T12:00:00+01:00'))
+      const progressKey = 'advent-progress-storage'
+      const endingKey = 'advent-story-ending:guest:2026:10:by'
+      await page.addInitScript(() => localStorage.setItem('advent-region-storage', JSON.stringify({
+        state: { region: 'by' }, version: 0,
+      })))
+      const target = '/advent?day=10'
+      const sheet = page.getByTestId('advent-door-sheet-10')
+      const pick = async (choice: number) => {
+        const action = sheet.getByTestId(`advent-story-choice-${choice}`)
+        if (mobile) await action.tap()
+        else await action.press('Enter')
+      }
+
+      await page.goto(target)
+      await pick(0)
+      await pick(0)
+      await expect(sheet.getByTestId('advent-story-scene-endingTable')).toBeVisible()
+      await expect(sheet.getByTestId('advent-guest-solved')).toBeVisible()
+      const readCredit = () => page.evaluate(key => localStorage.getItem(key), progressKey)
+      await expect.poll(readCredit).toContain('"tasksDone":{"10"')
+      const credit = await readCredit()
+      await page.reload()
+      await expect(sheet.getByTestId('advent-story-scene-endingTable')).toBeVisible()
+      await expect(sheet.getByTestId('advent-story-celebration')).toHaveCount(0)
+
+      await sheet.getByTestId('advent-story-again').click()
+      await pick(0)
+      await pick(1)
+      await expect(sheet.getByTestId('advent-story-scene-endingYard')).toBeVisible()
+      await page.getByTestId('bottom-sheet-panel').getByRole('button', { name: 'Закрыть', exact: true }).click()
+      await expect(sheet).toBeHidden()
+      await expect(page.getByTestId('advent-door-11')).toBeDisabled()
+      await page.getByTestId('advent-door-10').click()
+      await expect(sheet.getByTestId('advent-story-scene-endingYard')).toBeVisible()
+      await expect(sheet.getByTestId('advent-story-again')).toBeVisible()
+      expect(await page.evaluate(key => localStorage.getItem(key), progressKey)).toBe(credit)
+
+      await page.evaluate(key => localStorage.removeItem(key), endingKey)
+      await page.goto(target)
+      await expect(sheet.getByTestId('advent-story-choice-0')).toBeVisible()
+      await expect(sheet.getByTestId('advent-guest-solved')).toBeVisible()
+      await expect(sheet.getByTestId('advent-story-scene-endingYard')).toHaveCount(0)
+      expect(await page.evaluate(key => localStorage.getItem(key), progressKey)).toBe(credit)
+    })
+
     test('copies the explicitly shared progress as text and leaves the calendar URL free of personal state (#3704)', async ({ page }) => {
       await page.addInitScript(() => {
         Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })

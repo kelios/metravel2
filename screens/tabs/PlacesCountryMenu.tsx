@@ -13,6 +13,9 @@ import { PRESSED_OPACITY } from './PlacesScreen.helpers'
 
 export type CatalogScopeStatus = 'idle' | 'loading' | 'error' | 'ready'
 
+const isPolandFacet = ({ code }: PlacesCatalogPage['countryFacets'][number]) =>
+  code?.trim().toUpperCase() === 'PL'
+
 export function PlacesScopeStatus({ status, onRetry, styles, colors }: {
   status: CatalogScopeStatus
   onRetry: () => void
@@ -59,7 +62,7 @@ export default function PlacesCountryMenu({ compact = false, visible, selectedCo
   const countryLabel = selectedCountryLabel ?? t('map:screens.tabs.PlacesScreen.vse_strany_08494525')
   const optionRole = isWeb ? { role: 'menuitemradio' as const } : null
   const countryOptions = isWeb
-    ? [...countryFacets.filter(({ code }) => code === 'PL'), ...countryFacets.filter(({ code }) => code !== 'PL')]
+    ? [...countryFacets.filter(isPolandFacet), ...countryFacets.filter((facet) => !isPolandFacet(facet))]
     : countryFacets
   return (
     <Menu visible={visible} onDismiss={onDismiss} contentStyle={styles.countryMenuContent}

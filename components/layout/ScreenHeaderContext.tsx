@@ -30,6 +30,8 @@ export type ScreenHeaderAction = {
 
 export type ScreenHeaderConfig = {
   title: string
+  /** The mobile row is a label when the active screen owns its main heading. */
+  titleInContent?: boolean
   /**
    * Абзацы пояснения. Первый — описание под H1 на desktop; все вместе — тело
    * листа (i) на телефоне (остальные абзацы на desktop живут в теле страницы).
@@ -82,6 +84,7 @@ export function useIsScreenHeaderMobile(): boolean {
 const signatureOf = (c: ScreenHeaderConfig) =>
   JSON.stringify([
     c.title,
+    c.titleInContent ?? false,
     c.info ?? null,
     c.primaryAction
       ? [c.primaryAction.icon, c.primaryAction.label, c.primaryAction.disabled ?? false, c.primaryAction.testID ?? null]
@@ -99,6 +102,7 @@ function buildStable(c: ScreenHeaderConfig, latest: ConfigRef): ScreenHeaderConf
   })
   return {
     title: c.title,
+    titleInContent: c.titleInContent,
     info: c.info,
     primaryAction: c.primaryAction ? wrap(c.primaryAction, (x) => x.primaryAction) : undefined,
     actions: c.actions?.map((a, i) => wrap(a, (x) => x.actions?.[i])),

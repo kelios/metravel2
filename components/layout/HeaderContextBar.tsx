@@ -232,13 +232,12 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
 
             <View style={styles.mobileTitleWrap}>
               {screenHeader ? (
-                // #2099: экран объявил шапку — это единственный заголовок экрана
-                // (на web — h1 для скринридера и SEO, на native — header).
+                // #2099: the screen row owns the heading unless the active screen supplies it.
                 <Text
                   style={styles.mobileTitle}
                   numberOfLines={1}
                   testID="screen-header-title"
-                  {...headingLevel1Props()}
+                  {...(!screenHeader.titleInContent && headingLevel1Props())}
                 >
                   {screenHeader.title}
                 </Text>

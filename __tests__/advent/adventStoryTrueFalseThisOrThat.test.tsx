@@ -159,6 +159,46 @@ describe('компоненты новых игр', () => {
     expect(onComplete).toHaveBeenCalledTimes(1)
   })
 
+  it('restores the latest valid ending for its browser owner without another credit', async () => {
+    const values = new Map<string, string>([['other-owner', 'b']])
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => values.get(key),
+        setItem: (key: string, value: string) => values.set(key, value),
+      },
+    })
+    try {
+      const onComplete = jest.fn()
+      const first = await render(<AdventStoryTask game={story} endingKey="guest" onComplete={onComplete} />)
+      await fireEvent.press(first.getByTestId('advent-story-choice-1'))
+      expect(values.get('guest')).toBe('end2')
+      expect(onComplete).toHaveBeenCalledTimes(1)
+      await first.unmount()
+
+      const returned = await render(<AdventStoryTask game={story} endingKey="guest" alreadyCompleted onComplete={onComplete} />)
+      expect(returned.getByText('Вторая')).toBeTruthy()
+      expect(returned.queryByTestId('advent-story-celebration')).toBeNull()
+      await fireEvent.press(returned.getByTestId('advent-story-again'))
+      await fireEvent.press(returned.getByTestId('advent-story-choice-0'))
+      await fireEvent.press(returned.getByTestId('advent-story-choice-0'))
+      expect(returned.getByText('Первая')).toBeTruthy()
+      expect(values.get('guest')).toBe('end1')
+      expect(onComplete).toHaveBeenCalledTimes(1)
+      await returned.unmount()
+
+      const legacy = await render(<AdventStoryTask game={story} endingKey="other-owner" alreadyCompleted onComplete={onComplete} />)
+      expect(legacy.getByTestId('advent-story-scene-a')).toBeTruthy()
+      await fireEvent.press(legacy.getByTestId('advent-story-choice-1'))
+      expect(legacy.getByText('Вторая')).toBeTruthy()
+      expect(onComplete).toHaveBeenCalledTimes(1)
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
+      else Reflect.deleteProperty(globalThis, 'localStorage')
+    }
+  })
+
   it('правда или выдумка: вердикт с пояснением, счёт и зачёт после последней карточки', async () => {
     const onComplete = jest.fn()
     const screen = await render(<AdventTrueFalseTask game={truefalse} onComplete={onComplete} />)

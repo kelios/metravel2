@@ -89,8 +89,7 @@ it.each([
     expect(commits).toHaveLength(1)
     expect(commits[0].imageHeight).toBe(imageHeight)
     expect(commits[0].reviewsInOverlay).toBe(!phone)
-    if (phone) expect(commits[0].completions).toBe('2')
-    else expect(commits[0].completions).not.toBe('2')
+    expect(commits[0].completions).toMatch(/Пройдено 2 раза/)
     expect(read(container)).toEqual(commits[0])
   } finally {
     await react.act(async () => { root.unmount() })

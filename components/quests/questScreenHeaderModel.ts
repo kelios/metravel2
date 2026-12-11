@@ -60,6 +60,7 @@ export type QuestScreenMeta = {
 
 export type QuestScreenHeaderInput = {
   title: string
+  titleInContent?: boolean
   countModel: QuestCountModel
   meta?: QuestScreenMeta
   offlineQuestState: OfflineQuestDownloadState
@@ -200,6 +201,7 @@ export function buildQuestScreenHeader(input: QuestScreenHeaderInput): ScreenHea
 
   return {
     title: input.title,
+    titleInContent: input.titleInContent,
     info: buildQuestInfo(input.countModel, meta),
     primaryAction: {
       icon: offline.icon,

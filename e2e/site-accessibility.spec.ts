@@ -72,7 +72,7 @@ for(const width of [390,1440]){
       for (const [pathname, skipTarget] of [
         ['/', '#route-main-content'],
         ['/search', '#route-main-content'],
-        ['/travelsby', '#main-content'],
+        ['/travelsby', '#route-main-content'],
       ]) {
         const response = await page.goto(pathname, { waitUntil: 'domcontentloaded' })
         expect(response?.status()).toBe(200)
@@ -90,6 +90,10 @@ for(const width of [390,1440]){
         await skip.focus()
         await page.keyboard.press('Enter')
         await expect(page.locator(skipTarget)).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect.poll(() => main.evaluate((element, targetId) => (
+          element.contains(document.activeElement) && document.activeElement?.id !== targetId
+        ), skipTarget.slice(1))).toBe(true)
       }
     })
 

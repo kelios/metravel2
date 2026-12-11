@@ -123,7 +123,7 @@ export function hasRouteOwnedMainLandmark(pathname?: string): boolean {
 }
 
 export function hasPostHeaderSkipTarget(pathname?: string): boolean {
-  return pathname === '/' || pathname === '/search' || hasRouteOwnedMainLandmark(pathname)
+  return pathname === '/' || pathname === '/search' || pathname === '/travelsby' || hasRouteOwnedMainLandmark(pathname)
     || /^\/travels\/[^/]+$/.test(pathname ?? '')
 }
 

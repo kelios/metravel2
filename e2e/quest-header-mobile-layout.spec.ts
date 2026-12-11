@@ -134,3 +134,44 @@ test.describe('Шапка квеста на мобильных ширинах', 
     await expect(page.getByText('Открыть в приложении', { exact: true })).toBeVisible()
   })
 })
+
+
+for (const { viewport, hasScreenRow } of [
+  { viewport: { width: 390, height: 844 }, hasScreenRow: true },
+  { viewport: { width: 1024, height: 768 }, hasScreenRow: true },
+  { viewport: { width: 1440, height: 900 }, hasScreenRow: false },
+]) {
+  test(`shows one complete quest title and the existing start actions at ${viewport.width}px (#3902)`, async ({ page }) => {
+    const title = 'Детский квест по Варшаве: знаки для базилишка и тайны Старого города'
+    const fixture = createQuestFixture({
+      questId: 'e2e-long-quest-title',
+      questTitle: title,
+      questNumericId: 91_635,
+      progressId: 90_635,
+      points: [{ id: 'quest-title-step', lat: 53.9023, lng: 27.5619 }],
+      viewport,
+      beforeStart: async (startPage) => {
+        const heading = startPage.getByRole('heading', { level: 1 })
+        await expect(heading).toHaveCount(1)
+        await expect(heading).toHaveText(title)
+        if (hasScreenRow) {
+          const label = startPage.getByTestId('screen-header-title')
+          await expect(label).toHaveText(title)
+          await expect(label).not.toHaveAttribute('aria-level', '1')
+        }
+        const metrics = await heading.evaluate(node => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          const box = node.getBoundingClientRect()
+          return [...range.getClientRects()].filter(rect => rect.width > 0).every(rect =>
+            rect.left >= box.left - 1 && rect.right <= box.right + 1 &&
+            rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1)
+        })
+        expect(metrics).toBe(true)
+        await expect(startPage.getByTestId('quest-intro-start')).toBeVisible()
+        await expect(startPage.getByTestId('quest-intro-print')).toBeVisible()
+      },
+    })
+    await fixture.open(page)
+  })
+}

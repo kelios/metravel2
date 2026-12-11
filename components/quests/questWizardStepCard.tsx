@@ -38,6 +38,7 @@ import { translate as i18nT, translatePlural } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
 import type { QuestPointRole } from '@/utils/questCountModel'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
+import { headingLevel1Props } from '@/utils/webProps'
 
 
 const SHOULD_USE_NATIVE_DRIVER = false
@@ -157,6 +158,7 @@ type StepCardProps = {
   showLocationControls?: boolean
   /** Метаданные маршрута и раскрытие об ИИ в футере стартовой карточки (#1480). */
   introSlot?: React.ReactNode
+  introTitle?: string
   introSummarySlot?: React.ReactNode
   onPrintIntro?: () => void
   guestFreeSteps?: number
@@ -278,6 +280,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     onToggleMap,
     showLocationControls = true,
     introSlot,
+    introTitle,
     introSummarySlot,
     onPrintIntro,
     guestFreeSteps,
@@ -628,6 +631,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
           </View>
         )}
         <View style={styles.headerContent}>
+          {introTitle ? <QuestContentText style={styles.introTitle} {...headingLevel1Props()}>{introTitle}</QuestContentText> : null}
           <QuestContentText ref={titleFocusRef} style={styles.stepTitle} {...WEB_PROGRAMMATIC_FOCUS_PROPS}>{step.title}</QuestContentText>
           {step.pointRole ? (
             <Text style={styles.pointRoleLabel}>

@@ -529,6 +529,12 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             ...Platform.select({
                 web: {
                     textShadow: '0 2px 8px rgba(0,0,0,0.4)',
+                    ...(!isMobileW && {
+                        alignSelf: 'flex-start',
+                        backgroundColor: colors.mediaCaptionOverlay,
+                        borderRadius: radii.sm,
+                        paddingHorizontal: spacing.xs,
+                    }),
                 } as any,
             }),
         },

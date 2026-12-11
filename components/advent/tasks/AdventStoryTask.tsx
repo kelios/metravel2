@@ -17,6 +17,28 @@ type Props = {
   xp?: number
   guest?: boolean
   onComplete: () => void
+  endingKey?: string
+  alreadyCompleted?: boolean
+}
+
+function readStoryEnding(game: AdventStoryGame, endingKey?: string) {
+  if (!endingKey) return null
+  try {
+    const id = localStorage.getItem(endingKey)
+    const scene = id ? adventStoryScene(game, id) : null
+    return scene && adventStoryIsEnding(scene) ? scene.id : null
+  } catch {
+    return null
+  }
+}
+
+function saveStoryEnding(key: string | undefined, id: string) {
+  if (!key) return
+  try {
+    localStorage.setItem(key, id)
+  } catch {
+    // The just-read ending is still available in this sheet.
+  }
 }
 
 /**
@@ -24,45 +46,53 @@ type Props = {
  * что делать герою. Концовка засчитывает дверцу; другую концовку можно открыть
  * заново без второго зачёта.
  */
-function AdventStoryTask({ game, xp, guest = false, onComplete }: Props) {
+function AdventStoryTask({ game, xp, guest = false, onComplete, endingKey, alreadyCompleted = false }: Props) {
   const paper = useAdventPaper()
   const styles = useMemo(() => createAdventGameStyles(paper), [paper])
-  const [path, setPath] = useState<string[]>(() => [game.start])
+  const [sceneId, setSceneId] = useState(() => (alreadyCompleted ? readStoryEnding(game, endingKey) : null) ?? game.start)
+  const [showCelebration, setShowCelebration] = useState(false)
   const completed = useRef(false)
-  const scene = adventStoryScene(game, path[path.length - 1] ?? game.start)
+  const scene = adventStoryScene(game, sceneId) ?? adventStoryScene(game, game.start)
 
   const choose = useCallback(
     (to: string) => {
       const next = adventStoryScene(game, to)
       if (!next) return
-      setPath((previous) => [...previous, to])
-      if (adventStoryIsEnding(next) && !completed.current) {
-        completed.current = true
-        onComplete()
-      }
+      setSceneId(to)
+      if (!adventStoryIsEnding(next)) return
+      saveStoryEnding(endingKey, to)
+      if (completed.current || alreadyCompleted) return
+      completed.current = true
+      setShowCelebration(true)
+      onComplete()
     },
-    [game, onComplete],
+    [alreadyCompleted, endingKey, game, onComplete],
   )
 
-  const restart = useCallback(() => setPath([game.start]), [game.start])
+  const restart = useCallback(() => {
+    setShowCelebration(false)
+    setSceneId(game.start)
+  }, [game.start])
 
   if (!scene) return null
   const ending = adventStoryIsEnding(scene)
 
   return (
     <View style={styles.wrap} testID="advent-story">
-      {path.length === 1 ? <Text style={styles.lead}>{i18nT('adventStatic:game.story.lead')}</Text> : null}
+      {scene.id === game.start ? <Text style={styles.lead}>{i18nT('adventStatic:game.story.lead')}</Text> : null}
       <View style={[styles.soft, local.page]} accessibilityLiveRegion="polite" testID={`advent-story-scene-${scene.id}`}>
         <Text style={[styles.softText, local.text]}>{scene.text}</Text>
       </View>
       {ending ? (
         <>
           <AdventTitleMedal title={scene.ending ?? ''} caption={i18nT('adventStatic:game.story.ending')} />
-          <AdventCelebration
-            testID="advent-story-celebration"
-            text={guest ? i18nT('adventStatic:game.story.doneGuest') : i18nT('adventStatic:game.story.done')}
-            xp={xp}
-          />
+          {(!endingKey || showCelebration) ? (
+            <AdventCelebration
+              testID="advent-story-celebration"
+              text={guest ? i18nT('adventStatic:game.story.doneGuest') : i18nT('adventStatic:game.story.done')}
+              xp={xp}
+            />
+          ) : null}
           <Button
             labelNumberOfLines={2}
             style={styles.button}

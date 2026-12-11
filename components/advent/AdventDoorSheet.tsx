@@ -1,5 +1,5 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -45,6 +45,7 @@ type Props = {
   /** Дверцы, задания которых засчитал сервер по действию на сайте (#2867). */
   creditedDays?: ReadonlySet<number>
   campaignYear: number
+  ownerKey?: string | null
   selfcheckAnswers?: AdventSelfcheckAnswers
   /** Следующая закрытая дверца и сегодня — для тизера «Завтра» в листе дверцы дня (#3517). */
   nextDoor?: AdventDoorView | null
@@ -63,7 +64,7 @@ const HEADER_ASPECT = 16 / 9
  * «бумага» с подарком, «маленькое задание на сегодня» и бирка награды.
  * Гостю — задания без аккаунта (#3519), остальное — вход с возвратом к этому окну (#2861).
  */
-function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays, campaignYear, selfcheckAnswers, nextDoor = null, todayIso = null, doors, now, onClose, onCompleteTask }: Props) {
+function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays, campaignYear, ownerKey, selfcheckAnswers, nextDoor = null, todayIso = null, doors, now, onClose, onCompleteTask }: Props) {
   // Вариант «Беларусь / Польша» (#3486): подарок и задание выбранного региона, остальное общее.
   const [region, setRegion] = useAdventRegion()
   const door = useMemo(() => (rawDoor ? resolveAdventDoor(rawDoor, region) : null), [rawDoor, region])
@@ -135,6 +136,10 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
   const isOpenGift = !!door && adventTaskCreditsOnOpen(door.task)
   const game = door ? adventTaskGame(door.task) : null
   const isSelfcheck = game?.kind === 'selfcheck'
+  const storyEndingKey = Platform.OS === 'web' && !preview && ownerKey
+    && game?.kind === 'story' && door && !door.task.serverCredited
+    ? `advent-story-ending:${ownerKey}:${campaignYear}:${door.day}:${door.region ?? region}`
+    : undefined
   const solvedHere = taskKey !== null && solvedKey === taskKey
   const done = door?.state === 'done'
   // «Итоги года» (#3554) живут в игре дверцы 24, но засчитанная раньше дверца игру не рисует —
@@ -173,7 +178,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
     if (!isAuthenticated) {
       if (!guestPlayable) return renderGuestBlock(false)
       // Решённая раньше дверца: без строки «Задание выполнено — подарок ваш», зачёта ещё нет.
-      if (done && !solvedHere && !isSelfcheck) return renderGuestBlock(true)
+      if (done && !solvedHere && !isSelfcheck && !storyEndingKey) return renderGuestBlock(true)
       return (
         <>
           {renderPlayableTask()}
@@ -209,7 +214,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
         </View>
       )
     }
-    if (doneDate && !keepInteractive && !isSelfcheck) {
+    if (doneDate && !keepInteractive && !isSelfcheck && !storyEndingKey) {
       if (solvedHere) {
         return <AdventCelebration testID="advent-task-done" text={i18nT('adventStatic:sheet.taskDone', { value1: doneDate })} xp={taskXp} />
       }
@@ -220,7 +225,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
     if (game) {
       return (
         <>
-          {isSelfcheck && isAuthenticated && doneDate && !solvedHere ? renderDoneDate(doneDate, taskCredited) : null}
+          {(isSelfcheck || storyEndingKey) && isAuthenticated && doneDate && !solvedHere ? renderDoneDate(doneDate, taskCredited) : null}
           <AdventGameTask
             game={game}
             xp={taskXp}
@@ -232,6 +237,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
             savedSelfcheckAnswers={taskKey ? selfcheckAnswers?.[taskKey] : undefined}
             selfcheckDraftKey={!preview && !isAuthenticated ? `${campaignYear}:${door.day}:${region}` : undefined}
             alreadyCompleted={done && !solvedHere}
+            storyEndingKey={storyEndingKey}
           />
         </>
       )
