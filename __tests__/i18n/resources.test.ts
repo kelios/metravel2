@@ -60,6 +60,11 @@ describe('i18n resources', () => {
     }
   })
 
+  it('asks for a place type in the English map filters (#3892)', () => {
+    const key = 'map:components.MapPage.FiltersPanelRadiusSection.utochnite_tip_mest_f710a5c5'
+    expect(getFixedTranslator('en')(key)).toBe('Choose a place type')
+  })
+
   it.each([
     ['uk', 'Скасувати'],
     ['be', 'Скасаваць'],

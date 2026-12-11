@@ -108,7 +108,7 @@ export const mapGenerated1 = {
   "components.MapPage.FiltersPanelRadiusSection.pokazat_esche_value1_kategoriy_c9368920_other": "Show {{count}} more categories",
   "components.MapPage.FiltersPanelRadiusSection.svernut_31ab41bf": "Collapse",
   "components.MapPage.FiltersPanelRadiusSection.svernut_spisok_kategoriy_30bcc426": "Collapse list of categories",
-  "components.MapPage.FiltersPanelRadiusSection.utochnite_tip_mest_f710a5c5": "Specify the type of seats",
+  "components.MapPage.FiltersPanelRadiusSection.utochnite_tip_mest_f710a5c5": "Choose a place type",
   "components.MapPage.FiltersPanelRouteSection.gotovo_aab95a18": "Done",
   "components.MapPage.FiltersPanelRouteSection.itog_marshruta_aa8b7865": "Route summary",
   "components.MapPage.FiltersPanelRouteSection.marshrut_pochti_gotov_dobavte_esche_value1_t_c7314962": "The route is almost ready. Add {{count}} more points to start the calculation.",
