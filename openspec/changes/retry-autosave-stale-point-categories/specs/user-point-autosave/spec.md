@@ -3,6 +3,11 @@
 ### Requirement: Automatic point saves recover from stale categories
 Automatic saves from the map popup and article point list SHALL send the supplied category IDs on the first attempt. One retry omitting that field SHALL follow only an HTTP 400 response with a sole `categoryIds` field error carrying a nonempty array of validation messages, after sending a nonempty ID list. Manual saves SHALL surface validation errors without an automatic retry.
 
+#### Scenario: The map sends category IDs from the radius or cluster endpoint
+- **WHEN** a map marker with a camel-case `categoryIds` array is saved
+- **THEN** the first create request carries those category IDs
+- **AND** legacy numeric category fields remain supported without serializing category names as IDs
+
 #### Scenario: An automatic save encounters a deleted category
 - **WHEN** an automatic save is rejected with HTTP 400 and a sole `categoryIds` field error carrying validation messages
 - **THEN** the app repeats the create request once without `categoryIds`

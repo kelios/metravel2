@@ -38,6 +38,7 @@ import { ThemeContext, type ThemeContextType, type ThemedColors } from '@/hooks/
 import { CoordinateConverter } from '@/utils/coordinateConverter';
 import { resolveTravelPointLabel } from '@/utils/travelDisplayLocation';
 import { resolveMapPointRelatedTravelId } from '@/utils/relatedTravel';
+import { getPointCategoryIds } from '@/utils/travelPointMeta';
 import { osrmRoute } from '@/api/external/osrm';
 import { buildPlaceTitleParts, stripCountryFromCategoryString } from './placeTitle';
 import { useHasUserLocation, type UserLocationSignal } from './userLocationSignal';
@@ -553,16 +554,13 @@ export const createMapPopupComponent = ({
       if (typeof photoCandidate === 'string' && photoCandidate.trim()) {
         payload.photo = photoCandidate.trim();
       }
-      if (point.categoryId || point.category_ids) {
-        const ids = [
-          point.categoryId,
-          ...(Array.isArray(point.category_ids) ? point.category_ids : []),
-        ]
-          .filter(Boolean)
-          .map((v) => String(v));
-        if (ids.length > 0) {
-          payload.categoryIds = ids;
-        }
+      // The legacy category field can contain display text, including digits.
+      const categoryIds = getPointCategoryIds({
+        ...point,
+        category: typeof point.category === 'number' ? point.category : undefined,
+      }).filter((id) => /^0*[1-9]\d*$/.test(id));
+      if (categoryIds.length > 0) {
+        payload.categoryIds = categoryIds;
       }
 
       setIsAdding(true);

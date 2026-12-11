@@ -193,6 +193,35 @@ describe('createMapPopupComponent saved-points readiness', () => {
       expect.objectContaining({ address: raw, name: raw }),
     );
   });
+
+  it.each([
+    [{ categoryIds: [1, 2] }, ['1', '2']],
+    [{ categoryIds: [1, 2], category: '2024' }, ['1', '2']],
+    [{ categoryId: 1, category_ids: ['1', '2'] }, ['1', '2']],
+    [{ category_id: 1, categories: [{ id: 2, name: 'Museum' }, 'Walking'] }, ['2', '1']],
+    [{ category: 1 }, ['1']],
+    [{ category: 'Walking' }, undefined],
+  ])('passes writable category IDs from the map point %p', async (categoryFields, categoryIds) => {
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved, createPoint });
+    const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {} });
+
+    await React.act(() => {
+      renderer.createRoot().render(
+        <Popup point={{ id: 1, coord: '50.05924,19.93941', address: 'Test point', ...categoryFields }} />,
+      );
+    });
+
+    await React.act(async () => {
+      await mockPlacePopupCard.mock.calls.at(-1)?.[0].onAddPoint();
+    });
+
+    expect(createPoint).toHaveBeenCalledTimes(1);
+    if (categoryIds) {
+      expect(createPoint).toHaveBeenCalledWith(expect.objectContaining({ categoryIds }));
+    } else {
+      expect(createPoint.mock.calls[0][0]).not.toHaveProperty('categoryIds');
+    }
+  });
 });
 
 describe('createMapPopupComponent related travel id (#1960)', () => {
