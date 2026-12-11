@@ -58,6 +58,9 @@ export default function PlacesCountryMenu({ compact = false, visible, selectedCo
   const chooserLabel = t('map:screens.tabs.PlacesScreen.vybrat_stranu_a7b66c0c')
   const countryLabel = selectedCountryLabel ?? t('map:screens.tabs.PlacesScreen.vse_strany_08494525')
   const optionRole = isWeb ? { role: 'menuitemradio' as const } : null
+  const countryOptions = isWeb
+    ? [...countryFacets.filter(({ code }) => code === 'PL'), ...countryFacets.filter(({ code }) => code !== 'PL')]
+    : countryFacets
   return (
     <Menu visible={visible} onDismiss={onDismiss} contentStyle={styles.countryMenuContent}
       {...(isWeb ? { accessibilityLabel: chooserLabel, keyboardAnchorRef: anchor } : null)} anchor={
@@ -80,7 +83,7 @@ export default function PlacesCountryMenu({ compact = false, visible, selectedCo
         {...optionRole} accessibilityState={{ checked: selectedCountry === null }}
         leadingIcon={({ size }) => <Feather name={selectedCountry ? 'circle' : 'check-circle'} size={size} color={selectedCountry ? colors.textMuted : colors.primary} />}
         titleStyle={selectedCountry ? styles.countryMenuItemText : styles.countryMenuItemTextActive} />
-      {countryFacets.map((group) => {
+      {countryOptions.map((group) => {
         const value = placesCountryValue(group)
         const selected = selectedCountry === value
         return (

@@ -16,6 +16,7 @@ import type { PlacesCatalogPage } from '@/utils/placesCatalog'
 const mockSeoProps = jest.fn()
 
 jest.mock('expo-router', () => ({
+  Link: require('../helpers/expoRouterMock').mockExpoRouterLink,
   useLocalSearchParams: () => ({ category: '' }),
   useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }),
   useIsFocused: () => true,

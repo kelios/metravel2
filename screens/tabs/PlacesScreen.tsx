@@ -28,6 +28,7 @@ import { toCanonicalTravelPath } from '@/utils/relatedTravel'
 import { matchesPlaceRequestsCountry } from '@/utils/placeRequestsConfig'
 import { webDataSetProps, webViewStyle } from '@/utils/webProps'
 import ContributionBanner from '@/components/common/ContributionBanner'
+import CatalogEntryLinks from '@/components/listTravel/CatalogEntryLinks'
 
 import {
   PRESSED_OPACITY,
@@ -796,8 +797,9 @@ export default function PlacesScreen() {
               </View>
             </View>
 
-            {isWeb && matchesPlaceRequestsCountry(selectedCountry) ? <ContributionBanner density="compact" campaign={{ source: 'places' }} /> : null}
+            <CatalogEntryLinks current="places" />
             {resultsContent}
+            {isWeb && matchesPlaceRequestsCountry(selectedCountry) ? <ContributionBanner density="compact" campaign={{ source: 'places' }} /> : null}
           </View>
         </View>
     </>

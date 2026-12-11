@@ -17,6 +17,7 @@ let mockParams: Record<string, string> = {}
 const mockSetParams = jest.fn()
 
 jest.mock('expo-router', () => ({
+  Link: require('../helpers/expoRouterMock').mockExpoRouterLink,
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ push: jest.fn(), setParams: mockSetParams }),
   useIsFocused: () => true,

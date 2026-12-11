@@ -6,6 +6,7 @@ import Feather from '@expo/vector-icons/Feather'
 import MapSearchInput from '@/components/MapPage/MapSearchInput'
 import Chip from '@/components/ui/Chip'
 import LinkPressable from '@/components/ui/LinkPressable'
+import CatalogEntryLinks from '@/components/listTravel/CatalogEntryLinks'
 import MapCitySearchRecovery from './MapCitySearchRecovery'
 import { formatRadiusLabel } from '@/constants/mapConfig'
 import type { ThemedColors } from '@/hooks/useTheme'
@@ -266,6 +267,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
             hintStyle={styles.sectionHint}
           />
         )}
+        <CatalogEntryLinks current="map" />
         <LinkPressable href="/quests/map" testID="map-quests-map-link" style={{ minHeight: DESIGN_TOKENS.touchTarget.minHeight, justifyContent: 'center' }}>
           <Text style={[styles.sectionHint, { color: colors.primary }]}>{i18nT('map:placeSearch.questsMap')}</Text>
         </LinkPressable>

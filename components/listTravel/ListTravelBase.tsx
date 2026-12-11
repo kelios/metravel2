@@ -6,6 +6,7 @@ import RenderTravelItem from './RenderTravelItem'
 import ListTravelRelaxationNotice from './parts/ListTravelTopContent'
 import ListTravelExportControls from './ListTravelExportControls'
 import QuickFilterChips from './QuickFilterChips'
+import CatalogEntryLinks from './CatalogEntryLinks'
 import ListTravelLayout from './parts/ListTravelLayout'
 import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -645,10 +646,16 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       [filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, quickFilterPresets],
     );
     const listIntroContent = useMemo(
-      () => (showAiSearchPanel || searchAlsoFoundHeader || quickFilterChips
-        ? (<>{catalogIntro}{quickFilterChips}{showAiSearchPanel ? <AiSearchPanel /> : null}{searchAlsoFoundHeader}</>)
+      () => (isSiteSearch || showAiSearchPanel || searchAlsoFoundHeader || quickFilterChips
+        ? (<>
+          {catalogIntro}
+          {isSiteSearch ? <CatalogEntryLinks current="routes" /> : null}
+          {quickFilterChips}
+          {showAiSearchPanel ? <AiSearchPanel /> : null}
+          {searchAlsoFoundHeader}
+        </>)
         : catalogIntro),
-      [catalogIntro, quickFilterChips, searchAlsoFoundHeader, showAiSearchPanel],
+      [catalogIntro, isSiteSearch, quickFilterChips, searchAlsoFoundHeader, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {

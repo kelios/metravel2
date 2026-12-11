@@ -31,6 +31,7 @@ jest.mock('@/context/FavoritesContext', () => ({
   }),
 }));
 jest.mock('expo-router', () => ({
+  Link: require('../../helpers/expoRouterMock').mockExpoRouterLink,
   useLoaderData: () => {
     throw new Error('loader must not be read on the client');
   },

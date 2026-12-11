@@ -6,6 +6,7 @@ import LinkPressable from '@/components/ui/LinkPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { useThemedColors } from '@/hooks/useTheme'
+import CatalogEntryLinks from './CatalogEntryLinks'
 import {
   BELARUS_TRAVEL_CITY_LINKS,
   BELARUS_TRAVEL_THEME_LINKS,
@@ -68,6 +69,7 @@ export default function BelarusTravelHub() {
         <Text style={styles.heroDescription}>
           {t('sharedStatic:travelsByHub.description')}
         </Text>
+        <CatalogEntryLinks current="belarus" />
       </View>
 
       <View style={styles.section}>

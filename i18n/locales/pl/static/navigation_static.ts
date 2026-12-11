@@ -1,4 +1,6 @@
 export const navigationStaticResources = {
+  "catalogEntry.routes": "Trasy",
+  "catalogEntry.polandRoutes": "Trasy po Polsce",
   "bottomDock.moreSection.personal": "Moje",
   "bottomDock.moreSection.catalogs": "Katalogi",
   "bottomDock.moreSection.about": "O projekcie",
