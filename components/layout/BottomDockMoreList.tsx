@@ -1,12 +1,13 @@
 import React, { Suspense, useCallback, useState } from 'react'
-import { Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { globalFocusStyles } from '@/styles/globalFocus'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useDeferredUnreadCount } from '@/hooks/useDeferredUnreadCount'
-import { translate as i18nT } from '@/i18n'
+import { translate as i18nT, type TranslationKey } from '@/i18n'
 import type { BottomDockMoreMenuItem } from './bottomDockModel'
-import { buildBottomDockMoreSections, type BottomDockMoreAccountState } from './bottomDockMoreSections'
+import { buildBottomDockMoreSections, type BottomDockMoreAccountState, type MoreSectionKey } from './bottomDockMoreSections'
 import { SeasonalThemeToggleLazy, ThemeToggleLazy } from './themeTogglesLazy'
 import LanguageOptionList from './LanguageOptionList'
 
@@ -25,16 +26,37 @@ type RenderItem = (item: BottomDockMoreMenuItem, openView: OpenView) => React.Re
 type SectionsProps = {
   account: BottomDockMoreAccountState
   dividerStyle: StyleProp<ViewStyle>
+  itemTextStyle: StyleProp<TextStyle>
   renderItem: RenderItem
   openView: OpenView
 }
 
-function MoreMenuSections({ account, dividerStyle, renderItem, openView }: SectionsProps) {
+const SECTION_LABELS = {
+  personal: 'navigationStatic:bottomDock.moreSection.personal',
+  catalogs: 'navigationStatic:bottomDock.moreSection.catalogs',
+  about: 'navigationStatic:bottomDock.moreSection.about',
+} satisfies Record<MoreSectionKey, TranslationKey>
+
+const sectionStyles = StyleSheet.create({
+  heading: {
+    flex: 0,
+    fontWeight: '700',
+    paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+    paddingVertical: DESIGN_TOKENS.spacing.xs,
+  },
+})
+
+function MoreMenuSections({ account, dividerStyle, itemTextStyle, renderItem, openView }: SectionsProps) {
   return (
     <>
       {buildBottomDockMoreSections(account).map((section, sectionIndex, sections) => (
         <React.Fragment key={section.key}>
-          {section.items.map((item) => renderItem(item, openView))}
+          <View testID={`footer-more-section-${section.key}`}>
+            <Text accessibilityRole="header" aria-level={2} style={[itemTextStyle, sectionStyles.heading]}>
+              {i18nT(SECTION_LABELS[section.key])}
+            </Text>
+            {section.items.map((item) => renderItem(item, openView))}
+          </View>
           {sectionIndex < sections.length - 1 ? <View style={dividerStyle} /> : null}
         </React.Fragment>
       ))}
@@ -113,9 +135,9 @@ function BottomDockMoreList({ styles, iconColor, account, renderItem, onClose, t
           </Suspense>
         </>
       ) : account.isAuthenticated ? (
-        <AuthenticatedMoreMenuSections account={account} dividerStyle={styles.moreDivider} renderItem={renderItem} openView={openView} />
+        <AuthenticatedMoreMenuSections account={account} dividerStyle={styles.moreDivider} itemTextStyle={styles.moreItemText} renderItem={renderItem} openView={openView} />
       ) : (
-        <MoreMenuSections account={account} dividerStyle={styles.moreDivider} renderItem={renderItem} openView={openView} />
+        <MoreMenuSections account={account} dividerStyle={styles.moreDivider} itemTextStyle={styles.moreItemText} renderItem={renderItem} openView={openView} />
       )}
     </ScrollView>
   )

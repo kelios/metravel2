@@ -57,11 +57,17 @@ test.describe('Footer dock (web mobile) - More modal', () => {
 
     // Legal links exposed by the current mobile information architecture.
     const moreSheet = page.getByTestId('footer-more-sheet');
+    const catalogs = moreSheet.getByTestId('footer-more-section-catalogs');
+    await expect(moreSheet.getByRole('heading', { name: 'Моё' })).toBeVisible();
+    await expect(catalogs.getByRole('heading', { name: 'Каталоги' })).toBeVisible();
+    await expect(catalogs.getByRole('link').first()).toHaveAttribute('href', '/books');
+    const project = moreSheet.getByTestId('footer-more-section-about');
+    await expect(project.getByRole('heading', { name: 'О проекте' })).toBeVisible();
     await expect(moreSheet.getByRole('link', { name: 'Пользовательское соглашение' })).toBeVisible();
     await expect(moreSheet.getByRole('link', { name: 'Отказ от ответственности' })).toBeVisible();
 
     // Support channel: email.
-    await expect(moreSheet.getByRole('link', { name: 'Связаться с нами' })).toBeVisible();
+    await expect(project.getByRole('link', { name: 'Связаться с нами' })).toBeVisible();
 
     // Close modal by clicking backdrop.
     await page.getByTestId('footer-more-backdrop').click({ position: { x: 10, y: 10 } });

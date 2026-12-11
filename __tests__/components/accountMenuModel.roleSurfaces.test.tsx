@@ -104,7 +104,7 @@ describe('ролевые пункты аккаунта на всех повер�
   it('лист «Ещё» дока содержит каждый ролевой пункт в секции аккаунта только у суперпользователя', () => {
     const accountOf = (isSuperuser: boolean) =>
       buildBottomDockMoreSections({ isAuthenticated: true, isSuperuser, userId: 7, username: 'admin' }, 'ios')
-        .find((section) => section.key === 'account')?.items ?? []
+        .find((section) => section.key === 'personal')?.items.filter((item) => item.accountTarget) ?? []
     expect(accountOf(true)).toEqual(
       expect.arrayContaining(
         roleEntries.map((entry) => expect.objectContaining({ key: entry.key, label: entry.title, accountTarget: entry.target })),

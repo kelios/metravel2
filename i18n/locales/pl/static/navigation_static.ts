@@ -1,4 +1,7 @@
 export const navigationStaticResources = {
+  "bottomDock.moreSection.personal": "Moje",
+  "bottomDock.moreSection.catalogs": "Katalogi",
+  "bottomDock.moreSection.about": "O projekcie",
   "navigationAction.save": "Zapisz",
   "navigationAction.yandexNavigator": "Yandex Navi",
   "navigationAction.yandexMaps": "Mapy Yandexa",

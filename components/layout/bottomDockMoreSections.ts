@@ -12,6 +12,12 @@ export type BottomDockMoreAccountState = Partial<
   Pick<AccountMenuInput, 'isAuthenticated' | 'isSuperuser' | 'userId' | 'username' | 'unreadCount'>
 >
 
+export type MoreSectionKey = 'personal' | 'catalogs' | 'about'
+type MoreSection = BottomDockMoreMenuSection & { key: MoreSectionKey }
+
+const PERSONAL_NAV_KEYS = new Set(['offline', 'history', 'travel-new', 'travel-note'])
+const ABOUT_NAV_KEYS = new Set(['app', 'about', 'articles', 'external-instagram'])
+
 const toAccountItem = (entry: AccountMenuEntry): BottomDockMoreMenuItem => ({
   key: entry.key,
   label: entry.title,
@@ -23,13 +29,12 @@ const toAccountItem = (entry: AccountMenuEntry): BottomDockMoreMenuItem => ({
 
 /**
  * Секции листа «Ещё» — единственного меню телефона (#2779) — для текущего
- * пользователя: навигация, секция аккаунта, настройки и документы.
+ * пользователя: «Моё», «Каталоги» и «О проекте».
  *
  * Секция аккаунта — из общей модели меню аккаунта (`buildAccountMenuModel`, та же,
  * что у desktop-меню), без «Личного кабинета» (он — пункт «Профиль» дока) и без
  * пунктов, которые уже есть в навигации листа («Создать маршрут»). Ролевые пункты
- * (#2152) приходят в ней же. Гостю секции нет: «Войти» стоит в шапке, а «Профиль»
- * дока ведёт гостя на вход.
+ * (#2152) остаются в группе «Моё». Вход гостя остаётся в шапке и «Профиле» дока.
  *
  * Пункты, недоступные на платформе (настройки cookies на native, #2135), отсекает
  * общая политика `isNavRouteAvailable` — одна для всех веток листа.
@@ -42,8 +47,8 @@ const toAccountItem = (entry: AccountMenuEntry): BottomDockMoreMenuItem => ({
 export function buildBottomDockMoreSections(
   state: BottomDockMoreAccountState,
   platform: string = Platform.OS,
-): BottomDockMoreMenuSection[] {
-  const [primary, ...rest] = BOTTOM_DOCK_MORE_MENU_SECTIONS
+): MoreSection[] {
+  const [primary, settings, documents] = BOTTOM_DOCK_MORE_MENU_SECTIONS
   const primaryKeys = new Set(primary.items.map((item) => item.key))
   const account = buildAccountMenuModel({
     surface: 'mobile',
@@ -59,7 +64,15 @@ export function buildBottomDockMoreSections(
     .filter((entry) => !primaryKeys.has(entry.key))
     .map(toAccountItem)
 
-  const sections = accountItems.length > 0 ? [primary, { key: 'account', items: accountItems }, ...rest] : [primary, ...rest]
+  const catalogItems = primary.items.filter((item) => !PERSONAL_NAV_KEYS.has(item.key) && !ABOUT_NAV_KEYS.has(item.key))
+  const sections: MoreSection[] = [
+    { key: 'personal', items: [...accountItems, ...primary.items.filter((item) => PERSONAL_NAV_KEYS.has(item.key)), ...settings.items] },
+    { key: 'catalogs', items: [
+      ...catalogItems.filter((item) => item.key === 'books'),
+      ...catalogItems.filter((item) => item.key !== 'books'),
+    ] },
+    { key: 'about', items: [...primary.items.filter((item) => ABOUT_NAV_KEYS.has(item.key)), ...documents.items] },
+  ]
 
   return sections
     .map((section) => ({

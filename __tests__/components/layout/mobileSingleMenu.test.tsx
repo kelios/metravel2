@@ -96,14 +96,20 @@ describe('одно меню телефона (#2779)', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
-  it('гостю секции аккаунта нет: вход — в шапке и в «Профиле» дока', () => {
+  it('гость видит три группы, книги первыми в каталогах, а вход остаётся в шапке и доке', () => {
     const sections = buildBottomDockMoreSections({}, 'ios')
-    expect(sections.map((section) => section.key)).toEqual(['primary', 'settings', 'secondary'])
+    expect(sections.map((section) => section.key)).toEqual(['personal', 'catalogs', 'about'])
+    expect(sheetItems('ios').map((item) => item.key)).not.toContain('login')
+    const catalogs = buildBottomDockMoreSections({}, 'web').find((section) => section.key === 'catalogs')
+    expect(catalogs?.items[0]).toEqual(expect.objectContaining({ key: 'books', route: '/books' }))
+    expect(sections.find((section) => section.key === 'about')?.items).toEqual(
+      expect.arrayContaining([expect.objectContaining({ route: '/contact' }), expect.objectContaining({ route: '/terms' })]),
+    )
   })
 
   it('вошедшему лист несёт пункты меню аккаунта: сообщения со счётчиком и выход', () => {
     const account = buildBottomDockMoreSections({ isAuthenticated: true, userId: 7, username: 'Юля', unreadCount: 3 }, 'ios')
-      .find((section) => section.key === 'account')!.items
+      .find((section) => section.key === 'personal')!.items.filter((item) => item.accountTarget)
     expect(account).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ key: 'messages', label: 'Сообщения (3)', unreadCount: 3 }),
@@ -115,12 +121,11 @@ describe('одно меню телефона (#2779)', () => {
     expect(account.map((item) => item.key)).not.toContain('travel-new')
     // #2829: «Короткая заметка» — в навигации листа рядом с «Создать маршрут», без дубля в аккаунте.
     expect(account.map((item) => item.key)).not.toContain('travel-note')
-    const primary = buildBottomDockMoreSections({ isAuthenticated: true, userId: 7 }, 'ios')
-      .find((section) => section.key === 'primary')!.items
-    const primaryKeys = primary.map((item) => item.key)
-    expect(primaryKeys.indexOf('travel-note')).toBe(primaryKeys.indexOf('travel-new') + 1)
+    const personal = buildBottomDockMoreSections({ isAuthenticated: true, userId: 7 }, 'ios')[0].items
+    const personalKeys = personal.map((item) => item.key)
+    expect(personalKeys.indexOf('travel-note')).toBe(personalKeys.indexOf('travel-new') + 1)
     // Литерал дока (модель не тянет строитель в стартовый граф) обязан совпадать со строителем.
-    expect(primary.find((item) => item.key === 'travel-note')?.route).toBe(TRAVEL_NOTE_CREATE_HREF)
+    expect(personal.find((item) => item.key === 'travel-note')?.route).toBe(TRAVEL_NOTE_CREATE_HREF)
   })
 
   it('кнопка меню шапки открывает тот же лист, что и пункт дока', async () => {
@@ -134,6 +139,9 @@ describe('одно меню телефона (#2779)', () => {
 
     expect(opened).toBe(true)
     expect(getByTestId('footer-more-sheet-native')).toBeTruthy()
+    expect(getByTestId('footer-more-section-personal')).toBeTruthy()
+    expect(getByTestId('footer-more-section-catalogs')).toBeTruthy()
+    expect(getByTestId('footer-more-section-about')).toBeTruthy()
     expect(getByTestId('footer-more-item-trips')).toBeTruthy()
     expect(getByTestId('footer-more-item-history')).toBeTruthy()
     expect(queryByTestId('footer-more-item-profile')).toBeNull()
@@ -167,7 +175,8 @@ describe('одно меню телефона (#2779)', () => {
     ['гость', {}],
     ['вошедший', { isAuthenticated: true, userId: 7, username: 'Юля' }],
   ])('%s: в листе приложения есть «Настройки» рядом с темой и языком', (_who, auth) => {
-    const settings = buildBottomDockMoreSections(auth, 'ios').find((section) => section.key === 'settings')!.items
+    const personal = buildBottomDockMoreSections(auth, 'ios').find((section) => section.key === 'personal')!.items
+    const settings = personal.slice(personal.findIndex((item) => item.key === 'settings'))
     expect(settings.map((item) => item.key)).toEqual(['settings', 'theme', 'language'])
     expect(settings[0]).toEqual(expect.objectContaining({ label: 'Настройки', route: '/settings', iconName: 'settings' }))
     expect(settings[0].action).toBeUndefined()
