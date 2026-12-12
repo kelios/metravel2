@@ -163,6 +163,10 @@ const QUEST_COVERS = [
   { quest_id: 'antalya-karaalioglu-hidirlik', assetsDir: 'antalyaKaraaliogluHidirlik', cover: 'cover.png' },
   { quest_id: 'minsk-kids-chelyuskintsev-railway', assetsDir: 'minskKidsChelyuskintsevRailway', cover: 'cover.png' },
   { quest_id: 'minsk-osmolovka-opera', assetsDir: 'minskOsmolovkaOpera', cover: 'cover.png' },
+  { quest_id: 'moscow-zamoskvorechye-merchants', assetsDir: 'moscowZamoskvorechyeMerchants', cover: 'cover.png' },
+  { quest_id: 'spb-hare-island-fortress', assetsDir: 'spbHareIslandFortress', cover: 'cover.png' },
+  { quest_id: 'spb-vasilievsky-sphinxes', assetsDir: 'spbVasilievskySphinxes', cover: 'cover.png' },
+  { quest_id: 'moscow-kitay-gorod-wall', assetsDir: 'moscowKitayGorodWall', cover: 'cover.png' },
 ];
 
 function getMime(filePath) {

@@ -527,7 +527,7 @@ QUEST_DEMAND_LOG.md, запись 2026-12-06. Срез прода: **370 кве�
 
 | Пакет | Квесты | Карточка | Приоритет | Статус | Резерв |
 |---|---|---|---|---|---|
-| H1 | Москва: Замоскворечье (`moscow-zamoskvorechye-merchants`), Китай-город (`moscow-kitay-gorod-wall`); Петербург: Заячий остров (`spb-hare-island-fortress`), Стрелка (`spb-vasilievsky-sphinxes`) | #3752 | medium | todo | Москва — ВДНХ, Коломенское; Петербург — Коломна (район), Петроградская сторона |
+| H1 | Москва: Замоскворечье (`moscow-zamoskvorechye-merchants`), Китай-город (`moscow-kitay-gorod-wall`); Петербург: Заячий остров (`spb-hare-island-fortress`), Стрелка (`spb-vasilievsky-sphinxes`) | #3752 | medium | Опубликованы 12.12.2026. Замоскворечье — 394, Китай-город — 397, Заячий остров — 395, Стрелка — 396. Каждая прогулка получила 9/10. | Москва — ВДНХ, Коломенское; Петербург — Коломна (район), Петроградская сторона |
 | H2 | Коломна (`kolomna-marinka-tower`), Сергиев Посад (`sergiev-posad-lavra-road`), Владимир (`vladimir-golden-gates`), Тула (`tula-kremlin-levsha`) | #3753 | medium | todo | Ростов Великий, Кострома, Переславль-Залесский, Калуга, Тверь, Рязань |
 | H3 | Кронштадт (`kronstadt-zero-mark`), Пушкин (`tsarskoe-selo-lyceum`), Зеленоградск (`zelenogradsk-cats-kranz`), Светлогорск (`rauschen-nymph-larch-park`) | #3754 | medium | todo | Гатчина, Петергоф, Петрозаводск, второй квест Калининграда |
 | H4 | Екатеринбург (`yekaterinburg-plotinka-bazhov`), Ростов-на-Дону (`rostovdon-sadovaya-paramonov`), Самара (`samara-volga-modern`), Кисловодск (`kislovodsk-narzan-park`) | #3755 | medium | todo | Дербент, Волгоград, Краснодар, Новосибирск, Уфа, Липецк |

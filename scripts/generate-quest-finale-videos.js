@@ -370,6 +370,10 @@ const QUESTS = [
     { questId: 'antalya-karaalioglu-hidirlik', dir: 'antalyaKaraaliogluHidirlik', finaleId: 388 },
     { questId: 'minsk-kids-chelyuskintsev-railway', dir: 'minskKidsChelyuskintsevRailway', finaleId: 389 },
     { questId: 'minsk-osmolovka-opera', dir: 'minskOsmolovkaOpera', finaleId: 390 },
+    { questId: 'moscow-zamoskvorechye-merchants', dir: 'moscowZamoskvorechyeMerchants', finaleId: 391 },
+    { questId: 'spb-hare-island-fortress', dir: 'spbHareIslandFortress', finaleId: 392 },
+    { questId: 'spb-vasilievsky-sphinxes', dir: 'spbVasilievskySphinxes', finaleId: 393 },
+    { questId: 'moscow-kitay-gorod-wall', dir: 'moscowKitayGorodWall', finaleId: 394 },
     // Легенды, рождественская волна и Выборг (237–284, 289–290) — finaleId сверен по тексту финала 2026-11-08 (#3184)
     { questId: 'vitebsk-dark-chronicle', dir: 'vitebskDarkChronicle', finaleId: 237 },
     { questId: 'grodno-royal-shadows', dir: 'grodnoRoyalShadows', finaleId: 238 },
