@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Platform, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
-import { QUEST_CARD_BASE_HEIGHT, QUEST_CARD_PHONE_HEIGHT, QUESTS_GRID_MIN_COLUMN_WIDTH } from '@/constants/questLayout';
+import { QUEST_CARD_BASE_HEIGHT, QUEST_CARD_DETAILS_HEIGHT, QUEST_CARD_PHONE_HEIGHT, QUESTS_GRID_MIN_COLUMN_WIDTH } from '@/constants/questLayout';
 import { translate as i18nT } from '@/i18n';
 import { webViewStyle } from '@/utils/webProps';
 
@@ -37,9 +37,12 @@ export const QuestsGridSkeleton = memo(function QuestsGridSkeleton({ styles, rad
         <View style={[styles.questsGrid, placeholderStyles.grid]} testID="quests-grid-skeleton">
             {Array.from({ length: SKELETON_CELLS }).map((_, i) => (
                 <View key={i} style={placeholderStyles.cell}>
-                    {/* Плашка позиционирована абсолютно: высота клетки приходит из
-                        aspect-ratio, а процент от такой высоты у потомка в потоке
-                        считается не во всех браузерах. */}
+                    {/* Клетка = фото + блок подписей под ним, как у `QuestCard`.
+                        Высоту фото даёт aspect-ratio распорки, подписям — константа.
+                        Плашка позиционирована абсолютно: процент от высоты из
+                        aspect-ratio у потомка в потоке считается не во всех браузерах. */}
+                    <View style={placeholderStyles.media} />
+                    <View style={placeholderStyles.details} />
                     <SkeletonLoader width="100%" height="100%" borderRadius={radius} style={StyleSheet.absoluteFill} />
                 </View>
             ))}
@@ -92,11 +95,18 @@ const placeholderStyles = StyleSheet.create({
     }),
     cell: {
         width: '100%',
+        position: 'relative',
+    },
+    media: {
+        width: '100%',
         ...Platform.select<ViewStyle>({
-            // Пропорция, которую `QuestCard` считает из ширины трека сетки.
+            // Пропорция фото, которую `QuestCard` считает из ширины трека сетки.
             web: { aspectRatio: QUESTS_GRID_MIN_COLUMN_WIDTH / QUEST_CARD_BASE_HEIGHT },
             default: { height: QUEST_CARD_PHONE_HEIGHT },
         }),
+    },
+    details: {
+        height: QUEST_CARD_DETAILS_HEIGHT,
     },
     ghostText: {
         color: 'transparent',

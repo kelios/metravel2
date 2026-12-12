@@ -55,16 +55,18 @@ const quest = {
 const styles = new Proxy({}, { get: () => ({}) })
 const read = (host: HTMLElement) => ({
   imageHeight: Number(host.querySelector('[data-testid="quest-media-probe"]')?.getAttribute('data-height')),
-  reviewsInOverlay: host.querySelector('[data-testid="quest-card-reviews-hydration-card"]')?.getAttribute('data-card-action') === 'true',
+  // Кнопка отзывов живёт в блоке под фото на любой ширине: оверлейного
+  // варианта (`data-card-action`) больше нет, и гидратация его не переключает.
+  reviewsInline: host.querySelector('[data-testid="quest-card-reviews-hydration-card"]')?.getAttribute('data-card-action') == null,
   completions: host.querySelector('[data-testid="quest-card-completions-hydration-card"]')?.textContent,
 })
 
 it.each([
-  [320, 288, 197, false],
-  [390, 358, 238, true],
-  [480, 448, 307, false],
-  [1280, 380, 260, false],
-] as const)('commits the final catalog card layout immediately at %spx', async (width, cardWidth, imageHeight, phone) => {
+  [320, 288, 197],
+  [390, 358, 238],
+  [480, 448, 307],
+  [1280, 380, 260],
+] as const)('commits the final catalog card layout immediately at %spx', async (width, cardWidth, imageHeight) => {
   const { react, Card, useHydrationReady, useBreakpoints, createRoot } = setup(width)
   const commits: ReturnType<typeof read>[] = []
   function Probe() {
@@ -88,7 +90,7 @@ it.each([
     await react.act(async () => { root.render(react.createElement(Catalog, { loaded: true })) })
     expect(commits).toHaveLength(1)
     expect(commits[0].imageHeight).toBe(imageHeight)
-    expect(commits[0].reviewsInOverlay).toBe(!phone)
+    expect(commits[0].reviewsInline).toBe(true)
     expect(commits[0].completions).toMatch(/Пройдено 2 раза/)
     expect(read(container)).toEqual(commits[0])
   } finally {
@@ -120,7 +122,7 @@ it('preserves the server snapshot for a card without the post-hydration catalog 
     expect(errors).toEqual([])
     expect(commits[0]).toEqual(server)
     expect(server.imageHeight).toBe(245)
-    expect(server.reviewsInOverlay).toBe(true)
+    expect(server.reviewsInline).toBe(true)
     expect(read(container).imageHeight).toBe(238)
   } finally {
     await react.act(async () => { root?.unmount() })

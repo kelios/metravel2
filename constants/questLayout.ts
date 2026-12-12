@@ -7,6 +7,13 @@ export const QUESTS_GRID_MIN_COLUMN_WIDTH = 380
 // пропорциональна ширине трека сетки (QUEST_CARD_BASE_HEIGHT при минимальной).
 export const QUEST_CARD_PHONE_HEIGHT = 238
 export const QUEST_CARD_BASE_HEIGHT = 260
+/**
+ * Блок подписей под фото карточки каталога: город, название в две строки, мета-чипы и
+ * строка первопроходца (12.12.2026 подписи сняты с кадра). Это минимальная высота блока на
+ * любой ширине, и каркас загрузки резервирует ровно её под фото — иначе лента прыгала бы
+ * при приходе данных. Замер в браузере: сетка 900/1280 — 155 px, телефон 125–147 px.
+ */
+export const QUEST_CARD_DETAILS_HEIGHT = 155
 export const QUESTS_LANDING_CONTENT_WIDTH = 840
 export const QUESTS_LANDING_PADDING = DESIGN_TOKENS.spacing.lg
 

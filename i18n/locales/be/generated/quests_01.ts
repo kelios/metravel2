@@ -365,7 +365,6 @@ export const questsGenerated1 = {
   "screens.tabs.QuestCard.otkryvaet_otzyvy_k_kvestu_02dd3527": "Адкрывае водгукі да квэста",
   "screens.tabs.QuestCard.pervym_proshel_0647d9f1": "Першым мінуў: {{value1}}",
   "screens.tabs.QuestCard.posmotret_otzyvy_value1_0859ae2d": "Паглядзець водгукі: {{value1}}",
-  "screens.tabs.QuestCard.posmotret_otzyvy_value1_4dd71d0d": "Паглядзець водгукі ({{value1}})",
   "screens.tabs.QuestCard.proyden_73ced70e": "Пройдзены",
   "screens.tabs.QuestCard.slozhno_9a98f059": "Цяжка",
   "screens.tabs.QuestCard.sredne_4ab6d3e0": "Сярэдне",

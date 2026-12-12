@@ -365,7 +365,6 @@ export const questsGenerated1 = {
   "screens.tabs.QuestCard.otkryvaet_otzyvy_k_kvestu_02dd3527": "Відкриває відгуки до квесту",
   "screens.tabs.QuestCard.pervym_proshel_0647d9f1": "Першим пройшов: {{value1}}",
   "screens.tabs.QuestCard.posmotret_otzyvy_value1_0859ae2d": "Подивитися відгуки: {{value1}}",
-  "screens.tabs.QuestCard.posmotret_otzyvy_value1_4dd71d0d": "Подивитися відгуки ({{value1}})",
   "screens.tabs.QuestCard.proyden_73ced70e": "Пройдено",
   "screens.tabs.QuestCard.slozhno_9a98f059": "Складно",
   "screens.tabs.QuestCard.sredne_4ab6d3e0": "Середньо",

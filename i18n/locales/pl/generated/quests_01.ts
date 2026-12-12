@@ -365,7 +365,6 @@ export const questsGenerated1 = {
   "screens.tabs.QuestCard.otkryvaet_otzyvy_k_kvestu_02dd3527": "Otwiera recenzje questu",
   "screens.tabs.QuestCard.pervym_proshel_0647d9f1": "Przeszedł jako pierwszy: {{value1}}",
   "screens.tabs.QuestCard.posmotret_otzyvy_value1_0859ae2d": "Zobacz recenzje: {{value1}}",
-  "screens.tabs.QuestCard.posmotret_otzyvy_value1_4dd71d0d": "Wyświetl recenzje ({{value1}})",
   "screens.tabs.QuestCard.proyden_73ced70e": "Minęło",
   "screens.tabs.QuestCard.slozhno_9a98f059": "Trudny",
   "screens.tabs.QuestCard.sredne_4ab6d3e0": "Średni",

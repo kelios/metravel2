@@ -1,9 +1,9 @@
 import { getOnlyHost } from '@/__tests__/helpers/hostQueries'
 jest.mock('@/hooks/useQuestContentLocale', () => ({ useQuestContentLocale: () => 'pl' }));
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { PixelRatio, Platform } from 'react-native';
+import { PixelRatio, Platform, StyleSheet } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import QuestCard from '@/screens/tabs/QuestCard';
@@ -698,6 +698,42 @@ describe('QuestCard', () => {
             expect(getByText('Первым прошёл: Roman Shakun')).toBeTruthy();
             expect(queryByText('Будьте первым')).toBeNull();
         });
+    });
+
+    // Владелец 12.12.2026: «не видно фото из-за кучи подписей». На ≥480 px город,
+    // название, мета-чипы и «Будьте первым» лежали оверлеем на кадре. Раскладка
+    // одна на любой ширине: поверх фото — только угловые бейджи статуса.
+    describe('фото без подписей поверх кадра', () => {
+        it.each([true, false])('выносит город, название и мету под фото (phone=%s)', async (isPhone) => {
+            mockIsPhone = isPhone;
+            const quest = makeQuest({ id: 'minsk-clean', completionsCount: 0, ratingCount: 2, ratingAvg: 4 });
+            const { getByTestId, getByText } = await renderWithQueryClient(
+                <QuestCard styles={styles} cardWidth={380} cityId="minsk" quest={quest} />,
+            );
+
+            const media = within(getByTestId('quest-card-media-minsk-clean'));
+            expect(getByText(quest.title)).toBeTruthy();
+            expect(media.queryByText(quest.title)).toBeNull();
+            expect(media.queryByText('Будьте первым')).toBeNull();
+            expect(media.queryByTestId('quest-card-reviews-minsk-clean')).toBeNull();
+            expect(media.queryByTestId('quest-card-be-first-minsk-clean')).toBeNull();
+            expect(getByTestId('quest-card-be-first-minsk-clean')).toBeTruthy();
+        });
+    });
+
+    // Native: Pressable всей карточки лежит на z=20 поверх блока под фото. Без
+    // своего слоя кнопку отзывов накрывало, и нажатие уходило в открытие квеста.
+    it.each(['android', 'ios'])('держит блок под фото над Pressable карточки на %s', async (platform) => {
+        (Platform as { OS: string }).OS = platform;
+        mockIsPhone = false;
+        const { getByTestId } = await renderWithQueryClient(
+            <QuestCard styles={styles} cardWidth={380} cityId="krakow" quest={makeQuest({ ratingCount: 2 })} />,
+        );
+
+        const details = getByTestId('quest-card-details-krakow-dragon');
+        expect(StyleSheet.flatten(details.props.style).zIndex).toBeGreaterThan(20);
+        expect(details.props.pointerEvents).toBe('box-none');
+        expect(within(details).getByTestId('quest-card-reviews-krakow-dragon')).toBeTruthy();
     });
 
     // #1486: усреднённая оценка по одному-двум отзывам врёт — «5.0» за одного

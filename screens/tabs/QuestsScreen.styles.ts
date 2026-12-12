@@ -5,6 +5,7 @@ import { asBottomDimension, webBottomChromeInset } from '@/components/layout/bot
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import {
     QUEST_CARD_BASE_HEIGHT,
+    QUEST_CARD_DETAILS_HEIGHT,
     QUEST_CARD_PHONE_HEIGHT,
     QUESTS_GRID_WEB_GAP,
     QUESTS_GRID_MIN_COLUMN_WIDTH,
@@ -41,7 +42,7 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
     const isWebDesktop = Platform.OS === 'web' && !isMobileW;
     const headerPadding = isMobileW ? spacing.md : spacing.lg;
     const badgeFontSize = isSmallPhone ? 12 : 11;
-    const categoryFontSize = isSmallPhone ? 12 : 10;
+    const categoryFontSize = isSmallPhone ? 12 : 11;
     const questCardBikeBadgeWebStyle: WebDecorativeViewStyle = Platform.OS === 'web'
         ? {
             backdropFilter: 'blur(6px)',
@@ -457,31 +458,6 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             position: 'relative',
             overflow: 'hidden',
         },
-        questCardGradient: {
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: '70%',
-            ...Platform.select({
-                web: {
-                    backgroundImage: 'linear-gradient(to top, rgba(15,15,20,0.95) 0%, rgba(15,15,20,0.7) 35%, rgba(15,15,20,0.3) 60%, transparent 100%)',
-                } as any,
-            }),
-        },
-        questCardMagicGlow: {
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: -20,
-            height: 120,
-            ...Platform.select({
-                web: {
-                    backgroundImage: 'radial-gradient(ellipse at center bottom, rgba(255, 146, 43, 0.12) 0%, transparent 60%)',
-                    pointerEvents: 'none',
-                } as any,
-            }),
-        },
         questCardVignette: {
             position: 'absolute',
             top: 0,
@@ -495,75 +471,35 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
                 } as any,
             }),
         },
-        questCardContent: {
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            padding: isMobileW ? spacing.md : spacing.xl,
-            paddingBottom: isMobileW ? spacing.md : spacing.xl + spacing.xs,
-        },
-        // #3367: метка города стоит выше плотной части градиента, и на светлой
-        // обложке полупрозрачный текст терял контраст. Своя подложка
-        // `mediaCaptionOverlay` держит белую подпись ≥4.5:1 поверх любого кадра.
+        // Подписи живут под фото на поверхности карточки (не оверлеем), поэтому
+        // им хватает обычных цветов текста — без подложек и теней поверх кадра.
         questCardCategory: {
-            alignSelf: 'flex-start',
-            color: colors.textOnDark,
-            backgroundColor: colors.mediaCaptionOverlay,
-            borderRadius: radii.sm,
-            paddingHorizontal: spacing.xs,
-            paddingVertical: 2,
+            color: colors.textMuted,
             fontSize: categoryFontSize,
             fontWeight: '600',
             textTransform: 'uppercase',
-            letterSpacing: 1.5,
-            marginBottom: spacing.xs,
+            letterSpacing: 1.2,
+            marginBottom: 2,
         },
         questCardTitle: {
-            color: colors.textOnDark,
-            fontSize: isMobileW ? 18 : 20,
+            color: colors.text,
+            fontSize: isMobileW ? 17 : 18,
             fontWeight: '700',
-            letterSpacing: -0.3,
-            lineHeight: isMobileW ? 24 : 28,
-            marginBottom: isMobileW ? spacing.xs : spacing.md,
-            ...Platform.select({
-                web: {
-                    textShadow: '0 2px 8px rgba(0,0,0,0.4)',
-                    ...(!isMobileW && {
-                        alignSelf: 'flex-start',
-                        backgroundColor: colors.mediaCaptionOverlay,
-                        borderRadius: radii.sm,
-                        paddingHorizontal: spacing.xs,
-                    }),
-                } as any,
-            }),
-        },
-        questCardMeta: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.sm,
-            flexWrap: 'wrap',
-        },
-        questCardMetaItem: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 4,
-            backgroundColor: 'rgba(255,255,255,0.12)',
-            paddingHorizontal: spacing.sm,
-            paddingVertical: 4,
-            borderRadius: radii.full,
-            ...Platform.select({
-                web: {
-                    backdropFilter: 'blur(8px)',
-                    WebkitBackdropFilter: 'blur(8px)',
-                } as any,
-            }),
+            letterSpacing: -0.2,
+            lineHeight: isMobileW ? 22 : 24,
+            // Всегда две строки: карточки ряда равны по высоте, мета-ряд стоит на
+            // одной линии, а блок подписей совпадает с каркасом загрузки.
+            minHeight: isMobileW ? 44 : 48,
         },
         questCardDetails: {
-            paddingHorizontal: isMobileW ? spacing.md : 0,
-            paddingVertical: isMobileW ? spacing.md : 0,
-            gap: spacing.sm,
+            paddingHorizontal: isMobileW ? spacing.sm : spacing.md,
+            paddingTop: spacing.sm,
+            paddingBottom: isMobileW ? spacing.sm : spacing.md,
+            gap: spacing.xs,
             backgroundColor: colors.surface,
+            // Тот же минимум резервирует каркас загрузки — на любой ширине
+            // (замер: телефон 125–147, сетка 155), поэтому данные не сдвигают ленту.
+            minHeight: QUEST_CARD_DETAILS_HEIGHT,
         },
         questCardDetailsMeta: {
             flexDirection: 'row',
@@ -587,62 +523,26 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             fontSize: typography.sizes.xs,
             fontWeight: '700',
         },
-        questCardReviewsChip: {
-            position: 'absolute',
-            right: spacing.sm,
-            zIndex: 30,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 4,
-            minHeight: touchTarget.minHeight,
-            minWidth: touchTarget.minWidth,
-            paddingHorizontal: spacing.sm,
-            paddingVertical: 4,
-            borderRadius: radii.full,
-            backgroundColor: 'rgba(0,0,0,0.55)',
-            ...Platform.select({
-                web: {
-                    cursor: 'pointer',
-                    backdropFilter: 'blur(6px)',
-                } as any,
-            }),
-        },
-        questCardReviewsChipNative: {
-            minHeight: 44,
-            minWidth: 168,
-            justifyContent: 'center',
-        },
         questCardReviewsChipNativeInline: {
             minHeight: 44,
         },
         questCardReviewsInline: {
-            // На mobile web полноразмерный quest-card anchor лежит слоем z=1;
-            // positioned sibling-кнопка отзывов остаётся над ним на z=30.
+            // Полноразмерный слой нажатия карточки (web-ссылка z=1, native
+            // Pressable z=20) лежит под блоком подписей; кнопка — над ним на z=30.
             position: 'relative',
             zIndex: 30,
             minHeight: touchTarget.minHeight,
             minWidth: touchTarget.minWidth,
             justifyContent: 'center',
         },
-        questCardReviewsChipText: {
-            color: colors.textOnDark,
-            fontSize: typography.sizes.xs,
-            fontWeight: '700',
-        },
-        questCardMetaText: {
-            color: 'rgba(255,255,255,0.95)',
-            fontSize: 12,
-            fontWeight: '500',
-        },
         questCardPioneerRow: {
             flexDirection: 'row',
             alignItems: 'center',
             gap: 6,
-            marginTop: spacing.xs,
         },
         questCardPioneerText: {
             flexShrink: 1,
-            color: 'rgba(255,255,255,0.95)',
+            color: colors.textMuted,
             fontSize: 12,
             fontWeight: '600',
         },

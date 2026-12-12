@@ -18,7 +18,6 @@ import { useBreakpoints } from '@/hooks/useResponsive';
 import type { HydrationReadyOptions } from '@/hooks/useHydrationReady';
 import { useTheme, useThemedColors } from '@/hooks/useTheme';
 import { optimizeImageUrl } from '@/utils/imageOptimization';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { IMAGE_QUALITY, IMAGE_WIDTHS } from '@/constants/imageContract';
 import { QUEST_CARD_BASE_HEIGHT, QUEST_CARD_PHONE_HEIGHT, QUESTS_GRID_MIN_COLUMN_WIDTH } from '@/constants/questLayout';
 
@@ -179,10 +178,10 @@ function QuestCard({
     const cardHeight = isPhone
         ? QUEST_CARD_PHONE_HEIGHT
         : Math.round((cardWidth / QUESTS_GRID_MIN_COLUMN_WIDTH) * QUEST_CARD_BASE_HEIGHT);
-    const showOverlayMeta = !isPhone;
     // Счётчик и первопроходец видны с первого прохождения; «Будьте первым» —
     // только пока квест не прошёл никто. Порог — один на проект.
     const showCompletions = isQuestCompletionsPublic(quest.completionsCount);
+    const completionsLabel = translatePlural('quests:components.quests.QuestCompletionBadge.completionCount', quest.completionsCount);
 
     // Ширина обложки = CSS-слот × плотность экрана, с потолком DPR 2.
     //
@@ -257,6 +256,7 @@ function QuestCard({
             <View
                 style={[styles.questCardImage, { height: cardHeight }]}
                 pointerEvents={Platform.OS === 'web' ? 'none' : undefined}
+                testID={`quest-card-media-${quest.id}`}
             >
                 {!imageLoaded && imageUrl && (
                     <ShimmerOverlay style={StyleSheet.absoluteFill} />
@@ -309,13 +309,11 @@ function QuestCard({
                     <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.backgroundTertiary }]} />
                 )}
 
-                {Platform.OS === 'web' && (
-                    <>
-                        <View style={styles.questCardVignette} />
-                        <View style={[styles.questCardGradient, { pointerEvents: 'none' }]} />
-                        <View style={styles.questCardMagicGlow} />
-                    </>
-                )}
+                {/* Фото — доминанта карточки: поверх кадра только угловые бейджи
+                    статуса. Город, название, мета и «Будьте первым» живут в блоке
+                    под фото на любой ширине — раньше на ≥480 px они лежали
+                    оверлеем с затемнением на 70% высоты и закрывали кадр. */}
+                {Platform.OS === 'web' && <View style={styles.questCardVignette} />}
 
                 {distanceText && (
                     <View style={styles.questCardBadge}>
@@ -398,196 +396,126 @@ function QuestCard({
                     </View>
                 )}
 
-                <View
-                    style={[
-                        styles.questCardPlayIcon,
-                        // На телефоне hover нет (mobile web) — кнопка видна всегда, как на устройстве.
-                        (isHovered || isPhone) && styles.questCardPlayIconVisible,
-                        { pointerEvents: 'none' },
-                    ]}
-                >
-                    <Feather
-                        name={Platform.OS === 'web' ? 'arrow-right' : 'play'}
-                        size={18}
-                        color={colors.textOnDark}
-                        style={Platform.OS === 'web' ? undefined : { marginLeft: 2 }}
-                    />
-                </View>
+                {/* Кружок-стрелка — подсказка ховера на web с мышью. На телефоне и
+                    в приложении ховера нет, а постоянный кружок посреди кадра
+                    закрывал фото; нажимается вся карточка. */}
+                {Platform.OS === 'web' && !isPhone && (
+                    <View
+                        style={[
+                            styles.questCardPlayIcon,
+                            isHovered && styles.questCardPlayIconVisible,
+                            { pointerEvents: 'none' },
+                        ]}
+                    >
+                        <Feather name="arrow-right" size={18} color={colors.textOnDark} />
+                    </View>
+                )}
+            </View>
 
-                <View style={[styles.questCardContent, { pointerEvents: 'none' }]}>
+            {/* Блок подписей лежит слоем над нажимаемой поверхностью карточки
+                (web-ссылка z=1, native Pressable z=20), иначе кнопку отзывов
+                накрывает Pressable. Пассивные подписи пропускают нажатие насквозь
+                к карточке, принимает его только кнопка отзывов. */}
+            <View
+                style={[styles.questCardDetails, { position: 'relative', zIndex: 30 }]}
+                pointerEvents="box-none"
+                testID={`quest-card-details-${quest.id}`}
+            >
+                <View pointerEvents="none">
                     {categoryLabel && <QuestEditorialText style={styles.questCardCategory}>{categoryLabel}</QuestEditorialText>}
                     <QuestEditorialText style={styles.questCardTitle} numberOfLines={2}>
                         {quest.title}
                     </QuestEditorialText>
-                    {showOverlayMeta && (
-                        <View style={styles.questCardMeta}>
-                            <View style={styles.questCardMetaItem}>
-                                <Feather name="map-pin" size={13} color="rgba(255,255,255,0.9)" />
-                                <Text style={styles.questCardMetaText}>{pointsText}</Text>
-                            </View>
-                                {durationText !== '' && (
-                                    <View style={styles.questCardMetaItem}>
-                                        <Feather name="clock" size={13} color="rgba(255,255,255,0.9)" />
-                                        <Text style={styles.questCardMetaText}>{durationText}</Text>
-                                    </View>
-                                )}
-                                {showAggregateRating && (
-                                    <View
-                                        style={styles.questCardMetaItem}
-                                        testID={`quest-card-rating-${quest.id}`}
-                                    >
-                                        <Feather name="star" size={13} color="rgba(255,255,255,0.95)" />
-                                        <Text style={styles.questCardMetaText}>
-                                            {formatRatingValue(quest.ratingAvg ?? 0)} ({quest.ratingCount})
-                                        </Text>
-                                    </View>
-                                )}
-                                {showCompletions && (
-                                    <View
-                                        style={styles.questCardMetaItem}
-                                        testID={`quest-card-completions-${quest.id}`}
-                                    >
-                                        <Feather name="check-circle" size={13} color="rgba(255,255,255,0.9)" />
-                                        <Text style={styles.questCardMetaText}>
-                                            {translatePlural('quests:components.quests.QuestCompletionBadge.completionCount', quest.completionsCount)}
-                                        </Text>
-                                    </View>
-                                )}
-                        </View>
-                    )}
-
-                    {showOverlayMeta && showCompletions && quest.firstCompleter && (
-                        <View style={styles.questCardPioneerRow}>
-                            <UserAvatar uri={quest.firstCompleter.avatar} size="sm" />
-                            <Text style={styles.questCardPioneerText} numberOfLines={1}>
-                                {i18nT('quests:screens.tabs.QuestCard.pervym_proshel_0647d9f1', { value1: quest.firstCompleter.name })}</Text>
-                        </View>
-                    )}
-                    {showOverlayMeta && !showCompletions && (
-                        <View style={styles.questCardPioneerRow} testID={`quest-card-be-first-${quest.id}`}>
-                            <Feather name="flag" size={13} color="rgba(255,255,255,0.9)" />
-                            <Text style={styles.questCardPioneerText} numberOfLines={1}>
-                                {i18nT('quests:screens.tabs.QuestCard.beFirst')}</Text>
-                        </View>
-                    )}
                 </View>
-            </View>
-
-            {isPhone && (
                 <View
-                    style={[
-                        styles.questCardDetails,
-                        Platform.OS === 'web' && { position: 'relative', zIndex: 30 },
-                    ]}
-                    pointerEvents={Platform.OS === 'web' ? 'box-none' : undefined}
+                    style={styles.questCardDetailsMeta}
+                    pointerEvents="box-none"
                 >
                     <View
-                        style={styles.questCardDetailsMeta}
-                        pointerEvents={Platform.OS === 'web' ? 'box-none' : undefined}
+                        style={styles.questCardDetailsItem}
+                        pointerEvents="none"
                     >
+                        <Feather name="map-pin" size={13} color={colors.textMuted} />
+                        <Text style={styles.questCardDetailsText}>{pointsText}</Text>
+                    </View>
+                    {durationText !== '' && (
                         <View
                             style={styles.questCardDetailsItem}
-                            pointerEvents={Platform.OS === 'web' ? 'none' : undefined}
+                            pointerEvents="none"
                         >
-                            <Feather name="map-pin" size={13} color={colors.textMuted} />
-                            <Text style={styles.questCardDetailsText}>{pointsText}</Text>
+                            <Feather name="clock" size={13} color={colors.textMuted} />
+                            <Text style={styles.questCardDetailsText}>{durationText}</Text>
                         </View>
-                        {durationText !== '' && (
-                            <View
-                                style={styles.questCardDetailsItem}
-                                pointerEvents={Platform.OS === 'web' ? 'none' : undefined}
+                    )}
+                    {showAggregateRating && (
+                        <View
+                            style={styles.questCardDetailsItem}
+                            pointerEvents="none"
+                            testID={`quest-card-rating-${quest.id}`}
+                        >
+                            <Feather name="star" size={13} color={colors.textMuted} />
+                            <Text style={styles.questCardDetailsText}>
+                                {formatRatingValue(quest.ratingAvg ?? 0)}
+                            </Text>
+                        </View>
+                    )}
+                    {showReviewsAction && (
+                        <Pressable
+                            onPress={handleReviewsPress}
+                            style={[
+                                styles.questCardDetailsItem,
+                                styles.questCardReviewsInline,
+                                Platform.OS !== 'web' && styles.questCardReviewsChipNativeInline,
+                            ]}
+                            accessibilityRole="button"
+                            accessibilityLabel={i18nT('quests:screens.tabs.QuestCard.posmotret_otzyvy_value1_0859ae2d', { value1: reviewsLabel })}
+                            accessibilityHint={i18nT('quests:screens.tabs.QuestCard.otkryvaet_otzyvy_k_kvestu_02dd3527')}
+                            testID={`quest-card-reviews-${quest.id}`}
+                            hitSlop={6}
+                            pointerEvents="auto"
+                        >
+                            <Feather name="message-circle" size={13} color={colors.textMuted} />
+                            <Text style={styles.questCardDetailsText}>{quest.ratingCount}</Text>
+                        </Pressable>
+                    )}
+                    {showCompletions && (
+                        <View
+                            style={styles.questCardDetailsItem}
+                            pointerEvents="none"
+                            testID={`quest-card-completions-${quest.id}`}
+                        >
+                            <Feather name="check-circle" size={13} color={colors.textMuted} />
+                            {/* В приложении на чипе — число (узкий ряд), но скринридер
+                                читает полную фразу «Пройдено N раз». */}
+                            <Text
+                                style={styles.questCardDetailsText}
+                                accessibilityLabel={completionsLabel}
                             >
-                                <Feather name="clock" size={13} color={colors.textMuted} />
-                                <Text style={styles.questCardDetailsText}>{durationText}</Text>
-                            </View>
-                        )}
-                        {showAggregateRating && (
-                            <View
-                                style={styles.questCardDetailsItem}
-                                pointerEvents={Platform.OS === 'web' ? 'none' : undefined}
-                                testID={`quest-card-rating-${quest.id}`}
-                            >
-                                <Feather name="star" size={13} color={colors.textMuted} />
-                                <Text style={styles.questCardDetailsText}>
-                                    {formatRatingValue(quest.ratingAvg ?? 0)}
-                                </Text>
-                            </View>
-                        )}
-                        {showReviewsAction && (
-                            <Pressable
-                                onPress={handleReviewsPress}
-                                style={[
-                                    styles.questCardDetailsItem,
-                                    styles.questCardReviewsInline,
-                                    Platform.OS !== 'web' && styles.questCardReviewsChipNativeInline,
-                                ]}
-                                accessibilityRole="button"
-                                accessibilityLabel={i18nT('quests:screens.tabs.QuestCard.posmotret_otzyvy_value1_0859ae2d', { value1: reviewsLabel })}
-                                accessibilityHint={i18nT('quests:screens.tabs.QuestCard.otkryvaet_otzyvy_k_kvestu_02dd3527')}
-                                testID={`quest-card-reviews-${quest.id}`}
-                                hitSlop={6}
-                                pointerEvents={Platform.OS === 'web' ? 'auto' : undefined}
-                            >
-                                <Feather name="message-circle" size={13} color={colors.textMuted} />
-                                <Text style={styles.questCardDetailsText}>{quest.ratingCount}</Text>
-                            </Pressable>
-                        )}
-                        {showCompletions && (
-                            <View
-                                style={styles.questCardDetailsItem}
-                                pointerEvents={Platform.OS === 'web' ? 'none' : undefined}
-                                testID={`quest-card-completions-${quest.id}`}
-                            >
-                                <Feather name="check-circle" size={13} color={colors.textMuted} />
-                                <Text style={styles.questCardDetailsText}>
-                                    {Platform.OS === 'web'
-                                        ? translatePlural('quests:components.quests.QuestCompletionBadge.completionCount', quest.completionsCount)
-                                        : quest.completionsCount}
-                                </Text>
-                            </View>
-                        )}
-                    </View>
+                                {Platform.OS === 'web' ? completionsLabel : quest.completionsCount}
+                            </Text>
+                        </View>
+                    )}
                 </View>
-            )}
 
-            {showReviewsAction && !isPhone && (
-                <Pressable
-                    onPress={handleReviewsPress}
-                    style={[
-                        styles.questCardReviewsChip,
-                        Platform.OS !== 'web' && styles.questCardReviewsChipNative,
-                        {
-                            top:
-                                cardHeight -
-                                DESIGN_TOKENS.touchTarget.minHeight -
-                                DESIGN_TOKENS.spacing.sm,
-                        },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={i18nT('quests:screens.tabs.QuestCard.posmotret_otzyvy_value1_0859ae2d', { value1: reviewsLabel })}
-                    accessibilityHint={i18nT('quests:screens.tabs.QuestCard.otkryvaet_otzyvy_k_kvestu_02dd3527')}
-                    testID={`quest-card-reviews-${quest.id}`}
-                    hitSlop={6}
-                    pointerEvents={Platform.OS === 'web' ? 'auto' : undefined}
-                    {...Platform.select({
-                        web: {
-                            role: 'button',
-                            tabIndex: 0,
-                            dataSet: { cardAction: 'true' },
-                            onClick: (event: any) => {
-                                event?.stopPropagation?.();
-                                handleReviewsPress(event);
-                            },
-                        } as any,
-                        default: {},
-                    })}
-                >
-                    <Feather name="message-circle" size={13} color={colors.textOnDark} />
-                    <Text style={styles.questCardReviewsChipText}>
-                        {Platform.OS === 'web' ? quest.ratingCount : i18nT('quests:screens.tabs.QuestCard.posmotret_otzyvy_value1_4dd71d0d', { value1: quest.ratingCount })}
-                    </Text>
-                </Pressable>
-            )}
+                {showCompletions && quest.firstCompleter && (
+                    <View style={styles.questCardPioneerRow} pointerEvents="none">
+                        <UserAvatar uri={quest.firstCompleter.avatar} size="sm" />
+                        <Text style={styles.questCardPioneerText} numberOfLines={1}>
+                            {i18nT('quests:screens.tabs.QuestCard.pervym_proshel_0647d9f1', { value1: quest.firstCompleter.name })}</Text>
+                    </View>
+                )}
+                {!showCompletions && (
+                    <View
+                        style={styles.questCardPioneerRow}
+                        pointerEvents="none"
+                        testID={`quest-card-be-first-${quest.id}`}
+                    >
+                        <Feather name="flag" size={13} color={colors.textMuted} />
+                        <Text style={styles.questCardPioneerText} numberOfLines={1}>
+                            {i18nT('quests:screens.tabs.QuestCard.beFirst')}</Text>
+                    </View>
+                )}
+            </View>
 
             {reviewsOpen && (
                 <QuestReviewsModal

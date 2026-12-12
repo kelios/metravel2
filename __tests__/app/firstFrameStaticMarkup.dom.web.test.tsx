@@ -1,4 +1,5 @@
 import type React from 'react'
+import { QUEST_CARD_DETAILS_HEIGHT } from '@/constants/questLayout'
 
 /**
  * #2170: кадр до гидратации рисует браузер из статического HTML, и на медленной
@@ -138,8 +139,12 @@ describe('статический HTML первого кадра (#2170)', () => 
       const cells = Array.from(node.children)
       expect(cells).toHaveLength(6)
       for (const cell of cells) {
-        expect(declarationsOf(cell)).toMatch(/aspect-ratio:1\.46\d*/)
+        // Клетка = фото (пропорция из CSS) + блок подписей фиксированной высоты:
+        // с 12.12.2026 подписи карточки живут под фото, а не на нём.
         expect((cell as HTMLElement).style.height).toBe('')
+        const [media, details] = Array.from(cell.children)
+        expect(declarationsOf(media)).toMatch(/aspect-ratio:1\.46\d*/)
+        expect(declarationsOf(details)).toContain(`height:${QUEST_CARD_DETAILS_HEIGHT}px`)
       }
     })
   })
