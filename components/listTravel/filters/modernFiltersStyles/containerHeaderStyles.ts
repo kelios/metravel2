@@ -254,6 +254,12 @@ export const createContainerHeaderStyles = (ctx: StylesCtx) => {
       zIndex: 3,
       borderBottomColor: colors.borderLight,
     },
+    // Общая web-панель каталога (CatalogFilterPanel) красится colors.background,
+    // а ModernFilters в ней прозрачен. Свой `surface` превращал верх фильтров в
+    // отдельную плашку поверх панели; фон панели сохраняет перекрытие sticky-верха.
+    topChromeInSharedWebPanel: {
+      backgroundColor: colors.background,
+    },
     topChromeCompact: {
       ...Platform.select({
         web: {

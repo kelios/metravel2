@@ -303,6 +303,11 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
   const loadingGroupIndex = isLoading
     ? groupsWithoutSort.findIndex((group) => expandedGroups.has(group.key) && group.options.length === 0)
     : -1;
+  const hasStatusToggles =
+    (showPublishedOnly && !!onTogglePublishedOnly) ||
+    (showDraftsOnly && !!onToggleDraftsOnly) ||
+    (showModeration && !!onToggleModeration) ||
+    (showAllAuthorsUnpublishedOnly && !!onToggleAllAuthorsUnpublishedOnly);
   const handleDismissFilters = useCallback(() => {
     blurActiveWebElement();
     onClose?.();
@@ -335,6 +340,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
       <View
         style={[
           styles.topChrome,
+          useSharedWebFilters && styles.topChromeInSharedWebPanel,
           (Platform.OS !== 'web' || useOverlayChrome) && styles.topChromeCompact,
         ]}
       >
@@ -486,53 +492,56 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
           </View>
         </View>
 
-        {/* Статус публикации: опубликованные / черновики / на модерации */}
-        <View style={styles.extraFilters}>
-          {showPublishedOnly && onTogglePublishedOnly && (
-            <StatusToggleRow
-              testID="filter-published-only"
-              label={i18nT('travel:components.listTravel.ModernFilters.status.publishedOnly')}
-              hint={i18nT('travel:components.listTravel.ModernFilters.status.publishedOnlyHint')}
-              checked={!!publishedOnlyValue}
-              onToggle={onTogglePublishedOnly}
-              styles={styles}
-              checkColor={colors.textOnPrimary}
-            />
-          )}
-          {showDraftsOnly && onToggleDraftsOnly && (
-            <StatusToggleRow
-              testID="filter-drafts-only"
-              label={i18nT('travel:components.listTravel.ModernFilters.pokazat_chernoviki_721ba67a')}
-              hint={i18nT('travel:components.listTravel.ModernFilters.pokazyvat_tolko_chernoviki_avtora_266b3f38')}
-              checked={!!draftsOnlyValue}
-              onToggle={onToggleDraftsOnly}
-              styles={styles}
-              checkColor={colors.textOnPrimary}
-            />
-          )}
-          {showModeration && onToggleModeration && (
-            <StatusToggleRow
-              testID="filter-moderation-only"
-              label={i18nT('travel:components.listTravel.ModernFilters.tolko_na_moderatsii_2663efb3')}
-              hint={i18nT('travel:components.listTravel.ModernFilters.pokazyvat_tolko_puteshestviya_ozhidayuschie__3e7a3fd7')}
-              checked={moderationValue === 0}
-              onToggle={onToggleModeration}
-              styles={styles}
-              checkColor={colors.textOnPrimary}
-            />
-          )}
-          {showAllAuthorsUnpublishedOnly && onToggleAllAuthorsUnpublishedOnly && (
-            <StatusToggleRow
-              testID="filter-all-authors-unpublished-only"
-              label={t('travel:components.listTravel.ModernFilters.status.allAuthorsUnpublishedOnly')}
-              hint={t('travel:components.listTravel.ModernFilters.status.allAuthorsUnpublishedOnlyHint')}
-              checked={!!allAuthorsUnpublishedOnlyValue}
-              onToggle={onToggleAllAuthorsUnpublishedOnly}
-              styles={styles}
-              checkColor={colors.textOnPrimary}
-            />
-          )}
-        </View>
+        {/* Статус публикации: опубликованные / черновики / на модерации.
+            Пустая обёртка не рендерится: её marginBottom раздувал зазор над «Годом». */}
+        {hasStatusToggles && (
+          <View style={styles.extraFilters}>
+            {showPublishedOnly && onTogglePublishedOnly && (
+              <StatusToggleRow
+                testID="filter-published-only"
+                label={i18nT('travel:components.listTravel.ModernFilters.status.publishedOnly')}
+                hint={i18nT('travel:components.listTravel.ModernFilters.status.publishedOnlyHint')}
+                checked={!!publishedOnlyValue}
+                onToggle={onTogglePublishedOnly}
+                styles={styles}
+                checkColor={colors.textOnPrimary}
+              />
+            )}
+            {showDraftsOnly && onToggleDraftsOnly && (
+              <StatusToggleRow
+                testID="filter-drafts-only"
+                label={i18nT('travel:components.listTravel.ModernFilters.pokazat_chernoviki_721ba67a')}
+                hint={i18nT('travel:components.listTravel.ModernFilters.pokazyvat_tolko_chernoviki_avtora_266b3f38')}
+                checked={!!draftsOnlyValue}
+                onToggle={onToggleDraftsOnly}
+                styles={styles}
+                checkColor={colors.textOnPrimary}
+              />
+            )}
+            {showModeration && onToggleModeration && (
+              <StatusToggleRow
+                testID="filter-moderation-only"
+                label={i18nT('travel:components.listTravel.ModernFilters.tolko_na_moderatsii_2663efb3')}
+                hint={i18nT('travel:components.listTravel.ModernFilters.pokazyvat_tolko_puteshestviya_ozhidayuschie__3e7a3fd7')}
+                checked={moderationValue === 0}
+                onToggle={onToggleModeration}
+                styles={styles}
+                checkColor={colors.textOnPrimary}
+              />
+            )}
+            {showAllAuthorsUnpublishedOnly && onToggleAllAuthorsUnpublishedOnly && (
+              <StatusToggleRow
+                testID="filter-all-authors-unpublished-only"
+                label={t('travel:components.listTravel.ModernFilters.status.allAuthorsUnpublishedOnly')}
+                hint={t('travel:components.listTravel.ModernFilters.status.allAuthorsUnpublishedOnlyHint')}
+                checked={!!allAuthorsUnpublishedOnlyValue}
+                onToggle={onToggleAllAuthorsUnpublishedOnly}
+                styles={styles}
+                checkColor={colors.textOnPrimary}
+              />
+            )}
+          </View>
+        )}
 
         {/* Sort (collapsible dropdown) */}
         {sortGroup && (
@@ -616,15 +625,17 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                     />
                   </View>
                 </Pressable>
-                <View style={styles.groupHeaderRight}>
-                  {resetState.isResettable && (
+                {/* Без сброса пустой слот с marginLeft отнимал у заголовка группы
+                    8px, и правый край групп не совпадал с «Годом» и шапкой. */}
+                {resetState.isResettable && (
+                  <View style={styles.groupHeaderRight}>
                     <GroupClearButton
                       onPress={() => onResetGroup(group.key, resetState.resetValues)}
                       count={resetState.count}
                       colors={colors}
                     />
-                  )}
-                </View>
+                  </View>
+                )}
               </View>
 
               {/* Group Options */}
