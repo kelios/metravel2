@@ -495,7 +495,7 @@ QUEST_DEMAND_LOG.md, запись 2026-12-06. Срез прода: **370 кве�
 | Пакет | Квесты | Карточка | Приоритет | Статус |
 |---|---|---|---|---|
 | G1 | Мир 8–10 (`mir-kids-castle-keys`), Новогрудок 8–10 (`novogrudok-kids-mickiewicz-mound`), Ошмяны 8–10 (`oshmyany-kids-four-flags`), Ивье (`ivye-four-faiths`, новый город) | #3749 | high | Опубликованы все четыре на RU/BE/UK/PL/EN. Мир — 9/10, Новогрудок — 9,5/10, Ошмяны — 8,5/10, Ивье — 8/10. В Мире, Ошмянах и Ивье для обязательных музейных заданий нужен билет. |
-| G2 | Пинск, второй взрослый (`pinsk-karolin-flotilla`), Бобруйск, крепость (`bobruisk-fortress-opperman`), Борисов (`borisov-prince-battery`, новый город), Орша 8–10 (`orsha-kids-mill-secret`) | #3750 | high | todo |
+| G2 | Пинск, второй взрослый (`pinsk-karolin-flotilla`), Бобруйск, крепость (`bobruisk-fortress-opperman`), Борисов (`borisov-prince-battery`, новый город), Орша 8–10 (`orsha-kids-mill-secret`) | #3750 | high | опубликованы 12.12.2026, квесты 388, 389, 386 и 387 соответственно; оценки 9,5 / 9,0 / 9,0 / 9,0. Маршруты и результаты — в записи G2 журнала спроса |
 | G3 | Минск, Осмоловка (`minsk-osmolovka-opera`), Минск 8–10, парк Челюскинцев (`minsk-kids-chelyuskintsev-railway`), Алматы 8–10 (`almaty-kids-apple-keeper`), Анталья (`antalya-karaalioglu-hidirlik`) | #3751 | medium | todo |
 
 Резерв волны G: Островец, Дятлово, Кореличи (кольцо G1); детские Молодечно и
