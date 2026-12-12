@@ -13,6 +13,7 @@ import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
 import Chip from '@/components/ui/Chip'
+import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useDepartureOrigin } from '@/hooks/useDepartureOrigin'
@@ -32,6 +33,7 @@ import { departureOriginNameFromLabel } from '@/utils/departureOrigin'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { recoverWebFocus } from '@/utils/webFocusRecovery'
 import { DepartureOriginChoiceContext } from './departureOriginChoiceContext'
+import { DepartureOriginEditorContext } from './departureOriginEditorContext'
 import { SearchCatalogPageContext } from './searchCatalogPageContext'
 
 const NOOP = () => {}
@@ -47,7 +49,8 @@ const osmCreditLinkProps = webLinkPressProps({
  * Город — точка отсчёта расстояний на карточках, сортировки «Ближе…» и центр
  * радиуса карты; по месту он ничего не фильтрует.
  *
- * Свёрнуто — одна строка-чип «Расстояния от: <город>» и крестик. Редактор
+ * Свёрнуто — одна строка-чип «Расстояния от: <город>» и крестик. Редактор —
+ * тоже одна строка: поле, лента подсказок с прокруткой и «Отмена». Он
  * сразу предлагает популярные города и сужает их при вводе без сети
  * (`utils/departureCities.ts`); публичный геокодер вызывается только явным
  * «Найти … среди всех городов» или Enter без совпадений: автодополнение по
@@ -62,14 +65,20 @@ type DepartureOriginPickerProps = {
   onChoose?: (city: MapCitySearchResult) => void
   openRequested?: boolean
   onOpenRequestHandled?: () => void
+  /**
+   * Фон под редактором — в него затухает край ленты подсказок. По умолчанию
+   * фон страницы; панель карты лежит на `colors.surface` и передаёт его.
+   */
+  fadeColor?: string
 }
 
-function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled }: DepartureOriginPickerProps = {}) {
+function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled, fadeColor }: DepartureOriginPickerProps = {}) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const origin = useDepartureOrigin()
   const catalogPage = useContext(SearchCatalogPageContext)
   const onCatalogChoice = useContext(DepartureOriginChoiceContext)
+  const onEditorToggle = useContext(DepartureOriginEditorContext)
   const setOrigin = useDepartureOriginStore((state) => state.setOrigin)
   const [editing, setEditing] = useState(false)
   const [query, setQuery] = useState('')
@@ -78,6 +87,11 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled }
   // Без memo: 12 городов — дёшево, а названия — переводы, и компонент уже
   // перерисовывается при смене языка (reactive-locale плагин видит i18nT).
   const localMatches = editing ? matchDepartureCities(query) : []
+
+  useEffect(() => {
+    onEditorToggle?.(editing)
+  }, [editing, onEditorToggle])
+  useEffect(() => () => onEditorToggle?.(false), [onEditorToggle])
 
   useEffect(() => {
     if (!openRequested) return
@@ -189,87 +203,117 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled }
 
   const placeholder = i18nT('travel:components.listTravel.DepartureOriginPicker.placeholder')
   const trimmedQuery = query.trim()
+  // Всё, что редактор предлагает после поля, — одна лента с прокруткой: подсказки,
+  // поиск по всем городам, его статус и ответ геокодера. Пояснение и «Часто
+  // выбирают» не занимают строк — их озвучивают подсказка поля и подпись ленты.
+  const strip: React.ReactElement[] = []
+  localMatches.forEach((city) => {
+    strip.push(
+      <Chip
+        key={`local-${city.id}`}
+        testID={`departure-origin-suggestion-${city.id}`}
+        label={departureCityLabel(city)}
+        selected={origin?.name === city.name}
+        onPress={() => chooseLocal(city)}
+      />,
+    )
+  })
+  // После ответа или ошибки тот же запрос уже активен: повтор — «Повторить».
+  if (citySearch.status === 'idle' || citySearch.status === 'pending') {
+    strip.push(
+      <Button
+        key="search"
+        testID="departure-origin-search"
+        label={i18nT('travel:components.listTravel.DepartureOriginPicker.search', { query: trimmedQuery })}
+        variant="ghost"
+        size="sm"
+        onPress={citySearch.request}
+        disabled={citySearch.coolingDown || citySearch.status === 'pending'}
+      />,
+    )
+  }
+  if (citySearch.status === 'pending') {
+    strip.push(
+      <Text key="pending" style={styles.status} accessibilityLiveRegion="polite">
+        {i18nT('travel:components.listTravel.DepartureOriginPicker.pending')}
+      </Text>,
+    )
+  }
+  if (citySearch.status === 'error') {
+    strip.push(
+      <Text key="error" style={styles.status} accessibilityLiveRegion="polite">
+        {i18nT('travel:components.listTravel.DepartureOriginPicker.error')}
+      </Text>,
+      <Button key="retry" testID="departure-origin-retry" label={i18nT('travel:components.listTravel.DepartureOriginPicker.retry')} variant="ghost" size="sm" onPress={citySearch.retry} disabled={citySearch.coolingDown} />,
+    )
+  }
+  if (citySearch.status === 'settled' && geocoderResults.length === 0) {
+    strip.push(
+      <Text key="empty" style={styles.status} accessibilityLiveRegion="polite">
+        {i18nT('travel:components.listTravel.DepartureOriginPicker.empty')}
+      </Text>,
+    )
+  }
+  if (geocoderResults.length > 0) {
+    geocoderResults.forEach(({ city, label: shortLabel }, index) => {
+      strip.push(
+        <Chip
+          key={`geo-${city.id}`}
+          testID={`departure-origin-result-${index}`}
+          label={shortLabel}
+          onPress={() => choose(city)}
+        />,
+      )
+    })
+    strip.push(
+      <Pressable
+        key="credit"
+        testID="departure-origin-credit"
+        {...osmCreditLinkProps}
+        accessibilityRole="link"
+        style={[styles.creditLink, globalFocusStyles.focusable]}
+      >
+        <Text style={styles.credit}>{i18nT('map:placeSearch.citySource')}</Text>
+      </Pressable>,
+    )
+  }
   return (
     <View style={styles.panel} testID="departure-origin-editor">
-      <Text style={styles.hint}>{i18nT('travel:components.listTravel.DepartureOriginPicker.hint')}</Text>
-      <View style={styles.inputRow}>
-        <TextInput
-          testID="departure-origin-input"
-          style={styles.input}
-          value={query}
-          onChangeText={setQuery}
-          placeholder={placeholder}
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel={placeholder}
-          autoFocus
-          autoCorrect={false}
-          returnKeyType="search"
-          onSubmitEditing={submit}
-          onKeyPress={handleKeyPress}
-        />
-        <Button testID="departure-origin-cancel" label={i18nT('travel:components.listTravel.DepartureOriginPicker.cancel')} variant="ghost" size="sm" onPress={close} />
-      </View>
-      {localMatches.length > 0 ? (
-        <View style={styles.results} testID="departure-origin-suggestions">
-          {!trimmedQuery ? (
-            <Text style={styles.hint}>{i18nT('travel:components.listTravel.DepartureOriginPicker.popular')}</Text>
-          ) : null}
-          {localMatches.map((city) => (
-            <Chip
-              key={city.id}
-              testID={`departure-origin-suggestion-${city.id}`}
-              label={departureCityLabel(city)}
-              selected={origin?.name === city.name}
-              onPress={() => chooseLocal(city)}
-            />
-          ))}
-        </View>
-      ) : null}
-      {/* После ответа или ошибки тот же запрос уже активен: повтор — «Повторить». */}
-      {citySearch.status === 'idle' || citySearch.status === 'pending' ? (
-        <View style={styles.inputRow}>
-          <Button
-            testID="departure-origin-search"
-            label={i18nT('travel:components.listTravel.DepartureOriginPicker.search', { query: trimmedQuery })}
-            variant="ghost"
-            size="sm"
-            onPress={citySearch.request}
-            disabled={citySearch.coolingDown || citySearch.status === 'pending'}
-          />
-        </View>
-      ) : null}
-      {citySearch.status === 'pending' ? (
-        <Text style={styles.hint} accessibilityLiveRegion="polite">{i18nT('travel:components.listTravel.DepartureOriginPicker.pending')}</Text>
-      ) : null}
-      {citySearch.status === 'error' ? (
-        <View style={styles.inputRow}>
-          <Text style={styles.hint} accessibilityLiveRegion="polite">{i18nT('travel:components.listTravel.DepartureOriginPicker.error')}</Text>
-          <Button testID="departure-origin-retry" label={i18nT('travel:components.listTravel.DepartureOriginPicker.retry')} variant="ghost" size="sm" onPress={citySearch.retry} disabled={citySearch.coolingDown} />
-        </View>
-      ) : null}
-      {citySearch.status === 'settled' && geocoderResults.length === 0 ? (
-        <Text style={styles.hint} accessibilityLiveRegion="polite">{i18nT('travel:components.listTravel.DepartureOriginPicker.empty')}</Text>
-      ) : null}
-      {geocoderResults.length > 0 ? (
-        <View style={styles.results}>
-          {geocoderResults.map(({ city, label: shortLabel }, index) => (
-            <Chip
-              key={city.id}
-              testID={`departure-origin-result-${index}`}
-              label={shortLabel}
-              onPress={() => choose(city)}
-            />
-          ))}
-          <Pressable
-            testID="departure-origin-credit"
-            {...osmCreditLinkProps}
-            accessibilityRole="link"
-            style={[styles.creditLink, globalFocusStyles.focusable]}
+      <TextInput
+        testID="departure-origin-input"
+        style={styles.input}
+        value={query}
+        onChangeText={setQuery}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel={placeholder}
+        accessibilityHint={i18nT('travel:components.listTravel.DepartureOriginPicker.hint')}
+        autoFocus
+        autoCorrect={false}
+        returnKeyType="search"
+        onSubmitEditing={submit}
+        onKeyPress={handleKeyPress}
+      />
+      {strip.length > 0 ? (
+        <View
+          style={styles.strip}
+          testID="departure-origin-suggestions"
+          role="group"
+          accessibilityLabel={trimmedQuery ? undefined : i18nT('travel:components.listTravel.DepartureOriginPicker.popular')}
+        >
+          <EdgeFadeScrollRow
+            contentContainerStyle={styles.stripContent}
+            fadeColor={fadeColor ?? colors.background}
+            keyboardShouldPersistTaps="handled"
+            contentKey={strip.map((node) => node.key).join('|')}
           >
-            <Text style={styles.credit}>{i18nT('map:placeSearch.citySource')}</Text>
-          </Pressable>
+            {strip}
+          </EdgeFadeScrollRow>
         </View>
-      ) : null}
+      ) : (
+        <View style={styles.strip} />
+      )}
+      <Button testID="departure-origin-cancel" label={i18nT('travel:components.listTravel.DepartureOriginPicker.cancel')} variant="ghost" size="sm" onPress={close} />
     </View>
   )
 }
@@ -333,12 +377,13 @@ const createStyles = (colors: ThemedColors) =>
       opacity: 0.8,
     },
     panel: {
-      // В ряду управления каталогом (#3918) редактор не сжимается до ширины
-      // свёрнутой таблетки: остальной ряд переносится под него.
+      // Одна строка: поле, лента подсказок (сжимается и листается), «Отмена».
+      // В ряду каталога ширину строки задаёт `CatalogControlsRow`.
+      flexDirection: 'row',
+      alignItems: 'center',
+      width: '100%',
       minWidth: 280,
       gap: DESIGN_TOKENS.spacing.xs,
-      paddingHorizontal: DESIGN_TOKENS.spacing.xs,
-      paddingVertical: DESIGN_TOKENS.spacing.xs,
     },
     label: {
       color: colors.textMuted,
@@ -359,15 +404,13 @@ const createStyles = (colors: ThemedColors) =>
       flexShrink: 1,
       minWidth: 0,
     },
-    inputRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: DESIGN_TOKENS.spacing.xs,
-    },
+    // Поле и лента делят узкую строку: обе сжимаются от своей базы, поле —
+    // не уже 120 px, иначе на телефоне городам осталось бы 12–40 px.
     input: {
-      flexGrow: 1,
-      flexBasis: 180,
+      flexGrow: 0,
+      flexBasis: 220,
+      flexShrink: 1,
+      minWidth: 120,
       minHeight: 40,
       borderWidth: 1,
       borderColor: colors.border,
@@ -376,9 +419,21 @@ const createStyles = (colors: ThemedColors) =>
       color: colors.text,
       backgroundColor: colors.surface,
     },
-    hint: {
+    strip: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 160,
+      minWidth: 0,
+    },
+    stripContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: DESIGN_TOKENS.spacing.xs,
+    },
+    status: {
       color: colors.textMuted,
       fontSize: DESIGN_TOKENS.typography.sizes.xs,
+      paddingHorizontal: DESIGN_TOKENS.spacing.xs,
     },
     creditLink: {
       minHeight: DESIGN_TOKENS.touchTarget.minHeight,
@@ -389,12 +444,6 @@ const createStyles = (colors: ThemedColors) =>
       fontSize: DESIGN_TOKENS.typography.sizes.xs,
       textDecorationLine: 'underline',
       paddingVertical: DESIGN_TOKENS.spacing.xs,
-    },
-    results: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: DESIGN_TOKENS.spacing.xs,
     },
   })
 

@@ -223,6 +223,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
           onChoose={selectDepartureCity}
           openRequested={openDepartureOriginEditor}
           onOpenRequestHandled={consumeDepartureOriginEditor}
+          fadeColor={colors.surface}
         />
         <MapSearchInput
           value={searchQueryValue}
