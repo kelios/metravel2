@@ -250,6 +250,11 @@ const RELATED_TESTS_RULE = Object.freeze({
       why: '#3849: сборочные и e2e-скрипты не переписывают общий `.env`',
     }),
     Object.freeze({
+      test: '__tests__/scripts/sync-stdin-policy.test.ts',
+      inputs: Object.freeze(['scripts/']),
+      why: '#2844, #3472: синхронный вызов процесса с `input` в `scripts/` — только через `lib/runSyncWithStdin`',
+    }),
+    Object.freeze({
       test: '__tests__/scripts/eslint-config.test.ts',
       inputs: Object.freeze(['eslint.config.js']),
       why: '#2733, #3836: снимок принятой политики правил ESLint',

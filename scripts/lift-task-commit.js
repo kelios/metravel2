@@ -39,7 +39,8 @@
 
 const fs = require('fs')
 const path = require('path')
-const { spawnSync } = require('child_process')
+// #2844: ввод идёт через файл, синхронный pipe на macOS может зависнуть на большом сообщении.
+const { spawnSyncWithStdin } = require('./lib/runSyncWithStdin')
 const { ExpectedFailureError, UsageError, parseCliArgs, runCli } = require('./lib/cli-contract')
 const { REPO_LOCATION_GIT_ENV } = require('./lib/scrubRepoLocationGitEnv')
 
@@ -78,7 +79,7 @@ const short = (sha) => String(sha || '').slice(0, 12)
 const lines = (text) => String(text || '').split('\n').map((line) => line.trim()).filter(Boolean)
 
 const runGit = (cwd, args, { input, env } = {}) => {
-  const result = spawnSync('git', args, {
+  const result = spawnSyncWithStdin('git', args, {
     cwd,
     encoding: 'utf8',
     input,

@@ -309,9 +309,11 @@ describe('tree scanner tests (#2928, #3838)', () => {
       '__tests__/config/native-compat-governance.test.ts',
       '__tests__/e2e/consentBannerLocators.governance.test.ts',
     ]);
-    // Новый сборочный скрипт и корневой build-скрипт — сканер записи общего `.env` (#3849).
+    // Новый скрипт — сканер записи общего `.env` (#3849) и сканер синхронного stdin (#2844):
+    // 12.12.2026 `scripts/lift-task-commit.js` ушёл в main с синхронным вызовом процесса и опцией `input`, шаг его не выбрал.
     expect(findTreeScannerTests(['scripts/new-build-step.js'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([
       '__tests__/scripts/sharedDotenvWriters.governance.test.ts',
+      '__tests__/scripts/sync-stdin-policy.test.ts',
     ]);
     expect(findTreeScannerTests(['build-prod.sh'], RELATED_TESTS_RULE.treeScanners, tests)).toEqual([
       '__tests__/scripts/sharedDotenvWriters.governance.test.ts',
