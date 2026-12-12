@@ -18,7 +18,13 @@
  *                                      Пишет вердикт агента `code-review-gate` с отпечатком diff'а.
  *   show --task <id>                   Печатает состояние вердикта (exit 0 = пропустит, 1 = нет).
  *
- * Вердикты живут в `.codex-temp/review-gate/<task_id>.json` (ignored-папка).
+ * Вердикты живут в `.codex-temp/review-gate/<task_id>.json` (ignored-папка) того рабочего дерева,
+ * где шло ревью. Хук запускается из основного чекаута (`CLAUDE_PROJECT_DIR`), а работа в
+ * harness-worktree `.claude/worktrees/*` пишет вердикт в своё дерево, поэтому вердикт задачи ищется
+ * во всех рабочих деревьях репозитория (`git worktree list`, #3472): берётся самый свежий по
+ * `recorded_at`, и отпечаток считается в том дереве, где он записан. `pass` из другого дерева
+ * действует, только когда проверенные blob'ы совпадают с `origin/main` (код `unpushed` иначе).
+ * Ответ хука и `show` называют дерево, если оно не то, из которого запущен хук.
  * Scope вердикта — карта `path → blob-hash`. Отпечаток `fingerprint` считается по содержимому
  * ровно этих путей, а при проверке пересчитывается по той же карте, поэтому обязательные для
  * перехода в `testing` `git add`/`commit`/`push origin main` и `git pull --ff-only` чужих
@@ -45,6 +51,10 @@
  * рабочего дерева, как всегда. Базис обязан быть коммитом-предком HEAD, и от него обязан
  * отличаться каждый путь списка; в вердикт пишутся `base_explicit: true` и `base_distance`.
  *
+ * Внутренняя ошибка хука на входе в `testing` — отказ с инструкцией, а не пропуск (#3472): переход
+ * без проверки открывал бы гейт именно тогда, когда он сломан. Остальные вызовы (PostToolUse,
+ * неразобранный вход) ошибка не блокирует — там блокировать нечего, а борд вставать не должен.
+ *
  * Аварийный обход: REVIEW_GATE_BYPASS=1 (пишется в systemMessage, чтобы обход был видимым).
  * Максимальный возраст вердикта: REVIEW_GATE_MAX_AGE_HOURS (по умолчанию 24).
  */
@@ -52,24 +62,24 @@
 import { boardToolName, decodeBoardResponse, isBoardError } from './board-tool.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const GATE_DIR_REL = '.codex-temp/review-gate';
 const TARGET_TOOL = 'metravel_task_update';
 const GUARDED_STATUS = 'testing';
 const REVIEW_STATUS = 'review';
-const MAX_AGE_HOURS = Number(process.env.REVIEW_GATE_MAX_AGE_HOURS || 24);
+const DEFAULT_MAX_AGE_HOURS = 24;
 const REVIEWER_AGENT = 'code-review-gate';
 const ACCEPTANCE_AGENT = 'board-reviewer';
 
-function git(args, cwd) {
+function git(args, cwd, input) {
   try {
     return execFileSync('git', args, {
       cwd,
       encoding: 'utf8',
       maxBuffer: 128 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'ignore'],
+      ...(input === undefined ? { stdio: ['ignore', 'pipe', 'ignore'] } : { input, stdio: ['pipe', 'pipe', 'ignore'] }),
     });
   } catch {
     return '';
@@ -81,6 +91,38 @@ function repoRoot() {
   if (fromEnv) return fromEnv;
   const top = git(['rev-parse', '--show-toplevel'], process.cwd()).trim();
   return top || process.cwd();
+}
+
+/** Срок жизни вердикта в часах. Мусор в переменной давал `NaN`, и вердикт не истекал никогда. */
+function maxAgeHours() {
+  const raw = process.env.REVIEW_GATE_MAX_AGE_HOURS;
+  if (raw === undefined || raw === '') return DEFAULT_MAX_AGE_HOURS;
+  const hours = Number(raw);
+  if (!Number.isFinite(hours) || hours <= 0) {
+    throw new Error(`REVIEW_GATE_MAX_AGE_HOURS=${raw}: нужно положительное число часов`);
+  }
+  return hours;
+}
+
+/** Рабочие деревья репозитория: `root` первым, за ним остальные из `git worktree list`. */
+function gateRoots(root) {
+  const real = (dir) => {
+    try {
+      return realpathSync(dir);
+    } catch {
+      return path.resolve(dir);
+    }
+  };
+  const roots = [root];
+  const seen = new Set([real(root)]);
+  for (const line of git(['worktree', 'list', '--porcelain'], root).split('\n')) {
+    if (!line.startsWith('worktree ')) continue;
+    const dir = line.slice('worktree '.length);
+    if (seen.has(real(dir))) continue;
+    seen.add(real(dir));
+    roots.push(dir);
+  }
+  return roots;
 }
 
 /** Верхняя граница scope: больше путей в одном вердикте не бывает (защита от мусорного дерева). */
@@ -267,6 +309,46 @@ function recordTaskScope(root, base, declared, explicitBase = false) {
   return { ...fingerprintScope(root, base, scoped), dirs: dirs.sort(), outside, neighbours };
 }
 
+const SOURCE_FILE_PATTERN = /\.(?:[cm]?[jt]sx?)$/;
+const IMPORT_SPECIFIER_PATTERN = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*|\bjest\s*\.\s*(?:mock|doMock|requireActual|requireMock)\s*\(\s*)(['"])([^'"\n]+)\1/g;
+
+/** `utils/links.web.ts`, `utils/links/index.ts` и `@/utils/links` — один модуль (как `moduleKey` в `scripts/related-jest-tests.js`). */
+function moduleKey(file) {
+  return file
+    .replace(/\.(?:[cm]?[jt]sx?|json)$/, '')
+    .replace(/\.(?:web|native|ios|android)$/, '')
+    .replace(/\/index$/, '');
+}
+
+/**
+ * Неполный список путей, который можно доказать механически (#3472): код из списка ссылается на
+ * файл вне списка, которого нет в HEAD. Коммит по такому списку уносит в `main` импорт
+ * несуществующего модуля, а стражи до push читают дерево, где файл лежит, и остаются зелёными.
+ * Изменённый tracked-файл вне списка сюда не входит: это работа соседа, модуль в `main` есть.
+ */
+function missingImports(root, scoped, outside) {
+  const outsideByKey = new Map(outside.map((file) => [moduleKey(file), file]));
+  const missing = new Set();
+  for (const file of scoped) {
+    if (!SOURCE_FILE_PATTERN.test(file)) continue;
+    let source;
+    try {
+      source = readFileSync(path.join(root, file), 'utf8');
+    } catch {
+      continue;
+    }
+    for (const match of source.matchAll(IMPORT_SPECIFIER_PATTERN)) {
+      const specifier = match[2];
+      const target = specifier.startsWith('@/')
+        ? specifier.slice(2)
+        : specifier.startsWith('.') ? path.posix.join(path.posix.dirname(file), specifier) : '';
+      const hit = target ? outsideByKey.get(moduleKey(target)) : undefined;
+      if (hit && !git(['cat-file', '-t', `HEAD:${hit}`], root).trim()) missing.add(`${file} → ${hit}`);
+    }
+  }
+  return [...missing].sort();
+}
+
 function listPaths(paths, limit = 5) {
   const head = paths.slice(0, limit).join(', ');
   return paths.length > limit ? `${head} … (+${paths.length - limit})` : head;
@@ -290,16 +372,63 @@ function ageHours(isoString) {
   return (Date.now() - at) / 3_600_000;
 }
 
-/** Решение гейта по записанному вердикту. */
+/**
+ * Решение гейта по задаче: самый свежий вердикт среди рабочих деревьев репозитория (#3472).
+ *
+ * Отпечаток считается в дереве, где вердикт записан, поэтому `pass` чужого дерева с правкой после
+ * ревью гейт не открывает. Свежесть — по `recorded_at`: поздний `changes_requested` перекрывает
+ * ранний `pass` из другого дерева; при равенстве берётся дерево, из которого запущен хук.
+ */
 function evaluate(root, taskId) {
-  const verdict = readVerdict(root, taskId);
-  if (!verdict) {
+  const roots = gateRoots(root);
+  const found = roots
+    .map((tree) => ({ tree, verdict: readVerdict(tree, taskId) }))
+    .filter((item) => item.verdict);
+  if (!found.length) {
+    const where = roots.length > 1 ? ` ни в одном из ${roots.length} рабочих деревьев репозитория` : '';
     return {
       ok: false,
       code: 'missing',
-      detail: `вердикта код-ревью нет (${GATE_DIR_REL}/${taskId}.json отсутствует)`,
+      detail: `вердикта код-ревью нет (${GATE_DIR_REL}/${taskId}.json отсутствует${where})`,
     };
   }
+  const recordedAt = (item) => Date.parse(item.verdict.recorded_at || '') || 0;
+  const latest = found.reduce((best, item) => (recordedAt(item) > recordedAt(best) ? item : best));
+  let result = evaluateVerdict(latest.tree, latest.verdict);
+  if (latest.tree === root) return result;
+  // Чужое дерево доказывает только своё содержимое: забытый worktree со свежим `pass` не должен
+  // открывать гейт для кода, который уходит из этого чекаута. Поэтому `pass` другого дерева
+  // действует, лишь когда проверенное содержимое уже лежит в `origin/main`.
+  const unpushed = result.ok ? unpushedScope(latest.tree, latest.verdict) : [];
+  if (unpushed.length) {
+    result = {
+      ok: false,
+      code: 'unpushed',
+      detail: `проверенное содержимое не совпадает с origin/main (${listPaths(unpushed)}): закоммить и запушь diff задачи из того дерева, либо перенеси diff сюда и запиши вердикт здесь`,
+      verdict: latest.verdict,
+    };
+  }
+  return {
+    ...result,
+    tree: latest.tree,
+    ...(result.detail ? { detail: `${result.detail}; вердикт взят из рабочего дерева ${latest.tree}` } : {}),
+  };
+}
+
+/** Пути scope, чей проверенный blob не совпадает с `origin/main` (удалённый — не отсутствует в нём). */
+function unpushedScope(root, verdict) {
+  const paths = verdict.scope && typeof verdict.scope === 'object' ? Object.keys(verdict.scope).sort() : [];
+  const origin = git(['rev-parse', '--verify', '--quiet', 'origin/main^{commit}'], root).trim();
+  if (!origin || !paths.length) return ['origin/main'];
+  const rows = git(['cat-file', '--batch-check=%(objectname)'], root, paths.map((file) => `${origin}:${file}\n`).join('')).split('\n');
+  return paths.filter((file, index) => {
+    const pushed = /^[0-9a-f]{40,64}$/.test(rows[index] || '') ? rows[index] : 'deleted';
+    return pushed !== verdict.scope[file];
+  });
+}
+
+/** Решение по одному вердикту в том дереве, где он записан. */
+function evaluateVerdict(root, verdict) {
   if (verdict.verdict !== 'pass') {
     const findings = verdict.findings ?? '?';
     return {
@@ -310,11 +439,12 @@ function evaluate(root, taskId) {
     };
   }
   const age = ageHours(verdict.recorded_at);
-  if (age > MAX_AGE_HOURS) {
+  const maxAge = maxAgeHours();
+  if (age > maxAge) {
     return {
       ok: false,
       code: 'expired',
-      detail: `вердикт \`pass\` устарел (${age.toFixed(1)} ч > ${MAX_AGE_HOURS} ч)`,
+      detail: `вердикт \`pass\` устарел (${age.toFixed(1)} ч > ${maxAge} ч)`,
       verdict,
     };
   }
@@ -389,7 +519,7 @@ function denyReason(taskId, result) {
 function autoReviewDirective(taskId, result) {
   if (result.ok) {
     return [
-      `АВТО-ГЕЙТ БОРДА: задача #${taskId} в \`${REVIEW_STATUS}\`, и свежий вердикт \`pass\` агента \`${REVIEWER_AGENT}\` для текущего diff'а уже есть.`,
+      `АВТО-ГЕЙТ БОРДА: задача #${taskId} в \`${REVIEW_STATUS}\`, и свежий вердикт \`pass\` агента \`${REVIEWER_AGENT}\` для текущего diff'а уже есть${result.tree ? ` (в рабочем дереве ${result.tree})` : ''}.`,
       '',
       `1. Если задачу вернули в \`${REVIEW_STATUS}\` не из-за кода (неполный Task Contract, описание не по правилу, замечание приёмки) — сначала закрой причину возврата.`,
       `2. Затем закоммить и запушь diff задачи в \`main\` (\`git add <пути задачи>\` → \`git commit --only -- <пути задачи>\` → \`git push origin main\`; \`git add -A\` в общем чекауте запрещён) и только после этого переведи задачу в \`${GUARDED_STATUS}\` (\`metravel_task_update\`) — повторное ревью того же diff'а не нужно.`,
@@ -452,28 +582,66 @@ function runPostHook(input, toolInput, taskId) {
   process.exit(0);
 }
 
+/** Хвост systemMessage: из какого дерева взят вердикт и каким базисом записан — по коду ответа этого не видно. */
+function verdictOrigin(result) {
+  const parts = [];
+  if (result.tree) parts.push(`вердикт из рабочего дерева ${result.tree}`);
+  if (result.verdict?.base_explicit) {
+    parts.push(`явный базис ${String(result.verdict.base || '').slice(0, 12)}, base_distance=${result.verdict.base_distance ?? '?'}`);
+  }
+  return parts.length ? `; ${parts.join('; ')}` : '';
+}
+
+function deny(systemMessage, reason) {
+  emit({
+    systemMessage,
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: reason,
+    },
+  });
+  process.exit(0);
+}
+
+/** Отказ при внутренней ошибке: что случилось и как выйти, не обходя ревью. */
+function crashReason(taskId, error) {
+  return [
+    `Код-ревью гейт не смог проверить переход: задачу #${taskId} нельзя перевести в \`${GUARDED_STATUS}\`, пока проверка не выполнена.`,
+    `Причина: внутренняя ошибка хука — ${error?.message || error}.`,
+    '',
+    'Что сделать (по порядку):',
+    `1. Повтори проверку напрямую: \`node .claude/hooks/review-gate.mjs show --task ${taskId}\` — она печатает ту же ошибку.`,
+    `2. Устрани причину и повтори перевод: неверная переменная окружения — исправь её; повреждённый файл вердикта \`${GATE_DIR_REL}/${taskId}.json\` — перезапиши его (\`record … --paths-file <список>\`).`,
+    '3. Ошибка в самом хуке, а ревью пройдено — аварийный обход `REVIEW_GATE_BYPASS=1` только по явной просьбе пользователя и с пометкой в `description`; поломку хука заведи карточкой.',
+  ].join('\n');
+}
+
 /** PreToolUse: держим `testing` закрытым, пока нет свежего вердикта `pass`. */
 function runPreHook(taskId) {
   if (process.env.REVIEW_GATE_BYPASS === '1') {
     allow(`review-gate: обход по REVIEW_GATE_BYPASS=1 (задача #${taskId} уходит в ${GUARDED_STATUS} без вердикта ревью)`);
   }
 
-  const root = repoRoot();
-  const result = evaluate(root, taskId);
-
-  if (result.ok) {
-    allow(`review-gate: код-ревью #${taskId} пройдено (${REVIEWER_AGENT}), переход в ${GUARDED_STATUS} разрешён`);
+  let result;
+  try {
+    result = evaluate(repoRoot(), taskId);
+  } catch (error) {
+    // Непроверенный переход — не пройденный: сломанный гейт закрыт, выход назван в отказе.
+    deny(
+      `review-gate: хук упал (${error?.message || error}); переход #${taskId} → ${GUARDED_STATUS} заблокирован до проверки`,
+      crashReason(taskId, error),
+    );
   }
 
-  emit({
-    systemMessage: `review-gate: переход #${taskId} → ${GUARDED_STATUS} заблокирован (${result.code}); нужен вердикт агента ${REVIEWER_AGENT}`,
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      permissionDecision: 'deny',
-      permissionDecisionReason: denyReason(taskId, result),
-    },
-  });
-  process.exit(0);
+  if (result.ok) {
+    allow(`review-gate: код-ревью #${taskId} пройдено (${REVIEWER_AGENT}), переход в ${GUARDED_STATUS} разрешён${verdictOrigin(result)}`);
+  }
+
+  deny(
+    `review-gate: переход #${taskId} → ${GUARDED_STATUS} заблокирован (${result.code}); нужен вердикт агента ${REVIEWER_AGENT}${verdictOrigin(result)}`,
+    denyReason(taskId, result),
+  );
 }
 
 /** Общий вход хука: один скрипт обслуживает и PreToolUse, и PostToolUse. */
@@ -489,7 +657,8 @@ function runHook() {
   try {
     input = JSON.parse(raw || '{}');
   } catch {
-    allow();
+    // Без разобранного входа не узнать, переход ли это в `testing`: отказ остановил бы любой вызов борда.
+    allow('review-gate: вход хука не разобран (не JSON); переход НЕ проверен');
   }
 
   if (boardToolName(input.tool_name) !== TARGET_TOOL) allow();
@@ -559,6 +728,11 @@ function runRecord(argv) {
   const explicitBase = args.base === undefined ? null : resolveExplicitBase(root, String(args.base));
   const base = explicitBase || resolveBase(root);
   const taskScope = byPaths ? recordTaskScope(root, base, readTaskPaths(root, args), Boolean(explicitBase)) : null;
+  // `pass` по списку, из которого выпал новый модуль задачи, закрепил бы сломанный коммит.
+  const missing = taskScope && verdict === 'pass' ? missingImports(root, Object.keys(taskScope.entries), taskScope.outside) : [];
+  if (missing.length) {
+    throw new Error(`список путей неполон: код задачи ссылается на новые файлы, которых нет ни в списке, ни в HEAD (${missing.length}): ${listPaths(missing)}. Коммит по такому списку сломает main — допиши файлы в список (чужой файл: задача от него зависит и раньше него в main не уйдёт)`);
+  }
   // Сколько коммитов между явным базисом и HEAD: далёкий предок виден в записи, а не только в sha.
   const baseDistance = explicitBase ? Number(git(['rev-list', '--count', `${explicitBase}..HEAD`], root).trim() || 0) : null;
   const { fingerprint, entries: scope } = taskScope || recordScope(root, base);
@@ -596,7 +770,7 @@ function runShow(argv) {
   }
   const root = repoRoot();
   const result = evaluate(root, taskId);
-  process.stdout.write(`${JSON.stringify({ task_id: taskId, gate: result.ok ? 'open' : 'closed', code: result.code, detail: result.detail || null, ...(result.outside ? { outside_scope: result.outside } : {}), verdict: result.verdict || null }, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify({ task_id: taskId, gate: result.ok ? 'open' : 'closed', code: result.code, detail: result.detail || null, ...(result.tree ? { verdict_tree: result.tree } : {}), ...(result.outside ? { outside_scope: result.outside } : {}), verdict: result.verdict || null }, null, 2)}\n`);
   process.exit(result.ok ? 0 : 1);
 }
 
@@ -606,7 +780,9 @@ try {
   else if (mode === 'show' || mode === 'check') runShow(rest);
   else runHook();
 } catch (error) {
-  // Внутренняя ошибка гейта не должна вешать борд: пропускаем вызов, но громко об этом сообщаем.
+  // Сюда доходят ошибки вне проверки перехода в `testing` (PostToolUse, разбор входа): блокировать
+  // там нечего, поэтому вызов пропускается с громким сообщением. Ошибку самой проверки перехода
+  // ловит `runPreHook` и отвечает отказом.
   if (mode === 'record' || mode === 'show' || mode === 'check') {
     process.stderr.write(`review-gate error: ${error?.message || error}\n`);
     process.exit(2);

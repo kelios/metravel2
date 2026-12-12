@@ -23,6 +23,7 @@ const {
   SOURCE_GOVERNANCE,
   SOURCE_TYPECHECK,
   PRE_PUSH_GUARDS,
+  JEST_GUARD_IDS,
   NOT_BEFORE_EVERY_PUSH,
   RELATED_TESTS_RULE,
   PREFLIGHT_SELECTIVE_TESTS_ENV,
@@ -43,6 +44,8 @@ const {
   findDocContractTests,
   formatBundleProbeWarning,
   formatGuardFailure,
+  failureExitCode,
+  isJestStep,
   guardEnv,
   SKIPPED_EXIT_CODE,
 } = require('@/scripts/run-pre-push-guards');
@@ -304,6 +307,35 @@ describe('prod build probe warning', () => {
     expect(findDocContractTests(['docs/x.md'], root)).toEqual(['__tests__/a/reads.test.ts']);
   });
 
+  it('selects a test that builds the document path from segments with path.join (#3472)', () => {
+    // Литерала пути целиком в таком тесте нет: шаг его не выбирал, и правка документа шла мимо.
+    expect(findDocContractTests(['public/manifest.json'])).toContain('__tests__/scripts/publicAssetsBudget.test.ts');
+    expect(findDocContractTests(['config/lighthouse-budget-mobile.json'])).toContain(
+      '__tests__/scripts/lighthouseBudgetGate.test.ts'
+    );
+
+    const root = makeTempDir('pre-push-doc-contract-join-');
+    temporaryRoots.push(root);
+    const tests: Record<string, string> = {
+      'segments': "const DOC = path.join(ROOT, 'docs', 'features', 'x.md');\n",
+      'cwd': "const DOC = path.join(process.cwd(), 'docs', 'features', 'x.md');\n",
+      'resolve': "const DOC = path.resolve(__dirname, '..', '..', 'docs/features', 'x.md');\n",
+      'bare-join': "const DOC = join(root, \"docs\", \"features\", \"x.md\");\n",
+      // Файл фикстуры во временном каталоге и чужой документ с тем же именем — не контракт.
+      'fixture': "const DOC = path.join(dir, 'x.md');\n",
+      'other-dir': "const DOC = path.join(ROOT, 'docs', 'x.md');\n",
+      'array-join': "const TEXT = ['docs', 'features', 'x.md'].join('/');\n",
+    };
+    for (const [name, source] of Object.entries(tests)) writeTextFile(path.join(root, `__tests__/${name}.test.ts`), source);
+
+    expect(findDocContractTests(['docs/features/x.md'], root)).toEqual([
+      '__tests__/bare-join.test.ts',
+      '__tests__/cwd.test.ts',
+      '__tests__/resolve.test.ts',
+      '__tests__/segments.test.ts',
+    ]);
+  });
+
   it('reports a step skipped on a busy quality-gate lock as SKIPPED with a non-zero code, never as PASS', () => {
     expect(SKIPPED_EXIT_CODE).toBeGreaterThan(0);
     const skipped = formatGuardFailure('test:governance', SKIPPED_EXIT_CODE, 'Jest-контракты governance');
@@ -313,6 +345,22 @@ describe('prod build probe warning', () => {
 
     const failed = formatGuardFailure('typecheck', 2, 'tsc --noEmit');
     expect(failed).toBe('pre-push-guards: FAILED typecheck (exit 2) — tsc --noEmit');
+
+    // Код пропуска различает SKIPPED только у Jest-шага (#3472): страж без Jest lock не берёт,
+    // его выход с тем же кодом — собственная ошибка, и наружу прогон отдаёт не код пропуска.
+    expect(formatGuardFailure('typecheck', SKIPPED_EXIT_CODE, 'tsc --noEmit')).toBe(
+      `pre-push-guards: FAILED typecheck (exit ${SKIPPED_EXIT_CODE}) — tsc --noEmit`
+    );
+    expect(failureExitCode('typecheck', SKIPPED_EXIT_CODE)).toBe(1);
+    expect(failureExitCode('eslint', SKIPPED_EXIT_CODE)).toBe(1);
+    expect(failureExitCode('typecheck', 2)).toBe(2);
+    expect(failureExitCode('test:governance', SKIPPED_EXIT_CODE)).toBe(SKIPPED_EXIT_CODE);
+    expect(failureExitCode('related tests', SKIPPED_EXIT_CODE)).toBe(SKIPPED_EXIT_CODE);
+    // Jest-стражи названы в списке, и это ровно те, чей npm-скрипт запускает Jest.
+    const jestGuards = guards.filter((item) => item.script && /(?:^|&&\s*)jest\s/.test(packageScripts[item.script]));
+    expect(ids(jestGuards)).toEqual([...JEST_GUARD_IDS]);
+    expect(JEST_GUARD_IDS.every((id: string) => isJestStep(id))).toBe(true);
+    expect(isJestStep('typecheck')).toBe(false);
 
     // Шаг получает код пропуска в окружении, и Jest при занятом lock выходит именно им
     // (сам выход — `quality-gate-lock.test.ts`).

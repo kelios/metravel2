@@ -34,6 +34,9 @@ capture продукт не отлаживается. Не повторяй pass
 после двух одинаковых operational failures; сохрани checkpoint и продолжи тот
 же pass после ответа. Не меняй security/auto-lock. Не выполняй store operations.
 
+Отчёт файлом — только `RESULTS.txt`, имя и формат по
+`docs/AGENT_ROLE_CONTRACTS.md` → «Отчёт приёмки».
+
 Отчёт: сценарии pass/fail/uncovered, точный build/target/layer, assertions,
 локали, evidence/log paths без secrets/UDID, blocker и следующий шаг. Подтверждённый
 отдельный дефект маршрутизируй через Problem Memory/ticket-board; не закрывай

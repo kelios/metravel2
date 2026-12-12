@@ -86,6 +86,42 @@ const show = (): { status: number; code: string; detail: string | null; outside?
   return { status: result.status, code: parsed.code, detail: parsed.detail, outside: parsed.outside_scope };
 };
 
+const UPDATE_TOOL = 'mcp__metravel-task-board__metravel_task_update';
+
+/** Ответ хука на вызов борда; `decision` — `allow`, если хук перехода не запретил. */
+const runHook = (
+  input: string,
+  root: string = work,
+  env: Record<string, string> = {},
+): { decision: string; reason: string; message: string; context: string } => {
+  const result = runNodeCli([HOOK], { CLAUDE_PROJECT_DIR: root, REVIEW_GATE_BYPASS: '0', ...env }, { input });
+  expect(result.status).toBe(0);
+  const output = result.stdout.trim() ? JSON.parse(result.stdout) : {};
+  return {
+    decision: output.hookSpecificOutput?.permissionDecision ?? 'allow',
+    reason: output.hookSpecificOutput?.permissionDecisionReason ?? '',
+    message: output.systemMessage ?? '',
+    context: output.hookSpecificOutput?.additionalContext ?? '',
+  };
+};
+
+/** PreToolUse на `status=testing` — так харнесс вызывает хук из чекаута, где открыта сессия. */
+const preHook = (root: string = work, env: Record<string, string> = {}) =>
+  runHook(
+    JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: UPDATE_TOOL, tool_input: { task_id: TASK_ID, status: 'testing' } }),
+    root,
+    env,
+  );
+
+const verdictFileIn = (root: string): string => path.join(root, '.codex-temp/review-gate', `${TASK_ID}.json`);
+
+/** `recorded_at` в отпечаток не входит: тест двигает его, чтобы задать возраст и порядок вердиктов. */
+const setRecordedAt = (root: string, hoursAgo: number): void => {
+  const verdict = JSON.parse(fs.readFileSync(verdictFileIn(root), 'utf8'));
+  verdict.recorded_at = new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
+  fs.writeFileSync(verdictFileIn(root), `${JSON.stringify(verdict, null, 2)}\n`);
+};
+
 const expectOpen = (): void => {
   const state = show();
   expect(state).toMatchObject({ status: 0, code: 'pass' });
@@ -387,6 +423,49 @@ describe('review-gate fingerprint by task paths (#3371)', () => {
     expect(fs.existsSync(verdictFile())).toBe(false);
   });
 
+  it('refuses a pass whose listed code imports a new file left out of the list (#3472)', () => {
+    // Общий модуль уже в main; сосед правит его в том же дереве.
+    write(work, 'scripts/shared.ts', 'export const shared = 1;\n');
+    git(work, 'add', 'scripts/shared.ts');
+    git(work, 'commit', '-qm', 'chore: shared module');
+    git(work, 'push', '-q', 'origin', 'main');
+    makeTaskChanges();
+    write(
+      work,
+      'scripts/ai-assist/app.ts',
+      [
+        "import { helper } from './helper';",
+        "import { alias } from '@/scripts/ai-assist/alias';",
+        "import { shared } from '../shared';",
+        'export const app = [helper, alias, shared];',
+        '',
+      ].join('\n'),
+    );
+    write(work, 'scripts/ai-assist/helper.ts', 'export const helper = 1;\n');
+    write(work, 'scripts/ai-assist/alias/index.ts', 'export const alias = 1;\n');
+    fs.appendFileSync(path.join(work, 'scripts/shared.ts'), '// foreign uncommitted edit\n');
+
+    // Коммит по такому списку унёс бы в main импорт двух несуществующих модулей.
+    const incomplete = recordWith('--paths', TASK_PATHS.join(','));
+    expect(incomplete.status).toBe(2);
+    expect(incomplete.stderr).toContain('список путей неполон');
+    expect(incomplete.stderr).toContain('scripts/ai-assist/app.ts → scripts/ai-assist/helper.ts');
+    expect(incomplete.stderr).toContain('scripts/ai-assist/app.ts → scripts/ai-assist/alias/index.ts');
+    // Изменённый соседом модуль в main есть: зависимость от него список неполным не делает.
+    expect(incomplete.stderr).not.toContain('scripts/shared.ts');
+    expect(fs.existsSync(verdictFile())).toBe(false);
+
+    // Возврат на доработку по тому же списку записывается: он ничего не открывает.
+    expect(recordWith('--paths', TASK_PATHS.join(','), '--verdict', 'changes_requested').status).toBe(0);
+
+    const complete = recordWith(
+      '--paths',
+      [...TASK_PATHS, 'scripts/ai-assist/helper.ts', 'scripts/ai-assist/alias/index.ts'].join(','),
+    );
+    expect(complete.status).toBe(0);
+    expectOpen();
+  });
+
   it('keeps a record without --paths on the whole-tree scope, as before', () => {
     makeTaskChanges();
     makeForeignChanges();
@@ -498,6 +577,10 @@ describe('review-gate explicit base (#3371)', () => {
     expectOpen();
     const shown = runNodeCli([HOOK, 'show', '--task', String(TASK_ID)], { CLAUDE_PROJECT_DIR: work });
     expect(JSON.parse(shown.stdout).verdict.base_explicit).toBe(true);
+    // Явный базис и расстояние до HEAD видны и в ответе хука на переход, не только в `show` (#3472).
+    const gate = preHook();
+    expect(gate.decision).toBe('allow');
+    expect(gate.message).toContain(`явный базис ${beforeTask.slice(0, 12)}, base_distance=3`);
 
     // Сосед продолжает работать в общем дереве — вердикт держится; правка файла scope — ломает.
     fs.appendFileSync(path.join(work, 'docs/other.md'), 'second foreign edit\n');
@@ -519,6 +602,7 @@ describe('review-gate explicit base (#3371)', () => {
     const mergeBase = git(work, 'merge-base', 'origin/main', 'HEAD').trim();
     const explicit = recordWith('--paths', BASE_TASK_PATHS.join(','), '--base', mergeBase).verdict;
     const byDefault = recordWith('--paths', BASE_TASK_PATHS.join(',')).verdict;
+    expect(preHook().message).not.toContain('base_distance');
     expect(explicit?.base_explicit).toBe(true);
     expect(byDefault?.base_explicit).toBeUndefined();
     expect(byDefault?.base).toBe(mergeBase);
@@ -567,5 +651,187 @@ describe('review-gate explicit base (#3371)', () => {
     expect(same.stderr).not.toContain('передай базис явно');
 
     expect(fs.existsSync(verdictFile())).toBe(false);
+  });
+});
+
+/**
+ * Вердикт в другом рабочем дереве репозитория (#3472, повтор REVIEW-GATE-FINGERPRINT-FOREIGN-WORKTREE-001
+ * 12.12.2026 на #3680).
+ *
+ * Харнесс запускает хук из основного чекаута (`CLAUDE_PROJECT_DIR`), а ревью шло в
+ * `.claude/worktrees/*`: вердикт лежал в `<worktree>/.codex-temp/review-gate/<id>.json`, и переход
+ * `review → testing` отклонялся как `missing`, хотя ревью пройдено и код запушен.
+ */
+const WORKTREE_NAME = 'harness-worktree';
+
+const addWorktree = (): string => {
+  const tree = path.join(sandbox, WORKTREE_NAME);
+  git(work, 'worktree', 'add', '-q', '--detach', tree, 'origin/main');
+  return tree;
+};
+
+/** Правка задачи в отдельном дереве и запись вердикта там же. */
+const reviewInWorktree = (tree: string, verdict: 'pass' | 'changes_requested' = 'pass'): void => {
+  write(tree, 'scripts/ai-assist/app.ts', 'export const app = 1;\n');
+  const result = runNodeCli(
+    [HOOK, 'record', '--task', String(TASK_ID), '--verdict', verdict, '--paths', 'scripts/ai-assist/app.ts'],
+    { CLAUDE_PROJECT_DIR: tree },
+  );
+  expect(result.status).toBe(0);
+  expect(fs.existsSync(verdictFileIn(tree))).toBe(true);
+};
+
+describe('review-gate verdict in another worktree (#3472)', () => {
+  it('opens the gate from the main checkout by a verdict recorded in a worktree, and names the tree', () => {
+    const tree = addWorktree();
+    reviewInWorktree(tree);
+    // Обычный порядок: коммит в дереве задачи и push его HEAD в main.
+    git(tree, 'add', 'scripts/ai-assist/app.ts');
+    git(tree, 'commit', '-qm', 'feat: task (#2456)');
+    git(tree, 'push', '-q', 'origin', 'HEAD:main');
+    expect(fs.existsSync(verdictFile())).toBe(false);
+
+    const gate = preHook(work);
+    expect(gate.decision).toBe('allow');
+    expect(gate.message).toContain('переход в testing разрешён');
+    expect(gate.message).toContain('вердикт из рабочего дерева');
+    expect(gate.message).toContain(WORKTREE_NAME);
+
+    const shown = runNodeCli([HOOK, 'show', '--task', String(TASK_ID)], { CLAUDE_PROJECT_DIR: work });
+    expect(shown.status).toBe(0);
+    expect(JSON.parse(shown.stdout)).toMatchObject({ gate: 'open', code: 'pass', verdict_tree: expect.stringContaining(WORKTREE_NAME) });
+  });
+
+  it('keeps the gate closed when the reviewed file changed in the worktree after the verdict', () => {
+    const tree = addWorktree();
+    reviewInWorktree(tree);
+    // В основном чекауте лежит файл с проверенным содержимым: отпечаток считается не по нему.
+    write(work, 'scripts/ai-assist/app.ts', 'export const app = 1;\n');
+    fs.appendFileSync(path.join(tree, 'scripts/ai-assist/app.ts'), 'export const late = 2;\n');
+
+    const gate = preHook(work);
+    expect(gate.decision).toBe('deny');
+    expect(gate.message).toContain('(stale)');
+    expect(gate.message).toContain(WORKTREE_NAME);
+    expect(gate.reason).toContain('код изменился после ревью');
+    expect(gate.reason).toContain('scripts/ai-assist/app.ts');
+    expect(gate.reason).toContain(WORKTREE_NAME);
+  });
+
+  it('takes the freshest verdict across the trees, whatever it says', () => {
+    const tree = addWorktree();
+    makeTaskChanges();
+    expect(recordWith('--paths', TASK_PATHS.join(',')).status).toBe(0);
+    setRecordedAt(work, 2);
+    reviewInWorktree(tree, 'changes_requested');
+
+    // Поздний возврат на доработку перекрывает ранний `pass` основного чекаута.
+    const returned = preHook(work);
+    expect(returned.decision).toBe('deny');
+    expect(returned.message).toContain('(changes_requested)');
+    expect(returned.message).toContain(WORKTREE_NAME);
+
+    // Вердикт основного чекаута свежее — он и действует, как до #3472: дерево в ответе не названо.
+    setRecordedAt(tree, 3);
+    const own = preHook(work);
+    expect(own.decision).toBe('allow');
+    expect(own.message).not.toContain('рабочего дерева');
+    expect(own.message).not.toContain(WORKTREE_NAME);
+    expectOpen();
+
+    // Из дерева задачи виден тот же свежий вердикт основного чекаута, но чужое дерево открывает
+    // гейт только запушенным содержимым.
+    const unpushed = preHook(tree);
+    expect(unpushed.decision).toBe('deny');
+    expect(unpushed.message).toContain('(unpushed)');
+    expect(unpushed.reason).toContain('не совпадает с origin/main');
+    git(work, 'add', ...TASK_PATHS);
+    git(work, 'commit', '-qm', 'feat: task (#2456)');
+    git(work, 'push', '-q', 'origin', 'main');
+    const fromTree = preHook(tree);
+    expect(fromTree.decision).toBe('allow');
+    expect(fromTree.message).toContain('вердикт из рабочего дерева');
+  });
+
+  it('does not let a fresh pass of a forgotten worktree open the gate for code it never pushed', () => {
+    const tree = addWorktree();
+    reviewInWorktree(tree);
+    // Основной чекаут уносит в main другой, непроверенный код задачи.
+    write(work, 'scripts/ai-assist/app.ts', 'export const app = 2;\n');
+    git(work, 'add', 'scripts/ai-assist/app.ts');
+    git(work, 'commit', '-qm', 'feat: unreviewed (#2456)');
+    git(work, 'push', '-q', 'origin', 'main');
+
+    const gate = preHook(work);
+    expect(gate.decision).toBe('deny');
+    expect(gate.message).toContain('(unpushed)');
+    expect(gate.reason).toContain('scripts/ai-assist/app.ts');
+    expect(gate.reason).toContain(WORKTREE_NAME);
+  });
+
+  it('reports a missing verdict across all worktrees', () => {
+    addWorktree();
+    const gate = preHook(work);
+    expect(gate.decision).toBe('deny');
+    expect(gate.message).toContain('(missing)');
+    expect(gate.reason).toContain('ни в одном из 2 рабочих деревьев репозитория');
+  });
+});
+
+/**
+ * Внутренняя ошибка хука (#3472). Раньше любое исключение пропускало вызов: сломанный гейт
+ * открывался сам. Пример ошибки из жизни — мусор в `REVIEW_GATE_MAX_AGE_HOURS`: `NaN` в сравнении
+ * возраста делал вердикт бессрочным.
+ */
+describe('review-gate internal error (#3472)', () => {
+  const BROKEN_ENV = { REVIEW_GATE_MAX_AGE_HOURS: 'сутки' };
+
+  it('denies the transition to testing with a way out instead of letting it through', () => {
+    makeTaskChanges();
+    expect(recordWith('--paths', TASK_PATHS.join(',')).status).toBe(0);
+    setRecordedAt(work, 48);
+    expect(preHook().message).toContain('(expired)');
+
+    const gate = preHook(work, BROKEN_ENV);
+    expect(gate.decision).toBe('deny');
+    expect(gate.message).toContain('хук упал');
+    expect(gate.message).toContain('REVIEW_GATE_MAX_AGE_HOURS');
+    expect(gate.message).toContain('заблокирован до проверки');
+    expect(gate.reason).toContain(`show --task ${TASK_ID}`);
+    expect(gate.reason).toContain('REVIEW_GATE_BYPASS=1');
+
+    // Та же ошибка видна напрямую — первый шаг из отказа.
+    const shown = runNodeCli([HOOK, 'show', '--task', String(TASK_ID)], { CLAUDE_PROJECT_DIR: work, ...BROKEN_ENV });
+    expect(shown.status).toBe(2);
+    expect(shown.stderr).toContain('REVIEW_GATE_MAX_AGE_HOURS');
+
+    // Аварийный обход остаётся рабочим и видимым и при сломанной проверке.
+    const bypass = preHook(work, { ...BROKEN_ENV, REVIEW_GATE_BYPASS: '1' });
+    expect(bypass.decision).toBe('allow');
+    expect(bypass.message).toContain('обход по REVIEW_GATE_BYPASS=1');
+  });
+
+  it('does not block calls it cannot classify or has nothing to block in', () => {
+    // Неразобранный вход: неизвестно, переход ли это в testing — борд не встаёт, пропуск виден.
+    const garbage = runHook('not json');
+    expect(garbage.decision).toBe('allow');
+    expect(garbage.message).toContain('вход хука не разобран');
+
+    // PostToolUse: статус уже изменён, запрещать нечего — только сообщение.
+    makeTaskChanges();
+    expect(recordWith('--paths', TASK_PATHS.join(',')).status).toBe(0);
+    const post = runHook(
+      JSON.stringify({
+        hook_event_name: 'PostToolUse',
+        tool_name: UPDATE_TOOL,
+        tool_input: { task_id: TASK_ID, status: 'review' },
+        tool_response: { structuredContent: { id: TASK_ID, area: 'front', status: 'review', title: 'Fixture' } },
+      }),
+      work,
+      BROKEN_ENV,
+    );
+    expect(post.decision).toBe('allow');
+    expect(post.message).toContain('хук упал');
+    expect(post.message).toContain('переход НЕ проверен');
   });
 });

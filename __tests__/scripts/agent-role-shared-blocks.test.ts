@@ -6,6 +6,8 @@ import path from 'node:path';
 // `docs/AGENT_ROLE_CONTRACTS.md`, роль держит ссылку и свои отличия.
 // #3372: тот же блок «Проверка по platform impact» остался в 13 скиллах
 // `.claude/skills` — тест смотрел только роли. Теперь он читает и скиллы.
+// #3472: у отчёта приёмки не было имени и формата — субагентам среда не дала
+// создать `REPORT.md`, оператор приёмки 21.11.2026 писал `RESULTS.txt`.
 
 const SHARED_DOC = 'docs/AGENT_ROLE_CONTRACTS.md';
 const AGENTS_DIR = '.claude/agents';
@@ -16,6 +18,7 @@ const VENDOR_OWNED_SKILL = /^openspec-/;
 const BOARD = 'Статус на борде (WIP-видимость)';
 const PLATFORM = 'Проверка по platform impact';
 const IOS_LAYERS = 'Слои доказательств iOS';
+const ACCEPTANCE_REPORT = 'Отчёт приёмки';
 
 const EXECUTOR_ROLES = [
   'achievements-expert',
@@ -27,10 +30,12 @@ const EXECUTOR_ROLES = [
   'travel-expert',
 ];
 const IOS_ROLES = ['ios-analyst', 'ios-architect', 'ios-designer', 'ios-expert', 'ios-reviewer'];
+const ACCEPTANCE_ROLES = ['board-reviewer', 'browser-reviewer', 'ios-tester'];
 const ROLE_SECTIONS: Record<string, string[]> = {
   ...Object.fromEntries(EXECUTOR_ROLES.map((role) => [role, [BOARD, PLATFORM]])),
   'dev-loop': [PLATFORM],
   ...Object.fromEntries(IOS_ROLES.map((role) => [role, [IOS_LAYERS]])),
+  ...Object.fromEntries(ACCEPTANCE_ROLES.map((role) => [role, [ACCEPTANCE_REPORT]])),
 };
 
 const PLATFORM_SKILLS = [
@@ -152,8 +157,20 @@ describe('agent role shared blocks (#3277)', () => {
 
   it('keeps the shared sections in one classified document', () => {
     const titles = sectionsOf(doc).map((section) => section.title);
-    expect(titles).toEqual(expect.arrayContaining([BOARD, PLATFORM, IOS_LAYERS]));
+    expect(titles).toEqual(expect.arrayContaining([BOARD, PLATFORM, IOS_LAYERS, ACCEPTANCE_REPORT]));
     expect(readProjectFile('docs/INDEX.md')).toContain(`\`${SHARED_DOC}\``);
+  });
+
+  it('gives the acceptance report one file name and one format (#3472)', () => {
+    const report = sectionsOf(doc).find((section) => section.title === ACCEPTANCE_REPORT)?.body ?? '';
+    for (const role of ACCEPTANCE_ROLES) expect(report).toContain(`\`${role}\``);
+    expect(report).toContain('RESULTS.txt');
+    expect(report).toContain('Не `REPORT.md`');
+    for (const part of ['**Файл:**', '**Шапка:**', '**Итог по карточкам:**', '**Шаги:**', '**Находки:**']) {
+      expect(report).toContain(part);
+    }
+    // Роль называет то же имя файла, а не своё.
+    for (const role of ACCEPTANCE_ROLES) expect(roles[role]).toContain('RESULTS.txt');
   });
 
   it.each(Object.entries(ROLE_SECTIONS))('%s links to its shared sections', (role, sections) => {

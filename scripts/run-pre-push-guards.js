@@ -19,7 +19,9 @@
  * прямом `npm run guard:pre-push` выходил нейтрально с кодом 0, и прогон печатал
  * `PASS` без обязательного шага. Теперь шаг выходит с `SKIPPED_EXIT_CODE`, прогон
  * печатает `SKIPPED` и завершается этим кодом. Внутри `check:preflight` lock уже
- * принадлежит обёртке, там пропуска нет.
+ * принадлежит обёртке, там пропуска нет. Код `SKIPPED_EXIT_CODE` означает пропуск
+ * только у Jest-шага (`JEST_GUARD_IDS` и связанные тесты): страж без Jest lock не
+ * берёт, его выход с тем же кодом — `FAILED`, и прогон завершается кодом 1 (#3472).
  *
  * Стражи читают рабочее дерево целиком, а не коммит: красное в чужом
  * незакоммиченном файле соседней сессии остановит и чужой push. Порядок на этот
@@ -33,6 +35,7 @@ const { QUALITY_GATE_BUSY_EXIT_ENV } = require('./quality-gate-lock')
 const {
   STAGE_PRE_PUSH,
   PRE_PUSH_GUARDS,
+  JEST_GUARD_IDS,
   BUNDLE_PROBE_RULE,
   RELATED_TESTS_RULE,
   PREFLIGHT_SELECTIVE_TESTS_ENV,
@@ -65,8 +68,16 @@ const guardEnv = () => {
   return env
 }
 
+/** Шаг запускает Jest, то есть может быть пропущен из-за занятого quality-gate lock. */
+const isJestStep = (label) => label === RELATED_LABEL || JEST_GUARD_IDS.includes(label)
+
+const isSkippedStep = (label, status) => status === SKIPPED_EXIT_CODE && isJestStep(label)
+
+/** Код выхода прогона: `SKIPPED_EXIT_CODE` уходит наружу только как пропуск Jest-шага. */
+const failureExitCode = (label, status) => (status === SKIPPED_EXIT_CODE && !isJestStep(label) ? 1 : status)
+
 /** Итоговая строка невыполненного шага: `SKIPPED` из-за занятого lock — не `FAILED` и не `PASS`. */
-const formatGuardFailure = (label, status, why) => (status === SKIPPED_EXIT_CODE
+const formatGuardFailure = (label, status, why) => (isSkippedStep(label, status)
   ? `${CHECK_NAME}: SKIPPED ${label} (exit ${status}) — quality-gate lock занят другим прогоном; шаг обязателен и НЕ выполнен, это не PASS. Повтори, когда владелец lock закончит.`
   : `${CHECK_NAME}: FAILED ${label} (exit ${status}) — ${why}`)
 
@@ -259,7 +270,7 @@ const main = () => {
       const status = runGuard(item)
       if (status !== 0) {
         console.error(formatGuardFailure(item.id, status, item.why))
-        process.exit(status)
+        process.exit(failureExitCode(item.id, status))
       }
     }
     if (scopeError) {
@@ -292,6 +303,8 @@ module.exports = {
   alreadyRunTests,
   describeRelatedFailure,
   guardEnv,
+  isJestStep,
+  failureExitCode,
   formatGuardFailure,
   parseArgs,
   selectGuards,

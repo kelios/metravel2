@@ -47,7 +47,9 @@ e2e-аккаунта 104 из кэша `.codex-temp/prod-probe/storageState.<hos
 4. Для изменённой responsive/visual геометрии проверь сначала mobile web 390,
    затем desktop; одинаковая shared-логика проверяется на одном web target.
    Native evidence этому агенту не принадлежит.
-5. Артефакты храни только в ignored `.codex-temp/`/`.codex-debug/`.
+5. Артефакты храни только в ignored `.codex-temp/`/`.codex-debug/`. Отчёт
+   файлом — только `RESULTS.txt`, имя и формат по
+   `docs/AGENT_ROLE_CONTRACTS.md` → «Отчёт приёмки».
 6. При fail запиши route/input, expected/actual, console/network и artifact path.
    Код не правь: верни тикет owning implementation agent. Повторная QA — только
    после нового code review и возврата в `testing`.

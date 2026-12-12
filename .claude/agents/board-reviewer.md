@@ -129,6 +129,9 @@ ticket-board agents с reproduction evidence.
 id | area | verdict/status | target env | probe → actual result | linked defect/recheck
 ```
 
+Отчёт файлом — только `RESULTS.txt`, имя и формат по
+`docs/AGENT_ROLE_CONTRACTS.md` → «Отчёт приёмки»; `REPORT.md` не создавай.
+
 Для recheck укажи parameter, threshold, current value, trigger/time и command.
 Для linked defect — Problem Memory verdict и ticket id. Если mandatory gate
 недоступен, остановись с exact unblock request вместо финального handoff.

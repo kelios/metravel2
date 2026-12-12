@@ -1,0 +1,272 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { makeTempDir, removeDir, runCli, runNodeCli } from './cli-test-utils';
+
+/**
+ * Подъём коммита задачи на ушедший `origin/main` без stash (`scripts/lift-task-commit.js`, #3472).
+ *
+ * 21.11.2026 у роли `code-review-gate` не было разрешённого способа: между вердиктом и push
+ * `origin/main` уходил вперёд, а `git rebase` в общем чекауте отказывал из-за незакоммиченных
+ * файлов соседних сессий. Линейный коммит четыре раза собирали руками (`merge-tree` +
+ * `commit-tree`, `reset --keep` + `cherry-pick`). Скрипт гоняется как процесс на временном
+ * репозитории с bare-origin и соседним клоном.
+ */
+
+const SCRIPT = path.join(process.cwd(), 'scripts/lift-task-commit.js');
+const FILE_LINES = Array.from({ length: 12 }, (_, index) => `line ${index + 1}`);
+
+let sandbox: string;
+let work: string;
+let peer: string;
+
+const git = (cwd: string, ...args: string[]): string => {
+  const result = runCli('git', args, {
+    cwd,
+    timeoutMs: 10000,
+    env: {
+      GIT_AUTHOR_NAME: 'task-author',
+      GIT_AUTHOR_EMAIL: 'task@test.local',
+      GIT_COMMITTER_NAME: 'lift-test',
+      GIT_COMMITTER_EMAIL: 'lift@test.local',
+    },
+  });
+  if (result.status !== 0) throw new Error(`Fixture git ${args[0]} failed (${result.status}): ${result.stderr}`);
+  return result.stdout;
+};
+
+const write = (root: string, rel: string, content: string) => {
+  const file = path.join(root, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+};
+
+const read = (root: string, rel: string): string => fs.readFileSync(path.join(root, rel), 'utf8');
+const rev = (cwd: string, ref = 'HEAD'): string => git(cwd, 'rev-parse', ref).trim();
+const subjects = (cwd: string, range: string): string[] => git(cwd, 'log', '--reverse', '--format=%s', range).split('\n').filter(Boolean);
+
+type Report = {
+  applied: boolean;
+  alreadyOnTop?: boolean;
+  oldHead: string;
+  newHead: string;
+  lifted: { from: string; to: string; subject: string }[];
+  dropped: { from: string; subject: string }[];
+  mergedWithUpstream: string[];
+};
+
+const lift = (cwd: string, ...args: string[]): { status: number; stdout: string; stderr: string; report: Report | null } => {
+  const result = runNodeCli([SCRIPT, ...args, '--json'], { GIT_COMMITTER_NAME: 'lift-test', GIT_COMMITTER_EMAIL: 'lift@test.local' }, { cwd });
+  return { ...result, report: result.status === 0 ? JSON.parse(result.stdout) : null };
+};
+
+/** Коммит задачи в рабочем чекауте: новый файл и правка конца общего файла. */
+const commitTask = (root: string = work, subject = 'feat: task (#3472)'): string => {
+  write(root, 'scripts/task.js', 'module.exports = 1;\n');
+  write(root, 'docs/shared.md', `${[...FILE_LINES, 'task line'].join('\n')}\n`);
+  git(root, 'add', 'scripts/task.js', 'docs/shared.md');
+  git(root, 'commit', '-qm', subject);
+  return rev(root);
+};
+
+/** Чужой коммит в `origin/main` из соседнего клона; рабочий чекаут его только получил (fetch). */
+const pushUpstream = (rel: string, content: string, subject = 'docs: upstream edit'): string => {
+  write(peer, rel, content);
+  git(peer, 'add', rel);
+  git(peer, 'commit', '-qm', subject);
+  git(peer, 'push', '-q', 'origin', 'main');
+  git(work, 'fetch', '-q', 'origin');
+  return rev(peer);
+};
+
+/** Соседняя сессия в том же дереве: правка tracked-файла, `git add` нового файла и untracked. */
+const makeForeignChanges = (root: string = work): void => {
+  fs.appendFileSync(path.join(root, 'docs/other.md'), 'foreign uncommitted edit\n');
+  write(root, 'scripts/foreign-staged.js', 'module.exports = "staged";\n');
+  git(root, 'add', 'scripts/foreign-staged.js');
+  write(root, 'openspec/changes/foreign/proposal.md', '# foreign\n');
+};
+
+const FOREIGN_STATUS = ['A  scripts/foreign-staged.js', ' M docs/other.md', '?? openspec/'].sort();
+const status = (cwd: string): string[] => git(cwd, 'status', '--porcelain').split('\n').filter(Boolean).sort();
+
+beforeEach(() => {
+  sandbox = makeTempDir('metravel-lift-task-commit-');
+  const origin = path.join(sandbox, 'origin.git');
+  work = path.join(sandbox, 'work');
+  peer = path.join(sandbox, 'peer');
+
+  git(sandbox, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(sandbox, 'init', '-q', '-b', 'main', work);
+  write(work, 'docs/shared.md', `${FILE_LINES.join('\n')}\n`);
+  write(work, 'docs/other.md', 'other\n');
+  write(work, 'docs/upstream.md', 'upstream\n');
+  git(work, 'add', '-A');
+  git(work, 'commit', '-qm', 'base');
+  git(work, 'remote', 'add', 'origin', origin);
+  git(work, 'push', '-q', 'origin', 'main');
+  git(sandbox, 'clone', '-q', origin, peer);
+});
+
+afterEach(() => {
+  removeDir(sandbox);
+});
+
+describe('lift-task-commit in the review gate role', () => {
+  const readRepoFile = (rel: string): string => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+
+  it('is the one named way to move the task commit, and guard bypasses are spelled out', () => {
+    const role = readRepoFile('.claude/agents/code-review-gate.md');
+    expect(role).toContain('node scripts/lift-task-commit.js --apply');
+    // Разрешённые mutating-команды роли перечислены закрытым списком: скрипт в нём.
+    expect(role).toMatch(/Единственные разрешённые mutating\s+git-команды[^.]*lift-task-commit\.js --apply/);
+    expect(role).toMatch(/`git stash`, `rebase`, `reset`, `cherry-pick`[\s\S]{0,80}не используй/);
+    // Обходы стражей 22.11.2026: `--no-verify` запрещён, `SKIP_PREFLIGHT=1` — с названной карточкой.
+    expect(role).toMatch(/`--no-verify` у `git commit` и `git push` запрещён всегда/);
+    expect(role).toMatch(/`SKIP_PREFLIGHT=1` допустим только/);
+
+    const board = readRepoFile('docs/TASK_BOARD_MCP.md');
+    expect(board).toContain('node scripts/lift-task-commit.js --apply');
+    expect(board).toContain('`--no-verify` у `git commit` и `git push` запрещён всегда');
+  });
+});
+
+describe('lift-task-commit', () => {
+  it('lifts the task commit onto a moved origin/main and leaves foreign uncommitted files as they were', () => {
+    const taskCommit = commitTask();
+    const upstream = pushUpstream('docs/upstream.md', 'upstream\nforeign pushed line\n');
+    makeForeignChanges();
+    expect(status(work)).toEqual(FOREIGN_STATUS);
+
+    const { status: code, report } = lift(work, '--apply');
+    expect(code).toBe(0);
+    expect(report).toMatchObject({ applied: true, oldHead: taskCommit, mergedWithUpstream: [], dropped: [] });
+    expect(report?.lifted).toEqual([{ from: taskCommit, to: rev(work), subject: 'feat: task (#3472)' }]);
+
+    // Линейно: коммит задачи стоит прямо на origin/main, слияния нет.
+    expect(rev(work, 'HEAD^')).toBe(upstream);
+    expect(subjects(work, 'origin/main..HEAD')).toEqual(['feat: task (#3472)']);
+    expect(git(work, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('main');
+    expect(git(work, 'log', '-1', '--format=%an <%ae>|%B').trim()).toBe('task-author <task@test.local>|feat: task (#3472)');
+    // Дерево: файлы задачи на месте, чужой коммит приехал, чужое незакоммиченное не тронуто.
+    expect(read(work, 'scripts/task.js')).toBe('module.exports = 1;\n');
+    expect(read(work, 'docs/upstream.md')).toBe('upstream\nforeign pushed line\n');
+    expect(read(work, 'docs/other.md')).toBe('other\nforeign uncommitted edit\n');
+    expect(status(work)).toEqual(FOREIGN_STATUS);
+    expect(git(work, 'stash', 'list').trim()).toBe('');
+
+    // Push проходит обычным fast-forward.
+    git(work, 'push', '-q', 'origin', 'main');
+    expect(rev(work, 'origin/main')).toBe(rev(work));
+  });
+
+  it('lifts several commits in order and names task files that received upstream lines', () => {
+    commitTask();
+    write(work, 'scripts/task-second.js', 'module.exports = 2;\n');
+    git(work, 'add', 'scripts/task-second.js');
+    git(work, 'commit', '-qm', 'test: task follow-up (#3472)');
+    // Сосед дописал начало того же документа: строки не пересекаются, содержимое сливается.
+    pushUpstream('docs/shared.md', `${['foreign entry', ...FILE_LINES].join('\n')}\n`);
+
+    const { status: code, report } = lift(work, '--apply');
+    expect(code).toBe(0);
+    expect(subjects(work, 'origin/main..HEAD')).toEqual(['feat: task (#3472)', 'test: task follow-up (#3472)']);
+    expect(read(work, 'docs/shared.md')).toBe(`${['foreign entry', ...FILE_LINES, 'task line'].join('\n')}\n`);
+    // Blob файла задачи изменился — вердикт ревью по нему перезаписывают с `--base`.
+    expect(report?.mergedWithUpstream).toEqual(['docs/shared.md']);
+    expect(status(work)).toEqual([]);
+  });
+
+  it('refuses a conflicting commit before touching anything', () => {
+    const taskCommit = commitTask();
+    pushUpstream('docs/shared.md', `${[...FILE_LINES, 'foreign line in the same place'].join('\n')}\n`);
+    makeForeignChanges();
+
+    const result = lift(work, '--apply');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('без конфликта: docs/shared.md');
+    expect(result.stderr).toContain('Ничего не изменено');
+    expect(rev(work)).toBe(taskCommit);
+    expect(status(work)).toEqual(FOREIGN_STATUS);
+    expect(read(work, 'docs/shared.md')).toContain('task line');
+  });
+
+  it('refuses when a foreign uncommitted edit sits in a file that origin/main changes', () => {
+    const taskCommit = commitTask();
+    pushUpstream('docs/other.md', 'other\nforeign pushed line\n');
+    makeForeignChanges();
+
+    const result = lift(work, '--apply');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('docs/other.md');
+    expect(result.stderr).toContain('Ничего не изменено');
+    expect(result.stderr).toContain('stash не используется');
+    expect(rev(work)).toBe(taskCommit);
+    expect(status(work)).toEqual(FOREIGN_STATUS);
+    expect(read(work, 'docs/other.md')).toBe('other\nforeign uncommitted edit\n');
+  });
+
+  it('plans without moving HEAD in --dry-run and requires an explicit mode', () => {
+    const taskCommit = commitTask();
+    const upstream = pushUpstream('docs/upstream.md', 'upstream\nforeign pushed line\n');
+    makeForeignChanges();
+
+    const plan = lift(work, '--dry-run');
+    expect(plan.status).toBe(0);
+    expect(plan.report).toMatchObject({ applied: false, oldHead: taskCommit });
+    expect(plan.report?.lifted).toHaveLength(1);
+    expect(rev(work, `${plan.report?.newHead}^`)).toBe(upstream);
+    expect(rev(work)).toBe(taskCommit);
+    expect(read(work, 'docs/upstream.md')).toBe('upstream\n');
+    expect(status(work)).toEqual(FOREIGN_STATUS);
+
+    const noMode = lift(work);
+    expect(noMode.status).toBe(2);
+    expect(noMode.stderr).toContain('--dry-run or --apply');
+    const typo = lift(work, '--aply');
+    expect(typo.status).toBe(2);
+    expect(rev(work)).toBe(taskCommit);
+  });
+
+  it('does nothing when HEAD already sits on origin/main and refuses histories it cannot linearize', () => {
+    const noCommits = lift(work, '--apply');
+    expect(noCommits.status).toBe(1);
+    expect(noCommits.stderr).toContain('своих коммитов поверх origin/main нет');
+
+    const taskCommit = commitTask();
+    const onTop = lift(work, '--apply');
+    expect(onTop.status).toBe(0);
+    expect(onTop.report).toMatchObject({ alreadyOnTop: true, applied: false, lifted: [] });
+    expect(rev(work)).toBe(taskCommit);
+
+    // Уже слитая история пушится как есть: слияние скрипт не переписывает.
+    pushUpstream('docs/upstream.md', 'upstream\nforeign pushed line\n');
+    git(work, 'merge', '-q', '--no-edit', 'origin/main');
+    const merged = rev(work);
+    pushUpstream('docs/upstream.md', 'upstream\nforeign pushed line\nsecond\n');
+    const withMerge = lift(work, '--apply');
+    expect(withMerge.status).toBe(1);
+    expect(withMerge.stderr).toContain('есть слияние');
+    expect(rev(work)).toBe(merged);
+  });
+
+  it('lifts a detached HEAD of a harness worktree without touching the main checkout', () => {
+    const tree = path.join(sandbox, 'harness-worktree');
+    git(work, 'worktree', 'add', '-q', '--detach', tree, 'origin/main');
+    const taskCommit = commitTask(tree);
+    const upstream = pushUpstream('docs/upstream.md', 'upstream\nforeign pushed line\n');
+    makeForeignChanges(work);
+    const mainHead = rev(work);
+
+    const { status: code, report } = lift(tree, '--apply');
+    expect(code).toBe(0);
+    expect(report).toMatchObject({ applied: true, oldHead: taskCommit });
+    expect(rev(tree, 'HEAD^')).toBe(upstream);
+    expect(git(tree, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('HEAD');
+    expect(status(tree)).toEqual([]);
+    expect(rev(work)).toBe(mainHead);
+    expect(status(work)).toEqual(FOREIGN_STATUS);
+
+    git(tree, 'push', '-q', 'origin', 'HEAD:main');
+    expect(rev(work, 'origin/main')).toBe(rev(tree));
+  });
+});

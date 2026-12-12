@@ -45,6 +45,10 @@ const DOC_CONTRACT_PATTERN = /\.(?:md|json|sh|py|ya?ml)$/
 const DOC_CONTRACT_SKIP = new Set(['package.json'])
 // Псевдоним корня из `jest.config.js` → `moduleNameMapper` (`'^@/(.*)$': '<rootDir>/$1'`).
 const ROOT_ALIAS = '@/'
+// `path.join(ROOT, 'config', 'bundle-budget.json')`: путь к документу, собранный из сегментов.
+// Аргументы — без вложенных вызовов глубже одного (`process.cwd()`, `path.dirname(x)`).
+const PATH_JOIN_CALL_PATTERN = /(?:\bpath\s*\.\s*|(?<![.\w]))(?:join|resolve)\s*\(((?:[^()]|\([^()]*\))*)\)/g
+const QUOTED_SEGMENT_PATTERN = /(['"])([^'"\n]*)\1/g
 const MOCK_CALL_PATTERN = /\bjest\s*\.\s*(?:mock|doMock|unstable_mockModule|setMock)\s*\(\s*(['"`])([^'"`\n]+)\1/g
 
 const toPosix = (filePath) => String(filePath || '').replace(/\\/g, '/')
@@ -101,14 +105,39 @@ const createTestIndex = (root) => {
  * `metravel-llm-manifest.test.ts` ушёл в `main` красным с полным sha256 в
  * документе ассистента (`781314569`, #3357). Ищется путь в одинарных или
  * двойных кавычках — то есть в коде теста; упоминание в комментарии (обратные
- * кавычки) тест не выбирает.
+ * кавычки) тест не выбирает. Путь, собранный из сегментов
+ * (`path.join(ROOT, 'config', 'bundle-budget.json')`), тоже считается (#3472):
+ * литерала целиком в таком тесте нет, и шаг его не выбирал.
  */
 const findDocContractTests = (changedFiles, root = process.cwd(), index = createTestIndex(root)) => {
   const docs = uniqueSorted((changedFiles || []).map(toPosix))
     .filter((file) => DOC_CONTRACT_PATTERN.test(file) && !DOC_CONTRACT_SKIP.has(file) && !file.startsWith(`${TESTS_ROOT}/`))
   if (!docs.length) return []
   const needles = docs.flatMap((file) => [`'${file}'`, `"${file}"`])
-  return index.files().filter((file) => needles.some((needle) => index.source(file).includes(needle)))
+  const docSet = new Set(docs)
+  return index.files().filter((file) => {
+    const source = index.source(file)
+    return needles.some((needle) => source.includes(needle)) || joinedPaths(source).some((joined) => docSet.has(joined))
+  })
+}
+
+/**
+ * Пути, которые тест собирает через `path.join` / `path.resolve`: строковые
+ * сегменты вызова по порядку, без `.` и `..`. Сегменты-переменные (корень
+ * репозитория, `__dirname`) в путь не входят, поэтому совпадение ищется только
+ * с полным путём документа от корня: `path.join(dir, 'summary.md')` фикстуры
+ * документ `docs/summary.md` не выбирает.
+ */
+const joinedPaths = (source) => {
+  if (!source.includes('join') && !source.includes('resolve')) return []
+  const joined = []
+  for (const call of source.matchAll(PATH_JOIN_CALL_PATTERN)) {
+    const segments = [...call[1].matchAll(QUOTED_SEGMENT_PATTERN)]
+      .flatMap((match) => toPosix(match[2]).split('/'))
+      .filter((segment) => segment && segment !== '.' && segment !== '..')
+    if (segments.length > 1) joined.push(segments.join('/'))
+  }
+  return joined
 }
 
 /** `utils/links.web.ts`, `utils/links/index.ts` и `@/utils/links` — один и тот же модуль для `jest.mock`. */

@@ -169,7 +169,11 @@
     `claude/*` or detached HEAD): working there is allowed, but the work must
     not stay there. When the task is done, port the changes to the primary
     checkout, commit them on `main`, and leave no commits on the worktree
-    branch that are absent from `main`.
+    branch that are absent from `main`. A review verdict recorded in such a
+    worktree stays valid there: the `review → testing` hook looks for the task
+    verdict in every worktree of the repository and fingerprints the tree it
+    was recorded in; a `pass` from another worktree counts only once the
+    reviewed content matches `origin/main` (#3472, `docs/TASK_BOARD_MCP.md`).
 - Commit and push the task diff before a board task moves to `testing`. Backend
   uses its own commit/review workflow and `master`. The frontend
   `review → testing` gate is a `pass` verdict **plus** the reviewed diff committed and

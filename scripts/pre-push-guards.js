@@ -126,6 +126,15 @@ const PRE_PUSH_GUARDS = Object.freeze([
 ])
 
 /**
+ * Стражи списка, которые запускают Jest и потому берут quality-gate lock. Только
+ * они могут быть пропущены из-за занятого lock (код `SKIPPED_EXIT_CODE` в
+ * `scripts/run-pre-push-guards.js`); тот же код у любого другого стража — его
+ * собственная ошибка, а не пропуск (#3472). Состав сверяет с `package.json`
+ * `__tests__/scripts/pre-push-guards.test.ts`.
+ */
+const JEST_GUARD_IDS = Object.freeze(['test:governance'])
+
+/**
  * Что осознанно НЕ запускается на каждый push — с замером и местом, где оно
  * всё же выполняется. Молчаливых пропусков нет: чего нет ни в списке выше, ни
  * здесь, то в общую цепочку не подключено.
@@ -339,6 +348,7 @@ module.exports = {
   SOURCE_FAST,
   SOURCE_TYPECHECK,
   PRE_PUSH_GUARDS,
+  JEST_GUARD_IDS,
   NOT_BEFORE_EVERY_PUSH,
   RELATED_TESTS_RULE,
   PREFLIGHT_SELECTIVE_TESTS_ENV,
