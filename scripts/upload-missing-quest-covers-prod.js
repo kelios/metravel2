@@ -159,6 +159,10 @@ const QUEST_COVERS = [
   { quest_id: 'dublin-molly-malone', assetsDir: 'dublinMollyMalone', cover: 'cover.png' },
   { quest_id: 'london-city-dragons', assetsDir: 'londonCityDragons', cover: 'cover.png' },
   { quest_id: 'edinburgh-royal-mile-bobby', assetsDir: 'edinburghRoyalMileBobby', cover: 'cover.png' },
+  { quest_id: 'almaty-kids-apple-keeper', assetsDir: 'almatyKidsAppleKeeper', cover: 'cover.png' },
+  { quest_id: 'antalya-karaalioglu-hidirlik', assetsDir: 'antalyaKaraaliogluHidirlik', cover: 'cover.png' },
+  { quest_id: 'minsk-kids-chelyuskintsev-railway', assetsDir: 'minskKidsChelyuskintsevRailway', cover: 'cover.png' },
+  { quest_id: 'minsk-osmolovka-opera', assetsDir: 'minskOsmolovkaOpera', cover: 'cover.png' },
 ];
 
 function getMime(filePath) {

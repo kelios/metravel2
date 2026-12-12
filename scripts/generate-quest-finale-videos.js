@@ -365,6 +365,11 @@ const QUESTS = [
     { questId: 'dublin-molly-malone', dir: 'dublinMollyMalone', finaleId: 376 },
     { questId: 'london-city-dragons', dir: 'londonCityDragons', finaleId: 377 },
     { questId: 'edinburgh-royal-mile-bobby', dir: 'edinburghRoyalMileBobby', finaleId: 378 },
+    // Пакет G3 — finaleId сверен по уникальному русскому тексту финала 2026-12-12 (#3920)
+    { questId: 'almaty-kids-apple-keeper', dir: 'almatyKidsAppleKeeper', finaleId: 387 },
+    { questId: 'antalya-karaalioglu-hidirlik', dir: 'antalyaKaraaliogluHidirlik', finaleId: 388 },
+    { questId: 'minsk-kids-chelyuskintsev-railway', dir: 'minskKidsChelyuskintsevRailway', finaleId: 389 },
+    { questId: 'minsk-osmolovka-opera', dir: 'minskOsmolovkaOpera', finaleId: 390 },
     // Легенды, рождественская волна и Выборг (237–284, 289–290) — finaleId сверен по тексту финала 2026-11-08 (#3184)
     { questId: 'vitebsk-dark-chronicle', dir: 'vitebskDarkChronicle', finaleId: 237 },
     { questId: 'grodno-royal-shadows', dir: 'grodnoRoyalShadows', finaleId: 238 },
