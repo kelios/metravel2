@@ -323,10 +323,14 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     gap: DESIGN_TOKENS.spacing.xs,
   },
+  // Пара кнопок не сжимается уже своего текста: с базой 176 и `flexShrink: 1`
+  // на 360–390 ей доставалось ~200 px, и «Отклонить» ломалось посреди слова
+  // («Отклонит / ь»). База по содержимому: не влезает рядом с «Подробнее» —
+  // ряд (`buttonsRowMobile`, wrap) уносит пару целиком на свою строку.
   choicesMobile: {
-    flexBasis: 176,
+    flexBasis: 'auto',
     flexGrow: 1,
-    flexShrink: 1,
+    flexShrink: 0,
   },
   button: {
     borderRadius: DESIGN_TOKENS.radii.pill,
@@ -336,8 +340,11 @@ const styles = StyleSheet.create({
     // bump only these two to a ≥44px tap target without touching the shared sm variant.
     minHeight: 44,
   },
+  // Не `flex: 1` (база 0%): кнопка шириной по тексту, лишнее место делят поровну.
   buttonMobile: {
-    flex: 1,
+    flexBasis: 'auto',
+    flexGrow: 1,
+    flexShrink: 0,
     minWidth: 44,
     paddingHorizontal: DESIGN_TOKENS.spacing.sm,
   },
