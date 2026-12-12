@@ -246,6 +246,16 @@ The guard prints the chosen ceiling for every declared variant in each report
 — ceiling N requests / X KB brotli`; the JSON report carries the same as
 `eagerRouteVariantChoices`.
 
+A variant also carries `maxExtraFiles` (#3680): the files the build with the
+screen may emit above `all.maxFiles`, which holds the build without it. The
+guard applies the allowance under the same rule as the variant's eager rows.
+The planner prices a route held by an active variant as an ordinary route
+(shared-byte allowance, request pressure against the variant pin), not as an
+isolated byte-pinned one: the screen shares its code with the rest of the
+site, and isolating its route forbade every merge of that code. Both builds of
+one revision are checked by `npm run guard:bundle-budget:variants -- <sha>`,
+the last step of `release:check`.
+
 The verdict on request pins belongs to the guard on the release build. The
 planner does not abort an export whose planned chunks stand above a request
 pin: it leaves that plan unrefined and logs `[granular-chunks] eager request

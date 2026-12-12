@@ -611,6 +611,86 @@ describe('byte-pinned route isolation (#3527)', () => {
     expect(merged.requiredChunksByEntryPath.get(at('app/map.tsx')).flatMap(names)).toContain('mapOnly.ts')
   })
 
+  // #3680: /assistant has a byte row and delivers its lazy screen in its own HTML. Isolated, it
+  // forbade every merge of the code the screen shares with other routes, and those routes paid in
+  // requests (SSR export with the assistant: 297 files, four request pins red).
+  describe('a route held by an active variant (#3680)', () => {
+    const home = 'app/index.tsx'
+    const route = 'app/assistant.tsx'
+    const screen = 'components/Screen.tsx'
+    const variantPolicy = (withVariant: boolean): Policy => ({
+      ...policy,
+      maxRequestsByRoute: { 'index.html': 7, 'assistant.html': 7 },
+      maxBrotliKBByRoute: { 'assistant.html': 394.3 },
+      ...(withVariant
+        ? { routeVariants: { 'assistant.html': { whenEntry: screen, whenHtml: 'data-testid="screen"', maxRequests: 9, maxBrotliKB: 578.9, maxExtraFiles: 0 } } }
+        : {}),
+    })
+    const planWith = (screenInBuild: boolean) => {
+      const entries: [string, 'initial' | 'dynamic'][] = [
+        ['entry.js', 'initial'], [home, 'dynamic'], [route, 'dynamic'], ['app/map.tsx', 'dynamic'], ['lazy.ts', 'dynamic'],
+        ...(screenInBuild ? [[screen, 'dynamic'] as [string, 'dynamic']] : []),
+      ]
+      const plan = makePlan(entries, [
+        [[0], ['entry.js']],
+        [[1], [home]],
+        [[2], [route]],
+        [[3], ['app/map.tsx']],
+        ...(screenInBuild ? [[[5], [screen]] as [number[], string[]]] : []),
+        // Shared by the map and the screen when the build has it; otherwise by the map and a lazy entry.
+        [screenInBuild ? [3, 5] : [3, 4], ['screenAndMap.ts']],
+        [[3, 4], ['mapOnly.ts']],
+        [[2, 3], ['routeAndMap.ts']],
+      ])
+      setFactory(plan, 'screenAndMap.ts', 10000)
+      setFactory(plan, 'mapOnly.ts', 3000)
+      setFactory(plan, 'routeAndMap.ts', 3000)
+      return plan
+    }
+    const merge = (screenInBuild: boolean, withVariant: boolean) =>
+      withPolicy(variantPolicy(withVariant), async () => mergeGranularChunkPlan(planWith(screenInBuild), context, { routeLazyScreens: [[route, screen]] }))
+    const delivered = (merged: { requiredChunksByEntryPath: Map<string, Atom[]> }) =>
+      merged.requiredChunksByEntryPath.get(at(route))!.flatMap(names)
+
+    it('is priced as an ordinary route: the code its screen shares may merge with code the route does not reach', async () => {
+      const merged = await merge(true, true)
+      expect(chunkOf(merged, 'screenAndMap.ts')).toBe(chunkOf(merged, 'mapOnly.ts'))
+      // The screen still arrives with the route, and the merged file brings the map's own code along.
+      expect(delivered(merged)).toEqual(expect.arrayContaining([route, screen, 'screenAndMap.ts', 'mapOnly.ts']))
+      // The map loads its route file and one shared file.
+      expect(merged.requiredChunksByEntryPath.get(at('app/map.tsx'))).toHaveLength(2)
+    })
+
+    it('stays isolated while no variant holds it: the same build without the variant row keeps the groups apart', async () => {
+      const merged = await merge(true, false)
+      expect(chunkOf(merged, 'screenAndMap.ts')).not.toBe(chunkOf(merged, 'mapOnly.ts'))
+      expect(delivered(merged)).not.toContain('mapOnly.ts')
+    })
+
+    it('stays isolated in the build without the screen: the declared variant is not active', async () => {
+      const merged = await merge(false, true)
+      // Nothing the route does not reach may join the group it loads.
+      expect(chunkOf(merged, 'routeAndMap.ts')).not.toBe(chunkOf(merged, 'mapOnly.ts'))
+      expect(delivered(merged)).toEqual(expect.arrayContaining([route, 'routeAndMap.ts']))
+      expect(delivered(merged)).not.toContain('mapOnly.ts')
+      expect(delivered(merged)).not.toContain('screenAndMap.ts')
+    })
+
+    it('leaves the other byte-pinned routes isolated in the build with the screen', async () => {
+      const plan = planWith(true)
+      // The home page starts to share a group with the map: it still takes none of the map's own code.
+      const homeAndMap = { ownerEntries: 0b1010n, modules: new Set([mod('homeAndMap.ts')]) }
+      plan.rawAtoms.push(homeAndMap)
+      for (const module of homeAndMap.modules) plan.dependentEntriesByModule.set(module, homeAndMap.ownerEntries)
+      setFactory(plan, 'homeAndMap.ts', 3000)
+      const merged = await withPolicy(variantPolicy(true), async () => mergeGranularChunkPlan(plan, context, { routeLazyScreens: [[route, screen]] }))
+      const homeFiles = merged.requiredChunksByEntryPath.get(at(home)).flatMap(names)
+      expect(homeFiles).toContain('homeAndMap.ts')
+      expect(homeFiles).not.toContain('mapOnly.ts')
+      expect(homeFiles).not.toContain('screenAndMap.ts')
+    })
+  })
+
   it('keeps a marker-owned shared payload separate and reserves its placement key', async () => {
     const layout = 'app/_layout.tsx'
     const home = 'app/index.tsx'
@@ -947,7 +1027,7 @@ type Policy = {
   htmlRoutes: boolean; maxRequests: number; maxBrotliKB: number; tolerancePct: number
   requestPinReserve?: number | string
   maxRequestsByRoute: Record<string, number>; maxBrotliBytesByRoute: Record<string, number>; maxBrotliKBByRoute?: Record<string, number>
-  routeVariants?: Record<string, { whenEntry: string; whenHtml: string; maxRequests: number; maxBrotliKB: number }>
+  routeVariants?: Record<string, { whenEntry: string; whenHtml: string; maxRequests: number; maxBrotliKB: number; maxExtraFiles: number }>
 }
 async function withPolicy<T>(policy: Policy, action: () => Promise<T>, chunks?: Record<string, { marker: string }>) {
   const exists = fs.existsSync
@@ -1431,7 +1511,7 @@ describe('request pin of a route that delivers its lazy screen (#3370)', () => {
   const policyOf = (without: number, variant?: number): Policy => ({
     htmlRoutes: true, maxRequests: 27, maxBrotliKB: 1000, tolerancePct: 0, maxBrotliBytesByRoute: {},
     maxRequestsByRoute: { [PIN]: without }, maxBrotliKBByRoute: { [PIN]: 900 },
-    ...(variant == null ? {} : { routeVariants: { [PIN]: { whenEntry: SCREEN, whenHtml: 'data-testid="assistant-screen"', maxRequests: variant, maxBrotliKB: 950 } } }),
+    ...(variant == null ? {} : { routeVariants: { [PIN]: { whenEntry: SCREEN, whenHtml: 'data-testid="assistant-screen"', maxRequests: variant, maxBrotliKB: 950, maxExtraFiles: 0 } } }),
   })
   // What the planner reports when the planned chunks of the route are above the pin it priced them against.
   const overPin = async (withScreenInBuild: boolean, policy: Policy) => {

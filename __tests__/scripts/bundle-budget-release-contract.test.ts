@@ -35,13 +35,15 @@ const MAX_EAGER_ROUTE_BROTLI_KB: Record<string, number> = {
 // that has it (prod-like build with the flag: 19 requests, 592698 B Brotli; no spare). The planner and the
 // guard pick the rows from the build itself (scripts/lib/eagerRouteVariants.js). Exact match: a raise, another
 // entry or a new variant has to change this literal.
-const EAGER_ROUTE_VARIANTS: Record<string, { whenEntry: string; whenHtml: string; maxRequests: number; maxBrotliKB: number }> = {
+const EAGER_ROUTE_VARIANTS: Record<string, { whenEntry: string; whenHtml: string; maxRequests: number; maxBrotliKB: number; maxExtraFiles: number }> = {
   '(tabs)/assistant.html': {
     whenEntry: 'components/screens/assistant/AssistantScreen.tsx',
     // The guard applies the variant only when the route's HTML renders the screen (broken gate #2738).
     whenHtml: 'data-testid="assistant-screen"',
     maxRequests: 21,
     maxBrotliKB: 578.9,
+    // #3680: files the build with the screen may emit above all.maxFiles (296 against 284 measured on 20dd8ef4b).
+    maxExtraFiles: 12,
   },
 }
 // Full delivery of the canonical SSR export, including the Metro runtime's
@@ -246,8 +248,9 @@ const validateCommittedBudget = (configPath: string, pinSourcePath = contractTes
       throw new Error(`bundle budget.eager.maxBrotliKBByRoute.${route} must stay at or below ${Math.min(ceiling, eagerBrotliKB)} KiB.`)
     }
   }
-  const variants = readRouteVariants(eager) as { route: string; whenEntry: string; whenHtml: string; maxRequests: number; maxBrotliKB: number }[]
-  const committedVariants = Object.fromEntries(variants.map(({ route, whenEntry, whenHtml, maxRequests, maxBrotliKB }) => [route, { whenEntry, whenHtml, maxRequests, maxBrotliKB }]))
+  const variants = readRouteVariants(eager) as { route: string; whenEntry: string; whenHtml: string; maxRequests: number; maxBrotliKB: number; maxExtraFiles: number }[]
+  const committedVariants = Object.fromEntries(variants.map(({ route, whenEntry, whenHtml, maxRequests, maxBrotliKB, maxExtraFiles }) =>
+    [route, { whenEntry, whenHtml, maxRequests, maxBrotliKB, maxExtraFiles }]))
   if (JSON.stringify(sortedRecord(committedVariants)) !== JSON.stringify(sortedRecord(EAGER_ROUTE_VARIANTS))) {
     throw new Error('bundle budget.eager.routeVariants must match the committed test pin exactly.')
   }
@@ -374,20 +377,23 @@ describe('bundle budget release contract', () => {
       } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
     }
 
-    it('pins both builds of /assistant: 10 requests / 394.3 KiB without the screen, 21 / 578.9 with it', () => {
+    it('pins both builds of /assistant: 10 requests / 394.3 KiB without the screen, 21 / 578.9 and 12 more files with it', () => {
       const eager = requireRecord(validateCommittedBudget(budgetPath).eager, 'bundle budget.eager')
       expect(requireRecord(eager.maxRequestsByRoute, 'requests')[ASSISTANT]).toBe(10)
       expect(requireRecord(eager.maxBrotliKBByRoute, 'bytes')[ASSISTANT]).toBe(394.3)
       expect(requireRecord(eager.routeVariants, 'variants')[ASSISTANT]).toEqual(
-        { whenEntry: 'components/screens/assistant/AssistantScreen.tsx', whenHtml: 'data-testid="assistant-screen"', maxRequests: 21, maxBrotliKB: 578.9 },
+        { whenEntry: 'components/screens/assistant/AssistantScreen.tsx', whenHtml: 'data-testid="assistant-screen"', maxRequests: 21, maxBrotliKB: 578.9, maxExtraFiles: 12 },
       )
     })
 
     it.each<[string, (eager: Record<string, Record<string, unknown>>) => void, string]>([
       ['one more request with the screen', (eager) => { (eager.routeVariants[ASSISTANT] as { maxRequests: number }).maxRequests += 1 }, 'routeVariants must match the committed test pin exactly'],
       ['0.1 KiB more with the screen', (eager) => { (eager.routeVariants[ASSISTANT] as { maxBrotliKB: number }).maxBrotliKB = 579 }, 'routeVariants must match the committed test pin exactly'],
+      ['one more file with the screen', (eager) => { (eager.routeVariants[ASSISTANT] as { maxExtraFiles: number }).maxExtraFiles += 1 }, 'routeVariants must match the committed test pin exactly'],
+      ['a file allowance that is not a count', (eager) => { (eager.routeVariants[ASSISTANT] as { maxExtraFiles: number }).maxExtraFiles = -1 }, 'maxExtraFiles must be a non-negative integer'],
+      ['the file allowance removed', (eager) => { delete (eager.routeVariants[ASSISTANT] as { maxExtraFiles?: number }).maxExtraFiles }, 'must define exactly'],
       ['another entry choosing the variant', (eager) => { (eager.routeVariants[ASSISTANT] as { whenEntry: string }).whenEntry = 'components/screens/NotFoundContent.tsx' }, 'routeVariants must match the committed test pin exactly'],
-      ['a variant for another route', (eager) => { eager.routeVariants['(tabs)/travels/[param].html'] = { whenEntry: 'components/screens/assistant/AssistantScreen.tsx', whenHtml: 'data-testid="assistant-screen"', maxRequests: 27, maxBrotliKB: 690 } }, 'routeVariants must match the committed test pin exactly'],
+      ['a variant for another route', (eager) => { eager.routeVariants['(tabs)/travels/[param].html'] = { whenEntry: 'components/screens/assistant/AssistantScreen.tsx', whenHtml: 'data-testid="assistant-screen"', maxRequests: 27, maxBrotliKB: 690, maxExtraFiles: 0 } }, 'routeVariants must match the committed test pin exactly'],
       ['another screen marker', (eager) => { (eager.routeVariants[ASSISTANT] as { whenHtml: string }).whenHtml = '<html' }, 'routeVariants must match the committed test pin exactly'],
       ['the variant removed', (eager) => { delete (eager as Record<string, unknown>).routeVariants }, 'routeVariants must match the committed test pin exactly'],
       ['one more request without the screen', (eager) => { eager.maxRequestsByRoute[ASSISTANT] = 11 }, 'eager request limits must match the committed test pin exactly'],
@@ -456,6 +462,8 @@ describe('bundle budget release contract', () => {
           reason: withScreen ? 'chunk in the build and screen in the route HTML' : screen ? 'chunk in the build, screen not in the route HTML' : 'no chunk in the build',
           maxRequests: withScreen ? variant.maxRequests : 10,
           maxBrotliKB: withScreen ? variant.maxBrotliKB : requireRecord(committed.maxBrotliKBByRoute, 'bytes')[ASSISTANT],
+          // #3680: the file allowance belongs to the build that renders the screen, like the two eager rows.
+          maxExtraFiles: withScreen ? variant.maxExtraFiles : 0,
         }])
         // The same choice is a line of the text report - the one a deploy log keeps.
         const text = runNodeCli([guardScriptPath], { BUNDLE_BUDGET_JS_DIR: jsDir, BUNDLE_BUDGET_HTML_DIR: htmlDir, BUNDLE_BUDGET_CONFIG: testBudgetPath }).stdout

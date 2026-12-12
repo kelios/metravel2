@@ -17,7 +17,8 @@
  * The merge therefore prices every pair in bytes (#3316): it takes the pair
  * that adds the least foreign code per saved request, prioritizing routes
  * still above their request pins. Routes with per-route byte ceilings may
- * receive no foreign factories; other routes retain the shared-byte allowance.
+ * receive no foreign factories; other routes retain the shared-byte allowance,
+ * a route held by an active variant row among them (#3680).
  * Lazy import() groups sit on no HTML route (#3375): they share that budget
  * per async entry instead of being glued into one file by the empty route key.
  */
@@ -458,7 +459,9 @@ function mergeLazyGroupsWithinForeignBudget(groups, budgetBytes, stats, reserved
 // fallback, with the focused field in it. A route listed here REQUIRES the chunks of its
 // lazy screen: they stand in its <script> set before the entry file, so Expo's loader
 // resolves that import() synchronously (`_result`) and the boundary hydrates in place.
-// Only requirements change: grouping, owners and every other route's files stay as planned.
+// Owners stay as planned and the screen stays an import() of its own. The route counts as a
+// consumer of everything the screen reaches (`eagerRouteCoverage`), so the merge prices the
+// screen's shared code for this route too - see the isolation rule in `mergeGranularChunkPlan`.
 // Paths are relative to the project root; a pair whose route or screen is not an entry
 // point of this build (the feature is compiled out) is skipped.
 const ROUTE_EAGER_LAZY_SCREENS = Object.freeze([
@@ -529,11 +532,22 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   const { coverage, words, routes } = createRouteCoverage(entryPaths, applicationDir)
   const lazyScreens = resolveRouteLazyScreens(root, routeLazyScreens)
   const budget = readBundleBudget(root)
-  const policy = eagerRoutePolicy(budget, root, entryPathSet)
+  const resolved = resolveEagerRoutes(budget, root, entryPathSet)
+  const policy = resolved?.policy
   const sharedChunkMarkers = readSharedChunkMarkers(budget)
   const bytePinned = bytePinnedRouteKeys(policy)
-  const isolatedRoutes = new Set(routes.flatMap((route, index) => bytePinned.has(sourceRouteKey(route, applicationDir)) ? [index] : []))
-  const deliveryCoverage = isolatedRoutes.size ? eagerRouteCoverage(coverage, lazyScreens) : coverage
+  const variantHeld = new Set((resolved?.active ?? []).map((variant) => requestRouteKey(variant.route)))
+  const pinnedRoutes = routes.flatMap((route, index) => bytePinned.has(sourceRouteKey(route, applicationDir)) ? [index] : [])
+  // #3680: a byte-pinned route takes no foreign factories (#3527) - except a route held by an
+  // active variant. That route delivers a whole lazy screen, and the screen shares its code with
+  // the rest of the site: with the route isolated, none of that shared code may merge with a
+  // group the route does not reach, and every route that uses it pays in requests (SSR export
+  // of 20dd8ef4b with the assistant: 297 files, profile 30 > 28, quests 21 > 19, roulette
+  // 24 > 23, trips/plan/[id] 28 > 24; without the isolation 296 files and every route within
+  // its planning target). Such a route is priced as an ordinary one: the shared-byte allowance
+  // and the request pressure against its variant pin. Its byte row stays with the guard.
+  const isolatedRoutes = new Set(pinnedRoutes.filter((index) => !variantHeld.has(sourceRouteKey(routes[index], applicationDir))))
+  const deliveryCoverage = pinnedRoutes.length ? eagerRouteCoverage(coverage, lazyScreens) : coverage
   const coverageByEntry = entryPaths.map((entry) => deliveryCoverage.get(entry))
   const entryIndex = new Map(entryPaths.map((entryPath, index) => [entryPath, index]))
   const webAliases = entryPaths.flatMap((entryPath, index) => {
@@ -559,7 +573,7 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
     // modules belong to the entry bundle. A named layout can absorb a shared
     // group when both already serve the same routes.
     const ownerPath = entryPaths[owners[0]]
-    const layout = isolatedRoutes.size > 0 && owners.length === 1 && ownerPath.startsWith(applicationDir + path.sep) &&
+    const layout = pinnedRoutes.length > 0 && owners.length === 1 && ownerPath.startsWith(applicationDir + path.sep) &&
       LAYOUT_FILE.test(path.basename(ownerPath))
     if ((!layout && owners.length < 2) || (atom.ownerEntries & initialOwners) !== 0n) {
       chunks.push(atom)
@@ -608,7 +622,7 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
     return mergeGroups(layout, group)
   })
   for (const layout of standaloneLayouts) chunks.push(layout.atoms[0])
-  const limits = isolatedRoutes.size ? plannedRequestLimits(policy, requestLimits(policy, routes, applicationDir)) : null
+  const limits = pinnedRoutes.length ? plannedRequestLimits(policy, requestLimits(policy, routes, applicationDir)) : null
   const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
   const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners)
   const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats, reservedOwners)
@@ -708,9 +722,14 @@ function hasChunkMarker(chunk, markers) {
     typeof data?.code === 'string' && markers.some((marker) => data.code.includes(marker))))
 }
 
-function eagerRoutePolicy(budget, root, entryPathSet) {
+/** The eager policy of THIS plan and the variants it is held by (./eagerRouteVariants.js). */
+function resolveEagerRoutes(budget, root, entryPathSet) {
   return budget?.eager &&
-    resolveEagerRoutePolicy(budget.eager, (variant) => entryPathSet.has(path.join(root, variant.whenEntry))).policy
+    resolveEagerRoutePolicy(budget.eager, (variant) => entryPathSet.has(path.join(root, variant.whenEntry)))
+}
+
+function eagerRoutePolicy(budget, root, entryPathSet) {
+  return resolveEagerRoutes(budget, root, entryPathSet)?.policy
 }
 
 function bytePinnedRouteKeys(policy) {

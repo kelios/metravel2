@@ -13,10 +13,13 @@
  *
  * `eager.routeVariants` in config/bundle-budget.json names the second set:
  *
- *   "(tabs)/assistant.html": { "whenEntry": "<source of the lazy screen>", "whenHtml": "<marker the screen renders>", "maxRequests": N, "maxBrotliKB": N }
+ *   "(tabs)/assistant.html": { "whenEntry": "<source of the lazy screen>", "whenHtml": "<marker the screen renders>", "maxRequests": N, "maxBrotliKB": N, "maxExtraFiles": N }
  *
  * `maxRequestsByRoute` / `maxBrotliKBByRoute` keep the rows of the build WITHOUT
- * the entry; a build that HAS it is held by the variant rows instead. The choice
+ * the entry; a build that HAS it is held by the variant rows instead. `maxExtraFiles`
+ * (#3680) is the same split for the release file count: `all.maxFiles` holds the build
+ * without the entry, and the build with it may emit that many files more - the entry
+ * points of the screen and the shared files its code is planned into. The choice
  * is made from the build itself, never from the environment: the planner sees the
  * entry point in its plan, the guard sees the chunk Expo names after that source
  * file. An environment variable is not the same fact - Metro compiles the screen
@@ -35,7 +38,7 @@
 
 const path = require('path')
 
-const VARIANT_KEYS = ['maxBrotliKB', 'maxRequests', 'whenEntry', 'whenHtml']
+const VARIANT_KEYS = ['maxBrotliKB', 'maxExtraFiles', 'maxRequests', 'whenEntry', 'whenHtml']
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/
 
 /** Expo names an async entry chunk after its source file: basename without the extension. */
@@ -55,7 +58,7 @@ function readRouteVariants(policy) {
   return Object.entries(declared).map(([route, variant]) => {
     if (!variant || typeof variant !== 'object' || Array.isArray(variant)) fail(`${route} must be an object`)
     if (Object.keys(variant).sort().join() !== VARIANT_KEYS.join()) fail(`${route} must define exactly ${VARIANT_KEYS.join(', ')}`)
-    const { whenEntry, whenHtml, maxRequests, maxBrotliKB } = variant
+    const { whenEntry, whenHtml, maxRequests, maxBrotliKB, maxExtraFiles } = variant
     if (typeof whenEntry !== 'string' || !SOURCE_FILE.test(whenEntry) || path.posix.normalize(whenEntry) !== whenEntry ||
         whenEntry.startsWith('/') || whenEntry.startsWith('..') || whenEntry.includes('\\')) {
       fail(`${route}.whenEntry must be a source file path relative to the project root`)
@@ -70,7 +73,8 @@ function readRouteVariants(policy) {
     if (!Number.isFinite(maxBrotliKB) || maxBrotliKB <= 0 || (policy.maxBrotliKB != null && maxBrotliKB > policy.maxBrotliKB)) {
       fail(`${route}.maxBrotliKB must be above zero and at most maxBrotliKB`)
     }
-    return { route, whenEntry, whenHtml, chunk: variantChunkName(whenEntry), maxRequests, maxBrotliKB }
+    if (!Number.isInteger(maxExtraFiles) || maxExtraFiles < 0) fail(`${route}.maxExtraFiles must be a non-negative integer`)
+    return { route, whenEntry, whenHtml, chunk: variantChunkName(whenEntry), maxRequests, maxBrotliKB, maxExtraFiles }
   })
 }
 
@@ -80,7 +84,8 @@ function readRouteVariants(policy) {
  *   (planner: an entry point of the plan; guard: an emitted chunk named `variant.chunk` AND
  *   `variant.whenHtml` in the route's HTML)
  * @returns `{ policy, active }`: the policy with the rows of every present variant in place of
- *   the base rows, and those variants; the input object is not modified
+ *   the base rows, and those variants; the input object is not modified. The file allowance is
+ *   not an eager row: read it with `variantExtraFiles(active)`
  */
 function resolveEagerRoutePolicy(policy, hasEntry) {
   const active = readRouteVariants(policy).filter((variant) => hasEntry(variant))
@@ -94,4 +99,9 @@ function resolveEagerRoutePolicy(policy, hasEntry) {
   return { policy: { ...policy, maxRequestsByRoute, maxBrotliKBByRoute }, active }
 }
 
-module.exports = { readRouteVariants, resolveEagerRoutePolicy, variantChunkName }
+/** Files the builds of these active variants may emit above `all.maxFiles`. */
+function variantExtraFiles(active) {
+  return active.reduce((files, variant) => files + variant.maxExtraFiles, 0)
+}
+
+module.exports = { readRouteVariants, resolveEagerRoutePolicy, variantChunkName, variantExtraFiles }

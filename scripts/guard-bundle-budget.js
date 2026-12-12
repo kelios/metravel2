@@ -25,7 +25,7 @@ const { parseExpression } = require('@babel/parser')
 const { createReportContext, roundedByteLimit } = require('./lib/bundleBudgetReport')
 const { registryFromSources, stripCompactChunkMetadata } = require('./lib/webChunkMetadataArtifact')
 const { compressedSizesSync } = require('./lib/compressedSizes')
-const { readRouteVariants, resolveEagerRoutePolicy } = require('./lib/eagerRouteVariants')
+const { readRouteVariants, resolveEagerRoutePolicy, variantExtraFiles } = require('./lib/eagerRouteVariants')
 
 const repoRoot = path.join(__dirname, '..')
 const DEFAULT_TOLERANCE_PCT = 5
@@ -673,6 +673,7 @@ let activeRouteVariants = []
 // #3479: every declared variant with the ceiling this build is held by. The deploy log has to say which of
 // the two rows of a route was chosen - "with the screen" or "without it" - not only when the variant is on.
 let routeVariantChoices = []
+const variantDelivery = new Map()
 const shippedWithoutScreen = []
 const routeHtmlHas = (route, marker) =>
   [route, toRouteKey(route)].some((relative) => {
@@ -681,13 +682,22 @@ const routeHtmlHas = (route, marker) =>
   })
 if (budget.eager) {
   try {
+    const variants = readRouteVariants(budget.eager)
+    for (const variant of variants) {
+      variantDelivery.set(toRouteKey(variant.route), {
+        chunk: variant.chunk,
+        marker: variant.whenHtml,
+        emitted: files.some((file) => logicalName(file) === variant.chunk),
+        documents: [],
+      })
+    }
     const resolved = resolveEagerRoutePolicy(budget.eager, (variant) => {
-      if (!files.some((file) => logicalName(file) === variant.chunk)) return false
+      if (!variantDelivery.get(toRouteKey(variant.route)).emitted) return false
       if (routeHtmlHas(variant.route, variant.whenHtml)) return true
       shippedWithoutScreen.push(variant)
       return false
     })
-    routeVariantChoices = readRouteVariants(budget.eager).map((variant) => {
+    routeVariantChoices = variants.map((variant) => {
       const withScreen = resolved.active.some((active) => active.route === variant.route)
       return {
         route: toRouteKey(variant.route),
@@ -700,6 +710,7 @@ if (budget.eager) {
             : 'no chunk in the build',
         maxRequests: resolved.policy.maxRequestsByRoute[variant.route],
         maxBrotliKB: resolved.policy.maxBrotliKBByRoute[variant.route],
+        maxExtraFiles: withScreen ? variant.maxExtraFiles : 0,
       }
     })
     budget.eager = resolved.policy
@@ -859,7 +870,12 @@ if (budget.total) {
 // this row keeps the export itself from growing unnoticed.
 if (budget.all) {
   check('ALL (raw)', toKB(allRaw), budget.all.maxRawKB, tol, allRaw)
-  checkCount('ALL (files)', files.length, budget.all.maxFiles)
+  // #3680: `all.maxFiles` holds the build without a variant's screen. The build that renders it
+  // emits the screen's entry points and the shared files its code is planned into: that many files
+  // more, and only when the variant is active by the same rule as its eager rows.
+  if (budget.all.maxFiles != null) {
+    checkCount('ALL (files)', files.length, budget.all.maxFiles + variantExtraFiles(activeRouteVariants))
+  }
 }
 
 const eagerChunkNames = Array.isArray(budget?.eager?.chunks) ? budget.eager.chunks : []
@@ -911,6 +927,11 @@ if (budget?.eager?.htmlRoutes === true) {
           })
           .filter(Boolean),
       )
+      const variant = variantDelivery.get(toRouteKey(path.relative(htmlDir, htmlFile).split(path.sep).join('/')))
+      if (variant) variant.documents.push({
+        rendered: html.includes(variant.marker),
+        initial_script: [...scriptFiles].some((file) => logicalName(file) === variant.chunk),
+      })
       if (!scriptFiles.size) continue
       const result = {
         raw: 0,
@@ -1127,6 +1148,7 @@ if (report) {
       requests: eagerRequestsPage === null ? null : eagerRequests,
       requests_route: eagerRequestsPage,
       requests_by_route: Object.fromEntries(allRouteRequests),
+      route_variants: Object.fromEntries(variantDelivery),
       payload_routes: Object.fromEntries(Object.keys(budget?.eager?.payloadRoutes || {}).map((name) => [name, payloadRouteCounts.get(name) || { routes: null, total: null }])),
     },
   }
@@ -1206,7 +1228,8 @@ if (JSON_OUT) {
   for (const variant of routeVariantChoices) {
     console.log(
       `  eager route variant (${variant.route}): ${variant.choice === 'with-screen' ? 'WITH' : 'WITHOUT'} the ${variant.chunk} screen ` +
-        `(${variant.reason}) — ceiling ${variant.maxRequests} requests / ${variant.maxBrotliKB} KB brotli`,
+        `(${variant.reason}) — ceiling ${variant.maxRequests} requests / ${variant.maxBrotliKB} KB brotli` +
+        (variant.maxExtraFiles ? ` / ${variant.maxExtraFiles} files above all.maxFiles` : ''),
     )
   }
   for (const [name, bytes] of exactChunkBrotli) {
