@@ -11,7 +11,9 @@
  *     [--api-url=https://metravel.by] [--token=…]
  */
 
+const fs = require('node:fs');
 const path = require('path');
+const { assertQuestCoverAspect } = require('./lib/questCoverAspect');
 
 const { rethrowTerminalAuthError, createToolSession, TokenError  } = require('./lib/metravel-tool-session');
 
@@ -26,7 +28,7 @@ Usage:
 Options:
   --source-file <file>  локальный data-файл квестов (обязателен)
   --dry-run             репетиция: печатает POST-и, на прод ничего не пишет
-  --apply               боевая запись на прод (нужен токен)
+  --apply               боевая запись; для нового квеста нужен assets/quests/<camelCaseId>/cover.png
   --api-url <url>       адрес прода (по умолчанию https://metravel.by)
   --token <token>       токен; по умолчанию METRAVEL_TOKEN или ~/.metravel_token
   --help, -h            напечатать эту справку и выйти`;
@@ -65,13 +67,26 @@ function toBackendDecimal(value) {
     return Number(num.toFixed(6)).toString();
 }
 
-async function apiPost(endpoint, payload) {
-    const headers = { 'Content-Type': 'application/json' };
+async function apiPost(endpoint, payload, coverPath) {
     if (isDryRun) {
         console.log(`  [DRY] POST ${endpoint}`, JSON.stringify(payload).substring(0, 160));
         return { id: Math.floor(Math.random() * 1000) };
     }
-    const response = await SESSION.request(endpoint, { method: 'POST', headers, body: JSON.stringify(payload) });
+    let body;
+    let headers;
+    if (coverPath) {
+        body = new FormData();
+        for (const [name, value] of Object.entries(payload)) {
+            if (value === undefined) continue;
+            const serialized = typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value ?? '');
+            body.append(name, serialized);
+        }
+        body.append('cover_image', new Blob([fs.readFileSync(coverPath)], { type: 'image/png' }), 'cover.png');
+    } else {
+        headers = { 'Content-Type': 'application/json' };
+        body = JSON.stringify(payload);
+    }
+    const response = await SESSION.request(endpoint, { method: 'POST', headers, body });
     if (!response.ok) {
         throw new TokenError('response', { status: response.status });
     }
@@ -86,6 +101,31 @@ async function apiGet(endpoint) {
         throw new TokenError('response', { status: response.status });
     }
     return response.json();
+}
+
+// Проверяем всю партию до первого POST: в одном data-файле бывают несколько квестов.
+async function prepareQuests(quests) {
+    const prepared = [];
+    for (const quest of quests) {
+        let bundle;
+        try {
+            bundle = await apiGet(`/api/quests/by-quest-id/${encodeURIComponent(quest.quest_id)}/`);
+        } catch (error) {
+            if (!(error instanceof TokenError && error.status === 404)) throw error;
+        }
+        let coverPath;
+        if (!isDryRun && !bundle?.id) {
+            if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(quest.quest_id)) {
+                throw new Error(`Невозможно определить каталог обложки для quest_id: ${quest.quest_id}`);
+            }
+            const assetDir = quest.quest_id.replace(/-([a-z0-9])/g, (_, char) => char.toUpperCase());
+            coverPath = path.resolve(__dirname, '../assets/quests', assetDir, 'cover.png');
+            if (!fs.existsSync(coverPath)) throw new Error(`Нет обложки нового квеста: ${coverPath}`);
+            assertQuestCoverAspect(coverPath);
+        }
+        prepared.push({ quest, bundle, coverPath });
+    }
+    return prepared;
 }
 
 // answer_pattern уже задан явно в данных как {type, value}; backend ждёт строку
@@ -177,18 +217,11 @@ async function main() {
 
     let failed = 0;
     let total = 0;
-    for (const q of QUESTS) {
+    const prepared = await prepareQuests(QUESTS);
+    for (const { quest: q, bundle: existingBundle, coverPath } of prepared) {
         console.log(`\n📋 ${q.quest_id}: "${q.title}"`);
-
-        // 0. Reuse existing quest when present
-        let questDbId;
-        let existingBundle = null;
-        try {
-            existingBundle = await apiGet(`/api/quests/by-quest-id/${encodeURIComponent(q.quest_id)}/`);
-            questDbId = existingBundle?.id;
-            if (questDbId) console.log(`  ℹ️ Quest already exists: id=${questDbId}`);
-        } catch (authError) {
-          rethrowTerminalAuthError(authError); /* not found — create below */ }
+        let questDbId = existingBundle?.id;
+        if (questDbId) console.log(`  ℹ️ Quest already exists: id=${questDbId}`);
 
         // 1. City: reuse by name (кэш прогона → API), create only if missing
         let cityId;
@@ -259,7 +292,7 @@ async function main() {
                     pet_friendly: q.meta.pet_friendly,
                     storage_key: q.storage_key,
                     status: 1,
-                });
+                }, coverPath);
                 questDbId = quest.id;
                 console.log(`  ✅ Quest: id=${questDbId}`);
             } catch (e) {

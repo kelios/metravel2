@@ -22,7 +22,7 @@ contract, and only the acceptance/status/evidence headings from
 
 ## Acceptance Loop
 
-1. Load the active sprint or requested task.
+1. Load the active sprint or requested task. For a full new quest or batch, apply “Карточка нового квеста” in `.claude/skills/metravel-quest/SKILL.md` and match the production media evidence to every delivered route.
 2. For each candidate in `testing`, read the full description, dependencies,
    blockers, and Task Contract. Any ticket in `review`, `todo`, `in_progress`,
    or `backlog` is not an acceptance candidate: route it to its owning stage and

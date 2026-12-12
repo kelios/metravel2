@@ -95,6 +95,11 @@ Missing access/device/environment также не final verdict: запроси 
 только для executable timed recheck с parameter, threshold/current value,
 trigger/earliest time и command/scenario.
 
+Для полного заказа нового квеста или волны примени «Карточка нового квеста»
+из `.claude/skills/metravel-quest/SKILL.md`. Сверь перечень заказанных маршрутов
+с ID в проверке медиа. Для каждого открой реальную обложку в карточке каталога.
+При заглушке верни исходную карточку исполнителю.
+
 ## Решение
 
 - Все ticket-owned Done gates зелёные → `done` и evidence note.

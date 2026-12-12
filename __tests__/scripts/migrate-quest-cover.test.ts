@@ -1,0 +1,95 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  makeTempDir, removeDir, runNodeCli, startStubServer, StubServer, writeJsonFile,
+} from './cli-test-utils';
+
+const scriptsDir = path.resolve('scripts');
+const png = 'iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAC0lEQVR4nGNgwAQAABQAAX3+Hu4AAAAASUVORK5CYII=';
+const quest = {
+  quest_id: 'test-rink', title: 'Каток', storage_key: 'rink', steps: [],
+  meta: { lat: 1, lng: 2, tags: ['history'], duration_min: 60, pet_friendly: false },
+  city: { name: 'Бобруйск', lat: 1, lng: 2, country: 3 },
+};
+
+describe('quest publication cover', () => {
+  let dir: string;
+  let server: StubServer;
+  let cli: string;
+  const source = 'quests.json';
+  beforeEach(async () => {
+    dir = makeTempDir('quest-cover-publish-');
+    const fixtureScripts = path.join(dir, 'scripts');
+    fs.mkdirSync(fixtureScripts);
+    fs.symlinkSync(path.join(scriptsDir, 'lib'), path.join(fixtureScripts, 'lib'), 'dir');
+    cli = path.join(fixtureScripts, 'migrate-quest-from-file.js');
+    fs.copyFileSync(path.join(scriptsDir, 'migrate-quest-from-file.js'), cli);
+    writeJsonFile(path.join(dir, source), [quest]);
+    server = await startStubServer(`
+      const fs = require('node:fs');
+      require('node:http').createServer(async (req, res) => {
+        let data;
+        if (req.method === 'POST') {
+          fs.appendFileSync(__dirname + '/writes.txt', req.url + '\\n');
+          if (req.url === '/api/quests/') {
+            const form = await new Request('http://localhost', {
+              method: 'POST', headers: req.headers, body: req, duplex: 'half',
+            }).formData();
+            const file = form.get('cover_image');
+            const fields = Object.fromEntries(form);
+            fields.cover_image = { name: file.name, type: file.type, data: Buffer.from(await file.arrayBuffer()).toString('base64') };
+            fs.writeFileSync(__dirname + '/quest-post.json', JSON.stringify(fields));
+          }
+          data = {id: 42};
+        } else if (req.url === '/api/quest-cities/') {
+          data = [];
+        } else if (req.url === '/api/quests/by-quest-id/existing/') {
+          data = {id: 18, steps: []};
+        } else {
+          res.statusCode = 404;
+          data = {};
+        }
+        res.end(JSON.stringify(data));
+      }).listen(0, '127.0.0.1', function () { console.log('PORT=' + this.address().port); });
+    `, dir);
+  });
+  afterEach(() => {
+    server?.stop();
+    removeDir(dir);
+  });
+
+  function apply() {
+    return runNodeCli([cli, '--source-file', source, '--apply', '--api-url', server.origin], {}, { cwd: dir });
+  }
+
+  function writeCover() {
+    const assetDir = path.join(dir, 'assets/quests/testRink');
+    fs.mkdirSync(assetDir, { recursive: true });
+    fs.writeFileSync(path.join(assetDir, 'cover.png'), Buffer.from(png, 'base64'));
+  }
+
+  it('creates the published quest with its raster and correctly encoded metadata in the first POST', () => {
+    writeCover();
+    expect(apply().status).toBe(0);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'quest-post.json'), 'utf8'))).toMatchObject({
+      quest_id: quest.quest_id, title: quest.title, city: '42', status: '1', tags: '{"history":true}',
+      duration_min: '60', pet_friendly: 'false', cover_image: { name: 'cover.png', type: 'image/png', data: png },
+    });
+  });
+
+  it('rejects a missing cover anywhere in the batch before city or quest creation', () => {
+    writeCover();
+    writeJsonFile(path.join(dir, source), [quest, { ...quest, quest_id: 'other-rink' }]);
+    const result = apply();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('otherRink/cover.png');
+    expect(fs.existsSync(path.join(dir, 'writes.txt'))).toBe(false);
+  });
+
+  it('accepts a content-only dry-run and leaves an existing published cover alone on apply', () => {
+    expect(runNodeCli([cli, '--source-file', source, '--dry-run'], {}, { cwd: dir }).status).toBe(0);
+    writeJsonFile(path.join(dir, source), [{ ...quest, quest_id: 'existing' }]);
+    expect(apply().status).toBe(0);
+    expect(fs.existsSync(path.join(dir, 'writes.txt'))).toBe(false);
+  });
+});

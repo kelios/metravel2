@@ -72,6 +72,7 @@ Done gate:
 
 ## Rules
 
+- For a full new quest or quest batch, apply “Карточка нового квеста” in `.claude/skills/metravel-quest/SKILL.md` to Scope, Validation and Done gate. Reconcile inherited exclusions with that contract.
 - Do not create a FE/BE task without the contract block.
 - `needs_human=true` и `Task Contract` взаимоисключающи: флаг маркирует карточку, которая целиком
   является ручным действием человека, и такая карточка пишется по

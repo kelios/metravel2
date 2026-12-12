@@ -1,5 +1,8 @@
 # Детский квест по Ошмянам. Куда спряталась башня?
 
 ```text
+Use case: обложка исторического квеста по Ошмянам для детей 8–10 лет.
+Asset type: иллюстрация гуашью и цветным карандашом, 3:2, 1536 × 1024.
+Constraints: оставить левую треть под интерфейс, исключить надписи и детали, выдающие ответы.
 Landscape cover image for a historical walking game in Ashmiany (Ошмяны), Belarus, for children aged 8–10. Create a warm hand-painted gouache and coloured-pencil illustration on textured paper, 3:2, 1536 by 1024. At the right foreground, two small hands hold opposite corners of an old cream photographic print, leaving a gap where part of the picture has torn away. Through the gap the viewer can see the same street today. A child is trying to repeat the angle of a market-square postcard whose frame has been damaged; the visible detail suggests an honest optical puzzle. In its surviving corner the print preserves a softly faded grey roof and a tiny passer-by in an old overcoat. Beyond it is a gently rolling Belarusian market town, old low pastel masonry and dark pitched roofs along a sunlit street after rain; a tiny blurred shape of a photographer in the far distance. The child's hands, old print and present-day buildings align in perspective, revealing what it feels like to rediscover a viewpoint. The left third remains quiet, low-detail sky and pastel streetscape for an interface overlay. Tender, curious, humorous, credible proportions, no fantasy towers, palaces or castles. No text, titles, labels, seals, writing, numbers, logos or watermark. Do not reveal or count the church towers. No birds, animals, coats of arms, stars, metalwork, museum exhibits, glass negatives, answers, flags or specific architectural clues.
 ```
