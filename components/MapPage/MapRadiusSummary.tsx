@@ -39,19 +39,29 @@ export function formatMapRadiusSummary(radius: string | number, source: MapAncho
 
 const NATIVE_SUMMARY_HEIGHT = 32
 const WEB_SUMMARY_HEIGHT = 44
-export const MAP_RADIUS_SUMMARY_HEIGHT = Platform.OS === 'web' ? WEB_SUMMARY_HEIGHT : NATIVE_SUMMARY_HEIGHT
 
 export function MapRadiusSummary({
   label,
   colors,
   style,
+  onBeforeChooseOrigin,
+  numberOfLines = 1,
 }: {
   label: string
   colors: ThemedColors
   style?: StyleProp<ViewStyle>
+  /** Хозяин-поповер закрывается до того, как откроется редактор старта. */
+  onBeforeChooseOrigin?: () => void
+  /** Внутри узкой карточки (поповер радиуса) подпись переносится, а не режется. */
+  numberOfLines?: number
 }) {
-  const chooseOrigin = useMapPanelStore((state) => state.requestDepartureOriginEditor)
-  const text = <Text style={[styles.text, { color: colors.text }]} numberOfLines={1}>{label}</Text>
+  const requestOriginEditor = useMapPanelStore((state) => state.requestDepartureOriginEditor)
+  const multiline = numberOfLines > 1
+  const text = (
+    <Text style={[styles.text, multiline && styles.textMultiline, { color: colors.text }]} numberOfLines={numberOfLines}>
+      {label}
+    </Text>
+  )
   if (Platform.OS !== 'web') {
     return (
       <View
@@ -69,12 +79,16 @@ export function MapRadiusSummary({
     <View pointerEvents="box-none" style={style}>
       <Pressable
         testID="map-radius-summary"
-        onPress={chooseOrigin}
+        onPress={() => {
+          onBeforeChooseOrigin?.()
+          requestOriginEditor()
+        }}
         accessibilityRole="button"
         accessibilityLabel={`${label}. ${chooseOriginLabel}`}
         style={({ pressed }) => [
           styles.container,
           styles.web,
+          multiline ? styles.webMultiline : styles.webSingleLine,
           { backgroundColor: pressed ? colors.surfaceMuted : colors.surface, borderColor: colors.border },
         ]}
       >
@@ -96,15 +110,29 @@ const styles = StyleSheet.create({
     borderRadius: NATIVE_SUMMARY_HEIGHT / 2,
   },
   web: {
-    height: WEB_SUMMARY_HEIGHT,
-    borderRadius: WEB_SUMMARY_HEIGHT / 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  // Фиксированная высота — только у однострочной пилюли: RN-web выбрасывает
+  // `height: undefined` из StyleSheet, и класс height:44px из общего стиля
+  // остался бы на многострочной, обрезая вторую строку.
+  webSingleLine: {
+    height: WEB_SUMMARY_HEIGHT,
+    borderRadius: WEB_SUMMARY_HEIGHT / 2,
+  },
+  // Высота растёт со строками; скругление — как у кнопок карточки, а не пилюли.
+  webMultiline: {
+    minHeight: WEB_SUMMARY_HEIGHT,
+    paddingVertical: 6,
+    borderRadius: 12,
   },
   text: {
     flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
+  },
+  textMultiline: {
+    lineHeight: 18,
   },
 })

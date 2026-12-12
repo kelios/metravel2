@@ -12,6 +12,7 @@ import React, { useMemo } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import { formatRadiusLabel, resolveMapRadiusKm } from '@/constants/mapConfig'
+import { MapRadiusSummary } from '@/components/MapPage/MapRadiusSummary'
 import type { ThemedColors } from '@/hooks/useTheme'
 
 import { MapMobilePopover } from './MapMobilePopover'
@@ -82,8 +83,16 @@ const MapMobileRadiusPopoverInner: React.FC<MapMobileRadiusPopoverProps> = ({
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled
       >
+        {/* Сводка «N км · город» и вход в выбор старта живут здесь, а не
+            отдельным ярусом под рядом карты: ряд — одна строка. */}
         {summary && (
-          <Text style={[styles.summary, { color: colors.text }]}>{summary}</Text>
+          <MapRadiusSummary
+            label={summary}
+            colors={colors}
+            style={styles.summary}
+            numberOfLines={2}
+            onBeforeChooseOrigin={onRequestClose}
+          />
         )}
         <View accessibilityRole="radiogroup" testID="map-mobile-radius-options">
           {radiusOptions.map((option) => {
@@ -134,10 +143,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   summary: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 14,
-    fontWeight: '600',
+    marginBottom: 4,
   },
   row: {
     minHeight: 44,

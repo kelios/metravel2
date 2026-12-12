@@ -327,7 +327,6 @@ export default function MapScreen() {
   const radiusSummary = isWeb && currentMode !== 'route' && radiusQuery
     ? formatMapRadiusSummary(radiusQuery.radius, radiusQuery.source, radiusQuery.originName)
     : undefined
-  const mobileRadiusSummaryVisible = isMobile && Boolean(radiusSummary)
   const activeFilterItems = useMemo(
     () => buildActiveFilterItems(
       quickFilters.selected, currentRadius, currentMode, currentTransport, quickFilters.categoryLabel,
@@ -362,9 +361,8 @@ export default function MapScreen() {
         filterChipsVisible: mobileFilterChipsVisible,
         offlineIndicatorVisible: isMobile && !isConnected,
         routeRowVisible: isMobileRouteMode,
-        radiusSummaryVisible: mobileRadiusSummaryVisible,
       }),
-    [insets.top, mobileFilterChipsVisible, isMobile, isConnected, isMobileRouteMode, mobileRadiusSummaryVisible],
+    [insets.top, mobileFilterChipsVisible, isMobile, isConnected, isMobileRouteMode],
   )
 
   // Radius всегда имеет непустое дефолтное значение, поэтому активность считаем

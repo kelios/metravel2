@@ -81,6 +81,39 @@ describe('Map radius summary', () => {
     expect(queryByRole('button')).toBeNull()
   })
 
+  // Поповер радиуса узкий (десктоп — 260, телефон 320 — 300): подпись области в
+  // нём переносится второй строкой, а не режется до «60 км · окр…».
+  it('wraps the area label inside the radius popover instead of truncating it', async () => {
+    const { getByText } = await render(
+      <MapMobileRadiusPopover
+        colors={getThemedColors(false)}
+        top={10}
+        minWidth={260}
+        maxWidth={260}
+        options={[{ id: '60', name: '60 км' }]}
+        currentValue="60"
+        summary={formatMapRadiusSummary('60', 'default')}
+        onSelect={jest.fn()}
+        onRequestClose={jest.fn()}
+      />,
+    )
+
+    expect(getByText('60 км · окрестности Минска').props.numberOfLines).toBe(2)
+  })
+
+  it('lets the multi-line pill grow: no fixed height, only the 44 floor', async () => {
+    const { getByTestId } = await render(
+      <MapRadiusSummary label="50 км от последнего местоположения" colors={getThemedColors(false)} numberOfLines={2} />,
+    )
+    const pill = getByTestId('map-radius-summary')
+    const style = StyleSheet.flatten(
+      typeof pill.props.style === 'function' ? pill.props.style({ pressed: false }) : pill.props.style,
+    )
+
+    expect(style.height).toBeUndefined()
+    expect(style.minHeight).toBe(44)
+  })
+
   it.each(['60', '60.9'])('shows the query radius once for ?radius=%s', async (radius) => {
     const onSelect = jest.fn()
     const onRequestClose = jest.fn()

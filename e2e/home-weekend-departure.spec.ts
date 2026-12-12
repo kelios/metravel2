@@ -41,7 +41,13 @@ for (const width of [390, 1440]) {
 
       await activate(map)
       await expect(page).toHaveURL(/\/map\?/)
-      await expect(page.getByTestId('map-radius-summary')).toContainText(/60.*Kraków/)
+      // На телефоне сводка не стоит ярусом под рядом карты (ряд — одна строка):
+      // её несёт имя кнопки ◎, а видимая пилюля живёт в поповере радиуса.
+      if (mobile) {
+        await expect(page.getByTestId('map-mobile-radius-button')).toHaveAccessibleName(/60.*Kraków/)
+      } else {
+        await expect(page.getByTestId('map-radius-summary')).toContainText(/60.*Kraków/)
+      }
     })
   })
 }

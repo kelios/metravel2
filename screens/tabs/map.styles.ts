@@ -68,6 +68,13 @@ export const MAP_PANEL_TAB_MAX_FONT_SCALE = 1.35;
 // Вертикальные поля гео-баннера на мобиле. Отдельная константа, потому что из
 // неё же считается минимальная высота баннера под абсолютный крестик (#1780).
 const GEO_BANNER_PADDING_VERTICAL_MOBILE = 7;
+/**
+ * Правое поле мобильного баннера под абсолютный крестик: right 2 + вся его
+ * 44dp-рамка. Резерв по ТАЧ-рамке, а не по видимому кружку 22: действие стоит
+ * в той же строке, и рамка крестика поверх него перехватывала бы касание
+ * правого края «Повторить» — баннер закрывался вместо повтора.
+ */
+const GEO_BANNER_CLOSE_RESERVE_MOBILE = 2 + CONTROL_SIZE;
 
 /** Right offsets of «Слои» and «Радиус» from the map edge: buttons and popovers read them. */
 export const DESKTOP_LAYERS_FAB_RIGHT = desktopMapFabRight(0);
@@ -695,12 +702,13 @@ export const getStyles = (
         // усекался до «Геолокация недо…». 520 даёт запас, чтобы статус читался
         // целиком; вне режима маршрута баннер всё равно ужимается по контенту.
         maxWidth: isMobile ? undefined : 520,
-        // #1780 — на мобиле баннер собран в две строки: статус сверху, действия
-        // снизу. Инлайновая кнопка съедала 135 pt из 355 (замер на iPhone
-        // 13 mini), и текст усекался до «Геолокация недос…». Desktop остаётся
-        // одной строкой — там ширины хватает.
-        flexDirection: isMobile ? 'column' : 'row',
-        alignItems: isMobile ? 'stretch' : 'center',
+        // Ряд карты — одна строка (12.12.2026): статус и действие стоят рядом.
+        // #1780 — при нехватке ширины (два действия, длинный статус, 320dp)
+        // действия ПЕРЕНОСЯТСЯ второй строкой, а не режут статус до
+        // «Геолокация недос…»: статус растёт первым, действия — следом.
+        flexDirection: 'row',
+        flexWrap: isMobile ? 'wrap' : 'nowrap',
+        alignItems: 'center',
         // Крестик выведен из потока, поэтому высоту баннера он больше НЕ держит.
         // Без ряда действий (status `unavailable` — ни «Повторить», ни «Открыть
         // настройки») в баннере остаётся одна строка ~15dp, и 44dp тач-таргет
@@ -708,7 +716,10 @@ export const getStyles = (
         // Пол высоты повторяет прежнюю высоту баннера с крестиком в потоке.
         minHeight: isMobile ? CONTROL_SIZE + GEO_BANNER_PADDING_VERTICAL_MOBILE * 2 : undefined,
         gap: 6,
-        paddingHorizontal: isMobile ? 10 : 14,
+        paddingLeft: isMobile ? 10 : 14,
+        // На мобиле крестик абсолютный: правое поле держит под него место в
+        // ОБЕИХ строках, поэтому действие первой строки на него не наезжает.
+        paddingRight: isMobile ? GEO_BANNER_CLOSE_RESERVE_MOBILE : 14,
         paddingVertical: isMobile ? GEO_BANNER_PADDING_VERTICAL_MOBILE : 9,
         // #2900 — баннер лежит над картой: непрозрачная подкрашенная поверхность
         // на всех платформах. Раньше native брал голый warningSoft (альфа 0.08),
@@ -726,16 +737,18 @@ export const getStyles = (
             : ({ backgroundColor: themedColors.warningSoft, backgroundImage: 'none', boxShadow: '0 8px 24px rgba(0,0,0,0.10), 0 1px 4px rgba(0,0,0,0.05)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)' } as any)),
       },
       /**
-       * Строка статуса: иконка + текст. На мобиле в ней же прячется место под
-       * абсолютный крестик (paddingRight), поэтому он не занимает третью строку.
+       * Статус: иконка + текст. На мобиле растёт на всю свободную часть строки
+       * (basis — собственная ширина текста), поэтому действия встают справа,
+       * пока помещаются, и уходят второй строкой, только когда нет.
        */
       geoBannerMain: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 7,
         minWidth: 0,
-        flex: isMobile ? undefined : 1,
-        paddingRight: isMobile ? 30 : 0,
+        ...(isMobile
+          ? { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' as const }
+          : { flex: 1 }),
       },
       /** Ряд действий баннера: на мобиле — вторая строка, на десктопе — инлайн. */
       geoBannerActions: {
@@ -746,9 +759,13 @@ export const getStyles = (
         flexShrink: 1,
       },
       geoBannerText: {
-        // flex:1 + minWidth:0 обязательны: Text без flex в row на native не
-        // усекается, а распирает строку и выдавливает кнопку за край.
-        flex: 1,
+        // minWidth:0 + сжатие обязательны: Text без них в row на native не
+        // усекается, а распирает строку и выдавливает кнопку за край. На мобиле
+        // basis — собственная ширина текста (а не 0, как у `flex: 1`): по ней
+        // строка решает, встаёт ли действие рядом или переносится.
+        ...(isMobile
+          ? { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' as const }
+          : { flex: 1 }),
         minWidth: 0,
         fontSize: isMobile ? 12 : 13,
         lineHeight: isMobile ? 15 : undefined,
@@ -799,8 +816,9 @@ export const getStyles = (
         // третьей строкой. Абсолютная позиция держит его в правом верхнем углу и
         // не растит высоту; место под него резервирует geoBannerMain.paddingRight,
         // а тач-таргет целиком укладывается в minHeight баннера.
+        // Вертикаль — по первой строке: крестик стоит вровень с её 44dp-кнопкой.
         ...(isMobile
-          ? ({ position: 'absolute' as const, right: 2, top: 0 })
+          ? ({ position: 'absolute' as const, right: 2, top: GEO_BANNER_PADDING_VERTICAL_MOBILE })
           : null),
         ...(Platform.OS === 'web'
           ? ({ cursor: 'pointer' } as any)

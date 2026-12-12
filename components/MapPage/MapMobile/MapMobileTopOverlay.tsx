@@ -42,10 +42,8 @@ import {
   MAP_ROUTE_ROW_MIN_WIDTH,
   MAP_ROUTE_ROW_RESERVED,
   MAP_ROUTE_ROW_STACK_OFFSET,
-  MAP_RADIUS_SUMMARY_STACK_OFFSET,
   MAP_TOOLBAR_TOUCH_TARGET_SIZE,
 } from './MapMobileTopOverlay.styles'
-import { MapRadiusSummary } from '@/components/MapPage/MapRadiusSummary'
 import { MapMobileRadiusPopover } from './MapMobileRadiusPopover'
 import { MapMobileLayersPopover } from './MapMobileLayersPopover'
 import { MapMobileTransportPopover } from './MapMobileTransportPopover'
@@ -70,6 +68,12 @@ const LAYERS_POPOVER_MIN_WIDTH = 272
 const TRANSPORT_POPOVER_WIDTH = 204
 /** Совпадает с `minWidth` карточки радиуса (см. MapMobileRadiusPopover). */
 const RADIUS_POPOVER_WIDTH = 176
+/**
+ * Карточка радиуса со сводкой «200 км · окрестности Минска ⌄» сверху: сводка
+ * живёт здесь, а не отдельным ярусом под рядом (ряд карты — одна строка), и
+ * в 176dp она бы усекалась. Ширина фиксированная, чтобы clamp знал её точно.
+ */
+const RADIUS_POPOVER_SUMMARY_WIDTH = 360
 
 /**
  * Поповер висит под своей иконкой (`anchorRight`), но карточка фиксированной
@@ -329,9 +333,10 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
   // Ряд чипов стоит сразу под тулбаром, поэтому ВСЕ поповеры (включая радиус)
   // открываются ниже него — иначе поповер лёг бы прямо на чипы.
   const activeFiltersOffset = showActiveFiltersRow ? MAP_FILTER_CHIPS_STACK_OFFSET : 0
+  // Сводка радиуса не занимает ярус под рядом: значение — бейдж кнопки ◎, а
+  // город и выбор старта открываются в её поповере (ряд карты — одна строка).
   const visibleRadiusSummary = !isRouteMode ? radiusSummary : undefined
-  const radiusSummaryOffset = visibleRadiusSummary ? MAP_RADIUS_SUMMARY_STACK_OFFSET : 0
-  const basePopoverTop = getMapToolbarBottom(topInset) + 6 + activeFiltersOffset + radiusSummaryOffset
+  const basePopoverTop = getMapToolbarBottom(topInset) + 6 + activeFiltersOffset
   // Селектор старта и сводка взаимоисключают друг друга и занимают один и тот
   // же ярус, поэтому смещение считается один раз, а не складывается (#1699).
   const routeRowOffset = showRouteStartSelector || showRouteSummary ? MAP_ROUTE_ROW_STACK_OFFSET : 0
@@ -358,9 +363,15 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
     layersPopoverWidth,
     viewportWidth,
   )
+  const radiusPopoverWidth = visibleRadiusSummary
+    ? Math.min(
+        RADIUS_POPOVER_SUMMARY_WIDTH,
+        viewportWidth > 0 ? viewportWidth - TOOLBAR_EDGE_OFFSET * 2 : RADIUS_POPOVER_SUMMARY_WIDTH,
+      )
+    : RADIUS_POPOVER_WIDTH
   const radiusPopoverRight = clampPopoverRight(
     RADIUS_POPOVER_RIGHT,
-    RADIUS_POPOVER_WIDTH,
+    radiusPopoverWidth,
     viewportWidth,
   )
   // #2251 — the phone's entry to the map tour, in «Слои и настройки карты»: the
@@ -451,7 +462,7 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
                 pointerEvents="none"
               >
                 <Feather name={MAP_ACTION_ICON.radius} size={ICON_SIZE} color={colors.text} />
-                {!!radiusBadge && !visibleRadiusSummary && (
+                {!!radiusBadge && (
                   <View style={styles.badge} pointerEvents="none">
                     <RNText style={styles.badgeText} numberOfLines={1}>
                       {radiusBadge}
@@ -594,14 +605,6 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
         {/* Вход в режим маршрута — FAB справа снизу (MapMobileLayout), а не
             пилюля в шапке: она была третьим ярусом поверх карты и уводила
             основное действие под большой палец только на широких экранах. */}
-
-        {visibleRadiusSummary && (
-          <MapRadiusSummary
-            label={visibleRadiusSummary}
-            colors={colors}
-            style={[styles.activeFiltersRow, { maxWidth: routeRowWidth }]}
-          />
-        )}
 
         {/* Чипы активных фильтров: снять поштучно (✕) или «Сбросить всё».
             Один ряд, горизонтальный скролл при большом количестве фильтров. */}
@@ -756,7 +759,8 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
           colors={colors}
           top={basePopoverTop}
           right={radiusPopoverRight}
-          minWidth={RADIUS_POPOVER_WIDTH}
+          minWidth={visibleRadiusSummary ? radiusPopoverWidth : RADIUS_POPOVER_WIDTH}
+          maxWidth={visibleRadiusSummary ? radiusPopoverWidth : undefined}
           options={radiusOptions}
           currentValue={radiusValue}
           summary={visibleRadiusSummary}

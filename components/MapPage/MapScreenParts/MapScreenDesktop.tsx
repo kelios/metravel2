@@ -525,8 +525,10 @@ export function MapScreenDesktopOverlays({
               top={popoverTop}
               maxHeight={popoverMaxHeight}
               right={DESKTOP_RADIUS_FAB_RIGHT + insets.right}
-              minWidth={150}
-              maxWidth={200}
+              // Сводка «N км · область» в карточке — вход в выбор старта; в 150
+              // она резалась до «60 км · окр…», а пилюля снаружи на это время скрыта.
+              minWidth={radiusSummary ? 260 : 150}
+              maxWidth={radiusSummary ? 260 : 200}
               options={radiusOptions ?? []}
               currentValue={resolvedRadiusValue}
               summary={radiusSummary}

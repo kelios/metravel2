@@ -58,15 +58,24 @@ describe('#1780 — гео-баннер не пересекается с вер�
     expect(flat?.bottom).toBe(20)
   })
 
-  it('на мобиле статус и действия разнесены по строкам, крестик выведен из потока', () => {
+  it('на мобиле статус и действие в одной строке, перенос — только при нехватке ширины', () => {
     const styles = getStyles(true, 47, themedColors)
+    const banner = StyleSheet.flatten(styles.geoBanner)
 
-    expect(StyleSheet.flatten(styles.geoBanner)?.flexDirection).toBe('column')
-    // Крестик в потоке стал бы третьей строкой; место под него держит статус.
-    expect(StyleSheet.flatten(styles.geoBannerClose)?.position).toBe('absolute')
-    expect(
-      StyleSheet.flatten(styles.geoBannerMain)?.paddingRight as number,
-    ).toBeGreaterThanOrEqual(StyleSheet.flatten(styles.geoBannerCloseShape)?.width as number)
+    expect(banner?.flexDirection).toBe('row')
+    expect(banner?.flexWrap).toBe('wrap')
+    // Статус растёт от собственной ширины: basis 0 (`flex: 1`) отдал бы
+    // действию всю строку, и статус резался бы до «Геолокация недос…» (#1780).
+    expect(StyleSheet.flatten(styles.geoBannerMain)).toMatchObject({ flexGrow: 1, flexBasis: 'auto' })
+    // Крестик выведен из потока; место под него держит правое поле баннера в
+    // обеих строках, поэтому действие первой строки на него не наезжает.
+    const close = StyleSheet.flatten(styles.geoBannerClose)
+    expect(close?.position).toBe('absolute')
+    // Резерв — по тач-рамке крестика: иначе она перекрывала бы правый край
+    // действия той же строки и тап по «Повторить» закрывал баннер.
+    expect(banner?.paddingRight as number).toBeGreaterThanOrEqual(
+      (close?.right as number) + (close?.width as number),
+    )
   })
 
   // Крестик абсолютный, поэтому высоту баннера он не держит: в состоянии без
