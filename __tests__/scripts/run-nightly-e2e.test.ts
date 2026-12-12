@@ -1,0 +1,269 @@
+import fs from 'fs';
+import path from 'path';
+import { runNodeCli } from './cli-test-utils';
+
+/**
+ * #3478 (RED-TEST-ON-MAIN-OUTSIDE-GATE-001, подключ «e2e-слой»): e2e на снимке
+ * `origin/main`. Здесь — разбор отчёта Playwright, сигнал планировщика чанков и
+ * сравнение с прошлым прогоном; сама сборка и браузеры в тестах не запускаются.
+ */
+
+const {
+  WORKTREE_PATH,
+  REPORT_DIR,
+  ENVIRONMENT_ONLY,
+  EXIT_RED_SIGNAL,
+  EXIT_NOT_RUN,
+  MIN_CATALOG_TRAVELS,
+  parseArgs,
+  parseCatalogProbe,
+  suitePasses,
+  summarizePlaywrightJson,
+  mergeSummaries,
+  extractPlannerWarnings,
+  compareWarnings,
+  plannerSignal,
+  reportDirFor,
+  exitCodeFor,
+  formatReport,
+} = require('@/scripts/run-nightly-e2e');
+const { compareWithPrevious, splitEnvironmentRed } = require('@/scripts/lib/nightlySnapshot');
+
+const repoRoot = process.cwd();
+const ROOT = '/snapshot';
+const test = (projectName: string, status: string) => ({ projectName, status });
+const spec = (title: string, tests: Array<{ projectName: string; status: string }>, file?: string) => ({ title, tests, ...(file ? { file } : {}) });
+const playwrightJson = (suites: unknown[], errors: unknown[] = []) => ({ config: { rootDir: `${ROOT}/e2e` }, suites, errors });
+
+describe('nightly e2e result', () => {
+  it('counts a spec as red only when a test stays failed after its retry', () => {
+    const summary = summarizePlaywrightJson(
+      playwrightJson([
+        {
+          title: 'ai-assistant-plan.spec.ts',
+          file: 'ai-assistant-plan.spec.ts',
+          specs: [spec('opens the plan', [test('chromium', 'unexpected')])],
+          suites: [
+            {
+              title: 'planner source',
+              specs: [
+                spec('keeps the source in the link', [test('chromium', 'unexpected'), test('chromium-mobile', 'expected')]),
+                spec('reads the day list', [test('chromium', 'flaky')]),
+              ],
+            },
+          ],
+        },
+        {
+          title: 'map-page.spec.ts',
+          file: 'map-page.spec.ts',
+          specs: [spec('pans the map', [test('chromium', 'flaky')]), spec('needs a token', [test('chromium', 'skipped')])],
+        },
+      ]),
+      ROOT
+    );
+
+    expect(summary).toMatchObject({ tests: 6, passed: 1, failed: 2, flaky: 2, skipped: 1 });
+    expect(summary.specs).toEqual([
+      {
+        file: 'e2e/ai-assistant-plan.spec.ts',
+        failedTests: ['chromium › opens the plan', 'chromium › planner source › keeps the source in the link'],
+        flakyTests: ['chromium › planner source › reads the day list'],
+      },
+      { file: 'e2e/map-page.spec.ts', failedTests: [], flakyTests: ['chromium › pans the map'] },
+    ]);
+  });
+
+  it('keeps the first line of a run-level error and merges the passes of one run', () => {
+    const fast = summarizePlaywrightJson(
+      playwrightJson([{ title: 'a.spec.ts', file: 'a.spec.ts', specs: [spec('works', [test('chromium', 'expected')])] }], [{ message: 'Error: global setup failed\n    at setup' }]),
+      ROOT
+    );
+    const perf = summarizePlaywrightJson(
+      playwrightJson([{ title: 'a.spec.ts', file: 'a.spec.ts', specs: [spec('fits the budget @perf', [test('chromium', 'unexpected')])] }]),
+      ROOT
+    );
+
+    expect(fast.errors).toEqual(['Error: global setup failed']);
+    expect(mergeSummaries([fast, perf])).toMatchObject({
+      tests: 2,
+      passed: 1,
+      failed: 1,
+      errors: ['Error: global setup failed'],
+      specs: [{ file: 'e2e/a.spec.ts', failedTests: ['chromium › fits the budget @perf'], flakyTests: [] }],
+    });
+  });
+
+  it('calls the stand catalog ready only when the API answers with a full page of travels', () => {
+    const body = (count: number) => `${JSON.stringify({ count, results: [] })}\n200`;
+
+    expect(parseCatalogProbe(body(MIN_CATALOG_TRAVELS))).toEqual({ answers: true, travels: MIN_CATALOG_TRAVELS, ready: true });
+    // Стенд с одним синтетическим путешествием отвечает 200, но живого каталога в нём нет.
+    expect(parseCatalogProbe(body(1))).toEqual({ answers: true, travels: 1, ready: false });
+    expect(parseCatalogProbe(`${JSON.stringify({ count: 500 })}\n502`)).toEqual({ answers: false, travels: 0, ready: false });
+    expect(parseCatalogProbe('\n000')).toEqual({ answers: false, travels: 0, ready: false });
+    expect(parseCatalogProbe('<html>proxy error</html>\n200')).toEqual({ answers: true, travels: 0, ready: false });
+  });
+
+  it('forgives the live-catalog specs only while the stand catalog is not ready', () => {
+    const red = [
+      { file: 'e2e/web-scroll-delegation.spec.ts', failedTests: ['chromium › scrolls the catalog'] },
+      { file: 'e2e/quests-catalog-real-data-cls.spec.ts', failedTests: ['chromium › /quests ru'] },
+      { file: 'e2e/map-page.spec.ts', failedTests: ['chromium › pans the map'] },
+    ];
+
+    const empty = splitEnvironmentRed(red, ENVIRONMENT_ONLY, { catalog: false });
+    expect(empty.real.map((item: { file: string }) => item.file)).toEqual(['e2e/map-page.spec.ts']);
+    expect(empty.environment.map((item: { file: string }) => item.file)).toEqual(['e2e/web-scroll-delegation.spec.ts', 'e2e/quests-catalog-real-data-cls.spec.ts']);
+    expect(empty.environment[0].why).toContain('E2E_API_URL');
+
+    const populated = splitEnvironmentRed(red, ENVIRONMENT_ONLY, { catalog: true });
+    expect(populated.environment).toEqual([]);
+    expect(populated.real).toHaveLength(3);
+  });
+});
+
+describe('nightly e2e chunk planner signal', () => {
+  const LOG = [
+    '[WebServer] \u001b[33m[granular-chunks] eager request pins exceeded by the planned chunks, refinement skipped: /snapshot/app/(tabs)/assistant.tsx (22 > 19), /snapshot/app/(tabs)/travels/[param].tsx (19 > 18)\u001b[39m',
+    '  ✓  12 [chromium] › e2e/map-page.spec.ts:10:5 › pans the map (1.2s)',
+    '[WebServer] [granular-chunks] eager request pins exceeded by the planned chunks, refinement skipped: /snapshot/app/(tabs)/assistant.tsx (22 > 19), /snapshot/app/(tabs)/travels/[param].tsx (19 > 18)',
+  ].join('\n');
+  const WARNING = '[granular-chunks] eager request pins exceeded by the planned chunks, refinement skipped: app/(tabs)/assistant.tsx (22 > 19), app/(tabs)/travels/[param].tsx (19 > 18)';
+
+  it('takes each planner warning once, without colours and snapshot paths', () => {
+    expect(extractPlannerWarnings(LOG, ROOT)).toEqual([WARNING]);
+    expect(extractPlannerWarnings('  ✓  1 [chromium] › e2e/map-page.spec.ts › pans the map', ROOT)).toEqual([]);
+  });
+
+  it('treats a warning as new until a previous report carries the same text', () => {
+    expect(compareWarnings([WARNING], null)).toEqual([WARNING]);
+    expect(compareWarnings([WARNING], { plannerWarnings: [WARNING] })).toEqual([]);
+    expect(compareWarnings([WARNING], { plannerWarnings: [WARNING.replace('19 > 18', '20 > 18')] })).toEqual([WARNING]);
+  });
+
+  it('keeps the previous planner line as the base when the e2e dist was not built', () => {
+    const previous = { plannerWarnings: [WARNING] };
+    // Экспорт оборвался до планировщика: журнал пуст, а известное предупреждение завтра не должно стать «новым».
+    expect(plannerSignal({ distBuilt: false, warnings: [], previous })).toEqual({ plannerWarnings: [WARNING], newPlannerWarnings: [] });
+    expect(plannerSignal({ distBuilt: true, warnings: [WARNING], previous })).toEqual({ plannerWarnings: [WARNING], newPlannerWarnings: [] });
+    expect(plannerSignal({ distBuilt: true, warnings: [WARNING], previous: { plannerWarnings: [] } })).toEqual({ plannerWarnings: [WARNING], newPlannerWarnings: [WARNING] });
+  });
+});
+
+describe('nightly e2e verdict', () => {
+  const quiet = { distBuilt: true, diff: compareWithPrevious(['e2e/a.spec.ts'], { redFiles: ['e2e/a.spec.ts'] }), newWarnings: [] };
+
+  it('exits non-zero on a missing build, a new red spec or a new planner warning', () => {
+    expect(exitCodeFor(quiet)).toBe(0);
+    expect(exitCodeFor({ ...quiet, distBuilt: false })).toBe(EXIT_RED_SIGNAL);
+    expect(exitCodeFor({ ...quiet, diff: compareWithPrevious(['e2e/a.spec.ts', 'e2e/b.spec.ts'], { redFiles: ['e2e/a.spec.ts'] }) })).toBe(EXIT_RED_SIGNAL);
+    expect(exitCodeFor({ ...quiet, newWarnings: ['[granular-chunks] …'] })).toBe(EXIT_RED_SIGNAL);
+    expect(EXIT_NOT_RUN).not.toBe(EXIT_RED_SIGNAL);
+  });
+
+  it('names the build, the API, the comparison and the planner line in the text report', () => {
+    const base = {
+      ref: 'origin/main',
+      sha: 'c6d2c95cfff9aaddd4a45bd85951c5762cdf349c',
+      date: '2026-12-12',
+      startedAt: '2026-12-12T17:00:00.000Z',
+      durationSeconds: 540,
+      suite: 'regression',
+      workers: 4,
+      distBuilt: true,
+      buildError: '',
+      apiUrl: 'http://127.0.0.1:8000',
+      apiAnswers: true,
+      catalogTravels: 1,
+      catalogReady: false,
+      tests: 410,
+      passed: 400,
+      failed: 3,
+      flakyTests: 2,
+      skipped: 5,
+      redCount: 2,
+      red: [{ file: 'e2e/new.spec.ts', failedTests: ['chromium › breaks'] }, { file: 'e2e/old.spec.ts', failedTests: ['chromium › still breaks'] }],
+      newRed: ['e2e/new.spec.ts'],
+      fixed: ['e2e/fixed.spec.ts'],
+      stillRed: ['e2e/old.spec.ts'],
+      flaky: ['e2e/map-page.spec.ts'],
+      environmentRed: [{ file: 'e2e/web-scroll-delegation.spec.ts', why: 'API стенда не отвечает' }],
+      plannerWarnings: ['[granular-chunks] eager request pins exceeded: app/(tabs)/travels/[param].tsx (19 > 18)'],
+      newPlannerWarnings: [],
+      previousSha: 'a120f78f10c05e3c007eaddb1ab52b4dce12ceac',
+      previousDate: '2026-12-11',
+      previousRedCount: 2,
+      notes: ['yarn.lock основного чекаута отличается от снимка'],
+    };
+
+    const text = formatReport(base);
+    expect(text).toContain('Ночной e2e на origin/main: c6d2c95cfff9aaddd4a45bd85951c5762cdf349c');
+    expect(text).toContain('Сборка e2e-dist: собрана');
+    expect(text).toContain('API стенда http://127.0.0.1:8000: отвечает, путешествий в каталоге 1 — каталог не наполнен (нужно ≥ 20)');
+    expect(formatReport({ ...base, catalogTravels: 640, catalogReady: true })).toContain('API стенда http://127.0.0.1:8000: отвечает, путешествий в каталоге 640\n');
+    expect(formatReport({ ...base, apiAnswers: false, catalogTravels: 0 })).toContain('API стенда http://127.0.0.1:8000: НЕ отвечает — каталог не наполнен');
+    expect(text).toContain('Красных спеков: 2 (прошлый прогон 2026-12-11 @ a120f78f1: 2)');
+    expect(text).toContain('НОВЫЕ красные: 1\n  - e2e/new.spec.ts');
+    expect(text).toContain('Починенные с прошлого прогона: 1\n  - e2e/fixed.spec.ts');
+    expect(text).toContain('Красные только из-за стенда (в счёт не идут): 1\n  - e2e/web-scroll-delegation.spec.ts — API стенда не отвечает');
+    expect(text).toContain('Предупреждения планировщика чанков (новых 0): 1\n  - [granular-chunks] eager request pins exceeded: app/(tabs)/travels/[param].tsx (19 > 18)');
+    expect(text).toContain('- e2e/new.spec.ts\n    ✕ chromium › breaks');
+    expect(text).toContain('Заметка: yarn.lock основного чекаута отличается от снимка');
+
+    const broken = formatReport({ ...base, distBuilt: false, buildError: '[e2e-webserver] Web export exited with code 1', red: [], newRed: [], fixed: [] });
+    expect(broken).toContain('Сборка e2e-dist: НЕ СОБРАНА — [e2e-webserver] Web export exited with code 1');
+    expect(broken).toContain('Красных спеков: 2 (сборки нет — список перенесён из прошлого отчёта)');
+  });
+});
+
+describe('nightly e2e command', () => {
+  it('parses its arguments and rejects unknown ones', () => {
+    expect(parseArgs([])).toMatchObject({ ref: 'origin/main', fetch: true, suite: 'regression', keepWorktree: false, dryRun: false });
+    expect(parseArgs(['--ref', 'HEAD~1', '--no-fetch', '--suite', 'smoke', '--workers', '2', '--keep-worktree', '--dry-run'])).toEqual({
+      ref: 'HEAD~1',
+      fetch: false,
+      suite: 'smoke',
+      workers: 2,
+      keepWorktree: true,
+      dryRun: true,
+    });
+    expect(() => parseArgs(['--only', 'x'])).toThrow('unknown argument: --only');
+    expect(() => parseArgs(['--suite', 'live-contract'])).toThrow('--suite expects one of smoke, regression, full');
+    expect(() => parseArgs(['--workers', '0'])).toThrow('--workers expects a positive integer');
+  });
+
+  it('never runs perf budgets in parallel and leaves them out of the default suite', () => {
+    expect(suitePasses('regression', 4)).toEqual([{ name: 'fast', args: ['--grep-invert', '@perf', '--workers=4'], env: {} }]);
+    expect(suitePasses('smoke', 4)).toEqual([{ name: 'smoke', args: ['--workers=4'], env: { E2E_SUITE: 'smoke' } }]);
+    expect(suitePasses('full', 4).map((pass: { name: string; args: string[] }) => [pass.name, pass.args])).toEqual([
+      ['fast', ['--grep-invert', '@perf', '--workers=4']],
+      ['perf', ['--grep', '@perf', '--workers=1']],
+    ]);
+  });
+
+  it('keeps the snapshot outside the checkout and the reports inside its ignored directory', () => {
+    expect(path.relative(repoRoot, WORKTREE_PATH).startsWith('..')).toBe(true);
+    expect(path.relative(repoRoot, REPORT_DIR)).toBe(path.join('.codex-temp', 'nightly-e2e'));
+  });
+
+  it('gives every non-default suite its own comparison base', () => {
+    // Ручной `smoke` не подменяет `latest.json` регулярного `regression`.
+    expect(reportDirFor('regression')).toBe(REPORT_DIR);
+    expect(reportDirFor('smoke')).toBe(path.join(REPORT_DIR, 'smoke'));
+    expect(reportDirFor('full')).toBe(path.join(REPORT_DIR, 'full'));
+  });
+
+  it('is wired as `npm run test:nightly:e2e` and prints its plan on --dry-run', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+    expect(pkg.scripts['test:nightly:e2e']).toBe('node scripts/run-nightly-e2e.js');
+
+    const dry = runNodeCli(['scripts/run-nightly-e2e.js', '--dry-run'], repoRoot);
+    expect(dry.status).toBe(0);
+    expect(dry.stdout).toContain('nightly-e2e: dry-run');
+    expect(dry.stdout).toContain('набор regression');
+
+    const bad = runNodeCli(['scripts/run-nightly-e2e.js', '--bogus'], repoRoot);
+    expect(bad.status).toBe(EXIT_NOT_RUN);
+    expect(bad.stderr).toContain('unknown argument: --bogus');
+  });
+});

@@ -15,11 +15,8 @@
  *   … --keep-worktree                                 не убирать снимок (разбор сбоя)
  *   … --dry-run                                       только план
  *
- * Снимок — отдельный worktree РЯДОМ с репозиторием, а не внутри: у него свой
- * quality-gate lock, и сессии основного чекаута прогон не видят. `node_modules`
- * копируется (`cp -c -R`, на APFS это клон без данных), а не подключается
- * симлинком: воркеры Jest по симлинку получили бы пути основного чекаута, и
- * `findConflictingQualityProcesses` глушил бы там Jest на всё время прогона.
+ * Снимок, копия `node_modules`, lock прогона и сравнение с прошлым отчётом —
+ * `scripts/lib/nightlySnapshot.js` (общие с `scripts/run-nightly-e2e.js`).
  * Путь снимка постоянный — кэш трансформов Jest привязан к rootDir и переживает ночь.
  *
  * Коды выхода: 0 — новых красных нет; 1 — есть новые красные относительно
@@ -31,13 +28,24 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { spawnSync } = require('child_process')
+const {
+  run,
+  toPosix,
+  localDate,
+  compareWithPrevious,
+  splitEnvironmentRed: splitByRules,
+  formatList,
+  acquireRunLock,
+  createSnapshot,
+  pruneReports,
+  readPrevious,
+} = require('./lib/nightlySnapshot')
 
 const CHECK_NAME = 'nightly-jest'
 const MAIN_ROOT = path.resolve(__dirname, '..')
 const WORKTREE_PATH = path.join(path.dirname(MAIN_ROOT), 'worktrees', 'nightly-jest')
 const REPORT_DIR = path.join(MAIN_ROOT, '.codex-temp', 'nightly-jest')
 const LATEST_FILE = 'latest.json'
-const RUN_LOCK = 'run.lock'
 const FONT_DIR = '.codex-temp/book-renderer-fonts'
 const DEFAULT_REF = 'origin/main'
 const DEFAULT_MAX_WORKERS = '50%'
@@ -73,8 +81,6 @@ const parseArgs = (argv) => {
   return out
 }
 
-const toPosix = (value) => String(value || '').replace(/\\/g, '/')
-
 /** Сводка `jest --json`: красные файлы с именами упавших тестов. */
 const summarizeJestJson = (json, root) => {
   const results = Array.isArray(json?.testResults) ? json.testResults : []
@@ -102,36 +108,9 @@ const summarizeJestJson = (json, root) => {
 }
 
 /** Делит красное на «только стенд» (подготовка не удалась) и настоящее. */
-const splitEnvironmentRed = (red, ready = {}) => {
-  const environment = []
-  const real = []
-  for (const item of red) {
-    const rule = ENVIRONMENT_ONLY.find((entry) => entry.pattern.test(item.file) && !ready[entry.needs])
-    if (rule) environment.push({ ...item, why: rule.why })
-    else real.push(item)
-  }
-  return { environment, real }
-}
-
-/** Отличие от прошлого прогона: новые красные, починенные, оставшиеся. */
-const compareWithPrevious = (redFiles, previous) => {
-  const current = [...new Set(redFiles)].sort()
-  const before = Array.isArray(previous?.redFiles) ? [...new Set(previous.redFiles)].sort() : null
-  if (!before) return { baseline: true, newRed: current, fixed: [], stillRed: [] }
-  return {
-    baseline: false,
-    newRed: current.filter((file) => !before.includes(file)),
-    fixed: before.filter((file) => !current.includes(file)),
-    stillRed: current.filter((file) => before.includes(file)),
-  }
-}
+const splitEnvironmentRed = (red, ready = {}) => splitByRules(red, ENVIRONMENT_ONLY, ready)
 
 const exitCodeFor = (diff) => (diff.newRed.length > 0 ? EXIT_NEW_RED : 0)
-
-const formatList = (title, files) => [
-  `${title}: ${files.length}`,
-  ...files.map((file) => `  - ${file}`),
-]
 
 const formatReport = (report) => {
   const lines = [
@@ -159,59 +138,7 @@ const formatReport = (report) => {
   return `${lines.join('\n').replace(/\n+$/, '')}\n`
 }
 
-const localDate = (date = new Date()) => {
-  const pad = (value) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-const run = (command, args, options = {}) => {
-  const result = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...options })
-  return { status: result.status ?? 1, stdout: String(result.stdout || ''), stderr: String(result.stderr || '') }
-}
-
-const git = (args, cwd = MAIN_ROOT) => run('git', args, { cwd })
-
-const removeWorktree = () => {
-  if (fs.existsSync(WORKTREE_PATH)) {
-    // Скопированный node_modules git не знает: `worktree remove --force` его уберёт, но медленнее.
-    fs.rmSync(path.join(WORKTREE_PATH, 'node_modules'), { recursive: true, force: true })
-    if (git(['worktree', 'remove', '--force', WORKTREE_PATH]).status !== 0) {
-      fs.rmSync(WORKTREE_PATH, { recursive: true, force: true })
-    }
-  }
-  git(['worktree', 'prune'])
-}
-
-const isProcessAlive = (pid) => {
-  if (!Number.isInteger(pid) || pid <= 0) return false
-  try { process.kill(pid, 0); return true } catch (error) { return error?.code === 'EPERM' }
-}
-
-const acquireRunLock = () => {
-  const lockPath = path.join(REPORT_DIR, RUN_LOCK)
-  fs.mkdirSync(REPORT_DIR, { recursive: true })
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), { flag: 'wx' })
-      return () => fs.rmSync(lockPath, { force: true })
-    } catch (error) {
-      if (error?.code !== 'EEXIST') throw error
-      let owner = null
-      try { owner = JSON.parse(fs.readFileSync(lockPath, 'utf8')) } catch { owner = null }
-      if (isProcessAlive(Number(owner?.pid))) throw new Error(`another nightly run is active (pid=${owner.pid}, started=${owner.startedAt})`)
-      fs.rmSync(lockPath, { force: true })
-    }
-  }
-  throw new Error('could not take the nightly run lock')
-}
-
-const copyNodeModules = () => {
-  const source = path.join(MAIN_ROOT, 'node_modules')
-  if (!fs.existsSync(source)) throw new Error('node_modules is missing in the primary checkout')
-  const flags = process.platform === 'darwin' ? ['-c', '-R'] : ['-R']
-  const copied = run('cp', [...flags, source, path.join(WORKTREE_PATH, 'node_modules')])
-  if (copied.status !== 0) throw new Error(`node_modules copy failed: ${copied.stderr.trim().split('\n')[0]}`)
-}
+const snapshot = createSnapshot({ mainRoot: MAIN_ROOT, worktreePath: WORKTREE_PATH })
 
 /**
  * Шрифты книги: только уже подготовленный набор основного чекаута, в снимок его
@@ -253,18 +180,6 @@ const runJest = ({ args, logFile, outputFile }) => {
   }
 }
 
-const pruneReports = () => {
-  const reports = fs.readdirSync(REPORT_DIR).filter((name) => /^\d{4}-\d{2}-\d{2}-[0-9a-f]+\.(?:txt|jest\.log)$/.test(name)).sort()
-  const stems = [...new Set(reports.map((name) => name.replace(/\.(?:txt|jest\.log)$/, '')))]
-  for (const stem of stems.slice(0, Math.max(0, stems.length - REPORTS_TO_KEEP))) {
-    for (const suffix of ['.txt', '.jest.log']) fs.rmSync(path.join(REPORT_DIR, `${stem}${suffix}`), { force: true })
-  }
-}
-
-const readPrevious = () => {
-  try { return JSON.parse(fs.readFileSync(path.join(REPORT_DIR, LATEST_FILE), 'utf8')) } catch { return null }
-}
-
 const main = () => {
   // Здесь, а не при загрузке модуля: тесты разбора результата импортируют файл под любым Node.
   require('./ensure-node-version').assertSupportedNode()
@@ -286,19 +201,8 @@ const main = () => {
   const notes = []
   const startedAt = new Date()
   try {
-    releaseLock = acquireRunLock()
-    if (args.fetch && git(['fetch', '--quiet', 'origin']).status !== 0) notes.push('git fetch origin не удался — снимок по уже полученному состоянию')
-    const sha = git(['rev-parse', '--verify', '--quiet', `${args.ref}^{commit}`]).stdout.trim()
-    if (!sha) throw new Error(`cannot resolve ${args.ref}`)
-
-    removeWorktree()
-    fs.mkdirSync(path.dirname(WORKTREE_PATH), { recursive: true })
-    const added = git(['worktree', 'add', '--detach', '--quiet', WORKTREE_PATH, sha])
-    if (added.status !== 0) throw new Error(`git worktree add failed: ${added.stderr.trim()}`)
-    copyNodeModules()
-    if (git(['diff', '--quiet', sha, '--', 'yarn.lock']).status !== 0) {
-      notes.push('yarn.lock основного чекаута отличается от снимка: node_modules могут не соответствовать коммиту')
-    }
+    releaseLock = acquireRunLock(REPORT_DIR)
+    const sha = snapshot.add({ ref: args.ref, fetch: args.fetch, notes })
     const fontsReady = prepareFonts(notes)
 
     const stem = `${localDate(startedAt)}-${sha.slice(0, 9)}`
@@ -330,7 +234,7 @@ const main = () => {
     }
 
     const split = splitEnvironmentRed(red, { fonts: fontsReady })
-    const previous = readPrevious()
+    const previous = readPrevious(REPORT_DIR, LATEST_FILE)
     const redFiles = split.real.map((item) => item.file)
     const diff = compareWithPrevious(redFiles, previous)
     const report = {
@@ -360,7 +264,7 @@ const main = () => {
     }
     fs.writeFileSync(path.join(REPORT_DIR, `${stem}.txt`), formatReport(report))
     fs.writeFileSync(path.join(REPORT_DIR, LATEST_FILE), `${JSON.stringify(report, null, 2)}\n`)
-    pruneReports()
+    pruneReports(REPORT_DIR, ['.txt', '.jest.log'], REPORTS_TO_KEEP)
 
     exitCode = exitCodeFor(diff)
     console.log(`${CHECK_NAME}: ${sha.slice(0, 9)} — наборов ${report.suites}, красных ${report.redCount} (новых ${diff.newRed.length}, починено ${diff.fixed.length}), нестабильных ${flaky.length}, только стенд ${split.environment.length}; ${report.durationSeconds} с`)
@@ -372,7 +276,7 @@ const main = () => {
   } finally {
     if (resultDir) fs.rmSync(resultDir, { recursive: true, force: true })
     if (!args.keepWorktree) {
-      try { removeWorktree() } catch (error) { console.error(`${CHECK_NAME}: снимок не убран: ${error.message}`) }
+      try { snapshot.remove() } catch (error) { console.error(`${CHECK_NAME}: снимок не убран: ${error.message}`) }
     }
     releaseLock()
   }
