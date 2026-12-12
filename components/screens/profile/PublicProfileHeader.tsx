@@ -26,6 +26,7 @@ import { achievementCatalogLabel } from '@/utils/achievementCatalogLabel'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { translate as i18nT } from '@/i18n'
 import { isPhoneLayout } from '@/utils/phoneLayout';
+import { METRICS } from '@/constants/layout';
 
 
 const DEFAULT_COVER_SOURCE = require('@/assets/images/profile-cover-default.jpg');
@@ -88,6 +89,10 @@ export function PublicProfileHeader({
   // Мобильная шапка: вторичные действия («Написать», «Наградить») — иконками,
   // чтобы ряд действий занимал одну строку, а не три (правка по UX-ревью 20.07).
   const compactActions = isPhoneLayout({ width, isPhone, isLargePhone });
+  // Широкий экран: действия встают справа в строку имени, отдельного ряда по
+  // центру нет — шапка ниже на ряд, и кнопки не висят посреди экрана при
+  // левой раскладке имени. Порог — `largeTablet`: на 768 имени не хватает места.
+  const inlineActions = !compactActions && width >= METRICS.breakpoints.largeTablet;
 
   const displayName = fullName || i18nT('profile:components.screens.profile.PublicProfileHeader.defaultUserName');
   // #2134: у заблокированного вами — только шапка и меню (чтобы разблокировать);
@@ -104,6 +109,40 @@ export function PublicProfileHeader({
         fit: 'cover',
       }) ?? profile.cover_photo
     : null;
+
+  const actionButtons = (
+    <>
+      <SubscribeButton targetUserId={userId} size="sm" />
+      {!isOwnProfile ? (
+        compactActions ? (
+          <IconButton
+            icon={<Feather name="mail" size={18} color={colors.primaryDark} />}
+            label={i18nT('profile:components.screens.profile.PublicProfileHeader.napisat_value1_1156a332', { value1: fullName || i18nT('profile:components.screens.profile.PublicProfileHeader.defaultUserReference') })}
+            onPress={onWriteMessage}
+            testID="public-profile-write-message"
+          />
+        ) : (
+          <Button
+            label={i18nT('profile:components.screens.profile.PublicProfileHeader.napisat_6e0d896e')}
+            onPress={onWriteMessage}
+            variant="secondary"
+            size="sm"
+            testID="public-profile-write-message"
+            icon={<Feather name="mail" size={16} color={colors.primaryDark} />}
+            accessibilityLabel={i18nT('profile:components.screens.profile.PublicProfileHeader.napisat_value1_1156a332', { value1: fullName || i18nT('profile:components.screens.profile.PublicProfileHeader.defaultUserReference') })}
+          />
+        )
+      ) : null}
+      {!isOwnProfile ? (
+        <PeerBadgeGiveButton
+          target="user"
+          recipientId={userId}
+          received={peerReceived}
+          iconOnly={compactActions}
+        />
+      ) : null}
+    </>
+  );
 
   return (
     <View style={styles.wrapper}>
@@ -192,41 +231,14 @@ export function PublicProfileHeader({
             </View>
           ) : !rankChipText ? <Text style={styles.userSub}>{i18nT('profile:components.screens.profile.PublicProfileHeader.avtor_puteshestviy_bce7467f')}</Text> : null}
         </View>
+        {inlineActions && !isBlockedView ? (
+          <View style={styles.inlineActions}>{actionButtons}</View>
+        ) : null}
       </View>
 
       {isBlockedView ? null : (
         <>
-          <View style={styles.actionsRow}>
-            <SubscribeButton targetUserId={userId} size="sm" />
-            {!isOwnProfile ? (
-              compactActions ? (
-                <IconButton
-                  icon={<Feather name="mail" size={18} color={colors.primaryDark} />}
-                  label={i18nT('profile:components.screens.profile.PublicProfileHeader.napisat_value1_1156a332', { value1: fullName || i18nT('profile:components.screens.profile.PublicProfileHeader.defaultUserReference') })}
-                  onPress={onWriteMessage}
-                  testID="public-profile-write-message"
-                />
-              ) : (
-                <Button
-                  label={i18nT('profile:components.screens.profile.PublicProfileHeader.napisat_6e0d896e')}
-                  onPress={onWriteMessage}
-                  variant="secondary"
-                  size="sm"
-                  testID="public-profile-write-message"
-                  icon={<Feather name="mail" size={16} color={colors.primaryDark} />}
-                  accessibilityLabel={i18nT('profile:components.screens.profile.PublicProfileHeader.napisat_value1_1156a332', { value1: fullName || i18nT('profile:components.screens.profile.PublicProfileHeader.defaultUserReference') })}
-                />
-              )
-            ) : null}
-            {!isOwnProfile ? (
-              <PeerBadgeGiveButton
-                target="user"
-                recipientId={userId}
-                received={peerReceived}
-                iconOnly={compactActions}
-              />
-            ) : null}
-          </View>
+          {inlineActions ? null : <View style={styles.actionsRow}>{actionButtons}</View>}
 
           <View style={styles.contactsSection}>
             <ProtectedContacts
@@ -242,7 +254,9 @@ export function PublicProfileHeader({
             <SafetyNotice storageKey="profile-contact-exchange" style={styles.safetyNotice} />
           ) : null}
 
-          <ProfileStatPills pills={statPills} />
+          <View style={styles.statsSection}>
+            <ProfileStatPills pills={statPills} />
+          </View>
 
           <ProfileTabs
             activeTab={activeTab}
@@ -250,6 +264,7 @@ export function PublicProfileHeader({
             counts={tabCounts}
             webTabIdPrefix={webTabIdPrefix}
             tabKeys={isOwnProfile ? ['travels', 'subscribers', 'subscriptions', 'overview'] : ['travels', 'overview']}
+            fitContent
           />
         </>
       )}
@@ -353,7 +368,10 @@ const createStyles = (
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
       color: colors.textMuted,
     },
+    // Чип по содержимому: без `alignSelf` колонка растягивала его на всю
+    // ширину шапки — тёмная полоса через весь экран на desktop.
     rankChip: {
+      alignSelf: 'flex-start',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
@@ -381,9 +399,21 @@ const createStyles = (
       justifyContent: 'center',
       alignItems: 'center',
       flexWrap: 'wrap',
-      marginTop: DESIGN_TOKENS.spacing.md,
+      marginTop: DESIGN_TOKENS.spacing.sm,
       gap: DESIGN_TOKENS.spacing.xs,
       paddingHorizontal: DESIGN_TOKENS.spacing.md,
+    },
+    inlineActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 0,
+      gap: DESIGN_TOKENS.spacing.xs,
+      // Ниже кромки обложки на `xs`: ровно по `avatarOverlap` кнопки липли к ней.
+      paddingTop: avatarOverlap + DESIGN_TOKENS.spacing.xs,
+    },
+    // Ряд счётчиков вплотную лип к кнопкам (контакты пустые — `null`).
+    statsSection: {
+      marginTop: DESIGN_TOKENS.spacing.sm,
     },
     // Контакты не full-bleed: карточка «Контакты скрыты»/чипы соцсетей раньше
     // прижимались к краям экрана (без бокового отступа, в отличие от соседей).

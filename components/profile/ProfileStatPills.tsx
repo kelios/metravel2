@@ -5,6 +5,8 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useTranslation } from '@/i18n/LocaleProvider';
+import { useResponsive } from '@/hooks/useResponsive';
+import { isPhoneLayout } from '@/utils/phoneLayout';
 
 export interface ProfileStatPill {
   key: string;
@@ -25,6 +27,12 @@ const formatValue = (value: number) => (value > 999 ? '999+' : String(value));
 export function ProfileStatPills({ pills }: ProfileStatPillsProps) {
   const { t } = useTranslation();
   const colors = useThemedColors();
+  // Телефон: плиты на всю ширину ряда (число над подписью). Шире телефона —
+  // компактные пилюли «54 Маршруты» по содержимому: на desktop две плиты по
+  // полэкрана давали пустой ряд высотой 60 px. `clientOnly` — как у вкладок
+  // той же шапки (#2174), без прыжка нулевого кадра.
+  const { width, isPhone, isLargePhone } = useResponsive({ clientOnly: true });
+  const inline = !isPhoneLayout({ width, isPhone, isLargePhone });
 
   const styles = useMemo(
     () =>
@@ -36,7 +44,6 @@ export function ProfileStatPills({ pills }: ProfileStatPillsProps) {
           paddingBottom: DESIGN_TOKENS.spacing.sm,
         },
         pill: {
-          flex: 1,
           alignItems: 'center',
           justifyContent: 'center',
           gap: 3,
@@ -64,12 +71,36 @@ export function ProfileStatPills({ pills }: ProfileStatPillsProps) {
           fontWeight: DESIGN_TOKENS.typography.weights.medium as any,
           color: colors.textMuted,
         },
+        // Телефон: плиты делят ряд поровну. `flex: 1` только здесь, а не в базе:
+        // в Yoga (native-планшет) `flex > 0` с `flexBasis: 'auto'` даёт базу 0, и
+        // инлайн-пилюля схлопывалась до своих отступов.
+        stretchPill: {
+          flex: 1,
+        },
+        inlineRow: {
+          flexWrap: 'wrap',
+        },
+        inlinePill: {
+          flexDirection: 'row',
+          gap: 6,
+          paddingVertical: 0,
+          paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+          borderRadius: DESIGN_TOKENS.radii.pill,
+        },
+        inlineValue: {
+          fontSize: 15,
+          lineHeight: 20,
+        },
+        inlineLabel: {
+          fontSize: 13,
+          lineHeight: 18,
+        },
       }),
     [colors]
   );
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, inline && styles.inlineRow]}>
       {pills.map((pill) => (
         <Pressable
           key={pill.key}
@@ -81,16 +112,17 @@ export function ProfileStatPills({ pills }: ProfileStatPillsProps) {
           accessibilityHint={pill.accessibilityHint}
           style={({ pressed }) => [
             styles.pill,
+            inline ? styles.inlinePill : styles.stretchPill,
             globalFocusStyles.focusable,
             { opacity: pressed ? 0.85 : 1 },
           ]}
         >
           {pill.value !== undefined ? (
-            <Text style={styles.value}>{pill.value === null ? '—' : formatValue(pill.value)}</Text>
+            <Text style={[styles.value, inline && styles.inlineValue]}>{pill.value === null ? '—' : formatValue(pill.value)}</Text>
           ) : (
             <Feather name={pill.icon} size={18} color={colors.primaryDark} />
           )}
-          <Text style={styles.label} numberOfLines={1}>
+          <Text style={[styles.label, inline && styles.inlineLabel]} numberOfLines={1}>
             {pill.label}
           </Text>
         </Pressable>

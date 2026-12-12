@@ -36,6 +36,13 @@ interface ProfileTabsProps {
   /** Какие табы показывать и в каком порядке. По умолчанию — все четыре. */
   tabKeys?: ProfileTabKey[];
   webTabIdPrefix?: string;
+  /**
+   * Desktop: вкладка шириной по содержимому, ряд прижат влево. По умолчанию
+   * вкладки тянутся сеткой (`desktopTabFlex`) — так держит ряд своя шапка с
+   * десятком вкладок; у чужого профиля их две, и растянутые на полэкрана
+   * пилюли читались как пустые полосы.
+   */
+  fitContent?: boolean;
 }
 
 // Прочерк, а не «0»: пользователь должен видеть, что цифры нет, а не верить
@@ -56,7 +63,7 @@ const TAB_ICONS: Record<ProfileTabKey, React.ComponentProps<typeof Feather>['nam
   subscriptions: 'user-check',
 };
 
-export function ProfileTabs({ activeTab, onChangeTab, counts, tabKeys, webTabIdPrefix }: ProfileTabsProps) {
+export function ProfileTabs({ activeTab, onChangeTab, counts, tabKeys, webTabIdPrefix, fitContent = false }: ProfileTabsProps) {
   const colors = useThemedColors();
   // Оба потребителя (своя и чужая шапка профиля) монтируются после гидратации:
   // `clientOnly` снимает нулевой кадр с desktop-вкладками перед телефонными (#2174).
@@ -251,7 +258,7 @@ export function ProfileTabs({ activeTab, onChangeTab, counts, tabKeys, webTabIdP
           styles.tab,
           isMobile && styles.mobileTab,
           useCompactMobileRow && styles.compactMobileTab,
-          !isMobile && styles.desktopTabFlex,
+          !isMobile && !fitContent && styles.desktopTabFlex,
           isActive && styles.activeTab,
           globalFocusStyles.focusable,
         ]}
