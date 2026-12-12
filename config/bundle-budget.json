@@ -98,10 +98,10 @@
       "maxBrotliKB": 0.3
     },
     "index:quests-city": {
-      "marker": "quest-city-routes",
-      "maxRawKB": 11.2,
-      "maxGzipKB": 4.6,
-      "maxBrotliKB": 3.8
+      "marker": "quests-city",
+      "maxRawKB": 7.4,
+      "maxGzipKB": 3.4,
+      "maxBrotliKB": 3
     },
     "__shared:quests-catalog": {
       "marker": "quests-content",

@@ -19,12 +19,14 @@ const WebAppRuntimeEffectsLazy = safeLazy(
   () => import('@/components/layout/WebAppRuntimeEffects'),
   'WebAppRuntimeEffects'
 )
+// #3847: the idle chrome shares one async chunk (rootIdleChromeModules.ts).
+const loadIdleChrome = () => Promise.resolve(import('@/components/layout/rootIdleChromeModules'))
 const WebServiceWorkerCleanupLazy = safeLazy(
-  () => import('@/components/layout/WebServiceWorkerCleanup'),
+  () => loadIdleChrome().then((m) => ({ default: m.WebServiceWorkerCleanup })),
   'WebServiceWorkerCleanup'
 )
 const NewVersionPromptLazy = safeLazy(
-  () => import('@/components/layout/NewVersionPrompt'),
+  () => loadIdleChrome().then((m) => ({ default: m.NewVersionPrompt })),
   'NewVersionPrompt'
 )
 const AppInstallBarLazy = safeLazy(

@@ -45,9 +45,11 @@ export const RecommendationsTabs = lazy(async () => {
 
 // #2895: popular routes under an empty site search. A separate chunk, loaded only when
 // the search came back empty; on failure the section is simply absent — it is a bonus.
+// #3847: the chunk is the home page's route rails (homeRouteRailSections.ts).
 export const SearchEmptyPopularRoutes = lazy(async () => {
   try {
-    return await importWithRetry(() => import('@/components/home/HomePopularRoutesSection'))
+    const rails = await importWithRetry(() => import('@/components/home/homeRouteRailSections'))
+    return { default: rails.HomePopularRoutesSection }
   } catch (e) {
     devError('[SearchEmptyPopularRoutes] failed to load after retries:', e)
     return {

@@ -6,7 +6,6 @@ import { useIsFocused } from 'expo-router'
 
 import { useDockReservePx } from '@/components/layout/bottomChromeInset'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
-import QuestCityLandingSections from '@/components/quests/QuestCityLandingSections'
 import {
   getQuestLandingRouteParam,
   QUEST_LANDING_DESCRIPTION_META_TARGETS,
@@ -51,7 +50,8 @@ const CITY_FOOTER_STYLE = { gap: 16, marginTop: 24 } as const
 function preloadedLazy<L extends Parameters<typeof React.lazy>[0]>(load: L) {
   let pending: ReturnType<L> | null = null
   const get = () => (pending ??= load() as ReturnType<L>)
-  if (Platform.OS === 'web' && typeof window !== 'undefined') void get()
+  // The preload owns no render: a failed chunk must reach React.lazy, not unhandledrejection.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') Promise.resolve(get()).catch(() => undefined)
   return React.lazy(get) as React.LazyExoticComponent<Awaited<ReturnType<L>>['default']>
 }
 const QuestsScreen = preloadedLazy(() => import('@/screens/tabs/QuestsScreenRoute'))
@@ -61,10 +61,14 @@ const QuestsScreen = preloadedLazy(() => import('@/screens/tabs/QuestsScreenRout
 const QuestNotFoundScreen = React.lazy(() => import('@/components/quests/QuestNotFoundScreen'))
 // Ошибка загрузки каталога (#2914) — тоже отдельный ленивый чанк.
 const QuestLandingLoadError = React.lazy(() => import('@/components/quests/QuestLandingLoadError'))
-// Выбор по возрасту и длине (#3522) — свой чанк вне маршрута города (ROUTE-BUNDLE-001).
-// Он грузится вместе с каталогом и без своей Suspense-границы: экран города ждёт его
-// под общей заглушкой, и блок над сеткой не вдвигается в уже нарисованную страницу.
-const QuestCityPicker = preloadedLazy(() => import('@/components/quests/QuestCityPicker'))
+// Выбор по возрасту и длине (#3522) и заметки о местах города (#1569) — один чанк вне
+// маршрута города (#3847, ROUTE-BUNDLE-001). Выбор грузится вместе с каталогом и без
+// своей Suspense-границы: экран города ждёт его под общей заглушкой, и блок над сеткой
+// не вдвигается в уже нарисованную страницу. Заметки приходят в том же файле.
+let cityWidgets: Promise<typeof import('@/components/quests/questCityLandingWidgets')> | null = null
+const loadCityWidgets = () => (cityWidgets ??= Promise.resolve(import('@/components/quests/questCityLandingWidgets')))
+const QuestCityPicker = preloadedLazy(() => loadCityWidgets().then((m) => ({ default: m.QuestCityPicker })))
+const QuestCityLandingSections = preloadedLazy(() => loadCityWidgets().then((m) => ({ default: m.QuestCityLandingSections })))
 
 type Props = {
   /**
@@ -259,18 +263,22 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
   ), [canonical, canonicalSegment, seoDescription, seoTitle, structuredData])
 
   // Подвал города встаёт одним блоком, когда набор заметок окончателен: заметки
-  // идут первыми, и секции, нарисованные до них, уезжали бы вниз (#2754).
+  // идут первыми, и секции, нарисованные до них, уезжали бы вниз (#2754). Своя
+  // граница Suspense держит весь подвал, пока ленивые заметки (#3847) не готовы:
+  // их чанк к этому моменту уже загружен вместе с выбором квеста.
   const footer = useMemo(() => (cityGroup && Platform.OS === 'web' && walkSettled ? (
-    <View style={CITY_FOOTER_STYLE}>
-      <QuestCityLandingSections city={cityGroup} nearbyCities={nearbyCities} walk={walk} />
-      <TravelsForQuestSection
-        cityName={cityGroup.cityName}
-        countryName={cityGroup.countryName}
-        countryCode={cityGroup.countryCode}
-        coords={cityCoords}
-        excludeTravelId={questCityRouteArticle(cityGroup.segment)?.id ?? null}
-      />
-    </View>
+    <Suspense fallback={null}>
+      <View style={CITY_FOOTER_STYLE}>
+        <QuestCityLandingSections city={cityGroup} nearbyCities={nearbyCities} walk={walk} />
+        <TravelsForQuestSection
+          cityName={cityGroup.cityName}
+          countryName={cityGroup.countryName}
+          countryCode={cityGroup.countryCode}
+          coords={cityCoords}
+          excludeTravelId={questCityRouteArticle(cityGroup.segment)?.id ?? null}
+        />
+      </View>
+    </Suspense>
   ) : null), [cityCoords, cityGroup, nearbyCities, walk, walkSettled])
 
   const intro = useMemo(() => (cityGroup ? <QuestCityPicker city={cityGroup} formatDuration={formatQuestDuration} /> : null), [cityGroup])
