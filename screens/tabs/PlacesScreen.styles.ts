@@ -671,13 +671,17 @@ export const createStyles = (
   },
   resultsHeader: {
     flexDirection: 'row',
+    // Шапка — один ряд: заголовок, ссылки каталогов, сортировка. Когда рядом с
+    // фильтр-панелью ряду тесно, управление уходит под заголовок, а не сжимает
+    // его до пары букв.
+    flexWrap: mobileCompact ? 'nowrap' : 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: DESIGN_TOKENS.spacing.md,
   },
   resultsTitleBlock: {
     flex: 1,
-    minWidth: 0,
+    minWidth: mobileCompact ? 0 : 280,
     gap: 4,
   },
   resultsTitle: {

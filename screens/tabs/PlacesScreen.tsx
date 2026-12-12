@@ -782,6 +782,10 @@ export default function PlacesScreen() {
                 </Text>
               </View>
               <View style={styles.resultsHeaderControls}>
+                {/* Соседние каталоги — текстовыми ссылками в ряду шапки, как
+                    на /search (#3919): отдельный ряд чипов под заголовком
+                    тратил высоту и выглядел как фильтры. */}
+                {!mobileCompact ? <CatalogEntryLinks current="places" variant="inline" /> : null}
                 {/* Sorting belongs next to the result count on every width. On
                     compact it also keeps the sticky bar to two flexible pills,
                     which is what stops that row from wrapping at ~390px. */}
@@ -797,7 +801,7 @@ export default function PlacesScreen() {
               </View>
             </View>
 
-            <CatalogEntryLinks current="places" />
+            {mobileCompact ? <CatalogEntryLinks current="places" variant="inline" /> : null}
             {resultsContent}
             {isWeb && matchesPlaceRequestsCountry(selectedCountry) ? <ContributionBanner density="compact" campaign={{ source: 'places' }} /> : null}
           </View>
