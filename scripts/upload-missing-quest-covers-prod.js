@@ -167,6 +167,9 @@ const QUEST_COVERS = [
   { quest_id: 'spb-hare-island-fortress', assetsDir: 'spbHareIslandFortress', cover: 'cover.png' },
   { quest_id: 'spb-vasilievsky-sphinxes', assetsDir: 'spbVasilievskySphinxes', cover: 'cover.png' },
   { quest_id: 'moscow-kitay-gorod-wall', assetsDir: 'moscowKitayGorodWall', cover: 'cover.png' },
+  { quest_id: 'tula-kremlin-levsha', assetsDir: 'tulaKremlinLevsha', cover: 'cover.png' },
+  { quest_id: 'kolomna-marinka-tower', assetsDir: 'kolomnaMarinkaTower', cover: 'cover.png' },
+  { quest_id: 'tver-trekhsvyatskaya-volga', assetsDir: 'tverTrekhsvyatskayaVolga', cover: 'cover.png' },
 ];
 
 function getMime(filePath) {

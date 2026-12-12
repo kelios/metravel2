@@ -374,6 +374,10 @@ const QUESTS = [
     { questId: 'spb-hare-island-fortress', dir: 'spbHareIslandFortress', finaleId: 392 },
     { questId: 'spb-vasilievsky-sphinxes', dir: 'spbVasilievskySphinxes', finaleId: 393 },
     { questId: 'moscow-kitay-gorod-wall', dir: 'moscowKitayGorodWall', finaleId: 394 },
+    // Пакет H2 — finaleId сверен по уникальному русскому тексту финала 2026-12-12 (#3753)
+    { questId: 'tula-kremlin-levsha', dir: 'tulaKremlinLevsha', finaleId: 395 },
+    { questId: 'kolomna-marinka-tower', dir: 'kolomnaMarinkaTower', finaleId: 396 },
+    { questId: 'tver-trekhsvyatskaya-volga', dir: 'tverTrekhsvyatskayaVolga', finaleId: 397 },
     // Легенды, рождественская волна и Выборг (237–284, 289–290) — finaleId сверен по тексту финала 2026-11-08 (#3184)
     { questId: 'vitebsk-dark-chronicle', dir: 'vitebskDarkChronicle', finaleId: 237 },
     { questId: 'grodno-royal-shadows', dir: 'grodnoRoyalShadows', finaleId: 238 },
