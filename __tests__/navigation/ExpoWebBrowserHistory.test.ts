@@ -110,11 +110,16 @@ describe('Expo 58 web browser history keeps full snapshots per entry (#2703 / #2
 
   it('starts a single direct entry for an unknown document id without inventing a predecessor', () => {
     const { history } = seed()
-    const direct = restore(history, snapshot('d'), { id: 'another-document', path: '/direct' })
+    const change = { id: 'another-document', path: '/direct' }
+    const direct = restore(history, snapshot('d'), change)
     expect(nameOf(direct.result.state)).toBe('direct')
     expect(direct.history!.entries).toEqual([{ id: 'another-document', path: '/direct', state: direct.result.state }])
     expect(direct.history!.index).toBe(0)
-    expect(direct.events).toEqual([{ type: 'browser-history', op: 'replace', entryId: 'another-document', path: '/direct' }])
+    // #3649: the registration is pinned to the entry the reducer observed, so the adapter
+    // skips it when the browser has already moved to another entry (a quick Back).
+    expect(direct.events).toEqual([{
+      type: 'browser-history', op: 'replace', entryId: 'another-document', path: '/direct', expectedBrowserEntry: change,
+    }])
   })
 })
 

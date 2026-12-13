@@ -5,7 +5,7 @@
  * Правило и замеры — `scripts/pre-push-guards.js` → `RELATED_TESTS_RULE`; запуск —
  * шаг `pre-push-guards` (`scripts/run-pre-push-guards.js`) и `npm run test:related`.
  *
- * Выбирается объединение четырёх источников:
+ * Выбирается объединение источников:
  *   graph        — тесты, которые импортируют изменённый модуль напрямую или
  *                  транзитивно: граф зависимостей самого Jest
  *                  (`jest --listTests --findRelatedTests`), а не свой разбор импортов;
@@ -16,10 +16,13 @@
  *   docContracts — тесты, читающие изменённый документ по литералу пути (#3371);
  *   dataSuites   — собственный набор данных вместо графа (локали → `__tests__/i18n`);
  *   treeScanners — тесты, которые сами обходят каталог (`RELATED_TESTS_RULE.treeScanners`):
- *                  нарушение приносит новый файл, граф импортов его не видит (#3682).
+ *                  нарушение приносит новый файл, граф импортов его не видит (#3682);
+ *   patchContracts — тесты, которые грузят пакет изменённого `patches/*.patch` или читают
+ *                  его установленные файлы: `node_modules` в граф Jest не входит (#3929).
  *
  * Потолок: граф больше `RELATED_TESTS_RULE.ceiling` не усекается молча — идут
- * только обязательные (изменённые тесты, mocks, docContracts, dataSuites), а
+ * только обязательные (изменённые тесты, mocks, docContracts, dataSuites,
+ * treeScanners, patchContracts), а
  * отчёт называет число незапущенных и команду, которой их прогнать. Так же
  * называется весь остальной набор, когда diff меняет конфигурацию Jest
  * (`RELATED_TESTS_RULE.wholeSuiteInputs`): `full` тогда запускает набор целиком.
@@ -37,9 +40,9 @@ const TESTS_ROOT = '__tests__'
 const TEST_FILE_PATTERN = /\.test\.[jt]sx?$/
 const MODULE_EXTENSION_PATTERN = /\.(?:[cm]?[jt]sx?|json)$/
 const PLATFORM_SUFFIX_PATTERN = /\.(?:web|native|ios|android)$/
-// Текстовые файлы вне графа импортов: документы, данные, shell/python-скрипты и CI-конфиги.
+// Текстовые файлы вне графа импортов: документы, данные, shell/python-скрипты, CI-конфиги и патчи.
 // Их контракт — тест, читающий файл по пути (`deploy-prod.test.ts` → `'scripts/deploy-prod.sh'`).
-const DOC_CONTRACT_PATTERN = /\.(?:md|json|sh|py|ya?ml)$/
+const DOC_CONTRACT_PATTERN = /\.(?:md|json|sh|py|ya?ml|patch)$/
 // Контракты скриптов `package.json` уже держит `test:governance` из того же шага,
 // а литерал `'package.json'` читают десятки тестов-фикстур.
 const DOC_CONTRACT_SKIP = new Set(['package.json'])
@@ -50,13 +53,18 @@ const ROOT_ALIAS = '@/'
 const PATH_JOIN_CALL_PATTERN = /(?:\bpath\s*\.\s*|(?<![.\w]))(?:join|resolve)\s*\(((?:[^()]|\([^()]*\))*)\)/g
 const QUOTED_SEGMENT_PATTERN = /(['"])([^'"\n]*)\1/g
 const MOCK_CALL_PATTERN = /\bjest\s*\.\s*(?:mock|doMock|unstable_mockModule|setMock)\s*\(\s*(['"`])([^'"`\n]+)\1/g
+const REQUIRE_ACTUAL_PATTERN = /\brequireActual\s*(?:<[^>\n]*>)?\s*\(\s*(['"`])([^'"`\n]+)\1/g
+// Имя файла patch-package (`getPackageDetailsFromPatchFilename`): `@expo+metro-config+58.0.19.patch`
+// → `@expo/metro-config`; вложенный `parent++child+1.0.0.patch` → `child` (патчится внутренний
+// пакет); за версией бывают `.dev` и последовательность `+001+name` (patch-package 8).
+const PATCH_FILE_PATTERN = /^patches\/([^/]+?)(?:\.dev)?\.patch$/
+const INSTALLED_ROOT = 'node_modules/'
 
 const toPosix = (filePath) => String(filePath || '').replace(/\\/g, '/')
 const uniqueSorted = (list) => [...new Set(list)].sort()
 const isTestFile = (filePath) => filePath.startsWith(`${TESTS_ROOT}/`) && TEST_FILE_PATTERN.test(filePath)
 const dataSuiteFor = (filePath) => RELATED_TESTS_RULE.dataSuites.find((suite) => filePath.startsWith(suite.prefix))
 const matchesInput = (filePath, input) => (input.endsWith('/') ? filePath.startsWith(input) : filePath === input)
-const isWholeSuiteInput = (filePath) => RELATED_TESTS_RULE.wholeSuiteInputs.some((input) => matchesInput(filePath, input))
 
 /** Сканеры дерева, чей каталог или файл задет diff'ом; отсутствующий в проекте тест не выбирается. */
 const findTreeScannerTests = (changedFiles, scanners = RELATED_TESTS_RULE.treeScanners, testFiles = []) => {
@@ -138,6 +146,71 @@ const joinedPaths = (source) => {
     if (segments.length > 1) joined.push(segments.join('/'))
   }
   return joined
+}
+
+const patchedPackageOf = (filePath) => {
+  const match = PATCH_FILE_PATTERN.exec(toPosix(filePath))
+  if (!match) return ''
+  const parts = match[1].split('++').pop().split('+')
+  const nameParts = parts[0].startsWith('@') ? 2 : 1
+  // Без версии patch-package файл не применяет.
+  return parts.length > nameParts ? parts.slice(0, nameParts).join('/') : ''
+}
+
+/** Конфигурация Jest и патч пакета из его setup: граф по ним пуст, затронут весь набор. */
+const isWholeSuiteInput = (filePath) => RELATED_TESTS_RULE.wholeSuiteInputs.some((input) => matchesInput(filePath, input))
+  || RELATED_TESTS_RULE.wholeSuitePatchedPackages.includes(patchedPackageOf(filePath))
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Литерал в одинарных или двойных кавычках, который указывает внутрь пакета:
+ * спецификатор (`'expo-router/build/x.js'`) или путь к установленному файлу
+ * (`'node_modules/expo-router/head.js'`). Обратные кавычки — упоминание в
+ * комментарии — тест не выбирают, как и у контрактов документов.
+ */
+const packageLiteralPattern = (name) => new RegExp(`(['"])((?:[^'"\\n]*/)?${escapeRegExp(name)}(?:/[^'"\\n]*)?)\\1`, 'g')
+
+/**
+ * Грузит ли тест сам пакет. Подмена целиком (`jest.mock('expo-router', …)`) кода
+ * пакета не исполняет, поэтому подменённый спецификатор считается, только если
+ * тот же тест берёт настоящий модуль через `jest.requireActual`. Путь к файлу
+ * пакета в `node_modules` — литералом или из сегментов `path.join` — считается всегда.
+ */
+const loadsPatchedPackage = (source, name) => {
+  const installed = `${INSTALLED_ROOT}${name}/`
+  if (source.includes(name)) {
+    const specifiersOf = (pattern) => new Set([...source.matchAll(pattern)].map((match) => match[2]))
+    const mocked = specifiersOf(MOCK_CALL_PATTERN)
+    const actual = specifiersOf(REQUIRE_ACTUAL_PATTERN)
+    for (const match of source.matchAll(packageLiteralPattern(name))) {
+      const literal = match[2]
+      if (`${literal}/`.includes(installed)) return true
+      const isSpecifier = literal === name || literal.startsWith(`${name}/`)
+      if (isSpecifier && (!mocked.has(literal) || actual.has(literal))) return true
+    }
+  }
+  return source.includes('node_modules') && joinedPaths(source).some((joined) => `${joined}/`.includes(installed))
+}
+
+/**
+ * Контрактные тесты изменённого патча зависимости (#3929). Патч правит файлы в
+ * `node_modules`, а граф Jest их не знает (`--findRelatedTests` по такому файлу
+ * — 0 тестов): `2d27d0680` добавил поле в событие `replace` патчем
+ * `expo-router`, и `ExpoWebBrowserHistory.test.ts`, который импортирует
+ * `expo-router/build/global-state/browserHistory.js`, ушёл в `main` красным.
+ * Пакет берётся из имени файла, поэтому считается и удалённый патч (смена
+ * версии — это удаление старого файла и новый). Тесты, читающие сам файл патча
+ * по пути, выбирает `findDocContractTests`. Потребители пакета через модули
+ * приложения сюда не входят — их ловит ночной полный Jest.
+ */
+const findPatchContractTests = (changedFiles, root = process.cwd(), index = createTestIndex(root)) => {
+  const packages = uniqueSorted((changedFiles || []).map(patchedPackageOf).filter(Boolean))
+  if (!packages.length) return []
+  return index.files().filter((file) => {
+    const source = index.source(file)
+    return packages.some((name) => loadsPatchedPackage(source, name))
+  })
 }
 
 /** `utils/links.web.ts`, `utils/links/index.ts` и `@/utils/links` — один и тот же модуль для `jest.mock`. */
@@ -228,8 +301,9 @@ const selectRelatedTests = ({
   const suites = uniqueSorted(dataFiles.map((file) => dataSuiteFor(file).suite))
   const dataSuites = keep(index.files().filter((test) => suites.some((suite) => test.startsWith(`${suite}/`))))
   const scanners = keep(findTreeScannerTests(files, treeScanners, index.files()))
+  const patchContracts = keep(findPatchContractTests(files, root, index))
 
-  const mandatory = uniqueSorted([...changedTests, ...mocks, ...docContracts, ...dataSuites, ...scanners])
+  const mandatory = uniqueSorted([...changedTests, ...mocks, ...docContracts, ...dataSuites, ...scanners, ...patchContracts])
   const overCeiling = !full && graph.length > ceiling
   // Изменена конфигурация Jest: граф затронутых тестов не знает, затронут весь набор.
   const wholeSuiteFiles = files.filter(isWholeSuiteInput)
@@ -252,6 +326,7 @@ const selectRelatedTests = ({
     dataFiles,
     dataSuites,
     scanners,
+    patchContracts,
     overCeiling,
     wholeSuiteFiles,
     selected,
@@ -262,11 +337,11 @@ const selectRelatedTests = ({
 /** Строки отчёта шага: состав выборки и, если есть, незапущенное с командой. */
 const formatRelatedSelection = (selection, prefix = 'related tests') => {
   const lines = [
-    `${prefix}: ${selection.selected.length} к запуску — граф Jest ${selection.graph.length} (по ${selection.graphInputs.length} изменённым модулям), подмены jest.mock ${selection.mocks.length} (вне графа ${selection.mocksOutsideGraph.length}), контракты документов ${selection.docContracts.length}, наборы данных ${selection.dataSuites.length}, сканеры дерева ${selection.scanners.length}`,
+    `${prefix}: ${selection.selected.length} к запуску — граф Jest ${selection.graph.length} (по ${selection.graphInputs.length} изменённым модулям), подмены jest.mock ${selection.mocks.length} (вне графа ${selection.mocksOutsideGraph.length}), контракты документов ${selection.docContracts.length}, наборы данных ${selection.dataSuites.length}, сканеры дерева ${selection.scanners.length}, контракты патчей ${selection.patchContracts.length}`,
   ]
   if (selection.overCeiling) {
     lines.push(
-      `${prefix}: ВНИМАНИЕ — граф Jest даёт ${selection.graph.length} тестов, потолок ${selection.ceiling}. Запускаются только обязательные (${selection.selected.length}: изменённые тесты, подмены, контракты документов, наборы данных, сканеры дерева); НЕ ЗАПУЩЕНО ${selection.notRun.length}.`,
+      `${prefix}: ВНИМАНИЕ — граф Jest даёт ${selection.graph.length} тестов, потолок ${selection.ceiling}. Запускаются только обязательные (${selection.selected.length}: изменённые тесты, подмены, контракты документов, наборы данных, сканеры дерева, контракты патчей); НЕ ЗАПУЩЕНО ${selection.notRun.length}.`,
       `${prefix}: обязательный ручной шаг до push: ${RELATED_TESTS_RULE.fullCommand} (после коммита — с \`--base-ref origin/main\`)`,
     )
   }
@@ -330,6 +405,8 @@ module.exports = {
   createTestIndex,
   findDocContractTests,
   findTreeScannerTests,
+  patchedPackageOf,
+  findPatchContractTests,
   moduleKey,
   mockSpecifierKey,
   findMockingTests,

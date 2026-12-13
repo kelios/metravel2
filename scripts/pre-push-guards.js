@@ -210,6 +210,11 @@ const RELATED_TESTS_RULE = Object.freeze({
     'yarn.lock',
     '__mocks__/',
   ]),
+  // Патч пакета, который Jest грузит в setup каждого теста, затрагивает весь набор так же,
+  // как `jest.config.js` (#3929): `jest.config.js` берёт пресет `jest-expo`, тот —
+  // `@react-native/jest-preset` (`jest/setup.js` правит `patches/@react-native+jest-preset+*.patch`).
+  // Здесь имя пакета, а не путь: версия в имени файла патча меняется.
+  wholeSuitePatchedPackages: Object.freeze(['jest-expo', '@react-native/jest-preset']),
   // Тесты-сканеры дерева: читают каждый файл каталога сами (`readdirSync`), а не
   // импортируют его, поэтому граф Jest их не находит, а нарушение приносит НОВЫЙ
   // файл. Четыре таких теста были красными только в полном Jest (#3682 → #3836,

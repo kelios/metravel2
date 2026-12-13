@@ -22,6 +22,8 @@ const {
   findMockingTests,
   findDocContractTests,
   findTreeScannerTests,
+  findPatchContractTests,
+  patchedPackageOf,
   listTestFiles,
   moduleKey,
   mockSpecifierKey,
@@ -329,4 +331,112 @@ describe('tree scanner tests (#2928, #3838)', () => {
     expect(walked.length).toBeGreaterThan(0);
     expect(scanner.inputs).toEqual(expect.arrayContaining(walked));
   });
+});
+
+/**
+ * #3929 (RED-TEST-ON-MAIN-OUTSIDE-GATE-001): патч зависимости правит файлы в
+ * `node_modules`, которых граф Jest не знает. `2d27d0680` добавил патчем
+ * `expo-router` поле в событие `replace`, и `ExpoWebBrowserHistory.test.ts`
+ * ушёл в `main` красным: шаг до push по изменённому `.patch` не выбирал ничего.
+ */
+describe('contract tests of a changed dependency patch (#3929)', () => {
+  const DEEP_IMPORT_TEST = '__tests__/navigation/history.test.ts';
+  const ROOT_IMPORT_TEST = '__tests__/navigation/link.test.ts';
+  const MOCKED_TEST = '__tests__/screens/mocked.test.ts';
+  const PARTIAL_MOCK_TEST = '__tests__/screens/partialMock.test.ts';
+  const INSTALLED_FILE_TEST = '__tests__/scripts/installedFile.test.ts';
+  const SCOPED_JOIN_TEST = '__tests__/scripts/scopedJoin.test.ts';
+  const PATCH_TEXT_TEST = '__tests__/scripts/patchText.test.ts';
+  const COMMENT_TEST = '__tests__/screens/comment.test.ts';
+  const NEIGHBOUR_TEST = '__tests__/screens/neighbour.test.ts';
+
+  const patchFixture = (): string => {
+    const root = makeTempDir('related-jest-patch-');
+    temporaryRoots.push(root);
+    const write = (relativePath: string, content: string) => writeTextFile(path.join(root, relativePath), content);
+    write(DEEP_IMPORT_TEST, "import { createBrowserHistory } from 'expo-router/build/global-state/browserHistory.js'\n");
+    write(ROOT_IMPORT_TEST, 'const { Link } = require("expo-router")\n');
+    // Подмена целиком: код пакета тест не исполняет.
+    write(MOCKED_TEST, "jest.mock('expo-router', () => ({ useRouter: () => ({}) }))\nimport { useRouter } from 'expo-router'\n");
+    write(PARTIAL_MOCK_TEST, "jest.mock('expo-router', () => ({ ...jest.requireActual('expo-router'), useRouter: jest.fn() }))\nimport { useRouter } from 'expo-router'\n");
+    write(INSTALLED_FILE_TEST, "const text = fs.readFileSync(path.join(ROOT, 'node_modules/expo-router/head.js'), 'utf8')\n");
+    write(SCOPED_JOIN_TEST, "const entry = path.join(ROOT, 'node_modules', '@scope', 'server', 'node', 'render.js')\n");
+    write(PATCH_TEXT_TEST, "const patch = fs.readFileSync(path.join(__dirname, '../../patches/@scope+server+2.0.0.patch'), 'utf8')\n");
+    write(COMMENT_TEST, "// шим `expo-router` бросает в dev\nimport { screen } from '@/screens/expo-router/local'\n");
+    write(NEIGHBOUR_TEST, "import { Stack } from 'expo-router-extra'\nimport x from 'expo-router-extra/build/x'\n");
+    return root;
+  };
+
+  it('reads the package from the patch-package file name', () => {
+    expect(patchedPackageOf('patches/expo-router+58.0.28.patch')).toBe('expo-router');
+    expect(patchedPackageOf('patches/@expo+metro-config+58.0.19.patch')).toBe('@expo/metro-config');
+    expect(patchedPackageOf('patches/@scope+parent++@scope+child+1.0.0.patch')).toBe('@scope/child');
+    // patch-package 8: dev-only patch and a patch sequence after the version.
+    expect(patchedPackageOf('patches/@expo+metro-config+58.0.19.dev.patch')).toBe('@expo/metro-config');
+    expect(patchedPackageOf('patches/expo-router+58.0.28+001+initial.patch')).toBe('expo-router');
+    expect(patchedPackageOf('patches/@scope+server+2.0.0+002.patch')).toBe('@scope/server');
+    expect(patchedPackageOf('patches/expo-router.patch')).toBe('');
+    expect(patchedPackageOf('patches/.gitkeep')).toBe('');
+    expect(patchedPackageOf('docs/patches/expo-router+58.0.28.patch')).toBe('');
+  });
+
+  it('selects the tests that load the patched package or read its installed files, not the ones that replace it', () => {
+    const root = patchFixture();
+
+    expect(findPatchContractTests(['patches/expo-router+58.0.28.patch'], root)).toEqual([
+      DEEP_IMPORT_TEST,
+      ROOT_IMPORT_TEST,
+      PARTIAL_MOCK_TEST,
+      INSTALLED_FILE_TEST,
+    ].sort());
+    // Путь к файлу scoped-пакета собран из сегментов: литерала `@scope/server` в тесте нет.
+    expect(findPatchContractTests(['patches/@scope+server+2.0.0.patch'], root)).toEqual([SCOPED_JOIN_TEST]);
+    expect(findPatchContractTests(['utils/links.js', 'patches/.gitkeep'], root)).toEqual([]);
+  });
+
+  it('keeps patch contracts mandatory above the ceiling, adds the test that reads the patch text and reports both', () => {
+    const root = patchFixture();
+    // Смена версии патча — удаление старого файла и новый: оба пути называют тот же пакет.
+    const selection = selectRelatedTests({
+      changedFiles: ['patches/@scope+server+1.0.0.patch', 'patches/@scope+server+2.0.0.patch'],
+      root,
+      ceiling: 0,
+    });
+
+    expect(selection.patchContracts).toEqual([SCOPED_JOIN_TEST]);
+    expect(selection.docContracts).toEqual([PATCH_TEXT_TEST]);
+    expect(selection.selected).toEqual([PATCH_TEXT_TEST, SCOPED_JOIN_TEST]);
+    expect(formatRelatedSelection(selection)[0]).toContain('контракты патчей 1');
+    expect(selectRelatedTests({ changedFiles: ['patches/@scope+server+2.0.0.patch'], root, alreadyRun: [SCOPED_JOIN_TEST] }).patchContracts).toEqual([]);
+  });
+
+  it('names the whole suite as not run for a patch of a package Jest loads in every test setup', () => {
+    const root = patchFixture();
+    // `jest.config.js` → пресет `jest-expo` → `@react-native/jest-preset/jest/setup.js`.
+    const selection = selectRelatedTests({ changedFiles: ['patches/@react-native+jest-preset+0.88.0.patch'], root });
+
+    expect(selection.wholeSuiteFiles).toEqual(['patches/@react-native+jest-preset+0.88.0.patch']);
+    expect(selection.notRun).toEqual(listTestFiles(root).sort());
+    expect(formatRelatedSelection(selection).join('\n')).toContain(`НЕ ЗАПУЩЕНО ${selection.notRun.length}`);
+    expect(selectRelatedTests({ changedFiles: ['patches/expo-router+58.0.28.patch'], root }).wholeSuiteFiles).toEqual([]);
+
+    // Реестр сверяется с настоящей цепочкой setup, а не только с фикстурой.
+    const preset = fs.readFileSync(path.join(repoRoot, 'node_modules', 'jest-expo', 'jest-preset.js'), 'utf8');
+    expect(fs.readFileSync(path.join(repoRoot, 'jest.config.js'), 'utf8')).toContain("require('jest-expo/jest-preset')");
+    expect(preset).toContain('@react-native/jest-preset');
+    expect(RELATED_TESTS_RULE.wholeSuitePatchedPackages).toEqual(['jest-expo', '@react-native/jest-preset']);
+  });
+
+  it('selects ExpoWebBrowserHistory.test.ts for the file list of 2d27d0680', () => {
+    const selection = selectRelatedTests({
+      changedFiles: ['__tests__/components/travel/expoAnchorEntryRace.dom.web.test.ts', 'patches/expo-router+58.0.28.patch'],
+      root: repoRoot,
+    });
+
+    expect(selection.patchContracts).toEqual(expect.arrayContaining([
+      '__tests__/navigation/ExpoWebBrowserHistory.test.ts',
+      '__tests__/navigation/ExpoLoaderClientRetryBackoff.test.ts',
+    ]));
+    expect(selection.selected).toContain('__tests__/navigation/ExpoWebBrowserHistory.test.ts');
+  }, 60_000);
 });
