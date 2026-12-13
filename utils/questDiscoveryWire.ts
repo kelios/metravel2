@@ -11,8 +11,9 @@ import type { QuestDiscovery } from '@/utils/questDiscovery';
  * They travel under `rows`, not `quests`: a client bundle from before #3234 that
  * fetches new loader data on a client navigation finds no `quests` array, drops
  * the payload and reads the catalogue itself, instead of rendering partial rows.
+ * `degraded` (#3927) — главная без публикации квестов: строк нет, ревизии пустые.
  */
-export type CompactQuestDiscovery = Omit<QuestDiscovery, 'quests'> & { rows: Partial<ApiQuestMeta>[] };
+export type CompactQuestDiscovery = Omit<QuestDiscovery, 'quests'> & { rows: Partial<ApiQuestMeta>[]; degraded?: true };
 
 type Row = Record<string, unknown>;
 

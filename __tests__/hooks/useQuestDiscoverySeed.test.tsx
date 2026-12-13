@@ -44,6 +44,18 @@ it('defers snapshot-only media until the API provides the square-cover manifest'
   await waitFor(() => expect(result.current.mediaReady).toBe(true));
 });
 
+// #3927: главная без публикации квестов — пустая подборка не сид: блок читает каталог сам.
+it('reads the preview itself when the home document carries no published quests', async () => {
+  mockFetchPreview.mockResolvedValue([seed]);
+  const empty: QuestDiscovery = { ...discovery('home'), publication_id: '', corpus_revision: '', source_revision: '',
+    content_revision: '', quests: [] };
+  const { result } = await renderHook(() => useQuestsPreview(6), { wrapper: wrapper(empty) });
+  expect(result.current).toMatchObject({ quests: [], loading: true, mediaReady: false });
+  await waitFor(() => expect(result.current.quests).toHaveLength(1));
+  expect(mockFetchPreview).toHaveBeenCalledTimes(1);
+  expect(result.current).toMatchObject({ loading: false, mediaReady: true });
+});
+
 it('uses fresh catalog cache media immediately without waiting for a redundant preview fetch', async () => {
   client.setQueryData(queryKeys.questsCatalog('ru'), [seed]);
   const { result } = await renderHook(() => useQuestsPreview(6), { wrapper: wrapper(discovery('home')) });

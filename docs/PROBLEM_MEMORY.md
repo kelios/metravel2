@@ -10205,3 +10205,41 @@ Android/iOS-specific behavior; его отсутствие вне scope не б�
   Сбой автоматизации или блокировка политикой пробы не является багом сайта.
 - **Решение при повторе:** reuse/reopen #3496 при повторе того же механизма;
   другой подтверждённый дефект инструмента — create-linked с его владельцем.
+
+### FE-SSR-SECONDARY-QUESTS-503-001 — недоступная подборка квестов роняет главную целиком
+
+- **Problem key:** `fe-ssr-secondary-quests-503`.
+- **Цепочка:** backend #3921 — причина инцидента 12.12.2026 (общий снимок квестов
+  превысил 64 МиБ); backend #3926 — 503 шлюза только для затронутых страниц;
+  frontend #3927 — реакция рендерера. `SEARCH-CATALOG-DEGRADED-RENDER-CACHED-001`
+  — тот же приём для `/search`, другой loader.
+- **Подтверждённая причина:** `loadQuestDiscovery` бросал `publicRouteError(503)`
+  для любого `view`, включая `home`, где квесты — один блок из многих. Статьи тем
+  же механизмом не падали: `travelLinkGraphLoader` с #2768 отдаёт статью с
+  состоянием `pending`/`error` и `no-store`; 503 статьи 12.12 пришёл от шлюза
+  (#3926), а не от рендерера. Живой сбой не имитировался.
+- **Скрытая связь:** `discovery.view === 'home'` включает серверную раскладку
+  главной (`app/(tabs)/index.tsx`, `Home.tsx`, `HomeHero.tsx`). `null` вместо
+  подборки увёл бы главную в клиентский режим с пустым серверным HTML — 200, но
+  без содержимого для роботов.
+- **Инвариант и исправление:** для `view: 'home'` сбой discovery даёт пустую
+  подборку с `degraded: true` и заголовки `Cache-Control: no-store`,
+  `X-Metravel-Quest-Discovery-State: degraded`
+  (`components/quests/runtime/questDiscoveryLoader.ts`). `catalog`, `scenario` и
+  языковые хабы сохраняют отказ 503. Клиентский код не менялся: eager-бюджет
+  главной без запаса. Platform impact: серверный HTML desktop/mobile web;
+  Android/iOS и localization: none.
+- **Постоянный контроль:**
+  [response tests](../__tests__/components/quests/questDiscoveryHomeResponse.test.ts)
+  на реальном Expo request scope через loader маршрута главной: 503/404/обрыв
+  сети/битый и чужой ответ, здоровый ответ без заголовков, отказ страниц квестов,
+  изоляция параллельных и последовательных ответов; блок без сида —
+  `__tests__/hooks/useQuestDiscoverySeed.test.tsx`; статья при общем 503 и обрыве
+  сети — `__tests__/components/travel/travelRouteLoader.test.ts`. Контракт —
+  OpenSpec `home-quest-discovery-render-state`.
+- **Граница:** nginx бэка подменяет `Cache-Control` рендерера своим и ставит
+  валидатор; `no-store` для браузера и скрытие маркера на `/` — backend #4049. В `metravel_ssr` урезанный документ не попадает уже сейчас:
+  nginx учитывает `no-store` апстрима.
+- **Решение при повторе:** новая страница, где квесты вторичны, отвечает 503 из-за
+  квестового API — reopen #3927 и тот же приём в её loader'е; 503 от шлюза Django
+  — backend, через #3926.

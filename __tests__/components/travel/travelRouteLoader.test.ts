@@ -398,6 +398,19 @@ describe('travel route loader', () => {
     expect(jest.getTimerCount()).toBe(0)
   })
 
+  // #3927: квесты статьи — вторичный блок; общий 503 шлюза и обрыв сети статью не роняют.
+  it.each([
+    ['a bare gateway 503', () => Promise.resolve({ ok: false, status: 503, json: async () => { throw new Error('not JSON') } }), 'invalid_graph_response'],
+    ['an unreachable quest API', () => Promise.reject(new Error('API unavailable')), 'graph_transport_failed'],
+  ])('keeps article body on %s, as a no-store error state', async (_name, failure, errorCode) => {
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => article }).mockImplementationOnce(failure)
+    const payload = await loadTravelRoute(request(), { param: 'demo' })
+    expect(payload?.travel.description).toBe('<p>Canonical body</p>')
+    expect(payload?.linkGraph).toMatchObject({ state: 'error', errorCode })
+    expect(payload?.linkGraph).not.toHaveProperty('quests')
+    expect(setResponseHeaders).toHaveBeenCalledWith({ 'Cache-Control': 'no-store', 'Retry-After': '5', 'X-Metravel-Travel-Graph-State': 'error' })
+  })
+
   it('marks malformed selected data as error without copying untrusted fields or hiding the article', async () => {
     fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => article })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ...graph, travel_id: 7, private_notes: 'secret' }) })
