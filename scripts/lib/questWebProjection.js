@@ -378,4 +378,4 @@ function buildQuestWebProjection(snapshot, catalogs) {
   return { schema_version: 2, pages, discovery };
 }
 
-module.exports = { buildQuestWebProjection, projectQuestWeb, publicPageText, introModel, formatQuestDuration, assertDistinctCityLandingMeta, assertPublicPageWithinBound, MAX_PUBLIC_PAGE_BYTES };
+module.exports = { buildQuestWebProjection, projectQuestWeb, publicPageText, introModel, formatQuestDuration, assertDistinctCityLandingMeta, assertPublicPageWithinBound, MAX_PUBLIC_PAGE_BYTES, LOCALES };

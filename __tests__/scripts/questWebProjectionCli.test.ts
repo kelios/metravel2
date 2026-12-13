@@ -17,10 +17,11 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
-async function project(input: string, limits?: { header: number; locale: number; stream: number }) {
+async function project(input: string, limits?: { header: number; locale: number; stream: number },
+  output: { format?: string; outputLimits?: { locale: number; discovery: number; pages: number } } = {}) {
   let stdout = '', stderr = '';
   const sink = (write: (text: string) => void) => new Writable({ write(chunk: Buffer, _encoding: string, done: () => void) { write(chunk.toString()); done(); } });
-  const ok = await runProjectionCli(catalogs, { input: Readable.from([Buffer.from(input)]), ...(limits ? { limits } : {}),
+  const ok = await runProjectionCli(catalogs, { input: Readable.from([Buffer.from(input)]), ...(limits ? { limits } : {}), ...output,
     output: sink((text) => { stdout += text; }), error: sink((text) => { stderr += text; }) });
   return { ok, stdout, stderr };
 }
@@ -88,6 +89,95 @@ describe('quest web builder CLI', () => {
       const text = JSON.stringify(canonical(questPrivateSnapshot()));
       const result = await project(text, { header: 1 << 30, locale: 1 << 30, stream: Buffer.byteLength(text) - 1 });
       expect(result.ok).toBe(false);
+    });
+  });
+
+  // #4204: the worker asks for bounded lines; every language and the discovery
+  // carry their own budget, counted in UTF-8 bytes with each LF.
+  describe('ndjson-v1 output', () => {
+    const HEADER = '{"schema_version":2,"format":"ndjson-v1"}\n';
+    const REJECTED = 'Quest public projection rejected the private snapshot\n';
+    const input = () => JSON.stringify(canonical(questPrivateSnapshot()));
+    const expected = () => {
+      const { pages, discovery } = buildQuestWebProjection(questPrivateSnapshot(), catalogs);
+      const lines: string[] = pages.map((page: unknown) => JSON.stringify(page) + '\n');
+      const usage: Record<string, number> = {};
+      pages.forEach((page: { locale: string }, index: number) => {
+        usage[page.locale] = (usage[page.locale] || 0) + Buffer.byteLength(lines[index]);
+      });
+      return { pages, lines, usage, trailer: JSON.stringify({ discovery }) + '\n' };
+    };
+    const stream = (outputLimits: { locale: number; discovery: number; pages: number }) => project(input(), undefined, { format: 'ndjson-v1', outputLimits });
+
+    it('writes the header, every page of the document in order and the discovery, byte for byte', async () => {
+      const { pages, lines, trailer } = expected();
+      const result = await project(input(), undefined, { format: 'ndjson-v1' });
+      expect(result).toEqual({ ok: true, stdout: HEADER + lines.join('') + trailer, stderr: '' });
+      // The same public bytes as the default document, record by record.
+      const document = (await project(input())).stdout;
+      expect(document).toBe(JSON.stringify({ schema_version: 2, pages, discovery: JSON.parse(trailer).discovery }) + '\n');
+      expect(pages.map((page: { locale: string }) => page.locale)).toEqual(expect.arrayContaining(['ru', 'be', 'uk', 'pl', 'en']));
+      expect(result.stdout).not.toMatch(/"(?:task|hint|answer_pattern|progress)"/);
+    });
+
+    it('charges each language its own UTF-8 bytes with LF, so the sum may pass any one budget', async () => {
+      const { pages, lines, usage, trailer } = expected();
+      const largest = Math.max(...Object.values(usage));
+      // Multibyte text: a character count would under-charge the unit.
+      expect(usage.ru).toBeGreaterThan(lines.filter((_line, index) => pages[index].locale === 'ru').join('').length);
+      expect(Object.values(usage).reduce((sum, bytes) => sum + bytes, 0)).toBeGreaterThan(largest);
+      const result = await stream({ locale: largest, discovery: Buffer.byteLength(trailer), pages: lines.length });
+      expect(result).toEqual({ ok: true, stdout: HEADER + lines.join('') + trailer, stderr: '' });
+    });
+
+    it('fails closed one byte past a language budget, before the refused record, naming the unit', async () => {
+      const { pages, lines, usage, trailer } = expected();
+      const largest = Math.max(...Object.values(usage));
+      const unit = Object.keys(usage).find((locale) => usage[locale] === largest) as string;
+      const result = await stream({ locale: largest - 1, discovery: Buffer.byteLength(trailer), pages: lines.length });
+      expect(result.ok).toBe(false);
+      expect(result.stderr).toBe(`Quest public projection bound exceeded: output.${unit}\n${REJECTED}`);
+      // Every record before the refused one is whole; the refused one and the discovery are absent.
+      const last = pages.map((page: { locale: string }) => page.locale).lastIndexOf(unit);
+      expect(result.stdout).toBe(HEADER + lines.slice(0, last).join(''));
+      expect(process.exitCode).toBe(1);
+    });
+
+    it.each([
+      ['the discovery', (trailer: string, count: number) => ({ discovery: Buffer.byteLength(trailer) - 1, pages: count }), 'output.discovery', (lines: string[]) => lines.join('')],
+      ['the page count', (trailer: string, count: number) => ({ discovery: Buffer.byteLength(trailer), pages: count - 1 }), 'pages', (lines: string[]) => lines.slice(0, -1).join('')],
+    ])('fails closed past %s bound', async (_label, bound, unit, written) => {
+      const { lines, trailer } = expected();
+      const result = await stream({ locale: 1 << 30, ...bound(trailer, lines.length) });
+      expect(result).toEqual({ ok: false, stdout: HEADER + written(lines), stderr: `Quest public projection bound exceeded: ${unit}\n${REJECTED}` });
+    });
+
+    it.each(['', 'json', 'ndjson-v2'])('rejects the unknown output %j without writing', async (format) => {
+      expect(await project(input(), undefined, { format })).toEqual({ ok: false, stdout: '', stderr: REJECTED });
+    });
+
+    it('fails closed on a page outside the publication locales without writing it', () => {
+      const { streamProjection } = require('@/scripts/lib/questWebProjectionOutput');
+      let written = '';
+      const sink = { write: (chunk: string | Buffer) => { written += chunk.toString(); } };
+      const project = (emit: (page: unknown) => void) => { emit({ locale: 'de', secret: 'private' }); return []; };
+      let failure: { message?: string; unit?: string } | undefined;
+      try { streamProjection(sink, project); } catch (error) { failure = error as typeof failure; }
+      // No bound unit and no page content: the CLI reports only the generic rejection.
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure?.unit).toBeUndefined();
+      expect(failure?.message).not.toMatch(/\bde\b|private/);
+      expect(written).toBe(HEADER);
+    });
+
+    it('selects the output from QUEST_WEB_OUTPUT', async () => {
+      const { lines, trailer } = expected();
+      process.env.QUEST_WEB_OUTPUT = 'ndjson-v1';
+      try {
+        expect((await project(input())).stdout).toBe(HEADER + lines.join('') + trailer);
+      } finally {
+        delete process.env.QUEST_WEB_OUTPUT;
+      }
     });
   });
 

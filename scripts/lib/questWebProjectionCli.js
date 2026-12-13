@@ -1,14 +1,14 @@
 'use strict';
 
 const fs = require('node:fs');
-const { projectQuestWeb } = require('./questWebProjection');
+const { projectQuestWeb, LOCALES: LOCALE_KEYS } = require('./questWebProjection');
+const { streamProjection, STREAM_FORMAT } = require('./questWebProjectionOutput');
 
 // Input bounds are per unit (#4199): the builder holds one locale at a time, so
 // the header (everything outside `bundles`) and each locale's bundles section
 // (its `{…}` value) are bounded on their own and the file by their sum. The
 // backend writer measures the same sections. A non-file stream is resident and
 // keeps the single 64 MiB bound.
-const LOCALE_KEYS = ['ru', 'be', 'uk', 'pl', 'en'];
 const DEFAULT_LIMITS = Object.freeze({
   header: 16 * 1024 * 1024,
   locale: 64 * 1024 * 1024,
@@ -169,25 +169,37 @@ function indexSnapshot(source, limits) {
   return { header, bundles: (locale) => (bundles.has(locale) ? lazyBundles(bundles.get(locale)) : undefined) };
 }
 
+// The whole-corpus document under one output bound: the default, for a worker
+// that does not ask for the stream. Byte-identical to
+// JSON.stringify({ schema_version, pages, discovery }), one page at a time.
+function writeDocument(output, project) {
+  let written = 0, first = true;
+  const write = (text) => {
+    written += Buffer.byteLength(text);
+    if (written > MAX_OUTPUT_BYTES) throw bound('Quest projection exceeds the output byte limit', 'output');
+    output.write(text);
+  };
+  write('{"schema_version":2,"pages":[');
+  const discovery = project((page) => {
+    write((first ? '' : ',') + JSON.stringify(page));
+    first = false;
+  });
+  write(`],"discovery":${JSON.stringify(discovery)}}`);
+  output.write('\n');
+}
+
+// The worker selects the output with QUEST_WEB_OUTPUT (#4204): absent keeps the
+// document, `ndjson-v1` streams bounded lines, anything else fails closed.
 async function runProjectionCli(catalogs, {
   input = process.stdin, output = process.stdout, error = process.stderr, limits = DEFAULT_LIMITS,
+  format = process.env.QUEST_WEB_OUTPUT, outputLimits,
 } = {}) {
   try {
+    if (format !== undefined && format !== STREAM_FORMAT) throw new Error('Unsupported quest projection output');
     const source = indexSnapshot(await readSource(input, limits), limits);
-    let written = 0, first = true;
-    const write = (text) => {
-      written += Buffer.byteLength(text);
-      if (written > MAX_OUTPUT_BYTES) throw bound('Quest projection exceeds the output byte limit', 'output');
-      output.write(text);
-    };
-    // Byte-identical to JSON.stringify({ schema_version, pages, discovery }), one page at a time.
-    write('{"schema_version":2,"pages":[');
-    const discovery = projectQuestWeb(source, catalogs, (page) => {
-      write((first ? '' : ',') + JSON.stringify(page));
-      first = false;
-    });
-    write(`],"discovery":${JSON.stringify(discovery)}}`);
-    output.write('\n');
+    const project = (emitPage) => projectQuestWeb(source, catalogs, emitPage);
+    if (format === STREAM_FORMAT) streamProjection(output, project, outputLimits);
+    else writeDocument(output, project);
     return true;
   } catch (failure) {
     // Do not echo a malformed private snapshot or JSON parser excerpts; a

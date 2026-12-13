@@ -22,6 +22,13 @@ it('packages a standalone pinned builder with its catalogue and bounded stdin/st
     const projection = JSON.parse(result.stdout);
     expect(projection.pages.filter((entry: { kind: string }) => entry.kind === 'detail')).toHaveLength(5);
     expect(result.stdout).not.toMatch(/"(?:task|hint|answer_pattern|progress)"/);
+    // #4204: on request the same artifact streams the same public bytes, one record per line.
+    const streamed = runNodeCli([file], { QUEST_WEB_OUTPUT: 'ndjson-v1' }, { cwd: directory, input: JSON.stringify(questPrivateSnapshot()), timeoutMs: 20000 });
+    expect(streamed.status).toBe(0);
+    expect(streamed.stdout).toBe(['{"schema_version":2,"format":"ndjson-v1"}', ...projection.pages.map((page: unknown) => JSON.stringify(page)),
+      JSON.stringify({ discovery: projection.discovery }), ''].join('\n'));
+    const unknown = runNodeCli([file], { QUEST_WEB_OUTPUT: 'ndjson-v2' }, { cwd: directory, input: JSON.stringify(questPrivateSnapshot()), timeoutMs: 20000 });
+    expect([unknown.status, unknown.stdout]).toEqual([1, '']);
     const invalid = runNodeCli([file, '--typo'], {}, { cwd: directory, timeoutMs: 20000 });
     expect(invalid.status).toBe(2);
     expect(invalid.stdout).toBe('');
