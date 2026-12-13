@@ -3,6 +3,7 @@ import { render, fireEvent } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 import type { TestInstance } from 'test-renderer'
 import ArticleListItem from '@/components/article/ArticleListItem'
+import type { Article } from '@/types/types'
 
 // Mock expo-router
 const mockPush = jest.fn()
@@ -112,19 +113,48 @@ describe('ArticleListItem', () => {
     expect(placeholder.props.height).toBeLessThan(imageHeight)
   })
 
-  it('keeps the first production article compact when cover fields are absent', async () => {
-    const productionArticleWithoutCover = {
+  it('renders the catalogue cover when the API omits legacy thumbnail fields (#4106)', async () => {
+    const coverUrl = 'https://metravelprod.s3.eu-north-1.amazonaws.com/uploads/1605622377IMG_8266.JPG'
+    const article: Article = {
       id: 1,
       name: 'Розыгрыш трех термосов.',
       description: '<p>Сегодня у нас в Минске выпал первый снег.</p>',
-      article_type: { name: 'Розыгрыш' },
-    } as any
+      article_type: { id: 1, name: 'Розыгрыш', status: 1, created_at: 0, updated_at: 0 },
+      media: { cover: { id: 0, src: coverUrl, variants: { original: coverUrl } } },
+    }
 
-    const { getByTestId } = await render(<ArticleListItem article={productionArticleWithoutCover} />)
-    const placeholder = getByTestId('article-list-media')
+    const { getByTestId } = await render(<ArticleListItem article={article} />)
 
-    expect(placeholder.props.src).toBeNull()
-    expect(placeholder.props.height).toBeLessThanOrEqual(140)
+    expect(new URL(getByTestId('article-list-media').props.src).pathname)
+      .toBe('/media-resize/uploads/1605622377IMG_8266.JPG')
+    expect(getByTestId('article-list-media').props.height).toBeGreaterThan(140)
+  })
+
+  it('prefers the catalogue cover rendition to the generic source and legacy thumbnail', async () => {
+    const cover = {
+      id: 1,
+      src: 'https://example.com/master.webp',
+      src_cover: 'https://example.com/card.webp',
+    }
+    const { getByTestId } = await render(
+      <ArticleListItem article={{ ...mockArticle, media: { cover } }} />,
+    )
+
+    expect(getByTestId('article-list-media').props.src).toBe(cover.src_cover)
+  })
+
+  it('uses the original catalogue image if there are no other usable sources', async () => {
+    const original = 'https://example.com/archived-cover.jpg'
+    const { getByTestId } = await render(
+      <ArticleListItem article={{
+        ...mockArticle,
+        article_image_thumb_url: undefined,
+        article_image_thumb_small_url: undefined,
+        media: { cover: { id: 1, src: null, variants: { original } } },
+      }} />,
+    )
+
+    expect(getByTestId('article-list-media').props.src).toBe(original)
   })
 
   it('normalizes fallback article thumbnail URLs before passing them to media', async () => {

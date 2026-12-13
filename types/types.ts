@@ -286,8 +286,9 @@ export type Article = {
     description: string
     // #709: canonical rich-text с бэка; отсутствует на старом payload
     rich_text?: ServerRichText | null
-    article_image_thumb_url: string
-    article_image_thumb_small_url: string
+    media?: TravelMedia | null
+    article_image_thumb_url?: string
+    article_image_thumb_small_url?: string
     article_type: ArticleType
     // Рейтинг статьи
     rating?: number | null

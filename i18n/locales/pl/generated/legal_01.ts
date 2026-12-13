@@ -3,7 +3,7 @@ export const legalGenerated1 = {
   "app.tabs.community_rules.2_poleznyy_i_chestnyy_kontent_9e163e56": "2. Przydatne i uczciwe treści",
   "app.tabs.community_rules.3_chto_zaprescheno_5fc0fb1b": "3. Co jest zabronione",
   "app.tabs.community_rules.4_bezopasnost_9b47b855": "4. Bezpieczeństwo",
-  "app.tabs.community_rules.5_moderatsiya_535cd1db": "5. Umiarkowanie",
+  "app.tabs.community_rules.5_moderatsiya_535cd1db": "5. Moderacja",
   "app.tabs.community_rules.delites_realnym_opytom_ne_publikuyte_zavedom_f8da4bfb": "Podziel się prawdziwymi doświadczeniami. Nie publikuj nieprawdziwych informacji, oszukańczych lub wprowadzających w błąd materiałów.",
   "app.tabs.community_rules.metravel_ne_proveryaet_podlinnost_akkauntov__63be411b": "MeTravel nie weryfikuje autentyczności kont ani autentyczności kontaktów użytkowników. Zachowaj ostrożność podczas komunikacji i spotkań offline.",
   "app.tabs.community_rules.metravel_soobschestvo_puteshestvennikov_eti__5869b99f": "MeTravel to społeczność podróżników. Dzięki tym zasadom będzie on przyjazny, pomocny i bezpieczny dla wszystkich.",

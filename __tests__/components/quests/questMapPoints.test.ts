@@ -29,6 +29,7 @@ describe('questMapPoints', () => {
     'Башня (по желанию)', 'Башня — опционально', 'Вежа (па жаданні)',
     'Вежа (за бажанням)', 'Tower (optional)', 'Wieża (opcjonalnie)',
     'Punkt opcjonalny', 'Wieża — nieobowiązkowa',
+    'Chan Ibrahima — zajazd mistrzów (dla chętnych)',
   ])('keeps the authored optional marker once: %s', (title) => {
     expect(getQuestPointRoleAnnotation(title, 'optional')).toBeNull();
     expect(formatQuestMapPointTitle({ title, pointRole: 'optional', lat: 0, lng: 0 })).toBe(title);
@@ -38,6 +39,8 @@ describe('questMapPoints', () => {
     expect(formatQuestMapPointTitle({ title: 'Башня', pointRole: 'optional', lat: 0, lng: 0 }))
       .toBe(`Башня · ${getQuestPointRoleLabel('optional')}`);
     expect(getQuestPointRoleAnnotation('Optionality museum', 'optional'))
+      .toBe(getQuestPointRoleLabel('optional'));
+    expect(getQuestPointRoleAnnotation('Warsztaty dla chętnych fotografów', 'optional'))
       .toBe(getQuestPointRoleLabel('optional'));
     expect(getQuestPointRoleAnnotation('Башня (по желанию)', 'required'))
       .toBe(getQuestPointRoleLabel('required'));

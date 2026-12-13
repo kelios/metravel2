@@ -213,7 +213,7 @@ export const questsGenerated1 = {
   "components.quests.questStepState.stateM.available": "available",
   "components.quests.questStepState.stateM.locked": "locked",
   "components.quests.questWizardSections.apple_maps_2428622f": "Apple Maps",
-  "components.quests.questWizardSections.chtoby_otkryt_priz_i_video_zavershite_vse_sh_fd0438f8": "To unlock the prize and video, complete all steps — completed {{value1}} of {{value2}}.",
+  "components.quests.questWizardSections.chtoby_otkryt_priz_i_video_zavershite_vse_sh_fd0438f8": "To unlock the prize and video, complete the required steps — completed {{value1}} of {{value2}}.",
   "components.quests.questWizardSections.ekskursii_ryadom_46600fc1": "Excursions nearby",
   "components.quests.questWizardSections.foto_e73dc2af": "Photo",
   "components.quests.questWizardSections.google_maps_0f9e8da2": "Google Maps",

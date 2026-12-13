@@ -14,7 +14,7 @@ import { fireEvent, render } from '@testing-library/react-native'
 import { QuestStepCard } from '@/components/quests/questWizardStepCard'
 import { createQuestWizardStyles } from '@/components/quests/questWizardStyles'
 import { getThemedColors } from '@/constants/designSystem'
-import { translate as i18nT } from '@/i18n'
+import { i18n, translate as i18nT } from '@/i18n'
 import { buildAnswerChecker } from '@/utils/questAdapters'
 import { recordQuestAnswerAttempt } from '@/utils/questAnswerTelemetry'
 
@@ -66,6 +66,27 @@ const anyStep = (id: string, pointRole?: string) =>
 const farLeg = { meters: 2400, km: 2.4, walkMinutes: 30, mode: 'foot' as const, notable: true, far: true }
 
 describe('QuestStepCard — необязательная остановка (#3727)', () => {
+  it('does not repeat an authored Polish optional marker under the step title (#4030)', async () => {
+    const previousLocale = i18n.language
+    try {
+      await i18n.changeLanguage('pl')
+      const title = 'Laona — domowy obiad po cypryjsku (dla chętnych)'
+      const step = anyStep('laona', 'optional')
+      const props = baseProps({ step: { ...step, title } })
+      const screen = await render(<QuestStepCard {...props} />)
+
+      expect(screen.getAllByText(title)).toHaveLength(1)
+      expect(screen.queryByText('Punkt opcjonalny')).toBeNull()
+      expect(screen.getByTestId('quest-step-optional-visit')).toBeTruthy()
+      expect(screen.getByTestId('quest-step-optional-skip')).toBeTruthy()
+
+      await screen.rerender(<QuestStepCard {...props} step={{ ...step, title: 'Laona' }} />)
+      expect(screen.getByText('Punkt opcjonalny')).toBeTruthy()
+    } finally {
+      await i18n.changeLanguage(previousLocale)
+    }
+  })
+
   it('«Отметить посещение» идёт прежним путём ответа-паузы', async () => {
     const props = baseProps({ step: anyStep('stolica', 'optional') })
     const screen = await render(<QuestStepCard {...props} />)

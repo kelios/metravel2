@@ -12,6 +12,7 @@ import QuestRouteStrip, { QUEST_ROUTE_ROW_MIN_HEIGHT } from '@/components/quests
 import { buildQuestRouteModel, type QuestRouteStep } from '@/components/quests/questRouteModel'
 import { ActiveScrollNav } from '@/components/quests/questWizardShell'
 import { getThemedColors } from '@/constants/designSystem'
+import { i18n } from '@/i18n'
 import { buildQuestCountModel, type QuestPointRole } from '@/utils/questCountModel'
 
 const colors = getThemedColors(false)
@@ -56,6 +57,49 @@ describe('buildQuestRouteModel (#2149)', () => {
     const screen = await render(<QuestRouteStrip model={model} onGoToStep={jest.fn()} onShowFinale={jest.fn()} />)
     await fireEvent.press(screen.getByTestId('quest-route-strip'))
     expect(screen.getByLabelText(row.accessibilityLabel)).toBeTruthy()
+  })
+
+  it('uses the Polish title as the single optional marker for Paphos points 3, 4, 8 and 9 (#4030)', async () => {
+    const previousLocale = i18n.language
+    try {
+      await i18n.changeLanguage('pl')
+      const authoredTitles: Record<number, string> = {
+        3: 'Chan Ibrahima — zajazd mistrzów (dla chętnych)',
+        4: 'Laona — domowy obiad po cypryjsku (dla chętnych)',
+        8: 'Muzeum Etnograficzne Eliadesa (dla chętnych)',
+        9: 'Budynek metropolii przy katedrze Agios Theodoros (dla chętnych)',
+      }
+      const paphosPoints: QuestRouteStep[] = Array.from({ length: 10 }, (_, index) => {
+        const number = index + 1
+        const authoredTitle = authoredTitles[number]
+        return {
+          id: `p${number}`,
+          title: authoredTitle ?? `Punkt ${number}`,
+          pointRole: authoredTitle ? 'optional' : number === 10 ? 'final' : 'required',
+        }
+      })
+      const model = build({
+        allSteps: [intro, ...paphosPoints],
+        countModel: buildQuestCountModel(paphosPoints, intro),
+        currentIndex: 1,
+        answers: {},
+        completedCount: 0,
+        stepsCount: 5,
+      })
+      const screen = await render(<QuestRouteStrip model={model} onGoToStep={jest.fn()} onShowFinale={jest.fn()} />)
+      await fireEvent.press(screen.getByTestId('quest-route-strip'))
+      for (const [number, title] of Object.entries(authoredTitles)) {
+        const row = model.rows[Number(number)]
+        expect(row.title).toBe(title)
+        expect(row.detail).toBe('dostępny')
+        expect(row.accessibilityLabel).toBe(`${title}: Punkt ${number} z 10, dostępny`)
+        expect(model.segments[Number(number) - 1].role).toBe('optional')
+        expect(screen.getByLabelText(row.accessibilityLabel)).toBeTruthy()
+      }
+      expect(model.tasks).toEqual({ completed: 0, total: 5 })
+    } finally {
+      await i18n.changeLanguage(previousLocale)
+    }
   })
 
   it('позиция и задания — из одной модели: «Точка 12 из 14 · Задания: 10 / 11»', () => {

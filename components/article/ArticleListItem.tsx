@@ -12,6 +12,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { stripToDescription } from '@/components/travel/utils/travelHelpers';
 import { useResponsiveWidth } from '@/hooks/useResponsive';
+import { resolveMediaVariantUrl } from '@/utils/travelMediaVariants';
 import { translate as i18nT } from '@/i18n'
 
 
@@ -66,16 +67,19 @@ const normalizeArticleImageUrl = (value: unknown): string | null => {
 };
 
 const ArticleListItem: React.FC<ArticleListItemProps> = ({ article, returnHref }) => {
-  const { id, name, description, article_image_thumb_url, article_type } = article;
-  const articleImageThumbSmallUrl = (article as any).article_image_thumb_small_url;
+  const { id, name, description, article_image_thumb_url, article_image_thumb_small_url, article_type } = article;
+  const cover = article.media?.cover;
   const colors = useThemedColors();
   const viewportWidth = useResponsiveWidth();
   const pathname = usePathname();
   const resolvedImageUrl = useMemo(
     () =>
+      resolveMediaVariantUrl(cover?.src_cover) ??
+      resolveMediaVariantUrl(cover?.src) ??
       normalizeArticleImageUrl(article_image_thumb_url) ??
-      normalizeArticleImageUrl(articleImageThumbSmallUrl),
-    [articleImageThumbSmallUrl, article_image_thumb_url],
+      normalizeArticleImageUrl(article_image_thumb_small_url) ??
+      resolveMediaVariantUrl(cover?.variants?.original),
+    [cover, article_image_thumb_url, article_image_thumb_small_url],
   );
   const [imageFailed, setImageFailed] = useState(false);
   const excerpt = useMemo(() => stripToDescription(description || ''), [description]);

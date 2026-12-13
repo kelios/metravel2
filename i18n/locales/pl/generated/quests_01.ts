@@ -213,7 +213,7 @@ export const questsGenerated1 = {
   "components.quests.questStepState.stateM.available": "dostępny",
   "components.quests.questStepState.stateM.locked": "zablokowany",
   "components.quests.questWizardSections.apple_maps_2428622f": "Apple Maps",
-  "components.quests.questWizardSections.chtoby_otkryt_priz_i_video_zavershite_vse_sh_fd0438f8": "Aby odblokować nagrodę i wideo, ukończ wszystkie kroki — ukończono {{value1}} z {{value2}}.",
+  "components.quests.questWizardSections.chtoby_otkryt_priz_i_video_zavershite_vse_sh_fd0438f8": "Aby odblokować nagrodę i wideo, ukończ obowiązkowe kroki — ukończono {{value1}} z {{value2}}.",
   "components.quests.questWizardSections.ekskursii_ryadom_46600fc1": "Wycieczki w pobliżu",
   "components.quests.questWizardSections.foto_e73dc2af": "Zdjęcie",
   "components.quests.questWizardSections.google_maps_0f9e8da2": "Google Maps",

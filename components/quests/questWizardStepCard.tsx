@@ -28,7 +28,7 @@ import { describeQuestAnswer, evaluateQuestAnswer } from '@/utils/questAnswerEva
 import { recordQuestAnswerAttempt } from '@/utils/questAnswerTelemetry'
 
 import QuestPointNavigator from './QuestPointNavigator'
-import { getQuestPointRoleLabel } from './questMapPoints'
+import { getQuestPointRoleAnnotation } from './questMapPoints'
 import { copyQuestCoords, openQuestMap, type QuestMapApp } from './questWizardHelpers'
 import { type QuestLegInfo } from './questStepDistance'
 import type { QuestAnswerChecker, QuestPoiInfo } from './types'
@@ -407,6 +407,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const isAutoPassStep = answerDescription.isAutoPass
   // Роль — серверная классификация (`point_role`), не тип ответа и не заголовок.
   const isOptionalStop = isAutoPassStep && step.pointRole === 'optional'
+  const pointRoleAnnotation = getQuestPointRoleAnnotation(step.title, step.pointRole)
   // Шаг-пауза тоже «ответ»: без события воронка попыток молчала на каждом
   // `any`-шаге и читалась как «нет данных» (#2905).
   const submitAutoPass = useCallback(() => {
@@ -633,9 +634,9 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
         <View style={styles.headerContent}>
           {introTitle ? <QuestContentText style={styles.introTitle} {...headingLevel1Props()}>{introTitle}</QuestContentText> : null}
           <QuestContentText ref={titleFocusRef} style={styles.stepTitle} {...WEB_PROGRAMMATIC_FOCUS_PROPS}>{step.title}</QuestContentText>
-          {step.pointRole ? (
+          {pointRoleAnnotation ? (
             <Text style={styles.pointRoleLabel}>
-              {getQuestPointRoleLabel(step.pointRole)}
+              {pointRoleAnnotation}
             </Text>
           ) : null}
           <Pressable

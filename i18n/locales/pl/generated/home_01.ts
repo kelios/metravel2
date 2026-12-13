@@ -15,7 +15,7 @@ export const homeGenerated1 = {
   "components.about.AboutHeader.mt_2c7307bd": "MT",
   "components.about.AboutHeader.soobschestvo_puteshestvennikov_c437afdb": "Społeczność podróżnicza",
   "components.about.AboutIntroCard.dobavlyaem_svoe_puteshestvie_00e90afd": "Dodaj swoją podróż",
-  "components.about.AboutIntroCard.hotite_v_instagram_napishite_v_direkt_metrav_2250a3fe": "Chcesz wejść na Instagram? Napisz do dyrektora @metravelby",
+  "components.about.AboutIntroCard.hotite_v_instagram_napishite_v_direkt_metrav_2250a3fe": "Chcesz, żebyśmy pokazali Twoją podróż? Wyślij nam prywatną wiadomość na Instagramie: @metravelby.",
   "components.about.AboutIntroCard.idei_otzyvy_i_predlozheniya_edfb63c0": "Pomysły, uwagi i sugestie:",
   "components.about.AboutIntroCard.kak_podelitsya_puteshestviem_02c033d2": "Jak udostępnić podróż:",
   "components.about.AboutIntroCard.metravel_by_eto_nekommercheskiy_proekt_dlya__875e611a": "MeTravel.by to projekt non-profit dla podróżników, w którym każdy może dzielić się swoimi trasami i odkryciami.",

@@ -213,7 +213,7 @@ export const questsGenerated1 = {
   "components.quests.questStepState.stateM.available": "доступен",
   "components.quests.questStepState.stateM.locked": "закрыт",
   "components.quests.questWizardSections.apple_maps_2428622f": "Apple Maps",
-  "components.quests.questWizardSections.chtoby_otkryt_priz_i_video_zavershite_vse_sh_fd0438f8": "Чтобы открыть приз и видео, завершите все шаги — пройдено {{value1}} из {{value2}}.",
+  "components.quests.questWizardSections.chtoby_otkryt_priz_i_video_zavershite_vse_sh_fd0438f8": "Чтобы открыть приз и видео, завершите обязательные шаги — пройдено {{value1}} из {{value2}}.",
   "components.quests.questWizardSections.ekskursii_ryadom_46600fc1": "Экскурсии рядом",
   "components.quests.questWizardSections.foto_e73dc2af": "Фото",
   "components.quests.questWizardSections.google_maps_0f9e8da2": "Google Maps",

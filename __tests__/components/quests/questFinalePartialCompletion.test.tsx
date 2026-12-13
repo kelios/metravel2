@@ -60,6 +60,7 @@ jest.mock('@/components/quests/questWizardMedia', () => ({
 }))
 
 import { QuestFinalePanel } from '@/components/quests/questWizardSections'
+import { i18n } from '@/i18n'
 
 const styles = {
   completionScreen: {},
@@ -136,5 +137,31 @@ describe('QuestFinalePanel: частичное прохождение (#1443)', 
     // #1484: у засчитанного прохождения появляется второе действие.
     expect(getByTestId('quest-next-step-section')).toBeTruthy()
     expect(getByTestId('quest-review-section')).toBeTruthy()
+  })
+})
+
+describe('QuestFinalePanel: обязательные шаги до финала (#4028)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('ru')
+  })
+
+  it.each([
+    ['ru', 'Чтобы открыть приз и видео, завершите обязательные шаги — пройдено 2 из 5.'],
+    ['be', 'Каб адкрыць прыз і відэа, завяршыце абавязковыя крокі — пройдзена 2 з 5.'],
+    ['uk', 'Щоб відкрити приз та відео, завершіть обов’язкові кроки — пройдено 2 з 5.'],
+    ['pl', 'Aby odblokować nagrodę i wideo, ukończ obowiązkowe kroki — ukończono 2 z 5.'],
+    ['en', 'To unlock the prize and video, complete the required steps — completed 2 of 5.'],
+  ] as const)('показывает счётчик обязательных шагов в локали %s', async (locale, expected) => {
+    await i18n.changeLanguage(locale)
+
+    const { getByText, queryByText } = await renderFinale({
+      questFinished: false,
+      finishedEarly: false,
+      completedCount: 2,
+      stepsCount: 5,
+    })
+
+    expect(getByText(expected)).toBeTruthy()
+    expect(queryByText('Финальный текст')).toBeNull()
   })
 })

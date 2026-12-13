@@ -2,7 +2,7 @@ import React from 'react'
 import { render } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 
-import { translate as i18nT } from '@/i18n'
+import { i18n, translate as i18nT } from '@/i18n'
 
 // #2135 / App Review 5.1.2(i): в приложении нет cookie-баннера и страницы
 // «Настройки cookies», поэтому ни один юридический экран на native не отсылает к
@@ -99,5 +99,22 @@ describe('legal screens on native have no cookie UI references (#2135)', () => {
     expect(text).toContain(i18nT('legal:app.tabs.privacy.my_ispolzuem_tehnicheski_neobhodimye_fayly_c_86b4b204'))
     expect(text).toContain(i18nT('legal:app.tabs.privacy.analiticheskie_instrumenty_takie_kak_yandeks_03d8dc46'))
     expect(text).not.toContain(i18nT('legal:app.tabs.privacy.nativeAppStorage'))
+  })
+})
+
+describe('CommunityRulesScreen: polski nagłówek moderacji (#3991)', () => {
+  afterEach(async () => {
+    setPlatform(originalPlatform)
+    await i18n.changeLanguage('ru')
+  })
+
+  it('nazywa sekcję 5 „Moderacja”', async () => {
+    setPlatform('web')
+    await i18n.changeLanguage('pl')
+
+    const text = await collectScreenText(CommunityRulesScreen)
+
+    expect(text).toContain('5. Moderacja')
+    expect(text).not.toContain('5. Umiarkowanie')
   })
 })
