@@ -6,4 +6,4 @@
 ## 2. Validation
 
 - [x] 2.1 Verify byte identity, limits, rejection and standalone package behavior with focused Jest tests.
-- [ ] 2.2 Complete independent review and strict OpenSpec validation.
+- [x] 2.2 Complete independent review and strict OpenSpec validation.
