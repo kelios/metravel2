@@ -337,6 +337,90 @@ test.describe('кадр до гидратации (#2170)', () => {
 })
 
 /**
+ * Интро каталога с 768 px — один ряд: текст в одну строку, «Подробнее» и ссылка
+ * на сценарий; на узкой колонке ссылка переносится на вторую строку. Сервер
+ * отдаёт телефонную разметку интро, поэтому в первом кадре ряд собирает CSS
+ * (`app/global.css`, правила `quests-seo-*`), а после гидратации — стили
+ * `screens/tabs/QuestsSeoIntroFaq.tsx`. Тест держит их совпадение: разойдись
+ * они, интро сменит высоту и сдвинет сетку квестов.
+ */
+type IntroFrame = Record<'intro' | 'lead' | 'toggle' | 'link', number[]>
+
+/** Вертикальная геометрия ряда: верх и высота интро и каждого его элемента. */
+const readIntroFrame = (page: Page): Promise<IntroFrame> =>
+  page.evaluate(() => {
+    const rows = (testId: string) => {
+      const box = document
+        .querySelector(`[data-testid="${testId}"]`)
+        ?.getBoundingClientRect()
+      return box ? [Math.round(box.y), Math.round(box.height)] : []
+    }
+    return {
+      intro: rows('quests-seo-intro'),
+      lead: rows('quests-seo-lead'),
+      toggle: rows('quests-seo-lead-toggle'),
+      link: rows('quests-seo-scenario-link'),
+    }
+  })
+
+test.describe('интро каталога квестов в одну строку', () => {
+  const INTRO_ROW_HEIGHT = 44
+  for (const { viewport, rows } of [
+    { viewport: { width: 768, height: 1024 }, rows: 2 },
+    { viewport: { width: 1280, height: 800 }, rows: 1 },
+  ]) {
+    test(`${viewport.width}: ряд интро одинаков до и после гидратации`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport)
+      await preacceptCookies(page)
+      await page.route(
+        (url) => url.pathname === '/api/quests/',
+        (route) => fulfillJson(route, CATALOG),
+      )
+      await page.route(APP_SCRIPTS, (route) => route.abort())
+
+      await page.goto('/quests', { waitUntil: 'domcontentloaded' })
+      await expect(page.getByTestId('quests-seo-scenario-link')).toBeVisible({
+        timeout: 30_000,
+      })
+      // Таблица стилей подключается неблокирующе — ждём, пока ряд соберётся.
+      await expect
+        .poll(async () => (await readIntroFrame(page)).intro[1], {
+          message: 'высота интро в кадре без JS',
+          timeout: 15_000,
+        })
+        .toBe(rows * INTRO_ROW_HEIGHT)
+      const staticFrame = await readIntroFrame(page)
+      expect(await page.evaluate(APP_HYDRATED)).toBe(false)
+
+      await page.unroute(APP_SCRIPTS)
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.waitForFunction(APP_HYDRATED, null, { timeout: 60_000 })
+      await expect(page.getByTestId('quests-grid')).toBeVisible({
+        timeout: 30_000,
+      })
+      // Шапка над интро может доуложиться кадром позже сетки — сравнение с ожиданием.
+      await expect
+        .poll(() => readIntroFrame(page), {
+          message: 'ряд интро после гидратации и ответа каталога',
+          timeout: 15_000,
+        })
+        .toEqual(staticFrame)
+
+      // Развёрнутый текст занимает свои строки, «Свернуть» и ссылка — ряд под ним.
+      await page.getByTestId('quests-seo-lead-toggle').click()
+      const expanded = await readIntroFrame(page)
+      expect(expanded.lead[1]).toBeGreaterThan(staticFrame.lead[1])
+      expect(expanded.toggle[0]).toBeGreaterThanOrEqual(
+        expanded.lead[0] + expanded.lead[1],
+      )
+      expect(expanded.link[0]).toBe(expanded.toggle[0])
+    })
+  }
+})
+
+/**
  * #2257: на главной (`travel-route`) оболочка приложения видна с первого кадра,
  * а класс `rnw-styles-ready` встаёт только через два кадра. Состояние «между»
  * снимается детерминированно: чанки приложения заблокированы, а сам класс
