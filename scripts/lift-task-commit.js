@@ -43,11 +43,12 @@ const path = require('path')
 const { spawnSyncWithStdin } = require('./lib/runSyncWithStdin')
 const { ExpectedFailureError, UsageError, parseCliArgs, runCli } = require('./lib/cli-contract')
 const { REPO_LOCATION_GIT_ENV } = require('./lib/scrubRepoLocationGitEnv')
+const { findGit, describeFoundGit } = require('./lib/gitBinary')
 
 const NAME = 'lift-task-commit'
 const DEFAULT_ONTO = 'origin/main'
 // `git merge-tree --write-tree --merge-base` появился в git 2.40.
-const MIN_GIT = [2, 40]
+const MIN_GIT = Object.freeze([2, 40])
 // Соседняя сессия держит `index.lock` доли секунды (`git status`, `git add`).
 const INDEX_RETRIES = 3
 const INDEX_RETRY_MS = 400
@@ -78,8 +79,24 @@ const CLI_SPEC = {
 const short = (sha) => String(sha || '').slice(0, 12)
 const lines = (text) => String(text || '').split('\n').map((line) => line.trim()).filter(Boolean)
 
+/** Первый `git` из PATH, в котором есть нужный `merge-tree`: первым в PATH бывает и старый (#4200). */
+const findSuitableGit = (env = process.env) => findGit({ min: MIN_GIT, env })
+
+let gitBin = ''
+/** Бинарь git этого прогона; подходящего нет — отказ до любой команды. */
+const gitBinary = () => {
+  if (!gitBin) {
+    const { bin, found } = findSuitableGit()
+    if (!bin) {
+      throw new ExpectedFailureError(`нужен git ${MIN_GIT.join('.')} или новее (merge-tree --write-tree --merge-base), в PATH такого нет: ${describeFoundGit(found)}`)
+    }
+    gitBin = bin
+  }
+  return gitBin
+}
+
 const runGit = (cwd, args, { input, env } = {}) => {
-  const result = spawnSyncWithStdin('git', args, {
+  const result = spawnSyncWithStdin(gitBinary(), args, {
     cwd,
     encoding: 'utf8',
     input,
@@ -109,11 +126,7 @@ const assertEnvironment = (cwd, env = process.env) => {
   if (inherited.length) {
     throw new ExpectedFailureError(`запуск из git-хука (${inherited.join(', ')}): скрипт переставляет HEAD и работает только из обычной оболочки`)
   }
-  const version = git(cwd, ['--version'])
-  const [major, minor] = (version.match(/(\d+)\.(\d+)/) || []).slice(1).map(Number)
-  if (!(major > MIN_GIT[0] || (major === MIN_GIT[0] && minor >= MIN_GIT[1]))) {
-    throw new ExpectedFailureError(`нужен git ${MIN_GIT.join('.')} или новее (merge-tree --write-tree --merge-base), здесь: ${version}`)
-  }
+  gitBinary()
   const gitDir = path.resolve(cwd, git(cwd, ['rev-parse', '--git-dir']))
   const busy = IN_PROGRESS_MARKERS.filter((marker) => fs.existsSync(path.join(gitDir, marker)))
   if (busy.length) {
@@ -256,6 +269,8 @@ if (require.main === module) {
 module.exports = {
   CLI_SPEC,
   DEFAULT_ONTO,
+  MIN_GIT,
+  findSuitableGit,
   liftTaskCommits,
   formatReport,
 }

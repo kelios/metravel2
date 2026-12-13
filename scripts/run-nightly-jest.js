@@ -40,6 +40,8 @@ const {
   pruneReports,
   readPrevious,
 } = require('./lib/nightlySnapshot')
+const { describeFoundGit } = require('./lib/gitBinary')
+const { MIN_GIT, findSuitableGit } = require('./lift-task-commit')
 
 const CHECK_NAME = 'nightly-jest'
 const MAIN_ROOT = path.resolve(__dirname, '..')
@@ -158,6 +160,15 @@ const prepareFonts = (notes) => {
   try { verifiedFontBundle(path.join(WORKTREE_PATH, FONT_DIR), WORKTREE_PATH); return true } catch { return false }
 }
 
+/**
+ * Сценарии подъёма коммита идут на настоящем git с `merge-tree --write-tree`; без него
+ * `lift-task-commit.test.ts` их пропускает (#4200). Пропуск не красный, поэтому в
+ * `ENVIRONMENT_ONLY` ему не место: отчёт называет непроверенное заметкой.
+ */
+const gitStandNote = (suitable = findSuitableGit()) => (suitable.bin
+  ? ''
+  : `в PATH нет git ${MIN_GIT.join('.')} или новее (${describeFoundGit(suitable.found)}): сценарии __tests__/scripts/lift-task-commit.test.ts пропущены, подъём коммита не проверен`)
+
 const runJest = ({ args, logFile, outputFile }) => {
   fs.rmSync(outputFile, { force: true })
   const env = { ...process.env }
@@ -204,6 +215,8 @@ const main = () => {
     releaseLock = acquireRunLock(REPORT_DIR)
     const sha = snapshot.add({ ref: args.ref, fetch: args.fetch, notes })
     const fontsReady = prepareFonts(notes)
+    const gitNote = gitStandNote()
+    if (gitNote) notes.push(gitNote)
 
     const stem = `${localDate(startedAt)}-${sha.slice(0, 9)}`
     const logFile = path.join(REPORT_DIR, `${stem}.jest.log`)
@@ -297,6 +310,7 @@ module.exports = {
   parseArgs,
   summarizeJestJson,
   splitEnvironmentRed,
+  gitStandNote,
   compareWithPrevious,
   exitCodeFor,
   formatReport,

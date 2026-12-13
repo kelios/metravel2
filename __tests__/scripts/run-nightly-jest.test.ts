@@ -17,6 +17,7 @@ const {
   parseArgs,
   summarizeJestJson,
   splitEnvironmentRed,
+  gitStandNote,
   compareWithPrevious,
   exitCodeFor,
   formatReport,
@@ -73,6 +74,18 @@ describe('nightly Jest result', () => {
     const withFonts = splitEnvironmentRed(red, { fonts: true });
     expect(withFonts.environment).toEqual([]);
     expect(withFonts.real).toHaveLength(2);
+  });
+
+  it('names skipped lift scenarios in a note and never excuses a red lift suite (#4200)', () => {
+    const found = [{ bin: '/usr/local/bin/git', version: 'git version 2.33.0' }];
+    const note = gitStandNote({ bin: null, version: '', found });
+    expect(note).toContain('__tests__/scripts/lift-task-commit.test.ts');
+    expect(note).toContain('/usr/local/bin/git — git version 2.33.0');
+    expect(gitStandNote({ bin: '/usr/bin/git', version: 'git version 2.54.0', found })).toBe('');
+
+    // Без подходящего git сценарии подъёма пропущены, а не красные: красный набор — настоящий.
+    const red = [{ file: '__tests__/scripts/lift-task-commit.test.ts', failedTests: ['x'], message: '' }];
+    expect(splitEnvironmentRed(red, { fonts: false }).real).toEqual(red);
   });
 
   it('compares with the previous run and exits non-zero only on new red', () => {
