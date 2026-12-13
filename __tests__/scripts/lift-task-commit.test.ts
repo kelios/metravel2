@@ -14,10 +14,12 @@ import { makeTempDir, removeDir, runCli, runNodeCli } from './cli-test-utils';
  * #4200: первым в PATH бывает старый git (на рабочей машине 2.33.0 перед 2.54.0). Скрипт и
  * фикстуры берут первый git с нужным `merge-tree`; если такого на машине нет, сценарии подъёма
  * пропускаются с причиной в имени набора, а отказ самого скрипта проверяется всегда.
+ * Выбранный git запускается со своим каталогом подкоманд: pre-push старого git отдаёт Jest
+ * `GIT_EXEC_PATH`, и новый git с ним вызывал бы чужие `rev-list` и `maintenance`.
  */
 
 const { MIN_GIT, findSuitableGit } = require('@/scripts/lift-task-commit');
-const { findGit, parseGitVersion, describeFoundGit } = require('@/scripts/lib/gitBinary');
+const { OWN_EXEC_PATH_ENV, findGit, parseGitVersion, describeFoundGit } = require('@/scripts/lib/gitBinary');
 
 const SCRIPT = path.join(process.cwd(), 'scripts/lift-task-commit.js');
 const GIT: { bin: string | null; version: string; found: { bin: string; version: string }[] } = findSuitableGit();
@@ -38,6 +40,8 @@ const git = (cwd: string, ...args: string[]): string => {
       GIT_AUTHOR_EMAIL: 'task@test.local',
       GIT_COMMITTER_NAME: 'lift-test',
       GIT_COMMITTER_EMAIL: 'lift@test.local',
+      // Jest из pre-push старого git наследует его каталог подкоманд.
+      ...OWN_EXEC_PATH_ENV,
     },
   });
   if (result.status !== 0) throw new Error(`Fixture git ${args[0]} failed (${result.status}): ${result.stderr}`);
@@ -77,6 +81,17 @@ const makeFakeGitDir = (root: string, name: string, versionLine: string): string
   const dir = path.join(root, name);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'git'), `#!/bin/sh\necho "${versionLine}"\n`, { mode: 0o755 });
+  return dir;
+};
+
+/** Каталог подкоманд «другого git»: любая подкоманда из него падает и называет себя. */
+const makeForeignGitCore = (root: string): string => {
+  const dir = path.join(root, 'foreign-git-core');
+  fs.mkdirSync(dir, { recursive: true });
+  const script = '#!/bin/sh\necho "foreign git core was used: $0 $*" >&2\nexit 97\n';
+  for (const name of ['git', 'git-upload-pack', 'git-receive-pack', 'git-remote-https', 'git-maintenance']) {
+    fs.writeFileSync(path.join(dir, name), script, { mode: 0o755 });
+  }
   return dir;
 };
 
@@ -214,6 +229,41 @@ describeWithGit(`lift-task-commit${SKIP_REASON}`, () => {
     expect(code).toBe(0);
     expect(report).toMatchObject({ applied: true, oldHead: taskCommit });
     expect(rev(work, 'HEAD^')).toBe(upstream);
+  });
+
+  it('runs the chosen git with its own subcommands when another git started the process (#4200)', () => {
+    const inherited = process.env.GIT_EXEC_PATH;
+    process.env.GIT_EXEC_PATH = makeForeignGitCore(sandbox);
+    try {
+      // Фикстуры (commit, push, fetch) и сам подъём идут с унаследованной переменной.
+      const taskCommit = commitTask();
+      const upstream = pushUpstream('docs/upstream.md', 'upstream\nforeign pushed line\n');
+
+      // Команды подъёма — встроенные в git и чужой каталог не трогают, поэтому скрипт
+      // запускает git через обёртку, которая записывает полученный GIT_EXEC_PATH.
+      const wrapper = path.join(sandbox, 'recording-git');
+      const log = path.join(sandbox, 'exec-path.log');
+      fs.mkdirSync(wrapper, { recursive: true });
+      fs.writeFileSync(
+        path.join(wrapper, 'git'),
+        `#!/bin/sh\n[ "$1" = "--version" ] || echo "\${GIT_EXEC_PATH-unset}|$1" >> "${log}"\nexec "${GIT.bin}" "$@"\n`,
+        { mode: 0o755 },
+      );
+
+      const { status: code, stderr, report } = liftWithEnv({ PATH: [wrapper, process.env.PATH].join(path.delimiter) }, work, '--apply');
+      expect(stderr).not.toContain('foreign git core was used');
+      const calls = read(sandbox, 'exec-path.log').split('\n').filter(Boolean);
+      expect(calls.length).toBeGreaterThan(0);
+      expect(calls.filter((line) => !line.startsWith('|'))).toEqual([]);
+      expect(code).toBe(0);
+      expect(report).toMatchObject({ applied: true, oldHead: taskCommit });
+      expect(rev(work, 'HEAD^')).toBe(upstream);
+      git(work, 'push', '-q', 'origin', 'main');
+      expect(rev(work, 'origin/main')).toBe(rev(work));
+    } finally {
+      if (inherited === undefined) delete process.env.GIT_EXEC_PATH;
+      else process.env.GIT_EXEC_PATH = inherited;
+    }
   });
 
   it('lifts the task commit onto a moved origin/main and leaves foreign uncommitted files as they were', () => {

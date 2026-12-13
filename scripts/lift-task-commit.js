@@ -43,7 +43,7 @@ const path = require('path')
 const { spawnSyncWithStdin } = require('./lib/runSyncWithStdin')
 const { ExpectedFailureError, UsageError, parseCliArgs, runCli } = require('./lib/cli-contract')
 const { REPO_LOCATION_GIT_ENV } = require('./lib/scrubRepoLocationGitEnv')
-const { findGit, describeFoundGit } = require('./lib/gitBinary')
+const { OWN_EXEC_PATH_ENV, findGit, describeFoundGit } = require('./lib/gitBinary')
 
 const NAME = 'lift-task-commit'
 const DEFAULT_ONTO = 'origin/main'
@@ -100,7 +100,7 @@ const runGit = (cwd, args, { input, env } = {}) => {
     cwd,
     encoding: 'utf8',
     input,
-    env: env ? { ...process.env, ...env } : process.env,
+    env: { ...process.env, ...env, ...OWN_EXEC_PATH_ENV },
     maxBuffer: 256 * 1024 * 1024,
   })
   return {

@@ -7,6 +7,9 @@
  * 2.33.0 (установщик 2023 года) стоит раньше системного 2.54.0. Инструмент,
  * которому нужна команда из свежего git, называет минимальную версию и получает
  * первый подходящий бинарь, а не отказ из-за порядка каталогов.
+ *
+ * Запускают выбранный бинарь с `OWN_EXEC_PATH_ENV`: процесс мог стартовать из
+ * другого git и унаследовать его каталог подкоманд.
  */
 
 const fs = require('fs')
@@ -14,6 +17,15 @@ const path = require('path')
 const { spawnSync } = require('child_process')
 
 const PROBE_TIMEOUT_MS = 5000
+/**
+ * Поверх окружения для выбранного бинаря. Git передаёт дочерним процессам
+ * (хукам, алиасам) `GIT_EXEC_PATH` со своим каталогом подкоманд: другой git с
+ * этой переменной запускает чужие `rev-list`, `maintenance`, `upload-pack`.
+ * Из pre-push старого git новый отвечал `unknown option 'detach'` и
+ * `did not send all necessary objects`. Пустое значение git не учитывает и
+ * берёт свой каталог.
+ */
+const OWN_EXEC_PATH_ENV = Object.freeze({ GIT_EXEC_PATH: '' })
 const BINARY_NAME = process.platform === 'win32' ? 'git.exe' : 'git'
 
 /** `git version 2.54.0 (Apple Git-157)` → `[2, 54]`; не версия — `null`. */
@@ -71,6 +83,7 @@ const describeFoundGit = (found) => (found.length
   : 'git в PATH не найден')
 
 module.exports = {
+  OWN_EXEC_PATH_ENV,
   parseGitVersion,
   isAtLeast,
   listGitBinaries,
