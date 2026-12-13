@@ -57,6 +57,8 @@ export const sharedStaticResources = {
   "travelsByHub.eyebrow": "Przewodnik po Białorusi",
   "travelsByHub.title": "Co zobaczyć na Białorusi",
   "travelsByHub.description": "Wybierz pomysł według zainteresowań: zamki i dwory, jeziora i rzeki, niezwykłe miejsca albo gotowe trasy samochodowe. Wszystkie zestawienia powstały na podstawie podróży autorów MeTravel i zawierają zdjęcia, współrzędne oraz praktyczne wskazówki.",
+  "travelsByHub.descriptionMore": "Więcej",
+  "travelsByHub.descriptionLess": "Zwiń",
   "travelsByHub.themesHeading": "Zestawienia tematyczne",
   "travelsByHub.theme.weekend.title": "Trasy na weekend",
   "travelsByHub.theme.weekend.description": "Cztery gotowe wycieczki samochodowe po dworach, kościołach i miejscach przyrodniczych.",

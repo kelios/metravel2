@@ -57,6 +57,8 @@ export const sharedStaticResources = {
   "travelsByHub.eyebrow": "Путівник Білоруссю",
   "travelsByHub.title": "Що подивитися в Білорусі",
   "travelsByHub.description": "Обирайте ідею за інтересами: замки й садиби, озера й річки, незвичайні місця або готові автомобільні маршрути. Усі добірки створені на основі поїздок авторів MeTravel і містять фотографії, координати та практичні поради.",
+  "travelsByHub.descriptionMore": "Детальніше",
+  "travelsByHub.descriptionLess": "Згорнути",
   "travelsByHub.themesHeading": "Добірки за інтересами",
   "travelsByHub.theme.weekend.title": "Маршрути на вихідні",
   "travelsByHub.theme.weekend.description": "Чотири готові автомобільні подорожі садибами, костелами та природними місцями.",

@@ -57,6 +57,8 @@ export const sharedStaticResources = {
   "travelsByHub.eyebrow": "Пуцяводнік па Беларусі",
   "travelsByHub.title": "Што паглядзець у Беларусі",
   "travelsByHub.description": "Выбірайце ідэю паводле інтарэсаў: замкі і сядзібы, азёры і рэкі, незвычайныя месцы або гатовыя аўтамабільныя маршруты. Усе падборкі заснаваныя на паездках аўтараў MeTravel і змяшчаюць фота, каардынаты і практычныя парады.",
+  "travelsByHub.descriptionMore": "Падрабязней",
+  "travelsByHub.descriptionLess": "Згарнуць",
   "travelsByHub.themesHeading": "Падборкі паводле інтарэсаў",
   "travelsByHub.theme.weekend.title": "Маршруты на выходныя",
   "travelsByHub.theme.weekend.description": "Чатыры гатовыя аўтамабільныя паездкі па сядзібах, касцёлах і прыродных месцах.",

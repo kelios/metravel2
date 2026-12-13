@@ -57,6 +57,8 @@ export const sharedStaticResources = {
   "travelsByHub.eyebrow": "Путеводитель по Беларуси",
   "travelsByHub.title": "Что посмотреть в Беларуси",
   "travelsByHub.description": "Выбирайте идею по интересам: замки и усадьбы, озёра и реки, необычные места или готовые маршруты на машине. Все подборки основаны на поездках авторов MeTravel, с фотографиями, координатами и практическими советами.",
+  "travelsByHub.descriptionMore": "Подробнее",
+  "travelsByHub.descriptionLess": "Свернуть",
   "travelsByHub.themesHeading": "Подборки по интересам",
   "travelsByHub.theme.weekend.title": "Маршруты на выходные",
   "travelsByHub.theme.weekend.description": "Четыре готовые поездки на машине по усадьбам, костёлам и природным местам.",

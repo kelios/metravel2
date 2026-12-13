@@ -57,6 +57,8 @@ export const sharedStaticResources = {
   "travelsByHub.eyebrow": "Belarus travel guide",
   "travelsByHub.title": "What to see in Belarus",
   "travelsByHub.description": "Choose an idea by interest: castles and manor houses, lakes and rivers, unusual places, or ready-made driving routes. Every collection is based on trips by MeTravel authors and includes photos, coordinates, and practical advice.",
+  "travelsByHub.descriptionMore": "Read more",
+  "travelsByHub.descriptionLess": "Show less",
   "travelsByHub.themesHeading": "Collections by interest",
   "travelsByHub.theme.weekend.title": "Weekend routes",
   "travelsByHub.theme.weekend.description": "Four ready-made road trips through manor houses, churches, and natural sites.",
