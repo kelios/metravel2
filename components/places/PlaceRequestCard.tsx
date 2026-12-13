@@ -84,6 +84,10 @@ export default function PlaceRequestCard({
       ? t('places:contributions.fulfilled')
       : t('places:contributions.unavailable')
 
+  const writeArticleLabel = t('places:contributions.writeArticle')
+  const viewMapLabel = t('places:contributions.viewMap')
+  const readStoryLabel = t('places:contributions.readStory')
+
   return (
     <View
       ref={impression.ref}
@@ -170,13 +174,29 @@ export default function PlaceRequestCard({
         <View style={styles.actions}>
           {isOpen ? (
             <>
-              <Button label={t('places:contributions.writeArticle')} onPress={openEditor} style={styles.actionButton} />
+              <Button
+                label={writeArticleLabel}
+                accessibilityLabel={`${writeArticleLabel}: ${name}`}
+                onPress={openEditor}
+                style={styles.actionButton}
+              />
               {source !== 'map' && (
-                <Button label={t('places:contributions.viewMap')} onPress={openMap} variant="secondary" style={styles.actionButton} />
+                <Button
+                  label={viewMapLabel}
+                  accessibilityLabel={`${viewMapLabel}: ${name}`}
+                  onPress={openMap}
+                  variant="secondary"
+                  style={styles.actionButton}
+                />
               )}
             </>
           ) : status === 'fulfilled' && publicTravelUrl ? (
-            <Button label={t('places:contributions.readStory')} onPress={() => router.push(publicTravelUrl as Href)} style={styles.actionButton} />
+            <Button
+              label={readStoryLabel}
+              accessibilityLabel={`${readStoryLabel}: ${name}`}
+              onPress={() => router.push(publicTravelUrl as Href)}
+              style={styles.actionButton}
+            />
           ) : null}
         </View>
       </View>

@@ -23,6 +23,7 @@ export const places = {
   'contributions.empty': "Пакуль у падборцы няма адкрытых запрашэнняў. Зазірніце пазней.",
   'contributions.emptyRegion': "Паводле гэтага фільтра пакуль няма адкрытых запрашэнняў.",
   'contributions.writeArticle': "Расказаць пра паездку",
+  'contributions.authHeading': "Увайдзіце, каб расказаць пра паездку",
   'contributions.aboutPlace': "Пра месца",
   'contributions.readMore': "Падрабязней пра месца",
   'contributions.viewMap': "На карце",

@@ -23,6 +23,7 @@ export const places = {
   'contributions.empty': "Пока в подборке нет открытых приглашений. Загляните позже.",
   'contributions.emptyRegion': "По этому фильтру пока нет открытых приглашений.",
   'contributions.writeArticle': "Рассказать о поездке",
+  'contributions.authHeading': "Войдите, чтобы рассказать о поездке",
   'contributions.aboutPlace': "О месте",
   'contributions.readMore': "Подробнее о месте",
   'contributions.viewMap': "На карте",

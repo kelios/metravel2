@@ -1,5 +1,6 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { Platform } from 'react-native';
+import { i18n } from '@/i18n';
 import { useAuthStore } from '@/stores/authStore';
 import { trackTripPlannerForm } from '@/utils/tripPlannerAnalytics';
 
@@ -89,6 +90,24 @@ describe('MyTripsDashboard', () => {
     await fireEvent.press(getByTestId('my-trips-segment-applications'));
     expect(getByTestId('my-trips-applications-list')).toBeTruthy();
     expect(queryByTestId('my-trips-updates')).toBeNull();
+  });
+
+  it('uses the Polish term for participation requests in the tab and panel', async () => {
+    const previousLanguage = i18n.language;
+    await act(async () => { await i18n.changeLanguage('pl'); });
+    try {
+      const { getByTestId, getByText, queryByText } = await render(<MyTripsDashboard />);
+      expect(getByText('Wnioski')).toBeTruthy();
+      expect(queryByText('Aplikacje')).toBeNull();
+
+      const requestsTab = getByTestId('my-trips-segment-applications');
+      expect(requestsTab.props.accessibilityLabel).toBe('Wnioski');
+      await fireEvent.press(requestsTab);
+      expect(getByText('Statusy wniosków o udział w wycieczkach publicznych.')).toBeTruthy();
+      expect(getByTestId('my-trips-applications-list')).toBeTruthy();
+    } finally {
+      await act(async () => { await i18n.changeLanguage(previousLanguage); });
+    }
   });
 
   it('exposes explicit organize and find actions', async () => {

@@ -23,6 +23,7 @@ export const places = {
   'contributions.empty': "Na razie nie ma otwartych zaproszeń. Zajrzyj tu później.",
   'contributions.emptyRegion': "Do tego filtra nie pasują jeszcze żadne otwarte zaproszenia.",
   'contributions.writeArticle': "Opowiedz o podróży",
+  'contributions.authHeading': "Zaloguj się, aby opowiedzieć o podróży",
   'contributions.aboutPlace': "O miejscu",
   'contributions.readMore': "Więcej o miejscu",
   'contributions.viewMap': "Na mapie",

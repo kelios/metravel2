@@ -12,7 +12,7 @@ import type { UpsertTravelController } from '@/components/travel/upsert/useUpser
 import WizardExitDialog from '@/components/travel/upsert/WizardExitDialog';
 import WizardSkeleton from '@/components/travel/upsert/WizardSkeleton';
 import Button from '@/components/ui/Button';
-import EmptyState from '@/components/ui/EmptyState';
+import EmptyState, { type EmptyStateProps as SharedEmptyStateProps } from '@/components/ui/EmptyState';
 import WizardStepRouter, {
   type CommonStepProps,
   type StepNavigationProps,
@@ -28,6 +28,7 @@ import {
   trackRouteCreateStarted,
 } from '@/utils/growthFunnelAnalytics';
 import { translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
 import {
   consumePlaceContributionAuth,
   rememberPlaceContributionAuth,
@@ -60,6 +61,7 @@ interface EmptyStateProps {
   icon: React.ComponentProps<typeof Feather>['name'];
   iconColor: string;
   title: string;
+  titleHeadingLevel?: SharedEmptyStateProps['titleHeadingLevel'];
   text: string;
   actions?: EmptyStateAction[];
   testID: string;
@@ -146,6 +148,7 @@ const EmptyStateScreen = ({
   icon,
   iconColor,
   title,
+  titleHeadingLevel,
   text,
   actions = [],
   testID,
@@ -159,6 +162,7 @@ const EmptyStateScreen = ({
       iconSize={48}
       iconColor={iconColor}
       title={title}
+      titleHeadingLevel={titleHeadingLevel}
       description={text}
       variant={variant}
       action={actions[0] ? {
@@ -348,6 +352,7 @@ const AuthRequiredState = ({ colors, styles, router, createHref, shareTripContex
   placeRequestContext: UpsertTravelController['placeRequestContext'];
   mode: UpsertTravelController['publicationMode'];
 }) => {
+  const { t } = useTranslation();
   const intent = shareTripContext ? 'share-trip' : 'create-travel';
   useEffect(() => {
     trackContentCreateAuthGateViewed({
@@ -408,7 +413,10 @@ const AuthRequiredState = ({ colors, styles, router, createHref, shareTripContex
       styles={styles}
       icon="user"
       iconColor={colors.primary}
-      title={i18nT('travel:components.travel.upsert.UpsertTravelView.voydite_v_akkaunt_1415b7c7')}
+      title={placeRequestContext
+        ? t('places:contributions.authHeading')
+        : i18nT('travel:components.travel.upsert.UpsertTravelView.voydite_v_akkaunt_1415b7c7')}
+      titleHeadingLevel={placeRequestContext ? 1 : undefined}
       text={i18nT('travel:components.travel.upsert.UpsertTravelView.chtoby_sozdat_puteshestvie_neobhodimo_avtori_53cdc1ec')}
       actions={actions}
       testID="travel-upsert.auth-required"

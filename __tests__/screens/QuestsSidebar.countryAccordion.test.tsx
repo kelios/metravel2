@@ -10,6 +10,7 @@ import type { ComponentProps } from 'react';
 
 import QuestsSidebar from '@/screens/tabs/QuestsSidebar';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { i18n } from '@/i18n';
 
 // Сайдбар больше не ведёт на другой экран: если навигация вернётся, эти проверки её увидят.
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
@@ -108,6 +109,27 @@ describe('страна в сайдбаре каталога', () => {
     await fireEvent.press(allCountry);
     expect(props.onSelectCity).toHaveBeenCalledWith('__country__:BY');
     expect(props.onToggleCountryGroup).not.toHaveBeenCalled();
+  });
+
+  it('#4148: names Poland and another country without requiring a locative form', async () => {
+    await i18n.changeLanguage('pl');
+    try {
+      const props = baseProps({
+        collapsedCountryCodes: { PL: false, EE: false },
+        citiesByCountry: [
+          { code: 'PL', name: 'Polska', cities: [city('krakow', 'Kraków'), city('gdansk', 'Gdańsk')] },
+          { code: 'EE', name: 'Estonia', cities: [city('tallinn', 'Tallinn'), city('tartu', 'Tartu')] },
+        ],
+        cityQuestCountById: { krakow: 3, gdansk: 2, tallinn: 3, tartu: 1 },
+      });
+      const { getByRole } = await render(<QuestsSidebar {...props} />);
+      const poland = getByRole('button', { name: /^Polska: wszystkie questy — / });
+      expect(getByRole('button', { name: /^Estonia: wszystkie questy — / })).toBeTruthy();
+      await fireEvent.press(poland);
+      expect(props.onSelectCity).toHaveBeenCalledWith('__country__:PL');
+    } finally {
+      await i18n.changeLanguage('ru');
+    }
   });
 
   it('у страны с одним городом и у группы без страны пункта «вся страна» нет', async () => {

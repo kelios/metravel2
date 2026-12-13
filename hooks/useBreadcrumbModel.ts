@@ -60,6 +60,7 @@ export type BreadcrumbModelItem = {
   path: string;
   /** Optional contextual destination; path stays canonical for structured data. */
   navigationPath?: string;
+  navigationAccessibilityLabel?: string;
 };
 
 export type BreadcrumbModel = {
@@ -752,7 +753,13 @@ export function useBreadcrumbModel(): BreadcrumbModel {
       const cityLabel = truncateLabel(questCityName);
       const questsLabel = i18nT('shared:hooks.useBreadcrumbModel.kvesty_91edef10');
       const items = [
-        { label: questsLabel, path: '/quests' },
+        {
+          label: questsLabel,
+          path: '/quests',
+          ...(activeLocale === 'pl' ? {
+            navigationAccessibilityLabel: t('navigation:components.layout.HeaderContextBar.goToQuestCatalog'),
+          } : {}),
+        },
         ...(cityLabel ? [{ label: cityLabel, path: p }] : []),
       ];
 
@@ -851,7 +858,7 @@ export function useBreadcrumbModel(): BreadcrumbModel {
       backToPath,
       showBreadcrumbs: computed.length >= 1,
     };
-  }, [booksBackHref, bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData]);
+  }, [activeLocale, t, booksBackHref, bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData]);
 }
 
 export default useBreadcrumbModel;

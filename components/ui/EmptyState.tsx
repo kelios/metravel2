@@ -10,6 +10,8 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
+import { Heading } from '@/components/ui/Typography';
+import type { HeadingLevel } from '@/components/ui/headingLayout';
 import { translate as i18nT } from '@/i18n'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { EMPTY_STATE_LAYOUT } from './emptyStateLayout'
@@ -33,6 +35,7 @@ export interface EmptyStateAction {
 export interface EmptyStateProps {
   icon: string;
   title: string;
+  titleHeadingLevel?: HeadingLevel;
   description?: string;
   action?: EmptyStateAction;
   secondaryAction?: EmptyStateAction;
@@ -54,6 +57,7 @@ const renderActionIcon = (name: FeatherIconName | undefined, color: string) =>
 function EmptyState({
   icon,
   title,
+  titleHeadingLevel,
   description,
   action,
   secondaryAction,
@@ -100,7 +104,11 @@ function EmptyState({
       <View style={[styles.iconContainer, { backgroundColor: variantColorScheme.bg }]}>
         <Feather name={icon as any} size={finalIconSize} color={finalIconColor} />
       </View>
-      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      {titleHeadingLevel ? (
+        <Heading level={titleHeadingLevel} style={styles.title}>{title}</Heading>
+      ) : (
+        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      )}
       {description ? (
         <Text style={[styles.description, { color: colors.textMuted }]}>{description}</Text>
       ) : null}

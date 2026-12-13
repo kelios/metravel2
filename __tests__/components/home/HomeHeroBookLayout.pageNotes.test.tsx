@@ -1,6 +1,7 @@
 import React from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import HomeHeroBookLayout from '@/components/home/HomeHeroBookLayout'
+import { i18n } from '@/i18n'
 
 jest.mock('@/components/ui/ImageCardMedia', () => ({
   __esModule: true,
@@ -171,5 +172,30 @@ describe('HomeHeroBookLayout compact quick ideas', () => {
     expect(utils.queryByText('У воды')).toBeNull()
     expect(utils.getByTestId('home-hero-subtitle')).toBeTruthy()
     expect(onPageNotesVisibilityChange).toHaveBeenLastCalledWith(false)
+  })
+})
+
+describe('HomeHeroBookLayout Polish route of the week (#4164)', () => {
+  it('uses an action for the visible CTA and its accessible hint', async () => {
+    const previousLanguage = i18n.language
+    await i18n.changeLanguage('pl')
+    try {
+      const featuredRoute = { ...slide, title: 'Tre Cime di Lavaredo', href: '/travels/tre-cime' }
+      const onOpenArticle = jest.fn()
+      const { getByText, getByTestId, queryByText } = await renderBook({
+        isWeb: true,
+        onOpenArticle,
+        bookImages: [featuredRoute],
+        currentSlide: featuredRoute,
+      })
+      expect(getByText('Zobacz trasę')).toBeTruthy()
+      expect(queryByText('Otwarta trasa')).toBeNull()
+      const link = getByTestId('home-hero-slider-container')
+      expect(link.props.accessibilityHint).toBe('Zobacz trasę')
+      await fireEvent.press(link)
+      expect(onOpenArticle).toHaveBeenCalledWith('/travels/tre-cime')
+    } finally {
+      await i18n.changeLanguage(previousLanguage)
+    }
   })
 })

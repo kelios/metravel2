@@ -421,6 +421,28 @@ describe('useBreadcrumbModel', () => {
     ]);
   });
 
+  it('#4148: adds a grammatical Polish catalog label on the Krakow hub without changing the route', async () => {
+    await i18n.changeLanguage('pl');
+    try {
+      const { fetchQuestsList } = jest.requireMock('@/api/quests') as { fetchQuestsList: jest.Mock };
+      fetchQuestsList.mockResolvedValue([
+        { quest_id: 'krakow-black-ladies', city_id: '1', city_name: 'Kraków', title: 'Czarne damy' },
+      ]);
+      usePathname.mockReturnValue('/quests/krakow');
+      useLocalSearchParams.mockReturnValue({});
+
+      const { result } = await renderHook(() => useBreadcrumbModel(), { wrapper });
+      await waitFor(() => expect(result.current.currentTitle).toBe('Kraków'));
+
+      expect(result.current.items[0]).toEqual({
+        label: 'Questy', path: '/quests', navigationAccessibilityLabel: 'Przejdź do listy questów',
+      });
+      expect(result.current.backToPath).toBe('/quests');
+    } finally {
+      await i18n.changeLanguage('ru');
+    }
+  });
+
   // #3217: with the locale hubs published, «Quests» and «Back» of a translated
   // detail lead to its hub; the Russian detail keeps /quests.
   it('leads «Quests» and «Back» of a translated detail to its locale hub when the hubs are on', async () => {

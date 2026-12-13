@@ -69,6 +69,7 @@ export const navigationGenerated1 = {
   "components.layout.HeaderContextBar.nazad_ffc60b96": "Назад",
   "components.layout.HeaderContextBar.otkryt_sektsii_5683d1a0": "Открыть секции",
   "components.layout.HeaderContextBar.pereyti_na_glavnuyu_7e7e6f6f": "Перейти на Главную",
+  "components.layout.HeaderContextBar.goToQuestCatalog": "Перейти к списку квестов",
   "components.layout.HeaderContextBar.pereyti_na_value1_b32e0679": "Перейти на {{value1}}",
   "components.layout.HeaderContextBar.puteshestviya_2578a5d6": "Путешествия",
   "components.layout.HeaderContextBar.tekuschaya_stranitsa_value1_fcf33568": "Текущая страница: {{value1}}",

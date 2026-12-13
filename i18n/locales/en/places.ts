@@ -23,6 +23,7 @@ export const places = {
   'contributions.empty': "There are no open invitations yet. Check back later.",
   'contributions.emptyRegion': "No open invitations match this filter yet.",
   'contributions.writeArticle': "Tell the story of your trip",
+  'contributions.authHeading': "Sign in to share your travel story",
   'contributions.aboutPlace': "About the place",
   'contributions.readMore': "More about the place",
   'contributions.viewMap': "On the map",

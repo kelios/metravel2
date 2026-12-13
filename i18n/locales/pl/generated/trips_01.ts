@@ -117,7 +117,7 @@ export const tripsGenerated1 = {
   "components.trips.MyTripsDashboard.organizuyte_svoi_poezdki_otdelno_ot_uchastiy_20317735": "Organizuj swoje podróże oddzielnie od podróży innych osób.",
   "components.trips.MyTripsDashboard.organizuyu_5d9149a8": "Zorganizuję",
   "components.trips.MyTripsDashboard.uchastvuyu_37ab4611": "Biorę udział",
-  "components.trips.MyTripsDashboard.zayavki_b21b670c": "Aplikacje",
+  "components.trips.MyTripsDashboard.zayavki_b21b670c": "Wnioski",
   "components.trips.OrganizerApplicationsPanel.metravel_ne_proveryaet_podlinnost_akkauntov__70f03d5e": "MeTravel nie weryfikuje autentyczności kont. Otwieraj linki ostrożnie.",
   "components.trips.OrganizerApplicationsPanel.napishite_zayavitelyu_v_lichnyh_soobscheniya_f8870ab5": "Napisz do wnioskodawcy w wiadomościach prywatnych lub poprzez link z jego profilu w celu doprecyzowania szczegółów przed podjęciem decyzji.",
   "components.trips.OrganizerApplicationsPanel.ne_udalos_zagruzit_zayavki_767920dc": "Nie udało się załadować aplikacji.",

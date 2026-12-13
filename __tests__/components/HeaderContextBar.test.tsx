@@ -144,6 +144,31 @@ describe('HeaderContextBar', () => {
     }
   });
 
+  it('#4148: renders the grammatical Polish quest breadcrumb as a working control', async () => {
+    await i18n.changeLanguage('pl');
+    try {
+      (usePathname as jest.Mock).mockReturnValue('/quests/krakow');
+      useBreadcrumbModel.mockReturnValue({
+        showBreadcrumbs: true,
+        pageContextTitle: 'Questy',
+        currentTitle: 'Kraków',
+        backToPath: '/quests',
+        items: [
+          { path: '/quests', label: 'Questy', navigationAccessibilityLabel: 'Przejdź do listy questów' },
+          { path: '/quests/krakow', label: 'Kraków' },
+        ],
+      });
+      const { getByRole, queryByRole } = await renderWithClient(<HeaderContextBar />);
+      const crumb = getByRole('button', { name: 'Przejdź do listy questów' });
+      expect(within(crumb).getByText('Questy')).toBeTruthy();
+      expect(queryByRole('button', { name: 'Przejdź do Questy' })).toBeNull();
+      await fireEvent.press(crumb);
+      expect(mockPush).toHaveBeenCalledWith('/quests');
+    } finally {
+      await i18n.changeLanguage('ru');
+    }
+  });
+
   it('should hide context bar on desktop home (page name already in nav)', async () => {
     (usePathname as jest.Mock).mockReturnValue('/');
     const { queryByText, queryByTestId } = await renderWithClient(<HeaderContextBar />);

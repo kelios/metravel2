@@ -69,6 +69,7 @@ export const navigationGenerated1 = {
   "components.layout.HeaderContextBar.nazad_ffc60b96": "Back",
   "components.layout.HeaderContextBar.otkryt_sektsii_5683d1a0": "Open sections",
   "components.layout.HeaderContextBar.pereyti_na_glavnuyu_7e7e6f6f": "Go to Home",
+  "components.layout.HeaderContextBar.goToQuestCatalog": "Go to the quest list",
   "components.layout.HeaderContextBar.pereyti_na_value1_b32e0679": "Go to {{value1}}",
   "components.layout.HeaderContextBar.puteshestviya_2578a5d6": "Travel",
   "components.layout.HeaderContextBar.tekuschaya_stranitsa_value1_fcf33568": "Current page: {{value1}}",

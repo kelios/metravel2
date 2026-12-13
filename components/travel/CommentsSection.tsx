@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors } from '@/hooks/useTheme';
 import { CommentsSkeleton } from '@/components/travel/TravelDetailSkeletons';
 import EmptyState from '@/components/ui/EmptyState';
+import { Heading } from '@/components/ui/Typography';
 import { devWarn } from '@/utils/logger';
 import { CommentForm } from './CommentForm';
 import { CommentThread } from './CommentThread';
@@ -11,6 +12,8 @@ import { useCommentsData } from '@/hooks/useCommentsData';
 import { createCommentsSectionStyles } from './CommentsSection.styles';
 import { translate as i18nT } from '@/i18n'
 
+
+const COMMENTS_HEADING_ID = 'comments-heading';
 
 interface CommentsSectionProps {
   travelId: number;
@@ -90,10 +93,17 @@ export function CommentsSection({
   }
 
   return (
-    <View style={styles.container} nativeID="comments" onLayout={handleRuntimeFrameLayout}>
+    <View
+      style={styles.container}
+      nativeID="comments"
+      onLayout={handleRuntimeFrameLayout}
+      {...(Platform.OS === 'web' ? { role: 'region' as const, 'aria-labelledby': COMMENTS_HEADING_ID } : {})}
+    >
       <View style={styles.header}>
         <Feather name="message-circle" size={24} color={colors.text} />
-        <Text style={styles.title}>{i18nT('travel:components.travel.CommentsSection.kommentarii_df5d792f', { value1: (comments.length > 0 && `(${comments.length})`) || '' })}</Text>
+        <Heading level={2} nativeID={COMMENTS_HEADING_ID} style={styles.title}>
+          {i18nT('travel:components.travel.CommentsSection.kommentarii_df5d792f', { value1: (comments.length > 0 && `(${comments.length})`) || '' })}
+        </Heading>
       </View>
 
       {!isEnabled && (

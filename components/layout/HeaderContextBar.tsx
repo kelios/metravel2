@@ -189,7 +189,7 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
                       accessibilityRole="button"
                       accessibilityLabel={isLast
                         ? i18nT('navigation:components.layout.HeaderContextBar.tekuschaya_stranitsa_value1_fcf33568', { value1: item.label })
-                        : i18nT('navigation:components.layout.HeaderContextBar.pereyti_na_value1_b32e0679', { value1: item.label })}
+                        : item.navigationAccessibilityLabel ?? i18nT('navigation:components.layout.HeaderContextBar.pereyti_na_value1_b32e0679', { value1: item.label })}
                       {...(isLast ? currentPageProps : {})}
                       style={({ pressed }) => [
                         styles.mobileCrumbItem,
@@ -309,7 +309,7 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
                     }}
                     disabled={isLast}
                     accessibilityRole="button"
-                    accessibilityLabel={isLast ? i18nT('navigation:components.layout.HeaderContextBar.tekuschaya_stranitsa_value1_fcf33568', { value1: item.label }) : i18nT('navigation:components.layout.HeaderContextBar.pereyti_na_value1_b32e0679', { value1: item.label })}
+                    accessibilityLabel={isLast ? i18nT('navigation:components.layout.HeaderContextBar.tekuschaya_stranitsa_value1_fcf33568', { value1: item.label }) : item.navigationAccessibilityLabel ?? i18nT('navigation:components.layout.HeaderContextBar.pereyti_na_value1_b32e0679', { value1: item.label })}
                     {...(isLast ? currentPageProps : {})}
                     style={({ pressed }) => [
                       styles.crumbItem,
