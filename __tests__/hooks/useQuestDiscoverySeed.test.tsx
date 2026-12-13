@@ -46,11 +46,14 @@ it('defers snapshot-only media until the API provides the square-cover manifest'
 
 // #3927: главная без публикации квестов — пустая подборка не сид: блок читает каталог сам.
 it('reads the preview itself when the home document carries no published quests', async () => {
-  mockFetchPreview.mockResolvedValue([seed]);
+  let release!: (rows: ApiQuestMeta[]) => void;
+  mockFetchPreview.mockReturnValue(new Promise<ApiQuestMeta[]>((resolve) => { release = resolve; }));
   const empty: QuestDiscovery = { ...discovery('home'), publication_id: '', corpus_revision: '', source_revision: '',
     content_revision: '', quests: [] };
   const { result } = await renderHook(() => useQuestsPreview(6), { wrapper: wrapper(empty) });
+  await waitFor(() => expect(mockFetchPreview).toHaveBeenCalledTimes(1));
   expect(result.current).toMatchObject({ quests: [], loading: true, mediaReady: false });
+  await act(async () => release([seed]));
   await waitFor(() => expect(result.current.quests).toHaveLength(1));
   expect(mockFetchPreview).toHaveBeenCalledTimes(1);
   expect(result.current).toMatchObject({ loading: false, mediaReady: true });
