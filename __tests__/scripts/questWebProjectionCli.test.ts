@@ -17,10 +17,10 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
-async function project(input: string) {
+async function project(input: string, limits?: { header: number; locale: number; stream: number }) {
   let stdout = '', stderr = '';
   const sink = (write: (text: string) => void) => new Writable({ write(chunk: Buffer, _encoding: string, done: () => void) { write(chunk.toString()); done(); } });
-  const ok = await runProjectionCli(catalogs, { input: Readable.from([Buffer.from(input)]),
+  const ok = await runProjectionCli(catalogs, { input: Readable.from([Buffer.from(input)]), ...(limits ? { limits } : {}),
     output: sink((text) => { stdout += text; }), error: sink((text) => { stderr += text; }) });
   return { ok, stdout, stderr };
 }
@@ -50,6 +50,45 @@ describe('quest web builder CLI', () => {
     } finally {
       removeDir(directory);
     }
+  });
+
+  // #4199: the header and each locale's bundles section are bounded on their own,
+  // measured as the backend writer measures them.
+  describe('per-section input bounds', () => {
+    const sections = (text: string) => {
+      const bundles = (canonical(questPrivateSnapshot()) as { bundles: Record<string, unknown> }).bundles;
+      const sizes = Object.fromEntries(Object.entries(bundles).map(([locale, value]) => [locale, Buffer.byteLength(JSON.stringify(value))]));
+      const header = Buffer.byteLength(text) - Object.values(sizes).reduce((sum, size) => sum + size, 0);
+      return { sizes, header, largest: Math.max(...Object.values(sizes)) };
+    };
+
+    it('builds an input larger than any one unit when every section is within its bound', async () => {
+      const text = JSON.stringify(canonical(questPrivateSnapshot()));
+      const { header, largest } = sections(text);
+      expect(Buffer.byteLength(text)).toBeGreaterThan(Math.max(header, largest));
+      const expected = JSON.stringify(buildQuestWebProjection(questPrivateSnapshot(), catalogs)) + '\n';
+      const result = await project(text, { header, locale: largest, stream: Buffer.byteLength(text) });
+      expect(result).toEqual({ ok: true, stdout: expected, stderr: '' });
+    });
+
+    it.each([
+      ['a locale section', (header: number, largest: number) => ({ header, locale: largest - 1 }),
+        (sizes: Record<string, number>, largest: number) => `input.${Object.keys(sizes).sort().find((key) => sizes[key] === largest)}`],
+      ['the header', (header: number, largest: number) => ({ header: header - 1, locale: largest }), () => 'input.header'],
+    ])('fails closed when %s is one byte over its bound, naming the unit', async (_label, bound, unit) => {
+      const text = JSON.stringify(canonical(questPrivateSnapshot()));
+      const { sizes, header, largest } = sections(text);
+      const result = await project(text, { ...bound(header, largest), stream: Buffer.byteLength(text) });
+      expect(result.ok).toBe(false);
+      expect(result.stderr).toBe(`Quest public projection bound exceeded: ${unit(sizes, largest)}\n`
+        + 'Quest public projection rejected the private snapshot\n');
+    });
+
+    it('keeps a resident stream within the stream bound', async () => {
+      const text = JSON.stringify(canonical(questPrivateSnapshot()));
+      const result = await project(text, { header: 1 << 30, locale: 1 << 30, stream: Buffer.byteLength(text) - 1 });
+      expect(result.ok).toBe(false);
+    });
   });
 
   it.each([

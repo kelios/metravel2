@@ -14,7 +14,8 @@ it('packages a standalone pinned builder with its catalogue and bounded stdin/st
     const file = path.join(directory, 'quest-web-builder.cjs');
     expect(receipt).toEqual({ schema_version: 2,
       sha256: createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
-      max_input_bytes: 67108864, max_output_bytes: 33554432 });
+      // #4199: a 16 MiB header plus five 64 MiB locale sections.
+      max_input_bytes: 352321536, max_output_bytes: 33554432 });
     expect(JSON.parse(fs.readFileSync(path.join(directory, '.quest-web-builder.json'), 'utf8'))).toEqual(receipt);
     const result = runNodeCli([file], {}, { cwd: directory, input: JSON.stringify(questPrivateSnapshot()), timeoutMs: 20000 });
     expect(result.status).toBe(0);

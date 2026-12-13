@@ -3,11 +3,24 @@
 const fs = require('node:fs');
 const { projectQuestWeb } = require('./questWebProjection');
 
-const MAX_INPUT_BYTES = 64 * 1024 * 1024;
+// Input bounds are per unit (#4199): the builder holds one locale at a time, so
+// the header (everything outside `bundles`) and each locale's bundles section
+// (its `{…}` value) are bounded on their own and the file by their sum. The
+// backend writer measures the same sections. A non-file stream is resident and
+// keeps the single 64 MiB bound.
+const LOCALE_KEYS = ['ru', 'be', 'uk', 'pl', 'en'];
+const DEFAULT_LIMITS = Object.freeze({
+  header: 16 * 1024 * 1024,
+  locale: 64 * 1024 * 1024,
+  stream: 64 * 1024 * 1024,
+});
+const MAX_INPUT_BYTES = DEFAULT_LIMITS.header + LOCALE_KEYS.length * DEFAULT_LIMITS.locale;
 const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 const WINDOW_BYTES = 1024 * 1024;
 const WHITESPACE = new Set([0x20, 0x0a, 0x0d, 0x09]);
 const invalid = () => new Error('Invalid quest snapshot JSON');
+// A refused publication bound names its unit (no content) for the backend's capacity record (#4199).
+const bound = (message, unit) => Object.assign(new Error(message), { unit });
 
 // A regular-file stdin (the backend refresher) is read by position, so the raw
 // snapshot is never resident; a stream falls back to one buffer.
@@ -23,11 +36,13 @@ function fileSource(fd, size) {
   } };
 }
 
-async function readSource(input) {
+const inputLimit = (limits) => limits.header + LOCALE_KEYS.length * limits.locale;
+
+async function readSource(input, limits) {
   if (input === process.stdin) {
     const info = fs.fstatSync(0);
     if (info.isFile()) {
-      if (info.size > MAX_INPUT_BYTES) throw new Error('Quest snapshot exceeds the input byte limit');
+      if (info.size > inputLimit(limits)) throw new Error('Quest snapshot exceeds the input byte limit');
       return fileSource(0, info.size);
     }
   }
@@ -36,7 +51,7 @@ async function readSource(input) {
   for await (const chunk of input) {
     const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += bytes.length;
-    if (size > MAX_INPUT_BYTES) throw new Error('Quest snapshot exceeds the input byte limit');
+    if (size > Math.min(limits.stream, inputLimit(limits))) throw new Error('Quest snapshot exceeds the input byte limit');
     chunks.push(bytes);
   }
   const buffer = Buffer.concat(chunks);
@@ -114,18 +129,27 @@ function objectMembers(source, at, start) {
   }
 }
 
-function indexSnapshot(source) {
+function indexSnapshot(source, limits) {
   const at = byteReader(source);
   const parse = ([start, end]) => JSON.parse(source.read(start, end).toString('utf8'));
   const top = objectMembers(source, at, 0);
   if (skipWhitespace(at, top.end) !== source.size) throw invalid();
+  const bundles = top.members.has('bundles') ? objectMembers(source, at, top.members.get('bundles')[0]).members : new Map();
+  // Sections are measured from byte ranges before anything is parsed.
+  let sections = 0;
+  for (const [locale, range] of bundles) {
+    if (range[1] - range[0] > limits.locale) {
+      throw bound('Quest snapshot locale exceeds its byte limit', LOCALE_KEYS.includes(locale) ? `input.${locale}` : undefined);
+    }
+    sections += range[1] - range[0];
+  }
+  if (source.size - sections > limits.header) throw bound('Quest snapshot header exceeds its byte limit', 'input.header');
   const header = {};
   for (const [key, range] of top.members) {
     if (key !== 'bundles') Object.defineProperty(header, key, { value: parse(range), enumerable: true, writable: true, configurable: true });
   }
-  const bundles = top.members.has('bundles') ? objectMembers(source, at, top.members.get('bundles')[0]).members : new Map();
   for (const [locale, range] of bundles) {
-    if (!['ru', 'be', 'uk', 'pl', 'en'].includes(locale)) parse(range);
+    if (!LOCALE_KEYS.includes(locale)) parse(range);
   }
   // The builder runs under a fixed V8 heap (backend `run_builder`). A quest's
   // bundle is parsed when it is read and is not retained, so neither a whole
@@ -145,13 +169,15 @@ function indexSnapshot(source) {
   return { header, bundles: (locale) => (bundles.has(locale) ? lazyBundles(bundles.get(locale)) : undefined) };
 }
 
-async function runProjectionCli(catalogs, { input = process.stdin, output = process.stdout, error = process.stderr } = {}) {
+async function runProjectionCli(catalogs, {
+  input = process.stdin, output = process.stdout, error = process.stderr, limits = DEFAULT_LIMITS,
+} = {}) {
   try {
-    const source = indexSnapshot(await readSource(input));
+    const source = indexSnapshot(await readSource(input, limits), limits);
     let written = 0, first = true;
     const write = (text) => {
       written += Buffer.byteLength(text);
-      if (written > MAX_OUTPUT_BYTES) throw new Error('Quest projection exceeds the output byte limit');
+      if (written > MAX_OUTPUT_BYTES) throw bound('Quest projection exceeds the output byte limit', 'output');
       output.write(text);
     };
     // Byte-identical to JSON.stringify({ schema_version, pages, discovery }), one page at a time.
@@ -163,8 +189,10 @@ async function runProjectionCli(catalogs, { input = process.stdin, output = proc
     write(`],"discovery":${JSON.stringify(discovery)}}`);
     output.write('\n');
     return true;
-  } catch {
-    // Do not echo a malformed private snapshot or JSON parser excerpts.
+  } catch (failure) {
+    // Do not echo a malformed private snapshot or JSON parser excerpts; a
+    // refused bound is named by its fixed unit only.
+    if (failure && typeof failure.unit === 'string') error.write(`Quest public projection bound exceeded: ${failure.unit}\n`);
     error.write('Quest public projection rejected the private snapshot\n');
     process.exitCode = 1;
     return false;
