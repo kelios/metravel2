@@ -3,6 +3,7 @@ import { Platform, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { useThemedColors } from '@/hooks/useTheme'
+import { getPublicRouteFileName, getRouteFileExtension } from '@/components/travel/compactSideBar/helpers'
 
 import { MapSkeleton } from '@/components/travel/TravelDetailSkeletons'
 import ToggleableMap from '@/components/travel/ToggleableMapSection'
@@ -206,6 +207,10 @@ export const TravelRouteMapBlock: React.FC<{
                     lineColor={profile.lineColor}
                     preview={profile.preview}
                     canDownloadTrack
+                    {...(Platform.OS === 'web' ? {
+                      downloadFileFormat: getRouteFileExtension(profile.downloadFile) === 'kml' ? 'KML' as const : 'GPX' as const,
+                      downloadFileName: getPublicRouteFileName(profile.downloadFile),
+                    } : {})}
                     onDownloadTrack={profile.onDownloadTrack}
                     isDownloadPending={profile.isDownloadPending}
                     placeHints={placeHints}

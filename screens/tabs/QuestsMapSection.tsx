@@ -106,11 +106,12 @@ export default function QuestsMapSection({
       })
   }, [dataLoaded, selectedCityId, quests, searchTerm])
 
+  const selectedCatalogCity = cities.find((city) => city.id === selectedCityId)
   const mapCenter = useMemo(() => {
     const virtualFilterCenter = centerOnQuests ? getAverageQuestMapPointCenter(mapPoints) : null
     const selectedCity = virtualFilterCenter
       ? { lat: virtualFilterCenter.latitude, lng: virtualFilterCenter.longitude }
-      : cities.find((c) => c.id === selectedCityId)
+      : selectedCatalogCity
     return resolveQuestMapCenter({
       searchTerm,
       mapPoints,
@@ -118,7 +119,7 @@ export default function QuestsMapSection({
       userLoc,
       selectedCity,
     })
-  }, [cities, mapPoints, searchTerm, selectedCityId, centerOnQuests, userLoc, activeMapAreaCenter])
+  }, [selectedCatalogCity, mapPoints, searchTerm, centerOnQuests, userLoc, activeMapAreaCenter])
 
   const openQuestFromPoint = (point?: { questMeta?: MapPoint['questMeta'] }) => {
     const meta = point?.questMeta
@@ -131,6 +132,8 @@ export default function QuestsMapSection({
     coordinates: mapCenter,
     userLocation: userLoc ? { latitude: userLoc.lat, longitude: userLoc.lng } : null,
     pointsOnly: true,
+    // Search-area, country and "nearby" selections are not explicit city fits.
+    pointSetViewportKey: !activeMapAreaCenter ? selectedCatalogCity?.id : null,
     mode: 'radius',
     showRadiusCircle: false,
     routePoints: [],

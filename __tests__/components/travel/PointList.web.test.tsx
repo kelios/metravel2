@@ -107,6 +107,29 @@ describe('PointList (web coordinates list uses popup template)', () => {
     restoreWindowStubs();
   });
 
+  it('identifies repeated coordinate actions by place in the web list', async () => {
+    const prevOs = Platform.OS;
+    (Platform as any).OS = 'web';
+    try {
+      const points = [
+        { ...basePoint, address: 'North Plaza' },
+        { ...basePoint, id: '2', address: 'South Garden' },
+      ];
+      const { getByLabelText, getAllByText, queryByLabelText } = await render(<PointList points={points} />);
+      await fireEvent.press(getByLabelText('Список'));
+
+      for (const action of ['Скопировать координаты', 'Навигация', 'Мои точки']) {
+        expect(getByLabelText(`${action}: North Plaza`)).toBeTruthy();
+        expect(getByLabelText(`${action}: South Garden`)).toBeTruthy();
+        expect(queryByLabelText(action)).toBeNull();
+      }
+      expect(getAllByText('Навигация')).toHaveLength(2);
+      expect(getAllByText('Мои точки')).toHaveLength(2);
+    } finally {
+      (Platform as any).OS = prevOs;
+    }
+  });
+
   it('reveals a selected point beyond the first page in the quick list and clears the previous selection', async () => {
     const prevOs = Platform.OS;
     (Platform as any).OS = 'web';
@@ -270,16 +293,16 @@ describe('PointList (web coordinates list uses popup template)', () => {
     // Compact popup-aligned points card: copy / share / article stay as direct
     // tiles, while the individual map-app links collapse behind the «Навигация и
     // действия» overflow sheet — open it, then assert the map links resolve.
-    expect(getByLabelText('Скопировать координаты')).toBeTruthy();
+    expect(getByLabelText('Скопировать координаты: Test address')).toBeTruthy();
     expect(getByLabelText('Поделиться в Telegram')).toBeTruthy();
     expect(getByLabelText('Открыть статью')).toBeTruthy();
-    expect(getByLabelText('Навигация и действия')).toBeTruthy();
+    expect(getByLabelText('Навигация и действия: Test address')).toBeTruthy();
 
     // Each sheet action closes the sheet on press, so re-open it before the next.
     let activationTime = 0;
     // Each logical click has its own timestamp; the default synthetic timestamp
     // is identical, which the card correctly treats as a duplicate delivery.
-    const openMapSheet = async () => await fireEvent.press(getByLabelText('Навигация и действия'), { timeStamp: ++activationTime });
+    const openMapSheet = async () => await fireEvent.press(getByLabelText('Навигация и действия: Test address'), { timeStamp: ++activationTime });
 
     await openMapSheet();
     await fireEvent.press(getByLabelText('Открыть в Google Maps'));
@@ -316,7 +339,7 @@ describe('PointList (web coordinates list uses popup template)', () => {
         );
       });
     }).then(async () => {
-      await fireEvent.press(getByLabelText('Скопировать координаты'));
+      await fireEvent.press(getByLabelText('Скопировать координаты: Test address'));
       return waitFor(() => {
         expect(writeText).toHaveBeenCalledWith(basePoint.coord);
       });
@@ -353,7 +376,7 @@ describe('PointList (web coordinates list uses popup template)', () => {
     );
 
     // ♥ на фото точки = сохранить её в «Мои точки» (08.11.2026).
-    const addButtons = getAllByLabelText('Сохранить в «Мои точки»');
+    const addButtons = getAllByLabelText('Сохранить в «Мои точки»: Test address');
     await fireEvent.press(addButtons[0]);
 
     await waitFor(() => {

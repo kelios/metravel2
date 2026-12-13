@@ -25,15 +25,21 @@ export function resolveAvatar(profile: any, travel: any): string {
   return raw ? normalizeAvatarUrl(String(raw)) || '' : ''
 }
 
+export function getRouteFileExtension(file?: { ext?: string; original_name?: string }) {
+  return String(file?.ext ?? file?.original_name?.split('.').pop() ?? '')
+    .toLowerCase()
+    .replace(/^\./, '')
+}
+
+/** A public basename can identify a route without exposing path-like metadata. */
+export function getPublicRouteFileName(file?: { original_name?: string }) {
+  const name = typeof file?.original_name === 'string' ? file.original_name.trim() : ''
+  if (name.length > 120 || /[\\/:\p{Cc}\p{Cf}]/u.test(name)) return ''
+  return name.replace(/\.(?:gpx|kml)$/iu, '').trim()
+}
+
 export function pickRouteFile(files: any[]) {
-  return (
-    files.find((file) => {
-      const ext = String(file.ext ?? file.original_name?.split('.').pop() ?? '')
-        .toLowerCase()
-        .replace(/^\./, '')
-      return ROUTE_FILE_EXTS.has(ext)
-    }) ?? null
-  )
+  return files.find((file) => ROUTE_FILE_EXTS.has(getRouteFileExtension(file))) ?? null
 }
 
 export function parseViews(travel: any): number | null {

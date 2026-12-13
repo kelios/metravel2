@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, StyleSheet, Pressable, Text, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { METRICS } from '@/constants/layout';
@@ -29,6 +29,9 @@ const ToggleableMapSection = ({
 }: ToggleableMapSectionProps) => {
     const [showMap, setShowMap] = useState(initiallyOpen);
     const [hasOpened, setHasOpened] = useState(initiallyOpen);
+    const toggleRef = useRef<React.ElementRef<typeof Pressable>>(null);
+    const mapRef = useRef<React.ElementRef<typeof View>>(null);
+    const isWeb = Platform.OS === 'web';
     const { width } = useWindowDimensions();
     const isMobile = width < METRICS.breakpoints.tablet;
     const colors = useThemedColors();
@@ -43,6 +46,13 @@ const ToggleableMapSection = ({
     const shouldRenderContainer = showMap || (keepMounted && hasOpened);
 
     const handleToggle = () => {
+        if (isWeb && showMap) {
+            const map = mapRef.current as unknown as HTMLElement | null;
+            const toggle = toggleRef.current as unknown as HTMLElement | null;
+            if (map?.contains(map.ownerDocument.activeElement)) {
+                toggle?.focus({ preventScroll: true });
+            }
+        }
         setShowMap((prev) => {
             const next = !prev;
             if (next && !hasOpened) {
@@ -63,10 +73,12 @@ const ToggleableMapSection = ({
     return (
         <View style={styles.wrapper}>
             <Pressable
+                ref={toggleRef}
                 onPress={handleToggle}
                 accessibilityRole="button"
                 accessibilityLabel={hintText}
                 accessibilityState={{ expanded: showMap }}
+                {...(isWeb ? { 'aria-expanded': showMap } : {})}
                 style={({ pressed, hovered }) => [
                     styles.toggleButton,
                     hovered && styles.toggleButtonHovered,
@@ -82,10 +94,11 @@ const ToggleableMapSection = ({
 
             {shouldRenderContainer && (
                 <View
+                    ref={mapRef}
                     style={[
                         styles.mapContainer,
                         isMobile && styles.mapContainerMobile,
-                        !showMap && keepMounted ? { height: 0, minHeight: 0, marginTop: 0, opacity: 0 } : null,
+                        !showMap && styles.mapContainerCollapsed,
                     ]}
                 >
                     {showMap ? (
@@ -164,6 +177,8 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         borderWidth: 1,
         borderColor: colors.borderLight,
     },
+    // Keep Leaflet mounted without exposing its controls in the tab order or AX tree.
+    mapContainerCollapsed: { display: 'none' },
     mapContainerMobile: {
         minHeight: 300,
         borderRadius: 0,

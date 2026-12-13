@@ -26,6 +26,7 @@ import { translate as i18nT } from '@/i18n'
 type PointNavigationMenuProps = {
   coord?: string | null
   label?: string
+  accessibilityLabel?: string
   testIDPrefix?: string
 }
 
@@ -34,6 +35,7 @@ const PRESSED_OPACITY = { opacity: 0.72 } as const
 export default function PointNavigationMenu({
   coord,
   label = i18nT('navigation:components.navigation.PointNavigationMenu.otkryt_v_navigatore_42bff582'),
+  accessibilityLabel = label,
   testIDPrefix = 'point-navigation',
 }: PointNavigationMenuProps) {
   const colors = useThemedColors()
@@ -101,7 +103,7 @@ export default function PointNavigationMenu({
     <View style={styles.root} testID={testIDPrefix}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((value) => !value)}
         testID={`${testIDPrefix}-toggle`}

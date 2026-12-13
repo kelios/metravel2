@@ -5,14 +5,6 @@
  * PointListCardRenderer flags that route web through the compact path.
  */
 
-// Hoisted by jest. Forces Platform.OS = 'web' before the SUT loads.
-jest.mock('react-native', () => {
-  const RN = jest.requireActual('react-native');
-  Object.defineProperty(RN.Platform, 'OS', { value: 'web', configurable: true, writable: true });
-  RN.Platform.select = (obj: any) => obj.web ?? obj.default;
-  return RN;
-});
-
 jest.mock('@/components/ui/ImageCardMedia', () => ({
   __esModule: true,
   default: (props: any) => {
@@ -22,12 +14,16 @@ jest.mock('@/components/ui/ImageCardMedia', () => ({
   },
 }));
 
+import { Platform } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 
 import PointListCardRenderer from '@/components/travel/PointListCardRenderer';
 import { getThemedColors } from '@/hooks/useTheme';
 
 describe('PointListCardRenderer (web) — mobile-parity compact card', () => {
+  const platformAtStart = Platform.OS;
+  beforeEach(() => { (Platform as any).OS = 'web'; });
+  afterEach(() => { (Platform as any).OS = platformAtStart; });
   const colors = getThemedColors();
   const noop = jest.fn();
 
@@ -37,13 +33,12 @@ describe('PointListCardRenderer (web) — mobile-parity compact card', () => {
     { key: 'waze', icon: 'navigation' as const, label: 'Waze', title: 'Открыть точку в Waze', onPress: noop },
   ];
 
-  const renderCard = async (address = 'Брестская крепость (Цитадель)') =>
-    await render(
+  const createCard = (address = 'Брестская крепость (Цитадель)', id = '1') => (
       <PointListCardRenderer
         colors={{ textOnDark: colors.textOnDark, textOnPrimary: colors.textOnPrimary }}
         isMobile={false}
         isWebGrid
-        item={{ id: '1', address, coord: '52.0826,23.6558' }}
+        item={{ id, address, coord: '52.0826,23.6558' }}
         itemModel={{
           addDisabled: false,
           categoryLabel: 'Достопримечательность',
@@ -68,12 +63,23 @@ describe('PointListCardRenderer (web) — mobile-parity compact card', () => {
       />
     );
 
+  const renderCard = (address?: string) => render(createCard(address));
+
+  it('distinguishes action names for two coordinates cards', async () => {
+    await render(<>{createCard('North Plaza', 'north')}{createCard('South Garden', 'south')}</>);
+    for (const action of ['Скопировать координаты', 'Навигация и действия', 'Сохранить в «Мои точки»']) {
+      expect(screen.getByLabelText(`${action}: North Plaza`)).toBeTruthy();
+      expect(screen.getByLabelText(`${action}: South Garden`)).toBeTruthy();
+      expect(screen.queryByLabelText(action)).toBeNull();
+    }
+  });
+
   it('collapses map-app buttons into a single «Навигация» popup control', async () => {
     await renderCard();
 
     // The single overflow control only exists in the compact/popup path — on the
     // old non-compact web card overflowActions was empty and it never rendered.
-    expect(screen.getByLabelText('Навигация и действия')).toBeTruthy();
+    expect(screen.getByLabelText('Навигация и действия: Брестская крепость (Цитадель)')).toBeTruthy();
 
     // The map-app buttons are NOT laid out inline anymore (they moved into the popup).
     expect(screen.queryByLabelText('Открыть точку в Google Maps')).toBeNull();
@@ -89,8 +95,8 @@ describe('PointListCardRenderer (web) — mobile-parity compact card', () => {
   it('keeps the coord + save affordances visible like the mobile card', async () => {
     await renderCard();
 
-    expect(screen.getByLabelText('Скопировать координаты')).toBeTruthy();
+    expect(screen.getByLabelText('Скопировать координаты: Брестская крепость (Цитадель)')).toBeTruthy();
     // Сохранение точки — ♥ на фото (08.11.2026).
-    expect(screen.getByLabelText('Сохранить в «Мои точки»')).toBeTruthy();
+    expect(screen.getByLabelText('Сохранить в «Мои точки»: Брестская крепость (Цитадель)')).toBeTruthy();
   });
 });

@@ -293,6 +293,8 @@ export const travelGenerated1 = {
   "components.travel.compactSideBar.parts.WidgetFallback.zagruzka_vidzheta_092bccd0": "Загрузка фішкі",
   "components.travel.CompactSideBarTravel.nedostupno_d9fa1777": "Недаступна",
   "components.travel.CompactSideBarTravel.razdel_value1_nedostupen_7285035f": "Раздзел «{{value1}}» недаступны",
+  "components.travel.CompactSideBarTravel.downloadGpxRouteFile": "Спампаваць файл маршруту GPX",
+  "components.travel.CompactSideBarTravel.downloadNamedGpxRouteFile": "Спампаваць файл маршруту GPX: {{value1}}",
   "components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d": "Скачаць маршрут",
   "components.travel.CompactSideBarTravel.skachivanie_cab4e4f1": "Спампоўка...",
   "components.travel.CompactSideBarTravel.zakryt_menyu_3aadf09e": "Зачыніць меню",

@@ -84,6 +84,7 @@ describe('QuestsMapSection', () => {
         coordinates: { latitude: 52.23, longitude: 21.0 },
         userLocation: null,
         showRadiusCircle: false,
+        pointSetViewportKey: 'warsaw',
         travel: {
           data: [
             expect.objectContaining({
@@ -154,6 +155,7 @@ describe('QuestsMapSection', () => {
       expect.objectContaining({
         travel: { data: [] },
         coordinates: { latitude: 52.2, longitude: 21.0 },
+        pointSetViewportKey: null,
       }),
     )
   })

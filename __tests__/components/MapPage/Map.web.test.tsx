@@ -217,7 +217,7 @@ jest.mock('@/components/MapPage/Map/MapLogicComponent', () => {
   const api = {
     MapLogicComponent: (props: any) => {
       mockMapLogicProps(props)
-      const { mapRef, onMapReady } = props
+      const { mapRef, onMapReady, onInitialViewReady } = props
       const useMap = props.useMap ?? (() => null)
       const map = useMap()
       const didCallReadyRef = React.useRef(false)
@@ -228,10 +228,11 @@ jest.mock('@/components/MapPage/Map/MapLogicComponent', () => {
         try {
           if (mapRef) mapRef.current = map
           onMapReady?.(map)
+          onInitialViewReady?.()
         } catch {
           // noop
         }
-      }, [map, mapRef, onMapReady])
+      }, [map, mapRef, onMapReady, onInitialViewReady])
       return null
     },
   }
@@ -1020,6 +1021,47 @@ describe('MapPageComponent (Map.web.tsx)', () => {
         expect(mockSetView.mock.calls.length).toBe(0)
       }
     })
+  })
+
+  it('fits a changed points-only city once, using only the latest city results (#4052)', async () => {
+    const fitBounds = jest.fn()
+    mockReactLeaflet.useMap.mockReturnValueOnce({
+      fitBounds,
+      setView: jest.fn(),
+      closePopup: jest.fn(),
+      latLngToContainerPoint: jest.fn(() => ({ x: 0, y: 0 })),
+      getCenter: jest.fn(() => ({ lat: 47.8, lng: 13.04 })),
+      getZoom: jest.fn(() => 16),
+      on: jest.fn(),
+      off: jest.fn(),
+    })
+    const city = (scope: string | null, data: { id: string; coord: string; address: string }[]) => (
+      <MapPageComponent {...defaultProps} pointsOnly showRadiusCircle={false} pointSetViewportKey={scope} travel={{ data }} />
+    )
+    const point = (id: string, coord: string) => ({ id, coord, address: id })
+    const { rerender } = await renderWithProviders(city('salzburg', [point('salt', '47.8,13.04')]))
+    await waitFor(() => expect(mockMapLogicProps).toHaveBeenCalled())
+    expect(fitBounds).not.toHaveBeenCalled()
+
+    await rerender(city('salzburg', [point('refresh', '47.81,13.05')]))
+    expect(fitBounds).not.toHaveBeenCalled()
+    await rerender(city('pending', []))
+    expect(fitBounds).not.toHaveBeenCalled()
+    await rerender(city('salzburg', [point('salt', '47.8,13.04')]))
+    expect(mockLeaflet.latLngBounds).toHaveBeenLastCalledWith([{ lat: 47.8, lng: 13.04 }])
+    expect(fitBounds).toHaveBeenCalledTimes(1)
+    fitBounds.mockClear()
+    await rerender(city('pending', []))
+    await rerender(city('vienna', [point('imperial', '48.21,16.37'), point('eaglet', '48.18,16.31')]))
+    expect(mockLeaflet.latLngBounds).toHaveBeenLastCalledWith([{ lat: 48.21, lng: 16.37 }, { lat: 48.18, lng: 16.31 }])
+    expect(fitBounds).toHaveBeenCalledTimes(1)
+    expect(fitBounds).toHaveBeenCalledWith({ pad: 0.2 }, { animate: false, maxZoom: 14 })
+
+    await rerender(city('vienna', [point('refreshed', '48.22,16.38')]))
+    await rerender(city(null, [point('area', '47.81,13.05')]))
+    expect(fitBounds).toHaveBeenCalledTimes(1)
+    await rerender(city('vienna', [point('eaglet', '48.18,16.31')]))
+    expect(fitBounds).toHaveBeenCalledTimes(2)
   })
 
   describe('Radius mode and markers rendering', () => {

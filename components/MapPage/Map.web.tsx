@@ -153,6 +153,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
     onMapBackgroundTap,
     suppressLeafletPopupOnSelect = false,
     pointsOnly = false,
+    pointSetViewportKey = null,
   } = props
   // Через ref: телеметрия не должна менять identity handleMarkerZoom и слоёв маркеров.
   const onMarkerOpenedRef = useRef(onMarkerOpened)
@@ -686,25 +687,44 @@ const MapPageComponent: React.FC<Props> = (props) => {
   // Desktop «Показать всё»: подогнать карту под все загруженные точки (fit ко всем
   // маркерам). Тот же расчёт, что и MapUiApi.fitToResults, но локально для плавающих
   // контролов. На мобильном сброс+fit делает верхний overlay (onShowAllPlaces).
-  const handleFitAllTravels = useCallback(() => {
+  const fitPointResults = useCallback((animate: boolean): boolean => {
     const map = mapRef.current
-    if (!map || !L || typeof (L as any).latLngBounds !== 'function') return
+    if (!map || !L || typeof (L as any).latLngBounds !== 'function') return false
     const data = Array.isArray(filteredTravelData) ? filteredTravelData : []
-    if (data.length === 0) return
+    if (data.length === 0) return false
     try {
       const latLngs = data
         .map((p) => strToLatLng(String((p as any)?.coord ?? ''), hintCenterLatLng))
         .filter((c): c is [number, number] => Array.isArray(c))
         .map(([lng, lat]) => [lat, lng] as [number, number])
         .filter(([lat, lng]) => isValidCoordinate(lat, lng))
-      if (latLngs.length === 0) return
+      if (latLngs.length === 0) return false
       beginProgrammaticMapMove()
       const bounds = (L as any).latLngBounds(latLngs.map(([lat, lng]) => (L as any).latLng(lat, lng)))
-      map.fitBounds(bounds.pad(0.2), { animate: true, duration: 0.35 } as any)
+      map.fitBounds(bounds.pad(0.2), animate
+        ? { animate: true, duration: 0.35 }
+        : { animate: false, maxZoom: MARKER_ZOOM_TARGET })
+      return true
     } catch {
       ignoreOptionalMapRuntimeError()
+      return false
     }
   }, [L, filteredTravelData, hintCenterLatLng])
+  const handleFitAllTravels = useCallback(() => { fitPointResults(true) }, [fitPointResults])
+
+  const pointSetViewport = useRef({ key: pointSetViewportKey, pending: false })
+  useEffect(() => {
+    const key = pointsOnly ? pointSetViewportKey : null
+    const selection = pointSetViewport.current
+    if (selection.key !== key) {
+      selection.key = key
+      selection.pending = key !== null
+    }
+    // Cold start is handled by MapLogic. An explicit city change can wait for
+    // results, but a newer selection invalidates the previous pending fit.
+    if (!selection.pending || !initialViewReady || !mapInstance) return
+    if (fitPointResults(false)) selection.pending = false
+  }, [pointsOnly, pointSetViewportKey, initialViewReady, mapInstance, fitPointResults])
 
   const routePointsForRouting = useMemo<[number, number][]>(() => {
     if (!Array.isArray(routePoints) || routePoints.length === 0) return []
@@ -1014,6 +1034,7 @@ export const arePropsEqual = (prevProps: Props, nextProps: Props): boolean => {
   if (prevProps.radius !== nextProps.radius) return false
   if (prevProps.mapClusterFilters !== nextProps.mapClusterFilters) return false
   if (prevProps.categoryFilterUnresolved !== nextProps.categoryFilterUnresolved) return false
+  if (prevProps.pointSetViewportKey !== nextProps.pointSetViewportKey) return false
   if (prevProps.initialResultsSettled !== nextProps.initialResultsSettled) return false
   if (prevProps.urlSelectedPlace !== nextProps.urlSelectedPlace) return false
   if (prevProps.placeRequestsLayer !== nextProps.placeRequestsLayer) return false

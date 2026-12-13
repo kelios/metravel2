@@ -204,6 +204,15 @@ describe('TravelRouteActions (#2902)', () => {
     expect((await screen.findByTestId('travel-navigator-summary')).props.children).toBe(summary)
   })
 
+  it.each([false, true])('names the waypoint export with its visible count on web (mobile: %s)', async (isMobile) => {
+    Platform.OS = 'web' as any
+    await render(<TravelRouteActions travel={travel} isMobile={isMobile} />)
+
+    expect(screen.getByText('GPX · 2 точки')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Скачать GPX · 2 точки' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Скачать GPX' })).toBeNull()
+  })
+
   it('shows the route summary in the desktop dropdown and labels GPX as article points', async () => {
     Platform.OS = 'web' as any
     await render(<TravelRouteActions travel={travel} isMobile={false} />)

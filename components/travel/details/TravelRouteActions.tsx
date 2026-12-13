@@ -105,7 +105,6 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
   const controlHeight = compact ? (Platform.OS === 'android' ? 48 : 44) : 36
 
   const navigatorLabel = i18nT('travel:components.travel.details.TravelRouteActions.openInNavigator')
-  const gpxLabel = i18nT('travel:components.travel.details.TravelRouteActions.downloadGpx')
   // Куда ведёт навигатор (от первой точки статьи к последней) и что внутри GPX
   // (точки статьи, а не записанный трек) — видно до нажатия, а не после.
   const routeSummary = useMemo(() => buildTravelRouteSummary(waypoints), [waypoints])
@@ -113,6 +112,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
     'travel:components.travel.details.TravelRouteActions.gpxPointsLabel',
     waypoints.length,
   )
+  const gpxLabel = i18nT('travel:components.travel.details.TravelRouteActions.downloadGpx', { value1: gpxPointsLabel })
   const gpxPointsHint = translatePlural(
     'travel:components.travel.details.TravelRouteActions.gpxPointsHint',
     waypoints.length,
@@ -212,11 +212,11 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
 
   if (!hasTravelRouteForNavigation(waypoints)) return null
 
-  const chipStyle = ({ pressed }: { pressed: boolean }) => [
+  const createChipStyle = (iconOnly: boolean) => ({ pressed }: { pressed: boolean }) => [
     styles.chip,
     globalFocusStyles.focusable,
     { minHeight: controlHeight },
-    compact && { width: controlHeight, paddingHorizontal: 0 },
+    iconOnly && { width: controlHeight, paddingHorizontal: 0 },
     pressed && styles.chipPressed,
   ]
 
@@ -235,7 +235,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
           onPress={openMenu}
           enableWebClickFallback
           testID="travel-navigator-trigger"
-          style={chipStyle}
+          style={createChipStyle(compact)}
         >
           <View style={styles.chipContent}>
             {modePending ? (
@@ -263,7 +263,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
         onPress={() => void handleDownloadGpx()}
         enableWebClickFallback
         testID="travel-gpx-download"
-        style={chipStyle}
+        style={createChipStyle(!isWeb)}
       >
         <View style={styles.chipContent}>
           {gpxBusy ? (
@@ -271,7 +271,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
           ) : (
             <Feather name="download" size={ICON_SIZE} color={colors.primaryText} />
           )}
-          {compact ? null : (
+          {isWeb && (
             <Text style={styles.label} numberOfLines={1}>
               {gpxPointsLabel}
             </Text>

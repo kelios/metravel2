@@ -99,6 +99,7 @@ const PointListCardRenderer = React.memo(function PointListCardRenderer({
         : undefined
   const cardImageHeight = isWebGrid ? 220 : isMobileWeb ? 164 : isMobile ? 320 : 180
   const mediaVisibility = useRichMediaVisibility(cardImageHeight)
+  const pointName = resolveTravelPointLabel(item.address)
 
   return (
     <View
@@ -120,7 +121,8 @@ const PointListCardRenderer = React.memo(function PointListCardRenderer({
       ]}
     >
       <PlaceListCard
-        title={resolveTravelPointLabel(item.address) ?? item.address}
+        title={pointName ?? item.address}
+        travelPointActionContextName={pointName}
         imageUrl={mediaVisibility.visible ? itemModel.imageUrl : undefined}
         placeholderColor={placeholderColor}
         placeholderBlurhash={placeholderBlurhash}

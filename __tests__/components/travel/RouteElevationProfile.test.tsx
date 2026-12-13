@@ -3,6 +3,26 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import RouteElevationProfile from '@/components/travel/details/sections/RouteElevationProfile'
 
 describe('RouteElevationProfile', () => {
+  it('distinguishes existing route-file actions without changing the callback', async () => {
+    const waypoint = (coord: string, elevation: number) => ({ coord, elevation })
+    const preview = { linePoints: [waypoint('53.9,27.56', 905), waypoint('53.92,27.58', 906)], elevationProfile: [] } as any
+    const download = jest.fn()
+    const { rerender } = await render(<RouteElevationProfile
+      preview={preview} canDownloadTrack downloadFileName="rzaska-zabierzow" onDownloadTrack={download}
+    />)
+
+    expect(screen.getByText('GPX')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Скачать файл маршрута GPX: rzaska-zabierzow' }))
+    expect(download).toHaveBeenCalledTimes(1)
+
+    await rerender(<RouteElevationProfile
+      preview={preview} canDownloadTrack downloadFileFormat="KML" downloadFileName="test-route" onDownloadTrack={download}
+    />)
+    expect(screen.getByText('KML')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Скачать маршрут · KML · test-route' })).toBeTruthy()
+    expect(screen.queryByText('GPX')).toBeNull()
+  })
+
   it('renders richer route metrics and key point cards', async () => {
     const preview = {
       linePoints: [

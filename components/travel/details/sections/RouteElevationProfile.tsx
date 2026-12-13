@@ -40,6 +40,8 @@ type Props = {
   preview: ParsedRoutePreview
   onDownloadTrack?: () => void | Promise<void>
   canDownloadTrack?: boolean
+  downloadFileFormat?: 'GPX' | 'KML'
+  downloadFileName?: string
   isDownloadPending?: boolean
   placeHints?: Array<{ name: string; coord: string }>
   transportHints?: string[]
@@ -56,6 +58,8 @@ export default function RouteElevationProfile({
   preview,
   onDownloadTrack,
   canDownloadTrack = false,
+  downloadFileFormat = 'GPX',
+  downloadFileName = '',
   isDownloadPending = false,
   placeHints = [],
   transportHints = [],
@@ -79,6 +83,12 @@ export default function RouteElevationProfile({
   const viewportWidth = useResponsiveWidth({ clientOnly: true })
   const layoutWidth = width > 0 ? width : viewportWidth
   const isCompactLayout = layoutWidth > 0 && layoutWidth < 520
+  const downloadAccessibleName = downloadFileFormat === 'KML'
+    ? [i18nT('travel:components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d'), 'KML', downloadFileName].filter(Boolean).join(' · ')
+    : downloadFileName
+      ? i18nT('travel:components.travel.CompactSideBarTravel.downloadNamedGpxRouteFile', { value1: downloadFileName })
+      : i18nT('travel:components.travel.details.sections.RouteElevationProfile.skachat_trek_v_gpx_2473cf07')
+
 
   const {
     metrics,
@@ -173,7 +183,7 @@ export default function RouteElevationProfile({
           <Pressable
             onPress={() => void onDownloadTrack()}
             accessibilityRole="button"
-            accessibilityLabel={i18nT('travel:components.travel.details.sections.RouteElevationProfile.skachat_trek_v_gpx_2473cf07')}
+            accessibilityLabel={downloadAccessibleName}
             accessibilityState={{ disabled: isDownloadPending, busy: isDownloadPending }}
             style={({ pressed }) => [
               styles.downloadBtn,
@@ -188,7 +198,7 @@ export default function RouteElevationProfile({
               <Feather name="download" size={14} color={colors.primaryDark} />
             )}
             <Text style={styles.downloadBtnText}>
-              {isDownloadPending ? i18nT('travel:components.travel.details.sections.RouteElevationProfile.skachivanie_0fd86ba2') : 'GPX'}
+              {isDownloadPending ? i18nT('travel:components.travel.details.sections.RouteElevationProfile.skachivanie_0fd86ba2') : downloadFileFormat}
             </Text>
           </Pressable>
         ) : null}

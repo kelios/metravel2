@@ -88,6 +88,8 @@ export interface MapProps {
    * /travel/[id] keep their server-clustered travel layer.
    */
   pointsOnly?: boolean;
+  /** Web: an explicit catalog selection, independent of changes to its result list. */
+  pointSetViewportKey?: string | null;
 }
 
 export type MapMovePayload = Coordinates & {

@@ -97,6 +97,11 @@ const PointListRow = React.memo(function PointListRow({
     event?.preventDefault?.();
     handleRowPress();
   }, [handleRowPress, shouldIgnoreWebRowEvent]);
+  const pointName = Platform.OS === 'web' ? point.address?.trim() : ''
+  const getAccessibleActionName = (action: string) => pointName
+    ? i18nT('sharedStatic:cardAction.accessibleName', { action, name: pointName })
+    : action
+  const navigationLabel = i18nT('travel:components.travel.PointListRow.navigatsiya_17c636a8')
   const rowContent = (
     <>
       {/* Медиа-объект: кадр 4:3 + текст. Ряд действий ниже — на всю ширину карточки,
@@ -166,7 +171,7 @@ const PointListRow = React.memo(function PointListRow({
             <>
               {/* Утилиты: копировать, поделиться */}
               <CardActionPressable
-                accessibilityLabel={i18nT('travel:components.travel.PointListRow.skopirovat_koordinaty_b49dd414')}
+                accessibilityLabel={getAccessibleActionName(i18nT('travel:components.travel.PointListRow.skopirovat_koordinaty_b49dd414'))}
                 onPress={() => onCopy(point.coord)}
                 title={i18nT('travel:components.travel.PointListRow.skopirovat_koordinaty_b49dd414')}
                 style={styles.listRowIconTouchFrame}
@@ -195,7 +200,7 @@ const PointListRow = React.memo(function PointListRow({
             <CardActionPressable
               onPress={onAddPoint}
               disabled={Boolean(addButtonDisabled) || Boolean(addButtonLoading)}
-              accessibilityLabel={i18nT('travel:components.travel.PointListRow.moi_tochki_aad50a18')}
+              accessibilityLabel={getAccessibleActionName(i18nT('travel:components.travel.PointListRow.moi_tochki_aad50a18'))}
               title={i18nT('travel:components.travel.PointListRow.moi_tochki_aad50a18')}
               style={({ pressed, hovered }) => [
                 styles.listRowAddBtn,
@@ -222,7 +227,8 @@ const PointListRow = React.memo(function PointListRow({
             >
               <PointNavigationMenu
                 coord={point.coord}
-                label={i18nT('travel:components.travel.PointListRow.navigatsiya_17c636a8')}
+                label={navigationLabel}
+                accessibilityLabel={getAccessibleActionName(navigationLabel)}
                 testIDPrefix={`travel-point-row-navigation-${point.id}`}
               />
             </View>

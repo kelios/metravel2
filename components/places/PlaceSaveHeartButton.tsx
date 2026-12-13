@@ -16,6 +16,7 @@ export type PlaceSaveHeart = {
   busy?: boolean
   /** Ещё не готовы auth или список «Моих точек». */
   disabled?: boolean
+  actionContextName?: string
 }
 
 type Props = PlaceSaveHeart & {
@@ -23,7 +24,10 @@ type Props = PlaceSaveHeart & {
   style?: any
 }
 
-function PlaceSaveHeartButton({ isSaved, onToggle, busy = false, disabled = false, size = 20, style }: Props) {
+function PlaceSaveHeartButton({ isSaved, onToggle, busy = false, disabled = false, actionContextName, size = 20, style }: Props) {
+  const label = isSaved
+    ? i18nT('map:components.places.PlaceSaveHeartButton.ubrat_iz_moi_tochki_d2e019db')
+    : i18nT('map:components.places.PlaceSaveHeartButton.sohranit_v_moi_tochki_ba1cb5e1')
   return (
     <HeartToggleButton
       variant="overlay"
@@ -33,11 +37,10 @@ function PlaceSaveHeartButton({ isSaved, onToggle, busy = false, disabled = fals
       size={size}
       style={style}
       onPress={() => void onToggle()}
-      overlayLabel={
-        isSaved
-          ? i18nT('map:components.places.PlaceSaveHeartButton.ubrat_iz_moi_tochki_d2e019db')
-          : i18nT('map:components.places.PlaceSaveHeartButton.sohranit_v_moi_tochki_ba1cb5e1')
-      }
+      overlayLabel={label}
+      overlayWebAccessibilityLabel={actionContextName
+        ? i18nT('sharedStatic:cardAction.accessibleName', { action: label, name: actionContextName })
+        : undefined}
       testID="place-save-heart"
     />
   )

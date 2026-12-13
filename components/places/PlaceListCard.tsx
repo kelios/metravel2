@@ -59,6 +59,7 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
   popupAligned = false,
   actionBudget = false,
   actionContextName,
+  travelPointActionContextName,
   announceRatingVotes = false,
   relatedTravelUrl,
   relatedTravelImageUrl = imageUrl,
@@ -78,6 +79,11 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
     [colors, compact, showTitleInContent, popupAligned],
   );
 
+  const webTravelPointName = Platform.OS === 'web' ? travelPointActionContextName : undefined
+  const webNavigationContextName = Platform.OS === 'web' ? webTravelPointName ?? actionContextName : undefined
+  const getAccessibleActionName = (action: string, name: string | undefined) => name
+    ? i18nT('sharedStatic:cardAction.accessibleName', { action, name })
+    : action
   const hasCoord = !!coord;
   // Книга карточки — только по точке-источнику (как и раньше), не по статье.
   const readyBook = useReadyBookAction(
@@ -123,7 +129,7 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
   // остаётся прежним — «Хочу поехать». В inline-раскладке ♥ точки тоже на фото,
   // а секция «Статус поездки» ниже несёт только статус (`statusOnly`).
   const placeSave: PlaceSaveHeart | undefined = onAddPoint
-    ? { isSaved, onToggle: onAddPoint, busy: isAdding, disabled: addDisabled }
+    ? { isSaved, onToggle: onAddPoint, busy: isAdding, disabled: addDisabled, actionContextName: webTravelPointName }
     : undefined;
 
   const favoriteAffordance = relatedTravelUrl && !showInlineRelatedTravelActions ? (
@@ -299,7 +305,7 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
 
               {showCopyChip && onCopyCoord && (
                 <LabeledActionChip
-                  accessibilityLabel={i18nT('map:components.places.PlaceListCard.skopirovat_koordinaty_6eaf9e07')}
+                  accessibilityLabel={getAccessibleActionName(i18nT('map:components.places.PlaceListCard.skopirovat_koordinaty_6eaf9e07'), webTravelPointName)}
                   icon="copy"
                   iconColor={colors.textMuted}
                   label={i18nT('map:components.places.PlaceListCard.koord_f65169a2')}
@@ -352,8 +358,8 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
                   label={overflowActionLabel}
                   styles={styles}
                   title={overflowActionTitle}
-                  accessibilityLabel={Platform.OS === 'web' && actionContextName
-                    ? i18nT('sharedStatic:cardAction.accessibleName', { action: overflowActionTitle, name: actionContextName })
+                  accessibilityLabel={webNavigationContextName
+                    ? getAccessibleActionName(overflowActionTitle, webNavigationContextName)
                     : undefined}
                 />
               )}

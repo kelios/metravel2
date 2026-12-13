@@ -61,6 +61,7 @@ export function useTravelRouteMapBlockModel({
         .filter((item) => (item.preview?.linePoints?.length ?? 0) >= 2)
         .map((item, index) => ({
           key: `route-profile-${item.file.id}-${index}`,
+          downloadFile: item.file,
           isDownloadPending: downloadingRouteId === item.file.id,
           keyPointLabels: index === 0 ? keyPointLabels : undefined,
           lineColor: item.color,

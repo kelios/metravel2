@@ -317,7 +317,7 @@ export const travelGenerated2 = {
   "components.travel.details.TravelRouteActions.routeSummary_few": "Маршрут по {{count}} точкам: от «{{value1}}» до «{{value2}}»",
   "components.travel.details.TravelRouteActions.routeSummary_many": "Маршрут по {{count}} точкам: от «{{value1}}» до «{{value2}}»",
   "components.travel.details.TravelRouteActions.routeSummary_other": "Маршрут по {{count}} точкам: от «{{value1}}» до «{{value2}}»",
-  "components.travel.details.TravelRouteActions.downloadGpx": "Скачать GPX",
+  "components.travel.details.TravelRouteActions.downloadGpx": "Скачать {{value1}}",
   "components.travel.details.TravelRouteActions.gpxPointsLabel": "GPX · {{count}} точек",
   "components.travel.details.TravelRouteActions.gpxPointsLabel_one": "GPX · {{count}} точка",
   "components.travel.details.TravelRouteActions.gpxPointsLabel_few": "GPX · {{count}} точки",

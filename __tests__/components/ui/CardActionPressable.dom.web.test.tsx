@@ -185,17 +185,21 @@ describe('card actions in the real React Native Web DOM (#2035)', () => {
       await renderRow({ onCardPress, onCopy })
 
       const markers = Array.from(container.querySelectorAll(CARD_ACTION))
+      const copyLabel = `Скопировать координаты: ${point.address}`
       // Координаты, «Скопировать», Telegram и обёртка меню навигации.
       expect(markers.map((node) => node.getAttribute('aria-label'))).toEqual([
         `Координаты: ${point.coord}`,
-        'Скопировать координаты',
+        copyLabel,
         'Поделиться в Telegram',
         null,
       ])
       const navigationMenu = container.querySelector('[data-testid="travel-point-row-navigation-7"]')
       expect(navigationMenu?.closest(CARD_ACTION)).not.toBeNull()
 
-      await click(container.querySelector('[aria-label="Скопировать координаты"]'))
+      expect(navigationMenu?.querySelector('[data-testid="travel-point-row-navigation-7-toggle"]')?.getAttribute('aria-label'))
+        .toBe(`Навигация: ${point.address}`)
+
+      await click(container.querySelector(`[aria-label="${copyLabel}"]`))
       expect(onCopy).toHaveBeenCalledWith(point.coord)
       expect(onCardPress).not.toHaveBeenCalled()
 

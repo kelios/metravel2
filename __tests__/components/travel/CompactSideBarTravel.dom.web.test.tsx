@@ -144,7 +144,7 @@ describe('CompactSideBarTravel in the real React Native Web DOM (#2032)', () => 
     const links = Array.from(container.querySelectorAll<HTMLElement>('[data-sidebar-link="true"]'))
     expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
       ...mockLinks.map((link) => link.label),
-      'Скачать маршрут',
+      'Скачать файл маршрута GPX',
     ])
     for (const link of links) {
       expect(link.querySelector('[data-sidebar-link-icon="true"]')).not.toBeNull()
@@ -206,7 +206,7 @@ describe('CompactSideBarTravel in the real React Native Web DOM (#2032)', () => 
 
   it('drops the hover response while the route is downloading', async () => {
     downloadTravelRouteFile.mockReturnValue(new Promise(() => {}))
-    const download = container.querySelector('[aria-label="Скачать маршрут"]') as HTMLElement
+    const download = container.querySelector('[aria-label="Скачать файл маршрута GPX"]') as HTMLElement
     const hoverSelectors = readSidebarRules()
       .map((rule) => rule.selector)
       .filter((selector) => selector.includes(':hover') && selector.includes('[data-sidebar-link]'))

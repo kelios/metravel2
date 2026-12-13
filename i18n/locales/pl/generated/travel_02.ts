@@ -317,7 +317,7 @@ export const travelGenerated2 = {
   "components.travel.details.TravelRouteActions.routeSummary_few": "Trasa przez {{count}} punkty: od „{{value1}}” do „{{value2}}”",
   "components.travel.details.TravelRouteActions.routeSummary_many": "Trasa przez {{count}} punktów: od „{{value1}}” do „{{value2}}”",
   "components.travel.details.TravelRouteActions.routeSummary_other": "Trasa przez {{count}} punktu: od „{{value1}}” do „{{value2}}”",
-  "components.travel.details.TravelRouteActions.downloadGpx": "Pobierz GPX",
+  "components.travel.details.TravelRouteActions.downloadGpx": "Pobierz {{value1}}",
   "components.travel.details.TravelRouteActions.gpxPointsLabel": "GPX · {{count}} punktów",
   "components.travel.details.TravelRouteActions.gpxPointsLabel_one": "GPX · {{count}} punkt",
   "components.travel.details.TravelRouteActions.gpxPointsLabel_few": "GPX · {{count}} punkty",

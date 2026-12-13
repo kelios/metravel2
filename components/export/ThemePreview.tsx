@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Platform, Modal } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors } from '@/hooks/useTheme';
 import { usePdfPremium } from '@/hooks/usePdfPremium';
 import { isPremiumTheme } from '@/services/pdf-export/themes/themeTiers';
 import { translate as i18nT } from '@/i18n'
+import { handleWebViewRadioGroupKeyDown } from '@/components/ui/SelectionGroup';
 
 import type { PdfThemeName } from '@/services/pdf-export/themes/types';
 
@@ -366,10 +367,14 @@ export default function ThemePreview({
   const themes = Object.values(THEME_CATALOG);
   const { isPremium, requireUnlock, trackPaywallView } = usePdfPremium();
   const [paywallTheme, setPaywallTheme] = useState<ThemeInfo | null>(null);
+  const titleId = useId();
+  const title = i18nT('export:components.export.ThemePreview.vyberite_temu_oformleniya_7aab6079');
+  const isLocked = (theme: ThemeInfo) => !isPremium && isPremiumTheme(theme.id);
+  const tabStop = themes.find((theme) => theme.id === selectedTheme && !isLocked(theme))
+    ?? themes.find((theme) => !isLocked(theme));
 
   const handleSelect = (theme: ThemeInfo) => {
-    const locked = !isPremium && isPremiumTheme(theme.id);
-    if (locked) {
+    if (isLocked(theme)) {
       trackPaywallView(theme.id);
       setPaywallTheme(theme);
       return;
@@ -379,24 +384,32 @@ export default function ThemePreview({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>{i18nT('export:components.export.ThemePreview.vyberite_temu_oformleniya_7aab6079')}</Text>
-      <ScrollView
-        horizontal={compact}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={compact ? styles.horizontalScroll : styles.gridContainer}
+      <Text nativeID={titleId} style={styles.sectionTitle}>{title}</Text>
+      <View
+        accessibilityRole="radiogroup"
+        {...(Platform.OS === 'web'
+          ? { role: 'radiogroup' as const, 'aria-labelledby': titleId, onKeyDown: handleWebViewRadioGroupKeyDown }
+          : { accessibilityLabel: title })}
       >
-        {themes.map((theme) => (
-          <ThemeCard
-            key={theme.id}
-            theme={theme}
-            isSelected={selectedTheme === theme.id}
-            isLocked={!isPremium && isPremiumTheme(theme.id)}
-            onSelect={() => handleSelect(theme)}
-            compact={compact}
-            styles={styles}
-          />
-        ))}
-      </ScrollView>
+        <ScrollView
+          horizontal={compact}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={compact ? styles.horizontalScroll : styles.gridContainer}
+        >
+          {themes.map((theme) => (
+            <ThemeCard
+              key={theme.id}
+              theme={theme}
+              isSelected={selectedTheme === theme.id}
+              isLocked={isLocked(theme)}
+              isTabStop={theme === tabStop}
+              onSelect={() => handleSelect(theme)}
+              compact={compact}
+              styles={styles}
+            />
+          ))}
+        </ScrollView>
+      </View>
 
       <PaywallSheet
         theme={paywallTheme}
@@ -464,12 +477,17 @@ interface ThemeCardProps {
   theme: ThemeInfo;
   isSelected: boolean;
   isLocked: boolean;
+  isTabStop: boolean;
   onSelect: () => void;
   compact: boolean;
   styles: ReturnType<typeof createStyles>;
 }
 
-function ThemeCard({ theme, isSelected, isLocked, onSelect, compact, styles }: ThemeCardProps) {
+function ThemeCard({ theme, isSelected, isLocked, isTabStop, onSelect, compact, styles }: ThemeCardProps) {
+  // Locked options are intentional paywall buttons, not selectable radios.
+  const premiumHint = isLocked
+    ? i18nT('export:components.export.ThemePreview.premium_shablon_95830281')
+    : undefined;
   return (
     <Pressable
       style={[
@@ -478,6 +496,10 @@ function ThemeCard({ theme, isSelected, isLocked, onSelect, compact, styles }: T
         isSelected && styles.themeCardSelected,
       ]}
       onPress={onSelect}
+      accessibilityRole={isLocked ? 'button' : 'radio'}
+      accessibilityLabel={premiumHint ? `${theme.name} — ${premiumHint}` : theme.name}
+      accessibilityState={isLocked ? undefined : { checked: isSelected }}
+      {...(Platform.OS === 'web' && !isLocked ? { 'aria-checked': isSelected, tabIndex: isTabStop ? 0 : -1 } : {})}
     >
       {/* Миниатюра темы */}
       <View style={[styles.thumbnail, { backgroundColor: theme.colors.background }]}>

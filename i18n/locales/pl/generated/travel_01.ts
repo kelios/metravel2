@@ -293,6 +293,8 @@ export const travelGenerated1 = {
   "components.travel.compactSideBar.parts.WidgetFallback.zagruzka_vidzheta_092bccd0": "Ładowanie widżetu",
   "components.travel.CompactSideBarTravel.nedostupno_d9fa1777": "Niedostępne",
   "components.travel.CompactSideBarTravel.razdel_value1_nedostupen_7285035f": "Sekcja „{{value1}}” jest niedostępna",
+  "components.travel.CompactSideBarTravel.downloadGpxRouteFile": "Pobierz plik trasy GPX",
+  "components.travel.CompactSideBarTravel.downloadNamedGpxRouteFile": "Pobierz plik trasy GPX: {{value1}}",
   "components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d": "Pobierz trasę",
   "components.travel.CompactSideBarTravel.skachivanie_cab4e4f1": "Pobieram...",
   "components.travel.CompactSideBarTravel.zakryt_menyu_3aadf09e": "Zamknij menu",

@@ -317,7 +317,7 @@ export const travelGenerated2 = {
   "components.travel.details.TravelRouteActions.routeSummary_few": "Маршрут па {{count}} кропках: ад «{{value1}}» да «{{value2}}»",
   "components.travel.details.TravelRouteActions.routeSummary_many": "Маршрут па {{count}} кропках: ад «{{value1}}» да «{{value2}}»",
   "components.travel.details.TravelRouteActions.routeSummary_other": "Маршрут па {{count}} кропках: ад «{{value1}}» да «{{value2}}»",
-  "components.travel.details.TravelRouteActions.downloadGpx": "Спампаваць GPX",
+  "components.travel.details.TravelRouteActions.downloadGpx": "Спампаваць {{value1}}",
   "components.travel.details.TravelRouteActions.gpxPointsLabel": "GPX · {{count}} кропак",
   "components.travel.details.TravelRouteActions.gpxPointsLabel_one": "GPX · {{count}} кропка",
   "components.travel.details.TravelRouteActions.gpxPointsLabel_few": "GPX · {{count}} кропкі",

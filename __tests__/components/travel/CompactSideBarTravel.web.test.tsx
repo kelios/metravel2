@@ -404,6 +404,52 @@ describe('CompactSideBarTravel - Web', () => {
       expect(activeLink.props.accessibilityLabel).toBe('Галерея');
     });
 
+    it('does not present a KML route as a GPX track', async () => {
+      mockUseTravelRouteFiles.mockReturnValue({
+        data: [{ id: 76, ext: 'kml', original_name: 'route.kml' }],
+        isLoading: false,
+        isFetching: false,
+        error: null,
+        refetch: jest.fn(),
+      });
+
+      await render(<CompactSideBarTravel {...defaultProps} />);
+      expect(await screen.findByLabelText('Скачать маршрут')).toBeTruthy();
+      expect(screen.queryByLabelText('Скачать файл маршрута GPX')).toBeNull();
+    });
+
+    it('identifies the selected public GPX file when opposite directions exist', async () => {
+      mockUseTravelRouteFiles.mockReturnValue({
+        data: [
+          { id: 67, ext: 'gpx', original_name: 'rzaska-zabierzow.gpx' },
+          { id: 66, ext: 'gpx', original_name: 'zabierzow-rzaska-les.gpx' },
+        ] as any[],
+        isLoading: false, isFetching: false, error: null, refetch: jest.fn(),
+      });
+
+      await render(<CompactSideBarTravel {...defaultProps} />);
+      const label = 'Скачать файл маршрута GPX: rzaska-zabierzow';
+      expect(screen.getByText(label)).toBeTruthy();
+      await fireEvent.press(await screen.findByRole('button', { name: label }));
+      await waitFor(() => expect(mockDownloadTravelRouteFileBlob).toHaveBeenCalledWith('test-123', 67));
+      expect(mockDownloadTravelRouteFileBlob).not.toHaveBeenCalledWith('test-123', 66);
+    });
+
+    it.each(['/private/home-to-trail.gpx', 'route\u202e.gpx', 'a'.repeat(125) + '.gpx'])
+      ('does not expose malformed filename metadata in the sidebar: %s', async (original_name) => {
+        mockUseTravelRouteFiles.mockReturnValue({
+          data: [
+            { id: 67, ext: 'gpx', original_name },
+            { id: 66, ext: 'gpx', original_name: 'zabierzow-rzaska-les.gpx' },
+          ] as any[],
+          isLoading: false, isFetching: false, error: null, refetch: jest.fn(),
+        });
+
+        await render(<CompactSideBarTravel {...defaultProps} />);
+        expect(await screen.findByRole('button', { name: 'Скачать файл маршрута GPX' })).toBeTruthy();
+        expect(screen.queryByText(original_name)).toBeNull();
+      });
+
     it('должен скачивать маршрут через уже загруженный route file без повторного запроса списка', async () => {
       mockUseTravelRouteFiles.mockReturnValue({
         data: [
@@ -422,7 +468,7 @@ describe('CompactSideBarTravel - Web', () => {
 
       await render(<CompactSideBarTravel {...defaultProps} />);
 
-      const downloadButton = await screen.findByLabelText('Скачать маршрут');
+      const downloadButton = await screen.findByLabelText('Скачать файл маршрута GPX');
       await fireEvent.press(downloadButton);
 
       await waitFor(() => {
@@ -438,7 +484,7 @@ describe('CompactSideBarTravel - Web', () => {
   });
 
   describe('Hover эффекты (маркеры правил app/global.css)', () => {
-    it('каждый пункт меню и «Скачать маршрут» несут маркер sidebarLink', async () => {
+    it('каждый пункт меню и «Скачать файл маршрута GPX» несут маркер sidebarLink', async () => {
       mockUseTravelRouteFiles.mockReturnValue({
         data: [{ id: 77, ext: 'gpx', original_name: 'route.gpx' }] as any[],
         isLoading: false,
@@ -447,12 +493,12 @@ describe('CompactSideBarTravel - Web', () => {
         refetch: jest.fn(),
       });
       const { container: _hostContainer7 } = await render(<CompactSideBarTravel {...defaultProps} />);
-      await screen.findByLabelText('Скачать маршрут');
+      await screen.findByLabelText('Скачать файл маршрута GPX');
 
       const labels = new Set(
         withDataSet(_hostContainer7, 'sidebarLink').map((node) => node.props.accessibilityLabel),
       );
-      expect(labels).toEqual(new Set([...mockLinks.map((link) => link.label), 'Скачать маршрут']));
+      expect(labels).toEqual(new Set([...mockLinks.map((link) => link.label), 'Скачать файл маршрута GPX']));
     });
 
     it('иконка и подпись пункта помечены для цвета при наведении', async () => {

@@ -30,12 +30,16 @@ import { downloadTravelRouteFile } from '@/utils/travelRouteDownload'
 import { useTravelRouteFiles } from '@/hooks/useTravelRouteFiles'
 import { useAuthStore } from '@/stores/authStore'
 import { appendReturnToParam, normalizeInternalReturnPath } from '@/utils/navigationReturnPath'
+import { webTextStyle } from '@/utils/webProps'
 
 import {
   SIDEBAR_WEATHER_RESERVE_HEIGHT,
   emitOpenSection,
+  getPublicRouteFileName,
+  getRouteFileExtension,
   parseViews,
   pickRouteFile,
+  ROUTE_FILE_EXTS,
   resolveAvatar,
   shouldShowDivider,
   webOnly,
@@ -114,6 +118,16 @@ function CompactSideBarTravel({
 
   const supportedRouteFile = useMemo(() => pickRouteFile(routeFiles as any[]), [routeFiles])
   const hasDownloadableRoute = !!supportedRouteFile
+  const isGpxRoute = supportedRouteFile != null && getRouteFileExtension(supportedRouteFile) === 'gpx'
+  const selectedGpxRouteName = Platform.OS === 'web' && isGpxRoute
+    && routeFiles.filter((file) => ROUTE_FILE_EXTS.has(getRouteFileExtension(file))).length > 1
+    ? getPublicRouteFileName(supportedRouteFile)
+    : ''
+  const routeDownloadLabel = selectedGpxRouteName
+    ? i18nT('travel:components.travel.CompactSideBarTravel.downloadNamedGpxRouteFile', { value1: selectedGpxRouteName })
+    : isGpxRoute
+      ? i18nT('travel:components.travel.CompactSideBarTravel.downloadGpxRouteFile')
+      : i18nT('travel:components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d')
 
   const [localActive, setLocalActive] = useState('')
   const isExternallyControlled = externalActiveSection !== undefined
@@ -215,21 +229,21 @@ function CompactSideBarTravel({
   const handleDownloadRoute = useCallback(async () => {
     const travelId = (travel as any)?.id
     if (!travelId || isRouteDownloading || !supportedRouteFile) {
-      if (!supportedRouteFile) notifyUnavailable(i18nT('travel:components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d'))
+      if (!supportedRouteFile) notifyUnavailable(routeDownloadLabel)
       return
     }
     setIsRouteDownloading(true)
     try {
       const started = await downloadTravelRouteFile(travelId, supportedRouteFile)
       if (!started) {
-        notifyUnavailable(i18nT('travel:components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d'))
+        notifyUnavailable(routeDownloadLabel)
       }
     } catch {
-      notifyUnavailable(i18nT('travel:components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d'))
+      notifyUnavailable(routeDownloadLabel)
     } finally {
       setIsRouteDownloading(false)
     }
-  }, [isRouteDownloading, notifyUnavailable, supportedRouteFile, travel])
+  }, [isRouteDownloading, notifyUnavailable, routeDownloadLabel, supportedRouteFile, travel])
 
   const menuPaddingBottom = isMobile ? 80 : (Platform.OS === 'web') ? 20 : 32
   const menuContentStyle = useMemo(
@@ -310,13 +324,13 @@ function CompactSideBarTravel({
               onPress={handleDownloadRoute}
               disabled={isRouteDownloading}
               accessibilityRole="button"
-              accessibilityLabel={i18nT('travel:components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d')}
+              accessibilityLabel={routeDownloadLabel}
               accessibilityState={{ disabled: isRouteDownloading, busy: isRouteDownloading }}
               // Тот же hover, что у пунктов меню (`NavRow`): маркеры правил `app/global.css`.
               {...webOnly({
                 dataSet: { sidebarLink: 'true' },
                 role: 'button',
-                'aria-label': i18nT('travel:components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d'),
+                'aria-label': routeDownloadLabel,
               } as any)}
             >
               <View style={styles.activeIndicator} />
@@ -338,12 +352,13 @@ function CompactSideBarTravel({
                 <Text
                   style={[
                     styles.linkTxt,
+                    selectedGpxRouteName ? webTextStyle({ flexShrink: 1, minWidth: 0, overflowWrap: 'anywhere' }) : null,
                     isTablet && { fontSize: DESIGN_TOKENS.typography.sizes.sm },
                     { color: mutedText },
                   ]}
                   {...webOnly({ dataSet: { sidebarLinkLabel: 'true' } })}
                 >
-                  {isRouteDownloading ? i18nT('travel:components.travel.CompactSideBarTravel.skachivanie_cab4e4f1') : i18nT('travel:components.travel.CompactSideBarTravel.skachat_marshrut_4c1eda2d')}
+                  {isRouteDownloading ? i18nT('travel:components.travel.CompactSideBarTravel.skachivanie_cab4e4f1') : routeDownloadLabel}
                 </Text>
               </View>
             </Pressable>

@@ -74,8 +74,10 @@ export type PlaceListCardProps = {
    * включая «Сохранить»); координаты, Telegram и навигаторы — пункты «⋯».
    */
   actionBudget?: boolean
-  /** Optional catalog place used in the web navigation trigger's accessible name. */
+  /** Optional catalog place used in the web navigation trigger’s accessible name. */
   actionContextName?: string
+  /** Optional travel-article point name used in all three web point actions. */
+  travelPointActionContextName?: string
   /** Include the aggregate vote count in the catalog rating badge's web accessible name. */
   announceRatingVotes?: boolean
   relatedTravelUrl?: string | null
