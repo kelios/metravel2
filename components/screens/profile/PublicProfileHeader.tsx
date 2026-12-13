@@ -144,6 +144,21 @@ export function PublicProfileHeader({
     </>
   );
 
+  // Шире телефона соцсети и счётчики — один ряд (`summaryRow`): отдельные ряды
+  // чипов давали лесенку из трёх строк под именем. На телефоне счётчики —
+  // плиты во всю ширину, поэтому там контакты остаются своим рядом.
+  const contacts = (
+    <ProtectedContacts
+      socials={socials}
+      isOwnProfile={isOwnProfile}
+      contactsHidden={profile.contacts_hidden}
+      contactAccess={profile.contact_access}
+      targetUserId={userId}
+      inline={!compactActions}
+    />
+  );
+  const safetyNoticeVisible = !isOwnProfile && socials.length > 0;
+
   return (
     <View style={styles.wrapper}>
       <View style={styles.cover}>
@@ -212,18 +227,18 @@ export function PublicProfileHeader({
           </View>
         </View>
         <View style={styles.infoColumn}>
-          <View style={styles.nameRow}>
+          <View style={styles.nameRow} testID="public-profile-name-row">
             <Text style={styles.userName} numberOfLines={2}>{displayName}</Text>
             {Platform.OS === 'web' && !isBlockedView && (
               <PublicationMedals key={userId} earned={earnedBadges} />
             )}
+            {rankChipText ? (
+              <View style={styles.rankChip} accessibilityRole="text" accessibilityLabel={i18nT('profile:components.screens.profile.PublicProfileHeader.uroven_value1_value2_509cab7b', { value1: rank?.level, value2: rankTitle })}>
+                <Feather name="award" size={12} color={colors.primaryDark} />
+                <Text style={styles.rankChipText} numberOfLines={1}>{rankChipText}</Text>
+              </View>
+            ) : null}
           </View>
-          {rankChipText ? (
-            <View style={styles.rankChip} accessibilityRole="text" accessibilityLabel={i18nT('profile:components.screens.profile.PublicProfileHeader.uroven_value1_value2_509cab7b', { value1: rank?.level, value2: rankTitle })}>
-              <Feather name="award" size={12} color={colors.primaryDark} />
-              <Text style={styles.rankChipText} numberOfLines={1}>{rankChipText}</Text>
-            </View>
-          ) : null}
           {rating && rating.count > 0 ? (
             <View style={styles.ratingRow}>
               <StarRating rating={rating.average} ratingCount={rating.count} size="small" showValue showCount testID="participant-rating-aggregate" />
@@ -240,23 +255,29 @@ export function PublicProfileHeader({
         <>
           {inlineActions ? null : <View style={styles.actionsRow}>{actionButtons}</View>}
 
-          <View style={styles.contactsSection}>
-            <ProtectedContacts
-              socials={socials}
-              isOwnProfile={isOwnProfile}
-              contactsHidden={profile.contacts_hidden}
-              contactAccess={profile.contact_access}
-              targetUserId={userId}
-            />
+          {/* Один и тот же родитель в обеих раскладках: при смене ширины через
+              порог телефона ProtectedContacts не перемонтируется и не теряет
+              статус отправленного запроса контактов. */}
+          <View
+            style={compactActions ? styles.contactsSection : styles.summaryRow}
+            testID={compactActions ? undefined : 'public-profile-summary-row'}
+          >
+            {contacts}
+            {compactActions ? null : <ProfileStatPills pills={statPills} embedded />}
           </View>
 
-          {!isOwnProfile && socials.length > 0 ? (
-            <SafetyNotice storageKey="profile-contact-exchange" style={styles.safetyNotice} />
+          {safetyNoticeVisible ? (
+            <SafetyNotice
+              storageKey="profile-contact-exchange"
+              style={[styles.safetyNotice, !compactActions && styles.safetyNoticeAfterSummary]}
+            />
           ) : null}
 
-          <View style={styles.statsSection}>
-            <ProfileStatPills pills={statPills} />
-          </View>
+          {compactActions ? (
+            <View style={styles.statsSection}>
+              <ProfileStatPills pills={statPills} />
+            </View>
+          ) : null}
 
           <ProfileTabs
             activeTab={activeTab}
@@ -353,11 +374,14 @@ const createStyles = (
       paddingTop: avatarOverlap,
       gap: 3,
     },
+    // Имя, медаль автора и уровень — один ряд; не поместившись (телефон),
+    // чипы переносятся на следующую строку.
     nameRow: {
       flexDirection: 'row',
       alignItems: 'center',
       flexWrap: 'wrap',
-      gap: DESIGN_TOKENS.spacing.xxs,
+      columnGap: DESIGN_TOKENS.spacing.xs,
+      rowGap: DESIGN_TOKENS.spacing.xxs,
     },
     userName: {
       ...DESIGN_TOKENS.typography.scale.h2,
@@ -368,10 +392,7 @@ const createStyles = (
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
       color: colors.textMuted,
     },
-    // Чип по содержимому: без `alignSelf` колонка растягивала его на всю
-    // ширину шапки — тёмная полоса через весь экран на desktop.
     rankChip: {
-      alignSelf: 'flex-start',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
@@ -415,6 +436,16 @@ const createStyles = (
     statsSection: {
       marginTop: DESIGN_TOKENS.spacing.sm,
     },
+    summaryRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      columnGap: DESIGN_TOKENS.spacing.sm,
+      rowGap: DESIGN_TOKENS.spacing.xs,
+      marginTop: DESIGN_TOKENS.spacing.sm,
+      paddingHorizontal: DESIGN_TOKENS.spacing.md,
+      paddingBottom: DESIGN_TOKENS.spacing.sm,
+    },
     // Контакты не full-bleed: карточка «Контакты скрыты»/чипы соцсетей раньше
     // прижимались к краям экрана (без бокового отступа, в отличие от соседей).
     // Вертикальный отступ живёт внутри ProtectedContacts — пустой гейт не
@@ -425,5 +456,10 @@ const createStyles = (
     safetyNotice: {
       marginHorizontal: DESIGN_TOKENS.spacing.md,
       marginTop: DESIGN_TOKENS.spacing.sm,
+    },
+    // Под общим рядом: верхний зазор уже дал `summaryRow.paddingBottom`.
+    safetyNoticeAfterSummary: {
+      marginTop: 0,
+      marginBottom: DESIGN_TOKENS.spacing.sm,
     },
   });

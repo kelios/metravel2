@@ -28,6 +28,11 @@ type Props = {
     /** Уровень доступа текущего зрителя к контактам. */
     contactAccess?: ContactAccessStatus;
     targetUserId: string | number | null;
+    /**
+     * Блок стоит в общем ряду со счётчиками профиля: без своего верхнего отступа,
+     * чипы высотой с соседние пилюли; карточка гейта занимает строку целиком.
+     */
+    inline?: boolean;
 };
 
 /**
@@ -41,6 +46,7 @@ export default function ProtectedContacts({
     contactsHidden,
     contactAccess = 'none',
     targetUserId,
+    inline = false,
 }: Props) {
     const colors = useThemedColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -88,11 +94,11 @@ export default function ProtectedContacts({
     );
 
     const renderChips = () => (
-        <View style={styles.socialsRow}>
+        <View style={[styles.socialsRow, inline && styles.socialsRowInline]}>
             {linkedSocials.map((s) => (
                 <Pressable
                     key={s.key}
-                    style={[styles.socialChip, globalFocusStyles.focusable]}
+                    style={[styles.socialChip, inline && styles.socialChipInline, globalFocusStyles.focusable]}
                     {...webLinkPressProps({
                         href: s.href,
                         external: true,
@@ -116,7 +122,7 @@ export default function ProtectedContacts({
 
     // Контакты есть, но скрыты до одобрения.
     return (
-        <View style={styles.gateCard}>
+        <View style={[styles.gateCard, inline && styles.gateCardInline]}>
             <View style={styles.gateHeader}>
                 <Feather name="lock" size={16} color={colors.textMuted} />
                 <Text style={styles.gateTitle}>{i18nT('profile:components.profile.ProtectedContacts.kontakty_skryty_b9711aeb')}</Text>
@@ -161,6 +167,12 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
             borderColor: colors.border,
             backgroundColor: colors.surface,
         },
+        socialsRowInline: { marginTop: 0, maxWidth: '100%' },
+        socialChipInline: {
+            minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+            paddingVertical: 0,
+            justifyContent: 'center',
+        },
         socialChipText: { fontSize: 13, fontWeight: '600', color: colors.primaryText },
         gateCard: {
             gap: 8,
@@ -171,6 +183,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
             borderColor: colors.border,
             backgroundColor: colors.surfaceMuted,
         },
+        gateCardInline: { marginTop: 0, width: '100%' },
         gateHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
         gateTitle: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: colors.text },
         gateMeta: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },

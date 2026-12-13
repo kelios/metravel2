@@ -1,6 +1,6 @@
 import React from 'react';
 import { Platform } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { render, within } from '@testing-library/react-native';
 import { PublicProfileHeader } from '@/components/screens/profile/PublicProfileHeader';
 import type { UserProfileDto } from '@/api/user';
 import type { UserBadge, UserRank } from '@/api/achievements';
@@ -10,7 +10,16 @@ jest.mock('@/hooks/useTheme', () => ({
   useTheme: () => ({ isDark: false }),
 }));
 
-jest.mock('@/components/profile/ProfileStatPills', () => ({ ProfileStatPills: () => null }));
+const mockResponsive = { width: 1280, isPhone: false, isLargePhone: false };
+jest.mock('@/hooks/useResponsive', () => ({
+  useResponsive: () => mockResponsive,
+  useBreakpoints: () => mockResponsive,
+}));
+
+const mockProfileStatPills = jest.fn((_props: unknown) => null);
+jest.mock('@/components/profile/ProfileStatPills', () => ({
+  ProfileStatPills: (props: unknown) => mockProfileStatPills(props),
+}));
 const mockProfileTabs = jest.fn(() => null);
 jest.mock('@/components/profile/ProfileTabs', () => ({
   ProfileTabs: (props: unknown) => mockProfileTabs(props),
@@ -19,7 +28,17 @@ const mockImageCardMedia = jest.fn(() => null);
 jest.mock('@/components/ui/SubscribeButton', () => () => null);
 jest.mock('@/components/ui/StarRating', () => () => null);
 jest.mock('@/components/profile/UserSafetyMenu', () => () => null);
-jest.mock('@/components/profile/ProtectedContacts', () => () => null);
+const mockProtectedContacts = jest.fn((_props: unknown) => null);
+const mockContactsMounted = jest.fn();
+jest.mock('@/components/profile/ProtectedContacts', () => {
+  const { useEffect } = jest.requireActual('react');
+  return (props: unknown) => {
+    useEffect(() => {
+      mockContactsMounted();
+    }, []);
+    return mockProtectedContacts(props);
+  };
+});
 jest.mock('@/components/ui/SafetyNotice', () => () => null);
 jest.mock('@/components/achievements/PeerBadgeGiveButton', () => () => null);
 jest.mock('@/components/ui/ImageCardMedia', () => (props: any) => mockImageCardMedia(props));
@@ -60,6 +79,10 @@ describe('PublicProfileHeader identity (#847)', () => {
   beforeEach(() => {
     mockProfileTabs.mockClear();
     mockImageCardMedia.mockClear();
+    mockProfileStatPills.mockClear();
+    mockProtectedContacts.mockClear();
+    mockContactsMounted.mockClear();
+    Object.assign(mockResponsive, { width: 1280, isPhone: false, isLargePhone: false });
   });
 
   it('shows earned publication identity on web and hides it for a blocked profile', async () => {
@@ -116,6 +139,42 @@ describe('PublicProfileHeader identity (#847)', () => {
     expect(getByText('Ур.5 · Эксперт')).toBeTruthy();
     expect(queryByText('Автор путешествий')).toBeNull();
     expect(queryByText('Проверенный')).toBeNull();
+  });
+
+  // The name, the author medal and the rank used to stack as separate rows.
+  it('keeps the rank chip in the name row', async () => {
+    const view = await render(<PublicProfileHeader {...baseProps} profile={profile} rank={rank} />);
+
+    const nameRow = view.getByTestId('public-profile-name-row');
+    expect(within(nameRow).getByText('Traveler')).toBeTruthy();
+    expect(within(nameRow).getByText('Ур.5 · Эксперт')).toBeTruthy();
+  });
+
+  it('puts contacts and counters into one row on screens wider than a phone', async () => {
+    const view = await render(<PublicProfileHeader {...baseProps} profile={profile} rank={rank} />);
+
+    expect(view.getByTestId('public-profile-summary-row')).toBeTruthy();
+    expect(mockProtectedContacts).toHaveBeenLastCalledWith(expect.objectContaining({ inline: true }));
+    expect(mockProfileStatPills).toHaveBeenLastCalledWith(expect.objectContaining({ embedded: true }));
+  });
+
+  it('keeps contacts and full-width counters as separate rows on a phone', async () => {
+    Object.assign(mockResponsive, { width: 390, isPhone: true });
+    const view = await render(<PublicProfileHeader {...baseProps} profile={profile} rank={rank} />);
+
+    expect(view.queryByTestId('public-profile-summary-row')).toBeNull();
+    expect(mockProtectedContacts).toHaveBeenLastCalledWith(expect.objectContaining({ inline: false }));
+    expect(mockProfileStatPills).toHaveBeenLastCalledWith(expect.not.objectContaining({ embedded: true }));
+  });
+
+  // A remount would reset the "contact request sent" state kept inside the block.
+  it('keeps the contacts block mounted when the width crosses the phone threshold', async () => {
+    const view = await render(<PublicProfileHeader {...baseProps} profile={profile} rank={rank} />);
+    Object.assign(mockResponsive, { width: 390, isPhone: true });
+    await view.rerender(<PublicProfileHeader {...baseProps} profile={profile} rank={rank} />);
+
+    expect(mockProtectedContacts).toHaveBeenLastCalledWith(expect.objectContaining({ inline: false }));
+    expect(mockContactsMounted).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to the generic subtitle when no rank is available', async () => {

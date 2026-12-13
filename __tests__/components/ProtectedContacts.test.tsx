@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native'
 import { render, fireEvent, waitFor } from '@testing-library/react-native'
 
 jest.mock('@/constants/designSystem', () => ({
@@ -5,6 +6,7 @@ jest.mock('@/constants/designSystem', () => ({
     radii: { sm: 8, md: 12, lg: 16, pill: 999 },
     spacing: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
     typography: { sizes: { md: 15 } },
+    touchTarget: { minHeight: 44, minWidth: 44 },
     shadows: { light: 'none', medium: 'none', heavy: 'none', hover: 'none' },
   },
 }))
@@ -44,6 +46,20 @@ describe('ProtectedContacts gating', () => {
     )
     expect(getByText('Instagram')).toBeTruthy()
     expect(queryByText('Контакты скрыты')).toBeNull()
+  })
+
+  // In the profile header the chips share one row with the counter pills.
+  it('drops its own top gap and matches the counter pill height when inline', async () => {
+    const { getAllByRole, rerender } = await render(
+      <ProtectedContacts socials={socials} isOwnProfile={false} contactsHidden={false} targetUserId={42} inline />
+    )
+    const inlineChip = StyleSheet.flatten(getAllByRole('link')[0].props.style)
+    expect(inlineChip.minHeight).toBe(44)
+
+    await rerender(
+      <ProtectedContacts socials={socials} isOwnProfile={false} contactsHidden={false} targetUserId={42} />
+    )
+    expect(StyleSheet.flatten(getAllByRole('link')[0].props.style).minHeight).toBeUndefined()
   })
 
   it('shows contacts on own profile even when contactsHidden is true', async () => {

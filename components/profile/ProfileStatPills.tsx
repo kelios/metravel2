@@ -20,11 +20,13 @@ export interface ProfileStatPill {
 
 interface ProfileStatPillsProps {
   pills: ProfileStatPill[];
+  /** Ряд встроен в общий ряд шапки: внешние отступы держит родитель. */
+  embedded?: boolean;
 }
 
 const formatValue = (value: number) => (value > 999 ? '999+' : String(value));
 
-export function ProfileStatPills({ pills }: ProfileStatPillsProps) {
+export function ProfileStatPills({ pills, embedded = false }: ProfileStatPillsProps) {
   const { t } = useTranslation();
   const colors = useThemedColors();
   // Телефон: плиты на всю ширину ряда (число над подписью). Шире телефона —
@@ -80,6 +82,11 @@ export function ProfileStatPills({ pills }: ProfileStatPillsProps) {
         inlineRow: {
           flexWrap: 'wrap',
         },
+        embeddedRow: {
+          paddingHorizontal: 0,
+          paddingBottom: 0,
+          maxWidth: '100%',
+        },
         inlinePill: {
           flexDirection: 'row',
           gap: 6,
@@ -100,7 +107,7 @@ export function ProfileStatPills({ pills }: ProfileStatPillsProps) {
   );
 
   return (
-    <View style={[styles.row, inline && styles.inlineRow]}>
+    <View style={[styles.row, inline && styles.inlineRow, embedded && styles.embeddedRow]}>
       {pills.map((pill) => (
         <Pressable
           key={pill.key}
