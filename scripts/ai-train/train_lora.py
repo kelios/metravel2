@@ -16,9 +16,8 @@ unchanged. The installed mlx_lm is not modified.
 Resuming after a crash. `resume_adapter_file` (a checkpoint holds all six layers) restores the WEIGHTS only: mlx_lm 0.32.2 starts
 the step counter at 1, the LR schedule (warmup, then cosine over `iters`), fresh AdamW moments and the data order of `seed` from the
 beginning (tuner/trainer.py: no optimizer or step state is saved). A checkpoint run with the same config is a second epoch over the
-same first examples with a fresh warmup, not a continuation; to finish an interrupted run, set `iters` to the remaining steps and
-`lr_schedule` to a cosine from the learning rate of the checkpoint step without warmup, and record that the order of the data
-repeats from the start, or restart the run from the adapter of the line.
+same first examples with a fresh warmup, not a continuation; to finish an interrupted run, set the config key `start_step` to the
+checkpoint step (README: «Продолжение после падения»), or restart the run from the adapter of the line.
 
 Usage (train.sh reaches it through prepare_training_data.py when the config has `trainable_layers`):
   python scripts/ai-train/train_lora.py -c <config.yaml> [mlx_lm lora args]
