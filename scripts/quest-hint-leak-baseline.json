@@ -232,10 +232,6 @@
     "scripts/wroclaw-kids-quest-data.js": [
       "intro|wroclaw-kids-gnome-service||story|переход"
     ],
-    "scripts/yelnya-quest-data.js": [
-      "intro|yelnya-bog-bells||location|дерево",
-      "intro|yelnya-bog-bells||story|дерево"
-    ],
     "scripts/yerevan-quest-data.js": [
       "intro|yerevan-ararat||story|кот"
     ],

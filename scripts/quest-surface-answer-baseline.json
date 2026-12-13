@@ -608,11 +608,6 @@
       "sasino-stilo|6-latarnia|dict-color|червоный",
       "sasino-stilo|6-latarnia|task-asks-color|формулировка"
     ],
-    "scripts/slavgorod-krinica-quest-data.js": [
-      "slavgorod-blue-krinica|5-brod|dict-color|голубизна исчезает",
-      "slavgorod-blue-krinica|5-brod|dict-color|голубизна пропадает",
-      "slavgorod-blue-krinica|5-brod|task-asks-color|формулировка"
-    ],
     "scripts/sleza-quest-data.js": [
       "sleza-swieta-gora|5-dom-pod-wiezyca|task-color-word|красный"
     ],
@@ -780,28 +775,6 @@
     ],
     "scripts/vitebsk-kids-quest-data.js": [
       "vitebsk-kids-skazki|2-tsvetochnitsa|task-asks-color|формулировка"
-    ],
-    "scripts/vyaloe-quest-data.js": [
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-color|из красного кирпича",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-color|красный кирпич",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-color|чырвоная цэгла",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|з цэглы",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|из кирпича",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|из кирпичей",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|из красного кирпича",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|кирпич",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|кирпича",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|кирпичи",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|кирпичная",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|кирпичная кладка",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|кирпичные",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|кирпичный",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|кирпичом",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|красный кирпич",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|цегла",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|цэгла",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|dict-material-surface|чырвоная цэгла",
-      "vyaloe-tyshkevich-curse|3-dvorets-tyshkevichey|task-asks-material|формулировка"
     ],
     "scripts/warsaw-kids-quest-data.js": [
       "warsaw-kids-bazyliszek|4-gnojna-gora|dict-color|бело красный",
