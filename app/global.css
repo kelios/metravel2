@@ -918,22 +918,37 @@ select:focus-visible {
     padding: 16px 24px 24px !important;
   }
 
+  /* SSR отдаёт телефонную разметку интро: чип, три строки текста, колонка.
+     С 768 px интро — одна строка (текст, «Подробнее», ссылка на сценарий), и
+     первый кадр обязан совпасть с тем, что useBreakpoints соберёт после
+     гидратации (`screens/tabs/QuestsSeoIntroFaq.tsx`). */
   [data-testid="quests-seo-intro"] {
-    gap: 10px !important;
-    padding: 16px 0 !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    column-gap: 12px !important;
+    row-gap: 0 !important;
+    padding: 0 !important;
+  }
+
+  [data-testid="quests-seo-eyebrow"] {
+    display: none !important;
   }
 
   [data-testid="quests-seo-lead"] {
     font-size: 16px !important;
     line-height: 26px !important;
-    /* SSR starts with the phone's three-line Text; desktop must already show
-       the full lead before useBreakpoints replaces that markup. */
-    display: block !important;
-    -webkit-line-clamp: unset !important;
+  }
+
+  /* Только свёрнутое состояние: развёрнутый текст раскладывает сам компонент. */
+  [data-testid="quests-seo-intro"][data-quests-lead-clamped="true"] > [data-testid="quests-seo-lead"] {
+    flex: 1 1 200px !important;
+    min-width: 0 !important;
+    -webkit-line-clamp: 1 !important;
   }
 
   [data-testid="quests-seo-lead-toggle"] {
-    display: none !important;
+    margin-top: 0 !important;
   }
 
   [data-testid="quests-seo-scenario-link-text"] {

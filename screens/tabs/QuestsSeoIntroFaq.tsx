@@ -17,6 +17,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { useBreakpoints } from '@/hooks/useResponsive'
 import { formatInteger, translatePlural, translate as i18nT } from '@/i18n'
 import { GUEST_QUEST_FREE_STEPS } from '@/utils/guestQuestLimits'
+import { webDataSetProps } from '@/utils/webProps'
 
 const IS_WEB = Platform.OS === 'web'
 
@@ -118,6 +119,7 @@ function FaqCard({
 }
 
 const LEAD_MOBILE_LINES = 3
+const LEAD_WIDE_LINES = 1
 
 function QuestsSeoIntroFaq({
   variant = 'both',
@@ -137,13 +139,17 @@ function QuestsSeoIntroFaq({
 }) {
   const colors = useThemedColors()
   // #1826: высоту этот блок не читает — подписка только на ширину.
-  const { isSmallPhone, isPhone } = useBreakpoints()
-  const isMobile = isSmallPhone || isPhone
+  // Порог тот же, что у первого кадра в `app/global.css` (768 px): иначе
+  // между 480 и 767 разметка после гидратации расходилась с CSS.
+  const { isMobile } = useBreakpoints()
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   // #2781: на телефоне длинное интро занимало весь первый экран каталога.
+  // На широком экране оно отодвигало сетку квестов на ~300 px, поэтому там
+  // шапка — одна строка: текст, «Подробнее» и ссылка на сценарий в ряд.
   // Свёрнутый текст остаётся в разметке целиком (line-clamp), его видит поиск.
   const [leadExpanded, setLeadExpanded] = useState(false)
-  const clampLead = isMobile && !leadExpanded
+  const clampLead = !leadExpanded
+  const leadLines = isMobile ? LEAD_MOBILE_LINES : LEAD_WIDE_LINES
 
   const items = useMemo(() => itemsProp ?? getQuestFaqItems(), [itemsProp])
   const styles = useMemo(() => createStyles(colors, isMobile), [colors, isMobile])
@@ -156,38 +162,51 @@ function QuestsSeoIntroFaq({
   }, [])
 
   return (
-    <View style={styles.wrap} testID={testID}>
+    <View style={[styles.wrap, variant === 'intro' && styles.wrapIntro]} testID={testID}>
       {variant !== 'faq' && (
-        <View style={styles.intro} testID="quests-seo-intro">
-          <View style={styles.eyebrow}>
-            <Feather
-              name="compass"
-              size={13}
-              color={colors.primaryDark}
-              aria-hidden
-            />
-            <Text style={styles.eyebrowText}>
-              {eyebrow ?? i18nT('quests:screens.tabs.QuestsSeoIntroFaq.eyebrow')}
-            </Text>
-          </View>
-          <Text style={styles.lead} testID="quests-seo-lead" numberOfLines={clampLead ? LEAD_MOBILE_LINES : undefined}>
+        <View
+          style={styles.intro}
+          testID="quests-seo-intro"
+          // Первый кадр (телефонная разметка до гидратации) узнаёт свёрнутое
+          // интро по метке — `app/global.css`, «Quests catalog hydration layout».
+          {...webDataSetProps({ questsLeadClamped: clampLead })}
+        >
+          {isMobile && (
+            <View style={styles.eyebrow} testID="quests-seo-eyebrow">
+              <Feather
+                name="compass"
+                size={13}
+                color={colors.primaryDark}
+                aria-hidden
+              />
+              <Text style={styles.eyebrowText}>
+                {eyebrow ?? i18nT('quests:screens.tabs.QuestsSeoIntroFaq.eyebrow')}
+              </Text>
+            </View>
+          )}
+          <Text
+            style={[styles.lead, !isMobile && (clampLead ? styles.leadInline : styles.leadExpanded)]}
+            testID="quests-seo-lead"
+            numberOfLines={clampLead ? leadLines : undefined}
+          >
             {lead ?? i18nT('quests:screens.tabs.QuestsSeoIntroFaq.lead')}
           </Text>
-          {isMobile && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: leadExpanded }}
-              onPress={() => setLeadExpanded((value) => !value)}
-              style={styles.leadToggle}
-              testID="quests-seo-lead-toggle"
-            >
-              <Text style={styles.leadToggleText}>
-                {leadExpanded
-                  ? i18nT('quests:screens.tabs.QuestsSeoIntroFaq.leadLess')
-                  : i18nT('quests:screens.tabs.QuestsSeoIntroFaq.leadMore')}
-              </Text>
-            </Pressable>
-          )}
+          {/* Развёрнутый текст уже ряда (читаемая ширина), поэтому перенос
+              перед «Свернуть» задаёт явный разрыв, а не ширина текста. */}
+          {!isMobile && leadExpanded && <View style={styles.rowBreak} />}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: leadExpanded }}
+            onPress={() => setLeadExpanded((value) => !value)}
+            style={styles.leadToggle}
+            testID="quests-seo-lead-toggle"
+          >
+            <Text style={styles.leadToggleText}>
+              {leadExpanded
+                ? i18nT('quests:screens.tabs.QuestsSeoIntroFaq.leadLess')
+                : i18nT('quests:screens.tabs.QuestsSeoIntroFaq.leadMore')}
+            </Text>
+          </Pressable>
           {/* Entry point into the DIY landing — also keeps it off the orphan list. */}
           <Link href="/quests/scenario" asChild>
             <Pressable
@@ -246,10 +265,20 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>, isMobile: bool
       alignSelf: 'flex-start',
       gap: isMobile ? 20 : 28,
     },
-    intro: {
-      gap: 10,
-      paddingVertical: isMobile ? 12 : 16,
-    },
+    // Интро-вариант занимает всю ширину колонки: в ряду ссылка на сценарий
+    // встаёт под поиском. Читаемую ширину держит сам развёрнутый текст.
+    wrapIntro: { maxWidth: '100%' },
+    intro: isMobile
+      ? { gap: 10, paddingVertical: 12 }
+      : {
+          // Ряд с переносом: всё помещается — одна строка; на узкой колонке
+          // (планшет, длинная ссылка в другой локали) ссылка уходит на вторую.
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: 12,
+          rowGap: 0,
+        },
     eyebrow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -275,11 +304,15 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>, isMobile: bool
       color: colors.textMuted,
       letterSpacing: 0.1,
     },
+    leadInline: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 },
+    // 9 = (44 − 26) / 2: первая строка остаётся на месте свёрнутой.
+    leadExpanded: { flexBasis: '100%', maxWidth: 760, paddingTop: 9 },
+    rowBreak: { flexBasis: '100%', height: 0 },
     leadToggle: {
       alignSelf: 'flex-start',
       minHeight: 44,
       justifyContent: 'center',
-      marginTop: -8,
+      marginTop: isMobile ? -8 : 0,
       ...webViewStyle({ cursor: 'pointer' }),
     },
     leadToggleText: {
