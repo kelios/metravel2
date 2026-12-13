@@ -10,6 +10,11 @@ by train.sh after review. No model weights or network resources are loaded here.
 Config keys read here and ignored by mlx_lm:
   resume_data: <dir>   training data of the adapter in resume_adapter_file when its
                        adapter_config.json (written by mlx_lm) is missing or names moved data;
+  trainable_layers: <n>
+                       recipe A′ (train_lora.py): LoRA stays on the `num_layers` last layers with the resumed weights loaded in all of
+                       them, only the last `n` train; the saved adapter holds all `num_layers` layers;
+  start_step: <n>      with trainable_layers: continue a broken run from its checkpoint: LR schedule shifted by n finished steps,
+                       `iters` = the rest (README → «Продолжение после падения»);
   lineage_contamination_acknowledged: true
                        continue an adapter line whose earlier training data holds questions of
                        the evaluation sets (or cannot be checked). The run's resolved.json lists
@@ -45,9 +50,14 @@ def json_bytes(value) -> bytes:
     return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
 
 
+# 1024 until v9; 2048 since v10 (#3294: the service sends up to eight cards, 129 of 354 live prompts exceed 1024 tokens).
+# Whether a limit above ~1180 fits the 24 GB machine is decided by the memory probe, not by this guard.
+MAX_SEQ_LENGTH = 2048
+
+
 def check_limit(max_tokens: int) -> None:
-    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or not 1 <= max_tokens <= 1024:
-        raise ValueError("max_seq_length must be an integer in [1, 1024]")
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or not 1 <= max_tokens <= MAX_SEQ_LENGTH:
+        raise ValueError(f"max_seq_length must be an integer in [1, {MAX_SEQ_LENGTH}]")
 
 
 def local_tokenizer(model: Path):
@@ -292,6 +302,13 @@ def launch(config: Path, home: Path, run: str, extra: list[str]) -> None:
         raise ValueError("empty adapter output path")
     adapter_path = (home / adapter).resolve()
     resume = cfg.get("resume_adapter_file")
+    if cfg.get("trainable_layers") is not None:
+        from train_lora import check_counts
+        check_counts(cfg.get("num_layers"), cfg["trainable_layers"])
+        from train_lora import check_start_step
+        check_start_step(cfg.get("start_step"))
+        if not resume:
+            raise ValueError("trainable_layers needs resume_adapter_file: the frozen layers carry the weights of the line")
     if resume and not (home / resume).is_file():
         raise ValueError("resume adapter file is missing")
     if (resume and adapter_path == (home / resume).resolve().parent) or (adapter_path.exists() and any(adapter_path.iterdir())):
@@ -321,6 +338,8 @@ def launch(config: Path, home: Path, run: str, extra: list[str]) -> None:
     os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
     os.chdir(home)
     python = str(home / "venv" / "bin" / "python")
+    if cfg.get("trainable_layers") is not None:  # recipe A′: LoRA of the whole adapter loaded, only the last layers train
+        os.execv(python, [python, str(Path(__file__).resolve().with_name("train_lora.py")), "-c", str(snapshot), *extra])
     os.execv(python, [python, "-m", "mlx_lm", "lora", "-c", str(snapshot), *extra])
 
 

@@ -1,0 +1,50 @@
+# metravel-llm v11 (#3358): the v9 recipe on data/sft-v11/s3-fit — v10 + rag_visitor (visitor line, length bound, honest «нет»); rag_answers edition 10 (service-form cards: facts line, up to eight
+# cards, 120/60-character fragments; kinds numeric, compare, why, page, help on five languages; no counter-question at the end except
+# indistinguishable cards) + osm_intents edition 3 + offtopic + wikivoyage, 25 % replay of toponyms / translations / site (mixes/v11.yaml).
+# The saved v4 adapter continues, hyperparameters of v6-v9 EXCEPT max_seq_length: 2048 (the data is prepared at --max-tokens 2048, 336 of
+# 6672 train examples exceed 1184 tokens, the longest has 1821). 1264 tokens ran out of GPU memory in the v9 probes (1184 sat at the
+# limit); the phase-2a probes (13.12, longest example x24, 12 steps) showed that the memory of a 2048-token step is set by how many linear
+# (Gated DeltaNet) layers the backward pass crosses, not by the LoRA count: LoRA on layers 26-31 does not fit even at 1536, 29-31 fits (21,9 GB).
+# Recipe A′: num_layers stays 6 (the adapter of the line, every weight loaded: mlx_lm loads resume_adapter_file with strict=False and would
+# drop layers 26-28 silently under num_layers 3), trainable_layers: 3 freezes 26-28 and trains 29-31; train_lora.py writes all 6 layers into every
+# checkpoint. The recipe differs from v9 (3 trained layers instead of 6): compare with v7 by acceptance, not by loss.
+# Separate adapter/log/GGUF paths: v4-v9 are never overwritten. iters = one epoch of the prepared train split at batch 1 — the
+# train count of data/sft-v11/s3-fit/stats.json; it stands twice below: take it from stats.json after every rebuild.
+#   cd ~/metravel-ai && nohup caffeinate -i env AI_HOME=$HOME/metravel-ai RUN=v11 \
+#     CONFIG=<repo>/scripts/ai-train/lora-qwen3.5-4b-v11.yaml <repo>/scripts/ai-train/train.sh &
+# Probe: RUN=v11-probe with --adapter-path adapters/metravel-llm-v11-probe --iters 12.
+model: models/Qwen3.5-4B-MLX-4bit
+data: data/sft-v11/s3-fit
+train: true
+fine_tune_type: lora
+optimizer: adamw
+mask_prompt: true
+num_layers: 6
+trainable_layers: 3   # recipe A′ (train_lora.py): LoRA of all 6 layers of the line loaded and forwarded, only 29-31 train, the saved adapter holds all 6
+batch_size: 1
+grad_accumulation_steps: 1
+iters: 6672
+resume_adapter_file: adapters/metravel-llm-v4/adapters.safetensors
+# The v4 line was trained on 24 questions of the assistant contour (sft-v4/s3: 22 ids, sft-v3/s3:
+# on02, on18). They are listed in scripts/ai-assistant-eval/acceptance.thresholds.json and marked in
+# the acceptance table; the held-out set of #3267 (cases.holdout.jsonl) is clean.
+lineage_contamination_acknowledged: true
+learning_rate: 1.5e-5
+max_seq_length: 2048
+grad_checkpoint: true
+steps_per_report: 20
+steps_per_eval: 200
+val_batches: 20
+save_every: 200
+adapter_path: adapters/metravel-llm-v11
+seed: 20261111
+lora_parameters:
+  rank: 16
+  scale: 20.0
+  dropout: 0.05
+  keys: ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj", "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"]
+lr_schedule:
+  name: cosine_decay
+  warmup: 50
+  warmup_init: 1.0e-6
+  arguments: [1.5e-5, 6672, 1.0e-6]

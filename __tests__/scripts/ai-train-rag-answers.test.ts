@@ -1017,8 +1017,8 @@ describe('ai-train rag_answers edition 9 (#3319 v9)', () => {
   });
 
   it('неизвестная edition — ошибка сборки', () => {
-    const run = runCli('python3', ['-I', '-c', `import sys\nsys.path.insert(0, ${JSON.stringify(DIR)})\nfrom pathlib import Path\nfrom sets import rag_answers as R\nR.build({"seed": 1, "raw": Path("."), "sources": Path(".")}, {"edition": 10})`]);
+    const run = runCli('python3', ['-I', '-c', `import sys\nsys.path.insert(0, ${JSON.stringify(DIR)})\nfrom pathlib import Path\nfrom sets import rag_answers as R\nR.build({"seed": 1, "raw": Path("."), "sources": Path(".")}, {"edition": 11})`]);
     expect(run.status).not.toBe(0);
-    expect(run.stderr).toContain('edition must be 3, 4, 5, 6, 7, 8 or 9');
+    expect(run.stderr).toContain('edition must be 3, 4, 5, 6, 7, 8, 9 or 10');
   });
 });

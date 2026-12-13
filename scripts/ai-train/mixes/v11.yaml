@@ -1,0 +1,20 @@
+# metravel-llm v11 (#3358): v10 + the kinds of #3358 as their own set `rag_visitor` (visitor line, length bound with «длина не указана»,
+# honest «материала нет» with the no-place note), so the composition of v10 does not change: the sets and options of v10 are
+# repeated line for line, rag_answers is the same edition-10 build. The two-tier text is not a model-layer kind (README → v10 diagnosis).
+# Build with a staging AI_HOME like v10; prepare with --max-tokens 2048.
+name: v11
+seed: 20261017
+split: {by: key, valid_share: 0.03, test_share: 0.02}
+sets:
+  toponyms:     {weight: 1.0, cap_tokens: 350000}
+  translations: {weight: 1.0, cap_tokens: 400000, options: {kind_share: {quest_card_from_ru: 0.7, quest_card_l: 0.5, ui_strings: 0.12, quest_translate: 0.03}}}
+  site:         {weight: 1.0, cap_tokens: 1200000, options: {chunk_chars: 2600, structured: true}}
+  osm_intents:  {weight: 1.0, cap_tokens: 400000, options: {intents: 880, describe: 120, centres: 250, lang_share: {be: 0.25, pl: 0.25}, edition: 3}}
+  wikivoyage:   {weight: 0.7, cap_tokens: 120000}
+  rag_answers:  {weight: 1.0, options: {per_place: 1, edition: 10, v10_per_city: 4}}
+  rag_visitor:  {weight: 1.0, options: {per_city: 5, saved: 40, length: 30, none_per: 3}}
+  offtopic:     {weight: 1.0, cap_tokens: 18000, options: {variants: 1}}
+stages:
+  - {name: s1, sets: [toponyms, translations, site]}
+  - {name: s3, sets: [osm_intents, wikivoyage, rag_answers, rag_visitor, offtopic]}
+replay: 0.25

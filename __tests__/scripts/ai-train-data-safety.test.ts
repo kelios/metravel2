@@ -187,6 +187,15 @@ print('ok')`);
     expect(python(`p.validate(pathlib.Path(${JSON.stringify(out)}), tokenizer, identity, 1024)`).status).toBe(0);
   });
 
+  it('accepts the 2048-token limit of v10 (#3294) and still refuses 2049, 0 and non-integers', () => {
+    const data = input({ train: [row('long', 2048), row('overflow', 2049)] });
+    const out = path.join(home, 'prepared-2048');
+    const result = python(`report = p.prepare(pathlib.Path(${JSON.stringify(data)}), pathlib.Path(${JSON.stringify(out)}), tokenizer, identity, 2048)\nprint(json.dumps(report['stats']))`);
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout).train).toMatchObject({ accepted: 1, rejected: { overlength: 1 }, tokens_max: 2048 });
+    for (const bad of ['2049', '0', '1.5', 'True']) expect(python(`p.check_limit(${bad})`).stderr).toContain('max_seq_length must be an integer in [1, 2048]');
+  });
+
   it('refuses changed prepared data and changed tokenizer identity rather than trusting old validation', () => {
     const data = input();
     const out = path.join(home, 'prepared');

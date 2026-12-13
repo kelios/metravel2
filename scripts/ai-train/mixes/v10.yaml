@@ -1,0 +1,22 @@
+# metravel-llm v10 (#3294): the v9 recipe with rag_answers edition 10 — cards in the form the service sends (facts line,
+# at most eight cards, 120/60-character fragments), kinds `numeric`, `compare`, `why`, `page` (page mode: rule in the system
+# message, three fragments, «на странице этого нет»), `help` (help card and rule) on RU/BE/UK/PL/EN, no counter-question at
+# the end except where the cards are indistinguishable by the condition (kids none-mode). Everything else is v9: stage s3 =
+# rag_answers + offtopic + osm_intents + wikivoyage, replay 0.25 of s1 sets, the same seed and split.
+# Sets are written under <AI_HOME>/data/sets/<set>; build with a staging AI_HOME (README → «Кандидат v10») so the sets of v9 stay.
+# Prepared with prepare_training_data.py --max-tokens 2048 (the guard allows up to 2048 since #3294).
+name: v10
+seed: 20261017
+split: {by: key, valid_share: 0.03, test_share: 0.02}
+sets:
+  toponyms:     {weight: 1.0, cap_tokens: 350000}
+  translations: {weight: 1.0, cap_tokens: 400000, options: {kind_share: {quest_card_from_ru: 0.7, quest_card_l: 0.5, ui_strings: 0.12, quest_translate: 0.03}}}
+  site:         {weight: 1.0, cap_tokens: 1200000, options: {chunk_chars: 2600, structured: true}}
+  osm_intents:  {weight: 1.0, cap_tokens: 400000, options: {intents: 880, describe: 120, centres: 250, lang_share: {be: 0.25, pl: 0.25}, edition: 3}}
+  wikivoyage:   {weight: 0.7, cap_tokens: 120000}
+  rag_answers:  {weight: 1.0, options: {per_place: 1, edition: 10, v10_per_city: 4}}
+  offtopic:     {weight: 1.0, cap_tokens: 18000, options: {variants: 1}}
+stages:
+  - {name: s1, sets: [toponyms, translations, site]}
+  - {name: s3, sets: [osm_intents, wikivoyage, rag_answers, offtopic]}
+replay: 0.25

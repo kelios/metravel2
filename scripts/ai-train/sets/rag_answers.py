@@ -150,6 +150,8 @@ CROWDED_VARIANTS_L10N = 2
 # prompts are URL-heavy and stay under the limit at a larger budget, which keeps the durations in
 # the cards and the blurbs in the answer. prepare_training_data.py drops the few that still exceed.
 CROWDED_CHARS_BUDGET = 2950
+# Edition 10 (#3294): ≈ 2048 tokens (prepare_training_data.py --max-tokens 2048); the screen sends up to eight cards.
+EDITION10_BUDGET = 5300
 # Edition 9 kinds that carry up to five cards of the place (and a history turn): the same wide budget as `crowded`;
 # a sample that still exceeds 1024 tokens is dropped whole by prepare_training_data.py. `strict` samples never fall
 # back to a prompt without their unnamed matching cards — that was the v6 failure (the model never saw more
@@ -702,16 +704,16 @@ def travel_facts_line(t: dict, facts: bool = False) -> str:
     return ". ".join(p for p in parts if p)
 
 
-def travel_card(t: dict, facts: bool = False) -> dict:
+def travel_card(t: dict, facts: bool = False, body_chars: int = 320) -> dict:
     """Card as retrieval.ts travelToSource builds it: «Страна, город. <начало описания>»; `facts` (#3287) —
     with the number of days and the months after the place."""
-    place = travel_facts_line(t)
+    place = (t.get("countryName") or "").strip() if facts else travel_facts_line(t)
     body = html_to_text(t.get("description"))
     body = re.sub(r"\s+", " ", body).strip()
-    if len(body) > 320:
-        cut = body[:320]
+    if len(body) > body_chars:
+        cut = body[:body_chars]
         space = cut.rfind(" ")
-        body = (cut[:space] if space > 192 else cut) + "…"
+        body = (cut[:space] if space > body_chars * 0.6 else cut) + "…"
     snippet = ". ".join(p for p in (travel_facts_line(t, facts), body) if p)
     blurb = first_sentence(html_to_text(t.get("meta_description")) or body)
     title = (t.get("name") or t.get("title") or "").strip()
@@ -925,12 +927,12 @@ def build(ctx: dict, options: dict) -> list[dict]:
     per_place = int(options.get("per_place", 2))
     other_share = float(options.get("other_langs_share", 0.35))
     edition = int(options.get("edition", 3))
-    if edition not in (3, 4, 5, 6, 7, 8, 9):
-        raise ValueError("rag_answers edition must be 3, 4, 5, 6, 7, 8 or 9")
+    if edition not in (3, 4, 5, 6, 7, 8, 9, 10):
+        raise ValueError("rag_answers edition must be 3, 4, 5, 6, 7, 8, 9 or 10")
     titles = load_quest_titles(ctx["sources"]) if edition >= 4 else {}
     travels_raw, quests_raw = load_raw(ctx["raw"])
-    travels = [travel_card(t) for t in travels_raw if t.get("slug") and (t.get("name") or t.get("title"))]
-    quests = [quest_card(q, audience=edition >= 8) for q in quests_raw if q.get("quest_id") and q.get("title") and q.get("city_alias")]
+    travels = [travel_card(t, facts=edition >= 10, body_chars=120 if edition >= 10 else 320) for t in travels_raw if t.get("slug") and (t.get("name") or t.get("title"))]
+    quests = [quest_card(q, audience=edition >= 8, facts=edition >= 10) for q in quests_raw if q.get("quest_id") and q.get("title") and q.get("city_alias")]
     everything = travels + quests
     out: list[dict] = []
     _dropped.clear()
@@ -945,7 +947,9 @@ def build(ctx: dict, options: dict) -> list[dict]:
         # buildAssistantMessages sanitizes historical text, including newlines.
         history = [{**message, "content": sanitize_fragment(message["content"], 1200)} for message in history or []]
         # The training budget (assistant_prompt.fit_sources) drops unrelated cards and shortens snippets.
-        if edition >= 9 and kind in WIDE_KINDS_9:
+        if edition >= 10:
+            limit = EDITION10_BUDGET
+        elif edition >= 9 and kind in WIDE_KINDS_9:
             limit = WIDE_BUDGET_9[lang]
         else:
             limit = CROWDED_CHARS_BUDGET if kind == "crowded" else SAMPLE_CHARS_BUDGET
@@ -1042,7 +1046,7 @@ def build(ctx: dict, options: dict) -> list[dict]:
                         emit("followup", name, follow_lang, rng.choice(KIDS_FOLLOW_ASK[follow_lang]), pair,
                              render(KIDS_FOLLOW_INTRO[follow_lang], pair, follow_lang, "kids"), per_place + 1, history=history,
                              keep=pair)
-                if edition >= 5 and n == 0:
+                if edition >= 5 and edition < 10 and n == 0:  # edition 10: no one-card dialogue (it ends in a counter-question)
                     # A follow-up must retain the selected source link while
                     # keeping child suitability separate from easy difficulty.
                     follow_picks = kid[:1]
@@ -1186,13 +1190,17 @@ def build(ctx: dict, options: dict) -> list[dict]:
         _emit_boundary(emit, everything, titles, rng, per_place)
     if edition >= 6:
         _emit_exact_one(emit, travels, quests, titles, rng)
-        _emit_page(emit, travels, quests, titles, rng,
-                   int(options.get("page_travels", 60)), int(options.get("page_quests", 80)))
+        if edition < 10:  # edition 10: the page kind is rebuilt in the service form (sets/rag_v10.py)
+            _emit_page(emit, travels, quests, titles, rng,
+                       int(options.get("page_travels", 60)), int(options.get("page_quests", 80)))
     if edition >= 9:
         # an own random stream: the draws above stay what edition 8 makes of them
         rng9 = random.Random(f"{ctx['seed']}:{NAME}:9")
         _emit_audience(emit, travels, quests, titles, rng9)
         _emit_crowded5(emit, quests, titles, rng9)
+    if edition >= 10:
+        from sets import rag_v10
+        rag_v10.build_v10(ctx, options, out, _dropped, travels_raw, quests_raw, titles, quest_card, travel_facts_line)
     return out
 
 

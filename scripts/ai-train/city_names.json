@@ -1,0 +1,618 @@
+{
+ "amsterdam": {
+  "be": "Амстэрдам",
+  "en": "Amsterdam",
+  "pl": "Amsterdam",
+  "ru": "Амстердам",
+  "uk": "Амстердам"
+ },
+ "antalya": {
+  "be": "Анталія",
+  "en": "Antalya",
+  "pl": "Antalya",
+  "ru": "Анталья",
+  "uk": "Анталія"
+ },
+ "athens": {
+  "be": "Афіны",
+  "en": "Athens",
+  "pl": "Ateny",
+  "ru": "Афины",
+  "uk": "Афіни"
+ },
+ "baku": {
+  "be": "Баку",
+  "en": "Baku",
+  "pl": "Baku",
+  "ru": "Баку",
+  "uk": "Баку"
+ },
+ "baranovichi": {
+  "be": "Баранавічы",
+  "en": "Baranavichy",
+  "pl": "Baranowicze",
+  "ru": "Барановичи",
+  "uk": "Барановичі"
+ },
+ "barcelona": {
+  "be": "Барселона",
+  "en": "Barcelona",
+  "pl": "Barcelona",
+  "ru": "Барселона",
+  "uk": "Барселона"
+ },
+ "batumi": {
+  "be": "Батумі",
+  "en": "Batumi",
+  "pl": "Batumi",
+  "ru": "Батуми",
+  "uk": "Батумі"
+ },
+ "belgrade": {
+  "be": "Бялград",
+  "en": "Belgrade",
+  "pl": "Belgrad",
+  "ru": "Белград",
+  "uk": "Белград"
+ },
+ "berlin": {
+  "be": "Берлін",
+  "en": "Berlin",
+  "pl": "Berlin",
+  "ru": "Берлин",
+  "uk": "Берлін"
+ },
+ "bialystok": {
+  "be": "Беласток",
+  "en": "Bialystok",
+  "pl": "Białystok",
+  "ru": "Белосток",
+  "uk": "Білосток"
+ },
+ "bobruisk": {
+  "be": "Бабруйск",
+  "en": "Babruysk",
+  "pl": "Bobrujsk",
+  "ru": "Бобруйск",
+  "uk": "Бобруйськ"
+ },
+ "braslav": {
+  "be": "Браслаў",
+  "en": "Braslav",
+  "pl": "Brasław",
+  "ru": "Браслав",
+  "uk": "Браслав"
+ },
+ "brest": {
+  "be": "Брэст",
+  "en": "Brest",
+  "pl": "Brześć",
+  "ru": "Брест",
+  "uk": "Брест"
+ },
+ "bucharest": {
+  "be": "Бухарэст",
+  "en": "Bucharest",
+  "pl": "Bukareszt",
+  "ru": "Бухарест",
+  "uk": "Бухарест"
+ },
+ "budapest": {
+  "be": "Будапешт",
+  "en": "Budapest",
+  "pl": "Budapeszt",
+  "ru": "Будапешт",
+  "uk": "Будапешт"
+ },
+ "dubrovnik": {
+  "be": "Дуброўнік",
+  "en": "Dubrovnik",
+  "pl": "Dubrownik",
+  "ru": "Дубровник",
+  "uk": "Дубровник"
+ },
+ "gdansk": {
+  "be": "Гданьск",
+  "en": "Gdansk",
+  "pl": "Gdańsk",
+  "ru": "Гданьск",
+  "uk": "Гданськ"
+ },
+ "gervyaty": {
+  "be": "Гервяты",
+  "en": "Gervyaty",
+  "pl": "Gierwiaty",
+  "ru": "Гервяты",
+  "uk": "Гервяти"
+ },
+ "gniezno": {
+  "be": "Гнезна",
+  "en": "Gniezno",
+  "pl": "Gniezno",
+  "ru": "Гнезно",
+  "uk": "Гнезно"
+ },
+ "golshany": {
+  "be": "Гальшаны",
+  "en": "Halshany",
+  "pl": "Holszany",
+  "ru": "Гольшаны",
+  "uk": "Гольшани"
+ },
+ "gomel": {
+  "be": "Гомель",
+  "en": "Gomel",
+  "pl": "Homel",
+  "ru": "Гомель",
+  "uk": "Гомель"
+ },
+ "grodno": {
+  "be": "Гродна",
+  "en": "Grodno",
+  "pl": "Grodno",
+  "ru": "Гродно",
+  "uk": "Гродно"
+ },
+ "istanbul": {
+  "be": "Стамбул",
+  "en": "Istanbul",
+  "pl": "Stambuł",
+  "ru": "Стамбул",
+  "uk": "Стамбул"
+ },
+ "kamenets": {
+  "be": "Камянец",
+  "en": "Kamyanyets",
+  "pl": "Kamieniec",
+  "ru": "Каменец",
+  "uk": "Кам'янець"
+ },
+ "karpacz": {
+  "be": "Карпач",
+  "en": "Karpacz",
+  "pl": "Karpacz",
+  "ru": "Карпач",
+  "uk": "Карпач"
+ },
+ "kaunas": {
+  "be": "Каўнас",
+  "en": "Kaunas",
+  "pl": "Kowno",
+  "ru": "Каунас",
+  "uk": "Каунас"
+ },
+ "kazimierz-dolny": {
+  "be": "Казімеж-Дольны",
+  "en": "Kazimierz Dolny",
+  "pl": "Kazimierz Dolny",
+  "ru": "Казимеж-Дольны",
+  "uk": "Казімеж-Дольни"
+ },
+ "kossovo": {
+  "be": "Косава",
+  "en": "Kosava",
+  "pl": "Kosów Poleski",
+  "ru": "Коссово",
+  "uk": "Косово"
+ },
+ "krakow": {
+  "be": "Кракаў",
+  "en": "Krakow",
+  "pl": "Kraków",
+  "ru": "Краков",
+  "uk": "Краків"
+ },
+ "krevo": {
+  "be": "Крэва",
+  "en": "Kreva",
+  "pl": "Krewo",
+  "ru": "Крево",
+  "uk": "Крево"
+ },
+ "kruszwica": {
+  "be": "Крушвіца",
+  "en": "Kruszwica",
+  "pl": "Kruszwica",
+  "ru": "Крушвица",
+  "uk": "Крушвиця"
+ },
+ "kutaisi": {
+  "be": "Кутаісі",
+  "en": "Kutaisi",
+  "pl": "Kutaisi",
+  "ru": "Кутаиси",
+  "uk": "Кутаїсі"
+ },
+ "leczyca": {
+  "be": "Ленчыца",
+  "en": "Leczyca",
+  "pl": "Łęczyca",
+  "ru": "Ленчица",
+  "uk": "Ленчиця"
+ },
+ "lepel": {
+  "be": "Лепель",
+  "en": "Lepel",
+  "pl": "Lepel",
+  "ru": "Лепель",
+  "uk": "Лепель"
+ },
+ "lida": {
+  "be": "Ліда",
+  "en": "Lida",
+  "pl": "Lida",
+  "ru": "Лида",
+  "uk": "Ліда"
+ },
+ "limassol": {
+  "be": "Лімасол",
+  "en": "Limassol",
+  "pl": "Limassol",
+  "ru": "Лимасол",
+  "uk": "Лімасол"
+ },
+ "lisbon": {
+  "be": "Лісабон",
+  "en": "Lisbon",
+  "pl": "Lizbona",
+  "ru": "Лиссабон",
+  "uk": "Лісабон"
+ },
+ "lubcha": {
+  "be": "Любча",
+  "en": "Lyubcha",
+  "pl": "Lubcz",
+  "ru": "Любча",
+  "uk": "Любча"
+ },
+ "lublin": {
+  "be": "Люблін",
+  "en": "Lublin",
+  "pl": "Lublin",
+  "ru": "Люблин",
+  "uk": "Люблін"
+ },
+ "luninets": {
+  "be": "Лунінец",
+  "en": "Luninets",
+  "pl": "Łuniniec",
+  "ru": "Лунинец",
+  "uk": "Лунинець"
+ },
+ "luxembourg": {
+  "be": "Люксембург",
+  "en": "Luxembourg",
+  "pl": "Luksemburg",
+  "ru": "Люксембург",
+  "uk": "Люксембург"
+ },
+ "lviv": {
+  "be": "Львоў",
+  "en": "Lviv",
+  "pl": "Lwów",
+  "ru": "Львов",
+  "uk": "Львів"
+ },
+ "malaga": {
+  "be": "Малага",
+  "en": "Malaga",
+  "pl": "Malaga",
+  "ru": "Малага",
+  "uk": "Малага"
+ },
+ "malbork": {
+  "be": "Мальбарк",
+  "en": "Malbork",
+  "pl": "Malbork",
+  "ru": "Мальборк",
+  "uk": "Мальборк"
+ },
+ "mersin": {
+  "be": "Мерсін",
+  "en": "Mersin",
+  "pl": "Mersin",
+  "ru": "Мерсин",
+  "uk": "Мерсін"
+ },
+ "minsk": {
+  "be": "Мінск",
+  "en": "Minsk",
+  "pl": "Mińsk",
+  "ru": "Минск",
+  "uk": "Мінськ"
+ },
+ "mir": {
+  "be": "Мір",
+  "en": "Mir",
+  "pl": "Mir",
+  "ru": "Мир",
+  "uk": "Мир"
+ },
+ "mogilev": {
+  "be": "Магілёў",
+  "en": "Mogilev",
+  "pl": "Mohylew",
+  "ru": "Могилёв",
+  "uk": "Могильов"
+ },
+ "mozyr": {
+  "be": "Мазыр",
+  "en": "Mozyr",
+  "pl": "Mozyrz",
+  "ru": "Мозырь",
+  "uk": "Мозир"
+ },
+ "myadel": {
+  "be": "Мядзел",
+  "en": "Myadzel",
+  "pl": "Miadzioł",
+  "ru": "Мядель",
+  "uk": "Мядель"
+ },
+ "nesvizh": {
+  "be": "Нясвіж",
+  "en": "Nesvizh",
+  "pl": "Nieśwież",
+  "ru": "Несвиж",
+  "uk": "Несвіж"
+ },
+ "niedzica": {
+  "be": "Недзіца",
+  "en": "Niedzica",
+  "pl": "Niedzica",
+  "ru": "Недзица",
+  "uk": "Недзиця"
+ },
+ "novi-sad": {
+  "be": "Нові-Сад",
+  "en": "Novi Sad",
+  "pl": "Nowy Sad",
+  "ru": "Нови-Сад",
+  "uk": "Нові-Сад"
+ },
+ "novogrudok": {
+  "be": "Навагрудак",
+  "en": "Novogrudok",
+  "pl": "Nowogródek",
+  "ru": "Новогрудок",
+  "uk": "Новогрудок"
+ },
+ "ogulin": {
+  "be": "Агулін",
+  "en": "Ogulin",
+  "pl": "Ogulin",
+  "ru": "Огулин",
+  "uk": "Огулин"
+ },
+ "ojcow": {
+  "be": "Ойцаў",
+  "en": "Ojcow",
+  "pl": "Ojców",
+  "ru": "Ойцув",
+  "uk": "Ойцув"
+ },
+ "oshmyany": {
+  "be": "Ашмяны",
+  "en": "Ashmyany",
+  "pl": "Oszmiana",
+  "ru": "Ошмяны",
+  "uk": "Ошмяни"
+ },
+ "paris": {
+  "be": "Парыж",
+  "en": "Paris",
+  "pl": "Paryż",
+  "ru": "Париж",
+  "uk": "Париж"
+ },
+ "pinsk": {
+  "be": "Пінск",
+  "en": "Pinsk",
+  "pl": "Pińsk",
+  "ru": "Пинск",
+  "uk": "Пінськ"
+ },
+ "polotsk": {
+  "be": "Полацк",
+  "en": "Polotsk",
+  "pl": "Połock",
+  "ru": "Полоцк",
+  "uk": "Полоцьк"
+ },
+ "porto": {
+  "be": "Порту",
+  "en": "Porto",
+  "pl": "Porto",
+  "ru": "Порту",
+  "uk": "Порту"
+ },
+ "poznan": {
+  "be": "Познань",
+  "en": "Poznan",
+  "pl": "Poznań",
+  "ru": "Познань",
+  "uk": "Познань"
+ },
+ "prague": {
+  "be": "Прага",
+  "en": "Prague",
+  "pl": "Praga",
+  "ru": "Прага",
+  "uk": "Прага"
+ },
+ "riga": {
+  "be": "Рыга",
+  "en": "Riga",
+  "pl": "Ryga",
+  "ru": "Рига",
+  "uk": "Рига"
+ },
+ "samarkand": {
+  "be": "Самарканд",
+  "en": "Samarkand",
+  "pl": "Samarkanda",
+  "ru": "Самарканд",
+  "uk": "Самарканд"
+ },
+ "sarajevo": {
+  "be": "Сараева",
+  "en": "Sarajevo",
+  "pl": "Sarajewo",
+  "ru": "Сараево",
+  "uk": "Сараєво"
+ },
+ "shchuchin": {
+  "be": "Шчучын",
+  "en": "Shchuchyn",
+  "pl": "Szczuczyn",
+  "ru": "Щучин",
+  "uk": "Щучин"
+ },
+ "sleza": {
+  "be": "Сабутка",
+  "en": "Sobotka",
+  "pl": "Sobótka",
+  "ru": "Собутка",
+  "uk": "Собутка"
+ },
+ "slunj": {
+  "be": "Слунь",
+  "en": "Slunj",
+  "pl": "Slunj",
+  "ru": "Слунь",
+  "uk": "Слунь"
+ },
+ "sofia": {
+  "be": "Сафія",
+  "en": "Sofia",
+  "pl": "Sofia",
+  "ru": "София",
+  "uk": "Софія"
+ },
+ "spb": {
+  "be": "Санкт-Пецярбург",
+  "en": "Saint Petersburg",
+  "pl": "Petersburg",
+  "ru": "Санкт-Петербург",
+  "uk": "Санкт-Петербург"
+ },
+ "swiety-krzyz": {
+  "be": "Нова-Слупя",
+  "en": "Nowa Slupia",
+  "pl": "Nowa Słupia",
+  "ru": "Нова-Слупя",
+  "uk": "Нова-Слупя"
+ },
+ "tallinn": {
+  "be": "Талін",
+  "en": "Tallinn",
+  "pl": "Tallinn",
+  "ru": "Таллин",
+  "uk": "Таллінн"
+ },
+ "tbilisi": {
+  "be": "Тбілісі",
+  "en": "Tbilisi",
+  "pl": "Tbilisi",
+  "ru": "Тбилиси",
+  "uk": "Тбілісі"
+ },
+ "tihany": {
+  "be": "Ціхань",
+  "en": "Tihany",
+  "pl": "Tihany",
+  "ru": "Тихань",
+  "uk": "Тігань"
+ },
+ "torun": {
+  "be": "Торунь",
+  "en": "Torun",
+  "pl": "Toruń",
+  "ru": "Торунь",
+  "uk": "Торунь"
+ },
+ "trakai": {
+  "be": "Тракай",
+  "en": "Trakai",
+  "pl": "Troki",
+  "ru": "Тракай",
+  "uk": "Тракай"
+ },
+ "turov": {
+  "be": "Тураў",
+  "en": "Turov",
+  "pl": "Turów",
+  "ru": "Туров",
+  "uk": "Туров"
+ },
+ "veliky-novgorod": {
+  "be": "Вялікі Ноўгарад",
+  "en": "Veliky Novgorod",
+  "pl": "Nowogród Wielki",
+  "ru": "Великий Новгород",
+  "uk": "Великий Новгород"
+ },
+ "vilnius": {
+  "be": "Вільня",
+  "en": "Vilnius",
+  "pl": "Wilno",
+  "ru": "Вильнюс",
+  "uk": "Вільнюс"
+ },
+ "vitebsk": {
+  "be": "Віцебск",
+  "en": "Vitebsk",
+  "pl": "Witebsk",
+  "ru": "Витебск",
+  "uk": "Вітебськ"
+ },
+ "warsaw": {
+  "be": "Варшава",
+  "en": "Warsaw",
+  "pl": "Warszawa",
+  "ru": "Варшава",
+  "uk": "Варшава"
+ },
+ "wroclaw": {
+  "be": "Вроцлаў",
+  "en": "Wroclaw",
+  "pl": "Wrocław",
+  "ru": "Вроцлав",
+  "uk": "Вроцлав"
+ },
+ "yerevan": {
+  "be": "Ерэван",
+  "en": "Yerevan",
+  "pl": "Erywań",
+  "ru": "Ереван",
+  "uk": "Єреван"
+ },
+ "zakopane": {
+  "be": "Закапанэ",
+  "en": "Zakopane",
+  "pl": "Zakopane",
+  "ru": "Закопане",
+  "uk": "Закопане"
+ },
+ "zaslavl": {
+  "be": "Заслаўе",
+  "en": "Zaslawye",
+  "pl": "Zasław",
+  "ru": "Заславль",
+  "uk": "Заславль"
+ },
+ "zheludok": {
+  "be": "Жалудок",
+  "en": "Zheludok",
+  "pl": "Żołudek",
+  "ru": "Желудок",
+  "uk": "Желудок"
+ },
+ "zhirovichi": {
+  "be": "Жыровічы",
+  "en": "Zhyrovichy",
+  "pl": "Żyrowice",
+  "ru": "Жировичи",
+  "uk": "Жировичі"
+ }
+}
