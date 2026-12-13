@@ -17,6 +17,7 @@ import { loadConfig } from '@/scripts/ai-assist/config'
 import { createDemandLog } from '@/scripts/ai-assist/demandLog'
 import { AskLimits, createDayClock, MemoryCounterStore } from '@/scripts/ai-assist/limits'
 import { asksWorld, loadWorldIndex, worldCandidates } from '@/scripts/ai-assist/worldIndex'
+import { selectWorldTrails } from '@/scripts/ai-assist/worldTrails'
 import { OSM_LAYER_FILE } from '@/scripts/ai-index/world/cards'
 
 import { WORLD_FIXTURE_MODEL, WORLD_OSM_LAYER, writeWorldFixture } from '../../fixtures/worldTrails'
@@ -366,6 +367,24 @@ describe('metravel-assist: загрузка внешнего индекса (#33
     expect(asksWorld(index, 'West Highland Way')).toBe(true)
     expect(asksWorld(index, 'Пеший маршрут на выходные')).toBe(true)
     expect(asksWorld(index, 'Какие квесты есть в Гродно?')).toBe(false)
+  })
+
+  it('горная система из привязки слоя OSM по геометрии — место маршрута наравне с местами Wikidata (#3684)', () => {
+    const select = (osm: typeof WORLD_OSM_LAYER, query: string, locale: 'ru' | 'be' | 'uk' | 'pl' | 'en') => {
+      const index = loadWorldIndex(writeWorldFixture(makeTempDir('ai-world-'), { osm }), { expectedModel: WORLD_FIXTURE_MODEL })
+      return selectWorldTrails(query, worldCandidates(index, new Float32Array(index.dim).fill(0.35), locale), 10).map((trail) => trail.source_id).sort()
+    }
+    // Swiss Path лежит в Альпах, но Wikidata их у него не называет: до привязки вопрос находил один Тур Монблана.
+    expect(select(WORLD_OSM_LAYER, 'Пеший маршрут в Альпах', 'ru')).toEqual(['Q24777'])
+    const bound = WORLD_OSM_LAYER.map((record) => (record.source_id === 'Q361659' ? { ...record, ranges: ['alps'] } : record.source_id === 'Q5627668' ? { ...record, ranges: ['sudetes', 'no-such-range'] } : record))
+    for (const [locale, query] of [['ru', 'Пеший маршрут в Альпах'], ['be', 'Пешы маршрут у Альпах'], ['uk', 'Піший маршрут в Альпах'], ['pl', 'Szlak pieszy w Alpach'], ['en', 'Hiking trail in the Alps']] as const) {
+      expect(select(bound, query, locale)).toEqual(['Q24777', 'Q361659'])
+    }
+    expect(select(bound, 'Пеший маршрут в Судетах', 'ru')).toEqual(['Q5627668'])
+    // Привязка добавляет место, а не меняет страну и остальные места маршрута.
+    expect(select(bound, 'Пеший маршрут в Швейцарии', 'ru')).toEqual(select(WORLD_OSM_LAYER, 'Пеший маршрут в Швейцарии', 'ru'))
+    expect(select(bound, 'Пеший маршрут в Шотландии', 'ru')).toEqual(['Q965998'])
+    expect(select(bound, 'Пеший маршрут в Карпатах', 'ru')).toEqual([])
   })
 
   it('модель векторов обязана совпадать с моделью службы; индекс без векторов и с подменённым слоем не грузится', () => {

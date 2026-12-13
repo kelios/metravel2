@@ -11,8 +11,8 @@ You may copy, distribute and adapt it as long as you credit OpenStreetMap
 contributors and keep the result under the same licence.
 
 Состав / Contents
-- Одна строка JSON на маршрут: 771 маршрут, сборка 2026-11-21.
-  One JSON line per route: 771 routes, built 2026-11-21.
+- Одна строка JSON на маршрут: 771 маршрут, сборка 2026-12-13.
+  One JSON line per route: 771 routes, built 2026-12-13.
 - osm_relation — идентификатор отношения OpenStreetMap (route=hiking|foot).
 - distance_km, loop, lat, lng, grade (sac_scale) — посчитаны по геометрии и
   тегам OpenStreetMap / computed from OpenStreetMap geometry and tags.
@@ -28,6 +28,13 @@ contributors and keep the result under the same licence.
   do not incur any liability for any use of the Copernicus WorldDEM-30.
 - months — месяцы без снега по климатической норме / snow-free months by
   climate normals: NASA Langley Research Center (LaRC) POWER Project.
+- ranges — горные системы, внутри контура которых лежит не меньше половины
+  длины геометрии маршрута (alps, carpathians, pyrenees, apennines, sudetes,
+  harz, himalayas, andes, appalachians) / mountain systems whose outline
+  contains at least half of the route geometry. Контуры / outlines: Natural
+  Earth, Geography Regions Polygons 1:10m — общественное достояние / public
+  domain (https://www.naturalearthdata.com/about/terms-of-use/). Made with
+  Natural Earth.
 - source_id — идентификатор элемента Wikidata (CC0) / Wikidata item id (CC0).
 
 Опубликовано / Published by: https://metravel.by

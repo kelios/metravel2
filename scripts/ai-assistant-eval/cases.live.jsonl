@@ -134,3 +134,7 @@
 {"id": "lv135", "group": "world", "lang": "en", "q": "West Highland Way", "expect": "any_on_topic", "expect_world": {"min": 1, "title": "west highland way"}}
 {"id": "lv136", "group": "world", "lang": "ru", "q": "Расскажи про Tour du Mont Blanc", "expect": "any_on_topic", "expect_world": {"min": 1, "title": "монблан|mont.blanc"}}
 {"id": "lv137", "group": "world", "lang": "ru", "q": "Пеший маршрут в Нарнии на три дня", "expect": "any_on_topic", "expect_world": {"max": 0}}
+{"id": "lv138", "group": "conditions", "lang": "ru", "q": "Едем в Питер на выходные. Есть пеший квест по городу?", "expect": "answer", "expect_sources": {"pattern": "петербург|petersburg|spb", "min": 1, "type": "quest"}}
+{"id": "lv139", "group": "world", "lang": "ru", "q": "Пеший маршрут в Саксонской Швейцарии", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "герман"}}
+{"id": "lv140", "group": "world", "lang": "en", "q": "A hiking trail in Saxon Switzerland", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "german"}}
+{"id": "lv141", "group": "world", "lang": "ru", "q": "Пеший маршрут в Андах", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "перу|чили|эквадор|аргентин|боливи|колумби"}}

@@ -3,7 +3,8 @@
  *
  * Артефакт собирает `scripts/ai-index/world/build.ts` и кладёт отдельным каталогом (`AI_WORLD_INDEX_DIR`),
  * с индексом сайта он не смешивается: слой OpenStreetMap (ODbL), слой Wikidata (CC0), фрагменты смыслового
- * поиска и их векторы. При старте проверяются отпечатки слоёв, лицензии источников в манифесте и модель
+ * поиска и их векторы. Место маршрута для газеттира — места слоя Wikidata и горные системы из привязки слоя
+ * OSM по геометрии (#3684). При старте проверяются отпечатки слоёв, лицензии источников в манифесте и модель
  * векторов — она обязана совпадать с моделью запросов службы. Без переменной служба работает без блока.
  */
 import fs from 'node:fs'
@@ -25,6 +26,8 @@ import {
   type WorldChunk,
   type WorldManifest,
 } from '../ai-index/world/cards.ts'
+import { mountainPlaces } from '../ai-index/world/mountains.ts'
+import type { TrailPlace } from '../ai-index/world/wikidata.ts'
 import type { Locale } from './search.ts'
 
 export interface WorldTrailEntry {
@@ -51,9 +54,19 @@ export interface LoadWorldIndexOptions {
   expectedModel: string
 }
 
-const placeOf = (open: OpenLayerRecord, borrowed: ReadonlyMap<string, ReadonlySet<string>>): WorldPlace =>
+/**
+ * Места маршрута ниже страны: названные элементом Wikidata и горные системы, к которым маршрут привязан по
+ * геометрии в слое OSM (#3684). Система, которую назвали оба слоя, остаётся одним местом.
+ */
+const placesOf = (osm: OsmLayerRecord, open: OpenLayerRecord): TrailPlace[] => {
+  const named = open.places ?? []
+  const seen = new Set(named.map((place) => place.qid))
+  return [...named, ...mountainPlaces(osm.ranges).filter((place) => !seen.has(place.qid))]
+}
+
+const placeOf = (osm: OsmLayerRecord, open: OpenLayerRecord, borrowed: ReadonlyMap<string, ReadonlySet<string>>): WorldPlace =>
   gazetteerPlace(
-    (open.places ?? []).flatMap((place) => ownPlaceNames(place, borrowed)),
+    placesOf(osm, open).flatMap((place) => ownPlaceNames(place, borrowed)),
     open.countries.flatMap((country) => Object.values(country.names)),
   )
 
@@ -83,10 +96,10 @@ export function loadWorldIndex(distDir: string, options: LoadWorldIndexOptions):
     else rows.set(chunk.source_id, [row])
   })
   // Слово чужого места в названии («Альпы» у региона «Прованс — Альпы — Лазурный Берег») — по всему индексу сразу.
-  const borrowed = borrowedPlaceWords([...open.values()].flatMap((record) => record.places ?? []))
+  const borrowed = borrowedPlaceWords(osm.flatMap((record) => (open.has(record.source_id) ? placesOf(record, open.get(record.source_id)!) : [])))
   const trails = osm.flatMap((record): WorldTrailEntry[] => {
     const own = open.get(record.source_id)
-    return own ? [{ osm: record, open: own, rows: rows.get(record.source_id) ?? [], place: placeOf(own, borrowed), titles: titlesOf(own) }] : []
+    return own ? [{ osm: record, open: own, rows: rows.get(record.source_id) ?? [], place: placeOf(record, own, borrowed), titles: titlesOf(own) }] : []
   })
   return { manifest, trails, vectors, dim: manifest.dim }
 }

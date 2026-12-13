@@ -63,6 +63,12 @@ export interface OsmLayerRecord {
    * геометрию было нечем (`lengthVerified`).
    */
   tag_distance_km?: number
+  /**
+   * Горные системы маршрута (#3684): идентификаторы из `mountains.ts`. Привязка считается по геометрии — доля
+   * маршрута внутри контура системы (Natural Earth) не меньше `MOUNTAIN_MIN_SHARE`; свойства Wikidata называют
+   * горы не у каждого маршрута. Поля нет — маршрут не лежит большей частью ни в одной системе перечня.
+   */
+  ranges?: string[]
 }
 
 export interface TrailCountry {
@@ -127,6 +133,9 @@ export interface WorldSource {
   file?: string
 }
 
+/** Источник контуров горных систем в манифесте: обязателен, когда слой OSM несёт привязку `ranges`. */
+export const MOUNTAIN_SOURCE_ID = 'natural-earth'
+
 /** Источники внешнего индекса: лицензия и строка атрибуции каждого. Запреты — раздел 8 отчёта об источниках. */
 export const WORLD_SOURCES: readonly WorldSource[] = [
   {
@@ -137,6 +146,15 @@ export const WORLD_SOURCES: readonly WorldSource[] = [
     attribution: '© OpenStreetMap contributors',
     fields: ['distance_km', 'grade', 'days', 'ascent_m', 'max_alt_m', 'effort', 'months', 'lat', 'lng'],
     file: OSM_LAYER_FILE,
+  },
+  {
+    id: MOUNTAIN_SOURCE_ID,
+    name: 'Natural Earth',
+    license: 'Public domain',
+    license_url: 'https://www.naturalearthdata.com/about/terms-of-use/',
+    attribution: 'Made with Natural Earth',
+    // Не поле карточки: контур горной системы, по которому маршрут привязан к ней в слое OSM (`ranges`).
+    fields: ['ranges'],
   },
   {
     id: 'wikidata',
@@ -302,17 +320,31 @@ export interface WorldManifest {
   dim: number | null
   layers: Record<'osm' | 'wikidata' | 'chunks', { file: string; count: number; sha256: string }>
   /** Параметры расчёта производных фактов — по ним сборка воспроизводима. */
-  params: { dem: string; ascent: AscentParams; season: SeasonParams & { altitude_quantile: number }; effort: typeof EFFORT_THRESHOLDS }
+  params: {
+    dem: string
+    ascent: AscentParams
+    season: SeasonParams & { altitude_quantile: number }
+    effort: typeof EFFORT_THRESHOLDS
+    /** Привязка к горным системам (#3684): порог доли, перечень систем и отпечаток слоя-источника контуров. */
+    mountains?: MountainParams
+  }
   sources: readonly WorldSource[]
 }
 
 const jsonlSha = (rows: readonly unknown[]): string => sha256Hex(rows.map((row) => `${JSON.stringify(row)}\n`).join(''))
+
+export interface MountainParams {
+  min_share: number
+  systems: string[]
+  source_sha256: string
+}
 
 export interface WorldIndexInput {
   osm: OsmLayerRecord[]
   open: OpenLayerRecord[]
   dem: string
   ascent: AscentParams
+  mountains?: MountainParams
   builtAt?: string
 }
 
@@ -339,7 +371,13 @@ export function writeWorldIndex(distDir: string, input: WorldIndexInput): WorldM
       wikidata: { file: OPEN_LAYER_FILE, count: open.length, sha256: jsonlSha(open) },
       chunks: { file: WORLD_CHUNKS_FILE, count: chunks.length, sha256: jsonlSha(chunks) },
     },
-    params: { dem: input.dem, ascent: input.ascent, season: { ...SEASON_PARAMS, altitude_quantile: SEASON_ALTITUDE_QUANTILE }, effort: EFFORT_THRESHOLDS },
+    params: {
+      dem: input.dem,
+      ascent: input.ascent,
+      season: { ...SEASON_PARAMS, altitude_quantile: SEASON_ALTITUDE_QUANTILE },
+      effort: EFFORT_THRESHOLDS,
+      ...(input.mountains ? { mountains: input.mountains } : {}),
+    },
     sources: WORLD_SOURCES,
   }
   writeJson(path.join(distDir, WORLD_MANIFEST_FILE), manifest)
@@ -364,6 +402,10 @@ export function verifyWorldIndex(distDir: string): string[] {
     const count = body.split('\n').filter((line) => line.trim()).length
     if (count !== layer.count) problems.push(`${layer.file}: ${count} строк, в манифесте ${layer.count}`)
     if (sha256Hex(body) !== layer.sha256) problems.push(`${layer.file}: sha256 не совпадает с манифестом`)
+    // Привязка к горным системам посчитана по контурам стороннего источника: без него в манифесте слой не принимается.
+    if (layer.file === OSM_LAYER_FILE && body.includes('"ranges":') && !(manifest.sources ?? []).some((source) => source.id === MOUNTAIN_SOURCE_ID)) {
+      problems.push(`${layer.file} несёт привязку к горным системам, а источника ${MOUNTAIN_SOURCE_ID} в манифесте нет`)
+    }
   }
   if (manifest.model) {
     const vectors = path.join(distDir, WORLD_VECTORS_FILE)

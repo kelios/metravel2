@@ -1,8 +1,9 @@
 /**
  * Страж от второй реализации разбора места (#3464).
  *
- * Место вопроса и место в тексте карточки разбирает один код: закрытый список окончаний `promptPlace.ts`
- * (`startsWithName`), таблицы `placeCountries.ts` и место назначения вопроса `questionPlace.ts`. Дважды рядом
+ * Место вопроса и место в тексте карточки разбирает один код: `promptPlace.ts` со своим нижним слоем
+ * `placeWords.ts` (слова вопроса и закрытый список окончаний, `startsWithName`; слой вынесен в #3683, читает
+ * его только `promptPlace.ts`), таблицы `placeCountries.ts` и место назначения вопроса `questionPlace.ts`. Дважды рядом
  * заводили «лёгкое» сравнение — и оба раза оно ошибалось на живых вопросах:
  *   - `samePlaceWord` сравнивал два слова по общему началу: «szkołę» = «Szkocji», «Кубани» = «Куба» (lv132);
  *   - `BROAD_PLACE_RE` узнавал часть света и «мир» по началу слова: «в Миргороде» = «в мире».
@@ -28,7 +29,7 @@ const filesWith = (pattern: RegExp, except: readonly string[] = []): string[] =>
 describe('разбор места — один на ассистента (#3464)', () => {
   it('исходники ассистента найдены', () => {
     expect(sources.length).toBeGreaterThan(60)
-    expect(sources.map((source) => source.file)).toEqual(expect.arrayContaining(['api/aiAssist/promptPlace.ts', 'api/aiAssist/questionPlace.ts', 'scripts/ai-assist/worldTrails.ts', 'scripts/ai-assist/sourceSelection.ts']))
+    expect(sources.map((source) => source.file)).toEqual(expect.arrayContaining(['api/aiAssist/promptPlace.ts', 'api/aiAssist/placeWords.ts', 'api/aiAssist/questionPlace.ts', 'scripts/ai-assist/worldTrails.ts', 'scripts/ai-assist/sourceSelection.ts']))
   })
 
   it('удалённых сравнений по началу слова нет: `samePlaceWord`, `BROAD_PLACE_RE`, `isContinentSide`', () => {
@@ -36,8 +37,8 @@ describe('разбор места — один на ассистента (#3464)
   })
 
   it('общее начало двух слов считается в одном месте — внутри разбора формы `startsWithName`', () => {
-    expect(filesWith(/\bsharedPrefix\b/)).toEqual(['api/aiAssist/promptPlace.ts'])
-    const code = codeOf(sources.find((source) => source.file === 'api/aiAssist/promptPlace.ts')!.text)
+    expect(filesWith(/\bsharedPrefix\b/)).toEqual(['api/aiAssist/placeWords.ts'])
+    const code = codeOf(sources.find((source) => source.file === 'api/aiAssist/placeWords.ts')!.text)
     // Объявление и единственный вызов: результат сверяется со списком окончаний, а не с порогом длины.
     expect(code.match(/\bsharedPrefix\(/g)).toHaveLength(1)
     expect(code).toMatch(/const startsWithName = [\s\S]{0,200}?const shared = sharedPrefix\(word, stem\)/)
@@ -45,7 +46,17 @@ describe('разбор места — один на ассистента (#3464)
 
   it('закрытый список окончаний — один: собственных списков падежных окончаний в других модулях нет', () => {
     // Примета списка — подряд идущие окончания «ами|ями» либо «ach|ami» в выражении.
-    expect(filesWith(/ами\|ями|ach\|ami/, ['api/aiAssist/promptPlace.ts'])).toEqual([])
+    expect(filesWith(/ами\|ями|ach\|ami/, ['api/aiAssist/placeWords.ts'])).toEqual([])
+  })
+
+  // #3683: разбор разложен на два файла по слоям — это по-прежнему одна реализация.
+  it('нижний слой разбора — один: его функции объявлены только в `placeWords.ts`, а читает его только `promptPlace.ts`', () => {
+    expect(filesWith(/\bconst (?:startsWithName|stemsOf|formStems|formOfStems|adjectiveStem|sharedPrefix) =/)).toEqual(['api/aiAssist/placeWords.ts'])
+    // Потребители берут место через экспорт `promptPlace.ts`: свой разбор из слов и окончаний слоя не собрать.
+    expect(filesWith(/from '[^'\n]*\/placeWords(?:\.ts)?'/, ['api/aiAssist/promptPlace.ts'])).toEqual([])
+    // Слой ничего не знает о карточках и странах: из модулей зоны он читает только таблицу уточнений.
+    const imports = codeOf(sources.find((source) => source.file === 'api/aiAssist/placeWords.ts')!.text).match(/from '[^']+'/g)
+    expect(imports).toEqual(["from './placeCountries.ts'"])
   })
 
   it('часть света и «весь мир» узнаются по таблице, а не выражением с началами слов', () => {

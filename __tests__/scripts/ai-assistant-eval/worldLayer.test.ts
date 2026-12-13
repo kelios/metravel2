@@ -129,6 +129,9 @@ describe('контур оценки: маршруты мира (#3357)', () => {
     const question = (id: string) => (world.find((item) => item.id === id) as unknown as { turns: string[] }).turns[0]
     expect(['lv130', 'lv131', 'lv132', 'lv133'].map(question)).toEqual(['Пеший маршрут в Шотландии', 'Hiking trail in Scotland', 'Szlak pieszy w Szkocji', 'Пеший маршрут на Корсике'])
     expect(world.filter((item) => item.expect_world!.title).map((item) => item.id)).toEqual(['lv135', 'lv136'])
+    // Поезд v10: составное название места (#3683) на двух языках и горная система, привязанная по геометрии (#3684).
+    expect(['lv139', 'lv140', 'lv141'].map(question)).toEqual(['Пеший маршрут в Саксонской Швейцарии', 'A hiking trail in Saxon Switzerland', 'Пеший маршрут в Андах'])
+    expect(['lv139', 'lv140'].map((id) => world.find((item) => item.id === id)!.expect_world)).toEqual([{ min: 1, country: 'герман' }, { min: 1, country: 'german' }])
     // Вне группы ожидания блока нет: прежние вопросы набора не менялись.
     expect(live.filter((item) => item.group !== 'world' && item.expect_world)).toEqual([])
   })

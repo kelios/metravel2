@@ -14,6 +14,7 @@ import {
   WORLD_SOURCES,
   writeWorldIndex,
 } from '@/scripts/ai-index/world/cards'
+import { trailTargets } from '@/scripts/ai-index/world/build'
 import { gridCell, parseNormals } from '@/scripts/ai-index/world/climate'
 import { effortKm, estimateEffort, LOAD_STEP_RU, LOAD_STEPS, sacGrade, stagesAsDays } from '@/scripts/ai-index/world/effort'
 import { candidatesToTry, joinList, lengthMismatch, referenceLengthKm, toOpenRecord, withoutAscent } from '@/scripts/ai-index/world/pipeline'
@@ -560,6 +561,13 @@ describe('внешний индекс маршрутов: карточка, сл
     // Kammweg: 149,8 км геометрии при теге 298; Naheweg: 16,1 при 75 — участок, а не маршрут.
     expect(lengthMismatch(149.8, referenceLengthKm({ tag_distance_km: 298 }))).toBe(true)
     expect(lengthMismatch(16.1, referenceLengthKm({ tag_distance_km: 75 }))).toBe(true)
+    // Эталон идёт первым и с длинами своей строки перечня: без них Camino Francés терял тег `distance`.
+    const wanted = trailTargets([
+      { qid: 'Q1', relation: 1, candidates: [1] },
+      { qid: 'Q1029584', relation: 2163573, candidates: [2163573], tag_distance_km: 750 },
+    ])
+    expect(wanted.map((target) => target.qid)).toEqual([...REFERENCE_TRAILS.map((reference) => reference.qid), 'Q1'])
+    expect(wanted.find((target) => target.qid === 'Q1029584')).toEqual({ qid: 'Q1029584', relation: 2163573, candidates: [2163573], tag_distance_km: 750 })
     expect(lengthMismatch(290, referenceLengthKm({ tag_distance_km: 298 }))).toBe(false)
     // С длиной для сверки пробуются и другие отношения элемента.
     expect(candidatesToTry({ relation: 1, candidates: [1, 2, 3] }, referenceLengthKm({ tag_distance_km: 298 }))).toEqual([1, 2, 3])
@@ -573,7 +581,7 @@ describe('внешний индекс маршрутов: карточка, сл
     expect(manifest.chunks).toBe(3)
     expect(manifest.layers.osm.file).toBe(OSM_LAYER_FILE)
     expect(manifest.layers.wikidata.file).toBe(OPEN_LAYER_FILE)
-    expect(manifest.sources.map((source) => source.id)).toEqual(['osm', 'wikidata', 'copernicus-dem', 'nasa-power', 'wikipedia'])
+    expect(manifest.sources.map((source) => source.id)).toEqual(['osm', 'natural-earth', 'wikidata', 'copernicus-dem', 'nasa-power', 'wikipedia'])
     expect(manifest.sources.find((source) => source.id === 'osm')).toMatchObject({ license: 'ODbL 1.0', attribution: '© OpenStreetMap contributors', file: OSM_LAYER_FILE })
     expect(manifest.params.ascent.thresholdM).toBe(20)
     expect(verifyWorldIndex(dist)).toEqual([])

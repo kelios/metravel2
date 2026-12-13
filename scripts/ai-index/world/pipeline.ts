@@ -11,6 +11,7 @@ import { type DemProduct, DemReader } from './dem.ts'
 import { type AscentParams, mergeStats, profileStats } from './elevation.ts'
 import { estimateEffort, sacGrade } from './effort.ts'
 import { type Point, resampleLine } from './geo.ts'
+import { type MountainContour, mountainSystemsOf } from './mountains.ts'
 import type { NetStats } from './net.ts'
 import { assembleRoute, fetchRoute, type RouteGeometry, type TaggedRelation } from './overpass.ts'
 import { altitudeQuantile, passableMonths, SEASON_ALTITUDE_QUANTILE, type SeasonSegment } from './season.ts'
@@ -119,6 +120,8 @@ export interface TrailContext {
    */
   profileDir?: string
   dem: DemReader
+  /** Контуры горных систем (#3684): по ним маршрут привязывается к системе. Без них привязки в записи нет. */
+  mountains?: readonly MountainContour[]
   stats?: { overpass: NetStats; dem: NetStats; climate: NetStats }
   log?: (line: string) => void
 }
@@ -223,6 +226,8 @@ export async function processTrail(qid: string, relation: number, context: Trail
   const stagesKm = route.stages.map((stage) => stage.length_km)
   const effort = estimateEffort({ distance_km: route.length_km, ascent_m: ascent, max_alt_m: stats.max_alt_m, sac: grade, stages_km: stagesKm })
   const [lat, lng] = middleOf(route.chains)
+  // Точки стоят вдоль маршрута с равным шагом: доля точек внутри контура — доля длины маршрута в горах.
+  const ranges = context.mountains ? mountainSystemsOf(flatPoints, context.mountains) : []
   return {
     record: {
       source_id: qid,
@@ -238,6 +243,7 @@ export async function processTrail(qid: string, relation: number, context: Trail
       ...(grade ? { grade } : {}),
       ...(effort ? { days: effort.days, ...(effort.days_source === 'estimate' ? { days_estimated: true } : {}), effort_km: effort.effort_km, effort: effort.step, ...(effort.step_by_grade ? { effort_by_grade: true } : {}) } : {}),
       ...(months ? { months } : {}),
+      ...(ranges.length ? { ranges } : {}),
     },
     route: { length_km: route.length_km, continuity: route.continuity, loop: route.loop, ways: route.ways, sac_km: route.sac_km, tags: route.tags, chains: route.chains.length, stages_km: stagesKm },
     segments: trace,

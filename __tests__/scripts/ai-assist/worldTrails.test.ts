@@ -9,6 +9,7 @@ import { type AiWorldTrail, LOAD_STEP_RU, LOAD_STEPS, monthRanges, monthsLabelRu
 import type { AiSource } from '@/api/aiAssist/types'
 import { asksForWorldTrails, borrowedPlaceWords, gazetteerPlace, gazetteerWords, namesTrail, ownPlaceNames, selectWorldTrails, titleKeys, type WorldCandidate } from '@/scripts/ai-assist/worldTrails'
 import { toTrailCard, trailTitle } from '@/scripts/ai-index/world/cards'
+import { MOUNTAIN_SYSTEMS } from '@/scripts/ai-index/world/mountains'
 
 import { WORLD_OPEN_LAYER, WORLD_OSM_LAYER, worldFakeVector } from '../../fixtures/worldTrails'
 
@@ -500,6 +501,26 @@ describe('маршруты мира: подбор второго яруса', ()
       expect(found('Hiking trail in Switzerland')).toEqual(['swiss'])
     })
 
+    // #3683: до правки «в Саксонской Швейцарии» отдавал маршруты Швейцарии (21 на полном индексе), а «in Saxon
+    // Switzerland» — пустой блок: совпадение по одному слову побеждало составное название.
+    it.each(['Пеший маршрут в Саксонской Швейцарии', 'Саксонская Швейцария: пеший маршрут', 'Hiking trail in Saxon Switzerland', 'Szlak pieszy w Szwajcarii Saksońskiej', 'Szlak pieszy w Saksońskiej Szwajcarii'])(
+      'составное название: «%s» — маршрут Саксонской Швейцарии, а не Швейцарии',
+      (question) => {
+        expect(found(question)).toEqual(['malerweg'])
+      },
+    )
+
+    it('составного места газеттир не знает — блока нет: страна с тем же словом его не заменяет', () => {
+      expect(found('Пеший маршрут в Чешской Швейцарии')).toEqual([])
+      expect(found('Пеший маршрут в Саксонской Швейцарии в Германии')).toEqual(['malerweg'])
+    })
+
+    it('составное название уже своего главного слова: остаются только маршруты места с обоими словами', () => {
+      expect(found('Пеший маршрут в Высоких Татрах')).toEqual(['tatra'])
+      expect(found('Пеший маршрут в Грайских Альпах')).toEqual(['graian-only', 'tmb'])
+      expect(found('Hiking trail in the Graian Alps')).toEqual(['graian-only', 'tmb'])
+    })
+
     // D2 и второй круг: часть света — не слово газеттира, а отбор по странам этой части света. В первом круге
     // «в Европе … до 100 км» отдавал весь индекс — в блоке стоял Main Range walk (Австралия).
     const EUROPE_UNDER_100 = ['albacete', 'alfold', 'alta', 'gr2013', 'graian-only', 'kungs', 'malerweg', 'norrbotten', 'premuzic', 'schwab', 'sultans', 'swiss', 'tatra', 'tatra-twin', 'tmb', 'whw']
@@ -723,7 +744,7 @@ describe('маршруты мира: подбор второго яруса', ()
       expect(Number(record.distance_km)).toBeGreaterThan(0)
     }
     // В слое — только поля, посчитанные по геометрии OSM: названий и текстов из Википедии в нём нет.
-    const allowed = ['source_id', 'osm_relation', 'distance_km', 'loop', 'lat', 'lng', 'ascent_m', 'descent_m', 'max_alt_m', 'min_alt_m', 'grade', 'days', 'days_estimated', 'effort_km', 'effort', 'effort_by_grade', 'months', 'tag_distance_km']
+    const allowed = ['source_id', 'osm_relation', 'distance_km', 'loop', 'lat', 'lng', 'ascent_m', 'descent_m', 'max_alt_m', 'min_alt_m', 'grade', 'days', 'days_estimated', 'effort_km', 'effort', 'effort_by_grade', 'months', 'tag_distance_km', 'ranges']
     expect([...new Set(records.flatMap((record) => Object.keys(record)))].filter((key) => !allowed.includes(key))).toEqual([])
     // #3465: тег `distance` отношения — ссылка сверки длины там, где длины Wikidata нет; он тоже данные OSM.
     const tagged = records.filter((record) => record.tag_distance_km !== undefined)
@@ -731,6 +752,13 @@ describe('маршруты мира: подбор второго яруса', ()
     for (const record of tagged) expect(Number(record.tag_distance_km)).toBeGreaterThan(0)
     const terms = fs.readFileSync(path.join(publicDir, WORLD_OSM_LAYER_PUBLIC_PATH.replace(/\.jsonl$/, '-LICENSE.txt')), 'utf8')
     expect(terms).toContain('tag_distance_km')
+    // #3684: привязка к горной системе посчитана по геометрии OSM и контуру Natural Earth (общественное достояние).
+    const bound = records.filter((record) => record.ranges !== undefined)
+    expect(bound.length).toBeGreaterThan(100)
+    const systems = new Set(MOUNTAIN_SYSTEMS.map((system) => system.id))
+    for (const record of bound) expect((record.ranges as string[]).every((id) => systems.has(id)) && (record.ranges as string[]).length > 0).toBe(true)
+    for (const id of new Set(bound.flatMap((record) => record.ranges as string[]))) expect(terms).toContain(id)
+    expect(terms).toContain('Natural Earth')
     for (const required of ['Open Database License (ODbL) 1.0', 'https://opendatacommons.org/licenses/odbl/1-0/', '© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright', 'Copernicus WorldDEM-30', 'POWER Project', `${records.length} `]) {
       expect(terms).toContain(required)
     }

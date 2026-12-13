@@ -79,7 +79,7 @@ export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   CA: ['Канада', 'Kanada', 'Canada'],
   BR: ['Бразилия', 'Бразілія', 'Бразилія', 'Brazylia', 'Brazil'],
   AU: ['Австралия', 'Аўстралія', 'Австралія', 'Australia'],
-  AE: ['ОАЭ', 'ААЭ', 'ОАЕ', 'ZEA', 'UAE', 'Эмираты', 'Эміраты', 'Емірати', 'Emiraty', 'Emirates'],
+  AE: ['ОАЭ', 'ААЭ', 'ОАЕ', 'ZEA', 'UAE', 'Эмираты', 'Эміраты', 'Емірати', 'Emiraty', 'Emirates', 'Объединённые Арабские Эмираты', 'Аб’яднаныя Арабскія Эміраты', 'Об’єднані Арабські Емірати', 'Zjednoczone Emiraty Arabskie', 'United Arab Emirates'],
   EG: ['Египет', 'Егіпет', 'Єгипет', 'Egipt', 'Egypt'],
   ME: ['Черногория', 'Чарнагорыя', 'Чорногорія', 'Czarnogóra', 'Montenegro'],
   GB: ['Великобритания', 'Вялікабрытанія', 'Британия', 'Брытанія', 'Британія', 'Brytania', 'Britain', 'Велика Британія', 'Wielka Brytania', 'United Kingdom', 'Сполучене Королівство'],
@@ -107,6 +107,12 @@ export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   PE: ['Перу', 'Peru'],
   CL: ['Чили', 'Чылі', 'Чилі', 'Chile'],
   NZ: ['Новая Зеландия', 'Новая Зеландыя', 'Нова Зеландія', 'Nowa Zelandia', 'New Zealand'],
+  // Страны каталога квестов, добавленные после сверки таблицы (#3768): без записи тест таблицы стоял красным.
+  LK: ['Шри-Ланка', 'Шры-Ланка', 'Шрі-Ланка', 'Sri Lanka', 'Ланка', 'Lanka'],
+  TN: ['Тунис', 'Туніс', 'Tunezja', 'Tunisia'],
+  TJ: ['Таджикистан', 'Таджыкістан', 'Tadżykistan', 'Tajikistan'],
+  AR: ['Аргентина', 'Аргенціна', 'Argentyna', 'Argentina'],
+  MY: ['Малайзия', 'Малайзія', 'Malezja', 'Malaysia'],
 }
 
 export type Continent = 'europe' | 'asia' | 'africa' | 'north-america' | 'south-america' | 'oceania'
@@ -127,10 +133,10 @@ export const CONTINENT_COUNTRIES: Readonly<Record<Continent, readonly string[]>>
     'BY', 'PL', 'UA', 'RU', 'DE', 'FR', 'IT', 'ES', 'CZ', 'SK', 'HU', 'RO', 'LT', 'LV', 'EE', 'MD', 'AT', 'CH', 'NL', 'BE', 'LU', 'FI', 'SE', 'NO', 'DK', 'PT', 'GR',
     'RS', 'HR', 'SI', 'BA', 'MK', 'AL', 'BG', 'ME', 'GB', 'IE', 'IS', 'MT', 'AD', 'LI', 'MC', 'XK', 'IM',
   ],
-  asia: ['TR', 'KZ', 'GE', 'AM', 'AZ', 'CY', 'IL', 'JO', 'LB', 'IR', 'UZ', 'KG', 'TH', 'VN', 'JP', 'KR', 'MN', 'CN', 'IN', 'AE', 'ID', 'NP', 'SG', 'LA', 'TW', 'HK'],
-  africa: ['EG', 'MA', 'ZA'],
+  asia: ['TR', 'KZ', 'GE', 'AM', 'AZ', 'CY', 'IL', 'JO', 'LB', 'IR', 'UZ', 'KG', 'TH', 'VN', 'JP', 'KR', 'MN', 'CN', 'IN', 'AE', 'ID', 'NP', 'SG', 'LA', 'TW', 'HK', 'LK', 'TJ', 'MY'],
+  africa: ['EG', 'MA', 'ZA', 'TN'],
   'north-america': ['US', 'CA', 'MX', 'CU', 'GL'],
-  'south-america': ['BR', 'EC', 'PE', 'CL'],
+  'south-america': ['BR', 'EC', 'PE', 'CL', 'AR'],
   oceania: ['AU', 'NZ'],
 }
 

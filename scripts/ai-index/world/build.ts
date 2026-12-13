@@ -10,6 +10,9 @@
  *              По умолчанию — эталоны и --sample 30; полная сборка — только с явным --all
  *   embed    — chunks.jsonl → vectors.f16 той же моделью, что у индекса сайта (--model)
  *   manifest — проверка артефакта: лицензии и атрибуции источников, отпечатки слоёв
+ *   mountains — выжимка контуров горных систем из слоя Natural Earth «Geography Regions Polygons» 1:10m
+ *              (--source <ne_10m_geography_regions_polys.geojson>) → scripts/ai-index/world/mountain-systems.json;
+ *              нужна, когда меняется перечень систем: сборка индекса читает готовую выжимку и сеть не трогает
  *
  * Опции: --out <dir> (.codex-temp/3357), --dist <dir> (<out>/dist), --dem glo30|glo90 (glo30),
  *        --sample <n>, --ids Q24777,Q965998, --all, --model <ключ>, --dem-cache-gb <n> (4),
@@ -24,7 +27,7 @@ import { fileURLToPath } from 'node:url'
 
 import { parseArgs } from '../build.ts'
 import { createEmbedder } from '../embed.ts'
-import { encodeVectors, readJsonl, writeJsonl } from '../format.ts'
+import { encodeVectors, readJsonl, sha256Hex, writeJsonl } from '../format.ts'
 import { resolveModel } from '../models.ts'
 import {
   type OpenLayerRecord,
@@ -38,6 +41,7 @@ import {
   writeWorldIndex,
 } from './cards.ts'
 import { DEM_PRODUCTS, DemReader, pruneDemCache } from './dem.ts'
+import { extractContours, loadMountainContours, MOUNTAIN_CONTOURS_FILE, MOUNTAIN_MIN_SHARE, type MountainContourFile } from './mountains.ts'
 import { NetworkError, newStats, OfflineError, readJson, sleep, writeJson } from './net.ts'
 import { fetchTaggedRelations, OVERPASS_ENDPOINT } from './overpass.ts'
 import { ASCENT_PARAMS, candidatesToTry, joinList, lengthMismatch, type ListEntry, processTrail, referenceLengthKm, toOpenRecord, type TrailResult, withoutAscent } from './pipeline.ts'
@@ -197,6 +201,25 @@ interface RunSummary {
 type Target = { qid: string; relation: number; candidates: number[]; wd_length_km?: number; tag_distance_km?: number }
 
 /**
+ * Порядок прохода: эталоны всегда и первыми — по ним решается, идёт ли набор высоты в карточки. Длины для
+ * сверки эталон берёт из своей строки перечня: без них запись эталона теряла тег `distance` (#3465), и
+ * карточка Camino Francés — длина Wikidata не указана — оставалась без длины и дней.
+ */
+export const trailTargets = (targets: readonly Target[]): Target[] => [
+  ...REFERENCE_TRAILS.map((reference): Target => {
+    const row = targets.find((target) => target.qid === reference.qid)
+    return {
+      qid: reference.qid,
+      relation: reference.relation,
+      candidates: [reference.relation],
+      ...(row?.wd_length_km !== undefined ? { wd_length_km: row.wd_length_km } : {}),
+      ...(row?.tag_distance_km !== undefined ? { tag_distance_km: row.tag_distance_km } : {}),
+    }
+  }),
+  ...targets.filter((target) => !REFERENCE_TRAILS.some((reference) => reference.qid === target.qid)),
+]
+
+/**
  * Вежливость к Overpass: потолок объёма и числа запросов на проход (правило основного экземпляра — меньше
  * 1 ГБ и 10 000 запросов в сутки, https://wiki.openstreetmap.org/wiki/Overpass_API), а при недоступном
  * сервере — растущие паузы и остановка прохода вместо непрерывных повторов. Кэш возобновляемый: следующий
@@ -222,6 +245,7 @@ async function runTrails(paths: Paths, flags: Record<string, string | boolean>, 
   let endpoint = 0
   const stats = { overpass: newStats(), dem: newStats(), climate: newStats() }
   const dem = new DemReader({ product, rawDir: paths.raw, stats: stats.dem, log })
+  const mountains = loadMountainContours().systems
   const started = Date.now()
   const results = new Map<string, TrailResult>()
   const skipped: RunSummary['skipped'] = []
@@ -229,9 +253,7 @@ async function runTrails(paths: Paths, flags: Record<string, string | boolean>, 
   let stopped: string | null = flags.offline === true ? 'сеть Overpass закрыта флагом --offline' : null
   let failures = 0
   let attempts = 0
-  // Эталоны считаются всегда и первыми: по ним решается, идёт ли набор высоты в карточки.
-  const references: Target[] = REFERENCE_TRAILS.map((reference) => ({ qid: reference.qid, relation: reference.relation, candidates: [reference.relation] }))
-  const wanted = [...references, ...targets.filter((target) => !REFERENCE_TRAILS.some((reference) => reference.qid === target.qid))]
+  const wanted = trailTargets(targets)
   for (const [index, target] of wanted.entries()) {
     if (!stopped && (stats.overpass.bytes >= maxBytes || attempts >= maxRequests)) {
       stopped = `потолок прохода Overpass: ${Math.round(stats.overpass.bytes / 1e6)} МБ, запросов ${attempts}`
@@ -249,6 +271,7 @@ async function runTrails(paths: Paths, flags: Record<string, string | boolean>, 
           rawDir: paths.raw,
           profileDir: path.join(paths.work, 'profiles'),
           dem,
+          mountains,
           stats,
           log,
           overpass: endpoints[endpoint],
@@ -333,7 +356,14 @@ async function runBuild(paths: Paths, flags: Record<string, string | boolean>): 
   const records: OsmLayerRecord[] = [...results.values()].map((result) => (summary.ascent_calibrated ? result.record : withoutAscent(result.record)))
   if (!summary.ascent_calibrated) log('набор высоты не сошёлся с эталонами: в карточках нет набора, дней и ступени нагрузки')
   const product = flags.dem === 'glo90' ? 'glo90' : 'glo30'
-  const manifest = writeWorldIndex(paths.dist, { osm: records, open, dem: DEM_PRODUCTS[product].label, ascent: ASCENT_PARAMS[product] })
+  const contours = loadMountainContours()
+  const manifest = writeWorldIndex(paths.dist, {
+    osm: records,
+    open,
+    dem: DEM_PRODUCTS[product].label,
+    ascent: ASCENT_PARAMS[product],
+    mountains: { min_share: MOUNTAIN_MIN_SHARE, systems: contours.systems.map((system) => system.id), source_sha256: contours.source_sha256 },
+  })
   writeJson(path.join(paths.work, 'build-summary.json'), { summary, manifest: { trails: manifest.trails, chunks: manifest.chunks } })
   console.log(JSON.stringify({ ...summary, written: { trails: manifest.trails, chunks: manifest.chunks, dist: paths.dist } }, null, 2))
   const problems = verifyWorldIndex(paths.dist)
@@ -357,6 +387,31 @@ async function runEmbed(paths: Paths, flags: Record<string, string | boolean>): 
   return verifyWorldIndex(paths.dist).length ? 1 : 0
 }
 
+/** Слой Natural Earth, из которого берутся контуры: файл репозитория nvkelso/natural-earth-vector. */
+const MOUNTAIN_SOURCE_FILE = 'geojson/ne_10m_geography_regions_polys.geojson'
+
+function runMountains(flags: Record<string, string | boolean>): number {
+  if (typeof flags.source !== 'string') throw new Error(`нужен --source <файл слоя Natural Earth ${MOUNTAIN_SOURCE_FILE}>`)
+  const body = fs.readFileSync(flags.source)
+  const systems = extractContours((JSON.parse(body.toString('utf8')) as { features: Parameters<typeof extractContours>[0] }).features)
+  const file: MountainContourFile = {
+    source: 'Natural Earth — Geography Regions Polygons, 1:10m (ne_10m_geography_regions_polys), объекты класса Range/mtn',
+    source_url: 'https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-physical-labels/',
+    source_file: `https://github.com/nvkelso/natural-earth-vector/blob/master/${MOUNTAIN_SOURCE_FILE}`,
+    source_sha256: sha256Hex(body),
+    license: 'Public domain',
+    license_url: 'https://www.naturalearthdata.com/about/terms-of-use/',
+    extracted_at: new Date().toISOString().slice(0, 10),
+    systems,
+  }
+  // Кольцо — одной строкой: файл читается глазами и даёт короткий diff при смене одной системы.
+  const lines = systems.map((system) => `    {"id": ${JSON.stringify(system.id)}, "polygons": ${JSON.stringify(system.polygons)}}`)
+  const head = JSON.stringify({ ...file, systems: [] }, null, 2).replace(/\n {2}"systems": \[\]\n}$/, '')
+  fs.writeFileSync(MOUNTAIN_CONTOURS_FILE, `${head}\n  "systems": [\n${lines.join(',\n')}\n  ]\n}\n`)
+  console.log(JSON.stringify({ file: MOUNTAIN_CONTOURS_FILE, systems: systems.map((system) => ({ id: system.id, polygons: system.polygons.length, points: system.polygons.flat(2).length })), source_sha256: file.source_sha256 }, null, 2))
+  return 0
+}
+
 export async function main(argv: string[]): Promise<number> {
   const { command, flags } = parseArgs(argv)
   const paths = pathsOf(flags)
@@ -367,13 +422,14 @@ export async function main(argv: string[]): Promise<number> {
   if (command === 'refs') return runRefs(paths, flags)
   if (command === 'build') return runBuild(paths, flags)
   if (command === 'embed') return runEmbed(paths, flags)
+  if (command === 'mountains') return runMountains(flags)
   if (command === 'manifest') {
     const problems = verifyWorldIndex(paths.dist)
     problems.forEach((problem) => console.log(problem))
     if (!problems.length) console.log(fs.readFileSync(path.join(paths.dist, WORLD_MANIFEST_FILE), 'utf8'))
     return problems.length ? 1 : 0
   }
-  console.error('команды: list | refs | build | embed | manifest (см. шапку scripts/ai-index/world/build.ts)')
+  console.error('команды: list | refs | build | embed | manifest | mountains (см. шапку scripts/ai-index/world/build.ts)')
   return 2
 }
 
