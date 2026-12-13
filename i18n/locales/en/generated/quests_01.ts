@@ -494,6 +494,7 @@ export const questsGenerated1 = {
   "components.quests.QuestReviewPhotoUploadList.retryA11y": "Retry uploading photo {{value1}}",
   "components.quests.QuestReviewPhotoUploadList.summary": "Uploaded {{value1}} of {{value2}}",
   "components.quests.QuestReviewPhotoUploadList.failedHint": "Your review is saved. Tap “Retry” on the photo that didn't upload.",
+  "components.quests.QuestReviewsModal.ratingLabel": "Rating: {{rating}} out of 5",
   "components.quests.QuestReviewsModal.photosLabel": "Player photos",
   "components.quests.QuestReviewsModal.photoAlt": "Photo from a quest review",
   "components.quests.questWizardStepCard.inaccuracy.action": "This point has changed",

@@ -12,7 +12,8 @@ import { useQuestReviews } from '@/hooks/useQuestsApi'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { QuestReview } from '@/api/quests'
-import { formatDate, translate as i18nT } from '@/i18n'
+import { formatDate, formatNumber, translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
 
 const FullscreenGallery = lazy(() => import('@/components/travel/FullscreenGallery'))
 
@@ -37,6 +38,7 @@ function ReviewItem({ review, styles, onPhotoPress }: {
   styles: ReturnType<typeof createStyles>
   onPhotoPress: (review: QuestReview, index: number) => void
 }) {
+  const { t } = useTranslation()
   const dateText = formatReviewDate(review.createdAt)
   // #2133 (Apple 1.2): жалоба/скрытие отзыва; автор с #2163/#2169 — блокировка и
   // скрытое меню на своём отзыве. Фото отзыва покрывает жалоба на сам отзыв.
@@ -55,7 +57,17 @@ function ReviewItem({ review, styles, onPhotoPress }: {
             </Text>
             {dateText ? <Text style={styles.reviewDate}>{dateText}</Text> : null}
           </View>
-          <StarRating rating={review.rating} size="small" showValue={false} showCount={false} />
+          <View
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={t('quests:components.quests.QuestReviewsModal.ratingLabel', {
+              rating: formatNumber(review.rating),
+            })}
+          >
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+              <StarRating rating={review.rating} size="small" showValue={false} showCount={false} />
+            </View>
+          </View>
           <ContentSafetyActions
             contentRef={safetyRef}
             authorName={review.authorName}

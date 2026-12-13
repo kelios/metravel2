@@ -494,6 +494,7 @@ export const questsGenerated1 = {
   "components.quests.QuestReviewPhotoUploadList.retryA11y": "Ponów przesyłanie zdjęcia {{value1}}",
   "components.quests.QuestReviewPhotoUploadList.summary": "Przesłano {{value1}} z {{value2}}",
   "components.quests.QuestReviewPhotoUploadList.failedHint": "Opinia zapisana. Naciśnij „Ponów” przy zdjęciu, którego nie przesłano.",
+  "components.quests.QuestReviewsModal.ratingLabel": "Ocena: {{rating}} z 5",
   "components.quests.QuestReviewsModal.photosLabel": "Zdjęcia gracza",
   "components.quests.QuestReviewsModal.photoAlt": "Zdjęcie z opinii o queście",
   "components.quests.questWizardStepCard.inaccuracy.action": "Punkt się zmienił",

@@ -1,8 +1,9 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePathname, useRouter } from 'expo-router';
 import HeaderContextBar from '@/components/layout/HeaderContextBar';
+import { i18n } from '@/i18n';
 
 jest.mock('@/stores/mapPanelStore', () => {
   const actual = jest.requireActual('@/stores/mapPanelStore');
@@ -114,6 +115,33 @@ describe('HeaderContextBar', () => {
       backToPath: null,
       items: [],
     });
+  });
+
+  it.each([
+    ['/contact', 'Kontakty'],
+    ['/login', 'Zaloguj się'],
+  ])('#4012: names the visible and accessible Polish home breadcrumb on %s', async (path, label) => {
+    await i18n.changeLanguage('pl');
+    try {
+      (usePathname as jest.Mock).mockReturnValue(path);
+      useBreadcrumbModel.mockReturnValue({
+        showBreadcrumbs: true,
+        pageContextTitle: 'Strona główna',
+        currentTitle: label,
+        backToPath: '/',
+        items: [{ path, label }],
+      });
+
+      const { getByRole, queryByText } = await renderWithClient(<HeaderContextBar />);
+      const homeCrumb = getByRole('button', { name: 'Strona główna' });
+
+      expect(within(homeCrumb).getByText('Strona główna')).toBeTruthy();
+      expect(queryByText('Dom')).toBeNull();
+      await fireEvent.press(homeCrumb);
+      expect(mockPush).toHaveBeenCalledWith('/');
+    } finally {
+      await i18n.changeLanguage('ru');
+    }
   });
 
   it('should hide context bar on desktop home (page name already in nav)', async () => {

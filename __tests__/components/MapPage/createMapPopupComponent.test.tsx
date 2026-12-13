@@ -2,8 +2,10 @@ jest.mock('@/hooks/useQuestContentLocale', () => ({ useQuestContentLocale: () =>
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { Platform } from 'react-native';
 import { createRootRegistry } from '@/__tests__/helpers/rawRootLifecycle';
+import { resources } from '@/i18n/resources';
 
 const registry = createRootRegistry();
 const renderer = {
@@ -392,6 +394,53 @@ describe('createMapPopupComponent open article on native', () => {
       allowRelative: true,
       baseUrl: 'https://metravel.by',
     });
+  });
+});
+
+describe('quest map popup opens the quest page without starting it (#4048)', () => {
+  const popupKey = 'components.MapPage.Map.createMapPopupComponent' as const;
+
+  it('uses the open action for both labels, closes the popup and preserves the Vienna quest route', async () => {
+    jest.clearAllMocks();
+    mockUseSavedPointToggle.mockReturnValue({
+      isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn(),
+    });
+    const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {} });
+    const order: string[] = [];
+    const closePopup = jest.fn(() => order.push('close'));
+    (router.push as jest.Mock).mockImplementationOnce(() => order.push('push'));
+    await React.act(() => {
+      renderer.createRoot().render(<Popup closePopup={closePopup} point={{
+        id: 'quest-1',
+        coord: '48.208,16.372',
+        address: 'Vienna trail',
+        questMeta: { id: 'vienna-test-trail', cityId: '99', title: 'Vienna trail' },
+      }} />);
+    });
+    const action = mockPlacePopupCard.mock.calls.at(-1)?.[0].primaryActionOverride;
+    expect(action).toEqual(expect.objectContaining({
+      label: `map:${popupKey}.openQuest`,
+      accessibilityLabel: `map:${popupKey}.openQuest`,
+      tooltip: `map:${popupKey}.openQuestPage`,
+      icon: 'arrow-right',
+    }));
+    expect(router.push).not.toHaveBeenCalled();
+    await React.act(() => action.onPress());
+    expect(order).toEqual(['close', 'push']);
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/quests/99/vienna-test-trail');
+  });
+
+  it.each([
+    ['ru', 'Открыть квест', 'Открыть страницу квеста'],
+    ['be', 'Адкрыць квэст', 'Адкрыць старонку квэста'],
+    ['uk', 'Відкрити квест', 'Відкрити сторінку квесту'],
+    ['pl', 'Otwórz quest', 'Otwórz stronę questu'],
+    ['en', 'Open quest', 'Open the quest page'],
+  ] as const)('distinguishes navigation from the actual start in %s', (locale, label, tooltip) => {
+    expect(resources[locale].map[`${popupKey}.openQuest`]).toBe(label);
+    expect(resources[locale].map[`${popupKey}.openQuestPage`]).toBe(tooltip);
+    expect(resources[locale].quests['components.quests.questWizardStepCard.nachat_kvest_2847e749']).not.toBe(label);
   });
 });
 

@@ -9,6 +9,7 @@ import { fireEvent, render as rtlRender } from '@testing-library/react-native'
 import { createQueryWrapper } from '../../helpers/testQueryClient'
 import QuestReviewsModal from '@/components/quests/QuestReviewsModal'
 import type { QuestReview } from '@/api/quests'
+import { i18n } from '@/i18n'
 
 // #2133: меню жалобы в рендере зовёт мутации блокировки — нужен QueryClient, как в приложении.
 const render = async (ui: Parameters<typeof rtlRender>[0]) =>
@@ -157,5 +158,41 @@ describe('QuestReviewsModal photos', () => {
     expect(view.getByTestId('quest-review-item-1')).toBeTruthy()
     expect(view.queryByTestId('quest-review-photos-1')).toBeNull()
     expect(view.queryByText('Фото игрока')).toBeNull()
+  })
+})
+
+
+describe('QuestReviewsModal rating accessibility (#4037)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('ru')
+  })
+
+  it.each([
+    ['ru', 'Оценка: 5 из 5', 'Оценка: 2 из 5'],
+    ['be', 'Ацэнка: 5 з 5', 'Ацэнка: 2 з 5'],
+    ['uk', 'Оцінка: 5 з 5', 'Оцінка: 2 з 5'],
+    ['pl', 'Ocena: 5 z 5', 'Ocena: 2 z 5'],
+    ['en', 'Rating: 5 out of 5', 'Rating: 2 out of 5'],
+  ])('exposes each score once and hides its visual glyphs in %s', async (locale, full, partial) => {
+    await i18n.changeLanguage(locale)
+    mockReviews = [baseReview(), baseReview({ id: 2, rating: 2 })]
+
+    const view = await render(<QuestReviewsModal questId="minsk-cmok" visible onClose={jest.fn()} />)
+
+    expect(view.getAllByRole('image', { name: full })).toHaveLength(1)
+    expect(view.getAllByRole('image', { name: partial })).toHaveLength(1)
+    expect(view.queryByText('★')).toBeNull()
+    expect(view.queryByText('☆')).toBeNull()
+    expect(view.getAllByText('★', { includeHiddenElements: true })).toHaveLength(7)
+    expect(view.getAllByText('☆', { includeHiddenElements: true })).toHaveLength(3)
+  })
+
+  it('does not expose a rating when there are no reviews', async () => {
+    mockReviews = []
+    const view = await render(<QuestReviewsModal questId="minsk-cmok" visible onClose={jest.fn()} />)
+
+    expect(view.getByTestId('quest-reviews-empty')).toBeTruthy()
+    expect(view.queryByRole('image', { name: /оценка/i })).toBeNull()
+    expect(view.queryByTestId('star-rating', { includeHiddenElements: true })).toBeNull()
   })
 })

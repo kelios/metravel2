@@ -780,7 +780,7 @@ const PlacePopupCard: React.FC<Props> = ({
       ) : null}
       <View style={styles.actionsStack}>
         {primaryActionOverride && primaryAction ? (
-          // Feature popups (e.g. quest «Начать квест») keep the prominent CTA button;
+          // Feature popups (e.g. quest details) keep the prominent CTA button;
           // they don't expose the route/article/save/nav action set below.
           <CardActionPressable
             accessibilityLabel={primaryAction.accessibilityLabel}

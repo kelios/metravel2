@@ -494,6 +494,7 @@ export const questsGenerated1 = {
   "components.quests.QuestReviewPhotoUploadList.retryA11y": "Паўтарыць загрузку фота {{value1}}",
   "components.quests.QuestReviewPhotoUploadList.summary": "Загружана {{value1}} з {{value2}}",
   "components.quests.QuestReviewPhotoUploadList.failedHint": "Водгук захаваны. Націсніце «Паўтарыць» каля фота, якое не загрузілася.",
+  "components.quests.QuestReviewsModal.ratingLabel": "Ацэнка: {{rating}} з 5",
   "components.quests.QuestReviewsModal.photosLabel": "Фота гульца",
   "components.quests.QuestReviewsModal.photoAlt": "Фота з водгуку пра квэст",
   "components.quests.questWizardStepCard.inaccuracy.action": "Кропка змянілася",

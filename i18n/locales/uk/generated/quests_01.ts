@@ -494,6 +494,7 @@ export const questsGenerated1 = {
   "components.quests.QuestReviewPhotoUploadList.retryA11y": "Повторити завантаження фото {{value1}}",
   "components.quests.QuestReviewPhotoUploadList.summary": "Завантажено {{value1}} з {{value2}}",
   "components.quests.QuestReviewPhotoUploadList.failedHint": "Відгук збережено. Натисніть «Повторити» біля фото, яке не завантажилося.",
+  "components.quests.QuestReviewsModal.ratingLabel": "Оцінка: {{rating}} з 5",
   "components.quests.QuestReviewsModal.photosLabel": "Фото гравця",
   "components.quests.QuestReviewsModal.photoAlt": "Фото з відгуку про квест",
   "components.quests.questWizardStepCard.inaccuracy.action": "Точка змінилася",

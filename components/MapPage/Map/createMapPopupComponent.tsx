@@ -611,7 +611,7 @@ export const createMapPopupComponent = ({
       return parts.length ? parts.join(' · ') : undefined;
     }, [questMeta]);
 
-    const handleStartQuest = useCallback(() => {
+    const handleOpenQuest = useCallback(() => {
       if (!questMeta) return;
       const cityId = String(questMeta.cityId ?? '').trim();
       const id = String(questMeta.id ?? '').trim();
@@ -675,11 +675,11 @@ export const createMapPopupComponent = ({
           primaryActionOverride={
             isQuest
               ? {
-                  label: i18nT('map:components.MapPage.Map.createMapPopupComponent.nachat_kvest_aaf2fcf4'),
-                  icon: 'play',
-                  onPress: handleStartQuest,
-                  accessibilityLabel: i18nT('map:components.MapPage.Map.createMapPopupComponent.nachat_kvest_aaf2fcf4'),
-                  tooltip: i18nT('map:components.MapPage.Map.createMapPopupComponent.pereyti_k_prohozhdeniyu_kvesta_d1d35a62'),
+                  label: i18nT('map:components.MapPage.Map.createMapPopupComponent.openQuest'),
+                  icon: 'arrow-right',
+                  onPress: handleOpenQuest,
+                  accessibilityLabel: i18nT('map:components.MapPage.Map.createMapPopupComponent.openQuest'),
+                  tooltip: i18nT('map:components.MapPage.Map.createMapPopupComponent.openQuestPage'),
                 }
               : undefined
           }

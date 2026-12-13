@@ -208,6 +208,16 @@ describe('i18n resources', () => {
     }
   })
 
+  it('uses the same English Recently viewed label for the screen, breadcrumb and accessible navigation (#4105)', () => {
+    const t = getFixedTranslator('en')
+    const label = 'Recently viewed'
+    expect(t('shared:app.tabs.history.vy_smotreli_e2be38ed')).toBe(label)
+    expect(t('shared:app.tabs.history.vy_smotreli_metravel_b6568942')).toBe(`${label} | MeTravel`)
+    expect(t('navigationStatic:breadcrumb.history')).toBe(label)
+    expect(t('navigationStatic:components.layout.bottomDockModel.vy_smotreli_b91d245f')).toBe(label)
+    expect(t('navigationStatic:components.layout.bottomDockModel.vy_smotreli_istoriya_prosmotrov_1ce8007f')).toBe(label)
+  })
+
   it('keeps layout and executable templates out of translation resources', () => {
     const violations: string[] = []
     for (const [locale, localeResources] of Object.entries(resources)) {
