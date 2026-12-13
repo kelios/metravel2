@@ -46,6 +46,11 @@ export type BreakpointBlockStyle = Pick<
   | 'letterSpacing'
   // `'none' | 'flex'` — показ узла от брейкпоинта (иконка чипа с ширины планшета, #2157)
   | 'display'
+  // Чип ↔ текстовая ссылка: рамка и подчёркивание (`catalogEntryLinksLayout.ts`).
+  // CSS-сокращение `border-width` с `!important` перекрывает четыре стороны RNW;
+  // `text-decoration-line` с `!important` — линию из сокращения `text-decoration`.
+  | 'borderWidth'
+  | 'textDecorationLine'
 >
 
 export type BreakpointBlock = { narrow: BreakpointBlockStyle; wide: BreakpointBlockStyle }

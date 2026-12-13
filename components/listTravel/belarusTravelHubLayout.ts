@@ -1,6 +1,7 @@
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { METRICS } from '@/constants/layout'
 import { buildBreakpointLayoutCss, defineBreakpointLayout } from '@/utils/breakpointLayout'
+import { CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS } from './catalogEntryLinksLayout'
 
 /**
  * Шапка хаба `/travelsby` по брейкпоинту 768 px — единственный источник значений,
@@ -8,8 +9,9 @@ import { buildBreakpointLayoutCss, defineBreakpointLayout } from '@/utils/breakp
  *
  * Телефон: колонка — подпись, заголовок, описание целиком, ссылки на каталоги.
  * С 768 px шапка — один ряд: заголовок, описание в одну строку, «Подробнее» и
- * ссылки на каталоги; полная шапка отодвигала подборки и каталог на ~250 px.
- * Ряд переносится: на узкой колонке ссылки уходят на вторую строку.
+ * текстовые ссылки на каталоги (`CatalogEntryLinks variant="adaptive"`); полная
+ * шапка отодвигала подборки и каталог на ~250 px. Ряд переносится: на колонке
+ * уже ~960 px (окно меньше ~1400 px с панелью фильтров) ссылки уходят на вторую строку.
  *
  * React читает значения по живой ширине, первый кадр до гидратации —
  * `BELARUS_HUB_FIRST_FRAME_CSS`, который хаб выводит рядом с собой: правило
@@ -45,10 +47,11 @@ export const BELARUS_HUB_LAYOUT = defineBreakpointLayout({
     },
     eyebrow: { narrow: { display: 'flex' }, wide: { display: 'none' } },
     title: { narrow: typeScale(typography.scale.display), wide: typeScale(typography.scale.h1) },
-    // Свёрнутое описание: в ряду забирает свободное место и ужимается до 200 px.
+    // Свёрнутое описание: в ряду забирает свободное место и ужимается до 160 px —
+    // с текстовыми ссылками на каталоги ряд помещается и на 1440 px с панелью фильтров.
     lead: {
       narrow: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
-      wide: { flexGrow: 1, flexShrink: 1, flexBasis: 200 },
+      wide: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
     },
     leadToggle: { narrow: { display: 'none' }, wide: { display: 'flex' } },
   },
@@ -69,4 +72,9 @@ const LEAD_CLAMP_CSS =
   `[data-bp-layout="${belarusHubLayoutMarker('lead')}"]` +
   '{white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}}'
 
-export const BELARUS_HUB_FIRST_FRAME_CSS = `${buildBreakpointLayoutCss(BELARUS_HUB_LAYOUT)}\n${LEAD_CLAMP_CSS}`
+/** Шапка, обрезка описания и ссылки на каталоги в режиме `adaptive` — всё, что хаб меняет по ширине. */
+export const BELARUS_HUB_FIRST_FRAME_CSS = [
+  buildBreakpointLayoutCss(BELARUS_HUB_LAYOUT),
+  LEAD_CLAMP_CSS,
+  CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS,
+].join('\n')

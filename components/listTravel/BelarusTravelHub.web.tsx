@@ -128,7 +128,7 @@ export default function BelarusTravelHub() {
             {t(showFullLead ? 'sharedStatic:travelsByHub.descriptionLess' : 'sharedStatic:travelsByHub.descriptionMore')}
           </Text>
         </Pressable>
-        <CatalogEntryLinks current="belarus" />
+        <CatalogEntryLinks current="belarus" variant="adaptive" />
       </View>
 
       <View style={styles.section}>

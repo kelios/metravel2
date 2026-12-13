@@ -43,8 +43,8 @@ beforeAll(() => {
     const react = require('react'), rn = require('react-native')
     return {
       __esModule: true,
-      default: ({ href, style, children }: { href: string; style?: object; children: React.ReactNode }) =>
-        react.createElement(rn.View, { href, role: 'link', style }, children),
+      default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) =>
+        react.createElement(rn.View, { ...rest, href, role: 'link' }, children),
     }
   })
   ;({ createElement } = require('react'))
@@ -142,6 +142,45 @@ describe('BelarusTravelHub: шапка в один ряд с 768 px, первы�
     expect(declarationsOf(ssr.querySelector('[data-bp-layout="travelsbyHub-eyebrow"]')!)).toContain('display:flex')
     expect(declarationsOf(ssr.querySelector('[data-bp-layout="travelsbyHub-leadToggle"]')!)).toContain('display:none')
     expect(ssr.querySelector('h1')?.getAttribute('style')).toContain('font-size:32px')
+  })
+
+  it('ссылки на каталоги: на телефоне чипы, с 768 px — текстовые ссылки уже в первом кадре', () => {
+    const { CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS } = require('@/components/listTravel/catalogEntryLinksLayout')
+    expect(CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS).toContain('@media (min-width:768px){')
+    expect(CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS).toContain(
+      '[data-bp-layout="catalogEntryLinks-group"]{flex-wrap:nowrap !important;gap:0px !important;padding-left:0px !important;padding-right:0px !important}',
+    )
+    expect(CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS).toContain(
+      '[data-bp-layout="catalogEntryLinks-link"]{padding-left:8px !important;padding-right:8px !important;border-width:0px !important}',
+    )
+    expect(CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS).toContain(
+      '[data-bp-layout="catalogEntryLinks-linkText"]{text-decoration-line:underline !important}',
+    )
+
+    const ssr = render(false)
+    // Правило первого кадра хаб выводит вместе со своим, а не через общий critical CSS.
+    expect(ssr.querySelector('style')?.textContent).toContain(CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS)
+    const pills = [...ssr.querySelectorAll('[data-bp-layout="catalogEntryLinks-link"]')]
+    expect(pills.map((node) => node.getAttribute('href'))).toEqual(['/search', '/places', '/map', '/search?countries=25'])
+    for (const pill of pills) {
+      expect(declarationsOf(pill)).toContain('border-top-width:1px')
+      expect(declarationsOf(pill)).toContain('padding-left:12px')
+    }
+
+    const wide = render(true)
+    const group = declarationsOf(wide.querySelector('[data-bp-layout="catalogEntryLinks-group"]')!)
+    expect(group).toContain('flex-wrap:nowrap')
+    expect(group).toContain('padding-left:0px')
+    for (const link of wide.querySelectorAll('[data-bp-layout="catalogEntryLinks-link"]')) {
+      expect(declarationsOf(link)).toContain('border-top-width:0px')
+      expect(declarationsOf(link)).toContain('padding-left:8px')
+      // Тач-таргет текстовой ссылки остаётся 44 px.
+      expect(declarationsOf(link)).toContain('min-height:44px')
+    }
+    for (const text of wide.querySelectorAll('[data-bp-layout="catalogEntryLinks-linkText"]')) {
+      // RNW сводит `textDecorationLine` к сокращению `text-decoration`.
+      expect(declarationsOf(text)).toContain('text-decoration:underline')
+    }
   })
 
   it('«Подробнее» в широкой шапке разворачивает описание, «Свернуть» возвращает одну строку', async () => {
