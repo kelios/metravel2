@@ -10236,10 +10236,16 @@ Android/iOS-specific behavior; его отсутствие вне scope не б�
   изоляция параллельных и последовательных ответов; блок без сида —
   `__tests__/hooks/useQuestDiscoverySeed.test.tsx`; статья при общем 503 и обрыве
   сети — `__tests__/components/travel/travelRouteLoader.test.ts`. Контракт —
-  OpenSpec `home-quest-discovery-render-state`.
+  [home-quest-discovery-render-state](../openspec/specs/home-quest-discovery-render-state/spec.md).
 - **Граница:** nginx бэка подменяет `Cache-Control` рендерера своим и ставит
   валидатор; `no-store` для браузера и скрытие маркера на `/` — backend #4049. В `metravel_ssr` урезанный документ не попадает уже сейчас:
   nginx учитывает `no-store` апстрима.
+- **Приёмка 13.12.2026:** аудит и ревью-гейт PASS; локальный SSR ревизии
+  `7063314f9` с подменой квестового API (503 публикации, общий 503, 404, обрыв):
+  `/` — 200, `no-store`, маркер, из текста пропал только блок квестов; статья —
+  200, `no-store`, состояние `error`; `/quests`, `/quests/scenario`, `/en/quests`
+  — 503. Прод на том же sha: главная и статья 200 с блоком квестов и прежними
+  заголовками кэша, маркера нет. Сбой на проде не имитировался.
 - **Решение при повторе:** новая страница, где квесты вторичны, отвечает 503 из-за
   квестового API — reopen #3927 и тот же приём в её loader'е; 503 от шлюза Django
   — backend, через #3926.
