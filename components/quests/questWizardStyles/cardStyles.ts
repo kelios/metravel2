@@ -5,7 +5,7 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
     card: {
         backgroundColor: colors.surface,
         borderRadius: isMobile ? 14 : 16,
-        padding: isMobile ? SPACING.md : SPACING.lg,
+        padding: SPACING.md,
         marginBottom: SPACING.md,
         borderWidth: 0,
         ...Platform.select({
@@ -26,13 +26,13 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
     cardHeader: {
         flexDirection: 'row',
         alignItems: 'flex-start',
-        marginBottom: isMobile ? SPACING.md : SPACING.lg,
-        gap: isMobile ? SPACING.sm : SPACING.md,
+        marginBottom: isMobile ? SPACING.md : SPACING.ms,
+        gap: isMobile ? SPACING.sm : SPACING.ms,
     },
     stepNumber: {
-        width: isMobile ? 38 : 44,
-        height: isMobile ? 38 : 44,
-        borderRadius: isMobile ? 11 : 14,
+        width: isMobile ? 38 : 36,
+        height: isMobile ? 38 : 36,
+        borderRadius: isMobile ? 11 : 10,
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
@@ -51,7 +51,7 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
             default: { backgroundColor: colors.successSoft },
         }),
     },
-    stepNumberText: { fontSize: isMobile ? 14 : 17, fontWeight: '800', color: colors.brandText },
+    stepNumberText: { fontSize: isMobile ? 14 : 15, fontWeight: '800', color: colors.brandText },
     headerContent: { flex: 1 },
     introTitle: {
         fontSize: Math.round(22 * fontScale),
@@ -81,7 +81,7 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
     location: {
         fontSize: 14,
         color: colors.brandText,
-        fontWeight: '600',
+        fontWeight: isMobile ? '600' : '500',
         ...Platform.select({
             web: {
                 cursor: 'pointer',
@@ -91,8 +91,8 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
     },
     completedBadge: {
         borderRadius: 10,
-        width: isMobile ? 32 : 36,
-        height: isMobile ? 32 : 36,
+        width: 32,
+        height: 32,
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
@@ -105,7 +105,7 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
     },
     completedText: { color: colors.success, fontWeight: '800', fontSize: 16 },
 
-    section: { marginBottom: isMobile ? SPACING.md : SPACING.lg },
+    section: { marginBottom: SPACING.md },
     sectionTitle: {
         fontSize: QUEST_DESIGN.sectionTitleSize,
         fontWeight: '700',
@@ -131,7 +131,7 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
     farStepCard: {
         backgroundColor: colors.backgroundSecondary,
         borderRadius: 14,
-        padding: isMobile ? SPACING.md : SPACING.lg,
+        padding: isMobile ? SPACING.md : SPACING.ms,
         borderWidth: 1,
         borderColor: colors.border,
         gap: SPACING.sm,
@@ -172,7 +172,7 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
     visitorInfoCard: {
         backgroundColor: colors.backgroundSecondary,
         borderRadius: 14,
-        padding: isMobile ? SPACING.md : SPACING.lg,
+        padding: isMobile ? SPACING.md : SPACING.ms,
         borderWidth: 1,
         borderColor: colors.border,
         gap: SPACING.sm,

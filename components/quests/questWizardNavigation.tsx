@@ -110,25 +110,33 @@ export function QuestStepPill(props: StepPillProps) {
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       accessibilityLabel={accessibilityLabel}
-      style={({ hovered }) => [
-        styles.stepPill,
-        compact && styles.compactStepPill,
-        hovered && styles.stepPillHovered,
-        narrow && styles.stepPillNarrow,
-        visualStyle(visual),
-        active && styles.stepPillActive,
-      ]}
+      // Цель касания — прозрачная рамка 44 (#1274); видимая пилюля внутри неё
+      // на desktop ниже, на телефоне заполняет рамку целиком.
+      style={[styles.stepPillTarget, compact && styles.compactStepPillTarget]}
       hitSlop={6}
     >
-      <View style={styles.stepPillGlyph}>
-        <StepGlyph visual={visual} text={indexLabel} size={12} textStyle={styles.stepPillIndex} />
-      </View>
-      <QuestContentText
-        style={[styles.stepPillTitle, titleColor ? { color: titleColor } : null]}
-        numberOfLines={numberOfLines}
-      >
-        {label}
-      </QuestContentText>
+      {({ hovered }) => (
+        <View
+          style={[
+            styles.stepPill,
+            compact && styles.compactStepPill,
+            hovered && styles.stepPillHovered,
+            narrow && styles.stepPillNarrow,
+            visualStyle(visual),
+            active && styles.stepPillActive,
+          ]}
+        >
+          <View style={styles.stepPillGlyph}>
+            <StepGlyph visual={visual} text={indexLabel} size={12} textStyle={styles.stepPillIndex} />
+          </View>
+          <QuestContentText
+            style={[styles.stepPillTitle, titleColor ? { color: titleColor } : null]}
+            numberOfLines={numberOfLines}
+          >
+            {label}
+          </QuestContentText>
+        </View>
+      )}
     </Pressable>
   )
 }

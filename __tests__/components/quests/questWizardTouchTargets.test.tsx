@@ -82,3 +82,36 @@ describe('мастер квеста — тач-таргеты шагового �
     expect(targetStyle(tree).minHeight).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET)
   })
 })
+
+describe('мастер квеста — рамка-таргет и видимая поверхность', () => {
+  // Desktop компактнее видимой частью, а не целью касания: рамка остаётся 44,
+  // на телефоне поверхность заполняет рамку целиком (раскладка телефона прежняя).
+  const flat = (style: unknown) => StyleSheet.flatten(style as any) as any
+
+  it('ряд «Навигация / ▼ / координаты»: рамка 44 на любой ширине', () => {
+    for (const styles of [mobileStyles, desktopStyles]) {
+      expect(flat(styles.navButton).minHeight).toBe(MIN_TOUCH_TARGET)
+      expect(flat(styles.coordsButton).minHeight).toBe(MIN_TOUCH_TARGET)
+      expect(flat(styles.navToggle)).toMatchObject({ width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET })
+    }
+  })
+
+  it('на телефоне поверхность заполняет рамку, на desktop она ниже рамки', () => {
+    expect(flat(mobileStyles.navButtonSurface).minHeight).toBe(MIN_TOUCH_TARGET)
+    expect(flat(mobileStyles.coordsButtonSurface).minHeight).toBe(MIN_TOUCH_TARGET)
+    expect(flat(mobileStyles.navToggleSurface).height).toBe(MIN_TOUCH_TARGET)
+    expect(flat(mobileStyles.stepPill).minHeight).toBe(MIN_TOUCH_TARGET)
+
+    expect(flat(desktopStyles.navButtonSurface).minHeight).toBeLessThan(MIN_TOUCH_TARGET)
+    expect(flat(desktopStyles.coordsButtonSurface).minHeight).toBeLessThan(MIN_TOUCH_TARGET)
+    expect(flat(desktopStyles.navToggleSurface).height).toBeLessThan(MIN_TOUCH_TARGET)
+    expect(flat(desktopStyles.stepPill).minHeight).toBeLessThan(MIN_TOUCH_TARGET)
+  })
+
+  it('поверхности держат вертикальные поля: крупный шрифт не упирается в край', () => {
+    for (const styles of [mobileStyles, desktopStyles]) {
+      expect(flat(styles.navButtonSurface).paddingVertical).toBeGreaterThan(0)
+      expect(flat(styles.coordsButtonSurface).paddingVertical).toBeGreaterThan(0)
+    }
+  })
+})

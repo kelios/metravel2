@@ -85,11 +85,17 @@ export const createShellStyles = (colors: QuestColors, isMobile: boolean, _scree
         paddingRight: 2,
         paddingBottom: SPACING.md,
     },
+    // Строка списка шагов в сайдбаре: рамка-таргет на всю ширину, видимая
+    // строка заполняет её целиком (44 на любой ширине, #1274).
+    // Радиус рамки = радиус строки: по нему браузер рисует кольцо фокуса.
+    compactStepPillTarget: {
+        width: '100%',
+        marginBottom: SPACING.sm,
+        borderRadius: 12,
+    },
     compactStepPill: {
         width: '100%',
         maxWidth: '100%',
-        marginRight: 0,
-        marginBottom: 8,
         borderRadius: 12,
         minHeight: 44,
     },
@@ -111,7 +117,7 @@ export const createShellStyles = (colors: QuestColors, isMobile: boolean, _scree
         paddingTop: SPACING.md,
     },
     contentInner: { maxWidth: 1160, alignSelf: 'center', width: '100%' },
-    desktopRow: { flexDirection: 'row', gap: SPACING.lg },
+    desktopRow: { flexDirection: 'row', gap: SPACING.md },
     // Web: text and map share the free width; the text column stops at a readable
     // line length and the map takes the rest of a wide screen. Native tablets keep
     // the fixed map column.
@@ -119,12 +125,14 @@ export const createShellStyles = (colors: QuestColors, isMobile: boolean, _scree
         web: { flexGrow: 1, flexShrink: 1, flexBasis: 560, minWidth: 0, maxWidth: 760 },
         default: { flex: 1, minWidth: 0 },
     }),
+    // Колонка карты обтягивает своё содержимое: растянутая по высоте карточки
+    // шага, она рисовала под картой пустую поверхность панели.
     desktopSide: Platform.select({
-        web: { flexGrow: 1, flexShrink: 0, flexBasis: 400, minWidth: 400 },
-        default: { width: 400, flexShrink: 0 },
+        web: { flexGrow: 1, flexShrink: 0, flexBasis: 400, minWidth: 400, alignSelf: 'flex-start' as const },
+        default: { width: 400, flexShrink: 0, alignSelf: 'flex-start' as const },
     }),
     compactDesktopSide: Platform.select({
-        web: { flexGrow: 1, flexShrink: 0, flexBasis: 340, minWidth: 340 },
-        default: { width: 340, flexShrink: 0 },
+        web: { flexGrow: 1, flexShrink: 0, flexBasis: 340, minWidth: 340, alignSelf: 'flex-start' as const },
+        default: { width: 340, flexShrink: 0, alignSelf: 'flex-start' as const },
     }),
 } as const);

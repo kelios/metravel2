@@ -526,9 +526,8 @@ function QuestStepsNavigation({
   goToStep,
   onShowFinale,
   wideDesktop,
-  isMobile,
   routeTriggerRef,
-}: NavigationSharedProps & { wideDesktop: boolean; isMobile: boolean; routeTriggerRef?: React.Ref<ViewInstance> }) {
+}: NavigationSharedProps & { wideDesktop: boolean; routeTriggerRef?: React.Ref<ViewInstance> }) {
   const pointsTotal = countRoutePoints(allSteps)
   const pills = allSteps.map((step, index) => {
     const { active: isActive, done: isDone, pending: isPostponed } = resolveQuestStepNavFlags({
@@ -577,7 +576,7 @@ function QuestStepsNavigation({
     <ActiveScrollNav
       activeIndex={showFinaleOnly ? allSteps.length : currentIndex}
       style={styles.stepsNavigation}
-      contentContainerStyle={{ paddingRight: 8, paddingLeft: isMobile ? 6 : 2 }}
+      contentContainerStyle={styles.stepsNavigationContent}
     >
       {pills}
       {finale}
@@ -762,7 +761,7 @@ export function QuestHeaderPanel(props: QuestHeaderPanelProps) {
             showBreakdown={!headerInScreenRow}
             introActive={isQuestIntroActive(allSteps, currentIndex, showFinaleOnly)}
           />
-          <QuestStepsNavigation {...props} wideDesktop={!headerInScreenRow && wideDesktop} isMobile={headerInScreenRow} />
+          <QuestStepsNavigation {...props} wideDesktop={!headerInScreenRow && wideDesktop} />
         </React.Fragment>
       )}
     </View>

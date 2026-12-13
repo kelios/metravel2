@@ -7,19 +7,21 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
         fontSize: Math.round((isMobile ? 15 : 17) * fontScale),
         fontWeight: '700',
         color: colors.text,
-        marginBottom: isMobile ? SPACING.md : SPACING.lg,
+        marginBottom: SPACING.md,
         lineHeight: Math.round((isMobile ? 22 : 25) * fontScale),
         letterSpacing: -0.3,
     },
+    // Поле и кнопка отправки — одной высоты: на desktop 44 (floor тач-таргета,
+    // #1274), на телефоне прежние 52. Отступ под полем даёт сам ряд: свой
+    // `marginBottom` у поля сдвигал кнопку-стрелку вверх на 4px от центра поля.
     input: {
         backgroundColor: colors.backgroundSecondary,
-        borderRadius: 14,
-        paddingHorizontal: SPACING.lg,
-        paddingVertical: 14,
+        borderRadius: isMobile ? 14 : 12,
+        paddingHorizontal: isMobile ? SPACING.lg : SPACING.md,
+        paddingVertical: isMobile ? 14 : SPACING.sm,
         fontSize: Math.round(16 * fontScale),
-        marginBottom: SPACING.sm,
         color: colors.text,
-        minHeight: 52,
+        minHeight: isMobile ? 52 : 44,
         borderWidth: 0,
         // Фокус поля показывает общее правило `input:focus-visible` в `app/global.css`;
         // ключ-псевдокласс в стиле react-native-web компилирует в битое правило (#2036).
@@ -68,10 +70,10 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
     softErrorText: { color: colors.text, fontSize: Math.round(13 * fontScale), fontWeight: '500', flex: 1, lineHeight: Math.round(18 * fontScale) },
 
     primaryButton: {
-        paddingHorizontal: SPACING.xl,
-        paddingVertical: 14,
-        borderRadius: 14,
-        minHeight: 52,
+        paddingHorizontal: isMobile ? SPACING.xl : SPACING.lg,
+        paddingVertical: isMobile ? 14 : SPACING.sm,
+        borderRadius: isMobile ? 14 : 12,
+        minHeight: isMobile ? 52 : 44,
         justifyContent: 'center',
         alignItems: 'center',
         ...globalFocusStyles.focusable,
@@ -87,12 +89,17 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
     },
     buttonText: { color: colors.textOnPrimary, fontWeight: '700', textAlign: 'center', fontSize: Math.round(16 * fontScale) },
 
-    inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: isMobile ? SPACING.sm : SPACING.md },
-    freeTextInputRow: { flexDirection: 'column', alignItems: 'stretch' },
+    inputRow: {
+        flexDirection: 'row', alignItems: 'center', gap: SPACING.sm,
+        marginTop: isMobile ? SPACING.sm : 0, marginBottom: SPACING.sm,
+    },
+    // В колонке зазор ряда — единственный отступ поля от кнопки (прежде 10 + 8
+    // от `marginBottom` поля), поэтому он крупнее рядного.
+    freeTextInputRow: { flexDirection: 'column', alignItems: 'stretch', gap: SPACING.md },
     checkButton: {
-        width: 52,
-        height: 52,
-        borderRadius: 14,
+        width: isMobile ? 52 : 44,
+        height: isMobile ? 52 : 44,
+        borderRadius: isMobile ? 14 : 12,
         justifyContent: 'center',
         alignItems: 'center',
         flexShrink: 0,
@@ -144,7 +151,7 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
     hintContainer: {
         backgroundColor: colors.successSoft,
         paddingHorizontal: SPACING.md,
-        paddingVertical: isMobile ? SPACING.sm : SPACING.md,
+        paddingVertical: isMobile ? SPACING.sm : SPACING.ms,
         borderRadius: 12,
         marginTop: SPACING.sm,
         borderWidth: 1,

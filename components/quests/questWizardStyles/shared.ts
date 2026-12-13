@@ -1,8 +1,33 @@
 import type { useThemedColors } from '@/hooks/useTheme';
+import { DESIGN_TOKENS } from '@/constants/designSystem';
 
 export type QuestColors = ReturnType<typeof useThemedColors>;
 
-export const SPACING = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 };
+const TOKEN_SPACING = DESIGN_TOKENS.spacing;
+
+/**
+ * Шкала отступов мастера — значения `DESIGN_TOKENS.spacing` под локальными
+ * именами (локальное `xs` = токен `xxs`, `ms` = токен `sm`): ритм экрана держится
+ * на одной шкале, а не на произвольных числах.
+ */
+export const SPACING = {
+    xs: TOKEN_SPACING.xxs,
+    sm: TOKEN_SPACING.xs,
+    ms: TOKEN_SPACING.sm,
+    md: TOKEN_SPACING.md,
+    lg: TOKEN_SPACING.lg,
+    xl: TOKEN_SPACING.xl,
+    xxl: TOKEN_SPACING.xxl,
+};
+
+/**
+ * Тач-таргет интерактивных элементов мастера на любой ширине (#1274,
+ * `guard:touch-targets`). На desktop видимая поверхность контрола ниже —
+ * `QUEST_DESKTOP_CONTROL_HEIGHT` внутри прозрачной рамки этого размера.
+ */
+export const QUEST_TOUCH_TARGET = 44;
+export const QUEST_DESKTOP_CONTROL_HEIGHT = 32;
+export const QUEST_DESKTOP_STEP_PILL_HEIGHT = 30;
 
 export const QUEST_DESIGN = {
     headerGradient: 'linear-gradient(135deg, var(--color-background) 0%, var(--color-primaryDark) 50%, var(--color-background) 100%)',

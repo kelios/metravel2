@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
+import { useResponsive } from '@/hooks/useResponsive';
 import { useProgressiveLoad } from '@/hooks/useProgressiveLoading';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { webAccessibilityProps } from '@/utils/webProps';
@@ -41,7 +42,7 @@ import {
     NAVIGATION_ACTION_LABELS,
 } from '@/components/navigation/navigationActionMeta';
 import QuestEditorialText from './QuestEditorialText';
-import { createQuestFullMapStyles } from './questFullMapStyles';
+import { createQuestFullMapStyles, questMapToolbarPaddingY } from './questFullMapStyles';
 import { MapCanvas, type MapCanvasEngine } from '@/components/MapPage/Map/MapCanvas';
 import { EmbeddedLeafletZoomLabelsInContext } from '@/components/MapPage/Map/EmbeddedLeafletZoomLabels';
 import { translate as i18nT } from '@/i18n'
@@ -238,7 +239,10 @@ function QuestFullMap({
     const insets = useSafeAreaInsets();
     const { height: viewportHeight } = useWindowDimensions();
     const colors = useThemedColors();
-    const styles = useMemo(() => createQuestFullMapStyles(colors), [colors]);
+    // Та же граница телефона, что у мастера (`useQuestWizardResponsiveModel`):
+    // карта монтируется лениво, уже после гидратации.
+    const { isMobile } = useResponsive({ clientOnly: true });
+    const styles = useMemo(() => createQuestFullMapStyles(colors, isMobile), [colors, isMobile]);
     const fullscreenMapHeight = Math.max(360, Math.round(viewportHeight - insets.top));
     const bounds = useMemo(() => {
         if (!steps?.length) return undefined;
@@ -568,7 +572,7 @@ function QuestFullMap({
         <View style={[styles.wrap, { height }]}>
             {/* Mobile-friendly toolbar */}
             <View
-                style={[styles.toolbar, { paddingTop: insets.top + 8 }]}
+                style={[styles.toolbar, { paddingTop: insets.top + questMapToolbarPaddingY(isMobile) }]}
                 testID={onClose ? 'quest-fullscreen-toolbar' : 'quest-map-toolbar'}
             >
                 <QuestEditorialText style={styles.toolbarTitle} numberOfLines={1}>
@@ -584,7 +588,9 @@ function QuestFullMap({
                             accessibilityRole="button"
                             accessibilityLabel={i18nT('quests:components.quests.QuestFullMap.otkryt_kartu_kvesta_na_ves_ekran_50d6d221')}
                         >
-                            <Feather name="maximize-2" size={18} color={colors.textOnPrimary} />
+                            <View style={styles.mobileMenuButtonSurface}>
+                                <Feather name="maximize-2" size={isMobile ? 18 : 16} color={colors.textOnPrimary} />
+                            </View>
                         </TouchableOpacity>
                     )}
                     <TouchableOpacity
@@ -594,7 +600,9 @@ function QuestFullMap({
                         accessibilityRole="button"
                         accessibilityLabel={i18nT('quests:components.quests.QuestFullMap.skachat_marshrut_png_gpx_geojson_79e8c69f')}
                     >
-                        <Feather name="download" size={18} color={colors.textOnPrimary} />
+                        <View style={styles.mobileMenuButtonSurface}>
+                            <Feather name="download" size={isMobile ? 18 : 16} color={colors.textOnPrimary} />
+                        </View>
                     </TouchableOpacity>
                     {onClose && (
                         <TouchableOpacity

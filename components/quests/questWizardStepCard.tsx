@@ -1020,13 +1020,19 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                   <>
                     <View style={styles.navRow}>
                       <Pressable style={styles.navButton} onPress={openDefaultMap} hitSlop={6} accessibilityRole="button" accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.otkryt_navigatsiyu_4d8f628e')}>
-                        <Text style={styles.navButtonText}>{i18nT('quests:components.quests.questWizardStepCard.navigatsiya_01b17385')}</Text>
+                        <View style={styles.navButtonSurface}>
+                          <Text style={styles.navButtonText}>{i18nT('quests:components.quests.questWizardStepCard.navigatsiya_01b17385')}</Text>
+                        </View>
                       </Pressable>
                       <Pressable style={styles.navToggle} onPress={toggleNavigationOptions} hitSlop={6} accessibilityRole="button" accessibilityState={{ expanded: navExpanded }} {...navToggleA11yProps} accessibilityLabel={navExpanded ? i18nT('quests:components.quests.questWizardStepCard.skryt_varianty_navigatsii_6ab5fa55') : i18nT('quests:components.quests.questWizardStepCard.pokazat_varianty_navigatsii_1872f9c6')}>
-                        <Text style={styles.navToggleText}>{navExpanded ? '▲' : '▼'}</Text>
+                        <View style={styles.navToggleSurface}>
+                          <Text style={styles.navToggleText}>{navExpanded ? '▲' : '▼'}</Text>
+                        </View>
                       </Pressable>
                       <Pressable style={styles.coordsButton} onPress={copyCoords} hitSlop={6} accessibilityRole="button" accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.kopirovat_koordinaty_value1_value2_6750202e', { value1: step.lat.toFixed(4), value2: step.lng.toFixed(4) })}>
-                        <Text style={styles.coordsButtonText}>{step.lat.toFixed(4)}, {step.lng.toFixed(4)}</Text>
+                        <View style={styles.coordsButtonSurface}>
+                          <Text style={styles.coordsButtonText}>{step.lat.toFixed(4)}, {step.lng.toFixed(4)}</Text>
+                        </View>
                       </Pressable>
                       {step.image && (
                         <Pressable style={styles.photoToggle} onPress={onToggleMap} hitSlop={8} accessibilityRole="button" accessibilityLabel={showMap ? i18nT('quests:components.quests.questWizardStepCard.skryt_foto_3ae447b6') : i18nT('quests:components.quests.questWizardStepCard.pokazat_foto_5729b6d2')}>

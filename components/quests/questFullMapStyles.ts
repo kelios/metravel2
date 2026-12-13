@@ -1,12 +1,25 @@
 import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 import type { ThemedColors } from '@/hooks/useTheme';
+import { DESIGN_TOKENS } from '@/constants/designSystem';
 
 // React Native Web supports these CSS values, but React Native's shared
 // ViewStyle type intentionally does not model them.
 const webFixedPosition = { position: 'fixed' } as unknown as ViewStyle;
 const webPointerCursor = { cursor: 'pointer' } as unknown as ViewStyle;
 
-export const createQuestFullMapStyles = (colors: ThemedColors) => StyleSheet.create({
+/** Тач-таргет кнопок тулбара на любой ширине (#1274). */
+const MAP_TOOLBAR_TOUCH_TARGET = 44;
+/** Видимая кнопка тулбара на desktop: рамка-таргет остаётся 44. */
+const MAP_TOOLBAR_DESKTOP_BUTTON = 32;
+
+/**
+ * Вертикальные поля тулбара. На desktop рамки-таргеты 44 сами дают воздух
+ * вокруг видимых кнопок 32, поэтому полей нет — тулбар 44 вместо 60.
+ * Верхнее поле складывается с safe-area в `QuestFullMap.tsx`.
+ */
+export const questMapToolbarPaddingY = (isMobile: boolean) => (isMobile ? DESIGN_TOKENS.spacing.xs : 0);
+
+export const createQuestFullMapStyles = (colors: ThemedColors, isMobile: boolean) => StyleSheet.create({
     wrap: {
         width: '100%',
         borderRadius: 16,
@@ -16,15 +29,15 @@ export const createQuestFullMapStyles = (colors: ThemedColors) => StyleSheet.cre
         backgroundColor: colors.surface,
     },
     toolbar: {
-        paddingHorizontal: 12,
-        paddingVertical: 8,
+        paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+        paddingVertical: questMapToolbarPaddingY(isMobile),
         borderBottomWidth: 1,
         borderBottomColor: colors.border,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         backgroundColor: colors.backgroundSecondary,
-        minHeight: 44,
+        minHeight: MAP_TOOLBAR_TOUCH_TARGET,
     },
     toolbarTitle: {
         fontWeight: '700',
@@ -38,15 +51,16 @@ export const createQuestFullMapStyles = (colors: ThemedColors) => StyleSheet.cre
         alignItems: 'center',
         gap: 8,
     },
+    // На desktop между видимыми кнопками уже лежат прозрачные поля рамок.
     toolbarActions: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: isMobile ? DESIGN_TOKENS.spacing.xs : 0,
     },
     routeStatus: {
-        minHeight: 36,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
+        minHeight: isMobile ? 36 : 32,
+        paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+        paddingVertical: isMobile ? DESIGN_TOKENS.spacing.xs : DESIGN_TOKENS.spacing.xxs,
         borderBottomWidth: 1,
         borderBottomColor: colors.border,
         backgroundColor: colors.surface,
@@ -72,11 +86,18 @@ export const createQuestFullMapStyles = (colors: ThemedColors) => StyleSheet.cre
         fontSize: 12,
     },
     // Размер задавал только padding вокруг иконки 18 — на mobile web выходило
-    // 34×36dp. Тач-таргет объявляем явно (#1274).
+    // 34×36dp. Тач-таргет объявляем явно (#1274): прозрачная рамка 44, видимая
+    // кнопка — `mobileMenuButtonSurface` (на телефоне заполняет рамку).
     mobileMenuButton: {
-        padding: 8,
-        minWidth: 44,
-        minHeight: 44,
+        minWidth: MAP_TOOLBAR_TOUCH_TARGET,
+        minHeight: MAP_TOOLBAR_TOUCH_TARGET,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    mobileMenuButtonSurface: {
+        width: isMobile ? MAP_TOOLBAR_TOUCH_TARGET : MAP_TOOLBAR_DESKTOP_BUTTON,
+        height: isMobile ? MAP_TOOLBAR_TOUCH_TARGET : MAP_TOOLBAR_DESKTOP_BUTTON,
         borderRadius: 8,
         backgroundColor: colors.primary,
         alignItems: 'center',

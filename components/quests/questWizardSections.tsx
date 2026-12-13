@@ -112,7 +112,9 @@ export function QuestDesktopMapPanel({
               accessibilityRole="button"
               accessibilityLabel={i18nT('quests:components.quests.questWizardSections.otkryt_navigatsiyu_d146fb23')}
             >
-              <Text style={styles.navButtonText}>{i18nT('quests:components.quests.questWizardSections.navigatsiya_7f87f2af')}</Text>
+              <View style={styles.navButtonSurface}>
+                <Text style={styles.navButtonText}>{i18nT('quests:components.quests.questWizardSections.navigatsiya_7f87f2af')}</Text>
+              </View>
             </Pressable>
             <Pressable
               style={styles.navToggle}
@@ -123,7 +125,9 @@ export function QuestDesktopMapPanel({
               {...navToggleA11yProps}
               accessibilityLabel={desktopNavExpanded ? i18nT('quests:components.quests.questWizardSections.skryt_varianty_navigatsii_6e9ab15c') : i18nT('quests:components.quests.questWizardSections.pokazat_varianty_navigatsii_60e8c5e0')}
             >
-              <Text style={styles.navToggleText}>{desktopNavExpanded ? '▲' : '▼'}</Text>
+              <View style={styles.navToggleSurface}>
+                <Text style={styles.navToggleText}>{desktopNavExpanded ? '▲' : '▼'}</Text>
+              </View>
             </Pressable>
             <Pressable
               style={styles.coordsButton}
@@ -132,7 +136,9 @@ export function QuestDesktopMapPanel({
               accessibilityRole="button"
               accessibilityLabel={i18nT('quests:components.quests.questWizardSections.kopirovat_koordinaty_value1_value2_60440820', { value1: currentStep.lat.toFixed(4), value2: currentStep.lng.toFixed(4) })}
             >
-              <Text style={styles.coordsButtonText}>{currentStep.lat.toFixed(4)}, {currentStep.lng.toFixed(4)}</Text>
+              <View style={styles.coordsButtonSurface}>
+                <Text style={styles.coordsButtonText}>{currentStep.lat.toFixed(4)}, {currentStep.lng.toFixed(4)}</Text>
+              </View>
             </Pressable>
             {Boolean(currentStep.image) && (
               <Pressable
