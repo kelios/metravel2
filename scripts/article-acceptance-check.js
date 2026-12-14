@@ -22,6 +22,9 @@
  *   - имена точек: без улиц/номеров/кодов в качестве имени и без дублей;
  *   - фото точек: у каждой точки свой кадр (подборки 982–985 вышли с пустыми
  *     точками, #3528; заливка — `scripts/compilation-point-photos.js`);
+ *   - галерея не пустая: 982–985 и 996–998 вышли без галереи (14.12.2026);
+ *     меньше GALLERY_MIN кадров — предупреждение; у подборки галерею собирает
+ *     `scripts/compilation-gallery-photos.js` из галерей статей-источников;
  *   - якоря ссылок на статьи: название, а не «здесь»/«нашей статье» (#3528);
  *   - тексты: запрещённые по Беларуси источники (`scan-content-sources`),
  *     `sid=`/`checkin=` в ссылках (`aid=`/`label=` — партнёрка, норма),
@@ -55,6 +58,9 @@ const REQUEST_TIMEOUT_MS = 30000;
 // dhash 16×16 = 256 бит; ≤12 — та же картинка после перекодирования (замер #1980:
 // 0 у копий, у разных кадров одного места — десятки).
 const DHASH_MAX_DISTANCE = 12;
+// Фото — главное в наших статьях (решение владельца 14.12.2026): пустая галерея —
+// ✗, меньше десяти кадров — предупреждение (обычная статья льёт 10 из папки).
+const GALLERY_MIN = 10;
 
 // Один шаблон «людей в подписи» на скилл и проверку. `\b` в JS кириллицу не
 // видит, поэтому границы слова — явные lookaround по кириллице.
@@ -297,6 +303,13 @@ function checkPointPhotos(points) {
   return (points || [])
     .filter((p) => isBareMediaEndpointUrl(p.travelImageThumbUrl))
     .map((p) => `точка ${p.id} «${String(p.address || '').trim()}»: нет фото`);
+}
+
+function checkGalleryFilled(galleryCount) {
+  if (galleryCount === 0) {
+    return { problems: ['галерея пустая: у подборки — `node scripts/compilation-gallery-photos.js --travel-id=<id> --apply`, у статьи — кадры из папки поездки'], warnings: [] };
+  }
+  return { problems: [], warnings: galleryCount < GALLERY_MIN ? [`в галерее ${galleryCount} кадр(а/ов) — меньше ${GALLERY_MIN}; долить из источников или архива`] : [] };
 }
 
 // Якорь ссылки на статью — её название или суть, а не указатель «куда-то»:
@@ -556,6 +569,8 @@ async function runChecks({ id, origin = 'https://metravel.by', fetchImpl = fetch
     ...gallery.filter((g) => isUnnamedCaption(g.caption, nameStems)).map((g) => `галерея ${g.id} «${g.caption}»`),
   ];
   results.push(check('captions-named', 'подпись называет место, а не описывает кадр', unnamed));
+  const galleryFilled = checkGalleryFilled(gallery.length);
+  results.push(check('gallery-filled', 'галерея не пустая', galleryFilled.problems, galleryFilled.warnings));
   results.push(check('gallery-captions', 'подписи галереи проставлены',
     gallery.filter((g) => !String(g.caption || '').trim()).map((g) => `галерея ${g.id}: пустая подпись`)));
 
@@ -657,10 +672,13 @@ async function main(argv = process.argv.slice(2)) {
 if (require.main === module) main().then((code) => process.exit(code));
 
 module.exports = {
+  DHASH_MAX_DISTANCE,
   PEOPLE_IN_CAPTION_RE,
+  absoluteUrl,
   fetchTravelDetail,
   checkBodyStructure,
   checkCreatedAt,
+  checkGalleryFilled,
   checkGenreHeadings,
   checkLinkAnchors,
   checkPointPhotos,
@@ -672,6 +690,7 @@ module.exports = {
   findPeopleInCaption,
   findPrivateParams,
   formatReport,
+  grayThumbnailWithFfmpeg,
   hamming,
   isRawPointName,
   isUnnamedCaption,
@@ -679,5 +698,6 @@ module.exports = {
   isVagueAnchor,
   questLinks,
   runChecks,
+  stripTags,
   textMarkers,
 };

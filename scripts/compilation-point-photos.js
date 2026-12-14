@@ -166,4 +166,4 @@ if (require.main === module) {
     main().catch((error) => { console.error('Fatal:', formatTokenError(error)); process.exit(1); });
 }
 
-module.exports = { hasPhoto, sourceSlugs, photoCandidates, planPointPhotos, distanceM, getCompilation };
+module.exports = { hasPhoto, isAuthorPublished, sniff, sourceSlugs, photoCandidates, planPointPhotos, distanceM, getCompilation };

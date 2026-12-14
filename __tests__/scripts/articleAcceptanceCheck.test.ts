@@ -406,6 +406,15 @@ describe('article-acceptance-check: прогон по статье', () => {
     const report = await runChecks({ id: 42, images: false, fetchImpl: stubFetch(routes(detail, {}, [{ id: 5, user: 120 }])) });
     expect(fail(report)).toEqual(['point-photos', 'link-anchors']);
   });
+
+  it('пустая галерея — ✗ gallery-filled, меньше десяти кадров — только предупреждение (14.12.2026)', async () => {
+    const empty = await runChecks({ id: 42, images: false, fetchImpl: stubFetch(routes({ ...baseDetail, gallery: [] }, {}, [{ id: 5, user: 120 }])) });
+    expect(fail(empty)).toEqual(['gallery-filled']);
+    const thin = await runChecks({ id: 42, images: false, fetchImpl: stubFetch(routes(baseDetail, {}, [{ id: 5, user: 120 }])) });
+    const filled = thin.results.find((r: { id: string }) => r.id === 'gallery-filled');
+    expect(filled).toMatchObject({ ok: true });
+    expect(filled.warnings[0]).toMatch(/в галерее 1 .* меньше 10/);
+  });
 });
 
 describe('fetchTravelDetail: черновик читается сессией автора', () => {
