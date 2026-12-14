@@ -31,6 +31,13 @@ ATTACK, RELEASE, MAX_LIFT, MAX_CUT):
                       — не выше PEAK_CLIP, самый громкий сэмпл — не выше SAT_TOP. Внутри клипа Filmora считает VolumeGain → упор в 0 dBFS → LoudnessGain (сверка
                       v23e: музыка с VolumeGain +7…+10 при LoudnessGain 0,25 в экспорте на 1–7,7 дБ тише расчёта), поэтому
                       громкость пишется одним VolumeGain при выключенной нормализации (wfp_patch gain total_db), без упора.
+  громкие места речи  живой разговор, который из-за пика встал бы ниже T больше чем на PT_MIN, встаёт на T, а места с пиком
+                      выше PEAK_CLIP (речь у самого микрофона, смех, удар) приглушаются duck с рампой PT_RAMP: соседние
+                      места с похожим перебором — одной зоной (PT_ZONE), иначе фон «качается»; место со словами — только до
+                      PT_WORD_TOP и не глубже PT_WORD_CUT (иначе пропадает слово), остаток — весь клип ниже. Клип, громкий больше чем на
+                      PT_SHARE, остаётся в «не дотянуто». Duck режет клип на куски — связка звука с видео в Filmora рвётся, как
+                      после «Отсоединить звук» (s2 v23a: DJI_0155 21:43 и 22:10, вертикаль 15:13 — без этого на 8–10 дБ тише).
+Выключенная дорожка Filmora (mute) не звучит: её клипы не меряются и не правятся (в отчёте — «Заметки»).
 
 Цель T (LUFS речи в стерео-миксе) — чтобы в Filmora не было красного: пик клипа не выше −7 dBFS (сумма — около −6),
 до −14 LUFS / −1 dBTP экспорт доводит наш аудио-проход после Filmora (pipeline.md, «звук экспорта Filmora»: volume на
@@ -80,6 +87,13 @@ MERGE_GAP = 2 * RAMP + 0.3   # просвет между приглушения�
 LIFT_MIN, DIP_MIN = 4.0, 3.0 # место вида, где нужная громкость трека выше базы на 4 дБ (тихий кусок трека) или ниже на 3 —
 VIEW_RUN = 2.0               # отдельный участок, если держится ≥ 2 с (auto_level: «тихие вступления подтягиваются»)
 MUTED = -40.0                # клип тише этого — заглушён в проекте, не трогаем
+PT_MIN = 2.0                 # речь клипа не дотягивает до T из-за пика больше чем на столько дБ — громкие места приглушаются
+PT_PAD, PT_MINLEN = 0.1, 0.6 # приглушение громкого места: запас вокруг окон с пиком и наименьшая длина (wfp_patch duck — ≥ 0,5 с после кадров)
+PT_RAMP = 0.4                # спуск и подъём приглушения громкого места, с: 5 ступеней по 2–3 кадра (0,2 с выродилась в одну ступень 7 дБ)
+PT_WORD_TOP, PT_WORD_CUT = -2.0, 6.0  # место со словами: пик до −2 dBFS (вспышка, без упора в 0) и приглушение не глубже 6 дБ
+PT_SHARE = 0.35              # громкие места занимают больше этой доли клипа — громкий весь клип, приглушать нечего
+PT_ZONE, PT_ZONE_DB = 2.0, 3.0  # места ближе 2 с с перебором ±3 дБ — одна зона (речь у самого микрофона): иначе фон «качается»
+PT_SKIP = 1.0                # перебор меньше 1 дБ не приглушаем (пик −6…−7 dBFS, до упора SAT_TOP далеко)
 SEG_UNDER = 12.0             # музыка под разговором ниже средней громкости отрезка (с паузами) — ТОНЕТ у audit_mix требует ≥ 10
 VO_EXTRA = 2.0               # под голосом за кадром ещё ниже: audit_mix меряет голос по всем окнам фразы, тише активного уровня
 VO_FLOOR = 35.0              # окна голоса за кадром — не тише пика клипа на столько дБ (файл голоса чистый, паузы — тишина)
@@ -208,9 +222,13 @@ def main():
     tl = next((t for t in d["timelineInfos"] if t.get("timelineId") == d.get("currentTimelineId")), d["timelineInfos"][0])
     W = Words(args.words_root, args.alias, args.maps)
 
-    clips, votes = [], {}
+    clips, votes, muted = [], {}, []
     for i, tr in enumerate(tl["trackInfos"]):
         if tr.get("trackType") != 2:
+            continue
+        if tr.get("mute"):   # дорожка выключена в Filmora: её клипы не звучат — не меряем и не трогаем (wfp_stems их тоже пропускает)
+            muted += [f"дорожка {i} выключена в проекте — клип не трогаем: {clip_row(c, 0.0)['src']} {tc(c.get('tlBegin', 0) / U)}"
+                      for c in tr.get("clipList", [])]
             continue
         for c in tr.get("clipList", []):
             r = clip_row(c, 0.0)
@@ -220,7 +238,7 @@ def main():
     track_kind = {i: max(set(v), key=v.count) for i, v in votes.items()}
     end = max(r["tl_out"] for _, _, r in clips)
     NW = int(end / WIN) + 20
-    notes = []
+    notes = list(muted)
     C = []
     for i, c, r in clips:
         if not r["path"] or not os.path.exists(r["path"]) or r["dur"] <= 0:
@@ -269,7 +287,10 @@ def main():
             continue
         x["talk"] = True
         x["dense"] = is_talk(nw, r["src_out"] - r["src_in"])
-        x["spans"] = [(r["tl_in"] + (s - r["src_in"]) / r["speed"], r["tl_in"] + (e - r["src_in"]) / r["speed"]) for s, e, _ in ws]
+        # слово расшифровки бывает длиннее клипа (последнее слово фразы — до конца сегмента): только внутри клипа
+        x["spans"] = [(a_, b_) for a_, b_ in ((max(r["tl_in"], r["tl_in"] + (s - r["src_in"]) / r["speed"]),
+                                              min(r["tl_out"], r["tl_in"] + (e - r["src_in"]) / r["speed"])) for s, e, _ in ws)
+                      if b_ > a_]
 
     def active(x, spans=None, floor=20.0):
         """Активная громкость клипа без громкости проекта (LUFS) и сырая (дБ): окна слов (или все окна тела), не тише максимума на floor дБ."""
@@ -313,12 +334,77 @@ def main():
     def set_gain(x, g, why):
         x["new"], x["why"] = round(g, 2), why
 
+    def peak_trim(x, g_full):
+        """Громкие места живой речи (близко к микрофону, смех, удар), из-за которых клип стоит ниже T. → (громкость клипа,
+        [[от, до, уровень]] для duck) или None. Клип встаёт на T, место без слов — ниже на свой перебор (пик ≤ PEAK_CLIP),
+        место со словами — только до PT_WORD_TOP и не глубже PT_WORD_CUT: глубже слово пропадает (s2 v23a 15:17,
+        «почему-то» −14 дБ), остаток — весь клип ниже T. None, если громко почти весь клип. s2 v23a: DJI_0155 (21:43, 22:10)
+        и вертикаль 15:13 стояли на 8–10 дБ тише речи фильма из-за нескольких мест; s1 v23f — так же 21:34, 34:04, 38:42."""
+        r = x["row"]
+        raw = 20 * np.log10(np.maximum(x["peak"] * x["env"], 1e-9))      # пик окна без громкости клипа
+        hot = np.flatnonzero((raw + g_full > PEAK_CLIP) & (x["cover"] > 0.5))
+        if not len(hot) or len(hot) > PT_SHARE * len(raw):
+            return None
+        t0, t1 = r["tl_in"], r["tl_out"]
+        lo_b, hi_b = (t0 + x["fi"] if x["fi"] > 0 else t0), (t1 - x["fo"] if x["fo"] > 0 else t1)
+        ev = []
+        for j in hot:
+            a_, b_ = (x["w0"] + j) * WIN - PT_PAD, (x["w0"] + j + 1) * WIN + PT_PAD
+            if ev and a_ - ev[-1][1] < 2 * PT_RAMP + 0.3:      # соседние места — одно приглушение (duck режет первый кусок)
+                ev[-1][1], ev[-1][2] = max(ev[-1][1], b_), max(ev[-1][2], raw[j])
+            else:
+                ev.append([a_, b_, raw[j]])
+        zs = []
+        for e_ in ev:                                          # речь у микрофона: соседние места с тем же перебором — одна зона
+            if zs and e_[0] - zs[-1][1] < PT_ZONE and abs(e_[2] - zs[-1][2]) <= PT_ZONE_DB:
+                zs[-1][1], zs[-1][2] = e_[1], max(zs[-1][2], e_[2])
+            else:
+                zs.append(list(e_))
+        for z in zs:
+            a_, b_ = z[0], z[1]
+            if b_ - a_ < PT_MINLEN:
+                m_ = (a_ + b_) / 2
+                a_, b_ = m_ - PT_MINLEN / 2, m_ + PT_MINLEN / 2
+            if a_ < t0:                                        # у края клипа — внутрь, duck не берёт куски короче 0,5 с
+                a_, b_ = t0, max(b_, t0 + PT_MINLEN)
+            if b_ > t1:
+                a_, b_ = min(a_, t1 - PT_MINLEN), t1
+            if a_ < lo_b or b_ > hi_b:                         # громкое место в затухании клипа — приглушение до края, как у duck
+                return None
+            z[0], z[1] = a_, b_
+            z.append(any(s_ < b_ and e_ > a_ for s_, e_ in x["spans"]))   # в месте есть слова
+        g = g_full
+        over = [z[2] + g - PT_WORD_TOP - PT_WORD_CUT for z in zs if z[3]]
+        if over and max(over) > 0:
+            g -= max(over)                                     # слово глубже PT_WORD_CUT не режем — ниже весь клип
+        out = []
+        for a_, b_, top, words in zs:
+            cut = top + g - (PT_WORD_TOP if words else PEAK_CLIP)
+            if cut < PT_SKIP:
+                continue
+            if out and a_ - out[-1][1] < 2 * PT_RAMP + 0.3:
+                out[-1][1], out[-1][2] = b_, min(out[-1][2], g - cut)
+            else:
+                out.append([a_, b_, g - cut])
+        return (g, out) if out else None
+
     short = []
     for x in talk + vo:
         want = T - x["L"]
         g = min(want, PEAK_CLIP - x["pk"], x["cur"] + MAX_LIFT)
         g = max(g, -MAX_CUT)
         lim = "пик" if g == PEAK_CLIP - x["pk"] and g < want - 0.05 else ("подъём" if g < want - 0.05 else "")
+        if lim == "пик" and x["kind"] == "живой" and want - g >= PT_MIN:
+            g_full = max(-MAX_CUT, min(want, x["cur"] + MAX_LIFT))
+            tr_ = peak_trim(x, g_full)
+            if tr_ and tr_[0] > g + 0.5:
+                g2, x["ducks"], x["trim"] = tr_[0], tr_[1], True
+                set_gain(x, g2, f"речь {x['L'] + x['cur']:.1f} → {x['L'] + g2:.1f} LUFS, громких мест {len(tr_[1])} ниже на "
+                         + ", ".join(f"{g2 - l_:.1f}" for _, _, l_ in tr_[1]) + " дБ (без них клип ниже T на "
+                         + f"{want - g:.1f} дБ)")
+                if g2 < want - 0.05:
+                    short.append((x, want - g2, "пик слова" if g2 < g_full - 0.05 else "подъём"))
+                continue
         if lim:
             short.append((x, want - g, lim))
         set_gain(x, g, f"{'голос за кадром' if x['kind'] == 'голос' else 'речь'} {x['L'] + x['cur']:.1f} → {x['L'] + g:.1f} LUFS"
@@ -344,7 +430,10 @@ def main():
         for x in C:
             if x["kind"] in kinds and gain_of(x) > MUTED:
                 n = len(x[key])
-                m[x["w0"]:x["w0"] + n] += x[key] * x["cover"] * x["env"] ** 2 * 10 ** (gain_of(x) / 10)
+                att = np.ones(n)
+                for fr, to, lvl in x.get("ducks", []) if x.get("trim") else []:   # громкие места речи тише — музыка под ними тоже
+                    att[max(0, int(fr / WIN) - x["w0"]):max(0, int(math.ceil(to / WIN)) - x["w0"])] = 10 ** ((lvl - gain_of(x)) / 10)
+                m[x["w0"]:x["w0"] + n] += x[key] * x["cover"] * x["env"] ** 2 * att * 10 ** (gain_of(x) / 10)
         return m
     live_k, sp_mk, sp_mr = tmap(("живой", "шумы"), "k"), tmap(("живой",), "k"), tmap(("живой",), "raw")
     vo_mk, vo_mr = tmap(("голос",), "k"), tmap(("голос",), "raw")
@@ -371,8 +460,11 @@ def main():
         wins = sorted({w for s0, e0, _ in ws for w in range(int((r["tl_in"] + (s0 - r["src_in"]) / r["speed"] - 0.05) / WIN),
                                                          int(math.ceil((r["tl_in"] + (e0 - r["src_in"]) / r["speed"] + 0.05) / WIN)))
                        if a <= w < b})
-        if not wins or sp_mk[wins].mean() < 1e-12:
-            continue                                   # речь в расшифровке, а живой звук заглушён — не приглушать
+        if not wins or (sp_mk[wins] > 10 ** ((-70 - K_OFF) / 10)).mean() < 0.5:
+            # речь в расшифровке, а живой звук заглушён или убран — не приглушать. Не «среднее > 0»: край соседнего
+            # клипа на стыке (одно окно) давал «разговор» с речью −50 и потолок музыки −59 (s2 v23a 11:43, Медиатека 751
+            # без звука под голосом за кадром — трек 11:42–12:23 ушёл в −40 дБ целиком)
+            continue
         kd = 10 * np.log10(sp_mk[wins] + 1e-14)
         on = [w for w, v in zip(wins, kd) if v >= kd.max() - 20]
         act_k, act_r = K_OFF + db(sp_mk[on].mean()), db(sp_mr[on].mean())
@@ -390,8 +482,10 @@ def main():
             A, B = max(0, int((s0 - ATTACK) / WIN)), min(NW, int(math.ceil((e0 + RELEASE) / WIN)))
             if all(np.isfinite(sp_k[A:B])):
                 continue
-            for w in range(A, B):
-                lk, lr = loc("lk", w, A, B), loc("lr", w, A, B)
+            a_, b_ = int(s0 / WIN), int(math.ceil(e0 / WIN))
+            for w in range(A, B):                      # уровень — внутри фразы: подхват и отпуск вне клипа — тишина (s2 v23a 12:23)
+                q = min(max(w, a_), b_ - 1)
+                lk, lr = loc("lk", q, a_, b_), loc("lr", q, a_, b_)
                 sp_k[w] = min(sp_k[w], K_OFF + db(lk) - UNDER)
                 sp_raw[w] = min(sp_raw[w], db(lr) - UNDER)
     # голос за кадром: уровень голоса рядом (±1,5 с), потолок VO_TOP − VO_MARGIN по сырой мощности
@@ -559,8 +653,9 @@ def main():
                     "почему": f"{tc(r['tl_in'])} {r['src'][:40]}: {x['why']}; было {x['cur']:+.1f} дБ"})
         for fr, to, lvl in sorted(x.get("ducks", []), reverse=True):
             ops.append({"op": "duck", "track": x["track"], "start": round(r["tl_in"], 4), "from": round(fr, 2), "to": round(to, 2),
-                        "db": round(lvl - x["new"], 1), "ramp": RAMP,
-                        "почему": f"{tc(fr)}–{tc(to)} " + ("под речью: музыка" if under[int((fr + to) / 2 / WIN)] else "вид: трек")
+                        "db": round(lvl - x["new"], 1), "ramp": PT_RAMP if x.get("trim") else RAMP,
+                        "почему": f"{tc(fr)}–{tc(to)} " + ("громкое место речи: пик клипа ≤ " + f"{PEAK_CLIP:.0f} dBFS" if x.get("trim")
+                                                            else "под речью: музыка" if under[int((fr + to) / 2 / WIN)] else "вид: трек")
                         + f" {lvl - x['new']:+.1f} дБ к базе клипа"})
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(ops, f, ensure_ascii=False, indent=1)
@@ -591,7 +686,8 @@ def main():
              f"Цель речи T = {T:.1f} LUFS (стерео); речь фильма для видов {ref:.1f} LUFS; пик клипа ≤ {PEAK_CLIP:.0f} dBFS.", "",
              "## Не дотянуто до T", ""]
         L += [f"- {tc(x['row']['tl_in'])} {x['row']['src']}: не хватает {s:.1f} дБ ({w}: "
-              + ("пик клипа" if w == "пик" else f"подъём больше {MAX_LIFT:.0f} дБ к нынешнему — шум") + ")"
+              + ("пик клипа" if w == "пик" else f"громкое слово: глубже {PT_WORD_CUT:.0f} дБ не приглушаем" if w == "пик слова"
+                 else f"подъём больше {MAX_LIFT:.0f} дБ к нынешнему — шум") + ")"
               for x, s, w in sorted(short, key=lambda z: z[0]["row"]["tl_in"])] or ["- нет"]
         L += ["", "## Клипы", "", "| время | дорожка | клип | вид | было, дБ | стало, дБ | почему |", "| --- | --- | --- | --- | --- | --- | --- |"]
         for x in sorted(C, key=lambda x: x["row"]["tl_in"]):
@@ -599,6 +695,9 @@ def main():
                 continue
             L.append(f"| {tc(x['row']['tl_in'])} | {x['track']} | {x['row']['src'][:34]} | {x['kind']}{' (разговор)' if x['talk'] else ''} | "
                      f"{x['cur']:+.1f} | {x['new']:+.1f} | {x['why']} |")
+        trims = [(fr, to, x, l_ - x["new"]) for x in C if x.get("trim") for fr, to, l_ in x["ducks"]]
+        L += ["", f"## Приглушения громких мест речи — {len(trims)}", ""]
+        L += [f"- {tc(a)}–{tc(b)} дорожка {x['track']} {x['row']['src'][:34]}: {d_:+.1f} дБ" for a, b, x, d_ in sorted(trims, key=lambda z: z[0])] or ["- нет"]
         L += ["", f"## Приглушения музыки — {len(duck_log)}", ""]
         L += [f"- {tc(a)}–{tc(b)} дорожка {x['track']} {x['row']['src'][:34]}: {d_:+.1f} дБ" for a, b, x, d_ in sorted(duck_log, key=lambda z: z[0])]
         if over.size:

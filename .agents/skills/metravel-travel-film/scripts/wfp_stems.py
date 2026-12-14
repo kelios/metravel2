@@ -6,13 +6,16 @@
 проекта с громкостью клипа (LoudnessGain × VolumeGain) и затуханиями (FadeInTime/FadeOutTime),
 как их выставили в Filmora. Проект только читается.
 
-Запуск: python3 wfp_stems.py <project.wfp> <папка> [--rate 48000] [--mix]
+Запуск: python3 wfp_stems.py <project.wfp> <папка> [--rate 48000] [--mix] [--deliver -14]
 Пишет в <папка>: музыка.wav, голос.wav, без_музыки.wav (живой звук + шумы, как _без_музыки у render_plan),
 шумы.wav, segments.json (видео главной дорожки: start, end, src, in, out — для audit_mix/audit_frames)
 и stems.md (что куда попало, клипы с ключами громкости — их скрипт не учитывает и перечисляет; пик суммы дорожек).
 --mix — ещё сведение.wav: стерео-сумма всех клипов, float32 без ограничения пика, — звук экспорта Filmora до
 её экспорта (сверено с экспортом v23e серии 1: интеграл и пик). Им audit_mix проверяет проект как фильм: разборчивость
 (whisper) и тишину по новому сведению, а не по старому экспорту; пик сведения — «красный сектор» индикатора Filmora.
+--deliver LUFS — уровень выдачи для audit_mix: проект после wfp_level.py звучит около −23 LUFS, а пороги audit_mix абсолютные
+(на −14), поэтому все файлы умножаются на (LUFS − интеграл сведения) дБ и пишутся float; пики в stems.md — до умножения.
+Выключенная дорожка Filmora (mute) в экспорт не идёт — её клипы пропускаются и перечисляются в stems.md.
 
 Моно-дорожки — 0,707·(L+R) стерео-модели (как ffmpeg сводит экспорт в моно), стерео-модель — моно-исходник на оба канала.
 Сортировка по папке файла: «музыка» или имя ES_… → музыка (и любой аудиофайл на дорожке, где большинство — музыка); «звуки» → шумы; видеофайл → живой звук;
@@ -127,13 +130,30 @@ def write_wav(path, x, rate):
         w.writeframes((y * 32767).astype("<i2").tobytes())
 
 
+def integrated_lufs(x, rate):
+    """Интеграл BS.1770 (стерео, со стробированием) — ffmpeg ebur128 по массиву (n, 2) без записи файла."""
+    r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-f", "f32le", "-ar", str(rate), "-ac", "2", "-i", "-",
+                        "-af", "ebur128", "-f", "null", "-"], input=np.ascontiguousarray(x, dtype="<f4").tobytes(),
+                       capture_output=True)
+    txt = r.stderr.decode("utf-8", "replace")
+    tail = txt[txt.rfind("Summary:"):] if "Summary:" in txt else txt
+    for ln in tail.splitlines():
+        if ln.strip().startswith("I:"):
+            return float(ln.split()[1])
+    raise SystemExit("ebur128: нет интеграла сведения")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("project")
     ap.add_argument("out")
     ap.add_argument("--rate", type=int, default=48000)
     ap.add_argument("--mix", action="store_true", help="ещё сведение.wav — стерео-сумма float32")
+    ap.add_argument("--deliver", type=float, metavar="LUFS",
+                    help="уровень выдачи: все файлы умножены так, чтобы сведение было LUFS (-14 для audit_mix); включает --mix")
     args = ap.parse_args()
+    if args.deliver is not None:
+        args.mix = True
     os.makedirs(args.out, exist_ok=True)
     d = load_timeline(args.project)
     cur = d.get("currentTimelineId")
@@ -144,6 +164,9 @@ def main():
     for i, tr in enumerate(tl["trackInfos"]):
         cl = tr.get("clipList", [])
         if tr.get("trackType") == 2:
+            if tr.get("mute"):   # дорожка выключена в Filmora (значок динамика): её клипы в экспорт не идут (s2 v23, 14.12)
+                notes.append(f"дорожка {i} выключена в проекте: клипов {len(cl)} не звучат — пропущены")
+                continue
             for c in cl:
                 audio.append((i, c))
         elif tr.get("trackType") == 1 and cl and video_main is None:
@@ -202,10 +225,31 @@ def main():
             mix[a:a + m] += xs[:m] * (g * env)[:, None]
         counts[k] += 1
 
-    write_wav(os.path.join(args.out, "музыка.wav"), stems["музыка"], args.rate)
-    write_wav(os.path.join(args.out, "голос.wav"), stems["голос"], args.rate)
-    write_wav(os.path.join(args.out, "шумы.wav"), stems["шумы"], args.rate)
-    write_wav(os.path.join(args.out, "без_музыки.wav"), stems["живой"] + stems["шумы"], args.rate)
+    total = stems["музыка"] + stems["голос"] + stems["живой"] + stems["шумы"]
+    pk = [f"Пик суммы дорожек (моно): {peak_db(total):.1f} dBFS; " + ", ".join(f"{k} {peak_db(v):.1f}" for k, v in stems.items())]
+    if mix is not None:
+        pk.append(f"Пик сведения (стерео, по каналам): {peak_db(mix):.1f} dBFS — сведение.wav")
+    del total
+    write = write_wav
+    if args.deliver is not None:
+        # уровень выдачи: пороги audit_mix (ПРОВАЛ, МУЗЫКА ПОД ГОЛОСОМ, ЗАПАС) — абсолютные, на фильм −14 LUFS, а проект после
+        # wfp_level звучит около −23; наш проход после экспорта Filmora поднимет всё одним усилением (pipeline.md, шаг volume).
+        # Пики выше — уровень проекта (красный сектор Filmora); файлы — float, чтобы подъём не срезал пики
+        i_mix = integrated_lufs(mix, args.rate)
+        gdb = args.deliver - i_mix
+        f = np.float32(10 ** (gdb / 20))
+        for k in stems:
+            stems[k] *= f
+        mix *= f
+        write = write_float_wav
+        pk.append(f"Уровень выдачи: интеграл сведения {i_mix:.1f} LUFS → {args.deliver:.1f}, все файлы умножены на {gdb:+.1f} дБ "
+                  f"(пики выше — до умножения)")
+    write(os.path.join(args.out, "музыка.wav"), stems["музыка"], args.rate)
+    write(os.path.join(args.out, "голос.wav"), stems["голос"], args.rate)
+    write(os.path.join(args.out, "шумы.wav"), stems["шумы"], args.rate)
+    write(os.path.join(args.out, "без_музыки.wav"), stems["живой"] + stems["шумы"], args.rate)
+    if mix is not None:
+        write_float_wav(os.path.join(args.out, "сведение.wav"), mix, args.rate)
 
     segs = []
     for c in sorted(video_main or [], key=lambda c: c.get("tlBegin", 0)):
@@ -215,19 +259,12 @@ def main():
     with open(os.path.join(args.out, "segments.json"), "w", encoding="utf-8") as f:
         json.dump(segs, f, ensure_ascii=False, indent=1)
 
-    total = stems["музыка"] + stems["голос"] + stems["живой"] + stems["шумы"]
-    pk = [f"Пик суммы дорожек (моно): {peak_db(total):.1f} dBFS; " + ", ".join(f"{k} {peak_db(v):.1f}" for k, v in stems.items())]
-    if mix is not None:
-        write_float_wav(os.path.join(args.out, "сведение.wav"), mix, args.rate)
-        pk.append(f"Пик сведения (стерео, по каналам): {peak_db(mix):.1f} dBFS — сведение.wav")
-    del total
     lines = [f"# Дорожки из {os.path.basename(args.project)}", "",
              f"Длина {end / 60:.1f} мин; клипов: " + ", ".join(f"{k} {v}" for k, v in counts.items()),
              f"Отрезков основного видеоряда: {len(segs)}"] + pk + [""] + [f"- {x}" for x in notes]
     with open(os.path.join(args.out, "stems.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
-
 
 if __name__ == "__main__":
     main()
