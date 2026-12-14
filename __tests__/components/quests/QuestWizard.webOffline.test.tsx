@@ -1,6 +1,12 @@
 import React from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import { Platform } from 'react-native'
+import {
+  getConfirmDialogRequest,
+  requestConfirmDialog,
+  resolveConfirmDialog,
+  subscribeConfirmDialog,
+} from '@/components/ui/confirmDialogStore'
 
 const mockNotifyQuest = jest.fn()
 const mockConfirm = jest.fn()
@@ -74,12 +80,14 @@ const makeStep = (id: string) => ({
 })
 
 
+const quest = (isQuestScreenFocused = true) => (
+  <QuestWizard title="Test" steps={[makeStep('s1')]} finale={{ story: 'End' } as any}
+    intro={{ ...makeStep('intro'), title: 'Intro' }} storageKey="offline-copy"
+    questId="test-quest" cityId="minsk" isQuestScreenFocused={isQuestScreenFocused} />
+)
+
 const renderQuest = async () => {
-  const view = await render(
-    <QuestWizard title="Test" steps={[makeStep('s1')]} finale={{ story: 'End' } as any}
-      intro={{ ...makeStep('intro'), title: 'Intro' }} storageKey="offline-copy"
-      questId="test-quest" cityId="minsk" />,
-  )
+  const view = await render(quest())
   await act(async () => { await Promise.resolve() })
   return view
 }
@@ -104,6 +112,7 @@ describe('quest offline save on web (#3063)', () => {
     expect(mockConfirm).toHaveBeenCalledWith(
       i18nT('quests:components.quests.QuestWizard.webOfflineTitle'),
       i18nT('quests:components.quests.QuestWizard.webOfflineBeforeSave'),
+      expect.any(AbortSignal),
     )
     expect(mockSaveQuest).toHaveBeenCalledTimes(1)
     expect(mockNotifyQuest).toHaveBeenCalledWith(i18nT('quests:components.quests.QuestWizard.webOfflineSaved'))
@@ -121,4 +130,39 @@ describe('quest offline save on web (#3063)', () => {
     expect(mockFetchQuest).not.toHaveBeenCalled()
     expect(mockSaveQuest).not.toHaveBeenCalled()
   })
+
+  it('cancels the owned confirmation on route blur while the root host stays subscribed', async () => {
+    const unsubscribe = subscribeConfirmDialog(jest.fn())
+    mockConfirm.mockImplementation(jest.requireActual('@/components/quests/questWizardHelpers').confirmQuestAsync)
+    try {
+      const view = await renderQuest()
+      const save = () => fireEvent.press(view.getAllByLabelText(i18nT('quests:components.quests.questWizardShell.skachat_kvest_dlya_oflayna_1b7e958c'))[0])
+      await act(async () => { await save() })
+      expect(getConfirmDialogRequest()?.title).toBe(i18nT('quests:components.quests.QuestWizard.webOfflineTitle'))
+      await act(async () => { await view.rerender(quest(false)) })
+      expect(getConfirmDialogRequest()).toBeNull()
+      expect(mockFetchQuest).not.toHaveBeenCalled()
+      expect(mockSaveQuest).not.toHaveBeenCalled()
+      await act(async () => { await view.rerender(quest()) })
+      await act(async () => { await save() })
+      expect(getConfirmDialogRequest()).not.toBeNull()
+      await act(async () => { resolveConfirmDialog(false) })
+      expect(getConfirmDialogRequest()).toBeNull()
+    } finally { unsubscribe() }
+  })
+
+  it('cannot dismiss a newer unrelated confirmation when the old owner aborts', async () => {
+    const unsubscribe = subscribeConfirmDialog(jest.fn())
+    try {
+      const owner = new AbortController()
+      const old = requestConfirmDialog({ title: 'Offline', message: 'Save' }, owner.signal)
+      const newer = requestConfirmDialog({ title: 'Unrelated', message: 'Keep' })
+      owner.abort()
+      await expect(old).resolves.toBe(false)
+      expect(getConfirmDialogRequest()?.title).toBe('Unrelated')
+      resolveConfirmDialog(true)
+      await expect(newer).resolves.toBe(true)
+    } finally { unsubscribe() }
+  })
+
 })

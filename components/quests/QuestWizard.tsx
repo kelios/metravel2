@@ -136,6 +136,7 @@ export type QuestWizardProps = {
     contentLocaleSlot?: React.ReactNode;
     /** Native: id города/квеста для deep-link локального напоминания о незавершённом квесте */
     questId?: string;
+    isQuestScreenFocused?: boolean;
     cityId?: string;
     publicQuestUrl?: string;
     printQuestUrl?: string;
@@ -169,7 +170,7 @@ const useQuestWizardTheme = (isMobile: boolean, screenW: number) => {
     return { colors, styles };
 };
 // ===================== ОСНОВНОЙ КОМПОНЕНТ =====================
-export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, showIntroPrint, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, cityId, publicQuestUrl, printQuestUrl, reportResumeEnabled = false, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
+export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, showIntroPrint, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, isQuestScreenFocused = true, cityId, publicQuestUrl, printQuestUrl, reportResumeEnabled = false, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
     const { t } = useTranslation();
     const allSteps = useMemo(() => intro ? [intro, ...steps] : steps, [intro, steps]);
     const resolvedCountModel = useMemo(
@@ -736,17 +737,28 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         if (questSavedOffline) setOfflineQuestState('done');
     }, [questSavedOffline]);
 
+    const offlineConfirmation = useRef<AbortController | null>(null);
+    useEffect(() => {
+        if (!isQuestScreenFocused) offlineConfirmation.current?.abort();
+        return () => offlineConfirmation.current?.abort();
+    }, [isQuestScreenFocused, questId]);
+
     const handleOfflineQuestDownload = useCallback(() => {
-        if (offlineQuestState === 'downloading') return;
+        if (offlineQuestState === 'downloading' || offlineConfirmation.current || !isQuestScreenFocused) return;
         void (async () => {
             setOfflineQuestState('downloading');
             try {
                 if (Platform.OS === 'web') {
+                    const controller = new AbortController();
+                    offlineConfirmation.current = controller;
                     const confirmed = await confirmQuestAsync(
                         i18nT('quests:components.quests.QuestWizard.webOfflineTitle'),
                         i18nT('quests:components.quests.QuestWizard.webOfflineBeforeSave'),
-                    );
-                    if (!confirmed) {
+                        controller.signal,
+                    ).finally(() => {
+                        if (offlineConfirmation.current === controller) offlineConfirmation.current = null;
+                    });
+                    if (!confirmed || controller.signal.aborted) {
                         setOfflineQuestState(questSavedOffline ? 'done' : 'idle');
                         return;
                     }
@@ -772,7 +784,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                 notifyQuest(i18nT('quests:components.quests.QuestWizard.ne_udalos_sohranit_kvest_dlya_oflayna_21108b88'));
             }
         })();
-    }, [cityId, offlineQuestState, questId, questSavedOffline]);
+    }, [cityId, isQuestScreenFocused, offlineQuestState, questId, questSavedOffline]);
 
     // #2148: шапка экрана объявляется один раз; на телефоне её рисует строка
     // экрана, на desktop — панель визарда (декларация там не показывается).

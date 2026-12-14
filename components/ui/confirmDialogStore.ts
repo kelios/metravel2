@@ -24,6 +24,7 @@ export type ConfirmDialogRequest = {
 
 type PendingConfirm = ConfirmDialogRequest & {
   resolve: (value: boolean) => void
+  dispose?: () => void
 }
 
 // The root layout mounts `ConfirmDialogHost` eagerly on web. Keep a request alive
@@ -51,6 +52,7 @@ export const resolveConfirmDialog = (value: boolean) => {
   if (!current) return
   clearPendingTimeout()
   pending = null
+  current.dispose?.()
   emit()
   current.resolve(value)
 }
@@ -80,12 +82,19 @@ export const getConfirmDialogRequest = (): ConfirmDialogRequest | null => pendin
  * При реально недоступном хосте промис через таймаут резолвится
  * `false`: деструктивное действие не выполняется и `await` не зависает.
  */
-export const requestConfirmDialog = (request: ConfirmDialogRequest): Promise<boolean> => {
+export const requestConfirmDialog = (request: ConfirmDialogRequest, signal?: AbortSignal): Promise<boolean> => {
+  if (signal?.aborted) return Promise.resolve(false)
   // Второй запрос поверх первого: старый закрываем как отменённый, иначе его
   // промис никогда не резолвится.
   if (pending) resolveConfirmDialog(false)
   return new Promise<boolean>((resolve) => {
-    pending = { ...request, resolve }
+    const current: PendingConfirm = { ...request, resolve }
+    if (signal) {
+      const cancel = () => { if (pending === current) resolveConfirmDialog(false) }
+      signal.addEventListener('abort', cancel, { once: true })
+      current.dispose = () => signal.removeEventListener('abort', cancel)
+    }
+    pending = current
     clearPendingTimeout()
     if (listeners.size === 0) {
       pendingTimeout = setTimeout(() => {

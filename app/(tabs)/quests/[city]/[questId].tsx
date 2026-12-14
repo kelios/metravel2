@@ -533,6 +533,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
         {Platform.OS === 'web' ? (
           <Suspense fallback={<View style={styles.wizardFallback}><ActivityIndicator color={colors.primaryDark} /></View>}>
             <QuestWizardComponent
+              isQuestScreenFocused={isFocused}
               title={bundle.title}
               steps={bundle.steps}
               tags={bundle.tags}
@@ -657,6 +658,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
       {Platform.OS === 'web' ? (
         <Suspense fallback={<View style={styles.wizardFallback}><ActivityIndicator color={colors.primaryDark} /></View>}>
           <QuestWizardComponent
+            isQuestScreenFocused={isFocused}
             title={bundle.title}
             steps={bundle.steps}
             tags={bundle.tags}

@@ -9,6 +9,7 @@ type ConfirmActionOptions = {
   message: string
   confirmText?: string
   cancelText?: string
+  signal?: AbortSignal
 }
 
 export async function confirmAction({
@@ -16,6 +17,7 @@ export async function confirmAction({
   message,
   confirmText = i18nT('shared:utils.confirmAction.podtverdit_bceede58'),
   cancelText = i18nT('common:action.cancel'),
+  signal,
 }: ConfirmActionOptions): Promise<boolean> {
   if (Platform.OS === 'web') {
     // #1556: на web подтверждение идёт через дизайн-системный `ConfirmDialog`
@@ -24,7 +26,7 @@ export async function confirmAction({
     // подписался во время initial commit, `requestConfirmDialog` дождётся его
     // или безопасно резолвит `false`; прежний дефолт `true` выполнял действие
     // без спроса.
-    return requestConfirmDialog({ title, message, confirmText, cancelText })
+    return requestConfirmDialog({ title, message, confirmText, cancelText }, signal)
   }
 
   // #2127: единственный разрешённый Alert.alert в коде (guard web-alert-governance):

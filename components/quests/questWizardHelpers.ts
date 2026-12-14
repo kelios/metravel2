@@ -41,12 +41,13 @@ export const notifyQuest = (message: string) => {
 
 // #1555/#2127: подтверждение квеста — общий `confirmAction` (web `ConfirmDialog`,
 // native системный Alert) с подписями квеста «ОК»/«Отмена».
-export const confirmQuestAsync = (title: string, message: string): Promise<boolean> =>
+export const confirmQuestAsync = (title: string, message: string, signal?: AbortSignal): Promise<boolean> =>
   confirmAction({
     title,
     message,
     confirmText: i18nT('quests:components.quests.questWizardHelpers.ok_eaabc1d8'),
     cancelText: i18nT('common:action.cancel'),
+    ...(signal ? { signal } : {}),
   })
 
 export const resolveQuestUri = (src: any | undefined): string | undefined => {
