@@ -77,7 +77,7 @@ export function PrintProvidersView({directory,profileId,bodyPageCount,initialCou
         <li className={provider.fontPolicy==='embedded-ok'?undefined:'is-ask'}><EditionIcon name={provider.fontPolicy==='embedded-ok'?'check':'alert-circle'} size={16}/><span>{t(FONT_KEYS[provider.fontPolicy])}</span></li>
       </ul>
       <div className="rbe-pp-actions">
-        <Button variant="outline" size="sm" icon=<EditionIcon name="external-link" size={16}/> label={t('providerWebsite')} accessibilityLabel={`${t('providerWebsite')}: ${provider.name}`} onPress={()=>void open(provider.url,provider.id)}/>
+        <Button variant="outline" size="sm" icon=<EditionIcon name="external-link" size={16}/> label={t('providerWebsite')} accessibilityLabel={`${t('providerWebsite')}: ${provider.name}`} href={provider.url} onPress={()=>void open(provider.url,provider.id)}/>
         <details className="rbe-pp-src"><summary>{t('providerDetails')}<span className="rbe-sr">: {provider.name}</span><EditionIcon name="chevron-down" size={16}/></summary><ul>{provider.sourceUrls.map((url,index)=><li key={url}>
           <Button variant="ghost" size="sm" label={t('providerSource',{number:formatNumber(index+1)})} onPress={()=>void open(url,provider.id)}/>
         </li>)}</ul></details>
