@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "diaries": [
-    {"id": "belarus-by-the-water-mini", "theme": "mixed"},
+    {"id": "belarus-by-the-water-mini", "theme": "mixed", "webArticlePathByPointId": {"15827": "/travels/rodniki-yuckovskie"}},
     {"id": "belarus-follow-the-towers-mini", "theme": "castles"}
   ]
 }

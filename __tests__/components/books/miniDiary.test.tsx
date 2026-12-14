@@ -19,8 +19,16 @@ it.each(miniDiaries)('makes all six pages and the three independent trips usable
   diary.stops.forEach((stop,index)=>{
     const card=within(cards[index]);
     expect(card.getByRole('heading',{name:stop.title}).getAttribute('lang')).toBe('ru');
+    const isYutsk = diary.id === 'belarus-by-the-water-mini' &&
+      new URL(stop.mapUrl).searchParams.get('placeId') === '15827';
+    const expectedArticleHref = isYutsk ? 'https://metravel.by/travels/rodniki-yuckovskie' : stop.articleUrl;
+    if (isYutsk) {
+      expect(stop.title).toBe('Юцковские родники');
+      expect(stop.articleUrl).toBe('https://metravel.by/travels/marshruty-vykhodnogo-dnia-iz-minska-13-poezdok');
+      expect(diary.pdf.uri).toBe('https://metravel.by/travel-books/belarus-by-the-water-mini/2026-11-04.mini.bf6581883505b926/read.pdf');
+    }
     expect(card.getAllByRole('link').map(anchor=>anchor.getAttribute('href'))).toEqual([
-      stop.mapUrl,stop.articleUrl,`${diary.pdf.uri}#page=${index+3}`,
+      stop.mapUrl,expectedArticleHref,`${diary.pdf.uri}#page=${index+3}`,
     ]);
     const source=card.getAllByRole('link')[1];
     expect(source.textContent).toContain(translate(stop.articleUrl.includes('/quests/')?'books:miniQuest':'books:miniArticle'));

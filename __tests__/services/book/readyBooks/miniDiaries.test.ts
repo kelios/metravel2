@@ -53,3 +53,24 @@ it('connects the trip pages to the exact published PDF and distinguishes the Lub
   expect(trips.map(trip=>trip.sourceKind)).toEqual(['quest','article','article']);
   for(const trip of trips)expect(trip.pdfUrl).toBe(`${towers.pdf.uri}#page=${trip.page}`);
 });
+
+
+test('uses the dedicated Yutsk springs article only in the web trip link', () => {
+  const water = miniDiaries.find(entry => entry.slug === 'belarus-by-the-water')!;
+  const trips = miniDiaryTrips(water);
+  const spring = trips.find(entry => entry.title === 'Юцковские родники')!;
+  const source = water.stops.find(entry => entry.title === spring.title)!;
+  expect(spring).toMatchObject({
+    articleUrl: 'https://metravel.by/travels/rodniki-yuckovskie',
+    sourceKind: 'article',
+    mapUrl: source.mapUrl,
+    pdfUrl: `${water.pdf.uri}#page=4`,
+  });
+  expect(source.articleUrl).toContain('/marshruty-vykhodnogo-dnia-iz-minska-13-poezdok');
+  expect(trips.filter(entry => entry.title !== spring.title).map(entry => entry.articleUrl)).toEqual(
+    water.stops.filter(entry => entry.title !== spring.title).map(entry => entry.articleUrl),
+  );
+  expect(miniDiaryTrips({...water, id: 'different-diary'})[1].articleUrl).toBe(source.articleUrl);
+  expect(miniDiaryTrips({...water, stops: [{...source, mapUrl: source.mapUrl + '&placeId=1'}]})[0].articleUrl)
+    .toBe(source.articleUrl);
+});

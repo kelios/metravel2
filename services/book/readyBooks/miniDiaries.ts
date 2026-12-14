@@ -9,10 +9,22 @@ export function selectMiniDiaries(diaries: MiniDiary[], theme: CatalogueTheme, c
 }
 
 export function miniDiaryTrips(diary: MiniDiary) {
-  return diary.stops.map((stop, index) => ({
-    ...stop,
-    page: index + 3,
-    pdfUrl: `${diary.pdf.uri}#page=${index + 3}`,
-    sourceKind: new URL(stop.articleUrl).pathname.startsWith('/quests/') ? 'quest' as const : 'article' as const,
-  }));
+  const paths: Readonly<Record<string, string>> | undefined = discovery.diaries
+    .find(entry => entry.id === diary.id)?.webArticlePathByPointId;
+  return diary.stops.map((stop, index) => {
+    const map = new URL(stop.mapUrl);
+    const pointIds = map.searchParams.getAll('placeId');
+    const preferredPath = map.origin === 'https://metravel.by' && map.pathname === '/map' &&
+      pointIds.length === 1 && /^\d+$/.test(pointIds[0]) ? paths?.[pointIds[0]] : undefined;
+    // The web trip can point to a dedicated guide without changing the PDF QR.
+    const articleUrl = preferredPath && /^\/travels\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(preferredPath)
+      ? new URL(preferredPath, map.origin).href : stop.articleUrl;
+    return {
+      ...stop,
+      articleUrl,
+      page: index + 3,
+      pdfUrl: `${diary.pdf.uri}#page=${index + 3}`,
+      sourceKind: new URL(articleUrl).pathname.startsWith('/quests/') ? 'quest' as const : 'article' as const,
+    };
+  });
 }
