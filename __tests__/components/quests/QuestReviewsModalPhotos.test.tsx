@@ -6,7 +6,7 @@
  */
 
 import { Platform } from 'react-native'
-import { fireEvent, render as rtlRender } from '@testing-library/react-native'
+import { act, fireEvent, render as rtlRender } from '@testing-library/react-native'
 import { createQueryWrapper } from '../../helpers/testQueryClient'
 import QuestReviewsModal from '@/components/quests/QuestReviewsModal'
 import type { QuestReview } from '@/api/quests'
@@ -89,8 +89,12 @@ describe('QuestReviewsModal photos', () => {
     ]
     const onClose = jest.fn()
     const view = await render(<QuestReviewsModal questId="minsk-cmok" visible onClose={onClose} />)
-    await fireEvent.press(view.getByTestId('quest-review-photo-open-12'))
-    const gallery = await view.findByTestId('review-fullscreen-gallery')
+    // Resolve the real Suspense transition within act instead of polling for
+    // the mock gallery during the first (uncached) lazy import of this suite.
+    await act(async () => {
+      await fireEvent.press(view.getByTestId('quest-review-photo-open-12'))
+    })
+    const gallery = view.getByTestId('review-fullscreen-gallery')
     expect(gallery.props.initialIndex).toBe(1)
     expect(gallery.props.maxImageSize).toBe(640)
     expect(gallery.props.images).toEqual([
