@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { applyWebTitle } from '@/utils/webProps';
+import { shouldHandleLinkClick } from './LinkPressable';
 import {
   Platform,
   Pressable,
@@ -13,6 +14,7 @@ type CardActionPressableProps = {
   accessibilityLabel?: string;
   accessibilityHint?: string;
   title?: string;
+  webHref?: string;
   onPress?: () => void;
   onPressIn?: () => void;
   onLongPress?: () => void;
@@ -83,6 +85,7 @@ const CardActionPressable = ({
   onHoverOut,
   disabled = false,
   accessibilityRole = 'button',
+  webHref,
   accessibilityState,
   style,
   testID,
@@ -93,6 +96,8 @@ const CardActionPressable = ({
   ref,
   children,
 }: CardActionPressableProps) => {
+  const href = Platform.OS === 'web' && !disabled ? webHref : undefined;
+  const anchorProps = href ? { accessibilityRole: 'link' as const, href } : { accessibilityRole };
   const webRef = useRef<any>(null);
   const setNodeRef = useCallback((node: ViewInstance | null) => {
     webRef.current = node;
@@ -118,6 +123,10 @@ const CardActionPressable = ({
 
   const activate = useCallback((e?: any) => {
     if (disabled) return;
+    if (href && e && !shouldHandleLinkClick(e)) {
+      e.stopPropagation?.();
+      return;
+    }
     const eventTime =
       typeof e?.timeStamp === 'number'
         ? e.timeStamp
@@ -135,7 +144,7 @@ const CardActionPressable = ({
       // noop
     }
     onPress?.();
-  }, [disabled, onPress]);
+  }, [disabled, href, onPress]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -157,7 +166,7 @@ const CardActionPressable = ({
     <Pressable
       ref={setNodeRef}
       style={style}
-      accessibilityRole={accessibilityRole}
+      {...anchorProps}
       {...(accessibilityLabel ? { accessibilityLabel } : {})}
       accessibilityHint={accessibilityHint}
       accessibilityState={platformAccessibilityState}

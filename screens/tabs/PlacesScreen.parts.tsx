@@ -359,6 +359,7 @@ export const PlaceCard = React.memo(function PlaceCard({
                     label: i18nT('map:screens.tabs.PlacesScreen_parts.statya_28264f10'),
                     icon: 'file-text' as const,
                     onPress: () => onOpenTravel(articleUrl),
+                    webHref: normalizeRelatedTravelRoute(articleUrl) ?? undefined,
                     title: i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_statyu_6f4d1411'),
                     accessibilityLabel: nameAction(i18nT('map:screens.tabs.PlacesScreen_parts.otkryt_statyu_6f4d1411')),
                   },

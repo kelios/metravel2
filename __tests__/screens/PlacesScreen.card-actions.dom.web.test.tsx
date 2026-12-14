@@ -46,7 +46,7 @@ it('names the catalog map button for its place and keeps the article action inde
     {
       id: 356,
       place_id: 'ba3fe777-39bf-4f82-8e06-eecbc06cbe36',
-      primary_source: { point_id: 356, travel_id: 42, article_url: '/travels/poliana' },
+      primary_source: { point_id: 356, travel_id: 42, article_url: '/travels/poliana?returnTo=%2Fplaces%3Fsort%3Drating' },
       title: 'Туристическая Поляна',
       address: 'Туристическая Поляна, Беларусь',
       lat: 53.9,
@@ -84,7 +84,9 @@ it('names the catalog map button for its place and keeps the article action inde
     const poliana = container.querySelector<HTMLElement>('[data-testid="places-card-356"]')!
     const bukowka = container.querySelector<HTMLElement>('[data-testid="places-card-15661"]')!
     const mapButton = poliana.querySelector<HTMLElement>('[role="button"][tabindex="0"][aria-label="Открыть на карте: Туристическая Поляна"]')!
-    const article = poliana.querySelector<HTMLElement>('[role="button"][aria-label="Открыть статью: Туристическая Поляна"]')!
+    const article = poliana.querySelector<HTMLElement>('a[aria-label="Открыть статью: Туристическая Поляна"]')!
+    expect(article.getAttribute('href')).toBe('/travels/poliana?returnTo=%2Fplaces%3Fsort%3Drating')
+    expect(article.hasAttribute('target')).toBe(false)
     expect(mapButton.hasAttribute('href')).toBe(false)
     expect(bukowka.querySelector('[role="button"][aria-label="Открыть на карте: Плотина Букувка"]')).not.toBeNull()
     expect(bukowka.querySelector('[aria-label^="Открыть статью"]')).toBeNull()
@@ -119,9 +121,20 @@ it('names the catalog map button for its place and keeps the article action inde
     expect(openMap).toHaveNthReturnedWith(2, expect.objectContaining({ placeId: '15661', placeSourcePointId: '15661', focusPlace: '1' }))
     expect(openTravel).not.toHaveBeenCalled()
 
+    await ReactActual.act(async () => {
+      const originalHref = article.getAttribute('href')!
+      article.setAttribute('href', '#article-default') // permit native navigation in jsdom
+      for (const init of [{ ctrlKey: true }, { metaKey: true }, { button: 1 }]) {
+        const event = new MouseEvent('click', { ...init, bubbles: true, cancelable: true })
+        article.dispatchEvent(event)
+        expect(event.defaultPrevented).toBe(false)
+      }
+      article.setAttribute('href', originalHref)
+    })
+    expect(openTravel).not.toHaveBeenCalled()
     await ReactActual.act(async () => { click(article) })
     expect(openTravel).toHaveBeenCalledTimes(1)
-    expect(openTravel).toHaveBeenCalledWith('/travels/poliana')
+    expect(openTravel).toHaveBeenCalledWith('/travels/poliana?returnTo=%2Fplaces%3Fsort%3Drating')
     expect(openMap).toHaveBeenCalledTimes(2)
   } finally {
     await ReactActual.act(async () => root.unmount())

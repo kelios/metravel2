@@ -45,6 +45,7 @@ export const LabeledActionChip = React.memo(function LabeledActionChip({
   onPress,
   styles,
   title,
+  webHref,
 }: {
   accessibilityLabel?: string
   accessibilityState?: {
@@ -63,6 +64,7 @@ export const LabeledActionChip = React.memo(function LabeledActionChip({
   onPress?: () => void
   styles: PartStyles
   title?: string
+  webHref?: string
 }) {
   return (
     <CardActionPressable
@@ -71,6 +73,7 @@ export const LabeledActionChip = React.memo(function LabeledActionChip({
       disabled={disabled}
       onPress={onPress}
       title={title ?? label}
+      webHref={webHref}
       style={({ pressed }) => [
         styles.mapActionChip,
         pressed && !disabled && styles.iconBtnPressed,

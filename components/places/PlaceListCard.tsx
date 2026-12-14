@@ -338,6 +338,7 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
 
               {visibleInlineActions.map((action) => (
                 <LabeledActionChip
+                  webHref={action.webHref}
                   key={action.key}
                   accessibilityLabel={action.accessibilityLabel ?? action.title ?? action.label}
                   icon={action.icon}

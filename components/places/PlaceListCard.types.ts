@@ -14,6 +14,7 @@ export type ActionChip = {
   label: string
   icon: keyof typeof Feather.glyphMap
   onPress: () => void
+  webHref?: string
   accessibilityLabel?: string
   title?: string
   /** Разрушительное действие (удалить): красный пункт «⋯» последним, с разделителем (#2101). */
