@@ -177,6 +177,7 @@ export const adventStaticResources = {
   "next.kind.siteAction": "завдання на сайті",
   "next.kind.gift": "подарунок",
   "reminder.add": "Додати в календар",
+  "reminder.schedule": "Дати: {{dates}}. Нагадувань: {{total}}, о {{time}} за місцевим часом. Бонусні дати не включено.",
   "reminder.saved": "Файл календаря завантажено — відкрийте його, щоб нагадування з’явилося в календарі",
   "reminder.summary": "Адвент MeTravel: нові дверцята",
   "reminder.description": "Сьогодні в адвент-календарі мандрівника відчинилися нові дверцята",

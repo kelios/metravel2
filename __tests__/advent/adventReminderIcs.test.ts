@@ -3,7 +3,7 @@ import { Platform } from 'react-native'
 import { act, fireEvent, render } from '@testing-library/react-native'
 
 import AdventReminderButton from '@/components/advent/AdventReminderButton'
-import { buildAdventReminderIcs, escapeIcsText, foldIcsLine } from '@/utils/advent/adventIcs'
+import { buildAdventReminderIcs, escapeIcsText, foldIcsLine, getAdventReminderSchedule } from '@/utils/advent/adventIcs'
 import type { AdventDoorView } from '@/hooks/useAdventCampaign'
 import { i18n } from '@/i18n'
 import { sendAnalyticsEvent } from '@/utils/analytics'
@@ -55,6 +55,17 @@ describe('advent reminder .ics (#3517)', () => {
     expect(buildAdventReminderIcs({ ...base, todayIso: '2026-12-25' })).toBeNull()
   })
 
+  it('matches the displayed local-time occurrences to the unchanged ICS at the exact cutoff', () => {
+    const input = { ...base, todayIso: '2026-12-24', now: new Date(2026, 11, 24, 8, 59, 59) }
+    expect(getAdventReminderSchedule(input)).toEqual({
+      startIso: '2026-12-24', lastIso: '2026-12-24', count: 1, localTime: '09:00',
+    })
+    expect(unfold(buildAdventReminderIcs(input)!)).toContain('TRIGGER:PT0M')
+    const cutoff = { ...input, now: new Date(2026, 11, 24, 9) }
+    expect(getAdventReminderSchedule(cutoff)).toBeNull()
+    expect(buildAdventReminderIcs(cutoff)).toBeNull()
+  })
+
   it('escapes text and folds long Cyrillic lines at 75 octets without splitting a letter', () => {
     expect(escapeIcsText('a;b,c\\d\ne')).toBe('a\\;b\\,c\\\\d\\ne')
     const ics = buildAdventReminderIcs({ ...base, todayIso: '2026-11-29' })!
@@ -92,6 +103,32 @@ describe('AdventReminderButton (#3517)', () => {
     expect((blob as Blob).type).toBe('text/calendar;charset=utf-8')
     expect(sendAnalyticsEvent).toHaveBeenCalledWith('Advent_ReminderAdd', { placement: 'next' })
     expect(screen.getByTestId('advent-reminder-next-saved')).toBeTruthy()
+  })
+
+  it.each(['dock', 'next'] as const)('shows the remaining dates in %s and updates without a click at 09:00', async (placement) => {
+    jest.useFakeTimers()
+    jest.setSystemTime(new Date(2026, 11, 23, 8, 59, 59))
+    const screen = await render(createElement(AdventReminderButton, {
+      doors: doorsWithBonus, todayIso: '2026-12-23', now: new Date(2026, 11, 23), year: 2026, placement,
+    }))
+    try {
+      expect(screen.getByTestId(`advent-reminder-${placement}-schedule`).props.children).toMatch(
+        /23 декабря – 24 декабря.*Напоминаний: 2.*09:00 по местному времени.*Бонусные даты не включены/,
+      )
+      await act(async () => { jest.advanceTimersByTime(1000) })
+      const last = screen.getByTestId(`advent-reminder-${placement}-schedule`).props.children
+      expect(last).toMatch(/24 декабря.*Напоминаний: 1.*09:00/)
+      expect(last).not.toMatch(/23 декабря|31 декабря/)
+      expect(downloadBlobOnWeb).not.toHaveBeenCalled()
+      await screen.unmount()
+      jest.setSystemTime(new Date(2026, 11, 24, 9))
+      const ended = await renderButton('2026-12-24')
+      expect(ended.queryByTestId('advent-reminder-next')).toBeNull()
+      expect(ended.queryByTestId('advent-reminder-next-schedule')).toBeNull()
+      await ended.unmount()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('renders nothing after the last main door (bonus doors do not extend the series) and on native', async () => {

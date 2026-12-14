@@ -177,6 +177,7 @@ export const adventStaticResources = {
   "next.kind.siteAction": "zadanie na stronie",
   "next.kind.gift": "prezent",
   "reminder.add": "Dodaj do kalendarza",
+  "reminder.schedule": "Daty: {{dates}}. Liczba przypomnień: {{total}}, o {{time}} czasu lokalnego. Daty bonusowe nie są uwzględnione.",
   "reminder.saved": "Plik kalendarza pobrany — otwórz go, aby przypomnienie pojawiło się w kalendarzu",
   "reminder.summary": "Adwent MeTravel: nowe okienko",
   "reminder.description": "Dziś w kalendarzu adwentowym podróżnika otworzyło się nowe okienko",

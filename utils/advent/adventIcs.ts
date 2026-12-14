@@ -73,11 +73,23 @@ const nextIsoDay = (iso: string): string => {
  * `null` — серия закончилась, напоминать не о чем. Сегодняшние 09:00 уже прошли —
  * серия начинается завтра: иначе вечером 24.12 файл нёс бы одно прошедшее событие.
  */
-export function buildAdventReminderIcs(input: ReminderInput): string | null {
+export function getAdventReminderSchedule(input: Pick<ReminderInput, 'firstIso' | 'lastIso' | 'todayIso' | 'now'>) {
   const today = input.now.getHours() >= ADVENT_REMINDER_HOUR ? nextIsoDay(input.todayIso) : input.todayIso
   const startIso = today > input.firstIso ? today : input.firstIso
   if (startIso > input.lastIso) return null
-  const hour = pad(ADVENT_REMINDER_HOUR)
+  return {
+    startIso,
+    lastIso: input.lastIso,
+    count: (Date.parse(input.lastIso) - Date.parse(startIso)) / 86_400_000 + 1,
+    localTime: `${pad(ADVENT_REMINDER_HOUR)}:00`,
+  }
+}
+
+export function buildAdventReminderIcs(input: ReminderInput): string | null {
+  const schedule = getAdventReminderSchedule(input)
+  if (!schedule) return null
+  const { startIso, lastIso } = schedule
+  const hour = schedule.localTime.slice(0, 2)
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -89,7 +101,7 @@ export function buildAdventReminderIcs(input: ReminderInput): string | null {
     `DTSTAMP:${utcStamp(input.now)}`,
     `DTSTART:${compactDate(startIso)}T${hour}0000`,
     `DTEND:${compactDate(startIso)}T${hour}1500`,
-    `RRULE:FREQ=DAILY;UNTIL=${compactDate(input.lastIso)}T235959`,
+    `RRULE:FREQ=DAILY;UNTIL=${compactDate(lastIso)}T235959`,
     `SUMMARY:${escapeIcsText(input.summary)}`,
     `DESCRIPTION:${escapeIcsText(`${input.description}\n${input.url}`)}`,
     `URL:${input.url}`,

@@ -3,12 +3,13 @@ import { Platform, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
-import { ADVENT_ROUTE } from '@/constants/advent'
+import { ADVENT_ROUTE, isoDateToLocalMidnight } from '@/constants/advent'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { AdventDoorView } from '@/hooks/useAdventCampaign'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
-import { adventReminderFilename, buildAdventReminderIcs } from '@/utils/advent/adventIcs'
+import { formatDate, formatNumber } from '@/i18n/format'
+import { ADVENT_REMINDER_HOUR, adventReminderFilename, buildAdventReminderIcs, getAdventReminderSchedule } from '@/utils/advent/adventIcs'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import { buildCanonicalUrl } from '@/utils/seo'
 
@@ -45,24 +46,38 @@ function AdventReminderButton({ doors, todayIso, now, year, placement }: Props) 
   const [saved, setSaved] = useState(false)
   const range = useMemo(() => {
     const main = doors.filter((door) => !door.bonus).map((door) => door.date).sort()
-    return main.length ? { first: main[0], last: main[main.length - 1] } : null
+    return main.length ? { firstIso: main[0], lastIso: main[main.length - 1] } : null
   }, [doors])
-  // Час нужен настоящий: `now` кампании меняется только в полночь (он здесь — повод
-  // пересобрать файл в новый день), а успеет ли сегодняшнее напоминание, решает 09:00.
-  const ics = useMemo(() => range
-    ? buildAdventReminderIcs({
-        firstIso: range.first,
-        lastIso: range.last,
-        todayIso,
-        now: new Date(Math.max(Date.now(), now.getTime())),
-        year,
-        summary: i18nT('adventStatic:reminder.summary'),
-        description: i18nT('adventStatic:reminder.description'),
-        url: buildCanonicalUrl(ADVENT_ROUTE),
-      })
-    : null, [range, todayIso, now, year])
-
-  const visible = Platform.OS === 'web' && !!ics
+  // The campaign clock changes at midnight; update the preview at the local
+  // 09:00 cutoff even if this panel stays open.
+  const [clock, setClock] = useState(Date.now)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !range) return
+    const refresh = () => setClock(Date.now())
+    refresh()
+    const current = new Date(Math.max(Date.now(), now.getTime()))
+    const cutoff = new Date(current)
+    cutoff.setHours(ADVENT_REMINDER_HOUR, 0, 0, 0)
+    const delay = cutoff.getTime() - current.getTime()
+    const timer = delay > 0 ? setTimeout(refresh, delay) : undefined
+    if (typeof window !== 'undefined') window.addEventListener('focus', refresh)
+    return () => {
+      if (timer !== undefined) clearTimeout(timer)
+      if (typeof window !== 'undefined') window.removeEventListener('focus', refresh)
+    }
+  }, [range, now, todayIso])
+  const summary = i18nT('adventStatic:reminder.summary')
+  const description = i18nT('adventStatic:reminder.description')
+  const input = useMemo(() => ({
+    todayIso,
+    now: new Date(Math.max(clock, now.getTime())),
+    year,
+    summary,
+    description,
+    url: buildCanonicalUrl(ADVENT_ROUTE),
+  }), [clock, now, todayIso, year, summary, description])
+  const schedule = range && getAdventReminderSchedule({ ...input, ...range })
+  const visible = Platform.OS === 'web' && !!schedule
   // Помощник скачивания — лениво, при появлении кнопки (#3517): статический импорт делал
   // `downloadUrlOnWeb` общим модулем адвента, квестов и статьи, план слияния чанков
   // перестраивался, и главная получала чужой код каталога квестов (бюджет eager, +3,7 КБ).
@@ -71,6 +86,8 @@ function AdventReminderButton({ doors, todayIso, now, year, placement }: Props) 
   }, [visible])
 
   const handlePress = useCallback(() => {
+    if (!range) return
+    const ics = buildAdventReminderIcs({ ...input, ...range, now: new Date(Math.max(Date.now(), now.getTime())) })
     if (!ics) return
     // Обычно модуль уже загружен; иначе (или после сбоя загрузки) — догружаем по клику.
     loadDownload()
@@ -80,12 +97,23 @@ function AdventReminderButton({ doors, todayIso, now, year, placement }: Props) 
         sendAnalyticsEvent('Advent_ReminderAdd', { placement })
       })
       .catch(() => {})
-  }, [ics, year, placement])
+  }, [input, now, range, year, placement])
 
-  if (!visible) return null
+  if (!visible || !schedule) return null
+  const dateLabel = (iso: string) => formatDate(isoDateToLocalMidnight(iso), { day: 'numeric', month: 'long' })
+  const dates = schedule.startIso === schedule.lastIso
+    ? dateLabel(schedule.startIso)
+    : `${dateLabel(schedule.startIso)} – ${dateLabel(schedule.lastIso)}`
 
   return (
     <View style={styles.wrap}>
+      <Text style={styles.hint} testID={`advent-reminder-${placement}-schedule`}>
+        {i18nT('adventStatic:reminder.schedule', {
+          dates,
+          total: formatNumber(schedule.count),
+          time: schedule.localTime,
+        })}
+      </Text>
       <Button
         label={i18nT('adventStatic:reminder.add')}
         variant="outline"

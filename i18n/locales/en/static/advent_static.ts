@@ -177,6 +177,7 @@ export const adventStaticResources = {
   "next.kind.siteAction": "task on the site",
   "next.kind.gift": "gift",
   "reminder.add": "Add to calendar",
+  "reminder.schedule": "Dates: {{dates}}. Reminders: {{total}}, at {{time}} local time. Bonus dates are not included.",
   "reminder.saved": "Calendar file downloaded — open it to add the reminder to your calendar",
   "reminder.summary": "MeTravel advent: a new door",
   "reminder.description": "A new door has opened today in the traveller’s advent calendar",
