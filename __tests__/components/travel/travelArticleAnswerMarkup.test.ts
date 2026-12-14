@@ -20,7 +20,79 @@ const headings =
   '<h2 id="travel-answer-river">Река</h2>' +
   '<h2 id="travel-answer-hill">Холм</h2>'
 
+const facts = '<div class="travel-article-answer"><table><tbody>' +
+  '<tr><th scope="row">Вроцлав</th><td>20 ноября 2026 – 7 января 2027, Рынок.</td></tr>' +
+  '<tr><th scope="row">Билеты</th><td>11 PLN. Перед выездом проверьте <a href="https://tpn.gov.pl/wstep-do-parku">цены TPN</a>.</td></tr>' +
+  '<tr><th scope="row">Связь</th><td>По телефону <a href="tel:+375173538739">+375 17 353 87 39</a></td></tr>' +
+  '</tbody></table></div>'
+
 describe('travel article answer', () => {
+  it('lifts an authored facts table with its source links and keeps the narrative', () => {
+    expect(splitTravelArticleAnswer(facts + body)).toEqual({
+      answer: {
+        kind: 'facts',
+        rows: [
+          { label: 'Вроцлав', value: [{ text: '20 ноября 2026 – 7 января 2027, Рынок.' }] },
+          {
+            label: 'Билеты',
+            value: [
+              { text: '11 PLN. Перед выездом проверьте ' },
+              { text: 'цены TPN', href: 'https://tpn.gov.pl/wstep-do-parku' },
+              { text: '.' },
+            ],
+          },
+          {
+            label: 'Связь',
+            value: [{ text: 'По телефону ' }, { text: '+375 17 353 87 39', href: 'tel:+375173538739' }],
+          },
+        ],
+      },
+      body,
+    })
+  })
+
+  it('keeps a facts table through the public and legacy sanitizers', () => {
+    const server = splitTravelArticleAnswer(guardServerSafeHtml(facts + body))?.answer
+    expect(server?.kind === 'facts' && server.rows[2].value[1]).toEqual({ text: '+375 17 353 87 39', href: 'tel:+375173538739' })
+    // The legacy client sanitizer drops tel:, the phone number stays as text.
+    const legacy = splitTravelArticleAnswer(sanitizeRichText(facts + body))?.answer
+    expect(legacy?.kind === 'facts' && legacy.rows[2].value[1]).toEqual({ text: '+375 17 353 87 39' })
+  })
+
+  it('keeps the spaces between cell links and drops the padding of a formatted cell', () => {
+    const cell = '<td>\n  Тел.: <a href="tel:+375291111111">+375 29 111</a> ' +
+      '<a href="tel:+375292222222">+375 29 222</a>&nbsp;<a href="https://a.by">сайт</a>\n</td>'
+    const answer = splitTravelArticleAnswer(facts.replace(/<td>По телефону[\s\S]*?<\/td>/, cell) + body)?.answer
+    expect(answer?.kind === 'facts' && answer.rows[2].value).toEqual([
+      { text: 'Тел.: ' },
+      { text: '+375 29 111', href: 'tel:+375291111111' },
+      { text: ' ' },
+      { text: '+375 29 222', href: 'tel:+375292222222' },
+      { text: ' ' },
+      { text: 'сайт', href: 'https://a.by' },
+    ])
+  })
+
+  it.each([
+    ['javascript:alert(1)'],
+    ['/travels/other'],
+    ['//evil.example/'],
+  ])('shows a cell link to %s as its words', (href) => {
+    const answer = splitTravelArticleAnswer(facts.replace('https://tpn.gov.pl/wstep-do-parku', href) + body)?.answer
+    expect(answer?.kind === 'facts' && answer.rows[1].value[1]).toEqual({ text: 'цены TPN' })
+  })
+
+  it.each([
+    ['one row', facts.replace(/<tr><th scope="row">Билеты[\s\S]*<\/tr>/, '')],
+    ['thirteen rows', facts.replace('<tbody>', '<tbody>' + '<tr><th>Ещё</th><td>Факт</td></tr>'.repeat(10))],
+    ['a link without words', facts.replace('>цены TPN<', '><')],
+    ['an image in a cell', facts.replace('Рынок.', 'Рынок.<img src="/x.jpg" />')],
+    ['a row without a label', facts.replace('<th scope="row">Вроцлав</th>', '')],
+    ['an empty value', facts.replace('20 ноября 2026 – 7 января 2027, Рынок.', ' ')],
+  ])('keeps the facts table in the narrative when it has %s', (_reason, html) => {
+    expect(splitTravelArticleAnswer(html + body)).toBeNull()
+  })
+
   it('extracts four editorial facts as plain text and leaves the article markup intact', () => {
     expect(splitTravelArticleAnswer(walk + body)).toEqual({
       answer: {

@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import { TravelArticleAnswer } from '@/components/travel/details/TravelArticleAnswer'
+import { openExternalUrl } from '@/utils/externalLinks'
+
+jest.mock('@/utils/externalLinks', () => ({ openExternalUrl: jest.fn(() => Promise.resolve(true)) }))
 
 describe('TravelArticleAnswer (native)', () => {
   it('renders four translated labels beside the supplied text', async () => {
@@ -43,5 +46,27 @@ describe('TravelArticleAnswer (native)', () => {
     expect(screen.getByText('Расстояния по дороге.')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'Река' }))
     expect(onChoice).toHaveBeenCalledWith('travel-answer-river')
+  })
+
+  it('renders a facts row as its label and one text with the source link inline', async () => {
+    await render(<TravelArticleAnswer
+      answer={{
+        kind: 'facts',
+        rows: [
+          { label: 'Вроцлав', value: [{ text: '20 ноября – 7 января' }] },
+          {
+            label: 'Связь',
+            value: [{ text: 'По телефону ' }, { text: '+375 17 353 87 39', href: 'tel:+375173538739' }],
+          },
+        ],
+      }}
+      onChoice={jest.fn()}
+    />)
+
+    expect(screen.getByText('Коротко')).toBeTruthy()
+    expect(screen.getByText('Вроцлав')).toBeTruthy()
+    expect(screen.getByText('По телефону +375 17 353 87 39')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('link', { name: '+375 17 353 87 39' }))
+    expect(openExternalUrl).toHaveBeenCalledWith('tel:+375173538739', { allowedProtocols: ['http:', 'https:', 'tel:'] })
   })
 })

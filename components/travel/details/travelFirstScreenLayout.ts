@@ -47,7 +47,11 @@ export const TRAVEL_FIRST_SCREEN = {
   metaLineHeightPx: 20,
   metaReservePx: DESIGN_TOKENS.touchTarget.minHeight,
   metaMarginBottomPx: 12,
-  /** Высота слота «Хочу поехать» до загрузки ленивой кнопки (touch target). */
+  /**
+   * Высота слота «Хочу поехать» до загрузки ленивой кнопки (touch target).
+   * Над сводкой статьи только h1, мета и этот слот: бюджет высоты до ответа
+   * (#4221) — `e2e/helpers/travelArticleAnswerBudget.ts`.
+   */
   favoriteReservePx: 44,
   /** Первый desktop-пиксель: h1 и «Хочу поехать» встают в одну строку. */
   desktopMinWidth: `${METRICS.breakpoints.tablet}px`,

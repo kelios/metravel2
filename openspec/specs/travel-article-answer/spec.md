@@ -29,3 +29,16 @@ A marked collection SHALL show three editorial choices linked to existing headin
 - **THEN** the distance qualification appears before the first destination heading
 - **AND** the published trip title, route points, story and photographs remain available
 
+
+### Requirement: Facts table under the title
+
+A marked facts table SHALL appear under the article title as a short answer headed in the active app locale. It SHALL hold 2 to 12 rows, each with a label and a value. Links to web pages (http or https) or phone numbers (tel) SHALL stay usable. Any other link SHALL be shown as its words. A table outside this shape SHALL stay in the article body. On a 390×664 phone screen the answer SHALL begin no lower than 480 px from the top of the page.
+
+#### Scenario: A reader from search opens a dated guide
+- **WHEN** a reader opens article 816 on a phone
+- **THEN** the city dates are visible under the title without scrolling past the gallery
+- **AND** the table is not repeated in the article body
+
+#### Scenario: A table that does not match the shape
+- **WHEN** a marked table has fewer than two rows, a cell with an image or a row without a label
+- **THEN** the table remains in its original place in the article body

@@ -7,9 +7,23 @@ const WALK_FIELDS = ['time', 'distance', 'start', 'dog'] as const
 
 export type TravelArticleAnswerField = typeof WALK_FIELDS[number]
 export type TravelArticleChoice = { id: string; text: string }
+/** A run of a facts-table cell: plain text, or a link the author put in the cell. */
+export type TravelArticleAnswerSegment = { text: string; href?: string }
+export type TravelArticleAnswerRow = { label: string; value: TravelArticleAnswerSegment[] }
 export type TravelArticleAnswer =
   | { kind: 'walk'; facts: { field: TravelArticleAnswerField; text: string }[] }
   | { kind: 'collection'; choices: TravelArticleChoice[]; note?: string }
+  | { kind: 'facts'; rows: TravelArticleAnswerRow[] }
+
+// A short answer: two rows is the least that is still a table, a dozen fills
+// the first screen on its own (#4221: the largest authored table has eight).
+const FACT_ROWS_MIN = 2
+const FACT_ROWS_MAX = 12
+// Cells hold dates, prices and an official source to check them: a public web
+// page or a phone number. Other links are shown as their words.
+const FACT_LINK_RE = /^(?:https?:\/\/[^\s/?#]+\.[^\s/?#]+\S*|tel:\+?[\d()\s-]{5,})$/i
+const EDGE_SPACE_START_RE = /^(?:\s|&nbsp;|&#160;)/i
+const EDGE_SPACE_END_RE = /(?:\s|&nbsp;|&#160;)$/i
 
 export function splitTravelArticleAnswer(html: string): {
   answer: TravelArticleAnswer
@@ -45,11 +59,69 @@ export function splitTravelArticleAnswer(html: string): {
     return end(tag) ? htmlToPlainText(html.slice(token.start, token.end)) : ''
   }
 
+  // Text and links of one cell, in order. Words between links are read from
+  // the source, not the filtered tokens, so the spaces of
+  // «проверяйте на <a>сайте</a>.» and «<a>тел. 1</a> <a>тел. 2</a>» survive.
+  const readCell = (): TravelArticleAnswerSegment[] | null => {
+    const segments: TravelArticleAnswerSegment[] = []
+    let textStart = tokens[index - 1].end
+    const pushText = (textEnd: number) => {
+      const raw = html.slice(textStart, textEnd)
+      const text = htmlToPlainText(raw)
+      const before = EDGE_SPACE_START_RE.test(raw) ? ' ' : ''
+      const after = EDGE_SPACE_END_RE.test(raw) ? ' ' : ''
+      if (text || before) segments.push({ text: text ? `${before}${text}${after}` : ' ' })
+    }
+    for (;;) {
+      const token = tokens[index]
+      if (token?.kind === 'text') {
+        index += 1
+        continue
+      }
+      if (token?.kind === 'end' && token.name === 'td') {
+        pushText(token.start)
+        index += 1
+        break
+      }
+      const link = start('a')
+      if (!link) return null
+      pushText(link.start)
+      const text = readText('a')
+      if (!text) return null
+      textStart = tokens[index - 1].end
+      // A sanitizer may drop a scheme it does not know (tel: in the legacy
+      // path): the words stay, only the shortcut goes.
+      const href = getAttribute(link.attrs, 'href')?.trim()
+      segments.push(href && FACT_LINK_RE.test(href) ? { text, href } : { text })
+    }
+    // The cell's own padding is markup, not a space between words.
+    const first = segments[0]
+    const last = segments[segments.length - 1]
+    if (first && !first.href) first.text = first.text.trimStart()
+    if (last && !last.href) last.text = last.text.trimEnd()
+    const cell = segments.filter(({ text }) => text)
+    return cell.some(({ text }) => text.trim()) ? cell : null
+  }
+
   const wrapper = start('div', ANSWER_CLASS)
   if (!wrapper) return null
 
   let answer: TravelArticleAnswer
-  if (start('ul')) {
+  if (start('table')) {
+    const body = start('tbody')
+    const rows: TravelArticleAnswerRow[] = []
+    while (start('tr')) {
+      if (!start('th')) return null
+      const label = readText('th')
+      if (!label || !start('td')) return null
+      const value = readCell()
+      if (!value || !end('tr')) return null
+      rows.push({ label, value })
+    }
+    if (body && !end('tbody')) return null
+    if (!end('table') || rows.length < FACT_ROWS_MIN || rows.length > FACT_ROWS_MAX) return null
+    answer = { kind: 'facts', rows }
+  } else if (start('ul')) {
     const choices: TravelArticleChoice[] = []
     for (let choiceIndex = 0; choiceIndex < 3; choiceIndex += 1) {
       if (!start('li')) return null

@@ -7,6 +7,7 @@ import {
   preacceptCookies,
 } from './helpers/navigation';
 import { viewportProfile } from './helpers/mobileProfile';
+import { TRAVEL_ARTICLE_ANSWER_BUDGET } from './helpers/travelArticleAnswerBudget';
 
 const FALLBACK_TRAVEL_NAME = 'E2E stable travel details';
 
@@ -168,6 +169,33 @@ test.describe('Travel details — deterministic product contracts', () => {
     expect(desktopTitle!.y, 'desktop h1 precedes the facts and actions').toBeLessThan(desktopFacts!.y);
     // The left sidebar carries the same section navigation from 1280 px.
     await expect(page.locator('[data-travel-quick-jumps="true"]').first()).toBeHidden();
+  });
+
+  // #4221: a reader from search must see the article's short answer without
+  // scrolling. The longest real title wraps to five lines on a phone.
+  test('mobile shows the authored facts table under the heading within the answer budget', async ({ page }) => {
+    const { viewportWidthPx, viewportHeightPx, topMaxPx } = TRAVEL_ARTICLE_ANSWER_BUDGET;
+    await page.setViewportSize({ width: viewportWidthPx, height: viewportHeightPx });
+    await preacceptCookies(page);
+    const rows = ['Вроцлав', 'Катовице', 'Краков', 'Варшава', 'Гданьск', 'Познань', 'Торунь', 'Еда']
+      .map((city) => `<tr><th scope="row">${city}</th><td>20 ноября 2026 – 6 января 2027, Рынок. Вход бесплатный.</td></tr>`)
+      .join('');
+    await mockFallbackTravelDetails(page, {
+      name: 'Рождественские ярмарки Польши 2026: Краков, Вроцлав, Катовице, Гданьск, Познань, Варшава — даты, адреса и советы',
+      description: `<div class="travel-article-answer"><table><tbody>${rows}</tbody></table></div>` +
+        '<p>Каждый год в конце ноября в польских городах начинают открываться рождественские ярмарки.</p>',
+    });
+    await gotoWithRetry(page, `/travels/${FALLBACK_TRAVEL_SLUG}`);
+
+    const answer = page.locator('[data-travel-first-screen="heading"] [data-testid="travel-article-answer"]');
+    await expect(answer).toBeVisible({ timeout: 30_000 });
+    await expect(answer.getByRole('heading', { level: 2 })).toHaveText('Коротко');
+    await expect(answer).toContainText('Вроцлав');
+    const box = await answer.boundingBox();
+    expect(box, 'answer must be laid out').toBeTruthy();
+    expect(box!.y, `answer top must stay within ${topMaxPx}px`).toBeLessThanOrEqual(topMaxPx);
+    // The table left the narrative: it is not repeated in the article body.
+    await expect(page.getByTestId('travel-details-description').locator('table')).toHaveCount(0);
   });
 
   test('publishes canonical metadata and valid Schema.org JSON-LD', async ({ page }) => {
