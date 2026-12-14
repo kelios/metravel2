@@ -129,6 +129,7 @@ export const sharedStaticResources = {
   "onboarding.map.body": "Дивіться маршрути та цікаві місця на карті, знаходите ідеї поблизу та будуйте свій наступний виїзд.",
   "contact.mailBody": "Добрий день!",
   "contact.sendFailed": "Не вдалося надіслати повідомлення.",
+  "contact.privacyNewTab": "Політика конфіденційності (відкриється в новій вкладці)",
   "errors.tryLater": "Спробуйте пізніше",
   "errors.retry": "Повторити",
   "subscription.statusAction": "Перевірити статус підписки",

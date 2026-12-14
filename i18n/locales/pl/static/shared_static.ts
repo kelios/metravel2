@@ -129,6 +129,7 @@ export const sharedStaticResources = {
   "onboarding.map.body": "Zobacz trasy i ciekawe miejsca na mapie, znajdź pomysły w pobliżu i zaplanuj następną wycieczkę.",
   "contact.mailBody": "Dzień dobry!",
   "contact.sendFailed": "Nie udało się wysłać wiadomości.",
+  "contact.privacyNewTab": "Polityka prywatności (otworzy się w nowej karcie)",
   "errors.tryLater": "Spróbuj ponownie później",
   "errors.retry": "Spróbuj ponownie",
   "subscription.statusAction": "Sprawdź status obserwowania",

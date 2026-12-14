@@ -13,6 +13,7 @@ import CustomHeader from '@/components/layout/CustomHeader'
 import { submitContactFeedback } from '@/utils/contactFeedback'
 import { useIsFocused } from 'expo-router'
 import { useResponsive } from '@/hooks/useResponsive'
+import { useLocalizedNavHref } from '@/hooks/useLocalizedNavHref'
 import { useAboutStyles } from '@/components/about/aboutStyles'
 import { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH } from '@/utils/seo'
 import { showToast } from '@/utils/toast'
@@ -33,6 +34,8 @@ function ContactScreen() {
   const isWide = width >= 900
   const isWeb = Platform.OS === 'web'
   const router = useRouter()
+  const localizeHref = useLocalizedNavHref()
+  const questsHref = localizeHref('/quests')
   const isFocused = useIsFocused()
   const scrollBottomPadding = useScrollBottomPadding(DESIGN_TOKENS.spacing.xl)
 
@@ -277,8 +280,9 @@ function ContactScreen() {
                       messageRef={messageRef}
                       onSubmitEditingEmail={() => emailRef.current?.focus()}
                       onSubmitEditingMessage={() => messageRef.current?.focus()}
-                      onOpenQuests={() => router.push('/quests')}
-                      questsHref="/quests"
+                      onOpenQuests={() => router.push(questsHref)}
+                      questsHref={String(questsHref)}
+                      showConsentPrivacyLink
                     />
                   </View>
                 </View>

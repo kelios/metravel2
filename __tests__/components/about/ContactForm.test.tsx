@@ -3,9 +3,17 @@ import { Platform, TextInput } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
 import { ContactForm } from '@/components/about/ContactForm'
+import * as linkPressProps from '@/components/ui/webLinkPressProps'
 
 jest.mock('@/components/about/aboutStyles', () => ({
   useAboutStyles: () => ({}),
+}))
+
+jest.mock('expo-router', () => ({
+  Link: ({ children, ...props }: React.PropsWithChildren<{ href: string; target: string; rel: string; testID: string }>) => {
+    const { Text } = jest.requireActual('react-native')
+    return <Text {...props} accessibilityRole="link">{children}</Text>
+  },
 }))
 
 jest.mock('@/hooks/useTheme', () => ({
@@ -115,12 +123,34 @@ describe('ContactForm honeypot boundary', () => {
     }
   })
 
-  it('answers the "how do I join a quest" question above the fields and links to quests (#3284)', async () => {
+  it('offers privacy next to the checkbox as a separate link only on the opted-in web form (#3992)', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    const { getByTestId, getByRole, queryByTestId, getByDisplayValue, rerender } = await render(
+      <ContactForm {...props} name="QA visitor" message="Draft" agree showConsentPrivacyLink />,
+    )
+    const link = getByTestId('contact-consent-privacy-link')
+    expect(link.props.accessibilityRole).toBe('link')
+    expect(link.props.href).toBe('/privacy')
+    expect(link.props.target).toBe('_blank')
+    expect(link.props.rel).toBe('noopener')
+    expect(getByRole('checkbox').props.accessibilityState.checked).toBe(true)
+    expect(getByDisplayValue('QA visitor')).toBeTruthy()
+    expect(getByDisplayValue('Draft')).toBeTruthy()
+    expect(props.onSubmit).not.toHaveBeenCalled()
+
+    await rerender(<ContactForm {...props} />)
+    expect(queryByTestId('contact-consent-privacy-link')).toBeNull()
+  })
+
+  it('answers the "how do I join a quest" question above the fields and links to quests with the supplied locale (#3284/#4130)', async () => {
+    const linkPropsSpy = jest.spyOn(linkPressProps, 'webLinkPressProps')
     const onOpenQuests = jest.fn()
-    const { getByTestId, getByText } = await render(<ContactForm {...props} onOpenQuests={onOpenQuests} />)
+    const { getByTestId, getByText } = await render(<ContactForm {...props} onOpenQuests={onOpenQuests} questsHref="/pl/quests" />)
 
     expect(getByText('home:components.about.ContactForm.questHintTitle')).toBeTruthy()
     expect(getByText('home:components.about.ContactForm.questHintText')).toBeTruthy()
+    expect(linkPropsSpy).toHaveBeenCalledWith({ href: '/pl/quests', navigate: onOpenQuests })
+    linkPropsSpy.mockRestore()
     await fireEvent.press(getByTestId('contact-quest-hint-link'))
     expect(onOpenQuests).toHaveBeenCalledTimes(1)
   })

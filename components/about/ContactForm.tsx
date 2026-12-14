@@ -1,6 +1,7 @@
 import React from 'react';
 import { type TextInputInstance, ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import { Link } from 'expo-router';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useAboutStyles } from './aboutStyles';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -43,6 +44,7 @@ type ContactFormProps = {
   onOpenQuests: () => void;
   /** Адрес каталога квестов — `href` ссылки на web (#3511), туда же ведёт `onOpenQuests`. */
   questsHref: string;
+  showConsentPrivacyLink?: boolean;
 };
 
 export const ContactForm: React.FC<ContactFormProps> = ({
@@ -79,6 +81,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
   onSubmitEditingMessage,
   onOpenQuests,
   questsHref,
+  showConsentPrivacyLink = false,
 }) => {
   const styles = useAboutStyles();
   const colors = useThemedColors();
@@ -223,6 +226,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         style={({ pressed }) => [styles.agreeRow, pressed && styles.agreeRowPressed]}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: agree }}
+        {...(Platform.OS === 'web' ? { 'aria-checked': agree } : {})}
         accessibilityLabel={i18nT('home:components.about.ContactForm.soglasen_na_obrabotku_personalnyh_dannyh_2823c5ba')}
       >
         <View style={[styles.checkbox, agree && styles.checkboxChecked]}>
@@ -231,6 +235,19 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         <Text style={[styles.agreeLabel, invalidAgree && styles.fieldErr]}>
           {i18nT('home:components.about.ContactForm.soglasen_na_na_obrabotku_personalnyh_dannyh_ffa70353')}</Text>
       </Pressable>
+      {showConsentPrivacyLink && Platform.OS === 'web' && (
+        <View style={styles.utilityLinksRow}>
+          <Link
+            href="/privacy"
+            target="_blank"
+            rel="noopener"
+            style={[styles.textLink, styles.textLinkLabel, globalFocusStyles.focusable]}
+            testID="contact-consent-privacy-link"
+          >
+            {i18nT('sharedStatic:contact.privacyNewTab')}
+          </Link>
+        </View>
+      )}
       {invalidAgree && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.nuzhno_soglasie_add49b70')}</Text>}
 
       <Pressable
