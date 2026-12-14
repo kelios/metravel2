@@ -3,6 +3,8 @@ import '@testing-library/jest-dom'
 
 let act: typeof import('react').act
 let createRoot: typeof import('react-dom/client').createRoot
+let ViewModeBar: typeof import('@/components/travel/PointListChrome').PointListViewModeBar
+let useState: typeof import('react').useState
 let ExpandedContent: typeof import('@/components/travel/PointListChrome').PointListExpandedContent
 
 jest.mock('@expo/vector-icons/Feather', () => () => null)
@@ -14,9 +16,9 @@ jest.mock('@/components/travel/PointListRow', () => ({
 beforeAll(() => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
-  ;({ act } = require('react'))
+  ;({ act, useState } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
-  ;({ PointListExpandedContent: ExpandedContent } = require('@/components/travel/PointListChrome'))
+  ;({ PointListExpandedContent: ExpandedContent, PointListViewModeBar: ViewModeBar } = require('@/components/travel/PointListChrome'))
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 
@@ -97,4 +99,26 @@ it('keeps focus elsewhere if the dismissed pager did not own it', async () => {
   await act(async () => { fireEvent.click(screen.getByTestId('travel-points-show-more')) })
   expect(outside).toHaveFocus()
   expect(screen.getByRole('status')).toHaveTextContent('Показано ещё 18 точек. Всего 38.')
+})
+
+it('announces exactly one pressed view and retains focus when switching cards and list (#4081)', async () => {
+  function Harness() {
+    const [mode, setMode] = useState<'cards' | 'list'>('cards')
+    return <ViewModeBar colors={{ primary: '#638d79', primaryDark: '#456958', textMuted: '#555' }} onSelect={setMode} styles={{}} viewMode={mode} />
+  }
+
+  await act(async () => root.render(<Harness />))
+  const screen = within(host)
+  const cards = screen.getByRole('button', { name: 'Карточки', pressed: true })
+  const list = screen.getByRole('button', { name: 'Список', pressed: false })
+  list.focus()
+  await act(async () => { fireEvent.click(list) })
+  expect(list).toHaveFocus()
+  expect(list).toHaveAttribute('aria-pressed', 'true')
+  expect(cards).toHaveAttribute('aria-pressed', 'false')
+  cards.focus()
+  await act(async () => { fireEvent.click(cards) })
+  expect(cards).toHaveFocus()
+  expect(cards).toHaveAttribute('aria-pressed', 'true')
+  expect(list).toHaveAttribute('aria-pressed', 'false')
 })

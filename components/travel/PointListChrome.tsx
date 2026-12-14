@@ -207,7 +207,9 @@ export const PointListViewModeBar = React.memo(function PointListViewModeBar({
         ]}
         accessibilityRole="button"
         accessibilityLabel={i18nT('travel:components.travel.PointListChrome.kartochki_681d872e')}
-        accessibilityState={{ selected: viewMode === 'cards' }}
+        {...(Platform.OS === 'web'
+          ? { 'aria-pressed': viewMode === 'cards' }
+          : { accessibilityState: { selected: viewMode === 'cards' } })}
       >
         <Feather name="grid" size={16} color={viewMode === 'cards' ? colors.primary : colors.textMuted} />
         <Text style={[styles.viewModeBtnText, viewMode === 'cards' && styles.viewModeBtnTextActive]}>
@@ -222,7 +224,9 @@ export const PointListViewModeBar = React.memo(function PointListViewModeBar({
         ]}
         accessibilityRole="button"
         accessibilityLabel={i18nT('travel:components.travel.PointListChrome.spisok_8a652c54')}
-        accessibilityState={{ selected: viewMode === 'list' }}
+        {...(Platform.OS === 'web'
+          ? { 'aria-pressed': viewMode === 'list' }
+          : { accessibilityState: { selected: viewMode === 'list' } })}
       >
         <Feather name="list" size={16} color={viewMode === 'list' ? colors.primary : colors.textMuted} />
         <Text style={[styles.viewModeBtnText, viewMode === 'list' && styles.viewModeBtnTextActive]}>
