@@ -114,7 +114,11 @@ describe('role=link carries a real href (#3500)', () => {
     for (const sep of separators) {
       expect(sep.getAttribute('aria-hidden')).toBe('true')
       expect(sep.textContent).toBe('')
+      // Метка правила app/global.css, раздвигающего ряд от 1440 px.
+      expect(sep.getAttribute('data-footer-utility-separator')).toBe('true')
     }
+    const row = container.querySelector('[data-footer-utility-row="true"]')
+    expect(row?.querySelectorAll('[data-testid^="footer-item-"]').length).toBe(10)
   })
 
   it('home slider is a link, but its arrows are not inside it and only switch the slide', async () => {

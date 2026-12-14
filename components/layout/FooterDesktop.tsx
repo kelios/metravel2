@@ -12,6 +12,7 @@ import { webLinkPressProps, type WebLinkPressProps } from '@/components/ui/webLi
 import { translate as i18nT } from '@/i18n'
 import { useLocalizedNavHref } from '@/hooks/useLocalizedNavHref'
 import { SITE_OWNER_LEGAL_NAME } from '@/constants/legal'
+import { webDataSetProps } from '@/utils/webProps'
 
 
 type FooterDesktopProps = {
@@ -186,6 +187,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
         },
         // Разделитель служебных ссылок — черта в промежутке ряда (gap 2 px) поверх
         // раскладки: ширина ряда не растёт, бюджет одной строки на 1280 (#3851) цел.
+        // От 1440 px промежуток шире — правило `data-footer-utility-*` в app/global.css.
         utilitySeparator: {
           position: 'absolute',
           left: -1.5,
@@ -325,6 +327,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
             testID="footer-utility-separator"
+            {...webDataSetProps({ footerUtilitySeparator: 'true' })}
           />
         ) : null}
         {content}
@@ -404,7 +407,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
               {social.map((i) => renderItem(i, { showLabel: false }))}
             </View>
 
-            <View style={styles.utilityRow}>
+            <View style={styles.utilityRow} {...webDataSetProps({ footerUtilityRow: 'true' })}>
               {utilityLinks.map((i, index) => renderItem(i, { separatorBefore: index > 0 }))}
             </View>
 

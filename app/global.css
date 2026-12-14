@@ -485,6 +485,18 @@ select:focus-visible {
   flex: 0 0 auto !important;
 }
 
+/* Desktop footer: служебные ссылки и черты между ними. На 1280 ряд впритык
+   (запас RU ~20 px, #3851), поэтому промежуток шире только от 1440: черта
+   остаётся по центру промежутка (left = -(gap / 2) - 0.5). */
+@media (min-width: 1440px) {
+  [data-footer-utility-row="true"] {
+    gap: 10px !important;
+  }
+  [data-footer-utility-separator="true"] {
+    left: -5.5px !important;
+  }
+}
+
 /* Mobile footer dock: guarantee visibility above page content */
 @media (max-width: 1023px) {
   [data-testid="footer-dock-wrapper"] {
