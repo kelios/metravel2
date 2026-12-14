@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Platform, Pressable } from 'react-n
 import { Link, useIsFocused, usePathname } from 'expo-router';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { useThemedColors } from '@/hooks/useTheme';
+import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset';
 import { webTouchScrollStyle } from '@/utils';
 import { translate as i18nT } from '@/i18n'
 import { handleWebViewRadioGroupKeyDown } from '@/components/ui/SelectionGroup';
@@ -10,6 +11,8 @@ import { globalFocusStyles } from '@/styles/globalFocus';
 import { clearAnalyticsIdentity } from '@/utils/analyticsContext';
 import { clearQuestFunnelRuns } from '@/utils/questFunnelAnalytics';
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata';
+
+const CONTENT_VERTICAL_PADDING = 24;
 
 const CONSENT_KEY = 'metravel_consent_v1';
 
@@ -52,6 +55,7 @@ function writeConsent(consent: ConsentState) {
 export default function CookieSettingsScreen() {
   const pathname = usePathname();
   const isFocused = useIsFocused();
+  const contentBottomPadding = useScrollBottomPadding(CONTENT_VERTICAL_PADDING);
   const { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH } = require('@/utils/seo');
   const canonical = buildCanonicalUrl(pathname || '/cookies');
   const colors = useThemedColors();
@@ -137,7 +141,7 @@ export default function CookieSettingsScreen() {
           robots="noindex, nofollow"
         />
       )}
-      <ScrollView style={webTouchScrollStyle} contentContainerStyle={styles.container}>
+      <ScrollView style={webTouchScrollStyle} contentContainerStyle={[styles.container, isWeb && { paddingBottom: asBottomDimension(contentBottomPadding) }]}>
         {isWeb ? (
           <>
             {/* #1617: /cookies had no <h1> at all. This is the page's only
@@ -235,7 +239,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
   },
   container: {
     paddingHorizontal: 16,
-    paddingVertical: 24,
+    paddingVertical: CONTENT_VERTICAL_PADDING,
     maxWidth: 900,
     alignSelf: 'center',
   },

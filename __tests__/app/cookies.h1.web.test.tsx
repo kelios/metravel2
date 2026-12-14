@@ -1,5 +1,7 @@
+import { getOnlyHost } from '@/__tests__/helpers/hostQueries'
 import { fireEvent, render } from '@testing-library/react-native'
-import { Platform } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
+import { webBottomChromeInset } from '@/components/layout/bottomChromeInset'
 
 // #1617: /cookies rendered zero <h1> tags (confirmed via raw prod HTML,
 // 2026-08-30). The page already had a suffix-free heading string sitting
@@ -31,6 +33,13 @@ describe('CookieSettingsScreen H1 (#1617)', () => {
     const heading = getByText('Настройки cookies и аналитики')
     expect(heading.props.accessibilityRole).toBe('header')
     expect(heading.props['aria-level']).toBe(1)
+  })
+
+  it('reserves the web dock space below the final privacy link (#4008)', async () => {
+    const CookiesScreen = loadCookiesScreen()
+    const { container } = await render(<CookiesScreen />)
+    const scroll = getOnlyHost(container, node => node.type === "RCTScrollView")
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(webBottomChromeInset(24))
   })
 
   it('links directly from the privacy explanation to the actual policy (#4008)', async () => {
