@@ -16,6 +16,9 @@ jest.mock('@/components/ui/ImageCardMedia', () => {
   return (props: Record<string, unknown>) => React.createElement(View, props)
 })
 
+// Account wishlist is tested separately; this sheet test checks its surrounding notice.
+jest.mock('@/components/advent/tasks/AdventWishlistTask', () => () => null)
+
 // Дверцы без вариантов «Беларусь / Польша» (#3486): лист показывает их подарок как есть.
 // Дверца 4 — задание на сайте: гостю нужен вход (#3519), гостевой блок на месте.
 const doorWithImage = (image?: string, day = 4): AdventDoorView => {
@@ -23,6 +26,25 @@ const doorWithImage = (image?: string, day = 4): AdventDoorView => {
   return { ...door, state: 'opened', gift: { ...door.gift, image, link: day === 3 ? door.gift.link : '/travels' } }
 }
 const sheet = (door: AdventDoorView) => <AdventDoorSheet door={door} isAuthenticated={false} campaignYear={2026} onClose={jest.fn()} onCompleteTask={jest.fn()} />
+
+describe('account-only Advent tasks (#4075)', () => {
+  it.each([
+    [2, false], [2, true], [4, false], [4, true],
+  ] as const)('shows the notice on door %i only for a guest (signed in: %s)', async (day, isAuthenticated) => {
+    const door = doorWithImage(undefined, day);
+    const screen = await render(<AdventDoorSheet door={door} isAuthenticated={isAuthenticated}
+      campaignYear={2026} onClose={jest.fn()} onCompleteTask={jest.fn()} />);
+    const section = screen.getByTestId('advent-task-section');
+    const notice = screen.queryByTestId('advent-task-auth-required');
+    if (isAuthenticated) {
+      expect(notice).toBeNull();
+    } else {
+      expect(notice).toBeTruthy();
+      const children = section.children;
+      expect(children.indexOf(notice!)).toBeLessThan(children.indexOf(screen.getByText(door.task.text)));
+    }
+  });
+});
 
 describe('optional gift media in the real door sheet', () => {
   it.each([undefined, '', '   '])('omits the entire media frame for image=%p', async (image) => {

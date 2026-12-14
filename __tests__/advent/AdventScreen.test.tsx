@@ -74,18 +74,6 @@ describe('AdventScreen (#2861)', () => {
   })
   afterEach(() => jest.useRealTimers())
 
-  it.each([2, 4])('explains sign-in for guest door %s but not for a signed-in visitor (#4075)', async day => {
-    mockAuth = { isAuthenticated: false, userId: '7', authReady: true };
-    const screen = await renderAt(new Date(2026, 11, 5, 12));
-    await fireEvent.press(screen.getByTestId(`advent-door-${day}`));
-    expect(screen.getByTestId('advent-task-auth-required')).toBeTruthy();
-    await screen.unmount();
-    mockAuth = { isAuthenticated: true, userId: '7', authReady: true };
-    const member = await renderAt(new Date(2026, 11, 5, 12));
-    await fireEvent.press(member.getByTestId(`advent-door-${day}`));
-    expect(member.queryByTestId('advent-task-auth-required')).toBeNull();
-  })
-
   it.each([false, true])('hides the day-three spoiler until guest local completion (%s) (#4109)', async solved => {
     mockAuth = { isAuthenticated: false, userId: '7', authReady: true };
     useAdventProgressStore.setState({
