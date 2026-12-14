@@ -7,6 +7,7 @@ import { globalFocusStyles } from '@/styles/globalFocus'
 import { getTravelStatusCalendarDate, parseTravelStatusDateParts, type TravelStatusEntry } from '@/stores/travelStatusStore'
 import { translate as i18nT } from '@/i18n'
 import { formatDate } from '@/i18n/format'
+import { webViewKeyboardProps } from '@/utils/webProps'
 
 const capitalize = (value: string) =>
   value ? value.charAt(0).toLocaleUpperCase() + value.slice(1) : value
@@ -276,14 +277,14 @@ export default function MiniCalendar({
                   'aria-current': isToday ? 'date' as const : undefined,
                   nativeID: `mini-calendar-day-${dayStr}`,
                   onFocus: () => setKeyboardDay(dayStr),
-                  onKeyDown: (event: { key: string; preventDefault(): void; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }) => {
+                  ...webViewKeyboardProps({ onKeyDown: (event) => {
                     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
                     const offset = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[event.key]
                     if (offset == null) return
                     event.preventDefault()
                     const day = (cell.day ?? 0) + offset
                     if (day >= 1 && day <= daysInMonth) document.getElementById(`mini-calendar-day-${toDayStr(day)}`)?.focus()
-                  },
+                  } }),
                 } : { accessibilityState: { selected: isSelected } })}
                 testID={`mini-calendar-day-${dayStr}`}
               >
