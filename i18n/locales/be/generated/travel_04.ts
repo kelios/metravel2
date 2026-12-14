@@ -600,7 +600,7 @@ export const travelGenerated4 = {
   "components.travel.note.checklist.placeDetail": "Кропка з краінай",
   "components.travel.note.checklist.photos": "Фота",
   "components.travel.note.checklist.photosDetail": "Фота ў галерэі: ад 1 да {{value1}}",
-  "components.travel.details.sections.TravelDetailsContentSection.contentsHeading": "Змест",
+  "components.travel.details.sections.TravelDetailsContentSection.contentsHeading": "Апісанне маршруту",
   "components.travel.PublishSeoCard.title": "SEO-апісанне",
   "components.travel.PublishSeoCard.hint": "Адзін-два сказы для сніпета ў пошуку: месца, сутнасць паездкі, для каго. Без яго пошукавік возьме пачатак тэксту.",
   "components.travel.PublishSeoCard.placeholder": "Напрыклад: Два дні ў Гродне з дзецьмі — замкі, набярэжная і кавярні, куды вернемся.",

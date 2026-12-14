@@ -112,6 +112,8 @@ export const travelGenerated2 = {
   "components.travel.details.sections.TravelPointsBlock.sohranit_tochki_marshruta_e800918a": "Zapisz punkty trasy",
   "components.travel.details.sections.TravelRouteMapBlock.avtor_ne_dobavil_liniyu_marshruta_dlya_etogo_636d4fc3": "Autor nie dodał linii trasy dla tej podróży",
   "components.travel.details.sections.TravelRouteMapBlock.karta_marshruta_0bb083af": "Mapa trasy",
+  "components.MapPage.TravelMap.articleViewportLabel": "Interaktywna mapa trasy",
+  "components.MapPage.TravelMap.articleViewportKeyboardHint": "Użyj strzałek, aby przesuwać mapę, a + lub −, aby zmienić powiększenie.",
   "components.travel.details.sections.TravelRouteMapBlock.marshrut_na_karte_ne_zadan_3baa427b": "Trasa na mapie nie jest określona",
   "components.travel.details.sections.TravelRouteMapBlock.podgruzhaem_kartu_marshruta_73bd108d": "Ładowanie mapy trasy...",
   "components.travel.details.sections.TravelWeatherBlock.ne_udalos_zagruzit_pogodu_28c03dd5": "Nie udało się załadować pogody",

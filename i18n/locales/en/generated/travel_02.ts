@@ -112,6 +112,8 @@ export const travelGenerated2 = {
   "components.travel.details.sections.TravelPointsBlock.sohranit_tochki_marshruta_e800918a": "Save waypoints",
   "components.travel.details.sections.TravelRouteMapBlock.avtor_ne_dobavil_liniyu_marshruta_dlya_etogo_636d4fc3": "The author has not added a route line for this trip",
   "components.travel.details.sections.TravelRouteMapBlock.karta_marshruta_0bb083af": "Route map",
+  "components.MapPage.TravelMap.articleViewportLabel": "Interactive route map",
+  "components.MapPage.TravelMap.articleViewportKeyboardHint": "Use the arrow keys to move around the map and + or − to zoom.",
   "components.travel.details.sections.TravelRouteMapBlock.marshrut_na_karte_ne_zadan_3baa427b": "The route on the map is not specified",
   "components.travel.details.sections.TravelRouteMapBlock.podgruzhaem_kartu_marshruta_73bd108d": "Loading the route map...",
   "components.travel.details.sections.TravelWeatherBlock.ne_udalos_zagruzit_pogodu_28c03dd5": "Failed to load weather",

@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Platform, Text, View, useWindowDimensions } from 'react-native'
 
 import { useLeafletLoader } from '@/hooks/useLeafletLoader'
 import { attachOsmPoiOverlay } from '@/utils/mapWebOverlays/osmPoiOverlay'
 import { attachOsmCampingOverlay } from '@/utils/mapWebOverlays/osmCampingOverlay'
+import { translate as i18nT } from '@/i18n'
 import { useTheme, useThemedColors } from '@/hooks/useTheme'
 import MapMarkers from './Map/MapMarkers'
 import MarkerClusterGroup from './Map/MarkerClusterGroup'
@@ -28,6 +29,7 @@ import { getOsmTileUrl, getOsmTileCrossOrigin, OSM_PROXY_ATTRIBUTION, OSM_PROXY_
 import type { Point } from './Map/types'
 import type { TravelMapPointSelectionProps } from './Map/travelMapSelection'
 const IS_WEB = Platform.OS === 'web'
+const HIDDEN_DESCRIPTION = { display: 'none' } as const
 
 // Встроенная (compact) travel-карта не должна перехватывать скролл страницы:
 // колесо зумит только с зажатым Ctrl/Cmd, обычный скролл уходит странице.
@@ -95,6 +97,23 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const isClusterFocusPendingRef = useRef(false)
   const mountedRef = useRef(true)
   const [mapReady, setMapReady] = useState(false)
+  const hintId = useId()
+  const isArticleMap = articleCaptionTravelId != null
+  const viewportLabel = isArticleMap ? i18nT('travel:components.MapPage.TravelMap.articleViewportLabel') : undefined
+  useEffect(() => {
+    const viewport = mapReady && isArticleMap ? mapRef.current?.getContainer() : null
+    if (!viewport || !viewportLabel) return
+    const attributes = { role: 'region', 'aria-label': viewportLabel, 'aria-describedby': hintId }
+    const original = Object.entries(attributes).map(([key, value]) => {
+      const previous = viewport.getAttribute(key)
+      viewport.setAttribute(key, value)
+      return [key, previous] as const
+    })
+    return () => original.forEach(([key, previous]) => {
+      if (previous == null) viewport.removeAttribute(key)
+      else viewport.setAttribute(key, previous)
+    })
+  }, [hintId, isArticleMap, mapReady, viewportLabel])
   // #3594 — same keyboard contract for article-map popups as on /map.
   useMapPopupKeyboardFocus(mapReady ? mapRef.current : null)
   const [markerRegistryVersion, setMarkerRegistryVersion] = useState(0)
@@ -525,6 +544,11 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       style={[styles.mapContainer, mapContainerStyle]}
       testID="travel-map"
     >
+      {isArticleMap && (
+        <View nativeID={hintId} testID="travel-map-keyboard-hint" style={HIDDEN_DESCRIPTION}>
+          <Text>{i18nT('travel:components.MapPage.TravelMap.articleViewportKeyboardHint')}</Text>
+        </View>
+      )}
       <MapContainer
         center={center}
         zoom={initialView.zoom}

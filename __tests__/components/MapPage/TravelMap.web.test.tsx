@@ -83,6 +83,30 @@ describe('TravelMap (web)', () => {
     require('react-native').useWindowDimensions = originalWindowDimensions;
   });
 
+  it('names the actual Leaflet keyboard viewport only on article maps', async () => {
+    const viewport = document.createElement('div')
+    viewport.tabIndex = 0
+    const plugin = useLeafletLoader()
+    const map = { getContainer: () => viewport, setView: jest.fn(), getZoom: () => 11 }
+    plugin.RL.MapContainer = React.forwardRef(({ children, whenReady }: any, ref: any) => {
+      const onFirstReady = React.useRef(whenReady)
+      React.useImperativeHandle(ref, () => map, [])
+      React.useEffect(() => { onFirstReady.current() }, [])
+      return <div>{children}</div>
+    })
+    const view = await render(<TravelMap travelData={[{ coord: '53.9, 27.56' }]} articleCaptionTravelId={999} />)
+    expect(viewport.getAttribute('role')).toBe('region')
+    expect(viewport.getAttribute('aria-label')).toBe('Интерактивная карта маршрута')
+    const hintId = viewport.getAttribute('aria-describedby')
+    expect(hintId).toBeTruthy()
+    expect(view.getByTestId('travel-map-keyboard-hint', { includeHiddenElements: true }).props.nativeID).toBe(hintId)
+    expect(view.getByText('Стрелки перемещают карту, а + и − меняют масштаб.', { includeHiddenElements: true })).toBeTruthy()
+    expect(viewport.tabIndex).toBe(0)
+    await view.rerender(<TravelMap travelData={[{ coord: '53.9, 27.56' }]} />)
+    expect(viewport.hasAttribute('aria-label')).toBe(false)
+    expect(viewport.hasAttribute('aria-describedby')).toBe(false)
+  })
+
   it('renders a stable container with data-testid="travel-map" on web when ready', async () => {
     const { getByTestId } = await render(
       <TravelMap

@@ -180,8 +180,8 @@ describe('TravelDetailsContentSection', () => {
   })
 
   // #2904: the article card sits right under the h1 and the hero, so it must not
-  // repeat the travel name or the cover image — its heading is «Содержание».
-  it('titles the article card «Содержание» without repeating the h1 or the cover', async () => {
+  // repeat the travel name or the cover image — its heading is «Описание маршрута».
+  it('titles the article card «Описание маршрута» without repeating the h1 or the cover', async () => {
     await render(
       <TravelDetailsContentSection
         travel={createTravel({ travel_image_thumb_url: 'https://cdn.example/cover.jpg' })}
@@ -192,7 +192,7 @@ describe('TravelDetailsContentSection', () => {
       { wrapper: withQueryClient() },
     )
 
-    const card = screen.getByTestId('collapsible-Содержание')
+    const card = screen.getByTestId('collapsible-Описание маршрута')
     expect(card.props['data-cover']).toBeNull()
     expect(screen.queryByTestId('collapsible-Тестовый маршрут')).toBeNull()
   })
@@ -209,7 +209,7 @@ describe('TravelDetailsContentSection', () => {
     )
 
     expect(within(screen.getByTestId('travel-details-description')).getByTestId('route-tasks-slot')).toBeTruthy()
-    expect(within(screen.getByTestId('collapsible-Содержание')).queryByTestId('route-tasks-slot')).toBeNull()
+    expect(within(screen.getByTestId('collapsible-Описание маршрута')).queryByTestId('route-tasks-slot')).toBeNull()
   })
 
   // #2774: the article body comes first; the save CTA with its adjacent share

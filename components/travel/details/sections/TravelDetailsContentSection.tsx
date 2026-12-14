@@ -169,8 +169,7 @@ export const TravelDetailsContentSection: React.FC<{
           {...(Platform.OS === 'web' ? { dataSet: { sectionKey: 'description' } } : {})}
         >
           <TravelRouteTasksSlot key={travel.id} travelId={travel.id} points={travel.travelAddress} />
-          {/* #2904: the card heading is «Содержание» — it must not repeat the page
-              h1 or the hero cover right below the first screen. */}
+          {/* This disclosure contains the author's description, not a table of contents. */}
           <CollapsibleSection
             title={i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.contentsHeading')}
             open={descriptionOpen}
@@ -193,7 +192,7 @@ export const TravelDetailsContentSection: React.FC<{
               <TravelQuestTeaserLine travel={travel} />
               {/* #3563: вход в адвент-календарь — гости приходят на статью из поиска и дальше неё не идут. */}
               <TravelAdventTeaserLine />
-              {Platform.OS === 'web' && <h2 style={WEB_SR_ONLY_HEADING_STYLE as any}>{i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.soderzhanie_marshruta_4fdeae71')}</h2>}
+              {Platform.OS === 'web' && <h2 style={WEB_SR_ONLY_HEADING_STYLE as any}>{i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.contentsHeading')}</h2>}
 
               <ArticleAnswerNativeTargetsContext.Provider value={answerBody?.nativeTargets ?? null}>
                 <TravelDescription

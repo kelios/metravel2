@@ -112,6 +112,8 @@ export const travelGenerated2 = {
   "components.travel.details.sections.TravelPointsBlock.sohranit_tochki_marshruta_e800918a": "Зберегти точки маршруту",
   "components.travel.details.sections.TravelRouteMapBlock.avtor_ne_dobavil_liniyu_marshruta_dlya_etogo_636d4fc3": "Автор не додав лінію маршруту для цієї подорожі",
   "components.travel.details.sections.TravelRouteMapBlock.karta_marshruta_0bb083af": "Карта маршруту",
+  "components.MapPage.TravelMap.articleViewportLabel": "Інтерактивна карта маршруту",
+  "components.MapPage.TravelMap.articleViewportKeyboardHint": "Стрілки пересувають карту, а + і − змінюють масштаб.",
   "components.travel.details.sections.TravelRouteMapBlock.marshrut_na_karte_ne_zadan_3baa427b": "Маршрут на карті не заданий",
   "components.travel.details.sections.TravelRouteMapBlock.podgruzhaem_kartu_marshruta_73bd108d": "Підвантажуємо карту маршруту...",
   "components.travel.details.sections.TravelWeatherBlock.ne_udalos_zagruzit_pogodu_28c03dd5": "Неможливо завантажити погоду",

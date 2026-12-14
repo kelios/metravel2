@@ -600,7 +600,7 @@ export const travelGenerated4 = {
   "components.travel.note.checklist.placeDetail": "A point with a country",
   "components.travel.note.checklist.photos": "Photos",
   "components.travel.note.checklist.photosDetail": "Gallery photos: 1 to {{value1}}",
-  "components.travel.details.sections.TravelDetailsContentSection.contentsHeading": "Contents",
+  "components.travel.details.sections.TravelDetailsContentSection.contentsHeading": "Route description",
   "components.travel.PublishSeoCard.title": "SEO description",
   "components.travel.PublishSeoCard.hint": "One or two sentences for the search snippet: the place, what the trip is about, who it is for. Without it the search engine takes the opening of the text.",
   "components.travel.PublishSeoCard.placeholder": "For example: Two days in Grodno with kids — castles, the embankment and cafes we will come back to.",
