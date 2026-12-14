@@ -55,12 +55,14 @@ export function buildTripPlanRoutePrefill(params: TripPlanSourceParams): RoutePo
 }
 
 /** Подстановка формы из черновика плана ассистента (#3298): название, описание по дням и дата окончания. */
-export function buildTripPlanPrefillFromDraft(draft: TripPlanDraft, startDate: string = getDefaultTripStartDate()): TripPlanPrefill {
+export function buildTripPlanPrefillFromDraft(draft: TripPlanDraft, explicitStartDate?: string): TripPlanPrefill {
+  const startDate = explicitStartDate ?? getDefaultTripStartDate();
   const endDate = draft.days > 1 ? addCalendarDays(startDate, draft.days - 1) : null;
   return {
     title: clip(draft.title, TITLE_MAX),
     description: draft.description,
     startDate,
+    ...(explicitStartDate === undefined ? { startDateSuggested: true } : {}),
     ...(endDate ? { endDate } : {}),
   };
 }

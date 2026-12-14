@@ -1,7 +1,7 @@
 // components/trips/planning/TripCreateForm.tsx
 // Форма создания запланированной поездки (Sprint 13 / блок D): заголовок, описание,
 // дата/время старта, транспорт, видимость, число мест и стартовая точка маршрута.
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
@@ -33,6 +33,8 @@ import {
 import { isTripEndBeforeStart, parseTripDateTime } from '@/utils/tripDateTime';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { getDefaultTripStartDate, type TripPlanPrefill } from '@/utils/tripPlanLinks';
+import { moveMapChoiceFocus } from '@/components/MapPage/mapChoiceKeyboard';
+import { webAccessibilityProps, webViewKeyboardProps } from '@/utils/webProps';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { translate as i18nT } from '@/i18n'
 
@@ -185,6 +187,8 @@ const buildStartPoint = (values: FormValues): RoutePoint | null => {
 };
 
 function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }: Props) {
+  const labelId = useId();
+  const [suggestedDate, setSuggestedDate] = useState(initialValues?.startDate == null || initialValues?.startDateSuggested === true);
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   // Режим берётся из вьюпорта, а не из `Platform.OS`: mobile web, Android и
@@ -261,6 +265,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
   }, [errors]);
 
   const setField = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
+    if (key === 'startDate') setSuggestedDate(false);
     setValues((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -323,8 +328,10 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
 
   return (
     <View style={styles.wrap} testID="trip-create-form">
-      <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.nazvanie_1cff860a')}</Text>
+      <Text nativeID={labelId + "-title"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.nazvanie_1cff860a')}</Text>
       <TextInput
+        accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.nazvanie_1cff860a')}
+        accessibilityLabelledBy={labelId + "-title"}
         value={values.title}
         onChangeText={(t) => setField('title', t)}
         placeholder={i18nT('trips:components.trips.planning.TripCreateForm.naprimer_ozera_braslavschiny_na_vyhodnye_b602de55')}
@@ -334,8 +341,10 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
       />
       {errors.title ? <Text style={styles.error}>{errors.title}</Text> : null}
 
-      <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.opisanie_po_zhelaniyu_ca092e13')}</Text>
+      <Text nativeID={labelId + "-description"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.opisanie_po_zhelaniyu_ca092e13')}</Text>
       <TextInput
+        accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.opisanie_po_zhelaniyu_ca092e13')}
+        accessibilityLabelledBy={labelId + "-description"}
         value={values.description}
         onChangeText={(t) => setField('description', t)}
         placeholder={i18nT('trips:components.trips.planning.TripCreateForm.ideya_poezdki_ssylki_chto_hotite_uvidet_ozhi_d96cfbbf')}
@@ -347,13 +356,14 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
 
       <View style={styles.row}>
         <View style={styles.col}>
-          <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.data_starta_051d8790')}</Text>
+          <Text nativeID={labelId + "-startDate"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.data_starta_051d8790')}</Text>
           {Platform.OS === 'web' ? (
             <input
               type="date"
               value={values.startDate}
               onChange={(event) => setField('startDate', event.target.value)}
-              aria-label={i18nT('trips:components.trips.planning.TripCreateForm.data_starta_051d8790')}
+              aria-labelledby={labelId + "-startDate"}
+              aria-describedby={suggestedDate ? labelId + "-suggested-date" : undefined}
               data-testid="trip-create-start-date"
               style={webDateInputStyle}
             />
@@ -428,13 +438,20 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
               </Modal>
             </>
           )}
+          {suggestedDate ? (
+            <Text nativeID={labelId + "-suggested-date"} style={styles.hint} testID="trip-create-suggested-date">
+              {i18nT('tripsStatic:tripCreate.suggestedStartDate')}
+            </Text>
+          ) : null}
           {errors.startDate ? (
             <Text style={styles.error}>{errors.startDate}</Text>
           ) : null}
         </View>
         <View style={styles.col}>
-          <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.vremya_po_zhelaniyu_681acf37')}</Text>
+          <Text nativeID={labelId + "-startTime"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.vremya_po_zhelaniyu_681acf37')}</Text>
           <TextInput
+            accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.vremya_po_zhelaniyu_681acf37')}
+            accessibilityLabelledBy={labelId + "-startTime"}
             value={values.startTime}
             onChangeText={(t) => setField('startTime', t)}
             placeholder={i18nT('trips:components.trips.planning.TripCreateForm.naprimer_08_00_536b52a7')}
@@ -455,7 +472,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
         необязателен и не должен ужимать дату старта.
       */}
       <View style={styles.col}>
-        <Text style={styles.label}>{i18nT('tripsStatic:tripCreate.endDateLabel')}</Text>
+        <Text nativeID={labelId + "-endDate"} style={styles.label}>{i18nT('tripsStatic:tripCreate.endDateLabel')}</Text>
         {Platform.OS === 'web' ? (
           /*
             Кнопка очистки нужна и на web: встроенный контрол `<input type=date>`
@@ -469,7 +486,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
               value={values.endDate}
               min={values.startDate || undefined}
               onChange={(event) => setField('endDate', event.target.value)}
-              aria-label={i18nT('tripsStatic:tripCreate.endDateLabel')}
+              aria-labelledby={labelId + "-endDate"}
               data-testid="trip-create-end-date"
               style={webDateInputStyle}
             />
@@ -612,17 +629,27 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
             noOuterMargins
             minTouchHeight={44}
             iconOnly
+            webKeyboardNavigation
           />
         </View>
       ) : (
-        <View style={styles.chips}>
+        <View
+          style={styles.chips}
+          accessibilityRole="radiogroup"
+          accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.transport_3e664411')}
+          {...webViewKeyboardProps({ onKeyDown: (event) => moveMapChoiceFocus(event, 'radio') })}
+        >
           {TRANSPORT_OPTIONS.map((option) => {
             const active = values.transport === option;
             return (
               <Pressable
                 key={option}
                 onPress={() => setField('transport', option)}
-                style={[styles.chip, active && styles.chipActive]}
+                accessibilityRole="radio"
+                accessibilityLabel={TRANSPORT_LABEL[option]}
+                accessibilityState={{ checked: active }}
+                {...webAccessibilityProps({ tabIndex: Platform.OS === 'web' ? (active ? 0 : -1) : undefined })}
+                style={[styles.chip, active && styles.chipActive, globalFocusStyles.focusable]}
                 testID={`trip-create-transport-${option}`}
               >
                 <MapIcon
@@ -644,14 +671,23 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
       )}
 
       <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.vidimost_7bd64d56')}</Text>
-      <View style={styles.chips}>
+      <View
+        style={styles.chips}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.vidimost_7bd64d56')}
+        {...webViewKeyboardProps({ onKeyDown: (event) => moveMapChoiceFocus(event, 'radio') })}
+      >
         {VISIBILITY_OPTIONS.map((option) => {
           const active = values.visibility === option;
           return (
             <Pressable
               key={option}
               onPress={() => setField('visibility', option)}
-              style={[styles.chip, active && styles.chipActive]}
+              accessibilityRole="radio"
+              accessibilityLabel={VISIBILITY_LABEL[option]}
+              accessibilityState={{ checked: active }}
+              {...webAccessibilityProps({ tabIndex: Platform.OS === 'web' ? (active ? 0 : -1) : undefined })}
+              style={[styles.chip, active && styles.chipActive, globalFocusStyles.focusable]}
               testID={`trip-create-visibility-${option}`}
             >
               <Text
@@ -667,8 +703,10 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
       </View>
       <Text style={styles.hint}>{VISIBILITY_HINT[values.visibility]}</Text>
 
-      <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.chislo_mest_d9075ef5')}</Text>
+      <Text nativeID={labelId + "-seatsTotal"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.chislo_mest_d9075ef5')}</Text>
       <TextInput
+        accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.chislo_mest_d9075ef5')}
+        accessibilityLabelledBy={labelId + "-seatsTotal"}
         value={values.seatsTotal}
         onChangeText={(t) => setField('seatsTotal', t.replace(/[^0-9]/g, ''))}
         placeholder="4"
@@ -681,8 +719,10 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
         <Text style={styles.error}>{errors.seatsTotal}</Text>
       ) : null}
 
-      <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.tochka_starta_po_zhelaniyu_f2b51d15')}</Text>
+      <Text nativeID={labelId + "-startPointName"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.tochka_starta_po_zhelaniyu_f2b51d15')}</Text>
       <TextInput
+        accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.tochka_starta_po_zhelaniyu_f2b51d15')}
+        accessibilityLabelledBy={labelId + "-startPointName"}
         value={values.startPointName}
         onChangeText={(t) => setField('startPointName', t)}
         placeholder={i18nT('trips:components.trips.planning.TripCreateForm.naprimer_minsk_ploschad_pobedy_2b2fb722')}
@@ -692,10 +732,13 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
       />
       <View style={styles.row}>
         <View style={styles.col}>
+          <Text nativeID={labelId + "-startLat"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.shirota_1d753d15')}</Text>
           <TextInput
+            accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.shirota_1d753d15')}
+            accessibilityLabelledBy={labelId + "-startLat"}
             value={values.startLat}
             onChangeText={(t) => setField('startLat', t)}
-            placeholder={i18nT('trips:components.trips.planning.TripCreateForm.shirota_1d753d15')}
+            placeholder="53.90"
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             style={styles.input}
@@ -706,10 +749,13 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
           ) : null}
         </View>
         <View style={styles.col}>
+          <Text nativeID={labelId + "-startLng"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.dolgota_e82f7abe')}</Text>
           <TextInput
+            accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.dolgota_e82f7abe')}
+            accessibilityLabelledBy={labelId + "-startLng"}
             value={values.startLng}
             onChangeText={(t) => setField('startLng', t)}
-            placeholder={i18nT('trips:components.trips.planning.TripCreateForm.dolgota_e82f7abe')}
+            placeholder="27.56"
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             style={styles.input}
@@ -755,6 +801,10 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
       ) : null}
 
       <TripRouteDraftNotice save={routeSave} />
+
+      <Text style={styles.hint} accessibilityLiveRegion="polite" testID="trip-create-submit-audience">
+        {VISIBILITY_LABEL[values.visibility]}{': '}{VISIBILITY_HINT[values.visibility]}
+      </Text>
 
       <Button
         label={i18nT('trips:components.trips.planning.TripCreateForm.zaplanirovat_poezdku_5e8537a1')}

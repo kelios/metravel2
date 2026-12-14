@@ -10,6 +10,8 @@ export interface TripPlanPrefill {
   title?: string;
   description?: string;
   startDate?: string;
+  /** Пояснение для даты, которую предложила форма, а не выбрал пользователь. */
+  startDateSuggested?: true;
   /** День окончания: у черновика плана на несколько дней — старт плюс число дней минус один (#3298). */
   endDate?: string;
 }

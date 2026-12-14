@@ -138,6 +138,17 @@ describe('точки черновика → точки маршрута (#3298, 
     expect(buildTripPlanPrefillFromDraft({ ...draft, days: 1 }, '2026-12-05')).not.toHaveProperty('endDate')
   })
 
+  it('помечает автоматически выбранную субботу, не меняя явно заданные даты', () => {
+    const draft = { ...INPUT, id: 'abc12345', createdAt: 1 }
+    jest.useFakeTimers().setSystemTime(new Date(2026, 11, 1, 12))
+    try {
+      expect(buildTripPlanPrefillFromDraft(draft)).toMatchObject({ startDate: '2026-12-05', startDateSuggested: true, endDate: '2026-12-06' })
+      expect(buildTripPlanPrefillFromDraft(draft, '2026-12-05')).not.toHaveProperty('startDateSuggested')
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('одна точка материала едет параметром ссылки: квест из ответа ассистента встаёт точкой маршрута', () => {
     const href = buildTripPlanCreateHrefFromQuest({ title: 'Квест по Гродно', url: 'https://metravel.by/quests/11/grodno-royal', description: 'Городской квест', lat: 53.6779, lng: 23.8293 })
     const params = Object.fromEntries(new URL(`https://metravel.by${href}`).searchParams.entries())

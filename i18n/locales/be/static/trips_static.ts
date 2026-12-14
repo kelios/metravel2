@@ -13,6 +13,7 @@ export const tripsStaticResources = {
   "tripCreate.validation.startDateFormat": "Дата ў фармаце ГГГГ-ММ-ДД",
   "tripCreate.validation.startDateInvalid": "Некарэктная дата",
   "tripCreate.validation.startTimeFormat": "Час у фармаце ЧЧ:ММ",
+  "tripCreate.suggestedStartDate": "Прапанаваная дата: бліжэйшая субота. Яе можна змяніць.",
   "tripCreate.endDateLabel": "Заканчэнне (па жаданні)",
   "tripCreate.endDateEmpty": "Не зададзена",
   "tripCreate.endDatePick": "Выбраць дату заканчэння",

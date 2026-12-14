@@ -168,6 +168,58 @@ describe('TripCreateForm — transport control', () => {
   })
 })
 
+describe('TripCreateForm — accessible pre-submit information', () => {
+  it('associates persistent labels with title, description, time and capacity', async () => {
+    const view = await render(<TripCreateForm />)
+
+    for (const [field, label] of [
+      ['title', 'Название'], ['description', 'Описание (по желанию)'],
+      ['start-time', 'Время (по желанию)'], ['seats', 'Число мест'],
+    ]) {
+      const input = view.getByTestId(`trip-create-${field}`)
+      expect(input.props.accessibilityLabel).toBe(label)
+      expect(input.props.accessibilityLabelledBy).toBe(view.getByText(label).props.nativeID)
+    }
+  })
+
+  it('keeps transport and audience exclusive without creating a trip', async () => {
+    const view = await render(<TripCreateForm />)
+    const car = view.getByTestId('trip-create-transport-car')
+    const foot = view.getByTestId('trip-create-transport-foot')
+    expect(car.props.accessibilityRole).toBe('radio')
+    expect(car.props.accessibilityState.checked).toBe(true)
+    await fireEvent.press(foot)
+    expect(foot.props.accessibilityState.checked).toBe(true)
+    expect(car.props.accessibilityState.checked).toBe(false)
+
+    const publicTrip = view.getByTestId('trip-create-visibility-public')
+    const privateTrip = view.getByTestId('trip-create-visibility-private')
+    expect(publicTrip.props.accessibilityState.checked).toBe(true)
+    expect(view.getByTestId('trip-create-submit-audience')).toHaveTextContent(/Публичная/)
+    await fireEvent.press(privateTrip)
+    expect(publicTrip.props.accessibilityState.checked).toBe(false)
+    expect(privateTrip.props.accessibilityState.checked).toBe(true)
+    expect(view.getByTestId('trip-create-submit-audience')).toHaveTextContent(/Личная/)
+    expect(mockMutate).not.toHaveBeenCalled()
+  })
+
+  it('distinguishes an automatic date suggestion from prefilled or edited dates', async () => {
+    const view = await render(<TripCreateForm />)
+    expect(view.getByTestId('trip-create-suggested-date')).toBeTruthy()
+    await changeStartDate(view, '2027-01-03')
+    expect(view.queryByTestId('trip-create-suggested-date')).toBeNull()
+
+    await view.unmount()
+    const suggestedDraft = await render(<TripCreateForm initialValues={{ startDate: '2027-01-09', startDateSuggested: true, endDate: '2027-01-10' }} />)
+    expect(suggestedDraft.getByTestId('trip-create-suggested-date')).toBeTruthy()
+    expect(getStartDateInput(suggestedDraft).props.value).toBe('2027-01-09')
+    await suggestedDraft.unmount()
+
+    const prefilled = await render(<TripCreateForm initialValues={{ startDate: '2027-01-09' }} />)
+    expect(prefilled.queryByTestId('trip-create-suggested-date')).toBeNull()
+  })
+})
+
 describe('TripCreateForm — consent gate', () => {
   it('submit button is disabled before consent is toggled', async () => {
     const { getByTestId } = await render(<TripCreateForm />)

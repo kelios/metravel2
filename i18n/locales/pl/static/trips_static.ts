@@ -13,6 +13,7 @@ export const tripsStaticResources = {
   "tripCreate.validation.startDateFormat": "Data w formacie RRRR-MM-DD",
   "tripCreate.validation.startDateInvalid": "Nieprawidłowa data",
   "tripCreate.validation.startTimeFormat": "Czas w formacie GG:MM",
+  "tripCreate.suggestedStartDate": "Proponowana data: najbliższa sobota. Możesz ją zmienić.",
   "tripCreate.endDateLabel": "Zakończenie (opcjonalnie)",
   "tripCreate.endDateEmpty": "Nie ustawiono",
   "tripCreate.endDatePick": "Wybierz datę zakończenia",

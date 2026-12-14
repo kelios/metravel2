@@ -13,6 +13,7 @@ export const tripsStaticResources = {
   "tripCreate.validation.startDateFormat": "Date in YYYY-MM-DD format",
   "tripCreate.validation.startDateInvalid": "Invalid date",
   "tripCreate.validation.startTimeFormat": "Time in HH:MM format",
+  "tripCreate.suggestedStartDate": "Suggested date: next Saturday. You can change it.",
   "tripCreate.endDateLabel": "End date (optional)",
   "tripCreate.endDateEmpty": "Not set",
   "tripCreate.endDatePick": "Pick end date",
