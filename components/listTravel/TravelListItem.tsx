@@ -374,7 +374,7 @@ function TravelListItem({
         e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
       if (!openInNewWindow && !e.defaultPrevented && !usesDocumentNavigation && resultsReturnPath
         && !e.currentTarget.download && (!e.currentTarget.target || e.currentTarget.target === '_self')) {
-        rememberCatalogArticleDeparture(e.currentTarget.href, resultsReturnPath)
+        rememberCatalogArticleDeparture(e.currentTarget.href, resultsReturnPath, e.currentTarget)
       }
       if (openInNewWindow || usesDocumentNavigation) return
       e.preventDefault()
@@ -391,7 +391,7 @@ function TravelListItem({
         const anchor = e.currentTarget as HTMLAnchorElement | null
         if (anchor?.download || (anchor?.target && anchor.target !== '_self')) return
         if (!usesDocumentNavigation && resultsReturnPath && anchor?.href) {
-          rememberCatalogArticleDeparture(anchor.href, resultsReturnPath)
+          rememberCatalogArticleDeparture(anchor.href, resultsReturnPath, anchor)
         }
         e.preventDefault()
         onOpen?.()
@@ -776,6 +776,7 @@ function TravelListItem({
         href={isNavigable ? navigationUrl : undefined}
         style={visualVariant === 'home-featured' ? ANCHOR_FILL_STYLE : (EMPTY_STYLE as any)}
         data-testid="travel-card-link"
+        data-catalog-card-key={resultsReturnPath ? travelKey : undefined}
         role={isNavigable ? undefined : 'group'}
         tabIndex={isNavigable ? undefined : -1}
         aria-label={a11yLabel}

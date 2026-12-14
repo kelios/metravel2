@@ -15,6 +15,7 @@ import { FlashList } from '@shopify/flash-list'
 import Feather from '@expo/vector-icons/Feather'
 
 import { useNetworkStatus } from '@/hooks/useNetworkStatus'
+import { restoreCatalogCardAfterPop } from '@/utils/catalogReturnHistory'
 import StickySearchBar from '@/components/mainPage/StickySearchBar'
 import ContributionBanner, { type ContributionBannerVariant } from '@/components/common/ContributionBanner'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -203,6 +204,15 @@ const RightColumn: React.FC<RightColumnProps> = (
 
     const localListRef = useRef<any>(null)
     const listRef = externalListRef ?? localListRef
+    const cardsOwnerRef = useRef<React.ComponentRef<typeof View>>(null)
+    useEffect(() => {
+      if (Platform.OS !== 'web') return undefined
+      return restoreCatalogCardAfterPop(() => {
+        const owner = cardsOwnerRef.current
+        return owner instanceof HTMLElement ? owner : null
+      })
+    }, [])
+
     const recommendationsOffsetRef = useRef<number | null>(null)
     const pendingRecommendationsScrollRef = useRef(false)
     const scheduledRafRef = useRef<number | null>(null)
@@ -749,6 +759,7 @@ const RightColumn: React.FC<RightColumnProps> = (
 
         {/* Cards + Recommendations */}
         <View
+          ref={cardsOwnerRef}
           testID="cards-scroll-container"
           {...SCREEN_CONTENT_FIRST_PROPS}
           style={cardsWrapperStyle}
