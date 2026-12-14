@@ -273,6 +273,8 @@ export default function FavoritesScreen() {
         );
     }
 
+    const removeFavoriteLabel = i18nT('shared:app.tabs.favorites.udalit_iz_hochu_poehat_4f301763');
+
     return (
         <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
             {seoBlock}
@@ -294,6 +296,7 @@ export default function FavoritesScreen() {
                         {...SCREEN_CONTENT_FIRST_PROPS}
                     >
                         {data.map((item: any) => {
+                            const title = cleanTravelTitle(item.title, item.country ?? item.countryName);
                             const cols = Math.max(1, numColumns);
                             const calcWidth = cols > 1
                                 ? `calc((100% - ${(cols - 1) * gapSize}px) / ${cols})`
@@ -312,7 +315,7 @@ export default function FavoritesScreen() {
                                 <TabTravelCard
                                     item={{
                                         id: item.id,
-                                        title: cleanTravelTitle(item.title, item.country ?? item.countryName),
+                                        title,
                                         imageUrl: item.imageUrl,
                                         city: item.city ?? null,
                                         country: item.country ?? item.countryName ?? null,
@@ -332,7 +335,7 @@ export default function FavoritesScreen() {
                                     style={[styles.removeButton, globalFocusStyles.focusable]}
                                     onPress={() => void toggleFavorite({ id: item.id, type: item.type, title: item.title, url: item.url, imageUrl: item.imageUrl, country: item.country, city: item.city, source: 'favorites_screen' })}
                                     accessibilityRole="button"
-                                    accessibilityLabel={i18nT('shared:app.tabs.favorites.udalit_iz_hochu_poehat_4f301763')}
+                                    accessibilityLabel={title ? `${removeFavoriteLabel}: ${title}` : removeFavoriteLabel}
                                     {...Platform.select({ web: { cursor: 'pointer' } })}
                                 >
                                     <View style={styles.removeButtonShape}>
@@ -357,6 +360,7 @@ export default function FavoritesScreen() {
                     refreshing={refreshing}
                     onRefresh={onRefresh}
                     renderItem={({ item, index }: { item: any; index: number }) => {
+                        const title = cleanTravelTitle(item.title, item.country ?? item.countryName);
                         const columnIndex = numColumns > 0 ? index % numColumns : 0;
                         const isFirstColumn = numColumns <= 1 || columnIndex === 0;
                         const isLastColumn = numColumns <= 1 || columnIndex === numColumns - 1;
@@ -368,7 +372,7 @@ export default function FavoritesScreen() {
                             <TabTravelCard
                                 item={{
                                     id: item.id,
-                                    title: cleanTravelTitle(item.title, item.country ?? item.countryName),
+                                    title,
                                     imageUrl: item.imageUrl,
                                     city: item.city ?? null,
                                     country: item.country ?? item.countryName ?? null,
@@ -388,7 +392,7 @@ export default function FavoritesScreen() {
                                 style={[styles.removeButton, globalFocusStyles.focusable]}
                                 onPress={() => void toggleFavorite({ id: item.id, type: item.type, title: item.title, url: item.url, imageUrl: item.imageUrl, country: item.country, city: item.city, source: 'favorites_screen' })}
                                 accessibilityRole="button"
-                                accessibilityLabel={i18nT('shared:app.tabs.favorites.udalit_iz_hochu_poehat_4f301763')}
+                                accessibilityLabel={title ? `${removeFavoriteLabel}: ${title}` : removeFavoriteLabel}
                                 {...Platform.select({ web: { cursor: 'pointer' } })}
                             >
                                 <View style={styles.removeButtonShape}>

@@ -29,6 +29,7 @@ import {
   type DateEditorState,
   CARD_META_ICON_STYLE,
   TABS,
+  formatCalendarFilterDate,
   getCalendarDate,
   getDateEditorSubtitle,
   getLocationLabel,
@@ -131,6 +132,7 @@ export const SelectedDateFilter = memo(function SelectedDateFilter({
   onClear: () => void
 }) {
   if (!selectedDate) return null
+  const dateLabel = formatCalendarFilterDate(selectedDate)
 
   return (
     <View style={styles.filterRow}>
@@ -142,10 +144,10 @@ export const SelectedDateFilter = memo(function SelectedDateFilter({
         ]}
         onPress={onClear}
         accessibilityRole="button"
-        accessibilityLabel={i18nT('calendar:components.screens.calendar.calendarScreen_parts.sbrosit_filtr_value1_1fdbc217', { value1: selectedDate })}
+        accessibilityLabel={i18nT('calendar:components.screens.calendar.calendarScreen_parts.sbrosit_filtr_value1_1fdbc217', { value1: dateLabel })}
       >
         <Feather name="calendar" size={13} color={accentColor} />
-        <Text style={[styles.filterChipText, { color: accentColor }]}>{selectedDate}</Text>
+        <Text style={[styles.filterChipText, { color: accentColor }]}>{dateLabel}</Text>
         <Feather name="x" size={13} color={accentColor} />
       </Pressable>
     </View>
@@ -294,7 +296,7 @@ export const CalendarTravelCard = memo(function CalendarTravelCard({
         ]}
         onPress={(event) => onEditDate(entry, event)}
         accessibilityRole="button"
-        accessibilityLabel={isWishlist ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_status_0823b656') : hasCalendarDate ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_datu_value1_234c04d5', { value1: calendarDate }) : i18nT('calendar:components.screens.calendar.calendarScreen_parts.dobavit_datu_6851e94d')}
+        accessibilityLabel={isWishlist ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_status_0823b656') : hasCalendarDate ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_datu_value1_234c04d5', { value1: calendarDate }) : i18nT('sharedStatic:cardAction.accessibleName', { action: i18nT('calendar:components.screens.calendar.calendarScreen_parts.dobavit_datu_6851e94d'), name: cleanTravelTitle(entry.title, entry.country) })}
         {...(Platform.OS === 'web' ? { dataSet: { cardAction: 'true' } } : null)}
       >
         <Feather name={isWishlist ? 'bookmark' : hasCalendarDate ? 'calendar' : 'plus'} size={12} color={hasCalendarDate ? colors.surface : accentColor} />

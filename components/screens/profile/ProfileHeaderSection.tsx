@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -32,8 +32,8 @@ interface ProfileHeaderSectionProps {
   handleProfileTabChange: (tab: ProfileTabKey) => void;
   /** `null` в значении — счётчик недоступен, бейдж покажет «—» (#1865). */
   tabCounts: Partial<Record<ProfileTabKey, number | null>>;
-  showClearButton: boolean;
-  handleClearActiveTab: () => void;
+  webTabIdPrefix?: string;
+  tabActions?: ReactNode;
 }
 
 export function ProfileHeaderSection({
@@ -52,10 +52,9 @@ export function ProfileHeaderSection({
   activeTab,
   handleProfileTabChange,
   tabCounts,
-  showClearButton,
-  handleClearActiveTab,
+  webTabIdPrefix,
+  tabActions,
 }: ProfileHeaderSectionProps) {
-  const colors = useThemedColors();
   // Шапка монтируется только после гидратации (`ProfileScreen` держит спиннер до
   // `authReady`), узла нет в статическом HTML: `clientOnly` снимает нулевой кадр
   // width = 0, который рисовал обычную геометрию и прыгал в узкую (#2174).
@@ -64,22 +63,6 @@ export function ProfileHeaderSection({
   // аватара; быстрые действия живут в обложке, отдельного ряда нет.
   const headerLayout = resolveProfileHeaderLayout(width);
   const skeletonAvatar = headerLayout.avatarSize + headerLayout.avatarBorder * 2;
-  // «Очистить» — разрушающее ВТОРОСТЕПЕННОЕ действие над списком вкладки.
-  // Залитый `danger` делал его самым контрастным пятном экрана на телефоне
-  // (#1670), поэтому здесь ghost без заливки и рамки: вес несёт только красная
-  // подпись с иконкой корзины. Подтверждение удаления остаётся на месте.
-  const clearIcon = useMemo(
-    () => <Feather name="trash-2" size={16} color={colors.danger} />,
-    [colors.danger]
-  );
-  const clearLabelStyle = useMemo(() => ({ color: colors.danger }), [colors.danger]);
-  // Web-hover варианта `ghost` возвращает заливку `primarySoft` (Button.tsx:330),
-  // то есть под красной подписью проступал бы БРЕНДОВЫЙ тон. Перекрываем своим
-  // мягким danger-фоном: наведение остаётся заметным, но не «первичным».
-  const clearHoverStyle = useMemo(
-    () => ({ backgroundColor: colors.dangerSoft }),
-    [colors.dangerSoft]
-  );
 
   return (
     <View style={[styles.headerComponent, styles.fullRow]}>
@@ -117,24 +100,50 @@ export function ProfileHeaderSection({
             activeTab={activeTab}
             onChangeTab={handleProfileTabChange}
             counts={tabCounts}
+            webTabIdPrefix={webTabIdPrefix}
           />
         </>
       )}
-      {showClearButton ? (
-        <View style={styles.tabActions}>
-          <View style={styles.tabActionsRow}>
-            <Button
-              label={i18nT('profile:components.screens.profile.ProfileHeaderSection.ochistit_0cf8b203')}
-              onPress={handleClearActiveTab}
-              variant="ghost"
-              size="sm"
-              icon={clearIcon}
-              labelStyle={clearLabelStyle}
-              hoverStyle={clearHoverStyle}
-            />
-          </View>
-        </View>
-      ) : null}
+      {tabActions}
+    </View>
+  );
+}
+
+export function ProfileTabClearAction({ styles, onPress }: {
+  styles: ProfileScreenStyles;
+  onPress: () => void;
+}) {
+  const colors = useThemedColors();
+  // «Очистить» — разрушающее ВТОРОСТЕПЕННОЕ действие над списком вкладки.
+  // Залитый `danger` делал его самым контрастным пятном экрана на телефоне
+  // (#1670), поэтому здесь ghost без заливки и рамки: вес несёт только красная
+  // подпись с иконкой корзины. Подтверждение удаления остаётся на месте.
+  const clearIcon = useMemo(
+    () => <Feather name="trash-2" size={16} color={colors.danger} />,
+    [colors.danger]
+  );
+  const clearLabelStyle = useMemo(() => ({ color: colors.danger }), [colors.danger]);
+  // Web-hover варианта `ghost` возвращает заливку `primarySoft` (Button.tsx:330),
+  // то есть под красной подписью проступал бы БРЕНДОВЫЙ тон. Перекрываем своим
+  // мягким danger-фоном: наведение остаётся заметным, но не «первичным».
+  const clearHoverStyle = useMemo(
+    () => ({ backgroundColor: colors.dangerSoft }),
+    [colors.dangerSoft]
+  );
+
+  return (
+    <View style={styles.tabActions}>
+      <View style={styles.tabActionsRow}>
+        <Button
+          label={i18nT('profile:components.screens.profile.ProfileHeaderSection.ochistit_0cf8b203')}
+          onPress={onPress}
+          variant="ghost"
+          size="sm"
+          icon={clearIcon}
+          labelStyle={clearLabelStyle}
+          hoverStyle={clearHoverStyle}
+        />
+      </View>
     </View>
   );
 }

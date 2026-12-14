@@ -1,3 +1,4 @@
+import { formatDate } from '@/i18n/format'
 import type { ComponentProps } from 'react'
 import type Feather from '@expo/vector-icons/Feather'
 
@@ -215,4 +216,13 @@ export const getDateEditorSubtitle = (status?: TravelStatus) => {
   if (status === 'visited') return i18nT('calendar:components.screens.calendar.calendarScreen_helpers.ukazhi_datu_kogda_ty_byl_v_etom_puteshestvii_590bdf0e')
   if (status === 'wishlist') return i18nT('calendar:components.screens.calendar.calendarScreen_helpers.etot_status_prosto_sohranyaet_marshrut_v_vas_1bb862e4')
   return i18nT('calendar:components.screens.calendar.calendarScreen_helpers.ukazhi_datu_zaplanirovannoy_poezdki_09b2e98c')
+}
+
+
+export function formatCalendarFilterDate(value: string): string {
+  const parts = parseTravelStatusDateParts(value)
+  if (!parts) return value
+  const date = new Date(2000, 0, 1)
+  date.setFullYear(parts.year, parts.month - 1, parts.day)
+  return formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' })
 }

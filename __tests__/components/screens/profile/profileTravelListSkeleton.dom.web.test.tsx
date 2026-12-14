@@ -9,6 +9,7 @@ import type React from 'react'
  * Здесь — настоящий серверный рендер react-native-web: дефект жил в расхождении
  * двух разметок и снимком пропов не ловился.
  */
+let ProfileTabs: React.ComponentType<any>
 let createElement: typeof import('react').createElement
 let renderToStaticMarkup: typeof import('react-dom/server').renderToStaticMarkup
 let StyleSheet: { getSheet: () => { textContent: string }; flatten: (style: unknown) => Record<string, unknown> }
@@ -42,6 +43,7 @@ beforeAll(() => {
   ;({ renderToStaticMarkup } = require('react-dom/server.node'))
   ;({ StyleSheet, View } = require('react-native'))
   ;({ ProfileTravelGrid, ProfileTravelGridSkeleton } = require('@/components/screens/profile/ProfileTravelGrid'))
+  ;({ ProfileTabs } = require('@/components/profile/ProfileTabs'))
   ;({ ProfileTravelListView } = require('@/components/screens/profile/ProfileTravelListView'))
   ;({ createProfileScreenStyles } = require('@/components/screens/profile/profileScreen.styles'))
   TravelListItemSkeleton = require('@/components/listTravel/TravelListItemSkeleton').default
@@ -101,6 +103,37 @@ const GRIDS = [
   { name: 'три колонки (desktop)', isCardsSingleColumn: false, gridColumns: 3, gapSize: 14, cols: 3 },
 ]
 
+it('uses roving focus and wraps the own profile keyboard tabs', async () => {
+  const { act, useState } = require('react') as typeof import('react')
+  const { createRoot } = require('react-dom/client') as typeof import('react-dom/client')
+  const rootNode = document.createElement('div')
+  document.body.appendChild(rootNode)
+  const root = createRoot(rootNode)
+  function TestTabs() {
+    const [activeTab, setActiveTab] = useState('favorites')
+    return createElement(ProfileTabs, { activeTab, onChangeTab: setActiveTab, webTabIdPrefix: 'own-profile' })
+  }
+  const tab = (key: string) => rootNode.querySelector<HTMLElement>('#own-profile-tab-' + key)!
+  async function press(from: string, key: string, to: string) {
+    tab(from).focus()
+    await act(async () => { tab(from).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) })
+    expect(document.activeElement).toBe(tab(to))
+    expect(tab(to).getAttribute('aria-selected')).toBe('true')
+    expect(tab(to).tabIndex).toBe(0)
+    expect(tab(from).tabIndex).toBe(-1)
+  }
+  try {
+    await act(async () => { root.render(createElement(TestTabs)) })
+    await press('favorites', 'ArrowRight', 'history')
+    await press('history', 'ArrowRight', 'travels')
+    await press('travels', 'ArrowLeft', 'history')
+    await press('history', 'Home', 'travels')
+  } finally {
+    await act(async () => { root.unmount() })
+    rootNode.remove()
+  }
+})
+
 describe('каркас списка маршрутов профиля (#2176)', () => {
   describe.each(GRIDS)('$name', ({ isCardsSingleColumn, gridColumns, gapSize, cols }) => {
     const grid = { isCardsSingleColumn, gridColumns, gapSize }
@@ -141,13 +174,17 @@ describe('каркас списка маршрутов профиля (#2176)', 
 
     it('карточки встают на место каркаса: обёртка списка одна и без своего отступа', () => {
       const styles = screenStyles(gapSize)
-      const render = (loading: boolean, count = 2, nextPageError: string | null = null, activeTab = 'travels', travelsLoadingMore = false) =>
+      const render = (loading: boolean, count = 2, nextPageError: string | null = null, activeTab = 'travels', travelsLoadingMore = false, webTabIdPrefix?: string) =>
         toHost(
           createElement(ProfileTravelListView, {
             styles,
             colors,
             contentPaddingBottom: 32,
-            listHeader: createElement(View, { testID: 'list-header' }),
+            listHeader: webTabIdPrefix
+              ? createElement(ProfileTabs, { activeTab, onChangeTab: jest.fn(), webTabIdPrefix })
+              : createElement(View, { testID: 'list-header' }),
+            tabContent: webTabIdPrefix ? createElement(View, { testID: 'profile-tab-actions' }) : undefined,
+            webTabIdPrefix,
             emptyStateProps: { icon: 'map', title: 'Пусто' },
             currentData: loading ? [] : travels(count),
             isSectionTab: false,
@@ -173,6 +210,21 @@ describe('каркас списка маршрутов профиля (#2176)', 
             handleListEndReached: jest.fn(),
           }),
         )
+
+      const tabsHost = render(false, 2, null, 'favorites', false, 'own-profile')
+      const tabs = Array.from(tabsHost.querySelectorAll('[role=tab]'))
+      const panels = Array.from(tabsHost.querySelectorAll('[role=tabpanel]'))
+      expect(tabs).toHaveLength(11)
+      expect(panels).toHaveLength(11)
+      expect(tabs.filter((tab) => tab.getAttribute('tabindex') === '0').map((tab) => tab.id)).toEqual(['own-profile-tab-favorites'])
+      for (const tab of tabs) {
+        expect(panels.find((panel) => panel.id === tab.getAttribute('aria-controls'))?.getAttribute('aria-labelledby')).toBe(tab.id)
+      }
+      const activePanel = tabsHost.querySelector('#own-profile-panel-favorites')!
+      expect(activePanel.getAttribute('tabindex')).toBe('0')
+      expect(activePanel.querySelector('[data-testid="profile-tab-actions"]')).not.toBeNull()
+      expect(activePanel.querySelector('[data-testid="card-1"]')).not.toBeNull()
+      expect((tabsHost.querySelector('#own-profile-panel-history') as HTMLElement).style.display || declarationsOf(tabsHost.querySelector('#own-profile-panel-history')!)).toContain('none')
 
       const loadingList = render(true).querySelector('[data-testid="profile-travel-list"]')!
       const loadedList = render(false).querySelector('[data-testid="profile-travel-list"]')!

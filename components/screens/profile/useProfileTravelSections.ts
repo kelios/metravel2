@@ -15,7 +15,7 @@ import { withVisibleEngagementStats } from './profileScreen.helpers'
 
 type UseProfileTravelSectionsInput = {
   activeTab: ProfileTabKey
-  setActiveTab: Dispatch<SetStateAction<ProfileTabKey>>
+  setActiveTab: (tab: ProfileTabKey) => void
   activeTravelMetric: ProfileTravelEngagementMetricKey | null
   setActiveTravelMetric: Dispatch<SetStateAction<ProfileTravelEngagementMetricKey | null>>
   favorites: unknown[]

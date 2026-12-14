@@ -3,6 +3,7 @@ import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import GuestAccountPrompt from '@/components/auth/GuestAccountPrompt';
 import {
   View,
+  Platform,
   ActivityIndicator,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -25,7 +26,7 @@ import type { Travel } from '@/types/types';
 import RenderTravelItem from '@/components/listTravel/RenderTravelItem';
 import { resolveListFeedbackSlots } from '@/components/travel/TravelModerationFeedback';
 import { useProfileGrid } from '@/components/screens/profile/useProfileGrid';
-import { ProfileHeaderSection } from '@/components/screens/profile/ProfileHeaderSection';
+import { ProfileHeaderSection, ProfileTabClearAction } from '@/components/screens/profile/ProfileHeaderSection';
 import { ProfileOverviewTab } from '@/components/screens/profile/ProfileOverviewTab';
 import { ProfileStatsTab } from '@/components/screens/profile/ProfileStatsTab';
 import { useCountryProgressStats } from '@/hooks/useCountryProgressStats';
@@ -56,6 +57,7 @@ import { showToastMessage } from '@/utils/toast'
 import { createProfileScreenStyles } from '@/components/screens/profile/profileScreen.styles';
 import { useProfileTravelSections } from '@/components/screens/profile/useProfileTravelSections';
 import { useProfileTravelTabList } from '@/components/screens/profile/useProfileTravelTabList';
+import { useOwnProfileTab } from '@/components/screens/profile/useOwnProfileTab';
 import { ownerProfileTabCounters, resolveProfileTabCounts, useProfileTravelCountState } from '@/components/screens/profile/profileTabCounts';
 import {
   PROFILE_TRAVELS_PER_PAGE,
@@ -118,7 +120,7 @@ export default function ProfileScreen() {
     ...collectionStats,
     travelsCount: initialTabCounts?.travels ?? liveTravelsCount ?? null,
   }), [collectionStats, initialTabCounts?.travels, liveTravelsCount]);
-  const [activeTab, setActiveTab] = useState<ProfileTabKey>('travels');
+  const [activeTab, setActiveTab] = useOwnProfileTab();
   const showFavorites = activeTab === 'favorites';
   const favoritesRead = useFavoritesCollection(isFocused && showFavorites);
 
@@ -379,7 +381,7 @@ export default function ProfileScreen() {
   const handleTravelMetricPress = useCallback((metric: ProfileTravelEngagementMetricKey) => {
     setActiveTab('travels');
     setActiveTravelMetric((current) => (current === metric ? null : metric));
-  }, []);
+  }, [setActiveTab]);
 
   // #1192: рядом с фильтрацией маршрутов по метрике показываем author-only
   // детализацию «кто и какой маршрут» из /travels/author-engagement/.
@@ -402,7 +404,7 @@ export default function ProfileScreen() {
     setActiveTravelMetric(null);
     setWorldMapGestureActive(false);
     setActiveTab(tab);
-  }, []);
+  }, [setActiveTab]);
 
   const handleWorldMapGestureActiveChange = useCallback((active: boolean) => {
     setWorldMapGestureActive(active);
@@ -535,6 +537,11 @@ export default function ProfileScreen() {
     router.push('/search' as any)
   }, [router])
 
+  const clearTabAction = useMemo(() => showClearButton
+    ? <ProfileTabClearAction styles={styles} onPress={handleClearActiveTab} />
+    : null, [showClearButton, styles, handleClearActiveTab]);
+  const webTabIdPrefix = Platform.OS === 'web' && !profileLoading ? 'own-profile' : undefined;
+
   const Header = useMemo(
     () => (
       <ProfileHeaderSection
@@ -553,8 +560,8 @@ export default function ProfileScreen() {
         activeTab={activeTab}
         handleProfileTabChange={handleProfileTabChange}
         tabCounts={tabCounts}
-        showClearButton={showClearButton}
-        handleClearActiveTab={handleClearActiveTab}
+        webTabIdPrefix={webTabIdPrefix}
+        tabActions={Platform.OS === 'web' ? null : clearTabAction}
       />
     ),
     [
@@ -571,8 +578,8 @@ export default function ProfileScreen() {
       handleHeaderAction,
       tabCounts,
       activeTab,
-      showClearButton,
-      handleClearActiveTab,
+      webTabIdPrefix,
+      clearTabAction,
       handleProfileTabChange,
     ]
   );
@@ -742,10 +749,10 @@ export default function ProfileScreen() {
   const isSubscriptionsSection = activeTab === 'subscriptions' || activeTab === 'subscribers';
   const isSectionTab = isOverview || isStats || isCountries || isWorldmap || isSubscriptionsSection;
 
-  const ListHeader = useMemo(
+  const TabContent = useMemo(
     () => (
       <>
-        {Header}
+        {Platform.OS === 'web' ? clearTabAction : null}
         {isOverview ? overviewContent : null}
         {isStats ? statsContent : null}
         {isCountries ? countriesContent : null}
@@ -755,7 +762,7 @@ export default function ProfileScreen() {
       </>
     ),
     [
-      Header,
+      clearTabAction,
       countriesContent,
       engagementDetailContent,
       worldmapContent,
@@ -844,7 +851,9 @@ export default function ProfileScreen() {
         styles={styles}
         colors={colors}
         contentPaddingBottom={asBottomDimension(contentPaddingBottom)}
-        listHeader={ListHeader}
+        listHeader={Header}
+        tabContent={TabContent}
+        webTabIdPrefix={webTabIdPrefix}
         emptyStateProps={favoritesEmptyState ?? emptyStateProps}
         currentData={currentData}
         isSectionTab={isSectionTab}

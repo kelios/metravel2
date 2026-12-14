@@ -23,6 +23,7 @@ type Props = {
   onDayPress?: (dateStr: string) => void
   selectedDate?: string | null
   focusDate?: string | null
+  keyboardNavigation?: boolean
   accentColor?: string
   accentSoftColor?: string
 }
@@ -32,6 +33,7 @@ export default function MiniCalendar({
   onDayPress,
   selectedDate,
   focusDate,
+  keyboardNavigation = false,
   accentColor,
   accentSoftColor,
 }: Props) {
@@ -42,6 +44,7 @@ export default function MiniCalendar({
 
   const [year, setYear] = useState(today.getFullYear())
   const [month, setMonth] = useState(today.getMonth() + 1) // 1-based
+  const [keyboardDay, setKeyboardDay] = useState<string | null>(null)
   const monthName = getMonthName(year, month)
   const weekdayNames = getWeekdayNames()
 
@@ -258,6 +261,7 @@ export default function MiniCalendar({
           const isToday = dayStr === todayStr
           const isSelected = dayStr === selectedDate
           const isMarked = markedDates.has(dayStr)
+          const focusedDay = [keyboardDay, selectedDate, todayStr].find(value => value?.startsWith(dayStr.slice(0, 7))) ?? toDayStr(1)
 
           return (
             <View key={dayStr} style={styles.cell}>
@@ -266,7 +270,21 @@ export default function MiniCalendar({
                 onPress={() => onDayPress?.(dayStr)}
                 accessibilityRole="button"
                 accessibilityLabel={`${formatDate(new Date(year, month - 1, cell.day), { day: 'numeric', month: 'long' })}${isMarked ? i18nT('calendar:components.calendar.MiniCalendar.est_poezdki_931b418d') : ''}`}
-                accessibilityState={{ selected: isSelected }}
+                {...(Platform.OS === 'web' && keyboardNavigation ? {
+                  tabIndex: dayStr === focusedDay ? 0 as const : -1 as const,
+                  'aria-pressed': isSelected,
+                  'aria-current': isToday ? 'date' as const : undefined,
+                  nativeID: `mini-calendar-day-${dayStr}`,
+                  onFocus: () => setKeyboardDay(dayStr),
+                  onKeyDown: (event: { key: string; preventDefault(): void; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }) => {
+                    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+                    const offset = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[event.key]
+                    if (offset == null) return
+                    event.preventDefault()
+                    const day = (cell.day ?? 0) + offset
+                    if (day >= 1 && day <= daysInMonth) document.getElementById(`mini-calendar-day-${toDayStr(day)}`)?.focus()
+                  },
+                } : { accessibilityState: { selected: isSelected } })}
                 testID={`mini-calendar-day-${dayStr}`}
               >
                 <View

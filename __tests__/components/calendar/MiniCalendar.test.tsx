@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { render, fireEvent, waitFor } from '@testing-library/react-native'
 import MiniCalendar from '@/components/calendar/MiniCalendar'
 import { formatDate } from '@/i18n/format'
@@ -386,4 +387,28 @@ describe('MiniCalendar', () => {
       expect(getByLabelText(`${formatDayMonth(year, today.getMonth(), 20)}, есть поездки`)).toBeTruthy()
     })
   })
+})
+
+
+it('moves web focus by day without selecting, with a single day tab stop (#4099)', async () => {
+  const previous = Platform.OS
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+  const focus = jest.fn()
+  const lookup = jest.spyOn(document, 'getElementById').mockImplementation(id =>
+    id === 'mini-calendar-day-2027-01-16' ? { focus } as unknown as HTMLElement : null)
+  try {
+    const onDayPress = jest.fn()
+    const { getByTestId } = await render(<MiniCalendar keyboardNavigation entries={[]} onDayPress={onDayPress} focusDate="2027-01-01" selectedDate="2027-01-15" />)
+    const fifteenth = getByTestId('mini-calendar-day-2027-01-15')
+    const sixteenth = getByTestId('mini-calendar-day-2027-01-16')
+    expect(fifteenth.props.tabIndex).toBe(0)
+    expect(sixteenth.props.tabIndex).toBe(-1)
+    expect(fifteenth.props['aria-pressed']).toBe(true)
+    await fireEvent(fifteenth, 'keyDown', { key: 'ArrowRight', preventDefault: jest.fn() })
+    expect(focus).toHaveBeenCalledTimes(1)
+    expect(onDayPress).not.toHaveBeenCalled()
+  } finally {
+    lookup.mockRestore()
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: previous })
+  }
 })

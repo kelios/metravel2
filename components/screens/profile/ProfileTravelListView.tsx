@@ -19,6 +19,7 @@ import type { createProfileScreenStyles } from '@/components/screens/profile/pro
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker';
 import { translate as i18nT } from '@/i18n';
 import { useTranslation } from '@/i18n/LocaleProvider';
+import { OWN_PROFILE_TABS } from './useOwnProfileTab';
 
 type ProfileStyles = ReturnType<typeof createProfileScreenStyles>;
 
@@ -30,6 +31,8 @@ type Props = {
   colors: ReturnType<typeof import('@/hooks/useTheme').useThemedColors>;
   contentPaddingBottom: number;
   listHeader: ReactElement;
+  tabContent?: ReactElement;
+  webTabIdPrefix?: string;
   /** Заглушка вкладки профиля: всегда `compact` (#2104), вид задаёт этот файл. */
   emptyStateProps: Omit<React.ComponentProps<typeof EmptyState>, 'density'>;
   currentData: Travel[];
@@ -66,6 +69,8 @@ export function ProfileTravelListView({
   colors,
   contentPaddingBottom,
   listHeader,
+  tabContent,
+  webTabIdPrefix,
   emptyStateProps,
   currentData,
   isSectionTab,
@@ -120,16 +125,9 @@ export function ProfileTravelListView({
   );
 
   if (Platform.OS === 'web') {
-    return (
-      <ScrollView
-        style={[{ flex: 1 } as const, webTouchScrollStyle]}
-        contentContainerStyle={[styles.listContent, { paddingBottom: contentPaddingBottom }]}
-        onScroll={handleWebScroll}
-        scrollEventThrottle={32}
-        onLayout={handleWebLayout}
-        onContentSizeChange={handleWebContentSizeChange}
-      >
-        {listHeader}
+    const panelContent = (
+      <>
+        {tabContent}
         {isSectionTab ? null : isTravelsTabLoading ? (
           <View testID="profile-travel-list">{listSkeleton}</View>
         ) : currentData.length === 0 ? (
@@ -171,6 +169,30 @@ export function ProfileTravelListView({
             />
           </View>
         ) : footer}
+      </>
+    );
+    return (
+      <ScrollView
+        style={[{ flex: 1 } as const, webTouchScrollStyle]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: contentPaddingBottom }]}
+        onScroll={handleWebScroll}
+        scrollEventThrottle={32}
+        onLayout={handleWebLayout}
+        onContentSizeChange={handleWebContentSizeChange}
+      >
+        {listHeader}
+        {webTabIdPrefix ? OWN_PROFILE_TABS.map((key) => (
+          <View
+            key={key}
+            role="tabpanel"
+            nativeID={`${webTabIdPrefix}-panel-${key}`}
+            aria-labelledby={`${webTabIdPrefix}-tab-${key}`}
+            tabIndex={activeTab === key ? 0 : -1}
+            style={activeTab === key ? { width: '100%', rowGap: gapSize } : { display: 'none' }}
+          >
+            {activeTab === key ? panelContent : null}
+          </View>
+        )) : panelContent}
       </ScrollView>
     );
   }
@@ -181,7 +203,7 @@ export function ProfileTravelListView({
       data={isTravelsTabLoading ? [] : currentData}
       // @ts-expect-error estimatedItemSize required by FlashList but types mismatch
       estimatedItemSize={280}
-      ListHeaderComponent={listHeader}
+      ListHeaderComponent={<>{listHeader}{tabContent}</>}
       contentContainerStyle={[styles.listContent, { paddingBottom: contentPaddingBottom }]}
       keyExtractor={keyExtractor}
       numColumns={Math.max(1, (isCardsSingleColumn ? 1 : gridColumns) || 1)}

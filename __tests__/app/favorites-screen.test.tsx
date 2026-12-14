@@ -151,6 +151,23 @@ describe('FavoritesScreen', () => {
     expect(utils.getByText('Нажмите ♥ на карточке маршрута, чтобы добавить место, куда хотите поехать.')).toBeTruthy();
   });
 
+  it.each(['web', 'ios'])('names each favorite removal button after its own card on %s', async (os) => {
+    setPlatform(os);
+    (global as any).__mockResponsive = { width: DESKTOP_WIDTH };
+    mockUseFavorites.mockReturnValue({
+      favorites: [
+        { id: 1, type: 'travel', title: 'Польша. Краков', url: '/travels/1', country: 'Польша' },
+        { id: 2, type: 'travel', title: 'Польша. Гданьск', url: '/travels/2', country: 'Польша' },
+      ],
+      toggleFavorite: jest.fn(), clearFavorites: jest.fn(),
+    });
+    const view = await render(<FavoritesScreen />);
+    await act(async () => { jest.advanceTimersByTime(350); });
+    expect(view.getByRole('button', { name: 'Удалить из «Хочу поехать»: Краков' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Удалить из «Хочу поехать»: Гданьск' })).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Удалить из «Хочу поехать»' })).toBeNull();
+  }, 15000);
+
   it('goes back when "Назад" is pressed', async () => {
     setPlatform('web');
     (global as any).__mockResponsive = { width: DESKTOP_WIDTH };

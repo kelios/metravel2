@@ -43,6 +43,7 @@ import {
   EMPTY_STATE,
   TAB_HINTS,
   buildCalendarEntriesWithDates,
+  formatCalendarFilterDate,
   getCalendarDate,
   getEntryKey,
   groupEntriesByStatus,
@@ -447,6 +448,7 @@ export default function CalendarScreen() {
             </View>
             <MiniCalendar
               entries={calendarEntries}
+              keyboardNavigation
               onDayPress={handleDayPress}
               selectedDate={selectedDate}
               focusDate={calendarFocusDate}
@@ -469,7 +471,7 @@ export default function CalendarScreen() {
                   density="compact"
                   icon="calendar"
                   title={i18nT('calendar:app.tabs.calendar.v_etot_den_poezdok_net_b39357eb')}
-                  description={i18nT('calendar:app.tabs.calendar.za_value1_zapisey_net_vsego_v_razdele_value2_1a757718', { value1: selectedDate, value2: activeEntries.length })}
+                  description={i18nT('calendar:app.tabs.calendar.za_value1_zapisey_net_vsego_v_razdele_value2_1a757718', { value1: formatCalendarFilterDate(selectedDate!), value2: activeEntries.length })}
                   variant="empty"
                   action={{ label: i18nT('calendar:app.tabs.calendar.pokazat_vse_302c971f'), onPress: handleClearSelectedDate }}
                 />
