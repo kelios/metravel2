@@ -83,7 +83,7 @@ const PANEL_WIDTH_NATIVE = 360
 const COLLAPSED_STRIP_WIDTH = 56
 
 // The desktop chrome beside a stand-in map host, inside the shell row.
-function Chrome({ isWeb = false, targetRegistry }: { isWeb?: boolean; targetRegistry?: any }) {
+function Chrome({ isWeb = false, targetRegistry, panelStyle = null }: { isWeb?: boolean; targetRegistry?: any; panelStyle?: object | null }) {
   const [collapsed, setCollapsed] = React.useState(false)
   const [tab, setTab] = React.useState<'filters' | 'travels'>('filters')
   const styles = getStyles(false, 0, themedColors)
@@ -100,7 +100,7 @@ function Chrome({ isWeb = false, targetRegistry }: { isWeb?: boolean; targetRegi
         rightPanelTab={tab}
         activePanelTab={tab === 'travels' ? 'travels' : 'search'}
         panelRef={null}
-        panelStyle={null}
+        panelStyle={panelStyle}
         toggleDesktopCollapse={() => setCollapsed((value) => !value)}
         handleSelectSearchTab={() => setTab('filters')}
         handleSelectRouteTab={() => setTab('filters')}
@@ -130,6 +130,20 @@ function Chrome({ isWeb = false, targetRegistry }: { isWeb?: boolean; targetRegi
     </View>
   )
 }
+
+it('ignores a closed mobile transition when the web desktop panel is expanded (#4038)', async () => {
+  const view = await render(<Chrome isWeb panelStyle={{ opacity: 0, transform: [{ translateX: 16 }] }} />)
+  const expandedStyle = () => StyleSheet.flatten(view.getByTestId('map-panel-expanded').props.style)
+  expect(expandedStyle().opacity).not.toBe(0)
+  expect(expandedStyle().transform).toBeUndefined()
+  expect(expandedStyle().width).toBe(384)
+
+  await fireEvent.press(view.getByTestId(...CHEVRON))
+  expect(view.queryByTestId('map-panel-expanded')).toBeNull()
+  await fireEvent.press(view.getByTestId('map-panel-expand-button'))
+  expect(expandedStyle().opacity).not.toBe(0)
+  expect(expandedStyle().width).toBe(384)
+})
 
 const findByTestID = (node: any, testID: string): any => {
   if (!node || typeof node !== 'object') return null

@@ -264,9 +264,12 @@ export function MapScreenDesktopChrome({
       {showDesktopExpandedPanel && (
         <Animated.View
           ref={panelRef}
+          testID={isWeb ? 'map-panel-expanded' : undefined}
           style={[
             styles.rightPanel,
-            panelStyle,
+            // On web the collapse state owns this branch. The separate mobile
+            // panel transition must not leave the mounted desktop chrome invisible.
+            isWeb ? null : panelStyle,
             !isMobile && isWeb ? { width: desktopPanelWidth } : null,
           ]}
         >

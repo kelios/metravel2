@@ -66,11 +66,12 @@ export const MapLoadingBar: React.FC<MapLoadingBarProps> = React.memo(({ visible
   return (
     <Animated.View
       style={[styles.container, { opacity, pointerEvents: 'none' }]}
-      accessibilityRole="progressbar"
-      accessibilityLabel={i18nT('map:components.MapPage.MapLoadingBar.zagruzka_dannyh_karty_6b46de24')}
-      {...(Platform.OS === 'web'
-        ? ({ 'aria-busy': visible, 'aria-label': i18nT('map:components.MapPage.MapLoadingBar.zagruzka_dannyh_karty_6b46de24') } as any)
-        : null)}
+      accessible={visible}
+      accessibilityRole={visible ? 'progressbar' : undefined}
+      accessibilityLabel={visible ? i18nT('map:components.MapPage.MapLoadingBar.zagruzka_dannyh_karty_6b46de24') : undefined}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
+      {...(Platform.OS === 'web' ? { 'aria-hidden': !visible, 'aria-busy': visible || undefined } : null)}
     >
       <Animated.View
         style={[
