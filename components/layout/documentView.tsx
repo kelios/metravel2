@@ -121,7 +121,7 @@ export function useRootDocumentView(pathname: string, segments: readonly string[
 }
 
 export function hasRouteOwnedMainLandmark(pathname?: string): boolean {
-  return pathname === '/offline' || pathname === '/roulette'
+  return pathname === '/offline' || pathname === '/roulette' || pathname === '/advent'
 }
 
 export function hasPostHeaderSkipTarget(pathname?: string): boolean {

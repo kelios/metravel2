@@ -8,6 +8,7 @@ export const adventStaticResources = {
   "preview.enter": "Admin preview",
   "preview.exit": "Exit preview",
   "preview.description": "You can open any door. Progress and rewards are not saved.",
+  "header.progressLabel": "Advent calendar progress",
   "header.progress": "{{value1}} of {{value2}} doors opened",
   "header.done": "Tasks completed: {{value1}}",
   "header.streak": "Same-day streak: {{value1}}",

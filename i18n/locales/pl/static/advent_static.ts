@@ -8,6 +8,7 @@ export const adventStaticResources = {
   "preview.enter": "Podgląd dla administratora",
   "preview.exit": "Zakończ podgląd",
   "preview.description": "Możesz otworzyć dowolne okienko. Postępy i nagrody nie są zapisywane.",
+  "header.progressLabel": "Postęp kalendarza adwentowego",
   "header.progress": "Otwarto {{value1}} z {{value2}} okienek",
   "header.done": "Wykonane zadania: {{value1}}",
   "header.streak": "Seria dzień w dzień: {{value1}}",

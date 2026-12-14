@@ -61,6 +61,12 @@ describe('advent calendar door states (#2861)', () => {
     expect(countOpenedMain(doors, progress)).toBe(2)
   })
 
+  it('excludes bonus doors from the main progress numerator (#4066)', () => {
+    const opened = Object.fromEntries(doors.slice(0, 7).map(door => [String(door.day), '2026-12-25']))
+    opened[String(doors[24].day)] = '2026-12-25'
+    expect(countOpenedMain(doors, { opened, tasksDone: {} })).toBe(7)
+  })
+
   it('counts a same-day streak and resets it after a missed day', () => {
     const onTime = { opened: { '1': '2026-12-01', '2': '2026-12-02', '3': '2026-12-03' }, tasksDone: {} }
     expect(computeStreak(doors, '2026-12-03', onTime)).toBe(3)

@@ -8,6 +8,7 @@ export const adventStaticResources = {
   "preview.enter": "Предпросмотр для администратора",
   "preview.exit": "Выйти из предпросмотра",
   "preview.description": "Можно открыть любую дверцу. Прогресс и награды не сохраняются.",
+  "header.progressLabel": "Прогресс адвент-календаря",
   "header.progress": "Открыто {{value1}} из {{value2}} дверец",
   "header.done": "Заданий выполнено: {{value1}}",
   "header.streak": "Серия день в день: {{value1}}",

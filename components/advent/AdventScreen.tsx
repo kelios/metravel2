@@ -157,7 +157,11 @@ export default function AdventScreen() {
   )
 
   return (
-    <View style={[styles.root, { paddingBottom: asBottomDimension(bottomInset) }]} {...SCREEN_CONTENT_FIRST_PROPS}>
+    <View
+      style={[styles.root, { paddingBottom: asBottomDimension(bottomInset) }]}
+      {...SCREEN_CONTENT_FIRST_PROPS}
+      {...(Platform.OS === 'web' && isFocused ? { role: 'main' as const, nativeID: 'route-main-content', tabIndex: -1 as const } : {})}
+    >
       <InstantSEO
         headKey="advent"
         title={i18nT('seoStatic:root.advent.title')}

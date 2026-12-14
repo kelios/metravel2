@@ -1,7 +1,7 @@
 import React, { useLayoutEffect } from 'react'
 import { Platform, Text } from 'react-native'
 import { act, render } from '@testing-library/react-native'
-import { DocumentViewProvider, getDocumentPresentation, isBookHydrationScreen, isDeniedEditorScreen, isNotFoundRoute, isNotFoundScreen, useRootDocumentView, type DocumentView } from '@/components/layout/documentView'
+import { DocumentViewProvider, getDocumentPresentation, hasPostHeaderSkipTarget, hasRouteOwnedMainLandmark, isBookHydrationScreen, isDeniedEditorScreen, isNotFoundRoute, isNotFoundScreen, useRootDocumentView, type DocumentView } from '@/components/layout/documentView'
 import RootDocumentStack from '@/components/layout/RootDocumentStack'
 
 type TestRoute = { key: string; name: string; params?: object; state?: { index?: number; routes: TestRoute[] } }
@@ -115,6 +115,12 @@ describe('delivered document ownership (#2701)', () => {
     expect(isNotFoundScreen({ name: '+not-found' })).toBe(true)
     expect(isNotFoundScreen({ name: '(tabs)' })).toBe(false)
     for (const locale of ['be', 'uk', 'pl', 'en']) expect(isNotFoundScreen({ name: '[...missing]', params: { missing: [locale, 'quests', '4', 'minsk-cmok'] } })).toBe(false)
+  })
+
+  it('lets Advent own its main landmark and routes the skip link to its local target (#4067)', () => {
+    expect(hasRouteOwnedMainLandmark('/advent')).toBe(true)
+    expect(hasPostHeaderSkipTarget('/advent')).toBe(true)
+    expect(hasRouteOwnedMainLandmark('/advent/unmatched')).toBe(false)
   })
 
   it('keeps healthy editor/new prefetch and normal map/travel presentation', () => {

@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -41,15 +41,27 @@ function AdventHeader({ openedCount, doneCount, streak, nextDoor, now, hydrated,
   const ratio = Math.min(1, openedCount / ADVENT_MAIN_DOORS)
   // До 1 декабря счётчики — одни нули: честнее показать только отсчёт до первой дверцы.
   const prelaunch = isAdventPrelaunch(openedCount, nextDoor)
+  const progressText = i18nT('adventStatic:header.progress', {
+    value1: formatInteger(openedCount),
+    value2: formatInteger(ADVENT_MAIN_DOORS),
+  })
 
   return (
     <View style={styles.card} testID="advent-header">
       {prelaunch ? null : (
         <>
-          <Text style={styles.progress}>
-            {i18nT('adventStatic:header.progress', { value1: formatInteger(openedCount), value2: formatInteger(ADVENT_MAIN_DOORS) })}
-          </Text>
-          <View style={styles.bar} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: ADVENT_MAIN_DOORS, now: openedCount }}>
+          <Text style={styles.progress}>{progressText}</Text>
+          <View
+            style={styles.bar}
+            accessibilityRole="progressbar"
+            {...(Platform.OS === 'web' ? {
+              'aria-label': i18nT('adventStatic:header.progressLabel'),
+              'aria-valuemin': 0,
+              'aria-valuemax': ADVENT_MAIN_DOORS,
+              'aria-valuenow': openedCount,
+              'aria-valuetext': progressText,
+            } : { accessibilityValue: { min: 0, max: ADVENT_MAIN_DOORS, now: openedCount } })}
+          >
             <View style={[styles.barFill, { width: `${Math.round(ratio * 100)}%` }]} />
             {ADVENT_MILESTONES.filter((value) => value < ADVENT_MAIN_DOORS).map((value) => (
               <View key={value} style={[styles.tick, { left: `${(value / ADVENT_MAIN_DOORS) * 100}%` }]} />
