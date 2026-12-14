@@ -44,6 +44,7 @@ interface StickySearchBarProps {
   placeholder?: string;
   onToggleRecommendations?: () => void;
   isRecommendationsVisible?: boolean;
+  monthlyRecommendationsPanelId?: string;
   onClearAll?: () => void;
   activeFiltersCount?: number;
   // SRCH-06: Quick-filter chips
@@ -73,6 +74,7 @@ function StickySearchBar({
   placeholder = i18nT('home:components.mainPage.StickySearchBar.placeholder'),
   onToggleRecommendations,
   isRecommendationsVisible,
+  monthlyRecommendationsPanelId,
   onClearAll,
   activeFiltersCount,
   quickFilters,
@@ -184,11 +186,16 @@ function StickySearchBar({
 
   const styles = useStyles(colors);
   const { t } = useTranslation();
-  const collectionsLabel = Platform.OS === 'web' ? t('home:components.mainPage.StickySearchBar.collections') : undefined;
+  const collectionsLabel = Platform.OS === 'web'
+    ? monthlyRecommendationsPanelId
+      ? t('travel:components.listTravel.recommendationsTabsModel.podborka_mesyatsa_cd082d45')
+      : t('home:components.mainPage.StickySearchBar.collections')
+    : undefined;
   const clearSearch = () => onSearchChange('');
   const renderActionButton = ({
     accessibilityHint,
     accessibilityLabel,
+    controlsId,
     active,
     badgeCount,
     iconColor,
@@ -202,6 +209,7 @@ function StickySearchBar({
   }: {
     accessibilityHint?: string;
     accessibilityLabel: string;
+    controlsId?: string;
     active?: boolean;
     badgeCount?: number;
     iconColor: string;
@@ -230,6 +238,7 @@ function StickySearchBar({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       aria-expanded={label ? selected : undefined}
+      aria-controls={controlsId}
       accessibilityState={!label && selected !== undefined ? { selected } : undefined}
     >
       <View style={styles.actionIconSlot}>
@@ -368,6 +377,7 @@ function StickySearchBar({
             renderActionButton({
               accessibilityLabel: collectionsLabel ?? (isRecommendationsVisible ? i18nT('home:components.mainPage.StickySearchBar.skryt_idei_puteshestviy_7fd2b644') : i18nT('home:components.mainPage.StickySearchBar.pokazat_idei_puteshestviy_16cd9af1')),
               label: collectionsLabel,
+              controlsId: Platform.OS === 'web' ? monthlyRecommendationsPanelId : undefined,
               accessibilityHint: collectionsLabel ? undefined : i18nT('home:components.mainPage.StickySearchBar.personalnye_rekomendatsii_marshrutov_d0292367'),
               active: !!isRecommendationsVisible,
               iconColor: isRecommendationsVisible ? colors.primary : colors.textMuted,

@@ -62,6 +62,7 @@ export interface RightColumnProps {
   topContent?: React.ReactNode
   relaxationNotice?: React.ReactNode
   monthlyHighlightsCountryId?: number
+  monthlyRecommendationsOnly?: boolean
   isRecommendationsVisible: boolean
   handleRecommendationsVisibilityChange: (visible: boolean) => void
   activeFiltersCount: number
@@ -136,6 +137,7 @@ const RightColumn: React.FC<RightColumnProps> = (
      topContent,
      relaxationNotice,
      monthlyHighlightsCountryId,
+     monthlyRecommendationsOnly = false,
      isRecommendationsVisible,
      handleRecommendationsVisibilityChange,
      activeFiltersCount,
@@ -459,6 +461,9 @@ const RightColumn: React.FC<RightColumnProps> = (
     const hasLoadedResults =
       !showInitialLoading && !isError && !showEmptyState && travels.length > 0
 
+    const recommendationsId = React.useId()
+    const monthlyRecommendationsPanelId = monthlyRecommendationsOnly ? `belarus-monthly-${recommendationsId}` : undefined
+
     const ListHeader = useMemo(() => {
       // minHeight, а не height+overflow:hidden: вкладки с собственной шапкой
       // («Хочу поехать»/«История» — заголовок, счётчик, «Смотреть все») выше
@@ -474,9 +479,11 @@ const RightColumn: React.FC<RightColumnProps> = (
               16px правее карточек (#3918). */}
           {listIntroContent ?? null}
           {/* Публичные подборки веб-каталога доступны при любом результате поиска. */}
-          {hasLoadedResults || (isWeb && showRecommendations) ? (
+          {hasLoadedResults || monthlyRecommendationsPanelId || (isWeb && showRecommendations) ? (
           <View
             testID="recommendations-list-header"
+            nativeID={monthlyRecommendationsPanelId}
+            aria-hidden={monthlyRecommendationsPanelId && !showRecommendations ? true : undefined}
             onLayout={showRecommendations ? handleRecommendationsLayout : undefined}
             style={
               showRecommendations
@@ -503,6 +510,7 @@ const RightColumn: React.FC<RightColumnProps> = (
       isMobile,
       listIntroContent,
       monthlyHighlightsCountryId,
+      monthlyRecommendationsPanelId,
       relaxationNotice,
       showRecommendations,
     ]);
@@ -701,6 +709,7 @@ const RightColumn: React.FC<RightColumnProps> = (
             onFiltersPress={onFiltersPress}
             onToggleRecommendations={handleRecommendationsToggle}
             isRecommendationsVisible={showRecommendations}
+            monthlyRecommendationsPanelId={monthlyRecommendationsPanelId}
             hasActiveFilters={activeFiltersCount > 0}
             isSearchPending={!showToolbarSearchStatus && isSearchPending}
             resultsCount={isError || (shortPhoneChrome && showInitialLoading) ? undefined : total}

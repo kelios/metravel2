@@ -810,6 +810,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         topContent,
         relaxationNotice,
         monthlyHighlightsCountryId: isTravelBy ? BELARUS_ID : undefined,
+        monthlyRecommendationsOnly: Platform.OS === 'web' && isTravelBy && !isAuthenticated,
         isRecommendationsVisible,
         handleRecommendationsVisibilityChange,
         activeFiltersCount,

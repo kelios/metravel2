@@ -368,6 +368,27 @@ describe('ListTravel Integration Tests', () => {
     expect(screen.getByRole('button', { name: 'Подборки', expanded: false })).toBeTruthy();
   });
 
+  it('names the guest Belarus monthly selection and points at the same panel before and after toggling', async () => {
+    useAuthStore.setState({ isAuthenticated: false, userId: null });
+    (global as any).__mockRouteName = 'travelsby';
+    (global as any).__mockPathname = '/travelsby';
+    window.history.replaceState(null, '', '/travelsby');
+
+    await renderWithProviders(<ListTravel />);
+    const button = screen.getByRole('button', { name: 'Подборка месяца', expanded: false });
+    const panel = () => screen.getByTestId('recommendations-list-header', { includeHiddenElements: true });
+    const target = button.props['aria-controls'];
+    expect(target).toMatch(/^belarus-monthly-/);
+    expect(panel().props.nativeID).toBe(target);
+    expect(panel().props['aria-hidden']).toBe(true);
+
+    await fireEvent.press(button);
+    const expanded = screen.getByRole('button', { name: 'Подборка месяца', expanded: true });
+    expect(expanded.props['aria-controls']).toBe(target);
+    expect(panel().props.nativeID).toBe(target);
+    expect(panel().props['aria-hidden']).toBeUndefined();
+  });
+
   it('keeps recommendations hidden on web when stored preference is false', async () => {
     (window as any).sessionStorage.setItem(RECOMMENDATIONS_VISIBLE_KEY, 'false');
 

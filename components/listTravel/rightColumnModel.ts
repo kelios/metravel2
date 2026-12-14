@@ -160,6 +160,7 @@ type RightColumnComparableProps = {
   listIntroContent?: unknown
   relaxationNotice?: unknown
   monthlyHighlightsCountryId?: number
+  monthlyRecommendationsOnly?: boolean
   total?: number
   searchCountInToolbar?: boolean
   travels: Travel[]
@@ -187,6 +188,7 @@ export function areRightColumnPropsEqual(
     prev.listIntroContent === next.listIntroContent &&
     prev.relaxationNotice === next.relaxationNotice &&
     prev.monthlyHighlightsCountryId === next.monthlyHighlightsCountryId &&
+    prev.monthlyRecommendationsOnly === next.monthlyRecommendationsOnly &&
     prev.activeConditionChips === next.activeConditionChips &&
     prev.renderItem === next.renderItem &&
     prev.gridColumns === next.gridColumns &&

@@ -29,3 +29,20 @@ describe('list intro memoization', () => {
     expect(areRightColumnPropsEqual(props, { ...props, listIntroContent: 'found' })).toBe(false)
   })
 })
+
+describe('monthly recommendation toggle memoization', () => {
+  it('updates the label and controlled panel when guest mode changes with otherwise stable props', () => {
+    const props = {
+      activeFiltersCount: 0, contentPadding: 16, gridColumns: 1,
+      isError: false, isMobile: false, isRecommendationsVisible: false,
+      renderItem: () => null, search: '', showEmptyState: false,
+      showInitialLoading: false, showNextPageLoading: false, total: 0, travels: [],
+      monthlyHighlightsCountryId: 16,
+      monthlyRecommendationsOnly: true,
+    }
+    const signedIn = { ...props, monthlyRecommendationsOnly: false }
+    expect(areRightColumnPropsEqual(props, { ...props })).toBe(true)
+    expect(areRightColumnPropsEqual(props, signedIn)).toBe(false)
+    expect(areRightColumnPropsEqual(signedIn, props)).toBe(false)
+  })
+})
