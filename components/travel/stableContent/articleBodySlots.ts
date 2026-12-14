@@ -20,11 +20,11 @@ export const ARTICLE_BODY_SIZES = ARTICLE_BODY_SLOTS.map(({ maxViewport, cssSize
   Number.isFinite(maxViewport) ? `(max-width: ${maxViewport}px) ${cssSize}` : cssSize,
 ).join(', ')
 
-// The authored photo wraps a 720px narrative column at 45% on desktop.
+// The authored photo floats at min(45%, 420px) of the full text column on desktop.
 // Mobile removes the float; wide photographs keep ARTICLE_BODY_SIZES.
 export const articleBodySizesForClasses = (classes = '', inImageParagraphRun = false): string =>
   !inImageParagraphRun && /(?:^|\s)img-float-(?:left|right)(?:\s|$)/.test(classes)
-    ? '(max-width: 768px) 100vw, 324px'
+    ? '(max-width: 768px) 100vw, 420px'
     : ARTICLE_BODY_SIZES
 
 /**

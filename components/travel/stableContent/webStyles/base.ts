@@ -30,18 +30,9 @@ export const baseStyles = (
   margin: 0;
 }
 
-/* Full-width variant lets media run edge-to-edge, but text blocks keep a
-   readable line length on desktop (~76ch) instead of spanning the whole
-   column. Paragraphs holding an image are excluded so photos stay wide. */
-.${cls}.${fullCls} p:not(:has(img)),
-.${cls}.${fullCls} ul,
-.${cls}.${fullCls} ol,
-.${cls}.${fullCls} blockquote,
-.${cls}.${fullCls} details,
-.${cls}.${fullCls} h2,
-.${cls}.${fullCls} h3 {
-  max-width: 720px;
-}
+/* Full-width variant: text, lists and headings span the same column as the
+   photos. A separate 720px text measure left the right half of the desktop
+   column empty next to full-width media (решение владельца 14.12.2026). */
 
 /* ===== APPLE-STYLE PARAGRAPHS ===== */
 .${cls} p {

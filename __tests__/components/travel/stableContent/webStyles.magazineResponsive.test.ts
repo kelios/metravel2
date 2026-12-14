@@ -1,3 +1,4 @@
+import { baseStyles } from '@/components/travel/stableContent/webStyles/base'
 import { floatStyles } from '@/components/travel/stableContent/webStyles/floats'
 import { responsiveStyles } from '@/components/travel/stableContent/webStyles/responsive'
 import {
@@ -78,13 +79,20 @@ describe('обтекание одиночного фото на desktop', () => 
     expect(desktopCss).not.toContain('justify-content: flex-end')
   })
 
-  it('ограничивает только связанное фото с текстом общей мерой прозы', () => {
+  it('связанное фото с текстом занимает всю колонку текста, без отдельной меры', () => {
     const association = desktopCss.match(/\.travel-rich-text \.rich-inline-photo-flow \{([^}]+)\}/)?.[1]
     expect(association).toContain('display: flow-root')
     expect(association).toContain('width: 100%')
-    expect(association).toContain('max-width: 720px')
+    expect(association).toContain('max-width: 100%')
+    expect(association).not.toContain('720px')
     expect(association).not.toMatch(/height|overflow|grid|flex|padding/)
     expect(desktopCss).toContain('.travel-rich-text .img-single-wide')
+  })
+
+  it('текст полноширинной статьи не зажимается отдельной мерой 720px', () => {
+    const base = baseStyles(COLORS, CLS, 'travel-rich-text--full')
+    expect(base).toContain('.travel-rich-text.travel-rich-text--full {\n  max-width: 100%;')
+    expect(base).not.toContain('max-width: 720px')
   })
 })
 

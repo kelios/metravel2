@@ -218,7 +218,7 @@ describe('authored float photos use their narrative slot (#3438)', () => {
       const full = withViewport(width, 'web', () => attrsOf(parse(prepareStableContentHtml(html, {
         serverSanitized: true, articleBodyMedia: MEDIA,
       })).querySelector('img')))
-      expect(full.sizes).toBe('(max-width: 768px) 100vw, 324px')
+      expect(full.sizes).toBe('(max-width: 768px) 100vw, 420px')
       const released = withViewport(width, 'web', () => {
         const root = parse(`<div data-ssr-html-island="description">${islandOf(html)}</div>`)
         releaseDeferredRichTextImages(root)
@@ -243,7 +243,7 @@ describe('authored float photos use their narrative slot (#3438)', () => {
     const html = `<div><p class="img-float-left"><br><span><img src="${STORED_DESCRIPTION_IMAGE}" alt=""></span></p>`
       + `<p title="class='img-float-right'"><img src="${STORED_DESCRIPTION_IMAGE}" alt=""></p></div>`
     const imgs = Array.from(parse(islandOf(html)).querySelectorAll('img'))
-    expect(imgs[0].getAttribute('data-deferred-sizes')).toBe('(max-width: 768px) 100vw, 324px')
+    expect(imgs[0].getAttribute('data-deferred-sizes')).toBe('(max-width: 768px) 100vw, 420px')
     expect(imgs[1].getAttribute('data-deferred-sizes')).toBe(buildArticleBodyIslandImageSources(STORED_DESCRIPTION_IMAGE, MEDIA)?.sizes)
     expect(imgs[1].getAttribute('data-deferred-src')).toBe(buildArticleBodyIslandImageSources(STORED_DESCRIPTION_IMAGE, MEDIA)?.src)
   })
@@ -296,7 +296,7 @@ describe('authored float photos use their narrative slot (#3438)', () => {
     expect(full.querySelector('.img-row-2')).toBeNull()
     const islandImages = Array.from(parse(islandOf(html)).querySelectorAll('img'))
     for (const [index, img] of Array.from(full.querySelectorAll('img')).entries()) {
-      expect(img.getAttribute('sizes')).toBe('(max-width: 768px) 100vw, 324px')
+      expect(img.getAttribute('sizes')).toBe('(max-width: 768px) 100vw, 420px')
       expect(islandImages[index].getAttribute('data-deferred-sizes')).toBe(img.getAttribute('sizes'))
     }
   })

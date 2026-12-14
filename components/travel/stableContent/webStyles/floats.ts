@@ -9,12 +9,12 @@ export const floatStyles = (
   container-type: inline-size;
 }
 
-/* One narrative measure for the photo and its own adjacent copy. Wide media
-   outside these render-only associations retain their existing breakout. */
+/* The photo and its own adjacent copy share the full text column, so the copy
+   wraps beside the photo across the whole width, like the rest of the body. */
 .${cls} .rich-inline-photo-flow {
   display: flow-root;
   width: 100%;
-  max-width: 720px;
+  max-width: 100%;
   box-sizing: border-box;
 }
 .${cls} img[role="button"]:focus-visible {
