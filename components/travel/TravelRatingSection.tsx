@@ -2,6 +2,9 @@ import { memo, useMemo, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Animated, Platform, Pressable } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors } from '@/hooks/useTheme';
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
+import { getWebRedirectPath } from '@/utils/authNavigation';
+import { globalFocusStyles } from '@/styles/globalFocus';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import StarRating from '@/components/ui/StarRating';
 import { useTravelRating } from '@/hooks/useTravelRating';
@@ -29,6 +32,13 @@ function TravelRatingSection({
     const colors = useThemedColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const { requireAuth } = useRequireAuth({ intent: 'rate' });
+    const isWeb = Platform.OS === 'web';
+    const ratingRedirect = isWeb ? `${getWebRedirectPath().split('#')[0]}#rating` : undefined;
+    const { requireAuth: requireEmptyRatingAuth, loginHref, authReady } = useRequireAuth({
+        intent: 'rate',
+        redirect: ratingRedirect,
+    });
+    const guestRatingLabel = i18nT('travel:components.travel.TravelRatingSection.voydite_chtoby_otsenit_marshrut_d63e5459');
     const shouldUseNativeDriver = false;
 
     // 🎨 Анимация для изменения рейтинга
@@ -170,9 +180,20 @@ function TravelRatingSection({
                       <Feather name="star" size={28} color={colors.warning ?? colors.accent} />
                     </View>
                     <Text style={styles.emptyStateTitle}>{i18nT('travel:components.travel.TravelRatingSection.poka_net_otsenok_90430f65')}</Text>
-                    <Text style={styles.emptyStateSubtext}>
-                        {canRate ? i18nT('travel:components.travel.TravelRatingSection.budte_pervym_kto_otsenit_etot_marshrut_4eeb3c4b') : i18nT('travel:components.travel.TravelRatingSection.voydite_chtoby_otsenit_marshrut_d63e5459')}
-                    </Text>
+                    {!canRate && isWeb && authReady ? (
+                        <Pressable
+                            {...webLinkPressProps({ href: loginHref, navigate: requireEmptyRatingAuth })}
+                            accessibilityRole="link"
+                            accessibilityLabel={guestRatingLabel}
+                            style={[styles.emptyStateLogin, globalFocusStyles.focusable]}
+                        >
+                            <Text style={[styles.emptyStateSubtext, styles.emptyStateLoginLabel]}>{guestRatingLabel}</Text>
+                        </Pressable>
+                    ) : (
+                        <Text style={styles.emptyStateSubtext}>
+                            {canRate ? i18nT('travel:components.travel.TravelRatingSection.budte_pervym_kto_otsenit_etot_marshrut_4eeb3c4b') : guestRatingLabel}
+                        </Text>
+                    )}
                     {canRate && (
                         <View style={styles.emptyStateStars}>
                             <StarRating
@@ -439,6 +460,8 @@ const createStyles = (colors: any) =>
             textAlign: 'center',
             lineHeight: 20,
         },
+        emptyStateLogin: { minHeight: 44, justifyContent: 'center' },
+        emptyStateLoginLabel: { color: colors.primary, textDecorationLine: 'underline' },
         emptyStateStars: {
             marginTop: 8,
         },

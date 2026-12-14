@@ -127,7 +127,7 @@ export const TravelDeferredSections: React.FC<{
 
   const shouldLoadAuthor = shouldLoadAuthorSection
   const sidebarPlaceholder = <SidebarSectionSkeleton travel={travel} />
-  const shouldLoadRatingSection = shouldLoadRating
+  const shouldLoadRatingSection = shouldLoadRating || forceOpenKey === 'rating'
   const shouldLoadMapSection = shouldLoadMap || shouldForceLoadMapSection(forceOpenKey)
   const mapPlaceholder = <>
     <MapSectionSkeleton />
@@ -231,7 +231,7 @@ export const TravelDeferredSections: React.FC<{
       <View
         ref={setRatingRef}
         collapsable={false}
-        {...(Platform.OS === 'web' ? { dataSet: { sectionKey: 'rating' } } : {})}
+        {...(Platform.OS === 'web' ? { nativeID: 'rating', dataSet: { sectionKey: 'rating' } } : {})}
       >
         {shouldLoadRatingSection ? (
           <TravelDeferredRatingSection travel={travel} />

@@ -206,17 +206,17 @@ describe('travel startup reset yields to the current reader', () => {
     expect(sectionScrollTo.mock.calls.filter(([key]) => key === 'points')).toHaveLength(6)
   })
 
-  it('keeps an explicit hash jump while pending startup timers run', () => {
+  it.each(['map', 'rating'])('keeps an explicit %s hash jump while startup timers run', (key) => {
     revealOwner()
     mount()
     tick(100)
     act(() => {
-      window.history.replaceState(null, '', '/travels/minsk#map')
+      window.history.replaceState(null, '', `/travels/minsk#${key}`)
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
     tick(0)
     tick(80)
-    expect(sectionScrollTo).toHaveBeenCalledWith('map')
+    expect(sectionScrollTo).toHaveBeenCalledWith(key)
     expect(owner.scrollTop).toBe(600)
   })
 

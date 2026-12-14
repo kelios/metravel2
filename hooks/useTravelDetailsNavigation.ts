@@ -346,6 +346,8 @@ export function useTravelDetailsNavigation({
     const resolveHashSectionKey = (rawHash: string): string | null => {
       const normalized = String(rawHash || '').replace(/^#/, '').trim().toLowerCase()
       if (!normalized) return null
+      // The auth return lands at rating without adding it to the article TOC.
+      if (normalized === 'rating') return normalized
 
       const matchedKey = Object.keys(anchors).find((key) => key.toLowerCase() === normalized)
       return matchedKey ?? null

@@ -73,6 +73,13 @@ describe('useScrollNavigation (web)', () => {
     jest.restoreAllMocks();
   });
 
+  it('returns to the rating anchor in the page scroll container (#4097)', async () => {
+    document.getElementById('target')?.setAttribute('data-section-key', 'rating');
+    const { result } = await renderHook(() => useScrollNavigation());
+    await act(() => result.current.scrollTo('rating'));
+    expect(document.getElementById('scroll-container')?.scrollTop).toBeGreaterThan(10);
+  });
+
   it('scrolls the nearest scrollable container when available', async () => {
     const { result } = await renderHook(() => useScrollNavigation());
 
