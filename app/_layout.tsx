@@ -35,7 +35,7 @@ const RootContainerView: React.ComponentType<any> = View;
 const DOCK_OFF_DATASET = { mtDock: 'off' } as const;
 import { DESIGN_TOKENS } from "@/constants/designSystem";
 import { createOptimizedQueryClient } from "@/utils/reactQueryConfig";
-import { DocumentViewProvider, getDocumentPresentation, hasPostHeaderSkipTarget, useDocumentView, useRootDocumentView } from '@/components/layout/documentView';
+import { DocumentViewProvider, getDocumentPresentation, hasPostHeaderSkipTarget, NOT_FOUND_NAVIGATION_ID, useDocumentView, useRootDocumentView } from '@/components/layout/documentView';
 import RootDocumentStack from '@/components/layout/RootDocumentStack';
 import { observeRelatedTravelRoute } from '@/components/travel/details/relatedTravelReturn';
 import { setActiveQueryClient } from "@/api/activeQueryClient";
@@ -454,7 +454,12 @@ function ThemedContent({
                               модули входили в синхронный путь гидратации ЛЮБОГО тапа в окне
                               гидратации. Ничего не приостанавливают; на native граница пустая. */}
                           <React.Suspense fallback={null}>
-                          {Platform.OS === 'web' ? <SkipLinks preferPostHeaderTarget={documentView?.kind !== 'not-found' && hasPostHeaderSkipTarget(pathname)} /> : null}
+                          {Platform.OS === 'web' ? (
+                            <SkipLinks
+                              preferPostHeaderTarget={documentView?.kind !== 'not-found' && hasPostHeaderSkipTarget(pathname)}
+                              navigationTargetId={documentView?.kind === 'not-found' ? NOT_FOUND_NAVIGATION_ID : undefined}
+                            />
+                          ) : null}
                           <NativeAppRuntime />
                           {/* Скрытие контента заблокированных авторов во всех лентах (#2134).
                               Guard ставится до первой отрисовки лент, поэтому остаётся в корневом чанке. */}

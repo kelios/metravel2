@@ -60,9 +60,8 @@ export default function TripRulesScreen() {
         },
         {
           heading: i18nT('trips:app.tabs.trip_rules.6_kontakty_f7380129'),
-          paragraphs: [
-            i18nT('trips:app.tabs.trip_rules.soobschit_o_narushenii_ili_zadat_vopros_mozh_e676e21f'),
-          ],
+          paragraphs: [],
+          reportContact: i18nT('trips:app.tabs.trip_rules.soobschit_o_narushenii_ili_zadat_vopros_mozh_e676e21f'),
         },
       ]}
     />

@@ -93,6 +93,30 @@ describe('SkipLinks in the real React Native Web DOM (#2035)', () => {
     }
   })
 
+  it('uses the 404 recovery landmark rather than an absent header (#4004)', async () => {
+    const nav = document.createElement('nav')
+    const link = document.createElement('a')
+    nav.id = 'not-found-navigation'
+    nav.scrollIntoView = jest.fn()
+    link.href = '/search'
+    nav.append(link)
+    document.body.append(nav)
+    try {
+      await act(async () => root.render(createElement(SkipLinks, { navigationTargetId: nav.id })))
+      const navSkip = container.querySelector<HTMLElement>('a[href="#not-found-navigation"]')!
+      expect(container.querySelector('a[href="#main-navigation"]')).toBeNull()
+      await act(async () => {
+        navSkip.focus()
+        navSkip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      })
+      expect(document.activeElement).toBe(nav)
+      expect(nav.tabIndex).toBe(-1)
+      expect(nav.scrollIntoView).toHaveBeenCalledTimes(1)
+    } finally {
+      nav.remove()
+    }
+  })
+
   it('keeps the block visible while Tab moves from one skip link to the next', async () => {
     const links = Array.from(container.querySelectorAll<HTMLElement>('[tabindex="0"]'))
     expect(links).toHaveLength(2)

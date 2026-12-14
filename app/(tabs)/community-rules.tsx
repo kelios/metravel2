@@ -58,8 +58,8 @@ export default function CommunityRulesScreen() {
           paragraphs: [
             i18nT('legal:app.tabs.community_rules.narusheniya_mogut_privodit_k_udaleniyu_konte_19c5a5d5'),
             i18nT('legal:app.tabs.community_rules.reportingAndBlocking'),
-            i18nT('legal:app.tabs.community_rules.soobschit_o_narushenii_mozhno_po_adresu_metr_6a4f0f8b'),
           ],
+          reportContact: i18nT('legal:app.tabs.community_rules.soobschit_o_narushenii_mozhno_po_adresu_metr_6a4f0f8b'),
         },
       ]}
     />

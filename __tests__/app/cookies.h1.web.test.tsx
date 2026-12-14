@@ -6,7 +6,10 @@ import { Platform } from 'react-native'
 // right next to the SEO title; it just wasn't marked as a heading at all.
 jest.mock('expo-router', () => ({
   usePathname: () => '/cookies',
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  Link: ({ href, children }: React.PropsWithChildren<{ href: string }>) => {
+    const { Text } = jest.requireActual('react-native')
+    return <Text accessibilityRole="link" href={href}>{children}</Text>
+  },
   useIsFocused: () => true,
 }))
 jest.mock('@/components/seo/LazyInstantSEO', () => () => null)
@@ -28,6 +31,13 @@ describe('CookieSettingsScreen H1 (#1617)', () => {
     const heading = getByText('Настройки cookies и аналитики')
     expect(heading.props.accessibilityRole).toBe('header')
     expect(heading.props['aria-level']).toBe(1)
+  })
+
+  it('links directly from the privacy explanation to the actual policy (#4008)', async () => {
+    const CookiesScreen = loadCookiesScreen()
+    const { getByRole } = await render(<CookiesScreen />)
+    const link = getByRole('link', { name: /как мы обрабатываем данные/ })
+    expect(link.props.href).toBe('/privacy')
   })
 
   it('exposes one checked radio and preserves the explicit save boundary (#3636)', async () => {

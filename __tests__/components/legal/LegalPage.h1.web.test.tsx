@@ -84,6 +84,21 @@ describe('LegalPage accessible document structure (#1617, #3725, #3726, #3652)',
     }
   })
 
+  it.each(['legal:app.tabs.community_rules.soobschit_o_narushenii_mozhno_po_adresu_metr_6a4f0f8b', 'trips:app.tabs.trip_rules.soobschit_o_narushenii_ili_zadat_vopros_mozh_e676e21f'])(
+    'makes the published reporting address and contact page available together (#4009, %s)',
+    async contactKey => {
+      Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+      const paragraph = getFixedTranslator('pl')(contactKey)
+      const { getByRole, getByText, getByTestId } = await render(
+        <LegalPage headKey="rules" seoTitle="Rules" seoDescription="d" pageTitle="Rules"
+          sections={[{ paragraphs: [], reportContact: paragraph }]} />,
+      )
+      expect(getByRole('link', { name: 'metraveldev@gmail.com' }).props.href).toBe('mailto:metraveldev@gmail.com')
+      expect(getByTestId('/contact')).toBeTruthy()
+      expect(getByText(paragraph)).toBeTruthy()
+    },
+  )
+
   it.each(SUPPORTED_LOCALES)('renders the five inline document destinations for %s without losing prose', async locale => {
     const t = getFixedTranslator(locale)
     const terms = t('legal:app.tabs.terms.relatedDocuments')

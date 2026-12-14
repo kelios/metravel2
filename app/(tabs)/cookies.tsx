@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Platform, Pressable } from 'react-native';
-import { usePathname, useRouter } from 'expo-router';
-import { useIsFocused } from 'expo-router';
+import { Link, useIsFocused, usePathname } from 'expo-router';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { useThemedColors } from '@/hooks/useTheme';
 import { webTouchScrollStyle } from '@/utils';
@@ -52,7 +51,6 @@ function writeConsent(consent: ConsentState) {
 
 export default function CookieSettingsScreen() {
   const pathname = usePathname();
-  const router = useRouter();
   const isFocused = useIsFocused();
   const { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH } = require('@/utils/seo');
   const canonical = buildCanonicalUrl(pathname || '/cookies');
@@ -222,9 +220,9 @@ export default function CookieSettingsScreen() {
           </>
         )}
 
-        <Pressable style={styles.link} onPress={() => router.push('/privacy' as any)}>
-          <Text style={styles.linkText}>{i18nT('legal:app.tabs.cookies.podrobnee_o_tom_kak_my_obrabatyvaem_dannye_v_b9ab5eb4')}</Text>
-        </Pressable>
+        <Link href="/privacy" style={[styles.link, styles.linkText, globalFocusStyles.focusable]}>
+          {i18nT('legal:app.tabs.cookies.podrobnee_o_tom_kak_my_obrabatyvaem_dannye_v_b9ab5eb4')}
+        </Link>
       </ScrollView>
     </View>
   );

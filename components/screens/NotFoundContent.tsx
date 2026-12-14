@@ -5,6 +5,7 @@ import { Platform, StyleSheet } from 'react-native'
 import { useEffect, useMemo } from 'react'
 
 import InstantSEO from '@/components/seo/LazyInstantSEO'
+import { NOT_FOUND_NAVIGATION_ID } from '@/components/layout/documentView'
 import Button from '@/components/ui/Button'
 import { Text, View } from '@/components/ui/Themed'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -83,6 +84,7 @@ export function NotFoundContent() {
 
           {isWeb && (
             <View
+              nativeID={NOT_FOUND_NAVIGATION_ID}
               style={styles.catalogueNavigation}
               {...webAccessibilityProps({
                 role: 'navigation',

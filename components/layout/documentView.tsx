@@ -4,6 +4,8 @@ import { parseQuestUrlLocale } from '@/utils/questLocalePath'
 import { shouldPrefetchTravelStatics } from '@/utils/staticPrefetchRoutes'
 import { UNKNOWN_CITY_NOT_FOUND_ELEMENT_ID } from '@/utils/unknownCityNotFoundHydration'
 
+export const NOT_FOUND_NAVIGATION_ID = 'not-found-navigation'
+
 export type DocumentView = {
   kind: 'route' | 'not-found'
   pathname: string

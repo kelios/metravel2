@@ -22,6 +22,7 @@ const LEGAL_INLINE_LINKS = {
 // Locale resources may mark an existing phrase as [[routeKey:phrase]]. Only
 // these fixed internal destinations are recognized; the prose is still text.
 const INLINE_LINK = /\[\[(privacy|community|trips|disclaimer|cookies):([^\]]+)\]\]/g
+const REPORT_ADDRESS = 'metraveldev@gmail.com'
 
 function renderLegalParagraph(paragraph: string): ReactNode {
   if (Platform.OS !== 'web') return paragraph.replace(INLINE_LINK, '$2')
@@ -48,9 +49,29 @@ const stylesForInlineLink = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
 })
 
+function ReportContact({ paragraph, paragraphStyle }: { paragraph: string; paragraphStyle: ReturnType<typeof createStyles>['paragraph'] }) {
+  const start = paragraph.indexOf(REPORT_ADDRESS)
+  if (Platform.OS !== 'web' || start < 0) return <Text style={paragraphStyle}>{paragraph}</Text>
+
+  const hrefProps = { href: `mailto:${REPORT_ADDRESS}` }
+  return (
+    <>
+      <Text style={paragraphStyle}>
+        {paragraph.slice(0, start)}
+        <Text accessibilityRole="link" {...hrefProps} style={stylesForInlineLink.link}>{REPORT_ADDRESS}</Text>
+        {paragraph.slice(start + REPORT_ADDRESS.length)}
+      </Text>
+      <Link href="/contact" style={[paragraphStyle, stylesForInlineLink.link]}>
+        {i18nT('navigationStatic:breadcrumb.contact')}
+      </Link>
+    </>
+  )
+}
+
 export interface LegalSection {
   heading?: string
   paragraphs: string[]
+  reportContact?: string
 }
 
 interface LegalPageProps {
@@ -149,6 +170,7 @@ export default function LegalPage({
                 {renderLegalParagraph(paragraph)}
               </Text>
             ))}
+            {section.reportContact && <ReportContact paragraph={section.reportContact} paragraphStyle={styles.paragraph} />}
           </View>
         ))}
       </ScrollView>

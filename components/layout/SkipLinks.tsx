@@ -18,6 +18,7 @@ interface SkipLinksProps {
   links?: SkipLink[];
   initiallyVisible?: boolean;
   preferPostHeaderTarget?: boolean;
+  navigationTargetId?: string;
 }
 
 const DEFAULT_LINKS: SkipLink[] = [
@@ -29,11 +30,14 @@ export default function SkipLinks({
   links,
   initiallyVisible = false,
   preferPostHeaderTarget = false,
+  navigationTargetId = 'main-navigation',
 }: SkipLinksProps) {
   const colors = useThemedColors();
-  const visibleLinks = links ?? (preferPostHeaderTarget
-    ? [{ ...DEFAULT_LINKS[0], targetId: 'route-main-content' }, DEFAULT_LINKS[1]]
-    : DEFAULT_LINKS);
+  const visibleLinks = links ?? [
+    preferPostHeaderTarget ? { ...DEFAULT_LINKS[0], targetId: 'route-main-content' } : DEFAULT_LINKS[0],
+    navigationTargetId === DEFAULT_LINKS[1].targetId
+      ? DEFAULT_LINKS[1] : { ...DEFAULT_LINKS[1], targetId: navigationTargetId },
+  ];
   const [focusedIndex, setFocusedIndex] = useState(initiallyVisible ? 0 : -1);
 
   const stopTabHandoff = useRef<(() => void) | null>(null);
