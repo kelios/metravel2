@@ -18,9 +18,9 @@ export function EditionIcon({name,size=20}:{name:FeatherName;size?:number}){
  * Native disclosure: the browser owns the role, `expanded`, Enter/Space and works before
  * hydration. The summary carries text, not a heading (design doc, accessibility).
  */
-export function EditionAccordion({icon,title,hint,titleId,children,className}:{icon?:FeatherName;title:string;hint?:string;titleId?:string;children:React.ReactNode;className?:string}){
+export function EditionAccordion({icon,title,hint,titleId,summaryId,children,className}:{icon?:FeatherName;title:string;hint?:string;titleId?:string;summaryId?:string;children:React.ReactNode;className?:string}){
   return <details className={['rbe-acc',className].filter(Boolean).join(' ')}>
-    <summary>
+    <summary id={summaryId}>
       {icon&&<span className="rbe-acc-ic"><EditionIcon name={icon}/></span>}
       <span className="rbe-acc-txt"><span className="rbe-acc-title" id={titleId}>{title}</span>{hint&&<span className="rbe-acc-hint">{hint}</span>}</span>
       <span className="rbe-acc-chev"><EditionIcon name="chevron-down"/></span>

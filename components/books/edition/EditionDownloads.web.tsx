@@ -50,7 +50,7 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
     {key:'control',title:'groupControl',hint:'groupControlHint',files:controls,notes:[]},
   ].filter(group=>group.files.length>0||group.notes.length>0) as Group[];
   const link=(file:PublishedArtifact,label:string,className:string,icon=true)=><a key={file.id} className={className} href={file.uri} download={bookArtifactFilename(book,file)}
-    aria-label={`${t('download')}: ${describeArtifact(file,t)}`} onClick={()=>onRequested(file)}>{icon&&<EditionIcon name="download"/>}{label}</a>;
+    aria-label={`${file.purpose==='home-rings'?label:t('download')}: ${describeArtifact(file,t)}`} onClick={()=>onRequested(file)}>{icon&&<EditionIcon name="download"/>}{label}</a>;
   return <section className="rbe-block" id={sectionId} aria-labelledby={`${id}-title`}>
     <h2 id={`${id}-title`}>{t('downloads')}</h2>
     <p className="rbe-lead">{t('downloadLead',{details})}</p>
@@ -74,12 +74,12 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
     {groups.length>0&&<section className="rbe-dl-print" id={printSectionId} tabIndex={-1} aria-labelledby={`${id}-print-title`}>
       <h3 id={`${id}-print-title`}>{t('printFiles')}</h3>
       <p className="rbe-small">{t('printNotCertified')}</p>
-      {groups.map(group=><EditionAccordion key={group.key} icon="printer" title={t(group.title)} hint={t(group.hint)}>
+      {groups.map(group=><EditionAccordion key={group.key} icon="printer" title={t(group.title)} hint={t(group.hint)} summaryId={`${printSectionId}-${group.key}`}>
         <div className="rbe-files-group">
         {group.notes.map(note=><p key={note} className="rbe-small">{note}</p>)}
         {group.files.length>0&&<ul className="rbe-files">{group.files.map(file=><li key={file.id}>
           <span><b>{fileLabel(file,t,bothAssemblies)}</b> · {fileFacts(file,t)}</span>
-          {link(file,t('download'),'rbe-btn rbe-btn-secondary rbe-btn-sm',false)}
+          {link(file,t(file.purpose==='home-rings'?(file.component==='cover'?'downloadRingCover':'downloadRingBody'):'download'),'rbe-btn rbe-btn-secondary rbe-btn-sm',false)}
         </li>)}</ul>}
         </div>
       </EditionAccordion>)}

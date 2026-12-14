@@ -174,7 +174,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
         </EditionAccordion>
       </section>}
       <EditionDownloads book={book} profileId={profileId} details={caption} coverUri={coverUri} version={versionLine(book.revision,bookT)} onRequested={requested} sectionId={DOWNLOAD_ID} printSectionId={PRINT_ID}/>
-      <PrintingGuide book={book} profileId={profileId}>
+      <PrintingGuide book={book} profileId={profileId} printSectionId={PRINT_ID}>
         <PrintProviders embedded book={book} profileId={profileId} bodyPageCount={book.bodyPageCount}/>
       </PrintingGuide>
       <EditionFaq/>

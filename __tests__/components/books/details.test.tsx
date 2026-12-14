@@ -31,6 +31,10 @@ jest.mock('@/utils/growthFunnelAnalytics',()=>({trackReadyBookEvent:jest.fn()}))
 jest.mock('@/services/book/readyBooks/bookMetadata',()=>({loadReadyBookMetadata:jest.fn()}));
 jest.mock('@/services/book/readyBooks/printResources',()=>({...jest.requireActual('@/services/book/readyBooks/printResources'),loadCurrentPrintDirectory:jest.fn(()=>new Promise(()=>{}))}));
 
+const downloadName=(file:PublishedBook['artifacts'][number])=>file.purpose==='home-rings'
+  ? file.component==='cover'?'downloadRingCover':'downloadRingBody'
+  : 'download';
+
 const keyT=(key:string,params?:Record<string,unknown>)=>params?key+':'+JSON.stringify(params):key;
 function givenBook(book:PublishedBook){
   jest.mocked(findReadyBook).mockReturnValue({...book,metadata:{kind:'book-metadata',bookId:book.id,revision:book.revision,uri:`https://metravel.by/travel-books/${book.id}/${book.revision}/book.json`,mime:'application/json',bytes:100,sha256:'a'.repeat(64)}});
@@ -184,11 +188,11 @@ it('lists every file of the size once as a plain download link with a unique nam
   const track=jest.mocked(trackReadyBookEvent);
   {
     const files=visibleArtifacts(book,'pocket-150x100');
-    const named=screen.getAllByRole('link',{name:/^download: /});
+    const named=screen.getAllByRole('link',{name:/^download(?:RingBody|RingCover)?: /});
     expect(named).toHaveLength(files.length);
     expect(new Set(named.map(link=>link.getAttribute('aria-label'))).size).toBe(files.length);
     for(const file of files){
-      const link=screen.getByRole('link',{name:'download: '+describeArtifact(file,keyT as never)});
+      const link=screen.getByRole('link',{name:downloadName(file)+': '+describeArtifact(file,keyT as never)});
       // A real link keeps the browser's own progress and the iOS user gesture; nothing is fetched by the page (#2951).
       expect(link.getAttribute('href')).toBe(file.uri);
       expect(link.getAttribute('download')).toBe(bookArtifactFilename(book,file));
@@ -209,7 +213,7 @@ it('lists every file of the size once as a plain download link with a unique nam
     expect(track).toHaveBeenLastCalledWith('ReadyBookProfileSelected',book,expect.any(String),{profileId:'album-a5'});
     expect(sizeRadio('sizeAlbumTitle').checked).toBe(true);
     expect(sizeRadio('sizeAlbumTitle').getAttribute('aria-describedby')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('link',{name:/^download: /})[0]);
+    fireEvent.click(screen.getAllByRole('link',{name:/^download(?:RingBody|RingCover)?: /})[0]);
     expect(track).toHaveBeenLastCalledWith('ReadyBookDownloadRequested',book,expect.any(String),expect.objectContaining({profileId:'album-a5',profileSource:'selected'}));
     expect(screen.getByRole('link',{name:'ctaDownload'}).getAttribute('href')).toBe(visibleArtifacts(book,'album-a5').find(file=>file.purpose==='read'&&file.component==='body')!.uri);
     // Every link of the page has a distinct accessible name or a distinct target.
@@ -229,7 +233,7 @@ it('groups the A5 print packages and distinguishes ring-body, ring-cover and sew
   const controls=book.artifacts.filter(file=>file.profileId==='album-a5'&&file.purpose==='control');
   expect(controls).toHaveLength(3);
   const names=controls.map(file=>{
-    const link=within(print).getByRole('link',{name:'download: '+describeArtifact(file,keyT as never)});
+    const link=within(print).getByRole('link',{name:downloadName(file)+': '+describeArtifact(file,keyT as never)});
     expect(link.getAttribute('href')).toBe(file.uri);
     // Both assemblies exist on A5, so the visible label names which one the check belongs to.
     expect(link.closest('li')!.textContent).toContain(file.controlFor==='home-sewn'?' · sewn':' · rings');
@@ -238,6 +242,43 @@ it('groups the A5 print packages and distinguishes ring-body, ring-cover and sew
   expect(new Set(names).size).toBe(3);
   expect(names).toEqual(['Беларусь — акварель — A5 — проверочный лист, на кольцах, страницы.pdf','Беларусь — акварель — A5 — проверочный лист, на кольцах, обложка.pdf','Беларусь — акварель — A5 — проверочный лист, прошивка, страницы.pdf']);
 });
+it('links each print method to its published files for the currently selected format',async()=>{
+  const book=publishedFixture();
+  // The actual Poland quests edition publishes distinct shop and reading PDFs.
+  book.artifacts=book.artifacts.map(file=>file.purpose==='print-shop'?{...file,sha256:'f'.repeat(64)}:file);
+  givenBook(book);
+  await renderDetails();
+  fireEvent.click(sizeRadio('sizeAlbumTitle'));
+  const linkName=(group:string,method:string)=>`${keyT('guideGoToFiles',{group})} · ${method}`;
+  for(const [method,group,purpose] of [
+    ['pathHome','groupRings','home-rings'],
+    ['pathCopy','groupShop','print-shop'],
+    ['pathPress','groupShop','print-shop'],
+  ] as const){
+    const link=screen.getByRole('link',{name:linkName(group,method)});
+    const summary=document.getElementById(link.getAttribute('href')!.slice(1))!;
+    const accordion=summary.closest('details')!;
+    accordion.open=false;
+    const scroll=jest.fn();
+    Object.defineProperty(summary,'scrollIntoView',{value:scroll,configurable:true});
+    fireEvent.click(link);
+    expect(accordion.open).toBe(true);
+    expect(document.activeElement).toBe(summary);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(sizeRadio('sizeAlbumTitle').checked).toBe(true);
+    const files=visibleArtifacts(book,'album-a5').filter(file=>file.purpose===purpose);
+    expect(files.length).toBeGreaterThan(0);
+    for(const file of files){
+      const link=within(accordion).getByRole('link',{name:downloadName(file)+': '+describeArtifact(file,keyT as never)});
+      expect(link.getAttribute('href')).toBe(file.uri);
+      if(purpose==='home-rings')expect(link.textContent).toBe(downloadName(file));
+    }
+  }
+  expect(trackReadyBookEvent).not.toHaveBeenCalledWith(
+    'ReadyBookDownloadRequested',expect.anything(),expect.anything(),expect.anything()
+  );
+});
+
 it('physical sheets of home print files (#3676): a duplex PDF page is one A4 side, stickers print one side',async()=>{
   const book=publishedFixture();
   givenBook(book);
@@ -246,7 +287,7 @@ it('physical sheets of home print files (#3676): a duplex PDF page is one A4 sid
   const rings=book.artifacts.filter(file=>file.profileId==='album-a5'&&file.purpose==='home-rings');
   expect(rings.length).toBeGreaterThan(0);
   for(const file of rings){
-    const link=within(print).getByRole('link',{name:'download: '+describeArtifact(file,keyT as never)});
+    const link=within(print).getByRole('link',{name:downloadName(file)+': '+describeArtifact(file,keyT as never)});
     // The accessible name says the same paper count as the visible line.
     expect(link.getAttribute('aria-label')).toContain(`sheetDuplex:${JSON.stringify({count:file.pageCount/2,value:formatNumber(file.pageCount/2)})}`);
     const line=link.closest('li')!.textContent!;
