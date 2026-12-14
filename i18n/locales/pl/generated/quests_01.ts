@@ -347,7 +347,7 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.freeTextNote_few": "Odpowiedź swobodna: nie ma poprawnego wariantu — po prostu opisz, co widzisz. Potrzeba co najmniej {{count}} znaków.",
   "components.quests.questWizardStepCard.freeTextNote_many": "Odpowiedź swobodna: nie ma poprawnego wariantu — po prostu opisz, co widzisz. Potrzeba co najmniej {{count}} znaków.",
   "components.quests.questWizardStepCard.freeTextNote_other": "Odpowiedź swobodna: nie ma poprawnego wariantu — po prostu opisz, co widzisz. Potrzeba co najmniej {{count}} znaku.",
-  "components.quests.questWizardStepCard.tip_bbadeb50": "Wpisz",
+  "components.quests.questWizardStepCard.tip_bbadeb50": "Rodzaj miejsca",
   "components.quests.questWizardStepCard.vash_otvet_21a01dd5": "Twoja odpowiedź...",
   "components.quests.questWizardStepCard.vash_otvet_540d4fc8": "Twoja odpowiedź:",
   "components.quests.questWizardStepCard.vvedite_otvet_a0ee4604": "Wpisz swoją odpowiedź",

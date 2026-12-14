@@ -18,6 +18,7 @@ import QuestStoryText from './QuestStoryText'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import { Label } from '@/components/ui/Typography'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import QuestStepInaccuracyAction from '@/components/quests/QuestStepInaccuracyAction'
 import { globalFocusStyles } from '@/styles/globalFocus'
@@ -347,6 +348,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const hintRegionId = `${domIdBase}-hint`
   const answerErrorId = `${domIdBase}-answer-error`
   const freeTextNoteId = `${domIdBase}-free-text-note`
+  const freeTextLabelId = `${domIdBase}-free-text-label`
 
   // Тик обратного отсчёта живёт только пока пауза активна: на шаге без паузы
   // таймеров не заводим вовсе.
@@ -418,6 +420,9 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   // только длина — порог показываем игроку, а не отвечаем «Неверный ответ» на
   // короткий текст.
   const freeTextMinLength = answerDescription.freeTextMinLength
+  const freeTextLabel = freeTextMinLength
+    ? i18nT('quests:components.quests.questWizardStepCard.vash_otvet_540d4fc8')
+    : undefined
   const linkedAnswerError = emptyAnswerError || (!!freeTextMinLength && !!error)
 
   const handleChangeText = useCallback((text: string) => {
@@ -806,8 +811,15 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                 )}
                 <View style={[styles.inputRow, !!freeTextMinLength && styles.freeTextInputRow]}>
                   <Animated.View style={[!freeTextMinLength && { flex: 1 }, { transform: [{ translateX: shakeAnim }] }]}>
+                    {freeTextLabel && (
+                      <Label nativeID={freeTextLabelId} color={colors.text} style={styles.freeTextAnswerLabel}>
+                        {freeTextLabel}
+                      </Label>
+                    )}
                     <TextInput
                       ref={answerInputRef}
+                      accessibilityLabelledBy={freeTextLabel ? freeTextLabelId : undefined}
+                      accessibilityLabel={Platform.OS === 'web' ? undefined : freeTextLabel}
                       style={[styles.input, error ? styles.inputError : null, globalFocusStyles.focusable]}
                       placeholder={freeTextMinLength
                         ? i18nT('quests:components.quests.questWizardStepCard.opishi_svoimi_slovami_5b1e07d2')

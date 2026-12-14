@@ -9,6 +9,7 @@
  * #3720: заголовок точки фокусируется программно, но не встаёт в Tab-обход.
  */
 import type { Root } from 'react-dom/client'
+import type { QuestStep } from '@/components/quests/types'
 
 let act: typeof import('react').act
 let createElement: typeof import('react').createElement
@@ -56,7 +57,7 @@ const makeStep = (id: string, hint?: string) => ({
 
 type HarnessApi = { setStep: (step: ReturnType<typeof makeStep>) => void }
 
-const mount = async (initialStep: ReturnType<typeof makeStep>, extra: Record<string, unknown> = {}) => {
+const mount = async (initialStep: QuestStep, extra: Record<string, unknown> = {}) => {
   const { getThemedColors } = require('@/constants/designSystem')
   const colors = getThemedColors(false)
   const styles = createQuestWizardStyles(colors, false, 1440)
@@ -121,6 +122,26 @@ const typeInto = async (field: HTMLInputElement, text: string) => {
 describe('QuestStepCard web a11y', () => {
   beforeEach(() => {
     recordQuestAnswerAttempt.mockClear()
+  })
+
+  it.each([
+    ['pl', 'Rodzaj miejsca', 'Muzeum'],
+    ['en', 'Type', 'Museum'],
+  ] as const)('#4167: labels the museum type as a noun in %s', async (locale, label, value) => {
+    const { default: i18n } = require('@/i18n/instance')
+    await i18n.changeLanguage(locale)
+    let cleanup: (() => Promise<void>) | undefined
+    try {
+      const { host, unmount } = await mount({ ...makeStep('p2'), poiInfo: { isMuseum: true } })
+      cleanup = unmount
+      const visitorInfo = host.querySelector('[data-testid="quest-step-visitor-info"]')
+      expect(visitorInfo).not.toBeNull()
+      expect(visitorInfo?.textContent).toContain(`${label}${value}`)
+      expect(visitorInfo?.textContent).not.toContain('Wpisz')
+    } finally {
+      await cleanup?.()
+      await i18n.changeLanguage('ru')
+    }
   })
 
   it('#3656: navigation options have named button semantics and a single tab stop each', async () => {
@@ -319,6 +340,37 @@ describe('QuestStepCard web a11y', () => {
       expect(input(host).hasAttribute('aria-describedby')).toBe(false)
     } finally {
       await unmount()
+    }
+  })
+
+  it('#4032: typing does not replace the free answer field’s visible accessible label', async () => {
+    const { default: i18n } = require('@/i18n/instance')
+    const { within } = require('@testing-library/dom')
+    const freeStep = { ...makeStep('free'), answer: buildAnswerChecker('any_text', '{"min_length":4}') }
+    await i18n.changeLanguage('en')
+    let cleanup: (() => Promise<void>) | undefined
+    try {
+      const { host, api, unmount } = await mount(freeStep)
+      cleanup = unmount
+      const field = within(host).getByRole('textbox', { name: 'Your answer:' }) as HTMLInputElement
+      const label = document.getElementById(field.getAttribute('aria-labelledby')!)
+      const note = document.getElementById(field.getAttribute('aria-describedby')!)
+      expect(label).toBe(within(host).getByText('Your answer:'))
+      expect(label!.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(note?.textContent).toContain('At least 4 characters.')
+
+      await typeInto(field, 'A carved arch')
+      expect(field.value).toBe('A carved arch')
+      expect(within(host).getByRole('textbox', { name: 'Your answer:' })).toBe(field)
+      expect(within(host).getByText('Your answer:')).toBe(label)
+      expect(field.getAttribute('aria-describedby')).toBe(note?.id)
+
+      await act(async () => { api.setStep(makeStep('exact')) })
+      expect(within(host).queryByText('Your answer:')).toBeNull()
+      expect(input(host).hasAttribute('aria-labelledby')).toBe(false)
+    } finally {
+      await cleanup?.()
+      await i18n.changeLanguage('ru')
     }
   })
 

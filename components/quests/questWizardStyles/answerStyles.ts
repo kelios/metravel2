@@ -96,6 +96,7 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
     // В колонке зазор ряда — единственный отступ поля от кнопки (прежде 10 + 8
     // от `marginBottom` поля), поэтому он крупнее рядного.
     freeTextInputRow: { flexDirection: 'column', alignItems: 'stretch', gap: SPACING.md },
+    freeTextAnswerLabel: { marginBottom: SPACING.xs },
     checkButton: {
         width: isMobile ? 52 : 44,
         height: isMobile ? 52 : 44,
