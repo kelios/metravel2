@@ -64,6 +64,7 @@ export const authStaticResources = {
   "facebook.emailPermissionMissing": "Facebook nie przekazał zgody na email. Poproś o nią ponownie osobnym działaniem.",
   "facebook.emailPermissionCompletion": "Facebook nie przekazał zgody na email. Podaj adres i potwierdź go kodem z wiadomości.",
   "facebook.primaryEmailUnavailable": "Facebook nie zwrócił głównego emaila. Podaj adres i potwierdź go kodem z wiadomości.",
+  "facebook.existingAccountCompletion": "Ten adres email z Facebooka jest już przypisany do konta MeTravel. Podaj go i potwierdź kodem z wiadomości, a Facebook zostanie połączony z tym kontem.",
   "facebook.completeEmailTitle": "Potwierdź email",
   "facebook.emailPlaceholder": "Email",
   "facebook.emailA11y": "Email do dokończenia logowania przez Facebook",

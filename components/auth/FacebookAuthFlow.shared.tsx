@@ -232,8 +232,9 @@ export default function FacebookAuthFlow({
   }
 
   if (completion) {
-    const reasonText =
-      completion.reasonCode === 'facebook_email_permission_missing'
+    const reasonText = completion.existingAccount
+      ? i18nT('authStatic:facebook.existingAccountCompletion')
+      : completion.reasonCode === 'facebook_email_permission_missing'
         ? i18nT('authStatic:facebook.emailPermissionCompletion')
         : i18nT('authStatic:facebook.primaryEmailUnavailable')
     return (

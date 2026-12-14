@@ -64,6 +64,7 @@ export const authStaticResources = {
   "facebook.emailPermissionMissing": "Facebook не передав дозвіл на email. Запросіть його ще раз окремою дією.",
   "facebook.emailPermissionCompletion": "Facebook не передав дозвіл на email. Вкажіть адресу та підтвердьте її кодом із листа.",
   "facebook.primaryEmailUnavailable": "Facebook не повернув основний email. Вкажіть адресу та підтвердьте її кодом із листа.",
+  "facebook.existingAccountCompletion": "Email із вашого Facebook уже використовується акаунтом MeTravel. Вкажіть цю адресу та підтвердьте її кодом із листа — Facebook буде прив’язано до акаунта.",
   "facebook.completeEmailTitle": "Підтвердьте email",
   "facebook.emailPlaceholder": "Email",
   "facebook.emailA11y": "Email для завершення входу через Facebook",

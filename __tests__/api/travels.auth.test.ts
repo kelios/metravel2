@@ -678,6 +678,27 @@ describe('src/api/auth.ts auth/password API', () => {
         reasonCode: 'facebook_primary_email_unavailable',
         completionHandle: 'opaque-completion-handle',
         expiresIn: 900,
+        existingAccount: false,
+      });
+    });
+
+    it('flags an email that already belongs to an unlinked account without a new reason code', async () => {
+      mockedFetchWithTimeout.mockResolvedValueOnce({ ok: false, status: 409 } as any);
+      mockedSafeJsonParse.mockResolvedValueOnce({
+        error_code: 'facebook_email_completion_required',
+        reason_code: 'facebook_primary_email_unavailable',
+        completion_handle: 'opaque-completion-handle',
+        expires_in: 900,
+        existing_account: true,
+      } as any);
+
+      await expect(facebookAuthApi({
+        kind: 'access_token',
+        accessToken: 'sensitive-facebook-token',
+      })).resolves.toMatchObject({
+        status: 'email_completion_required',
+        reasonCode: 'facebook_primary_email_unavailable',
+        existingAccount: true,
       });
     });
 

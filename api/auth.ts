@@ -92,6 +92,8 @@ type FacebookAuthResponse = GoogleAuthResponse & {
     completion_handle?: string;
     expires_in?: number;
     verification_sent?: boolean;
+    /** Email из Facebook принадлежит существующему непривязанному аккаунту: привязка — только по коду из письма. */
+    existing_account?: boolean;
 };
 
 // Тело `POST /user/facebook-login/`. Web и Android шлют access token Graph API,
@@ -115,6 +117,8 @@ export type FacebookAuthResult =
         completionHandle: string;
         reasonCode: FacebookEmailCompletionReason;
         expiresIn: number;
+        // Флаг, а не новый reason_code: сборки в сторах отклоняют незнакомый код.
+        existingAccount: boolean;
     }
     // `reason` — общая таксономия отказа (#1944). Facebook-форма показывает
     // `message`, но причина нужна общему финишеру соц-входа в сторе.
@@ -583,6 +587,7 @@ const parseFacebookCompletion = (
         completionHandle,
         reasonCode,
         expiresIn,
+        existingAccount: payload.existing_account === true,
     };
 };
 

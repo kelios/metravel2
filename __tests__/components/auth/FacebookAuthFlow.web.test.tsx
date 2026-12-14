@@ -110,6 +110,7 @@ describe('FacebookAuthFlow web', () => {
       completionHandle: 'opaque-handle',
       reasonCode: 'facebook_primary_email_unavailable',
       expiresIn: 900,
+      existingAccount: false,
     });
     startFacebookEmailCompletion.mockResolvedValue({ status: 'verification_sent' });
     confirmFacebookEmailCompletion.mockResolvedValue({
@@ -190,12 +191,31 @@ describe('FacebookAuthFlow web', () => {
     expect(screen.getByTestId('mock-facebook-sign_in')).toBeTruthy();
   });
 
+  it('explains that the email already has an account instead of blaming Facebook', async () => {
+    loginWithFacebook.mockResolvedValue({
+      status: 'email_completion_required',
+      completionHandle: 'opaque-handle',
+      reasonCode: 'facebook_primary_email_unavailable',
+      expiresIn: 900,
+      existingAccount: true,
+    });
+    const screen = await render(<FacebookAuthFlow onAuthenticated={jest.fn()} termsVersion="1" />);
+
+    await fireEvent.press(screen.getByTestId('mock-facebook-sign_in'));
+    await fireEvent.press(screen.getByTestId('mock-facebook-rerequest_email'));
+
+    await screen.findByTestId('facebook-email-completion-panel');
+    expect(screen.getByText(/уже используется аккаунтом MeTravel/)).toBeTruthy();
+    expect(screen.queryByText(/не вернул основной email/)).toBeNull();
+  });
+
   it('clears an invalid completion handle and returns to a fresh login', async () => {
     loginWithFacebook.mockResolvedValue({
       status: 'email_completion_required',
       completionHandle: 'opaque-handle',
       reasonCode: 'facebook_primary_email_unavailable',
       expiresIn: 900,
+      existingAccount: false,
     });
     startFacebookEmailCompletion.mockResolvedValue({
       status: 'error',
@@ -226,6 +246,7 @@ describe('FacebookAuthFlow web', () => {
         completionHandle: 'opaque-handle',
         reasonCode: 'facebook_primary_email_unavailable',
         expiresIn: 1,
+        existingAccount: false,
       });
       const screen = await render(<FacebookAuthFlow onAuthenticated={jest.fn()} />);
 

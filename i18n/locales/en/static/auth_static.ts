@@ -64,6 +64,7 @@ export const authStaticResources = {
   "facebook.emailPermissionMissing": "Facebook did not grant email access. Request it again with the action below.",
   "facebook.emailPermissionCompletion": "Facebook did not grant email access. Enter an address and verify it with the code from the email.",
   "facebook.primaryEmailUnavailable": "Facebook did not return a primary email. Enter an address and verify it with the code from the email.",
+  "facebook.existingAccountCompletion": "The email from your Facebook is already used by a MeTravel account. Enter that address and verify it with the code from the email to link Facebook to the account.",
   "facebook.completeEmailTitle": "Verify your email",
   "facebook.emailPlaceholder": "Email",
   "facebook.emailA11y": "Email for completing Facebook Login",
