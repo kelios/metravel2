@@ -184,6 +184,18 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
         itemTextLink: {
           paddingHorizontal: 1,
         },
+        // Разделитель служебных ссылок — черта в промежутке ряда (gap 2 px) поверх
+        // раскладки: ширина ряда не растёт, бюджет одной строки на 1280 (#3851) цел.
+        utilitySeparator: {
+          position: 'absolute',
+          left: -1.5,
+          top: '50%',
+          width: 1,
+          height: 12,
+          marginTop: -6,
+          backgroundColor: colors.borderStrong,
+          ...Platform.select({ web: { pointerEvents: 'none' } as any }),
+        },
         // Наведение мыши — состояние `hovered` у Pressable (#2036): ключи-псевдоклассы
         // в StyleSheet react-native-web компилирует в битое правило. Подъём снимается
         // на время нажатия — так было задумано в мёртвом ключе нажатия.
@@ -261,12 +273,14 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
     label,
     testID: itemTestID,
     showLabel = true,
+    separatorBefore = false,
   }: {
     children?: React.ReactNode
     link: WebLinkPressProps
     label: string
     testID?: string
     showLabel?: boolean
+    separatorBefore?: boolean
   }) => {
     const iconNode = React.isValidElement(children) ? (
       children
@@ -304,6 +318,15 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
           globalFocusStyles.focusable,
         ]}
       >
+        {separatorBefore ? (
+          <View
+            style={styles.utilitySeparator}
+            aria-hidden
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            testID="footer-utility-separator"
+          />
+        ) : null}
         {content}
       </Pressable>
     )
@@ -349,7 +372,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
     },
   ]
 
-  const renderItem = (item: LinkItem, opts?: { showLabel?: boolean }) => (
+  const renderItem = (item: LinkItem, opts?: { showLabel?: boolean; separatorBefore?: boolean }) => (
     <React.Fragment key={item.key}>
       {renderItemContent({
         testID: `footer-item-${item.key}`,
@@ -361,6 +384,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
             : {},
         label: item.label,
         showLabel: opts?.showLabel,
+        separatorBefore: opts?.separatorBefore,
         children: item.icon,
       })}
     </React.Fragment>
@@ -381,7 +405,7 @@ function FooterDesktop({ testID }: FooterDesktopProps) {
             </View>
 
             <View style={styles.utilityRow}>
-              {utilityLinks.map((i) => renderItem(i))}
+              {utilityLinks.map((i, index) => renderItem(i, { separatorBefore: index > 0 }))}
             </View>
 
             <Text style={styles.copy} numberOfLines={1} {...SUPPRESS_HYDRATION_WARNING}>

@@ -100,6 +100,23 @@ describe('role=link carries a real href (#3500)', () => {
     expect(mockPush).not.toHaveBeenCalled()
   })
 
+  it('footer utility links are split by hidden separators, socials are not', async () => {
+    await renderInto(createElement(FooterDesktop))
+    const separators = Array.from(container.querySelectorAll('[data-testid="footer-utility-separator"]'))
+    const owners = separators.map((sep) => sep.closest('[data-testid^="footer-item-"]')?.getAttribute('data-testid'))
+    // Черта стоит перед каждой служебной ссылкой, кроме первой («Квесты»), и не у иконок соцсетей.
+    expect(owners[0]).toBe('footer-item-app')
+    expect(owners).not.toContain('footer-item-quests')
+    expect(owners.some((id) => /footer-item-(fb|tt|ig|yt)$/.test(String(id)))).toBe(false)
+    expect(owners).toContain('footer-item-trip-rules')
+    expect(separators.length).toBe(9)
+    // Разделитель декоративный: скрыт от чтения и не добавляет текста к имени ссылки.
+    for (const sep of separators) {
+      expect(sep.getAttribute('aria-hidden')).toBe('true')
+      expect(sep.textContent).toBe('')
+    }
+  })
+
   it('home slider is a link, but its arrows are not inside it and only switch the slide', async () => {
     const slide = { source: { uri: 'https://example.test/a.jpg' }, alt: 'a', title: 'Озеро', subtitle: 'Италия', href: '/travels/ozero' }
     const onOpenArticle = jest.fn()
