@@ -20,7 +20,7 @@ jest.mock('@/components/ui/ImageCardMedia', () => {
 // Дверца 4 — задание на сайте: гостю нужен вход (#3519), гостевой блок на месте.
 const doorWithImage = (image?: string, day = 4): AdventDoorView => {
   const door = getAdventCampaign().doors.find((candidate) => candidate.day === day)!
-  return { ...door, state: 'opened', gift: { ...door.gift, image, link: '/travels' } }
+  return { ...door, state: 'opened', gift: { ...door.gift, image, link: day === 3 ? door.gift.link : '/travels' } }
 }
 const sheet = (door: AdventDoorView) => <AdventDoorSheet door={door} isAuthenticated={false} campaignYear={2026} onClose={jest.fn()} onCompleteTask={jest.fn()} />
 
@@ -47,10 +47,16 @@ describe('optional gift media in the real door sheet', () => {
     await fireEvent(screen.getByTestId('advent-gift-image'), 'terminalError')
     await screen.rerender(sheet(doorWithImage('https://example.com/two.webp')))
     expect(screen.getByTestId('advent-gift-image').props.src).toBe('https://example.com/two.webp')
+    expect(screen.getByTestId('advent-gift-link')).toBeTruthy() // Non-spoiler gift on day four.
     await fireEvent(screen.getByTestId('advent-gift-image'), 'terminalError')
-    await screen.rerender(sheet(doorWithImage('https://example.com/two.webp', 3)))
+    const riddleDoor = doorWithImage('https://example.com/two.webp', 3)
+    await screen.rerender(sheet(riddleDoor))
     expect(screen.getByTestId('advent-gift-image').props.src).toBe('https://example.com/two.webp')
     expect(screen.getByTestId('advent-door-sheet-3')).toBeTruthy()
+    expect(screen.queryByTestId('advent-gift-link')).toBeNull()
+
+    await screen.rerender(sheet({ ...riddleDoor, state: 'done' }))
+    expect(screen.getByTestId('advent-gift-image').props.src).toBe('https://example.com/two.webp')
     expect(screen.getByTestId('advent-gift-link')).toBeTruthy()
   })
 })
