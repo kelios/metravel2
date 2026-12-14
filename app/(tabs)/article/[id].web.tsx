@@ -144,6 +144,17 @@ export default function ArticleDetails() {
   // #709: canonical rich_text.description.safe_html с бэка, description — fallback
   const articleContent = resolveServerRichTextHtml(article.rich_text?.description, article.description)
   const isClosed = isArchivedGiveaway(article)
+  // The legacy API does not carry a content locale. Only this verified Russian
+  // archive is annotated; the page shell and its interactive controls keep their locale.
+  const contentLanguage = isClosed ? 'ru' : undefined
+  const richBody = (
+    <SafeHtml
+      html={isClosed ? removeRetiredGiveawayEntry(articleContent.html) : articleContent.html}
+      serverSanitized={articleContent.serverSanitized}
+      imageAlt={article.name}
+      style={{ marginTop: 16 }}
+    />
+  )
 
   return (
     <>
@@ -159,7 +170,7 @@ export default function ArticleDetails() {
           {articleContent.html && (
             <Card style={styles.card}>
               <Card.Content>
-                <h1 style={{ fontSize: 18, fontWeight: '700', margin: 0 } as any}>{article.name}</h1>
+                <h1 lang={contentLanguage} style={{ fontSize: 18, fontWeight: '700', margin: 0 } as any}>{article.name}</h1>
                 {isClosed && <ArticleArchiveBadge />}
                 <ArticlePublicAuthorBanner article={article} />
                 <ArticleNextStepSection articleId={article.id ?? article.slug} />
@@ -168,12 +179,7 @@ export default function ArticleDetails() {
                   sourceId={article.id ?? article.slug ?? routeKey}
                   onSave={(includePhotos) => saveArticleOffline(article, { pinned: true, includePhotos, routeParam: routeKey })}
                 />
-                <SafeHtml
-                  html={isClosed ? removeRetiredGiveawayEntry(articleContent.html) : articleContent.html}
-                  serverSanitized={articleContent.serverSanitized}
-                  imageAlt={article.name}
-                  style={{ marginTop: 16 }}
-                />
+                {contentLanguage ? <div lang={contentLanguage}>{richBody}</div> : richBody}
                 <ArticleActivationCtaSection article={article} redirectPath={articlePath} />
               </Card.Content>
             </Card>

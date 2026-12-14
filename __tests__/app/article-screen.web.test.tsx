@@ -35,9 +35,12 @@ jest.mock('@/components/seo/LazyInstantSEO', () => ({
   },
 }))
 
-jest.mock('@/components/article/SafeHtml', () => ({
-  SafeHtml: () => null,
-}))
+jest.mock('@/components/article/SafeHtml', () => {
+  const React = require('react')
+  return {
+    SafeHtml: ({ html }: { html: string }) => React.createElement('div', { 'data-testid': 'article-test-body', html }),
+  }
+})
 
 jest.mock('@/hooks/useTheme', () => ({
   useThemedColors: () => ({
@@ -107,4 +110,26 @@ describe('ArticleScreen web SEO focus behavior', () => {
     expect(lastCall?.canonical).toBe('https://metravel.by/article/1')
     expect(lastCall?.title).toBe('Розыгрыш трех термосов. | MeTravel')
   })
+  it.each([
+    ['rozygrysh-trekh-termosov-1', 'ru'],
+    ['rozygrysh-trekh-termosov-2', undefined],
+  ])('marks only the known Russian archive title and body (%s)', async (slug, language) => {
+    const name = 'Розыгрыш трёх термосов'
+    const description = '<p>Акция завершена.</p>'
+    mockFetchArticle.mockResolvedValue({ id: 1, slug, name, description })
+    const root = webRoots.createRoot()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    await React.act(() => root.render(<QueryClientProvider client={client}><ArticleScreen /></QueryClientProvider>))
+
+    await waitFor(() => {
+      const [heading] = root.container.queryAll(node => node.type === 'h1')
+      const [body] = root.container.queryAll(node => node.props['data-testid'] === 'article-test-body')
+      expect(heading?.children).toContain(name)
+      expect(body?.props.html).toBe(description)
+      expect(heading?.props.lang).toBe(language)
+      expect(body?.parent?.props.lang).toBe(language)
+      expect(heading?.parent?.props.lang).toBeUndefined()
+    })
+  })
+
 })
