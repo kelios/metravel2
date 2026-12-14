@@ -14,6 +14,7 @@ import { submitContactFeedback } from '@/utils/contactFeedback'
 import { useIsFocused } from 'expo-router'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useLocalizedNavHref } from '@/hooks/useLocalizedNavHref'
+import { useAuthStore } from '@/stores/authStore'
 import { useAboutStyles } from '@/components/about/aboutStyles'
 import { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH } from '@/utils/seo'
 import { showToast } from '@/utils/toast'
@@ -36,6 +37,9 @@ function ContactScreen() {
   const router = useRouter()
   const localizeHref = useLocalizedNavHref()
   const questsHref = localizeHref('/quests')
+  const authReady = useAuthStore((state) => state.authReady)
+  const isSignedIn = useAuthStore((state) => state.isAuthenticated)
+  const authorActionHref = isSignedIn ? '/travel/new' : '/become-author'
   const isFocused = useIsFocused()
   const scrollBottomPadding = useScrollBottomPadding(DESIGN_TOKENS.spacing.xl)
 
@@ -229,6 +233,13 @@ function ContactScreen() {
                     onOpenCookies={() => router.push('/cookies' as any)}
                     privacyHref="/privacy"
                     cookiesHref="/cookies"
+                    shareTravelLink={isWeb && authReady ? {
+                      href: authorActionHref,
+                      navigate: () => router.push(authorActionHref),
+                      text: isSignedIn
+                        ? i18nT('navigationStatic:components.layout.bottomDockModel.sozdat_marshrut_a61a17b8')
+                        : i18nT('navigationStatic:breadcrumb.becomeAuthor'),
+                    } : undefined}
                     socialLinks={METRAVEL_SOCIAL_LINKS}
                     versionInfo={{
                       ...appVersionInfo,

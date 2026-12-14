@@ -27,6 +27,7 @@ type Props = {
   /** Адрес настроек cookies — `href` ссылки на web (#3511), туда же ведёт `onOpenCookies`. */
   cookiesHref: string;
   authorProfileLink?: { href: string; name: string; navigate: () => void };
+  shareTravelLink?: { href: string; text: string; navigate: () => void };
   socialLinks: { facebook: string; instagram: string; tiktok: string; youtube: string };
   versionInfo?: {
     appVersion: string;
@@ -47,6 +48,7 @@ export const AboutIntroCard: React.FC<Props> = ({
   privacyHref,
   cookiesHref,
   authorProfileLink,
+  shareTravelLink,
   socialLinks,
   versionInfo,
 }) => {
@@ -109,6 +111,18 @@ export const AboutIntroCard: React.FC<Props> = ({
         ),
       )}
     </View>
+    {shareTravelLink && (
+      <View style={styles.utilityLinksRow}>
+        <Pressable
+          {...webLinkPressProps(shareTravelLink)}
+          accessibilityRole="link"
+          style={({ pressed }) => [styles.textLink, pressed && styles.textLinkPressed, globalFocusStyles.focusable]}
+          testID="contact-share-travel-link"
+        >
+          <Text style={styles.textLinkLabel}>{shareTravelLink.text}</Text>
+        </Pressable>
+      </View>
+    )}
 
     <View style={styles.sectionDivider} />
 
