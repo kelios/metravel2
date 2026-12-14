@@ -246,8 +246,8 @@ function TabletFeaturedRoute({
         priority="high"
         style={styles.tabletFeaturedImage}
       />
+      <HomeWeekEyebrow styles={styles} iconColor={iconColor} />
       <View style={styles.tabletFeaturedOverlay}>
-        <HomeWeekEyebrow styles={styles} iconColor={iconColor} />
         <Text style={styles.tabletFeaturedTitle}>{bookImage.title}</Text>
         <Text style={styles.tabletFeaturedSubtitle}>{bookImage.subtitle}</Text>
       </View>
@@ -390,15 +390,13 @@ function HeroSlider({
                   style={styles.slideImage}
                   onLoad={() => onMarkSlideLoaded(slideIndex)}
                 />
+                <HomeWeekEyebrow styles={styles} iconColor={sliderIconColor} markCaption={markCaption} />
+                {/* Внизу кадра — только название и подпись: весь слайд — ссылка
+                    с подсказкой «Открыть маршрут», отдельная кнопка на фото не нужна. */}
                 <View style={styles.slideOverlay} {...(markCaption ? webDataSetProps({ homePrimaryOverlay: isCurrent ? 'current' : true }) : {})}>
-                  <HomeWeekEyebrow styles={styles} iconColor={sliderIconColor} markCaption={markCaption} />
                   <View style={styles.slideCaption} {...homeDataMark(markCaption, 'homePrimaryCaption')}>
                     <Text style={styles.slideTitle} {...homeDataMark(markCaption, 'homePrimaryTitle')}>{slide.title}</Text>
                     <Text style={styles.slideSubtitle} {...homeDataMark(markCaption, 'homePrimarySubtitle')}>{slide.subtitle}</Text>
-                    <View style={styles.slideActionPill} {...homeDataMark(markCaption, 'homePrimaryAction')}>
-                      <Text style={styles.slideActionText}>{i18nT('home:components.home.HomeHeroBookLayout.otkryt_marshrut_6490dda0')}</Text>
-                      <Feather name="arrow-up-right" size={12} color={sliderIconColor} />
-                    </View>
                   </View>
                 </View>
               </View>

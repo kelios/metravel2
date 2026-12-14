@@ -28,7 +28,8 @@ it('reserves the complete left-page scroll and real promo/media geometry before 
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('@media(min-width:768px)');
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('@media(min-width:770px) and (max-width:1279.98px)');
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('--home-scroll-end:calc(max(');
-  expect(HOME_RESPONSIVE_WEB_CSS).toContain('[data-home-primary-action]{display:none!important}');
+  // Кнопки «Открыть маршрут» на фото нет ни на одной ширине: ссылка — весь слайд.
+  expect(HOME_RESPONSIVE_WEB_CSS).not.toContain('data-home-primary-action');
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('grid-column:1/-1!important;grid-row:2!important');
 });
 

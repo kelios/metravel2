@@ -1,8 +1,10 @@
 import React from 'react'
+import { StyleSheet } from 'react-native'
 import { render } from '@testing-library/react-native'
 
 import { HomePageSkeleton } from '@/components/home/HomePageSkeleton'
 import { MOOD_CARDS } from '@/components/home/homeHeroContent'
+import { PHOTO_CORNER_CHIP } from '@/constants/photoCaptionScrim'
 import { homeGenerated1 } from '@/i18n/locales/ru/generated/home_01'
 import { homeStaticResources } from '@/i18n/locales/ru/static/home_static'
 
@@ -71,6 +73,17 @@ describe('HomePageSkeleton — реальные подписи первого э
     // Контроль на заведомо отсутствующей строке: тест ловит именно наш текст,
     // а не любое совпадение.
     expect(queryByText('Такой строки в hero нет')).toBeNull()
+  })
+
+  // Бейдж недели в реальной карточке — угловой чип top-left кадра (slideEyebrow),
+  // а не строка подписи: скелетон держит то же место, иначе он прыгает на handoff.
+  it('ставит бейдж «Маршрут недели» угловым чипом, как slideEyebrow', async () => {
+    const { getByText } = await render(<HomePageSkeleton />)
+    let node = getByText(copy.weekKicker).parent
+    while (node && StyleSheet.flatten(node.props.style)?.backgroundColor === undefined) node = node.parent
+    const chip = StyleSheet.flatten(node?.props.style)
+
+    expect(chip).toMatchObject({ position: 'absolute', top: 12, left: 12, backgroundColor: PHOTO_CORNER_CHIP })
   })
 
   // MOOD_CARDS — источник чипов и для скелетона, и для реального ряда:

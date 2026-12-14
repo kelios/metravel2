@@ -1,7 +1,7 @@
 // components/home/homeHeroStyles/sliderMediaStyles.ts
 import { Platform } from 'react-native'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
-import { PHOTO_CAPTION_MUTED_TEXT, PHOTO_CAPTION_PILL, PHOTO_CAPTION_SCRIM } from '@/constants/photoCaptionScrim'
+import { PHOTO_CAPTION_MUTED_TEXT, PHOTO_CAPTION_SCRIM, PHOTO_CORNER_CHIP } from '@/constants/photoCaptionScrim'
 
 import type { HeroStyleContext } from './context'
 
@@ -114,7 +114,7 @@ export const createSliderMediaStyles = (ctx: HeroStyleContext) => {
       right: 0,
       zIndex: 3,
       paddingHorizontal: 20,
-      paddingTop: 58,
+      paddingTop: 40,
       paddingBottom: 16,
       pointerEvents: 'none' as const,
       ...Platform.select({
@@ -216,16 +216,20 @@ export const createSliderMediaStyles = (ctx: HeroStyleContext) => {
         } as any,
       }),
     },
+    // Бейдж «Маршрут недели» — чип в левом верхнем углу кадра, зеркально
+    // счётчику «N/M»: в столбике подписи он поднимал скрим на 4/5 фото.
     slideEyebrow: {
+      position: 'absolute' as const,
+      top: showSideSlider ? 8 : 12,
+      left: showSideSlider ? 8 : 12,
+      zIndex: 3,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      alignSelf: 'flex-start',
-      marginBottom: 10,
       paddingHorizontal: 9,
       paddingVertical: 4,
       borderRadius: DESIGN_TOKENS.radii.pill,
-      backgroundColor: PHOTO_CAPTION_PILL,
+      backgroundColor: PHOTO_CORNER_CHIP,
       borderWidth: 1,
       borderColor: 'rgba(244,235,221,0.24)',
       ...Platform.select({
@@ -279,34 +283,6 @@ export const createSliderMediaStyles = (ctx: HeroStyleContext) => {
       color: PHOTO_CAPTION_MUTED_TEXT,
       letterSpacing: 0.12,
       ...Platform.select({ web: { fontFamily: editorialSerif } as any }),
-    },
-    slideActionPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      alignSelf: 'flex-start',
-      gap: 6,
-      marginTop: 12,
-      minHeight: 28,
-      paddingHorizontal: 11,
-      paddingVertical: 6,
-      borderRadius: DESIGN_TOKENS.radii.pill,
-      backgroundColor: 'rgba(252,248,241,0.12)',
-      borderWidth: 1,
-      borderColor: 'rgba(244,235,221,0.24)',
-      ...Platform.select({
-        web: {
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-        } as any,
-      }),
-    },
-    slideActionText: {
-      fontSize: 11,
-      lineHeight: 14,
-      fontWeight: '600',
-      letterSpacing: 0.2,
-      color: DESIGN_TOKENS.colors.textOnDark,
-      ...Platform.select({ web: { fontFamily: sansSerif } as any }),
     },
   } as const
 }

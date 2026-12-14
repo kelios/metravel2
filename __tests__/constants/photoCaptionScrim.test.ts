@@ -55,11 +55,11 @@ it.each([false, true])('uses one contrast token for web photo captions (side sli
     .map(([, fill, position]) => ({ ...color(fill), position: Number(position) }))
   expect(stops.map(({ position }) => position)).toEqual([0, 76, 100])
   const base = over(stops[1], [255, 255, 255])
-  const pill = over(color(styles.slideEyebrow.backgroundColor), base)
+  // Бейдж недели — угловой чип над небом кадра, вне скрима: только своя подложка на белом.
+  const cornerChip = over(color(styles.slideEyebrow.backgroundColor), [255, 255, 255])
   const captions = [
-    { style: 'slideEyebrowText', background: pill, threshold: 4.5 },
+    { style: 'slideEyebrowText', background: cornerChip, threshold: 4.5 },
     { style: 'slideSubtitle', background: base, threshold: 4.5 },
-    { style: 'slideActionText', background: over(color(styles.slideActionPill.backgroundColor), base), threshold: 4.5 },
     { style: 'featuredCardSubtitle', background: base, threshold: 4.5 },
     { style: 'tabletFeaturedSubtitle', background: base, threshold: 4.5 },
     { style: 'slideTitle', background: base, threshold: 3 },

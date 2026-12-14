@@ -176,19 +176,20 @@ describe('HomeHeroBookLayout compact quick ideas', () => {
 })
 
 describe('HomeHeroBookLayout Polish route of the week (#4164)', () => {
-  it('uses an action for the visible CTA and its accessible hint', async () => {
+  it('keeps the action in the link hint, not as a button over the photo', async () => {
     const previousLanguage = i18n.language
     await i18n.changeLanguage('pl')
     try {
       const featuredRoute = { ...slide, title: 'Tre Cime di Lavaredo', href: '/travels/tre-cime' }
       const onOpenArticle = jest.fn()
-      const { getByText, getByTestId, queryByText } = await renderBook({
+      const { getByTestId, queryByText } = await renderBook({
         isWeb: true,
         onOpenArticle,
         bookImages: [featuredRoute],
         currentSlide: featuredRoute,
       })
-      expect(getByText('Zobacz trasę')).toBeTruthy()
+      // Подпись на фото — только название и подпись: кнопка закрывала кадр.
+      expect(queryByText('Zobacz trasę')).toBeNull()
       expect(queryByText('Otwarta trasa')).toBeNull()
       const link = getByTestId('home-hero-slider-container')
       expect(link.props.accessibilityHint).toBe('Zobacz trasę')

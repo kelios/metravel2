@@ -48,12 +48,11 @@ ${media}{position:relative!important;display:flex!important;grid-column:auto;gri
 ${media} [data-book-slider]{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important}
 ${media} [data-home-primary-slide]{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important}
 @media(max-width:1279.98px){
-${media} [data-home-primary-overlay]{padding:64px 24px 22px!important}
+${media} [data-home-primary-overlay]{padding:40px 24px 20px!important}
 ${media} [data-home-primary-caption]{max-width:100%!important}
 ${media} [data-home-primary-title]{font-family:system-ui,-apple-system,sans-serif!important;font-size:20px!important;line-height:1.25!important}
 ${media} [data-home-primary-eyebrow]{font-family:system-ui,-apple-system,sans-serif!important}
 ${media} [data-home-primary-subtitle]{font-family:system-ui,-apple-system,sans-serif!important;font-size:13px!important;letter-spacing:.3px!important}
-${media} [data-home-primary-action]{display:none!important}
 }
 ${hero} [data-home-responsive-mood-rail]{width:100%!important;margin-top:0!important}
 ${hero} [data-home-responsive-mood-rail]>div{margin-top:20px!important;border-top:1px solid var(--color-borderAccent)!important}
@@ -111,7 +110,7 @@ ${left}{grid-column:1!important;grid-row:1!important;justify-content:center!impo
 ${media}{grid-column:2!important;grid-row:1!important;align-self:center!important;margin-top:0!important;border-radius:20px!important}
 ${hero} [data-home-book-tablet]{display:flex!important}
 ${hero} [data-home-responsive-mood-rail]{grid-column:1/-1!important;grid-row:2!important}
-${media} [data-home-primary-overlay]{padding:48px 20px 18px!important}
+${media} [data-home-primary-overlay]{padding:40px 20px 18px!important}
 ${media} [data-home-primary-title]{font-family:Baskerville,Georgia,serif!important;font-size:22px!important}
 ${media} [data-home-primary-subtitle]{font-family:Baskerville,Georgia,serif!important}
 ${media} [data-home-primary-eyebrow]{font-family:Baskerville,Georgia,serif!important}

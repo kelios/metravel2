@@ -54,7 +54,7 @@ export const createBookWidgetStyles = (ctx: HeroStyleContext) => {
       right: 0,
       paddingHorizontal: 20,
       paddingVertical: 18,
-      paddingTop: 48,
+      paddingTop: 40,
       ...Platform.select({
         web: {
           backgroundImage: PHOTO_CAPTION_SCRIM,

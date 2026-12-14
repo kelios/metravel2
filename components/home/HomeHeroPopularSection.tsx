@@ -147,8 +147,8 @@ function FeaturedRouteCard({
         priority="high"
         style={styles.featuredCardImage}
       />
+      <HomeWeekEyebrow styles={styles} iconColor={colors.textOnDark} markCaption={markCaption} />
       <View style={styles.featuredCardOverlay} {...(markCaption ? webDataSetProps({ homePrimaryOverlay: 'current' }) : {})}>
-        <HomeWeekEyebrow styles={styles} iconColor={colors.textOnDark} markCaption={markCaption} />
         <Text style={styles.featuredCardTitle} numberOfLines={1} {...homeDataMark(markCaption, 'homePrimaryTitle')}>
           {image.title}
         </Text>

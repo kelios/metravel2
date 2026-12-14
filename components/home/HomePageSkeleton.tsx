@@ -5,7 +5,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
-import { PHOTO_CAPTION_MUTED_TEXT, PHOTO_CAPTION_PILL } from '@/constants/photoCaptionScrim'
+import { PHOTO_CAPTION_MUTED_TEXT, PHOTO_CORNER_CHIP } from '@/constants/photoCaptionScrim'
 import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import { BOOK_IMAGES, MOOD_CARDS } from './homeHeroContent'
@@ -181,16 +181,20 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
           alignItems: 'flex-start',
         },
         // Точная копия slideEyebrow/slideEyebrowText реальной карточки недели
-        // (homeHeroStyles/sliderMediaStyles): иначе бейдж прыгает на handoff.
+        // (homeHeroStyles/sliderMediaStyles): угловой чип top-left кадра, вне
+        // подписи — иначе бейдж прыгает на handoff.
         captionKicker: {
+          position: 'absolute' as const,
+          top: 12,
+          left: 12,
+          zIndex: 3,
           flexDirection: 'row' as const,
           alignItems: 'center' as const,
           gap: 5,
-          alignSelf: 'flex-start' as const,
           paddingHorizontal: 9,
           paddingVertical: 4,
           borderRadius: DESIGN_TOKENS.radii.pill,
-          backgroundColor: PHOTO_CAPTION_PILL,
+          backgroundColor: PHOTO_CORNER_CHIP,
           borderWidth: 1,
           borderColor: 'rgba(244,235,221,0.24)',
         },
@@ -213,14 +217,6 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
           height: 14,
           borderRadius: 6,
           backgroundColor: 'rgba(255,255,255,0.55)',
-        },
-        captionAction: {
-          width: 150,
-          height: 34,
-          borderRadius: 17,
-          backgroundColor: 'rgba(16,22,20,0.45)',
-          borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.32)',
         },
         popularRow: {
           flexDirection: 'row',
@@ -295,16 +291,15 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
       </View>
 
       <View style={styles.featured}>
+        <View style={styles.captionKicker}>
+          <Feather name="map-pin" size={11} color={colors.textOnDark} />
+          <Text style={styles.captionKickerText} numberOfLines={1}>
+            {i18nT('home:components.home.HomeHeroPopularSection.marshrut_nedeli_b1be152b')}
+          </Text>
+        </View>
         <View style={styles.featuredCaption}>
-          <View style={styles.captionKicker}>
-            <Feather name="map-pin" size={11} color={colors.textOnDark} />
-            <Text style={styles.captionKickerText} numberOfLines={1}>
-              {i18nT('home:components.home.HomeHeroPopularSection.marshrut_nedeli_b1be152b')}
-            </Text>
-          </View>
           <View style={styles.captionTitle} />
           <View style={styles.captionSub} />
-          <View style={styles.captionAction} />
         </View>
       </View>
 

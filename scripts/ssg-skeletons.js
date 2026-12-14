@@ -251,11 +251,10 @@ ${HOME_DOCK_VISIBILITY_SELECTOR},${HOME_DOCK_VISIBILITY_SELECTOR} *{visibility:v
    а не лежит белой плашкой поверх кадра. */
 .ssg-home-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,16,14,0) 34%,rgba(10,16,14,.58) 100%);pointer-events:none}
 .ssg-home-week-body{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:16px}
-.ssg-home-week-kicker{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(252,248,241,.08);border:1px solid rgba(244,235,221,.24);font:500 10px/14px ${SANS};letter-spacing:.45px;text-transform:uppercase;color:rgba(247,240,228,.94);white-space:nowrap}
+.ssg-home-week-kicker{position:absolute;top:8px;left:8px;z-index:2;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(26,19,13,.72);border:1px solid rgba(244,235,221,.24);font:500 10px/14px ${SANS};letter-spacing:.45px;text-transform:uppercase;color:rgba(247,240,228,.94);white-space:nowrap}
 .ssg-home-week-ico{flex:0 0 11px}
 .ssg-home-week-title{width:56%;height:26px;border-radius:8px;background:rgba(255,255,255,.85)}
 .ssg-home-week-sub{width:74%;height:14px;border-radius:6px;background:rgba(255,255,255,.55)}
-.ssg-home-week-action{width:150px;height:34px;border-radius:17px;background:rgba(16,22,20,.45);border:1px solid rgba(255,255,255,.32)}
 .ssg-home-popular{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:28px}
 .ssg-home-legal{width:100%;max-width:1200px;margin:0 auto;padding:20px 16px 28px;text-align:center;font:400 12px/16px ${SANS};color:${COLORS.light.textMuted}}
 .ssg-home-popular-card{border-radius:18px;overflow:hidden;background:${COLORS.light.surface};border:1px solid ${COLORS.light.border};padding-bottom:12px}
@@ -643,11 +642,10 @@ function buildHomeSkeletonHtml({ heroHref } = {}) {
 <div class="ssg-home-moods" aria-hidden="true">${HOME_COPY.moods.map((mood) => `<div class="ssg-home-mood">${featherSvg(mood.icon, 19, 'ssg-home-mood-ico')}<span class="ssg-home-mood-label">${escapeHtmlAttr(mood.title)}</span></div>`).join('')}</div>
 <article class="ssg-home-week">
 <div class="ssg-home-hero">${heroImg}</div>
+<div class="ssg-home-week-kicker" aria-hidden="true">${featherSvg('map-pin', 11, 'ssg-home-week-ico')}${HOME_COPY.weekKicker}</div>
 <div class="ssg-home-week-body" aria-hidden="true">
-<div class="ssg-home-week-kicker">${featherSvg('map-pin', 11, 'ssg-home-week-ico')}${HOME_COPY.weekKicker}</div>
 <div class="ssg-home-week-title"></div>
 <div class="ssg-home-week-sub"></div>
-<div class="ssg-home-week-action"></div>
 </div>
 </article>
 <div class="ssg-home-popular" aria-hidden="true">${Array.from({ length: 2 }, () => '<div class="ssg-home-popular-card"><div class="ssg-home-popular-thumb ssg-pulse"></div><div class="ssg-home-popular-line w76 ssg-pulse"></div><div class="ssg-home-popular-line w55 ssg-pulse"></div></div>').join('')}</div>

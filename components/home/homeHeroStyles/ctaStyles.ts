@@ -266,7 +266,7 @@ export const createCtaStyles = (ctx: HeroStyleContext) => {
       right: 0,
       paddingHorizontal: 24,
       paddingVertical: 22,
-      paddingTop: 64,
+      paddingTop: 40,
       ...Platform.select({
         web: {
           backgroundImage: PHOTO_CAPTION_SCRIM,

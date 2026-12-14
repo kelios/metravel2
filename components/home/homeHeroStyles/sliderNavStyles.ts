@@ -1,5 +1,6 @@
 // components/home/homeHeroStyles/sliderNavStyles.ts
 import { Platform } from 'react-native'
+import { PHOTO_CORNER_CHIP } from '@/constants/photoCaptionScrim'
 
 import type { HeroStyleContext } from './context'
 
@@ -67,7 +68,7 @@ export const createSliderNavStyles = (ctx: HeroStyleContext) => {
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 999,
-      backgroundColor: 'rgba(12,10,8,0.45)',
+      backgroundColor: PHOTO_CORNER_CHIP,
       fontSize: 11,
       fontWeight: '600' as const,
       pointerEvents: 'none' as const,
