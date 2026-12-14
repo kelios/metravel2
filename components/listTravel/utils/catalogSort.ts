@@ -90,8 +90,8 @@ export function rememberCatalogSort(value: unknown): void {
   }
 }
 
-/** Только для тестов. */
-export function resetRememberedCatalogSortForTests(): void {
+/** Удаляет сохранённый порядок, не превращая его в явный выбор релевантности. */
+export function clearRememberedCatalogSort(): void {
   memorySort = null
   const storage = readSessionStorage()
   try {
@@ -100,6 +100,9 @@ export function resetRememberedCatalogSortForTests(): void {
     // noop
   }
 }
+
+/** Только для тестов. */
+export const resetRememberedCatalogSortForTests = clearRememberedCatalogSort
 
 /**
  * Сортировка, которую каталог применяет при входе без `sort` в адресе:

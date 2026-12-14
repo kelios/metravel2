@@ -113,7 +113,7 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled, 
       else {
         catalogPage?.dismiss()
         setOrigin({ name: departureOriginNameFromLabel(city.label), lat: city.lat, lng: city.lng })
-        onCatalogChoice?.()
+        onCatalogChoice?.('choose')
       }
       close()
     },
@@ -129,7 +129,8 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled, 
   const clearOrigin = useCallback(() => {
     catalogPage?.dismiss()
     setOrigin(null)
-  }, [catalogPage, setOrigin])
+    if (!onChoose) onCatalogChoice?.('clear')
+  }, [catalogPage, onCatalogChoice, onChoose, setOrigin])
 
   const canSearch = query.trim().length >= 3
   const submit = useCallback(() => {

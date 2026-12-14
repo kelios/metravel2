@@ -66,7 +66,7 @@ import { translate as i18nT } from '@/i18n';
 import { useLocaleRevision } from '@/i18n/useLocaleRevision';
 import { useUntouchedSearchCatalogPage } from './searchCatalogPageContext';
 import { DepartureOriginChoiceContext } from './departureOriginChoiceContext';
-import { DISTANCE_SORT_ID } from './utils/catalogSort';
+import { DISTANCE_SORT_ID, clearRememberedCatalogSort, readRememberedCatalogSort } from './utils/catalogSort';
 import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
 import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
 import { readDepartureOriginFromParams } from '@/utils/departureOrigin';
@@ -657,12 +657,22 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       ) : null),
       [filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, isSiteSearch, quickFilterPresets],
     );
-    // #3918: выбор города «Расстояния от» в шапке каталога включает «Ближе · <город>»
-    // тем же путём, что переключатель сортировки: выбор видно по выдаче.
-    const selectDistanceSortOnDepartureChoice = useCallback(() => {
-      if (sortValue !== DISTANCE_SORT_ID) handleFilterSelect('sort', DISTANCE_SORT_ID);
-    }, [handleFilterSelect, sortValue]);
-    const departureOriginChoice = isPublicCatalog ? selectDistanceSortOnDepartureChoice : null;
+    const handleDepartureOriginChange = useCallback((action: 'choose' | 'clear') => {
+      const rememberedSort = readRememberedCatalogSort();
+      if (action === 'choose') {
+        // #3918: show the new city's effect unless the user already picked an order.
+        // Automatic distance must not replace the explicit session preference.
+        if (!sortValue && rememberedSort !== '') onSelect('sort', DISTANCE_SORT_ID);
+        return;
+      }
+      // Removing the city must not silently switch distance ordering to Minsk.
+      if (rememberedSort === DISTANCE_SORT_ID) clearRememberedCatalogSort();
+      if (sortValue === DISTANCE_SORT_ID) {
+        const previousSort = normalizedSearchParam || rememberedSort === DISTANCE_SORT_ID ? '' : rememberedSort;
+        onSelect('sort', previousSort ?? '');
+      }
+    }, [normalizedSearchParam, onSelect, sortValue]);
+    const departureOriginChoice = isPublicCatalog ? handleDepartureOriginChange : null;
     const listIntroContent = useMemo(
       () => {
         // #3918: на /search город отсчёта, быстрые фильтры и ссылки на соседние

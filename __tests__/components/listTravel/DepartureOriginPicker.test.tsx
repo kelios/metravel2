@@ -133,6 +133,7 @@ describe('DepartureOriginPicker (#3567)', () => {
     await fireEvent.press(screen.getByTestId('departure-origin-choose'))
     await fireEvent.press(screen.getByTestId('departure-origin-suggestion-brest'))
     expect(onCatalogChoice).toHaveBeenCalledTimes(1)
+    expect(onCatalogChoice).toHaveBeenCalledWith('choose')
   })
 
   it('свой обработчик выбора (карта) не трогает сортировку каталога', async () => {
@@ -151,8 +152,14 @@ describe('DepartureOriginPicker (#3567)', () => {
 
   it('«Убрать» снимает выбор', async () => {
     await act(() => useDepartureOriginStore.getState().setOrigin({ name: 'Kraków', lat: 50.06, lng: 19.94 }))
-    const screen = await render(<DepartureOriginPicker />)
+    const onCatalogChoice = jest.fn()
+    const screen = await render(
+      <DepartureOriginChoiceContext.Provider value={onCatalogChoice}>
+        <DepartureOriginPicker />
+      </DepartureOriginChoiceContext.Provider>,
+    )
     await fireEvent.press(screen.getByTestId('departure-origin-clear'))
+    expect(onCatalogChoice).toHaveBeenCalledWith('clear')
     expect(useDepartureOriginStore.getState().origin).toBeNull()
     expect(screen.getByTestId('departure-origin-choose')).toBeTruthy()
   })
