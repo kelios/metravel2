@@ -885,7 +885,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}
                                 guestFreeSteps={Platform.OS === 'web' && guestMode ? guestFreeSteps : undefined}
                                 introSlot={introTrustBar}
-                                introStoryLinkSlot={Platform.OS === 'web' && currentStep.id === 'intro' && questId === 'brest-lantern' ? (
+                                introStoryLinkSlot={Platform.OS === 'web' && currentStep.id === 'intro' && (questId === 'brest-lantern' || questId === 'hel-fishermen') ? (
                                     <QuestIntroRelatedLink questId={questId} />
                                 ) : undefined}
                             />

@@ -2,6 +2,7 @@
 // текст кнопки, листа «Поделиться», каналов и тостов. Ключи одинаковы во всех
 // локалях (RU/BE/UK/PL/EN), плейсхолдеры {{title}}, {{done}} и {{total}} сохраняются в каждой.
 export const questShareStaticResources = {
+  "relatedQuest.helCity": "Все квесты Хеля",
   "relatedQuest.brestFortress": "Отдельный квест: Приказ № 1: расследование в Брестской крепости",
   "introShare.shareQuest": "Поделиться квестом",
   "introShare.copyLink": "Скопировать ссылку",

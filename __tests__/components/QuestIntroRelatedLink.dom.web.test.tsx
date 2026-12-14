@@ -51,6 +51,19 @@ describe('Brest intro related quest link', () => {
     })
   })
 
+  it.each([
+    ['ru', 'Все квесты Хеля'],
+    ['pl', 'Wszystkie questy w Helu (po rosyjsku)'],
+  ])('#4192 links directly to the supported Hel hub for %s', async (locale, title) => {
+    await withLink(locale, 'hel-fishermen', container => {
+      const link = getByRole(container, 'link', { name: title })
+      expect(link.tagName).toBe('A')
+      expect(link).toHaveAttribute('href', '/quests/hel')
+      expect(link).toHaveAttribute('hreflang', 'ru')
+      expect(link).not.toHaveAttribute('target')
+    })
+  })
+
   it('does not expose the link on other quests', async () => {
     await withLink('ru', 'brest-fortress', (container) => {
       expect(queryByRole(container, 'link')).toBeNull()

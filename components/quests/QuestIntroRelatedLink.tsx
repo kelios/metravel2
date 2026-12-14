@@ -22,6 +22,16 @@ export default function QuestIntroRelatedLink({ questId }: { questId: string }) 
   const colors = useThemedColors()
   const contentLocale = useQuestContentLocale()
   const locale = isSupportedLocale(contentLocale) ? contentLocale : DEFAULT_LOCALE
+  if (questId === 'hel-fishermen') {
+    // The verified city hub is a Russian server document, even from a Polish quest.
+    // A native anchor deliberately bypasses Expo SPA for this destination.
+    return <a
+      href="/quests/hel"
+      hrefLang="ru"
+      data-testid="quest-intro-city-hub"
+      style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', color: colors.brandText, textDecoration: 'underline' }}
+    >{t('questShareStatic:relatedQuest.helCity', { lng: locale })}</a>
+  }
   if (questId !== 'brest-lantern') return null
 
   const href = buildQuestLocalePath(BREST_FORTRESS.cityId, BREST_FORTRESS.slug, locale)

@@ -1,5 +1,6 @@
 // Шаринг результата квеста ([INV2-02], тикет борда #1472). Ручной namespace (UK).
 export const questShareStaticResources = {
+  "relatedQuest.helCity": "Усі квести Хеля (російською)",
   "relatedQuest.brestFortress": "Окремий квест: Наказ № 1: розслідування в Брестській фортеці",
   "introShare.shareQuest": "Поділитися квестом",
   "introShare.copyLink": "Скопіювати посилання",
