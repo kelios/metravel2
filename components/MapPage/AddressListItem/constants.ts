@@ -9,6 +9,7 @@ export const PRESSED_OPACITY = { opacity: 0.85 }
 export const PLACE_CARD_STYLE = { margin: 8 }
 
 export type Props = {
+  categoryLabelOf?: (token: string) => string
   travel: TravelCoords
   isMobile?: boolean
   onPress?: () => void

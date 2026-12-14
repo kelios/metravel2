@@ -17,6 +17,7 @@ import { translate as i18nT } from '@/i18n'
 
 
 type UseTravelItemRendererArgs = {
+  categoryLabelOf?: (token: string) => string
   styles: TravelListStyles
   isMobile: boolean
   compactPreview: boolean
@@ -32,6 +33,7 @@ type UseTravelItemRendererArgs = {
 }
 
 export function useTravelItemRenderer({
+  categoryLabelOf,
   styles,
   isMobile,
   compactPreview,
@@ -113,6 +115,7 @@ export function useTravelItemRenderer({
       // слал id ТОЧКИ как id статьи в «Хочу поехать» (PATCH /travels/<point>/ → 404).
       return (
         <AddressListItem
+          categoryLabelOf={categoryLabelOf}
           travel={item}
           isMobile={isMobile}
           onPress={() => (onSelectPlace ?? buildRouteTo)(item)}
@@ -125,6 +128,7 @@ export function useTravelItemRenderer({
       )
     },
     [
+      categoryLabelOf,
       isMobile,
       compactPreview,
       buildRouteTo,

@@ -34,6 +34,7 @@ import { translate as i18nT } from '@/i18n'
 export type { Props }
 
 const AddressListItem: React.FC<Props> = ({
+  categoryLabelOf,
   travel,
   onPress,
   isMobile = false,
@@ -278,7 +279,7 @@ const AddressListItem: React.FC<Props> = ({
       sourceTitle={placeTitle.sourceTitle}
       coord={coord}
       imgUri={imgUri}
-      categories={categories}
+      categories={categoryLabelOf ? categories.map(categoryLabelOf) : categories}
       urlTravel={urlTravel}
       articleUrl={articleUrl}
       quickActions={routeAction ? [routeAction] : []}

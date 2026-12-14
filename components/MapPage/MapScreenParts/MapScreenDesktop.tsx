@@ -332,6 +332,7 @@ export function MapScreenDesktopChrome({
               >
                 <Suspense fallback={<ActivityIndicator style={{ paddingVertical: 32 }} color={themedColors.primary} />}>
                   <TravelListPanel
+                    categoryOptions={filtersPanelProps?.contextValue?.filters?.categoryTravelAddress}
                     travelsData={travelsData}
                     totalCount={travelsCount}
                     totalScope={filtersPanelProps?.contextValue?.resultsTotalScope}

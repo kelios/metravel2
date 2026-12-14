@@ -133,6 +133,16 @@ const baseTravel: any = {
   updated_at: '2024-01-01T00:00:00Z',
 };
 
+it('uses the map filter dictionary only for visible list chips (#4042)', async () => {
+  const { createCategoryLabelLookup } = require('@/components/MapPage/categoryName');
+  const travel = { ...baseTravel, name: 'Kopalnia Soli Wieliczka', categoryName: 'Шахта, Неизвестная' };
+  const categoryLabelOf = createCategoryLabelLookup([{ id: 21, name: 'Шахта', localizedName: 'Mine' }]);
+  await renderWithProviders(<AddressListItem travel={travel} isMobile={false} categoryLabelOf={categoryLabelOf} />);
+  expect(mockPlaceListCard.mock.calls.at(-1)?.[0]).toMatchObject({ categoryLabel: 'Mine, Неизвестная' });
+  expect(travel.name).toBe('Kopalnia Soli Wieliczka');
+  expect(travel.categoryName).toBe('Шахта, Неизвестная');
+});
+
 describe('AddressListItem (web right panel)', () => {
   afterEach(() => {
     restoreWindowStubs();

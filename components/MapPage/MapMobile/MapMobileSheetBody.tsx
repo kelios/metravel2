@@ -71,6 +71,7 @@ const MapMobileSheetBodyInner: React.FC<MapMobileSheetBodyProps> = ({
   if (uiTab === 'list') {
     return (
       <TravelListPanel
+        categoryOptions={filtersContextProps?.filters?.categoryTravelAddress}
         travelsData={travelsData}
         buildRouteTo={buildRouteTo}
         onSelectPlace={onSelectPlace}

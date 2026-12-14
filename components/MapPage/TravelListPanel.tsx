@@ -35,12 +35,14 @@ import { getWebCardWidth } from './AddressListItem/utils'
 import { resolveListDistanceOrigin, useNearbyPlacesOrder } from './TravelListPanel/nearbyOrder'
 import { translate as i18nT } from '@/i18n'
 import { formatRadiusValue } from '@/constants/mapConfig'
+import { createCategoryLabelLookup, type CategoryOption } from './categoryName'
 import { qualifyMapPointCount, type MapPointCountScope } from '@/utils/mapPointCount'
 
 
 export { buildTravelListSummaryHint }
 
 type Props = {
+  categoryOptions?: readonly CategoryOption[]
   travelsData: any[]
   buildRouteTo: (item: any) => void
   onSelectPlace?: (item: any) => void
@@ -71,6 +73,7 @@ type Props = {
 }
 
 const TravelListPanel: React.FC<Props> = ({
+  categoryOptions,
   travelsData,
   buildRouteTo,
   onSelectPlace,
@@ -122,7 +125,9 @@ const TravelListPanel: React.FC<Props> = ({
   )
   const orderedTravelsData = useNearbyPlacesOrder(travelsData, distanceOrigin, getTravelItemKey)
 
+  const categoryLabelOf = useMemo(() => IS_WEB && categoryOptions ? createCategoryLabelLookup(categoryOptions) : undefined, [categoryOptions])
   const renderItem = useTravelItemRenderer({
+    categoryLabelOf,
     styles,
     isMobile,
     compactPreview,
