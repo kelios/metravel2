@@ -117,7 +117,7 @@ async function main() {
   const gsc = (body) => query(accessToken, SITE, body)
   const ga = (body, options) => runReport(accessToken, PROPERTY, body, options)
   const [prev, cur] = await Promise.all([fetchWeek(previous, gsc, ga, { full: false }), fetchWeek(current, gsc, ga)])
-  const report = build(prev, cur, fetchWebErrors(current.period))
+  const report = build(prev, cur, fetchWebErrors(current))
   console.log(values.json ? JSON.stringify(report, null, 2) : lib.formatReport(report))
 }
 
