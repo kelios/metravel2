@@ -1,4 +1,5 @@
 export const sharedStaticResources = {
+  "newsCatalog.singleResult": "1 результат",
   "newsCatalog.guidesLink": "Путеводители и маршруты",
   "appDownload.page.offlineHeading": "Перед поездкой: что доступно офлайн",
   "appDownload.page.offlineInstructions": "Откройте нужную статью, маршрут или квест и выберите «{{save}}» (для квеста — «{{download}}»), если доступно это действие. Дождитесь загрузки и проверьте копию в разделе «{{library}}» без сети.",

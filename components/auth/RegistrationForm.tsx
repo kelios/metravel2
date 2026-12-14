@@ -511,6 +511,7 @@ export default function RegisterForm() {
                                                 'aria-invalid': !!emailError,
                                                 'aria-describedby': emailError ? webFieldIds?.emailError : undefined,
                                             }) : {})}
+                                            aria-required={web ? true : undefined}
                                             placeholder={i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e')}
                                             placeholderTextColor={colors.textMuted}
                                             value={values.email}
@@ -557,6 +558,7 @@ export default function RegisterForm() {
                                                     ? `${webFieldIds.passwordError} ${webFieldIds.passwordHelp}`
                                                     : webFieldIds.passwordHelp),
                                             }) : {})}
+                                            aria-required={web ? true : undefined}
                                             placeholder={i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2')}
                                             placeholderTextColor={colors.textMuted}
                                             value={values.password}

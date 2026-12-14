@@ -1,4 +1,5 @@
 export const sharedStaticResources = {
+  "newsCatalog.singleResult": "1 вынік",
   "newsCatalog.guidesLink": "Даведнікі і маршруты",
   "appDownload.page.offlineHeading": "Перад паездкай: што даступна афлайн",
   "appDownload.page.offlineInstructions": "Адкрыйце патрэбны артыкул, маршрут або квэст і выберыце «{{save}}» (для квэста — «{{download}}»), калі гэта дзеянне даступнае. Дачакайцеся загрузкі і праверце копію ў раздзеле «{{library}}» без сеткі.",

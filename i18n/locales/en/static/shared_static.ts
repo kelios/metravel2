@@ -1,4 +1,5 @@
 export const sharedStaticResources = {
+  "newsCatalog.singleResult": "1 result",
   "newsCatalog.guidesLink": "Guides and routes",
   "appDownload.page.offlineHeading": "Before you go: what works offline",
   "appDownload.page.offlineInstructions": "Open the article, route or quest you want and select “{{save}}” (for a quest, “{{download}}”) if the option is available. Wait for the download, then check the copy in “{{library}}” with your device offline.",

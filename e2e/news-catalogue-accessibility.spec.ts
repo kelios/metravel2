@@ -13,6 +13,8 @@ const article = {
   rich_text: { description: { safe_html: description } },
 }
 const pageSize = 'Elementy na stronę'
+const previousPage = 'Poprzednia strona'
+const nextPage = 'Następna strona'
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   const touch = viewport.width === 390
@@ -32,7 +34,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         const url = new URL(route.request().url())
         if (url.pathname === '/api/articles/') {
           pageSizes.push(url.searchParams.get('perPage') ?? '')
-          return route.fulfill({ json: { results: [article], count: 1 } })
+          return route.fulfill({ json: { results: [article], count: 31 } })
         }
         if (url.pathname === `/api/articles/${article.id}/`) return route.fulfill({ json: article })
         return route.fulfill({ json: { status: 'exact', id: article.id, slug, item: article } })
@@ -119,3 +121,70 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     }
   })
 }
+
+test.describe('@smoke single-page news archive (#4139)', () => {
+  test.use(viewportProfile({ width: 390, height: 844 }, true))
+
+  test('shows the article without controls for a second page', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 390, height: 844 }, true) })
+    try {
+      await context.addInitScript(seedNecessaryConsent)
+      await context.addInitScript(() => localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
+        version: 1, mode: 'explicit', locale: 'pl',
+      })))
+      await context.route(url => url.pathname === '/api/articles/', route =>
+        route.fulfill({ json: { results: [article], count: 1 } }),
+      )
+      const page = await context.newPage()
+      await page.goto('/articles', { waitUntil: 'domcontentloaded' })
+      await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
+      await expect(page.getByText('1 wynik', { exact: true })).toBeVisible()
+      for (const control of [pageSize + ': 30', previousPage, nextPage]) {
+        await expect(page.getByRole('button', { name: control, exact: true })).toHaveCount(0)
+      }
+      await expect(page.getByRole('textbox', { name: 'Bieżąca strona', exact: true })).toHaveCount(0)
+    } finally {
+      await context.close()
+    }
+  })
+})
+
+test('@smoke multi-page news archive requests and renders actual page two (#4139)', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 1440, height: 900 }, false) })
+  try {
+    await context.addInitScript(seedNecessaryConsent)
+    await context.addInitScript(() => localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
+      version: 1, mode: 'explicit', locale: 'pl',
+    })))
+    const results = Array.from({ length: 31 }, (_, index) => {
+      const id = index + 100
+      return { ...article, id, slug: `test-news-${id}`, name: `Wiadomość testowa ${id}` }
+    })
+    await context.route(url => url.pathname === '/api/articles/', route => {
+      const params = new URL(route.request().url()).searchParams
+      const perPage = Number(params.get('perPage') ?? 30)
+      const offset = (Number(params.get('page') ?? 1) - 1) * perPage
+      return route.fulfill({ json: { results: results.slice(offset, offset + perPage), count: results.length } })
+    })
+    const page = await context.newPage()
+    await page.goto('/articles', { waitUntil: 'domcontentloaded' })
+    const first = page.getByRole('link', { name: 'Wiadomość testowa 100', exact: true })
+    const last = page.getByRole('link', { name: 'Wiadomość testowa 130', exact: true })
+    await expect(first).toBeVisible()
+    await expect(last).toHaveCount(0)
+
+    const request = page.waitForRequest(req => {
+      const url = new URL(req.url())
+      return req.method() === 'GET' && url.pathname === '/api/articles/' &&
+        url.searchParams.get('page') === '2' && url.searchParams.get('perPage') === '30'
+    })
+    await page.getByRole('button', { name: nextPage, exact: true }).click()
+    await request
+    await expect(last).toBeVisible()
+    await expect(first).toHaveCount(0)
+    await expect(page.getByRole('button', { name: previousPage, exact: true })).toBeEnabled()
+    await expect(page.getByRole('button', { name: nextPage, exact: true })).toBeDisabled()
+  } finally {
+    await context.close()
+  }
+})

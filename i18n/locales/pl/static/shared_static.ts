@@ -1,4 +1,5 @@
 export const sharedStaticResources = {
+  "newsCatalog.singleResult": "1 wynik",
   "newsCatalog.guidesLink": "Przewodniki i trasy",
   "appDownload.page.offlineHeading": "Przed wyjazdem: co działa offline",
   "appDownload.page.offlineInstructions": "Otwórz wybrany artykuł, trasę lub quest i wybierz „{{save}}” (w queście: „{{download}}”), jeśli opcja jest dostępna. Zaczekaj na pobranie i sprawdź kopię w sekcji „{{library}}” bez dostępu do sieci.",

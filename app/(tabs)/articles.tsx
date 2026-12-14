@@ -1,4 +1,4 @@
-import {ActivityIndicator, StyleSheet, View, Platform, ScrollView, RefreshControl} from 'react-native'
+import {ActivityIndicator, StyleSheet, Text, View, Platform, ScrollView, RefreshControl} from 'react-native'
 import ArticleListItem from '@/components/article/ArticleListItem'
 import {useEffect, useMemo, useState} from 'react'
 import {Articles} from '@/types/types'
@@ -69,6 +69,7 @@ export default function TabOneScreen() {
   ) : null
 
   const itemsPerPageOptions = [10, 20, 30, 50, 100]
+  const minimumPageSize = Math.min(...itemsPerPageOptions)
   const [currentPage, setCurrentPage] = useState(initialPage)
   const [itemsPerPage, setItemsPerPage] = useState(itemsPerPageOptions[2])
 
@@ -194,6 +195,9 @@ export default function TabOneScreen() {
         >
           <View style={styles.content}>
             {webPageHeading}
+            {articles.total === 1 && (
+              <Text style={styles.resultCount}>{i18nT('sharedStatic:newsCatalog.singleResult')}</Text>
+            )}
             {isError && (
               <ErrorDisplay
                 message={error instanceof Error ? error.message : i18nT('shared:app.tabs.articles.ne_udalos_zagruzit_stati_0e12241c')}
@@ -243,14 +247,17 @@ export default function TabOneScreen() {
                 style={{ flex: 1, alignSelf: 'stretch' }}
               />
             )}
-            <PaginationComponent
-              currentPage={currentPage}
-              itemsPerPage={itemsPerPage}
-              itemsPerPageOptions={itemsPerPageOptions}
-              onPageChange={handlePageChange}
-              onItemsPerPageChange={setItemsPerPage}
-              totalItems={articles?.total ?? 0}
-            />
+            {/* Keep page-size selection when a smaller size could create another page. */}
+            {articles.total > minimumPageSize && (
+              <PaginationComponent
+                currentPage={currentPage}
+                itemsPerPage={itemsPerPage}
+                itemsPerPageOptions={itemsPerPageOptions}
+                onPageChange={handlePageChange}
+                onItemsPerPageChange={setItemsPerPage}
+                totalItems={articles.total}
+              />
+            )}
           </View>
         </View>
       </SafeAreaView>
@@ -259,6 +266,7 @@ export default function TabOneScreen() {
 
 const getStyles = (colors: ReturnType<typeof useThemedColors>) => {
   return StyleSheet.create({
+    resultCount: { color: colors.text, padding: DESIGN_TOKENS.spacing.sm },
     guideLink: {
       alignSelf: 'center',
       color: colors.primaryDark,

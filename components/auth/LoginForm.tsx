@@ -440,6 +440,7 @@ export default function Login() {
                                             touched.email && errors.email && styles.inputError,
                                             globalFocusStyles.focusable,
                                         ]}
+                                        aria-required={Platform.OS === 'web' ? true : undefined}
                                         placeholder={i18nT('auth:components.auth.LoginForm.email_c5e1625d')}
                                         value={values.email}
                                         onChangeText={handleChange('email')}
@@ -469,6 +470,7 @@ export default function Login() {
                                                 touched.password && errors.password && styles.inputError,
                                                 globalFocusStyles.focusable,
                                             ]}
+                                            aria-required={Platform.OS === 'web' ? true : undefined}
                                             placeholder={i18nT('auth:components.auth.LoginForm.parol_288eb6a9')}
                                             value={values.password}
                                             onChangeText={handleChange('password')}
