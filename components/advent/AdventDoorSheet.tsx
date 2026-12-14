@@ -342,6 +342,11 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
                   {todayIso && door.date < todayIso ? i18nT('adventStatic:sheet.taskPast') : i18nT('adventStatic:sheet.task')}
                 </Text>
               </View>
+              {!isAuthenticated && !preview && door.task.serverCredited && (door.day === 2 || door.day === 4) ? (
+                <Text style={styles.body} testID="advent-task-auth-required">
+                  {i18nT('adventStatic:sheet.taskAuthRequired')}
+                </Text>
+              ) : null}
               {/* Вишлист объясняет себя сам (lead и счётчик «N из M»): текст задания вошедшему не дублируем (#3520). */}
               {isOpenGift || (game?.kind === 'wishlist' && isAuthenticated) ? null : <Text style={styles.body}>{door.task.text}</Text>}
               {renderTask()}

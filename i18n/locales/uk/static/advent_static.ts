@@ -31,6 +31,7 @@ export const adventStaticResources = {
   "tile.a11y": "{{value1}}, {{value2}}",
   "tile.windowA11y": "Дверцята {{value1}}, {{value2}}, {{value3}}",
   "sheet.task": "Маленьке завдання на сьогодні",
+  "sheet.taskAuthRequired": "Щоб виконати це завдання на сайті, увійдіть в обліковий запис.",
   "sheet.taskPast": "Завдання дверцят",
   "sheet.rewardXp": "+{{value1}} XP",
   "sheet.openLink": "Відкрити",
