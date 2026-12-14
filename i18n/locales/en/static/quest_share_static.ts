@@ -1,5 +1,6 @@
 // Sharing quest result ([INV2-02], board ticket #1472). Manual namespace (EN).
 export const questShareStaticResources = {
+  "relatedQuest.brestFortress": "Separate quest: Order No. 1: An Investigation in the Brest Fortress",
   "introShare.shareQuest": "Share quest",
   "introShare.copyLink": "Copy link",
   "introShare.manualCopy": "Copy the link manually",

@@ -1,5 +1,6 @@
 // Sharing quest result ([INV2-02], board ticket #1472). Manual namespace (PL).
 export const questShareStaticResources = {
+  "relatedQuest.brestFortress": "Osobny quest: Rozkaz nr 1: śledztwo w Twierdzy Brzeskiej",
   "introShare.shareQuest": "Udostępnij quest",
   "introShare.copyLink": "Skopiuj link",
   "introShare.manualCopy": "Skopiuj link ręcznie",

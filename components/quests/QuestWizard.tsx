@@ -36,6 +36,7 @@ import {
     QuestFinalePanel,
 } from './questWizardSections';
 import { QuestStepCard, clearQuestCooldowns } from './questWizardStepCard';
+import QuestIntroRelatedLink from './QuestIntroRelatedLink';
 import QuestGuestGate from './QuestGuestGate';
 import { takeQuestPointReport } from './questPointReportNavigation';
 import { useQuestWizardProgress } from './useQuestWizardProgress';
@@ -884,6 +885,9 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}
                                 guestFreeSteps={Platform.OS === 'web' && guestMode ? guestFreeSteps : undefined}
                                 introSlot={introTrustBar}
+                                introStoryLinkSlot={Platform.OS === 'web' && currentStep.id === 'intro' && questId === 'brest-lantern' ? (
+                                    <QuestIntroRelatedLink questId={questId} />
+                                ) : undefined}
                             />
                         </View>
 

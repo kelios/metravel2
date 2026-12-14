@@ -159,6 +159,7 @@ type StepCardProps = {
   showLocationControls?: boolean
   /** Метаданные маршрута и раскрытие об ИИ в футере стартовой карточки (#1480). */
   introSlot?: React.ReactNode
+  introStoryLinkSlot?: React.ReactNode
   introTitle?: string
   introSummarySlot?: React.ReactNode
   onPrintIntro?: () => void
@@ -281,6 +282,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     onToggleMap,
     showLocationControls = true,
     introSlot,
+    introStoryLinkSlot,
     introTitle,
     introSummarySlot,
     onPrintIntro,
@@ -738,6 +740,10 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
       <View style={styles.section} testID={step.id === 'intro' ? 'quest-intro-story' : undefined}>
         <QuestStoryText key={step.id} story={step.story} style={styles.storyText} collapsible={step.id !== 'intro'} />
       </View>
+
+      {step.id === 'intro' && introStoryLinkSlot && (
+        <View style={styles.section}>{introStoryLinkSlot}</View>
+      )}
 
       {showVisitorInfo && (
         <View style={[styles.section, styles.visitorInfoCard]} testID="quest-step-visitor-info">
