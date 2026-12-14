@@ -15,6 +15,7 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { recoverWebFocus } from '@/utils/webFocusRecovery'
 import { trackPlaceContribution } from '@/utils/placeContributionAnalytics'
+import { presentPreviewCredit } from '@/utils/placePreviewCredit'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { buildPlaceRequestCreateHref, type PlaceContributionSource } from '@/utils/placeRequestCreateIntent'
 
@@ -77,6 +78,20 @@ export default function PlaceRequestCard({
   const sourceLinkProps = preview ? webLinkPressProps({ href: preview.sourceUrl, external: true, openNative: openCredit }) : {}
   const licenseLinkProps = preview ? webLinkPressProps({ href: preview.licenseUrl, external: true, openNative: openCredit }) : {}
   const hasLink = (props: { href?: string; onPress?: unknown }) => Boolean(props.href || props.onPress)
+
+  const credit = preview ? presentPreviewCredit(preview.credit) : null
+  const creditLabel = credit?.kind === 'reference'
+    ? credit.subject === 'lake'
+      ? t('places:contributions.aiLakeReferenceCredit', { attribution: credit.attribution })
+      : t('places:contributions.aiReferenceCredit', { attribution: credit.attribution })
+    : credit?.kind === 'description'
+      ? t('places:contributions.aiDescriptionCredit')
+      : credit?.text
+  const sourceLabel = credit?.kind === 'reference'
+    ? t('places:contributions.referencePhotoSource')
+    : credit?.kind === 'description'
+      ? t('places:contributions.descriptionSource')
+      : t('places:contributions.source')
 
   const statusLabel = isOpen
     ? t('places:contributions.statusOpen')
@@ -155,11 +170,11 @@ export default function PlaceRequestCard({
           ) : null}
           {preview ? (
             <View style={styles.credit}>
-              <Caption numberOfLines={2}>{preview.credit}</Caption>
+              <Caption>{creditLabel}</Caption>
               <View style={styles.creditLinks}>
                 {hasLink(sourceLinkProps) ? (
                   <Pressable {...sourceLinkProps} accessibilityRole="link" style={styles.creditLink}>
-                    <Body variant="small" color={colors.primaryText}>{t('places:contributions.source')}</Body>
+                    <Body variant="small" color={colors.primaryText}>{sourceLabel}</Body>
                   </Pressable>
                 ) : null}
                 {hasLink(licenseLinkProps) ? (

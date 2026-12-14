@@ -4,6 +4,7 @@ import { fireEvent, render } from '@testing-library/react-native'
 import type { PlaceRequest } from '@/api/placeRequests'
 import PlaceRequestCard from '@/components/places/PlaceRequestCard'
 import { i18n } from '@/i18n'
+import { openExternalUrl } from '@/utils/externalLinks'
 
 const mockPush = jest.fn()
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
@@ -12,6 +13,10 @@ jest.mock('@/hooks/useTrackedImpression', () => ({
   useTrackedImpression: () => ({ ref: undefined, onLayout: undefined }),
 }))
 jest.mock('@/utils/placeContributionAnalytics', () => ({ trackPlaceContribution: jest.fn() }))
+jest.mock('@/utils/externalLinks', () => ({
+  ...jest.requireActual('@/utils/externalLinks'),
+  openExternalUrl: jest.fn(),
+}))
 
 const request: PlaceRequest = {
   id: '89b3aaf4-7590-5e29-af5a-ecb918dd96f1',
@@ -115,5 +120,49 @@ describe('place-specific accessible action names (#4197)', () => {
     expect(view.getByText('Przeczytaj relację')).toBeTruthy()
     await fireEvent.press(view.getByRole('button', { name: `Przeczytaj relację: ${name}` }))
     expect(mockPush).toHaveBeenLastCalledWith(publicTravelUrl)
+  })
+})
+
+describe('generated illustration versus its external reference (#4151, #4152)', () => {
+  const preview = {
+    url: 'https://metravel.by/assets/images/place-contributions/zhilichi-ai-v1.webp',
+    credit: 'Иллюстрация, созданная ИИ · референс Andrey Kukharenko',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:DJI_0419-HDR_(51396820925).jpg',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  }
+
+  afterEach(async () => { await i18n.changeLanguage('ru') })
+
+  it.each([
+    ['pl', 'Ilustracja wygenerowana przez AI · zdjęcie referencyjne: Andrey Kukharenko', 'Źródło zdjęcia referencyjnego', 'Licencja'],
+    ['en', 'AI-generated illustration · reference photo: Andrey Kukharenko', 'Reference photo source', 'Licence'],
+  ] as const)('localizes the %s illustration and names the reference link separately', async (locale, credit, source, license) => {
+    await i18n.changeLanguage(locale)
+    const view = await render(<PlaceRequestCard request={{ ...request, preview }} regionLabel="Mogilev" source="places" />)
+    expect(view.getByText(credit)).toBeTruthy()
+    await fireEvent.press(view.getByRole('link', { name: source }))
+    expect(openExternalUrl).toHaveBeenLastCalledWith(preview.sourceUrl)
+    await fireEvent.press(view.getByRole('link', { name: license }))
+    expect(openExternalUrl).toHaveBeenLastCalledWith(preview.licenseUrl)
+    expect(view.queryByText(preview.credit)).toBeNull()
+  })
+
+  it('distinguishes lake and description-based credits and leaves an unknown credit verbatim', async () => {
+    await i18n.changeLanguage('pl')
+    const view = await render(<PlaceRequestCard request={{
+      ...request, preview: { ...preview, credit: 'Иллюстрация, созданная ИИ · озеро, референс Друпаў Аляксей, 2010' },
+    }} regionLabel="Mogilev" source="places" />)
+    expect(view.getByText('Ilustracja wygenerowana przez AI · zdjęcie referencyjne jeziora: Друпаў Аляксей, 2010')).toBeTruthy()
+    await view.rerender(<PlaceRequestCard request={{
+      ...request, preview: { ...preview, credit: 'Иллюстрация, созданная ИИ по описанию здания' },
+    }} regionLabel="Mogilev" source="places" />)
+    expect(view.getByText('Ilustracja wygenerowana przez AI na podstawie opisu budynku')).toBeTruthy()
+    expect(view.getByRole('link', { name: 'Źródło opisu' })).toBeTruthy()
+    expect(view.queryByRole('link', { name: 'Źródło zdjęcia referencyjnego' })).toBeNull()
+    await view.rerender(<PlaceRequestCard request={{
+      ...request, preview: { ...preview, credit: 'Jan Kowalski, 2010 (CC BY-SA)' },
+    }} regionLabel="Mogilev" source="places" />)
+    expect(view.getByText('Jan Kowalski, 2010 (CC BY-SA)')).toBeTruthy()
+    expect(view.getByRole('link', { name: 'Źródło zdjęcia' })).toBeTruthy()
   })
 })
