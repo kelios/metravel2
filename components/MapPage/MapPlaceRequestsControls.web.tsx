@@ -12,7 +12,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { MapPlaceRequestsState } from '@/hooks/map/useMapPlaceRequests'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import { buildPlaceRequestsHref } from '@/utils/placeRequestCreateIntent'
+import { buildPlaceRequestsHref, normalizePlaceRequestId, normalizePlaceRequestRegion, PLACE_REQUEST_REGIONS } from '@/utils/placeRequestCreateIntent'
 import { recoverWebFocus } from '@/utils/webFocusRecovery'
 import { useRouter, type Href } from 'expo-router'
 
@@ -82,8 +82,21 @@ export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
       )}
       {isList ? (
         <Button label={t('places:contributions.backToRequests')} variant="ghost" onPress={() => {
+          // The map mutates its anchor with replaceState, so read the actual
+          // current query rather than a potentially stale router render.
+          const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
+          const ids = query.getAll('place_request_id')
+          const regions = query.getAll('place_request_region')
+          const id = ids.length === 1 ? normalizePlaceRequestId(ids[0]) : null
+          const region = regions.length === 1 ? normalizePlaceRequestRegion(regions[0]) : null
+          // The selected list filter can differ from the invitation's region
+          // when an invitation's shared details are opened from that filter.
+          const hasRequest = id && layer.markers.some((marker) =>
+            normalizePlaceRequestId(marker.id) === id && marker.status === 'open')
+          const knownRegion = region && (PLACE_REQUEST_REGIONS.some((known) => known === region)
+            || layer.markers.some((marker) => marker.region === region))
           state.close()
-          router.push(buildPlaceRequestsHref('map') as Href)
+          router.push(buildPlaceRequestsHref('map', { region: hasRequest && knownRegion ? region : null }) as Href)
         }} />
       ) : (
         <Button label={t('places:contributions.map.list')} variant="ghost" onPress={openList} />

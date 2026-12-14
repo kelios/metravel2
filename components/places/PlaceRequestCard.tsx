@@ -17,12 +17,13 @@ import { recoverWebFocus } from '@/utils/webFocusRecovery'
 import { trackPlaceContribution } from '@/utils/placeContributionAnalytics'
 import { presentPreviewCredit } from '@/utils/placePreviewCredit'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
-import { buildPlaceRequestCreateHref, type PlaceContributionSource } from '@/utils/placeRequestCreateIntent'
+import { buildPlaceRequestCreateHref, normalizePlaceRequestRegion, type PlaceContributionSource } from '@/utils/placeRequestCreateIntent'
 
 export default function PlaceRequestCard({
   request,
   regionLabel,
   source,
+  selectedRegion,
   readMoreHref,
   readMoreRef,
   recoverHeadingFocus = false,
@@ -30,6 +31,7 @@ export default function PlaceRequestCard({
   request: PlaceRequest
   regionLabel: string
   source: PlaceContributionSource
+  selectedRegion?: string | null
   /**
    * In a collection the history is clamped and «Читать далее» opens the place's
    * own view at this address (#3511: a real `<a href>` on web).
@@ -67,9 +69,10 @@ export default function PlaceRequestCard({
 
   function openMap() {
     trackPlaceContribution('cta', { source, requestId: id, action: 'map' })
+    const region = Platform.OS === 'web' ? normalizePlaceRequestRegion(selectedRegion) : null
     router.push({
       pathname: '/map',
-      params: { place_request_id: id },
+      params: { place_request_id: id, ...(region ? { place_request_region: region } : {}) },
     })
   }
 

@@ -1,6 +1,7 @@
 import type { TravelPublicationFormat } from '@/types/types'
 
 export const PLACE_REQUESTS_PATH = '/places/help'
+export const PLACE_REQUEST_REGIONS = ['brest', 'vitebsk', 'gomel', 'grodno', 'minsk', 'mogilev'] as const
 
 const CONTRIBUTION_SOURCES = ['places', 'map', 'author_page', 'related_travel'] as const
 export type PlaceContributionSource = typeof CONTRIBUTION_SOURCES[number]

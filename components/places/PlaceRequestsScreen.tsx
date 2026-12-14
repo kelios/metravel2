@@ -23,6 +23,7 @@ import {
   normalizePlaceRequestId,
   normalizePlaceRequestRegion,
   PLACE_REQUESTS_PATH,
+  PLACE_REQUEST_REGIONS,
 } from '@/utils/placeRequestCreateIntent'
 import { buildCanonicalUrl } from '@/utils/seo'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
@@ -38,7 +39,7 @@ const REGION_LABELS = {
   minsk: 'places:contributions.regions.minsk',
   mogilev: 'places:contributions.regions.mogilev',
 } as const
-const REGIONS = Object.keys(REGION_LABELS) as (keyof typeof REGION_LABELS)[]
+const REGIONS = PLACE_REQUEST_REGIONS
 const STEPS = [
   'places:contributions.stepPhoto',
   'places:contributions.stepStory',
@@ -178,6 +179,7 @@ export default function PlaceRequestsScreen() {
                   request={request}
                   regionLabel={getRegionLabel(request.region)}
                   source={source}
+                  selectedRegion={selectedRegion}
                   recoverHeadingFocus
                 />
               ))}
@@ -190,6 +192,7 @@ export default function PlaceRequestsScreen() {
                     request={request}
                     regionLabel={getRegionLabel(request.region)}
                     source={source}
+                    selectedRegion={selectedRegion}
                     readMoreHref={buildPlaceRequestsHref(source, { region: selectedRegion, requestId: request.id })}
                     readMoreRef={request.id === returnFocusId ? returnFocusRef : undefined}
                   />

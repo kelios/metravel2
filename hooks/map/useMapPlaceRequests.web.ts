@@ -107,6 +107,10 @@ export function useMapPlaceRequests(isFocused: boolean, urlId: string | null) {
     if (!isMapUrlSyncPath(url.pathname)) return
     // Like the map's filters, selection enriches the current link rather
     // than navigating/remounting the map or making a browser history entry.
+    const previousIds = url.searchParams.getAll('place_request_id')
+    if (previousIds.length !== 1 || normalizePlaceRequestId(previousIds[0]) !== requestId) {
+      url.searchParams.delete('place_request_region')
+    }
     url.searchParams.set('place_request_id', requestId)
     try {
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)

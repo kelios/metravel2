@@ -128,7 +128,7 @@ it('replaces only the invitation anchor, without changing history or map paramet
   const previous = window.location.href
   const previousState = window.history.state
   const state = { key: 'router-state' }
-  const original = '/map?place_request_id=ca782c98-f5ed-4d81-b440-3711f0d72128&radius=60&tag=one&tag=two#map'
+  const original = '/map?place_request_id=ca782c98-f5ed-4d81-b440-3711f0d72128&place_request_region=brest&radius=60&tag=one&tag=two#map'
   const enteredId = new URL(original, previous).searchParams.get('place_request_id')
   try {
     window.history.replaceState(state, '', original)
@@ -141,6 +141,14 @@ it('replaces only the invitation anchor, without changing history or map paramet
     expect(window.location.hash).toBe('#map')
     expect(window.history.state).toEqual(state)
     expect(window.history.length).toBe(length)
+
+    window.history.replaceState(state, '', '/map?place_request_region=brest')
+    await act(async () => { result.current.openRequest(invitation.id) })
+    expect(window.location.search).toBe(`?place_request_id=${invitation.id}`)
+
+    window.history.replaceState(state, '', `/map?place_request_id=${invitation.id}&place_request_region=mogilev`)
+    await act(async () => { result.current.openRequest(invitation.id) })
+    expect(window.location.search).toBe(`?place_request_id=${invitation.id}&place_request_region=mogilev`)
 
     window.history.replaceState(state, '', '/places/help?region=brest')
     await act(async () => { result.current.openRequest(invitation.id) })

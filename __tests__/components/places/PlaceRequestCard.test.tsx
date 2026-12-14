@@ -1,4 +1,5 @@
 import React from 'react'
+import { Platform } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
 import type { PlaceRequest } from '@/api/placeRequests'
@@ -37,6 +38,31 @@ const request: PlaceRequest = {
 }
 
 beforeEach(() => mockPush.mockReset())
+
+it.each([
+  ['web', 'mogilev', 'mogilev'], ['web', null, null], ['web', '../mogilev', null], ['ios', 'mogilev', null],
+])('passes only the selected valid list region to the web map (%s, %s)', async (platform, selectedRegion, expected) => {
+  const prior = Platform.OS
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: platform })
+  try {
+    const view = await render(<PlaceRequestCard
+      request={{ ...request, region: 'brest' }}
+      regionLabel="Брестская область"
+      source="author_page"
+      selectedRegion={selectedRegion}
+    />)
+    await fireEvent.press(view.getByRole('button', { name: /на карте/i }))
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/map',
+      params: {
+        place_request_id: request.id,
+        ...(expected ? { place_request_region: expected } : {}),
+      },
+    })
+  } finally {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: prior })
+  }
+})
 
 it('clamps the place history in a collection and opens the place view on demand', async () => {
   const readMoreHref = `/places/help?source=places&request=${request.id}`
