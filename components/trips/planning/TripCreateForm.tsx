@@ -648,7 +648,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
                 accessibilityRole="radio"
                 accessibilityLabel={TRANSPORT_LABEL[option]}
                 accessibilityState={{ checked: active }}
-                {...webAccessibilityProps({ tabIndex: Platform.OS === 'web' ? (active ? 0 : -1) : undefined })}
+                {...(Platform.OS === 'web' ? webAccessibilityProps({ 'aria-checked': active, tabIndex: active ? 0 : -1 }) : null)}
                 style={[styles.chip, active && styles.chipActive, globalFocusStyles.focusable]}
                 testID={`trip-create-transport-${option}`}
               >
@@ -686,7 +686,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
               accessibilityRole="radio"
               accessibilityLabel={VISIBILITY_LABEL[option]}
               accessibilityState={{ checked: active }}
-              {...webAccessibilityProps({ tabIndex: Platform.OS === 'web' ? (active ? 0 : -1) : undefined })}
+              {...(Platform.OS === 'web' ? webAccessibilityProps({ 'aria-checked': active, tabIndex: active ? 0 : -1 }) : null)}
               style={[styles.chip, active && styles.chipActive, globalFocusStyles.focusable]}
               testID={`trip-create-visibility-${option}`}
             >
