@@ -295,6 +295,9 @@ const MENU_OWN_ITEM_SELECTOR = {
   radio: '[role="radio"]',
 } as const
 
+const languagePreferenceMenuSelector = '[data-testid="header-language-preference-menu"][role="menu"]'
+const isLanguagePreferenceItem = (item: Element) => Boolean(item.closest(languagePreferenceMenuSelector))
+
 const menuItemIsPainted = (element: HTMLElement, panel: HTMLElement) => {
   const view = element.ownerDocument.defaultView
   for (let current: HTMLElement | null = element; current; current = current.parentElement) {
@@ -308,11 +311,15 @@ const menuItemIsPainted = (element: HTMLElement, panel: HTMLElement) => {
 /** Пункты, по которым ходят стрелки. Чужой radiogroup (тема в меню аккаунта) не входит. */
 export const menuOwnItems = (panel: HTMLElement, itemRole: MenuKeyboardItemRole): HTMLElement[] => {
   if (typeof panel.querySelectorAll !== 'function') return []
-  return Array.from(panel.querySelectorAll<HTMLElement>(MENU_OWN_ITEM_SELECTOR[itemRole])).filter((item) => {
+  const languageMenu = panel.querySelector(languagePreferenceMenuSelector)
+  const items = languageMenu
+    ? languageMenu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')
+    : panel.querySelectorAll<HTMLElement>(MENU_OWN_ITEM_SELECTOR[itemRole])
+  return Array.from(items).filter((item) => {
     if (itemRole !== 'radio' && (item.getAttribute('role') === 'radio' || item.closest('[role="radiogroup"]'))) {
       return false
     }
-    if (item.tabIndex < 0 || item.getAttribute('aria-disabled') === 'true') return false
+    if ((!languageMenu && item.tabIndex < 0) || item.getAttribute('aria-disabled') === 'true') return false
     if (item.closest('[hidden], [inert], [aria-hidden="true"]')) return false
     return menuItemIsPainted(item, panel)
   })
@@ -365,10 +372,18 @@ export function MenuKeyboard({ panel, returnFocusRef, itemRole, onDismiss }: Men
     }
   }, [itemRole, panel])
 
+  const dismissLanguageMenuOnTab = React.useCallback((event: KeyboardEvent) => {
+    const currentPanel = panelRef.current
+    if (!(event.target instanceof Element) || !currentPanel?.contains(event.target)
+      || !isLanguagePreferenceItem(event.target)) return null
+    return onDismissRef.current
+  }, [])
+
   useFocusTrap(panelRef, {
     enabled: true,
     initialFocus: initialFocusRef,
     returnFocus: returnFocusRef,
+    onTabExit: dismissLanguageMenuOnTab,
   })
 
   useLayoutEffect(() => {

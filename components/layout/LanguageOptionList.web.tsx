@@ -8,7 +8,7 @@ import type { SupportedLocale } from '@/i18n/config'
 import { parseQuestLocaleHubRoute } from '@/utils/questLocalePath'
 import { localizeQuestCatalogHref } from '@/utils/questLocaleHubs'
 
-type Props = { onChosen?: () => void; testIDPrefix?: string }
+type Props = { onChosen?: () => void; testIDPrefix?: string; webHeaderMenu?: boolean }
 type PreferenceProps = Props & { onLocaleSelected?: (locale: SupportedLocale) => void }
 const PreferenceOptions = require('./LanguageOptionList.tsx').default as React.ComponentType<PreferenceProps>
 
@@ -33,12 +33,14 @@ export default function LanguageOptionList(props: Props) {
       ? <PreferenceOptions {...props} onLocaleSelected={openChosenCatalog(pathname)} />
       : <PreferenceOptions {...props} />
   }
+  const { onChosen, testIDPrefix } = props
   return (
     <QuestVersionLinks
       projection={navigation.projection}
       currentLocale={navigation.locale}
       onSelectLocale={setLocale}
-      {...props}
+      {...(onChosen ? { onChosen } : {})}
+      {...(testIDPrefix ? { testIDPrefix } : {})}
     />
   )
 }

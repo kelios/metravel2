@@ -1,7 +1,8 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useMemo } from 'react'
-import { Platform, StyleSheet, Text, View } from 'react-native'
+import { useMemo, useState } from 'react'
+import { Platform, Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native'
 
+import { translate as i18nT } from '@/i18n'
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { SupportedLocale } from '@/i18n/config'
 import { showLocaleSelectionError } from '@/i18n/languageSelectionFeedback'
@@ -9,11 +10,12 @@ import { getLocaleDisplayCode, getLocaleDisplayName } from '@/i18n/localeLabels'
 import { useThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import RadioPressable from '@/components/ui/RadioPressable'
-import { webViewStyle } from '@/utils/webProps'
+import { webAccessibilityProps, webViewKeyboardProps, webViewStyle } from '@/utils/webProps'
 
 type LanguageOptionListProps = {
   /** Вызывается после выбора (закрыть меню/лист). */
   onChosen?: () => void
+  webHeaderMenu?: boolean
   /** Префикс testID пунктов: шапка — `header-language-option`, «Ещё» — свой. */
   testIDPrefix?: string
   /** После сохранённого выбора: хаб `/{locale}/quests` уходит в каталог выбранного языка (#3217). */
@@ -29,10 +31,14 @@ export default function LanguageOptionList({
   onChosen,
   testIDPrefix = 'header-language-option',
   onLocaleSelected,
+  webHeaderMenu,
 }: LanguageOptionListProps) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const { locale, setLocale, supportedLocales } = useLocale()
+
+  const menu = Platform.OS === 'web' && webHeaderMenu
+  const [focusedLocale, setFocusedLocale] = useState<SupportedLocale | null>(null)
 
   const chooseLocale = (nextLocale: typeof locale) => {
     onChosen?.()
@@ -40,23 +46,12 @@ export default function LanguageOptionList({
   }
 
   return (
-    <View accessibilityRole="radiogroup">
+    <View accessibilityRole={menu ? 'menu' : 'radiogroup'} {...(menu ? { testID: 'header-language-preference-menu', accessibilityLabel: i18nT('common:language.settingTitle') } : {})}>
       {supportedLocales.map((supportedLocale) => {
         const selected = locale === supportedLocale
         const label = getLocaleDisplayName(supportedLocale)
-        return (
-          <RadioPressable
-            key={supportedLocale}
-            onSelect={() => chooseLocale(supportedLocale)}
-            accessibilityLabel={label}
-            accessibilityState={{ checked: selected }}
-            style={({ pressed }) => [
-              styles.option,
-              selected && styles.optionSelected,
-              pressed && styles.optionPressed,
-            ]}
-            testID={`${testIDPrefix}-${supportedLocale}`}
-          >
+        const children = (
+          <>
             <View style={styles.optionCodeSlot}>
               <Text style={[styles.optionCode, selected && styles.optionCodeSelected]}>
                 {getLocaleDisplayCode(supportedLocale)}
@@ -66,6 +61,53 @@ export default function LanguageOptionList({
               {label}
             </Text>
             {selected ? <Feather name="check" size={17} color={colors.primary} /> : null}
+          </>
+        )
+        const onSelect = () => chooseLocale(supportedLocale)
+        const testID = `${testIDPrefix}-${supportedLocale}`
+        const style = ({ pressed }: { pressed: boolean }) => [
+          styles.option,
+          selected && styles.optionSelected,
+          pressed && styles.optionPressed,
+        ]
+        if (menu) {
+          return (
+            <Pressable
+              key={supportedLocale}
+              // Same RN-Web-only role bridge as ListCatalogToolbar and Paper MenuItem.
+              role={'menuitemradio' as PressableProps['role']}
+              {...webAccessibilityProps({
+                'aria-checked': selected,
+                tabIndex: (focusedLocale ?? locale) === supportedLocale ? 0 : -1,
+              })}
+              {...webViewKeyboardProps({
+                onKeyDownCapture: (event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  if (!event.repeat) onSelect()
+                },
+              })}
+              onPress={onSelect}
+              onFocus={() => setFocusedLocale(supportedLocale)}
+              accessibilityLabel={label}
+              style={style}
+              testID={testID}
+            >
+              {children}
+            </Pressable>
+          )
+        }
+        return (
+          <RadioPressable
+            key={supportedLocale}
+            onSelect={onSelect}
+            accessibilityLabel={label}
+            accessibilityState={{ checked: selected }}
+            style={style}
+            testID={testID}
+          >
+            {children}
           </RadioPressable>
         )
       })}

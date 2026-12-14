@@ -11,6 +11,8 @@ interface UseFocusTrapOptions {
   focusContainerWhenEmpty?: boolean;
   returnFocus?: RefObject<HTMLElement | null>;
   onEscape?: () => void;
+  /** Optional menu exit; return the close callback only when the current Tab should dismiss. */
+  onTabExit?: (event: KeyboardEvent) => (() => void) | null;
 }
 
 const activeFocusTraps: HTMLElement[] = [];
@@ -21,7 +23,7 @@ export function useFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
   options: UseFocusTrapOptions = {}
 ) {
-  const { enabled = true, initialFocus, focusContainerWhenEmpty = false, returnFocus, onEscape } = options;
+  const { enabled = true, initialFocus, focusContainerWhenEmpty = false, returnFocus, onEscape, onTabExit } = options;
   const previousActiveElement = useRef<HTMLElement | null>(null);
 
   const effect = Platform.OS === 'web' ? useLayoutEffect : useEffect;
@@ -127,8 +129,27 @@ export function useFocusTrap(
         ? window.requestAnimationFrame(focusInitialElement)
         : null;
 
+    let tabExitTarget: HTMLElement | null = null;
     const handleTab = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || activeFocusTraps.at(-1) !== container) return;
+
+      const anchor = returnFocus?.current;
+      const dismiss = anchor ? onTabExit?.(e) : null;
+      if (anchor && dismiss) {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const scope = activeFocusTraps.at(-2) ?? anchor.ownerDocument.documentElement;
+        const focusable = createFocusablePredicate();
+        const order = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+          .filter((element) => !container.contains(element)
+            && !element.matches(':disabled, [aria-disabled="true"]') && focusable(element))
+          .sort((a, b) => (a.tabIndex || Infinity) - (b.tabIndex || Infinity));
+        const index = order.indexOf(anchor);
+        tabExitTarget = index < 0 ? anchor : order[index + (e.shiftKey ? -1 : 1)] ?? anchor;
+        dismiss();
+        return;
+      }
 
       // Re-read the controls for every key event. RN Web can rerender a
       // Pressable while the dialog is open, so a NodeList captured on mount is
@@ -188,7 +209,7 @@ export function useFocusTrap(
       if (trapIndex >= 0) activeFocusTraps.splice(trapIndex, 1);
 
       // Возвращаем фокус при размонтировании
-      const focusTarget = returnFocusEl || prevActive;
+      const focusTarget = tabExitTarget || returnFocusEl || prevActive;
       if (focusTarget) {
         // RN Web Modal restores its own saved target from a passive-effect
         // cleanup. That cleanup can run after this hook's first post-layout
@@ -218,5 +239,5 @@ export function useFocusTrap(
         }
       }
     };
-  }, [enabled, containerRef, initialFocus, focusContainerWhenEmpty, returnFocus, onEscape]);
+  }, [enabled, containerRef, initialFocus, focusContainerWhenEmpty, returnFocus, onEscape, onTabExit]);
 }

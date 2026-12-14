@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useMemo, useState } from 'react'
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useMemo, useRef, useState } from 'react'
+import { Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 
 import { useLocale } from '@/i18n/LocaleProvider'
 import { getLocaleDisplayCode, getLocaleDisplayName } from '@/i18n/localeLabels'
@@ -25,6 +25,7 @@ export default function LanguageSwitcher({ compact = false }: LanguageSwitcherPr
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const { locale } = useLocale()
+  const triggerRef = useRef<ViewInstance>(null)
   const [visible, setVisible] = useState(false)
   const currentLanguage = getLocaleDisplayName(locale)
   const accessibilityLabel = `${i18nT('common:language.headerLabel')}: ${currentLanguage}`
@@ -33,11 +34,12 @@ export default function LanguageSwitcher({ compact = false }: LanguageSwitcherPr
     <DialogMenu
       visible={visible}
       onDismiss={() => setVisible(false)}
-      {...(Platform.OS === 'web' ? { itemRole: 'radio' as const } : {})}
+      {...(Platform.OS === 'web' ? { itemRole: 'radio' as const, keyboardAnchorRef: triggerRef } : {})}
       accessibilityLabel={i18nT('common:language.settingTitle')}
       contentStyle={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}
       anchor={
         <Pressable
+          ref={triggerRef}
           onPress={() => setVisible(true)}
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
@@ -76,7 +78,7 @@ export default function LanguageSwitcher({ compact = false }: LanguageSwitcherPr
         </Pressable>
       }
     >
-      <LanguageOptionList onChosen={() => setVisible(false)} />
+      <LanguageOptionList {...(Platform.OS === 'web' ? { webHeaderMenu: true } : {})} onChosen={() => setVisible(false)} />
     </DialogMenu>
   )
 }

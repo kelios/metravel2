@@ -3,6 +3,13 @@ import type { Root } from 'react-dom/client'
 let ReactActual: typeof import('react')
 let createRoot: typeof import('react-dom/client').createRoot
 let RN: typeof import('react-native')
+let LanguageOptions: typeof import('@/components/layout/LanguageOptionList').default
+let testLocale = 'en'
+let changeTestLocale: ((locale: string) => void) | undefined
+const selectLanguage = jest.fn(async (locale: string) => {
+  await Promise.resolve()
+  changeTestLocale?.(locale)
+})
 let Menu: typeof import('@/ui/paper').Menu
 
 beforeAll(() => {
@@ -10,6 +17,18 @@ beforeAll(() => {
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   jest.doMock('@/ui/paper', () => require('@/ui/paper.web'))
   jest.doMock('@expo/vector-icons/Feather', () => () => null)
+  jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => new Proxy({}, { get: () => '#123456' }) }))
+  jest.doMock('@/i18n/LocaleProvider', () => ({
+    ...jest.requireActual('@/i18n/LocaleProvider'),
+    useLocale: () => {
+      return { locale: testLocale, setLocale: selectLanguage, supportedLocales: ['ru', 'be', 'uk', 'pl', 'en'] }
+    },
+  }))
+  jest.doMock('@/i18n/localeLabels', () => ({
+    getLocaleDisplayName: (locale: string) => locale,
+    getLocaleDisplayCode: (locale: string) => locale.toUpperCase(),
+  }))
+  LanguageOptions = require('@/components/layout/LanguageOptionList.tsx').default
   ReactActual = require('react')
   ;({ createRoot } = require('react-dom/client'))
   RN = require('react-native')
@@ -295,6 +314,103 @@ it('opens a radio menu on the checked item and keeps arrows on radios', async ()
     expect(document.querySelector('[data-testid="web-menu-panel"]')).toBeNull()
     expect(active()).toBe(trigger)
     expect(select).not.toHaveBeenCalled()
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+    jest.useRealTimers()
+  }
+})
+
+
+it('treats the header language choices as a roving menu inside the dialog', async () => {
+  const { act, createElement, useState } = ReactActual
+  jest.useFakeTimers()
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  selectLanguage.mockClear()
+  const Harness = () => {
+    const [visible, setVisible] = useState(false)
+    const triggerRef = ReactActual.useRef<import('react-native').ViewInstance>(null)
+    const [persistedLocale, setPersistedLocale] = useState('en')
+    testLocale = persistedLocale
+    changeTestLocale = setPersistedLocale
+    return createElement(ReactActual.Fragment, null,
+      createElement('button', { 'data-testid': 'before-language' }),
+      createElement('button', { disabled: true, tabIndex: 0 }),
+      createElement(Menu, {
+      visible,
+      onDismiss: () => setVisible(false),
+      itemRole: 'radio',
+      keyboardAnchorRef: triggerRef,
+      anchor: createElement(RN.Pressable, { ref: triggerRef, testID: 'language-trigger', accessibilityRole: 'button', onPress: () => setVisible(true) }),
+    }, createElement(LanguageOptions, { webHeaderMenu: true, onChosen: () => setVisible(false) })),
+      createElement('button', { 'aria-disabled': true, tabIndex: 0 }),
+      createElement('fieldset', { disabled: true }, createElement('button', { tabIndex: 0 })),
+      createElement('button', { 'data-testid': 'after-language' }))
+  }
+  const active = () => document.activeElement as HTMLElement
+  const get = (locale: string) => document.querySelector<HTMLElement>(`[data-testid="header-language-option-${locale}"]`)!
+  const key = async (value: string, shiftKey = false) => act(async () => {
+    active().dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true, shiftKey }))
+    await jest.advanceTimersByTimeAsync(34)
+  })
+  const open = async (trigger: HTMLElement) => act(async () => {
+    trigger.click()
+    await jest.advanceTimersByTimeAsync(70)
+  })
+
+  try {
+    await act(() => root.render(createElement(Harness)))
+    const trigger = container.querySelector<HTMLElement>('[data-testid="language-trigger"]')!
+    const anchor = container.querySelector<HTMLElement>('[data-testid="web-menu-anchor"]')!
+    jest.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 20, 80, 44))
+    trigger.focus()
+    await open(trigger)
+    expect(active()).toBe(get('en'))
+    expect(get('en').getAttribute('role')).toBe('menuitemradio')
+    expect(get('en').getAttribute('aria-checked')).toBe('true')
+    expect(document.querySelectorAll('[role="menuitemradio"][tabindex="0"]')).toHaveLength(1)
+    await key('ArrowUp')
+    expect(active()).toBe(get('pl'))
+    expect(get('pl').tabIndex).toBe(0)
+    expect(get('en').tabIndex).toBe(-1)
+    expect(get('en').getAttribute('aria-checked')).toBe('true')
+    expect(selectLanguage).not.toHaveBeenCalled()
+    await key('Home')
+    expect(active()).toBe(get('ru'))
+    await key('End')
+    expect(active()).toBe(get('en'))
+    for (const modifier of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
+      const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, ...modifier })
+      await act(() => { active().dispatchEvent(event) })
+      expect(event.defaultPrevented).toBe(false)
+      expect(active()).toBe(get('en'))
+    }
+    await key('Tab')
+    expect(get('en')).toBeNull()
+    expect(active()).toBe(container.querySelector('[data-testid="after-language"]'))
+    await open(trigger)
+    await key('Tab', true)
+    expect(active()).toBe(container.querySelector('[data-testid="before-language"]'))
+    await open(trigger)
+    await key('Escape')
+    expect(active()).toBe(trigger)
+    await open(trigger)
+    await key('ArrowUp')
+    await key('Enter')
+    expect(selectLanguage).toHaveBeenLastCalledWith('pl')
+    expect(active()).toBe(trigger)
+    await open(trigger)
+    expect(active()).toBe(get('pl'))
+    expect(get('pl').getAttribute('aria-checked')).toBe('true')
+    await key('Home')
+    await key(' ')
+    expect(selectLanguage.mock.calls).toEqual([['pl'], ['ru']])
+    await open(trigger)
+    expect(get('ru').getAttribute('aria-checked')).toBe('true')
+    await act(async () => { get('en').click(); await jest.advanceTimersByTimeAsync(70) })
+    expect(selectLanguage.mock.calls).toEqual([['pl'], ['ru'], ['en']])
+    expect(active()).toBe(trigger)
   } finally {
     await act(() => root.unmount())
     container.remove()
