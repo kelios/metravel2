@@ -14,6 +14,7 @@ import {
   trackRegisterCtaImpression,
 } from '@/utils/growthFunnelAnalytics'
 import { translate as i18nT } from '@/i18n'
+import { rememberTravelRegisterBackFocus, TRAVEL_REGISTER_SAVE_CTA } from './travelRegisterBackFocus'
 
 type TravelRegisterCtaSectionProps = {
   redirect?: string
@@ -65,11 +66,13 @@ export const TravelRegisterCtaSection: React.FC<TravelRegisterCtaSectionProps> =
       })
     }
     trackRegisterCtaClicked({ source: 'travel_article', intent: 'favorite', authState: 'guest' })
-    router.push(buildRegistrationHref({
+    const href = buildRegistrationHref({
       fallbackRedirect: redirect,
       intent: 'favorite',
       subject: title,
-    }) as never)
+    })
+    if (Platform.OS === 'web') rememberTravelRegisterBackFocus(href)
+    router.push(href as never)
   }, [imageUrl, redirect, router, title, travelId])
 
   if (isAuthenticated) return null
@@ -94,6 +97,7 @@ export const TravelRegisterCtaSection: React.FC<TravelRegisterCtaSectionProps> =
       </Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
       <Button
+        testID={TRAVEL_REGISTER_SAVE_CTA}
         label={ctaLabel}
         onPress={handlePress}
         variant="primary"
