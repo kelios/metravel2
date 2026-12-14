@@ -148,6 +148,24 @@ describe('AddressListItem (web right panel)', () => {
     restoreWindowStubs();
   });
 
+  it('gives two map places distinct accessible action context without changing visible titles (#4041)', async () => {
+    const previous = Platform.OS;
+    (Platform as any).OS = 'web';
+    try {
+      await renderWithProviders(<>
+        <AddressListItem travel={{ ...baseTravel, address: 'Первое место' }} isMobile={false} />
+        <AddressListItem travel={{ ...baseTravel, id: 2, address: 'Второе место' }} isMobile={false} />
+      </>);
+      for (const name of ['Первое место', 'Второе место']) {
+        const props = mockPlaceListCard.mock.calls.map(([props]) => props).find(props => props.title === name);
+        expect(props?.travelPointActionContextName).toBe(name);
+        expect(props?.inlineActions[0]).toMatchObject({ label: 'Открыть', accessibilityLabel: expect.stringContaining(name) });
+      }
+    } finally {
+      (Platform as any).OS = previous;
+    }
+  });
+
   it('renders UnifiedTravelCard with travel data on web', async () => {
     const prevOs = Platform.OS;
     (Platform as any).OS = 'web';
@@ -266,7 +284,7 @@ describe('AddressListItem (web right panel)', () => {
     );
 
     expect(queryByLabelText('Скопировать координаты')).toBeNull();
-    expect(getAllByLabelText('Открыть страницу').length).toBeGreaterThan(0);
+    expect(getAllByLabelText(/^Открыть страницу/).length).toBeGreaterThan(0);
     expect(getAllByLabelText('Открыть в Google Maps').length).toBeGreaterThan(0);
     expect(queryByLabelText('Открыть в Apple Maps')).toBeNull();
     expect(queryByLabelText('Открыть в Organic Maps')).toBeNull();
@@ -303,7 +321,7 @@ describe('AddressListItem (web right panel)', () => {
       expect(calls.some((v) => v.includes('maps.apple.com'))).toBe(true);
     });
 
-    await fireEvent.press(getAllByLabelText('Открыть страницу')[0]);
+    await fireEvent.press(getAllByLabelText(/^Открыть страницу/)[0]);
     await waitFor(() => {
       const calls = openSpy.mock.calls.map((c: any[]) => String(c?.[0] ?? ''));
       expect(calls.some((v) => v.includes('example.com/article'))).toBe(true);

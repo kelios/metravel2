@@ -1,4 +1,5 @@
 import React from 'react'
+import { Platform } from 'react-native'
 import type Feather from '@expo/vector-icons/Feather'
 
 import PlaceListCard from '@/components/places/PlaceListCard'
@@ -106,6 +107,8 @@ const AddressListItemCard: React.FC<Props> = ({
   cardWidth,
 }) => {
   const categoryLabel = categories.join(', ')
+  const placeTitle = title ?? address ?? ''
+  const webActionContextName = Platform.OS === 'web' ? placeTitle.trim() || undefined : undefined
   // #2776: «12 км от вас» первым — список называется «Места рядом»; время в
   // пути есть только от пользователя (nearbyOrder.ts).
   const distanceBadges = distanceInfo
@@ -126,7 +129,8 @@ const AddressListItemCard: React.FC<Props> = ({
 
   return (
     <PlaceListCard
-      title={title ?? address ?? ''}
+      title={placeTitle}
+      travelPointActionContextName={webActionContextName}
       imageUrl={imgUri}
       categoryLabel={categoryLabel || undefined}
       relatedTravelUrl={urlTravel}
@@ -147,7 +151,13 @@ const AddressListItemCard: React.FC<Props> = ({
       onShare={coord ? openTelegram : undefined}
       mapActions={webMapActions}
       quickActions={quickActions}
-      inlineActions={inlineActions}
+      inlineActions={webActionContextName ? inlineActions.map(action => ({
+        ...action,
+        accessibilityLabel: i18nT('sharedStatic:cardAction.accessibleName', {
+          action: action.accessibilityLabel,
+          name: webActionContextName,
+        }),
+      })) : inlineActions}
       // ♥ на фото = эта точка в «Мои точки» (08.11.2026); у гостя ведёт ко входу (#2778).
       onAddPoint={handleAddPoint}
       isSaved={pointAdded}
