@@ -100,6 +100,7 @@
     "stats:login": "node scripts/google-oauth-login.js",
     "stats:gsc": "node scripts/fetch-gsc-stats.js",
     "stats:seo:weekly": "node scripts/seo-weekly-report.js",
+    "stats:behavior": "node scripts/site-behavior-report.js",
     "stale-facts:scan": "node scripts/stale-facts-scan.js",
     "stats:gsc:json": "node scripts/fetch-gsc-stats.js --json",
     "stats:ga4": "node scripts/fetch-ga4-stats.js",

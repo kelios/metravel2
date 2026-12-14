@@ -1,0 +1,345 @@
+// Чистые построители недельного отчёта «поведение посетителей» (stats:behavior).
+//
+// Зачем. Дайджесты GSC и GA4 жили раздельно: GSC знает, по какому запросу
+// человек пришёл, GA4 — ушёл ли он сразу. Вопрос владельца «открыл статью по
+// запросу, она не подошла — какую править» отвечается только их склейкой по
+// странице. Здесь вся логика без сети, чтобы пороги проверялись тестом.
+//
+// Ограничения, которые отчёт печатает сам, а не прячет:
+// - GA4 видит только давших согласие на аналитику (utils/consent.ts), поэтому
+//   доля отказов — оценка по выборке, а число сессий — нижняя граница.
+//   Покрытие = сессии GA4 из google / клики GSC по той же странице.
+// - GSC за последние ~3 дня предварительный (dataState: 'all').
+
+const DAY = 86400000
+const iso = (d) => d.toISOString().slice(0, 10)
+const SITE_HOST = /^(www\.)?metravel\.by$/i
+
+// Пороги одной таблицы — здесь, чтобы тест держал их явно.
+const THRESHOLDS = {
+  disappointMinClicks: 5, // клики GSC за неделю, ниже — шум
+  disappointMinGaSessions: 3, // сессии GA4 из поиска на лендинге
+  disappointEngagedRate: 0.5, // доля вовлечённых сессий ниже — «не подошла»
+  disappointEngagementSec: 10, // или почти нулевое вовлечение на сессию
+  snippetMinImpressions: 50,
+  snippetMaxPosition: 8,
+  snippetMaxCtr: 0.015,
+  dropMinPrevClicks: 5,
+  dropRatio: 0.5,
+  browserMinSessions: 10,
+  browserBounceFactor: 1.5,
+}
+
+/** Последняя полная неделя Пн–Вс по календарю Минска и предыдущая. */
+function lastFullWeeks(weekEnd, now = new Date()) {
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Minsk' }).format(now)
+  const todayMs = Date.parse(today)
+  let end
+  if (weekEnd !== undefined) {
+    end = new Date(weekEnd)
+    if (!Number.isFinite(+end) || iso(end) !== weekEnd || end.getUTCDay() !== 0 || +end >= todayMs) {
+      throw new Error('--week-end должен быть прошедшим воскресеньем YYYY-MM-DD')
+    }
+  } else {
+    const t = new Date(todayMs - DAY)
+    end = new Date(+t - t.getUTCDay() * DAY)
+  }
+  const week = (offset) => ({
+    startDate: iso(new Date(+end - (offset + 6) * DAY)),
+    endDate: iso(new Date(+end - offset * DAY)),
+  })
+  return { previous: week(7), current: week(0) }
+}
+
+/**
+ * GSC отдаёт полный URL (sc-domain: http/https, www), GA4 — путь. Ключ
+ * склейки — декодированный путь без слеша в конце; чужой хост остаётся URL.
+ */
+function pagePath(url) {
+  if (!url) return ''
+  let path = String(url)
+  const absolute = /^https?:\/\/([^/?#]+)/i.exec(path)
+  if (absolute && SITE_HOST.test(absolute[1])) path = path.slice(absolute[0].length)
+  path = path.split('?')[0].split('#')[0]
+  try {
+    path = decodeURI(path)
+  } catch {
+    // Битая %-последовательность: оставляем как пришла.
+  }
+  if (path.length > 1) path = path.replace(/\/+$/, '')
+  return path || '/'
+}
+
+/**
+ * Строки GSC [page] → одна строка на путь: варианты со слешем, www или
+ * параметрами суммируются, позиция взвешивается по показам.
+ */
+function pagesByPath(rows) {
+  const map = new Map()
+  for (const r of rows || []) {
+    const path = pagePath(r.keys[0])
+    const acc = map.get(path) || { path, clicks: 0, impressions: 0, weightedPosition: 0 }
+    acc.clicks += r.clicks
+    acc.impressions += r.impressions
+    acc.weightedPosition += r.position * r.impressions
+    map.set(path, acc)
+  }
+  return [...map.values()].map(({ weightedPosition, ...a }) => ({
+    ...a,
+    ctr: a.impressions ? a.clicks / a.impressions : 0,
+    position: a.impressions ? weightedPosition / a.impressions : null,
+  }))
+}
+
+const num = (v) => {
+  const n = Number(v)
+  return Number.isFinite(n) ? n : 0
+}
+
+/** Строки GA4 runReport → объекты с именами измерений и метрик. */
+function gaRows(response, dimensions, metrics) {
+  return (response?.rows || []).map((r) => ({
+    ...Object.fromEntries(dimensions.map((d, i) => [d, r.dimensionValues?.[i]?.value ?? '(not set)'])),
+    ...Object.fromEntries(metrics.map((m, i) => [m, num(r.metricValues?.[i]?.value)])),
+  }))
+}
+
+function gscTotals(response) {
+  const r = response?.rows?.[0]
+  return r ? { clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position } : { clicks: 0, impressions: 0, ctr: 0, position: null }
+}
+
+/** Топ запросов по странице из ответа GSC с измерениями [query, page]. */
+function queriesByPage(queryPageRows, limit = 5) {
+  const map = new Map()
+  for (const r of queryPageRows || []) {
+    const path = pagePath(r.keys[1])
+    if (!map.has(path)) map.set(path, new Map())
+    // Один запрос к вариантам пути (/a и /a/) — одна строка, как в pagesByPath.
+    const byQuery = map.get(path)
+    const q = byQuery.get(r.keys[0]) || { query: r.keys[0], clicks: 0, impressions: 0, weightedPosition: 0 }
+    q.clicks += r.clicks
+    q.impressions += r.impressions
+    q.weightedPosition += r.position * r.impressions
+    byQuery.set(r.keys[0], q)
+  }
+  for (const [path, byQuery] of map) {
+    const list = [...byQuery.values()].map(({ weightedPosition, ...q }) => ({ ...q, position: q.impressions ? weightedPosition / q.impressions : null }))
+    list.sort((a, b) => b.impressions - a.impressions || b.clicks - a.clicks)
+    map.set(path, list.slice(0, limit))
+  }
+  return map
+}
+
+/**
+ * Лендинги из поиска, которые не удержали человека.
+ * gaLanding — строки GA4 [landingPage, sessionSource] с sessions,
+ * engagedSessions, userEngagementDuration; gscPages — строки GSC [page].
+ */
+function disappointingLandings(gscPages, gaLanding, queryMap, t = THRESHOLDS) {
+  const ga = new Map()
+  for (const r of gaLanding) {
+    if (!/^(google|yandex(\.[a-z.]+)?|ya\.ru|bing|duckduckgo)$/i.test(r.sessionSource)) continue
+    const path = pagePath(r.landingPage)
+    const acc = ga.get(path) || { sessions: 0, googleSessions: 0, engaged: 0, engagementSec: 0 }
+    acc.sessions += r.sessions
+    if (/^google$/i.test(r.sessionSource)) acc.googleSessions += r.sessions
+    acc.engaged += r.engagedSessions
+    acc.engagementSec += r.userEngagementDuration
+    ga.set(path, acc)
+  }
+  const out = []
+  for (const row of pagesByPath(gscPages)) {
+    const { path } = row
+    if (row.clicks < t.disappointMinClicks) continue
+    const g = ga.get(path)
+    if (!g || g.sessions < t.disappointMinGaSessions) continue
+    const engagedRate = g.engaged / g.sessions
+    const secPerSession = g.engagementSec / g.sessions
+    if (engagedRate >= t.disappointEngagedRate && secPerSession >= t.disappointEngagementSec) continue
+    out.push({
+      path,
+      gscClicks: row.clicks,
+      position: row.position,
+      gaSearchSessions: g.sessions,
+      coverage: g.googleSessions / row.clicks, // GSC знает только Google
+      engagedRate,
+      secPerSession,
+      queries: queryMap.get(path) || [],
+    })
+  }
+  return out.sort((a, b) => b.gscClicks - a.gscClicks)
+}
+
+/** Высокие позиции, но сниппет не кликают: правка title/description. */
+function unclickedSnippets(gscPages, queryMap, t = THRESHOLDS) {
+  return pagesByPath(gscPages)
+    .filter((r) => r.impressions >= t.snippetMinImpressions && r.position <= t.snippetMaxPosition && r.ctr < t.snippetMaxCtr)
+    .map((r) => ({ ...r, queries: queryMap.get(r.path) || [] }))
+    .sort((a, b) => b.impressions - a.impressions)
+}
+
+/** Страницы, потерявшие клики относительно прошлой недели. */
+function clickDrops(currentPages, previousPages, t = THRESHOLDS) {
+  const now = new Map(pagesByPath(currentPages).map((r) => [r.path, r]))
+  return pagesByPath(previousPages)
+    .filter((p) => p.clicks >= t.dropMinPrevClicks)
+    .map((p) => {
+      const { path } = p
+      const c = now.get(path)
+      return { path, previousClicks: p.clicks, clicks: c?.clicks ?? 0, previousPosition: p.position, position: c?.position ?? null }
+    })
+    .filter((r) => r.clicks <= r.previousClicks * t.dropRatio)
+    .sort((a, b) => b.previousClicks - b.clicks - (a.previousClicks - a.clicks))
+}
+
+/** Браузеры/ОС с отказами заметно выше среднего по сайту. */
+function browserOutliers(browserRows, t = THRESHOLDS) {
+  const total = browserRows.reduce((s, r) => s + r.sessions, 0)
+  const engaged = browserRows.reduce((s, r) => s + r.engagedSessions, 0)
+  if (!total) return { siteBounce: null, rows: [] }
+  const siteBounce = 1 - engaged / total
+  const rows = browserRows
+    .filter((r) => r.sessions >= t.browserMinSessions)
+    .map((r) => ({ browser: r.browser, os: r.operatingSystem, sessions: r.sessions, bounce: 1 - r.engagedSessions / r.sessions }))
+    .filter((r) => r.bounce >= siteBounce * t.browserBounceFactor)
+    .sort((a, b) => b.sessions - a.sessions)
+  return { siteBounce, rows }
+}
+
+/** Воронки из событий GA4: доли считаются только внутри одной воронки. */
+const FUNNELS = {
+  quest: ['quest_view', 'quest_start', 'quest_point_1_done', 'quest_progress_50', 'quest_finish'],
+  questGuestGate: ['quest_guest_gate_view', 'quest_guest_gate_register_click', 'quest_guest_gate_login_click', 'quest_guest_progress_migrated'],
+  registration: ['registration_view', 'registration_submit', 'registration_complete', 'registration_error'],
+  travelSearch: ['search_submit', 'search_zero_results', 'search_result_click'],
+}
+
+function funnels(eventRows) {
+  const byName = new Map(eventRows.map((r) => [r.eventName, r]))
+  return Object.fromEntries(Object.entries(FUNNELS).map(([key, names]) => [key, names.map((name) => ({
+    event: name,
+    count: byName.get(name)?.eventCount ?? 0,
+    users: byName.get(name)?.totalUsers ?? 0,
+  }))]))
+}
+
+const pct = (v, digits = 0) => (v == null || !Number.isFinite(v) ? '—' : (100 * v).toFixed(digits) + '%')
+const delta = (a, b) => (a ? ((b - a) / a >= 0 ? '+' : '') + Math.round((100 * (b - a)) / a) + '%' : '—')
+// Запрос GSC или путь с «|» иначе разорвал бы строку таблицы Markdown.
+const cell = (text) => String(text).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s+/g, ' ')
+const short = (path, max = 90) => cell(path.length > max ? path.slice(0, max - 1) + '…' : path)
+const queryList = (qs) => qs.slice(0, 4).map((q) => `«${cell(q.query)}» ${q.impressions}/${q.clicks}`).join('; ') || '—'
+const ratio = (a, b) => (b ? a / b : null)
+const round = (v, digits = 0) => (v == null ? '—' : v.toFixed(digits))
+
+/**
+ * GSC относит клики к дню по Калифорнии и дописывает их ~3 дня. Неделя,
+ * кончившаяся позже этого порога, сравнивается с полной прошлой неделей
+ * неравноправно — раздел падений помечается как предварительный.
+ */
+function gscPreliminary(endDate, now = new Date()) {
+  const la = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Los_Angeles' }).format(now)
+  return endDate > iso(new Date(Date.parse(la) - 3 * DAY))
+}
+
+function formatReport(r) {
+  const { current: c, previous: p } = r
+  const L = []
+  L.push(`# Поведение посетителей metravel.by: ${c.period.startDate} — ${c.period.endDate}`, '')
+  L.push(`Сравнение с ${p.period.startDate} — ${p.period.endDate}. Источники: GSC \`${r.site}\` (dataState=all, последние ~3 дня предварительные), GA4 \`${r.property}\` (только посетители с согласием на аналитику).`, '')
+  L.push('## Итоги недели', '', '| Показатель | Прошлая | Эта | Δ |', '|---|---:|---:|---:|')
+  const rows = [
+    ['Клики из Google (GSC)', p.gsc.clicks, c.gsc.clicks],
+    ['Показы в Google (GSC)', p.gsc.impressions, c.gsc.impressions],
+    ['Пользователи GA4', p.ga.activeUsers, c.ga.activeUsers],
+    ['Сессии GA4', p.ga.sessions, c.ga.sessions],
+    ['Просмотры GA4', p.ga.screenPageViews, c.ga.screenPageViews],
+  ]
+  for (const [name, a, b] of rows) L.push(`| ${name} | ${a} | ${b} | ${delta(a, b)} |`)
+  L.push(`| Вовлечённые сессии GA4 | ${pct(p.ga.engagementRate)} | ${pct(c.ga.engagementRate)} | |`)
+  L.push(`| Средняя позиция GSC | ${round(p.gsc.position, 1)} | ${round(c.gsc.position, 1)} | |`, '')
+  L.push(`Покрытие GA4: ${c.ga.googleSessions} сессий из google на ${c.gsc.clicks} кликов GSC = ${pct(ratio(c.ga.googleSessions, c.gsc.clicks))}. Остальные посетители отклонили аналитику или блокируют счётчик.`, '')
+
+  L.push('## Пришли из поиска и не задержались', '', `Клики GSC ≥ ${THRESHOLDS.disappointMinClicks}, сессий GA4 из поиска ≥ ${THRESHOLDS.disappointMinGaSessions}, вовлечённых < ${pct(THRESHOLDS.disappointEngagedRate)} или < ${THRESHOLDS.disappointEngagementSec} с на сессию. Что проверить: виден ли ответ на запрос на первом экране телефона.`, '')
+  if (!r.disappointing.length) L.push('Таких страниц нет.', '')
+  else {
+    L.push('| Страница | Клики GSC | Поз. | Сессии GA4 | Вовлечены | с/сессию | Запросы (показы/клики) |', '|---|---:|---:|---:|---:|---:|---|')
+    for (const d of r.disappointing) L.push(`| ${short(d.path)} | ${d.gscClicks} | ${round(d.position, 1)} | ${d.gaSearchSessions} | ${pct(d.engagedRate)} | ${Math.round(d.secPerSession)} | ${queryList(d.queries)} |`)
+    L.push('')
+  }
+  L.push('## Высоко в выдаче, но не кликают', '', `Показы ≥ ${THRESHOLDS.snippetMinImpressions}, позиция ≤ ${THRESHOLDS.snippetMaxPosition}, CTR < ${pct(THRESHOLDS.snippetMaxCtr, 1)}. Что править: title и description под формулировку запроса.`, '')
+  if (!r.snippets.length) L.push('Таких страниц нет.', '')
+  else {
+    L.push('| Страница | Показы | Клики | CTR | Поз. | Запросы (показы/клики) |', '|---|---:|---:|---:|---:|---|')
+    for (const s of r.snippets) L.push(`| ${short(s.path)} | ${s.impressions} | ${s.clicks} | ${pct(s.ctr, 1)} | ${round(s.position, 1)} | ${queryList(s.queries)} |`)
+    L.push('')
+  }
+  L.push('## Потеряли клики к прошлой неделе', '')
+  if (r.gscPreliminary) L.push(`⚠️ Предварительно: последние дни недели в GSC ещё дописываются, падение может оказаться ложным. Финальная проверка — тот же запуск с \`--week-end ${c.period.endDate}\` через 3 дня.`, '')
+  if (!r.drops.length) L.push('Падений вдвое и больше нет.', '')
+  else {
+    L.push('| Страница | Клики было → стало | Позиция было → стало |', '|---|---:|---:|')
+    for (const d of r.drops) L.push(`| ${short(d.path)} | ${d.previousClicks} → ${d.clicks} | ${round(d.previousPosition, 1)} → ${round(d.position, 1)} |`)
+    L.push('')
+  }
+  L.push('## Браузеры с отказами выше среднего', '', `Средний отказ по сайту: ${pct(r.browsers.siteBounce)}. Порог — в ${THRESHOLDS.browserBounceFactor} раза выше при ≥ ${THRESHOLDS.browserMinSessions} сессиях. Высокий отказ в одном браузере — повод открыть сайт в нём.`, '')
+  if (!r.browsers.rows.length) L.push('Выбросов нет.', '')
+  else for (const b of r.browsers.rows) L.push(`- ${b.browser} / ${b.os}: ${b.sessions} сессий, отказ ${pct(b.bounce)}`)
+  L.push('', '## Воронки (события GA4, событие · раз · пользователей)', '')
+  const titles = { quest: 'Квест', questGuestGate: 'Гостевой гейт квеста', registration: 'Регистрация на сайте', travelSearch: 'Поиск маршрутов' }
+  for (const [key, steps] of Object.entries(r.funnels)) {
+    L.push(`- ${titles[key]}: ` + steps.map((s) => `${s.event} ${s.count}·${s.users}`).join(' → '))
+  }
+  L.push('', '## Страницы-входы (GA4, все источники)', '', '| Вход | Сессии | Вовлечены | с/сессию | Просмотров/сессию |', '|---|---:|---:|---:|---:|')
+  for (const l of r.landings) L.push(`| ${short(l.path)} | ${l.sessions} | ${pct(l.engagedRate)} | ${round(l.secPerSession)} | ${round(l.viewsPerSession, 1)} |`)
+  L.push('', '## Чего отчёт не видит', '', ...r.gaps.map((g) => `- ${g}`))
+  return L.join('\n')
+}
+
+/** Сводка лендингов по всем источникам: топ по сессиям. */
+function landingTable(rows, limit = 15) {
+  const map = new Map()
+  for (const r of rows) {
+    const path = pagePath(r.landingPage)
+    const acc = map.get(path) || { path, sessions: 0, engaged: 0, sec: 0, views: 0 }
+    acc.sessions += r.sessions
+    acc.engaged += r.engagedSessions
+    acc.sec += r.userEngagementDuration
+    acc.views += r.screenPageViews
+    map.set(path, acc)
+  }
+  return [...map.values()]
+    .sort((a, b) => b.sessions - a.sessions)
+    .slice(0, limit)
+    // Строка «(not set)» бывает с 0 сессий при ненулевом вовлечении — без деления.
+    .map((a) => ({ path: a.path, sessions: a.sessions, engagedRate: ratio(a.engaged, a.sessions), secPerSession: ratio(a.sec, a.sessions), viewsPerSession: ratio(a.views, a.sessions) }))
+}
+
+const GAPS = [
+  'Ошибки JavaScript, сбои загрузки чанков и неудачные запросы к API на сайте никуда не отправляются (у приложений есть /api/app-telemetry/crashes/, у web — нет).',
+  'Дошёл ли посетитель до ответа в статье («Коротко»): события показа этого блока нет, видна только общая глубина прокрутки content_scroll_depth.',
+  'registration_error не несёт причину от сервера (занятый email, лимит, 5xx) — только error_type=api.',
+  'Яндекс.Метрику этот отчёт не читает: с токеном (YANDEX_METRIKA_TOKEN или .secrets/yandex-metrika-token) она есть в npm run stats:summary, записи Вебвизора — только в интерфейсе Метрики.',
+  'Приложения (Android/iOS) в GA4 не видны: их события — в прод-базе (app_telemetry), воронка квестов по всем платформам — npm run quest:funnel.',
+]
+
+module.exports = {
+  THRESHOLDS,
+  FUNNELS,
+  GAPS,
+  lastFullWeeks,
+  gscPreliminary,
+  pagePath,
+  pagesByPath,
+  gaRows,
+  gscTotals,
+  queriesByPage,
+  disappointingLandings,
+  unclickedSnippets,
+  clickDrops,
+  browserOutliers,
+  funnels,
+  landingTable,
+  formatReport,
+}
