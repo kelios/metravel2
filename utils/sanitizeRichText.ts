@@ -1,19 +1,16 @@
 import sanitizeHtml, { Attributes } from 'sanitize-html'
 
 import { buildPrintImageUrl, PRINT_IMAGE_INLINE_WIDTH } from '@/utils/printImageUrl'
+import {
+  DEFAULT_EMBED_IFRAME_ALLOW,
+  filterEmbedIframeAllow,
+  normalizeEmbedIframeSrc,
+} from '@/utils/richTextEmbedPolicy'
 import { normalizeQuillListMarkup } from '@/utils/richTextLists'
 import { transformRichTextStyle } from '@/utils/richTextStyleFilter'
 import { isWeservImageUrl, unwrapWeservImageUrl } from '@/utils/weservImageUrl'
 import { isMetravelMediaHostname } from '@/utils/webResourceHints'
 
-const ALLOWED_IFRAME_HOSTS = [
-  'youtube.com',
-  'youtube-nocookie.com',
-  'youtu.be',
-  'player.vimeo.com',
-  'www.google.com',
-  'instagram.com',
-]
 const ALLOWED_SCHEMES = ['http', 'https', 'mailto']
 const DIMENSION_RE = /^\d+(\.\d+)?(px|%)?$/i
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpe?g|gif|webp|avif);base64,/i
@@ -258,23 +255,8 @@ function normalizeRichImageSrc(value?: string, options?: { preferConfiguredFirst
 }
 
 const allowedSchemesByTag: sanitizeHtml.IOptions['allowedSchemesByTag'] = {
-  iframe: ['http', 'https'],
+  iframe: ['https'],
   img: ['http', 'https', 'data', 'blob'],
-}
-
-function isAllowedHostOrSubdomain(hostname: string, allowedHost: string) {
-  return hostname === allowedHost || hostname.endsWith(`.${allowedHost}`)
-}
-
-function isAllowedIframe(src?: string) {
-  if (!src) return false
-  try {
-    const url = new URL(src, 'https://metravel.by')
-    const hostname = url.hostname.toLowerCase()
-    return ALLOWED_IFRAME_HOSTS.some((host) => isAllowedHostOrSubdomain(hostname, host))
-  } catch {
-    return false
-  }
 }
 
 function normalizeUrl(value?: string) {
@@ -453,8 +435,8 @@ function sanitizeRichTextInternal(
         return { tagName: 'img', attribs: result }
       },
       iframe: (_tag: string, attribs: Attributes) => {
-        const src = normalizeUrl(attribs.src)
-        if (!src || !isAllowedIframe(src)) {
+        const src = normalizeEmbedIframeSrc(attribs.src)
+        if (!src) {
           return { tagName: 'div', text: '', attribs: {} }
         }
         const height = normalizeDimension(attribs.height)
@@ -464,9 +446,7 @@ function sanitizeRichTextInternal(
           attribs: {
             src,
             title: attribs.title || 'Embedded content',
-            allow:
-              attribs.allow ||
-              'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture',
+            allow: filterEmbedIframeAllow(attribs.allow) ?? DEFAULT_EMBED_IFRAME_ALLOW,
             allowfullscreen: 'true',
             frameborder: '0',
             loading: 'lazy',

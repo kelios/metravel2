@@ -13,6 +13,7 @@ import {
   type DeferredImageReserve,
   type DeferredImageSourcesResolver,
 } from '@/utils/inertHtmlDeferredImages'
+import { filterEmbedIframeAllow, normalizeEmbedIframeSrc } from '@/utils/richTextEmbedPolicy'
 
 /**
  * #3202: последний рубеж перед web-стоком rich-text.
@@ -48,9 +49,6 @@ const URL_ATTRIBUTES = new Set([
   'href', 'src', 'xlink:href', 'formaction', 'action', 'poster', 'background', 'cite', 'data',
   'longdesc', 'lowsrc', 'dynsrc', 'ping', 'codebase', 'manifest', 'itemid',
 ])
-// Зеркалит ALLOWED_IFRAME_HOSTS полного санитайзера (utils/sanitizeRichText.ts).
-const ALLOWED_IFRAME_SRC_RE =
-  /^https?:\/\/(?:www\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be|player\.vimeo\.com|instagram\.com|google\.com)\//i
 
 // Именованные ссылки, которыми можно собрать схему URL: буквы схемы именованными
 // ссылками не записываются, остаются разделитель и пробельные символы.
@@ -146,9 +144,26 @@ const sanitizeAttributes = (tagName: string, attrs: readonly HtmlAttribute[]): H
   return out
 }
 
-const isAllowedIframe = (attrs: readonly HtmlAttribute[]): boolean => {
-  const src = attrs.find((attr) => attr.name === 'src')?.value
-  return typeof src === 'string' && ALLOWED_IFRAME_SRC_RE.test(decodeUrlReferences(src).trim())
+/**
+ * Атрибуты разрешённого встраивания (политика — `utils/richTextEmbedPolicy.ts`) или `null`:
+ * `src` — нормализованный `https:`-адрес, `allow` — только функции плеера из списка.
+ */
+const toEmbedIframeAttributes = (attrs: readonly HtmlAttribute[]): HtmlAttribute[] | null => {
+  const rawSrc = attrs.find((attr) => attr.name === 'src')?.value
+  const src = typeof rawSrc === 'string' ? normalizeEmbedIframeSrc(decodeUrlReferences(rawSrc)) : null
+  if (!src) return null
+  const out: HtmlAttribute[] = []
+  for (const attr of attrs) {
+    if (attr.name === 'src') {
+      out.push({ name: 'src', value: toAttributeValue(src) })
+    } else if (attr.name === 'allow') {
+      const allow = attr.value === null ? null : filterEmbedIframeAllow(decodeUrlReferences(attr.value))
+      if (allow) out.push({ name: 'allow', value: allow })
+    } else {
+      out.push(attr)
+    }
+  }
+  return out
 }
 
 export type InertHtmlOptions = {
@@ -228,7 +243,8 @@ export function toInertHtml(html: string | null | undefined, options?: InertHtml
         const context = imageContext?.(token, index)
         const attrs = sanitizeAttributes(name, name === 'img' && reserveImage ? reserveImage(token.attrs) : token.attrs)
         if (name === 'iframe') {
-          if (isAllowedIframe(attrs)) out += `${serializeStartTag(name, attrs)}</iframe>`
+          const embedAttrs = toEmbedIframeAttributes(attrs)
+          if (embedAttrs) out += `${serializeStartTag(name, embedAttrs)}</iframe>`
           break
         }
         if (name === 'img' && deferImages) {

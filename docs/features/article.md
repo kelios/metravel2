@@ -114,9 +114,13 @@ TTL 24 ч). Контракт черновиков полностью описа�
 `utils/sanitizeRichText.ts` держит allowlist тегов и:
 
 - разрешённые схемы `http`, `https`, `mailto`;
-- allowlist хостов iframe: `youtube.com`, `youtube-nocookie.com`, `youtu.be`,
-  `player.vimeo.com`, `www.google.com`, `instagram.com` — всё остальное
-  вырезается;
+- политику iframe из `utils/richTextEmbedPolicy.ts` — единый источник и для
+  последнего рубежа `utils/inertHtml.ts`: только `https` (`http` поднимается
+  до `https`), хост `youtube.com`, `youtube-nocookie.com`, `youtu.be`,
+  `player.vimeo.com`, `instagram.com` или их поддомен, `www.google.com` —
+  только карты (`/maps`, `/maps/…`); `allow` автора сводится к функциям плеера
+  без списков origin (камера, микрофон, геолокация встраиванию не
+  делегируются); всё остальное вырезается;
 - нормализацию адресов картинок: разворачивание weserv-обёрток
   (`unwrapWeservImageUrl`) и приведение к первопартийным медиа-роутам
   (`/gallery`, `/travel-image`, `/travel-description-image`, `/address-image`).
