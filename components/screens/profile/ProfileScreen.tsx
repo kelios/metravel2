@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { useFavorites } from '@/context/FavoritesContext';
+import { useFavoritesCollection } from '@/hooks/useFavoritesData';
 import { type ProfileTabKey } from '@/components/profile/ProfileTabs';
 import {
   type ProfileTravelEngagementMetricKey,
@@ -118,6 +119,9 @@ export default function ProfileScreen() {
     travelsCount: initialTabCounts?.travels ?? liveTravelsCount ?? null,
   }), [collectionStats, initialTabCounts?.travels, liveTravelsCount]);
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('travels');
+  const showFavorites = activeTab === 'favorites';
+  const favoritesRead = useFavoritesCollection(isFocused && showFavorites);
+
   const [worldMapGestureActive, setWorldMapGestureActive] = useState(false);
   const { data: myAchievements } = useMyAchievements({ enabled: activeTab === 'overview' });
   const badgesCount = myAchievements?.rank?.badgesCount ?? 0;
@@ -820,7 +824,18 @@ export default function ProfileScreen() {
     );
   }
 
-  const isTravelsTabLoading = isProfileTravelTab(activeTab) && listLoading;
+  const showFavoritesLoadState = showFavorites && currentData.length === 0;
+  const isTravelsTabLoading = (isProfileTravelTab(activeTab) && listLoading)
+    || (showFavoritesLoadState && !favoritesRead.isError && (favoritesRead.isPending || favoritesRead.isFetching));
+  const favoritesEmptyState = showFavoritesLoadState && favoritesRead.isError ? {
+    icon: 'alert-circle' as const,
+    title: i18nT('sharedStatic:myTravels.loadFailedTitle'),
+    variant: 'error' as const,
+    action: {
+      label: i18nT('sharedStatic:errors.retry'),
+      onPress: () => { if (isFocused && authReady && isAuthenticated && userId) void favoritesRead.refetch(); },
+    },
+  } : null;
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -830,7 +845,7 @@ export default function ProfileScreen() {
         colors={colors}
         contentPaddingBottom={asBottomDimension(contentPaddingBottom)}
         listHeader={ListHeader}
-        emptyStateProps={emptyStateProps}
+        emptyStateProps={favoritesEmptyState ?? emptyStateProps}
         currentData={currentData}
         isSectionTab={isSectionTab}
         isTravelsTabLoading={isTravelsTabLoading}

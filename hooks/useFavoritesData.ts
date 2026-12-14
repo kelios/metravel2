@@ -125,13 +125,27 @@ export const isFavoriteInCache = (
 ): boolean => readFavorites(userId).some((f) => f.id === id && f.type === type);
 
 /** Ленивый догруз серверного избранного (замена ensureServerData('favorites')). */
+const favoritesStaleTime = 5 * 60 * 1000;
+
+/** On-demand collection reader; the other consumers remain cache-only. */
+export function useFavoritesCollection(active: boolean) {
+  const { authReady, isAuthenticated, userId } = useAuth();
+  const ownerId = authReady && isAuthenticated ? userId : null;
+  return useQuery({
+    queryKey: queryKeys.favorites(ownerId),
+    queryFn: favoritesQueryFn(ownerId),
+    enabled: active && Boolean(ownerId),
+    staleTime: favoritesStaleTime,
+  });
+}
+
 export async function ensureFavoritesServerData(userId: string | null): Promise<void> {
   const client = getActiveQueryClient();
   if (!client || !userId) return;
   await client.fetchQuery({
     queryKey: queryKeys.favorites(userId),
     queryFn: favoritesQueryFn(userId),
-    staleTime: 5 * 60 * 1000,
+    staleTime: favoritesStaleTime,
   });
 }
 

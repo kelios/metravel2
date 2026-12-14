@@ -3,7 +3,7 @@
 // добавляет инварианты миграции: identity-isolation, in-flight дедуп, откат.
 
 import React from 'react';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.mock('@/api/travelsFavorites', () => ({
@@ -16,11 +16,12 @@ jest.mock('@/api/user', () => ({
   fetchUserFavoriteTravels: jest.fn(async () => []),
 }));
 
-const authRef = { isAuthenticated: true, userId: 'user-1' as string | null };
+const authRef = { authReady: true, isAuthenticated: true, userId: 'user-1' as string | null };
 jest.mock('@/context/AuthContext', () => ({ useAuth: () => authRef }));
 
 import {
   useFavoritesData,
+  useFavoritesCollection,
   addFavorite,
   removeFavorite,
   clearFavorites,
@@ -50,6 +51,7 @@ const read = (userId: string | null) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  authRef.authReady = true;
   authRef.isAuthenticated = true;
   authRef.userId = 'user-1';
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -259,5 +261,49 @@ describe('useFavoritesData (reactive read)', () => {
     const { result: guestResult } = await renderHook(() => useFavoritesData(), { wrapper });
     await waitFor(() => expect(guestResult.current).toHaveLength(1));
     expect(guestResult.current[0].id).toBe(99);
+  });
+});
+
+describe('profile favorites collection (#4123)', () => {
+  const wrapper = ({ children }: React.PropsWithChildren) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+
+  it('only reads active authenticated collections and deduplicates standalone ensure', async () => {
+    authRef.isAuthenticated = false;
+    const { result, rerender } = await renderHook(({ active }) => useFavoritesCollection(active), { wrapper, initialProps: { active: true } });
+    expect(mockFetch).not.toHaveBeenCalled(); // stale userId while guest
+    authRef.isAuthenticated = true;
+    authRef.authReady = false;
+    await rerender({ active: true });
+    expect(mockFetch).not.toHaveBeenCalled();
+    authRef.authReady = true;
+    await rerender({ active: false });
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    let finish!: (value: any) => void;
+    mockFetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await rerender({ active: true });
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+    expect(result.current.isPending).toBe(true);
+    const standalone = ensureFavoritesServerData('user-1');
+    await act(async () => { finish([serverDto(1),serverDto(2),serverDto(3)]); await standalone; });
+    await waitFor(() => expect(result.current.data?.map(item => item.id)).toEqual([1,2,3]));
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not expose late user A results after switching to B and retries only B', async () => {
+    let finishA!: (value: any) => void;
+    mockFetch.mockImplementationOnce(() => new Promise(resolve => { finishA = resolve; }));
+    const { result, rerender } = await renderHook(() => useFavoritesCollection(true), { wrapper });
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('user-1'));
+    authRef.userId = 'user-2';
+    mockFetch.mockRejectedValueOnce(new Error('B unavailable'));
+    await rerender({});
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    await act(async () => { finishA([serverDto(81)]); });
+    expect(result.current.data).toBeUndefined();
+    mockFetch.mockResolvedValueOnce([serverDto(82)] as any);
+    await act(async () => { await result.current.refetch(); });
+    await waitFor(() => expect(result.current.data?.map(item => item.id)).toEqual([82]));
+    expect(mockFetch.mock.calls.map(([id]) => id)).toEqual(['user-1','user-2','user-2']);
   });
 });
