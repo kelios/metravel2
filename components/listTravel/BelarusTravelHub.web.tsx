@@ -2,6 +2,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { createElement, useMemo, useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
+import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
 import LinkPressable from '@/components/ui/LinkPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useTranslation } from '@/i18n/LocaleProvider'
@@ -38,6 +39,19 @@ function Heading({ children, level, style, bpLayout }: HeadingProps) {
   return createElement(`h${level}`, { style: htmlStyle, 'data-bp-layout': bpLayout }, children)
 }
 
+// Заголовок групп виден программам чтения и поиску, но не занимает строку.
+const VISUALLY_HIDDEN: Record<string, unknown> = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: 'hidden',
+  clip: 'rect(0,0,0,0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+}
+
 export default function BelarusTravelHub() {
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -50,28 +64,15 @@ export default function BelarusTravelHub() {
   // Развернуть описание можно только в широкой шапке: на телефоне оно и так целиком.
   const showFullLead = isWide && leadExpanded
 
-  const renderThemeLink = (item: BelarusTravelHubLink) => {
-    const title = t(item.titleKey)
-    const description = item.descriptionKey ? t(item.descriptionKey) : null
-
-    return (
-      <LinkPressable key={item.href} href={item.href} style={styles.themeCard} accessibilityLabel={title}>
-        <View style={styles.linkTitleRow}>
-          <Text style={styles.themeCardTitle}>{title}</Text>
-          <Feather name="arrow-right" size={18} color={colors.primaryText} />
-        </View>
-        {description ? <Text style={styles.themeCardDescription}>{description}</Text> : null}
-      </LinkPressable>
-    )
-  }
-
-  const renderCityLink = (item: BelarusTravelHubLink) => {
+  // Подборки и города — пилюли одного ряда: стрелка ведёт в тематическую
+  // подборку, шеврон — в путеводитель по городу.
+  const renderHubLink = (item: BelarusTravelHubLink, icon: 'arrow-right' | 'chevron-right') => {
     const title = t(item.titleKey)
 
     return (
-      <LinkPressable key={item.href} href={item.href} style={styles.cityLink} accessibilityLabel={title}>
-        <Text style={styles.cityLinkText}>{title}</Text>
-        <Feather name="chevron-right" size={16} color={colors.primaryText} />
+      <LinkPressable key={item.href} href={item.href} style={styles.hubLink} accessibilityLabel={title}>
+        <Text style={styles.hubLinkText} numberOfLines={1}>{title}</Text>
+        <Feather name={icon} size={16} color={colors.primaryText} />
       </LinkPressable>
     )
   }
@@ -131,28 +132,31 @@ export default function BelarusTravelHub() {
         <CatalogEntryLinks current="belarus" variant="adaptive" />
       </View>
 
-      <View style={styles.section}>
-        <Heading level={2} style={styles.sectionTitle as Record<string, unknown>}>
-          {t('sharedStatic:travelsByHub.themesHeading')}
-        </Heading>
-        <View style={styles.themeGrid}>{BELARUS_TRAVEL_THEME_LINKS.map(renderThemeLink)}</View>
+      {/* Подборки, города и каталог — один ряд пилюль с прокруткой вбок, чтобы
+          шапка хаба с быстрыми фильтрами занимала не больше трёх строк.
+          Заголовки групп остаются в разметке для структуры страницы. */}
+      <View style={styles.linksRow} testID="belarus-hub-links">
+        <EdgeFadeScrollRow
+          contentContainerStyle={styles.linksScroll}
+          fadeColor={colors.background}
+          fadeWidth={DESIGN_TOKENS.spacing.xxl}
+          showWebEdgeChevron
+        >
+          <Heading level={2} style={VISUALLY_HIDDEN}>
+            {t('sharedStatic:travelsByHub.themesHeading')}
+          </Heading>
+          {BELARUS_TRAVEL_THEME_LINKS.map((item) => renderHubLink(item, 'arrow-right'))}
+          <View style={styles.groupDivider} aria-hidden />
+          <Heading level={2} style={VISUALLY_HIDDEN}>
+            {t('sharedStatic:travelsByHub.citiesHeading')}
+          </Heading>
+          {BELARUS_TRAVEL_CITY_LINKS.map((item) => renderHubLink(item, 'chevron-right'))}
+        </EdgeFadeScrollRow>
       </View>
 
-      <View style={styles.section}>
-        <Heading level={2} style={styles.sectionTitle as Record<string, unknown>}>
-          {t('sharedStatic:travelsByHub.citiesHeading')}
-        </Heading>
-        <View style={styles.cityLinks}>{BELARUS_TRAVEL_CITY_LINKS.map(renderCityLink)}</View>
-      </View>
-
-      <View style={styles.catalogIntro}>
-        <Heading level={2} style={styles.catalogTitle as Record<string, unknown>}>
-          {t('sharedStatic:travelsByHub.catalogHeading')}
-        </Heading>
-        <Text style={styles.catalogDescription}>
-          {t('sharedStatic:travelsByHub.catalogDescription')}
-        </Text>
-      </View>
+      <Heading level={2} style={VISUALLY_HIDDEN}>
+        {t('sharedStatic:travelsByHub.catalogHeading')}
+      </Heading>
     </View>
   )
 }
@@ -164,8 +168,8 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       maxWidth: 1180,
       alignSelf: 'center',
       paddingTop: DESIGN_TOKENS.spacing.md,
-      paddingBottom: DESIGN_TOKENS.spacing.lg,
-      gap: DESIGN_TOKENS.spacing.lg,
+      paddingBottom: DESIGN_TOKENS.spacing.sm,
+      gap: DESIGN_TOKENS.spacing.sm,
     },
     // Направление, отступы сверху и снизу и зазор — в `BELARUS_HUB_LAYOUT`.
     hero: {
@@ -203,54 +207,25 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontWeight: '600',
       color: colors.primaryText,
     },
-    section: {
-      gap: DESIGN_TOKENS.spacing.sm,
+    linksRow: {
+      minWidth: 0,
     },
-    sectionTitle: {
-      ...DESIGN_TOKENS.typography.scale.h2,
-      color: colors.text,
-      margin: 0,
-    },
-    themeGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: DESIGN_TOKENS.spacing.sm,
-    },
-    themeCard: {
-      minWidth: 240,
-      flexBasis: 260,
-      flexGrow: 1,
-      padding: DESIGN_TOKENS.spacing.md,
-      borderWidth: 1,
-      borderColor: colors.borderLight,
-      borderRadius: DESIGN_TOKENS.radii.lg,
-      backgroundColor: colors.backgroundSecondary,
-      gap: DESIGN_TOKENS.spacing.xs,
-      cursor: 'pointer',
-    },
-    linkTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: DESIGN_TOKENS.spacing.sm,
-    },
-    themeCardTitle: {
-      ...DESIGN_TOKENS.typography.scale.h3,
-      color: colors.text,
-      flex: 1,
-    },
-    themeCardDescription: {
-      ...DESIGN_TOKENS.typography.scale.bodySmall,
-      color: colors.textMuted,
-    },
-    cityLinks: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: DESIGN_TOKENS.spacing.xs,
-    },
-    cityLink: {
+    linksScroll: {
       flexDirection: 'row',
       alignItems: 'center',
+      gap: DESIGN_TOKENS.spacing.xs,
+    },
+    groupDivider: {
+      width: 1,
+      alignSelf: 'stretch',
+      marginVertical: DESIGN_TOKENS.spacing.xs,
+      marginHorizontal: DESIGN_TOKENS.spacing.xxs,
+      backgroundColor: colors.borderLight,
+    },
+    hubLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 0,
       gap: DESIGN_TOKENS.spacing.xxs,
       // Пилюля-ссылка сама является тач-таргетом, а её высота вытекала только из
       // паддингов и давала 36dp (#1297, замер на проде).
@@ -263,21 +238,8 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       backgroundColor: colors.surface,
       cursor: 'pointer',
     },
-    cityLinkText: {
+    hubLinkText: {
       ...DESIGN_TOKENS.typography.scale.bodySmall,
       color: colors.primaryText,
-    },
-    catalogIntro: {
-      paddingTop: DESIGN_TOKENS.spacing.xs,
-      gap: DESIGN_TOKENS.spacing.xxs,
-    },
-    catalogTitle: {
-      ...DESIGN_TOKENS.typography.scale.h2,
-      color: colors.text,
-      margin: 0,
-    },
-    catalogDescription: {
-      ...DESIGN_TOKENS.typography.scale.bodySmall,
-      color: colors.textMuted,
     },
   })
