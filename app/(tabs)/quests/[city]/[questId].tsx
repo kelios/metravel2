@@ -33,7 +33,7 @@ import { useQuestServing } from '@/hooks/useQuestServing';
 import { usePublishQuestVersionNavigation } from '@/hooks/useQuestVersionNavigation';
 import QuestLocaleUnavailable from '@/components/quests/QuestLocaleUnavailable';
 import { buildPrintableQuestPublicUrl } from '@/utils/questPrintRequest';
-import { questServingAlternates, type QuestLocaleRoute, type QuestServingProjection } from '@/utils/questLocaleRouting';
+import { buildQuestLocalePath, questServingAlternates, type QuestLocaleRoute, type QuestServingProjection } from '@/utils/questLocaleRouting';
 import { useQuestCompletionMeta } from '@/hooks/useQuestCompletionMeta';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useActionConsent } from '@/hooks/useActionConsent';
@@ -342,8 +342,18 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     () => buildCanonicalUrl(route ? (serving.projection?.canonical_path ?? route.path) : defaultQuestPath),
     [defaultQuestPath, route, serving.projection?.canonical_path],
   );
-  const publicQuestUrl = offlinePrefix ? buildCanonicalUrl(defaultQuestPath) : canonical;
-  const printQuestUrl = buildPrintableQuestPublicUrl(canonicalCityId, questId, usableBundle?.contentLocale) ?? publicQuestUrl;
+  const fallbackQuestUrl = offlinePrefix ? buildCanonicalUrl(defaultQuestPath) : canonical;
+  // Share the content the player actually sees, not the document's SEO canonical.
+  // Gameplay can load translations before (or without) proof of publication.
+  const shareProjection = serving.projection;
+  const shareVersion = !offlinePrefix && shareProjection?.state === 'available' && shareProjection.release_id
+    && usableBundle?.questId === questId && shareProjection.quest_slug === questId
+    && usableBundle.city?.id === shareProjection.city_id
+    ? shareProjection.versions.find((version) => version.locale === usableBundle.contentLocale
+      && version.path === buildQuestLocalePath(shareProjection.city_id, questId, version.locale))
+    : undefined;
+  const publicQuestUrl = shareVersion ? buildCanonicalUrl(shareVersion.path) : fallbackQuestUrl;
+  const printQuestUrl = buildPrintableQuestPublicUrl(canonicalCityId, questId, usableBundle?.contentLocale) ?? fallbackQuestUrl;
   useQuestPrintLanding({
     enabled: isFocused && Boolean(usableBundle) && isQuestPrintRequested(params[QUEST_PRINT_PARAM]),
     bundle: usableBundle,

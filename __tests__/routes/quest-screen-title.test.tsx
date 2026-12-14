@@ -331,6 +331,41 @@ describe('Quest screen title sync', () => {
     expect(mockTrackQuestView).toHaveBeenCalledWith({ questId: 'minsk-cmok', cityId: '4', source: 'quest_detail' })
   })
 
+  const ruSharePath = '/quests/4/minsk-cmok'
+  const plSharePath = '/pl/quests/4/minsk-cmok'
+  const enSharePath = '/en/quests/4/minsk-cmok'
+  const ruServingProjection = {
+    ...projection, locale: 'ru', canonical_path: ruSharePath,
+    versions: [...projection.versions, { locale: 'en', path: enSharePath }],
+  }
+
+  it.each([
+    { contentLocale: 'pl', servingData: ruServingProjection, expected: plSharePath },
+    { contentLocale: 'en', servingData: ruServingProjection, expected: enSharePath },
+    { contentLocale: 'ru', servingData: ruServingProjection, expected: ruSharePath },
+    { contentLocale: 'be', servingData: ruServingProjection, expected: ruSharePath },
+    { contentLocale: undefined, servingData: ruServingProjection, expected: ruSharePath },
+    { contentLocale: 'pl', servingData: null, expected: ruSharePath },
+    { contentLocale: 'pl', servingData: { ...ruServingProjection, state: 'unavailable', versions: [] }, expected: ruSharePath },
+    { contentLocale: 'pl', servingData: { ...ruServingProjection, release_id: null }, expected: ruSharePath },
+    { contentLocale: 'pl', servingData: { ...ruServingProjection, quest_slug: 'different-quest' }, expected: ruSharePath },
+    { contentLocale: 'pl', servingData: { ...ruServingProjection, city_id: 1 }, expected: ruSharePath },
+    { contentLocale: 'pl', servingData: { ...ruServingProjection, versions: [{
+      locale: 'pl', path: '/pl/quests/4/different-quest',
+    }] }, expected: ruSharePath },
+  ])('shares $expected for $contentLocale without changing the unprefixed document canonical', async ({ contentLocale, servingData, expected }) => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    const original = mockUseQuestBundle()
+    mockUseQuestBundle.mockReturnValue({ ...original, bundle: { ...original.bundle, contentLocale } } as any)
+    mockUseQuestServing.mockReturnValue({ projection: servingData, pending: false, offline: false, refetch: jest.fn() } as any)
+    await render(<QuestScreen />)
+    await act(async () => { jest.advanceTimersByTime(500); await Promise.resolve() })
+    expect(mockQuestWizard).toHaveBeenLastCalledWith(expect.objectContaining({
+      publicQuestUrl: `https://metravel.by${expected}`,
+    }))
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(`https://metravel.by${ruSharePath}`)
+  })
+
   // #3321: after hydration the screen keeps the published document's graph, so a
   // rendering crawler sees the same single quest node with route facts, not a rebuilt one.
   it('keeps the published quest graph verbatim as its only JSON-LD', async () => {
