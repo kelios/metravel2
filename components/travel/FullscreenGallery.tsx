@@ -29,6 +29,8 @@ interface FullscreenGalleryProps {
   onClose: () => void;
   /** Cap the photo viewport while keeping full-screen navigation and gestures. */
   maxImageSize?: number;
+  /** Optional web-only live announcement for a feature-specific gallery. */
+  describeFrame?: (current: number, total: number) => string;
   /** Автор фото для жалобы (#2133); жалоба доступна только у фото с настоящим `id`. */
   safetyAuthorId?: number | string | null;
   authorName?: string | null;

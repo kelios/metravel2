@@ -19,6 +19,8 @@ interface FullscreenGalleryProps {
   onClose: () => void;
   /** Cap the photo viewport while keeping full-screen navigation and gestures. */
   maxImageSize?: number;
+  /** Optional web-only live announcement for a feature-specific gallery. */
+  describeFrame?: (current: number, total: number) => string;
   /** Автор фото для жалобы (#2133); жалоба доступна только у фото с настоящим `id`. */
   safetyAuthorId?: number | string | null;
   authorName?: string | null;
@@ -38,6 +40,7 @@ export default function FullscreenGallery({
   initialIndex = 0,
   onClose,
   maxImageSize,
+  describeFrame,
   safetyAuthorId = null,
   authorName,
 }: FullscreenGalleryProps) {
@@ -185,6 +188,7 @@ export default function FullscreenGallery({
         {images.map((img, index) => (
           <div
             key={`${img.url}|${index}`}
+            aria-hidden={describeFrame && index !== currentIndex ? true : undefined}
             style={{
               flex: '0 0 100%',
               width: '100%',
@@ -203,7 +207,9 @@ export default function FullscreenGallery({
                 width={imageWidth}
                 height={imageHeight}
                 priority={index === currentIndex ? 'high' : 'normal'}
-                alt={img.alt || i18nT('travel:components.travel.FullscreenGalleryWeb.routePhotoAlt', { value1: index + 1, value2: images.length })}
+                alt={describeFrame
+                  ? img.alt ?? ''
+                  : img.alt || i18nT('travel:components.travel.FullscreenGalleryWeb.routePhotoAlt', { value1: index + 1, value2: images.length })}
                 resetKey={`${visible}-${index}-${currentIndex}`}
                 onInteractionChange={(active) => {
                   setZoomedIndex((current) => {
@@ -293,6 +299,7 @@ export default function FullscreenGallery({
       {images.length > 1 && (
         <div
           data-testid="travel-fullscreen-gallery-counter"
+          aria-hidden={describeFrame ? true : undefined}
           style={{
             position: 'absolute',
             bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)',
@@ -312,6 +319,14 @@ export default function FullscreenGallery({
           {currentIndex + 1} / {images.length}
         </div>
       )}
+
+      {describeFrame ? (
+        <span role="status" aria-atomic="true" style={{
+          position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap',
+        }}>
+          {describeFrame(currentIndex + 1, images.length)}
+        </span>
+      ) : null}
 
       {currentCaption ? (
         <div

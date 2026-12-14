@@ -6,7 +6,7 @@
 // модала. Хром теперь один; содержимое каждый экран передаёт детьми.
 
 import { memo, useMemo, type ReactNode } from 'react'
-import { Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -27,6 +27,7 @@ type Props = {
   sheetStyle?: StyleProp<ViewStyle>
   testID?: string
   closeTestID?: string
+  nameWebDialog?: boolean
   children: ReactNode
 }
 
@@ -41,10 +42,31 @@ function QuestModalSheet({
   sheetStyle,
   testID,
   closeTestID,
+  nameWebDialog,
   children,
 }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
+
+  const namedWeb = Platform.OS === 'web' && nameWebDialog
+  const content = (
+    <>
+      <View style={styles.header}>
+        <Text style={styles.title}>{title}</Text>
+        <Pressable
+          onPress={onClose}
+          hitSlop={10}
+          style={styles.closeButton}
+          accessibilityRole="button"
+          accessibilityLabel={closeLabel}
+          testID={closeTestID}
+        >
+          <Feather name="x" size={20} color={colors.text} />
+        </Pressable>
+      </View>
+      {children}
+    </>
+  )
 
   return (
     <Modal
@@ -53,42 +75,27 @@ function QuestModalSheet({
       animationType={animationType}
       statusBarTranslucent={statusBarTranslucent}
       onRequestClose={onClose}
+      {...(namedWeb ? { 'aria-label': title } : {})}
     >
-      {/* Подложка закрывает лист по тапу, но не должна быть accessibility-
-          элементом: иначе её подпись схлопнет всё окно в один узел для
-          скринридера на native (Pressable по умолчанию accessible={true}). */}
-      <Pressable
-        style={styles.overlay}
-        onPress={onClose}
-        accessible={false}
-        accessibilityLabel={overlayLabel}
-      >
-        {/* Лист — Pressable только чтобы гасить тап по подложке. `accessible`
-            у Pressable по умолчанию true и схлопнул бы всё содержимое в один
-            элемент скринридера (звёзды и поля формы отзыва). */}
-        <Pressable
-          style={[styles.sheet, sheetStyle]}
-          onPress={(e) => e.stopPropagation()}
-          accessible={false}
-          testID={testID}
-        >
-          <View style={styles.header}>
-            <Text style={styles.title}>{title}</Text>
-            <Pressable
-              onPress={onClose}
-              hitSlop={10}
-              style={styles.closeButton}
-              accessibilityRole="button"
-              accessibilityLabel={closeLabel}
-              testID={closeTestID}
-            >
-              <Feather name="x" size={20} color={colors.text} />
-            </Pressable>
-          </View>
-
-          {children}
+      {namedWeb ? (
+        <View style={styles.overlay}>
+          {/* RNW Modal already owns the single dialog and its keyboard trap.
+              A plain backdrop responds to pointers without being focusable. */}
+          <View style={StyleSheet.absoluteFill} testID={testID ? `${testID}-backdrop` : undefined} {...{ onClick: onClose, 'aria-hidden': true }} />
+          <View style={[styles.sheet, sheetStyle]} testID={testID}>{content}</View>
+        </View>
+      ) : (
+        <Pressable style={styles.overlay} onPress={onClose} accessible={false} accessibilityLabel={overlayLabel}>
+          <Pressable
+            style={[styles.sheet, sheetStyle]}
+            onPress={(e) => e.stopPropagation()}
+            accessible={false}
+            testID={testID}
+          >
+            {content}
+          </Pressable>
         </Pressable>
-      </Pressable>
+      )}
       <ModalToastHost visible={visible} />
     </Modal>
   )

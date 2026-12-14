@@ -1,5 +1,5 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import StarRating from '@/components/ui/StarRating'
@@ -25,6 +25,16 @@ type Props = {
 
 /** Сторона квадратной плитки фото игрока в читалке отзывов (#1579). */
 const PHOTO_TILE_SIZE = 96
+const reviewPhotoPosition = (current: number, total: number) =>
+  i18nT('quests:components.quests.QuestReviewInvite.photoStatus', { value1: current, value2: total })
+
+const reviewPhotoAlt = () => Platform.OS === 'web'
+  ? '' // No description is available; the named preview or frame status supplies the position.
+  : i18nT('quests:components.quests.QuestReviewsModal.photoAlt')
+
+const reviewPhotoLabel = (index: number, total: number) => Platform.OS === 'web'
+  ? reviewPhotoPosition(index + 1, total)
+  : reviewPhotoAlt()
 
 const formatReviewDate = (iso: string | null): string | null => {
   if (!iso) return null
@@ -109,7 +119,7 @@ function ReviewItem({ review, styles, onPhotoPress }: {
                   key={photo.id}
                   onPress={() => onPhotoPress(review, index)}
                   accessibilityRole="button"
-                  accessibilityLabel={i18nT('quests:components.quests.QuestReviewsModal.photoAlt')}
+                  accessibilityLabel={reviewPhotoLabel(index, review.photos.length)}
                   testID={`quest-review-photo-open-${photo.id}`}
                 >
                   <ImageCardMedia
@@ -118,7 +128,7 @@ function ReviewItem({ review, styles, onPhotoPress }: {
                     height={PHOTO_TILE_SIZE}
                     borderRadius={DESIGN_TOKENS.radii.sm}
                     fit="contain"
-                    alt={i18nT('quests:components.quests.QuestReviewsModal.photoAlt')}
+                    alt={reviewPhotoAlt()}
                     style={styles.photoTile}
                     testID={`quest-review-photo-${photo.id}`}
                   />
@@ -146,7 +156,7 @@ function QuestReviewsModal({ questId, visible, onClose }: Props) {
       // Quest review photo IDs are not travel gallery IDs; safety actions stay on the review.
       images: review.photos.map((photo) => ({
         url: photo.url,
-        alt: i18nT('quests:components.quests.QuestReviewsModal.photoAlt'),
+        alt: reviewPhotoAlt(),
       })),
       initialIndex,
     })
@@ -162,6 +172,7 @@ function QuestReviewsModal({ questId, visible, onClose }: Props) {
   const reviewsSheet = (
     <QuestModalSheet
       visible={visible}
+      nameWebDialog
       onClose={onClose}
       title={i18nT('quests:components.quests.QuestReviewsModal.otzyvy_o_kveste_0e87f487')}
       closeLabel={i18nT('common:action.close')}
@@ -206,7 +217,7 @@ function QuestReviewsModal({ questId, visible, onClose }: Props) {
   return (
     <Suspense fallback={reviewsSheet}>
       {visible && gallery ? (
-        <FullscreenGallery visible images={gallery.images} initialIndex={gallery.initialIndex} onClose={closeGallery} maxImageSize={640} />
+        <FullscreenGallery visible images={gallery.images} initialIndex={gallery.initialIndex} onClose={closeGallery} maxImageSize={640} {...(Platform.OS === 'web' ? { describeFrame: reviewPhotoPosition } : {})} />
       ) : reviewsSheet}
     </Suspense>
   )

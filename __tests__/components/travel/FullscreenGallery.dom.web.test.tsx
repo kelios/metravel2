@@ -6,8 +6,8 @@ import FullscreenGallery from '@/components/travel/FullscreenGallery.web'
 jest.mock('@expo/vector-icons/Feather', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/travel/ZoomableGalleryImage.web', () => ({
   __esModule: true,
-  default: ({ src, resetKey, width, height }: { src: string; resetKey: string; width: number; height: number }) =>
-    <div data-src={src} data-reset-key={resetKey} data-width={width} data-height={height} />,
+  default: ({ src, resetKey, width, height, alt }: { src: string; resetKey: string; width: number; height: number; alt: string }) =>
+    <div data-src={src} data-reset-key={resetKey} data-width={width} data-height={height}><img src={src} alt={alt} /></div>,
 }))
 jest.mock('@/components/ui/ImageCardMedia', () => ({
   __esModule: true,
@@ -57,6 +57,9 @@ describe('FullscreenGallery web navigation', () => {
     const gallery = get('travel-fullscreen-gallery')
     expect(document.activeElement).toBe(gallery)
     expect(get('travel-fullscreen-gallery-counter').textContent).toBe('2 / 3')
+    expect(gallery.querySelectorAll('img:not([alt=""])')).toHaveLength(3)
+    expect(gallery.querySelector('[aria-hidden="true"] img')).toBeNull()
+    expect(gallery.querySelector('[role="status"]')).toBeNull()
     act(() => get('travel-fullscreen-gallery-next').click())
     expect(scroller.scrollTo).toHaveBeenLastCalledWith({ left: 1000, behavior: 'smooth' })
     expect(get('travel-fullscreen-gallery-counter').textContent).toBe('3 / 3')
@@ -66,6 +69,31 @@ describe('FullscreenGallery web navigation', () => {
     expect(get('travel-fullscreen-gallery-counter').textContent).toBe('3 / 3')
     act(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' })))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('announces the review frame on entry and after navigation without changing the visual counter', () => {
+    const describeFrame = (current: number, total: number) => `Фото к отзыву: ${current} из ${total}`
+    act(() => root.render(<FullscreenGallery visible images={images} initialIndex={1} onClose={onClose} describeFrame={describeFrame} />))
+    const scroller = get('travel-fullscreen-gallery-scroller')
+    scroller.scrollTo = jest.fn(({ left }: ScrollToOptions) => { scroller.scrollLeft = left ?? 0 })
+    const gallery = get('travel-fullscreen-gallery')
+    const status = gallery.querySelector('[role="status"]')
+    const slides = [...gallery.querySelectorAll('img')].map(img => ({
+      alt: img.getAttribute('alt'),
+      inactive: Boolean(img.closest('[aria-hidden="true"]')),
+    }))
+    expect(slides).toEqual([
+      { alt: '', inactive: true }, { alt: '', inactive: false }, { alt: '', inactive: true },
+    ])
+    expect(gallery.querySelectorAll('[role="status"]')).toHaveLength(1)
+    expect(status?.textContent).toBe('Фото к отзыву: 2 из 3')
+    expect(status?.getAttribute('aria-atomic')).toBe('true')
+    act(() => gallery.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
+    expect(status?.textContent).toBe('Фото к отзыву: 3 из 3')
+    expect([...gallery.querySelectorAll('img')].map(img => Boolean(img.closest('[aria-hidden="true"]')))).toEqual([true, true, false])
+    const counter = get('travel-fullscreen-gallery-counter')
+    expect(counter.textContent).toBe('3 / 3')
+    expect(counter.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('keeps keyboard focus inside and restores the opener without refocusing on callback changes', () => {
