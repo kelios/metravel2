@@ -266,6 +266,27 @@ describe('ThreadList', () => {
             expect(onDeleteThread).not.toHaveBeenCalled();
         });
 
+        it('offers no delete for a trip group chat (#security: DELETE is 403 for trip chats)', async () => {
+            const rows: MessageThread[] = [mockThreads[0], { ...mockThreads[1], trip_id: 42 }];
+            const onDeleteThread = jest.fn();
+            const view = await render(<ThreadList {...defaultProps} threads={rows} onDeleteThread={onDeleteThread} />);
+            const deleteActions = (testID: string) =>
+                within(view.getByTestId(testID)).getAllByRole('button')
+                    .flatMap((button) => (button.props.accessibilityActions ?? []) as unknown[]);
+            expect(deleteActions('thread-item-1')).not.toHaveLength(0);
+            expect(deleteActions('thread-item-2')).toHaveLength(0);
+            const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+            try {
+                await fireEvent(view.getByText('Мария Сидорова'), 'longPress');
+                expect(alertSpy).not.toHaveBeenCalled();
+                await fireEvent(view.getByText('Иван Петров'), 'longPress');
+                expect(alertSpy).toHaveBeenCalledTimes(1);
+            } finally {
+                alertSpy.mockRestore();
+            }
+            expect(onDeleteThread).not.toHaveBeenCalled();
+        });
+
         it('gives long text one meta line while preserving a full accessibility label', async () => {
             const text = 'М'.repeat(200);
             const view = await render(<ThreadList {...defaultProps} threads={[withPreview({ ...other, text })]} />);

@@ -88,7 +88,16 @@ export interface MessageThread {
     last_message_created_at: string | null;
     last_message_preview?: { text: string; sender_id: number; is_deleted: boolean } | null;
     unread_count: number;
+    /** Тред — групповой чат поездки (id поездки); у личного диалога `null`. */
+    trip_id?: number | null;
 }
+
+/**
+ * Удалить можно только личный диалог: групповой чат поездки удалил бы переписку
+ * всех участников, бэкенд отвечает на это 403. Локальный тред (id < 0) ещё не создан.
+ */
+export const canDeleteMessageThread = (thread: MessageThread | null | undefined): boolean =>
+    thread != null && thread.id >= 0 && thread.trip_id == null;
 
 export const getParticipantPreviewDisplayName = (preview: ParticipantPreview): string | null => {
     const displayName = preview.display_name?.trim();

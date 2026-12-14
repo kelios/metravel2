@@ -7,7 +7,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import IconButton from '@/components/ui/IconButton';
-import { isOrphanedMessageThread, type MessageThread } from '@/api/messages';
+import { canDeleteMessageThread, isOrphanedMessageThread, type MessageThread } from '@/api/messages';
 import { confirmAction } from '@/utils/confirmAction';
 import ThreadRow from '@/components/messages/ThreadRow';
 import { formatThreadTimestamp } from '@/components/messages/messageTime';
@@ -156,7 +156,7 @@ function ThreadList({
                 unreadCount={item.unread_count ?? 0}
                 selected={selectedThreadId != null && item.id === selectedThreadId}
                 onSelectThread={onSelectThread}
-                onRequestDelete={onDeleteThread ? handleDeletePress : undefined}
+                onRequestDelete={onDeleteThread && canDeleteMessageThread(item) ? handleDeletePress : undefined}
                 confirmingDelete={confirmDeleteId === item.id}
                 onConfirmDelete={handleConfirmDelete}
                 onCancelDelete={handleCancelDelete}

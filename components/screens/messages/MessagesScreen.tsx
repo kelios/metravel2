@@ -6,7 +6,7 @@ import { useIsFocused } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { buildLoginHref } from '@/utils/authNavigation';
 import { useThreads, useThreadMessages, useSendMessage, useDeleteMessage, useDeleteThread, useAvailableUsers, useMarkThreadRead } from '@/hooks/useMessages';
-import { fetchThreadByUser, isDeadOrphanedMessageThread } from '@/api/messages';
+import { canDeleteMessageThread, fetchThreadByUser, isDeadOrphanedMessageThread } from '@/api/messages';
 import type { MessageThread } from '@/api/messages';
 import ThreadList from '@/components/messages/ThreadList';
 import ChatView from '@/components/messages/ChatView';
@@ -474,7 +474,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             hasMore={hasMore}
             hideBackButton={isDesktop}
             onDeleteMessage={handleDeleteMessage}
-            onDeleteThread={selectedThread.id >= 0 ? () => handleDeleteThread(selectedThread.id) : undefined}
+            onDeleteThread={canDeleteMessageThread(selectedThread) ? () => handleDeleteThread(selectedThread.id) : undefined}
             reserveBottomDock={false}
             sendError={sendError}
             composerDisabledReason={composerDisabledReason}
