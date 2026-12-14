@@ -123,14 +123,20 @@ describe('условия чипов в адресе и в сводке ката�
   })
 
   it('выбранные чипы считаются активными условиями и снимаются из сводки', () => {
-    const filter: FilterState = { duration: ['half_day'], without_car: true }
+    const filter: FilterState = { duration: ['half_day', 'day'], without_car: true }
     // Панель фильтров показывает «Сбросить», даже если выбраны только чипы.
-    expect(getModernFiltersActiveCount(filter)).toBe(2)
+    expect(getModernFiltersActiveCount(filter)).toBe(3)
 
     const onSelect = jest.fn()
     const chips = buildActiveConditionChips({ debSearch: '', filter, onSelect, setSearch: jest.fn() })
     const keys = chips.map((chip) => chip.key)
-    expect(keys).toEqual(expect.arrayContaining(['duration', 'without_car']))
+    expect(keys).toEqual(expect.arrayContaining(['duration:half_day', 'duration:day', 'without_car']))
+
+    chips.find((chip) => chip.key === 'duration:half_day')!.onRemove()
+    expect(onSelect).toHaveBeenLastCalledWith('duration', ['day'])
+    const remaining = buildActiveConditionChips({ debSearch: '', filter: { duration: ['day'] }, onSelect, setSearch: jest.fn() })
+    remaining[0].onRemove()
+    expect(onSelect).toHaveBeenLastCalledWith('duration', undefined)
 
     chips.find((chip) => chip.key === 'without_car')!.onRemove()
     expect(onSelect).toHaveBeenCalledWith('without_car', undefined)

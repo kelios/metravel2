@@ -10,8 +10,8 @@ jest.mock('expo-router', () => ({
 jest.mock('@/components/listTravel/RenderTravelItem', () => {
   const { createElement } = jest.requireActual('react')
   const { View } = jest.requireActual('react-native')
-  return function MockRenderTravelItem() {
-    return createElement(View, { testID: 'rail-travel-card' })
+  return function MockRenderTravelItem({ nameCardActions }: { nameCardActions?: boolean }) {
+    return createElement(View, { testID: nameCardActions ? 'rail-travel-card-named' : 'rail-travel-card' })
   }
 })
 jest.mock('@/api/map')
@@ -45,6 +45,7 @@ describe('HomeInspirationSection under an empty site search', () => {
 
     expect(screen.getByText('Популярное у путешественников')).toBeTruthy()
     expect(screen.queryByLabelText(/Открыть каталог маршрутов/)).toBeNull()
+    expect(screen.getAllByTestId('rail-travel-card-named')).toHaveLength(2)
   })
 
   it('keeps «view all» on the home page', async () => {
@@ -52,6 +53,7 @@ describe('HomeInspirationSection under an empty site search', () => {
     await renderSection()
 
     expect(screen.getByLabelText(/Открыть каталог маршрутов/)).toBeTruthy()
+    expect(screen.queryAllByTestId('rail-travel-card-named')).toHaveLength(0)
   })
 
   it('renders nothing when there are no popular routes or the request failed', async () => {
@@ -70,6 +72,6 @@ describe('HomeInspirationSection under an empty site search', () => {
     const data = Array.from({ length: 10 }, (_, index) => ({ id: index + 1 }))
     mockUseQuery.mockReturnValue({ data, isLoading: false } as never)
     await render(<HomePopularRoutesSection surface="search_empty" />)
-    expect(screen.getAllByTestId('rail-travel-card')).toHaveLength(6)
+    expect(screen.getAllByTestId('rail-travel-card-named')).toHaveLength(6)
   })
 })

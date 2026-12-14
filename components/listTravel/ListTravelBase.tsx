@@ -386,6 +386,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
       debSearch,
+      locale,
       filter.categories,
       filter.categoryTravelAddress,
       filter.companions,
@@ -502,7 +503,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         : undefined;
       const removedFilterLabels = removedFilterKeys.flatMap((key) => {
         if (key === 'countries' && catalogCountryName) return [catalogCountryName];
-        const label = activeConditionChips.find((chip) => chip.key === key)?.label
+        const chipLabels = activeConditionChips.filter((chip) => (chip.filterKey ?? chip.key) === key)
+          .map((chip) => chip.label);
+        const label = (chipLabels.length ? chipLabels.join(', ') : undefined)
           ?? filterGroups.find((group) => group.key === key)?.title
           ?? (key === 'countries' ? i18nT('travel:components.listTravel.utils.filterGroups.strany_a1b4317d') : undefined);
         return label ? [label] : [];

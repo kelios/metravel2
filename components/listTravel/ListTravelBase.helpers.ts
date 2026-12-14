@@ -23,6 +23,7 @@ const isInfiniteTravelsData = (value: unknown): value is InfiniteTravelsData =>
 
 export type ActiveConditionChip = {
   key: string
+  filterKey?: keyof FilterState
   label: string
   onRemove: () => void
 }
@@ -321,12 +322,14 @@ export const buildActiveConditionChips = ({
   addArrayChip('over_nights_stay', i18nT('travel:components.listTravel.ListTravelBase_helpers.nochleg_7fd93f36'), filter.over_nights_stay, options?.over_nights_stay)
 
   // #3576: условия быстрых чипов называются так же, как сами чипы.
-  const durations = Array.isArray(filter.duration) ? filter.duration.filter(isQuickFilterDuration) : []
-  if (durations.length) {
+  const durations = Array.isArray(filter.duration) ? [...new Set(filter.duration.filter(isQuickFilterDuration))] : []
+  for (const duration of durations) {
+    const remaining = durations.filter((value) => value !== duration)
     chips.push({
-      key: 'duration',
-      label: durations.map(getQuickFilterLabel).join(', '),
-      onRemove: () => onSelect('duration', undefined),
+      key: `duration:${duration}`,
+      filterKey: 'duration',
+      label: getQuickFilterLabel(duration),
+      onRemove: () => onSelect('duration', remaining.length ? remaining : undefined),
     })
   }
 

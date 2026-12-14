@@ -148,6 +148,7 @@ type Props = {
   mediaLoading?: 'lazy' | 'eager'
   /** #3625: адрес отфильтрованной выдачи для `returnTo` на карточке каталога. */
   resultsReturnPath?: string | null
+  nameCardActions?: boolean
 }
 
 function TravelListItem({
@@ -174,6 +175,7 @@ function TravelListItem({
   isDeleting = false,
   mediaLoading = 'eager',
   resultsReturnPath = null,
+  nameCardActions = false,
 }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createTravelListItemStyles(colors), [colors])
@@ -485,7 +487,7 @@ function TravelListItem({
     >
       <FavoriteButton
         variant="overlay"
-        nameInWebAccessibility={IS_WEB && resultsReturnPath !== null}
+        nameInWebAccessibility={IS_WEB && (nameCardActions || resultsReturnPath !== null)}
         id={id}
         type="travel"
         title={title}
@@ -502,7 +504,7 @@ function TravelListItem({
         travelCountry={countries[0]}
         travelYear={travel.year}
         travelMonthName={travel.monthName}
-        nameInWebAccessibility={IS_WEB && resultsReturnPath !== null}
+        nameInWebAccessibility={IS_WEB && (nameCardActions || resultsReturnPath !== null)}
         compact
       />
     </View>
@@ -847,6 +849,7 @@ function areEqual(prev: Props, next: Props) {
     prev.gridColumns === next.gridColumns &&
     prev.mediaLoading === next.mediaLoading &&
     prev.resultsReturnPath === next.resultsReturnPath &&
+    prev.nameCardActions === next.nameCardActions &&
     prev.webTouchAction === next.webTouchAction &&
     prev.reserveMetadata === next.reserveMetadata &&
     prev.isDeleting === next.isDeleting

@@ -327,6 +327,7 @@ export function HomeInspirationSection({
             hideAuthor={hideAuthor}
             viewportWidth={viewportWidth}
             cardWidth={railCardWidth}
+            nameCardActions={isSearchEmptySurface}
           />
         ) : (
           <ShowcaseGrid
@@ -544,7 +545,8 @@ function Rail({
   hideAuthor,
   viewportWidth,
   cardWidth,
-}: GridListProps & { cardWidth: number }) {
+  nameCardActions,
+}: GridListProps & { cardWidth: number; nameCardActions: boolean }) {
   // Ширину рельсы меряем, а не считаем от вьюпорта: карточка жила по формуле
   // 78% ОКНА, а лежит внутри секции с отступами (поле страницы + padding рамки).
   // На 402 pt это давало карточку 314 в контентной коробке 330 — она прижималась
@@ -574,6 +576,7 @@ function Rail({
               index={index}
               isMobile={isMobile}
               cardWidth={effectiveCardWidth}
+              nameCardActions={nameCardActions}
               hideAuthor={hideAuthor}
               viewportWidth={viewportWidth}
               visualVariant="home-featured"
