@@ -26,6 +26,7 @@ import { buildTravelCardDecisionMeta } from '@/components/listTravel/travelCardD
 import { useTravelCardDistanceOrigin } from '@/components/listTravel/useTravelCardDistanceOrigin'
 import { hasAnyTravelEngagementStats } from '@/utils/travelEngagementStats'
 import { appendReturnToParam } from '@/utils/navigationReturnPath'
+import { rememberCatalogArticleDeparture } from '@/utils/catalogReturnHistory'
 import { isTravelDraft, resolveTravelModerationFeedback } from '@/utils/travelPublicationStatus'
 import { getMediaPlaceholderData } from '@/utils/travelMediaVariants'
 
@@ -368,23 +369,33 @@ function TravelListItem({
       if (!e.defaultPrevented && e.button === 0 && !e.altKey) onOpen?.()
       const openInNewWindow =
         e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
+      if (!openInNewWindow && !e.defaultPrevented && !usesDocumentNavigation && resultsReturnPath
+        && !e.currentTarget.download && (!e.currentTarget.target || e.currentTarget.target === '_self')) {
+        rememberCatalogArticleDeparture(e.currentTarget.href, resultsReturnPath)
+      }
       if (openInNewWindow || usesDocumentNavigation) return
       e.preventDefault()
       handlePress()
     },
-    [isNavigable, handlePress, onOpen, usesDocumentNavigation],
+    [isNavigable, handlePress, onOpen, resultsReturnPath, usesDocumentNavigation],
   )
 
   const handleAnchorKeyDown = useCallback(
     (e: any) => {
-      if (!isNavigable || (usesDocumentNavigation && e.key === 'Enter')) return
+      if (!isNavigable || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
+        || (usesDocumentNavigation && e.key === 'Enter')) return
       if (e.key === 'Enter' || e.key === ' ') {
+        const anchor = e.currentTarget as HTMLAnchorElement | null
+        if (anchor?.download || (anchor?.target && anchor.target !== '_self')) return
+        if (!usesDocumentNavigation && resultsReturnPath && anchor?.href) {
+          rememberCatalogArticleDeparture(anchor.href, resultsReturnPath)
+        }
         e.preventDefault()
         onOpen?.()
         handlePress()
       }
     },
-    [isNavigable, handlePress, onOpen, usesDocumentNavigation],
+    [isNavigable, handlePress, onOpen, resultsReturnPath, usesDocumentNavigation],
   )
 
   const distanceOrigin = useTravelCardDistanceOrigin()

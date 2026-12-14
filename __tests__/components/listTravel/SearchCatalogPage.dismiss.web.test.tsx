@@ -14,6 +14,8 @@ import { getOnlyHost, queryHost } from '../../helpers/hostQueries';
  * сам список. Цепочка настоящая: граница из серверного DOM → экран /search
  * (canonical) → ListTravelBase → подвал RightColumn.
  */
+// The independently lazy origin picker does not participate in search pointer dismissal.
+jest.mock('@/components/listTravel/DepartureOriginPicker', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/hooks/useDebouncedValue', () => ({ useDebouncedValue: (value: unknown) => value }));
 jest.mock('@/hooks/useHydrationReady', () => ({ useHydrationReady: () => true, markSsgFirstScreenReady: jest.fn() }));
 jest.mock('@/hooks/useResponsive', () => {
@@ -109,9 +111,21 @@ const SERVER_NAV =
 const roots = createRootRegistry();
 let container: TestInstance;
 
+// Load the existing render graph before Jest starts the behavioral test timer.
+const { Boundary, SearchScreen } = (() => {
+  const previousPlatform = Platform.OS;
+  Platform.OS = 'web';
+  try {
+    const Boundary = require('@/components/listTravel/SearchCatalogLinks.web').default;
+    const SearchScreen = require('../../../app/(tabs)/search').default;
+    jest.requireActual('@/components/listTravel/ListTravelBase');
+    return { Boundary, SearchScreen };
+  } finally {
+    Platform.OS = previousPlatform;
+  }
+})();
+
 const renderSearchPage = async () => {
-  const Boundary = require('@/components/listTravel/SearchCatalogLinks.web').default;
-  const SearchScreen = require('../../../app/(tabs)/search').default;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = roots.createRoot();
   container = root.container;

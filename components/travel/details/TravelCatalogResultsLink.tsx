@@ -2,7 +2,8 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import type { Href } from 'expo-router'
 
-import LinkPressable from '@/components/ui/LinkPressable'
+import LinkPressable, { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable'
+import { canTraverseToCatalog } from '@/utils/catalogReturnHistory'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -29,6 +30,11 @@ export function TravelCatalogResultsLink({ href }: Props) {
   return (
     <ResultsLink
       {...hrefProps}
+      onPress={(event: LinkPressEvent) => {
+        if (Platform.OS !== 'web' || !shouldHandleLinkClick(event) || !canTraverseToCatalog(href)) return
+        event.preventDefault()
+        window.history.back()
+      }}
       accessibilityRole="link"
       accessibilityLabel={label}
       testID="catalog-results-link"
