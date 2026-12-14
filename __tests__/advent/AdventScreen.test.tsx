@@ -86,6 +86,18 @@ describe('AdventScreen (#2861)', () => {
     expect(member.queryByTestId('advent-task-auth-required')).toBeNull();
   })
 
+  it.each([false, true])('hides the day-three spoiler until guest local completion (%s) (#4109)', async solved => {
+    mockAuth = { isAuthenticated: false, userId: '7', authReady: true };
+    useAdventProgressStore.setState({
+      byOwner: { guest: { opened: { '3': '2026-12-03' }, tasksDone: solved ? { '3': '2026-12-03' } : {} } },
+    });
+    const screen = await renderAt(new Date(2026, 11, 5, 12));
+    await fireEvent.press(screen.getByTestId('advent-door-3'));
+    expect(screen.getByTestId('advent-door-sheet-3')).toBeTruthy();
+    expect(screen.queryByTestId('advent-task-auth-required')).toBeNull();
+    expect(Boolean(screen.queryByTestId('advent-gift-link'))).toBe(solved);
+  })
+
   it('keeps the dock as a single column on wide screens', async () => {
     const wide = await renderAt(new Date(2026, 11, 3, 12))
     expect(wide.getByTestId('advent-dock')).toBeTruthy()

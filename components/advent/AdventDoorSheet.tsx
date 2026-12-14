@@ -94,11 +94,16 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
     [router],
   )
 
+  // The town quest title reveals the day-three riddle in both regional variants.
+  // Completion is stored per door, including locally solved guest tasks.
+  const giftLink = door && (door.day !== 3 || door.task.type !== 'riddle'
+    || door.state === 'done' || (taskKey !== null && solvedKey === taskKey)) ? door.gift.link : undefined;
+
   const handleGiftLink = useCallback(() => {
-    if (!door?.gift.link) return
+    if (!door || !giftLink) return
     if (!preview) sendAnalyticsEvent('Advent_GiftLink', { day: door.day })
-    openInternalOrExternal(door.gift.link)
-  }, [door, openInternalOrExternal, preview])
+    openInternalOrExternal(giftLink)
+  }, [door, giftLink, openInternalOrExternal, preview])
 
   const handleCta = useCallback(() => {
     if (!door) return
@@ -300,7 +305,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
             {giftImage ? <AdventGiftMedia key={`${campaignYear}:${door.day}:${door.date}:${giftImage}`} src={giftImage} alt={door.gift.title} /> : null}
             <Text style={styles.giftTitle}>{door.gift.title}</Text>
             <Text style={styles.body}>{door.gift.text}</Text>
-            {door.gift.link ? (
+            {giftLink ? (
               <Button
                 label={door.gift.linkLabel ?? i18nT('adventStatic:sheet.openLink')}
                 variant="soft"
