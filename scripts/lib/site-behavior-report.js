@@ -293,6 +293,7 @@ function formatReport(r) {
   }
   L.push('', '## Страницы-входы (GA4, все источники)', '', '| Вход | Сессии | Вовлечены | с/сессию | Просмотров/сессию |', '|---|---:|---:|---:|---:|')
   for (const l of r.landings) L.push(`| ${short(l.path)} | ${l.sessions} | ${pct(l.engagedRate)} | ${round(l.secPerSession)} | ${round(l.viewsPerSession, 1)} |`)
+  L.push('', ...webErrorsSection(r.webErrors))
   L.push('', '## Чего отчёт не видит', '', ...r.gaps.map((g) => `- ${g}`))
   return L.join('\n')
 }
@@ -316,8 +317,58 @@ function landingTable(rows, limit = 15) {
     .map((a) => ({ path: a.path, sessions: a.sessions, engagedRate: ratio(a.engaged, a.sessions), secPerSession: ratio(a.sec, a.sessions), viewsPerSession: ratio(a.views, a.sessions) }))
 }
 
+const WEB_ERRORS_HEREDOC = 'METRAVEL_WEB_ERRORS_SQL'
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * Топ ошибок сайта за неделю из app_telemetry (platform=web, #4222): падения
+ * по классу, первому кадру и странице, ответы API 5xx и обрывы сети по пути.
+ * Тестовые источники (свой трафик, не прод) не считаются.
+ */
+function buildWebErrorsSql({ startDate, endDate }, limit = 10) {
+  if (!ISO_DATE.test(startDate) || !ISO_DATE.test(endDate)) throw new Error(`buildWebErrorsSql: небезопасная дата ${startDate}..${endDate}`)
+  const window = `platform = 'web' AND NOT test_source AND ts >= DATE '${startDate}' AND ts < DATE '${endDate}' + 1`
+  return `WITH crashes AS (
+  SELECT kind, message, split_part(stack, E'\\n', 1) AS frame, component,
+         count(*) AS reports, count(DISTINCT session_id) AS sessions,
+         string_agg(DISTINCT device_model, ', ') AS browsers
+  FROM app_telemetry_appcrashreport WHERE ${window}
+  GROUP BY 1, 2, 3, 4 ORDER BY reports DESC LIMIT ${limit}
+), api AS (
+  SELECT props->>'status' AS status, props->>'method' AS method, props->>'api_path' AS api_path,
+         count(*) AS events, count(DISTINCT session_id) AS sessions,
+         string_agg(DISTINCT props->>'page_path', ', ') AS pages
+  FROM app_telemetry_apptelemetryevent WHERE ${window} AND name = 'web_api_error'
+  GROUP BY 1, 2, 3 ORDER BY events DESC LIMIT ${limit}
+)
+SELECT json_build_object(
+  'crashTotal', (SELECT count(*) FROM app_telemetry_appcrashreport WHERE ${window}),
+  'crashSessions', (SELECT count(DISTINCT session_id) FROM app_telemetry_appcrashreport WHERE ${window}),
+  'apiTotal', (SELECT count(*) FROM app_telemetry_apptelemetryevent WHERE ${window} AND name = 'web_api_error'),
+  'crashes', COALESCE((SELECT json_agg(crashes) FROM crashes), '[]'::json),
+  'api', COALESCE((SELECT json_agg(api) FROM api), '[]'::json)
+);`
+}
+
+function webErrorsSection(errors) {
+  const L = ['## Ошибки сайта (app_telemetry, platform=web)', '']
+  if (!errors) return [...L, 'Не запрашивались.']
+  if (errors.error) return [...L, `Недоступно: ${errors.error}`]
+  L.push(`Только посетители с согласием на аналитику, без автотестов и своего трафика. Падений: ${errors.crashTotal} в ${errors.crashSessions} сессиях; сбоев API: ${errors.apiTotal}.`, '')
+  if (errors.crashes.length) {
+    L.push('| Тип | Класс | Первый кадр | Где | Отчётов | Сессий | Браузеры |', '|---|---|---|---|---:|---:|---|')
+    for (const c of errors.crashes) L.push(`| ${c.kind} | ${c.message} | ${c.frame || '—'} | ${c.component || '—'} | ${c.reports} | ${c.sessions} | ${c.browsers} |`)
+    L.push('')
+  } else L.push('Падений JS нет.', '')
+  if (errors.api.length) {
+    L.push('| Статус | Метод | Путь API | Раз | Сессий | Страницы |', '|---:|---|---|---:|---:|---|')
+    for (const a of errors.api) L.push(`| ${a.status === '0' ? 'сеть' : a.status} | ${a.method} | ${a.api_path} | ${a.events} | ${a.sessions} | ${a.pages} |`)
+  } else L.push('Сбоев API нет.')
+  return L
+}
+
 const GAPS = [
-  'Ошибки JavaScript, сбои загрузки чанков и неудачные запросы к API на сайте никуда не отправляются (у приложений есть /api/app-telemetry/crashes/, у web — нет).',
+  'Ошибки сайта видны только у посетителей с согласием на аналитику; текст сообщения ошибки не собирается (приватность) — только класс и координаты кадров минифицированного бандла.',
   'Дошёл ли посетитель до ответа в статье («Коротко»): события показа этого блока нет, видна только общая глубина прокрутки content_scroll_depth.',
   'registration_error не несёт причину от сервера (занятый email, лимит, 5xx) — только error_type=api.',
   'Яндекс.Метрику этот отчёт не читает: с токеном (YANDEX_METRIKA_TOKEN или .secrets/yandex-metrika-token) она есть в npm run stats:summary, записи Вебвизора — только в интерфейсе Метрики.',
@@ -325,6 +376,9 @@ const GAPS = [
 ]
 
 module.exports = {
+  WEB_ERRORS_HEREDOC,
+  buildWebErrorsSql,
+  webErrorsSection,
   THRESHOLDS,
   FUNNELS,
   GAPS,

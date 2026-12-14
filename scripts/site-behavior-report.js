@@ -12,6 +12,7 @@ const { getAccessToken } = require('./lib/google-token')
 const { query } = require('./fetch-gsc-stats')
 const { runReport, allRows } = require('./fetch-ga4-stats')
 const lib = require('./lib/site-behavior-report')
+const { runProdQuery } = require('./lib/prodReadOnlyQuery')
 
 const SITE = 'sc-domain:metravel.by'
 const PROPERTY = process.env.GA4_PROPERTY_ID || '362328641'
@@ -72,7 +73,16 @@ async function fetchWeek(period, gsc, ga, { full = true } = {}) {
   }
 }
 
-function build(previous, current) {
+/** Ошибки сайта из прод-базы; без ssh отчёт строится, а блок говорит почему пуст. */
+function fetchWebErrors(period) {
+  try {
+    return runProdQuery(lib.buildWebErrorsSql(period), { heredoc: lib.WEB_ERRORS_HEREDOC })
+  } catch (err) {
+    return { error: err.message.split('\n')[0] }
+  }
+}
+
+function build(previous, current, webErrors = null) {
   const queryMap = lib.queriesByPage(current.queryPage)
   return {
     site: SITE,
@@ -86,6 +96,7 @@ function build(previous, current) {
     browsers: lib.browserOutliers(current.browsers),
     funnels: lib.funnels(current.events),
     landings: lib.landingTable(current.landing),
+    webErrors,
     gaps: lib.GAPS,
   }
 }
@@ -106,9 +117,9 @@ async function main() {
   const gsc = (body) => query(accessToken, SITE, body)
   const ga = (body, options) => runReport(accessToken, PROPERTY, body, options)
   const [prev, cur] = await Promise.all([fetchWeek(previous, gsc, ga, { full: false }), fetchWeek(current, gsc, ga)])
-  const report = build(prev, cur)
+  const report = build(prev, cur, fetchWebErrors(current.period))
   console.log(values.json ? JSON.stringify(report, null, 2) : lib.formatReport(report))
 }
 
 if (require.main === module) runCli(main, CLI_SPEC)
-module.exports = { fetchWeek, build }
+module.exports = { fetchWeek, fetchWebErrors, build }

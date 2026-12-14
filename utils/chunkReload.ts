@@ -32,8 +32,17 @@ export function isChunkLoadError(error: unknown): boolean {
   )
 }
 
+/** Событие для сбора ошибок сайта (#4222): каждый замеченный сбой загрузки чанка. */
+export const CHUNK_LOAD_ERROR_EVENT = 'metravel:chunk-load-error'
+
 function reloadOnceForStaleChunk(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false
+  // До перезагрузки: слушатель пишет отчёт в sessionStorage синхронно.
+  try {
+    window.dispatchEvent(new Event(CHUNK_LOAD_ERROR_EVENT))
+  } catch {
+    // Сбор ошибок не должен мешать восстановлению.
+  }
   return reloadWithSharedGuard(window)
 }
 

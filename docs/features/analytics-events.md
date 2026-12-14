@@ -206,6 +206,35 @@
 панели подбора на `/search` и в «Рядом с маршрутом» события не шлют (`analyticsBlock`
 не задан).
 
+## Ошибки сайта → app_telemetry (#4222)
+
+Не GA и не Метрика: ошибки посетителей сайта идут в наш бэкенд, в те же таблицы,
+что падения приложений (`platform=web`, приём — #4220).
+
+| Что | Куда | Поля |
+|---|---|---|
+| необработанное исключение нашего скрипта (`window` `error`, только наш origin) | `POST /api/app-telemetry/crashes/`, `kind=js_exception` | `message` — класс ошибки, `stack` — имена функций и координаты кадров, `component` — `path <путь страницы>` |
+| необработанный отказ промиса; сбой загрузки чанка → `message=ChunkLoadError` | то же, `kind=unhandled_rejection` | то же |
+| ошибка рендера, пойманная error boundary (`logError(..., {errorBoundary: true})`) | то же, `kind=render_error` | `component` — `path <путь страницы> · <первая строка стека компонентов>` |
+| ответ нашего `/api/` 5xx или обрыв сети (не офлайн, не отмена) | `POST /api/app-telemetry/events/`, событие `web_api_error` пачкой раз в 10 с и при `pagehide` | `status` (0 — сеть), `method`, `api_path` (остаются только сегменты-слова: числа → `:id`, uuid → `:uuid`, токены → `:token`, прочие параметры → `:slug`), `page_path` |
+
+- **Согласие.** Слушатели ставит `utils/crashReporting.web.ts` (стартовый граф,
+  без отправки). До согласия ошибки лежат только в памяти и `sessionStorage`
+  вкладки (≤20). Отправщик `utils/webErrorReporting.ts` — отдельный чанк, грузится
+  после `analytics: true` или события `metravel:analytics-ready`. Перед каждой
+  отправкой согласие перечитывается: отзыв действует сразу.
+- **Приватность.** Текст сообщения ошибки не уходит (в нём бывают ввод, текст
+  статьи, ответ API). Пути — без query; в пути страницы сегменты с `@` и `%` → `:slug`, uuid и токены
+  (буквы вперемешку с цифрами без дефисов, ≥16 символов) → `:uuid`/`:token`.
+  `credentials: 'omit'`: запрос без cookie.
+- **Лимиты.** ≤20 отчётов и событий на сессию вкладки, повтор того же отпечатка
+  (тип + класс + путь + первый кадр) не отправляется, отказ сервера не повторяется.
+- **Не отправляется:** `navigator.webdriver` (Playwright, Lighthouse), `__DEV__`
+  без `EXPO_PUBLIC_CRASH_REPORTING_DEV=true`. `test_source=true` у своего трафика
+  (`__metravelInternal`) и не на `metravel.by`.
+- **Где смотреть:** блок «Ошибки сайта» в `npm run stats:behavior` (топ за неделю,
+  read-only SQL по ssh).
+
 ## Как проверить
 
 - Unit: `__tests__/utils/growthFunnelAnalytics.test.ts`,

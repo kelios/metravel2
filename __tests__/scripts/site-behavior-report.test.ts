@@ -158,3 +158,24 @@ describe('GSC preliminary window', () => {
     expect(lib.gscPreliminary('2026-12-13', new Date('2026-12-17T12:00:00Z'))).toBe(false)
   })
 })
+
+describe('web errors block (#4222)', () => {
+  it('queries only production web records of the report week and refuses unsafe dates', () => {
+    const sql = lib.buildWebErrorsSql({ startDate: '2026-12-07', endDate: '2026-12-13' })
+    expect(sql).toContain("platform = 'web' AND NOT test_source AND ts >= DATE '2026-12-07' AND ts < DATE '2026-12-13' + 1")
+    expect(sql).toContain("name = 'web_api_error'")
+    expect(() => lib.buildWebErrorsSql({ startDate: "2026-12-07'; DROP", endDate: '2026-12-13' })).toThrow('небезопасная дата')
+  })
+
+  it('lists top crashes and API failures, names network failures, and explains an unavailable source', () => {
+    const text = lib.webErrorsSection({
+      crashTotal: 3, crashSessions: 2, apiTotal: 4,
+      crashes: [{ kind: 'unhandled_rejection', message: 'ChunkLoadError', frame: '', component: 'path /travels/:slug', reports: 3, sessions: 2, browsers: 'Safari 18' }],
+      api: [{ status: '0', method: 'GET', api_path: '/api/travels/:id/', events: 4, sessions: 3, pages: '/travels/a' }],
+    }).join('\n')
+    expect(text).toContain('Падений: 3 в 2 сессиях; сбоев API: 4.')
+    expect(text).toContain('| unhandled_rejection | ChunkLoadError | — | path /travels/:slug | 3 | 2 | Safari 18 |')
+    expect(text).toContain('| сеть | GET | /api/travels/:id/ | 4 | 3 | /travels/a |')
+    expect(lib.webErrorsSection({ error: 'прод-база недоступна' }).join('\n')).toContain('Недоступно: прод-база недоступна')
+  })
+})

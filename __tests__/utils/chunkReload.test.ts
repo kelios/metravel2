@@ -1,5 +1,5 @@
 import { Platform } from 'react-native'
-import { isChunkLoadError, importWithRetry } from '@/utils/chunkReload'
+import { CHUNK_LOAD_ERROR_EVENT, isChunkLoadError, importWithRetry } from '@/utils/chunkReload'
 import { reloadOnceForStaleChunk } from '@/utils/chunkReloadGuard'
 import { restoreWindowStubs, stubWindowProperty } from '../helpers/windowStubs'
 
@@ -80,5 +80,23 @@ describe('importWithRetry', () => {
 
     expect(reload).toHaveBeenCalledTimes(1)
     expect(settled).toBe(false)
+  })
+
+  it('announces the swallowed chunk failure to the web error collector before reloading (#4222)', async () => {
+    ;(Platform.OS as any) = 'web'
+    const order: string[] = []
+    stubWindowProperty('__metravelReloadStaleChunk', () => {
+      order.push('reload')
+      return true
+    })
+    const onChunkError = () => order.push('event')
+    window.addEventListener(CHUNK_LOAD_ERROR_EVENT, onChunkError)
+    try {
+      void importWithRetry(jest.fn().mockRejectedValue(new Error('Loading chunk 9 failed.')), { retries: 0, retryDelayMs: 0 })
+      await new Promise((r) => setTimeout(r, 20))
+    } finally {
+      window.removeEventListener(CHUNK_LOAD_ERROR_EVENT, onChunkError)
+    }
+    expect(order).toEqual(['event', 'reload'])
   })
 })
