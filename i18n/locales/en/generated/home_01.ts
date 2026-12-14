@@ -123,7 +123,7 @@ export const homeGenerated1 = {
   "components.home.HomeHeroPopularSection.smotret_vse_populyarnye_marshruty_f17aa35c": "See all popular routes",
   "components.home.HomeHeroPopularSection.vse_5f903d3d": "All",
   "components.home.HomeHeroSearchBar.kuda_hotite_poehat_5f13aee9": "Where do you want to go?",
-  "components.home.HomeHeroSearchBar.kuda_hotite_poehat_gorod_ozero_zamok_5ca126e6": "Where do you want to go? City, lake, castle...",
+  "components.home.HomeHeroSearchBar.kuda_hotite_poehat_gorod_ozero_zamok_5ca126e6": "Try a city, lake or castle.",
   "components.home.HomeHeroSearchBar.nayti_marshruty_2aac9702": "Find routes",
   "components.home.HomeHeroSearchBar.poisk_marshrutov_ee35e283": "Search routes",
   "components.home.HomeInspirationSection.ne_udalos_zagruzit_podborku_520d6c7c": "Failed to load collection",

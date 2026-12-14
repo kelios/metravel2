@@ -367,3 +367,12 @@ describe('i18n resources', () => {
     expect(translate('common:not-a-real-key' as TranslationKey)).toBe('Перевод недоступен')
   })
 })
+
+it('keeps a compact English search label, distinct visible examples and the native prompt (#4013)', () => {
+  const t = getFixedTranslator('en')
+  expect(t('home:components.home.HomeHeroSearchBar.kuda_hotite_poehat_gorod_ozero_zamok_5ca126e6'))
+    .toBe('Try a city, lake or castle.')
+  expect(t('home:components.home.HomeHeroSearchBar.poisk_marshrutov_ee35e283')).toBe('Search routes')
+  expect(t('home:components.home.HomeHeroSearchBar.kuda_hotite_poehat_5f13aee9'))
+    .toBe('Where do you want to go?')
+})

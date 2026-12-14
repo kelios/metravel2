@@ -1,11 +1,12 @@
 import { searchInputAccessibilityProps } from '@/utils/webProps'
-import React, { memo, useCallback, useState } from 'react'
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import React, { memo, useCallback, useId, useState } from 'react'
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { homeDataMark } from './HomeHeroParts'
 
 
@@ -24,6 +25,9 @@ function HomeHeroSearchBar({
   onSubmit,
   useBookPaperColors = false,
 }: HomeHeroSearchBarProps) {
+  const locale = useLocaleRevision()
+  const examplesId = useId()
+  const showEnglishExamples = Platform.OS === 'web' && locale === 'en'
   const [value, setValue] = useState('')
   const styles = React.useMemo(
     () => createStyles(colors, isMobile, useBookPaperColors),
@@ -41,6 +45,7 @@ function HomeHeroSearchBar({
   }, [onSubmit, value])
 
   return (
+    <>
     <View style={styles.wrap} {...homeDataMark(responsiveWeb, 'homeBookSearch')}>
       <View style={styles.field}>
         <Feather name="search" size={18} color={inputMutedColor} />
@@ -49,7 +54,8 @@ function HomeHeroSearchBar({
           value={value}
           onChangeText={setValue}
           onSubmitEditing={handleSubmit}
-          placeholder={Platform.OS === 'web' ? i18nT('home:components.home.HomeHeroSearchBar.kuda_hotite_poehat_gorod_ozero_zamok_5ca126e6') : i18nT('home:components.home.HomeHeroSearchBar.kuda_hotite_poehat_5f13aee9')}
+          {...(showEnglishExamples ? { 'aria-describedby': examplesId } : {})}
+          placeholder={showEnglishExamples ? i18nT('home:components.home.HomeHeroSearchBar.poisk_marshrutov_ee35e283') : Platform.OS === 'web' ? i18nT('home:components.home.HomeHeroSearchBar.kuda_hotite_poehat_gorod_ozero_zamok_5ca126e6') : i18nT('home:components.home.HomeHeroSearchBar.kuda_hotite_poehat_5f13aee9')}
           placeholderTextColor={inputMutedColor}
           returnKeyType="search"
           style={[styles.input, { color: inputTextColor }]}
@@ -69,6 +75,12 @@ function HomeHeroSearchBar({
         <Feather name="search" size={18} color={colors.textOnPrimary} />
       </Pressable>
     </View>
+    {showEnglishExamples && (
+      <Text nativeID={examplesId} style={[styles.examples, { color: inputTextColor }]}>
+        {i18nT('home:components.home.HomeHeroSearchBar.kuda_hotite_poehat_gorod_ozero_zamok_5ca126e6')}
+      </Text>
+    )}
+    </>
   )
 }
 
@@ -97,6 +109,7 @@ const createStyles = (
     },
     // The input fills the field's full inner height on every variant, so the
     // visible 46/50px field is also the real tap/click target (≥44px, #2405).
+    examples: { fontSize: 13, lineHeight: 18 },
     input: {
       flex: 1,
       alignSelf: 'stretch',
