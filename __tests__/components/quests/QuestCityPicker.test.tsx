@@ -13,6 +13,7 @@ jest.mock('expo-router', () => {
   return {
     Link: ({ href, children }: { href: string; children?: React.ReactNode }) => <View testID={`href:${href}`}>{children}</View>,
     router: { push: jest.fn() },
+    useIsFocused: () => true,
   }
 })
 
@@ -42,12 +43,14 @@ describe('QuestCityPicker', () => {
     expect(screen.getByTestId('quest-city-picker-age-age-5-7')).toBeTruthy()
     expect(screen.getByTestId('quest-city-picker-length-short')).toBeTruthy()
     expect(screen.getByText('5-7 лет · 50 мин · 6 точек')).toBeTruthy()
-    expect(screen.getByText('1 ч 30 мин · 8 точек')).toBeTruthy()
+    expect(screen.getByText(/1 ч 30 мин · 8 точек/)).toBeTruthy()
+    expect(screen.getByText(/Возраст не указан/i)).toBeTruthy()
     expect(screen.getByTestId('href:/quests/19/gomel-palace')).toBeTruthy()
 
     await fireEvent.press(screen.getByTestId('quest-city-picker-age-age-8-10'))
     expect(screen.getByText('Тайны парка')).toBeTruthy()
     expect(screen.queryByText('Дворец Румянцевых')).toBeNull()
+    expect(screen.getByText(/это не значит, что они не подходят/i)).toBeTruthy()
 
     await fireEvent.press(screen.getByTestId('quest-city-picker-length-short'))
     expect(screen.getByTestId('quest-city-picker-empty')).toBeTruthy()
