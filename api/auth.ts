@@ -493,7 +493,29 @@ export class AccountConfirmationRateLimitedError extends Error {
     }
 }
 
-export const confirmAccount = async (hash: string) => {
+/**
+ * Ответ `POST /user/confirm-registration/`.
+ *
+ * 200 — прежний один шаг: `userToken` и личность вошедшего, сессия записана.
+ * 202 `password_setup_required` (#4242) — ссылку открыли не там, где шла
+ * регистрация (нет куки `registrationProof`): пароль регистранта сброшен, сессии
+ * нет, вместо неё — токен установки пароля, равный ссылке сброса из письма.
+ * Старый бэкенд 202 не отдаёт, поэтому оба поля необязательны.
+ */
+export type AccountConfirmationResponse = {
+    userToken?: string;
+    userName?: string;
+    userId?: string | number;
+    refreshToken?: string;
+    /** Перенесённый гостевой прогресс квеста (#2749); разбирает `parseQuestHandoff`. */
+    quest_handoff?: unknown;
+    code?: 'password_setup_required' | (string & {});
+    detail?: string;
+    password_reset_token?: string;
+    non_field_errors?: string[];
+};
+
+export const confirmAccount = async (hash: string): Promise<AccountConfirmationResponse> => {
     try {
         const response = await fetchWithTimeout(CONFIRM_REGISTER, {
             method: 'POST',
@@ -508,14 +530,7 @@ export const confirmAccount = async (hash: string) => {
             throw new AccountConfirmationRateLimitedError(readRetryAfterSeconds(response));
         }
 
-        const jsonResponse = await safeJsonParse<{
-            userToken?: string;
-            userName?: string;
-            userId?: string | number;
-            refreshToken?: string;
-            /** Перенесённый гостевой прогресс квеста (#2749); разбирает `parseQuestHandoff`. */
-            quest_handoff?: unknown;
-        }>(response, {});
+        const jsonResponse = await safeJsonParse<AccountConfirmationResponse>(response, {});
 
         if (jsonResponse.userToken) {
             const userId = jsonResponse.userId;

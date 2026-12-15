@@ -477,6 +477,27 @@ describe('src/api/auth.ts auth/password API', () => {
       ]);
     });
 
+    // #4242: ссылку открыли без куки регистранта — сессии нет, вместо неё токен
+    // установки пароля. Ответ отдаётся экрану как есть, ничего не сохраняется.
+    it('202 password_setup_required — пробрасывает code и token, сессию не пишет', async () => {
+      mockedFetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 202 } as any);
+      mockedSafeJsonParse.mockResolvedValueOnce({
+        code: 'password_setup_required',
+        detail: 'Set a password',
+        password_reset_token: 'reset-token-1',
+      } as any);
+
+      await expect(confirmAccount('activation-hash')).resolves.toEqual({
+        code: 'password_setup_required',
+        detail: 'Set a password',
+        password_reset_token: 'reset-token-1',
+      });
+
+      expect(setSecureItem).not.toHaveBeenCalled();
+      expect(setStorageBatch).not.toHaveBeenCalled();
+      expect(removeStorageBatch).not.toHaveBeenCalled();
+    });
+
     it('rejects a token response without the required non-secret user id', async () => {
       mockedFetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 200 } as any);
       mockedSafeJsonParse.mockResolvedValueOnce({

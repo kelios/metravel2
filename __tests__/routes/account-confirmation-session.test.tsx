@@ -17,6 +17,11 @@ const mockQueueAnalyticsEvent = jest.fn()
 let mockRouteHash = 'confirm-hash'
 let mockIsFocused = true
 
+const mockShowToast = jest.fn()
+jest.mock('@/utils/toast', () => ({
+  showToast: (...args: unknown[]) => mockShowToast(...args),
+}))
+
 jest.mock('@/utils/analytics', () => ({
   queueAnalyticsEvent: (...args: unknown[]) => mockQueueAnalyticsEvent(...args),
 }))
@@ -226,6 +231,57 @@ describe('accountconfirmation → auth state', () => {
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'))
     expect(mockQueueAnalyticsEvent).not.toHaveBeenCalled()
+  })
+
+  // #4242: ссылку открыли не в том браузере, где регистрировались, — сессии
+  // нет, пароль регистранта сброшен. Экран ведёт на установку пароля с токеном
+  // из ответа и объясняет, почему пароль нужен заново.
+  it('202 password_setup_required: ведёт на /set-password с токеном и поясняет, без сессии', async () => {
+    mockConfirmAccount.mockResolvedValue({
+      code: 'password_setup_required',
+      detail: 'Set a password',
+      password_reset_token: 'reset-token-1',
+    })
+
+    await renderAndApproveConfirmation()
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/set-password',
+      params: { password_reset_token: 'reset-token-1' },
+    }))
+    expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'success',
+      text1: translate('authStatic:accountConfirmation.passwordSetupRequired'),
+    }))
+    expect(mockReplace).toHaveBeenCalledTimes(1)
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+    expect(useAuthStore.getState().userId).toBeNull()
+  })
+
+  it('202 без токена установки пароля — обычный отказ, без перехода', async () => {
+    mockConfirmAccount.mockResolvedValue({ code: 'password_setup_required', password_reset_token: '  ' })
+
+    const screen = await render(<AccountConfirmation />)
+    await fireEvent.press(await screen.findByText(translate('authStatic:accountConfirmation.confirmAndSignIn')))
+
+    expect(await screen.findByText(translate('authStatic:accountConfirmation.failed', { details: '' }))).toBeTruthy()
+    expect(mockReplace).not.toHaveBeenCalled()
+    expect(mockShowToast).not.toHaveBeenCalled()
+  })
+
+  it('202 после ухода с экрана не уводит пользователя на установку пароля', async () => {
+    let finish!: (response: Record<string, string>) => void
+    mockConfirmAccount.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    const screen = await render(<AccountConfirmation />)
+
+    await fireEvent.press(await screen.findByText(translate('authStatic:accountConfirmation.confirmAndSignIn')))
+    mockIsFocused = false
+    await screen.rerender(<AccountConfirmation />)
+    finish({ code: 'password_setup_required', password_reset_token: 'reset-token-1' })
+
+    expect(await screen.findByText(translate('auth:app.tabs.accountconfirmation.uchetnaya_zapis_uspeshno_podtverzhdena_cf1db801'))).toBeTruthy()
+    expect(mockReplace).not.toHaveBeenCalled()
+    expect(mockShowToast).not.toHaveBeenCalled()
   })
 
   it('не объявляет сессию, если сервер не вернул id', async () => {

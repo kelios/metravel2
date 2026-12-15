@@ -13,9 +13,12 @@ import { queueAnalyticsEvent } from '@/utils/analytics'
 import { parseQuestHandoff } from '@/utils/questGuestHandoff'
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
 import { describeRateLimit, getRetryAfterSeconds, isRateLimitedError } from '@/api/authShared'
+import { showToast } from '@/utils/toast'
 
 // Сервер не сообщил `Retry-After`: окно лимита подтверждения — минута.
 const RATE_LIMIT_FALLBACK_WAIT_SEC = 60
+// Пояснение к установке пароля длиннее обычного тоста: его читают уже на форме.
+const PASSWORD_SETUP_NOTICE_MS = 9000
 
 
 export default function AccountConfirmation() {
@@ -56,11 +59,34 @@ export default function AccountConfirmation() {
         setLoading(true);
         try {
             const response = await confirmAccount(approvedHash);
+            // #4242: ссылку открыли не там, где регистрировались — почта
+            // подтверждена, но сессии нет: владелец почты задаёт пароль сам.
+            // Токен уходит в обычную ссылку установки пароля, а её экран сразу
+            // убирает его из адресной строки (`useSecretLinkParam`).
+            const passwordSetupToken = response.code === 'password_setup_required'
+                ? response.password_reset_token?.trim()
+                : '';
+            if (passwordSetupToken) {
+                setResult({ hash: approvedHash, error: null });
+                if (activeHash.current === approvedHash) {
+                    void showToast({
+                        type: 'success',
+                        text1: t('authStatic:accountConfirmation.passwordSetupRequired'),
+                        visibilityTime: PASSWORD_SETUP_NOTICE_MS,
+                    });
+                    router.replace({
+                        pathname: '/set-password',
+                        params: { password_reset_token: passwordSetupToken },
+                    });
+                }
+                return;
+            }
+
             const confirmedUserId = response.userId;
             if (!response.userToken || confirmedUserId == null || String(confirmedUserId).trim() === '') {
                 setResult({
                     hash: approvedHash,
-                    error: t('authStatic:accountConfirmation.failed', { details: (response as any)?.non_field_errors?.[0] ?? '' }),
+                    error: t('authStatic:accountConfirmation.failed', { details: response.non_field_errors?.[0] ?? '' }),
                 });
                 return;
             }
