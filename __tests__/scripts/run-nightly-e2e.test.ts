@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { runNodeCli } from './cli-test-utils';
+import { makeTempDir, runNodeCli } from './cli-test-utils';
 
 /**
  * #3478 (RED-TEST-ON-MAIN-OUTSIDE-GATE-001, подключ «e2e-слой»): e2e на снимке
@@ -17,6 +17,9 @@ const {
   MIN_CATALOG_TRAVELS,
   parseArgs,
   parseCatalogProbe,
+  lastGreenShaFor,
+  isLocalStand,
+  ensureStand,
   suitePasses,
   summarizePlaywrightJson,
   mergeSummaries,
@@ -226,7 +229,10 @@ describe('nightly e2e command', () => {
       workers: 2,
       keepWorktree: true,
       dryRun: true,
+      board: false,
+      skipTested: false,
     });
+    expect(parseArgs(['--suite', 'full', '--board', '--skip-tested'])).toMatchObject({ suite: 'full', board: true, skipTested: true });
     expect(() => parseArgs(['--only', 'x'])).toThrow('unknown argument: --only');
     expect(() => parseArgs(['--suite', 'live-contract'])).toThrow('--suite expects one of smoke, regression, full');
     expect(() => parseArgs(['--workers', '0'])).toThrow('--workers expects a positive integer');
@@ -265,5 +271,63 @@ describe('nightly e2e command', () => {
     const bad = runNodeCli(['scripts/run-nightly-e2e.js', '--bogus'], repoRoot);
     expect(bad.status).toBe(EXIT_NOT_RUN);
     expect(bad.stderr).toContain('unknown argument: --bogus');
+  });
+});
+
+describe('nightly e2e stand and history (#4239)', () => {
+  it('carries the last green sha forward until the suite is green again', () => {
+    expect(lastGreenShaFor({ sha: 'b', distBuilt: true, redCount: 0, previous: null })).toBe('b');
+    expect(lastGreenShaFor({ sha: 'b', distBuilt: true, redCount: 2, previous: { sha: 'a', distBuilt: true, redCount: 0 } })).toBe('a');
+    expect(lastGreenShaFor({ sha: 'c', distBuilt: false, redCount: 0, previous: { sha: 'b', redCount: 2, lastGreenSha: 'a' } })).toBe('a');
+    expect(lastGreenShaFor({ sha: 'b', distBuilt: true, redCount: 1, previous: { sha: 'a', distBuilt: true, redCount: 3 } })).toBe('');
+  });
+
+  it('starts only the local :8000 stand', () => {
+    expect(isLocalStand('http://127.0.0.1:8000')).toBe(true);
+    expect(isLocalStand('http://localhost:8000/')).toBe(true);
+    expect(isLocalStand('http://192.168.50.36:8000')).toBe(false);
+    expect(isLocalStand('https://metravel.by')).toBe(false);
+  });
+
+  it('leaves a stand that answers untouched', async () => {
+    const probe = jest.fn(() => ({ answers: true, travels: 431, ready: true }));
+    const stand = await ensureStand({ apiUrl: 'http://127.0.0.1:8000', logFile: '/dev/null', notes: [], startScript: '/nonexistent', probe });
+    expect(stand.catalog.ready).toBe(true);
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a dead local stand for the run and stops it afterwards', async () => {
+    const dir = makeTempDir('nightly-stand-');
+    const script = path.join(dir, 'run-backend.sh');
+    const pidFile = path.join(dir, 'pid');
+    fs.writeFileSync(script, `echo $$ > ${pidFile}\nexec sleep 30\n`);
+    let calls = 0;
+    const probe = jest.fn(() => {
+      calls += 1;
+      return calls < 3 ? { answers: false, travels: 0, ready: false } : { answers: true, travels: 431, ready: true };
+    });
+    const notes: string[] = [];
+    const stand = await ensureStand({ apiUrl: 'http://127.0.0.1:8000', logFile: path.join(dir, 'backend.log'), notes, startScript: script, pollMs: 20, timeoutMs: 5000, probe });
+    expect(stand.catalog.ready).toBe(true);
+    expect(notes.join(' ')).toContain('раннер поднял');
+    const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    expect(() => process.kill(pid, 0)).not.toThrow();
+    await stand.stop();
+    await stand.stop();
+    expect(() => process.kill(pid, 0)).toThrow();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('gives up on a stand that never answers and leaves no process behind', async () => {
+    const dir = makeTempDir('nightly-stand-');
+    const script = path.join(dir, 'run-backend.sh');
+    const pidFile = path.join(dir, 'pid');
+    fs.writeFileSync(script, `echo $$ > ${pidFile}\nexec sleep 30\n`);
+    const probe = () => ({ answers: false, travels: 0, ready: false });
+    await expect(ensureStand({ apiUrl: 'http://127.0.0.1:8000', logFile: path.join(dir, 'backend.log'), notes: [], startScript: script, pollMs: 20, timeoutMs: 200, probe }))
+      .rejects.toThrow('не ответил');
+    const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    expect(() => process.kill(pid, 0)).toThrow();
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 });

@@ -16,6 +16,10 @@
  *   … --no-fetch                                      не ходить в сеть за origin
  *   … --workers <n>                                   воркеры Playwright (по умолчанию половина ядер, 2–4)
  *   … --keep-worktree                                 не убирать снимок (разбор сбоя)
+ *   … --board                                         итог ночи на борд: красное — карточка `[FE-E2E-NIGHTLY]`
+ *                                                     (`scripts/lib/nightlyE2eBoard.js`, #4239); стенд обязан
+ *                                                     быть наполнен, мёртвый :8000 раннер поднимает сам
+ *   … --skip-tested                                   sha с отчётом этого набора повторно не гонять
  *   … --dry-run                                       только план
  *
  * Сборку запускает сам Playwright (`webServer` → `scripts/e2e-webserver.js`), как
@@ -27,6 +31,10 @@
  * Снимок, копия `node_modules`, lock прогона и сравнение с прошлым отчётом —
  * `scripts/lib/nightlySnapshot.js` (общие с `scripts/run-nightly-jest.js`).
  *
+ * Расписание (#4239): launchd-агент `by.metravel.frontend-nightly-e2e` запускает
+ * `--suite full --board --skip-tested` каждую ночь; установка —
+ * `npm run test:nightly:e2e:install` (`scripts/nightly-e2e-launchd.js`).
+ *
  * Коды выхода: 0 — новых сигналов нет; 1 — e2e-сборка не собралась, есть новые
  * красные спеки или новые предупреждения планировщика относительно прошлого отчёта
  * (без прошлого отчёта новым считается всё); 2 — прогон не состоялся (снимок,
@@ -37,7 +45,7 @@ const fs = require('fs')
 const net = require('net')
 const os = require('os')
 const path = require('path')
-const { spawnSync } = require('child_process')
+const { spawn, spawnSync } = require('child_process')
 const {
   run,
   toPosix,
@@ -50,6 +58,7 @@ const {
   pruneReports,
   readPrevious,
 } = require('./lib/nightlySnapshot')
+const board = require('./lib/nightlyE2eBoard')
 
 const CHECK_NAME = 'nightly-e2e'
 const MAIN_ROOT = path.resolve(__dirname, '..')
@@ -65,6 +74,11 @@ const API_PROBE_PATH = '/api/travels/?perPage=1'
 // Одна полная страница каталога: у копии прод-базы путешествий сотни, у пустого стенда — единицы.
 const MIN_CATALOG_TRAVELS = 20
 const PLANNER_WARNING_TAG = '[granular-chunks]'
+// Локальный стенд (AGENTS.md → «Условные контракты»): Django на :8000 с копией прод-базы.
+const BACKEND_START_SCRIPT = process.env.NIGHTLY_E2E_BACKEND_START || path.join(os.homedir(), 'Sites', 'metravel', 'run-backend.sh')
+const BACKEND_START_TIMEOUT_MS = 6 * 60 * 1000
+const BACKEND_POLL_MS = 5000
+const LOCK_BUSY_PREFIX = 'another nightly run is active'
 
 const EXIT_RED_SIGNAL = 1
 const EXIT_NOT_RUN = 2
@@ -85,7 +99,7 @@ const ENVIRONMENT_ONLY = Object.freeze([
 const defaultWorkers = () => Math.max(2, Math.min(4, Math.floor(os.cpus().length / 2)))
 
 const parseArgs = (argv) => {
-  const out = { ref: DEFAULT_REF, fetch: true, suite: DEFAULT_SUITE, workers: defaultWorkers(), keepWorktree: false, dryRun: false }
+  const out = { ref: DEFAULT_REF, fetch: true, suite: DEFAULT_SUITE, workers: defaultWorkers(), keepWorktree: false, dryRun: false, board: false, skipTested: false }
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i]
     if (token === '--ref' && argv[i + 1]) { out.ref = String(argv[i + 1]).trim(); i += 1; continue }
@@ -94,6 +108,8 @@ const parseArgs = (argv) => {
     if (token === '--no-fetch') { out.fetch = false; continue }
     if (token === '--keep-worktree') { out.keepWorktree = true; continue }
     if (token === '--dry-run') { out.dryRun = true; continue }
+    if (token === '--board') { out.board = true; continue }
+    if (token === '--skip-tested') { out.skipTested = true; continue }
     throw new Error(`unknown argument: ${token}`)
   }
   if (!SUITES.includes(out.suite)) throw new Error(`--suite expects one of ${SUITES.join(', ')}, got: ${out.suite}`)
@@ -263,6 +279,66 @@ const probeCatalog = (apiUrl) => parseCatalogProbe(
   run('curl', ['-s', '-m', '8', '-w', '\n%{http_code}', `${apiUrl.replace(/\/+$/, '')}${API_PROBE_PATH}`]).stdout
 )
 
+/** Последний зелёный sha набора: этот прогон, если он зелёный, иначе — из прошлого отчёта. */
+const lastGreenShaFor = ({ sha, distBuilt, redCount, previous }) => {
+  if (distBuilt && redCount === 0) return sha
+  if (previous?.lastGreenSha) return previous.lastGreenSha
+  return previous?.distBuilt && previous.redCount === 0 && previous.sha ? previous.sha : ''
+}
+
+/** Стенд этой машины: раннер вправе поднять его сам только для локального :8000. */
+const isLocalStand = (apiUrl) => {
+  try {
+    const url = new URL(apiUrl)
+    return ['127.0.0.1', 'localhost'].includes(url.hostname) && (url.port || '80') === '8000'
+  } catch { return false }
+}
+
+const waitFor = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
+
+const isAlive = (pid) => {
+  try { process.kill(pid, 0); return true } catch { return false }
+}
+
+/**
+ * API стенда на весь прогон. Мёртвый :8000 не красит набор честно (`docs/TESTING.md` →
+ * Run budget): спеки на моках проходят, а живые падают «как регрессия вёрстки». Если стенд
+ * не отвечает, раннер поднимает `run-backend.sh` своей группой процессов и гасит её после
+ * прогона; уже поднятый стенд он не трогает.
+ */
+const ensureStand = async ({ apiUrl, logFile, notes, startScript = BACKEND_START_SCRIPT, timeoutMs = BACKEND_START_TIMEOUT_MS, pollMs = BACKEND_POLL_MS, probe = probeCatalog }) => {
+  const first = probe(apiUrl)
+  if (first.answers) return { catalog: first, stop: async () => {} }
+  if (!isLocalStand(apiUrl) || !fs.existsSync(startScript)) return { catalog: first, stop: async () => {} }
+  const log = fs.openSync(logFile, 'a')
+  const child = spawn('bash', [startScript, '127.0.0.1:8000'], { detached: true, stdio: ['ignore', log, log] })
+  fs.closeSync(log)
+  let exited = false
+  child.on('exit', () => { exited = true })
+  let stopped = false
+  const stop = async () => {
+    if (stopped || exited || !child.pid) return
+    stopped = true
+    try { process.kill(-child.pid, 'SIGTERM') } catch { return }
+    for (let i = 0; i < 20 && isAlive(child.pid); i += 1) await waitFor(500)
+    if (isAlive(child.pid)) { try { process.kill(-child.pid, 'SIGKILL') } catch { /* уже нет */ } }
+  }
+  notes.push(`API стенда не отвечал — раннер поднял ${startScript} на время прогона (журнал — ${path.basename(logFile)})`)
+  const deadline = Date.now() + timeoutMs
+  let catalog = first
+  while (Date.now() < deadline && !exited) {
+    await waitFor(pollMs)
+    catalog = probe(apiUrl)
+    if (catalog.answers) return { catalog, stop }
+  }
+  // Причину фиксируем до остановки: своё же SIGTERM иначе выглядело бы как «скрипт завершился».
+  const died = exited
+  await stop()
+  throw new Error(died
+    ? `локальный бэкенд не поднялся: ${path.basename(startScript)} завершился (журнал — ${logFile})`
+    : `локальный бэкенд не ответил за ${Math.round(timeoutMs / 1000)} с (журнал — ${logFile})`)
+}
+
 const isPortFree = (port) => new Promise((resolve) => {
   const server = net.createServer()
   server.unref()
@@ -314,6 +390,30 @@ const lastBuildError = (logFile) => {
   return lines.length ? lines[lines.length - 1].slice(0, 300) : ''
 }
 
+/** Итог ночи на борд (#4239). Сбой борда печатается и не меняет код выхода прогона. */
+const publishToBoard = async ({ outcome, report = null, reason = '', reportPath = '' }) => {
+  const config = board.readBoardConfig({ mainRoot: MAIN_ROOT })
+  if (!config) {
+    console.error(`${CHECK_NAME}: борд — нет токена (METRAVEL_TASK_BOARD_API_TOKEN или .secrets/metravel-task-board.env), итог ночи не записан`)
+    return
+  }
+  try {
+    const { validateBoardTask } = await import('./lib/boardTaskContract.mjs')
+    const result = await board.reportToBoard({
+      client: board.createBoardClient(config),
+      validate: validateBoardTask,
+      outcome,
+      report,
+      reason,
+      reportPath,
+      sprintId: Number(process.env.NIGHTLY_E2E_SPRINT) || board.DEFAULT_SPRINT,
+    })
+    console.log(`${CHECK_NAME}: борд — ${result.action === 'none' ? 'открытой карточки нет, писать нечего' : `${result.action === 'created' ? 'создана' : 'дополнена'} карточка #${result.id}`}`)
+  } catch (error) {
+    console.error(`${CHECK_NAME}: борд — запись не удалась: ${String(error.message || error)}`)
+  }
+}
+
 const main = async () => {
   // Здесь, а не при загрузке модуля: тесты разбора результата импортируют файл под любым Node.
   require('./ensure-node-version').assertSupportedNode()
@@ -325,26 +425,41 @@ const main = async () => {
     process.exit(EXIT_NOT_RUN)
   }
   if (args.dryRun) {
-    console.log(`${CHECK_NAME}: dry-run — снимок ${args.ref} в ${WORKTREE_PATH}, node_modules копией, env-файлы e2e, сборка e2e-dist и набор ${args.suite} (воркеры ${args.workers}), отчёт в ${path.relative(MAIN_ROOT, reportDirFor(args.suite))}/<дата>-<sha>.txt и ${LATEST_FILE}; код ${EXIT_RED_SIGNAL} при несобранной сборке, новых красных спеках или новых предупреждениях планировщика.`)
+    console.log(`${CHECK_NAME}: dry-run — снимок ${args.ref} в ${WORKTREE_PATH}, node_modules копией, env-файлы e2e, сборка e2e-dist и набор ${args.suite} (воркеры ${args.workers}), отчёт в ${path.relative(MAIN_ROOT, reportDirFor(args.suite))}/<дата>-<sha>.txt и ${LATEST_FILE}; код ${EXIT_RED_SIGNAL} при несобранной сборке, новых красных спеках или новых предупреждениях планировщика.${args.skipTested ? ' Sha с готовым отчётом набора пропускается.' : ''}${args.board ? ' Итог ночи — на борд, карточка [FE-E2E-NIGHTLY].' : ''}`)
     return
   }
 
-  let releaseLock = () => {}
+  let releaseLock = null
+  let stopStand = async () => {}
   let resultDir = ''
   let exitCode = EXIT_NOT_RUN
   const notes = []
   const startedAt = new Date()
   try {
     releaseLock = acquireRunLock(REPORT_DIR)
-    const sha = snapshot.add({ ref: args.ref, fetch: args.fetch, notes })
-    prepareEnvFiles(notes)
-    const apiUrl = resolveApiUrl()
-    const catalog = probeCatalog(apiUrl)
-    const port = await findFreePort(Number(process.env.E2E_WEB_PORT) || DEFAULT_WEB_PORT)
-
     const reportDir = reportDirFor(args.suite)
     fs.mkdirSync(reportDir, { recursive: true })
+    if (args.fetch && snapshot.git(['fetch', '--quiet', 'origin']).status !== 0) notes.push('git fetch origin не удался — снимок по уже полученному состоянию')
+    const target = snapshot.git(['rev-parse', '--verify', '--quiet', `${args.ref}^{commit}`]).stdout.trim()
+    const tested = readPrevious(reportDir, LATEST_FILE)
+    if (args.skipTested && target && tested?.sha === target) {
+      console.log(`${CHECK_NAME}: ${target.slice(0, 9)} уже прогнан набором ${args.suite} (${tested.date}) — пропуск`)
+      exitCode = 0
+      return
+    }
+    const sha = snapshot.add({ ref: args.ref, fetch: false, notes })
+    prepareEnvFiles(notes)
+    const apiUrl = resolveApiUrl()
     const stem = `${localDate(startedAt)}-${sha.slice(0, 9)}`
+    const stand = await ensureStand({ apiUrl, logFile: path.join(reportDir, `${stem}.backend.log`), notes })
+    stopStand = stand.stop
+    const { catalog } = stand
+    if (args.board && !catalog.ready) {
+      // Для борда пустой стенд — не «красные спеки», а несостоявшийся прогон: иначе карточка соберёт ложные регрессии.
+      throw new Error(`стенд не готов: API ${withoutCredentials(apiUrl)} ${catalog.answers ? `отдаёт ${catalog.travels} путешествий (нужно ≥ ${MIN_CATALOG_TRAVELS}, копия прод-базы)` : 'не отвечает'}`)
+    }
+    const port = await findFreePort(Number(process.env.E2E_WEB_PORT) || DEFAULT_WEB_PORT)
+
     const logFile = path.join(reportDir, `${stem}.e2e.log`)
     fs.rmSync(logFile, { force: true })
     // Не под основным чекаутом: его путь в аргументах сделал бы прогон «чужим
@@ -398,6 +513,7 @@ const main = async () => {
       skipped: summary.skipped,
       redCount: redFiles.length,
       redFiles,
+      lastGreenSha: lastGreenShaFor({ sha, distBuilt, redCount: redFiles.length, previous }),
       red: distBuilt ? split.real : [],
       newRed: diff.newRed,
       fixed: diff.fixed,
@@ -413,29 +529,39 @@ const main = async () => {
     }
     fs.writeFileSync(path.join(reportDir, `${stem}.txt`), formatReport(report))
     fs.writeFileSync(path.join(reportDir, LATEST_FILE), `${JSON.stringify(report, null, 2)}\n`)
-    pruneReports(reportDir, ['.txt', '.e2e.log'], REPORTS_TO_KEEP)
+    pruneReports(reportDir, ['.txt', '.e2e.log', '.backend.log'], REPORTS_TO_KEEP)
 
     exitCode = exitCodeFor({ distBuilt, diff, newWarnings: newPlannerWarnings })
     console.log(`${CHECK_NAME}: ${sha.slice(0, 9)} — сборка ${distBuilt ? 'есть' : 'НЕ СОБРАНА'}, тестов ${report.tests}, красных спеков ${report.redCount} (новых ${diff.newRed.length}, починено ${diff.fixed.length}), нестабильных ${report.flaky.length}, только стенд ${split.environment.length}, предупреждений планировщика ${plannerWarnings.length} (новых ${newPlannerWarnings.length}); ${report.durationSeconds} с`)
     if (!distBuilt) console.log(`${CHECK_NAME}: e2e-сборка НЕ СОБРАНА — ${report.buildError || 'причина в журнале'}`)
     for (const file of diff.newRed) console.log(`${CHECK_NAME}: НОВЫЙ красный — ${file}`)
     for (const warning of newPlannerWarnings) console.log(`${CHECK_NAME}: НОВОЕ предупреждение планировщика — ${warning}`)
-    console.log(`${CHECK_NAME}: отчёт — ${path.relative(MAIN_ROOT, path.join(reportDir, `${stem}.txt`))}`)
+    const reportPath = path.relative(MAIN_ROOT, path.join(reportDir, `${stem}.txt`))
+    console.log(`${CHECK_NAME}: отчёт — ${reportPath}`)
+    await stopStand()
+    if (args.board) await publishToBoard({ outcome: board.outcomeOf(report), report, reportPath })
   } catch (error) {
-    console.error(`${CHECK_NAME}: прогон не состоялся: ${String(error.message || error)}`)
+    const reason = String(error.message || error)
+    console.error(`${CHECK_NAME}: прогон не состоялся: ${reason}`)
     exitCode = EXIT_NOT_RUN
+    await stopStand()
+    // Занятый lock — это уже идущий прогон, а не пропавшая ночь: карточку он не трогает.
+    if (args.board && !reason.startsWith(LOCK_BUSY_PREFIX)) await publishToBoard({ outcome: 'not-run', reason: reason.split('\n')[0].slice(0, 160) })
   } finally {
+    await stopStand()
     if (resultDir) fs.rmSync(resultDir, { recursive: true, force: true })
-    if (!args.keepWorktree) {
+    // Без своего lock снимок принадлежит идущему прогону: удалить его — сорвать чужую ночь.
+    if (releaseLock && !args.keepWorktree) {
       try { snapshot.remove() } catch (error) { console.error(`${CHECK_NAME}: снимок не убран: ${error.message}`) }
     }
-    releaseLock()
+    if (releaseLock) releaseLock()
   }
-  process.exit(exitCode)
+  process.exitCode = exitCode
 }
 
 if (require.main === module) {
-  main()
+  // Явный выход: открытые сокеты борда или журнал стенда не должны держать процесс launchd.
+  main().then(() => process.exit(process.exitCode ?? 0))
 }
 
 module.exports = {
@@ -449,6 +575,9 @@ module.exports = {
   MIN_CATALOG_TRAVELS,
   parseArgs,
   parseCatalogProbe,
+  lastGreenShaFor,
+  isLocalStand,
+  ensureStand,
   suitePasses,
   summarizePlaywrightJson,
   mergeSummaries,

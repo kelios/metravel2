@@ -206,7 +206,8 @@ const main = () => {
     return
   }
 
-  let releaseLock = () => {}
+  // null — lock не наш: такой прогон не трогает снимок идущего (#4239, тот же дефект, что у ночного e2e).
+  let releaseLock = null
   let resultDir = ''
   let exitCode = EXIT_NOT_RUN
   const notes = []
@@ -288,10 +289,10 @@ const main = () => {
     exitCode = EXIT_NOT_RUN
   } finally {
     if (resultDir) fs.rmSync(resultDir, { recursive: true, force: true })
-    if (!args.keepWorktree) {
+    if (releaseLock && !args.keepWorktree) {
       try { snapshot.remove() } catch (error) { console.error(`${CHECK_NAME}: снимок не убран: ${error.message}`) }
     }
-    releaseLock()
+    if (releaseLock) releaseLock()
   }
   process.exit(exitCode)
 }

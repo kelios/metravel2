@@ -47,6 +47,8 @@
     "test:related": "node scripts/run-pre-push-guards.js --related-only",
     "test:nightly": "node scripts/run-nightly-jest.js",
     "test:nightly:e2e": "node scripts/run-nightly-e2e.js",
+    "test:nightly:e2e:install": "node scripts/nightly-e2e-launchd.js install",
+    "test:nightly:e2e:status": "node scripts/nightly-e2e-launchd.js status",
     "guard:type-debt:update": "node scripts/guard-type-debt.js --update",
     "governance:verify": "npm run guard:env-secrets && npm run guard:external-links && npm run guard:cli-contract && npm run guard:e2e-wait-for-timeout && npm run guard:text-row-sizing && npm run test:governance",
     "test:smoke:critical": "node scripts/run-with-quality-gate-lock.js test:smoke:critical -- node scripts/run-smoke-critical.js",
