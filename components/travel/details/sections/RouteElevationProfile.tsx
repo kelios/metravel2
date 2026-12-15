@@ -27,6 +27,7 @@ import {
   useRouteElevationModel,
   type ChartPoint,
 } from './routeElevationProfile/useRouteElevationModel'
+import { useRouteTransportLabels } from './routeElevationProfile/useRouteTransportLabels'
 import { translate as i18nT } from '@/i18n'
 
 const CHART_RESERVE_STYLE = { height: CHART_HEIGHT } as const
@@ -65,6 +66,7 @@ export default function RouteElevationProfile({
   transportHints = [],
   keyPointLabels,
 }: Props) {
+  const transportLabels = useRouteTransportLabels(transportHints)
   const colors = useThemedColors()
   const styles = useMemo(
     () => createRouteElevationProfileStyles(colors),
@@ -168,7 +170,7 @@ export default function RouteElevationProfile({
             <Text style={styles.subtitle}>{profileSummary}</Text>
           ) : null}
         </View>
-        {transportHints.length > 0 ? (
+        {transportLabels.length > 0 ? (
           <View style={styles.transportWrap} testID="route-elevation-transport">
             <Feather
               name="navigation"
@@ -176,7 +178,7 @@ export default function RouteElevationProfile({
               color={colors.textMuted}
             />
             <Text style={styles.tagItem} numberOfLines={1}>
-              {i18nT('travel:components.travel.details.sections.RouteElevationProfile.transport_83487c96', { value1: transportHints.join(', ') })}</Text>
+              {i18nT('travel:components.travel.details.sections.RouteElevationProfile.transport_83487c96', { value1: transportLabels.join(', ') })}</Text>
           </View>
         ) : null}
         {canDownloadTrack && onDownloadTrack ? (
