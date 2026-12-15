@@ -128,6 +128,7 @@ function QuizSession({ quiz }: { quiz: RoadQuiz }) {
     return (
       <>
         <Heading level={1} lang={data.locale}>{data.title}</Heading>
+        {quiz.id === 'poland' && <Body muted>{t('gamesStatic:quizNote')}</Body>}
         <QuizRound key={quiz.dataUrl} quiz={quiz} questions={data.questions} locale={data.locale} />
       </>
     )
