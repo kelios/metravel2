@@ -13,7 +13,7 @@ import { getActiveQueryClient } from '@/api/activeQueryClient';
 import { markTravelAsFavorite, unmarkTravelAsFavorite } from '@/api/travelsFavorites';
 import { clearUserFavorites, fetchUserFavoriteTravels } from '@/api/user';
 import { isValidFavoriteId } from '@/utils/favoritesCleanup';
-import { isNotFoundError } from '@/utils/travelUnavailable';
+import { isNotFoundError } from '@/api/clientErrors';
 import { normalizeServerTravelCards } from '@/utils/normalizeServerTravelItem';
 
 export type FavoriteItem = {

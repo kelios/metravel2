@@ -6,6 +6,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import type { BookExportV2Job } from '@/api/bookExportApi'
 import { ApiError } from '@/api/clientErrors'
+import { throwDetailedError } from '@/api/clientResponse'
 import FullBookJobStatus, { type FullBookJobStatusController } from '@/components/export/FullBookJobStatus'
 
 jest.mock('@/hooks/useQueryOwner', () => ({ useQueryOwner: () => 'owner-1' }))
@@ -160,7 +161,7 @@ describe('FullBookJobStatus', () => {
 describe('FullBookJobStatus — лимит заданий', () => {
   it('429 на «Повторить» показывает время повтора из Retry-After', async () => {
     const job = makeJob({ status: 'failed', retryable: true, error_code: 'RENDER_FAILED' })
-    const retryError = new ApiError(429, 'Request was throttled. Expected available in 1800 seconds.', {}, 1800)
+    const retryError = Object.assign(new ApiError(429, 'throttled'), { retryAfterHeader: '1800' })
     await render(<FullBookJobStatus controller={makeController(job, { retryError })} />)
     expect(screen.getByText('Слишком много запросов. Повторите через 30 минут.')).toBeTruthy()
   })
@@ -170,5 +171,25 @@ describe('FullBookJobStatus — лимит заданий', () => {
     const retryError = new ApiError(429, 'throttled', { detail: 'Request was throttled. Expected available in 3600 seconds.' })
     await render(<FullBookJobStatus controller={makeController(job, { retryError })} />)
     expect(screen.getByText('Слишком много запросов. Повторите через 1 час.')).toBeTruthy()
+  })
+
+  it('429 от API-клиента: время из сырого Retry-After ответа', async () => {
+    const job = makeJob({ status: 'failed', retryable: true, error_code: 'RENDER_FAILED' })
+    const retryError = await throwDetailedError({
+      ok: false,
+      status: 429,
+      statusText: '',
+      headers: { get: (name: string) => (name.toLowerCase() === 'retry-after' ? '120' : null) },
+      text: async () => '{"detail":"throttled"}',
+    } as unknown as Response).catch((caught: unknown) => caught as ApiError)
+    await render(<FullBookJobStatus controller={makeController(job, { retryError })} />)
+    expect(screen.getByText('Слишком много запросов. Повторите через 2 минуты.')).toBeTruthy()
+  })
+
+  it('не 429 — текст экрана, без времени повтора', async () => {
+    const job = makeJob({ status: 'failed', retryable: true, error_code: 'RENDER_FAILED' })
+    const retryError = Object.assign(new ApiError(503, 'unavailable'), { retryAfterHeader: '30' })
+    await render(<FullBookJobStatus controller={makeController(job, { retryError })} />)
+    expect(screen.getByText('Не удалось выполнить действие. Попробуйте ещё раз.')).toBeTruthy()
   })
 })

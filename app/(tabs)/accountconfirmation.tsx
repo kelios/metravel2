@@ -12,7 +12,7 @@ import { useTranslation } from '@/i18n/LocaleProvider';
 import { queueAnalyticsEvent } from '@/utils/analytics'
 import { parseQuestHandoff } from '@/utils/questGuestHandoff'
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
-import { describeRateLimit, getRetryAfterSeconds, isRateLimitedError } from '@/utils/rateLimit'
+import { describeRateLimit, getRetryAfterSeconds, isRateLimitedError } from '@/api/authShared'
 
 // Сервер не сообщил `Retry-After`: окно лимита подтверждения — минута.
 const RATE_LIMIT_FALLBACK_WAIT_SEC = 60

@@ -19,7 +19,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import type { CatalogPlace } from '@/utils/placesCatalog';
 import { translatePlural, translate as i18nT } from '@/i18n'
 import { formatDate } from '@/i18n/format'
-import { isNotFoundError } from '@/utils/travelUnavailable'
+import { isNotFoundError } from '@/api/clientErrors'
 
 const isBlankQuery = (query: string) => !query.trim();
 

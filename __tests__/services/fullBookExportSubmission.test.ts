@@ -198,6 +198,6 @@ describe('fullBookExportSubmission', () => {
     expect(isUncertainSubmitError(new ApiError(409, 'conflict'))).toBe(false)
     // #4237: лимит 10 заданий в час — ответ определённый, автоповтор только
     // сжёг бы следующие попытки.
-    expect(isUncertainSubmitError(new ApiError(429, 'throttled', {}, 1800))).toBe(false)
+    expect(isUncertainSubmitError(new ApiError(429, 'throttled'))).toBe(false)
   })
 })

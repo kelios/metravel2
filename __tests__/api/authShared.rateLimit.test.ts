@@ -1,17 +1,18 @@
-// #4237: единый разбор лимита запросов (429): время повтора из Retry-After,
-// тела DRF или ошибки клиента и понятный текст на языке интерфейса.
+// #4237: разбор отказа auth-эндпоинтов по лимиту (429): время повтора из
+// Retry-After, тела DRF или ошибки подтверждения и понятный текст на языке
+// интерфейса. Плюс контракт клиента: ApiError несёт сырой Retry-After только 429.
 
 import { throwDetailedError } from '@/api/clientResponse'
 import { ApiError } from '@/api/clientErrors'
 import { i18n } from '@/i18n'
 import {
   describeRateLimit,
-  describeRequestFailure,
   getRetryAfterSeconds,
   isRateLimitedError,
+  MAX_RETRY_AFTER_SEC,
   parseRetryAfterSeconds,
-} from '@/utils/rateLimit'
-import { MAX_RETRY_AFTER_SEC } from '@/utils/retryAfter'
+  readRetryAfterSeconds,
+} from '@/api/authShared'
 
 const response = (status: number, body: string, headers: Record<string, string> = {}) => ({
   ok: false,
@@ -52,20 +53,29 @@ describe('rate limit helpers', () => {
     expect(describeRateLimit(1e12)).toBe('Слишком много запросов. Повторите через 24 часа.')
   })
 
-  it('ошибка клиента на 429 несёт время повтора из заголовка', async () => {
-    const error = await throwDetailedError(response(429, '{"detail":"throttled"}', { 'retry-after': '90' }))
-      .catch((caught: unknown) => caught)
-
-    expect(error).toBeInstanceOf(ApiError)
-    expect(isRateLimitedError(error)).toBe(true)
-    expect(getRetryAfterSeconds(error)).toBe(90)
+  it('ответ auth-эндпоинта: секунды из Retry-After; без заголовков — нет времени', () => {
+    expect(readRetryAfterSeconds(response(429, '', { 'retry-after': '90' }))).toBe(90)
+    expect(readRetryAfterSeconds(response(429, ''))).toBeNull()
+    expect(readRetryAfterSeconds({ headers: null })).toBeNull()
+    expect(readRetryAfterSeconds(undefined)).toBeNull()
   })
 
-  it('без заголовка время берётся из тела DRF; не-429 время не читает', async () => {
-    const throttled = new ApiError(429, 'x', { detail: 'Request was throttled. Expected available in 3599.4 seconds.' })
-    expect(getRetryAfterSeconds(throttled)).toBe(3600)
+  it('отказ подтверждения: готовые секунды важнее тела; без них — тело DRF; не-429 — нет времени', () => {
+    const body = { detail: 'Request was throttled. Expected available in 3599.4 seconds.' }
+    expect(getRetryAfterSeconds({ status: 429, retryAfterSec: 30, data: body })).toBe(30)
+    expect(getRetryAfterSeconds(new ApiError(429, 'x', body))).toBe(3600)
+    expect(getRetryAfterSeconds({ status: 503, retryAfterSec: 30 })).toBeNull()
+    expect(isRateLimitedError({ status: 429 })).toBe(true)
+    expect(isRateLimitedError(new Error('x'))).toBe(false)
+  })
+
+  it('клиент API: сырой Retry-After несёт только ошибка 429', async () => {
+    const throttled = await throwDetailedError(response(429, '{"detail":"throttled"}', { 'retry-after': '90' }))
+      .catch((caught: unknown) => caught)
+    expect(throttled).toBeInstanceOf(ApiError)
+    expect((throttled as ApiError).retryAfterHeader).toBe('90')
     const other = await throwDetailedError(response(503, '', { 'retry-after': '30' })).catch((caught: unknown) => caught)
-    expect((other as ApiError).retryAfterSec).toBeNull()
+    expect((other as ApiError).retryAfterHeader).toBeUndefined()
   })
 
   it('текст: секунды, минуты, часы и общий текст без времени', () => {
@@ -80,9 +90,4 @@ describe('rate limit helpers', () => {
     expect(describeRateLimit(120)).toBe('Too many requests. Try again in 2 minutes.')
   })
 
-  it('describeRequestFailure: 429 — лимит, иначе — текст экрана', () => {
-    expect(describeRequestFailure(new ApiError(429, 'x', {}, 30), 'Не удалось'))
-      .toBe('Слишком много запросов. Повторите через 30 секунд.')
-    expect(describeRequestFailure(new ApiError(500, 'x'), 'Не удалось')).toBe('Не удалось')
-  })
 })

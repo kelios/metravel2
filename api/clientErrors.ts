@@ -9,21 +9,22 @@ import { Platform } from 'react-native';
  */
 export class ApiError extends Error {
     /**
-     * #4237: секунды из `Retry-After` ответа 429 (бэкенд #4232 ограничивает
-     * экспорт книги, маршрутизацию и подтверждение кода). Текст «повторите
-     * через …» строит `utils/rateLimit.ts`; сам клиент по нему не повторяет.
+     * #4237: сырой `Retry-After` ответа 429 (бэкенд #4232 ограничивает экспорт
+     * книги, маршрутизацию и подтверждение кода). Ядро клиента заголовок не
+     * разбирает: оно в стартовом чанке каждой страницы, а время повтора нужно
+     * только показанному отказу. Разбор и текст «повторите через …» — там, где
+     * отказ показывают (экспорт книги, `FullBookJobStatus`); сам клиент по нему
+     * не повторяет. Поле без инициализатора в сборку не попадает.
      */
-    public retryAfterSec: number | null;
+    public retryAfterHeader?: string | null;
 
     constructor(
         public status: number,
         public message: string,
-        public data?: unknown,
-        retryAfterSec: number | null = null,
+        public data?: unknown
     ) {
         super(message);
         this.name = 'ApiError';
-        this.retryAfterSec = retryAfterSec;
     }
 }
 
@@ -72,6 +73,14 @@ export const isTimeoutError = (error: unknown): boolean => {
     const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
     return message.includes('превышено время ожидания') || message.includes('timeout');
 };
+
+/**
+ * Сервер ответил, что объекта нет. С #4232 так же отвечают действия над скрытым
+ * от зрителя путешествием (избранное, оценка, награды, «рядом», отчёт о поездке):
+ * это состояние объекта, а не сбой связи, и повтор вернёт тот же `404` (#4237).
+ */
+export const isNotFoundError = (error: unknown): boolean =>
+    (error as { status?: unknown } | null)?.status === 404;
 
 // Ожидание прервано, но работа на сервере — нет. Наш клиентский таймаут не
 // отменяет обработку, а `504` от nginx (`proxy_read_timeout`) прямо означает,

@@ -37,7 +37,7 @@ import { useNearTravelData } from '@/hooks/useNearTravelData';
 import SegmentedControl from '@/components/MapPage/SegmentedControl';
 import { TravelMap } from '@/components/MapPage/TravelMap';
 import { translate as i18nT } from '@/i18n'
-import { isNotFoundError, travelUnavailableMessage } from '@/utils/travelUnavailable'
+import { isNotFoundError } from '@/api/clientErrors'
 import { canShowNearTravelMapMode, getNearTravelMapOrigin } from '@/components/travel/utils/nearTravelMapAvailability';
 
 
@@ -420,7 +420,7 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
     if (isError && isNotFoundError(error)) {
       return (
         <View style={styles.errorContainer} onLayout={onLayout} testID="near-travels-unavailable">
-          <Text style={styles.errorText}>{travelUnavailableMessage()}</Text>
+          <Text style={styles.errorText}>{i18nT('errorsStatic:api.travel.unavailable')}</Text>
         </View>
       );
     }

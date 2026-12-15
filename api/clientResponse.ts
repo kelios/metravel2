@@ -6,7 +6,6 @@ import { parseDownloadFilename } from '@/api/clientTypes';
 import { translate as i18nT } from '@/i18n';
 import { getApiErrorMessage, getErrorTextField } from '@/utils/errorHelpers';
 import { devError } from '@/utils/logger';
-import { readRetryAfterSeconds } from '@/utils/retryAfter';
 
 /**
  * Единый разбор envelope-ответов бэка. Формы видели разные:
@@ -83,22 +82,22 @@ export const buildDetailedApiError = (
     status: number,
     statusText: string,
     errorText: string,
-    retryAfterSec: number | null = null,
 ): ApiError => {
     const errorData = parseErrorBody(errorText);
     return new ApiError(
         status,
         getApiErrorMessage(errorData, statusText || `HTTP ${status}`),
-        errorData,
-        retryAfterSec,
+        errorData
     );
 };
 
 export const throwDetailedError = async (response: Response): Promise<never> => {
     const errorText = await response.text().catch(() => 'Unknown error');
-    // Заголовок читаем, пока ответ под рукой: дальше его уже не достать (#4237).
-    const retryAfterSec = response.status === 429 ? readRetryAfterSeconds(response) : null;
-    throw buildDetailedApiError(response.status, response.statusText, errorText, retryAfterSec);
+    const error = buildDetailedApiError(response.status, response.statusText, errorText);
+    // #4237: сырой `Retry-After` берём, пока ответ под рукой, — дальше его не
+    // достать. Разбирают его там, где отказ показывают (экспорт книги).
+    if (response.status === 429) error.retryAfterHeader = response.headers?.get?.('retry-after');
+    throw error;
 };
 
 export const parseSuccessResponse = async <T>(response: Response): Promise<T> => {

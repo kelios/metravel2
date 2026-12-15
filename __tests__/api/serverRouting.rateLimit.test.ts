@@ -1,13 +1,8 @@
 // #4237: анонимная маршрутизация на сервере ограничена (429 + Retry-After).
 // Отказ запоминается в единственной точке входа: до конца окна запрос не уходит
-// в сеть, а вызывающий сразу переходит к запасному провайдеру (Valhalla).
+// в сеть: вызывающий сразу получает тот же 429 и идёт к запасному провайдеру.
 
-import {
-  isServerRouteRateLimitedError,
-  resetServerRouteCooldownForTests,
-  serverRoute,
-  serverRouteCooldownRemainingSec,
-} from '@/api/external/serverRouting'
+import { resetServerRouteCooldownForTests, serverRoute } from '@/api/external/serverRouting'
 import { valhallaRoute } from '@/api/external/valhalla'
 import { buildQuestRouteGeometry } from '@/components/quests/questRouteGeometry'
 import { i18n } from '@/i18n'
@@ -46,20 +41,15 @@ describe('server routing rate limit', () => {
     jest.useRealTimers()
   })
 
-  it('после 429 не ходит на сервер до конца Retry-After и сообщает время повтора', async () => {
+  it('после 429 не ходит на сервер до конца Retry-After и отвечает тем же 429', async () => {
     fetchMock.mockResolvedValueOnce(response(429, {}, { 'retry-after': '40' }))
 
     await expect(serverRoute(points, 'foot')).resolves.toMatchObject({ status: 429 })
-    expect(serverRouteCooldownRemainingSec()).toBe(40)
 
-    jest.setSystemTime(new Date('2026-12-15T10:00:10Z'))
-    const blocked = serverRoute(points, 'foot')
-    await expect(blocked).rejects.toMatchObject({
-      status: 429,
-      retryAfterSec: 30,
-      message: 'Слишком много запросов. Повторите через 30 секунд.',
-    })
-    await blocked.catch((error) => expect(isServerRouteRateLimitedError(error)).toBe(true))
+    jest.setSystemTime(new Date('2026-12-15T10:00:39Z'))
+    const blocked = await serverRoute(points, 'foot')
+    expect(blocked).toMatchObject({ ok: false, status: 429 })
+    await expect(blocked.text()).resolves.toBe('')
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     jest.setSystemTime(new Date('2026-12-15T10:00:41Z'))
@@ -68,12 +58,31 @@ describe('server routing rate limit', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('429 без Retry-After — окно по умолчанию, а не бесконечные повторы', async () => {
-    fetchMock.mockResolvedValueOnce(response(429))
-
+  it.each([
+    ['без Retry-After', {}],
+    ['с HTTP-датой в Retry-After', { 'retry-after': 'Wed, 16 Dec 2026 10:00:00 GMT' }],
+  ])('429 %s — окно по умолчанию (60 с), а не бесконечные повторы', async (_label, headers) => {
+    fetchMock.mockResolvedValueOnce(response(429, {}, headers))
     await serverRoute(points, 'car')
 
-    expect(serverRouteCooldownRemainingSec()).toBe(60)
+    jest.setSystemTime(new Date('2026-12-15T10:00:59Z'))
+    await expect(serverRoute(points, 'car')).resolves.toMatchObject({ status: 429 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    jest.setSystemTime(new Date('2026-12-15T10:01:01Z'))
+    fetchMock.mockResolvedValueOnce(response(200, { geometry: [] }))
+    await expect(serverRoute(points, 'car')).resolves.toMatchObject({ status: 200 })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('слишком длинный Retry-After ограничен часом', async () => {
+    fetchMock.mockResolvedValueOnce(response(429, {}, { 'retry-after': '86400' }))
+    await serverRoute(points, 'bike')
+
+    jest.setSystemTime(new Date('2026-12-15T11:00:01Z'))
+    fetchMock.mockResolvedValueOnce(response(200, { geometry: [] }))
+    await expect(serverRoute(points, 'bike')).resolves.toMatchObject({ status: 200 })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('квест: 429 сервера и окно лимита передают построение Valhalla', async () => {

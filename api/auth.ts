@@ -5,7 +5,10 @@ import { devError, devWarn } from '@/utils/logger';
 import { safeJsonParse } from '@/utils/safeJsonParse';
 import { API_BASE_URL as URLAPI, DEFAULT_TIMEOUT } from '@/api/apiConfig';
 import {
+    describeRateLimit,
+    getRetryAfterSeconds,
     parseSocialSession,
+    readRetryAfterSeconds,
     withTermsVersion,
     type SocialAuthResponse,
     type SocialSessionPayload,
@@ -39,7 +42,6 @@ import {
 import { translate as i18nT } from '@/i18n';
 import { localizeBackendFieldError } from '@/utils/errorHelpers';
 import { describePasswordRejection } from '@/utils/passwordValidationErrors';
-import { describeRateLimit, getRetryAfterSeconds, readRetryAfterSeconds } from '@/utils/rateLimit';
 
 const LOGIN = `${URLAPI}/user/login/`;
 const LOGOUT = `${URLAPI}/user/logout/`;

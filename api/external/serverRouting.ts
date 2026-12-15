@@ -1,5 +1,4 @@
 import { API_BASE_URL } from '@/api/apiConfig';
-import { describeRateLimit, readRetryAfterSeconds } from '@/utils/rateLimit';
 
 export type ServerTransportMode = 'car' | 'bike' | 'foot';
 
@@ -28,36 +27,19 @@ export interface ServerRoutingResponseBody {
  * клиента, `429` с `Retry-After`). Пока окно лимита не истекло, повторный запрос
  * гарантированно получит тот же отказ и только продлит лимит, а карта и квест
  * перестраивают маршрут на каждое изменение точек. Поэтому отказ запоминается
- * здесь, в единственной точке входа, и до истечения окна запрос не уходит в
- * сеть: вызывающий сразу получает ошибку лимита и идёт по своей цепочке
- * запасных провайдеров (Valhalla/OSRM), а не ждёт и не повторяет запрос.
+ * здесь, в единственной точке входа, и до конца окна вызывающий сразу получает
+ * тот же `429`, но без запроса в сеть: у карты и квеста уже есть обработка
+ * `429` (их текст и переход к запасным провайдерам Valhalla/OSRM), второй
+ * путь ошибки им не нужен.
+ *
+ * Модуль в стартовом чанке карты, квестов и плана поездки, поэтому разбор лимита
+ * слоя auth (`api/authShared.ts`) сюда не импортируется: DRF отдаёт
+ * `Retry-After` секундами, заголовок без секунд (HTTP-дата) — окно по умолчанию.
  */
 const DEFAULT_RATE_LIMIT_COOLDOWN_SEC = 60;
+// Ошибочный заголовок не должен отключить серверный маршрут надолго.
+const MAX_RATE_LIMIT_COOLDOWN_SEC = 60 * 60;
 let serverRouteBlockedUntilMs = 0;
-
-export type ServerRouteRateLimitedError = Error & {
-  status: 429;
-  httpStatus: 429;
-  routingCode: 'rate_limit';
-  retryAfterSec: number;
-};
-
-export const isServerRouteRateLimitedError = (error: unknown): error is ServerRouteRateLimitedError =>
-  error instanceof Error && (error as Partial<ServerRouteRateLimitedError>).routingCode === 'rate_limit'
-    && (error as Partial<ServerRouteRateLimitedError>).status === 429;
-
-const createRateLimitedError = (retryAfterSec: number): ServerRouteRateLimitedError =>
-  Object.assign(new Error(describeRateLimit(retryAfterSec)), {
-    name: 'ServerRouteRateLimitedError',
-    status: 429 as const,
-    httpStatus: 429 as const,
-    routingCode: 'rate_limit' as const,
-    retryAfterSec,
-  });
-
-/** Сколько секунд ещё действует лимит сервера маршрутизации; 0 — запросы разрешены. */
-export const serverRouteCooldownRemainingSec = (now: number = Date.now()): number =>
-  Math.max(0, Math.ceil((serverRouteBlockedUntilMs - now) / 1000));
 
 /** Только для тестов: сбросить запомненное окно лимита. */
 export const resetServerRouteCooldownForTests = (): void => {
@@ -75,8 +57,10 @@ export async function serverRoute(
   transportMode: ServerTransportMode,
   init: ServerRoutingRequestInit = {},
 ): Promise<Response> {
-  const remainingSec = serverRouteCooldownRemainingSec();
-  if (remainingSec > 0) throw createRateLimitedError(remainingSec);
+  if (Date.now() < serverRouteBlockedUntilMs) {
+    // Вызывающие читают у отказа только `ok`, `status` и `text()`.
+    return { ok: false, status: 429, text: async () => '' } as Response;
+  }
 
   const response = await fetch(`${API_BASE_URL}/routing/route/`, {
     method: 'POST',
@@ -87,8 +71,9 @@ export async function serverRoute(
     signal: init.signal,
   });
   if (response.status === 429) {
-    const waitSec = readRetryAfterSeconds(response) ?? DEFAULT_RATE_LIMIT_COOLDOWN_SEC;
-    serverRouteBlockedUntilMs = Date.now() + waitSec * 1000;
+    const waitSec = Number(response.headers?.get?.('retry-after'));
+    serverRouteBlockedUntilMs = Date.now()
+      + 1000 * (waitSec > 0 ? Math.min(waitSec, MAX_RATE_LIMIT_COOLDOWN_SEC) : DEFAULT_RATE_LIMIT_COOLDOWN_SEC);
   }
   return response;
 }

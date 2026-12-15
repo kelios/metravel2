@@ -7,7 +7,7 @@ import { rateTravel, getUserTravelRating } from '@/api/travelRating';
 import { useAuth } from '@/context/AuthContext';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { showToast } from '@/utils/toast';
-import { describeTravelActionFailure, isNotFoundError } from '@/utils/travelUnavailable';
+import { isNotFoundError } from '@/api/clientErrors';
 import { queryKeys } from '@/api/queryKeys';
 import { calculateNewRating } from '@/utils/ratingHelpers';
 import { translate as i18nT } from '@/i18n'
@@ -101,12 +101,12 @@ export function useTravelRating({
             }
             // #4237: путешествие скрыли (404) — оценивать больше нечего: звёзды
             // гасим и говорим «недоступно», а не «попробуйте ещё раз».
-            if (isNotFoundError(error) && travelId != null) setUnavailableTravelId(travelId);
+            const unavailable = isNotFoundError(error);
+            if (unavailable && travelId != null) setUnavailableTravelId(travelId);
             showToast({
-                text1: describeTravelActionFailure(
-                    error,
-                    i18nT('shared:hooks.useTravelRating.ne_udalos_sohranit_otsenku_0071b390'),
-                ),
+                text1: unavailable
+                    ? i18nT('errorsStatic:api.travel.unavailable')
+                    : i18nT('shared:hooks.useTravelRating.ne_udalos_sohranit_otsenku_0071b390'),
                 type: 'error',
             });
         },
