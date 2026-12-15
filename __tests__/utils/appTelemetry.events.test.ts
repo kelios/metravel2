@@ -90,7 +90,9 @@ describe('native app events', () => {
     expect(queued).toHaveLength(1)
     expect(queued[0].name).toBe('quest_start')
     expect(queued[0].props).toEqual({ quest_id: 'q1', source: 'quest_card' })
-    expect(JSON.stringify(queued[0])).not.toMatch(/example.com|secret|53\.9/)
+    // Значение координаты ищем как JSON-значение поля, а не подстрокой: метка
+    // времени записи (`…:47:53.965Z`) тоже содержит «53.9».
+    expect(JSON.stringify(queued[0])).not.toMatch(/example\.com|secret|"latitude"|[:[,]53\.9[,}\]]/)
   })
 
   it('flushes at 20 events and never sends more than 50 in one batch', async () => {
