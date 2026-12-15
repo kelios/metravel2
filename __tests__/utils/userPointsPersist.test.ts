@@ -17,7 +17,6 @@ import {
   userPointsPersistence,
 } from '@/utils/userPointsPersist';
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const points = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i + 1 }));
 const readSnapshotKeys = async () => {
   const raw = await AsyncStorage.getItem(USER_POINTS_PERSIST_STORAGE_KEY);
@@ -44,7 +43,61 @@ describe('shouldPersistUserPointsQuery', () => {
 });
 
 describe('userPointsPersistence (свой ключ, запись на свои события)', () => {
-  beforeEach(() => AsyncStorage.clear());
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    await AsyncStorage.clear();
+  });
+  afterEach(() => { jest.useRealTimers(); });
+
+  it('сразу восстанавливает подтверждённые правки и не возвращает старый снимок позже (#4249)', async () => {
+    const key = ['userPointsAll', '1'];
+    const client = new QueryClient();
+    const unsubscribe = userPointsPersistence.subscribe(client);
+    const readFresh = async () => {
+      const fresh = new QueryClient();
+      await userPointsPersistence.restore(fresh);
+      return fresh.getQueryData(key);
+    };
+    try {
+      await client.fetchQuery({ queryKey: key, queryFn: async () => [] });
+      await jest.advanceTimersByTimeAsync(0);
+      expect(await readFresh()).toEqual([]);
+
+      for (const pins of [[{ id: 1, color: 'blue' }], [{ id: 1, color: 'red' }], []]) {
+        client.setQueryData(key, pins);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(await readFresh()).toEqual(pins);
+      }
+
+      client.setQueryData(key, points(1));
+      client.removeQueries({ queryKey: key });
+      await jest.advanceTimersByTimeAsync(1);
+      expect(await readFresh()).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1500);
+      expect(await readFresh()).toBeUndefined();
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('не заменяет снимок при старте запроса, пишет только готовые пины', async () => {
+    const client = new QueryClient();
+    const unsubscribe = userPointsPersistence.subscribe(client);
+    const key = ['userPointsAll', '1'];
+    let resolve!: (value: { id: number }[]) => void;
+    const pending = new Promise<{ id: number }[]>(done => { resolve = done; });
+    try {
+      const request = client.fetchQuery({ queryKey: key, queryFn: () => pending });
+      await jest.advanceTimersByTimeAsync(0);
+      expect(await readSnapshotKeys()).toBeNull();
+      resolve(points(1));
+      await request;
+      await jest.advanceTimersByTimeAsync(0);
+      expect(await readSnapshotKeys()).toEqual([key]);
+    } finally {
+      unsubscribe();
+    }
+  });
 
   it('пишет коллекцию и отметку своим ключом и восстанавливает их', async () => {
     const client = new QueryClient();
@@ -54,7 +107,7 @@ describe('userPointsPersistence (свой ключ, запись на свои �
     client.setQueryData(['userPointsAll', '1'], points(3));
     client.setQueryData(['userPointsSearch', '1', 'озеро'], points(1));
     client.setQueryData(['favorites', '1'], [{ id: 7 }]);
-    await wait(1300);
+    await jest.advanceTimersByTimeAsync(0);
 
     const keys = await readSnapshotKeys();
     expect(keys).toContainEqual(['userPointsAll', '1']);
@@ -76,11 +129,11 @@ describe('userPointsPersistence (свой ключ, запись на свои �
 
     client.setQueryData(['favorites', '1'], [{ id: 1 }]);
     client.setQueryData(['travels'], [{ id: 2 }]);
-    await wait(1300);
+    await jest.advanceTimersByTimeAsync(0);
     expect(setItem).not.toHaveBeenCalled();
 
     client.removeQueries({ queryKey: ['userPointsAll'] });
-    await wait(1300);
+    await jest.advanceTimersByTimeAsync(0);
     expect(setItem).toHaveBeenCalled();
     expect(await readSnapshotKeys()).toEqual([]);
     setItem.mockRestore();

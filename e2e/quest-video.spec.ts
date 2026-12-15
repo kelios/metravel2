@@ -142,8 +142,9 @@ test.describe('Quest finale video', () => {
 
     await page.getByRole('button', { name: 'Начать квест', exact: true }).click()
 
-    const answer = page.getByRole('textbox', { name: /Опиши своими словами/i })
+    const answer = page.getByRole('textbox', { name: 'Ваш ответ:', exact: true })
     await expect(answer).toBeVisible({ timeout: 30_000 })
+    await expect(answer).toHaveAttribute('placeholder', /Опиши своими словами/i)
     await answer.fill('готово')
     await page.getByRole('button', { name: 'Сохранить ответ и продолжить', exact: true }).click()
 

@@ -140,6 +140,8 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           questId: 'e2e-quest-map-css-first-frame', questTitle: 'E2E-квест карты: первый кадр',
           questNumericId: 91_724, progressId: 90_724, viewport: { width, height: 900 },
           beforeStart: async (page) => {
+            // The phone reserves a slot and mounts Leaflet only near the viewport.
+            if (width === 390) await page.getByTestId('quest-map-deferred-slot').scrollIntoViewIfNeeded()
             // Deliberately exercise intro -> step instead of depending on whether
             // the lazy map wins a race against the fixture's Start click.
             await page.waitForFunction(() =>
@@ -403,10 +405,21 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
             expect(probe.controlFrames, `${label}: controls changed between painted frames`).toHaveLength(1)
             await expect(page.locator('.leaflet-control-attribution a[href="https://www.openstreetmap.org/copyright"]').first()).toBeAttached()
           }
+          // Nearby articles load on visibility. Scroll only after the action-free
+          // CSS window, in each document. The empty fixture removes the anchor.
+          const revealRecommendations = async (previousCount: number) => {
+            await expect.poll(async () => {
+              if (raw.finishedFixtureRecommendations.length === previousCount) {
+                await page.getByTestId('quest-travels-anchor').evaluateAll(nodes =>
+                  nodes[0]?.scrollIntoView({ block: 'center', inline: 'nearest' }))
+              }
+              return raw.finishedFixtureRecommendations.length
+            }, { message: 'mocked recommendations completed in this document' }).toBeGreaterThan(previousCount)
+            await page.waitForLoadState('networkidle')
+          }
           await check('quest start')
-          await page.waitForLoadState('networkidle')
+          await revealRecommendations(0)
           const recommendationsBeforeReload = raw.finishedFixtureRecommendations.length
-          expect(recommendationsBeforeReload, 'quest start: mocked recommendations completed').toBeGreaterThan(0)
           // This reload tests a resumed step, not a simultaneous progress write.
           await expect.poll(() => quest.lastPatch()?.current_index, {
             message: 'first step persisted before the cold reload',
@@ -415,9 +428,7 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           await page.reload({ waitUntil: 'domcontentloaded' })
           await check('cold reload')
           expect((await readProbe(page)).geometryFrames[0]?.activeCard.kind).toBe('step')
-          await page.waitForLoadState('networkidle')
-          expect(raw.finishedFixtureRecommendations.length, 'cold reload: mocked recommendations completed')
-            .toBeGreaterThan(recommendationsBeforeReload)
+          await revealRecommendations(recommendationsBeforeReload)
           const isControlled = (url: string) => raw.controlledCssFailures.includes(url)
           // The recommendations query consumes an AbortSignal. A canceled
           // attempt is harmless when the same mocked query completes in that

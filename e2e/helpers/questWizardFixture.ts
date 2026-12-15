@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test'
 
+import { buildQuestProgressStorageKey } from '../../utils/questProgressStorage'
 import { ensureAuthedStorageFallback, mockFakeAuthApis } from './auth'
 import { preacceptCookies } from './navigation'
 import { seedActionConsents } from './actionConsent'
@@ -55,6 +56,17 @@ const questCity = { id: 1, name: 'Минск', lat: 53.9023, lng: 27.5619, count
 
 const fulfillJson = (route: Route, value: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(value) })
+
+// Пока восстанавливается сессия, первая карточка уже доступна гостю.
+// Перед вводом ответа дожидаемся сохранения старта в копии аккаунта:
+// при миграции гостя визард перемонтируется (#4243, quest-return-loop).
+export async function waitForAccountQuestStart(page: Page, storageKey: string, userId: string) {
+  const accountKey = buildQuestProgressStorageKey(storageKey, { isAuthenticated: true, userId })
+  await expect.poll(() => page.evaluate(key => {
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw).index : null
+  }, accountKey), { message: 'старт сохранён в прогрессе аккаунта' }).toBe(1)
+}
 
 export function createQuestFixture(options: QuestFixtureOptions): QuestFixture {
   const { questId, questTitle, questNumericId, progressId, points } = options
@@ -191,6 +203,7 @@ export function createQuestFixture(options: QuestFixtureOptions): QuestFixture {
     }, { timeout: 10_000 }).toBe('ready')
     await options.beforeStart?.(page)
     await startButton.click()
+    await waitForAccountQuestStart(page, questBundle.storage_key, '1')
   }
 
   /**
@@ -199,10 +212,14 @@ export function createQuestFixture(options: QuestFixtureOptions): QuestFixture {
    * уже пройденной точки.
    */
   const answerCurrentStep = async (page: Page, value: string, completedAfter: number) => {
-    const answer = page.getByRole('textbox').first()
+    const card = page.getByTestId('quest-main-content-anchor').locator('[data-screen-content="first"]')
+    const answer = card.getByRole('textbox')
     await expect(answer).toBeVisible({ timeout: 30_000 })
+    await expect(card.getByTestId('quest-step-correct-flip')).toHaveCount(0)
+    await expect(answer).toHaveValue('')
     await answer.fill(value)
-    await page.getByTestId('quest-step-check').click()
+    await expect(answer).toHaveValue(value)
+    await card.getByTestId('quest-step-check').click()
     await expect(page.getByText(`Задания: ${completedAfter} / ${points.length}`)).toBeVisible({
       timeout: 30_000,
     })

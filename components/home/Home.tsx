@@ -205,8 +205,9 @@ function Home() {
     [isMobile],
   )
   const { gap } = layout
+  // The FAQ reserve uses this CSS variable as its slot marker, including web without SSR.
   const sectionGap = (name: 'hero' | 'weekends' | 'sections' | 'faq' | 'finalCta') =>
-    responsiveHome ? `var(--home-gap-${name === 'finalCta' ? 'final' : name})` : gap[name]
+    responsiveHome || (IS_WEB && name === 'faq') ? `var(--home-gap-${name === 'finalCta' ? 'final' : name})` : gap[name]
   const sectionHeight = (name: 'weekends' | 'feed', phone: number, desktop: number) =>
     responsiveHome ? `var(--home-height-${name})` : isMobile ? phone : desktop
 

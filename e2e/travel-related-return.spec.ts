@@ -25,14 +25,14 @@ const articleRuntimeFixture: Plugin = {
           }});
         } `,
       'react-native': 'export const Platform = { OS: "web" }',
-      '@/i18n': 'export const translate = () => "Related routes"',
+      '@/i18n/LocaleProvider': 'export const useTranslation = () => ({ t: () => "Related routes" })',
       '@/utils/questAdapters': 'export const adaptMeta = value => value',
       '@/hooks/useTrackedImpression': 'const ref = () => {}; export const useTrackedImpression = () => ({ ref })',
       '@/utils/growthFunnelAnalytics': 'export const trackRelatedLinksClicked = () => {}; export const trackRelatedLinksImpression = () => {};',
       './QuestForCityMatches': 'export const QuestForCityMatches = () => null',
       '@/components/quests/questCoverTileGeometry': 'export const QUEST_TILE_MEDIA_SIZE = 120, QUEST_TILE_MEDIA_SIZE_COMPACT = 64;',
     }
-    bundle.onResolve({ filter: /^(?:expo-router|react-native|@\/i18n|@\/utils\/(?:questAdapters|growthFunnelAnalytics)|@\/hooks\/useTrackedImpression|\.\/QuestForCityMatches|@\/components\/quests\/questCoverTileGeometry)$/ }, ({ path }) =>
+    bundle.onResolve({ filter: /^(?:expo-router|react-native|@\/i18n\/LocaleProvider|@\/utils\/(?:questAdapters|growthFunnelAnalytics)|@\/hooks\/useTrackedImpression|\.\/QuestForCityMatches|@\/components\/quests\/questCoverTileGeometry)$/ }, ({ path }) =>
       ({ path, namespace: 'related-route-fixture' }))
     bundle.onLoad({ filter: /.*/, namespace: 'related-route-fixture' }, ({ path }) =>
       ({ contents: stubs[path], resolveDir: process.cwd() }))

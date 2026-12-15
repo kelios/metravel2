@@ -11,7 +11,9 @@ test.use({
 test('a home shortcut overrides the radius of a retained map tab', async ({ page }) => {
   await preacceptCookies(page)
   await page.goto('/map?radius=100', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('100 км от центра карты', { exact: true }).first()).toBeVisible()
+  const summary = page.getByTestId('map-radius-summary')
+  await expect(summary).toBeVisible()
+  await expect(summary.getByText('100 км · окрестности Минска', { exact: true })).toBeVisible()
 
   await page.locator('a[href="/"]').filter({ has: page.locator('[data-header-logo-wordmark]') }).click()
   await expect(page).toHaveURL((url) => url.pathname === '/')
@@ -20,6 +22,7 @@ test('a home shortcut overrides the radius of a retained map tab', async ({ page
     .click()
 
   await expect(page).toHaveURL((url) => url.pathname === '/map' && url.searchParams.get('radius') === '60')
-  await expect(page.getByText('60 км от центра карты', { exact: true }).first()).toBeVisible()
+  await expect(summary).toBeVisible()
+  await expect(summary.getByText('60 км · окрестности Минска', { exact: true })).toBeVisible()
   expect(new URL(page.url()).searchParams.get('radius')).toBe('60')
 })

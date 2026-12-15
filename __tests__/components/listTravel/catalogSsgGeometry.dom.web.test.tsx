@@ -94,18 +94,21 @@ it('first-frame chrome matches canonical header bands and actual search/list pro
   expect(c.wideSearchHeight).toBe(searchStyles!.actionButton.height + searchStyles!.container.paddingVertical * 2 + searchStyles!.container.borderWidth * 2)
 })
 
-it('reserves the wrapped desktop search band on a narrow embedded catalog', () => {
+it('aligns the intro with the card gutter and reserves the wrapped desktop search band', () => {
   const CatalogIntroShell = require('@/components/listTravel/CatalogIntroShell').default
   const html = renderToStaticMarkup(createElement(CatalogIntroShell, null, 'intro'))
-  const paddingTop = (minWidth: number) => {
-    const rules = [...html.matchAll(/min-width:(\d+)px\)\{[^{]*\{[^}]*padding:(\d+)px/g)]
-    const applied = rules.filter((match) => Number(match[1]) <= minWidth).at(-1)
-    if (!applied) throw new Error(`no intro padding rule at ${minWidth}`)
-    return Number(applied[2])
+  const rules = [...html.matchAll(/min-width:(\d+)px\)\{[^{]*\{[^}]*padding:(\d+)px (\d+)px 0/g)]
+  const padding = (width: number) => {
+    const applied = rules.filter((match) => Number(match[1]) <= width).at(-1)
+    if (!applied) throw new Error(`no intro padding rule at ${width}`)
+    return { top: Number(applied[2]), horizontal: Number(applied[3]) }
+  }
+  for (const width of [390, 1024, 1280, 1440]) {
+    expect(padding(width).horizontal).toBe(geometry.getCatalogViewportGeometry({width}).contentPadding)
   }
   // 1024 leaves a 728px search row, so the action band wraps (+38). 1280 fits one row.
-  expect(paddingTop(1024) - paddingTop(1280)).toBe(38)
-  expect(paddingTop(390)).toBe(paddingTop(767))
+  expect(padding(1024).top - padding(1280).top).toBe(38)
+  expect(padding(390).top).toBe(padding(767).top)
 })
 
 it('first frame drops the separate toolbar band where the runtime puts the toolbar into the search row (#2755)', () => {

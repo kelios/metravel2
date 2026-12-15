@@ -97,7 +97,7 @@ test.describe('Accessibility — keyboard', () => {
     // default /travelsby. Assert the real route-specific fragment, not just
     // whichever element happened to receive focus.
     const pathname = new URL(page.url()).pathname;
-    const usesPostHeaderTarget = pathname === '/' || pathname === '/search' || /^\/travels\/[^/]+$/.test(pathname);
+    const usesPostHeaderTarget = pathname === '/' || pathname === '/search' || pathname === '/travelsby' || /^\/travels\/[^/]+$/.test(pathname);
     const expectedId = usesPostHeaderTarget ? 'route-main-content' : 'main-content';
     const focusedElement = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement | null;

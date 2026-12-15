@@ -365,7 +365,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 768 
         const text = row.getByText(label, { exact: true });
         const resultCount = row.getByText(count, { exact: true });
         await expect(resultCount).toBeVisible();
-        await expect(text).toHaveCSS('white-space', 'normal');
+        // RN-Web text preserves whitespace with pre-wrap. The label must still wrap.
+        await expect(text).toHaveCSS('text-wrap-mode', 'wrap');
         await expect.poll(async () => {
           return text.evaluate(node => {
             const range = document.createRange();

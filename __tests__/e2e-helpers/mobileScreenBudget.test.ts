@@ -64,6 +64,16 @@ describe('quest-run budget target and viewports (#2198)', () => {
     expect(SCREENS.filter((screen) => screen.viewports && !screen.key.startsWith('quest-run'))).toEqual([])
   })
 
+  it.each(['quest-run-intro', 'quest-run-intro-foreign-content', 'quest-run-step1', 'quest-run-finale'])(
+    'keeps the navigation label in the raw title count for %s (#3902)', screen => {
+      const accepted = [0, 1, 2, 3].filter(titleOccurrences => {
+        const metrics = tripsMetrics({ screen, titleOccurrences, searchboxCount: 0, firstContentTopRatio: 0.1 })
+        return assertWithinBudget(metrics, MOBILE_SCREEN_BUDGET[screen]).length === 0
+      })
+      expect(accepted).toEqual(screen.startsWith('quest-run-intro') ? [2] : [0, 1])
+    },
+  )
+
   it('picks a long quest without the foreign UI translation from catalog data', async () => {
     // Прод 09.10.2026: luxembourg-melusina переведён на be/uk/pl/en, minsk-dvoriki — нет.
     const catalog = [

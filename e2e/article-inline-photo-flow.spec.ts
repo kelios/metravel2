@@ -57,6 +57,9 @@ for (const width of [1280, 2048, 390]) {
       const image = node.querySelector('img')!;
       const photo = image.closest('.img-float-right, .img-float-left')!;
       const rect = node.getBoundingClientRect();
+      const column = node.parentElement!;
+      const columnStyle = getComputedStyle(column);
+      const columnWidth = column.clientWidth - parseFloat(columnStyle.paddingLeft) - parseFloat(columnStyle.paddingRight);
       const imageRect = image.getBoundingClientRect();
       const photoRect = photo.getBoundingClientRect();
       const lines: Array<{ left: number; right: number; top: number; bottom: number }> = [];
@@ -72,6 +75,7 @@ for (const width of [1280, 2048, 390]) {
       const next = node.nextElementSibling?.getBoundingClientRect();
       return {
         width: rect.width,
+        columnWidth,
         photoWidth: photoRect.width,
         side: getComputedStyle(photo).float,
         beside: lines.filter(line => line.top < imageRect.bottom && line.bottom > imageRect.top && (line.right <= photoRect.left - 15 || line.left >= photoRect.right + 15)).length,
@@ -82,14 +86,15 @@ for (const width of [1280, 2048, 390]) {
         images: node.querySelectorAll('img').length,
       };
     });
-    expect(geometry.width).toBeLessThanOrEqual(721);
+    // The narrative and the photo now occupy the entire article column.
+    expect(Math.abs(geometry.width - geometry.columnWidth)).toBeLessThanOrEqual(1);
     expect(geometry.images).toBe(1);
     expect(geometry.overflow).toBe(false);
     expect(geometry.nextTop).toBeGreaterThanOrEqual(geometry.bottom - 1);
     expect(geometry.bottom).toBeGreaterThanOrEqual(geometry.imageBottom - 1);
     if (width > 768) {
       expect(geometry.side).toBe('right');
-      expect(geometry.photoWidth).toBeLessThanOrEqual(geometry.width * 0.45 + 1);
+      expect(geometry.photoWidth).toBeLessThanOrEqual(Math.min(geometry.width * 0.45, 420) + 1);
       expect(geometry.beside).toBeGreaterThan(0);
     } else expect(geometry.side).toBe('none');
     expect(await page.locator('.travel-rich-text').first().textContent()).not.toContain('\uFFFD');

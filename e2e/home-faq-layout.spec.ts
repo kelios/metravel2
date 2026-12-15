@@ -37,6 +37,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
       const slot = page.locator(slotSelector)
       const faq = page.getByTestId('home-faq')
       await expect(slot).toBeAttached()
+      await expect(slot).toHaveCSS('min-height', viewport.width === 390 ? '748px' : '922px')
       await expect(faq).toHaveCount(0)
 
       const before = await slot.evaluate(async node => {

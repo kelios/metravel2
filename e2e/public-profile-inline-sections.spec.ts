@@ -168,9 +168,13 @@ test.describe('Guest public profile',()=>{
       await expect(achievements).toHaveAttribute('aria-selected','true');
       if(viewport.width===1440){
         await achievements.press('ArrowLeft');
+        // Verify the starting focus once the route has committed the roving tab stop.
+        await expect(travels).toHaveAttribute('aria-selected','true');
+        await expect(travels).toHaveAttribute('tabindex','0');
+        await expect(achievements).toHaveAttribute('tabindex','-1');
         await expect(travels).toBeFocused();
-        await travels.press('Tab');
-        await expect(achievements).not.toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(tablist.locator(':focus')).toHaveCount(0);
       }else await travels.click();
       await expect(travels).toHaveAttribute('aria-selected','true');
       await expect(page).toHaveURL(url=>!url.searchParams.has('tab'));

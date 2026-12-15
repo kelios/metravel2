@@ -585,6 +585,9 @@ test.describe('@smoke mobile map route toolbar (#597)', () => {
 
     const map = page.locator('.leaflet-container').first()
     const userMarker = page.locator('[aria-label="Вы здесь"]').first()
+    // #3903: permission alone does not start tracking. Ask for the first fix.
+    await expect(userMarker).toHaveCount(0)
+    await byTid(page, 'map-center-user-quick').click()
     await expect(userMarker).toBeVisible({ timeout: 30_000 })
     await map.evaluate((el: any) => {
       el.__liveLocationIdentity = 'same-map'

@@ -308,11 +308,11 @@ for (const { width, height, compact } of chromeViewports) {
       if (mobile) {
         const filters = header.getByTestId('filters-button')
         await filters.tap()
-        const panel = page.getByTestId('filter-scrollview')
-        await expect(panel).toBeVisible()
+        const panel = page.getByTestId('search-sidebar')
+        await expect(panel.getByTestId('filter-scrollview')).toBeVisible()
         await panel.getByRole('button', { name: /^Сортировка:/ }).tap()
         await panel.getByRole('radio', { name: 'Сначала старые', exact: true }).tap()
-        await page.getByTestId('filters-apply-button').tap()
+        await panel.getByTestId('filters-apply-button').tap()
         await expect(panel).toHaveCount(0)
         await expect(filters).toBeVisible()
       } else {

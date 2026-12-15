@@ -37,7 +37,26 @@ for (const { width, locale, analytics } of [
       expect(bannerBox!.y + bannerBox!.height).toBeLessThanOrEqual(dockBox!.y + 1)
       expect(acceptBox!.height).toBeGreaterThanOrEqual(44)
       expect(declineBox!.height).toBe(acceptBox!.height)
-      expect(Math.abs(declineBox!.width - acceptBox!.width)).toBeLessThanOrEqual(1)
+      // The actions share the spare width after reserving each translated label.
+      // Keep both labels on one line, inside their respective touch targets.
+      for (const action of [accept, decline]) {
+        const label = await action.evaluate(button => {
+          const textNode = document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode()
+          if (!textNode?.textContent?.trim()) throw new Error('Missing consent button label')
+          const range = document.createRange()
+          range.selectNodeContents(textNode)
+          const box = button.getBoundingClientRect()
+          const text = range.getBoundingClientRect()
+          return {
+            width: box.width,
+            inside: text.left >= box.left - 1 && text.right <= box.right + 1,
+            lines: new Set(Array.from(range.getClientRects()).filter(rect => rect.width > 0).map(rect => rect.top)).size,
+          }
+        })
+        expect(label.width).toBeGreaterThanOrEqual(44)
+        expect(label.inside).toBe(true)
+        expect(label.lines).toBe(1)
+      }
       expect(Math.abs(declineBox!.y - acceptBox!.y)).toBeLessThanOrEqual(1)
 
       await (analytics ? accept : decline).click()

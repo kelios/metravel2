@@ -135,17 +135,16 @@ const readStaticFrame = (page: Page): Promise<StaticFrame> =>
         '[data-testid="quests-grid-skeleton"] > div',
       ),
     ).map((cell) => {
-      const plate = cell.firstElementChild as HTMLElement | null
-      const style = plate ? getComputedStyle(plate) : null
       const rect = cell.getBoundingClientRect()
       return {
         width: rect.width,
         height: rect.height,
-        animated: Boolean(
-          style &&
-          style.animationName !== 'none' &&
-          style.animationPlayState === 'running',
-        ),
+        animated: Array.from(cell.children).some(child => {
+          const style = getComputedStyle(child)
+          const plate = child.getBoundingClientRect()
+          return style.animationName !== 'none' && style.animationPlayState === 'running'
+            && Math.abs(plate.width - rect.width) <= 1 && Math.abs(plate.height - rect.height) <= 1
+        }),
       }
     })
     return {
@@ -203,12 +202,12 @@ test.describe('кадр до гидратации (#2170)', () => {
       expect(Math.abs(icon.width - icon.minWidth)).toBeLessThanOrEqual(0.5)
     }
 
-    // Каркас: клетки в пропорции карточки каталога (380:260), плашка пульсирует.
+    // Фото 380:260 и подписи под ним (155 px), одна пульсирующая плашка на всю карточку.
     expect(frame.skeletonCells).toHaveLength(6)
     for (const cell of frame.skeletonCells) {
       expect(cell.animated).toBe(true)
       expect(
-        Math.abs(cell.height - (cell.width * 260) / 380),
+        Math.abs(cell.height - ((cell.width * 260) / 380 + 155)),
       ).toBeLessThanOrEqual(1)
     }
     // Чипы сортировки на телефоне дописываются в конец горизонтальной ленты и
@@ -320,9 +319,14 @@ test.describe('кадр до гидратации (#2170)', () => {
       await expect(page.getByTestId('quests-grid')).toBeVisible({
         timeout: 30_000,
       })
+      await expect(page.getByTestId('quests-grid').getByTestId(/^quest-card-media-/)).toHaveCount(CATALOG.length)
       await expect(page.getByTestId('quests-sort-popular')).toBeVisible()
       await expect(page.getByTestId('quests-grid-skeleton')).toHaveCount(0)
 
+      // Короткая выдача поднимает FAQ в видимую область. Дожидаемся отрисовки
+      // нового ряда и доставки layout-shift в PerformanceObserver.
+      await expect(page.getByTestId('quests-seo-faq')).toBeVisible()
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       const topAfter = (await body.boundingBox())?.y
       expect(topAfter, 'тело каталога не сдвигается при ответе API').toBe(
         topBefore,

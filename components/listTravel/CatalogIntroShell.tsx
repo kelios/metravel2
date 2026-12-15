@@ -29,8 +29,8 @@ function buildFirstFrameCss() {
     const wrappedSearchExtra = sidebarWidth && effectiveWidth < DESKTOP_SEARCH_ONE_ROW_MIN
       ? WRAPPED_DESKTOP_SEARCH_EXTRA
       : 0
-    // FlashList and its intro wrapper both apply the catalog's content padding.
-    const geometry = `margin-inline-start:${sidebarWidth + sidebarGap}px;padding:${headerHeight + toolbarSpace + listPaddingTop + wrappedSearchExtra}px ${contentPadding * 2}px 0`
+    // RightColumn renders the intro directly in FlashList's padded content (#3918).
+    const geometry = `margin-inline-start:${sidebarWidth + sidebarGap}px;padding:${headerHeight + toolbarSpace + listPaddingTop + wrappedSearchExtra}px ${contentPadding}px 0`
     if (geometry === previousGeometry) continue
 
     const rule = `${selector}{${geometry}}`

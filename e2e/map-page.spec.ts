@@ -1580,6 +1580,9 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
     await expect(close).toBeVisible({ timeout: 20_000 });
     await expect(getMobileListPanelContent(page)).toBeVisible({ timeout: 20_000 });
 
+    // During the sheet's opening transition the close button already has a
+    // layout box, but it can still be below the bottom edge of the viewport.
+    await expect(close).toBeInViewport({ ratio: 1 });
     await expectFullyInViewport(close, page, { label: 'map panel close', margin: 2 });
     await expectTopmostAtCenter(page, close, 'map panel close');
 

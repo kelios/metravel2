@@ -23,7 +23,6 @@ export const USER_POINTS_PERSIST_STORAGE_KEY = 'metravel-rq-userpoints';
 const USER_POINTS_PERSIST_BUSTER = 'v2';
 // Как у общего персиста: переживает перезапуск, но не вечный.
 const USER_POINTS_PERSIST_MAX_AGE = 1000 * 60 * 60 * 24 * 7;
-const USER_POINTS_PERSIST_THROTTLE = 1000;
 /**
  * Потолок коллекции для персиста: выше — экран качает заново (один запрос
  * пинов), зато запись не упирается в лимит строки хранилища
@@ -53,7 +52,9 @@ export const shouldPersistUserPointsQuery = (query: Query): boolean => {
 const persister = createAsyncStoragePersister({
   storage: AsyncStorage,
   key: USER_POINTS_PERSIST_STORAGE_KEY,
-  throttleTime: USER_POINTS_PERSIST_THROTTLE,
+  // #4249: после подтверждения правки F5 должен восстановить уже новый список.
+  // Один персистер упорядочивает записи, включая удаление при смене владельца.
+  throttleTime: 0,
 });
 
 const optionsFor = (queryClient: QueryClient) => ({
@@ -79,8 +80,14 @@ export const userPointsPersistence: SecondaryQueryPersistence = {
   subscribe: (queryClient) => {
     const options = optionsFor(queryClient);
     return queryClient.getQueryCache().subscribe((event) => {
-      if (event.type !== 'added' && event.type !== 'removed' && event.type !== 'updated') return;
       if (!isUserPointsPersistKey(event.query.queryKey)) return;
+      // Не сериализуем до 10 000 пинов на старт запроса, повторы и события наблюдателей.
+      // success покрывает и ответ сервера, и setQueryData после записи точки.
+      if (event.type === 'updated') {
+        if (!['success', 'invalidate', 'error', 'setState'].includes(event.action.type)) return;
+      } else if (event.type !== 'removed' && !(event.type === 'added' && event.query.state.status === 'success')) {
+        return;
+      }
       void persistQueryClientSave(options);
     });
   },

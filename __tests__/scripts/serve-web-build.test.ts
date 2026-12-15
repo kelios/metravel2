@@ -176,6 +176,11 @@ describe('html route resolution follows the production nginx order', () => {
 
   it('still falls through to the catch-all for a route the build never exported', () => {
     expect(orderedExisting('/definitely-missing')).toEqual(['[...missing].html'])
+    const statusFor = (pathname: string) => getHtmlFallbackCandidates(pathname, path.join(buildDir, pathname))
+      .find((candidate: { filePath: string }) => fs.existsSync(candidate.filePath))?.statusCode
+    expect(statusFor('/definitely-missing')).toBe(404)
+    expect(statusFor('/travels/some-slug')).toBe(200)
+    expect(statusFor('/quests/minsk/old-town')).toBe(200)
   })
 
   it('offers no html candidates for asset paths', () => {

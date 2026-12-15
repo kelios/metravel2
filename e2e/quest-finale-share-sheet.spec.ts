@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { preacceptCookies } from './helpers/navigation'
 import { seedActionConsents } from './helpers/actionConsent'
+import { waitForAccountQuestStart } from './helpers/questWizardFixture'
 
 /**
  * #1667: лист «Поделиться результатом» на финале квеста. Юнит-тест компонента
@@ -126,6 +127,7 @@ const mockApis = async (page: Page, options: { resultCard?: boolean } = {}) => {
       })
     }
     if (pathname.includes('/user/me/verifications/')) return fulfillJson(route, { ok: true })
+    if (pathname === '/api/user/me/') return fulfillJson(route, { id: Number(USER_ID), terms_accepted_current: true })
     if (/\/user\/\d+\/profile\//.test(pathname)) {
       return fulfillJson(route, {
         id: Number(USER_ID),
@@ -208,6 +210,7 @@ const finishQuest = async (page: Page) => {
 
   await expect(startButton).toBeVisible({ timeout: 60_000 })
   await startButton.click()
+  await waitForAccountQuestStart(page, questBundle.storage_key, USER_ID)
 
   for (const [index, { title }] of questBundle.steps.entries()) {
     const step = index + 1
@@ -216,6 +219,7 @@ const finishQuest = async (page: Page) => {
       const answer = current.getByRole('textbox')
       const check = current.getByTestId('quest-step-check')
       await expect(current, `шаг ${step}: открыта нужная карточка`).toBeVisible({ timeout: 30_000 })
+      await expect(current.getByTestId('quest-step-correct-flip')).toHaveCount(0)
       await expect(answer, `шаг ${step}: поле ответа`).toHaveValue('', { timeout: 30_000 })
       await answer.fill(`ответ ${step}`)
       await expect(answer).toHaveValue(`ответ ${step}`)

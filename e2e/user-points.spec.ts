@@ -381,14 +381,14 @@ test.describe('User points', () => {
     const points: MockPoint[] = [];
     let nextId = 1;
 
-    // Categories for manual add (fetchFiltersMap -> /api/filterformap/)
-    await page.route('**/api/filterformap/**', async (route: any) => {
+    // The manual form gets its categories from useFilterOptions, which loads both dictionaries.
+    await page.route('**/api/countriesforsearch/**', (route: any) => route.fulfill({ json: [] }));
+    await page.route('**/api/getFiltersTravel/**', async (route: any) => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          countries: [],
-          categories: ['other', 'Food'],
+          categories: [],
           categoryTravelAddress: [{ id: 2, name: 'Test category' }],
           companions: [],
           complexity: [],

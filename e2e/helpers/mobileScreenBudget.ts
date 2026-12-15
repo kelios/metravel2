@@ -695,6 +695,8 @@ export type ScreenBudget = {
    */
   pinnedChromeRatioMax?: number
   titleOccurrencesMax: number
+  /** When set, missing copies also fail the budget. */
+  titleOccurrencesMin?: number
   searchboxCountExpected: number
   /** Only /trips omits existing controls when its unfiltered catalog is empty. */
   searchboxCountWhenUnfilteredEmpty?: 0
@@ -732,8 +734,8 @@ export type ScreenBudget = {
 // (рейтинг — источник разницы прода и локальной базы) и ряда кнопок над заданием
 // нет. Свой dist, все три состояния, обе темы: закреплённый верх 106 px + док 56 =
 // 0,192 / 0,185, верх задания 0,145 / 0,140 (финал 0,149 / 0,144). Пороги — замер
-// с запасом 4–5 px. Название квеста теперь видно ровно один раз — в строке экрана
-// (раньше его не было в первом экране вовсе: sr-only h1 панели).
+// с запасом 4–5 px. На старте с #3902 заголовок находится в карточке,
+// а подпись в строке навигации проверяется отдельно в collectMetrics.
 const QUEST_RUN_BUDGET: ScreenBudget = {
   firstContentTopRatioMax: 0.155,
   pinnedChromeRatioMax: 0.197,
@@ -744,9 +746,10 @@ const QUEST_RUN_BUDGET: ScreenBudget = {
   unlabeledInteractiveMax: 0,
   brandRowExpected: false,
 }
+const QUEST_INTRO_BUDGET = { ...QUEST_RUN_BUDGET, titleOccurrencesMin: 2, titleOccurrencesMax: 2 }
 const QUEST_RUN_BUDGET_ENTRIES: Record<string, ScreenBudget> = {
-  'quest-run-intro': QUEST_RUN_BUDGET,
-  'quest-run-intro-foreign-content': QUEST_RUN_BUDGET,
+  'quest-run-intro': QUEST_INTRO_BUDGET,
+  'quest-run-intro-foreign-content': QUEST_INTRO_BUDGET,
   'quest-run-step1': QUEST_RUN_BUDGET,
   'quest-run-finale': QUEST_RUN_BUDGET,
 }
@@ -795,6 +798,9 @@ export function assertWithinBudget(metrics: ScreenMetrics, budget: ScreenBudget)
     failures.push(
       `${label}: pinnedChromeRatio было ≤${budget.pinnedChromeRatioMax}, стало ${metrics.pinnedChromeRatio.toFixed(3)}`
     )
+  }
+  if (budget.titleOccurrencesMin != null && metrics.titleOccurrences < budget.titleOccurrencesMin) {
+    failures.push(`${label}: titleOccurrences ожидалось ≥${budget.titleOccurrencesMin}, стало ${metrics.titleOccurrences}`)
   }
   if (metrics.titleOccurrences > budget.titleOccurrencesMax) {
     failures.push(`${label}: titleOccurrences было ≤${budget.titleOccurrencesMax}, стало ${metrics.titleOccurrences}`)
@@ -996,6 +1002,19 @@ async function collectMetrics(
 ): Promise<ScreenMetrics> {
   const firstContent = await measureFirstContentTop(page)
   const pinnedChrome = await measurePinnedChrome(page)
+  const questIntro = opts.screenKey === 'quest-run-intro' || opts.screenKey === 'quest-run-intro-foreign-content'
+  if (questIntro) {
+    // #3902: у стартовой карточки один заголовок и отдельная подпись
+    // в навигации. Третье совпадение текста должно нарушить бюджет.
+    const heading = page.getByRole('heading', { level: 1 })
+    const label = page.getByTestId('screen-header-title')
+    await expect(heading).toHaveCount(1)
+    await expect(page.getByTestId('quest-main-content-anchor').getByRole('heading', { level: 1 })).toHaveText(opts.title)
+    await expect(heading).toBeInViewport()
+    await expect(label).toHaveText(opts.title)
+    await expect(label).toBeInViewport()
+    await expect(label).not.toHaveAttribute('aria-level', '1')
+  }
   const titleOccurrences = await countVisibleTitleOccurrences(page, opts.title)
   const searchboxCount = await countSearchboxes(page)
   const publicTripsUnfilteredEmpty = opts.screenKey === 'trips'

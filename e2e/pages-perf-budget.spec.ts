@@ -773,10 +773,12 @@ for (const target of PAGES) {
         ).toBeGreaterThan(0)
       }
       if (compactContextBar) {
-        expect(
-          await page.locator('[data-testid="header-context-bar"]').count(),
+        // The context row is lazy after hydration. Keep the measurement
+        // window above unchanged and check the rendered row, not a placeholder.
+        await expect(
+          page.getByTestId('header-context-bar'),
           `${compactContextBar}: строки «←» нет на ${profile}`,
-        ).toBeGreaterThan(0)
+        ).toBeVisible()
       }
 
       expect(

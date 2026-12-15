@@ -66,7 +66,9 @@ function getDynamicRouteFallbackCandidates(pathname, resolvedPath) {
     if (filePath === `${resolvedPath}.html`) return
     if (seen.has(filePath)) return
     seen.add(filePath)
-    candidates.push({ filePath, replacements })
+    // The exported catch-all renders the missing page even for a client-side navigation.
+    const statusCode = filePath === path.join(buildDir, '[...missing].html') ? 404 : 200
+    candidates.push({ filePath, replacements, statusCode })
   }
 
   const walk = (dir, index, replacements) => {
@@ -562,6 +564,7 @@ const server = http.createServer((req, res) => {
               tryDynamicFallback(candidates, idx + 1)
               return
             }
+            res.statusCode = candidate.statusCode ?? 200
             const rawHtml = candidateData.toString('utf8')
             const html = applyDynamicReplacements(rawHtml, candidate.replacements)
             sendCompressed(req, res, 'text/html; charset=utf-8', Buffer.from(html, 'utf8'), '.html')

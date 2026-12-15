@@ -764,11 +764,10 @@ const verifyPointCategoryRefreshOnReturn = async (page: Page, viewport: 'desktop
   // target.
   await page.goto(`/travel/${travelId}`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByPlaceholder('Например: Неделя в Грузии')).toHaveValue('E2E category freshness');
-  const stepResponse = page.waitForResponse((response) =>
+  const waitForFreshFilters = () => page.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith('/getFiltersTravel/')
       && new URL(response.url()).searchParams.has('_fresh') && response.ok());
-  await clickNext(page);
-  await stepResponse;
+  await Promise.all([waitForFreshFilters(), clickNext(page)]);
   const stepRefreshedAt = Date.now();
   await ensureOnStep2(page);
   await maybeDismissRouteCoachmark(page);
@@ -782,7 +781,13 @@ const verifyPointCategoryRefreshOnReturn = async (page: Page, viewport: 'desktop
   const pointPhoto = page.getByAltText('Предпросмотр', { exact: true });
   await expect(pointPhoto).toHaveAttribute('src', photoUrl);
   await expect.poll(() => pointPhoto.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  await page.getByTestId('simple-multiselect.selected-chip.1').click();
+  // Opening the picker also refreshes the dictionary (#1518). Consume its
+  // pre-edit response before observing the separate refresh on tab return.
+  const [pickerResponse] = await Promise.all([
+    waitForFreshFilters(),
+    page.getByTestId('simple-multiselect.selected-chip.1').click(),
+  ]);
+  expect((await pickerResponse.json()).categoryTravelAddress).toEqual(pointCategories);
   const search = page.getByPlaceholder('Поиск...', { exact: true });
   await search.fill('пла');
   await expect(page.getByTestId(`simple-multiselect.item.${newCategory.id}`)).toHaveCount(0);
@@ -792,9 +797,7 @@ const verifyPointCategoryRefreshOnReturn = async (page: Page, viewport: 'desktop
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   pointCategories.push(newCategory);
   holdResponse = true;
-  const freshResponse = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith('/getFiltersTravel/')
-      && new URL(response.url()).searchParams.has('_fresh') && response.ok());
+  const freshResponse = waitForFreshFilters();
   try {
     expect(Date.now() - stepRefreshedAt).toBeLessThan(60_000);
     await page.evaluate(() => {
