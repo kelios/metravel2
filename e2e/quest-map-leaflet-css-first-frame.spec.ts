@@ -141,7 +141,16 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           questNumericId: 91_724, progressId: 90_724, viewport: { width, height: 900 },
           beforeStart: async (page) => {
             // The phone reserves a slot and mounts Leaflet only near the viewport.
-            if (width === 390) await page.getByTestId('quest-map-deferred-slot').scrollIntoViewIfNeeded()
+            if (width === 390) {
+              // Hydration can replace the slot while Playwright waits for a
+              // stable bounding box. Read and scroll the current node together.
+              await page.waitForFunction(() => {
+                const slot = document.querySelector('[data-testid="quest-map-deferred-slot"]')
+                if (!slot || !slot.getBoundingClientRect().height) return false
+                slot.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+                return true
+              })
+            }
             // Deliberately exercise intro -> step instead of depending on whether
             // the lazy map wins a race against the fixture's Start click.
             await page.waitForFunction(() =>

@@ -94,6 +94,7 @@ function listJavaScriptFiles(directoryPath) {
 
 function assertE2EArtifactConfig({
   expectedApiBase,
+  expectedSimilarSource = 'static',
   jsDirectory = distJsDir,
   metaPath = distMetaPath,
 }) {
@@ -102,6 +103,7 @@ function assertE2EArtifactConfig({
     EXPO_PUBLIC_E2E: 'true',
     EXPO_PUBLIC_IS_LOCAL_API: 'false',
     EXPO_PUBLIC_API_URL: expectedApiBase,
+    EXPO_PUBLIC_AI_SIMILAR_SOURCE: expectedSimilarSource,
   };
 
   for (const [key, expectedValue] of Object.entries(expectedConfig)) {
@@ -462,12 +464,17 @@ async function main() {
   process.env.EXPO_PUBLIC_E2E = 'true';
   process.env.EXPO_PUBLIC_IS_LOCAL_API = 'false';
   process.env.EXPO_PUBLIC_API_URL = e2eApiBase;
+  // Match build-prod.sh (#3292). Synthetic articles are absent from the
+  // local recommendation service. Use the shipped snapshot unless the
+  // caller explicitly targets the service, including an empty override.
+  process.env.EXPO_PUBLIC_AI_SIMILAR_SOURCE ??= 'static';
 
   const buildMeta = {
     expoPublic: {
       EXPO_PUBLIC_E2E: 'true',
       EXPO_PUBLIC_IS_LOCAL_API: 'false',
       EXPO_PUBLIC_API_URL: e2eApiBase,
+      EXPO_PUBLIC_AI_SIMILAR_SOURCE: process.env.EXPO_PUBLIC_AI_SIMILAR_SOURCE,
     },
     git: getGitBuildStamp(rootDir),
     node: process.version,
@@ -485,6 +492,7 @@ async function main() {
     existingMeta.expoPublic.EXPO_PUBLIC_E2E === buildMeta.expoPublic.EXPO_PUBLIC_E2E &&
     existingMeta.expoPublic.EXPO_PUBLIC_IS_LOCAL_API === buildMeta.expoPublic.EXPO_PUBLIC_IS_LOCAL_API &&
     existingMeta.expoPublic.EXPO_PUBLIC_API_URL === buildMeta.expoPublic.EXPO_PUBLIC_API_URL &&
+    existingMeta.expoPublic.EXPO_PUBLIC_AI_SIMILAR_SOURCE === buildMeta.expoPublic.EXPO_PUBLIC_AI_SIMILAR_SOURCE &&
     // Prevent stale dist reuse when local source changes.
     // Without a source stamp, an env-only match cannot prove that dist is current.
     buildMeta.git?.head &&
@@ -598,7 +606,10 @@ async function main() {
     if (preparationFailure) throw preparationFailure;
   }
 
-  assertE2EArtifactConfig({ expectedApiBase: e2eApiBase });
+  assertE2EArtifactConfig({
+    expectedApiBase: e2eApiBase,
+    expectedSimilarSource: buildMeta.expoPublic.EXPO_PUBLIC_AI_SIMILAR_SOURCE,
+  });
 
   // Serve the built export.
   const server = spawn(process.execPath, [path.join(__dirname, 'serve-web-build.js')], {

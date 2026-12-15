@@ -178,11 +178,20 @@ describe('e2e webserver build lifecycle', () => {
           EXPO_PUBLIC_E2E: 'true',
           EXPO_PUBLIC_IS_LOCAL_API: 'false',
           EXPO_PUBLIC_API_URL: 'http://127.0.0.1:8085',
+          EXPO_PUBLIC_AI_SIMILAR_SOURCE: 'static',
         },
       })
     );
 
     try {
+      expect(() =>
+        assertE2EArtifactConfig({
+          expectedApiBase: 'http://127.0.0.1:8085',
+          expectedSimilarSource: 'service',
+          jsDirectory,
+          metaPath,
+        })
+      ).toThrow('metadata mismatch for EXPO_PUBLIC_AI_SIMILAR_SOURCE');
       expect(() =>
         assertE2EArtifactConfig({
           expectedApiBase: 'http://127.0.0.1:8085',
