@@ -1,7 +1,8 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 
 import QuestsMapSection from '@/screens/tabs/QuestsMapSection'
+import { i18n } from '@/i18n'
 import type { QuestMeta } from '@/utils/questAdapters'
 
 const mockWebMap = jest.fn((_props: Record<string, unknown>) => null)
@@ -98,6 +99,40 @@ describe('QuestsMapSection', () => {
         },
       }),
     )
+  })
+
+  it('#4047 localizes the popup country without replacing the city or requiring a country label from the API', async () => {
+    const previousLocale = i18n.language
+    try {
+      await i18n.changeLanguage('en')
+      await render(<QuestsMapSection
+        {...makeProps()}
+        selectedCityId="99"
+        quests={[
+          { ...makeQuest('vienna', 48.21, 16.37), cityId: '99', cityName: 'Vienna', countryCode: 'AT', countryName: 'Австрия' },
+          { ...makeQuest('salzburg', 47.8, 13.04), cityId: '100', cityName: 'Salzburg', countryName: 'Австрия' },
+        ]}
+        cities={[
+          { id: '99', name: 'Wien', lat: 48.21, lng: 16.37, countryCode: 'AT' },
+          { id: '100', name: 'Salzburg', lat: 47.8, lng: 13.04, countryCode: 'AT' },
+        ]}
+      />)
+      const expectNames = async (countryName: string) => {
+        await waitFor(() => expect(lastMapProps()).toMatchObject({
+          travel: {
+            data: [
+              { questMeta: { cityName: 'Vienna', countryName } },
+              { questMeta: { cityName: 'Salzburg', countryName } },
+            ],
+          },
+        }))
+      }
+      await expectNames('Austria')
+      await act(() => i18n.changeLanguage('ru'))
+      await expectNames('Австрия')
+    } finally {
+      await act(() => i18n.changeLanguage(previousLocale))
+    }
   })
 
   it('centres a slice without its own city on the average of its quests', async () => {

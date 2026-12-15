@@ -3,15 +3,17 @@ import { ActivityIndicator, Platform, Pressable, Text, View, type StyleProp, typ
 import Feather from '@expo/vector-icons/Feather'
 import { useRouter } from 'expo-router'
 
-import Map from '@/components/MapPage/Map'
+import CatalogMap from '@/components/MapPage/Map'
 import type { MapMovePayload, MapProps } from '@/components/MapPage/Map/types'
 import type { ThemedColors } from '@/hooks/useTheme'
-import { translate as i18nT } from '@/i18n'
+import { getFixedTranslator, translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { buildCanonicalUrl } from '@/utils/seo'
 
 import {
   NEARBY_ID,
   getAverageQuestMapPointCenter,
+  getQuestCountryName,
   resolveQuestMapCenter,
   type MapPoint,
   type QuestCatalogCity,
@@ -63,6 +65,7 @@ export default function QuestsMapSection({
   onMapMove,
 }: QuestsMapSectionProps) {
   const router = useRouter()
+  const localeRevision = useLocaleRevision()
   const styles = useMemo(
     () => getQuestsMapStyles(colors, screenWidth, screenHeight),
     [colors, screenWidth, screenHeight],
@@ -72,6 +75,9 @@ export default function QuestsMapSection({
     if (!dataLoaded) return []
     if (!searchTerm && !selectedCityId) return []
 
+    const translateMapMetadata = getFixedTranslator(localeRevision)
+    const cityCountryCodes = new Map(cities.map(city => [city.id, city.countryCode]))
+
     return quests
       .filter((q) => Number.isFinite(q.lat) && Number.isFinite(q.lng) && !!q.id)
       .map((q) => {
@@ -80,13 +86,18 @@ export default function QuestsMapSection({
         const questSegment = encodeURIComponent(String(q.id))
         const questUrl = buildCanonicalUrl(`/quests/${citySegment}/${questSegment}`)
 
+        const countryCode = q.countryCode || cityCountryCodes.get(String(citySegmentRaw))
+        const localizedCountry = countryCode ? getQuestCountryName(countryCode, translateMapMetadata) : undefined
+        const countryName = localizedCountry && localizedCountry !== countryCode
+          ? localizedCountry
+          : q.countryName || localizedCountry
         const coverUri = typeof q.cover === 'string' ? q.cover : ''
         return {
           id: q.id,
           coord: `${q.lat},${q.lng}`,
           address: q.title,
           travelImageThumbUrl: coverUri,
-          categoryName: i18nT('quests:screens.tabs.QuestsScreen.kvest_1033726e'),
+          categoryName: translateMapMetadata('quests:screens.tabs.QuestsScreen.kvest_1033726e'),
           articleUrl: questUrl,
           urlTravel: questUrl,
           questMeta: {
@@ -94,7 +105,7 @@ export default function QuestsMapSection({
             title: q.title,
             cityId: q.cityId ?? String(citySegmentRaw || ''),
             cityName: q.cityName,
-            countryName: q.countryName,
+            countryName,
             points: q.points,
             durationMin: q.durationMin,
             difficulty: q.difficulty,
@@ -104,7 +115,7 @@ export default function QuestsMapSection({
           },
         }
       })
-  }, [dataLoaded, selectedCityId, quests, searchTerm])
+  }, [dataLoaded, selectedCityId, quests, searchTerm, cities, localeRevision])
 
   const selectedCatalogCity = cities.find((city) => city.id === selectedCityId)
   const mapCenter = useMemo(() => {
@@ -181,12 +192,12 @@ export default function QuestsMapSection({
               </Text>
             </Pressable>
           )}
-          {/* `Map` resolves to Map.web on web; this section is itself the lazy
+          {/* The map resolves to Map.web on web; this section is itself the lazy
               boundary (#2389), so a second React.lazy here would only add a suspend. */}
           {Platform.OS === 'web' ? (
-            <Map {...mapProps} />
+            <CatalogMap {...mapProps} />
           ) : (
-            <Map {...mapProps} onMarkerSelect={openQuestFromPoint} />
+            <CatalogMap {...mapProps} onMarkerSelect={openQuestFromPoint} />
           )}
         </View>
       ) : (

@@ -85,7 +85,7 @@ const getRouteStatusText = (route: QuestRouteGeometryState, routeMode: QuestRout
 };
 
 // n теперь может быть числом или строкой "1,2"
-function numberIcon(L: any, n: number | string, colors: ThemedColors, active = false) {
+function numberIcon(L: any, n: number | string, accessibleName: string, colors: ThemedColors, active = false) {
     const palette = DESIGN_COLORS.questMap;
     const bg = active ? palette.route : palette.point;
     const stroke = active ? palette.route : palette.pointBorder;
@@ -108,7 +108,16 @@ function numberIcon(L: any, n: number | string, colors: ThemedColors, active = f
       ">${String(n)}</div>
     </div>`;
     const half = size / 2;
-    return L.divIcon({ className: 'qmark', html, iconSize: [size, size], iconAnchor: [half, half] });
+    const icon = L.divIcon({ className: 'qmark', html, iconSize: [size, size], iconAnchor: [half, half] });
+    const createIcon = icon.createIcon.bind(icon);
+    icon.createIcon = (oldIcon?: HTMLElement) => {
+        const element = createIcon(oldIcon);
+        // Leaflet adds the button role to this same outer node. Apply the name
+        // every time the icon is created (including active-marker replacements).
+        element.setAttribute('aria-label', accessibleName);
+        return element;
+    };
+    return icon;
 }
 
 function downloadText(filename: string, text: string, type = 'text/plain') {
@@ -775,6 +784,7 @@ function QuestFullMap({
                                 icon={numberIcon(
                                     L,
                                     gp.indexes.join(','),
+                                    gp.indexes.map((number, index) => `${number}. ${gp.titles[index]}`).join('; '),
                                     colors,
                                     activeStepIndex != null && gp.indexes.includes(activeStepIndex + 1),
                                 )}

@@ -96,9 +96,12 @@ export const COUNTRY_NAME_KEYS: Record<string, TranslationKey> = {
     MY: 'quests:screens.tabs.QuestsScreen.country.MY',
 };
 
-export const getQuestCountryName = (code: string): string => {
+export const getQuestCountryName = (
+    code: string,
+    translateCountry: (key: TranslationKey) => string = i18nT,
+): string => {
     const key = COUNTRY_NAME_KEYS[code];
-    return key ? i18nT(key) : code;
+    return key ? translateCountry(key) : code;
 };
 
 // Ключ хранилища, id виртуальных срезов и предикат личных срезов живут в
