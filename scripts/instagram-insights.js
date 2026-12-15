@@ -15,7 +15,7 @@
 //   node scripts/instagram-insights.js [--since YYYY-MM-DD --until YYYY-MM-DD]
 //       statistics for the window (default: previous Monday–Sunday), Markdown summary
 //       to stdout, raw data to .cache/instagram/insights-<since>_<until>.json.
-//       The summary carries the growth metrics of the 30.11–27.12 experiment
+//       The summary carries the growth metrics of the 30.11.2026–24.01.2027 experiment
 //       (saves/shares per reach, follows and profile visits per post, Reels average watch
 //       time, non-follower views, net follower change) against the EXPERIMENT targets.
 //       Net change comes from follows_and_unfollows; when Meta refuses it, from the
@@ -48,9 +48,10 @@ const MEDIA_EXTRA_METRICS = ['follows', 'profile_visits']
 const REEL_EXTRA_METRICS = ['ig_reels_avg_watch_time']
 
 // Growth experiment 30.11–27.12, owner decision 28.11.2026
-// (.codex-temp/instagram/audit-2026-11/REPORT.md, section 4). Weekly targets.
+// (.codex-temp/instagram/audit-2026-11/REPORT.md, section 4), extended to 24.01.2027 by the
+// owner on 15.12.2026 (canon §10, levers were not executed). Weekly targets.
 const EXPERIMENT = {
-  title: 'Эксперимент 30.11–27.12',
+  title: 'Эксперимент 30.11–24.01',
   targets: [
     { key: 'nonFollowerViews', label: 'Просмотры неподписчиков в неделю', target: 3000, unit: 'count', weekly: true },
     { key: 'nonFollowerShare', label: 'Доля неподписчиков', target: 30, unit: 'pct' },

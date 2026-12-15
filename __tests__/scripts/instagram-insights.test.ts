@@ -168,7 +168,7 @@ describe('instagram-insights', () => {
       // reel watch time in seconds; a reel without follows or watch time → «нет данных»
       expect(md).toContain('| 7,5 |')
       expect(md).toMatch(/Ролик два.*\| нет данных \| нет данных \| нет данных \|$/m)
-      expect(md).toContain('### Эксперимент 30.11–27.12')
+      expect(md).toContain('### Эксперимент 30.11–24.01')
       expect(md).toContain('| Просмотры неподписчиков в неделю | 2 000 | ≥ 3 000 | нет |')
       expect(md).toContain('| Чистый прирост за неделю | +23 | ≥ +30 | нет |')
       expect(md).toContain('| Медиана охвата Reel | 1 300 | ≥ 1 500 | нет |')
