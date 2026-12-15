@@ -42,6 +42,7 @@ export default function QuestStoryText({ story, style, collapsible, optional = f
           accessibilityRole="button"
           accessibilityLabel={optional ? toggleLabel : undefined}
           accessibilityState={{ expanded }}
+          aria-expanded={optional ? expanded : undefined}
           onPress={() => setExpanded((value) => !value)}
           hitSlop={6}
           style={styles.toggle}
