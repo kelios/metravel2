@@ -92,6 +92,8 @@ import { INITIAL_AUTH_STATE } from '@/stores/authState'
 import { buildQuestProgressStorageKey } from '@/utils/questProgressStorage'
 import { translate } from '@/i18n'
 
+const SUCCESS_TEXT = translate('auth:app.tabs.accountconfirmation.uchetnaya_zapis_uspeshno_podtverzhdena_cf1db801')
+
 beforeEach(() => {
   jest.clearAllMocks()
   mockRouteHash = 'confirm-hash'
@@ -243,17 +245,20 @@ describe('accountconfirmation → auth state', () => {
       password_reset_token: 'reset-token-1',
     })
 
-    await renderAndApproveConfirmation()
+    const screen = await render(<AccountConfirmation />)
+    await fireEvent.press(await screen.findByText(translate('authStatic:accountConfirmation.confirmAndSignIn')))
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/set-password',
       params: { password_reset_token: 'reset-token-1' },
     }))
     expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'success',
+      type: 'info',
       text1: translate('authStatic:accountConfirmation.passwordSetupRequired'),
     }))
     expect(mockReplace).toHaveBeenCalledTimes(1)
+    // Аккаунт на 202 ещё не активирован — «успешно подтверждена» не показываем.
+    expect(screen.queryByText(SUCCESS_TEXT)).toBeNull()
     expect(useAuthStore.getState().isAuthenticated).toBe(false)
     expect(useAuthStore.getState().userId).toBeNull()
   })
@@ -269,7 +274,9 @@ describe('accountconfirmation → auth state', () => {
     expect(mockShowToast).not.toHaveBeenCalled()
   })
 
-  it('202 после ухода с экрана не уводит пользователя на установку пароля', async () => {
+  // Ссылка активации на 202 уже израсходована: ушедший с экрана не должен
+  // потерять токен — пояснение и кнопка остаются, перехода и тоста нет.
+  it('202 после ухода с экрана: без автоперехода, пояснение и кнопка установки пароля', async () => {
     let finish!: (response: Record<string, string>) => void
     mockConfirmAccount.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const screen = await render(<AccountConfirmation />)
@@ -279,9 +286,17 @@ describe('accountconfirmation → auth state', () => {
     await screen.rerender(<AccountConfirmation />)
     finish({ code: 'password_setup_required', password_reset_token: 'reset-token-1' })
 
-    expect(await screen.findByText(translate('auth:app.tabs.accountconfirmation.uchetnaya_zapis_uspeshno_podtverzhdena_cf1db801'))).toBeTruthy()
+    expect(await screen.findByText(translate('authStatic:accountConfirmation.passwordSetupRequired'))).toBeTruthy()
+    expect(screen.queryByText(SUCCESS_TEXT)).toBeNull()
     expect(mockReplace).not.toHaveBeenCalled()
     expect(mockShowToast).not.toHaveBeenCalled()
+
+    await fireEvent.press(screen.getByText(translate('authStatic:accountConfirmation.setPassword')))
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/set-password',
+      params: { password_reset_token: 'reset-token-1' },
+    })
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
   })
 
   it('не объявляет сессию, если сервер не вернул id', async () => {

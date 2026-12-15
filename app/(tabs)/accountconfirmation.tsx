@@ -24,7 +24,9 @@ const PASSWORD_SETUP_NOTICE_MS = 9000
 export default function AccountConfirmation() {
     const { t } = useTranslation();
     const [loading, setLoading] = useState(false);
-    const [result, setResult] = useState<{ hash: string; error: string | null } | null>(null);
+    // `passwordSetupToken` — исход 202 (#4242): ссылка активации уже израсходована,
+    // поэтому токен установки пароля держим, пока пользователь не перешёл к форме.
+    const [result, setResult] = useState<{ hash: string; error: string | null; passwordSetupToken?: string } | null>(null);
     const isFocused = useIsFocused();
     const colors = useThemedColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -53,31 +55,36 @@ export default function AccountConfirmation() {
         }, (retryAfterSec ?? RATE_LIMIT_FALLBACK_WAIT_SEC) * 1000);
     };
 
+    const openPasswordSetup = (passwordSetupToken: string) => {
+        router.replace({
+            pathname: '/set-password',
+            params: { password_reset_token: passwordSetupToken },
+        });
+    };
+
     const confirm = async (approvedHash: string) => {
         if (requestInFlight.current || result?.hash === approvedHash) return;
         requestInFlight.current = true;
         setLoading(true);
         try {
             const response = await confirmAccount(approvedHash);
-            // #4242: ссылку открыли не там, где регистрировались — почта
-            // подтверждена, но сессии нет: владелец почты задаёт пароль сам.
-            // Токен уходит в обычную ссылку установки пароля, а её экран сразу
-            // убирает его из адресной строки (`useSecretLinkParam`).
+            // #4242: ссылку открыли не там, где регистрировались — сессии нет,
+            // аккаунт ещё не активирован, пароль регистранта сброшен: владелец
+            // почты задаёт пароль сам. Токен уходит в обычную ссылку установки
+            // пароля, а её экран сразу убирает его из адресной строки
+            // (`useSecretLinkParam`). Ушедшему с экрана остаются пояснение и кнопка.
             const passwordSetupToken = response.code === 'password_setup_required'
                 ? response.password_reset_token?.trim()
                 : '';
             if (passwordSetupToken) {
-                setResult({ hash: approvedHash, error: null });
+                setResult({ hash: approvedHash, error: null, passwordSetupToken });
                 if (activeHash.current === approvedHash) {
                     void showToast({
-                        type: 'success',
+                        type: 'info',
                         text1: t('authStatic:accountConfirmation.passwordSetupRequired'),
                         visibilityTime: PASSWORD_SETUP_NOTICE_MS,
                     });
-                    router.replace({
-                        pathname: '/set-password',
-                        params: { password_reset_token: passwordSetupToken },
-                    });
+                    openPasswordSetup(passwordSetupToken);
                 }
                 return;
             }
@@ -129,6 +136,7 @@ export default function AccountConfirmation() {
     const currentError = hash === ''
         ? t('auth:app.tabs.accountconfirmation.ssylka_podtverzhdeniya_nedeystvitelna_ili_us_529ee053')
         : hash === result?.hash ? result.error : null;
+    const pendingPasswordSetupToken = hash === result?.hash ? result.passwordSetupToken : undefined;
 
     return (
         <View style={styles.container}>
@@ -172,6 +180,18 @@ export default function AccountConfirmation() {
                                 contentStyle={styles.buttonContent}
                             >
                                 {t('authStatic:accountConfirmation.confirmAndSignIn')}
+                            </Button>
+                        </View>
+                    ) : pendingPasswordSetupToken ? (
+                        <View>
+                            <Text style={styles.confirmationText}>{t('authStatic:accountConfirmation.passwordSetupRequired')}</Text>
+                            <Button
+                                mode="contained"
+                                onPress={() => openPasswordSetup(pendingPasswordSetupToken)}
+                                style={styles.button}
+                                contentStyle={styles.buttonContent}
+                            >
+                                {t('authStatic:accountConfirmation.setPassword')}
                             </Button>
                         </View>
                     ) : (
