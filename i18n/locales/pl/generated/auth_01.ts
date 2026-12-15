@@ -51,7 +51,6 @@ export const authGenerated1 = {
   "components.auth.LoginForm.vvedite_korrektnyy_email_adres_04386f4a": "Wpisz poprawny adres e-mail",
   "components.auth.LoginForm.zabyli_parol_05f81115": "Zapomniałeś hasła?",
   "components.auth.LoginForm.zaregistriruytes_2bd038aa": "Zarejestruj się",
-  "components.auth.RegistrationForm.dobro_pozhalovat_akkaunt_sozdan_proverte_poc_7c94e26e": "Witamy! Konto zostało utworzone. Sprawdź swoją pocztę e-mail, aby potwierdzić.",
   "components.auth.RegistrationForm.email_7e1a2f1e": "Email",
   "components.auth.RegistrationForm.minimum_8_simvolov_luchshe_ispolzovat_bukvy__47013a93": "Minimum 8 znaków. Lepiej używać liter, cyfr i znaków specjalnych.",
   "components.auth.RegistrationForm.nadezhnost_parolya_da369b84": "Siła hasła",

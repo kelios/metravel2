@@ -51,7 +51,6 @@ export const authGenerated1 = {
   "components.auth.LoginForm.vvedite_korrektnyy_email_adres_04386f4a": "Введіть коректну email адресу",
   "components.auth.LoginForm.zabyli_parol_05f81115": "Забули пароль?",
   "components.auth.LoginForm.zaregistriruytes_2bd038aa": "Зареєструйтесь",
-  "components.auth.RegistrationForm.dobro_pozhalovat_akkaunt_sozdan_proverte_poc_7c94e26e": "Ласкаво просимо! Обліковий запис створено. Перевірте пошту для підтвердження.",
   "components.auth.RegistrationForm.email_7e1a2f1e": "Email",
   "components.auth.RegistrationForm.minimum_8_simvolov_luchshe_ispolzovat_bukvy__47013a93": "Мінімум 8 символів. Краще використовувати літери, цифри та спеціальний символ.",
   "components.auth.RegistrationForm.nadezhnost_parolya_da369b84": "Надійність пароля",

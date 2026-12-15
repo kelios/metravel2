@@ -51,7 +51,6 @@ export const authGenerated1 = {
   "components.auth.LoginForm.vvedite_korrektnyy_email_adres_04386f4a": "Увядзіце карэктны email адрас",
   "components.auth.LoginForm.zabyli_parol_05f81115": "Забылі пароль?",
   "components.auth.LoginForm.zaregistriruytes_2bd038aa": "Зарэгіструйцеся",
-  "components.auth.RegistrationForm.dobro_pozhalovat_akkaunt_sozdan_proverte_poc_7c94e26e": "Сардэчна запрашаем! Акаўнт створаны. Праверце пошту для пацверджання.",
   "components.auth.RegistrationForm.email_7e1a2f1e": "Email",
   "components.auth.RegistrationForm.minimum_8_simvolov_luchshe_ispolzovat_bukvy__47013a93": "Мінімум 8 сімвалаў. Лепш выкарыстоўваць літары, лічбы і спецыяльны сімвал.",
   "components.auth.RegistrationForm.nadezhnost_parolya_da369b84": "Надзейнасць пароля",
