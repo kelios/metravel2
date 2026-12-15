@@ -384,6 +384,7 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.selfGuided": "Przejdź samodzielnie w dowolny dzień — bez zapisów i bez grupy.",
   "components.quests.QuestStoryText.more": "Czytaj dalej",
   "components.quests.QuestStoryText.less": "Zwiń",
+  "components.quests.QuestStoryText.showStory": "Przeczytaj historię",
   "components.quests.QuestForCityCard.difficulty.easy": "Łatwy",
   "components.quests.QuestForCityCard.difficulty.medium": "Średni",
   "components.quests.QuestForCityCard.difficulty.hard": "Trudny",

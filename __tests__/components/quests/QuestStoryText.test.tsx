@@ -32,6 +32,18 @@ describe('QuestStoryText (#3220)', () => {
     expect(view.getByText('Свернуть')).toBeTruthy()
   })
 
+  it.each([true, false])('keeps an optional story out of the tree until opened (mobile=%s)', async (isMobile) => {
+    mockResponsive.isMobile = isMobile
+    const view = await render(<QuestStoryText story={SHORT} style={undefined} collapsible optional />)
+    const toggle = view.getByRole('button', { name: /^Прочитать историю$/ })
+    expect(toggle.props.accessibilityLabel).toBe('Прочитать историю')
+    expect(view.queryByTestId('quest-step-story')).toBeNull()
+    await fireEvent.press(toggle)
+    expect(view.getByTestId('quest-step-story')).toHaveTextContent(SHORT)
+    await fireEvent.press(view.getByRole('button', { name: /^Свернуть$/ }))
+    expect(view.queryByTestId('quest-step-story')).toBeNull()
+  })
+
   it('keeps a short story whole, without a toggle', async () => {
     const view = await render(<QuestStoryText story={SHORT} style={undefined} collapsible />)
     expect(view.getByTestId('quest-step-story').props.numberOfLines).toBeUndefined()

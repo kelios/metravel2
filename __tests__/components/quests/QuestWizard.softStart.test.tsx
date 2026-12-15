@@ -108,6 +108,43 @@ describe('QuestWizard: мягкий старт первой точки (#2905)',
     window.localStorage.clear()
   })
 
+  it.each([false, true])('restores only explicitly opened dragon-keeper hints (explicit=%s)', async (explicit) => {
+    const first = makeStep('1-lions', 'exact', 'камень')
+    const view = await render(
+      <QuestWizard
+        title="Dragon keeper"
+        steps={[first, steps[1]]}
+        finale={finale}
+        intro={intro}
+        storageKey={`soft_start_dragon_${storageKeySeq}`}
+        initialProgress={{
+          currentIndex: 0, unlockedIndex: 0, attempts: {}, answers: {},
+          hints: { '1-lions': true, ...(explicit ? { '1-lions:explicit-hint-v1': true } : {}) },
+          showMap: false,
+        }}
+        questId="krakow-kids-dragon-keeper"
+        cityId="krakow"
+      />,
+    )
+    await settle()
+    await fireEvent.press(view.getByText('Начать квест'))
+    await settle()
+    expect(view.getByText(first.task)).toBeTruthy()
+    expect(view.queryByTestId('quest-step-story')).toBeNull()
+    expect(eventsNamed('quest_point_1_hint_open')).toEqual([])
+    const hint = view.getByTestId('quest-step-hint-toggle')
+    expect(hint.props.accessibilityLabel).toBe(i18nT(explicit
+      ? 'quests:components.quests.questWizardStepCard.skryt_podskazku_57f34c03'
+      : 'quests:components.quests.questWizardStepCard.pokazat_podskazku_fea5f2bc'))
+    if (explicit) await fireEvent.press(hint)
+    await fireEvent.press(view.getByTestId('quest-step-hint-toggle'))
+    expect(eventsNamed('quest_point_1_hint_open')).toEqual([
+      { quest_id: 'krakow-kids-dragon-keeper', step_index: 0, auto: false },
+    ])
+    await fireEvent.press(view.getByTestId('quest-step-story-toggle'))
+    expect(view.getByTestId('quest-step-story')).toHaveTextContent(first.story)
+  })
+
   it('открывает подсказку сам, после отказа ведёт к ответу и засчитывает точку с пометкой revealed', async () => {
     const { getByText, getByTestId, getByPlaceholderText, queryByTestId, queryByText } = await render(
       <QuestWizard

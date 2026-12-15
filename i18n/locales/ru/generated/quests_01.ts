@@ -384,6 +384,7 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.selfGuided": "Проходите сами в любой день — без записи и без группы.",
   "components.quests.QuestStoryText.more": "Читать дальше",
   "components.quests.QuestStoryText.less": "Свернуть",
+  "components.quests.QuestStoryText.showStory": "Прочитать историю",
   "components.quests.QuestForCityCard.difficulty.easy": "Легко",
   "components.quests.QuestForCityCard.difficulty.medium": "Средне",
   "components.quests.QuestForCityCard.difficulty.hard": "Сложно",

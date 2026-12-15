@@ -384,6 +384,7 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.selfGuided": "Play on your own, any day — no booking, no group to join.",
   "components.quests.QuestStoryText.more": "Read more",
   "components.quests.QuestStoryText.less": "Show less",
+  "components.quests.QuestStoryText.showStory": "Read the story",
   "components.quests.QuestForCityCard.difficulty.easy": "Easy",
   "components.quests.QuestForCityCard.difficulty.medium": "Moderate",
   "components.quests.QuestForCityCard.difficulty.hard": "Hard",

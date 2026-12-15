@@ -21,22 +21,26 @@ export function shouldCollapseQuestStory(story: string | null | undefined, compa
   return compact && (story?.trim().length ?? 0) > QUEST_STORY_COLLAPSE.minChars
 }
 
-type Props = { story: string | null | undefined; style: StyleProp<TextStyle>; collapsible: boolean }
+type Props = { story: string | null | undefined; style: StyleProp<TextStyle>; collapsible: boolean; optional?: boolean }
 
-export default function QuestStoryText({ story, style, collapsible }: Props) {
+export default function QuestStoryText({ story, style, collapsible, optional = false }: Props) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const { isMobile } = useResponsive()
   const [expanded, setExpanded] = useState(false)
-  const collapses = collapsible && shouldCollapseQuestStory(story, isMobile)
+  const collapses = optional || (collapsible && shouldCollapseQuestStory(story, isMobile))
+  const toggleLabel = expanded ? t('quests:components.quests.QuestStoryText.less') : (optional ? t('quests:components.quests.QuestStoryText.showStory') : t('quests:components.quests.QuestStoryText.more'))
   return (
     <>
-      <QuestContentText style={style} numberOfLines={collapses && !expanded ? QUEST_STORY_COLLAPSE.lines : undefined} testID="quest-step-story">
-        {story}
-      </QuestContentText>
+      {!optional && (
+        <QuestContentText style={style} numberOfLines={collapses && !expanded ? QUEST_STORY_COLLAPSE.lines : undefined} testID="quest-step-story">
+          {story}
+        </QuestContentText>
+      )}
       {collapses && (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={optional ? toggleLabel : undefined}
           accessibilityState={{ expanded }}
           onPress={() => setExpanded((value) => !value)}
           hitSlop={6}
@@ -44,10 +48,13 @@ export default function QuestStoryText({ story, style, collapsible }: Props) {
           testID="quest-step-story-toggle"
         >
           <Text style={[styles.toggleText, { color: colors.brandText }]}>
-            {expanded ? t('quests:components.quests.QuestStoryText.less') : t('quests:components.quests.QuestStoryText.more')}
+            {toggleLabel}
           </Text>
-          <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.brandText} />
+          <Feather aria-hidden={optional || undefined} importantForAccessibility={optional ? "no" : undefined} name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.brandText} />
         </Pressable>
+      )}
+      {optional && expanded && (
+        <QuestContentText style={style} testID="quest-step-story">{story}</QuestContentText>
       )}
     </>
   )

@@ -116,6 +116,7 @@ type StepCardProps = {
   index: number
   attempts: number
   hintVisible: boolean
+  taskFirst?: boolean
   savedAnswer?: string
   continueLabel: string
   onContinue: () => void
@@ -258,6 +259,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     index,
     attempts,
     hintVisible,
+    taskFirst = false,
     savedAnswer,
     continueLabel,
     onContinue,
@@ -737,9 +739,11 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
         </View>
       )}
 
-      <View style={styles.section} testID={step.id === 'intro' ? 'quest-intro-story' : undefined}>
-        <QuestStoryText key={step.id} story={step.story} style={styles.storyText} collapsible={step.id !== 'intro'} />
-      </View>
+      {!taskFirst && (
+        <View style={styles.section} testID={step.id === 'intro' ? 'quest-intro-story' : undefined}>
+          <QuestStoryText key={step.id} story={step.story} style={styles.storyText} collapsible={step.id !== 'intro'} />
+        </View>
+      )}
 
       {step.id === 'intro' && introStoryLinkSlot && (
         <View style={styles.section}>{introStoryLinkSlot}</View>
@@ -774,6 +778,9 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
 
       <View style={styles.section} testID={step.id === 'intro' ? 'quest-intro-task' : undefined}>
         <QuestContentText style={styles.taskText}>{step.task}</QuestContentText>
+        {taskFirst && step.story.trim().length > 0 && (
+          <QuestStoryText key={step.id} story={step.story} style={styles.storyText} collapsible optional />
+        )}
 
         {step.id !== 'intro' && !isPassed && (
           isOptionalStop

@@ -416,11 +416,16 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         goToStep(currentIndex + 1);
     }, [allSteps.length, currentIndex, goToStep]);
 
+    const taskFirst = questId === 'krakow-kids-dragon-keeper' && currentStep?.id === '1-lions';
+    // The old first-step key may have been set automatically: only this
+    // versioned key can restore an explicitly opened hint for the dragon quest.
+    const currentHintKey = taskFirst ? '1-lions:explicit-hint-v1' : currentStep?.id;
+
     const handleCurrentStepAnswer = useCallback((answer: string) => {
         if (!currentStep) return;
         setAnswers(prev => ({ ...prev, [currentStep.id]: answer }));
         setAttempts(prev => ({ ...prev, [currentStep.id]: 0 }));
-        setHints(prev => ({ ...prev, [currentStep.id]: false }));
+        if (currentHintKey) setHints(prev => ({ ...prev, [currentHintKey]: false }));
         // Intro не точка маршрута: он уходил со `step_index: -1` и завышал
         // «пройдено точек на старт» ровно на один старт (#1498).
         if (currentRealIndex >= 0) {
@@ -430,7 +435,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             });
         }
         continueFromCurrentStep();
-    }, [continueFromCurrentStep, currentRealIndex, currentStep, questId, setAnswers, setAttempts, setHints]);
+    }, [continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, questId, setAnswers, setAttempts, setHints]);
 
     // Мягкий старт (#2905): первая обязательная точка — вход в игру. 55 % стартовавших
     // уходили, не ответив ни разу: строгий отказ на первой же загадке читался как
@@ -441,7 +446,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     // иначе воронка мягкого старта считала бы точки, где его не было.
     const softStartStepId = requiredSteps[0]?.id ?? null;
     const softStartActive = stepCardVisible && !!currentStep && currentStep.id === softStartStepId && !!currentStep.answerDisplay && !answers[currentStep.id];
-    const softStartHintUntouched = softStartActive && !!currentStep?.hint && hints[currentStep.id] === undefined;
+    const softStartHintUntouched = !taskFirst && softStartActive && !!currentStep?.hint && hints[currentStep.id] === undefined;
     useEffect(() => {
         if (!softStartHintUntouched || !currentStep) return;
         const stepId = currentStep.id;
@@ -457,14 +462,15 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
 
     const toggleCurrentStepHint = useCallback(() => {
         if (!currentStep) return;
+        if (!currentHintKey) return;
         // Событие шлём только на раскрытие и снаружи апдейтера: он обязан
         // остаться чистым (StrictMode вызывает его дважды).
-        if (!hints[currentStep.id]) {
+        if (!hints[currentHintKey]) {
             trackHintOpened({ attemptNo: attempts[currentStep.id] || 0 });
             if (softStartActive) queueAnalyticsEvent('quest_point_1_hint_open', { quest_id: questId, step_index: currentRealIndex, auto: false });
         }
-        setHints(prev => ({ ...prev, [currentStep.id]: !prev[currentStep.id] }));
-    }, [attempts, currentRealIndex, currentStep, hints, questId, setHints, softStartActive, trackHintOpened]);
+        setHints(prev => ({ ...prev, [currentHintKey]: !prev[currentHintKey] }));
+    }, [attempts, currentHintKey, currentRealIndex, currentStep, hints, questId, setHints, softStartActive, trackHintOpened]);
 
     // «Открыть ответ и идти дальше» (#2905): ответ показывается тостом, точка
     // засчитывается как пройденная (`quest_point_done` уходит из обработчика
@@ -857,7 +863,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 step={currentStep}
                                 index={currentIndex}
                                 attempts={attempts[currentStep.id] || 0}
-                                hintVisible={hints[currentStep.id] || false}
+                                hintVisible={!!currentHintKey && hints[currentHintKey] === true}
+                                taskFirst={taskFirst}
                                 savedAnswer={answers[currentStep.id]}
                                 continueLabel={currentIndex >= allSteps.length - 1
                                     ? t('quests:components.quests.questWizardStepCard.continueToFinale')
