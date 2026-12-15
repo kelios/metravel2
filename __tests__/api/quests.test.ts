@@ -11,6 +11,7 @@ import {
   fetchQuestsPreview,
   fetchQuestsByCity,
   fetchQuestByQuestId,
+  fetchQuestById,
   withQuestMetaDefaults,
   fetchOrCreateProgress,
   withQuestProgress,
@@ -480,7 +481,7 @@ describe('api/quests', () => {
       const result = await fetchQuestByQuestId('gomel', { persistOffline: false, locale: 'pl' });
 
       expect(result.city).toMatchObject({ id: 19, name: 'Homel', legacy_ids: [92] });
-      expect(mockedGet).toHaveBeenCalledWith('/quests/by-quest-id/gomel/?lang=pl', 30000);
+      expect(mockedGet).toHaveBeenCalledWith('/quests/by-quest-id/gomel/?lang=pl', 30000, { cache: 'no-store' });
     });
 
     it.each([false, true])('defaults old detail city IDs (offline=%s)', async (offline) => {
@@ -501,7 +502,7 @@ describe('api/quests', () => {
       const bundle = { id: 1, quest_id: 'krakow-dragon', title: 'Test' };
       mockedGet.mockResolvedValueOnce(bundle);
       const result = await fetchQuestByQuestId('krakow-dragon');
-      expect(mockedGet).toHaveBeenCalledWith('/quests/by-quest-id/krakow-dragon/?lang=ru', 30000);
+      expect(mockedGet).toHaveBeenCalledWith('/quests/by-quest-id/krakow-dragon/?lang=ru', 30000, { cache: 'no-store' });
       expect(result).toEqual(bundle);
     });
 
@@ -514,8 +515,8 @@ describe('api/quests', () => {
       await expect(fetchQuestByQuestId('krakow-dragon')).resolves.toEqual(bundle);
 
       expect(mockedGet).toHaveBeenCalledTimes(2);
-      expect(mockedGet).toHaveBeenNthCalledWith(1, '/quests/by-quest-id/krakow-dragon/?lang=ru', 30000);
-      expect(mockedGet).toHaveBeenNthCalledWith(2, '/quests/by-quest-id/krakow-dragon/?lang=ru', 30000);
+      expect(mockedGet).toHaveBeenNthCalledWith(1, '/quests/by-quest-id/krakow-dragon/?lang=ru', 30000, { cache: 'no-store' });
+      expect(mockedGet).toHaveBeenNthCalledWith(2, '/quests/by-quest-id/krakow-dragon/?lang=ru', 30000, { cache: 'no-store' });
     });
 
     it('does not retry a permanent not-found response', async () => {
@@ -524,7 +525,7 @@ describe('api/quests', () => {
       await expect(fetchQuestByQuestId('missing-quest')).rejects.toThrow('Квест не найден');
 
       expect(mockedGet).toHaveBeenCalledTimes(1);
-      expect(mockedGet).toHaveBeenCalledWith('/quests/by-quest-id/missing-quest/?lang=ru', 30000);
+      expect(mockedGet).toHaveBeenCalledWith('/quests/by-quest-id/missing-quest/?lang=ru', 30000, { cache: 'no-store' });
     });
 
     // #1185: попав на битую ссылку /quests/undefined/undefined, экран отдавал
@@ -596,6 +597,12 @@ describe('api/quests', () => {
 
   const OFFLINE_BUNDLE = { id: 1, quest_id: 'krakow-dragon', steps: [] } as any;
 
+  it('bypasses stale HTTP keys when reading a bundle by numeric ID', async () => {
+    mockedGet.mockResolvedValueOnce(OFFLINE_BUNDLE);
+    await fetchQuestById(1, 'pl');
+    expect(mockedGet).toHaveBeenCalledWith('/quests/1/?lang=pl', undefined, { cache: 'no-store' });
+  });
+
   describe('fetchQuestByQuestId — отмена', () => {
     /**
      * #1992. `cancelQueries` по ключу бандла отменял только query-объект:
@@ -614,7 +621,7 @@ describe('api/quests', () => {
       expect(mockedGet).toHaveBeenCalledWith(
         '/quests/by-quest-id/krakow-dragon/?lang=ru',
         expect.anything(),
-        { signal: controller.signal },
+        { cache: 'no-store', signal: controller.signal },
       );
     });
 
@@ -644,7 +651,7 @@ describe('api/quests', () => {
       expect(result.quest_id).toBe('krakow-dragon');
     });
 
-    it('без signal третий аргумент не передаётся — поведение прежних вызовов не меняется', async () => {
+    it('без signal также исключает старый HTTP-кэш с ключами ответов', async () => {
       mockedGet.mockResolvedValueOnce({ id: 1, quest_id: 'krakow-dragon', steps: [] });
 
       await fetchQuestByQuestId('krakow-dragon', { persistOffline: false });
@@ -652,6 +659,7 @@ describe('api/quests', () => {
       expect(mockedGet).toHaveBeenCalledWith(
         '/quests/by-quest-id/krakow-dragon/?lang=ru',
         expect.anything(),
+        { cache: 'no-store' },
       );
     });
   });
@@ -681,7 +689,7 @@ describe('api/quests', () => {
       // Should have called GET for progress, then GET for quest, then POST
       expect(mockedGet).toHaveBeenCalledTimes(2);
       expect(mockedGet).toHaveBeenNthCalledWith(1, '/quest-progress/quest/krakow-dragon/');
-      expect(mockedGet).toHaveBeenNthCalledWith(2, '/quests/by-quest-id/krakow-dragon/?lang=ru');
+      expect(mockedGet).toHaveBeenNthCalledWith(2, '/quests/by-quest-id/krakow-dragon/?lang=ru', undefined, { cache: 'no-store' });
       expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 5 });
       expect(result).toEqual(newProgress);
     });
@@ -960,6 +968,24 @@ describe('api/quests', () => {
   });
 
   describe('updateProgress', () => {
+    it('saves a rejected finish without credit and returns the server response on retry', async () => {
+      const claim = { completed: true, answers: { 'step-1': 'дракон' }, skipped: { far: true }, early_finish: true };
+      mockedPatch.mockRejectedValueOnce(new ApiError(400, 'Invalid', { completed: ['Invalid'] }))
+        .mockResolvedValueOnce(MOCK_PROGRESS)
+        .mockResolvedValueOnce({ ...MOCK_PROGRESS, completed: true });
+      await expect(updateProgress(42, claim)).resolves.toMatchObject({ completed: false, completionRejected: true });
+      expect(mockedPatch).toHaveBeenLastCalledWith('/quest-progress/42/', { ...claim, completed: false });
+      await expect(updateProgress(42, claim)).resolves.toMatchObject({ completed: true });
+    });
+
+    it('uses completed=false even on HTTP success and propagates other validation failures', async () => {
+      mockedPatch.mockResolvedValueOnce(MOCK_PROGRESS);
+      await expect(updateProgress(42, { completed: true })).resolves.toMatchObject({ completed: false, completionRejected: true });
+      const invalid = new ApiError(400, 'Invalid', { skipped: ['Invalid'] });
+      mockedPatch.mockRejectedValueOnce(invalid);
+      await expect(updateProgress(42, { completed: true })).rejects.toBe(invalid);
+    });
+
     it('calls PATCH /quest-progress/{id}/', async () => {
       const updated = { ...MOCK_PROGRESS, current_index: 5 };
       mockedPatch.mockResolvedValueOnce(updated);

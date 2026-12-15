@@ -111,6 +111,17 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
         </div>
     `;
 
+    const leaderNote = steps.some(step => step.answerInput)
+        ? i18nT('quests:components.quests.QuestPrintable.leaderOnlineNote')
+        : i18nT('quests:components.quests.QuestPrintable.leaderNote');
+    const leaderAnswer = (step: QuestStep) => {
+        if (!step.answerInput && step.answerDisplay) return escContent(step.answerDisplay);
+        const label = step.answerInput?.mode === 'checked'
+            ? i18nT('quests:components.quests.QuestPrintable.leaderOnline')
+            : i18nT('quests:components.quests.QuestPrintable.leaderAnswerFree');
+        return `<span class="leader-free">${escHtml(label)}</span>`;
+    };
+
     const stepsHtml = steps.map((step, i) => {
         const hasCoords = Number.isFinite(step.lat) && Number.isFinite(step.lng) && (step.lat !== 0 || step.lng !== 0);
         const stepImageUri = resolveStepImageUri(step.image);
@@ -336,7 +347,7 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
                 <span class="leader-scissors">&#9986;</span>
                 <h2 class="leader-title">${escHtml(i18nT('quests:components.quests.QuestPrintable.leaderTitle'))}</h2>
             </div>
-            <p class="leader-note">${escHtml(i18nT('quests:components.quests.QuestPrintable.leaderNote'))}</p>
+            <p class="leader-note">${escHtml(leaderNote)}</p>
             <table class="leader-table">
                 <thead>
                     <tr>
@@ -350,7 +361,7 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
                     <tr>
                         <td class="num-cell">${i + 1}</td>
                         <td>${escContent(s.title)}</td>
-                        <td class="leader-answer">${s.answerDisplay ? escContent(s.answerDisplay) : `<span class="leader-free">${escHtml(i18nT('quests:components.quests.QuestPrintable.leaderAnswerFree'))}</span>`}</td>
+                        <td class="leader-answer">${leaderAnswer(s)}</td>
                     </tr>`).join('')}
                 </tbody>
             </table>

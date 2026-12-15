@@ -3,6 +3,9 @@ import { resolveMediaVariantUrl } from '@/utils/travelMediaVariants';
 import { downloadAndRewriteOfflineAssetSources } from './offlineAssetHelpers';
 import type { OfflineAssetSource } from './offlineAssets.types';
 import { offlineCatalog } from './offlineCatalog';
+import { publicQuestSnapshot } from './questSnapshot';
+import packageStore from './packageStore';
+import type { OfflinePackagePayload } from './types';
 import { offlineOperations } from './offlineOperations';
 
 const questSteps = (value: ApiQuestBundle['steps']): Array<Record<string, unknown>> => {
@@ -39,6 +42,17 @@ export const buildQuestAssetSources = (bundle: ApiQuestBundle): OfflineAssetSour
     .filter((item): item is OfflineAssetSource => Boolean(item.url));
 };
 
+// Called inside the catalog's serialized read. Replacing just the JSON keeps
+// pinned photos. If writing fails, return clean data and retry on the next read.
+async function migrateQuestSnapshot(key: string, payload: OfflinePackagePayload<ApiQuestBundle>) {
+  const snapshot = publicQuestSnapshot(payload.snapshot);
+  if (snapshot === payload.snapshot) return { snapshot };
+  const stored = await packageStore.write(key, { ...payload, snapshot }).catch(() => null);
+  if (!stored) return { snapshot };
+  const assetBytes = stored.includesAssetBytes ? 0 : payload.assets.reduce((n, asset) => n + asset.bytes, 0);
+  return { snapshot, bytes: stored.bytes + assetBytes };
+}
+
 export async function saveQuestOffline(
   bundle: ApiQuestBundle,
   options: {
@@ -61,14 +75,15 @@ export async function saveQuestOffline(
     onProgress: ((done: number, total: number) => void) | undefined,
   ) => {
     onProgress?.(0, 1);
+    const snapshot = publicQuestSnapshot(bundle);
     const packaged = options.includePhotos
       ? await downloadAndRewriteOfflineAssetSources(
         key,
-        bundle,
-        buildQuestAssetSources(bundle),
+        snapshot,
+        buildQuestAssetSources(snapshot),
         { signal, onProgress },
       )
-      : { snapshot: bundle, assets: [] };
+      : { snapshot, assets: [] };
 
     try {
       if (signal?.aborted) {
@@ -87,6 +102,13 @@ export async function saveQuestOffline(
         snapshot: packaged.snapshot,
         assets: packaged.assets,
       });
+      if (options.preservePinnedReady && manifest.pinned && !options.pinned) {
+        // A passive write preserves the old package, including its assets.
+        // Upgrade that snapshot even if this session stays online.
+        await offlineCatalog.read<ApiQuestBundle>(key, undefined, {
+          markOpened: false, migrateSnapshot: migrateQuestSnapshot,
+        });
+      }
       onProgress?.(
         options.includePhotos ? Math.max(1, packaged.assets.length) : 1,
         options.includePhotos ? Math.max(1, packaged.assets.length) : 1,
@@ -114,5 +136,7 @@ export async function saveQuestOffline(
 }
 
 export async function readQuestOffline(questId: string): Promise<ApiQuestBundle | null> {
-  return offlineCatalog.read<ApiQuestBundle>(`quest:${String(questId).trim()}`);
+  return offlineCatalog.read<ApiQuestBundle>(`quest:${String(questId).trim()}`, undefined, {
+    migrateSnapshot: migrateQuestSnapshot,
+  });
 }

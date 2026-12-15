@@ -30,6 +30,11 @@ export type ApiQuestRatingSnapshot = {
 
 export type ApiQuestOptionalRatingSnapshot = Partial<ApiQuestRatingSnapshot>;
 
+export type ApiQuestAnswerInput = {
+    mode: 'checked' | 'any' | 'any_text' | 'any_number';
+    min_length?: number;
+};
+
 export type ApiQuestAnswerPattern = {
     type: string;
     value: unknown;
@@ -66,6 +71,7 @@ export type ApiQuestStep = {
     story: string;
     task: string;
     hint?: string | null;
+    answer_input?: ApiQuestAnswerInput;
     answer_pattern?: ApiQuestAnswerPattern;
     // Старый формат (для обратной совместимости)
     answer_type?: string;
@@ -210,6 +216,8 @@ export type ApiQuestProgress = {
     hints: Record<string, boolean>;
     show_map: boolean;
     completed: boolean;
+    /** Local result of a rejected finish claim. Never sent to the server. */
+    completionRejected?: boolean;
     /**
      * Точки, которые игрок официально пропустил: `{step_id: true}`. Бэкенд
      * принимает и отдаёт поле с #1454; до #1632 клиент его не слал, и на проде

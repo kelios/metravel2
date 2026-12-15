@@ -434,6 +434,8 @@ export function QuestFinalePanel({
   finale,
   questFinished,
   questCompleted,
+  completionState,
+  onRetryCompletion,
   stepsMissingForCompletion,
   finishedEarly,
   completionFinishedAt,
@@ -463,6 +465,8 @@ export function QuestFinalePanel({
   questFinished: boolean
   /** Прохождение засчитано (#1443): значок, «первопроходец» и счётчик — только здесь. */
   questCompleted: boolean
+  completionState?: 'pending' | 'rejected'
+  onRetryCompletion?: () => void
   /** Сколько точек не хватает до засчитанного прохождения. */
   stepsMissingForCompletion: number
   /** Прохождение неполное по воле игрока: пропущенная далёкая точка или финиш на месте. */
@@ -524,7 +528,29 @@ export function QuestFinalePanel({
 
   return (
     <View {...SCREEN_CONTENT_FIRST_PROPS} style={[styles.completionScreen, headerInContentFlow && styles.completionScreenInContentFlow]} testID="quest-finale-panel">
-      {questFinished ? (
+      {completionState && !questCompleted ? (
+        <View style={styles.finaleContent} testID="quest-finale-confirmation">
+          {guestGate ?? (
+            <>
+              <Text style={styles.completionText} accessibilityLiveRegion="polite">
+                {completionState === 'rejected'
+                  ? i18nT('quests:components.quests.questWizardSections.completionRejected')
+                  : i18nT('quests:components.quests.questWizardSections.completionPending')}
+              </Text>
+              <Pressable
+                style={styles.primaryButton}
+                onPress={onRetryCompletion}
+                accessibilityRole="button"
+                accessibilityLabel={i18nT('quests:components.quests.questWizardSections.retryCompletion')}
+                testID="quest-finale-retry"
+              >
+                <Text style={styles.buttonText}>{i18nT('quests:components.quests.questWizardSections.retryCompletion')}</Text>
+              </Pressable>
+              <QuestFinaleContinueButton styles={styles} onContinue={onContinue} />
+            </>
+          )}
+        </View>
+      ) : questFinished ? (
         <View style={styles.finaleContent}>
           <Text style={styles.completionTitle}>
             {questCompleted

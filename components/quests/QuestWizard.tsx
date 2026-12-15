@@ -107,6 +107,7 @@ export type QuestWizardProps = {
         hints: Record<string, boolean>; showMap: boolean; completed?: boolean;
         skipped?: Record<string, boolean>; earlyFinish?: boolean;
         updatedAt?: number; answeredAt?: Record<string, number>;
+        completionRejected?: boolean;
         /** `id` строки на сервере; `null` — сервер подтвердил, что строки нет (#2033) */
         serverId?: number | null;
     };
@@ -218,6 +219,9 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         requiredCount,
         progress,
         questFinished,
+        completionEligible,
+        completionRejected,
+        retryCompletion,
         questCompleted,
         partiallyCompleted,
         stepsMissingForCompletion,
@@ -257,7 +261,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     // только после логина. Одноразовый флаг `guestGateDismissed` снимал гейт до
     // конца сессии, и гость проходил весь квест целиком без регистрации —
     // отсюда завершения квестов в аналитике без пользователя и прогресса.
-    const guestAnsweredCount = completedSteps.length;
+    // The guest handoff counts every answered non-intro point, including optional and final.
+    const guestAnsweredCount = guestMode ? steps.filter(step => answers[step.id]).length : completedSteps.length;
     const guestReachedLimit = guestMode && guestAnsweredCount >= guestFreeSteps;
     const guestGateActive = guestReachedLimit && !showFinaleOnly && onRealStep && !answers[currentStep.id];
 
@@ -378,7 +383,13 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
 
     // #3701: непроверенный ввод по точкам живёт только в этом экземпляре
     // визарда — вне прогресса, попыток и аналитики; сброс квеста его чистит.
-    const answerDraftsRef = useRef<Map<string, string>>(new Map());
+    // The wizard survives account changes. Isolate both drafts and late results
+    // even when the new owner resumes the very same step.
+    const draftSession = useRef({ storageKey, drafts: new Map<string, string>() });
+    if (draftSession.current.storageKey !== storageKey) {
+        draftSession.current = { storageKey, drafts: new Map<string, string>() };
+    }
+    const answerDrafts = draftSession.current.drafts;
 
     // #3720: переход между точками на одном экземпляре карточки уносит из DOM
     // нажатый контрол, и фокус падает в body. Возвращаем его на заголовок новой
@@ -422,7 +433,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     const currentHintKey = taskFirst ? '1-lions:explicit-hint-v1' : currentStep?.id;
 
     const handleCurrentStepAnswer = useCallback((answer: string) => {
-        if (!currentStep) return;
+        if (draftSession.current.drafts !== answerDrafts || !currentStep || !answer.trim() || Array.from(answer).length > 512) return;
         setAnswers(prev => ({ ...prev, [currentStep.id]: answer }));
         setAttempts(prev => ({ ...prev, [currentStep.id]: 0 }));
         if (currentHintKey) setHints(prev => ({ ...prev, [currentHintKey]: false }));
@@ -435,7 +446,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             });
         }
         continueFromCurrentStep();
-    }, [continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, questId, setAnswers, setAttempts, setHints]);
+    }, [answerDrafts, continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, questId, setAnswers, setAttempts, setHints]);
 
     // Мягкий старт (#2905): первая обязательная точка — вход в игру. 55 % стартовавших
     // уходили, не ответив ни разу: строгий отказ на первой же загадке читался как
@@ -599,7 +610,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             // поэтому сбрасываются отдельно — иначе переигровка в той же вкладке
             // начиналась бы с унаследованной ступени лестницы.
             clearQuestCooldowns(questNumericId);
-            answerDraftsRef.current.clear();
+            answerDrafts.clear();
             // Переигровка — новое прохождение и новая воронка: почему именно
             // так, объяснено в `useQuestWizardAnalytics` (#1498).
             resetFunnelSession();
@@ -612,7 +623,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         } catch (e) {
             console.error('Error resetting progress:', e);
         }
-    }, [questNumericId, resetFunnelSession, resetProgress]);
+    }, [answerDrafts, questNumericId, resetFunnelSession, resetProgress]);
 
     // Индекс последней РЕАЛЬНО отвеченной точки. `unlockedIndex` для этого не
     // годится: он указывает на следующую (ещё не отвеченную) точку, и «вернуться
@@ -858,6 +869,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                     <View style={useWideInlineLayout ? styles.desktopRow : undefined}>
                         <View style={useWideInlineLayout ? styles.desktopMain : undefined}>
                             <QuestStepCard
+                                key={storageKey}
                                 colors={colors}
                                 styles={styles}
                                 step={currentStep}
@@ -865,7 +877,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 attempts={attempts[currentStep.id] || 0}
                                 hintVisible={!!currentHintKey && hints[currentHintKey] === true}
                                 taskFirst={taskFirst}
-                                savedAnswer={answers[currentStep.id]}
+                                savedAnswer={completionRejected ? undefined : answers[currentStep.id]}
                                 continueLabel={currentIndex >= allSteps.length - 1
                                     ? t('quests:components.quests.questWizardStepCard.continueToFinale')
                                     : t('quests:components.quests.questWizardStepCard.continueToNextStep')}
@@ -895,7 +907,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onAnswerFocus={handleAnswerFocus}
                                 onAnswerBlur={handleAnswerBlur}
                                 onAnswerFeedback={handleAnswerFeedback}
-                                answerDrafts={answerDraftsRef.current}
+                                answerDrafts={answerDrafts}
                                 titleFocusRef={stepTitleRef}
                                 introTitle={titleInContent ? title : undefined}
                                 introSummarySlot={Platform.OS === 'web' ? (
@@ -958,6 +970,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                         finale={finale}
                         questFinished={questFinished}
                         questCompleted={questCompleted}
+                        completionState={completionEligible && !questCompleted ? (completionRejected ? 'rejected' : 'pending') : undefined}
+                        onRetryCompletion={guestMode ? undefined : retryCompletion}
                         stepsMissingForCompletion={stepsMissingForCompletion}
                         finishedEarly={finishedEarly}
                         completionFinishedAt={completionFinishedAt}
@@ -972,7 +986,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                         handleVideoRetry={handleVideoRetry}
                         setVideoOk={setVideoOk}
                         onContinue={() => setShowFinaleOnly(false)}
-                        guestGate={guestReachedLimit && !questFinished ? (
+                        guestGate={(guestReachedLimit && !questFinished) || (guestMode && completionEligible) ? (
                             <QuestGuestGate
                                 passedCount={guestAnsweredCount}
                                 onLogin={() => onGuestLogin?.()}

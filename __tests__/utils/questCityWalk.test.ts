@@ -48,6 +48,24 @@ const QUEST = {
 }
 
 describe('buildQuestCityWalkModel', () => {
+  it('keeps places but withholds unverified stories and answer-bearing subtitles for public routes', () => {
+    const data = bundle([
+      step({ title: 'Башня — секрет', location: 'Площадь — секрет',
+        poi_info: { opening_hours: '10–18', ticket_price: '5' },
+        answer_pattern: undefined, answer_input: { mode: 'checked' } }),
+      step({ step_id: 'p2', answer_input: { mode: 'any' }, story: 'Здесь спрятан секрет, который относится к соседней точке.' }),
+    ])
+    const walk = buildQuestCityWalkModel([QUEST], { 'minsk-center': data })
+    const digest = buildQuestRouteDigest(data)
+    expect(digest[0]).toMatchObject({ title: 'Башня', sentences: [] })
+    expect(questCityWalkHasContent(walk)).toBe(true)
+    expect(walk.places[0]).toMatchObject({
+      title: 'Башня', location: 'Площадь', sentences: [], openingHours: '10–18', ticketPrice: '5',
+    })
+    expect(JSON.stringify([walk, digest])).not.toContain('секрет')
+  })
+
+
   it('публикует хвост рассказа — то, чего нет в дайджесте страницы квеста', () => {
     const questBundle = bundle([step()])
     const model = buildQuestCityWalkModel([QUEST], new Map([['minsk-center', questBundle]]))

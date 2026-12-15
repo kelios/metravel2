@@ -1,5 +1,5 @@
 import React from 'react'
-import { render } from '@testing-library/react-native'
+import { fireEvent, render } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 // Финальный экран тянет достижения, счётчик прохождений и медиа — для проверки
@@ -102,6 +102,20 @@ const renderFinale = async (overrides: Record<string, unknown>) =>
   )
 
 describe('QuestFinalePanel: частичное прохождение (#1443)', () => {
+  it.each(['pending', 'rejected'])('offers a retry without rewards or a false shortfall while %s', async completionState => {
+    const onRetryCompletion = jest.fn()
+    const { getByTestId, queryByTestId } = await renderFinale({
+      completionState, stepsMissingForCompletion: 0, onRetryCompletion,
+    })
+    expect(getByTestId('quest-finale-confirmation')).toBeTruthy()
+    expect(queryByTestId('quest-finale-not-credited')).toBeNull()
+    expect(queryByTestId('quest-pioneer-block')).toBeNull()
+    expect(queryByTestId('quest-badge-toast')).toBeNull()
+    expect(queryByTestId('quest-next-step-section')).toBeNull()
+    await fireEvent.press(getByTestId('quest-finale-retry'))
+    expect(onRetryCompletion).toHaveBeenCalledTimes(1)
+  })
+
   it('не выдаёт значок, «первопроходца» и счётчик, но объясняет недобор', async () => {
     const { getByTestId, queryByTestId, getByText } = await renderFinale({})
 

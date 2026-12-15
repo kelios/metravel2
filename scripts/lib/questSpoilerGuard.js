@@ -15,6 +15,7 @@
 const {
   getQuestSteps,
   getQuestIntro,
+  hasHiddenQuestAnswers,
   questAnswerLiterals,
   normalizeQuestText,
   questTextRevealsAnswer,
@@ -32,16 +33,18 @@ const {
  * подписывает практику (часы, билет) и на сверку утечки не влияет.
  */
 function buildQuestRouteDigest(bundle, formatFact) {
-  return getQuestSteps(bundle)
+  const steps = getQuestSteps(bundle)
+  const hidden = hasHiddenQuestAnswers(steps)
+  return steps
     .map((step, index) => {
       if (!step || typeof step !== 'object') return null
-      const answerLiterals = questAnswerLiterals(step.answer_pattern)
-      const title = trimQuestPointTitle(step.title, answerLiterals)
+      const answerLiterals = hidden ? [] : questAnswerLiterals(step.answer_pattern)
+      const title = trimQuestPointTitle(step.title, answerLiterals, hidden)
       // Место обрезаем тем же правилом, что и название. Иначе точка, у которой
       // место повторяет полное название («Памятник Тысячелетия — ангел над
       // городом» в обоих полях), вернула бы в заголовок ровно тот хвост с
       // ответом, ради которого название и обрезано.
-      const location = trimQuestPointTitle(step.location, answerLiterals)
+      const location = trimQuestPointTitle(step.location, answerLiterals, hidden)
       if (!title && !location) return null
       // Место чаще повторяет объект названия, чем дополняет его: на 14 точках
       // корпуса заголовок читался заиканием («Зимний сад — Зимний сад
@@ -53,7 +56,7 @@ function buildQuestRouteDigest(bundle, formatFact) {
         stepId: questPointId(step, index),
         title: locationCoversTitle ? location : title || location,
         location: locationCoversTitle || location === title ? '' : location,
-        sentences: selectQuestSafeSentences(step.story, answerLiterals),
+        sentences: hidden ? [] : selectQuestSafeSentences(step.story, answerLiterals),
         facts: buildQuestPointFacts(step.poi_info, formatFact),
       }
     })

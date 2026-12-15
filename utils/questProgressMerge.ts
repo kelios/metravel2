@@ -36,7 +36,10 @@ export type QuestProgressSnapshot = {
     attempts: Record<string, number>
     hints: Record<string, boolean>
     showMap: boolean
+    /** Local snapshots request completion. Only a server response confirms it. */
     completed: boolean
+    /** Transient response metadata for the active screen, never sent to the server. */
+    completionRejected?: boolean
     /**
      * Точки, которые игрок официально пропустил (далёкие, #1432). Бэкенд хранит
      * их с #1454 (`quest_progress.skipped`), поэтому поле входит и в payload, и
@@ -114,6 +117,14 @@ const toFiniteNumber = (value: unknown, fallback = 0): number => {
     return Number.isFinite(parsed) ? parsed : fallback
 }
 
+// Legacy clients could store a boolean instead of the player's text. Such a
+// value cannot verify a step. Keep it editable and out of the guest handoff.
+const answerStrings = (raw: unknown): Record<string, string> =>
+    Object.fromEntries(Object.entries(asRecord<unknown>(raw)).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string'
+            && (!entry[1] || Boolean(entry[1].trim())) && Array.from(entry[1]).length <= 512,
+    ))
+
 /** Сколько шагов отвечено — пустая строка ответом не считается. */
 export const countAnsweredSteps = (answers: Record<string, string> | undefined): number =>
     answers ? Object.values(answers).filter(Boolean).length : 0
@@ -123,11 +134,12 @@ export const normalizeQuestProgressSnapshot = (
 ): QuestProgressSnapshot => ({
     currentIndex: toFiniteNumber(raw?.currentIndex),
     unlockedIndex: toFiniteNumber(raw?.unlockedIndex),
-    answers: asRecord<string>(raw?.answers),
+    answers: answerStrings(raw?.answers),
     attempts: asRecord<number>(raw?.attempts),
     hints: asRecord<boolean>(raw?.hints),
     showMap: raw?.showMap !== false,
-    completed: Boolean(raw?.completed),
+    completed: raw?.completed === true,
+    ...(raw?.completionRejected && { completionRejected: true }),
     skipped: asRecord<boolean>(raw?.skipped),
     earlyFinish: Boolean(raw?.earlyFinish),
     updatedAt: toFiniteNumber(raw?.updatedAt),
@@ -180,6 +192,7 @@ export const snapshotFromServerProgress = (
         /** `id` строки — поколение прохождения (#2033). */
         id?: ApiQuestProgress['id'] | null
         updated_at?: string | null
+        completionRejected?: boolean
         // Сервер старше #1454 полей не отдаёт: читаем их как «пропусков нет».
         skipped?: ApiQuestProgress['skipped'] | null
         early_finish?: ApiQuestProgress['early_finish'] | null
@@ -204,6 +217,7 @@ export const snapshotFromServerProgress = (
         hints: progress.hints,
         showMap: progress.show_map,
         completed: progress.completed,
+        completionRejected: progress.completionRejected,
         skipped: progress.skipped ?? undefined,
         earlyFinish: progress.early_finish ?? undefined,
         updatedAt,
@@ -217,7 +231,7 @@ export const toQuestProgressServerPayload = (
 ): QuestProgressServerPayload => ({
     current_index: snapshot.currentIndex,
     unlocked_index: snapshot.unlockedIndex,
-    answers: snapshot.answers,
+    answers: answerStrings(snapshot.answers),
     attempts: snapshot.attempts,
     hints: snapshot.hints,
     show_map: snapshot.showMap,
@@ -428,6 +442,12 @@ export function isQuestProgressCoveredBy(
     serverRaw: Partial<QuestProgressSnapshot> | null | undefined,
 ): boolean {
     const server = normalizeQuestProgressSnapshot(serverRaw)
-    const { merged } = mergeQuestProgress(localRaw, server)
+    // The server received all the progress but rejected the finish. Do not
+    // resubmit an identical claim on every connectivity event. New answers
+    // or skips still leave the queued snapshot uncovered.
+    const { merged } = mergeQuestProgress(
+        server.completionRejected ? { ...localRaw, completed: false } : localRaw,
+        server,
+    )
     return accumulatedFingerprint(merged) === accumulatedFingerprint(server)
 }

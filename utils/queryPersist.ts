@@ -19,6 +19,7 @@
 import {
   persistQueryClient,
   type PersistQueryClientOptions,
+  type PersistedClient,
 } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -47,17 +48,25 @@ const PERSISTED_KEY_PREFIXES = new Set<string>([
   // у неё свой ключ и запись только на свои события — `utils/userPointsPersist.ts` (#3130).
 ]);
 
-/** Персистим только успешные запросы из whitelist-доменов. */
-export const shouldPersistQuery = (query: Query): boolean => {
-  if (query.state.status !== 'success') return false;
-  const root = Array.isArray(query.queryKey) ? query.queryKey[0] : query.queryKey;
-  return typeof root === 'string' && PERSISTED_KEY_PREFIXES.has(root);
-};
+type StoredQuery = PersistedClient['clientState']['queries'][number];
+
+/** Restore and persist only successful queries from the same allowlist. */
+export const shouldPersistQuery = (query: Query | StoredQuery): boolean =>
+  query.state.status === 'success' && PERSISTED_KEY_PREFIXES.has(
+    Array.isArray(query.queryKey) ? query.queryKey[0] : query.queryKey,
+  );
 
 const persister = createAsyncStoragePersister({
   storage: AsyncStorage,
   key: PERSIST_STORAGE_KEY,
   throttleTime: PERSIST_THROTTLE,
+  // Enforce the same boundary on restore. In particular a stale quest-bundle
+  // with answer keys must never be hydrated ahead of the offline catalog.
+  deserialize: (raw) => {
+    const saved = JSON.parse(raw) as PersistedClient;
+    saved.clientState.queries = saved.clientState.queries.filter(shouldPersistQuery);
+    return saved;
+  },
 });
 
 /**

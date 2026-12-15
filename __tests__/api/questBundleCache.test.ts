@@ -1,6 +1,4 @@
-// Round-trip офлайн-кэша сырого бандла квеста:
-// пишем сырой JSON → при «офлайн» фейле fetch читаем из кэша → adaptBundle
-// на клиенте даёт рабочий квест с работающим чекером ответа.
+// #4238: online legacy keys must never be recoverable from the offline snapshot.
 const mockOfflinePackages = new Map<string, unknown>()
 
 jest.mock('@/services/offline/packageStore', () => ({
@@ -17,6 +15,9 @@ jest.mock('@/services/offline/packageStore', () => ({
   },
 }))
 
+import packageStore from '@/services/offline/packageStore'
+import { offlineCatalog } from '@/services/offline/offlineCatalog'
+import { readQuestOffline, saveQuestOffline } from '@/services/offline/questOfflineAdapter'
 import { apiClient } from '@/api/client'
 import { fetchQuestByQuestId, fetchQuestsCompactCatalog, fetchQuestsList } from '@/api/quests'
 import type { ApiQuestBundle, ApiQuestMeta } from '@/api/quests'
@@ -83,7 +84,12 @@ describe('questBundleCache offline round-trip', () => {
     mockOfflinePackages.clear()
   })
 
-  it('writes and reads back the raw bundle unchanged', async () => {
+  const key = `quest:${QUEST_ID}`
+  const assertKeyless = (value: unknown) => {
+    expect(JSON.stringify(value)).not.toMatch(/answer_pattern|answer_value|answer_type|answer_variants|дракон|private-key/)
+  }
+
+  it('keeps content and public input metadata while dropping keys from storage', async () => {
     const bundle = makeRawBundle()
     await writeCachedQuestBundle(QUEST_ID, bundle, 1_700_000_000_000)
 
@@ -92,7 +98,13 @@ describe('questBundleCache offline round-trip', () => {
     expect(mockOfflinePackages.has(`quest:${QUEST_ID}`)).toBe(true)
 
     const read = await readCachedQuestBundle(QUEST_ID)
-    expect(read).toEqual(bundle)
+    expect(read).toMatchObject({
+      title: bundle.title,
+      steps: [{ id: 1, step_id: 'step-1', task: 'Кто изображён на фасаде?', answer_input: { mode: 'checked' } }],
+    })
+    assertKeyless(read)
+    assertKeyless(mockOfflinePackages.get(key))
+    expect(JSON.stringify(bundle)).toContain('дракон')
   })
 
   it('migrates a legacy bundle once and removes its old writable key', async () => {
@@ -103,9 +115,66 @@ describe('questBundleCache offline round-trip', () => {
       bundle,
     }))
 
-    await expect(readCachedQuestBundle(QUEST_ID)).resolves.toEqual(bundle)
+    const migrated = await readCachedQuestBundle(QUEST_ID)
+    expect(migrated?.quest_id).toBe(QUEST_ID)
+    assertKeyless(migrated)
     await expect(AsyncStorage.getItem(`${QUEST_BUNDLE_CACHE_PREFIX}${QUEST_ID}`)).resolves.toBeNull()
-    await expect(readCachedQuestBundle(QUEST_ID)).resolves.toEqual(bundle)
+    await expect(readCachedQuestBundle(QUEST_ID)).resolves.toEqual(migrated)
+    assertKeyless(mockOfflinePackages.get(key))
+  })
+
+  it('sanitizes direct pins including old intro, public/legacy mixtures and serialized free input', async () => {
+    const bundle = {
+      ...makeRawBundle(),
+      is_completed_by_me: true,
+      user_rating: 5 as const,
+      intro: JSON.stringify({ id: 7, answer_type: 'exact', answer_value: 'private-key' }),
+      steps: JSON.stringify([
+        { id: 1, answer_pattern: JSON.stringify({ type: 'any_text', value: '{"min_length":6}' }) },
+        { id: 2, answer_pattern: { type: 'range', value: { min: 4, max: 6 } } },
+        { id: 3, answer_input: { mode: 'any_number', value: 'private-key' }, answer_pattern: 'any' },
+        { id: 4, answer_input: { mode: 'checked' }, answer_variants: ['private-key'] },
+      ]),
+    }
+    await saveQuestOffline(bundle, { pinned: true, trackOperation: false })
+    const read = await readQuestOffline(QUEST_ID)
+    expect(read).toMatchObject({
+      intro: { id: 7, answer_input: { mode: 'checked' } },
+      steps: [
+        { answer_input: { mode: 'any_text', min_length: 6 }, input_type: 'text' },
+        { answer_input: { mode: 'checked' }, input_type: 'number' },
+        { answer_input: { mode: 'any_number' } },
+        { answer_input: { mode: 'checked' } },
+      ],
+    })
+    expect(read).not.toHaveProperty('is_completed_by_me')
+    expect(read).not.toHaveProperty('user_rating')
+    assertKeyless(read)
+    assertKeyless(mockOfflinePackages.get(key))
+    expect(packageStore.write).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['open', 'passive save', 'write failure'])('upgrades pinned snapshots with photos on %s', async (scenario) => {
+    const assets = [{ id: 'hero', uri: 'file:///hero.jpg', bytes: 42 }]
+    await offlineCatalog.save({
+      key, type: 'quest', sourceId: QUEST_ID, pinned: true, includePhotos: true, assets,
+      route: '/quests/1/minsk-cmok', title: 'Pinned', snapshot: { ...makeRawBundle(), title: 'Pinned' },
+    })
+    if (scenario === 'write failure') jest.mocked(packageStore.write).mockRejectedValueOnce(new Error('quota'))
+    if (scenario === 'passive save') {
+      await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+      assertKeyless(mockOfflinePackages.get(key))
+    }
+    const clean = await readCachedQuestBundle(QUEST_ID)
+    expect(clean?.title).toBe('Pinned')
+    assertKeyless(clean)
+    if (scenario === 'write failure') {
+      expect(JSON.stringify(mockOfflinePackages.get(key))).toContain('дракон')
+      await readCachedQuestBundle(QUEST_ID)
+    }
+    expect(mockOfflinePackages.get(key)).toMatchObject({ assets, snapshot: { title: 'Pinned' } })
+    assertKeyless(mockOfflinePackages.get(key))
+    await expect(offlineCatalog.get(key)).resolves.toMatchObject({ pinned: true, includePhotos: true, assetCount: 1 })
   })
 
   it('returns null for a missing quest', async () => {
@@ -122,20 +191,22 @@ describe('questBundleCache offline round-trip', () => {
     const bundle = await fetchQuestByQuestId(QUEST_ID)
     expect(bundle.quest_id).toBe(QUEST_ID)
 
-    // adaptBundle гоняется на клиенте и восстанавливает рабочий чекер ответа.
+    // The cached route remains readable but acceptance requires a server response.
     const adapted = adaptBundle(bundle)
     expect(adapted.steps).toHaveLength(1)
     const checker = adapted.steps[0].answer
-    expect(checker('Дракон')).toBe(true)
+    expect(adapted.steps[0].answerInput).toEqual({ mode: 'checked' })
+    expect(adapted.steps[0].answerDisplay).toBeUndefined()
+    expect(checker('Дракон')).toBe(false)
     expect(checker('кот')).toBe(false)
   })
 
-  it('caches the raw bundle on a successful fetch', async () => {
+  it('keeps live legacy matching while caching the public snapshot', async () => {
     mockedGet.mockResolvedValue(makeRawBundle())
 
-    await fetchQuestByQuestId(QUEST_ID)
-    // Даём отработать fire-and-forget записи в кэш.
-    await Promise.resolve()
+    const live = await fetchQuestByQuestId(QUEST_ID)
+    expect(adaptBundle(live).steps[0].answer('Дракон')).toBe(true)
+    assertKeyless(mockOfflinePackages.get(key))
 
     const cached = await readCachedQuestBundle(QUEST_ID)
     expect(cached?.quest_id).toBe(QUEST_ID)

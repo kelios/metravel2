@@ -77,6 +77,20 @@ describe('quest completion catalog refresh after server acknowledgement', () => 
     await unmount()
   })
 
+  it('clears stale catalog credit after rejection and refreshes on a later confirmation', async () => {
+    const { result, unmount } = await mount()
+    client.setQueryData(queryKeys.questsCatalog('ru'), catalog(true))
+    updateProgress.mockResolvedValueOnce({ ...progress, completed: false, completionRejected: true })
+    await save(result)
+    expect(result.current.progress?.completionRejected).toBe(true)
+    expect(client.getQueryData(queryKeys.questsCatalog('ru'))).toEqual(catalog(false))
+    expect(fetchCatalog).not.toHaveBeenCalled()
+    await save(result)
+    expect(result.current.progress?.completed).toBe(true)
+    expect(fetchCatalog).toHaveBeenCalledTimes(1)
+    await unmount()
+  })
+
   it('failed PATCH and partial progress do not refresh', async () => {
     const { result, unmount } = await mount()
     updateProgress.mockRejectedValueOnce(new Error('offline'))

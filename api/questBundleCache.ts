@@ -1,7 +1,5 @@
 // api/questBundleCache.ts
-// Персист сырого ApiQuestBundle в AsyncStorage для офлайн-прохождения квеста.
-// Кэшируем именно СЫРОЙ (нормализованный) бандл — adaptBundle гоняет чекеры-функции
-// ответов, которые не сериализуются, поэтому адаптация делается на клиенте при чтении.
+// Офлайн-снимок ApiQuestBundle без ключей ответов и персонального статуса.
 //
 // Язык контента (#2197): сохранённый квест — ОДНА запись `quest:{questId}` в
 // OfflineCatalog, его снимок несёт `content_locale`, поэтому любая сохранённая
@@ -16,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { ApiQuestBundle, ApiQuestMeta } from '@/api/quests';
 import { SUPPORTED_LOCALES } from '@/i18n/config';
+import { publicQuestSnapshot } from '@/services/offline/questSnapshot';
 import { readQuestOffline, saveQuestOffline } from '@/services/offline/questOfflineAdapter';
 
 export const QUEST_BUNDLE_CACHE_PREFIX = 'quest-bundle:';
@@ -35,20 +34,12 @@ type CachedQuestBundleEnvelope = {
 
 const cacheKey = (questId: string): string => `${QUEST_BUNDLE_CACHE_PREFIX}${questId}`;
 
-/** Public offline packages must never supply a previous account's metadata. */
-function stripBundleIdentity(bundle: ApiQuestBundle): ApiQuestBundle {
-    const publicBundle = { ...bundle };
-    delete publicBundle.is_completed_by_me;
-    delete publicBundle.user_rating;
-    return publicBundle;
-}
-
-/** Читает сырой бандл квеста из офлайн-кэша (null — если нет/повреждён/другая версия). */
+/** Читает публичный бандл квеста из офлайн-кэша (null — если нет/повреждён/другая версия). */
 export async function readCachedQuestBundle(questId: string): Promise<ApiQuestBundle | null> {
     const id = String(questId || '').trim();
     if (!id) return null;
     const catalogBundle = await readQuestOffline(id);
-    if (catalogBundle) return stripBundleIdentity(catalogBundle);
+    if (catalogBundle) return catalogBundle;
     try {
         const raw = await AsyncStorage.getItem(cacheKey(id));
         if (!raw) return null;
@@ -57,22 +48,23 @@ export async function readCachedQuestBundle(questId: string): Promise<ApiQuestBu
         // One-way migration: keep the legacy value readable until the catalog
         // commit succeeds, then remove it so it cannot remain a second writable
         // quest-package source.
-        const migrated = await saveQuestOffline(stripBundleIdentity(parsed.bundle), {
+        const snapshot = publicQuestSnapshot(parsed.bundle);
+        const migrated = await saveQuestOffline(snapshot, {
             pinned: false,
             includePhotos: false,
             preservePinnedReady: true,
-        });
+        }).catch(() => null);
         if (migrated) {
-            await AsyncStorage.removeItem(cacheKey(id));
+            await AsyncStorage.removeItem(cacheKey(id)).catch(() => undefined);
         }
-        return stripBundleIdentity(parsed.bundle);
+        return snapshot;
     } catch {
         // Приватный режим / повреждённый JSON — ведём себя как без кэша.
         return null;
     }
 }
 
-/** Пишет сырой бандл квеста в единый OfflineCatalog (best-effort). */
+/** Пишет публичный бандл квеста в единый OfflineCatalog (best-effort). */
 export async function writeCachedQuestBundle(
     questId: string,
     bundle: ApiQuestBundle,
@@ -81,11 +73,12 @@ export async function writeCachedQuestBundle(
     const id = String(questId || '').trim();
     if (!id) return;
     try {
-        await saveQuestOffline(stripBundleIdentity(bundle), {
+        const saved = await saveQuestOffline(bundle, {
             pinned: false,
             includePhotos: false,
             preservePinnedReady: true,
         });
+        if (saved) await AsyncStorage.removeItem(cacheKey(id));
     } catch (err) {
         console.warn('Failed to cache quest bundle for offline:', err);
     }

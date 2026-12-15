@@ -417,9 +417,9 @@ export async function fetchQuestByQuestId(
             // ключу бандла отменяет только query-объект, а 8 КБ всё равно уходят
             // по сети — смена identity на bootstrap отменяет летящий запрос и
             // тут же повторяет его (#1992).
-            () => (options.signal
-                ? apiClient.get<ApiQuestBundle>(path, LONG_TIMEOUT, { signal: options.signal })
-                : apiClient.get<ApiQuestBundle>(path, LONG_TIMEOUT)),
+            // Older HTTP responses may still contain answer keys. Only the
+            // sanitized offline catalog is a valid fallback after a rollout.
+            () => apiClient.get<ApiQuestBundle>(path, LONG_TIMEOUT, { cache: 'no-store', signal: options.signal }),
             {
                 maxAttempts: 2,
                 delay: 300,
@@ -463,7 +463,7 @@ export async function fetchQuestById(
     id: number,
     locale: string = getQuestContentLocale(),
 ): Promise<ApiQuestBundle> {
-    const bundle = await apiClient.get<ApiQuestBundle>(withQuestLang(`/quests/${id}/`, locale));
+    const bundle = await apiClient.get<ApiQuestBundle>(withQuestLang(`/quests/${id}/`, locale), undefined, { cache: 'no-store' });
     return normalizeQuestBundle(bundle);
 }
 
@@ -548,7 +548,7 @@ const readOrCreateProgress = async (questId: string, lineageId: number): Promise
         .map(([, bundle]) => bundle?.id)
         .find((id): id is number => typeof id === 'number');
     const questNumericId = cachedNumericId
-        ?? (await apiClient.get<{ id: number }>(withQuestLang(`/quests/by-quest-id/${questId}/`, getQuestContentLocale()))).id;
+        ?? (await apiClient.get<{ id: number }>(withQuestLang(`/quests/by-quest-id/${questId}/`, getQuestContentLocale()), undefined, { cache: 'no-store' })).id;
     try {
         return await apiClient.post<ApiQuestProgress>('/quest-progress/', {
             quest: questNumericId,
@@ -615,7 +615,19 @@ export async function updateProgress(
     id: number,
     data: Partial<ApiQuestProgressCreate>
 ): Promise<ApiQuestProgress> {
-    return apiClient.patch<ApiQuestProgress>(`/quest-progress/${id}/`, data);
+    const path = `/quest-progress/${id}/`;
+    let saved: ApiQuestProgress;
+    try {
+        saved = await apiClient.patch<ApiQuestProgress>(path, data);
+    } catch (error) {
+        // A rejected finish must not keep an otherwise valid snapshot in the
+        // offline retry loop. Persist the answers, skips and route cursor. The
+        // same writer handles guest migration, queue delivery and live saves.
+        if (!data.completed || !(error instanceof ApiError) || error.status !== 400 ||
+            !error.data || typeof error.data !== 'object' || !('completed' in error.data)) throw error;
+        saved = await apiClient.patch<ApiQuestProgress>(path, { ...data, completed: false });
+    }
+    return data.completed && saved.completed !== true ? { ...saved, completionRejected: true } : saved;
 }
 
 /** Удалить прогресс */

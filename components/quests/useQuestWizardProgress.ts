@@ -53,6 +53,7 @@ type InitialQuestProgress = {
   hints: Record<string, boolean>
   showMap: boolean
   completed?: boolean
+  completionRejected?: boolean
   skipped?: Record<string, boolean>
   earlyFinish?: boolean
   updatedAt?: number
@@ -257,15 +258,12 @@ export function useQuestWizardProgress({
   // Живое состояние для слияния серверных обновлений, пришедших во время сессии:
   // load-эффект асинхронный, замыкание успевает устареть.
   const liveSnapshotRef = useRef<QuestProgressSnapshot>(initialSnapshot)
-  // Уже подтверждённое прохождение (сервер или прежняя сессия этого устройства).
-  // До #1632 `skipped`/`earlyFinish` на сервер не уходили, и второе устройство
-  // пересчитывало засчитанный квест как незаконченный: без этой отметки оно
-  // отправило бы `completed: false`, отняв у игрока «Пройден» и единицу из
-  // счётчика прохождений. Отметка остаётся и после #1632 — она страхует от
-  // прогресса, записанного клиентом старой версии, у которого пропусков нет. Отметка живёт в ref, а не в state: на рендер она не
-  // влияет и намеренно НЕ поднимает `questCompleted` — форсить прежнего финишера
-  // в финал нельзя (#1431).
-  const confirmedCompletedRef = useRef(initialSnapshot.completed)
+  // The merged snapshot carries a monotonic *request* to finish (#1451).
+  // It can come from guest storage or an old offline client. Only the current
+  // account's live server row is authoritative for badges and analytics.
+  const completionClaimRef = useRef(initialSnapshot.completed)
+  const awaitingCreditRef = useRef<string | null>(null)
+  const rejectedRef = useRef<InitialQuestProgress | null>(null)
   const hydrationVersionRef = useRef(0)
   const resetVersionRef = useRef(0)
   const mountedRef = useRef(true)
@@ -304,7 +302,7 @@ export function useQuestWizardProgress({
     lastAnswersRef.current = snapshot.answers
     updatedAtRef.current = snapshot.updatedAt
     serverIdRef.current = snapshot.serverId
-    confirmedCompletedRef.current = snapshot.completed
+    completionClaimRef.current = snapshot.completed
     seededSnapshotRef.current = markSeeded ? stateFingerprint(snapshot) : null
     applyProgressState(snapshot)
   }, [applyProgressState])
@@ -350,7 +348,7 @@ export function useQuestWizardProgress({
         scope: identityScope(previousContext.identity),
         snapshot: normalizeQuestProgressSnapshot({
           ...currentState,
-          completed: confirmedCompletedRef.current || liveSnapshotRef.current.completed,
+          completed: completionClaimRef.current || liveSnapshotRef.current.completed,
           updatedAt: changed ? now : updatedAtRef.current,
           answeredAt: answerTimes(answers, lastAnswersRef.current, answeredAtRef.current, now),
           serverId: serverIdRef.current,
@@ -359,6 +357,8 @@ export function useQuestWizardProgress({
       }
     } else if (!pendingOwner || !sameQuest) quarantinedRef.current = null
 
+    awaitingCreditRef.current = null
+    rejectedRef.current = null
     hydrationVersionRef.current += 1
     resetVersionRef.current += 1
     backendSeededKey.current = null
@@ -377,6 +377,8 @@ export function useQuestWizardProgress({
     { serverId: serverIdRef.current },
     acceptedInitial.serverId === null ? null : acceptedInitial.serverId ?? 0,
   )) {
+    awaitingCreditRef.current = null
+    rejectedRef.current = null
     hydrationVersionRef.current += 1
     resetVersionRef.current += 1
     backendSeededKey.current = null
@@ -517,24 +519,41 @@ export function useQuestWizardProgress({
   // `[].every(...) === true`. Само по себе это НЕ означает пройденного квеста:
   // «пропустил всё подряд» тоже закрывает гейт при нуле ответов, поэтому
   // наружу отдаётся не эта величина, а `questFinished`/`questCompleted`.
-  const routeGateClosed = requiredCount > 0 && gatingSteps.every((step) => !!answers[step.id])
-  // Квест закончен: либо пройдены все точки, которые игрок не пропустил, либо он
-  // закрыл квест на месте, оставив за спиной только далёкие. Ноль ответов финалом
-  // не считается: пропустить подряд весь маршрут — это не прохождение, даже
-  // частичное, и такому игроку показывать финальное видео незачем.
-  const questFinished = requiredCount > 0 && completedSteps.length > 0 && (routeGateClosed || earlyFinish)
-  // Сколько точек не хватает до засчитанного прохождения (#1443): порог живёт в
-  // `utils/questCompletionPolicy.ts` вместе с обоснованием.
+  const routeGateClosed = steps.length > 0 && gatingSteps.every((step) => !!answers[step.id])
+  // A fully classified route may have only optional/final points. Its threshold
+  // is zero on the server. Merely opening such a quest must never create a run.
+  const routeStarted = requiredCount > 0
+    ? completedSteps.length > 0
+    : steps.some(step => answers[step.id] || skipped[step.id]) || earlyFinish
+  const questFinished = routeStarted && (routeGateClosed || earlyFinish)
   const stepsMissingForCompletion = questStepsMissingForCompletion(requiredCount, completedSteps.length)
-  // Прохождение засчитано: маршрут закончен И пройдено не меньше двух третей
-  // точек. Именно этот флаг даёт значок, «первопроходца» и `completed: true` на
-  // бэкенде — раньше для всего этого хватало одного ответа и пропуска остальных
-  // точек приглашением «Не сходится? Пропустить шаг и идти дальше» (#1430).
-  const questCompleted = questFinished && stepsMissingForCompletion === 0
-  // Финал есть, но прохождение не засчитано: игрок пропустил слишком много.
-  // Прогресс при этом сохраняется, и вернуться к пропущенным точкам можно —
-  // порог перестаёт быть недобранным, как только на них появятся ответы.
-  const partiallyCompleted = questFinished && !questCompleted
+  const completionEligible = questFinished && stepsMissingForCompletion === 0
+  const questCompleted = completionEligible && acceptedInitial?.completed === true
+    && Number(acceptedInitial.serverId) > 0 && identity.owner !== 'guest'
+  // A later cursor-only PATCH does not retract the rejection. Keep the affected
+  // answers editable until the player changes them, resets or earns credit.
+  if (acceptedInitial?.completionRejected) rejectedRef.current = acceptedInitial
+  if (acceptedInitial?.completed || rejectedRef.current?.serverId !== acceptedInitial?.serverId) rejectedRef.current = null
+  const rejected = rejectedRef.current
+  const completionRejected = completionEligible && !!rejected
+    && Object.entries(answers).every(([id, value]) => rejected.answers[id] === value)
+    && Object.keys(skipped).every(id => skipped[id] === rejected.skipped?.[id])
+    && earlyFinish === Boolean(rejected.earlyFinish)
+  const partiallyCompleted = questFinished && !completionEligible
+
+  useEffect(() => {
+    if (questCompleted && awaitingCreditRef.current === storageKey) {
+      awaitingCreditRef.current = null
+      setCompletionFinishedAt(Date.now())
+    }
+  }, [questCompleted, storageKey])
+
+  const retryCompletion = useCallback(() => {
+    if (!completionEligible || questCompleted || pendingOwner || contextRef.current.identity.storageKey !== storageKey) return
+    awaitingCreditRef.current = storageKey
+    onProgressChange?.({ ...liveSnapshotRef.current, completed: true })
+  }, [completionEligible, onProgressChange, pendingOwner, questCompleted, storageKey])
+
   // Прохождение неполное по воле игрока: пропущенная далёкая точка или финиш на
   // месте. Не то же самое, что «отвечено меньше, чем шагов»: в квест могли
   // добавить шаг уже после прохождения (#1431).
@@ -561,10 +580,10 @@ export function useQuestWizardProgress({
     // Наружу (в хранилище и на сервер) `completed` монотонен: пересчёт на
     // устройстве, не знающем про пропуски, не должен отменять уже засчитанное
     // прохождение (#1451).
-    const wasCompleted = confirmedCompletedRef.current
-    const reportedCompleted = questCompleted || wasCompleted
-    confirmedCompletedRef.current = reportedCompleted
-    if (!wasCompleted && questCompleted) setCompletionFinishedAt(now)
+    // A server acknowledgement alone must never trigger a new save.
+    const reportedCompleted = liveSnapshotRef.current.completed
+    if (!completionClaimRef.current && reportedCompleted) awaitingCreditRef.current = storageKey
+    completionClaimRef.current = reportedCompleted
 
     // Pending не адресован известному аккаунту. Анонимная сессия живёт в памяти;
     // private quarantine никогда не показывается и не записывается под этим key.
@@ -599,7 +618,7 @@ export function useQuestWizardProgress({
       answeredAt,
       serverId: serverIdRef.current,
     })
-  }, [answers, attempts, currentIndex, earlyFinish, hints, onProgressChange, pendingOwner, questCompleted, showMap, skipped, storageKey, unlockedIndex])
+  }, [answers, attempts, completionEligible, currentIndex, earlyFinish, hints, onProgressChange, pendingOwner, showMap, skipped, storageKey, unlockedIndex])
 
   // Живой снимок для слияния серверных обновлений, прилетевших во время сессии.
   liveSnapshotRef.current = normalizeQuestProgressSnapshot({
@@ -609,7 +628,7 @@ export function useQuestWizardProgress({
     attempts,
     hints,
     showMap,
-    completed: questCompleted || confirmedCompletedRef.current,
+    completed: !completionRejected && (completionEligible || completionClaimRef.current),
     skipped,
     earlyFinish,
     updatedAt: updatedAtRef.current,
@@ -650,6 +669,8 @@ export function useQuestWizardProgress({
       return { serverDeletionPending: Promise.resolve(false) }
     }
     const resetVersion = ++resetVersionRef.current
+    awaitingCreditRef.current = null
+    rejectedRef.current = null
     hydrationVersionRef.current += 1
     quarantinedRef.current = null
     const resetRunServerId = serverIdRef.current
@@ -701,6 +722,9 @@ export function useQuestWizardProgress({
     /** Гейт маршрута закрыт. Не «квест пройден» — см. комментарий у вычисления. */
     routeGateClosed,
     questFinished,
+    completionEligible,
+    completionRejected,
+    retryCompletion,
     questCompleted,
     partiallyCompleted,
     stepsMissingForCompletion,

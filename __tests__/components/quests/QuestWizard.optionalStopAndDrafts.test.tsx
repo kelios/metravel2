@@ -10,6 +10,13 @@ import React from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
 
 const mockQueueAnalyticsEvent = jest.fn()
+const mockCheckStep = jest.fn()
+
+jest.mock('@/api/questAnswerCheck', () => ({
+  ...jest.requireActual('@/api/questAnswerCheck'),
+  checkQuestStepAnswer: (...args: unknown[]) => mockCheckStep(...args),
+}))
+jest.mock('@/components/quests/QuestStepInaccuracyAction', () => () => null)
 
 jest.mock('@/utils/analytics', () => ({
   queueAnalyticsEvent: (...args: any[]) => mockQueueAnalyticsEvent(...args),
@@ -179,6 +186,29 @@ describe('QuestWizard: черновики ответа в сеансе (#3701)',
     jest.clearAllMocks()
     storageKeySeq += 1
     window.localStorage.clear()
+  })
+
+  it('isolates a public answer and an in-flight check when the owner changes on the same step', async () => {
+    let finish!: (ok: boolean) => void
+    mockCheckStep.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    const route = [{ ...steps[0], numericId: 31, answerInput: { mode: 'checked' } }, ...steps.slice(1)]
+    const save = jest.fn()
+    const wizard = (userId: number) => (
+      <QuestWizard title="Quest" steps={route} finale={finale} questNumericId={4242}
+        storageKey={`same_quest__u${userId}`} onProgressChange={save} />
+    )
+    const screen = await render(wizard(81))
+    await settle()
+    await fireEvent.changeText(screen.getByPlaceholderText(placeholder()), 'private draft')
+    await act(() => { void screen.getByPlaceholderText(placeholder()).props.onSubmitEditing() })
+    const signal = mockCheckStep.mock.calls[0][2]
+    await screen.rerender(wizard(82))
+    await settle()
+    expect(signal.aborted).toBe(true)
+    expect(screen.getByPlaceholderText(placeholder()).props.value).toBe('')
+    await act(async () => finish(true))
+    expect(JSON.stringify(save.mock.calls)).not.toContain('private draft')
+    expect(pointDoneIndexes()).toEqual([])
   })
 
   it('черновик точки возвращается после ухода и не переживает новый сеанс', async () => {

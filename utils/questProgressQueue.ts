@@ -301,7 +301,8 @@ export const syncQuestProgressReaders = (
                 // Падение читателя не должно рвать доставку.
             }
         })
-        if (progress.completed) syncCatalogCompletion(questId, ownerId, true)
+        if (progress.completed === true) syncCatalogCompletion(questId, ownerId, true)
+        else if (progress.completionRejected) syncCatalogCompletion(questId, ownerId, false)
     } else {
         syncCatalogCompletion(questId, ownerId, false)
         const client = getActiveQueryClient()

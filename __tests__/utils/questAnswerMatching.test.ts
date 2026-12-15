@@ -192,3 +192,16 @@ describe('границы допуска опечатки', () => {
     expect(boundedEditDistance('krucyfiks', 'kaktus', 2)).toBe(3)
   })
 })
+
+// #4238 rollout samples. Check the same strings against the server's
+// matches_answer without published variants before switching the public API.
+it.each([
+  ['ru', 'пули', 'пуля', 'бирюзовая', 'бирюзованя'],
+  ['be', 'папараць кветка', 'папараць кветкі', 'папараць', 'папаряць'],
+  ['uk', 'хлопець', 'хлопця', 'скульптура', 'скульптюра'],
+  ['pl', 'chłopiec', 'chłopca', 'krucyfiks', 'krucifiks'],
+  ['en', 'angel', 'angels', 'crucifix', 'crusifix'],
+])('legacy %s accepts both an inflection and a typo', (locale, noun, form, word, typo) => {
+  expect(exactAny(noun)(form, locale)).toBe(true)
+  expect(exactAny(word)(typo, locale)).toBe(true)
+})

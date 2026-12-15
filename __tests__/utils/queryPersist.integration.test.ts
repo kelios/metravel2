@@ -4,7 +4,7 @@
  * а не-списочный (travels) исключается из снапшота. Проверяет не предикат, а
  * фактическую дегидрацию через persistQueryClient (mock AsyncStorage).
  */
-import { QueryClient } from '@tanstack/react-query';
+import { dehydrate, QueryClient } from '@tanstack/react-query';
 
 // Штатный in-memory jest-мок AsyncStorage — фиксируем что реально пишет persister.
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -12,12 +12,25 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { setupQueryPersistence } from '@/utils/queryPersist';
+import { queryPersistenceOptions, setupQueryPersistence } from '@/utils/queryPersist';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('setupQueryPersistence wired dehydrate (#1015)', () => {
   beforeEach(() => AsyncStorage.clear());
+
+  it('rejects a stale quest-bundle at restore without dropping favorites', async () => {
+    const old = new QueryClient();
+    old.setQueryData(['favorites', '42'], [{ id: 1 }]);
+    old.setQueryData(['quest-bundle', 'minsk', 'ru'], { steps: [{ answer_pattern: 'private-key' }] });
+    await AsyncStorage.setItem('metravel-rq-cache', JSON.stringify({
+      buster: 'v1', timestamp: Date.now(), clientState: dehydrate(old),
+    }));
+    const saved = await queryPersistenceOptions.persister.restoreClient();
+    expect(saved?.clientState.queries.map(({ queryKey }) => queryKey)).toEqual([['favorites', '42']]);
+    expect(JSON.stringify(saved)).not.toContain('private-key');
+    old.clear();
+  });
 
   it('персистит favorites, но НЕ travels в реальном снапшоте', async () => {
     const client = new QueryClient();

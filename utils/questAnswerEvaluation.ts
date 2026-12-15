@@ -7,12 +7,14 @@
 // Прямой вызов `.answer(...)` вне этого модуля запрещён guard'ом
 // `scripts/guard-quest-answer-eval.js`.
 
-import type { QuestAnswerChecker } from '@/components/quests/types'
+import type { QuestAnswerChecker, QuestStep } from '@/components/quests/types'
+import { checkQuestStepAnswer } from '@/api/questAnswerCheck'
 import { QUEST_ANSWER_SOURCE_LOCALE } from '@/utils/questAnswerNormalization'
 
 /** Минимум от шага, нужный для оценки ответа. */
 export type EvaluableQuestStep = {
   answer: QuestAnswerChecker
+  answerInput?: QuestStep['answerInput']
   inputType?: 'number' | 'text'
   /** Язык контента шага; правило нормализации ответа выбирается по нему (#2196). */
   contentLocale?: string
@@ -93,6 +95,16 @@ export type QuestAnswerDescription = {
  * «Далее» и как объяснить свободный ответ. Правила проверки остаются здесь.
  */
 export function describeQuestAnswer(step: EvaluableQuestStep): QuestAnswerDescription {
+  if (step.answerInput) {
+    const { mode, min_length } = step.answerInput
+    return {
+      answerType: mode,
+      isFreeText: mode !== 'checked',
+      freeTextMinLength: mode === 'any_text' ? min_length ?? 1 : undefined,
+      isBruteForceable: mode === 'checked',
+      isAutoPass: false,
+    }
+  }
   const checker = step.answer
   const freeTextMinLength = checker?._freeTextMinLength
   const answerType = checker?._answerType ?? (checker?._isAny ? 'any' : UNKNOWN_ANSWER_TYPE)
@@ -115,13 +127,13 @@ export function describeQuestAnswer(step: EvaluableQuestStep): QuestAnswerDescri
   }
 }
 
-/** Оценивает ответ игрока на шаге квеста. Поведение для игрока не меняется. */
+/** Локальная оценка допустима только для прежних бандлов с правилом. */
 export function evaluateQuestAnswer(
   step: EvaluableQuestStep,
   rawInput: string,
 ): QuestAnswerEvaluation {
   const normalized = normalizeQuestAnswerInput(rawInput, step.inputType)
-  const checker = step.answer
+  const checker = step.answerInput ? undefined : step.answer
   const { answerType, isFreeText, freeTextMinLength } = describeQuestAnswer(step)
 
   return {
@@ -130,6 +142,23 @@ export function evaluateQuestAnswer(
         ? checker(normalized, step.contentLocale ?? QUEST_ANSWER_SOURCE_LOCALE)
         : false,
     normalized,
+    answerType,
+    isFreeText,
+    freeTextMinLength,
+  }
+}
+
+/** Проверяем ту же строку, которую игрок затем передаст в прогресс по step_id. */
+export async function evaluatePublicQuestAnswer(
+  step: EvaluableQuestStep,
+  numericId: number,
+  answer: string,
+  signal: AbortSignal,
+): Promise<QuestAnswerEvaluation> {
+  const { answerType, isFreeText, freeTextMinLength } = describeQuestAnswer(step)
+  return {
+    ok: await checkQuestStepAnswer(numericId, answer, signal),
+    normalized: normalizeQuestAnswerInput(answer, step.inputType),
     answerType,
     isFreeText,
     freeTextMinLength,

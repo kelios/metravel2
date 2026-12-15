@@ -14,6 +14,7 @@ const {
   getQuestIntro,
   getQuestSteps,
   parseQuestJsonField,
+  hasHiddenQuestAnswers,
   questAnswerLiterals,
   questTextRevealsAnswer,
   selectQuestSafeSentences,
@@ -241,7 +242,8 @@ function buildQuestCityWalkModel(quests, bundles, options = {}) {
     if (!steps.length) continue;
 
     const questTitle = String(quest?.title || bundle?.title || '').trim();
-    const questAnswers = steps.flatMap((item) => questAnswerLiterals(item?.answer_pattern));
+    const hidden = hasHiddenQuestAnswers(steps);
+    const questAnswers = hidden ? [] : steps.flatMap((item) => questAnswerLiterals(item?.answer_pattern));
     let optionalCount = 0;
     let museumCount = 0;
 
@@ -253,9 +255,9 @@ function buildQuestCityWalkModel(quests, bundles, options = {}) {
       const poi = questPointPoi(step);
       if (poi.isMuseum) museumCount += 1;
 
-      const answerLiterals = questAnswerLiterals(step.answer_pattern);
-      const title = questWalkPlaceTitle(trimQuestPointTitle(step.title, answerLiterals));
-      const location = questWalkPlaceTitle(trimQuestPointTitle(step.location, answerLiterals));
+      const answerLiterals = hidden ? [] : questAnswerLiterals(step.answer_pattern);
+      const title = questWalkPlaceTitle(trimQuestPointTitle(step.title, answerLiterals, hidden));
+      const location = questWalkPlaceTitle(trimQuestPointTitle(step.location, answerLiterals, hidden));
       if (!title && !location) continue;
 
       questPlaces.push({
@@ -264,7 +266,7 @@ function buildQuestCityWalkModel(quests, bundles, options = {}) {
         pointIndex: index,
         title: title || location,
         location: location && location !== title ? location : '',
-        sentences: questPointWalkSentences(step, sentenceLimit, questAnswers),
+        sentences: hidden ? [] : questPointWalkSentences(step, sentenceLimit, questAnswers),
         openingHours: poi.openingHours,
         ticketPrice: poi.ticketPrice,
       });
@@ -285,7 +287,8 @@ function buildQuestCityWalkModel(quests, bundles, options = {}) {
       // кофе, перевести дух и идти дальше»), и в Гомеле таких точек две. Второй
       // раз эта фраза не сообщает ничего — место уходит в перечисление.
       const sentences = place.sentences.filter((sentence) => !publishedSentences.has(sentence));
-      if (sentences.length === 0) {
+      // Withheld stories still have public place names and visitor information.
+      if (!hidden && sentences.length === 0) {
         otherPlaces.push(place.title);
         continue;
       }
@@ -304,8 +307,8 @@ function buildQuestCityWalkModel(quests, bundles, options = {}) {
       durationMin: questWalkNumber(quest?.duration_min, quest?.durationMin, bundle?.duration_min),
       difficulty: String(quest?.difficulty || '').trim(),
       petFriendly: Boolean(quest?.pet_friendly ?? quest?.petFriendly),
-      startLocation: String(intro?.location || steps[0]?.location || '').trim(),
-      finishLocation: String(lastStep?.location || lastStep?.title || '').trim(),
+      startLocation: trimQuestPointTitle(intro?.location || steps[0]?.location, [], hidden),
+      finishLocation: trimQuestPointTitle(lastStep?.location || lastStep?.title, [], hidden),
     });
   }
 

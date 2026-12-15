@@ -122,7 +122,9 @@ export default function QuestCityLandingSections({ city, nearbyCities, walk }: P
               >
                 {place.location ? `${place.title} — ${place.location}` : place.title}
               </QuestEditorialText>
-              <QuestEditorialText style={styles.body}>{place.sentences.join(' ')}</QuestEditorialText>
+              {place.sentences.length > 0 && (
+                <QuestEditorialText style={styles.body}>{place.sentences.join(' ')}</QuestEditorialText>
+              )}
               {place.openingHours ? (
                 <QuestEditorialText style={styles.note}>
                   {t('quests:app.tabs.quests.city.index.walkOpeningHours', {

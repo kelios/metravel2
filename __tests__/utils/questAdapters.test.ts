@@ -1045,3 +1045,33 @@ describe('adaptStep numeric pk (#1579)', () => {
     expect(step.numericId).toBeUndefined();
   });
 });
+
+describe('public quest input (#4238)', () => {
+  const base = { id: 21, step_id: 'stop', title: '', task: '', story: '', location: '', lat: 1, lng: 1, maps_url: '' };
+
+  it('fails closed without a rule and gives public metadata priority over a stale key', () => {
+    for (const step of [
+      adaptStep(base),
+      adaptStep({ ...base, answer_input: { mode: 'checked' }, input_type: 'number',
+        answer_pattern: { type: 'exact', value: '42' } }),
+      adaptStep({ ...base, answer_input: { mode: 'checked' }, answer_type: 'any' }),
+    ]) {
+      expect(step.answerInput).toEqual({ mode: 'checked' });
+      expect(step.answer('42')).toBe(false);
+      expect(step.answerDisplay).toBeUndefined();
+      expect(step.id).toBe('stop');
+      expect(step.numericId).toBe(21);
+    }
+  });
+
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('keeps form metadata without a solution in %s', locale => {
+    for (const mode of ['any', 'any_text', 'any_number', 'checked'] as const) {
+      const step = adaptStep({ ...base, input_type: 'number', answer_input: { mode, min_length: 5 } }, locale);
+      expect(step.contentLocale).toBe(locale);
+      expect(step.answerInput?.mode).toBe(mode);
+      if (mode === 'any_text') expect(step.answerInput?.min_length).toBe(5);
+      expect(step.inputType).toBe(mode === 'any_text' ? 'text' : 'number');
+      expect(step.answer('12345')).toBe(false);
+    }
+  });
+});

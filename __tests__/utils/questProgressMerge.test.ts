@@ -1,5 +1,6 @@
 import {
   hasQuestProgressStarted,
+  isQuestProgressCoveredBy,
   isQuestProgressRunEnded,
   mergeQuestProgress,
   normalizeQuestProgressSnapshot,
@@ -25,6 +26,27 @@ const snapshot = (patch: Partial<QuestProgressSnapshot> = {}): QuestProgressSnap
   })
 
 describe('mergeQuestProgress', () => {
+  it('keeps bounded strings by step_id and excludes old boolean markers from uploads', () => {
+    const max = '🙂'.repeat(512)
+    const raw = { valid: max, boolean: true, tooLong: max + 'x', blank: '  ' } as unknown as Record<string, string>
+    const normalized = snapshot({ answers: raw, earlyFinish: true, skipped: { last: true } })
+    expect(normalized.answers).toEqual({ valid: max })
+    expect(toQuestProgressServerPayload({ ...normalized, answers: raw })).toMatchObject({
+      answers: { valid: max }, early_finish: true, skipped: { last: true },
+    })
+  })
+
+  it('a rejected finish covers only the delivered answers and skips', () => {
+    const claim = snapshot({ answers: { first: '7' }, completed: true })
+    const rejected = snapshotFromServerProgress({
+      ...toQuestProgressServerPayload(claim), completed: false, completionRejected: true, id: 8,
+    })
+    expect(isQuestProgressCoveredBy(claim, rejected)).toBe(true)
+    expect(isQuestProgressCoveredBy({ ...claim, answers: { first: '7', second: '8' } }, rejected)).toBe(false)
+    expect(isQuestProgressCoveredBy({ ...claim, skipped: { second: true } }, rejected)).toBe(false)
+    expect(isQuestProgressCoveredBy(claim, { ...rejected, completionRejected: false })).toBe(false)
+  })
+
   it('объединяет ответы двух устройств без потерь', () => {
     // Телефон A прошёл офлайн 1,2,3; телефон B онлайн записал 1,4,5.
     const local = snapshot({

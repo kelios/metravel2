@@ -135,3 +135,16 @@ describe('describeQuestAnswer — приватность и режим карт�
     expect(describeQuestAnswer({ answer: legacy }).isFreeText).toBe(false)
   })
 })
+
+describe('public answer_input', () => {
+  it.each(['checked', 'any', 'any_text', 'any_number'] as const)('mode %s excludes local acceptance', (mode) => {
+    const step = { ...stepWith('any', ''), answerInput: { mode, min_length: 4 } }
+    expect(describeQuestAnswer(step)).toMatchObject({
+      isAutoPass: false,
+      isBruteForceable: mode === 'checked',
+      isFreeText: mode !== 'checked',
+      freeTextMinLength: mode === 'any_text' ? 4 : undefined,
+    })
+    expect(evaluateQuestAnswer(step, 'hello').ok).toBe(false)
+  })
+})

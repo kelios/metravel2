@@ -106,14 +106,25 @@ class OfflineCatalog {
   async read<T>(
     key: string,
     currentUserId?: string | number | null,
-    options: { markOpened?: boolean } = {},
+    options: {
+      markOpened?: boolean;
+      migrateSnapshot?: (key: string, payload: OfflinePackagePayload<T>) => Promise<{ snapshot: T; bytes?: number }>;
+    } = {},
   ): Promise<T | null> {
-    const manifest = await this.get(key, currentUserId);
-    if (!manifest || manifest.status !== 'ready') return null;
-    const payload = await packageStore.read<T>(key);
-    if (!payload) return null;
-    if (options.markOpened !== false) void this.markOpened(key);
-    return payload.snapshot;
+    const readSnapshot = async () => {
+      const manifest = await this.get(key, currentUserId);
+      if (!manifest || manifest.status !== 'ready') return null;
+      const payload = await packageStore.read<T>(key);
+      if (!payload) return null;
+      const { snapshot, bytes } = options.migrateSnapshot
+        ? await options.migrateSnapshot(key, payload)
+        : { snapshot: payload.snapshot };
+      if (bytes != null) await this.updateMetadata(key, { bytes }).catch(() => undefined);
+      if (options.markOpened !== false) void this.markOpened(key);
+      return snapshot;
+    };
+    // A migration must never overwrite a concurrent download or resurrect a removed package.
+    return options.migrateSnapshot ? this.enqueue(readSnapshot) : readSnapshot();
   }
 
   async save<T>(input: SaveOfflinePackageInput<T>): Promise<OfflinePackageManifest> {
@@ -230,14 +241,16 @@ class OfflineCatalog {
     });
   }
 
+  private async updateMetadata(key: string, patch: Partial<Pick<OfflinePackageManifest, 'bytes' | 'lastOpenedAt'>>) {
+    const current = await this.readManifest();
+    const item = current.find(entry => entry.key === key);
+    if (!item) return;
+    Object.assign(item, patch);
+    await this.writeManifest(current);
+  }
+
   async markOpened(key: string, now = Date.now()): Promise<void> {
-    return this.enqueue(async () => {
-      const current = await this.readManifest();
-      if (!current.some((item) => item.key === key)) return;
-      await this.writeManifest(current.map((item) => (
-        item.key === key ? { ...item, lastOpenedAt: now } : item
-      )));
-    });
+    return this.enqueue(() => this.updateMetadata(key, { lastOpenedAt: now }));
   }
 
   async summary(currentUserId?: string | number | null): Promise<OfflineStorageSummary> {

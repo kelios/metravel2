@@ -18,7 +18,16 @@ import { QuestStepCard, clearQuestCooldowns } from '@/components/quests/questWiz
 import { createQuestWizardStyles } from '@/components/quests/questWizardStyles'
 import { getThemedColors } from '@/constants/designSystem'
 import { i18n, translate as i18nT } from '@/i18n'
+import { checkQuestStepAnswer, QuestAnswerCheckError } from '@/api/questAnswerCheck'
+import { recordQuestAnswerAttempt } from '@/utils/questAnswerTelemetry'
 import { buildAnswerChecker } from '@/utils/questAdapters'
+
+jest.mock('@/components/quests/QuestStepInaccuracyAction', () => () => null)
+
+jest.mock('@/api/questAnswerCheck', () => ({
+  ...jest.requireActual('@/api/questAnswerCheck'),
+  checkQuestStepAnswer: jest.fn(),
+}))
 
 jest.mock('@/utils/questAnswerTelemetry', () => ({
   recordQuestAnswerAttempt: jest.fn(),
@@ -313,6 +322,143 @@ describe('#1483 — Enter в поле ответа отправляет отве
       expect(screen.props.onWrongAttempt).toHaveBeenCalledTimes(1)
     } finally {
       jest.runOnlyPendingTimers()
+      jest.useRealTimers()
+    }
+  })
+})
+
+describe('#4238 — проверка публичного шага', () => {
+  const check = jest.mocked(checkQuestStepAnswer)
+  const step = {
+    ...baseStep,
+    numericId: 406,
+    answerInput: { mode: 'checked' as const },
+    // Даже смешанный пакет не должен запускать прежнюю проверку.
+    answer: buildAnswerChecker('any', ''),
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    check.mockReset()
+  })
+
+  it('передаёт серверу pk, сохраняет строку только после ответа, повторяет после потери связи', async () => {
+    const drafts = new Map()
+    const screen = await renderCard({ step, answerDrafts: drafts })
+    check.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(true)
+    await submitAnswer(screen, '  Три  ')
+    expect(check).toHaveBeenCalledWith(406, 'Три', expect.anything())
+    expect(screen.getByTestId('quest-step-check-failure')).toBeTruthy()
+    expect(screen.props.onSubmit).not.toHaveBeenCalled()
+    expect(screen.props.onWrongAttempt).not.toHaveBeenCalled()
+    expect(recordQuestAnswerAttempt).not.toHaveBeenCalled()
+    expect(drafts.get(`${screen.props.questNumericId}:step-1`)).toBe('  Три  ')
+    await fireEvent.press(screen.getByTestId('quest-step-check'))
+    expect(screen.props.onSubmit).toHaveBeenCalledWith('Три')
+    expect(drafts.size).toBe(0)
+    expect(recordQuestAnswerAttempt).toHaveBeenCalledWith(expect.objectContaining({
+      stepId: 'step-1', verdict: 'accepted', isFreeText: false,
+    }))
+  })
+
+  it('отклонённый ответ сервера запускает паузу, даже если локальный checker принимает всё', async () => {
+    const screen = await renderCard({ step, softStart: true, onRevealAnswer: jest.fn() })
+    check.mockResolvedValueOnce(false)
+    await submitAnswer(screen, '9')
+    expect(screen.props.onWrongAttempt).toHaveBeenCalledTimes(1)
+    expect(screen.props.onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByTestId('quest-step-cooldown-note')).toBeTruthy()
+    expect(screen.queryByTestId('quest-step-soft-reveal-link')).toBeNull()
+  })
+
+  it('защищает от двойной отправки и отменяет запрос при смене шага', async () => {
+    let finish!: (ok: boolean) => void
+    check.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    const screen = await renderCard({ step })
+    await fireEvent.changeText(screen.getByPlaceholderText(/Ваш ответ/), '5')
+    await act(() => {
+      const submit = screen.getByPlaceholderText(/Ваш ответ/).props.onSubmitEditing
+      void submit()
+      void submit()
+    })
+    expect(check).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('quest-step-checking')).toBeTruthy()
+    await screen.rerender(
+      <QuestStepCard {...screen.props} hintVisible step={{ ...step, answerInput: { ...step.answerInput } }} />,
+    )
+    expect(check.mock.calls[0][2]?.aborted).toBe(false)
+    expect(screen.getByTestId('quest-step-checking')).toBeTruthy()
+    await screen.rerender(<QuestStepCard {...screen.props} step={{ ...step, id: 'step-2' }} />)
+    expect(check.mock.calls[0][2]?.aborted).toBe(true)
+    await act(async () => finish(true))
+    expect(screen.props.onSubmit).not.toHaveBeenCalled()
+    expect(recordQuestAnswerAttempt).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('quest-step-checking')).toBeNull()
+  })
+
+  it.each([400, 404])('ошибка %i не является попыткой', async (status) => {
+    const screen = await renderCard({ step })
+    check.mockRejectedValueOnce(new QuestAnswerCheckError(status))
+    await submitAnswer(screen, 'X')
+    expect(screen.getByTestId('quest-step-check-failure')).toBeTruthy()
+    expect(screen.props.onWrongAttempt).not.toHaveBeenCalled()
+    expect(recordQuestAnswerAttempt).not.toHaveBeenCalled()
+  })
+
+  it('без pk и при лишних символах запрос не уходит', async () => {
+    const screen = await renderCard({ step })
+    await submitAnswer(screen, 'я'.repeat(513))
+    expect(check).not.toHaveBeenCalled()
+    await screen.rerender(<QuestStepCard {...screen.props} step={{ ...step, numericId: undefined }} />)
+    await submitAnswer(screen, '5')
+    expect(check).not.toHaveBeenCalled()
+    expect(screen.props.onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('явный any сохраняет необязательную остановку, посещение подтверждает сервер', async () => {
+    const screen = await renderCard({
+      step: { ...step, pointRole: 'optional', answerInput: { mode: 'any' } },
+    })
+    check.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(true)
+    await fireEvent.press(screen.getByTestId('quest-step-optional-visit'))
+    expect(screen.props.onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByTestId('quest-step-check-failure')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('quest-step-optional-visit'))
+    expect(check).toHaveBeenCalledWith(406, 'ok', expect.anything())
+    expect(screen.props.onSubmit).toHaveBeenCalledWith('ok')
+  })
+
+  it('свободный ответ получает минимальную длину из метаданных и защиту телеметрии', async () => {
+    const screen = await renderCard({
+      step: { ...step, inputType: 'text', answerInput: { mode: 'any_text', min_length: 5 } },
+    })
+    check.mockResolvedValueOnce(false)
+    await fireEvent.changeText(screen.getByPlaceholderText(/Опиши своими словами/), 'ой')
+    await fireEvent.press(screen.getByTestId('quest-step-check'))
+    expect(recordQuestAnswerAttempt).toHaveBeenCalledWith(expect.objectContaining({
+      isFreeText: true, verdict: 'rejected',
+    }))
+    expect(screen.queryByTestId('quest-step-cooldown-note')).toBeNull()
+  })
+
+  it('соблюдает Retry-After и на следующем шаге, не считая отказ неверным ответом', async () => {
+    jest.useFakeTimers()
+    try {
+      const screen = await renderCard({ step })
+      check.mockRejectedValueOnce(new QuestAnswerCheckError(429, 7)).mockResolvedValueOnce(true)
+      await submitAnswer(screen, '4')
+      expect(screen.props.onWrongAttempt).not.toHaveBeenCalled()
+      expect(screen.getByTestId('quest-step-retry-after')).toBeTruthy()
+      await screen.rerender(<QuestStepCard {...screen.props} step={{ ...step, id: 'step-2' }} />)
+      await act(() => { jest.advanceTimersByTime(6000) })
+      await fireEvent.changeText(screen.getByPlaceholderText(/Ваш ответ/), '7')
+      await fireEvent(screen.getByPlaceholderText(/Ваш ответ/), 'submitEditing')
+      expect(check).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('quest-step-retry-after')).toBeTruthy()
+      await act(() => { jest.advanceTimersByTime(1000) })
+      await fireEvent.press(screen.getByTestId('quest-step-check'))
+      expect(screen.props.onSubmit).toHaveBeenCalledWith('7')
+    } finally {
       jest.useRealTimers()
     }
   })

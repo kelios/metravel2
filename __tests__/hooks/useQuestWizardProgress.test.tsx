@@ -21,6 +21,65 @@ describe('useQuestWizardProgress', () => {
     await AsyncStorage.clear()
   })
 
+  it('waits for the server, allows a rejected claim to be retried and credits only the confirmed row', async () => {
+    const onProgressChange = jest.fn()
+    const initial = {
+      currentIndex: 1, unlockedIndex: 1, answers: {}, attempts: {}, hints: {}, showMap: true,
+      completed: false, serverId: 71, completionRejected: false,
+    }
+    const { result, rerender } = await renderHook(
+      (initialProgress: typeof initial) => useQuestWizardProgress({
+        allSteps, steps: questSteps, storageKey: 'quest_verification__u17', initialProgress, onProgressChange,
+      }),
+      { initialProps: initial },
+    )
+    const answers = { 'step-1': 'Дом', 'step-2': '7' }
+    await act(() => result.current.setAnswers(answers))
+    expect(result.current.completionEligible).toBe(true)
+    expect(result.current.questCompleted).toBe(false)
+    expect(result.current.completionFinishedAt).toBeNull()
+    expect(onProgressChange).toHaveBeenLastCalledWith(expect.objectContaining({ answers, completed: true }))
+    onProgressChange.mockClear()
+    await rerender({ ...initial, answers, completionRejected: true })
+    expect(result.current.completionRejected).toBe(true)
+    expect(result.current.questCompleted).toBe(false)
+    expect(onProgressChange).not.toHaveBeenCalled()
+    await act(() => result.current.retryCompletion())
+    expect(onProgressChange).toHaveBeenCalledTimes(1)
+    expect(onProgressChange).toHaveBeenCalledWith(expect.objectContaining({ answers, completed: true, serverId: 71 }))
+    await rerender({ ...initial, answers, completed: true })
+    expect(result.current.questCompleted).toBe(true)
+    expect(result.current.completionFinishedAt).toEqual(expect.any(Number))
+    expect(onProgressChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('a guest or a stored completion claim cannot credit the route', async () => {
+    const initialProgress = {
+      currentIndex: 2, unlockedIndex: 2, answers: { 'step-1': 'a', 'step-2': 'b' },
+      attempts: {}, hints: {}, showMap: true, completed: true,
+    }
+    const { result } = await renderHook(() => useQuestWizardProgress({
+      allSteps, steps: questSteps, storageKey: 'guest_progress', initialProgress,
+    }))
+    expect(result.current.completionEligible).toBe(true)
+    expect(result.current.questCompleted).toBe(false)
+    expect(result.current.completionFinishedAt).toBeNull()
+  })
+
+  it('a final point gates a route with no required steps and an untouched route never claims completion', async () => {
+    const steps = [{ id: 'walk', pointRole: 'optional' as const }, { id: 'end', pointRole: 'final' as const }]
+    const onProgressChange = jest.fn()
+    const { result } = await renderHook(() => useQuestWizardProgress({
+      allSteps: steps, steps, storageKey: 'quest_final', onProgressChange,
+    }))
+    expect(result.current.completionEligible).toBe(false)
+    expect(onProgressChange).not.toHaveBeenCalled()
+    await act(() => result.current.setAnswers({ end: '42' }))
+    expect(result.current.completionEligible).toBe(true)
+    expect(result.current.questCompleted).toBe(false)
+    expect(onProgressChange).toHaveBeenCalledWith(expect.objectContaining({ completed: true }))
+  })
+
   it('hydrates from backend initialProgress and syncs it to AsyncStorage', async () => {
     const onProgressChange = jest.fn()
     const initialProgress = {
@@ -552,7 +611,7 @@ describe('useQuestWizardProgress', () => {
     })
 
     expect(result.current.routeGateClosed).toBe(true)
-    expect(result.current.questCompleted).toBe(true)
+    expect(result.current.completionEligible).toBe(true)
     expect(result.current.completedSteps).toHaveLength(2)
   })
 
@@ -588,13 +647,14 @@ describe('useQuestWizardProgress', () => {
       result.current.markStepSkipped('p-far')
     })
 
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
 
     await act(() => {
       result.current.setAnswers((prev) => ({ ...prev, 'p-4': 'd', 'p-5': 'e' }))
     })
 
-    expect(result.current.questCompleted).toBe(true)
+    expect(result.current.completionEligible).toBe(true)
     expect(result.current.finishedEarly).toBe(true)
     // Счётчик остаётся честным: пропущенная точка из знаменателя не исчезает.
     expect(result.current.completedSteps).toHaveLength(4)
@@ -614,7 +674,7 @@ describe('useQuestWizardProgress', () => {
         storageKey,
       })
     )
-    await waitFor(() => expect(remounted.result.current.questCompleted).toBe(true))
+    await waitFor(() => expect(remounted.result.current.completionEligible).toBe(true))
   })
 
   it('пропуск всех шагов подряд не выдаёт ни прохождения, ни финала', async () => {
@@ -645,6 +705,7 @@ describe('useQuestWizardProgress', () => {
     })
 
     expect(result.current.questFinished).toBe(false)
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
     expect(result.current.partiallyCompleted).toBe(false)
     expect(result.current.completedSteps).toHaveLength(0)
@@ -681,6 +742,7 @@ describe('useQuestWizardProgress', () => {
     // Финал есть — обещание «идти дальше» выполнено, игрок не заперт в маршруте.
     expect(result.current.questFinished).toBe(true)
     // Но прохождение не засчитано: до порога (две трети от 9 — это 6) не хватает 5 точек.
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
     expect(result.current.partiallyCompleted).toBe(true)
     expect(result.current.stepsMissingForCompletion).toBe(5)
@@ -699,7 +761,7 @@ describe('useQuestWizardProgress', () => {
       result.current.setAnswers({ 'p-1': 'a', 'p-2': 'b', 'p-3': 'c', 'p-4': 'd', 'p-5': 'e', 'p-6': 'f' })
     })
 
-    expect(result.current.questCompleted).toBe(true)
+    expect(result.current.completionEligible).toBe(true)
     expect(result.current.partiallyCompleted).toBe(false)
     expect(result.current.stepsMissingForCompletion).toBe(0)
     await waitFor(() => expect(onProgressChange).toHaveBeenLastCalledWith(
@@ -732,13 +794,14 @@ describe('useQuestWizardProgress', () => {
     await act(() => {
       result.current.markStepSkipped('p-1')
     })
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
 
     await act(() => {
       result.current.setAnswers({ 'p-2': 'b', 'p-3': 'c' })
     })
 
-    expect(result.current.questCompleted).toBe(true)
+    expect(result.current.completionEligible).toBe(true)
     expect(result.current.finishedEarly).toBe(true)
   })
 
@@ -774,13 +837,14 @@ describe('useQuestWizardProgress', () => {
 
     // Финал открыт, но одна точка из двух порога не берёт — прохождение частичное.
     expect(result.current.questFinished).toBe(true)
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
 
     await act(() => {
       result.current.setAnswers({ 'p-1': 'a', 'p-2': 'b' })
     })
 
-    expect(result.current.questCompleted).toBe(true)
+    expect(result.current.completionEligible).toBe(true)
   })
 
   it('пропуск части шагов финал не ломает: хватает пройденных из оставшихся', async () => {
@@ -808,7 +872,7 @@ describe('useQuestWizardProgress', () => {
       result.current.markStepSkipped('p-6')
     })
 
-    expect(result.current.questCompleted).toBe(true)
+    expect(result.current.completionEligible).toBe(true)
     expect(result.current.stepsMissingForCompletion).toBe(0)
     expect(result.current.finishedEarly).toBe(true)
   })
@@ -844,6 +908,7 @@ describe('useQuestWizardProgress', () => {
     await waitFor(() => expect(result.current.answers['p-2']).toBe('b'))
 
     expect(result.current.finishedEarly).toBe(false)
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
   })
 
@@ -875,7 +940,7 @@ describe('useQuestWizardProgress', () => {
       result.current.finishEarly()
     })
 
-    expect(result.current.questCompleted).toBe(true)
+    expect(result.current.completionEligible).toBe(true)
 
     await waitFor(async () => {
       const saved = await AsyncStorage.getItem(storageKey)
@@ -889,7 +954,7 @@ describe('useQuestWizardProgress', () => {
         storageKey,
       })
     )
-    await waitFor(() => expect(remounted.result.current.questCompleted).toBe(true))
+    await waitFor(() => expect(remounted.result.current.completionEligible).toBe(true))
     expect(remounted.result.current.finishedEarly).toBe(true)
   })
 
@@ -954,6 +1019,7 @@ describe('useQuestWizardProgress', () => {
     })
 
     expect(result.current.questFinished).toBe(true)
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
     expect(result.current.partiallyCompleted).toBe(true)
     expect(result.current.stepsMissingForCompletion).toBe(4)
@@ -999,6 +1065,7 @@ describe('useQuestWizardProgress', () => {
 
     await waitFor(() => expect(result.current.answers['p-2']).toBe('b'))
     // Форс-редиректа в финал у прежнего финишера по-прежнему нет (#1431).
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
 
     await act(() => {
@@ -1110,6 +1177,7 @@ describe('useQuestWizardProgress', () => {
     await waitFor(() => expect(result.current.requiredCount).toBe(2))
     expect(result.current.answers).toEqual({})
     expect(result.current.currentIndex).toBe(0)
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
 
     await act(() => {
@@ -1254,7 +1322,7 @@ describe('useQuestWizardProgress', () => {
     await act(() => {
       result.current.setAnswers({ 'p-1': 'лев', 'p-2': 'мост' })
     })
-    await waitFor(() => expect(result.current.questCompleted).toBe(true))
+    await waitFor(() => expect(result.current.completionEligible).toBe(true))
     expect(onProgressChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ completed: true }),
     )
@@ -1263,6 +1331,7 @@ describe('useQuestWizardProgress', () => {
     await rerender({ storageKey: keyB })
 
     await waitFor(() => expect(result.current.answers).toEqual({}))
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
     expect(result.current.currentIndex).toBe(0)
     for (const [payload] of onProgressChange.mock.calls) {
@@ -1652,6 +1721,7 @@ describe('useQuestWizardProgress — поколение прохождения (
     await settle()
     expect(result.current.answers).toEqual({})
     expect(result.current.currentIndex).toBe(0)
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
     expect(await readStored()).toMatchObject({ completed: false, serverId: 0 })
     expect(onProgressChange).not.toHaveBeenCalled()
@@ -1681,6 +1751,7 @@ describe('useQuestWizardProgress — поколение прохождения (
     await settle()
     expect(result.current.answers).toEqual({ intro: 'start' })
     expect(result.current.currentIndex).toBe(1)
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
     expect(onProgressChange).not.toHaveBeenCalled()
   })
@@ -1793,6 +1864,7 @@ describe('useQuestWizardProgress — поколение прохождения (
     await waitFor(() => expect(result.current.answers).toEqual({}))
     await settle()
     expect(result.current.currentIndex).toBe(0)
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
     expect(await readStored()).toMatchObject({ answers: {}, completed: false, serverId: 0 })
     expect(onProgressChange).not.toHaveBeenCalled()
@@ -1876,6 +1948,7 @@ describe('useQuestWizardProgress — поколение прохождения (
       answers: { intro: 'start', 'step-1': 'dragon' },
       serverId: 57,
     })))
+    expect(result.current.completionEligible).toBe(false)
     expect(result.current.questCompleted).toBe(false)
   })
 })

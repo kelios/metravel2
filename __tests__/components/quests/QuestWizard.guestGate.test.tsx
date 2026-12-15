@@ -347,6 +347,29 @@ describe('QuestWizard guest gate', () => {
     expect(queryByLabelText('Далее')).toBeNull()
   })
 
+  it('counts optional answers towards the guest handoff limit, without counting the intro', async () => {
+    const guestSteps = steps.map((step, index) => ({
+      ...step, pointRole: index === 0 ? 'optional' as const : 'required' as const,
+    }))
+    const view = await render(
+      <QuestWizard
+        title="Тест-квест"
+        steps={guestSteps}
+        finale={finale}
+        intro={intro}
+        storageKey="guest_optional_limit"
+        guestMode
+        guestFreeSteps={1}
+        initialProgress={{
+          currentIndex: 2, unlockedIndex: 2,
+          answers: { intro: 'start', s1: 'ответ' }, attempts: {}, hints: {}, showMap: false,
+        }}
+      />,
+    )
+    expect(view.getByTestId('quest-guest-gate')).toBeTruthy()
+    expect(view.queryByText('Task s2')).toBeNull()
+  })
+
   it('keeps future unanswered points behind the guest gate when selected from the route', async () => {
     const guestSteps = [
       { ...steps[0], hint: 'Подсказка', answerDisplay: 'ответ', answer: (value: string) => value === 'ответ' },

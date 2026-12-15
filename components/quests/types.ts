@@ -1,3 +1,4 @@
+import type { ApiQuestAnswerInput } from '@/api/questTypes';
 import type { QuestPointRole } from '@/utils/questCountModel';
 
 export type QuestPoiInfo = {
@@ -41,6 +42,8 @@ export type QuestStep = {
   story: string;
   task: string;
   hint?: string;
+  /** Public steps are checked by numericId. Only legacy steps have a local rule. */
+  answerInput?: ApiQuestAnswerInput;
   answer: QuestAnswerChecker;
   /**
    * Язык контента шага (`content_locale` бандла, #2197). Отсутствие — `ru`:

@@ -189,6 +189,13 @@ function splitQuestStorySentences(text) {
   return sentences;
 }
 
+// One story can reveal a neighbouring step. Without the private dictionary
+// publish only place names and practical facts for the whole route.
+function hasHiddenQuestAnswers(steps) {
+  return steps.some(step => step && typeof step === 'object' && 'answer_input' in step &&
+    !['any', 'any_number', 'any_text'].includes(step.answer_input?.mode));
+}
+
 /**
  * Конкретные ответы, которые нельзя раскрывать.
  *
@@ -321,11 +328,12 @@ function buildQuestPointFacts(poiInfo, formatFact = defaultQuestPointFactLabel) 
  * объекта («Прикуривающий»): там обрезать нечего, и это разбирает редактор по
  * предупреждению сборки, а не код.
  */
-function trimQuestPointTitle(title, answerLiterals) {
+function trimQuestPointTitle(title, answerLiterals, hidden = false) {
   const full = String(title || '').trim();
-  if (!full || !answerLiterals.length) return full;
+  if (!full || (!hidden && !answerLiterals.length)) return full;
   const head = full.split(/\s+[—–-]\s+/)[0].trim();
   if (!head || head === full) return full;
+  if (hidden) return head;
   if (!questTextRevealsAnswer(full, answerLiterals)) return full;
   return questTextRevealsAnswer(head, answerLiterals) ? full : head;
 }
@@ -353,6 +361,7 @@ module.exports = {
   getQuestSteps,
   getQuestIntro,
   splitQuestStorySentences,
+  hasHiddenQuestAnswers,
   questAnswerLiterals,
   normalizeQuestText,
   questTextRevealsAnswer,

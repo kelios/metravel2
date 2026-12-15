@@ -17,6 +17,7 @@ import {
     readQuestServedLocales,
     readQuestContentLocale,
 } from '@/api/questContentLocale';
+import { resolveAnswerPattern, resolveStepInputType } from '@/utils/questStepInput';
 import { normalizeMediaUrl } from '@/utils/mediaUrl';
 import { normalizeQuestCityLegacyIds } from '@/utils/questCityAlias';
 import { questTagNames } from '@/utils/questTags';
@@ -365,51 +366,6 @@ function createAnswerChecker(answerType: string, answerValue: string): QuestStep
     }
 }
 
-function resolveStepInputType(
-    answerType: string,
-    answerValue: string,
-    apiInputType?: ApiQuestStep['input_type']
-): QuestStep['inputType'] {
-    switch (answerType) {
-        case 'any_text':
-        case 'exact_any':
-            return 'text';
-        case 'range':
-        case 'any_number':
-        case 'approx':
-            return 'number';
-        case 'exact': {
-            if (apiInputType === 'number') {
-                const normalized = answerValue.replace(',', '.').trim();
-                return normalized !== '' && Number.isFinite(Number(normalized)) ? 'number' : 'text';
-            }
-            return apiInputType;
-        }
-        default:
-            return apiInputType;
-    }
-}
-
-function resolveAnswerPattern(pattern: ApiQuestStep['answer_pattern']): { type?: string; value?: unknown } {
-    if (!pattern) return {};
-    if (typeof pattern === 'string') {
-        try {
-            const parsed = JSON.parse(pattern) as unknown;
-            if (parsed && typeof parsed === 'object') {
-                const record = parsed as Record<string, unknown>;
-                return {
-                    type: typeof record.type === 'string' ? record.type : undefined,
-                    value: record.value,
-                };
-            }
-        } catch {
-            // Backend returns a raw string only for non-JSON legacy values.
-        }
-        return { type: pattern, value: '' };
-    }
-    return pattern;
-}
-
 /** Исправляет URL медиа, если бэкенд приклеил свой хост перед S3/CDN URL */
 export function fixMediaUrl(url: string | null | undefined): string | undefined {
     const normalized = normalizeMediaUrl(url);
@@ -459,10 +415,19 @@ export function buildAnswerDisplay(answerType: string, answerValue: string): str
 
 /** Конвертирует шаг из API формата во фронтенд формат */
 export function adaptStep(apiStep: ApiQuestStep, contentLocale: string = QUEST_SOURCE_LOCALE): QuestStep {
-    // answer_pattern (новый формат) или answer_type/answer_value (старый)
-    const answerPattern = resolveAnswerPattern(apiStep.answer_pattern);
-    const answerType = answerPattern.type ?? apiStep.answer_type ?? 'any';
-    const rawAnswerValue = answerPattern.value ?? apiStep.answer_value ?? '';
+    // Public metadata wins even during a rolling release with mixed payloads.
+    // Missing or malformed rules must never turn a question into a free pass.
+    const publicStep = 'answer_input' in apiStep;
+    const pattern = publicStep ? {} : resolveAnswerPattern(apiStep.answer_pattern);
+    const legacyType = publicStep ? undefined : pattern.type || apiStep.answer_type;
+    const input = apiStep.answer_input;
+    const mode = input?.mode;
+    const answerInput: QuestStep['answerInput'] = legacyType ? undefined
+        : mode === 'any' || mode === 'any_text' || mode === 'any_number'
+            ? { mode, min_length: input?.min_length }
+            : { mode: 'checked' };
+    const answerType = answerInput?.mode ?? legacyType ?? 'checked';
+    const rawAnswerValue = answerInput ? '' : pattern.value ?? apiStep.answer_value ?? '';
     // Бэкенд может прислать value числом/объектом (напр. exact -> 2). buildAnswerChecker
     // ждёт строку (.toLowerCase / JSON.parse), иначе бросает и роняет ВЕСЬ список шагов.
     const answerValue = typeof rawAnswerValue === 'string'
@@ -486,9 +451,10 @@ export function adaptStep(apiStep: ApiQuestStep, contentLocale: string = QUEST_S
         story: normalizeQuestText(apiStep.story),
         task: normalizeQuestText(apiStep.task),
         hint: apiStep.hint ? normalizeQuestText(apiStep.hint) : undefined,
-        answer: buildAnswerChecker(answerType, answerValue),
+        answerInput,
+        answer: answerInput ? () => false : buildAnswerChecker(answerType, answerValue),
         contentLocale,
-        answerDisplay: buildAnswerDisplay(answerType, answerValue),
+        answerDisplay: answerInput ? undefined : buildAnswerDisplay(answerType, answerValue),
         lat: coordNum(apiStep.lat),
         lng: coordNum(apiStep.lng),
         mapsUrl: apiStep.maps_url || '',

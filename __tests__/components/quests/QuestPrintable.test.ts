@@ -36,6 +36,19 @@ describe('QuestPrintable', () => {
     restoreWindowStubs();
   });
 
+  it('distinguishes online verification from free input and ignores stale display values', async () => {
+    const base = { title: 'Place', location: '', story: '', task: '', answer: () => false,
+      lat: 55, lng: 28, mapsUrl: '', answerDisplay: 'STALE_KEY' }
+    await generatePrintableQuest({ title: 'Quest', steps: [
+      { ...base, id: 'one', answerInput: { mode: 'checked' } },
+      { ...base, id: 'two', answerInput: { mode: 'any_text' } },
+    ] })
+    const html = mockOpenBookPreviewWindow.mock.calls[0][0]
+    expect(html).not.toContain('STALE_KEY')
+    expect(html).toContain('проверка онлайн')
+    expect(html).toContain('свободный ответ')
+  })
+
   it('#2473: кириллическая вывеска PL-перевода печатается с lang языка оригинала', async () => {
     await generatePrintableQuest({
       title: 'Duchy Barkowszczyzny',
