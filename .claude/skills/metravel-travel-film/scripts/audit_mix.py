@@ -22,8 +22,12 @@ segments.json — таблица отрезков рендера (start, end, no
   НАЛОЖЕНИЕ голос за кадром (> −35 дБ) одновременно со звуком кадра (> −30 дБ) ≥ 0,5 с: две речи сразу (s7 v2, В5 на роликах);
            с --words-root — только если в исходнике на этом месте есть слова (нет расшифровки = нет речи), иначе это
            поезд, ветер и шаги; без --words-root — по одной энергии
-  МУЗЫКА ПОД ГОЛОСОМ  под голосом за кадром (доозвучка, связки, «ранее») «музыка» громче −32 дБ в окнах голоса
-           (владелец/рецензент 23.11; render_plan держит этот потолок сам — находка значит, что сведение старое)
+  МУЗЫКА ПОД ГОЛОСОМ  под голосом за кадром (доозвучка, связки, «ранее») музыка в окнах голоса фразы ниже голоса меньше
+           чем на MIX_MIN = 10 дБ (цель — VO_UNDER = 12, владелец 15.12); или в первые 0,5 с фразы ниже голоса фразы
+           меньше чем на 10 дБ — приглушение опаздывает. Норма относительная: прежний потолок −32 дБ снят (s2 v23a)
+  МУЗЫКА НЕ СЛЫШНА  обратная находка (владелец 15.12, «в интро музыки вообще не слышно»): трек на этом месте есть
+           (музыка громче −75 дБ), но под голосом за кадром (по фразе) или под живой речью (по отрезку) он ниже голоса
+           больше чем на MIX_LOST = 20 дБ — приглушение слишком глубокое
   ГОЛОС    в голосе за кадром одна фраза (≥ 3 слов) дважды в пределах 20 с или ≥ 1 с голос звучит без слов — сорванная попытка,
            оговорка или повтор дубля (whisper по дорожке голоса)
   МУЗЫКА×СЦЕНА (--plan) трек epic / energy high, а больше половины под ним — спокойные сцены не с дрона (город, дорога,
@@ -36,7 +40,7 @@ segments.json — таблица отрезков рендера (start, end, no
 """
 import json, math, os, re, subprocess, sys, tempfile, unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from auto_level import is_talk, real_words   # порог «разговор, а не вид» — общий с автоуровнями render_plan
+from auto_level import MIX_LOST, MIX_MIN, VO_UNDER, is_talk, real_words   # пороги и «разговор, а не вид» — общие с автоуровнями
 
 a = sys.argv[1:]
 film = a[0]
@@ -107,6 +111,7 @@ S_mus = lufs_series(music) if music else []
 S_voi = lufs_series(voice) if voice else []
 R_base, R_mus, R_voi = rms_windows(base), rms_windows(music), rms_windows(voice)
 at = lambda w, i: w[i] if i < len(w) else -120.0
+MUS_ON = -75.0                              # музыка на месте есть (трек стоит в плане, хоть и приглушён) — громче этого, дБ
 TALK_SEGS = []                              # отрезки с живой речью: пауза в разговоре — сведения, а не ПРОВАЛ
 def speech_mask(w, i0, i1):
     """Окна речи отрезка: не тише максимума отрезка на 20 дБ и громче −45 дБ (рецензент 21.11)."""
@@ -122,19 +127,23 @@ for s in segs:                              # ЗАПАС: энергия реч�
     vo_on = speech_mask(R_voi, i0, i1)
     if R_voi and sum(1 for i in range(i0, i1) if vo_on(i)) >= 2:       # голос за кадром: тизер, «ранее», связки
         ev, emv = energy_db(R_voi, i0, i1, vo_on), energy_db(R_mus, i0, i1, vo_on)
-        if emv > -60 and ev - emv < 10:
-            F.append((s["start"], "ЗАПАС", s["note"], f"голос за кадром {ev:.1f}, музыка {emv:.1f} дБ — запас {ev - emv:.1f} (нужно ≥ 10, цель 12–15)", round(ev - emv, 1)))
+        if emv > -60 and ev - emv < MIX_MIN:
+            F.append((s["start"], "ЗАПАС", s["note"], f"голос за кадром {ev:.1f}, музыка {emv:.1f} дБ — запас {ev - emv:.1f} (нужно ≥ {MIX_MIN:.0f}, цель 12–15)", round(ev - emv, 1)))
         continue
     if live_talk:                               # речь, а не вид: галлюцинации whisper отсеяны в src_words
         on = speech_mask(R_base, i0, i1)
         if sum(1 for i in range(i0, i1) if on(i)) < 2: continue
         eb, em = energy_db(R_base, i0, i1, on), energy_db(R_mus, i0, i1, on)
-        if em > -60 and eb - em < 10:
-            F.append((s["start"], "ЗАПАС", s["note"], f"речь {eb:.1f}, музыка {em:.1f} дБ — запас {eb - em:.1f} (нужно ≥ 10, цель 12–15)", round(eb - em, 1)))
+        if em > -60 and eb - em < MIX_MIN:
+            F.append((s["start"], "ЗАПАС", s["note"], f"речь {eb:.1f}, музыка {em:.1f} дБ — запас {eb - em:.1f} (нужно ≥ {MIX_MIN:.0f}, цель 12–15)", round(eb - em, 1)))
+        elif em > MUS_ON and eb - em > MIX_LOST:
+            F.append((s["start"], "МУЗЫКА НЕ СЛЫШНА", s["note"], f"речь {eb:.1f}, музыка {em:.1f} дБ — ниже речи на {eb - em:.1f} "
+                      f"(больше {MIX_LOST:.0f}; цель 12–15)", round(eb - em, 1)))
 
-# МУЗЫКА ПОД ГОЛОСОМ (рецензент 23.11): под голосом за кадром (доозвучка, связки, «ранее») музыка не громче −32 дБ —
-# энергия «музыки» в окнах, где звучит голос (> −45 дБ), по каждой фразе (паузы < 1 с — одна фраза)
-VO_TOP = -32.0
+# МУЗЫКА ПОД ГОЛОСОМ и МУЗЫКА НЕ СЛЫШНА: под голосом за кадром (доозвучка, связки, «ранее») музыка ниже голоса на
+# VO_UNDER ≈ 12 дБ (норма владельца 15.12; заменила потолок −32 дБ от 23.11, при котором музыки в интро s2 не было слышно) —
+# энергия голоса и «музыки» в окнах, где звучит голос (> −45 дБ), по каждой фразе (паузы < 1 с — одна фраза).
+# Запас < MIX_MIN — голос тонет; > MIX_LOST — музыки не слышно, если трек на этом месте вообще есть (громче MUS_ON)
 def fine_db(path, t0, dur, win=0.05):
     """RMS (дБ) окнами 50 мс на отрезке [t0, t0+dur], моно 8 кГц."""
     if not path or not os.path.exists(path): return []
@@ -155,19 +164,24 @@ if R_voi and R_mus:
             t0_ = max(0.0, on_[0] * WIN - 0.5)            # окна 0,5 с этого не видят: начало фразы — окнами 50 мс
             fv, fm = fine_db(voice, t0_, 1.5), fine_db(music, t0_, 1.5)
             k0 = next((k for k, v_ in enumerate(fv) if v_ > -45), None)
+            ev_ = energy_db(R_voi, i, j, lambda k: R_voi[k] > -45)   # голос фразы: первый слог тише, мерить по нему — занижать
             if k0 is not None and fm:
                 head = fm[k0:k0 + 10]                    # первые 0,5 с голоса — энергия, без мгновенных пиков
                 top_ = 10 * math.log10(sum(10 ** (x / 10) for x in head) / len(head) + 1e-12) if head else -120.0
-                if top_ > VO_TOP:
+                if top_ > MUS_ON and ev_ - top_ < MIX_MIN:
                     sg_ = next((x for x in segs if x["start"] <= t0_ + k0 * 0.05 < x["end"]), None)
-                    F.append((t0_ + k0 * 0.05, "МУЗЫКА ПОД ГОЛОСОМ", sg_["note"] if sg_ else "", f"начало фразы: первые 0,5 с голоса над музыкой {top_:.1f} дБ "
-                              f"(норма ≤ {VO_TOP:.0f}) — приглушение опаздывает", round(top_, 1)))
+                    F.append((t0_ + k0 * 0.05, "МУЗЫКА ПОД ГОЛОСОМ", sg_["note"] if sg_ else "", f"начало фразы: первые 0,5 с голоса музыка {top_:.1f} дБ "
+                              f"при голосе фразы {ev_:.1f} — ниже на {ev_ - top_:.1f} (нужно ≥ {MIX_MIN:.0f}) — приглушение опаздывает", round(ev_ - top_, 1)))
         if len(on_) >= 2:
             em_ = energy_db(R_mus, i, j, lambda k: k in set(on_))
-            if em_ > VO_TOP:
-                sg_ = next((x for x in segs if x["start"] <= i * WIN < x["end"]), None)
-                F.append((i * WIN, "МУЗЫКА ПОД ГОЛОСОМ", sg_["note"] if sg_ else "", f"{em_:.1f} дБ под голосом за кадром {(j - i) * WIN:.1f} с "
-                          f"(норма владельца ≤ {VO_TOP:.0f})", round(em_, 1)))
+            ev_ = energy_db(R_voi, i, j, lambda k: k in set(on_))
+            sg_ = next((x for x in segs if x["start"] <= i * WIN < x["end"]), None)
+            if em_ > MUS_ON and ev_ - em_ < MIX_MIN:
+                F.append((i * WIN, "МУЗЫКА ПОД ГОЛОСОМ", sg_["note"] if sg_ else "", f"голос {ev_:.1f}, музыка {em_:.1f} дБ под голосом за кадром "
+                          f"{(j - i) * WIN:.1f} с — ниже на {ev_ - em_:.1f} (нужно ≥ {MIX_MIN:.0f}, цель {VO_UNDER:.0f})", round(ev_ - em_, 1)))
+            elif em_ > MUS_ON and ev_ - em_ > MIX_LOST:
+                F.append((i * WIN, "МУЗЫКА НЕ СЛЫШНА", sg_["note"] if sg_ else "", f"голос {ev_:.1f}, музыка {em_:.1f} дБ под голосом за кадром "
+                          f"{(j - i) * WIN:.1f} с — ниже на {ev_ - em_:.1f} (больше {MIX_LOST:.0f}; цель {VO_UNDER:.0f})", round(ev_ - em_, 1)))
         i = j
 
 n_w = max(len(R_base), len(R_mus), len(R_voi))   # ПРОВАЛ на видах: все дорожки тише −35 дБ подряд ≥ 1,5 с
@@ -373,7 +387,7 @@ if R_base:
 F.sort()
 tc = lambda x: f"{int(x // 60)}:{x % 60:04.1f}"
 lines = [f"# Проверка на слух: {os.path.basename(film)}, находок {len(F)}", ""]
-for k in ["ЧУЖОЙ ЗВУК", "ХВОСТ", "ГОЛОС", "МУЗЫКА ПОД ГОЛОСОМ", "МУЗЫКА×СЦЕНА", "НАЛОЖЕНИЕ", "ТОНЕТ", "ЗАПАС", "НЕСЛЫШНО", "ГРОМКО", "ПРОВАЛ", "ПАУЗА"]:
+for k in ["ЧУЖОЙ ЗВУК", "ХВОСТ", "ГОЛОС", "МУЗЫКА ПОД ГОЛОСОМ", "МУЗЫКА НЕ СЛЫШНА", "МУЗЫКА×СЦЕНА", "НАЛОЖЕНИЕ", "ТОНЕТ", "ЗАПАС", "НЕСЛЫШНО", "ГРОМКО", "ПРОВАЛ", "ПАУЗА"]:
     rows = [f for f in F if f[1] == k]
     lines += [f"## {k} — {len(rows)}"] + ([f"- {tc(t)} «{n[:44]}»: {x}" for t, _, n, x, _ in rows] or ["- нет"]) + [""]
 if ACC_REF:                                    # справка: аккордеон под речью громче, чем стоит (владелец 23.11: «гармонист очень громко»)

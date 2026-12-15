@@ -649,10 +649,18 @@ else:
         if os.path.exists(_noext + suf): os.remove(_noext + suf)
     if cues:
         ins = ["-i", base]; fc = []; labs = []
-        # голос за кадром (рецензент 23.11): музыка под ним не громче VO_TOP (−32 дБ по метрике audit_mix). Автоуровни держат
-        # потолок в огибающей; без них — понижение каждого трека на время голоса ± VO_EDGE по замеру его куска
-        import auto_level as _ALv
+        # голос за кадром (норма владельца 15.12): музыка под ним на VO_UNDER (~12 дБ) ниже голоса по метрике audit_mix — вместо
+        # прежнего потолка −32 дБ, при котором музыки под голосом не было слышно (s2 v23a). Автоуровни держат это в огибающей;
+        # без них — понижение каждого трека на время голоса ± VO_EDGE по замеру его куска и куска голоса
+        import auto_level as _ALv, math
         VO_IV = []
+        def _rms(f, s0, d0):
+            """RMS (дБ) окнами 0,25 с, ½(L+R) 8 кГц — как дорожки audit_mix."""
+            r_ = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-ss", f"{max(0.0, s0):.3f}", "-t", f"{d0:.3f}", "-i", f, "-vn", "-af",
+                                 "aformat=channel_layouts=stereo,pan=mono|c0=0.5*c0+0.5*c1,aresample=8000,asetnsamples=n=2000:p=0,astats=metadata=1:reset=1,"
+                                 "ametadata=print:key=lavfi.astats.Overall.RMS_level", "-f", "null", "-"], capture_output=True, text=True)
+            return [float(x) for x in _re.findall(r"RMS_level=(-?inf|-?[\d.]+)", r_.stdout + r_.stderr) if x != "-inf"]
+        _en = lambda m_: 10 * math.log10(sum(10 ** (x / 10) for x in m_) / len(m_)) if m_ else -120.0
         for c in cues:
             if isvoice(c) and not c.get("name", "").startswith("пи"):
                 va = film(*c["a"]); vb = film(*c["b"])
@@ -660,25 +668,26 @@ else:
                 r_ = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", c["file"]], capture_output=True, text=True)
                 try: vd = float(r_.stdout.strip()) - c.get("src_in", 0.0)
                 except ValueError: vd = vb - va
-                VO_IV.append((va, min(vb, va + vd)))
-        def vo_rms(f, s0, d0):
-            r_ = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-ss", f"{max(0.0, s0):.3f}", "-t", f"{d0:.3f}", "-i", f, "-vn", "-af",
-                                 "aformat=channel_layouts=stereo,pan=mono|c0=0.5*c0+0.5*c1,aresample=8000,asetnsamples=n=2000:p=0,astats=metadata=1:reset=1,"
-                                 "ametadata=print:key=lavfi.astats.Overall.RMS_level", "-f", "null", "-"], capture_output=True, text=True)
-            m_ = [float(x) for x in _re.findall(r"RMS_level=(-?inf|-?[\d.]+)", r_.stdout + r_.stderr) if x != "-inf"]
-            return max(m_) if m_ else -120.0           # самое громкое окно 0,25 с, не среднее: на нарастании музыки среднее занижало
+                vb = min(vb, va + vd)
+                w_ = _rms(c["file"], c.get("src_in", 0.0), vb - va) if not AUTO else []   # автоуровням замер не нужен — огибающая
+                w_ = [x for x in w_ if x >= max(w_) - 20 and x > -60] if w_ else []   # окна, где голос звучит (как speech_mask)
+                gv = (-36.0 + c.get("level_db", 0)) - lufs(c["file"])            # громкость голоса в сведении — как у трека ниже
+                VO_IV.append((va, vb, _en(w_) + gv))
         def vo_duck(c, a_, d, g):
-            """Множитель громкости трека (выражение ffmpeg по t фильма) на время голоса ± VO_EDGE, рампы VO_EDGE; '' — не нужно."""
+            """Множитель громкости трека (выражение ffmpeg по t фильма) на время голоса ± VO_EDGE, рампы VO_EDGE; '' — не нужно.
+            Трек по энергии — на VO_UNDER + VO_MARGIN ниже голоса, самое громкое окно 0,25 с — не ближе MIX_MIN к голосу."""
             parts = []
-            for va, vb in VO_IV:
+            for va, vb, lvv in VO_IV:
                 x0, x1 = max(a_, va - _ALv.VO_PRE), min(a_ + d, vb + _ALv.VO_EDGE)   # с 0,5 с до голоса: первый слог тихий
-                if x1 - x0 < 0.2: continue
-                lv = vo_rms(c["file"], c.get("src_in", 0.0) + (x0 - a_), x1 - x0) + g
-                cut = (_ALv.VO_TOP - _ALv.VO_MARGIN) - lv
+                if x1 - x0 < 0.2 or lvv < -100: continue
+                m_ = _rms(c["file"], c.get("src_in", 0.0) + (x0 - a_), x1 - x0)
+                if not m_: continue
+                lv = max(_en(m_), max(m_) - (_ALv.VO_UNDER + _ALv.VO_MARGIN - _ALv.MIX_MIN)) + g   # на нарастании музыки среднее занижало
+                cut = (lvv - _ALv.VO_UNDER - _ALv.VO_MARGIN) - lv
                 if cut >= 0: continue
                 k = 10 ** (cut / 20); e = _ALv.VO_EDGE
                 parts.append(f"(1-{1 - k:.4f}*clip(min((t-{x0 - e:.3f})/{e},({x1 + e:.3f}-t)/{e}),0,1))")
-                say(f"голос за кадром {va:.1f}–{vb:.1f} с: «{os.path.basename(c['file'])[:30]}» {lv:.1f} → {lv + cut:.1f} дБ")
+                say(f"голос за кадром {va:.1f}–{vb:.1f} с ({lvv:.1f} дБ): «{os.path.basename(c['file'])[:30]}» {lv:.1f} → {lv + cut:.1f} дБ")
             return ("," + "volume='" + "*".join(parts) + "':eval=frame") if parts else ""
         for j, c in enumerate(cues, 1):
             a_, b_ = (c["_a"], c["_b"]) if "_a" in c else (film(*c["a"]), film(*c["b"])); d = b_ - a_
@@ -743,7 +752,7 @@ else:
                         adj.append((c["_a"], c["_b"], float(_T.get("поправка_дБ", -5.0))))
                         caps.append((c["_a"], c["_b"], float(_T.get("под_речью_не_громче_дБ", -32.0))))
                 if caps: say(f"тембр: аккордеон — {len(caps)} кусков музыки, {_T.get('поправка_дБ', -5.0):+.0f} дБ, под речью не громче {_T.get('под_речью_не_громче_дБ', -32.0):.0f} дБ")
-            gains, ref = AL.envelope(n_w, R_m, R_b, R_v, speech, adj, caps, vo_plan=VO_IV)
+            gains, ref = AL.envelope(n_w, R_m, R_b, R_v, speech, adj, caps, vo_plan=[(va, vb) for va, vb, _ in VO_IV])
             AL.write_ctrl(gains, ctrlp)
             K = len(cues) + 1
             mus_chain = [f"[{K}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[mr]",

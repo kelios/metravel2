@@ -22,7 +22,10 @@ ATTACK, RELEASE, MAX_LIFT, MAX_CUT):
   музыка              на видах — к уровню речи фильма: view_music(речь − VIEW_BELOW, живой звук рядом), речь — медиана
                       громкости разговорных клипов целиком (как её меряет ГРОМКО у audit_mix, с паузами); под речью — на UNDER
                       ниже речи и по K-громкости, и по сырой мощности (ЗАПАС у audit_mix — по сырой); под голосом за кадром —
-                      ещё и потолок VO_TOP − VO_MARGIN по сырой мощности. Приглушение — duck по окнам разговора: паузы короче
+                      на VO_UNDER ниже голоса (владелец 15.12: ~12 дБ, вместо потолка −32 дБ), голос — по окнам, где он
+                      звучит; уровень такого приглушения — по энергии области (в среднем VO_UNDER; каждый отрезок
+                      видеоряда и первые 0,5 с фразы не ближе MIX_MIN, как режет audit_mix), под живой речью — по самому
+                      строгому окну. Приглушение — duck по окнам разговора: паузы короче
                       GAP (голос — VO_GAP) не поднимают музыку, подхват за ATTACK до первого слова (голос — VO_PRE), отпуск
                       через RELEASE (VO_EDGE) после последнего; просвет короче MERGE_GAP — тоже под приглушением; тихий
                       кусок трека на виде подтягивается, громкий — опускается (≥ VIEW_RUN).
@@ -69,7 +72,7 @@ from scipy.signal import lfilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import auto_level as AL                                   # noqa: E402
 from auto_level import (ATTACK, GAP, MAX_CUT, MAX_LIFT, RELEASE, UNDER, VIEW_BELOW, VO_EDGE, VO_GAP, VO_MARGIN,  # noqa: E402
-                        VO_PRE, VO_TOP, is_talk, merge, real_words, view_music)
+                        MIX_MIN, VO_PRE, VO_UNDER, is_talk, merge, real_words, view_music)
 from filmora_edl import U, clip_row, load_timeline        # noqa: E402
 from wfp_stems import decode, effect_params, has_keyframes, kind_of  # noqa: E402
 
@@ -95,10 +98,9 @@ PT_SHARE = 0.35              # громкие места занимают бол
 PT_ZONE, PT_ZONE_DB = 2.0, 3.0  # места ближе 2 с с перебором ±3 дБ — одна зона (речь у самого микрофона): иначе фон «качается»
 PT_SKIP = 1.0                # перебор меньше 1 дБ не приглушаем (пик −6…−7 dBFS, до упора SAT_TOP далеко)
 SEG_UNDER = 12.0             # музыка под разговором ниже средней громкости отрезка (с паузами) — ТОНЕТ у audit_mix требует ≥ 10
-VO_EXTRA = 2.0               # под голосом за кадром ещё ниже: audit_mix меряет голос по всем окнам фразы, тише активного уровня
 VO_FLOOR = 35.0              # окна голоса за кадром — не тише пика клипа на столько дБ (файл голоса чистый, паузы — тишина)
-DELIVER, I_BELOW_T = -14.0, 1.5   # громкость выдачи и интеграл проекта ниже T: абсолютные пороги auto_level/audit_mix (VO_TOP,
-                             # VIEW_FLOOR, ПРОВАЛ) рассчитаны на фильм −14 LUFS; проект тише на LIFT = DELIVER − (T − I_BELOW_T),
+DELIVER, I_BELOW_T = -14.0, 1.5   # громкость выдачи и интеграл проекта ниже T: абсолютные пороги auto_level/audit_mix
+                             # (VIEW_FLOOR, ПРОВАЛ) рассчитаны на фильм −14 LUFS; проект тише на LIFT = DELIVER − (T − I_BELOW_T),
                              # его добавит проход после Filmora — потолки переводятся в уровень проекта
 VIEW_MARGIN = 1.5            # музыка вида не выше речи рядом (как ГРОМКО: медиана отрезков-разговоров ±60 с) + VIEW_MARGIN − VIEW_BELOW
 K_OFF = -0.691               # LUFS = −0,691 + 10·lg(мощность K)
@@ -446,6 +448,7 @@ def main():
     h = int(1.5 / WIN)
     sp_k = np.full(NW, np.inf)                         # потолок музыки (K, LUFS) в окне под речью
     sp_raw = np.full(NW, np.inf)                       # потолок музыки (сырая мощность, дБ)
+    live_u = np.zeros(NW, dtype=bool)                  # окна под живой речью (потолок — по самому строгому окну, как прежде)
     talk_segs, seg_means = [], []
     # разговор — отрезок главной видеодорожки целиком (слов источника ≥ TALK_MIN_WORDS), как у audit_mix (ТОНЕТ, ЗАПАС) и
     # auto_level.live_speech: в паузах между фразами музыка не встаёт. Под ним музыка ниже активной речи на UNDER и ниже
@@ -473,6 +476,7 @@ def main():
         lim_k = min(act_k - UNDER, mean_k - SEG_UNDER)
         A, B = max(0, int((r["tl_in"] - ATTACK) / WIN)), min(NW, int(math.ceil((r["tl_out"] + RELEASE) / WIN)))
         sp_k[A:B] = np.minimum(sp_k[A:B], lim_k)
+        live_u[A:B] = True
         sp_raw[A:B] = np.minimum(sp_raw[A:B], act_r - UNDER)
         talk_segs.append((r["tl_in"], r["tl_out"]))
         seg_means.append(((r["tl_in"] + r["tl_out"]) / 2, mean_k))
@@ -487,21 +491,44 @@ def main():
                 q = min(max(w, a_), b_ - 1)
                 lk, lr = loc("lk", q, a_, b_), loc("lr", q, a_, b_)
                 sp_k[w] = min(sp_k[w], K_OFF + db(lk) - UNDER)
+                live_u[w] = True
                 sp_raw[w] = min(sp_raw[w], db(lr) - UNDER)
-    # голос за кадром: уровень голоса рядом (±1,5 с), потолок VO_TOP − VO_MARGIN по сырой мощности
+    # голос за кадром (норма владельца 15.12): музыка на VO_UNDER + VO_MARGIN ниже голоса рядом (±1,5 с) — по K-громкости и по
+    # сырой мощности (ЗАПАС у audit_mix). Голос — среднее по окнам, где он звучит, как его меряет audit_mix (окна громче −45),
+    # а не по всем окнам фразы с паузами: иначе уровень голоса занижен и музыка уходит лишние 2–4 дБ вниз. Абсолютного
+    # потолка нет: прежние −32 дБ на уровне выдачи уводили музыку на 22–27 дБ ниже голоса (s2 v23a — «музыки не слышно»)
     vo_on = []                                         # окна голоса всех клипов, с затуханиями: фраза в затухании — тоже голос
     for x in vo:
         kd = 10 * np.log10(x["k"] * x["env"] ** 2 + 1e-14)
         vo_on += [x["w0"] + i for i in np.flatnonzero((kd >= kd.max() - VO_FLOOR) & (x["env"] > 0.1))]
+    vmask = np.zeros(NW)
+    vmask[[w for w in set(vo_on) if 0 <= w < NW]] = 1.0
+    cv = {k: np.concatenate([[0], np.cumsum(v)]) for k, v in (("vk", vo_mk * vmask), ("vr", vo_mr * vmask), ("n", vmask))}
+
+    def vloc(key, w, lo_, hi_):
+        """Голос рядом (±1,5 с внутри фразы) — среднее по окнам, где он звучит."""
+        a_, b_ = max(lo_, w - h), min(hi_, w + h + 1)
+        k_ = cv["n"][b_] - cv["n"][a_]
+        if k_ < 5:                                     # рядом голоса меньше 0,5 с (край фразы) — уровень всей фразы
+            a_, b_ = lo_, hi_
+            k_ = cv["n"][b_] - cv["n"][a_]
+        return (cv[key][b_] - cv[key][a_]) / max(k_, 1)
+    vo_tk = np.full(NW, np.nan)                        # голос рядом − VO_UNDER (K и сырая) — цель музыки по энергии
+    vo_tr = np.full(NW, np.nan)
+    vo_phr = []                                        # фразы голоса за кадром: (первое окно, конец) — для пола начала фразы
     if vo:                                             # паузы короче VO_GAP — одна фраза и между соседними клипами голоса
         for s0, e0 in merge([(w * WIN, (w + 1) * WIN) for w in sorted(set(vo_on))], VO_GAP):
             A, B = max(0, int((s0 - VO_PRE) / WIN)), min(NW, int(math.ceil((e0 + VO_EDGE) / WIN)))
             a_, b_ = int(s0 / WIN), int(math.ceil(e0 / WIN))
             for w in range(A, B):
                 q = min(max(w, a_), b_ - 1)
-                vk, vr = loc("vk", q, a_, b_), loc("vr", q, a_, b_)
-                sp_k[w] = min(sp_k[w], K_OFF + db(vk) - UNDER - VO_EXTRA)
-                sp_raw[w] = min(sp_raw[w], db(vr) - UNDER - VO_EXTRA, VO_TOP - VO_MARGIN - LIFT)
+                vk, vr = vloc("vk", q, a_, b_), vloc("vr", q, a_, b_)
+                sp_k[w] = min(sp_k[w], K_OFF + db(vk) - VO_UNDER - VO_MARGIN)
+                sp_raw[w] = min(sp_raw[w], db(vr) - VO_UNDER - VO_MARGIN)
+                vo_tk[w], vo_tr[w] = K_OFF + db(vk) - VO_UNDER, db(vr) - VO_UNDER
+        # начала фраз — как их режет audit_mix (паузы короче 1 с — одна фраза), а не по VO_GAP
+        vo_phr = [(int(s0 / WIN), int(math.ceil(e0 / WIN))) for s0, e0 in merge([(w * WIN, (w + 1) * WIN) for w in sorted(set(vo_on))], 1.0)]
+    vsegs = [(int(r_["tl_in"] / WIN), int(math.ceil(r_["tl_out"] / WIN))) for r_ in (clip_row(c, 0.0) for c in vmain)]
     under = np.isfinite(sp_k)
     in_vo = np.zeros(NW, dtype=bool)
     for x in vo:
@@ -580,7 +607,52 @@ def main():
                 dk[-1][1] = b_
             else:
                 dk.append([a_, b_])
-        reg = [[a_, b_, float(np.nanmin(des[a_:b_])), "duck"] for a_, b_ in dk if np.isfinite(des[a_:b_]).any()]
+        pw = lambda v: 10 * np.log10(np.mean(10 ** (np.asarray(v) / 10)) + 1e-14)   # среднее по мощности, дБ
+
+        def duck_level(a_, b_):
+            """Уровень приглушения области. Под живой речью — самое строгое окно (запас ≥ UNDER везде). Под голосом за кадром
+            (владелец 15.12) — по энергии: музыка в среднем по области на VO_UNDER ниже голоса. Минимум по окну у трека с
+            динамикой (Habitat в интро s2: окна разнятся на 6–8 дБ) держал всю область на 20+ дБ ниже голоса — музыки не
+            слышно; владелица одобрила ровный подъём музыки интро (проба 15.12). Два пола — как режет audit_mix: каждый
+            отрезок видеоряда по своим окнам голоса не ближе MIX_MIN (ТОНЕТ, ЗАПАС: тихие последние слова фразы, s2 v23b
+            28:49 и 29:04 — 7 дБ) и первые 0,5 с фразы не ближе MIX_MIN к голосу фразы (МУЗЫКА ПОД ГОЛОСОМ, начало)."""
+            d_ = des[a_:b_]
+            ww = np.clip(gw[a_:b_], 0, NW - 1)
+            vw = np.isfinite(vo_tk[ww]) & np.isfinite(d_) & (lm_k[a_:b_] > -90)
+            lw = live_u[ww] & np.isfinite(d_)
+            if not vw.any():
+                return float(np.nanmin(d_))
+            lvl = min(pw(vo_tk[ww][vw]) - pw(lm_k[a_:b_][vw]), pw(vo_tr[ww][vw]) - pw(lm_r[a_:b_][vw])) - float(np.mean(lay[a_:b_][vw]))
+            # музыка по окнам 0,1 с, без сглаживания — как её слышит проверка. Затухание выхода не считаем: приглушение, которое в
+            # него заходит, режет клип, и затухание остаётся только на последнем коротком куске (wfp_patch), — музыка там
+            # громче, чем с затуханием. Затухание входа остаётся на первом куске
+            ein = fade_env(x["row"], x["fi"], 0.0, x["w0"], n) ** 2
+            mk_, mr_ = x["k"] * ein, x["raw"] * ein
+
+            def floor(vj, mj, v_k=None, v_r=None):
+                """Уровень, при котором музыка в окнах mj ниже голоса (окна vj или заданный уровень) ровно на MIX_MIN."""
+                vk_ = v_k if v_k is not None else db(vo_mk[vj].mean())
+                vr_ = v_r if v_r is not None else db(vo_mr[vj].mean())
+                return min(vk_ - db(mk_[mj].mean()), vr_ - db(mr_[mj].mean())) - MIX_MIN - float(np.mean(lay[mj]))
+            on_ = vmask[ww] > 0
+            for s_, e_ in vsegs:                           # отрезок видеоряда: голос звучит ≥ 0,5 с. Голос и музыку — по всему
+                m_ = vw & on_ & (gw[a_:b_] >= s_) & (gw[a_:b_] < e_)   # промежутку от первого до последнего окна голоса,
+                if m_.sum() >= 5:                          # с паузами между слогами: audit_mix меряет окнами 0,5 с, и громкая
+                    k_ = np.flatnonzero(m_)                # музыка в паузе входит в запас (s2 v23b 29:04 — 9 дБ вместо 10)
+                    sp_ = np.arange(a_ + k_[0], a_ + k_[-1] + 1)   # VO_MARGIN — на разброс: ТОНЕТ меряет окнами 400 мс с
+                    lvl = min(lvl, floor(gw[sp_], sp_) - VO_MARGIN)  # хвостом после слога (s2 v23b 29:04 — 9,1 при расчёте 10)
+            for s_, e_ in vo_phr:                          # начало фразы: первые 0,5 с голоса против голоса всей фразы
+                if not (a_ <= s_ - x["w0"] < b_):
+                    continue
+                ph = np.arange(s_, min(e_, NW))            # голос фразы — со слоговыми паузами, как окна 0,5 с у audit_mix
+                hj = np.arange(s_, min(e_, s_ + 5)) - x["w0"]
+                hj = hj[(hj >= 0) & (hj < n)]
+                if len(ph) and len(hj):
+                    lvl = min(lvl, floor(None, hj, db(vo_mk[ph].mean()), db(vo_mr[ph].mean())))
+            if lw.any():                                   # живая речь в той же области — по самому строгому окну
+                lvl = min(lvl, float(np.nanmin(d_[lw])))
+            return max(-MAX_CUT, min(lvl, pcap))
+        reg = [[a_, b_, duck_level(a_, b_), "duck"] for a_, b_ in dk if np.isfinite(des[a_:b_]).any()]
         # виды: тихое место трека подтягивается, громкое опускается (сглажено по 1 с, держится ≥ VIEW_RUN)
         sm_ = np.full(n, np.nan)
         for j in np.flatnonzero(view):
