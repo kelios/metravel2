@@ -104,6 +104,16 @@ describe('report-travel-404 / классификация', () => {
     expect(classify('liniya-stalina').bucket).toBe('regression')
   })
 
+  it('считает новый 404 снятой статьи 936 поломкой прямого редиректа на 816 (#4227)', () => {
+    const from = 'rozhdestvo-v-gorodakh-polshi-iarmarki-i-kvesty-krakov-vrotslav-katovitse-torun'
+    const to = 'rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety'
+    const { redirects }: { redirects: { from: string; to: string }[] } = require('@/scripts/seo-redirects.json')
+    expect(redirects.filter(pair => pair.from === from)).toEqual([{ from, to }])
+    const redirectFrom = new Map(redirects.map(pair => [pair.from, pair.to]))
+    expect(redirectFrom.has(to)).toBe(false)
+    expect(classifySlug({ slug: from }, ctx({ redirectFrom })).bucket).toBe('regression')
+  })
+
   it('делит шум, намеренные 404 и id-адреса', () => {
     expect(classify('mock').bucket).toBe('noise')
     expect(classify('definitely-not-a-real-slug-xyz123').bucket).toBe('noise')
