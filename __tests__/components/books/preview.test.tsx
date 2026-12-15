@@ -3,7 +3,7 @@ import {render,fireEvent,screen} from '@testing-library/react';
 import ReadyBookPreview from '@/components/books/preview/ReadyBookPreview.web';
 import {publishedFixture} from '../../services/book/readyBooks/publicationFixtures';
 jest.mock('@/components/ui/Button',()=>({__esModule:true,default:jest.requireActual<typeof import('react')>('react').forwardRef<HTMLButtonElement,{label:string;onPress:()=>void;disabled?:boolean}>(({label,onPress,disabled},ref)=><button ref={ref} disabled={disabled} onClick={onPress}>{label}</button>)}));
-jest.mock('@/components/books/bookCopy',()=>({useBookCopy:()=>((key:string,params?:Record<string,string>)=>key==='previewAtStop'&&params?`${params.title}:${params.page}`:key)}));
+jest.mock('@/components/books/bookCopy',()=>({useBookCopy:()=>((key:string,params?:Record<string,string>)=>key==='previewAtStop'&&params?`${params.title}:${params.page}`:key==='previewPageRange'&&params?`${params.min}–${params.max}`:key)}));
 beforeEach(()=>{Object.defineProperty(window,'matchMedia',{configurable:true,value:()=>({matches:false,addEventListener:jest.fn(),removeEventListener:jest.fn()})});});
 describe('preview interaction',()=>{
   it('changes page, retries the same page, preserves page when zooming and closes by Escape',()=>{
@@ -20,7 +20,7 @@ describe('preview interaction',()=>{
     expect((page as HTMLInputElement).value).toBe('6');
     fireEvent.change(screen.getByRole('combobox',{name:'previewSection'}),{target:{value:'cover'}});
     expect((page as HTMLInputElement).value).toBe('3');
-    fireEvent.keyDown(screen.getByRole('region'),{key:'Escape'});expect(close).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(screen.getByRole('region',{name:'preview'}),{key:'Escape'});expect(close).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -76,8 +76,6 @@ it('opens the selected contents folio and returns keyboard focus to the preview 
   fireEvent.click(screen.getByRole('button',{name:String(stop.page)+' · '+stop.title}));
   expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe(String(stop.page));
   expect(document.activeElement).toBe(screen.getByRole('heading',{name:'preview'}));
-  fireEvent.change(screen.getByRole('spinbutton'),{target:{value:'6.5'}});
-  expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe('6');
 });
 
 it('opens the body on the page of a linked place and names it (#3617)',()=>{
@@ -92,4 +90,48 @@ it('opens the body on the page of a linked place and names it (#3617)',()=>{
   const name=screen.getByText(stop.title,{selector:'span'});
   expect(name.getAttribute('lang')).toBe(book.contentLocale);
   expect(name.parentElement?.textContent).toBe(`${stop.title}:${stop.page}`);
+});
+
+it('keeps focus, draft and current folio when a page number is invalid',()=>{
+  const book=publishedFixture(),stop=book.stops[3];
+  render(<ReadyBookPreview book={book} profileId="pocket-150x100" stop={stop} onClose={jest.fn()}/>);
+  const input=screen.getByRole('spinbutton') as HTMLInputElement;
+  const image=()=>screen.getByRole('img',{hidden:true}).getAttribute('src');
+  const original=image();
+  input.focus();
+  for(const value of ['999','0','6.5','']){
+    fireEvent.change(input,{target:{value}});
+    fireEvent.keyDown(input,{key:'Enter'});
+    expect(input.value).toBe(value);
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    const hint=document.getElementById(input.getAttribute('aria-describedby')!);
+    expect(hint?.getAttribute('role')).toBe('status');
+    expect(hint?.textContent).toBe('1–'+book.bodyPageCount);
+    expect(image()).toBe(original);
+  }
+  fireEvent.change(input,{target:{value:String(book.bodyPageCount)}});
+  expect(input.getAttribute('aria-invalid')).toBeNull();
+  expect(input.getAttribute('aria-describedby')).toBeNull();
+  expect(image()).not.toBe(original);
+  expect(document.activeElement).toBe(input);
+});
+
+it('names only the enlarged scroll area and lets its arrow keys scroll without changing page',()=>{
+  const close=jest.fn();
+  render(<ReadyBookPreview book={publishedFixture()} profileId="album-a5" onClose={close}/>);
+  const viewport=()=>screen.queryByRole('region',{name:'previewEnlargedPage'});
+  expect(viewport()).toBeNull();
+  fireEvent.change(screen.getByLabelText('zoom'),{target:{value:'2'}});
+  const region=viewport()!;
+  expect(region.tabIndex).toBe(0);
+  expect(document.getElementById(region.getAttribute('aria-describedby')!)?.textContent).toBe('previewZoomScrollHint');
+  region.focus();
+  expect(fireEvent.keyDown(region,{key:'ArrowRight'})).toBe(true);
+  expect(fireEvent.keyDown(region,{key:'ArrowLeft'})).toBe(true);
+  expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe('1');
+  fireEvent.keyDown(region,{key:'Escape'});
+  expect(close).toHaveBeenCalledTimes(1);
+  fireEvent.change(screen.getByLabelText('zoom'),{target:{value:'1'}});
+  expect(viewport()).toBeNull();
 });

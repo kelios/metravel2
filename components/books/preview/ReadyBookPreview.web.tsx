@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useId,useRef,useState} from 'react';
 import type { ViewInstance } from 'react-native';
 import Button from '@/components/ui/Button';
 import type {PublishedBook} from '@/services/book/readyBooks/publication';
@@ -28,7 +28,15 @@ export default function ReadyBookPreview({book,profileId,stop,onClose}:{book:Pub
   const [positions,setPositions]=useState({body:stop?.page??1,cover:1}),[scale,setScale]=useState(1);
   const [component,setComponent]=useState<'body'|'cover'>('body');
   const page=positions[component];
-  const setPage=(value:number|((prior:number)=>number))=>setPositions(prior=>({...prior,[component]:typeof value==='function'?value(prior[component]):value}));
+  const [pageDraft,setPageDraft]=useState<string|null>(null);
+  const [pageInvalid,setPageInvalid]=useState(false);
+  const rangeId=useId(),scrollHintId=useId();
+  const enlargedViewport=useRef<HTMLDivElement>(null);
+  const clearPageDraft=()=>{setPageDraft(null);setPageInvalid(false);};
+  const setPage=(value:number)=>{
+    clearPageDraft();
+    setPositions(prior=>({...prior,[component]:value}));
+  };
   const [spread,setSpread]=useState(false);
   const title=useRef<HTMLHeadingElement>(null);
   const pageInput=useRef<HTMLInputElement>(null);
@@ -36,7 +44,16 @@ export default function ReadyBookPreview({book,profileId,stop,onClose}:{book:Pub
   useEffect(()=>{const query=matchMedia('(min-width: 800px)');const update=()=>setSpread(query.matches);update();query.addEventListener('change',update);return()=>query.removeEventListener('change',update);},[]);
   useEffect(()=>{title.current?.focus();},[]);
   const preview=bookPreview(book,profileId,component);
-  const pages=previewWindow(page,spread,preview.pages.length);
+  const pageCount=preview.pages.length;
+  const pages=previewWindow(page,spread,pageCount);
+  const updatePageDraft=(value:string)=>{
+    const candidate=Number(value);
+    if(value.trim()!==''&&Number.isInteger(candidate)&&candidate>=1&&candidate<=pageCount){
+      setPage(candidate);
+    }else{
+      setPageDraft(value);
+    }
+  };
   const profile=book.profiles.find(p=>p.id===profileId)!;
   const move=(delta:number)=>{
     const next=Math.max(1,Math.min(preview.pages.length,page+delta));
@@ -54,19 +71,29 @@ export default function ReadyBookPreview({book,profileId,stop,onClose}:{book:Pub
   return <section className="ready-books-preview" aria-label={bookT('preview')} onKeyDown={event=>{
     if(event.key==='Escape'){event.preventDefault();onClose();}
     if(event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement) return;
+    if(scale>1&&event.target===enlargedViewport.current) return; // Let the browser scroll this focused region.
     if(event.key==='ArrowRight'){event.preventDefault();move(spread?2:1);}if(event.key==='ArrowLeft'){event.preventDefault();move(spread?-2:-1);}
   }}><h2 tabIndex={-1} ref={title}>{bookT('preview')}</h2>
     <p>{formatNumber(profile.widthMm)} × {formatNumber(profile.heightMm)} {bookT('millimeters')} · {bookT('language')}</p>
     {stop&&<p><strong><StopCaption text={bookT('previewAtStop',{title:STOP_SLOT,page:formatNumber(stop.page)})} title={stop.title} lang={book.contentLocale}/></strong></p>}
     <Button label={bookT('close')} onPress={onClose}/>
     <div className="ready-books-controls">
-      <label>{bookT('previewSection')}<select value={component} onChange={event=>setComponent(event.target.value as 'body'|'cover')}><option value="body">{bookT('bodyTab')}</option><option value="cover">{bookT('coverTab')}</option></select></label>
+      <label>{bookT('previewSection')}<select value={component} onChange={event=>{clearPageDraft();setComponent(event.target.value as 'body'|'cover');}}><option value="body">{bookT('bodyTab')}</option><option value="cover">{bookT('coverTab')}</option></select></label>
       <Button ref={previousButton} label={bookT('previous')} disabled={pages[0]===1} onPress={()=>move(spread?-2:-1)}/>
-      <label>{bookT('page')}<input ref={pageInput} type="number" min={1} max={preview.pages.length} value={page} onChange={event=>setPage(Math.max(1,Math.min(preview.pages.length,Math.trunc(Number(event.target.value))||1)))} style={{width:80}}/> / {formatNumber(preview.pages.length)}</label>
+      <label>{bookT('page')}<input ref={pageInput} type="number" min={1} max={pageCount} value={pageDraft??page}
+        aria-invalid={pageInvalid||undefined} aria-describedby={pageInvalid?rangeId:undefined}
+        onChange={event=>updatePageDraft(event.currentTarget.value)}
+        onBlur={()=>{if(pageDraft!==null)setPageInvalid(true);}}
+        onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();if(pageDraft!==null)setPageInvalid(true);}}}
+        style={{width:80}}/> / {formatNumber(pageCount)}</label>
       <Button ref={nextButton} label={bookT('next')} disabled={pages[pages.length-1]>=preview.pages.length} onPress={()=>move(spread?2:1)}/>
       <label>{bookT('zoom')}<select value={scale} onChange={event=>setScale(Number(event.target.value))}>{[1,1.5,2].map(value=><option key={value} value={value}>{formatNumber(value,{style:'percent'})}</option>)}</select></label>
     </div>
-    <div style={{overflowX:'auto'}}><div className="ready-books-pages" style={{width:`${scale*100}%`}}>{pages.map(number=>{const item=preview.pages[number-1];return <PreviewPage key={`${profileId}:${component}:${number}`} uri={item.uri} alt={item.alt} ratio={profile.widthMm/profile.heightMm}/>;})}</div></div>
-    <details><summary>{bookT('contents')}</summary><ol lang={book.contentLocale}>{book.stops.map(item=><li key={item.id}><Button variant="ghost" fullWidth labelNumberOfLines={3} label={`${formatNumber(item.page)} · ${item.title}`} onPress={()=>{setComponent('body');setPositions(prior=>({...prior,body:item.page}));title.current?.focus();}}/></li>)}</ol></details>
+    <span id={rangeId} role="status" style={{display:'block'}}>{pageInvalid?bookT('previewPageRange',{min:formatNumber(1),max:formatNumber(pageCount)}):null}</span>
+    {scale>1&&<span id={scrollHintId} hidden>{bookT('previewZoomScrollHint')}</span>}
+    <div ref={enlargedViewport} tabIndex={scale>1?0:undefined} role={scale>1?'region':undefined}
+      aria-label={scale>1?bookT('previewEnlargedPage'):undefined} aria-describedby={scale>1?scrollHintId:undefined}
+      style={{overflowX:'auto'}}><div className="ready-books-pages" style={{width:`${scale*100}%`}}>{pages.map(number=>{const item=preview.pages[number-1];return <PreviewPage key={`${profileId}:${component}:${number}`} uri={item.uri} alt={item.alt} ratio={profile.widthMm/profile.heightMm}/>;})}</div></div>
+    <details><summary>{bookT('contents')}</summary><ol lang={book.contentLocale}>{book.stops.map(item=><li key={item.id}><Button variant="ghost" fullWidth labelNumberOfLines={3} label={`${formatNumber(item.page)} · ${item.title}`} onPress={()=>{clearPageDraft();setComponent('body');setPositions(prior=>({...prior,body:item.page}));title.current?.focus();}}/></li>)}</ol></details>
   </section>;
 }
