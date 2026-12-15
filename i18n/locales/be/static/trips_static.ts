@@ -1,4 +1,7 @@
 export const tripsStaticResources = {
+  "publicCatalog.empty.title": "Пакуль няма адкрытых паездак",
+  "publicCatalog.empty.description": "Прапануйце сваю паездку, каб іншыя падарожнікі маглі падаць заяўку.",
+  "publicCatalog.empty.createListing": "Стварыць аб’яву",
   "plan.siteSearch.noCoordinates": "У артыкула няма каардынат. Дадайце кропку праз пошук па адрасе або па каардынатах.",
   "plan.siteSearch.detailError": "Не ўдалося загрузіць каардынаты артыкула. Паспрабуйце выбраць яго яшчэ раз.",
   "tripApply.disclaimer": "MeTravel не арганізуе паездкі і не з'яўляецца іх удзельнікам. Гэта пляцоўка для знаёмства спадарожнікаў - усе дамоўленасці, аплата і адказнасць застаюцца на ўдзельніках.",

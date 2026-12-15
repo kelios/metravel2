@@ -49,12 +49,12 @@ beforeAll(() => {
   jest.doMock('@/components/trips/PublicTripFilters', () => (props: { onChange: (filters: { region: string }) => void }) =>
     require('react').createElement('button', { 'data-testid': 'catalog-filter-mock', onClick: () => props.onChange({ region: 'missing' }) }, 'Filter'))
   jest.doMock('@/components/ui/EmptyState', () => (props: {
-    testID: string; description?: string; action?: { testID: string; onPress: () => void; label: string }
+    testID: string; title: string; description?: string; action?: { testID: string; onPress: () => void; label: string; disabled?: boolean }
   }) =>
     require('react').createElement('div', { 'data-testid': props.testID },
-      props.description,
+      props.title, props.description,
       props.action ? require('react').createElement('button', {
-        'data-testid': props.action.testID, onClick: props.action.onPress,
+        'data-testid': props.action.testID, onClick: props.action.onPress, disabled: props.action.disabled,
       }, props.action.label) : null))
   jest.doMock('@playwright/test', () => ({ expect: jest.fn() }))
   jest.doMock('../../../e2e/helpers/navigation', () => ({ gotoWithRetry: jest.fn(), preacceptCookies: jest.fn() }))
@@ -128,7 +128,7 @@ it('actual populated catalog requires its RNW input role: removal fails and rest
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
   input.removeAttribute('role')
   expect(metrics().publicTripsUnfilteredEmpty).toBe(false)
-  expect(container.querySelector('[data-testid="public-trips-browse-routes"]')).toBeNull()
+  expect(container.querySelector('[data-testid="public-trips-create-listing"]')).toBeNull()
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips).join()).toContain('searchboxCount ожидалось 1, стало 0')
   input.setAttribute('role', 'searchbox')
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
@@ -140,13 +140,15 @@ it('actual resolved unfiltered empty catalog omits controls and proves the zero-
   expect(metrics()).toMatchObject({ publicTripsUnfilteredEmpty: true, searchboxCount: 0 })
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
   expect(container.querySelector('[data-testid="public-trips-organize-account-hint"]')).not.toBeNull()
-  const browseRoutes = container.querySelector<HTMLButtonElement>('[data-testid="public-trips-browse-routes"]')!
-  expect(browseRoutes).not.toBeNull()
-  expect(container.textContent).toContain('trips:components.trips.PublicTripsCatalog.route_catalog_ideas')
-  await ReactActual.act(async () => browseRoutes.click())
-  expect(mockPush).toHaveBeenCalledWith('/search')
+  expect(listing()).not.toBeNull()
+  expect(container.textContent).toContain('tripsStatic:publicCatalog.empty.title')
+  expect(container.textContent).toContain('tripsStatic:publicCatalog.empty.description')
+  expect(listing().textContent).toContain('tripsStatic:publicCatalog.empty.createListing')
+  await ReactActual.act(async () => listing().click())
+  expect(mockPush.mock.calls).toEqual([['/trips/plan/create?planner_source=navigation']])
 })
 
+const listing = () => container.querySelector<HTMLButtonElement>('[data-testid="public-trips-create-listing"]')!
 const organizer = () => container.querySelector<HTMLButtonElement>('[data-testid="public-trips-organize"]')!
 const accountHint = () => container.querySelector('[data-testid="public-trips-organize-account-hint"]')
 
@@ -156,8 +158,11 @@ it('enables organizer navigation only after a resolved guest can see the account
   await ReactActual.act(async () => root.render(ReactActual.createElement(Catalog)))
   expect(accountHint()).toBeNull()
   expect(organizer().disabled).toBe(true)
-  expect(container.querySelector('[data-testid="public-trips-browse-routes"]')).not.toBeNull()
-  await ReactActual.act(async () => organizer().click())
+  expect(listing().disabled).toBe(true)
+  await ReactActual.act(async () => {
+    organizer().click()
+    listing().click()
+  })
   expect(mockPush).not.toHaveBeenCalled()
 
   await ReactActual.act(async () => {
@@ -166,15 +171,26 @@ it('enables organizer navigation only after a resolved guest can see the account
   })
   expect(accountHint()).not.toBeNull()
   expect(organizer().disabled).toBe(false)
-  await ReactActual.act(async () => organizer().click())
-  expect(mockPush.mock.calls).toEqual([['/trips/plan/create?planner_source=navigation']])
+  expect(listing().disabled).toBe(false)
+  await ReactActual.act(async () => {
+    organizer().click()
+    listing().click()
+  })
+  expect(mockPush.mock.calls).toEqual([
+    ['/trips/plan/create?planner_source=navigation'],
+    ['/trips/plan/create?planner_source=navigation'],
+  ])
 })
 
-it('keeps the normal organizer entry without a guest hint after restoring an account', async () => {
+it('opens the organizer for a signed-in user from the empty state without a guest hint', async () => {
+  mockResult.data = []
   mockAuth = { authReady: true, isAuthenticated: true }
   await ReactActual.act(async () => root.render(ReactActual.createElement(Catalog)))
   expect(accountHint()).toBeNull()
   expect(organizer().disabled).toBe(false)
+  expect(listing().disabled).toBe(false)
+  await ReactActual.act(async () => listing().click())
+  expect(mockPush.mock.calls).toEqual([['/trips/plan/create?planner_source=navigation']])
 })
 
 it.each([
@@ -186,7 +202,7 @@ it.each([
   await ReactActual.act(async () => root.render(ReactActual.createElement(Catalog)))
   expect(container.querySelector('[data-testid="public-trips-loading"]') !== null).toBe(result.isPending)
   expect(metrics().publicTripsUnfilteredEmpty).toBe(false)
-  expect(container.querySelector('[data-testid="public-trips-browse-routes"]')).toBeNull()
+  expect(container.querySelector('[data-testid="public-trips-create-listing"]')).toBeNull()
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips).join()).toContain('searchboxCount ожидалось 1, стало 0')
 })
 
@@ -195,8 +211,8 @@ it('actual filtered empty results retain the search and cannot claim the no-cont
   mockResult.data = []
   await ReactActual.act(async () => container.querySelector<HTMLButtonElement>('[data-testid="catalog-filter-mock"]')!.click())
   expect(container.querySelector('[data-testid="public-trips-reset-empty"]')).not.toBeNull()
-  expect(container.querySelector('[data-testid="public-trips-browse-routes"]')).toBeNull()
-  expect(container.textContent).not.toContain('trips:components.trips.PublicTripsCatalog.route_catalog_ideas')
+  expect(container.querySelector('[data-testid="public-trips-create-listing"]')).toBeNull()
+  expect(container.textContent).not.toContain('tripsStatic:publicCatalog.empty.description')
   expect(metrics()).toMatchObject({ publicTripsUnfilteredEmpty: false, searchboxCount: 1 })
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
 })

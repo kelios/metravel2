@@ -1,4 +1,7 @@
 export const tripsStaticResources = {
+  "publicCatalog.empty.title": "Поки немає відкритих поїздок",
+  "publicCatalog.empty.description": "Запропонуйте свою поїздку, щоб інші мандрівники могли подати заявку.",
+  "publicCatalog.empty.createListing": "Створити оголошення",
   "plan.siteSearch.noCoordinates": "У статті немає координат. Додайте точку через пошук за адресою або за координатами.",
   "plan.siteSearch.detailError": "Не вдалося завантажити координати статті. Спробуйте вибрати її ще раз.",
   "tripApply.disclaimer": "MeTravel не організує поїздки та не є їх учасником. Це майданчик для знайомства супутників — всі домовленості, оплата та відповідальність залишаються на учасниках.",

@@ -1,4 +1,7 @@
 export const tripsStaticResources = {
+  "publicCatalog.empty.title": "Nie ma jeszcze otwartych wyjazdów",
+  "publicCatalog.empty.description": "Zaproponuj własny wyjazd, aby inni mogli zgłosić chęć udziału.",
+  "publicCatalog.empty.createListing": "Dodaj ogłoszenie o wyjeździe",
   "plan.siteSearch.noCoordinates": "Artykuł nie ma współrzędnych. Dodaj punkt przez wyszukiwanie adresu lub za pomocą współrzędnych.",
   "plan.siteSearch.detailError": "Nie udało się pobrać współrzędnych artykułu. Spróbuj wybrać go ponownie.",
   "tripApply.disclaimer": "MeTravel nie organizuje ani nie uczestniczy w podróżach. Jest to platforma do spotkań z innymi podróżnikami – wszystkie umowy, płatności i odpowiedzialność pozostają po stronie uczestników.",

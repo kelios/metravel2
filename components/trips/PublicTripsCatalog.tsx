@@ -87,6 +87,11 @@ function PublicTripsCatalog() {
     (filterOptionTrips.length > 0 || hasActiveQuery);
 
   const openTrip = (trip: PublicTrip) => router.push(`/trips/${trip.id}`);
+  const openOrganizer = () => {
+    const auth = useAuthStore.getState();
+    if (!authReady || !auth.authReady) return;
+    router.push(beginTripPlannerEntry('/trips/plan/create', auth.isAuthenticated, 'navigation') as never);
+  };
   const resetFilters = () => setFilters({});
   const resetSearchAndFilters = () => {
     setSearchQuery('');
@@ -102,11 +107,7 @@ function PublicTripsCatalog() {
       // Don't let the organizer route preempt the account disclosure while the
       // session is still restoring. Browsing the public catalog stays available.
       disabled: !authReady,
-      onPress: () => {
-        const auth = useAuthStore.getState();
-        if (!authReady || !auth.authReady) return;
-        router.push(beginTripPlannerEntry('/trips/plan/create', auth.isAuthenticated, 'navigation') as never);
-      },
+      onPress: openOrganizer,
       testID: 'public-trips-organize',
     },
   });
@@ -208,18 +209,19 @@ function PublicTripsCatalog() {
               icon={hasActiveQuery ? 'search' : 'compass'}
               title={hasActiveQuery
                 ? i18nT('trips:components.trips.PublicTripsCatalog.nichego_ne_naydeno_sbroste_poisk_ili_filtry_06382c80')
-                : i18nT('trips:components.trips.PublicTripsCatalog.poka_net_otkrytyh_poezdok_zaglyanite_pozzhe_fdb683cb')}
+                : i18nT('tripsStatic:publicCatalog.empty.title')}
               description={hasActiveQuery
                 ? undefined
-                : i18nT('trips:components.trips.PublicTripsCatalog.route_catalog_ideas')}
+                : i18nT('tripsStatic:publicCatalog.empty.description')}
               action={hasActiveQuery ? {
                 label: i18nT('trips:components.trips.PublicTripsCatalog.sbrosit_09d93db0'),
                 onPress: resetSearchAndFilters,
                 testID: 'public-trips-reset-empty',
               } : {
-                label: i18nT('trips:components.trips.PublicTripsCatalog.browse_routes'),
-                onPress: () => router.push('/search'),
-                testID: 'public-trips-browse-routes',
+                label: i18nT('tripsStatic:publicCatalog.empty.createListing'),
+                onPress: openOrganizer,
+                disabled: !authReady,
+                testID: 'public-trips-create-listing',
               }}
               testID="public-trips-empty"
             />

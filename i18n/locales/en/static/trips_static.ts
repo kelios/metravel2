@@ -1,4 +1,7 @@
 export const tripsStaticResources = {
+  "publicCatalog.empty.title": "No open trips yet",
+  "publicCatalog.empty.description": "List a trip so other travelers can apply to join.",
+  "publicCatalog.empty.createListing": "Create a trip listing",
   "plan.siteSearch.noCoordinates": "This article has no coordinates. Add a point using address search or coordinates.",
   "plan.siteSearch.detailError": "Could not load the article coordinates. Try selecting it again.",
   "tripApply.disclaimer": "MeTravel does not organize or participate in travel. This is a platform for meeting fellow travelers - all agreements, payment and responsibility remain with the participants.",
