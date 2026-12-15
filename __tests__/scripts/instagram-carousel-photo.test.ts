@@ -31,14 +31,22 @@ describe('make-carousel: тип photo', () => {
     return { ...run, written }
   }
 
-  it('падает на 9 словах в title и не пишет ни одного слайда', () => {
-    const run = build('title-9', [
+  it('падает на 13 словах в title и не пишет ни одного слайда', () => {
+    const run = build('title-13', [
       { type: 'bare' },
-      { type: 'photo', title: 'Один два три четыре пять шесть семь восемь девять' },
+      { type: 'photo', title: 'Один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать тринадцать' },
     ])
     expect(run.status).not.toBe(0)
-    expect(run.stderr).toContain('в title 9 слов, максимум 8')
+    expect(run.stderr).toContain('в title 13 слов, максимум 12')
     expect(run.written).toEqual([])
+  })
+
+  it('падает, когда title и body вместе длиннее 25 слов (F2, канон §12)', () => {
+    const run = build('total-26', [
+      { type: 'photo', title: 'Раз два три четыре пять шесть семь восемь девять десять одиннадцать', body: 'Раз два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать тринадцать четырнадцать пятнадцать' },
+    ])
+    expect(run.status).not.toBe(0)
+    expect(run.stderr).toContain('на слайде 26 слов, максимум 25')
   })
 
   it('падает на 16 словах в body; тире и время 10:20 считаются как в тексте слайда', () => {
@@ -73,7 +81,7 @@ describe('make-carousel: тип photo', () => {
 
   ;(hasFonts ? it : it.skip)('собирает photo на пределе лимитов, bare и light в слайды 1080×1350', () => {
     const run = build('ok', [
-      { type: 'photo', role: 'cover', kicker: 'Польша', title: 'Один два три четыре пять шесть семь восемь' },
+      { type: 'photo', role: 'cover', kicker: 'Польша', title: 'Один два три четыре пять шесть семь восемь девять десять' },
       { type: 'photo', title: 'Зимой целься в приют, не в перевал', body: 'Первый автобус приходит в 10:20 — до заката успеешь только сюда' },
       { type: 'photo', theme: 'light', title: 'До башни дошли без снега' },
       { type: 'bare' },

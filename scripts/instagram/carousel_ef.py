@@ -16,11 +16,11 @@ F — наш день: снимок в белой рамке с датой на 
 
 Фото-шаблон (решение владельца 28.11.2026, аудит audit-2026-11, раздел 2, п. 4–5: в октябре сохраняли посты
 с фото на весь кадр и коротким заголовком, а не плашку E + F с 50–70 словами):
-  {"type": "photo", "image", "title" (до 8 слов), "kicker"?, "body"? (одна фраза до 15 слов),
+  {"type": "photo", "image", "title" (до 12 слов), "kicker"?, "body"? (одна фраза до 15 слов, всего до 25),
    "role"?: "cover" (заголовок 84→72 px, без счётчика в подвале) | "scene" (60→56 px), "focus"?, "crop"?,
    "theme"?: "dark" (по умолчанию: тёмный градиент, белый текст) | "light" (кремовый градиент, тёмный текст)}
   {"type": "bare", "image", "focus"?, "crop"?} — только фото и подвал на лёгком затемнении.
-  Текст photo — только в нижней трети: блок выше PHOTO_TEXT_TOP или больше 8/15 слов — сборка падает.
+  Текст photo — только в нижней трети: блок выше PHOTO_TEXT_TOP или больше 12/15 слов или 25 всего — сборка падает.
   Объект кадра держать в верхних двух третях: "focus" двигает окно по вертикали, "crop" — по горизонтали.
 """
 import json
@@ -293,7 +293,7 @@ def slide_f(spec):
     return im, None
 
 
-PHOTO_TITLE_MAX, PHOTO_BODY_MAX = 8, 15
+PHOTO_TITLE_MAX, PHOTO_BODY_MAX, PHOTO_TEXT_MAX = 12, 15, 25  # канон §12 (15.12.2026): заголовок — начало целой фразы; всего — F2
 PHOTO_TEXT_TOP = 900      # верх заголовка photo: не выше нижней трети кадра (1350 / 3 * 2)
 PHOTO_KICKER_ALLOWANCE = 30  # кикер над заголовком может выступить на строку выше трети
 PHOTO_TEXT_BOTTOM = 1226  # низ текста: над подвалом footer_c (птичка на y 1262)
@@ -325,6 +325,9 @@ def photo_limits(spec):
     n = count_words(spec.get("body"))
     if n > PHOTO_BODY_MAX:
         raise SystemExit(f"{name}: в body {n} слов, максимум {PHOTO_BODY_MAX} — одна короткая фраза, остальное в подпись")
+    n = count_words(title) + n
+    if n > PHOTO_TEXT_MAX:
+        raise SystemExit(f"{name}: на слайде {n} слов, максимум {PHOTO_TEXT_MAX} (F2) — остальное в подпись")
     return photo_fit(spec)
 
 
