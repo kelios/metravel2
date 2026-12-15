@@ -7,6 +7,7 @@ import { trackTripPlannerForm } from '@/utils/tripPlannerAnalytics';
 import MyTripsDashboard from '@/components/trips/MyTripsDashboard';
 
 const mockPush = jest.fn();
+let mockRouterTab: string | string[] | undefined;
 const mockAnalytics = jest.fn();
 jest.mock('@/utils/analytics', () => ({ sendAnalyticsEvent: (...args: unknown[]) => mockAnalytics(...args) }));
 
@@ -16,6 +17,8 @@ jest.mock('expo-router', () => ({
     const React = require('react');
     React.useEffect(() => cb(), [cb]);
   },
+  usePathname: () => '/trips/my',
+  useLocalSearchParams: () => ({ tab: mockRouterTab }),
 }));
 
 jest.mock('@expo/vector-icons/Feather', () => 'Feather');
@@ -77,6 +80,7 @@ describe('MyTripsDashboard', () => {
   beforeEach(() => {
     useAuthStore.setState({ authReady: true, isAuthenticated: true });
     mockPush.mockClear();
+    mockRouterTab = undefined;
     mockUseTripNotifications.mockClear();
   });
 
@@ -110,6 +114,28 @@ describe('MyTripsDashboard', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/trips');
   });
 
+  it('keeps only a valid shared tab as a local return URL through the guest gate', async () => {
+    const originalOs = Platform.OS;
+    const originalUrl = window.location.href;
+    const originalState = window.history.state;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    useAuthStore.setState({ authReady: true, isAuthenticated: false });
+    try {
+      window.history.replaceState(null, '', '/trips/my?tab=applications&redirect=https://example.com#unrelated');
+      const view = await render(<MyTripsDashboard />);
+      expect(view.queryByTestId('my-trips-segments')).toBeNull();
+      await fireEvent.press(view.getByTestId('my-trips-guest-login'));
+      const returnUrl = () => new URL(String(mockPush.mock.calls.at(-1)?.[0]), 'https://metravel.by').searchParams.get('redirect');
+      expect(returnUrl()).toBe('/trips/my?tab=applications');
+      window.history.replaceState(null, '', '/trips/my?tab=applications&tab=participating');
+      await fireEvent.press(view.getByTestId('my-trips-guest-login'));
+      expect(returnUrl()).toBe('/trips/my');
+    } finally {
+      window.history.replaceState(originalState, '', originalUrl);
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
+    }
+  });
+
   it('does not expose personal panels while authentication is restoring', async () => {
     useAuthStore.setState({ authReady: false, isAuthenticated: false });
     const { getByTestId, queryByTestId } = await render(<MyTripsDashboard />);
@@ -124,6 +150,64 @@ describe('MyTripsDashboard', () => {
     await act(async () => { useAuthStore.setState({ authReady: true, isAuthenticated: true }); });
     expect(queryByTestId('my-trips-guest-gate')).toBeNull();
     expect(getByTestId('my-trips-list-organized')).toBeTruthy();
+  });
+
+  it('restores a web tab from its URL, supports keyboard selection and keeps unrelated URL fields', async () => {
+    const originalOs = Platform.OS;
+    const originalUrl = window.location.href;
+    const originalState = window.history.state;
+    const focus = jest.fn();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    window.history.replaceState({ existing: true }, '', '/trips/my?utm_source=qa&tab=applications#saved');
+    try {
+      const view = await render(<MyTripsDashboard />);
+      const tab = view.getByTestId('my-trips-segment-applications');
+      expect(String(tab.props['aria-selected'])).toBe('true');
+      expect(tab.props['aria-pressed']).toBeUndefined();
+      expect(tab.props['aria-controls']).toBe('my-trips-panel-applications');
+      expect(view.getByTestId('my-trips-panel-applications').props['aria-labelledby']).toBe('my-trips-tab-applications');
+      expect(view.getByTestId('my-trips-applications-list')).toBeTruthy();
+      const target = { ownerDocument: { getElementById: () => ({ focus }) } };
+      await fireEvent(tab, 'keyDown', { key: 'Home', target, currentTarget: target, preventDefault: jest.fn() });
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(view.getByTestId('my-trips-list-organized')).toBeTruthy();
+      expect(window.location.search).toBe('?utm_source=qa');
+      expect(window.location.hash).toBe('#saved');
+      expect(window.history.state).toEqual({ existing: true });
+      await act(async () => {
+        window.history.replaceState(null, '', '/trips/my?tab=participating&tab=applications');
+        window.dispatchEvent(new window.Event('popstate'));
+      });
+      expect(view.getByTestId('my-trips-list-organized')).toBeTruthy();
+      expect(window.location.search).toBe('');
+    } finally {
+      window.history.replaceState(originalState, '', originalUrl);
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
+    }
+  });
+
+  it('seeds the same-path login return before the browser address settles, then honors browser Back', async () => {
+    const originalOs = Platform.OS;
+    const originalUrl = window.location.href;
+    const originalState = window.history.state;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    useAuthStore.setState({ authReady: true, isAuthenticated: false });
+    try {
+      window.history.replaceState(null, '', '/trips/my?utm_source=qa');
+      const view = await render(<MyTripsDashboard />);
+      mockRouterTab = 'applications';
+      await act(async () => { useAuthStore.setState({ authReady: true, isAuthenticated: true }); });
+      expect(view.getByTestId('my-trips-applications-list')).toBeTruthy();
+      expect(window.location.search).toBe('?utm_source=qa');
+      await act(async () => { window.dispatchEvent(new window.Event('popstate')); });
+      expect(view.getByTestId('my-trips-list-organized')).toBeTruthy();
+      mockRouterTab = 'participating';
+      await view.rerender(<MyTripsDashboard />);
+      expect(view.getByTestId('my-trips-list-organized')).toBeTruthy();
+    } finally {
+      window.history.replaceState(originalState, '', originalUrl);
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
+    }
   });
 
   it('uses the Polish term for participation requests in the tab and panel', async () => {

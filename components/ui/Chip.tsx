@@ -1,5 +1,5 @@
 import React, { memo, useId, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View, Platform, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, Platform, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { globalFocusStyles } from '@/styles/globalFocus';
@@ -30,6 +30,12 @@ interface ChipProps {
   iconSlotSize?: number;
   onPress?: (event: GestureResponderEvent) => void;
   nativeID?: string;
+  webPressableProps?: Pick<PressableProps, 'accessibilityRole' | 'onKeyDown'> & {
+    'aria-selected'?: boolean;
+    'aria-pressed'?: boolean;
+    'aria-controls'?: string;
+    tabIndex?: 0 | -1;
+  };
   /** Optional original taxonomy name, kept separate for web language markup. */
   sourceLabel?: { text: string; language: string };
   testID?: string;
@@ -50,6 +56,7 @@ function Chip({
   iconSlotSize,
   onPress,
   nativeID,
+  webPressableProps,
   sourceLabel,
   testID,
   disabled = false,
@@ -141,12 +148,12 @@ function Chip({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected, disabled }}
+      // RN-Web does not map accessibilityState.selected for toggle buttons.
+      aria-pressed={selected}
+      {...webPressableProps}
       accessibilityLabel={qualifiedNameId ? undefined : label}
       {...(qualifiedNameId ? webAccessibilityProps({ 'aria-labelledby': qualifiedNameId }) : null)}
-      accessibilityState={{ selected, disabled }}
-      // Чип — toggle-кнопка: aria-pressed корректно озвучивает выбор. accessibilityState
-      // не маппится в aria в RN Web (Expo 55), поэтому дублируем прямым aria-pressed.
-      aria-pressed={selected}
       onPress={onPress}
       disabled={disabled}
       testID={testID}

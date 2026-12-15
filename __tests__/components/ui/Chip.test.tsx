@@ -97,6 +97,19 @@ describe('Chip', () => {
     expect(chip.props.accessibilityState.selected).toBe(false);
   });
 
+  it('keeps ordinary web chips as toggle buttons with aria-pressed and no tab semantics', async () => {
+    const { getByRole, queryByRole, rerender } = await render(<Chip label="Filter" selected />);
+    expect(getByRole('button').props['aria-pressed']).toBe(true);
+    expect(getByRole('button').props['aria-controls']).toBeUndefined();
+
+    expect(queryByRole('tab')).toBeNull();
+
+    await rerender(<Chip label="Filter" selected={false} />);
+    expect(getByRole('button').props['aria-pressed']).toBe(false);
+    expect(getByRole('button').props['aria-controls']).toBeUndefined();
+    expect(queryByRole('tab')).toBeNull();
+  });
+
   it('has correct accessibility label', async () => {
     const { getByLabelText } = await render(
       <Chip label="Test Chip" onPress={() => {}} />
