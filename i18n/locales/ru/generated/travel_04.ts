@@ -619,4 +619,6 @@ export const travelGenerated4 = {
   "components.travel.details.sections.TravelAdventTeaserLine.todayDoor": "Сегодня открыта дверца {{day}} в адвент-календаре",
   "components.travel.details.sections.TravelAdventTeaserLine.campaign": "Адвент-календарь путешественника: подарки ещё ждут",
   "components.listTravel.ModernFilters.anyYearPlaceholder": "Любой год",
+  "components.listTravel.ModernFilters.yearInvalidRange": "Введите год от {{min}} до {{max}}.",
+  "components.listTravel.ModernFilters.yearAppliedResult": "В выдаче пока применён год {{year}}.",
 } as const

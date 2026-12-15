@@ -21,6 +21,7 @@ interface SidebarFiltersProps {
   isMeTravel?: boolean
   setSearch: (value: string) => void
   resetFilters: () => void
+  yearResetRevision?: number
   isVisible?: boolean
   isLoading?: boolean
   isError?: boolean
@@ -49,6 +50,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
     isMeTravel = false,
     setSearch,
     resetFilters,
+    yearResetRevision,
     isVisible = true,
     isLoading = false,
     isError = false,
@@ -129,6 +131,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
         onFilterChange={handleFilterChange}
         onResetGroup={handleResetGroup}
         onClearAll={handleClearAll}
+        yearResetRevision={yearResetRevision}
         resultsCount={hasResultsError ? undefined : total}
         resultsLoading={hasResultsLoading}
         isLoading={isLoading}

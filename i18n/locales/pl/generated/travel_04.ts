@@ -619,4 +619,6 @@ export const travelGenerated4 = {
   "components.travel.details.sections.TravelAdventTeaserLine.todayDoor": "Dziś otwarte okienko {{day}} w kalendarzu adwentowym",
   "components.travel.details.sections.TravelAdventTeaserLine.campaign": "Kalendarz adwentowy podróżnika: prezenty wciąż czekają",
   "components.listTravel.ModernFilters.anyYearPlaceholder": "Dowolny rok",
+  "components.listTravel.ModernFilters.yearInvalidRange": "Wpisz rok od {{min}} do {{max}}.",
+  "components.listTravel.ModernFilters.yearAppliedResult": "W wynikach nadal obowiązuje filtr roku {{year}}.",
 } as const

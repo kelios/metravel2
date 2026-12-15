@@ -131,6 +131,7 @@ interface ModernFiltersProps {
   onFilterChange: (groupKey: string, optionId: string) => void;
   onResetGroup: (groupKey: string, values: string[]) => void;
   onClearAll: () => void;
+  yearResetRevision?: number;
   clearAllLabel?: string;
   resultsCount?: number;
   resultsLoading?: boolean;
@@ -166,6 +167,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
   onFilterChange,
   onResetGroup,
   onClearAll,
+  yearResetRevision,
   clearAllLabel,
   resultsCount,
   resultsLoading = false,
@@ -206,6 +208,11 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
     isLoading,
     isNarrowWeb: useOverlayChrome,
   });
+  const [localYearResetRevision, setLocalYearResetRevision] = useState(0);
+  const handleClearAll = () => {
+    if (yearResetRevision === undefined) setLocalYearResetRevision((previous) => previous + 1);
+    onClearAll();
+  };
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
     // На десктопе раскрываем первые 2 группы фильтров по умолчанию для улучшения обнаруживаемости.
     // На мобильном и в overlay-режиме все свёрнуты — экономим место.
@@ -407,11 +414,11 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                 // Узкий сайдбар: с паддингом `sm` по умолчанию кнопка отнимала у
                 // чипа «455 маршрутов» место и он обрезался до «455 мар…» (#3918).
                 style={styles.clearAllCompact}
-                onPress={onClearAll}
+                onPress={handleClearAll}
               />
             ) : (
               <Pressable
-                onPress={onClearAll}
+                onPress={handleClearAll}
                 style={({ hovered, pressed }) => [
                   styles.clearButton,
                   (hovered || pressed) && styles.clearButtonPressed,
@@ -556,7 +563,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
 
         {/* Year (always visible, not inside the scrollable list) */}
         {onYearChange && (
-          <YearFilterInput year={year} onYearChange={onYearChange} styles={styles} colors={colors} />
+          <YearFilterInput key={yearResetRevision ?? localYearResetRevision} year={year} onYearChange={onYearChange} styles={styles} colors={colors} />
         )}
       </View>
 
@@ -709,7 +716,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
               label={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_325adc51')}
               accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_filtry_value1_7c7447fa', { value1: activeFiltersCount })}
               variant="ghost"
-              onPress={onClearAll}
+              onPress={handleClearAll}
             />
           ) : (
             <Pressable
@@ -717,7 +724,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                 styles.resetMobileButton,
                 (hovered || pressed) && styles.resetMobileButtonPressed,
               ]}
-              onPress={onClearAll}
+              onPress={handleClearAll}
               accessibilityRole="button"
               accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_filtry_value1_7c7447fa', { value1: activeFiltersCount })}
             >

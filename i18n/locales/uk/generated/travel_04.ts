@@ -619,4 +619,6 @@ export const travelGenerated4 = {
   "components.travel.details.sections.TravelAdventTeaserLine.todayDoor": "Сьогодні відчинено дверцята {{day}} в адвент-календарі",
   "components.travel.details.sections.TravelAdventTeaserLine.campaign": "Адвент-календар мандрівника: подарунки ще чекають",
   "components.listTravel.ModernFilters.anyYearPlaceholder": "Будь-який рік",
+  "components.listTravel.ModernFilters.yearInvalidRange": "Введіть рік від {{min}} до {{max}}.",
+  "components.listTravel.ModernFilters.yearAppliedResult": "У результатах досі застосовано фільтр за {{year}} рік.",
 } as const

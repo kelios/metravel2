@@ -1,10 +1,10 @@
-import { memo, useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { memo, useEffect, useId, useState } from 'react';
+import { Platform, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
-import { translate as i18nT } from '@/i18n';
+import { useTranslation } from '@/i18n/LocaleProvider';
 import type { useThemedColors } from '@/hooks/useTheme';
-import { normalizeCatalogYear } from '@/components/listTravel/utils/catalogYear';
+import { CATALOG_YEAR_MIN, getCatalogYearMax, normalizeCatalogYear } from '@/components/listTravel/utils/catalogYear';
 import type { createModernFiltersStyles } from './modernFiltersStyles';
 
 type ModernFiltersStyles = ReturnType<typeof createModernFiltersStyles>;
@@ -16,24 +16,26 @@ interface YearFilterInputProps {
   colors: ReturnType<typeof useThemedColors>;
 }
 
-/**
- * #3723: поле держит набранный текст у себя, а наружу (выдача, адрес, чип)
- * отдаёт только допустимый полный год или очистку. Пока набрано «202» или
- * «9999», условие каталога остаётся прежним; уход из поля возвращает в него
- * действующий год.
- */
+// Keep the draft separate from applied catalog state. An invalid edit must
+// neither change the query nor disappear when focus leaves the field.
 const YearFilterInput = memo(({ year, onYearChange, styles, colors }: YearFilterInputProps) => {
+  const { t } = useTranslation();
+  const errorId = useId();
   const appliedYear = year ? String(year) : '';
   const [draft, setDraft] = useState(appliedYear);
   const [focused, setFocused] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const invalid = Boolean(draft && (attempted || draft.length === 4) && !normalizeCatalogYear(draft));
 
   useEffect(() => {
     setDraft(appliedYear);
+    setAttempted(false);
   }, [appliedYear]);
 
   const handleChangeText = (text: string) => {
     const cleaned = text.replace(/[^0-9]/g, '').slice(0, 4);
     setDraft(cleaned);
+    setAttempted(false);
     if (!cleaned) {
       if (appliedYear) onYearChange(undefined);
       return;
@@ -47,7 +49,7 @@ const YearFilterInput = memo(({ year, onYearChange, styles, colors }: YearFilter
       <View style={styles.yearInlineRow}>
         <View style={styles.yearLabelContainer}>
           <Feather name="calendar" size={16} color={colors.textSecondary} />
-          <Text style={styles.yearLabel}>{i18nT('travel:components.listTravel.ModernFilters.god_ad7f26e4')}</Text>
+          <Text style={styles.yearLabel}>{t('travel:components.listTravel.ModernFilters.god_ad7f26e4')}</Text>
         </View>
         <TextInput
           value={draft}
@@ -55,16 +57,30 @@ const YearFilterInput = memo(({ year, onYearChange, styles, colors }: YearFilter
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);
-            setDraft(appliedYear);
+            setAttempted(true);
           }}
-          placeholder={i18nT('travel:components.listTravel.ModernFilters.anyYearPlaceholder')}
+          onSubmitEditing={() => setAttempted(true)}
+          placeholder={t('travel:components.listTravel.ModernFilters.anyYearPlaceholder')}
           placeholderTextColor={colors.textMuted}
           keyboardType="numeric"
           maxLength={4}
           style={[styles.yearInput, focused && styles.yearInputFocused]}
-          accessibilityLabel={i18nT('travel:components.listTravel.ModernFilters.filtr_po_godu_95020f4a')}
+          accessibilityLabel={t('travel:components.listTravel.ModernFilters.filtr_po_godu_95020f4a')}
+          {...(Platform.OS === 'web' && invalid ? { 'aria-invalid': true, 'aria-describedby': errorId } : {})}
         />
       </View>
+      {invalid && (
+        <View nativeID={errorId} accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.yearGroupContent}>
+          <Text style={{ color: colors.dangerDark }}>
+            {t('travel:components.listTravel.ModernFilters.yearInvalidRange', { min: CATALOG_YEAR_MIN, max: getCatalogYearMax() })}
+          </Text>
+          {appliedYear ? (
+            <Text style={{ color: colors.textSecondary }}>
+              {t('travel:components.listTravel.ModernFilters.yearAppliedResult', { year: appliedYear })}
+            </Text>
+          ) : null}
+        </View>
+      )}
     </View>
   );
 });

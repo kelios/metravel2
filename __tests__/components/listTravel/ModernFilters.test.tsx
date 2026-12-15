@@ -411,7 +411,7 @@ describe('ModernFilters Component', () => {
     };
     const yearInput = () => screen.getByLabelText('Фильтр по году');
 
-    it('keeps the applied year while the user edits it and restores it on blur', async () => {
+    it('retains an invalid draft on submit and blur without changing the applied query', async () => {
       await renderWithProviders(<YearHarness initialYear="2025" onYearChange={mockOnYearChange} />);
 
       await fireEvent.changeText(yearInput(), '202');
@@ -420,8 +420,46 @@ describe('ModernFilters Component', () => {
       await fireEvent.changeText(yearInput(), '1899');
       expect(mockOnYearChange).not.toHaveBeenCalled();
 
+      await fireEvent(yearInput(), 'submitEditing');
       await fireEvent(yearInput(), 'blur');
-      expect(yearInput().props.value).toBe('2025');
+      expect(yearInput().props.value).toBe('1899');
+      expect(screen.getByText(`Введите год от 1900 до ${new Date().getFullYear() + 1}.`)).toBeTruthy();
+      expect(screen.getByText('В выдаче пока применён год 2025.')).toBeTruthy();
+      expect(mockOnYearChange).not.toHaveBeenCalled();
+
+      await fireEvent.changeText(yearInput(), '2024');
+      expect(mockOnYearChange).toHaveBeenLastCalledWith('2024');
+      expect(screen.queryByText('В выдаче пока применён год 2025.')).toBeNull();
+    });
+
+    it.each([false, true])('clears an unapplied draft with Clear All (shared revision: %s)', async (sharedRevision) => {
+      const ClearHarness = () => {
+        const [revision, setRevision] = React.useState(0);
+        return (
+          <ModernFilters
+            filterGroups={mockFilterGroups}
+            selectedFilters={revision === 0 ? { categories: ['1'] } : {}}
+            onFilterChange={mockOnFilterChange}
+            onResetGroup={mockOnResetGroup}
+            onClearAll={() => {
+              mockOnClearAll();
+              setRevision((value) => value + 1);
+            }}
+            yearResetRevision={sharedRevision ? revision : undefined}
+            onYearChange={mockOnYearChange}
+          />
+        );
+      };
+      await renderWithProviders(<ClearHarness />);
+      await fireEvent.changeText(yearInput(), '202');
+      expect(screen.queryByText(/Введите год от/)).toBeNull();
+      await fireEvent.changeText(yearInput(), '9999');
+      expect(screen.getByText(/Введите год от/)).toBeTruthy();
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Очистить все фильтры (1)' }));
+      expect(yearInput().props.value).toBe('');
+      expect(screen.queryByText(/Введите год от/)).toBeNull();
+      expect(mockOnClearAll).toHaveBeenCalledTimes(1);
       expect(mockOnYearChange).not.toHaveBeenCalled();
     });
 

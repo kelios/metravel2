@@ -329,10 +329,15 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
 
 
     /* Loading helpers */
+    const [yearResetRevision, setYearResetRevision] = useState(0);
+    const resetCatalogFilters = useCallback(() => {
+      resetFilters();
+      setYearResetRevision((previous) => previous + 1);
+    }, [resetFilters]);
     const handleClearAll = useCallback(() => {
       setSearch('');
-      resetFilters();
-    }, [resetFilters]);
+      resetCatalogFilters();
+    }, [resetCatalogFilters]);
 
     const handleCloseFilters = useCallback(() => setShowFilters(false), []);
     const handleOpenFilters = useCallback(() => setShowFilters(true), []);
@@ -789,7 +794,8 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         isSuper,
         isMeTravel,
         setSearch,
-        resetFilters,
+        resetFilters: resetCatalogFilters,
+        yearResetRevision,
         isVisible: !usesOverlaySidebar || showFilters,
         isLoading: filterOptionsLoading || facetCountsPending,
         isError: hasFilterOptionsError,

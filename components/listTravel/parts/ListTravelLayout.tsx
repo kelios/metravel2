@@ -27,6 +27,7 @@ type ListTravelLayoutProps = {
     | 'isMeTravel'
     | 'setSearch'
     | 'resetFilters'
+    | 'yearResetRevision'
     | 'isVisible'
     | 'isLoading'
     | 'isError'

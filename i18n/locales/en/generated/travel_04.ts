@@ -619,4 +619,6 @@ export const travelGenerated4 = {
   "components.travel.details.sections.TravelAdventTeaserLine.todayDoor": "Door {{day}} of the advent calendar is open today",
   "components.travel.details.sections.TravelAdventTeaserLine.campaign": "Traveller's advent calendar: gifts are still waiting",
   "components.listTravel.ModernFilters.anyYearPlaceholder": "Any year",
+  "components.listTravel.ModernFilters.yearInvalidRange": "Enter a year from {{min}} to {{max}}.",
+  "components.listTravel.ModernFilters.yearAppliedResult": "The results are still filtered by {{year}}.",
 } as const
