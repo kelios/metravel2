@@ -14,7 +14,8 @@ const {
 // until their flex bases no longer fit. Below that content width the band wraps
 // with a 12px row gap. The 76px header min-height already covers one 62px band,
 // so the first frame has to reserve the extra 38px or the intro jumps (#belarus).
-const DESKTOP_SEARCH_ONE_ROW_MIN = 900
+// The field needs 240px; actions, gaps and gutters take the remaining 730px.
+const DESKTOP_SEARCH_ONE_ROW_MIN = 970
 const WRAPPED_DESKTOP_SEARCH_EXTRA =
   DESIGN_TOKENS.spacing.xxs * 2 + 2 + 40 + DESIGN_TOKENS.spacing.sm + 52 - headerMinDesktop
 

@@ -76,8 +76,11 @@ export function CommentsSection({
   );
 
   if (isLoadingFrame) {
+    // On web the loading div becomes a section (role="region"). Remount the
+    // View so RN Web's mount-only ResizeObserver follows the new DOM node.
     return (
       <View
+        key={Platform.OS === 'web' ? 'comments-loading' : undefined}
         nativeID="comments"
         style={styles.centerContainer}
         testID="comments-skeleton"

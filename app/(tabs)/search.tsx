@@ -24,7 +24,11 @@ import { SearchCatalogPageContext } from '@/components/listTravel/searchCatalogP
 // #3567: «Откуда едем?» грузится вместе с лентой, а не в раннем бандле маршрута.
 const DepartureOriginPicker = lazy(() => import('@/components/listTravel/DepartureOriginPicker'))
 const departureOriginIntro = (
-  <Suspense fallback={<View style={{ minHeight: 44 }} />}>
+  // Reserve the collapsed picker as well as its height. An empty flex item
+  // otherwise lets the catalogue links occupy a row they cannot keep.
+  <Suspense fallback={
+    <View style={[{ minHeight: 44 }, Platform.OS === 'web' && { width: 290, maxWidth: '100%' }]} />
+  }>
     <DepartureOriginPicker />
   </Suspense>
 )

@@ -1,3 +1,4 @@
+import type { FilterDictionaries } from '../types/types';
 import { test, expect } from './fixtures';
 import { preacceptCookies } from './helpers/navigation';
 import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth';
@@ -395,8 +396,8 @@ test.describe('User points', () => {
           month: [],
           over_nights_stay: [],
           transports: [],
-          year: '',
-        }),
+          sortings: [],
+        } satisfies FilterDictionaries),
       });
     });
 

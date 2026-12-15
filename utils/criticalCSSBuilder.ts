@@ -173,6 +173,7 @@ export function buildCriticalCSS(): string {
     '  [data-header-context-fallback="travel"]{display:none !important;height:0 !important;min-height:0 !important}',
     '  [data-header-context-fallback="quest"]{display:none !important;height:0 !important;min-height:0 !important}',
     '}',
+    '  [data-testid="places-desktop-clear-reserve"]{visibility:hidden!important}',
     // #1334: `/places` есть в статическом HTML, а ширины окна до гидратации нет
     // (SSR-снимок даёт width=0 -> desktop-раскладка). Раньше компактная панель
     // поиска появлялась только после гидратации и опускала ScrollView каталога
@@ -186,6 +187,7 @@ export function buildCriticalCSS(): string {
     // URL intent can commit before React measures the viewport. The same media
     // owner must keep its desktop action out of the compact first frame.
     '  [data-testid="places-desktop-clear-categories"]{display:none !important}',
+    '  [data-testid="places-desktop-clear-reserve"]{display:none !important}',
     // The width-0 static snapshot still owns desktop RNW classes. Bring every
     // above-fold box to the compact geometry before first paint. Scope these
     // overrides to that snapshot: after hydration the compact sidebar is an

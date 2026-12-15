@@ -169,6 +169,7 @@ test.describe('кадр до гидратации (#2170)', () => {
     await page.route(APP_SCRIPTS, (route) => route.abort())
 
     await page.goto('/quests', { waitUntil: 'load' })
+    await expect(page.getByTestId('quests-seo-faq')).toBeVisible()
     await page.waitForFunction(ICON_FONT_READY, null, { timeout: 30_000 })
     // Разметку приложения открывает класс `rnw-styles-ready` (два кадра после
     // таблицы стилей): локально шрифт успевает раньше, и корень ещё скрыт.
@@ -314,6 +315,9 @@ test.describe('кадр до гидратации (#2170)', () => {
 
       const body = page.getByTestId('quests-content-body')
       const topBefore = (await body.boundingBox())?.y
+      const faq = page.getByTestId('quests-seo-faq')
+      await expect(faq).toBeAttached()
+      await expect(faq).toBeHidden()
 
       releaseCatalog()
       await expect(page.getByTestId('quests-grid')).toBeVisible({
@@ -325,7 +329,7 @@ test.describe('кадр до гидратации (#2170)', () => {
 
       // Короткая выдача поднимает FAQ в видимую область. Дожидаемся отрисовки
       // нового ряда и доставки layout-shift в PerformanceObserver.
-      await expect(page.getByTestId('quests-seo-faq')).toBeVisible()
+      await expect(faq).toBeVisible()
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       const topAfter = (await body.boundingBox())?.y
       expect(topAfter, 'тело каталога не сдвигается при ответе API').toBe(

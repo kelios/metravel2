@@ -284,6 +284,13 @@ describe('buildCriticalCSS: до-гидрационная раскладка /pl
 
   it('keeps the desktop clear action out of compact URL-application frames', () => {
     expect(mobileBlock).toContain('[data-testid="places-desktop-clear-categories"]{display:none !important}')
+    expect(mobileBlock).toContain('[data-testid="places-desktop-clear-reserve"]{display:none !important}')
+  })
+
+  it('reserves the clear action on desktop without showing it before URL intent is applied', () => {
+    const beforeCompactRules = css.slice(0, mobileBlockStart)
+    expect(beforeCompactRules).toContain('[data-testid="places-desktop-clear-reserve"]{visibility:hidden!important}')
+    expect(beforeCompactRules).not.toContain('[data-testid="places-desktop-clear-reserve"]{display:none')
   })
 })
 

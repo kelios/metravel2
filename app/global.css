@@ -854,6 +854,13 @@ select:focus-visible {
   color: var(--color-text);
 }
 
+/* После гидратации FAQ занимает место под фактической выдачей. Пока
+   вместо неё шесть заглушек, нижняя граница списка неизвестна. Без JS
+   сохраняем видимый серверный FAQ. */
+html.app-hydrated [data-testid="quests-grid-skeleton"] ~ [data-quests-seo-slot="faq"] {
+  display: none !important;
+}
+
 @media (min-width: 768px) {
   /* Desktop-шапка каталога — один ряд высотой 36px: заголовок со счётчиком и
      чипами слева, поиск фиксированной ширины справа (QuestsScreen.styles.ts). */

@@ -102,6 +102,7 @@ export default function PlacesScreen() {
     hasCategorySearch,
     hasMorePlaces,
     isInitialLoading,
+    urlParamsApplied,
     isResultsRefreshing,
     hasResultCount,
     scopeStatus,
@@ -410,6 +411,9 @@ export default function PlacesScreen() {
   // width, with the desktop breakpoint deciding when web docks the filters.
   // Both platforms share one results ScrollView.
   const mobileCompact = isCompact
+  // The neutral web shell has no categories until URL intent is applied.
+  // Reserve the localized action so it cannot wrap the entire controls row.
+  const reserveCategoryAction = isWeb && !urlParamsApplied && !selectedCategories.length
   // #1334: до измерения ширины (статический HTML и первый кадр гидратации) на web
   // отдаём ОБЕ шапки каталога — desktop `topBar` внутри скролла и компактную
   // панель над ним. Какая из них видна, решает критический CSS по media-query,
@@ -790,9 +794,10 @@ export default function PlacesScreen() {
                     compact it also keeps the sticky bar to two flexible pills,
                     which is what stops that row from wrapping at ~390px. */}
                 {renderSortMenu(sortMode !== 'default')}
-                {!mobileCompact && selectedCategories.length > 0 ? (
+                {!mobileCompact && (selectedCategories.length > 0 || reserveCategoryAction) ? (
                   <Button
-                    testID="places-desktop-clear-categories"
+                    testID={reserveCategoryAction ? 'places-desktop-clear-reserve' : 'places-desktop-clear-categories'}
+                    disabled={reserveCategoryAction}
                     label={i18nT('map:screens.tabs.PlacesScreen.vse_mesta_e8f3c355')}
                     variant="outline"
                     onPress={handleClearCategories}

@@ -99,6 +99,25 @@ function EmptyState({
   // выталкивают кнопку-действие за первый экран 390×844.
   // compact игнорирует iconSize: иконка 28 в круге 56 одинакова во всех списках (§6).
   const finalIconSize = isCompact ? COMPACT_ICON_SIZE : iconSize ?? (isMobileLayout ? 64 : 96);
+  // The compact search result needs its reset action inside the first
+  // viewport, before the optional hints. Keep visual and Tab order aligned.
+  const actionFirst = Platform.OS === 'web' && isCompact && variant === 'search' && Boolean(action);
+  const suggestionsBlock = suggestions.length > 0 && (
+    <View style={styles.suggestionsContainer}>
+      <Text style={styles.suggestionsTitle}>{i18nT('shared:components.ui.EmptyState.poprobuyte_e633baed')}</Text>
+      <View style={styles.suggestionsList}>
+        {suggestions.map((suggestion, index) => (
+          <Text
+            key={index}
+            style={styles.suggestionText}
+            testID={`empty-state-suggestion-${index}`}
+          >
+            {suggestion}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
   return (
     <View style={styles.container} testID={testID}>
       <View style={[styles.iconContainer, { backgroundColor: variantColorScheme.bg }]}>
@@ -113,22 +132,7 @@ function EmptyState({
         <Text style={[styles.description, { color: colors.textMuted }]}>{description}</Text>
       ) : null}
 
-      {suggestions.length > 0 && (
-        <View style={styles.suggestionsContainer}>
-          <Text style={styles.suggestionsTitle}>{i18nT('shared:components.ui.EmptyState.poprobuyte_e633baed')}</Text>
-          <View style={styles.suggestionsList}>
-            {suggestions.map((suggestion, index) => (
-              <Text
-                key={index}
-                style={styles.suggestionText}
-                testID={`empty-state-suggestion-${index}`}
-              >
-                {suggestion}
-              </Text>
-            ))}
-          </View>
-        </View>
-      )}
+      {!actionFirst && suggestionsBlock}
 
       {/* ✅ UX УЛУЧШЕНИЕ: Примеры для вдохновения */}
       {variant === 'inspire' && examples.length > 0 && (
@@ -203,6 +207,7 @@ function EmptyState({
           />
         ))}
       </View>
+      {actionFirst && suggestionsBlock}
     </View>
   );
 }

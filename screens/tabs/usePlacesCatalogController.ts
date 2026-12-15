@@ -369,6 +369,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     hasCategorySearch: deferredCategoryQuery.trim().length > 0,
     hasMorePlaces: canLoadMore,
     isInitialLoading,
+    urlParamsApplied,
     isResultsRefreshing,
     hasResultCount,
     isScopeLoading,

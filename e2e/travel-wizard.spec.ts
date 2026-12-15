@@ -824,7 +824,9 @@ const verifyPointCategoryRefreshOnReturn = async (page: Page, viewport: 'desktop
     });
     await expect(search).toHaveValue('пла');
     await expect(search).toBeFocused();
-    await expect(page.getByRole('button', { name: 'Добавить категорию «пла»', exact: true })).toBeVisible();
+    // #4237: the ordinary author can select a newly published category, but
+    // cannot create a global one, even for a non-matching prefix.
+    await expect(page.getByRole('button', { name: 'Добавить категорию «пла»', exact: true })).toHaveCount(0);
     const evidenceDir = resolve('.codex-temp/task-1518-apply');
     await mkdir(evidenceDir, { recursive: true });
     await page.screenshot({ path: resolve(evidenceDir, `regression-${viewport}-prefix.png`) });

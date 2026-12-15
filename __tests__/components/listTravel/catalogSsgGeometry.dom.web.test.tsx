@@ -106,8 +106,10 @@ it('aligns the intro with the card gutter and reserves the wrapped desktop searc
   for (const width of [390, 1024, 1280, 1440]) {
     expect(padding(width).horizontal).toBe(geometry.getCatalogViewportGeometry({width}).contentPadding)
   }
-  // 1024 leaves a 728px search row, so the action band wraps (+38). 1280 fits one row.
-  expect(padding(1024).top - padding(1280).top).toBe(38)
+  // At 1280 the wider sidebar leaves 936px. The actions still wrap (+38).
+  for (const width of [1024, 1280, 1310]) {
+    expect(padding(width).top - padding(1320).top).toBe(38)
+  }
   expect(padding(390).top).toBe(padding(767).top)
 })
 

@@ -1,4 +1,4 @@
-it('keeps informational suggestions out of the web focus order and the reset actionable', async () => {
+it.each(['full', 'compact'] as const)('keeps %s search suggestions out of the focus order and the reset actionable', async (density) => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   jest.doMock('@expo/vector-icons/Feather', () => () => null)
@@ -16,7 +16,7 @@ it('keeps informational suggestions out of the web focus order and the reset act
 
   try {
     await act(async () => root.render(createElement(EmptyState, {
-      icon: 'search', title: 'Ничего не найдено', density: 'full', variant: 'search',
+      icon: 'search', title: 'Ничего не найдено', density, variant: 'search',
       suggestions: ['Проверьте написание', 'Попробуйте другие ключевые слова'],
       action: { label: 'Сбросить условия', onPress: onReset },
     })))
@@ -32,6 +32,8 @@ it('keeps informational suggestions out of the web focus order and the reset act
     const buttons = container.querySelectorAll<HTMLElement>('[role="button"], button')
     expect(buttons).toHaveLength(1)
     const reset = buttons[0]
+    const beforeHints = reset.compareDocumentPosition(suggestions[0]) & Node.DOCUMENT_POSITION_FOLLOWING
+    expect(Boolean(beforeHints)).toBe(density === 'compact')
     expect(reset.tagName).toBe('BUTTON')
     expect(reset.getAttribute('aria-label')).toBe('Сбросить условия')
     expect(reset.tabIndex).toBe(0)

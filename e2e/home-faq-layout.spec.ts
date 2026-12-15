@@ -37,7 +37,27 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
       const slot = page.locator(slotSelector)
       const faq = page.getByTestId('home-faq')
       await expect(slot).toBeAttached()
-      await expect(slot).toHaveCSS('min-height', viewport.width === 390 ? '748px' : '922px')
+      const reservedHeight = viewport.width === 390 ? 748 : 922
+      await expect(slot).toHaveCSS('min-height', `${reservedHeight}px`)
+      await expect(faq).toHaveCount(0)
+
+      // Settle the two rails before the FAQ. The inner ScrollView clips
+      // IntersectionObserver's rootMargin. Expose just the start of each rail
+      // and follow its position while placeholders above it change height.
+      const approach = async (stepsBack: 1 | 2, readySelector: string) => {
+        await expect.poll(() => slot.evaluate((node, { stepsBack, readySelector }) => {
+          const scroller = node.closest('[data-home-runtime-layout]')
+          let target: Element | null = node
+          for (let i = 0; i < stepsBack; i++) target = target?.previousElementSibling ?? null
+          if (!scroller || !target) throw new Error('Expected the Home sections before FAQ')
+          const bottom = Math.min(innerHeight, scroller.getBoundingClientRect().bottom)
+          scroller.scrollTop += target.getBoundingClientRect().top - (bottom - 32)
+          return Boolean(target.querySelector(readySelector))
+        }, { stepsBack, readySelector }), { message: `Home rail ready: ${readySelector}` }).toBe(true)
+      }
+      await approach(2, '[data-testid="travel-card-link"],[data-testid="home-empty-home-new-travels"]')
+      await approach(1, '[data-testid="home-no-ideas"]')
+      await expect(page.getByTestId('home-no-ideas')).toBeVisible()
       await expect(faq).toHaveCount(0)
 
       const before = await slot.evaluate(async node => {
@@ -56,6 +76,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
         }
       })
       expect(before.pending, 'the measured first frame contains the FAQ fallback').toBe(true)
+      expect(before.height).toBeGreaterThanOrEqual(reservedHeight)
       await slot.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
       await expect(faq.getByRole('heading', { level: 2 })).toBeVisible()
       const after = await slot.evaluate(async node => {

@@ -130,7 +130,6 @@ export function createQuestFixture(options: QuestFixtureOptions): QuestFixture {
 
   const open = async (page: Page) => {
     let serverRow = freshServerRow()
-    let recommendationsFulfilled = false
     patched.length = 0
 
     await ensureAuthedStorageFallback(page, { userId: '1', userName: 'Quest E2E User' })
@@ -141,7 +140,6 @@ export function createQuestFixture(options: QuestFixtureOptions): QuestFixture {
     await page.route((url) => url.pathname === '/api/travels/near-location/', async (route) => {
       if (route.request().method() !== 'GET') return route.fallback()
       await fulfillJson(route, { results: [], count: 0 })
-      recommendationsFulfilled = true
     })
     // Publication is part of this synthetic quest identity too; the live catalog
     // cannot resolve the fixture slug used by the map and wizard scenarios.
@@ -186,21 +184,10 @@ export function createQuestFixture(options: QuestFixtureOptions): QuestFixture {
     await page.goto(`/quests/${questCity.id}/${questId}`, { waitUntil: 'domcontentloaded' })
     const startButton = page.getByRole('button', { name: 'Начать квест' })
     await expect(startButton).toBeVisible({ timeout: 60_000 })
-    // The empty near-location stub used to be awaited on every intro. Quest
-    // detail now fetches that list only once its anchor is visible, so a 390px
-    // intro never sends the request. Wait for the stub when the anchor is
-    // already on screen; otherwise continue. Response.finished() is not used:
-    // it stalled three parallel specs for 120s with the intro already ready.
-    await expect.poll(async () => {
-      if (recommendationsFulfilled) return 'ready'
-      const anchor = page.getByTestId('quest-travels-anchor')
-      if ((await anchor.count()) === 0) return 'waiting'
-      const inView = await anchor.evaluate((node) => {
-        const box = node.getBoundingClientRect()
-        return box.bottom > 0 && box.top < window.innerHeight && box.width > 0
-      }).catch(() => true)
-      return inView ? 'waiting' : 'ready'
-    }, { timeout: 10_000 }).toBe('ready')
+    // Recommendations load only on intersection. An absent anchor can mean
+    // either a finished empty result or a section that has not mounted yet.
+    // The map spec observes its own requests. Wizard readiness is the start
+    // action followed by account-scoped progress (below).
     await options.beforeStart?.(page)
     await startButton.click()
     await waitForAccountQuestStart(page, questBundle.storage_key, '1')
