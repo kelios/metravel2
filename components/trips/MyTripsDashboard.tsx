@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { beginTripPlannerEntry } from '@/utils/tripPlannerAnalytics';
 import { useAuthStore } from '@/stores/authStore';
@@ -12,6 +12,8 @@ import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/b
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import { useIsScreenHeaderMobile, useScreenHeader } from '@/components/layout/ScreenHeaderContext';
 import Chip from '@/components/ui/Chip';
+import EmptyState from '@/components/ui/EmptyState';
+import { buildExplicitLoginHref } from '@/utils/authNavigation';
 import { useAuthedQuerySettled } from '@/hooks/useAuthedQuerySettled';
 import { useMyPlannedTrips } from '@/hooks/usePlannedTripsApi';
 import { useMyTripApplications, useTripNotifications } from '@/hooks/usePublicTripsApi';
@@ -45,6 +47,8 @@ export default function MyTripsDashboard() {
   const contentPaddingBottom = useScrollBottomPadding(32);
   const styles = useMemo(() => createStyles(colors, contentPaddingBottom), [colors, contentPaddingBottom]);
   const router = useRouter();
+  const authReady = useAuthStore((state) => state.authReady);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const [activeSection, setActiveSection] = useState<DashboardSection>('organized');
   const plannedTripsQuery = useMyPlannedTrips();
   const applicationsQuery = useMyTripApplications();
@@ -98,67 +102,88 @@ export default function MyTripsDashboard() {
       <View style={styles.inner}>
         <ScreenHeader header={header} />
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.segments}
-          testID="my-trips-segments"
-        >
-          <Chip
-            label={i18nT('trips:components.trips.MyTripsDashboard.organizuyu_5d9149a8')}
-            count={organizedCount}
-            countPending={plannedTripsLoading}
-            selected={activeSection === 'organized'}
-            onPress={() => setActiveSection('organized')}
-            icon={<Feather name="briefcase" size={SEGMENT_ICON_SIZE} color={colors.primaryDark} />}
-            iconVisibility="fromTablet"
-            iconSlotSize={SEGMENT_ICON_SIZE}
-            testID="my-trips-segment-organized"
+        {!authReady ? (
+          <ActivityIndicator color={colors.primaryDark} testID="my-trips-auth-loading" />
+        ) : !isAuthenticated ? (
+          <EmptyState
+            density="full"
+            icon="lock"
+            title={i18nT('trips:app.tabs.trips.plan.create.voydite_v_akkaunt_ec929ad4')}
+            action={{
+              label: i18nT('authStatic:authScreen.guest.signIn'),
+              onPress: () => router.push(buildExplicitLoginHref({ redirect: '/trips/my', intent: 'my-trips' }) as never),
+              testID: 'my-trips-guest-login',
+            }}
+            secondaryAction={isHeaderMobile ? {
+              label: i18nT('trips:components.trips.MyTripsDashboard.nayti_poezdku_f3819be3'),
+              onPress: () => router.push('/trips'),
+              testID: 'my-trips-find-cta',
+            } : undefined}
+            testID="my-trips-guest-gate"
           />
-          <Chip
-            label={i18nT('trips:components.trips.MyTripsDashboard.uchastvuyu_37ab4611')}
-            count={participatingCount}
-            countPending={plannedTripsLoading}
-            selected={activeSection === 'participating'}
-            onPress={() => setActiveSection('participating')}
-            icon={<Feather name="users" size={SEGMENT_ICON_SIZE} color={colors.primaryDark} />}
-            iconVisibility="fromTablet"
-            iconSlotSize={SEGMENT_ICON_SIZE}
-            testID="my-trips-segment-participating"
-          />
-          <Chip
-            label={i18nT('trips:components.trips.MyTripsDashboard.zayavki_b21b670c')}
-            count={applications?.length}
-            countPending={applicationsLoading}
-            selected={activeSection === 'applications'}
-            onPress={() => setActiveSection('applications')}
-            icon={<Feather name="send" size={SEGMENT_ICON_SIZE} color={colors.primaryDark} />}
-            iconVisibility="fromTablet"
-            iconSlotSize={SEGMENT_ICON_SIZE}
-            testID="my-trips-segment-applications"
-          />
-        </ScrollView>
+        ) : <>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.segments}
+            testID="my-trips-segments"
+          >
+            <Chip
+              label={i18nT('trips:components.trips.MyTripsDashboard.organizuyu_5d9149a8')}
+              count={organizedCount}
+              countPending={plannedTripsLoading}
+              selected={activeSection === 'organized'}
+              onPress={() => setActiveSection('organized')}
+              icon={<Feather name="briefcase" size={SEGMENT_ICON_SIZE} color={colors.primaryDark} />}
+              iconVisibility="fromTablet"
+              iconSlotSize={SEGMENT_ICON_SIZE}
+              testID="my-trips-segment-organized"
+            />
+            <Chip
+              label={i18nT('trips:components.trips.MyTripsDashboard.uchastvuyu_37ab4611')}
+              count={participatingCount}
+              countPending={plannedTripsLoading}
+              selected={activeSection === 'participating'}
+              onPress={() => setActiveSection('participating')}
+              icon={<Feather name="users" size={SEGMENT_ICON_SIZE} color={colors.primaryDark} />}
+              iconVisibility="fromTablet"
+              iconSlotSize={SEGMENT_ICON_SIZE}
+              testID="my-trips-segment-participating"
+            />
+            <Chip
+              label={i18nT('trips:components.trips.MyTripsDashboard.zayavki_b21b670c')}
+              count={applications?.length}
+              countPending={applicationsLoading}
+              selected={activeSection === 'applications'}
+              onPress={() => setActiveSection('applications')}
+              icon={<Feather name="send" size={SEGMENT_ICON_SIZE} color={colors.primaryDark} />}
+              iconVisibility="fromTablet"
+              iconSlotSize={SEGMENT_ICON_SIZE}
+              testID="my-trips-segment-applications"
+            />
+          </ScrollView>
 
-        {isHeaderMobile ? null : (
-          <View style={styles.sectionHeader} {...SCREEN_HEADER_DESKTOP_PROPS}>
-            <Text style={styles.sectionTitle}>{copy.title}</Text>
-            <Text style={styles.sectionDescription}>{copy.description}</Text>
-          </View>
-        )}
-
-        {activeSection === 'organized' ? <MyCreatedTripsList role="organized" /> : null}
-        {activeSection === 'participating' ? <MyCreatedTripsList role="participating" /> : null}
-        {activeSection === 'applications' ? <MyApplicationsList /> : null}
-
-        {activeSection !== 'applications' && activeListSettled ? (
-          <View style={styles.updates} testID="my-trips-updates">
-            <View style={styles.updatesHeadingRow}>
-              <Feather name="bell" size={18} color={colors.primaryDark} />
-              <Text style={styles.updatesTitle}>{i18nT('trips:components.trips.MyTripsDashboard.obnovleniya_po_poezdkam_203ecc63')}</Text>
+          {isHeaderMobile ? null : (
+            <View style={styles.sectionHeader} {...SCREEN_HEADER_DESKTOP_PROPS}>
+              <Text style={styles.sectionTitle}>{copy.title}</Text>
+              <Text style={styles.sectionDescription}>{copy.description}</Text>
             </View>
-            <TripNotificationsList />
-          </View>
-        ) : null}
+          )}
+
+          {activeSection === 'organized' ? <MyCreatedTripsList role="organized" /> : null}
+          {activeSection === 'participating' ? <MyCreatedTripsList role="participating" /> : null}
+          {activeSection === 'applications' ? <MyApplicationsList /> : null}
+
+          {activeSection !== 'applications' && activeListSettled ? (
+            <View style={styles.updates} testID="my-trips-updates">
+              <View style={styles.updatesHeadingRow}>
+                <Feather name="bell" size={18} color={colors.primaryDark} />
+                <Text style={styles.updatesTitle}>{i18nT('trips:components.trips.MyTripsDashboard.obnovleniya_po_poezdkam_203ecc63')}</Text>
+              </View>
+              <TripNotificationsList />
+            </View>
+          ) : null}
+        </>}
       </View>
     </ScrollView>
   );

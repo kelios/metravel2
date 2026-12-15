@@ -664,6 +664,18 @@ describe('useBreadcrumbModel', () => {
     ]);
   });
 
+  it('names the actual My Trips destination in the trip creation breadcrumb', async () => {
+    usePathname.mockReturnValue('/trips/plan/create');
+    useLocalSearchParams.mockReturnValue({ planner_source: 'navigation' });
+    const { result } = await renderHook(() => useBreadcrumbModel(), { wrapper });
+    expect(result.current.backToPath).toBe('/trips/my');
+    expect(result.current.items).toEqual([
+      { label: 'Поездки', path: '/trips' },
+      { label: 'Мои поездки', path: '/trips/my' },
+      { label: 'Новая поездка', path: '/trips/plan/create' },
+    ]);
+  });
+
   it('uses public trip title for /trips detail breadcrumbs', async () => {
     usePathname.mockReturnValue('/trips/1');
     useLocalSearchParams.mockReturnValue({});

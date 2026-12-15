@@ -72,7 +72,10 @@ jest.mock('@/components/trips/TripNotificationsList', () => {
 });
 
 describe('MyTripsDashboard', () => {
+  const initialAuth = useAuthStore.getState();
+  afterEach(() => useAuthStore.setState(initialAuth));
   beforeEach(() => {
+    useAuthStore.setState({ authReady: true, isAuthenticated: true });
     mockPush.mockClear();
     mockUseTripNotifications.mockClear();
   });
@@ -90,6 +93,37 @@ describe('MyTripsDashboard', () => {
     await fireEvent.press(getByTestId('my-trips-segment-applications'));
     expect(getByTestId('my-trips-applications-list')).toBeTruthy();
     expect(queryByTestId('my-trips-updates')).toBeNull();
+  });
+
+  it('offers settled guests login with return and public Browse instead of personal lists', async () => {
+    useAuthStore.setState({ authReady: true, isAuthenticated: false });
+    const { getByTestId, queryByTestId } = await render(<MyTripsDashboard />);
+    expect(getByTestId('my-trips-guest-gate')).toBeTruthy();
+    expect(queryByTestId('my-trips-segments')).toBeNull();
+    expect(queryByTestId('my-trips-list-organized')).toBeNull();
+    expect(queryByTestId('my-trips-updates')).toBeNull();
+    await fireEvent.press(getByTestId('my-trips-guest-login'));
+    const login = new URL(String(mockPush.mock.calls[0][0]), 'https://metravel.by');
+    expect(login.pathname).toBe('/login');
+    expect(login.searchParams.get('redirect')).toBe('/trips/my');
+    await fireEvent.press(getByTestId('my-trips-find-cta'));
+    expect(mockPush).toHaveBeenLastCalledWith('/trips');
+  });
+
+  it('does not expose personal panels while authentication is restoring', async () => {
+    useAuthStore.setState({ authReady: false, isAuthenticated: false });
+    const { getByTestId, queryByTestId } = await render(<MyTripsDashboard />);
+    expect(getByTestId('my-trips-auth-loading')).toBeTruthy();
+    expect(queryByTestId('my-trips-guest-gate')).toBeNull();
+    expect(queryByTestId('my-trips-segments')).toBeNull();
+    expect(queryByTestId('my-trips-list-organized')).toBeNull();
+
+    await act(async () => { useAuthStore.setState({ authReady: true, isAuthenticated: false }); });
+    expect(getByTestId('my-trips-guest-gate')).toBeTruthy();
+    expect(queryByTestId('my-trips-list-organized')).toBeNull();
+    await act(async () => { useAuthStore.setState({ authReady: true, isAuthenticated: true }); });
+    expect(queryByTestId('my-trips-guest-gate')).toBeNull();
+    expect(getByTestId('my-trips-list-organized')).toBeTruthy();
   });
 
   it('uses the Polish term for participation requests in the tab and panel', async () => {

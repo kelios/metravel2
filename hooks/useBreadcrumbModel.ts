@@ -653,6 +653,24 @@ export function useBreadcrumbModel(): BreadcrumbModel {
       };
     }
 
+    if (p === '/trips/plan/create') {
+      const myTripsLabel = i18nT('shared:hooks.useBreadcrumbModel.moi_poezdki_39aebae0');
+      const currentTitle = i18nT('tripsStatic:seo.createTitle');
+      const items = [
+        { label: i18nT('shared:hooks.useBreadcrumbModel.poezdki_e2cdc063'), path: '/trips' },
+        { label: myTripsLabel, path: '/trips/my' },
+        { label: currentTitle, path: p },
+      ];
+      return {
+        items,
+        depth: items.length + 1,
+        currentTitle,
+        pageContextTitle: myTripsLabel,
+        backToPath: '/trips/my',
+        showBreadcrumbs: true,
+      };
+    }
+
     const isPlannedTripDetails =
       parts[0] === 'trips' && parts[1] === 'plan' && parts.length >= 3 && parts[2] !== 'create';
     if (isPlannedTripDetails) {
