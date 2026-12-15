@@ -1,7 +1,35 @@
 import { render } from '@testing-library/react-native';
 import RoutingStatus from '@/components/MapPage/RoutingStatus';
+import { i18n } from '@/i18n';
 
 describe('Map Routing Display Tests', () => {
+  it.each([false, true])('labels elevation metrics in English (compact=%s)', async (compact) => {
+    const originalLanguage = i18n.language;
+    await i18n.changeLanguage('en');
+    try {
+      const { getByText, queryByText } = await render(
+        <RoutingStatus
+          isLoading={false}
+          error={false}
+          distance={600}
+          duration={430}
+          transportMode="foot"
+          elevationGain={16}
+          elevationLoss={9}
+          compact={compact}
+        />
+      );
+
+      expect(getByText('Elevation gain')).toBeTruthy();
+      expect(getByText('Descent')).toBeTruthy();
+      expect(getByText('16 m')).toBeTruthy();
+      expect(getByText('9 m')).toBeTruthy();
+      expect(queryByText('Set')).toBeNull();
+    } finally {
+      await i18n.changeLanguage(originalLanguage);
+    }
+  });
+
   it('should display loading state when routing is in progress', async () => {
     const { getByText } = await render(
       <RoutingStatus

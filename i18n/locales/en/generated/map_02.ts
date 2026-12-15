@@ -36,7 +36,7 @@ export const mapGenerated2 = {
   "components.MapPage.RoutingStatus.distantsiya_ff61fc7c": "Distance",
   "components.MapPage.RoutingStatus.marshrut_gotov_e3f45980": "The route is ready",
   "components.MapPage.RoutingStatus.marshrut_postroen_16d8f712": "The route has been built",
-  "components.MapPage.RoutingStatus.nabor_d6b0e427": "Set",
+  "components.MapPage.RoutingStatus.nabor_d6b0e427": "Elevation gain",
   "components.MapPage.RoutingStatus.optimalnyy_marshrut_nedostupen_pokazana_prya_cc230e83": "Optimal route not available, straight line shown",
   "components.MapPage.RoutingStatus.oshibka_marshrutizatsii_c5fdf700": "Routing error",
   "components.MapPage.RoutingStatus.otsenka_a67b6a48": "Evaluation",
