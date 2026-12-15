@@ -1,8 +1,10 @@
 const {
   EXPERIMENT,
   buildAuthUrl,
+  classifyLine,
   experimentValues,
   extractCode,
+  lineStats,
   median,
   medianRaw,
   netFromFollowsAndUnfollows,
@@ -190,6 +192,40 @@ describe('instagram-insights', () => {
       expect(md).toContain('| Чистый прирост за неделю | −29 (≈ −10,7 в неделю), по снимкам 2026-11-09 → 2026-11-28 | ≥ +30 | нет |')
       expect(md).toContain('| Доля неподписчиков | нет данных | ≥ 30 % | — |')
       expect(md).toContain('| Просмотры от неподписчиков | нет данных |')
+    })
+  })
+
+  describe('content lines (canon §11, analysis 15.12.2026)', () => {
+    it('classifies a post by the first caption line, Kraków first', () => {
+      expect(classifyLine('Ярмарка на Рынке в Кракове идёт до 6 января\nМинск').label).toBe('Краков в 1-й строке')
+      expect(classifyLine('Около 50 км от Минска, а в лесу…').label).toBe('Беларусь')
+      expect(classifyLine('Бытом, Польша: «промышленный собор»').label).toBe('Польша')
+      expect(classifyLine('Хампи, Индия: сложили домик\nиз Кракова в Индию').label).toBe('Другие страны')
+      expect(classifyLine('Польское Камино: первый этап').label).toBe('Польша')
+      expect(classifyLine('Bobrowisko в Старом Сонче, 10 км от Нового Сонча').label).toBe('Польша')
+      expect(classifyLine('Белорусская деревня под Слуцком').label).toBe('Беларусь')
+      expect(classifyLine('Моравия в ноябре: Оломоуц').label).toBe('Другие страны')
+      expect(classifyLine(undefined).label).toBe('Другие страны')
+    })
+
+    it('keeps saves plus shares to reach per line and format, missing values as zero', () => {
+      const stats = lineStats([
+        { caption: 'Минск, Лысая гора', media_product_type: 'FEED', views: 2400, reach: 1000, saved: 20, shares: 10, follows: 2 },
+        { caption: 'Минск, парки', media_product_type: 'FEED', views: 4000, reach: 2000, saved: 10, follows: 1 },
+        { caption: 'Краков, ярмарка', media_product_type: 'REELS', views: 850, reach: 700, saved: 0, shares: 0 },
+      ])
+      expect(stats.map((r) => [r.line, r.format, r.count])).toEqual([
+        ['Краков в 1-й строке', 'Reel', 1],
+        ['Беларусь', 'лента', 2],
+      ])
+      expect(stats[1].reachMedian).toBe(1500)
+      expect(stats[1].keepRateMedian).toBeCloseTo(1.75)
+      expect(stats[1].saved).toBe(30)
+      expect(stats[0].keepRateMedian).toBe(0)
+      expect(stats[1].viewsMedian).toBe(3200)
+      expect(stats[1].follows).toBe(3)
+      expect(stats[0].viewsMedian).toBe(850)
+      expect(stats[0].follows).toBeNull()
     })
   })
 })

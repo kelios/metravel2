@@ -187,6 +187,59 @@ function experimentValues({ window, account, breakdowns, media, growth }) {
   }
 }
 
+// Content lines of the canon §11 (Instagram analysis 15.12.2026). A post belongs to the line named
+// in the first caption line: Kraków is checked first, because «из Кракова» is our Polish hub and the
+// analysis compares exactly those posts with the rest of Poland and with Belarus.
+const LINES = [
+  { key: 'krakow', label: 'Краков в 1-й строке', pattern: /Краков|Krak[oó]w/i },
+  { key: 'belarus', label: 'Беларусь', pattern: /Беларус|Белорус|Минск|Гродн|Брест|Гомел|Витеб|Могил|Вязынк|Жилич/i },
+  {
+    key: 'poland',
+    label: 'Польша',
+    pattern: /Польш|Польск|Polsk|Катовиц|Варшав|Вроцлав|Гданьск|Познан|Лодз|Торун|Татр|Бескид|Закопан|Щавниц|Бытом|Сосновец|Сонч/i,
+  },
+]
+const OTHER_LINE = { key: 'other', label: 'Другие страны' }
+
+/** Line of a post by the first line of its caption. */
+function classifyLine(caption) {
+  const first = String(caption || '').split('\n')[0]
+  return LINES.find((l) => l.pattern.test(first)) || OTHER_LINE
+}
+
+/**
+ * Per line and format: count, median views and reach, median (saves + shares) / reach, total saves
+ * and follows. Views and follows are what canon §11 judges the Polish line by; Meta gives no
+ * per-post follows for Reels, so `follows` is null when no post of the group has the value.
+ */
+function lineStats(media) {
+  const groups = new Map()
+  for (const m of media) {
+    const line = classifyLine(m.caption)
+    const format = m.media_product_type === 'REELS' ? 'Reel' : 'лента'
+    const key = `${line.key}:${format}`
+    if (!groups.has(key)) groups.set(key, { line: line.label, format, items: [] })
+    groups.get(key).items.push(m)
+  }
+  const order = [...LINES, OTHER_LINE].map((l) => l.label)
+  return [...groups.values()]
+    .sort((a, b) => order.indexOf(a.line) - order.indexOf(b.line) || a.format.localeCompare(b.format))
+    .map(({ line, format, items }) => ({
+      line,
+      format,
+      count: items.length,
+      viewsMedian: medianRaw(items.map((m) => m.views)),
+      reachMedian: medianRaw(items.map((m) => m.reach)),
+      keepRateMedian: medianRaw(
+        items.map((m) => ratePct((Number.isFinite(m.saved) ? m.saved : 0) + (Number.isFinite(m.shares) ? m.shares : 0), m.reach))
+      ),
+      saved: items.reduce((sum, m) => sum + (Number.isFinite(m.saved) ? m.saved : 0), 0),
+      follows: items.some((m) => Number.isFinite(m.follows))
+        ? items.reduce((sum, m) => sum + (Number.isFinite(m.follows) ? m.follows : 0), 0)
+        : null,
+    }))
+}
+
 /** Leader = views at least 2× the median of the week's reels; outsider = fewest views. */
 function pickLeaderAndOutsider(reels) {
   const withViews = reels.filter((r) => Number.isFinite(r.views))
@@ -481,6 +534,25 @@ function renderExperiment(values) {
   return lines
 }
 
+const roundOrNull = (v) => (v == null ? null : Math.round(v))
+
+function renderLines(stats) {
+  if (!stats.length) return []
+  return [
+    '',
+    '### По линиям (канон §11)',
+    '',
+    '| Линия | Формат | Шт. | Медиана просмотров (все) | Медиана охвата | Сохр.+пересл./охват, медиана | Сохранений | Подписок с поста |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...stats.map(
+      (r) =>
+        `| ${r.line} | ${r.format} | ${r.count} | ${fmt(roundOrNull(r.viewsMedian))} | ${fmt(roundOrNull(r.reachMedian))} | ${fmtPct(r.keepRateMedian)} | ${fmt(r.saved)} | ${fmt(r.follows)} |`
+    ),
+    '',
+    'Подписки с Reel Meta не отдаёт («нет данных»); рост линии Польша смотри по просмотрам и по чистому приросту недели.',
+  ]
+}
+
 function growthLine(growth) {
   if (!growth) return 'нет данных'
   if (growth.source === 'follows_and_unfollows') {
@@ -526,6 +598,7 @@ function renderMarkdown(data) {
           `| ${m.timestamp.slice(0, 10)} | ${m.media_product_type} | [${title(m) || m.id}](${m.permalink}) | ${fmt(m.views)} | ${fmt(m.reach)} | ${fmt(m.likes)} | ${fmt(m.comments)} | ${fmt(m.saved)} | ${fmt(m.shares)} | ${fmtPct(ratePct(m.saved, m.reach))} | ${fmtPct(ratePct(m.shares, m.reach))} | ${fmt(m.follows)} | ${fmt(m.profile_visits)} | ${fmtWatch(m)} |`
       ),
     ...renderExperiment(exp),
+    ...renderLines(lineStats(media)),
     '',
     `Лидер (≥2× медианы): ${leader ? `${title(leader)} — ${fmt(leader.views)}` : 'нет'}`,
     `Аутсайдер: ${outsider ? `${title(outsider)} — ${fmt(outsider.views)}` : 'нет'}`,
@@ -569,8 +642,10 @@ if (require.main === module) {
 module.exports = {
   EXPERIMENT,
   buildAuthUrl,
+  classifyLine,
   experimentValues,
   extractCode,
+  lineStats,
   median,
   medianRaw,
   netFromFollowsAndUnfollows,
