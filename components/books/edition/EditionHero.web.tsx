@@ -49,7 +49,7 @@ export default function EditionHero({title,contentLocale,promise,chips,coverUri,
       <div className="rbe-cta-meta rbe-small">
         <span>{meta}</span>
         {coverDownload&&<a className="rbe-link" href={coverDownload.href} download={coverDownload.filename} onClick={coverDownload.onClick}>{t('downloadCover')}</a>}
-        {printHref&&<a className="rbe-link" href={printHref} onClick={scrollToAnchor(printHref)}>{t('printFiles')}</a>}
+        {printHref&&<a className="rbe-link" href={printHref}>{t('printFiles')}</a>}
         {chooseHref&&<a className="rbe-link" href={chooseHref} onClick={scrollToAnchor(chooseHref)}>{t('ctaOtherOptions')}<EditionIcon name="chevron-down" size={16}/></a>}
       </div>
     </div>

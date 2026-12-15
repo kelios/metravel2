@@ -113,6 +113,17 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
   const hydrated=useHydrationReady();
   const requestedProfileId=book?.profiles.find(profile=>profile.id===initialProfileId)?.id;
   useEffect(()=>{if(hydrated&&requestedProfileId){setProfile(requestedProfileId);setProfileChosen(true);}},[hydrated,requestedProfileId]);
+  // The fragment target is absent in the static shell. Follow an incoming print link
+  // once the verified downloads and their requested format are mounted.
+  const initialPrintFragmentHandled=useRef(false);
+  useEffect(()=>{
+    if(!hydrated||initialPrintFragmentHandled.current||(requestedProfileId&&profileId!==requestedProfileId))return;
+    initialPrintFragmentHandled.current=true;
+    if(window.location.hash!==`#${PRINT_ID}`)return;
+    const target=document.getElementById(PRINT_ID);
+    target?.scrollIntoView({block:'start'});
+    target?.focus({preventScroll:true});
+  },[hydrated,profileId,requestedProfileId]);
   // Style alternatives preserve the declared country or thematic-series family.
   const isPlaces=(edition:object)=>((edition as {kind?:string}).kind??'places')==='places';
   const otherStyles=book&&isPlaces(book)?readyBooks.filter(other=>other.id!==book.id&&isPlaces(other)&&editionFamily(other)===editionFamily(book)):[];
