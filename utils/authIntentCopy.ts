@@ -6,7 +6,7 @@ import { sanitizeAuthSubject } from '@/utils/authNavigation'
  * (`docs/features/ux-audit-2026-11-mocks.md` §1). Экран говорит, зачем
  * аккаунт именно сейчас, а не «С возвращением» на всё.
  */
-export type AuthIntentGroup = 'calendar' | 'favorite' | 'save-point' | 'offline' | 'author' | 'add-place' | 'book' | 'quest' | 'message-author' | 'report'
+export type AuthIntentGroup = 'new-trip' | 'calendar' | 'favorite' | 'save-point' | 'offline' | 'author' | 'add-place' | 'book' | 'quest' | 'message-author' | 'report'
 
 const INTENT_GROUPS: Record<string, AuthIntentGroup> = {
   calendar: 'calendar',
@@ -29,6 +29,10 @@ const INTENT_GROUPS: Record<string, AuthIntentGroup> = {
 // Ключи — литералами: веб-компиляция переводов не принимает ключи из шаблонных строк.
 // `titleWithSubject` есть только там, где название осмысленно (план, избранное, места, офлайн).
 const INTENT_KEYS: Record<AuthIntentGroup, { title: string; titleWithSubject?: string; subtitle: string }> = {
+  'new-trip': {
+    title: 'trips:app.tabs.trips.plan.create.account_required_title',
+    subtitle: 'trips:app.tabs.trips.plan.create.account_required_description',
+  },
   calendar: {
     title: 'authStatic:authScreen.intent.calendar.title',
     titleWithSubject: 'authStatic:authScreen.intent.calendar.titleWithSubject',
@@ -88,8 +92,13 @@ export type AuthIntentCopy = { title: string; subtitle: string; group: AuthInten
  * Название (`subject`) подставляется только у групп, где оно осмысленно
  * (план, избранное, места, офлайн); без него — общая формулировка той же группы.
  */
-export const resolveAuthIntentCopy = (intent: unknown, subject?: unknown): AuthIntentCopy | null => {
-  const group = resolveAuthIntentGroup(intent)
+export const resolveAuthIntentCopy = (intent: unknown, subject?: unknown, redirect?: string): AuthIntentCopy | null => {
+  const rawIntent = Array.isArray(intent) ? intent[0] : intent
+  // Only the canonical blank planner entry uses creation copy. Existing route,
+  // draft and any other return context retain their established wording.
+  const group = rawIntent === 'plan-trip' && redirect === '/trips/plan/create?planner_source=navigation'
+    ? 'new-trip'
+    : resolveAuthIntentGroup(intent)
   if (!group) return null
   const safeSubject = sanitizeAuthSubject(subject)
   const withSubject = Boolean(safeSubject)

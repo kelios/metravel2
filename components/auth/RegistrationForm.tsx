@@ -96,8 +96,8 @@ export default function RegisterForm() {
     // только после гидратации, иначе текст h1 расходится с SSR (#418).
     const hydrationReady = useHydrationReady();
     const intentCopy = useMemo(
-        () => (hydrationReady ? resolveAuthIntentCopy(intent, subject) : null),
-        [hydrationReady, intent, subject],
+        () => (hydrationReady ? resolveAuthIntentCopy(intent, subject, redirect) : null),
+        [hydrationReady, intent, subject, redirect],
     );
     const preferApple = usePreferAppleSignIn();
     const isFocused = useIsFocused();

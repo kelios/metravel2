@@ -16,6 +16,19 @@ describe('authIntentCopy (#2898)', () => {
     expect(resolveAuthIntentGroup(undefined)).toBeNull()
   })
 
+  it('describes a new trip only when planner navigation supplies the blank create return path', () => {
+    const redirect = '/trips/plan/create?planner_source=navigation'
+    expect(resolveAuthIntentCopy('plan-trip', undefined, redirect)).toMatchObject({
+      group: 'new-trip',
+      title: 'Для создания поездки нужен аккаунт',
+    })
+    expect(resolveAuthIntentCopy('plan-trip', 'Нарочь', '/trips/plan/create?planner_source=article&title=Нарочь')?.title)
+      .toBe('Сохраните «Нарочь» в план')
+    expect(resolveAuthIntentCopy('plan-trip', undefined, redirect + '&draft=1')?.group).toBe('calendar')
+    expect(resolveAuthIntentCopy('calendar', undefined, redirect)?.group).toBe('calendar')
+    expect(resolveAuthIntentCopy('plan-trip', undefined, 'https://example.test' + redirect)?.group).toBe('calendar')
+  })
+
   it('explains why login opens from the public profile message action', () => {
     expect(resolveAuthIntentCopy('message-author')).toMatchObject({
       group: 'message-author',
