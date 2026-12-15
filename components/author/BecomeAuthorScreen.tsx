@@ -6,6 +6,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { ResponsiveContainer, ResponsiveStack } from '@/components/layout'
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import Button from '@/components/ui/Button'
+import LinkPressable from '@/components/ui/LinkPressable'
 import ContributionBanner from '@/components/common/ContributionBanner'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -13,11 +14,16 @@ import { useResponsive } from '@/hooks/useResponsive'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { useAuthStore } from '@/stores/authStore'
-import { buildLoginHref, hasSignedInBefore } from '@/utils/authNavigation'
+import { buildExplicitLoginHref, buildLoginHref, hasSignedInBefore } from '@/utils/authNavigation'
+import { globalFocusStyles } from '@/styles/globalFocus'
 import { trackContentCreateCtaClicked, trackRegisterCtaClicked } from '@/utils/growthFunnelAnalytics'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { BECOME_AUTHOR_LAYOUT } from './becomeAuthorLayout'
+
+const AUTHOR_AUTH_PARAMS = { redirect: '/travel/new', intent: 'create-travel' } as const
+const authorSignInHref = buildExplicitLoginHref(AUTHOR_AUTH_PARAMS) as Href
+const mayRestoreAuthorSession = () => Platform.OS !== 'web' || hasSignedInBefore()
 
 export default function BecomeAuthorScreen() {
   const { t } = useTranslation()
@@ -41,6 +47,13 @@ export default function BecomeAuthorScreen() {
   // устройство, где сессия возможна (web-признак входа, native без признака):
   // нажатие до `authReady` ставит кнопку в `loading` и решает после него.
   const [pendingCreate, setPendingCreate] = useState(false)
+  const [knownGuestBeforeAuth, setKnownGuestBeforeAuth] = useState(false)
+
+  // The local session hint is browser-only; keep the server and first client
+  // render identical, then reveal secondary sign-in for a known guest.
+  useEffect(() => {
+    setKnownGuestBeforeAuth(!authReady && !mayRestoreAuthorSession())
+  }, [authReady])
 
   const openCreate = useCallback((signedIn: boolean) => {
     const authState = signedIn ? 'authenticated' : 'guest'
@@ -55,7 +68,7 @@ export default function BecomeAuthorScreen() {
     }
     router.push((signedIn
       ? '/travel/new'
-      : buildLoginHref({ redirect: '/travel/new', intent: 'create-travel' })) as Href)
+      : buildLoginHref(AUTHOR_AUTH_PARAMS)) as Href)
   }, [router])
 
   useEffect(() => {
@@ -69,8 +82,7 @@ export default function BecomeAuthorScreen() {
       openCreate(isAuthenticated)
       return
     }
-    const mayHaveSession = Platform.OS !== 'web' || hasSignedInBefore()
-    if (mayHaveSession) {
+    if (mayRestoreAuthorSession()) {
       setPendingCreate(true)
       return
     }
@@ -88,6 +100,12 @@ export default function BecomeAuthorScreen() {
     />
   )
 
+  const signInAction = Platform.OS === 'web' && !isAuthenticated && (authReady || knownGuestBeforeAuth) ? (
+    <LinkPressable href={authorSignInHref} style={[styles.signInLink, globalFocusStyles.focusable]}>
+      <Body color={colors.primaryText} style={styles.signInLabel}>{t('authStatic:authScreen.guest.signIn')}</Body>
+    </LinkPressable>
+  ) : null
+
   return (
     <ScrollView style={styles.page} contentContainerStyle={[styles.scrollContent, { paddingBottom: asBottomDimension(bottomPadding) }]}>
       <ResponsiveContainer maxWidth="xl" padding>
@@ -97,6 +115,7 @@ export default function BecomeAuthorScreen() {
             <Body variant="large" muted>{t('homeStatic:becomeAuthor.intro')}</Body>
             <View testID="author-create-action" style={actionStyle} {...breakpointLayoutProps(BECOME_AUTHOR_LAYOUT, 'action')}>
               {createAction}
+              {signInAction}
               <Body variant="small" muted>{t('homeStatic:becomeAuthor.startHint')}</Body>
             </View>
           </View>
@@ -114,7 +133,10 @@ export default function BecomeAuthorScreen() {
               ))}
             </View>
           </View>
-          <View testID="author-create-action" style={actionStyle} {...breakpointLayoutProps(BECOME_AUTHOR_LAYOUT, 'action')}>{createAction}</View>
+          <View testID="author-create-action" style={actionStyle} {...breakpointLayoutProps(BECOME_AUTHOR_LAYOUT, 'action')}>
+            {createAction}
+            {signInAction}
+          </View>
         </ResponsiveStack>
       </ResponsiveContainer>
     </ScrollView>
@@ -126,6 +148,8 @@ const createStyles = (colors: ThemedColors) => StyleSheet.create({
   scrollContent: { flexGrow: 1, paddingVertical: DESIGN_TOKENS.spacing.lg },
   intro: { gap: DESIGN_TOKENS.spacing.md, maxWidth: 820 },
   action: { gap: DESIGN_TOKENS.spacing.sm },
+  signInLink: { ...DESIGN_TOKENS.touchTarget, justifyContent: 'center' },
+  signInLabel: { fontWeight: '700', textDecorationLine: 'underline' },
   benefits: { gap: DESIGN_TOKENS.spacing.lg },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.lg },
   card: {

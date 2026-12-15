@@ -1,4 +1,5 @@
-import { act, fireEvent, render } from '@testing-library/react-native'
+import type { ReactElement } from 'react'
+import { act, fireEvent, render, within } from '@testing-library/react-native'
 import { Platform, StyleSheet } from 'react-native'
 
 import BecomeAuthorScreen from '@/components/author/BecomeAuthorScreen'
@@ -13,7 +14,9 @@ const mockPush = jest.fn()
 let mockIsMobile = true
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
-  Link: ({ children }: { children: React.ReactNode }) => children,
+  router: { push: (...args: unknown[]) => mockPush(...args) },
+  Link: ({ children, href }: { children: ReactElement<{ href?: string }>; href: string }) =>
+    jest.requireActual('react').cloneElement(children, { href }),
 }))
 jest.mock('@/hooks/useResponsive', () => ({
   ...jest.requireActual('@/hooks/useResponsive'),
@@ -93,6 +96,36 @@ describe('BecomeAuthorScreen', () => {
     })
   })
 
+  it('offers Polish web guests direct sign-in beside both unchanged registration actions', async () => {
+    const originalPlatform = Platform.OS
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    window.localStorage.removeItem('metravel:has-signed-in')
+    try {
+      await i18n.changeLanguage('pl')
+      const screen = await render(<BecomeAuthorScreen />)
+      const sections = screen.getAllByTestId('author-create-action')
+      expect(sections).toHaveLength(2)
+      for (const section of sections) {
+        const scope = within(section)
+        const signIn = scope.getByRole('link', { name: 'Zaloguj się' })
+        const url = new URL(signIn.props.href, 'https://metravel.by')
+        expect(url.pathname).toBe('/login')
+        expect(url.searchParams.get('redirect')).toBe('/travel/new')
+        expect(url.searchParams.get('intent')).toBe('create-travel')
+        await fireEvent.press(signIn, { preventDefault: jest.fn() })
+        expect(mockPush).toHaveBeenLastCalledWith(`/login${url.search}`)
+        await fireEvent.press(scope.getByRole('button', { name: 'Opowiedz o podróży' }))
+        expect(mockPush).toHaveBeenLastCalledWith(`/registration${url.search}`)
+      }
+
+      mockAuthStore.mockImplementation((select) => select({ authReady: true, isAuthenticated: true }))
+      await screen.rerender(<BecomeAuthorScreen />)
+      expect(screen.queryAllByRole('link', { name: 'Zaloguj się' })).toHaveLength(0)
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform })
+    }
+  })
+
   it('takes a signed-in author directly to creation from the lower CTA', async () => {
     mockAuthStore.mockImplementation((select) => select({ authReady: true, isAuthenticated: true }))
     const screen = await render(<BecomeAuthorScreen />)
@@ -113,6 +146,7 @@ describe('BecomeAuthorScreen', () => {
     try {
       const screen = await render(<BecomeAuthorScreen />)
       const [button] = screen.getAllByRole('button', { name: label })
+      expect(screen.getAllByRole('link', { name: 'Войти' })).toHaveLength(2)
       expect(button.props.accessibilityState).toEqual(expect.objectContaining({ disabled: false, busy: false }))
       await fireEvent.press(button)
       const url = new URL(mockPush.mock.calls[0][0], 'https://metravel.by')
@@ -120,6 +154,26 @@ describe('BecomeAuthorScreen', () => {
       expect(url.searchParams.get('redirect')).toBe('/travel/new')
       expect(url.searchParams.get('intent')).toBe('create-travel')
     } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform })
+    }
+  })
+
+  it('hides sign-in during a possible web session restore, then shows it for a settled guest', async () => {
+    const originalPlatform = Platform.OS
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    window.localStorage.setItem('metravel:has-signed-in', '1')
+    mockAuthStore.mockImplementation((select) => select({ authReady: false, isAuthenticated: false }))
+    try {
+      const screen = await render(<BecomeAuthorScreen />)
+      expect(screen.queryAllByRole('link', { name: 'Войти' })).toHaveLength(0)
+      await fireEvent.press(screen.getAllByRole('button', { name: label })[0])
+      expect(mockPush).not.toHaveBeenCalled()
+
+      mockAuthStore.mockImplementation((select) => select({ authReady: true, isAuthenticated: false }))
+      await screen.rerender(<BecomeAuthorScreen />)
+      expect(screen.getAllByRole('link', { name: 'Войти' })).toHaveLength(2)
+    } finally {
+      window.localStorage.removeItem('metravel:has-signed-in')
       Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform })
     }
   })
