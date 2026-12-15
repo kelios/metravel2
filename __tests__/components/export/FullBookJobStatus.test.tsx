@@ -154,3 +154,21 @@ describe('FullBookJobStatus', () => {
     expect(screen.getByText('Скрыть')).toBeTruthy()
   })
 })
+
+// #4237: повтор задания ограничен 10 в час — отказ с понятным временем повтора,
+// а не общий «не удалось выполнить действие».
+describe('FullBookJobStatus — лимит заданий', () => {
+  it('429 на «Повторить» показывает время повтора из Retry-After', async () => {
+    const job = makeJob({ status: 'failed', retryable: true, error_code: 'RENDER_FAILED' })
+    const retryError = new ApiError(429, 'Request was throttled. Expected available in 1800 seconds.', {}, 1800)
+    await render(<FullBookJobStatus controller={makeController(job, { retryError })} />)
+    expect(screen.getByText('Слишком много запросов. Повторите через 30 минут.')).toBeTruthy()
+  })
+
+  it('429 без Retry-After берёт время из тела DRF', async () => {
+    const job = makeJob({ status: 'failed', retryable: true, error_code: 'RENDER_FAILED' })
+    const retryError = new ApiError(429, 'throttled', { detail: 'Request was throttled. Expected available in 3600 seconds.' })
+    await render(<FullBookJobStatus controller={makeController(job, { retryError })} />)
+    expect(screen.getByText('Слишком много запросов. Повторите через 1 час.')).toBeTruthy()
+  })
+})

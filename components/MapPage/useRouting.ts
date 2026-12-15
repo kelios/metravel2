@@ -25,6 +25,7 @@ import {
 } from '@/utils/routingHelpers'
 import { translate as i18nT } from '@/i18n'
 import { resolveDevMockFlag } from '@/utils/devMockFlags'
+import { describeRateLimit, readRetryAfterSeconds } from '@/utils/rateLimit'
 
 
 const ROUTE_DEBOUNCE_MS = 80
@@ -38,7 +39,17 @@ async function throwForRoutingStatus(
   options: { include403?: boolean } = {},
 ): Promise<void> {
   const errorText = await res.text().catch(() => '')
-  if (res.status === 429) throw createRoutingError(i18nT('map:components.MapPage.useRouting.prevyshen_limit_zaprosov_podozhdite_nemnogo_150df3a6'), 'rate_limit', res.status)
+  if (res.status === 429) {
+    // #4237: при известном `Retry-After` — конкретное время повтора.
+    const retryAfterSec = readRetryAfterSeconds(res)
+    throw createRoutingError(
+      retryAfterSec
+        ? describeRateLimit(retryAfterSec)
+        : i18nT('map:components.MapPage.useRouting.prevyshen_limit_zaprosov_podozhdite_nemnogo_150df3a6'),
+      'rate_limit',
+      res.status,
+    )
+  }
   if (res.status === 400) throw createRoutingError(i18nT('map:components.MapPage.useRouting.nekorrektnye_koordinaty_marshruta_88d0d4a1'), 'invalid_route', res.status)
   if (options.include403 && res.status === 403) {
     throw createRoutingError(i18nT('map:components.MapPage.useRouting.nevernyy_api_klyuch_ili_dostup_zapreschen_c74b17e2'), 'forbidden', res.status)

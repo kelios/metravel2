@@ -616,11 +616,21 @@ export const createPointCategory = async (
     throw new Error(i18nT('errorsStatic:api.misc.categoryNameTooShort'));
   }
 
-  const result = await apiClient.request<{ id?: number | string; name?: string }>(
-    '/categoryTravelAddress/',
-    { method: 'POST', body: JSON.stringify({ name }), signal },
-    DEFAULT_TIMEOUT,
-  );
+  let result: { id?: number | string; name?: string } | null;
+  try {
+    result = await apiClient.request<{ id?: number | string; name?: string }>(
+      '/categoryTravelAddress/',
+      { method: 'POST', body: JSON.stringify({ name }), signal },
+      DEFAULT_TIMEOUT,
+    );
+  } catch (error) {
+    // #4232: категория глобальная — создаёт её только персонал, остальным 403.
+    // Вместо сырого «Forbidden» — объяснение и путь: выбрать из списка.
+    if (typeof ApiError === 'function' && error instanceof ApiError && error.status === 403) {
+      throw new Error(i18nT('errorsStatic:api.misc.categoryCreateForbidden'));
+    }
+    throw error;
+  }
 
   const id = Number(result?.id);
   if (!Number.isInteger(id) || id <= 0) {

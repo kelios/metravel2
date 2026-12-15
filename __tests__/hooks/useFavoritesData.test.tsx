@@ -121,6 +121,35 @@ describe('removeFavorite (authenticated travel)', () => {
   });
 });
 
+// #4237: скрытое или снятое с публикации путешествие — сервер (#4232) отвечает 404.
+describe('hidden travel (404)', () => {
+  const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
+
+  it('unmark 404 keeps the travel removed from favorites, without an error', async () => {
+    qc.setQueryData(queryKeys.favorites('104'), [
+      { id: 9, type: 'travel', title: 'Hidden', url: '/travels/9', addedAt: 1 } as FavoriteItem,
+      { id: 10, type: 'travel', title: 'Public', url: '/travels/10', addedAt: 2 } as FavoriteItem,
+    ]);
+    mockUnmark.mockRejectedValueOnce(notFound());
+    mockFetch.mockResolvedValueOnce([serverDto(10)] as any);
+
+    await expect(removeFavorite(9, 'travel', { isAuthenticated: true, userId: '104' })).resolves.toBeUndefined();
+
+    expect(isFavoriteInCache('104', 9, 'travel')).toBe(false);
+    expect(isFavoriteInCache('104', 10, 'travel')).toBe(true);
+  });
+
+  it('mark 404 rolls the optimistic add back and reports the failure', async () => {
+    mockMark.mockRejectedValueOnce(notFound());
+
+    await expect(
+      addFavorite({ id: 9, type: 'travel', title: 'Hidden', url: '/travels/9' }, { isAuthenticated: true, userId: '104' }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(isFavoriteInCache('104', 9, 'travel')).toBe(false);
+  });
+});
+
 describe('guest favorites (no protected server calls)', () => {
   it('adds locally into the cache', async () => {
     await addFavorite(

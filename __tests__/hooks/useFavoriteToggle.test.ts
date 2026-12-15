@@ -81,6 +81,20 @@ describe('useFavoriteToggle', () => {
     expect(toast.mock.calls[0][0]).toMatchObject({ type: 'error', text1: 'Не удалось обновить «Хочу поехать»' })
   })
 
+  // #4237: путешествие скрыли — 404; повтор не поможет, поэтому не «не удалось»,
+  // а «недоступно».
+  it('reports «недоступно» when the travel was hidden (404)', async () => {
+    mockAdd.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
+    const { result } = await renderHook(() => useFavoriteToggle())
+    await act(async () => {
+      expect(await result.current.toggle(target)).toBe('error')
+    })
+    expect(toast.mock.calls[0][0]).toMatchObject({
+      type: 'error',
+      text1: 'Путешествие недоступно: его скрыли или сняли с публикации.',
+    })
+  })
+
   it('ignores a double tap while the first is in flight', async () => {
     let release!: () => void
     mockAdd.mockImplementation(() => new Promise<void>((r) => { release = r }))

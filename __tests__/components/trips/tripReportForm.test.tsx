@@ -118,6 +118,43 @@ describe('TripReportForm places selector', () => {
 })
 
 
+// #4237: среди отмеченных мест есть скрытое путешествие — сервер (#4232) отвечает
+// 404. Повтор вернёт тот же отказ, поэтому экран говорит, что делать.
+describe('TripReportForm: недоступное место (404)', () => {
+  const submitWithPlace = async () => {
+    const screen = await render(<TripReportForm trip={makeTrip()} />)
+    await fireEvent.changeText(screen.getByTestId('trip-report-place-search'), 'Несвиж')
+    await fireEvent.press(await screen.findByTestId('trip-report-place-option-42'))
+    await fireEvent.changeText(screen.getByTestId('trip-report-summary'), 'Поездка прошла отлично, место посетили.')
+    await fireEvent.press(screen.getByTestId('trip-report-submit'))
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1))
+    return screen
+  }
+
+  it('404 — просит убрать недоступное место, а не «попробуйте ещё раз»', async () => {
+    const screen = await submitWithPlace()
+
+    await act(async () => {
+      mockMutate.mock.calls[0][1].onError(Object.assign(new Error('Not found'), { status: 404 }))
+    })
+
+    expect(
+      screen.getByText('Одно из выбранных мест больше недоступно. Уберите его из списка и отправьте отчёт снова.'),
+    ).toBeTruthy()
+  })
+
+  it('прочие ошибки — прежний общий текст', async () => {
+    const screen = await submitWithPlace()
+
+    await act(async () => {
+      mockMutate.mock.calls[0][1].onError(Object.assign(new Error('boom'), { status: 500 }))
+    })
+
+    expect(screen.queryByText(/больше недоступно/)).toBeNull()
+    expect(screen.getByText(/Не удалось сохранить отчёт/)).toBeTruthy()
+  })
+})
+
 describe('actual report-form search debounce (#2235)', () => {
   beforeEach(() => jest.useFakeTimers())
   afterEach(() => jest.useRealTimers())

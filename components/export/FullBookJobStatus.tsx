@@ -18,6 +18,7 @@ import {
 import { useThemedColors } from '@/hooks/useTheme';
 import { formatDateTime, formatInteger, translate as i18nT } from '@/i18n';
 import { formatFileSize } from '@/utils/fileSize';
+import { describeRequestFailure } from '@/utils/rateLimit';
 
 const statusLabel = (status: BookExportV2JobStatus): string => {
   switch (status) {
@@ -221,7 +222,7 @@ function FullBookJobStatus({ controller, dismissLabel, showErrorCode = false }: 
       ) : null}
       {actionError ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
-          {i18nT('export:components.export.FullBookExport.error.action')}
+          {describeRequestFailure(actionError, i18nT('export:components.export.FullBookExport.error.action'))}
         </Text>
       ) : null}
       {controller.downloadError ? (

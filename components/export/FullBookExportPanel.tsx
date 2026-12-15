@@ -23,6 +23,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT, translatePlural } from '@/i18n';
 import { FULL_BOOK_MIN_YEAR, isValidFullBookPeriod } from '@/services/book/fullBookExportSubmission';
 import type { BookSettings } from '@/types/bookSettings';
+import { describeRequestFailure } from '@/utils/rateLimit';
 import FullBookJobStatus from './FullBookJobStatus';
 import BookJobBackgroundHint from '@/components/export/book-job/BookJobBackgroundHint';
 
@@ -189,7 +190,9 @@ export function FullBookExportPanel({ controller, baseSettings, userName }: Prop
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {fullBookErrorCode(controller.submitError) === 'REVISION_CONFLICT'
             ? i18nT('export:components.export.FullBookExport.error.revisionConflict')
-            : i18nT('export:components.export.FullBookExport.error.submit')}
+            // #4237: лимит заданий (10 в час) — со временем повтора; сам повтор
+            // не запускается (429 не «неизвестный исход», см. isUncertainSubmitError).
+            : describeRequestFailure(controller.submitError, i18nT('export:components.export.FullBookExport.error.submit'))}
         </Text>
       ) : null}
 

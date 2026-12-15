@@ -21,6 +21,7 @@ import type { PeerBadgeReceived, PeerBadgeTarget } from '@/api/achievements';
 import BadgeMedal from '@/components/achievements/BadgeMedal';
 import { translate as i18nT } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { isNotFoundError, travelUnavailableMessage } from '@/utils/travelUnavailable'
 
 
 interface Props {
@@ -111,6 +112,12 @@ function PeerBadgePickerSheet({
                     success: granted
                       ? undefined
                       : { message: i18nT('common:feedback.awardSent') },
+                    // #4237: награда за скрытое путешествие — 404, «недоступно».
+                    error: (error) => ({
+                      message: travelId != null && isNotFoundError(error)
+                        ? travelUnavailableMessage()
+                        : i18nT('common:feedback.actionError'),
+                    }),
                   })
                 }
                 accessibilityRole="button"

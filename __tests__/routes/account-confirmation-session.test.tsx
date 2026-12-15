@@ -114,6 +114,25 @@ describe('accountconfirmation → auth state', () => {
     if (isAuthenticated) expect(useAuthStore.getState().userId).toBe('42')
   })
 
+  // #4237: подтверждение ссылки ограничено 5 попытками в минуту. Отказ по
+  // лимиту — не «ссылка неверна»: виден срок повтора, а кнопка возвращается сама.
+  it('429: показывает время повтора и возвращает кнопку подтверждения после Retry-After', async () => {
+    mockConfirmAccount.mockRejectedValueOnce(
+      Object.assign(new Error('throttled'), { status: 429, retryAfterSec: 1 }),
+    )
+    const buttonText = translate('authStatic:accountConfirmation.confirmAndSignIn')
+    const screen = await render(<AccountConfirmation />)
+    await fireEvent.press(await screen.findByText(buttonText))
+
+    expect(await screen.findByText('Слишком много запросов. Повторите через 1 секунду.')).toBeTruthy()
+    expect(screen.queryByText(buttonText)).toBeNull()
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+
+    // Кнопка возвращается только по истечении Retry-After, без автоповтора запроса.
+    expect(await screen.findByText(buttonText, {}, { timeout: 3000 })).toBeTruthy()
+    expect(mockConfirmAccount).toHaveBeenCalledTimes(1)
+  })
+
   it('кладёт id и имя подтверждённого аккаунта в стор', async () => {
     mockConfirmAccount.mockResolvedValue({
       userToken: 'tok',

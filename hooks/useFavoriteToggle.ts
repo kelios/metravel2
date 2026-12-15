@@ -10,6 +10,7 @@ import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { saveGuestFavoriteIntent } from '@/utils/guestFavoriteIntent'
 import { trackFavoriteIntentGuest } from '@/utils/growthFunnelAnalytics'
 import { showToast } from '@/utils/toast'
+import { describeTravelActionFailure } from '@/utils/travelUnavailable'
 
 /**
  * Единственный путь к addFavorite/removeFavorite из UI (#2103; guard —
@@ -131,7 +132,10 @@ export function useFavoriteToggle(watchedTarget?: FavoriteIdentity) {
           type: wasFavorite ? 'info' : 'success',
           undo: { commit: wasFavorite ? add : remove },
         },
-        error: { message: i18nT('common:feedback.favoriteError') },
+        // #4237: скрытое путешествие (404) — «недоступно», а не «попробуйте ещё раз».
+        error: (error) => ({
+          message: describeTravelActionFailure(error, i18nT('common:feedback.favoriteError')),
+        }),
       })
       return result.status
     },

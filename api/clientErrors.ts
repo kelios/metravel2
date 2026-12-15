@@ -8,13 +8,22 @@ import { Platform } from 'react-native';
  * Класс ошибки API
  */
 export class ApiError extends Error {
+    /**
+     * #4237: секунды из `Retry-After` ответа 429 (бэкенд #4232 ограничивает
+     * экспорт книги, маршрутизацию и подтверждение кода). Текст «повторите
+     * через …» строит `utils/rateLimit.ts`; сам клиент по нему не повторяет.
+     */
+    public retryAfterSec: number | null;
+
     constructor(
         public status: number,
         public message: string,
-        public data?: unknown
+        public data?: unknown,
+        retryAfterSec: number | null = null,
     ) {
         super(message);
         this.name = 'ApiError';
+        this.retryAfterSec = retryAfterSec;
     }
 }
 

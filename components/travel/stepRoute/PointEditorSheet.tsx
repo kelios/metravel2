@@ -21,7 +21,7 @@ import PhotoUploadWithPreview from '@/components/travel/PhotoUploadWithPreview'
 import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard'
 import { createPointCategory } from '@/api/misc'
 import { requestPointCategoryDictionaryRefresh } from '@/utils/pointCategoryDictionaryQuery'
-import { isPointCategoryCreateEnabled } from '@/config/featureFlags'
+import { usePointCategoryCreateAllowed } from '@/hooks/usePointCategoryCreateAllowed'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import type { MarkerData } from '@/types/types'
@@ -105,6 +105,8 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
     return [...base, ...extraCategories.filter((c) => !seen.has(c.id))]
   }, [categoryTravelAddress, extraCategories])
 
+  // #4237: глобальную категорию создаёт только персонал — остальным действие не показываем.
+  const allowCreateCategory = usePointCategoryCreateAllowed()
   const handleCreateCategory = useCallback(async (name: string): Promise<string> => {
     const created = await createPointCategory(name)
     const idStr = String(created.id)
@@ -199,7 +201,7 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
                 }
                 labelField="name"
                 valueField="id"
-                allowCreate={isPointCategoryCreateEnabled()}
+                allowCreate={allowCreateCategory}
                 onCreateItem={handleCreateCategory}
                 onOpen={requestPointCategoryDictionaryRefresh}
                 createLabel={i18nT('map:components.map.EditMarkerModal.dobavit_kategoriyu_bb7b37c2')}

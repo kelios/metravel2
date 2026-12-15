@@ -16,6 +16,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsive } from '@/hooks/useResponsive';
 import { buildCanonicalUrl } from '@/utils/seo';
 import { devError } from '@/utils/logger';
+import { showToastMessage } from '@/utils/toast';
 import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler';
 import { useWebHydrationGate } from '@/hooks/useWebHydrationGate';
 import { translate as i18nT } from '@/i18n';
@@ -381,6 +382,13 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 if (deletedSelectedThread) {
                     setSelectedThread((current) => current ?? deletedSelectedThread);
                 }
+                // #4237: откат без слов выглядел как «диалог вернулся сам». Отказ
+                // сервера (сеть, 403, 404, 429) — всегда видимое сообщение.
+                void showToastMessage({
+                    type: 'error',
+                    text1: i18nT('errorsStatic:api.messages.deleteThreadFailed'),
+                    position: 'bottom',
+                });
             }
         },
         [removeThread, selectedThread, optimisticRemoveThread]

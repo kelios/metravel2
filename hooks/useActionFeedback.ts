@@ -20,6 +20,8 @@ export type ActionUndo = {
   rollback?: () => void
 }
 
+export type ActionErrorFeedback = { message: string; description?: string }
+
 export type ActionFeedbackOptions<T = unknown> = {
   /** Ключ действия: повторное касание с тем же ключом во время commit игнорируется. */
   key?: string
@@ -33,7 +35,11 @@ export type ActionFeedbackOptions<T = unknown> = {
     undo?: ActionUndo
     type?: 'success' | 'info'
   }
-  error?: { message: string; description?: string }
+  /**
+   * Текст отказа. Функция получает ошибку commit и выбирает текст по причине
+   * (#4237: 404 скрытого путешествия — «недоступно», а не «попробуйте ещё раз»).
+   */
+  error?: ActionErrorFeedback | ((error: unknown) => ActionErrorFeedback)
   /** Импульс при касании (сразу, до commit). 'none' — без вибрации. */
   haptic?: 'light' | 'medium' | 'heavy' | 'none'
 }
@@ -73,8 +79,9 @@ export function useActionFeedback() {
     if (mountedRef.current) setPendingCount((n) => Math.max(0, n + delta))
   }, [])
 
-  const showError = useCallback((error: ActionFeedbackOptions['error']) => {
+  const showError = useCallback((option: ActionFeedbackOptions['error'], cause: unknown) => {
     hapticNotification('error')
+    const error = typeof option === 'function' ? option(cause) : option
     const message = error?.message ?? i18nT('common:feedback.actionError')
     void showToast({
       type: 'error',
@@ -92,9 +99,9 @@ export function useActionFeedback() {
       undo.optimistic?.()
       try {
         await undo.commit()
-      } catch {
+      } catch (cause) {
         undo.rollback?.()
-        showError(error)
+        showError(error, cause)
       }
     },
     [showError],
@@ -133,7 +140,7 @@ export function useActionFeedback() {
         return { status: 'success', value }
       } catch (error) {
         options.rollback?.(error)
-        showError(options.error)
+        showError(options.error, error)
         return { status: 'error', error }
       } finally {
         inFlightRef.current.delete(key)

@@ -1,5 +1,4 @@
 import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { FormValues } from '@/types/types';
 import { devError, devWarn } from '@/utils/logger';
@@ -38,6 +37,9 @@ import {
     shouldUseStoredAuthToken,
 } from '@/utils/authPlatform';
 import { translate as i18nT } from '@/i18n';
+import { localizeBackendFieldError } from '@/utils/errorHelpers';
+import { describePasswordRejection } from '@/utils/passwordValidationErrors';
+import { describeRateLimit, getRetryAfterSeconds, readRetryAfterSeconds } from '@/utils/rateLimit';
 
 const LOGIN = `${URLAPI}/user/login/`;
 const LOGOUT = `${URLAPI}/user/logout/`;
@@ -336,9 +338,17 @@ export const setNewPasswordApi = async (
             // #2177: тело отказа читаем, чтобы отличить недействительную ссылку от
             // прочих отказов; строку сервера не показываем — форма тела лишь выбирает
             // собственный локализованный текст.
-            const code = passwordResetRejectionCode(response.status, await safeJsonParse<unknown>(response, null));
+            const rejection = await safeJsonParse<unknown>(response, null);
+            const code = passwordResetRejectionCode(response.status, rejection);
             if (code === 'link_invalid') {
                 return { ...authFailure('rejected', i18nT('errorsStatic:api.auth.passwordResetLinkInvalid')), code };
+            }
+            // #4232: слабый пароль — `400 {"password": [...]}`; ссылка при этом
+            // остаётся действительной, поэтому нужен не общий отказ, а причины.
+            const passwordReasons = response.status === 400 ? describePasswordRejection(rejection) : null;
+            if (passwordReasons) return authFailure('rejected', passwordReasons);
+            if (response.status === 429) {
+                return authFailure('server', describeRateLimit(readRetryAfterSeconds(response)));
             }
             return authFailure(
                 authFailureReasonFromStatus(response.status),
@@ -368,6 +378,38 @@ export type RegistrationHandoffKeys = {
     questHandoffSessionKey?: string | null;
     /** Адвент-календарь (#2939) → `advent_handoff_session_key`. */
     adventHandoffSessionKey?: string | null;
+};
+
+/**
+ * #4237: текст отказа регистрации. Сервер #4232 отвечает:
+ * - `400 {"password": ["…"]}` — причины Django `validate_password`;
+ * - `400 {"email": ["…"]}` / `{"non_field_errors": [...]}` — поля DRF;
+ * - `400 {"error": "registration_failed"}` — код сбоя без текста;
+ * - `429` с `Retry-After` — лимит попыток.
+ * Старый бэкенд отвечал `{"error": "<текст>"}` — такой текст показываем как раньше.
+ */
+const REGISTRATION_FIELD_ORDER = ['email', 'username', 'confirmPassword', 'non_field_errors'] as const;
+const MACHINE_CODE = /^[a-z][a-z0-9_]*$/;
+
+export const describeRegistrationRejection = (
+    status: number,
+    body: unknown,
+    retryAfterSec: number | null,
+): string => {
+    if (status === 429) {
+        return describeRateLimit(retryAfterSec ?? getRetryAfterSeconds({ status, data: body }));
+    }
+    const generic = i18nT('errorsStatic:api.auth.registrationErrorTitle');
+    const passwordReasons = describePasswordRejection(body);
+    if (passwordReasons) return passwordReasons;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return generic;
+    const fields = body as Record<string, unknown>;
+    for (const field of REGISTRATION_FIELD_ORDER) {
+        const message = localizeBackendFieldError(fields[field]);
+        if (message) return message;
+    }
+    const legacy = typeof fields.error === 'string' ? fields.error.trim() : '';
+    return legacy && !MACHINE_CODE.test(legacy) ? legacy : generic;
 };
 
 export const registration = async (
@@ -411,28 +453,22 @@ export const registration = async (
             }
         );
 
-        const jsonResponse = await safeJsonParse<{
-            token?: string;
-            refresh?: string;
-            name?: string;
-            error?: string;
-        }>(response, {});
-
         if (!response.ok) {
-            return { ok: false, message: jsonResponse.error || i18nT('errorsStatic:api.auth.registrationErrorTitle') };
+            return {
+                ok: false,
+                message: describeRegistrationRejection(
+                    response.status,
+                    await safeJsonParse<unknown>(response, {}),
+                    readRetryAfterSeconds(response),
+                ),
+            };
         }
 
-        if (jsonResponse.token) {
-            const resp = jsonResponse as Record<string, unknown>;
-            await persistSessionTokens(
-                jsonResponse.token,
-                typeof resp.refresh === 'string' ? resp.refresh : undefined,
-            );
-            await AsyncStorage.setItem('userName', jsonResponse.name || '');
-        }
-
-        const successMessage = i18nT('errorsStatic:api.auth.registrationSucceeded');
-        return { ok: true, message: successMessage };
+        // #4232: бэкенд отвечает `201 {"code": "registration_requested"}` и для
+        // новой, и для занятой почты — без id и без токена. Сессии после
+        // регистрации нет (вход — только по ссылке активации), поэтому ответ не
+        // читаем и ничего не сохраняем: успех — просьба проверить почту.
+        return { ok: true, message: i18nT('errorsStatic:api.auth.registrationRequested') };
     } catch (error: unknown) {
         devError('Registration error:', error);
         // #1944: форма регистрации показывает это сообщение как есть. При обрыве связи
@@ -446,6 +482,15 @@ export const registration = async (
     }
 };
 
+/** Подтверждение отклонено лимитом попыток; повтор возможен через `retryAfterSec`. */
+export class AccountConfirmationRateLimitedError extends Error {
+    readonly status = 429;
+    constructor(readonly retryAfterSec: number | null) {
+        super(describeRateLimit(retryAfterSec));
+        this.name = 'AccountConfirmationRateLimitedError';
+    }
+}
+
 export const confirmAccount = async (hash: string) => {
     try {
         const response = await fetchWithTimeout(CONFIRM_REGISTER, {
@@ -454,6 +499,12 @@ export const confirmAccount = async (hash: string) => {
             headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
             body: JSON.stringify({ hash }),
         }, DEFAULT_TIMEOUT);
+
+        // #4237: ссылку активации подтверждают не чаще 5 раз в минуту. Отказ по
+        // лимиту — отдельная ошибка со временем повтора, а не «ссылка неверна».
+        if (response.status === 429) {
+            throw new AccountConfirmationRateLimitedError(readRetryAfterSeconds(response));
+        }
 
         const jsonResponse = await safeJsonParse<{
             userToken?: string;
@@ -482,6 +533,7 @@ export const confirmAccount = async (hash: string) => {
         }
         return jsonResponse;
     } catch (error: unknown) {
+        if (error instanceof AccountConfirmationRateLimitedError) throw error;
         const msg = error instanceof Error ? error.message : i18nT('errorsStatic:api.auth.confirmationFailed');
         throw new Error(msg);
     }
@@ -534,7 +586,14 @@ export const googleAuthApi = async (
     }
 };
 
-const getFacebookAuthErrorMessage = (payload: Partial<FacebookAuthResponse>, status: number): string => {
+const getFacebookAuthErrorMessage = (
+    payload: Partial<FacebookAuthResponse>,
+    status: number,
+    retryAfterSec: number | null = null,
+): string => {
+    // #4237: проверка кода из письма ограничена 5 попытками в минуту — отказ по
+    // лимиту не «код неверный», а «подождите» со временем повтора.
+    if (status === 429) return describeRateLimit(retryAfterSec);
     switch (payload.error_code) {
         case 'access_token_required':
             return i18nT('errorsStatic:api.auth.facebookAccessTokenMissing');
@@ -558,12 +617,12 @@ const getFacebookAuthErrorMessage = (payload: Partial<FacebookAuthResponse>, sta
 
 const facebookErrorResult = (
     payload: Partial<FacebookAuthResponse>,
-    status: number,
+    response: Response,
 ): FacebookAuthResult => ({
     status: 'error',
     errorCode: payload.error_code,
-    reason: authFailureReasonFromStatus(status),
-    message: getFacebookAuthErrorMessage(payload, status),
+    reason: authFailureReasonFromStatus(response.status),
+    message: getFacebookAuthErrorMessage(payload, response.status, readRetryAfterSeconds(response)),
 });
 
 const parseFacebookCompletion = (
@@ -645,7 +704,7 @@ export const facebookAuthApi = async (
         if (!response.ok) {
             const completion = parseFacebookCompletion(json);
             if (response.status === 409 && completion) return completion;
-            return facebookErrorResult(json, response.status);
+            return facebookErrorResult(json, response);
         }
         const user = parseSocialSession(json);
         if (user) return { status: 'authenticated', user };
@@ -678,7 +737,7 @@ export const startFacebookEmailCompletionApi = async (
         return {
             status: 'error',
             errorCode: json.error_code,
-            message: getFacebookAuthErrorMessage(json, response.status),
+            message: getFacebookAuthErrorMessage(json, response.status, readRetryAfterSeconds(response)),
         };
     } catch (error: unknown) {
         devError('Facebook email completion start error:', error);
@@ -702,7 +761,7 @@ export const confirmFacebookEmailCompletionApi = async (
             ),
         }, DEFAULT_TIMEOUT);
         const json = await safeJsonParse<FacebookAuthResponse>(response, {});
-        if (!response.ok) return facebookErrorResult(json, response.status);
+        if (!response.ok) return facebookErrorResult(json, response);
         const user = parseSocialSession(json);
         if (user) return { status: 'authenticated', user };
         return {

@@ -52,3 +52,40 @@ it('reports a rejected logout request to the session store', async () => {
     expect.any(Number),
   );
 });
+
+// #4237: бэкенд #4232 теперь завершает и Django-сессию (SessionAuthentication
+// с CSRF-проверкой). Web-выход обязан идти с cookie и `X-CSRFToken`, без
+// заголовка `Authorization`, — иначе сессия на сервере не закрывается (403).
+describe('web logout under the server session contract', () => {
+  const { Platform } = jest.requireActual('react-native') as typeof import('react-native');
+  const originalOS = Platform.OS;
+
+  beforeEach(() => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    document.cookie = 'csrftoken=web-csrf-4237; path=/';
+  });
+
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
+    document.cookie = 'csrftoken=; Max-Age=0; path=/';
+  });
+
+  it('posts with the cookie session and the CSRF header, without a bearer token', async () => {
+    transport.mockResolvedValue(response(200, {}));
+
+    await expect(logoutApi()).resolves.toBeUndefined();
+
+    expect(transport).toHaveBeenCalledTimes(1);
+    const [url, init] = transport.mock.calls[0];
+    expect(url).toEqual(expect.stringContaining('/user/logout/'));
+    expect(init).toMatchObject({ method: 'POST', credentials: 'include' });
+    expect(init?.headers).toMatchObject({ 'X-CSRFToken': 'web-csrf-4237' });
+    expect(init?.headers).not.toHaveProperty('Authorization');
+  });
+
+  it('a CSRF rejection is reported, not swallowed as a successful sign-out', async () => {
+    transport.mockResolvedValue(response(403, { detail: 'CSRF Failed: CSRF token missing.' }));
+
+    await expect(logoutApi()).rejects.toThrow('HTTP 403');
+  });
+});

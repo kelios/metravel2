@@ -6,6 +6,7 @@ import { parseDownloadFilename } from '@/api/clientTypes';
 import { translate as i18nT } from '@/i18n';
 import { getApiErrorMessage, getErrorTextField } from '@/utils/errorHelpers';
 import { devError } from '@/utils/logger';
+import { readRetryAfterSeconds } from '@/utils/retryAfter';
 
 /**
  * Единый разбор envelope-ответов бэка. Формы видели разные:
@@ -82,18 +83,22 @@ export const buildDetailedApiError = (
     status: number,
     statusText: string,
     errorText: string,
+    retryAfterSec: number | null = null,
 ): ApiError => {
     const errorData = parseErrorBody(errorText);
     return new ApiError(
         status,
         getApiErrorMessage(errorData, statusText || `HTTP ${status}`),
-        errorData
+        errorData,
+        retryAfterSec,
     );
 };
 
 export const throwDetailedError = async (response: Response): Promise<never> => {
     const errorText = await response.text().catch(() => 'Unknown error');
-    throw buildDetailedApiError(response.status, response.statusText, errorText);
+    // Заголовок читаем, пока ответ под рукой: дальше его уже не достать (#4237).
+    const retryAfterSec = response.status === 429 ? readRetryAfterSeconds(response) : null;
+    throw buildDetailedApiError(response.status, response.statusText, errorText, retryAfterSec);
 };
 
 export const parseSuccessResponse = async <T>(response: Response): Promise<T> => {

@@ -36,6 +36,7 @@ import {
     trackRegistrationViewed,
 } from '@/utils/growthFunnelAnalytics';
 import { notifyAuthProgressSaved } from '@/utils/authProgressToast';
+import { showToastMessage } from '@/utils/toast';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useAuth } from '@/context/AuthContext';
@@ -167,10 +168,15 @@ export default function RegisterForm() {
                 return;
             }
 
-            // AUTH-03: явное welcome-сообщение. Email-регистрация создаёт неактивный
-            // аккаунт (нужно подтверждение по почте), поэтому здесь НЕ показываем
-            // тост «сохранили прогресс» — сессии ещё нет.
-            setMsg({ text: i18nT('auth:components.auth.RegistrationForm.dobro_pozhalovat_akkaunt_sozdan_proverte_poc_7c94e26e'), error: false });
+            // AUTH-03 → #4237: сервер (#4232) одинаково отвечает для новой и занятой
+            // почты и сессию не выдаёт — вход только по ссылке активации. Поэтому
+            // текст — «проверьте почту» из слоя api, а не «аккаунт создан», и НЕ
+            // тост «сохранили прогресс». Тот же текст уходит тостом: форма
+            // уходит на redirect через секунду, а просьба проверить почту должна
+            // остаться на экране.
+            const checkEmailText = message || i18nT('errorsStatic:api.auth.registrationRequested');
+            setMsg({ text: checkEmailText, error: false });
+            void showToastMessage({ type: 'success', text1: checkEmailText, visibilityTime: 8000 });
             resetForm();
             // Не разблокируем кнопку на успехе (finally вызовет setSubmitting(false)):
             // submitted держит её disabled до фактического router.replace.

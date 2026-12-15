@@ -110,13 +110,24 @@ describe('SetPasswordForm — недействительная ссылка (#21
     expect(mockNavigate).toHaveBeenCalledWith('login');
   });
 
-  it('400 {password: […]} — прежний общий текст без кнопки входа', async () => {
+  // #4232/#4237: сервер проверяет пароль Django validate_password. Ссылка цела,
+  // поэтому кнопки входа нет, а претензия — к паролю: незнакомая причина даёт
+  // общий текст о требованиях (строка сервера не утекает), известная — себя.
+  it('400 {password: […]} — текст о требованиях к паролю без кнопки входа', async () => {
     serverRejects(400, { password: [SERVER_MARKER] });
     const view = await submit();
 
-    expect(await view.findByText('Не удалось изменить пароль')).toBeTruthy();
+    expect(await view.findByText('Пароль не соответствует требованиям')).toBeTruthy();
     expect(view.queryByLabelText(GO_TO_LOGIN)).toBeNull();
     expect(view.queryByText(new RegExp(SERVER_MARKER))).toBeNull();
+  });
+
+  it('400 {password: [too common]} — причина Django на языке интерфейса', async () => {
+    serverRejects(400, { password: ['This password is too common.'] });
+    const view = await submit();
+
+    expect(await view.findByText('Этот пароль слишком распространён — придумайте другой.')).toBeTruthy();
+    expect(view.queryByLabelText(GO_TO_LOGIN)).toBeNull();
   });
 
   it('без токена в ссылке — под «Ссылка недействительна» та же кнопка входа', async () => {

@@ -12,6 +12,10 @@ import { useTranslation } from '@/i18n/LocaleProvider';
 import { queueAnalyticsEvent } from '@/utils/analytics'
 import { parseQuestHandoff } from '@/utils/questGuestHandoff'
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
+import { describeRateLimit, getRetryAfterSeconds, isRateLimitedError } from '@/utils/rateLimit'
+
+// Сервер не сообщил `Retry-After`: окно лимита подтверждения — минута.
+const RATE_LIMIT_FALLBACK_WAIT_SEC = 60
 
 
 export default function AccountConfirmation() {
@@ -33,6 +37,18 @@ export default function AccountConfirmation() {
         activeHash.current = isFocused ? hash : null;
         return () => { activeHash.current = null; };
     }, [hash, isFocused]);
+
+    const retryUnlockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => {
+        if (retryUnlockTimer.current) clearTimeout(retryUnlockTimer.current);
+    }, []);
+    const scheduleRetryUnlock = (approvedHash: string, retryAfterSec: number | null) => {
+        if (retryUnlockTimer.current) clearTimeout(retryUnlockTimer.current);
+        retryUnlockTimer.current = setTimeout(() => {
+            retryUnlockTimer.current = null;
+            setResult((current) => (current?.hash === approvedHash ? null : current));
+        }, (retryAfterSec ?? RATE_LIMIT_FALLBACK_WAIT_SEC) * 1000);
+    };
 
     const confirm = async (approvedHash: string) => {
         if (requestInFlight.current || result?.hash === approvedHash) return;
@@ -65,6 +81,15 @@ export default function AccountConfirmation() {
                 router.replace((questHandoff?.redirectPath ?? '/') as never);
             }
         } catch (error) {
+            if (isRateLimitedError(error)) {
+                // #4237: лимит попыток (5 в минуту) — не «ссылка неверна». Время
+                // повтора из `Retry-After` показываем, а кнопка подтверждения
+                // возвращается сама, когда это время прошло; раньше — нет.
+                const retryAfterSec = getRetryAfterSeconds(error);
+                setResult({ hash: approvedHash, error: describeRateLimit(retryAfterSec) });
+                scheduleRetryUnlock(approvedHash, retryAfterSec);
+                return;
+            }
             setResult({
                 hash: approvedHash,
                 error: t('authStatic:accountConfirmation.error', { details: error instanceof Error ? error.message : '' }),

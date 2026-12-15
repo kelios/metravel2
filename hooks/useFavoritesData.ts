@@ -13,6 +13,7 @@ import { getActiveQueryClient } from '@/api/activeQueryClient';
 import { markTravelAsFavorite, unmarkTravelAsFavorite } from '@/api/travelsFavorites';
 import { clearUserFavorites, fetchUserFavoriteTravels } from '@/api/user';
 import { isValidFavoriteId } from '@/utils/favoritesCleanup';
+import { isNotFoundError } from '@/utils/travelUnavailable';
 import { normalizeServerTravelCards } from '@/utils/normalizeServerTravelItem';
 
 export type FavoriteItem = {
@@ -216,9 +217,16 @@ export async function removeFavorite(
       try {
         await unmarkTravelAsFavorite(id);
       } catch (error) {
-        writeFavorites(userId, before);
-        inFlightKeys.delete(inflightKey);
-        throw error;
+        // #4237: 404 — путешествия для зрителя нет (удалено или автор
+        // заблокирован; снятие отметки после #4232 видимость не проверяет и для
+        // скрытого отвечает 200). Список избранного такие путешествия не
+        // показывает, поэтому цель удаления достигнута: не откатываем и не
+        // пугаем ошибкой.
+        if (!isNotFoundError(error)) {
+          writeFavorites(userId, before);
+          inFlightKeys.delete(inflightKey);
+          throw error;
+        }
       }
 
       // Best-effort sync: удаление уже прошло на сервере, сбой рефетча не откатывает.

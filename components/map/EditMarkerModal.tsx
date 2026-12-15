@@ -6,7 +6,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { MarkerData } from '@/types/types';
 import PhotoUploadWithPreview from '@/components/travel/PhotoUploadWithPreview';
 import MultiSelectField from '@/components/forms/MultiSelectField';
-import { isPointCategoryCreateEnabled } from '@/config/featureFlags';
+import { usePointCategoryCreateAllowed } from '@/hooks/usePointCategoryCreateAllowed';
 import { createPointCategory } from '@/api/misc';
 import { requestPointCategoryDictionaryRefresh } from '@/utils/pointCategoryDictionaryQuery';
 import { confirmRemoveRoutePoint } from '@/utils/confirmRemoveRoutePoint';
@@ -84,7 +84,8 @@ const EditMarkerModal: React.FC<EditMarkerModalProps> = ({
         return [...normalizedCategoryItems, ...extraCategories.filter((c) => !seen.has(c.id))];
     }, [normalizedCategoryItems, extraCategories]);
 
-    const allowCreateCategory = isPointCategoryCreateEnabled();
+    // #4237: глобальную категорию создаёт только персонал — остальным действие не показываем.
+    const allowCreateCategory = usePointCategoryCreateAllowed();
     const handleCreateCategory = useCallback(async (name: string): Promise<string> => {
         const created = await createPointCategory(name);
         const idStr = String(created.id);

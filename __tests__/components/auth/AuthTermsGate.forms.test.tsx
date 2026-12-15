@@ -35,6 +35,7 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => true,
 }));
 jest.mock('@/components/seo/LazyInstantSEO', () => () => null);
+jest.mock('@/utils/toast', () => ({ showToastMessage: jest.fn(), showToast: jest.fn() }));
 jest.mock('@/components/auth/AppleSignInButton', () => {
   const { Pressable } = require('react-native');
   return (props: any) => {
@@ -182,4 +183,40 @@ it('#2898: заголовок и выгода экрана — по намере
     'Аккаунт бесплатный: маршрут попадёт в ваш план и будет доступен на телефоне.',
   );
   mockSearchParams = {};
+});
+
+// #4237: сервер #4232 отвечает на регистрацию одинаково для новой и занятой
+// почты и сессию не выдаёт. Экран показывает текст слоя api («проверьте почту»),
+// а не «аккаунт создан», и дублирует его тостом, который переживает переход.
+describe('RegistrationForm: ответ регистрации (#4237)', () => {
+  const { showToastMessage } = jest.requireMock('@/utils/toast') as { showToastMessage: jest.Mock };
+
+  const submit = async () => {
+    const screen = await render(<RegistrationForm />);
+    await fireEvent.press(await screen.findByTestId('auth-terms-gate-checkbox'));
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'new@example.com');
+    await fireEvent.changeText(screen.getAllByPlaceholderText(/Пароль|пароль/)[0], 'Str0ngPass!word');
+    await fireEvent.press(screen.getByRole('button', { name: 'Зарегистрироваться' }));
+    return screen;
+  };
+
+  it('успех — «проверьте почту» на экране и тостом', async () => {
+    const checkEmail = 'Если адрес можно использовать, мы отправили на него письмо. Проверьте почту.';
+    registration.mockResolvedValueOnce({ ok: true, message: checkEmail });
+
+    const screen = await submit();
+
+    expect(await screen.findByText(checkEmail)).toBeTruthy();
+    expect(showToastMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'success', text1: checkEmail }));
+  });
+
+  it('отказ — причины от сервера видны, тоста успеха нет', async () => {
+    const reasons = 'Этот пароль слишком распространён — придумайте другой.';
+    registration.mockResolvedValueOnce({ ok: false, message: reasons });
+
+    const screen = await submit();
+
+    expect(await screen.findByText(reasons)).toBeTruthy();
+    expect(showToastMessage).not.toHaveBeenCalled();
+  });
 });

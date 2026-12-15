@@ -406,6 +406,26 @@ describe('src/api/auth.ts auth/password API', () => {
   });
 
   describe('confirmAccount', () => {
+    // #4237: подтверждение ссылки ограничено 5 попытками в минуту.
+    it('429 — ошибка лимита со временем повтора, сессия не пишется', async () => {
+      mockedFetchWithTimeout.mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: { get: (name: string) => (name.toLowerCase() === 'retry-after' ? '30' : null) },
+      } as any);
+
+      const attempt = confirmAccount('activation-hash');
+
+      await expect(attempt).rejects.toMatchObject({
+        status: 429,
+        retryAfterSec: 30,
+        message: 'Слишком много запросов. Повторите через 30 секунд.',
+      });
+      expect(mockedSafeJsonParse).not.toHaveBeenCalled();
+      expect(setSecureItem).not.toHaveBeenCalled();
+      expect(setStorageBatch).not.toHaveBeenCalled();
+    });
+
     it('persists non-secret identity metadata for web cookie-session reload', async () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
       mockedFetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 200 } as any);
@@ -747,6 +767,21 @@ describe('src/api/auth.ts auth/password API', () => {
         expect.any(Number),
       );
     });
+
+    // #4237: подтверждение кода из письма ограничено 5 попытками в минуту.
+    it('429 — «подождите» со временем повтора, а не «код неверный»', async () => {
+      mockedFetchWithTimeout.mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: { get: (name: string) => (name.toLowerCase() === 'retry-after' ? '45' : null) },
+      } as any);
+      mockedSafeJsonParse.mockResolvedValueOnce({ detail: 'Request was throttled.' } as any);
+
+      await expect(confirmFacebookEmailCompletionApi('opaque-handle', '123456')).resolves.toMatchObject({
+        status: 'error',
+        message: 'Слишком много запросов. Повторите через 45 секунд.',
+      });
+    });
   });
 
   describe('registration', () => {
@@ -758,18 +793,78 @@ describe('src/api/auth.ts auth/password API', () => {
       expect(result).toEqual({ ok: false, message: 'bad' });
     });
 
-    it('успешная регистрация сохраняет токен и имя', async () => {
+    // #4232/#4237: регистрация отвечает одинаково для новой и занятой почты и
+    // сессию не выдаёт — клиент просит проверить почту и ничего не сохраняет.
+    it.each([
+      ['новый контракт 201 {code}', { code: 'registration_requested' }],
+      ['ответ с токеном (старый бэкенд) тоже не логинит', { token: 't', refresh: 'r', name: 'User', id: 5 }],
+    ])('успех (%s) — «проверьте почту», без сессии', async (_name, body) => {
       mockedValidatePassword.mockReturnValueOnce({ valid: true } as any);
-      mockedFetchWithTimeout.mockResolvedValueOnce({ ok: true } as any);
-      mockedSafeJsonParse.mockResolvedValueOnce({ token: 't', name: 'User' } as any);
+      mockedFetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 201 } as any);
+      mockedSafeJsonParse.mockResolvedValue(body as any);
 
       const result = await registration({ email: 'e', password: 'p' } as any);
+      mockedSafeJsonParse.mockReset();
 
       expect(result).toEqual({
         ok: true,
-        message: 'Пользователь успешно зарегистрирован. Проверьте почту для активации.',
+        message: expect.stringContaining('Проверьте почту'),
       });
-      expect(setSecureItem).toHaveBeenCalledWith('userToken', 't');
+      expect(setSecureItem).not.toHaveBeenCalled();
+      expect(setStorageBatch).not.toHaveBeenCalled();
+    });
+
+    describe('отказ (#4237)', () => {
+      const reject = async (status: number, body: unknown, retryAfter: string | null = null) => {
+        mockedValidatePassword.mockReturnValueOnce({ valid: true } as any);
+        mockedFetchWithTimeout.mockResolvedValueOnce({
+          ok: false,
+          status,
+          headers: { get: (name: string) => (name.toLowerCase() === 'retry-after' ? retryAfter : null) },
+        } as any);
+        mockedSafeJsonParse.mockResolvedValueOnce(body as any);
+        return registration({ email: 'e', password: 'p' } as any);
+      };
+
+      it('400 {password: [...]} — все причины Django на языке интерфейса, не общий текст', async () => {
+        await expect(reject(400, {
+          password: ['This password is too common.', 'The password is too similar to the email.'],
+        })).resolves.toEqual({
+          ok: false,
+          message: 'Этот пароль слишком распространён — придумайте другой.\nПароль слишком похож на имя или email.',
+        });
+      });
+
+      it('400 {password} на английской локали', async () => {
+        await i18n.changeLanguage('en');
+        try {
+          await expect(reject(400, { password: ['This password is too short. It must contain at least 8 characters.'] }))
+            .resolves.toEqual({ ok: false, message: 'The password is too short. Minimum length: 8.' });
+        } finally {
+          await i18n.changeLanguage('ru');
+        }
+      });
+
+      it('старый формат {error: текст} показывается как раньше', async () => {
+        await expect(reject(400, { error: 'Пользователь с таким email уже существует' }))
+          .resolves.toEqual({ ok: false, message: 'Пользователь с таким email уже существует' });
+      });
+
+      it('код {error: registration_failed} не показывается — общий текст', async () => {
+        await expect(reject(400, { error: 'registration_failed' }))
+          .resolves.toEqual({ ok: false, message: 'Ошибка регистрации' });
+      });
+
+      it('ошибка поля DRF {email: [...]} локализуется', async () => {
+        await expect(reject(400, { email: ['Enter a valid email address.'] }))
+          .resolves.toEqual({ ok: false, message: 'Введите корректный email' });
+      });
+
+      it('429 с Retry-After — лимит попыток и время повтора, без повторного запроса', async () => {
+        await expect(reject(429, { detail: 'Request was throttled. Expected available in 42 seconds.' }, '42'))
+          .resolves.toEqual({ ok: false, message: 'Слишком много запросов. Повторите через 42 секунды.' });
+        expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(1);
+      });
     });
 
     // #2739/#2939: ключи снимков гостевого прогресса едут в теле регистрации.
@@ -993,9 +1088,38 @@ describe('src/api/auth.ts auth/password API', () => {
         });
       });
 
+      // #4237: незнакомая причина пароля — свой общий текст про требования к
+      // паролю (ссылка при этом цела), строка сервера по-прежнему не утекает.
       it.each([
-        ['400 {password: […]}', 400, { password: [SERVER_MARKER] }, 'rejected'],
-        ['400 {detail, password: […]}', 400, { detail: SERVER_MARKER, password: [SERVER_MARKER] }, 'rejected'],
+        ['400 {password: […]}', { password: [SERVER_MARKER] }],
+        ['400 {detail, password: […]}', { detail: SERVER_MARKER, password: [SERVER_MARKER] }],
+      ])('%s — «пароль не соответствует требованиям» без кода', async (_name, body) => {
+        const result = await rejectWith(400, JSON.stringify(body));
+
+        expect(result).toEqual({ ok: false, reason: 'rejected', message: 'Пароль не соответствует требованиям' });
+      });
+
+      it('400 {password: […]} от Django validate_password — все причины на языке интерфейса', async () => {
+        const result = await rejectWith(400, JSON.stringify({
+          password: [
+            'This password is too short. It must contain at least 8 characters.',
+            'This password is too common.',
+            'This password is entirely numeric.',
+          ],
+        }));
+
+        expect(result).toEqual({
+          ok: false,
+          reason: 'rejected',
+          message: [
+            'Пароль слишком короткий. Минимальная длина: 8.',
+            'Этот пароль слишком распространён — придумайте другой.',
+            'Пароль не может состоять только из цифр.',
+          ].join('\n'),
+        });
+      });
+
+      it.each([
         ['401 {detail}', 401, { detail: SERVER_MARKER }, 'rejected'],
         ['404 {detail}', 404, { detail: SERVER_MARKER }, 'rejected'],
         ['500 {detail}', 500, { detail: SERVER_MARKER }, 'server'],

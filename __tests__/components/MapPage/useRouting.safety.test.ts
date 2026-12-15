@@ -6,6 +6,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useRouting } from '@/components/MapPage/useRouting';
 import { routeCache } from '@/utils/routeCache';
+import { resetServerRouteCooldownForTests } from '@/api/external/serverRouting';
 
 // Mock fetch globally
 global.fetch = jest.fn();
@@ -44,6 +45,8 @@ const expectDegradedFallback = (state: RoutingSnapshot, points: [number, number]
 
 describe('useRouting - Safety Tests', () => {
   beforeEach(() => {
+    // #4237: окно лимита сервера маршрутизации живёт в модуле — между тестами сбрасываем.
+    resetServerRouteCooldownForTests();
     jest.clearAllMocks();
     routeCache.clear();
     (global.fetch as jest.Mock).mockReset();
@@ -706,6 +709,8 @@ describe('useRouting - shared bounded Valhalla fallback', () => {
     Array.from({ length: count }, (_, index) => index % 2 ? [...second] : [...first]);
 
   beforeEach(() => {
+    // #4237: окно лимита сервера маршрутизации живёт в модуле — между тестами сбрасываем.
+    resetServerRouteCooldownForTests();
     jest.clearAllMocks();
     routeCache.clear();
     jest.mocked(global.fetch).mockReset();

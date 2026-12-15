@@ -7,6 +7,7 @@ import { rateTravel, getUserTravelRating } from '@/api/travelRating';
 import { useAuth } from '@/context/AuthContext';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { showToast } from '@/utils/toast';
+import { describeTravelActionFailure, isNotFoundError } from '@/utils/travelUnavailable';
 import { queryKeys } from '@/api/queryKeys';
 import { calculateNewRating } from '@/utils/ratingHelpers';
 import { translate as i18nT } from '@/i18n'
@@ -54,6 +55,9 @@ export function useTravelRating({
     const [optimisticRating, setOptimisticRating] = useState<number | null>(null);
     const [serverRating, setServerRating] = useState<number | null>(null);
     const [serverCount, setServerCount] = useState<number | null>(null);
+    // Привязано к id: другое путешествие в том же экземпляре хука снова оценивается.
+    const [unavailableTravelId, setUnavailableTravelId] = useState<number | null>(null);
+    const travelUnavailable = travelId != null && unavailableTravelId === travelId;
 
     // Query для получения оценки пользователя
     // Агрегатный рейтинг (rating, rating_count) приходит из travel detail response (initialRating/initialCount)
@@ -89,14 +93,20 @@ export function useTravelRating({
                 previousAggregateCount,
             };
         },
-        onError: (_error, _newRating, context) => {
+        onError: (error, _newRating, context) => {
             // Откатываем к предыдущему состоянию
             setOptimisticRating(null);
             if (context?.previousUserRating !== undefined) {
                 queryClient.setQueryData(queryKeys.travelUserRating(travelId), context.previousUserRating);
             }
+            // #4237: путешествие скрыли (404) — оценивать больше нечего: звёзды
+            // гасим и говорим «недоступно», а не «попробуйте ещё раз».
+            if (isNotFoundError(error) && travelId != null) setUnavailableTravelId(travelId);
             showToast({
-                text1: i18nT('shared:hooks.useTravelRating.ne_udalos_sohranit_otsenku_0071b390'),
+                text1: describeTravelActionFailure(
+                    error,
+                    i18nT('shared:hooks.useTravelRating.ne_udalos_sohranit_otsenku_0071b390'),
+                ),
                 type: 'error',
             });
         },
@@ -153,7 +163,7 @@ export function useTravelRating({
 
     const handleRate = useCallback((value: number) => {
         if (rateMutation.isPending) return;
-        if (!travelId) return;
+        if (!travelId || travelUnavailable) return;
 
         if (!isAuthenticated) {
             requireAuth();
@@ -161,7 +171,7 @@ export function useTravelRating({
         }
 
         rateMutation.mutate(value);
-    }, [travelId, isAuthenticated, requireAuth, rateMutation]);
+    }, [travelId, travelUnavailable, isAuthenticated, requireAuth, rateMutation]);
 
     // Определяем текущие значения (с учётом оптимистичного обновления)
     const fetchedUserRating = userRatingQuery.data;
@@ -186,7 +196,7 @@ export function useTravelRating({
         userRating: resolvedUserRating,
         isLoading: userRatingQuery.isLoading,
         isSubmitting: rateMutation.isPending,
-        canRate: isAuthenticated,
+        canRate: isAuthenticated && !travelUnavailable,
         handleRate,
         error: userRatingQuery.error || rateMutation.error,
     };

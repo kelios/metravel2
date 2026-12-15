@@ -19,6 +19,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import type { CatalogPlace } from '@/utils/placesCatalog';
 import { translatePlural, translate as i18nT } from '@/i18n'
 import { formatDate } from '@/i18n/format'
+import { isNotFoundError } from '@/utils/travelUnavailable'
 
 const isBlankQuery = (query: string) => !query.trim();
 
@@ -193,8 +194,14 @@ function TripReportForm({ trip }: Props) {
       publishToCommunity,
     };
     submit.mutate(input, {
-      onError: () =>
-        setSubmitError(i18nT('trips:components.trips.planning.TripReportForm.ne_udalos_sohranit_otchet_poprobuyte_esche_r_3e5c63e5')),
+      // #4237: среди отмеченных мест есть скрытое путешествие — сервер (#4232)
+      // отвечает 404. Повтор вернёт тот же отказ, поэтому говорим, что делать.
+      onError: (error) =>
+        setSubmitError(
+          isNotFoundError(error) && input.visitedPlaceIds.length > 0
+            ? i18nT('errorsStatic:api.plannedTrips.reportPlaceUnavailable')
+            : i18nT('trips:components.trips.planning.TripReportForm.ne_udalos_sohranit_otchet_poprobuyte_esche_r_3e5c63e5'),
+        ),
     });
   };
 

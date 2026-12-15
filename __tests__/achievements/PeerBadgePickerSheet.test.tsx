@@ -370,3 +370,39 @@ describe('PeerBadgePickerSheet — empty catalog', () => {
     expect(getByText('Нет доступных наград')).toBeTruthy()
   })
 })
+
+// #4237: награда за скрытое путешествие — сервер (#4232) отвечает 404.
+describe('PeerBadgePickerSheet — скрытое путешествие', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    setupHooks(makeCatalog())
+  })
+
+  it('404 при награде статьи — «путешествие недоступно», а не общий сбой', async () => {
+    mockMutate.mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404 }))
+    const screen = await render(
+      <PeerBadgePickerSheet {...defaultProps} visible target="travel" recipientId={5} travelId={77} />,
+    )
+
+    await fireEvent.press(screen.getByText('Лучшая статья'))
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'error',
+        text1: 'Путешествие недоступно: его скрыли или сняли с публикации.',
+      })),
+    )
+  })
+
+  it('прочие отказы — прежний общий текст', async () => {
+    mockMutate.mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }))
+    const screen = await render(
+      <PeerBadgePickerSheet {...defaultProps} visible target="travel" recipientId={5} travelId={77} />,
+    )
+
+    await fireEvent.press(screen.getByText('Лучшая статья'))
+
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' })))
+    expect((showToast as jest.Mock).mock.calls[0][0].text1).not.toMatch(/недоступно/)
+  })
+})

@@ -37,6 +37,7 @@ import { useNearTravelData } from '@/hooks/useNearTravelData';
 import SegmentedControl from '@/components/MapPage/SegmentedControl';
 import { TravelMap } from '@/components/MapPage/TravelMap';
 import { translate as i18nT } from '@/i18n'
+import { isNotFoundError, travelUnavailableMessage } from '@/utils/travelUnavailable'
 import { canShowNearTravelMapMode, getNearTravelMapOrigin } from '@/components/travel/utils/nearTravelMapAvailability';
 
 
@@ -413,6 +414,16 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
         colors={colors}
       />
     ) : undefined;
+
+    // #4237: само путешествие скрыли или сняли с публикации — /near/ отвечает
+    // 404 (#4232). Повтор вернёт тот же ответ, поэтому «недоступно» без кнопки.
+    if (isError && isNotFoundError(error)) {
+      return (
+        <View style={styles.errorContainer} onLayout={onLayout} testID="near-travels-unavailable">
+          <Text style={styles.errorText}>{travelUnavailableMessage()}</Text>
+        </View>
+      );
+    }
 
     if (isError) {
       return (

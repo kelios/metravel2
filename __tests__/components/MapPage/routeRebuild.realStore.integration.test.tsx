@@ -6,6 +6,7 @@ import { useRouteStoreAdapter } from '@/hooks/useRouteStoreAdapter'
 import MapRouteEngine from '@/components/MapPage/MapRouteEngine'
 import RoutingMachine from '@/components/MapPage/RoutingMachine'
 import { routeCache } from '@/utils/routeCache'
+import { resetServerRouteCooldownForTests } from '@/api/external/serverRouting'
 
 const start: [number, number] = [27.56, 53.9]
 const end: [number, number] = [27.58, 53.92]
@@ -30,6 +31,8 @@ function RealRouteController({ native = false }: { native?: boolean }) {
 
 describe('real store → adapter → routing rebuild (#2311)', () => {
   beforeEach(() => {
+    // #4237: окно лимита сервера маршрутизации живёт в модуле — между тестами сбрасываем.
+    resetServerRouteCooldownForTests()
     routeCache.clear()
     useRouteStore.setState({ points: [], route: null, routeKey: null, rebuildRevision: 0, error: null, isBuilding: false, transportMode: 'car' })
     useRouteStore.getState().addPoint({ lng: start[0], lat: start[1] }, 'start')
