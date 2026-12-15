@@ -77,17 +77,29 @@ describe('nightly e2e board card', () => {
       sprint: 35,
       assignee: 'test-author',
     };
-    const { errors } = validateBoardTask(task, { creating: true });
+    const { errors, warnings } = validateBoardTask(task, { creating: true });
     expect(errors).toEqual([]);
+    expect(warnings.map((warning: { code: string }) => warning.code)).not.toContain('english-body');
     expect(task.title.startsWith(board.CARD_PREFIX)).toBe(true);
     expect(task.title.length).toBeLessThanOrEqual(255);
+  });
+
+  it('keeps long English test titles out of the prose check of the card gate', () => {
+    // Первая настоящая ночь 15.12.2026 (#4243): 31 имя теста без кавычек дало предупреждение `english-body`.
+    const title = 'chromium › Accessibility — keyboard › first Tab reveals a working skip link to the main content `x`';
+    const report = redReport({ red: [{ file: 'e2e/site-accessibility.spec.ts', failedTests: [title], flakyTests: [] }], redCount: 1 });
+    const description = board.cardDescription({ outcome: 'red', report, reportPath: 'r.txt', at: AT });
+    expect(description).toContain("✕ `chromium › Accessibility — keyboard › first Tab reveals a working skip link to the main content 'x'`");
+    const { warnings } = validateBoardTask({ description, area: 'front', kind: 'bug', status: 'todo', sprint: 35, assignee: 'test-author', urgency: 'high' });
+    expect(warnings.map((warning: { code: string }) => warning.code)).not.toContain('english-body');
+    expect(board.nightNote({ outcome: 'red', report, reportPath: 'r.txt', at: AT })).toContain('✕ `chromium › Accessibility');
   });
 
   it('names every red spec, marks the new one and gives the suspect range', () => {
     const description = board.cardDescription({ outcome: 'red', report: redReport(), reportPath: 'r.txt', at: AT });
     expect(description).toContain('`e2e/footer-navigation.spec.ts` — НОВЫЙ');
     expect(description).toContain('`e2e/map-page.spec.ts`');
-    expect(description).toContain('✕ chromium › map › popup');
+    expect(description).toContain('✕ `chromium › map › popup`');
     expect(description).toContain('git log 111111122..abcdef123');
   });
 

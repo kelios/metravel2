@@ -115,7 +115,9 @@ const redLines = (report, budget = DESCRIPTION_RED_BUDGET) => {
   for (const item of red.slice(0, LISTED_SPECS)) {
     const failed = item.failedTests || []
     const block = [`- \`${item.file}\`${fresh.has(item.file) ? ' — НОВЫЙ' : ''}`]
-    for (const name of failed.slice(0, LISTED_TESTS_PER_SPEC)) block.push(`  - ✕ ${name}`)
+    // Имя теста — код, а не проза: в кавычках его не считает «английским абзацем» гейт карточек
+    // (`findEnglishProse` в `boardTaskContract.mjs`), иначе каждая ночная карточка шла бы с предупреждением.
+    for (const name of failed.slice(0, LISTED_TESTS_PER_SPEC)) block.push(`  - ✕ \`${String(name).replace(/`/g, "'")}\``)
     if (failed.length > LISTED_TESTS_PER_SPEC) block.push(`  - … и ещё ${failed.length - LISTED_TESTS_PER_SPEC}`)
     const size = block.join('\n').length + 1
     if (listed > 0 && used + size > budget) break
