@@ -140,23 +140,21 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           questId: 'e2e-quest-map-css-first-frame', questTitle: 'E2E-квест карты: первый кадр',
           questNumericId: 91_724, progressId: 90_724, viewport: { width, height: 900 },
           beforeStart: async (page) => {
-            // The phone reserves a slot and mounts Leaflet only near the viewport.
-            if (width === 390) {
-              // Hydration can replace the slot while Playwright waits for a
-              // stable bounding box. Read and scroll the current node together.
-              await page.waitForFunction(() => {
+            // On phones the wizard can replace the slot and reset scroll on the
+            // next frame. Keep the current placeholder in view until activation.
+            // Stop scrolling before the first Leaflet frame is measured.
+            await page.waitForFunction((mobile) => {
+              const frames = (window as unknown as { __questMapCssProbe: MapFrameProbe }).__questMapCssProbe.geometryFrames
+              if (frames.some(frame => frame.activeCard.kind === 'intro' && frame.mapFlow !== null)) return true
+              if (mobile && !document.querySelector('[data-testid="quest-map-toolbar"]')) {
                 const slot = document.querySelector('[data-testid="quest-map-deferred-slot"]')
-                if (!slot || !slot.getBoundingClientRect().height) return false
-                slot.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
-                return true
-              })
-            }
-            // Deliberately exercise intro -> step instead of depending on whether
-            // the lazy map wins a race against the fixture's Start click.
-            await page.waitForFunction(() =>
-              (window as unknown as { __questMapCssProbe: MapFrameProbe }).__questMapCssProbe.geometryFrames
-                .some(frame => frame.activeCard.kind === 'intro' && frame.mapFlow !== null),
-            undefined, { timeout: 60_000 })
+                const rect = slot?.getBoundingClientRect()
+                if (slot && rect?.height && (rect.top < 0 || rect.bottom > innerHeight)) {
+                  slot.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+                }
+              }
+              return false
+            }, width === 390, { timeout: 60_000 })
           },
           points,
         })
