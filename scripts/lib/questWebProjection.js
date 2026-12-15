@@ -133,7 +133,7 @@ function buildCityPickerSection(city, travels, ssg) {
   const fmt = { t: ssg.t, tp: ssg.tp, formatInteger: (value) => integer.format(value),
     duration: (minutes) => formatQuestDuration(minutes, ssg) };
   const items = picker.entries.map((entry) => item(entry.title, `/quests/${entry.cityId}/${entry.questId}`, '',
-    questCityPickerFacts(entry, fmt, { single: picker.single })));
+    questCityPickerFacts(entry, fmt, { single: picker.single, showUnknownAge: picker.ageOptions.length > 0 })));
   // По id, а не по slug реестра: переименованная статья остаётся в HTML под своим текущим адресом.
   const article = picker.routeArticle && (Array.isArray(travels) ? travels : [])
     .find((travel) => Number(travel?.id) === picker.routeArticle.id);

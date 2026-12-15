@@ -46,6 +46,7 @@ export const QUEST_PICKER_LENGTH_IDS: readonly QuestPickerLengthId[]
 export const QUEST_CITY_ROUTE_ARTICLES: Readonly<Record<string, QuestCityRouteArticle>>
 
 export function buildQuestCityPicker(city: { segment?: string; quests?: readonly unknown[] } | null | undefined): QuestCityPickerModel
+export function resolveQuestCityPickerQuery(query: URLSearchParams, picker: QuestCityPickerModel): { age: QuestPickerAgeId | null; length: QuestPickerLengthId | null; canonicalAge: QuestPickerAgeId | null; canonicalLength: QuestPickerLengthId | null; needsCleanup: boolean }
 export function filterQuestCityPicker(
   entries: readonly QuestCityPickerEntry[],
   selection?: QuestCityPickerSelection | null,
@@ -57,7 +58,7 @@ export function questCityPickerLengthLabel(lengthId: QuestPickerLengthId | null,
 export function questCityPickerFacts(
   entry: QuestCityPickerEntry,
   fmt: QuestCityPickerFormat,
-  options?: { single?: boolean },
+  options?: { single?: boolean; showUnknownAge?: boolean },
 ): string
 export function questCityPickerTitle(
   picker: Pick<QuestCityPickerModel, 'single'>,

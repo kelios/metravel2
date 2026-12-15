@@ -13,6 +13,7 @@ import {
   renderQuestLandingStructuredData,
   useQuestLandingHeadMeta,
   useQuestLandingSsgFallbackCleanup,
+  QuestLandingSectionTitle,
 } from '@/components/quests/QuestLandingLayout'
 import TravelsForQuestSection from '@/components/quests/TravelsForQuestSection'
 import type { QuestsCatalogRoute } from '@/screens/tabs/QuestsScreen'
@@ -281,7 +282,14 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
     </Suspense>
   ) : null), [cityCoords, cityGroup, nearbyCities, walk, walkSettled])
 
-  const intro = useMemo(() => (cityGroup ? <QuestCityPicker city={cityGroup} formatDuration={formatQuestDuration} /> : null), [cityGroup])
+  const intro = useMemo(() => (cityGroup ? (
+    <>
+      <QuestCityPicker city={cityGroup} formatDuration={formatQuestDuration} />
+      <QuestLandingSectionTitle colors={colors}>
+        {t('quests:app.tabs.quests.city.index.allCityQuests')}
+      </QuestLandingSectionTitle>
+    </>
+  ) : null), [cityGroup, colors, t])
 
   const route = useMemo<QuestsCatalogRoute>(
     () => ({ selectionId, onLeave: handleLeave, seo, intro, footer }),

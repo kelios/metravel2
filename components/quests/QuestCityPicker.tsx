@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
-import type { Href } from 'expo-router'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Platform, StyleSheet, Text, View } from 'react-native'
+import { useIsFocused, type Href } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 
 import {
@@ -20,6 +20,7 @@ import type { QuestCityLandingGroup } from '@/utils/questCityAlias'
 import {
   buildQuestCityPicker,
   filterQuestCityPicker,
+  resolveQuestCityPickerQuery,
   questCityPickerAgeLabel,
   questCityPickerFacts,
   questCityPickerLengthLabel,
@@ -29,6 +30,7 @@ import {
   type QuestPickerLengthId,
 } from '@/utils/questCityPicker'
 import { buildQuestPath, buildTravelPath } from '@/utils/routePaths'
+import { readWebUrlQuery, replaceWebUrlQuery } from '@/utils/webUrlQuery'
 import QuestEditorialText from './QuestEditorialText'
 
 type Props = {
@@ -48,6 +50,7 @@ type Props = {
  * блок из той же модели (`scripts/lib/questWebProjection.js`).
  */
 export default function QuestCityPicker({ city, formatDuration }: Props) {
+  const focused = useIsFocused()
   const colors = useThemedColors()
   const { t } = useTranslation()
   const sectionStyles = useQuestLandingSectionStyles(colors)
@@ -61,6 +64,30 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
   // мог убрать вариант, и фильтр без видимого чипа оставил бы строки пустыми без сброса.
   const age = selectedAge && picker.ageOptions.includes(selectedAge) ? selectedAge : null
   const length = selectedLength && picker.lengthOptions.includes(selectedLength) ? selectedLength : null
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !focused || typeof window === 'undefined') return
+    const pathname = window.location.pathname
+    const sync = () => {
+      if (window.location.pathname !== pathname) return
+      const query = readWebUrlQuery()
+      if (!query) return
+      const next = resolveQuestCityPickerQuery(query, picker)
+      setAge(next.age)
+      setLength(next.length)
+      if (next.needsCleanup) replaceWebUrlQuery({ familyAge: next.canonicalAge, familyTime: next.canonicalLength })
+    }
+    sync()
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [focused, picker])
+  const selectAge = (value: QuestPickerAgeId | null) => {
+    setAge(value)
+    if (Platform.OS === 'web') replaceWebUrlQuery({ familyAge: value })
+  }
+  const selectLength = (value: QuestPickerLengthId | null) => {
+    setLength(value)
+    if (Platform.OS === 'web') replaceWebUrlQuery({ familyTime: value })
+  }
   const visible = useMemo(() => filterQuestCityPicker(picker.entries, { age, length }), [picker, age, length])
   const cityName = city.cityName || city.segment
   const articlePath = picker.routeArticle ? buildTravelPath(picker.routeArticle.slug) : null
@@ -86,7 +113,7 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
           <Chip
             label={t('quests:app.tabs.quests.city.index.pickerAgeAll')}
             selected={age === null}
-            onPress={() => setAge(null)}
+            onPress={() => selectAge(null)}
             testID="quest-city-picker-age-all"
           />
           {picker.ageOptions.map((id) => (
@@ -95,7 +122,7 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
               label={questCityPickerAgeLabel(id, fmt)}
               count={countByAge(id)}
               selected={age === id}
-              onPress={() => setAge(age === id ? null : id)}
+              onPress={() => selectAge(age === id ? null : id)}
               testID={`quest-city-picker-age-${id}`}
             />
           ))}
@@ -107,7 +134,7 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
           <Chip
             label={t('quests:app.tabs.quests.city.index.pickerLengthAll')}
             selected={length === null}
-            onPress={() => setLength(null)}
+            onPress={() => selectLength(null)}
             testID="quest-city-picker-length-all"
           />
           {picker.lengthOptions.map((id) => (
@@ -116,7 +143,7 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
               label={questCityPickerLengthLabel(id, fmt)}
               count={countByLength(id)}
               selected={length === id}
-              onPress={() => setLength(length === id ? null : id)}
+              onPress={() => selectLength(length === id ? null : id)}
               testID={`quest-city-picker-length-${id}`}
             />
           ))}
@@ -152,7 +179,7 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
           links={visible.flatMap((entry) => {
             const href = buildQuestPath(entry.cityId, entry.questId)
             if (!href) return []
-            const facts = questCityPickerFacts(entry, fmt)
+            const facts = questCityPickerFacts(entry, fmt, { showUnknownAge: picker.ageOptions.length > 0 })
             return [{
               key: `${entry.cityId}/${entry.questId}`,
               href: href as Href,
@@ -167,6 +194,12 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
           {t('quests:app.tabs.quests.city.index.pickerEmpty')}
         </Text>
       )}
+
+      {age && picker.entries.some((entry) => !entry.ageId && (!length || entry.lengthId === length)) ? (
+        <Text style={sectionStyles.body}>
+          {t('quests:app.tabs.quests.city.index.pickerUnknownAgeHint')}
+        </Text>
+      ) : null}
 
       {articlePath ? (
         <QuestLandingCityLinks

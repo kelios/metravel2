@@ -86,6 +86,21 @@ function buildQuestCityPicker(city) {
   };
 }
 
+function resolveQuestCityPickerQuery(query, picker) {
+  function read(key, allOptions, offeredOptions) {
+    const values = query.getAll(key);
+    const canonical = values.length === 1 && allOptions.includes(values[0]) ? values[0] : null;
+    // The catalog can be a stale discovery snapshot before the fetch completes.
+    // Keep an otherwise valid URL value even when its chip is not currently offered.
+    const active = offeredOptions.includes(canonical) ? canonical : null;
+    return { active, canonical, invalid: values.length > 0 && canonical === null };
+  }
+  const age = read('familyAge', QUEST_PICKER_AGE_IDS, picker.ageOptions);
+  const length = read('familyTime', QUEST_PICKER_LENGTH_IDS, picker.lengthOptions);
+  return { age: age.active, length: length.active, canonicalAge: age.canonical,
+    canonicalLength: length.canonical, needsCleanup: age.invalid || length.invalid };
+}
+
 function filterQuestCityPicker(entries, selection) {
   const age = selection?.age || null;
   const length = selection?.length || null;
@@ -114,10 +129,11 @@ function questCityPickerLengthLabel(lengthId, fmt) {
 }
 
 /** «8-10 лет · 1 ч 20 мин · 8 точек»; у единственного квеста возраст подписан. */
-function questCityPickerFacts(entry, fmt, { single = false } = {}) {
+function questCityPickerFacts(entry, fmt, { single = false, showUnknownAge = false } = {}) {
   const age = questCityPickerAgeLabel(entry.ageId, fmt);
   return [
-    age && (single ? fmt.t('quests:app.tabs.quests.city.index.pickerAgeFact', { value1: age }) : age),
+    age ? (single ? fmt.t('quests:app.tabs.quests.city.index.pickerAgeFact', { value1: age }) : age)
+      : showUnknownAge && fmt.t('quests:app.tabs.quests.city.index.pickerAgeUnknown'),
     fmt.duration(entry.durationMin),
     entry.points > 0 ? fmt.tp('shared:screens.tabs.questsShared.pointsCount', entry.points, { value1: fmt.formatInteger(entry.points) }) : '',
   ].filter(Boolean).join(' · ');
@@ -135,6 +151,7 @@ module.exports = {
   QUEST_CITY_ROUTE_ARTICLES,
   buildQuestCityPicker,
   filterQuestCityPicker,
+  resolveQuestCityPickerQuery,
   questPickerAgeId,
   questPickerLengthId,
   questCityPickerAgeLabel,

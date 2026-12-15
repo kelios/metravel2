@@ -16,6 +16,7 @@ const {
   QUEST_PICKER_AGE_IDS,
   buildQuestCityPicker,
   filterQuestCityPicker,
+  resolveQuestCityPickerQuery,
   questCityPickerFacts,
   questCityPickerLengthLabel,
   questCityPickerTitle,
@@ -127,5 +128,37 @@ describe('labels', () => {
       '1 ч 30 мин · 8 точек',
     ])
     expect(questCityPickerTitle(picker, 'Гомель', fmt)).toBe('Квест по возрасту и времени: Гомель')
+  })
+})
+
+
+describe('shareable quest family filter', () => {
+  const picker = buildQuestCityPicker({ segment: 'gomel', quests: gomelCatalog })
+  it('restores a supported age and duration together', () => {
+    const query = new URLSearchParams('familyAge=age-8-10&familyTime=medium&utm_source=test')
+    const result = resolveQuestCityPickerQuery(query, picker)
+    expect(result).toEqual({ age: 'age-8-10', length: 'medium', canonicalAge: 'age-8-10', canonicalLength: 'medium', needsCleanup: false })
+    expect(filterQuestCityPicker(picker.entries, result).map((entry: { questId: string }) => entry.questId))
+      .toEqual(['gomel-kids-park-secrets'])
+  })
+  it.each(['familyAge=age-8-10&familyAge=age-8-10', 'familyAge=unknown', 'familyAge='])(
+    'rejects duplicate, unsupported, or empty values without dropping a valid sibling: %s', (ageQuery) => {
+      expect(resolveQuestCityPickerQuery(new URLSearchParams(ageQuery + '&familyTime=medium'), picker))
+        .toEqual({ age: null, length: 'medium', canonicalAge: null, canonicalLength: 'medium', needsCleanup: true })
+    },
+  )
+  it('preserves a valid age until fresh entries offer it, even while cleaning malformed duration', () => {
+    const query = new URLSearchParams('familyAge=age-8-10&familyTime=unsupported&utm_source=test')
+    const stale = buildQuestCityPicker({ segment: 'gomel', quests: gomelCatalog.slice(0, 2) })
+    const fromDiscovery = resolveQuestCityPickerQuery(query, stale)
+    expect(fromDiscovery).toEqual({ age: null, length: null, canonicalAge: 'age-8-10', canonicalLength: null, needsCleanup: true })
+    query.delete('familyTime')
+    expect(resolveQuestCityPickerQuery(query, picker)).toEqual({
+      age: 'age-8-10', length: null, canonicalAge: 'age-8-10', canonicalLength: null, needsCleanup: false,
+    })
+  })
+  it('labels unknown age without implying that the quest is unsuitable', () => {
+    const missingAge = picker.entries.find((entry: { ageId: string | null }) => !entry.ageId)
+    expect(questCityPickerFacts(missingAge, fmt, { showUnknownAge: true })).toContain('Возраст не указан')
   })
 })

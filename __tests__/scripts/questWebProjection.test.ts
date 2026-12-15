@@ -169,7 +169,7 @@ describe('immutable public quest projection', () => {
       expect(first.heading).toBe('Квест по возрасту и времени: Город');
       expect(first.items.map((entry) => [entry.title, entry.path, entry.facts])).toEqual([
         ['Детский квест', '/quests/7/gomel-kids', '8-10 лет · 50 мин · 6 точек'],
-        ['Квест по городу', '/quests/7/fixture-city-walk', '1 ч 30 мин · 10 точек'],
+        ['Квест по городу', '/quests/7/fixture-city-walk', 'Возраст не указан · 1 ч 30 мин · 10 точек'],
         ['Гомель: что посмотреть за один день', '/travels/gomel-chto-posmotret-za-odin-den', 'Что ещё посмотреть в городе'],
       ]);
     });
