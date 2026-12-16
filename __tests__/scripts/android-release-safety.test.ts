@@ -18,6 +18,7 @@ const {
   readAndroidManifestMetaData,
   readAndroidResource,
   usesReactNativeSourceBuild,
+  verifyFacebookAndroidResources,
 } = require('../../scripts/android-gradle-build');
 const {
   loadAndroidReleaseEnvironment,
@@ -296,6 +297,43 @@ dependencies {
       enabled: true,
       appId: '123456789',
       clientToken: 'client-token',
+    });
+  });
+
+  describe.each(['debug', 'production'])('%s Facebook resources', (mode) => {
+    it.each([true, false])('keeps auto-init off with login enabled=%s', (enabled) => {
+      const dir = makeTempDir('metravel-android-facebook-');
+      const values = path.join(dir, 'values.xml');
+      const manifest = path.join(dir, 'AndroidManifest.xml');
+      const env = {
+        EXPO_PUBLIC_FACEBOOK_LOGIN_ENABLED: String(enabled),
+        EXPO_PUBLIC_META_APP_ID: '123456789',
+        META_FACEBOOK_CLIENT_TOKEN: 'client-token',
+      };
+      const verify = () => verifyFacebookAndroidResources(mode, env, { values, manifest });
+      const autoInit = (value: string) =>
+        `<meta-data android:name="com.facebook.sdk.AutoInitEnabled" android:value="${value}" />`;
+      const appId = enabled ? '123456789' : '0';
+      try {
+        fs.writeFileSync(values, `<resources>
+          <string name="facebook_app_id">${appId}</string>
+          <string name="facebook_client_token">${enabled ? 'client-token' : '0'}</string>
+          <string name="fb_login_protocol_scheme">fb${appId}</string>
+        </resources>`);
+        fs.writeFileSync(manifest, autoInit('false'));
+        expect(verify).not.toThrow();
+        for (const metadata of [autoInit('true'), '']) {
+          fs.writeFileSync(manifest, metadata);
+          expect(verify).toThrow('do not match');
+        }
+        fs.writeFileSync(manifest, autoInit('false'));
+        fs.writeFileSync(values, fs.readFileSync(values, 'utf8').replace(
+          /"facebook_client_token">[^<]+/, '"facebook_client_token">wrong'
+        ));
+        expect(verify).toThrow('do not match');
+      } finally {
+        removeDir(dir);
+      }
     });
   });
 

@@ -7117,7 +7117,7 @@ guard, падающий в CI на попытке обойти этот конт
 
 - **Инвариант:** генерация Expo сохраняет `FacebookAutoInitEnabled`,
   `FacebookAutoLogAppEventsEnabled`, `FacebookAdvertiserIDCollectionEnabled`
-  в `false` на iOS; Android сохраняет свой существующий `AutoInitEnabled=true`.
+  в `false` на iOS. На Android с #3543 `AutoInitEnabled=false` независимо от включения входа.
 - **Surface/owner:** `app.config.js`, конфигурация сборки iOS/Android;
   localization impact: none. Текущий release-поезд — `#1940`, связанные
   прежние контракты — `#1895` и `#1918`, OpenSpec `ios-facebook-limited-login`.
@@ -7128,12 +7128,16 @@ guard, падающий в CI на попытке обойти этот конт
   Это дефект повторной генерации, не доказательство трекинга в build 12.
 - **Механизм и решение:** именованный inline `withInfoPlist` регистрируется
   перед Facebook plugin, чтобы его iOS action выполнился последним.
-  Обратный порядок исполняемой пробы возвращает `true`; общий `false`
-  нарушает Android build guard. Инициализация SDK при входе сохраняется.
+  На момент проверки обратный порядок возвращал `true`. После #3543
+  SDK запускается только при нажатии кнопки входа.
 - **Controls:** фактическая композиция `withPlugins`/`compileModsAsync` в
   `__tests__/config/ios-release-config.test.ts`: три iOS `false`, Android
-  Auto Init `true`. Приёмка точного IPA отдельно сверяет compiled flags,
+  Auto Init `false`. Приёмка точного IPA отдельно сверяет compiled flags,
   privacy manifest и signed entitlements; source/unit этого не заменяют.
+- **16.12.2026, #4261.** Проверка APK продолжала требовать `true` при включённом
+  входе и отклоняла манифест после #3543. В `android-release-safety.test.ts`
+  для debug и release проверяются обе настройки входа, отказ при автозапуске,
+  отсутствии флага и неверном токене.
 - **Вердикт:** reuse текущей `#1940` для обнаруженной при подготовке релиза
   ошибки; новые конкурирующие карточки не создаются. Старые приёмки
   `#1895`/`#1918` не выдаются за проверку генерации или нового IPA.

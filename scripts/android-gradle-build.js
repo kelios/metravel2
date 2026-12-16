@@ -170,12 +170,12 @@ function packagedValuesXmlPath(mode) {
   )
 }
 
-function verifyFacebookAndroidResources(mode, environment) {
+function verifyFacebookAndroidResources(mode, environment, paths = {}) {
   const facebook = getFacebookBuildConfig(environment)
   const variant = mode === 'production' ? 'release' : 'debug'
   const variantTitle = variant[0].toUpperCase() + variant.slice(1)
-  const valuesPath = packagedValuesXmlPath(mode)
-  const manifestPath = path.join(
+  const valuesPath = paths.values ?? packagedValuesXmlPath(mode)
+  const manifestPath = paths.manifest ?? path.join(
     ANDROID_DIR,
     'app',
     'build',
@@ -200,19 +200,14 @@ function verifyFacebookAndroidResources(mode, environment) {
       'com.facebook.sdk.AutoInitEnabled',
     ),
   }
-  const expected = facebook.enabled
-    ? {
-        appId: facebook.appId,
-        clientToken: facebook.clientToken,
-        scheme: `fb${facebook.appId}`,
-        autoInit: 'true',
-      }
-    : {
-        appId: '0',
-        clientToken: '0',
-        scheme: 'fb0',
-        autoInit: 'false',
-      }
+  // #3543: even with Login enabled, only the sign-in action may start the SDK.
+  const appId = facebook.enabled ? facebook.appId : '0'
+  const expected = {
+    appId,
+    clientToken: facebook.enabled ? facebook.clientToken : '0',
+    scheme: `fb${appId}`,
+    autoInit: 'false',
+  }
 
   if (Object.keys(expected).some((key) => actual[key] !== expected[key])) {
     throw new Error(
