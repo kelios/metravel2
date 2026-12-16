@@ -14,7 +14,7 @@ import {
   trackRegisterCtaImpression,
 } from '@/utils/growthFunnelAnalytics'
 import { translate as i18nT } from '@/i18n'
-import { TRAVEL_REGISTER_SAVE_CTA } from './travelRegisterSaveCta'
+import { rememberTravelRegisterBackFocus, TRAVEL_REGISTER_SAVE_CTA } from './travelRegisterBackFocus'
 
 type TravelRegisterCtaSectionProps = {
   redirect?: string
@@ -71,15 +71,8 @@ export const TravelRegisterCtaSection: React.FC<TravelRegisterCtaSectionProps> =
       intent: 'favorite',
       subject: title,
     })
-    const open = () => router.push(href as never)
-    if (Platform.OS !== 'web') {
-      open()
-      return
-    }
-    void Promise.resolve(import('./travelRegisterBackFocus')).then(({ rememberTravelRegisterBackFocus }) => {
-      rememberTravelRegisterBackFocus(href)
-      open()
-    })
+    if (Platform.OS === 'web') rememberTravelRegisterBackFocus(href)
+    router.push(href as never)
   }, [imageUrl, redirect, router, title, travelId])
 
   if (isAuthenticated) return null

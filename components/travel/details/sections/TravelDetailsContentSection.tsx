@@ -27,7 +27,6 @@ import TravelColoringSlot from './TravelColoringSlot'
 import TravelRouteTasksSlot from './TravelRouteTasksSlot'
 import { useTravelLoaderPayload } from '../travelLoaderData'
 import { TravelDetailsDeferredTransition } from '@/components/travel/details/TravelDetailsDeferredTransition'
-import TravelRegisterCtaSection from './TravelRegisterCtaSection'
 import { selectTravelArticleNextAction } from './selectTravelArticleNextAction'
 import TravelArticleShareTripCta from './TravelArticleShareTripCta'
 import { translate as i18nT } from '@/i18n'
@@ -43,6 +42,12 @@ const TravelPeerBadgePrompt = React.lazy(() =>
 )
 const TravelArticleNextAction = React.lazy(() =>
   Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelArticleNextAction })),
+)
+// The save-route block and its Back-focus helper stay out of the article entry
+// chunk. The button is only pressed after this chunk has loaded, so focus is armed
+// synchronously inside it, before navigation.
+const TravelRegisterCtaSection = React.lazy(() =>
+  Promise.resolve(import('./TravelRegisterCtaSection')).then((m) => ({ default: m.default })),
 )
 
 
@@ -214,12 +219,14 @@ export const TravelDetailsContentSection: React.FC<{
               <TravelColoringSlot key={travel.id} travelId={travel.id} />
 
               {!nextArticleAction ? (
-                <TravelRegisterCtaSection
-                  redirect={buildTravelPath(travel.slug, { encode: false }) ?? undefined}
-                  travelId={travel.id}
-                  title={travel.name}
-                  imageUrl={travel.travel_image_thumb_url || travel.travel_image_thumb_small_url}
-                />
+                <Suspense fallback={null}>
+                  <TravelRegisterCtaSection
+                    redirect={buildTravelPath(travel.slug, { encode: false }) ?? undefined}
+                    travelId={travel.id}
+                    title={travel.name}
+                    imageUrl={travel.travel_image_thumb_url || travel.travel_image_thumb_small_url}
+                  />
+                </Suspense>
               ) : null}
               <TravelArticleShareTripCta travel={travel} isMobile={isMobile} />
 
