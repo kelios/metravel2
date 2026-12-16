@@ -104,8 +104,13 @@ describe('TripPlanRouteMap (web): focusIndices', () => {
   beforeEach(() => {
     mockFitBounds.mockClear()
     mockSetView.mockClear()
+    mockMap.stop.mockClear()
     mockMap._animatingZoom = false
     mockZoomEndHandlers.clear()
+    delete (mockMap as { _onZoomTransitionEnd?: unknown })._onZoomTransitionEnd
+    delete (mockMap as { _mapPane?: unknown })._mapPane
+    delete (mockMap as { __metravelZoomEndGuarded?: unknown }).__metravelZoomEndGuarded
+    delete (mockMap as { __metravelZoomReleaseTurn?: unknown }).__metravelZoomReleaseTurn
   })
 
   it('#2059 подгонка под весь маршрут отступает под каплю маркера и кнопки карты', async () => {
@@ -207,6 +212,32 @@ describe('TripPlanRouteMap (web): focusIndices', () => {
     await finishZoomAnimation()
     expect(mockSetView).toHaveBeenCalledTimes(1)
     expect(mockSetView).toHaveBeenLastCalledWith([48.1, 11.6], FOCUS_POINT_ZOOM)
+  })
+
+  it('#4263 уход с карты во время зума не читает уже снятый слой', async () => {
+    const pane = { _leaflet_pos: { x: 3, y: 1 } }
+    let reads = 0
+    const zoomMap = mockMap as typeof mockMap & {
+      _mapPane?: { _leaflet_pos: { x: number; y: number } }
+      _onZoomTransitionEnd?: (this: typeof mockMap & { _mapPane?: { _leaflet_pos: { x: number } } }) => void
+    }
+    zoomMap._mapPane = pane
+    zoomMap._animatingZoom = true
+    zoomMap._onZoomTransitionEnd = function () {
+      if (!this._animatingZoom) return
+      this._animatingZoom = false
+      reads += this._mapPane!._leaflet_pos.x
+    }
+
+    const utils = await render(<TripPlanRouteMap route={route} />)
+    await waitFor(() => utils.getByLabelText(EXPAND))
+    zoomMap._animatingZoom = true
+    await utils.unmount()
+    delete zoomMap._mapPane
+
+    expect(() => zoomMap._onZoomTransitionEnd?.()).not.toThrow()
+    expect(reads).toBe(0)
+    expect(mockMap.stop).toHaveBeenCalled()
   })
 
   it('отмонтированная карта не подгоняет кадр по запоздалому zoomend', async () => {

@@ -38,6 +38,81 @@ type ZoomAnimatedMap = {
   off?: (type: 'zoomend', handler: () => void) => unknown;
 };
 
+type LeafletZoomMap = {
+  stop?: () => void;
+  _animatingZoom?: boolean;
+  _mapPane?: unknown;
+  _onZoomTransitionEnd?: (this: LeafletZoomMap) => void;
+  /** Своя обёртка уже стоит. Метод прототипа Leaflet не меняется. */
+  __metravelZoomEndGuarded?: boolean;
+  /** Второй cleanup того же снятия только гасит флаг. */
+  __metravelZoomReleaseTurn?: boolean;
+};
+
+/**
+ * Leaflet 1.9.4 ставит `setTimeout(_onZoomTransitionEnd, 250)` и не хранит id.
+ * `Map.remove()` удаляет `_mapPane`, не снимая `_animatingZoom`, а `Map.stop()`
+ * этот флаг тоже не очищает. Отложенный `_move` читает `_leaflet_pos` у
+ * `undefined`. Обёртка — на экземпляре карты: без слоя обработчик выходит,
+ * пока слой на месте — выполняется сам обработчик Leaflet.
+ */
+export function guardLeafletZoomEndAfterRemove(map: object): void {
+  const zoomMap = map as LeafletZoomMap;
+  if (zoomMap.__metravelZoomEndGuarded) return;
+  const original = zoomMap._onZoomTransitionEnd;
+  if (typeof original !== 'function') return;
+  zoomMap._onZoomTransitionEnd = function guardedZoomTransitionEnd(this: LeafletZoomMap) {
+    if (!this._mapPane) {
+      this._animatingZoom = false;
+      return;
+    }
+    return original.call(this);
+  };
+  zoomMap.__metravelZoomEndGuarded = true;
+}
+
+/** Снять флаг зума до `Map.remove()`, чтобы уже поставленный таймер стал пустым. */
+export function releaseLeafletZoomBeforeUnmount(map: object): void {
+  const zoomMap = map as LeafletZoomMap;
+  guardLeafletZoomEndAfterRemove(zoomMap);
+  if (zoomMap.__metravelZoomReleaseTurn) {
+    zoomMap._animatingZoom = false;
+    return;
+  }
+  zoomMap.__metravelZoomReleaseTurn = true;
+  queueMicrotask(() => {
+    zoomMap.__metravelZoomReleaseTurn = false;
+  });
+  try {
+    // Пока `_animatingZoom` ещё true, `stop()` не начинает второй зум:
+    // `_tryAnimatedZoom` отвечает «уже анимирую».
+    zoomMap.stop?.();
+  } finally {
+    zoomMap._animatingZoom = false;
+  }
+}
+
+/** Всегда внутри `MapContainer` основной карты маршрута. */
+export function ReleaseLeafletZoomOnUnmount({
+  useMap,
+}: {
+  useMap: ReactLeafletNS['useMap'];
+}) {
+  const map = useMap();
+
+  useLayoutEffect(() => {
+    guardLeafletZoomEndAfterRemove(map);
+    // Разворот на весь экран снимает MapContainer и сразу монтирует новый
+    // в том же ходе. Защёлка прошлого снятия не гасит stop() новой карты.
+    (map as LeafletZoomMap).__metravelZoomReleaseTurn = false;
+    return () => {
+      releaseLeafletZoomBeforeUnmount(map);
+    };
+  }, [map]);
+
+  return null;
+}
+
 /**
  * Кадр, запрошенный во время анимации зума, Leaflet выбрасывает молча:
  * `Map._tryAnimatedZoom` отвечает «уже анимирую», и `setView`/`fitBounds` со
@@ -90,14 +165,8 @@ export function FitRouteBounds({
 }) {
   const map = useMap();
 
-  // MapContainer removes the Leaflet instance from a passive effect. Stop any
-  // pending pan/zoom in the earlier layout cleanup, including remounted maps
-  // whose bounds token was already fitted (fullscreen restores their view).
-  useLayoutEffect(() => {
-    return () => {
-      map.stop();
-    };
-  }, [map]);
+  // Снятие карты во время зума закрывает `ReleaseLeafletZoomOnUnmount`:
+  // одного `map.stop()` мало, таймер `_onZoomTransitionEnd` он не отменяет.
 
   useEffect(() => {
     // #1820: маршрут заменили целиком — шаблоном или импортом трека. Признак

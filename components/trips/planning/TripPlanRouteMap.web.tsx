@@ -10,7 +10,7 @@ import {
   type RoutePointMove,
   type RouteReplacementToken,
 } from '@/components/trips/planning/tripPlanRouteMap.types';
-import { FitRouteBounds, FocusRouteIndices, FocusRoutePoint } from '@/components/trips/planning/TripPlanMapFocus';
+import { FitRouteBounds, FocusRouteIndices, FocusRoutePoint, ReleaseLeafletZoomOnUnmount } from '@/components/trips/planning/TripPlanMapFocus';
 import TripPlanRouteMapHeader, { TripPlanMapTrackLegend } from '@/components/trips/planning/TripPlanRouteMapHeader';
 import TripPlanRouteMarkers from '@/components/trips/planning/TripPlanRouteMarkers';
 import type { SavedRouteRetryState } from '@/components/trips/planning/useSavedRouteRetry';
@@ -543,6 +543,7 @@ export default function TripPlanRouteMap({
           onMapRef={handleMapRef}
         >
           {() => (<>
+          <ReleaseLeafletZoomOnUnmount useMap={useMap} />
           <ClickToAdd
             disabled={readonly}
             onAddPointFromMap={onAddPointFromMap}
