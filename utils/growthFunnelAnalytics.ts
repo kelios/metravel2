@@ -1,4 +1,5 @@
 import { queueAnalyticsEvent, sendAnalyticsEvent } from '@/utils/analytics';
+import type { RegistrationFailureCode } from '@/utils/authFailure';
 import type { AppStorePlatform } from '@/constants/appStore';
 import type { TravelPublicationFormat } from '@/types/types';
 import type { ReadyBookEntrySource } from '@/services/book/readyBooks/related';
@@ -79,6 +80,7 @@ type RegistrationParams = {
 
 type RegistrationErrorParams = RegistrationParams & {
   reason: GrowthRegistrationErrorReason;
+  code?: RegistrationFailureCode;
 };
 
 type ContentCreateParams = {
@@ -339,10 +341,15 @@ export const trackFavoriteIntentGuest = ({ itemType, itemId, source, url }: Favo
   });
 };
 
+// Route parameters can contain literal or URL-encoded mailbox addresses. Web analytics
+// delivers these dimensions directly, without the native telemetry scrubber.
+const registrationDimension = (value?: string) =>
+  value && !/@|%(?:25)*40/.test(value) ? value : undefined;
+
 const registrationBaseParams = ({ source, intent, redirect, method }: RegistrationParams) => ({
-  source: safeString(source) ?? 'registration',
-  intent: safeString(intent),
-  redirect: safePath(redirect),
+  source: registrationDimension(safeString(source)) ?? 'registration',
+  intent: registrationDimension(safeString(intent)),
+  redirect: registrationDimension(safePath(redirect)),
   method,
 });
 
@@ -361,7 +368,11 @@ export const trackRegistrationSucceeded = (params: RegistrationParams = {}) => {
 export const trackRegistrationFailed = (params: RegistrationErrorParams) => {
   emitGrowthFunnelEvent(GROWTH_FUNNEL_EVENTS.registrationError, {
     ...registrationBaseParams(params),
-    error_type: safeString(params.reason),
+    error_type: params.reason,
+    // Preserve the existing category. Never pass arbitrary API text as the reason.
+    reason: params.method === 'email'
+      ? (['email_exists', 'throttled', 'validation', 'network'].includes(params.code ?? '') ? params.code : 'server')
+      : undefined,
   });
 };
 

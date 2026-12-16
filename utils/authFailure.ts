@@ -18,6 +18,8 @@ import { getUserFriendlyError } from '@/utils/userFriendlyErrors';
  */
 export type AuthFailureReason = 'network' | 'rejected' | 'server' | 'unknown';
 
+export type RegistrationFailureCode = 'email_exists' | 'throttled' | 'validation' | 'server' | 'network';
+
 export type AuthFailure = {
     ok: false;
     reason: AuthFailureReason;

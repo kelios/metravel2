@@ -1,9 +1,10 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import LoginForm from '@/components/auth/LoginForm';
 import RegistrationForm from '@/components/auth/RegistrationForm';
 import { useAuth } from '@/context/AuthContext';
+import { i18n } from '@/i18n';
 
 // #2132 (Apple 1.2): до согласия с условиями ни один способ входа или
 // регистрации не работает, а версия условий уходит серверу только после галки.
@@ -12,11 +13,19 @@ const providerProps: Record<string, { disabled?: boolean; termsVersion?: string;
 
 jest.mock('@/context/AuthContext');
 jest.mock('@/api/auth', () => ({
+  resetPasswordLinkApi: jest.fn(),
   registration: jest.fn().mockResolvedValue({ ok: true, message: 'ok' }),
+}));
+const mockReplace = jest.fn();
+const mockFailed = jest.fn();
+jest.mock('@/utils/growthFunnelAnalytics', () => ({
+  ...jest.requireActual('@/utils/growthFunnelAnalytics'),
+  trackRegistrationFailed: (...args: unknown[]) => mockFailed(...args),
 }));
 let mockSearchParams: Record<string, string> = {};
 const mockPrepareQuestGuestHandoff = jest.fn();
 jest.mock('@/utils/questGuestHandoff', () => ({
+  ...jest.requireActual('@/utils/questGuestHandoff'),
   prepareQuestGuestHandoff: (...args: unknown[]) => mockPrepareQuestGuestHandoff(...args),
 }));
 const mockPrepareAdventGuestHandoff = jest.fn().mockResolvedValue(null);
@@ -29,7 +38,7 @@ jest.mock('expo-router', () => ({
     const { Text } = require('react-native')
     return React.createElement(Text, null, children)
   },
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), replace: mockReplace, back: jest.fn() }),
   useLocalSearchParams: () => mockSearchParams,
   usePathname: () => '/login',
   useIsFocused: () => true,
@@ -218,5 +227,103 @@ describe('RegistrationForm: ответ регистрации (#4237)', () => {
 
     expect(await screen.findByText(reasons)).toBeTruthy();
     expect(showToastMessage).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('RegistrationForm: guest quest receipt (#4224)', () => {
+  const redirect = '/quests/21/wroclaw-sinner-bell';
+  const email = 'guest@example.com';
+  const { resetPasswordLinkApi } = jest.requireMock('@/api/auth') as { resetPasswordLinkApi: jest.Mock };
+  const prepare = async () => {
+    const screen = await render(<RegistrationForm />);
+    await fireEvent.press(await screen.findByTestId('auth-terms-gate-checkbox'));
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), email);
+    await fireEvent.changeText(screen.getByPlaceholderText('Пароль'), 'Str0ngPass!word');
+    const submit = screen.getByRole('button', { name: 'Зарегистрироваться' });
+    return { screen, submit };
+  };
+
+  beforeEach(() => {
+    mockSearchParams = { intent: 'quest', redirect };
+  });
+  afterEach(() => {
+    mockSearchParams = {};
+  });
+
+  it('clears credentials, stays on the receipt and signs in with the quest return path', async () => {
+    const { screen, submit } = await prepare();
+    await fireEvent.press(submit);
+    expect(await screen.findByText('Проверьте почту')).toBeTruthy();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1100)); });
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockFailed).not.toHaveBeenCalled();
+    expect(screen.queryByPlaceholderText('Пароль')).toBeNull();
+    expect(screen.queryByText(email)).toBeNull();
+    await fireEvent.press(screen.getByText('Войти'));
+    expect(mockReplace).toHaveBeenCalledWith('/login?redirect=%2Fquests%2F21%2Fwroclaw-sinner-bell&intent=quest');
+  });
+
+  it('sends a password setup link once without registering again and lets the guest correct the address', async () => {
+    mockSearchParams = { redirect };
+    const { screen, submit } = await prepare();
+    await fireEvent.press(submit);
+    resetPasswordLinkApi.mockResolvedValueOnce({ ok: true, message: 'Запрос принят' });
+    const resend = await screen.findByTestId('registration-inbox-resend');
+    await fireEvent.press(resend);
+    await fireEvent.press(resend);
+    expect(resetPasswordLinkApi).toHaveBeenCalledTimes(1);
+    expect(resetPasswordLinkApi).toHaveBeenCalledWith(email);
+    expect(registration).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/Если аккаунт с такой почтой существует/)).toBeTruthy();
+    expect(screen.queryByText('Запрос принят')).toBeNull();
+    try {
+      await act(async () => { await i18n.changeLanguage('en'); });
+      await screen.rerender(<RegistrationForm />);
+      expect(screen.getByText(/If an account with this email exists/)).toBeTruthy();
+    } finally {
+      await act(async () => { await i18n.changeLanguage('ru'); });
+      await screen.rerender(<RegistrationForm />);
+    }
+    await fireEvent.press(screen.getByText('Изменить адрес'));
+    expect(screen.getByPlaceholderText('Пароль').props.value).toBe('');
+    expect(screen.getByPlaceholderText('Email').props.value).toBe('');
+  });
+
+  it.each(['email_exists', 'validation', 'throttled', 'network', 'server'])(
+    'reports %s without forwarding the email or raw response', async reason => {
+      registration.mockResolvedValueOnce({ ok: false, reason, message: 'test rejection' });
+      const { screen, submit } = await prepare();
+      await fireEvent.press(submit);
+      await waitFor(() => expect(mockFailed).toHaveBeenCalledWith({
+        method: 'email', source: 'registration', intent: 'quest', redirect, reason: 'api', code: reason,
+      }));
+      if (reason === 'email_exists') {
+        expect(screen.getByText('Войти')).toBeTruthy();
+        expect(screen.getByText('Отправить письмо ещё раз')).toBeTruthy();
+        expect(screen.queryByText('test rejection')).toBeNull();
+      } else {
+        expect(screen.getByText('test rejection')).toBeTruthy();
+      }
+    },
+  );
+
+  it('blocks taps and Enter while pending and for two seconds after a refusal', async () => {
+    let finish!: (value: unknown) => void;
+    registration.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const { screen, submit } = await prepare();
+    const password = screen.getByPlaceholderText('Пароль');
+    await fireEvent(password, 'submitEditing');
+    await waitFor(() => expect(registration).toHaveBeenCalledTimes(1));
+    await fireEvent(password, 'submitEditing');
+    await fireEvent.press(submit);
+    await act(async () => finish({ ok: false, reason: 'validation', message: 'Ошибка' }));
+    expect(submit).toBeDisabled();
+    await fireEvent.press(submit);
+    await fireEvent(password, 'submitEditing');
+    expect(registration).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(submit).toBeEnabled(), { timeout: 3500 });
+    await fireEvent.press(submit);
+    await waitFor(() => expect(registration).toHaveBeenCalledTimes(2));
   });
 });

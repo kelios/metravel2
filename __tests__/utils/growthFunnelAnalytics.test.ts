@@ -277,6 +277,25 @@ describe('growthFunnelAnalytics', () => {
     );
   });
 
+  it.each(['validation', 'email_exists', 'network', 'throttled', 'server'] as const)(
+    'preserves the registration category alongside %s', code => {
+      trackRegistrationFailed({ method: 'email', reason: 'api', code, redirect: '/quests/21/test?email=guest@example.com' });
+      expect(mockedQueueAnalyticsEvent).toHaveBeenCalledWith('registration_error', {
+        method: 'email', source: 'registration', redirect: '/quests/21/test', error_type: 'api', reason: code,
+      });
+    },
+  );
+
+  it('keeps mailbox addresses out of registration dimensions supplied through route params', () => {
+    trackRegistrationFailed({
+      intent: 'guest@example.com', redirect: '/quests/21/guest%40example.com',
+      method: 'email', reason: 'api', code: 'validation',
+    });
+    expect(mockedQueueAnalyticsEvent).toHaveBeenCalledWith('registration_error', {
+      method: 'email', source: 'registration', error_type: 'api', reason: 'validation',
+    });
+  });
+
   it('omits unsafe or empty registration values', () => {
     trackRegistrationFailed({
       source: '',
@@ -284,6 +303,7 @@ describe('growthFunnelAnalytics', () => {
       redirect: 'https://example.com/reset?token=secret',
       method: 'email',
       reason: 'api',
+      code: 'guest@example.com' as never,
     });
 
     expect(mockedQueueAnalyticsEvent).toHaveBeenCalledWith(
@@ -292,6 +312,7 @@ describe('growthFunnelAnalytics', () => {
         source: 'registration',
         method: 'email',
         error_type: 'api',
+        reason: 'server',
       },
     );
   });

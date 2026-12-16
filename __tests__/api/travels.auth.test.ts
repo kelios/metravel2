@@ -14,7 +14,6 @@ import { Alert, Platform } from 'react-native';
 import { i18n } from '@/i18n';
 import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { validatePassword } from '@/utils/aiValidation';
-import { sanitizeInput } from '@/utils/security';
 import { safeJsonParse } from '@/utils/safeJsonParse';
 import { devError } from '@/utils/logger';
 import { setSecureItem } from '@/utils/secureStorage';
@@ -34,10 +33,6 @@ jest.mock('@/utils/fetchWithTimeout', () => ({
 
 jest.mock('@/utils/aiValidation', () => ({
   validatePassword: jest.fn(() => ({ valid: true })),
-}));
-
-jest.mock('@/utils/security', () => ({
-  sanitizeInput: jest.fn((v: string) => v.trim()),
 }));
 
 jest.mock('@/utils/safeJsonParse', () => ({
@@ -62,7 +57,6 @@ const mockedFetchStatusWithTimeout = fetchStatusWithTimeout as jest.MockedFuncti
 const mockedFetchWithTimeout = fetchWithTimeout as jest.MockedFunction<typeof fetchWithTimeout>;
 const mockedSafeJsonParse = safeJsonParse as jest.MockedFunction<typeof safeJsonParse>;
 const mockedValidatePassword = validatePassword as jest.MockedFunction<typeof validatePassword>;
-const mockedSanitizeInput = sanitizeInput as jest.MockedFunction<typeof sanitizeInput>;
 
 describe('src/api/auth.ts auth/password API', () => {
   // #1944: Alert следим спаем, а не фабрикой мока модуля: `Alert.alert` в
@@ -811,7 +805,7 @@ describe('src/api/auth.ts auth/password API', () => {
 
       const result = await registration({ email: 'e', password: 'p' } as any);
 
-      expect(result).toEqual({ ok: false, message: 'bad' });
+      expect(result).toEqual({ ok: false, reason: 'validation', message: 'bad' });
     });
 
     // #4232/#4237: регистрация отвечает одинаково для новой и занятой почты и
@@ -851,7 +845,7 @@ describe('src/api/auth.ts auth/password API', () => {
         await expect(reject(400, {
           password: ['This password is too common.', 'The password is too similar to the email.'],
         })).resolves.toEqual({
-          ok: false,
+          ok: false, reason: 'validation',
           message: 'Этот пароль слишком распространён — придумайте другой.\nПароль слишком похож на имя или email.',
         });
       });
@@ -860,7 +854,7 @@ describe('src/api/auth.ts auth/password API', () => {
         await i18n.changeLanguage('en');
         try {
           await expect(reject(400, { password: ['This password is too short. It must contain at least 8 characters.'] }))
-            .resolves.toEqual({ ok: false, message: 'The password is too short. Minimum length: 8.' });
+            .resolves.toEqual({ ok: false, reason: 'validation', message: 'The password is too short. Minimum length: 8.' });
         } finally {
           await i18n.changeLanguage('ru');
         }
@@ -868,22 +862,47 @@ describe('src/api/auth.ts auth/password API', () => {
 
       it('старый формат {error: текст} показывается как раньше', async () => {
         await expect(reject(400, { error: 'Пользователь с таким email уже существует' }))
-          .resolves.toEqual({ ok: false, message: 'Пользователь с таким email уже существует' });
+          .resolves.toEqual({ ok: false, reason: 'server', message: 'Пользователь с таким email уже существует' });
       });
 
       it('код {error: registration_failed} не показывается — общий текст', async () => {
         await expect(reject(400, { error: 'registration_failed' }))
-          .resolves.toEqual({ ok: false, message: 'Ошибка регистрации' });
+          .resolves.toEqual({ ok: false, reason: 'server', message: 'Ошибка регистрации' });
       });
 
       it('ошибка поля DRF {email: [...]} локализуется', async () => {
         await expect(reject(400, { email: ['Enter a valid email address.'] }))
-          .resolves.toEqual({ ok: false, message: 'Введите корректный email' });
+          .resolves.toEqual({ ok: false, reason: 'validation', message: 'Введите корректный email' });
+      });
+
+      it.each([
+        [400, { code: 'email_exists' }, 'email_exists'],
+        [409, { error: 'email_exists' }, 'email_exists'],
+        [400, { email: ['wrong address'] }, 'validation'],
+        [422, { password: ['invalid'] }, 'validation'],
+        [400, { code: 'unexpected' }, 'server'],
+        [500, { email: ['invalid'], code: 'email_exists' }, 'server'],
+        [429, { email: ['invalid'] }, 'throttled'],
+      ] as const)('maps %s %j to a safe code', async (status, body, reason) => {
+        await expect(reject(status, body)).resolves.toMatchObject({ ok: false, reason });
+      });
+
+      it('opts out of 502 retries on the local API proxy', async () => {
+        await expect(reject(502, {})).resolves.toMatchObject({ ok: false, reason: 'server' });
+        expect(mockedFetchWithTimeout.mock.calls[0][3]).toEqual({ retry: false });
+      });
+
+      it('does not replay a registration when the acknowledgement is lost', async () => {
+        mockedValidatePassword.mockReturnValueOnce({ valid: true } as any);
+        mockedFetchWithTimeout.mockRejectedValueOnce(new TypeError('Network request failed'));
+        await expect(registration({ email: 'e', password: 'p' } as any))
+          .resolves.toMatchObject({ ok: false, reason: 'network' });
+        expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(1);
       });
 
       it('429 с Retry-After — лимит попыток и время повтора, без повторного запроса', async () => {
         await expect(reject(429, { detail: 'Request was throttled. Expected available in 42 seconds.' }, '42'))
-          .resolves.toEqual({ ok: false, message: 'Слишком много запросов. Повторите через 42 секунды.' });
+          .resolves.toEqual({ ok: false, reason: 'throttled', message: 'Слишком много запросов. Повторите через 42 секунды.' });
         expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(1);
       });
     });
@@ -932,14 +951,21 @@ describe('src/api/auth.ts auth/password API', () => {
     });
 
     it('пустой email — отказ rejected без запроса к серверу', async () => {
-      mockedSanitizeInput.mockReturnValueOnce('');
-
       await expect(resetPasswordLinkApi('   ')).resolves.toEqual({
         ok: false,
         reason: 'rejected',
         message: 'Email не может быть пустым',
       });
       expect(fetchWithTimeout).not.toHaveBeenCalled();
+    });
+
+    it('uses the exact registered mailbox and never repeats the reset request on a 502', async () => {
+      respond(502);
+      const email = 'oncall=alias@example.com';
+      await resetPasswordLinkApi(' ' + email + ' ');
+      const [, options, , policy] = mockedFetchWithTimeout.mock.calls[0];
+      expect(JSON.parse(String(options?.body))).toEqual({ email });
+      expect(policy).toEqual({ retry: false });
     });
 
     it('известный и неизвестный email — одинаковый нейтральный локализованный успех', async () => {

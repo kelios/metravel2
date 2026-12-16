@@ -1,4 +1,9 @@
 export const authGenerated1 = {
+  "registrationInbox.title": "Перевірте пошту",
+  "registrationInbox.body": "Відкрийте посилання з листа. Якщо у вас уже є обліковий запис, увійдіть, щоб продовжити.",
+  "registrationInbox.help": "Лист не надійшов? Ми можемо надіслати посилання для встановлення пароля.",
+  "registrationInbox.resend": "Надіслати лист ще раз",
+  "registrationInbox.change": "Змінити адресу",
   "app.tabs.accountconfirmation.na_glavnuyu_80e75d20": "На головну",
   "app.tabs.accountconfirmation.podtverzhdenie_akkaunta_metravel_61934574": "Підтвердження облікового запису | MeTravel",
   "app.tabs.accountconfirmation.podtverzhdenie_uchetnoy_zapisi_0b22626c": "Підтвердження облікового запису",

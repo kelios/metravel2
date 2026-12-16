@@ -2377,6 +2377,16 @@ guard, падающий в CI на попытке обойти этот конт
 - **Последняя проверка:** 2026-07-28; workflow guard добавлен, backend history gap
   остаётся.
 
+### registration-error-no-reason-and-resubmit-after-success — #4224
+
+- Запрос регистрации из квеста сам по себе не даёт сессию (#4232, #4237).
+  Таймер возврата на гостевой экран провоцировал новый запрос, который
+  способен отозвать исходное письмо. Занятость почты из 201 не выводится.
+- Проверять сохранение явного входа с redirect, отдельную отправку ссылки
+  установки пароля и один POST при двойном действии. Контроль в
+  `AuthTermsGate.forms.test.tsx`, `travels.auth.test.ts` и `growthFunnelAnalytics.test.ts`.
+  Повтор той же петли вести в #4224.
+
 ### AUTH-001 — web cookie auth vs native token auth
 
 - **Инвариант:** web использует HttpOnly cookie + `credentials: include` + CSRF

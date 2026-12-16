@@ -20,6 +20,7 @@ import { useIsFocused, useLocalSearchParams, usePathname, useRouter } from 'expo
 
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { registration } from '@/api/auth';
+import RegistrationInbox from './RegistrationInbox';
 import type { FormValues } from '@/types/types';
 import { registrationEmailSchema } from '@/utils/validation';
 import { getRegistrationPasswordStrengthMeta } from '@/utils/registrationPasswordStrength';
@@ -52,8 +53,8 @@ import { webTouchScrollStyle } from '@/utils';
 import { webAccessibilityProps } from '@/utils/webProps';
 import { buildExplicitLoginHref, readAuthEntryRedirect, resolvePostAuthPath } from '@/utils/authNavigation';
 import { translate as i18nT } from '@/i18n'
-import { authFailureText } from '@/utils/authFailure';
-import { prepareQuestGuestHandoff } from '@/utils/questGuestHandoff';
+import { authFailureFromError, authFailureText } from '@/utils/authFailure';
+import { isQuestHandoffPath, prepareQuestGuestHandoff } from '@/utils/questGuestHandoff';
 import { prepareAdventGuestHandoff } from '@/utils/advent/adventGuestHandoff';
 
 // INV2-07: streamlined form collects only email + password. Username is derived
@@ -73,6 +74,13 @@ const REGISTRATION_WEB_FIELD_IDS = {
 } as const;
 
 export default function RegisterForm() {
+    const [inboxEmail, setInboxEmail] = useState<string | null>(null);
+    const [coolingDown, setCoolingDown] = useState(false);
+    useEffect(() => {
+        if (!coolingDown) return;
+        const timer = setTimeout(() => setCoolingDown(false), 2000);
+        return () => clearTimeout(timer);
+    }, [coolingDown]);
     const [showPass, setShowPass] = useState(false);
     const [generalMsg, setMsg] = useState<{ text: string; error: boolean }>({ text: '', error: false });
     // Держим кнопки заблокированными до фактической навигации после успеха,
@@ -125,17 +133,16 @@ export default function RegisterForm() {
 
     const onSubmit = async (
         values: RegistrationFormValues,
-        { setSubmitting, resetForm }: { setSubmitting: (v: boolean) => void; resetForm: () => void },
+        { resetForm }: { resetForm: () => void },
     ) => {
         // #2132: Enter в поле пароля тоже ведёт сюда — без согласия не отправляем.
-        if (!terms.accepted) {
-            setSubmitting(false);
-            return;
-        }
+        if (!terms.accepted || submitted || coolingDown || inboxEmail) return;
         setMsg({ text: '', error: false });
         trackRegistrationSubmitted({ source: 'registration', intent, redirect, method: 'email' });
         try {
             const email = values.email.trim();
+            const questPath = typeof redirect === 'string' ? redirect.split(/[?#]/)[0] : undefined;
+            const fromQuest = intent === 'quest' || isQuestHandoffPath(questPath);
             // Backend RegisterSerializer still requires username + confirmPassword;
             // derive the display name from the email and mirror the password so
             // the streamlined 2-field UI stays compatible with the API contract.
@@ -149,56 +156,50 @@ export default function RegisterForm() {
             // ссылку из письма часто открывает другой браузер, где локальной копии
             // нет. Сбой снимка регистрацию не блокирует: помощники отдают `null`.
             const [questHandoffSessionKey, adventHandoffSessionKey] = await Promise.all([
-                intent === 'quest' ? prepareQuestGuestHandoff(redirect) : Promise.resolve(null),
+                fromQuest ? prepareQuestGuestHandoff(questPath) : Promise.resolve(null),
                 prepareAdventGuestHandoff(),
             ]);
             const res = await registration(payload, terms.termsVersion, { questHandoffSessionKey, adventHandoffSessionKey });
-            const ok = typeof res === 'object' && 'ok' in res ? res.ok : false;
-            const message = typeof res === 'object' && 'message' in res ? res.message : String(res ?? '');
-
-            if (!ok) {
+            if (!res.ok) {
                 trackRegistrationFailed({
-                    source: 'registration',
-                    intent,
-                    redirect,
-                    method: 'email',
-                    reason: 'api',
+                    source: 'registration', intent, redirect, method: 'email', reason: 'api', code: res.reason,
                 });
-                setMsg({ text: message || i18nT('authStatic:registration.failed'), error: true });
+                if (res.reason !== 'email_exists') {
+                    setMsg({ text: res.message || i18nT('authStatic:registration.failed'), error: true });
+                    return;
+                }
+            } else {
+                trackRegistrationSucceeded({ source: 'registration', intent, redirect, method: 'email' });
+                trackAuthGateSucceeded({ flow: 'registration', method: 'email', intent });
+            }
+
+            // #4224. No session yet. Never return the guest to the quest gate on a timer.
+            resetForm();
+            setShowPass(false);
+            if (fromQuest || !res.ok) {
+                setInboxEmail(email);
                 return;
             }
 
-            // AUTH-03 → #4237: сервер (#4232) одинаково отвечает для новой и занятой
-            // почты и сессию не выдаёт — вход только по ссылке активации. Поэтому
-            // текст — «проверьте почту» из слоя api, а не «аккаунт создан», и НЕ
-            // тост «сохранили прогресс». Тот же текст уходит тостом: форма
-            // уходит на redirect через секунду, а просьба проверить почту должна
-            // остаться на экране.
-            const checkEmailText = message || i18nT('errorsStatic:api.auth.registrationRequested');
+            // Other intents retain the existing redirect and confirmation toast (#4237).
+            const checkEmailText = res.message || i18nT('errorsStatic:api.auth.registrationRequested');
             setMsg({ text: checkEmailText, error: false });
             void showToastMessage({ type: 'success', text1: checkEmailText, visibilityTime: 8000 });
-            resetForm();
-            // Не разблокируем кнопку на успехе (finally вызовет setSubmitting(false)):
-            // submitted держит её disabled до фактического router.replace.
             setSubmitted(true);
-            trackRegistrationSucceeded({ source: 'registration', intent, redirect, method: 'email' });
-            trackAuthGateSucceeded({ flow: 'registration', method: 'email', intent });
-            if (navTimerRef.current) clearTimeout(navTimerRef.current);
             navTimerRef.current = setTimeout(() => {
                 navTimerRef.current = null;
                 replaceAfterAuth();
             }, 1000);
-        } catch (e: any) {
+        } catch (error) {
+            const failure = authFailureFromError(error, i18nT('authStatic:registration.failed'));
             trackRegistrationFailed({
-                source: 'registration',
-                intent,
-                redirect,
-                method: 'email',
-                reason: 'exception',
+                source: 'registration', intent, redirect, method: 'email', reason: 'exception',
+                code: failure.reason === 'network' ? 'network' : 'server',
             });
-            setMsg({ text: e?.message || i18nT('authStatic:registration.failed'), error: true });
+            setMsg({ text: failure.message, error: true });
         } finally {
-            setSubmitting(false);
+            // useYupForm already locks synchronously before validation, including Enter.
+            setCoolingDown(true);
         }
     };
 
@@ -381,6 +382,10 @@ export default function RegisterForm() {
     // #2132: без согласия с условиями все способы регистрации видимы, но неактивны.
     const authLocked = busy || !terms.accepted;
 
+    const loginHref = redirect && typeof redirect === 'string'
+        ? buildExplicitLoginHref({ redirect, intent, subject })
+        : `/login${intent ? `?intent=${encodeURIComponent(intent)}` : ''}`;
+
     return (
         <>
             {isFocused ? (
@@ -410,6 +415,13 @@ export default function RegisterForm() {
                     <View style={styles.bg}>
                         <View style={styles.center}>
                             <View style={styles.card}>
+                                {inboxEmail ? (
+                                    <RegistrationInbox
+                                        email={inboxEmail}
+                                        onLogin={() => router.replace(loginHref as never)}
+                                        onChangeEmail={() => setInboxEmail(null)}
+                                    />
+                                ) : <>
                                 {/* ---------- header ---------- */}
                                 {Platform.OS === 'web' ? (
                                     React.createElement(
@@ -574,7 +586,7 @@ export default function RegisterForm() {
                                             autoComplete="new-password"
                                             textContentType="newPassword"
                                             returnKeyType="done"
-                                            onSubmitEditing={() => { if (terms.accepted) handleSubmit(); }}
+                                            onSubmitEditing={() => { if (!authLocked && !coolingDown) handleSubmit(); }}
                                         />
                                         <Pressable
                                             onPress={() => setShowPass(v => !v)}
@@ -629,7 +641,7 @@ export default function RegisterForm() {
                                 <Button
                                     label={isSubmitting || submitted ? i18nT('auth:components.auth.RegistrationForm.podozhdite_c6f74920') : i18nT('auth:components.auth.RegistrationForm.zaregistrirovatsya_3ca6aeb7')}
                                     onPress={() => handleSubmit()}
-                                    disabled={authLocked}
+                                    disabled={authLocked || coolingDown}
                                     loading={isSubmitting || submitted}
                                     variant="primary"
                                     size="lg"
@@ -640,14 +652,7 @@ export default function RegisterForm() {
                                 <View style={styles.loginContainer}>
                                     <Text style={styles.loginText}>{i18nT('auth:components.auth.RegistrationForm.uzhe_est_akkaunt_3eaf8790')}</Text>
                                     <Pressable
-                                        onPress={() =>
-                                            router.push(
-                                                (redirect && typeof redirect === 'string')
-                                                    // #2898: явный вход — без перенаправления обратно на регистрацию.
-                                                    ? (buildExplicitLoginHref({ redirect, intent, subject }) as any)
-                                                    : (`/login${intent ? `?intent=${encodeURIComponent(intent)}` : ''}` as any)
-                                            )
-                                        }
+                                        onPress={() => router.push(loginHref as never)}
                                         // On web the pre-rendered button has no navigator yet.
                                         // Don't offer a click that silently drops the user's only action.
                                         disabled={busy || (web && !hydrationReady)}
@@ -657,6 +662,7 @@ export default function RegisterForm() {
                                         <Text style={styles.loginLink}>{i18nT('auth:components.auth.RegistrationForm.voyti_4b1b46b3')}</Text>
                                     </Pressable>
                                 </View>
+                                </>}
                             </View>
                         </View>
                     </View>

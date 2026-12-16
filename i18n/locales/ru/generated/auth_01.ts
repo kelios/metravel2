@@ -1,4 +1,9 @@
 export const authGenerated1 = {
+  "registrationInbox.title": "Проверьте почту",
+  "registrationInbox.body": "Откройте ссылку из письма. Если у вас уже есть аккаунт, войдите, чтобы продолжить.",
+  "registrationInbox.help": "Письмо не пришло? Мы можем отправить ссылку для установки пароля.",
+  "registrationInbox.resend": "Отправить письмо ещё раз",
+  "registrationInbox.change": "Изменить адрес",
   "app.tabs.accountconfirmation.na_glavnuyu_80e75d20": "На главную",
   "app.tabs.accountconfirmation.podtverzhdenie_akkaunta_metravel_61934574": "Подтверждение аккаунта | MeTravel",
   "app.tabs.accountconfirmation.podtverzhdenie_uchetnoy_zapisi_0b22626c": "Подтверждение учётной записи",

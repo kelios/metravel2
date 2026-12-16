@@ -261,3 +261,14 @@ describe('native app events', () => {
     expect(await AsyncStorage.getItem(APP_FIRST_OPEN_KEY)).toBeNull()
   })
 })
+
+it('keeps bounded email registration codes in the native queue without email or server text', async () => {
+  await recordNativeAnalyticsEvent('registration_error', {
+    method: 'email', error_type: 'api', reason: 'email_exists',
+    email: 'guest@example.com', message: 'raw rejection',
+  })
+  await flushAppEvents()
+  expect(postedEvents()).toEqual([expect.objectContaining({
+    name: 'registration_error', props: { method: 'email', error_type: 'api', reason: 'email_exists' },
+  })])
+})

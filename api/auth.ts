@@ -22,9 +22,8 @@ import {
     type AuthAttempt,
     type AuthFailureReason,
     type PasswordResetOutcome,
+    type RegistrationFailureCode,
 } from '@/utils/authFailure';
-import { isConnectionFailure } from '@/utils/networkFailureTag';
-import { sanitizeInput } from '@/utils/security';
 import { validatePassword } from '@/utils/aiValidation';
 import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { getUserFriendlyError } from '@/utils/userFriendlyErrors';
@@ -281,8 +280,9 @@ export const logoutApi = async () => {
  * ошибки выбираются по статусу.
  */
 export const resetPasswordLinkApi = async (email: string): Promise<PasswordResetOutcome> => {
-    const sanitizedEmail = sanitizeInput(email.trim());
-    if (!sanitizedEmail) {
+    // Keep the registered mailbox intact. HTML sanitization can remove a valid local part (oncall=…).
+    const address = email.trim();
+    if (!address) {
         return authFailure('rejected', i18nT('errorsStatic:api.auth.emptyEmail'));
     }
 
@@ -291,8 +291,8 @@ export const resetPasswordLinkApi = async (email: string): Promise<PasswordReset
             method: 'POST',
             ...getApiRequestCredentials(),
             headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
-            body: JSON.stringify({ email: sanitizedEmail }),
-        }, DEFAULT_TIMEOUT);
+            body: JSON.stringify({ email: address }),
+        }, DEFAULT_TIMEOUT, { retry: false });
 
         if (response.ok) {
             return { ok: true, message: i18nT('errorsStatic:api.auth.passwordResetRequested') };
@@ -414,11 +414,32 @@ export const describeRegistrationRejection = (
     return legacy && !MACHINE_CODE.test(legacy) ? legacy : generic;
 };
 
+// #4224. A 201 never discloses whether the mailbox is registered.
+// Only a structured rejection can supply a reason. Never forward field values.
+function registrationFailureCode(status: number, body: unknown): RegistrationFailureCode {
+    if (status === 429) return 'throttled';
+    if (![400, 409, 422].includes(status) || !body || typeof body !== 'object') return 'server';
+    const fields = body as Record<string, unknown>;
+    const code = fields.code ?? fields.error;
+    if (code === 'email_exists') return 'email_exists';
+    if (code === 'validation' || code === 'validation_error') return 'validation';
+    if (code === 'registration_failed') return 'server';
+    const invalid = ['password', ...REGISTRATION_FIELD_ORDER, 'terms_version'].some(key => {
+        const value = fields[key];
+        return Array.isArray(value) ? value.length > 0 : typeof value === 'string' && value.trim().length > 0;
+    });
+    return invalid ? 'validation' : 'server';
+}
+
+type RegistrationResult =
+    | { ok: true; message: string }
+    | { ok: false; message: string; reason: RegistrationFailureCode };
+
 export const registration = async (
     values: FormValues,
     termsVersion?: string,
     handoffKeys: RegistrationHandoffKeys = {},
-): Promise<{ ok: boolean; message: string }> => {
+): Promise<RegistrationResult> => {
     const { questHandoffSessionKey, adventHandoffSessionKey } = handoffKeys;
     try {
         if (values.password) {
@@ -426,43 +447,28 @@ export const registration = async (
             if (!passwordValidation.valid) {
                 // Причина уходит экрану в ответе; слой api интерфейс не показывает (#2127).
                 const fallbackMessage = i18nT('errorsStatic:api.auth.passwordRequirements');
-                return { ok: false, message: passwordValidation.error || fallbackMessage };
+                return { ok: false, reason: 'validation', message: passwordValidation.error || fallbackMessage };
             }
         }
 
-        const response = await retry(
-            async () => {
-                return await fetchWithTimeout(REGISTER, {
-                    method: 'POST',
-                    ...getApiRequestCredentials(),
-                    headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
-                    body: JSON.stringify({
-                        ...withTermsVersion(values, termsVersion),
-                        ...(questHandoffSessionKey ? { quest_handoff_session_key: questHandoffSessionKey } : {}),
-                        ...(adventHandoffSessionKey ? { advent_handoff_session_key: adventHandoffSessionKey } : {}),
-                    }),
-                }, DEFAULT_TIMEOUT);
-            },
-            {
-                maxAttempts: 2,
-                delay: 500,
-                shouldRetry: (error) => {
-                    return isRetryableError(error) &&
-                        !error.message.includes('400') &&
-                        !error.message.includes('401') &&
-                        !error.message.includes('403');
-                }
-            }
-        );
+        // POST is not idempotent. Replaying a lost acknowledgement can invalidate the first link.
+        const response = await fetchWithTimeout(REGISTER, {
+            method: 'POST',
+            ...getApiRequestCredentials(),
+            headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
+            body: JSON.stringify({
+                ...withTermsVersion(values, termsVersion),
+                ...(questHandoffSessionKey ? { quest_handoff_session_key: questHandoffSessionKey } : {}),
+                ...(adventHandoffSessionKey ? { advent_handoff_session_key: adventHandoffSessionKey } : {}),
+            }),
+        }, DEFAULT_TIMEOUT, { retry: false });
 
         if (!response.ok) {
+            const body = await safeJsonParse<unknown>(response, {});
             return {
                 ok: false,
-                message: describeRegistrationRejection(
-                    response.status,
-                    await safeJsonParse<unknown>(response, {}),
-                    readRetryAfterSeconds(response),
-                ),
+                reason: registrationFailureCode(response.status, body),
+                message: describeRegistrationRejection(response.status, body, readRetryAfterSeconds(response)),
             };
         }
 
@@ -472,15 +478,8 @@ export const registration = async (
         // читаем и ничего не сохраняем: успех — просьба проверить почту.
         return { ok: true, message: i18nT('errorsStatic:api.auth.registrationRequested') };
     } catch (error: unknown) {
-        devError('Registration error:', error);
-        // #1944: форма регистрации показывает это сообщение как есть. При обрыве связи
-        // в него попадал сырой технический текст (`Network request failed`), поэтому
-        // транспортный сбой переводим тем же дружелюбным текстом с тегом, что и вход.
-        if (isConnectionFailure(error)) {
-            return { ok: false, message: getUserFriendlyError(error) };
-        }
-        const msg = error instanceof Error ? error.message : i18nT('errorsStatic:api.common.unknownError');
-        return { ok: false, message: msg };
+        const failure = authFailureFromError(error, i18nT('errorsStatic:api.auth.registrationErrorTitle'));
+        return { ok: false, reason: failure.reason === 'network' ? 'network' : 'server', message: failure.message };
     }
 };
 
