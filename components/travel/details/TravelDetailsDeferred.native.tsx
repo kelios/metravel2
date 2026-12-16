@@ -165,3 +165,7 @@ export const TravelDeferredSections: React.FC<{
     </>
   )
 })
+
+// Same permalink export as the web module so the shared hook typechecks.
+// Native never calls it; the platform stub is a no-op.
+export { followArticlePermalink } from '@/hooks/travelArticlePermalink'
