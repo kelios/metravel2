@@ -404,7 +404,7 @@
     "minimist": "^1.2.8",
     "lodash": "4.18.0",
     "lodash-es": "4.18.0",
-    "semver": "^7.6.3",
+    "semver": "^7.8.6",
     "tar": "^8.1.7",
     "cross-spawn": "^7.1.2",
     "yaml": "^2.8.3",
