@@ -202,7 +202,15 @@ function findMeasuredTransactionAnchor(node: HTMLElement, initialMeasurement = f
   // The first measurement replaces a placeholder wholesale, and an ancestor
   // payload starts at that ancestor: only this node's own later growth appends.
   const appends = !initialMeasurement && origin === node && node.dataset.deferredGrowthOrigin === 'end'
-  return capture && startsBelowReadingLine(origin, owner, appends, emptyTailTop) ? null : capture
+  if (!capture) return null
+  // A reserved tail that fills while its follower is already on screen keeps
+  // that follower (#4254, #4243). On a 390 viewport the tail starts below the
+  // reading line: the map is a sliver and the blank reserve fills the rest, so
+  // the reading-line rule would push «Точки маршрута» out of the scrollport.
+  // An ordinary append still obeys the line, and a reader on the map is not
+  // scrolled away when nothing was reserved (#3419).
+  if (appends && emptyTailTop != null) return capture
+  return startsBelowReadingLine(origin, owner, appends, emptyTailTop) ? null : capture
 }
 
 function correctMeasuredAnchor(capture: ReserveReleaseAnchor | null, node: HTMLElement): ReserveReleaseState | null {
@@ -560,9 +568,9 @@ export function TravelDetailsDeferredTransition({
         // A width-only reflow still establishes the baseline for subsequent
         // same-width growth, even though this notification owns no height write.
         measuredWidthRef.current = nextFrame.width
-        if (emptyTailTopRef.current != null && !runtime?.querySelector('[data-deferred-empty-tail]')) {
-          emptyTailTopRef.current = undefined
-        }
+        // The reserve can unmount one notification before the profiles report
+        // their height. Dropping the tail offset here made the real growth look
+        // like an ordinary append, and the visible points were pushed (#4243).
         return
       }
       const obsoleteSlack = !!reserveSlackRef.current && !reserveSlackMatchesFrame(reserveSlackRef.current)

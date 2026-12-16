@@ -151,6 +151,13 @@ export async function assertTravelFastScrollCls(
         await scrollBy(STEP_PX);
       }
       await page.waitForFunction(() => !document.querySelector('[data-ssr-html-island="description"]'), undefined, { timeout: 60_000 });
+      // The map slot is a separate chunk. A fixed pause after the description
+      // island is gone still races the first cold sample of the next article.
+      await page.waitForFunction(
+        () => document.querySelector('[data-testid="travel-details-map-transition"]') !== null,
+        undefined,
+        { timeout: 60_000 },
+      );
       await observeWindow(1500);
       const settled = await page.evaluate(readFrame);
       expect(settled?.mapTop, 'the deferred map slot is in the article').not.toBeNull();

@@ -3,6 +3,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import RouteElevationProfile from '@/components/travel/details/sections/RouteElevationProfile'
 import { i18n } from '@/i18n'
 
+jest.mock('@/api/miscOptimized', () => ({
+  fetchFiltersOptimized: () => Promise.resolve({ transports: [] }),
+}))
+
 describe('RouteElevationProfile', () => {
   it('distinguishes existing route-file actions without changing the callback', async () => {
     const waypoint = (coord: string, elevation: number) => ({ coord, elevation })
@@ -68,6 +72,21 @@ describe('RouteElevationProfile', () => {
     expect(screen.getByText('Schronisko')).toBeTruthy()
     expect(screen.getByText('Парковка')).toBeTruthy()
     expect(screen.getByText('Транспорт: Пешком')).toBeTruthy()
+  })
+
+  it('keeps a transport row before a dictionary id resolves', async () => {
+    const preview = {
+      linePoints: [
+        { coord: '53.9,27.56', elevation: 905 },
+        { coord: '53.92,27.58', elevation: 906 },
+      ],
+      elevationProfile: [],
+    } as any
+
+    await render(<RouteElevationProfile preview={preview} transportHints={['7']} />)
+
+    expect(screen.getByTestId('route-elevation-transport')).toBeTruthy()
+    expect(screen.queryByText(/Транспорт:/)).toBeNull()
   })
 
   it('updates the ascent and descent labels on language change without remounting', async () => {

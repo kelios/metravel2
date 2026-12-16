@@ -67,6 +67,12 @@ export default function RouteElevationProfile({
   keyPointLabels,
 }: Props) {
   const transportLabels = useRouteTransportLabels(transportHints)
+  // Dictionary ids resolve after the profile's first frame. The chip occupies
+  // its own line immediately, so the later name does not grow the route block.
+  const hasTransportHint = transportHints.some(hint => hint.trim().length > 0)
+  const transportText = transportLabels.length > 0
+    ? i18nT('travel:components.travel.details.sections.RouteElevationProfile.transport_83487c96', { value1: transportLabels.join(', ') })
+    : '\u00a0'
   const colors = useThemedColors()
   const styles = useMemo(
     () => createRouteElevationProfileStyles(colors),
@@ -170,15 +176,17 @@ export default function RouteElevationProfile({
             <Text style={styles.subtitle}>{profileSummary}</Text>
           ) : null}
         </View>
-        {transportLabels.length > 0 ? (
-          <View style={styles.transportWrap} testID="route-elevation-transport">
-            <Feather
-              name="navigation"
-              size={13}
-              color={colors.textMuted}
-            />
-            <Text style={styles.tagItem} numberOfLines={1}>
-              {i18nT('travel:components.travel.details.sections.RouteElevationProfile.transport_83487c96', { value1: transportLabels.join(', ') })}</Text>
+        {hasTransportHint ? (
+          <View style={styles.transportSlot}>
+            <View style={styles.transportWrap} testID="route-elevation-transport">
+              <Feather
+                name="navigation"
+                size={13}
+                color={colors.textMuted}
+              />
+              <Text style={styles.tagItem} numberOfLines={1}>
+                {transportText}</Text>
+            </View>
           </View>
         ) : null}
         {canDownloadTrack && onDownloadTrack ? (

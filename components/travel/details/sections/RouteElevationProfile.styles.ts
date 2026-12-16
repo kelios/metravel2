@@ -322,6 +322,10 @@ export const createRouteElevationProfileStyles = (colors: ThemedColors) =>
       color: colors.textMuted,
       lineHeight: 16,
     },
+    transportSlot: {
+      width: '100%',
+      minHeight: 32,
+    },
     transportWrap: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -329,6 +333,7 @@ export const createRouteElevationProfileStyles = (colors: ThemedColors) =>
       flexShrink: 0,
       maxWidth: '100%',
       alignSelf: 'flex-start',
+      minHeight: 32,
       borderRadius: 999,
       borderWidth: 1,
       borderColor: colors.borderLight,
