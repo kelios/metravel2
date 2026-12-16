@@ -207,6 +207,104 @@ describe('travel startup reset yields to the current reader', () => {
     expect(document.activeElement).not.toBe(section)
   })
 
+  it('scrolls a map target when the article scroller is nested past the short parent walk', async () => {
+    let nest: HTMLElement = owner
+    for (let wrap = 0; wrap < 14; wrap += 1) {
+      const layer = document.createElement('div')
+      nest.append(layer)
+      nest = layer
+    }
+    mount()
+    revealOwner()
+    act(() => { window.history.replaceState(null, '', '/travels/minsk#map') })
+    act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key: 'map', focus: true } })) })
+    await resolvePermalinkModule()
+    const section = document.createElement('div')
+    section.id = 'map'
+    section.tabIndex = -1
+    section.getBoundingClientRect = () => ({
+      top: 950 - owner.scrollTop,
+      bottom: 1150 - owner.scrollTop,
+      width: 320,
+      height: 200,
+    }) as DOMRect
+    nest.append(section)
+    tick(500)
+    expect(section.getBoundingClientRect().top).toBe(72)
+    expect(document.activeElement).toBe(section)
+  })
+
+  it('keeps a clamped article scroll when the target sits past the scroll range', async () => {
+    Object.defineProperties(owner, {
+      scrollHeight: { configurable: true, value: 2400 },
+      clientHeight: { configurable: true, value: 400 },
+    })
+    const scrollTo = jest.fn()
+    owner.scrollTo = scrollTo as typeof owner.scrollTo
+    mount()
+    revealOwner()
+    act(() => { window.history.replaceState(null, '', '/travels/minsk#comments') })
+    act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key: 'comments', focus: true } })) })
+    await resolvePermalinkModule()
+    const section = document.createElement('div')
+    section.id = 'comments'
+    section.tabIndex = -1
+    section.getBoundingClientRect = () => ({
+      top: 4000 - owner.scrollTop,
+      bottom: 4200 - owner.scrollTop,
+      width: 320,
+      height: 200,
+    }) as DOMRect
+    owner.append(section)
+    tick(500)
+    expect(owner.scrollTop).toBe(2000)
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(section)
+  })
+
+  it('uses the native scrollTo y option when assigning scrollTop does not stick', async () => {
+    let written = 0
+    Object.defineProperty(owner, 'scrollTop', {
+      configurable: true,
+      get: () => written,
+      set: () => {
+        // A React Native ScrollView can ignore the assignment.
+      },
+    })
+    owner.scrollTo = jest.fn((options: ScrollToOptions & { y?: number, animated?: boolean }) => {
+      if (typeof options.y === 'number') written = options.y
+    }) as typeof owner.scrollTo
+    mount()
+    revealOwner()
+    act(() => { window.history.replaceState(null, '', '/travels/minsk#map') })
+    act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key: 'map', focus: true } })) })
+    await resolvePermalinkModule()
+    const section = appendMeasuredPermalink('map')
+    tick(500)
+    expect(owner.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 878, animated: false }))
+    expect(owner.scrollTop).toBe(878)
+    expect(section.getBoundingClientRect().top).toBe(72)
+  })
+
+  it('retries comments focus until the deferred frame is no longer inert', async () => {
+    mount()
+    revealOwner()
+    act(() => { window.history.replaceState(null, '', '/travels/minsk#comments') })
+    act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key: 'comments', focus: true } })) })
+    await resolvePermalinkModule()
+    const section = appendMeasuredPermalink('comments')
+    const frame = document.createElement('div')
+    frame.setAttribute('inert', '')
+    owner.append(frame)
+    frame.append(section)
+    tick(500)
+    expect(section.getBoundingClientRect().top).toBe(72)
+    expect(document.activeElement).not.toBe(section)
+    frame.removeAttribute('inert')
+    tick(500)
+    expect(document.activeElement).toBe(section)
+  })
+
   it('does not navigate to a stale deferred fragment after the URL changes', async () => {
     window.history.replaceState(null, '', '/travels/minsk#map')
     mount()
