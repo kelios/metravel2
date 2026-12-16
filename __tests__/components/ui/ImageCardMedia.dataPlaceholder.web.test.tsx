@@ -83,15 +83,36 @@ describe('ImageCardMedia: слой-заливка из данных', () => {
     expect(hasPlaceholder(tree)).toBe(true);
   });
 
-  // Средний цвет кадра у природы кислотный (лес → ядовито-зелёное поле, 01.12.2026).
-  // Приглушаем фильтром слоя: пересчёт цвета в JS утяжелил бы eager-бандл главной.
-  // Множитель общий с телом статьи (useWebEffects → LETTERBOX_FILL_SATURATION).
-  it('web: слой заливки приглушён тем же множителем, что и рамки тела статьи', async () => {
-    const { LETTERBOX_FILL_SATURATION } = require('@/components/travel/stableContent/useWebEffects');
+  // «Цветное стекло» (решение владельца 16.12.2026): цвет кадра светится от центра и
+  // растворяется к краям. Серого фильтра поверх больше нет — с `saturate(0.4)` и
+  // альфой 0.75 поля читались серым блоком. Рецепт общий с рамками тела статьи.
+  it('web: поля заливает цветное стекло из цвета кадра, без серого фильтра', async () => {
+    const { letterboxGlassFill } = require('@/components/ui/ImageCardMedia');
     const tree = await renderMedia({ loading: 'lazy', placeholderColor: COLOR });
     const [node] = placeholderNodes(tree);
     const style = Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean));
-    expect(style.filter).toBe(`saturate(${LETTERBOX_FILL_SATURATION})`);
+    expect(style.backgroundImage).toBe(letterboxGlassFill(COLOR));
+    expect(style.filter).toBeUndefined();
+    expect(style.backgroundColor).toBeUndefined();
+  });
+
+  it('рецепт стекла: тон кадра у центра заметен, у краёв почти исчезает', () => {
+    const { letterboxGlassFill } = require('@/components/ui/ImageCardMedia');
+    expect(letterboxGlassFill('#548630')).toBe(
+      'radial-gradient(ellipse 70% 90% at 50% 50%,' +
+        'color-mix(in srgb,#548630 60%,transparent) 0%,' +
+        'color-mix(in srgb,#548630 28%,transparent) 55%,' +
+        'color-mix(in srgb,#548630 8%,transparent) 100%)',
+    );
+  });
+
+  it('native: заливка остаётся плоским цветом под blurhash', async () => {
+    Platform.OS = 'ios';
+    const tree = await renderMedia({ showImmediately: true, placeholderColor: COLOR });
+    const [node] = placeholderNodes(tree);
+    const style = Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean));
+    expect(style.backgroundColor).toBe('rgba(123, 126, 120, 0.75)');
+    expect(style.backgroundImage).toBeUndefined();
   });
 
   it('web: слой заливки не тянет blurhash даже когда он передан вместе с цветом', async () => {

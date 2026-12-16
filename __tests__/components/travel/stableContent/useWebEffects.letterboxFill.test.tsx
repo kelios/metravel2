@@ -30,12 +30,13 @@ jest.mock('@/components/travel/FullscreenGallery', () => ({
   default: require('@/components/travel/FullscreenGallery.web').default,
 }));
 
-// Заглушка обязана донести LETTERBOX_FILL_ALPHA: useWebEffects берёт альфу оттуда,
-// чтобы заливка полей в теле статьи и в ImageCardMedia не разъезжались.
+// Заглушка обязана донести letterboxGlassFill: useWebEffects берёт рецепт «цветного
+// стекла» оттуда, чтобы поля в теле статьи и в ImageCardMedia не разъезжались.
+// Сам рецепт проверяет ImageCardMedia.dataPlaceholder.web.test.tsx.
 jest.mock('@/components/ui/ImageCardMedia', () => ({
   __esModule: true,
   default: ({ src, alt }: { src?: string; alt?: string }) => <img src={src} alt={alt} />,
-  LETTERBOX_FILL_ALPHA: 0.75,
+  letterboxGlassFill: (color: string) => `glass(${color})`,
 }));
 
 /**
@@ -108,7 +109,7 @@ describe('rich image letterbox fill runtime (#1233)', () => {
     expect(img.closest('.img-row-2, .img-grid, .img-grid-mixed')).toBeNull();
     const frame = img.closest('.rich-image-frame') as HTMLElement;
     expect(frame).toBeTruthy();
-    expect(frame.style.getPropertyValue('--travel-rich-image-fill')).toBe('rgba(15, 19, 23, 0.75)'); // кадр 10,20,30 после saturate(0.4)
+    expect(frame.style.getPropertyValue('--travel-rich-image-fill')).toBe('glass(#0a141e)'); // кадр 10,20,30 без приглушения
   });
 
   it('leaves the frame on the neutral surface when the canvas is tainted', async () => {
@@ -127,17 +128,5 @@ describe('rich image letterbox fill runtime (#1233)', () => {
 
     const frame = img.closest('.rich-image-frame') as HTMLElement;
     expect(frame.style.getPropertyValue('--travel-rich-image-fill')).toBe('');
-  });
-});
-
-describe('muteFillColor — та же формула, что CSS saturate()', () => {
-  const { muteFillColor, LETTERBOX_FILL_SATURATION } = require('@/components/travel/stableContent/useWebEffects');
-
-  it('приглушает кислотный лесной цвет к серо-оливковому и не трогает серый', () => {
-    expect(LETTERBOX_FILL_SATURATION).toBe(0.4);
-    // Средний цвет кадра со скриншота владельца (статья 645).
-    expect(muteFillColor('#548630')).toBe('#687c59');
-    expect(muteFillColor('#808080')).toBe('#808080');
-    expect(muteFillColor('#abc')).toBe(muteFillColor('#aabbcc'));
   });
 });

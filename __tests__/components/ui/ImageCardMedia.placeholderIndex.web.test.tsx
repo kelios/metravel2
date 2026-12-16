@@ -53,8 +53,12 @@ const fillColor = (tree: any): string => {
     (n: any) => n?.props?.testID === 'card-media-data-placeholder'
   );
   for (const node of nodes) {
-    const flattened = StyleSheet.flatten(node?.props?.style) as { backgroundColor?: string } | undefined;
-    if (flattened?.backgroundColor) return String(flattened.backgroundColor);
+    // Web рисует «цветное стекло» (backgroundImage), native — плоскую заливку.
+    const flattened = StyleSheet.flatten(node?.props?.style) as
+      | { backgroundColor?: string; backgroundImage?: string }
+      | undefined;
+    const fill = flattened?.backgroundImage || flattened?.backgroundColor;
+    if (fill) return String(fill);
   }
   return '';
 };
@@ -98,14 +102,14 @@ describe('ImageCardMedia: заливка из общего индекса ман
 
     const tree = await renderMedia();
     expect(hasFillLayer(tree)).toBe(true);
-    expect(String(fillColor(tree))).toContain('92, 98, 82'); // #5c6252 с альфой letterbox
+    expect(String(fillColor(tree))).toContain(INDEXED_COLOR);
   });
 
   it('web: явный placeholderColor главнее индекса', async () => {
     indexMediaImage({ id: 355, dominant_color: INDEXED_COLOR, src: MANIFEST_SRC } as any);
 
     const tree = await renderMedia({ placeholderColor: EXPLICIT_COLOR });
-    expect(String(fillColor(tree))).toContain('123, 126, 120'); // #7b7e78
+    expect(String(fillColor(tree))).toContain(EXPLICIT_COLOR);
   });
 
   it('native: индекс не подменяет blur-слой expo-image', async () => {
@@ -171,7 +175,7 @@ describe('ImageCardMedia: заливка из усреднённого кадр�
     });
 
     expect(hasFillLayer(tree)).toBe(true);
-    expect(fillColor(tree)).toContain('120, 90, 60');
+    expect(fillColor(tree)).toContain('#785a3c'); // кадр 120,90,60
   });
 
   it('cover-слот кадр не семплит: полей у него нет', async () => {

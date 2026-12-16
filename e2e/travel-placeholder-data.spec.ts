@@ -100,8 +100,16 @@ for (const viewport of viewports) {
       // один растр. Подложка letterbox — это `dominant_color` из манифеста, а не
       // декодированный blurhash и не сетевой LQIP; blur-слой остался только на
       // native. Поэтому локальность подложки проверяем по заливке цветом и по
-      // отсутствию второго растра, а не по загрузившемуся <img>.
-      await expect(placeholderLayer).toHaveCSS('background-color', 'rgba(52, 86, 120, 0.75)')
+      // отсутствию второго растра, а не по загрузившемуся <img>. С 16.12.2026 цвет
+      // кадра рисуется «цветным стеклом» — radial-gradient из color-mix поверх
+      // dominant_color (`letterboxGlassFill`), плоского фона у слоя нет.
+      await expect(placeholderLayer).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(placeholderLayer).toHaveCSS('background-image', /^radial-gradient\(/)
+      // Браузер нормализует color-mix в color(srgb …): #345678 = 52, 86, 120.
+      await expect(placeholderLayer).toHaveCSS(
+        'background-image',
+        /color(?:-mix)?\((?:srgb|in srgb)[^)]*(?:0\.20392\d* 0\.33725\d* 0\.47058\d*|#345678|rgb\(52, 86, 120\))/,
+      )
       await expect(localPlaceholder.locator('img')).toHaveCount(0)
       await expect(page.getByTestId('travel-details-skeleton-overlay')).toHaveCSS(
         'opacity',

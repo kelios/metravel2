@@ -4,7 +4,8 @@ import type { RefObject } from 'react'
 import { Platform } from 'react-native'
 
 import { translate as i18nT } from '@/i18n'
-import { sampleDominantColor, toLetterboxFill } from '@/utils/mediaPlaceholderIndex'
+import { letterboxGlassFill } from '@/components/ui/ImageCardMedia'
+import { sampleDominantColor } from '@/utils/mediaPlaceholderIndex'
 import { readViewportSize } from '@/utils/viewportMetrics'
 import { isWeservImageUrl, unwrapWeservImageUrl } from '@/utils/weservImageUrl'
 
@@ -37,7 +38,8 @@ const imageLoadedOk = (img: HTMLImageElement) => img.complete && img.naturalWidt
  * (`utils/mediaPlaceholderIndex.ts`, #1264). Раньше здесь лежала своя копия
  * усреднения кадра (#1233): у тела статьи манифест цвета не отдаёт (`#1266`), и
  * копия была единственным способом его получить. Теперь ступени «манифест →
- * сэмпл» разбирает общий модуль, а здесь остаётся только применение к рамке.
+ * сэмпл» разбирает общий модуль, вид заливки («цветное стекло») задаёт
+ * `letterboxGlassFill` из ImageCardMedia, а здесь остаётся только применение к рамке.
  *
  * Ячейки журнальных сеток, в отличие от `adoptNaturalImageAspect`, НЕ пропускаем.
  * Там исключение по делу: геометрию ячейки задаёт обёртка раскладки, и правка аспекта
@@ -48,27 +50,9 @@ const adoptDominantFrameFill = (img: HTMLImageElement, frame: HTMLElement | null
   if (!frame || !imageLoadedOk(img)) return
   if (frame.style.getPropertyValue('--travel-rich-image-fill')) return
   const color = sampleDominantColor(img)
-  if (color) frame.style.setProperty('--travel-rich-image-fill', toLetterboxFill(muteFillColor(color)))
-}
-
-/**
- * Множитель насыщенности заливки полей — тот же, что `filter: saturate(0.4)` на
- * слое заливки ImageCardMedia. Средний цвет кадра у природы кислотный: лес давал
- * ядовито-зелёное поле вокруг фото (статья 645, 01.12.2026).
- *
- * Здесь фильтр не годится: заливка — фон самой рамки, и фильтр рамки задел бы фото.
- * Поэтому та же формула CSS `saturate()` — c' = L + s·(c − L), где L — яркость по
- * весам Rec. 709 — считается в JS. Модуль грузится только со страницей статьи.
- */
-export const LETTERBOX_FILL_SATURATION = 0.4
-
-export const muteFillColor = (hex: string): string => {
-  const full = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, '$&$&') : hex
-  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(full.slice(i, i + 2), 16))
-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  const mute = (c: number) =>
-    Math.min(255, Math.max(0, Math.round(l + LETTERBOX_FILL_SATURATION * (c - l))))
-  return `#${[r, g, b].map((c) => mute(c).toString(16).padStart(2, '0')).join('')}`
+  // Тот же рецепт «цветного стекла», что у слоя заливки ImageCardMedia: переменная
+  // уходит в `background` рамки (webStyles), фото над ней не задевает.
+  if (color) frame.style.setProperty('--travel-rich-image-fill', letterboxGlassFill(color))
 }
 
 /**

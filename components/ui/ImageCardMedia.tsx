@@ -964,11 +964,31 @@ type ImageDataPlaceholderProps = {
 };
 
 /**
- * Альфа заливки полей и её применение живут в `utils/mediaPlaceholderIndex.ts`
- * вместе с самим механизмом — рамка тела статьи берёт их оттуда же. Здесь только
- * ре-экспорт для прежних импортов.
+ * Альфа плоской заливки (native) живёт в `utils/mediaPlaceholderIndex.ts` вместе с
+ * механизмом цвета; здесь только ре-экспорт для прежних импортов. Web-рецепт
+ * «цветного стекла» — `letterboxGlassFill` ниже.
  */
 export { LETTERBOX_FILL_ALPHA };
+
+/**
+ * «Цветное стекло» — заливка полей `contain`-фото на web (решение владельца
+ * 16.12.2026). Цвет кадра светится от центра и к краям растворяется в фоне
+ * страницы, поэтому поле не читается ни серым блоком (так было при
+ * `saturate(0.4)` + альфе 0.75 со 02.12), ни кислотным (лес, 01.12): у краёв
+ * цвета почти нет. Ноль запросов и ноль пересчёта цвета: одна CSS-строка поверх
+ * `dominant_color`; альфу даёт `color-mix`, браузер без него оставит поле
+ * прозрачным — фото просто стоит на фоне страницы.
+ *
+ * Единственный источник рецепта: им же заливает рамки тела статьи
+ * `stableContent/useWebEffects.ts`. Лежит здесь, а не в `mediaPlaceholderIndex`:
+ * тот модуль в eager `_layout` главной, и любая его правка сдвигает brotli
+ * бюджета (выкат 02.12.2026 падал дважды); ImageCardMedia и так грузится со
+ * статьёй, импорт в useWebEffects веса не добавляет.
+ */
+export const letterboxGlassFill = (color: string): string => {
+  const tint = (percent: number) => `color-mix(in srgb,${color} ${percent}%,transparent)`;
+  return `radial-gradient(ellipse 70% 90% at 50% 50%,${tint(60)} 0%,${tint(28)} 55%,${tint(8)} 100%)`;
+};
 
 /** Local-only preview layer: blurhash is decoded by expo-image, color by RN/CSS. */
 export function ImageDataPlaceholder({
@@ -993,17 +1013,13 @@ export function ImageDataPlaceholder({
       style={[
         StyleSheet.absoluteFill,
         {
-          backgroundColor: normalizedColor ? toLetterboxFill(normalizedColor) : 'transparent',
+          ...(Platform.OS === 'web'
+            ? { backgroundImage: normalizedColor ? letterboxGlassFill(normalizedColor) : undefined }
+            : { backgroundColor: normalizedColor ? toLetterboxFill(normalizedColor) : 'transparent' }),
           borderRadius,
           overflow: 'hidden',
           pointerEvents: 'none',
           zIndex: 0,
-          // Средний цвет кадра у природы кислотный (лес → ядовито-зелёное поле,
-          // 01.12.2026): заливку приглушаем фильтром слоя, а не пересчётом цвета в
-          // JS — модуль цвета сидит в eager-бандле главной. Тот же множитель в теле
-          // статьи: LETTERBOX_FILL_SATURATION в stableContent/useWebEffects.ts.
-          // Только web: на native под слоем blurhash, его не трогаем.
-          filter: Platform.OS === 'web' ? 'saturate(0.4)' : undefined,
         },
         style,
       ]}
