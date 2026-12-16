@@ -488,6 +488,39 @@ describe('byte-pinned route isolation (#3527)', () => {
     expect(merged.requiredChunksByEntryPath.get(at('app/pinned.tsx'))).toHaveLength(2)
   })
 
+  it('retries a stranded request pin only when the alternative satisfies every pin (#4258)', async () => {
+    const routes = ['index', 'pinned', 'other', 'left', 'right']
+    const plan = makePlan(
+      [['entry.js', 'initial'], ...routes.map((route): [string, 'dynamic'] => [`app/${route}.tsx`, 'dynamic'])],
+      [
+        [[0], ['entry.js']],
+        ...routes.map((route, i): [number[], string[]] => [[i + 1], [`app/${route}.tsx`]]),
+        [[2, 3, 4], ['a.ts']],
+        [[2, 3, 5], ['b.ts']],
+        [[3, 4], ['c.ts']],
+      ],
+    )
+    setFactory(plan, 'a.ts', 6000)
+    setFactory(plan, 'b.ts', 6000)
+    setFactory(plan, 'c.ts', 7000)
+    const merge = (index: number, reserve = 0) => withPolicy({
+      ...policy, requestPinReserve: reserve,
+      maxRequestsByRoute: { 'index.html': index, 'pinned.html': 4 + reserve, 'other.html': 5 + reserve },
+    }, async () => mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes: 10000 }))
+
+    // A+C costs less but strands pinned at five requests. A+B helps both
+    // pinned and other, and adding C to that pair would exceed 10 KB.
+    const rescued = await merge(6)
+    expect(chunkOf(rescued, 'a.ts')).toBe(chunkOf(rescued, 'b.ts'))
+    expect(chunkOf(rescued, 'a.ts')).not.toBe(chunkOf(rescued, 'c.ts'))
+    expect(rescued.requiredChunksByEntryPath.get(at('app/pinned.tsx'))).toHaveLength(2)
+    // Already within the hard pins, or an impossible third pin: keep A+C.
+    for (const original of [await merge(7, 1), await merge(2)]) {
+      expect(chunkOf(original, 'a.ts')).toBe(chunkOf(original, 'c.ts'))
+      expect(chunkOf(original, 'a.ts')).not.toBe(chunkOf(original, 'b.ts'))
+    }
+  })
+
   // #3534: the plan aims at pin - eager.requestPinReserve, so raising every pin by the
   // reserve keeps the planned chunks and leaves the guard that many requests for merge noise.
   it('plans against the pin minus requestPinReserve: pins + reserve give the plan of the bare pins', async () => {

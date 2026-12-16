@@ -285,7 +285,7 @@ function popCandidate(heap) {
  * back only with a new quote, after one of its groups has changed. `stats`
  * counts quotes and candidates taken from the heap.
  */
-function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes, requestDeficits, reservedOwners) {
+function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes, requestDeficits, reservedOwners, favorCoverage) {
   const live = groups.slice()
   const count = live.length
   const routeSlots = count ? live[0].needed.length : 0
@@ -306,7 +306,10 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes
         }
       })
     }
-    return { price: added / (saved + pressureRelief), urgent: pressureRelief > 0 }
+    // On retry, prefer relieving a deficit with a merge that also saves
+    // requests on many other routes before their byte allowances fill up.
+    const benefit = favorCoverage && pressureRelief ? saved * pressureRelief : saved + pressureRelief
+    return { price: added / benefit, urgent: pressureRelief > 0 }
   }
   const quote = (a, b) => {
     const left = Math.min(a, b)
@@ -622,21 +625,35 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
     return mergeGroups(layout, group)
   })
   for (const layout of standaloneLayouts) chunks.push(layout.atoms[0])
-  const limits = pinnedRoutes.length ? plannedRequestLimits(policy, requestLimits(policy, routes, applicationDir)) : null
-  const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
-  const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners)
-  const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats, reservedOwners)
-  // An anchor is emitted with the layout's unique placement key. Only shared
-  // groups need the closing owner-set coalescing.
-  const merged = [
-    ...mergeIdenticalGroups(withLazy.filter((group) => !group.layoutOwner), reservedOwners),
-    ...withLazy.filter((group) => group.layoutOwner),
-  ]
-  for (const group of merged) {
-    const modules = group.atoms.flatMap((atom) => [...atom.modules]).sort(byPath)
-    chunks.push({ ownerEntries: group.layoutOwner ?? group.ownerEntries, modules: new Set(modules) })
+  const pins = pinnedRoutes.length ? requestLimits(policy, routes, applicationDir) : null
+  const limits = plannedRequestLimits(policy, pins)
+  const pack = (favorCoverage) => {
+    const result = chunks.slice()
+    const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
+    const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners, favorCoverage)
+    const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats, reservedOwners)
+    // An anchor is emitted with the layout's unique placement key. Only shared
+    // groups need the closing owner-set coalescing.
+    const merged = [
+      ...mergeIdenticalGroups(withLazy.filter((group) => !group.layoutOwner), reservedOwners),
+      ...withLazy.filter((group) => group.layoutOwner),
+    ]
+    for (const group of merged) {
+      const modules = group.atoms.flatMap((atom) => [...atom.modules]).sort(byPath)
+      result.push({ ownerEntries: group.layoutOwner ?? group.ownerEntries, modules: new Set(modules) })
+    }
+    return packTinySharedChunks(result, entryPathSet, delivery, isolatedRoutes, reservedOwners)
   }
-  const packedChunks = packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes, reservedOwners)
+  let packedChunks = pack(false)
+  // #4258: one bounded retry, only above a hard pin. Both attempts plan
+  // with the same reserve. Keep the original unless every route now fits.
+  if (pins) {
+    const exceedsPin = (packed) => plannedRequestDeficits(packed, [], pins, delivery).some((value) => value > 0)
+    if (exceedsPin(packedChunks)) {
+      const retry = pack(true)
+      if (!exceedsPin(retry)) packedChunks = retry
+    }
+  }
   packedChunks.sort(byOwners)
 
   return withChunkRequirements({ ...plan, routeLazyScreens: lazyScreens }, packedChunks)
