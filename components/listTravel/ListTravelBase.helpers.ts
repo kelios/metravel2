@@ -429,7 +429,10 @@ export const buildEmptyStateMessage = ({
       .map((obj: any) => obj.name)
       .slice(0, 2)
     if (objectNames.length > 0) {
-      activeFilters.push(objectNames.length < filter.categoryTravelAddress.length ? i18nT('travel:components.listTravel.ListTravelBase_helpers.chto_posmotret_value1_value2_d8d4cfc2WithOthers', { value1: objectNames.join('", "') }) : i18nT('travel:components.listTravel.ListTravelBase_helpers.chto_posmotret_value1_value2_d8d4cfc2', { value1: objectNames.join('", "'), value2: '' }))
+      const shownNames = objectNames.join(', ')
+      activeFilters.push(objectNames.length < filter.categoryTravelAddress.length
+        ? i18nT('travel:components.listTravel.ListTravelBase_helpers.chto_posmotret_value1_value2_d8d4cfc2WithOthers', { value1: shownNames })
+        : i18nT('travel:components.listTravel.ListTravelBase_helpers.chto_posmotret_value1_value2_d8d4cfc2', { value1: shownNames, value2: '' }))
     }
   }
 
@@ -439,7 +442,6 @@ export const buildEmptyStateMessage = ({
   if (Array.isArray(filter.month) && filter.month.length > 0) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.mesyats_91f374e2'))
   if (Array.isArray(filter.over_nights_stay) && filter.over_nights_stay.length > 0) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.nochleg_26da5f51'))
   if (filter.year) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.god_value1_779486da', { value1: filter.year }))
-  if (filter.sort) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.sortirovka_37dd0492'))
   if (filter.draftsOnly === true) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.chernoviki_f3bb503d'))
   if (filter.publishedOnly === true) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.opublikovannye_2c3a77ca'))
   if (filter.allAuthorsUnpublishedOnly === true) activeFilters.push(i18nT('travel:components.listTravel.ModernFilters.status.allAuthorsUnpublishedOnly'))

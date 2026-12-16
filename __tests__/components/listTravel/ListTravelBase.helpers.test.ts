@@ -139,6 +139,48 @@ describe('ListTravelBase helpers', () => {
     expect(message?.description).toContain('Варшава')
   })
 
+  it('describes the Polish empty result without blaming sort or breaking the filter quotes', async () => {
+    await i18n.changeLanguage('pl')
+    try {
+      const common = {
+        showEmptyState: true,
+        options: { categoryTravelAddress: [{ id: '33', name: 'Pałac' }, { id: '43', name: 'Zamek' }] },
+        debSearch: 'Nieśwież',
+        isMeTravel: false,
+        onCreateTravel: jest.fn(),
+      }
+      const filter = { categoryTravelAddress: [33, 43] }
+      const unsorted = buildEmptyStateMessage({ ...common, filter })
+      expect(buildEmptyStateMessage({ ...common, filter: { ...filter, sort: 'popular_desc' } })).toEqual(unsorted)
+      expect(unsorted?.description).toBe(
+        'Filtry „Co zobaczyć: Pałac, Zamek” i zapytanie „Nieśwież” nic nie znalazły. Spróbuj usunąć filtry lub zmienić zapytanie.',
+      )
+    } finally {
+      await i18n.changeLanguage('ru')
+    }
+  })
+
+  it('keeps Polish query-only wording even when the results are sorted', async () => {
+    await i18n.changeLanguage('pl')
+    try {
+      const message = buildEmptyStateMessage({
+        showEmptyState: true,
+        filter: { sort: 'popular_desc' },
+        debSearch: 'Nieśwież',
+        isMeTravel: false,
+        showPopularFallback: true,
+        onCreateTravel: jest.fn(),
+      })
+      expect(message).toMatchObject({
+        variant: 'search',
+        description: 'Brak tras dla zapytania „Nieśwież”.',
+        popularFallback: true,
+      })
+    } finally {
+      await i18n.changeLanguage('ru')
+    }
+  })
+
   // #2908: re-sorting the same query is neither a new search nor a filter.
   it('keeps sort out of the search analytics identity and has_filters', () => {
     const base = { moderation: 1, publish: 1 }
