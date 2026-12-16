@@ -169,7 +169,7 @@ function captureAncestorReserveSlack(node: HTMLElement) {
   }
 }
 
-function findMeasuredTransactionAnchor(node: HTMLElement, initialMeasurement = false): ReserveReleaseAnchor | null {
+function findMeasuredTransactionAnchor(node: HTMLElement, initialMeasurement = false, emptyTailTop?: number): ReserveReleaseAnchor | null {
   const owner = findMeasuredScrollOwner(node)
   if (!owner) return null
   if (measuredTransitions.get(node)?.hasResponsiveWidthChange()) return null
@@ -202,7 +202,7 @@ function findMeasuredTransactionAnchor(node: HTMLElement, initialMeasurement = f
   // The first measurement replaces a placeholder wholesale, and an ancestor
   // payload starts at that ancestor: only this node's own later growth appends.
   const appends = !initialMeasurement && origin === node && node.dataset.deferredGrowthOrigin === 'end'
-  return capture && startsBelowReadingLine(origin, owner, appends) ? null : capture
+  return capture && startsBelowReadingLine(origin, owner, appends, emptyTailTop) ? null : capture
 }
 
 function correctMeasuredAnchor(capture: ReserveReleaseAnchor | null, node: HTMLElement): ReserveReleaseState | null {
@@ -295,6 +295,8 @@ export function TravelDetailsDeferredTransition({
   // once the section settled — never as a free move of drawn content.
   const heldFlowRef = useRef<number | null>(null)
   const measuredHeightRef = useRef<number | null>(null)
+  // Offset in the published frame, independent of scrolling while the file loads.
+  const emptyTailTopRef = useRef<number | undefined>(undefined)
   const measuredWidthRef = useRef<number | null>(null)
   const reserveSlackRef = useRef<MeasuredReserveSlack | null>(null)
   const currentReserveSlackCaptureRef = useRef<(() => void) | null>(null)
@@ -380,6 +382,7 @@ export function TravelDetailsDeferredTransition({
       releaseAnchorRef.current = null
       revealCorrectionRef.current = null
       measuredHeightRef.current = null
+      emptyTailTopRef.current = undefined
       measuredWidthRef.current = null
       reserveSlackRef.current = null
       heldFlowRef.current = null
@@ -398,7 +401,7 @@ export function TravelDetailsDeferredTransition({
     // `inTask`: called from a React commit rather than the frame's rendering steps.
     const measureRuntimeHeight = (expectedGeneration = generation, shrinkAnchor?: ReserveReleaseAnchor | null, inTask = false) => {
       if (generationRef.current !== expectedGeneration || !node?.isConnected || !runtime?.isConnected || !node.contains(runtime)) return false
-      const { width, height } = runtime.getBoundingClientRect()
+      const { width, height, top } = runtime.getBoundingClientRect()
       if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height < 0 || (!allowEmptyRuntime && height === 0)) return false
       const slack = reserveSlackRef.current
       if (slack && !reserveSlackMatchesFrame(slack)) reserveSlackRef.current = null
@@ -440,6 +443,10 @@ export function TravelDetailsDeferredTransition({
       growthHeld = false
       // This imperative geometry owner deliberately runs within ResizeObserver's
       // pre-paint callback, rather than awaiting RNW onLayout's async UIManager.
+      if (node.dataset.deferredGrowthOrigin === 'end') {
+        const tail = runtime.querySelector<HTMLElement>('[data-deferred-empty-tail]')
+        emptyTailTopRef.current = tail ? tail.getBoundingClientRect().top - top : undefined
+      }
       node.style.height = `${flowHeight}px`
       measuredHeightRef.current = height
       if (node.dataset.reserveReleaseState !== 'reserved') reserveSlackRef.current = null
@@ -553,6 +560,9 @@ export function TravelDetailsDeferredTransition({
         // A width-only reflow still establishes the baseline for subsequent
         // same-width growth, even though this notification owns no height write.
         measuredWidthRef.current = nextFrame.width
+        if (emptyTailTopRef.current != null && !runtime?.querySelector('[data-deferred-empty-tail]')) {
+          emptyTailTopRef.current = undefined
+        }
         return
       }
       const obsoleteSlack = !!reserveSlackRef.current && !reserveSlackMatchesFrame(reserveSlackRef.current)
@@ -563,7 +573,12 @@ export function TravelDetailsDeferredTransition({
         captureAncestorReserveSlack(node)
       }
       const initialMeasurement = measuredHeightRef.current == null
-      const capture = obsoleteSlack ? null : findMeasuredTransactionAnchor(node, initialMeasurement)
+      // Replacing an empty tail can grow past its old end (#4254). Keep
+      // the old boundary until the quiet frame actually publishes growth.
+      const replacesTail = nextHeight != null && nextHeight > (measuredHeightRef.current ?? 0) &&
+        emptyTailTopRef.current != null && !runtime?.querySelector('[data-deferred-empty-tail]')
+      const capture = obsoleteSlack ? null : findMeasuredTransactionAnchor(node, initialMeasurement,
+        replacesTail ? emptyTailTopRef.current : undefined)
       const measured = measureRuntimeHeight(generation, capture, inTask)
       if (heldFlowRef.current != null) scheduleHeldRelease()
       if (growthHeld) scheduleHeldGrowth()

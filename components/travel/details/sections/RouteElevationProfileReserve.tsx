@@ -1,5 +1,5 @@
 import React from 'react'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 
 // Observed first-frame cards reach 547px on mobile, including their margin.
 // Surplus belongs to the surrounding measured flow's stable-shrink rule.
@@ -17,6 +17,7 @@ export function RouteElevationProfileReserve({ count }: { count: unknown }) {
   return (
     <View
       testID="route-elevation-profiles-reserve"
+      {...(Platform.OS === 'web' ? { dataSet: { deferredEmptyTail: 'true' } } : {})}
       style={{ height }}
       pointerEvents="none"
       accessibilityElementsHidden

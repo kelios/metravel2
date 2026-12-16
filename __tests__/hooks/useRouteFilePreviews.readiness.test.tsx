@@ -86,3 +86,21 @@ it('settles an undrawable/failed file without retaining a permanent reserve', as
   await waitFor(() => expect(result.current.isRoutePreviewReady).toBe(true))
   expect(result.current.routePreviewItems).toEqual([])
 })
+
+it('keeps independent tracks and waypoints from a single mixed GPX despite one server line', async () => {
+  const tracks = Array.from({ length: 12 }, (_, i) =>
+    `<trk><trkseg><trkpt lat="${40 + i}" lon="19"><ele>100</ele></trkpt>` +
+    `<trkpt lat="${40 + i}.1" lon="19"><ele>200</ele></trkpt></trkseg></trk>`)
+  const data = [{ ...file, preview: { linePoints: [{ coord: '40,19' }, { coord: '51.1,19' }] } }]
+  listFiles.mockReturnValue({ data, isLoading: false, isFetching: false })
+  download.mockResolvedValue({ text: `<gpx><wpt lat="39" lon="18"><name>Camp</name></wpt>${tracks.join('')}</gpx>` })
+  const { result } = await renderHook(() => useRouteFilePreviews(defaults))
+  await waitFor(() => expect(result.current.isRoutePreviewReady).toBe(true))
+  expect(download).toHaveBeenCalledTimes(1)
+  expect(result.current.routeFilePoints).toHaveLength(1)
+  expect(result.current.routePreviewItems.map(item => item.trackIndex)).toEqual(tracks.map((_, i) => i + 1))
+  for (const { preview } of result.current.routePreviewItems) {
+    expect(preview.linePoints).toHaveLength(2)
+    expect(preview.elevationProfile.length).toBeGreaterThan(0)
+  }
+})

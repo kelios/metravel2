@@ -216,9 +216,12 @@ export function findReserveReleaseAnchor(node: HTMLElement): ReserveReleaseAncho
 // still unpublished while the anchor is captured, so that end is the node's
 // current bottom. A reader looking at the map keeps it, and the profiles push
 // «Точки маршрута» down; only a reader already past the block has it compensated.
-export function startsBelowReadingLine(origin: HTMLElement, owner: HTMLElement, fromEnd = false): boolean {
+export function startsBelowReadingLine(origin: HTMLElement, owner: HTMLElement, fromEnd = false, emptyTailTop?: number): boolean {
   const ownerTop = owner.getBoundingClientRect().top
   const readingLine = ownerTop + resolveSectionScrollOffset(owner) + SECTION_READING_LINE_BUFFER_PX
   const rect = origin.getBoundingClientRect()
+  // Filling a reserved tail replaces blank space from its start. The
+  // published end is the origin only when appending to existing content.
+  if (fromEnd && emptyTailTop != null) return rect.top + emptyTailTop > readingLine
   return (fromEnd ? rect.bottom : rect.top) > readingLine
 }

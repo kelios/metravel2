@@ -219,7 +219,7 @@ export const TravelRouteMapBlock: React.FC<{
                   />
                 ))}
               </Suspense>
-            ) : null}
+            ) : !isRoutePreviewReady ? profilePlaceholder : null}
           </View>
         ) : null}
       </View>
