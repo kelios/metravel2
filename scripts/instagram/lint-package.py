@@ -10,6 +10,8 @@
         пакет, поставленный до 28.11.2026 (самая ранняя дата в published.md), держится прежних
         правил строкой `lint-allow: F3|F4 <что> — <причина>`: F3 — без проверки длины и перечня,
         F4 — до 1800; без такой даты строка — находка LA, лимиты канона действуют;
+        у пакета с reel.mp4 caption.txt и caption.app.txt не длиннее 2200 байт UTF-8 —
+        запланированный Reel Instagram режет по байтам; lint-allow: F4 этого не снимает;
   F5  — не больше 2 эмодзи;
   F8  — 3–5 хештегов, все в конце подписи;
   F10 — ответы на задания квеста не раскрыты (если в пакете есть quest_id или адрес квеста и
@@ -68,6 +70,11 @@ QUEST_DATA_GLOB = os.path.join(ROOT, 'scripts', '*-quest-data.js')
 
 CAPTION_MAX = 900  # канон §6, 28.11.2026
 CAPTION_MAX_LEGACY = 1800  # пакет, поставленный до 28.11.2026, с lint-allow: F4
+# Подпись Reel длиннее 2200 байт UTF-8 запланированный Reel теряет на выходе: веб и приложение
+# режут её по байтам посреди слова, вместе с кредитом трека (09–10.11.2026, #2758 15.12.2026).
+# 900 знаков канона в этот предел укладываются, легаси-пакет до 1800 знаков — нет, поэтому
+# lint-allow: F4 эту проверку не снимает.
+REEL_CAPTION_MAX_BYTES = 2200
 FIRST_LINE_MAX = 125  # до «ещё» в ленте, канон §6–7
 EMOJI_MAX = 2
 HASHTAGS_MIN, HASHTAGS_MAX = 3, 5
@@ -710,6 +717,22 @@ def check_rights(package):
     return []
 
 
+def check_reel_caption_bytes(package):
+    if not os.path.exists(os.path.join(package, 'reel.mp4')):
+        return []
+    hits = []
+    for name in ('caption.txt', 'caption.app.txt'):
+        path = os.path.join(package, name)
+        if not os.path.exists(path):
+            continue
+        size = len(read(path).strip().encode('utf-8'))
+        if size > REEL_CAPTION_MAX_BYTES:
+            hits.append(finding(name, 0, 'F4', 'подпись Reel %d байт UTF-8, предел %d: запланированный Reel '
+                                'Instagram обрежет её по байтам (docs/INSTAGRAM_OPERATIONS.md)'
+                                % (size, REEL_CAPTION_MAX_BYTES)))
+    return hits
+
+
 def lint_package(package, spec_path=SPEC_PATH, denylist_path=DENYLIST_PATH, data_glob=QUEST_DATA_GLOB):
     caption_path = os.path.join(package, 'caption.txt')
     if not os.path.exists(caption_path):
@@ -741,6 +764,7 @@ def lint_package(package, spec_path=SPEC_PATH, denylist_path=DENYLIST_PATH, data
     hits += scan(public + sources, belarus)
     hits += check_quest_answers(package, public, data_glob)
     hits += check_reel(package)
+    hits += check_reel_caption_bytes(package)
     hits += check_reel_titles(package)
     hits += check_checklist(package)
     hits += check_rights(package)

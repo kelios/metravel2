@@ -530,6 +530,20 @@ describe('instagram lint-package', () => {
       'published.md': '- Поставлено 24.11.2026, вт 01.12.2026 16:00',
     })
     expect(lint(legacy).rules).not.toContain('F4')
+    // Reel: lint-allow F4 не снимает предел 2200 байт — запланированный Reel режет подпись по байтам
+    const byteHits = (hits: { rule: string, message: string, source: string }[]) =>
+      hits.filter((h) => h.rule === 'F4' && /байт UTF-8/.test(h.message)).map((h) => h.source).sort()
+    expect(Buffer.byteLength(longCaption.trim())).toBeGreaterThan(2200)
+    const legacyReel = makePackage('caption-legacy-reel', {
+      'caption.txt': longCaption,
+      'caption.app.txt': longCaption,
+      'reel.mp4': '',
+      'package.md': CHECKLIST + '\nlint-allow: F4 длина — пакет поставлен до 28.11.2026',
+      'published.md': '- Поставлено 24.11.2026, вт 01.12.2026 16:00',
+    })
+    expect(byteHits(lint(legacyReel).hits)).toEqual(['caption.app.txt', 'caption.txt'])
+    const shortReel = makePackage('caption-short-reel', { 'caption.txt': CLEAN_CAPTION, 'reel.mp4': '' })
+    expect(byteHits(lint(shortReel).hits)).toEqual([])
     // lint-allow возвращает прежний предел 1800, а не снимает проверку
     const huge = CLEAN_CAPTION.replace('Я давно', 'Тропа шла лесом вдоль ручья. '.repeat(70) + 'Я давно')
     const legacyHuge = lint(makePackage('caption-legacy-huge', {
