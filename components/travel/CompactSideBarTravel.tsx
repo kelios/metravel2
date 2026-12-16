@@ -178,14 +178,21 @@ function CompactSideBarTravel({
   )
 
   const handleNavLinkPress = useCallback(
-    (key: string) => {
+    (key: string, permalink?: boolean) => {
       const label = navLinks.find((l) => l.key === key)?.label ?? i18nT('travel:components.travel.CompactSideBarTravel.sectionFallback')
       if (!isSectionAvailable(key)) {
         notifyUnavailable(label)
         return
       }
       if (!isExternallyControlled) setLocalActive(key)
-      emitOpenSection(key)
+      if (permalink && typeof window !== 'undefined') {
+        try {
+          const url = new URL(window.location.href)
+          url.hash = key
+          window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+        } catch { /* The section stays reachable when history is unavailable. */ }
+      }
+      emitOpenSection(key, Boolean(permalink))
       try {
         onNavigate(key)
       } catch {

@@ -131,6 +131,8 @@ export const TravelRouteMapBlock: React.FC<{
       accessibilityRole={Platform.OS === 'web' ? ('region' as any) : undefined}
       {...(Platform.OS === 'web'
         ? {
+            nativeID: 'map',
+            tabIndex: -1 as const,
             dataSet: { mapForPdf: '1' },
           }
         : {})}

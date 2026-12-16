@@ -100,7 +100,7 @@ export function CommentsSection({
       style={styles.container}
       nativeID="comments"
       onLayout={handleRuntimeFrameLayout}
-      {...(Platform.OS === 'web' ? { role: 'region' as const, 'aria-labelledby': COMMENTS_HEADING_ID } : {})}
+      {...(Platform.OS === 'web' ? { role: 'region' as const, tabIndex: -1 as const, 'aria-labelledby': COMMENTS_HEADING_ID } : {})}
     >
       <View style={styles.header}>
         <Feather name="message-circle" size={24} color={colors.text} />

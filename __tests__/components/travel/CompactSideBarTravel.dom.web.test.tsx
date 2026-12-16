@@ -24,6 +24,7 @@ const mockLinks = [
   { key: 'gallery', label: 'Галерея', icon: 'image' },
   { key: 'description', label: 'Описание', icon: 'file-text' },
   { key: 'map', label: 'Карта маршрута', icon: 'map' },
+  { key: 'comments', label: 'Комментарии', icon: 'message-circle' },
   { key: 'popular', label: 'Популярные маршруты', icon: 'star' },
 ]
 
@@ -152,6 +153,22 @@ describe('CompactSideBarTravel in the real React Native Web DOM (#2032)', () => 
     }
     expect(container.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe('Галерея')
     expect(container.querySelectorAll('[data-sidebar-card="true"]')).toHaveLength(1)
+  })
+
+  it.each(['map', 'comments'])('keeps a true %s permalink and preserves the query and history state', async (key) => {
+    const prior = window.location.href
+    const state = window.history.state
+    window.history.replaceState({ activity: 'article' }, '', '/travels/test?returnTo=%2Fsearch')
+    try {
+      const link = container.querySelector(`a[href="#${key}"]`) as HTMLAnchorElement
+      expect(link).not.toBeNull()
+      expect(link.getAttribute('aria-pressed')).toBeNull()
+      const normal = new MouseEvent('click', { bubbles: true, cancelable: true })
+      await act(async () => { link.dispatchEvent(normal) })
+      expect(normal.defaultPrevented).toBe(true)
+      expect(window.location.search + window.location.hash).toBe(`?returnTo=%2Fsearch#${key}`)
+      expect(window.history.state).toMatchObject({ activity: 'article' })
+    } finally { window.history.replaceState(state, '', prior) }
   })
 
   it('renders the author name as a real profile link (#3237)', () => {

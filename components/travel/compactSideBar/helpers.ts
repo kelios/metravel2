@@ -49,9 +49,9 @@ export function parseViews(travel: any): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-export function emitOpenSection(key: string) {
+export function emitOpenSection(key: string, focus = false) {
   if (Platform.OS === 'web') {
-    window.dispatchEvent(new CustomEvent('open-section', { detail: { key } }))
+    window.dispatchEvent(new CustomEvent('open-section', { detail: focus ? { key, focus } : { key } }))
   } else {
     DeviceEventEmitter.emit('open-section', key)
   }

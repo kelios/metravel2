@@ -65,6 +65,12 @@ export function useTravelDetailsNavigation({
   const [forceOpenKey, setForceOpenKey] = useState<string | null>(null)
   const hydratedSlugRef = useRef(isHydratingServerArticle ? slug : null)
   const cancelStartupResetRef = useRef<(() => void) | null>(null)
+  const permalinkSkip = useRef<string | null>(null)
+  const stopPermalink = useRef<(() => void) | null>(null)
+  const permalinkLive = useRef<{ href: string; focus: boolean } | null>(null)
+  const permalinkGen = useRef(0)
+  const headerOffsetRef = useRef(headerOffset)
+  headerOffsetRef.current = headerOffset
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return
@@ -277,6 +283,23 @@ export function useTravelDetailsNavigation({
   const handleSectionOpen = useCallback(
     (key: string) => {
       if (key) cancelStartupResetRef.current?.()
+      // The sidebar click arms a focused permalink, then menu-close calls
+      // openSection for the same key. That follow-up must not drop the focus.
+      if (
+        Platform.OS === 'web'
+        && typeof window !== 'undefined'
+        && permalinkLive.current?.focus
+        && permalinkLive.current.href === window.location.href
+        && permalinkSkip.current === key
+      ) {
+        setForceOpenKey(key)
+        return
+      }
+      permalinkGen.current += 1
+      stopPermalink.current?.()
+      stopPermalink.current = null
+      permalinkSkip.current = null
+      permalinkLive.current = null
       // A direct user action must commit the lazy-section key immediately.
       // Wrapping this update in a transition can retain the previous skeleton
       // while the newly requested chunk suspends, leaving the section stranded.
@@ -285,8 +308,41 @@ export function useTravelDetailsNavigation({
     []
   )
 
+  useEffect(() => () => stopPermalink.current?.(), [slug])
+
+  const armPermalink = useCallback((key: string, focus: boolean, initial = false) => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return
+    const href = window.location.href
+    if (initial && permalinkLive.current?.focus && permalinkLive.current.href === href) return
+    cancelStartupResetRef.current?.()
+    const generation = ++permalinkGen.current
+    stopPermalink.current?.()
+    permalinkSkip.current = key
+    permalinkLive.current = { href, focus }
+    setForceOpenKey(key)
+    const startedAt = Date.now()
+    const ctrl = new AbortController()
+    const stop = () => ctrl.abort()
+    stopPermalink.current = stop
+    const listen = { capture: true, passive: true, signal: ctrl.signal }
+    for (const type of [...SECTION_OPEN_READER_INPUT_EVENTS, 'popstate', 'hashchange'] as const) {
+      window.addEventListener(type, stop, listen)
+    }
+    const expiry = setTimeout(stop, 6100)
+    ctrl.signal.addEventListener('abort', () => clearTimeout(expiry))
+    void Promise.resolve(import('@/components/travel/details/TravelDetailsDeferred'))
+      .then((mod) => {
+        if (generation !== permalinkGen.current || ctrl.signal.aborted || window.location.href !== href) return
+        const cancel = mod.followArticlePermalink({
+          key, href, focus, startedAt, signal: ctrl.signal, readScrollNode, findScrollableContainer, headerOffset: headerOffsetRef,
+        })
+        ctrl.signal.addEventListener('abort', cancel, { once: true })
+      })
+      .catch(() => undefined)
+  }, [findScrollableContainer, readScrollNode])
+
   useEffect(() => {
-    if (!forceOpenKey) return
+    if (!forceOpenKey || permalinkSkip.current === forceOpenKey) return
 
     // When sections mount lazily, the first scrollTo can miss.
     // Retry with small intervals until DOM/layout is ready.
@@ -329,7 +385,11 @@ export function useTravelDetailsNavigation({
   useEffect(() => {
     const handler =
       Platform.OS === 'web'
-        ? (e: Event) => handleSectionOpen((e as CustomEvent)?.detail?.key ?? '')
+        ? (e: Event) => {
+            const { key = '', focus } = (e as CustomEvent<{ key?: string; focus?: boolean }>).detail ?? {}
+            if (focus && (key === 'map' || key === 'comments')) armPermalink(key, true)
+            else handleSectionOpen(key)
+          }
         : (key: string) => handleSectionOpen(key)
 
     if (Platform.OS === 'web') {
@@ -338,7 +398,7 @@ export function useTravelDetailsNavigation({
     }
     const sub = DeviceEventEmitter.addListener('open-section', handler)
     return () => sub.remove()
-  }, [handleSectionOpen])
+  }, [armPermalink, handleSectionOpen])
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return
@@ -353,20 +413,22 @@ export function useTravelDetailsNavigation({
       return matchedKey ?? null
     }
 
-    const openSectionFromHash = () => {
+    const openSectionFromHash = (initial: boolean) => {
       const nextKey = resolveHashSectionKey(window.location.hash)
       if (!nextKey) return
-      handleSectionOpen(nextKey)
+      if (nextKey === 'map' || nextKey === 'comments') armPermalink(nextKey, false, initial)
+      else handleSectionOpen(nextKey)
     }
 
-    const initialTimer = setTimeout(openSectionFromHash, 0)
-    window.addEventListener('hashchange', openSectionFromHash)
+    const initialTimer = setTimeout(() => openSectionFromHash(true), 0)
+    const onHashChange = () => openSectionFromHash(false)
+    window.addEventListener('hashchange', onHashChange)
 
     return () => {
       clearTimeout(initialTimer)
-      window.removeEventListener('hashchange', openSectionFromHash)
+      window.removeEventListener('hashchange', onHashChange)
     }
-  }, [anchors, handleSectionOpen, slug])
+  }, [anchors, armPermalink, handleSectionOpen, slug])
 
   useEffect(() => {
     // A new native screen still starts at the gallery. Web owns one startup

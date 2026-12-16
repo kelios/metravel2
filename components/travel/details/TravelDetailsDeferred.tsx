@@ -347,3 +347,7 @@ export const TravelDeferredSections: React.FC<{
     </>
   )
 })
+
+// Permalink alignment stays in this deferred chunk so the route chunk keeps its gzip ceiling.
+// Unsuffixed import: web resolves the .web module, native resolves the no-op stub.
+export { followArticlePermalink } from '@/hooks/travelArticlePermalink'

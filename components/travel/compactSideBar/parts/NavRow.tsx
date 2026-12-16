@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather'
 
 import { Text } from '@/ui/paper'
 import type { TravelSectionLink } from '@/components/travel/sectionLinks'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 
@@ -19,7 +20,7 @@ type NavRowProps = {
   mutedText: string
   colors: ReturnType<typeof useThemedColors>
   styles: ReturnType<typeof createStyles>
-  onPress: (key: string) => void
+  onPress: (key: string, permalink?: boolean) => void
 }
 
 export const NavRow = memo(function NavRow({
@@ -35,7 +36,9 @@ export const NavRow = memo(function NavRow({
 }: NavRowProps) {
   const { key, icon, label, meta } = link
   const iconSize = (Platform.OS === 'web') && isTablet ? 20 : 18
-  const handlePress = useCallback(() => onPress(key), [key, onPress])
+  const permalink = Platform.OS === 'web' && (key === 'map' || key === 'comments')
+  const handlePress = useCallback(() => onPress(key, permalink || undefined), [key, onPress, permalink])
+  const linkProps = permalink ? webLinkPressProps({ href: `#${key}`, navigate: handlePress }) : { onPress: handlePress }
 
   return (
     <>
@@ -46,18 +49,19 @@ export const NavRow = memo(function NavRow({
           active && styles.linkActive,
           pressed && styles.linkPressed,
         ]}
-        onPress={handlePress}
+        {...linkProps}
         android_ripple={{ color: colors.primarySoft }}
-        accessibilityRole="button"
+        accessibilityRole={permalink ? 'link' : 'button'}
         accessibilityLabel={label}
         // Маркеры hover-правил сайдбара в `app/global.css` — только через `dataSet`:
         // сырой `data-*` react-native-web до DOM не пропускает (#2032). Активный
         // пункт CSS узнаёт по `aria-current`.
         {...webOnly({
           dataSet: { sidebarLink: 'true' },
-          'aria-pressed': active,
+          'aria-pressed': permalink ? undefined : active,
           'aria-current': active ? 'page' : undefined,
-          role: 'button',
+          role: permalink ? 'link' : 'button',
+          href: permalink ? `#${key}` : undefined,
           'aria-label': label,
         } as any)}
       >

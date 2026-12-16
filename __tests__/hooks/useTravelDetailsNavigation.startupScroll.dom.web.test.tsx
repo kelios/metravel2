@@ -10,6 +10,13 @@ jest.mock('react-native', () => ({
 }))
 jest.mock('@/hooks/useScrollNavigation', () => ({ useScrollNavigation: jest.fn() }))
 jest.mock('@/hooks/useActiveSection', () => ({ useActiveSection: jest.fn() }))
+jest.mock('@/components/travel/details/TravelDetailsDeferred', () => ({
+  followArticlePermalink: jest.requireActual('@/hooks/travelArticlePermalink.web').followArticlePermalink,
+}))
+
+async function resolvePermalinkModule() {
+  await act(async () => { await Promise.resolve() })
+}
 
 const mockScrollNavigation = jest.requireMock('@/hooks/useScrollNavigation').useScrollNavigation as jest.Mock
 const mockActiveSection = jest.requireMock('@/hooks/useActiveSection').useActiveSection as jest.Mock
@@ -30,14 +37,18 @@ describe('travel startup reset yields to the current reader', () => {
   let originalWindowScrollTo: typeof window.scrollTo
   let originalScrollingElement: PropertyDescriptor | undefined
 
-  function Probe({ slug, isHydratingServerArticle }: { slug: string, isHydratingServerArticle?: boolean }) {
-    latest = useTravelDetailsNavigation({ headerOffset: 72, slug, isHydratingServerArticle, startTransition: callback => callback() })
+  function Probe({ slug, isHydratingServerArticle, headerOffset = 72 }: { slug: string, isHydratingServerArticle?: boolean, headerOffset?: number }) {
+    latest = useTravelDetailsNavigation({ headerOffset, slug, isHydratingServerArticle, startTransition: callback => callback() })
     return null
   }
 
   function mount(slug = 'minsk') {
     root = createRoot(host)
     act(() => { root!.render(createElement(Probe, { slug })) })
+  }
+
+  function resizeHeader(headerOffset: number) {
+    act(() => { root!.render(createElement(Probe, { slug: 'minsk', headerOffset })) })
   }
 
   function tick(ms: number) {
@@ -80,12 +91,135 @@ describe('travel startup reset yields to the current reader', () => {
     sectionScrollTo = jest.fn(() => { if (available) owner.scrollTop = 600 })
     setActiveSection = jest.fn()
     mockScrollNavigation.mockReturnValue({
-      anchors: { gallery: { current: null }, map: { current: null } },
+      anchors: { gallery: { current: null }, map: { current: null }, comments: { current: null } },
       scrollTo: sectionScrollTo,
       scrollRef: { current: { scrollTo: initialScrollTo, getScrollableNode: () => available ? owner : null } },
     })
     mockActiveSection.mockReturnValue({ activeSection: 'gallery', setActiveSection })
   })
+
+  function appendMeasuredPermalink(key: string) {
+    const section = document.createElement('div')
+    section.id = key
+    section.tabIndex = -1
+    section.getBoundingClientRect = () => ({
+      top: 950 - owner.scrollTop,
+      bottom: 1150 - owner.scrollTop,
+      width: 390,
+      height: 200,
+    }) as DOMRect
+    owner.appendChild(section)
+    return section
+  }
+
+  it.each<[string, boolean]>([['map', false], ['map', true], ['comments', false], ['comments', true]])(
+    'positions a late-mounted %s permalink and focuses it only when the reader asked (%s)',
+    async (key, readerMoved) => {
+      mount()
+      revealOwner()
+      act(() => { window.history.replaceState(null, '', '/travels/minsk#' + key) })
+      act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key, focus: true } })) })
+      tick(800)
+      expect(owner.scrollTop).toBe(0)
+      if (readerMoved) {
+        owner.scrollTop = 320
+        act(() => { child.dispatchEvent(new WheelEvent('wheel', { bubbles: true })) })
+      }
+      await resolvePermalinkModule()
+      resizeHeader(100)
+      const section = appendMeasuredPermalink(key)
+      tick(500)
+      expect(owner.scrollTop).toBe(readerMoved ? 320 : 850)
+      expect(document.activeElement === section).toBe(!readerMoved)
+      if (!readerMoved) {
+        expect(section.getBoundingClientRect().top).toBe(100)
+        child.tabIndex = 0
+        child.focus()
+        owner.scrollTop = 500
+        resizeHeader(120)
+        tick(500)
+        expect(owner.scrollTop).toBe(500)
+        expect(document.activeElement).toBe(child)
+      }
+    },
+  )
+
+  it.each(['map', 'comments'])(
+    'keeps %s click focus when the menu path opens the same section without focus',
+    async (key) => {
+      mount()
+      revealOwner()
+      act(() => { window.history.replaceState(null, '', '/travels/minsk#' + key) })
+      act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key, focus: true } })) })
+      act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key } })) })
+      tick(800)
+      await resolvePermalinkModule()
+      const section = appendMeasuredPermalink(key)
+      tick(500)
+      expect(section.getBoundingClientRect().top).toBe(72)
+      expect(document.activeElement).toBe(section)
+    },
+  )
+
+  it.each(['map', 'comments'])('scrolls a delayed pasted %s fragment without forcing focus', async (key) => {
+    window.history.replaceState(null, '', '/travels/minsk#' + key)
+    mount()
+    revealOwner()
+    tick(800)
+    expect(owner.scrollTop).toBe(0)
+    await resolvePermalinkModule()
+    const section = appendMeasuredPermalink(key)
+    tick(500)
+    expect(section.getBoundingClientRect().top).toBe(72)
+    expect(document.activeElement).not.toBe(section)
+    owner.scrollTop = 500
+    resizeHeader(100)
+    tick(500)
+    expect(owner.scrollTop).toBe(500)
+    expect(document.activeElement).not.toBe(section)
+  })
+
+  it('does not renew the permalink deadline when the header resizes', async () => {
+    window.history.replaceState(null, '', '/travels/minsk#map')
+    mount()
+    revealOwner()
+    tick(5950)
+    resizeHeader(100)
+    tick(200)
+    await resolvePermalinkModule()
+    const section = appendMeasuredPermalink('map')
+    resizeHeader(120)
+    tick(1000)
+    expect(owner.scrollTop).toBe(0)
+    expect(document.activeElement).not.toBe(section)
+  })
+
+  it('checks the absolute deadline before a timer callback can position the target', async () => {
+    window.history.replaceState(null, '', '/travels/minsk#map')
+    mount()
+    revealOwner()
+    tick(800)
+    await resolvePermalinkModule()
+    const section = appendMeasuredPermalink('map')
+    jest.setSystemTime(Date.now() + 6200)
+    tick(500)
+    expect(owner.scrollTop).toBe(0)
+    expect(document.activeElement).not.toBe(section)
+  })
+
+  it('does not navigate to a stale deferred fragment after the URL changes', async () => {
+    window.history.replaceState(null, '', '/travels/minsk#map')
+    mount()
+    revealOwner()
+    tick(800)
+    window.history.replaceState(null, '', '/travels/minsk')
+    await resolvePermalinkModule()
+    const section = appendMeasuredPermalink('map')
+    tick(500)
+    expect(owner.scrollTop).toBe(0)
+    expect(document.activeElement).not.toBe(section)
+  })
+
 
   afterEach(() => {
     if (root) act(() => { root!.unmount() })
@@ -206,18 +340,25 @@ describe('travel startup reset yields to the current reader', () => {
     expect(sectionScrollTo.mock.calls.filter(([key]) => key === 'points')).toHaveLength(6)
   })
 
-  it.each(['map', 'rating'])('keeps an explicit %s hash jump while startup timers run', (key) => {
+  it.each(['map', 'comments', 'rating'])('keeps an explicit %s hash jump while startup timers run', async (key) => {
     revealOwner()
     mount()
     tick(100)
+    const realFragment = key === 'rating' ? null : appendMeasuredPermalink(key)
     act(() => {
       window.history.replaceState(null, '', `/travels/minsk#${key}`)
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
     tick(0)
+    await resolvePermalinkModule()
     tick(80)
-    expect(sectionScrollTo).toHaveBeenCalledWith(key)
-    expect(owner.scrollTop).toBe(600)
+    if (realFragment) {
+      expect(realFragment.getBoundingClientRect().top).toBe(72)
+      expect(document.activeElement).not.toBe(realFragment)
+    } else {
+      expect(sectionScrollTo).toHaveBeenCalledWith(key)
+      expect(owner.scrollTop).toBe(600)
+    }
   })
 
   it('preserves the pre-hydration reader position until navigating to another article', () => {
