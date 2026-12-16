@@ -1,5 +1,8 @@
-const BUTTON = 'travel-register-save-cta'
-export const TRAVEL_REGISTER_SAVE_CTA = BUTTON
+import { TRAVEL_REGISTER_SAVE_CTA } from './travelRegisterSaveCta'
+
+export { TRAVEL_REGISTER_SAVE_CTA }
+
+const BUTTON = TRAVEL_REGISTER_SAVE_CTA
 const OWNER = '[data-testid="travel-details-scroll"]'
 const INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
 const RESTORE_TIMEOUT_MS = 2500

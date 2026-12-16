@@ -27,7 +27,6 @@ import { buildTravelCardDecisionMeta } from '@/components/listTravel/travelCardD
 import { useTravelCardDistanceOrigin } from '@/components/listTravel/useTravelCardDistanceOrigin'
 import { hasAnyTravelEngagementStats } from '@/utils/travelEngagementStats'
 import { appendReturnToParam } from '@/utils/navigationReturnPath'
-import { rememberCatalogArticleDeparture } from '@/utils/catalogReturnHistory'
 import { isTravelDraft, resolveTravelModerationFeedback } from '@/utils/travelPublicationStatus'
 import { getMediaPlaceholderData } from '@/utils/travelMediaVariants'
 
@@ -50,6 +49,18 @@ import { useTravelListItemNavigation } from './useTravelListItemNavigation'
 import { translate as i18nT } from '@/i18n'
 import { formatRatingValue } from '@/utils/ratingHelpers'
 
+type RememberCatalogDeparture = (
+  destination: string,
+  from: string,
+  anchor?: HTMLAnchorElement,
+) => void
+
+let rememberCatalogArticleDeparture: RememberCatalogDeparture | null = null
+if (Platform.OS === 'web') {
+  void Promise.resolve(import('@/utils/catalogReturnHistory')).then((mod) => {
+    rememberCatalogArticleDeparture = mod.rememberCatalogArticleDeparture
+  })
+}
 
 const PLACEHOLDER_BLURHASH = 'LEHL6nWB2yk8pyo0adR*.7kCMdnj'
 const EMPTY_STYLE = {} as const
@@ -374,7 +385,7 @@ function TravelListItem({
         e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
       if (!openInNewWindow && !e.defaultPrevented && !usesDocumentNavigation && resultsReturnPath
         && !e.currentTarget.download && (!e.currentTarget.target || e.currentTarget.target === '_self')) {
-        rememberCatalogArticleDeparture(e.currentTarget.href, resultsReturnPath, e.currentTarget)
+        rememberCatalogArticleDeparture?.(e.currentTarget.href, resultsReturnPath, e.currentTarget)
       }
       if (openInNewWindow || usesDocumentNavigation) return
       e.preventDefault()
@@ -391,7 +402,7 @@ function TravelListItem({
         const anchor = e.currentTarget as HTMLAnchorElement | null
         if (anchor?.download || (anchor?.target && anchor.target !== '_self')) return
         if (!usesDocumentNavigation && resultsReturnPath && anchor?.href) {
-          rememberCatalogArticleDeparture(anchor.href, resultsReturnPath, anchor)
+          rememberCatalogArticleDeparture?.(anchor.href, resultsReturnPath, anchor)
         }
         e.preventDefault()
         onOpen?.()

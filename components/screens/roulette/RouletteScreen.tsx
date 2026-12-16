@@ -34,6 +34,7 @@ import { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH } from '@/uti
 import { translate as i18nT, translatePlural } from '@/i18n'
 import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
 import { isPhoneLayout } from '@/utils/phoneLayout';
+import { RouletteResultStatus } from '@/components/screens/roulette/RouletteResultStatus';
 
 
 const MAP_BACKGROUND = require('../../../assets/travel/roulette-map-bg.jpg') as ImageSourcePropType;
@@ -273,6 +274,7 @@ export default function RouletteScreen() {
   }, [result, cardAnims]);
 
   const compassSubtitle = result.length > 0 ? i18nT('shared:app.tabs.roulette.esche_raz_c110bab5') : i18nT('shared:app.tabs.roulette.nazhmi_25dc94f5');
+  const resultRevision = result.map((item) => item.id).join(',');
 
   const visiblePoolCount = Platform.OS === 'web' ? confirmedCount : totalCount;
   const heroCount = result.length || resultLimit || MAX_RESULTS;
@@ -468,6 +470,13 @@ export default function RouletteScreen() {
                     )}
 
                     {result.length > 0 && (
+                      <>
+                      <RouletteResultStatus
+                        key={resultRevision}
+                        count={result.length}
+                        revision={resultRevision}
+                        style={styles.poolHint}
+                      />
                       <View style={styles.rouletteCardsRow}>
                         {result.slice(0, MAX_RESULTS).map((item, index) => {
                           const anim = cardAnims[index];
@@ -513,6 +522,7 @@ export default function RouletteScreen() {
                           );
                         })}
                       </View>
+                      </>
                     )}
                   </View>
                 ) : (
@@ -542,6 +552,14 @@ export default function RouletteScreen() {
                         ) : null}
                       </View>
                     )}
+                    {result.length > 0 ? (
+                      <RouletteResultStatus
+                        key={resultRevision}
+                        count={result.length}
+                        revision={resultRevision}
+                        style={styles.poolHint}
+                      />
+                    ) : null}
                     <FlashList<Travel>
                       data={result as Travel[]}
                       keyExtractor={(item) => String(item.id)}
