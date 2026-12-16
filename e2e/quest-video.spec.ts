@@ -1,12 +1,17 @@
 import type { Page, Route } from '@playwright/test'
 
 import { test, expect } from './fixtures'
+import { seedActionConsents } from './helpers/actionConsent'
+import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth'
 import { isRecoverableReactHydrationError } from './helpers/consoleGuards'
 import { preacceptCookies } from './helpers/navigation'
+import { waitForAccountQuestStart } from './helpers/questWizardFixture'
 
 const QUEST_ID = 'e2e-video-quest'
 const YOUTUBE_ID = 'dQw4w9WgXcQ'
 const QUEST_CITY_ID = '1'
+const USER_ID = '1'
+const PROGRESS_ID = 91_004
 
 const questMeta = {
   id: 91_004,
@@ -87,11 +92,46 @@ const fulfillJson = (route: Route, value: unknown) =>
   })
 
 const mockQuestApis = async (page: Page) => {
+  // #4238: the finale opens only after the account's server row confirms the
+  // completion; a guest who finishes gets the sign-in gate instead. The row is
+  // live: a PATCH updates it and the response echoes it, like the real API.
+  let serverRow: Record<string, unknown> = {
+    id: PROGRESS_ID,
+    quest: questMeta.id,
+    quest_id: QUEST_ID,
+    current_index: 0,
+    unlocked_index: 0,
+    answers: {},
+    attempts: {},
+    hints: {},
+    show_map: true,
+    completed: false,
+    skipped: {},
+    early_finish: false,
+    updated_at: '2026-08-01T00:00:00Z',
+  }
+
   await page.route('**/api/**', (route) => {
     const pathname = new URL(route.request().url()).pathname
 
     if (pathname.includes(`/quests/by-quest-id/${QUEST_ID}/`)) {
       return fulfillJson(route, questBundle)
+    }
+    if (pathname.endsWith(`/quest-progress/quest/${QUEST_ID}/`)) {
+      return fulfillJson(route, serverRow)
+    }
+    if (pathname.endsWith(`/quest-progress/${PROGRESS_ID}/`)) {
+      let body: Record<string, unknown> | null = null
+      try {
+        body = route.request().postDataJSON()
+      } catch {
+        body = null
+      }
+      if (body) serverRow = { ...serverRow, ...body, updated_at: new Date().toISOString() }
+      return fulfillJson(route, serverRow)
+    }
+    if (pathname.includes('/quest-answer-attempts/bulk/')) {
+      return fulfillJson(route, { accepted: 0, duplicates: 0, rejected: 0 })
     }
     if (pathname.includes(`/quests/quest${QUEST_ID}/reviews/`)) {
       return fulfillJson(route, [])
@@ -106,11 +146,18 @@ const mockQuestApis = async (page: Page) => {
     return fulfillJson(route, {})
   })
 
+  // Registered after the catch-all, so these account reads win over it.
+  await mockFakeAuthApis(page)
+
   // The test validates our embed contract, not YouTube availability.
   await page.route('https://www.youtube.com/embed/**', (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Video fixture</title>' }),
   )
 }
+
+// This spec owns a synthetic signed-in session: an inherited account or a
+// service worker could bypass the mocks or hydrate another owner.
+test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' })
 
 test.describe('Quest finale video', () => {
   test('a completed quest renders its normalized YouTube finale embed without media errors', async ({ page }) => {
@@ -126,6 +173,8 @@ test.describe('Quest finale video', () => {
     })
 
     await preacceptCookies(page)
+    await seedActionConsents(page)
+    await ensureAuthedStorageFallback(page, { userId: USER_ID, userName: 'Quest E2E User' })
     await page.setViewportSize({ width: 1280, height: 900 })
     await mockQuestApis(page)
 
@@ -141,6 +190,7 @@ test.describe('Quest finale video', () => {
     await expect(page).toHaveURL(new RegExp(`/quests/${QUEST_CITY_ID}/${QUEST_ID}$`))
 
     await page.getByRole('button', { name: 'Начать квест', exact: true }).click()
+    await waitForAccountQuestStart(page, questBundle.storage_key, USER_ID)
 
     const answer = page.getByRole('textbox', { name: 'Ваш ответ:', exact: true })
     await expect(answer).toBeVisible({ timeout: 30_000 })

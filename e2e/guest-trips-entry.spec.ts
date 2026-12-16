@@ -9,7 +9,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   test.describe(`Guest trips at ${viewport.width}px (#3632)`, () => {
     test.use({ viewport, hasTouch: mobile })
 
-    test('discloses the account requirement and keeps login, registration and route browsing separate', async ({ page }) => {
+    test('discloses the account requirement and keeps login, registration and listing creation separate', async ({ page }) => {
       await preacceptCookies(page)
       await page.addInitScript(() => {
         localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
@@ -34,11 +34,14 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(page.getByTestId('public-trips-organize-account-hint')).toBeVisible()
       await expect(page.getByText('Чтобы организовать поездку, нужен аккаунт.', { exact: true })).toBeVisible()
 
+      // #4134: an empty catalog offers to post a listing; it leads to the same
+      // account-gated organizer as the header action below.
       const catalog = page.getByTestId('public-trips-empty')
-      await expect(catalog.getByText('Пока нет открытых поездок. Загляните позже.')).toBeVisible()
-      await expect(catalog.getByText('В каталоге маршрутов — идеи для самостоятельных поездок, а не объявления о наборе попутчиков.')).toBeVisible()
-      await activate(catalog.getByRole('button', { name: 'Посмотреть маршруты', exact: true }))
-      await expect(page).toHaveURL(/\/search\/?(?:[?#].*)?$/)
+      await expect(catalog.getByText('Пока нет открытых поездок', { exact: true })).toBeVisible()
+      await expect(catalog.getByText('Предложите свою поездку, чтобы другие путешественники могли подать заявку.', { exact: true })).toBeVisible()
+      await activate(catalog.getByRole('button', { name: 'Создать объявление', exact: true }))
+      await expect(page).toHaveURL(/\/trips\/plan\/create\?planner_source=navigation$/)
+      await expect(page.getByTestId('trip-create-auth-gate')).toBeVisible()
       await page.goBack()
       await expect(page).toHaveURL(/\/trips\/?$/)
 

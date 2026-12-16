@@ -5,6 +5,9 @@ import zlib from 'node:zlib'
 import type { Page, Route } from '@playwright/test'
 
 import { test, expect } from './fixtures'
+import { seedActionConsents } from './helpers/actionConsent'
+import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth'
+import { waitForAccountQuestStart } from './helpers/questWizardFixture'
 import {
   FALLBACK_TRAVEL_SLUG,
   mockFallbackTravelDetails,
@@ -42,6 +45,7 @@ const SQUARE_320 = '/quest-cover/e2e/square-320.webp'
 const LANDSCAPE = '/quest-cover/e2e/landscape-16x9.webp'
 const QUEST_ID = 'e2e-square-cover'
 const NEAR_QUEST_ID = 'e2e-square-cover-near'
+const USER_ID = '7'
 
 const crcTable = (() => {
   const table = new Uint32Array(256)
@@ -257,6 +261,10 @@ async function stubSquareImages(page: Page) {
   })
 }
 
+// The finale step owns a synthetic signed-in session (#4238): an inherited
+// account or a service worker could bypass the mocks or hydrate another owner.
+test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' })
+
 test.describe('#1542 square quest cover tile', () => {
   test('square manifest keeps letterbox ≤ 0.10 on home, travel details and finale', async ({
     page, baseURL,
@@ -282,17 +290,30 @@ test.describe('#1542 square quest cover tile', () => {
     })
     const catalog = [squareQuest, nearQuest]
 
+    // #4238: the finale opens only after the account's server row confirms the
+    // completion; a guest who finishes gets the sign-in gate instead. The row is
+    // live: a PATCH updates it and the response echoes it, like the real API.
+    let progressRow: Record<string, unknown> = {
+      id: 1542,
+      quest: questBundle.id,
+      current_index: 0,
+      unlocked_index: 0,
+      answers: {},
+      attempts: {},
+      hints: {},
+      show_map: true,
+      completed: false,
+    }
+
     await preacceptCookies(page)
+    await seedActionConsents(page)
+    await ensureAuthedStorageFallback(page, { userId: USER_ID, userName: 'E2E' })
     await stubSquareImages(page)
     await page.route('**/api/**', async (route) => {
       const url = new URL(route.request().url())
       const pathname = url.pathname.replace(/\/+$/, '')
 
       if (pathname.includes('/quest-cover/e2e/')) return route.fallback()
-      if (pathname.includes('/user/me/verifications')) return fulfillJson(route, { ok: true })
-      if (/\/user\/\d+\/profile/.test(pathname)) {
-        return fulfillJson(route, { id: 7, name: 'E2E', email: 'e2e@example.com', is_premium: false })
-      }
       if (pathname === `/api/quests/serving/1/${QUEST_ID}`) {
         return fulfillJson(route, {
           schema_version: 1, release_id: 'e2e-square-cover-release', city_id: 1,
@@ -305,18 +326,19 @@ test.describe('#1542 square quest cover tile', () => {
         return fulfillJson(route, catalog)
       }
       if (pathname.includes(`/quests/by-quest-id/${QUEST_ID}`)) return fulfillJson(route, questBundle)
-      if (pathname.includes(`/quest-progress/quest/${QUEST_ID}`)) {
-        return fulfillJson(route, {
-          id: 1542,
-          quest: questBundle.id,
-          current_index: 0,
-          unlocked_index: 0,
-          answers: {},
-          attempts: {},
-          hints: {},
-          show_map: true,
-          completed: false,
-        })
+      if (pathname.includes(`/quest-progress/quest/${QUEST_ID}`)) return fulfillJson(route, progressRow)
+      if (pathname.endsWith('/quest-progress/1542')) {
+        let body: Record<string, unknown> | null = null
+        try {
+          body = route.request().postDataJSON()
+        } catch {
+          body = null
+        }
+        if (body) progressRow = { ...progressRow, ...body }
+        return fulfillJson(route, progressRow)
+      }
+      if (pathname.includes('/quest-answer-attempts/bulk')) {
+        return fulfillJson(route, { accepted: 0, duplicates: 0, rejected: 0 })
       }
       if (pathname.includes('/quest-progress')) return fulfillJson(route, [])
       if (pathname.includes('/quests/near-location')) {
@@ -328,10 +350,14 @@ test.describe('#1542 square quest cover tile', () => {
       if (pathname.endsWith('/quests') || pathname.endsWith('/api/quests')) {
         return fulfillJson(route, { results: catalog, next: null })
       }
+      // The signed-in finale prefills the player's own review: none exists yet.
+      if (pathname === `/api/quests/quest${questBundle.id}/review/users/${USER_ID}`) return fulfillJson(route, {})
       if (pathname.includes('/reviews')) return fulfillJson(route, { results: [], next: null })
       if (pathname.includes('/quest-reviews')) return fulfillJson(route, {}, 401)
       return route.fallback()
     })
+    // Registered after the catch-all, so these account reads win over it.
+    await mockFakeAuthApis(page)
     await mockFallbackTravelDetails(page)
 
     const measurements: BarMeasurement[] = []
@@ -340,6 +366,7 @@ test.describe('#1542 square quest cover tile', () => {
       { name: '390', width: 390, height: 844 },
     ] as const
 
+    let questCompletedOnServer = false
     for (const viewport of viewports) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
 
@@ -375,10 +402,14 @@ test.describe('#1542 square quest cover tile', () => {
       // блока уходит, когда его место дошло до экрана (исключение «Web loading
       // and hydration policy», docs/RULES.md), а финал открывается сверху.
       const finaleSlot = page.getByTestId('quest-next-step-anchor').or(finaleSection).first()
-      const startButton = page.getByRole('button', { name: 'Начать квест' })
-      await expect(finaleSlot.or(startButton).first()).toBeVisible({ timeout: WAIT_MS })
-      if (await startButton.isVisible()) {
+      // The first viewport plays the quest; the server row then holds the
+      // confirmed completion, so a later visit reopens on the finale. Probing
+      // the start button instead raced the account hydration that replaces it.
+      if (!questCompletedOnServer) {
+        const startButton = page.getByRole('button', { name: 'Начать квест' })
+        await expect(startButton).toBeVisible({ timeout: WAIT_MS })
         await startButton.click()
+        await waitForAccountQuestStart(page, questBundle.storage_key, USER_ID)
         const answer = page.getByRole('textbox').first()
         await expect(answer).toBeVisible({ timeout: 30_000 })
         await answer.fill('ответ 1')
@@ -386,6 +417,8 @@ test.describe('#1542 square quest cover tile', () => {
         await expect(page.getByText('Квест завершён.', { exact: true }).first()).toBeVisible({
           timeout: 30_000,
         })
+        questCompletedOnServer = progressRow.completed === true
+        expect(questCompletedOnServer, 'the finale PATCH confirmed the completion').toBe(true)
       }
       // Докручиваем до якоря или блока, как игрок. Якорь может отцепиться
       // посреди прокрутки — шаг повторяется (как в quest-return-loop.spec.ts).
