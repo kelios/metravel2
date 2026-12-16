@@ -644,12 +644,16 @@ describe('CompactSideBarTravel - Web', () => {
   });
 
   describe('Accessibility', () => {
-    it('все кнопки должны иметь accessibilityRole="button"', async () => {
+    it('карта маршрута — ссылка, координаты и остальные пункты — кнопки', async () => {
       const { container: _hostContainer11 } = await render(<CompactSideBarTravel {...defaultProps} />);
 
       const links = withDataSet(_hostContainer11, 'sidebarLink');
-      expect(links.length).toBeGreaterThan(0);
-      links.forEach((link) => {
+      const map = links.find((link) => link.props.accessibilityLabel === 'Карта маршрута');
+      const coordinates = links.find((link) => link.props.accessibilityLabel === 'Координаты мест');
+      expect(map?.props).toEqual(expect.objectContaining({ accessibilityRole: 'link', href: '#map' }));
+      expect(coordinates?.props.accessibilityRole).toBe('button');
+      expect(coordinates?.props.href).toBeUndefined();
+      links.filter((link) => link !== map).forEach((link) => {
         expect(link.props.accessibilityRole).toBe('button');
       });
     });
