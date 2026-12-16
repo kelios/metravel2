@@ -17,10 +17,10 @@ type Declaration = Readonly<{
 export const AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1: readonly Declaration[] = [
   {
     id: 992,
-    slug: 'kuda-poekhat-iz-krakova-s-sobakoi-16-mest-dlia-progulok-do-140-km-po-doroge',
-    contentUpdatedAt: '2026-12-03T19:41:22.694491Z',
+    slug: 'kuda-poekhat-iz-krakova-s-sobakoi-17-mest-dlia-progulok-do-140-km-po-doroge',
+    contentUpdatedAt: '2026-12-16T07:49:59.728316Z',
     locale: 'ru',
-    provenance: 'MeTravel QA #3644, editorial declaration approved for this published revision; EN/PL/RU public detail verified 2026-12-08.',
+    provenance: 'MeTravel #4257 (renews QA #3644 after the owner-approved 17th-place edit), editorial declaration for this published revision; API revision verified 2026-12-16.',
   },
 ];
 
