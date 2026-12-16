@@ -26,6 +26,7 @@ import {
   isIOSWebKit,
   isIOSWebKitUserAgent,
   loadedWebImageBaseCache,
+  prefersReducedMotionWeb,
   resolveImageIdentityKey,
   type Priority,
 } from '@/components/ui/ImageCardMediaWebHelpers';
@@ -1166,11 +1167,13 @@ function LetterboxFloatShadow({ rect }: { rect: LetterboxPictureRect }) {
 const liquidStyles =
   Platform.OS === 'web'
     ? StyleSheet.create({
-        fadeIn: webViewStyle({
-          animationKeyframes: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
-          animationDuration: '400ms',
-          animationTimingFunction: 'ease-out',
-        }),
+        fadeIn: prefersReducedMotionWeb()
+          ? {}
+          : webViewStyle({
+              animationKeyframes: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+              animationDuration: '400ms',
+              animationTimingFunction: 'ease-out',
+            }),
         rim: webViewStyle({
           boxShadow: 'inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -1px 0 rgb(0 0 0 / .18)',
         }),

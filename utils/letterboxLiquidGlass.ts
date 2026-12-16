@@ -82,17 +82,27 @@ const SHEEN =
 const GRAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .14 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")"
 
+/**
+ * Пятна крупные и сильно перекрываются: на проде 16.12 при радиусах 45%×55% в
+ * светлой теме между ними просвечивал молочный провал, а тёмные углы (деревья,
+ * тень) читались грязными кляксами. Теперь пятно гаснет к 85% своего эллипса.
+ */
 const BLOB_PLACES: [string, string, string][] = [
-  ['8%', '12%', '45% 55%'],
-  ['92%', '12%', '45% 55%'],
-  ['8%', '88%', '45% 55%'],
-  ['92%', '88%', '45% 55%'],
-  ['18%', '50%', '35% 45%'],
-  ['82%', '50%', '35% 45%'],
+  ['0%', '0%', '75% 70%'],
+  ['100%', '0%', '75% 70%'],
+  ['0%', '100%', '75% 70%'],
+  ['100%', '100%', '75% 70%'],
+  ['0%', '50%', '60% 60%'],
+  ['100%', '50%', '60% 60%'],
 ]
 
+const mix = (a: Rgb, b: Rgb): Rgb => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]
+
 /**
- * Слои `background-image`: зерно, блик, шесть пятен (первый слой — верхний).
+ * Слои `background-image`: зерно, блик, шесть пятен и подложка (первый слой —
+ * верхний). Подложка — плавный переход от среднего цвета левого края к правому:
+ * она закрывает поле целиком, поэтому под пятнами не остаётся пустот, и шов
+ * между краями не виден ни в боковых, ни в верхних полях.
  * Строка годится и для `backgroundImage` слоя ImageCardMedia, и для `background`
  * рамки тела статьи через `--travel-rich-image-fill`.
  */
@@ -100,9 +110,13 @@ export function liquidGlassBackground(edges: Rgb[]): string {
   const blobs = edges.map((edge, i) => {
     const [x, y, size] = BLOB_PLACES[i]
     const c = saturate(edge, EDGE_SATURATION)
-    return `radial-gradient(ellipse ${size} at ${x} ${y},${toCss(c, 0.95)},${toCss(c, 0.5)} 35%,transparent 70%)`
+    return `radial-gradient(ellipse ${size} at ${x} ${y},${toCss(c, 0.9)},${toCss(c, 0.45)} 45%,transparent 85%)`
   })
-  return [GRAIN, SHEEN, ...blobs].join(',')
+  const [tl, tr, bl, br, ml, mr] = edges
+  const left = saturate(mix(mix(tl, bl), ml), EDGE_SATURATION * 0.8)
+  const right = saturate(mix(mix(tr, br), mr), EDGE_SATURATION * 0.8)
+  const base = `linear-gradient(90deg,${toCss(left, 1)},${toCss(right, 1)})`
+  return [GRAIN, SHEEN, ...blobs, base].join(',')
 }
 
 /** Цвета краёв и сразу рецепт; `null` — остаётся одноцветное стекло. */

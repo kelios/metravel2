@@ -5,6 +5,10 @@ import { Platform } from 'react-native'
 
 import { translate as i18nT } from '@/i18n'
 import { letterboxGlassFill } from '@/components/ui/ImageCardMedia'
+import {
+  LETTERBOX_FLOAT_SCALE,
+  syncLetterboxFloat,
+} from '@/components/ui/ImageCardMediaWebHelpers'
 import { sampleDominantColor } from '@/utils/mediaPlaceholderIndex'
 import { readViewportSize } from '@/utils/viewportMetrics'
 import { isWeservImageUrl, unwrapWeservImageUrl } from '@/utils/weservImageUrl'
@@ -64,6 +68,43 @@ const adoptDominantFrameFill = (img: HTMLImageElement, frame: HTMLElement | null
     .catch(() => undefined)
 }
 
+const FLOAT_SHADOW_CLASS = 'rich-image-float-shadow'
+
+/**
+ * «Кадр парит» и в теле статьи — так же, как в слайдере и карточках
+ * (`syncLetterboxFloat`): кадр с полями уменьшается и скругляется, под ним — тень.
+ * Тень — отдельный `<span>` рядом с `<img>` у того же позиционированного родителя
+ * (рамка или ссылка): `clip-path` срезал бы собственную тень картинки. Координаты
+ * в пикселях от `offsetLeft/Top` — они не видят `transform`, поэтому не зависят от
+ * уменьшения. Полей нет или они меньше 4% — «парения» нет, тень убирается.
+ */
+const syncBodyImageFloat = (img: HTMLImageElement, frame: HTMLElement | null) => {
+  if (!frame || !imageLoadedOk(img)) return
+  const parent = img.parentElement
+  if (!parent) return
+  let shadow = parent.querySelector<HTMLElement>(`:scope > .${FLOAT_SHADOW_CLASS}`)
+  const rect =
+    getComputedStyle(img).objectFit === 'contain'
+      ? syncLetterboxFloat(img, { width: img.naturalWidth, height: img.naturalHeight })
+      : null
+  if (!rect) {
+    shadow?.remove()
+    return
+  }
+  if (!shadow) {
+    shadow = document.createElement('span')
+    shadow.className = FLOAT_SHADOW_CLASS
+    shadow.setAttribute('aria-hidden', 'true')
+    parent.insertBefore(shadow, img)
+  }
+  const width = img.clientWidth * rect.w * LETTERBOX_FLOAT_SCALE
+  const height = img.clientHeight * rect.h * LETTERBOX_FLOAT_SCALE
+  shadow.style.left = `${Math.round(img.offsetLeft + (img.clientWidth - width) / 2)}px`
+  shadow.style.top = `${Math.round(img.offsetTop + (img.clientHeight - height) / 2)}px`
+  shadow.style.width = `${Math.round(width)}px`
+  shadow.style.height = `${Math.round(height)}px`
+}
+
 /**
  * #1188: слот картинки описания резервируется под 16:9 (`normalizeImgTags`), потому что
  * редакторская разметка почти никогда не несёт `width`/`height`. Для кадра других
@@ -120,19 +161,41 @@ export function useStableContentWebEffects({
   useEffect(() => {
     if (Platform.OS !== 'web') return
     const images = Array.from(rootRef.current?.querySelectorAll<HTMLImageElement>('img') ?? [])
+    // «Парение» читает раскладку (clientWidth, offsetLeft), поэтому не зовётся сразу
+    // после записи аспекта: один общий ResizeObserver отдаёт размеры уже после
+    // layout — и при первом observe, и при ресайзе/повороте, и когда новый аспект
+    // рамки после загрузки меняет бокс кадра. Без него «парения» просто нет.
+    const frames = new Map<Element, HTMLElement>()
+    const observer =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver((entries) => {
+            entries.forEach((entry) => {
+              const frame = frames.get(entry.target)
+              if (frame) syncBodyImageFloat(entry.target as HTMLImageElement, frame)
+            })
+          })
+        : null
     const cleanups = images.map((img) => {
-      const adoptAspect = () => {
-        const frame = img.closest('.rich-image-frame') as HTMLElement | null
+      const frame = img.closest('.rich-image-frame') as HTMLElement | null
+      const adoptAspect = (event?: Event) => {
         adoptNaturalImageAspect(img, frame)
         adoptDominantFrameFill(img, frame)
+        // Кадр догрузился, а бокс не изменился — ResizeObserver молчит; пересчёт
+        // в следующем кадре, когда раскладка уже посчитана.
+        if (event && frame) requestAnimationFrame(() => syncBodyImageFloat(img, frame))
       }
       img.addEventListener('load', adoptAspect)
       if (imageLoadedOk(img)) adoptAspect()
+      if (frame && observer) {
+        frames.set(img, frame)
+        observer.observe(img)
+      }
       return () => img.removeEventListener('load', adoptAspect)
     })
 
     return () => {
       cleanups.forEach((cleanup) => cleanup())
+      observer?.disconnect()
     }
   }, [prepared, rootRef])
 
@@ -248,7 +311,13 @@ export function useStableContentWebEffects({
       const nativeControlImage = target instanceof HTMLButtonElement
         ? Array.from(controlsByImage).find(([, control]) => control === target)?.[0]
         : undefined
-      const image = nativeControlImage ?? target.closest?.<HTMLImageElement>(`.${WEB_RICH_TEXT_CLASS} img`)
+      // Клик по «жидкому стеклу» вокруг парящего кадра попадает в саму рамку:
+      // clip-path вынимает поля из зоны попадания <img>, а открывать галерею они должны.
+      const frameImage = target.classList?.contains('rich-image-frame')
+        ? target.querySelector<HTMLImageElement>(':scope > img[data-letterbox-float], :scope > a > img[data-letterbox-float]')
+        : null
+      const image =
+        nativeControlImage ?? target.closest?.<HTMLImageElement>(`.${WEB_RICH_TEXT_CLASS} img`) ?? frameImage
       if (!image) return
       if (!rootRef.current?.contains(image)) return
       const parentLink = image.closest('a[href]') as HTMLAnchorElement | null

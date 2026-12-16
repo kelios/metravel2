@@ -1,4 +1,5 @@
 import { baseStyles } from '@/components/travel/stableContent/webStyles/base'
+import { floatStyles } from '@/components/travel/stableContent/webStyles/floats'
 import { imageGridStyles } from '@/components/travel/stableContent/webStyles/imageGrids'
 import { groupConsecutiveImages } from '@/utils/richTextImageLayout'
 
@@ -101,5 +102,23 @@ describe('magazine grid cell letterbox fill (#1233)', () => {
     expect(result).not.toContain('img-row-2')
     expect(result).not.toContain('img-grid')
     expect(result).toMatch(/img-float-(right|left)|img-single-wide/)
+  })
+})
+
+/**
+ * «Жидкое стекло»: парящий кадр режется clip-path, а clip-path срезает и его
+ * собственную рамку фокуса (outline рисуется снаружи бокса). Без правила на рамке
+ * фото фокус с клавиатуры на таком кадре не виден (WCAG 2.4.7).
+ */
+describe('focus ring of a floating body photo', () => {
+  it('draws the ring on the frame, inside it, when the floating image has focus', () => {
+    const css = floatStyles({ focusStrong: '#123456' } as never, 'travel-rich-text')
+    const selector =
+      '.travel-rich-text .rich-image-frame:has(img[role="button"][data-letterbox-float]:focus-visible) {'
+    const start = css.indexOf(selector)
+    expect(start).toBeGreaterThan(-1)
+    const rule = css.slice(start, css.indexOf('}', start))
+    expect(rule).toContain('outline: 2px solid #123456')
+    expect(rule).toContain('outline-offset: -2px')
   })
 })

@@ -134,4 +134,18 @@ export const baseStyles = (
   aspect-ratio: var(--travel-rich-image-aspect, 16 / 9);
   background: transparent;
 }
+
+/* «Жидкое стекло»: тень под «парящим» кадром (useWebEffects.syncBodyImageFloat).
+   Кадр внутри ссылки поднимается над тенью так же, как кадр прямо в рамке. */
+.${cls} .rich-image-frame > a > img {
+  position: relative;
+  z-index: 1;
+}
+.${cls} .rich-image-float-shadow {
+  position: absolute;
+  z-index: 0;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .2), 0 14px 36px rgb(0 0 0 / .38);
+  pointer-events: none;
+}
 `

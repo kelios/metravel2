@@ -85,12 +85,28 @@ describe('рецепт жидкого стекла', () => {
     expect(sampleLetterboxEdges(img())).toBeNull();
   });
 
-  it('слои: зерно сверху, затем блик, затем шесть пятен; без единого запроса', () => {
+  it('слои: зерно сверху, затем блик, шесть пятен и подложка; без единого запроса', () => {
     const background = liquidGlassBackground(Array.from({ length: 6 }, () => [90, 120, 60]));
     expect(background.startsWith('url("data:image/svg+xml,')).toBe(true);
     expect(background).toContain('linear-gradient(115deg');
     expect(background.match(/radial-gradient\(/g)).toHaveLength(6);
     expect(background).not.toMatch(/url\("?https?:/);
+  });
+
+  it('под пятнами лежит сплошная подложка от левого края к правому — без молочных провалов', () => {
+    const background = liquidGlassBackground([
+      [200, 40, 40],
+      [40, 40, 200],
+      [200, 40, 40],
+      [40, 40, 200],
+      [200, 40, 40],
+      [40, 40, 200],
+    ]);
+    const base = background.slice(background.lastIndexOf('linear-gradient(90deg'));
+    expect(base).toMatch(/^linear-gradient\(90deg,rgb\(\d+ \d+ \d+ \/ 1\),rgb\(\d+ \d+ \d+ \/ 1\)\)$/);
+    const [left, right] = [...base.matchAll(/rgb\((\d+) (\d+) (\d+)/g)].map((m) => m.slice(1).map(Number));
+    expect(left[0]).toBeGreaterThan(left[2]);
+    expect(right[2]).toBeGreaterThan(right[0]);
   });
 });
 

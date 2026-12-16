@@ -21,6 +21,12 @@ export const floatStyles = (
   outline: 2px solid ${colors.focusStrong};
   outline-offset: 2px;
 }
+/* «Парящий» кадр режется clip-path вместе со своей рамкой фокуса — рамку
+   рисует сама рамка фото (useWebEffects.syncBodyImageFloat). */
+.${cls} .rich-image-frame:has(img[role="button"][data-letterbox-float]:focus-visible) {
+  outline: 2px solid ${colors.focusStrong};
+  outline-offset: -2px;
+}
 
 /* ===== SINGLE WIDE IMAGE (horizontal/landscape) ===== */
 .${cls} .img-single-wide {

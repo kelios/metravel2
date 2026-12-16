@@ -235,6 +235,12 @@ export type LetterboxPictureRect = { w: number; h: number };
 
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
+/** Системное «уменьшить движение»: кадр садится на стекло и стекло проявляется без анимации. */
+export const prefersReducedMotionWeb = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export const readLetterboxFloat = (img: HTMLImageElement): LetterboxPictureRect | null => {
   const [w, h] = (img.dataset.letterboxFloat ?? '').split(',').map(Number);
   return w > 0 && h > 0 ? { w, h } : null;
@@ -255,7 +261,7 @@ const clearLetterboxFloat = (img: HTMLImageElement): void => {
  * старый `clip-path` отрезал бы часть самого фото. Возвращает долю слота под
  * картинкой или `null`, если полей нет.
  */
-const syncLetterboxFloat = (
+export const syncLetterboxFloat = (
   img: HTMLImageElement,
   natural: { width: number; height: number },
 ): LetterboxPictureRect | null => {
@@ -275,7 +281,9 @@ const syncLetterboxFloat = (
   const style = img.style;
   // Кадр, который уже виден (hero из SSR, `showImmediately`), садится на стекло
   // плавно; ещё скрытый появляется сразу на месте.
-  if (!img.dataset.letterboxFloat && style.opacity === '1') style.transition = 'transform .35s ease';
+  if (!img.dataset.letterboxFloat && style.opacity === '1' && !prefersReducedMotionWeb()) {
+    style.transition = 'transform .35s ease';
+  }
   style.clipPath = `inset(${insetY}% ${insetX}% round ${radius}px)`;
   style.transform = `scale(${LETTERBOX_FLOAT_SCALE})`;
   img.dataset.letterboxFloat = `${w},${h}`;

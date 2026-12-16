@@ -4,7 +4,7 @@
  */
 
 import { Platform } from 'react-native';
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 
 let StableContent: (typeof import('@/components/travel/StableContent.web'))['default'];
 
@@ -130,6 +130,71 @@ describe('rich image letterbox fill runtime (#1233)', () => {
       expect(frame.style.getPropertyValue('--travel-rich-image-fill')).toBe('liquid(edges)');
     });
     expect(mockLiquidGlassFromImage).toHaveBeenCalledWith(img);
+  });
+
+  // «Кадр парит» и в теле статьи: тот же расчёт, что у слайдера (syncLetterboxFloat),
+  // плюс тень отдельным span — clip-path срезал бы собственную тень картинки.
+  const loadInBox = async (name: string, fit: string) => {
+    const { container } = render(<StableContent html={lonePortrait(name)} contentWidth={700} />);
+    await waitFor(() => {
+      expect(container.querySelector('.travel-rich-text img')).toBeTruthy();
+    });
+    const img = container.querySelector('.travel-rich-text img') as HTMLImageElement;
+    img.style.objectFit = fit;
+    Object.defineProperty(img, 'clientWidth', { value: 600, configurable: true });
+    Object.defineProperty(img, 'clientHeight', { value: 400, configurable: true });
+    markLoaded(img); // портрет 1200×1600 в слоте 600×400 — по бокам поля
+    img.dispatchEvent(new Event('load'));
+    return img;
+  };
+
+  it('floats a letterboxed body photo over the glass with a shadow plate under it', async () => {
+    stubCanvas([10, 20, 30, 255]);
+    const img = await loadInBox('float-portrait', 'contain');
+
+    // Раскладку «парение» читает в следующем кадре, не вслед за записью аспекта.
+    await waitFor(() => {
+      expect(img.style.transform).toBe('scale(0.9)');
+    });
+    expect(img.style.clipPath).toBe('inset(0% 25% round 11.111px)');
+    const shadow = img.parentElement?.querySelector(':scope > .rich-image-float-shadow') as HTMLElement;
+    expect(shadow).toBeTruthy();
+    expect(shadow.getAttribute('aria-hidden')).toBe('true');
+    expect(shadow.nextElementSibling).toBe(img);
+    // Видимая картинка: 600×0.5×0.9 = 270 по ширине, 400×0.9 = 360 по высоте, по центру.
+    expect([shadow.style.left, shadow.style.top, shadow.style.width, shadow.style.height]).toEqual([
+      '165px',
+      '20px',
+      '270px',
+      '360px',
+    ]);
+  });
+
+  it('opens the gallery from a click on the glass around a floating body photo', async () => {
+    stubCanvas([10, 20, 30, 255]);
+    const img = await loadInBox('float-click', 'contain');
+    await waitFor(() => {
+      expect(img.dataset.letterboxFloat).toBeTruthy();
+    });
+
+    // clip-path вынул поля из зоны попадания <img> — клик приходит в саму рамку.
+    fireEvent.click(img.closest('.rich-image-frame') as HTMLElement);
+    // Галерея приходит ленивым чанком — под нагрузкой параллельного прогона дольше 1 с.
+    await waitFor(
+      () => {
+        expect(document.querySelector('[data-testid="travel-fullscreen-gallery"]')).toBeTruthy();
+      },
+      { timeout: 10000 },
+    );
+  }, 15000);
+
+  it('does not float a cover-cropped body photo: it has no fields', async () => {
+    stubCanvas([10, 20, 30, 255]);
+    const img = await loadInBox('cover-cell', 'cover');
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+
+    expect(img.style.transform).toBe('');
+    expect(img.parentElement?.querySelector('.rich-image-float-shadow')).toBeNull();
   });
 
   it('leaves the frame on the neutral surface when the canvas is tainted', async () => {
