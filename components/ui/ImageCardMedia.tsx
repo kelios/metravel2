@@ -368,7 +368,7 @@ function ImageCardMedia({
       // Рецепт — один раз на кадр: цвета краёв от пропорций слота не зависят.
       if (!rect || liquidIdentityRef.current === identity) return;
       liquidIdentityRef.current = identity;
-      import('@/utils/letterboxLiquidGlass')
+      Promise.resolve(import('@/utils/letterboxLiquidGlass'))
         .then(({ liquidGlassFromImage }) => {
           const background = liquidGlassFromImage(img);
           if (background) setLiquidBackground({ identity, background });

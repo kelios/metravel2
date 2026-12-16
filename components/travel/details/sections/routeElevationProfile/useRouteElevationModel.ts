@@ -13,7 +13,6 @@ import {
 } from '../RouteElevationProfile.utils'
 import { translate as i18nT } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
-import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 
 
 export type ChartPoint = {
@@ -67,7 +66,6 @@ export function useRouteElevationModel({
   placeHints,
   keyPointLabels,
 }: UseRouteElevationModelArgs) {
-  const uiLocale = useLocaleRevision()
   const metrics = useMemo(() => {
     const samples = Array.isArray(preview?.elevationProfile)
       ? preview.elevationProfile
@@ -282,18 +280,16 @@ export function useRouteElevationModel({
     }
   }, [activePoint, metrics.totalDistanceKm])
 
-  // The formatter reads the active locale; the chart stays mounted when it changes.
   const summaryCards = useMemo(() => {
-    const copyLocale = { lng: uiLocale }
     if (!metrics.hasElevation) {
       return [
         {
-          label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.distantsiya_07dd7e60', copyLocale),
+          label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.distantsiya_07dd7e60'),
           value: formatProfileKm(metrics.totalDistanceKm),
           icon: 'move',
           accent: true,
         },
-        { label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.vysoty_8a1f42c0', copyLocale), value: i18nT('travel:common.notFoundPlural', copyLocale), icon: 'slash', accent: false },
+        { label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.vysoty_8a1f42c0'), value: i18nT('travel:common.notFoundPlural'), icon: 'slash', accent: false },
       ]
     }
     // #1671: на узкой раскладке остаются три ключевых значения одним рядом.
@@ -302,19 +298,19 @@ export function useRouteElevationModel({
     // 390pt половину экрана.
     const keyCards = [
       {
-        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.distantsiya_07dd7e60', copyLocale),
+        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.distantsiya_07dd7e60'),
         value: formatProfileKm(metrics.totalDistanceKm),
         icon: 'move',
         accent: true,
       },
       {
-        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.nabor_555856df', copyLocale),
+        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.nabor_555856df'),
         value: `+${formatProfileMeters(metrics.ascent)}`,
         icon: 'trending-up',
         accent: true,
       },
       {
-        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.perepad_e3dbde8c', copyLocale),
+        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.perepad_e3dbde8c'),
         value: formatProfileMeters(metrics.elevationRange),
         icon: 'activity',
         accent: false,
@@ -327,26 +323,26 @@ export function useRouteElevationModel({
       distance,
       ascent,
       {
-        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.sbros_f5698d08', copyLocale),
+        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.sbros_f5698d08'),
         value: `-${formatProfileMeters(metrics.descent)}`,
         icon: 'trending-down',
         accent: false,
       },
       {
-        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.min_vysota_27ab92fc', copyLocale),
+        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.min_vysota_27ab92fc'),
         value: formatProfileMeters(metrics.minElevation ?? 0),
         icon: 'corner-down-left',
         accent: false,
       },
       {
-        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.maks_vysota_1cd65c2a', copyLocale),
+        label: i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.maks_vysota_1cd65c2a'),
         value: formatProfileMeters(metrics.maxElevation ?? 0),
         icon: 'corner-up-right',
         accent: false,
       },
       range,
     ]
-  }, [metrics, isCompactLayout, uiLocale])
+  }, [metrics, isCompactLayout])
 
   const profileSummary = useMemo(() => {
     if (!metrics.hasElevation) {
@@ -354,14 +350,14 @@ export function useRouteElevationModel({
     }
     const summaryParts = [
       formatProfileKm(metrics.totalDistanceKm),
-      i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.value1_m_nabora_e36ee2c8', { value1: formatInteger(metrics.ascent, uiLocale) }),
+      i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.value1_m_nabora_e36ee2c8', { value1: formatInteger(metrics.ascent) }),
       i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.pik_value1_9b073c08', { value1: formatProfileMeters(metrics.maxElevation ?? 0) }),
     ]
     if (Number.isFinite(metrics.avgClimbMPerKm as number)) {
-      summaryParts.push(i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.value1_m_km_ce1a520a', { value1: formatInteger(metrics.avgClimbMPerKm as number, uiLocale) }))
+      summaryParts.push(i18nT('travel:components.travel.details.sections.routeElevationProfile.useRouteElevationModel.value1_m_km_ce1a520a', { value1: formatInteger(metrics.avgClimbMPerKm as number) }))
     }
     return summaryParts.join(' • ')
-  }, [metrics, uiLocale])
+  }, [metrics])
 
   const pointCards = useMemo(() => {
     if (!metrics.hasElevation) return []

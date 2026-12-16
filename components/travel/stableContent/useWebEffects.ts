@@ -60,7 +60,7 @@ const adoptDominantFrameFill = (img: HTMLImageElement, frame: HTMLElement | null
   // PNG) — остаётся одноцветное. Переменная уходит в `background` рамки (webStyles).
   const color = sampleDominantColor(img)
   if (color) frame.style.setProperty('--travel-rich-image-fill', letterboxGlassFill(color))
-  import('@/utils/letterboxLiquidGlass')
+  Promise.resolve(import('@/utils/letterboxLiquidGlass'))
     .then(({ liquidGlassFromImage }) => {
       const liquid = liquidGlassFromImage(img)
       if (liquid) frame.style.setProperty('--travel-rich-image-fill', liquid)
