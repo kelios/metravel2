@@ -18,6 +18,7 @@ import Button from '@/components/ui/Button';
 import AskAssistantButton from '@/components/assistant/AskAssistantButton';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { usePlanTripFromSource } from '@/hooks/usePlanTripFromSource';
+import { buildExplicitLoginHref } from '@/utils/authNavigation';
 import { buildTripPlanCreateHref } from '@/utils/tripPlanLinks';
 import { translate as i18nT } from '@/i18n'
 import { buildTravelPath } from '@/utils/travelSeo'
@@ -35,7 +36,7 @@ function CTASection({ travel, onFavoriteToggle, surface = 'card' }: CTASectionPr
   const { width } = useWindowDimensions();
   const isMobile = width < METRICS.breakpoints.tablet;
   const { isAuthenticated } = useAuth();
-  const { loginHref, requireAuth } = useRequireAuth({ intent: 'create-book' });
+  const { requireAuth } = useRequireAuth({ intent: 'create-travel' });
   const { toggle, isFavorite: checkIsFavorite } = useFavoriteToggle({ id: travel.id, type: 'travel' });
 
   // Проверяем, в избранном ли путешествие
@@ -180,13 +181,20 @@ function CTASection({ travel, onFavoriteToggle, surface = 'card' }: CTASectionPr
           </View>
           <Button
             label={i18nT('travel:components.travel.CTASection.voyti_registratsiya_6e7ee291')}
-            onPress={() => router.push(loginHref as any)}
+            onPress={() => {
+              const articlePath = buildTravelPath(travel) ?? '/'
+              router.push(buildExplicitLoginHref({
+                intent: 'create-travel',
+                fallbackRedirect: articlePath,
+              }) as any)
+            }}
             variant="primary"
             size="md"
             fullWidth
             style={styles.buttonBase}
             labelStyle={[styles.primaryButtonLabel, isMobile && styles.buttonLabelMobile]}
             accessibilityLabel={i18nT('travel:components.travel.CTASection.voyti_ili_zaregistrirovatsya_otkroetsya_ekra_8e9d3bcd')}
+            testID="travel-guest-route-auth"
           />
           {/* #2897: ассистент не требует входа — гостю кнопка тоже нужна (под флагом). */}
           <AskAssistantButton source={{ type: 'travel', id: Number(travel.id) }} fullWidth style={styles.buttonBase} />
