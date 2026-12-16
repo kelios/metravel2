@@ -35,7 +35,8 @@
  * `--suite full --board --skip-tested` каждую ночь; установка —
  * `npm run test:nightly:e2e:install` (`scripts/nightly-e2e-launchd.js`).
  *
- * Коды выхода: 0 — новых сигналов нет; 1 — e2e-сборка не собралась, есть новые
+ * Коды выхода: 0 — проверка прошла; 1 — превышен байтовый лимит (даже повторно),
+ * e2e-сборка не собралась, есть новые
  * красные спеки или новые предупреждения планировщика относительно прошлого отчёта
  * (без прошлого отчёта новым считается всё); 2 — прогон не состоялся (снимок,
  * зависимости, Playwright не отдал результат) — прошлый отчёт не трогается.
@@ -209,9 +210,11 @@ const plannerSignal = ({ distBuilt, warnings, previous }) => {
  */
 const reportDirFor = (suite) => (suite === DEFAULT_SUITE ? REPORT_DIR : path.join(REPORT_DIR, suite))
 
-const exitCodeFor = ({ distBuilt, diff, newWarnings }) => (
-  !distBuilt || diff.newRed.length > 0 || newWarnings.length > 0 ? EXIT_RED_SIGNAL : 0
-)
+const exitCodeFor = ({ distBuilt, diff, newWarnings, plannerWarnings = [] }) => {
+  // #4258: a repeated byte breach is still a failure, even when the diff is empty.
+  const overBudget = plannerWarnings.some((line) => line.startsWith(`${PLANNER_WARNING_TAG} eager byte ceilings still exceeded`))
+  return !distBuilt || diff.newRed.length > 0 || newWarnings.length > 0 || overBudget ? EXIT_RED_SIGNAL : 0
+}
 
 const formatReport = (report) => {
   const previous = report.previousSha
@@ -425,7 +428,7 @@ const main = async () => {
     process.exit(EXIT_NOT_RUN)
   }
   if (args.dryRun) {
-    console.log(`${CHECK_NAME}: dry-run — снимок ${args.ref} в ${WORKTREE_PATH}, node_modules копией, env-файлы e2e, сборка e2e-dist и набор ${args.suite} (воркеры ${args.workers}), отчёт в ${path.relative(MAIN_ROOT, reportDirFor(args.suite))}/<дата>-<sha>.txt и ${LATEST_FILE}; код ${EXIT_RED_SIGNAL} при несобранной сборке, новых красных спеках или новых предупреждениях планировщика.${args.skipTested ? ' Sha с готовым отчётом набора пропускается.' : ''}${args.board ? ' Итог ночи — на борд, карточка [FE-E2E-NIGHTLY].' : ''}`)
+    console.log(`${CHECK_NAME}: dry-run — снимок ${args.ref} в ${WORKTREE_PATH}, node_modules копией, env-файлы e2e, сборка e2e-dist и набор ${args.suite} (воркеры ${args.workers}), отчёт в ${path.relative(MAIN_ROOT, reportDirFor(args.suite))}/<дата>-<sha>.txt и ${LATEST_FILE}; код ${EXIT_RED_SIGNAL} при сбое сборки, новых красных спеках, новых предупреждениях планировщика или повторном превышении лимита байтов.${args.skipTested ? ' Sha с готовым отчётом набора пропускается.' : ''}${args.board ? ' Итог ночи — на борд, карточка [FE-E2E-NIGHTLY].' : ''}`)
     return
   }
 
@@ -531,7 +534,7 @@ const main = async () => {
     fs.writeFileSync(path.join(reportDir, LATEST_FILE), `${JSON.stringify(report, null, 2)}\n`)
     pruneReports(reportDir, ['.txt', '.e2e.log', '.backend.log'], REPORTS_TO_KEEP)
 
-    exitCode = exitCodeFor({ distBuilt, diff, newWarnings: newPlannerWarnings })
+    exitCode = exitCodeFor({ distBuilt, diff, newWarnings: newPlannerWarnings, plannerWarnings })
     console.log(`${CHECK_NAME}: ${sha.slice(0, 9)} — сборка ${distBuilt ? 'есть' : 'НЕ СОБРАНА'}, тестов ${report.tests}, красных спеков ${report.redCount} (новых ${diff.newRed.length}, починено ${diff.fixed.length}), нестабильных ${report.flaky.length}, только стенд ${split.environment.length}, предупреждений планировщика ${plannerWarnings.length} (новых ${newPlannerWarnings.length}); ${report.durationSeconds} с`)
     if (!distBuilt) console.log(`${CHECK_NAME}: e2e-сборка НЕ СОБРАНА — ${report.buildError || 'причина в журнале'}`)
     for (const file of diff.newRed) console.log(`${CHECK_NAME}: НОВЫЙ красный — ${file}`)

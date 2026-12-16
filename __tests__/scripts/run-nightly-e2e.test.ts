@@ -164,6 +164,19 @@ describe('nightly e2e verdict', () => {
     expect(EXIT_NOT_RUN).not.toBe(EXIT_RED_SIGNAL);
   });
 
+  it('fails again on the same eager byte warning, while keeping the comparison accurate (#4258)', () => {
+    const repeated = (message: string) => {
+      const warnings = extractPlannerWarnings(`[WebServer] [granular-chunks] ${message}`);
+      const { plannerWarnings, newPlannerWarnings } = plannerSignal({
+        distBuilt: true, warnings, previous: { plannerWarnings: warnings },
+      });
+      expect(newPlannerWarnings).toEqual([]);
+      return exitCodeFor({ ...quiet, plannerWarnings, newWarnings: newPlannerWarnings });
+    };
+    expect(repeated('eager byte ceilings still exceeded after one-cut refinement (no cut improved the plan): trips/plan/[id].html global 707266 > 706611 B')).toBe(EXIT_RED_SIGNAL);
+    expect(repeated('eager request pins exceeded by the planned chunks, refinement skipped: profile.tsx (29 > 28)')).toBe(0);
+  });
+
   it('names the build, the API, the comparison and the planner line in the text report', () => {
     const base = {
       ref: 'origin/main',
@@ -267,6 +280,7 @@ describe('nightly e2e command', () => {
     expect(dry.status).toBe(0);
     expect(dry.stdout).toContain('nightly-e2e: dry-run');
     expect(dry.stdout).toContain('набор regression');
+    expect(dry.stdout).toContain('повторном превышении лимита байтов');
 
     const bad = runNodeCli(['scripts/run-nightly-e2e.js', '--bogus'], repoRoot);
     expect(bad.status).toBe(EXIT_NOT_RUN);

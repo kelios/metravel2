@@ -223,19 +223,15 @@ const ROUTE_DEFERRED_SECTIONS: Array<{
 }> = [
   {
     route: 'app/(tabs)/trips/plan/[id].tsx',
-    // `components/calendar/MiniCalendar.tsx` в списке НЕТ намеренно: он остаётся
-    // синхронно достижим другой дорогой — RouteBuilder -> TripRouteImportPanel ->
-    // TravelMap.web -> createMapPopupComponent -> PlacePopupCard ->
-    // RelatedTravelActionStack -> TravelStatusButton. Обёртка `React.lazy` поверх
-    // такого ребра не экономит ни байта и только маскирует проблему в ревью —
-    // ровно класс #1499, — поэтому календарь подключён синхронно, а его вес
-    // снимается вместе с цепочкой попапа карты, отдельной задачей.
     sections: [
+      // #4258: the file preview must not load alongside the planner's own map.
+      'components/MapPage/TravelMap.web.tsx',
       'components/travel/PhotoUploadWithPreview.tsx',
       'components/trips/chat/TripChatPanel.tsx',
       'components/trips/communication/TripTelegramGroupCard.tsx',
       'components/trips/planning/TripInvitePanel.tsx',
       'components/trips/planning/TripParticipantsList.tsx',
+      'components/trips/planning/TripPlanPeoplePanel.tsx',
       'components/trips/planning/TripPlanDescriptionEditor.tsx',
       'components/trips/planning/TripRatingPanel.tsx',
       'components/trips/planning/TripReportForm.tsx',
@@ -247,7 +243,7 @@ const ROUTE_DEFERRED_SECTIONS: Array<{
     // Вкладка `route` — стартовая, её конструктор маршрута обязан остаться
     // синхронным: он и есть первый кадр экрана.
     control: 'components/trips/planning/RouteBuilder.tsx',
-    ticket: '#1543',
+    ticket: '#1543, #4258',
   },
 ]
 

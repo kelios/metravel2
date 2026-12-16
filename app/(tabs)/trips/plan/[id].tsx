@@ -18,23 +18,15 @@ import PlannerPageScrollView from '@/components/trips/planning/PlannerPageScroll
 // #1543: экран открывается на вкладке `route`, поэтому деревья вкладок
 // «люди»/«экспорт»/«ещё» и панель редактирования владельца на первом кадре не
 // рендерятся — на web они уезжают за async-границу (native-половина сплита
-// подключает их синхронно). MiniCalendar в список НЕ входит: он и так остаётся
-// в стартовом графе через попап карты RouteBuilder'а, и обёртка lazy поверх
-// такого ребра не сэкономила бы ни байта.
+// подключает их синхронно).
 import {
   PhotoUploadWithPreview,
-  TripChatPanel,
   TripGearChecklist,
-  TripInvitePanel,
-  TripParticipantsList,
   TripPlanDescriptionEditor,
+  TripPlanPeoplePanel,
   TripRatingPanel,
   TripReportForm,
   TripRouteExportMenu,
-  TripRsvpControl,
-  TripSuggestPointForm,
-  TripSuggestionsPanel,
-  TripTelegramGroupCard,
 } from '@/components/trips/planning/tripPlanDeferredSections';
 import { shouldRenderTripRouteExportMenu } from '@/components/trips/planning/tripRouteExport';
 import TripPlanScreenHeader from '@/components/trips/planning/TripPlanScreenHeader';
@@ -997,13 +989,7 @@ export default function PlannedTripScreen() {
             {activeTab === 'people' ? (
               <View style={styles.panel} testID="trip-plan-panel-people">
                 <Suspense fallback={<ActivityIndicator style={styles.loader} testID="trip-plan-panel-people-loading" />}>
-                  <TripParticipantsList trip={trip} />
-                  <TripRsvpControl trip={trip} />
-                  <TripInvitePanel trip={trip} />
-                  <TripSuggestPointForm trip={trip} />
-                  <TripSuggestionsPanel trip={trip} />
-                  <TripTelegramGroupCard tripId={trip.id} isOwner={trip.isOwner} />
-                  <TripChatPanel tripId={trip.id} />
+                  <TripPlanPeoplePanel trip={trip} />
                 </Suspense>
               </View>
             ) : null}

@@ -39,6 +39,10 @@ jest.mock('@/components/trips/planning/TripRouteFilePicker', () => {
     releasePickedTripRouteUpload: (upload: unknown) => mockReleaseUpload(upload),
   };
 });
+// Exercise the web import boundary. tripRouteImportPanelOriginal covers the native adapter.
+jest.mock('@/components/trips/planning/TripRouteImportMap', () =>
+  jest.requireActual('@/components/trips/planning/TripRouteImportMap.web'),
+);
 jest.mock('@/components/MapPage/TravelMap', () => ({
   TravelMap: (props: Record<string, unknown>) => {
     const { Text, View } = require('react-native');
@@ -100,6 +104,7 @@ describe('TripRouteImportPanel', () => {
     expect(screen.getByTestId('trip-route-import-picker').props.accessibilityLabel).toBe(
       'Загрузить трек (GPX/KML)',
     );
+    expect(screen.queryByTestId('trip-route-import-map')).toBeNull();
     await act(() => mockPickerProps.onPicked(file('weekend.gpx', GPX_SINGLE_WITH_WAYPOINTS)));
 
     expect(screen.getByText('Предпросмотр импорта')).toBeTruthy();

@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { PlannedTripRouteFile } from '@/api/plannedTripRoutes';
 import type { RouteGeometry, RoutePoint } from '@/api/plannedTrips';
-import { TravelMap } from '@/components/MapPage/TravelMap';
+import TripRouteImportMap from './TripRouteImportMap';
 import Button from '@/components/ui/Button';
 import { SelectionGroup } from '@/components/ui/SelectionGroup';
 import { DESIGN_COLORS, DESIGN_TOKENS } from '@/constants/designSystem';
@@ -336,7 +336,7 @@ function TripRouteImportPanel({
             </View>
           ) : null}
 
-          <TravelMap
+          <TripRouteImportMap
             travelData={[]}
             compact
             height={280}

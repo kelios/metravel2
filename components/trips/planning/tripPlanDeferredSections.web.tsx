@@ -14,24 +14,14 @@ export const PhotoUploadWithPreview = safeLazy(
   'PhotoUploadWithPreview',
   { retries: 1 },
 )
-export const TripChatPanel = safeLazy(
-  () => import('@/components/trips/chat/TripChatPanel'),
-  'TripChatPanel',
-  { retries: 1 },
-)
 export const TripGearChecklist = safeLazy(
   () => import('@/components/trips/planning/TripGearChecklist'),
   'TripGearChecklist',
   { retries: 1 },
 )
-export const TripInvitePanel = safeLazy(
-  () => import('@/components/trips/planning/TripInvitePanel'),
-  'TripInvitePanel',
-  { retries: 1 },
-)
-export const TripParticipantsList = safeLazy(
-  () => import('@/components/trips/planning/TripParticipantsList'),
-  'TripParticipantsList',
+export const TripPlanPeoplePanel = safeLazy(
+  () => import('@/components/trips/planning/TripPlanPeoplePanel'),
+  'TripPlanPeoplePanel',
   { retries: 1 },
 )
 export const TripRatingPanel = safeLazy(
@@ -52,25 +42,5 @@ export const TripReportForm = safeLazy(
 export const TripRouteExportMenu = safeLazy(
   () => import('@/components/trips/planning/TripRouteExportMenu'),
   'TripRouteExportMenu',
-  { retries: 1 },
-)
-export const TripRsvpControl = safeLazy(
-  () => import('@/components/trips/planning/TripRsvpControl'),
-  'TripRsvpControl',
-  { retries: 1 },
-)
-export const TripSuggestPointForm = safeLazy(
-  () => import('@/components/trips/planning/TripSuggestPointForm'),
-  'TripSuggestPointForm',
-  { retries: 1 },
-)
-export const TripSuggestionsPanel = safeLazy(
-  () => import('@/components/trips/planning/TripSuggestionsPanel'),
-  'TripSuggestionsPanel',
-  { retries: 1 },
-)
-export const TripTelegramGroupCard = safeLazy(
-  () => import('@/components/trips/communication/TripTelegramGroupCard'),
-  'TripTelegramGroupCard',
   { retries: 1 },
 )
