@@ -39,6 +39,13 @@ jest.mock('@/components/ui/ImageCardMedia', () => ({
   letterboxGlassFill: (color: string) => `glass(${color})`,
 }));
 
+// «Жидкое стекло» по краям кадра (`utils/letterboxLiquidGlass`) проверяется своим
+// тестом; здесь — только порядок: оно первым, одноцветное стекло — запасным.
+const mockLiquidGlassFromImage = jest.fn<string | null, [HTMLImageElement]>(() => null);
+jest.mock('@/utils/letterboxLiquidGlass', () => ({
+  liquidGlassFromImage: (img: HTMLImageElement) => mockLiquidGlassFromImage(img),
+}));
+
 /**
  * #1233: поля letterbox под `contain`-фото закрывает доминантный цвет кадра, а не
  * нейтральная заливка темы.
@@ -110,6 +117,19 @@ describe('rich image letterbox fill runtime (#1233)', () => {
     const frame = img.closest('.rich-image-frame') as HTMLElement;
     expect(frame).toBeTruthy();
     expect(frame.style.getPropertyValue('--travel-rich-image-fill')).toBe('glass(#0a141e)'); // кадр 10,20,30 без приглушения
+  });
+
+  it('upgrades the single-colour glass to the liquid glass from the photo edges', async () => {
+    stubCanvas([10, 20, 30, 255]);
+    mockLiquidGlassFromImage.mockReturnValueOnce('liquid(edges)');
+    const { img } = await renderAndLoadImage(lonePortrait('liquid-edges'));
+
+    const frame = img.closest('.rich-image-frame') as HTMLElement;
+    // Сначала одноцветное стекло, затем — после import() рецепта — жидкое.
+    await waitFor(() => {
+      expect(frame.style.getPropertyValue('--travel-rich-image-fill')).toBe('liquid(edges)');
+    });
+    expect(mockLiquidGlassFromImage).toHaveBeenCalledWith(img);
   });
 
   it('leaves the frame on the neutral surface when the canvas is tainted', async () => {

@@ -15,9 +15,13 @@ import {
   toLetterboxFill,
 } from '@/utils/mediaPlaceholderIndex';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { webViewStyle } from '@/utils/webProps';
 import {
+  LETTERBOX_FLOAT_RADIUS_PX,
+  LETTERBOX_FLOAT_SCALE,
   WebMainImage,
   hasOptimizationParams,
+  type LetterboxPictureRect,
   isIOSSafariUserAgent,
   isIOSWebKit,
   isIOSWebKitUserAgent,
@@ -173,6 +177,12 @@ type Props = {
   /** Skip web URL resizing when the upstream optimizer returns padded contain canvases. */
   optimizeWeb?: boolean;
   /**
+   * Web: поля `contain`-кадра — «жидкое стекло» (решение владельца 16.12.2026):
+   * пятна цветов с краёв кадра, блик и зерно, сам кадр «парит» над стеклом. Только
+   * для фото-слотов: значкам, логотипам и зуму тень и скругление не нужны.
+   */
+  liquidGlass?: boolean;
+  /**
    * Web-only responsive source prepared by a caller that already owns the image
    * variant contract, for example backend media manifest entries.
    */
@@ -219,6 +229,7 @@ function ImageCardMedia({
   preserveOptimizedWebSrc = false,
   optimizeWeb = true,
   webResponsiveSource,
+  liquidGlass = false,
 }: Props) {
   const isJest =
     typeof process !== 'undefined' && !!process.env.JEST_WORKER_ID;
@@ -316,6 +327,54 @@ function ImageCardMedia({
   const currentImageIdentityKey = useMemo(
     () => (sourceUri ? resolveImageIdentityKey(sourceUri) : null),
     [sourceUri],
+  );
+  /**
+   * «Жидкое стекло»: доля слота под «парящим» кадром (её ставит WebMainImage на
+   * каждом раскрытии и ресайзе) и слои стекла из цветов краёв. Оба ключа — та же
+   * identity, что у `<img>`-узла и у сброса ниже: смена размерного варианта того же
+   * кадра стекло не гасит, а чужой кадр в рециклируемой ячейке его не наследует.
+   * Рецепт грузится `import()` после первого раскрытия с полями: в eager-бандл
+   * главной он не входит, до его прихода в полях одноцветное стекло.
+   */
+  const [floatRect, setFloatRect] = useState<{
+    identity: string | null;
+    rect: LetterboxPictureRect;
+  } | null>(null);
+  const [liquidBackground, setLiquidBackground] = useState<{
+    identity: string | null;
+    background: string;
+  } | null>(null);
+  const liquidIdentityRef = useRef<string | null>(null);
+  const wantsLiquidGlass = Platform.OS === 'web' && liquidGlass && contentFit === 'contain' && !blurOnly;
+  const activeFloatRect =
+    wantsLiquidGlass && floatRect && floatRect.identity === currentImageIdentityKey
+      ? floatRect.rect
+      : null;
+  const activeLiquidBackground =
+    activeFloatRect && liquidBackground && liquidBackground.identity === currentImageIdentityKey
+      ? liquidBackground.background
+      : null;
+  const handleLetterboxFloat = useCallback(
+    (img: HTMLImageElement, rect: LetterboxPictureRect | null) => {
+      const identity = currentImageIdentityKey;
+      setFloatRect((prev) => {
+        if (!rect) return prev && prev.identity === identity ? null : prev;
+        if (prev && prev.identity === identity && prev.rect.w === rect.w && prev.rect.h === rect.h) {
+          return prev;
+        }
+        return { identity, rect };
+      });
+      // Рецепт — один раз на кадр: цвета краёв от пропорций слота не зависят.
+      if (!rect || liquidIdentityRef.current === identity) return;
+      liquidIdentityRef.current = identity;
+      import('@/utils/letterboxLiquidGlass')
+        .then(({ liquidGlassFromImage }) => {
+          const background = liquidGlassFromImage(img);
+          if (background) setLiquidBackground({ identity, background });
+        })
+        .catch(() => undefined);
+    },
+    [currentImageIdentityKey],
   );
   const [webLoaded, setWebLoaded] = useState(() => {
     // revealOnLoadOnly is an exact decode gate. The shared cache is keyed by
@@ -663,7 +722,7 @@ function ImageCardMedia({
    * blur-подложку. Слой стоит под фото (`zIndex: 0`), поэтому на кадре его видно
    * ровно там, где фото нет.
    */
-  const shouldRenderDataPlaceholder = hasDataPlaceholder;
+  const shouldRenderDataPlaceholder = hasDataPlaceholder || Boolean(activeLiquidBackground);
 
   // Скелет ждал раскрытия фото; раскрытия больше нет, а под фото лежит заливка.
   const shouldRenderWebSkeleton = false;
@@ -719,6 +778,10 @@ function ImageCardMedia({
         // Цвет прежнего кадра нельзя оставлять новому: рециклируемая ячейка
         // показала бы поля от чужой картинки.
         setSampledPlaceholderColor('');
+        liquidIdentityRef.current = null;
+        // Новый узел мог уже сообщить свою рамку в layout-фазе — её не трогаем.
+        setFloatRect((prev) => (prev?.identity === currentImageIdentityKey ? prev : null));
+        setLiquidBackground((prev) => (prev?.identity === currentImageIdentityKey ? prev : null));
         // #1212: новой картинке — новый бюджет попыток. Само по себе состояние
         // сбоя привязано к идентичности и на чужую картинку не действует, но
         // рециклируемая ячейка может вернуться к прежнему URL (X → Y → X), и
@@ -833,10 +896,12 @@ function ImageCardMedia({
             <ImageDataPlaceholder
               blurhash={useBlurhashPlaceholder ? normalizedPlaceholderBlurhash : null}
               color={normalizedPlaceholderColor || null}
+              liquidBackground={activeLiquidBackground}
               borderRadius={resolvedBorderRadius}
               testID={testID ? `${testID}-data-placeholder` : undefined}
             />
           ) : null}
+          {activeFloatRect ? <LetterboxFloatShadow rect={activeFloatRect} /> : null}
           {shouldRenderWebPlaceholder && webPlaceholderSrc ? (
             <img
               key={`placeholder-${webMediaInstanceKey}`}
@@ -878,6 +943,8 @@ function ImageCardMedia({
               loaded={effectiveWebLoaded}
               onLoad={handleWebLoad}
               onDecoded={handleWebDecoded}
+              floatLetterbox={wantsLiquidGlass}
+              onLetterboxFloat={handleLetterboxFloat}
               onError={handleWebError}
               showImmediately={shouldShowWebImageImmediately}
               retainRequestOnSourceSwap={retainWebRequestOnRecycle}
@@ -958,6 +1025,8 @@ function ImageCardMedia({
 type ImageDataPlaceholderProps = {
   blurhash?: string | null;
   color?: string | null;
+  /** Web: слои «жидкого стекла» (`utils/letterboxLiquidGlass.ts`) поверх одноцветного. */
+  liquidBackground?: string | null;
   borderRadius?: number;
   style?: any;
   testID?: string;
@@ -994,6 +1063,7 @@ export const letterboxGlassFill = (color: string): string => {
 export function ImageDataPlaceholder({
   blurhash,
   color,
+  liquidBackground,
   borderRadius = 0,
   style,
   testID,
@@ -1005,7 +1075,9 @@ export function ImageDataPlaceholder({
       ? color.trim()
       : '';
 
-  if (!normalizedBlurhash && !normalizedColor) return null;
+  const liquid = Platform.OS === 'web' && liquidBackground ? liquidBackground : '';
+
+  if (!normalizedBlurhash && !normalizedColor && !liquid) return null;
 
   return (
     <View
@@ -1038,6 +1110,12 @@ export function ImageDataPlaceholder({
         ? { dataSet: { heroDataPlaceholder: 'true' } }
         : null)}
     >
+      {liquid ? (
+        <View
+          style={[StyleSheet.absoluteFill, liquidStyles?.fadeIn, liquidStyles?.rim, webViewStyle({ backgroundImage: liquid })]}
+          aria-hidden
+        />
+      ) : null}
       {normalizedBlurhash ? (
         <ExpoImage
           source={{ blurhash: normalizedBlurhash, width: 32, height: 32 }}
@@ -1054,6 +1132,57 @@ export function ImageDataPlaceholder({
     </View>
   );
 }
+
+/**
+ * Тень и светлая кромка под «парящим» кадром. `<img>` уменьшен через `transform`,
+ * его бокс по-прежнему во весь слот, поэтому тень рисует отдельная плашка ровно по
+ * видимой картинке; она появляется новым элементом и сдвигом вёрстки не считается.
+ */
+function LetterboxFloatShadow({ rect }: { rect: LetterboxPictureRect }) {
+  if (!liquidStyles) return null;
+  const pct = (value: number) => `${Math.round(value * 1000) / 1000}%`;
+  const width = rect.w * LETTERBOX_FLOAT_SCALE * 100;
+  const height = rect.h * LETTERBOX_FLOAT_SCALE * 100;
+  return (
+    <View
+      aria-hidden
+      style={[
+        liquidStyles?.floatShadow,
+        liquidStyles?.fadeIn,
+        {
+          left: pct((100 - width) / 2),
+          top: pct((100 - height) / 2),
+          width: pct(width),
+          height: pct(height),
+        },
+      ]}
+    />
+  );
+}
+
+// Только web: на native стекла нет (поля закрывает blur-слой expo-image). RN-Web
+// компилирует `animationKeyframes` лишь из StyleSheet (#2170), поэтому таблица
+// создаётся здесь, а не инлайном.
+const liquidStyles =
+  Platform.OS === 'web'
+    ? StyleSheet.create({
+        fadeIn: webViewStyle({
+          animationKeyframes: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+          animationDuration: '400ms',
+          animationTimingFunction: 'ease-out',
+        }),
+        rim: webViewStyle({
+          boxShadow: 'inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -1px 0 rgb(0 0 0 / .18)',
+        }),
+        floatShadow: webViewStyle({
+          position: 'absolute',
+          borderRadius: LETTERBOX_FLOAT_RADIUS_PX,
+          boxShadow: '0 0 0 1px rgb(255 255 255 / .2), 0 14px 36px rgb(0 0 0 / .38)',
+          pointerEvents: 'none',
+          zIndex: 0,
+        }),
+      })
+    : null;
 
 const getStyles = (colors: ThemedColors) => StyleSheet.create({
   container: {

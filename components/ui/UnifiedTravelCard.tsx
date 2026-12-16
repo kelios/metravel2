@@ -700,6 +700,7 @@ function UnifiedTravelCard({
       {optimizedImageUrl && !imageFailed ? (
         <>
           <ImageCardMedia
+            liquidGlass
             src={mediaProps?.webResponsiveSource?.src ?? displayImageUrl}
             alt={title}
             width={mediaRasterWidth}

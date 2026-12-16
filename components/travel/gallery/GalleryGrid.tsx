@@ -170,6 +170,7 @@ export const GalleryGrid: React.FC<{
               ) : image.error ? (
                 <View style={styles.errorImageContainer}>
                 <ImageCardMedia
+                  liquidGlass
                   src={image.url}
                   fit="contain"
                   blurBackground
@@ -222,6 +223,7 @@ export const GalleryGrid: React.FC<{
                   <ShimmerOverlay style={{ zIndex: 0, pointerEvents: 'none' } as any} />
                 )}
                 <ImageCardMedia
+                  liquidGlass
                   src={image.url}
                   fit="contain"
                   blurBackground

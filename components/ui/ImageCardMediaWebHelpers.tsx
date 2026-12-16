@@ -125,6 +125,13 @@ type WebMainImageProps = {
    * `onNaturalSize`, то есть и на настоящем `load`, и на кэш-хите до маунта.
    */
   onDecoded?: (img: HTMLImageElement) => void;
+  /** Кадр с полями «парит» над жидким стеклом (`syncLetterboxFloat`). Только `contain`. */
+  floatLetterbox?: boolean;
+  /**
+   * Доля слота под «парящим» кадром или `null`, когда полей нет. Сообщается на
+   * каждом раскрытии и ресайзе узла — тень и стекло в ImageCardMedia идут за ней.
+   */
+  onLetterboxFloat?: (img: HTMLImageElement, rect: LetterboxPictureRect | null) => void;
   onError?: () => void;
   showImmediately?: boolean;
   /**
@@ -209,6 +216,72 @@ const retainWebImageRequest = ({
   image.src = src;
 };
 
+/**
+ * «Жидкое стекло» (решение владельца 16.12.2026): кадр с полями «парит» над
+ * стеклом — чуть меньше слота, со скруглёнными углами и тенью.
+ *
+ * Бокс `<img>` не меняется: кадр уменьшается через `transform`, а углы режет
+ * `clip-path` ровно по видимой картинке. Смена размеров бокса дала бы сдвиг вёрстки
+ * (CLS) на каждом слайде с полями и на SSR-кадре hero; `transform` и `clip-path`
+ * сдвигом не считаются. Пишется прямо в DOM в момент раскрытия — тем же путём, что
+ * `opacity`, — чтобы первый видимый кадр уже стоял на месте.
+ */
+const LETTERBOX_MIN_GAP = 0.04;
+export const LETTERBOX_FLOAT_SCALE = 0.9;
+export const LETTERBOX_FLOAT_RADIUS_PX = 10;
+
+/** Доли слота, которые картинка занимает при `contain` (до уменьшения). */
+export type LetterboxPictureRect = { w: number; h: number };
+
+const round3 = (value: number) => Math.round(value * 1000) / 1000;
+
+export const readLetterboxFloat = (img: HTMLImageElement): LetterboxPictureRect | null => {
+  const [w, h] = (img.dataset.letterboxFloat ?? '').split(',').map(Number);
+  return w > 0 && h > 0 ? { w, h } : null;
+};
+
+const clearLetterboxFloat = (img: HTMLImageElement): void => {
+  if (!img.dataset.letterboxFloat) return;
+  img.style.clipPath = '';
+  img.style.transform = '';
+  delete img.dataset.letterboxFloat;
+};
+
+/**
+ * Ставит или снимает «парение» по ТЕКУЩЕМУ боксу. Пропорции слота живут дольше
+ * одной загрузки: поворот телефона, ресайз окна, первый слайд до замера ширины.
+ * Поэтому геометрия пересчитывается на каждом раскрытии и на каждом ресайзе узла
+ * (ResizeObserver в WebMainImage), а не замораживается первой загрузкой: иначе
+ * старый `clip-path` отрезал бы часть самого фото. Возвращает долю слота под
+ * картинкой или `null`, если полей нет.
+ */
+const syncLetterboxFloat = (
+  img: HTMLImageElement,
+  natural: { width: number; height: number },
+): LetterboxPictureRect | null => {
+  const boxW = img.clientWidth;
+  const boxH = img.clientHeight;
+  if (!boxW || !boxH) return readLetterboxFloat(img);
+  const ratio = natural.width / natural.height / (boxW / boxH);
+  if (Math.abs(ratio - 1) < LETTERBOX_MIN_GAP) {
+    clearLetterboxFloat(img);
+    return null;
+  }
+  const w = round3(Math.min(1, ratio));
+  const h = round3(Math.min(1, 1 / ratio));
+  const insetX = round3(((1 - w) / 2) * 100);
+  const insetY = round3(((1 - h) / 2) * 100);
+  const radius = round3(LETTERBOX_FLOAT_RADIUS_PX / LETTERBOX_FLOAT_SCALE);
+  const style = img.style;
+  // Кадр, который уже виден (hero из SSR, `showImmediately`), садится на стекло
+  // плавно; ещё скрытый появляется сразу на месте.
+  if (!img.dataset.letterboxFloat && style.opacity === '1') style.transition = 'transform .35s ease';
+  style.clipPath = `inset(${insetY}% ${insetX}% round ${radius}px)`;
+  style.transform = `scale(${LETTERBOX_FLOAT_SCALE})`;
+  img.dataset.letterboxFloat = `${w},${h}`;
+  return { w, h };
+};
+
 const naturalSizeOf = (img: HTMLImageElement | null): { width: number; height: number } | undefined => {
   if (!img) return undefined;
   const width = Number(img.naturalWidth);
@@ -234,6 +307,8 @@ export const WebMainImage = memo(function WebMainImage({
   onLoad,
   onNaturalSize,
   onDecoded,
+  floatLetterbox = false,
+  onLetterboxFloat,
   onError,
   showImmediately = false,
   retainRequestOnSourceSwap = false,
@@ -248,6 +323,9 @@ export const WebMainImage = memo(function WebMainImage({
    */
   const onDecodedRef = useRef(onDecoded);
   onDecodedRef.current = onDecoded;
+  const onLetterboxFloatRef = useRef(onLetterboxFloat);
+  onLetterboxFloatRef.current = onLetterboxFloat;
+  const shouldFloat = floatLetterbox && fit === 'contain';
   const sourceKey = `${src}\n${srcSet ?? ''}\n${sizes ?? ''}`;
   const activeSourceKeyRef = useRef(sourceKey);
   const previousLoadedRef = useRef(loaded);
@@ -256,11 +334,15 @@ export const WebMainImage = memo(function WebMainImage({
     // the active candidate. Reveal only its actual, complete pixels.
     const img = imgRef.current;
     if (!img || !isCurrentImageSourceComplete(img, src, srcSet)) return false;
-    img.style.opacity = '1';
-
     // Responsive candidates can change their natural dimensions without a new
     // source set, so report dimensions independently of the once-per-source load.
     const natural = naturalSizeOf(img);
+    if (shouldFloat && natural) {
+      const rect = syncLetterboxFloat(img, natural);
+      onLetterboxFloatRef.current?.(img, rect);
+    }
+    img.style.opacity = '1';
+
     if (natural) onNaturalSize?.(natural);
     if (natural && img) onDecodedRef.current?.(img);
 
@@ -269,7 +351,23 @@ export const WebMainImage = memo(function WebMainImage({
     const resolvedSrc = img?.currentSrc || src;
     onLoad?.(resolvedSrc, natural);
     return true;
-  }, [onLoad, onNaturalSize, src, srcSet]);
+  }, [onLoad, onNaturalSize, shouldFloat, src, srcSet]);
+
+  // Слот меняет пропорции без новой загрузки (поворот, ресайз, замер ширины
+  // слайдера после первого кадра) — пересчитываем «парение» по новому боксу.
+  const identityKey = resolveImageIdentityKey(src) ?? src;
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!shouldFloat || !img || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const natural = img.complete ? naturalSizeOf(img) : undefined;
+      if (!natural) return;
+      const rect = syncLetterboxFloat(img, natural);
+      onLetterboxFloatRef.current?.(img, rect);
+    });
+    observer.observe(img);
+    return () => observer.disconnect();
+  }, [shouldFloat, identityKey]);
 
   const handleLoadRef = useRef(handleLoad);
   handleLoadRef.current = handleLoad;

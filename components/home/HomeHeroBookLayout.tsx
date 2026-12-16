@@ -233,6 +233,7 @@ function TabletFeaturedRoute({
       accessibilityLabel={i18nT('home:components.home.HomeHeroBookLayout.otkryt_marshrut_value1_value2_9356f203', { value1: bookImage.title, value2: bookImage.subtitle })}
     >
       <ImageCardMedia
+        liquidGlass
         source={bookImage.source}
         placeholderColor={bookImage.dominantColor}
         width={tabletMediaWidth}
@@ -373,6 +374,7 @@ function HeroSlider({
                 ]}
               >
                 <ImageCardMedia
+                  liquidGlass
                   source={slide.source}
                   placeholderColor={slide.dominantColor}
                   recyclingKey={`home-hero-slide-${slideIndex}`}

@@ -390,6 +390,7 @@ const Slide = memo(function Slide({
             />
           )}
           <ImageCardMedia
+            liquidGlass
             src={resolvedUri}
             webResponsiveSource={loadedCoverSrc === resolvedUri ? { src: loadedCoverSrc } : undefined}
             recyclingKey={`slider-slide-${index}-${resolvedUri}`}

@@ -38,8 +38,8 @@ const imageLoadedOk = (img: HTMLImageElement) => img.complete && img.naturalWidt
  * (`utils/mediaPlaceholderIndex.ts`, #1264). Раньше здесь лежала своя копия
  * усреднения кадра (#1233): у тела статьи манифест цвета не отдаёт (`#1266`), и
  * копия была единственным способом его получить. Теперь ступени «манифест →
- * сэмпл» разбирает общий модуль, вид заливки («цветное стекло») задаёт
- * `letterboxGlassFill` из ImageCardMedia, а здесь остаётся только применение к рамке.
+ * сэмпл» разбирает общий модуль, вид заливки («жидкое стекло», запасной — «цветное»)
+ * задают `utils/letterboxLiquidGlass` и `letterboxGlassFill`, а здесь — только применение к рамке.
  *
  * Ячейки журнальных сеток, в отличие от `adoptNaturalImageAspect`, НЕ пропускаем.
  * Там исключение по делу: геометрию ячейки задаёт обёртка раскладки, и правка аспекта
@@ -49,10 +49,19 @@ const imageLoadedOk = (img: HTMLImageElement) => img.complete && img.naturalWidt
 const adoptDominantFrameFill = (img: HTMLImageElement, frame: HTMLElement | null) => {
   if (!frame || !imageLoadedOk(img)) return
   if (frame.style.getPropertyValue('--travel-rich-image-fill')) return
+  // Сразу — одноцветное стекло по среднему цвету; следом «жидкое стекло» из цветов
+  // краёв кадра, тот же рецепт, что у слоя ImageCardMedia. Рецепт приходит только
+  // через `import()`: статический импорт склеил бы его с чанком статьи, и карточки
+  // главной тянули бы ради него чужой код. Края не читаются (CORS, прозрачный
+  // PNG) — остаётся одноцветное. Переменная уходит в `background` рамки (webStyles).
   const color = sampleDominantColor(img)
-  // Тот же рецепт «цветного стекла», что у слоя заливки ImageCardMedia: переменная
-  // уходит в `background` рамки (webStyles), фото над ней не задевает.
   if (color) frame.style.setProperty('--travel-rich-image-fill', letterboxGlassFill(color))
+  import('@/utils/letterboxLiquidGlass')
+    .then(({ liquidGlassFromImage }) => {
+      const liquid = liquidGlassFromImage(img)
+      if (liquid) frame.style.setProperty('--travel-rich-image-fill', liquid)
+    })
+    .catch(() => undefined)
 }
 
 /**

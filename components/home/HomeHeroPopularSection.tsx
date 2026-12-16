@@ -134,6 +134,7 @@ function FeaturedRouteCard({
       accessibilityLabel={i18nT('home:components.home.HomeHeroPopularSection.otkryt_marshrut_nedeli_value1_value2_2f601bf8', { value1: image.title, value2: image.subtitle })}
     >
       <ImageCardMedia
+        liquidGlass
         source={image.source}
         placeholderColor={image.dominantColor}
         width={featuredCardWidth}
@@ -197,6 +198,7 @@ function PopularRouteCard({
       accessibilityLabel={i18nT('home:components.home.HomeHeroPopularSection.otkryt_marshrut_value1_value2_e989c06b', { value1: image.title, value2: image.subtitle })}
     >
       <ImageCardMedia
+        liquidGlass
         source={image.source}
         webResponsiveSource={responsiveSource}
         placeholderColor={image.dominantColor}
