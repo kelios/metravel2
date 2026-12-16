@@ -142,7 +142,7 @@ function pick<T extends object>(source: T, fields: Array<keyof T>): Partial<T> {
   return out
 }
 
-async function* paginate(
+export async function* paginate(
   fetcher: Fetcher,
   apiBase: string,
   resource: string,

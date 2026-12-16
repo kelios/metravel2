@@ -68,6 +68,14 @@ describe('RenderTravelItem memoization', () => {
     expect(mockTravelListItem).toHaveBeenCalledTimes(1)
   })
 
+  it('refreshes the badges when only companions change (#4251)', async () => {
+    const { rerender } = await render(<RenderTravelItem item={baseTravel} />)
+    for (const companions of [[9], [3], []]) {
+      await rerender(<RenderTravelItem item={{ ...baseTravel, companions }} />)
+      expect(mockTravelListItem.mock.lastCall?.[0].travel.companions).toEqual(companions)
+    }
+  })
+
   it('rerenders when visible travel metadata changes', async () => {
     const props = {
       item: baseTravel,

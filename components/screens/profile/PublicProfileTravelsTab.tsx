@@ -9,6 +9,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import IconButton from '@/components/ui/IconButton';
+import { companionCardProps } from '@/components/ui/TravelCompanionBadges'
 import UnifiedTravelCard from '@/components/ui/UnifiedTravelCard';
 import { CARD_MEDIA_SLOT_RATIO } from '@/components/listTravel/travelListItemHelpers';
 import { getMediaPlaceholderData } from '@/utils/travelMediaVariants';
@@ -157,13 +158,15 @@ export function PublicProfileTravelsTab({
           // `ImageCardMedia`). Пока сюда уходил один хардкоженый blurhash, фото
           // на web висело на голом фоне карточки. Тот же контракт, что и в
           // `TravelListItem`: цвет — вебу, blurhash — native.
+          const title = travel.name?.trim() || t('profile:components.screens.profile.PublicProfileTravelsTab.untitled');
           const coverPlaceholder = getMediaPlaceholderData(travel.media?.cover);
           return (
             <View key={String(travel.id ?? travel.slug ?? index)} style={styles.cardWrap}>
               <UnifiedTravelCard
-                title={travel.name?.trim() || t('profile:components.screens.profile.PublicProfileTravelsTab.untitled')}
+                title={title}
                 imageUrl={travel.travel_image_thumb_url || null}
                 metaText={meta || null}
+                {...companionCardProps(title, travel.companions, colors.textSecondary)}
                 onPress={() => onOpenTravel(travel)}
                 // #3511: тот же адрес, что строит переход вызывающего (`user/[id]`).
                 webHref={resolveTravelUrl(travel) || undefined}

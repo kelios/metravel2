@@ -60,6 +60,7 @@ describe('PublicProfileTravelsTab', () => {
     const travel = {
       id: 2,
       name: 'Адршпашские скалы',
+      companions: [9, 8],
       media: { cover: { id: 2, blurhash: 'LKO2:N%2Tw=w]~RBVZRi};RPxuwH', dominant_color: '#4d5a52' } },
     } as unknown as Travel;
 
@@ -77,6 +78,8 @@ describe('PublicProfileTravelsTab', () => {
     );
 
     const props = mockUnifiedTravelCard.mock.calls.at(-1)?.[0] as any;
+    expect(props.accessibilityLabel).toContain('С собакой. С ребёнком');
+    expect(props.metaEndSlot).toBeTruthy();
     expect(props.mediaProps?.placeholderColor).toBe('#4d5a52');
     expect(props.mediaProps?.placeholderBlurhash).toBe('LKO2:N%2Tw=w]~RBVZRi};RPxuwH');
   });

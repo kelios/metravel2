@@ -1,12 +1,6 @@
 import type { Travel } from '@/types/types'
 import { translate as i18nT } from '@/i18n'
 
-const getPetCompanionTokens = () =>
-  i18nT('travel:components.listTravel.travelListItemHelpers.petCompanionTokens')
-    .split('|')
-    .map((token) => token.trim().toLowerCase())
-    .filter(Boolean)
-
 const isPlaceholderAuthorName = (value: string): boolean => {
   if (/^[.\s\u00B7\u2022_-]+$/.test(value)) return true
   const normalized = value.toLocaleLowerCase()
@@ -15,24 +9,6 @@ const isPlaceholderAuthorName = (value: string): boolean => {
     .map((prefix) => prefix.trim().toLocaleLowerCase())
     .filter(Boolean)
     .some((prefix) => normalized.startsWith(prefix))
-}
-
-export const hasPetCompanion = (companions: unknown): boolean => {
-  if (!companions) return false
-  const items = Array.isArray(companions) ? companions : [companions]
-  for (const item of items) {
-    if (!item) continue
-    const value =
-      typeof item === 'string'
-        ? item
-        : typeof item === 'object' && item !== null
-          ? String((item as any).name ?? '')
-          : ''
-    const trimmed = value.trim().toLowerCase()
-    if (!trimmed) continue
-    if (getPetCompanionTokens().some((token) => trimmed.includes(token))) return true
-  }
-  return false
 }
 
 export const normalizeOwnerIds = (raw: unknown): string[] => {

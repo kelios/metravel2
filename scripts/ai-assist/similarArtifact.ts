@@ -8,6 +8,7 @@
  * `result_type=travel`. Сериализация стабильная (ключи по возрастанию id, запись на строку),
  * чтобы правка одной статьи давала в git короткий diff.
  */
+import { travelCompanionIds } from '../../utils/travelCompanions.ts'
 import { type IndexSourceCounts, countSources } from '../ai-index/format.ts'
 import type { LoadedIndex } from './index.ts'
 import { itemForRow, similarHits } from './search.ts'
@@ -22,6 +23,7 @@ export interface SimilarCard {
   city: string | null
   country: string | null
   cover: string | null
+  companions?: number[]
 }
 
 export interface SimilarArtifact {
@@ -67,6 +69,17 @@ export function buildSimilarArtifact(index: LoadedIndex, options: { limit?: numb
     })
   }
   return artifact
+}
+
+// #4251: project public catalogue data once at build time, without changing the similarity ranking.
+export async function addSimilarCompanions(artifact: SimilarArtifact, rows: AsyncIterable<Record<string, unknown>>) {
+  for await (const row of rows) {
+    if (row.publish !== true || row.moderation !== true || !Number.isSafeInteger(row.id)) continue
+    const card = artifact.cards[String(row.id)]
+    if (!card) continue
+    const ids = travelCompanionIds(row.companions)
+    if (ids.length) card.companions = ids
+  }
 }
 
 const sortedLines = <T>(record: Record<string, T>): string =>

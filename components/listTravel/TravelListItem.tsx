@@ -9,6 +9,7 @@ import TravelStatusButton from '@/components/travel/TravelStatusButton'
 import TravelPublicationStatusChip, { travelDisplayStatusLabelKey } from '@/components/travel/TravelPublicationStatusChip'
 import { resolveTravelUrl } from '@/utils/subscriptionsHelpers'
 import { routes } from '@/utils/routes'
+import TravelCompanionBadges, { travelCompanionBadges, withCompanionLabels } from '@/components/ui/TravelCompanionBadges'
 import UnifiedTravelCard from '@/components/ui/UnifiedTravelCard'
 import {
   CARD_TOP_SLOT_INSET,
@@ -410,7 +411,8 @@ function TravelListItem({
     matchedPoints: travel.matched_points,
   })
 
-  const a11yLabel =
+  const badges = travelCompanionBadges(travel.companions)
+  const cardLabel =
     i18nT('travel:components.listTravel.TravelListItem.a11yTitle', { value1: title }) +
     (authorStatus !== undefined
       ? i18nT('travel:components.listTravel.TravelListItem.status_value1', { value1: i18nT(travelDisplayStatusLabelKey(authorStatus)) })
@@ -422,6 +424,7 @@ function TravelListItem({
     (decisionMeta.match ? `. ${decisionMeta.match.label}${decisionMeta.match.more ? ` ${decisionMeta.match.more}` : ''}` : '') +
     (showViews ? i18nT('travel:components.listTravel.TravelListItem.prosmotrov_value1_aadc926b', { value1: viewsFormatted }) : '')
 
+  const a11yLabel = withCompanionLabels(cardLabel, badges)
   const hasAuthorMeta = !hideAuthor && authorDisplayName !== ''
   const hasRating = travel.rating != null && travel.rating > 0
   const selectableWebHandlers = useMemo(() => {
@@ -447,7 +450,7 @@ function TravelListItem({
         onPress: handlePress,
         android_ripple: ANDROID_RIPPLE,
         accessibilityState: selectable ? { selected: isSelected } : undefined,
-        accessibilityLabel: decisionMeta.match ? a11yLabel : undefined,
+        accessibilityLabel: decisionMeta.match || badges.length ? a11yLabel : undefined,
         accessibilityRole: 'button' as const,
         accessibilityHint: selectable
           ? i18nT('travel:components.listTravel.TravelListItem.dvoynoe_nazhatie_dlya_vybora_9401c531')
@@ -649,6 +652,7 @@ function TravelListItem({
   ) : null
 
   const hasSecondaryMeta =
+    badges.length > 0 ||
     topRowItems.length > 0 ||
     isDraft ||
     authorStatus !== undefined ||
@@ -659,6 +663,7 @@ function TravelListItem({
     <View style={styles.metaRow}>
       <View style={styles.inlineMetaGroup}>{topRowItems}</View>
       <View style={styles.metaBadgesRow}>
+        <TravelCompanionBadges badges={badges} color={colors.textSecondary} />
         {authorStatus !== undefined
           ? <TravelPublicationStatusChip status={authorStatus} iconOnly testID="publication-status-icon" />
           : isDraft ? <TravelPublicationStatusChip status="draft" compact testID="draft-status-badge" /> : null}

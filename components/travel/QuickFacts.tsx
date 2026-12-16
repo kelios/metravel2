@@ -7,6 +7,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform, useWindowDimensions } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import TravelCompanionBadges, { travelCompanionBadges } from '@/components/ui/TravelCompanionBadges';
 import type { Travel } from '@/types/types';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { METRICS } from '@/constants/layout';
@@ -87,8 +88,9 @@ function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false }: Q
     ? formatDays(numberDays) || null
     : null;
 
+  const badges = travelCompanionBadges(travel.companions);
   // Если нет данных, не показываем компонент
-  if (!whenLine && !daysText && !countryName && categories.length === 0) {
+  if (!whenLine && !daysText && !countryName && categories.length === 0 && !badges.length) {
     return null;
   }
 
@@ -130,6 +132,7 @@ function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false }: Q
       accessibilityLabel={i18nT('travel:components.travel.QuickFacts.klyuchevaya_informatsiya_o_puteshestvii_353cd257')}
     >
       {factItems}
+      <TravelCompanionBadges badges={badges} color={colors.textSecondary} />
 
       {/* Метка и чипы — один переносимый поток: чипы не уходят отдельной
           колонкой справа от метки, а продолжают её строку. */}

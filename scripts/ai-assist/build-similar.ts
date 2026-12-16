@@ -11,7 +11,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { loadIndex } from './index.ts'
-import { buildSimilarArtifact, serializeSimilarArtifact } from './similarArtifact.ts'
+import { createFetcher, DEFAULT_API_BASE, DEFAULT_PAUSE_MS, paginate, TRAVEL_PAGE_SIZE } from '../ai-index/export.ts'
+import { addSimilarCompanions, buildSimilarArtifact, serializeSimilarArtifact } from './similarArtifact.ts'
 
 const flag = (name: string): string | undefined => {
   const at = process.argv.indexOf(`--${name}`)
@@ -24,6 +25,8 @@ async function main(): Promise<void> {
   const started = Date.now()
   const index = await loadIndex(distDir, { attempts: 1 })
   const artifact = buildSimilarArtifact(index)
+  const fetcher = createFetcher({ pauseMs: DEFAULT_PAUSE_MS })
+  await addSimilarCompanions(artifact, paginate(fetcher, DEFAULT_API_BASE, '/travels/', { page_size: TRAVEL_PAGE_SIZE }))
   const body = serializeSimilarArtifact(artifact)
   const previous = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8') : null
   fs.mkdirSync(path.dirname(outFile), { recursive: true })

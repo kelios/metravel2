@@ -14,6 +14,7 @@ import { buildVersionedImageUrl, getOptimalImageWidth, optimizeImageUrl } from "
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { createTravelTmlRoundStyles, TRAVEL_TML_ROUND_IMAGE_HEIGHT } from './TravelTmlRound.styles';
 import { globalFocusStyles } from '@/styles/globalFocus'; // ✅ ИСПРАВЛЕНИЕ: Импорт focus-стилей
+import TravelCompanionBadges, { travelCompanionBadges, companionCardLabel } from '@/components/ui/TravelCompanionBadges';
 import UnifiedTravelCard from '@/components/ui/UnifiedTravelCard';
 import { useThemedColors } from '@/hooks/useTheme';
 import { shareTravel } from '@/utils/shareTravel';
@@ -155,19 +156,21 @@ const TravelTmlRound: React.FC<Props> = ({ travel, webTouchAction }) => {
         </View>
     );
 
+    const badges = useMemo(() => travelCompanionBadges(travel.companions), [travel.companions]);
     const contentSlot = useMemo(() => {
         const showCountry = !!countryName && countryName !== unknownCountry;
         const hasMeta = !!authorDisplayName || !!travelYear || !!viewsLabel || !!ratingLabel;
-        if (!showCountry && !hasMeta) return null;
+        if (!showCountry && !hasMeta && !badges.length) return null;
 
         return (
             <View style={styles.contentSlot}>
-                {showCountry ? (
+                {showCountry || badges.length > 0 ? (
                     <View style={styles.locationRow}>
-                        <Feather name="map-pin" size={12} color={colors.textMuted} />
-                        <Text style={styles.locationText} numberOfLines={1}>
+                        {showCountry && <Feather name="map-pin" size={12} color={colors.textMuted} />}
+                        {showCountry && <Text style={styles.locationText} numberOfLines={1}>
                             {countryName}
-                        </Text>
+                        </Text>}
+                        <TravelCompanionBadges badges={badges} color={colors.textSecondary} />
                     </View>
                 ) : null}
                 {hasMeta ? (
@@ -213,6 +216,8 @@ const TravelTmlRound: React.FC<Props> = ({ travel, webTouchAction }) => {
         );
     }, [
         authorDisplayName,
+        badges,
+        colors.textSecondary,
         colors.textMuted,
         colors.warning,
         countryName,
@@ -233,6 +238,7 @@ const TravelTmlRound: React.FC<Props> = ({ travel, webTouchAction }) => {
         <View style={styles.container}>
             <UnifiedTravelCard
                 title={name}
+                accessibilityLabel={badges.length ? companionCardLabel(name, badges) : undefined}
                 imageUrl={optimizedImageUrl ?? null}
                 onPress={onPress}
                 webHref={travelPath ?? undefined}

@@ -78,6 +78,17 @@ describe('источник блоков «Похожие» (#3292)', () => {
 })
 
 describe('fetchAiSimilar из слепка (#3292)', () => {
+  it('keeps companion IDs on neighbours without fetching their details', async () => {
+    mockedFetch.mockResolvedValue(jsonResponse(200, {
+      ...ARTIFACT,
+      cards: { ...ARTIFACT.cards, 568: { ...ARTIFACT.cards[568], companions: [9, 4] } },
+    }))
+    const items = await fetchAiSimilar({ type: 'travel', id: 816, locale: 'ru', limit: 2 })
+    expect(items[0].companions).toEqual([9, 4])
+    expect(items[1].companions).toBeUndefined()
+    expect(mockedFetch).toHaveBeenCalledTimes(1)
+  })
+
   it('соседи статьи в порядке слепка, карточка без адреса отброшена, лимит соблюдён', async () => {
     mockedFetch.mockResolvedValue(jsonResponse(200, ARTIFACT))
     const items = await fetchAiSimilar({ type: 'travel', id: 816, locale: 'ru', limit: 2, resultType: 'travel' })

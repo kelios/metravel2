@@ -3,7 +3,7 @@
  */
 import { loadIndex, type LoadedIndex } from '@/scripts/ai-assist/index'
 import { itemForRow, similarHits } from '@/scripts/ai-assist/search'
-import { buildSimilarArtifact, serializeSimilarArtifact, SIMILAR_ARTIFACT_LIMIT } from '@/scripts/ai-assist/similarArtifact'
+import { addSimilarCompanions, buildSimilarArtifact, serializeSimilarArtifact, SIMILAR_ARTIFACT_LIMIT } from '@/scripts/ai-assist/similarArtifact'
 
 import { MODEL, writeFixtureIndex } from './fixture'
 
@@ -14,6 +14,21 @@ beforeAll(async () => {
 })
 
 describe('слепок «похожих» (#3292)', () => {
+  it('projects only public badge IDs without changing neighbours or the index date', async () => {
+    const artifact = buildSimilarArtifact(index)
+    const [a, b, c] = Object.keys(artifact.cards).map(Number)
+    const original = serializeSimilarArtifact(artifact)
+    async function* rows() {
+      yield { id: a, publish: true, moderation: true, companions: [9, 9, 10, 4] }
+      yield { id: b, publish: false, moderation: true, companions: [9] }
+      yield { id: c, publish: true, moderation: false, companions: [4] }
+    }
+    await addSimilarCompanions(artifact, rows())
+    expect(artifact.cards[a].companions).toEqual([9, 4])
+    delete artifact.cards[a].companions
+    expect(serializeSimilarArtifact(artifact)).toBe(original)
+  })
+
   it('несёт дату сборки индекса и число источников — по ним проверяется свежесть', () => {
     const artifact = buildSimilarArtifact(index)
     expect(artifact).toMatchObject({ version: 1, index_built_at: '2026-10-18T16:48:48.951Z', sources: { travel: 3, quest: 2 }, limit: SIMILAR_ARTIFACT_LIMIT })

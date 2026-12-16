@@ -1,5 +1,6 @@
 import { render, fireEvent } from '@testing-library/react-native'
 import { Platform } from 'react-native'
+import type { Travel } from '@/types/types'
 import QuickFacts from '@/components/travel/QuickFacts'
 import { getTravelQuickFactCategories } from '@/components/travel/travelQuickFactCategories'
 
@@ -35,6 +36,12 @@ afterEach(() => {
 })
 
 describe('QuickFacts', () => {
+  it('shows both badges even when there are no other facts', async () => {
+    const { getByLabelText } = await render(<QuickFacts travel={{ companions: [9, 3] } as Travel} />)
+    expect(getByLabelText('С собакой')).toBeTruthy()
+    expect(getByLabelText('С ребёнком')).toBeTruthy()
+  })
+
   it('uses the joined point category ID independently of the dictionary language', async () => {
     const travel = {
       ...baseTravel,

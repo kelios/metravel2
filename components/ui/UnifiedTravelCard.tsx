@@ -46,6 +46,7 @@ type Props = {
   renderText?: (text: string) => ReactNode;
   imageUrl?: string | null;
   metaText?: string | null;
+  metaEndSlot?: ReactNode;
   rating?: number | null;
   ratingCount?: number;
   onPress: () => void;
@@ -147,6 +148,7 @@ function UnifiedTravelCard({
   renderText,
   imageUrl,
   metaText,
+  metaEndSlot,
   rating: _rating,
   ratingCount: _ratingCount,
   onPress,
@@ -860,6 +862,7 @@ function UnifiedTravelCard({
         <Text style={styles.metaText} numberOfLines={1} ellipsizeMode="tail">
           {renderText ? renderText(displayMetaText) : displayMetaText}
         </Text>
+        {metaEndSlot}
       </View>
     </View>
   );

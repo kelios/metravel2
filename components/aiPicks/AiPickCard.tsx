@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 
 import { CARD_MEDIA_SLOT_RATIO } from '@/components/listTravel/travelListItemHelpers'
+import { companionCardProps } from '@/components/ui/TravelCompanionBadges'
 import UnifiedTravelCard from '@/components/ui/UnifiedTravelCard'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import type { AiPickItem } from '@/api/aiPicks'
@@ -60,6 +61,7 @@ export function AiPickCard({ item, showSnippet = false, slotWidth, actionSlot, a
         title={item.title}
         imageUrl={item.cover}
         metaText={aiPickMetaText(item)}
+        {...companionCardProps(item.title, item.type === 'travel' ? item.companions : undefined, colors.textSecondary)}
         onPress={() => {
           if (analyticsBlock) {
             trackAiPickClicked({

@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react-native';
 import { View } from 'react-native';
 
+import type { Travel } from '@/types/types';
 import TravelTmlRound from '@/components/travel/TravelTmlRound';
 
 const mockUnifiedTravelCard = jest.fn((props: any) => (
@@ -56,6 +57,13 @@ describe('TravelTmlRound', () => {
   beforeEach(() => {
     mockUnifiedTravelCard.mockClear();
   });
+
+  it('carries companion names on compact cards as well as their icons', async () => {
+    const { getByLabelText } = await render(<TravelTmlRound travel={{ id: 3, name: 'Trip', companions: [9, 4] } as Travel} />)
+    expect(getByLabelText('С собакой')).toBeTruthy()
+    expect(getByLabelText('С ребёнком')).toBeTruthy()
+    expect(mockUnifiedTravelCard.mock.calls.at(-1)?.[0].accessibilityLabel).toContain('С собакой. С ребёнком')
+  })
 
   it('renders compact popular-card metadata: author, year, rating and views', async () => {
     const { getByText } = await render(

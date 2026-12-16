@@ -172,7 +172,8 @@ export type Travel = TravelModerationMetadata & {
     /** Опорная точка списка (#2783). На старом payload и на детальной странице может не быть. */
     lat?: number | null
     lng?: number | null
-    companions: string[]
+    /** Public card and detail IDs (#4250). Older cached forms use string IDs. */
+    companions?: readonly (number | string)[]
     transports?: readonly (number | string)[]
     coordsMeTravel?: Array<{
         id?: number | string

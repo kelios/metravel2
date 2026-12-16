@@ -33,6 +33,7 @@ export interface AiPickItem {
   lat: number | null
   lng: number | null
   cover: string | null
+  companions?: number[]
 }
 
 export interface AiNearRoutePoint {
@@ -96,6 +97,9 @@ function normalizeItem(raw: unknown): AiPickItem | null {
     country: typeof item.country === 'string' && item.country ? item.country : null,
     lat: typeof item.lat === 'number' && Number.isFinite(item.lat) ? item.lat : null,
     lng: typeof item.lng === 'number' && Number.isFinite(item.lng) ? item.lng : null,
+    ...(item.type === 'travel' && Array.isArray(item.companions)
+      ? { companions: item.companions.filter((id): id is number => Number.isSafeInteger(id)) }
+      : {}),
     cover: typeof item.cover === 'string' && /^https?:\/\//.test(item.cover) ? item.cover : null,
   }
 }

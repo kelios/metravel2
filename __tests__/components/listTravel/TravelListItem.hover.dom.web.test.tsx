@@ -79,6 +79,18 @@ describe('TravelListItem DOM hover boundary with a portal', () => {
     })
   }
 
+  it('names the link and individual badges, and removes stale badges on recycling', async () => {
+    await renderItem({ travel: { ...travel, companions: [4, 5, 9, 10] } })
+    const anchor = node('[data-testid="travel-card-link"]')
+    expect(anchor.getAttribute('aria-label')).toContain('С собакой. С ребёнком')
+    const icons = Array.from(anchor.querySelectorAll('[data-testid^="travel-companion-"]'))
+    expect(icons.map(icon => [icon.getAttribute('role'), icon.getAttribute('aria-label'), icon.getAttribute('title')]))
+      .toEqual([['img', 'С собакой', 'С собакой'], ['img', 'С ребёнком', 'С ребёнком']])
+    await renderItem({ travel: { ...travel, companions: [10] } })
+    expect(container.querySelector('[data-testid^="travel-companion-"]')).toBeNull()
+    expect(node('[data-testid="travel-card-link"]').getAttribute('aria-label')).not.toContain('С собакой')
+  })
+
   it('does not retain a lifted transform when its own portal closes under the pointer', async () => {
     await renderItem()
     const anchor = node('[data-testid="travel-card-link"]')
