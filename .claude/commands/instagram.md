@@ -1,5 +1,5 @@
 ---
-description: Instagram @metravelby — цепочка planner → researcher → creator → visual-qa для поста или недели, постановка/публикация принятого пакета по команде владельца, недельный разбор статистики или порция чистки подписчиков (только статьи автора 1 и квесты площадки)
+description: Instagram @metravelby — цепочка planner → researcher → photo-editor → creator → text-editor → visual-qa для поста или недели, постановка/публикация принятого пакета по команде владельца, недельный разбор статистики или порция чистки подписчиков (только статьи автора 1 и квесты площадки)
 ---
 
 Ты оркестрируешь ведение Instagram @metravelby. Сам контент не пишешь: каждую роль выполняет
@@ -17,6 +17,9 @@ description: Instagram @metravelby — цепочка planner → researcher →
   1. `instagram-planner` → `brief.md`;
   2. `instagram-researcher` → `sources.md` (и `article-edits.md`); researcher исключил источник
      → назад к planner-у с его причиной;
+  2a. `instagram-photo-editor` → `photos.md` и лист `work/photo-options.jpg`: 2–3 кандидата из архива на
+     каждую сцену (владелец 16.12.2026: «должен быть агент, который отбирает фотографии»); лист
+     выбора показываешь владельцу до сборки, creator ставит выбранные кадры;
   3. `instagram-creator` → `story.md`, слайды `photo`/`bare`/`e` (канон §5) или `reel.mp4`, `caption.txt`, `package.md` и
      заготовка истории `story-link/` (2–3 кадра 1080×1920 и `story-link.md` с адресом и меткой —
      ТЗ раздел 1; `story.md` — рассказ пакета, а не история Instagram) — по шаблону публикации ТЗ раздел 18.1 (обложка → рамка → сцены
