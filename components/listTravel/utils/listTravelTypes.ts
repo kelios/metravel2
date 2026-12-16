@@ -27,7 +27,7 @@ export interface FilterState {
 }
 
 export interface FilterOptions {
-  countries?: Array<{ country_id?: number; id?: string | number; title_ru?: string; name?: string }>;
+  countries?: Array<{ country_id?: number; id?: string | number; title_ru?: string; name?: string; country_code?: string }>;
   categories?: Array<{ id: string; name: string }>;
   categoryTravelAddress?: Array<{ id: string; name: string }>;
   transports?: Array<{ id: string; name: string }>;

@@ -33,6 +33,11 @@ type BuildTravelFilterGroupsParams = {
    * Пока счётчиков нет, такие группы остаются пустыми и сайдбар держит каркас.
    */
   facetCountsPending?: boolean;
+  /**
+   * Optional label for a country row. Roulette passes a locale-aware name
+   * built from `country_code`. The option id stays the country id.
+   */
+  countryLabel?: (country: NonNullable<FilterOptions['countries']>[number]) => string;
 };
 
 const getSelectedValue = (
@@ -113,6 +118,7 @@ export const buildTravelFilterGroups = ({
   includeProximitySort = false,
   hideCountries = false,
   facetCountsPending = false,
+  countryLabel,
 }: BuildTravelFilterGroupsParams): TravelFilterGroup[] => {
   const groups: TravelFilterGroup[] = [];
 
@@ -129,7 +135,7 @@ export const buildTravelFilterGroups = ({
         },
         (country) => ({
           id: String(country.country_id ?? country.id),
-          name: country.title_ru || (country as { name?: string }).name || '',
+          name: countryLabel?.(country) || country.title_ru || (country as { name?: string }).name || '',
           count: getFacetCount(facetCounts, 'countries', (country.country_id ?? country.id) as string | number),
         }),
       ),

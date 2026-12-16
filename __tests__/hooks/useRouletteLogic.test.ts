@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { Animated } from 'react-native';
 
 import { useRouletteLogic } from '@/components/roulette/useRoulette';
+import { i18n } from '@/i18n';
 
 jest.mock('@tanstack/react-query', () => {
   const actual = jest.requireActual('@tanstack/react-query');
@@ -42,8 +43,9 @@ const { fetchTravelFacets } = jest.requireMock('@/api/travelListQueries') as {
 };
 
 describe('useRouletteLogic', () => {
-  afterEach(() => {
+  afterEach(async () => {
     jest.useRealTimers();
+    await i18n.changeLanguage('ru');
   });
 
   beforeEach(() => {
@@ -163,6 +165,59 @@ describe('useRouletteLogic', () => {
     expect(resetFilters).toHaveBeenCalledTimes(1);
     expect(result.current.filter.countries).toEqual([1, 2]);
     expect(result.current.activeFiltersCount).toBe(0);
+  });
+
+  it('labels countries and result cards from country_code in English', async () => {
+    await i18n.changeLanguage('en');
+    fetchAllFiltersOptimized.mockReturnValue({
+      countries: [
+        { country_id: 3, title_ru: 'Беларусь', country_code: 'BY' },
+        { country_id: 160, title_ru: 'Польша', country_code: 'pl' },
+      ],
+    });
+    useListTravelFilters.mockReturnValue({
+      filter: { countries: [160], year: undefined },
+      queryParams: { countries: [160] },
+      resetFilters: jest.fn(),
+      onSelect: jest.fn(),
+    });
+    useRandomTravelData.mockImplementation(function useMockRandomData() {
+      const React = require('react');
+      const next = [{ id: 10, name: 'Соляные копи', countryName: 'Польша' }];
+      const [data, setData] = React.useState(next);
+      return {
+        data,
+        isLoading: false,
+        isFetching: false,
+        isEmpty: false,
+        refetch: jest.fn(async () => {
+          setData(next);
+          return { data: { pages: [{ data: next }] } };
+        }),
+      };
+    });
+
+    const { result } = await renderHook(() => useRouletteLogic());
+
+    await waitFor(() => expect(result.current.filtersSummary).toBe('Poland'));
+    expect(result.current.poolCountriesLabel).toBe('Poland');
+    expect(result.current.filterGroups[0]?.options.map((option) => option.name)).toEqual([
+      'Belarus',
+      'Poland',
+    ]);
+    expect(result.current.filterGroups[0]?.options.map((option) => option.id)).toEqual(['3', '160']);
+
+    jest.useFakeTimers();
+    await act(async () => {
+      await result.current.handleSpin();
+    });
+    await act(() => {
+      jest.advanceTimersByTime(900);
+    });
+
+    expect(result.current.result).toEqual([
+      expect.objectContaining({ id: 10, name: 'Соляные копи', countryName: 'Poland' }),
+    ]);
   });
 
   // Словарь `/countriesforsearch/` на проде приходит как { country_id, title_ru }.

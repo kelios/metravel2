@@ -19,6 +19,7 @@ import { queryConfigs } from '@/utils/reactQueryConfig';
 import type { Travel } from '@/types/types';
 import type { FilterOptions } from '@/components/listTravel/utils/listTravelTypes';
 import { translate as i18nT } from '@/i18n'
+import { countryCodeOf, countryDisplayName, localizeCountryNameList } from '@/utils/countryDisplayName'
 
 
 type FilterGroup = Parameters<typeof ModernFilters>[0]['filterGroups'][number];
@@ -65,12 +66,13 @@ function pickDefaultCountryIds(countries: unknown): number[] {
     const name = String(
       country?.title_ru ?? country?.name ?? country?.title ?? '',
     ).toLowerCase();
+    const code = countryCodeOf(country as { country_code?: string | null });
     const id = toCountryId(country?.country_id ?? country?.id ?? country?.pk);
     if (id == null) continue;
-    if (belarusId == null && (name.includes('беларус') || name.includes('belarus'))) {
+    if (belarusId == null && (code === 'BY' || name.includes('беларус') || name.includes('belarus'))) {
       belarusId = id;
     }
-    if (polandId == null && (name.includes('польш') || name.includes('poland'))) {
+    if (polandId == null && (code === 'PL' || name.includes('польш') || name.includes('poland'))) {
       polandId = id;
     }
   }
@@ -184,8 +186,9 @@ export function useRoulette() {
         selectedFilters: effectiveFilter,
         includeSort: false,
         hideCountries: false,
+        countryLabel: (country) => countryDisplayName(country, lang),
       }),
-    [options, facetCounts, effectiveFilter],
+    [options, facetCounts, effectiveFilter, lang],
   );
 
   // #2431: mobile-счётчик и общий сброс считают отклонение от выбора по
@@ -196,36 +199,33 @@ export function useRoulette() {
     [effectiveFilter, defaultFilter],
   );
 
-  // #3585: откуда берутся идеи — страны пула (в том числе подставленные по
-  // умолчанию) рядом с компасом, а не только в свёрнутой группе фильтров.
-  // До двух названий целиком, дальше — «и ещё N». Названия — данные API
-  // (`title_ru`), как в группе «Страны»; клиент их не переводит.
+  // #3585 / #4132: страны пула рядом с компасом. Подпись берётся из
+  // `country_code` словаря `/countriesforsearch/`; без кода остаётся `title_ru`.
   const poolCountriesLabel = useMemo(() => {
     const countryIds = (rouletteQueryParams.countries as number[] | undefined) || [];
     const countryList = options?.countries || [];
     if (countryIds.length === 0 || countryList.length === 0) return null;
     const names = countryIds
       .map((id) => countryList.find((c) => String(c.country_id ?? c.id) === String(id)))
-      .map((c) => String((c && (c.title_ru || c.name)) || '').trim())
+      .map((c) => (c ? countryDisplayName(c, lang) : ''))
       .filter(Boolean);
     if (names.length === 0) return null;
     const shown = names.slice(0, 2).join(', ');
     return names.length > 2
       ? i18nT('home:components.roulette.useRoulette.value1_i_esche_value2_6f94ef8e', { value1: shown, value2: names.length - 2 })
       : shown;
-  }, [rouletteQueryParams, options]);
+  }, [rouletteQueryParams, options, lang]);
 
   const filtersSummary = useMemo(() => {
     const countryIds = (rouletteQueryParams.countries as number[] | undefined) || [];
     const countryList = options?.countries || [];
 
     if (countryIds.length > 0 && countryList.length > 0) {
-      // Словарь `/countriesforsearch/` приходит как { country_id, title_ru } —
-      // те же поля читает группа «Страны» в buildTravelFilterGroups.
+      // Подпись страны — `country_code` того же словаря, что и группа «Страны».
       const first = countryList.find(
         (c) => String(c.country_id ?? c.id) === String(countryIds[0]),
       );
-      const firstName = first ? first.title_ru || first.name : '';
+      const firstName = first ? countryDisplayName(first, lang) : '';
       if (firstName) {
         return countryIds.length > 1
           ? i18nT('home:components.roulette.useRoulette.value1_i_esche_value2_6f94ef8e', { value1: String(firstName), value2: countryIds.length - 1 })
@@ -234,7 +234,7 @@ export function useRoulette() {
     }
 
     return activeFiltersCount > 0 ? i18nT('home:components.roulette.useRoulette.vybrano_value1_b84424f7', { value1: activeFiltersCount }) : i18nT('home:components.roulette.useRoulette.bez_filtrov_d6910ca1');
-  }, [rouletteQueryParams, options, activeFiltersCount]);
+  }, [rouletteQueryParams, options, activeFiltersCount, lang]);
 
   const {
     data: travels,
@@ -253,13 +253,21 @@ export function useRoulette() {
   const [selection, setSelection] = useState<{ scope: typeof scope; ids: Travel['id'][] } | null>(null);
   const result = useMemo(() => {
     if (selection?.scope !== scope) return [];
-    if (!web) return selection.ids.flatMap((id) => (travels ?? []).filter((travel) => travel.id === id));
+    const present = (travel: Travel): Travel => {
+      const source = typeof travel.countryName === 'string' ? travel.countryName : '';
+      const localized = localizeCountryNameList(source, options?.countries, lang);
+      if (!source || localized === source) return travel;
+      return { ...travel, countryName: localized };
+    };
+    if (!web) {
+      return selection.ids.flatMap((id) => (travels ?? []).filter((travel) => travel.id === id).map(present));
+    }
 
     return selection.ids.flatMap((id) => {
       const travel = travels?.find((item) => item.id === id);
-      return travel ? [travel] : [];
+      return travel ? [present(travel)] : [];
     }).slice(0, resultLimit);
-  }, [scope, selection, resultLimit, travels, web]);
+  }, [scope, selection, resultLimit, travels, web, options?.countries, lang]);
   const [emptySpinScope, setEmptySpinScope] = useState<typeof scope | null>(null);
   const spinEpochRef = useRef(0);
   const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
