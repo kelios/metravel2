@@ -585,92 +585,70 @@ test.describe('User points', () => {
     await expect(page.getByTestId('userpoints-panel-content-list').getByText(pointName, { exact: true })).toBeVisible();
   });
 
-	  test('list + selection mode + map view (smoke)', async ({ page }) => {
-	    const pointNameA = uniqueName('E2E Point A');
-	    const pointNameB = uniqueName('E2E Point B');
-	
-	    const api = await installUserPointsApiMock(page);
-	    let pointA: MockPoint | null = null;
-	    let pointB: MockPoint | null = null;
-	
-	    try {
-	      await test.step('Open /userpoints', async () => {
-	        await preacceptCookies(page);
-	        await openUserPoints(page);
-        await expect(page).not.toHaveURL(/\/login/);
-        await expect(page.getByTestId('userpoints-screen')).toBeVisible({ timeout: 30_000 });
-      });
+  test('list + selection mode + map view (smoke)', async ({ page }) => {
+    const api = await installUserPointsApiMock(page);
+    const pointA = api.addPoint({
+      name: uniqueName('E2E Point A'),
+      latitude: 52.2297,
+      longitude: 21.0122,
+      color: 'blue',
+      status: 'planning',
+      categoryIds: ['other'],
+    });
+    const pointB = api.addPoint({
+      name: uniqueName('E2E Point B'),
+      latitude: 50.0647,
+      longitude: 19.945,
+      color: 'blue',
+      status: 'planning',
+      categoryIds: ['other'],
+    });
 
-      await test.step('Switch to list view', async () => {
-        await openListPanelTab(page);
-      });
-	
-	      await test.step('Seed 2 points via mock API', async () => {
-	        pointA = api.addPoint({
-	          name: pointNameA,
-	          latitude: 52.2297,
-	          longitude: 21.0122,
-	          color: 'blue',
-	          status: 'planning',
-	          categoryIds: ['other'],
-	        });
-	        pointB = api.addPoint({
-	          name: pointNameB,
-	          latitude: 50.0647,
-	          longitude: 19.945,
-	          color: 'blue',
-          status: 'planning',
-          categoryIds: ['other'],
-        });
+    await test.step('Open /userpoints', async () => {
+      await preacceptCookies(page);
+      await openUserPoints(page);
+      await expect(page).not.toHaveURL(/\/login/);
+      await expect(page.getByTestId('userpoints-screen')).toBeVisible({ timeout: 30_000 });
+    });
 
-        // Ensure UI refetches after seeding (React Query won't auto-update from in-memory mock).
-        await page.reload({ waitUntil: 'domcontentloaded' });
-        await expect(page.getByTestId('userpoints-screen')).toBeVisible({ timeout: 30_000 });
-      });
+    await test.step('Switch to list view', async () => {
+      await openListPanelTab(page);
+    });
 
-      await test.step('Enter selection mode via actions menu', async () => {
-        const actionsDialog = await openActionsMenu(page);
-        const selectPointsButton = actionsDialog.getByRole('button', { name: 'Выбрать точки', exact: true });
-        await selectPointsButton.click({ force: true }).catch(() => undefined);
-        await selectPointsButton.evaluate((el: any) => (el as HTMLElement)?.click?.()).catch(() => undefined);
-        await expect(page.getByText('Выберите точки в списке')).toBeVisible({ timeout: 15_000 });
-        await expect(page.getByRole('button', { name: 'Готово', exact: true })).toBeVisible({ timeout: 15_000 });
-      });
-	
-      await test.step('Select 2 points and go to map view', async () => {
-        expect(pointA, 'mock pointA must be created before selecting').not.toBeNull();
-        expect(pointB, 'mock pointB must be created before selecting').not.toBeNull();
-        if (!pointA || !pointB) {
-          throw new Error('Mock points must exist before the selection step');
-        }
+    await test.step('Enter selection mode via actions menu', async () => {
+      const actionsDialog = await openActionsMenu(page);
+      const selectPointsButton = actionsDialog.getByRole('button', { name: 'Выбрать точки', exact: true });
+      await selectPointsButton.click({ force: true }).catch(() => undefined);
+      await selectPointsButton.evaluate((el: any) => (el as HTMLElement)?.click?.()).catch(() => undefined);
+      await expect(page.getByText('Выберите точки в списке')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole('button', { name: 'Готово', exact: true })).toBeVisible({ timeout: 15_000 });
+    });
 
-        const backToList = page.getByRole('button', { name: 'Назад к списку', exact: true });
-        await backToList.click({ force: true }).catch(() => undefined);
-        await backToList.evaluate((el: any) => (el as HTMLElement)?.click?.()).catch(() => undefined);
-        await expect(page.getByTestId('userpoints-panel-content-list').first()).toBeVisible({ timeout: 30_000 });
-        const cardA = page.getByTestId(`userpoints-point-card-${pointA.id}`);
-        const cardB = page.getByTestId(`userpoints-point-card-${pointB.id}`);
+    await test.step('Select 2 points and go to map view', async () => {
+      const backToList = page.getByRole('button', { name: 'Назад к списку', exact: true });
+      await backToList.click({ force: true }).catch(() => undefined);
+      await backToList.evaluate((el: any) => (el as HTMLElement)?.click?.()).catch(() => undefined);
+      await expect(page.getByTestId('userpoints-panel-content-list').first()).toBeVisible({ timeout: 30_000 });
+      const cardA = page.getByTestId(`userpoints-point-card-${pointA.id}`);
+      const cardB = page.getByTestId(`userpoints-point-card-${pointB.id}`);
 
-        await expect(cardA).toBeVisible({ timeout: 30_000 });
-        await cardA.evaluate((el: any) => (el as HTMLElement)?.click?.());
+      await expect(cardA).toBeVisible({ timeout: 30_000 });
+      await cardA.evaluate((el: any) => (el as HTMLElement)?.click?.());
 
-        await expect(cardB).toBeVisible({ timeout: 30_000 });
-        await cardB.evaluate((el: any) => (el as HTMLElement)?.click?.());
+      await expect(cardB).toBeVisible({ timeout: 30_000 });
+      await cardB.evaluate((el: any) => (el as HTMLElement)?.click?.());
 
-        await expect(page.getByText(/Выбрано:\s*2/)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(/Выбрано:\s*2/)).toBeVisible({ timeout: 15_000 });
 
-        // Map-first UI: the map is already visible during selection mode.
-        await expect(page.locator('.leaflet-container').first()).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByRole('button', { name: 'Назад к списку' })).toBeVisible({ timeout: 30_000 });
-      });
+      // Map-first UI: the map is already visible during selection mode.
+      await expect(page.locator('.leaflet-container').first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('button', { name: 'Назад к списку' })).toBeVisible({ timeout: 30_000 });
+    });
 
-      await test.step('Exit selection mode', async () => {
-        await page.getByRole('button', { name: 'Готово' }).click();
-        await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
-      });
-    } finally {
-      // mocked API is in-memory; no cleanup needed
-    }
+    await test.step('Exit selection mode', async () => {
+      await page.getByRole('button', { name: 'Готово' }).click();
+      await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
+    });
   });
 
 	  test('bulk update + delete selected + delete all (mock API)', async ({ page }) => {

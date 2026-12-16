@@ -129,7 +129,9 @@ test.describe('/travelsby: прокрутка интро переживает п
 
             await page.goto('/travelsby', { waitUntil: 'load' });
             await page.waitForSelector('html[data-scroll-delegation="on"]', { timeout: 45000 });
-            const intro = page.locator(INTRO).first();
+            // Hydration replaces the static intro while the results request is still held.
+            await expect(page.getByTestId('travel-catalog-intro-shell')).toHaveCount(0);
+            const intro = page.locator(INTRO);
             await intro.waitFor({ state: 'visible', timeout: 45000 });
             await expect(page.locator(FIRST_ROW), 'карточки уже пришли — задержка ответа списка не сработала').toHaveCount(0);
 

@@ -86,29 +86,16 @@ test.describe('Article anchors (TOC -> section)', () => {
     await travelResponsePromise;
     await page.waitForSelector(tid('travel-details-page'), { timeout: 20_000 });
 
-    const descriptionTab = page.locator('button:has-text("Описание")').first();
-    if (await descriptionTab.isVisible()) {
-      await descriptionTab.click();
-    }
-
-    const scrollContainer = page.locator(tid('travel-details-scroll')).first();
-    if (await scrollContainer.isVisible()) {
-      await scrollContainer.evaluate((node: Element) => {
-        const el = node as HTMLElement;
-        el.scrollTop = el.scrollHeight;
-      });
-      await page.waitForFunction(() => {
-        const el = document.scrollingElement || document.documentElement;
-        return el.scrollTop > 0;
-      }, null, { timeout: 3_000 }).catch(() => null);
-    }
-
-    const descriptionSection = page.locator('.travel-rich-text');
-    await expect(descriptionSection).toBeVisible({ timeout: 20_000 });
-
+    const descriptionSection = page.getByTestId('travel-details-description');
+    const disclosure = descriptionSection.getByRole('button', { name: /Описание маршрута/, expanded: false });
     const tocLink = descriptionSection.locator(`a[href="#${targetId}"]`).first();
+    await expect(disclosure.or(tocLink)).toBeVisible({ timeout: 20_000 });
+    if (await disclosure.isVisible()) {
+      await disclosure.click();
+    }
     await expect(tocLink).toBeVisible({ timeout: 15_000 });
 
+    const scrollContainer = page.locator(tid('travel-details-scroll')).first();
     const scrollRoot = (await scrollContainer.isVisible()) ? scrollContainer : null;
 
     if (scrollRoot) {
