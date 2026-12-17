@@ -1,0 +1,8 @@
+# Самара. Кому здесь пора в кино?
+
+```text
+Use case: editorial illustration for an original walking treasure hunt in Samara, Russia, about making a silent short film out of architectural details.
+Asset type: landscape travel quest cover, 1536x1024, 3:2, full bleed.
+An elegant handmade colour lithograph with gouache details, an early film poster without lettering. Blue hour on Chapaev Square in Samara. At mid right the recognisable Samara Drama Theatre glows vermilion red with intricate white brick bands. A low wide late 19th-century Russian Revival building in three-quarter view: two identical square front corner towers with white arched gables crowned by steep silver pyramidal roofs and thin spires, three small arched doors between them, long low side wing of red brick and white window frames receding rightwards. A golden dusk sky, the very wide Volga and a low hazy indigo bank glimpsed past the left edge of the square in the distance. A few dark lacy elm boughs from upper right. In foreground at left an antique movie camera on a tripod in deep petrol-blue silhouette, two film reels, brass crank and warm glint on the lens aimed at the theatre. Two tiny strolling townspeople cast long shadows on paving. Let the theatre and camera be the two crisp, emphatic shapes, bold screenprint textures, ultramarine shadows, coral highlights, romantic acorn yellow sunset.
+Constraints: landscape 3:2. Make the central square crop work. Keep top left sky open for a future title. No lettering, numbers, logos, borders, captions or signboards. No portraits. No film characters. No legible plaques or puzzle clues. A single coherent scene.
+```
