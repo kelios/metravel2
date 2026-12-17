@@ -168,8 +168,9 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           }] })
         })
         const raw = {
-          requestFailures: [] as Array<{ url: string; error: string | null; canceledFixtureRecommendation: boolean }>,
+          requestFailures: [] as Array<{ url: string; error: string | null; canceledFixtureRecommendation: boolean; canceledFixtureRoute: boolean }>,
           finishedFixtureRecommendations: [] as string[],
+          finishedFixtureRoutes: [] as string[],
           consoleErrors: [] as Array<{ text: string; url: string }>, pageErrors: [] as string[],
           badResponses: [] as Array<{ url: string; status: number }>,
           controlledCssFailures: [] as string[],
@@ -185,15 +186,23 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
             url.searchParams.get('lng') === String(firstPoint.lng) &&
             url.searchParams.get('limit') === '8'
         }
+        const isFixtureRoute = (request: Request) => {
+          const url = new URL(request.url())
+          return request.method() === 'POST' && url.origin === origin &&
+            url.pathname === '/api/routing/route/' && !url.search
+        }
         page.on('requestfailed', (request) => {
           const error = request.failure()?.errorText ?? null
           raw.requestFailures.push({
             url: request.url(), error,
             canceledFixtureRecommendation: error === 'net::ERR_ABORTED' && isFixtureRecommendation(request),
+            // Reload aborts a route POST that was already in flight (#4243).
+            canceledFixtureRoute: error === 'net::ERR_ABORTED' && isFixtureRoute(request),
           })
         })
         page.on('requestfinished', (request) => {
           if (isFixtureRecommendation(request)) raw.finishedFixtureRecommendations.push(request.url())
+          if (isFixtureRoute(request)) raw.finishedFixtureRoutes.push(request.url())
         })
         page.on('console', (message) => {
           if (message.type() === 'error') raw.consoleErrors.push({ text: message.text(), url: message.location().url })
@@ -431,6 +440,7 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           await expect.poll(() => quest.lastPatch()?.current_index, {
             message: 'first step persisted before the cold reload',
           }).toBe(1)
+          const routesBeforeReload = raw.finishedFixtureRoutes.length
           cssGate = resetCssGate()
           await page.reload({ waitUntil: 'domcontentloaded' })
           await check('cold reload')
@@ -439,10 +449,17 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           const isControlled = (url: string) => raw.controlledCssFailures.includes(url)
           // The recommendations query consumes an AbortSignal. A canceled
           // attempt is harmless when the same mocked query completes in that
-          // document. Keep those attempts and the injected CSS failures in raw evidence.
+          // document. Reload can also abort a route POST that was already in
+          // flight; the reloaded document still has to finish one mocked route
+          // (#4243). Keep those attempts and the injected CSS failures in raw evidence.
+          expect(raw.finishedFixtureRoutes.length, 'mocked route completed after reload').toBeGreaterThan(routesBeforeReload)
           expect(raw.requestFailures.filter((entry) => !entry.canceledFixtureRecommendation &&
+            !entry.canceledFixtureRoute &&
             !(isControlled(entry.url) && entry.error === 'net::ERR_FAILED'))).toEqual([])
-          expect(raw.consoleErrors.filter((entry) => !(isControlled(entry.url) && entry.text === 'Failed to load resource: net::ERR_FAILED'))).toEqual([])
+          expect(raw.consoleErrors.filter((entry) =>
+            !(isControlled(entry.url) && entry.text === 'Failed to load resource: net::ERR_FAILED') &&
+            !(entry.text === 'Failed to load resource: net::ERR_ABORTED' && entry.url.includes('/api/routing/route/'))
+          )).toEqual([])
           expect(raw.pageErrors).toEqual([])
           expect(raw.badResponses).toEqual([])
         } finally {

@@ -613,11 +613,14 @@ test.describe('@smoke mobile map route toolbar (#597)', () => {
       })
       return Number(cached?.latitude)
     }).toBeCloseTo(53.9106, 4)
+    // Radius zoom is 11 or 12. At 53.9°N this 0.01° jump is about 29 px at
+    // zoom 11 and 57 px at zoom 12. The night settled at 28 px and 41 px, so
+    // a 50 px bar only fits a closer map (#4243).
     await expect.poll(async () => {
       const markerBox = await userMarker.boundingBox()
       if (!markerBox || !followedMarkerBox) return 0
       return Math.hypot(markerBox.x - followedMarkerBox.x, markerBox.y - followedMarkerBox.y)
-    }).toBeGreaterThan(50)
+    }).toBeGreaterThan(20)
     expect(await map.evaluate((el: any) => el.__liveLocationIdentity)).toBe('same-map')
 
     // Let the programmatic follow animation settle before a genuine user drag.
