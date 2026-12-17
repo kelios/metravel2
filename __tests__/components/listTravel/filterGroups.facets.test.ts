@@ -30,6 +30,16 @@ describe('buildTravelFilterGroups facet timing (#3639)', () => {
     expect(selected.find((group) => group.key === 'categories')?.options.map((option) => option.name)).toEqual(['Food', 'Природа'])
   })
 
+  it('shows the dictionary country label instead of the stored Russian name', () => {
+    const groups = buildTravelFilterGroups({
+      options: {
+        countries: [{ country_id: 3, title_ru: 'Беларусь', country_code: 'BY' }],
+      } as FilterOptions,
+      countryLabel: (country) => (country.country_code === 'BY' ? 'Belarus' : country.title_ru || ''),
+    })
+    expect(groups.find((group) => group.key === 'countries')?.options.map((option) => option.name)).toEqual(['Belarus'])
+  })
+
   it('does not paint the dictionary while facet counts are still pending', () => {
     const groups = buildTravelFilterGroups({
       options,

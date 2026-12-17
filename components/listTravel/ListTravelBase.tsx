@@ -64,6 +64,7 @@ import AiSearchPanel from '@/components/aiPicks/AiSearchPanel';
 import { isAiPicksEnabled } from '@/utils/aiPicksConfig';
 import { translate as i18nT } from '@/i18n';
 import { useLocaleRevision } from '@/i18n/useLocaleRevision';
+import { countryDisplayName } from '@/utils/countryDisplayName';
 import { useUntouchedSearchCatalogPage } from './searchCatalogPageContext';
 import { DepartureOriginChoiceContext } from './departureOriginChoiceContext';
 import { DISTANCE_SORT_ID, clearRememberedCatalogSort, readRememberedCatalogSort } from './utils/catalogSort';
@@ -479,8 +480,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         includeSort: shouldSidebarIncludeSort({ usesOverlaySidebar, isExport }),
         includeProximitySort: isPublicCatalog,
         hideCountries: isTravelBy,
+        countryLabel: (country) => countryDisplayName(country, locale),
       }),
-      [options, filter, isTravelBy, facetCounts, facetCountsPending, usesOverlaySidebar, isExport, isPublicCatalog]
+      [options, filter, isTravelBy, facetCounts, facetCountsPending, usesOverlaySidebar, isExport, isPublicCatalog, locale]
     );
 
     const relaxedStage = relaxation && relaxation.stage !== 'strict' && relaxation.stage !== 'none'

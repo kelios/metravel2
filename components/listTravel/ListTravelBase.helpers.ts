@@ -67,7 +67,7 @@ export const normalizeNamedOptions = (items: unknown): Array<{ id: string; name:
     .filter((item): item is { id: string; name: string } => item !== null)
 }
 
-export const normalizeCountryOptions = (items: unknown): Array<{ country_id?: number; id?: string | number; title_ru?: string; name?: string }> => {
+export const normalizeCountryOptions = (items: unknown): Array<{ country_id?: number; id?: string | number; title_ru?: string; name?: string; country_code?: string }> => {
   if (!Array.isArray(items)) return []
   return items
     .map((item) => {
@@ -77,7 +77,7 @@ export const normalizeCountryOptions = (items: unknown): Array<{ country_id?: nu
           id: value,
           name: value,
           title_ru: value,
-        } as { country_id?: number; id?: string | number; title_ru?: string; name?: string }
+        }
       }
       if (item && typeof item === 'object') {
         const record = item as Record<string, unknown>
@@ -85,13 +85,11 @@ export const normalizeCountryOptions = (items: unknown): Array<{ country_id?: nu
         const id = typeof record.id === 'string' || typeof record.id === 'number' ? record.id : undefined
         const titleRu = typeof record.title_ru === 'string' ? record.title_ru : undefined
         const name = typeof record.name === 'string' ? record.name : undefined
+        const countryCode = typeof record.country_code === 'string' && /^[a-z]{2}$/i.test(record.country_code.trim())
+          ? record.country_code.trim().toUpperCase()
+          : undefined
         if (countryId !== undefined || id !== undefined || titleRu || name) {
-          return { country_id: countryId, id, title_ru: titleRu, name } as {
-            country_id?: number
-            id?: string | number
-            title_ru?: string
-            name?: string
-          }
+          return { country_id: countryId, id, title_ru: titleRu, name, country_code: countryCode }
         }
       }
       return null

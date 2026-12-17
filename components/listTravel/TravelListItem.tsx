@@ -21,6 +21,7 @@ import ContentSafetyActions from '@/components/safety/ContentSafetyActions'
 import HiddenContentGate from '@/components/safety/HiddenContentGate'
 import { makeContentRef } from '@/types/contentSafety'
 import { useThemedColors } from '@/hooks/useTheme'
+import { localizeCountryNameList } from '@/utils/countryDisplayName'
 import { globalFocusStyles } from '@/styles/globalFocus'
 import { formatViewCount, shouldShowViewCount } from '@/components/travel/utils/travelHelpers'
 import { buildTravelCardDecisionMeta } from '@/components/listTravel/travelCardDecisionMeta'
@@ -45,6 +46,7 @@ import {
   resolveTravelAuthorName,
 } from './travelListItemHelpers'
 import { getTravelCardWebCover } from './travelCardCover'
+import { useCatalogCountryDictionary } from './useCatalogCountryDictionary'
 import { useTravelListItemNavigation } from './useTravelListItemNavigation'
 import { translate as i18nT } from '@/i18n'
 import { formatRatingValue } from '@/utils/ratingHelpers'
@@ -191,6 +193,7 @@ function TravelListItem({
 }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createTravelListItemStyles(colors), [colors])
+  const { countries: countryDictionary, locale } = useCatalogCountryDictionary()
 
   const {
     id,
@@ -263,11 +266,11 @@ function TravelListItem({
 
   const countries = useMemo(
     () =>
-      countryName
+      localizeCountryNameList(countryName, countryDictionary, locale)
         .split(',')
         .map((c) => c.trim())
         .filter(Boolean),
-    [countryName],
+    [countryDictionary, countryName, locale],
   )
 
   const engagementStats = travel.engagementStats

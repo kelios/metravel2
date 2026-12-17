@@ -1,10 +1,12 @@
-import { render } from '@testing-library/react-native';
+import { render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StyleSheet } from 'react-native';
 import type { ComponentProps } from 'react';
 import { AuthProvider } from '@/context/AuthContext';
 import { FavoritesProvider } from '@/context/FavoritesProvider';
+import { queryKeys } from '@/api/queryKeys';
 import TravelListItem from '@/components/listTravel/TravelListItem';
+import { i18n } from '@/i18n';
 import type { Travel } from '@/types/types';
 
 jest.mock('expo-router', () => {
@@ -278,6 +280,65 @@ describe('TravelListItem content & metadata', () => {
 
     expect(queryByTestId('author-rank-meta')).toBeNull();
     expect(queryByText('Эксперт')).toBeNull();
+  });
+
+  it('localizes the country chip from the dictionary and keeps the author title', async () => {
+    await i18n.changeLanguage('en');
+    const queryClient = createTestClient();
+    queryClient.setQueryData(queryKeys.filterOptions('en'), {
+      countries: [{ country_id: 3, title_ru: 'Беларусь', country_code: 'BY' }],
+      categories: [],
+      categoryTravelAddress: [],
+      companions: [],
+      complexity: [],
+      month: [],
+      over_nights_stay: [],
+      transports: [],
+      sortings: [],
+    });
+    const travel: Travel = { ...baseTravel, name: 'Замки Беларуси', countryName: 'Беларусь' };
+    const view = await render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <FavoritesProvider>
+            <TravelListItem travel={travel} currentUserId={null} isSuperuser={false} isMobile={false} />
+          </FavoritesProvider>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    try {
+      await waitFor(() => expect(view.getByText('Belarus')).toBeTruthy());
+      expect(view.getByText('Замки Беларуси')).toBeTruthy();
+      expect(view.queryByText('Беларусь')).toBeNull();
+    } finally {
+      await i18n.changeLanguage('ru');
+    }
+  });
+
+  it('updates the country chip when the dictionary arrives after the card', async () => {
+    await i18n.changeLanguage('en');
+    const queryClient = createTestClient();
+    const travel: Travel = { ...baseTravel, name: 'Замки Беларуси', countryName: 'Беларусь' };
+    const view = await render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <FavoritesProvider>
+            <TravelListItem travel={travel} currentUserId={null} isSuperuser={false} isMobile={false} />
+          </FavoritesProvider>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    try {
+      await waitFor(() => expect(view.getByText('Беларусь')).toBeTruthy());
+      queryClient.setQueryData(queryKeys.filterOptions('en'), {
+        countries: [{ country_id: 3, title_ru: 'Беларусь', country_code: 'BY' }],
+      });
+      await waitFor(() => expect(view.getByText('Belarus')).toBeTruthy());
+      expect(view.getByText('Замки Беларуси')).toBeTruthy();
+      expect(view.queryByText('Беларусь')).toBeNull();
+    } finally {
+      await i18n.changeLanguage('ru');
+    }
   });
 
   it('renders up to 2 countries inline and counts the hidden ones', async () => {
