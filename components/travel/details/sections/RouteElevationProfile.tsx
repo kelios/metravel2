@@ -67,8 +67,9 @@ export default function RouteElevationProfile({
   keyPointLabels,
 }: Props) {
   const transportLabels = useRouteTransportLabels(transportHints)
-  // Dictionary ids resolve after the profile's first frame. The chip occupies
-  // its own line immediately, so the later name does not grow the route block.
+  // Dictionary ids resolve after the profile's first frame. The chip is mounted
+  // at once at minHeight 32, so the name replaces a reserved box. A full-width
+  // row is not used: on a 390 plan it pushed the profile onto the 470px ceiling.
   const hasTransportHint = transportHints.some(hint => hint.trim().length > 0)
   const transportText = transportLabels.length > 0
     ? i18nT('travel:components.travel.details.sections.RouteElevationProfile.transport_83487c96', { value1: transportLabels.join(', ') })

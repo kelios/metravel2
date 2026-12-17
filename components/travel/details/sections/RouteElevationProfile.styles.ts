@@ -322,8 +322,12 @@ export const createRouteElevationProfileStyles = (colors: ThemedColors) =>
       color: colors.textMuted,
       lineHeight: 16,
     },
+    // Не `width: 100%`: в строке заголовка такая плашка переносится отдельно и
+    // на 390 доводит профиль плана ровно до потолка 470 px (#1671, #4243).
+    // Высоту держит сам чип (`transportWrap`), имя подставляется в ту же коробку.
     transportSlot: {
-      width: '100%',
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
       minHeight: 32,
     },
     transportWrap: {
