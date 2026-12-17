@@ -2,14 +2,16 @@ import Feather from '@expo/vector-icons/Feather'
 import { Link } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 
-import { Body, Eyebrow, Heading } from '@/components/ui/Typography'
+import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { GameStamp, GamesSection } from './GamesUi.web'
 import type { RoadQuiz } from './gamesMedia'
 
-const { radii, spacing } = DESIGN_TOKENS
+const { radii, spacing, touchTarget } = DESIGN_TOKENS
 const topicIcons = { belarus: 'map-pin', poland: 'map', world: 'globe' } as const
+const HINT_ID = 'games-quiz-hint'
 
 export default function RoadQuizSection({ quizzes }: { quizzes: RoadQuiz[] }) {
   const { t } = useTranslation()
@@ -19,65 +21,60 @@ export default function RoadQuizSection({ quizzes }: { quizzes: RoadQuiz[] }) {
     poland: t('gamesStatic:quizPoland'),
     world: t('gamesStatic:quizWorld'),
   }
+  const hasQuizzes = quizzes.length > 0
 
   return (
-    <View style={styles.section}>
-      <View style={styles.group}>
-        <Eyebrow color={colors.primaryText}>{t('gamesStatic:roadTitle')}</Eyebrow>
-        <Heading level={2}>{t('gamesStatic:quizTitle')}</Heading>
-      </View>
-      {quizzes.length > 0 ? (
-        <>
-          <Body muted>{t('gamesStatic:quizNote')}</Body>
-          <View style={styles.topics}>
-            {quizzes.map(quiz => (
-              <Link
-                key={quiz.id}
-                href={`/games?quiz=${quiz.id}`}
-                target="_blank"
-                rel="noopener"
-                asChild
-              >
-                <a aria-describedby="games-quiz-new-tab" style={topicLinkStyle}>
-                  <View style={[styles.topic, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                    <View aria-hidden style={[styles.stamp, { backgroundColor: colors.primarySoft }]}>
-                      <Feather name={topicIcons[quiz.id]} size={22} color={colors.primaryDark} />
-                    </View>
-                    <Body variant="strong" style={styles.topicName}>{topicNames[quiz.id]}</Body>
-                    <Feather name="arrow-up-right" size={18} color={colors.primaryDark} aria-hidden />
-                  </View>
-                </a>
-              </Link>
-            ))}
-          </View>
-          <Body nativeID="games-quiz-new-tab" variant="small" muted>{t('gamesStatic:quizNewTab')}</Body>
-        </>
+    <GamesSection
+      icon="help-circle"
+      title={t('gamesStatic:quizTitle')}
+      hint={hasQuizzes ? t('gamesStatic:quizCatalogNote') : undefined}
+      hintId={HINT_ID}
+    >
+      {hasQuizzes ? (
+        <View style={styles.topics}>
+          {quizzes.map(quiz => (
+            <Link
+              key={quiz.id}
+              href={`/games?quiz=${quiz.id}`}
+              target="_blank"
+              rel="noopener"
+              asChild
+            >
+              <a aria-describedby={HINT_ID} style={topicLinkStyle}>
+                <View style={[styles.topic, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                  <GameStamp icon={topicIcons[quiz.id]} small />
+                  <Body variant="strong" style={styles.topicName}>{topicNames[quiz.id]}</Body>
+                  <Feather name="arrow-up-right" size={18} color={colors.primaryDark} aria-hidden />
+                </View>
+              </a>
+            </Link>
+          ))}
+        </View>
       ) : <Body muted>{t('gamesStatic:roadEmpty')}</Body>}
-    </View>
+    </GamesSection>
   )
 }
 
 const topicLinkStyle = {
   display: 'flex',
-  flex: '1 1 210px',
+  flex: '1 1 200px',
   minWidth: 0,
   borderRadius: radii.lg,
   textDecoration: 'none',
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.sm },
-  group: { gap: spacing.xs },
   topics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   topic: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    minHeight: touchTarget.minHeight + spacing.sm,
     borderRadius: radii.lg,
     borderWidth: 1,
-    padding: spacing.md,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
-  stamp: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
   topicName: { flex: 1, minWidth: 0 },
 })

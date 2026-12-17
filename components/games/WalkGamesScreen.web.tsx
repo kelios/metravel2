@@ -20,13 +20,16 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 import GamesPdfButton from './GamesPdfButton'
+import { GameStamp, GamesSection, gameCardStyles } from './GamesUi.web'
 import RoadQuizScreen from './RoadQuizScreen'
 import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
 import { readGameSession } from './gameSessionStorage'
-import { useGamesMediaManifest, type WalkDeck } from './gamesMedia'
+import { useGamesMediaManifest, type RouteTaskEdition, type WalkDeck } from './gamesMedia'
 
-const { radii, spacing, touchTarget } = DESIGN_TOKENS
+const { spacing } = DESIGN_TOKENS
+// Три карточки в ряд с кнопками «Играть» и «PDF» в одну строку.
+const CATALOG_MAX_WIDTH = 1200
 /** Язык содержания игр; оговорку о нём показываем, только когда интерфейс на другом языке (#4297). */
 const GAMES_CONTENT_LOCALE = 'ru'
 
@@ -42,6 +45,31 @@ function useResumableDeck(decks: WalkDeck[] | undefined) {
   }, [decks])
   const leaveRound = useCallback((id: string) => setDeck(current => current?.id === id ? null : current), [])
   return [deck, leaveRound] as const
+}
+
+function RouteTaskCard({ edition }: { edition: RouteTaskEdition }) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
+
+  return (
+    <LinkPressable
+      href={`${edition.travelPath}#description` as Href}
+      style={[gameCardStyles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+    >
+      <View style={gameCardStyles.head}>
+        <GameStamp icon="flag" tone="info" />
+        <View style={gameCardStyles.headText}>
+          <Body variant="small" muted>{t('gamesStatic:routeTasksTitle')}</Body>
+          <Heading level={3} lang={edition.locale} style={gameCardStyles.title}>{edition.title}</Heading>
+        </View>
+      </View>
+      <Body variant="small">{t('gamesStatic:routeTasksCardNote')}</Body>
+      <View style={[gameCardStyles.footer, styles.linkRow]}>
+        <Body variant="strong" color={colors.primaryText}>{t('gamesStatic:routeOpen')}</Body>
+        <Feather name="arrow-right" size={18} color={colors.primaryText} aria-hidden />
+      </View>
+    </LinkPressable>
+  )
 }
 
 function scrollToDeck(id: string) {
@@ -80,28 +108,19 @@ export default function WalkGamesScreen() {
           ogType="website"
         />
       )}
-      <ResponsiveContainer maxWidth={isQuiz ? 800 : 'lg'} style={styles.content}>
+      <ResponsiveContainer maxWidth={isQuiz ? 800 : CATALOG_MAX_WIDTH} style={isQuiz ? styles.content : styles.catalog}>
         {!isQuiz && (
-          <View style={[styles.hero, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
-            <View aria-hidden style={[styles.compassOuter, { borderColor: colors.primary }]}>
-              <View style={[styles.compassInner, { borderColor: colors.primary }]}>
-                <Feather name="compass" size={76} color={colors.primaryDark} />
-              </View>
-            </View>
-            <View style={styles.heroText}>
-              <Heading level={1}>{title}</Heading>
-              <Body>{t('gamesStatic:description')}</Body>
-            </View>
+          <View style={styles.header}>
+            <Heading level={1}>{title}</Heading>
+            <Body muted>{t('gamesStatic:subtitle')}</Body>
           </View>
         )}
 
         {isPending && <Body aria-live="polite">{isQuiz ? t('gamesStatic:quizLoading') : t('gamesStatic:loading')}</Body>}
         {!data && isError && (
-          <View style={styles.group}>
+          <View style={styles.error}>
             <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
-            <View style={styles.action}>
-              <Button label={t('gamesStatic:retry')} variant="outline" onPress={() => { void refetch() }} />
-            </View>
+            <Button label={t('gamesStatic:retry')} variant="outline" onPress={() => { void refetch() }} />
           </View>
         )}
 
@@ -117,53 +136,50 @@ export default function WalkGamesScreen() {
               </View>
             )}
             <RoadQuizSection quizzes={data.quizzes} />
-            <View style={[styles.group, styles.divided, { borderColor: colors.border }]}>
-              <Heading level={2}>{t('gamesStatic:walkTitle')}</Heading>
-              {data.decks.length === 0 && data.routeTasks.length === 0 && <Body muted>{t('gamesStatic:walkEmpty')}</Body>}
-              {data.decks.length > 0 && (
-                <>
-                  {showContentLanguageNote && <Body muted>{t('gamesStatic:walkNote')}</Body>}
-                  <View style={styles.decks}>
-                    {data.decks.map(deck => <WalkDeckPanel key={deck.dataUrl} deck={deck} onLeaveRound={leaveDeckRound} />)}
-                  </View>
-                </>
-              )}
-              {data.routeTasks.length > 0 && (
-                <>
-                  <Heading level={3}>{t('gamesStatic:routeTasksTitle')}</Heading>
-                  <Body muted>{t('gamesStatic:routeTasksNote')}</Body>
-                  {data.routeTasks.map(edition => (
-                    <LinkPressable
-                      key={edition.id}
-                      href={`${edition.travelPath}#description` as Href}
-                      style={{ ...styles.book, minHeight: touchTarget.minHeight, backgroundColor: colors.surface, borderColor: colors.border }}
-                    >
-                      <Body lang={edition.locale} style={{ color: colors.primaryText }}>{edition.title}</Body>
-                    </LinkPressable>
-                  ))}
-                </>
-              )}
-            </View>
 
-            <View style={[styles.group, styles.divided, { borderColor: colors.border }]}>
-              <Heading level={2}>{t('gamesStatic:printTitle')}</Heading>
-              <Heading level={3}>{t('gamesStatic:coloringTitle')}</Heading>
-              {showContentLanguageNote && <Body muted>{t('gamesStatic:note')}</Body>}
-              {data.collections.length === 0 && <Body>{t('gamesStatic:empty')}</Body>}
-              {data.collections.map(book => (
-                <View key={book.id} style={[styles.book, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                  <Heading level={4} lang="ru">{book.title}</Heading>
-                  <Body muted>{t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })}</Body>
-                  <View style={styles.action}>
-                    <GamesPdfButton
-                      url={book.pdfUrl}
-                      label={t('gamesStatic:downloadBook')}
-                      analytics={{ activityId: book.id, kind: 'coloring', source: 'catalog', asset: 'book' }}
-                    />
+            <GamesSection
+              icon="map"
+              title={t('gamesStatic:walkTitle')}
+              hint={data.decks.length > 0 ? t('gamesStatic:walkNote') : undefined}
+            >
+              {data.decks.length === 0 && data.routeTasks.length === 0
+                ? <Body muted>{t('gamesStatic:walkEmpty')}</Body>
+                : (
+                  <View style={gameCardStyles.grid}>
+                    {data.decks.map(deck => <WalkDeckPanel key={deck.dataUrl} deck={deck} onLeaveRound={leaveDeckRound} />)}
+                    {data.routeTasks.map(edition => <RouteTaskCard key={edition.id} edition={edition} />)}
                   </View>
+                )}
+            </GamesSection>
+
+            <GamesSection icon="printer" title={t('gamesStatic:printTitle')} hint={t('gamesStatic:printNote')}>
+              {data.collections.length === 0 ? <Body muted>{t('gamesStatic:empty')}</Body> : (
+                <View style={gameCardStyles.grid}>
+                  {data.collections.map(book => (
+                    <View
+                      key={book.id}
+                      style={[gameCardStyles.card, styles.book, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    >
+                      <View style={[gameCardStyles.head, styles.bookInfo]}>
+                        <GameStamp icon="edit-3" tone="success" />
+                        <View style={gameCardStyles.headText}>
+                          <Heading level={3} lang="ru" style={gameCardStyles.title}>{book.title}</Heading>
+                          <Body variant="small" muted>{t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })}</Body>
+                        </View>
+                      </View>
+                      <GamesPdfButton
+                        url={book.pdfUrl}
+                        label={t('gamesStatic:downloadBook')}
+                        analytics={{ activityId: book.id, kind: 'coloring', source: 'catalog', asset: 'book' }}
+                      />
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
+              )}
+            </GamesSection>
+
+            {/* Одна оговорка о языке содержания вместо подписи в каждом разделе (#4297). */}
+            {showContentLanguageNote && <Body variant="small" muted>{t('gamesStatic:languageNote')}</Body>}
           </>
         ))}
       </ResponsiveContainer>
@@ -173,36 +189,11 @@ export default function WalkGamesScreen() {
 
 const styles = StyleSheet.create({
   content: { gap: spacing.xl, paddingTop: spacing.md },
-  hero: {
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    padding: spacing.lg,
-    overflow: 'hidden',
-  },
-  heroText: { maxWidth: 540, gap: spacing.xs },
-  compassOuter: {
-    position: 'absolute',
-    right: -28,
-    top: -48,
-    width: 224,
-    height: 224,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    opacity: 0.3,
-  },
-  compassInner: {
-    width: 168,
-    height: 168,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  group: { gap: spacing.sm },
-  divided: { borderTopWidth: 1, paddingTop: spacing.lg },
-  decks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.md },
-  book: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderRadius: radii.lg },
+  catalog: { gap: spacing.lg, paddingTop: spacing.md },
+  header: { gap: spacing.xs },
+  error: { gap: spacing.sm, alignItems: 'flex-start' },
   action: { alignSelf: 'flex-start' },
+  linkRow: { gap: spacing.xs },
+  book: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
+  bookInfo: { flexGrow: 1, flexBasis: 240 },
 })

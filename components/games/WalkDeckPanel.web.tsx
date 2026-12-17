@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View, type ViewInstance } from 'react-native'
 
+import Feather from '@expo/vector-icons/Feather'
 import Button from '@/components/ui/Button'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -11,6 +12,7 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import { confirmAction } from '@/utils/confirmAction'
 import { trackGameOpen } from '@/utils/gameAnalytics'
 import GamesPdfButton from './GamesPdfButton'
+import { GameStamp, gameCardStyles } from './GamesUi.web'
 import { useWalkCards, type WalkCard, type WalkDeck } from './gamesMedia'
 import { advanceWalkRound, canResumeWalkRound, startWalkRound, restoreWalkRound } from './walkRound'
 
@@ -169,19 +171,36 @@ export default function WalkDeckPanel({ deck, onLeaveRound }: { deck: WalkDeck; 
   }
 
   return (
-    <View testID={`walk-game-deck-${id}`} nativeID={`walk-game-deck-${id}`} ref={deckRef} tabIndex={-1} style={[styles.deck, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Body variant="small" muted>{kids ? t('gamesStatic:kids') : t('gamesStatic:adults')}</Body>
-      <Heading level={3} lang="ru">{deckTitle}</Heading>
+    <View
+      testID={`walk-game-deck-${id}`}
+      nativeID={`walk-game-deck-${id}`}
+      ref={deckRef}
+      tabIndex={-1}
+      style={[gameCardStyles.card, view === 'round' && styles.playing, { backgroundColor: colors.surface, borderColor: colors.border }]}
+    >
+      <View style={gameCardStyles.head}>
+        <GameStamp icon={kids ? 'smile' : 'users'} tone={kids ? 'warning' : 'accent'} />
+        <View style={gameCardStyles.headText}>
+          <Body variant="small" muted>{kids ? t('gamesStatic:kids') : t('gamesStatic:adults')}</Body>
+          <Heading level={3} lang="ru" style={gameCardStyles.title}>{deckTitle}</Heading>
+        </View>
+      </View>
       {sessionMounted && <WalkSession deck={deck} visible={view === 'round'} openRequest={openRequest} onBack={() => changeSession('description')} />}
       {view !== 'round' && (
         <>
           <Body variant="small" muted>{kids ? t('gamesStatic:kidsMeta') : t('gamesStatic:adultsMeta')}</Body>
-          <Body>{kids ? t('gamesStatic:kidsRules') : t('gamesStatic:adultsRules')}</Body>
-          <View style={styles.actions}>
-            <Button label={playLabel} accessibilityLabel={actionName(playLabel)} onPress={() => changeSession('round')} />
+          <Body variant="small">{kids ? t('gamesStatic:kidsRules') : t('gamesStatic:adultsRules')}</Body>
+          <View style={gameCardStyles.footer}>
+            <Button
+              label={playLabel}
+              accessibilityLabel={actionName(playLabel)}
+              size="sm"
+              icon={<Feather name="play" size={16} color={colors.textOnPrimary} />}
+              onPress={() => changeSession('round')}
+            />
             <GamesPdfButton
               url={deck.pdfUrl}
-              label={pdfLabel}
+              label={t('gamesStatic:pdfShort')}
               accessibilityLabel={actionName(pdfLabel)}
               variant="outline"
               analytics={{ activityId: id, kind: 'deck', source: 'catalog', asset: 'deck' }}
@@ -194,7 +213,8 @@ export default function WalkDeckPanel({ deck, onLeaveRound }: { deck: WalkDeck; 
 }
 
 const styles = StyleSheet.create({
-  deck: { flexGrow: 1, flexBasis: 340, minWidth: 0, gap: spacing.sm, borderRadius: radii.lg, borderWidth: 1, padding: spacing.md },
+  /** Идущий раунд занимает всю ширину ряда: карточке заданий и кнопкам нужно место. */
+  playing: { flexBasis: '100%' },
   card: { gap: spacing.sm, borderRadius: radii.md, borderWidth: 1, padding: spacing.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 })

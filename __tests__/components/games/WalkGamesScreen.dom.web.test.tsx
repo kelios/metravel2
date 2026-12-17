@@ -89,7 +89,7 @@ it('offers to continue a deck round of this tab at the top of the hub (#4297)', 
   try {
     render(createElement(WalkGamesScreen))
     const resume = screen.getByRole('button', { name: 'Продолжить игру: Город на двоих' })
-    expect(resume.compareDocumentPosition(screen.getByRole('heading', { level: 2, name: 'На прогулке' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(resume.compareDocumentPosition(screen.getByRole('heading', { level: 2, name: translate('gamesStatic:walkTitle') })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(resume)
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
     expect(document.activeElement).toBe(target)
@@ -102,7 +102,7 @@ it('offers to continue a deck round of this tab at the top of the hub (#4297)', 
   }
 })
 
-it('states the Russian content language only when the interface is in another language (#4297)', () => {
+it('states the Russian content language once, only when the interface is in another language (#4297)', () => {
   const languageNotes = () => screen().queryAllByText(/на русском|in Russian|по-русски/i)
   const screen = () => testDom.screen
   testDom.render(createElement(WalkGamesScreen))
@@ -111,9 +111,9 @@ it('states the Russian content language only when the interface is in another la
 
   mockLocale = 'en'
   testDom.render(createElement(WalkGamesScreen))
-  expect(screen().getByText(translate('gamesStatic:note'))).toBeTruthy()
-  expect(screen().getByText(translate('gamesStatic:walkNote'))).toBeTruthy()
+  // Одна строка на весь каталог, а не подпись в каждом разделе.
+  expect(screen().getAllByText(translate('gamesStatic:languageNote'))).toHaveLength(1)
   // Русские тексты, которые хаб и статья показывают всегда, о языке не говорят.
-  const alwaysShown = Object.entries(ru).filter(([key]) => key !== 'note' && key !== 'walkNote')
+  const alwaysShown = Object.entries(ru).filter(([key]) => key !== 'languageNote')
   expect(alwaysShown.filter(([, text]) => /русск/i.test(text))).toEqual([])
 })

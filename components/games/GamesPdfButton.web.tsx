@@ -1,8 +1,10 @@
+import Feather from '@expo/vector-icons/Feather'
 import { useState } from 'react'
 import { View } from 'react-native'
 
 import Button from '@/components/ui/Button'
 import { Body } from '@/components/ui/Typography'
+import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { startBrowserFileDownload } from '@/utils/externalLinks'
 import { trackGamePdfDownload, type GameKind, type GamePdfAsset, type GameSource } from '@/utils/gameAnalytics'
@@ -13,6 +15,7 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
   url: string; label: string; accessibilityLabel?: string; variant?: 'primary' | 'outline'; analytics: PdfAnalytics
 }) {
   const { t } = useTranslation()
+  const colors = useThemedColors()
   const [status, setStatus] = useState<'idle' | 'started' | 'failed'>('idle')
 
   function download() {
@@ -23,7 +26,14 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
 
   return (
     <View>
-      <Button label={label} accessibilityLabel={accessibilityLabel} variant={variant} onPress={download} />
+      <Button
+        label={label}
+        accessibilityLabel={accessibilityLabel}
+        variant={variant}
+        size="sm"
+        icon={<Feather name="download" size={16} color={variant === 'outline' ? colors.text : colors.textOnPrimary} />}
+        onPress={download}
+      />
       {status === 'failed' && <Body accessibilityRole="alert">{t('gamesStatic:pdfError')}</Body>}
       {/* #4297: браузер качает файл без смены экрана — подтверждение объявляется рядом с кнопкой. */}
       <Body variant="small" muted aria-live="polite">{status === 'started' ? t('gamesStatic:pdfStarted') : ''}</Body>
