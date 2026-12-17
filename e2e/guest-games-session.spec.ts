@@ -2,6 +2,9 @@ import type { BrowserContext, Locator } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { seedNecessaryConsent } from './helpers/storage'
 import { viewportProfile } from './helpers/mobileProfile'
+import { waitForMoreSheetController } from './helpers/chrome'
+import { gamesStaticResources as ruGames } from '@/i18n/locales/ru/static/games_static'
+import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 
 const revision = 'games-qa'
 const media = '/travel-games-media/' + revision
@@ -148,3 +151,64 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     } finally { await context.close() }
   })
 }
+
+// #4295: после ответа основное действие раунда не уходит под плавающий нижний док телефона.
+test('@smoke RU road quiz keeps the next-step button above the bottom dock after an answer at 390px (#4295)', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 390, height: 844 }, true) })
+  try {
+    await setup(context, 'ru')
+    // Реальные вопросы с пояснением и источником уносят кнопку ниже сгиба; короткая заглушка этого не воспроизводит.
+    const longExplanation = Array.from({ length: 12 }, () => 'Ответ для проверки игры в дороге.').join(' ')
+    await context.route('**' + media + '/poland.json', route => route.fulfill({
+      json: { schemaVersion: 1, id: 'poland', locale: 'ru', title: 'Польша: викторина', questions: Array.from({ length: 10 }, (_, index) => ({
+        id: 'q' + (index + 1), prompt: 'Вопрос о Польше ' + (index + 1),
+        choices: [{ id: 'salt', label: 'Каменная соль' }, { id: 'iron', label: 'Железо' }, { id: 'gold', label: 'Золото' }],
+        correctChoiceId: 'salt', explanation: longExplanation, sourceUrl: 'https://example.test/poland',
+      })) },
+    }))
+    const page = await context.newPage()
+    await page.goto('/games?quiz=poland', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByRole('heading', { name: 'Вопрос о Польше 1', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Каменная соль', exact: true }).tap()
+    await expect(page.getByRole('heading', { name: 'Верно!' })).toBeVisible()
+    const next = page.getByRole('button', { name: 'Следующий вопрос' })
+    const dock = page.getByTestId('footer-dock-wrapper')
+    await expect(next).toBeVisible()
+    await expect(dock).toBeVisible()
+    // Прокрутка к действию — плавная/асинхронная: геометрия сходится в условии, а не по sleep.
+    await expect.poll(async () => {
+      const [button, panel] = await Promise.all([next.boundingBox(), dock.boundingBox()])
+      if (!button || !panel) return 'no-box'
+      const viewportHeight = page.viewportSize()!.height
+      const overlap = Math.min(button.y + button.height, panel.y + panel.height) - Math.max(button.y, panel.y)
+      const fullyVisible = button.y >= 0 && button.y + button.height <= viewportHeight
+      return overlap <= 0 && fullyVisible && button.y + button.height <= panel.y ? 'clear' : `overlap=${overlap} button=${button.y}-${button.y + button.height} dock=${panel.y}`
+    }, { timeout: 5_000 }).toBe('clear')
+  } finally { await context.close() }
+})
+
+// #4296: SSR-заголовок `/games` не должен теряться при клиентском переходе без перезагрузки.
+test('@smoke games tab title is set after a client-side navigation to /games at 390px (#4296)', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 390, height: 844 }, true) })
+  try {
+    await setup(context, 'ru')
+    const page = await context.newPage()
+    const expected = resolveStaticRouteSeo('/games', (key: string) => ruGames[key.replace('gamesStatic:', '') as keyof typeof ruGames] as string)!.title
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    expect(await page.title()).not.toBe(expected)
+    await page.evaluate(() => { (window as unknown as { __clientNavMarker: boolean }).__clientNavMarker = true })
+    // Раздел игр — в листе «Ещё» нижнего дока телефона: ссылка внутри сайта, не `goto`.
+    // Лист открывается одним тапом после готовности контроллера (#3849): повтор тапа скрыл бы потерянный первый.
+    const gamesItem = page.getByTestId('footer-more-item-games')
+    await waitForMoreSheetController(page)
+    await page.getByTestId('footer-dock-wrapper').getByTestId('footer-item-more').tap()
+    await expect(gamesItem).toBeVisible()
+    await gamesItem.tap()
+    await expect(page).toHaveURL(/\/games$/)
+    // Заголовок есть и в шапке экрана, и в теле страницы: достаточно любого из них.
+    await expect(page.getByRole('heading', { level: 1, name: ruGames.title }).first()).toBeVisible()
+    await expect.poll(() => page.title(), { timeout: 5_000 }).toBe(expected)
+    // Переход клиентский: маркер окна пережил навигацию, документ не перезагружался.
+    expect(await page.evaluate(() => (window as unknown as { __clientNavMarker?: boolean }).__clientNavMarker)).toBe(true)
+  } finally { await context.close() }
+})
