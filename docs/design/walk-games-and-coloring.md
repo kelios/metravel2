@@ -1,6 +1,6 @@
 # Игры и викторины. Схема экранов
 
-Первый выпуск для мобильного и десктопного сайта. Подробные сценарии и границы выпуска описаны в `openspec/changes/add-walk-games/implementation.md`.
+Первый выпуск для мобильного и десктопного сайта. Подробные сценарии и границы выпуска описаны в `openspec/changes/archive/2026-12-17-add-walk-games/implementation.md`; действующие требования — `openspec/specs/walk-games/spec.md`, карта фичи — `docs/features/games.md`.
 
 ## Каталог `/games`
 

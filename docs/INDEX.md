@@ -67,6 +67,10 @@
 - `docs/features/achievements.md` — достижения: значки, ранги, XP, peer- и
   редкие награды, gamification-прогрессия;
 - `docs/features/trips.md` — совместные поездки, заявки и планировщик маршрута;
+- `docs/features/games.md` — игры и занятия в поездке: что есть на проде в `/games`,
+  целевая модель каталога занятий (сущность, API, адреса и рендер, блок занятий,
+  платформы, прогресс, события) и границы; контракт —
+  `openspec/changes/add-game-activity-catalog/`;
 - `docs/features/article.md` — rich-text тело статьи: редактор, санитизация,
   черновики, SSG-подача и SEO;
 - `docs/features/export.md` — PDF-книга, печатная версия квеста и выгрузка
