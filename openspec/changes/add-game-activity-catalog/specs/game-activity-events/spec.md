@@ -6,12 +6,12 @@ Defines the measurement of the games section: the funnel events from seeing a sl
 
 ### Requirement: Funnel event vocabulary
 
-The section SHALL report the funnel `game_slot_impression` → `game_slot_click` → `game_open` → `game_start` → `game_complete`, plus `game_pdf_download` and `game_catalog_filter`. Every event SHALL carry `activity_id` (the activity slug, or the manifest identifier for activities read from the manifest), `kind` and `source`, where `source` is one of `catalog`, `article`, `direct`, `slot`, `offline`, `qr`. Slot events SHALL also carry `placement`, `context_type`, `context_id` and, for the impression, `activities_count` and `kinds`; a click SHALL carry `position`. The events already sent by the first release SHALL keep their names, parameters and meaning. An impression SHALL be sent once per slot and context when the slot is actually shown. Events SHALL obey the visitor's analytics consent, and SHALL NOT carry a name, an age, or any parameter about a child; a catalog filter event for the age filter SHALL carry no value.
+The section SHALL report the funnel `game_slot_impression` → `game_slot_click` → `game_open` → `game_start` → `game_complete`, plus `game_pdf_download` and `game_catalog_filter`. Every event SHALL carry `source`, and every event about one activity (`game_slot_click`, `game_open`, `game_start`, `game_complete`, `game_pdf_download`) SHALL also carry `activity_id` (the activity slug, or the manifest identifier for activities read from the manifest) and `kind`; `game_slot_impression` and `game_catalog_filter` describe a slot or a filter rather than one activity and SHALL NOT carry `activity_id`. Here `source` is one of `catalog`, `article`, `direct`, `slot`, `offline`, `qr`. Slot events SHALL also carry `placement`, `context_type`, `context_id` and, for the impression, `activities_count` and `kinds`; a click SHALL carry `position`. The events already sent by the first release SHALL keep their names, parameters and meaning. An impression SHALL be sent once per slot and context when the slot is actually shown. Events SHALL obey the visitor's analytics consent, and SHALL NOT carry a name, an age, or any parameter about a child; a catalog filter event for the age filter SHALL carry no value.
 
 #### Scenario: A reader plays a game from an article
 
 - **WHEN** a consenting reader sees the slot in an article, selects a quiz, answers the first question and finishes the round
-- **THEN** `game_slot_impression`, `game_slot_click`, `game_open`, `game_start` and `game_complete` are sent in this order with the same `activity_id`
+- **THEN** one `game_slot_impression` for the slot is sent first, without `activity_id`, and then `game_slot_click`, `game_open`, `game_start` and `game_complete` are sent in this order with the same `activity_id`
 
 #### Scenario: A slot with nothing to show
 

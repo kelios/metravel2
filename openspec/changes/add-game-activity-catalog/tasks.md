@@ -10,7 +10,7 @@ Board cards carry status, dependencies and the Done gate; this list links each r
 
 ## 2. Server side, in release order (`area=back`, read-only here)
 
-- [ ] 2.1 #4269 — nginx: the loader address `/_expo/loaders/(tabs)/games/<slug>` reaches the web renderer on production (separate nginx Ops release); media file types stay `json | pdf | webp`.
+- [x] 2.1 #4269 — nginx: the loader address `/_expo/loaders/(tabs)/games/<slug>` reaches the web renderer on production (separate nginx Ops release); media file types stay `json | pdf | webp`.
 - [ ] 2.2 #4277 — `games` application: models, admin, `GET /api/games/activities/`, `/{slug}/`, `/for/`, the counter `POST …/events/`, `activities_count` in the article detail, reserved-word validation, quiet-target list, import of manifest v1; production probe of every scenario of `game-activity-catalog` → "Catalog list read contract", "Activity detail read contract", "Content language selection" and `game-activity-slot` → "Activities for a context".
 - [ ] 2.3 #4301 — document `/games/<slug>` through the SSR gateway (depends on #4277, blocks #4272) — gateway view in `games` with the publication check and the category words, internal renderer location in nginx; production probe: published slug and category word 200 with `x-metravel-ssr-source`, unknown name 404, withdrawn activity 404 with an old validator.
 - [ ] 2.4 #4299 — `/games` and, once they exist, activity and category addresses in the production sitemap.

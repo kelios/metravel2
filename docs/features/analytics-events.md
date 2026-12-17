@@ -316,7 +316,11 @@ Session storage используется только при согласии н
 Модуль `utils/gameAnalytics.ts`; его импортируют только игровые web-чанки
 (`components/games/*.web.tsx`), стартовый бандл главной он не трогает.
 Общие параметры каждого события: `event_category=games`, `event_label` =
-источник, `activity_id`, `kind` (`quiz|deck|coloring|route-tasks`), `source`.
+источник, `source`. События об одном занятии (`game_open`, `game_start`,
+`game_complete`, `game_pdf_download`) несут ещё `activity_id` и `kind`
+(`quiz|deck|coloring|route-tasks`); запланированные `game_catalog_filter` и
+`game_slot_impression` описывают фильтр и слот, а не одно занятие, и
+`activity_id` не несут.
 Источник сегодня один из трёх: `catalog` (каталог `/games`), `article` (статья
 о маршруте), `direct` (прямой заход). Викторина открывается из каталога в
 новой вкладке, поэтому её источник определяется по `document.referrer`
@@ -331,7 +335,7 @@ Session storage используется только при согласии н
 | `game_start` | отправляется | первый ход игрока в смонтированном раунде (ответ, «Выполнили», «Пропустить», переход к финалу) | `edition` (адрес данных выпуска), `resumed` (раунд восстановлен из вкладки) | `queueAnalyticsEvent` |
 | `game_complete` | отправляется | переход к итогу: «Посмотреть результат» в викторине, «Завершить игру» в колоде | `edition`, `score`, `total`, `duration_bucket` (`lt_2m`, `2_5m`, `5_15m`, `15_30m`, `gte_30m` от первого хода), `replay` (раунд после «Начать заново»/«Сыграть ещё раз»), `guest` | `queueAnalyticsEvent` |
 | `game_pdf_download` | отправляется | браузер начал скачивание PDF (книжка, лист, колода) | `asset` (`book`/`sheet`/`deck`), `method=download` | `sendAnalyticsEvent` |
-| `game_catalog_filter` | запланировано | фильтра в каталоге игр нет; событие появится вместе с ним | `filter`, `value`, `results_count` | — |
+| `game_catalog_filter` | запланировано | фильтра в каталоге игр нет; событие появится вместе с ним | `filter`, `value` (у фильтра по возрасту значение не передаётся), `results_count` | — |
 
 Задания по маршруту (`route-tasks`) в этом выпуске событий не отправляют.
 Раунд колоды, восстановленный после перезагрузки, даёт `game_start` с

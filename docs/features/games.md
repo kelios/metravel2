@@ -69,15 +69,16 @@ TravelDetailsContentSection
  └─ TravelColoringSlot   → TravelColoringSheets.web
 ```
 
-| Файл | LOC | Зона ответственности |
-|------|-----|---------------------|
-| `components/games/gamesMedia.ts` | 318 | строгие парсеры манифеста и выпусков, хуки React Query |
-| `components/games/RoadQuizScreen.web.tsx` | 271 | раунд викторины, итог, восстановление |
-| `components/games/WalkGamesScreen.web.tsx` | 208 | хаб, head страницы, «Продолжить игру» |
-| `components/games/WalkDeckPanel.web.tsx` | 200 | колода: описание, раунд, финал |
-| `components/games/quizRound.ts`, `walkRound.ts`, `routeTaskStops.ts` | 36 / 54 / 16 | чистая логика раунда и остановок |
-| `components/games/gameSessionStorage.ts`, `routeTaskProgress.ts` | 31 / 21 | хранение раунда и отметок в браузере |
-| `utils/gameAnalytics.ts` | 95 | события воронки; импортируется только из игровых чанков |
+| Файл | Зона ответственности |
+|------|---------------------|
+| `components/games/gamesMedia.ts` | строгие парсеры манифеста и выпусков, хуки React Query |
+| `components/games/RoadQuizScreen.web.tsx` | раунд викторины, итог, восстановление |
+| `components/games/WalkGamesScreen.web.tsx` | хаб, head страницы, «Продолжить игру» |
+| `components/games/WalkDeckPanel.web.tsx` | колода: описание, раунд, финал |
+| `components/games/GamesUi.web.tsx` | общие элементы каталога: раздел с иконкой (`GamesSection`), значок (`GameStamp`), стили единой карточки |
+| `components/games/quizRound.ts`, `walkRound.ts`, `routeTaskStops.ts` | чистая логика раунда и остановок |
+| `components/games/gameSessionStorage.ts`, `routeTaskProgress.ts` | хранение раунда и отметок в браузере |
+| `utils/gameAnalytics.ts` | события воронки; импортируется только из игровых чанков |
 
 ## Данные
 
