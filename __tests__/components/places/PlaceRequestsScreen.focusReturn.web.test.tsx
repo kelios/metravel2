@@ -110,6 +110,22 @@ it('returns focus to «Подробнее о месте» of the place that was 
   await waitFor(() => expect(document.activeElement).toBe(readMore(vetka.id)))
 })
 
+it('opens the list from a focus link and brings that card into view (#4160)', async () => {
+  const scroll = jest.fn()
+  const original = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = scroll
+  mockParams = { source: 'author_page', focus: vetka.id }
+  try {
+    await renderScreen()
+    await waitFor(() => expect(readMore(vetka.id)).not.toBeNull())
+    expect(backButton()).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(readMore(vetka.id)))
+    expect(scroll).toHaveBeenCalled()
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original
+  }
+})
+
 it('falls back to the collection heading when the place is not in the restored list', async () => {
   await openDetailAndGoBack({ source: 'web', region: 'brest' })
   await waitFor(() => expect(readMore(brest.id)).not.toBeNull())

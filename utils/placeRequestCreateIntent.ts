@@ -70,10 +70,12 @@ export function getPlaceRequestDraftScope(
 
 export function buildPlaceRequestsHref(
   source: PlaceContributionSource,
-  selection: { region?: string | null; requestId?: string | null } = {},
+  selection: { region?: string | null; requestId?: string | null; focusId?: string | null } = {},
 ): string {
   const query = new URLSearchParams({ source })
   if (selection.region) query.set('region', selection.region)
+  // `request` opens one card. `focus` stays on the list and brings that card into view.
   if (selection.requestId) query.set('request', selection.requestId)
+  else if (selection.focusId) query.set('focus', selection.focusId)
   return `${PLACE_REQUESTS_PATH}?${query}`
 }

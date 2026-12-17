@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 
 import { getErrorStatus } from '@/api/parsers/apiResponseParser';
 import DraftRecoveryDialog from '@/components/travel/DraftRecoveryDialog';
@@ -34,6 +34,7 @@ import {
   rememberPlaceContributionAuth,
   trackPlaceContribution,
 } from '@/utils/placeContributionAnalytics'
+import { buildPlaceRequestsHref } from '@/utils/placeRequestCreateIntent'
 
 
 type Colors = UpsertTravelController['colors'];
@@ -54,6 +55,7 @@ interface EmptyStateAction {
   accessibilityLabel: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary';
+  testID?: string;
 }
 
 interface EmptyStateProps {
@@ -64,6 +66,7 @@ interface EmptyStateProps {
   titleHeadingLevel?: SharedEmptyStateProps['titleHeadingLevel'];
   text: string;
   actions?: EmptyStateAction[];
+  moreActions?: EmptyStateAction[];
   testID: string;
   accessibilityLabel: string;
   variant?: 'default' | 'error';
@@ -151,6 +154,7 @@ const EmptyStateScreen = ({
   titleHeadingLevel,
   text,
   actions = [],
+  moreActions = [],
   testID,
   accessibilityLabel,
   variant = 'default',
@@ -169,12 +173,20 @@ const EmptyStateScreen = ({
         label: actions[0].label,
         accessibilityLabel: actions[0].accessibilityLabel,
         onPress: actions[0].onPress,
+        testID: actions[0].testID,
       } : undefined}
       secondaryAction={actions[1] ? {
         label: actions[1].label,
         accessibilityLabel: actions[1].accessibilityLabel,
         onPress: actions[1].onPress,
+        testID: actions[1].testID,
       } : undefined}
+      moreActions={moreActions.map((action) => ({
+        label: action.label,
+        accessibilityLabel: action.accessibilityLabel,
+        onPress: action.onPress,
+        testID: action.testID,
+      }))}
     />
   </SafeAreaView>
 );
@@ -391,6 +403,13 @@ const AuthRequiredState = ({ colors, styles, router, createHref, shareTripContex
     router.push(buildRegistrationHref({ redirect: createHref, intent }) as any);
   }, [createHref, intent, mode, placeRequestContext, router, shareTripContext?.sourceTravelId]);
 
+  const handleBackToPlaces = useCallback(() => {
+    if (!placeRequestContext) return;
+    router.push(buildPlaceRequestsHref(placeRequestContext.source, {
+      focusId: placeRequestContext.requestId,
+    }) as Href);
+  }, [placeRequestContext, router]);
+
   const actions = useMemo<EmptyStateAction[]>(
     () => [
       {
@@ -407,6 +426,16 @@ const AuthRequiredState = ({ colors, styles, router, createHref, shareTripContex
     ],
     [handleLogin, handleRegister],
   );
+  const placeReturn = useMemo<EmptyStateAction[]>(
+    () => (placeRequestContext ? [{
+      label: t('places:contributions.backToRequests'),
+      accessibilityLabel: t('places:contributions.backToRequests'),
+      onPress: handleBackToPlaces,
+      variant: 'secondary',
+      testID: 'travel-upsert.back-to-places',
+    }] : []),
+    [handleBackToPlaces, placeRequestContext, t],
+  );
 
   return (
     <EmptyStateScreen
@@ -419,6 +448,7 @@ const AuthRequiredState = ({ colors, styles, router, createHref, shareTripContex
       titleHeadingLevel={placeRequestContext ? 1 : undefined}
       text={i18nT('travel:components.travel.upsert.UpsertTravelView.chtoby_sozdat_puteshestvie_neobhodimo_avtori_53cdc1ec')}
       actions={actions}
+      moreActions={placeReturn}
       testID="travel-upsert.auth-required"
       accessibilityLabel={i18nT('travel:components.travel.upsert.UpsertTravelView.trebuetsya_avtorizatsiya_2dcb6c96')}
     />

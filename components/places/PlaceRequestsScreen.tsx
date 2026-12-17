@@ -62,6 +62,7 @@ export default function PlaceRequestsScreen() {
   const selectedRegion = normalizePlaceRequestRegion(params?.region)
   const requestId = normalizePlaceRequestId(params?.request)
   const isDetail = params?.request !== undefined
+  const urlFocusId = !isDetail ? normalizePlaceRequestId(params?.focus) : null
   const collection = usePlaceRequests(hydrationReady && !isDetail)
   const detail = usePlaceRequest(requestId)
   const items = hydrationReady ? collection.data ?? [] : []
@@ -77,16 +78,28 @@ export default function PlaceRequestsScreen() {
   // месте», а если карточки больше нет (другая область, место закрыто) — на
   // заголовок подборки.
   const [returnFocusId, setReturnFocusId] = useState<string | null>(null)
+  const consumedUrlFocus = useRef<string | null>(null)
+  const scrollUrlFocus = useRef(false)
   if (isDetail && requestId && returnFocusId !== requestId) setReturnFocusId(requestId)
+  if (!isDetail && urlFocusId && consumedUrlFocus.current !== urlFocusId) {
+    consumedUrlFocus.current = urlFocusId
+    scrollUrlFocus.current = true
+    if (returnFocusId !== urlFocusId) setReturnFocusId(urlFocusId)
+  }
   const returnFocusRef = useRef<ViewInstance>(null)
   const listHeadingRef = useRef<TextInstance>(null)
   const listReady = hydrationReady && !isDetail && !collection.isPending
   useEffect(() => {
     if (!listReady || !returnFocusId) return
+    const card = returnFocusRef.current as unknown as (HTMLElement & { scrollIntoView?: (options?: ScrollIntoViewOptions) => void }) | null
     recoverWebFocus(
-      returnFocusRef.current as unknown as HTMLElement | null,
+      card,
       listHeadingRef.current as unknown as HTMLElement | null,
     )
+    if (scrollUrlFocus.current) {
+      card?.scrollIntoView?.({ block: 'center', inline: 'nearest' })
+      scrollUrlFocus.current = false
+    }
     setReturnFocusId(null)
   }, [listReady, returnFocusId])
 

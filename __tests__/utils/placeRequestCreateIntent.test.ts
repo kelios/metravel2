@@ -1,5 +1,6 @@
 import {
   buildPlaceRequestCreateHref,
+  buildPlaceRequestsHref,
   getPlaceRequestDraftScope,
   parsePlaceRequestCreateIntent,
 } from '@/utils/placeRequestCreateIntent'
@@ -28,6 +29,15 @@ describe('place request creation intent', () => {
     expect(parsePlaceRequestCreateIntent('https://example.org/travel/new?place_request_id=' + placeRequestId)).toBeNull()
     expect(parsePlaceRequestCreateIntent('/travel/new?place_request_id=' + placeRequestId + '&place_request_id=' + secondRequestId)).toBeNull()
     expect(parsePlaceRequestCreateIntent({ place_request_id: placeRequestId, contribution_source: 'external-url' })).toEqual({ requestId: placeRequestId, source: 'places' })
+  })
+
+  it('returns a guest to the list with the source and the card in view (#4160)', () => {
+    expect(buildPlaceRequestsHref('author_page', { focusId: placeRequestId })).toBe(
+      `/places/help?source=author_page&focus=${placeRequestId}`,
+    )
+    expect(buildPlaceRequestsHref('author_page', { requestId: placeRequestId, focusId: secondRequestId })).toBe(
+      `/places/help?source=author_page&request=${placeRequestId}`,
+    )
   })
 
   it('keeps pending drafts isolated by viewer, request and mode', () => {
