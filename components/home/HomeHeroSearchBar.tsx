@@ -1,5 +1,5 @@
 import { searchInputAccessibilityProps } from '@/utils/webProps'
-import React, { memo, useCallback, useId, useState } from 'react'
+import React, { memo, useCallback, useEffect, useId, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -7,6 +7,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { readHomeSearchQuery } from '@/utils/homeSearchQuery'
 import { homeDataMark } from './HomeHeroParts'
 
 
@@ -28,7 +29,13 @@ function HomeHeroSearchBar({
   const locale = useLocaleRevision()
   const examplesId = useId()
   const showEnglishExamples = Platform.OS === 'web' && locale === 'en'
+  // Пустой первый кадр совпадает с SSR. После возврата «Назад» та же вкладка
+  // поднимает последний отправленный запрос; новая сессия ключа не имеет.
   const [value, setValue] = useState('')
+  useEffect(() => {
+    const stored = readHomeSearchQuery()
+    if (stored) setValue(stored)
+  }, [])
   const styles = React.useMemo(
     () => createStyles(colors, isMobile, useBookPaperColors),
     [colors, isMobile, useBookPaperColors],

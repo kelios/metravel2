@@ -7,6 +7,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { ResponsiveContainer } from '@/components/layout'
 import { useAuthStore } from '@/stores/authStore'
 import { queueAnalyticsEvent } from '@/utils/analytics'
+import { rememberHomeHeroSearch } from '@/utils/homeSearchQuery'
 import { openExternalUrl, openExternalUrlInNewTab } from '@/utils/externalLinks'
 import { getSiteBaseUrl } from '@/utils/seo'
 import { resolveSitePath } from '@/utils/siteLinks'
@@ -230,9 +231,9 @@ const HomeHero = memo(function HomeHero({
 
   const handleSearchSubmit = useCallback(
     (rawQuery: string) => {
-      const query = rawQuery.trim()
-      queueAnalyticsEvent('HomeClick_HeroSearch', { hasQuery: query.length > 0 })
-      router.push((query ? `/search?search=${encodeURIComponent(query)}` : '/search') as any)
+      const href = rememberHomeHeroSearch(rawQuery)
+      queueAnalyticsEvent('HomeClick_HeroSearch', { hasQuery: href !== '/search' })
+      router.push(href as any)
     },
     [router],
   )
