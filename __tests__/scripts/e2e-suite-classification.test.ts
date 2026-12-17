@@ -71,6 +71,18 @@ describe('e2e suite classification', () => {
     expect(all.filter((file: string) => !fs.existsSync(path.resolve(__dirname, '../../e2e', file)))).toEqual([])
   })
 
+  it('checks the published Belarus heading in production smoke and keeps the local spec in regression (#4201)', () => {
+    const companion = 'belarus-catalog-first-frame-production-smoke.spec.ts'
+    const original = 'belarus-catalog-first-frame.spec.ts'
+    expect(PRODUCTION_SMOKE_SPECS).toContain(companion)
+    expect(PRODUCTION_SMOKE_SPECS).not.toContain(original)
+    expect(LIVE_CONTRACT_SPECS).not.toContain(companion)
+    expect(getE2ESuiteSelection('').testIgnore).toContain(companion)
+    expect(getE2ESuiteSelection('').testIgnore).not.toContain(original)
+    expect(getE2ESuiteSelection('production-smoke').testMatch).toContain(companion)
+    expect(getE2ESuiteSelection('production-smoke').testMatch).not.toContain(original)
+  })
+
   it('keeps real cold-trip acceptance in production smoke without dropping planned-trip regression', () => {
     const companion = 'trips-cold-hydration.spec.ts'
     const original = 'planned-trips.spec.ts'

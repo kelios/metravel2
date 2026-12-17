@@ -55,6 +55,9 @@ const PRODUCTION_SMOKE_SPECS = [
   'map-panel-tabs-production-smoke.spec.ts',
   // #2800: real public book metadata, guest wheel/SPA/Back only; no API writes.
   'ready-books-scroll-navigation.spec.ts',
+  // #4201: guest first-frame H1 on the published /travelsby. The local spec
+  // stays in the default suite; this list is also the default testIgnore.
+  'belarus-catalog-first-frame-production-smoke.spec.ts',
 ]
 
 const getE2ESuiteSelection = (suite) => {

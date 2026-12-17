@@ -36,6 +36,10 @@ const E2E_CATEGORY_DEFINITIONS = [
       'e2e/search.spec.ts',
       'e2e/filters-sorting-ux.spec.ts',
       'e2e/home-quick-filters-nightstay.spec.ts',
+      // #4201: правки listTravel двигают каркас /travelsby. Выборочный CI
+      // раньше гонял только поиск и фильтры, а спек сдвига H1 оставался
+      // ночному прогону.
+      'e2e/belarus-catalog-first-frame.spec.ts',
     ],
   },
   {

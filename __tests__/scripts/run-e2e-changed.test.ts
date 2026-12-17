@@ -94,6 +94,19 @@ describe('run-e2e-changed', () => {
     expect(getSpecsForChangedFiles(['playwright.config.ts'])).toEqual(ALL_E2E_SPECS)
   })
 
+  it('runs the Belarus first-frame spec when catalog geometry changes (#4201)', () => {
+    expect(getSpecsForChangedFiles([
+      'components/listTravel/CatalogIntroShell.tsx',
+    ])).toEqual([
+      'e2e/belarus-catalog-first-frame.spec.ts',
+      'e2e/filters-sorting-ux.spec.ts',
+      'e2e/home-quick-filters-nightstay.spec.ts',
+      'e2e/search.spec.ts',
+      'e2e/seo-travel-detail.spec.ts',
+      'e2e/travel-detail-page.spec.ts',
+    ])
+  })
+
   it('maps quest source changes to quest list/detail, review, and return-loop contracts', () => {
     // Production quest catalogue surfaces live under `screens/tabs`, not
     // `components/quests`; keep the real task path here so this contract cannot
