@@ -5,19 +5,28 @@ import Button from '@/components/ui/Button'
 import { Body } from '@/components/ui/Typography'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { startBrowserFileDownload } from '@/utils/externalLinks'
+import { trackGamePdfDownload, type GameKind, type GamePdfAsset, type GameSource } from '@/utils/gameAnalytics'
 
-export default function GamesPdfButton({ url, label, variant, accessibilityLabel }: { url: string; label: string; accessibilityLabel?: string; variant?: 'primary' | 'outline' }) {
+type PdfAnalytics = { activityId: string; kind: GameKind; source: GameSource; asset: GamePdfAsset }
+
+export default function GamesPdfButton({ url, label, variant, accessibilityLabel, analytics }: {
+  url: string; label: string; accessibilityLabel?: string; variant?: 'primary' | 'outline'; analytics: PdfAnalytics
+}) {
   const { t } = useTranslation()
-  const [failed, setFailed] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'started' | 'failed'>('idle')
 
   function download() {
-    setFailed(!startBrowserFileDownload(new URL(url, window.location.origin).href))
+    const started = startBrowserFileDownload(new URL(url, window.location.origin).href)
+    if (started) trackGamePdfDownload(analytics, analytics.asset)
+    setStatus(started ? 'started' : 'failed')
   }
 
   return (
     <View>
       <Button label={label} accessibilityLabel={accessibilityLabel} variant={variant} onPress={download} />
-      {failed && <Body accessibilityRole="alert">{t('gamesStatic:pdfError')}</Body>}
+      {status === 'failed' && <Body accessibilityRole="alert">{t('gamesStatic:pdfError')}</Body>}
+      {/* #4297: браузер качает файл без смены экрана — подтверждение объявляется рядом с кнопкой. */}
+      <Body variant="small" muted aria-live="polite">{status === 'started' ? t('gamesStatic:pdfStarted') : ''}</Body>
     </View>
   )
 }

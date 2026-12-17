@@ -88,7 +88,6 @@ export const APP_ROUTE_ROOTS: ReadonlySet<string> = new Set([
   'error',
   'export',
   'favorites',
-  'games',
   'history',
   'login',
   'map',
@@ -129,8 +128,9 @@ export const APP_PARAM_ROUTE_ROOTS: ReadonlySet<string> = new Set([
 /**
  * Экраны сайта с пустым native fallback: ссылки на них остаются в системном браузере.
  * `be`/`en`/`pl`/`uk` — корни языковых версий сайта: у приложения нет `/<locale>/…`.
+ * `games` — раздел игр есть только на сайте, native-экран — заглушка `NotFoundScreen` (#4264).
  */
-export const APP_WEB_ONLY_ROUTE_ROOTS: ReadonlySet<string> = new Set(['be', 'books', 'en', 'pl', 'uk'])
+export const APP_WEB_ONLY_ROUTE_ROOTS: ReadonlySet<string> = new Set(['be', 'books', 'en', 'games', 'pl', 'uk'])
 
 /** Есть ли у пути сайта экран приложения. `/api/…`, `/media/…`, `/board` — нет. */
 export function isAppRoutePath(path: string): boolean {

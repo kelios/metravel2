@@ -17,7 +17,7 @@ function getArg(name, fallback) {
 const DIST_DIR = path.resolve(getArg('dist', 'dist/prod'));
 const API_BASE = getArg('api', 'https://metravel.by').replace(/\/+$/, '');
 const SITE_URL = 'https://metravel.by';
-const STATIC_ROUTES = ['/', '/search', '/map', '/travelsby', '/about', '/contact', '/roulette'];
+const STATIC_ROUTES = ['/', '/search', '/map', '/travelsby', '/about', '/contact', '/roulette', '/games'];
 const DEFAULT_PAGE_SIZE = 100;
 
 function fetchJson(url) {

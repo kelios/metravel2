@@ -59,7 +59,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(page.getByRole('heading', { name: 'Неверно.' })).toBeVisible()
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(page.getByRole('heading', { name: 'Неверно.' })).toBeVisible()
-      await expect(iron).toBeDisabled()
+      // #4297: после ответа варианты — подписанный итог, а не выключенные кнопки.
+      await expect(iron).toHaveCount(0)
+      await expect(page.getByRole('listitem').filter({ hasText: 'Железо' })).toContainText('Ваш ответ')
       await action(page.getByRole('button', { name: 'Следующий вопрос' }))
       for (let question = 3; question <= 10; question++) {
         await expect(page.getByText(`Вопрос ${question} из 10`, { exact: true })).toBeVisible()
@@ -71,6 +73,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(page.getByText('Вопрос 1 из 10', { exact: true })).toBeVisible()
       await action(iron)
       await action(page.getByRole('button', { name: 'Начать заново' }))
+      await action(page.getByRole('dialog').getByRole('button', { name: 'Начать заново', exact: true }))
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(page.getByText('Вопрос 1 из 10', { exact: true })).toBeVisible()
       await expect(iron).toBeEnabled()
@@ -138,6 +141,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       }
       await expect(progress(1)).toBeVisible()
       await click('Zacznij od nowa')
+      await action(page.getByRole('dialog').getByRole('button', { name: 'Zacznij od nowa', exact: true }))
       await expect(progress(0)).toBeVisible()
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(progress(0)).toBeVisible()

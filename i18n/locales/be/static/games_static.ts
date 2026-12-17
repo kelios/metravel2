@@ -65,4 +65,9 @@ export const gamesStaticResources = {
   deckAction: "{{action}}: {{deck}}",
   replay: "Згуляць яшчэ раз",
   back: "Да апісання гульні",
+  quizYourAnswer: "Ваш адказ",
+  quizRightAnswer: "Правільны адказ",
+  restartConfirmTitle: "Пачаць раўнд нанова?",
+  restartConfirmMessage: "Прагрэс гэтага раўнда скінецца.",
+  pdfStarted: "Спампоўванне пачалося. Файл з’явіцца ў спампоўках браўзера.",
 } as const

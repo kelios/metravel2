@@ -8,6 +8,7 @@
 //   node scripts/fetch-ga4-stats.js --channel-breakdown --start-date 2026-10-20 --end-date 2026-10-26
 //   node scripts/fetch-ga4-stats.js --quest-search --days 7   # фразы поиска по каталогу квестов (#3183)
 //   node scripts/fetch-ga4-stats.js --trip-planner --days 7 --json   # вход → форма → сохранение (#3449)
+//   node scripts/fetch-ga4-stats.js --games --days 14   # игры: открытие → старт → финал, PDF (#4265)
 //
 // Find the numeric property ID in GA4: Admin → Property settings → "Идентификатор ресурса".
 // Needs the service-account email added to the GA4 property (Admin → Property Access
@@ -16,6 +17,7 @@
 const { getAccessToken } = require('./lib/google-token')
 const { SOURCE_EVENTS, sourceReportRequests, buildSourceBreakdown, sourceMetricCell } = require('./lib/ga4-source-breakdown')
 const { tripPlannerRequest, buildTripPlannerReport, formatTripPlannerReport } = require('./lib/trip-planner-funnel')
+const { gamesRequest, buildGamesReport, formatGamesReport } = require('./lib/games-funnel')
 
 const SCOPE = 'https://www.googleapis.com/auth/analytics.readonly'
 
@@ -47,6 +49,7 @@ function parseArgs(argv) {
     else if (a === '--channel-breakdown') args.channelBreakdown = true
     else if (a === '--quest-search') args.questSearch = true
     else if (a === '--trip-planner') args.tripPlanner = true
+    else if (a === '--games') args.games = true
     else if (a === '--days') args.days = Number(argv[++i])
     else if (a === '--property') args.property = argv[++i]
     else if (a === '--start-date') args.startDate = argv[++i]
@@ -257,6 +260,11 @@ async function collectStats(args, report) {
     tripPlanner = buildTripPlannerReport(await allRows(report, { dateRanges, ...tripPlannerRequest() }), period)
   }
 
+  let games
+  if (args.games) {
+    games = buildGamesReport(await allRows(report, { dateRanges, ...gamesRequest() }), period)
+  }
+
   let channelBreakdown, sourceBreakdown
   if (args.channelBreakdown) {
     const common = {
@@ -322,6 +330,7 @@ async function collectStats(args, report) {
     ...(events ? { events, eventsTruncated } : {}),
     ...(questSearch ? { questSearch } : {}),
     ...(tripPlanner ? { tripPlanner } : {}),
+    ...(games ? { games } : {}),
     ...(channelBreakdown ? { channelBreakdown } : {}),
     ...(sourceBreakdown ? { sourceBreakdown } : {}),
   }
@@ -391,6 +400,7 @@ async function main() {
   }
   if (result.questSearch) console.log(formatQuestSearch(result.questSearch))
   if (result.tripPlanner) console.log(formatTripPlannerReport(result.tripPlanner))
+  if (result.games) console.log(formatGamesReport(result.games))
   if (result.channelBreakdown) console.log(formatBreakdown(result.channelBreakdown))
   if (result.sourceBreakdown) console.log(formatSourceBreakdown(result.sourceBreakdown))
   console.log(`\n   Качество отчёта: ${JSON.stringify(result.quality)}`)

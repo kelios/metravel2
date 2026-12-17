@@ -65,4 +65,9 @@ export const gamesStaticResources = {
   deckAction: "{{action}}: {{deck}}",
   replay: "Play again",
   back: "Back to game details",
+  quizYourAnswer: "Your answer",
+  quizRightAnswer: "Correct answer",
+  restartConfirmTitle: "Start this round over?",
+  restartConfirmMessage: "Progress in this round will be reset.",
+  pdfStarted: "The download has started. The file will appear in your browser downloads.",
 } as const

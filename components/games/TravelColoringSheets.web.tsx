@@ -28,7 +28,11 @@ export default function TravelColoringSheets({ travelId }: { travelId: number })
           <View style={styles.info}>
             <Heading level={4} lang="ru">{sheet.placeTitle}</Heading>
             <View style={styles.action}>
-              <GamesPdfButton url={sheet.pdfUrl} label={t('gamesStatic:downloadSheet')} />
+              <GamesPdfButton
+                url={sheet.pdfUrl}
+                label={t('gamesStatic:downloadSheet')}
+                analytics={{ activityId: sheet.id, kind: 'coloring', source: 'article', asset: 'sheet' }}
+              />
             </View>
           </View>
         </View>

@@ -1,4 +1,4 @@
-import { readdirSync } from 'fs'
+import { existsSync, readFileSync, readdirSync } from 'fs'
 import path from 'path'
 
 import {
@@ -43,7 +43,76 @@ const readRouteRoots = () => {
   return { indexRoots, paramRoots }
 }
 
+const ROOT_DIR = path.resolve(__dirname, '../..')
+
+/** Файл модуля `@/…` в варианте, который собирает native-бандл (`.native` важнее общего). */
+const resolveNativeModule = (specifier: string): string | null => {
+  const base = path.join(ROOT_DIR, specifier.replace(/^@\//, ''))
+  for (const candidate of [`${base}.native.tsx`, `${base}.tsx`, `${base}.native.ts`, `${base}.ts`, path.join(base, 'index.tsx')]) {
+    if (existsSync(candidate)) return candidate
+  }
+  return null
+}
+
+/** Native-файл экрана корня: `<root>.native.tsx`, `<root>.tsx` или `<root>/index(.native).tsx`. */
+const resolveNativeRouteFile = (root: string): string | null => {
+  for (const dir of [APP_DIR, path.join(APP_DIR, '(tabs)')]) {
+    const name = root || 'index'
+    for (const candidate of [
+      path.join(dir, `${name}.native.tsx`),
+      path.join(dir, `${name}.tsx`),
+      path.join(dir, name, 'index.native.tsx'),
+      path.join(dir, name, 'index.tsx'),
+    ]) {
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  return null
+}
+
+/**
+ * Экран-заглушка на native: default-экспорт маршрута — реэкспорт модуля, который
+ * в native-варианте отдаёт `NotFoundScreen` или пустой `return null`. Ссылка на
+ * такой корень внутри приложения открыла бы «страница не найдена» (#4264).
+ */
+const isNativeStubRoot = (root: string): boolean => {
+  const routeFile = resolveNativeRouteFile(root)
+  if (!routeFile) return false
+  const source = readFileSync(routeFile, 'utf8')
+  const reexport = /export\s*\{\s*default\s*\}\s*from\s*['"](@\/[^'"]+)['"]/.exec(source)
+  const imported = /^import\s+(\w+)\s+from\s*['"](@\/[^'"]+)['"]/m.exec(source)
+  const specifier =
+    reexport?.[1] ?? (imported && new RegExp(`export\\s+default\\s+${imported[1]}\\b`).test(source) ? imported[2] : null)
+  if (!specifier) return false
+  const moduleFile = resolveNativeModule(specifier)
+  if (!moduleFile) return false
+  const screen = readFileSync(moduleFile, 'utf8')
+  return (
+    /export\s*\{\s*default\s*\}\s*from\s*['"]@\/components\/screens\/NotFoundScreen['"]/.test(screen) ||
+    /export\s+default\s+function\s+\w+\s*\([^)]*\)\s*\{\s*return\s+null;?\s*\}/.test(screen)
+  )
+}
+
 describe('siteLinks', () => {
+  it('keeps roots whose native screen is a stub in the web-only list (#4264)', () => {
+    const { indexRoots } = readRouteRoots()
+    const stubRoots = [...indexRoots].filter(isNativeStubRoot).sort()
+
+    // Контроль детектора на заведомо известных заглушке и полноценном экране.
+    expect(stubRoots).toContain('books')
+    expect(isNativeStubRoot('quests')).toBe(false)
+    for (const root of stubRoots) {
+      expect({ root, webOnly: APP_WEB_ONLY_ROUTE_ROOTS.has(root) }).toEqual({ root, webOnly: true })
+    }
+  })
+
+  it('keeps the games section in the browser on native (#4264)', () => {
+    for (const href of ['/games', '/games/city-deck', '/games?where=car', 'https://metravel.by/games?quiz=poland']) {
+      expect(resolveAppRouteForSiteUrl(href)).toBeNull()
+    }
+    expect(isAppRoutePath('/games')).toBe(false)
+  })
+
   it('keeps the app route allowlist in sync with the expo-router file tree', () => {
     const { indexRoots, paramRoots } = readRouteRoots()
 

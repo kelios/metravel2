@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View, type ViewInstance } from 'react-native'
 
 import Button from '@/components/ui/Button'
@@ -9,15 +9,19 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { confirmAction } from '@/utils/confirmAction'
+import { gameEntrySource, trackGameOpen, type GameSource } from '@/utils/gameAnalytics'
 import { webAccessibilityProps } from '@/utils/webProps'
 import { useRoadQuiz, type QuizQuestion, type RoadQuiz } from './gamesMedia'
 import { advanceQuizRound, answerQuizQuestion, initialQuizRound, restoreQuizRound } from './quizRound'
 
+import { useGameRunAnalytics } from './useGameRunAnalytics.web'
 import { useGameSession } from './useGameSession.web'
+import { useRevealGameAction } from './useRevealGameAction.web'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
-function QuizRound({ quiz, questions, locale }: { quiz: RoadQuiz; questions: QuizQuestion[]; locale: 'ru' }) {
+function QuizRound({ quiz, questions, locale, source }: { quiz: RoadQuiz; questions: QuizQuestion[]; locale: 'ru'; source: GameSource }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const [round, setRound] = useGameSession(
@@ -26,25 +30,47 @@ function QuizRound({ quiz, questions, locale }: { quiz: RoadQuiz; questions: Qui
     () => initialQuizRound,
   )
   const questionRef = useRef<ViewInstance>(null)
+  const [actionRef, revealAction] = useRevealGameAction()
+  const analytics = useGameRunAnalytics(
+    { activityId: quiz.id, kind: 'quiz', source },
+    quiz.dataUrl,
+    round.index > 0 || round.answer !== null,
+  )
   const question = questions[round.index]
   const answered = round.answer !== null
   const correct = question?.correctChoiceId === round.answer
   const progress = (round.index + Number(answered)) / questions.length
 
   function answer(choiceId: string) {
-    if (!question) return
+    if (!question || answered) return
     questionRef.current?.focus()
+    analytics.move()
     setRound(current => current.index === round.index ? answerQuizQuestion(current, question, choiceId) : current)
+    revealAction()
   }
 
   function next() {
     questionRef.current?.focus()
+    analytics.move()
+    if (answered && round.index + 1 === questions.length) analytics.complete({ score: round.score, total: questions.length })
     setRound(advanceQuizRound)
+    revealAction()
   }
 
   function replay() {
     questionRef.current?.focus()
+    analytics.restart()
     setRound(() => initialQuizRound)
+  }
+
+  // #4297: сброс начатого раунда стирает прогресс — только после согласия.
+  async function restart() {
+    const confirmed = await confirmAction({
+      title: t('gamesStatic:restartConfirmTitle'),
+      message: t('gamesStatic:restartConfirmMessage'),
+      confirmText: t('gamesStatic:restartRound'),
+    })
+    if (confirmed) replay()
   }
 
   return (
@@ -72,13 +98,22 @@ function QuizRound({ quiz, questions, locale }: { quiz: RoadQuiz; questions: Qui
       </View>
       {question ? (
         <>
-          <View {...webAccessibilityProps({ lang: locale, role: 'group' })} style={styles.group}>
-            {question.choices.map(choice => (
+          <View {...webAccessibilityProps(answered ? { role: 'list' } : { lang: locale, role: 'group' })} style={styles.group}>
+            {question.choices.map(choice => answered ? (
+              // #4297: после ответа варианты — подписанный итог, а не выключенные кнопки:
+              // `disabled` у Button даёт opacity 0.5, и верный ответ терял контраст.
+              <AnsweredChoice
+                key={choice.id}
+                label={choice.label}
+                locale={locale}
+                correct={choice.id === question.correctChoiceId}
+                chosen={choice.id === round.answer}
+              />
+            ) : (
               <Button
                 key={choice.id}
                 label={choice.label}
-                variant={answered && choice.id === question.correctChoiceId ? 'soft' : 'outline'}
-                disabled={answered}
+                variant="outline"
                 style={styles.choice}
                 labelStyle={styles.choiceLabel}
                 onPress={() => answer(choice.id)}
@@ -104,18 +139,43 @@ function QuizRound({ quiz, questions, locale }: { quiz: RoadQuiz; questions: Qui
             )}
           </View>
           {answered && (
-            <Button
-              label={round.index + 1 === questions.length ? t('gamesStatic:quizResults') : t('gamesStatic:quizNext')}
-              onPress={next}
-            />
+            <View ref={actionRef}>
+              <Button
+                label={round.index + 1 === questions.length ? t('gamesStatic:quizResults') : t('gamesStatic:quizNext')}
+                onPress={next}
+              />
+            </View>
           )}
           {(round.index > 0 || answered) && (
-            <Button label={t('gamesStatic:restartRound')} variant="ghost" onPress={replay} />
+            <Button label={t('gamesStatic:restartRound')} variant="ghost" onPress={() => { void restart() }} />
           )}
         </>
       ) : (
-        <Button label={t('gamesStatic:replay')} onPress={replay} />
+        <View ref={actionRef}>
+          <Button label={t('gamesStatic:replay')} onPress={replay} />
+        </View>
       )}
+    </View>
+  )
+}
+
+function AnsweredChoice({ label, locale, correct, chosen }: { label: string; locale: string; correct: boolean; chosen: boolean }) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
+  const tone = correct
+    ? { backgroundColor: colors.successSoft, borderColor: colors.success }
+    : chosen ? { backgroundColor: colors.dangerSoft, borderColor: colors.danger } : { backgroundColor: colors.surface, borderColor: colors.border }
+  const marks = [chosen && t('gamesStatic:quizYourAnswer'), correct && t('gamesStatic:quizRightAnswer')].filter(Boolean).join(' · ')
+
+  return (
+    <View {...webAccessibilityProps({ role: 'listitem' })} style={[styles.answered, tone]}>
+      {(correct || chosen) && (
+        <Feather name={correct ? 'check-circle' : 'x-circle'} size={20} color={correct ? colors.success : colors.danger} aria-hidden />
+      )}
+      <View style={styles.answeredText}>
+        <Body variant="strong" color={colors.text} lang={locale}>{label}</Body>
+        {marks ? <Body variant="small" color={colors.text}>{marks}</Body> : null}
+      </View>
     </View>
   )
 }
@@ -123,13 +183,19 @@ function QuizRound({ quiz, questions, locale }: { quiz: RoadQuiz; questions: Qui
 function QuizSession({ quiz }: { quiz: RoadQuiz }) {
   const { t } = useTranslation()
   const { data, isError, isFetching, refetch } = useRoadQuiz(quiz)
+  // Экран викторины монтируется после гидратации: referrer читается уже в браузере.
+  const [source] = useState(gameEntrySource)
+  const contentLocale = data?.locale
+  useEffect(() => {
+    if (contentLocale) trackGameOpen({ activityId: quiz.id, kind: 'quiz', source }, contentLocale)
+  }, [contentLocale, quiz.id, source])
 
   if (data) {
     return (
       <>
         <Heading level={1} lang={data.locale}>{data.title}</Heading>
         {quiz.id === 'poland' && <Body muted>{t('gamesStatic:quizNote')}</Body>}
-        <QuizRound key={quiz.dataUrl} quiz={quiz} questions={data.questions} locale={data.locale} />
+        <QuizRound key={quiz.dataUrl} quiz={quiz} questions={data.questions} locale={data.locale} source={source} />
       </>
     )
   }
@@ -187,6 +253,17 @@ const styles = StyleSheet.create({
   progressFill: { height: '100%', borderRadius: radii.pill },
   choice: { justifyContent: 'flex-start', paddingHorizontal: spacing.md },
   choiceLabel: { textAlign: 'left' },
+  answered: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: touchTarget.minHeight,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
+  },
+  answeredText: { flexShrink: 1, minWidth: 0 },
   feedback: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.md },
   feedbackHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   feedbackTitle: { flexShrink: 1 },

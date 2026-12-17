@@ -27,7 +27,12 @@ describe('generate-sitemap helpers', () => {
       '/about',
       '/contact',
       '/roulette',
+      '/games',
     ]);
+  });
+
+  it('lists the games section among the static sitemap URLs (#4296)', () => {
+    expect(buildStaticEntries()).toContainEqual({ loc: 'https://metravel.by/games' });
   });
 
   it('normalizes routes and converts them to absolute URLs', () => {
