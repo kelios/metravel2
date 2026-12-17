@@ -20,7 +20,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
     await catalogs.getByTestId('catalog-entry-places').click()
     await expect(page).toHaveURL(/\/places(?:[?#]|$)/)
-    await expect(page.getByTestId('places-country-select')).toBeVisible()
+    // #1334: до измерения ширины /places отдаёт обе шапки (topBar и компактную),
+    // лишнюю прячет критический CSS — в DOM на кадр два селектора страны.
+    await expect(page.getByTestId('places-country-select').filter({ visible: true })).toBeVisible()
     await catalogs.getByTestId('catalog-entry-map').click()
     await expect(page).toHaveURL(/\/map(?:[?#]|$)/)
     if (viewport.width < 768) {

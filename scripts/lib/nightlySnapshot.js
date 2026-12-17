@@ -46,12 +46,21 @@ const compareWithPrevious = (redFiles, previous) => {
  * Делит красное на «только стенд» (подготовка не удалась) и настоящее.
  * Правило `{ pattern, needs, why }` прощает файл, только пока `ready[needs]` ложно:
  * если подготовка удалась, запись ничего не прощает — тест обязан быть зелёным.
+ * Необязательный `tests` сужает правило до тестов файла: файл прощается, только если
+ * КАЖДЫЙ его упавший тест подходит под `tests`. Красный соседний тест того же файла,
+ * которому стенд не нужен, остаётся настоящим сигналом.
  */
+const coversEveryFailure = (rule, item) => {
+  if (!rule.tests) return true
+  const failed = Array.isArray(item.failedTests) ? item.failedTests : []
+  return failed.length > 0 && failed.every((name) => rule.tests.test(name))
+}
+
 const splitEnvironmentRed = (red, rules, ready = {}) => {
   const environment = []
   const real = []
   for (const item of red) {
-    const rule = rules.find((entry) => entry.pattern.test(item.file) && !ready[entry.needs])
+    const rule = rules.find((entry) => entry.pattern.test(item.file) && !ready[entry.needs] && coversEveryFailure(entry, item))
     if (rule) environment.push({ ...item, why: rule.why })
     else real.push(item)
   }

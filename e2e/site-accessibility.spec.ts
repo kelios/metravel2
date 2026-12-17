@@ -205,6 +205,9 @@ for(const width of [390,1440]){
         await expect(serverPage.locator('a[href="#main-content"]')).toHaveCount(1)
       } finally { await raw.close() }
       await page.goto('/login',{waitUntil:'domcontentloaded'})
+      // До `rnw-styles-ready` весь #root скрыт (`visibility:hidden` в +html), ссылка
+      // пропуска не принимает фокус и Enter уходит в body. Тест — про гидратированный вход.
+      await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/)
       await expect(page.locator('#main-content')).toHaveCount(1)
       await expect(page.locator('#route-main-content')).toHaveCount(0)
       const skip=page.locator('a[href="#main-content"]')

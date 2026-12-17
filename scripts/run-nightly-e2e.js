@@ -95,6 +95,27 @@ const ENVIRONMENT_ONLY = Object.freeze([
   Object.freeze({ pattern: /^e2e\/web-scroll-delegation\.spec\.ts$/, needs: 'catalog', why: CATALOG_WHY }),
   // #3870: каталог квестов «на реальных данных, а не на моках».
   Object.freeze({ pattern: /^e2e\/quests-catalog-real-data-cls\.spec\.ts$/, needs: 'catalog', why: CATALOG_WHY }),
+  // Ниже — спеки, которым нужны данные копии прод-базы; на стенде с синтетическим
+  // каталогом их нет. Замер 2026-12-17 на локальном :8000: 1 путешествие, 0 квестов,
+  // пустые категории `getFiltersTravel`, вход E2E_EMAIL отвечает 401.
+  // Настоящий вход тестового автора: остальные тесты файла на моках и стенд не прощает.
+  Object.freeze({ pattern: /^e2e\/auth-header-login-return\.spec\.ts$/, tests: /› signing in returns to the selected place$/, needs: 'catalog', why: `${CATALOG_WHY}; тест входит под E2E_EMAIL, а такого автора на стенде нет (вход отвечает 401)` }),
+  // #3441: каждый тест сначала входит локальным автором через /api/user/login/.
+  Object.freeze({ pattern: /^e2e\/profile-next-page-retry-3441\.spec\.ts$/, needs: 'catalog', why: `${CATALOG_WHY}; спек входит локальным автором E2E_EMAIL, а вход на стенде отвечает 401` }),
+  // #2094: экраны прохождения ищут в каталоге квест с 10+ точками; бюджеты других экранов на стенд не опираются.
+  Object.freeze({ pattern: /^e2e\/mobile-screen-budget\.spec\.ts$/, tests: /› quest-run-[^›]*$/, needs: 'catalog', why: `${CATALOG_WHY}; экраны прохождения ищут квест с 10+ точками, а в каталоге квестов стенда пусто` }),
+  // #2124: мок только POST /api/subscribe/, страница квеста — из бэкенда стенда (E2E_QUEST_PATH).
+  Object.freeze({ pattern: /^e2e\/quest-email-subscribe\.spec\.ts$/, needs: 'catalog', why: `${CATALOG_WHY}; страница квеста E2E_QUEST_PATH (по умолчанию /quests/1/krakow-dragon) берётся из бэкенда стенда` }),
+  // Первый кадр каталога ждёт чекбоксы категорий фильтра из `getFiltersTravel` стенда;
+  // тесты счётчиков фасетов и @smoke-контролов того же файла держат словари на моках.
+  Object.freeze({ pattern: /^e2e\/belarus-catalog-first-frame\.spec\.ts$/, tests: /› Belarus catalog at [^›]* › keeps its heading in place from the first frame$/, needs: 'catalog', why: `${CATALOG_WHY}; спек ждёт чекбоксы категорий из \`getFiltersTravel\`, а категорий на стенде нет` }),
+  // #3856: «ни одного оборванного /api/». На стенде с одной точкой карта после фита по
+  // радиусу (zoom 11) делает второй фит под эту точку (zoom 15), и ключ кластеров меняется
+  // через ~30 мс после запроса — React Query обрывает его. На копии базы второй фит
+  // вьюпорт не двигает (замер 2026-12-17, 4 из 8 холодных загрузок /map на 390).
+  Object.freeze({ pattern: /^e2e\/cls-audit\.spec\.ts$/, tests: /› @map-mobile-cls390 [^›]*$/, needs: 'catalog', why: `${CATALOG_WHY}; с одной точкой в радиусе второй фит карты обрывает запрос /api/map/clusters/ первого вьюпорта` }),
+  // #2179: прокрутка интро проверяется по приходу второго ряда каталога `travel-row-1`.
+  Object.freeze({ pattern: /^e2e\/travelsby-intro-scroll-survives-results\.spec\.ts$/, needs: 'catalog', why: `${CATALOG_WHY}; спек ждёт второй ряд каталога \`travel-row-1\`` }),
 ])
 
 const defaultWorkers = () => Math.max(2, Math.min(4, Math.floor(os.cpus().length / 2)))

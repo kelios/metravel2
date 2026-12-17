@@ -123,6 +123,40 @@ describe('nightly e2e result', () => {
     expect(populated.environment).toEqual([]);
     expect(populated.real).toHaveLength(3);
   });
+
+  it('forgives the stand-data specs of 2026-12-17 with the exact names the report carries', () => {
+    const red = [
+      { file: 'e2e/auth-header-login-return.spec.ts', failedTests: ['chromium › header login keeps the create-travel return (#3623) › signing in returns to the selected place'] },
+      { file: 'e2e/profile-next-page-retry-3441.spec.ts', failedTests: ['chromium › #3441 mobile › persistent footer, repeated 503, same-page retry appends 20 → 40 cards'] },
+      { file: 'e2e/mobile-screen-budget.spec.ts', failedTests: ['chromium › Mobile screen budget (#2094) › guest › quest-run-intro', 'chromium › Mobile screen budget (#2094) › guest › quest-run-finale'] },
+      { file: 'e2e/quest-email-subscribe.spec.ts', failedTests: ['chromium › quest email subscribe @ 390 › sends the quest canonical as page_url and asks to confirm the e-mail'] },
+      { file: 'e2e/belarus-catalog-first-frame.spec.ts', failedTests: ['chromium › Belarus catalog at 1440×768 › keeps its heading in place from the first frame'] },
+      { file: 'e2e/travelsby-intro-scroll-survives-results.spec.ts', failedTests: ['chromium › /travelsby: прокрутка интро переживает приход карточек (#2179) › mobile 390x844'] },
+      { file: 'e2e/cls-audit.spec.ts', failedTests: ['chromium › @map-mobile-cls390 five fresh guest frames stay <=0.05'] },
+    ];
+
+    const empty = splitEnvironmentRed(red, ENVIRONMENT_ONLY, { catalog: false });
+    expect(empty.real).toEqual([]);
+    expect(empty.environment.map((item: { why: string }) => item.why).every((why: string) => why.includes('E2E_API_URL'))).toBe(true);
+
+    expect(splitEnvironmentRed(red, ENVIRONMENT_ONLY, { catalog: true }).real).toHaveLength(red.length);
+  });
+
+  it('keeps a file red when a failed test outside the stand-data tests shares it', () => {
+    const red = [
+      { file: 'e2e/auth-header-login-return.spec.ts', failedTests: [
+        'chromium › header login keeps the create-travel return (#3623) › signing in returns to the selected place',
+        'chromium › header login keeps the create-travel return (#3623) › phone auth form has no header login to nest',
+      ] },
+      { file: 'e2e/mobile-screen-budget.spec.ts', failedTests: ['chromium › Mobile screen budget (#2094) › guest › home'] },
+      { file: 'e2e/belarus-catalog-first-frame.spec.ts', failedTests: ['chromium › @smoke Belarus catalog controls at 1440×768 (#3866) › fits the upper controls in the short window and keeps them operable'] },
+      { file: 'e2e/mobile-screen-budget.spec.ts', failedTests: [] },
+    ];
+
+    const split = splitEnvironmentRed(red, ENVIRONMENT_ONLY, { catalog: false });
+    expect(split.environment).toEqual([]);
+    expect(split.real).toHaveLength(4);
+  });
 });
 
 describe('nightly e2e chunk planner signal', () => {
