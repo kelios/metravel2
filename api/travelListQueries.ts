@@ -19,6 +19,7 @@ import {
     savePublicStalePayload,
 } from '@/utils/publicStaleCache';
 import { normalizeTravelItem } from './travelsNormalize';
+import { expandCatalogSearchQuery } from '@/utils/catalogSearchAliases';
 import { takeTravelListPreload } from '@/utils/travelListPreload';
 import { translate as i18nT } from '@/i18n';
 import {
@@ -115,7 +116,7 @@ export const fetchTravelFacets = async (
             where: JSON.stringify(whereObject),
         };
         if (search !== undefined) {
-            searchParams.query = search || '';
+            searchParams.query = expandCatalogSearchQuery(search) || '';
         }
 
         const url = `${GET_TRAVEL_FACETS}?${new URLSearchParams(searchParams).toString()}`;

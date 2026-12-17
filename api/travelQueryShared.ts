@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { Travel } from '@/types/types';
+import { expandCatalogSearchQuery } from '@/utils/catalogSearchAliases';
 import { resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl';
 
 const isLocalApi = String(process.env.EXPO_PUBLIC_IS_LOCAL_API || '').toLowerCase() === 'true';
@@ -143,7 +144,7 @@ export const buildWhereQueryParams = (params: {
         searchParams.perPage = params.perPage.toString();
     }
     if (params.query !== undefined) {
-        searchParams.query = params.query || '';
+        searchParams.query = expandCatalogSearchQuery(params.query) || '';
     }
     if (params.sortQuery?.ordering) {
         searchParams.ordering = params.sortQuery.ordering;
