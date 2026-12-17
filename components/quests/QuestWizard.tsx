@@ -205,6 +205,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         setCurrentIndex,
         unlockedIndex,
         setUnlockedIndex,
+        progressResetEpoch,
         answers,
         setAnswers,
         attempts,
@@ -397,6 +398,15 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     // и смена языка тоже меняют шаг, а фокус там трогать нельзя.
     const stepTitleRef = useRef<TextInstance>(null);
     const focusStepIdAfterNavRef = useRef<string | null>(null);
+    // Точки, которые игрок покинул ссылкой «Пропустить шаг». Прыжок сюда не
+    // пишет: неоткрытая точка остаётся доступной (#4170). Смена владельца того
+    // же квеста прохождение продолжает; сброс — только когда хук заменяет снимок.
+    const [postponedBySkipIds, setPostponedBySkipIds] = useState<ReadonlySet<string>>(EMPTY_POSTPONED);
+    const [postponedEpoch, setPostponedEpoch] = useState(progressResetEpoch);
+    if (postponedEpoch !== progressResetEpoch) {
+        setPostponedEpoch(progressResetEpoch);
+        setPostponedBySkipIds(EMPTY_POSTPONED);
+    }
     const currentStepId = currentStep?.id;
     useEffect(() => {
         const requestedStepId = focusStepIdAfterNavRef.current;
@@ -415,17 +425,22 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         focusStepIdAfterNavRef.current = allSteps[index].id;
         setShowFinaleOnly(false);
         setCurrentIndex(index);
-        // Points left behind stay unanswered and count towards the finale.
-        setUnlockedIndex(prev => Math.max(prev, index));
-    }, [allSteps, setCurrentIndex, setUnlockedIndex]);
+    }, [allSteps, setCurrentIndex]);
 
     const continueFromCurrentStep = useCallback(() => {
+        // Индекс из этого рендера, не из ref: карточка зовёт ответ через 200 мс
+        // анимации и за это время игрок может открыть другую точку.
         if (currentIndex >= allSteps.length - 1) {
             setShowFinaleOnly(true);
             return;
         }
-        goToStep(currentIndex + 1);
-    }, [allSteps.length, currentIndex, goToStep]);
+        const index = currentIndex + 1;
+        goToStep(index);
+        // Ответ и «Пропустить шаг» идут на одну точку вперёд. Граница сдвигается
+        // только если эта точка — следующая неоткрытая, поэтому пропуск после
+        // прыжка не помечает промежуток отложенным (#4170).
+        setUnlockedIndex((prev) => (index <= prev + 1 ? Math.max(prev, index) : prev));
+    }, [allSteps.length, currentIndex, goToStep, setUnlockedIndex]);
 
     const taskFirst = questId === 'krakow-kids-dragon-keeper' && currentStep?.id === '1-lions';
     // The old first-step key may have been set automatically: only this
@@ -532,12 +547,21 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
 
     const skipStep = useCallback(() => {
         const hasNext = currentIndex < allSteps.length - 1;
+        const leavingId = currentStep?.id;
+        if (leavingId && leavingId !== 'intro') {
+            setPostponedBySkipIds((prev) => {
+                if (prev.has(leavingId)) return prev;
+                const next = new Set(prev);
+                next.add(leavingId);
+                return next;
+            });
+        }
         continueFromCurrentStep();
         // Отличаем от официального пропуска (#1633): эта ссылка точку с гейта
         // финала НЕ снимает, и обещание «пропущен» вводило игрока в заблуждение
         // — он проходил маршрут и не получал финала, не понимая почему.
         if (hasNext) notifyQuest(i18nT('quests:components.quests.QuestWizard.stepPostponed'));
-    }, [allSteps.length, continueFromCurrentStep, currentIndex]);
+    }, [allSteps.length, continueFromCurrentStep, currentIndex, currentStep?.id]);
 
     // Пропуск далёкой точки — не то же самое, что «пропустить шаг» ссылкой:
     // точка снимается с гейта финала, иначе далёкая точка в середине маршрута
@@ -568,29 +592,27 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         skipStep();
     }, [attempts, currentRealIndex, currentStep, markStepSkipped, questId, skipStep]);
 
-    // Долг маршрута: обязательные точки без ответа, которые игрок уже прошёл
-    // мимо. Текущую точку из списка убираем — она перед глазами, и звать к ней
-    // «вернитесь» бессмысленно.
-    const pendingBehind = useMemo(() => {
-        if (!pendingSteps.length) return [];
-        const pendingIds = new Set(pendingSteps.map((step) => step.id));
-        return allSteps
-            .map((step, index) => ({ id: step.id, title: step.title || step.location || '', index }))
-            .filter(({ id, index }) => index !== currentIndex && pendingIds.has(id));
-    }, [allSteps, currentIndex, pendingSteps]);
-
-    // Отложенные точки для навигации по маршруту: игрок уже ушёл дальше, а
-    // ответа нет и официального пропуска тоже. Точку, до которой он просто не
-    // дошёл, метить долгом нельзя — она ещё впереди, а не за спиной.
+    // Отложенные точки: явный «Пропустить шаг» или непрерывный проход мимо.
+    // Прыжок frontier не двигает, поэтому неоткрытая точка долгом не становится (#4170).
     const postponedStepIds = useMemo(() => {
         if (!pendingSteps.length) return EMPTY_POSTPONED;
         const pendingIds = new Set(pendingSteps.map((step) => step.id));
         const postponed = new Set<string>();
         allSteps.forEach((step, index) => {
-            if (index < unlockedIndex && pendingIds.has(step.id)) postponed.add(step.id);
+            if (!pendingIds.has(step.id)) return;
+            if (postponedBySkipIds.has(step.id) || index < unlockedIndex) postponed.add(step.id);
         });
         return postponed;
-    }, [allSteps, pendingSteps, unlockedIndex]);
+    }, [allSteps, pendingSteps, postponedBySkipIds, unlockedIndex]);
+
+    // Долг на последней точке — только реально отложенные, не все неоткрытые.
+    // Текущую точку не зовём «вернитесь»: она перед глазами.
+    const pendingBehind = useMemo(() => {
+        if (!postponedStepIds.size) return EMPTY_PENDING;
+        return allSteps
+            .map((step, index) => ({ id: step.id, title: step.title || step.location || '', index }))
+            .filter(({ id, index }) => index !== currentIndex && postponedStepIds.has(id));
+    }, [allSteps, currentIndex, postponedStepIds]);
 
     // Тупик, ради которого блок и существует: игрок стоит на последней точке
     // маршрута, впереди ничего нет, а гейт держат точки за спиной. До #1633 у
@@ -611,6 +633,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             // начиналась бы с унаследованной ступени лестницы.
             clearQuestCooldowns(questNumericId);
             answerDrafts.clear();
+            setPostponedBySkipIds(EMPTY_POSTPONED);
             // Переигровка — новое прохождение и новая воронка: почему именно
             // так, объяснено в `useQuestWizardAnalytics` (#1498).
             resetFunnelSession();

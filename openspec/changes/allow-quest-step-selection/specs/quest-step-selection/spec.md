@@ -12,14 +12,14 @@ The quest wizard SHALL open any selected route point from its desktop or mobile 
 
 - **GIVEN** the first of three required points is current and none is answered
 - **WHEN** the player chooses the third point in the sidebar or in the mobile route list
-- **THEN** the third point becomes current, the mobile list closes, and both earlier points are shown as postponed
+- **THEN** the third point becomes current, the mobile list closes, and both earlier points stay available
 - **AND** the task count and the requirements for completion stay the same
 - **AND** choosing the second point opens its unanswered task
 
 #### Scenario: Resume an out-of-order route
 
 - **WHEN** a player jumps ahead and reopens the quest after progress is saved
-- **THEN** the selected point and the postponed points are restored with the existing answers
+- **THEN** the selected point is restored with the existing answers, and points that were not opened stay available
 
 #### Scenario: Select another point at the guest limit
 

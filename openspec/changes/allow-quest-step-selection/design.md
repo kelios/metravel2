@@ -4,7 +4,7 @@
 
 ## Decisions
 
-- Keep the progress index as the furthest reached point, including a jump. Update it monotonically and reuse the existing postponed-point derivation and persisted cursor. The current point keeps visual priority.
+- Keep direct selection of any point. A jump moves the cursor only. The postponed mark stays for an explicit skip or a one-step walk past a point, not for points the player has not opened. The current point keeps visual priority.
 - Reuse the existing sidebar pills, horizontal navigation and mobile route sheet, with their button semantics, focus handoff, labels and sizes. Derive the same current, answered and postponed flags on all surfaces.
 - Keep required points in the finale calculation and use the existing guest gate for unanswered points. Applying an official skip during navigation was rejected because it can change whether the route qualifies for completion.
 - A jump uses the existing progress write and step-view tracking. It introduces no API calls, analytics event types, new inputs, translation keys, media or SEO changes.
@@ -12,7 +12,7 @@
 ## Risks / Trade-offs
 
 - A lost cursor or an answer counted by navigation would affect resuming and completion. Verify the persisted progress payload and guest limit in Jest.
-- Skipping to a later point can create several postponed tasks at once. Verify that navigation can return to each of them.
+- A jump must not mark unopened points as postponed. Verify that those points stay available, the task count does not change, and an explicit skip still marks only the point that was left.
 
 ## Migration Plan
 

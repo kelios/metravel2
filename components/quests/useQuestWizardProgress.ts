@@ -229,6 +229,9 @@ export function useQuestWizardProgress({
   // сервера, и если в квест добавят шаг (#1431), прежний финишер иначе получил
   // бы форс-редирект в финал и чужую строку «дальние вы отложили».
   const [earlyFinish, setEarlyFinish] = useState(initialSnapshot.earlyFinish)
+  // Смена владельца того же квеста прохождение продолжает (#1906). Эпоха
+  // растёт только когда снимок заменяется, чтобы визард сбросил свои метки.
+  const [progressResetEpoch, setProgressResetEpoch] = useState(0)
   // Timestamp существует только для перехода incomplete → completed в текущей
   // смонтированной сессии. Гидратация уже завершённого прогресса его не ставит,
   // поэтому повторное открытие финала не создаёт новый retention-цикл.
@@ -365,6 +368,7 @@ export function useQuestWizardProgress({
     if (!continueAnonymous) {
       applySnapshot(restore?.snapshot ?? normalizeQuestProgressSnapshot(null), true)
       setCompletionFinishedAt(restore?.finishedAt ?? null)
+      setProgressResetEpoch(progressResetEpoch + 1)
     }
     contextRef.current = {
       identity,
@@ -636,19 +640,19 @@ export function useQuestWizardProgress({
     serverId: serverIdRef.current,
   })
 
-  const maxAnsweredIndex = useMemo(() => {
-    let maxIdx = -1
+  // #4170: граница — непрерывный префикс отвеченных или официально пропущенных
+  // точек. Прыжок или ответ только на поздней точке не поднимает unlockedIndex
+  // через неоткрытые: иначе они выглядят отложенными. Граница только растёт.
+  useEffect(() => {
+    let frontier = 0
     for (let i = 0; i < allSteps.length; i += 1) {
       const step = allSteps[i]
-      if (step.id !== 'intro' && answers[step.id]) maxIdx = Math.max(maxIdx, i)
+      if (!answers[step.id] && !skipped[step.id]) break
+      frontier = i + 1
     }
-    return maxIdx
-  }, [allSteps, answers])
-
-  useEffect(() => {
-    const nextReachable = Math.min(maxAnsweredIndex + 1, allSteps.length - 1)
+    const nextReachable = Math.min(frontier, Math.max(allSteps.length - 1, 0))
     setUnlockedIndex((prev) => Math.max(prev, nextReachable))
-  }, [allSteps.length, maxAnsweredIndex])
+  }, [allSteps, answers, skipped])
 
   const finishEarly = useCallback(() => {
     setEarlyFinish(true)
@@ -702,6 +706,7 @@ export function useQuestWizardProgress({
     setCurrentIndex,
     unlockedIndex,
     setUnlockedIndex,
+    progressResetEpoch,
     answers,
     setAnswers,
     attempts,

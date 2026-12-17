@@ -154,7 +154,7 @@ describe('QuestWizard — граница состояния «отложена»
     expect(view.queryByLabelText(postponedLabel(3))).toBeNull()
   })
 
-  it.each(['sidebar', 'mobile'] as const)('opens a future point from %s and restores the unanswered route', async (surface) => {
+  it.each(['sidebar', 'mobile'] as const)('opens a future point from %s without marking unvisited points postponed', async (surface) => {
     const mobile = surface === 'mobile'
     mockQuestWizardResponsiveModel = {
       ...desktopResponsiveModel,
@@ -182,9 +182,16 @@ describe('QuestWizard — граница состояния «отложена»
 
     expect(view.getByText('Task s3')).toBeTruthy()
     expect(view.queryByTestId('quest-route-sheet')).toBeNull()
+    expect(view.queryByTestId('quest-step-pending-notice')).toBeNull()
+    // #4170: прыжок не превращает неоткрытые точки в «отложена».
+    if (mobile) await fireEvent.press(view.getByTestId('quest-route-strip'))
+    expect(view.queryByLabelText(postponedLabel(1))).toBeNull()
+    expect(view.queryByLabelText(postponedLabel(2))).toBeNull()
+    expect(view.getByRole('button', { name: /Точка 1 из 3, доступна/ })).toBeTruthy()
+    expect(view.getByRole('button', { name: /Точка 2 из 3, доступна/ })).toBeTruthy()
     expect(onProgressChange).toHaveBeenLastCalledWith(expect.objectContaining({
       currentIndex: 3,
-      unlockedIndex: 3,
+      unlockedIndex: 1,
       answers: { intro: 'start' },
       skipped: {},
       completed: false,
@@ -194,18 +201,111 @@ describe('QuestWizard — граница состояния «отложена»
     view = await render(wizard)
     await waitFor(() => expect(view.getByText('Task s3')).toBeTruthy())
     if (mobile) await fireEvent.press(view.getByTestId('quest-route-strip'))
-    expect(view.getByRole('button', { name: postponedLabel(1) })).toBeTruthy()
-    await fireEvent.press(view.getByRole('button', { name: postponedLabel(2) }))
+    expect(view.queryByRole('button', { name: postponedLabel(1) })).toBeNull()
+    expect(view.queryByRole('button', { name: postponedLabel(2) })).toBeNull()
+    await fireEvent.press(view.getByRole('button', { name: /Точка 2 из 3, доступна/ }))
 
     expect(view.getByText('Task s2')).toBeTruthy()
     expect(view.queryByText('Task s3')).toBeNull()
+    expect(view.queryByLabelText(postponedLabel(1))).toBeNull()
     expect(onProgressChange).toHaveBeenLastCalledWith(expect.objectContaining({
       currentIndex: 2,
-      unlockedIndex: 3,
+      unlockedIndex: 1,
       answers: { intro: 'start' },
       skipped: {},
       completed: false,
     }))
+  })
+
+  it('явный пропуск после прыжка метит только покинутую точку', async () => {
+    const view = await render(
+      <QuestWizard
+        title="Тест-квест"
+        steps={steps}
+        finale={{ story: 'Финал' } as any}
+        intro={intro}
+        storageKey="postponed_after_jump"
+        questId="test-quest"
+        cityId="minsk"
+      />,
+    )
+    await act(async () => { await Promise.resolve() })
+    await act(async () => {
+      await fireEvent.press(view.getByText('Начать квест'))
+      await Promise.resolve()
+    })
+    await act(async () => {
+      await fireEvent.press(view.getByRole('button', { name: /Точка 2 из 3, доступна/ }))
+      await Promise.resolve()
+    })
+    expect(view.queryByLabelText(postponedLabel(1))).toBeNull()
+
+    await act(async () => {
+      await fireEvent.press(view.getByLabelText('Пропустить шаг'))
+      await Promise.resolve()
+    })
+
+    expect(view.getByLabelText(postponedLabel(2))).toBeTruthy()
+    expect(view.queryByLabelText(postponedLabel(1))).toBeNull()
+    expect(view.queryByLabelText(postponedLabel(3))).toBeNull()
+
+    await act(async () => {
+      view.rerender(
+        <QuestWizard
+          title="Тест-квест"
+          steps={steps}
+          finale={{ story: 'Финал' } as any}
+          intro={intro}
+          storageKey="postponed_after_jump_other"
+          questId="test-quest"
+          cityId="minsk"
+        />,
+      )
+      await Promise.resolve()
+    })
+    await act(async () => {
+      await fireEvent.press(view.getByText('Начать квест'))
+      await Promise.resolve()
+    })
+    // Другой квест заменяет снимок — метка пропуска туда не переезжает.
+    expect(view.queryByLabelText(postponedLabel(1))).toBeNull()
+    expect(view.queryByLabelText(postponedLabel(2))).toBeNull()
+    expect(view.getByRole('button', { name: /Точка 2 из 3, доступна/ })).toBeTruthy()
+  })
+
+  it('сохраняет явный пропуск при входе в тот же квест', async () => {
+    const props = {
+      title: 'Тест-квест',
+      steps,
+      finale: { story: 'Финал' } as any,
+      intro,
+      questId: 'test-quest',
+      cityId: 'minsk',
+    }
+    const view = await render(<QuestWizard {...props} storageKey="guest_postponed_keep" />)
+    await act(async () => { await Promise.resolve() })
+    await act(async () => {
+      await fireEvent.press(view.getByText('Начать квест'))
+      await Promise.resolve()
+    })
+    await act(async () => {
+      await fireEvent.press(view.getByRole('button', { name: /Точка 2 из 3, доступна/ }))
+      await Promise.resolve()
+    })
+    await act(async () => {
+      await fireEvent.press(view.getByLabelText('Пропустить шаг'))
+      await Promise.resolve()
+    })
+    expect(view.getByLabelText(postponedLabel(2))).toBeTruthy()
+
+    await act(async () => {
+      view.rerender(<QuestWizard {...props} storageKey="postponed_keep__u7" />)
+      await Promise.resolve()
+    })
+
+    expect(view.getByLabelText(postponedLabel(2))).toBeTruthy()
+    expect(view.queryByLabelText(postponedLabel(1))).toBeNull()
+    expect(view.queryByLabelText(postponedLabel(3))).toBeNull()
   })
 })
 
