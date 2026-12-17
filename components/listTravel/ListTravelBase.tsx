@@ -67,6 +67,7 @@ import { useLocaleRevision } from '@/i18n/useLocaleRevision';
 import { countryDisplayName } from '@/utils/countryDisplayName';
 import { useUntouchedSearchCatalogPage } from './searchCatalogPageContext';
 import { DepartureOriginChoiceContext } from './departureOriginChoiceContext';
+import { TravelByDepartureOrigin } from './TravelByDepartureOrigin';
 import { DISTANCE_SORT_ID, clearRememberedCatalogSort, readRememberedCatalogSort } from './utils/catalogSort';
 import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
 import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
@@ -685,6 +686,11 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const departureOriginChoice = isPublicCatalog ? handleDepartureOriginChange : null;
     const listIntroContent = useMemo(
       () => {
+        // #4112: город, пришедший с карты, виден и снимается тем же контролом,
+        // что на /search. Без города строки нет.
+        const travelByOrigin = isTravelBy && selectedDeparture
+          ? <TravelByDepartureOrigin visible />
+          : null
         // #3918: на /search город отсчёта, быстрые фильтры и ссылки на соседние
         // каталоги — один ряд; на остальных поверхностях шапка прежняя.
         const content = isSiteSearch || showAiSearchPanel || searchAlsoFoundHeader || quickFilterChips
@@ -705,12 +711,16 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
             {searchAlsoFoundHeader}
           </>)
           : catalogIntro;
+        if (!content && !travelByOrigin) return content
         // Пустая шапка остаётся пустой: `RightColumn` не рисует под неё отступ.
-        return content ? (
-          <DepartureOriginChoiceContext.Provider value={departureOriginChoice}>{content}</DepartureOriginChoiceContext.Provider>
-        ) : content;
+        return (
+          <DepartureOriginChoiceContext.Provider value={departureOriginChoice}>
+            {travelByOrigin}
+            {content}
+          </DepartureOriginChoiceContext.Provider>
+        );
       },
-      [catalogIntro, departureOriginChoice, isSiteSearch, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, showAiSearchPanel],
+      [catalogIntro, departureOriginChoice, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {
