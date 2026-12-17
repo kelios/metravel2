@@ -158,6 +158,7 @@ type RightColumnComparableProps = {
   onStatusModeChange?: unknown
   topContent?: unknown
   listIntroContent?: unknown
+  listAfterContent?: unknown
   relaxationNotice?: unknown
   monthlyHighlightsCountryId?: number
   monthlyRecommendationsOnly?: boolean
@@ -186,6 +187,7 @@ export function areRightColumnPropsEqual(
     // Шапка списка тоже меняется извне: строка «Ещё по запросу» (#2775) обновляет
     // текст по ответам источников, и без этого сравнения список её не перерисует.
     prev.listIntroContent === next.listIntroContent &&
+    prev.listAfterContent === next.listAfterContent &&
     prev.relaxationNotice === next.relaxationNotice &&
     prev.monthlyHighlightsCountryId === next.monthlyHighlightsCountryId &&
     prev.monthlyRecommendationsOnly === next.monthlyRecommendationsOnly &&

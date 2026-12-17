@@ -52,6 +52,8 @@ export interface RightColumnProps {
   contributionBannerVariant?: ContributionBannerVariant
   belarusCatalogChrome?: BelarusCatalogChrome
   listIntroContent?: React.ReactNode
+  /** #4110: Belarus hub after the result or the empty state, not above it. */
+  listAfterContent?: React.ReactNode
   search: string
   setSearch: (value: string) => void
   onClearAll?: () => void
@@ -131,6 +133,7 @@ const EMPTY_ROWS: Travel[][] = []
 const RightColumn: React.FC<RightColumnProps> = (
   ({
      listIntroContent,
+     listAfterContent,
      search,
      setSearch,
      onClearAll,
@@ -557,11 +560,21 @@ const RightColumn: React.FC<RightColumnProps> = (
               ) : null}
             </View>
           ) : null}
+          {listAfterContent}
           <ContributionBanner variant={contributionBannerVariant} />
           {catalogPageFooter}
         </>
       ),
-      [showNextPageLoading, footerLoaderStyle, colors.textMuted, contributionBannerVariant, catalogPageFooter]
+      [showNextPageLoading, footerLoaderStyle, colors.textMuted, contributionBannerVariant, catalogPageFooter, listAfterContent]
+    )
+    const restingFooter = useMemo(
+      () => (listAfterContent || catalogPageFooter ? (
+        <>
+          {listAfterContent}
+          {catalogPageFooter}
+        </>
+      ) : null),
+      [catalogPageFooter, listAfterContent],
     )
 
     // Стабильная ссылка: новый массив на каждом рендере заставил бы FlashList
@@ -623,7 +636,7 @@ const RightColumn: React.FC<RightColumnProps> = (
           keyExtractor={(_, index) => `row-${(isMobile ? 1 : gridColumns) || 1}-${index}`}
           ListHeaderComponent={ListHeader}
           ListEmptyComponent={listStatus}
-          ListFooterComponent={hasLoadedResults ? listFooter : catalogPageFooter}
+          ListFooterComponent={hasLoadedResults ? listFooter : restingFooter}
           ItemSeparatorComponent={RowSeparator}
           onEndReached={isWeb ? undefined : onEndReached}
           onEndReachedThreshold={onEndReachedThreshold}
@@ -659,7 +672,7 @@ const RightColumn: React.FC<RightColumnProps> = (
     }, [
       ListHeader,
       RowSeparator,
-      catalogPageFooter,
+      restingFooter,
       listFooter,
       flashListExtraData,
       gridColumns,

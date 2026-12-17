@@ -183,6 +183,37 @@ describe('RightColumn layout invariants', () => {
     expect(view.getAllByTestId('contribution-footer')).toHaveLength(1);
   });
 
+  it('keeps after-search content under the empty state and under loaded rows (#4110)', async () => {
+    const { Text } = require('react-native');
+    const props = {
+      search: 'zzzzxyz', setSearch: jest.fn(), isRecommendationsVisible: false,
+      handleRecommendationsVisibilityChange: jest.fn(), activeFiltersCount: 0,
+      total: 0, contentPadding: 16, showInitialLoading: false,
+      isError: false, showEmptyState: true, getEmptyStateMessage: null,
+      travels: [] as typeof travels, gridColumns: 1, isMobile: true, showNextPageLoading: false,
+      refetch: jest.fn(), renderItem, contributionBannerVariant: 'author-catalog' as const,
+      listIntroContent: <Text testID="catalog-chips">chips</Text>,
+      listAfterContent: <Text testID="catalog-hub">hub</Text>,
+    };
+    const view = await renderWithProviders(<RightColumn {...props} />);
+    const emptyFlash = mockFlashListProps.mock.calls.at(-1)?.[0];
+    const emptyFooter = await render(emptyFlash.ListFooterComponent);
+    const emptyHeader = await render(emptyFlash.ListHeaderComponent);
+    expect(emptyFooter.getByTestId('catalog-hub')).toBeTruthy();
+    expect(emptyFooter.queryByTestId('catalog-chips')).toBeNull();
+    expect(emptyFooter.queryByTestId('contribution-footer')).toBeNull();
+    expect(emptyHeader.getByTestId('catalog-chips')).toBeTruthy();
+    expect(emptyHeader.queryByTestId('catalog-hub')).toBeNull();
+
+    await view.rerender(<RightColumn {...props} travels={travels} total={travels.length} showEmptyState={false} />);
+    const loadedFlash = mockFlashListProps.mock.calls.at(-1)?.[0];
+    const loadedFooter = await render(loadedFlash.ListFooterComponent);
+    const hub = loadedFooter.getByTestId('catalog-hub');
+    const banner = loadedFooter.getByTestId('contribution-footer');
+    expect(hub.parent?.children.indexOf(hub)).toBeLessThan(banner.parent?.children.indexOf(banner) ?? -1);
+    expect(loadedFooter.queryByTestId('catalog-chips')).toBeNull();
+  });
+
   it('passes the bounded FlashList v2 draw distance without legacy no-op tuning props', async () => {
     await renderWithProviders(
       <RightColumn

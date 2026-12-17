@@ -684,6 +684,10 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       }
     }, [normalizedSearchParam, onSelect, sortValue]);
     const departureOriginChoice = isPublicCatalog ? handleDepartureOriginChange : null;
+    // #4110: active Belarus search keeps the hub, but under the result.
+    const belarusHubFollowsSearch = isTravelBy && search.trim().length > 0
+    const headerCatalogIntro = belarusHubFollowsSearch ? null : catalogIntro
+    const listAfterContent = belarusHubFollowsSearch ? catalogIntro : null
     const listIntroContent = useMemo(
       () => {
         // #4112: город, пришедший с карты, виден и снимается тем же контролом,
@@ -697,20 +701,20 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           ? (<>
             {isSiteSearch ? (
               <CatalogControlsRow
-                origin={catalogIntro}
+                origin={headerCatalogIntro}
                 filters={quickFilterChips}
                 // Ссылки только на web: на native их нет, а пустой элемент ряда
                 // переносился бы на свою строку и добавлял `rowGap`.
                 links={isWebSiteSearch ? <CatalogEntryLinks current="routes" variant="inline" /> : null}
               />
             ) : (<>
-              {catalogIntro}
+              {headerCatalogIntro}
               {quickFilterChips}
             </>)}
             {showAiSearchPanel ? <AiSearchPanel /> : null}
             {searchAlsoFoundHeader}
           </>)
-          : catalogIntro;
+          : headerCatalogIntro;
         if (!content && !travelByOrigin) return content
         // Пустая шапка остаётся пустой: `RightColumn` не рисует под неё отступ.
         return (
@@ -720,7 +724,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           </DepartureOriginChoiceContext.Provider>
         );
       },
-      [catalogIntro, departureOriginChoice, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
+      [departureOriginChoice, headerCatalogIntro, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {
@@ -824,6 +828,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         contributionBannerVariant: isTravelBy ? 'author-catalog' : 'search',
         belarusCatalogChrome,
         listIntroContent,
+        listAfterContent,
         search,
         setSearch,
         onClearAll: handleClearAll,
