@@ -24,6 +24,7 @@ import { loginSchema } from '@/utils/validation';
 import { useYupForm } from '@/hooks/useYupForm';
 import FormFieldWithValidation from '@/components/forms/FormFieldWithValidation';
 import PasswordRecoveryForm from '@/components/auth/PasswordRecoveryForm';
+import AuthEntryCancel from '@/components/auth/AuthEntryCancel';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import {
@@ -548,6 +549,7 @@ export default function Login() {
                                     >
                                         {i18nT('auth:components.auth.LoginForm.zaregistriruytes_2bd038aa')}</Link>
                                 </View>
+                                {hydrationReady ? <AuthEntryCancel redirect={redirect} disabled={busy} /> : null}
                                 </>}
                             </View>
                         </View>

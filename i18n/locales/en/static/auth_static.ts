@@ -80,6 +80,7 @@ export const authStaticResources = {
   "passwordRecovery.instructions": "Enter your account email. If it’s registered, you’ll receive a link to reset your password.",
   "passwordRecovery.sendLink": "Send reset link",
   "passwordRecovery.backToLogin": "Back to sign in",
+  "authScreen.returnToRoute": "Return to the route",
   "registration.passwordRequirements": "At least 8 characters, including an uppercase and a lowercase Latin letter and a digit.",
   "password.changeFailed": "Error changing password",
   "password.goToLogin": "Go to sign in",

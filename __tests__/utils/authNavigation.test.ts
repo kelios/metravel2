@@ -7,6 +7,7 @@ import {
   buildLoginHref,
   buildRegistrationHref,
   normalizeInternalAuthRedirect,
+  resolveAuthCancelHref,
   resolvePostAuthPath,
   readAuthEntryRedirect,
 } from '@/utils/authNavigation'
@@ -218,6 +219,17 @@ describe('authNavigation header login does not nest auth pages (#3623)', () => {
       intent: 'menu',
     })).toBe('/export')
     expect(normalizeInternalAuthRedirect('/travels/login-tips?q=1')).toBe('/travels/login-tips?q=1')
+  })
+
+  it('cancels back to the article and refuses a login page without a route (#4158)', () => {
+    const article = '/travels/solianaia-shakhta-velichka-podzemnaia-chasovnia-i-poezdka-iz-krakova?returnTo=%2Fsearch%3Fsearch%3DWieliczka'
+    expect(resolveAuthCancelHref(article)).toBe(article)
+    expect(resolveAuthCancelHref(`/registration?redirect=${encodeURIComponent(article)}&intent=favorite`)).toBe(article)
+    expect(resolveAuthCancelHref(undefined)).toBeNull()
+    expect(resolveAuthCancelHref('/login')).toBeNull()
+    expect(resolveAuthCancelHref('/login?intent=create-travel')).toBeNull()
+    expect(resolveAuthCancelHref('//evil.example')).toBeNull()
+    expect(resolveAuthCancelHref('/login?redirect=//evil.example')).toBeNull()
   })
 })
 

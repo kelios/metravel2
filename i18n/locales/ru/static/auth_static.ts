@@ -80,6 +80,7 @@ export const authStaticResources = {
   "passwordRecovery.instructions": "Укажите email аккаунта. Если он зарегистрирован, на него придёт ссылка для сброса пароля.",
   "passwordRecovery.sendLink": "Отправить ссылку",
   "passwordRecovery.backToLogin": "Вернуться ко входу",
+  "authScreen.returnToRoute": "Вернуться к маршруту",
   "registration.passwordRequirements": "Не менее 8 символов, включая заглавную и строчную латинские буквы и цифру.",
   "password.changeFailed": "Ошибка при изменении пароля",
   "password.goToLogin": "Перейти ко входу",

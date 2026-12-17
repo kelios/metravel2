@@ -80,6 +80,7 @@ export const authStaticResources = {
   "passwordRecovery.instructions": "Укажыце email акаўнта. Калі ён зарэгістраваны, на яго прыйдзе спасылка для скіду пароля.",
   "passwordRecovery.sendLink": "Адправіць спасылку",
   "passwordRecovery.backToLogin": "Вярнуцца да ўваходу",
+  "authScreen.returnToRoute": "Вярнуцца да маршруту",
   "registration.passwordRequirements": "Не менш за 8 сімвалаў, у тым ліку вялікая і малая лацінскія літары і лічба.",
   "password.changeFailed": "Памылка пры змене пароля",
   "password.goToLogin": "Перайсці да ўваходу",

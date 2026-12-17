@@ -80,6 +80,7 @@ export const authStaticResources = {
   "passwordRecovery.instructions": "Podaj adres e-mail konta. Jeśli jest zarejestrowany, otrzymasz na niego link do zresetowania hasła.",
   "passwordRecovery.sendLink": "Wyślij link",
   "passwordRecovery.backToLogin": "Wróć do logowania",
+  "authScreen.returnToRoute": "Wróć do trasy",
   "registration.passwordRequirements": "Co najmniej 8 znaków, w tym wielka i mała litera alfabetu łacińskiego oraz cyfra.",
   "password.changeFailed": "Błąd podczas zmiany hasła",
   "password.goToLogin": "Przejdź do logowania",

@@ -29,6 +29,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import FormFieldWithValidation from '@/components/forms/FormFieldWithValidation';
 import AuthBenefits from '@/components/auth/AuthBenefits';
+import AuthEntryCancel from '@/components/auth/AuthEntryCancel';
 import {
     trackAuthGateSucceeded,
     trackRegistrationFailed,
@@ -662,6 +663,7 @@ export default function RegisterForm() {
                                         <Text style={styles.loginLink}>{i18nT('auth:components.auth.RegistrationForm.voyti_4b1b46b3')}</Text>
                                     </Pressable>
                                 </View>
+                                {hydrationReady ? <AuthEntryCancel redirect={redirect} disabled={busy} /> : null}
                                 </>}
                             </View>
                         </View>
