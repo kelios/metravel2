@@ -1,7 +1,5 @@
 import type React from 'react'
 import type { Root } from 'react-dom/client'
-import {AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1} from '@/components/travel/details/travelAuthoredLocale'
-
 let act: typeof import('react').act
 let createElement: typeof import('react').createElement
 let createRoot: typeof import('react-dom/client').createRoot
@@ -115,10 +113,12 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
       expect(container.querySelectorAll('[data-travel-web-layout-styles="true"]')).toHaveLength(1)
     })
 
-    it('sets the declared locale only on the actual SSR H1 (#3644)', () => {
-      const [declaration]=AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1
+    it('sets content_locale only on the actual SSR H1 (#4260)', () => {
       const {container}=renderShell({ loaderTravel:true, travel:{
-        id:declaration.id, slug:declaration.slug, content_updated_at:declaration.contentUpdatedAt,
+        id:992,
+        slug:'kuda-poekhat-iz-krakova-s-sobakoi-17-mest-dlia-progulok-do-140-km-po-doroge',
+        content_updated_at:'2026-12-16T07:49:59.728316Z',
+        content_locale:'ru',
         name:'Название статьи', publish:true,
       } })
       const main=container.querySelector('[data-testid="travel-details-page"]')

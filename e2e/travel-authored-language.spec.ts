@@ -1,20 +1,19 @@
 import {test,expect} from './fixtures'
 import {FALLBACK_TRAVEL_SLUG,mockFallbackTravelDetails,preacceptCookies} from './helpers/navigation'
-import {AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1} from '../components/travel/details/travelAuthoredLocale'
 import { viewportProfile } from './helpers/mobileProfile'
 import { waitForMoreSheetController } from './helpers/chrome'
 
-const [declaration]=AUTHORED_TRAVEL_LOCALE_DECLARATIONS_V1
 const title='Проверенная авторская статья'
 const body='Русский текст статьи из проверенной редакции.'
 const catalog='/search?countries=25&search=Krak%C3%B3w'
 const fixture={
-  id:declaration.id,
-  slug:declaration.slug,
-  url:`/travels/${declaration.slug}`,
+  id:992,
+  slug:'kuda-poekhat-iz-krakova-s-sobakoi-17-mest-dlia-progulok-do-140-km-po-doroge',
+  url:'/travels/kuda-poekhat-iz-krakova-s-sobakoi-17-mest-dlia-progulok-do-140-km-po-doroge',
   name:title,
   description:`<p>${body}</p><p><img src="https://example.com/qa-3644.jpg" width="800" height="450" alt="Авторский снимок"></p>`,
-  content_updated_at:declaration.contentUpdatedAt,
+  content_updated_at:'2026-12-16T07:49:59.728316Z',
+  content_locale:'ru' as const,
 }
 const path=`/travels/${FALLBACK_TRAVEL_SLUG}?returnTo=${encodeURIComponent(catalog)}`
 
@@ -100,7 +99,7 @@ for(const width of [390,1440]){
 test('@smoke leaves an unreviewed revision neutral without labelling a whole catalogue (#3644)',async({page})=>{
   await preacceptCookies(page)
   await page.addInitScript(()=>{ if(window.top===window) localStorage.setItem('@metravel/locale-preference:v1',JSON.stringify({version:1,mode:'explicit',locale:'en'})) })
-  const changedFixture={...fixture,content_updated_at:'2026-12-04T19:41:22.694491Z'}
+  const changedFixture={...fixture,content_updated_at:'2026-12-04T19:41:22.694491Z',content_locale:null}
   await mockFallbackTravelDetails(page,changedFixture)
   await page.goto(path,{waitUntil:'domcontentloaded'})
   const heading=page.getByRole('heading',{level:1,name:title,exact:true})
