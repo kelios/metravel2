@@ -255,6 +255,7 @@ export const travelGenerated2 = {
   "components.travel.GallerySection.galereya_stanet_dostupna_posle_sohraneniya_p_176414da": "Галерея станет доступна после сохранения путешествия.",
   "components.travel.GallerySection.zagruzka_galerei_8049b0b6": "Загрузка галереи…",
   "components.travel.GallerySection.zagruzka_galerei_8a152505": "Загрузка галереи",
+  "components.travel.PointListCardRenderer.showOnMap": "Показать на карте «{{name}}»",
   "components.travel.hooks.createPointListItemModel.apple_maps_fafa477e": "Apple Maps",
   "components.travel.hooks.createPointListItemModel.google_maps_e74b887a": "Google Maps",
   "components.travel.hooks.createPointListItemModel.openstreetmap_ecba75ae": "OpenStreetMap",

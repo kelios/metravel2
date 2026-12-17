@@ -4,6 +4,7 @@ import { Platform, View } from 'react-native'
 
 import PlaceListCard from '@/components/places/PlaceListCard'
 import { useRichMediaVisibility } from '@/components/ui/richMediaViewport'
+import { translate as i18nT } from '@/i18n'
 import { resolveTravelPointLabel } from '@/utils/travelDisplayLocation';
 
 
@@ -123,6 +124,9 @@ const PointListCardRenderer = React.memo(function PointListCardRenderer({
       <PlaceListCard
         title={pointName ?? item.address}
         travelPointActionContextName={pointName}
+        primaryActionAccessibilityLabel={i18nT('travel:components.travel.PointListCardRenderer.showOnMap', {
+          name: pointName ?? item.address,
+        })}
         imageUrl={mediaVisibility.visible ? itemModel.imageUrl : undefined}
         placeholderColor={placeholderColor}
         placeholderBlurhash={placeholderBlurhash}

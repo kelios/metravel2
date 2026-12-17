@@ -74,6 +74,13 @@ describe('PointListCardRenderer (web) — mobile-parity compact card', () => {
     }
   });
 
+  it('names the card press as show on map and keeps a separate article action', async () => {
+    await renderCard();
+    expect(screen.getByLabelText('Показать на карте «Брестская крепость (Цитадель)»')).toBeTruthy();
+    expect(screen.queryByLabelText(/Открыть маршрут/)).toBeNull();
+    expect(screen.getByText('Статья')).toBeTruthy();
+  });
+
   it('collapses map-app buttons into a single «Навигация» popup control', async () => {
     await renderCard();
 
