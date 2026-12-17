@@ -74,8 +74,9 @@ describe('quest-run budget target and viewports (#2198)', () => {
     },
   )
 
-  it('picks a long quest without the foreign UI translation from catalog data', async () => {
-    // Прод 09.10.2026: luxembourg-melusina переведён на be/uk/pl/en, minsk-dvoriki — нет.
+  it('picks the first long quest with a start and a finale, whatever its translations', async () => {
+    // 17.12.2026 все 188 квестов с 10+ точками переведены на все языки: перевод не
+    // фильтр, иностранный контент сценарий получает ответом на языке источника.
     const catalog = [
       { quest_id: 'luxembourg-melusina', city_id: 117, title: 'Melusina', points: 14,
         point_counts: { start: 1, final: 1 }, available_locales: ['ru', 'be', 'uk', 'pl', 'en'] },
@@ -87,6 +88,6 @@ describe('quest-run budget target and viewports (#2198)', () => {
     const get = jest.fn(async () => ({ ok: () => true, json: async () => ({ results: catalog, next: null }) }))
     const page = { request: { get } } as unknown as Page
     const target = await questScreens[0].resolveTarget!(page)
-    expect(target).toEqual({ path: '/quests/4/minsk-dvoriki', title: 'Дворики' })
+    expect(target).toEqual({ path: '/quests/117/luxembourg-melusina', title: 'Melusina' })
   })
 })

@@ -114,11 +114,11 @@ let questRunTarget: Promise<ScreenTarget> | null = null
 
 /**
  * Квест для замера экрана прохождения — из публичного каталога, по данным, без
- * жёсткого id: 10+ точек со стартом, без перевода на `FOREIGN_CONTENT_UI_LOCALE`
- * (иначе сценарий иностранного интерфейса не увидит пометку языка — эталон
- * #2147 `luxembourg-melusina` перевели, и кейс падал на проде); из них первый с
- * ролью финала, иначе первый (локальная копия базы старее прода, ролей финала в
- * ней может не быть). Каталог читается один раз на воркер.
+ * жёсткого id: 10+ точек со стартом; из них первый с ролью финала, иначе первый
+ * (локальная копия базы старее прода, ролей финала в ней может не быть).
+ * Наличие перевода не требуется: к 17.12.2026 все 188 таких квестов переведены на
+ * все языки, и сценарий иностранного контента сам отдаёт квест на языке источника
+ * (`serveQuestInSourceLocale`). Каталог читается один раз на воркер.
  */
 function resolveQuestRunTarget(page: Page): Promise<ScreenTarget> {
   if (!questRunTarget) {
@@ -134,13 +134,12 @@ function resolveQuestRunTarget(page: Page): Promise<ScreenTarget> {
         read += results.length
         eligible.push(...results.filter((q) =>
           q.points >= 10 &&
-          (q.point_counts?.start ?? 0) > 0 &&
-          !(q.available_locales ?? ['ru']).includes(FOREIGN_CONTENT_UI_LOCALE)))
+          (q.point_counts?.start ?? 0) > 0))
         if (!body.next || eligible.some((q) => (q.point_counts?.final ?? 0) > 0)) break
       }
       const quest = eligible.find((q) => (q.point_counts?.final ?? 0) > 0) ?? eligible[0]
       if (!quest) {
-        throw new Error(`каталог квестов: нет квеста с 10+ точками без перевода на ${FOREIGN_CONTENT_UI_LOCALE} (прочитано ${read})`)
+        throw new Error(`каталог квестов: нет квеста с 10+ точками и стартом (прочитано ${read})`)
       }
       return { path: `/quests/${quest.city_id}/${quest.quest_id}`, title: quest.title }
     })()
@@ -160,6 +159,30 @@ async function prepareQuestIntro(page: Page): Promise<void> {
   await expect(page.locator('[data-screen-content="first"]').first()).toBeVisible({ timeout: QUEST_STATE_TIMEOUT })
 }
 
+const QUEST_SOURCE_LOCALE = 'ru'
+const sourceLocaleServedPages = new WeakSet<Page>()
+
+/**
+ * Непереведённый квест бэкенд отдаёт на языке источника с `content_locale: ru`.
+ * Реальный каталог переведён целиком, поэтому сценарий воспроизводит этот ответ:
+ * запрос квеста на `FOREIGN_CONTENT_UI_LOCALE` получает ответ того же квеста на
+ * языке источника. Остальные запросы идут на стенд как есть.
+ */
+async function serveQuestInSourceLocale(page: Page): Promise<void> {
+  if (sourceLocaleServedPages.has(page)) return
+  sourceLocaleServedPages.add(page)
+  await page.route(
+    (url) => url.pathname.startsWith('/api/quests/') && url.searchParams.get('lang') === FOREIGN_CONTENT_UI_LOCALE,
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const source = new URL(route.request().url())
+      source.searchParams.set('lang', QUEST_SOURCE_LOCALE)
+      const response = await route.fetch({ url: source.toString() })
+      return route.fulfill({ response })
+    },
+  )
+}
+
 /**
  * #2198: до старта в польском интерфейсе на непереведённом квесте — в строке
  * статусов стоит пометка языка контента и не раздвигает шапку. Язык ставится
@@ -167,6 +190,7 @@ async function prepareQuestIntro(page: Page): Promise<void> {
  */
 async function prepareQuestIntroForeignContent(page: Page): Promise<void> {
   const notice = page.getByTestId('quest-content-locale-notice').first()
+  await serveQuestInSourceLocale(page)
   if (!(await notice.isVisible().catch(() => false))) {
     await page.evaluate((locale) => localStorage.setItem(
       '@metravel/locale-preference:v1',
