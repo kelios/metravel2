@@ -197,6 +197,15 @@ describe('GoogleSignInButton.web GSI locale (#3624)', () => {
         expect(registration).not.toHaveBeenCalled();
     });
 
+    it('does not wrap the official Google control in a second button (#4006)', async () => {
+        mockLocaleState.isHydrated = true;
+        const screen = await render(<GoogleSignInButton onSuccess={jest.fn()} />);
+        window.google = { accounts: { id: { initialize: jest.fn(), renderButton: jest.fn() } } };
+        await act(() => { document.getElementById(SCRIPT_ID)?.dispatchEvent(new Event('load')); });
+        expect(screen.queryByLabelText('Войти через Google')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Войти через Google' })).toBeNull();
+    });
+
     it('offers email and password when the provider script is blocked', async () => {
         mockLocaleState.isHydrated = true;
         const onError = jest.fn();

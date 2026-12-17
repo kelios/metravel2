@@ -253,6 +253,10 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
     );
     const shouldShowFallback = !googleAvailability.enabled || providerFailed;
     const isButtonDisabled = disabled || !isFocused || !isGoogleLoaded || shouldShowFallback || !hasClientId;
+    // The rendered GSI iframe is itself a button. A role on this host makes a
+    // second Tab stop (#4006). The host stays the only control while that
+    // iframe is absent: loading and the email fallback.
+    const officialControlVisible = isGoogleLoaded && !shouldShowFallback;
 
     const localeRef = useRef(locale);
     localeRef.current = locale;
@@ -461,12 +465,12 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled }: Goo
                 styles.button,
                 disabled && styles.buttonDisabled,
             ]}
-            accessibilityRole="button"
-            accessibilityLabel={i18nT('auth:components.auth.GoogleSignInButton.voyti_cherez_google_43bd772c')}
-            accessibilityState={{ disabled: isButtonDisabled }}
+            accessibilityRole={officialControlVisible ? undefined : 'button'}
+            accessibilityLabel={officialControlVisible ? undefined : i18nT('auth:components.auth.GoogleSignInButton.voyti_cherez_google_43bd772c')}
+            accessibilityState={officialControlVisible ? undefined : { disabled: isButtonDisabled }}
             // RN-web не переносит accessibilityState View в DOM: без явного
             // aria-disabled скринридер и тесты видят активную кнопку (#2132).
-            aria-disabled={isButtonDisabled}
+            aria-disabled={officialControlVisible ? undefined : isButtonDisabled}
         >
             {shouldShowFallback ? (
                 <View style={styles.fallbackContainer}>
