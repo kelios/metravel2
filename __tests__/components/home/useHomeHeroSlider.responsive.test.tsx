@@ -10,7 +10,7 @@ jest.mock('@/components/ui/ImageCardMedia', () => ({ isIOSSafariUserAgent: () =>
 const slides = [{ title: 'First' }, { title: 'Second' }];
 const getSlideSource = () => null;
 
-it('keeps the first mobile feature static and restores it after a desktop autoplay session', async () => {
+it('keeps the first mobile feature static and restores it after a desktop session that moved the slide', async () => {
   jest.useFakeTimers();
   const loop = jest.spyOn(Animated, 'loop').mockReturnValue({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() });
   const intervals = jest.spyOn(global, 'setInterval');
@@ -24,7 +24,12 @@ it('keeps the first mobile feature static and restores it after a desktop autopl
     expect(intervals).not.toHaveBeenCalled();
     expect(loop).not.toHaveBeenCalled();
     await rerender({ enabled: true });
-    await act(() => jest.advanceTimersByTime(8000));
+    // #4307: сам хук слайды не листает — таймер ведёт HomeHeroSliderAutoplay через handleNextSlide.
+    await act(() => jest.advanceTimersByTime(16000));
+    expect(result.current.currentSlide).toBe(slides[0]);
+    expect(intervals).not.toHaveBeenCalled();
+    await act(() => result.current.handleNextSlide());
+    await act(() => jest.advanceTimersByTime(1000));
     expect(result.current.currentSlide).toBe(slides[1]);
     expect(loop).toHaveBeenCalledTimes(1);
     await rerender({ enabled: false });

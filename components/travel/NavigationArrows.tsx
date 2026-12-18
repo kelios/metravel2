@@ -168,8 +168,6 @@ function NavigationArrows({
           } as any)
         : { ...(colors.shadows?.light ?? {}) }),
     },
-    prevCard: {},
-    nextCard: {},
     navContent: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -190,7 +188,7 @@ function NavigationArrows({
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
       color: colors.text,
       fontWeight: '600',
-      lineHeight: Platform.select({ default: 20, web: 20 }),
+      lineHeight: 20,
     },
     navImageWrap: {
       width: 68,
@@ -221,89 +219,59 @@ function NavigationArrows({
     return null;
   }
 
+  // Обе карточки рисует одна функция: «назад» — стрелка, текст, фото; «вперёд» —
+  // зеркально. Две копии разметки держали чанк сайдбара статьи у самого порога (#4307).
+  const renderCard = (travel: Travel | null, next: boolean) => {
+    if (!travel) {
+      return isMobile ? null : <View style={[styles.navCard, { opacity: 0, pointerEvents: 'none' } as any]} />;
+    }
+    const similar = i18nT('travel:components.travel.NavigationArrows.pohozhiy_marshrut_7f315641');
+    const imageUrl = buildImageUrl(travel);
+    const chevron = <Feather name={next ? 'chevron-right' : 'chevron-left'} size={24} color={colors.primaryDark} />;
+    const image = imageUrl ? (
+      <View style={[styles.navImageWrap, isMobile && styles.navImageWrapMobile]}>
+        <ImageCardMedia
+          src={imageUrl}
+          fit="contain"
+          blurBackground
+          allowCriticalWebBlur
+          blurRadius={12}
+          loading="lazy"
+          priority="low"
+          borderRadius={8}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
+    ) : null;
+    return (
+      <Pressable
+        onPress={() => handleNavigate(travel)}
+        style={({ pressed, hovered }) => [styles.navCard, globalFocusStyles.focusable, hovered && styles.navCardHovered, pressed && styles.navCardPressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`${isFallback ? similar : next ? i18nT('travel:components.travel.NavigationArrows.sleduyuschee_puteshestvie_21829e78') : i18nT('travel:components.travel.NavigationArrows.predyduschee_puteshestvie_14fe627e')}: ${travel.name || ''}`}
+        accessibilityHint={i18nT('travel:components.travel.NavigationArrows.otkryvaet_stranitsu_puteshestviya_a4f7f8e4')}
+        android_ripple={{ color: 'rgba(0,0,0,0.05)' }}
+      >
+        <View style={styles.navContent}>
+          {next ? image : chevron}
+          <View style={styles.navInfo}>
+            <Text style={styles.navLabel} numberOfLines={1}>
+              {isFallback ? similar : next ? i18nT('travel:components.travel.NavigationArrows.sleduyuschee_8a76bd06') : i18nT('travel:components.travel.NavigationArrows.predyduschee_93e3f9c1')}
+            </Text>
+            <Text style={styles.navTitle} numberOfLines={2} ellipsizeMode="tail">
+              {travel.name || i18nT('travel:common.untitled')}
+            </Text>
+          </View>
+          {next ? chevron : image}
+        </View>
+      </Pressable>
+    );
+  };
+
   return (
     <View style={[styles.container, isMobile && styles.containerMobile]}>
-      {/* Предыдущее путешествие */}
-      {prevTravel ? (
-        <Pressable
-          onPress={() => handleNavigate(prevTravel)}
-          style={({ pressed, hovered }) => [styles.navCard, styles.prevCard, globalFocusStyles.focusable, hovered && styles.navCardHovered, pressed && styles.navCardPressed]}
-          accessibilityRole="button"
-          accessibilityLabel={`${isFallback ? i18nT('travel:components.travel.NavigationArrows.pohozhiy_marshrut_7f315641') : i18nT('travel:components.travel.NavigationArrows.predyduschee_puteshestvie_14fe627e')}: ${prevTravel.name || ''}`}
-          accessibilityHint={i18nT('travel:components.travel.NavigationArrows.otkryvaet_stranitsu_puteshestviya_a4f7f8e4')}
-          android_ripple={{ color: 'rgba(0,0,0,0.05)' }}
-        >
-          <View style={styles.navContent}>
-            <Feather name="chevron-left" size={24} color={colors.primaryDark} />
-            <View style={styles.navInfo}>
-              <Text style={styles.navLabel} numberOfLines={1}>
-                {isFallback ? i18nT('travel:components.travel.NavigationArrows.pohozhiy_marshrut_7f315641') : i18nT('travel:components.travel.NavigationArrows.predyduschee_93e3f9c1')}
-              </Text>
-              <Text style={styles.navTitle} numberOfLines={2} ellipsizeMode="tail">
-                {prevTravel.name || i18nT('travel:common.untitled')}
-              </Text>
-            </View>
-            {buildImageUrl(prevTravel) && (
-              <View style={[styles.navImageWrap, isMobile && styles.navImageWrapMobile]}>
-                <ImageCardMedia
-                  src={buildImageUrl(prevTravel)!}
-                  fit="contain"
-                  blurBackground
-                  allowCriticalWebBlur
-                  blurRadius={12}
-                  loading="lazy"
-                  priority="low"
-                  borderRadius={8}
-                  style={StyleSheet.absoluteFill}
-                />
-              </View>
-            )}
-          </View>
-        </Pressable>
-      ) : isMobile ? null : (
-        <View style={[styles.navCard, { opacity: 0, pointerEvents: 'none' } as any]} />
-      )}
-
-      {/* Следующее путешествие */}
-      {nextTravel ? (
-        <Pressable
-          onPress={() => handleNavigate(nextTravel)}
-          style={({ pressed, hovered }) => [styles.navCard, styles.nextCard, globalFocusStyles.focusable, hovered && styles.navCardHovered, pressed && styles.navCardPressed]}
-          accessibilityRole="button"
-          accessibilityLabel={`${isFallback ? i18nT('travel:components.travel.NavigationArrows.pohozhiy_marshrut_7f315641') : i18nT('travel:components.travel.NavigationArrows.sleduyuschee_puteshestvie_21829e78')}: ${nextTravel.name || ''}`}
-          accessibilityHint={i18nT('travel:components.travel.NavigationArrows.otkryvaet_stranitsu_puteshestviya_a4f7f8e4')}
-          android_ripple={{ color: 'rgba(0,0,0,0.05)' }}
-        >
-          <View style={styles.navContent}>
-            {buildImageUrl(nextTravel) && (
-              <View style={[styles.navImageWrap, isMobile && styles.navImageWrapMobile]}>
-                <ImageCardMedia
-                  src={buildImageUrl(nextTravel)!}
-                  fit="contain"
-                  blurBackground
-                  allowCriticalWebBlur
-                  blurRadius={12}
-                  loading="lazy"
-                  priority="low"
-                  borderRadius={8}
-                  style={StyleSheet.absoluteFill}
-                />
-              </View>
-            )}
-            <View style={styles.navInfo}>
-              <Text style={styles.navLabel} numberOfLines={1}>
-                {isFallback ? i18nT('travel:components.travel.NavigationArrows.pohozhiy_marshrut_7f315641') : i18nT('travel:components.travel.NavigationArrows.sleduyuschee_8a76bd06')}
-              </Text>
-              <Text style={styles.navTitle} numberOfLines={2} ellipsizeMode="tail">
-                {nextTravel.name || i18nT('travel:common.untitled')}
-              </Text>
-            </View>
-            <Feather name="chevron-right" size={24} color={colors.primaryDark} />
-          </View>
-        </Pressable>
-      ) : isMobile ? null : (
-        <View style={[styles.navCard, { opacity: 0, pointerEvents: 'none' } as any]} />
-      )}
+      {renderCard(prevTravel, false)}
+      {renderCard(nextTravel, true)}
     </View>
   );
 }

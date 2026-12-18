@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Animated, Pressable, Text, View, type ViewInstance } from 'react-native'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { Animated, Pressable, Text, View } from 'react-native'
 import type { LayoutChangeEvent } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -15,6 +15,7 @@ import { webDataSetProps } from '@/utils/webProps'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { HomeResponsivePart, HomeWeekEyebrow, homeDataMark, homeFocusRing } from './HomeHeroParts'
 import { resolveSitePath } from '@/utils/siteLinks'
+import type { HomeHeroSliderAutoplayProps } from './HomeHeroSliderAutoplay'
 
 
 type MoodCard = {
@@ -74,13 +75,8 @@ type HomeHeroBookLayoutProps = {
   onPrevSlide: () => void
   onNextSlide: () => void
   onMarkSlideLoaded: (slideIndex: number) => void
-  /** Desktop book only: the viewport where slides auto-advance. */
-  showAutoplayControl?: boolean
-  prefersReducedMotion?: boolean
-  autoplayPaused?: boolean
-  onToggleAutoplay?: () => void
-  onAutoplayHoverChange?: (hovered: boolean) => void
-  onAutoplayFocusChange?: (focused: boolean) => void
+  /** Живая ширина книги без reduced motion: слайды листаются сами, пока нет паузы (#4010). */
+  sliderAutoplay?: boolean
   /** The quick ideas must stay reachable: HomeHero shows its rail whenever the book drops its notes (#2773). */
   onPageNotesVisibilityChange?: (visible: boolean) => void
 }
@@ -263,47 +259,6 @@ function TabletFeaturedRoute({
   )
 }
 
-function SliderAutoplayButton({
-  autoplayPaused,
-  isWeb,
-  onPress,
-  sliderIconColor,
-  styles,
-}: {
-  autoplayPaused: boolean
-  isWeb: boolean
-  onPress: () => void
-  sliderIconColor: string
-  styles: Styles
-}) {
-  const label = i18nT(
-    autoplayPaused
-      ? 'home:components.home.HomeHeroBookLayout.vozobnovit_avtomaticheskuyu_smenu_slaydov_25c169cf'
-      : 'home:components.home.HomeHeroBookLayout.ostanovit_avtomaticheskuyu_smenu_slaydov_95603d60',
-  )
-  return (
-    <Pressable
-      testID="home-hero-slider-autoplay"
-      onPress={onPress}
-      style={({ focused }: any) => [styles.sliderNavBtnHitArea, isWeb && focused && homeFocusRing(sliderIconColor)]}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      {...(isWeb ? { 'aria-pressed': autoplayPaused } as any : {})}
-    >
-      {({ hovered }: any) => (
-        <View style={[styles.sliderNavBtn, hovered && styles.sliderNavBtnHover]}>
-          <Feather
-            name={autoplayPaused ? 'play' : 'pause'}
-            size={14}
-            color={sliderIconColor}
-            {...({ 'aria-hidden': true, focusable: false } as any)}
-          />
-        </View>
-      )}
-    </Pressable>
-  )
-}
-
 function SliderNavButton({
   direction,
   isWeb,
@@ -353,12 +308,7 @@ type HeroSliderProps = {
   onPrevSlide: () => void
   renderedSlideIndices: number[]
   showSideSlider: boolean
-  showAutoplayControl?: boolean
-  prefersReducedMotion?: boolean
-  autoplayPaused?: boolean
-  onToggleAutoplay?: () => void
-  onAutoplayHoverChange?: (hovered: boolean) => void
-  onAutoplayFocusChange?: (focused: boolean) => void
+  sliderAutoplay?: boolean
   sliderHeight: number
   sliderIconColor: string
   sliderMediaWidth: number
@@ -381,12 +331,7 @@ function HeroSlider({
   onPrevSlide,
   renderedSlideIndices,
   showSideSlider,
-  showAutoplayControl = false,
-  prefersReducedMotion = false,
-  autoplayPaused = false,
-  onToggleAutoplay = () => {},
-  onAutoplayHoverChange = () => {},
-  onAutoplayFocusChange = () => {},
+  sliderAutoplay = false,
   sliderHeight,
   sliderIconColor,
   sliderMediaWidth,
@@ -396,46 +341,20 @@ function HeroSlider({
   visibleSlide,
 }: HeroSliderProps) {
   const decoration = homeDataMark(responsiveWeb, 'homeBookDecoration')
-  const frameRef = useRef<ViewInstance>(null)
-  const showAutoplayButton = showAutoplayControl && !prefersReducedMotion && bookImages.length > 1
+  const frameRef = useRef(null)
+  const autoplay = sliderAutoplay && bookImages.length > 1
+  // Таймер, пауза и её обработчики живут в отдельном чанке (#4307): в документе
+  // и до его загрузки кнопки нет, и слайды сами не листаются.
+  const [Autoplay, setAutoplay] = useState<ComponentType<HomeHeroSliderAutoplayProps> | null>(null)
   useEffect(() => {
-    if (!isWeb || !showAutoplayControl) return
-    const node = frameRef.current as unknown as HTMLElement | null
-    if (!node || typeof node.addEventListener !== 'function') return
-
-    const hoverOn = () => onAutoplayHoverChange(true)
-    const hoverOff = () => onAutoplayHoverChange(false)
-    // Фокус на самой кнопке паузы не держит таймер: иначе «воспроизвести» не
-    // запускает смену, пока фокус не уйдёт. Слайд и стрелки по-прежнему ставят паузу.
-    const focusedControlIsAutoplay = (target: EventTarget | null) => (
-      target instanceof Element
-      && Boolean(target.closest('[data-testid="home-hero-slider-autoplay"]'))
+    if (!autoplay || Autoplay) return
+    let live = true
+    void Promise.resolve(import('./HomeHeroSliderAutoplay')).then(
+      (module) => { if (live) setAutoplay(() => module.default) },
+      () => {},
     )
-    const focusOn = (event: Event) => {
-      onAutoplayFocusChange(!focusedControlIsAutoplay(event.target))
-    }
-    const focusOff = (event: Event) => {
-      const next = event instanceof FocusEvent ? event.relatedTarget : null
-      if (next instanceof Node && node.contains(next)) return
-      onAutoplayFocusChange(false)
-    }
-    node.addEventListener('mouseenter', hoverOn)
-    node.addEventListener('mouseleave', hoverOff)
-    node.addEventListener('focusin', focusOn)
-    node.addEventListener('focusout', focusOff)
-    if (typeof node.matches === 'function' && node.matches(':hover')) hoverOn()
-    if (typeof document !== 'undefined' && document.activeElement && node.contains(document.activeElement)) {
-      onAutoplayFocusChange(!focusedControlIsAutoplay(document.activeElement))
-    }
-    return () => {
-      node.removeEventListener('mouseenter', hoverOn)
-      node.removeEventListener('mouseleave', hoverOff)
-      node.removeEventListener('focusin', focusOn)
-      node.removeEventListener('focusout', focusOff)
-      onAutoplayHoverChange(false)
-      onAutoplayFocusChange(false)
-    }
-  }, [isWeb, onAutoplayFocusChange, onAutoplayHoverChange, showAutoplayControl])
+    return () => { live = false }
+  }, [Autoplay, autoplay])
   return (
     <View style={styles.sliderSection} {...homeDataMark(responsiveWeb, 'homeBookRight')}>
       {isWeb && <View style={styles.sliderPageGoldLine} {...decoration} />}
@@ -547,11 +466,12 @@ function HeroSlider({
             styles={styles}
           />
           <View style={styles.sliderNavCluster}>
-            {showAutoplayButton ? (
-              <SliderAutoplayButton
-                autoplayPaused={autoplayPaused}
+            {Autoplay ? (
+              <Autoplay
+                active={autoplay}
+                frameRef={frameRef}
                 isWeb={isWeb}
-                onPress={onToggleAutoplay}
+                onAdvance={onNextSlide}
                 sliderIconColor={sliderIconColor}
                 styles={styles}
               />
@@ -618,12 +538,7 @@ export default function HomeHeroBookLayout({
   onPrevSlide,
   onNextSlide,
   onMarkSlideLoaded,
-  showAutoplayControl = false,
-  prefersReducedMotion = false,
-  autoplayPaused = false,
-  onToggleAutoplay,
-  onAutoplayHoverChange,
-  onAutoplayFocusChange,
+  sliderAutoplay = false,
   onPageNotesVisibilityChange,
 }: HomeHeroBookLayoutProps) {
   const withBookFrame = isWeb && (responsiveWeb || showSideSlider)
@@ -797,12 +712,7 @@ export default function HomeHeroBookLayout({
               onOpenArticle={onOpenArticle}
               onPrevSlide={onPrevSlide}
               renderedSlideIndices={renderedSlideIndices}
-              showAutoplayControl={showAutoplayControl}
-              prefersReducedMotion={prefersReducedMotion}
-              autoplayPaused={autoplayPaused}
-              onToggleAutoplay={onToggleAutoplay}
-              onAutoplayHoverChange={onAutoplayHoverChange}
-              onAutoplayFocusChange={onAutoplayFocusChange}
+              sliderAutoplay={sliderAutoplay}
               showSideSlider={responsiveWeb || showSideSlider}
               sliderHeight={sliderHeight}
               sliderIconColor={sliderIconColor}

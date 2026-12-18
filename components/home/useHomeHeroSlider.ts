@@ -54,7 +54,6 @@ export const shouldDisableHomeHeroSliderBlur = (
 ): boolean => isIOSSafariUserAgent(userAgent, maxTouchPoints)
 
 const SLIDE_PRELOAD_TIMEOUT_MS = 1000
-export const HOME_HERO_SLIDER_AUTOPLAY_MS = 8000
 
 // Загрузку кадра ведёт `Image.prefetch` платформы (на web — RN-Web ImageLoader
 // из entry): своего загрузчика с `window.Image` в чанке главной нет. Ждём не
@@ -98,9 +97,6 @@ export const useHomeHeroSlider = <TSlide>({
   )
   const previousVisibleSlideRef = useRef(0)
   const totalSlides = slides.length
-  const [autoplayPaused, setAutoplayPaused] = useState(false)
-  const [autoplayHovered, setAutoplayHoveredState] = useState(false)
-  const [autoplayFocused, setAutoplayFocusedState] = useState(false)
 
   const loadedSlidesRef = useRef(loadedSlides)
   loadedSlidesRef.current = loadedSlides
@@ -210,46 +206,8 @@ export const useHomeHeroSlider = <TSlide>({
     }
   }, [visibleSlide])
 
-  const toggleAutoplay = useCallback(() => {
-    setAutoplayPaused((paused) => !paused)
-  }, [])
-
-  const setAutoplayHovered = useCallback((hovered: boolean) => {
-    setAutoplayHoveredState((current) => (current === hovered ? current : hovered))
-  }, [])
-
-  const setAutoplayFocused = useCallback((focused: boolean) => {
-    setAutoplayFocusedState((current) => (current === focused ? current : focused))
-  }, [])
-
-  useEffect(() => {
-    // Кнопка, наведение и фокус останавливают смену; reduced motion не даёт её включить.
-    // Ручные prev/next ниже от этих флагов не зависят.
-    if (
-      !showSideSlider
-      || prefersReducedMotion
-      || totalSlides < 2
-      || autoplayPaused
-      || autoplayHovered
-      || autoplayFocused
-    ) {
-      return
-    }
-
-    const interval = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % totalSlides)
-    }, HOME_HERO_SLIDER_AUTOPLAY_MS)
-
-    return () => clearInterval(interval)
-  }, [
-    autoplayFocused,
-    autoplayHovered,
-    autoplayPaused,
-    prefersReducedMotion,
-    showSideSlider,
-    totalSlides,
-  ])
-
+  // Автосмены здесь нет: её таймер и паузу ведёт `HomeHeroSliderAutoplay`
+  // через `handleNextSlide` (#4307).
   useEffect(() => {
     if (!showSideSlider || prefersReducedMotion) {
       waveBreath.stopAnimation()
@@ -368,13 +326,9 @@ export const useHomeHeroSlider = <TSlide>({
 
   return {
     activeSlide,
-    autoplayPaused,
     currentSlide: slides[visibleSlide],
     handleNextSlide,
     handlePrevSlide,
-    setAutoplayFocused,
-    setAutoplayHovered,
-    toggleAutoplay,
     loadedSlides,
     markSlideAsLoaded,
     renderedSlideIndices,

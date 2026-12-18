@@ -50,6 +50,7 @@ const SLIDER_MEDIA_WIDTH_WIDE = 500
 const SLIDER_MEDIA_WIDTH_COMPACT = 380
 const SLIDER_DESKTOP_BREAKPOINT = 1480
 const NAV_FEEDBACK_MS = 700
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
 interface HomeHeroProps {
   travelsCount?: number
@@ -173,14 +174,17 @@ const HomeHero = memo(function HomeHero({
   const useStackedCtas =
     isMobile || isCompactBookLayout || (showSideSlider && width < STACKED_CTA_MAX_WIDTH)
 
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
+  // Читается сразу при первом клиентском рендере, а не эффектом: на разметку не
+  // влияет, зато чанк автосмены не запрашивается у тех, кому она выключена (#4307).
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => IS_WEB && typeof window !== 'undefined' && Boolean(window.matchMedia?.(REDUCED_MOTION_QUERY)?.matches),
+  )
   const [pendingAction, setPendingAction] = useState<string | null>(null)
   const pendingActionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
     if (!IS_WEB || typeof window === 'undefined') return
-    const mediaQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const mediaQuery = window.matchMedia?.(REDUCED_MOTION_QUERY)
     const sync = () => setPrefersReducedMotion(Boolean(mediaQuery?.matches))
-    sync()
     mediaQuery?.addEventListener?.('change', sync)
     return () => mediaQuery?.removeEventListener?.('change', sync)
   }, [])
@@ -195,22 +199,18 @@ const HomeHero = memo(function HomeHero({
     ? observedViewport.width >= HOME_HERO_BOOK_LAYOUT_MIN_WIDTH && observedViewport.isDesktop
     : showSideSlider
   const {
-    autoplayPaused,
     currentSlide,
     handleNextSlide,
     handlePrevSlide,
     loadedSlides,
     markSlideAsLoaded,
     renderedSlideIndices,
-    setAutoplayFocused,
-    setAutoplayHovered,
-    toggleAutoplay,
     topWaveAnimatedStyle,
     bottomWaveAnimatedStyle,
     visibleSlide,
   } = useHomeHeroSlider({
     slides: BOOK_IMAGES,
-    // Geometry is CSS-owned, while autoplay remains a desktop-only effect.
+    // Geometry is CSS-owned, while slide motion remains a desktop-only effect.
     showSideSlider: heroSliderAutoplay,
     resetWhenInactive: responsiveWeb,
     sliderMediaWidth,
@@ -381,16 +381,10 @@ const HomeHero = memo(function HomeHero({
             onPrevSlide={handlePrevSlide}
             onNextSlide={handleNextSlide}
             onMarkSlideLoaded={markSlideAsLoaded}
-            // Стрелки на responsive web есть в статическом HTML при любой ширине
-            // окна. Кнопка паузы должна быть в том же кадре: живая ширина
-            // включает только таймер, иначе гидратация на 768 расходится с
-            // серверным документом, снятым при 1440 (#4010).
-            showAutoplayControl={showSideSlider}
-            prefersReducedMotion={prefersReducedMotion}
-            autoplayPaused={autoplayPaused}
-            onToggleAutoplay={toggleAutoplay}
-            onAutoplayHoverChange={setAutoplayHovered}
-            onAutoplayFocusChange={setAutoplayFocused}
+            // Автосмена и её пауза приходят отдельным чанком после гидратации:
+            // в статическом HTML кнопки нет при любой ширине, расхождения с
+            // документом, снятым при 1440, не бывает (#4010, #4307).
+            sliderAutoplay={heroSliderAutoplay && !prefersReducedMotion}
             onPageNotesVisibilityChange={setReportedPageNotes}
           />
           {!responsiveWeb && !bookShowsPageNotes && moodRail}
