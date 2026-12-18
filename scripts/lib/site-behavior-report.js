@@ -131,15 +131,44 @@ function queriesByPage(queryPageRows, limit = 5) {
   return map
 }
 
+const SEARCH_SOURCE = /^(google|yandex(\.[a-z.]+)?|ya\.ru|bing|duckduckgo)$/i
+/** Показ блока «Коротко» статьи (#4223, utils/growthFunnelAnalytics.ts). */
+const ANSWER_IMPRESSION_EVENT = 'article_answer_impression'
+const ARTICLE_PATH = /^\/travels\/[^/]+$/
+
+/**
+ * Сессии, увидевшие «Коротко» на своей странице-входе: строки GA4
+ * [landingPage, sessionSource, pagePath] с sessions по ANSWER_IMPRESSION_EVENT.
+ * Показ на другой странице визита в долю входа не идёт. Встроенные измерения,
+ * а не параметр `landing`: параметру нужна регистрация в GA4, задним числом
+ * она не действует.
+ */
+function answeredLandings(rows) {
+  const map = new Map()
+  for (const r of rows) {
+    const path = pagePath(r.landingPage)
+    if (path !== pagePath(r.pagePath)) continue
+    const acc = map.get(path) || { sessions: 0, searchSessions: 0 }
+    acc.sessions += r.sessions
+    if (SEARCH_SOURCE.test(r.sessionSource)) acc.searchSessions += r.sessions
+    map.set(path, acc)
+  }
+  return map
+}
+
+/** Доля дошедших до ответа; у страниц, которые не статьи, блока нет — «—». */
+const answeredShare = (path, answered, sessions) => (ARTICLE_PATH.test(path) ? ratio(answered, sessions) : null)
+
 /**
  * Лендинги из поиска, которые не удержали человека.
  * gaLanding — строки GA4 [landingPage, sessionSource] с sessions,
- * engagedSessions, userEngagementDuration; gscPages — строки GSC [page].
+ * engagedSessions, userEngagementDuration; gscPages — строки GSC [page];
+ * answered — answeredLandings().
  */
-function disappointingLandings(gscPages, gaLanding, queryMap, t = THRESHOLDS) {
+function disappointingLandings(gscPages, gaLanding, queryMap, answered, t = THRESHOLDS) {
   const ga = new Map()
   for (const r of gaLanding) {
-    if (!/^(google|yandex(\.[a-z.]+)?|ya\.ru|bing|duckduckgo)$/i.test(r.sessionSource)) continue
+    if (!SEARCH_SOURCE.test(r.sessionSource)) continue
     const path = pagePath(r.landingPage)
     const acc = ga.get(path) || { sessions: 0, googleSessions: 0, engaged: 0, engagementSec: 0 }
     acc.sessions += r.sessions
@@ -165,6 +194,7 @@ function disappointingLandings(gscPages, gaLanding, queryMap, t = THRESHOLDS) {
       coverage: g.googleSessions / row.clicks, // GSC знает только Google
       engagedRate,
       secPerSession,
+      answeredRate: answeredShare(path, answered.get(path)?.searchSessions ?? 0, g.sessions),
       queries: queryMap.get(path) || [],
     })
   }
@@ -261,11 +291,11 @@ function formatReport(r) {
   L.push(`| Средняя позиция GSC | ${round(p.gsc.position, 1)} | ${round(c.gsc.position, 1)} | |`, '')
   L.push(`Покрытие GA4: ${c.ga.googleSessions} сессий из google на ${c.gsc.clicks} кликов GSC = ${pct(ratio(c.ga.googleSessions, c.gsc.clicks))}. Остальные посетители отклонили аналитику или блокируют счётчик.`, '')
 
-  L.push('## Пришли из поиска и не задержались', '', `Клики GSC ≥ ${THRESHOLDS.disappointMinClicks}, сессий GA4 из поиска ≥ ${THRESHOLDS.disappointMinGaSessions}, вовлечённых < ${pct(THRESHOLDS.disappointEngagedRate)} или < ${THRESHOLDS.disappointEngagementSec} с на сессию. Что проверить: виден ли ответ на запрос на первом экране телефона.`, '')
+  L.push('## Пришли из поиска и не задержались', '', `Клики GSC ≥ ${THRESHOLDS.disappointMinClicks}, сессий GA4 из поиска ≥ ${THRESHOLDS.disappointMinGaSessions}, вовлечённых < ${pct(THRESHOLDS.disappointEngagedRate)} или < ${THRESHOLDS.disappointEngagementSec} с на сессию. Что проверить: виден ли ответ на запрос на первом экране телефона. «Дошли до ответа» — доля этих сессий, увидевших блок «Коротко» на странице-входе.`, '')
   if (!r.disappointing.length) L.push('Таких страниц нет.', '')
   else {
-    L.push('| Страница | Клики GSC | Поз. | Сессии GA4 | Вовлечены | с/сессию | Запросы (показы/клики) |', '|---|---:|---:|---:|---:|---:|---|')
-    for (const d of r.disappointing) L.push(`| ${short(d.path)} | ${d.gscClicks} | ${round(d.position, 1)} | ${d.gaSearchSessions} | ${pct(d.engagedRate)} | ${Math.round(d.secPerSession)} | ${queryList(d.queries)} |`)
+    L.push('| Страница | Клики GSC | Поз. | Сессии GA4 | Вовлечены | с/сессию | Дошли до ответа | Запросы (показы/клики) |', '|---|---:|---:|---:|---:|---:|---:|---|')
+    for (const d of r.disappointing) L.push(`| ${short(d.path)} | ${d.gscClicks} | ${round(d.position, 1)} | ${d.gaSearchSessions} | ${pct(d.engagedRate)} | ${Math.round(d.secPerSession)} | ${pct(d.answeredRate)} | ${queryList(d.queries)} |`)
     L.push('')
   }
   L.push('## Высоко в выдаче, но не кликают', '', `Показы ≥ ${THRESHOLDS.snippetMinImpressions}, позиция ≤ ${THRESHOLDS.snippetMaxPosition}, CTR < ${pct(THRESHOLDS.snippetMaxCtr, 1)}. Что править: title и description под формулировку запроса.`, '')
@@ -291,15 +321,16 @@ function formatReport(r) {
   for (const [key, steps] of Object.entries(r.funnels)) {
     L.push(`- ${titles[key]}: ` + steps.map((s) => `${s.event} ${s.count}·${s.users}`).join(' → '))
   }
-  L.push('', '## Страницы-входы (GA4, все источники)', '', '| Вход | Сессии | Вовлечены | с/сессию | Просмотров/сессию |', '|---|---:|---:|---:|---:|')
-  for (const l of r.landings) L.push(`| ${short(l.path)} | ${l.sessions} | ${pct(l.engagedRate)} | ${round(l.secPerSession)} | ${round(l.viewsPerSession, 1)} |`)
+  L.push('', '## Страницы-входы (GA4, все источники)', '', '«Дошли до ответа» — доля сессий, увидевших блок «Коротко» статьи на странице-входе (`article_answer_impression`).', '')
+  L.push('| Вход | Сессии | Вовлечены | с/сессию | Просмотров/сессию | Дошли до ответа |', '|---|---:|---:|---:|---:|---:|')
+  for (const l of r.landings) L.push(`| ${short(l.path)} | ${l.sessions} | ${pct(l.engagedRate)} | ${round(l.secPerSession)} | ${round(l.viewsPerSession, 1)} | ${pct(l.answeredRate)} |`)
   L.push('', ...webErrorsSection(r.webErrors))
   L.push('', '## Чего отчёт не видит', '', ...r.gaps.map((g) => `- ${g}`))
   return L.join('\n')
 }
 
-/** Сводка лендингов по всем источникам: топ по сессиям. */
-function landingTable(rows, limit = 15) {
+/** Сводка лендингов по всем источникам: топ по сессиям; answered — answeredLandings(). */
+function landingTable(rows, answered, limit = 15) {
   const map = new Map()
   for (const r of rows) {
     const path = pagePath(r.landingPage)
@@ -314,7 +345,14 @@ function landingTable(rows, limit = 15) {
     .sort((a, b) => b.sessions - a.sessions)
     .slice(0, limit)
     // Строка «(not set)» бывает с 0 сессий при ненулевом вовлечении — без деления.
-    .map((a) => ({ path: a.path, sessions: a.sessions, engagedRate: ratio(a.engaged, a.sessions), secPerSession: ratio(a.sec, a.sessions), viewsPerSession: ratio(a.views, a.sessions) }))
+    .map((a) => ({
+      path: a.path,
+      sessions: a.sessions,
+      engagedRate: ratio(a.engaged, a.sessions),
+      secPerSession: ratio(a.sec, a.sessions),
+      viewsPerSession: ratio(a.views, a.sessions),
+      answeredRate: answeredShare(a.path, answered.get(a.path)?.sessions ?? 0, a.sessions),
+    }))
 }
 
 const WEB_ERRORS_HEREDOC = 'METRAVEL_WEB_ERRORS_SQL'
@@ -369,13 +407,14 @@ function webErrorsSection(errors) {
 
 const GAPS = [
   'Ошибки сайта видны только у посетителей с согласием на аналитику; текст сообщения ошибки не собирается (приватность) — только класс и координаты кадров минифицированного бандла.',
-  'Дошёл ли посетитель до ответа в статье («Коротко»): события показа этого блока нет, видна только общая глубина прокрутки content_scroll_depth.',
+  'Дошли до ответа: статья без блока «Коротко» показывает 0% — отчёт не отличает её от статьи, где до блока не дошёл никто. Показы считаются с выката #4223.',
   'registration_error не несёт причину от сервера (занятый email, лимит, 5xx) — только error_type=api.',
   'Яндекс.Метрику этот отчёт не читает: с токеном (YANDEX_METRIKA_TOKEN или .secrets/yandex-metrika-token) она есть в npm run stats:summary, записи Вебвизора — только в интерфейсе Метрики.',
   'Приложения (Android/iOS) в GA4 не видны: их события — в прод-базе (app_telemetry), воронка квестов по всем платформам — npm run quest:funnel.',
 ]
 
 module.exports = {
+  ANSWER_IMPRESSION_EVENT,
   WEB_ERRORS_HEREDOC,
   buildWebErrorsSql,
   webErrorsSection,
@@ -389,6 +428,7 @@ module.exports = {
   gaRows,
   gscTotals,
   queriesByPage,
+  answeredLandings,
   disappointingLandings,
   unclickedSnippets,
   clickDrops,

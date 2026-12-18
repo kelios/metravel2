@@ -44,10 +44,11 @@ async function fetchWeek(period, gsc, ga, { full = true } = {}) {
     return res
   }
   const skip = async () => []
-  const [totals, google, landing, browsers, events, gscTotal, pages, queryPage] = await Promise.all([
+  const [totals, google, landing, answers, browsers, events, gscTotal, pages, queryPage] = await Promise.all([
     gaReport([], TOTAL_METRICS),
     gaReport(['sessionSource'], ['sessions'], { dimensionFilter: { filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'EXACT', value: 'google' } } } }),
     full ? gaReport(['landingPage', 'sessionSource'], ['sessions', 'engagedSessions', 'userEngagementDuration', 'screenPageViews']) : skip(),
+    full ? gaReport(['landingPage', 'sessionSource', 'pagePath'], ['sessions'], { dimensionFilter: { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: lib.ANSWER_IMPRESSION_EVENT } } } }) : skip(),
     full ? gaReport(['browser', 'operatingSystem'], ['sessions', 'engagedSessions']) : skip(),
     full ? gaReport(['eventName'], ['eventCount', 'totalUsers']) : skip(),
     gsc({ ...period, dataState: 'all' }),
@@ -66,6 +67,7 @@ async function fetchWeek(period, gsc, ga, { full = true } = {}) {
     },
     gsc: lib.gscTotals(gscTotal),
     landing,
+    answers,
     browsers,
     events,
     pages: pages.rows || [],
@@ -84,18 +86,19 @@ function fetchWebErrors(period) {
 
 function build(previous, current, webErrors = null) {
   const queryMap = lib.queriesByPage(current.queryPage)
+  const answered = lib.answeredLandings(current.answers)
   return {
     site: SITE,
     property: PROPERTY,
     current: { period: current.period, ga: current.ga, gsc: current.gsc },
     previous: { period: previous.period, ga: previous.ga, gsc: previous.gsc },
-    disappointing: lib.disappointingLandings(current.pages, current.landing, queryMap),
+    disappointing: lib.disappointingLandings(current.pages, current.landing, queryMap, answered),
     snippets: lib.unclickedSnippets(current.pages, queryMap),
     drops: lib.clickDrops(current.pages, previous.pages),
     gscPreliminary: lib.gscPreliminary(current.period.endDate),
     browsers: lib.browserOutliers(current.browsers),
     funnels: lib.funnels(current.events),
-    landings: lib.landingTable(current.landing),
+    landings: lib.landingTable(current.landing, answered),
     webErrors,
     gaps: lib.GAPS,
   }

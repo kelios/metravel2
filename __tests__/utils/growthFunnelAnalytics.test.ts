@@ -1,6 +1,8 @@
 import { queueAnalyticsEvent, sendAnalyticsEvent } from '@/utils/analytics';
+import { isAnalyticsSessionLanding } from '@/utils/analyticsSessionLanding';
 import {
   GROWTH_FUNNEL_EVENTS,
+  trackArticleAnswerImpression,
   trackAiPickClicked,
   trackAiPickImpression,
   trackAppDownloadClicked,
@@ -34,6 +36,7 @@ jest.mock('@/utils/analytics', () => ({
   queueAnalyticsEvent: jest.fn(),
   sendAnalyticsEvent: jest.fn(),
 }));
+jest.mock('@/utils/analyticsSessionLanding', () => ({ isAnalyticsSessionLanding: jest.fn() }));
 
 const mockedQueueAnalyticsEvent = queueAnalyticsEvent as jest.MockedFunction<
   typeof queueAnalyticsEvent
@@ -468,5 +471,40 @@ describe('growthFunnelAnalytics', () => {
       ['related_links_click', { travel_id: '816', position: 2, target_path: '/travels/torun' }],
       ['AiPick_Click', { block: 'assistant', type: 'travel', id: 12 }],
     ]);
+  });
+
+  it('queues the article answer impression with a numeric travel id and the landing flag (#4223)', async () => {
+    const landing = isAnalyticsSessionLanding as jest.MockedFunction<typeof isAnalyticsSessionLanding>;
+    landing.mockReturnValueOnce(true).mockReturnValueOnce(false).mockReturnValueOnce(undefined);
+
+    await trackArticleAnswerImpression({ travelId: 816 });
+    await trackArticleAnswerImpression({ travelId: 817 });
+    await trackArticleAnswerImpression({ travelId: 818 });
+
+    expect(mockedQueueAnalyticsEvent.mock.calls).toEqual([
+      ['article_answer_impression', { travel_id: 816, landing: true }],
+      ['article_answer_impression', { travel_id: 817, landing: false }],
+      // Без согласия признака нет, а само событие не уйдёт дальше analytics.ts.
+      ['article_answer_impression', { travel_id: 818 }],
+    ]);
+    expect(GROWTH_FUNNEL_EVENTS.articleAnswerImpression).toBe('article_answer_impression');
+    expect(mockedSendAnalyticsEvent).not.toHaveBeenCalled();
+  });
+
+  it('still queues the answer impression when the landing chunk fails to load (#4223)', async () => {
+    jest.resetModules();
+    jest.doMock('@/utils/analyticsSessionLanding', () => {
+      throw new Error('ChunkLoadError');
+    });
+    try {
+      const queue: jest.Mock = require('@/utils/analytics').queueAnalyticsEvent;
+      const { trackArticleAnswerImpression: track } = require('@/utils/growthFunnelAnalytics');
+
+      await track({ travelId: 816 });
+
+      expect(queue.mock.calls).toEqual([['article_answer_impression', { travel_id: 816 }]]);
+    } finally {
+      jest.dontMock('@/utils/analyticsSessionLanding');
+    }
   });
 });

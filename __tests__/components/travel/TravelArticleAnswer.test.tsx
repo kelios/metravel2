@@ -2,12 +2,15 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import { TravelArticleAnswer } from '@/components/travel/details/TravelArticleAnswer'
 import { openExternalUrl } from '@/utils/externalLinks'
+import { trackArticleAnswerImpression } from '@/utils/growthFunnelAnalytics'
 
 jest.mock('@/utils/externalLinks', () => ({ openExternalUrl: jest.fn(() => Promise.resolve(true)) }))
+jest.mock('@/utils/growthFunnelAnalytics', () => ({ trackArticleAnswerImpression: jest.fn() }))
 
 describe('TravelArticleAnswer (native)', () => {
   it('renders four translated labels beside the supplied text', async () => {
     await render(<TravelArticleAnswer
+      travelId={7}
       answer={{
         kind: 'walk',
         facts: [
@@ -29,6 +32,7 @@ describe('TravelArticleAnswer (native)', () => {
   it('renders three accessible choices and passes the chosen anchor id', async () => {
     const onChoice = jest.fn()
     await render(<TravelArticleAnswer
+      travelId={7}
       answer={{
         kind: 'collection',
         choices: [
@@ -50,6 +54,7 @@ describe('TravelArticleAnswer (native)', () => {
 
   it('renders a facts row as its label and one text with the source link inline', async () => {
     await render(<TravelArticleAnswer
+      travelId={7}
       answer={{
         kind: 'facts',
         rows: [
@@ -68,5 +73,17 @@ describe('TravelArticleAnswer (native)', () => {
     expect(screen.getByText('По телефону +375 17 353 87 39')).toBeTruthy()
     await fireEvent.press(screen.getByRole('link', { name: '+375 17 353 87 39' }))
     expect(openExternalUrl).toHaveBeenCalledWith('tel:+375173538739', { allowedProtocols: ['http:', 'https:', 'tel:'] })
+  })
+
+  it('sends no impression on native: the app has no visit landing page (#4223)', async () => {
+    await render(<TravelArticleAnswer
+      travelId={7}
+      answer={{ kind: 'walk', facts: [{ field: 'time', text: '40 минут' }] }}
+      onChoice={jest.fn()}
+    />)
+    await fireEvent(screen.getByTestId('travel-article-answer'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 120 } },
+    })
+    expect(trackArticleAnswerImpression).not.toHaveBeenCalled()
   })
 })

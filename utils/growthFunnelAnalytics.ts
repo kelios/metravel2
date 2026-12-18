@@ -30,6 +30,7 @@ export const GROWTH_FUNNEL_EVENTS = {
   contextualNextStepImpression: 'contextual_next_step_impression',
   contextualNextStepClick: 'contextual_next_step_click',
   contentScrollDepth: 'content_scroll_depth',
+  articleAnswerImpression: 'article_answer_impression',
   questCardImpression: 'quest_card_impression',
   questCardClick: 'quest_card_click',
   appDownloadClick: 'app_download_click',
@@ -315,6 +316,21 @@ export const trackContentScrollDepth = (params: ContentActivationParams) => {
     depth_pct: safeNumber(params.depth),
   });
 };
+
+/**
+ * Блок «Коротко» статьи виден по правилу показа (#4223). `landing` — статья
+ * открыла визит. Расчёт входа — отдельным чанком по первому показу: этот модуль
+ * в графе всех маршрутов. Чанк не загрузился — событие уходит без `landing`.
+ */
+export const trackArticleAnswerImpression = ({ travelId }: { travelId: number }) =>
+  Promise.resolve(import('@/utils/analyticsSessionLanding'))
+    .then(({ isAnalyticsSessionLanding }) => isAnalyticsSessionLanding(), () => undefined)
+    .then((landing) => {
+      emitGrowthFunnelEvent(GROWTH_FUNNEL_EVENTS.articleAnswerImpression, {
+        travel_id: safeNumber(travelId),
+        landing,
+      });
+    });
 
 const questCardParams = ({ source, questId, cityId, contextId }: QuestCardParams) => ({
   source: safeString(source) ?? 'quest_card',

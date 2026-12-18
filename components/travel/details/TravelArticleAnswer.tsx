@@ -1,11 +1,13 @@
-import React from 'react'
+import React, { useCallback } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View, type TextProps } from 'react-native'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
+import { useTrackedImpression } from '@/hooks/useTrackedImpression'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable'
 import { openExternalUrl } from '@/utils/externalLinks'
+import { trackArticleAnswerImpression } from '@/utils/growthFunnelAnalytics'
 
 import type { TravelArticleAnswer as Answer, TravelArticleAnswerField } from './travelArticleAnswerMarkup'
 import type { TravelArticlePracticalDetails } from './travelArticlePracticalDetails'
@@ -20,13 +22,21 @@ const LinkText = Text as React.ComponentType<TextProps & {
 }>
 
 export function TravelArticleAnswer({
+  travelId,
   answer,
   onChoice,
 }: {
+  travelId: number
   answer: Answer | ({ kind: 'practical' } & TravelArticlePracticalDetails)
   onChoice: (id: string, link?: HTMLAnchorElement) => void
 }) {
   const { t } = useTranslation()
+  // #4223: показ — один раз на статью и только на web. Без onLayout хук на
+  // native ничего не шлёт: у приложения нет страницы-входа визита.
+  const impression = useTrackedImpression(
+    `article_answer:${travelId}`,
+    useCallback(() => { void trackArticleAnswerImpression({ travelId }) }, [travelId]),
+  )
   const colors = useThemedColors()
   const factLabels = {
     time: t('travel:articleAnswer.walkTime'),
@@ -52,6 +62,7 @@ export function TravelArticleAnswer({
 
   return (
     <View
+      ref={impression.ref}
       testID={answer.kind === 'practical' ? 'travel-article-practical' : 'travel-article-answer'}
       style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >

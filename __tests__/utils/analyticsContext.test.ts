@@ -1,6 +1,7 @@
 import { readConsent } from '@/utils/consent'
 import { classifyDevice, classifyTrafficSource } from '@/utils/analyticsContext'
 import { INTERNAL_TRAFFIC_SESSION_KEY } from '@/utils/analyticsInlineScript'
+import { SESSION_LANDING_PATH_KEY } from '@/utils/analyticsSessionLanding'
 
 jest.mock('@/utils/consent', () => ({ readConsent: jest.fn() }))
 
@@ -168,6 +169,8 @@ describe('идентификаторы и источник визита', () => 
     expect(ctx.getAnalyticsTrafficSource()).toBeTruthy()
     // Пометку внутреннего визита пишет инлайн-загрузчик (#3506).
     window.sessionStorage.setItem(INTERNAL_TRAFFIC_SESSION_KEY, '1')
+    // Страница-вход визита для показа «Коротко» (#4223).
+    window.sessionStorage.setItem(SESSION_LANDING_PATH_KEY, '/travels/a')
 
     ctx.clearAnalyticsIdentity()
 
@@ -175,6 +178,7 @@ describe('идентификаторы и источник визита', () => 
     expect(window.sessionStorage.getItem('metravel_analytics_sid_v1')).toBeNull()
     expect(window.sessionStorage.getItem('metravel_analytics_src_v1')).toBeNull()
     expect(window.sessionStorage.getItem(INTERNAL_TRAFFIC_SESSION_KEY)).toBeNull()
+    expect(window.sessionStorage.getItem(SESSION_LANDING_PATH_KEY)).toBeNull()
   })
 
   it('на native измерения устройства остаются, а меток браузера нет', () => {

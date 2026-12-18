@@ -309,6 +309,9 @@ export const clearAnalyticsIdentity = () => {
     w.localStorage?.removeItem(CLIENT_ID_KEY)
     w.sessionStorage?.removeItem(SESSION_ID_KEY)
     w.sessionStorage?.removeItem(SESSION_SOURCE_KEY)
+    // Страница-вход визита (`utils/analyticsSessionLanding.ts`, #4223): ключ —
+    // литералом, чтобы модуль входа оставался в своём отложенном чанке.
+    w.sessionStorage?.removeItem('metravel_analytics_landing_v1')
     // Пометка внутреннего визита инлайн-загрузчика (#3506).
     w.sessionStorage?.removeItem('metravel_traffic_internal_v1')
   } catch {
