@@ -7,9 +7,12 @@ import type { Travel } from '@/types/types'
 import type { AnchorsMap } from '../TravelDetailsTypes'
 import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { useThemedColors } from '@/hooks/useTheme'
-import NavigationArrows from '@/components/travel/NavigationArrows'
 import { useTravelDetailsSidebarSectionModel } from '../hooks/useTravelDetailsSidebarSectionModel'
-import { NearTravelListComponent, PopularTravelListComponent } from './travelDetailsSidebarLists'
+import {
+  NavigationArrowsComponent,
+  NearTravelListComponent,
+  PopularTravelListComponent,
+} from './travelDetailsSidebarLists'
 import { getNearbyTravelsSubtitle } from '@/constants/nearby'
 import { translate as i18nT } from '@/i18n'
 import { TravelDetailsMeasuredFlow } from '@/components/travel/details/TravelDetailsDeferredTransition'
@@ -194,14 +197,21 @@ export const TravelDetailsSidebarSection: React.FC<{
             />
           </Suspense>
         ) : null}
+        {/*
+          #4309: код стрелок едет в чанке «Рядом» (см. travelDetailsSidebarLists.web).
+          Граница стоит снаружи обёртки: пока компонент не поднят, в переходе нет
+          и пустого узла навигации с отступами секции.
+        */}
         {shouldShowNavigationArrows && (
-          <View
-            style={[styles.sectionContainer, styles.navigationArrowsContainer]}
-            accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelDetailsSidebarSection.navigatsiya_po_pohozhim_marshrutam_cbec0b95')}
-            role="navigation"
-          >
-            <NavigationArrows currentTravel={travel} relatedTravels={relatedTravels} />
-          </View>
+          <Suspense fallback={null}>
+            <View
+              style={[styles.sectionContainer, styles.navigationArrowsContainer]}
+              accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelDetailsSidebarSection.navigatsiya_po_pohozhim_marshrutam_cbec0b95')}
+              role="navigation"
+            >
+              <NavigationArrowsComponent currentTravel={travel} relatedTravels={relatedTravels} />
+            </View>
+          </Suspense>
         )}
       </TravelDetailsMeasuredFlow>
     </View>

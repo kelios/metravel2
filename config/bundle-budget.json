@@ -161,8 +161,12 @@
       "maxGzipKB": 3.4
     },
     "TravelDetailsSidebarSection": {
-      "maxRawKB": 12.5,
-      "maxGzipKB": 3.8
+      "maxRawKB": 6.6,
+      "maxGzipKB": 2.4
+    },
+    "NearTravelList": {
+      "maxRawKB": 16.7,
+      "maxGzipKB": 6.1
     },
     "CommentsSection": {
       "maxRawKB": 47.7,

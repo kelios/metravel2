@@ -776,9 +776,19 @@ for (const [key, { marker, files: carriers }] of ownerFiles) {
 function roundedKiBLimit(maxKB, tolerance) {
   return Math.round(maxKB * tolerance * 10) / 10
 }
+// #4309: строка бюджета, которой до порога осталось меньше шума перенумерации
+// модулей Metro, краснеет от чужого коммита: новый модуль в графе сдвигает ID
+// во всех чанках после себя, и тот же код сжимается на несколько байт иначе
+// (TravelDetailsSidebarSection: 4141 → 4148 Б gzip при пороге 4147, #4307).
+// Порог тот же, что у наибольшего `brotliJitterBytes`. Это предупреждение, а не
+// нарушение: чинится сокращением чанка, пока выкат ещё зелёный.
+const NEAR_LIMIT_BYTES = 32
+const nearLimits = []
 function check(label, actualKB, maxKB, tolerance = tol, actualBytes) {
   if (maxKB == null) return
   const limit = roundedKiBLimit(maxKB, tolerance)
+  const bytesLeft = roundedByteLimit(limit) - actualBytes
+  if (actualKB <= limit && bytesLeft < NEAR_LIMIT_BYTES) nearLimits.push({ label, bytesLeft })
   if (actualKB > limit) {
     breaches.push({ label, actualKB, maxKB, limitKB: limit })
     exactBreaches.set(label, {
@@ -1257,6 +1267,9 @@ if (JSON_OUT) {
       `  ${key} (${carriers.join(', ')}): ${sizeLabel(c)} ` +
         `(budget ${row.maxRawKB} / ${row.maxGzipKB} / ${row.maxBrotliKB} KB)`,
     )
+  }
+  for (const { label, bytesLeft } of nearLimits) {
+    console.log(`⚠️ near limit: ${label} — ${bytesLeft} B left (under ${NEAR_LIMIT_BYTES} B a Metro ID renumbering alone can flip it)`)
   }
   if (breaches.length === 0) {
     console.log('✓ all budgeted chunks within limits')

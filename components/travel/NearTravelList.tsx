@@ -489,3 +489,7 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
 );
 
 export default NearTravelList;
+
+// #4309: стрелки по похожим маршрутам живут в этом же чанке — они строятся из
+// ответа этого списка и до него не нужны (web-граница: travelDetailsSidebarLists.web).
+export { default as RelatedNavigationArrows } from '@/components/travel/NavigationArrows';
