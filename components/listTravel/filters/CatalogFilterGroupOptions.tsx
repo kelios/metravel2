@@ -28,7 +28,7 @@ export default function CountrySearchOptions({ isLoading, options, render }: Opt
   const { t } = useTranslation()
   const colors = useThemedColors()
   const [query, setQuery] = useState('')
-  const inputRef = useRef<TextInput>(null)
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null)
   const restoreFocus = useRef(false)
   useLayoutEffect(() => {
     if (query || !restoreFocus.current) return
