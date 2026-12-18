@@ -432,6 +432,7 @@ const QUESTS = [
     { questId: 'vyborg-viipuri-modern', dir: 'vyborgViipuriModern', finaleId: 289 },
     { questId: 'vyborg-castle-legends', dir: 'vyborgCastleLegends', finaleId: 290 },
     { questId: 'krakow-nothing-twice', dir: 'krakowNothingTwice', finaleId: 362 },
+    { questId: 'prague-jezulatko', dir: 'pragueJezulatko', finaleId: 399 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)
