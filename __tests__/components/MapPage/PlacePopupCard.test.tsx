@@ -970,7 +970,8 @@ describe('PlacePopupCard', () => {
     expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Яндекс Навигатор')).toBeTruthy();
     expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'OpenStreetMap')).toBeTruthy();
     expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Поделиться в Telegram')).toBeTruthy();
-    expect(getOnlyHost(tree.container, (node: any) => node.props?.["accessibilityLabel"] === 'Закрыть меню действий')).toBeTruthy();
+    // #4082: на web подложка листа только для указателя, с клавиатуры закрывают Escape и ✕.
+    expect(getOnlyHost(tree.container, (node: any) => node.props?.testID === 'bottom-sheet-backdrop').props['aria-hidden']).toBe(true);
     expect(tree.container.queryAll((node: any) => node.props?.["accessibilityLabel"] === 'Показать способы навигации', { includeSelf: true })).toHaveLength(0);
     expect(tree.container.queryAll((node: any) => node.props?.children === 'Навигация и действия').length).toBeGreaterThan(0);
     expect(tree.container.queryAll((node: any) => node.props?.children === 'Apple').length).toBeGreaterThan(0);

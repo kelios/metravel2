@@ -124,14 +124,9 @@ describe('нижний лист в настоящем DOM react-native-web (#223
         visible: true, title: 'Дверца 1', placement: 'center', onClose,
       }))
     })
-    const modalContent = document.body.querySelector('[aria-modal="true"]')
-    // jsdom does not run the fade animation. Tell RNW that the modal is visible.
-    await act(async () => {
-      modalContent?.parentElement?.parentElement?.dispatchEvent(new Event('animationend', { bubbles: true }))
-    })
     const dialog = document.body.querySelector('[role="dialog"]')
     const backdrop = inPage('bottom-sheet-backdrop')
-    expect(dialog?.getAttribute('aria-label')).toBe('Дверца 1')
+    expect(document.getElementById(dialog!.getAttribute('aria-labelledby')!)?.textContent).toBe('Дверца 1')
     expect(backdrop?.getAttribute('aria-hidden')).toBe('true')
     expect(backdrop?.hasAttribute('tabindex')).toBe(false)
     await click(backdrop)

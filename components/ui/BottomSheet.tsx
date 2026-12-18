@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react'
+import React, { useId, useMemo, useRef } from 'react'
 import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -8,6 +8,7 @@ import CardActionPressable from '@/components/ui/CardActionPressable'
 import { useSafeAreaInsetsSafe } from '@/hooks/useSafeAreaInsetsSafe'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
+import { webViewStyle } from '@/utils/webProps'
 
 const PANEL_PADDING_BOTTOM = 16
 const SWIPE_CLOSE_DISTANCE = 56
@@ -63,6 +64,10 @@ const WEB_ROOT_PROPS = { dataSet: { cardAction: 'true' } }
  *    Web: `useBottomChromeInset()` (док и плашки; 0 там, где дока нет). Native:
  *    Modal лежит поверх дока, поэтому отступа от края нет, а низ панели
  *    резервирует home indicator / навигационную панель.
+ * 4. Web: окно — `dialog` с именем из заголовка (`aria-labelledby`). Фокус
+ *    встаёт на первый элемент панели, Escape закрывает, фокус возвращается к
+ *    кнопке открытия — это делает RNW Modal для активного окна (#4082).
+ *    Подложка только для указателя.
  */
 const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, footer, placement = 'bottom', onDismiss, panelStyle, keyboardAware = false, modalContent }) => {
   const colors = useThemedColors()
@@ -72,6 +77,7 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
   const { width: viewportWidth } = useWindowDimensions()
   const { bottom: chromeBottom } = useBottomChromeInset()
   const insets = useSafeAreaInsetsSafe()
+  const titleId = useId()
 
   // onClose читается из ref, чтобы PanResponder не пересоздавался между рендерами.
   const onCloseRef = useRef(onClose)
@@ -110,7 +116,7 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
       <View style={styles.header} {...(swipeHandlers ?? {})}>
         {!centered && <View style={styles.handle} />}
         <View style={styles.headerRow}>
-          <Text style={[styles.title, centered && styles.dialogTitle]} accessibilityRole="header">{title}</Text>
+          <Text nativeID={titleId} style={[styles.title, centered && styles.dialogTitle]} accessibilityRole="header">{title}</Text>
           <CardActionPressable
             accessibilityRole="button"
             accessibilityLabel={closeLabel}
@@ -132,22 +138,28 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
     </View>
   )
 
+  // Web: роль dialog, Escape, ловушку и возврат фокуса RNW даёт только
+  // активному окну, а с `fade` окно активно лишь после `animationend` и ещё
+  // 250 мс висит в DOM после закрытия. Без анимации Modal окно активно с
+  // первого кадра; появление рисует fade корня, он ничего не гейтит (#4082).
   const sheet = (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={isWeb ? 'none' : 'fade'}
       onRequestClose={onClose}
       onDismiss={onDismiss}
-      {...(isWeb ? { accessibilityLabel: title } : null)}
+      {...(isWeb ? { 'aria-labelledby': titleId } : null)}
     >
       {/* Preserve quest-share's viewport compensation (e7794e549): a classic
           scrollbar can narrow the RNW Modal container and offset its contents. */}
-      <View style={[styles.root, isWeb && viewportWidth > 0 && { width: viewportWidth }, centered && styles.centered, centered && centeredInsets]} testID="bottom-sheet-root" {...(isWeb ? WEB_ROOT_PROPS : null)}>
-        {centered && isWeb ? (
+      <View style={[styles.root, isWeb && styles.webFadeIn, isWeb && viewportWidth > 0 && { width: viewportWidth }, centered && styles.centered, centered && centeredInsets]} testID="bottom-sheet-root" {...(isWeb ? WEB_ROOT_PROPS : null)}>
+        {/* Web: подложка только для указателя. Кнопкой она стала бы первым
+            фокусом окна; с клавиатуры закрывают Escape и ✕ (#4082). */}
+        {isWeb ? (
           <View
             aria-hidden
-            style={[styles.backdrop, styles.dialogBackdrop]}
+            style={[styles.backdrop, centered && styles.dialogBackdrop]}
             testID="bottom-sheet-backdrop"
             {...{ onClick: onClose }}
           />
@@ -205,6 +217,14 @@ const createStyles = (colors: ThemedColors) =>
       flex: 1,
       justifyContent: 'flex-end',
     },
+    webFadeIn: Platform.select<ViewStyle>({
+      web: webViewStyle({
+        animationKeyframes: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+        animationDuration: '250ms',
+        animationTimingFunction: 'cubic-bezier(0.215, 0.61, 0.355, 1)',
+      }),
+      default: {},
+    }),
     keyboardContainer: {
       flex: 1,
       justifyContent: 'flex-end',
