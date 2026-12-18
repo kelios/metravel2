@@ -112,6 +112,8 @@ export const homeGenerated1 = {
   "components.home.HomeHeroBookLayout.predyduschiy_slayd_9dd70d5f": "Poprzedni slajd",
   "components.home.HomeHeroBookLayout.slayd_value1_iz_value2_91fd59a1": "Przesuń {{value1}} z {{value2}}",
   "components.home.HomeHeroBookLayout.sleduyuschiy_slayd_83547ab9": "Następny slajd",
+  "components.home.HomeHeroBookLayout.ostanovit_avtomaticheskuyu_smenu_slaydov_95603d60": "Zatrzymaj automatyczną zmianę slajdów",
+  "components.home.HomeHeroBookLayout.vozobnovit_avtomaticheskuyu_smenu_slaydov_25c169cf": "Wznów automatyczną zmianę slajdów",
   "components.home.HomeHeroBookLayout.smotret_marshruty_4a0b9a63": "Zobacz trasy",
   "components.home.HomeHeroBookLayout.v_eti_vyhodnye_c69482dd": "w ten weekend?",
   "components.home.HomeHeroBookLayout.value1_podobrat_ideyu_poezdki_228a0972": "{{value1}}. Wybierz pomysł na wycieczkę",

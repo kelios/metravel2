@@ -191,22 +191,27 @@ const HomeHero = memo(function HomeHero({
     }
   }, [])
 
+  const heroSliderAutoplay = responsiveWeb
+    ? observedViewport.width >= HOME_HERO_BOOK_LAYOUT_MIN_WIDTH && observedViewport.isDesktop
+    : showSideSlider
   const {
+    autoplayPaused,
     currentSlide,
     handleNextSlide,
     handlePrevSlide,
     loadedSlides,
     markSlideAsLoaded,
     renderedSlideIndices,
+    setAutoplayFocused,
+    setAutoplayHovered,
+    toggleAutoplay,
     topWaveAnimatedStyle,
     bottomWaveAnimatedStyle,
     visibleSlide,
   } = useHomeHeroSlider({
     slides: BOOK_IMAGES,
     // Geometry is CSS-owned, while autoplay remains a desktop-only effect.
-    showSideSlider: responsiveWeb
-      ? observedViewport.width >= HOME_HERO_BOOK_LAYOUT_MIN_WIDTH && observedViewport.isDesktop
-      : showSideSlider,
+    showSideSlider: heroSliderAutoplay,
     resetWhenInactive: responsiveWeb,
     sliderMediaWidth,
     sliderHeight,
@@ -376,6 +381,16 @@ const HomeHero = memo(function HomeHero({
             onPrevSlide={handlePrevSlide}
             onNextSlide={handleNextSlide}
             onMarkSlideLoaded={markSlideAsLoaded}
+            // Стрелки на responsive web есть в статическом HTML при любой ширине
+            // окна. Кнопка паузы должна быть в том же кадре: живая ширина
+            // включает только таймер, иначе гидратация на 768 расходится с
+            // серверным документом, снятым при 1440 (#4010).
+            showAutoplayControl={showSideSlider}
+            prefersReducedMotion={prefersReducedMotion}
+            autoplayPaused={autoplayPaused}
+            onToggleAutoplay={toggleAutoplay}
+            onAutoplayHoverChange={setAutoplayHovered}
+            onAutoplayFocusChange={setAutoplayFocused}
             onPageNotesVisibilityChange={setReportedPageNotes}
           />
           {!responsiveWeb && !bookShowsPageNotes && moodRail}

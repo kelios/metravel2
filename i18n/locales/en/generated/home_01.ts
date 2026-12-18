@@ -112,6 +112,8 @@ export const homeGenerated1 = {
   "components.home.HomeHeroBookLayout.predyduschiy_slayd_9dd70d5f": "Previous slide",
   "components.home.HomeHeroBookLayout.slayd_value1_iz_value2_91fd59a1": "Slide {{value1}} from {{value2}}",
   "components.home.HomeHeroBookLayout.sleduyuschiy_slayd_83547ab9": "Next slide",
+  "components.home.HomeHeroBookLayout.ostanovit_avtomaticheskuyu_smenu_slaydov_95603d60": "Pause automatic slides",
+  "components.home.HomeHeroBookLayout.vozobnovit_avtomaticheskuyu_smenu_slaydov_25c169cf": "Resume automatic slides",
   "components.home.HomeHeroBookLayout.smotret_marshruty_4a0b9a63": "View routes",
   "components.home.HomeHeroBookLayout.v_eti_vyhodnye_c69482dd": "this weekend?",
   "components.home.HomeHeroBookLayout.value1_podobrat_ideyu_poezdki_228a0972": "{{value1}}. Choose a trip idea",

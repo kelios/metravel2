@@ -22,6 +22,14 @@ export const createSliderNavStyles = (ctx: HeroStyleContext) => {
         web: { transform: 'translateY(-50%)', pointerEvents: 'none' as const },
       }),
     },
+    // Пауза стоит слева от «далее»: бейдж недели уже занимает левый верх, счётчик — правый.
+    sliderNavCluster: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      ...Platform.select({
+        web: { pointerEvents: 'none' as const },
+      }),
+    },
     // D-010: transparent 44×44 hit-area wrapper (web only). The actual visible circle
     // is the inner sliderNavBtn View; this outer element just provides the ≥44px tap zone.
     sliderNavBtnHitArea: {

@@ -112,6 +112,8 @@ export const homeGenerated1 = {
   "components.home.HomeHeroBookLayout.predyduschiy_slayd_9dd70d5f": "Папярэдні слайд",
   "components.home.HomeHeroBookLayout.slayd_value1_iz_value2_91fd59a1": "Слайд {{value1}} з {{value2}}",
   "components.home.HomeHeroBookLayout.sleduyuschiy_slayd_83547ab9": "Наступны слайд",
+  "components.home.HomeHeroBookLayout.ostanovit_avtomaticheskuyu_smenu_slaydov_95603d60": "Спыніць аўтаматычную змену слайдаў",
+  "components.home.HomeHeroBookLayout.vozobnovit_avtomaticheskuyu_smenu_slaydov_25c169cf": "Узнавіць аўтаматычную змену слайдаў",
   "components.home.HomeHeroBookLayout.smotret_marshruty_4a0b9a63": "Глядзець маршруты",
   "components.home.HomeHeroBookLayout.v_eti_vyhodnye_c69482dd": "у гэтыя выходныя?",
   "components.home.HomeHeroBookLayout.value1_podobrat_ideyu_poezdki_228a0972": "{{value1}}. Падабраць ідэю паездкі",
