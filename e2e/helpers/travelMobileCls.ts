@@ -135,12 +135,16 @@ export async function assertTravelMobileCls(
         const after = await page.evaluate(snapshot);
         const bottom = after!.top + after!.viewport >= after!.height - 2;
         const delta = after!.top - before!.top;
+        const heightDelta = after!.height - before!.height;
         samples.push(after);
         if (step === 0) expect(delta, 'the first wheel advances the ready article').toBeGreaterThan(0);
         // A layout correction can absorb one step once scrolling has started.
         // Two consecutive non-advancing steps signal a stalled traversal.
         stalledSteps = delta > 0 || bottom ? 0 : stalledSteps + 1;
-        expect(stalledSteps, `article scroll stalled at wheel step ${step} (top=${after!.top})`).toBeLessThan(2);
+        expect(
+          stalledSteps,
+          `article scroll stalled at wheel step ${step} (top=${after!.top} delta=${delta} heightDelta=${heightDelta} bottom=${bottom})`,
+        ).toBeLessThan(2);
         moved ||= delta > 0;
         bottomSamples = bottom ? bottomSamples + 1 : 0;
       }

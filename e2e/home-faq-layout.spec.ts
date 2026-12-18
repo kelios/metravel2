@@ -28,7 +28,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
             const attributed = entry.sources.some(({ node }) => !!node && Boolean(
               slot?.contains(node) || slot?.nextElementSibling?.contains(node),
             ))
-            shifts.push({ time: entry.startTime, value: entry.value, attributed })
+            const label = (node: Node | null) => {
+              if (!(node instanceof Element)) return null
+              const marked = node.closest('[data-testid]')
+              return marked?.getAttribute('data-testid') || node.tagName
+            }
+            shifts.push({
+              time: entry.startTime,
+              value: entry.value,
+              attributed,
+              sources: entry.sources.map(({ node }) => label(node)),
+            })
           }
         }).observe({ type: 'layout-shift', buffered: true })
       }, slotSelector)
@@ -88,7 +98,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
       expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(2)
       const measured = after.shifts.filter(shift => shift.time >= before.mark)
       await testInfo.attach('faq-layout-shifts', { body: JSON.stringify(measured), contentType: 'application/json' })
-      expect(measured.filter(shift => shift.attributed).reduce((sum, shift) => sum + shift.value, 0)).toBeLessThanOrEqual(0.005)
+      const attributedShift = measured.filter(shift => shift.attributed).reduce((sum, shift) => sum + shift.value, 0)
+      expect(attributedShift, JSON.stringify(measured.filter(shift => shift.attributed))).toBeLessThanOrEqual(0.005)
 
       const nextQuestion = faq.getByRole('button').nth(1)
       await nextQuestion.focus()

@@ -13,8 +13,8 @@ import Feather from '@expo/vector-icons/Feather'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { ResponsiveContainer } from '@/components/layout'
 import { useThemedColors } from '@/hooks/useTheme'
-import { useResponsive } from '@/hooks/useResponsive'
 import { translate as i18nT } from '@/i18n'
+import { useHomeViewport } from './useHomeViewport'
 
 
 const IS_WEB = Platform.OS === 'web'
@@ -125,7 +125,10 @@ function FAQItemCard({
 
 function HomeFAQSection() {
   const colors = useThemedColors()
-  const { isSmallPhone, isPhone } = useResponsive()
+  // Web-секция грузится через React.lazy и не попадает в статический HTML.
+  // Без clientOnly первый кадр берёт ширину 0 и рисует телефонную раскладку,
+  // следующий кадр на 1280px перекладывает блок — это CLS ~0.9 в #4304.
+  const { isSmallPhone, isPhone } = useHomeViewport({ clientOnly: true })
   const isMobile = isSmallPhone || isPhone
 
   const [openIndex, setOpenIndex] = useState<number | null>(0)
