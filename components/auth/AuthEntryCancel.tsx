@@ -1,5 +1,7 @@
-import { Pressable, StyleSheet, Text } from 'react-native'
-import { Link, type Href } from 'expo-router'
+import { StyleSheet, Text } from 'react-native'
+import type { Href } from 'expo-router'
+
+import LinkPressable from '@/components/ui/LinkPressable'
 
 import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -10,24 +12,22 @@ type AuthEntryCancelProps = {
   disabled?: boolean
 }
 
-/** Выход со входа или регистрации к исходному адресу, без входа в аккаунт (#4158). */
+/** Выход со входа или регистрации к исходному адресу, без входа в аккаунт (#4158). SPA-переход на web — через LinkPressable (#2901). */
 export default function AuthEntryCancel({ redirect, disabled = false }: AuthEntryCancelProps) {
   const href = resolveAuthCancelHref(redirect)
   const colors = useThemedColors()
   if (!href) return null
   const label = i18nT('authStatic:authScreen.returnToRoute')
   return (
-    <Link href={href as Href} asChild>
-      <Pressable
-        disabled={disabled}
-        accessibilityRole="link"
-        accessibilityLabel={label}
-        testID="auth-entry-cancel"
-        style={styles.hit}
-      >
-        <Text style={[styles.text, { color: colors.primaryText }]}>{label}</Text>
-      </Pressable>
-    </Link>
+    <LinkPressable
+      href={href as Href}
+      disabled={disabled}
+      accessibilityLabel={label}
+      testID="auth-entry-cancel"
+      style={styles.hit}
+    >
+      <Text style={[styles.text, { color: colors.primaryText }]}>{label}</Text>
+    </LinkPressable>
   )
 }
 
