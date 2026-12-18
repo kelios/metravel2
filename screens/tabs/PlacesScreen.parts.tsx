@@ -449,6 +449,7 @@ export function StateBlock({
   actionLabel,
   onAction,
   secondaryAction,
+  moreActions,
   pending = false,
   pendingLabel,
 }: {
@@ -459,6 +460,7 @@ export function StateBlock({
   actionLabel: string
   onAction: () => void
   secondaryAction?: EmptyStateProps['secondaryAction']
+  moreActions?: EmptyStateProps['moreActions']
   pending?: boolean
   pendingLabel?: string
 }) {
@@ -470,6 +472,7 @@ export function StateBlock({
       title={title}
       description={description}
       secondaryAction={secondaryAction}
+      moreActions={moreActions}
       action={{
         label: pending ? (pendingLabel ?? actionLabel) : actionLabel,
         accessibilityLabel: actionLabel,

@@ -177,7 +177,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
       {/* The sticky bar is the last child of the after-hero block: CSS keeps it below the hero, no scroll observer (#2948). */}
       <div className="rbe-after">
       <EditionHow pages={pages.how} quests={book.kind==='quests'} album={album}/>
-      <EditionChoose book={book} profileId={profileId} currentCoverUri={coverUri} otherStyles={otherStyles} onProfile={selectProfile} sectionId={CHOOSE_ID}/>
+      <EditionChoose book={book} profileId={profileId} currentCoverUri={coverUri} otherStyles={otherStyles} activeStop={preview?preview.stop:undefined} onProfile={selectProfile} sectionId={CHOOSE_ID}/>
       <BookContents stops={book.stops} contentLocale={book.contentLocale} kind={book.kind}/>
       {book.coverPersonalization&&<section className="rbe-block" aria-labelledby={coverTitleId}>
         <EditionAccordion icon="edit-3" title={bookT('coverSectionTitle')} hint={bookT('coverSectionHint')} titleId={coverTitleId}>

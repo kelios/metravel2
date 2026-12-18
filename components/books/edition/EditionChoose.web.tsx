@@ -7,7 +7,7 @@ import {EditionIcon,useEditionLink} from './EditionParts.web';
 import {isAlbumProfile,stopCountPhrase} from './editionModel';
 
 const STYLE_HINT={styleWatercolor:'styleWatercolorHint',stylePhoto:'stylePhotoHint',stylePhotoSources:'stylePhotoSourcesHint',styleGraphic:'styleGraphicHint',styleFantasy:'styleFantasyHint'} as const;
-type StyleEdition = Pick<ReadyBookSummary,'id'|'slug'|'visualStyle'|'coverUri'> & {sourceContract?:'thematic-v1'};
+type StyleEdition = Pick<ReadyBookSummary,'id'|'slug'|'visualStyle'|'coverUri'|'profiles'> & {sourceContract?:'thematic-v1'};
 
 function StyleBody({book}:{book:StyleEdition}){
   const t=useBookCopy();
@@ -20,8 +20,9 @@ function StyleBody({book}:{book:StyleEdition}){
  * (`?profile=`); the current style is marked with `aria-current`, not a radio. The size is a
  * native radio group: role, checked state, arrow keys and roving focus come from the browser.
  */
-export default function EditionChoose({book,profileId,currentCoverUri,otherStyles,onProfile,sectionId}:{
+export default function EditionChoose({book,profileId,currentCoverUri,otherStyles,activeStop,onProfile,sectionId}:{
   book:PublishedBook;profileId:string;currentCoverUri?:string;otherStyles:readonly StyleEdition[];
+  activeStop?:PublishedBook['stops'][number];
   onProfile:(profileId:PublishedBook['profiles'][number]['id'])=>void;sectionId:string;
 }){
   const t=useBookCopy();
@@ -33,6 +34,7 @@ export default function EditionChoose({book,profileId,currentCoverUri,otherStyle
     <p className="rbe-lead">{hasStyles?t('chooseLead',{places:stopCountPhrase(book,t)}):t('chooseLeadSize')}</p>
     {hasStyles&&<>
       <p className="rbe-label" id={`${id}-style`}>{t('style')}</p>
+      {activeStop&&<p className="rbe-small">{t('styleStopPageHint')}</p>}
       <nav aria-labelledby={`${id}-style`}><ul className="rbe-styles">
         <li><div className="rbe-opt is-checked" aria-current="true">
           <span className="rbe-check"><EditionIcon name="check" size={16}/></span>
@@ -40,7 +42,10 @@ export default function EditionChoose({book,profileId,currentCoverUri,otherStyle
           <StyleBody book={book}/>
         </div></li>
         {otherStyles.map(other=>{
-          const href=`/books/${other.slug}?profile=${profileId}`;
+          const params=new URLSearchParams();
+          if(!activeStop||other.profiles.some(profile=>profile.id===profileId))params.set('profile',profileId);
+          if(activeStop)params.set('stop',activeStop.id);
+          const href=`/books/${other.slug}?${params}`;
           return <li key={other.id}><a className="rbe-opt" href={href} onClick={link(href)}>
             <span className="rbe-opt-thumb"><img src={other.coverUri} alt="" loading="lazy" decoding="async"/></span>
             <StyleBody book={other}/>

@@ -18,17 +18,18 @@ import { usePlacesCatalogQueries } from '@/screens/tabs/usePlacesCatalogQueries'
 import { DEFAULT_CATEGORY_SELECTION, getInterestingCategoryCollections } from '@/screens/tabs/PlacesScreen.helpers'
 import { ApiError } from '@/api/clientErrors'
 import { fetchPlacesCatalog, fetchPlacesCatalogCategoryGroups } from '@/api/places'
-import { usePlacesCatalogController } from '@/screens/tabs/usePlacesCatalogController'
+import { buildPlacesCountryResetHref, usePlacesCatalogController } from '@/screens/tabs/usePlacesCatalogController'
 import type { CatalogPlace, PlacesCatalogPage } from '@/utils/placesCatalog'
 import { fetchPointCategoryDictionary } from '@/utils/pointCategoryDictionaryQuery'
 
 const mockSetParams = jest.fn()
+const mockReplace = jest.fn()
 let mockParams: Record<string, string | undefined> = {}
 let mockLanguage = 'ru'
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ push: jest.fn(), setParams: mockSetParams }),
+  useRouter: () => ({ push: jest.fn(), setParams: mockSetParams, replace: mockReplace }),
 }))
 
 jest.mock('@/api/places', () => ({
@@ -138,6 +139,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     mockLanguage = 'ru'
     mockedGroups.mockReset().mockResolvedValue({})
     ;(Platform as any).OS = 'web'
+    window.history.replaceState(null, '', '/places')
     mockedFetch.mockImplementation(async (params) => (params.categories?.length ? FILTERED_PAGE : CATALOG_PAGE))
   })
 
@@ -503,6 +505,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
 
   it('Reset from implicit featured commits explicit All atomically and never reselects featured', async () => {
     mockParams = {}
+    window.history.replaceState(null, '', '/places')
     const { result, rerender } = await renderController()
     await settle()
     mockSetParams.mockClear()
@@ -510,7 +513,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     mockParams = { q: '', category: '', country: '' }
     await rerender({})
     await settle()
-    expect(mockSetParams.mock.calls).toEqual([[{ q: '', category: '', country: '' }]])
+    expect(mockReplace).toHaveBeenLastCalledWith('/places?category=&q=')
     expect(result.current.selectedCategories).toEqual([])
     expect(mockedFetch).toHaveBeenCalledTimes(2)
     expect(callParams(1)).toEqual({ page: 1, perPage: 20, lang: 'ru', sort: 'default' })
@@ -722,7 +725,30 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     expect(result.current.catalogTotal).toBe(120)
   })
 
+  it('serializes a replacement without a country key and retains unrelated route state', () => {
+    const href = 'https://metravel.by/places?q=Wieliczka&country=pl&category=&sort=name&from=home#results'
+    expect(buildPlacesCountryResetHref(href)).toBe('/places?q=Wieliczka&category=&sort=name&from=home#results')
+    expect(buildPlacesCountryResetHref(href, true)).toBe('/places?q=&category=&sort=name&from=home#results')
+    expect(buildPlacesCountryResetHref('https://metravel.by/places?country=pl')).toBe('/places')
+  })
+
+  it('clears only the country from the route without changing the search, category or sort', async () => {
+    mockParams = { q: 'Wieliczka', category: '', country: 'pl', sort: 'name' }
+    window.history.replaceState(null, '', '/places?q=Wieliczka&category=&country=pl&sort=name')
+    const { result } = await renderController()
+    await settle()
+
+    await act(() => result.current.handleSelectCountry(null))
+    await settle()
+
+    expect(mockReplace).toHaveBeenLastCalledWith('/places?q=Wieliczka&category=&sort=name')
+    expect(result.current.selectedCountry).toBeNull()
+    expect(result.current.appliedQuery).toBe('Wieliczka')
+    expect(result.current.sortMode).toBe('name')
+  })
+
   it('«Сбросить» при поиске и подборке: запроса промежуточного состояния нет', async () => {
+    window.history.replaceState(null, '', '/places')
     const { result } = await renderController()
     await settle()
     const nature = result.current.collectionCards.find((card) => card.id === 'nature')!
@@ -742,7 +768,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     await settle()
 
     expect(mockedFetch).toHaveBeenCalledTimes(4)
-    expect(mockSetParams.mock.calls).toEqual([[{ q: '', category: '', country: '' }]])
+    expect(mockReplace).toHaveBeenLastCalledWith('/places?category=&q=')
     expect(result.current.selectedCategories).toEqual([])
     expect(result.current.appliedQuery).toBe('')
     expect(result.current.totalCount).toBe(120)

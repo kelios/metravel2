@@ -281,6 +281,7 @@ export const books = {
   "chooseLeadSize": "Размер определяет формат страниц и место под ваши фото.",
   "styleWatercolorHint": "Мягкие акварельные рисунки",
   "stylePhotoHint": "Настоящие снимки из поездок",
+  "styleStopPageHint": "Если место есть в другом издании, откроется его страница. Номер страницы может отличаться.",
   "stylePhotoSourcesHint": "Фотографии с подписями источников",
   "styleGraphicHint": "Чёрно-белые рисунки пером",
   "styleFantasyHint": "Сказочный свет и закаты",

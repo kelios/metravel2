@@ -24,6 +24,7 @@ export const places = {
   'contributions.emptyRegion': "Do tego filtra nie pasują jeszcze żadne otwarte zaproszenia.",
   'contributions.writeArticle': "Opowiedz o podróży",
   'contributions.authHeading': "Zaloguj się, aby opowiedzieć o podróży",
+  'contributions.authNextWithPlace': "Po zalogowaniu otworzy się edytor wpisu o miejscu „{{name}}”.",
   'contributions.aboutPlace': "O miejscu",
   'contributions.readMore': "Więcej o miejscu",
   'contributions.viewMap': "Na mapie",

@@ -24,6 +24,7 @@ export const places = {
   'contributions.emptyRegion': "No open invitations match this filter yet.",
   'contributions.writeArticle': "Tell the story of your trip",
   'contributions.authHeading': "Sign in to share your travel story",
+  'contributions.authNextWithPlace': "After signing in, the editor will open for “{{name}}”.",
   'contributions.aboutPlace': "About the place",
   'contributions.readMore': "More about the place",
   'contributions.viewMap': "On the map",

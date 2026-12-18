@@ -21,7 +21,7 @@ jest.mock('@/components/ui/ImageCardMedia', () => ({
   isIOSSafariUserAgent: () => false,
 }))
 
-const quickIdea = /Карта до 60 км/
+const quickIdea = /Карта до 60 км · по умолчанию от Минска/
 
 beforeEach(() => {
   jest.spyOn(Platform, 'select').mockImplementation((options: any) => options.web ?? options.default)

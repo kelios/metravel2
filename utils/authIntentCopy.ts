@@ -103,11 +103,16 @@ export const resolveAuthIntentCopy = (intent: unknown, subject?: unknown, redire
   const safeSubject = sanitizeAuthSubject(subject)
   const withSubject = Boolean(safeSubject)
   const keys = INTENT_KEYS[group]
+  const isArticleCalendar = group === 'calendar' && typeof rawIntent === 'string'
+    && rawIntent.trim() === 'calendar' && typeof redirect === 'string'
+    && /^\/(?:[a-z]{2}\/)?travels\/[^/?#]+(?:[?#]|$)/.test(redirect)
   return {
     group,
     title: withSubject && keys.titleWithSubject
       ? i18nT(keys.titleWithSubject, { subject: safeSubject })
       : i18nT(keys.title),
-    subtitle: i18nT(keys.subtitle),
+    subtitle: isArticleCalendar
+      ? i18nT('authStatic:authScreen.intent.calendar.articleNext')
+      : i18nT(keys.subtitle),
   }
 }

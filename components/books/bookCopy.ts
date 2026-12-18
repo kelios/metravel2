@@ -183,6 +183,7 @@ const copy = {
   chooseLeadSize: (params?: TranslationParams) => translate('books:chooseLeadSize', params),
   styleWatercolorHint: (params?: TranslationParams) => translate('books:styleWatercolorHint', params),
   stylePhotoHint: (params?: TranslationParams) => translate('books:stylePhotoHint', params),
+  styleStopPageHint: (params?: TranslationParams) => translate('books:styleStopPageHint', params),
   stylePhotoSourcesHint: (params?: TranslationParams) => translate('books:stylePhotoSourcesHint', params),
   styleGraphicHint: (params?: TranslationParams) => translate('books:styleGraphicHint', params),
   styleFantasyHint: (params?: TranslationParams) => translate('books:styleFantasyHint', params),

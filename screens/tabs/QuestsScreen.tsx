@@ -396,19 +396,19 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         if (selectedTheme) return themeSlices.find((slice) => slice.theme === selectedTheme)?.quests ?? filterQuestsByTheme(ALL_QUESTS, selectedTheme);
         return personalSlices.sliceFor(sliceId) ?? EMPTY_QUESTS;
     }, [sliceId, kidsQuests, bikeQuests, reviewedQuests, selectedTheme, themeSlices, ALL_QUESTS, personalSlices]);
-    // #4000: подборки считаются по всему каталогу, места — в активной подборке тем же
-    // пересечением, что и выдача: число у города равно числу карточек после его выбора.
+    // #4000 / #4311: оба направления счётчиков используют пересечение выдачи.
     const cityQuestCountById = useMemo(() => {
         const counts: Record<string, number> = {};
+        const countSlice = (quests: readonly { id: string }[] | null) => countQuestCatalogPlace(placeQuests, quests);
         for (const city of CITIES) counts[city.id] = countQuestCatalogPlace(cityQuests[city.id], sliceQuests);
         if (nearbyQuests) counts[NEARBY_ID] = countQuestCatalogPlace(nearbyQuests, sliceQuests);
-        counts[KIDS_FILTER_ID] = kidsQuests.length;
-        counts[BIKE_FILTER_ID] = bikeQuests.length;
-        for (const slice of themeSlices) counts[slice.selectionId] = slice.quests.length;
-        counts[REVIEWED_FILTER_ID] = reviewedQuests.length;
-        Object.assign(counts, personalSlices.counts);
+        counts[KIDS_FILTER_ID] = countSlice(kidsQuests);
+        counts[BIKE_FILTER_ID] = countSlice(bikeQuests);
+        for (const slice of themeSlices) counts[slice.selectionId] = countSlice(slice.quests);
+        counts[REVIEWED_FILTER_ID] = countSlice(reviewedQuests);
+        for (const id of Object.keys(personalSlices.counts)) counts[id] = countSlice(personalSlices.sliceFor(id));
         return counts;
-    }, [CITIES, nearbyQuests, cityQuests, sliceQuests, kidsQuests.length, bikeQuests.length, themeSlices, reviewedQuests.length, personalSlices]);
+    }, [CITIES, nearbyQuests, cityQuests, sliceQuests, placeQuests, kidsQuests, bikeQuests, themeSlices, reviewedQuests, personalSlices]);
     const sidebarCountryGroups = useMemo(
         () => keepCountedQuestCountryGroups(citiesByCountry, cityQuestCountById, canonicalPlaceId),
         [citiesByCountry, cityQuestCountById, canonicalPlaceId],
@@ -632,6 +632,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         viewMode,
         selectedCityId: placeId,
         selectedSliceId: sliceId,
+        hasScopedPlace: placeId !== ALL_QUESTS_ID || Boolean(activeMapAreaCenter),
         activeCountryCode,
         nearbyRequesting: geoRequesting,
         nearbyId: NEARBY_ID,

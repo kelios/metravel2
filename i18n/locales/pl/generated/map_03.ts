@@ -1,4 +1,5 @@
 export const mapGenerated3 = {
+  "screens.tabs.PlacesScreen.searchAllCountries": "Szukaj we wszystkich krajach",
   "screens.tabs.PlacesScreen.searchAllCategories": "Szukaj we wszystkich kategoriach",
   "screens.tabs.PlacesScreen.sortByName": "Według nazwy",
   "screens.tabs.PlacesScreen.sortByRatingCount": "Według liczby ocen",

@@ -11,6 +11,7 @@ export const authStaticResources = {
   "authScreen.intent.calendar.titleWithSubject": "Zapisz „{{subject}}” w planie",
   "authScreen.intent.calendar.title": "Zapisz trasę w planie",
   "authScreen.intent.calendar.subtitle": "Konto jest darmowe: trasa trafi do Twojego planu i będzie dostępna na telefonie.",
+  "authScreen.intent.calendar.articleNext": "Po zalogowaniu trasa trafi na listę „Chcę pojechać” bez daty, jeśli nie ma jej jeszcze w Twoim planie. Datę możesz wybrać później w kalendarzu.",
   "authScreen.intent.favorite.titleWithSubject": "Dodaj „{{subject}}” do „Chcę pojechać”",
   "authScreen.intent.favorite.title": "Zapisz w „Chcę pojechać”",
   "authScreen.intent.favorite.subtitle": "Konto jest darmowe: ulubione widać na mapie i na wszystkich Twoich urządzeniach.",

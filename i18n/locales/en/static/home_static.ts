@@ -31,6 +31,7 @@ export const homeStaticResources = {
   "inspiration.random": "Random selection",
   "inspiration.popular": "Popular",
   "inspiration.new": "New items",
+  "homeHero.radius60DefaultOrigin": "Map up to 60 km · from Minsk by default",
   "homeHero.nearYou": "Choose where you start",
   "weather.clear": "Clear",
   "weather.mainlyClear": "Prem. clear",

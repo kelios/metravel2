@@ -24,6 +24,7 @@ export const places = {
   'contributions.emptyRegion': "Паводле гэтага фільтра пакуль няма адкрытых запрашэнняў.",
   'contributions.writeArticle': "Расказаць пра паездку",
   'contributions.authHeading': "Увайдзіце, каб расказаць пра паездку",
+  'contributions.authNextWithPlace': "Пасля ўваходу адкрыецца рэдактар матэрыялу пра месца «{{name}}».",
   'contributions.aboutPlace': "Пра месца",
   'contributions.readMore': "Падрабязней пра месца",
   'contributions.viewMap': "На карце",

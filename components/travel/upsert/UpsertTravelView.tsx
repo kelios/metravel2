@@ -366,6 +366,7 @@ const AuthRequiredState = ({ colors, styles, router, createHref, shareTripContex
 }) => {
   const { t } = useTranslation();
   const intent = shareTripContext ? 'share-trip' : 'create-travel';
+  const placeName = placeRequestContext?.place?.name;
   useEffect(() => {
     trackContentCreateAuthGateViewed({
       contentType: 'route',
@@ -446,7 +447,9 @@ const AuthRequiredState = ({ colors, styles, router, createHref, shareTripContex
         ? t('places:contributions.authHeading')
         : i18nT('travel:components.travel.upsert.UpsertTravelView.voydite_v_akkaunt_1415b7c7')}
       titleHeadingLevel={placeRequestContext ? 1 : undefined}
-      text={i18nT('travel:components.travel.upsert.UpsertTravelView.chtoby_sozdat_puteshestvie_neobhodimo_avtori_53cdc1ec')}
+      text={placeName
+        ? t('places:contributions.authNextWithPlace', { name: placeName })
+        : i18nT('travel:components.travel.upsert.UpsertTravelView.chtoby_sozdat_puteshestvie_neobhodimo_avtori_53cdc1ec')}
       actions={actions}
       moreActions={placeReturn}
       testID="travel-upsert.auth-required"

@@ -15,11 +15,12 @@ import { i18n } from '@/i18n'
 
 let mockParams: Record<string, string> = {}
 const mockSetParams = jest.fn()
+const mockReplace = jest.fn()
 
 jest.mock('expo-router', () => ({
   Link: require('../helpers/expoRouterMock').mockExpoRouterLink,
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ push: jest.fn(), setParams: mockSetParams }),
+  useRouter: () => ({ push: jest.fn(), setParams: mockSetParams, replace: mockReplace }),
   useIsFocused: () => true,
   useFocusEffect: () => undefined,
 }))
@@ -123,6 +124,7 @@ describe('PlacesScreen — состояния загрузки каталога 
     jest.clearAllMocks()
     mockParams = { category: '' }
     ;(Platform as any).OS = 'web'
+    window.history.replaceState(null, '', '/places')
   })
 
   it('shows all server sort choices and updates the selected label when the locale changes', async () => {
@@ -174,6 +176,26 @@ describe('PlacesScreen — состояния загрузки каталога 
     expect(await screen.findByTestId('places-card-place-1')).toBeTruthy()
     expect(screen.getByTestId('places-results-title').props.children).toBe('Все категории')
     expect(mockSetParams.mock.calls).toEqual([[{ q: 'Национальная библиотека' }], [{ category: '' }]])
+  })
+
+  it('offers to clear only the country from an empty search result', async () => {
+    mockParams = { q: 'Криницы', category: '', country: 'pl', sort: 'name' }
+    window.history.replaceState(null, '', '/places?q=Криницы&category=&country=pl&sort=name')
+    mockedFetch.mockImplementation(async ({ country }) =>
+      country === 'pl' ? { ...makePage(1, 0), count: 0 } : makePage(1, 4),
+    )
+    const root = await renderWebScreen()
+    const screen = within(root.container)
+    const action = await screen.findByRole('button', { name: 'Искать во всех странах' })
+    expect(screen.getByTestId('empty-state-secondary-action').props.accessibilityLabel).toBe('Сбросить фильтры')
+
+    await act(() => action.props.onPress())
+
+    expect(await screen.findByTestId('places-card-place-1')).toBeTruthy()
+    expect(mockReplace).toHaveBeenLastCalledWith('/places?q=%D0%9A%D1%80%D0%B8%D0%BD%D0%B8%D1%86%D1%8B&category=&sort=name')
+    expect(mockedFetch.mock.calls.some(([params]) =>
+      params.perPage === 20 && params.q === 'Криницы' && params.country === undefined && params.sort === 'name',
+    )).toBe(true)
   })
 
   it('таймаут первой загрузки: блок ошибки с честным текстом и ручным «Повторить»', async () => {

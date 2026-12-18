@@ -281,6 +281,7 @@ export const books = {
   "chooseLeadSize": "Rozmiar decyduje o formacie stron i miejscu na Twoje zdjęcia.",
   "styleWatercolorHint": "Delikatne akwarele",
   "stylePhotoHint": "Prawdziwe zdjęcia z podróży",
+  "styleStopPageHint": "Jeśli miejsce jest w drugim wydaniu, otworzy się jego strona. Numer strony może być inny.",
   "stylePhotoSourcesHint": "Zdjęcia z podpisami źródeł",
   "styleGraphicHint": "Czarno-białe rysunki piórkiem",
   "styleFantasyHint": "Baśniowe światło i zachody słońca",

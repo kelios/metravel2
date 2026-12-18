@@ -11,6 +11,7 @@ export const authStaticResources = {
   "authScreen.intent.calendar.titleWithSubject": "Save “{{subject}}” to your plan",
   "authScreen.intent.calendar.title": "Save this route to your plan",
   "authScreen.intent.calendar.subtitle": "Free account: the route goes into your plan and is there on your phone too.",
+  "authScreen.intent.calendar.articleNext": "After you sign in, the route will be added to “I want to go” without a date if it is not already in your plan. You can choose a date later in the calendar.",
   "authScreen.intent.favorite.titleWithSubject": "Add “{{subject}}” to I want to go",
   "authScreen.intent.favorite.title": "Save to I want to go",
   "authScreen.intent.favorite.subtitle": "Free account: favourites show on the map and on all your devices.",

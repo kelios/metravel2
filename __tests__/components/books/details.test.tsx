@@ -496,3 +496,34 @@ it('returns from a book to contextual filters, dropping unrelated detail paramet
   fireEvent.click(back);
   expect(mockPush).toHaveBeenLastCalledWith('/books?theme=quests&country=PL');
 });
+
+it('opens the same selected place at its target edition page after an A5 style switch (#4068)',async()=>{
+  const catalog=require('@/services/book/readyBooks/catalog');
+  const current=publishedFixture(31);
+  const stop=current.stops[4];
+  const photo=publishedFixture(31,{id:'belarus-photo-memory',slug:'belarus-photo',visualStyle:'photo'});
+  const targetPage=stop.page+2;
+  const target={...photo,stops:photo.stops.map(item=>item.id===stop.id?{...item,page:targetPage}:item)};
+  catalog.readyBooks.push(current,target);
+  try{
+    givenBook(current);
+    mockBookRouteParams={slug:current.slug,stop:stop.id,profile:'album-a5'};
+    const source=render(<BookRoute/>);
+    await act(async()=>{});
+    expect(screen.getByText(`previewStop:${stop.id}:${stop.page}`)).toBeTruthy();
+    expect(screen.getByText('styleStopPageHint')).toBeTruthy();
+    const link=screen.getByRole('link',{name:/^stylePhoto/});
+    fireEvent.click(link,{button:0});
+    const href=`/books/belarus-photo?profile=album-a5&stop=${stop.id}`;
+    expect(mockPush).toHaveBeenLastCalledWith(href);
+    expect(link.getAttribute('href')).toBe(href);
+    source.unmount();
+    givenBook(target);
+    const url=new URL(href,'https://metravel.by');
+    mockBookRouteParams={slug:url.pathname.split('/').pop()!,profile:url.searchParams.get('profile')!,stop:url.searchParams.get('stop')!};
+    render(<BookRoute/>);
+    await act(async()=>{});
+    expect(sizeRadio('sizeAlbumTitle').checked).toBe(true);
+    expect(screen.getByText(`previewStop:${stop.id}:${targetPage}`)).toBeTruthy();
+  }finally{catalog.readyBooks.splice(0);}
+});

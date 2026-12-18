@@ -406,3 +406,33 @@ describe('передача среза из профиля (#1794)', () => {
         expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID);
     });
 });
+
+it.each([false, true])('hides empty personal slices in the selected city (mobile=%s)', async (mobile) => {
+    mockMobile = mobile;
+    signIn();
+    mockQuests = [
+        quest('minsk-mine', true),
+        { ...quest('grodno-others', false), cityId: 'grodno', cityName: 'Гродно', completionsCount: 2 },
+    ];
+    const { getByTestId, getByLabelText, queryByTestId } = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    const completed = 'quests-sidebar-completed-button';
+    const others = 'quests-sidebar-completed-by-others-button';
+    const uncompleted = 'quests-sidebar-uncompleted-button';
+    if (mobile) await fireEvent.press(getByTestId('open-filters'));
+    expect(getByTestId(others)).toBeTruthy();
+    await fireEvent.press(getByTestId('quests-country-toggle-BY'));
+    await fireEvent.press(getByLabelText('Минск, 1 квест'));
+    await waitFor(() => expect(mockContentProps.placeId).toBe('minsk'));
+    if (mobile) await fireEvent.press(getByTestId('open-filters'));
+    expect(getByTestId(completed).props.accessibilityLabel).toMatch(/1 квест/);
+    expect(queryByTestId(others)).toBeNull();
+    expect(queryByTestId(uncompleted)).toBeNull();
+
+    await fireEvent.press(getByLabelText('Гродно, 1 квест'));
+    await waitFor(() => expect(mockContentProps.placeId).toBe('grodno'));
+    if (mobile) await fireEvent.press(getByTestId('open-filters'));
+    expect(queryByTestId(completed)).toBeNull();
+    expect(getByTestId(others).props.accessibilityLabel).toMatch(/1 квест/);
+    expect(getByTestId(uncompleted).props.accessibilityLabel).toMatch(/1 квест/);
+});

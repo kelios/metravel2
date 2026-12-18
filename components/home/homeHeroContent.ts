@@ -198,9 +198,8 @@ export const MOOD_CARDS: readonly MoodCard[] = [
     route: '/search',
   },
   {
-    get title() { return i18nT('homeStatic:components.home.homeHeroContent.karta_do_60_km_23bb7996') },
-    // #3567: без геопозиции и выбора «рядом с вами» означало Минск. Точку
-    // отсчёта карта называет сама («60 км · Краков») и даёт выбрать город.
+    get title() { return i18nT('homeStatic:homeHero.radius60DefaultOrigin') },
+    // #4103: указываем именно запасную точку, не обещая её при выбранном городе.
     get meta() { return i18nT('homeStatic:homeHero.nearYou') },
     icon: 'map-pin',
     filters: { radius: 60 },

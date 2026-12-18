@@ -184,14 +184,20 @@ it('RegistrationForm: из гейта квеста регистрация ухо
   }
 });
 
-it('#2898: заголовок и выгода экрана — по намерению и названию маршрута', async () => {
+it.each([
+  ['registration', RegistrationForm],
+  ['login', LoginForm],
+] as const)('#4157: %s explains the undated article save', async (form, Form) => {
   mockSearchParams = { intent: 'calendar', subject: 'Гродно за 1 день', redirect: '/travels/grodno' };
-  const screen = await render(<RegistrationForm />);
-  expect(await screen.findByText('Сохраните «Гродно за 1 день» в план')).toBeTruthy();
-  expect(screen.getByTestId('registration-subtitle').props.children).toBe(
-    'Аккаунт бесплатный: маршрут попадёт в ваш план и будет доступен на телефоне.',
-  );
-  mockSearchParams = {};
+  try {
+    const screen = await render(<Form />);
+    expect(await screen.findByText('Сохраните «Гродно за 1 день» в план')).toBeTruthy();
+    expect(screen.getByTestId(`${form}-subtitle`).props.children).toBe(
+      'После входа маршрут добавится в «Хочу поехать» без даты, если его ещё нет в вашем плане. Дату можно выбрать позже в календаре.',
+    );
+  } finally {
+    mockSearchParams = {};
+  }
 });
 
 // #4237: сервер #4232 отвечает на регистрацию одинаково для новой и занятой

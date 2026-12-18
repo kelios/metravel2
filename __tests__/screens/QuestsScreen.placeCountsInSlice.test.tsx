@@ -107,3 +107,25 @@ it('«Развернуть все» решает по видимым стран�
     expect(screen.getByLabelText('Вена, 1 квест')).toBeTruthy();
     expect(screen.getByLabelText('Минск, 1 квест')).toBeTruthy();
 });
+
+it('счётчики подборок выбирают только квесты активного города', async () => {
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    const reviewed = 'quests-sidebar-reviewed-button';
+    const kids = 'quests-sidebar-kids-button';
+    expect(screen.getByTestId(reviewed).props.accessibilityLabel).toMatch(/2 квеста/);
+    await fireEvent.press(screen.getByTestId('quests-country-toggle-AT'));
+    await fireEvent.press(screen.getByLabelText('Зальцбург, 1 квест'));
+    await waitFor(() => expect(mockContentProps.placeId).toBe('243'));
+    expect(screen.queryByTestId(reviewed)).toBeNull();
+    expect(screen.getByTestId(kids).props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId(kids).props.accessibilityLabel).toMatch(/0 квестов/);
+
+    await fireEvent.press(screen.getByLabelText('Вена, 2 квеста'));
+    await waitFor(() => expect(mockContentProps.placeId).toBe('240'));
+    expect(screen.getByTestId(reviewed).props.accessibilityLabel).toMatch(/1 квест/);
+    expect(screen.getByTestId(kids).props.accessibilityLabel).toMatch(/1 квест/);
+    await fireEvent.press(screen.getByTestId(kids));
+    await waitFor(() => expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID));
+    expect(mockContentProps.questsAll.map((q) => q.id)).toEqual(['vienna-kids']);
+});

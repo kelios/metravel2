@@ -31,6 +31,7 @@ export const homeStaticResources = {
   "inspiration.random": "Випадковий вибір",
   "inspiration.popular": "Популярне",
   "inspiration.new": "Новинки",
+  "homeHero.radius60DefaultOrigin": "Карта до 60 км · типово від Мінська",
   "homeHero.nearYou": "Виберіть, звідки їдете",
   "weather.clear": "Ясно",
   "weather.mainlyClear": "Перім. ясно",

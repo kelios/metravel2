@@ -82,11 +82,14 @@ describe('HomeWeekendRoutesSection departure controls', () => {
       const screen = await render(<HomeWeekendRoutesSection />)
       const map = screen.getByTestId('home-weekend-radius-map')
       expect(screen.getByTestId('departure-origin-choose')).toBeTruthy()
-      expect(map.props.accessibilityLabel).not.toContain('Kraków')
+      expect(map.props.accessibilityLabel).toBe('Карта до 60 км · по умолчанию от Минска')
+      await fireEvent.press(map)
+      expect(mockPush).toHaveBeenLastCalledWith('/map?radius=60')
 
       await act(() => useDepartureOriginStore.getState().setOrigin({ name: 'Kraków', lat: 50.0647, lng: 19.945 }))
       expect(screen.getByTestId('departure-origin-name')).toHaveTextContent('Kraków')
       expect(screen.getByTestId('home-weekend-radius-map')).toHaveTextContent(/60.*Kraków/)
+      expect(screen.getByTestId('home-weekend-radius-map').props.accessibilityLabel).not.toContain('Минска')
       await fireEvent.press(screen.getByTestId('home-weekend-radius-map'))
       expect(mockPush).toHaveBeenLastCalledWith('/map?radius=60')
 

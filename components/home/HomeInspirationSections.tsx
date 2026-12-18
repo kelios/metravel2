@@ -76,7 +76,7 @@ const FILTER_GROUPS: FilterGroup[] = [
     icon: 'map-pin',
     chips: [
       { get label() { return i18nT('homeStatic:components.home.HomeInspirationSections.do_30_km_4dac04f8') }, filters: { radius: 30 }, route: '/map' },
-      { get label() { return i18nT('homeStatic:components.home.HomeInspirationSections.do_60_km_a479d6ea') }, filters: { radius: 60 }, route: '/map' },
+      { get label() { return i18nT('homeStatic:homeHero.radius60DefaultOrigin') }, filters: { radius: 60 }, route: '/map' },
     ],
   },
   {

@@ -31,6 +31,7 @@ export const homeStaticResources = {
   "inspiration.random": "Losowy wybór",
   "inspiration.popular": "Popularne",
   "inspiration.new": "Nowe przedmioty",
+  "homeHero.radius60DefaultOrigin": "Mapa do 60 km · domyślnie od Mińska",
   "homeHero.nearYou": "Wybierz, skąd jedziesz",
   "weather.clear": "Pogodnie",
   "weather.mainlyClear": "Przeważnie pogodnie",

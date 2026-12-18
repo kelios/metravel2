@@ -52,7 +52,7 @@ describe('HomePageSkeleton — реальные подписи первого э
       homeStaticResources['components.home.homeHeroContent.zamki_aec014c6'],
       homeStaticResources['components.home.homeHeroContent.ruiny_f6673a79'],
       homeStaticResources['components.home.homeHeroContent.hayking_3faa621d'],
-      homeStaticResources['components.home.homeHeroContent.karta_do_60_km_23bb7996'],
+      homeStaticResources['homeHero.radius60DefaultOrigin'],
     ],
   }
 

@@ -11,6 +11,7 @@ export const authStaticResources = {
   "authScreen.intent.calendar.titleWithSubject": "Збережіть «{{subject}}» у план",
   "authScreen.intent.calendar.title": "Збережіть маршрут у план",
   "authScreen.intent.calendar.subtitle": "Акаунт безкоштовний: маршрут потрапить у ваш план і буде доступний на телефоні.",
+  "authScreen.intent.calendar.articleNext": "Після входу маршрут додасться до «Хочу поїхати» без дати, якщо його ще немає у вашому плані. Дату можна вибрати пізніше в календарі.",
   "authScreen.intent.favorite.titleWithSubject": "Додайте «{{subject}}» до «Хочу поїхати»",
   "authScreen.intent.favorite.title": "Збережіть у «Хочу поїхати»",
   "authScreen.intent.favorite.subtitle": "Акаунт безкоштовний: обране видно на мапі та на всіх ваших пристроях.",

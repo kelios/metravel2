@@ -1,4 +1,5 @@
 export const mapGenerated3 = {
+  "screens.tabs.PlacesScreen.searchAllCountries": "Шукаць ва ўсіх краінах",
   "screens.tabs.PlacesScreen.searchAllCategories": "Шукаць ва ўсіх катэгорыях",
   "screens.tabs.PlacesScreen.sortByName": "Па назве",
   "screens.tabs.PlacesScreen.sortByRatingCount": "Па колькасці ацэнак",

@@ -281,6 +281,7 @@ export const books = {
   "chooseLeadSize": "The size sets the page format and the space for your photos.",
   "styleWatercolorHint": "Soft watercolour drawings",
   "stylePhotoHint": "Real photos from the trips",
+  "styleStopPageHint": "If the place is in the other edition, its page opens. The page number may differ.",
   "stylePhotoSourcesHint": "Photos with source credits",
   "styleGraphicHint": "Black-and-white pen drawings",
   "styleFantasyHint": "Fairy-tale light and sunsets",

@@ -52,7 +52,7 @@ describe('HomeInspirationSections', () => {
       const { getByText } = await render(<HomeInspirationSections />);
       expect(getByText('Без ночлега')).toBeTruthy();
       expect(getByText('Лето')).toBeTruthy();
-      expect(getByText('До 60 км')).toBeTruthy();
+      expect(getByText('Карта до 60 км · по умолчанию от Минска')).toBeTruthy();
       expect(getByText('Озеро')).toBeTruthy();
       expect(getByText('Водопад')).toBeTruthy();
       expect(getByText('Квесты')).toBeTruthy();
@@ -64,7 +64,7 @@ describe('HomeInspirationSections', () => {
       ['До 100 км', '/map?radius=100'],
       ['Лето', '/search?month=6,7,8'],
       ['До 30 км', '/map?radius=30'],
-      ['До 60 км', '/map?radius=60'],
+      ['Карта до 60 км · по умолчанию от Минска', '/map?radius=60'],
       ['Озеро', '/search?categoryTravelAddress=84'],
       ['Гора', '/search?categoryTravelAddress=26'],
       ['Водопад', '/search?categoryTravelAddress=20'],

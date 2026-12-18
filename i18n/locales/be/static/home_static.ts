@@ -31,6 +31,7 @@ export const homeStaticResources = {
   "inspiration.random": "Выпадковы выбар",
   "inspiration.popular": "Папулярнае",
   "inspiration.new": "Навінкі",
+  "homeHero.radius60DefaultOrigin": "Карта да 60 км · па змаўчанні ад Мінска",
   "homeHero.nearYou": "Выберыце, адкуль едзеце",
   "weather.clear": "Ясна",
   "weather.mainlyClear": "Перам. ясна",

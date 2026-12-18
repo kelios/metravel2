@@ -23,13 +23,16 @@ describe('place contribution guest gate', () => {
   afterEach(async () => { await i18n.changeLanguage('ru'); });
 
   it('exposes an orienting level-one heading and keeps both actions', async () => {
-    const { getByRole, queryByTestId } = await render(<UpsertTravelView controller={{
+    const { getByRole, getByText, queryByTestId } = await render(<UpsertTravelView controller={{
       ...baseController,
-      placeRequestContext: { requestId: '89b3aaf4-7590-5e29-af5a-ecb918dd96f1', source: 'author_page' },
+      placeRequestContext: { requestId: '89b3aaf4-7590-5e29-af5a-ecb918dd96f1', source: 'author_page',
+        place: { name: 'Pałac Bułhaków w Żyliczach' } as NonNullable<NonNullable<UpsertTravelController['placeRequestContext']>['place']>,
+      },
     }} />);
     expect(getByRole('header', { name: 'Zaloguj się, aby opowiedzieć o podróży' }).props['aria-level']).toBe(1);
     expect(getByRole('button', { name: 'Zaloguj się i wróć do tworzenia wycieczki' })).toBeTruthy();
     expect(getByRole('button', { name: 'Zarejestruj się i wróć do tworzenia wycieczki' })).toBeTruthy();
+    expect(getByText('Po zalogowaniu otworzy się edytor wpisu o miejscu „Pałac Bułhaków w Żyliczach”.')).toBeTruthy();
     expect(queryByTestId('travel-upsert.root')).toBeNull();
   });
 

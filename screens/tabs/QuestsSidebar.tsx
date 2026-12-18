@@ -193,6 +193,7 @@ type QuestsSidebarProps = {
     selectedCityId: string | null;
     /** #3605: подборка (дети, вело, тема, отзывы, личные срезы) — второе независимое условие. */
     selectedSliceId?: string | null;
+    hasScopedPlace?: boolean;
     /**
      * Страна, в которой лежит активный выбор (её город или она целиком), — из
      * `useQuestCountrySelection`, того же вывода, что раскрывает страну выбора.
@@ -227,6 +228,7 @@ function QuestsSidebar({
     viewMode,
     selectedCityId,
     selectedSliceId = null,
+    hasScopedPlace = false,
     activeCountryCode,
     nearbyRequesting,
     nearbyId,
@@ -328,9 +330,10 @@ function QuestsSidebar({
                         icon="smile"
                         label={i18nT('quests:screens.tabs.QuestsSidebar.dlya_detey_1655148c')}
                         active={isKidsSelected}
+                        disabled={!isKidsSelected && cityQuestCountById[kidsFilterId] === 0}
                         onPress={() => onSelectCity(kidsFilterId)}
                         accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.kvesty_dlya_detey_value1_29205187', { value1: pluralizeQuest(cityQuestCountById[kidsFilterId] || 0) })}
-                        accessibilityState={{ selected: isKidsSelected }}
+                        accessibilityState={{ selected: isKidsSelected, disabled: !isKidsSelected && cityQuestCountById[kidsFilterId] === 0 }}
                         testID="quests-sidebar-kids-button"
                     />
                     <SidebarActionButton
@@ -340,9 +343,10 @@ function QuestsSidebar({
                         icon="bike"
                         label={i18nT('quests:screens.tabs.QuestsSidebar.veloLabel')}
                         active={isBikeSelected}
+                        disabled={!isBikeSelected && cityQuestCountById[bikeFilterId] === 0}
                         onPress={() => onSelectCity(bikeFilterId)}
                         accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.veloA11y', { value1: pluralizeQuest(cityQuestCountById[bikeFilterId] || 0) })}
-                        accessibilityState={{ selected: isBikeSelected }}
+                        accessibilityState={{ selected: isBikeSelected, disabled: !isBikeSelected && cityQuestCountById[bikeFilterId] === 0 }}
                         testID="quests-sidebar-bike-button"
                         labelAlign="end"
                     />
@@ -367,7 +371,7 @@ function QuestsSidebar({
                 contentContainerStyle={{ paddingBottom: spacingMd }}
                 showsVerticalScrollIndicator
             >
-                {reviewedQuestCount > 0 && (
+                {(reviewedQuestCount > 0 || isReviewedSelected) && (
                     <SidebarFilterRow
                         styles={styles}
                         colors={colors}
@@ -381,7 +385,7 @@ function QuestsSidebar({
                         testID="quests-sidebar-reviewed-button"
                     />
                 )}
-                {showCompletedFilter && (
+                {showCompletedFilter && (!hasScopedPlace || completedQuestCount > 0 || isCompletedSelected) && (
                     <SidebarFilterRow
                         styles={styles}
                         colors={colors}
@@ -395,7 +399,7 @@ function QuestsSidebar({
                         testID="quests-sidebar-completed-button"
                     />
                 )}
-                {showCompletedByOthersFilter && (
+                {showCompletedByOthersFilter && (!hasScopedPlace || completedByOthersQuestCount > 0 || isCompletedByOthersSelected) && (
                     <SidebarFilterRow
                         styles={styles}
                         colors={colors}
@@ -409,7 +413,7 @@ function QuestsSidebar({
                         testID="quests-sidebar-completed-by-others-button"
                     />
                 )}
-                {showUncompletedFilter && (
+                {showUncompletedFilter && (!hasScopedPlace || uncompletedQuestCount > 0 || isUncompletedSelected) && (
                     <SidebarFilterRow
                         styles={styles}
                         colors={colors}
@@ -425,6 +429,7 @@ function QuestsSidebar({
                 )}
                 {themes.map((entry) => {
                     const count = cityQuestCountById[entry.selectionId] || 0;
+                    if (count === 0 && !isSliceSelected(entry.selectionId)) return null;
                     return (
                         <SidebarFilterRow
                             key={entry.selectionId}

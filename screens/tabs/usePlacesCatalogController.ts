@@ -52,6 +52,19 @@ const isBlankQuery = (value: string) => !value.trim()
 const allCategories: string[] = []
 const starterCategories = [...DEFAULT_CATEGORY_SELECTION]
 
+// Expo can keep an undefined setParams value in routeInfo, even when its
+// history serializer omits it. Replace the complete current address instead.
+export function buildPlacesCountryResetHref(href: string, resetAll = false): Href {
+  const url = new URL(href)
+  url.searchParams.delete('country')
+  if (resetAll) {
+    // An explicitly empty category means all categories, not the starter set.
+    url.searchParams.set('category', '')
+    url.searchParams.set('q', '')
+  }
+  return `${url.pathname}${url.search}${url.hash}` as Href
+}
+
 function formatSelectedCountry(country: string, locale: string) {
   if (!isPlacesCountryCode(country)) return country
   try {
@@ -291,7 +304,11 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     requestCatalogScope()
     setSelectedCountry(country)
     setCountryMenuVisible(false)
-    router.setParams(country ? { country } : { country: '' })
+    if (country === null && Platform.OS === 'web' && typeof window !== 'undefined') {
+      router.replace(buildPlacesCountryResetHref(window.location.href))
+    } else {
+      router.setParams({ country: country ?? '' })
+    }
   }, [router, requestCatalogScope, setCountryMenuVisible])
   const handleSelectSort = useCallback((next: PlacesCatalogSort) => {
     if (next !== sortMode) {
@@ -327,7 +344,11 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     setExplicitCategories(allCategories)
     setSelectedCountry(null)
     setCountryMenuVisibleState(false)
-    router.setParams({ q: '', category: '', country: '' })
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      router.replace(buildPlacesCountryResetHref(window.location.href, true))
+    } else {
+      router.setParams({ q: '', category: '', country: '' })
+    }
   }, [router])
   // Загруженный список остаётся на экране и при сбое фонового обновления или
   // дозагрузки: блок ошибки заменяет его, только когда показать нечего.

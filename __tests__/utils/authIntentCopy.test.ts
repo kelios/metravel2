@@ -29,6 +29,14 @@ describe('authIntentCopy (#2898)', () => {
     expect(resolveAuthIntentCopy('plan-trip', undefined, 'https://example.test' + redirect)?.group).toBe('calendar')
   })
 
+  it('explains the undated article save without changing generic calendar or planner copy', () => {
+    const article = resolveAuthIntentCopy('calendar', 'Величка', '/pl/travels/wieliczka?from=search')
+    expect(article?.subtitle).toContain('«Хочу поехать» без даты')
+    expect(article?.subtitle).toContain('позже в календаре')
+    expect(resolveAuthIntentCopy('calendar', undefined, '/calendar')?.subtitle).not.toContain('без даты')
+    expect(resolveAuthIntentCopy('plan-trip', 'Величка', '/travels/wieliczka')?.subtitle).not.toContain('без даты')
+  })
+
   it('explains why login opens from the public profile message action', () => {
     expect(resolveAuthIntentCopy('message-author')).toMatchObject({
       group: 'message-author',

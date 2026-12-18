@@ -458,6 +458,8 @@ export default function PlacesScreen() {
     )
   } else if (resultsStatus === 'empty') {
     const canExpand = showCategoryScope && selectedCategories.length > 0
+    const canClearCountry = Boolean(appliedQuery && selectedCountry)
+    const expandLabel = t('map:screens.tabs.PlacesScreen.searchAllCategories')
     const resetLabel = t('map:screens.tabs.PlacesScreen.sbrosit_filtry_f13dc45b')
     resultsContent = catalogTotal === 0 && !hasActiveFilters ? (
       <StateBlock
@@ -484,9 +486,10 @@ export default function PlacesScreen() {
             ? i18nT('map:screens.tabs.PlacesScreen.poprobuyte_drugoe_nazvanie_ili_sbroste_filtr_7cf6a42b')
             : i18nT('map:screens.tabs.PlacesScreen.izmenite_kategoriyu_ili_stranu_5611fa44')
         }
-        actionLabel={canExpand ? t('map:screens.tabs.PlacesScreen.searchAllCategories') : resetLabel}
-        onAction={canExpand ? handleExpandSearch : resetAll}
-        secondaryAction={canExpand ? { label: resetLabel, onPress: resetAll } : undefined}
+        actionLabel={canClearCountry ? t('map:screens.tabs.PlacesScreen.searchAllCountries') : canExpand ? expandLabel : resetLabel}
+        onAction={canClearCountry ? () => handleSelectCountry(null) : canExpand ? handleExpandSearch : resetAll}
+        secondaryAction={canClearCountry || canExpand ? { label: resetLabel, onPress: resetAll } : undefined}
+        moreActions={canClearCountry && canExpand ? [{ label: expandLabel, onPress: handleExpandSearch }] : undefined}
       />
     )
   } else {

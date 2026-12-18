@@ -26,7 +26,7 @@ function WeekendDepartureControls() {
   const colors = useThemedColors()
   const label = origin
     ? i18nT('map:radiusSummary.origin', { distance: formatRadiusLabel(60), city: origin.name })
-    : i18nT('homeStatic:components.home.homeHeroContent.karta_do_60_km_23bb7996')
+    : i18nT('homeStatic:homeHero.radius60DefaultOrigin')
 
   return (
     <View style={styles.originControls} testID="home-weekend-departure">

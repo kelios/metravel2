@@ -24,6 +24,7 @@ export const places = {
   'contributions.emptyRegion': "По этому фильтру пока нет открытых приглашений.",
   'contributions.writeArticle': "Рассказать о поездке",
   'contributions.authHeading': "Войдите, чтобы рассказать о поездке",
+  'contributions.authNextWithPlace': "После входа откроется редактор материала о месте «{{name}}».",
   'contributions.aboutPlace': "О месте",
   'contributions.readMore': "Подробнее о месте",
   'contributions.viewMap': "На карте",

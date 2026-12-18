@@ -123,7 +123,7 @@ const HOME_COPY = {
     { title: readRequiredRuTranslation('homeStatic:components.home.homeHeroContent.zamki_aec014c6'), icon: 'flag' },
     { title: 'Руины', icon: 'layers' },
     { title: 'Хайкинг', icon: 'trending-up' },
-    { title: 'Карта до 60 км', icon: 'map-pin' },
+    { title: readRequiredRuTranslation('homeStatic:homeHero.radius60DefaultOrigin'), icon: 'map-pin' },
   ],
 };
 
