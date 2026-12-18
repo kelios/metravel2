@@ -18,11 +18,11 @@ Board cards carry status, dependencies and the Done gate; this list links each r
 
 ## 3. Entity and adapter (#4267)
 
-- [ ] 3.1 Add the client `GameActivity` type and one data module that yields it from manifest v1; remove the closed identifier unions and the fixed counts from the parser; drop activities of an unknown kind, engine or payload schema version (`game-activity-catalog` → "One activity entity…", "Coexistence with the manifest…").
-- [ ] 3.2 Move the game query keys out of `api/queryKeys.ts` into the game chunk; keep the eager web budget (`npm run guard:eager-web:fail`).
-- [ ] 3.3 Move age, players and duration wording from fixed strings to formatted data in the five locales (`npm run test:i18n`).
-- [ ] 3.4 Parser and adapter unit tests: a new quiz or deck in the manifest appears without a code change; a broken entry does not hide the others.
-- [ ] 3.5 After 2.2 is confirmed on production: add the API source to the adapter with de-duplication by (`kind`, `legacy_id`); unit tests for both sources.
+- [x] 3.1 Add the client `GameActivity` type and one data module that yields it from manifest v1; remove the closed identifier unions and the fixed counts from the parser; drop activities of an unknown kind, engine or payload schema version (`game-activity-catalog` → "One activity entity…", "Coexistence with the manifest…").
+- [x] 3.2 Move the game query keys out of `api/queryKeys.ts` into the game chunk; keep the eager web budget (`npm run guard:eager-web:fail`).
+- [x] 3.3 Move age, players and duration wording from fixed strings to formatted data in the five locales (`npm run test:i18n`).
+- [x] 3.4 Parser and adapter unit tests: a new quiz or deck in the manifest appears without a code change; a broken entry does not hide the others.
+- [x] 3.5 After 2.2 is confirmed on production: add the API source to the adapter with de-duplication by (`kind`, `legacy_id`); unit tests for both sources.
 
 ## 4. Addresses and catalog (#4272, #4271, #4273)
 

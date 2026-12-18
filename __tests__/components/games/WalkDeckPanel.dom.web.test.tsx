@@ -1,5 +1,7 @@
 import type React from 'react'
 
+import { manifestToGameActivities, type GameActivity } from '@/components/games/gameActivity'
+
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
 let WalkDeckPanel: typeof import('@/components/games/WalkDeckPanel.web').default
@@ -7,14 +9,21 @@ let WalkDeckPanel: typeof import('@/components/games/WalkDeckPanel.web').default
 const mockCards = [
   { title: 'Первая', body: 'Найдите дверь' },
   { title: 'Вторая', body: 'Найдите окно' },
+  { title: 'Третья', body: 'Найдите арку' },
+  { title: 'Четвёртая', body: 'Найдите флюгер' },
+  { title: 'Пятая', body: 'Найдите герб' },
   { title: 'Финал', body: 'Расскажите, что видели' },
 ]
 
-jest.mock('@/components/games/gamesMedia', () => ({
+jest.mock('@/components/games/useGameActivities', () => ({
   useWalkCards: () => ({ data: mockCards, isError: false, isFetching: false, refetch: jest.fn() }),
 }))
 // Каталог импортирует `./GamesPdfButton` без суффикса платформы: Jest находит его только по виртуальному пути.
-jest.mock('../../../components/games/GamesPdfButton', () => () => null, { virtual: true })
+const mockPdfButtons: { url: string }[] = []
+jest.mock('../../../components/games/GamesPdfButton', () => (props: { url: string }) => {
+  mockPdfButtons.push(props)
+  return null
+}, { virtual: true })
 const mockConfirm = jest.fn()
 jest.mock('@/utils/confirmAction', () => ({ confirmAction: (...args: unknown[]) => mockConfirm(...args) }))
 const mockAnalytics = jest.fn()
@@ -27,7 +36,14 @@ jest.mock('@/i18n/LocaleProvider', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
-const deck = { id: 'kids' as const, dataUrl: '/kids-reveal.json', pdfUrl: '/kids.pdf' }
+const deck = manifestToGameActivities({
+  revision: 'test',
+  coloringIndexUrl: '/coloring.json',
+  quizzes: [],
+  decks: [{ id: 'kids', dataUrl: '/kids-reveal.json', pdfUrl: '/kids.pdf', meta: {} }],
+  routeTasks: [],
+  collections: [],
+})[0]
 let scrolled: string[]
 let original: typeof HTMLElement.prototype.scrollIntoView
 
@@ -52,6 +68,7 @@ beforeEach(() => {
 afterEach(() => {
   HTMLElement.prototype.scrollIntoView = original
   testDom.cleanup()
+  mockPdfButtons.length = 0
 })
 
 it('keeps the deck actions in view when the round opens and after every move (#4295)', () => {
@@ -73,7 +90,7 @@ it('keeps the deck actions in view when the round opens and after every move (#4
 })
 
 it('does not scroll the page when a saved round is restored on load', () => {
-  window.sessionStorage.setItem('metravel:games:v1:deck-view:kids', JSON.stringify({ edition: deck.dataUrl, value: 'round' }))
+  window.sessionStorage.setItem('metravel:games:v1:deck-view:kids', JSON.stringify({ edition: deck.payloadUrl, value: 'round' }))
   const { render, screen } = testDom
   render(createElement(WalkDeckPanel, { deck }))
   expect(screen.getByRole('button', { name: 'gamesStatic:complete' })).toBeTruthy()
@@ -122,4 +139,41 @@ it('tells the hub when the player leaves the round for the description (#4297, #
   expect(onLeaveRound).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:back' }))
   expect(onLeaveRound).toHaveBeenCalledWith('kids')
+})
+
+it('keeps the round and the funnel of a catalog deck on the ids of the first release (#4267)', () => {
+  mockAnalytics.mockReset()
+  const fromApi: GameActivity = { ...deck, id: 'gorodskie-sledopyty', origin: 'api', edition: 3 }
+  const { render, screen, fireEvent } = testDom
+  const { container } = render(createElement(WalkDeckPanel, { deck: fromApi }))
+  // Якорь и раунд вкладки остаются на прежнем id: игрок не теряет начатую игру при смене источника.
+  expect(container.querySelector('#walk-game-deck-kids')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
+  expect(JSON.parse(window.sessionStorage.getItem('metravel:games:v1:deck-view:kids')!)).toEqual({ edition: '3', value: 'round' })
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
+  expect(mockAnalytics.mock.calls[1][1]).toMatchObject({ activity_id: 'gorodskie-sledopyty', kind: 'deck', edition: '3' })
+})
+
+it('offers the PDF only when the deck has a print file (#4267)', () => {
+  const { render, cleanup } = testDom
+  render(createElement(WalkDeckPanel, { deck }))
+  expect(mockPdfButtons.at(-1)).toMatchObject({ url: '/kids.pdf' })
+  cleanup()
+  mockPdfButtons.length = 0
+
+  render(createElement(WalkDeckPanel, { deck: { ...deck, printUrl: null, situations: ['walk'] } }))
+  expect(mockPdfButtons).toEqual([])
+})
+
+it('ends a short deck on its last ordinary card instead of an unreachable goal (#4267)', () => {
+  mockAnalytics.mockReset()
+  const { render, screen, fireEvent } = testDom
+  // Колода не из первого выпуска: цель по умолчанию шесть, обычных карточек в ней пять.
+  render(createElement(WalkDeckPanel, { deck: { ...deck, id: 'short', legacyId: 'short' } }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
+  for (let step = 0; step < 5; step += 1) fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
+
+  expect(mockAnalytics.mock.calls.at(-1)![1]).toMatchObject({ activity_id: 'short', score: 5, total: 5 })
 })

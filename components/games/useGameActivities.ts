@@ -1,0 +1,125 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
+
+import { getActiveLocale } from '@/i18n/format'
+import { useTranslation } from '@/i18n/LocaleProvider'
+import {
+  gameEditionKey, manifestToGameActivities, mergeGameActivities, type GameActivity,
+} from './gameActivity'
+import {
+  fetchGameActivities, fetchGameActivitiesFor, fetchGameActivity, type GameActivityContext,
+} from './gameActivityApi'
+import { gameQueryKeys } from './gameQueryKeys'
+import { loadGamesMediaJson, parseRoadQuiz, parseWalkCards, useGamesMediaManifest } from './gamesMedia'
+
+/**
+ * nginx отдаёт на `/api/` заголовок `no-store`, поэтому свежесть каталога держит кэш запросов:
+ * пять минут, как и серверный кэш чтений (design D2 → «Cache headers»).
+ */
+const CATALOG_STALE_MS = 5 * 60_000
+
+/** Язык содержания запрашивается по языку интерфейса; смена языка перечитывает каталог. */
+function useContentLanguage(): string {
+  useTranslation()
+  return getActiveLocale()
+}
+
+/**
+ * Каталог занятий: записи каталога `GET /api/games/activities/` и манифест первого выпуска
+ * одним списком. Каталог недоступен или пуст — остаются занятия манифеста; недоступен
+ * манифест — занятия каталога. Ошибка — только когда показать нечего.
+ */
+export function useGameCatalog() {
+  const lang = useContentLanguage()
+  const manifest = useGamesMediaManifest()
+  const catalog = useQuery({
+    queryKey: gameQueryKeys.activities(lang),
+    queryFn: ({ signal }) => fetchGameActivities(lang, signal),
+    staleTime: CATALOG_STALE_MS,
+    retry: false,
+    // Без сети запрос должен завершиться ошибкой, а не встать на паузу: список ждёт оба источника.
+    networkMode: 'always',
+    // Смена языка перечитывает каталог: до ответа остаётся прежний список, а не экран загрузки,
+    // который размонтировал бы открытые колоду и викторину.
+    placeholderData: keepPreviousData,
+  })
+  const settled = !manifest.isPending && !catalog.isPending
+  const manifestData = manifest.data
+  const catalogData = catalog.data
+  // Пустой каталог без манифеста — не «игр нет», а сбой: манифест первого выпуска не прочитан.
+  const isError = settled && !manifestData && !catalogData?.length
+  const data = useMemo(() => {
+    if (!settled || isError) return undefined
+    return mergeGameActivities(manifestData ? manifestToGameActivities(manifestData) : [], catalogData ?? [])
+  }, [settled, isError, manifestData, catalogData])
+  const refetchManifest = manifest.refetch
+  const refetchCatalog = catalog.refetch
+  const refetch = useCallback(() => {
+    void refetchManifest()
+    void refetchCatalog()
+  }, [refetchManifest, refetchCatalog])
+  return { data, isPending: !settled, isError, refetch }
+}
+
+/** Занятие с содержанием и привязками по его адресу. `data: null` — занятие этой сборке недоступно. */
+export function useGameActivity(slug: string | undefined) {
+  const lang = useContentLanguage()
+  return useQuery({
+    queryKey: gameQueryKeys.activity(slug ?? '', lang),
+    queryFn: ({ signal }) => fetchGameActivity(slug ?? '', lang, signal),
+    enabled: Boolean(slug),
+    staleTime: CATALOG_STALE_MS,
+    retry: false,
+  })
+}
+
+/** Занятия для статьи, точки, места, квеста, города или поездки; `universal` добавляет наборы без привязки. */
+export function useGameActivitiesFor(context: GameActivityContext | null, { universal = false }: { universal?: boolean } = {}) {
+  const lang = useContentLanguage()
+  return useQuery({
+    queryKey: gameQueryKeys.activitiesFor(context?.type ?? '', context?.id ?? '', lang, universal),
+    queryFn: ({ signal }) => fetchGameActivitiesFor(context ?? { type: 'travel', id: '' }, { lang, universal }, signal),
+    enabled: Boolean(context?.id),
+    staleTime: CATALOG_STALE_MS,
+    retry: false,
+  })
+}
+
+/**
+ * Содержание занятия. У записи каталога оно приходит с деталью; если каталог не ответил, а у
+ * занятия есть файл выпуска из манифеста, раунд играется по файлу.
+ */
+async function loadGamePayload(activity: GameActivity, lang: string, signal: AbortSignal): Promise<unknown> {
+  if (activity.payload) return activity.payload
+  if (activity.origin === 'api') {
+    try {
+      const detail = await fetchGameActivity(activity.id, lang, signal)
+      if (detail?.payload) return detail.payload
+    } catch (error) {
+      if (!activity.payloadUrl || signal.aborted) throw error
+    }
+  }
+  if (!activity.payloadUrl) throw new Error('Game activity payload is unavailable')
+  return loadGamesMediaJson(activity.payloadUrl, signal)
+}
+
+function useGamePayload<T>(activity: GameActivity, parse: (payload: unknown, expectedId: string | undefined) => T) {
+  const lang = useContentLanguage()
+  return useQuery({
+    // Файл выпуска манифеста от языка не зависит: смена языка не перечитывает его и не сбрасывает раунд.
+    queryKey: gameQueryKeys.payload(activity.kind, activity.id, gameEditionKey(activity), activity.origin === 'api' ? lang : ''),
+    // В манифесте содержание опубликовано под идентификатором выпуска — сверяем его; у занятия каталога его нет.
+    queryFn: async ({ signal }) => parse(await loadGamePayload(activity, lang, signal), activity.legacyId || undefined),
+    staleTime: Infinity,
+    retry: false,
+    networkMode: 'always',
+  })
+}
+
+export function useRoadQuiz(quiz: GameActivity) {
+  return useGamePayload(quiz, parseRoadQuiz)
+}
+
+export function useWalkCards(deck: GameActivity) {
+  return useGamePayload(deck, parseWalkCards)
+}

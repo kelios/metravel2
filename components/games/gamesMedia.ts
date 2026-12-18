@@ -1,20 +1,33 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { queryKeys } from '@/api/queryKeys'
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout'
 import { buildTravelPath } from '@/utils/routePaths'
+import { gameQueryKeys } from './gameQueryKeys'
 
 const MEDIA_ROOT = '/travel-games-media'
 const MANIFEST_URL = `${MEDIA_ROOT}/manifest.json`
 const SLUG = /^[a-z0-9][a-z0-9_-]*$/
 
-type ColoringCollection = { id: string; title: string; pdfUrl: string; sheetCount: number }
+export type ColoringCollection = { id: string; title: string; pdfUrl: string; sheetCount: number }
 export type ColoringSheet = { id: string; travelId: number; placeTitle: string; previewUrl: string; pdfUrl: string }
-export type WalkDeckId = 'kids' | 'adults'
-export type WalkDeck = { id: WalkDeckId; dataUrl: string; pdfUrl: string }
+/**
+ * Необязательные сведения о занятии в записи манифеста: название и условия как данные (#4267).
+ * Старые сборки этих полей не читают; запись без них остаётся верной.
+ */
+export type ManifestActivityMeta = {
+  title?: string
+  summary?: string
+  audience?: string[]
+  ageMin?: number
+  ageMax?: number
+  playersMin?: number
+  playersMax?: number
+  minutesMin?: number
+  minutesMax?: number
+}
+export type WalkDeck = { id: string; dataUrl: string; pdfUrl: string; meta: ManifestActivityMeta }
 export type WalkCard = { title: string; body: string }
-export type RoadQuizId = 'belarus' | 'poland' | 'world'
-export type RoadQuiz = { id: RoadQuizId; dataUrl: string }
+export type RoadQuiz = { id: string; dataUrl: string; meta: ManifestActivityMeta }
 type QuizChoice = { id: string; label: string }
 export type QuizQuestion = {
   id: string
@@ -24,10 +37,12 @@ export type QuizQuestion = {
   explanation: string
   sourceUrl: string
 }
-type QuizEdition = { title: string; locale: 'ru'; questions: QuizQuestion[] }
-export type RouteTaskEdition = { id: string; travelId: number; travelPath: string; title: string; locale: 'ru'; dataUrl: string }
+export type QuizEdition = { title: string; locale: string; questions: QuizQuestion[] }
+export type RouteTaskEdition = {
+  id: string; travelId: number; travelSlug: string; travelPath: string; title: string; locale: 'ru'; dataUrl: string
+}
 export type RouteTask = { id: string; pointId: number; title: string; instruction: string }
-type GamesMediaManifest = {
+export type GamesMediaManifest = {
   revision: string
   coloringIndexUrl: string
   collections: ColoringCollection[]
@@ -36,7 +51,8 @@ type GamesMediaManifest = {
   routeTasks: RouteTaskEdition[]
 }
 
-const QUIZ_QUESTION_COUNT = 10
+const CONTENT_LOCALE = /^[a-z]{2}$/
+const META_NUMBERS = ['ageMin', 'ageMax', 'playersMin', 'playersMax', 'minutesMin', 'minutesMax'] as const
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
@@ -60,40 +76,45 @@ function mediaPath(value: unknown, revision: string, extension: 'json' | 'pdf' |
     SLUG.test(value.slice(prefix.length, -extension.length - 1))
 }
 
-function isWalkDeckId(value: unknown): value is WalkDeckId {
-  return value === 'kids' || value === 'adults'
+/** Неверное значение необязательного поля отбрасывает только это поле, не запись. */
+function parseActivityMeta(entry: Record<string, unknown>): ManifestActivityMeta {
+  const meta: ManifestActivityMeta = {}
+  if (label(entry.title)) meta.title = entry.title.trim()
+  if (label(entry.summary)) meta.summary = entry.summary.trim()
+  if (Array.isArray(entry.audience)) meta.audience = entry.audience.filter((item): item is string => typeof item === 'string')
+  for (const key of META_NUMBERS) {
+    const value = entry[key]
+    if (positiveInteger(value)) meta[key] = value
+  }
+  return meta
 }
 
 function parseWalkDecks(payload: unknown, revision: string): WalkDeck[] {
   if (!Array.isArray(payload)) return []
-  const seen = new Set<WalkDeckId>()
+  const seen = new Set<string>()
   const decks: WalkDeck[] = []
   // Walk publications are optional. A broken deck entry must not hide coloring assets.
   for (const entry of payload) {
     const deck = record(entry)
-    if (!deck || !isWalkDeckId(deck.id) || seen.has(deck.id) ||
+    if (!deck || !id(deck.id) || seen.has(deck.id) ||
         !mediaPath(deck.dataUrl, revision, 'json') || !mediaPath(deck.pdfUrl, revision, 'pdf')) {
       continue
     }
     seen.add(deck.id)
-    decks.push({ id: deck.id, dataUrl: deck.dataUrl, pdfUrl: deck.pdfUrl })
+    decks.push({ id: deck.id, dataUrl: deck.dataUrl, pdfUrl: deck.pdfUrl, meta: parseActivityMeta(deck) })
   }
   return decks
-}
-
-function isRoadQuizId(value: unknown): value is RoadQuizId {
-  return value === 'belarus' || value === 'poland' || value === 'world'
 }
 
 function parseRoadQuizzes(payload: unknown, revision: string): RoadQuiz[] {
   if (!Array.isArray(payload)) return []
   const quizzes: RoadQuiz[] = []
-  const seen = new Set<RoadQuizId>()
+  const seen = new Set<string>()
   for (const entry of payload) {
     const quiz = record(entry)
-    if (!quiz || !isRoadQuizId(quiz.id) || seen.has(quiz.id) || !mediaPath(quiz.dataUrl, revision, 'json')) continue
+    if (!quiz || !id(quiz.id) || seen.has(quiz.id) || !mediaPath(quiz.dataUrl, revision, 'json')) continue
     seen.add(quiz.id)
-    quizzes.push({ id: quiz.id, dataUrl: quiz.dataUrl })
+    quizzes.push({ id: quiz.id, dataUrl: quiz.dataUrl, meta: parseActivityMeta(quiz) })
   }
   return quizzes
 }
@@ -119,7 +140,7 @@ function parseRouteTaskEditions(payload: unknown, revision: string): RouteTaskEd
     travelIds.add(edition.travelId)
     travelPaths.add(travelPath)
     editions.push({
-      id: edition.id, travelId: edition.travelId, travelPath,
+      id: edition.id, travelId: edition.travelId, travelSlug: edition.travelSlug, travelPath,
       title: edition.title, locale: edition.locale, dataUrl: edition.dataUrl,
     })
   }
@@ -151,10 +172,11 @@ export function parseGamesMediaManifest(payload: unknown): GamesMediaManifest {
   }
 }
 
+/** Число заданий — правило публикации, не клиента (design D2): клиенту нужен хотя бы один шаг. */
 export function parseRouteTasks(payload: unknown, edition: Pick<RouteTaskEdition, 'id' | 'travelId'>): RouteTask[] {
   const pack = record(payload)
   if (!pack || pack.schemaVersion !== 1 || pack.id !== edition.id || pack.travelId !== edition.travelId ||
-      !Array.isArray(pack.tasks) || pack.tasks.length < 3 || pack.tasks.length > 5) {
+      !Array.isArray(pack.tasks) || pack.tasks.length === 0) {
     throw new Error('Invalid route task edition')
   }
   const ids = new Set<string>()
@@ -200,10 +222,15 @@ function parseQuizChoices(payload: unknown): QuizChoice[] {
   })
 }
 
-export function parseRoadQuiz(payload: unknown, quizId: RoadQuizId): QuizEdition {
+/**
+ * `expectedId` — идентификатор выпуска, под которым содержание опубликовано в манифесте.
+ * У занятия, родившегося в каталоге, его нет: содержание пришло по адресу самого занятия.
+ */
+export function parseRoadQuiz(payload: unknown, expectedId?: string): QuizEdition {
   const quiz = record(payload)
-  if (!quiz || quiz.schemaVersion !== 1 || quiz.id !== quizId || quiz.locale !== 'ru' || !label(quiz.title) ||
-      !Array.isArray(quiz.questions) || quiz.questions.length !== QUIZ_QUESTION_COUNT) {
+  if (!quiz || quiz.schemaVersion !== 1 || (expectedId !== undefined && quiz.id !== expectedId) ||
+      typeof quiz.locale !== 'string' || !CONTENT_LOCALE.test(quiz.locale) || !label(quiz.title) ||
+      !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
     throw new Error('Invalid road quiz')
   }
   const seen = new Set<string>()
@@ -226,9 +253,11 @@ export function parseRoadQuiz(payload: unknown, quizId: RoadQuizId): QuizEdition
   return { title: quiz.title, locale: quiz.locale, questions }
 }
 
-export function parseWalkCards(payload: unknown, id: WalkDeckId): WalkCard[] {
+/** Последняя карточка — финал, поэтому колоде нужны хотя бы задание и финал. */
+export function parseWalkCards(payload: unknown, expectedId?: string): WalkCard[] {
   const deck = record(payload)
-  if (!deck || deck.schemaVersion !== 1 || deck.id !== id || !Array.isArray(deck.cards) || deck.cards.length !== 12) {
+  if (!deck || deck.schemaVersion !== 1 || (expectedId !== undefined && deck.id !== expectedId) ||
+      !Array.isArray(deck.cards) || deck.cards.length < 2) {
     throw new Error('Invalid walk card list')
   }
   return deck.cards.map((entry: unknown) => {
@@ -258,7 +287,7 @@ export function parseColoringSheets(payload: unknown, revision: string): Colorin
   })
 }
 
-async function loadJson(path: string, signal: AbortSignal): Promise<unknown> {
+export async function loadGamesMediaJson(path: string, signal: AbortSignal): Promise<unknown> {
   const response = await fetchWithTimeout(path, { credentials: 'omit', redirect: 'error', signal })
   if (!response.ok || !/^application\/json(?:;|$)/i.test(response.headers.get('content-type') ?? '')) {
     throw new Error(`Games media response unavailable (${response.status})`)
@@ -268,8 +297,8 @@ async function loadJson(path: string, signal: AbortSignal): Promise<unknown> {
 
 export function useGamesMediaManifest() {
   return useQuery({
-    queryKey: queryKeys.gamesMediaManifest(),
-    queryFn: async ({ signal }) => parseGamesMediaManifest(await loadJson(MANIFEST_URL, signal)),
+    queryKey: gameQueryKeys.mediaManifest(),
+    queryFn: async ({ signal }) => parseGamesMediaManifest(await loadGamesMediaJson(MANIFEST_URL, signal)),
     staleTime: 60_000,
     retry: false,
   })
@@ -278,9 +307,9 @@ export function useGamesMediaManifest() {
 export function useColoringSheets() {
   const { data: manifest } = useGamesMediaManifest()
   return useQuery({
-    queryKey: queryKeys.coloringSheetIndex(manifest?.coloringIndexUrl),
+    queryKey: gameQueryKeys.coloringSheetIndex(manifest?.coloringIndexUrl),
     queryFn: async ({ signal }) => manifest
-      ? parseColoringSheets(await loadJson(manifest.coloringIndexUrl, signal), manifest.revision)
+      ? parseColoringSheets(await loadGamesMediaJson(manifest.coloringIndexUrl, signal), manifest.revision)
       : [],
     enabled: Boolean(manifest),
     staleTime: Infinity,
@@ -288,29 +317,10 @@ export function useColoringSheets() {
   })
 }
 
-export function useWalkCards(deck: WalkDeck) {
-  return useQuery({
-    queryKey: queryKeys.walkDeck(deck.dataUrl, deck.id),
-    queryFn: async ({ signal }) => parseWalkCards(await loadJson(deck.dataUrl, signal), deck.id),
-    staleTime: Infinity,
-    retry: false,
-  })
-}
-
-export function useRoadQuiz(quiz: RoadQuiz) {
-  return useQuery({
-    queryKey: queryKeys.roadQuiz(quiz.dataUrl, quiz.id),
-    queryFn: async ({ signal }) => parseRoadQuiz(await loadJson(quiz.dataUrl, signal), quiz.id),
-    staleTime: Infinity,
-    retry: false,
-    networkMode: 'always',
-  })
-}
-
 export function useRouteTasks(edition: RouteTaskEdition) {
   return useQuery({
-    queryKey: queryKeys.routeTasks(edition.dataUrl, edition.id, edition.travelId),
-    queryFn: async ({ signal }) => parseRouteTasks(await loadJson(edition.dataUrl, signal), edition),
+    queryKey: gameQueryKeys.routeTasks(edition.dataUrl, edition.id, edition.travelId),
+    queryFn: async ({ signal }) => parseRouteTasks(await loadGamesMediaJson(edition.dataUrl, signal), edition),
     staleTime: Infinity,
     retry: false,
     networkMode: 'always',

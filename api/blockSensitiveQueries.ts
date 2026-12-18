@@ -14,7 +14,7 @@
 // ленты не прячутся; у гостя набор всегда пуст.
 //
 // Полноту реестра держит `__tests__/api/blockSensitiveQueries.test.ts`: каждый
-// корень `queryKeys`/`commentKeys` и каждый ad-hoc ключ в исходниках обязан быть
+// корень `queryKeys`/`commentKeys`/`gameQueryKeys` и каждый ad-hoc ключ в исходниках обязан быть
 // либо в реестре, либо в `BLOCK_EXEMPT_ROOTS` с причиной.
 
 import { InfiniteQueryObserver, type Query, type QueryClient, type QueryKey } from '@tanstack/react-query'
@@ -105,8 +105,10 @@ export const BLOCK_SENSITIVE_QUERIES: readonly QueryKey[] = BLOCK_SENSITIVE_ENTR
 export const BLOCK_EXEMPT_ROOTS: Readonly<Record<string, string>> = {
   'games-media-manifest': 'версионный манифест редакционных игр',
   'coloring-sheet-index': 'редакционный индекс раскрасок',
-  'walk-deck': 'редакционная колода заданий для прогулки',
-  'road-quiz': 'редакционный дорожный квиз',
+  'game-activities': 'редакционный каталог игр (#4267)',
+  'game-activities-for': 'редакционные игры места, статьи или поездки',
+  'game-activity': 'редакционная игра',
+  'game-payload': 'содержание редакционной игры',
   'route-tasks': 'версионные редакционные задания на маршруте',
   'ai-similar': 'смысловой подбор: опубликованные статьи и квесты из индекса metravel-assist (#2456), без личных данных; блок автора к выдаче службы не применяется — это публичные материалы каталога',
   'ai-search': 'смысловой поиск по описанию из того же индекса; публичные материалы',

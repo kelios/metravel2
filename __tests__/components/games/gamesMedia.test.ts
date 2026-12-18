@@ -1,4 +1,4 @@
-import { queryKeys } from '@/api/queryKeys'
+import { gameQueryKeys } from '@/components/games/gameQueryKeys'
 import { parseColoringSheets, parseGamesMediaManifest, parseRoadQuiz, parseRouteTasks, parseWalkCards } from '@/components/games/gamesMedia'
 import { matchRouteTaskStops } from '@/components/games/routeTaskStops'
 
@@ -16,12 +16,12 @@ const sheet = {
   id: 'nesvizh', travelId: 201, placeTitle: 'Несвижский замок',
   previewUrl: `${root}/nesvizh.webp`, pdfUrl: `${root}/nesvizh-a4.pdf`,
 }
-const kids = { id: 'kids', dataUrl: `${root}/kids.json`, pdfUrl: `${root}/kids.pdf` }
-const adults = { id: 'adults', dataUrl: `${root}/adults.json`, pdfUrl: `${root}/adults.pdf` }
+const kids = { id: 'kids', dataUrl: `${root}/kids.json`, pdfUrl: `${root}/kids.pdf`, meta: {} }
+const adults = { id: 'adults', dataUrl: `${root}/adults.json`, pdfUrl: `${root}/adults.pdf`, meta: {} }
 const cards = Array.from({ length: 12 }, (_, i) => ({ title: `Card ${i + 1}`, body: `Task ${i + 1}` }))
-const belarus = { id: 'belarus', dataUrl: `${root}/belarus.json` }
-const poland = { id: 'poland', dataUrl: `${root}/poland.json` }
-const world = { id: 'world', dataUrl: `${root}/world.json` }
+const belarus = { id: 'belarus', dataUrl: `${root}/belarus.json`, meta: {} }
+const poland = { id: 'poland', dataUrl: `${root}/poland.json`, meta: {} }
+const world = { id: 'world', dataUrl: `${root}/world.json`, meta: {} }
 const choices = [
   { id: 'a', label: 'Первый' },
   { id: 'b', label: 'Второй' },
@@ -84,16 +84,43 @@ describe('games media publication contract', () => {
     expect(parsed.coloringIndexUrl).toBe(manifest.coloringIndexUrl)
   })
 
-  it('requires exactly twelve nonempty cards for the requested deck and preserves the finale position', () => {
+  it('reads a deck of any size for the requested edition and preserves the finale position (#4267)', () => {
     const deck = { schemaVersion: 1, id: 'kids', cards }
     expect(parseWalkCards(deck, 'kids')).toEqual(cards)
+    expect(parseWalkCards({ ...deck, cards: cards.slice(4) }, 'kids')).toEqual(cards.slice(4))
+    // Занятие каталога не имеет идентификатора выпуска: содержание пришло по его адресу.
+    expect(parseWalkCards({ ...deck, id: 'any-deck' })).toEqual(cards)
     expect(() => parseWalkCards(deck, 'adults')).toThrow()
-    expect(() => parseWalkCards({ ...deck, cards: cards.slice(1) }, 'kids')).toThrow()
+    // Последняя карточка — финал: одной карточки для раунда мало.
+    expect(() => parseWalkCards({ ...deck, cards: cards.slice(-1) }, 'kids')).toThrow()
     expect(() => parseWalkCards({ ...deck, cards: [...cards.slice(1), { title: 'Final', body: '  ' }] }, 'kids')).toThrow()
   })
 
-  it('does not share validated cards when two deck IDs point to the same URL', () => {
-    expect(queryKeys.walkDeck(kids.dataUrl, 'kids')).not.toEqual(queryKeys.walkDeck(kids.dataUrl, 'adults'))
+  it('does not share validated content between activities, editions or languages', () => {
+    const key = gameQueryKeys.payload('deck', 'kids', kids.dataUrl, 'ru')
+    expect(key).not.toEqual(gameQueryKeys.payload('deck', 'adults', kids.dataUrl, 'ru'))
+    expect(key).not.toEqual(gameQueryKeys.payload('quiz', 'kids', kids.dataUrl, 'ru'))
+    expect(key).not.toEqual(gameQueryKeys.payload('deck', 'kids', '2', 'ru'))
+    expect(key).not.toEqual(gameQueryKeys.payload('deck', 'kids', kids.dataUrl, 'pl'))
+  })
+
+  it('accepts a deck or quiz the code has never seen and reads its optional conditions as data (#4267)', () => {
+    const lithuania = { id: 'lithuania', dataUrl: `${root}/lithuania.json`, title: ' Литва ' }
+    const family = {
+      id: 'family-walk', dataUrl: `${root}/family-walk.json`, pdfUrl: `${root}/family-walk.pdf`,
+      title: 'Семейная прогулка', summary: 'Ищите детали вместе.', audience: ['family', 7],
+      ageMin: 4, playersMin: 2, playersMax: 6, minutesMin: 20, minutesMax: 'сорок',
+    }
+    const parsed = parseGamesMediaManifest({ ...manifest, decks: [kids, family], quizzes: [belarus, lithuania] })
+    expect(parsed.quizzes).toEqual([belarus, { id: 'lithuania', dataUrl: lithuania.dataUrl, meta: { title: 'Литва' } }])
+    expect(parsed.decks).toEqual([kids, {
+      id: 'family-walk', dataUrl: family.dataUrl, pdfUrl: family.pdfUrl,
+      // Неверное значение отбрасывает только своё поле: длительность без верхней границы.
+      meta: {
+        title: 'Семейная прогулка', summary: 'Ищите детали вместе.', audience: ['family'],
+        ageMin: 4, playersMin: 2, playersMax: 6, minutesMin: 20,
+      },
+    }])
   })
 
   it('exposes published quizzes and preserves compatibility with manifests without quizzes', () => {
@@ -108,7 +135,7 @@ describe('games media publication contract', () => {
       decks: [kids, adults],
       quizzes: [
         belarus, belarus, { ...poland, dataUrl: '/travel-games-media/old/poland.json' },
-        { ...world, dataUrl: `${root}/world.json?extra=true` }, { ...world, id: 'unknown' },
+        { ...world, dataUrl: `${root}/world.json?extra=true` }, { ...world, id: 'Not A Slug' },
       ],
     })
     expect(parsed.quizzes).toEqual([belarus])
@@ -116,14 +143,16 @@ describe('games media publication contract', () => {
     expect(parsed.collections).toEqual(manifest.collections)
   })
 
-  it('reads all ten questions and separates quiz cache keys by publication and ID', () => {
+  it('reads a quiz of any length in the language it is published in (#4267)', () => {
     expect(parseRoadQuiz(edition, 'belarus')).toEqual({ title: 'Беларусь', locale: 'ru', questions })
-    expect(queryKeys.roadQuiz(belarus.dataUrl, 'belarus')).not.toEqual(queryKeys.roadQuiz(belarus.dataUrl, 'world'))
+    expect(parseRoadQuiz({ ...edition, questions: questions.slice(3) }, 'belarus').questions).toHaveLength(7)
+    expect(parseRoadQuiz({ ...edition, id: 'born-in-catalog', locale: 'pl' })).toMatchObject({ locale: 'pl' })
   })
 
-  it('requires ten unique questions for the requested edition', () => {
+  it('requires unique questions for the requested edition', () => {
     expect(() => parseRoadQuiz(edition, 'poland')).toThrow()
-    expect(() => parseRoadQuiz({ ...edition, questions: questions.slice(1) }, 'belarus')).toThrow()
+    expect(() => parseRoadQuiz({ ...edition, questions: [] }, 'belarus')).toThrow()
+    expect(() => parseRoadQuiz({ ...edition, locale: 'russian' }, 'belarus')).toThrow()
     expect(() => parseRoadQuiz({ ...edition, questions: [...questions.slice(1), questions[1]] }, 'belarus')).toThrow()
   })
 
@@ -155,8 +184,7 @@ describe('games media publication contract', () => {
         { ...route, id: 'different-article', travelId: 147 },
       ],
     })
-    const { travelSlug, ...descriptor } = route
-    expect(parsed.routeTasks).toEqual([{ ...descriptor, travelPath: `/travels/${travelSlug}` }])
+    expect(parsed.routeTasks).toEqual([{ ...route, travelPath: `/travels/${route.travelSlug}` }])
     expect(parsed.decks).toEqual([kids])
     expect(parsed.quizzes).toEqual([belarus])
     expect(parsed.collections).toEqual(manifest.collections)
@@ -166,13 +194,17 @@ describe('games media publication contract', () => {
     { schemaVersion: 2 },
     { travelId: 147 },
     { id: 'another-edition' },
-    { tasks: routeTasks.slice(1) },
+    { tasks: [] },
     { tasks: [...routeTasks.slice(1), routeTasks[1]] },
     { tasks: [{ ...routeTasks[0], pointId: routeTasks[1].pointId }, ...routeTasks.slice(1)] },
     { tasks: [{ ...routeTasks[0], pointId: '5246' }, ...routeTasks.slice(1)] },
     { tasks: [{ ...routeTasks[0], instruction: ' ' }, ...routeTasks.slice(1)] },
   ])('rejects a malformed or mismatched route pack: %j', change => {
     expect(() => parseRouteTasks({ ...routePack, ...change }, route)).toThrow()
+  })
+
+  it('reads a route pack of any size: the number of stops is a publication rule (#4267)', () => {
+    expect(parseRouteTasks({ ...routePack, tasks: routeTasks.slice(1) }, route)).toEqual(routeTasks.slice(1))
   })
 
   it('matches published IDs in edition order, without coordinates or positional fallback', () => {
@@ -189,9 +221,9 @@ describe('games media publication contract', () => {
   })
 
   it('separates route task cache keys by edition URL, ID and article ID', () => {
-    const key = queryKeys.routeTasks(route.dataUrl, route.id, route.travelId)
-    expect(key).not.toEqual(queryKeys.routeTasks(kids.dataUrl, route.id, route.travelId))
-    expect(key).not.toEqual(queryKeys.routeTasks(route.dataUrl, 'other', route.travelId))
-    expect(key).not.toEqual(queryKeys.routeTasks(route.dataUrl, route.id, 147))
+    const key = gameQueryKeys.routeTasks(route.dataUrl, route.id, route.travelId)
+    expect(key).not.toEqual(gameQueryKeys.routeTasks(kids.dataUrl, route.id, route.travelId))
+    expect(key).not.toEqual(gameQueryKeys.routeTasks(route.dataUrl, 'other', route.travelId))
+    expect(key).not.toEqual(gameQueryKeys.routeTasks(route.dataUrl, route.id, 147))
   })
 })

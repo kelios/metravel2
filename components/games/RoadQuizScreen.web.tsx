@@ -12,20 +12,23 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import { confirmAction } from '@/utils/confirmAction'
 import { gameEntrySource, trackGameOpen, type GameSource } from '@/utils/gameAnalytics'
 import { webAccessibilityProps } from '@/utils/webProps'
-import { useRoadQuiz, type QuizQuestion, type RoadQuiz } from './gamesMedia'
+import { gameEditionKey, gameSessionId, gameTwinKey, type GameActivity } from './gameActivity'
+import type { QuizQuestion } from './gamesMedia'
 import { advanceQuizRound, answerQuizQuestion, initialQuizRound, restoreQuizRound } from './quizRound'
 
 import { useGameRunAnalytics } from './useGameRunAnalytics.web'
 import { useGameSession } from './useGameSession.web'
+import { useRoadQuiz } from './useGameActivities'
 import { useRevealGameAction } from './useRevealGameAction.web'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
-function QuizRound({ quiz, questions, locale, source }: { quiz: RoadQuiz; questions: QuizQuestion[]; locale: 'ru'; source: GameSource }) {
+function QuizRound({ quiz, questions, locale, source }: { quiz: GameActivity; questions: QuizQuestion[]; locale: string; source: GameSource }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
+  const edition = gameEditionKey(quiz)
   const [round, setRound] = useGameSession(
-    { kind: 'quiz', id: quiz.id, edition: quiz.dataUrl },
+    { kind: 'quiz', id: gameSessionId(quiz), edition },
     stored => restoreQuizRound(stored, questions),
     () => initialQuizRound,
   )
@@ -33,7 +36,7 @@ function QuizRound({ quiz, questions, locale, source }: { quiz: RoadQuiz; questi
   const [actionRef, revealAction] = useRevealGameAction()
   const analytics = useGameRunAnalytics(
     { activityId: quiz.id, kind: 'quiz', source },
-    quiz.dataUrl,
+    edition,
     round.index > 0 || round.answer !== null,
   )
   const question = questions[round.index]
@@ -180,7 +183,7 @@ function AnsweredChoice({ label, locale, correct, chosen }: { label: string; loc
   )
 }
 
-function QuizSession({ quiz }: { quiz: RoadQuiz }) {
+function QuizSession({ quiz }: { quiz: GameActivity }) {
   const { t } = useTranslation()
   const { data, isError, isFetching, refetch } = useRoadQuiz(quiz)
   // Экран викторины монтируется после гидратации: referrer читается уже в браузере.
@@ -194,8 +197,9 @@ function QuizSession({ quiz }: { quiz: RoadQuiz }) {
     return (
       <>
         <Heading level={1} lang={data.locale}>{data.title}</Heading>
-        {quiz.id === 'poland' && <Body muted>{t('gamesStatic:quizNote')}</Body>}
-        <QuizRound key={quiz.dataUrl} quiz={quiz} questions={data.questions} locale={data.locale} source={source} />
+        {/* #4133: оговорка о языке вопросов стоит только у викторины о Польше. */}
+        {gameTwinKey(quiz) === 'quiz:poland' && <Body muted>{t('gamesStatic:quizNote')}</Body>}
+        <QuizRound key={gameEditionKey(quiz)} quiz={quiz} questions={data.questions} locale={data.locale} source={source} />
       </>
     )
   }
@@ -213,7 +217,7 @@ function QuizSession({ quiz }: { quiz: RoadQuiz }) {
   )
 }
 
-export default function RoadQuizScreen({ quiz }: { quiz: RoadQuiz | undefined }) {
+export default function RoadQuizScreen({ quiz }: { quiz: GameActivity | undefined }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
 

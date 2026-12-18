@@ -1,5 +1,7 @@
 import type React from 'react'
 
+import { manifestToGameActivities, type GameActivity } from '@/components/games/gameActivity'
+
 import { gamesStaticResources as en } from '@/i18n/locales/en/static/games_static'
 import { gamesStaticResources as pl } from '@/i18n/locales/pl/static/games_static'
 
@@ -16,9 +18,9 @@ const mockEdition = {
 }
 let mockQuizNote: string
 
-jest.mock('@/components/games/gamesMedia', () => ({
-  useRoadQuiz: ({ id }: { id: string }) => ({
-    data: id === 'world' ? { ...mockEdition, title: 'Мир' } : mockEdition,
+jest.mock('@/components/games/useGameActivities', () => ({
+  useRoadQuiz: (quiz: { legacyId: string } | undefined) => ({
+    data: !quiz ? undefined : quiz.legacyId === 'world' ? { ...mockEdition, title: 'Мир' } : mockEdition,
   }),
 }))
 jest.mock('@/components/ui/LinkPressable', () => () => null)
@@ -33,6 +35,15 @@ jest.mock('@/i18n/LocaleProvider', () => ({
   ...jest.requireActual('@/i18n/LocaleProvider'),
   useTranslation: () => ({ t: (key: string) => key === 'gamesStatic:quizNote' ? mockQuizNote : key }),
 }))
+
+const quizActivity = (id: string, dataUrl: string): GameActivity => manifestToGameActivities({
+  revision: 'test',
+  coloringIndexUrl: '/coloring.json',
+  quizzes: [{ id, dataUrl, meta: {} }],
+  decks: [],
+  routeTasks: [],
+  collections: [],
+})[0]
 
 beforeAll(() => {
   jest.resetModules()
@@ -50,7 +61,7 @@ it.each([['pl', pl.quizNote], ['en', en.quizNote]])(
     mockQuizNote = note
     const { render, screen } = testDom
     const { container } = render(createElement(RoadQuizScreen, {
-      quiz: { id: 'poland', dataUrl: '/poland.json' },
+      quiz: quizActivity('poland', '/poland.json'),
     }))
     container.setAttribute('lang', locale)
     const notice = screen.getByText(note)
@@ -70,7 +81,7 @@ it('keeps the neighboring World round and unknown quiz fallback unchanged', () =
   mockQuizNote = en.quizNote
   const { render, screen } = testDom
   const view = render(createElement(RoadQuizScreen, {
-    quiz: { id: 'world', dataUrl: '/world.json' },
+    quiz: quizActivity('world', '/world.json'),
   }))
   expect(screen.getByRole('heading', { level: 1, name: 'Мир' }).getAttribute('lang')).toBe('ru')
   expect(screen.queryByText(mockQuizNote)).toBeNull()
@@ -90,7 +101,7 @@ it('brings the next action above the bottom dock after an answer (#4295)', () =>
   }
   try {
     const { render, screen, fireEvent } = testDom
-    render(createElement(RoadQuizScreen, { quiz: { id: 'poland', dataUrl: '/poland-reveal.json' } }))
+    render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-reveal.json') }))
     expect(scrolled).toEqual([])
 
     fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
@@ -113,7 +124,7 @@ it('marks the chosen and the correct answers without dimming them (#4297)', () =
   window.sessionStorage.clear()
   HTMLElement.prototype.scrollIntoView = () => undefined
   const { render, screen, fireEvent, within } = testDom
-  render(createElement(RoadQuizScreen, { quiz: { id: 'poland', dataUrl: '/poland-marks.json' } }))
+  render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-marks.json') }))
 
   fireEvent.click(screen.getByRole('button', { name: 'Краков' }))
 
@@ -136,7 +147,7 @@ it('asks before restarting a started round and keeps it on cancel (#4297)', asyn
   window.sessionStorage.clear()
   HTMLElement.prototype.scrollIntoView = () => undefined
   const { render, screen, fireEvent, act } = testDom
-  render(createElement(RoadQuizScreen, { quiz: { id: 'poland', dataUrl: '/poland-restart.json' } }))
+  render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-restart.json') }))
   fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
 
   mockConfirm.mockResolvedValueOnce(false)
@@ -155,7 +166,7 @@ it('reports the quiz funnel: open, first move, completion (#4265)', () => {
   mockAnalytics.mockReset()
   HTMLElement.prototype.scrollIntoView = () => undefined
   const { render, screen, fireEvent } = testDom
-  render(createElement(RoadQuizScreen, { quiz: { id: 'poland', dataUrl: '/poland-funnel.json' } }))
+  render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-funnel.json') }))
   fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:quizResults' }))
 
@@ -172,4 +183,21 @@ it('reports the quiz funnel: open, first move, completion (#4265)', () => {
     ['game_start', undefined], ['game_complete', true],
   ])
   expect(mockAnalytics.mock.calls[4][1]).toMatchObject({ score: 0 })
+})
+
+it('keeps the round of a catalog quiz on the id of the first release and reports its slug (#4267)', () => {
+  mockQuizNote = en.quizNote
+  window.sessionStorage.clear()
+  mockAnalytics.mockReset()
+  HTMLElement.prototype.scrollIntoView = () => undefined
+  const fromApi: GameActivity = { ...quizActivity('poland', '/poland-api.json'), id: 'quiz-poland', origin: 'api', edition: 4 }
+  const { render, screen, fireEvent } = testDom
+  render(createElement(RoadQuizScreen, { quiz: fromApi }))
+  // Оговорка о польской викторине привязана к занятию, а не к его адресу в каталоге (#4133).
+  expect(screen.getByText(mockQuizNote)).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
+  expect(Object.keys(window.sessionStorage).every(key => key.endsWith(':poland'))).toBe(true)
+  expect(mockAnalytics.mock.calls[0][1]).toMatchObject({ activity_id: 'quiz-poland', kind: 'quiz' })
+  expect(mockAnalytics.mock.calls[1][1]).toMatchObject({ activity_id: 'quiz-poland', edition: '4', resumed: false })
 })

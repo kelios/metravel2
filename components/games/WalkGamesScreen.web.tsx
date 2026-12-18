@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather'
 import { useLocalSearchParams, type Href } from 'expo-router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
@@ -11,12 +11,12 @@ import Button from '@/components/ui/Button'
 import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
-import { WALK_DECK_TITLES } from '@/data/walkGames/deckTitles'
 import { useHydrationReady } from '@/hooks/useHydrationReady'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n'
 import { getActiveLocale } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { buildTravelPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 import GamesPdfButton from './GamesPdfButton'
@@ -24,8 +24,9 @@ import { GameStamp, GamesSection, gameCardStyles } from './GamesUi.web'
 import RoadQuizScreen from './RoadQuizScreen'
 import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
+import { gameEditionKey, gameSessionId, type GameActivity } from './gameActivity'
 import { readGameSession } from './gameSessionStorage'
-import { useGamesMediaManifest, type RouteTaskEdition, type WalkDeck } from './gamesMedia'
+import { useGameCatalog } from './useGameActivities'
 
 const { spacing } = DESIGN_TOKENS
 // Три карточки в ряд с кнопками «Играть» и «PDF» в одну строку.
@@ -38,29 +39,56 @@ const GAMES_CONTENT_LOCALE = 'ru'
  * Когда игрок уходит из раунда к описанию, «Продолжить игру: <колода>» есть у самой колоды —
  * кнопка хаба с тем же именем исчезает (#3731: различимые имена действий).
  */
-function useResumableDeck(decks: WalkDeck[] | undefined) {
-  const [deck, setDeck] = useState<WalkDeck | null>(null)
+function useResumableDeck(decks: GameActivity[] | undefined) {
+  const [deck, setDeck] = useState<GameActivity | null>(null)
   useEffect(() => {
-    setDeck(decks?.find(item => readGameSession({ kind: 'deck-view', id: item.id, edition: item.dataUrl }) === 'round') ?? null)
+    setDeck(decks?.find(item =>
+      readGameSession({ kind: 'deck-view', id: gameSessionId(item), edition: gameEditionKey(item) }) === 'round') ?? null)
   }, [decks])
-  const leaveRound = useCallback((id: string) => setDeck(current => current?.id === id ? null : current), [])
+  const leaveRound = useCallback((id: string) => setDeck(current => current && gameSessionId(current) === id ? null : current), [])
   return [deck, leaveRound] as const
 }
 
-function RouteTaskCard({ edition }: { edition: RouteTaskEdition }) {
+/** Статья, к которой привязаны задания маршрута: задания открываются на её странице. */
+function routeTaskTravelPath(activity: GameActivity): string | null {
+  const slug = activity.bindings?.find(binding => binding.targetType === 'travel' && binding.travelSlug)?.travelSlug
+  return slug ? buildTravelPath(slug) : null
+}
+
+type ColoringBook = GameActivity & { sheetCount: number; printUrl: string }
+
+function isColoringBook(activity: GameActivity): activity is ColoringBook {
+  return activity.kind === 'coloring' && activity.sheetCount !== null && activity.printUrl !== null
+}
+
+/**
+ * Что показывает каталог первого выпуска. Задания маршрута — только с известной статьёй;
+ * раскраска — только книжка (у неё известно число листов): листы живут в статьях, а их
+ * страницы и рубрики появятся с каталогом #4271 и адресами #4272, #4273.
+ */
+function groupCatalog(activities: GameActivity[]) {
+  return {
+    quizzes: activities.filter(activity => activity.kind === 'quiz'),
+    decks: activities.filter(activity => activity.kind === 'deck'),
+    routeTasks: activities.filter(activity => activity.kind === 'route-tasks' && routeTaskTravelPath(activity) !== null),
+    books: activities.filter(isColoringBook),
+  }
+}
+
+function RouteTaskCard({ edition }: { edition: GameActivity }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
 
   return (
     <LinkPressable
-      href={`${edition.travelPath}#description` as Href}
+      href={`${routeTaskTravelPath(edition)}#description` as Href}
       style={[gameCardStyles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
       <View style={gameCardStyles.head}>
         <GameStamp icon="flag" tone="info" />
         <View style={gameCardStyles.headText}>
           <Body variant="small" muted>{t('gamesStatic:routeTasksTitle')}</Body>
-          <Heading level={3} lang={edition.locale} style={gameCardStyles.title}>{edition.title}</Heading>
+          <Heading level={3} lang={edition.contentLocale} style={gameCardStyles.title}>{edition.title}</Heading>
         </View>
       </View>
       <Body variant="small">{t('gamesStatic:routeTasksCardNote')}</Body>
@@ -87,7 +115,8 @@ export default function WalkGamesScreen() {
   const title = t('gamesStatic:title')
   useScreenHeader({ title: isQuiz ? t('gamesStatic:quizTitle') : title })
   const bottom = useScrollBottomPadding(spacing.lg)
-  const { data, isError, isPending, refetch } = useGamesMediaManifest()
+  const { data: activities, isError, isPending, refetch } = useGameCatalog()
+  const data = useMemo(() => activities && groupCatalog(activities), [activities])
   const [resumableDeck, leaveDeckRound] = useResumableDeck(isQuiz ? undefined : data?.decks)
   const showContentLanguageNote = getActiveLocale() !== GAMES_CONTENT_LOCALE
   // #4296: SSR-заголовок `/games` не переживает клиентский переход — head ставит экран из той же записи.
@@ -120,18 +149,18 @@ export default function WalkGamesScreen() {
         {!data && isError && (
           <View style={styles.error}>
             <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
-            <Button label={t('gamesStatic:retry')} variant="outline" onPress={() => { void refetch() }} />
+            <Button label={t('gamesStatic:retry')} variant="outline" onPress={refetch} />
           </View>
         )}
 
-        {data && (isQuiz ? <RoadQuizScreen quiz={data.quizzes.find(topic => topic.id === quiz)} /> : (
+        {data && (isQuiz ? <RoadQuizScreen quiz={data.quizzes.find(topic => gameSessionId(topic) === quiz || topic.id === quiz)} /> : (
           <>
             {resumableDeck && (
               <View style={styles.action}>
                 <Button
-                  label={t('gamesStatic:deckAction', { action: t('gamesStatic:resumeRound'), deck: WALK_DECK_TITLES[resumableDeck.id] })}
+                  label={t('gamesStatic:deckAction', { action: t('gamesStatic:resumeRound'), deck: resumableDeck.title })}
                   icon={<Feather name="play" size={18} color={colors.textOnPrimary} aria-hidden />}
-                  onPress={() => scrollToDeck(resumableDeck.id)}
+                  onPress={() => scrollToDeck(gameSessionId(resumableDeck))}
                 />
               </View>
             )}
@@ -146,16 +175,16 @@ export default function WalkGamesScreen() {
                 ? <Body muted>{t('gamesStatic:walkEmpty')}</Body>
                 : (
                   <View style={gameCardStyles.grid}>
-                    {data.decks.map(deck => <WalkDeckPanel key={deck.dataUrl} deck={deck} onLeaveRound={leaveDeckRound} />)}
+                    {data.decks.map(deck => <WalkDeckPanel key={deck.id} deck={deck} onLeaveRound={leaveDeckRound} />)}
                     {data.routeTasks.map(edition => <RouteTaskCard key={edition.id} edition={edition} />)}
                   </View>
                 )}
             </GamesSection>
 
             <GamesSection icon="printer" title={t('gamesStatic:printTitle')} hint={t('gamesStatic:printNote')}>
-              {data.collections.length === 0 ? <Body muted>{t('gamesStatic:empty')}</Body> : (
+              {data.books.length === 0 ? <Body muted>{t('gamesStatic:empty')}</Body> : (
                 <View style={gameCardStyles.grid}>
-                  {data.collections.map(book => (
+                  {data.books.map(book => (
                     <View
                       key={book.id}
                       style={[gameCardStyles.card, styles.book, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -163,12 +192,12 @@ export default function WalkGamesScreen() {
                       <View style={[gameCardStyles.head, styles.bookInfo]}>
                         <GameStamp icon="edit-3" tone="success" />
                         <View style={gameCardStyles.headText}>
-                          <Heading level={3} lang="ru" style={gameCardStyles.title}>{book.title}</Heading>
+                          <Heading level={3} lang={book.contentLocale} style={gameCardStyles.title}>{book.title}</Heading>
                           <Body variant="small" muted>{t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })}</Body>
                         </View>
                       </View>
                       <GamesPdfButton
-                        url={book.pdfUrl}
+                        url={book.printUrl}
                         label={t('gamesStatic:downloadBook')}
                         analytics={{ activityId: book.id, kind: 'coloring', source: 'catalog', asset: 'book' }}
                       />

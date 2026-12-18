@@ -5,7 +5,6 @@ import Feather from '@expo/vector-icons/Feather'
 import Button from '@/components/ui/Button'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
-import { WALK_DECK_TITLES } from '@/data/walkGames/deckTitles'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
@@ -13,24 +12,28 @@ import { confirmAction } from '@/utils/confirmAction'
 import { trackGameOpen } from '@/utils/gameAnalytics'
 import GamesPdfButton from './GamesPdfButton'
 import { GameStamp, gameCardStyles } from './GamesUi.web'
-import { useWalkCards, type WalkCard, type WalkDeck } from './gamesMedia'
+import { gameEditionKey, gameSessionId, walkDeckGoal, type GameActivity } from './gameActivity'
+import { gameActivityConditions, gameActivityRules } from './gameActivityText'
+import type { WalkCard } from './gamesMedia'
 import { advanceWalkRound, canResumeWalkRound, startWalkRound, restoreWalkRound } from './walkRound'
 
 import { useGameRunAnalytics } from './useGameRunAnalytics.web'
 import { useGameSession } from './useGameSession.web'
+import { useWalkCards } from './useGameActivities'
 import { useRevealGameAction } from './useRevealGameAction.web'
 import { readGameSession, writeGameSession, type GameSessionScope } from './gameSessionStorage'
 
 const { radii, spacing } = DESIGN_TOKENS
 
 function WalkRoundPanel({ cards, deck, goal, visible, openRequest, onBack }: {
-  cards: WalkCard[]; deck: WalkDeck; goal: number; visible: boolean; openRequest: number; onBack: () => void
+  cards: WalkCard[]; deck: GameActivity; goal: number; visible: boolean; openRequest: number; onBack: () => void
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const ordinaryCardCount = cards.length - 1
+  const edition = gameEditionKey(deck)
   const [round, setRound] = useGameSession(
-    { kind: 'deck-round', id: deck.id, edition: deck.dataUrl },
+    { kind: 'deck-round', id: gameSessionId(deck), edition },
     stored => restoreWalkRound(stored, ordinaryCardCount, goal),
     () => startWalkRound(ordinaryCardCount),
   )
@@ -39,7 +42,7 @@ function WalkRoundPanel({ cards, deck, goal, visible, openRequest, onBack }: {
   // Колоды живут только в каталоге `/games`.
   const analytics = useGameRunAnalytics(
     { activityId: deck.id, kind: 'deck', source: 'catalog' },
-    deck.dataUrl,
+    edition,
     round.cursor > 0 || round.completed > 0 || round.phase !== 'cards',
   )
   // Открытие раунда кнопкой «Играть»/«Продолжить» — тоже ход игрока; восстановление после перезагрузки — нет.
@@ -85,8 +88,8 @@ function WalkRoundPanel({ cards, deck, goal, visible, openRequest, onBack }: {
           <Heading level={4}>{t('gamesStatic:doneTitle')}</Heading>
         ) : (
           <>
-            <Heading level={4} lang="ru">{card.title}</Heading>
-            <Body variant="large" lang="ru">{card.body}</Body>
+            <Heading level={4} lang={deck.contentLocale}>{card.title}</Heading>
+            <Body variant="large" lang={deck.contentLocale}>{card.body}</Body>
           </>
         )}
       </View>
@@ -112,13 +115,13 @@ function WalkRoundPanel({ cards, deck, goal, visible, openRequest, onBack }: {
 }
 
 function WalkSession({ deck, visible, openRequest, onBack }: {
-  deck: WalkDeck; visible: boolean; openRequest: number; onBack: () => void
+  deck: GameActivity; visible: boolean; openRequest: number; onBack: () => void
 }) {
   const { t } = useTranslation()
   const { data, isError, isFetching, refetch } = useWalkCards(deck)
 
-  if (data) return <WalkRoundPanel key={deck.dataUrl} cards={data} deck={deck}
-    goal={deck.id === 'kids' ? 5 : 6} visible={visible} openRequest={openRequest} onBack={onBack} />
+  if (data) return <WalkRoundPanel key={gameEditionKey(deck)} cards={data} deck={deck}
+    goal={walkDeckGoal(deck, data.length - 1)} visible={visible} openRequest={openRequest} onBack={onBack} />
   if (!visible) return null
 
   return (
@@ -134,34 +137,42 @@ function WalkSession({ deck, visible, openRequest, onBack }: {
   )
 }
 
-export default function WalkDeckPanel({ deck, onLeaveRound }: { deck: WalkDeck; onLeaveRound?: (id: string) => void }) {
+export default function WalkDeckPanel({ deck, onLeaveRound }: { deck: GameActivity; onLeaveRound?: (id: string) => void }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const [view, setView] = useState<'unopened' | 'description' | 'round'>('unopened')
   const [sessionMounted, setSessionMounted] = useState(false)
   const [openRequest, setOpenRequest] = useState(0)
   const deckRef = useRef<ViewInstance>(null)
-  const { id, dataUrl } = deck
-  const kids = id === 'kids'
-  const deckTitle = WALK_DECK_TITLES[id]
+  // Раунд во вкладке и якорь в разметке держатся за идентификатор, который не меняется с источником записи.
+  const id = gameSessionId(deck)
+  const edition = gameEditionKey(deck)
+  const kids = deck.audience.includes('kids')
+  // Подпись «для кого» — только то, что известно из данных занятия.
+  const audienceLabel = kids
+    ? t('gamesStatic:kids')
+    : deck.audience.includes('couple') || deck.audience.includes('friends') ? t('gamesStatic:adults') : null
+  const deckTitle = deck.title
+  const conditions = gameActivityConditions(deck)
+  const rules = gameActivityRules(deck)
   const playLabel = t(view === 'unopened' ? 'gamesStatic:play' : 'gamesStatic:resumeRound')
   const pdfLabel = t('gamesStatic:pdf')
   const actionName = (action: string) => t('gamesStatic:deckAction', { action, deck: deckTitle })
 
   useEffect(() => {
-    const saved = readGameSession({ kind: 'deck-view', id, edition: dataUrl })
+    const saved = readGameSession({ kind: 'deck-view', id, edition })
     if (saved === 'round' || saved === 'description') {
       setView(saved)
       setSessionMounted(saved === 'round')
     }
-  }, [id, dataUrl])
+  }, [id, edition])
 
   function changeSession(next: 'round' | 'description') {
     deckRef.current?.focus()
-    const scope: GameSessionScope = { kind: 'deck-view', id, edition: dataUrl }
+    const scope: GameSessionScope = { kind: 'deck-view', id, edition }
     writeGameSession(scope, next)
     if (next === 'round') {
-      trackGameOpen({ activityId: id, kind: 'deck', source: 'catalog' }, 'ru')
+      trackGameOpen({ activityId: deck.id, kind: 'deck', source: 'catalog' }, deck.contentLocale)
       setSessionMounted(true)
       setOpenRequest(count => count + 1)
     } else {
@@ -181,15 +192,15 @@ export default function WalkDeckPanel({ deck, onLeaveRound }: { deck: WalkDeck; 
       <View style={gameCardStyles.head}>
         <GameStamp icon={kids ? 'smile' : 'users'} tone={kids ? 'warning' : 'accent'} />
         <View style={gameCardStyles.headText}>
-          <Body variant="small" muted>{kids ? t('gamesStatic:kids') : t('gamesStatic:adults')}</Body>
-          <Heading level={3} lang="ru" style={gameCardStyles.title}>{deckTitle}</Heading>
+          {audienceLabel !== null && <Body variant="small" muted>{audienceLabel}</Body>}
+          <Heading level={3} lang={deck.contentLocale} style={gameCardStyles.title}>{deckTitle}</Heading>
         </View>
       </View>
       {sessionMounted && <WalkSession deck={deck} visible={view === 'round'} openRequest={openRequest} onBack={() => changeSession('description')} />}
       {view !== 'round' && (
         <>
-          <Body variant="small" muted>{kids ? t('gamesStatic:kidsMeta') : t('gamesStatic:adultsMeta')}</Body>
-          <Body variant="small">{kids ? t('gamesStatic:kidsRules') : t('gamesStatic:adultsRules')}</Body>
+          {conditions !== '' && <Body variant="small" muted>{conditions}</Body>}
+          {rules.text !== '' && <Body variant="small" lang={rules.lang}>{rules.text}</Body>}
           <View style={gameCardStyles.footer}>
             <Button
               label={playLabel}
@@ -198,13 +209,15 @@ export default function WalkDeckPanel({ deck, onLeaveRound }: { deck: WalkDeck; 
               icon={<Feather name="play" size={16} color={colors.textOnPrimary} />}
               onPress={() => changeSession('round')}
             />
-            <GamesPdfButton
-              url={deck.pdfUrl}
-              label={t('gamesStatic:pdfShort')}
-              accessibilityLabel={actionName(pdfLabel)}
-              variant="outline"
-              analytics={{ activityId: id, kind: 'deck', source: 'catalog', asset: 'deck' }}
-            />
+            {deck.printUrl && (
+              <GamesPdfButton
+                url={deck.printUrl}
+                label={t('gamesStatic:pdfShort')}
+                accessibilityLabel={actionName(pdfLabel)}
+                variant="outline"
+                analytics={{ activityId: deck.id, kind: 'deck', source: 'catalog', asset: 'deck' }}
+              />
+            )}
           </View>
         </>
       )}

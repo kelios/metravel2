@@ -18,6 +18,7 @@ import {
 } from '@/api/blockSensitiveQueries'
 import { blockHiddenCount, servedPageLength, stripCollection, stripCommentTree, travelAuthorIds } from '@/api/blockSensitiveShapes'
 import { queryKeys } from '@/api/queryKeys'
+import { gameQueryKeys } from '@/components/games/gameQueryKeys'
 import { commentKeys } from '@/hooks/comments/commentKeys'
 
 const BLOCKED = 7
@@ -279,9 +280,11 @@ describe('registry completeness', () => {
     expect(new Set(registryRoots).size).toBe(registryRoots.length)
   })
 
-  it('classifies every queryKeys and commentKeys root', () => {
+  it('classifies every queryKeys, commentKeys and gameQueryKeys root', () => {
     const roots = Object.values(queryKeys).map((factory) => rootOf(factory as any))
     roots.push(String(commentKeys.all[0]))
+    // #4267: ключи игр живут в игровом чанке, но классифицируются тем же реестром.
+    roots.push(...Object.values(gameQueryKeys).map((factory) => rootOf(factory as any)))
     expect(roots.filter((root) => !isClassified(root))).toEqual([])
   })
 

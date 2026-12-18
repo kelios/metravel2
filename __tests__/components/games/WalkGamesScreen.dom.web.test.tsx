@@ -1,5 +1,6 @@
 import type React from 'react'
 
+import { manifestToGameActivities, type GameActivity } from '@/components/games/gameActivity'
 import { translate } from '@/i18n'
 import { gamesStaticResources as ru } from '@/i18n/locales/ru/static/games_static'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
@@ -11,12 +12,18 @@ let WalkGamesScreen: typeof import('@/components/games/WalkGamesScreen.web').def
 const mockSeo: Record<string, unknown>[] = []
 let mockParams: Record<string, string> = {}
 let mockLocale = 'ru'
-const mockManifest = {
-  quizzes: [] as unknown[],
-  decks: [{ id: 'adults', dataUrl: '/adults.json', pdfUrl: '/adults.pdf' }],
-  routeTasks: [] as unknown[],
+const mockManifestActivities = manifestToGameActivities({
+  revision: 'test',
+  coloringIndexUrl: '/coloring.json',
+  quizzes: [{ id: 'poland', dataUrl: '/poland.json', meta: {} }],
+  decks: [{ id: 'adults', dataUrl: '/adults.json', pdfUrl: '/adults.pdf', meta: {} }],
+  routeTasks: [{
+    id: 'route', travelId: 7, travelSlug: 'nesvizh', travelPath: '/travels/nesvizh', title: 'Наблюдения', locale: 'ru',
+    dataUrl: '/route.json',
+  }],
   collections: [{ id: 'book', title: 'Книжка', sheetCount: 4, pdfUrl: '/book.pdf' }],
-}
+}, [{ id: 'sheet', travelId: 7, placeTitle: 'Замок', previewUrl: '/sheet.webp', pdfUrl: '/sheet.pdf' }])
+let mockCatalog: { data: GameActivity[] | undefined; isError: boolean; isPending: boolean; refetch: jest.Mock }
 
 jest.mock('@/i18n/format', () => ({ ...jest.requireActual('@/i18n/format'), getActiveLocale: () => mockLocale }))
 
@@ -27,16 +34,26 @@ jest.mock('@/components/seo/LazyInstantSEO', () => (props: Record<string, unknow
 })
 jest.mock('@/components/layout/ScreenHeaderContext', () => ({ useScreenHeader: () => undefined }))
 jest.mock('@/components/layout/bottomChromeInset', () => ({ useScrollBottomPadding: () => 0, asBottomDimension: (value: number) => value }))
-jest.mock('@/components/ui/LinkPressable', () => () => null)
+const mockLinks: string[] = []
+jest.mock('@/components/ui/LinkPressable', () => ({ href }: { href: string }) => {
+  mockLinks.push(href)
+  return null
+})
 jest.mock('@/hooks/useHydrationReady', () => ({ useHydrationReady: () => true }))
-jest.mock('@/components/games/gamesMedia', () => ({
-  useGamesMediaManifest: () => ({ data: mockManifest, isError: false, isPending: false, refetch: jest.fn() }),
-}))
+jest.mock('@/components/games/useGameActivities', () => ({ useGameCatalog: () => mockCatalog }))
 // Экран импортирует соседей без суффикса платформы: Jest находит их только по виртуальному пути.
-for (const name of ['GamesPdfButton', 'RoadQuizScreen', 'RoadQuizSection']) {
-  jest.doMock(`../../../components/games/${name}`, () => () => null, { virtual: true })
-}
-const mockDeckPanels: { deck: { id: string }; onLeaveRound?: (id: string) => void }[] = []
+jest.doMock('../../../components/games/GamesPdfButton', () => () => null, { virtual: true })
+const mockQuizScreens: { quiz?: GameActivity }[] = []
+jest.doMock('../../../components/games/RoadQuizScreen', () => (props: (typeof mockQuizScreens)[number]) => {
+  mockQuizScreens.push(props)
+  return null
+}, { virtual: true })
+const mockQuizSections: { quizzes: GameActivity[] }[] = []
+jest.doMock('../../../components/games/RoadQuizSection', () => (props: (typeof mockQuizSections)[number]) => {
+  mockQuizSections.push(props)
+  return null
+}, { virtual: true })
+const mockDeckPanels: { deck: GameActivity; onLeaveRound?: (id: string) => void }[] = []
 jest.doMock('../../../components/games/WalkDeckPanel', () => (props: (typeof mockDeckPanels)[number]) => {
   mockDeckPanels.push(props)
   return null
@@ -50,9 +67,17 @@ beforeAll(() => {
   WalkGamesScreen = require('@/components/games/WalkGamesScreen.web').default
 })
 
+beforeEach(() => {
+  mockCatalog = { data: mockManifestActivities, isError: false, isPending: false, refetch: jest.fn() }
+})
+
 afterEach(() => {
   testDom.cleanup()
   mockSeo.length = 0
+  mockLinks.length = 0
+  mockQuizScreens.length = 0
+  mockQuizSections.length = 0
+  mockDeckPanels.length = 0
   mockParams = {}
   mockLocale = 'ru'
   window.sessionStorage.clear()
@@ -116,4 +141,49 @@ it('states the Russian content language once, only when the interface is in anot
   // Русские тексты, которые хаб и статья показывают всегда, о языке не говорят.
   const alwaysShown = Object.entries(ru).filter(([key]) => key !== 'languageNote')
   expect(alwaysShown.filter(([, text]) => /русск/i.test(text))).toEqual([])
+})
+
+it('lists the playable kinds of the catalog and leaves single colouring sheets to their articles (#4267)', () => {
+  testDom.render(createElement(WalkGamesScreen))
+
+  expect(mockQuizSections.at(-1)!.quizzes.map(quiz => quiz.id)).toEqual(['poland'])
+  expect(mockDeckPanels.map(panel => panel.deck.id)).toEqual(['adults'])
+  // Задания маршрута открываются на странице своей статьи.
+  expect(mockLinks).toEqual(['/travels/nesvizh#description'])
+  // Книжка показана с числом листов; отдельный лист в каталог первого выпуска не попадает.
+  expect(testDom.screen.getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toEqual(['Книжка'])
+  expect(testDom.screen.getByText(translate('gamesStatic:bookFormat', { count: '4' }))).toBeTruthy()
+})
+
+it('opens a quiz by its catalog address or by the address of the first release (#4267)', () => {
+  const fromApi: GameActivity = { ...mockManifestActivities[0], id: 'quiz-poland', origin: 'api' }
+  mockCatalog = { ...mockCatalog, data: [fromApi] }
+  for (const quiz of ['poland', 'quiz-poland']) {
+    mockParams = { quiz }
+    testDom.render(createElement(WalkGamesScreen))
+    expect(mockQuizScreens.at(-1)!.quiz).toBe(fromApi)
+    testDom.cleanup()
+  }
+
+  mockParams = { quiz: 'unknown' }
+  testDom.render(createElement(WalkGamesScreen))
+  expect(mockQuizScreens.at(-1)!.quiz).toBeUndefined()
+})
+
+it('offers to retry when neither the catalog nor the manifest answered (#4267)', () => {
+  mockCatalog = { data: undefined, isError: true, isPending: false, refetch: jest.fn() }
+  testDom.render(createElement(WalkGamesScreen))
+
+  expect(testDom.screen.getByRole('alert').textContent).toBe(translate('gamesStatic:loadError'))
+  testDom.fireEvent.click(testDom.screen.getByRole('button', { name: translate('gamesStatic:retry') }))
+  expect(mockCatalog.refetch).toHaveBeenCalledTimes(1)
+})
+
+it('shows the loading line and no sections while the catalog is being read (#4267)', () => {
+  mockCatalog = { data: undefined, isError: false, isPending: true, refetch: jest.fn() }
+  testDom.render(createElement(WalkGamesScreen))
+
+  expect(testDom.screen.getByText(translate('gamesStatic:loading'))).toBeTruthy()
+  expect(testDom.screen.queryByRole('alert')).toBeNull()
+  expect(mockQuizSections).toHaveLength(0)
 })

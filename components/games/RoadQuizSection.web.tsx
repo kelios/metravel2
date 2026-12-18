@@ -6,21 +6,18 @@ import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import { GameStamp, GamesSection } from './GamesUi.web'
-import type { RoadQuiz } from './gamesMedia'
+import { GameStamp, GamesSection, type GameIconName } from './GamesUi.web'
+import { gameSessionId, gameTwinKey, type GameActivity } from './gameActivity'
+import { gameActivityTitle } from './gameActivityText'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
-const topicIcons = { belarus: 'map-pin', poland: 'map', world: 'globe' } as const
+/** Значки тем первого выпуска; у новой викторины — общий значок раздела. */
+const TOPIC_ICONS: Record<string, GameIconName> = { 'quiz:belarus': 'map-pin', 'quiz:poland': 'map', 'quiz:world': 'globe' }
 const HINT_ID = 'games-quiz-hint'
 
-export default function RoadQuizSection({ quizzes }: { quizzes: RoadQuiz[] }) {
+export default function RoadQuizSection({ quizzes }: { quizzes: GameActivity[] }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const topicNames = {
-    belarus: t('gamesStatic:quizBelarus'),
-    poland: t('gamesStatic:quizPoland'),
-    world: t('gamesStatic:quizWorld'),
-  }
   const hasQuizzes = quizzes.length > 0
 
   return (
@@ -32,23 +29,26 @@ export default function RoadQuizSection({ quizzes }: { quizzes: RoadQuiz[] }) {
     >
       {hasQuizzes ? (
         <View style={styles.topics}>
-          {quizzes.map(quiz => (
-            <Link
-              key={quiz.id}
-              href={`/games?quiz=${quiz.id}`}
-              target="_blank"
-              rel="noopener"
-              asChild
-            >
-              <a aria-describedby={HINT_ID} style={topicLinkStyle}>
-                <View style={[styles.topic, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                  <GameStamp icon={topicIcons[quiz.id]} small />
-                  <Body variant="strong" style={styles.topicName}>{topicNames[quiz.id]}</Body>
-                  <Feather name="arrow-up-right" size={18} color={colors.primaryDark} aria-hidden />
-                </View>
-              </a>
-            </Link>
-          ))}
+          {quizzes.map(quiz => {
+            const title = gameActivityTitle(quiz)
+            return (
+              <Link
+                key={quiz.id}
+                href={`/games?quiz=${gameSessionId(quiz)}`}
+                target="_blank"
+                rel="noopener"
+                asChild
+              >
+                <a aria-describedby={HINT_ID} style={topicLinkStyle}>
+                  <View style={[styles.topic, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                    <GameStamp icon={TOPIC_ICONS[gameTwinKey(quiz)] ?? 'help-circle'} small />
+                    <Body variant="strong" lang={title.lang} style={styles.topicName}>{title.text}</Body>
+                    <Feather name="arrow-up-right" size={18} color={colors.primaryDark} aria-hidden />
+                  </View>
+                </a>
+              </Link>
+            )
+          })}
         </View>
       ) : <Body muted>{t('gamesStatic:roadEmpty')}</Body>}
     </GamesSection>
