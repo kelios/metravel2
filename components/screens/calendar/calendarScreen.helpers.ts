@@ -226,3 +226,74 @@ export function formatCalendarFilterDate(value: string): string {
   date.setFullYear(parts.year, parts.month - 1, parts.day)
   return formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' })
 }
+
+// #4100: выбранные раздел, месяц и день живут в query адреса
+// (`/calendar?status=visited&month=2027-01&date=2027-01-15`), чтобы F5, «Назад»
+// и ссылка восстанавливали тот же вид. Адрес — единственный источник правды:
+// экран читает состояние отсюда и пишет его `router.setParams` (replace записи
+// истории на web). Мусор в параметре молча отбрасывается — экран открывается
+// как при чистом входе. Значение по умолчанию (`planned`) в адрес не пишется.
+export type CalendarUrlState = {
+  status: TravelStatus | null
+  /** `YYYY-MM` — месяц, открытый в сетке. */
+  month: string | null
+  /** `YYYY-MM-DD` — фильтр списка по дню. */
+  date: string | null
+}
+
+export type CalendarUrlParams = {
+  status: string | undefined
+  month: string | undefined
+  date: string | undefined
+}
+
+const DEFAULT_CALENDAR_STATUS: TravelStatus = 'planned'
+
+const firstParam = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value)
+
+export const parseCalendarStatusParam = (value: unknown): TravelStatus | null => {
+  const raw = firstParam(value)
+  return raw === 'visited' || raw === 'planned' || raw === 'wishlist' ? raw : null
+}
+
+export const parseCalendarDateParam = (value: unknown): string | null => {
+  const raw = firstParam(value)
+  return typeof raw === 'string' && parseTravelStatusDateParts(raw) ? raw : null
+}
+
+export const parseCalendarMonthParam = (value: unknown): string | null => {
+  const raw = firstParam(value)
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}$/.test(raw)) return null
+  return parseTravelStatusDateParts(`${raw}-01`) ? raw : null
+}
+
+export const parseCalendarUrlState = (
+  params: Record<string, unknown> | null | undefined
+): CalendarUrlState => ({
+  status: parseCalendarStatusParam(params?.status),
+  month: parseCalendarMonthParam(params?.month),
+  date: parseCalendarDateParam(params?.date),
+})
+
+/**
+ * Полный набор ключей для `router.setParams`: каждый ключ присутствует, чтобы
+ * запись заменяла и мусорное значение того же параметра, а пустое — снимало его.
+ */
+export const buildCalendarUrlParams = (state: CalendarUrlState): CalendarUrlParams => ({
+  status: state.status && state.status !== DEFAULT_CALENDAR_STATUS ? state.status : undefined,
+  month: parseCalendarMonthParam(state.month) ?? undefined,
+  date: parseCalendarDateParam(state.date) ?? undefined,
+})
+
+/**
+ * Дата, на которую открывается сетка: месяц из адреса, затем месяц выбранного
+ * дня, затем ближайшая запись раздела (прежнее поведение чистого входа).
+ */
+export const resolveCalendarFocusDate = (
+  state: Pick<CalendarUrlState, 'month' | 'date'>,
+  entriesFocusDate: string | null
+): string | null => {
+  if (state.month) return `${state.month}-01`
+  if (state.date) return state.date
+  return entriesFocusDate
+}

@@ -78,6 +78,18 @@ recoverable state; fake-success запрещён.
 
 - Три статуса подписаны текстом, а не представлены только иконкой.
 - Planned tab связывает month grid и список выбранного дня/месяца.
+- Раздел, открытый месяц и выбранный день хранятся в query адреса
+  (`/calendar?status=visited&month=2027-01&date=2027-01-15`, #4100): F5,
+  «Назад» и ссылка восстанавливают тот же вид. Адрес — единственный источник
+  правды: экран пишет его через `router.setParams` (на web — replace записи
+  истории). Раздел `planned` по умолчанию в адрес не пишется; смена раздела
+  снимает `month` и `date`. Сетка открывается на `month`, иначе на месяце
+  `date`, иначе на ближайшей записи раздела (чистый вход). Некорректное
+  значение параметра молча игнорируется. На web параметры применяются после
+  гидратации. Canonical остаётся `/calendar` без query, маршрут `noindex`, так
+  что индексируемых дублей query не создаёт. Парсинг и сборка — в
+  `calendarScreen.helpers.ts` (`parseCalendarUrlState`,
+  `buildCalendarUrlParams`, `resolveCalendarFocusDate`).
 - Empty/loading/error/auth states видимы.
 - Personal route имеет `noindex,nofollow`.
 - Status action требует auth и не сообщает success до завершения mutation.

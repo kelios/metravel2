@@ -8,6 +8,7 @@ import type { TravelStatusEntry } from '@/stores/travelStatusStore'
 const mockPush = jest.fn()
 const mockReplace = jest.fn()
 const mockBack = jest.fn()
+const mockSetParams = jest.fn()
 const mockLoadLocal = jest.fn(() => Promise.resolve())
 const mockSetStatus = jest.fn(() => Promise.resolve())
 const mockRemoveStatus = jest.fn(() => Promise.resolve())
@@ -18,7 +19,7 @@ let mockParams: Record<string, string | undefined> = {}
 let mockHeaderMobile = true
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack, canGoBack: jest.fn(() => true) }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack, setParams: mockSetParams, canGoBack: jest.fn(() => true) }),
   usePathname: jest.fn(() => '/calendar'),
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => void | (() => void)) => {
@@ -74,9 +75,16 @@ jest.mock('@/utils/toast', () => ({
 }))
 
 jest.mock('@/components/calendar/MiniCalendar', () => {
-  return function MockMiniCalendar() {
-    const { View } = require('react-native')
-    return <View testID="mini-calendar" />
+  return function MockMiniCalendar({ focusDate, selectedDate, onDayPress, onMonthChange }: any) {
+    const { Pressable, Text, View } = require('react-native')
+    return (
+      <View testID="mini-calendar">
+        <Text testID="mini-calendar-focus">{String(focusDate ?? '')}</Text>
+        <Text testID="mini-calendar-selected">{String(selectedDate ?? '')}</Text>
+        <Pressable testID="mini-calendar-next" onPress={() => onMonthChange?.('2027-01')} />
+        <Pressable testID="mini-calendar-day" onPress={() => onDayPress?.('2027-01-15')} />
+      </View>
+    )
   }
 })
 
@@ -285,5 +293,79 @@ describe('CalendarScreen status editor', () => {
 
     expect(screen.getByText('Test Travel')).toBeTruthy()
     expect(screen.queryByText('Нет запланированных поездок')).toBeNull()
+  })
+
+  // #4100: раздел, месяц и день восстанавливаются из адреса после F5 и «Назад».
+  describe('URL state', () => {
+    it('restores tab, month and day from query params', async () => {
+      mockParams = { status: 'visited', month: '2027-01', date: '2027-01-15' }
+      mockEntries = [
+        makeEntry({ id: 1, title: 'January Trip', status: 'visited', visitedDate: '2027-01-15', plannedDate: undefined }),
+        makeEntry({ id: 2, title: 'March Trip', status: 'visited', visitedDate: '2027-03-02', plannedDate: undefined }),
+      ]
+
+      await render(<CalendarScreen />)
+      await waitFor(() => expect(mockLoadLocal).toHaveBeenCalledWith('42'))
+
+      expect(screen.getByTestId('mini-calendar-focus').props.children).toBe('2027-01-01')
+      expect(screen.getByTestId('mini-calendar-selected').props.children).toBe('2027-01-15')
+      expect(screen.getByText('January Trip')).toBeTruthy()
+      expect(screen.queryByText('March Trip')).toBeNull()
+      expect(mockSetParams).not.toHaveBeenCalled()
+    })
+
+    it('opens the month of the selected day when only the day is in the address', async () => {
+      mockParams = { date: '2027-01-15' }
+      mockEntries = [makeEntry({ plannedDate: '2026-12-20' })]
+
+      await render(<CalendarScreen />)
+      await waitFor(() => expect(mockLoadLocal).toHaveBeenCalledWith('42'))
+
+      expect(screen.getByTestId('mini-calendar-focus').props.children).toBe('2027-01-15')
+      expect(screen.getByTestId('mini-calendar-selected').props.children).toBe('2027-01-15')
+    })
+
+    it('writes month, day and tab changes into query params', async () => {
+      mockEntries = [makeEntry({ plannedDate: '2026-12-20' })]
+
+      await render(<CalendarScreen />)
+      await waitFor(() => expect(mockLoadLocal).toHaveBeenCalledWith('42'))
+
+      await fireEvent.press(screen.getByTestId('mini-calendar-next'))
+      expect(mockSetParams).toHaveBeenLastCalledWith({ status: undefined, month: '2027-01', date: undefined })
+
+      // Адрес обновился — экран читает новое состояние из query.
+      mockParams = { month: '2027-01' }
+      await screen.rerender(<CalendarScreen />)
+      await fireEvent.press(screen.getByTestId('mini-calendar-day'))
+      expect(mockSetParams).toHaveBeenLastCalledWith({ status: undefined, month: '2027-01', date: '2027-01-15' })
+
+      // Повторный выбор того же дня снимает фильтр, месяц остаётся.
+      mockParams = { month: '2027-01', date: '2027-01-15' }
+      await screen.rerender(<CalendarScreen />)
+      await fireEvent.press(screen.getByTestId('mini-calendar-day'))
+      expect(mockSetParams).toHaveBeenLastCalledWith({ status: undefined, month: '2027-01', date: undefined })
+
+      // Смена раздела сбрасывает месяц и день.
+      await fireEvent.press(screen.getByText('Был'))
+      expect(mockSetParams).toHaveBeenLastCalledWith({ status: 'visited', month: undefined, date: undefined })
+    })
+
+    it('ignores malformed params and opens the clean calendar', async () => {
+      mockParams = { status: 'archive', month: '2027-13', date: '2027-02-30' }
+      mockEntries = [makeEntry({ plannedDate: '2026-12-20' })]
+
+      await render(<CalendarScreen />)
+      await waitFor(() => expect(mockLoadLocal).toHaveBeenCalledWith('42'))
+
+      expect(screen.getByText('Test Travel')).toBeTruthy()
+      expect(screen.getByTestId('mini-calendar-focus').props.children).toBe('2026-12-20')
+      expect(screen.getByTestId('mini-calendar-selected').props.children).toBe('')
+      expect(mockSetParams).not.toHaveBeenCalled()
+
+      // Первое действие пользователя заменяет мусор валидными значениями.
+      await fireEvent.press(screen.getByTestId('mini-calendar-next'))
+      expect(mockSetParams).toHaveBeenLastCalledWith({ status: undefined, month: '2027-01', date: undefined })
+    })
   })
 })

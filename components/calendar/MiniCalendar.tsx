@@ -25,6 +25,12 @@ type Props = {
   selectedDate?: string | null
   focusDate?: string | null
   keyboardNavigation?: boolean
+  /**
+   * Пользователь листнул месяц стрелкой (`YYYY-MM`). Вызывается только на
+   * действие, не на смену `focusDate`: экран календаря пишет месяц в адрес
+   * (#4100) и отдаёт его обратно через `focusDate`.
+   */
+  onMonthChange?: (month: string) => void
   accentColor?: string
   accentSoftColor?: string
 }
@@ -35,6 +41,7 @@ export default function MiniCalendar({
   selectedDate,
   focusDate,
   keyboardNavigation = false,
+  onMonthChange,
   accentColor,
   accentSoftColor,
 }: Props) {
@@ -80,15 +87,17 @@ export default function MiniCalendar({
     new Date(year, month, 0).getDate(),
   [year, month])
 
-  const prevMonth = useCallback(() => {
-    if (month === 1) { setYear((y) => y - 1); setMonth(12) }
-    else setMonth((m) => m - 1)
-  }, [month])
+  const shiftMonth = useCallback((delta: -1 | 1) => {
+    const shifted = new Date(year, month - 1 + delta, 1)
+    const nextYear = shifted.getFullYear()
+    const nextMonthNumber = shifted.getMonth() + 1
+    setYear(nextYear)
+    setMonth(nextMonthNumber)
+    onMonthChange?.(`${nextYear}-${String(nextMonthNumber).padStart(2, '0')}`)
+  }, [month, onMonthChange, year])
 
-  const nextMonth = useCallback(() => {
-    if (month === 12) { setYear((y) => y + 1); setMonth(1) }
-    else setMonth((m) => m + 1)
-  }, [month])
+  const prevMonth = useCallback(() => shiftMonth(-1), [shiftMonth])
+  const nextMonth = useCallback(() => shiftMonth(1), [shiftMonth])
 
   const toDayStr = (day: number) =>
     `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`

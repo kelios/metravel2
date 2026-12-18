@@ -33,21 +33,26 @@ import { buildCanonicalUrl } from '@/utils/seo'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { getDateFieldForTravelStatus } from '@/utils/travelStatusCalendarDisplay'
 import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler'
+import { useHydrationReady } from '@/hooks/useHydrationReady'
 import { showToast } from '@/utils/toast'
 
 import { createCalendarStyles } from '@/components/screens/calendar/calendarScreen.styles'
 import {
   type CalendarEntry,
+  type CalendarUrlState,
   type DateEditorState,
   DEFAULT_BUCKETS,
   EMPTY_STATE,
   TAB_HINTS,
   buildCalendarEntriesWithDates,
+  buildCalendarUrlParams,
   formatCalendarFilterDate,
   getCalendarDate,
   getEntryKey,
   groupEntriesByStatus,
   isSelectedCalendarDate,
+  parseCalendarUrlState,
+  resolveCalendarFocusDate,
   sortCalendarEntries,
 } from '@/components/screens/calendar/calendarScreen.helpers'
 import {
@@ -81,11 +86,6 @@ async function confirmRemoveFromCalendar(title: string, onConfirm: () => void) {
   if (confirmed) onConfirm()
 }
 
-function parseStatusParam(value: unknown): TravelStatus | null {
-  if (value === 'visited' || value === 'planned' || value === 'wishlist') return value
-  return null
-}
-
 const CALENDAR_BREADCRUMBS: ProfileCollectionBreadcrumb[] = [
   { get label() { return i18nT('calendarStatic:app.tabs.calendar.glavnaya_1fc899e5') }, path: '/', icon: 'home' },
   { get label() { return i18nT('calendarStatic:app.tabs.calendar.profil_b32c82d5') }, path: '/profile' },
@@ -94,14 +94,22 @@ const CALENDAR_BREADCRUMBS: ProfileCollectionBreadcrumb[] = [
 
 export default function CalendarScreen() {
   const router = useRouter()
-  const params = useLocalSearchParams<{ status?: string }>()
+  const searchParams = useLocalSearchParams<{ status?: string; month?: string; date?: string }>()
+  // #4100: раздел, месяц и день — в query адреса (F5, «Назад», ссылка). На web
+  // до гидратации экран видит чистый вход, как статический HTML (RULES.md,
+  // «Web loading and hydration policy»); native получает параметры сразу.
+  const hydrationReady = useHydrationReady()
+  const urlState = useMemo(
+    () => parseCalendarUrlState(hydrationReady ? searchParams : undefined),
+    [hydrationReady, searchParams]
+  )
   const colors = useThemedColors()
   const { width } = useWindowDimensions()
   const { isAuthenticated, authReady, userId } = useAuth()
   const entries = useTravelStatus()
 
-  const [activeTab, setActiveTab] = useState<TravelStatus>(() => parseStatusParam(params.status) ?? 'planned')
-  const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const activeTab: TravelStatus = urlState.status ?? 'planned'
+  const selectedDate = urlState.date
   const [hasLoadedLocalStatus, setHasLoadedLocalStatus] = useState(false)
   const [dateEditor, setDateEditor] = useState<DateEditorState>(null)
 
@@ -117,13 +125,6 @@ export default function CalendarScreen() {
       robots="noindex, nofollow"
     />
   ), [canonical])
-
-  useEffect(() => {
-    const nextStatus = parseStatusParam(params.status)
-    if (!nextStatus) return
-    setActiveTab((current) => (current === nextStatus ? current : nextStatus))
-    setSelectedDate(null)
-  }, [params.status])
 
   useEffect(() => {
     if (!authReady) return
@@ -153,12 +154,13 @@ export default function CalendarScreen() {
     ),
     [activeEntries, activeTab, selectedDate]
   )
-  const calendarFocusDate = useMemo(
+  const entriesFocusDate = useMemo(
     () => sortCalendarEntries(activeEntries, activeTab)
       .map(getCalendarDate)
       .find((date): date is string => Boolean(date)) ?? null,
     [activeEntries, activeTab]
   )
+  const calendarFocusDate = resolveCalendarFocusDate(urlState, entriesFocusDate)
   const calendarEntries = useMemo(() => buildCalendarEntriesWithDates(activeEntries), [activeEntries])
 
   const tabCounts = useMemo<Record<TravelStatus, number>>(() => ({
@@ -189,18 +191,26 @@ export default function CalendarScreen() {
     router.push(path as any)
   }, [router])
 
+  const commitUrlState = useCallback((next: CalendarUrlState) => {
+    router.setParams(buildCalendarUrlParams(next))
+  }, [router])
+
+  // Смена раздела сбрасывает месяц и день: сетка снова встаёт на записи раздела.
   const handleChangeTab = useCallback((tab: TravelStatus) => {
-    setActiveTab(tab)
-    setSelectedDate(null)
-  }, [])
+    commitUrlState({ status: tab, month: null, date: null })
+  }, [commitUrlState])
 
   const handleDayPress = useCallback((date: string) => {
-    setSelectedDate((currentDate) => (currentDate === date ? null : date))
-  }, [])
+    commitUrlState({ ...urlState, date: urlState.date === date ? null : date })
+  }, [commitUrlState, urlState])
+
+  const handleMonthChange = useCallback((month: string) => {
+    commitUrlState({ ...urlState, month })
+  }, [commitUrlState, urlState])
 
   const handleClearSelectedDate = useCallback(() => {
-    setSelectedDate(null)
-  }, [])
+    commitUrlState({ ...urlState, date: null })
+  }, [commitUrlState, urlState])
 
   const handleOpenTravel = useCallback((url: string) => {
     router.push(url as any)
@@ -450,6 +460,7 @@ export default function CalendarScreen() {
               entries={calendarEntries}
               keyboardNavigation
               onDayPress={handleDayPress}
+              onMonthChange={handleMonthChange}
               selectedDate={selectedDate}
               focusDate={calendarFocusDate}
               accentColor={activeAccentColor}

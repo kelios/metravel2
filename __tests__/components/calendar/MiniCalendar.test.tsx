@@ -147,6 +147,25 @@ describe('MiniCalendar', () => {
       await fireEvent.press(getByLabelText('Предыдущий месяц'))
       expect(getByText(`Декабрь ${today.getFullYear() - 1}`)).toBeTruthy()
     })
+
+    // #4100: экран календаря пишет листнутый месяц в адрес; смена focusDate
+    // (в том числе пришедшая из адреса) колбэк не вызывает — иначе цикл записи.
+    it('сообщает листнутый стрелкой месяц через onMonthChange, включая смену года', async () => {
+      const onMonthChange = jest.fn()
+      const { getByLabelText, rerender } = await render(
+        <MiniCalendar entries={[]} focusDate="2026-12-01" onMonthChange={onMonthChange} />
+      )
+      expect(onMonthChange).not.toHaveBeenCalled()
+
+      await fireEvent.press(getByLabelText('Следующий месяц'))
+      expect(onMonthChange).toHaveBeenLastCalledWith('2027-01')
+
+      await rerender(<MiniCalendar entries={[]} focusDate="2027-01-01" onMonthChange={onMonthChange} />)
+      await fireEvent.press(getByLabelText('Предыдущий месяц'))
+      await fireEvent.press(getByLabelText('Предыдущий месяц'))
+      expect(onMonthChange).toHaveBeenLastCalledWith('2026-11')
+      expect(onMonthChange).toHaveBeenCalledTimes(3)
+    })
   })
 
   describe('сетка дней', () => {
