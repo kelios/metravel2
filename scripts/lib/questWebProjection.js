@@ -16,7 +16,7 @@ const { selectPopularQuests } = require('../../utils/questPopularity');
 const { buildTravelLinkGraphs } = require('../../utils/travelLinkGraph');
 const { safePublicImageUrl } = require('../../utils/questPublicPage');
 const { hasBikeQuestTag } = require('../../utils/questTags');
-const { buildQuestCityPicker, questCityPickerFacts, questCityPickerTitle } = require('../../utils/questCityPicker');
+const { buildQuestCityPicker, questCityPickerFacts, questCityPickerTitle, questCityTransportText } = require('../../utils/questCityPicker');
 const { formatQuestDurationMinutes } = require('../../utils/durationFormat');
 
 const ORIGIN = 'https://metravel.by';
@@ -160,6 +160,7 @@ function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
     const summary = [route.pointCount > 0 && `${route.pointCount} ${ruPlural(route.pointCount, 'точка', 'точки', 'точек')}`,
       duration && `примерно ${duration}`, difficulty && `сложность — ${difficulty}`].filter(Boolean);
     return [route.title && summary.length && `Квест «${route.title}»: ${summary.join(', ')}.`,
+      questCityTransportText(route.questId, ssg.t, true),
       route.optionalCount > 0 && `По желанию — ${route.optionalCount} ${ruPlural(route.optionalCount, 'точка', 'точки', 'точек')}: их можно пропустить.`,
       route.startLocation && route.finishLocation && `Старт — ${route.startLocation}, финиш — ${route.finishLocation}.`,
       route.museumCount > 0 && `Музеев по дороге: ${route.museumCount} — часы работы лучше проверить заранее.`,
@@ -189,7 +190,9 @@ function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
   const page = { meta: { title, description,
     canonical: ORIGIN + path, image: absoluteImage(coverQuest?.cover_url || coverQuest?.coverUrl), tourist_type: '', city_name: name },
   heading: `Городские квесты: ${name}`, kicker: '',
-  lead: ssg.t(city.quests.some((quest) => hasBikeQuestTag(quest.tags)) ? 'seoSsg:questCity.leadWithBike' : 'seoSsg:questCity.leadWalk', { value1: name }),
+  lead: city.segment === 'hel' && city.quests.some((quest) => questRouteKey(quest)?.questId === 'hel-jurata-amber')
+    ? ssg.t('quests:app.tabs.quests.city.index.helHubLead')
+    : ssg.t(city.quests.some((quest) => hasBikeQuestTag(quest.tags)) ? 'seoSsg:questCity.leadWithBike' : 'seoSsg:questCity.leadWalk', { value1: name }),
   paragraphs: [], facts: [], sections };
   const entry = { kind: 'city', locale: 'ru', city_id: Number(city.cityId), city_ids: city.cityIds,
     aliases: [...(city.legacyAliases || []), ...(city.legacyCityIds || []).map(String), ...city.cityIds.map(String)],

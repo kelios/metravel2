@@ -309,18 +309,18 @@ describe('подсказки действий квеста на web', () => {
 
   it('остаётся видимой при уходе мыши с кнопки в фокусе', async () => {
     const { getByLabelText, getByTestId, queryByTestId } = await renderHeader({ isMobile: false })
-    const button = getByLabelText('Скачать квест для офлайна')
+    const button = getByLabelText('Сохранить квест для офлайна в открытой вкладке')
     await fireEvent(button, 'hoverIn')
     await fireEvent(button, 'focus')
     await fireEvent(button, 'hoverOut')
-    expect(getByTestId('action-tooltip').props.children).toBe('Скачать офлайн')
+    expect(getByTestId('action-tooltip').props.children).toBe('Офлайн в этой вкладке')
     await fireEvent(button, 'blur')
     expect(queryByTestId('action-tooltip')).toBeNull()
   })
 
   it('остаётся видимой при потере фокуса под мышью и закрывается по dismiss', async () => {
     const { getByLabelText, getByTestId, queryByTestId } = await renderHeader({ isMobile: false })
-    const button = getByLabelText('Скачать квест для офлайна')
+    const button = getByLabelText('Сохранить квест для офлайна в открытой вкладке')
     await fireEvent(button, 'hoverIn')
     await fireEvent(button, 'focus')
     await fireEvent(button, 'blur')

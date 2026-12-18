@@ -20,6 +20,7 @@ import { sendAnalyticsEvent } from '@/utils/analytics'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 import { headingLevel1Props } from '@/utils/webProps'
+import { readWebUrlQuery } from '@/utils/webUrlQuery'
 import { buildCanonicalUrl } from '@/utils/seo'
 import { webTouchScrollStyle } from '@/utils'
 import { selectServerCreditedDays } from '@/utils/advent/adventCalendar'
@@ -32,8 +33,12 @@ import AdventStage from './AdventStage'
 import AdventTodayBar from './AdventTodayBar'
 import { ADVENT_UNWRAP_MS } from './AdventWindowUnwrap'
 import { ADVENT_DOCK_MIN_WIDTH, ADVENT_DOCK_WIDTH, ADVENT_SCREEN_LAYOUT } from './adventScreenLayout'
+import { isRestorableAdventHistoryDay, replaceAdventHistoryDay } from './adventDoorHistory'
 import { adventTaskCreditsOnOpen } from '@/utils/advent/adventGames'
 import type { AdventSelfcheckSubmission } from '@/stores/adventProgressStore'
+
+const isWebAdventEntry = () => Platform.OS === 'web' && typeof window !== 'undefined' &&
+  /^\/(?:[a-z]{2}\/)?advent\/?$/.test(window.location.pathname)
 
 // Отдельным чанком: тост тянет весь контур значков, а статический импорт
 // перекраивал общие чанки сайта (бюджет начальных запросов `/search`).
@@ -69,6 +74,15 @@ export default function AdventScreen() {
   const bottomInset = useViewportScreenBottomInset().bottom
   const params = useLocalSearchParams<{ day?: string }>()
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
+  const handledDayParam = useRef<string | null>(null)
+  const selectDoor = useCallback((day: number | null) => {
+    setSelectedDay(day)
+    if (isWebAdventEntry()) {
+      const raw = day === null ? null : String(day)
+      handledDayParam.current = raw
+      replaceAdventHistoryDay(raw)
+    }
+  }, [])
 
   // Вступление и правила живут в док-панели (на телефоне — в её листе), не в ⓘ шапки.
   useScreenHeader({ title: i18nT('adventStatic:page.title') })
@@ -115,21 +129,47 @@ export default function AdventScreen() {
         // Игра (#3487) засчитывается своим итогом, даже если её запасной `type` — `open`.
         if (adventTaskCreditsOnOpen(door.task) && isAuthenticated) completeTask(door.day, campaign.now)
       }
-      revealDoor(door, setSelectedDay)
+      revealDoor(door, selectDoor)
     },
-    [ready, isAuthenticated, openDoor, completeTask, campaign.now, campaign.hydrated, revealDoor],
+    [ready, isAuthenticated, openDoor, completeTask, campaign.now, campaign.hydrated, revealDoor, selectDoor],
   )
 
-  // Возврат после входа гостя (`/advent?day=N`): один раз открываем ту же дверцу.
-  const handledDayParam = useRef<string | null>(null)
+  // #4076: day belongs to the current web entry, not a new navigation entry.
+  // Pasted/login return URLs still run the existing open flow. Back/Forward
+  // only restores the sheet; it does not open or complete the door again.
   useEffect(() => {
-    const raw = typeof params.day === 'string' ? params.day : null
-    if (preview.active || !ready || !campaign.hydrated || !raw || handledDayParam.current === raw) return
-    handledDayParam.current = raw
-    const door = doors.find((item) => item.day === Number(raw))
-    // Тот же путь, что и тап по плитке: дверца открывается и зачитывается новому владельцу.
-    if (door) handlePressDoor(door)
-  }, [ready, campaign.hydrated, params.day, doors, handlePressDoor, preview.active])
+    if (preview.active || !ready || !campaign.hydrated || !isFocused) return
+    const readDay = () => {
+      if (!isWebAdventEntry()) return Platform.OS === 'web' ? null : params.day
+      const values = readWebUrlQuery()?.getAll('day')
+      return values?.length === 1 ? values[0] : null
+    }
+    const sync = (restoreOnly: boolean) => {
+      const raw = readDay()
+      if (typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw)) {
+        handledDayParam.current = null
+        if (isWebAdventEntry()) setSelectedDay(null)
+        return
+      }
+      if (!restoreOnly && handledDayParam.current === raw) return
+      handledDayParam.current = raw
+      const door = doors.find((item) => item.day === Number(raw))
+      const wasSelectedHere = isWebAdventEntry() && isRestorableAdventHistoryDay(raw)
+      if (restoreOnly || wasSelectedHere) setSelectedDay(door && door.state !== 'locked' ? door.day : null)
+      else if (door) handlePressDoor(door)
+    }
+    const restore = () => {
+      if (!isWebAdventEntry()) return
+      if (unwrapTimer.current) clearTimeout(unwrapTimer.current)
+      unwrapTimer.current = null
+      setUnwrappingDay(null)
+      sync(true)
+    }
+    sync(false)
+    if (!isWebAdventEntry()) return
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [ready, campaign.hydrated, params.day, doors, handlePressDoor, preview.active, isFocused])
 
   const handleCompleteTask = useCallback(
     (day: number, selfcheck?: AdventSelfcheckSubmission) => {
@@ -142,7 +182,7 @@ export default function AdventScreen() {
   const pressDoor = preview.active ? (door: AdventDoorView) => revealDoor(door, preview.selectDay) : handlePressDoor
   const closeSheet = () => {
     if (preview.active) preview.selectDay(null)
-    else setSelectedDay(null)
+    else selectDoor(null)
     releasePointerFocus()
   }
   const renderDockContent = (onPressDoor: (door: AdventDoorView) => void) => (

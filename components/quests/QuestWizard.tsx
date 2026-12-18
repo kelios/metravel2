@@ -871,6 +871,11 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
           >
             {/* Левая колонка: шаги + карта + финал */}
             <View>
+                {Platform.OS === 'web' && introActive && offlineQuestState !== 'done' && (
+                    <Text style={[styles.section, styles.legNote]} testID="quest-offline-web-tab-hint">
+                        {t('quests:components.quests.QuestWizard.webOfflineTabHint')}
+                    </Text>
+                )}
                 {Platform.OS === 'web' && offlineQuestState === 'done' && (
                     <Text style={[styles.section, styles.legNote]} testID="quest-offline-web-saved-details">
                         {t('quests:components.quests.QuestWizard.webOfflineBeforeSave')}

@@ -1,4 +1,5 @@
 import type Feather from '@expo/vector-icons/Feather'
+import { Platform } from 'react-native'
 import { isQuestCompletionsPublic } from '@/utils/questPublicStatsPolicy'
 
 import type { ScreenHeaderConfig } from '@/components/layout/ScreenHeaderContext'
@@ -13,7 +14,7 @@ export type OfflineQuestDownloadState = 'idle' | 'downloading' | 'done'
 export type QuestIntroShareAction = Pick<ActionListSheetItem, 'label' | 'icon' | 'onPress'>
 
 /**
- * Вид действия «Скачать квест для офлайна» в каждом состоянии. Одна таблица на
+ * Сохранение квеста: в вебе браузерная копия, в приложении офлайн-пакет. Одна таблица на
  * кнопку панели desktop и главное действие строки экрана телефона (#2148).
  */
 export function describeOfflineQuestAction(state: OfflineQuestDownloadState): {
@@ -31,8 +32,19 @@ export function describeOfflineQuestAction(state: OfflineQuestDownloadState): {
   if (state === 'done') {
     return {
       icon: 'check-circle',
-      label: i18nT('quests:components.quests.questWizardShell.sohraneno_oflayn_6e50f89e'),
-      accessibilityLabel: i18nT('quests:components.quests.questWizardShell.kvest_sohranen_dlya_oflayna_5c4ef716'),
+      label: Platform.OS === 'web'
+        ? i18nT('quests:components.quests.QuestWizard.webOfflineStoredLabel')
+        : i18nT('quests:components.quests.questWizardShell.sohraneno_oflayn_6e50f89e'),
+      accessibilityLabel: Platform.OS === 'web'
+        ? i18nT('quests:components.quests.QuestWizard.webOfflineSaved')
+        : i18nT('quests:components.quests.questWizardShell.kvest_sohranen_dlya_oflayna_5c4ef716'),
+    }
+  }
+  if (Platform.OS === 'web') {
+    return {
+      icon: 'save',
+      label: i18nT('quests:components.quests.QuestWizard.webOfflineTabLabel'),
+      accessibilityLabel: i18nT('quests:components.quests.QuestWizard.webOfflineTabAction'),
     }
   }
   return {

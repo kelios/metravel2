@@ -105,8 +105,12 @@ describe('quest offline save on web (#3063)', () => {
   it('explains the limits before saving and confirms the open-tab condition afterward', async () => {
     mockConfirm.mockResolvedValue(true)
     const view = await renderQuest()
+    expect(view.getByTestId('quest-offline-web-tab-hint').props.children)
+      .toBe(i18nT('quests:components.quests.QuestWizard.webOfflineTabHint'))
+    expect(mockFetchQuest).not.toHaveBeenCalled()
+    expect(mockSaveQuest).not.toHaveBeenCalled()
     await act(async () => {
-      await fireEvent.press(view.getAllByLabelText(i18nT('quests:components.quests.questWizardShell.skachat_kvest_dlya_oflayna_1b7e958c'))[0])
+      await fireEvent.press(view.getAllByLabelText(i18nT('quests:components.quests.QuestWizard.webOfflineTabAction'))[0])
       await Promise.resolve()
     })
     expect(mockConfirm).toHaveBeenCalledWith(
@@ -124,7 +128,7 @@ describe('quest offline save on web (#3063)', () => {
     mockConfirm.mockResolvedValue(false)
     const view = await renderQuest()
     await act(async () => {
-      await fireEvent.press(view.getAllByLabelText(i18nT('quests:components.quests.questWizardShell.skachat_kvest_dlya_oflayna_1b7e958c'))[0])
+      await fireEvent.press(view.getAllByLabelText(i18nT('quests:components.quests.QuestWizard.webOfflineTabAction'))[0])
       await Promise.resolve()
     })
     expect(mockFetchQuest).not.toHaveBeenCalled()
@@ -136,7 +140,7 @@ describe('quest offline save on web (#3063)', () => {
     mockConfirm.mockImplementation(jest.requireActual('@/components/quests/questWizardHelpers').confirmQuestAsync)
     try {
       const view = await renderQuest()
-      const save = () => fireEvent.press(view.getAllByLabelText(i18nT('quests:components.quests.questWizardShell.skachat_kvest_dlya_oflayna_1b7e958c'))[0])
+      const save = () => fireEvent.press(view.getAllByLabelText(i18nT('quests:components.quests.QuestWizard.webOfflineTabAction'))[0])
       await act(async () => { await save() })
       expect(getConfirmDialogRequest()?.title).toBe(i18nT('quests:components.quests.QuestWizard.webOfflineTitle'))
       await act(async () => { await view.rerender(quest(false)) })

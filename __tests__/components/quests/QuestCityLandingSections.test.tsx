@@ -144,3 +144,12 @@ it('#2482 marks the city name interpolated into the catalog section heading', as
     expect(tree.getByRole('header')).toHaveTextContent('Choose a quest in Могилёв')
   } finally { Platform.OS = originalOS }
 })
+
+it('explains that the mixed route needs a car without putting the walking route in that group', async () => {
+  await render(<QuestCityLandingSections city={CITY} nearbyCities={[]} walk={{ ...WALK, routes: [
+    { ...WALK.routes[0], questId: 'hel-fishermen', title: 'Колокола', durationMin: 150 },
+    { ...WALK.routes[0], questId: 'hel-jurata-amber', title: 'Янтарь', durationMin: 480 },
+  ] }} />)
+  expect(screen.getByText(/«Колокола».*Пешком/)).toBeTruthy()
+  expect(screen.getByText(/«Янтарь».*между остановками нужна машина.*последние три точки пешком/)).toBeTruthy()
+})

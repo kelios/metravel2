@@ -12,6 +12,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { pluralizePoints, pluralizeQuest } from '@/screens/tabs/questsShared'
 import { formatDistance } from '@/utils/distanceCalculator'
 import { formatTravelTime } from '@/utils/travelTime'
+import { questCityTransportText } from '@/utils/questCityPicker'
 import QuestEditorialText from './QuestEditorialText'
 import type { QuestMeta } from '@/utils/questAdapters'
 import type {
@@ -73,6 +74,7 @@ export default function QuestCityLandingSections({ city, nearbyCities, walk }: P
               value2: summary.join(', '),
             })
           : '',
+        questCityTransportText(route.questId, t, true),
         route.optionalCount > 0
           ? t('quests:app.tabs.quests.city.index.routeOptional', {
               value1: pluralizePoints(route.optionalCount),

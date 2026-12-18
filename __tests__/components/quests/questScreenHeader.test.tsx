@@ -178,6 +178,20 @@ describe('buildQuestScreenHeader — декларация (#2148)', () => {
     ])
   })
 
+  it('web: distinguishes a browser copy from an available portable export', () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'web')
+    try {
+      const header = buildQuestScreenHeader(input({ offlineMapPointsCount: 0 }))
+      expect(header.primaryAction).toMatchObject({
+        icon: 'save', label: 'Сохранить квест для офлайна в открытой вкладке',
+      })
+      expect(header.overflow?.some(item => item.key === 'gpx')).toBe(false)
+      expect(buildQuestScreenHeader(input({ offlineMapPointsCount: 2 })).overflow?.some(item => item.key === 'gpx')).toBe(true)
+      expect(buildQuestScreenHeader(input({ offlineQuestState: 'done' })).primaryAction?.label)
+        .toBe('Копия сохранена. Для чтения без сети оставьте вкладку открытой.')
+    } finally { platform.restore() }
+  })
+
   it('главное действие — офлайн в трёх состояниях, на время скачивания недоступно', () => {
     const idle = buildQuestScreenHeader(input({ offlineQuestState: 'idle' })).primaryAction
     const downloading = buildQuestScreenHeader(input({ offlineQuestState: 'downloading' })).primaryAction

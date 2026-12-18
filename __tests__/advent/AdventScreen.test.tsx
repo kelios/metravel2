@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
 
@@ -319,7 +320,9 @@ describe('AdventScreen (#2861)', () => {
     useAdventProgressStore.getState().completeTask('u7', 5, '2026-12-05')
     const screen = await renderAt(new Date(2026, 11, 6, 12))
     await fireEvent.press(screen.getByTestId('advent-door-5'))
-    expect(screen.getByText(/Пройдите тест ещё раз/)).toBeTruthy()
+    expect(screen.getByTestId('advent-selfcheck-missing-result')).toBeTruthy()
+    expect(screen.queryByTestId('advent-selfcheck-submit')).toBeNull()
+    await fireEvent.press(screen.getByTestId('advent-selfcheck-replay'))
     expect(screen.getByText('Задание выполнено 5 декабря — подарок ваш')).toBeTruthy()
     await fireEvent.press(screen.getByTestId('advent-selfcheck-submit'))
     expect(screen.getByText('Путешественник в начале пути')).toBeTruthy()
@@ -429,6 +432,47 @@ describe('AdventScreen (#2861)', () => {
     expect(screen.queryByTestId('advent-task-done')).toBeNull()
   })
 
+  it('distinguishes a guest opening from a saved quiz result (#4074)', async () => {
+    mockAuth = { isAuthenticated: false, userId: null as unknown as string, authReady: true }
+    useAdventProgressStore.setState({
+      byOwner: { guest: { opened: { '5': '2026-12-05' }, tasksDone: {} } },
+    })
+    const screen = await renderAt(new Date(2026, 11, 6, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-5'))
+    expect(screen.getByTestId('advent-selfcheck-submit')).toBeTruthy()
+    expect(screen.queryByTestId('advent-guest-solved')).toBeNull()
+    expect(screen.queryByTestId('advent-selfcheck-replay')).toBeNull()
+    expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['5']).toBeUndefined()
+  })
+
+  it('shows only an optional replay for legacy guest completion without answers (#4074)', async () => {
+    mockAuth = { isAuthenticated: false, userId: null as unknown as string, authReady: true }
+    useAdventProgressStore.setState({
+      byOwner: { guest: { opened: { '5': '2026-12-05' }, tasksDone: { '5': '2026-12-05' } } },
+    })
+    const screen = await renderAt(new Date(2026, 11, 6, 12))
+    await fireEvent.press(screen.getByTestId('advent-door-5'))
+    expect(screen.getByTestId('advent-selfcheck-missing-result')).toBeTruthy()
+    expect(screen.getByText(/Отметка о прохождении сохранена/)).toBeTruthy()
+    expect(screen.queryByText(/Решение сохранено/)).toBeNull()
+    expect(screen.queryByTestId('advent-selfcheck-item-0')).toBeNull()
+    expect(screen.queryByTestId('advent-selfcheck-submit')).toBeNull()
+
+    await fireEvent.press(screen.getByTestId('advent-selfcheck-replay'))
+    expect(screen.getByTestId('advent-selfcheck-item-0')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('advent-selfcheck-item-0'))
+    await fireEvent.press(screen.getByTestId('advent-selfcheck-submit'))
+    expect(screen.getByTestId('advent-selfcheck-result')).toBeTruthy()
+    expect(screen.queryByTestId('advent-selfcheck-celebration')).toBeNull()
+    expect(useAdventProgressStore.getState().byOwner.guest.tasksDone['5']).toBe('2026-12-05')
+    expect(screen.getByText(/Решение сохранено/)).toBeTruthy()
+
+    await fireEvent.press(screen.getByTestId('advent-sheet-close'))
+    await fireEvent.press(screen.getByTestId('advent-door-5'))
+    expect(screen.getByTestId('advent-selfcheck-result')).toBeTruthy()
+    expect(screen.queryByTestId('advent-selfcheck-replay')).toBeNull()
+  })
+
   // #3520: у прошлой дверцы задание «дверцы», а не «на сегодня»; вишлист — одна инструкция.
   it('names a past door’s task without “today” and keeps today’s wording', async () => {
     const screen = await renderAt(new Date(2026, 11, 8, 12))
@@ -470,6 +514,76 @@ describe('AdventScreen (#2861)', () => {
       expect(useAdventProgressStore.getState().byOwner.u7.opened['1']).toBe('2026-12-01')
     } finally {
       expoRouter.useLocalSearchParams = original
+    }
+  })
+
+  it('web: Close clears only day and the door stays closed after remount (#4076)', async () => {
+    const platform = Platform.OS
+    const savedUrl = window.location.href
+    const savedState = window.history.state
+    ;(Platform as { OS: string }).OS = 'web'
+    mockWidth = 390
+    window.history.replaceState({ id: 'advent-deep-link' }, '', '/advent?day=13&utm_source=qa#dock')
+    try {
+      const first = await renderAt(new Date(2026, 11, 13, 12))
+      expect(await first.findByTestId('advent-door-sheet-13')).toBeTruthy()
+      await fireEvent.press(first.getByTestId('advent-sheet-close'))
+      expect(window.location.search).toBe('?utm_source=qa')
+      expect(window.location.hash).toBe('#dock')
+      expect(window.history.state).toEqual({ id: 'advent-deep-link' })
+      await first.unmount()
+      const refreshed = await renderAt(new Date(2026, 11, 13, 12))
+      await waitFor(() => expect(refreshed.getByTestId('advent-door-13')).toBeTruthy())
+      expect(refreshed.queryByTestId('advent-door-sheet-13')).toBeNull()
+      await refreshed.unmount()
+    } finally {
+      ;(Platform as { OS: string }).OS = platform
+      window.history.replaceState(savedState, '', savedUrl)
+    }
+  })
+
+  it('web: Back returns to the same entry and restores its opened door, without recording progress again (#4076)', async () => {
+    const platform = Platform.OS
+    const savedUrl = window.location.href
+    const savedState = window.history.state
+    ;(Platform as { OS: string }).OS = 'web'
+    mockAuth = { isAuthenticated: false, userId: '7', authReady: true }
+    useAdventProgressStore.setState({
+      byOwner: { guest: { opened: { '3': '2026-12-03' }, tasksDone: { '3': '2026-12-03' } } },
+    })
+    window.history.replaceState({ id: 'advent-tapped-entry' }, '', '/advent?utm_source=qa')
+    try {
+      const advent = await renderAt(new Date(2026, 11, 13, 12))
+      const length = window.history.length
+      await fireEvent.press(advent.getByTestId('advent-door-3'))
+      expect(advent.getByTestId('advent-door-sheet-3')).toBeTruthy()
+      expect(window.history.length).toBe(length)
+      expect(window.location.search).toBe('?utm_source=qa&day=3')
+      expect(window.history.state).toMatchObject({ id: 'advent-tapped-entry', metravelAdventDay: '3' })
+      // Guest follows a solved door's link. Simulate the real browser route entry
+      // and the source screen remount on Back; no live account or API mutations.
+      expect(advent.getByTestId('advent-gift-link')).toBeTruthy()
+      await advent.unmount()
+      window.history.pushState({ id: 'quest-destination' }, '', '/quests/4/fixture')
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          window.addEventListener('popstate', () => resolve(), { once: true })
+          window.history.back()
+        })
+      })
+      expect(window.history.state?.id).toBe('advent-tapped-entry')
+      // Expo can restore the source entry with only its id; ownership or
+      // storage can change while away. Back must never write new progress.
+      window.history.replaceState({ id: 'advent-tapped-entry' }, '')
+      useAdventProgressStore.setState({ byOwner: {} })
+      const restored = await renderAt(new Date(2026, 11, 13, 12))
+      expect(await restored.findByTestId('advent-door-sheet-3')).toBeTruthy()
+      expect(useAdventProgressStore.getState().byOwner.guest?.opened['3']).toBeUndefined()
+      expect(useAdventProgressStore.getState().byOwner.guest?.tasksDone['3']).toBeUndefined()
+      await restored.unmount()
+    } finally {
+      ;(Platform as { OS: string }).OS = platform
+      window.history.replaceState(savedState, '', savedUrl)
     }
   })
 

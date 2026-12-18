@@ -51,6 +51,7 @@ function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, 
   const paper = useAdventPaper()
   const styles = useMemo(() => createAdventGameStyles(paper), [paper])
   const [checked, setChecked] = useState<ReadonlySet<number>>(() => readDraft(draftKey, game.items.length))
+  const [replayStarted, setReplayStarted] = useState(false)
   const [submittedAnswers, setSubmittedAnswers] = useState<readonly number[]>()
   const answers = savedAnswers ?? submittedAnswers
   const marked = useMemo(() => answers ? new Set(answers.filter((index) => index < game.items.length)) : checked,
@@ -80,6 +81,23 @@ function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, 
     setSubmittedAnswers(selection)
     onComplete(selection)
   }, [checked, onComplete])
+
+  // #4074: old progress can retain a completion mark without quiz answers.
+  // Don't show an empty checklist or imply a replay is required for credit.
+  if (alreadyCompleted && !answers && !replayStarted) {
+    return (
+      <View style={styles.wrap} testID="advent-selfcheck-missing-result">
+        <Text style={styles.lead}>{t('adventStatic:game.selfcheck.restorePrompt')}</Text>
+        <Button
+          labelNumberOfLines={2}
+          style={styles.button}
+          label={t('adventStatic:game.selfcheck.replay')}
+          onPress={() => setReplayStarted(true)}
+          testID="advent-selfcheck-replay"
+        />
+      </View>
+    )
+  }
 
   const answerGrid = (
     <View style={styles.grid}>
@@ -154,7 +172,7 @@ function AdventSelfcheckTask({ game, xp, guest = false, onComplete, onOpenLink, 
   return (
     <View style={styles.wrap} testID="advent-selfcheck">
       <Text style={styles.lead}>
-        {alreadyCompleted ? t('adventStatic:game.selfcheck.restorePrompt') : t('adventStatic:game.selfcheck.lead')}
+        {t('adventStatic:game.selfcheck.lead')}
       </Text>
       {answerGrid}
       <Text style={styles.meta} accessibilityLiveRegion="polite">

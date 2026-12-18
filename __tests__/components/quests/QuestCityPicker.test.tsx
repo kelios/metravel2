@@ -107,3 +107,12 @@ describe('QuestCityPicker', () => {
     expect(screen.queryByTestId('quest-city-picker')).toBeNull()
   })
 })
+
+it('distinguishes the walking and mixed Hel routes in the visible picker rows', async () => {
+  await render(<QuestCityPicker formatDuration={formatQuestDuration} city={city('hel', 'Хель', [
+    quest('hel-fishermen', 'Колокола', 150, ['citywalk']),
+    quest('hel-jurata-amber', 'Янтарь', 480, ['roadtrip'], 14),
+  ])} />)
+  expect(screen.getByText(/^Пешком · 2 ч 30 мин/)).toBeTruthy()
+  expect(screen.getByText(/^На машине, финиш пешком · 8 ч/)).toBeTruthy()
+})

@@ -147,6 +147,8 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
     : undefined
   const solvedHere = taskKey !== null && solvedKey === taskKey
   const done = door?.state === 'done'
+  const savedSelfcheckAnswers = taskKey ? selfcheckAnswers?.[taskKey] : undefined
+  const guestCompletionOnly = isSelfcheck && done && !solvedHere && savedSelfcheckAnswers === undefined
   // «Итоги года» (#3554) живут в игре дверцы 24, но засчитанная раньше дверца игру не рисует —
   // тогда карточку итогов показывает лист, как до #3554: подарок остаётся на месте.
   const yearshareInGame = game?.kind === 'yearshare' && !(done && !!door?.doneAt && !solvedHere)
@@ -170,7 +172,11 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
           ? i18nT('adventStatic:sheet.guest.solvedTitle', { value1: doorName(door) })
           : i18nT('adventStatic:sheet.guest.title')}
       </Text>
-      <Text style={styles.body}>{i18nT(solved ? 'adventStatic:sheet.guest.solvedText' : 'adventStatic:sheet.guest.text')}</Text>
+      <Text style={styles.body}>
+        {solved && guestCompletionOnly
+          ? i18nT('adventStatic:sheet.guest.completionOnly')
+          : i18nT(solved ? 'adventStatic:sheet.guest.solvedText' : 'adventStatic:sheet.guest.text')}
+      </Text>
       <View style={styles.buttonRow}>
         <Button label={i18nT('adventStatic:sheet.guest.login')} onPress={handleLogin} style={styles.pairButton} labelNumberOfLines={2} testID="advent-guest-login" />
         <Button label={i18nT('adventStatic:sheet.guest.register')} variant="outline" onPress={handleRegister} style={styles.pairButton} labelNumberOfLines={2} testID="advent-guest-register" />
@@ -239,7 +245,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
             onOpenLink={openInternalOrExternal}
             day={door.day}
             share={gameShare}
-            savedSelfcheckAnswers={taskKey ? selfcheckAnswers?.[taskKey] : undefined}
+            savedSelfcheckAnswers={savedSelfcheckAnswers}
             selfcheckDraftKey={!preview && !isAuthenticated ? `${campaignYear}:${door.day}:${region}` : undefined}
             alreadyCompleted={done && !solvedHere}
             storyEndingKey={storyEndingKey}

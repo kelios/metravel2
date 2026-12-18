@@ -12,6 +12,7 @@ import { useQuestReviews } from '@/hooks/useQuestsApi'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { QuestReview } from '@/api/quests'
+import { resolveQuestReviewAuthoredLocale } from './questReviewAuthoredLocale'
 import { formatDate, formatNumber, translate as i18nT } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 
@@ -43,13 +44,28 @@ const formatReviewDate = (iso: string | null): string | null => {
   return formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
-function ReviewItem({ review, styles, onPhotoPress }: {
+const ReviewBody = Text as React.ComponentType<React.ComponentProps<typeof Text> & { lang?: string }>
+
+function ReviewItem({ questId, review, styles, onPhotoPress }: {
+  questId: string
   review: QuestReview
   styles: ReturnType<typeof createStyles>
   onPhotoPress: (review: QuestReview, index: number) => void
 }) {
   const { t } = useTranslation()
   const dateText = formatReviewDate(review.createdAt)
+  const { id, createdAt, liked } = review
+  const [verified, setVerified] = useState<{ questId: string; id: number; createdAt: string | null; liked: string } | null>(null)
+  useEffect(() => {
+    if (Platform.OS !== 'web') return
+    let cancelled = false
+    void resolveQuestReviewAuthoredLocale(questId, id, createdAt, liked).then((locale) => {
+      if (!cancelled) setVerified(locale === 'ru' ? { questId, id, createdAt, liked } : null)
+    })
+    return () => { cancelled = true }
+  }, [questId, id, createdAt, liked])
+  const likedLang = verified && verified.questId === questId && verified.id === id &&
+    verified.createdAt === createdAt && verified.liked === liked ? 'ru' : undefined
   // #2133 (Apple 1.2): жалоба/скрытие отзыва; автор с #2163/#2169 — блокировка и
   // скрытое меню на своём отзыве. Фото отзыва покрывает жалоба на сам отзыв.
   const safetyRef = useMemo(
@@ -88,7 +104,7 @@ function ReviewItem({ review, styles, onPhotoPress }: {
         {review.liked ? (
           <View style={styles.reviewBlock}>
             <Text style={styles.reviewBlockLabel}>{i18nT('quests:components.quests.QuestReviewsModal.ponravilos_dc466c74')}</Text>
-            <Text style={styles.reviewBlockText}>{review.liked}</Text>
+            <ReviewBody style={styles.reviewBlockText} lang={likedLang}>{review.liked}</ReviewBody>
           </View>
         ) : null}
 
@@ -207,7 +223,7 @@ function QuestReviewsModal({ questId, visible, onClose }: Props) {
           showsVerticalScrollIndicator={false}
         >
           {reviews.map((review) => (
-            <ReviewItem key={review.id} review={review} styles={styles} onPhotoPress={openGallery} />
+            <ReviewItem key={review.id} questId={questId} review={review} styles={styles} onPhotoPress={openGallery} />
           ))}
         </ScrollView>
       )}

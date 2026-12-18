@@ -65,3 +65,5 @@ export function questCityPickerTitle(
   cityName: string,
   fmt: QuestCityPickerFormat,
 ): string
+
+export function questCityTransportText(questId: string, t: QuestCityPickerFormat['t'], details?: boolean): string

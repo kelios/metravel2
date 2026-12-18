@@ -128,10 +128,24 @@ function questCityPickerLengthLabel(lengthId, fmt) {
   return '';
 }
 
+/**
+ * #4189: editorial transport facts for the two verified Hel tours; neither
+ * duration nor proximity to a city implies walking for an unrelated quest.
+ * Describes the published itinerary only, never the map router's mode.
+ */
+function questCityTransportText(questId, t, details = false) {
+  if (questId === 'hel-fishermen') return t('quests:app.tabs.quests.city.index.helWalking');
+  if (questId !== 'hel-jurata-amber') return '';
+  return details
+    ? t('quests:app.tabs.quests.city.index.helDrivingDetails')
+    : t('quests:app.tabs.quests.city.index.helDriving');
+}
+
 /** «8-10 лет · 1 ч 20 мин · 8 точек»; у единственного квеста возраст подписан. */
 function questCityPickerFacts(entry, fmt, { single = false, showUnknownAge = false } = {}) {
   const age = questCityPickerAgeLabel(entry.ageId, fmt);
   return [
+    questCityTransportText(entry.questId, fmt.t),
     age ? (single ? fmt.t('quests:app.tabs.quests.city.index.pickerAgeFact', { value1: age }) : age)
       : showUnknownAge && fmt.t('quests:app.tabs.quests.city.index.pickerAgeUnknown'),
     fmt.duration(entry.durationMin),
@@ -157,5 +171,6 @@ module.exports = {
   questCityPickerAgeLabel,
   questCityPickerLengthLabel,
   questCityPickerFacts,
+  questCityTransportText,
   questCityPickerTitle,
 };
