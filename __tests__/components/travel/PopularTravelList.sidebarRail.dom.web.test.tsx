@@ -1,5 +1,7 @@
 import type React from 'react';
 
+let QueryClient: typeof import('@tanstack/react-query').QueryClient;
+let QueryClientProvider: typeof import('@tanstack/react-query').QueryClientProvider;
 let createElement: typeof import('react').createElement;
 let renderToStaticMarkup: typeof import('react-dom/server').renderToStaticMarkup;
 let StyleSheet: { getSheet: () => { textContent: string } };
@@ -40,6 +42,7 @@ beforeAll(() => {
   jest.doMock('@/components/travel/TravelStatusButton', () => ({ __esModule: true, default: () => null }));
   jest.doMock('@/components/safety/ContentSafetyActions', () => ({ __esModule: true, default: () => null }));
   jest.doMock('@/components/safety/HiddenContentGate', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => children }));
+  ;({ QueryClient, QueryClientProvider } = require('@tanstack/react-query'));
   ;({ createElement } = require('react'));
   ;({ renderToStaticMarkup } = require('react-dom/server.node'));
   ;({ StyleSheet } = require('react-native'));
@@ -53,7 +56,7 @@ const items = (count: number) => Object.fromEntries(Array.from({ length: count }
 }]));
 const host = (element: React.ReactElement) => {
   const node = document.createElement('div');
-  node.innerHTML = renderToStaticMarkup(element);
+  node.innerHTML = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, element));
   return node;
 };
 const css = (node: Element) => {

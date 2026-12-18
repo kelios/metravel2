@@ -5,6 +5,8 @@ import type { Root } from 'react-dom/client'
 import type { Travel } from '@/types/types'
 
 let act: typeof import('react').act
+let QueryClient: typeof import('@tanstack/react-query').QueryClient
+let QueryClientProvider: typeof import('@tanstack/react-query').QueryClientProvider
 let createElement: typeof import('react').createElement
 let createRoot: typeof import('react-dom/client').createRoot
 let TravelListItem: React.ComponentType<any>
@@ -31,6 +33,7 @@ beforeAll(() => {
   jest.doMock('@/components/travel/TravelStatusButton', () => ({ __esModule: true, default: () => null }))
   jest.doMock('@/components/safety/ContentSafetyActions', () => ({ __esModule: true, default: () => null }))
   jest.doMock('@/hooks/useHiddenContent', () => ({ useHiddenContent: () => ({ hidden: false, unhide: jest.fn() }) }))
+  ;({ QueryClient, QueryClientProvider } = require('@tanstack/react-query'))
   ;({ act, createElement } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
   ;({ CARD_HOVER_LIFT_TRANSFORM: hoverTransform } = require('@/components/ui/unifiedTravelCardTokens'))
@@ -47,11 +50,13 @@ const travel = {
 describe('TravelListItem DOM hover boundary with a portal', () => {
   let container: HTMLDivElement
   let root: Root
+  let client: InstanceType<typeof QueryClient>
 
   beforeEach(() => {
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
+    client = new QueryClient()
   })
 
   afterEach(async () => {
@@ -60,11 +65,11 @@ describe('TravelListItem DOM hover boundary with a portal', () => {
   })
 
   const renderItem = async (props: Record<string, unknown> = {}) => {
-    await act(async () => root.render(createElement(TravelListItem, {
+    await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(TravelListItem, {
       travel, currentUserId: '7', isMobile: false,
       renderAuthorFeedback: (onCorrect: () => void) => createElement(TravelModerationFeedback, { travel, onCorrect, list: true }),
       ...props,
-    })))
+    }))))
   }
 
   const node = (selector: string): HTMLElement => {

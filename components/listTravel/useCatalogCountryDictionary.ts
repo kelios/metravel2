@@ -2,7 +2,6 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { queryKeys } from '@/api/queryKeys'
-import { useHydrationReady } from '@/hooks/useHydrationReady'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import type { Filters } from '@/types/types'
 
@@ -16,10 +15,9 @@ function sameQueryKey(left: readonly unknown[] | undefined, right: readonly unkn
  * Country labels on catalog cards. The list memo keeps the card from seeing a
  * parent render when filter options arrive, so the card subscribes to that
  * query itself. It does not fetch: the catalog already owns the request.
- * Until hydration, the snapshot stays empty and the chip matches the Russian SSR text.
+ * The server snapshot also covers the first hydration render, keeping the SSR text stable.
  */
 export function useCatalogCountryDictionary() {
-  const hydrationReady = useHydrationReady()
   const locale = useLocaleRevision()
   const queryClient = useQueryClient()
   const subscribe = useCallback((onStoreChange: () => void) => {
@@ -35,7 +33,7 @@ export function useCatalogCountryDictionary() {
   const countries = useSyncExternalStore(
     subscribe,
     () => (
-      hydrationReady && typeof queryClient.getQueryData === 'function'
+      typeof queryClient.getQueryData === 'function'
         ? queryClient.getQueryData<Filters>(queryKeys.filterOptions(locale))?.countries
         : undefined
     ),

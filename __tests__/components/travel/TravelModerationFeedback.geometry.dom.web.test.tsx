@@ -2,6 +2,8 @@ import type React from 'react'
 import type { Travel } from '@/types/types'
 
 let act: typeof import('react').act
+let QueryClient: typeof import('@tanstack/react-query').QueryClient
+let QueryClientProvider: typeof import('@tanstack/react-query').QueryClientProvider
 let createElement: typeof import('react').createElement
 let createRoot: typeof import('react-dom/client').createRoot
 let ProfileTravelGrid: React.ComponentType<any>
@@ -25,6 +27,7 @@ beforeAll(() => {
   jest.doMock('@/components/travel/TravelStatusButton', () => ({ __esModule: true, default: () => null }))
   jest.doMock('@/components/safety/ContentSafetyActions', () => ({ __esModule: true, default: () => null }))
   jest.doMock('@/hooks/useHiddenContent', () => ({ useHiddenContent: () => ({ hidden: false, unhide: jest.fn() }) }))
+  ;({ QueryClient, QueryClientProvider } = require('@tanstack/react-query'))
   ;({ act, createElement } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
   ;({ ProfileTravelGrid } = require('@/components/screens/profile/ProfileTravelGrid'))
@@ -85,14 +88,14 @@ describe('author-list collapsed feedback geometry across independent rows', () =
       host.style.width = cols === 1 ? '390px' : '1440px'
       document.body.appendChild(host)
       const root = createRoot(host)
-      await act(async () => root.render(createElement(ProfileTravelGrid, {
+      await act(async () => root.render(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(ProfileTravelGrid, {
         currentData: travels,
         styles: createProfileScreenStyles({ colors: { background: '#fff' }, contentPadding: 12, gapSize: 8,
           isDesktopWeb: cols > 1, maxContentWidth: 1280 }),
         isCardsSingleColumn: cols === 1, gridColumns: cols, gapSize: 8, isMobileDevice: cols === 1,
         userId: '7', isSuperuser: false, activeTab: 'travels', handleDeleteMyTravel: jest.fn(),
         width: cols === 1 ? 390 : 1440, removingTravelId: null,
-      })))
+      }))))
       try {
         const footers = Array.from(host.querySelectorAll<HTMLElement>('[data-testid="travel-moderation-feedback"]'))
         expect(footers).toHaveLength(travels.length)
@@ -150,14 +153,14 @@ describe('author-list collapsed feedback geometry across independent rows', () =
       host.style.width = '1440px'
       document.body.appendChild(host)
       const root = createRoot(host)
-      await act(async () => root.render(createElement(ProfileTravelGrid, {
+      await act(async () => root.render(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(ProfileTravelGrid, {
         currentData,
         styles: createProfileScreenStyles({ colors: { background: '#fff' }, contentPadding: 12, gapSize: 8,
           isDesktopWeb: true, maxContentWidth: 1280 }),
         isCardsSingleColumn: false, gridColumns: 2, gapSize: 8, isMobileDevice: false,
         userId: '7', isSuperuser: false, activeTab: 'travels', handleDeleteMyTravel: jest.fn(),
         width: 1440, removingTravelId: null,
-      })))
+      }))))
       const footers = Array.from(host.querySelectorAll<HTMLElement>('[data-testid="travel-moderation-feedback"]'))
       const floors = footers.map((footer) => pixels(footer, 'minHeight'))
       const edges = footers.map(verticalEdges)
