@@ -227,3 +227,22 @@ describe('games media publication contract', () => {
     expect(key).not.toEqual(gameQueryKeys.routeTasks(route.dataUrl, route.id, 147))
   })
 })
+
+describe('game query keys (#4267)', () => {
+  it('keeps every game query under one root and gives each read its own segment', () => {
+    const keys: readonly (readonly unknown[])[] = [
+      gameQueryKeys.mediaManifest(),
+      gameQueryKeys.coloringSheetIndex('/index.json'),
+      gameQueryKeys.routeTasks('/route.json', 'route', 201),
+      gameQueryKeys.activities('ru'),
+      gameQueryKeys.activity('quiz-belarus', 'ru'),
+      gameQueryKeys.activitiesFor('travel', '201', 'ru', false),
+      gameQueryKeys.payload('quiz', 'quiz-belarus', '1', 'ru'),
+    ]
+    expect(keys).toHaveLength(Object.keys(gameQueryKeys).length)
+    // Один корень: реестр блокировок в стартовом бандле знает игры одной строкой.
+    expect(new Set(keys.map(key => key[0]))).toEqual(new Set(['games']))
+    // Свой второй сегмент: инвалидация или чтение одного запроса не задевает соседний.
+    expect(new Set(keys.map(key => key[1])).size).toBe(keys.length)
+  })
+})
