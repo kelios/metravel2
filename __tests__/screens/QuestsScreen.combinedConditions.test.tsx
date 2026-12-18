@@ -54,9 +54,10 @@ const mockQuests: QuestMeta[] = [
 const ids = () => mockContentProps.questsAll.map((q) => q.id);
 const conditions = () => (mockContentProps.conditions ? buildQuestCatalogConditions(mockContentProps.conditions) : []);
 
-const chooseKrakow = async (screen: Awaited<ReturnType<typeof render>>) => {
+// #4000: счётчик города считает активную подборку — «Для детей» оставляет в Кракове один квест.
+const chooseKrakow = async (screen: Awaited<ReturnType<typeof render>>, label = 'Краков, 2 квеста') => {
     await fireEvent.press(screen.getByTestId('quests-country-toggle-PL'));
-    await fireEvent.press(screen.getByLabelText('Краков, 2 квеста'));
+    await fireEvent.press(screen.getByLabelText(label));
 };
 
 beforeEach(async () => {
@@ -85,7 +86,7 @@ it('«Для детей», затем Краков — тот же резуль�
     await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
     await act(async () => { mockContentProps.onShowKids?.(); });
     await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids', 'warsaw-mermaid-kids']));
-    await chooseKrakow(screen);
+    await chooseKrakow(screen, 'Краков, 1 квест');
     await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids']));
 });
 
@@ -113,6 +114,8 @@ it('пустое пересечение остаётся пустым с дву�
     await act(async () => { mockContentProps.onShowKids?.(); });
     await waitFor(() => expect(conditions()).toHaveLength(2));
     expect(mockContentProps.questsAll).toEqual([]);
+    // Выбранный город с нулём в подборке остаётся в сайдбаре и честно показывает ноль (#4000).
+    expect(screen.getByLabelText('Минск, 0 квестов')).toBeTruthy();
 
     await act(async () => { await mockContentProps.onResetFilters(); });
     await waitFor(() => expect(mockContentProps.questsAll).toHaveLength(4));
@@ -134,7 +137,7 @@ it('подборка сохраняет область карты, а выбор
     await waitFor(() => expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID));
     expect(mockContentProps.isMapAreaActive).toBe(true);
 
-    await chooseKrakow(screen);
+    await chooseKrakow(screen, 'Краков, 1 квест');
     await waitFor(() => expect(mockContentProps.placeId).toBe('7'));
     expect(mockContentProps.isMapAreaActive).toBe(false);
     expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID);

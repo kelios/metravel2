@@ -199,7 +199,8 @@ describe.each([false, true])('completed by others (mobile=%s)', (mobile) => {
         if (mobile) await fireEvent.press(getByTestId('open-filters'));
         // Страны свёрнуты при входе: город виден после раскрытия его страны.
         await fireEvent.press(getByTestId('quests-country-toggle-BY'));
-        await fireEvent.press(getByLabelText('Минск, 4 квеста'));
+        // #4000: счётчик города — квесты подборки в нём, столько же карточек даст выбор.
+        await fireEvent.press(getByLabelText('Минск, 2 квеста'));
         // Город — второе условие: подборка остаётся, выдача — её квесты в Минске.
         await waitFor(() => expect(mockContentProps.placeId).toBe('minsk'));
         expect(mockContentProps.sliceId).toBe(COMPLETED_BY_OTHERS_FILTER_ID);
@@ -330,9 +331,9 @@ it('holds a restored personal slice until auth is resolved', async () => {
     expect(mockContentProps.selectedCityId).toBe(COMPLETED_FILTER_ID);
 });
 
-it('keeps city counts independent of the personal filters and intersects the two (#3605)', async () => {
-    // Regression control карточки: счётчики и состав городов не должны
-    // зависеть от того, что игрок уже прошёл; выбор города сужает личный срез.
+it('counts cities inside the personal filter and intersects the two (#3605, #4000)', async () => {
+    // Город не пропадает из-за пройденного, но его счётчик — квесты активного
+    // личного среза: ровно столько карточек показывает выбор города (#4000).
     signIn();
     const { getByLabelText, getByTestId } = await render(<QuestsScreen />);
     await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
@@ -342,7 +343,7 @@ it('keeps city counts independent of the personal filters and intersects the two
 
     // Страны свёрнуты при входе: город виден после раскрытия его страны.
     await fireEvent.press(getByTestId('quests-country-toggle-BY'));
-    await fireEvent.press(getByLabelText('Минск, 4 квеста'));
+    await fireEvent.press(getByLabelText('Минск, 2 квеста'));
     await waitFor(() => expect(mockContentProps.placeId).toBe('minsk'));
     expect(mockContentProps.questsAll.map((q) => q.id)).toEqual(['walked-one', 'walked-two']);
     expect(await AsyncStorage.getItem(STORAGE_SELECTED_CITY)).toBe(`minsk&${COMPLETED_FILTER_ID}`);

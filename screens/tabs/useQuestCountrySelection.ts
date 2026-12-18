@@ -18,6 +18,29 @@ export function countQuestCountry(group: QuestCountryGroup, cityQuestCountById: 
     return group.cities.reduce((total, city) => total + (cityQuestCountById[city.id] || 0), 0);
 }
 
+/**
+ * #4000: сайдбар не обещает мест, выбор которых в активной подборке даст пустую выдачу:
+ * город с нулём скрыт, страна без городов — тоже. Выбранные город или страна остаются,
+ * чтобы активный выбор было видно. Без изменений возвращается тот же массив.
+ */
+export function keepCountedQuestCountryGroups(
+    groups: QuestCountryGroup[],
+    cityQuestCountById: Record<string, number>,
+    selectedId: string | null,
+): QuestCountryGroup[] {
+    const selectedCountryCode = parseCountrySelectionId(selectedId);
+    let narrowed = false;
+    const kept: QuestCountryGroup[] = [];
+    for (const group of groups) {
+        const cities = group.code === selectedCountryCode
+            ? group.cities
+            : group.cities.filter((city) => (cityQuestCountById[city.id] || 0) > 0 || city.id === selectedId);
+        if (cities.length !== group.cities.length) narrowed = true;
+        if (cities.length > 0) kept.push(cities === group.cities ? group : { ...group, cities });
+    }
+    return narrowed ? kept : groups;
+}
+
 export type SelectedQuestCountry<TQuest> = {
     code: string;
     name: string;
@@ -127,15 +150,20 @@ export function useQuestCountrySelection<TQuest>(
         setExpandedCountryCodes((prev) => ({ ...prev, [code]: !prev[code] }));
     }, []);
 
-    const toggleAllCountryGroups = useCallback(() => {
-        if (!areAllCountryGroupsCollapsed) {
+    const setAllCountryGroupsExpanded = useCallback((expand: boolean) => {
+        if (!expand) {
             setExpandedCountryCodes({});
             return;
         }
         const expanded: Record<string, boolean> = {};
         for (const group of countryGroups) expanded[group.code] = true;
         setExpandedCountryCodes(expanded);
-    }, [areAllCountryGroupsCollapsed, countryGroups]);
+    }, [countryGroups]);
+
+    const toggleAllCountryGroups = useCallback(
+        () => setAllCountryGroupsExpanded(areAllCountryGroupsCollapsed),
+        [areAllCountryGroupsCollapsed, setAllCountryGroupsExpanded],
+    );
 
     return {
         countryGroups,
@@ -145,5 +173,7 @@ export function useQuestCountrySelection<TQuest>(
         areAllCountryGroupsCollapsed,
         toggleCountryGroup,
         toggleAllCountryGroups,
+        /** Для сайдбара, который показывает не все группы (#4000): решение «развернуть/свернуть» — по видимым. */
+        setAllCountryGroupsExpanded,
     };
 }

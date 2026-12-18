@@ -28,6 +28,15 @@ export function intersectQuestCatalogResults<T extends { id: string }>(params: {
 }
 
 /**
+ * #4000: счётчик места (город, «Рядом») — число карточек, которое даст его выбор при
+ * активной подборке, то же пересечение, что и выдача. Поиск не учитывается: сайдбар
+ * от строки поиска не зависит (#1826), а поиск снимается отдельным условием.
+ */
+export function countQuestCatalogPlace(placeQuests: { id: string }[] | undefined, sliceQuests: readonly { id: string }[] | null): number {
+    return intersectQuestCatalogResults({ placeQuests: placeQuests ?? [], sliceQuests, searchQuests: null, wholeCatalog: false }).length;
+}
+
+/**
  * Условия выдачи для ряда «снять по одному» (#3605): экран отдаёт данные и действия,
  * подписи строит ленивый `questCatalogConditions.ts`.
  */

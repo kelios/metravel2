@@ -62,12 +62,12 @@ import { canRankQuestsByRating } from '@/utils/questRatingOrder';
 import type { QuestSortOrder } from './questsShared';
 import { useQuestCatalogHandoff } from './useQuestCatalogHandoff';
 import { useQuestCatalogSelection, type QuestCatalogRouteSelection } from './useQuestCatalogSelection';
-import { countQuestCountry, useQuestCountrySelection } from './useQuestCountrySelection';
+import { countQuestCountry, keepCountedQuestCountryGroups, useQuestCountrySelection } from './useQuestCountrySelection';
 import { useQuestCatalogSearchQuery } from './useQuestCatalogSearchQuery';
 import { useQuestCatalogViewMode } from './useQuestCatalogViewMode';
 import { useQuestCatalogUrlSync } from './useQuestCatalogUrlSync';
 import { useQuestCatalogHead } from './useQuestCatalogHead';
-import { intersectQuestCatalogResults, type QuestCatalogConditionsModel } from './questCatalogResults';
+import { countQuestCatalogPlace, intersectQuestCatalogResults, type QuestCatalogConditionsModel } from './questCatalogResults';
 import { useQuestCatalogOrder, useQuestCatalogSearchAnalytics, useQuestCatalogSearchResult } from './useQuestCatalogEngines';
 import { translate as i18nT } from '@/i18n'
 import type { SupportedLocale } from '@/i18n/config'
@@ -182,9 +182,8 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         activeCountryCode,
         selectedCountry,
         collapsedCountryCodes,
-        areAllCountryGroupsCollapsed,
         toggleCountryGroup: handleToggleCountryGroup,
-        toggleAllCountryGroups: handleToggleAllCountryGroups,
+        setAllCountryGroupsExpanded,
     } = useQuestCountrySelection(placeId, CITIES, cityQuests);
     // Выбранная тематическая подборка (#2377) по реестру, без окна сезона:
     // сохранённый выбор темы вне её сезона остаётся валидным срезом.
@@ -372,26 +371,11 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         [themeSlices],
     );
 
-    const nearbyCount = useMemo(() => {
-        if (!userLoc || !ALL_QUESTS.length) return null;
-        return filterNearbyQuests(ALL_QUESTS, userLoc, nearbyRadiusKm).length;
-    }, [userLoc, nearbyRadiusKm, ALL_QUESTS]);
-
-    // Каталог собран из самих квестов, поэтому у каждого города счётчик заведомо
-    // больше нуля — отдельный отсев «городов без квестов» больше не нужен.
-    const cityQuestCountById = useMemo(() => {
-        const counts: Record<string, number> = {};
-        for (const city of CITIES) {
-            counts[city.id] = cityQuests[city.id]?.length || 0;
-        }
-        if (nearbyCount != null) counts[NEARBY_ID] = nearbyCount;
-        counts[KIDS_FILTER_ID] = kidsQuests.length;
-        counts[BIKE_FILTER_ID] = bikeQuests.length;
-        for (const slice of themeSlices) counts[slice.selectionId] = slice.quests.length;
-        counts[REVIEWED_FILTER_ID] = reviewedQuests.length;
-        Object.assign(counts, personalSlices.counts);
-        return counts;
-    }, [CITIES, nearbyCount, cityQuests, kidsQuests.length, bikeQuests.length, themeSlices, reviewedQuests.length, personalSlices]);
+    const nearbyQuests = useMemo(
+        () => (userLoc && ALL_QUESTS.length ? filterNearbyQuests(ALL_QUESTS, userLoc, nearbyRadiusKm) : null),
+        [userLoc, nearbyRadiusKm, ALL_QUESTS],
+    );
+    const nearbyCount = nearbyQuests?.length ?? null;
 
     // #3605: выдача — пересечение места, подборки и поиска (`questCatalogResults`).
     const placeQuests: (QuestMeta & { _distanceKm?: number })[] = useMemo(() => {
@@ -412,6 +396,31 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         if (selectedTheme) return themeSlices.find((slice) => slice.theme === selectedTheme)?.quests ?? filterQuestsByTheme(ALL_QUESTS, selectedTheme);
         return personalSlices.sliceFor(sliceId) ?? EMPTY_QUESTS;
     }, [sliceId, kidsQuests, bikeQuests, reviewedQuests, selectedTheme, themeSlices, ALL_QUESTS, personalSlices]);
+    // #4000: подборки считаются по всему каталогу, места — в активной подборке тем же
+    // пересечением, что и выдача: число у города равно числу карточек после его выбора.
+    const cityQuestCountById = useMemo(() => {
+        const counts: Record<string, number> = {};
+        for (const city of CITIES) counts[city.id] = countQuestCatalogPlace(cityQuests[city.id], sliceQuests);
+        if (nearbyQuests) counts[NEARBY_ID] = countQuestCatalogPlace(nearbyQuests, sliceQuests);
+        counts[KIDS_FILTER_ID] = kidsQuests.length;
+        counts[BIKE_FILTER_ID] = bikeQuests.length;
+        for (const slice of themeSlices) counts[slice.selectionId] = slice.quests.length;
+        counts[REVIEWED_FILTER_ID] = reviewedQuests.length;
+        Object.assign(counts, personalSlices.counts);
+        return counts;
+    }, [CITIES, nearbyQuests, cityQuests, sliceQuests, kidsQuests.length, bikeQuests.length, themeSlices, reviewedQuests.length, personalSlices]);
+    const sidebarCountryGroups = useMemo(
+        () => keepCountedQuestCountryGroups(citiesByCountry, cityQuestCountById, canonicalPlaceId),
+        [citiesByCountry, cityQuestCountById, canonicalPlaceId],
+    );
+    // «Развернуть/Свернуть все» — по видимым странам: скрытая подборкой раскрытая страна
+    // иначе держала бы «Свернуть все» над целиком свёрнутым списком (#4000).
+    const areSidebarCountryGroupsCollapsed = sidebarCountryGroups.length > 0
+        && sidebarCountryGroups.every((group) => collapsedCountryCodes[group.code]);
+    const handleToggleAllSidebarCountryGroups = useCallback(
+        () => setAllCountryGroupsExpanded(areSidebarCountryGroupsCollapsed),
+        [setAllCountryGroupsExpanded, areSidebarCountryGroupsCollapsed],
+    );
     const questsAll = useMemo(() => (dataLoaded ? intersectQuestCatalogResults({
         placeQuests, sliceQuests, searchQuests: searchResult?.quests ?? null,
         wholeCatalog: placeId === ALL_QUESTS_ID && !activeMapAreaCenter,
@@ -632,26 +641,26 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         showCompletedFilter: personalSlices.showCompletedFilter,
         showCompletedByOthersFilter: personalSlices.showCompletedByOthersFilter,
         showUncompletedFilter: personalSlices.showUncompletedFilter,
-        areAllCountryGroupsCollapsed,
+        areAllCountryGroupsCollapsed: areSidebarCountryGroupsCollapsed,
         collapsedCountryCodes,
-        citiesByCountry,
+        citiesByCountry: sidebarCountryGroups,
         cityQuestCountById,
         spacingMd: spacing.md,
         onSelectCity: handleSelectCity,
         onSetViewMode: handleSetViewMode,
         onToggleCountryGroup: handleToggleCountryGroup,
-        onToggleAllCountryGroups: handleToggleAllCountryGroups,
+        onToggleAllCountryGroups: handleToggleAllSidebarCountryGroups,
     };
 
-    const sidebarPreview = useMemo(() => Platform.OS === 'web' && discovery?.view === 'catalog' && citiesByCountry.length > 0 ? (
+    const sidebarPreview = useMemo(() => Platform.OS === 'web' && discovery?.view === 'catalog' && sidebarCountryGroups.length > 0 ? (
         <View testID="quests-sidebar-preview">
-            {citiesByCountry.map((group) => (
+            {sidebarCountryGroups.map((group) => (
                 <Text key={group.code} testID={`quests-country-preview-${group.code}`}>
                     {`${group.name} ${countQuestCountry(group, cityQuestCountById)}`}
                 </Text>
             ))}
         </View>
-    ) : null, [citiesByCountry, cityQuestCountById, discovery]);
+    ) : null, [sidebarCountryGroups, cityQuestCountById, discovery]);
     const sidebar = (
         <Suspense fallback={usesFilterDrawer ? null : sidebarPreview}>
             <QuestsSidebar

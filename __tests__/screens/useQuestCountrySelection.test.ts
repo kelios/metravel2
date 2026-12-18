@@ -4,8 +4,10 @@
  */
 import { act, renderHook } from '@testing-library/react-native'
 
+import { countQuestCatalogPlace } from '@/screens/tabs/questCatalogResults'
 import {
     groupQuestCitiesByCountry,
+    keepCountedQuestCountryGroups,
     resolveQuestCountrySelection,
     useQuestCountrySelection,
 } from '@/screens/tabs/useQuestCountrySelection'
@@ -130,5 +132,33 @@ describe('useQuestCountrySelection — раскрытие', () => {
         expect(Object.values(result.current.collapsedCountryCodes).some(Boolean)).toBe(false)
         await act(() => result.current.toggleAllCountryGroups())
         expect(result.current.areAllCountryGroupsCollapsed).toBe(true)
+    })
+})
+
+describe('счётчики мест в подборке (#4000)', () => {
+    const groups = groupQuestCitiesByCountry(CITIES)
+    const slice = [{ id: 'minsk-b' }, { id: 'krakow-a' }]
+    const counts = Object.fromEntries(CITIES.map((city) => [city.id, countQuestCatalogPlace(QUESTS_BY_CITY[city.id], slice)]))
+    const shape = (narrowed: ReturnType<typeof groupQuestCitiesByCountry>) =>
+        narrowed.map((group) => [group.code, group.cities.map((city) => city.id)])
+
+    it('считает квесты места, попавшие в подборку; без подборки — все квесты места', () => {
+        expect(counts).toEqual({ '1': 1, '2': 0, '10': 1, '20': 0, '30': 0 })
+        expect(countQuestCatalogPlace(QUESTS_BY_CITY['1'], null)).toBe(2)
+        expect(countQuestCatalogPlace(undefined, slice)).toBe(0)
+    })
+
+    it('прячет города и страны без квестов подборки, выбранный город остаётся', () => {
+        expect(shape(keepCountedQuestCountryGroups(groups, counts, null))).toEqual([['BY', ['1']], ['PL', ['10']]])
+        expect(shape(keepCountedQuestCountryGroups(groups, counts, '20'))).toEqual([['BY', ['1']], ['AT', ['20']], ['PL', ['10']]])
+    })
+
+    it('выбранная целиком страна остаётся со всеми городами', () => {
+        expect(shape(keepCountedQuestCountryGroups(groups, counts, '__country__:BY'))).toEqual([['BY', ['2', '1']], ['PL', ['10']]])
+    })
+
+    it('без сужения возвращает тот же массив групп', () => {
+        const full = Object.fromEntries(CITIES.map((city) => [city.id, QUESTS_BY_CITY[city.id].length]))
+        expect(keepCountedQuestCountryGroups(groups, full, null)).toBe(groups)
     })
 })
