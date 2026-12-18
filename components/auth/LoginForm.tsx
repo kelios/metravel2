@@ -46,6 +46,8 @@ import { usePreferAppleSignIn } from '@/hooks/usePreferAppleSignIn';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { webTouchScrollStyle } from '@/utils';
 import { buildExplicitLoginHref, buildRegistrationHref, isArticleSaveAuthChoice, readAuthEntryRedirect, resolvePostAuthPath } from '@/utils/authNavigation';
+import { goBackOrReplace } from '@/utils/backNavigation';
+import { isLoginRecoveryMode, loginHrefWithRecoveryMode } from '@/utils/loginRecoveryRoute';
 import { translate as i18nT } from '@/i18n'
 import { getUserFriendlyNetworkError, isNetworkError } from '@/utils/networkErrorHandler';
 import { authFailureText } from '@/utils/authFailure';
@@ -91,13 +93,7 @@ export default function Login() {
     const passwordRef = useRef<TextInputInstance>(null);
     const forgotPasswordRef = useRef<ViewInstance>(null);
     const restoreForgotFocus = useRef(false);
-    const [showPasswordRecovery, setShowPasswordRecovery] = useState(false);
-    useEffect(() => {
-        if (!showPasswordRecovery && restoreForgotFocus.current) {
-            restoreForgotFocus.current = false;
-            forgotPasswordRef.current?.focus();
-        }
-    }, [showPasswordRecovery]);
+    const openedRecoveryFromLogin = useRef(false);
     const mountedRef = useRef(true);
 
     useEffect(() => {
@@ -112,13 +108,43 @@ export default function Login() {
     // #2898: на web согласие даётся действием входа (уведомление рядом с кнопками),
     // native оставляет явную галку #2132 до решения по App Review.
     const terms = useAuthTermsAcceptance({ consentByAction: Platform.OS === 'web' });
-    const { redirect: routerRedirect, intent, subject, choose } = useLocalSearchParams<{ redirect?: string; intent?: string; subject?: string; choose?: string }>();
+    const { redirect: routerRedirect, intent, subject, choose, mode } = useLocalSearchParams<{
+        redirect?: string;
+        intent?: string;
+        subject?: string;
+        choose?: string;
+        mode?: string | string[];
+    }>();
     const redirect = readAuthEntryRedirect('/login', routerRedirect);
-    // Статический HTML /login и /registration собран без query: заголовок по намерению —
-    // только после гидратации, иначе текст h1 расходится с SSR (#418).
+    // Статический HTML /login собран без query. И намерение, и шаг восстановления
+    // (`?mode=recover`) появляются после гидратации, иначе h1 расходится с SSR (#418).
     const hydrationReady = useHydrationReady();
+    // Адрес — источник шага: push даёт отдельную запись истории (refresh и Back),
+    // а не локальный флаг, который F5 стирает.
+    const recoveryRequested = Platform.OS === 'web' && isLoginRecoveryMode(mode);
+    const showPasswordRecovery = recoveryRequested && hydrationReady;
+    useEffect(() => {
+        if (!showPasswordRecovery) openedRecoveryFromLogin.current = false;
+        if (!showPasswordRecovery && restoreForgotFocus.current) {
+            restoreForgotFocus.current = false;
+            forgotPasswordRef.current?.focus();
+        }
+    }, [showPasswordRecovery]);
+    const openPasswordRecovery = () => {
+        const search = typeof window !== 'undefined' ? window.location.search : '';
+        const href = loginHrefWithRecoveryMode(search, true) as Parameters<typeof router.push>[0];
+        openedRecoveryFromLogin.current = true;
+        router.push(href);
+    };
+    const closePasswordRecovery = () => {
+        restoreForgotFocus.current = true;
+        const search = typeof window !== 'undefined' ? window.location.search : '';
+        const href = loginHrefWithRecoveryMode(search, false);
+        if (openedRecoveryFromLogin.current) goBackOrReplace(router, href);
+        else router.replace(href as Parameters<typeof router.replace>[0]);
+    };
     const authChoiceClient = React.useSyncExternalStore(subscribeToAuthChoiceClient, readAuthChoiceClient, readAuthChoiceServer);
-    const showArticleChoice = authChoiceClient && Platform.OS === 'web' && choose === '1'
+    const showArticleChoice = authChoiceClient && Platform.OS === 'web' && !recoveryRequested && choose === '1'
         && isArticleSaveAuthChoice(intent, redirect);
     const intentCopy = useMemo(
         () => (hydrationReady || showArticleChoice ? resolveAuthIntentCopy(intent, subject, redirect) : null),
@@ -311,9 +337,12 @@ export default function Login() {
         onSubmit: handleLogin,
     });
 
-    const title = i18nT('auth:components.auth.LoginForm.vhod_v_metravel_akkaunt_marshruty_i_hochu_po_bf2420aa');
-    const description =
-        i18nT('auth:components.auth.LoginForm.voydite_v_akkaunt_metravel_chtoby_sohranyat__2df803f3');
+    const title = recoveryRequested
+        ? `${i18nT('authStatic:passwordRecovery.title')} | MeTravel`
+        : i18nT('auth:components.auth.LoginForm.vhod_v_metravel_akkaunt_marshruty_i_hochu_po_bf2420aa');
+    const description = recoveryRequested
+        ? i18nT('authStatic:passwordRecovery.instructions')
+        : i18nT('auth:components.auth.LoginForm.voydite_v_akkaunt_metravel_chtoby_sohranyat__2df803f3');
     const busy = isSubmitting || submitted || googleBusy || facebookBusy || appleBusy;
     // #2132: без согласия с условиями все способы входа видимы, но неактивны.
     const authLocked = busy || !terms.accepted;
@@ -324,7 +353,7 @@ export default function Login() {
         <>
             {isFocused ? (
                 <InstantSEO
-                    headKey="login"
+                    headKey={recoveryRequested ? 'login-recovery' : 'login'}
                     title={title}
                     description={description}
                     canonical={canonical}
@@ -384,10 +413,7 @@ export default function Login() {
                                     <PasswordRecoveryForm
                                         initialEmail={values.email}
                                         requestReset={sendPassword}
-                                        onBack={() => {
-                                            restoreForgotFocus.current = true;
-                                            setShowPasswordRecovery(false);
-                                        }}
+                                        onBack={closePasswordRecovery}
                                     />
                                 ) : <>
                                 {/* ---------- header ---------- */}
@@ -547,7 +573,7 @@ export default function Login() {
                                 <Pressable
                                     ref={forgotPasswordRef}
                                     onPress={Platform.OS === 'web'
-                                        ? () => setShowPasswordRecovery(true)
+                                        ? openPasswordRecovery
                                         : () => void handleResetPassword(values.email)}
                                     disabled={busy}
                                     style={({ pressed }) => [

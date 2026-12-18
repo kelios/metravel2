@@ -346,6 +346,39 @@ describe('useBreadcrumbModel', () => {
 
   // #1725: экран, которого нет в навигации, — результат перехода, и крошка
   // «Главная › …» на нём обязана быть.
+  it('names password recovery in the login crumb trail and keeps auth params (#4007)', async () => {
+    ;(Platform.OS as string) = 'web'
+    usePathname.mockReturnValue('/login')
+    useLocalSearchParams.mockReturnValue({ mode: 'recover', redirect: '/map', intent: 'favorite' })
+
+    const { result } = await renderHook(() => useBreadcrumbModel(), { wrapper })
+
+    await waitFor(() => {
+      expect(result.current.currentTitle).toBe('Восстановление пароля')
+    })
+    expect(result.current.showBreadcrumbs).toBe(true)
+    expect(result.current.items).toEqual([
+      { label: 'Вход', path: '/login?redirect=%2Fmap&intent=favorite' },
+      {
+        label: 'Восстановление пароля',
+        path: '/login?redirect=%2Fmap&intent=favorite&mode=recover',
+      },
+    ])
+    expect(result.current.backToPath).toBe('/login?redirect=%2Fmap&intent=favorite')
+  })
+
+  it('keeps the native login crumb when a recovery query is present', async () => {
+    usePathname.mockReturnValue('/login')
+    useLocalSearchParams.mockReturnValue({ mode: 'recover' })
+
+    const { result } = await renderHook(() => useBreadcrumbModel(), { wrapper })
+
+    await waitFor(() => expect(result.current).toBeTruthy())
+    expect(result.current.items).toEqual([{ label: 'Вход', path: '/login' }])
+    expect(result.current.currentTitle).toBe('Вход')
+    expect(result.current.backToPath).toBe('/')
+  })
+
   it.each(['/metravel', '/login', '/articles'])(
     'builds a single crumb under Home for entered-only page %s',
     async (path) => {

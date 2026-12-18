@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native'
+import { createElement, useEffect, useId, useRef, useState } from 'react'
+import { Platform, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
 import FormFieldWithValidation from '@/components/forms/FormFieldWithValidation'
@@ -58,15 +58,29 @@ export default function PasswordRecoveryForm({ initialEmail, onBack, requestRese
   }
 
   const emailLabel = i18nT('auth:components.auth.LoginForm.email_c5e1625d')
+  const title = i18nT('authStatic:passwordRecovery.title')
+  const titleStyle = { margin: 0, fontSize: 24, lineHeight: 30, fontWeight: '800' as const, color: colors.text }
 
   return (
     <View testID="password-recovery-step" style={styles.container}>
-      <Text
-        style={{ margin: 0, fontSize: 24, lineHeight: 30, fontWeight: '800', color: colors.text }}
-        {...webAccessibilityProps({ role: 'heading', 'aria-level': 1 })}
-      >
-        {i18nT('authStatic:passwordRecovery.title')}
-      </Text>
+      {Platform.OS === 'web' ? (
+        createElement('h1', {
+          style: {
+            margin: 0,
+            fontSize: 24,
+            lineHeight: '30px',
+            fontWeight: 800,
+            color: colors.text,
+          },
+        }, title)
+      ) : (
+        <Text
+          style={titleStyle}
+          {...webAccessibilityProps({ role: 'heading', 'aria-level': 1 })}
+        >
+          {title}
+        </Text>
+      )}
       <Text nativeID={hintId} style={[styles.hint, { color: colors.textMuted }]}>
         {i18nT('authStatic:passwordRecovery.instructions')}
       </Text>

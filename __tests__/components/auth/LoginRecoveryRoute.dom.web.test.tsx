@@ -1,0 +1,128 @@
+/** @jest-environment jsdom */
+import type { Root } from 'react-dom/client'
+
+let act: typeof import('react').act
+let createElement: typeof import('react').createElement
+let createRoot: typeof import('react-dom/client').createRoot
+let within: typeof import('@testing-library/dom').within
+let LoginForm: typeof import('@/components/auth/LoginForm').default
+
+const sendPassword = jest.fn()
+const push = jest.fn()
+const replace = jest.fn()
+const back = jest.fn()
+let canGoBack = false
+const params: Record<string, string | string[]> = {}
+
+beforeAll(() => {
+  jest.resetModules()
+  jest.doMock('react-native', () => jest.requireActual('react-native-web'))
+  jest.doMock('@expo/vector-icons/Feather', () => {
+    const React = require('react')
+    const { Text } = require('react-native')
+    return ({ name }: { name: string }) => React.createElement(Text, null, name)
+  })
+  jest.doMock('@/components/auth/GoogleSignInButton', () => () => null)
+  jest.doMock('@/components/auth/AppleSignInButton', () => () => null)
+  jest.doMock('@/components/auth/FacebookAuthFlow', () => () => null)
+  jest.doMock('@/context/AuthContext', () => ({
+    useAuth: () => ({
+      login: jest.fn(),
+      loginWithGoogle: jest.fn(),
+      loginWithApple: jest.fn(),
+      sendPassword,
+      isAuthenticated: false,
+    }),
+  }))
+  jest.doMock('expo-router', () => {
+    const React = require('react')
+    const { Text } = require('react-native')
+    return {
+      Link: ({ children }: { children: unknown }) => React.createElement(Text, null, children),
+      useRouter: () => ({ push, replace, back, canGoBack: () => canGoBack }),
+      useLocalSearchParams: () => params,
+      usePathname: () => '/login',
+      useIsFocused: () => true,
+    }
+  })
+  ;({ act, createElement } = require('react'))
+  ;({ createRoot } = require('react-dom/client'))
+  ;({ within } = require('@testing-library/dom'))
+  LoginForm = require('@/components/auth/LoginForm').default
+})
+
+describe('login password recovery route', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  const renderForm = async () => {
+    await act(async () => {
+      root.render(createElement(LoginForm))
+    })
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    canGoBack = false
+    for (const key of Object.keys(params)) delete params[key]
+    window.history.replaceState(null, '', '/login')
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(async () => {
+    await act(async () => root.unmount())
+    container.remove()
+  })
+
+  it('names recovery in the heading and tab title and does not request a reset', async () => {
+    window.history.replaceState(null, '', '/login?redirect=%2Fmap&intent=favorite')
+    await renderForm()
+    const view = within(container)
+
+    expect(view.getByRole('heading', { level: 1, name: 'С возвращением' })).toBeTruthy()
+    await act(async () => {
+      view.getByRole('button', { name: 'Забыли пароль?' }).click()
+    })
+
+    expect(push).toHaveBeenCalledWith('/login?redirect=%2Fmap&intent=favorite&mode=recover')
+    expect(sendPassword).not.toHaveBeenCalled()
+
+    params.mode = 'recover'
+    params.redirect = '/map'
+    window.history.replaceState(null, '', '/login?redirect=%2Fmap&mode=recover')
+    await renderForm()
+
+    expect(view.getByRole('heading', { level: 1, name: 'Восстановление пароля' })).toBeTruthy()
+    expect(view.queryByRole('heading', { name: 'С возвращением' })).toBeNull()
+    expect(document.title).toBe('Восстановление пароля | MeTravel')
+    const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? ''
+    expect(canonical.endsWith('/login')).toBe(true)
+    expect(canonical).not.toContain('mode=')
+    expect(sendPassword).not.toHaveBeenCalled()
+
+    canGoBack = true
+    await act(async () => {
+      view.getByRole('button', { name: 'Вернуться ко входу' }).click()
+    })
+    expect(back).toHaveBeenCalledTimes(1)
+    expect(replace).not.toHaveBeenCalled()
+    expect(sendPassword).not.toHaveBeenCalled()
+  })
+
+  it('replaces a direct recovery link with login even when the previous page exists', async () => {
+    canGoBack = true
+    params.mode = 'recover'
+    window.history.replaceState(null, '', '/login?mode=recover&redirect=%2Fmap&choose=1')
+    await renderForm()
+
+    await act(async () => {
+      within(container).getByRole('button', { name: 'Вернуться ко входу' }).click()
+    })
+
+    expect(replace).toHaveBeenCalledWith('/login?redirect=%2Fmap&choose=1')
+    expect(back).not.toHaveBeenCalled()
+    expect(sendPassword).not.toHaveBeenCalled()
+  })
+})

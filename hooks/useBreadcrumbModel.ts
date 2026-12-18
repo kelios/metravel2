@@ -24,6 +24,7 @@ import type { PublicTrip } from '@/api/publicTrips';
 import { queryKeys } from '@/api/queryKeys';
 import { normalizeTravelRouteSegment } from '@/utils/travelRouteSegment';
 import { getFirstSearchParamValue, normalizeInternalReturnPath } from '@/utils/navigationReturnPath';
+import { isLoginRecoveryMode, loginScreenHref } from '@/utils/loginRecoveryRoute';
 import { splitInternalReturnTarget } from '@/utils/catalogResultsHref';
 import { parseQuestLocaleRoute } from '@/utils/questLocalePath';
 import { localizeQuestCatalogHref } from '@/utils/questLocaleHubs';
@@ -129,6 +130,12 @@ function normalizePathname(pathname: string | null | undefined) {
 function normalizeSlugPart(value: string | null) {
   if (!value) return null;
   return String(value).trim().split('#')[0].split('%23')[0] || null;
+}
+
+function readLoginQueryValue(globalParams: object, localParams: object, key: string): string {
+  const fromGlobal = getFirstSearchParamValue((globalParams as Record<string, unknown>)[key]).trim();
+  if (fromGlobal) return fromGlobal;
+  return getFirstSearchParamValue((localParams as Record<string, unknown>)[key]).trim();
 }
 
 function getResolvedPathname(pathname: string | null | undefined) {
@@ -263,6 +270,13 @@ export function useBreadcrumbModel(): BreadcrumbModel {
   const returnTo = globalParams.returnTo ?? localParams.returnTo;
   const isBookDetail = Platform.OS === 'web' && resolvedPathname.startsWith('/books/');
   const hydrated = useHydrationReady({clientOnly: !isBookDetail});
+  // Static /login HTML has no query. The recovery crumb waits out hydration (#418).
+  const recoveryShellReady = useHydrationReady();
+  const loginRedirectParam = readLoginQueryValue(globalParams, localParams, 'redirect');
+  const loginIntentParam = readLoginQueryValue(globalParams, localParams, 'intent');
+  const loginSubjectParam = readLoginQueryValue(globalParams, localParams, 'subject');
+  const loginChooseParam = readLoginQueryValue(globalParams, localParams, 'choose');
+  const loginModeParam = readLoginQueryValue(globalParams, localParams, 'mode');
   const booksBackHref = isBookDetail && hydrated
     ? catalogueReturnHref({theme: globalParams.theme ?? localParams.theme, country: globalParams.country ?? localParams.country})
     : '/books';
@@ -530,13 +544,37 @@ export function useBreadcrumbModel(): BreadcrumbModel {
       // только переходом, значит вернуться должно быть куда (#1725). Кабинетные
       // коллекции со своей шапкой сюда не попадают — у них свой «Назад».
       if (INFO_ROUTES.has(p) || needsGlobalBackAffordance(p, hasFilterQuery)) {
-        const items: BreadcrumbModelItem[] = [{ label: pageContextTitle, path: p }];
+        let items: BreadcrumbModelItem[] = [{ label: pageContextTitle, path: p }];
+        // #4007: /login?mode=recover is its own named step. /login returns here,
+        // before the generic multi-segment trail.
+        if (
+          p === '/login'
+          && Platform.OS === 'web'
+          && recoveryShellReady
+          && isLoginRecoveryMode(loginModeParam)
+        ) {
+          const preserved = {
+            redirect: loginRedirectParam,
+            intent: loginIntentParam,
+            subject: loginSubjectParam,
+            choose: loginChooseParam,
+          };
+          items = [
+            { ...items[0], path: loginScreenHref(preserved, false) },
+            {
+              label: i18nT('authStatic:passwordRecovery.title'),
+              path: loginScreenHref(preserved, true),
+            },
+          ];
+        }
+        const currentTitle = items[items.length - 1]?.label || pageContextTitle;
+        const parent = items.length >= 2 ? items[items.length - 2] : undefined;
         return {
           items,
           depth: items.length + 1,
-          currentTitle: pageContextTitle,
+          currentTitle,
           pageContextTitle: i18nT('shared:hooks.useBreadcrumbModel.glavnaya_6804642b'),
-          backToPath: '/',
+          backToPath: parent?.path ?? '/',
           showBreadcrumbs: true,
         };
       }
@@ -876,7 +914,7 @@ export function useBreadcrumbModel(): BreadcrumbModel {
       backToPath,
       showBreadcrumbs: computed.length >= 1,
     };
-  }, [activeLocale, t, booksBackHref, bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData]);
+  }, [activeLocale, t, booksBackHref, bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData, recoveryShellReady, loginRedirectParam, loginIntentParam, loginSubjectParam, loginChooseParam, loginModeParam]);
 }
 
 export default useBreadcrumbModel;
