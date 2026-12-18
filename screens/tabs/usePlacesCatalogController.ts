@@ -130,8 +130,8 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   }, [requestCatalogScope])
   const {
     categoryLabelFallbacks, categoryScopeStatus, collectionCounts, firstPage, isScopeLoading,
-    legacyCategoryResolutionPending, legacyCountryFacets, placesQuery, resetList, retryCategoryScope, retryScope,
-    scope, scopeStatus, selectedCategoryValues,
+    countryMenuScope, countryMenuStatus, legacyCategoryResolutionPending, legacyCountryFacets,
+    placesQuery, resetList, retryCategoryScope, retryCountryMenu, retryScope, scope, scopeStatus, selectedCategoryValues,
   } = usePlacesCatalogQueries({
     q: appliedQuery || undefined,
     categories: selectedCategories,
@@ -142,6 +142,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     enabled: queryReady,
     showCollections: showCollections && hasMeasuredWidth,
     scopeRequested: explicitCategories !== undefined || scopeRequested,
+    countryMenuOpen: countryMenuVisible,
   })
 
   const visiblePlaces = useMemo(
@@ -183,9 +184,13 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   })
   const catalogTotal = scope?.count ?? 0
   const categoryFacets = useMemo(() => scope?.categoryFacets ?? [], [scope])
-  const countryFacets = useMemo(() => scope?.countryFacets ?? [], [scope])
+  // Меню стран — до фильтра страны. Подпись выбранной страны остаётся на
+  // суженном объёме: единственная фасета там и есть выбранная страна.
+  const countryFacets = useMemo(() => countryMenuScope?.countryFacets ?? [], [countryMenuScope])
+  const countryMenuTotal = countryMenuScope?.count ?? 0
+  const countryMenuCountsReady = countryMenuScope !== undefined
   const displayCategories = scope?.categoryFacets ?? firstPage?.categoryFacets ?? categoryFacets
-  const displayCountries = legacyCountryFacets ?? scope?.countryFacets ?? firstPage?.countryFacets ?? countryFacets
+  const displayCountries = legacyCountryFacets ?? scope?.countryFacets ?? firstPage?.countryFacets ?? []
   const currentCountry = selectedCountry
     ? displayCountries.find((country) =>
         placesCountryValue(country).toLowerCase() === selectedCountry.toLowerCase() || country.name === selectedCountry,
@@ -345,6 +350,9 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     activeCategoryTitle: getActiveCategoryTitle(selectedCategoryValues, selectedCategoryLabels),
     appliedQuery,
     catalogTotal,
+    countryMenuCountsReady,
+    countryMenuStatus,
+    countryMenuTotal,
     categoryQuery,
     categoryScopeStatus,
     collectionCards,
@@ -375,6 +383,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     isScopeLoading,
     scopeStatus,
     retryCategoryScope,
+    retryCountryMenu,
     retryScope,
     requestCatalogScope,
     loadErrorDescription: getCatalogLoadErrorDescription(placesQuery.error),

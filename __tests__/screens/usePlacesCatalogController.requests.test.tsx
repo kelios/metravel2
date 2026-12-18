@@ -386,7 +386,8 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     await act(() => result.current.handleSelectCountry('pl'))
     await tick(1)
     expect(result.current.showLoadedCounts).toBe(false)
-    expect(result.current.countryFacets).toEqual([])
+    // Меню не ждёт суженный страной объём: уже известные страны запроса остаются.
+    expect(result.current.countryFacets).toEqual(CATALOG_FACETS.countryFacets)
     expect(result.current.scopeStatus).toBe('loading')
     expect(mockedFetch).toHaveBeenCalledTimes(2)
     nextList.resolve({ ...FILTERED_PAGE, places: [], count: 0 })
@@ -395,6 +396,81 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     expect(callParams(2)).toEqual({ page: 1, perPage: 1, lang: 'ru', country: 'pl' })
     expect(result.current.catalogTotal).toBe(0)
     expect(result.current.showLoadedCounts).toBe(true)
+    expect(result.current.countryFacets).toEqual(CATALOG_FACETS.countryFacets)
+  })
+
+  it('keeps a matching country visible when the selected country has no hits for the new query', async () => {
+    mockParams = { category: '', country: 'pl', q: 'Wieliczka' }
+    const polandMiss = { places: [] as PlacesCatalogPage['places'], count: 0, categoryFacets: [], countryFacets: [] }
+    const belarusHit: PlacesCatalogPage = {
+      places: makePlaces(1, 11),
+      count: 11,
+      categoryFacets: [],
+      countryFacets: [{ id: null, code: 'by', name: 'Беларусь', count: 11 }],
+    }
+    mockedFetch.mockImplementation(async (params) => (
+      params.country ? polandMiss : params.q === 'Криницы' ? belarusHit : CATALOG_PAGE
+    ))
+
+    const { result } = await renderController()
+    await settle()
+    expect(result.current.selectedCountry).toBe('pl')
+
+    await act(() => result.current.handleQueryChange('Криницы'))
+    await settle()
+    expect(result.current.query).toBe('Криницы')
+    expect(result.current.selectedCountry).toBe('pl')
+    expect(result.current.catalogTotal).toBe(0)
+    expect(result.current.totalCount).toBe(0)
+
+    await act(() => result.current.setCountryMenuVisible(true))
+    await settle()
+
+    expect(result.current.query).toBe('Криницы')
+    expect(result.current.selectedCountry).toBe('pl')
+    expect(result.current.selectedCountryLabel).not.toBe('Беларусь')
+    expect(result.current.catalogTotal).toBe(0)
+    expect(result.current.totalCount).toBe(0)
+    expect(result.current.countryFacets).toEqual(belarusHit.countryFacets)
+    expect(result.current.countryMenuTotal).toBe(11)
+    expect(result.current.countryMenuCountsReady).toBe(true)
+    expect(mockedFetch.mock.calls.some(([params]) =>
+      params.q === 'Криницы' && params.country == null && params.perPage === 1 && params.categories == null,
+    )).toBe(true)
+    expect(mockedFetch.mock.calls.some(([params]) =>
+      params.q === 'Криницы' && params.country === 'pl' && params.perPage === 20,
+    )).toBe(true)
+    expect(mockSetParams).not.toHaveBeenCalledWith(expect.objectContaining({ country: '' }))
+  })
+
+  it('country menu retry re-reads only the unfiltered-by-country scope, not the narrowed one', async () => {
+    mockParams = { category: '', country: 'pl', q: 'Криницы' }
+    const polandMiss = { places: [] as PlacesCatalogPage['places'], count: 0, categoryFacets: [], countryFacets: [] }
+    const belarusHit = { count: 11, categoryFacets: [], countryFacets: [{ id: null, code: 'by', name: 'Беларусь', count: 11 }] }
+    let menuScopeFails = true
+    mockedFetch.mockImplementation(async (params) => {
+      if (params.country) return polandMiss
+      if (menuScopeFails) throw timeoutError()
+      return { ...belarusHit, places: makePlaces(1, 1) }
+    })
+    const { result } = await renderController()
+    await settle()
+    await act(() => result.current.setCountryMenuVisible(true))
+    await settle()
+    expect(result.current.countryMenuStatus).toBe('error')
+    expect(result.current.scopeStatus).toBe('ready')
+    expect(result.current.countryMenuCountsReady).toBe(false)
+    const callsBeforeRetry = mockedFetch.mock.calls.length
+
+    menuScopeFails = false
+    await act(() => result.current.retryCountryMenu())
+    await settle()
+    const retryCalls = mockedFetch.mock.calls.slice(callsBeforeRetry).map(([params]) => params)
+    expect(retryCalls).toEqual([{ page: 1, perPage: 1, lang: 'ru', q: 'Криницы' }])
+    expect(result.current.countryMenuStatus).toBe('ready')
+    expect(result.current.countryFacets).toEqual(belarusHit.countryFacets)
+    expect(result.current.countryMenuTotal).toBe(11)
+    expect(result.current.catalogTotal).toBe(0)
   })
 
   it.each(['ready', 'error'] as const)('hides the previous %s facet state during search debounce', async (previousStatus) => {

@@ -66,6 +66,8 @@ type PlacesCatalogQueriesInput = {
   sort: PlacesCatalogSort
   lang: SupportedLocale
   collections: readonly CategoryCollection[]
+  /** Меню стран открыто и ему нужен объём поиска без фильтра страны. */
+  countryMenuOpen?: boolean
 }
 
 const CATALOG_STALE_MS = 5 * 60 * 1000
@@ -118,7 +120,7 @@ const primeCatalogProjections = (
   )
 }
 
-export function usePlacesCatalogQueries({ q, categories, country, sort, lang, collections, enabled, showCollections, scopeRequested = true }: PlacesCatalogQueriesInput) {
+export function usePlacesCatalogQueries({ q, categories, country, sort, lang, collections, enabled, showCollections, scopeRequested = true, countryMenuOpen = false }: PlacesCatalogQueriesInput) {
   const queryClient = useQueryClient()
   const listParams = useMemo<PlacesCatalogListParams>(() => ({
     q,
@@ -165,6 +167,15 @@ export function usePlacesCatalogQueries({ q, categories, country, sort, lang, co
   const scopeQuery = useQuery<PlacesCatalogScope>({
     ...catalogScopeOptions(scopeParams),
     enabled: (query) => scopeRequested && listReady && (hasCategoryFilter || query.state.data === undefined),
+  })
+
+  // Фасеты стран в ответе уже сужены выбранной страной (#4045). Меню читает
+  // тот же текст поиска без страны и только когда открыто: закрытое меню
+  // не запускает второй расчёт на каждый ввод.
+  const countryMenuParams = useMemo(() => ({ q, lang }), [q, lang])
+  const countryMenuQuery = useQuery<PlacesCatalogScope>({
+    ...catalogScopeOptions(countryMenuParams),
+    enabled: (query) => enabled && countryMenuOpen && Boolean(country) && listReady && query.state.data === undefined,
   })
 
   // Old links can name the country rather than carry its code. An empty search
@@ -249,6 +260,24 @@ export function usePlacesCatalogQueries({ q, categories, country, sort, lang, co
     if (listReady && !scopeQuery.isFetching) void scopeQuery.refetch()
     else if (placesQuery.isError && !placesQuery.isFetching) void placesQuery.refetch()
   }
+  // Повтор меню перечитывает только то, что упало у меню: готовый суженный
+  // объём рядом не пересчитывается.
+  const retryCountryMenu = () => {
+    if (!country) return retryScope()
+    if (!enabled) return
+    if (countryMenuQuery.isError && !countryMenuQuery.isFetching) void countryMenuQuery.refetch()
+    else if (placesQuery.isError && !placesQuery.isFetching) void placesQuery.refetch()
+  }
+  const countryMenuScope = country && enabled ? countryMenuQuery.data : undefined
+  const countryMenuStatus = !country
+    ? scopeStatus
+    : countryMenuScope !== undefined
+      ? 'ready' as const
+      : countryMenuOpen && (countryMenuQuery.isError || placesQuery.isError)
+        ? 'error' as const
+        : countryMenuOpen
+          ? 'loading' as const
+          : 'idle' as const
   return {
     collectionCounts: collectionCountsQuery.data || selectedCollectionCountsQuery.data || currentRefinement
       ? { ...collectionCountsQuery.data, ...selectedCollectionCountsQuery.data, ...currentRefinement }
@@ -268,6 +297,9 @@ export function usePlacesCatalogQueries({ q, categories, country, sort, lang, co
     categoryLabelFallbacks,
     firstPage,
     legacyCountryFacets: needsLegacyCountryLabel ? legacyCountryScope?.countryFacets : undefined,
+    countryMenuScope: country ? countryMenuScope : scope,
+    countryMenuStatus,
+    retryCountryMenu,
     selectedCategoryValues,
     resetList,
     scope,

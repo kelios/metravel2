@@ -86,6 +86,9 @@ export default function PlacesScreen() {
     categoryScopeStatus,
     collectionCards,
     countryFacets,
+    countryMenuCountsReady,
+    countryMenuStatus,
+    countryMenuTotal,
     countryMenuVisible,
     filteredCategoryFacets,
     filtersOpen,
@@ -105,8 +108,7 @@ export default function PlacesScreen() {
     urlParamsApplied,
     isResultsRefreshing,
     hasResultCount,
-    scopeStatus,
-    retryScope,
+    retryCountryMenu,
     requestCatalogScope,
     loadErrorDescription,
     loadMoreFailed,
@@ -565,8 +567,8 @@ export default function PlacesScreen() {
 
             <PlacesCountryMenu
               visible={countryMenuVisible} selectedCountry={selectedCountry} selectedCountryLabel={selectedCountryLabel}
-              countryFacets={countryFacets} catalogTotal={catalogTotal} showLoadedCounts={showLoadedCounts}
-              scopeStatus={scopeStatus} onRetry={retryScope}
+              countryFacets={countryFacets} catalogTotal={countryMenuTotal} showLoadedCounts={countryMenuCountsReady}
+              scopeStatus={countryMenuStatus} onRetry={retryCountryMenu}
               onShow={() => setCountryMenuVisible(true)} onDismiss={() => setCountryMenuVisible(false)}
               onSelect={handleSelectCountry} styles={styles} colors={colors}
             />
@@ -872,8 +874,8 @@ export default function PlacesScreen() {
         <View style={styles.compactCountryAnchor}>
           <PlacesCountryMenu compact
             visible={countryMenuVisible} selectedCountry={selectedCountry} selectedCountryLabel={selectedCountryLabel}
-            countryFacets={countryFacets} catalogTotal={catalogTotal} showLoadedCounts={showLoadedCounts}
-            scopeStatus={scopeStatus} onRetry={retryScope}
+            countryFacets={countryFacets} catalogTotal={countryMenuTotal} showLoadedCounts={countryMenuCountsReady}
+            scopeStatus={countryMenuStatus} onRetry={retryCountryMenu}
             onShow={() => setCountryMenuVisible(true)} onDismiss={() => setCountryMenuVisible(false)}
             onSelect={handleSelectCountry} styles={styles} colors={colors}
           />
