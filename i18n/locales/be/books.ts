@@ -18,6 +18,11 @@ export const books = {
   "museumResolution": "Мінімальная шчыльнасць ілюстрацый: {{ppi}} ppi.",
   "museumAccessNote": "Уключаны месцы для індывідуальных наведвальнікаў, у тым ліку з індывідуальным білетам на экскурсію. Перад паездкай праверце расклад і ўмовы ўваходу на сайце музея.",
   "museumShowAll": "Усе месцы ({{count}})",
+  "museumSearch": "Пошук па польскай назве",
+  "museumSearchClear": "Скінуць пошук",
+  "museumSearchEmpty": "Нічога не знойдзена",
+  "museumSearchCount": "Знойдзена: {{count}}",
+  "museumOfficialSource": "Афіцыйны сайт",
 
   "questQrKicker": "Квэст MeTravel",
   "questQrOffer": "Бясплатна, без гіда",

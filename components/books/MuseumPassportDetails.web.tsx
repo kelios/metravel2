@@ -1,6 +1,7 @@
-import React,{useEffect} from 'react';
+import React,{useEffect,useId,useState} from 'react';
 import type {MuseumPassport} from '@/data/travelBooks/schema/museumPassports';
 import {formatNumber,getActiveLocale} from '@/i18n';
+import {getSafeExternalUrl} from '@/utils/safeExternalUrl';
 import {trackReadyBookEvent} from '@/utils/growthFunnelAnalytics';
 import {BooksFrame} from './BooksFrame';
 import {formatArtifactSize} from './bookArtifacts';
@@ -8,6 +9,7 @@ import {useBookCopy} from './bookCopy';
 import {catalogCss,editionCss} from './booksStyles.web';
 import {EditionAccordion,EditionIcon,scrollToAnchor} from './edition/EditionParts.web';
 import CatalogueBackLink from './catalog/CatalogueBackLink.web';
+import {officialMuseumUrls} from './krakowMuseumOfficialSources';
 import {pageCountPhrase} from './edition/editionModel';
 
 const [readingFile,...printFiles]=[
@@ -18,13 +20,25 @@ const [readingFile,...printFiles]=[
 ] as const;
 type PassportFile=typeof readingFile|typeof printFiles[number];
 
+const normalizeMuseumQuery=(value:string)=>value.toLocaleLowerCase('pl').normalize('NFD')
+  .replace(/\p{M}/gu,'').replace(/ł/g,'l').trim().replace(/\s+/g,' ');
+
 export default function MuseumPassportDetails({passport}:{passport:MuseumPassport}){
   const t=useBookCopy();
-  const contents=(museums:MuseumPassport['museums'])=>museums.map(museum=><li key={museum.number}>
+  const searchId=useId();
+  const [query,setQuery]=useState('');
+  const needle=normalizeMuseumQuery(query);
+  const matches=needle?passport.museums.filter(museum=>normalizeMuseumQuery(museum.title).includes(needle)):null;
+  const contents=(museums:MuseumPassport['museums'])=>museums.map(museum=>{
+    const official=passport.slug==='krakow-museum-passport'?getSafeExternalUrl(officialMuseumUrls.get(museum.title),{allowRelative:false,allowProtocolRelative:false}):'';
+    return <li key={museum.number} value={museum.number}>
     <span className="rbe-route-n">{formatNumber(museum.number)}</span>
-    <a className="rbe-route-t rbe-link" href={`${passport.read.uri}#page=${museum.page}`} onClick={previewOpened} lang="pl">{museum.title}</a>
+    <div className="rbe-route-t">
+      <a className="rbe-link" href={`${passport.read.uri}#page=${museum.page}`} onClick={previewOpened} lang="pl">{museum.title}</a>
+      {official&&<div><a className="rbe-link" href={official}>{t('museumOfficialSource')}<span className="rbe-sr"> · <span lang="pl">{museum.title}</span></span></a></div>}
+    </div>
     <span className="rbe-route-p">{t('routePage',{page:formatNumber(museum.page)})}</span>
-  </li>);
+  </li>;});
   const previewOpened=()=>trackReadyBookEvent('ReadyBookPreviewOpened',passport,getActiveLocale());
   const download=(key:PassportFile[0])=>trackReadyBookEvent('ReadyBookDownloadRequested',passport,getActiveLocale(),{artifactPurpose:key,artifactComponent:key==='stickers'?'stickers':key==='wrapCover'?'cover':'body'});
   const fileOption=([key,title,hint]:PassportFile)=><li className="rbe-path" key={key}>
@@ -36,7 +50,7 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
   useEffect(()=>{trackReadyBookEvent('ReadyBookViewed',passport,getActiveLocale());},[passport]);
   return <BooksFrame title={passport.title} path={`/books/${passport.slug}`} description={passport.summary} heading={false}>
     <div className="rbe rmd">
-      <style>{editionCss+catalogCss}</style>
+      <style>{editionCss+catalogCss+'.rmd-search{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:.5rem;padding:.6rem;min-width:0;max-width:100%}'}</style>
       <section className="rbe-hero rbc-hero" aria-labelledby="museum-passport-title">
         <div className="rbc-hero-art rmd-hero-art">
           <img src={passport.cover.uri} alt={t('coverAlt',{title:passport.title})} width={420} height={594} decoding="async"/>
@@ -72,7 +86,13 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
         <p className="rbe-lead">{t('museumAccessNote')}</p>
         <ol className="rbe-route">{contents(passport.museums.slice(0,12))}</ol>
         {passport.museums.length>12&&<EditionAccordion title={t('museumShowAll',{count:formatNumber(passport.museumCount)})}>
-          <ol className="rbe-route" start={13}>{contents(passport.museums.slice(12))}</ol>
+          <label htmlFor={searchId}>{t('museumSearch')}</label>
+          <div className="rbe-cta">
+            <input id={searchId} className="rmd-search" type="search" value={query} onChange={event=>setQuery(event.currentTarget.value)}/>
+            {query&&<button className="rbe-btn rbe-btn-secondary" type="button" onClick={()=>{setQuery('');document.getElementById(searchId)?.focus();}}>{t('museumSearchClear')}</button>}
+          </div>
+          <p role="status">{matches?.length===0?t('museumSearchEmpty'):matches?t('museumSearchCount',{count:formatNumber(matches.length)}):''}</p>
+          <ol className="rbe-route" start={matches?undefined:13}>{contents(matches??passport.museums.slice(12))}</ol>
         </EditionAccordion>}
       </section>
       <CatalogueBackLink/>

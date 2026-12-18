@@ -64,3 +64,59 @@ it('offers a direct A4 reading action and puts print disclosure before the print
     artifactPurpose:'booklet',artifactComponent:'body',
   });
 });
+
+it('searches all Polish titles and resets without losing passport numbering or PDF anchors',()=>{
+  const base=museumPassportFixture();
+  const passport={...base,museums:base.museums.map((museum,index)=>index===0?{...museum,title:'Muzeum Łąki'}:museum)};
+  const {container}=render(<MuseumPassportDetails passport={passport}/>);
+  const disclosure=container.querySelector('details')!;
+  disclosure.open=true;
+  const search=within(disclosure).getByRole('searchbox',{name:translate('books:museumSearch')});
+  fireEvent.change(search,{target:{value:'laki'}});
+  const first=within(disclosure).getByRole('link',{name:'Muzeum Łąki'});
+  expect(first.closest('li')?.value).toBe(1);
+  expect(first.getAttribute('href')).toBe(`${passport.read.uri}#page=${passport.museums[0].page}`);
+  fireEvent.change(search,{target:{value:'13'}});
+  expect(within(disclosure).getByRole('link',{name:'Muzeum 13'}).closest('li')?.value).toBe(13);
+  fireEvent.change(search,{target:{value:'no such title'}});
+  expect(within(disclosure).getByRole('status').textContent).toBe(translate('books:museumSearchEmpty'));
+  disclosure.open=false;
+  expect(screen.getByRole('link',{name:'Muzeum Łąki'})).toBeTruthy();
+  disclosure.open=true;
+  expect((search as HTMLInputElement).value).toBe('no such title');
+  fireEvent.click(within(disclosure).getByRole('button',{name:translate('books:museumSearchClear')}));
+  expect(document.activeElement).toBe(search);
+  expect(container.querySelectorAll('ol.rbe-route > li')).toHaveLength(13);
+});
+
+it('renders verified official sites separately from the original PDF destinations',()=>{
+  const base=museumPassportFixture();
+  const names=['Zamek Królewski na Wawelu','Muzeum Książąt Czartoryskich','Podziemia Rynku'];
+  const expected=['https://wawel.krakow.pl/co-zwiedzac','https://mnk.pl/oddzialy/czartoryscy/','https://muzeumkrakowa.pl/oddzialy/rynek-podziemny'];
+  const passport={...base,slug:'krakow-museum-passport',museums:base.museums.map((museum,index)=>({...museum,title:names[index]??museum.title}))};
+  render(<MuseumPassportDetails passport={passport}/>);
+  names.forEach((name,index)=>{
+    const pdf=screen.getByRole('link',{name,exact:true});
+    const official=within(pdf.closest('li')!).getByRole('link',{name:new RegExp(translate('books:museumOfficialSource'))});
+    expect(pdf.getAttribute('href')).toBe(`${passport.read.uri}#page=${passport.museums[index].page}`);
+    expect(official.getAttribute('href')).toBe(expected[index]);
+  });
+  const unverified=screen.getByRole('link',{name:'Muzeum 4'});
+  expect(unverified.closest('li')?.querySelectorAll('a')).toHaveLength(1);
+});
+
+it('matches only rechecked website sources to real passport rows',()=>{
+  const {officialMuseumUrls}=require('@/components/books/krakowMuseumOfficialSources');
+  const catalogue=require('@/data/travelBooks/catalog.json');
+  const edition=catalogue.museumPassports.find((item:{slug:string})=>item.slug==='krakow-museum-passport');
+  const published=new Set(edition.museums.map((museum:{title:string})=>museum.title));
+  expect(officialMuseumUrls.size).toBe(55);
+  for(const [title,raw] of officialMuseumUrls){
+    const url=new URL(raw);
+    expect(published.has(title)).toBe(true);
+    expect(url.protocol).toBe('https:');
+    expect(url.pathname).not.toMatch(/\.pdf$/i);
+  }
+  expect(officialMuseumUrls.has('Muzeum Banksy')).toBe(false);
+  expect(officialMuseumUrls.has('MICET – Muzeum Interaktywne')).toBe(false);
+});

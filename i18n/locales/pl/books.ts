@@ -18,6 +18,11 @@ export const books = {
   "museumResolution": "Minimalna rozdzielczość ilustracji: {{ppi}} ppi.",
   "museumAccessNote": "Uwzględniono miejsca dostępne dla gości indywidualnych, także z indywidualnym biletem na zwiedzanie z przewodnikiem. Przed wyjazdem sprawdź godziny i warunki wejścia na stronie muzeum.",
   "museumShowAll": "Wszystkie miejsca ({{count}})",
+  "museumSearch": "Szukaj według polskiej nazwy",
+  "museumSearchClear": "Wyczyść wyszukiwanie",
+  "museumSearchEmpty": "Nie znaleziono miejsc",
+  "museumSearchCount": "Wyniki: {{count}}",
+  "museumOfficialSource": "Oficjalna strona",
 
   "questQrKicker": "Quest MeTravel",
   "questQrOffer": "Bezpłatnie, bez przewodnika",

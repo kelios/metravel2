@@ -18,6 +18,11 @@ export const books = {
   "museumResolution": "Minimum illustration resolution: {{ppi}} ppi.",
   "museumAccessNote": "Includes places open to individual visitors, including individually ticketed guided visits. Check opening times and admission conditions on the museum website before travelling.",
   "museumShowAll": "All places ({{count}})",
+  "museumSearch": "Search by Polish name",
+  "museumSearchClear": "Clear search",
+  "museumSearchEmpty": "No matching places",
+  "museumSearchCount": "Results: {{count}}",
+  "museumOfficialSource": "Official website",
 
   "questQrKicker": "MeTravel quest",
   "questQrOffer": "Free, without a guide",

@@ -18,6 +18,11 @@ export const books = {
   "museumResolution": "Минимальная плотность иллюстраций: {{ppi}} ppi.",
   "museumAccessNote": "Включены места для индивидуальных посетителей, в том числе с индивидуальным билетом на экскурсию. Перед поездкой проверьте расписание и условия входа на сайте музея.",
   "museumShowAll": "Все места ({{count}})",
+  "museumSearch": "Поиск по польскому названию",
+  "museumSearchClear": "Сбросить поиск",
+  "museumSearchEmpty": "Ничего не найдено",
+  "museumSearchCount": "Найдено: {{count}}",
+  "museumOfficialSource": "Официальный сайт",
 
   "questQrKicker": "Квест MeTravel",
   "questQrOffer": "Бесплатно, без гида",
