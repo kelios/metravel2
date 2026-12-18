@@ -1,4 +1,5 @@
 export const travelGenerated1 = {
+  "components.listTravel.ModernFilters.noOptionsForResults": "Для цих результатів немає варіантів. Змініть запит або зніміть фільтри.",
   "components.travel.details.contentLocaleNotice": "Мова статті: {{language}}.",
   "components.listTravel.DepartureOriginPicker.label": "Відстані від:",
   "components.listTravel.DepartureOriginPicker.choose": "Обрати місто",

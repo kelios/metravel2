@@ -1,7 +1,10 @@
 import React, { memo, useCallback } from 'react'
-import { Modal, Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native'
+import { Modal, Platform, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native'
 import CatalogFilterPanel from '@/components/layout/CatalogFilterPanel'
 import ModernFilters from './ModernFilters'
+import Button from '@/components/ui/Button'
+import { useThemedColors } from '@/hooks/useTheme'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
 import ErrorDisplay from '@/components/ui/ErrorDisplay'
 import type { FilterState as ModernFilterState } from './ModernFilters'
 import type { FilterState } from './utils/listTravelTypes'
@@ -14,6 +17,7 @@ interface SidebarFiltersProps {
   useSharedWebFilters?: boolean
   isMobile: boolean
   filterGroups: TravelFilterGroup[]
+  settledEmptyFacetKeys?: readonly string[]
   filter: FilterState
   onSelect: (groupKey: string, value: any) => void
   total?: number
@@ -43,6 +47,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
     useSharedWebFilters = false,
     isMobile,
     filterGroups,
+    settledEmptyFacetKeys,
     filter,
     onSelect,
     total,
@@ -112,6 +117,16 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
       onSelect('allAuthorsUnpublishedOnly', filter.allAuthorsUnpublishedOnly ? undefined : true)
     }, [filter.allAuthorsUnpublishedOnly, onSelect])
 
+    const colors = useThemedColors()
+    const hasConfirmedEmptyFacets = useSharedWebFilters && !isLoading && !isError &&
+      !hasResultsLoading && !hasResultsError && total === 0 && !!settledEmptyFacetKeys?.length
+    const visibleGroups = hasConfirmedEmptyFacets ? filterGroups.filter((group) => {
+      if (group.options.length || !settledEmptyFacetKeys?.includes(group.key)) return true
+      const value = filter[group.key as keyof FilterState]
+      return Array.isArray(value) ? value.length > 0 : value != null && value !== ''
+    }) : filterGroups
+    const showEmptyHint = hasConfirmedEmptyFacets && visibleGroups.length < filterGroups.length
+
     const filtersElement = isError ? (
       <ErrorDisplay
         message={i18nT('map:hooks.map.useMapFilters.ne_udalos_zagruzit_filtry_4d480f39')}
@@ -126,7 +141,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
       <ModernFilters
         initialViewportWidth={initialViewportWidth}
         useSharedWebFilters={useSharedWebFilters}
-        filterGroups={filterGroups}
+        filterGroups={visibleGroups}
         selectedFilters={filter as unknown as ModernFilterState}
         onFilterChange={handleFilterChange}
         onResetGroup={handleResetGroup}
@@ -192,6 +207,19 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
           closeLabel={i18nT('travel:components.listTravel.ModernFilters.zakryt_filtry_65ea723a')}
           style={isMobile ? undefined : containerStyle}
         >
+          {showEmptyHint && (
+            <View testID="catalog-empty-facets" style={overlayStyles.emptyFacets}>
+              <Text role="status" style={{ color: colors.textSecondary }}>
+                {i18nT('travel:components.listTravel.ModernFilters.noOptionsForResults')}
+              </Text>
+              <Button
+                size="sm"
+                variant="secondary"
+                label={i18nT('map:screens.tabs.PlacesScreen.ochistit_poisk_4f31e8e9')}
+                onPress={() => setSearch('')}
+              />
+            </View>
+          )}
           {filtersElement}
         </CatalogFilterPanel>
       )
@@ -201,6 +229,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
 )
 
 const overlayStyles = StyleSheet.create({
+  emptyFacets: { gap: DESIGN_TOKENS.spacing.xs, marginBottom: DESIGN_TOKENS.spacing.sm, alignItems: 'flex-start' },
   root: {
     flex: 1,
     justifyContent: 'flex-end',

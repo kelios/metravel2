@@ -59,6 +59,7 @@ export interface UseListTravelFacetsReturn {
   facetCounts: FacetCounts
   /** True only before the first facet payload. A refetch keeps the previous counts. */
   facetCountsPending: boolean
+  facetCountsSettled: boolean
 }
 
 export function useListTravelFacets({
@@ -67,7 +68,7 @@ export function useListTravelFacets({
   queryParams,
 }: UseListTravelFacetsProps): UseListTravelFacetsReturn {
   const owner = useQueryOwner()
-  const { data: facetsData, isPending } = useQuery({
+  const { data: facetsData, isPending, isSuccess, isPlaceholderData, isFetching } = useQuery({
     queryKey: [...queryKeys.travelFacets(search, queryParams), owner],
     queryFn: ({ signal }) => fetchTravelFacets(search, queryParams, { signal }),
     enabled,
@@ -80,5 +81,5 @@ export function useListTravelFacets({
   // the catalog race: the dictionary may render until the sheet actually asks.
   const facetCountsPending = enabled && isPending
 
-  return { facetCounts, facetCountsPending }
+  return { facetCounts, facetCountsPending, facetCountsSettled: enabled && isSuccess && !isPlaceholderData && !isFetching }
 }

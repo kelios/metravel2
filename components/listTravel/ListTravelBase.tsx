@@ -257,7 +257,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       window.history.replaceState(window.history.state, '', nextPath);
     }, [debSearch, filter, pathname]);
 
-    const { facetCounts, facetCountsPending } = useListTravelFacets({
+    const { facetCounts, facetCountsPending, facetCountsSettled } = useListTravelFacets({
       enabled: shouldFetchFilterOptions,
       search: debSearch,
       // Счётчики от порядка не зависят: смена сортировки/точки (#2903) их не перезапрашивает.
@@ -803,6 +803,10 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         initialViewportWidth: viewportState.width,
         useSharedWebFilters,
         isMobile: usesOverlaySidebar,
+        settledEmptyFacetKeys: Platform.OS === 'web' && isTravelBy && facetCountsSettled &&
+          showEmptyState && total === 0 && !isError && debSearch.trim()
+          ? Object.keys(facetCounts)
+          : undefined,
         filterGroups,
         filter,
         onSelect: handleFilterSelect,

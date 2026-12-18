@@ -1,4 +1,5 @@
 export const travelGenerated1 = {
+  "components.listTravel.ModernFilters.noOptionsForResults": "Brak opcji dla tych wyników. Zmień zapytanie lub usuń filtry.",
   "components.travel.details.contentLocaleNotice": "Język artykułu: {{language}}.",
   "components.listTravel.DepartureOriginPicker.label": "Odległości od:",
   "components.listTravel.DepartureOriginPicker.choose": "Wybierz miasto",

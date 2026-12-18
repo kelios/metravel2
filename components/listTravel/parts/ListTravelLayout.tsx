@@ -20,6 +20,7 @@ type ListTravelLayoutProps = {
     | 'initialViewportWidth'
     | 'useSharedWebFilters'
     | 'filterGroups'
+    | 'settledEmptyFacetKeys'
     | 'filter'
     | 'onSelect'
     | 'total'

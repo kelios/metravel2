@@ -1,5 +1,6 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { Platform } from 'react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 
 import SidebarFilters from '@/components/listTravel/SidebarFilters';
 
@@ -173,5 +174,37 @@ describe('SidebarFilters publication-status rows', () => {
     expect(lastProps().allAuthorsUnpublishedOnlyValue).toBe(true);
     lastProps().onToggleAllAuthorsUnpublishedOnly();
     expect(onSelect).toHaveBeenCalledWith('allAuthorsUnpublishedOnly', undefined);
+  });
+});
+
+describe('web catalog-owned filter controls', () => {
+  const originalOS = Platform.OS;
+  beforeEach(() => { Platform.OS = 'web'; });
+  afterEach(() => { Platform.OS = originalOS; });
+
+  it('hides only settled known-empty unselected facets, then clears only the query', async () => {
+    const onSelect = jest.fn();
+    const setSearch = jest.fn();
+    const resetFilters = jest.fn();
+    const base = { ...baseProps, useSharedWebFilters: true, onSelect, setSearch, resetFilters,
+      filter: { transports: ['1'] }, settledEmptyFacetKeys: ['month', 'transports'],
+      filterGroups: [
+        { key: 'month', title: 'Месяц', options: [] },
+        { key: 'transports', title: 'Транспорт', options: [] },
+        { key: 'over_nights_stay', title: 'Ночлег', options: [] },
+      ] };
+    const screen = await render(<SidebarFilters {...base} hasResultsLoading />);
+    expect(screen.queryByTestId('catalog-empty-facets')).toBeNull();
+    expect(lastProps().filterGroups).toHaveLength(3);
+    await screen.rerender(<SidebarFilters {...base} />);
+    expect(screen.getByTestId('catalog-empty-facets')).toBeTruthy();
+    expect(lastProps().filterGroups.map(({ key }: { key: string }) => key)).toEqual(['transports', 'over_nights_stay']);
+    await fireEvent.press(screen.getByRole('button', { name: 'Очистить поиск' }));
+    expect(setSearch).toHaveBeenCalledWith('');
+    expect(resetFilters).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+    await screen.rerender(<SidebarFilters {...base} settledEmptyFacetKeys={undefined} />);
+    expect(screen.queryByTestId('catalog-empty-facets')).toBeNull();
+    expect(lastProps().filterGroups).toHaveLength(3);
   });
 });
