@@ -272,4 +272,6 @@ export const sharedStaticResources = {
   "embed.vimeo": "Видео Vimeo",
   "embed.rutube": "Видео Rutube",
   "embed.vk": "Видео ВКонтакте",
+  "catalog.countrySearch": "Найти страну",
+  "catalog.countrySearchEmpty": "Подходящих стран нет",
 } as const

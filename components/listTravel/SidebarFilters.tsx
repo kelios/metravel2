@@ -1,7 +1,8 @@
 import React, { memo, useCallback } from 'react'
 import { Modal, Platform, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native'
 import CatalogFilterPanel from '@/components/layout/CatalogFilterPanel'
-import ModernFilters from './ModernFilters'
+import ModernFilters, { type FilterGroupOptionSlot } from './ModernFilters'
+import CatalogFilterGroupOptions from './filters/CatalogFilterGroupOptions'
 import Button from '@/components/ui/Button'
 import { useThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -127,6 +128,13 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
     }) : filterGroups
     const showEmptyHint = hasConfirmedEmptyFacets && visibleGroups.length < filterGroups.length
 
+    const renderGroupOptions = useCallback<FilterGroupOptionSlot>((props) => (
+      <CatalogFilterGroupOptions
+        {...props}
+        isLoading={isLoading}
+      />
+    ), [isLoading])
+
     const filtersElement = isError ? (
       <ErrorDisplay
         message={i18nT('map:hooks.map.useMapFilters.ne_udalos_zagruzit_filtry_4d480f39')}
@@ -142,6 +150,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
         initialViewportWidth={initialViewportWidth}
         useSharedWebFilters={useSharedWebFilters}
         filterGroups={visibleGroups}
+        renderGroupOptions={renderGroupOptions}
         selectedFilters={filter as unknown as ModernFilterState}
         onFilterChange={handleFilterChange}
         onResetGroup={handleResetGroup}

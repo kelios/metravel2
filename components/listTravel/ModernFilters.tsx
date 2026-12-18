@@ -30,7 +30,7 @@ import {
 } from './filters';
 
 export type { FilterOption, FilterGroup, FilterState } from './filters/types';
-import type { FilterGroup, FilterState } from './filters/types';
+import type { FilterGroup, FilterOption, FilterState } from './filters/types';
 import { translate as i18nT } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { webTitleRef } from '@/utils/webProps'
@@ -79,6 +79,19 @@ function splitModernFilterGroups(filterGroups: FilterGroup[]) {
   };
 }
 
+const getDefaultExpandedGroups = (groups: FilterGroup[]) => new Set(
+  groups.filter(({ key }) => key !== 'sort').slice(0, 2).filter((group) => !group.searchable).map(({ key }) => key),
+);
+
+function animateGroup(values: Record<string, Animated.Value>, key: string, toValue: 0 | 1) {
+  const value = values[key] ?? (values[key] = new Animated.Value(1 - toValue));
+  Animated.timing(value, {
+    toValue,
+    duration: DESIGN_TOKENS.animations.duration.normal,
+    useNativeDriver: false,
+  }).start();
+}
+
 function getModernFiltersResultsText(resultsCount?: number) {
   if (typeof resultsCount !== 'number') return '';
   return `${resultsCount} ${getRouteLabel(resultsCount)}`;
@@ -121,7 +134,14 @@ function getOrderedModernFilterOptions(group: FilterGroup, selectedFilters: Filt
   };
 }
 
+export type FilterGroupOptionSlot = (props: {
+  group: FilterGroup;
+  options: FilterOption[];
+  render: (options: FilterOption[]) => React.ReactNode;
+}) => React.ReactNode;
+
 interface ModernFiltersProps {
+  renderGroupOptions?: FilterGroupOptionSlot;
   initialViewportWidth?: number;
   useSharedWebFilters?: boolean;
   filterGroups: FilterGroup[];
@@ -159,6 +179,7 @@ interface ModernFiltersProps {
 }
 
 const ModernFilters: React.FC<ModernFiltersProps> = memo(({
+  renderGroupOptions,
   initialViewportWidth,
   useSharedWebFilters = false,
   filterGroups,
@@ -213,13 +234,10 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
     if (yearResetRevision === undefined) setLocalYearResetRevision((previous) => previous + 1);
     onClearAll();
   };
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
-    // На десктопе раскрываем первые 2 группы фильтров по умолчанию для улучшения обнаруживаемости.
-    // На мобильном и в overlay-режиме все свёрнуты — экономим место.
-    if (Platform.OS !== 'web' || isNarrowWeb) return new Set<string>();
-    const nonSortGroups = filterGroups.filter(g => g.key !== 'sort');
-    return new Set(nonSortGroups.slice(0, 2).map(g => g.key));
-  });
+  // Keep the first two desktop groups discoverable, but not a searchable long list.
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() =>
+    Platform.OS === 'web' && !isNarrowWeb ? getDefaultExpandedGroups(filterGroups) : new Set(),
+  );
   const [animatedValues] = useState(() =>
     filterGroups.reduce((acc, group) => {
       acc[group.key] = new Animated.Value(1);
@@ -233,40 +251,16 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
     appliedDesktopDefaultsRef.current = true;
     if (isNarrowWeb) return;
 
-    setExpandedGroups((current) => {
-      if (current.size > 0) return current;
-      const nonSortGroups = filterGroups.filter((group) => group.key !== 'sort');
-      return new Set(nonSortGroups.slice(0, 2).map((group) => group.key));
-    });
+    setExpandedGroups((current) => current.size ? current : getDefaultExpandedGroups(filterGroups));
   }, [filterGroups, isNarrowWeb, viewportWidth]);
 
   const toggleGroup = useCallback((groupKey: string) => {
     setExpandedGroups(prev => {
       const next = new Set(prev);
-
-      if (!animatedValues[groupKey]) {
-        animatedValues[groupKey] = new Animated.Value(next.has(groupKey) ? 1 : 0);
-      }
-
-      const animated = animatedValues[groupKey];
-      if (!animated) {
-        return next;
-      }
-
-      if (next.has(groupKey)) {
-        next.delete(groupKey);
-        Animated.timing(animated, {
-          toValue: 0,
-          duration: DESIGN_TOKENS.animations.duration.normal,
-          useNativeDriver: false,
-        }).start();
-      } else {
+      if (next.delete(groupKey)) animateGroup(animatedValues, groupKey, 0);
+      else {
         next.add(groupKey);
-        Animated.timing(animated, {
-          toValue: 1,
-          duration: DESIGN_TOKENS.animations.duration.normal,
-          useNativeDriver: false,
-        }).start();
+        animateGroup(animatedValues, groupKey, 1);
       }
       return next;
     });
@@ -435,31 +429,8 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
             <Pressable
               testID="toggle-all-groups"
               onPress={() => {
-                const allKeys = groupsWithoutSort.map((g) => g.key);
-                const allExpanded = allKeys.every((key) => expandedGroups.has(key));
-                const next = new Set<string>();
-
-                allKeys.forEach((key) => {
-                  if (!animatedValues[key]) {
-                    animatedValues[key] = new Animated.Value(allExpanded ? 1 : 0);
-                  }
-                  const animated = animatedValues[key];
-                  Animated.timing(animated, {
-                    toValue: allExpanded ? 0 : 1,
-                    duration: DESIGN_TOKENS.animations.duration.normal,
-                    useNativeDriver: false,
-                  }).start();
-
-                  if (!allExpanded) {
-                    next.add(key);
-                  }
-                });
-
-                if (allExpanded) {
-                  setExpandedGroups(new Set());
-                } else {
-                  setExpandedGroups(next);
-                }
+                allGroupKeys.forEach((key) => animateGroup(animatedValues, key, areAllGroupsExpanded ? 0 : 1));
+                setExpandedGroups(new Set(areAllGroupsExpanded ? [] : allGroupKeys));
               }}
               style={({ hovered, pressed }) => [
                 styles.toggleAllButton,
@@ -585,6 +556,22 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
             selectedNames,
             selectedSet,
           } = orderedOptionsByGroup[group.key];
+          const renderOptions = (options: FilterOption[]) => options.map(option => {
+            const optionId = String(option.id);
+            const isSelected = selectedSet.has(optionId);
+
+            return (
+              <FilterOptionItem
+                key={option.id}
+                option={option}
+                isSelected={isSelected}
+                isMultiSelect={isMultiSelect}
+                onPress={() => onFilterChange(group.key, option.id)}
+                styles={styles}
+                colors={colors}
+              />
+            );
+          });
           const resetState = getFilterGroupResetState(selectedArray, defaultSelectedFilters?.[group.key]);
 
           return (
@@ -655,7 +642,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                     } as any
                   ]}
                 >
-                  {selectedCount > 0 && (
+                  {selectedCount > 0 && (!group.searchable || selectedNames.length > 0) && (
                     <View
                       style={styles.selectedSummaryRow}
                       accessibilityLabel={i18nT('travel:components.listTravel.ModernFilters.vybrano_value1_08feb12d', { value1: selectedNames.length > 0 ? selectedNames.join(', ') : selectedArray.join(', ') })}
@@ -669,6 +656,9 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                       ))}
                     </View>
                   )}
+                  {group.searchable && renderGroupOptions
+                    ? renderGroupOptions({ group, options: orderedOptions, render: renderOptions })
+                    : renderOptions(orderedOptions)}
                   {isLoading && orderedOptions.length === 0 && (
                     <View
                       testID={`filter-options-loading-${group.key}`}
@@ -685,22 +675,6 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
                       ))}
                     </View>
                   )}
-                  {orderedOptions.map(option => {
-                    const optionId = String(option.id);
-                    const isSelected = selectedSet.has(optionId);
-
-                    return (
-                      <FilterOptionItem
-                        key={option.id}
-                        option={option}
-                        isSelected={isSelected}
-                        isMultiSelect={isMultiSelect}
-                        onPress={() => onFilterChange(group.key, option.id)}
-                        styles={styles}
-                        colors={colors}
-                      />
-                    );
-                  })}
                 </Animated.View>
               )}
             </View>

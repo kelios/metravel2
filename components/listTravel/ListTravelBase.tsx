@@ -481,9 +481,10 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         includeSort: shouldSidebarIncludeSort({ usesOverlaySidebar, isExport }),
         includeProximitySort: isPublicCatalog,
         hideCountries: isTravelBy,
+        searchableCountries: Platform.OS === 'web' && isSiteSearch,
         countryLabel: (country) => countryDisplayName(country, locale),
       }),
-      [options, filter, isTravelBy, facetCounts, facetCountsPending, usesOverlaySidebar, isExport, isPublicCatalog, locale]
+      [options, filter, isTravelBy, facetCounts, facetCountsPending, usesOverlaySidebar, isExport, isPublicCatalog, isSiteSearch, locale]
     );
 
     const relaxedStage = relaxation && relaxation.stage !== 'strict' && relaxation.stage !== 'none'

@@ -10,6 +10,7 @@ export interface FilterGroup {
   options: FilterOption[];
   multiSelect?: boolean;
   icon?: string;
+  searchable?: boolean;
 }
 
 export type FilterState = Record<string, string[]> & {

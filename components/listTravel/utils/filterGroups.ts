@@ -15,6 +15,7 @@ export type TravelFilterGroup = {
   options: FilterOption[];
   multiSelect?: boolean;
   icon?: string;
+  searchable?: boolean;
 };
 
 export type FacetCounts = Record<string, Map<string, number>>;
@@ -27,6 +28,7 @@ type BuildTravelFilterGroupsParams = {
   /** #2903: «Ближе ко мне» / «По релевантности» — только публичный каталог. */
   includeProximitySort?: boolean;
   hideCountries?: boolean;
+  searchableCountries?: boolean;
   /**
    * #3639: справочник приходит раньше счётчиков. Полный список, из которого
    * потом пропадают пустые строки, сдвигает первую категорию на одну строку.
@@ -117,6 +119,7 @@ export const buildTravelFilterGroups = ({
   includeSort = false,
   includeProximitySort = false,
   hideCountries = false,
+  searchableCountries = false,
   facetCountsPending = false,
   countryLabel,
 }: BuildTravelFilterGroupsParams): TravelFilterGroup[] => {
@@ -141,6 +144,7 @@ export const buildTravelFilterGroups = ({
       ),
       multiSelect: true,
       icon: 'globe',
+      ...(searchableCountries ? { searchable: true } : {}),
     });
   }
 

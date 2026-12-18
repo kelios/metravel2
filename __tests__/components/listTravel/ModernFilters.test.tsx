@@ -1,3 +1,4 @@
+import CatalogFilterGroupOptions from '@/components/listTravel/filters/CatalogFilterGroupOptions';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
@@ -93,6 +94,12 @@ describe('ModernFilters Component', () => {
               onFilterChange={mockOnFilterChange}
               onResetGroup={mockOnResetGroup}
               onClearAll={mockOnClearAll}
+              renderGroupOptions={(slot) => (
+                <CatalogFilterGroupOptions
+                  {...slot}
+                  isLoading={Boolean(props.isLoading)}
+                />
+              )}
               {...props}
             />
           </ThemeProvider>
@@ -106,6 +113,63 @@ describe('ModernFilters Component', () => {
       expect(screen.getByRole('checkbox', { name: 'Горы' })).toBeTruthy();
       expect(screen.getByRole('checkbox', { name: 'Самолет' })).toBeTruthy();
       expect(screen.queryByTestId('filters-apply-footer')).toBeNull();
+    });
+
+    it('keeps the long country group collapsed and searches only the visible options (#3998)', async () => {
+      await render(createFrame()({
+        filterGroups: [{
+          key: 'countries', title: 'Страны', searchable: true,
+          options: [{ id: '1', name: 'Польша' }, { id: '2', name: 'Włochy' }],
+        }, ...mockFilterGroups],
+        selectedFilters: { countries: ['1'] },
+      }));
+
+      expect(screen.queryByTestId('filter-country-search')).toBeNull();
+      expect(screen.getByRole('checkbox', { name: 'Горы' })).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Развернуть Страны' }));
+
+      const search = screen.getByTestId('filter-country-search');
+      await fireEvent.changeText(search, '  WLO  ');
+      expect(screen.getByRole('checkbox', { name: 'Włochy' })).toBeTruthy();
+      expect(screen.queryByRole('checkbox', { name: 'Польша' })).toBeNull();
+      expect(mockOnFilterChange).not.toHaveBeenCalled();
+
+      await fireEvent.changeText(search, 'Несуществующая страна');
+      expect(screen.getByText('Подходящих стран нет')).toBeTruthy();
+      await fireEvent.changeText(search, '');
+      expect(screen.getByRole('checkbox', { name: 'Польша' }).props.accessibilityState.checked).toBe(true);
+      await fireEvent.press(screen.getByRole('checkbox', { name: 'Włochy' }));
+      expect(mockOnFilterChange).toHaveBeenCalledWith('countries', '2');
+      await fireEvent.changeText(search, 'WLO');
+      await fireEvent.press(screen.getByRole('button', { name: 'Свернуть Страны' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Развернуть Страны' }));
+      expect(screen.getByTestId('filter-country-search').props.value).toBe('');
+      await fireEvent.changeText(screen.getByTestId('filter-country-search'), 'WLO');
+      await fireEvent.press(screen.getByRole('button', { name: 'Очистить поиск' }));
+      expect(screen.getByTestId('filter-country-search').props.value).toBe('');
+      await fireEvent.press(screen.getByTestId('toggle-all-groups'));
+      expect(screen.getByTestId('filter-country-search')).toBeTruthy();
+      await fireEvent.changeText(screen.getByTestId('filter-country-search'), 'WLO');
+      await fireEvent.press(screen.getByTestId('toggle-all-groups'));
+      expect(screen.queryByTestId('filter-country-search')).toBeNull();
+      await fireEvent.press(screen.getByTestId('toggle-all-groups'));
+      expect(screen.getByTestId('filter-country-search').props.value).toBe('');
+      expect(screen.getByRole('checkbox', { name: 'Польша' })).toBeTruthy();
+    });
+
+    it('never exposes an unresolved country ID; shows a distinct confirmed empty group', async () => {
+      const frame = createFrame();
+      const props = {
+        filterGroups: [{ key: 'countries', title: 'Страны', searchable: true, options: [] }],
+        selectedFilters: { countries: ['987654321'] },
+      };
+      const { rerender } = await render(frame({ ...props, isLoading: true }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Развернуть Страны' }));
+      expect(screen.queryByText('987654321')).toBeNull();
+      expect(screen.queryByText('Подходящих стран нет')).toBeNull();
+      await rerender(frame({ ...props, isLoading: false }));
+      expect(screen.queryByText('987654321')).toBeNull();
+      expect(screen.getByText('Подходящих стран нет')).toBeTruthy();
     });
 
     it('keeps long web option text wrapped beside its own count and 44px control', async () => {
