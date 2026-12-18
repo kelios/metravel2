@@ -1,3 +1,8 @@
+import NavigationArrows from '@/components/travel/NavigationArrows'
+
 export { default as NearTravelListComponent } from '@/components/travel/NearTravelList'
 export { default as PopularTravelListComponent } from '@/components/travel/PopularTravelList'
-export { default as NavigationArrowsComponent } from '@/components/travel/NavigationArrows'
+
+// Native: один бандл, компонент есть сразу. Web-вариант отдаёт его после
+// загрузки чанка «Рядом» (см. travelDetailsSidebarLists.web).
+export const getNavigationArrowsComponent = (): typeof NavigationArrows | null => NavigationArrows

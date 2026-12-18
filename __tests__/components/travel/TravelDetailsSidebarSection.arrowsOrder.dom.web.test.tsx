@@ -18,9 +18,7 @@ let Section: typeof import('@/components/travel/details/sections/TravelDetailsSi
 
 type Travel = { id: number; slug?: string; name?: string }
 let nearResponse: Travel[] = []
-let arrowsLoads = 0
-let releaseArrows: () => void = () => undefined
-const arrowsGate = new Promise<void>((resolve) => { releaseArrows = resolve })
+let arrowsAvailable = true
 
 beforeAll(() => {
   jest.resetModules()
@@ -53,14 +51,11 @@ beforeAll(() => {
         return react.createElement(rn.View, { testID: 'near-list', style: { height: 430 } })
       },
       PopularTravelListComponent: () => react.createElement(rn.View, { testID: 'popular-list', style: { height: 430 } }),
-      // #4309: стрелки приходят через ту же границу, что и списки, и поднимаются
-      // отложенно — как на web, где их код едет в чанке «Рядом».
-      NavigationArrowsComponent: react.lazy(() => {
-        arrowsLoads += 1
-        return arrowsGate.then(() => ({
-          default: () => react.createElement(rn.View, { testID: 'navigation-arrows', style: { height: 160 } }),
-        }))
-      }),
+      // #4309: компонент стрелок отдаёт та же граница, что и списки: на web он
+      // появляется вместе с чанком «Рядом» и берётся синхронно, без Suspense.
+      getNavigationArrowsComponent: () => (arrowsAvailable
+        ? () => react.createElement(rn.View, { testID: 'navigation-arrows', style: { height: 160 } })
+        : null),
     }
   })
   // Переход — прозрачный контейнер: измерение высоты есть у его собственного теста.
@@ -110,22 +105,23 @@ describe('TravelDetailsSidebarSection: стрелки похожих маршр�
     const view = await mount([])
     expect(view.near.nextElementSibling).toBe(view.popular)
     expect(view.arrows).toBeNull()
-    expect(arrowsLoads).toBe(0)
     expect(view.frame.lastElementChild).toBe(view.transition)
     expect(view.transition.childElementCount).toBe(0)
     expect(view.transition.getAttribute('style') ?? '').not.toMatch(/height/)
     await view.unmount()
   })
 
-  it('данные «Рядом»: пока код стрелок не поднят, узла навигации нет; затем стрелки смонтированы после «Популярные»', async () => {
-    const pending = await mount([{ id: 1 }, { id: 7 }, { id: 3 }])
-    expect(arrowsLoads).toBe(1)
-    expect(pending.arrows).toBeNull()
-    expect(pending.transition.querySelector('[role="navigation"]')).toBeNull()
-    expect(pending.near.nextElementSibling).toBe(pending.popular)
-    await pending.unmount()
+  it('данные «Рядом» без компонента стрелок: пустого узла навигации с отступами секции нет', async () => {
+    arrowsAvailable = false
+    const view = await mount([{ id: 1 }, { id: 7 }, { id: 3 }])
+    arrowsAvailable = true
+    expect(view.arrows).toBeNull()
+    expect(view.transition.querySelector('[role="navigation"]')).toBeNull()
+    expect(view.near.nextElementSibling).toBe(view.popular)
+    await view.unmount()
+  })
 
-    releaseArrows()
+  it('данные «Рядом»: соседство near→popular прежнее, стрелки смонтированы после «Популярные»', async () => {
     const view = await mount([{ id: 1 }, { id: 7 }, { id: 3 }])
     expect(view.arrows).not.toBeNull()
     expect(view.transition.querySelector('[role="navigation"]')?.contains(view.arrows)).toBe(true)

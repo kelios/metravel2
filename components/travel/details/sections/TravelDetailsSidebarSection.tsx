@@ -9,7 +9,7 @@ import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTravelDetailsSidebarSectionModel } from '../hooks/useTravelDetailsSidebarSectionModel'
 import {
-  NavigationArrowsComponent,
+  getNavigationArrowsComponent,
   NearTravelListComponent,
   PopularTravelListComponent,
 } from './travelDetailsSidebarLists'
@@ -66,6 +66,7 @@ export const TravelDetailsSidebarSection: React.FC<{
     canRenderHeavy,
     travel,
   })
+  const NavigationArrows = shouldShowNavigationArrows ? getNavigationArrowsComponent() : null
   // Every resize of the settled sidebar frame is reported: `Рядом` may resolve
   // empty or fail, and `Популярные` settles independently, so the section
   // cannot key its reserve on a single "data arrived" event. It must not report
@@ -199,19 +200,17 @@ export const TravelDetailsSidebarSection: React.FC<{
         ) : null}
         {/*
           #4309: код стрелок едет в чанке «Рядом» (см. travelDetailsSidebarLists.web).
-          Граница стоит снаружи обёртки: пока компонент не поднят, в переходе нет
-          и пустого узла навигации с отступами секции.
+          `relatedTravels` приходят только из уже загруженного списка «Рядом»,
+          поэтому компонент к этому моменту есть и встаёт в тот же коммит.
         */}
-        {shouldShowNavigationArrows && (
-          <Suspense fallback={null}>
-            <View
-              style={[styles.sectionContainer, styles.navigationArrowsContainer]}
-              accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelDetailsSidebarSection.navigatsiya_po_pohozhim_marshrutam_cbec0b95')}
-              role="navigation"
-            >
-              <NavigationArrowsComponent currentTravel={travel} relatedTravels={relatedTravels} />
-            </View>
-          </Suspense>
+        {NavigationArrows && (
+          <View
+            style={[styles.sectionContainer, styles.navigationArrowsContainer]}
+            accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelDetailsSidebarSection.navigatsiya_po_pohozhim_marshrutam_cbec0b95')}
+            role="navigation"
+          >
+            <NavigationArrows currentTravel={travel} relatedTravels={relatedTravels} />
+          </View>
         )}
       </TravelDetailsMeasuredFlow>
     </View>
