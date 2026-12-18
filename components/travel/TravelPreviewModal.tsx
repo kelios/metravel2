@@ -74,12 +74,18 @@ const TravelPreviewModal: React.FC<TravelPreviewModalProps> = ({
         return result;
     }, [formData]);
 
+    const previewLabel = i18nT('travel:components.travel.TravelPreviewModal.prevyu_kartochki_2c411aac');
+    const isWeb = Platform.OS === 'web';
+
+    // #4095: на web диалог — сам RNW Modal (роль, aria-modal, ловушка, Escape,
+    // возврат фокуса); имя вешаем на него, вторую роль внутри не заводим.
     return (
         <Modal
             visible={visible}
             transparent
             animationType="fade"
             onRequestClose={onClose}
+            {...(isWeb ? { accessibilityLabel: previewLabel } : null)}
         >
             <View style={styles.overlay}>
                 <Pressable
@@ -90,16 +96,7 @@ const TravelPreviewModal: React.FC<TravelPreviewModalProps> = ({
                 />
                 <View
                     style={styles.modalContent}
-                    accessibilityLabel={i18nT('travel:components.travel.TravelPreviewModal.prevyu_kartochki_2c411aac')}
-                    {...Platform.select({
-                        web: {
-                            // @ts-ignore -- role dialog is a web-only ARIA role not in RN View types
-                            role: 'dialog',
-                            // @ts-ignore -- aria-modal is a web-only ARIA attribute not in RN View types
-                            'aria-modal': true,
-                        },
-                        default: {},
-                    })}
+                    {...(isWeb ? null : { accessibilityLabel: previewLabel })}
                 >
                     <View style={styles.modalHeader}>
                         <Text style={styles.modalTitle}>{i18nT('travel:components.travel.TravelPreviewModal.prevyu_kartochki_2c411aac')}</Text>

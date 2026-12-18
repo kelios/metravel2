@@ -3,7 +3,8 @@ import { renderLocalizedText } from '@/i18n/richText'
 // ✅ УЛУЧШЕНИЕ: Модальное окно настроек фотоальбома
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Platform } from 'react-native';
+import { createPortal } from 'react-dom';
+import { Platform } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import ThemePreview, { type PdfThemeName } from './ThemePreview';
 import PresetSelector from './PresetSelector';
@@ -129,17 +130,13 @@ export default function BookSettingsModal({
 
   const checklistSections = settings.checklistSections || [];
 
-  if (Platform.OS !== 'web') {
-    return null; // Только для web
+  // #4095: окно само держит роль, имя, Escape, ловушку и возврат фокуса.
+  // RNW Modal добавил бы второй безымянный `aria-modal` слой со своей ловушкой.
+  if (Platform.OS !== 'web' || !visible || typeof document === 'undefined') {
+    return null;
   }
 
-  return (
-    <Modal
-      visible={visible}
-      transparent={true}
-      animationType="fade"
-      onRequestClose={onClose}
-    >
+  return createPortal(
       <div
         style={{
           position: 'fixed',
@@ -155,7 +152,7 @@ export default function BookSettingsModal({
           overflowY: 'auto',
           overflowX: 'hidden',
           overscrollBehavior: 'contain',
-          zIndex: 1000,
+          zIndex: 9999,
           transition: 'background-color 0.3s ease',
           isolation: 'isolate',
         }}
@@ -605,8 +602,7 @@ export default function BookSettingsModal({
             onPreviewClick={handlePreview}
           />
         </div>
-      </div>
-
-    </Modal>
+      </div>,
+    document.body,
   );
 }

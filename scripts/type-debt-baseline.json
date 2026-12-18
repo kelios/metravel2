@@ -14,7 +14,7 @@
   "totals": {
     "styleCast": 1080,
     "logicCast": 1000,
-    "tsIgnore": 23,
+    "tsIgnore": 21,
     "tsExpectError": 1,
     "eslintDisable": 23
   },
@@ -29,7 +29,7 @@
     "components": {
       "styleCast": 1000,
       "logicCast": 853,
-      "tsIgnore": 23,
+      "tsIgnore": 21,
       "tsExpectError": 1,
       "eslintDisable": 14
     },
@@ -2355,7 +2355,7 @@
     "components/travel/TravelPreviewModal.tsx": {
       "styleCast": 2,
       "logicCast": 18,
-      "tsIgnore": 2,
+      "tsIgnore": 0,
       "tsExpectError": 0,
       "eslintDisable": 0
     },
