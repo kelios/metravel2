@@ -1,4 +1,4 @@
-import React,{useEffect,useId,useState} from 'react';
+import React,{useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import type {MuseumPassport} from '@/data/travelBooks/schema/museumPassports';
 import {formatNumber,getActiveLocale} from '@/i18n';
 import {getSafeExternalUrl} from '@/utils/safeExternalUrl';
@@ -27,6 +27,13 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
   const t=useBookCopy();
   const searchId=useId();
   const [query,setQuery]=useState('');
+  const searchInput=useRef<HTMLInputElement>(null);
+  const restoreSearchFocus=useRef(false);
+  useLayoutEffect(()=>{
+    if(query||!restoreSearchFocus.current)return;
+    restoreSearchFocus.current=false;
+    searchInput.current?.focus({preventScroll:true});
+  },[query]);
   const needle=normalizeMuseumQuery(query);
   const matches=needle?passport.museums.filter(museum=>normalizeMuseumQuery(museum.title).includes(needle)):null;
   const contents=(museums:MuseumPassport['museums'])=>museums.map(museum=>{
@@ -88,8 +95,8 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
         {passport.museums.length>12&&<EditionAccordion title={t('museumShowAll',{count:formatNumber(passport.museumCount)})}>
           <label htmlFor={searchId}>{t('museumSearch')}</label>
           <div className="rbe-cta">
-            <input id={searchId} className="rmd-search" type="search" value={query} onChange={event=>setQuery(event.currentTarget.value)}/>
-            {query&&<button className="rbe-btn rbe-btn-secondary" type="button" onClick={()=>{setQuery('');document.getElementById(searchId)?.focus();}}>{t('museumSearchClear')}</button>}
+            <input ref={searchInput} id={searchId} className="rmd-search" type="search" value={query} onChange={event=>setQuery(event.currentTarget.value)}/>
+            {query&&<button className="rbe-btn rbe-btn-secondary" type="button" onClick={()=>{restoreSearchFocus.current=true;setQuery('');}}>{t('museumSearchClear')}</button>}
           </div>
           <p role="status">{matches?.length===0?t('museumSearchEmpty'):matches?t('museumSearchCount',{count:formatNumber(matches.length)}):''}</p>
           <ol className="rbe-route" start={matches?undefined:13}>{contents(matches??passport.museums.slice(12))}</ol>

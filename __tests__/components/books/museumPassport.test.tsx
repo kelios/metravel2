@@ -84,8 +84,23 @@ it('searches all Polish titles and resets without losing passport numbering or P
   expect(screen.getByRole('link',{name:'Muzeum Łąki'})).toBeTruthy();
   disclosure.open=true;
   expect((search as HTMLInputElement).value).toBe('no such title');
-  fireEvent.click(within(disclosure).getByRole('button',{name:translate('books:museumSearchClear')}));
+  const clear=within(disclosure).getByRole('button',{name:translate('books:museumSearchClear')});
+  clear.focus();
+  expect(document.activeElement).toBe(clear);
+  const originalFocus=search.focus.bind(search);
+  const focus=jest.spyOn(search,'focus').mockImplementation(options=>{
+    expect(clear.isConnected).toBe(false);
+    originalFocus(options);
+  });
+  fireEvent.click(clear);
+  expect(focus).toHaveBeenCalledWith({preventScroll:true});
   expect(document.activeElement).toBe(search);
+  focus.mockRestore();
+  const ordinaryFocus=jest.spyOn(search,'focus');
+  fireEvent.change(search,{target:{value:'alternate'}});
+  fireEvent.change(search,{target:{value:''}});
+  expect(ordinaryFocus).not.toHaveBeenCalled();
+  ordinaryFocus.mockRestore();
   expect(container.querySelectorAll('ol.rbe-route > li')).toHaveLength(13);
 });
 
