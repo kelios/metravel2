@@ -60,6 +60,12 @@
       "description": "Проверяет полный frontend diff перед QA. Без тикета возвращает вердикт в чат; в цикле карточки фиксирует вердикт и выполняет переход review → testing после commit/push.",
       "prompt": "Read the full canonical role contract `.claude/agents/code-review-gate.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
+    "competitor-watcher": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Наблюдатель за конкурентами metravel.by: ежемесячно что изменилось у 7 проектов (города, механики, цены) и кого цитирует AI-поиск по 10 вопросам панели; каждое утверждение со ссылкой. Для «что у конкурентов»; выводов в действия не превращает.",
+      "prompt": "Read the full canonical role contract `.claude/agents/competitor-watcher.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
     "db-backup": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
@@ -165,7 +171,7 @@
     "instagram-visual-qa": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Независимый ревьюер постов @metravelby: сначала оценивает пост как посторонний читатель (есть ли смысл, кому полезен, какие ассоциации, визуал, раскладка и читаемость, последовательность, единство шаблона), потом проверяет факты, голос, права и правила ТЗ. Используй для «проверь пост», «QA поста», «отредактируй пакет»; пишет вердикт, не публикует.",
+      "description": "Независимый ревьюер постов @metravelby: сначала оценивает пост как посторонний читатель (есть ли смысл, кому полезен, какие ассоциации, визуал, раскладка и читаемость, последовательность, единство шаблона), потом проверяет факты, голос, права и правила ТЗ. Используй для «проверь пост», «QA поста», «отредактируй пакет», «проверь пины Pinterest»; пишет вердикт, не публикует.",
       "prompt": "Read the full canonical role contract `.claude/agents/instagram-visual-qa.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "ios-analyst": {
@@ -342,6 +348,18 @@
       "description": "Ежедневная SEO-рутина metravel.by: GSC-статистика (запросы на грани топа, топ-страницы), подача 10 приоритетных URL через «Запросить индексирование» в Search Console браузером, бэкап-подача в IndexNow (Bing/Yandex). Код не правит. Триггеры: «запусти SEO-рутину», «дневной SEO-дайджест».",
       "prompt": "Read the full canonical role contract `.claude/agents/seo-daily.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
+    "site-watcher": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Сторож сайта metravel.by: еженедельный и пост-деплойный прогон связности — 20 ключевых URL, ссылки на хабах, языковые переходы, 404, sitemap, Lighthouse против прошлой недели. Для «прогон сторожа», «что сломалось за неделю»; сайт и борд не правит.",
+      "prompt": "Read the full canonical role contract `.claude/agents/site-watcher.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
+    "stale-facts-detector": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Детектор устаревшего в статьях автора 1: ежемесячно и за 60 дней до сезона находит цены, расписания, «актуально на» и сезонные даты, сверяет с официальными источниками и передаёт подтверждённые правки travel-writer. Для «что устарело в статьях»; сам статьи не правит.",
+      "prompt": "Read the full canonical role contract `.claude/agents/stale-facts-detector.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
     "task-author": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
@@ -359,6 +377,18 @@
       "model": "local-qwen/metravel-local",
       "description": "Оператор общего MCP task board: list/create/update/sync тикетов и спринтов. Для «заведи тикет», «покажи борд» или «обнови статус»; feature code не пишет.",
       "prompt": "Read the full canonical role contract `.claude/agents/ticket-board.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
+    "topic-scout": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Разведчик тем metravel.by: раз в две недели 5 тем с доказательством спроса (GSC без своей страницы, поиск без результатов, сезон) и списком своих материалов; тема без материала — «нужна поездка». Для «какие темы писать», «разведка тем»; контент не пишет.",
+      "prompt": "Read the full canonical role contract `.claude/agents/topic-scout.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
+    "travel-article-reviewer": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Независимая рецензия статьи-путешествия автора 1 перед записью на прод: польза читателю, правда о нас, достоверность о месте, голос Юли, фото и комплект по рубрике ≥8/10. Для «проверь статью», «рецензия статьи», шага рецензии travel-writer. Пишет review-<n>.md, статью и API не трогает.",
+      "prompt": "Read the full canonical role contract `.claude/agents/travel-article-reviewer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "travel-book-builder": {
       "mode": "subagent",
@@ -381,7 +411,7 @@
     "travel-writer": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Для делегирования: статья-путешествие автора 1 целиком — новая из папки фото или правка живой (дневник, впечатления, км/высоты, советы, фото), приём article-edits.md от instagram-researcher. Триггеры: «отредактируй статью», «добавь впечатления», «распиши», «путеводитель по нашей поездке», «статья из фото». Гостевые не правит; title/meta — metravel-seo-expert.",
+      "description": "Для делегирования: статья-путешествие автора 1 целиком — новая из папки фото или строки плана года, правка живой (дневник, впечатления, советы, фото), приём article-edits.md. Триггеры: «отредактируй статью», «добавь впечатления», «распиши», «статья из фото». Рецензия — travel-article-reviewer; гостевые не правит; title/meta — metravel-seo-expert.",
       "prompt": "Read the full canonical role contract `.claude/agents/travel-writer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     }
   },
