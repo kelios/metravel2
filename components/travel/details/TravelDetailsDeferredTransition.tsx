@@ -91,7 +91,7 @@ export function useDeferredSectionRuntimeSettle({
   }, [visit])
 
   const onRuntimeFrameLayout = useCallback(
-    (event: LayoutChangeEvent) => {
+    (event: { nativeEvent: { layout: { width: number; height: number } } }) => {
       if (!visit.active || visit.disposed || currentVisitRef.current !== visit) return
       const { height, width } = event.nativeEvent.layout
       if (height <= 0 || width <= 0) return

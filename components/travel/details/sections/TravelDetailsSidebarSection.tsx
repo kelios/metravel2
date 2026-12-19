@@ -1,5 +1,5 @@
-import React, { Suspense, useCallback } from 'react'
-import { Platform, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import React, { Suspense, useCallback, useLayoutEffect, useRef } from 'react'
+import { Platform, Text, View, useWindowDimensions, type LayoutChangeEvent, type ViewInstance } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import type { Travel } from '@/types/types'
@@ -16,6 +16,7 @@ import {
 import { getNearbyTravelsSubtitle } from '@/constants/nearby'
 import { translate as i18nT } from '@/i18n'
 import { TravelDetailsMeasuredFlow } from '@/components/travel/details/TravelDetailsDeferredTransition'
+import { connectedDOMView } from '../travelDetailsDeferredGeometry'
 import { METRICS } from '@/constants/layout'
 import { NearTravelListSkeleton, PopularTravelListSkeleton, RelatedNavigationFlow } from '@/components/travel/NearTravelListSkeleton'
 
@@ -42,7 +43,7 @@ export const TravelDetailsSidebarSection: React.FC<{
   travel: Travel
   anchors: AnchorsMap
   canRenderHeavy: boolean
-  onRuntimeFrameReady?: (event: LayoutChangeEvent) => void
+  onRuntimeFrameReady?: (event: { nativeEvent: { layout: { width: number; height: number } } }) => void
   onRuntimeVisibilityReady?: (event: LayoutChangeEvent) => void
   renderNavigationAtEnd?: (arrows: React.ReactNode) => React.ReactNode
 }> = ({
@@ -89,6 +90,20 @@ export const TravelDetailsSidebarSection: React.FC<{
       <AiSimilarSectionLazy type="travel" id={Number(travel.id)} enabled={nearInViewport} anchorRef={anchors.similar} />
     </Suspense>
   ) : null
+  const runtimeFrameRef = useRef<ViewInstance>(null)
+  const wasFetchingRef = useRef(false)
+  // Mobile loading and loaded cards can have identical outer dimensions.
+  // RN Web then has no new onLayout to report when the last request settles.
+  useLayoutEffect(() => {
+    const wasFetching = wasFetchingRef.current
+    wasFetchingRef.current = listsFetching
+    if (Platform.OS !== 'web' || !wasFetching || listsFetching || !onRuntimeFrameReady) return
+    const frame = connectedDOMView(runtimeFrameRef.current)
+    if (!frame) return
+    const { width, height } = frame.getBoundingClientRect()
+    if (width > 0 && height > 0) onRuntimeFrameReady({ nativeEvent: { layout: { width, height } } })
+  }, [listsFetching, onRuntimeFrameReady])
+
   // Every resize of the settled sidebar frame is reported: `Рядом` may resolve
   // empty or fail, and `Популярные` settles independently, so the section
   // cannot key its reserve on a single "data arrived" event. It must not report
@@ -110,6 +125,7 @@ export const TravelDetailsSidebarSection: React.FC<{
 
   return (
     <View
+      ref={runtimeFrameRef}
       testID="travel-details-sidebar-runtime-frame"
       collapsable={false}
       onLayout={handleRuntimeFrameLayout}

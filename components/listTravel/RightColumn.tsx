@@ -64,6 +64,7 @@ export interface RightColumnProps {
   }>
   topContent?: React.ReactNode
   relaxationNotice?: React.ReactNode
+  preserveIntroScroll?: boolean
   monthlyHighlightsCountryId?: number
   monthlyRecommendationsOnly?: boolean
   isRecommendationsVisible: boolean
@@ -141,6 +142,7 @@ const RightColumn: React.FC<RightColumnProps> = (
      activeConditionChips = [],
      topContent,
      relaxationNotice,
+     preserveIntroScroll = false,
      monthlyHighlightsCountryId,
      monthlyRecommendationsOnly = false,
      isRecommendationsVisible,
@@ -622,6 +624,12 @@ const RightColumn: React.FC<RightColumnProps> = (
       showInitialLoading,
     ])
 
+    // Chromium anchors to a result below the intro when the newly mounted
+    // alternatives notice reflows (#2179). Keep the existing viewport offset
+    // in the desktop Belarus read-first state; normal results retain anchoring.
+    const suppressBrowserScrollAnchoring = isWeb && !isMobileViewport &&
+      preserveIntroScroll && Boolean(relaxationNotice)
+
     const listContent = useMemo(() => {
       // Web also uses FlashList to virtualize the grid and avoid unbounded DOM
       // growth across paginated pages. FlashList's internal ScrollView is the
@@ -662,6 +670,7 @@ const RightColumn: React.FC<RightColumnProps> = (
                   WebkitOverflowScrolling: 'touch',
                   touchAction: isExport ? 'auto' : 'pan-y',
                   overscrollBehaviorY: 'contain',
+                  ...(suppressBrowserScrollAnchoring ? { overflowAnchor: 'none' } : null),
                 } as any)
               : undefined
           }
@@ -686,6 +695,7 @@ const RightColumn: React.FC<RightColumnProps> = (
       listRef,
       listStatus,
       nativeContentContainerStyle,
+      suppressBrowserScrollAnchoring,
       onEndReached,
       onEndReachedThreshold,
       renderRow,

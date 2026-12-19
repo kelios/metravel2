@@ -14,7 +14,7 @@ export type GeometryFrame = {
   viewport: { width: number; height: number; scrollX: number; scrollY: number }
   scrollAncestors: Array<{ element: string; rect: Rect; scrollTop: number; scrollLeft: number }>
   activeCard: { kind: 'intro' | 'step' | 'unknown'; rect: Rect | null }
-  introHint?: { rect: Rect; marginBottom: number } | 'present-unowned' | null
+  introHint?: { placement: 'external' | 'card'; rect: Rect; marginBottom: number } | 'present-unowned' | null
   mapFlow: QuestMapFlow | null
 }
 
@@ -83,11 +83,12 @@ export function parentMovementIsExplained(before: GeometryFrame, after: Geometry
   if (before.activeCard.kind !== 'intro' || after.activeCard.kind !== 'step' || !priorCard || !nextCard ||
       !actions.some(action => action.kind === 'quest-start' &&
         action.timestamp >= before.timestamp && action.timestamp <= after.timestamp)) return false
-  // #4104: the named web offline hint is an intro-only normal-flow sibling.
+  // On desktop the web offline hint is an intro-only normal-flow sibling.
+  // On compact layouts the card itself owns it; the card height accounts for it.
   // Its measured height + bottom margin may disappear on Start, but only
   // when its bottom meets the measured owning card/panel row.
   let flowY = 0
-  if (before.introHint && before.introHint !== 'present-unowned' && !after.introHint) {
+  if (before.introHint && before.introHint !== 'present-unowned' && before.introHint.placement === 'external' && !after.introHint) {
     const { rect, marginBottom } = before.introHint
     const extent = rect.height + marginBottom
     if (rect.height > 0 && Number.isFinite(marginBottom) && marginBottom >= 0 &&

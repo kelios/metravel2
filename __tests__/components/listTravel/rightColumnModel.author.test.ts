@@ -27,6 +27,7 @@ describe('list intro memoization', () => {
     }
     expect(areRightColumnPropsEqual(props, { ...props })).toBe(true)
     expect(areRightColumnPropsEqual(props, { ...props, listIntroContent: 'found' })).toBe(false)
+    expect(areRightColumnPropsEqual(props, { ...props, preserveIntroScroll: true })).toBe(false)
   })
 })
 

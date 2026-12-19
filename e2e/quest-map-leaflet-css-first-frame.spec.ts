@@ -42,12 +42,15 @@ test('map geometry guard rejects unexplained parent movement, including recent S
   const step = { ...moved, activeCard: { kind: 'step' as const, rect: { ...frame.activeCard.rect!, height: 277 } } }
   expect(parentMovementIsExplained(frame, step, start)).toBe(true)
   expect(parentMovementIsExplained(frame, step, [])).toBe(false)
-  const withHint = { ...frame, introHint: { rect: { x: 0, y: -44, width: 390, height: 36 }, marginBottom: 8 } }
+  const withHint = { ...frame, introHint: { placement: 'external' as const, rect: { x: 0, y: -44, width: 390, height: 36 }, marginBottom: 8 } }
   const afterHint = { ...step,
     mapRect: { ...step.mapRect, y: step.mapRect.y - 44 },
     activeCard: { ...step.activeCard, rect: { ...step.activeCard.rect!, y: -44 } },
   }
   expect(parentMovementIsExplained(withHint, afterHint, start)).toBe(true)
+  const withOwnedHint = { ...withHint, introHint: { ...withHint.introHint, placement: 'card' as const } }
+  expect(parentMovementIsExplained(withOwnedHint, step, start)).toBe(true)
+  expect(parentMovementIsExplained(withOwnedHint, afterHint, start)).toBe(false)
   expect(parentMovementIsExplained(withHint, afterHint, [])).toBe(false)
   expect(parentMovementIsExplained(frame, afterHint, start)).toBe(false)
   expect(parentMovementIsExplained(withHint, { ...afterHint, introHint: 'present-unowned' }, start)).toBe(false)
@@ -345,12 +348,14 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
                 const hintStyle = hint ? getComputedStyle(hint) : null
                 const hintFollowedByOwner = !!hint?.nextElementSibling?.contains(card ?? null)
                   && !!hint?.nextElementSibling?.contains(panel ?? null)
+                const hintOwnedByCard = !!hint && !!card?.contains(hint)
+                  && !!marker && !!(marker.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING)
                 const introHint: GeometryFrame['introHint'] = !hint ? null
-                  : hintFollowedByOwner && hintStyle &&
+                  : (hintFollowedByOwner || hintOwnedByCard) && hintStyle &&
                     hintStyle.display !== 'none' && hintStyle.visibility === 'visible' &&
                     hintStyle.position !== 'absolute' && hintStyle.position !== 'fixed' &&
                     hintStyle.cssFloat === 'none'
-                    ? { rect: rectOf(hint), marginBottom: Number.parseFloat(hintStyle.marginBottom) }
+                    ? { placement: hintOwnedByCard ? 'card' : 'external', rect: rectOf(hint), marginBottom: Number.parseFloat(hintStyle.marginBottom) }
                     : 'present-unowned'
                 const geometry = {
                   introHint, mapRect, viewportControls, relativeControls, mapFlow,

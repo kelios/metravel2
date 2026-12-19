@@ -8,6 +8,8 @@ type TransitionProps = Parameters<typeof TravelDetailsDeferredTransition>[0]
 type CapturedProps = Omit<TransitionProps, 'pending' | 'placeholder'> & { pending?: boolean; placeholder?: ReactNode }
 const mockTransitionScope = createContext<Map<string, CapturedProps> | null>(null)
 
+let mockResponsiveWidth = 1366
+let mockHasResolvableAuthor = false
 const mockAuthorCardSpy: jest.Mock<any, any> = jest.fn(() => null)
 const mockMapSectionSpy: jest.Mock<any, any> = jest.fn(() => null)
 const mockSidebarSectionSpy: jest.Mock<any, any> = jest.fn(() => null)
@@ -42,7 +44,12 @@ jest.mock('@/components/travel/details/TravelDetailsDeferredTransition', () => {
 jest.mock('@/components/travel/AuthorCard', () => ({
   __esModule: true,
   default: (props: any) => mockAuthorCardSpy(props),
-  hasResolvableAuthor: () => false,
+  hasResolvableAuthor: () => mockHasResolvableAuthor,
+}))
+
+jest.mock('@/hooks/useResponsive', () => ({
+  ...jest.requireActual('@/hooks/useResponsive'),
+  useResponsiveWidth: () => mockResponsiveWidth,
 }))
 
 jest.mock('@/components/travel/ShareButtons', () => ({
@@ -203,6 +210,66 @@ describe('TravelDeferredSections (web author defer)', () => {
     // On desktop, author is shown in the sidebar (CompactSideBarTravel),
     // so DesktopAuthorSection returns null and AuthorCard is not rendered here.
     expect(mockAuthorCardSpy).not.toHaveBeenCalled()
+  })
+
+  it('registers a zero-reserve narrow web author owner before load and replaces the article lifecycle', async () => {
+    const { TravelDeferredSections } = require('@/components/travel/details/TravelDetailsDeferred.tsx')
+    const anchors: any = Object.fromEntries(['comments', 'description', 'excursions', 'gallery', 'map', 'minus',
+      'near', 'plus', 'points', 'popular', 'recommendation', 'video'].map(key => [key, { current: null }]))
+    const lifecycle: string[] = []
+    const transitions = new Map<string, CapturedProps>()
+    const marker = 'travel-details-inline-author-transition'
+    const sections = (id: number, isMobile = false) => (
+      <mockTransitionScope.Provider value={transitions}><Suspense fallback={null}>
+        <TravelDeferredSections travel={{ id, gallery: [] }} isMobile={isMobile}
+          forceOpenKey={null} anchors={anchors} scrollToMapSection={() => {}} />
+      </Suspense></mockTransitionScope.Provider>
+    )
+    mockResponsiveWidth = 1024
+    mockHasResolvableAuthor = true
+    mockAuthorCardSpy.mockImplementation(({ travel }) => {
+      const React = require('react')
+      const [mountedTravelId] = React.useState(travel.id)
+      React.useEffect(() => {
+        lifecycle.push(`mount:${mountedTravelId}`)
+        return () => { lifecycle.push(`unmount:${mountedTravelId}`) }
+      }, [mountedTravelId])
+      return null
+    })
+    let tree: RenderResult | undefined
+    try {
+      tree = await renderTree(sections(41))
+      expect(transitions.get(marker)).toMatchObject({ isMobile: false, children: null })
+      expect(transitions.get(marker)?.reserveHeight).toBeUndefined()
+      expect(transitions.get(marker)?.pending).toBeUndefined()
+      expect(lifecycle).toEqual([])
+
+      await act(async () => { jest.advanceTimersByTime(300) })
+      await act(async () => { jest.advanceTimersByTime(600) })
+      expect(tree.getByTestId('travel-details-author')).toBeTruthy()
+      expect(lifecycle).toEqual(['mount:41'])
+
+      await tree.rerender(sections(42))
+      expect(lifecycle).toEqual(['mount:41', 'unmount:41'])
+      await act(async () => { jest.advanceTimersByTime(300) })
+      await act(async () => { jest.advanceTimersByTime(600) })
+      expect(mockAuthorCardSpy.mock.calls.at(-1)?.[0].travel.id).toBe(42)
+      expect(lifecycle).toEqual(['mount:41', 'unmount:41', 'mount:42'])
+
+      transitions.clear()
+      mockResponsiveWidth = 1366
+      await tree.rerender(sections(43))
+      expect(transitions.has(marker)).toBe(false)
+      transitions.clear()
+      mockResponsiveWidth = 390
+      await tree.rerender(sections(44, true))
+      expect(transitions.has(marker)).toBe(false)
+    } finally {
+      if (tree) await tree.unmount()
+      mockResponsiveWidth = 1366
+      mockHasResolvableAuthor = false
+      mockAuthorCardSpy.mockImplementation(() => null)
+    }
   })
 
   it('keeps heavy sections deferred while resolving the footer in the post-LCP tree', async () => {

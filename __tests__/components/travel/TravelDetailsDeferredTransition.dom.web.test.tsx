@@ -666,9 +666,10 @@ it.each([false, true])('keeps native placeholder/children parity without DOM res
 })
 
 it.each([
-  ['description', 224, 379],
-  ['popular', 125, 505],
-] as const)('preserves the visible %s across an actual optional insertion and removal before paint', (section, height, anchorTop) => {
+  ['description', 224, 32, 379],
+  ['popular', 125, 32, 505],
+  ['footer after narrow inline author', 168, 16, 110],
+] as const)('preserves the visible %s across an actual optional insertion and removal before paint', (section, height, marginBottom, anchorTop) => {
   const f = fixture({ optional: true, initialTop: 600, anchorTop })
   f.anchor.dataset.testid = `actual-${section}-frame`
   expect(f.transition().style.height).toBe('0px')
@@ -676,14 +677,14 @@ it.each([
   f.owner.scrollTop = 650
   f.writes.length = 0
   const before = f.anchor.getBoundingClientRect().top
-  f.render(true, false, createElement('div', { style: { height, marginBottom: 32 } }))
-  expect(f.transition().style.height).toBe(`${height + 32}px`)
+  f.render(true, false, createElement('div', { style: { height, marginBottom } }))
+  expect(f.transition().style.height).toBe(`${height + marginBottom}px`)
   expect(f.anchor.getBoundingClientRect().top).toBe(before)
-  expect(f.owner.scrollTop).toBe(650 + height + 32)
+  expect(f.owner.scrollTop).toBe(650 + height + marginBottom)
   f.render(true, false, null)
   expect(f.transition().style.height).toBe('0px')
   expect(f.anchor.getBoundingClientRect().top).toBe(before)
-  expect(f.writes).toEqual([650 + height + 32, 650])
+  expect(f.writes).toEqual([650 + height + marginBottom, 650])
   f.cleanup()
 })
 

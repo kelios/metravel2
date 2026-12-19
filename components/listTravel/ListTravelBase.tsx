@@ -886,6 +886,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         activeConditionChips,
         topContent,
         relaxationNotice,
+        preserveIntroScroll: isTravelBy && Boolean(headerCatalogIntro),
         monthlyHighlightsCountryId: isTravelBy ? BELARUS_ID : undefined,
         monthlyRecommendationsOnly: Platform.OS === 'web' && isTravelBy && !isAuthenticated,
         isRecommendationsVisible,

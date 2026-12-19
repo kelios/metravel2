@@ -105,8 +105,15 @@ describe('quest offline save on web (#3063)', () => {
   it('explains the limits before saving and confirms the open-tab condition afterward', async () => {
     mockConfirm.mockResolvedValue(true)
     const view = await renderQuest()
-    expect(view.getByTestId('quest-offline-web-tab-hint').props.children)
+    const desktopHint = view.getByTestId('quest-offline-web-tab-hint')
+    expect(desktopHint.props.children)
       .toBe(i18nT('quests:components.quests.QuestWizard.webOfflineTabHint'))
+    // Large web retains the separate normal-flow notice; compact guest
+    // ownership and visual order are checked on the actual mobile URL.
+    expect(view.getByTestId('quest-intro-start')).toBeTruthy()
+    for (let node = desktopHint.parent; node; node = node.parent) {
+      expect(node.props.dataSet?.screenContent).not.toBe('first')
+    }
     expect(mockFetchQuest).not.toHaveBeenCalled()
     expect(mockSaveQuest).not.toHaveBeenCalled()
     await act(async () => {

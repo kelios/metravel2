@@ -19,6 +19,8 @@ import { useTravelDeferredSectionsModel } from './hooks/useTravelDeferredSection
 import TravelDeferredAuthorSection from './TravelDeferredAuthorSection'
 import TravelDeferredRatingSection from './TravelDeferredRatingSection'
 import { ReadyBookRelatedLink } from '@/components/books/ReadyBookRelatedLink'
+import { useResponsiveWidth } from '@/hooks/useResponsive'
+import { shouldShowTravelDetailsDesktopSidebar } from './travelDetailsCriticalShellModel'
 import { RouteElevationProfileReserve } from './sections/RouteElevationProfileReserve'
 import {
   TRAVEL_DETAILS_FOOTER_RESERVE_HEIGHT,
@@ -127,6 +129,9 @@ export const TravelDeferredSections: React.FC<{
   })
 
   const shouldLoadAuthor = shouldLoadAuthorSection
+  const screenWidth = useResponsiveWidth({ clientOnly: true })
+  const shouldMeasureInlineAuthor = Platform.OS === 'web' && !isMobile && screenWidth > 0 &&
+    !shouldShowTravelDetailsDesktopSidebar(isMobile, screenWidth)
   const sidebarPlaceholder = <SidebarSectionSkeleton travel={travel} />
   const shouldLoadRatingSection = shouldLoadRating || forceOpenKey === 'rating'
   const shouldLoadMapSection = shouldLoadMap || shouldForceLoadMapSection(forceOpenKey)
@@ -228,7 +233,14 @@ export const TravelDeferredSections: React.FC<{
         </View>
       ) : (
         <View ref={setAuthorSectionRef} collapsable={false}>
-          {shouldLoadAuthor ? (
+          {shouldMeasureInlineAuthor ? (
+            // Register an empty, unreserved frame before the observer mounts the
+            // author. Its real size then enters the same scroll-anchor geometry
+            // as other deferred sections instead of pushing a visible footer.
+            <TravelDetailsMeasuredFlow key={travel.id} testID="travel-details-inline-author-transition" isMobile={false}>
+              {canRenderHeavy && shouldLoadAuthor ? <TravelDeferredAuthorSection travel={travel} isMobile={isMobile} /> : null}
+            </TravelDetailsMeasuredFlow>
+          ) : shouldLoadAuthor ? (
             <TravelDeferredAuthorSection travel={travel} isMobile={isMobile} />
           ) : null}
         </View>

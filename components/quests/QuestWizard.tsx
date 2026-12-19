@@ -938,6 +938,13 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             <QuestAppOffer placement="quest_intro" />
         </>
     ), [cityId, questId, questNumericId, resolvedCountModel, title]);
+    const webOfflineTabHint = Platform.OS === 'web' && introActive && offlineQuestState !== 'done' ? (
+        <Text style={[styles.section, styles.legNote]} testID="quest-offline-web-tab-hint">
+            {t('quests:components.quests.QuestWizard.webOfflineTabHint')}
+        </Text>
+    ) : null;
+    // Keep the reopen advice in view without adding a separate row above the mobile intro.
+    const showHintInIntroCard = headerPlacement.compactNav && stepCardVisible && currentStep?.id === 'intro';
     const mainContent = (
         <View key="quest-main-content" ref={headerPlacement.mainContentRef} collapsable={false} testID="quest-main-content-anchor">
           <QuestExcursionsColumns
@@ -949,11 +956,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
           >
             {/* Левая колонка: шаги + карта + финал */}
             <View>
-                {Platform.OS === 'web' && introActive && offlineQuestState !== 'done' && (
-                    <Text style={[styles.section, styles.legNote]} testID="quest-offline-web-tab-hint">
-                        {t('quests:components.quests.QuestWizard.webOfflineTabHint')}
-                    </Text>
-                )}
+                {!showHintInIntroCard && webOfflineTabHint}
                 {Platform.OS === 'web' && offlineQuestState === 'done' && (
                     <Text style={[styles.section, styles.legNote]} testID="quest-offline-web-saved-details">
                         {t('quests:components.quests.QuestWizard.webOfflineBeforeSave')}
@@ -1019,6 +1022,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 introSummarySlot={Platform.OS === 'web' ? (
                                     <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} ticketRequired={isTicketRequiredQuest(tags)} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />
                                 ) : undefined}
+                                introOfflineHintSlot={showHintInIntroCard ? webOfflineTabHint : undefined}
                                 onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}
                                 guestFreeSteps={Platform.OS === 'web' && guestMode ? guestFreeSteps : undefined}
                                 introSlot={introTrustBar}

@@ -165,6 +165,7 @@ type StepCardProps = {
   introStoryLinkSlot?: React.ReactNode
   introTitle?: string
   introSummarySlot?: React.ReactNode
+  introOfflineHintSlot?: React.ReactNode
   onPrintIntro?: () => void
   guestFreeSteps?: number
   /** Числовой PK квеста — адрес батча попыток ответа (#1276). */
@@ -289,6 +290,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     introStoryLinkSlot,
     introTitle,
     introSummarySlot,
+    introOfflineHintSlot,
     onPrintIntro,
     guestFreeSteps,
     questNumericId,
@@ -716,6 +718,8 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
           {translatePlural('quests:components.quests.questWizardStepCard.guestLimit', guestFreeSteps, { freeSteps: formatInteger(guestFreeSteps) })}
         </Text>
       )}
+
+      {step.id === 'intro' && introOfflineHintSlot}
 
       {step.id === 'intro' && onPrintIntro && (
         <Button

@@ -21,6 +21,7 @@ type Travel = { id: number; slug?: string; name?: string }
 let nearResponse: Travel[] = []
 let arrowsAvailable = true
 let viewportWidth = 390
+let inFlightQueries = 0
 let deferredNearResponse: Promise<Travel[]> | null = null
 let synchronousCachedReply = false
 
@@ -40,7 +41,7 @@ beforeAll(() => {
   jest.doMock('@/hooks/useProgressiveLoading', () => ({
     useProgressiveLoad: () => ({ setElementRef: () => undefined, shouldLoad: true }),
   }))
-  jest.doMock('@tanstack/react-query', () => ({ useIsFetching: () => 0 }))
+  jest.doMock('@tanstack/react-query', () => ({ useIsFetching: () => inFlightQueries }))
   // Списки — граница данных: «Рядом» отдаёт колбэку ответ так же, как
   // `useNearTravelData` (только непустой), «Популярные» просто занимает место.
   jest.doMock('@/components/travel/details/sections/travelDetailsSidebarLists', () => {
@@ -280,6 +281,42 @@ it('#4310: keeps a cached Nearby reply delivered on mount, including same-ID ali
   } finally {
     synchronousCachedReply = false
     viewportWidth = 390
+    await act(async () => root.unmount())
+    host.remove()
+  }
+})
+
+it('reports actual equal-height mobile geometry when queries settle without an onLayout', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const onRuntimeFrameReady = jest.fn()
+  const render = async () => act(async () => {
+    root.render(createElement(Section, {
+      travel: travel as import('@/types/types').Travel,
+      anchors: anchors as Parameters<typeof Section>[0]['anchors'],
+      canRenderHeavy: true,
+      onRuntimeFrameReady,
+    }))
+  })
+  inFlightQueries = 1
+  try {
+    await render()
+    const frame = host.querySelector<HTMLElement>('[data-testid="travel-details-sidebar-runtime-frame"]')!
+    const measured = jest.spyOn(frame, 'getBoundingClientRect')
+      .mockReturnValue({ width: 390, height: 981 } as DOMRect)
+    try {
+      expect(onRuntimeFrameReady).not.toHaveBeenCalled()
+      inFlightQueries = 0
+      await render()
+      expect(onRuntimeFrameReady).toHaveBeenCalledTimes(1)
+      expect(onRuntimeFrameReady).toHaveBeenCalledWith(
+        { nativeEvent: { layout: { width: 390, height: 981 } } },
+      )
+      expect(measured).toHaveBeenCalled()
+    } finally { measured.mockRestore() }
+  } finally {
+    inFlightQueries = 0
     await act(async () => root.unmount())
     host.remove()
   }
