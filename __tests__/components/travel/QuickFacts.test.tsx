@@ -1,6 +1,7 @@
-import { render, fireEvent } from '@testing-library/react-native'
+import { act, render, fireEvent } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 import type { Travel } from '@/types/types'
+import i18n from '@/i18n/instance'
 import QuickFacts from '@/components/travel/QuickFacts'
 import { getTravelQuickFactCategories } from '@/components/travel/travelQuickFactCategories'
 
@@ -40,6 +41,18 @@ describe('QuickFacts', () => {
     const { getByLabelText } = await render(<QuickFacts travel={{ companions: [9, 3] } as Travel} />)
     expect(getByLabelText('С собакой')).toBeTruthy()
     expect(getByLabelText('С ребёнком')).toBeTruthy()
+  })
+
+  it('shows localized reference facts after an English UI switch', async () => {
+    const view = await render(<QuickFacts travel={{ ...baseTravel, countryCode: 'pl' }} />)
+    expect(view.getByText('Март 2024')).toBeTruthy()
+    try {
+      await act(async () => { await i18n.changeLanguage('en') })
+      expect(view.getByText('March 2024')).toBeTruthy()
+      expect(view.getByText('Poland')).toBeTruthy()
+    } finally {
+      await act(async () => { await i18n.changeLanguage('ru') })
+    }
   })
 
   it('uses the joined point category ID independently of the dictionary language', async () => {

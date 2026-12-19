@@ -57,7 +57,7 @@ export function createPointListItemModel({
   buildWazeUrl?: (coordStr: string) => string;
   buildYandexMapsUrl: (coordStr: string) => string;
   buildYandexNaviUrl?: (coordStr: string) => string;
-  getCategoryLabel: (raw: PointLike['categoryName'] | null | undefined) => string;
+  getCategoryLabel: (item: PointLike) => string;
   getImageUrl: (url?: string, updatedAt?: string) => string | undefined;
   isSaved?: boolean;
   item: PointLike;
@@ -76,7 +76,7 @@ export function createPointListItemModel({
     void onAddPoint(item);
   };
 
-  const categoryLabel = getCategoryLabel(item.categoryName) || undefined;
+  const categoryLabel = getCategoryLabel(item) || undefined;
   const imageUrl = getImageUrl(item.travelImageThumbUrl, item.updated_at);
   const onCardPress = onPointCardPress ? () => onPointCardPress(item) : () => onOpenMap(item.coord);
   const onMediaPress = onPointCardPress ? undefined : () => onOpenArticle(item);

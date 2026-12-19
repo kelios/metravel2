@@ -34,6 +34,8 @@ export const travelGenerated1 = {
   "components.listTravel.sortings.distanceFromDefault": "Ближе к Минску",
   "components.listTravel.travelCardDecisionMeta.distanceFromCity": "{{city}} — {{value1}}",
   "components.listTravel.travelCardDecisionMeta.taggedMonths": "Месяцы: {{months}}",
+  "components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPoint": "По прямой до первой сохранённой точки с координатами",
+  "components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPointShort": "по прямой до 1-й точки на карте",
   "components.listTravel.travelCardDecisionMeta.matchedPoint": "В маршруте: {{name}}",
   "components.travel.WeeklyHighlights.collectionLoading": "Загружаем подборку…",
   "components.travel.WeeklyHighlights.collectionUnavailable": "Не удалось загрузить подборку",

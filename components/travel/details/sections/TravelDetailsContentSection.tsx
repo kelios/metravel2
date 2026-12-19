@@ -8,6 +8,7 @@ import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { CollapsibleSection } from './CollapsibleSection'
 import { resolveTravelAuthoredLocale } from '../travelAuthoredLocale'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { travelMonthLabel } from '@/utils/travelReferenceLabels'
 import { getLocaleDisplayName } from '@/i18n/localeLabels'
 import type { SupportedLocale } from '@/i18n/config'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -112,6 +113,7 @@ export const TravelDetailsContentSection: React.FC<{
   const openRevision = answerBody?.openRevision ?? 0
   const [descriptionOpen, setDescriptionOpen] = useState(true)
   const [showPeerBadgePrompt, setShowPeerBadgePrompt] = useState(false)
+  const travelMonth = travelMonthLabel(travel.monthName, useLocaleRevision())
   useEffect(() => {
     setShowPeerBadgePrompt(true)
   }, [])
@@ -186,8 +188,8 @@ export const TravelDetailsContentSection: React.FC<{
             <View style={styles.descriptionContainer}>
               <View style={styles.descriptionIntroWrapper}>
                 <Text style={styles.descriptionIntroText}>
-                  {travel.monthName
-                    ? i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.tripMonthAndReadingTime', { month: travel.monthName, readingTime: readingTimeLabel })
+                  {travelMonth
+                    ? i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.tripMonthAndReadingTime', { month: travelMonth, readingTime: readingTimeLabel })
                     : readingTimeLabel}
                 </Text>
                 <TravelUpdatedLine travel={travel} style={styles.descriptionIntroText} />

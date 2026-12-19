@@ -24,6 +24,7 @@ import { openExternalUrlInNewTab } from '@/utils/externalLinks';
 import { usePointListAddPointModel } from '@/components/travel/hooks/usePointListAddPointModel';
 import { createPointListItemModel } from '@/components/travel/hooks/createPointListItemModel';
 import { usePointListCategoryDictionaryModel } from '@/components/travel/hooks/usePointListCategoryDictionaryModel';
+import { localizeTravelPointCategoryLabel, travelPointDisplayCategoryNames, travelPointReferenceCategoryIds } from '@/utils/travelPointReferenceLabels';
 import { usePointListDisplayModel } from '@/components/travel/hooks/usePointListDisplayModel';
 import { usePointListSavedModel } from '@/components/travel/hooks/usePointListSavedModel';
 import { usePointListExternalActionsModel } from '@/components/travel/hooks/usePointListExternalActionsModel';
@@ -223,7 +224,23 @@ const PointList: React.FC<PointListProps> = ({
     width,
   });
 
-  const { categoryIdToName, categoryNameToIds } = usePointListCategoryDictionaryModel();
+  const { locale, categoryIdToName, categoryNameToIds, siteCategoryDictionary } = usePointListCategoryDictionaryModel();
+  // Legacy public points provide Russian category strings without stable IDs.
+  // Reference dictionaries supply the exact ID separately from authored labels.
+  const requiresSourceDictionary = locale !== 'ru' && safePoints.some((point) =>
+    travelPointReferenceCategoryIds(point).length === 0 &&
+    /[А-Яа-яЁё]/.test(normalizeCategoryNameToString(point.categoryName))
+  );
+  const { categoryNameToIds: sourceCategoryIds } = usePointListCategoryDictionaryModel(requiresSourceDictionary, 'ru');
+  const displayCategoryNames = useMemo(
+    () => travelPointDisplayCategoryNames(siteCategoryDictionary), [siteCategoryDictionary],
+  );
+  const getCategoryLabel = useCallback((point: Point) => {
+    const label = normalizeCategoryNameToString(point.categoryName);
+    return locale !== 'ru' ? localizeTravelPointCategoryLabel(
+      label, sourceCategoryIds, displayCategoryNames, travelPointReferenceCategoryIds(point),
+    ) : label;
+  }, [displayCategoryNames, locale, sourceCategoryIds]);
   const { findSavedPoint, isPointSaved } = usePointListSavedModel();
   const { addingPointId, handleAddPoint } = usePointListAddPointModel({
     baseUrl,
@@ -252,7 +269,7 @@ const PointList: React.FC<PointListProps> = ({
         buildWazeUrl,
         buildYandexMapsUrl,
         buildYandexNaviUrl,
-        getCategoryLabel: normalizeCategoryNameToString,
+        getCategoryLabel,
         getImageUrl: getOptimizedImageUrl,
         isSaved: isPointSaved(item.coord),
         item,
@@ -294,6 +311,7 @@ const PointList: React.FC<PointListProps> = ({
       baseUrl,
       colors,
       handleAddPoint,
+      getCategoryLabel,
       isMobile,
       isPointSaved,
       isWebGrid,
@@ -362,7 +380,7 @@ const PointList: React.FC<PointListProps> = ({
           addingPointId={addingPointId}
           addressImages={addressImages}
           colors={colors}
-          getCategoryLabel={normalizeCategoryNameToString}
+          getCategoryLabel={getCategoryLabel}
           getImageUrl={getOptimizedImageUrl}
           handleAddPoint={handleAddPoint}
           isWebGrid={isWebGrid}

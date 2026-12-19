@@ -83,6 +83,19 @@ describe('buildTravelCardDecisionMeta', () => {
     expect(buildTravelCardDecisionMeta({ monthTags: [5, 6, 7, 8, 9, 10] }).line).toBeNull()
   })
 
+  it('explains the existing straight-line figure when a different filter match is shown', async () => {
+    await i18n.changeLanguage('pl')
+    const matchedPoints = [{ id: 8, name: 'Morskie Oko', category_id: 84 }]
+    const origin = { lat: 50.06, lng: 19.94, kind: 'city', name: 'Kraków' } as const
+    const input = { lat: 52.23, lng: 21.01, origin }
+    const meta = buildTravelCardDecisionMeta({ ...input, matchedPoints })
+    expect(meta.distanceValue).toBe(buildTravelCardDecisionMeta(input).distanceValue)
+    expect(meta.distanceBasis).toBe('W linii prostej do pierwszego zapisanego punktu ze współrzędnymi')
+    expect(meta.match?.label).toBe('Na trasie: Morskie Oko')
+    expect(buildTravelCardDecisionMeta(input).distanceBasis).toBeNull()
+    expect(buildTravelCardDecisionMeta({ ...input, origin: null, matchedPoints }).distanceBasis).toBeNull()
+  })
+
   it('localizes the distance phrase', async () => {
     await i18n.changeLanguage('en')
     const meta = buildTravelCardDecisionMeta({ numberDays: 1, lat: USER.lat + 0.2, lng: USER.lng, origin: USER })

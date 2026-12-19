@@ -49,6 +49,8 @@ import { AuthorBlock } from './compactSideBar/parts/AuthorBlock'
 import { NavRow } from './compactSideBar/parts/NavRow'
 import { WeatherPlaceholder } from './compactSideBar/parts/WeatherPlaceholder'
 import { WidgetFallback } from './compactSideBar/parts/WidgetFallback'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { travelMonthLabel } from '@/utils/travelReferenceLabels'
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { resolveTravelAuthorId } from '@/utils/travelAuthorProfile'
@@ -153,7 +155,7 @@ function CompactSideBarTravel({
   )
 
   const userName = (travel as any).userName || ''
-  const whenLine = [(travel as any).monthName || '', (travel as any).year ?? '']
+  const whenLine = [travelMonthLabel(travel.monthName || '', useLocaleRevision()), (travel as any).year ?? '']
     .map((v) => (v == null ? '' : String(v)))
     .filter(Boolean)
     .join(' ')

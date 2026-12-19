@@ -27,6 +27,8 @@ export type TravelCardDecisionMeta = {
    * карточке связывает число с ним. Повтор города в каждой карточке убран.
    */
   distanceValue: string | null
+  distanceBasis?: string | null
+  distanceBasisShort?: string | null
   months: string | null
   line: string | null
   match: { label: string; more: string | null } | null
@@ -109,5 +111,13 @@ export function buildTravelCardDecisionMeta(input: {
     label: i18nT('travel:components.listTravel.travelCardDecisionMeta.matchedPoint', { name }),
     more: points.length > 1 ? `+${formatNumber(points.length - 1)}` : null,
   } : null
-  return { duration, distance, distanceValue, months, line, match }
+  // The backend card anchor is the first persisted address with usable
+  // coordinates, ordered by ID; matched_points is a separate filter result.
+  const distanceBasis = distance && match
+    ? i18nT('travel:components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPoint')
+    : null
+  const distanceBasisShort = distanceBasis
+    ? i18nT('travel:components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPointShort')
+    : null
+  return { duration, distance, distanceValue, distanceBasis, distanceBasisShort, months, line, match }
 }

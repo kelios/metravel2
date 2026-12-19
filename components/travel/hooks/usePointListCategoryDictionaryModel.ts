@@ -13,9 +13,9 @@ import {
   createCategoryNameToIdsMap,
 } from '@/utils/userPointsCategories';
 
-export function usePointListCategoryDictionaryModel(enabled = true) {
+export function usePointListCategoryDictionaryModel(enabled = true, localeOverride?: SupportedLocale) {
   const { i18n } = useTranslation();
-  const locale = resolveSupportedLocale([i18n.resolvedLanguage, i18n.language]);
+  const locale = localeOverride ?? resolveSupportedLocale([i18n.resolvedLanguage, i18n.language]);
   const [fallback, setFallback] = useState<{ locale: SupportedLocale; data: CategoryDictionaryItem[] }>();
   const queryRunner = (ReactQuery as { useQuery?: typeof ReactQuery.useQuery }).useQuery as
     | typeof ReactQuery.useQuery
@@ -31,7 +31,7 @@ export function usePointListCategoryDictionaryModel(enabled = true) {
         enabled,
         select: (data) => (Array.isArray(data) ? data : []),
       });
-      siteCategoryDictionaryQuery = queryResult.data;
+      siteCategoryDictionaryQuery = queryResult.isPlaceholderData ? undefined : queryResult.data;
     } catch {
       siteCategoryDictionaryQuery = undefined;
     }
@@ -77,6 +77,7 @@ export function usePointListCategoryDictionaryModel(enabled = true) {
   }, [siteCategoryDictionary]);
 
   return {
+    locale,
     categoryIdToName,
     categoryNameToIds,
     siteCategoryDictionary,

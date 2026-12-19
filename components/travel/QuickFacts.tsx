@@ -13,6 +13,8 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { METRICS } from '@/constants/layout';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { travelCountryLabel, travelMonthLabel } from '@/utils/travelReferenceLabels'
 import { formatDays } from '@/utils/pluralize'
 import { getTravelQuickFactCategories } from './travelQuickFactCategories'
 import { usePointListCategoryDictionaryModel } from './hooks/usePointListCategoryDictionaryModel'
@@ -66,12 +68,13 @@ function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false }: Q
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Извлекаем данные о путешествии
-  const monthName = (travel as any).monthName || '';
+  const locale = useLocaleRevision();
+  const monthName = travelMonthLabel(travel.monthName || '', locale);
   const year = travel && (travel as any).year != null ? String((travel as any).year) : '';
   const numberDays = travel && (travel as any).number_days != null 
     ? Number((travel as any).number_days) 
     : null;
-  const countryName = (travel as any).countryName || '';
+  const countryName = travelCountryLabel(travel.countryName || '', travel.countryCode, locale);
   
   const useCategoryIds = filterCategoriesById && Boolean(onCategoryPress);
   const { categoryIdToName } = usePointListCategoryDictionaryModel(useCategoryIds);

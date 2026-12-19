@@ -243,7 +243,7 @@ type WebPointListRowProps = {
   selected: boolean;
   /** Манифест точки из `media.address_images` — заливка полей letterbox (#1208). */
   placeholder?: MediaPlaceholderData;
-  getCategoryLabel: (raw: PointLike['categoryName'] | null | undefined) => string;
+  getCategoryLabel: (item: PointLike) => string;
   getImageUrl: (url?: string, updatedAt?: string) => string | undefined;
   onCopy: (coordStr: string) => void | Promise<void>;
   onShare: (coordStr: string) => void | Promise<void>;
@@ -270,7 +270,7 @@ const WebPointListRow = React.memo(function WebPointListRow({
   colors,
   styles,
 }: WebPointListRowProps) {
-  const categoryLabel = getCategoryLabel(item.categoryName).split(',')[0]?.trim();
+  const categoryLabel = getCategoryLabel(item).split(',')[0]?.trim();
   const imageUrl = getImageUrl(item.travelImageThumbUrl, item.updated_at);
 
   return (
@@ -348,7 +348,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
     primaryDark: string;
     textMuted: string;
   };
-  getCategoryLabel: (raw: PointLike['categoryName'] | null | undefined) => string;
+  getCategoryLabel: (item: PointLike) => string;
   getImageUrl: (url?: string, updatedAt?: string) => string | undefined;
   handleAddPoint: (point: PointLike) => void | Promise<void>;
   isWebGrid?: boolean;

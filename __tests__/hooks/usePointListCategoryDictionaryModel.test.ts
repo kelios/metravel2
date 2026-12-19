@@ -17,7 +17,7 @@ jest.mock('@/api/misc', () => ({
 
 jest.mock('@/api/queryKeys', () => ({
   queryKeys: {
-    filters: () => ['filters'],
+    filters: (locale: string) => ['filter-options', locale],
   },
 }));
 
@@ -80,6 +80,28 @@ describe('usePointListCategoryDictionaryModel', () => {
     await act(async () => { resolveEn({ categoryTravelAddress: [{ id: 84, name: 'Lake' }] }); });
     await waitFor(() => expect(result.current.categoryIdToName.get('84')).toBe('Lake'));
     await act(async () => { await i18n.changeLanguage('ru'); });
+  });
+
+  it('uses the pinned source locale key and rejects data from a previous key placeholder', async () => {
+    mockUseQuery.mockReturnValue({
+      isPlaceholderData: true,
+      data: [{ id: '84', name: 'Previous locale' }],
+    });
+    let resolveSource: (data: unknown) => void = () => {};
+    mockFetchFilters.mockImplementation(() => new Promise(resolve => { resolveSource = resolve; }));
+    const { result } = await renderHook(() => usePointListCategoryDictionaryModel(true, 'ru'));
+    expect(mockUseQuery).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ['filter-options', 'ru'], enabled: true }));
+    expect(result.current.siteCategoryDictionary).toEqual([]);
+    await act(async () => { resolveSource({ categoryTravelAddress: [{ id: 84, name: 'Озеро' }] }); });
+    await waitFor(() => expect(result.current.categoryIdToName.get('84')).toBe('Озеро'));
+  });
+
+  it('does not request the Russian payload until the deferred reference path enables it', async () => {
+    mockUseQuery.mockReturnValue({ data: undefined });
+    const { result } = await renderHook(() => usePointListCategoryDictionaryModel(false, 'ru'));
+    expect(mockUseQuery).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ['filter-options', 'ru'], enabled: false }));
+    expect(mockFetchFilters).not.toHaveBeenCalled();
+    expect(result.current.siteCategoryDictionary).toEqual([]);
   });
 
 });

@@ -1,3 +1,4 @@
+import { useLocaleRevision } from '@/i18n/useLocaleRevision';
 import React, { Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import { type ScrollViewInstance, Animated, Platform, StyleSheet, View } from 'react-native';
 import type {
@@ -95,7 +96,7 @@ const useWebLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 
 /** Formatting belongs to the heading's hydration boundary and follows locale changes. */
 function FirstScreenMeta({ travel }: { travel: Travel }) {
-  const metaParts = buildTravelFirstScreenMetaParts(travel);
+  const metaParts = buildTravelFirstScreenMetaParts(travel, useLocaleRevision());
   const metaAuthor = metaParts.author;
   const metaDetails = metaParts.details;
   const firstScreenMeta = [metaAuthor, metaDetails].filter(Boolean).join(' · ');

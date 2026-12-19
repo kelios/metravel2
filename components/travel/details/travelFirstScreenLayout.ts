@@ -2,6 +2,8 @@ import { METRICS } from '@/constants/layout'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { resolveTravelAuthorName } from '@/components/listTravel/travelListItemHelpers'
 import type { Travel } from '@/types/types'
+import type { SupportedLocale } from '@/i18n/config'
+import { travelCountryLabel, travelMonthLabel } from '@/utils/travelReferenceLabels'
 import { formatDays } from '@/utils/pluralize'
 import { DEFAULT_STICKY_HEADER_HEIGHT } from '@/utils/sectionScrollOffset'
 import { ANSWER_ANCHOR_PREFIX } from './travelArticleAnswerMarkup'
@@ -111,14 +113,14 @@ ${SCREEN}="favorite"]{flex:0 0 auto;display:flex;justify-content:flex-end;min-wi
  * Части строки меты: имя автора отдельно, чтобы экран мог сделать его ссылкой
  * на профиль (#3237), и остальное — «Октябрь 2019 · 1 день · Беларусь».
  */
-export function buildTravelFirstScreenMetaParts(travel: Travel): { author: string; details: string } {
+export function buildTravelFirstScreenMetaParts(travel: Travel, locale: SupportedLocale = 'ru'): { author: string; details: string } {
   const author = String(resolveTravelAuthorName(travel, travel.userName) ?? '').trim()
-  const when = [travel.monthName, travel.year != null ? String(travel.year) : '']
+  const when = [travelMonthLabel(travel.monthName, locale), travel.year != null ? String(travel.year) : '']
     .map((part) => String(part ?? '').trim())
     .filter(Boolean)
     .join(' ')
   const days = formatDays(travel.number_days != null ? Number(travel.number_days) : null)
-  const details = [when, days, travel.countryName]
+  const details = [when, days, travelCountryLabel(travel.countryName, travel.countryCode, locale)]
     .map((part) => String(part ?? '').trim())
     .filter(Boolean)
     .join(' · ')

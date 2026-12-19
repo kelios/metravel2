@@ -34,6 +34,8 @@ export const travelGenerated1 = {
   "components.listTravel.sortings.distanceFromDefault": "Бліжэй да Мінска",
   "components.listTravel.travelCardDecisionMeta.distanceFromCity": "{{city}} — {{value1}}",
   "components.listTravel.travelCardDecisionMeta.taggedMonths": "Месяцы: {{months}}",
+  "components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPoint": "Па прамой да першай захаванай кропкі з каардынатамі",
+  "components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPointShort": "па прамой да 1-й кропкі на карце",
   "components.listTravel.travelCardDecisionMeta.matchedPoint": "У маршруце: {{name}}",
   "components.travel.WeeklyHighlights.collectionLoading": "Загружаем падборку…",
   "components.travel.WeeklyHighlights.collectionUnavailable": "Не ўдалося загрузіць падборку",
