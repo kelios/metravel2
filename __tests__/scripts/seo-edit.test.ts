@@ -120,6 +120,14 @@ describe('buildUpsertPayload', () => {
     expect(p.minus).toBe('<p>дорога</p>');
   });
 
+  // #4226/#4316: the upsert writes seo_title only when the key is present, so
+  // ordinary body edits must never send it (an absent key keeps the stored title).
+  it('sends seo_title only when it is passed explicitly', () => {
+    expect(buildUpsertPayload(live, { description: '<p>new</p>' })).not.toHaveProperty('seo_title');
+    expect(buildUpsertPayload(live, { seoTitle: 'Озеро Глубокое под Полоцком' }).seo_title).toBe('Озеро Глубокое под Полоцком');
+    expect(buildUpsertPayload(live, { seoTitle: null })).toHaveProperty('seo_title', null);
+  });
+
   it('sends empty gallery/travelAddress (backend = "no change", photos kept)', () => {
     const p = buildUpsertPayload(live, { description: '<p>new</p>' });
     expect(p.gallery).toEqual([]);

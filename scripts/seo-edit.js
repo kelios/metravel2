@@ -193,9 +193,12 @@ function pickRichText(next, current) {
  * collection; points are carried by coordsMeTravel). Empty text fields go out as
  * `null`: the API rejects a blank STRING but accepts and stores null (#1716).
  */
-function buildUpsertPayload(detail, { description, meta, plus, minus, recommendation } = {}) {
+function buildUpsertPayload(detail, { description, meta, plus, minus, recommendation, seoTitle } = {}) {
   const d = detail || {};
   return {
+    // Ключ seo_title отправляется только когда его явно передали (#4226):
+    // апсерт пишет поле лишь при наличии ключа, остальные вызовы его не шлют.
+    ...(seoTitle !== undefined ? { seo_title: seoTitle } : {}),
     id: d.id,
     name: d.name,
     description: description != null ? description : d.description || '',
