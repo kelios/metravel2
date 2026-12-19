@@ -39,6 +39,7 @@ import {
   parsePlacesCatalogSort,
   resolvePlacesCategorySelection,
   toPlacesCatalogSortParam,
+  buildPlacesCountryResetHref,
 } from './PlacesScreen.helpers'
 import { usePlacesCatalogQueries } from './usePlacesCatalogQueries'
 
@@ -52,19 +53,6 @@ type PlacesCatalogControllerInput = {
 const isBlankQuery = (value: string) => !value.trim()
 const allCategories: string[] = []
 const starterCategories = [...DEFAULT_CATEGORY_SELECTION]
-
-// Expo can keep an undefined setParams value in routeInfo, even when its
-// history serializer omits it. Replace the complete current address instead.
-export function buildPlacesCountryResetHref(href: string, resetAll = false): Href {
-  const url = new URL(href)
-  url.searchParams.delete('country')
-  if (resetAll) {
-    // An explicitly empty category means all categories, not the starter set.
-    url.searchParams.set('category', '')
-    url.searchParams.set('q', '')
-  }
-  return `${url.pathname}${url.search}${url.hash}` as Href
-}
 
 function formatSelectedCountry(country: string, locale: string) {
   if (!isPlacesCountryCode(country)) return country

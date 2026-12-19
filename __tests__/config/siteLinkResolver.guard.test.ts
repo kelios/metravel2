@@ -31,6 +31,8 @@ const HOST_ONLY_RESOLVER_CONSUMERS: Record<string, string> = {
     'только web: путь для `<a href>` карточки (#3218), переход — onOpenArticle из HomeHero; native — Pressable → openExternalUrl',
   'components/home/HomeHeroBookLayout.tsx':
     'только web: путь для `<a href>` слайда и книги (#3500, webLinkPressProps), переход — onOpenArticle из HomeHero; native — только onPress',
+  'utils/placesCatalogMapMarker.ts':
+    'не навигация: отбирает только путь /travels/<slug> публичной статьи и отдаёт канонический относительный путь buildTravelPath для маркера карты мест (#4046); переход делает попап карты',
   'components/trips/planning/TripPlanLinkedText.tsx':
     'признак internal для web (та же вкладка); нажатие на native — handleRichTextLinkPress',
 }

@@ -1,4 +1,5 @@
 import type React from 'react'
+import type { Href } from 'expo-router'
 import type Feather from '@expo/vector-icons/Feather'
 import { isServerStillWorkingAfter } from '@/api/clientErrors'
 import type { PlacesCatalogSort } from '@/api/places'
@@ -303,4 +304,17 @@ export function getCatalogLoadErrorDescription(error: unknown): string {
 
 export function getPlacesCountLabel(count: number): string {
   return translatePlural('map:screens.tabs.PlacesScreen_helpers.placeNoun', count)
+}
+
+// Expo can keep an undefined setParams value in routeInfo, even when its
+// history serializer omits it. Replace the complete current address instead.
+export function buildPlacesCountryResetHref(href: string, resetAll = false): Href {
+  const url = new URL(href)
+  url.searchParams.delete('country')
+  if (resetAll) {
+    // An explicitly empty category means all categories, not the starter set.
+    url.searchParams.set('category', '')
+    url.searchParams.set('q', '')
+  }
+  return `${url.pathname}${url.search}${url.hash}` as Href
 }
