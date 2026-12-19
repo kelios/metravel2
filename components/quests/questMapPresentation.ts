@@ -34,6 +34,27 @@ export function isDrivingQuest(tags?: readonly string[] | null): boolean {
   return (tags ?? []).some((tag) => normalizeQuestTag(tag) === 'roadtrip')
 }
 
+/**
+ * A `roadtrip` tag alone does not make a quest a drive: some walks carry it as
+ * a theme (lepel-tsmok: citywalk + roadtrip, longest leg 0.56 km). A drive has
+ * at least one leg no one walks between stops. Published roadtrip quests split
+ * cleanly at this value (19.12.2026: walks ≤0.6 km, drives 7.2–34.9 km).
+ */
+const DRIVING_LEG_MIN_M = 3_000
+
+/**
+ * Every consecutive leg is known and walkable, and no stop is marked as driven —
+ * the only case a roadtrip stays on foot. An author's `car` mark always wins.
+ */
+function allLegsWalkable(points: readonly QuestMapPointInput[]): boolean {
+  if (points.length < 2 || !points.every(hasQuestCoordinate)) return false
+  if (points.some((point) => readQuestTransportMode(point.transportMode) === 'car')) return false
+  for (let index = 1; index < points.length; index += 1) {
+    if (straightMeters([points[index - 1], points[index]]) >= DRIVING_LEG_MIN_M) return false
+  }
+  return true
+}
+
 function hasQuestCoordinate(point: { lat: number; lng: number }): boolean {
   return Number.isFinite(point.lat)
     && Number.isFinite(point.lng)
@@ -83,7 +104,9 @@ export function resolveQuestMapPresentation(input: {
 }): QuestMapPresentation {
   const isHelDrive = input.questId === HEL_DRIVING_QUEST_ID
   if (!isHelDrive && isBikeQuest(input.tags ? [...input.tags] : input.tags)) return { kind: 'routed', routeMode: 'bike' }
-  if (!isHelDrive && !isDrivingQuest(input.tags)) return { kind: 'routed', routeMode: 'foot' }
+  if (!isHelDrive && (!isDrivingQuest(input.tags) || allLegsWalkable(input.points))) {
+    return { kind: 'routed', routeMode: 'foot' }
+  }
   const walkTail = verifiedWalkTail(input.points, input.questId)
   return walkTail ? { kind: 'split', walkTail } : { kind: 'points' }
 }

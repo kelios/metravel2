@@ -177,7 +177,9 @@ describe('quest map presentation for a driving quest (#4188)', () => {
     expect(resolveQuestMapPresentation({ ...input, points: points.map((point, index) =>
       index === 2 ? { ...point, lat: 0, lng: 0 } : point) })).toEqual({ kind: 'points' })
     expect(resolveQuestMapPresentation({ ...input, points: points.slice(0, -1) })).toEqual({ kind: 'points' })
-    expect(resolveQuestMapPresentation({ ...input, questId: 'other-road-trip' })).toEqual({ kind: 'points' })
+    // Another roadtrip with the same short, unmarked legs is a walk, not a Hel drive.
+    expect(resolveQuestMapPresentation({ ...input, questId: 'other-road-trip' }))
+      .toEqual({ kind: 'routed', routeMode: 'foot' })
   })
 
   it('does not export an unverified straight walking segment as navigation', () => {
@@ -198,5 +200,27 @@ describe('quest map presentation for a driving quest (#4188)', () => {
     const city = resolveQuestMapPresentation({ tags: ['citywalk', 'history'], points })
     expect(city).toEqual({ kind: 'routed', routeMode: 'foot' })
     expect(questRouteGeometryRequest(city).enabled).toBe(true)
+  })
+
+  it('decides a roadtrip drive by its legs, so a short themed walk keeps its route', () => {
+    // lepel-tsmok on prod: citywalk + roadtrip, 8 stops, longest leg 0.56 km.
+    const lepelLike: QuestMapPointInput[] = [
+      { lat: 54.8814, lng: 28.6946 },
+      { lat: 54.8838, lng: 28.6989 },
+      { lat: 54.8862, lng: 28.6941 },
+      { lat: 54.8875, lng: 28.6873 },
+    ]
+    const walk = resolveQuestMapPresentation({ tags: ['citywalk', 'roadtrip'], points: lepelLike })
+    expect(walk).toEqual({ kind: 'routed', routeMode: 'foot' })
+    expect(questRouteGeometryRequest(walk)).toEqual({ enabled: true, routeMode: 'foot' })
+
+    // myadel-obet-i-ozernicy: one 34.9 km leg — a drive, markers only.
+    const drive = [...lepelLike, { lat: 54.88, lng: 27.15 }]
+    expect(resolveQuestMapPresentation({ tags: ['roadtrip'], points: drive })).toEqual({ kind: 'points' })
+
+    // A roadtrip without usable coordinates fails closed.
+    expect(resolveQuestMapPresentation({ tags: ['roadtrip'], points: [lepelLike[0]] })).toEqual({ kind: 'points' })
+    expect(resolveQuestMapPresentation({ tags: ['roadtrip'], points: [{ lat: 0, lng: 0 }, lepelLike[1]] }))
+      .toEqual({ kind: 'points' })
   })
 })
