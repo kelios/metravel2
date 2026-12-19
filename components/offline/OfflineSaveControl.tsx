@@ -17,6 +17,8 @@ import { useOfflineCatalog } from '@/hooks/useOfflineCatalog';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { useTranslation } from '@/i18n/LocaleProvider';
+import { formatInteger } from '@/i18n/format';
+import { getSavedTravelPhotoCount } from '@/services/offline/offlineCatalog';
 import type { OfflineContentType } from '@/services/offline/types';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { emitAppInstallSignal } from '@/utils/appInstallSignal';
@@ -34,6 +36,7 @@ type OfflineSaveControlProps = {
   type: OfflineContentType;
   sourceId: string | number;
   onSave: (includePhotos: boolean) => Promise<unknown>;
+  webTravelGpxAvailable?: boolean;
   /**
    * #1673: иконка без подписи. Нужен там, где чип стоит рядом с основным
    * действием в одной строке: с полной подписью («Сохранить офлайн» — самая
@@ -58,6 +61,7 @@ export default function OfflineSaveControl({
   type,
   sourceId,
   onSave,
+  webTravelGpxAvailable = false,
   compact = false,
   style,
 }: OfflineSaveControlProps) {
@@ -77,6 +81,12 @@ export default function OfflineSaveControl({
   const [saving, setSaving] = useState(false);
   const [hovered, setHovered] = useState(false);
   const manifest = items.find((item) => item.type === type && item.sourceId === String(sourceId));
+  const photoCount = getSavedTravelPhotoCount(manifest);
+  const photoSummary = photoCount === undefined
+    ? undefined
+    : photoCount === 0
+      ? t('offline:copyWithoutPhotos')
+      : t('offline:copyPhotosSaved', { photos: formatInteger(photoCount) });
   const operationKey = `${type}:${String(sourceId)}`;
   const operation = operations.find((item) => item.key === operationKey);
 
@@ -132,13 +142,13 @@ export default function OfflineSaveControl({
     const saveActions: ActionListSheetItem[] = [
       {
         key: 'content',
-        label: t('offline:textAndRoute'),
+        label: t(type === 'travel' && state === 'saved' ? 'offline:updateWithoutPhotos' : 'offline:textAndRoute'),
         icon: 'file-text',
         onPress: () => { void save(false); },
       },
       {
         key: 'photos',
-        label: t('offline:withPhotos'),
+        label: t(type === 'travel' && state === 'saved' ? 'offline:updateWithPhotos' : 'offline:withPhotos'),
         icon: 'image',
         onPress: () => { void save(true); },
       },
@@ -165,7 +175,7 @@ export default function OfflineSaveControl({
         onPress: () => { void removeSaved(); },
       },
     ];
-  }, [colors.danger, removeSaved, router, save, state, t]);
+  }, [colors.danger, removeSaved, router, save, state, t, type]);
 
   const tone = useMemo(() => getTones(colors)[state], [colors, state]);
   const label = isDownloading && operation
@@ -175,12 +185,12 @@ export default function OfflineSaveControl({
       : state === 'failed'
         ? t('offline:retry')
         : state === 'saved'
-          ? t('offline:savedOffline')
+          ? [t('offline:savedOffline'), photoSummary].filter(Boolean).join(' · ')
           : t('offline:saveOffline');
   const iconName = state === 'failed'
     ? 'refresh-cw'
     : state === 'saved'
-      ? 'check-circle'
+      ? (compact && photoCount !== undefined ? (photoCount > 0 ? 'image' : 'file-text') : 'check-circle')
       : 'download-cloud';
 
   const handlePress = useCallback(() => {
@@ -202,7 +212,7 @@ export default function OfflineSaveControl({
           accessibilityLabel={label}
           accessibilityHint={saveHint}
           accessibilityState={{ disabled: state === 'busy', busy: state === 'busy' }}
-          title={saveHint}
+          title={state === 'saved' && photoSummary ? [label, saveHint].filter(Boolean).join('. ') : saveHint}
           disabled={state === 'busy'}
           onPress={handlePress}
           onHoverIn={IS_WEB ? () => setHovered(true) : undefined}
@@ -297,8 +307,23 @@ export default function OfflineSaveControl({
         title={state === 'saved' ? t('offline:manageTitle') : t('offline:saveTitle')}
         actions={actions}
       >
+        {state === 'saved' && photoSummary ? (
+          <Text style={[styles.noticeLine, styles.savedPhotoSummary, { color: colors.textMuted }]} testID="offline-save-photo-summary">
+            {photoSummary}
+          </Text>
+        ) : null}
         {webTravelNotice ? (
-          <Text style={[styles.webTravelNotice, { color: colors.textMuted }]}>{webTravelNotice}</Text>
+          <View style={styles.webTravelNotice}>
+            <Text style={[styles.noticeLine, { color: colors.textMuted }]}>
+              {t('offline:webTravelStorage')}
+            </Text>
+            <Text style={[styles.noticeLine, { color: colors.textMuted }]}>{webTravelNotice}</Text>
+            <Text style={[styles.noticeLine, { color: colors.textMuted }]}>
+              {webTravelGpxAvailable
+                ? t('offline:webTravelFileAlternatives')
+                : t('offline:webTravelPdfAlternative')}
+            </Text>
+          </View>
         ) : null}
       </ActionListSheet>
     </View>
@@ -408,9 +433,15 @@ const styles = StyleSheet.create({
     }),
   },
   webTravelNotice: {
+    gap: DESIGN_TOKENS.spacing.xxs,
+    marginBottom: DESIGN_TOKENS.spacing.sm,
+  },
+  savedPhotoSummary: {
+    marginBottom: DESIGN_TOKENS.spacing.sm,
+  },
+  noticeLine: {
     fontSize: DESIGN_TOKENS.typography.sizes.sm,
     lineHeight: 20,
-    marginBottom: DESIGN_TOKENS.spacing.sm,
   },
   errorText: {
     fontSize: DESIGN_TOKENS.typography.sizes.xs,

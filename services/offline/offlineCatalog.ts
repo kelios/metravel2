@@ -295,5 +295,17 @@ class OfflineCatalog {
   }
 }
 
+/** The travel package's assets are images. The requested includePhotos flag
+ * does not say how many downloads actually succeeded. */
+export function getSavedTravelPhotoCount(manifest?: OfflinePackageManifest): number | undefined {
+  if (
+    manifest?.type !== 'travel'
+    || manifest.status !== 'ready'
+    || !Number.isSafeInteger(manifest.assetCount)
+    || manifest.assetCount < 0
+  ) return undefined;
+  return manifest.assetCount;
+}
+
 export const offlineCatalog = new OfflineCatalog();
 export { OfflineCatalog, assertPublicSnapshotSafe };

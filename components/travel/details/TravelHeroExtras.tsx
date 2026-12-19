@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router'
 import type { TravelSectionLink } from '@/components/travel/sectionLinks'
 import type { Travel } from '@/types/types'
 import OfflineSaveControl from '@/components/offline/OfflineSaveControl'
+import { getTravelRouteWaypoints, hasTravelRouteForNavigation } from '@/utils/travelNavigatorLinks'
 import QuickFacts from '@/components/travel/QuickFacts'
 import TravelStatusButton from '@/components/travel/TravelStatusButton'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -82,6 +83,8 @@ export const TravelHeroExtras: React.FC<{
               type="travel"
               sourceId={travel.id}
               onSave={handleSaveOffline}
+              webTravelGpxAvailable={Platform.OS === 'web' &&
+                hasTravelRouteForNavigation(getTravelRouteWaypoints(travel.travelAddress))}
               compact={isMobile}
               style={[actionStyles.offline, isMobile && actionStyles.offlineMobile]}
             />

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { Stack, type Href, useIsFocused, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,21 +21,34 @@ import { webTouchScrollStyle } from '@/utils';
 import { translate as i18nT } from '@/i18n';
 import { routeMetadata } from '@/utils/seoRoutes/routeMetadata';
 import { prepareTravelOfflineOpen } from '@/components/offline/prepareTravelOfflineOpen';
+import { getSavedTravelPhotoCount } from '@/services/offline/offlineCatalog';
 
-type Filter = 'all' | OfflineContentType;
+type Filter = 'all' | 'open-tab' | OfflineContentType;
 const itemAction = (label: string, title: string) => ({
   label,
   accessibilityLabel: `${label}: ${title}`,
 });
 
 
-const FILTERS: Array<{ value: Filter; labelKey: 'all' | 'travels' | 'articles' | 'quests' | 'maps' }> = [
+const FILTERS: Array<{ value: Filter; labelKey: 'all' | 'openTabRequired' | 'travels' | 'articles' | 'quests' | 'maps' }> = [
   { value: 'all', labelKey: 'all' },
+  { value: 'open-tab', labelKey: 'openTabRequired' },
   { value: 'travel', labelKey: 'travels' },
   { value: 'article', labelKey: 'articles' },
   { value: 'quest', labelKey: 'quests' },
   { value: 'map-region', labelKey: 'maps' },
 ];
+
+// Local title filtering does not use catalog quest-query rules or requests.
+// A Polish Ł does not decompose under NFD, so fold it explicitly for titles.
+const normalizeOfflineTitle = (value: string) => value
+  .normalize('NFD')
+  .replace(/[̀-ͯ]/g, '')
+  .toLowerCase()
+  .replace(/[-‐‑–—_.,;:!?'’"«»()/]+/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .replace(/ł/g, 'l');
 
 export default function OfflineLibraryScreen() {
   const { t } = useTranslation();
@@ -56,7 +69,28 @@ export default function OfflineLibraryScreen() {
     clearOperation,
   } = useOfflineCatalog(userId);
   const [filter, setFilter] = useState<Filter>('all');
+  const isWeb = Platform.OS === 'web';
   const [travelReaderState, setTravelReaderState] = useState<'loading' | 'ready' | 'failed'>(Platform.OS === 'web' ? 'loading' : 'ready');
+  const [titleQuery, setTitleQuery] = useState('');
+  const titleSearchInput = useRef<TextInputInstance>(null);
+  const restoreTitleSearchFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (titleQuery || !restoreTitleSearchFocus.current) return;
+    restoreTitleSearchFocus.current = false;
+    const input = titleSearchInput.current;
+    if (typeof HTMLElement !== 'undefined' && input instanceof HTMLElement) {
+      input.focus({ preventScroll: true });
+    } else {
+      input?.focus();
+    }
+  }, [titleQuery]);
+  const titleTerms = useMemo(() => normalizeOfflineTitle(titleQuery).split(' ').filter(Boolean), [titleQuery]);
+  const hasTitleQuery = titleTerms.length > 0;
+  const matchesTitle = (item: { title: string }) => {
+    if (!hasTitleQuery) return true;
+    const title = normalizeOfflineTitle(item.title);
+    return titleTerms.every((term) => title.includes(term));
+  };
   const hasSavedTravel = items.some((item) => item.type === 'travel' && item.status === 'ready');
   const prepareTravelReader = useCallback(async () => {
     setTravelReaderState('loading');
@@ -73,23 +107,31 @@ export default function OfflineLibraryScreen() {
 
   const operationKeys = useMemo(() => new Set(operations.map((item) => item.key)), [operations]);
   const matchingPackages = useMemo(
-    () => filter === 'all' ? items : items.filter((item) => item.type === filter),
-    [filter, items],
+    () => {
+      if (filter === 'all') return items;
+      if (filter === 'open-tab') {
+        return items.filter((item) => item.status === 'ready' && !operationKeys.has(item.key));
+      }
+      return items.filter((item) => item.type === filter);
+    },
+    [filter, items, operationKeys],
   );
-  const filtered = matchingPackages.filter((item) => !operationKeys.has(item.key));
+  const searchedPackages = hasTitleQuery ? matchingPackages.filter(matchesTitle) : matchingPackages;
+  const filtered = searchedPackages.filter((item) => !operationKeys.has(item.key));
   const filteredOperations = operations.filter(
-    (item) => filter === 'all' || item.type === filter,
+    (item) => (filter === 'all' || item.type === filter) && matchesTitle(item),
   );
   const pinned = filtered.filter((item) => item.pinned);
   const recent = filtered.filter((item) => !item.pinned);
   // Active operations are shown separately; they do not add another package to the count.
-  const packageCount = matchingPackages.length;
-  const packageBytes = filter === 'all' ? summary.bytes
-    : matchingPackages.reduce((total, item) => total + Math.max(0, item.bytes), 0);
+  const packageCount = searchedPackages.length;
+  const packageBytes = filter === 'all' && !hasTitleQuery ? summary.bytes
+    : searchedPackages.reduce((total, item) => total + Math.max(0, item.bytes), 0);
   const objectLabel = translatePlural('offline:objectNoun', packageCount);
   const isFilteredEmpty = filter !== 'all' && (items.length > 0 || operations.length > 0);
   const filterLabels = useMemo(() => ({
     all: t('offline:all'),
+    openTabRequired: t('offline:openTabRequired'),
     travels: t('offline:travels'),
     articles: t('offline:articles'),
     quests: t('offline:quests'),
@@ -110,6 +152,18 @@ export default function OfflineLibraryScreen() {
     }
   }, [remove, t]);
 
+  const renderPhotoSummary = (item: OfflinePackageManifest) => {
+    const photoCount = getSavedTravelPhotoCount(item);
+    if (photoCount === undefined) return null;
+    return (
+      <Text style={styles.cardMeta}>
+        {photoCount === 0
+          ? t('offline:copyWithoutPhotos')
+          : t('offline:copyPhotosSaved', { photos: formatInteger(photoCount) })}
+      </Text>
+    );
+  };
+
   const renderSection = (title: string, sectionItems: OfflinePackageManifest[]) => {
     if (!sectionItems.length) return null;
     return (
@@ -128,7 +182,9 @@ export default function OfflineLibraryScreen() {
               <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
               {item.status === 'ready' ? (
                 <Text style={styles.cardMeta}>
-                  {item.pinned ? t('offline:availableOffline') : t('offline:recentAvailable')}
+                  {isWeb
+                    ? t('offline:openTabRequired')
+                    : item.pinned ? t('offline:availableOffline') : t('offline:recentAvailable')}
                   {' · '}{formatFileSize(item.bytes)}
                 </Text>
               ) : (
@@ -136,14 +192,21 @@ export default function OfflineLibraryScreen() {
                   {item.status === 'failed' ? t('offline:saveFailed') : t('offline:saving')}
                 </Text>
               )}
-              {Platform.OS === 'web' && item.type === 'travel' && item.status === 'ready' ? (
-                <Text style={styles.cardMeta}>{t('offline:webTravelKeepTabOpen')}</Text>
+              {isWeb && item.status === 'ready' ? (
+                <Text style={styles.cardMeta}>
+                  {item.type === 'travel'
+                    ? t('offline:webTravelKeepTabOpen')
+                    : item.type === 'map-region'
+                      ? t('offline:webMapRegionDescription')
+                      : t('offline:webOfflineReopenLimit')}
+                </Text>
               ) : null}
               <Text style={styles.cardMeta}>
                 {t('offline:updated', {
                   date: formatDate(item.updatedAt ?? item.savedAt, { day: 'numeric', month: 'short' }),
                 })}
               </Text>
+              {renderPhotoSummary(item)}
               <View style={styles.actions}>
                 {item.status === 'ready' ? (
                   <>
@@ -263,6 +326,7 @@ export default function OfflineLibraryScreen() {
       <ScrollView
         style={webTouchScrollStyle}
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         {...(Platform.OS === 'web' ? {
           role: 'main' as const,
           nativeID: isFocused ? 'route-main-content' : undefined,
@@ -287,7 +351,7 @@ export default function OfflineLibraryScreen() {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-          {FILTERS.map((item) => (
+          {FILTERS.filter((item) => isWeb || item.value !== 'open-tab').map((item) => (
             <Chip
               key={item.value}
               label={filterLabels[item.labelKey]}
@@ -296,6 +360,40 @@ export default function OfflineLibraryScreen() {
             />
           ))}
         </ScrollView>
+
+        {items.length > 0 || operations.length > 0 || titleQuery ? (
+          <View style={styles.titleSearch}>
+            <Feather name="search" size={18} color={colors.textMuted} />
+            <TextInput
+              ref={titleSearchInput}
+              testID="offline-title-search"
+              accessibilityLabel={t('offline:searchTitle')}
+              placeholder={t('offline:searchTitle')}
+              placeholderTextColor={colors.textMuted}
+              style={styles.titleSearchInput}
+              value={titleQuery}
+              onChangeText={setTitleQuery}
+              autoCorrect={false}
+              maxLength={120}
+              returnKeyType="search"
+              {...(isWeb ? { role: 'searchbox' as const } : { accessibilityRole: 'search' as const })}
+            />
+            {titleQuery ? (
+              <Button
+                iconOnly
+                variant="ghost"
+                icon={<Feather name="x" size={18} color={colors.textMuted} />}
+                label={t('offline:clearTitleSearch')}
+                accessibilityLabel={t('offline:clearTitleSearch')}
+                size="sm"
+                onPress={() => {
+                  restoreTitleSearchFocus.current = true;
+                  setTitleQuery('');
+                }}
+              />
+            ) : null}
+          </View>
+        ) : null}
 
         {isLoading ? (
           <View style={styles.loading}>
@@ -306,8 +404,8 @@ export default function OfflineLibraryScreen() {
           <EmptyState
             density="full"
             icon="download-cloud"
-            title={t(isFilteredEmpty ? 'offline:filteredEmptyTitle' : 'offline:emptyTitle')}
-            description={t(isFilteredEmpty ? 'offline:filteredEmptyDescription' : 'offline:emptyDescription')}
+            title={t(hasTitleQuery ? 'offline:searchEmptyTitle' : isFilteredEmpty ? 'offline:filteredEmptyTitle' : 'offline:emptyTitle')}
+            description={t(hasTitleQuery ? 'offline:searchEmptyDescription' : isFilteredEmpty ? 'offline:filteredEmptyDescription' : 'offline:emptyDescription')}
             variant="empty"
           />
         ) : (
@@ -345,6 +443,12 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
   },
   storageText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
   filters: { gap: DESIGN_TOKENS.spacing.sm, paddingRight: DESIGN_TOKENS.spacing.lg },
+  titleSearch: {
+    flexDirection: 'row', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xs, minHeight: 48,
+    backgroundColor: colors.surface, borderRadius: DESIGN_TOKENS.radii.lg,
+    borderWidth: 1, borderColor: colors.border, paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+  },
+  titleSearchInput: { flex: 1, minWidth: 0, minHeight: 44, color: colors.text, fontSize: 16 },
   loading: { minHeight: 180, alignItems: 'center', justifyContent: 'center', gap: 12 },
   section: { gap: DESIGN_TOKENS.spacing.sm },
   sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },

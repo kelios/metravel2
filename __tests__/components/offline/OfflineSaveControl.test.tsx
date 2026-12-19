@@ -84,7 +84,9 @@ jest.mock('@/i18n/LocaleProvider', () => ({
     t: (key: string, values?: Record<string, unknown>) => (
       key === 'offline:progress'
         ? `${String(values?.done)}/${String(values?.total)}`
-        : key
+        : key === 'offline:copyPhotosSaved'
+          ? `${key}:${String(values?.photos)}`
+          : key
     ),
   }),
 }));
@@ -139,7 +141,7 @@ const downloadingOperation = {
 
 const renderControl = async (
   onSave = jest.fn(() => Promise.resolve()),
-  props: { compact?: boolean } = {},
+  props: { compact?: boolean; webTravelGpxAvailable?: boolean } = {},
 ) => {
   const view = await render(
     <OfflineSaveControl type="travel" sourceId={42} onSave={onSave} {...props} />,
@@ -160,6 +162,24 @@ describe('OfflineSaveControl', () => {
     mockUseOfflineCatalog.mockReturnValue(baseCatalogState);
     mockUseResponsive.mockReturnValue({ isHydrated: true, isMobile: true });
     mockConfirmAction.mockResolvedValue(true);
+  });
+
+  it.each([
+    { includePhotos: true, assetCount: 0, expected: 'offline:copyWithoutPhotos' },
+    { includePhotos: false, assetCount: 2, expected: 'offline:copyPhotosSaved:2' },
+  ])('uses the saved asset count, not the photo preference ($assetCount) (#4181)', async ({ includePhotos, assetCount, expected }) => {
+    mockUseOfflineCatalog.mockReturnValue({
+      ...baseCatalogState,
+      items: [{ ...savedManifest, includePhotos, assetCount }],
+    });
+    const { onSave } = await renderControl();
+    const chip = screen.getByTestId('offline-save-chip');
+    expect(chip.props.accessibilityLabel).toBe(`offline:savedOffline · ${expected}`);
+    await fireEvent.press(chip);
+    expect(screen.getByTestId('offline-save-photo-summary')).toHaveTextContent(expected);
+    expect(screen.getByText('offline:updateWithoutPhotos')).toBeTruthy();
+    await fireEvent.press(screen.getByText('offline:updateWithPhotos'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(true));
   });
 
   it('предлагает сохранить и передаёт выбор «с фото» наружу', async () => {
@@ -187,6 +207,21 @@ describe('OfflineSaveControl', () => {
       expect(chip.props.accessibilityHint).toBe(expected);
       await fireEvent.press(chip);
       expect(screen.queryAllByText('offline:webTravelKeepTabOpen')).toHaveLength(os === 'web' ? 1 : 0);
+      expect(screen.queryAllByText('offline:webTravelStorage')).toHaveLength(os === 'web' ? 1 : 0);
+      expect(screen.queryAllByText('offline:webTravelPdfAlternative')).toHaveLength(os === 'web' ? 1 : 0);
+      expect(screen.queryByText('offline:webTravelFileAlternatives')).toBeNull();
+    } finally { (Platform.OS as string) = originalOS; }
+  });
+
+  it('offers GPX before download only when the route has the export', async () => {
+    const originalOS = Platform.OS;
+    (Platform.OS as string) = 'web';
+    try {
+      const { onSave } = await renderControl(undefined, { webTravelGpxAvailable: true });
+      await fireEvent.press(screen.getByTestId('offline-save-chip'));
+      expect(screen.getByText('offline:webTravelFileAlternatives')).toBeTruthy();
+      expect(screen.queryByText('offline:webTravelPdfAlternative')).toBeNull();
+      expect(onSave).not.toHaveBeenCalled();
     } finally { (Platform.OS as string) = originalOS; }
   });
 

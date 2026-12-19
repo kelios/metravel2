@@ -82,7 +82,9 @@ jest.mock('@/i18n/LocaleProvider', () => ({
         ? `${key}:${String(values?.done)}/${String(values?.total)}`
         : key === 'offline:summary'
           ? `${key}:${String(values?.count)}:${String(values?.size)}`
-          : key
+          : key === 'offline:copyPhotosSaved'
+            ? `${key}:${String(values?.photos)}`
+            : key
     ),
   }),
 }));
@@ -155,6 +157,53 @@ describe('OfflineLibraryScreen operation states', () => {
     expect(screen.getByText('Saved quest')).toBeTruthy();
   });
 
+  it.each(['web', 'android'] as const)('reports the saved article capability on %s (#4104)', async (platform) => {
+    const originalOS = Platform.OS;
+    (Platform.OS as string) = platform;
+    mockUseOfflineCatalog.mockReturnValue({
+      ...baseCatalogState,
+      items: [
+        { key: 'article:10', sourceId: '10', type: 'article', route: '/articles/saved', title: 'Saved article', status: 'ready', pinned: true, bytes: 75, savedAt: 1 },
+        { key: 'quest:20', sourceId: '20', type: 'quest', route: '/quests/saved', title: 'Saved quest', status: 'ready', pinned: false, bytes: 25, savedAt: 1 },
+        { key: 'map-region:30', sourceId: '30', type: 'map-region', route: '/map', title: 'Old map', status: 'ready', pinned: true, bytes: 21, savedAt: 1 },
+        { key: 'article:40', sourceId: '40', type: 'article', route: '/articles/failed', title: 'Failed article', status: 'failed', pinned: false, bytes: 0, savedAt: 1 },
+      ],
+      summary: { packageCount: 4, bytes: 121 },
+      operations: [{
+        key: 'quest:50', sourceId: '50', type: 'quest', route: '/quests/loading', title: 'Saving another quest',
+        status: 'downloading', done: 1, total: 3, errorCode: null,
+      }],
+    });
+    try {
+      await render(<OfflineLibraryScreen />);
+      const article = screen.getByTestId('offline-item-article:10');
+      const quest = screen.getByTestId('offline-item-quest:20');
+      if (platform === 'web') {
+        expect(article).toHaveTextContent(/offline:openTabRequired.*offline:webOfflineReopenLimit/);
+        expect(quest).toHaveTextContent(/offline:openTabRequired.*offline:webOfflineReopenLimit/);
+        expect(screen.getByTestId('offline-item-map-region:30')).toHaveTextContent(/offline:webMapRegionDescription/);
+        expect(article).not.toHaveTextContent(/offline:availableOffline/);
+        await fireEvent.press(screen.getByRole('button', { name: 'offline:openTabRequired' }));
+        expect(screen.getByTestId('offline-active-filter-summary')).toHaveTextContent(/^offline:summary:3:/);
+        expect(screen.queryByText('Failed article')).toBeNull();
+        expect(screen.queryByText('Saving another quest')).toBeNull();
+        await fireEvent.changeText(screen.getByTestId('offline-title-search'), 'saved quest');
+        expect(screen.getByTestId('offline-active-filter-summary')).toHaveTextContent(/^offline:summary:1:/);
+        expect(screen.getByText('Saved quest')).toBeTruthy();
+        expect(screen.queryByText('Saved article')).toBeNull();
+        await fireEvent.press(screen.getByRole('button', { name: 'offline:clearTitleSearch' }));
+        expect(screen.getByTestId('offline-active-filter-summary')).toHaveTextContent(/^offline:summary:3:/);
+        await fireEvent.press(screen.getByRole('button', { name: 'offline:articles' }));
+        expect(screen.getByText('Failed article')).toBeTruthy();
+        expect(screen.queryByText('Saved quest')).toBeNull();
+      } else {
+        expect(article).toHaveTextContent(/offline:availableOffline/);
+        expect(quest).toHaveTextContent(/offline:recentAvailable/);
+        expect(screen.queryByRole('button', { name: 'offline:openTabRequired' })).toBeNull();
+      }
+    } finally { (Platform.OS as string) = originalOS; }
+  });
+
   it('waits for the web content and route modules before opening a saved travel', async () => {
     const originalOS = Platform.OS;
     (Platform.OS as string) = 'web';
@@ -167,6 +216,7 @@ describe('OfflineLibraryScreen operation states', () => {
     try {
       await render(<OfflineLibraryScreen />);
       expect(screen.getByTestId('offline-item-travel:42')).toHaveTextContent(/offline:webTravelKeepTabOpen/);
+      expect(screen.getByTestId('offline-item-travel:42')).not.toHaveTextContent(/offline:availableOffline/);
       const open = screen.getByRole('button', { name: 'offline:open: Saved' });
       await fireEvent.press(open);
       expect(mockPush).not.toHaveBeenCalled();
@@ -192,6 +242,25 @@ describe('OfflineLibraryScreen operation states', () => {
       expect(mockPrepareTravelOfflineOpen).toHaveBeenCalledTimes(2);
       expect(mockPush).toHaveBeenCalledWith('/travels/saved');
     } finally { (Platform.OS as string) = originalOS; }
+  });
+
+  it('reports actual persisted travel photos, excluding unready and unrelated assets (#4181)', async () => {
+    const travel = { type: 'travel', route: '/travels/saved', status: 'ready', pinned: true, bytes: 42, savedAt: 1 };
+    mockUseOfflineCatalog.mockReturnValue({
+      ...baseCatalogState,
+      items: [
+        { ...travel, key: 'travel:1', sourceId: '1', title: 'No photos', includePhotos: true, assetCount: 0 },
+        { ...travel, key: 'travel:2', sourceId: '2', title: 'Two photos', includePhotos: false, assetCount: 2 },
+        { ...travel, key: 'travel:3', sourceId: '3', title: 'Unready', status: 'failed', assetCount: 5 },
+        { ...travel, key: 'map-region:4', sourceId: '4', title: 'Old map', type: 'map-region', assetCount: 22 },
+      ],
+      summary: { packageCount: 4, bytes: 168 },
+    });
+    await render(<OfflineLibraryScreen />);
+    expect(screen.getByTestId('offline-item-travel:1')).toHaveTextContent(/offline:copyWithoutPhotos/);
+    expect(screen.getByTestId('offline-item-travel:2')).toHaveTextContent(/offline:copyPhotosSaved:2/);
+    expect(screen.getByTestId('offline-item-travel:3')).not.toHaveTextContent(/offline:copyPhotosSaved/);
+    expect(screen.getByTestId('offline-item-map-region:4')).not.toHaveTextContent(/offline:copyPhotosSaved/);
   });
 
   it('renders truthful download progress and cancels the active operation', async () => {
@@ -243,4 +312,34 @@ describe('OfflineLibraryScreen operation states', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'offline:remove: Saved article' }));
     expect(mockClearOperation).toHaveBeenCalledWith('article:7');
   });
+
+  it('finds a saved title with two words without replacing the selected category (#4182)', async () => {
+    const saved = { route: '/articles/saved', status: 'ready', pinned: true, bytes: 42, savedAt: 1 };
+    mockUseOfflineCatalog.mockReturnValue({
+      ...baseCatalogState,
+      items: [
+        { ...saved, key: 'article:10', sourceId: '10', type: 'article', title: 'Włoska przygoda w podziemnej kopalni' },
+        { ...saved, key: 'article:11', sourceId: '11', type: 'article', title: 'Inny artykuł' },
+        { ...saved, key: 'quest:20', sourceId: '20', type: 'quest', title: 'Włoska kopalnia: quest' },
+      ],
+      summary: { packageCount: 3, bytes: 126 },
+    });
+    await render(<OfflineLibraryScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:articles' }));
+    const search = screen.getByTestId('offline-title-search');
+    await fireEvent.changeText(search, '   WLOSKA  KOPAL ');
+    expect(screen.getByText('Włoska przygoda w podziemnej kopalni')).toBeTruthy();
+    expect(screen.queryByText('Inny artykuł')).toBeNull();
+    expect(screen.queryByText('Włoska kopalnia: quest')).toBeNull();
+    expect(screen.getByTestId('offline-active-filter-summary')).toHaveTextContent(/^offline:summary:1:/);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:maps' }));
+    expect(screen.getByText('offline:searchEmptyTitle')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:clearTitleSearch' }));
+    expect(screen.getByText('offline:filteredEmptyTitle')).toBeTruthy();
+    expect(screen.queryByText('offline:searchEmptyTitle')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:all' }));
+    expect(screen.getByTestId('offline-active-filter-summary')).toHaveTextContent(/^offline:summary:3:/);
+  });
+
 });
