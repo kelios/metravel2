@@ -55,6 +55,8 @@ import PlacesCountryMenu, { PlacesScopeStatus } from './PlacesCountryMenu'
 
 
 const DepartureOriginPicker = React.lazy(() => import('@/components/listTravel/DepartureOriginPicker'))
+const DepartureOriginSync = React.lazy(() =>
+  import('@/components/listTravel/DepartureOriginPicker').then(({ DepartureOriginSync }) => ({ default: DepartureOriginSync })))
 
 const CatalogPlacesMap = React.lazy(() =>
   Promise.resolve(import('@/components/MapPage/TravelMap')).then(({ TravelMap }) => ({ default: TravelMap })),
@@ -145,7 +147,7 @@ export default function PlacesScreen() {
     requestedDiscussionId,
     sortMode,
     effectiveSort,
-    departureOrigin,
+    departureOrigin, originPickerRequested, originSync,
     topBarHeight,
     totalCount,
     visiblePlaces, mapView, invalidMap, viewHref,
@@ -834,7 +836,7 @@ export default function PlacesScreen() {
 
             {sortMode === 'distance' ? (
               <React.Suspense fallback={null}>
-                <DepartureOriginPicker openRequested={!departureOrigin} />
+                <DepartureOriginPicker openRequested={originPickerRequested} />
               </React.Suspense>
             ) : null}
             {mobileCompact ? <CatalogEntryLinks current="places" variant="inline" /> : null}
@@ -954,6 +956,7 @@ export default function PlacesScreen() {
 
   return (
     <View style={styles.screen}>
+      {originSync ? <React.Suspense fallback={null}><DepartureOriginSync {...originSync} /></React.Suspense> : null}
       {Platform.OS === 'web' && isFocused ? (
         <InstantSEO
           headKey="places"

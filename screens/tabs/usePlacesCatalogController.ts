@@ -6,14 +6,13 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { PLACE_DISCUSSION_PARAM, readPlaceDiscussionParam } from '@/components/places/placeDiscussionUrl'
 
 import type { PlacesCatalogSort } from '@/api/places'
-import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin'
+import type { DepartureOriginReport, DepartureOriginSyncProps } from '@/components/listTravel/DepartureOriginSync'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useAuthStore } from '@/stores/authStore'
 import { catalogMarkerViewerKey } from '@/hooks/map/useCatalogMarkerViewer'
 import { usePlacesCatalogAnalytics } from '@/hooks/usePlacesCatalogAnalytics'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { resolveSupportedLocale } from '@/i18n/config'
-import { applyDepartureOriginToSearchParams, readDepartureOriginFromParams } from '@/utils/departureOrigin'
 import { getFormatLocale } from '@/i18n/format'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
 import {
@@ -107,18 +106,18 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   const [sortMode, setSortMode] = useState<PlacesCatalogSort>(() =>
     Platform.OS === 'web' ? 'default' : parsePlacesCatalogSort(params.sort),
   )
-  const storedOrigin = useDepartureOrigin()
-  const originUrlKey = JSON.stringify([params.from, params.from_lat, params.from_lng])
+  // #4115: the city and its address sync load with the picker chunk, outside
+  // the eager graph. A distance list waits for their first report.
+  const [originReport, setOriginReport] = useState<DepartureOriginReport | null>(null)
+  const reportOrigin = useCallback((next: DepartureOriginReport | null) => setOriginReport((current) =>
+    JSON.stringify(current) === JSON.stringify(next) ? current : next), [])
   const distanceUrlActive = isFocused && sortMode === 'distance' && Platform.OS === 'web'
-  useDepartureOriginUrlSync(distanceUrlActive)
-  const [syncedOriginUrlKey, setSyncedOriginUrlKey] = useState<string | null>(null)
-  useEffect(() => {
-    setSyncedOriginUrlKey(distanceUrlActive ? originUrlKey : null)
-  }, [distanceUrlActive, originUrlKey])
-  const waitingForLinkedOrigin = distanceUrlActive && syncedOriginUrlKey !== originUrlKey
-  const departureOrigin = waitingForLinkedOrigin
-    ? readDepartureOriginFromParams(params) ?? storedOrigin
-    : storedOrigin
+  const originUrlKey = distanceUrlActive ? JSON.stringify([params.from, params.from_lat, params.from_lng]) : null
+  const waitingForLinkedOrigin = sortMode === 'distance' && originReport?.urlKey !== originUrlKey
+  const originSync: DepartureOriginSyncProps | null = sortMode === 'distance' || sortMenuVisible
+    ? { urlKey: originUrlKey, onReport: reportOrigin }
+    : null
+  const departureOrigin = originReport?.origin ?? null
   const latitude = departureOrigin?.lat
   const longitude = departureOrigin?.lng
   const originCoordinates = useMemo(() => latitude !== undefined && longitude !== undefined
@@ -422,14 +421,10 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     : null
   const mapView = urlParamsApplied && mapRequested
   const viewHref: Href | null = viewParams && !invalidMap
-    ? (() => {
-        const originParams = new URLSearchParams()
-        if (effectiveSort === 'distance') applyDepartureOriginToSearchParams(originParams, departureOrigin)
-        return {
-          pathname: '/places',
-          params: { ...viewParams, ...Object.fromEntries(originParams), ...(mapView ? {} : { view: 'map' }) },
-        }
-      })()
+    ? {
+        pathname: '/places',
+        params: { ...viewParams, ...(effectiveSort === 'distance' ? originReport?.urlParams : null), ...(mapView ? {} : { view: 'map' }) },
+      }
     : null
 
   return {
@@ -502,6 +497,8 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     sortMode,
     effectiveSort,
     departureOrigin,
+    originPickerRequested: sortMode === 'distance' && !waitingForLinkedOrigin && !departureOrigin,
+    originSync,
     showLoadedCounts: scope !== undefined,
     topBarHeight,
     totalCount,

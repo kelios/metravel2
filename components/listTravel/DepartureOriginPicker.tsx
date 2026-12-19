@@ -449,3 +449,5 @@ const createStyles = (colors: ThemedColors) =>
   })
 
 export default memo(DepartureOriginPicker)
+// #4115: the places catalog loads the address/store sync with this chunk.
+export { DepartureOriginSync } from './DepartureOriginSync'

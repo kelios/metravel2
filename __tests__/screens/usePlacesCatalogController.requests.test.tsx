@@ -8,7 +8,7 @@
  * политику повторов: таймаут не повторяется, обрыв соединения — один раз.
  */
 import React from 'react'
-import { act, renderHook } from '@testing-library/react-native'
+import { act, render, renderHook } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
@@ -21,6 +21,7 @@ import { fetchPlacesCatalog, fetchPlacesCatalogCategoryGroups, fetchPublicCatalo
 import { buildPlacesCountryResetHref } from '@/screens/tabs/PlacesScreen.helpers'
 import { usePlacesCatalogController } from '@/screens/tabs/usePlacesCatalogController'
 import { useAuthStore } from '@/stores/authStore'
+import { DepartureOriginSync } from '@/components/listTravel/DepartureOriginSync'
 import { useDepartureOriginStore } from '@/stores/departureOriginStore'
 import type { CatalogPlace, PlacesCatalogPage } from '@/utils/placesCatalog'
 import { fetchPointCategoryDictionary } from '@/utils/pointCategoryDictionaryQuery'
@@ -115,6 +116,19 @@ const renderController = async (layout = { isCompact: false, isWide: true, hasMe
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
   return await renderHook(() => usePlacesCatalogController(layout), { wrapper })
+}
+
+// #4115: город и синхронизацию адреса экран монтирует ленивым мостом рядом с
+// контроллером; здесь мост рендерится так же, только без lazy.
+const renderControllerWithOriginSync = async (layout = { isCompact: false, isWide: true, hasMeasuredWidth: true }) => {
+  queryClient = new QueryClient()
+  const result = { current: undefined as unknown as ReturnType<typeof usePlacesCatalogController> }
+  const Host = () => {
+    result.current = usePlacesCatalogController(layout)
+    return result.current.originSync ? <DepartureOriginSync {...result.current.originSync} /> : null
+  }
+  await render(<QueryClientProvider client={queryClient}><Host /></QueryClientProvider>)
+  return { result }
 }
 
 // Часы теста поддельные. Ждать опросом здесь нельзя: в jsdom таймер опроса сам
@@ -217,7 +231,7 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     useDepartureOriginStore.getState().setOrigin(minsk)
     mockedFetch.mockImplementation(async (params) => params.origin?.lat === minsk.lat ? incoming.promise : CATALOG_PAGE)
     try {
-      const { result } = await renderController()
+      const { result } = await renderControllerWithOriginSync()
       await settle()
       expect(result.current.departureOrigin).toEqual(krakow)
       expect(result.current.effectiveSort).toBe('distance')
@@ -238,6 +252,16 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     } finally {
       await act(() => useDepartureOriginStore.getState().setOrigin(null))
     }
+  })
+
+  it('does not request a distance list before the city sync reports', async () => {
+    mockParams = { category: '', sort: 'distance', from: 'Kraków', from_lat: '50.06', from_lng: '19.94' }
+    window.history.replaceState(null, '', `/places?${new URLSearchParams(mockParams as Record<string, string>)}`)
+    const { result } = await renderController()
+    await settle()
+    expect(result.current.originSync).toMatchObject({ urlKey: JSON.stringify(['Kraków', '50.06', '19.94']) })
+    expect(result.current.originPickerRequested).toBe(false)
+    expect(mockedFetch).not.toHaveBeenCalled()
   })
 
   // #3706: открытое обсуждение в адресе читает экран один раз и отдаёт карточкам
