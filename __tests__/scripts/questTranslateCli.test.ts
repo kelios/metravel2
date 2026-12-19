@@ -90,7 +90,10 @@ const handle = (req: any, res: any, body: Json | null) => {
     return sendJson(res, 200, {
       count: QUESTS.length,
       next: null,
-      results: QUESTS.map((quest) => ({ ...quest, city_name: (lang && cityNames.get(`${quest.city_id}:${lang}`)) || quest.city_name })),
+      results: QUESTS.map((quest) => {
+        const localized = (lang && cityNames.get(`${quest.city_id}:${lang}`)) || quest.city_name
+        return { ...quest, city_name: localized, city_name_localized: localized }
+      }),
     })
   }
   if (!admin) return sendJson(res, 401, { detail: 'Authentication credentials were not provided.' })
@@ -146,7 +149,8 @@ beforeEach(() => {
   workDir = makeTempDir('quest-translate-')
   homeDir = makeTempDir('quest-translate-home-')
   translations = new Map()
-  cityNames = new Map()
+  // Демо-квест публикуется на польском: у Кракова есть польское имя (#4364).
+  cityNames = new Map([['1:pl', 'Kraków']])
   sourceStepIds = [INTRO_ID, GATE_ID, TOWER_ID]
   staleStepIds = []
   finaleStatuses = new Map()
@@ -409,6 +413,20 @@ describe('upload', () => {
     requests = []
     await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('задание от прежней версии источника')
     expect(writes()).toEqual([])
+  })
+
+  it('#4364: --publish закрыт, пока у города нет названия в письменности перевода; черновик пишется', async () => {
+    cityNames = new Map()
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('city-name --city 1 --locale pl')
+    expect(writes()).toEqual([])
+    await cli(['upload', ...QUEST])
+    expect(stored()!.status).toBe('draft')
+
+    await cli(['city-name', '--city', '1', '--locale', 'pl', '--name', 'Kraków'])
+    await cli(['upload', ...QUEST, '--publish'])
+    expect(stored()!.status).toBe('published')
   })
 
   it('перевод с потерянным шагом не пишется даже черновиком', async () => {
@@ -775,6 +793,8 @@ describe('fix-ui-labels (#3799)', () => {
 })
 
 describe('next, status, city-name', () => {
+  beforeEach(() => { cityNames = new Map() })
+
   const printed = () => JSON.parse(stdoutSpy.mock.calls.map((call) => call[0]).join(''))
 
   it('next возвращает квесты без полного перевода в каталожном порядке и города без названия', async () => {

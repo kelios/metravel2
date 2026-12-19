@@ -65,6 +65,18 @@ function questCitySerpLabel(cityName) {
     .trim();
 }
 
+// #4364: город без названия на локали сервер отдаёт по-русски. Заголовок квеста
+// на локали написан без кириллицы, а имя города — кириллицей: имя не переведено,
+// и в сниппет латинской страницы оно попало бы русским префиксом («Хельсинки —
+// Helsinki Quest: …»). Украинское и белорусское «Женева» совпадает с русским по
+// праву, поэтому сравнивается письменность, а не само написание.
+const CYRILLIC = /[\u0400-\u04FF]/u;
+function isCityNameInOtherScript(cityName, localizedTitle) {
+  const city = normalizeText(cityName);
+  const title = normalizeText(localizedTitle);
+  return Boolean(city && title) && CYRILLIC.test(city) && !CYRILLIC.test(title);
+}
+
 // Называет ли заголовок квеста свой город. В заголовках город стоит в косвенном
 // падеже — «Квест по Пинску», «Квест по Гервятам», «Квест по Лунинцу», — поэтому
 // сравниваем по корню каждого слова названия города, а не по точному вхождению.
@@ -190,7 +202,12 @@ function buildQuestSeoMetadata({
       ? (key, count, params) => defaultTranslatePlural(key, count, params, locale)
       : (key, count, params) => translate(key, { ...params, count }));
   const questTitle = normalizeText(title, translate('seo:utils.questSeo.gorodskoy_kvest_2737d6fc'));
-  const city = normalizeText(cityName);
+  // #4364: одно правило для SSG-проекции и клиентского head — непереведённое имя
+  // города не входит в title и сниппет нерусской страницы. Русская страница
+  // сохраняет город и при латинском названии квеста.
+  const city = !/^ru(?:-|$)/iu.test(String(locale || '')) && isCityNameInOtherScript(cityName, title)
+    ? ''
+    : normalizeText(cityName);
   // SEO-QUESTS #1756: заголовок больше не открывается формулой «<Город>: что
   // посмотреть». Замер GSC 05.08–01.09.2026 показал, что кластер «что посмотреть
   // / куда сходить / достопримечательности» на сайте держат статьи /travels
@@ -396,5 +413,6 @@ module.exports = {
   buildQuestSeoMetadata,
   clampMetaDescription,
   encodedAttributeLength,
+  isCityNameInOtherScript,
   questCityLandingPlaceLabels,
 };

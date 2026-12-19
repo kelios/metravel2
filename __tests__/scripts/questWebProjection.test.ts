@@ -19,6 +19,22 @@ describe('immutable public quest projection', () => {
     expect(result.pages.find((page: { kind: string }) => page.kind === 'country').quality.indexable).toBe(false);
   });
 
+  // #4364: город без названия на локали приходит по-русски и давал title
+  // «Хельсинки — Helsinki Quest: …» на английской и польской странице.
+  it('keeps an untranslated Cyrillic city name out of a Latin-script title and snippet, but keeps a translated one', () => {
+    const source = questPrivateSnapshot();
+    const details = () => buildQuestWebProjection(source, catalogs).pages
+      .filter((page: { kind: string }) => page.kind === 'detail') as Array<{ locale: string; page: { meta: { title: string; description: string } } }>;
+    for (const page of details().filter((entry) => entry.locale !== 'ru')) {
+      expect(page.page.meta.title).not.toMatch(/[\u0400-\u04FF]/u);
+      expect(page.page.meta.description).not.toMatch(/^Город/u);
+    }
+    expect(details().find((page) => page.locale === 'ru')!.page.meta.title).toContain('Квест по городу');
+
+    source.bundles.en['7/fixture-city-walk'].city = { ...source.bundles.en['7/fixture-city-walk'].city, name: 'Minsk' };
+    expect(details().find((page) => page.locale === 'en')!.page.meta.title).toMatch(/^Minsk — Quest en/u);
+  });
+
   it.each(questPublicLocales)('measures the %s detail prose with the shared cohort contract', (locale) => {
     const source = questPrivateSnapshot();
     const page = buildQuestWebProjection(source, catalogs).pages.find((entry: { kind: string; locale: string }) => entry.kind === 'detail' && entry.locale === locale);

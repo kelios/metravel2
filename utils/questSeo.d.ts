@@ -45,6 +45,7 @@ export type QuestCityLandingMetaInput = {
 export function buildBrandedSeoTitle(base?: string | null, maxLength?: number): string;
 export function buildQuestCityLandingMeta(input?: QuestCityLandingMetaInput): QuestSeoMetadata;
 export function buildQuestSeoMetadata(input?: QuestSeoInput): QuestSeoMetadata;
+export function isCityNameInOtherScript(cityName: unknown, localizedTitle: unknown): boolean;
 export function questCityLandingPlaceLabels(
   places?: readonly QuestCityLandingPlace[] | null,
   cityName?: string | null,

@@ -59,6 +59,7 @@ const {
   runCli,
 } = require('./lib/cli-contract')
 const { createApi, resolveToken } = require('./lib/questTranslation/api')
+const { isCityNameInOtherScript } = require('../utils/questSeo')
 const { targetPolicy, TokenError, formatTokenError } = require('./lib/metravel-token')
 const {
   mergeReview,
@@ -560,6 +561,31 @@ function safeTranslationRejection(document) {
   return `сервер отклонил перевод: ${shown.join('; ')}` + (missing.length ? `; missing_step_ids: ${missing.join(', ')}` : '')
 }
 
+/**
+ * #4364: каталог локали — один запрос на волну, а не на пару «квест + локаль».
+ * Обещание кэшируется, чтобы параллельные пары не повторяли запрос.
+ */
+const catalogCache = new WeakMap()
+function catalogOf(api, locale) {
+  if (!catalogCache.has(api)) catalogCache.set(api, new Map())
+  const byLocale = catalogCache.get(api)
+  if (!byLocale.has(locale)) byLocale.set(locale, api.getCatalog(locale))
+  return byLocale.get(locale)
+}
+
+/**
+ * #4364: город без названия на локали сервер отдаёт по-русски, и опубликованная
+ * страница получает русский префикс в title («Хельсинки — Helsinki Quest: …»).
+ * Публикация ждёт `city-name`, пока имя города не в письменности перевода.
+ */
+async function untranslatedCityBlocker(api, quest, locale, translation) {
+  const row = (await catalogOf(api, locale)).find((entry) => entry.quest_id === quest)
+  if (!row) return null
+  const name = row.city_name_localized ?? row.city_name
+  if (!isCityNameInOtherScript(name, translation && translation.title)) return null
+  return `у города «${name}» нет названия на ${locale} — сначала city-name --city ${row.city_id} --locale ${locale} --name <название>`
+}
+
 async function uploadEvaluated({ api, result, quest, locale, publish, unpublish = false, force = false, existing }) {
   const blockers = uploadBlockers(result.checks, { publish })
   if (blockers.length) {
@@ -567,6 +593,10 @@ async function uploadEvaluated({ api, result, quest, locale, publish, unpublish 
       `${quest} → ${locale}: ${publish ? 'публикация' : 'запись черновика'} закрыта — ${blockers[0]}` +
         (blockers.length > 1 ? ` (и ещё ${blockers.length - 1})` : ''),
     )
+  }
+  if (publish) {
+    const cityBlocker = await untranslatedCityBlocker(api, quest, locale, result.translation)
+    if (cityBlocker) throw new ExpectedFailureError(`${quest} → ${locale}: публикация закрыта — ${cityBlocker}`)
   }
   const questPk = result.task.quest.id
   const server = existing === undefined ? await api.getTranslation(questPk, locale) : existing

@@ -298,3 +298,29 @@ describe('quest city landing meta', () => {
     if (locale !== 'ru') expect(seo.description).not.toContain('квеста с заданиями')
   })
 })
+
+// #4364: одно правило для SSG-проекции и клиентского head. Город без названия на
+// локали сервер отдаёт по-русски — в латинский title и сниппет он не идёт.
+describe('untranslated city name on a non-Russian quest page (#4364)', () => {
+  const catalogs = loadSsgCatalogs(path.resolve(__dirname, '../..')).catalogs
+  const helsinki = {
+    title: 'Helsinki Quest: Havis Amanda and the City That Rose from the Sea',
+    cityName: 'Хельсинки',
+    points: 10,
+    summary: 'In September 1908, on the Market Square, a fountain was unveiled.',
+  }
+
+  it.each(['en', 'pl'])('drops the Russian city from the %s title and snippet', (locale) => {
+    const ssg = createSsgTranslator(catalogs, locale)
+    const seo = buildQuestSeoMetadata({ ...helsinki, translate: ssg.t, translatePlural: ssg.tp, locale: ssg.languageTag })
+    expect(seo.title).toMatch(/^Helsinki Quest: /u)
+    expect(`${seo.title} ${seo.description}`).not.toMatch(/[\u0400-\u04FF]/u)
+  })
+
+  it('keeps a translated Latin city name and the Russian page keeps its city', () => {
+    const en = createSsgTranslator(catalogs, 'en')
+    expect(buildQuestSeoMetadata({ ...helsinki, title: 'Havis Amanda Quest', cityName: 'Helsinki',
+      translate: en.t, translatePlural: en.tp, locale: en.languageTag }).title).toMatch(/^Helsinki — Havis Amanda Quest/u)
+    expect(buildQuestSeoMetadata({ ...helsinki, title: 'Havis Amanda' }).title).toMatch(/^Хельсинки — Havis Amanda/u)
+  })
+})
