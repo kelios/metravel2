@@ -17,7 +17,7 @@ import { getNearbyTravelsSubtitle } from '@/constants/nearby'
 import { translate as i18nT } from '@/i18n'
 import { TravelDetailsMeasuredFlow } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import { METRICS } from '@/constants/layout'
-import { NearTravelListSkeleton, PopularTravelListSkeleton } from '@/components/travel/NearTravelListSkeleton'
+import { NearTravelListSkeleton, PopularTravelListSkeleton, RelatedNavigationFlow } from '@/components/travel/NearTravelListSkeleton'
 
 
 const SIDEBAR_CONTENT_MARGIN_STYLE = { marginTop: 8 } as const
@@ -56,8 +56,12 @@ export const TravelDetailsSidebarSection: React.FC<{
   const styles = useTravelDetailsStyles()
   const colors = useThemedColors()
   const { width } = useWindowDimensions()
+  const isMobile = width < METRICS.breakpoints.tablet
+  const desktopOwnsArrows = Platform.OS === 'web' && !isMobile && !renderNavigationAtEnd
   const {
     handleTravelsLoaded,
+    handleNavigationEmptySettled,
+    navigationEmptySettled,
     hasValidTravelId,
     listsFetching,
     nearInViewport,
@@ -79,6 +83,11 @@ export const TravelDetailsSidebarSection: React.FC<{
     >
       <NavigationArrows currentTravel={travel} relatedTravels={relatedTravels} />
     </View>
+  ) : null
+  const similar = AiSimilarSectionLazy && hasValidTravelId ? (
+    <Suspense fallback={null}>
+      <AiSimilarSectionLazy type="travel" id={Number(travel.id)} enabled={nearInViewport} anchorRef={anchors.similar} />
+    </Suspense>
   ) : null
   // Every resize of the settled sidebar frame is reported: `Рядом` may resolve
   // empty or fail, and `Популярные` settles independently, so the section
@@ -132,7 +141,7 @@ export const TravelDetailsSidebarSection: React.FC<{
           <TravelDetailsMeasuredFlow
             key={travel.id}
             testID="travel-details-near-transition"
-            isMobile={width < METRICS.breakpoints.tablet}
+            isMobile={isMobile}
             placeholder={hasValidTravelId ? <NearTravelListSkeleton travel={travel} /> : null}
           >
             {hasValidTravelId && (
@@ -141,6 +150,7 @@ export const TravelDetailsSidebarSection: React.FC<{
                   <NearTravelListComponent
                     travel={travel}
                     onTravelsLoaded={handleTravelsLoaded}
+                    {...(desktopOwnsArrows ? { onNavigationEmptySettled: handleNavigationEmptySettled } : null)}
                     showHeader={false}
                     embedded
                     fetchEnabled={nearInViewport}
@@ -190,32 +200,15 @@ export const TravelDetailsSidebarSection: React.FC<{
         #4310: на узком web стрелки выводятся в конце статьи: поздний ответ
         не вставляет их перед нарисованными комментариями или футером.
       */}
-      <TravelDetailsMeasuredFlow
+      <RelatedNavigationFlow
         key={travel.id}
-        testID="travel-details-related-navigation-transition"
-        isMobile={width < METRICS.breakpoints.tablet}
-        placeholder={null}
-      >
-        {/*
-          #2459: «Похожие статьи» по смыслу текста делят с стрелками один переход с
-          нулевым резервом; их место заранее держит каркас сайдбара (#3430), пустой
-          ответ или отказ службы снимают его по правилу удержания. Запрос уходит вместе с «Рядом»
-          (`nearInViewport`), нового наблюдателя видимости нет; чанк блока грузится
-          только под флагом.
-        */}
-        {AiSimilarSectionLazy && hasValidTravelId ? (
-          <Suspense fallback={null}>
-            <AiSimilarSectionLazy
-              type="travel"
-              id={Number(travel.id)}
-              enabled={nearInViewport}
-              anchorRef={anchors.similar}
-            />
-          </Suspense>
-        ) : null}
-        {renderNavigationAtEnd ? null : arrows}
-      </TravelDetailsMeasuredFlow>
-      {arrows && renderNavigationAtEnd?.(arrows)}
+        isMobile={isMobile}
+        hasValidTravelId={hasValidTravelId}
+        navigationEmptySettled={navigationEmptySettled}
+        similar={similar}
+        arrows={arrows}
+        renderNavigationAtEnd={renderNavigationAtEnd}
+      />
     </View>
   )
 }

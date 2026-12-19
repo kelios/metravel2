@@ -1,6 +1,7 @@
 import React, {
   memo,
   useCallback,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -118,6 +119,7 @@ type NearTravelListProps = {
   travel: Pick<Travel, 'id'> & Partial<Pick<Travel, 'travelAddress' | 'coordsMeTravel'>>;
   onLayout?: (e: LayoutChangeEvent) => void;
   onTravelsLoaded?: (travels: Travel[]) => void;
+  onNavigationEmptySettled?: (settled: boolean) => void;
   showHeader?: boolean;
   embedded?: boolean;
   // Gate the near-request on the section's real viewport visibility (web observer).
@@ -208,6 +210,7 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
      travel,
      onLayout,
      onTravelsLoaded,
+     onNavigationEmptySettled,
      showHeader = true,
      embedded = false,
      fetchEnabled = true,
@@ -233,12 +236,15 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
 
     const {
       travelsNear, displayedTravels, mapPoints,
-      isLoading, isMapLoading, isMapError, isError, error,
+      isLoading, isMapLoading, isMapError, isError, error, settledWithoutNeighbors,
       refetchTravelsNear, refetchMapPoints,
     } = useNearTravelData(travelId, onTravelsLoaded, fetchEnabled, {
       enabled: viewMode === 'map',
       origin: mapOrigin,
     });
+    useEffect(() => {
+      onNavigationEmptySettled?.(settledWithoutNeighbors)
+    }, [onNavigationEmptySettled, settledWithoutNeighbors]);
     const handleRetryMap = useCallback(() => {
       void refetchMapPoints();
     }, [refetchMapPoints]);

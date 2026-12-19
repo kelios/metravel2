@@ -76,3 +76,16 @@ describe('SidebarSectionSkeleton keeps the «Похожие» place (#3430)', ()
     expect(host.querySelector('[data-testid="ai-pick-card-skeleton"]')).toBeNull()
   })
 })
+
+it('reserves the same desktop Nearby navigation before the sidebar runtime, only for a valid article', () => {
+  mockSidebarPlatform = 'web'
+  const selector = '[data-testid="travel-details-desktop-related-nav-reserve"]'
+  mockSidebarWidth = 1440
+  expect(render().querySelector(selector)?.getAttribute('aria-hidden')).toBe('true')
+  expect(render({ id: 0 }).querySelector(selector)).toBeNull()
+  mockSidebarWidth = 390
+  expect(render().querySelector(selector)).toBeNull()
+  mockSidebarPlatform = 'ios'
+  mockSidebarWidth = 1440
+  expect(render().querySelector(selector)).toBeNull()
+})

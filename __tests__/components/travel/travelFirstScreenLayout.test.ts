@@ -2,6 +2,7 @@ import {
   TRAVEL_FIRST_SCREEN,
   TRAVEL_FIRST_SCREEN_STYLES,
   buildTravelFirstScreenMeta,
+  hasKnownWebFactCategoryTarget,
 } from '@/components/travel/details/travelFirstScreenLayout'
 import { METRICS } from '@/constants/layout'
 import type { Travel } from '@/types/types'
@@ -53,6 +54,35 @@ describe('travel mobile first screen contract (#2904)', () => {
     // Same mechanism on both sides: DOM order stays desktop, order:-1 lifts.
     expect(mobile).toContain('.ssg-travel-wrap>.ssg-travel-h1,.ssg-travel-first-meta{order:-1}')
     expect(css).toContain('.ssg-travel-first-meta{display:none}')
+  })
+
+  it('matches facts and action reserves on desktop with no mobile override', () => {
+    const start = TRAVEL_FIRST_SCREEN_STYLES.indexOf(`@media(min-width:${F.desktopMinWidth}){`)
+    const end = TRAVEL_FIRST_SCREEN_STYLES.indexOf(`@media(min-width:${F.sidebarMinWidth}){`, start + 1)
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    const preceding = TRAVEL_FIRST_SCREEN_STYLES.slice(0, start)
+    const desktop = TRAVEL_FIRST_SCREEN_STYLES.slice(start, end)
+    expect(preceding).not.toContain('data-travel-quick-facts-skeleton')
+    expect(preceding).toContain('[data-testid="travel-details-desktop-related-nav-reserve"]{display:none!important}')
+    expect(desktop).toContain('[data-testid="travel-details-quick-facts"]{margin-bottom:16px!important}')
+    expect(desktop).toContain('[data-travel-quick-facts-skeleton]{row-gap:0!important}')
+    expect(desktop).toContain('[data-travel-quick-facts-skeleton="category-target"] [data-travel-quick-facts-skeleton-meta]{min-height:44px!important}')
+  })
+
+  it('only reserves a clickable row for confirmed category IDs with a public label', () => {
+    const travel = {
+      travelAddress: [{ id: 8, categoryName: 'Родник' }],
+      coordsMeTravel: [{ id: 8, categories: [113] }],
+    } as unknown as Travel
+    expect(hasKnownWebFactCategoryTarget(travel)).toBe(true)
+    expect(hasKnownWebFactCategoryTarget({ ...travel, coordsMeTravel: [] })).toBe(false)
+    expect(hasKnownWebFactCategoryTarget({
+      travelAddress: [null, 'legacy string', { id: 8, categoryName: { name: 13, id: 113 } }],
+      coordsMeTravel: [null, { id: 8, categories: [113] }],
+    } as unknown as Travel)).toBe(false)
+    expect(hasKnownWebFactCategoryTarget({ travelAddress: {}, coordsMeTravel: 'legacy' } as unknown as Travel)).toBe(false)
+    expect(hasKnownWebFactCategoryTarget({ ...travel, travelAddress: [{ id: 9, categoryName: 'Родник' }] } as unknown as Travel)).toBe(false)
   })
 
   it('passes the post-deploy visible-H1 check for the generated travel shell', () => {

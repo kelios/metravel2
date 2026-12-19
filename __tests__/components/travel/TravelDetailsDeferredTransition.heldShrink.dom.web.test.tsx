@@ -44,7 +44,12 @@ const rect = (top: number, height: number) => ({
   top, bottom: top + height, left: 0, right: 390, width: 390, height, x: 0, y: top, toJSON: () => ({}),
 }) as DOMRect
 
-function nearAboveCommentsFixture(nearTop: number) {
+function nearAboveCommentsFixture(nearTop: number, {
+  deferOffscreenShrink = false,
+  isMobile = true,
+  full = FULL,
+  empty = EMPTY,
+} = {}) {
   const host = document.createElement('div')
   const owner = document.createElement('div')
   const mount = document.createElement('div')
@@ -55,7 +60,7 @@ function nearAboveCommentsFixture(nearTop: number) {
   document.body.append(host)
   const initialTop = 44560
   let top = initialTop
-  let runtimeHeight = FULL
+  let runtimeHeight = full
   let ownerHeight = OWNER_HEIGHT
   const writes: number[] = []
   const frames: FrameRequestCallback[] = []
@@ -82,7 +87,7 @@ function nearAboveCommentsFixture(nearTop: number) {
   act(() => {
     root = createRoot(mount)
     root.render(createElement(MeasuredFlow, {
-      isMobile: true, testID: 'near-transition', children: createElement('div', { style: { height: FULL } }),
+      isMobile, deferOffscreenShrink, testID: 'near-transition', children: createElement('div', { style: { height: full } }),
     }))
   })
   // The reader stands at the step position after the first publication.
@@ -92,7 +97,7 @@ function nearAboveCommentsFixture(nearTop: number) {
   const resolveEmptyWhileScrolling = () => {
     Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: performance.now() } })
     owner.dispatchEvent(new Event('scroll'))
-    runtimeHeight = EMPTY
+    runtimeHeight = empty
     act(() => observerCallback?.())
   }
   // Same frame as a reader scroll, but the runtime grew. The follower is already
@@ -103,26 +108,37 @@ function nearAboveCommentsFixture(nearTop: number) {
     runtimeHeight = nextHeight
     act(() => observerCallback?.())
   }
+  // No input has landed yet; the observer reports the empty shelf before
+  // the next scroll step (potentially queued after this delivery).
+  const resolveEmptyBeforeReaderStep = () => {
+    Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: performance.now() } })
+    runtimeHeight = empty
+    act(() => observerCallback?.())
+  }
   // The reader's step is written by a task earlier in this painted frame: its
   // scroll event comes only with the frame's scroll steps, after the resize.
   const resolveEmptyAfterPendingStep = () => {
     Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: performance.now() } })
     top += 400
-    runtimeHeight = EMPTY
+    runtimeHeight = empty
     act(() => observerCallback?.())
   }
   // The shrink arrives with a React commit (a task) in a quiet frame: a later
   // task of the same frame may still scroll, so the commit cannot publish it.
   const resolveEmptyInCommit = () => {
     Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: performance.now() } })
-    runtimeHeight = EMPTY
+    runtimeHeight = empty
     act(() => root.render(createElement(MeasuredFlow, {
-      isMobile: true, testID: 'near-transition', children: createElement('div', { style: { height: EMPTY } }),
+      isMobile, deferOffscreenShrink, testID: 'near-transition', children: createElement('div', { style: { height: empty } }),
     })))
   }
-  const quietFrame = () => act(() => {
+  const scrollStep = (pixels: number) => {
+    top += pixels
+    owner.dispatchEvent(new Event('scroll'))
+  }
+  const quietFrame = (time = performance.now() + 1) => act(() => {
     const pending = frames.splice(0)
-    for (const callback of pending) callback(performance.now() + 1)
+    for (const callback of pending) callback(time)
   })
   const resizeOwner = (height: number, signal: 'resize' | 'orientationchange' | 'owner-observer') => act(() => {
     ownerHeight = height
@@ -136,7 +152,7 @@ function nearAboveCommentsFixture(nearTop: number) {
     window.requestAnimationFrame = originalFrame
     delete (document as { timeline?: unknown }).timeline
   }
-  return { owner, comments, transition, writes, resolveEmptyWhileScrolling, resolveGrowthWhileScrolling, resolveEmptyAfterPendingStep, resolveEmptyInCommit, quietFrame, resizeOwner, pendingFrames: () => frames.length, cleanup, scrollTop: () => top }
+  return { owner, comments, transition, writes, resolveEmptyWhileScrolling, resolveGrowthWhileScrolling, resolveEmptyBeforeReaderStep, resolveEmptyAfterPendingStep, resolveEmptyInCommit, scrollStep, quietFrame, resizeOwner, pendingFrames: () => frames.length, cleanup, scrollTop: () => top }
 }
 
 it('holds a visible growth that arrives in a frame with an owner scroll', () => {
@@ -258,6 +274,165 @@ it('publishes a shrink below the viewport at once: it moves nothing drawn', () =
     expect(f.writes).toEqual([])
   } finally {
     f.cleanup()
+  }
+})
+
+// #4310: the three-card Similar placeholder shrank to zero while Comments
+// was still below the viewport. The next 1200px reader step entered precisely
+// that slack: without the hold, Comments appeared at y=160 instead of staying
+// below the viewport at y=1547.
+it.each(['commit', 'observer'] as const)('rechecks an offscreen mobile shelf shrink from a %s in the reader frame', (delivery) => {
+  const f = nearAboveCommentsFixture(1360, { deferOffscreenShrink: true, full: 1387, empty: 0 })
+  try {
+    if (delivery === 'commit') f.resolveEmptyInCommit()
+    else f.resolveEmptyBeforeReaderStep()
+
+    expect(f.transition().style.height).toBe('1387px')
+    expect(f.comments.getBoundingClientRect().top).toBe(2747)
+    const scrollingFrameTime = performance.now()
+    f.scrollStep(1200)
+    f.quietFrame(scrollingFrameTime)
+    expect(f.transition().style.height).toBe('1387px')
+    expect(f.comments.getBoundingClientRect().top).toBe(1547)
+    expect(f.writes).toEqual([])
+
+    // Even in a quiet frame, releasing now would pull offscreen content in.
+    f.quietFrame()
+    expect(f.transition().style.height).toBe('1387px')
+    expect(f.writes).toEqual([])
+
+    f.scrollStep(800)
+    f.quietFrame()
+    expect(f.transition().style.height).toBe('0px')
+    expect(f.comments.getBoundingClientRect().top).toBe(747)
+    expect(f.writes).toEqual([44560 + 2000 - 1387])
+  } finally {
+    f.cleanup()
+  }
+})
+
+it('releases the mobile shelf in a quiet frame if it remains offscreen', () => {
+  const f = nearAboveCommentsFixture(1360, { deferOffscreenShrink: true, full: 1387, empty: 0 })
+  try {
+    f.resolveEmptyInCommit()
+    expect(f.transition().style.height).toBe('1387px')
+    f.quietFrame()
+    expect(f.transition().style.height).toBe('0px')
+    expect(f.comments.getBoundingClientRect().top).toBe(1360)
+    expect(f.writes).toEqual([])
+  } finally {
+    f.cleanup()
+  }
+})
+
+it('leaves the immediate offscreen shrink on a desktop flow without the opt-in', () => {
+  const f = nearAboveCommentsFixture(1360, { isMobile: false, full: 1387, empty: 0 })
+  try {
+    f.resolveEmptyInCommit()
+    expect(f.transition().style.height).toBe('0px')
+    expect(f.writes).toEqual([])
+  } finally {
+    f.cleanup()
+  }
+})
+
+// #4310: holding only the combined shelf is insufficient. The optional
+// Similar cards, then the already-drawn articles navigation are two nested
+// rows. A 757.5 px shrink cannot move the navigation *inside* the held shelf.
+it('keeps already-drawn desktop navigation stable across an inner Similar shrink and a wheel step', () => {
+  const host = document.createElement('div')
+  const owner = document.createElement('div')
+  const mount = document.createElement('div')
+  owner.style.overflowY = 'auto'
+  owner.append(mount)
+  host.append(owner)
+  document.body.append(host)
+
+  const INITIAL_SCROLL = 15000
+  const SIMILAR = 757.5
+  const ARROWS = 162
+  let scrollTop = INITIAL_SCROLL
+  let similar = SIMILAR
+  const writes: number[] = []
+  const frames = new Map<number, FrameRequestCallback>()
+  let frameID = 0
+  const node = (id: string) => mount.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+  const flow = (id: string) => Number.parseFloat(node(id)?.style.height || '0')
+  const start = () => 942 - (scrollTop - INITIAL_SCROLL)
+  const desktopRect = (top: number, height: number) => ({ ...rect(top, height), width: 1440, right: 1440 })
+  Object.defineProperties(owner, {
+    clientHeight: { configurable: true, value: OWNER_HEIGHT },
+    clientWidth: { configurable: true, value: 1440 },
+    scrollHeight: { configurable: true, value: 30000 },
+    scrollTop: { configurable: true, get: () => scrollTop, set: (value: number) => { scrollTop = value; writes.push(value) } },
+  })
+  owner.getBoundingClientRect = () => desktopRect(OWNER_TOP, OWNER_HEIGHT)
+  const originalRect = HTMLElement.prototype.getBoundingClientRect
+  HTMLElement.prototype.getBoundingClientRect = function () {
+    switch (this.dataset.testid) {
+      case 'related': return desktopRect(start(), flow('related'))
+      case 'related-runtime': return desktopRect(start(), flow('similar') + ARROWS)
+      case 'similar': return desktopRect(start(), flow('similar'))
+      case 'similar-runtime': return desktopRect(start(), similar)
+      case 'related-nav': return desktopRect(start() + flow('similar'), ARROWS)
+      default: return originalRect.call(this)
+    }
+  }
+  const originalFrame = window.requestAnimationFrame
+  const originalCancel = window.cancelAnimationFrame
+  window.requestAnimationFrame = (callback: FrameRequestCallback) => { frames.set(++frameID, callback); return frameID }
+  window.cancelAnimationFrame = (id: number) => { frames.delete(id) }
+  const frame = (time = performance.now() + 1) => act(() => {
+    const queue = [...frames.values()]
+    frames.clear()
+    queue.forEach(callback => callback(time))
+  })
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 })
+  Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: performance.now() } })
+  let root: Root
+  try {
+    act(() => {
+      root = createRoot(mount)
+      root.render(createElement(MeasuredFlow, {
+        isMobile: false, testID: 'related',
+        children: createElement('div', null,
+          createElement(MeasuredFlow, {
+            isMobile: false, testID: 'similar', deferOffscreenShrink: true, children: createElement('div'),
+          }),
+          createElement('nav', { 'data-testid': 'related-nav' },
+            createElement('button', null, 'Previous'), createElement('button', null, 'Next')),
+        ),
+      }))
+    })
+    expect(flow('related')).toBe(SIMILAR + ARROWS)
+    const nav = node('related-nav')
+    similar = 0
+    act(() => observedTargets.get(node('similar-runtime'))?.())
+    expect(flow('similar')).toBe(SIMILAR)
+    expect(nav.getBoundingClientRect().top).toBe(1699.5)
+
+    const wheelFrame = performance.now()
+    scrollTop += 1200
+    owner.dispatchEvent(new Event('scroll'))
+    frame(wheelFrame)
+    expect(flow('related')).toBe(SIMILAR + ARROWS)
+    expect(nav.getBoundingClientRect().top).toBe(499.5)
+    expect(nav.querySelectorAll('button')).toHaveLength(2)
+    expect(writes).toEqual([])
+
+    frame()
+    expect(flow('similar')).toBe(0)
+    expect(flow('related')).toBe(ARROWS)
+    expect(nav.getBoundingClientRect().top).toBe(499.5)
+    expect(writes).toEqual([INITIAL_SCROLL + 1200 - SIMILAR])
+  } finally {
+    act(() => root?.unmount())
+    host.remove()
+    HTMLElement.prototype.getBoundingClientRect = originalRect
+    window.requestAnimationFrame = originalFrame
+    window.cancelAnimationFrame = originalCancel
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
+    delete (document as { timeline?: unknown }).timeline
   }
 })
 

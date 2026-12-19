@@ -1,3 +1,4 @@
+import { RELATED_NAV_SECTION_MARGIN_BOTTOM } from '@/components/travel/utils/relatedNavigationGeometry'
 import { Platform } from 'react-native'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -22,7 +23,7 @@ export const createTravelDetailsNavStyles = (colors: ThemedColors) => ({
   },
 
   navigationArrowsContainer: {
-    marginBottom: DESIGN_TOKENS.spacing.xl,
+    marginBottom: RELATED_NAV_SECTION_MARGIN_BOTTOM,
   },
 
   authorCardContainer: {

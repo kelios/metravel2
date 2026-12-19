@@ -20,11 +20,16 @@ let Section: typeof import('@/components/travel/details/sections/TravelDetailsSi
 type Travel = { id: number; slug?: string; name?: string }
 let nearResponse: Travel[] = []
 let arrowsAvailable = true
+let viewportWidth = 390
 let deferredNearResponse: Promise<Travel[]> | null = null
+let synchronousCachedReply = false
 
 beforeAll(() => {
   jest.resetModules()
-  jest.doMock('react-native', () => jest.requireActual('react-native-web'))
+  jest.doMock('react-native', () => ({
+    ...jest.requireActual('react-native-web'),
+    useWindowDimensions: () => ({ width: viewportWidth, height: 844, fontScale: 1, scale: 1 }),
+  }))
   jest.doMock('@/i18n', () => ({ translate: (key: string) => key }))
   jest.doMock('@/constants/nearby', () => ({ getNearbyTravelsSubtitle: () => 'near-subtitle' }))
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => ({ primaryDark: '#000' }) }))
@@ -42,21 +47,31 @@ beforeAll(() => {
     const react = require('react')
     const rn = require('react-native')
     return {
-      NearTravelListComponent: ({ onTravelsLoaded }: { onTravelsLoaded?: (travels: Travel[]) => void }) => {
-        // Ответ приходит после монтирования, как сетевой: синхронный вызов в
-        // эффекте ребёнка перекрыл бы сброс `relatedTravels` в эффекте модели.
+      NearTravelListComponent: ({ onTravelsLoaded, onNavigationEmptySettled }: {
+        onTravelsLoaded?: (travels: Travel[]) => void
+        onNavigationEmptySettled?: (settled: boolean) => void
+      }) => {
         react.useEffect(() => {
+          if (synchronousCachedReply) {
+            onNavigationEmptySettled?.(nearResponse.length === 0)
+            if (nearResponse.length) onTravelsLoaded?.(nearResponse)
+            return
+          }
           if (deferredNearResponse) {
             let active = true
             void deferredNearResponse.then((response) => {
-              if (active && response.length > 0) onTravelsLoaded?.(response)
-            }, () => {})
+              if (!active) return
+              onNavigationEmptySettled?.(response.length === 0)
+              if (response.length > 0) onTravelsLoaded?.(response)
+            }, () => { if (active) onNavigationEmptySettled?.(true) })
             return () => { active = false }
           }
-          if (nearResponse.length === 0) return undefined
-          const timer = setTimeout(() => onTravelsLoaded?.(nearResponse), 0)
+          const timer = setTimeout(() => {
+            onNavigationEmptySettled?.(nearResponse.length === 0)
+            if (nearResponse.length) onTravelsLoaded?.(nearResponse)
+          }, 0)
           return () => clearTimeout(timer)
-        }, [onTravelsLoaded])
+        }, [onTravelsLoaded, onNavigationEmptySettled])
         return react.createElement(rn.View, { testID: 'near-list', style: { height: 430 } })
       },
       PopularTravelListComponent: () => react.createElement(rn.View, { testID: 'popular-list', style: { height: 430 } }),
@@ -117,7 +132,8 @@ describe('TravelDetailsSidebarSection: стрелки похожих маршр�
     expect(view.near.nextElementSibling).toBe(view.popular)
     expect(view.arrows).toBeNull()
     expect(view.frame.lastElementChild).toBe(view.transition)
-    expect(view.transition.childElementCount).toBe(0)
+    expect(view.transition.querySelector('[data-testid="travel-details-desktop-related-nav-reserve"]')).toBeNull()
+    expect(view.transition.querySelector('[role="navigation"]')).toBeNull()
     expect(view.transition.getAttribute('style') ?? '').not.toMatch(/height/)
     await view.unmount()
   })
@@ -196,4 +212,75 @@ describe('#4310: late navigation at the end of mobile web article flow', () => {
       destination.remove()
     }
   })
+})
+
+describe('#4310: desktop navigation reserves a shaped slot before the real Nearby result', () => {
+  it.each(['ready', 'empty', 'error'] as const)('settles an initial %s result without early disappearance', async outcome => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    viewportWidth = 1440
+    const root = createRoot(host)
+    const reserve = () => host.querySelector<HTMLElement>('[data-testid="travel-details-desktop-related-nav-reserve"]')
+    const navigation = () => host.querySelector<HTMLElement>('[data-testid="travel-details-desktop-nav-transition"] [role="navigation"]')
+    let settle!: (response: Travel[]) => void
+    let fail!: (error: Error) => void
+    deferredNearResponse = new Promise((resolve, reject) => { settle = resolve; fail = reject })
+    try {
+      await act(async () => root.render(createElement(Section, {
+        travel: travel as Parameters<typeof Section>[0]['travel'],
+        anchors: anchors as Parameters<typeof Section>[0]['anchors'],
+        canRenderHeavy: true,
+      })))
+      const early = reserve()
+      expect(early).not.toBeNull()
+      expect(early?.getAttribute('aria-hidden')).toBe('true')
+      expect(early?.querySelector('a,button,[tabindex]')).toBeNull()
+      expect(navigation()).toBeNull()
+      await act(async () => {
+        if (outcome === 'error') fail(new Error('Nearby request failed'))
+        else settle(outcome === 'empty' ? [] : [{ id: 1 }, { id: 3 }])
+      })
+      expect(reserve()).toBeNull()
+      if (outcome === 'ready') {
+        const link = navigation()?.querySelector('a')
+        expect(link?.getAttribute('href')).toBe('/travels/three')
+        link?.focus()
+        expect(document.activeElement).toBe(link)
+      } else expect(navigation()).toBeNull()
+    } finally {
+      deferredNearResponse = null
+      await act(async () => root.unmount())
+      viewportWidth = 390
+      host.remove()
+    }
+  })
+})
+
+it('#4310: keeps a cached Nearby reply delivered on mount, including same-ID aliases', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const draw = (article: Travel) => act(async () => root.render(createElement(Section, {
+    travel: article as Parameters<typeof Section>[0]['travel'],
+    anchors: anchors as Parameters<typeof Section>[0]['anchors'],
+    canRenderHeavy: true,
+  })))
+  synchronousCachedReply = true
+  viewportWidth = 1440
+  nearResponse = [{ id: 3, slug: 'three' }]
+  try {
+    await draw(travel)
+    expect(host.querySelector('[role="navigation"] a')?.getAttribute('href')).toBe('/travels/three')
+    expect(host.querySelector('[data-testid="travel-details-desktop-related-nav-reserve"]')).toBeNull()
+    await draw({ ...travel, slug: 'same-seven' })
+    expect(host.querySelector('[role="navigation"] a')?.getAttribute('href')).toBe('/travels/three')
+    nearResponse = []
+    await draw({ ...travel, id: 9, slug: 'new-nine' })
+    expect(host.querySelector('[role="navigation"] a')).toBeNull()
+  } finally {
+    synchronousCachedReply = false
+    viewportWidth = 390
+    await act(async () => root.unmount())
+    host.remove()
+  }
 })

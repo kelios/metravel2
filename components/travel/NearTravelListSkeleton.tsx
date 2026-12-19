@@ -10,10 +10,11 @@ import {
   MapSectionSkeleton,
   RatingSectionSkeleton,
 } from '@/components/travel/TravelDetailSkeletons'
-import { TRAVEL_DETAILS_FOOTER_RESERVE_HEIGHT } from '@/components/travel/details/TravelDetailsDeferredTransition'
+import { TravelDetailsMeasuredFlow, TRAVEL_DETAILS_FOOTER_RESERVE_HEIGHT } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import { RouteElevationProfileReserve } from '@/components/travel/details/sections/RouteElevationProfileReserve'
 import { createTravelDetailsSectionHeaderStyles } from '@/components/travel/details/styles/travelDetailsSectionHeaderStyles'
 import { createTravelTmlRoundStyles, TRAVEL_TML_ROUND_IMAGE_HEIGHT } from '@/components/travel/TravelTmlRound.styles'
+import { RELATED_NAV_DESKTOP_RESERVE_HEIGHT } from '@/components/travel/utils/relatedNavigationGeometry'
 import { canShowNearTravelMapMode, getNearTravelMapOrigin, type NearTravelCoordinateSource } from '@/components/travel/utils/nearTravelMapAvailability'
 import { getTravelDetailsListColumnWidth } from '@/components/travel/utils/travelDetailsListLayout'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
@@ -204,6 +205,68 @@ export const PopularTravelListSkeleton = memo(function PopularTravelListSkeleton
   )
 })
 
+export function DesktopRelatedNavigationReserve() {
+  return (
+    <View
+      testID="travel-details-desktop-related-nav-reserve"
+      style={relatedNavigationReserveStyles.desktop}
+      pointerEvents="none"
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
+  )
+}
+
+const relatedNavigationReserveStyles = StyleSheet.create({
+  desktop: { height: RELATED_NAV_DESKTOP_RESERVE_HEIGHT },
+})
+
+/**
+ * Related shelves use the same reserve as the cold sidebar. On desktop keep
+ * Similar and Nearby navigation separately measured: the temporary cards
+ * must not move already-painted arrows inside a larger held frame.
+ */
+export function RelatedNavigationFlow({
+  isMobile,
+  hasValidTravelId,
+  navigationEmptySettled,
+  similar,
+  arrows,
+  renderNavigationAtEnd,
+}: {
+  isMobile: boolean
+  hasValidTravelId: boolean
+  navigationEmptySettled: boolean
+  similar: React.ReactNode
+  arrows: React.ReactNode
+  renderNavigationAtEnd?: (arrows: React.ReactNode) => React.ReactNode
+}) {
+  const desktopOwnsArrows = Platform.OS === 'web' && !isMobile && !renderNavigationAtEnd
+  return (
+    <>
+      <TravelDetailsMeasuredFlow
+        testID="travel-details-related-navigation-transition"
+        isMobile={isMobile}
+        deferOffscreenShrink={!!renderNavigationAtEnd}
+        placeholder={null}
+      >
+        {similar && desktopOwnsArrows ? (
+          <TravelDetailsMeasuredFlow testID="travel-details-similar-transition" isMobile={false} deferOffscreenShrink>
+            {similar}
+          </TravelDetailsMeasuredFlow>
+        ) : similar}
+        {desktopOwnsArrows && hasValidTravelId ? (
+          <TravelDetailsMeasuredFlow testID="travel-details-desktop-nav-transition" isMobile={false} deferOffscreenShrink>
+            {arrows ?? (navigationEmptySettled ? null : <DesktopRelatedNavigationReserve />)}
+          </TravelDetailsMeasuredFlow>
+        ) : renderNavigationAtEnd ? null : arrows}
+      </TravelDetailsMeasuredFlow>
+      {arrows && renderNavigationAtEnd?.(arrows)}
+    </>
+  )
+}
+
 export const SidebarSectionSkeleton = ({ travel }: NearTravelSkeletonProps) => {
   const width = useResponsiveWidth()
   const colors = useThemedColors()
@@ -258,6 +321,10 @@ export const SidebarSectionSkeleton = ({ travel }: NearTravelSkeletonProps) => {
       {aiSimilarSkeleton && isAiSimilarEnabled() && hasValidTravelId ? (
         <aiSimilarSkeleton.AiSimilarSectionSkeleton isNarrowLayout={width > 0 && isNearMobile} />
       ) : null}
+      {/* Width is zero in SSR's first frame; the mobile media rule hides this
+          inert slot before hydration, and genuine desktop geometry exists
+          from the initial HTML. */}
+      {(width === 0 || !isNearMobile) && hasValidTravelId ? <DesktopRelatedNavigationReserve /> : null}
     </View>
   )
 }

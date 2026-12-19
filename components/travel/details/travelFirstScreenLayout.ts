@@ -65,6 +65,28 @@ export const TRAVEL_FIRST_SCREEN = {
 
 /** `dataSet`/атрибут-маркеры, на которые опирается таблица стилей. */
 export const TRAVEL_FIRST_SCREEN_ATTR = 'data-travel-first-screen'
+// The SSR fallback needs only the public DTO evidence for one clickable row,
+// not the hydrated taxonomy dictionary or the deferred recommendation chunk.
+export function hasKnownWebFactCategoryTarget(travel: Pick<Travel, 'travelAddress' | 'coordsMeTravel'>): boolean {
+  const validId = (id: unknown) =>
+    (typeof id === 'number' || typeof id === 'string') && /^[1-9]\d*$/.test(String(id))
+  const named = new Set<string>()
+  const addresses = Array.isArray(travel.travelAddress) ? travel.travelAddress : []
+  for (const point of addresses) {
+    if (!point || typeof point !== 'object') continue
+    const category = point.categoryName
+    const name = typeof category === 'string' ? category : category?.name
+    if (typeof name !== 'string' || !name.trim()) continue
+    if (category && typeof category === 'object' && validId(category.id)) return true
+    if (point.id != null) named.add(String(point.id))
+  }
+  const positions = Array.isArray(travel.coordsMeTravel) ? travel.coordsMeTravel : []
+  return positions.some((point) =>
+    point?.id != null && named.has(String(point.id)) &&
+    Array.isArray(point.categories) && point.categories.length === 1 && validId(point.categories[0])
+  )
+}
+
 export const TRAVEL_SLIDER_CAPTION_ATTR = 'data-travel-slider-caption-part'
 /** Ряд табов быстрых переходов: дублирует навигацию desktop-сайдбара. */
 export const TRAVEL_QUICK_JUMPS_ATTR = 'data-travel-quick-jumps'
@@ -87,6 +109,7 @@ ${SCREEN}="favorite"]{min-height:${F.favoriteReservePx}px;margin-bottom:12px}
 @media(max-width:${F.mobileMaxWidth}){
 [data-testid="travel-details-stale-content-banner"]{order:-2}
 ${SCREEN}="heading"]{order:-1}
+[data-testid="travel-details-desktop-related-nav-reserve"]{display:none!important}
 [${TRAVEL_FIRST_SCREEN_ATTR}="title"]{order:-1;margin:${F.titleMarginTopPx}px 0 ${F.titleMarginBottomPx}px!important}
 [${TRAVEL_FIRST_SCREEN_ATTR}="meta"]{order:-1;display:block;height:${F.metaReservePx}px;margin:0 0 ${F.metaMarginBottomPx}px;font:400 ${F.metaFontSizePx}px/${F.metaReservePx}px ${MOBILE_SANS_FONT};color:var(--color-textMuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-travel-loading-heading] ${SCREEN}="meta"]{display:flex;align-items:center}
@@ -102,6 +125,9 @@ ${CAPTION}="text"]{font:400 15px/21px ${MOBILE_SANS_FONT}!important;font-style:n
 ${SCREEN}="heading"]{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:12px 0 4px}
 ${SCREEN}="heading"][data-travel-has-answer="true"]{flex-wrap:wrap}
 ${SCREEN}="title"]{flex:1 1 0;min-width:0;margin:0!important}
+[data-testid="travel-details-quick-facts"]{margin-bottom:${DESIGN_TOKENS.spacing.md}px!important}
+[data-travel-quick-facts-skeleton]{row-gap:0!important}
+[data-travel-quick-facts-skeleton="category-target"] [data-travel-quick-facts-skeleton-meta]{min-height:${DESIGN_TOKENS.touchTarget.minHeight}px!important}
 ${SCREEN}="favorite"]{flex:0 0 auto;display:flex;justify-content:flex-end;min-width:${F.favoriteReserveWidthPx}px;margin:0}
 }
 @media(min-width:${F.sidebarMinWidth}){

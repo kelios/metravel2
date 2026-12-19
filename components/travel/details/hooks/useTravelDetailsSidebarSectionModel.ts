@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useIsFetching } from '@tanstack/react-query'
 
 import { queryKeys } from '@/api/queryKeys'
@@ -11,6 +11,8 @@ import {
   TRAVEL_DETAILS_SIDEBAR_PROGRESSIVE_LOAD_CONFIG,
 } from './travelDetailsSidebarSectionModel'
 
+const EMPTY_RELATED_TRAVELS: Travel[] = []
+
 type UseTravelDetailsSidebarSectionModelArgs = {
   canRenderHeavy: boolean
   travel: Travel
@@ -20,7 +22,16 @@ export function useTravelDetailsSidebarSectionModel({
   canRenderHeavy,
   travel,
 }: UseTravelDetailsSidebarSectionModelArgs) {
-  const [relatedTravels, setRelatedTravels] = useState<Travel[]>([])
+  const travelId = Number(travel.id)
+  // The Near query is keyed by ID (including same-ID slug aliases). Derive
+  // stale rows away synchronously without clearing a mounted child's cached reply.
+  const [near, setNear] = useState<{ travelId: number; rows: Travel[] } | null>(null)
+  const relatedTravels = near?.travelId === travelId ? near.rows : EMPTY_RELATED_TRAVELS
+  const [emptyNavigationId, setEmptyNavigationId] = useState<number | null>(null)
+  const handleNavigationEmptySettled = useCallback((settled: boolean) => {
+    setEmptyNavigationId(previous => settled ? travelId : previous === travelId ? null : previous)
+    if (settled) setNear(previous => previous?.travelId === travelId ? null : previous)
+  }, [travelId])
   const { hasValidTravelId, progressiveEnabled, shouldShowNavigationArrows } = useMemo(
     () =>
       getTravelDetailsSidebarSectionFlags({
@@ -32,17 +43,14 @@ export function useTravelDetailsSidebarSectionModel({
   )
 
   const handleTravelsLoaded = useCallback((travels: Travel[]) => {
-    setRelatedTravels((prev) => (areSameTravelLists(prev, travels) ? prev : travels))
-  }, [])
+    setNear(previous => previous?.travelId === travelId && areSameTravelLists(previous.rows, travels)
+      ? previous : { travelId, rows: travels })
+  }, [travelId])
 
   const { setElementRef: setNearRef, shouldLoad: nearInViewport } = useProgressiveLoad({
     ...TRAVEL_DETAILS_SIDEBAR_PROGRESSIVE_LOAD_CONFIG,
     enabled: progressiveEnabled,
   })
-
-  useEffect(() => {
-    setRelatedTravels([])
-  }, [travel.id, travel.slug])
 
   // The deferred wrapper releases its height reserve when the sidebar frame
   // stops resizing, and both lists go quiet on their own skeletons long before
@@ -62,6 +70,8 @@ export function useTravelDetailsSidebarSectionModel({
 
   return {
     handleTravelsLoaded,
+    handleNavigationEmptySettled,
+    navigationEmptySettled: emptyNavigationId === travelId,
     hasValidTravelId,
     listsFetching: nearFetching + popularFetching + aiSimilarFetching > 0,
     nearInViewport,

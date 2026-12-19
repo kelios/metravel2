@@ -70,6 +70,7 @@ describe('useNearTravelData canonical /near/ adapter path', () => {
 
     expect(result.current.isError).toBe(false);
     expect(result.current.travelsNear).toHaveLength(6);
+    expect(result.current.settledWithoutNeighbors).toBe(false);
     expect(result.current.displayedTravels).toHaveLength(6);
     expect(result.current.travelsNear[0]).toMatchObject({
       id: 1,
@@ -109,6 +110,27 @@ describe('useNearTravelData canonical /near/ adapter path', () => {
     expect(result.current.isError).toBe(false);
     expect(result.current.travelsNear).toEqual([]);
     expect(result.current.displayedTravels).toEqual([]);
+    expect(result.current.settledWithoutNeighbors).toBe(true);
+  });
+
+  it('does not release navigation reserve while the only Nearby observer is disabled or awaits its real GET', async () => {
+    let finish!: (response: Response) => void;
+    mockedFetchWithTimeout.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const { result, rerender } = await renderHook(
+      ({ enabled }) => useNearTravelData(998, undefined, enabled),
+      { initialProps: { enabled: false }, wrapper: makeWrapper() },
+    );
+    expect(result.current.settledWithoutNeighbors).toBe(false);
+    expect(mockedFetchWithTimeout).not.toHaveBeenCalled();
+    await act(async () => { rerender({ enabled: true }); });
+    await waitFor(() => expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(1));
+    expect(mockedFetchWithTimeout).toHaveBeenCalledWith(
+      expect.stringContaining('/travels/998/near/?page=1&perPage=6'),
+      expect.any(Object), expect.any(Number), {},
+    );
+    expect(result.current.settledWithoutNeighbors).toBe(false);
+    await act(async () => finish(responseWithJson({ count: 0, next: null, previous: null, results: [] })));
+    await waitFor(() => expect(result.current.settledWithoutNeighbors).toBe(true));
   });
 
   it('builds a map marker from representative compact-card coordinates', async () => {

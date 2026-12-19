@@ -239,6 +239,8 @@ type TravelDetailsDeferredTransitionProps = {
   runtimeFrameReady?: boolean
   /** Web sidebar may show its actual loading tree before the full frame settles. */
   runtimeVisibilityReady?: boolean
+  /** Defer an opt-in offscreen shrink until the owner's scroll steps have run. */
+  deferOffscreenShrink?: boolean
   /** Optional sections may measure zero before data arrives or after it clears. */
   allowEmptyRuntime?: boolean
   /**
@@ -252,7 +254,7 @@ type TravelDetailsDeferredTransitionProps = {
 
 type TravelDetailsMeasuredFlowProps = Pick<
   TravelDetailsDeferredTransitionProps,
-  'children' | 'growthOrigin' | 'isMobile' | 'testID'
+  'children' | 'deferOffscreenShrink' | 'growthOrigin' | 'isMobile' | 'testID'
 > & {
   pending?: boolean
   placeholder?: React.ReactNode
@@ -260,6 +262,7 @@ type TravelDetailsMeasuredFlowProps = Pick<
 
 export function TravelDetailsMeasuredFlow({
   children,
+  deferOffscreenShrink,
   growthOrigin,
   isMobile,
   testID,
@@ -273,6 +276,7 @@ export function TravelDetailsMeasuredFlow({
       pending={pending}
       placeholder={placeholder}
       growthOrigin={growthOrigin}
+      deferOffscreenShrink={deferOffscreenShrink}
       runtimeFrameReady
       allowEmptyRuntime
     >
@@ -289,6 +293,7 @@ export function TravelDetailsDeferredTransition({
   reserveHeight,
   runtimeFrameReady: controlledRuntimeFrameReady,
   runtimeVisibilityReady,
+  deferOffscreenShrink,
   allowEmptyRuntime = false,
   growthOrigin,
   testID,
@@ -425,7 +430,12 @@ export function TravelDetailsDeferredTransition({
         const owner = findMeasuredScrollOwner(node)
         // A section still settling (`shown-pending`) keeps it too: its lists grow
         // back, and a release in between would publish both moves (#3430).
-        if (placement !== 'below' && (!runtimeFrameReady || !shrinkAnchor || (owner && (ownerScrolledInCurrentFrame(owner) || (inTask && ownerFrameKnown(owner)))))) {
+        // #4310: the optional "Similar articles" shelf can lose several cards'
+        // worth of space even when its fetch has no result. A reader step can
+        // expose that slack between this measurement and the next paint.
+        // Recheck in a quiet frame, for both commit and observer delivery.
+        const deferOffscreen = placement === 'below' && deferOffscreenShrink && owner && ownerFrameKnown(owner)
+        if (deferOffscreen || (placement !== 'below' && (!runtimeFrameReady || !shrinkAnchor || (owner && (ownerScrolledInCurrentFrame(owner) || (inTask && ownerFrameKnown(owner))))))) {
           heldFlowRef.current = occupiedHeight
         }
       }
@@ -635,7 +645,7 @@ export function TravelDetailsDeferredTransition({
       if (heldReleaseFrame != null) heldReleaseView?.cancelAnimationFrame(heldReleaseFrame)
       if (growthFrame != null) heldReleaseView?.cancelAnimationFrame(growthFrame)
     }
-  }, [allowEmptyRuntime, children, reserveHeight, reserveReleaseState, runtimeFrameReady, runtimeMeasured, supportsResizeObservation, wantsRuntimeVisible])
+  }, [allowEmptyRuntime, children, deferOffscreenShrink, reserveHeight, reserveReleaseState, runtimeFrameReady, runtimeMeasured, supportsResizeObservation, wantsRuntimeVisible])
 
   // Wheel/touch input can precede the browser's actual scrolling by a frame.
   // Record both ends of that interval on the same owner used for anchoring.

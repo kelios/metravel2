@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -146,9 +146,13 @@ export const SectionSkeleton: React.FC<{ lines?: number }> = ({ lines = 4 }) => 
   )
 }
 
-export const QuickFactsSkeleton: React.FC = () => (
-  <View style={staticStyles.quickFactsContainer}>
-    <View style={staticStyles.chipsRow}>
+export const QuickFactsSkeleton: React.FC<{ hasWebCategoryTarget?: boolean }> = ({ hasWebCategoryTarget = false }) => (
+  <View style={staticStyles.quickFactsContainer} {...(Platform.OS === 'web' ? {
+    dataSet: { travelQuickFactsSkeleton: hasWebCategoryTarget ? 'category-target' : 'true' },
+  } : null)}>
+    <View style={staticStyles.chipsRow} {...(Platform.OS === 'web' ? {
+      dataSet: { travelQuickFactsSkeletonMeta: 'true' },
+    } : null)}>
       <SkeletonLoader width={96} height={16} borderRadius={6} />
       <SkeletonLoader width={56} height={16} borderRadius={6} />
       <SkeletonLoader width={80} height={16} borderRadius={6} />

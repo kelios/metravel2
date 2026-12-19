@@ -240,7 +240,16 @@ export const TravelDeferredSections: React.FC<{
         collapsable={false}
         {...(Platform.OS === 'web' ? { nativeID: 'rating', dataSet: { sectionKey: 'rating' } } : {})}
       >
-        {shouldLoadRatingSection ? (
+        {Platform.OS === 'web' && !isMobile ? (
+          <TravelDetailsMeasuredFlow
+            isMobile={false}
+            testID="travel-details-rating-transition"
+            pending={!shouldLoadRatingSection}
+            placeholder={RATING_PLACEHOLDER}
+          >
+            {shouldLoadRatingSection ? <TravelDeferredRatingSection travel={travel} /> : null}
+          </TravelDetailsMeasuredFlow>
+        ) : shouldLoadRatingSection ? (
           <TravelDeferredRatingSection travel={travel} />
         ) : (
           RATING_PLACEHOLDER

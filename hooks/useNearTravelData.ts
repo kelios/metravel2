@@ -28,6 +28,8 @@ export function useNearTravelData(
   const {
     data: travelsNear = [],
     isLoading,
+    isSuccess,
+    fetchStatus,
     isError,
     isPlaceholderData,
     error,
@@ -45,9 +47,9 @@ export function useNearTravelData(
   });
 
   useEffect(() => {
-    if (!travelsNear.length) return;
+    if (isPlaceholderData || !travelsNear.length) return;
     onTravelsLoadedRef.current?.(travelsNear);
-  }, [travelsNear]);
+  }, [isPlaceholderData, travelsNear]);
 
   // keepPreviousData is useful for the visible list, but map queries must never
   // cache the previous travel's nearby cards under the next travel id/origin.
@@ -150,6 +152,10 @@ export function useNearTravelData(
   return {
     travelsNear, displayedTravels, mapPoints,
     isLoading,
+    // Observed by exactly the same Near query as the displayed cards. An idle,
+    // disabled initial query, a paused request or placeholder data isn't final.
+    settledWithoutNeighbors: fetchStatus === 'idle' && !isPlaceholderData &&
+      travelsNear.length === 0 && (isSuccess || isError),
     isMapLoading: Boolean(
       mapOptions?.enabled && mapOptions.origin && isPlaceholderData,
     ) || (fallbackMapEnabled && isFallbackMapLoading),

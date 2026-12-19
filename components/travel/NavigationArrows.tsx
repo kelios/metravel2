@@ -17,6 +17,10 @@ import { buildTravelPath } from '@/utils/routePaths';
 import { globalFocusStyles } from '@/styles/globalFocus'; // ✅ ИСПРАВЛЕНИЕ: Импорт focus-стилей
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import {
+  RELATED_NAV_CARD_BORDER, RELATED_NAV_CARD_PADDING, RELATED_NAV_IMAGE_SIDE,
+  RELATED_NAV_ROW_MARGIN_BOTTOM, RELATED_NAV_ROW_MARGIN_TOP,
+} from '@/components/travel/utils/relatedNavigationGeometry'
  // ✅ РЕДИЗАЙН: Темная тема
 
 /**
@@ -143,8 +147,8 @@ function NavigationArrows({
     container: {
       flexDirection: 'row',
       gap: DESIGN_TOKENS.spacing.lg,
-      marginTop: 4,
-      marginBottom: DESIGN_TOKENS.spacing.lg,
+      marginTop: RELATED_NAV_ROW_MARGIN_TOP,
+      marginBottom: RELATED_NAV_ROW_MARGIN_BOTTOM,
       paddingHorizontal: DESIGN_TOKENS.spacing.lg,
     },
     containerMobile: {
@@ -156,8 +160,8 @@ function NavigationArrows({
       flex: 1,
       backgroundColor: colors.surface,
       borderRadius: DESIGN_TOKENS.radii.md,
-      padding: DESIGN_TOKENS.spacing.md,
-      borderWidth: 1,
+      padding: RELATED_NAV_CARD_PADDING,
+      borderWidth: RELATED_NAV_CARD_BORDER,
       borderColor: colors.borderLight,
       minHeight: 80,
       ...(Platform.OS === 'web'
@@ -191,8 +195,8 @@ function NavigationArrows({
       lineHeight: 20,
     },
     navImageWrap: {
-      width: 68,
-      height: 68,
+      width: RELATED_NAV_IMAGE_SIDE,
+      height: RELATED_NAV_IMAGE_SIDE,
       borderRadius: DESIGN_TOKENS.radii.sm,
       overflow: 'hidden',
       backgroundColor: colors.backgroundSecondary,

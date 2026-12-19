@@ -8,6 +8,12 @@ const mockTravelHeroQuickJumps = jest.fn((_props: any) => null)
 const mockTravelStatusButton = jest.fn((_props: any) => null)
 const mockOfflineSaveControl = jest.fn((_props: any) => null)
 const mockSaveTravelOffline = jest.fn(() => Promise.resolve())
+const mockUseBreakpoints = jest.fn((_options: { clientOnly: boolean }) => ({ width: 0, isMobile: true }))
+
+jest.mock('@/hooks/useResponsive', () => ({
+  ...jest.requireActual('@/hooks/useResponsive'),
+  useBreakpoints: (options: { clientOnly: boolean }) => mockUseBreakpoints(options),
+}))
 
 jest.mock('@/components/travel/details/TravelDetailsHeroStyles', () => ({
   useTravelDetailsHeroStyles: () => ({
@@ -52,6 +58,7 @@ describe('TravelHeroExtras', () => {
     mockTravelStatusButton.mockClear()
     mockOfflineSaveControl.mockClear()
     mockSaveTravelOffline.mockClear()
+    mockUseBreakpoints.mockReset().mockReturnValue({ width: 0, isMobile: true })
   })
 
   afterAll(() => {
@@ -304,6 +311,45 @@ describe('TravelHeroExtras', () => {
       <TravelHeroExtras travel={travel} isMobile={false} sectionLinks={[]} onQuickJump={jest.fn()} />
     )
     expect(mockTravelStatusButton).toHaveBeenCalledWith(expect.objectContaining({ size: 'md' }))
+  })
+
+  it.each([
+    { width: 1440, measuredMobile: false, parentIsMobile: true, size: 'sm' },
+    { width: 390, measuredMobile: true, parentIsMobile: false, size: 'md' },
+  ])('uses the measured web action density from the first render at $width px', async ({
+    width, measuredMobile, parentIsMobile, size,
+  }) => {
+    Platform.OS = 'web' as any
+    mockUseBreakpoints.mockReturnValue({ width, isMobile: measuredMobile })
+    await render(
+      <TravelHeroExtras
+        travel={{ id: 7, slug: 'hero-extra', name: 'Hero extra' } as any}
+        isMobile={parentIsMobile}
+        sectionLinks={[]}
+        onQuickJump={jest.fn()}
+      />
+    )
+    expect(mockUseBreakpoints).toHaveBeenCalledWith({ clientOnly: true })
+    expect(mockTravelStatusButton.mock.calls[0][0].size).toBe(size)
+    expect(mockOfflineSaveControl.mock.calls[0][0]).toMatchObject({
+      compact: measuredMobile,
+      webIsMobile: measuredMobile,
+    })
+  })
+
+  it('preserves the native density even if the width-only hook reports desktop', async () => {
+    Platform.OS = 'ios' as any
+    mockUseBreakpoints.mockReturnValue({ width: 1440, isMobile: false })
+    await render(
+      <TravelHeroExtras
+        travel={{ id: 7, slug: 'hero-extra', name: 'Hero extra' } as any}
+        isMobile
+        sectionLinks={[]}
+        onQuickJump={jest.fn()}
+      />
+    )
+    expect(mockTravelStatusButton.mock.calls[0][0].size).toBe('md')
+    expect(mockOfflineSaveControl.mock.calls[0][0]).toMatchObject({ compact: true, webIsMobile: undefined })
   })
 
   // Табы дублируют навигацию desktop-сайдбара; прячет их CSS-медиазапрос

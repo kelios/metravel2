@@ -9,6 +9,7 @@ import { getTravelRouteWaypoints, hasTravelRouteForNavigation } from '@/utils/tr
 import QuickFacts from '@/components/travel/QuickFacts'
 import TravelStatusButton from '@/components/travel/TravelStatusButton'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { useBreakpoints } from '@/hooks/useResponsive'
 import { loadTravelOfflineAdapter } from '@/services/offline/loadTravelOfflineAdapter'
 
 import { useTravelDetailsHeroStyles } from './TravelDetailsHeroStyles'
@@ -27,7 +28,14 @@ export const TravelHeroExtras: React.FC<{
   onQuickJump: (key: string) => void
   activeKey?: string
   suppressQuickJumps?: boolean
-}> = ({ travel, isMobile, sectionLinks, onQuickJump, activeKey, suppressQuickJumps }) => {
+}> = ({ travel, isMobile: parentIsMobile, sectionLinks, onQuickJump, activeKey, suppressQuickJumps }) => {
+  // Extras replaces an SSR skeleton only after the web shell has mounted. Use
+  // the measured width for its first action row, rather than replaying native/
+  // compact sizing on desktop while the parent's hydration snapshot settles.
+  const webBreakpoints = useBreakpoints({ clientOnly: true })
+  const isMobile = Platform.OS === 'web' && webBreakpoints.width > 0
+    ? webBreakpoints.isMobile
+    : parentIsMobile
   const styles = useTravelDetailsHeroStyles()
   const { quickJumpLinks, showQuickJumps } = useTravelHeroExtrasModel(sectionLinks)
   const router = useRouter()
@@ -58,7 +66,7 @@ export const TravelHeroExtras: React.FC<{
           styles.sectionContainer,
           styles.contentStable,
           styles.quickFactsContainer,
-          !isMobile && actionStyles.summaryDesktop,
+          Platform.OS !== 'web' && !isMobile && actionStyles.summaryDesktop,
         ]}
       >
         <QuickFacts travel={travel} onCategoryPress={handleCategoryPress} filterCategoriesById={Platform.OS === 'web'} />
@@ -86,6 +94,7 @@ export const TravelHeroExtras: React.FC<{
               webTravelGpxAvailable={Platform.OS === 'web' &&
                 hasTravelRouteForNavigation(getTravelRouteWaypoints(travel.travelAddress))}
               compact={isMobile}
+              webIsMobile={Platform.OS === 'web' ? isMobile : undefined}
               style={[actionStyles.offline, isMobile && actionStyles.offlineMobile]}
             />
           ) : null}
@@ -117,8 +126,8 @@ export const TravelHeroExtras: React.FC<{
 }
 
 const actionStyles = StyleSheet.create({
-  // На desktop под рядом действий сразу идёт статья (табы при ≥ 1280 px несёт
-  // сайдбар): отступ отделяет действия от карточки «Содержание».
+  // Web применяет общий отступ чипов и SSR-каркаса в travelFirstScreenLayout.
+  // Здесь оставляем прежний отступ для широкого native.
   summaryDesktop: {
     marginBottom: DESIGN_TOKENS.spacing.md,
   },

@@ -28,7 +28,7 @@ import { useTravelSsgHeroHandoff } from './useTravelSsgHeroHandoff'
 import { translate as i18nT } from '@/i18n'
 import SliderCaption from '../sliderParts/SliderCaption'
 import { useTravelLoaderPayload } from './travelLoaderData'
-import { TRAVEL_QUICK_JUMPS_WEB_PROPS } from './travelFirstScreenLayout'
+import { TRAVEL_QUICK_JUMPS_WEB_PROPS, hasKnownWebFactCategoryTarget } from './travelFirstScreenLayout'
 
 // #1499: раньше выбор делался здесь — `Platform.OS === 'web' ? Lazy : Static`.
 // Статический импорт native-ветки остаётся ребром графа и в web-бандле, поэтому
@@ -391,6 +391,10 @@ function ExtrasSlot({
   activeKey,
   suppressQuickJumps,
 }: ExtrasSlotProps) {
+  const hasWebCategoryTarget = useMemo(
+    () => Platform.OS === 'web' && hasKnownWebFactCategoryTarget(travel),
+    [travel],
+  )
   const skeleton = (
     <>
       <View
@@ -403,7 +407,7 @@ function ExtrasSlot({
           styles.quickFactsContainer,
         ]}
       >
-        <QuickFactsSkeleton />
+        <QuickFactsSkeleton hasWebCategoryTarget={hasWebCategoryTarget} />
       </View>
       {willRenderQuickJumps && (
         <View

@@ -165,3 +165,71 @@ it.each(['ios', 'android'] as const)('keeps the configured flow transparent on %
     Object.defineProperty(Platform, 'OS', { configurable: true, value: previous })
   }
 })
+
+it.each([false, true])('desktop rating placeholder-to-content only moves drawn comments without measured flow (measured=%s)', measured => {
+  const HOST_HEIGHT = 714, INITIAL_SCROLL = 11093, PENDING_HEIGHT = 174, RATING_HEIGHT = 314
+  const host = document.createElement('div')
+  const owner = document.createElement('div')
+  const mount = document.createElement('div')
+  owner.style.overflowY = 'auto'
+  owner.append(mount)
+  host.append(owner)
+  document.body.append(host)
+  const root = createRoot(mount)
+  let pending = true
+  let top = INITIAL_SCROLL
+  const writes: number[] = []
+  const rating = () => mount.querySelector<HTMLElement>('[data-testid="rating-measured"]')
+  const height = () => Number.parseFloat(rating()?.style.height || '0') ||
+    (pending || measured ? PENDING_HEIGHT : RATING_HEIGHT)
+  const comment = () => mount.querySelector<HTMLElement>('[data-testid="drawn-comments"]')!
+  Object.defineProperties(owner, {
+    clientWidth: { value: 1440 }, clientHeight: { value: HOST_HEIGHT },
+    scrollHeight: { get: () => 13246 + height() - PENDING_HEIGHT },
+    scrollTop: { get: () => top, set: value => { top = value; writes.push(value) } },
+  })
+  const desktopBounds = (y: number, h: number): DOMRect => ({
+    ...bounds(y, h), width: 998.5, right: 1400,
+  })
+  owner.getBoundingClientRect = () => desktopBounds(78, HOST_HEIGHT)
+  const originalRect = HTMLElement.prototype.getBoundingClientRect
+  HTMLElement.prototype.getBoundingClientRect = function () {
+    const ratingTop = 78 + 7712.5 - owner.scrollTop
+    switch (this.dataset.testid) {
+      case 'rating-host':
+      case 'rating-measured': return desktopBounds(ratingTop, height())
+      case 'rating-measured-placeholder': return desktopBounds(ratingTop, PENDING_HEIGHT)
+      case 'rating-measured-runtime': return desktopBounds(ratingTop, RATING_HEIGHT)
+      case 'rating-parent-runtime': return desktopBounds(ratingTop, height() + 5275.5)
+      case 'drawn-comments': return desktopBounds(346 + height() - PENDING_HEIGHT - (owner.scrollTop - INITIAL_SCROLL), 844)
+      default: return originalRect.call(this)
+    }
+  }
+  const tree = () => {
+    const placeholder = React.createElement('div', null, 'rating placeholder')
+    const real = React.createElement('div', null, 'guest rating')
+    return React.createElement(MeasuredFlow, {
+      testID: 'rating-parent', isMobile: false,
+      children: React.createElement('div', null,
+        React.createElement('div', { id: 'rating', 'data-testid': 'rating-host' },
+          measured ? React.createElement(MeasuredFlow, {
+            testID: 'rating-measured', isMobile: false, pending, placeholder, children: pending ? null : real,
+          }) : pending ? placeholder : real),
+        React.createElement('section', { 'data-testid': 'drawn-comments' }),
+      ),
+    })
+  }
+  try {
+    React.act(() => root.render(tree()))
+    expect(comment().getBoundingClientRect().top).toBe(346)
+    writes.length = 0
+    React.act(() => { pending = false; root.render(tree()) })
+    expect(height()).toBe(RATING_HEIGHT)
+    expect(comment().getBoundingClientRect().top).toBe(measured ? 346 : 486)
+    expect(writes).toEqual(measured ? [INITIAL_SCROLL + 140] : [])
+  } finally {
+    React.act(() => root.unmount())
+    host.remove()
+    HTMLElement.prototype.getBoundingClientRect = originalRect
+  }
+})

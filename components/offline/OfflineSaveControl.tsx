@@ -46,6 +46,8 @@ type OfflineSaveControlProps = {
    * web-тултипе и заголовке шита.
    */
   compact?: boolean;
+  /** Share the measured web row density with an already-mounted parent. Does not hide the label. */
+  webIsMobile?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -63,13 +65,15 @@ export default function OfflineSaveControl({
   onSave,
   webTravelGpxAvailable = false,
   compact = false,
+  webIsMobile,
   style,
 }: OfflineSaveControlProps) {
   const { t } = useTranslation();
   const webTravelNotice = Platform.OS === 'web' && type === 'travel' ? t('offline:webTravelKeepTabOpen') : undefined;
   const router = useRouter();
   const colors = useThemedColors();
-  const { isMobile } = useResponsive();
+  const { isMobile: responsiveIsMobile } = useResponsive();
+  const isMobile = IS_WEB ? webIsMobile ?? responsiveIsMobile : responsiveIsMobile;
   const {
     items,
     operations,
