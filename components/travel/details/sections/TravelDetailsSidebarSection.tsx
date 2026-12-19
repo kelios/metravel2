@@ -16,7 +16,6 @@ import {
 import { getNearbyTravelsSubtitle } from '@/constants/nearby'
 import { translate as i18nT } from '@/i18n'
 import { TravelDetailsMeasuredFlow } from '@/components/travel/details/TravelDetailsDeferredTransition'
-import { connectedDOMView } from '../travelDetailsDeferredGeometry'
 import { METRICS } from '@/constants/layout'
 import { NearTravelListSkeleton, PopularTravelListSkeleton, RelatedNavigationFlow } from '@/components/travel/NearTravelListSkeleton'
 
@@ -44,6 +43,7 @@ export const TravelDetailsSidebarSection: React.FC<{
   anchors: AnchorsMap
   canRenderHeavy: boolean
   onRuntimeFrameReady?: (event: { nativeEvent: { layout: { width: number; height: number } } }) => void
+  onFetchState?: (fetching: boolean, frame: ViewInstance | null) => void
   onRuntimeVisibilityReady?: (event: LayoutChangeEvent) => void
   renderNavigationAtEnd?: (arrows: React.ReactNode) => React.ReactNode
 }> = ({
@@ -51,6 +51,7 @@ export const TravelDetailsSidebarSection: React.FC<{
   anchors,
   canRenderHeavy,
   onRuntimeFrameReady,
+  onFetchState,
   onRuntimeVisibilityReady,
   renderNavigationAtEnd,
 }) => {
@@ -91,18 +92,9 @@ export const TravelDetailsSidebarSection: React.FC<{
     </Suspense>
   ) : null
   const runtimeFrameRef = useRef<ViewInstance>(null)
-  const wasFetchingRef = useRef(false)
-  // Mobile loading and loaded cards can have identical outer dimensions.
-  // RN Web then has no new onLayout to report when the last request settles.
   useLayoutEffect(() => {
-    const wasFetching = wasFetchingRef.current
-    wasFetchingRef.current = listsFetching
-    if (Platform.OS !== 'web' || !wasFetching || listsFetching || !onRuntimeFrameReady) return
-    const frame = connectedDOMView(runtimeFrameRef.current)
-    if (!frame) return
-    const { width, height } = frame.getBoundingClientRect()
-    if (width > 0 && height > 0) onRuntimeFrameReady({ nativeEvent: { layout: { width, height } } })
-  }, [listsFetching, onRuntimeFrameReady])
+    onFetchState?.(listsFetching, runtimeFrameRef.current)
+  }, [listsFetching, onFetchState])
 
   // Every resize of the settled sidebar frame is reported: `Рядом` may resolve
   // empty or fail, and `Популярные` settles independently, so the section

@@ -1,5 +1,5 @@
 import React, { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, Text, View, type LayoutChangeEvent } from 'react-native'
+import { Platform, Text, View, type LayoutChangeEvent, type ViewInstance } from 'react-native'
 import { createPortal } from 'react-dom'
 import type { Travel } from '@/types/types'
 import {
@@ -21,6 +21,7 @@ import TravelDeferredRatingSection from './TravelDeferredRatingSection'
 import { ReadyBookRelatedLink } from '@/components/books/ReadyBookRelatedLink'
 import { useResponsiveWidth } from '@/hooks/useResponsive'
 import { shouldShowTravelDetailsDesktopSidebar } from './travelDetailsCriticalShellModel'
+import { connectedDOMView } from './travelDetailsDeferredGeometry'
 import { RouteElevationProfileReserve } from './sections/RouteElevationProfileReserve'
 import {
   TRAVEL_DETAILS_FOOTER_RESERVE_HEIGHT,
@@ -168,11 +169,12 @@ export const TravelDeferredSections: React.FC<{
     active: Platform.OS === 'web' && shouldLoadSidebarSection,
     resetKey: travel.id,
   })
+  const onSidebarRuntimeFrameLayout = sidebarSettle.onRuntimeFrameLayout
   // The displayed actual sidebar and its settled reserve are separate signals.
   // A new travel/load visit invalidates old layout callbacks before they can
   // expose the previous travel's frame. No query, timer or module is eager.
   const sidebarVisit = useMemo(
-    () => ({ travelId: travel.id, active: shouldLoadSidebarSection }),
+    () => ({ travelId: travel.id, active: shouldLoadSidebarSection, fetching: false }),
     [travel.id, shouldLoadSidebarSection],
   )
   const currentSidebarVisit = useRef(sidebarVisit)
@@ -184,6 +186,19 @@ export const TravelDeferredSections: React.FC<{
         currentSidebarVisit.current !== sidebarVisit || width <= 0 || height <= 0) return
     setVisibleSidebarVisit(sidebarVisit)
   }, [shouldLoadSidebarSection, sidebarVisit])
+  // The actual lists can replace a same-height mobile skeleton without firing
+  // RNW onLayout. Measure this exact runtime frame when the last fetch ends.
+  const reportSidebarFetchState = useCallback((fetching: boolean, ref: ViewInstance | null) => {
+    if (Platform.OS !== 'web' || !sidebarVisit.active || sidebarVisit.travelId == null ||
+        currentSidebarVisit.current !== sidebarVisit) return
+    const wasFetching = sidebarVisit.fetching
+    sidebarVisit.fetching = fetching
+    if (!wasFetching || fetching) return
+    const frame = connectedDOMView(ref)
+    if (!frame) return
+    const { width, height } = frame.getBoundingClientRect()
+    if (width > 0 && height > 0) onSidebarRuntimeFrameLayout({ nativeEvent: { layout: { width, height } } })
+  }, [sidebarVisit, onSidebarRuntimeFrameLayout])
   const sidebarRuntimeVisibilityReady = Platform.OS === 'web' &&
     shouldLoadSidebarSection && visibleSidebarVisit === sidebarVisit
   const [mobileNavigationHost, setMobileNavigationHost] = useState<HTMLDivElement | null>(null)
@@ -316,7 +331,8 @@ export const TravelDeferredSections: React.FC<{
                 travel={travel}
                 anchors={anchors}
                 canRenderHeavy={canRenderHeavy}
-                onRuntimeFrameReady={sidebarSettle.onRuntimeFrameLayout}
+                onRuntimeFrameReady={onSidebarRuntimeFrameLayout}
+                onFetchState={reportSidebarFetchState}
                 onRuntimeVisibilityReady={handleSidebarRuntimeVisibilityLayout}
                 renderNavigationAtEnd={moveNavigationToEnd ? renderMobileNavigation : undefined}
               />

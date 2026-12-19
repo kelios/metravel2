@@ -286,35 +286,28 @@ it('#4310: keeps a cached Nearby reply delivered on mount, including same-ID ali
   }
 })
 
-it('reports actual equal-height mobile geometry when queries settle without an onLayout', async () => {
+it('reports the same connected sidebar frame across a same-height query completion', async () => {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  const onRuntimeFrameReady = jest.fn()
+  const onFetchState = jest.fn()
   const render = async () => act(async () => {
     root.render(createElement(Section, {
       travel: travel as import('@/types/types').Travel,
       anchors: anchors as Parameters<typeof Section>[0]['anchors'],
       canRenderHeavy: true,
-      onRuntimeFrameReady,
+      onFetchState,
     }))
   })
   inFlightQueries = 1
   try {
     await render()
-    const frame = host.querySelector<HTMLElement>('[data-testid="travel-details-sidebar-runtime-frame"]')!
-    const measured = jest.spyOn(frame, 'getBoundingClientRect')
-      .mockReturnValue({ width: 390, height: 981 } as DOMRect)
-    try {
-      expect(onRuntimeFrameReady).not.toHaveBeenCalled()
-      inFlightQueries = 0
-      await render()
-      expect(onRuntimeFrameReady).toHaveBeenCalledTimes(1)
-      expect(onRuntimeFrameReady).toHaveBeenCalledWith(
-        { nativeEvent: { layout: { width: 390, height: 981 } } },
-      )
-      expect(measured).toHaveBeenCalled()
-    } finally { measured.mockRestore() }
+    const frame = host.querySelector<HTMLElement>('[data-testid="travel-details-sidebar-runtime-frame"]')
+    expect(frame?.isConnected).toBe(true)
+    expect(onFetchState.mock.calls).toEqual([[true, frame]])
+    inFlightQueries = 0
+    await render()
+    expect(onFetchState.mock.calls).toEqual([[true, frame], [false, frame]])
   } finally {
     inFlightQueries = 0
     await act(async () => root.unmount())

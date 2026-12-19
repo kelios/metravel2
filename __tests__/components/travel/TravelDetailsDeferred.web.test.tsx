@@ -517,6 +517,7 @@ describe('TravelDeferredSections (web author defer)', () => {
 
     const sidebarRuntimeLayout = mockSidebarSectionSpy.mock.calls.at(-1)?.[0]?.onRuntimeFrameReady
     expect(sidebarRuntimeLayout).toEqual(expect.any(Function))
+    const previousFetchState = mockSidebarSectionSpy.mock.calls.at(-1)?.[0]?.onFetchState
 
     const sidebarVisibilityLayout = mockSidebarSectionSpy.mock.calls.at(-1)?.[0]?.onRuntimeVisibilityReady
     expect(sidebarVisibilityLayout).toEqual(expect.any(Function))
@@ -564,6 +565,34 @@ describe('TravelDeferredSections (web author defer)', () => {
     await act(async () => { newVisibilityLayout(layoutEvent(300)) })
     expect(newTransition().runtimeVisibilityReady).toBe(true)
     expect(newTransition().runtimeFrameReady).toBe(false)
+
+    // Same-size loaded lists need no extra ResizeObserver event. The current
+    // mounted frame, not the previous article or an unverified idle report,
+    // feeds the unchanged quiet-window measurement.
+    const fetchState = mockSidebarSectionSpy.mock.calls.at(-1)?.[0]?.onFetchState
+    const frame = document.createElement('div')
+    const measure = jest.fn(() => ({ width: 390, height: 981 }) as DOMRect)
+    frame.getBoundingClientRect = measure
+    document.body.append(frame)
+    try {
+      await act(async () => {
+        previousFetchState(true, frame)
+        previousFetchState(false, frame)
+        fetchState(false, frame)
+        fetchState(true, frame)
+        jest.advanceTimersByTime(319)
+      })
+      expect(measure).not.toHaveBeenCalled()
+      expect(newTransition().runtimeFrameReady).toBe(false)
+      await act(async () => {
+        fetchState(false, frame)
+        jest.advanceTimersByTime(319)
+      })
+      expect(measure).toHaveBeenCalledTimes(1)
+      expect(newTransition().runtimeFrameReady).toBe(false)
+      await act(async () => { jest.advanceTimersByTime(1) })
+      expect(newTransition().runtimeFrameReady).toBe(true)
+    } finally { frame.remove() }
 
     mockCommentsSectionSpy.mockClear()
     await renderTree(
