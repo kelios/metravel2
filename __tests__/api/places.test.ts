@@ -157,23 +157,33 @@ describe('fetchPlacesCatalog', () => {
     await expect(fetchPublicCatalogMarker('1039', 'pl', undefined, { expectedId: '101' })).resolves.toMatchObject({ id: '1039' })
   })
 
-  it('hands a catalog-confirmed marker to the map it opens once, for the same viewer only', async () => {
+  it('hands a catalog-confirmed marker to the map it opens once, for the same viewer session only', async () => {
+    const session = 'account:101:3:7'
     mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '101' }))
-    const confirmed = await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', handOff: true })
-    // Another viewer or language never takes it.
+    const confirmed = await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', handOff: session })
+    // Another viewer never takes it.
     mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '102' }))
-    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '102', acceptHandOff: true })
+    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '102', acceptHandOff: 'account:102:3:7' })
     expect(mockedFetch).toHaveBeenCalledTimes(2)
 
     mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '101' }))
-    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', handOff: true })
-    await expect(fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', acceptHandOff: true }))
+    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', handOff: session })
+    await expect(fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', acceptHandOff: session }))
       .resolves.toEqual(confirmed)
     expect(mockedFetch).toHaveBeenCalledTimes(3)
     // Consumed once: the next map read asks the server again.
     mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '101' }))
-    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', acceptHandOff: true })
+    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', acceptHandOff: session })
     expect(mockedFetch).toHaveBeenCalledTimes(4)
+  })
+
+  it('never hands a confirmed marker across a logout or re-login of the same account', async () => {
+    mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '101' }))
+    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', handOff: 'account:101:3:7' })
+    // Same account, new session generation: the server is asked again.
+    mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '101' }))
+    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', acceptHandOff: 'account:101:4:8' })
+    expect(mockedFetch).toHaveBeenCalledTimes(2)
   })
 
   it('permits legacy fallback only for an explicitly eligible 404 bound to the same viewer', async () => {

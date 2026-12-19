@@ -118,7 +118,7 @@ it('cannot commit a late A response after switching to B before any marker was d
   await act(() => useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '102' }))
   await waitFor(() => expect(result.current.urlSelectedPlace?.address).toBe(b.address))
   expect(fetchMarker.mock.calls[0][2]?.aborted).toBe(true)
-  expect(fetchMarker.mock.calls[0][3]).toEqual({ expectedId: '101', acceptHandOff: true })
+  expect(fetchMarker.mock.calls[0][3]).toEqual({ expectedId: '101', acceptHandOff: expect.stringMatching(/^account:101:/) })
   await act(() => finishA({ ...place, address: 'A stale' }))
   expect(result.current.urlSelectedPlace?.address).toBe(b.address)
   await act(() => useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null }))

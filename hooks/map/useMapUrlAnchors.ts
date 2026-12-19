@@ -87,7 +87,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
       return current === lookup.id || (rewrittenAlias.current?.from === lookup.id && current === rewrittenAlias.current.to);
     };
     void Promise.resolve(import('@/api/places'))
-      .then(({ fetchPublicCatalogMarker }) => fetchPublicCatalogMarker(lookup.id, locale, controller.signal, lookup.userId ? { expectedId: lookup.userId, acceptHandOff: true } : 'guest'))
+      .then(({ fetchPublicCatalogMarker }) => fetchPublicCatalogMarker(lookup.id, locale, controller.signal, lookup.userId ? { expectedId: lookup.userId, acceptHandOff: lookup.viewer } : 'guest'))
       .then(async (place) => {
         const { buildCatalogPlaceMapParams } = await import('@/utils/catalogPlaceNavigation');
         if (!isCurrent()) return;

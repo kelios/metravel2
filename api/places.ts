@@ -93,19 +93,22 @@ export class PrivateCatalogMarkerError extends ApiError {
 
 // A signed catalog click verifies the marker and then opens /map?placeId=<id>,
 // which would verify the same marker again. The confirmed answer is handed to
-// that one next read: same viewer, language and canonical id, within a short
-// window, consumed once. Guests never pre-verify, so they never use it.
+// that one next read: same viewer session (account, session generation and
+// write mark, so it never crosses a logout or re-login), language and canonical
+// id, within a short window, consumed once. Guests never pre-verify, so they
+// never use it.
 const CONFIRMED_MARKER_TTL_MS = 30_000
 export type CatalogMarkerViewer = {
   expectedId: string
-  /** The catalog click: keep the confirmed marker for the map it opens. */
-  handOff?: boolean
-  /** The map: take a marker the catalog has just confirmed instead of asking again. */
-  acceptHandOff?: boolean
+  /** The catalog click: keep the confirmed marker for the map it opens, bound to this viewer session key. */
+  handOff?: string
+  /** The map: take a marker the catalog has just confirmed for this same viewer session key. */
+  acceptHandOff?: string
 }
 
 let confirmedMarker: { key: string; place: CatalogPlace; at: number } | null = null
-const confirmedMarkerKey = (id: string, lang: SupportedLocale, expectedId: string) => `${expectedId}|${lang}|${id}`
+const confirmedMarkerKey = (id: string, lang: SupportedLocale, expectedId: string, session: string) =>
+  `${expectedId}|${session}|${lang}|${id}`
 
 function takeConfirmedMarker(key: string): CatalogPlace | null {
   const entry = confirmedMarker
@@ -121,7 +124,7 @@ export async function fetchPublicCatalogMarker(
   }
   const signed = viewer !== 'guest'
   if (signed && viewer.acceptHandOff) {
-    const handed = takeConfirmedMarker(confirmedMarkerKey(id, lang, viewer.expectedId))
+    const handed = takeConfirmedMarker(confirmedMarkerKey(id, lang, viewer.expectedId, viewer.acceptHandOff))
     if (handed) return handed
   }
   const url = `${rawApiUrl}/places/${id}/?lang=${lang}${signed ? '&viewer=session' : ''}`
@@ -150,7 +153,7 @@ export async function fetchPublicCatalogMarker(
     throw new ApiError(502, 'Catalog marker response was invalid.')
   }
   if (signed && viewer.handOff) {
-    confirmedMarker = { key: confirmedMarkerKey(place.id, lang, viewer.expectedId), place, at: Date.now() }
+    confirmedMarker = { key: confirmedMarkerKey(place.id, lang, viewer.expectedId, viewer.handOff), place, at: Date.now() }
   }
   return place
 }

@@ -342,7 +342,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     void Promise.resolve(import('@/api/places'))
       .then(async ({ fetchPublicCatalogMarker, PrivateCatalogMarkerError }) => {
         try {
-          const marker = await fetchPublicCatalogMarker(place.id, locale, controller.signal, { expectedId, handOff: true })
+          const marker = await fetchPublicCatalogMarker(place.id, locale, controller.signal, { expectedId, handOff: viewer })
           if (canNavigate()) navigate(marker, true)
         } catch (error) {
           if (canNavigate() && error instanceof PrivateCatalogMarkerError) navigate(place, false)
