@@ -14,6 +14,8 @@ let createElement: typeof import('react').createElement
 let renderToStaticMarkup: typeof import('react-dom/server').renderToStaticMarkup
 let StyleSheet: { getSheet: () => { textContent: string } }
 let View: React.ComponentType<any>
+let ScrollView: React.ComponentType<any>
+let getRightColumnScrollOwnerOverride: (preserveIntro: boolean) => unknown
 let RightColumnListStatus: React.ComponentType<any>
 let useRightColumnStyles: (args: Record<string, unknown>) => { rowLayout: Record<string, any> }
 let TravelTmlRound: React.ComponentType<any>
@@ -49,6 +51,8 @@ beforeAll(() => {
   // `.node`: браузерная сборка серверного рендера требует MessageChannel, которого нет в jsdom.
   ;({ renderToStaticMarkup } = require('react-dom/server.node'))
   ;({ StyleSheet, View } = require('react-native'))
+  ;({ ScrollView } = require('react-native'))
+  ;({ getRightColumnScrollOwnerOverride } = require('@/components/listTravel/rightColumnModel'))
   RightColumnListStatus = require('@/components/listTravel/RightColumnListStatus').default
   ;({ useRightColumnStyles } = require('@/components/listTravel/useRightColumnStyles'))
   TravelTmlRound = require('@/components/travel/TravelTmlRound').default
@@ -239,4 +243,23 @@ it('keeps the original native Near/Popular skeleton structure', () => {
       expect(section.querySelector('[data-testid="travel-sidebar-round-card-skeleton"]')).not.toBeNull()
     }
   } finally { Platform.OS = originalOS }
+})
+
+
+describe('browser scroll owner', () => {
+  it.each([false, true])('keeps browser anchoring policy on the real inner owner, enabled=%s (#4304)', preserve => {
+    // Match FlashList's two DOM channels. Its Jest global mock has only one
+    // View and drops overrideProps, so exercise the actual RNW inner ScrollView.
+    const host = toHost(createElement(View, { style: { minHeight: 8 } },
+      createElement(ScrollView, {
+        testID: 'right-column-scrollview',
+        ...getRightColumnScrollOwnerOverride(preserve) as object,
+      }),
+    ))
+    const owner = host.querySelector('[data-testid="right-column-scrollview"]')!
+    expect(owner).not.toBeNull()
+    expect(effectiveCssValue(owner, 'overflow-anchor')).toBe(preserve ? 'none' : '')
+    expect(effectiveCssValue(owner.parentElement!, 'overflow-anchor')).toBe('')
+    expect(effectiveCssValue(owner.parentElement!, 'min-height')).toBe('8px')
+  })
 })

@@ -25,6 +25,7 @@ import {
   areRightColumnPropsEqual,
   buildTravelRows,
   getRightColumnHeaderMinHeight,
+  getRightColumnScrollOwnerOverride,
   getRightColumnVirtualizationConfig,
   RECOMMENDATIONS_TOTAL_HEIGHT,
   TOP_SCROLL_PADDING,
@@ -628,7 +629,7 @@ const RightColumn: React.FC<RightColumnProps> = (
     // alternatives notice reflows (#2179). Keep the existing viewport offset
     // in the desktop Belarus read-first state; normal results retain anchoring.
     const suppressBrowserScrollAnchoring = isWeb && !isMobileViewport &&
-      preserveIntroScroll && Boolean(relaxationNotice)
+      preserveIntroScroll && (showInitialLoading || Boolean(relaxationNotice))
 
     const listContent = useMemo(() => {
       // Web also uses FlashList to virtualize the grid and avoid unbounded DOM
@@ -670,10 +671,10 @@ const RightColumn: React.FC<RightColumnProps> = (
                   WebkitOverflowScrolling: 'touch',
                   touchAction: isExport ? 'auto' : 'pan-y',
                   overscrollBehaviorY: 'contain',
-                  ...(suppressBrowserScrollAnchoring ? { overflowAnchor: 'none' } : null),
                 } as any)
               : undefined
           }
+          overrideProps={getRightColumnScrollOwnerOverride(suppressBrowserScrollAnchoring)}
           testID={isWeb ? 'right-column-scrollview' : 'right-column-flashlist'}
           scrollEventThrottle={isWeb ? 32 : 16}
           removeClippedSubviews={!isWeb}

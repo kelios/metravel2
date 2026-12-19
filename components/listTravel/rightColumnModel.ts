@@ -129,6 +129,12 @@ export function getWebRowIntrinsicSize(isMobile: boolean) {
   return isMobile ? WEB_ROW_INTRINSIC_SIZE_MOBILE : WEB_ROW_INTRINSIC_SIZE_DESKTOP
 }
 
+// FlashList applies its `style` to an outer View. Browser scroll anchoring
+// belongs on the actual inner ScrollView, via `overrideProps`.
+export function getRightColumnScrollOwnerOverride(preserveIntro: boolean) {
+  return preserveIntro ? { style: { overflowAnchor: 'none' } } : undefined
+}
+
 type RightColumnComparableProps = {
   contributionBannerVariant?: string
   activeConditionChips?: unknown
