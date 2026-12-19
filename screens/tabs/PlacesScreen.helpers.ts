@@ -146,7 +146,7 @@ export const parseCategoryParam = (value: unknown): string[] => {
 export const resolvePlacesCategorySelection = (value: unknown): string[] | undefined =>
   value === undefined ? undefined : parseCategoryParam(value)
 
-const PLACES_CATALOG_SORTS: readonly PlacesCatalogSort[] = ['default', 'rating', 'name', 'rating_count', 'source_count']
+const PLACES_CATALOG_SORTS: readonly PlacesCatalogSort[] = ['default', 'rating', 'name', 'rating_count', 'source_count', 'distance']
 
 /**
  * Порядок каталога из адреса (#3688). Порядок — такое же условие выдачи, как

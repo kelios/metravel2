@@ -203,6 +203,28 @@ describe('fetchPlacesCatalog', () => {
     expect(mockedFetch).toHaveBeenCalledTimes(4)
   })
 
+  it('sends explicit origin dimensions with server distance ordering and never sorts the local page', async () => {
+    const first = { ...catalogPayload.results[0], id: 21, distance_m: 5 }
+    const second = { ...first, id: 18, distance_m: 9 }
+    mockedFetch.mockResolvedValueOnce(okResponse({ results: [first, second], count: 10 }))
+    const page = await fetchPlacesCatalog({
+      page: 2, perPage: 20, q: 'hrad', country: 'cz', sort: 'distance', origin: { lat: 50.06, lng: 19.94 },
+    })
+    expect(page.places.map(({ id }) => id)).toEqual(['21', '18'])
+    expect(Object.fromEntries(new URL(String(mockedFetch.mock.calls[0][0])).searchParams)).toEqual({
+      page: '2', perPage: '20', q: 'hrad', country: 'cz', sort: 'distance', lat: '50.06', lng: '19.94',
+    })
+  })
+
+  it('never sends implicit distances or treats default-ordered server data as distance results', async () => {
+    await expect(fetchPlacesCatalog({ page: 1, perPage: 20, sort: 'distance' })).rejects.toThrow('explicit origin')
+    expect(mockedFetch).not.toHaveBeenCalled()
+    mockedFetch.mockResolvedValueOnce(okResponse(catalogPayload))
+    await expect(fetchPlacesCatalog({
+      page: 1, perPage: 20, sort: 'distance', origin: { lat: 50, lng: 19 },
+    })).rejects.toThrow('not available')
+  })
+
   it('omits the explicit default sort', async () => {
     mockedFetch.mockResolvedValueOnce(okResponse(catalogPayload))
     await fetchPlacesCatalog({ page: 1, perPage: 20, sort: 'default' })

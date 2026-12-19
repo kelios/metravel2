@@ -34,7 +34,7 @@ const PLACES_CATALOG_URL = `${rawApiUrl}/places/catalog/`
 const PLACES_CATALOG_TIMEOUT_MS = 15000
 
 /** The backend orders canonical places before pagination. `default` omits `sort`. */
-export type PlacesCatalogSort = 'default' | 'rating' | 'name' | 'rating_count' | 'source_count'
+export type PlacesCatalogSort = 'default' | 'rating' | 'name' | 'rating_count' | 'source_count' | 'distance'
 
 export type PlacesCatalogParams = {
   page: number
@@ -43,10 +43,11 @@ export type PlacesCatalogParams = {
   categories?: string[]
   country?: string | null
   sort?: PlacesCatalogSort
+  origin?: { lat: number; lng: number }
   lang?: SupportedLocale
 }
 
-const buildQuery = ({ page, perPage, q, categories, country, sort, lang }: PlacesCatalogParams): string => {
+const buildQuery = ({ page, perPage, q, categories, country, sort, lang, origin }: PlacesCatalogParams): string => {
   const params = new URLSearchParams()
   params.set('page', String(Math.max(1, Math.floor(page))))
   params.set('perPage', String(Math.max(1, Math.floor(perPage))))
@@ -66,6 +67,14 @@ const buildQuery = ({ page, perPage, q, categories, country, sort, lang }: Place
   // Only send an explicit sort when it deviates from the backend default, so
   // existing cached responses and the default order stay untouched.
   if (sort && sort !== 'default') params.set('sort', sort)
+  if (sort === 'distance') {
+    if (!origin || !Number.isFinite(origin.lat) || !Number.isFinite(origin.lng)
+      || Math.abs(origin.lat) > 90 || Math.abs(origin.lng) > 180) {
+      throw new ApiError(400, 'Distance ordering requires an explicit origin.')
+    }
+    params.set('lat', String(origin.lat))
+    params.set('lng', String(origin.lng))
+  }
 
   return params.toString()
 }
@@ -83,6 +92,9 @@ export const fetchPlacesCatalog = async (
     throw new ApiError(res.status, `HTTP ${res.status}: ${res.statusText}`)
   }
   const payload = await safeJsonParse<RawPlacesCatalogResponse>(res, {})
+  if (params.sort === 'distance' && (!Array.isArray(payload.results) || payload.results.some(
+    (row) => !row || !Number.isSafeInteger(row.distance_m) || row.distance_m < 0,
+  ))) throw new ApiError(503, 'Distance ordering is not available.')
   return mapPlacesCatalogResponse(payload)
 }
 

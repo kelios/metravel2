@@ -54,6 +54,8 @@ import { toPlacesCatalogMapMarker } from '@/utils/placesCatalogMapMarker'
 import PlacesCountryMenu, { PlacesScopeStatus } from './PlacesCountryMenu'
 
 
+const DepartureOriginPicker = React.lazy(() => import('@/components/listTravel/DepartureOriginPicker'))
+
 const CatalogPlacesMap = React.lazy(() =>
   Promise.resolve(import('@/components/MapPage/TravelMap')).then(({ TravelMap }) => ({ default: TravelMap })),
 )
@@ -142,6 +144,8 @@ export default function PlacesScreen() {
     sortMenuVisible,
     requestedDiscussionId,
     sortMode,
+    effectiveSort,
+    departureOrigin,
     topBarHeight,
     totalCount,
     visiblePlaces, mapView, invalidMap, viewHref,
@@ -316,11 +320,14 @@ export default function PlacesScreen() {
       { value: 'name', label: t('map:screens.tabs.PlacesScreen.sortByName') },
       { value: 'rating_count', label: t('map:screens.tabs.PlacesScreen.sortByRatingCount') },
       { value: 'source_count', label: t('map:screens.tabs.PlacesScreen.sortBySourceCount') },
+      { value: 'distance', label: departureOrigin
+        ? t('travel:components.listTravel.sortings.distanceFromCity', { city: departureOrigin.name })
+        : t('places:catalog.chooseDistanceCity') },
     ],
-    [t],
+    [departureOrigin, t],
   )
   const activeSortLabel =
-    sortOptions.find((option) => option.value === sortMode)?.label ?? sortOptions[0].label
+    sortOptions.find((option) => option.value === effectiveSort)?.label ?? sortOptions[0].label
   const renderSortMenu = (anchorStyleActive: boolean) => (
     <Menu
       visible={sortMenuVisible}
@@ -370,16 +377,16 @@ export default function PlacesScreen() {
           style={styles.countryMenuItem}
           title={option.label}
           onPress={() => handleSelectSort(option.value)}
-          accessibilityState={{ checked: sortMode === option.value }}
+          accessibilityState={{ checked: effectiveSort === option.value }}
           {...(isWeb ? { role: 'menuitemradio' as const } : null)}
           leadingIcon={({ size }) => (
             <Feather
-              name={sortMode === option.value ? 'check-circle' : 'circle'}
+              name={effectiveSort === option.value ? 'check-circle' : 'circle'}
               size={size}
-              color={sortMode === option.value ? colors.primary : colors.textMuted}
+              color={effectiveSort === option.value ? colors.primary : colors.textMuted}
             />
           )}
-          titleStyle={sortMode === option.value ? styles.countryMenuItemTextActive : styles.countryMenuItemText}
+          titleStyle={effectiveSort === option.value ? styles.countryMenuItemTextActive : styles.countryMenuItemText}
         />
       ))}
     </Menu>
@@ -812,7 +819,7 @@ export default function PlacesScreen() {
                 {/* Sorting belongs next to the result count on every width. On
                     compact it also keeps the sticky bar to two flexible pills,
                     which is what stops that row from wrapping at ~390px. */}
-                {renderSortMenu(sortMode !== 'default')}
+                {renderSortMenu(effectiveSort !== 'default')}
                 {!mobileCompact && (selectedCategories.length > 0 || reserveCategoryAction) ? (
                   <Button
                     testID={reserveCategoryAction ? 'places-desktop-clear-reserve' : 'places-desktop-clear-categories'}
@@ -825,6 +832,11 @@ export default function PlacesScreen() {
               </View>
             </View>
 
+            {sortMode === 'distance' ? (
+              <React.Suspense fallback={null}>
+                <DepartureOriginPicker openRequested={!departureOrigin} />
+              </React.Suspense>
+            ) : null}
             {mobileCompact ? <CatalogEntryLinks current="places" variant="inline" /> : null}
             {viewHref && !mapView ? (
               <Link href={viewHref} style={{ color: colors.primary, textDecorationLine: 'underline' }} testID="places-show-results-on-map">

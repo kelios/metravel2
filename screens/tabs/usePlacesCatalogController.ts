@@ -6,12 +6,14 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { PLACE_DISCUSSION_PARAM, readPlaceDiscussionParam } from '@/components/places/placeDiscussionUrl'
 
 import type { PlacesCatalogSort } from '@/api/places'
+import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useAuthStore } from '@/stores/authStore'
 import { catalogMarkerViewerKey } from '@/hooks/map/useCatalogMarkerViewer'
 import { usePlacesCatalogAnalytics } from '@/hooks/usePlacesCatalogAnalytics'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { resolveSupportedLocale } from '@/i18n/config'
+import { applyDepartureOriginToSearchParams, readDepartureOriginFromParams } from '@/utils/departureOrigin'
 import { getFormatLocale } from '@/i18n/format'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
 import {
@@ -69,7 +71,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   const router = useRouter()
   const { i18n, t } = useTranslation()
   const locale = resolveSupportedLocale([i18n.resolvedLanguage, i18n.language])
-  const params = useLocalSearchParams<{ category?: string; country?: string; q?: string; sort?: string; places_source?: string; discussion?: string; view?: string }>()
+  const params = useLocalSearchParams<{ category?: string; country?: string; q?: string; sort?: string; from?: string; from_lat?: string; from_lng?: string; places_source?: string; discussion?: string; view?: string }>()
   // #3706: адрес читается один раз здесь, а не в каждой карточке — иначе ввод
   // поиска (`q` в адресе) перерисовывал бы все кнопки обсуждения мимо memo.
   const mapRequested = Platform.OS === 'web' && params.view === 'map'
@@ -105,6 +107,23 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   const [sortMode, setSortMode] = useState<PlacesCatalogSort>(() =>
     Platform.OS === 'web' ? 'default' : parsePlacesCatalogSort(params.sort),
   )
+  const storedOrigin = useDepartureOrigin()
+  const originUrlKey = JSON.stringify([params.from, params.from_lat, params.from_lng])
+  const distanceUrlActive = isFocused && sortMode === 'distance' && Platform.OS === 'web'
+  useDepartureOriginUrlSync(distanceUrlActive)
+  const [syncedOriginUrlKey, setSyncedOriginUrlKey] = useState<string | null>(null)
+  useEffect(() => {
+    setSyncedOriginUrlKey(distanceUrlActive ? originUrlKey : null)
+  }, [distanceUrlActive, originUrlKey])
+  const waitingForLinkedOrigin = distanceUrlActive && syncedOriginUrlKey !== originUrlKey
+  const departureOrigin = waitingForLinkedOrigin
+    ? readDepartureOriginFromParams(params) ?? storedOrigin
+    : storedOrigin
+  const latitude = departureOrigin?.lat
+  const longitude = departureOrigin?.lng
+  const originCoordinates = useMemo(() => latitude !== undefined && longitude !== undefined
+    ? { lat: latitude, lng: longitude } : undefined, [latitude, longitude])
+  const effectiveSort = sortMode === 'distance' && !originCoordinates ? 'default' : sortMode
   const [topBarHeight, setTopBarHeight] = useState(0)
 
   const handleTopBarLayout = useCallback((event: LayoutChangeEvent) => {
@@ -116,7 +135,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   const showCollections = Platform.OS === 'web' && !isCompact && !mapRequested
   // The first web frame matches SSG. Wait for the committed URL state and its
   // debounced search before enabling any list/scope/aggregate request.
-  const queryReady = appliedUrlParamsKey === urlParamsKey && appliedQuery === normalizedQuery
+  const queryReady = appliedUrlParamsKey === urlParamsKey && appliedQuery === normalizedQuery && !waitingForLinkedOrigin
   // A local category click is optimistic: before router.setParams commits, the
   // query can still be marked ready against the *old* URL. Wait for alignment
   // with the route as well, so web focus doesn't land on temporary facet DOM.
@@ -142,7 +161,8 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     q: appliedQuery || undefined,
     categories: selectedCategories,
     country: selectedCountry,
-    sort: sortMode,
+    sort: effectiveSort,
+    origin: originCoordinates,
     lang: locale,
     collections: interestingCategoryCollections,
     enabled: queryReady && !invalidMap && (!mapRequested || isFocused),
@@ -176,7 +196,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   const totalCount = placesQuery.data?.pages[0]?.count ?? 0
   const trackAction = usePlacesCatalogAnalytics({
     source: params.places_source,
-    searchKey: JSON.stringify([normalizedQuery, selectedCategories, selectedCountry, sortMode]),
+    searchKey: JSON.stringify([normalizedQuery, selectedCategories, selectedCountry, effectiveSort, originCoordinates]),
     hasSearch: Boolean(normalizedQuery),
     // A retained tab can refocus with a new URL before the restoration effect
     // commits its filters. Do not report the previous cached search as this visit.
@@ -306,12 +326,12 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   }, [router, requestCatalogScope, setCountryMenuVisible])
   const handleSelectSort = useCallback((next: PlacesCatalogSort) => {
     if (next !== sortMode) {
-      resetList({ sort: next, q: normalizedQuery || undefined })
+      resetList({ sort: next, origin: next === 'distance' ? originCoordinates : undefined, q: normalizedQuery || undefined })
       setSortMode(next)
       router.setParams({ sort: toPlacesCatalogSortParam(next) })
     }
     setSortMenuVisible(false)
-  }, [normalizedQuery, resetList, router, sortMode])
+  }, [normalizedQuery, originCoordinates, resetList, router, sortMode])
   const pendingMapOpen = useRef<AbortController | null>(null)
   useEffect(() => () => pendingMapOpen.current?.abort(), [])
   useEffect(() => {
@@ -398,11 +418,18 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
 
   const viewParams = Platform.OS === 'web' && categoryNavigationSettled &&
     (mapRequested || (placesQuery.isSuccess && !placesQuery.isFetching && !placesQuery.isPlaceholderData && visiblePlaces.length > 0))
-    ? placesCatalogViewParams(appliedQuery, selectedCountry, selectedCategories, sortMode)
+    ? placesCatalogViewParams(appliedQuery, selectedCountry, selectedCategories, effectiveSort)
     : null
   const mapView = urlParamsApplied && mapRequested
   const viewHref: Href | null = viewParams && !invalidMap
-    ? { pathname: '/places', params: mapView ? viewParams : { ...viewParams, view: 'map' } }
+    ? (() => {
+        const originParams = new URLSearchParams()
+        if (effectiveSort === 'distance') applyDepartureOriginToSearchParams(originParams, departureOrigin)
+        return {
+          pathname: '/places',
+          params: { ...viewParams, ...Object.fromEntries(originParams), ...(mapView ? {} : { view: 'map' }) },
+        }
+      })()
     : null
 
   return {
@@ -473,6 +500,8 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     showCategoryScope: explicitCategories !== undefined || Boolean(normalizedQuery),
     sortMenuVisible,
     sortMode,
+    effectiveSort,
+    departureOrigin,
     showLoadedCounts: scope !== undefined,
     topBarHeight,
     totalCount,

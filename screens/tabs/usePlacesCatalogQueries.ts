@@ -46,11 +46,14 @@ export type PlacesCatalogScope = Pick<PlacesCatalogPage, 'count' | 'categoryFace
 /** Число мест в подборке: агрегат или успешное уточнение её списка. */
 export type PlacesCollectionCounts = Readonly<Record<string, number>>
 
+type DistanceOrigin = { lat: number; lng: number }
+
 type PlacesCatalogListParams = {
   q: string | undefined
   categories: string[] | undefined
   country: string | undefined
   sort: PlacesCatalogSort
+  origin?: DistanceOrigin
   lang: SupportedLocale
 }
 
@@ -65,6 +68,7 @@ type PlacesCatalogQueriesInput = {
   categories: string[]
   country: string | null
   sort: PlacesCatalogSort
+  origin?: DistanceOrigin
   lang: SupportedLocale
   collections: readonly CategoryCollection[]
   /** Меню стран открыто и ему нужен объём поиска без фильтра страны. */
@@ -74,6 +78,11 @@ type PlacesCatalogQueriesInput = {
 const CATALOG_STALE_MS = 5 * 60 * 1000
 const CATALOG_GC_MS = 20 * 60 * 1000
 const EMPTY_CATEGORY_FACETS: readonly CatalogFacet[] = []
+
+const sameOrigin = (left: unknown, right: DistanceOrigin | undefined) => {
+  if (typeof left !== 'object' || left === null || !('lat' in left) || !('lng' in left)) return right === undefined
+  return left.lat === right?.lat && left.lng === right?.lng
+}
 
 const categoryDictionaryOptions = (locale: SupportedLocale) => ({
   ...queryConfigs.static,
@@ -121,15 +130,16 @@ const primeCatalogProjections = (
   )
 }
 
-export function usePlacesCatalogQueries({ q, categories, country, sort, lang, collections, enabled, showCollections, mapView = false, scopeRequested = true, countryMenuOpen = false }: PlacesCatalogQueriesInput) {
+export function usePlacesCatalogQueries({ q, categories, country, sort, origin, lang, collections, enabled, showCollections, mapView = false, scopeRequested = true, countryMenuOpen = false }: PlacesCatalogQueriesInput) {
   const queryClient = useQueryClient()
   const listParams = useMemo<PlacesCatalogListParams>(() => ({
     q,
     categories: categories.length > 0 ? categories : undefined,
     country: country ?? undefined,
     sort,
+    ...(sort === 'distance' && origin ? { origin } : {}),
     lang,
-  }), [q, categories, country, sort, lang])
+  }), [q, categories, country, sort, origin, lang])
   const resetList = useCallback((overrides: Partial<PlacesCatalogListParams>) => {
     const queryKey = queryKeys.placesCatalogList({ ...listParams, ...overrides })
     void queryClient.resetQueries({ queryKey, exact: true })
@@ -149,7 +159,9 @@ export function usePlacesCatalogQueries({ q, categories, country, sort, lang, co
       return loaded < lastPage.count ? allPages.length + 1 : undefined
     },
     placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[2].sort === sort && previousQuery.queryKey[2].lang === lang ? previousData : undefined,
+      previousQuery?.queryKey[2].sort === sort && previousQuery.queryKey[2].lang === lang
+        && (sort !== 'distance' || sameOrigin(previousQuery.queryKey[2].origin, origin))
+        ? previousData : undefined,
     staleTime: CATALOG_STALE_MS,
     gcTime: CATALOG_GC_MS,
     ...heavyReadRetry,

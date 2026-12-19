@@ -21,6 +21,7 @@ import { fetchPlacesCatalog, fetchPlacesCatalogCategoryGroups, fetchPublicCatalo
 import { buildPlacesCountryResetHref } from '@/screens/tabs/PlacesScreen.helpers'
 import { usePlacesCatalogController } from '@/screens/tabs/usePlacesCatalogController'
 import { useAuthStore } from '@/stores/authStore'
+import { useDepartureOriginStore } from '@/stores/departureOriginStore'
 import type { CatalogPlace, PlacesCatalogPage } from '@/utils/placesCatalog'
 import { fetchPointCategoryDictionary } from '@/utils/pointCategoryDictionaryQuery'
 
@@ -204,6 +205,38 @@ describe('usePlacesCatalogController — бюджет запросов ката�
       })
     } finally {
       await act(() => useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null }))
+    }
+  })
+
+  it('uses the linked city instead of a stored default and never shows the prior city order during a switch', async () => {
+    const krakow = { name: 'Kraków', lat: 50.06, lng: 19.94 }
+    const minsk = { name: 'Minsk', lat: 53.9, lng: 27.56 }
+    const incoming = deferred<PlacesCatalogPage>()
+    mockParams = { category: '', sort: 'distance', from: 'Kraków', from_lat: '50.06', from_lng: '19.94' }
+    window.history.replaceState(null, '', `/places?${new URLSearchParams(mockParams as Record<string, string>)}`)
+    useDepartureOriginStore.getState().setOrigin(minsk)
+    mockedFetch.mockImplementation(async (params) => params.origin?.lat === minsk.lat ? incoming.promise : CATALOG_PAGE)
+    try {
+      const { result } = await renderController()
+      await settle()
+      expect(result.current.departureOrigin).toEqual(krakow)
+      expect(result.current.effectiveSort).toBe('distance')
+      expect(mockedFetch.mock.calls.filter(([params]) => params.sort === 'distance').map(([params]) => params.origin))
+        .toEqual([{ lat: 50.06, lng: 19.94 }])
+      expect(result.current.visiblePlaces).toEqual(CATALOG_PAGE.places)
+      expect(result.current.viewHref).toMatchObject({
+        params: { sort: 'distance', from: 'Kraków', from_lat: '50.06000', from_lng: '19.94000' },
+      })
+
+      await act(() => useDepartureOriginStore.getState().setOrigin(minsk))
+      await tick(1)
+      expect(result.current.visiblePlaces).toEqual([])
+      expect(mockedFetch.mock.calls.some(([params]) => params.page === 1 && params.origin?.lat === minsk.lat)).toBe(true)
+      await act(() => incoming.resolve(FILTERED_PAGE))
+      await settle()
+      expect(result.current.visiblePlaces).toEqual(FILTERED_PAGE.places)
+    } finally {
+      await act(() => useDepartureOriginStore.getState().setOrigin(null))
     }
   })
 

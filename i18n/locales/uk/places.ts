@@ -1,5 +1,6 @@
 export const places = {
   'catalog.placeLinkUnavailable': 'Місце за цим посиланням недоступне',
+  'catalog.chooseDistanceCity': 'Найближчі: вибрати місто',
   'contributions.countryBelarus': "Білорусь",
   'contributions.title': "Допишімо Білорусь разом",
   'contributions.intro': "У кожного місця в добірці своя історія, а розповіді від тих, хто туди їздив, у нас поки немає. Були там — розкажіть про поїздку повністю: як добиралися, що побачили і що стане в пригоді тим, хто поїде слідом.",
