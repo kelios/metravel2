@@ -17,12 +17,14 @@ import { queryKeys } from '@/api/queryKeys'
 import { usePlacesCatalogQueries } from '@/screens/tabs/usePlacesCatalogQueries'
 import { DEFAULT_CATEGORY_SELECTION, getInterestingCategoryCollections } from '@/screens/tabs/PlacesScreen.helpers'
 import { ApiError } from '@/api/clientErrors'
-import { fetchPlacesCatalog, fetchPlacesCatalogCategoryGroups } from '@/api/places'
+import { fetchPlacesCatalog, fetchPlacesCatalogCategoryGroups, fetchPublicCatalogMarker, PrivateCatalogMarkerError } from '@/api/places'
 import { buildPlacesCountryResetHref } from '@/screens/tabs/PlacesScreen.helpers'
 import { usePlacesCatalogController } from '@/screens/tabs/usePlacesCatalogController'
+import { useAuthStore } from '@/stores/authStore'
 import type { CatalogPlace, PlacesCatalogPage } from '@/utils/placesCatalog'
 import { fetchPointCategoryDictionary } from '@/utils/pointCategoryDictionaryQuery'
 
+const mockPush = jest.fn()
 const mockSetParams = jest.fn()
 const mockReplace = jest.fn()
 let mockParams: Record<string, string | undefined> = {}
@@ -30,12 +32,14 @@ let mockLanguage = 'ru'
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ push: jest.fn(), setParams: mockSetParams, replace: mockReplace }),
+  useRouter: () => ({ push: mockPush, setParams: mockSetParams, replace: mockReplace }),
 }))
 
 jest.mock('@/api/places', () => ({
   fetchPlacesCatalogCategoryGroups: jest.fn(async () => ({})),
   fetchPlacesCatalog: jest.fn(),
+  fetchPublicCatalogMarker: jest.fn(),
+  PrivateCatalogMarkerError: jest.requireActual('@/api/places').PrivateCatalogMarkerError,
 }))
 jest.mock('@/i18n/LocaleProvider', () => {
   const actual = jest.requireActual('@/i18n/LocaleProvider')
@@ -147,6 +151,39 @@ describe('usePlacesCatalogController — бюджет запросов ката�
   afterEach(() => {
     queryClient?.clear()
     jest.useRealTimers()
+  })
+
+  it('only emits a short authenticated map link after public verification, and preserves private navigation', async () => {
+    const place = { id: '2913', title: 'Place', latNumber: 53.42, lngNumber: 29.69 } as CatalogPlace
+    const fetchMarker = jest.mocked(fetchPublicCatalogMarker)
+    useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '101' })
+    fetchMarker.mockResolvedValueOnce(place).mockRejectedValueOnce(new PrivateCatalogMarkerError())
+      .mockRejectedValueOnce(new ApiError(401, 'Missing signed credentials'))
+      .mockRejectedValueOnce(new ApiError(404, 'Blocked marker'))
+    try {
+      const { result } = await renderController()
+      await settle()
+      expect(fetchMarker).not.toHaveBeenCalled()
+
+      await act(() => result.current.openOnMap(place))
+      await settle()
+      expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/map', params: { placeId: '2913' } })
+
+      await act(() => result.current.openOnMap(place))
+      await settle()
+      expect(mockPush).toHaveBeenLastCalledWith({
+        pathname: '/map', params: expect.objectContaining({ placeId: '2913', lat: '53.42', focusPlace: '1' }),
+      })
+      mockPush.mockClear()
+      await act(() => result.current.openOnMap(place))
+      await settle()
+      await act(() => result.current.openOnMap(place))
+      await settle()
+      expect(mockPush).not.toHaveBeenCalled()
+
+    } finally {
+      await act(() => useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null }))
+    }
   })
 
   // #3706: открытое обсуждение в адресе читает экран один раз и отдаёт карточкам

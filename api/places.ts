@@ -4,6 +4,7 @@ import { resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl'
 import { ApiError } from '@/api/clientErrors'
 import { fetchPublicWithSession } from '@/api/publicFetchWithSession'
 import type { SupportedLocale } from '@/i18n'
+import { fetchWithTimeout } from '@/utils/fetchWithTimeout'
 import { safeJsonParse } from '@/utils/safeJsonParse'
 import {
   mapPlacesCatalogResponse,
@@ -81,6 +82,46 @@ export const fetchPlacesCatalog = async (
   }
   const payload = await safeJsonParse<RawPlacesCatalogResponse>(res, {})
   return mapPlacesCatalogResponse(payload)
+}
+
+/** Only this response allows an authenticated catalog click to keep the legacy anchor. */
+export class PrivateCatalogMarkerError extends ApiError {
+  constructor() { super(404, 'The place is visible only in this viewer’s catalog.') }
+}
+
+export async function fetchPublicCatalogMarker(
+  id: string, lang: SupportedLocale, signal?: AbortSignal, viewer: 'guest' | { expectedId: string } = 'guest',
+) {
+  if (!/^[1-9]\d{0,15}$/.test(id) || !Number.isSafeInteger(Number(id))) {
+    throw new ApiError(400, 'Invalid place ID.')
+  }
+  const signed = viewer !== 'guest'
+  const url = `${rawApiUrl}/places/${id}/?lang=${lang}${signed ? '&viewer=session' : ''}`
+  const options = { signal, cache: 'no-store' as const }
+  // An old cookie can survive briefly after the store has cleared on logout.
+  // Guest verification must never include it. A signed-in 401 must not cross to guest.
+  const response = signed
+    ? await fetchPublicWithSession(url, options, PLACES_CATALOG_TIMEOUT_MS, { retry: false })
+    : await fetchWithTimeout(url, { ...options, credentials: 'omit' }, PLACES_CATALOG_TIMEOUT_MS, { retry: false })
+  if (!response.ok && (!signed || response.status !== 404)) {
+    throw new ApiError(response.status, `HTTP ${response.status}: ${response.statusText}`)
+  }
+  const raw = await safeJsonParse<{
+    id?: unknown; canonical_id?: unknown; requested_id?: unknown; viewer_id?: unknown; legacy_visible?: unknown
+  } | null>(response, null)
+  if (signed && raw?.viewer_id !== viewer.expectedId) {
+    throw new ApiError(403, 'The marker response did not match the current viewer.')
+  }
+  if (!response.ok) {
+    if (raw?.legacy_visible === true) throw new PrivateCatalogMarkerError()
+    throw new ApiError(response.status, `HTTP ${response.status}: ${response.statusText}`)
+  }
+  const place = mapPlacesCatalogResponse({ results: raw ? [raw] : [] }).places[0]
+  if (!place || (place.id !== id
+    && (raw?.canonical_id !== Number(place.id) || raw?.requested_id !== Number(id)))) {
+    throw new ApiError(502, 'Catalog marker response was invalid.')
+  }
+  return place
 }
 
 export type PlacesCatalogCategoryGroup = { id: string; categories: readonly string[] }

@@ -7,13 +7,15 @@ import { PLACE_DISCUSSION_PARAM, readPlaceDiscussionParam } from '@/components/p
 
 import type { PlacesCatalogSort } from '@/api/places'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useAuthStore } from '@/stores/authStore'
+import { catalogMarkerViewerKey } from '@/hooks/map/useCatalogMarkerViewer'
 import { usePlacesCatalogAnalytics } from '@/hooks/usePlacesCatalogAnalytics'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { resolveSupportedLocale } from '@/i18n/config'
 import { getFormatLocale } from '@/i18n/format'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
 import {
-  buildCatalogPlaceMapParams,
+  buildPublicCatalogPlaceMapParams,
   hasCatalogPlaceCoordinates,
   type CatalogPlaceMapSource,
 } from '@/utils/catalogPlaceNavigation'
@@ -65,7 +67,7 @@ function formatSelectedCountry(country: string, locale: string) {
 
 export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth, isFocused = true }: PlacesCatalogControllerInput) {
   const router = useRouter()
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
   const locale = resolveSupportedLocale([i18n.resolvedLanguage, i18n.language])
   const params = useLocalSearchParams<{ category?: string; country?: string; q?: string; sort?: string; places_source?: string; discussion?: string; view?: string }>()
   // #3706: адрес читается один раз здесь, а не в каждой карточке — иначе ввод
@@ -310,13 +312,47 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     }
     setSortMenuVisible(false)
   }, [normalizedQuery, resetList, router, sortMode])
+  const pendingMapOpen = useRef<AbortController | null>(null)
+  useEffect(() => () => pendingMapOpen.current?.abort(), [])
+  useEffect(() => {
+    if (!isFocused) pendingMapOpen.current?.abort()
+  }, [isFocused])
   // `source` — материал, выбранный в карточке (#3705). Без него карта получает
   // основной материал места из ответа каталога.
   const openOnMap = useCallback((place: CatalogPlace, source?: CatalogPlaceMapSource) => {
     if (!hasCatalogPlaceCoordinates(place)) return
     trackAction('open_map')
-    router.push({ pathname: '/map', params: buildCatalogPlaceMapParams(place, source) })
-  }, [router, trackAction])
+    pendingMapOpen.current?.abort()
+    const auth = useAuthStore.getState()
+    const navigate = (target: CatalogPlace, publicEligible: boolean) => router.push({
+      pathname: '/map',
+      params: buildPublicCatalogPlaceMapParams(target, source, publicEligible),
+    })
+    if (!auth.authReady) return
+    if (source) return navigate(place, false)
+    if (!auth.isAuthenticated) return navigate(place, true)
+    if (!auth.userId) return
+    const expectedId = auth.userId
+    const viewer = catalogMarkerViewerKey(auth)
+    const controller = new AbortController()
+    pendingMapOpen.current = controller
+    const canNavigate = () => !controller.signal.aborted && catalogMarkerViewerKey() === viewer
+    void import('@/api/places')
+      .then(async ({ fetchPublicCatalogMarker, PrivateCatalogMarkerError }) => {
+        try {
+          const marker = await fetchPublicCatalogMarker(place.id, locale, controller.signal, { expectedId })
+          if (canNavigate()) navigate(marker, true)
+        } catch (error) {
+          if (canNavigate() && error instanceof PrivateCatalogMarkerError) navigate(place, false)
+          else throw error
+        }
+      })
+      .catch(async () => {
+        if (!canNavigate()) return
+        const { showToast } = await import('@/utils/toast')
+        if (canNavigate()) void showToast({ type: 'error', text1: t('places:catalog.placeLinkUnavailable'), position: 'bottom' })
+      })
+  }, [locale, router, t, trackAction])
   const openTravel = useCallback((url: string) => {
     if (!url) return
     const internalRoute = normalizeRelatedTravelRoute(url)

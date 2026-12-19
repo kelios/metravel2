@@ -1,4 +1,5 @@
 export const places = {
+  'catalog.placeLinkUnavailable': 'Miejsce z tego linku jest niedostępne',
   'contributions.countryBelarus': "Białoruś",
   'contributions.title': "Dopiszmy Białoruś razem",
   'contributions.intro': "Każde miejsce z tej listy ma swoją historię, ale nie mamy jeszcze relacji od kogoś, kto tam pojechał. Jeśli tam byliście, opowiedzcie o całej podróży: jak dojechaliście, co zobaczyliście i co przyda się tym, którzy pojadą po was.",

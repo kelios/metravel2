@@ -127,6 +127,8 @@ export type { AuthState, AuthStore } from '@/stores/authState';
 // Epoch counter to guard against races where an in-flight auth check
 // finishes after logout and re-applies stale authenticated state.
 let authEpoch = 0;
+/** Non-secret generation for session-scoped asynchronous reads and presentation. */
+export const getAuthSessionGeneration = (): number => authEpoch;
 let logoutCredentialsReady: Promise<void> | undefined;
 let catalogIdentityVersion = 0;
 // #1829: был ли в этом процессе вошедший пользователь. Отличает холодный старт

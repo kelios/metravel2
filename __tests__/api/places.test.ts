@@ -1,4 +1,4 @@
-import { fetchPlacesCatalog, fetchPlacesCatalogCategoryGroups } from '@/api/places'
+import { fetchPlacesCatalog, fetchPlacesCatalogCategoryGroups, fetchPublicCatalogMarker, PrivateCatalogMarkerError } from '@/api/places'
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout'
 import { Platform } from 'react-native'
 
@@ -109,6 +109,69 @@ describe('fetchPlacesCatalog', () => {
     await fetchPlacesCatalog({ page: 2, perPage: 20, q: 'замок', country: 'by', categories: ['Замок'], sort })
     const { searchParams } = new URL(String(mockedFetch.mock.calls[0][0]))
     expect(Object.fromEntries(searchParams)).toEqual({ page: '2', perPage: '20', q: 'замок', country: 'by', category: 'Замок', sort })
+  })
+
+  it('resolves a localized canonical catalog marker and rejects an unrelated result', async () => {
+    const signal = new AbortController().signal
+    mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], canonical_id: 1039, requested_id: 1040 }))
+    await expect(fetchPublicCatalogMarker('1040', 'pl', signal)).resolves.toMatchObject({
+      id: '1039', latNumber: 50.1871828, lngNumber: 12.7546903,
+    })
+    const [url, options] = mockedFetch.mock.calls[0]
+    expect(String(url)).toContain('/places/1040/?lang=pl')
+    expect(options?.signal).toBe(signal)
+    expect(options?.credentials).toBe('omit')
+    expect(options?.headers).toBeUndefined()
+    mockedFetch.mockResolvedValueOnce(okResponse(catalogPayload.results[0]))
+    await expect(fetchPublicCatalogMarker('1040', 'pl')).rejects.toThrow('invalid')
+  })
+
+  it.each([undefined, 1039, '1040'])('rejects a matching canonical ID without exact request binding (%p)', async (requested_id) => {
+    mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], canonical_id: 1039, requested_id }))
+    await expect(fetchPublicCatalogMarker('1040', 'pl')).rejects.toThrow('invalid')
+  })
+
+  it.each(['web', 'ios'] as const)('fails closed with absent credentials and a stale signed-in store (%s)', async (platform) => {
+    const previous = Platform.OS
+    ;(Platform as { OS: string }).OS = platform
+    try {
+      mockedFetch.mockResolvedValueOnce({ ok: false, status: 401, statusText: 'Unauthorized' } as Response)
+      await expect(fetchPublicCatalogMarker('1039', 'pl', undefined, { expectedId: '101' })).rejects.toThrow('HTTP 401')
+      expect(mockedFetch).toHaveBeenCalledTimes(1)
+      const [url, options] = mockedFetch.mock.calls[0]
+      expect(new URL(String(url)).searchParams.get('viewer')).toBe('session')
+      expect(new Headers(options?.headers).get('Authorization')).toBeNull()
+      expect(options?.credentials).toBe(platform === 'web' ? 'include' : 'omit')
+    } finally {
+      ;(Platform as { OS: string }).OS = previous
+    }
+  })
+
+  it('rejects a guest 200 or another signed-in audience before mapping a marker', async () => {
+    for (const viewer_id of [undefined, '102']) {
+      mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id }))
+      await expect(fetchPublicCatalogMarker('1039', 'pl', undefined, { expectedId: '101' }))
+        .rejects.toThrow('did not match the current viewer')
+    }
+    mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '101' }))
+    await expect(fetchPublicCatalogMarker('1039', 'pl', undefined, { expectedId: '101' })).resolves.toMatchObject({ id: '1039' })
+  })
+
+  it('permits legacy fallback only for an explicitly eligible 404 bound to the same viewer', async () => {
+    const response = (viewer_id: string | undefined, legacy_visible: boolean) => ({
+      ...okResponse({ viewer_id, legacy_visible }), ok: false, status: 404, statusText: 'Not Found',
+    }) as Response
+    const readMarker = () => fetchPublicCatalogMarker('1039', 'pl', undefined, { expectedId: '101' })
+
+    mockedFetch.mockResolvedValueOnce(response('102', true))
+    await expect(readMarker()).rejects.toThrow('did not match the current viewer')
+    mockedFetch.mockResolvedValueOnce(response(undefined, true))
+    await expect(readMarker()).rejects.toThrow('did not match the current viewer')
+    mockedFetch.mockResolvedValueOnce(response('101', false))
+    await expect(readMarker()).rejects.not.toBeInstanceOf(PrivateCatalogMarkerError)
+    mockedFetch.mockResolvedValueOnce(response('101', true))
+    await expect(readMarker()).rejects.toBeInstanceOf(PrivateCatalogMarkerError)
+    expect(mockedFetch).toHaveBeenCalledTimes(4)
   })
 
   it('omits the explicit default sort', async () => {

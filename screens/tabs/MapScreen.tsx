@@ -6,6 +6,7 @@ import { translate as i18nT } from '@/i18n'
 
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { jsonLdScript } from '@/components/seo/jsonLdScript'
+import { useCatalogMarkerViewer } from '@/hooks/map/useCatalogMarkerViewer'
 import { useMapScreenController } from '@/hooks/useMapScreenController'
 import { useMapViewportHeightVar } from '@/hooks/useMapViewportHeightVar'
 import { useNetworkStatus } from '@/hooks/useNetworkStatus'
@@ -42,6 +43,13 @@ const ONBOARDING_DEFER_MS = 600
 const ONBOARDING_IDLE_TIMEOUT = 1000
 
 export default function MapScreen() {
+  const viewer = useCatalogMarkerViewer()
+  // The controller owns an imperative popup as well as coordinates and the
+  // selected marker state. Drop that presentation before a new viewer paints.
+  return <MapScreenContent key={viewer} />
+}
+
+function MapScreenContent() {
   const filtersTarget = useRef<ViewInstance>(null)
   const placesTarget = useRef<ViewInstance>(null)
   const routeTarget = useRef<ViewInstance>(null)

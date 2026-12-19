@@ -1,11 +1,17 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
+import { Platform } from 'react-native';
+import { useLocaleRevision } from '@/i18n/useLocaleRevision';
+import { translate as i18nT } from '@/i18n';
 
 import type { Point as MapPoint } from '@/components/MapPage/Map/types';
 import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent';
 import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig';
 import { getMapLinkPopupKey } from '@/utils/mapPopupIdentity';
 import { normalizeRelatedTravelId } from '@/utils/relatedTravel';
+import { replaceWebUrlQuery } from '@/utils/webUrlQuery';
+import { useAuthStore } from '@/stores/authStore';
+import { catalogMarkerViewerKey, useCatalogMarkerViewer } from './useCatalogMarkerViewer';
 import { readMapUrlState, type MapUrlState } from './useMapUrlStateSync';
 
 // Разбор anchor-координат и первичных значений фильтров из URL-параметров карты.
@@ -37,7 +43,7 @@ export interface MapUrlAnchors {
 
 export function useMapUrlAnchors(): MapUrlAnchors {
   // URL params → initial filter values
-  const params = useLocalSearchParams<{
+  const routeParams = useLocalSearchParams<{
     categories?: string;
     radius?: string;
     search?: string;
@@ -54,7 +60,54 @@ export function useMapUrlAnchors(): MapUrlAnchors {
     focusPlace?: string;
     place_request_id?: string;
   }>();
-  const placeRequestId = isPlaceRequestsPilotEnabled() ? normalizePlaceRequestId(params.place_request_id) : null;
+  const locale = useLocaleRevision();
+  const viewer = useCatalogMarkerViewer();
+  const userId = useAuthStore((state) => state.isAuthenticated ? state.userId : null);
+  const hasResolvedViewer = useAuthStore((state) => state.authReady && (!state.isAuthenticated || Boolean(state.userId)));
+  const placeRequestId = isPlaceRequestsPilotEnabled() ? normalizePlaceRequestId(routeParams.place_request_id) : null;
+  const pointId = getFirstParamText(routeParams.placeId);
+  const hasLegacyCoordinates = routeParams.lat !== undefined || routeParams.lng !== undefined;
+  const lookupId = !placeRequestId && !hasLegacyCoordinates && /^[1-9]\d{0,15}$/.test(pointId)
+    && Number.isSafeInteger(Number(pointId)) ? pointId : null;
+  const lookup = useMemo(() => lookupId && hasResolvedViewer ? { id: lookupId, viewer, userId } : null,
+    [hasResolvedViewer, lookupId, userId, viewer]);
+  const [resolved, setResolved] = useState<{ lookup: NonNullable<typeof lookup>; locale: typeof locale; params: Record<string, string> } | null>(null);
+  const rewrittenAlias = useRef<{ from: string; to: string } | null>(null);
+
+  useEffect(() => {
+    if (!lookup) return;
+    const controller = new AbortController();
+    const isCurrent = () => {
+      if (controller.signal.aborted || catalogMarkerViewerKey() !== lookup.viewer) return false;
+      if (Platform.OS !== 'web' || typeof window === 'undefined') return true;
+      const url = new URL(window.location.href);
+      if (!/\/map\/?$/.test(url.pathname)) return false;
+      const current = url.searchParams.get('placeId');
+      return current === lookup.id || (rewrittenAlias.current?.from === lookup.id && current === rewrittenAlias.current.to);
+    };
+    void import('@/api/places')
+      .then(({ fetchPublicCatalogMarker }) => fetchPublicCatalogMarker(lookup.id, locale, controller.signal, lookup.userId ? { expectedId: lookup.userId } : 'guest'))
+      .then(async (place) => {
+        const { buildCatalogPlaceMapParams } = await import('@/utils/catalogPlaceNavigation');
+        if (!isCurrent()) return;
+        setResolved({ lookup, locale, params: buildCatalogPlaceMapParams(place) });
+        if (Platform.OS === 'web' && place.id !== lookup.id) {
+          rewrittenAlias.current = { from: lookup.id, to: place.id };
+          replaceWebUrlQuery({ placeId: place.id });
+        }
+      })
+      .catch(async () => {
+        if (!isCurrent()) return;
+        const { showToast } = await import('@/utils/toast');
+        if (isCurrent()) void showToast({ type: 'error', text1: i18nT('places:catalog.placeLinkUnavailable'), position: 'bottom' });
+      });
+    return () => controller.abort();
+  }, [locale, lookup]);
+
+  const hasCurrentResolution = resolved !== null && resolved.lookup === lookup && resolved.locale === locale;
+  const params: typeof routeParams = hasCurrentResolution
+    ? { ...routeParams, ...resolved.params, radius: routeParams.radius ?? resolved.params.radius }
+    : routeParams;
 
   // Expo passes new params even when its map tab is still mounted.
   const { categories, radius, search } = params;

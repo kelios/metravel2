@@ -61,6 +61,20 @@ export function buildCatalogPlaceMapParams(place: CatalogPlace, source?: Catalog
   }
 }
 
+/** Keep source-specific navigation on the existing full path. Only the exact
+ * catalog primary material is reproducible with a compact public ID. */
+export function buildPublicCatalogPlaceMapParams(
+  place: CatalogPlace,
+  source?: CatalogPlaceMapSource,
+  publicEligible = false,
+): Record<string, string> {
+  const numericId = Number(place.id)
+  if (/^[1-9]\d{0,15}$/.test(place.id) && Number.isSafeInteger(numericId) && !source && publicEligible) {
+    return { placeId: place.id }
+  }
+  return buildCatalogPlaceMapParams(place, source)
+}
+
 export const hasCatalogPlaceCoordinates = (place: Pick<CatalogPlace, 'latNumber' | 'lngNumber'>) =>
   Number.isFinite(place.latNumber) && Number.isFinite(place.lngNumber)
 
@@ -68,6 +82,6 @@ export const hasCatalogPlaceCoordinates = (place: Pick<CatalogPlace, 'latNumber'
  * Адрес карты с фокусом на точке — тот же, что у `router.push({ pathname: '/map', params })`.
  * Координаты у места каталога есть всегда: без них `mapCatalogItem` запись отбрасывает.
  */
-export function buildCatalogPlaceMapHref(place: CatalogPlace): string {
-  return `/map?${new URLSearchParams(buildCatalogPlaceMapParams(place)).toString()}`
+export function buildCatalogPlaceMapHref(place: CatalogPlace, publicEligible = false): string {
+  return `/map?${new URLSearchParams(buildPublicCatalogPlaceMapParams(place, undefined, publicEligible)).toString()}`
 }

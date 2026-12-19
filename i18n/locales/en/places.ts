@@ -1,4 +1,5 @@
 export const places = {
+  'catalog.placeLinkUnavailable': 'This place link is unavailable',
   'contributions.countryBelarus': "Belarus",
   'contributions.title': "Help tell Belarus’s story",
   'contributions.intro': "Every place in this collection has its own history, but we don’t yet have a story from someone who has been there. If you have, tell us about the whole trip: how you got there, what you saw and what would help the next traveller.",
