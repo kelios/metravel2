@@ -43,6 +43,7 @@ const BUILD_STUB = [
   '  echo "web_runtime_ssr=${EXPO_PUBLIC_WEB_RUNTIME_SSR:-unset}"',
   '  echo "quest_runtime_ssr=${EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR:-unset}"',
   '  echo "metro_cache=${METRAVEL_METRO_CACHE_DIR:-unset}"',
+  '  [[ -n "${STUB_RECORD_RSYNC:-}" ]] && echo "rsync=$(command -v rsync || true)"',
   '} > "$STUB_OUT"',
   'if [[ -n "${STUB_COMPETING_SCRIPT:-}" ]]; then',
   '  mkdir -p "$METRAVEL_METRO_CACHE_DIR"',
@@ -451,10 +452,13 @@ describe('scripts/deploy-prod.sh', () => {
       const sha = git(fixture.repo, ['rev-parse', 'HEAD'])
       const openrsync = 'usage: rsync [-0468BCDEFHIKLOPRSTWVabcdghiklnopqrtuvxyz] [-e program]'
 
-      const refused = runDeploy(fixture, [sha], { ...deployEnv, STUB_RSYNC_HELP: openrsync })
+      // No usable rsync anywhere: the machine's own Homebrew rsync must not answer for the fixture.
+      const missing = path.join(fixture.root, 'no-brew', 'rsync')
+      const refused = runDeploy(fixture, [sha], { ...deployEnv, STUB_RSYNC_HELP: openrsync, DEPLOY_RSYNC_CANDIDATES: missing })
       expect(refused.status).toBe(1)
       expect(refused.stdout).toContain('rsync без ключа --mkpath')
-      expect(refused.stdout).toContain('/opt/homebrew/bin в PATH раньше /usr/bin')
+      expect(refused.stdout).toContain(missing)
+      expect(refused.stdout).toContain('brew install rsync')
       // Nothing was built and nothing reached the production host.
       expect(fs.existsSync(fixture.stubOut)).toBe(false)
       expect(refused.stdout).not.toContain('Прод-чекаут бэкенда чистый')
@@ -463,10 +467,37 @@ describe('scripts/deploy-prod.sh', () => {
       expect(fs.readFileSync(path.join(fixture.repo, '.codex-temp/deploy', logs[0]), 'utf8')).toContain('rsync без ключа --mkpath')
 
       // DEPLOY=0 publishes nothing, so the transfer tool is not its concern.
-      const buildOnly = runDeploy(fixture, [sha], { ...deployEnv, DEPLOY: '0', STUB_RSYNC_HELP: openrsync })
+      const buildOnly = runDeploy(fixture, [sha], { ...deployEnv, DEPLOY: '0', STUB_RSYNC_HELP: openrsync, DEPLOY_RSYNC_CANDIDATES: missing })
       expect(buildOnly.status).toBe(0)
       expect(buildOnly.stdout).not.toContain('rsync без ключа')
       expect(readStubOut(fixture)).toMatchObject({ head: sha, deploy: '0' })
+    } finally { removeDir(fixture.root) }
+  })
+
+  it('takes a Homebrew rsync itself when openrsync stands first in PATH, and hands it to the build (#4378)', () => {
+    const fixture = makeFixture()
+    try {
+      const live = git(fixture.repo, ['rev-parse', 'HEAD'])
+      const deployEnv = { ...addDeployStubs(fixture), ...liveOriginEnv(fixture.root, live) }
+      const sha = git(fixture.repo, ['rev-parse', 'HEAD'])
+      const openrsync = 'usage: rsync [-0468BCDEFHIKLOPRSTWVabcdghiklnopqrtuvxyz] [-e program]'
+      const brewRsync = path.join(fixture.root, 'brew', 'bin', 'rsync')
+      writeFile(brewRsync, '#!/bin/bash\necho "rsync  version 3.4.4 --mkpath"', 0o755)
+
+      const result = runDeploy(fixture, [sha], {
+        ...deployEnv,
+        STUB_RSYNC_HELP: openrsync,
+        STUB_RECORD_RSYNC: '1',
+        DEPLOY_RSYNC_CANDIDATES: `${path.join(fixture.root, 'absent', 'rsync')} ${brewRsync}`,
+      })
+
+      expect(result.status).toBe(0)
+      expect(result.stdout).not.toContain('rsync без ключа')
+      expect(result.stdout).toContain(`rsync: ${brewRsync}`)
+      // The build and its `stage` inherit the chosen rsync first in PATH.
+      expect(readStubOut(fixture).rsync).toBe(brewRsync)
+      const logs = fs.readdirSync(path.join(fixture.repo, '.codex-temp/deploy')).filter((name) => name.endsWith('.log'))
+      expect(fs.readFileSync(path.join(fixture.repo, '.codex-temp/deploy', logs[0]), 'utf8')).toContain(`rsync: ${brewRsync}`)
     } finally { removeDir(fixture.root) }
   })
 

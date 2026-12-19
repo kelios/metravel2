@@ -890,11 +890,17 @@ DEPLOY_QUIET=1 scripts/deploy-prod.sh <sha>   # без аргумента — or
 
 Выкату нужен GNU rsync 3.2.3+: стадия `stage` заливает кандидата командой
 `rsync --mkpath` (`scripts/web-ssr-publication.sh`). На macOS `/usr/bin/rsync` —
-openrsync без этого ключа, поэтому на MacBook `/opt/homebrew/bin` (`brew install
-rsync`) должен стоять в PATH раньше `/usr/bin`. При `DEPLOY=1` скрипт проверяет
-это до worktree и сборки (#3416): «❌ rsync без ключа --mkpath», код выхода 1,
-прод не меняется. Раньше такой выкат собирался несколько минут и падал уже на
-заливке с `rsync: unrecognized option --mkpath`.
+openrsync без этого ключа; на MacBook нужен `brew install rsync`. При
+`DEPLOY=1` скрипт до worktree и сборки ищет rsync с `--mkpath`: сначала тот, что
+в PATH, затем `/opt/homebrew/bin/rsync` и `/usr/local/bin/rsync` (#4378). Нашёл
+не первый в PATH — ставит его каталог первым в PATH выката (сборка и `stage`
+наследуют) и пишет в журнал «ℹ️ rsync: <путь>». Поэтому неинтерактивная
+оболочка агента с `/usr/bin` впереди выкатывает без ручного PATH, а dotfiles не
+правятся. Не нашёл нигде — «❌ rsync без ключа --mkpath» с перечнем мест и
+подсказкой `brew install rsync`, код выхода 1, прод не меняется (#3416).
+Список мест для тестов задаёт `DEPLOY_RSYNC_CANDIDATES`. Раньше такой выкат
+собирался несколько минут и падал уже на заливке с
+`rsync: unrecognized option --mkpath`.
 
 Для точного bundle-budget эталон — этот же фиксированный worktree и его реальные
 симлинк-зависимости, а не экспорт из основного checkout: Metro использует

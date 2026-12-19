@@ -111,16 +111,53 @@ check_prod_checkout_clean() {
 # macOS `/usr/bin/rsync` — openrsync без него: выкат собирался несколько минут и
 # падал на `rsync: unrecognized option --mkpath`, когда `/usr/bin` стоял в PATH
 # раньше `/opt/homebrew/bin`. Проверка локальная и идёт до worktree и сборки.
-check_rsync_mkpath() {
-  local bin help
-  bin="$(command -v rsync || true)"
+# #4378: неинтерактивная оболочка агента ставит `/usr/bin` первым, а dotfiles
+# не правим. Поэтому скрипт сам ищет пригодный rsync в известных местах
+# Homebrew и ставит его каталог первым в свой PATH: дочерние стадии наследуют.
+RSYNC_CANDIDATES="${DEPLOY_RSYNC_CANDIDATES:-/opt/homebrew/bin/rsync /usr/local/bin/rsync}"
+
+rsync_has_mkpath() {
+  local help
   # Вывод в переменную, а не в `grep -q`: при pipefail ранний выход grep дал бы
   # ложный отказ по SIGPIPE.
-  help="$([[ -n "$bin" ]] && "$bin" --help 2>&1 || true)"
-  if [[ "$help" != *"--mkpath"* ]]; then
-    echo "❌ rsync без ключа --mkpath: ${bin:-не найден в PATH}. Выкату нужен GNU rsync 3.2.3+ — сборка не начата, прод не менялся."
-    echo "   macOS: brew install rsync и /opt/homebrew/bin в PATH раньше /usr/bin (docs/WORKFLOW_OPERATIONS.md §3.5)."
+  help="$("$1" --help 2>&1 || true)"
+  [[ "$help" == *"--mkpath"* ]]
+}
+
+# Печатает путь к первому rsync с --mkpath: сначала тот, что в PATH, затем
+# RSYNC_CANDIDATES (через пробел; IFS скрипта пробел не делит). Код 1 —
+# пригодного нет.
+find_mkpath_rsync() {
+  local candidate
+  local -a candidates=()
+  IFS=' ' read -r -a candidates <<< "$RSYNC_CANDIDATES"
+  for candidate in "$(command -v rsync || true)" ${candidates[@]+"${candidates[@]}"}; do
+    [[ -n "$candidate" && -x "$candidate" ]] || continue
+    if rsync_has_mkpath "$candidate"; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Вызывается в основной оболочке (не в конвейере), чтобы правка PATH дошла до
+# сборки и `stage`. Пишет в консоль и в журнал выката.
+check_rsync_mkpath() {
+  local first chosen
+  first="$(command -v rsync || true)"
+  if ! chosen="$(find_mkpath_rsync)"; then
+    {
+      echo "❌ rsync без ключа --mkpath: ${first:-не найден в PATH}. Выкату нужен GNU rsync 3.2.3+ — сборка не начата, прод не менялся."
+      echo "   Искали: ${first:-rsync в PATH} и $RSYNC_CANDIDATES — пригодного нет."
+      echo "   macOS: brew install rsync — скрипт сам возьмёт /opt/homebrew/bin/rsync (docs/WORKFLOW_OPERATIONS.md §3.5)."
+    } | tee -a "$LOG"
     return 1
+  fi
+  if [[ "$chosen" != "$first" ]]; then
+    PATH="$(dirname "$chosen"):$PATH"
+    export PATH
+    echo "ℹ️  rsync: $chosen (в PATH первым был ${first:-никакой} без --mkpath)" | tee -a "$LOG"
   fi
 }
 
@@ -178,7 +215,7 @@ if [[ "$DEPLOY" == "1" ]]; then
     echo "❌ Выкат $SHORT отклонён до сборки — прод не менялся" | tee -a "$LOG"
     exit 1
   fi
-  check_rsync_mkpath 2>&1 | tee -a "$LOG"
+  check_rsync_mkpath
 fi
 
 # Остаток предыдущего выката убираем только после проверки Git.
