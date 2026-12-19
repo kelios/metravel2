@@ -22,6 +22,8 @@ import {
 import { DEFAULT_OG_IMAGE_PATH, normalizeOgImageUrl } from '@/utils/seo'
 import { readTravelArticleDates } from '@/utils/travelContentUpdatedAt'
 
+import { getTravelDetailsSeoMetadata } from '@/components/travel/details/hooks/travelDetailsContainerViewModel'
+
 const SITE = 'https://metravel.by'
 
 type MetaElement = { attrs: Record<string, string>; textContent?: string }
@@ -122,6 +124,26 @@ function runPreloadScript(travelPayload: Record<string, unknown>): ScriptHead {
         .filter((value): value is string => Boolean(value)),
   }
 }
+
+describe('separate travel SEO title before and after hydration (#4226)', () => {
+  const name = 'Озеро Глубокое'
+  const slug = 'ozero-glubokoe'
+  it.each([
+    ['  Озеро Глубокое: «к берегу» & <озеро>  ', 'Озеро Глубокое: «к берегу» & <озеро>'],
+    ['😀'.repeat(70), '😀'.repeat(70)],
+    ['😀'.repeat(71), '😀'.repeat(69) + '…'],
+    ['  ', 'Озеро Глубокое | MeTravel'],
+    [42, 'Озеро Глубокое | MeTravel'],
+  ])('uses the same plain title for precrawler metadata and hydrated runtime (%p)', async (seo_title, expected) => {
+    const route = { id: 169, name, slug, seo_title }
+    const head = runPreloadScript(route)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(head.meta('property', 'og:title')).toBe(expected)
+    expect(head.meta('name', 'twitter:title')).toBe(expected)
+    expect(getTravelDetailsSeoMetadata(route, slug).readyTitle).toBe(expected)
+    expect(head.jsonLd('travel-article-jsonld')?.headline).toBe(name)
+  })
+})
 
 /** Один прогон скрипта на вход: обложка приходит первым кадром галереи. */
 async function socialPreviewFromScript(galleryUrl: string): Promise<ScriptHead> {

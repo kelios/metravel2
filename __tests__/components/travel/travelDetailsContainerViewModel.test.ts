@@ -1,3 +1,4 @@
+import { projectTravelLoaderPayload } from '@/components/travel/details/travelRouteLoader';
 import { getTravelDetailsSeoMetadata, getTravelDetailsSeoViewModel } from '@/components/travel/details/hooks/travelDetailsContainerViewModel';
 import { normalizeTravelItem } from '@/api/travelsNormalize';
 
@@ -19,6 +20,21 @@ it('builds loader metadata without constructing the legacy JSON-LD graph', () =>
 });
 
 describe('getTravelDetailsSeoViewModel', () => {
+  it('uses the independent SEO title in SSR and hydration without changing the displayed name', () => {
+    const raw = { id: 169, name: 'Озеро Глубокое', slug: 'ozero-glubokoe', description: '<p>Наш маршрут</p>',
+      seo_title: 'Озеро Глубокое под Полоцком: как добраться к берегу' };
+    const source = projectTravelLoaderPayload(raw, raw.slug).travel;
+    expect(source.name).toBe(raw.name);
+    expect(source.slug).toBe(raw.slug);
+    expect(getTravelDetailsSeoMetadata(source, raw.slug).readyTitle).toBe(raw.seo_title);
+    expect(getTravelDetailsSeoMetadata(normalizeTravelItem(raw), raw.slug).readyTitle).toBe(raw.seo_title);
+  });
+
+  it.each([undefined, null, '', '  ', 42])('keeps the previous title fallback for %p', seo_title => {
+    const travel = { id: 169, name: 'Озеро Глубокое', slug: 'ozero-glubokoe', seo_title };
+    expect(getTravelDetailsSeoMetadata(travel, travel.slug).readyTitle).toBe('Озеро Глубокое | MeTravel');
+  });
+
   it.each([
     { travel_image_detail_hd_url: 'https://metravel.by/travel-image/679/conversions/hash-detail_hd.jpg' },
     { travel_image_thumb_url: 'https://metravel.by/travel-image/679/conversions/hash-thumb_200.jpg' },

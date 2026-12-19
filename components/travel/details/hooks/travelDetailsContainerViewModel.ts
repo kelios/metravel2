@@ -1,5 +1,6 @@
 import { Platform } from 'react-native'
 import { DEFAULT_OG_IMAGE_PATH, buildCanonicalUrl, getSiteBaseUrl, normalizeOgImageUrl } from '@/utils/seo'
+import { getStoredTravelSeoTitle } from '@/utils/seoText'
 import { buildTravelSeoDescription } from '@/utils/travelSeoDescription'
 import { pickTravelSeoImage } from '@/utils/travelSeoImage'
 
@@ -24,7 +25,7 @@ export function getTravelDetailsSeoMetadata(travel: any, slug: string) {
   // слаг-фолбэк («Marshrut oden usadba…») затирал корректный SSG-<title>,
   // и Метрика/GA4 успевали снять hit с транслитом (см. Метрика 12.07.2026).
   // Анти-generic фолбэк для не-пререндеренных страниц живёт в app/+html.tsx.
-  const title = displayTitle ? buildTravelSeoTitle(displayTitle) : null
+  const title = getStoredTravelSeoTitle(travel?.seo_title) ?? (displayTitle ? buildTravelSeoTitle(displayTitle) : null)
   const desc = displayTitle || travel?.description
     ? buildTravelSeoDescription({ ...travel, name: displayTitle }, travel?.description, travel?.meta_description)
     : null

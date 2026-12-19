@@ -56,6 +56,20 @@ describe('critical head fallback', () => {
     expect(doc.querySelector('meta[name="robots"]')?.getAttribute('content') ?? '').not.toMatch(/noindex/)
   })
 
+  it('does not replace SSR travel SEO title or social titles with a slug during bootstrap (#4226)', () => {
+    const stored = 'Озеро Глубокое: «к берегу» & <озеро>'
+    const html = injectMeta('<html><head><title>MeTravel</title></head><body><h1>Озеро Глубокое</h1></body></html>', {
+      title: stored, description: 'Маршрут к озеру', canonical: 'https://metravel.by/travels/ozero-glubokoe',
+    })
+    expect(html).toContain('&amp; &lt;озеро&gt;')
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    runCriticalHead(doc, '/travels/ozero-glubokoe')
+    expect(doc.title).toBe(stored)
+    expect(doc.querySelector('meta[property="og:title"]')?.getAttribute('content')).toBe(stored)
+    expect(doc.querySelector('meta[name="twitter:title"]')?.getAttribute('content')).toBe(stored)
+    expect(doc.querySelector('h1')?.textContent).toBe('Озеро Глубокое')
+  })
+
   it('deduplicates the boot canonical and yields to the next route before history changes', () => {
     const doc = document.implementation.createHTMLDocument('MeTravel')
     const win = { location: { pathname: '/books' }, localStorage: { getItem: () => 'light' }, matchMedia: () => ({ matches: false }) }

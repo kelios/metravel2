@@ -420,6 +420,7 @@ const getCriticalHeadScript = () => {
     var routePath=window.location&&window.location.pathname||'/';
     var routeMeta=getRouteMeta(routePath);
     var titleEl=document.querySelector('head title[data-rh="true"]')||document.querySelector('head title');
+    var travelHeadTitle=normalizePath(routePath).indexOf('/travels/')===0&&!shouldNoindexPath(routePath)&&titleEl&&!isGenericTitle(titleEl.textContent)?titleEl.textContent:routeMeta.title;
     if(titleEl){
       var currentTitle=titleEl.textContent||'';
       if(isGenericTitle(currentTitle))titleEl.textContent=routeMeta.title;
@@ -429,9 +430,9 @@ const getCriticalHeadScript = () => {
     if(isGenericTitle(document.title))document.title=routeMeta.title;
     upsertDescription('meta[name="description"]',{name:'description'},routeMeta.description);
     if(routeMeta.robots||shouldNoindexPath(routePath))upsertMeta('meta[name="robots"]',{name:'robots'},routeMeta.robots||'noindex, nofollow');
-    upsertMeta('meta[property="og:title"]',{property:'og:title'},routeMeta.title);
+    upsertMeta('meta[property="og:title"]',{property:'og:title'},travelHeadTitle);
     upsertDescription('meta[property="og:description"]',{property:'og:description'},routeMeta.description);
-    upsertMeta('meta[name="twitter:title"]',{name:'twitter:title'},routeMeta.title);
+    upsertMeta('meta[name="twitter:title"]',{name:'twitter:title'},travelHeadTitle);
     upsertDescription('meta[name="twitter:description"]',{name:'twitter:description'},routeMeta.description);
     upsertMeta('meta[property="og:type"]',{property:'og:type'},routeMeta.ogType||'website');
   } catch(_){}

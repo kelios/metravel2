@@ -3,6 +3,11 @@ import { loadTravelRoute, projectTravelLoaderPayload, renderCalendarDate, resolv
 import { setResponseHeaders } from 'expo-server'
 import { getTravelGoogleRouteMode } from '@/utils/travelNavigatorLinks'
 
+import { generateMetadata } from '@/app/(tabs)/travels/[param].web'
+
+jest.mock('@/components/travel/details/TravelDetailsContainer', () => () => null)
+jest.mock('@/components/travel/details/TravelLoaderScreen.web', () => () => null)
+
 jest.mock('expo-server', () => ({ setResponseHeaders: jest.fn() }))
 
 const request = (signal = new AbortController().signal) => ({ signal } as ImmutableRequest)
@@ -70,6 +75,26 @@ describe('travel route loader', () => {
     expect(first?.linkGraph).toEqual(graph)
     expect(setResponseHeaders).toHaveBeenCalledWith({ 'X-Metravel-Travel-Graph-State': 'available' })
     expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('supplies author SEO title in the server document projection before any JS (#4226)', async () => {
+    const seo_title = 'Озеро Глубокое: «к берегу» & <озеро>'
+    const name = 'Озеро Глубокое. Одно из самых прозрачных озёр в Беларуси.'
+    const slug = 'ozero-glubokoe-samoe-prozrachnoe-ozero-v-belarusi'
+    fetchMock.mockImplementation(async (url: string) => ({
+      ok: true, status: 200, json: async () => url.includes('/quests/web/discovery/')
+        ? [] : { ...article, id: 169, name, slug, seo_title },
+    }))
+    const sameRequest = request()
+    const beforeJs = await generateMetadata(sameRequest, { param: slug })
+    expect(beforeJs).toMatchObject({
+      title: seo_title,
+      openGraph: { title: seo_title, images: [{ alt: name }] },
+      twitter: { title: seo_title },
+    })
+    const payload = await loadTravelRoute(sameRequest, { param: slug })
+    expect(payload?.travel).toMatchObject({ name, seo_title })
+    expect(fetchMock.mock.calls.filter(([url]) => url.includes('/api/travels/'))).toHaveLength(1)
   })
 
   it('keeps marker identity but never includes editorial captions in shared loader JSON', () => {

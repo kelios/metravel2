@@ -18,7 +18,7 @@ const INITIAL_TRAVEL_FIELDS = [
   'id', 'slug', 'name', 'title', 'travel_image_thumb_url', 'travel_image_thumb_small_url',
   'travel_image_detail_hd_url', 'travelImageDetailHdUrl',
   'travel_image_print_url', 'url', 'youtube_link', 'userName', 'authorRank', 'description',
-  'meta_description', 'recommendation', 'plus', 'minus', 'rich_text', 'cityName', 'countryName',
+  'seo_title', 'meta_description', 'recommendation', 'plus', 'minus', 'rich_text', 'cityName', 'countryName',
   'countUnicIpView', 'rating', 'rating_count', 'comment_count', 'comments_count', 'thread_id',
   'comment_thread_id', 'gallery', 'travelAddress', 'userIds', 'year', 'monthName', 'number_days',
   'companions', 'coordsMeTravel', 'countryCode', 'user', 'created_at', 'updated_at', 'publish',

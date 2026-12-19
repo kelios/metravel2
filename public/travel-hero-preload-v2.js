@@ -109,6 +109,16 @@
       return normalized + suffix;
     }
 
+    // No module imports in this raw startup script. See getStoredTravelSeoTitle
+    // in utils/seoText.js and the hydration parity test (#4226).
+    function getStoredTravelSeoTitle(value) {
+      if (typeof value !== 'string') return null;
+      var title = value.trim();
+      if (!title) return null;
+      var points = Array.from(title);
+      return points.length > 70 ? points.slice(0, 69).join('').trimEnd() + '…' : title;
+    }
+
     function buildDescription(raw) {
       var normalized = stripHtml(raw);
       if (!normalized) return FALLBACK_DESCRIPTION;
@@ -447,7 +457,8 @@
         try {
           var fallbackName = slug.replace(/-/g, ' ');
           var travelName = normalizeText(data && (data.name || data.title)) || fallbackName;
-          var fullTitle = buildTitle(travelName);
+          var publicNameTitle = buildTitle(travelName);
+          var fullTitle = getStoredTravelSeoTitle(data.seo_title) || publicNameTitle;
           var plainDesc = buildDescription(data && data.description);
           var ogImgUrl = getTravelImage(data);
 
@@ -487,7 +498,7 @@
 
           // Breadcrumb structured data for travel pages
           var breadcrumbName = travelName || 'Путешествие';
-          upsertJsonLd('travel-article-jsonld', buildArticleJsonLd(data, correctUrl, fullTitle, plainDesc, ogImgUrl));
+          upsertJsonLd('travel-article-jsonld', buildArticleJsonLd(data, correctUrl, publicNameTitle, plainDesc, ogImgUrl));
           upsertJsonLd('travel-breadcrumb-jsonld', {
             "@context": 'https://schema.org',
             "@type": 'BreadcrumbList',

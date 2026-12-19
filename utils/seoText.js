@@ -154,6 +154,16 @@ function buildSeoTitle(base, maxLength = SEO_TITLE_MAX_LENGTH) {
   return normalized;
 }
 
+// Keep the full editorial title accepted by the public API (70 Unicode code points).
+// A defensive clamp only applies to an out-of-contract server response.
+function getStoredTravelSeoTitle(value) {
+  if (typeof value !== 'string') return null;
+  const title = value.trim();
+  if (!title) return null;
+  const points = Array.from(title);
+  return points.length > 70 ? points.slice(0, 69).join('').trimEnd() + '…' : title;
+}
+
 // Декоративные пиктограммы: эмодзи, дингбаты, звёзды/стрелки-иконки, модификаторы
 // тона кожи, флаги и служебные селекторы вариаций. Типографику (— № ° → «») не трогаем.
 const DECORATIVE_PICTOGRAPH_RE =
@@ -483,6 +493,7 @@ function normalizeSeoLead(text) {
 
 module.exports = {
   SEO_TITLE_MAX_LENGTH,
+  getStoredTravelSeoTitle,
   SEO_TITLE_SUFFIX,
   buildSeoTitle,
   htmlToPlainText,

@@ -133,6 +133,7 @@ export type Travel = TravelModerationMetadata & {
         title: string
     } | null
     description: string
+    seo_title?: string | null
     meta_description?: string | null
     recommendation: string
     plus: string
