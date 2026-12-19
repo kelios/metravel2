@@ -55,7 +55,8 @@ import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { resolveTravelAuthorId } from '@/utils/travelAuthorProfile'
 
-const START_FORECAST = { kind: 'start' } as const
+// Article waypoints are listed map points, not necessarily the start of the actual trip.
+const FIRST_MAP_POINT_FORECAST = { kind: 'firstMapPoint' } as const
 
 type SideBarProps = {
   refs: Record<string, React.RefObject<ViewInstance>>
@@ -392,7 +393,7 @@ function CompactSideBarTravel({
                 points={travel.travelAddress as any}
                 countryName={travel.countryName}
                 onSettled={handleWeatherSettled}
-                routeForecast={Platform.OS === 'web' ? START_FORECAST : undefined}
+                routeForecast={Platform.OS === 'web' ? FIRST_MAP_POINT_FORECAST : undefined}
               />
             </Suspense>
           </View>

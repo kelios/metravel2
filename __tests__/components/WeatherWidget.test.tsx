@@ -34,10 +34,10 @@ describe('WeatherWidget', () => {
   it('labels the route start and an unnamed selected point separately', async () => {
     global.fetch = jest.fn(() => new Promise(() => {})) as typeof fetch
     const { getByText } = await render(<>
-      <WeatherWidget points={[{ coord: '50.0,20.0', address: 'Krakowska' }]} routeForecast={{ kind: 'start' }} />
+      <WeatherWidget points={[{ coord: '50.0,20.0', address: 'Krakowska' }]} routeForecast={{ kind: 'firstMapPoint' }} />
       <WeatherWidget points={[{ coord: '50.1,20.1' }]} countryName="Польша" routeForecast={{ kind: 'selected', pointNumber: 2 }} />
     </>)
-    expect(getByText('Прогноз у старта · Krakowska')).toBeTruthy()
+    expect(getByText('Прогноз у первой точки карты · Krakowska')).toBeTruthy()
     expect(getByText('Прогноз для выбранной точки · Точка 2')).toBeTruthy()
   })
 

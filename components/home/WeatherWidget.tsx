@@ -14,7 +14,7 @@ type Props = {
     points: { coord: string; address?: string }[];
     countryName?: string;
     onSettled?: () => void;
-    routeForecast?: { kind: 'start' } | { kind: 'selected'; pointNumber: number };
+    routeForecast?: { kind: 'firstMapPoint' } | { kind: 'selected'; pointNumber: number };
 };
 
 function WeatherWidget({ points, countryName, onSettled, routeForecast }: Props) {
@@ -31,8 +31,8 @@ function WeatherWidget({ points, countryName, onSettled, routeForecast }: Props)
     const location = routeForecast?.kind === 'selected' && !points[0]?.address?.trim()
       ? i18nT('sharedStatic:travelWeather.pointNumber', { number: routeForecast.pointNumber })
       : locationLabel;
-    const title = routeForecast?.kind === 'start'
-      ? i18nT('sharedStatic:travelWeather.startForecast', { location })
+    const title = routeForecast?.kind === 'firstMapPoint'
+      ? i18nT('sharedStatic:travelWeather.firstMapPointForecast', { location })
       : routeForecast?.kind === 'selected'
         ? i18nT('sharedStatic:travelWeather.selectedForecast', { location })
         : i18nT('home:components.home.WeatherWidget.titleWithLocation', { location });
