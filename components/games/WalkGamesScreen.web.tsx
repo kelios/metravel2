@@ -16,17 +16,18 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n'
 import { getActiveLocale } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { selectGameRecord, useGameProgressStore } from '@/stores/gameProgressStore'
 import { buildTravelPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 import GamesPdfButton from './GamesPdfButton'
-import { GameStamp, GamesSection, gameCardStyles } from './GamesUi.web'
+import { GameStamp, GamesSection, gameCardStyles } from './GamesUi'
 import RoadQuizScreen from './RoadQuizScreen'
 import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
-import { gameEditionKey, gameSessionId, type GameActivity } from './gameActivity'
-import { readGameSession } from './gameSessionStorage'
+import { gameEditionKey, gameProgressKey, gameSessionId, type GameActivity } from './gameActivity'
 import { useGameCatalog } from './useGameActivities'
+import { useGameProgressOwner } from './useGameProgressOwner'
 
 const { spacing } = DESIGN_TOKENS
 // Три карточки в ряд с кнопками «Играть» и «PDF» в одну строку.
@@ -35,16 +36,20 @@ const CATALOG_MAX_WIDTH = 1200
 const GAMES_CONTENT_LOCALE = 'ru'
 
 /**
- * Колода с раундом, открытым в этой вкладке: «Продолжить» ведёт к ней с верха хаба (#4297).
+ * Колода, которую игрок оставил в раунде: «Продолжить» ведёт к ней с верха хаба (#4297).
  * Когда игрок уходит из раунда к описанию, «Продолжить игру: <колода>» есть у самой колоды —
  * кнопка хаба с тем же именем исчезает (#3731: различимые имена действий).
  */
 function useResumableDeck(decks: GameActivity[] | undefined) {
+  const owner = useGameProgressOwner()
   const [deck, setDeck] = useState<GameActivity | null>(null)
   useEffect(() => {
-    setDeck(decks?.find(item =>
-      readGameSession({ kind: 'deck-view', id: gameSessionId(item), edition: gameEditionKey(item) }) === 'round') ?? null)
-  }, [decks])
+    const progress = useGameProgressStore.getState()
+    setDeck(decks?.find(item => {
+      const record = selectGameRecord(owner, gameProgressKey(item))(progress)
+      return record?.edition === gameEditionKey(item) && record.view === 'round'
+    }) ?? null)
+  }, [decks, owner])
   const leaveRound = useCallback((id: string) => setDeck(current => current && gameSessionId(current) === id ? null : current), [])
   return [deck, leaveRound] as const
 }
@@ -100,12 +105,6 @@ function RouteTaskCard({ edition }: { edition: GameActivity }) {
   )
 }
 
-function scrollToDeck(id: string) {
-  const node = document.getElementById(`walk-game-deck-${id}`)
-  node?.scrollIntoView({ block: 'start' })
-  node?.focus({ preventScroll: true })
-}
-
 export default function WalkGamesScreen() {
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -118,6 +117,8 @@ export default function WalkGamesScreen() {
   const { data: activities, isError, isPending, refetch } = useGameCatalog()
   const data = useMemo(() => activities && groupCatalog(activities), [activities])
   const [resumableDeck, leaveDeckRound] = useResumableDeck(isQuiz ? undefined : data?.decks)
+  // «Продолжить игру» просит колоду показаться и принять фокус; счётчик повторяет просьбу.
+  const [deckFocus, setDeckFocus] = useState({ id: '', request: 0 })
   const showContentLanguageNote = getActiveLocale() !== GAMES_CONTENT_LOCALE
   // #4296: SSR-заголовок `/games` не переживает клиентский переход — head ставит экран из той же записи.
   const seo = resolveStaticRouteSeo('/games', t)
@@ -160,7 +161,7 @@ export default function WalkGamesScreen() {
                 <Button
                   label={t('gamesStatic:deckAction', { action: t('gamesStatic:resumeRound'), deck: resumableDeck.title })}
                   icon={<Feather name="play" size={18} color={colors.textOnPrimary} aria-hidden />}
-                  onPress={() => scrollToDeck(gameSessionId(resumableDeck))}
+                  onPress={() => setDeckFocus(current => ({ id: gameSessionId(resumableDeck), request: current.request + 1 }))}
                 />
               </View>
             )}
@@ -175,7 +176,14 @@ export default function WalkGamesScreen() {
                 ? <Body muted>{t('gamesStatic:walkEmpty')}</Body>
                 : (
                   <View style={gameCardStyles.grid}>
-                    {data.decks.map(deck => <WalkDeckPanel key={deck.id} deck={deck} onLeaveRound={leaveDeckRound} />)}
+                    {data.decks.map(deck => (
+                      <WalkDeckPanel
+                        key={deck.id}
+                        deck={deck}
+                        onLeaveRound={leaveDeckRound}
+                        focusRequest={deckFocus.id === gameSessionId(deck) ? deckFocus.request : 0}
+                      />
+                    ))}
                     {data.routeTasks.map(edition => <RouteTaskCard key={edition.id} edition={edition} />)}
                   </View>
                 )}

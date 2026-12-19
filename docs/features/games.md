@@ -1,6 +1,6 @@
 # Фича: games (игры и занятия в поездке)
 
-**Последняя актуализация:** 2026-12-18
+**Последняя актуализация:** 2026-12-19
 **Ответственный:** frontend; серверная часть — `area=back` (приложение `games`, карточка #4277)
 
 ## TL;DR
@@ -33,7 +33,8 @@ specs, tasks). Действующие требования первого вып
   неё нет.
 - **Прогресс.** Раунд викторины и колоды живёт в `sessionStorage` вкладки и
   переживает перезагрузку (#3630); отметки заданий маршрута — в `localStorage`
-  (#3677). На сервер ничего не уходит.
+  (#3677). На сервер ничего не уходит. С выкатом #4274 — стор на устройстве,
+  переживает закрытие вкладки (раздел «Клиентский стейт»).
 - **Платформы.** Только web. В приложениях экрана нет: `/games` входит в
   `WEB_ONLY_NAV_ROUTES` и `APP_WEB_ONLY_ROUTE_ROOTS`, ссылка уходит в браузер
   (#4264).
@@ -53,8 +54,8 @@ specs, tasks). Действующие требования первого вып
 | Путь | Назначение |
 |------|-----------|
 | `app/(tabs)/games.tsx` | маршрут `/games`, статические метаданные (`staticRouteMetadata('/games')`) |
-| `components/games/WalkGamesScreen.web.tsx` | экран каталога и викторины по `?quiz=` |
-| `components/games/WalkGamesScreen.tsx` | native-заглушка `NotFoundScreen` |
+| `components/games/WalkGamesScreen.web.tsx` | экран каталога и викторины по `?quiz=`; веб-API в нём нет, суффикс держит пару с native-заглушкой до #4276 |
+| `components/games/WalkGamesScreen.tsx` | native-заглушка `NotFoundScreen` (раздел в приложениях — #4276) |
 | `components/travel/details/sections/TravelColoringSlot(.web).tsx` | ленивый слот раскраски в статье; native-версия возвращает `null` |
 | `components/travel/details/sections/TravelRouteTasksSlot(.web).tsx` | ленивый слот заданий маршрута в статье |
 
@@ -62,13 +63,13 @@ specs, tasks). Действующие требования первого вып
 
 ```
 WalkGamesScreen.web
- ├─ RoadQuizSection.web      плитки тем викторины (ссылка в новую вкладку)
- ├─ RoadQuizScreen.web       раунд викторины (?quiz=)
- ├─ WalkDeckPanel.web        описание колоды, раунд, финал
- └─ GamesPdfButton.web       скачивание PDF
+ ├─ RoadQuizSection          плитки тем викторины (ссылка в новую вкладку)
+ ├─ RoadQuizScreen           раунд викторины (?quiz=)
+ ├─ WalkDeckPanel            описание колоды, раунд, финал
+ └─ GamesPdfButton           файл игры: скачивание на сайте, браузер в приложениях
 TravelDetailsContentSection
- ├─ TravelRouteTasksSlot → TravelRouteTasks.web
- └─ TravelColoringSlot   → TravelColoringSheets.web
+ ├─ TravelRouteTasksSlot → TravelRouteTasks
+ └─ TravelColoringSlot   → TravelColoringSheets
 ```
 
 | Файл | Зона ответственности |
@@ -79,12 +80,16 @@ TravelDetailsContentSection
 | `components/games/gameActivityText.ts` | подписи занятия на языке интерфейса: условия, название, правила |
 | `components/games/gameQueryKeys.ts` | ключи React Query раздела; живут в игровом чанке, не в `api/queryKeys.ts` |
 | `components/games/gamesMedia.ts` | строгие парсеры манифеста и выпусков, хуки манифеста, индекса раскрасок и заданий маршрута |
-| `components/games/RoadQuizScreen.web.tsx` | раунд викторины, итог, восстановление |
+| `components/games/gameActivityHref.ts` | адрес занятия — единственное место, где он строится (`/games?quiz=<id>` или `/games` до #4272) |
+| `components/games/RoadQuizScreen.tsx` | раунд викторины, итог, восстановление |
 | `components/games/WalkGamesScreen.web.tsx` | хаб, head страницы, «Продолжить игру» |
-| `components/games/WalkDeckPanel.web.tsx` | колода: описание, раунд, финал |
-| `components/games/GamesUi.web.tsx` | общие элементы каталога: раздел с иконкой (`GamesSection`), значок (`GameStamp`), стили единой карточки |
+| `components/games/WalkDeckPanel.tsx` | колода: описание, раунд, финал |
+| `components/games/GamesUi.tsx` | общие элементы каталога: раздел с иконкой (`GamesSection`), значок (`GameStamp`), стили единой карточки |
 | `components/games/quizRound.ts`, `walkRound.ts`, `routeTaskStops.ts` | чистая логика раунда и остановок |
-| `components/games/gameSessionStorage.ts`, `routeTaskProgress.ts` | хранение раунда и отметок в браузере |
+| `components/games/useGameProgressOwner.ts`, `useGameSession.ts` | владелец прогресса после гидрации; раунд над стором |
+| `stores/gameProgressStore.ts`, `utils/games/gameProgressMerge.ts` | прогресс на устройстве и его слияние |
+| `utils/games/legacyGameProgress(.web).ts` | одноразовый перенос старых ключей браузера |
+| `utils/games/gameFileAction(.web\|.native).ts`, `utils/viewFocus(.web\|.native).ts` | платформенные действия экранов: файл игры, фокус и прокрутка |
 | `utils/gameAnalytics.ts` | события воронки; импортируется только из игровых чанков |
 
 ## Данные
@@ -120,8 +125,9 @@ TravelDetailsContentSection
 - **Что пропускается.** Запись с неизвестным `kind`, непустым `engine`,
   содержанием неизвестной версии или без названия; ссылка на файл не из
   `https://metravel.by/travel-games-media/`. Одна такая запись не прячет остальные.
-- **Идентичность раунда.** Ключ раунда во вкладке и якорь колоды остаются на
-  `legacy_id` (`gameSessionId`) и не меняются, когда занятие появляется в каталоге.
+- **Идентичность раунда.** Ключ прогресса (`gameProgressKey` =
+  `<kind>:<gameSessionId>`) и якорь колоды остаются на `legacy_id` и не меняются,
+  когда занятие появляется в каталоге.
   Метка редакции (`gameEditionKey`) — адрес файла выпуска у занятия манифеста и
   номер редакции у занятия каталога; смена редакции сбрасывает незавершённый раунд,
   поэтому при первом появлении занятия в каталоге раунд, начатый по файлу манифеста,
@@ -141,10 +147,42 @@ TravelDetailsContentSection
   каталоге, появляется на `/games` без пересборки фронта. Число вопросов и
   карточек не фиксировано.
 
-### Клиентский стейт
+### Клиентский стейт (#4274)
 
-Zustand-стора нет. Раунд — `sessionStorage` (`metravel:games:v1:<вид>:<id>`),
-отметки заданий — `localStorage` (`metravel:route-tasks:v1:<статья>:<задание>`).
+`stores/gameProgressStore.ts` — zustand persist (`game-progress-storage`; на web
+`localStorage`, в приложениях AsyncStorage), записи по владельцу: `guest` или
+`u<id>`. Импортируется только из игрового чанка.
+
+- **Запись занятия** — `{ edition, status, bestScore, firstCompletedAt, round?, view? }`
+  под ключом `gameProgressKey` = `<kind>:<gameSessionId>`: у занятия первого
+  выпуска — `legacy_id`, иначе `slug`. Вид в ключе обязателен: `legacy_id`
+  уникален только внутри вида. `round` — незавершённый раунд (формат проверяют
+  `restoreQuizRound`/`restoreWalkRound`), `view` — где игрок оставил колоду
+  (`round | description`, для «Продолжить игру» на хабе). `status` —
+  `started | completed`.
+- **Смена редакции.** `round` и `view` относятся к `edition`; запись другой
+  редакции раунд не восстанавливает, первая запись новой редакции их сбрасывает.
+  `status`, `bestScore`, `firstCompletedAt` остаются.
+- **Отметки заданий маршрута** — срез `routeTasks` того же владельца, ключ
+  `<travelId>:<encodeURIComponent(taskId)>`, значения `done | skipped`.
+- **Слияние** — `utils/games/gameProgressMerge.ts`: объединение записей, самая
+  ранняя `firstCompletedAt`, лучший `bestScore`, `completed` сильнее `started`,
+  `done` сильнее `skipped`; незавершённый раунд берётся целиком у цели, если он у
+  неё есть. Повторное слияние ничего не меняет.
+- **Гость → аккаунт.** `useGameProgressOwner` перед выдачей владельца вызывает
+  `adoptGuest(u<id>)`: гостевая запись вливается в аккаунт и удаляется. Как у
+  адвента, перенос идёт при первом открытии игрового экрана после входа, из
+  игрового чанка; форма регистрации и `_layout` стор не импортируют. Серверного
+  переноса нет до #4279.
+- **Гидрация.** `useGameProgressOwner` отдаёт `null` до монтирования, готовности
+  auth и гидрации persist (в приложениях — асинхронной). Сервер и первый
+  клиентский рендер `/games` видят «прогресса нет»; раунд монтируется только с
+  владельцем и читает стор синхронно — без мигания пустым раундом.
+- **Старые ключи браузера.** `utils/games/legacyGameProgress.web.ts` один раз
+  переносит гостю `metravel:route-tasks:v1:<статья>:<задание>` из `localStorage` и
+  незавершённые раунды `metravel:games:v1:<quiz|deck-round|deck-view>:<id>` из
+  `sessionStorage` открытой вкладки, затем удаляет ключи. В приложениях переносить
+  нечего (`legacyGameProgress.ts`).
 
 ## Целевая модель (спринт 48)
 
@@ -234,8 +272,8 @@ generated`. Возраст, игроки и длительность — дан�
 
 ### Прогресс и награды
 
-Прогресс хранится на устройстве по `slug`, отдельно для гостя и для каждого
-аккаунта, и переживает закрытие вкладки. После входа прогресс гостя сливается с
+Прогресс хранится на устройстве (#4274, раздел «Клиентский стейт») по ключу
+занятия, отдельно для гостя и для каждого аккаунта, и переживает закрытие вкладки. После входа прогресс гостя сливается с
 прогрессом аккаунта: самая ранняя дата завершения и лучший счёт. Новая редакция
 сбрасывает незавершённый раунд, факт завершения остаётся. XP за игру не
 начисляется. Синхронизация с сервером — #4279, паспорт и значки — #4291.
@@ -290,8 +328,13 @@ generated`. Возраст, игроки и длительность — дан�
 
 ## Тесты
 
-- Unit: `__tests__/components/games/*` (парсеры, раунды, экраны),
+- Unit: `__tests__/components/games/*` (парсеры, раунды, экраны, ссылка темы #4308),
+  `__tests__/stores/gameProgressStore.test.ts`, `__tests__/utils/games/*`
+  (слияние, перенос старых ключей, платформенные пары),
   `__tests__/utils/gameAnalytics.test.ts` (словарь событий).
+- Lint: `components/games/**` без `window`, `document`, `localStorage`,
+  `sessionStorage` и тегов `a`, `details`, `summary` (`eslint.config.js`,
+  проверка в `__tests__/scripts/eslint-config.test.ts`).
 - E2E: `e2e/guest-games-session.spec.ts` (восстановление раунда, заголовок
   вкладки, видимость действия раунда).
 - Отчёт по воронке: `node scripts/fetch-ga4-stats.js --games --days 14`.
@@ -299,7 +342,7 @@ generated`. Возраст, игроки и длительность — дан�
 ## Известные боли и TODO
 
 - Два игровых запроса на каждую статью (#4275).
-- Экраны завязаны на DOM и `window.*`; раздела нет в приложениях (#4274, #4276).
+- Раздела нет в приложениях (#4276); экраны от DOM и `window.*` отвязаны в #4274.
 - У игры нет своего адреса, финал никуда не ведёт (#4272).
 - На хабе нет рубрик и фильтров (#4271); в поиске раздел не кликают (#4273).
 - Клиентский вызов серверного счётчика — в #4272, после выката #4277.

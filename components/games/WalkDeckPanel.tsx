@@ -8,32 +8,34 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { selectGameRecord, useGameProgressStore } from '@/stores/gameProgressStore'
 import { confirmAction } from '@/utils/confirmAction'
 import { trackGameOpen } from '@/utils/gameAnalytics'
+import { focusView, revealView } from '@/utils/viewFocus'
 import GamesPdfButton from './GamesPdfButton'
-import { GameStamp, gameCardStyles } from './GamesUi.web'
-import { gameEditionKey, gameSessionId, walkDeckGoal, type GameActivity } from './gameActivity'
+import { GameStamp, gameCardStyles } from './GamesUi'
+import { gameEditionKey, gameProgressKey, gameSessionId, walkDeckGoal, type GameActivity } from './gameActivity'
 import { gameActivityConditions, gameActivityRules } from './gameActivityText'
 import type { WalkCard } from './gamesMedia'
 import { advanceWalkRound, canResumeWalkRound, startWalkRound, restoreWalkRound } from './walkRound'
 
-import { useGameRunAnalytics } from './useGameRunAnalytics.web'
-import { useGameSession } from './useGameSession.web'
+import { useGameProgressOwner } from './useGameProgressOwner'
+import { useGameRunAnalytics } from './useGameRunAnalytics'
+import { useGameSession } from './useGameSession'
 import { useWalkCards } from './useGameActivities'
-import { useRevealGameAction } from './useRevealGameAction.web'
-import { readGameSession, writeGameSession, type GameSessionScope } from './gameSessionStorage'
+import { useRevealGameAction } from './useRevealGameAction'
 
 const { radii, spacing } = DESIGN_TOKENS
 
-function WalkRoundPanel({ cards, deck, goal, visible, openRequest, onBack }: {
-  cards: WalkCard[]; deck: GameActivity; goal: number; visible: boolean; openRequest: number; onBack: () => void
+function WalkRoundPanel({ cards, deck, goal, visible, openRequest, onBack, owner }: {
+  cards: WalkCard[]; deck: GameActivity; goal: number; visible: boolean; openRequest: number; onBack: () => void; owner: string
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const ordinaryCardCount = cards.length - 1
   const edition = gameEditionKey(deck)
-  const [round, setRound] = useGameSession(
-    { kind: 'deck-round', id: gameSessionId(deck), edition },
+  const [round, setRound, recordCompletion] = useGameSession(
+    { owner, key: gameProgressKey(deck), edition },
     stored => restoreWalkRound(stored, ordinaryCardCount, goal),
     () => startWalkRound(ordinaryCardCount),
   )
@@ -53,14 +55,17 @@ function WalkRoundPanel({ cards, deck, goal, visible, openRequest, onBack }: {
     const next = advanceWalkRound(round, action, goal)
     if (next === round) return
     analytics.move()
-    if (next.phase === 'done') analytics.complete({ score: next.completed, total: goal })
-    if (next.phase !== round.phase) cardRef.current?.focus()
+    if (next.phase === 'done') {
+      analytics.complete({ score: next.completed, total: goal })
+      recordCompletion(next.completed)
+    }
+    if (next.phase !== round.phase) focusView(cardRef)
     setRound(() => next)
     revealActions()
   }
   function restart() {
     analytics.restart()
-    cardRef.current?.focus()
+    focusView(cardRef)
     setRound(() => startWalkRound(ordinaryCardCount))
     revealActions()
   }
@@ -114,39 +119,48 @@ function WalkRoundPanel({ cards, deck, goal, visible, openRequest, onBack }: {
   )
 }
 
-function WalkSession({ deck, visible, openRequest, onBack }: {
-  deck: GameActivity; visible: boolean; openRequest: number; onBack: () => void
+function WalkSession({ deck, visible, openRequest, onBack, owner }: {
+  deck: GameActivity; visible: boolean; openRequest: number; onBack: () => void; owner: string | null
 }) {
   const { t } = useTranslation()
   const { data, isError, isFetching, refetch } = useWalkCards(deck)
 
-  if (data) return <WalkRoundPanel key={gameEditionKey(deck)} cards={data} deck={deck}
-    goal={walkDeckGoal(deck, data.length - 1)} visible={visible} openRequest={openRequest} onBack={onBack} />
+  // Раунд ждёт владельца прогресса: на native — гидрации стора, на web — монтирования.
+  if (data && owner) return <WalkRoundPanel key={gameEditionKey(deck)} cards={data} deck={deck}
+    goal={walkDeckGoal(deck, data.length - 1)} visible={visible} openRequest={openRequest} onBack={onBack} owner={owner} />
   if (!visible) return null
+  const failed = isError && data === undefined
 
   return (
     <>
-      {isError
+      {failed
         ? <Body accessibilityRole="alert">{t('gamesStatic:walkLoadError')}</Body>
         : <Body aria-live="polite">{t('gamesStatic:walkLoading')}</Body>}
       <View style={styles.actions}>
-        {isError && <Button label={t('gamesStatic:retry')} loading={isFetching} onPress={() => { void refetch() }} />}
+        {failed && <Button label={t('gamesStatic:retry')} loading={isFetching} onPress={() => { void refetch() }} />}
         <Button label={t('gamesStatic:back')} variant="outline" onPress={onBack} />
       </View>
     </>
   )
 }
 
-export default function WalkDeckPanel({ deck, onLeaveRound }: { deck: GameActivity; onLeaveRound?: (id: string) => void }) {
+export default function WalkDeckPanel({ deck, onLeaveRound, focusRequest = 0 }: {
+  deck: GameActivity
+  onLeaveRound?: (id: string) => void
+  /** Растёт, когда хаб просит показать колоду («Продолжить игру» сверху). */
+  focusRequest?: number
+}) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const [view, setView] = useState<'unopened' | 'description' | 'round'>('unopened')
   const [sessionMounted, setSessionMounted] = useState(false)
   const [openRequest, setOpenRequest] = useState(0)
   const deckRef = useRef<ViewInstance>(null)
-  // Раунд во вкладке и якорь в разметке держатся за идентификатор, который не меняется с источником записи.
+  // Прогресс и якорь в разметке держатся за идентификатор, который не меняется с источником записи.
   const id = gameSessionId(deck)
+  const progressKey = gameProgressKey(deck)
   const edition = gameEditionKey(deck)
+  const owner = useGameProgressOwner()
   const kids = deck.audience.includes('kids')
   // Подпись «для кого» — только то, что известно из данных занятия.
   const audienceLabel = kids
@@ -159,18 +173,26 @@ export default function WalkDeckPanel({ deck, onLeaveRound }: { deck: GameActivi
   const pdfLabel = t('gamesStatic:pdf')
   const actionName = (action: string) => t('gamesStatic:deckAction', { action, deck: deckTitle })
 
+  // Место в колоде читается после монтирования: SSR и первый рендер видят колоду закрытой.
   useEffect(() => {
-    const saved = readGameSession({ kind: 'deck-view', id, edition })
-    if (saved === 'round' || saved === 'description') {
+    if (!owner) return
+    const record = selectGameRecord(owner, progressKey)(useGameProgressStore.getState())
+    const saved = record?.edition === edition ? record.view : undefined
+    if (saved) {
       setView(saved)
       setSessionMounted(saved === 'round')
     }
-  }, [id, edition])
+  }, [owner, progressKey, edition])
+
+  useEffect(() => {
+    if (focusRequest === 0) return
+    revealView(deckRef, { block: 'start' })
+    focusView(deckRef, { preventScroll: true })
+  }, [focusRequest])
 
   function changeSession(next: 'round' | 'description') {
-    deckRef.current?.focus()
-    const scope: GameSessionScope = { kind: 'deck-view', id, edition }
-    writeGameSession(scope, next)
+    focusView(deckRef)
+    if (owner) useGameProgressStore.getState().saveDeckView(owner, progressKey, edition, next)
     if (next === 'round') {
       trackGameOpen({ activityId: deck.id, kind: 'deck', source: 'catalog' }, deck.contentLocale)
       setSessionMounted(true)
@@ -196,7 +218,9 @@ export default function WalkDeckPanel({ deck, onLeaveRound }: { deck: GameActivi
           <Heading level={3} lang={deck.contentLocale} style={gameCardStyles.title}>{deckTitle}</Heading>
         </View>
       </View>
-      {sessionMounted && <WalkSession deck={deck} visible={view === 'round'} openRequest={openRequest} onBack={() => changeSession('description')} />}
+      {sessionMounted && (
+        <WalkSession deck={deck} visible={view === 'round'} openRequest={openRequest} owner={owner} onBack={() => changeSession('description')} />
+      )}
       {view !== 'round' && (
         <>
           {conditions !== '' && <Body variant="small" muted>{conditions}</Body>}

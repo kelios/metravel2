@@ -1,0 +1,48 @@
+import { useEffect, useState } from 'react'
+
+import { useAuthStore } from '@/stores/authStore'
+import { buildGameOwnerKey, GAME_GUEST_OWNER, useGameProgressStore } from '@/stores/gameProgressStore'
+import { takeLegacyGameProgress } from '@/utils/games/legacyGameProgress'
+
+/** Перед первым чтением: старые ключи браузера — гостю, гостевой прогресс — аккаунту. */
+function settleGameProgress(owner: string): void {
+  const store = useGameProgressStore.getState()
+  const legacy = takeLegacyGameProgress()
+  if (legacy) store.mergeOwner(GAME_GUEST_OWNER, legacy)
+  if (owner !== GAME_GUEST_OWNER) store.adoptGuest(owner)
+}
+
+/**
+ * Владелец прогресса игр, когда его можно читать и писать, иначе `null`.
+ *
+ * `null` держится до монтирования (сервер и первый клиентский рендер `/games`
+ * одинаково видят «прогресса ещё нет» — гидрация не расходится), до готовности
+ * auth и до асинхронной гидрации persist на native. Экран раунда монтируется
+ * только с владельцем и читает стор синхронно в первом рендере — без мигания
+ * пустым раундом. Смена аккаунта проходит через `null`: раунд перемонтируется
+ * с прогрессом нового владельца.
+ */
+export function useGameProgressOwner(): string | null {
+  const authOwner = useAuthStore(buildGameOwnerKey)
+  const [readyOwner, setReadyOwner] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!authOwner) return
+    let active = true
+    const settle = () => {
+      if (!active) return
+      active = false
+      settleGameProgress(authOwner)
+      setReadyOwner(authOwner)
+    }
+    const { persist } = useGameProgressStore
+    const unsubscribe = persist.onFinishHydration(settle)
+    if (persist.hasHydrated()) settle()
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [authOwner])
+
+  return authOwner !== null && readyOwner === authOwner ? readyOwner : null
+}

@@ -4,7 +4,8 @@ import { manifestToGameActivities, type GameActivity } from '@/components/games/
 
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
-let WalkDeckPanel: typeof import('@/components/games/WalkDeckPanel.web').default
+let WalkDeckPanel: typeof import('@/components/games/WalkDeckPanel').default
+let progressStore: typeof import('@/stores/gameProgressStore').useGameProgressStore
 
 const mockCards = [
   { title: 'Первая', body: 'Найдите дверь' },
@@ -18,12 +19,11 @@ const mockCards = [
 jest.mock('@/components/games/useGameActivities', () => ({
   useWalkCards: () => ({ data: mockCards, isError: false, isFetching: false, refetch: jest.fn() }),
 }))
-// Каталог импортирует `./GamesPdfButton` без суффикса платформы: Jest находит его только по виртуальному пути.
 const mockPdfButtons: { url: string }[] = []
-jest.mock('../../../components/games/GamesPdfButton', () => (props: { url: string }) => {
+jest.mock('@/components/games/GamesPdfButton', () => (props: { url: string }) => {
   mockPdfButtons.push(props)
   return null
-}, { virtual: true })
+})
 const mockConfirm = jest.fn()
 jest.mock('@/utils/confirmAction', () => ({ confirmAction: (...args: unknown[]) => mockConfirm(...args) }))
 const mockAnalytics = jest.fn()
@@ -52,11 +52,15 @@ beforeAll(() => {
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   ;({ createElement } = require('react'))
   testDom = require('@testing-library/react/pure')
-  WalkDeckPanel = require('@/components/games/WalkDeckPanel.web').default
+  // Фокус и прокрутка — web-файл пары `viewFocus`; Jest по умолчанию берёт native.
+  jest.doMock('@/utils/viewFocus', () => jest.requireActual('@/utils/viewFocus.web'))
+  WalkDeckPanel = require('@/components/games/WalkDeckPanel').default
+  progressStore = require('@/stores/gameProgressStore').useGameProgressStore
+  require('@/stores/authStore').useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null })
 })
 
 beforeEach(() => {
-  window.sessionStorage.clear()
+  progressStore.setState({ byOwner: {} })
   scrolled = []
   original = HTMLElement.prototype.scrollIntoView
   HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
@@ -90,7 +94,7 @@ it('keeps the deck actions in view when the round opens and after every move (#4
 })
 
 it('does not scroll the page when a saved round is restored on load', () => {
-  window.sessionStorage.setItem('metravel:games:v1:deck-view:kids', JSON.stringify({ edition: deck.payloadUrl, value: 'round' }))
+  progressStore.getState().saveDeckView('guest', 'deck:kids', deck.payloadUrl!, 'round')
   const { render, screen } = testDom
   render(createElement(WalkDeckPanel, { deck }))
   expect(screen.getByRole('button', { name: 'gamesStatic:complete' })).toBeTruthy()
@@ -150,7 +154,7 @@ it('keeps the round and the funnel of a catalog deck on the ids of the first rel
   expect(container.querySelector('#walk-game-deck-kids')).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
-  expect(JSON.parse(window.sessionStorage.getItem('metravel:games:v1:deck-view:kids')!)).toEqual({ edition: '3', value: 'round' })
+  expect(progressStore.getState().byOwner.guest.activities['deck:kids']).toMatchObject({ edition: '3', view: 'round' })
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
   expect(mockAnalytics.mock.calls[1][1]).toMatchObject({ activity_id: 'gorodskie-sledopyty', kind: 'deck', edition: '3' })
 })
@@ -176,4 +180,26 @@ it('ends a short deck on its last ordinary card instead of an unreachable goal (
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
 
   expect(mockAnalytics.mock.calls.at(-1)![1]).toMatchObject({ activity_id: 'short', score: 5, total: 5 })
+})
+
+it('scrolls to the deck and focuses it when the hub asks to continue (#4297)', () => {
+  const starts: unknown[] = []
+  HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: unknown) { starts.push(options) }
+  const view = testDom.render(createElement(WalkDeckPanel, { deck, focusRequest: 0 }))
+  expect(starts).toEqual([])
+  view.rerender(createElement(WalkDeckPanel, { deck, focusRequest: 1 }))
+  expect(starts).toEqual([{ block: 'start' }])
+  expect(document.activeElement).toBe(view.container.querySelector('#walk-game-deck-kids'))
+})
+
+it('records the finished deck with its best score (#4274)', () => {
+  const { render, screen, fireEvent } = testDom
+  render(createElement(WalkDeckPanel, { deck }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:earlyFinish' }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
+  expect(progressStore.getState().byOwner.guest.activities['deck:kids']).toMatchObject({
+    edition: deck.payloadUrl, status: 'completed', bestScore: 1, view: 'round',
+  })
 })

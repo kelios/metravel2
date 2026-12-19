@@ -1,5 +1,5 @@
 import type { QuizQuestion } from './gamesMedia'
-import { asGameRecord } from './gameSessionStorage'
+import { asGameRecord } from '@/utils/games/gameProgressMerge'
 
 export const initialQuizRound = { index: 0, score: 0, answer: null } as {
   index: number
@@ -21,7 +21,7 @@ export function advanceQuizRound(round: typeof initialQuizRound) {
   return { ...round, index: round.index + 1, answer: null }
 }
 
-// Session storage is mutable, so validate the saved state against the loaded edition.
+// Saved progress is mutable, so validate the saved state against the loaded edition.
 export function restoreQuizRound(value: unknown, questions: readonly QuizQuestion[]): typeof initialQuizRound | null {
   const stored = asGameRecord(value)
   if (!stored) return null

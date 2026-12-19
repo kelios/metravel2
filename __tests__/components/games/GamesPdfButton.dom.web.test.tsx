@@ -2,7 +2,7 @@ import type React from 'react'
 
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
-let GamesPdfButton: typeof import('@/components/games/GamesPdfButton.web').default
+let GamesPdfButton: typeof import('@/components/games/GamesPdfButton').default
 
 const mockStartDownload = jest.fn()
 jest.mock('@/utils/externalLinks', () => ({ startBrowserFileDownload: (url: string) => mockStartDownload(url) }))
@@ -21,7 +21,9 @@ beforeAll(() => {
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   ;({ createElement } = require('react'))
   testDom = require('@testing-library/react/pure')
-  GamesPdfButton = require('@/components/games/GamesPdfButton.web').default
+  // Файловое действие сайта — web-файл пары `gameFileAction`; Jest по умолчанию берёт native.
+  jest.doMock('@/utils/games/gameFileAction', () => jest.requireActual('@/utils/games/gameFileAction.web'))
+  GamesPdfButton = require('@/components/games/GamesPdfButton').default
 })
 
 const analytics = { activityId: 'nesvizh', kind: 'coloring' as const, source: 'article' as const, asset: 'sheet' as const }
@@ -31,13 +33,13 @@ afterEach(() => {
   mockAnalytics.mockReset()
 })
 
-it('confirms a started download in a polite live region (#4297)', () => {
+it('confirms a started download in a polite live region (#4297)', async () => {
   mockStartDownload.mockReturnValue(true)
-  const { render, screen, fireEvent } = testDom
+  const { render, screen, fireEvent, act } = testDom
   render(createElement(GamesPdfButton, { url: '/sheet.pdf', label: 'PDF', analytics }))
   expect(screen.queryByText('gamesStatic:pdfStarted')).toBeNull()
 
-  fireEvent.click(screen.getByRole('button', { name: 'PDF' }))
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'PDF' })) })
 
   expect(mockStartDownload).toHaveBeenCalledWith(`${window.location.origin}/sheet.pdf`)
   expect(screen.getByText('gamesStatic:pdfStarted').getAttribute('aria-live')).toBe('polite')
@@ -47,11 +49,11 @@ it('confirms a started download in a polite live region (#4297)', () => {
   }))
 })
 
-it('reports a failed start as an alert without the confirmation', () => {
+it('reports a failed start as an alert without the confirmation', async () => {
   mockStartDownload.mockReturnValue(false)
-  const { render, screen, fireEvent } = testDom
+  const { render, screen, fireEvent, act } = testDom
   render(createElement(GamesPdfButton, { url: '/sheet.pdf', label: 'PDF', analytics }))
-  fireEvent.click(screen.getByRole('button', { name: 'PDF' }))
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'PDF' })) })
   expect(screen.getByRole('alert').textContent).toBe('gamesStatic:pdfError')
   expect(screen.queryByText('gamesStatic:pdfStarted')).toBeNull()
   expect(mockAnalytics).not.toHaveBeenCalled()

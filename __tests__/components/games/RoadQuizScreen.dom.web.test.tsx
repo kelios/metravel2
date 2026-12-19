@@ -7,7 +7,8 @@ import { gamesStaticResources as pl } from '@/i18n/locales/pl/static/games_stati
 
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
-let RoadQuizScreen: typeof import('@/components/games/RoadQuizScreen.web').default
+let RoadQuizScreen: typeof import('@/components/games/RoadQuizScreen').default
+let progressStore: typeof import('@/stores/gameProgressStore').useGameProgressStore
 
 const mockPrompt = 'Как называется столица Польши?'
 const mockChoices = [{ id: 'warsaw', label: 'Варшава' }, { id: 'krakow', label: 'Краков' }]
@@ -50,7 +51,11 @@ beforeAll(() => {
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   ;({ createElement } = require('react'))
   testDom = require('@testing-library/react/pure')
-  RoadQuizScreen = require('@/components/games/RoadQuizScreen.web').default
+  // Фокус и прокрутка — web-файл пары `viewFocus`; Jest по умолчанию берёт native.
+  jest.doMock('@/utils/viewFocus', () => jest.requireActual('@/utils/viewFocus.web'))
+  RoadQuizScreen = require('@/components/games/RoadQuizScreen').default
+  progressStore = require('@/stores/gameProgressStore').useGameProgressStore
+  require('@/stores/authStore').useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null })
 })
 
 afterEach(() => testDom.cleanup())
@@ -93,7 +98,7 @@ it('keeps the neighboring World round and unknown quiz fallback unchanged', () =
 
 it('brings the next action above the bottom dock after an answer (#4295)', () => {
   mockQuizNote = en.quizNote
-  window.sessionStorage.clear()
+  progressStore.setState({ byOwner: {} })
   const scrolled: { text: string; margin: string; options: unknown }[] = []
   const original = HTMLElement.prototype.scrollIntoView
   HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: unknown) {
@@ -121,7 +126,7 @@ it('brings the next action above the bottom dock after an answer (#4295)', () =>
 
 it('marks the chosen and the correct answers without dimming them (#4297)', () => {
   mockQuizNote = en.quizNote
-  window.sessionStorage.clear()
+  progressStore.setState({ byOwner: {} })
   HTMLElement.prototype.scrollIntoView = () => undefined
   const { render, screen, fireEvent, within } = testDom
   render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-marks.json') }))
@@ -144,7 +149,7 @@ it('marks the chosen and the correct answers without dimming them (#4297)', () =
 
 it('asks before restarting a started round and keeps it on cancel (#4297)', async () => {
   mockQuizNote = en.quizNote
-  window.sessionStorage.clear()
+  progressStore.setState({ byOwner: {} })
   HTMLElement.prototype.scrollIntoView = () => undefined
   const { render, screen, fireEvent, act } = testDom
   render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-restart.json') }))
@@ -162,7 +167,7 @@ it('asks before restarting a started round and keeps it on cancel (#4297)', asyn
 
 it('reports the quiz funnel: open, first move, completion (#4265)', () => {
   mockQuizNote = en.quizNote
-  window.sessionStorage.clear()
+  progressStore.setState({ byOwner: {} })
   mockAnalytics.mockReset()
   HTMLElement.prototype.scrollIntoView = () => undefined
   const { render, screen, fireEvent } = testDom
@@ -187,7 +192,7 @@ it('reports the quiz funnel: open, first move, completion (#4265)', () => {
 
 it('keeps the round of a catalog quiz on the id of the first release and reports its slug (#4267)', () => {
   mockQuizNote = en.quizNote
-  window.sessionStorage.clear()
+  progressStore.setState({ byOwner: {} })
   mockAnalytics.mockReset()
   HTMLElement.prototype.scrollIntoView = () => undefined
   const fromApi: GameActivity = { ...quizActivity('poland', '/poland-api.json'), id: 'quiz-poland', origin: 'api', edition: 4 }
@@ -197,7 +202,64 @@ it('keeps the round of a catalog quiz on the id of the first release and reports
   expect(screen.getByText(mockQuizNote)).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
-  expect(Object.keys(window.sessionStorage).every(key => key.endsWith(':poland'))).toBe(true)
+  expect(Object.keys(progressStore.getState().byOwner.guest.activities)).toEqual(['quiz:poland'])
   expect(mockAnalytics.mock.calls[0][1]).toMatchObject({ activity_id: 'quiz-poland', kind: 'quiz' })
   expect(mockAnalytics.mock.calls[1][1]).toMatchObject({ activity_id: 'quiz-poland', edition: '4', resumed: false })
+})
+
+describe('progress that outlives the tab (#4274)', () => {
+  const authStore = () => require('@/stores/authStore').useAuthStore as typeof import('@/stores/authStore').useAuthStore
+
+  beforeEach(() => {
+    mockQuizNote = en.quizNote
+    progressStore.setState({ byOwner: {} })
+    authStore().setState({ authReady: true, isAuthenticated: false, userId: null })
+    HTMLElement.prototype.scrollIntoView = () => undefined
+  })
+
+  it('restores the answered question after a remount and keeps the completion across a new edition', () => {
+    const { render, screen, fireEvent, cleanup } = testDom
+    render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-v1.json') }))
+    fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
+    cleanup()
+
+    render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-v1.json') }))
+    expect(screen.queryByRole('button', { name: 'Варшава' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:quizResults' }))
+    const done = progressStore.getState().byOwner.guest.activities['quiz:poland']
+    expect(done).toMatchObject({ edition: '/poland-v1.json', status: 'completed', bestScore: 1 })
+    expect(typeof done.firstCompletedAt).toBe('string')
+    cleanup()
+
+    // Новая редакция: раунд начинается заново, факт завершения остаётся.
+    render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-v2.json') }))
+    expect(screen.getByRole('button', { name: 'Варшава' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Краков' }))
+    expect(progressStore.getState().byOwner.guest.activities['quiz:poland']).toMatchObject({
+      edition: '/poland-v2.json', status: 'completed', bestScore: 1, firstCompletedAt: done.firstCompletedAt,
+    })
+  })
+
+  it('does not show a round until the owner of the progress is known', () => {
+    authStore().setState({ authReady: false })
+    const { render, screen, act } = testDom
+    render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-wait.json') }))
+    expect(screen.queryByRole('button', { name: 'Варшава' })).toBeNull()
+    expect(screen.getByText('gamesStatic:quizLoading')).toBeTruthy()
+
+    act(() => { authStore().setState({ authReady: true }) })
+    expect(screen.getByRole('button', { name: 'Варшава' })).toBeTruthy()
+  })
+
+  it('moves the guest round into the account after sign-in', () => {
+    const { render, screen, fireEvent, act } = testDom
+    render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-adopt.json') }))
+    fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
+
+    act(() => { authStore().setState({ isAuthenticated: true, userId: '7' }) })
+    expect(screen.queryByRole('button', { name: 'Варшава' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'gamesStatic:quizResults' })).toBeTruthy()
+    expect(progressStore.getState().byOwner.guest).toBeUndefined()
+    expect(progressStore.getState().byOwner.u7.activities['quiz:poland'].round).toEqual({ index: 0, score: 1, answer: 'warsaw' })
+  })
 })

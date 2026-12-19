@@ -326,8 +326,8 @@ Session storage используется только при согласии н
 
 ## Игры и викторины (`/games`, #4265)
 
-Модуль `utils/gameAnalytics.ts`; его импортируют только игровые web-чанки
-(`components/games/*.web.tsx`), стартовый бандл главной он не трогает.
+Модуль `utils/gameAnalytics.ts`; его импортируют только игровые чанки
+(`components/games/*`), стартовый бандл главной он не трогает.
 Общие параметры каждого события: `event_category=games`, `event_label` =
 источник, `source`. События об одном занятии (`game_open`, `game_start`,
 `game_complete`, `game_pdf_download`) несут ещё `activity_id` и `kind`

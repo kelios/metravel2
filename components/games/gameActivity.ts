@@ -431,13 +431,21 @@ export function mergeGameActivities(manifest: readonly GameActivity[], catalog: 
 }
 
 /**
- * Идентификатор для раунда во вкладке и для якоря в разметке. У занятия первого выпуска это
- * идентификатор манифеста: ключ вкладки и якорь не меняются, когда занятие появляется в
- * каталоге под `slug`. Метка редакции при этом меняется (`gameEditionKey`), и незавершённый
- * раунд один раз начинается заново.
+ * Идентификатор для прогресса на устройстве, адреса `?quiz=` и якоря в разметке. У занятия
+ * первого выпуска это идентификатор манифеста: прогресс и якорь не меняются, когда занятие
+ * появляется в каталоге под `slug`. Метка редакции при этом меняется (`gameEditionKey`), и
+ * незавершённый раунд один раз начинается заново.
  */
 export function gameSessionId(activity: Pick<GameActivity, 'id' | 'legacyId'>): string {
   return activity.legacyId || activity.id
+}
+
+/**
+ * Ключ записи прогресса в `gameProgressStore`: `<kind>:<gameSessionId>`. Вид в ключе
+ * обязателен — идентификатор манифеста уникален только внутри вида.
+ */
+export function gameProgressKey(activity: Pick<GameActivity, 'kind' | 'id' | 'legacyId'>): string {
+  return `${activity.kind}:${gameSessionId(activity)}`
 }
 
 /**

@@ -1,4 +1,4 @@
-import { asGameRecord } from './gameSessionStorage'
+import { asGameRecord } from '@/utils/games/gameProgressMerge'
 
 export type WalkRound = {
   order: number[]

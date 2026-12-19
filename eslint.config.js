@@ -31,6 +31,21 @@ const searchLandmarkRoleRule = {
 
 const appRestrictedSyntax = ["error", linkingOpenUrlRule, jsonLdHelmetScriptRule, searchLandmarkRoleRule];
 
+// #4274: экраны игр общие для сайта и приложений. Веб-API и DOM-теги живут в
+// платформенных парах вне `components/games` (`utils/viewFocus.*`,
+// `utils/games/gameFileAction.*`, `utils/games/legacyGameProgress.*`), хранение —
+// в `stores/gameProgressStore.ts`.
+const gamesWebApiMessage =
+  "components/games is shared with the apps (#4274): use a platform pair in utils/ (viewFocus, games/gameFileAction) or stores/gameProgressStore instead of browser globals.";
+const gamesDomTagRule = {
+  selector: "JSXOpeningElement[name.name=/^(a|details|summary)$/]",
+  message:
+    "components/games is shared with the apps (#4274): no DOM tags. Use a Pressable with aria-expanded for disclosure and a Pressable with href/hrefAttrs (or LinkPressable) for links.",
+};
+const gamesRestrictedGlobals = ["error",
+  ...["window", "document", "localStorage", "sessionStorage"].map((name) => ({ name, message: gamesWebApiMessage })),
+];
+
 const baseIgnores = [
   "node_modules/",
   // Вендоренные сторонние пакеты (vendor/<pkg>/VENDORED.md) — чужой код в
@@ -247,6 +262,13 @@ module.exports = [
     files: ["utils/externalLinks.ts"],
     rules: {
       "no-restricted-syntax": "off"
+    }
+  },
+  {
+    files: ["components/games/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": gamesRestrictedGlobals,
+      "no-restricted-syntax": [...appRestrictedSyntax, gamesDomTagRule]
     }
   },
   {

@@ -6,7 +6,7 @@ type GameRef = { activityId: string; kind: GameKind; source: GameSource }
 
 /**
  * Один раунд игры для воронки #4265: `game_start` — на первом ходе игрока в
- * смонтированном раунде (`resumed` — раунд восстановлен из вкладки), `game_complete`
+ * смонтированном раунде (`resumed` — раунд восстановлен из сохранённого прогресса), `game_complete`
  * — на переходе к итогу, `restart()` — новый раунд того же игрока (`replay`).
  */
 export function useGameRunAnalytics(game: GameRef, edition: string, restored: boolean) {

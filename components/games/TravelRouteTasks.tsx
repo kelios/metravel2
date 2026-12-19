@@ -1,36 +1,47 @@
-import { useEffect, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import Feather from '@expo/vector-icons/Feather'
+import { useMemo, useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { selectRouteTaskStatus, useGameProgressStore } from '@/stores/gameProgressStore'
 import type { Travel } from '@/types/types'
+import type { RouteTaskStatus } from '@/utils/games/gameProgressMerge'
 import { type RouteTask, type RouteTaskEdition, useGamesMediaManifest, useRouteTasks } from './gamesMedia'
 import { matchRouteTaskStops } from './routeTaskStops'
-import { readRouteTaskStatus, writeRouteTaskStatus, type RouteTaskStatus } from './routeTaskProgress'
+import { useGameProgressOwner } from './useGameProgressOwner'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
-function StopTask({ task, lang, travelId }: { task: RouteTask & { stopName: string }; lang: string; travelId: number }) {
-  const [status, setStatus] = useState<RouteTaskStatus>()
-  useEffect(() => {
-    setStatus(readRouteTaskStatus(travelId, task.id))
-  }, [travelId, task.id])
+function StopTask({ task, lang, travelId, owner }: {
+  task: RouteTask & { stopName: string }; lang: string; travelId: number; owner: string | null
+}) {
+  // Отметка читается, когда готов владелец прогресса: SSR и первый рендер статьи видят задание без отметки.
+  const status = useGameProgressStore(useMemo(() => selectRouteTaskStatus(owner, travelId, task.id), [owner, travelId, task.id]))
   const updateStatus = (next: RouteTaskStatus) => {
-    setStatus(next)
-    writeRouteTaskStatus(travelId, task.id, next)
+    if (owner) useGameProgressStore.getState().setRouteTask(owner, travelId, task.id, next)
   }
   const { t } = useTranslation()
   const colors = useThemedColors()
+  const [open, setOpen] = useState(false)
 
+  // Строка остановки вместо `<details>`: та же компактная строка с разделителем, название
+  // на языке задания (`lang`), раскрытие — кнопкой с `aria-expanded` на web и в приложениях.
   return (
-    <details style={{ borderTop: `1px solid ${colors.border}` }}>
-      <summary style={{ minHeight: touchTarget.minHeight, paddingBlock: spacing.sm, color: colors.text, cursor: 'pointer' }}>
-        <span lang={lang}>{task.stopName}</span>
-      </summary>
-      <View style={styles.task}>
+    <View style={[styles.stop, { borderTopColor: colors.border }]}>
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={open}
+        onPress={() => setOpen(current => !current)}
+        style={styles.stopHeader}
+      >
+        <Body lang={lang} style={styles.stopName}>{task.stopName}</Body>
+        <Feather name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} aria-hidden />
+      </Pressable>
+      {open && <View style={styles.task}>
         <Heading level={3} lang={lang}>{task.title}</Heading>
         <Body lang={lang}>{task.instruction}</Body>
         <View style={styles.actions}>
@@ -41,8 +52,8 @@ function StopTask({ task, lang, travelId }: { task: RouteTask & { stopName: stri
           {status === 'done' && t('gamesStatic:routeTaskDoneStatus')}
           {status === 'skipped' && t('gamesStatic:routeTaskSkippedStatus')}
         </Body>
-      </View>
-    </details>
+      </View>}
+    </View>
   )
 }
 
@@ -50,6 +61,7 @@ function PublishedRouteTasks({ edition, points }: { edition: RouteTaskEdition; p
   const { t } = useTranslation()
   const colors = useThemedColors()
   const { data, isPending, isError, isFetching, refetch } = useRouteTasks(edition)
+  const owner = useGameProgressOwner()
   const stops = data ? matchRouteTaskStops(data, points) : []
 
   return (
@@ -70,7 +82,7 @@ function PublishedRouteTasks({ edition, points }: { edition: RouteTaskEdition; p
       {data && (stops.length === 0 ? <Body>{t('gamesStatic:routeTasksUnavailable')}</Body> : (
         <>
           <Body muted>{t('gamesStatic:routeTasksNote')}</Body>
-          {stops.map(task => <StopTask key={task.id} task={task} lang={edition.locale} travelId={edition.travelId} />)}
+          {stops.map(task => <StopTask key={task.id} task={task} lang={edition.locale} travelId={edition.travelId} owner={owner} />)}
         </>
       ))}
     </View>
@@ -85,6 +97,9 @@ export default function TravelRouteTasks({ travelId, points }: { travelId: numbe
 
 const styles = StyleSheet.create({
   section: { gap: spacing.sm, padding: spacing.md, marginBottom: spacing.md, borderWidth: 1, borderRadius: radii.lg },
+  stop: { borderTopWidth: 1 },
+  stopHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touchTarget.minHeight, paddingVertical: spacing.sm },
+  stopName: { flex: 1 },
   task: { gap: spacing.sm, paddingBottom: spacing.sm },
   error: { alignItems: 'flex-start', gap: spacing.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

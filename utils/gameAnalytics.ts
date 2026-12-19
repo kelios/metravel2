@@ -3,7 +3,7 @@ import { queueAnalyticsEvent, sendAnalyticsEvent } from '@/utils/analytics'
 
 /**
  * Воронка раздела игр (#4265): открытие → старт → финал, плюс скачивание PDF.
- * Модуль импортируют только игровые web-чанки (`components/games/*.web.tsx`),
+ * Модуль импортируют только игровые чанки (`components/games/*`),
  * не общие утилиты и не `_layout`: стартовый бандл главной не растёт.
  * Словарь и условия отправки — `docs/features/analytics-events.md` → «Игры».
  */

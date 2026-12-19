@@ -11,24 +11,28 @@ import { formatInteger } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { confirmAction } from '@/utils/confirmAction'
 import { gameEntrySource, trackGameOpen, type GameSource } from '@/utils/gameAnalytics'
+import { focusView } from '@/utils/viewFocus'
 import { webAccessibilityProps } from '@/utils/webProps'
-import { gameEditionKey, gameSessionId, gameTwinKey, type GameActivity } from './gameActivity'
+import { gameEditionKey, gameProgressKey, gameTwinKey, type GameActivity } from './gameActivity'
 import type { QuizQuestion } from './gamesMedia'
 import { advanceQuizRound, answerQuizQuestion, initialQuizRound, restoreQuizRound } from './quizRound'
 
-import { useGameRunAnalytics } from './useGameRunAnalytics.web'
-import { useGameSession } from './useGameSession.web'
+import { useGameProgressOwner } from './useGameProgressOwner'
+import { useGameRunAnalytics } from './useGameRunAnalytics'
+import { useGameSession } from './useGameSession'
 import { useRoadQuiz } from './useGameActivities'
-import { useRevealGameAction } from './useRevealGameAction.web'
+import { useRevealGameAction } from './useRevealGameAction'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
-function QuizRound({ quiz, questions, locale, source }: { quiz: GameActivity; questions: QuizQuestion[]; locale: string; source: GameSource }) {
+function QuizRound({ quiz, questions, locale, source, owner }: {
+  quiz: GameActivity; questions: QuizQuestion[]; locale: string; source: GameSource; owner: string
+}) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const edition = gameEditionKey(quiz)
-  const [round, setRound] = useGameSession(
-    { kind: 'quiz', id: gameSessionId(quiz), edition },
+  const [round, setRound, recordCompletion] = useGameSession(
+    { owner, key: gameProgressKey(quiz), edition },
     stored => restoreQuizRound(stored, questions),
     () => initialQuizRound,
   )
@@ -46,22 +50,25 @@ function QuizRound({ quiz, questions, locale, source }: { quiz: GameActivity; qu
 
   function answer(choiceId: string) {
     if (!question || answered) return
-    questionRef.current?.focus()
+    focusView(questionRef)
     analytics.move()
     setRound(current => current.index === round.index ? answerQuizQuestion(current, question, choiceId) : current)
     revealAction()
   }
 
   function next() {
-    questionRef.current?.focus()
+    focusView(questionRef)
     analytics.move()
-    if (answered && round.index + 1 === questions.length) analytics.complete({ score: round.score, total: questions.length })
+    if (answered && round.index + 1 === questions.length) {
+      analytics.complete({ score: round.score, total: questions.length })
+      recordCompletion(round.score)
+    }
     setRound(advanceQuizRound)
     revealAction()
   }
 
   function replay() {
-    questionRef.current?.focus()
+    focusView(questionRef)
     analytics.restart()
     setRound(() => initialQuizRound)
   }
@@ -186,6 +193,7 @@ function AnsweredChoice({ label, locale, correct, chosen }: { label: string; loc
 function QuizSession({ quiz }: { quiz: GameActivity }) {
   const { t } = useTranslation()
   const { data, isError, isFetching, refetch } = useRoadQuiz(quiz)
+  const owner = useGameProgressOwner()
   // Экран викторины монтируется после гидратации: referrer читается уже в браузере.
   const [source] = useState(gameEntrySource)
   const contentLocale = data?.locale
@@ -199,7 +207,10 @@ function QuizSession({ quiz }: { quiz: GameActivity }) {
         <Heading level={1} lang={data.locale}>{data.title}</Heading>
         {/* #4133: оговорка о языке вопросов стоит только у викторины о Польше. */}
         {gameTwinKey(quiz) === 'quiz:poland' && <Body muted>{t('gamesStatic:quizNote')}</Body>}
-        <QuizRound key={gameEditionKey(quiz)} quiz={quiz} questions={data.questions} locale={data.locale} source={source} />
+        {/* Раунд ждёт владельца прогресса: на native — гидрации стора, на web — монтирования. */}
+        {owner
+          ? <QuizRound key={gameEditionKey(quiz)} quiz={quiz} questions={data.questions} locale={data.locale} source={source} owner={owner} />
+          : <Body aria-live="polite">{t('gamesStatic:quizLoading')}</Body>}
       </>
     )
   }

@@ -3,6 +3,7 @@ import type { ViewInstance } from 'react-native'
 
 import { webBottomChromeInset } from '@/components/layout/bottomChromeInset'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { revealView } from '@/utils/viewFocus'
 
 /**
  * Основное действие раунда (следующий вопрос, ход колоды, финал) появляется
@@ -10,7 +11,8 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
  * и на телефоне кнопку накрывает плавающий нижний док (#4295). `reveal()` после
  * следующего рендера прокручивает контейнер с действием в видимую область;
  * `scroll-margin-bottom` резервирует высоту дока и cookie-плашки
- * (`--mt-dock-h`/`--mt-consent-h`), на desktop резерв равен отступу.
+ * (`--mt-dock-h`/`--mt-consent-h`), на desktop резерв равен отступу. На native
+ * прокрутку ведёт экран приложения (`utils/viewFocus.native.ts`).
  */
 export function useRevealGameAction() {
   const actionRef = useRef<ViewInstance>(null)
@@ -18,10 +20,7 @@ export function useRevealGameAction() {
 
   useEffect(() => {
     if (request === 0) return
-    const node = actionRef.current as unknown as HTMLElement | null
-    if (!node || typeof node.scrollIntoView !== 'function') return
-    node.style.scrollMarginBottom = webBottomChromeInset(DESIGN_TOKENS.spacing.md)
-    node.scrollIntoView({ block: 'nearest' })
+    revealView(actionRef, { block: 'nearest', scrollMarginBottom: webBottomChromeInset(DESIGN_TOKENS.spacing.md) })
   }, [request])
 
   const reveal = useCallback(() => setRequest(count => count + 1), [])

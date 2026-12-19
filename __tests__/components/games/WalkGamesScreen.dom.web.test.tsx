@@ -8,6 +8,7 @@ import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
 let WalkGamesScreen: typeof import('@/components/games/WalkGamesScreen.web').default
+let progressStore: typeof import('@/stores/gameProgressStore').useGameProgressStore
 
 const mockSeo: Record<string, unknown>[] = []
 let mockParams: Record<string, string> = {}
@@ -41,23 +42,22 @@ jest.mock('@/components/ui/LinkPressable', () => ({ href }: { href: string }) =>
 })
 jest.mock('@/hooks/useHydrationReady', () => ({ useHydrationReady: () => true }))
 jest.mock('@/components/games/useGameActivities', () => ({ useGameCatalog: () => mockCatalog }))
-// Экран импортирует соседей без суффикса платформы: Jest находит их только по виртуальному пути.
-jest.doMock('../../../components/games/GamesPdfButton', () => () => null, { virtual: true })
+jest.doMock('@/components/games/GamesPdfButton', () => () => null)
 const mockQuizScreens: { quiz?: GameActivity }[] = []
-jest.doMock('../../../components/games/RoadQuizScreen', () => (props: (typeof mockQuizScreens)[number]) => {
+jest.doMock('@/components/games/RoadQuizScreen', () => (props: (typeof mockQuizScreens)[number]) => {
   mockQuizScreens.push(props)
   return null
-}, { virtual: true })
+})
 const mockQuizSections: { quizzes: GameActivity[] }[] = []
-jest.doMock('../../../components/games/RoadQuizSection', () => (props: (typeof mockQuizSections)[number]) => {
+jest.doMock('@/components/games/RoadQuizSection', () => (props: (typeof mockQuizSections)[number]) => {
   mockQuizSections.push(props)
   return null
-}, { virtual: true })
-const mockDeckPanels: { deck: GameActivity; onLeaveRound?: (id: string) => void }[] = []
-jest.doMock('../../../components/games/WalkDeckPanel', () => (props: (typeof mockDeckPanels)[number]) => {
+})
+const mockDeckPanels: { deck: GameActivity; onLeaveRound?: (id: string) => void; focusRequest?: number }[] = []
+jest.doMock('@/components/games/WalkDeckPanel', () => (props: (typeof mockDeckPanels)[number]) => {
   mockDeckPanels.push(props)
   return null
-}, { virtual: true })
+})
 
 beforeAll(() => {
   jest.resetModules()
@@ -65,6 +65,8 @@ beforeAll(() => {
   ;({ createElement } = require('react'))
   testDom = require('@testing-library/react/pure')
   WalkGamesScreen = require('@/components/games/WalkGamesScreen.web').default
+  progressStore = require('@/stores/gameProgressStore').useGameProgressStore
+  require('@/stores/authStore').useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null })
 })
 
 beforeEach(() => {
@@ -80,7 +82,7 @@ afterEach(() => {
   mockDeckPanels.length = 0
   mockParams = {}
   mockLocale = 'ru'
-  window.sessionStorage.clear()
+  progressStore.setState({ byOwner: {} })
 })
 
 it('sets the games head on client navigation from the same static route entry as SSR (#4296)', () => {
@@ -98,33 +100,26 @@ it('sets the games head on client navigation from the same static route entry as
   expect(expected.title).toBe(translate('gamesStatic:seoTitle'))
 })
 
-it('offers to continue a deck round of this tab at the top of the hub (#4297)', () => {
+it('offers to continue a deck round left in progress at the top of the hub (#4297, #4274)', () => {
   const { render, screen, fireEvent } = testDom
   const empty = render(createElement(WalkGamesScreen))
   expect(screen.queryByRole('button', { name: /Продолжить игру/ })).toBeNull()
   empty.unmount()
 
-  window.sessionStorage.setItem('metravel:games:v1:deck-view:adults', JSON.stringify({ edition: '/adults.json', value: 'round' }))
-  const target = document.createElement('div')
-  target.id = 'walk-game-deck-adults'
-  target.tabIndex = -1
-  const scrolled = jest.fn()
-  target.scrollIntoView = scrolled
-  document.body.appendChild(target)
-  try {
-    render(createElement(WalkGamesScreen))
-    const resume = screen.getByRole('button', { name: 'Продолжить игру: Город на двоих' })
-    expect(resume.compareDocumentPosition(screen.getByRole('heading', { level: 2, name: translate('gamesStatic:walkTitle') })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    fireEvent.click(resume)
-    expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
-    expect(document.activeElement).toBe(target)
+  progressStore.getState().saveDeckView('guest', 'deck:adults', '/adults.json', 'round')
+  render(createElement(WalkGamesScreen))
+  const resume = screen.getByRole('button', { name: 'Продолжить игру: Город на двоих' })
+  expect(resume.compareDocumentPosition(screen.getByRole('heading', { level: 2, name: translate('gamesStatic:walkTitle') })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(mockDeckPanels.at(-1)!.focusRequest).toBe(0)
+  // Колода сама прокручивается к себе и принимает фокус (WalkDeckPanel, `focusRequest`).
+  fireEvent.click(resume)
+  expect(mockDeckPanels.at(-1)).toMatchObject({ focusRequest: 1 })
+  fireEvent.click(resume)
+  expect(mockDeckPanels.at(-1)).toMatchObject({ focusRequest: 2 })
 
-    // #3731: ушёл из раунда к описанию — «Продолжить игру: <колода>» остаётся только у колоды.
-    testDom.act(() => mockDeckPanels.at(-1)!.onLeaveRound!('adults'))
-    expect(screen.queryByRole('button', { name: /Продолжить игру/ })).toBeNull()
-  } finally {
-    target.remove()
-  }
+  // #3731: ушёл из раунда к описанию — «Продолжить игру: <колода>» остаётся только у колоды.
+  testDom.act(() => mockDeckPanels.at(-1)!.onLeaveRound!('adults'))
+  expect(screen.queryByRole('button', { name: /Продолжить игру/ })).toBeNull()
 })
 
 it('states the Russian content language once, only when the interface is in another language (#4297)', () => {
@@ -147,9 +142,10 @@ it('lists the playable kinds of the catalog and leaves single colouring sheets t
   testDom.render(createElement(WalkGamesScreen))
 
   expect(mockQuizSections.at(-1)!.quizzes.map(quiz => quiz.id)).toEqual(['poland'])
-  expect(mockDeckPanels.map(panel => panel.deck.id)).toEqual(['adults'])
+  // Экран перерисовывается, когда готов владелец прогресса: важны колоды, а не число рендеров.
+  expect([...new Set(mockDeckPanels.map(panel => panel.deck.id))]).toEqual(['adults'])
   // Задания маршрута открываются на странице своей статьи.
-  expect(mockLinks).toEqual(['/travels/nesvizh#description'])
+  expect([...new Set(mockLinks)]).toEqual(['/travels/nesvizh#description'])
   // Книжка показана с числом листов; отдельный лист в каталог первого выпуска не попадает.
   expect(testDom.screen.getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toEqual(['Книжка'])
   expect(testDom.screen.getByText(translate('gamesStatic:bookFormat', { count: '4' }))).toBeTruthy()

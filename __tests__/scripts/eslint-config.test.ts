@@ -58,6 +58,32 @@ const cases = [
       export const Field = () => <TextInput accessibilityRole="search" />;`,
     ruleIds: ['no-restricted-syntax'],
   },
+  {
+    // #4274: game screens are shared with the apps; browser globals and DOM tags stay out.
+    name: 'rejects browser globals in components/games',
+    filePath: 'components/games/EslintProbe.ts',
+    code: `export const read = () => [window.location.origin, document.title, localStorage.length, sessionStorage.length];`,
+    ruleIds: ['no-restricted-globals', 'no-restricted-globals', 'no-restricted-globals', 'no-restricted-globals'],
+  },
+  {
+    name: 'rejects DOM disclosure and anchor tags in components/games, also in .web files',
+    filePath: 'components/games/EslintProbe.web.tsx',
+    code: `export const Probe = () => <details><summary>Stop</summary><a href="/games">Quiz</a></details>;`,
+    ruleIds: ['no-restricted-syntax', 'no-restricted-syntax', 'no-restricted-syntax'],
+  },
+  {
+    name: 'keeps the app-wide restricted syntax inside components/games',
+    filePath: 'components/games/EslintProbe.tsx',
+    code: `import { Linking } from 'react-native';
+      export const open = () => Linking.openURL('https://example.com');`,
+    ruleIds: ['no-restricted-syntax'],
+  },
+  {
+    name: 'leaves browser globals to platform files outside components/games',
+    filePath: 'utils/eslintProbe.web.ts',
+    code: `export const origin = () => window.location.origin;`,
+    ruleIds: [],
+  },
 ]
 
 describe('repository ESLint behavior', () => {
