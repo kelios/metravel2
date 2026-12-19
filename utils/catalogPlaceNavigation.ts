@@ -1,5 +1,6 @@
 import { buildPlaceTitleParts } from '@/components/MapPage/Map/placeTitle'
 import type { CatalogPlace } from '@/utils/placesCatalog'
+import { isCanonicalNumericId } from '@/utils/canonicalNumericId'
 
 /**
  * Карточка места каталога и её превью вне `/places` (блок «Ещё по запросу» на
@@ -68,8 +69,7 @@ export function buildPublicCatalogPlaceMapParams(
   source?: CatalogPlaceMapSource,
   publicEligible = false,
 ): Record<string, string> {
-  const numericId = Number(place.id)
-  if (/^[1-9]\d{0,15}$/.test(place.id) && Number.isSafeInteger(numericId) && !source && publicEligible) {
+  if (isCanonicalNumericId(place.id) && !source && publicEligible) {
     return { placeId: place.id }
   }
   return buildCatalogPlaceMapParams(place, source)

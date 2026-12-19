@@ -1,5 +1,6 @@
 import type { Travel, TravelFormData, TravelPublicationFormat } from '@/types/types';
 import type { TravelFilters } from '@/hooks/useTravelFilters';
+import { isCanonicalNumericId } from '@/utils/canonicalNumericId';
 
 export type TravelArticleCreateIntent = {
   sourceTravelId: string;
@@ -21,7 +22,7 @@ const hasControlCharacter = (value: string): boolean => Array.from(value).some((
 const positiveId = (value: unknown): string | undefined => {
   if (typeof value !== 'string' && typeof value !== 'number') return undefined;
   const text = String(value).trim();
-  if (!/^[1-9]\d{0,15}$/.test(text) || !Number.isSafeInteger(Number(text))) return undefined;
+  if (!isCanonicalNumericId(text)) return undefined;
   return String(Number(text));
 };
 

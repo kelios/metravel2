@@ -13,6 +13,7 @@ import { replaceWebUrlQuery } from '@/utils/webUrlQuery';
 import { useAuthStore } from '@/stores/authStore';
 import { catalogMarkerViewerKey, useCatalogMarkerViewer } from './useCatalogMarkerViewer';
 import { readMapUrlState, type MapUrlState } from './useMapUrlStateSync';
+import { isCanonicalNumericId } from '@/utils/canonicalNumericId';
 
 // Разбор anchor-координат и первичных значений фильтров из URL-параметров карты.
 // Извлечено из useMapScreenController без изменения поведения.
@@ -67,8 +68,8 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   const placeRequestId = isPlaceRequestsPilotEnabled() ? normalizePlaceRequestId(routeParams.place_request_id) : null;
   const pointId = getFirstParamText(routeParams.placeId);
   const hasLegacyCoordinates = routeParams.lat !== undefined || routeParams.lng !== undefined;
-  const lookupId = !placeRequestId && !hasLegacyCoordinates && /^[1-9]\d{0,15}$/.test(pointId)
-    && Number.isSafeInteger(Number(pointId)) ? pointId : null;
+  const lookupId = !placeRequestId && !hasLegacyCoordinates && isCanonicalNumericId(pointId)
+    ? pointId : null;
   const lookup = useMemo(() => lookupId && hasResolvedViewer ? { id: lookupId, viewer, userId } : null,
     [hasResolvedViewer, lookupId, userId, viewer]);
   const [resolved, setResolved] = useState<{ lookup: NonNullable<typeof lookup>; locale: typeof locale; params: Record<string, string> } | null>(null);
@@ -85,8 +86,8 @@ export function useMapUrlAnchors(): MapUrlAnchors {
       const current = url.searchParams.get('placeId');
       return current === lookup.id || (rewrittenAlias.current?.from === lookup.id && current === rewrittenAlias.current.to);
     };
-    void import('@/api/places')
-      .then(({ fetchPublicCatalogMarker }) => fetchPublicCatalogMarker(lookup.id, locale, controller.signal, lookup.userId ? { expectedId: lookup.userId } : 'guest'))
+    void Promise.resolve(import('@/api/places'))
+      .then(({ fetchPublicCatalogMarker }) => fetchPublicCatalogMarker(lookup.id, locale, controller.signal, lookup.userId ? { expectedId: lookup.userId, acceptHandOff: true } : 'guest'))
       .then(async (place) => {
         const { buildCatalogPlaceMapParams } = await import('@/utils/catalogPlaceNavigation');
         if (!isCurrent()) return;

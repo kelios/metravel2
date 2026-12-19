@@ -8,9 +8,11 @@ import { fetchWithTimeout } from '@/utils/fetchWithTimeout'
 import { safeJsonParse } from '@/utils/safeJsonParse'
 import {
   mapPlacesCatalogResponse,
+  type CatalogPlace,
   type PlacesCatalogPage,
   type RawPlacesCatalogResponse,
 } from '@/utils/placesCatalog'
+import { isCanonicalNumericId } from '@/utils/canonicalNumericId'
 
 const isLocalApi = String(process.env.EXPO_PUBLIC_IS_LOCAL_API || '').toLowerCase() === 'true'
 const isE2E = String(process.env.EXPO_PUBLIC_E2E || '').toLowerCase() === 'true'
@@ -89,13 +91,39 @@ export class PrivateCatalogMarkerError extends ApiError {
   constructor() { super(404, 'The place is visible only in this viewer’s catalog.') }
 }
 
+// A signed catalog click verifies the marker and then opens /map?placeId=<id>,
+// which would verify the same marker again. The confirmed answer is handed to
+// that one next read: same viewer, language and canonical id, within a short
+// window, consumed once. Guests never pre-verify, so they never use it.
+const CONFIRMED_MARKER_TTL_MS = 30_000
+export type CatalogMarkerViewer = {
+  expectedId: string
+  /** The catalog click: keep the confirmed marker for the map it opens. */
+  handOff?: boolean
+  /** The map: take a marker the catalog has just confirmed instead of asking again. */
+  acceptHandOff?: boolean
+}
+
+let confirmedMarker: { key: string; place: CatalogPlace; at: number } | null = null
+const confirmedMarkerKey = (id: string, lang: SupportedLocale, expectedId: string) => `${expectedId}|${lang}|${id}`
+
+function takeConfirmedMarker(key: string): CatalogPlace | null {
+  const entry = confirmedMarker
+  confirmedMarker = null
+  return entry && entry.key === key && Date.now() - entry.at < CONFIRMED_MARKER_TTL_MS ? entry.place : null
+}
+
 export async function fetchPublicCatalogMarker(
-  id: string, lang: SupportedLocale, signal?: AbortSignal, viewer: 'guest' | { expectedId: string } = 'guest',
+  id: string, lang: SupportedLocale, signal?: AbortSignal, viewer: 'guest' | CatalogMarkerViewer = 'guest',
 ) {
-  if (!/^[1-9]\d{0,15}$/.test(id) || !Number.isSafeInteger(Number(id))) {
+  if (!isCanonicalNumericId(id)) {
     throw new ApiError(400, 'Invalid place ID.')
   }
   const signed = viewer !== 'guest'
+  if (signed && viewer.acceptHandOff) {
+    const handed = takeConfirmedMarker(confirmedMarkerKey(id, lang, viewer.expectedId))
+    if (handed) return handed
+  }
   const url = `${rawApiUrl}/places/${id}/?lang=${lang}${signed ? '&viewer=session' : ''}`
   const options = { signal, cache: 'no-store' as const }
   // An old cookie can survive briefly after the store has cleared on logout.
@@ -120,6 +148,9 @@ export async function fetchPublicCatalogMarker(
   if (!place || (place.id !== id
     && (raw?.canonical_id !== Number(place.id) || raw?.requested_id !== Number(id)))) {
     throw new ApiError(502, 'Catalog marker response was invalid.')
+  }
+  if (signed && viewer.handOff) {
+    confirmedMarker = { key: confirmedMarkerKey(place.id, lang, viewer.expectedId), place, at: Date.now() }
   }
   return place
 }

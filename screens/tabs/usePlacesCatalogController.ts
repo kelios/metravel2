@@ -339,10 +339,10 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     const controller = new AbortController()
     pendingMapOpen.current = controller
     const canNavigate = () => !controller.signal.aborted && catalogMarkerViewerKey() === viewer
-    void import('@/api/places')
+    void Promise.resolve(import('@/api/places'))
       .then(async ({ fetchPublicCatalogMarker, PrivateCatalogMarkerError }) => {
         try {
-          const marker = await fetchPublicCatalogMarker(place.id, locale, controller.signal, { expectedId })
+          const marker = await fetchPublicCatalogMarker(place.id, locale, controller.signal, { expectedId, handOff: true })
           if (canNavigate()) navigate(marker, true)
         } catch (error) {
           if (canNavigate() && error instanceof PrivateCatalogMarkerError) navigate(place, false)

@@ -157,6 +157,25 @@ describe('fetchPlacesCatalog', () => {
     await expect(fetchPublicCatalogMarker('1039', 'pl', undefined, { expectedId: '101' })).resolves.toMatchObject({ id: '1039' })
   })
 
+  it('hands a catalog-confirmed marker to the map it opens once, for the same viewer only', async () => {
+    mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '101' }))
+    const confirmed = await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', handOff: true })
+    // Another viewer or language never takes it.
+    mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '102' }))
+    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '102', acceptHandOff: true })
+    expect(mockedFetch).toHaveBeenCalledTimes(2)
+
+    mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '101' }))
+    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', handOff: true })
+    await expect(fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', acceptHandOff: true }))
+      .resolves.toEqual(confirmed)
+    expect(mockedFetch).toHaveBeenCalledTimes(3)
+    // Consumed once: the next map read asks the server again.
+    mockedFetch.mockResolvedValueOnce(okResponse({ ...catalogPayload.results[0], viewer_id: '101' }))
+    await fetchPublicCatalogMarker('1039', 'ru', undefined, { expectedId: '101', acceptHandOff: true })
+    expect(mockedFetch).toHaveBeenCalledTimes(4)
+  })
+
   it('permits legacy fallback only for an explicitly eligible 404 bound to the same viewer', async () => {
     const response = (viewer_id: string | undefined, legacy_visible: boolean) => ({
       ...okResponse({ viewer_id, legacy_visible }), ok: false, status: 404, statusText: 'Not Found',
