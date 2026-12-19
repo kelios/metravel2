@@ -7,7 +7,6 @@ import {
   TextInput,
   View,
   type GestureResponderEvent,
-  type ViewInstance,
 } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { Link, useIsFocused } from 'expo-router'
@@ -20,7 +19,6 @@ import Button from '@/components/ui/Button'
 import Chip from '@/components/ui/Chip'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { jsonLdScript } from '@/components/seo/jsonLdScript'
-import { Menu } from '@/ui/paper'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useResponsiveWidth } from '@/hooks/useResponsive'
 import { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH, getSiteBaseUrl } from '@/utils/seo'
@@ -48,10 +46,10 @@ import { translate as i18nT } from '@/i18n'
 import { formatList } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import type { CatalogFacet } from '@/utils/placesCatalog'
-import type { PlacesCatalogSort } from '@/api/places'
 import { usePlacesScreenHeader } from './usePlacesScreenHeader'
 import { toPlacesCatalogMapMarker } from '@/utils/placesCatalogMapMarker'
 import PlacesCountryMenu, { PlacesScopeStatus } from './PlacesCountryMenu'
+import PlacesSortMenu from './PlacesSortMenu'
 
 
 const DepartureOriginPicker = React.lazy(() => import('@/components/listTravel/DepartureOriginPicker'))
@@ -312,87 +310,6 @@ export default function PlacesScreen() {
       ? <Text key={index} {...webAccessibilityProps({ lang: 'ru' })}>{part}</Text>
       : part)
   }
-
-  // Sort control shared by the desktop results header and the compact sticky bar.
-  const sortAnchor = useRef<ViewInstance>(null)
-  const sortOptions = useMemo<{ value: PlacesCatalogSort; label: string }[]>(
-    () => [
-      { value: 'default', label: t('map:screens.tabs.PlacesScreen.po_umolchaniyu_bc186f34') },
-      { value: 'rating', label: t('map:screens.tabs.PlacesScreen.po_reytingu_d0b00645') },
-      { value: 'name', label: t('map:screens.tabs.PlacesScreen.sortByName') },
-      { value: 'rating_count', label: t('map:screens.tabs.PlacesScreen.sortByRatingCount') },
-      { value: 'source_count', label: t('map:screens.tabs.PlacesScreen.sortBySourceCount') },
-      { value: 'distance', label: departureOrigin
-        ? t('travel:components.listTravel.sortings.distanceFromCity', { city: departureOrigin.name })
-        : t('places:catalog.chooseDistanceCity') },
-    ],
-    [departureOrigin, t],
-  )
-  const activeSortLabel =
-    sortOptions.find((option) => option.value === effectiveSort)?.label ?? sortOptions[0].label
-  const renderSortMenu = (anchorStyleActive: boolean) => (
-    <Menu
-      visible={sortMenuVisible}
-      onDismiss={() => setSortMenuVisible(false)}
-      contentStyle={styles.countryMenuContent}
-      {...(isWeb ? {
-        accessibilityLabel: t('map:screens.tabs.PlacesScreen.vybrat_sortirovku_c333ebd7'),
-        keyboardAnchorRef: sortAnchor,
-      } : null)}
-      anchor={
-        <Pressable
-          ref={sortAnchor}
-          onPress={() => setSortMenuVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel={t('map:screens.tabs.PlacesScreen.sortSelection', { sort: activeSortLabel })}
-          accessibilityState={{ expanded: sortMenuVisible }}
-          {...(isWeb ? webAccessibilityProps({ 'aria-haspopup': 'menu', 'aria-expanded': sortMenuVisible }) : null)}
-          testID="places-sort-select"
-          style={({ pressed }) => [
-            styles.sortSelect,
-            anchorStyleActive && styles.sortSelectActive,
-            pressed && PRESSED_OPACITY,
-          ]}
-        >
-          <View style={styles.iconSlot16}>
-            <Feather
-              name="bar-chart-2"
-              size={16}
-              color={anchorStyleActive ? colors.primary : colors.textMuted}
-            />
-          </View>
-          <Text
-            style={[styles.sortSelectValue, anchorStyleActive && styles.sortSelectValueActive]}
-            numberOfLines={1}
-          >
-            {activeSortLabel}
-          </Text>
-          <View style={styles.iconSlot16}>
-            <Feather name="chevron-down" size={16} color={colors.textMuted} />
-          </View>
-        </Pressable>
-      }
-    >
-      {sortOptions.map((option) => (
-        <Menu.Item
-          key={option.value}
-          style={styles.countryMenuItem}
-          title={option.label}
-          onPress={() => handleSelectSort(option.value)}
-          accessibilityState={{ checked: effectiveSort === option.value }}
-          {...(isWeb ? { role: 'menuitemradio' as const } : null)}
-          leadingIcon={({ size }) => (
-            <Feather
-              name={effectiveSort === option.value ? 'check-circle' : 'circle'}
-              size={size}
-              color={effectiveSort === option.value ? colors.primary : colors.textMuted}
-            />
-          )}
-          titleStyle={effectiveSort === option.value ? styles.countryMenuItemTextActive : styles.countryMenuItemText}
-        />
-      ))}
-    </Menu>
-  )
 
   const pageDescription = selectedCategories.length > 0
     ? i18nT('map:screens.tabs.PlacesScreen.mesta_vybrannyh_kategoriy_value1_kartochki_t_005ce7dc', {
@@ -821,7 +738,11 @@ export default function PlacesScreen() {
                 {/* Sorting belongs next to the result count on every width. On
                     compact it also keeps the sticky bar to two flexible pills,
                     which is what stops that row from wrapping at ~390px. */}
-                {renderSortMenu(effectiveSort !== 'default')}
+                <PlacesSortMenu
+                  visible={sortMenuVisible} sort={effectiveSort} originName={departureOrigin?.name ?? null}
+                  onShow={() => setSortMenuVisible(true)} onDismiss={() => setSortMenuVisible(false)}
+                  onSelect={handleSelectSort} styles={styles} colors={colors}
+                />
                 {!mobileCompact && (selectedCategories.length > 0 || reserveCategoryAction) ? (
                   <Button
                     testID={reserveCategoryAction ? 'places-desktop-clear-reserve' : 'places-desktop-clear-categories'}

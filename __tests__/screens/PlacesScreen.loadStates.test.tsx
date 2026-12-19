@@ -54,6 +54,7 @@ jest.mock('@/components/common/ContributionBanner', () => ({
 }))
 
 jest.mock('@/utils/externalLinks', () => ({
+  ...jest.requireActual('@/utils/externalLinks'),
   openExternalUrlInNewTab: jest.fn(() => Promise.resolve(true)),
 }))
 
