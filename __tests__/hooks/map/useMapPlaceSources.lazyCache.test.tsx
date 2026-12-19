@@ -239,7 +239,10 @@ describe('#1568 lazy place sources network contract', () => {
   });
 
   it('collapses the pager when the sources request fails (no dead controls)', async () => {
-    mockFetchWithTimeout.mockResolvedValue(createResponseMock({}, false, 500));
+    let finishRequest: ((response: ReturnType<typeof createResponseMock>) => void) | undefined;
+    mockFetchWithTimeout.mockImplementation(() => new Promise<ReturnType<typeof createResponseMock>>((resolve) => {
+      finishRequest = resolve;
+    }));
 
     let state: ReturnType<typeof usePlaceSourcePagerState> | undefined;
     await renderHarness({
@@ -251,7 +254,11 @@ describe('#1568 lazy place sources network contract', () => {
     });
 
     // Пока коллекция не пришла — честный счётчик из маркера.
+    await waitFor(() => expect(sourcesUrls()).toHaveLength(1));
     expect(state?.sourceCount).toBe(2);
+    if (!finishRequest) throw new Error('The place sources request did not start');
+    const respond = finishRequest;
+    await act(async () => { respond(createResponseMock({}, false, 500)); });
     // После провала листать нечего: счётчик обязан упасть до 1, иначе карточка
     // навсегда осталась бы со стрелками, которые ничего не делают.
     await waitFor(() => expect(state?.sourceCount).toBe(1), { timeout: 5000 });
