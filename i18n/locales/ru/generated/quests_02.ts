@@ -354,6 +354,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsScreen.uncompletedSeoTitle": "Квесты, ещё не пройденные мной | MeTravel",
   "screens.tabs.QuestsContentPanel.completedEmptyAction": "Выбрать первый квест",
   "screens.tabs.QuestsContentPanel.searchApproximateTitle": "Точных совпадений нет — похожие квесты",
+  "screens.tabs.QuestsContentPanel.showMore": "Показать ещё {{value1}} · осталось {{value2}}",
   "screens.tabs.QuestsSidebar.completedByOthersLabel": "Пройдено другими",
   "screens.tabs.QuestsSidebar.completedByOthersA11y": "Пройденные другими игроками квесты, {{value1}}",
   "screens.tabs.QuestsContentPanel.completedByOthersTitle": "Квесты, пройденные другими",

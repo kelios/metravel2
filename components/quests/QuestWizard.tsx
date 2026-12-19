@@ -57,6 +57,8 @@ import {
 import { exportQuestOfflineMap, getQuestOfflineMapPoints, openQuestOfflineMapInApp } from './questOfflineMapExport';
 import { buildQuestFarStepModel, questMedianLegMeters } from './questStepDistance';
 import QuestIntroSummary from './QuestIntroSummary';
+import QuestIntroCover from './QuestIntroCover';
+import { QUEST_INTRO_COVER_HEIGHT } from './questCoverMedia';
 import { useQuestRouteGeometry } from './useQuestRouteGeometry';
 import { getQuestRoutePoints } from './questRouteGeometry';
 
@@ -1019,6 +1021,10 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 answerDrafts={answerDrafts}
                                 titleFocusRef={stepTitleRef}
                                 introTitle={titleInContent ? title : undefined}
+                                introCoverSlot={coverUrl ? (
+                                    <QuestIntroCover key={coverUrl} src={coverUrl} style={styles.introCover}
+                                        height={isMobile ? QUEST_INTRO_COVER_HEIGHT.mobile : QUEST_INTRO_COVER_HEIGHT.desktop} />
+                                ) : undefined}
                                 introSummarySlot={Platform.OS === 'web' ? (
                                     <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} ticketRequired={isTicketRequiredQuest(tags)} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />
                                 ) : undefined}

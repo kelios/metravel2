@@ -289,8 +289,8 @@ export default function QuestScenarioScreen() {
           accessibilityRole="link"
           accessibilityLabel={i18nT('quests:app.tabs.quests.city.index.back')}
         >
-          <Feather name="arrow-left" size={16} color={colors.primary} />
-          <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 14 }}>
+          <Feather name="arrow-left" size={16} color={colors.primaryText} />
+          <Text style={{ color: colors.primaryText, fontWeight: '700', fontSize: 14 }}>
             {i18nT('quests:app.tabs.quests.city.index.back')}
           </Text>
         </Pressable>

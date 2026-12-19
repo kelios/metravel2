@@ -54,6 +54,7 @@ export const buildModalColors = (themed: Themed) => ({
   border: themed.border,
   borderStrong: themed.borderStrong,
   primary: themed.primary,
+  primaryText: themed.primaryText,
   primaryDark: themed.primaryDark,
   primaryLight: themed.primaryLight,
   primarySoft: themed.primarySoft,

@@ -53,6 +53,7 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
     },
     stepNumberText: { fontSize: isMobile ? 14 : 15, fontWeight: '800', color: colors.brandText },
     headerContent: { flex: 1 },
+    introCover: { marginBottom: isMobile ? SPACING.sm : SPACING.md },
     introTitle: {
         fontSize: Math.round(22 * fontScale),
         lineHeight: Math.round(28 * fontScale),

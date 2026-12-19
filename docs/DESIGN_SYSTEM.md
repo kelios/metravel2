@@ -54,7 +54,8 @@ close, but they are not interchangeable:
 | --- | --- | --- |
 | `brand` | `#f5842c` | Primary warm orange for brand marks, logo-adjacent accents, and non-text visual emphasis. |
 | `brandDark` | `#e07020` | Hover/active depth for brand accents. |
-| `brandText` | `#b35900` | Orange text on light surfaces; use instead of `brand` for readable text and icons. |
+| `brandText` | `#a95000` | Orange text on light surfaces; use instead of `brand` for readable text and icons. |
+| `kidsBadge` | `#a95000` | Fill of the quest-card «for kids» badge over the cover, both themes; white `textOnDark` on it is 5.48:1 (#4372). |
 | `brandLight` | `#fff8f3` | Warm brand-tinted background. |
 | `brandSoft` | `rgba(245, 132, 44, 0.10)` | Soft brand highlight. |
 | `bookPageAccent` | `#b35900` | Static accent for always-light book-page surfaces. |
@@ -109,6 +110,7 @@ Decision:
 - Do not darken `primary` globally without an explicit owner decision; it is a
   broad brand-token change.
 - New text-style declarations should use `primaryText`, not `primary`.
+- `npm run guard:primary-text-color` (lint, pre-push, #4372) fails on `primary` as a `color` value in styles and on `color:var(--color-primary)` / `color: ${…primary}` in CSS strings; the only exemptions are map line colors, listed with a reason in `scripts/guard-primary-text-color.js`.
 - New icon/glyph props should use `primaryDark`, not `primary`, unless the icon
   sits on a dark surface where the themed runtime color already provides enough
   contrast.

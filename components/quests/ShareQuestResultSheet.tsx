@@ -283,7 +283,7 @@ function ShareQuestResultSheet({ visible, onClose, subject }: Props) {
       shortLabel: t('questShareStatic:finaleShare.channelShort.telegram'),
       icon: 'send',
       onPress: handleTelegram,
-      color: colors.accent ?? colors.primary,
+      color: colors.accent,
     },
   ];
 
@@ -294,7 +294,7 @@ function ShareQuestResultSheet({ visible, onClose, subject }: Props) {
       shortLabel: t('questShareStatic:finaleShare.channelShort.download'),
       icon: 'download',
       onPress: handleDownload,
-      color: colors.success ?? colors.primary,
+      color: colors.success,
     });
   }
 

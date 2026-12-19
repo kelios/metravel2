@@ -233,14 +233,14 @@ function ShareBadgeSheet({ visible, onClose, subject, context = 'detail' }: Prop
       label: i18nT('achievements:components.achievements.ShareBadgeSheet.telegram_c65a02fe'),
       icon: 'send',
       onPress: handleTelegram,
-      color: colors.accent ?? colors.primary,
+      color: colors.accent,
     },
     {
       key: 'facebook',
       label: i18nT('achievements:components.achievements.ShareBadgeSheet.facebook_8957c24a'),
       icon: 'facebook',
       onPress: handleFacebook,
-      color: colors.info ?? colors.primary,
+      color: colors.info,
     },
   ];
 
@@ -250,7 +250,7 @@ function ShareBadgeSheet({ visible, onClose, subject, context = 'detail' }: Prop
       label: i18nT('achievements:components.achievements.ShareBadgeSheet.sohranit_kartinku_32f98ead'),
       icon: 'download',
       onPress: handleDownload,
-      color: colors.success ?? colors.primary,
+      color: colors.success,
     });
   }
 

@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { headingTypography } from '@/components/ui/headingLayout';
 import { type QuestColors, SPACING } from './shared';
 
 /**
@@ -69,13 +70,13 @@ export const createShellStyles = (colors: QuestColors, isMobile: boolean, _scree
         flexWrap: 'wrap',
         gap: SPACING.xs,
     },
+    // #4369: единственный H1 раскладки берёт кегль из шкалы заголовков. Колонка
+    // узкая при любой ширине окна, поэтому ступень — узкая, а не desktop.
     compactSidebarTitle: {
         flex: 1,
-        fontSize: 17,
+        ...headingTypography(1, 'narrow'),
         fontWeight: '700',
         color: colors.text,
-        lineHeight: 22,
-        letterSpacing: -0.2,
     },
     compactStepsList: {
         flex: 1,

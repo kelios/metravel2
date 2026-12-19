@@ -2,6 +2,10 @@ import EmptyState from '@/components/ui/EmptyState';
 import QuestLandingLoadError from '@/components/quests/QuestLandingLoadError';
 import { translate as i18nT } from '@/i18n'
 
+// #4371: «Показать ещё» едет этим же ленивым чанком — у обоих одно условие (клиент,
+// после данных каталога), а отдельный файл чанка вышел бы за `total.maxFiles`.
+export { default as QuestsShowMore } from './QuestsShowMore';
+
 type Props = {
     styles: React.ComponentProps<typeof QuestLandingLoadError>['styles'];
     /** #3379: чанк движка поиска не загрузился и после повторов — ошибка с «Повторить». */

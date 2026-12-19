@@ -260,7 +260,7 @@ const createStyles = (colors: ReturnType<typeof useNativePartStyles>['colors']) 
     headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
     title: { fontSize: 20, fontWeight: '700', color: colors.text, flexShrink: 1 },
     unsaved: { fontSize: 12, fontWeight: '600', color: colors.warning },
-    count: { fontWeight: '700', color: colors.primary },
+    count: { fontWeight: '700', color: colors.primaryText },
     content: { padding: 16, gap: 24 },
     advancedToggle: {
       minHeight: 44,

@@ -27,6 +27,16 @@ jest.mock('@/hooks/useResponsive', () => ({
 }));
 
 jest.mock('@expo/vector-icons/Feather', () => 'Feather');
+const mockQueueAnalyticsEvent = jest.fn();
+jest.mock('@/utils/analytics', () => ({
+    ...jest.requireActual('@/utils/analytics'),
+    queueAnalyticsEvent: (...args: unknown[]) => mockQueueAnalyticsEvent(...args),
+}));
+const mockFocusQuestGridItem = jest.fn();
+jest.mock('@/screens/tabs/questGridReveal', () => ({
+    ...jest.requireActual('@/screens/tabs/questGridReveal'),
+    focusQuestGridItem: (...args: unknown[]) => mockFocusQuestGridItem(...args),
+}));
 jest.mock('@/screens/tabs/QuestCard', () => {
     const React = require('react');
     const { Text } = require('react-native');
@@ -93,6 +103,8 @@ describe('QuestsContentPanel', () => {
         mockIsMobile = false;
         mockPlayersCount = null;
         mockUseQuestPlayersCount.mockClear();
+        mockQueueAnalyticsEvent.mockClear();
+        mockFocusQuestGridItem.mockClear();
         document.body.innerHTML = '';
         document.head.querySelectorAll('style[data-ssg-quests-listing-style="true"]').forEach((node) => node.remove());
     });
@@ -650,8 +662,10 @@ describe('QuestsContentPanel', () => {
 
     // #1826: сетка на web осталась сеткой (не FlatList), но в первый кадр
     // уходит окно, а не весь каталог: 177 карточек одним `map` рвали ввод в
-    // поиске. Окно растёт по прокрутке.
-    it('renders a first window of the web grid and grows it on scroll', async () => {
+    // поиске. #4371: на телефоне (одна колонка) прокрутка окно не растит —
+    // бюджет автораскрытия одна порция, дальше «Показать ещё», иначе FAQ и
+    // указатель стран уходили на 60 экранов вниз.
+    it('keeps one window on a phone and grows it only by the show-more button', async () => {
         mockIsMobile = true;
         (Platform as { OS: string }).OS = 'web';
         const quests = Array.from({ length: 54 }, (_, index) => makeQuest(index));
@@ -696,161 +710,97 @@ describe('QuestsContentPanel', () => {
         });
 
         await scrollToEnd();
+        expect(queryByTestId('quest-card-quest-24')).toBeNull();
+        const showMore = getByTestId('quests-show-more');
+        expect(showMore).toHaveTextContent('Показать ещё 24 · осталось 30');
+
+        await fireEvent.press(showMore);
         expect(getByTestId('quest-card-quest-24').props.accessibilityHint).toBe('24');
         expect(queryByTestId('quest-card-quest-48')).toBeNull();
+        expect(mockQueueAnalyticsEvent).toHaveBeenLastCalledWith('quest_catalog_show_more', { pages_revealed: 2, remaining: 6 });
+        expect(getByTestId('quests-show-more')).toHaveTextContent('Показать ещё 6 · осталось 6');
+        // Кнопка осталась — фокус остаётся на ней, переносить некуда.
+        expect(mockFocusQuestGridItem).not.toHaveBeenCalled();
 
         await scrollToEnd();
+        expect(queryByTestId('quest-card-quest-48')).toBeNull();
+        await fireEvent.press(getByTestId('quests-show-more'));
         expect(getByTestId('quest-card-quest-53').props.accessibilityHint).toBe('53');
+        expect(queryByTestId('quests-show-more')).toBeNull();
+        expect(mockQueueAnalyticsEvent).toHaveBeenLastCalledWith('quest_catalog_show_more', { pages_revealed: 3, remaining: 0 });
+        // Последняя порция убрала кнопку: фокус — на первую раскрытую карточку (индекс 48).
+        expect(mockFocusQuestGridItem).toHaveBeenCalledTimes(1);
+        expect(mockFocusQuestGridItem.mock.calls[0][1]).toBe(48);
+        expect(mockFocusQuestGridItem.mock.calls[0][0]).toBeTruthy();
     });
 
-    // Прокрутка — не единственный путь раскрытия: на широком экране или при
-    // увеличенном масштабе окно укладывается во вьюпорт целиком, скролл-событий
-    // не возникает вовсе, и остаток каталога был бы недостижим.
-    //
-    // Порядок событий здесь настоящий, web-овский: один общий ResizeObserver отдаёт
-    // вложенную сетку РАНЬШЕ скроллера, поэтому на первом layout сетки высоты
-    // вьюпорта ещё нет. Раскрытие обязано случиться на следующем событии, а не
-    // зависеть от порядка. Высоту контента шлём только layout-ом самой сетки:
-    // `onContentSizeChange` на web внутри вьюпорта не приходит вовсе.
-    it('grows the web grid window while the content still fits the viewport', async () => {
+    it('auto-reveals two windows on a multi-column grid and then shows the button', async () => {
+        (Platform as { OS: string }).OS = 'web';
+        const quests = Array.from({ length: 54 }, (_, index) => makeQuest(index));
+        const { getByTestId, queryByTestId } = await render(
+            <QuestsContentPanel {...makeBaseProps()} questsAll={quests} selectedCityId="warsaw" isMobile={false} />
+        );
+        await fireEvent(getByTestId('quests-grid'), 'layout', { nativeEvent: { layout: { height: 3200, width: 1440 } } });
+        const scrollToEnd = async () => await fireEvent.scroll(getByTestId('quests-content'), {
+            nativeEvent: {
+                contentOffset: { y: 10000 },
+                contentSize: { height: 10400, width: 1440 },
+                layoutMeasurement: { height: 900, width: 1440 },
+            },
+        });
+        await scrollToEnd();
+        expect(getByTestId('quest-card-quest-47')).toBeTruthy();
+        await scrollToEnd();
+        expect(queryByTestId('quest-card-quest-48')).toBeNull();
+        expect(getByTestId('quests-show-more')).toHaveTextContent('Показать ещё 6 · осталось 6');
+    });
+
+    it('shows no button when the slice fits in the first window', async () => {
+        (Platform as { OS: string }).OS = 'web';
+        const quests = Array.from({ length: 24 }, (_, index) => makeQuest(index));
+        const { queryByTestId } = await render(
+            <QuestsContentPanel {...makeBaseProps()} questsAll={quests} selectedCityId="warsaw" isMobile />
+        );
+        expect(queryByTestId('quests-show-more')).toBeNull();
+    });
+
+    // До #4371 окно росло и без прокрутки, когда сетка целиком помещалась во вьюпорт
+    // (широкий экран, масштаб): иначе остаток каталога был недостижим. Теперь остаток
+    // достижим кнопкой под сеткой, и layout сетки или скроллера окно не раскрывает —
+    // ни когда сетка ниже вьюпорта, ни когда выше, ни после возврата из карты.
+    it('never grows the web grid window from layout alone and keeps the rest behind the button', async () => {
         mockIsMobile = false;
         (Platform as { OS: string }).OS = 'web';
         const quests = Array.from({ length: 54 }, (_, index) => makeQuest(index));
-
-        const { getByTestId, queryByTestId } = await render(
-            <QuestsContentPanel
-                styles={styles}
-                colors={colors}
-                dataLoaded
-                viewMode="list"
-                selectedCityId="warsaw"
-                selectedCityName="Warsaw"
-                nearbyId="__nearby__"
-                nearbyRadiusKm={15}
-                questsAll={quests}
-                questCardWidth={320}
-                userLoc={null}
-                isMapAreaActive={false}
-                geoMessage={null}
-                geoRequesting={false}
-                radiiLg={24}
-                isMobile={false}
-                onShowNearby={() => {}}
-                onOpenFilterDrawer={() => {}}
-                onToggleViewMode={() => {}}
-                onSetRadius={() => {}}
-            />
+        const panel = (mode: 'list' | 'map') => (
+            <QuestsContentPanel {...makeBaseProps()} questsAll={quests} selectedCityId="warsaw" isMobile={false} viewMode={mode} />
         );
-
-        expect(queryByTestId('quest-card-quest-24')).toBeNull();
-
+        const { getByTestId, queryByTestId, rerender } = await render(panel('list'));
         const layout = async (testID: string, height: number) => await fireEvent(
             getByTestId(testID),
             'layout',
             { nativeEvent: { layout: { height, width: 1440 } } },
         );
 
-        // Первый батч ResizeObserver: вложенная сетка приходит раньше скроллера,
-        // высоты вьюпорта ещё нет — раскрывать не по чему.
+        // Вьюпорт заведомо выше сетки: скроллить нечего, но окно само не растёт.
         await layout('quests-grid', 1200);
-        expect(queryByTestId('quest-card-quest-24')).toBeNull();
-
-        // Вьюпорт заведомо выше сетки: скроллить нечего, окно обязано вырасти само.
         await layout('quests-content', 20000);
-        expect(getByTestId('quest-card-quest-24')).toBeTruthy();
-
-        // Раскрытие переизмеряет сетку: пока она помещается, окно растёт дальше.
-        await layout('quests-grid', 2400);
-        expect(getByTestId('quest-card-quest-53')).toBeTruthy();
-    });
-
-    // Обратная сторона того же пути: пока сетка выше вьюпорта, прокрутка есть и
-    // окно не должно раскрываться само — иначе виртуализация схлопнется в тот же
-    // полный каталог, ради ухода от которого она и появилась.
-    it('keeps the web grid window closed while the grid overflows the viewport', async () => {
-        mockIsMobile = false;
-        (Platform as { OS: string }).OS = 'web';
-        const quests = Array.from({ length: 54 }, (_, index) => makeQuest(index));
-
-        const { getByTestId, queryByTestId } = await render(
-            <QuestsContentPanel
-                styles={styles}
-                colors={colors}
-                dataLoaded
-                viewMode="list"
-                selectedCityId="warsaw"
-                selectedCityName="Warsaw"
-                nearbyId="__nearby__"
-                nearbyRadiusKm={15}
-                questsAll={quests}
-                questCardWidth={320}
-                userLoc={null}
-                isMapAreaActive={false}
-                geoMessage={null}
-                geoRequesting={false}
-                radiiLg={24}
-                isMobile={false}
-                onShowNearby={() => {}}
-                onOpenFilterDrawer={() => {}}
-                onToggleViewMode={() => {}}
-                onSetRadius={() => {}}
-            />
-        );
-
-        await fireEvent(getByTestId('quests-grid'), 'layout', { nativeEvent: { layout: { height: 3200, width: 1440 } } });
-        await fireEvent(getByTestId('quests-content'), 'layout', { nativeEvent: { layout: { height: 900, width: 1440 } } });
-
         expect(queryByTestId('quest-card-quest-24')).toBeNull();
-    });
+        expect(getByTestId('quests-show-more')).toHaveTextContent('Показать ещё 24 · осталось 30');
 
-    // Пока сетки нет на экране (режим карты), её последняя измеренная высота
-    // протухает. Layout скроллера, пришедший в это время, не должен раскрывать
-    // окно по высоте прежней сетки: вернувшись в список, пользователь увидел бы
-    // раздутое окно, которого никто не запрашивал.
-    it('does not reveal from a stale grid height while the grid is unmounted', async () => {
-        mockIsMobile = false;
-        (Platform as { OS: string }).OS = 'web';
-        const quests = Array.from({ length: 54 }, (_, index) => makeQuest(index));
-
-        const panel = (mode: 'list' | 'map') => (
-            <QuestsContentPanel
-                styles={styles}
-                colors={colors}
-                dataLoaded
-                viewMode={mode}
-                selectedCityId="warsaw"
-                selectedCityName="Warsaw"
-                nearbyId="__nearby__"
-                nearbyRadiusKm={15}
-                questsAll={quests}
-                questCardWidth={320}
-                userLoc={null}
-                isMapAreaActive={false}
-                geoMessage={null}
-                geoRequesting={false}
-                radiiLg={24}
-                isMobile={false}
-                onShowNearby={() => {}}
-                onOpenFilterDrawer={() => {}}
-                onToggleViewMode={() => {}}
-                onSetRadius={() => {}}
-            />
-        );
-
-        const { getByTestId, queryByTestId, rerender } = await render(panel('list'));
-
-        // Сетка выше вьюпорта: прокрутка есть, окно само не растёт.
-        await fireEvent(getByTestId('quests-grid'), 'layout', { nativeEvent: { layout: { height: 3200, width: 1440 } } });
-        await fireEvent(getByTestId('quests-content'), 'layout', { nativeEvent: { layout: { height: 900, width: 1440 } } });
+        // Сетка выше вьюпорта — то же самое.
+        await layout('quests-grid', 3200);
+        await layout('quests-content', 900);
         expect(queryByTestId('quest-card-quest-24')).toBeNull();
 
-        // Карта снимает сетку с экрана; вертикальный ресайз в этот момент даёт
-        // layout скроллера, но сравнивать его уже не с чем.
+        // Карта снимает сетку; layout скроллера в это время и возврат в список окно не раздувают.
         await rerender(panel('map'));
-        await fireEvent(getByTestId('quests-content'), 'layout', { nativeEvent: { layout: { height: 5000, width: 1440 } } });
-
+        await layout('quests-content', 5000);
         await rerender(panel('list'));
         expect(queryByTestId('quest-card-quest-24')).toBeNull();
+
+        await fireEvent.press(getByTestId('quests-show-more'));
+        expect(getByTestId('quest-card-quest-47')).toBeTruthy();
     });
 
     // Смена набора обязана начинать окно заново: иначе узкий срез после «всех
@@ -887,13 +837,7 @@ describe('QuestsContentPanel', () => {
 
         const { getByTestId, queryByTestId, rerender } = await render(panel(quests));
 
-        await fireEvent.scroll(getByTestId('quests-content'), {
-            nativeEvent: {
-                contentOffset: { y: 10000 },
-                contentSize: { height: 10400, width: 390 },
-                layoutMeasurement: { height: 800, width: 390 },
-            },
-        });
+        await fireEvent.press(getByTestId('quests-show-more'));
         expect(getByTestId('quest-card-quest-24')).toBeTruthy();
 
         await rerender(panel(quests.slice(0, 40)));
@@ -934,17 +878,28 @@ describe('QuestsContentPanel', () => {
         );
 
         const { getByTestId, rerender } = await render(panel(quests));
-        await fireEvent.scroll(getByTestId('quests-content'), {
-            nativeEvent: {
-                contentOffset: { y: 10000 },
-                contentSize: { height: 10400, width: 390 },
-                layoutMeasurement: { height: 800, width: 390 },
-            },
-        });
+        await fireEvent.press(getByTestId('quests-show-more'));
         expect(getByTestId('quest-card-quest-24')).toBeTruthy();
 
         await rerender(panel(quests.slice().reverse()));
         expect(getByTestId('quest-card-quest-29')).toBeTruthy();
+    });
+
+    // #4371: явная смена сортировки — новый порядок, окно начинается с первой порции.
+    it('restarts the web grid window when the sort order changes', async () => {
+        mockIsMobile = true;
+        (Platform as { OS: string }).OS = 'web';
+        const quests = Array.from({ length: 54 }, (_, index) => makeQuest(index));
+        const panel = (order: 'default' | 'popular') => (
+            <QuestsContentPanel {...makeBaseProps()} questsAll={quests} selectedCityId="warsaw" isMobile activeSortOrder={order} />
+        );
+        const { getByTestId, queryByTestId, rerender } = await render(panel('default'));
+        await fireEvent.press(getByTestId('quests-show-more'));
+        expect(getByTestId('quest-card-quest-24')).toBeTruthy();
+
+        await rerender(panel('popular'));
+        expect(queryByTestId('quest-card-quest-24')).toBeNull();
+        expect(getByTestId('quests-show-more')).toBeTruthy();
     });
 
     it('exposes the mobile nearby CTA and geolocation message in list mode', async () => {

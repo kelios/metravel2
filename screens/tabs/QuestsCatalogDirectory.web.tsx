@@ -28,7 +28,7 @@ const DIRECTORY_CSS = `
 [data-quests-directory] ul{list-style:none;margin:0;padding:0;font-size:15px;line-height:2.2}
 [data-quests-directory] li{display:inline}
 [data-quests-directory] li:not(:last-child)::after{content:"· ";margin-left:10px;word-spacing:6px;color:var(--color-textMuted)}
-[data-quests-directory] a{color:var(--color-primary);text-decoration:none}
+[data-quests-directory] a{color:var(--color-primaryText);text-decoration:none}
 @media (hover:hover) and (pointer:fine){[data-quests-directory] a:hover{text-decoration:underline}}
 [data-quests-directory] a:focus-visible{text-decoration:underline}
 `

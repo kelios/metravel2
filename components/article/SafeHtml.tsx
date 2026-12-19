@@ -82,7 +82,7 @@ ${getQuillRichTextStyles(`.${SAFE_HTML_RICH_TEXT_CLASS}`)}
     line-height: 1.65;
 }
 .${SAFE_HTML_RICH_TEXT_CLASS} li::marker {
-    color: ${colors.primary};
+    color: ${colors.primaryText};
 }
 `,
         [colors]

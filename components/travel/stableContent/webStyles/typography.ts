@@ -85,7 +85,7 @@ ${getQuillRichTextStyles(`.${cls}`)}
   line-height: 1.7;
 }
 .${cls} li::marker {
-  color: ${colors.primary};
+  color: ${colors.primaryText};
 }
 
 /* ===== APPLE-STYLE BLOCKQUOTES ===== */

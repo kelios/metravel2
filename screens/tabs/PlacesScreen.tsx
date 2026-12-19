@@ -762,7 +762,7 @@ export default function PlacesScreen() {
             ) : null}
             {mobileCompact ? <CatalogEntryLinks current="places" variant="inline" /> : null}
             {viewHref && !mapView ? (
-              <Link href={viewHref} style={{ color: colors.primary, textDecorationLine: 'underline' }} testID="places-show-results-on-map">
+              <Link href={viewHref} style={{ color: colors.primaryText, textDecorationLine: 'underline' }} testID="places-show-results-on-map">
                 {t('map:screens.tabs.PlacesCatalogMap.showResults')}
               </Link>
             ) : null}
@@ -905,8 +905,8 @@ export default function PlacesScreen() {
         {mapView ? (
           <View style={styles.main}>
             <Text accessibilityRole="header" style={styles.resultsTitle}>{t('map:screens.tabs.PlacesCatalogMap.title')}</Text>
-            <Link href={viewHref ?? '/places'} style={{ color: colors.primary }}>{t('map:screens.tabs.PlacesCatalogMap.returnList')}</Link>
-            <Link href="/map" style={{ color: colors.primary }}>{t('map:screens.tabs.PlacesCatalogMap.openStandard')}</Link>
+            <Link href={viewHref ?? '/places'} style={{ color: colors.primaryText }}>{t('map:screens.tabs.PlacesCatalogMap.returnList')}</Link>
+            <Link href="/map" style={{ color: colors.primaryText }}>{t('map:screens.tabs.PlacesCatalogMap.openStandard')}</Link>
             {invalidMap ? (
               <Text role="status">{t('map:screens.tabs.PlacesCatalogMap.invalid')}</Text>
             ) : <>

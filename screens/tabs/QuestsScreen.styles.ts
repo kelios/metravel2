@@ -84,7 +84,7 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
         }),
     };
     const headerChipText: TextStyle = {
-        color: colors.primary,
+        color: colors.primaryText,
         fontSize: typography.sizes.sm,
         // Явная высота строки: ряд счётчика на desktop резервируется в
         // `app/global.css` (28px ≥ 18 + паддинги + рамка), и «normal»
@@ -619,7 +619,7 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             position: 'absolute',
             top: spacing.sm,
             right: spacing.sm,
-            backgroundColor: 'rgba(239, 108, 0, 0.95)',
+            backgroundColor: colors.kidsBadge,
             paddingHorizontal: spacing.sm,
             paddingVertical: 4,
             borderRadius: radii.full,
@@ -630,7 +630,7 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             ...Platform.select({
                 web: {
                     backdropFilter: 'blur(6px)',
-                    boxShadow: '0 2px 8px rgba(239, 108, 0, 0.35)',
+                    boxShadow: '0 2px 8px rgba(169, 80, 0, 0.35)',
                 } as any,
             }),
         },

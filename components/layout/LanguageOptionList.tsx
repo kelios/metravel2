@@ -146,7 +146,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       letterSpacing: 0.3,
     },
     optionCodeSelected: {
-      color: colors.primary,
+      color: colors.primaryText,
     },
     optionLabel: {
       flex: 1,
@@ -155,7 +155,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontWeight: '500',
     },
     optionLabelSelected: {
-      color: colors.primary,
+      color: colors.primaryText,
       fontWeight: '700',
     },
   })

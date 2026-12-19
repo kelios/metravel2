@@ -197,9 +197,9 @@ export function Eyebrow({ color, align, style, ...props }: EyebrowProps) {
     fontWeight: '700',
     lineHeight: 14,
     letterSpacing: 0.8,
-    color: color ?? colors.primary,
+    color: color ?? colors.primaryText,
     ...(align ? { textAlign: align } : {}),
-  }), [color, colors.primary, align]);
+  }), [color, colors.primaryText, align]);
 
   return <Text style={[computedStyle, style]} {...props} />;
 }

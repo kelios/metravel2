@@ -354,6 +354,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsScreen.uncompletedSeoTitle": "Questy jeszcze nieukończone przeze mnie | MeTravel",
   "screens.tabs.QuestsContentPanel.completedEmptyAction": "Wybierz pierwszy quest",
   "screens.tabs.QuestsContentPanel.searchApproximateTitle": "Brak dokładnych wyników — podobne questy",
+  "screens.tabs.QuestsContentPanel.showMore": "Pokaż jeszcze {{value1}} · zostało {{value2}}",
   "screens.tabs.QuestsSidebar.completedByOthersLabel": "Ukończone przez innych",
   "screens.tabs.QuestsSidebar.completedByOthersA11y": "Questy ukończone przez innych graczy, {{value1}}",
   "screens.tabs.QuestsContentPanel.completedByOthersTitle": "Questy ukończone przez innych",

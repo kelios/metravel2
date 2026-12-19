@@ -122,8 +122,8 @@ export const NativePointList = React.memo(function NativePointList({
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Feather name="plus" size={16} color={colors.primary} />
-            <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
+            <Feather name="plus" size={16} color={colors.primaryText} />
+            <Text style={{ color: colors.primaryText, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
               {i18nT('travel:components.travel.stepRoute.NativePointList.addPoint')}
             </Text>
           </Pressable>

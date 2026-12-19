@@ -21,7 +21,7 @@ export default function QuestLocaleUnavailable({ projection, temporary, onRetry 
     title: { color: colors.text, fontSize: 24, fontWeight: '700' },
     text: { color: colors.textMuted, fontSize: 16, lineHeight: 24 },
     link: { minHeight: 44, justifyContent: 'center', paddingVertical: DESIGN_TOKENS.spacing.sm },
-    linkText: { color: colors.primary, fontSize: 16 },
+    linkText: { color: colors.primaryText, fontSize: 16 },
   }), [colors]);
   return (
     <View style={styles.root}>

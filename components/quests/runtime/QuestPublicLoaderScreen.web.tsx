@@ -3,7 +3,7 @@ import { Link, type Href, useIsFocused, useLoaderData } from 'expo-router';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import QuestVersionLinks from '@/components/quests/QuestVersionLinks';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { QUEST_COVER_MEDIA_PROPS } from '@/components/quests/questCoverMedia';
 import type { QuestPublicProjection } from '@/utils/questPublicPage';
 import type { QuestServingProjection } from '@/utils/questLocaleRouting';
 import { jsonLdScript } from '@/components/seo/jsonLdScript';
@@ -19,7 +19,7 @@ const PUBLIC_STYLES = `
 [data-quest-public-page] h2{font-size:21px;line-height:1.3;margin:24px 0 10px}
 [data-quest-public-page] h3{font-size:18px;line-height:1.35;margin:16px 0 6px}
 [data-quest-public-page] p{margin:0 0 14px}
-[data-quest-public-page] a{color:var(--color-primary);text-underline-offset:3px}
+[data-quest-public-page] a{color:var(--color-primaryText);text-underline-offset:3px}
 [data-quest-public-page] li{margin:0 0 12px}
 [data-quest-public-page] .quest-public-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px;padding:0;list-style:none;color:var(--color-text-muted)}
 @media(max-width:640px){[data-quest-public-page]{padding:16px 14px 96px}[data-quest-public-page] h1{font-size:23px}}
@@ -57,8 +57,7 @@ function QuestPublicDocument({ data }: { data: QuestPublicProjection }) {
       {projection ? <QuestVersionLinks projection={projection} currentLocale={data.locale} /> : null}
       <p>{text(page.lead)}</p>
       {data.kind === 'detail' && page.meta.image ? <ImageCardMedia src={page.meta.image} alt={page.heading}
-        height={320} width="100%" fit="contain" blurBackground priority="high" loading="eager"
-        borderRadius={DESIGN_TOKENS.radii.md} /> : null}
+        height={320} {...QUEST_COVER_MEDIA_PROPS} /> : null}
       {page.paragraphs.map((value, index) => <p key={index}>{text(value)}</p>)}
       {page.facts.length ? <ul className="quest-public-facts">{page.facts.map((value, index) => <li key={index}>{text(value)}</li>)}</ul> : null}
       {page.sections.map((section, sectionIndex) => <section key={sectionIndex}>

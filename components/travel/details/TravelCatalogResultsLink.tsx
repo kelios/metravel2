@@ -41,8 +41,8 @@ export function TravelCatalogResultsLink({ href }: Props) {
       style={[styles.link, globalFocusStyles.focusable]}
     >
       <View style={styles.row}>
-        <Feather name="arrow-left" size={16} color={colors.primary} />
-        <Text style={[styles.label, { color: colors.primary }]}>{label}</Text>
+        <Feather name="arrow-left" size={16} color={colors.primaryText} />
+        <Text style={[styles.label, { color: colors.primaryText }]}>{label}</Text>
       </View>
     </ResultsLink>
   )

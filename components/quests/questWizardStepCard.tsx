@@ -164,6 +164,8 @@ type StepCardProps = {
   introSlot?: React.ReactNode
   introStoryLinkSlot?: React.ReactNode
   introTitle?: string
+  /** Обложка квеста над стартовой карточкой (#4369); на шагах и финале не передаётся. */
+  introCoverSlot?: React.ReactNode
   introSummarySlot?: React.ReactNode
   introOfflineHintSlot?: React.ReactNode
   onPrintIntro?: () => void
@@ -289,6 +291,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     introSlot,
     introStoryLinkSlot,
     introTitle,
+    introCoverSlot,
     introSummarySlot,
     introOfflineHintSlot,
     onPrintIntro,
@@ -665,6 +668,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   return (
     // Метка первого содержимого — замер мобильного бюджета (#2147).
     <Animated.View {...SCREEN_CONTENT_FIRST_PROPS} style={[styles.card, isFlipping && { transform: [{ perspective: 800 }, { rotateY: rotation }] }]}>
+      {step.id === 'intro' && introCoverSlot}
       <View style={styles.cardHeader}>
         {step.id !== 'intro' && (
           <View style={[styles.stepNumber, isPassed && styles.stepNumberCompleted]}>

@@ -76,7 +76,7 @@ const MapMobileTransportPopoverInner: React.FC<MapMobileTransportPopoverProps> =
               <Text
                 style={[
                   styles.rowText,
-                  { color: selected ? colors.primary : colors.text },
+                  { color: selected ? colors.primaryText : colors.text },
                   selected && styles.rowTextSelected,
                 ]}
                 numberOfLines={1}

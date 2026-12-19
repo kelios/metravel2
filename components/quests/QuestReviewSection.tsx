@@ -300,7 +300,7 @@ const createStyles = (colors: any) =>
     successText: {
       fontSize: 15,
       fontWeight: '600',
-      color: colors.success ?? colors.primary,
+      color: colors.success,
     },
   })
 

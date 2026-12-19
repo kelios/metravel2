@@ -525,7 +525,7 @@ export const createStyles = (
     fontWeight: '600',
   },
   compactCountrySelectValueActive: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: '700',
   },
 
@@ -536,7 +536,7 @@ export const createStyles = (
     fontWeight: '600',
   },
   mobileFilterToggleTextActive: {
-    color: colors.primary,
+    color: colors.primaryText,
   },
   filterBadge: {
     minWidth: 20,
@@ -740,7 +740,7 @@ export const createStyles = (
     ...(mobileCompact ? { flexShrink: 1, minWidth: 0 } : { maxWidth: 150 }),
   },
   sortSelectValueActive: {
-    color: colors.primary,
+    color: colors.primaryText,
   },
 
   // ─── Cards grid ───

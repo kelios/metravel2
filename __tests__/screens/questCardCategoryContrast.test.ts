@@ -39,3 +39,19 @@ describe.each([false, true])('quest card captions under the photo (dark=%s)', (i
     }
   })
 })
+
+// #4372: бейдж «для детей» лежал белым 11 px на литерале rgba(239,108,0,0.95) — 3,08:1.
+// Пара токенов `kidsBadge` / `textOnDark` одна на обе темы: фото под ним не темизируется.
+describe.each([false, true])('kids badge on the quest cover (dark=%s)', (isDark) => {
+  const original = Platform.OS
+  beforeAll(() => { Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' }) })
+  afterAll(() => { Object.defineProperty(Platform, 'OS', { configurable: true, value: original }) })
+
+  it.each([390, 1440])('keeps AA between the badge text and its fill at %ipx', (width) => {
+    const colors = getThemedColors(isDark)
+    const styles = getStyles(colors, width)
+    expect(styles.questCardKidsBadge.backgroundColor).toBe(colors.kidsBadge)
+    expect(styles.questCardKidsText.color).toBe(colors.textOnDark)
+    expect(contrast(String(styles.questCardKidsText.color), String(styles.questCardKidsBadge.backgroundColor))).toBeGreaterThanOrEqual(4.5)
+  })
+})

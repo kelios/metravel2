@@ -597,6 +597,13 @@ export function getThemedColors(isDark: boolean, season: SeasonalThemeId | null 
       isDark,
       seasonal,
     ),
+    kidsBadge: themedColor(
+      'kidsBadge',
+      MODERN_MATTE_PALETTE.kidsBadge,
+      MODERN_MATTE_PALETTE_DARK.kidsBadge,
+      isDark,
+      seasonal,
+    ),
     brandAlpha30: themedColorAlphaHex(
       'brand',
       MODERN_MATTE_PALETTE.brand,

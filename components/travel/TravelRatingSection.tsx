@@ -153,7 +153,7 @@ function TravelRatingSection({
                 {isSubmitting ? (
                     <Text style={styles.yourRatingText}>{i18nT('travel:components.travel.TravelRatingSection.sohranenie_19f7ec61')}</Text>
                 ) : showSuccess ? (
-                    <Text style={[styles.yourRatingText, { color: colors.success ?? colors.primary }]}>
+                    <Text style={[styles.yourRatingText, { color: colors.success }]}>
                         {i18nT('travel:components.travel.TravelRatingSection.spasibo_za_otsenku_3fc0202d')}</Text>
                 ) : userRating != null && userRating > 0 ? (
                     <Text style={styles.yourRatingText}>
@@ -461,7 +461,7 @@ const createStyles = (colors: any) =>
             lineHeight: 20,
         },
         emptyStateLogin: { minHeight: 44, justifyContent: 'center' },
-        emptyStateLoginLabel: { color: colors.primary, textDecorationLine: 'underline' },
+        emptyStateLoginLabel: { color: colors.primaryText, textDecorationLine: 'underline' },
         emptyStateStars: {
             marginTop: 8,
         },

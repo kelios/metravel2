@@ -112,7 +112,7 @@ function createStyles(colors: ThemedColors) {
       paddingHorizontal: DESIGN_TOKENS.spacing.md,
     },
     showAllText: {
-      color: colors.primary,
+      color: colors.primaryText,
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
       fontWeight: '600',
     },

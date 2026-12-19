@@ -4,13 +4,18 @@ import Toast, { BaseToast, ErrorToast, InfoToast, SuccessToast } from 'react-nat
 
 import { useNativeBottomOverlayInset } from '@/components/layout/useNativeBottomOverlayInset';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
-import { useThemedColors } from '@/hooks/useTheme';
+import { MODERN_MATTE_PALETTE } from '@/constants/modernMattePalette';
 import { toastBottomOffset, type ToastAction } from '@/utils/toast.native';
 
 type ToastRenderer = (params: any) => React.ReactElement;
 
+// Подложка тоста библиотеки — литерал `#FFF` (`BaseToast.styles`) в любой теме, поэтому
+// текст кнопки — литерал `primaryText` светлой палитры, а не цвет темы: на web цвет темы
+// — CSS-переменная и в тёмной теме даёт светлый `primaryText`, на белом он проваливает
+// AA (#4372).
+const TOAST_ACTION_TEXT_COLOR = MODERN_MATTE_PALETTE.primaryText;
+
 function ToastActionButton({ action }: { action: ToastAction }) {
-  const colors = useThemedColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -23,7 +28,7 @@ function ToastActionButton({ action }: { action: ToastAction }) {
         action.onPress();
       }}
     >
-      <Text style={[styles.actionText, { color: colors.primary }]}>{action.label}</Text>
+      <Text style={[styles.actionText, { color: TOAST_ACTION_TEXT_COLOR }]}>{action.label}</Text>
     </Pressable>
   );
 }

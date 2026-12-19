@@ -10,7 +10,7 @@ import {
     TextInput,
     View,
 } from 'react-native';
-import type { LayoutChangeEvent, ListRenderItemInfo, NativeScrollEvent, NativeSyntheticEvent, TextInputInstance } from 'react-native';
+import type { ListRenderItemInfo, NativeScrollEvent, NativeSyntheticEvent, TextInputInstance } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import { useQuestGridCardWidth } from '@/hooks/useQuestCatalogResponsiveModel';
@@ -41,6 +41,10 @@ const QuestsCatalogEmptyStates = lazyWithRetry(() => import('./QuestsCatalogEmpt
 // посетителя (ссылки с условиями, запроса геолокации) — тоже ленивыми чанками.
 const QuestsActiveConditions = lazyWithRetry(() => import('./QuestsActiveConditions'));
 const QuestsGeoMessage = lazyWithRetry(() => import('./QuestsGeoMessage'));
+// #4371: «Показать ещё» живёт под первой порцией сетки и нужна после действия
+// посетителя — кнопка, событие аналитики и перенос фокуса едут ленивым чанком. Чанк
+// общий с пустыми состояниями: отдельный файл вышел бы за потолок `total.maxFiles`.
+const QuestsShowMore = lazyWithRetry(() => Promise.resolve(import('./QuestsCatalogEmptyStates')).then((module) => ({ default: module.QuestsShowMore })));
 
 const useWebLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -123,6 +127,66 @@ const QUEST_GRID_SCROLL_THROTTLE = 32;
 const SEO_INTRO_SLOT_PROPS = webDataSetProps({ questsSeoSlot: 'intro' });
 const SEO_FAQ_SLOT_PROPS = webDataSetProps({ questsSeoSlot: 'faq' });
 
+type QuestsNativeListProps = {
+    styles: any;
+    data: QuestListItem[];
+    getQuestCityId: (quest: QuestListItem) => string;
+    nearby: boolean;
+    approximateDistance: boolean;
+    cardWidth: number;
+    onQuestOpen?: (questId: string, position: number) => void;
+    header: React.ReactElement;
+    footer: React.ReactElement;
+    empty: React.ReactElement;
+};
+
+const questKeyExtractor = (quest: QuestListItem) => String(quest.id);
+
+/**
+ * Виртуализированный список каталога на телефоне в приложении. Отдельный компонент,
+ * а не хуки панели (#4371): на web эта ветка не живёт, и `renderItem` с ключами
+ * оставались в стартовом чанке каталога мёртвым кодом — хук нельзя вызвать по
+ * условию, компонент можно не смонтировать, и сборка web его выбрасывает.
+ */
+function QuestsNativeList({ styles, data, getQuestCityId, nearby, approximateDistance, cardWidth, onQuestOpen, header, footer, empty }: QuestsNativeListProps) {
+    const renderQuestItem = useCallback(({ item: quest, index }: ListRenderItemInfo<QuestListItem>) => (
+        <View style={styles.questVirtualizedItem}>
+            <QuestCard
+                clientOnly
+                styles={styles}
+                cityId={getQuestCityId(quest)}
+                quest={quest}
+                nearby={nearby}
+                approximateDistance={approximateDistance}
+                cardWidth={cardWidth}
+                index={index}
+                onOpen={onQuestOpen}
+            />
+        </View>
+    ), [approximateDistance, cardWidth, getQuestCityId, nearby, onQuestOpen, styles]);
+
+    return (
+        <FlatList
+            data={data}
+            keyExtractor={questKeyExtractor}
+            renderItem={renderQuestItem}
+            style={styles.questVirtualizedList}
+            contentContainerStyle={styles.questVirtualizedListContent}
+            ListHeaderComponent={header}
+            ListFooterComponent={footer}
+            ListEmptyComponent={empty}
+            keyboardShouldPersistTaps="handled"
+            initialNumToRender={4}
+            maxToRenderPerBatch={4}
+            updateCellsBatchingPeriod={50}
+            windowSize={5}
+            removeClippedSubviews={Platform.OS === 'android'}
+            showsVerticalScrollIndicator={false}
+            testID="quests-virtualized-list"
+        />
+    );
+}
+
 function QuestsContentPanel({
     styles,
     colors,
@@ -177,18 +241,18 @@ function QuestsContentPanel({
     // клал отдельный скрытый индекс статической сборки (`injectQuestLinksIndex`),
     // а не сама сетка; с переходом `/quests` на SSR этот индекс снят.
     const [visibleCount, setVisibleCount] = useState(QUEST_GRID_PAGE_SIZE);
-    const gridViewportHeightRef = useRef(0);
-    const gridContentHeightRef = useRef(0);
 
-    // Смена набора (город, фильтр, поиск) начинает окно заново — иначе после
-    // «все квесты» узкий срез рисовался бы с раздутым окном. Ключ — сама
-    // выборка, а не ссылка на массив: переключатель «Популярные» отдаёт новый
-    // массив того же набора, и по ссылке он схлопывал бы уже раскрытое окно.
+    // Смена набора (город, фильтр, поиск, сортировка) начинает окно заново —
+    // иначе после «все квесты» узкий срез рисовался бы с раздутым окном. Ключ —
+    // сама выборка, а не ссылка на массив: новый массив того же набора и порядка
+    // окно не схлопывает. Сортировка в ключе с #4371: окно сверх бюджета раскрыто
+    // кнопкой, и новый порядок начинается с первой порции.
     const catalogSelectionKey = [
         placeId ?? '',
         selectedCityId ?? '',
         appliedSearchTerm ?? searchQuery,
         isMapAreaActive ? 'area' : '',
+        activeSortOrder,
         questsAll.length,
     ].join('|');
     useEffect(() => {
@@ -200,57 +264,29 @@ function QuestsContentPanel({
         [questsAll, visibleCount],
     );
 
-    const revealMoreQuests = useCallback(() => {
-        setVisibleCount((current) => (
-            current >= questsAll.length ? current : current + QUEST_GRID_PAGE_SIZE
-        ));
-    }, [questsAll.length]);
-
-    // Сетка живёт не всегда (карта, отсутствие данных, пустая выборка); её высота
-    // тогда протухает, и layout скроллера раскрыл бы окно по высоте ПРЕЖНЕЙ сетки.
     const questsGridMounted = viewMode !== 'map' && dataLoaded && questsAll.length > 0;
-    useEffect(() => {
-        if (!questsGridMounted) gridContentHeightRef.current = 0;
-    }, [questsGridMounted]);
     // #2005: web-сетка кладёт карточку по треку своей измеренной ширины, native — по модели.
     const { gridRef: questsGridRef, onGridLayout, cardWidth: gridCardWidth } = useQuestGridCardWidth(questCardWidth, questsGridMounted);
+    // #4371: бюджет автораскрытия. Прокрутка сама раскрывает одну порцию на телефоне
+    // (сетка в одну колонку) и две на более широком экране; дальше — «Показать ещё»,
+    // иначе FAQ и указатель стран под сеткой уходят на десятки экранов вниз.
+    const autoRevealLimit = QUEST_GRID_PAGE_SIZE * (isMobile ? 1 : 2);
 
-    // Прокрутка — не единственный путь раскрытия: широкий экран, увеличенный масштаб
-    // или узкий срез укладывают окно целиком во вьюпорт, скролл-события тогда нет
-    // вовсе, и остаток каталога недостижим. Высоту берём с самой сетки, а НЕ из
-    // `onContentSizeChange`: react-native-web вешает его на `onLayout` внутреннего
-    // контейнера ScrollView, а тот из-за `flexGrow: 1` растянут ровно на вьюпорт, пока
-    // контент помещается, — рост внутри вьюпорта не даёт ни одного события.
-    // `styles.questsGrid` не растягивается, поэтому его `onLayout` приходит на каждое
-    // раскрытие. Проверка общая и зовётся из обоих обработчиков: общий ResizeObserver
-    // отдаёт вложенные узлы раньше скроллера, так что порядок событий ничего не решает.
-    // Рост ограничен размером набора — цикл конечен. Сетка меряется без шапки и
-    // SEO-блоков над ней, то есть «помещается» — оценка сверху: переоценка стоит одного
-    // лишнего шага окна, недооценки быть не может (сетка выше вьюпорта ⟹ скролл есть).
-    const maybeRevealWhenGridFits = useCallback(() => {
-        const viewportHeight = gridViewportHeightRef.current;
-        const contentHeight = gridContentHeightRef.current;
-        if (viewportHeight <= 0 || contentHeight <= 0) return;
-        if (contentHeight <= viewportHeight) revealMoreQuests();
-    }, [revealMoreQuests]);
+    const revealMoreQuests = useCallback(() => {
+        setVisibleCount((current) => (
+            current >= questsAll.length || current >= autoRevealLimit ? current : current + QUEST_GRID_PAGE_SIZE
+        ));
+    }, [autoRevealLimit, questsAll.length]);
 
+    // До #4371 окно росло и без прокрутки — когда сетка целиком помещалась во
+    // вьюпорт (широкий экран, масштаб, узкий срез) и скролл-события не было вовсе:
+    // иначе остаток каталога был недостижим. Теперь под сеткой всегда стоит
+    // «Показать ещё», остаток достижим без замера высот, и тот механизм снят.
     const handleGridScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-        gridViewportHeightRef.current = layoutMeasurement.height;
         const distanceToEnd = contentSize.height - (contentOffset.y + layoutMeasurement.height);
         if (distanceToEnd <= QUEST_GRID_REVEAL_DISTANCE) revealMoreQuests();
     }, [revealMoreQuests]);
-
-    const handleScrollerLayout = useCallback((event: LayoutChangeEvent) => {
-        gridViewportHeightRef.current = event.nativeEvent.layout.height;
-        maybeRevealWhenGridFits();
-    }, [maybeRevealWhenGridFits]);
-
-    const handleQuestsGridLayout = useCallback((event: LayoutChangeEvent) => {
-        gridContentHeightRef.current = event.nativeEvent.layout.height;
-        onGridLayout(event);
-        maybeRevealWhenGridFits();
-    }, [maybeRevealWhenGridFits, onGridLayout]);
 
     // #1826: заголовок, счётчик и пустые состояния обязаны жить по тому же
     // терму, что и список. Иначе на debounce-паузе шапка уже «поиск», а список
@@ -292,24 +328,6 @@ function QuestsContentPanel({
         (quest: QuestListItem) => quest.cityId || selectedCityId || '',
         [selectedCityId],
     );
-
-    const renderQuestItem = useCallback(({ item: quest, index }: ListRenderItemInfo<QuestListItem>) => (
-        <View style={styles.questVirtualizedItem}>
-            <QuestCard
-                clientOnly
-                styles={styles}
-                cityId={getQuestCityId(quest)}
-                quest={quest}
-                nearby={placeId === nearbyId && !!userLoc && !isMapAreaActive}
-                approximateDistance={getQuestLocationQuality(userLoc?.accuracyMeters) !== 'precise'}
-                cardWidth={questCardWidth}
-                index={index}
-                onOpen={onQuestOpen}
-            />
-        </View>
-    ), [getQuestCityId, isMapAreaActive, nearbyId, onQuestOpen, questCardWidth, placeId, styles, userLoc]);
-
-    const questKeyExtractor = useCallback((quest: QuestListItem) => String(quest.id), []);
 
     const selectedTheme = getQuestThemeById(parseThemeSelectionId(selectedCityId));
     const contentTitleText = searchActive
@@ -593,7 +611,7 @@ function QuestsContentPanel({
                         {listEmptyContent}
 
                         {dataLoaded && questsAll.length > 0 && (
-                            <View ref={questsGridRef} style={styles.questsGrid} onLayout={handleQuestsGridLayout} testID="quests-grid">
+                            <View ref={questsGridRef} style={styles.questsGrid} onLayout={onGridLayout} testID="quests-grid">
                                 {visibleQuests.map((quest, index) => (
                                     <QuestCard
                                         key={quest.id}
@@ -611,6 +629,19 @@ function QuestsContentPanel({
                             </View>
                         )}
 
+                        {dataLoaded && questsAll.length > QUEST_GRID_PAGE_SIZE && (
+                            <Suspense fallback={null}>
+                                <QuestsShowMore
+                                    visibleCount={visibleCount}
+                                    total={questsAll.length}
+                                    pageSize={QUEST_GRID_PAGE_SIZE}
+                                    onReveal={setVisibleCount}
+                                    gridRef={questsGridRef}
+                                    fullWidth={isMobile}
+                                />
+                            </Suspense>
+                        )}
+
                         {seoFaqSlot}
 
                         {searchActive ? null : footerSlot}
@@ -625,13 +656,15 @@ function QuestsContentPanel({
         return (
             <View style={styles.content} testID="quests-content">
                 {contentHeader}
-                <FlatList
+                <QuestsNativeList
+                    styles={styles}
                     data={dataLoaded ? questsAll : []}
-                    keyExtractor={questKeyExtractor}
-                    renderItem={renderQuestItem}
-                    style={styles.questVirtualizedList}
-                    contentContainerStyle={styles.questVirtualizedListContent}
-                    ListHeaderComponent={
+                    getQuestCityId={getQuestCityId}
+                    nearby={placeId === nearbyId && !!userLoc && !isMapAreaActive}
+                    approximateDistance={getQuestLocationQuality(userLoc?.accuracyMeters) !== 'precise'}
+                    cardWidth={questCardWidth}
+                    onQuestOpen={onQuestOpen}
+                    header={
                         <>
                             {mobileTitleBlock}
                             {conditionsRow}
@@ -640,16 +673,8 @@ function QuestsContentPanel({
                             {seoIntroSlot}
                         </>
                     }
-                    ListFooterComponent={<>{seoFaqSlot}{searchActive ? null : footerSlot}</>}
-                    ListEmptyComponent={listEmptyContent}
-                    keyboardShouldPersistTaps="handled"
-                    initialNumToRender={4}
-                    maxToRenderPerBatch={4}
-                    updateCellsBatchingPeriod={50}
-                    windowSize={5}
-                    removeClippedSubviews={Platform.OS === 'android'}
-                    showsVerticalScrollIndicator={false}
-                    testID="quests-virtualized-list"
+                    footer={<>{seoFaqSlot}{searchActive ? null : footerSlot}</>}
+                    empty={listEmptyContent}
                 />
             </View>
         );
@@ -671,7 +696,6 @@ function QuestsContentPanel({
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             onScroll={handleGridScroll}
-            onLayout={handleScrollerLayout}
             scrollEventThrottle={QUEST_GRID_SCROLL_THROTTLE}
             testID="quests-content"
         >

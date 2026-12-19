@@ -215,11 +215,11 @@ function QuestsSeoIntroFaq({
               style={styles.scenarioLink}
               testID="quests-seo-scenario-link"
             >
-              <Feather name="printer" size={14} color={colors.primary} aria-hidden />
+              <Feather name="printer" size={14} color={colors.primaryText} aria-hidden />
               <Text style={styles.scenarioLinkText} testID="quests-seo-scenario-link-text">
                 {i18nT('quests:screens.tabs.QuestsSeoIntroFaq.scenarioLink')}
               </Text>
-              <Feather name="arrow-right" size={14} color={colors.primary} aria-hidden />
+              <Feather name="arrow-right" size={14} color={colors.primaryText} aria-hidden />
             </Pressable>
           </Link>
         </View>
@@ -318,7 +318,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>, isMobile: bool
     leadToggleText: {
       fontSize: 14,
       fontWeight: '600',
-      color: colors.primary,
+      color: colors.primaryText,
     },
     scenarioLink: {
       flexDirection: 'row',
@@ -332,7 +332,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>, isMobile: bool
     scenarioLinkText: {
       fontSize: isMobile ? 14 : 15,
       fontWeight: '700',
-      color: colors.primary,
+      color: colors.primaryText,
     },
     faq: {
       gap: isMobile ? 12 : 16,

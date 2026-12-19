@@ -208,7 +208,7 @@ export function ModalFooter({
             border: `1px solid ${MODAL_COLORS.primary}`,
             borderRadius: '12px',
             backgroundColor: MODAL_COLORS.surface,
-            color: MODAL_COLORS.primary,
+            color: MODAL_COLORS.primaryText,
             fontSize: '15px',
             fontWeight: 600,
             cursor: (isSaving || validationErrors.length > 0) ? 'not-allowed' : 'pointer',

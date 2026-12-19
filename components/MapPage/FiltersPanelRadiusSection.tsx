@@ -270,7 +270,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
         )}
         <CatalogEntryLinks current="map" />
         <LinkPressable href="/quests/map" testID="map-quests-map-link" style={{ minHeight: DESIGN_TOKENS.touchTarget.minHeight, justifyContent: 'center' }}>
-          <Text style={[styles.sectionHint, { color: colors.primary }]}>{i18nT('map:placeSearch.questsMap')}</Text>
+          <Text style={[styles.sectionHint, { color: colors.primaryText }]}>{i18nT('map:placeSearch.questsMap')}</Text>
         </LinkPressable>
       </View>
 

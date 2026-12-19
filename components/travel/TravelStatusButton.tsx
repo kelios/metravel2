@@ -328,7 +328,7 @@ export default function TravelStatusButton({
     btnText: {
       fontSize: 15,
       fontWeight: '600',
-      color: current ? colors.primary : colors.primaryText,
+      color: colors.primaryText,
     },
     // #3192: нажимаемая рамка чипа `sm`. Сама она прозрачна и держит 44 px, а
     // отрицательные поля возвращают ряду действий высоту чипа: соседи по ряду —

@@ -411,7 +411,7 @@ export function useStableContentRenderConfig({
           alignItems: 'flex-end',
         },
         markerTextStyle: {
-          color: colors.primary,
+          color: colors.primaryText,
           fontSize: baseFontSize,
           lineHeight: Math.round(baseFontSize * 1.6),
           fontWeight: '600',
@@ -430,14 +430,14 @@ export function useStableContentRenderConfig({
           alignItems: 'flex-start',
         },
         markerTextStyle: {
-          color: colors.primary,
+          color: colors.primaryText,
           fontSize: baseFontSize,
           lineHeight: Math.round(baseFontSize * 1.6),
           fontWeight: '600',
         },
       },
     }),
-    [baseFontSize, colors.primary, handleLinkPress]
+    [baseFontSize, colors.primaryText, handleLinkPress]
   )
 
   return {
