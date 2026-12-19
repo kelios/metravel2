@@ -186,6 +186,27 @@ describe('usePlacesCatalogController — бюджет запросов ката�
     }
   })
 
+  it('keeps the complete map address for a click before the session is known (#4119)', async () => {
+    const place = { id: '2913', title: 'Place', latNumber: 53.42, lngNumber: 29.69 } as CatalogPlace
+    const fetchMarker = jest.mocked(fetchPublicCatalogMarker)
+    fetchMarker.mockClear()
+    mockPush.mockClear()
+    useAuthStore.setState({ authReady: false, isAuthenticated: false, userId: null })
+    try {
+      const { result } = await renderController()
+      await settle()
+      await act(() => result.current.openOnMap(place))
+      await settle()
+      expect(fetchMarker).not.toHaveBeenCalled()
+      expect(mockPush).toHaveBeenCalledTimes(1)
+      expect(mockPush).toHaveBeenLastCalledWith({
+        pathname: '/map', params: expect.objectContaining({ placeId: '2913', lat: '53.42', lng: '29.69', focusPlace: '1' }),
+      })
+    } finally {
+      await act(() => useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null }))
+    }
+  })
+
   // #3706: открытое обсуждение в адресе читает экран один раз и отдаёт карточкам
   // номер точки; мусор в ключе обсуждения ничего не открывает.
   it('reads the open discussion from the address once for the whole catalog', async () => {

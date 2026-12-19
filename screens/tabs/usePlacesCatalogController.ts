@@ -321,15 +321,17 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   // основной материал места из ответа каталога.
   const openOnMap = useCallback((place: CatalogPlace, source?: CatalogPlaceMapSource) => {
     if (!hasCatalogPlaceCoordinates(place)) return
-    trackAction('open_map')
     pendingMapOpen.current?.abort()
     const auth = useAuthStore.getState()
-    const navigate = (target: CatalogPlace, publicEligible: boolean) => router.push({
-      pathname: '/map',
-      params: buildPublicCatalogPlaceMapParams(target, source, publicEligible),
-    })
-    if (!auth.authReady) return
-    if (source) return navigate(place, false)
+    // Counted only when the map really opens: a signed-in click can still end in
+    // the unavailable-link toast or be superseded by the next click.
+    const navigate = (target: CatalogPlace, publicEligible: boolean) => {
+      trackAction('open_map')
+      router.push({ pathname: '/map', params: buildPublicCatalogPlaceMapParams(target, source, publicEligible) })
+    }
+    // Until the session is known, the card keeps its complete (pre-#4119) address:
+    // it carries only what this card already shows and needs no verification.
+    if (source || !auth.authReady) return navigate(place, false)
     if (!auth.isAuthenticated) return navigate(place, true)
     if (!auth.userId) return
     const expectedId = auth.userId

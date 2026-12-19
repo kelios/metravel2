@@ -3,7 +3,9 @@ import { act, renderHook } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-import { fetchPlacesCatalog } from '@/api/places'
+import { ApiError } from '@/api/clientErrors'
+import { fetchPlacesCatalog, fetchPublicCatalogMarker } from '@/api/places'
+import { useAuthStore } from '@/stores/authStore'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import { usePlacesCatalogController } from '@/screens/tabs/usePlacesCatalogController'
 import { getInterestingCategoryCollections } from '@/screens/tabs/PlacesScreen.helpers'
@@ -12,7 +14,12 @@ import type { CatalogPlace, PlacesCatalogPage } from '@/utils/placesCatalog'
 const mockRouter = { push: jest.fn(), setParams: jest.fn() }
 let mockParams: Record<string, string> = {}
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useRouter: () => mockRouter }))
-jest.mock('@/api/places', () => ({ fetchPlacesCatalog: jest.fn(), fetchPlacesCatalogCategoryGroups: jest.fn(async () => ({})) }))
+jest.mock('@/api/places', () => ({
+  fetchPlacesCatalog: jest.fn(),
+  fetchPlacesCatalogCategoryGroups: jest.fn(async () => ({})),
+  fetchPublicCatalogMarker: jest.fn(),
+  PrivateCatalogMarkerError: jest.requireActual('@/api/places').PrivateCatalogMarkerError,
+}))
 jest.mock('@/utils/analytics', () => ({ sendAnalyticsEvent: jest.fn() }))
 
 const place = { id: 'public-1', latNumber: 53, lngNumber: 27, title: 'Private title', address: 'Private address' } as CatalogPlace
@@ -135,6 +142,31 @@ test('an inactive kept-mounted tab cannot emit; returning counts a new opening a
   await act(() => result.current.openOnMap(place))
   expect(events('places_catalog_opened')).toHaveLength(2)
   expect(events('places_catalog_open_map').map(([, params]) => params?.first_action)).toEqual([1, 1])
+})
+
+test('a signed-in click that cannot open the map is not counted as an opening (#4119)', async () => {
+  const fetchMarker = jest.mocked(fetchPublicCatalogMarker)
+  const numericPlace = { ...place, id: '2913' }
+  const initialAuth = useAuthStore.getState()
+  useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '101' })
+  try {
+    const { result } = await renderController()
+    fetchMarker.mockRejectedValueOnce(new ApiError(404, 'Blocked marker'))
+    await act(() => result.current.openOnMap(numericPlace))
+    await settle()
+    expect(mockRouter.push).not.toHaveBeenCalled()
+    expect(events('places_catalog_open_map')).toHaveLength(0)
+
+    fetchMarker.mockResolvedValueOnce(numericPlace)
+    await act(() => result.current.openOnMap(numericPlace))
+    await settle()
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/map', params: { placeId: '2913' } })
+    expect(events('places_catalog_open_map')).toHaveLength(1)
+  } finally {
+    await act(() => useAuthStore.setState({
+      authReady: initialAuth.authReady, isAuthenticated: initialAuth.isAuthenticated, userId: initialAuth.userId,
+    }))
+  }
 })
 
 test('refocusing with a different URL waits for restored search state before reporting a result', async () => {
