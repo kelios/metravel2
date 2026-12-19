@@ -54,7 +54,7 @@ import PlacesSortMenu from './PlacesSortMenu'
 
 const DepartureOriginPicker = React.lazy(() => import('@/components/listTravel/DepartureOriginPicker'))
 const DepartureOriginSync = React.lazy(() =>
-  import('@/components/listTravel/DepartureOriginPicker').then(({ DepartureOriginSync }) => ({ default: DepartureOriginSync })))
+  Promise.resolve(import('@/components/listTravel/DepartureOriginPicker')).then(({ DepartureOriginSync }) => ({ default: DepartureOriginSync })))
 
 const CatalogPlacesMap = React.lazy(() =>
   Promise.resolve(import('@/components/MapPage/TravelMap')).then(({ TravelMap }) => ({ default: TravelMap })),
