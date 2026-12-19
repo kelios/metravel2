@@ -54,5 +54,12 @@ Disallow: /
 # address that only a client-side script in app/+html.tsx forwards, and
 # "returnTo" is a back-link hint. The rendered HTML is "/" or the clean page.
 Clean-param: param&returnTo /
+# #4361: "search" filters a list on the client; every page that reads it
+# (/, /travelsby, /quests, /map) points rel=canonical to the clean address, so
+# the prefix "/" is the whole site on purpose. /search? stays closed above.
+Clean-param: search /
+# The route book keeps one page: "from"/"stop" open it at a point and
+# "profile" picks the print layout; rel=canonical is the clean /books/<slug>.
+Clean-param: from&stop&profile /books/
 
 Sitemap: https://metravel.by/sitemap.xml

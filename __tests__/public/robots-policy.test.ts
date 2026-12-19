@@ -114,7 +114,20 @@ describe('public/robots.txt crawler policy', () => {
   // #2933: Yandex reads Clean-param across groups; "param" (the pre-SPA
   // /?param=<slug> address) and "returnTo" (back-link hint) never change the
   // served page, so those URLs are glued to the clean one.
-  it('declares a single Clean-param for param and returnTo on every path', () => {
-    expect(cleanParamLines).toEqual(['Clean-param: param&returnTo /'])
+  // #4361: "search" on list pages and the route-book point/layout parameters
+  // keep the canonical page; Yandex held /?search=…, /books/…?from=&stop= and
+  // ?profile= as separate addresses.
+  it('declares Clean-param for param/returnTo, search and the route-book parameters', () => {
+    expect(cleanParamLines).toEqual([
+      'Clean-param: param&returnTo /',
+      'Clean-param: search /',
+      'Clean-param: from&stop&profile /books/',
+    ])
+  })
+
+  it('keeps the parameterised /search closed instead of glued by Clean-param', () => {
+    expect(cleanParamLines.some((line) => /\s\/search/.test(line))).toBe(false)
+    expect(isBlocked('Yandex', '/search?q=minsk')).toBe(true)
+    expect(isBlocked('Yandex', '/search')).toBe(false)
   })
 })
