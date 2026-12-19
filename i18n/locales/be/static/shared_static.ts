@@ -275,6 +275,6 @@ export const sharedStaticResources = {
   "catalog.countrySearch": "Знайсці краіну",
   "catalog.countrySearchEmpty": "Няма краін, якія адпавядаюць запыту",
   "travelGallery.manualFrame": "Фота {{current}} з {{total}}",
-  "travelWeather.firstMapPointForecast": "Прагноз для першага пункта на карце · {{location}}",
+  "travelWeather.firstMapPointForecast": "Прагноз для першай кропкі на карце · {{location}}",
   "travelWeather.selectedForecast": "Прагноз для выбранай кропкі · {{location}}",
 } as const
