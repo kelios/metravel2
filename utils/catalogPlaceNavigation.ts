@@ -82,6 +82,6 @@ export const hasCatalogPlaceCoordinates = (place: Pick<CatalogPlace, 'latNumber'
  * Адрес карты с фокусом на точке — тот же, что у `router.push({ pathname: '/map', params })`.
  * Координаты у места каталога есть всегда: без них `mapCatalogItem` запись отбрасывает.
  */
-export function buildCatalogPlaceMapHref(place: CatalogPlace, publicEligible = false): string {
-  return `/map?${new URLSearchParams(buildPublicCatalogPlaceMapParams(place, undefined, publicEligible)).toString()}`
+export function buildCatalogPlaceMapHref(place: CatalogPlace): string {
+  return `/map?${new URLSearchParams(buildCatalogPlaceMapParams(place)).toString()}`
 }
