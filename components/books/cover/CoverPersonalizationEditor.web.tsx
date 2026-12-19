@@ -74,7 +74,7 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
   useEffect(()=>{
     if(selection!=='custom'||!font)return;
     let cancelled=false;
-    void import('@/services/book/readyBooks/marckFontAdapter').then(
+    void Promise.resolve(import('@/services/book/readyBooks/marckFontAdapter')).then(
       module=>{if(!cancelled)setCoverage({font,characters:module.approvedCoverCharacterSet(font)});},
       ()=>{if(!cancelled)setCoverage({font,characters:null});},
     );
