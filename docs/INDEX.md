@@ -129,7 +129,9 @@
 `docs/design/**` — нормативные макеты отдельных экранов, на которые ссылается
 `Design evidence` в карточках борда: `QUEST_COVER_TILE_SQUARE_VARIANT.md`,
 `QUEST_REVIEW_FILTER_1792.md`, `contact-feedback-success.md`,
-`userpoints-map-settings-1787.md`.
+`userpoints-map-settings-1787.md`, `games-in-trip.md` и `games-round.md` (игры в
+дорогу: карточка занятия, блок «В дорогу», игровой экран; моки —
+`games-in-trip-390.svg`, `games-in-trip-1440.svg`, `games-round-390.svg`).
 
 `docs/design/travel-memory-books-v1/owner-selection-2026-10-30.md` —
 подтверждённый владельцем состав белорусской книги, связь с точками и статьями
