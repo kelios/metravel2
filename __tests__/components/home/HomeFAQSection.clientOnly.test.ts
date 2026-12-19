@@ -19,6 +19,11 @@ describe('HomeFAQSection clientOnly (#4304)', () => {
     expect(source).not.toMatch(/useResponsive\(/)
   })
 
+  it('uses the live viewport for its container padding before the first paint', () => {
+    const source = read('components/home/HomeFAQSection.tsx')
+    expect(source).toMatch(/<ResponsiveContainer\b[^>]*\bclientOnly(?:\s|>)/)
+  })
+
   it('stays behind the web lazy boundary, so clientOnly cannot mismatch SSR', () => {
     const web = read('components/home/homeDeferredSections.web.tsx')
     expect(web).toMatch(/export const HomeFAQSection = lazy\(\(\) => import\('\.\/HomeFAQSection'\)\)/)

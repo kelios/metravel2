@@ -144,7 +144,7 @@ function HomeFAQSection() {
 
   return (
     <View style={styles.band} testID="home-faq">
-      <ResponsiveContainer maxWidth="xl" padding>
+      <ResponsiveContainer clientOnly maxWidth="xl" padding>
         <View style={styles.header}>
           <View style={styles.eyebrow}>
             <Feather
