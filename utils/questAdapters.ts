@@ -26,6 +26,7 @@ import { isQuestNumericLiteral, parseQuestNumber } from '@/utils/questNumericAns
 import { normalize } from '@/utils/questAnswerNormalization';
 import { devError } from '@/utils/logger';
 import { getQuestAgeCategory, type QuestAgeCategory } from '@/utils/questAudience';
+import { readQuestTransportMode } from '@/utils/questTransportMode';
 import {
     buildQuestCountModel,
     type QuestCountModel,
@@ -442,6 +443,11 @@ export function adaptStep(apiStep: ApiQuestStep, contentLocale: string = QUEST_S
     // прогрессе используется строковый, а эндпоинт отметки точки принимает
     // только `pk`. Раньше PK терялся здесь, поэтому его пришлось пробросить.
     const numericId = Number(apiStep.id);
+    // #4188: only a mode the payload already carries. No field → no split.
+    const transportMode = readQuestTransportMode(
+        (apiStep as { transport_mode?: unknown }).transport_mode
+            ?? (apiStep as { transportMode?: unknown }).transportMode,
+    );
 
     return {
         id: String(apiStep.step_id ?? apiStep.id),
@@ -462,6 +468,7 @@ export function adaptStep(apiStep: ApiQuestStep, contentLocale: string = QUEST_S
         inputType: resolveStepInputType(answerType, answerValue, apiStep.input_type),
         poiInfo: adaptPoiInfo(apiStep),
         pointRole: adaptPointRole(apiStep),
+        ...(transportMode ? { transportMode } : {}),
     };
 }
 

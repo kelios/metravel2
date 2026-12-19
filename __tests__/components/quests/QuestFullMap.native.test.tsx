@@ -88,8 +88,8 @@ describe('QuestFullMap native marker status', () => {
     expect(html).toContain('var rawWaypointPoints =');
     expect(html).toContain('rawWaypointPoints.filter(isValidLatLng)');
     expect(html).toContain('var rawRouteTrack =');
-    expect(html).toContain('routeIsRouted ? 5 : 4');
-    expect(html).toContain("dashArray: routeIsRouted ? null : '8 10'");
+    expect(html).toContain("routeLineKind === 'routed' ? 5 : 4");
+    expect(html).toContain("dashArray: routeLineKind === 'fallback' ? '8 10' : null");
     expect(html).toContain('}).setView(initialCenter');
     expect(html).toContain('function hasStableMapSize()');
     expect(html).toContain('function ensureTileLayer()');

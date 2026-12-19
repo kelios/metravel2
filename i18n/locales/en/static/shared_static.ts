@@ -2,6 +2,8 @@ export const sharedStaticResources = {
   "newsCatalog.singleResult": "1 result",
   "newsCatalog.guidesLink": "Guides and routes",
   "appDownload.page.offlineHeading": "Before you go: what works offline",
+  "appDownload.page.offlineNativePath": "In the iOS or Android app, sign in and open {{profile}} → {{settings}} → {{library}}.",
+  "appDownload.page.offlineWebPath": "On the website, open the offline library in the same browser you used to save the material. It is separate from the app’s library.",
   "appDownload.page.offlineInstructions": "Open the article, route or quest you want and select “{{save}}” (for a quest, “{{download}}”) if the option is available. Wait for the download, then check the copy in “{{library}}” with your device offline.",
   "appDownload.page.offlineMapLimit": "Saved route points are not the full map. Loading new areas and planning new routes requires an internet connection.",
   "history.recentOnThisDevice": "Recently opened on this device",

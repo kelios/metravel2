@@ -340,3 +340,43 @@ describe('quest Valhalla routes across the public ten-location limit', () => {
     expect(mockedValhallaRoute).not.toHaveBeenCalled()
   })
 })
+
+describe('verified geometry for an optional driving-quest walking segment', () => {
+  const anchors = [
+    { lng: 18.800052, lat: 54.606889 },
+    { lng: 18.812898, lat: 54.600008 },
+    { lng: 18.807726, lat: 54.59538 },
+  ]
+  const rawTrack = [[18.80002, 54.60688], [18.81289, 54.6], [18.80779, 54.59543]]
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  it('keeps the original path without stitching exact coordinates onto provider endpoints', async () => {
+    mockedServerRoute.mockResolvedValue(makeResponse({
+      geometry: rawTrack, provider: 'ors', is_optimal: true, distance_m: 2116, warnings: [],
+    }))
+    const route = await buildQuestRouteGeometry(anchors, { requireVerifiedShape: true })
+    expect(route).toMatchObject({ source: 'routed', track: rawTrack, distanceM: 2116 })
+    expect(mockedValhallaRoute).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { geometry: [[18.79, 54.60688], ...rawTrack.slice(1)] },
+    { geometry: [rawTrack[0], rawTrack[2]] },
+    { geometry: [rawTrack[0], null, ...rawTrack.slice(1)] },
+    { geometry: [rawTrack[0], ['18.807', 54.604], ...rawTrack.slice(1)] },
+    { geometry: [rawTrack[0], [18.807, 96], ...rawTrack.slice(1)] },
+    { geometry: [rawTrack[0], [18.807], ...rawTrack.slice(1)] },
+    { warnings: [{ code: 'snap', message: 'detached waypoint' }] },
+    { is_optimal: null },
+  ])('does not publish an unverified shape or consult an unverified fallback', async (override) => {
+    mockedServerRoute.mockResolvedValue(makeResponse({
+      geometry: rawTrack, provider: 'ors', is_optimal: true, warnings: [], ...override,
+    }))
+    const route = await buildQuestRouteGeometry(anchors, { requireVerifiedShape: true })
+    expect(route.source).toBe('direct')
+    expect(mockedValhallaRoute).not.toHaveBeenCalled()
+  })
+})

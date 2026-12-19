@@ -2,6 +2,8 @@ export const sharedStaticResources = {
   "newsCatalog.singleResult": "1 wynik",
   "newsCatalog.guidesLink": "Przewodniki i trasy",
   "appDownload.page.offlineHeading": "Przed wyjazdem: co działa offline",
+  "appDownload.page.offlineNativePath": "W aplikacji na iOS lub Androida zaloguj się i otwórz: {{profile}} → {{settings}} → {{library}}.",
+  "appDownload.page.offlineWebPath": "Na stronie otwórz bibliotekę offline w tej samej przeglądarce, w której zapisano materiał. Jest ona oddzielna od biblioteki w aplikacji.",
   "appDownload.page.offlineInstructions": "Otwórz wybrany artykuł, trasę lub quest i wybierz „{{save}}” (w queście: „{{download}}”), jeśli opcja jest dostępna. Zaczekaj na pobranie i sprawdź kopię w sekcji „{{library}}” bez dostępu do sieci.",
   "appDownload.page.offlineMapLimit": "Zapisane punkty trasy to nie cała mapa. Do wczytywania nowych obszarów i wyznaczania nowych tras potrzebny jest internet.",
   "history.recentOnThisDevice": "Ostatnio otwierane na tym urządzeniu",

@@ -53,7 +53,7 @@ jest.mock('@/components/settings/AccountSection', () => mockSection('section-acc
 jest.mock('@/components/settings/DataManagementSection', () => mockSection('section-data-management'))
 jest.mock('@/components/settings/DataOwnershipSection', () => mockSection('section-data-ownership'))
 jest.mock('@/components/settings/NotificationSettingsSection', () => mockSection('section-notifications'))
-jest.mock('@/components/settings/OfflineSettingsSection', () => mockSection('section-offline'))
+jest.mock('@/hooks/useOfflineCatalog', () => ({ useOfflineCatalog: () => ({ summary: { packageCount: 0 } }) }))
 jest.mock('@/components/settings/BiometricSection', () => mockSection('section-biometric'))
 jest.mock('@/components/settings/NavCardSection', () => mockSection('section-nav-card'))
 jest.mock('@/components/settings/LanguageSection', () => mockSection('section-language'))
@@ -71,7 +71,6 @@ const ACCOUNT_ONLY_SECTIONS = [
   'section-data-management',
   'section-data-ownership',
   'section-notifications',
-  'section-offline',
   'section-biometric',
   'section-nav-card',
 ]
@@ -96,6 +95,7 @@ describe('гостевые «Настройки» приложения (#3530)',
     expect(screen.getByTestId('settings-guest')).toBeTruthy()
     expect(screen.getByText(i18nT('profile:app.tabs.settings.privatnost_i_dannye_1e79e641'))).toBeTruthy()
     expect(screen.getByText(i18nT('common:appTelemetry.improveTitle'))).toBeTruthy()
+    expect(screen.queryByRole('button', { name: i18nT('offline:settingsTitle') })).toBeNull()
     for (const testID of ACCOUNT_ONLY_SECTIONS) expect(screen.queryByTestId(testID)).toBeNull()
     // Просьба войти остаётся под секцией согласия и ведёт обратно в «Настройки».
     await fireEvent.press(screen.getByText(i18nT('profile:app.tabs.settings.voyti_41ef2155')))
@@ -141,4 +141,12 @@ describe('гостевые «Настройки» приложения (#3530)',
     }
     expect(screen.getAllByTestId('app-telemetry-toggle')).toHaveLength(1)
   })
+  it.each(['ios', 'android'] as const)('signed-in %s settings open the actual offline library route', async (os) => {
+    Platform.OS = os
+    Object.assign(mockAuth, { isAuthenticated: true, username: 'Synthetic QA', userId: '7' })
+    const screen = await render(<SettingsScreen />)
+    await fireEvent.press(screen.getByRole('button', { name: i18nT('offline:settingsTitle') }))
+    expect(mockPush).toHaveBeenCalledWith('/offline')
+  })
+
 })

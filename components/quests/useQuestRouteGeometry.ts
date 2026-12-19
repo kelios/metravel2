@@ -32,9 +32,9 @@ export const hasRoutedQuestTrack = (track?: LngLat[], source?: string) =>
 
 export function useQuestRouteGeometry(
   steps: QuestRoutePoint[],
-  options: { closeLoop?: boolean; routeMode?: QuestRouteMode; enabled?: boolean } = {},
+  options: { closeLoop?: boolean; routeMode?: QuestRouteMode; enabled?: boolean; requireVerifiedShape?: boolean } = {},
 ): QuestRouteGeometryState {
-  const { closeLoop = false, routeMode = 'foot', enabled = true } = options;
+  const { closeLoop = false, routeMode = 'foot', enabled = true, requireVerifiedShape = false } = options;
   // Кольцевой квест (тег `loop`): к точкам добавляется стартовая, чтобы роутер
   // проложил обратный сегмент «финиш → старт» и трек замкнулся.
   const validPoints = getQuestRoutePoints(steps);
@@ -48,7 +48,7 @@ export function useQuestRouteGeometry(
   );
 
   const directTrack = useMemo(() => getQuestDirectRouteTrack(points), [points]);
-  const routeKey = `${enabled ? 'enabled' : 'disabled'}:${routeMode}:${pointsKey}`;
+  const routeKey = `${enabled ? 'enabled' : 'disabled'}:${routeMode}:${requireVerifiedShape ? 'verified' : 'normal'}:${pointsKey}`;
 
   const initialState = (): QuestRouteGeometryState => {
     if (!enabled || directTrack.length < 2) return emptyState;
@@ -92,7 +92,7 @@ export function useQuestRouteGeometry(
     const controller = new AbortController();
     let cancelled = false;
 
-    buildQuestRouteGeometry(points, { signal: controller.signal, routeMode })
+    buildQuestRouteGeometry(points, { signal: controller.signal, routeMode, ...(requireVerifiedShape ? { requireVerifiedShape } : {}) })
       .then((result) => {
         if (cancelled) return;
         setState({ key: routeKey, route: {
@@ -112,7 +112,7 @@ export function useQuestRouteGeometry(
       cancelled = true;
       controller.abort();
     };
-  }, [directTrack, points, routeMode, enabled, routeKey]);
+  }, [directTrack, points, routeMode, enabled, routeKey, requireVerifiedShape]);
 
   // Effects run after render. Never briefly expose a previous quest/mode's
   // distance or track while the new route is being calculated.

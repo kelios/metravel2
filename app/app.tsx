@@ -1,11 +1,12 @@
 import { memo, useMemo, type ComponentProps } from 'react'
-import { Image, ScrollView, StatusBar, StyleSheet, View, type ViewStyle } from 'react-native'
+import { Image, Platform, ScrollView, StatusBar, StyleSheet, View, type ViewStyle } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import CustomHeader from '@/components/layout/CustomHeader'
 import AppStoreButtons from '@/components/appDownload/AppStoreButtons'
 import { Heading, Body, Caption, Eyebrow } from '@/components/ui/Typography'
+import LinkPressable from '@/components/ui/LinkPressable'
 import { useResponsive } from '@/hooks/useResponsive'
 import { APP_DOWNLOAD_LAYOUT, APP_DOWNLOAD_WIDE_MIN_WIDTH } from '@/components/appDownload/appDownloadLayout'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
@@ -16,6 +17,8 @@ import { webTouchScrollStyle } from '@/utils'
 import { translate as i18nT } from '@/i18n'
 import { routeMetadata } from '@/utils/seoRoutes/routeMetadata'
 import AppDownloadJsonLd from '@/components/appDownload/AppDownloadJsonLd'
+import { webStyle } from '@/utils/webProps'
+import { DEFAULT_STICKY_HEADER_HEIGHT } from '@/utils/sectionScrollOffset'
 
 // 320×320 WebP (3,6 КБ) вместо мастера иконки для сторов 1024×1024 PNG (303 КБ):
 // здесь она рисуется в 96 px. Мастер остаётся только для сборки приложения (app.json).
@@ -121,10 +124,17 @@ function AppDownloadScreen() {
           </View>
         </View>
 
-        <View style={styles.section}>
+        <View nativeID="offline" style={[styles.section, styles.offlineSection]}>
           <Heading level={2} align="center" color={colors.text}>
             {i18nT('sharedStatic:appDownload.page.offlineHeading')}
           </Heading>
+          <Body color={colors.textMuted}>
+            {i18nT('sharedStatic:appDownload.page.offlineNativePath', {
+              profile: i18nT('navigationStatic:breadcrumb.profile'),
+              settings: i18nT('profile:components.screens.profile.ProfileSectionsHub.items.settings.title'),
+              library: i18nT('offline:settingsTitle'),
+            })}
+          </Body>
           <Body color={colors.textMuted}>
             {i18nT('sharedStatic:appDownload.page.offlineInstructions', {
               save: i18nT('offline:saveOffline'),
@@ -135,6 +145,16 @@ function AppDownloadScreen() {
           <Body color={colors.textMuted}>
             {i18nT('sharedStatic:appDownload.page.offlineMapLimit')}
           </Body>
+          {Platform.OS === 'web' && (
+            <>
+              <Body color={colors.textMuted}>
+                {i18nT('sharedStatic:appDownload.page.offlineWebPath')}
+              </Body>
+              <LinkPressable href="/offline" style={styles.offlineWebLink}>
+                <Body color={colors.primaryText} variant="strong">{i18nT('offline:settingsTitle')}</Body>
+              </LinkPressable>
+            </>
+          )}
         </View>
 
         {/* How to install */}
@@ -258,6 +278,14 @@ const createStyles = (colors: ThemedColors) => {
       flexDirection: 'row' as const,
       alignItems: 'flex-start' as const,
       gap: spacing.md,
+    },
+    offlineSection: Platform.OS === 'web'
+      ? webStyle({ scrollMarginTop: DEFAULT_STICKY_HEADER_HEIGHT + spacing.md })
+      : {},
+    offlineWebLink: {
+      minHeight: 44,
+      alignSelf: 'flex-start',
+      justifyContent: 'center',
     },
     stepNumber: {
       width: 36,

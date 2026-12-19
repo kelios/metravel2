@@ -22,6 +22,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler';
 import { buildQuestOfflineMapGeoJSON, buildQuestOfflineMapGpx } from './questOfflineMapExport';
 import { buildQuestRouteGeometry, closeQuestRouteLoop, type QuestRouteMode } from './questRouteGeometry';
+import { questPointsMapStatus, type QuestMapRouteMode } from './questMapPresentation';
 import { hasRoutedQuestTrack, useQuestRouteGeometry, type QuestRouteGeometryState } from './useQuestRouteGeometry';
 import { saveAndShareQuestMapPng } from './questNativeMapPng';
 import {
@@ -61,7 +62,12 @@ const formatRouteDistance = (meters: number) => {
     return formatDistanceMeters(meters, ROUTE_DISTANCE_FORMAT);
 };
 
-const getRouteStatusText = (route: QuestRouteGeometryState, routeMode: QuestRouteMode) => {
+const getRouteStatusText = (
+    route: QuestRouteGeometryState,
+    routeMode: QuestMapRouteMode,
+    walkTailMeters?: number | null,
+) => {
+    if (routeMode === 'points') return questPointsMapStatus(walkTailMeters);
     if (route.status === 'loading') {
         return routeMode === 'bike'
             ? i18nT('quests:components.quests.QuestFullMap.routeStatus.bikeLoading')
@@ -80,6 +86,8 @@ const getRouteStatusText = (route: QuestRouteGeometryState, routeMode: QuestRout
     return i18nT('quests:components.quests.QuestFullMap.dobavte_minimum_dve_tochki_dlya_marshruta_1653582f');
 };
 
+const EMPTY_QUEST_ROUTE_TRACK: [number, number][] = [];
+
 function QuestFullMap({
     steps,
     height = 520,
@@ -92,6 +100,8 @@ function QuestFullMap({
     closeLoop = false,
     routeMode = 'foot',
     sharedRoute,
+    walkTailTrack = null,
+    walkTailMeters = null,
 }: {
     steps: QuestStepPoint[];
     height?: number;
@@ -103,8 +113,11 @@ function QuestFullMap({
     pointerFrozen?: boolean;
     /** Кольцевой квест (тег `loop`): маршрут замыкается сегментом «финиш → старт». */
     closeLoop?: boolean;
-    routeMode?: QuestRouteMode;
+    routeMode?: QuestMapRouteMode;
     sharedRoute?: QuestRouteGeometryState;
+    /** [lng, lat] of a verified walking tail. Empty means markers only. */
+    walkTailTrack?: readonly [number, number][] | null;
+    walkTailMeters?: number | null;
 }) {
     const [isLoading, setIsLoading] = useState(true);
     const [exportMenuVisible, setExportMenuVisible] = useState(false);
@@ -172,25 +185,38 @@ function QuestFullMap({
         [points],
     );
 
-    const localRoute = useQuestRouteGeometry(points, { closeLoop, routeMode, enabled: !sharedRoute });
+    const pointsOnly = routeMode === 'points';
+    const geometryMode: QuestRouteMode = routeMode === 'bike' ? 'bike' : 'foot';
+    const localRoute = useQuestRouteGeometry(points, {
+        closeLoop,
+        routeMode: geometryMode,
+        enabled: !sharedRoute && !pointsOnly,
+    });
     const routeGeometry = sharedRoute ?? localRoute;
-    const routeIsRouted = hasRoutedQuestTrack(routeGeometry.track, routeGeometry.source);
-    const routeStatusText = getRouteStatusText(routeGeometry, routeMode);
-    const routeLineTrack = routeGeometry.track.length >= 2
-        ? routeGeometry.track
-        : points.map(point => [point.lng, point.lat] as [number, number]);
+    const routeIsRouted = !pointsOnly && hasRoutedQuestTrack(routeGeometry.track, routeGeometry.source);
+    const routeStatusText = getRouteStatusText(routeGeometry, routeMode, walkTailMeters);
+    const routeLineKind = pointsOnly ? 'walk' as const : routeIsRouted ? 'routed' as const : 'fallback' as const;
+    const routeLineTrack = useMemo((): readonly [number, number][] => {
+        if (pointsOnly) {
+            return walkTailTrack && walkTailTrack.length >= 2 ? walkTailTrack : EMPTY_QUEST_ROUTE_TRACK;
+        }
+        if (routeGeometry.track.length >= 2) return routeGeometry.track;
+        return points.map((point) => [point.lng, point.lat]);
+    }, [points, pointsOnly, routeGeometry.track, walkTailTrack]);
 
     const htmlContent = useMemo(
         () => buildQuestNativeMapHtml({
             points,
             routeLineTrack,
             routeIsRouted,
+            routeLineKind,
+            connectWaypoints: !pointsOnly,
             groupedPoints,
             colors,
             interactive,
             questNavProviders,
         }),
-        [points, routeLineTrack, routeIsRouted, groupedPoints, colors, interactive, questNavProviders],
+        [points, routeLineTrack, routeIsRouted, routeLineKind, pointsOnly, groupedPoints, colors, interactive, questNavProviders],
     );
 
     useEffect(() => {
@@ -293,13 +319,14 @@ function QuestFullMap({
     }, []);
 
     const resolveRoutedTrackForExport = async () => {
+        if (pointsOnly) return null;
         if (routeIsRouted) return routeGeometry.track;
 
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
         try {
             const routePoints = closeLoop ? closeQuestRouteLoop(points) : points;
-            const result = await buildQuestRouteGeometry(routePoints, { signal: controller.signal, routeMode });
+            const result = await buildQuestRouteGeometry(routePoints, { signal: controller.signal, routeMode: geometryMode });
             return result.source === 'routed' && result.track.length >= 2 ? result.track : null;
         } finally {
             clearTimeout(timeout);
@@ -308,13 +335,32 @@ function QuestFullMap({
 
     const shareAsGPX = async () => {
         try {
+            if (pointsOnly) {
+                const gpxFile = buildQuestOfflineMapGpx({
+                    title,
+                    steps: points,
+                    routeTrack: walkTailTrack && walkTailTrack.length >= 2 ? [...walkTailTrack] : undefined,
+                    routeSource: walkTailTrack && walkTailTrack.length >= 2 ? 'routed' : undefined,
+                    pointsOnly: true,
+                });
+                const cacheDir = FileSystem.cacheDirectory ?? '';
+                const fileUri = `${cacheDir}${gpxFile.filename}`;
+                await FileSystem.writeAsStringAsync(fileUri, gpxFile.content);
+                if (await Sharing.isAvailableAsync()) {
+                    await Sharing.shareAsync(fileUri, {
+                        mimeType: gpxFile.mimeType,
+                        dialogTitle: i18nT('quests:components.quests.QuestFullMap.podelitsya_marshrutom_d39de8d4'),
+                    });
+                }
+                return;
+            }
             const routedTrack = await resolveRoutedTrackForExport();
             if (!routedTrack) {
                 notifyExportError(i18nT('quests:components.quests.QuestFullMap.eksport_gpx_5b594fb6'), routeMode === 'bike' ? i18nT('quests:components.quests.QuestFullMap.routeStatus.bikeBuildFailed') : i18nT('quests:components.quests.QuestFullMap.ne_udalos_postroit_realnyy_peshiy_marshrut_s_01a5921d'));
                 return;
             }
 
-            const gpxFile = buildQuestOfflineMapGpx({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode });
+            const gpxFile = buildQuestOfflineMapGpx({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode: geometryMode });
             const cacheDir = FileSystem.cacheDirectory ?? '';
             const fileUri = `${cacheDir}${gpxFile.filename}`;
             await FileSystem.writeAsStringAsync(fileUri, gpxFile.content);
@@ -331,6 +377,27 @@ function QuestFullMap({
 
     const shareAsGeoJSON = async () => {
         try {
+            if (pointsOnly) {
+                const cacheDir = FileSystem.cacheDirectory ?? '';
+                const fileUri = `${cacheDir}${title.replace(/\s+/g, '_')}.geojson`;
+                await FileSystem.writeAsStringAsync(
+                    fileUri,
+                    buildQuestOfflineMapGeoJSON({
+                        title,
+                        steps: points,
+                        routeTrack: walkTailTrack && walkTailTrack.length >= 2 ? [...walkTailTrack] : undefined,
+                        routeSource: walkTailTrack && walkTailTrack.length >= 2 ? 'routed' : undefined,
+                        pointsOnly: true,
+                    }),
+                );
+                if (await Sharing.isAvailableAsync()) {
+                    await Sharing.shareAsync(fileUri, {
+                        mimeType: 'application/geo+json',
+                        dialogTitle: i18nT('quests:components.quests.QuestFullMap.podelitsya_marshrutom_d39de8d4'),
+                    });
+                }
+                return;
+            }
             const routedTrack = await resolveRoutedTrackForExport();
             if (!routedTrack) {
                 notifyExportError(i18nT('quests:components.quests.QuestFullMap.eksport_geojson_2369b67f'), routeMode === 'bike' ? i18nT('quests:components.quests.QuestFullMap.routeStatus.bikeBuildFailed') : i18nT('quests:components.quests.QuestFullMap.ne_udalos_postroit_realnyy_peshiy_marshrut_s_433c08de'));
@@ -341,7 +408,7 @@ function QuestFullMap({
             const fileUri = `${cacheDir}${title.replace(/\s+/g, '_')}.geojson`;
             await FileSystem.writeAsStringAsync(
                 fileUri,
-                buildQuestOfflineMapGeoJSON({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode }),
+                buildQuestOfflineMapGeoJSON({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode: geometryMode }),
             );
             if (await Sharing.isAvailableAsync()) {
                 await Sharing.shareAsync(fileUri, {
@@ -416,6 +483,9 @@ function QuestFullMap({
                             steps={steps}
                             closeLoop={closeLoop}
                             routeMode={routeMode}
+                            sharedRoute={pointsOnly ? undefined : routeGeometry}
+                            walkTailTrack={walkTailTrack}
+                            walkTailMeters={walkTailMeters}
                             height={fullscreenMapHeight}
                             title={title}
                             activeStepIndex={activeStepIndex}
@@ -434,11 +504,11 @@ function QuestFullMap({
                 accessibilityLabel={routeStatusText}
             >
                 <Feather
-                    name={routeGeometry.status === 'loading' ? 'loader' : routeIsRouted ? 'navigation' : 'alert-triangle'}
+                    name={pointsOnly ? 'map-pin' : routeGeometry.status === 'loading' ? 'loader' : routeIsRouted ? 'navigation' : 'alert-triangle'}
                     size={14}
-                    color={routeIsRouted ? colors.primary : routeGeometry.status === 'loading' ? colors.textMuted : colors.warningDark}
+                    color={pointsOnly || routeIsRouted ? colors.primary : routeGeometry.status === 'loading' ? colors.textMuted : colors.warningDark}
                 />
-                <Text style={styles.routeStatusText} numberOfLines={1}>
+                <Text style={styles.routeStatusText} numberOfLines={2}>
                     {routeStatusText}
                 </Text>
             </View>

@@ -18,9 +18,15 @@ export type QuestIntroSummaryProps = {
   pointsCount: number
   /** #3822: территория по билету — оффер не обещает «Бесплатно», сам квест остаётся бесплатным. */
   ticketRequired?: boolean
+  /**
+   * #4188: a driving quest must not print the routed walking length.
+   * `points` — markers only. `split` — the verified walking tail, not the drive.
+   */
+  distanceMode?: 'routed' | 'points' | 'split'
+  walkMeters?: number | null
 }
 
-export default function QuestIntroSummary({ durationMin, difficulty, metaLoading, routeLoading, routeComplete, route, pointsCount, ticketRequired = false }: QuestIntroSummaryProps) {
+export default function QuestIntroSummary({ durationMin, difficulty, metaLoading, routeLoading, routeComplete, route, pointsCount, ticketRequired = false, distanceMode = 'routed', walkMeters = null }: QuestIntroSummaryProps) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const styles = useMemo(() => StyleSheet.create({
@@ -38,9 +44,23 @@ export default function QuestIntroSummary({ durationMin, difficulty, metaLoading
   const difficultyText = difficulty === 'easy' ? t('quests:components.quests.QuestForCityCard.difficulty.easy')
     : difficulty === 'medium' ? t('quests:components.quests.QuestForCityCard.difficulty.medium')
       : difficulty === 'hard' ? t('quests:components.quests.QuestForCityCard.difficulty.hard') : null
-  const distance = routeComplete && (routeLoading || route.status === 'idle' || route.status === 'loading') ? loading
+  const pointsOnlyValue = t('quests:components.quests.QuestIntroSummary.pointsOnly')
+  const walkTailDistance = typeof walkMeters === 'number' && Number.isFinite(walkMeters) && walkMeters > 0
+    ? formatDistanceMeters(walkMeters, ROUTE_DISTANCE_FORMAT)
+    : null
+  const routedDistance = routeComplete && (routeLoading || route.status === 'idle' || route.status === 'loading') ? loading
     : routeComplete && route.status === 'ready' && route.source === 'routed' && route.track.length >= 2 && Number.isFinite(route.distanceM) && route.distanceM > 0
       ? formatDistanceMeters(route.distanceM, ROUTE_DISTANCE_FORMAT) : unavailable
+  const distance = distanceMode === 'points'
+    ? pointsOnlyValue
+    : distanceMode === 'split'
+      ? (walkTailDistance
+        ? t('quests:components.quests.QuestIntroSummary.drivePointsWalkTail', { value1: walkTailDistance })
+        : pointsOnlyValue)
+      : routedDistance
+  const distanceLabel = distanceMode === 'routed'
+    ? t('quests:components.quests.QuestIntroSummary.distance')
+    : t('quests:components.quests.QuestIntroSummary.mapMode')
   // #3219: one offer line carries the points count and the duration; the trust
   // bar below explains the same count (required / optional / start / finale).
   // An unknown duration is left out, never guessed.
@@ -51,7 +71,7 @@ export default function QuestIntroSummary({ durationMin, difficulty, metaLoading
     : t(ticketRequired ? 'quests:components.quests.QuestIntroSummary.offerTicketNoDuration' : 'quests:components.quests.QuestIntroSummary.offerNoDuration', { points })
   const fields = [
     { label: t('quests:components.quests.QuestIntroSummary.difficulty'), value: difficultyText ?? (metaLoading ? loading : unavailable) },
-    { label: t('quests:components.quests.QuestIntroSummary.distance'), value: distance },
+    { label: distanceLabel, value: distance },
   ]
   return <View style={styles.row} testID="quest-intro-summary">
     <View style={styles.lead}>

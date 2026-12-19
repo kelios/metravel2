@@ -28,6 +28,8 @@ export const buildQuestNativeMapHtml = ({
     colors,
     interactive,
     questNavProviders,
+    connectWaypoints = true,
+    routeLineKind,
 }: {
     points: readonly QuestStepPoint[];
     routeLineTrack: readonly [number, number][];
@@ -36,8 +38,12 @@ export const buildQuestNativeMapHtml = ({
     colors: ThemedColors;
     interactive: boolean;
     questNavProviders: ReadonlyArray<{ app: QuestMapApp; label: string }>;
-}) =>
-    buildLeafletWebViewHtml({
+    /** False for a driving quest: an empty track must not become a line through every point. */
+    connectWaypoints?: boolean;
+    routeLineKind?: 'routed' | 'fallback' | 'walk';
+}) => {
+    const lineKind = routeLineKind ?? (routeIsRouted ? 'routed' : 'fallback');
+    return buildLeafletWebViewHtml({
         headStyles: `        #map { background: ${DESIGN_COLORS.questMap.point}; }
         .leaflet-tile-pane { filter: grayscale(0.75) saturate(0.45) contrast(0.95); }
         .leaflet-overlay-pane { z-index: 450 !important; }
@@ -64,8 +70,10 @@ export const buildQuestNativeMapHtml = ({
         var routePoints = rawRouteTrack.map(function (point) {
           return Array.isArray(point) && point.length >= 2 ? [Number(point[1]), Number(point[0])] : null;
         }).filter(isValidLatLng);
-        if (routePoints.length < 2) routePoints = waypointPoints;
+        var connectWaypoints = ${connectWaypoints ? 'true' : 'false'};
+        if (routePoints.length < 2 && connectWaypoints) routePoints = waypointPoints;
         var routeIsRouted = ${routeIsRouted ? 'true' : 'false'};
+        var routeLineKind = ${serializeForInlineScript(lineKind)};
         var grouped = ${serializeForInlineScript(groupedPoints)}.filter(function (point) {
           return Number.isFinite(point.lat) &&
             Number.isFinite(point.lng) &&
@@ -115,7 +123,7 @@ export const buildQuestNativeMapHtml = ({
         var routeHalo = routePoints.length > 1
           ? L.polyline(routePoints, {
               color: theme.mapPalette.halo,
-              weight: routeIsRouted ? 9 : 7,
+              weight: routeLineKind === 'routed' ? 9 : 7,
               opacity: 0.92,
               lineCap: 'round',
               lineJoin: 'round'
@@ -123,10 +131,10 @@ export const buildQuestNativeMapHtml = ({
           : null;
         var routeLine = routePoints.length > 1
           ? L.polyline(routePoints, {
-              color: routeIsRouted ? theme.routeLine : theme.warningDark,
-              weight: routeIsRouted ? 5 : 4,
-              opacity: routeIsRouted ? 0.96 : 0.78,
-              dashArray: routeIsRouted ? null : '8 10',
+              color: routeLineKind === 'fallback' ? theme.warningDark : theme.routeLine,
+              weight: routeLineKind === 'routed' ? 5 : 4,
+              opacity: routeLineKind === 'fallback' ? 0.78 : 0.96,
+              dashArray: routeLineKind === 'fallback' ? '8 10' : null,
               lineCap: 'round',
               lineJoin: 'round'
             }).addTo(map)
@@ -332,3 +340,4 @@ ${QUEST_MAP_PNG_RENDERER_SCRIPT}
         window.setTimeout(function () { postMapStatus('settled'); }, 1000);
         window.setTimeout(function () { postMapStatus('final'); }, 1600);`,
     });
+};

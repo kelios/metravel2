@@ -19,7 +19,7 @@ import QuestProgressPendingNotice from './QuestProgressPendingNotice'
 import QuestReviewSection from './QuestReviewSection'
 import QuestFinaleVideo from './QuestFinaleVideo'
 import type { QuestMapApp } from './questWizardHelpers'
-import type { QuestRouteMode } from './questRouteGeometry'
+import type { QuestMapRouteMode } from './questMapPresentation'
 
 import {
   BelkrajWidgetLazy,
@@ -72,6 +72,8 @@ export function QuestDesktopMapPanel({
   activeStepIndex,
   closeLoopRoute = false,
   routeMode,
+  walkTailTrack = null,
+  walkTailMeters = null,
   sharedRoute,
   deferMapUntilVisible = false,
 }: SharedProps & {
@@ -88,7 +90,9 @@ export function QuestDesktopMapPanel({
   activeStepIndex?: number
   /** Кольцевой квест: карта и экспорт замыкают маршрут «финиш → старт». */
   closeLoopRoute?: boolean
-  routeMode?: QuestRouteMode
+  routeMode?: QuestMapRouteMode
+  walkTailTrack?: readonly [number, number][] | null
+  walkTailMeters?: number | null
   sharedRoute?: import('./useQuestRouteGeometry').QuestRouteGeometryState
   deferMapUntilVisible?: boolean
 }) {
@@ -173,6 +177,8 @@ export function QuestDesktopMapPanel({
             steps={steps}
             closeLoop={closeLoopRoute}
             routeMode={routeMode}
+            walkTailTrack={walkTailTrack}
+            walkTailMeters={walkTailMeters}
             sharedRoute={sharedRoute}
             height={mapHeight}
             title={i18nT('quests:components.quests.questWizardSections.karta_kvesta_159fe057')}

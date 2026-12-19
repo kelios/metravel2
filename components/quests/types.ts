@@ -60,6 +60,11 @@ export type QuestStep = {
   poiInfo?: QuestPoiInfo | null;
   /** Backend-owned route role. Missing means the point-count contract is incomplete. */
   pointRole?: QuestPointRole;
+  /**
+   * How the player reaches this point, when the payload already says so.
+   * Absent means the map must not invent a drive/walk split.
+   */
+  transportMode?: 'car' | 'foot' | 'bike';
 };
 
 export type QuestCity = {

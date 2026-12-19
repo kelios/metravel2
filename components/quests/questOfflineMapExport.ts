@@ -43,6 +43,11 @@ export type QuestOfflineMapExportOptions = {
   routeMode?: QuestRouteMode;
   /** Кольцевой квест (тег `loop`): трек замыкается сегментом «финиш → старт». */
   closeLoop?: boolean;
+  /**
+   * Driving quest without a routed line (#4188). Waypoints only, plus an
+   * optional straight walking tail in `routeTrack`. The router is not called.
+   */
+  pointsOnly?: boolean;
 };
 
 // Точки для построения ТРЕКА (с замыканием кольца); waypoint-маркеры в файлах
@@ -65,13 +70,15 @@ export const buildQuestOfflineMapGpx = ({
   routeSource,
   routeMode = 'foot',
   closeLoop,
+  pointsOnly = false,
 }: QuestOfflineMapExportOptions) => {
   const points = getQuestOfflineMapPoints(steps);
   const waypointTrack = getRouteTrackPoints(steps, closeLoop)
     .map((point) => [point.lng, point.lat] as LngLat);
-  const routedTrack = Array.isArray(routeTrack) && routeTrack.length >= 2
+  const suppliedTrack = Array.isArray(routeTrack) && routeTrack.length >= 2
     ? routeTrack
     : null;
+  const routedTrack = pointsOnly ? null : suppliedTrack;
   const fileBase = transliterate(title)
     .trim()
     .toLowerCase()
@@ -81,12 +88,14 @@ export const buildQuestOfflineMapGpx = ({
 
   const file = buildGpx({
     name: title,
-    description: routedTrack && routeSource === 'routed'
+    description: pointsOnly
+      ? i18nT('quests:components.quests.questOfflineMapExport.pointsOnlyDescription')
+      : routedTrack && routeSource === 'routed'
       ? routeMode === 'bike'
         ? i18nT('quests:components.quests.questOfflineMapExport.bikeRouteDescription')
         : i18nT('quests:components.quests.questOfflineMapExport.peshiy_marshrut_kvesta_metravel_postroennyy__c574db7d')
       : i18nT('quests:components.quests.questOfflineMapExport.tochki_kvesta_metravel_gpx_dlya_importa_v_of_d4cd350a'),
-    track: routedTrack ?? waypointTrack,
+    track: pointsOnly ? (routeSource === 'routed' ? suppliedTrack ?? [] : []) : (routedTrack ?? waypointTrack),
     waypoints: points.map((point, index) => ({
       name: getPointExportName(
         point,
@@ -109,11 +118,13 @@ export const buildQuestOfflineMapGeoJSON = ({
   routeTrack,
   routeSource,
   closeLoop,
+  pointsOnly = false,
 }: QuestOfflineMapExportOptions) => {
   const points = getQuestOfflineMapPoints(steps);
   const waypointTrack = getRouteTrackPoints(steps, closeLoop)
     .map((point) => [point.lng, point.lat] as LngLat);
-  const track = Array.isArray(routeTrack) && routeTrack.length >= 2 ? routeTrack : waypointTrack;
+  const suppliedTrack = Array.isArray(routeTrack) && routeTrack.length >= 2 ? routeTrack : null;
+  const track = pointsOnly ? (routeSource === 'routed' ? suppliedTrack ?? [] : []) : (suppliedTrack ?? waypointTrack);
   const source = routeTrack && routeSource ? routeSource : 'direct';
 
   return JSON.stringify(
@@ -132,7 +143,7 @@ export const buildQuestOfflineMapGeoJSON = ({
             ...(point.pointRole ? { pointRole: point.pointRole } : null),
           },
         })),
-        {
+        ...(track.length >= 2 ? [{
           type: 'Feature',
           geometry: {
             type: 'LineString',
@@ -142,8 +153,9 @@ export const buildQuestOfflineMapGeoJSON = ({
             name: title || i18nT('quests:components.quests.questOfflineMapExport.defaultRouteTitle'),
             routeSource: source,
             approximate: source !== 'routed',
+            ...(pointsOnly ? { walkTail: true } : {}),
           },
-        },
+        }] : []),
       ],
     },
     null,
@@ -176,6 +188,24 @@ const resolveRoutedTrackForExport = async (
 export async function exportQuestOfflineMap(options: QuestOfflineMapExportOptions): Promise<boolean> {
   const points = getQuestOfflineMapPoints(options.steps);
   if (points.length === 0) return false;
+
+  if (options.pointsOnly) {
+    const file = buildQuestOfflineMapGpx(options);
+    if (Platform.OS === 'web') {
+      downloadTextFileWeb(file);
+      return true;
+    }
+    const cacheDir = resolveCacheDirectory(false);
+    if (!cacheDir || !(await isShareAvailable())) return false;
+    const fileUri = `${cacheDir}${file.filename}`;
+    await writeAsStringAsync(fileUri, file.content);
+    await shareAsync(fileUri, {
+      mimeType: file.mimeType,
+      dialogTitle: i18nT('quests:components.quests.questOfflineMapExport.otkryt_tochki_kvesta_gpx_v_oflayn_kartah_10507e0d'),
+      UTI: 'com.topografix.gpx',
+    });
+    return true;
+  }
 
   const requireRoutedTrack = options.requireRoutedTrack ?? true;
   const routed = requireRoutedTrack ? await resolveRoutedTrackForExport(options) : null;
@@ -211,7 +241,7 @@ export async function openQuestOfflineMapInApp(options: QuestOfflineMapExportOpt
   const points = getQuestOfflineMapPoints(options.steps);
   if (points.length === 0) return false;
 
-  const requireRoutedTrack = options.requireRoutedTrack ?? true;
+  const requireRoutedTrack = options.pointsOnly ? false : (options.requireRoutedTrack ?? true);
   const routed = requireRoutedTrack ? await resolveRoutedTrackForExport(options) : null;
   if (requireRoutedTrack && routed == null) return false;
 

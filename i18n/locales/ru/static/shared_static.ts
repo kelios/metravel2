@@ -2,6 +2,8 @@ export const sharedStaticResources = {
   "newsCatalog.singleResult": "1 результат",
   "newsCatalog.guidesLink": "Путеводители и маршруты",
   "appDownload.page.offlineHeading": "Перед поездкой: что доступно офлайн",
+  "appDownload.page.offlineNativePath": "В приложении на iOS или Android войдите в аккаунт и откройте: {{profile}} → {{settings}} → {{library}}.",
+  "appDownload.page.offlineWebPath": "На сайте откройте офлайн-библиотеку в том же браузере, в котором сохраняли материал. Она не общая с библиотекой приложения.",
   "appDownload.page.offlineInstructions": "Откройте нужную статью, маршрут или квест и выберите «{{save}}» (для квеста — «{{download}}»), если доступно это действие. Дождитесь загрузки и проверьте копию в разделе «{{library}}» без сети.",
   "appDownload.page.offlineMapLimit": "Сохранённые точки маршрута — не вся карта: для подгрузки новых областей и построения новых маршрутов нужен интернет.",
   "history.recentOnThisDevice": "Недавно открыто на этом устройстве",

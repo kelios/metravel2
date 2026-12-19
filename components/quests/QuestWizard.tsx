@@ -18,7 +18,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { generatePrintableQuest } from './QuestPrintable';
 import QuestTrustBar from './QuestTrustBar';
-import { isBikeQuest, isLoopQuest, isTicketRequiredQuest } from '@/utils/questAudience';
+import { isLoopQuest, isTicketRequiredQuest } from '@/utils/questAudience';
+import {
+    HEL_DRIVING_QUEST_ID,
+    questMapRouteMode,
+    questRouteGeometryRequest,
+    resolveQuestMapPresentation,
+} from './questMapPresentation';
 import { GUEST_QUEST_FREE_STEPS } from '@/utils/guestQuestLimits';
 import { useQuestFinaleMedia } from './useQuestFinaleMedia';
 import QuestAppOffer from './QuestAppOffer';
@@ -163,6 +169,7 @@ const SPACING = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 };
 // рендере сбрасывал бы мемоизацию на всех шагах, кроме последнего.
 const EMPTY_PENDING: { id: string; title: string; index: number }[] = [];
 const EMPTY_POSTPONED: ReadonlySet<string> = new Set<string>();
+const EMPTY_ROUTE_TRACK: [number, number][] = [];
 
 const useQuestWizardTheme = (isMobile: boolean, screenW: number) => {
     const colors = useThemedColors();
@@ -180,15 +187,44 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     );
     // Detail API does not include tags; the list metadata enriches them shortly
     // afterwards. Keep routing paused until that classification is known so a
-    // bike/loop quest never flashes or requests a pedestrian, open route first.
-    const routeMode = tags ? (isBikeQuest(tags) ? 'bike' : 'foot') : undefined;
+    // bike quest never flashes a pedestrian route, and a driving quest never
+    // requests a walking line before its mode is known.
+    const mapPresentation = useMemo(
+        () => (tags || questId === HEL_DRIVING_QUEST_ID
+            ? resolveQuestMapPresentation({
+                tags,
+                questId,
+                points: steps.map((step) => ({
+                    id: step.id,
+                    lat: step.lat,
+                    lng: step.lng,
+                    transportMode: step.transportMode,
+                })),
+            })
+            : null),
+        [questId, steps, tags],
+    );
+    const routeMode = questMapRouteMode(mapPresentation);
+    const geometryRequest = questRouteGeometryRequest(mapPresentation);
+    const walkTailPoints = useMemo(
+        () => (mapPresentation?.kind === 'split' ? steps.slice(mapPresentation.walkTail.fromIndex) : []),
+        [mapPresentation, steps],
+    );
+    const walkedRoute = useQuestRouteGeometry(walkTailPoints, {
+        enabled: walkTailPoints.length >= 2,
+        requireVerifiedShape: true,
+    });
+    const hasRoutedWalk = walkedRoute.status === 'ready' && walkedRoute.source === 'routed'
+        && walkedRoute.track.length >= 2 && walkedRoute.distanceM > 0 && walkedRoute.distanceM <= 5_000;
+    const walkTailTrack = hasRoutedWalk ? walkedRoute.track : EMPTY_ROUTE_TRACK;
+    const walkTailMeters = hasRoutedWalk ? walkedRoute.distanceM : null;
     // Кольцевой квест (тег `loop`): карта и все экспорты замыкают маршрут к старту.
     const closeLoopRoute = isLoopQuest(tags);
     const completeRoute = steps.length >= 2 && getQuestRoutePoints(steps).length === steps.length;
     const sharedRoute = useQuestRouteGeometry(steps, {
         closeLoop: closeLoopRoute,
-        routeMode: routeMode ?? 'foot',
-        enabled: Platform.OS === 'web' && !!routeMode && completeRoute,
+        routeMode: geometryRequest.routeMode,
+        enabled: Platform.OS === 'web' && geometryRequest.enabled && completeRoute,
     });
 
     const wizardModel = useQuestWizardResponsiveModel();
@@ -524,14 +560,16 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     );
     const medianLegMeters = useMemo(() => questMedianLegMeters(routePoints), [routePoints]);
     const farStepModel = useMemo(
-        () => buildQuestFarStepModel({
-            points: routePoints,
-            answers,
-            currentIndex: currentRealIndex,
-            medianMeters: medianLegMeters,
-            mode: routeMode === 'bike' ? 'bike' : 'foot',
-        }),
-        [answers, currentRealIndex, medianLegMeters, routePoints, routeMode],
+        () => (geometryRequest.enabled
+            ? buildQuestFarStepModel({
+                points: routePoints,
+                answers,
+                currentIndex: currentRealIndex,
+                medianMeters: medianLegMeters,
+                mode: geometryRequest.routeMode,
+            })
+            : { approach: null, currentIsFar: false, canFinishHere: false, nextLeg: null }),
+        [answers, currentRealIndex, geometryRequest.enabled, geometryRequest.routeMode, medianLegMeters, routePoints],
     );
 
     const finishQuestHere = useCallback(() => {
@@ -721,6 +759,27 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             notifyQuest(i18nT('quests:components.quests.QuestFullMap.zagruzka_karty_a7d37b43'));
             return;
         }
+        if (routeMode === 'points') {
+            void (async () => {
+                try {
+                    const exported = await exportQuestOfflineMap({
+                        title,
+                        steps,
+                        pointsOnly: true,
+                        routeTrack: walkTailTrack.length >= 2 ? walkTailTrack : undefined,
+                        routeSource: walkTailTrack.length >= 2 ? 'routed' : undefined,
+                    });
+                    notifyQuest(
+                        exported
+                            ? i18nT('quests:components.quests.QuestWizard.pointsGpxReady')
+                            : i18nT('quests:components.quests.QuestWizard.v_kveste_net_tochek_dlya_karty_e2d9a5ea'),
+                    );
+                } catch {
+                    notifyQuest(i18nT('quests:components.quests.QuestWizard.ne_udalos_podgotovit_realnyy_marshrut_dlya_o_76e048c3'));
+                }
+            })();
+            return;
+        }
         void (async () => {
             try {
                 const exported = await exportQuestOfflineMap({ title, steps, closeLoop: closeLoopRoute, routeMode });
@@ -739,11 +798,30 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                 notifyQuest(i18nT('quests:components.quests.QuestWizard.ne_udalos_podgotovit_realnyy_marshrut_dlya_o_76e048c3'));
             }
         })();
-    }, [offlineMapPointsCount, steps, title, closeLoopRoute, routeMode]);
+    }, [offlineMapPointsCount, steps, title, closeLoopRoute, routeMode, walkTailTrack]);
 
     const handleOfflineMapOpenInApp = useCallback(() => {
         if (!routeMode) {
             notifyQuest(i18nT('quests:components.quests.QuestFullMap.zagruzka_karty_a7d37b43'));
+            return;
+        }
+        if (routeMode === 'points') {
+            void (async () => {
+                try {
+                    const opened = await openQuestOfflineMapInApp({
+                        title,
+                        steps,
+                        pointsOnly: true,
+                        routeTrack: walkTailTrack.length >= 2 ? walkTailTrack : undefined,
+                        routeSource: walkTailTrack.length >= 2 ? 'routed' : undefined,
+                    });
+                    if (!opened) {
+                        notifyQuest(i18nT('quests:components.quests.QuestWizard.v_kveste_net_tochek_dlya_karty_e2d9a5ea'));
+                    }
+                } catch {
+                    notifyQuest(i18nT('quests:components.quests.QuestWizard.ne_udalos_otkryt_realnyy_marshrut_v_prilozhe_20204379'));
+                }
+            })();
             return;
         }
         void (async () => {
@@ -762,7 +840,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                 notifyQuest(i18nT('quests:components.quests.QuestWizard.ne_udalos_otkryt_realnyy_marshrut_v_prilozhe_20204379'));
             }
         })();
-    }, [offlineMapPointsCount, steps, title, closeLoopRoute, routeMode]);
+    }, [offlineMapPointsCount, steps, title, closeLoopRoute, routeMode, walkTailTrack]);
 
     // Скачать весь квест для офлайна: персистим сырой бандл в кэш и прогреваем
     // дисковый кэш фото (шаги + обложка + постер финала), чтобы квест открывался
@@ -939,7 +1017,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 titleFocusRef={stepTitleRef}
                                 introTitle={titleInContent ? title : undefined}
                                 introSummarySlot={Platform.OS === 'web' ? (
-                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} ticketRequired={isTicketRequiredQuest(tags)} />
+                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} ticketRequired={isTicketRequiredQuest(tags)} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />
                                 ) : undefined}
                                 onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}
                                 guestFreeSteps={Platform.OS === 'web' && guestMode ? guestFreeSteps : undefined}
@@ -968,7 +1046,9 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 activeStepIndex={currentIndex > 0 ? currentIndex - 1 : undefined}
                                 closeLoopRoute={closeLoopRoute}
                                 routeMode={routeMode}
-                                sharedRoute={Platform.OS === 'web' && completeRoute ? sharedRoute : undefined}
+                                walkTailTrack={walkTailTrack}
+                                walkTailMeters={walkTailMeters}
+                                sharedRoute={Platform.OS === 'web' && completeRoute && routeMode !== 'points' ? sharedRoute : undefined}
                             />
                         )}
                     </View>

@@ -117,10 +117,43 @@ const normalizeTrack = (value: unknown): LngLat[] => {
   );
 };
 
+/** Reject an invalid vertex instead of joining the positions on either side. */
+function readVerifiedTrack(value: unknown): LngLat[] {
+  if (!Array.isArray(value)) return [];
+  const track: LngLat[] = [];
+  for (const point of value) {
+    if (!Array.isArray(point) || point.length !== 2) return [];
+    const [lng, lat] = point;
+    if (typeof lng !== 'number' || typeof lat !== 'number'
+      || !Number.isFinite(lng) || !Number.isFinite(lat)
+      || lng < -180 || lng > 180 || lat < -90 || lat > 90) return [];
+    track.push([lng, lat]);
+  }
+  return track;
+}
+
+const VERIFIED_WAYPOINT_SNAP_M = 25;
+
+function isCloselyAnchored(track: LngLat[], waypoints: LngLat[]): boolean {
+  if (track.length < 2) return false;
+  const near = (a: LngLat, b: LngLat) => haversineMeters(a, b) <= VERIFIED_WAYPOINT_SNAP_M;
+  if (!near(waypoints[0], track[0]) || !near(waypoints[waypoints.length - 1], track[track.length - 1])) {
+    return false;
+  }
+  let startIndex = 0;
+  return waypoints.every((waypoint) => {
+    const index = track.findIndex((point, index) => index >= startIndex && near(waypoint, point));
+    if (index < 0) return false;
+    startIndex = index;
+    return true;
+  });
+}
+
 const buildServerRoute = async (
   points: QuestRoutePoint[],
   routeMode: QuestRouteMode,
   signal?: AbortSignal,
+  requireVerifiedShape = false,
 ): Promise<QuestRouteGeometryResult> => {
   const waypoints = points.map((point) => [point.lng, point.lat] as LngLat);
   validateRoutePoints(waypoints);
@@ -148,7 +181,11 @@ const buildServerRoute = async (
     }));
   }
 
-  const track = ensureAnchoredGeometry(waypoints, normalizeTrack(data?.geometry));
+  const rawTrack = requireVerifiedShape ? readVerifiedTrack(data?.geometry) : normalizeTrack(data?.geometry);
+  if (requireVerifiedShape && (data?.is_optimal !== true || data.warnings?.length || !isCloselyAnchored(rawTrack, waypoints))) {
+    throw new Error(i18nT('quests:components.quests.questRouteGeometry.pustoy_peshiy_marshrut_ot_servera_cbf4445a'));
+  }
+  const track = requireVerifiedShape ? rawTrack : ensureAnchoredGeometry(waypoints, rawTrack);
   if (track.length < 2) throw new Error(i18nT('quests:components.quests.questRouteGeometry.pustoy_peshiy_marshrut_ot_servera_cbf4445a'));
 
   const distanceM = Number(data?.distance_m) || calculateQuestTrackDistanceM(track);
@@ -191,7 +228,7 @@ const buildValhallaRoute = async (
 
 export async function buildQuestRouteGeometry(
   steps: QuestRoutePoint[],
-  init: { signal?: AbortSignal; routeMode?: QuestRouteMode } = {},
+  init: { signal?: AbortSignal; routeMode?: QuestRouteMode; requireVerifiedShape?: boolean } = {},
 ): Promise<QuestRouteGeometryResult> {
   const routeMode = init.routeMode ?? 'foot';
   const points = getQuestRoutePoints(steps);
@@ -200,11 +237,15 @@ export async function buildQuestRouteGeometry(
   let lastError: unknown;
 
   try {
-    return await buildServerRoute(points, routeMode, init.signal);
+    return await buildServerRoute(points, routeMode, init.signal, init.requireVerifiedShape);
   } catch (error) {
     if (isAbortError(error)) throw error;
     lastError = error;
   }
+
+  // The split is optional; show markers only instead of publishing a stitched
+  // or secondary-provider shape that cannot supply the same verification.
+  if (init.requireVerifiedShape) return buildDirectQuestRouteResult(points, { error: lastError, routeMode });
 
   try {
     return await buildValhallaRoute(points, routeMode, init.signal);

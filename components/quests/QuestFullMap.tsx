@@ -28,6 +28,7 @@ import {
 import { DESIGN_COLORS } from '@/constants/designSystem';
 import { buildQuestOfflineMapGeoJSON, buildQuestOfflineMapGpx } from './questOfflineMapExport';
 import { buildQuestRouteGeometry, closeQuestRouteLoop, type QuestRouteMode } from './questRouteGeometry';
+import { questPointsMapStatus, type QuestMapRouteMode } from './questMapPresentation';
 import { hasRoutedQuestTrack, useQuestRouteGeometry, type QuestRouteGeometryState } from './useQuestRouteGeometry';
 import {
     ACTIVE_QUEST_MARKER_Z_INDEX_OFFSET,
@@ -65,7 +66,12 @@ const formatRouteDistance = (meters: number) => {
     return formatDistanceMeters(meters, ROUTE_DISTANCE_FORMAT);
 };
 
-const getRouteStatusText = (route: QuestRouteGeometryState, routeMode: QuestRouteMode) => {
+const getRouteStatusText = (
+    route: QuestRouteGeometryState,
+    routeMode: QuestMapRouteMode,
+    walkTailMeters?: number | null,
+) => {
+    if (routeMode === 'points') return questPointsMapStatus(walkTailMeters);
     if (route.status === 'loading') {
         return routeMode === 'bike'
             ? i18nT('quests:components.quests.QuestFullMap.routeStatus.bikeLoading')
@@ -207,6 +213,8 @@ function QuestMapExportFocusBoundary({ children, enabled, returnFocus, style }: 
     );
 }
 
+const EMPTY_QUEST_ROUTE_TRACK: [number, number][] = [];
+
 function QuestFullMap({
                                          steps,
                                          height = 520,
@@ -219,6 +227,8 @@ function QuestFullMap({
                                          closeLoop = false,
                                          routeMode = 'foot',
                                          sharedRoute,
+                                         walkTailTrack = null,
+                                         walkTailMeters = null,
                                      }: {
     steps: QuestStepPoint[];
     height?: number;
@@ -229,8 +239,11 @@ function QuestFullMap({
     interactive?: boolean;
     /** Кольцевой квест (тег `loop`): маршрут замыкается сегментом «финиш → старт». */
     closeLoop?: boolean;
-    routeMode?: QuestRouteMode;
+    routeMode?: QuestMapRouteMode;
     sharedRoute?: QuestRouteGeometryState;
+    /** [lng, lat] of a verified walking tail. Empty means markers only. */
+    walkTailTrack?: readonly [number, number][] | null;
+    walkTailMeters?: number | null;
 }) {
     const [engine, setEngine] = useState<MapCanvasEngine | null>(null);
     const [exportMenuVisible, setExportMenuVisible] = useState(false);
@@ -306,13 +319,24 @@ function QuestFullMap({
         () => normalizeQuestStepPoints(steps),
         [steps]
     );
-    const localRoute = useQuestRouteGeometry(points, { closeLoop, routeMode, enabled: !sharedRoute });
+    const pointsOnly = routeMode === 'points';
+    const geometryMode: QuestRouteMode = routeMode === 'bike' ? 'bike' : 'foot';
+    const localRoute = useQuestRouteGeometry(points, {
+        closeLoop,
+        routeMode: geometryMode,
+        enabled: !sharedRoute && !pointsOnly,
+    });
     const routeGeometry = sharedRoute ?? localRoute;
-    const routeIsRouted = hasRoutedQuestTrack(routeGeometry.track, routeGeometry.source);
-    const routeStatusText = getRouteStatusText(routeGeometry, routeMode);
-    const routeLineTrack = routeGeometry.track.length >= 2
-        ? routeGeometry.track
-        : points.map(point => [point.lng, point.lat] as [number, number]);
+    const routeIsRouted = !pointsOnly && hasRoutedQuestTrack(routeGeometry.track, routeGeometry.source);
+    const routeStatusText = getRouteStatusText(routeGeometry, routeMode, walkTailMeters);
+    const routeLineKind = pointsOnly ? 'walk' : routeIsRouted ? 'routed' : 'fallback';
+    const routeLineTrack = useMemo((): readonly [number, number][] => {
+        if (pointsOnly) {
+            return walkTailTrack && walkTailTrack.length >= 2 ? walkTailTrack : EMPTY_QUEST_ROUTE_TRACK;
+        }
+        if (routeGeometry.track.length >= 2) return routeGeometry.track;
+        return points.map((point) => [point.lng, point.lat]);
+    }, [points, pointsOnly, routeGeometry.track, walkTailTrack]);
     const routeLinePositions = useMemo(
         () => routeLineTrack.map(([lng, lat]) => [lat, lng] as [number, number]),
         [routeLineTrack]
@@ -365,13 +389,14 @@ function QuestFullMap({
     };
 
     const resolveRoutedTrackForExport = async () => {
+        if (pointsOnly) return null;
         if (routeIsRouted) return routeGeometry.track;
 
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
         try {
             const routePoints = closeLoop ? closeQuestRouteLoop(points) : points;
-            const result = await buildQuestRouteGeometry(routePoints, { signal: controller.signal, routeMode });
+            const result = await buildQuestRouteGeometry(routePoints, { signal: controller.signal, routeMode: geometryMode });
             return result.source === 'routed' && result.track.length >= 2 ? result.track : null;
         } finally {
             clearTimeout(timeout);
@@ -380,6 +405,29 @@ function QuestFullMap({
 
     const shareAsGPX = async () => {
         try {
+            if (pointsOnly) {
+                const gpxFile = buildQuestOfflineMapGpx({
+                    title,
+                    steps: points,
+                    routeTrack: walkTailTrack && walkTailTrack.length >= 2 ? [...walkTailTrack] : undefined,
+                    routeSource: walkTailTrack && walkTailTrack.length >= 2 ? 'routed' : undefined,
+                    pointsOnly: true,
+                });
+                if (Platform.OS === 'web') {
+                    downloadText(gpxFile.filename, gpxFile.content, gpxFile.mimeType);
+                    return;
+                }
+                const cacheDir = resolveCacheDirectory(false);
+                const fileUri = `${cacheDir}${gpxFile.filename}`;
+                await writeAsStringAsync(fileUri, gpxFile.content);
+                if (await isShareAvailable()) {
+                    await shareAsync(fileUri, {
+                        mimeType: gpxFile.mimeType,
+                        dialogTitle: i18nT('quests:components.quests.QuestFullMap.podelitsya_marshrutom_d39de8d4'),
+                    });
+                }
+                return;
+            }
             const routedTrack = await resolveRoutedTrackForExport();
             if (!routedTrack) {
                 void showToast({
@@ -398,7 +446,7 @@ function QuestFullMap({
                 return;
             }
 
-            const gpxFile = buildQuestOfflineMapGpx({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode });
+            const gpxFile = buildQuestOfflineMapGpx({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode: geometryMode });
             const cacheDir = resolveCacheDirectory(false);
             const fileUri = `${cacheDir}${gpxFile.filename}`;
 
@@ -417,6 +465,29 @@ function QuestFullMap({
 
     const shareAsGeoJSON = async () => {
         try {
+            if (pointsOnly) {
+                const geoJsonContent = buildQuestOfflineMapGeoJSON({
+                    title,
+                    steps: points,
+                    routeTrack: walkTailTrack && walkTailTrack.length >= 2 ? [...walkTailTrack] : undefined,
+                    routeSource: walkTailTrack && walkTailTrack.length >= 2 ? 'routed' : undefined,
+                    pointsOnly: true,
+                });
+                if (Platform.OS === 'web') {
+                    downloadText(`${title.replace(/\s+/g, '_')}.geojson`, geoJsonContent, 'application/geo+json');
+                    return;
+                }
+                const cacheDir = resolveCacheDirectory(false);
+                const fileUri = `${cacheDir}${title.replace(/\s+/g, '_')}.geojson`;
+                await writeAsStringAsync(fileUri, geoJsonContent);
+                if (await isShareAvailable()) {
+                    await shareAsync(fileUri, {
+                        mimeType: 'application/geo+json',
+                        dialogTitle: i18nT('quests:components.quests.QuestFullMap.podelitsya_marshrutom_d39de8d4'),
+                    });
+                }
+                return;
+            }
             const routedTrack = await resolveRoutedTrackForExport();
             if (!routedTrack) {
                 void showToast({
@@ -435,7 +506,7 @@ function QuestFullMap({
                 return;
             }
 
-            const geoJsonContent = buildQuestOfflineMapGeoJSON({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode });
+            const geoJsonContent = buildQuestOfflineMapGeoJSON({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode: geometryMode });
             const cacheDir = resolveCacheDirectory(false);
             const fileUri = `${cacheDir}${title.replace(/\s+/g, '_')}.geojson`;
 
@@ -475,13 +546,13 @@ function QuestFullMap({
     };
 
     const exportGPX = (routedTrack: [number, number][]) => {
-        const file = buildQuestOfflineMapGpx({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode });
+        const file = buildQuestOfflineMapGpx({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode: geometryMode });
         downloadText(file.filename, file.content, file.mimeType);
     };
     const exportGeoJSON = (routedTrack: [number, number][]) =>
         downloadText(
             `${title.replace(/\s+/g, '_')}.geojson`,
-            buildQuestOfflineMapGeoJSON({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode }),
+            buildQuestOfflineMapGeoJSON({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode: geometryMode }),
             'application/geo+json'
         );
 
@@ -632,11 +703,11 @@ function QuestFullMap({
                 accessibilityLabel={routeStatusText}
             >
                 <Feather
-                    name={routeGeometry.status === 'loading' ? 'loader' : routeIsRouted ? 'navigation' : 'alert-triangle'}
+                    name={pointsOnly ? 'map-pin' : routeGeometry.status === 'loading' ? 'loader' : routeIsRouted ? 'navigation' : 'alert-triangle'}
                     size={14}
-                    color={routeIsRouted ? DESIGN_COLORS.questMap.route : routeGeometry.status === 'loading' ? colors.textMuted : colors.warningDark}
+                    color={pointsOnly || routeIsRouted ? DESIGN_COLORS.questMap.route : routeGeometry.status === 'loading' ? colors.textMuted : colors.warningDark}
                 />
-                <Text style={styles.routeStatusText} numberOfLines={1}>
+                <Text style={styles.routeStatusText} numberOfLines={2}>
                     {routeStatusText}
                 </Text>
             </View>
@@ -653,7 +724,9 @@ function QuestFullMap({
                               steps={steps}
                               closeLoop={closeLoop}
                               routeMode={routeMode}
-                              sharedRoute={routeGeometry}
+                              sharedRoute={pointsOnly ? undefined : routeGeometry}
+                              walkTailTrack={walkTailTrack}
+                              walkTailMeters={walkTailMeters}
                               height={fullscreenMapHeight}
                               title={title}
                               activeStepIndex={activeStepIndex}
@@ -750,7 +823,7 @@ function QuestFullMap({
                                 positions={routeLinePositions}
                                 pathOptions={{
                                     color: DESIGN_COLORS.questMap.halo,
-                                    weight: routeIsRouted ? 9 : 7,
+                                    weight: routeLineKind === 'routed' ? 9 : 7,
                                     opacity: 0.92,
                                     lineCap: 'round',
                                     lineJoin: 'round',
@@ -759,10 +832,10 @@ function QuestFullMap({
                             <Polyline
                                 positions={routeLinePositions}
                                 pathOptions={{
-                                    color: routeIsRouted ? DESIGN_COLORS.questMap.route : colors.warningDark,
-                                    weight: routeIsRouted ? 5 : 4,
-                                    opacity: routeIsRouted ? 0.96 : 0.78,
-                                    dashArray: routeIsRouted ? undefined : '8 10',
+                                    color: routeLineKind === 'fallback' ? colors.warningDark : DESIGN_COLORS.questMap.route,
+                                    weight: routeLineKind === 'routed' ? 5 : 4,
+                                    opacity: routeLineKind === 'fallback' ? 0.78 : 0.96,
+                                    dashArray: routeLineKind === 'fallback' ? '8 10' : undefined,
                                     lineCap: 'round',
                                     lineJoin: 'round',
                                 } as any}
