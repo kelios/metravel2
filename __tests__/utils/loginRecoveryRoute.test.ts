@@ -1,6 +1,7 @@
 import {
   isLoginRecoveryMode,
   loginHrefWithRecoveryMode,
+  loginRecoveryBreadcrumbHref,
   loginScreenHref,
 } from '@/utils/loginRecoveryRoute'
 
@@ -23,6 +24,15 @@ describe('loginRecoveryRoute', () => {
     )
     expect(loginHrefWithRecoveryMode('?mode=recover', false)).toBe('/login')
     expect(loginHrefWithRecoveryMode('', true)).toBe('/login?mode=recover')
+  })
+
+  it('uses the raw recovery URL before Expo can decode nested redirect a second time', () => {
+    const raw = '?choose=1&mode=recover&intent=favorite&redirect=%2Ftravels%2Fexample%3FreturnTo%3D%252Fsearch&subject=A+B&tracking=ignored'
+    const login = loginRecoveryBreadcrumbHref(raw, false)
+    const recovery = loginRecoveryBreadcrumbHref(raw, true)
+    expect(login).toBe('/login?redirect=%2Ftravels%2Fexample%3FreturnTo%3D%252Fsearch&intent=favorite&subject=A+B&choose=1')
+    expect(recovery).toBe(login + '&mode=recover')
+    expect(loginRecoveryBreadcrumbHref('?redirect=%2Fmap&mode=reset', false)).toBeNull()
   })
 
   it('builds a breadcrumb href from decoded auth params', () => {

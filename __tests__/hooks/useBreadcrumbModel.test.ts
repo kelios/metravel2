@@ -367,6 +367,22 @@ describe('useBreadcrumbModel', () => {
     expect(result.current.backToPath).toBe('/login?redirect=%2Fmap&intent=favorite')
   })
 
+  it('keeps a nested redirect and choose from the browser login URL over decoded router params', async () => {
+    ;(Platform.OS as string) = 'web'
+    const before = window.location.href
+    try {
+      const expected = '/login?redirect=%2Ftravels%2Fexample%3FreturnTo%3D%252Fsearch&intent=favorite&subject=Test&choose=1'
+      window.history.replaceState(null, '', expected + '&mode=recover')
+      usePathname.mockReturnValue('/login')
+      useLocalSearchParams.mockReturnValue({
+        mode: 'recover', redirect: '/travels/example?returnTo=/search', intent: 'favorite', subject: 'Test', choose: '1',
+      })
+      const { result } = await renderHook(() => useBreadcrumbModel(), { wrapper })
+      await waitFor(() => expect(result.current.backToPath).toBe(expected))
+      expect(result.current.items.map(item => item.path)).toEqual([expected, expected + '&mode=recover'])
+    } finally { window.history.replaceState(null, '', before) }
+  })
+
   it('keeps the native login crumb when a recovery query is present', async () => {
     usePathname.mockReturnValue('/login')
     useLocalSearchParams.mockReturnValue({ mode: 'recover' })

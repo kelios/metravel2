@@ -24,7 +24,7 @@ import type { PublicTrip } from '@/api/publicTrips';
 import { queryKeys } from '@/api/queryKeys';
 import { normalizeTravelRouteSegment } from '@/utils/travelRouteSegment';
 import { getFirstSearchParamValue, normalizeInternalReturnPath } from '@/utils/navigationReturnPath';
-import { isLoginRecoveryMode, loginScreenHref } from '@/utils/loginRecoveryRoute';
+import { isLoginRecoveryMode, loginRecoveryBreadcrumbHref, loginScreenHref } from '@/utils/loginRecoveryRoute';
 import { splitInternalReturnTarget } from '@/utils/catalogResultsHref';
 import { parseQuestLocaleRoute } from '@/utils/questLocalePath';
 import { localizeQuestCatalogHref } from '@/utils/questLocaleHubs';
@@ -277,6 +277,10 @@ export function useBreadcrumbModel(): BreadcrumbModel {
   const loginSubjectParam = readLoginQueryValue(globalParams, localParams, 'subject');
   const loginChooseParam = readLoginQueryValue(globalParams, localParams, 'choose');
   const loginModeParam = readLoginQueryValue(globalParams, localParams, 'mode');
+  const loginRawRecoverySearch = Platform.OS === 'web' && recoveryShellReady && resolvedPathname === '/login'
+    && typeof window !== 'undefined' && window.location.pathname === '/login'
+    ? window.location.search
+    : '';
   const booksBackHref = isBookDetail && hydrated
     ? catalogueReturnHref({theme: globalParams.theme ?? localParams.theme, country: globalParams.country ?? localParams.country})
     : '/books';
@@ -560,10 +564,10 @@ export function useBreadcrumbModel(): BreadcrumbModel {
             choose: loginChooseParam,
           };
           items = [
-            { ...items[0], path: loginScreenHref(preserved, false) },
+            { ...items[0], path: loginRecoveryBreadcrumbHref(loginRawRecoverySearch, false) ?? loginScreenHref(preserved, false) },
             {
               label: i18nT('authStatic:passwordRecovery.title'),
-              path: loginScreenHref(preserved, true),
+              path: loginRecoveryBreadcrumbHref(loginRawRecoverySearch, true) ?? loginScreenHref(preserved, true),
             },
           ];
         }
@@ -914,7 +918,7 @@ export function useBreadcrumbModel(): BreadcrumbModel {
       backToPath,
       showBreadcrumbs: computed.length >= 1,
     };
-  }, [activeLocale, t, booksBackHref, bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData, recoveryShellReady, loginRedirectParam, loginIntentParam, loginSubjectParam, loginChooseParam, loginModeParam]);
+  }, [activeLocale, t, booksBackHref, bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData, recoveryShellReady, loginRedirectParam, loginIntentParam, loginSubjectParam, loginChooseParam, loginModeParam, loginRawRecoverySearch]);
 }
 
 export default useBreadcrumbModel;

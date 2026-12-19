@@ -28,6 +28,16 @@ export function loginScreenHref(
 }
 
 /**
+ * Expo can decode nested escapes before the breadcrumb model sees them.
+ * Read the actual browser query once; preserve only recognized entry parameters.
+ */
+export function loginRecoveryBreadcrumbHref(currentSearch: string, recovery: boolean): string | null {
+  const search = new URLSearchParams(currentSearch)
+  if (!isLoginRecoveryMode(search.get('mode'))) return null
+  return loginScreenHref(Object.fromEntries(PRESERVED_LOGIN_QUERY_KEYS.map((key) => [key, search.get(key)])), recovery)
+}
+
+/**
  * Copy the live query (`window.location.search`) so a nested `redirect`
  * keeps the encoding `readAuthEntryRedirect` relies on.
  */
