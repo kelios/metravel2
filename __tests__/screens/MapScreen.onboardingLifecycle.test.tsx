@@ -9,6 +9,7 @@ const initialPlatform = cachedRN.Platform.OS
 cachedRN.Platform.OS = 'web'
 const MapScreen = require('@/screens/tabs/MapScreen').default as typeof import('@/screens/tabs/MapScreen').default
 const { MapOnboarding, restartMapOnboarding } = require('@/components/MapPage/MapOnboarding') as typeof import('@/components/MapPage/MapOnboarding')
+const { useAuthStore } = require('@/stores/authStore') as typeof import('@/stores/authStore')
 afterAll(() => { cachedRN.Platform.OS = initialPlatform })
 
 const ONBOARDING_KEY = 'metravel_map_onboarding_completed'
@@ -165,4 +166,29 @@ it('actual MapScreen unmount cancels the restart while its tour UI is still defe
   expect(localStorage.getItem(ONBOARDING_KEY)).toBe('true')
   await tour.unmount()
   jest.useRealTimers()
+})
+
+it('keeps the painted map across the first auth resolution and remounts it for a later session change (#4119)', async () => {
+  const initialAuth = useAuthStore.getState()
+  await act(() => useAuthStore.setState({ authReady: false, isAuthenticated: false, userId: null }))
+  try {
+    await render(<MapScreen />)
+    await settle()
+    expect(mockMapCanvasMount).toHaveBeenCalledTimes(1)
+
+    // Cold start of a signed-in visit: the stored session resolves after the first paint.
+    await act(() => useAuthStore.setState({ isAuthenticated: true, userId: '101' }))
+    await act(() => useAuthStore.setState({ authReady: true }))
+    expect(mockMapCanvasMount).toHaveBeenCalledTimes(1)
+    expect(mockMapCanvasUnmount).not.toHaveBeenCalled()
+
+    // Logout is a real viewer change: viewer-scoped presentation is dropped.
+    await act(() => useAuthStore.setState({ isAuthenticated: false, userId: null }))
+    expect(mockMapCanvasUnmount).toHaveBeenCalledTimes(1)
+    expect(mockMapCanvasMount).toHaveBeenCalledTimes(2)
+  } finally {
+    await act(() => useAuthStore.setState({
+      authReady: initialAuth.authReady, isAuthenticated: initialAuth.isAuthenticated, userId: initialAuth.userId,
+    }))
+  }
 })

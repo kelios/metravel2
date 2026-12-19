@@ -10,6 +10,7 @@ import { useCatalogMarkerViewer } from '@/hooks/map/useCatalogMarkerViewer'
 import { useMapScreenController } from '@/hooks/useMapScreenController'
 import { useMapViewportHeightVar } from '@/hooks/useMapViewportHeightVar'
 import { useNetworkStatus } from '@/hooks/useNetworkStatus'
+import { useAuthStore } from '@/stores/authStore'
 import { useMapPanelStore } from '@/stores/mapPanelStore'
 import { useRouteStore } from '@/stores/routeStore'
 import { MapCanvas } from '@/components/MapPage/MapCanvas'
@@ -44,9 +45,14 @@ const ONBOARDING_IDLE_TIMEOUT = 1000
 
 export default function MapScreen() {
   const viewer = useCatalogMarkerViewer()
+  const authReady = useAuthStore((state) => state.authReady)
+  // The first auth resolution of a cold start is not a session change: a
+  // signed-in visit must not tear the already painted map down (#4119).
+  const [restoredViewer, setRestoredViewer] = useState<string | null>(null)
+  if (authReady && restoredViewer === null) setRestoredViewer(viewer)
   // The controller owns an imperative popup as well as coordinates and the
   // selected marker state. Drop that presentation before a new viewer paints.
-  return <MapScreenContent key={viewer} />
+  return <MapScreenContent key={!authReady || viewer === restoredViewer ? 'restored' : viewer} />
 }
 
 function MapScreenContent() {
