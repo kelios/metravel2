@@ -19,10 +19,11 @@
 #
 # Про rsync
 # ---------
-# `build-prod.sh` синхронизирует сборку через `rsync -avzhe ssh --delete`.
+# Сборки заливают результат через rsync, выкат — через `rsync --mkpath`.
 # В macOS `/usr/bin/rsync` — это openrsync, и он раньше `/opt/homebrew/bin`
 # в PATH. GNU rsync лежит в Homebrew; ставим его вперёд, чтобы поведение флагов
-# совпадало с тем, на котором скрипт писался и проверялся.
+# совпадало с тем, на котором скрипт писался и проверялся. Поиск общий с
+# `deploy-prod.sh`: scripts/lib/mkpath-rsync.sh.
 #
 # Использование
 # -------------
@@ -52,16 +53,14 @@ if ! node "$_use_node_root/scripts/ensure-node-version.js" >/dev/null 2>&1; then
 fi
 
 # --- rsync ------------------------------------------------------------------
-# Только если GNU-версия действительно установлена; иначе оставляем как есть.
-for _use_node_rsync_dir in /opt/homebrew/bin /usr/local/bin; do
-  if [[ -x "$_use_node_rsync_dir/rsync" ]] \
-     && "$_use_node_rsync_dir/rsync" --version 2>/dev/null | head -1 | grep -q '^rsync  *version'; then
-    if ! rsync --version 2>/dev/null | head -1 | grep -q '^rsync  *version'; then
-      _use_node_prepend "$_use_node_rsync_dir"
-      echo "use-node: rsync $("$_use_node_rsync_dir/rsync" --version | head -1 | awk '{print $3}') из $_use_node_rsync_dir"
-    fi
-    break
-  fi
-done
+# Тот же поиск, что у выката (#4378): rsync с --mkpath — сначала в PATH, затем
+# Homebrew. Нашёлся не первый в PATH — ставим его каталог вперёд; не нашёлся —
+# PATH не трогаем (отказ с подсказкой даёт deploy-prod.sh).
+# shellcheck source=scripts/lib/mkpath-rsync.sh
+source "$_use_node_root/scripts/lib/mkpath-rsync.sh"
+if _use_node_rsync="$(find_mkpath_rsync)" && [[ "$_use_node_rsync" != "$(command -v rsync || true)" ]]; then
+  _use_node_prepend "$(dirname "$_use_node_rsync")"
+  echo "use-node: rsync $("$_use_node_rsync" --version 2>/dev/null | awk 'NR == 1 { print $3 }') из $(dirname "$_use_node_rsync")"
+fi
 
-unset _use_node_root _use_node_bin _use_node_rsync_dir
+unset _use_node_root _use_node_bin _use_node_rsync
