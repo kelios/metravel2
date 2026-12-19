@@ -370,6 +370,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
 }) {
   const [visibleCount, setVisibleCount] = React.useState(POINTS_PAGE_SIZE);
   const [announcement, setAnnouncement] = React.useState<{ added: number; total: number; points: PointLike[] } | null>(null);
+  if (announcement && announcement.points !== safePoints) setAnnouncement(null);
   const listRef = React.useRef<ViewInstance>(null);
   const showMoreRef = React.useRef<ViewInstance>(null);
   const focusIndex = React.useRef<number | null>(null);

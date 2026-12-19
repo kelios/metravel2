@@ -152,6 +152,35 @@ describe('PointList (web coordinates list uses popup template)', () => {
     }
   });
 
+  it('does not reannounce old Show More results after searching and clearing', async () => {
+    const prevOs = Platform.OS;
+    (Platform as any).OS = 'web';
+    try {
+      const travelAddress = Array.from({ length: 21 }, (_, index) => ({
+        ...basePoint, id: String(index + 1), address: index === 0 ? 'Родник' : 'Озеро ' + index,
+      }));
+      const view = await render(<TravelPointsBlock
+        anchors={{ points: createRef() } as any}
+        handlePointCardPress={jest.fn()}
+        styles={{}}
+        travel={{ id: 638, travelAddress } as any}
+      />);
+      const search = view.getByLabelText('Найти место по названию или типу');
+      await fireEvent.press(view.getByLabelText('Список'));
+      const priorAnnouncement = /Показана ещё 1 точка/;
+      await fireEvent.press(view.getByTestId('travel-points-show-more'));
+      expect(view.getByText(priorAnnouncement)).toBeTruthy();
+      await fireEvent.changeText(search, 'родник');
+      expect(view.queryByText(priorAnnouncement)).toBeNull();
+      expect(view.queryByText('Озеро 20')).toBeNull();
+      await fireEvent.press(view.getByLabelText('Очистить'));
+      expect(view.getByText('Озеро 20')).toBeTruthy();
+      expect(view.queryByText(priorAnnouncement)).toBeNull();
+    } finally {
+      (Platform as any).OS = prevOs;
+    }
+  });
+
   it('keeps the original category searchable alongside the displayed reference translation', async () => {
     const prevOs = Platform.OS;
     const prevLocale = i18n.language;
