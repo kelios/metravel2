@@ -129,6 +129,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
   const otherStyles=book&&isPlaces(book)?readyBooks.filter(other=>other.id!==book.id&&isPlaces(other)&&editionFamily(other)===editionFamily(book)):[];
   const [preview,setPreview]=useState<false|{stop?:PublishedBook['stops'][number]}>(false);
   const readRef=useRef<HTMLButtonElement>(null);
+  const previewOrigin=useRef<HTMLAnchorElement|null>(null);
   const ctaRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(entrySource)trackReadyBookEvent('ReadyBookViewed',book,getActiveLocale(),{entrySource});
@@ -137,7 +138,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
   // Both entries (hero and sticky bar) return focus to the hero button, which stays on the page.
   const context=entrySource?{entrySource}:{};
   // «Читать» opens the book from its start: a place opened by `?stop=` is left, in the address too.
-  const openPreview=()=>{setPreview({});replaceWebUrlQuery({stop:null});trackReadyBookEvent('ReadyBookPreviewOpened',book,getActiveLocale(),{profileId,...context});};
+  const openPreview=()=>{previewOrigin.current=null;setPreview({});replaceWebUrlQuery({stop:null});trackReadyBookEvent('ReadyBookPreviewOpened',book,getActiveLocale(),{profileId,...context});};
   // A link to a place of the book (`?stop=`, #3617) opens the preview on that place's page after
   // hydration, like `?profile=`; closing it returns the address to the book itself.
   const requestedStop=book.stops.find(stop=>stop.id===initialStopId);
@@ -148,7 +149,19 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
     setPreview({stop:requestedStop});
     trackReadyBookEvent('ReadyBookPreviewOpened',book,getActiveLocale(),{profileId:requestedProfileId??profileId,...(entrySource?{entrySource}:{})});
   },[hydrated,requestedStop,book,requestedProfileId,profileId,entrySource]);
-  const close=()=>{setPreview(false);replaceWebUrlQuery({stop:null});readRef.current?.focus();};
+  const openIndexedStop=(id:string,anchor:HTMLAnchorElement)=>{
+    const stop=book.stops.find(item=>item.id===id);
+    if(!stop)return;
+    previewOrigin.current=anchor;
+    setPreview({stop});
+    replaceWebUrlQuery({stop:id});
+    trackReadyBookEvent('ReadyBookPreviewOpened',book,getActiveLocale(),{profileId,...context});
+  };
+  const close=()=>{
+    setPreview(false);replaceWebUrlQuery({stop:null});
+    (previewOrigin.current?.isConnected?previewOrigin.current:readRef.current)?.focus();
+    previewOrigin.current=null;
+  };
   // The chosen size is part of the address (#3618): a refresh or a shared link opens the same files.
   const selectProfile=(next:PublishedArtifact['profileId'])=>{setProfile(next);setProfileChosen(true);replaceWebUrlQuery({profile:next});trackReadyBookEvent('ReadyBookProfileSelected',book,getActiveLocale(),{profileId:next,...context});};
   // A plain link keeps the browser's own progress and the user gesture on iOS Safari; the publisher
@@ -178,7 +191,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
       <div className="rbe-after">
       <EditionHow pages={pages.how} quests={book.kind==='quests'} album={album}/>
       <EditionChoose book={book} profileId={profileId} currentCoverUri={coverUri} otherStyles={otherStyles} activeStop={preview?preview.stop:undefined} onProfile={selectProfile} sectionId={CHOOSE_ID}/>
-      <BookContents stops={book.stops} contentLocale={book.contentLocale} kind={book.kind}/>
+      <BookContents stops={book.stops} contentLocale={book.contentLocale} kind={book.kind} editionSlug={book.slug} profileId={profileId} onOpenStop={openIndexedStop}/>
       {book.coverPersonalization&&<section className="rbe-block" aria-labelledby={coverTitleId}>
         <EditionAccordion icon="edit-3" title={bookT('coverSectionTitle')} hint={bookT('coverSectionHint')} titleId={coverTitleId}>
           <CoverPersonalizationEditor key={`${book.id}:${book.revision}`} book={book} profileId={profileId}/>

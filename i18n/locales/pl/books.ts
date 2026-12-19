@@ -301,6 +301,7 @@ export const books = {
   "routeLead": "{{places}} z podróży autora. To pomysły na samodzielne wyjazdy, a nie jedna trasa.",
   "routeLeadQuests": "{{quests}} w kolejności stron książki. Każdą trasę można przejść osobno.",
   "routePage": "s. {{page}}",
+  "questPlayOnlineRu": "Zagraj online · po rosyjsku",
   "routeShowAll": "Pokaż wszystkie {{value}} miejsca",
   "routeShowAll_one": "Pokaż {{value}} miejsce",
   "routeShowAll_few": "Pokaż wszystkie {{value}} miejsca",

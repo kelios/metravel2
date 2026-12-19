@@ -106,6 +106,7 @@ export const editionCss=`
 .rbe .rbe-route li[hidden]{display:none}
 .rbe .rbe-route-n{flex:none;width:32px;height:32px;border-radius:50%;background:${c.primaryLight};color:${c.primaryText};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
 .rbe .rbe-route-t{flex:1;min-width:0}
+.rbe .rbe-route-preview{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:${sp.sm}px}
 .rbe .rbe-route-p{flex:none;${type(ty.bodySmall)};color:${c.textMuted}}
 .rbe .rbe-route-toggle{margin-top:${sp.md}px}
 .rbe .rbe-acc{background:${c.surface};border-radius:${r.lg}px;box-shadow:${sh.card};margin-bottom:${sp.sm}px}

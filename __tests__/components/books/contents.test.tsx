@@ -47,3 +47,37 @@ it('refuses a different metadata revision rather than showing another edition co
   expect(()=>renderToStaticMarkup(<ReadyBookContents book={{...summary,metadata:{...summary.metadata,sha256:'0'.repeat(64)}}}/>)).toThrow('BOOK_CONTENTS_IDENTITY');
   expect(contents.books).toHaveLength(readyBooks.length);
 });
+
+it('links the visible index title and its printed page to the existing stop preview URL (#4070)',()=>{
+  const summary=readyBooks.find(book=>book.slug==='belarus')!;
+  const host=document.createElement('div');
+  host.innerHTML=renderToStaticMarkup(<ReadyBookContents book={summary}/>);
+  const links=host.querySelectorAll<HTMLAnchorElement>('.rbe-route-preview');
+  expect(links[0].getAttribute('href')).toBe('/books/belarus?stop=point-356');
+  expect(links[1].getAttribute('href')).toBe('/books/belarus?stop=point-421');
+  expect(links[0].querySelector('.rbe-route-p')?.textContent).toContain('8');
+  expect(links[1].querySelector('.rbe-route-p')?.textContent).toContain('11');
+  expect(links[0].querySelector('.rbe-route-t')?.textContent).toContain('Ислочь');
+});
+
+it('separates the Polish quest edition’s online starts from its printed page numbers (#4079)',()=>{
+  const summary=readyBooks.find(book=>book.slug==='poland-quests-1')!;
+  const html=renderToStaticMarkup(<ReadyBookContents book={summary}/>);
+  const host=document.createElement('div');
+  host.innerHTML=html;
+  const rows=Array.from(host.querySelectorAll('.rbe-route li'));
+  const published=publication.books.find(book=>book.slug===summary.slug)!;
+  expect(rows).toHaveLength(37);
+  expect(host.querySelectorAll('.rbe-route a[hreflang="ru"]')).toHaveLength(37);
+  rows.forEach((row,index)=>{
+    const stop=published.stops[index];
+    expect(row.querySelector('a')?.getAttribute('href')).toMatch(new RegExp(`^/quests/[0-9]+/${stop.id}$`));
+    expect(row.querySelector('.rbe-route-p')?.textContent).toContain(String(stop.page));
+    expect(row.querySelector('.rbe-route-p a')).toBeNull();
+  });
+  expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/quests/1/krakow-dragon');
+  expect(rows[1].querySelector('a')?.getAttribute('href')).toBe('/quests/1/pakocim-voices');
+  for(const other of readyBooks.filter(book=>book.slug!==summary.slug)){
+    expect(renderToStaticMarkup(<ReadyBookContents book={other}/>)).not.toContain('hrefLang="ru"');
+  }
+});

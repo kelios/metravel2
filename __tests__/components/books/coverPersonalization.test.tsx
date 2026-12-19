@@ -50,16 +50,18 @@ afterAll(()=>{
   if(originalRevoke)Object.defineProperty(URL,'revokeObjectURL',originalRevoke);else Reflect.deleteProperty(URL,'revokeObjectURL');
   global.fetch=originalFetch;
 });
-function ownTitle(text:string) {
-  fireEvent.click(screen.getByRole('radio',{name:'coverOwnText'}));
-  fireEvent.change(screen.getByRole('textbox'),{target:{value:text}});
+async function ownTitle(text:string) {
+  await act(async()=>{
+    fireEvent.click(screen.getByRole('radio',{name:'coverOwnText'}));
+    fireEvent.change(screen.getByRole('textbox'),{target:{value:text}});
+  });
 }
 function deferred<T>() {
   let resolve!:(result:T)=>void;
   const promise=new Promise<T>(finish=>{resolve=finish;});
   return {promise,resolve};
 }
-it('leaves historical editions unchanged and never generates on mount or typing',()=>{
+it('leaves historical editions unchanged and never generates on mount or typing',async()=>{
   const historical=publishedFixture();
   delete historical.coverPersonalization;
   const {rerender}=render(<Editor book={historical} profileId="pocket-150x100"/>);
@@ -70,7 +72,7 @@ it('leaves historical editions unchanged and never generates on mount or typing'
   expect((screen.getByRole('radio',{name:book.coverPersonalization!.presets[0].text}) as HTMLInputElement).checked).toBe(true);
   expect(screen.getAllByRole('option').map(option=>(option as HTMLOptionElement).value)).toEqual(['read','print-shop','home-rings']);
   expect(screen.getByText('coverNoSewn')).toBeTruthy();
-  ownTitle('Личный заголовок');
+  await ownTitle('Личный заголовок');
   expect(screen.getByRole('textbox').classList.contains('ym-disable-keys')).toBe(true);
   expect(screen.getByRole('textbox').classList.contains('ym-hide-content')).toBe(true);
   expect(createPersonalizedCoverBlob).not.toHaveBeenCalled();
@@ -83,7 +85,7 @@ it('previews and downloads the same generated Blob and revokes it when text chan
   const storage=jest.spyOn(Storage.prototype,'setItem');
   try {
     const {unmount}=render(<Editor book={book} profileId="album-a5"/>);
-    ownTitle('Личный заголовок Łódź');
+    await ownTitle('Личный заголовок Łódź');
     await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
     expect(createPersonalizedCoverBlob).toHaveBeenCalledWith(expect.objectContaining({book,profileId:'album-a5',mode:'read',text:'Личный заголовок Łódź'}));
     const url=jest.mocked(URL.createObjectURL).mock.results[0].value;
@@ -131,7 +133,7 @@ it('keeps the selected text and output on error/retry and never downloads a stan
   const {book}=coverClientFixture();
   jest.mocked(createPersonalizedCoverBlob).mockRejectedValueOnce(new CoverTextError('COVER_TEXT_OVERFLOW'));
   render(<Editor book={book} profileId="album-a5"/>);
-  ownTitle('Мой личный дневник');
+  await ownTitle('Мой личный дневник');
   fireEvent.change(screen.getByRole('combobox'),{target:{value:'print-shop'}});
   await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
   expect(screen.getByRole('alert').textContent).toBe('coverErrorOverflow');
@@ -147,7 +149,7 @@ it('moves focus to the field and links the error when the own text is empty (#36
   const {book}=coverClientFixture();
   jest.mocked(createPersonalizedCoverBlob).mockRejectedValueOnce(new CoverTextError('COVER_TEXT_EMPTY'));
   render(<Editor book={book} profileId="album-a5"/>);
-  ownTitle('   ');
+  await ownTitle('   ');
   const field=screen.getByRole('textbox');
   expect(field.getAttribute('aria-invalid')).toBeNull();
   await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
@@ -162,20 +164,34 @@ it('moves focus to the field and links the error when the own text is empty (#36
   expect(field.getAttribute('aria-invalid')).toBeNull();
   expect(field.getAttribute('aria-describedby')).not.toContain('error');
 });
-it('names the characters the cover font lacks and keeps the text as typed (#3716)',async()=>{
+it('detects an unsupported glyph before generation and preserves Polish diacritics after removal (#4183)',async()=>{
   const {book}=coverClientFixture();
-  jest.mocked(createPersonalizedCoverBlob).mockRejectedValueOnce(new CoverTextError('COVER_UNSUPPORTED_GLYPH',['♥','✈','🐾','山']));
+  mockLocale='pl';
   render(<Editor book={book} profileId="album-a5"/>);
-  ownTitle('Łódź ♥ ✈ 🐾 山 — Беларусь');
-  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
-  expect(screen.getByRole('alert').textContent).toBe('coverErrorGlyphList');
-  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Łódź ♥ ✈ 🐾 山 — Беларусь');
-  expect(document.activeElement).toBe(screen.getByRole('textbox'));
+  const supported='Łódź i Żółty Szlak';
+  await ownTitle(supported+' 🐉');
+  const field=screen.getByRole('textbox') as HTMLTextAreaElement;
+  const alert=screen.getByRole('alert');
+  const generate=screen.getByRole('button',{name:'coverGenerate'}) as HTMLButtonElement;
+  expect(alert.textContent).toBe('coverErrorGlyphList');
+  expect(field.value).toBe(supported+' 🐉');
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+  expect(generate.disabled).toBe(true);
+  fireEvent.click(generate);
+  expect(createPersonalizedCoverBlob).not.toHaveBeenCalled();
+  expect(global.fetch).not.toHaveBeenCalled();
+  fireEvent.change(field,{target:{value:supported}});
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(generate.disabled).toBe(false);
+  await act(async()=>{fireEvent.click(generate);});
+  expect(createPersonalizedCoverBlob).toHaveBeenCalledWith(expect.objectContaining({text:supported}));
+  expect(screen.getByRole('button',{name:'coverDownloadPdf'})).toBeTruthy();
 });
 it('returns focus to the generate button after a successful generation',async()=>{
   const {book}=coverClientFixture();
   render(<Editor book={book} profileId="album-a5"/>);
-  ownTitle('Мой дневник');
+  await ownTitle('Мой дневник');
   await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
   expect(screen.getByRole('button',{name:'coverDownloadPdf'})).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole('button',{name:'coverGenerate'}));
@@ -184,7 +200,7 @@ it('leaves focus in the field when the reader edits the text during a generation
   const {book}=coverClientFixture(),pending=deferred<Blob>();
   jest.mocked(createPersonalizedCoverBlob).mockReturnValueOnce(pending.promise);
   render(<Editor book={book} profileId="album-a5"/>);
-  ownTitle('Мой дневник');
+  await ownTitle('Мой дневник');
   fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));
   expect(screen.getByRole('button',{name:'coverGenerating'})).toHaveProperty('disabled',true);
   const field=screen.getByRole('textbox');
@@ -206,7 +222,7 @@ it('aborts and revokes private state when the editor unmounts',async()=>{
 it('releases the private PDF on cached-route blur without unmounting and returns without a stale result',async()=>{
   const {book}=coverClientFixture();
   const {rerender}=render(<Editor book={book} profileId="album-a5"/>);
-  ownTitle('Личный текст до ухода');
+  await ownTitle('Личный текст до ухода');
   fireEvent.change(screen.getByRole('combobox'),{target:{value:'print-shop'}});
   await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
   const section=screen.getByRole('heading',{name:'coverEditorTitle'}).closest('section');
@@ -230,7 +246,7 @@ it('aborts on blur and ignores its late completion after a new generation starts
   const {book}=coverClientFixture(),old=deferred<Blob>(),fresh=deferred<Blob>();
   jest.mocked(createPersonalizedCoverBlob).mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
   const {rerender}=render(<Editor book={book} profileId="album-a5"/>);
-  ownTitle('Старая личная надпись');
+  await ownTitle('Старая личная надпись');
   fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));
   const oldSignal=jest.mocked(createPersonalizedCoverBlob).mock.calls[0][0].signal!;
   mockBookFocused=false;
@@ -238,7 +254,7 @@ it('aborts on blur and ignores its late completion after a new generation starts
   expect(oldSignal.aborted).toBe(true);
   mockBookFocused=true;
   rerender(<Editor book={book} profileId="album-a5"/>);
-  ownTitle('Новая надпись после возвращения');
+  await ownTitle('Новая надпись после возвращения');
   fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));
   const freshSignal=jest.mocked(createPersonalizedCoverBlob).mock.calls[1][0].signal!;
   await act(async()=>{old.resolve(new Blob(['obsolete-pdf']));});
@@ -255,7 +271,7 @@ it('aborts on blur and ignores its late completion after a new generation starts
 it('keeps the draft during focused edits, profile changes and retries without rerunning route cleanup',async()=>{
   const {book}=coverClientFixture();
   const {rerender}=render(<Editor book={book} profileId="pocket-150x100"/>);
-  ownTitle('Черновик остаётся на текущей странице');
+  await ownTitle('Черновик остаётся на текущей странице');
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Черновик остаётся на текущей странице');
   rerender(<Editor book={book} profileId="album-a5"/>);
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Черновик остаётся на текущей странице');

@@ -7,7 +7,7 @@ import {formatNumber,getActiveLocale} from '@/i18n';
 import {useTranslation} from '@/i18n/LocaleProvider';
 import type {PublishedBook} from '@/services/book/readyBooks/publication';
 import {coverPresetLabel,createPersonalizedCoverBlob,CoverPersonalizationError,type CoverOutputMode} from '@/services/book/readyBooks/coverPersonalization';
-import {coverCharacterLabel,CoverTextError} from '@/services/book/readyBooks/coverText';
+import {coverCharacterLabel,CoverTextError,unsupportedCoverCharacters} from '@/services/book/readyBooks/coverText';
 import {downloadBlobOnWeb} from '@/utils/downloadUrlOnWeb';
 import {dispatchWebWindow} from '@/utils/externalLinks';
 import {trackReadyBookEvent} from '@/utils/growthFunnelAnalytics';
@@ -69,10 +69,25 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
     invalidate();
     setCustomText('');
   },[invalidate]));
+  const font=descriptor?.font;
+  const [coverage,setCoverage]=useState<{font:typeof font;characters:ReadonlySet<number>|null}>();
+  useEffect(()=>{
+    if(selection!=='custom'||!font)return;
+    let cancelled=false;
+    void import('@/services/book/readyBooks/marckFontAdapter').then(
+      module=>{if(!cancelled)setCoverage({font,characters:module.approvedCoverCharacterSet(font)});},
+      ()=>{if(!cancelled)setCoverage({font,characters:null});},
+    );
+    return()=>{cancelled=true;};
+  },[font,selection]);
+  const coveragePending=selection==='custom'&&!!font&&coverage?.font!==font;
+  const supported=coverage?.font===font?coverage?.characters:null;
+  const unsupported=selection==='custom'&&supported?unsupportedCoverCharacters(text.normalize('NFC').trim(),supported):[];
+  const glyphWarning=unsupported.length?t('books:coverErrorGlyphList',{characters:unsupported.map(coverCharacterLabel).join(' ')}):null;
   const available=result&&result===currentResult.current&&result.identity===identity?result:null;
   const selectedError=error?.identity===identity?error.code:null;
   const glyphs=error?.identity===identity?error.characters??[]:[];
-  const fieldInvalid=selection==='custom'&&selectedError!==null&&TEXT_ERRORS.has(selectedError);
+  const fieldInvalid=selection==='custom'&&(!!glyphWarning||(selectedError!==null&&TEXT_ERRORS.has(selectedError)));
   const errorText=selectedError==='COVER_TEXT_EMPTY'?t('books:coverErrorEmpty'):
     selectedError==='COVER_TEXT_TOO_LONG'?t('books:coverErrorLength'):
     selectedError==='COVER_UNSUPPORTED_GLYPH'?(glyphs.length?t('books:coverErrorGlyphList',{characters:glyphs.map(coverCharacterLabel).join(' ')}):t('books:coverErrorGlyph')):
@@ -80,6 +95,7 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
     selectedError==='COVER_MODE_UNAVAILABLE'?t('books:coverErrorMode'):t('books:coverErrorGenerate');
   if(!descriptor)return null;
   const generate=async()=>{
+    if(coveragePending||glyphWarning)return;
     invalidate();
     // The button is disabled while the PDF is built, which drops focus to <body>; it comes back here.
     focusTarget.current='button';
@@ -126,12 +142,13 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
       <textarea ref={field} className="ym-disable-keys ym-hide-content" value={customText} rows={3} autoComplete="off" spellCheck={false} aria-invalid={fieldInvalid||undefined} aria-describedby={`${fieldInvalid?`${id}-error `:''}${id}-privacy ${id}-count`} style={fieldStyle} onChange={event=>{invalidate();setCustomText(event.target.value);}}/>
       <span id={`${id}-count`}>{t('books:coverCharacterCount',{count:formatNumber(Array.from(customText.normalize('NFC').trim()).length),max:formatNumber(descriptor.maxCharacters)})}</span>
     </label>}
+    {glyphWarning&&<p role="alert" id={`${id}-error`}>{glyphWarning}</p>}
     <label style={{display:'block',marginTop:DESIGN_TOKENS.spacing.md}}>{t('books:coverOutput')}
       <select value={mode} style={fieldStyle} onChange={event=>{invalidate();setMode(event.target.value as CoverOutputMode);}}>{modes.map(value=><option key={value} value={value}>{value==='read'?t('books:read'):value==='print-shop'?t('books:shop'):t('books:rings')}</option>)}</select>
     </label>
     <p>{t('books:coverNoSewn')}</p>
     <div className="ready-books-controls">
-      <Button ref={generateButton} label={busy===identity?t('books:coverGenerating'):selectedError?t('books:retry'):t('books:coverGenerate')} disabled={busy===identity} icon={<Feather name="type" size={18} color={colors.bookPageAccent}/>} onPress={()=>void generate()}/>
+      <Button ref={generateButton} label={busy===identity?t('books:coverGenerating'):selectedError?t('books:retry'):t('books:coverGenerate')} disabled={busy===identity||coveragePending||!!glyphWarning} icon={<Feather name="type" size={18} color={colors.bookPageAccent}/>} onPress={()=>void generate()}/>
       {available&&<>
         <Button label={t('books:coverPreviewPdf')} variant="outline" icon={<Feather name="eye" size={18} color={colors.bookPageAccent}/>} onPress={()=>{
           if(currentIdentity.current===available.identity&&currentResult.current===available)setPreviewNotice(!dispatchWebWindow(available.url,{windowFeatures:'noopener,noreferrer'}));
@@ -145,7 +162,7 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
       </>}
     </div>
     {busy===identity&&<p role="status">{t('books:coverGenerating')}</p>}
-    {selectedError&&<p role="alert" id={`${id}-error`}>{errorText}</p>}
+    {selectedError&&!glyphWarning&&<p role="alert" id={`${id}-error`}>{errorText}</p>}
     {available&&<p role="status">{t('books:coverReady')}</p>}
     {previewNotice&&available&&<p role="status">{t('books:coverPreviewHelp')}</p>}
   </section>;

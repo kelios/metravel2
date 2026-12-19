@@ -301,6 +301,7 @@ export const books = {
   "routeLead": "{{places}} з поїздок автора. Це ідеї для самостійних поїздок, а не один маршрут.",
   "routeLeadQuests": "{{quests}} у порядку сторінок книги. Кожен маршрут можна пройти окремо.",
   "routePage": "с. {{page}}",
+  "questPlayOnlineRu": "Пройти онлайн · російська",
   "routeShowAll": "Показати всі {{value}} місця",
   "routeShowAll_one": "Показати всі {{value}} місце",
   "routeShowAll_few": "Показати всі {{value}} місця",

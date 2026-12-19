@@ -203,6 +203,7 @@ const copy = {
   routeLead: (params?: TranslationParams) => translate('books:routeLead', params),
   routeLeadQuests: (params?: TranslationParams) => translate('books:routeLeadQuests', params),
   routePage: (params?: TranslationParams) => translate('books:routePage', params),
+  questPlayOnlineRu: (params?: TranslationParams) => translate('books:questPlayOnlineRu', params),
   routeShowAll: (params?: TranslationParams) => translatePlural('books:routeShowAll', Number(params?.count), params),
   routeShowAllQuests: (params?: TranslationParams) => translatePlural('books:routeShowAllQuests', Number(params?.count), params),
   routeCollapse: (params?: TranslationParams) => translate('books:routeCollapse', params),

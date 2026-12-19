@@ -22,6 +22,13 @@ const boundingBox = (values: number[]): BoundingBox => ({
 });
 const invalidFont = () => new Error('Unsupported Marck Script font bytes');
 
+const coverCodePoints:ReadonlySet<number>=new Set(profile.cmap.map(([codePoint])=>codePoint));
+
+/** Do not apply Marck Script's glyph map to an unknown future edition font. */
+export function approvedCoverCharacterSet(font:{sha256:string;bytes:number}):ReadonlySet<number>|null {
+  return font.sha256===profile.fontSha256&&font.bytes===profile.bytes?coverCodePoints:null;
+}
+
 /** Exact metrics for the SHA-bound, GSUB-free face; the original full TTF is embedded. */
 export async function createMarckFontkit(bytes: Uint8Array): Promise<MarckFontkit> {
   if (bytes.length !== profile.bytes || !globalThis.crypto?.subtle) throw invalidFont();

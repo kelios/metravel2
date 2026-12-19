@@ -527,3 +527,29 @@ it('opens the same selected place at its target edition page after an A5 style s
     expect(screen.getByText(`previewStop:${stop.id}:${targetPage}`)).toBeTruthy();
   }finally{catalog.readyBooks.splice(0);}
 });
+
+it('opens and changes indexed stops in the current A5 preview and returns focus on close (#4070)',async()=>{
+  const current=publishedFixture(31);
+  const a={...current.stops[0],id:'point-356',title:'Ислочь: Туристическая поляна',page:8};
+  const b={...current.stops[1],id:'point-421',title:'Башня «Белый Ковель», Смоляны',page:11};
+  const book={...current,stops:[a,b,...current.stops.slice(2)]};
+  givenBook(book);
+  window.history.replaceState(null,'','/books/belarus');
+  try{
+    await renderDetails();
+    fireEvent.click(sizeRadio('sizeAlbumTitle'));
+    const first=screen.getByRole('link',{name:/Ислочь.*routePage/});
+    const second=screen.getByRole('link',{name:/Белый Ковель.*routePage/});
+    expect(first.getAttribute('href')).toBe('/books/belarus?stop=point-356&profile=album-a5');
+    fireEvent.click(first.querySelector('.rbe-route-p')!);
+    expect(screen.getByText('previewStop:point-356:8')).toBeTruthy();
+    expect(window.location.search).toBe('?profile=album-a5&stop=point-356');
+    fireEvent.click(second);
+    expect(screen.queryByText('previewStop:point-356:8')).toBeNull();
+    expect(screen.getByText('previewStop:point-421:11')).toBeTruthy();
+    expect(sizeRadio('sizeAlbumTitle').checked).toBe(true);
+    fireEvent.click(screen.getByRole('button',{name:'close'}));
+    expect(window.location.search).toBe('?profile=album-a5');
+    expect(document.activeElement).toBe(second);
+  }finally{window.history.replaceState(null,'','/');}
+});
