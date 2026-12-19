@@ -1,10 +1,11 @@
-import React, { Suspense, useCallback, useMemo, useState } from 'react'
+import React, { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Feather from '@expo/vector-icons/Feather'
-import { Platform, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 
 import { PointListSkeleton } from '@/components/travel/TravelDetailSkeletons'
 import PointList from '@/components/travel/PointList'
 import Button from '@/components/ui/Button'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import type { Travel } from '@/types/types'
 import type { TravelMapPointId } from '@/components/MapPage/Map/travelMapSelection'
@@ -25,6 +26,90 @@ import { translate as i18nT } from '@/i18n'
 
 const SECTION_CONTENT_MARGIN_STYLE = { marginTop: 12 } as const
 
+const { spacing, radii, typography } = DESIGN_TOKENS
+const collectionSearchStyles = StyleSheet.create({
+  wrapper: { marginBottom: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  input: {
+    flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: spacing.md,
+    borderWidth: 1, borderRadius: radii.md, fontSize: typography.sizes.md,
+  },
+  status: { fontSize: typography.sizes.sm },
+})
+
+function normalizeCollectionSearch(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/ł/g, 'l')
+    .replace(/[-‐‑–—_.,;:!?'’"«»()/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function useWatersideCollectionSearch(enabled: boolean, colors: ReturnType<typeof useThemedColors>): React.ComponentProps<typeof PointList>['search'] {
+  const [query, setQuery] = useState('')
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null)
+  const restoreFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (query || !restoreFocus.current) return
+    restoreFocus.current = false
+    const input = inputRef.current
+    if (input instanceof HTMLElement) input.focus({ preventScroll: true })
+  }, [query])
+
+  const normalized = enabled ? normalizeCollectionSearch(query) : ''
+  const matches = useMemo(() => {
+    if (!normalized) return undefined
+    const terms = normalized.split(' ')
+    return (address: string, rawCategoryLabel: string, visibleCategoryLabel: string) => {
+      const field = normalizeCollectionSearch(`${address} ${rawCategoryLabel} ${visibleCategoryLabel}`)
+      return terms.every((term) => field.includes(term))
+    }
+  }, [normalized])
+  if (!enabled) return undefined
+
+  const label = i18nT('travel:components.travel.PointList.searchByNameOrType')
+  return {
+    matches,
+    render: (found, total) => (
+      <View style={collectionSearchStyles.wrapper}>
+        <View style={collectionSearchStyles.row}>
+          <TextInput
+            ref={inputRef}
+            style={[collectionSearchStyles.input, {
+              borderColor: colors.border, backgroundColor: colors.surface, color: colors.text,
+            }]}
+            accessibilityLabel={label}
+            placeholder={label}
+            placeholderTextColor={colors.textMuted}
+            value={query}
+            onChangeText={setQuery}
+            maxLength={100}
+          />
+          {query.length > 0 && (
+            <Button
+              label={i18nT('travel:components.travel.PointList.clearPointSearch')}
+              size="sm"
+              variant="secondary"
+              onPress={() => {
+                restoreFocus.current = true
+                setQuery('')
+              }}
+            />
+          )}
+        </View>
+        <Text role="status" aria-live="polite" style={[collectionSearchStyles.status, { color: colors.textMuted }]}>
+          {!normalized ? '' : found === 0
+            ? i18nT('travel:components.travel.PointList.noMatchingPoints')
+            : i18nT('travel:components.travel.PointList.matchingPointCount', { found, total })}
+        </Text>
+      </View>
+    ),
+  }
+}
+
 const PointListFallback = () => {
   const styles = useTravelDetailsStyles()
   return (
@@ -42,6 +127,7 @@ export const TravelPointsBlock: React.FC<{
   travel: Travel
 }> = ({ anchors, handlePointCardPress, selectedPointId, styles, travel }) => {
   const colors = useThemedColors()
+  const search = useWatersideCollectionSearch(Platform.OS === 'web' && String(travel.id) === '638', colors)
   const [exportingFormat, setExportingFormat] = useState<'gpx' | 'kml' | null>(null)
 
   const exportableWaypoints = useMemo(
@@ -183,6 +269,7 @@ export const TravelPointsBlock: React.FC<{
             baseUrl={travel.url}
             baseTravelId={travel.id}
             travelName={travel.name}
+            search={search}
             onPointCardPress={handlePointCardPress}
             selectedPointId={selectedPointId}
             addressImages={travel.media?.address_images}

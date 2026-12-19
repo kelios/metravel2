@@ -335,6 +335,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
   onShare,
   renderItem,
   safePoints,
+  sourcePoints,
   selectedPointId,
   shouldRenderNativeList,
   shouldRenderWebCardsMode,
@@ -359,6 +360,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
   onPointCardPress?: (point: PointLike) => void;
   onShare: (coordStr: string) => void | Promise<void>;
   renderItem: ({ item }: { item: PointLike }) => React.ReactElement;
+  sourcePoints?: readonly PointLike[];
   safePoints: PointLike[];
   selectedPointId?: TravelMapPointId | null;
   shouldRenderNativeList: boolean;
@@ -367,7 +369,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
   styles: Record<string, any>;
 }) {
   const [visibleCount, setVisibleCount] = React.useState(POINTS_PAGE_SIZE);
-  const [announcement, setAnnouncement] = React.useState<{ added: number; total: number } | null>(null);
+  const [announcement, setAnnouncement] = React.useState<{ added: number; total: number; points: PointLike[] } | null>(null);
   const listRef = React.useRef<ViewInstance>(null);
   const showMoreRef = React.useRef<ViewInstance>(null);
   const focusIndex = React.useRef<number | null>(null);
@@ -389,7 +391,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
       focusIndex.current = displayCount;
     }
     const total = displayCount + added;
-    setAnnouncement({ added, total });
+    setAnnouncement({ added, total, points: safePoints });
     setVisibleCount(total);
   };
   React.useLayoutEffect(() => {
@@ -406,7 +408,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
 
   const announcementNode = (
     <Text role="status" aria-live="polite" style={SCREEN_READER_STATUS_STYLE}>
-      {announcement ? translatePlural('travel:components.travel.PointListChrome.revealedPoints', announcement.added, {
+      {announcement?.points === safePoints ? translatePlural('travel:components.travel.PointListChrome.revealedPoints', announcement.added, {
         total: formatInteger(announcement.total),
       }) : ''}
     </Text>
@@ -435,7 +437,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
           <WebPointListRow
             key={item.id}
             item={item}
-            index={idx}
+            index={sourcePoints?.indexOf(item) ?? idx}
             isAdding={addingPointId === item.id}
             selected={selectedIndex === idx}
             placeholder={getMediaPlaceholderData(addressImages?.[String(item.id)])}

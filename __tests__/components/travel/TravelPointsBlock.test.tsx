@@ -134,6 +134,7 @@ describe('TravelPointsBlock', () => {
       expect.objectContaining({
         baseUrl: travel.url,
         baseTravelId: travel.id,
+        search: undefined,
         travelName: travel.name,
       }),
     );

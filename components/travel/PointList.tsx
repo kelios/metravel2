@@ -58,6 +58,10 @@ type PointListProps = {
   /** Явный id статьи страницы: пишется в `tags.travelId` вместе с `baseUrl` (#1963). */
   baseTravelId?: string | number | null;
   travelName?: string;
+  search?: {
+    matches?: (address: string, rawCategoryLabel: string, visibleCategoryLabel: string) => boolean;
+    render: (found: number, total: number) => React.ReactNode;
+  };
   onPointCardPress?: (point: Point) => void;
   selectedPointId?: TravelMapPointId | null;
   /**
@@ -184,10 +188,11 @@ const openExternal = async (url: string) => {
 /* ---------------- list ---------------- */
 
 const PointList: React.FC<PointListProps> = ({
-  points, baseUrl, baseTravelId, travelName, onPointCardPress, selectedPointId, addressImages,
+  points, baseUrl, baseTravelId, travelName, onPointCardPress, selectedPointId, addressImages, search,
 }) => {
   const colors = useThemedColors(); // ✅ РЕДИЗАЙН: Темная тема
   const safePoints = useMemo(() => (Array.isArray(points) ? points : []), [points]);
+  const matches = search?.matches;
   // The deferred map section mounts after hydration. A zero-width first render
   // would briefly mount the desktop grid instead of the phone's card rail.
   const { width, isPhone, isLargePhone, isTablet } = useBreakpoints({ clientOnly: true });
@@ -235,12 +240,18 @@ const PointList: React.FC<PointListProps> = ({
   const displayCategoryNames = useMemo(
     () => travelPointDisplayCategoryNames(siteCategoryDictionary), [siteCategoryDictionary],
   );
-  const getCategoryLabel = useCallback((point: Point) => {
-    const label = normalizeCategoryNameToString(point.categoryName);
+  const getCategoryLabel = useCallback((point: Point, label = normalizeCategoryNameToString(point.categoryName)) => {
     return locale !== 'ru' ? localizeTravelPointCategoryLabel(
       label, sourceCategoryIds, displayCategoryNames, travelPointReferenceCategoryIds(point),
     ) : label;
   }, [displayCategoryNames, locale, sourceCategoryIds]);
+  const matchingPoints = useMemo(
+    () => matches ? safePoints.filter((point) => {
+      const rawLabel = normalizeCategoryNameToString(point.categoryName);
+      return matches(point.address, rawLabel, getCategoryLabel(point, rawLabel));
+    }) : safePoints,
+    [getCategoryLabel, matches, safePoints],
+  );
   const { findSavedPoint, isPointSaved } = usePointListSavedModel();
   const { addingPointId, handleAddPoint } = usePointListAddPointModel({
     baseUrl,
@@ -375,7 +386,9 @@ const PointList: React.FC<PointListProps> = ({
         />
       )}
 
-      {showList && (
+      {showList && search?.render(matchingPoints.length, safePoints.length)}
+
+      {showList && matchingPoints.length > 0 && (
         <PointListExpandedContent
           addingPointId={addingPointId}
           addressImages={addressImages}
@@ -391,7 +404,8 @@ const PointList: React.FC<PointListProps> = ({
           onPointCardPress={onPointCardPress}
           onShare={onShare}
           renderItem={renderItem}
-          safePoints={safePoints}
+          safePoints={matchingPoints}
+          sourcePoints={matches ? safePoints : undefined}
           selectedPointId={selectedPointId}
           shouldRenderNativeList={shouldRenderNativeList}
           shouldRenderWebCardsMode={shouldRenderWebCardsMode}

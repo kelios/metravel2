@@ -2,6 +2,10 @@ import { Platform, View, Text, Linking } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { restoreWindowStubs, stubWindowProperty } from '../../helpers/windowStubs';
 
+import { createRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { i18n } from '@/i18n';
+import { TravelPointsBlock } from '@/components/travel/details/sections/TravelPointsBlock';
 import PointListRow from '@/components/travel/PointListRow';
 
 const mockUnifiedCard = jest.fn((props: any) => (
@@ -105,6 +109,89 @@ const rowStyles = {
 describe('PointList (web coordinates list uses popup template)', () => {
   afterEach(() => {
     restoreWindowStubs();
+  });
+
+  it('filters local names, authored aliases and actual types in both modes and can reset', async () => {
+    const prevOs = Platform.OS;
+    (Platform as any).OS = 'web';
+    try {
+      const points = [
+        { ...basePoint, address: 'Чёрное озеро', categoryName: 'Озеро' },
+        { ...basePoint, id: '2', address: 'Юцковский родник / Юцкоўская крыніца', categoryName: 'Родник' },
+        { ...basePoint, id: '3', address: 'Туристическая поляна', categoryName: 'Река' },
+      ];
+      const { getByLabelText, getByText, getAllByText, queryByText } = await render(
+        <TravelPointsBlock
+          anchors={{ points: createRef() } as any}
+          handlePointCardPress={jest.fn()}
+          styles={{}}
+          travel={{ id: 638, travelAddress: points } as any}
+        />,
+      );
+      const search = getByLabelText('Найти место по названию или типу');
+      await fireEvent.changeText(search, 'черное');
+      expect(getAllByText('Чёрное озеро').length).toBeGreaterThan(0);
+      expect(queryByText('Туристическая поляна')).toBeNull();
+
+      await fireEvent.press(getByLabelText('Список'));
+      expect(getAllByText('Чёрное озеро').length).toBeGreaterThan(0);
+      await fireEvent.changeText(search, 'юцкоўская');
+      expect(getAllByText('Юцковский родник / Юцкоўская крыніца').length).toBeGreaterThan(0);
+      await fireEvent.changeText(search, 'река');
+      expect(getAllByText('Туристическая поляна').length).toBeGreaterThan(0);
+      expect(getByText('3')).toBeTruthy();
+      expect(queryByText('Чёрное озеро')).toBeNull();
+
+      await fireEvent.changeText(search, 'пляж');
+      expect(getByText('Места не найдены')).toBeTruthy();
+      await fireEvent.press(getByLabelText('Очистить'));
+      expect(getAllByText('Чёрное озеро').length).toBeGreaterThan(0);
+      expect(getAllByText('Туристическая поляна').length).toBeGreaterThan(0);
+    } finally {
+      (Platform as any).OS = prevOs;
+    }
+  });
+
+  it('keeps the original category searchable alongside the displayed reference translation', async () => {
+    const prevOs = Platform.OS;
+    const prevLocale = i18n.language;
+    (Platform as any).OS = 'web';
+    const query = jest.mocked(useQuery);
+    const previousImpl = query.getMockImplementation();
+    query.mockImplementation((options: any) => ({
+      data: options?.queryKey?.[1] === 'en'
+        ? [{ id: '12', name: 'Spring' }]
+        : [{ id: '12', name: 'Родник' }],
+      isLoading: false,
+      error: null,
+    } as any));
+    try {
+      await i18n.changeLanguage('en');
+      const points = [
+        { ...basePoint, address: 'Святые Криницы', categoryName: 'Родник', categoryIds: ['12'] },
+        { ...basePoint, id: '2', address: 'Туристическая поляна', categoryName: 'Река' },
+      ];
+      const view = await render(<TravelPointsBlock
+        anchors={{ points: createRef() } as any}
+        handlePointCardPress={jest.fn()}
+        styles={{}}
+        travel={{ id: 638, travelAddress: points } as any}
+      />);
+      const search = view.getByLabelText('Find a place by name or type');
+      await fireEvent.press(view.getByLabelText('List'));
+      await fireEvent.changeText(search, 'spring');
+      expect(view.getByText('Showing 1 of 2')).toBeTruthy();
+      expect(view.getByText('Spring')).toBeTruthy();
+      expect(view.queryByText('Туристическая поляна')).toBeNull();
+      await fireEvent.changeText(search, 'родник');
+      expect(view.getByText('Showing 1 of 2')).toBeTruthy();
+      expect(view.getByText('Spring')).toBeTruthy();
+      expect(view.getByText('Святые Криницы')).toBeTruthy();
+    } finally {
+      if (previousImpl) query.mockImplementation(previousImpl);
+      await i18n.changeLanguage(prevLocale);
+      (Platform as any).OS = prevOs;
+    }
   });
 
   it('identifies repeated coordinate actions by place in the web list', async () => {
