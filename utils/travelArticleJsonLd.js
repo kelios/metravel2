@@ -1,6 +1,7 @@
 /* global module, require */
 const { travelAuthorProfileUrl } = require('./travelAuthorProfile')
 const { readTravelArticleDates } = require('./travelContentUpdatedAt')
+const { buildTravelArticlePlaces } = require('./travelArticlePlaces')
 
 const SITE_URL = 'https://metravel.by'
 
@@ -39,6 +40,9 @@ function buildTravelArticleStructuredData({ headline, description, canonical, im
   const articleDates = readTravelArticleDates(travel)
   if (articleDates.datePublished) payload.datePublished = articleDates.datePublished
   if (articleDates.dateModified) payload.dateModified = articleDates.dateModified
+  // #4366: места статьи с координатами.
+  const places = buildTravelArticlePlaces(travel)
+  if (places.length) payload.contentLocation = places
   return payload
 }
 

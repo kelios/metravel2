@@ -5,6 +5,7 @@ import { buildCanonicalUrl, normalizeOgImageUrl } from '@/utils/seo'
 import { buildTravelPath as buildRouteTravelPath, buildTravelPathFromTravel } from '@/utils/routePaths'
 import { travelAuthorProfileUrl } from '@/utils/travelAuthorProfile';
 import { readTravelArticleDates } from '@/utils/travelContentUpdatedAt';
+import { buildTravelArticlePlaces } from '@/utils/travelArticlePlaces';
 
 
 const getSeoHtmlFallback = () => i18nT('travel:utils.travelSeo.htmlFallback');
@@ -203,6 +204,9 @@ export function createTravelArticleJsonLd(
   const articleDates = readTravelArticleDates(travel);
   if (articleDates.datePublished) safeData.datePublished = articleDates.datePublished;
   if (articleDates.dateModified) safeData.dateModified = articleDates.dateModified;
+  // #4366: та же разметка мест, что у серверной статьи (`utils/travelArticleJsonLd.js`).
+  const places = buildTravelArticlePlaces(travel);
+  if (places.length) safeData.contentLocation = places;
 
   const authorName = travel.user?.name || travel.user?.first_name;
   if (authorName) {
