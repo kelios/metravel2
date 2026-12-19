@@ -55,6 +55,8 @@ import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { resolveTravelAuthorId } from '@/utils/travelAuthorProfile'
 
+const START_FORECAST = { kind: 'start' } as const
+
 type SideBarProps = {
   refs: Record<string, React.RefObject<ViewInstance>>
   travel: Travel
@@ -390,6 +392,7 @@ function CompactSideBarTravel({
                 points={travel.travelAddress as any}
                 countryName={travel.countryName}
                 onSettled={handleWeatherSettled}
+                routeForecast={Platform.OS === 'web' ? START_FORECAST : undefined}
               />
             </Suspense>
           </View>

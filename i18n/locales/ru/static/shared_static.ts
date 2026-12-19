@@ -275,4 +275,6 @@ export const sharedStaticResources = {
   "catalog.countrySearch": "Найти страну",
   "catalog.countrySearchEmpty": "Подходящих стран нет",
   "travelGallery.manualFrame": "Фото {{current}} из {{total}}",
+  "travelWeather.startForecast": "Прогноз у старта · {{location}}",
+  "travelWeather.selectedForecast": "Прогноз для выбранной точки · {{location}}",
 } as const

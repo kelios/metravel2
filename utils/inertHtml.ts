@@ -241,7 +241,7 @@ export function toInertHtml(html: string | null | undefined, options?: InertHtml
         }
         if (!VALID_TAG_NAME_RE.test(name) || DROP_TAG_ONLY.has(name)) break
         const context = imageContext?.(token, index)
-        const attrs = sanitizeAttributes(name, name === 'img' && reserveImage ? reserveImage(token.attrs) : token.attrs)
+        const attrs = sanitizeAttributes(name, name === 'img' && reserveImage ? reserveImage(token.attrs, context) : token.attrs)
         if (name === 'iframe') {
           const embedAttrs = toEmbedIframeAttributes(attrs)
           if (embedAttrs) out += `${serializeStartTag(name, embedAttrs)}</iframe>`

@@ -8,6 +8,7 @@ import { Dimensions, Platform } from 'react-native'
 
 import {
   resolveArticleBodyRungs,
+  resolveArticleBodyPhotoDimensions,
   type ArticleBodyMediaIndex,
 } from '@/components/travel/stableContent/articleBodyMedia'
 import {
@@ -30,7 +31,8 @@ import {
   toLegacyResizePath,
 } from '@/utils/mediaUrl'
 import type { DeferredImageReserve, DeferredImageSources, DeferredImageSourcesResolver } from '@/utils/inertHtmlDeferredImages'
-import { reserveRichTextIslandImage } from '@/utils/richTextImageReserve'
+import { reserveRichTextIslandImage, resolveRichTextImageReserve, type RichTextImageReserve } from '@/utils/richTextImageReserve'
+import { getAttribute, type HtmlAttribute } from '@/utils/htmlTokens'
 import { pickWidthCandidate } from '@/utils/travelMediaVariants'
 import { isWeservImageUrl, unwrapWeservImageUrl } from '@/utils/weservImageUrl'
 import { isMetravelMediaHostname } from '@/utils/webResourceHints'
@@ -398,5 +400,18 @@ export const articleBodyIslandDeferredImages = (
   media: ArticleBodyMediaIndex | null,
 ): { sources: DeferredImageSourcesResolver; reserve: DeferredImageReserve } => ({
   sources: (src, context) => buildArticleBodyIslandImageSources(src, media, context),
-  reserve: reserveRichTextIslandImage,
+  reserve: (attrs, context) => reserveRichTextIslandImage(attrs, bodyManifestImageReserve(attrs, media, context)),
 })
+
+/** Intrinsic geometry is for un-sized, single-source matched body photos only. */
+export function bodyManifestImageReserve(
+  attrs: readonly HtmlAttribute[],
+  media: ArticleBodyMediaIndex | null,
+  context?: HtmlImageContext,
+): RichTextImageReserve | undefined {
+  if (!media || context?.withinPicture || getAttribute(attrs, 'width') != null || getAttribute(attrs, 'height') != null ||
+      /(?:^|;)\s*aspect-ratio\s*:/i.test(getAttribute(attrs, 'style') ?? '')) return undefined
+  if (resolveRichTextImageReserve(attrs).declared) return undefined
+  const dimensions = resolveArticleBodyPhotoDimensions(getAttribute(attrs, 'src') ?? '', media)
+  return dimensions ? { width: String(dimensions.width), height: String(dimensions.height), declared: true } : undefined
+}

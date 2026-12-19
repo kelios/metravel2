@@ -14,9 +14,10 @@ type Props = {
     points: { coord: string; address?: string }[];
     countryName?: string;
     onSettled?: () => void;
+    routeForecast?: { kind: 'start' } | { kind: 'selected'; pointNumber: number };
 };
 
-function WeatherWidget({ points, countryName, onSettled }: Props) {
+function WeatherWidget({ points, countryName, onSettled, routeForecast }: Props) {
     const colors = useThemedColors(); // ✅ РЕДИЗАЙН: Темная тема
     const styles = useMemo(() => createStyles(colors), [colors]);
     const { forecast, isDisabled, locationLabel, status } = useWeatherWidgetModel({
@@ -27,6 +28,14 @@ function WeatherWidget({ points, countryName, onSettled }: Props) {
 
     if (isDisabled || !points?.length || !locationLabel) return null;
 
+    const location = routeForecast?.kind === 'selected' && !points[0]?.address?.trim()
+      ? i18nT('sharedStatic:travelWeather.pointNumber', { number: routeForecast.pointNumber })
+      : locationLabel;
+    const title = routeForecast?.kind === 'start'
+      ? i18nT('sharedStatic:travelWeather.startForecast', { location })
+      : routeForecast?.kind === 'selected'
+        ? i18nT('sharedStatic:travelWeather.selectedForecast', { location })
+        : i18nT('home:components.home.WeatherWidget.titleWithLocation', { location });
     const hasForecast = forecast.length > 0;
     const fallbackIcon = status === 'error' ? 'alert-circle' : 'cloud';
     const fallbackText =
@@ -38,7 +47,7 @@ function WeatherWidget({ points, countryName, onSettled }: Props) {
       <View style={styles.wrapper}>
           <View style={styles.titleContainer}>
               <Text style={[styles.title, { color: colors.text }]}>
-                  {i18nT('home:components.home.WeatherWidget.titleWithLocation', { location: locationLabel })}</Text>
+                  {title}</Text>
           </View>
 
           {hasForecast ? (

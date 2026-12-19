@@ -40,7 +40,7 @@ export const isImageOnlyParagraphHtml = (html: string): boolean =>
 export const isImageOnlyParagraphContent = (html: string): boolean =>
   !html.replace(/<img\b[^>]*>|<br\s*\/?>|&nbsp;|\s/gi, '')
 
-export type HtmlImageContext = { ancestorClasses: string; inImageParagraphRun: boolean }
+export type HtmlImageContext = { ancestorClasses: string; inImageParagraphRun: boolean; withinPicture?: true }
 
 const imageParagraphRun = (html: string, tokens: readonly HtmlToken[], index: number): boolean => {
   const skip = (from: number, step: number, insideParagraph = false): number => {
@@ -97,6 +97,7 @@ export const createImageContext = (html: string, tokens: readonly HtmlToken[]) =
     if (token.name === 'img') return {
       ancestorClasses: parents.at(-1)?.classes ?? '',
       inImageParagraphRun: imageParagraphRun(html, tokens, index),
+      ...(parents.some(parent => parent.name === 'picture') ? { withinPicture: true as const } : null),
     }
     if (!token.selfClosing && !HTML_VOID_ELEMENTS.has(token.name)) {
       parents.push({ name: token.name, classes: `${parents.at(-1)?.classes ?? ''} ${getAttribute(token.attrs, 'class') ?? ''}` })

@@ -14,6 +14,15 @@ import { getAttribute, removeAttribute, type HtmlAttribute } from '@/utils/htmlT
  * 354×195 — 59% площади пусто), а на native `attrAR` вообще отменял измерение файла.
  * Маркер отличает резерв от объявленных редактором размеров: их трогать нельзя.
  */
+export type PhotoDimensions = { width: number; height: number }
+
+export function readArticleBodyPhotoDimensions(item: { width?: number | null; height?: number | null }): PhotoDimensions | null {
+  const { width, height } = item
+  return typeof width === 'number' && typeof height === 'number' &&
+    Number.isSafeInteger(width) && Number.isSafeInteger(height) &&
+    width > 0 && height > 0 && width <= 65535 && height <= 65535 ? { width, height } : null
+}
+
 const FALLBACK_WIDTH = '800'
 const FALLBACK_HEIGHT = '450'
 const RICH_TEXT_IMAGE_FALLBACK_MARKER = 'data-aspect-fallback'
@@ -75,9 +84,9 @@ export const applyRichTextImageReserveSize = (attrs: HtmlAttribute[], reserve: R
 }
 
 /** Атрибуты `<img>` серверного острова с резервом полного рендера. */
-export const reserveRichTextIslandImage = (source: readonly HtmlAttribute[]): HtmlAttribute[] => {
+export const reserveRichTextIslandImage = (source: readonly HtmlAttribute[], trustedReserve?: RichTextImageReserve): HtmlAttribute[] => {
   const attrs = [...source]
-  const reserve = resolveRichTextImageReserve(attrs)
+  const reserve = trustedReserve ?? resolveRichTextImageReserve(attrs)
   applyRichTextImageReserveStyle(attrs, reserve, { naturalRatioAfterLoad: true })
   applyRichTextImageReserveSize(attrs, reserve)
   return attrs

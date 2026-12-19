@@ -14,11 +14,13 @@ import type { Root } from 'react-dom/client'
 let createElement: typeof import('react').createElement
 let act: typeof import('react').act
 let createRoot: typeof import('react-dom/client').createRoot
+let createPortal: typeof import('react-dom').createPortal
 let Section: typeof import('@/components/travel/details/sections/TravelDetailsSidebarSection').TravelDetailsSidebarSection
 
 type Travel = { id: number; slug?: string; name?: string }
 let nearResponse: Travel[] = []
 let arrowsAvailable = true
+let deferredNearResponse: Promise<Travel[]> | null = null
 
 beforeAll(() => {
   jest.resetModules()
@@ -44,6 +46,13 @@ beforeAll(() => {
         // Ответ приходит после монтирования, как сетевой: синхронный вызов в
         // эффекте ребёнка перекрыл бы сброс `relatedTravels` в эффекте модели.
         react.useEffect(() => {
+          if (deferredNearResponse) {
+            let active = true
+            void deferredNearResponse.then((response) => {
+              if (active && response.length > 0) onTravelsLoaded?.(response)
+            }, () => {})
+            return () => { active = false }
+          }
           if (nearResponse.length === 0) return undefined
           const timer = setTimeout(() => onTravelsLoaded?.(nearResponse), 0)
           return () => clearTimeout(timer)
@@ -54,7 +63,8 @@ beforeAll(() => {
       // #4309: компонент стрелок отдаёт та же граница, что и списки: на web он
       // появляется вместе с чанком «Рядом» и берётся синхронно, без Suspense.
       getNavigationArrowsComponent: () => (arrowsAvailable
-        ? () => react.createElement(rn.View, { testID: 'navigation-arrows', style: { height: 160 } })
+        ? () => react.createElement(rn.View, { testID: 'navigation-arrows', style: { height: 160 } },
+          react.createElement('a', { href: '/travels/three' }, 'Next'))
         : null),
     }
   })
@@ -69,6 +79,7 @@ beforeAll(() => {
   })
   ;({ createElement, act } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
+  ;({ createPortal } = require('react-dom'))
   Section = require('@/components/travel/details/sections/TravelDetailsSidebarSection').TravelDetailsSidebarSection
 })
 
@@ -129,5 +140,60 @@ describe('TravelDetailsSidebarSection: стрелки похожих маршр�
     expect(follows(view.arrows!, view.popular)).toBe(true)
     expect(view.frame.lastElementChild).toBe(view.transition)
     await view.unmount()
+  })
+})
+
+describe('#4310: late navigation at the end of mobile web article flow', () => {
+  it.each(['ready', 'empty', 'error'] as const)('leaves drawn comments and footer before navigation after a %s response', async (outcome) => {
+    const host = document.createElement('div')
+    const destination = document.createElement('div')
+    document.body.append(host, destination)
+    const root = createRoot(host)
+    let settle!: (response: Travel[]) => void
+    let fail!: (error: Error) => void
+    deferredNearResponse = new Promise((resolve, reject) => {
+      settle = resolve
+      fail = reject
+    })
+    try {
+      await act(async () => root.render(createElement('article', null,
+        createElement(Section, {
+          travel: travel as Parameters<typeof Section>[0]['travel'],
+          anchors: anchors as Parameters<typeof Section>[0]['anchors'],
+          canRenderHeavy: true,
+          renderNavigationAtEnd: (arrows) => createPortal(arrows, destination),
+        }),
+        createElement('section', { id: 'testing-comments' }, 'Comments'),
+        createElement('section', { id: 'testing-footer' }, 'Article footer'),
+      )))
+      const article = host.querySelector('article')!
+      article.append(destination)
+      const comments = article.querySelector('#testing-comments')!
+      const footer = article.querySelector('#testing-footer')!
+      expect(destination.childElementCount).toBe(0)
+      await act(async () => {
+        if (outcome === 'error') fail(new Error('Nearby request failed'))
+        else settle(outcome === 'empty' ? [] : [{ id: 1 }, { id: 7 }, { id: 3 }])
+      })
+      const sidebar = article.querySelector('[data-testid="travel-details-sidebar-runtime-frame"]')!
+      expect(sidebar.querySelector('[role="navigation"]')).toBeNull()
+      expect(sidebar.nextElementSibling).toBe(comments)
+      expect(comments.nextElementSibling).toBe(footer)
+      expect(footer.nextElementSibling).toBe(destination)
+      if (outcome === 'ready') {
+        const link = destination.querySelector<HTMLAnchorElement>('[role="navigation"] a')!
+        expect(link.getAttribute('href')).toBe('/travels/three')
+        link.focus()
+        expect(document.activeElement).toBe(link)
+      } else {
+        expect(destination.childElementCount).toBe(0)
+        expect(destination.getAttribute('style')).toBeNull()
+      }
+    } finally {
+      deferredNearResponse = null
+      await act(async () => root.unmount())
+      host.remove()
+      destination.remove()
+    }
   })
 })

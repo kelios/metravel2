@@ -58,7 +58,7 @@ export type DeferredImageSourcesResolver = (src: string, context?: HtmlImageCont
  * адреса до загрузки файла у картинки нет ни заглушки, ни пикселей: коробку
  * держит только он.
  */
-export type DeferredImageReserve = (attrs: readonly HtmlAttribute[]) => HtmlAttribute[]
+export type DeferredImageReserve = (attrs: readonly HtmlAttribute[], context?: HtmlImageContext) => HtmlAttribute[]
 
 const NOSCRIPT_IMAGE_ATTRIBUTES = ['src', 'srcset', 'sizes', 'alt', 'width', 'height'] as const
 

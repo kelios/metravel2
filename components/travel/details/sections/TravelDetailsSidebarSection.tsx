@@ -44,12 +44,14 @@ export const TravelDetailsSidebarSection: React.FC<{
   canRenderHeavy: boolean
   onRuntimeFrameReady?: (event: LayoutChangeEvent) => void
   onRuntimeVisibilityReady?: (event: LayoutChangeEvent) => void
+  renderNavigationAtEnd?: (arrows: React.ReactNode) => React.ReactNode
 }> = ({
   travel,
   anchors,
   canRenderHeavy,
   onRuntimeFrameReady,
   onRuntimeVisibilityReady,
+  renderNavigationAtEnd,
 }) => {
   const styles = useTravelDetailsStyles()
   const colors = useThemedColors()
@@ -66,7 +68,18 @@ export const TravelDetailsSidebarSection: React.FC<{
     canRenderHeavy,
     travel,
   })
+  // #4309: the Nearby chunk owns the arrows, so their component is already
+  // available synchronously when the non-empty response reaches this section.
   const NavigationArrows = shouldShowNavigationArrows ? getNavigationArrowsComponent() : null
+  const arrows = NavigationArrows ? (
+    <View
+      style={[styles.sectionContainer, styles.navigationArrowsContainer]}
+      accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelDetailsSidebarSection.navigatsiya_po_pohozhim_marshrutam_cbec0b95')}
+      role="navigation"
+    >
+      <NavigationArrows currentTravel={travel} relatedTravels={relatedTravels} />
+    </View>
+  ) : null
   // Every resize of the settled sidebar frame is reported: `Рядом` may resolve
   // empty or fail, and `Популярные` settles independently, so the section
   // cannot key its reserve on a single "data arrived" event. It must not report
@@ -174,6 +187,8 @@ export const TravelDetailsSidebarSection: React.FC<{
         поглощает: место под «Похожие» держит сам каркас (`SidebarSectionSkeleton`,
         #3430), а излишек после пустого ответа снимается правилом удержания
         `TravelDetailsDeferredTransition` — ниже экрана или по якорю.
+        #4310: на узком web стрелки выводятся в конце статьи: поздний ответ
+        не вставляет их перед нарисованными комментариями или футером.
       */}
       <TravelDetailsMeasuredFlow
         key={travel.id}
@@ -198,21 +213,9 @@ export const TravelDetailsSidebarSection: React.FC<{
             />
           </Suspense>
         ) : null}
-        {/*
-          #4309: код стрелок едет в чанке «Рядом» (см. travelDetailsSidebarLists.web).
-          `relatedTravels` приходят только из уже загруженного списка «Рядом»,
-          поэтому компонент к этому моменту есть и встаёт в тот же коммит.
-        */}
-        {NavigationArrows && (
-          <View
-            style={[styles.sectionContainer, styles.navigationArrowsContainer]}
-            accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelDetailsSidebarSection.navigatsiya_po_pohozhim_marshrutam_cbec0b95')}
-            role="navigation"
-          >
-            <NavigationArrows currentTravel={travel} relatedTravels={relatedTravels} />
-          </View>
-        )}
+        {renderNavigationAtEnd ? null : arrows}
       </TravelDetailsMeasuredFlow>
+      {arrows && renderNavigationAtEnd?.(arrows)}
     </View>
   )
 }

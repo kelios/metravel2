@@ -22,6 +22,38 @@ import {
   type ManifestImageRung,
 } from '@/utils/travelMediaVariants'
 import { unwrapWeservImageUrl } from '@/utils/weservImageUrl'
+import { isMetravelMediaHostname } from '@/utils/webResourceHints'
+
+import { readArticleBodyPhotoDimensions, type PhotoDimensions } from '@/utils/richTextImageReserve'
+
+const exactDimensions = new WeakMap<ArticleBodyMediaIndex, ReadonlyMap<string, PhotoDimensions | null>>()
+
+// Intrinsic proportions are stricter than the fallback URL ladder: only an
+// exact frame from a known media host, never an arbitrary path on a third party
+// or a rendition whose query may crop. Never guess from a responsive rung width.
+function exactPhotoPath(src: string): string | null {
+  if (!src || !/^(?:https:\/\/|\/)/i.test(src)) return null
+  try {
+    const url = new URL(src.replace(/&amp;/gi, '&'), RELATIVE_URL_BASE)
+    if (url.protocol !== 'https:' || !isMetravelMediaHostname(url.hostname) || url.port || url.username || url.password) return null
+    if (!/^\/(?:travel-description-image|travel-image|address-image|gallery|media-resize)\/[^/]+/.test(url.pathname)) return null
+    for (const [key, value] of url.searchParams) {
+      if (!/^(?:w|q|v|pv|f|format|dpr)$/.test(key) && !(key === 'fit' && value === 'contain')) return null
+    }
+    return url.pathname
+  } catch {
+    return null
+  }
+}
+
+export function resolveArticleBodyPhotoDimensions(
+  src: string, index: ArticleBodyMediaIndex | null | undefined,
+): PhotoDimensions | null {
+  const dimensions = index && exactDimensions.get(index)
+  if (!dimensions) return null
+  const key = exactPhotoPath(src)
+  return key ? dimensions.get(key) ?? null : null
+}
 
 /** Ключ изображения → ступени манифеста по возрастанию ширины, адреса резолвнуты. */
 export type ArticleBodyMediaIndex = ReadonlyMap<string, readonly ManifestImageRung[]>
@@ -108,6 +140,8 @@ export const buildArticleBodyMediaIndex = (
   if (!gallery?.length) return null
 
   const index = new Map<string, readonly ManifestImageRung[]>()
+  const dimensionsByPath = gallery.some(item => item && readArticleBodyPhotoDimensions(item))
+    ? new Map<string, PhotoDimensions | null>() : null
   for (const item of gallery) {
     const rungs = resolveManifestImageRungs(item).filter((rung) => !isUnusableManifestRung(rung.url))
     if (!rungs.length) continue
@@ -122,9 +156,21 @@ export const buildArticleBodyMediaIndex = (
     for (const key of [...keys, ...mediaKeysOfUrl(rungs[0].url)]) {
       if (!index.has(key)) index.set(key, rungs)
     }
+    if (!dimensionsByPath) continue
+    const dimensions = readArticleBodyPhotoDimensions(item)
+    // Only the entry's own original path and its already-resolved safe rungs
+    // are aliases. Two entries claiming a conflicting path fail closed.
+    for (const path of new Set([originalUrl, ...rungs.map(({ url }) => url)].map(exactPhotoPath))) {
+      if (!path) continue
+      const seen = dimensionsByPath.get(path)
+      if (!dimensionsByPath.has(path)) dimensionsByPath.set(path, dimensions)
+      else if (!dimensions || seen?.width !== dimensions.width || seen?.height !== dimensions.height) dimensionsByPath.set(path, null)
+    }
   }
 
-  return index.size ? index : null
+  if (!index.size) return null
+  if (dimensionsByPath?.size) exactDimensions.set(index, dimensionsByPath)
+  return index
 }
 
 /**

@@ -547,6 +547,26 @@ describe('TravelDeferredSections (web author defer)', () => {
     expect(mockSidebarSectionSpy.mock.calls.at(-1)?.[0]?.travel.id).toBe(7)
   })
 
+  it.each([true, false])('#4310: terminal navigation host is mobile web only (mobile=%s)', async (isMobile) => {
+    const { TravelDeferredSections } = require('@/components/travel/details/TravelDetailsDeferred.tsx')
+    const anchors: any = Object.fromEntries(['comments', 'description', 'excursions', 'gallery', 'map', 'minus',
+      'near', 'plus', 'points', 'popular', 'recommendation', 'video'].map(key => [key, { current: null }]))
+    const tree = await renderTree(<Suspense fallback={null}>
+      <TravelDeferredSections travel={{ id: 7, gallery: [] }} isMobile={isMobile} forceOpenKey="near" anchors={anchors} scrollToMapSection={() => {}} />
+    </Suspense>)
+    const props = mockSidebarSectionSpy.mock.calls.at(-1)?.[0]
+    expect(props?.travel.id).toBe(7)
+    const marker = 'travel-details-mobile-navigation-end'
+    const output = JSON.stringify(tree.toJSON())
+    if (isMobile) {
+      expect(props.renderNavigationAtEnd).toEqual(expect.any(Function))
+      expect(output).toContain(JSON.stringify({ type: 'div', props: { 'data-testid': marker }, children: [] }))
+    } else {
+      expect(props.renderNavigationAtEnd).toBeUndefined()
+      expect(output).not.toContain(marker)
+    }
+  })
+
   it.each([undefined, 0, 2])('reserves profiles before the map module, retaining navigation anchors (count=%s)', async count => {
     const { TravelDeferredSections } = require('@/components/travel/details/TravelDetailsDeferred.tsx')
     const anchors: any = Object.fromEntries(['comments', 'description', 'excursions', 'gallery', 'map', 'minus',

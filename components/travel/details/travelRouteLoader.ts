@@ -12,6 +12,7 @@ import { selectTravelArticlePracticalDetails } from './travelArticlePracticalDet
 import { loadTravelLinkGraph } from './travelLinkGraphLoader'
 import { fetchPublicUserProfile } from '@/components/screens/profile/userProfileRouteLoader'
 import { resolveTravelAuthorId } from '@/utils/travelAuthorProfile'
+import { readArticleBodyPhotoDimensions } from '@/utils/richTextImageReserve'
 
 const INITIAL_TRAVEL_FIELDS = [
   'id', 'slug', 'name', 'title', 'travel_image_thumb_url', 'travel_image_thumb_small_url',
@@ -68,8 +69,9 @@ const ARTICLE_BODY_SRCSET_FIELDS = ['srcset', 'srcset_cover', 'srcset_contain', 
  *
  * Берутся ровно те поля, из которых `buildArticleBodyMediaIndex` строит ступени:
  * `src` (ключ кадра) и `srcset*`. Повтор той же строки `srcset*` ступеней не
- * добавляет (объединение идёт по ширине, первая побеждает) и опускается. Размеры,
- * цвет, blurhash и `variants` остаются фоновому запросу: статья с 251 фото несёт
+ * добавляет (объединение идёт по ширине, первая побеждает) и опускается.
+ * #4310: две проверенные целые стороны сохраняют пропорции до декодирования.
+ * Цвет, blurhash и `variants` остаются фоновому запросу: статья с 251 фото несёт
  * 515 КБ манифеста против 150 КБ адресов.
  */
 export function projectArticleBodyAddresses(group: TravelMediaGroup | null | undefined): TravelMediaGroup | null {
@@ -89,7 +91,8 @@ export function projectArticleBodyAddresses(group: TravelMediaGroup | null | und
     // Кадр без ступеней индекс пропускает: остров адресует его своим построителем.
     if (!seen.size) continue
     if (typeof item.src === 'string' && item.src.trim()) frame.src = item.src
-    frames.push(frame)
+    const dimensions = readArticleBodyPhotoDimensions(item)
+    frames.push(dimensions ? { ...frame, ...dimensions } : frame)
   }
   return frames.length ? { gallery: frames } : null
 }

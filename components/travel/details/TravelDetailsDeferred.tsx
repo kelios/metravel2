@@ -1,5 +1,6 @@
 import React, { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, Text, View, type LayoutChangeEvent } from 'react-native'
+import { createPortal } from 'react-dom'
 import type { Travel } from '@/types/types'
 import {
   AuthorSectionSkeleton,
@@ -180,6 +181,12 @@ export const TravelDeferredSections: React.FC<{
   }, [shouldLoadSidebarSection, sidebarVisit])
   const sidebarRuntimeVisibilityReady = Platform.OS === 'web' &&
     shouldLoadSidebarSection && visibleSidebarVisit === sidebarVisit
+  const [mobileNavigationHost, setMobileNavigationHost] = useState<HTMLDivElement | null>(null)
+  const renderMobileNavigation = useCallback(
+    (arrows: React.ReactNode) => mobileNavigationHost ? createPortal(arrows, mobileNavigationHost) : null,
+    [mobileNavigationHost],
+  )
+  const moveNavigationToEnd = Platform.OS === 'web' && isMobile
   const commentsSettle = useDeferredSectionRuntimeSettle({
     active: Platform.OS === 'web' && canMountCommentsSection,
     resetKey: travel.id,
@@ -290,6 +297,7 @@ export const TravelDeferredSections: React.FC<{
                 canRenderHeavy={canRenderHeavy}
                 onRuntimeFrameReady={sidebarSettle.onRuntimeFrameLayout}
                 onRuntimeVisibilityReady={handleSidebarRuntimeVisibilityLayout}
+                renderNavigationAtEnd={moveNavigationToEnd ? renderMobileNavigation : undefined}
               />
             </Suspense>
           ) : null}
@@ -344,6 +352,10 @@ export const TravelDeferredSections: React.FC<{
           ) : null}
         </TravelDetailsDeferredTransition>
       </View>
+
+      {/* A late Nearby response cannot insert above comments or the already
+          drawn article footer. The empty host reserves no space. */}
+      {moveNavigationToEnd ? <div ref={setMobileNavigationHost} data-testid="travel-details-mobile-navigation-end" /> : null}
     </>
   )
 })

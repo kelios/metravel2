@@ -432,7 +432,7 @@ describe('server article-body island addresses images from the loader projection
     }
   })
 
-  it('carries addresses only: no geometry, colours or variants', () => {
+  it('carries addresses without invalid or missing geometry, colours or variants', () => {
     const projected = projectArticleBodyAddresses(VERSIONED_GROUP)
     const frames = projected?.gallery ?? []
     // Кадр `uploads/**` ступеней не имеет: остров адресует его своим построителем.
@@ -443,5 +443,79 @@ describe('server article-body island addresses images from the loader projection
     expect(JSON.stringify(projected).length).toBeLessThan(JSON.stringify(VERSIONED_GROUP).length / 2)
     expect(projectArticleBodyAddresses(null)).toBeNull()
     expect(projectArticleBodyAddresses({ gallery: [{ id: 1, src: 'https://metravel.by/uploads/a.jpg', srcset: null }] })).toBeNull()
+  })
+})
+
+describe('#4310: matched first-party body photos reserve the verified box from first paint', () => {
+  const group: TravelMediaGroup = {
+    gallery: (PROD_ARTICLE_BODY_GROUP.gallery ?? []).map((item, index) =>
+      index === 0 ? { ...item, width: 768, height: 1024 } : item),
+  }
+  const projection = projectArticleBodyAddresses(group)
+  const loader = buildArticleBodyMediaIndex(projection)
+  const full = buildArticleBodyMediaIndex(group)
+  const source = `<p><img src="${ARTICLE_BODY_DESCRIPTION_IMAGE_URL}" alt="Authored"></p>`
+  const prepare = (html: string, media: ArticleBodyMediaIndex | null, os: typeof Platform.OS = 'web') =>
+    withViewport(390, os, () => parse(prepareStableContentHtml(html, { serverSanitized: true, articleBodyMedia: media })))
+  const dimensions = (root: ParentNode) => {
+    const img = root.querySelector('img')
+    return [img?.getAttribute('width'), img?.getAttribute('height'), img?.getAttribute('data-aspect-fallback')]
+  }
+
+  it('projects only the valid pair in addition to the existing SSR address fields', () => {
+    expect(projection?.gallery?.[0]).toMatchObject({ width: 768, height: 1024 })
+    expect(Object.keys(projection?.gallery?.[0] ?? {}).sort()).toEqual(['height', 'id', 'src', 'srcset', 'width'])
+    const bad = projectArticleBodyAddresses({ gallery: [{ ...group.gallery![0], width: 0 }] })
+    expect(bad?.gallery?.[0]).not.toHaveProperty('height')
+    expect(bad?.gallery?.[0]).not.toHaveProperty('width')
+  })
+
+  it('matches loader, full manifest, native fallback and no-JS without changing grouping or URLs', () => {
+    const markup = islandOf(source, loader)
+    expect(markup).toBe(islandOf(source, full))
+    const pending = parse(markup)
+    const resolved = prepare(source, full)
+    expect(dimensions(pending)).toEqual(['768', '1024', null])
+    expect(dimensions(resolved)).toEqual(dimensions(pending))
+    expect(pending.querySelector('img')?.getAttribute('style')).toContain('aspect-ratio:768/1024')
+    expect(resolved.querySelector('img')?.getAttribute('style')).toContain('aspect-ratio:768/1024')
+    expect(resolved.querySelector('img')?.getAttribute('style')).not.toContain('800/450')
+    expect(resolved.innerHTML).not.toContain('data-article-body-intrinsic-reserve')
+    expect(resolved.querySelector('.rich-image-frame')?.getAttribute('style')).toContain('--travel-rich-image-aspect:768/1024')
+    expect(resolved.querySelector('.rich-image-frame')?.className).toBe(prepare(source, MEDIA).querySelector('.rich-image-frame')?.className)
+    expect(resolved.querySelector('img')?.getAttribute('alt')).toBe('Authored')
+    // Compare each lane to its pre-dimensions baseline and to the other lane
+    // at the same width: releasing with jsdom's default viewport selects the
+    // desktop srcset even though the full-render fixture above is mobile.
+    const baselineLoader = buildArticleBodyMediaIndex(projectArticleBodyAddresses(PROD_ARTICLE_BODY_GROUP))
+    for (const width of [390, 1280]) {
+      const expected = fullRender(ARTICLE_BODY_DESCRIPTION_IMAGE_URL, width, MEDIA)
+      const serverBefore = releasedByComponent(ARTICLE_BODY_DESCRIPTION_IMAGE_URL, width, baselineLoader)
+      const serverAfter = releasedByComponent(ARTICLE_BODY_DESCRIPTION_IMAGE_URL, width, loader)
+      expect(serverAfter).toEqual(serverBefore)
+      expect(fullRender(ARTICLE_BODY_DESCRIPTION_IMAGE_URL, width, full)).toEqual(expected)
+      expect(serverAfter).toEqual(expected)
+    }
+    const twin = new DOMParser().parseFromString(markup, 'text/html').body.querySelector('noscript')
+    expect(twin && dimensions(twin)).toEqual(['768', '1024', null])
+    expect(dimensions(prepare(source, full, 'android'))).toEqual(['800', '450', '1'])
+  })
+
+  it.each([
+    ['author pair', `<p><img src="${ARTICLE_BODY_DESCRIPTION_IMAGE_URL}" width="640" height="360"></p>`, ['640', '360', null]],
+    ['partial authored dimension', `<p><img src="${ARTICLE_BODY_DESCRIPTION_IMAGE_URL}" width="640"></p>`, ['640', '450', '1']],
+    ['other host with the same path', source.replace('metravel.by', 'example.com'), ['800', '450', '1']],
+    ['potentially cropped request', source.replace('.jpg.webp', '.jpg.webp?fit=crop'), ['800', '450', '1']],
+    ['art-directed picture', `<picture><source media="(max-width: 400px)" srcset="${EXTERNAL_IMAGE}">${source.replace(/<\/?p>/g, '')}</picture>`, ['800', '450', '1']],
+  ] as const)('leaves %s untouched in both paths', (_, html, expected) => {
+    expect(dimensions(parse(islandOf(html, loader)))).toEqual(expected)
+    expect(dimensions(prepare(html, full))).toEqual(expected)
+  })
+
+  it('does not trust competing frame dimensions for one exact path', () => {
+    const gallery = group.gallery!
+    const media = buildArticleBodyMediaIndex({ gallery: [...gallery, { ...gallery[0], id: 3141, width: 400, height: 400 }] })
+    expect(dimensions(parse(islandOf(source, media)))).toEqual(['800', '450', '1'])
+    expect(dimensions(prepare(source, media))).toEqual(['800', '450', '1'])
   })
 })

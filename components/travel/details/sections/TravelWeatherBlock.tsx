@@ -159,7 +159,14 @@ export const TravelWeatherBlock: React.FC<{
                 </View>
               }
             >
-              <WeatherWidget points={selectedPoints} countryName={travel.countryName} />
+              <WeatherWidget
+                // Existing index keys cover selection changes; coordinate changes at
+                // the same index must also discard the previous forecast immediately.
+                key={selectedPoint.coord}
+                points={selectedPoints}
+                countryName={travel.countryName}
+                routeForecast={{ kind: 'selected', pointNumber: activeIndex + 1 }}
+              />
             </Suspense>
           </ErrorBoundary>
         </View>

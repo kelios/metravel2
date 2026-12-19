@@ -4,6 +4,7 @@ import { articleBodySizesForClasses } from '@/components/travel/stableContent/ar
 import { normalizeArticleEditorHtmlForInput } from '@/components/article/articleEditorConfig'
 import type { ArticleBodyMediaIndex } from '@/components/travel/stableContent/articleBodyMedia'
 import {
+  bodyManifestImageReserve,
   buildArticleBodyResponsiveImage,
   buildExternalImageUrl,
   currentSlotWidths,
@@ -59,9 +60,18 @@ const escapeHtmlAttr = (value: string) =>
 // #3202: атрибуты читаются и меняются по разобранному тегу. Раньше здесь стояли
 // регулярки по строке тега, и `src="` в хвосте значения `alt` принимался за `src`:
 // замена сдвигала кавычки, и текст из `class` становился атрибутом `onerror`.
-const normalizeImgTags = (html: string, media: ArticleBodyMediaIndex | null): string => {
-  return rewriteStartTags(html, ['img'], ({ attrs }, _html, context) => {
+const INTRINSIC_RESERVE = 'data-article-body-intrinsic-reserve'
+
+const normalizeImgTags = (html: string, media: ArticleBodyMediaIndex | null) => {
+  let hasIntrinsic = false
+  const markup = rewriteStartTags(html, ['img'], ({ attrs }, _html, context) => {
     const src = getAttribute(attrs, 'src') ?? ''
+    removeAttribute(attrs, INTRINSIC_RESERVE)
+    const intrinsic = Platform.OS === 'web' ? bodyManifestImageReserve(attrs, media, context) : undefined
+    if (intrinsic) {
+      hasIntrinsic = true
+      setAttribute(attrs, INTRINSIC_RESERVE, `${intrinsic.width}/${intrinsic.height}`)
+    }
     const responsive = src ? buildArticleBodyResponsiveImage(src, media, currentSlotWidths()) : null
     const optimizedSrc = responsive?.src ?? (src ? buildExternalImageUrl(src) || src : src)
     // #3414: резерв места считает общий модуль — его же берёт серверный остров.
@@ -86,7 +96,25 @@ const normalizeImgTags = (html: string, media: ArticleBodyMediaIndex | null): st
 
     attrs.push({ name: 'loading', value: 'lazy' }, { name: 'decoding', value: 'async' }, { name: 'fetchpriority', value: 'low' })
   }, { imageContext: true })
+  return { markup, hasIntrinsic }
 }
+
+// Apply intrinsic proportions after smart grouping so portrait/square
+// metadata does not change the authored article's existing grid and floats.
+const applyIntrinsicBodyGeometry = (html: string): string =>
+  rewriteStartTags(html, ['img'], ({ attrs }) => {
+    const intrinsic = getAttribute(attrs, INTRINSIC_RESERVE)
+    if (intrinsic == null) return
+    removeAttribute(attrs, INTRINSIC_RESERVE)
+    const [width, height] = intrinsic.split('/')
+    const old = resolveRichTextImageReserve(attrs)
+    const oldRule = `aspect-ratio:${old.width}/${old.height}`
+    const style = getAttribute(attrs, 'style') ?? ''
+    setAttribute(attrs, 'style', style.split(';').filter((rule) => rule !== oldRule).join(';'))
+    const reserve = { width, height, declared: true }
+    applyRichTextImageReserveStyle(attrs, reserve)
+    applyRichTextImageReserveSize(attrs, reserve)
+  })
 
 // Пустой `<iframe src="…youtube…"></iframe>` → лёгкий фасад. `src` читается из
 // разобранного тега (#3202), а не регуляркой по строке.
@@ -230,11 +258,12 @@ export const prepareStableContentHtml = (html: string, options?: PrepareStableCo
     iframeStrategy: isWeb ? 'facade' : 'embed',
   })
   const safe = serverSanitized ? instagramSafeHtml : sanitizeRichText(instagramSafeHtml)
-  const normalized = replaceYouTubeIframes(
-    normalizeImgTags(stripDangerousTags(safe), options?.articleBodyMedia ?? null),
-  )
-  const demoted = normalizeTravelArticleHeadings(normalized)
+  const images = normalizeImgTags(stripDangerousTags(safe), options?.articleBodyMedia ?? null)
+  const demoted = normalizeTravelArticleHeadings(replaceYouTubeIframes(images.markup))
   const truncated = truncateInstagramCaptions(demoted)
   const normalizedLists = normalizeRichTextListFragments(truncated)
-  return ensureEmbeddedFrameTitles(injectAutoHeadingAnchors(decorateRichImageFrames(applySmartImageLayout(normalizedLists))))
+  const layout = applySmartImageLayout(normalizedLists)
+  return ensureEmbeddedFrameTitles(injectAutoHeadingAnchors(decorateRichImageFrames(
+    images.hasIntrinsic ? applyIntrinsicBodyGeometry(layout) : layout,
+  )))
 }
