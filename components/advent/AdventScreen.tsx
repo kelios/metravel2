@@ -236,7 +236,12 @@ export default function AdventScreen() {
       >
         {/* Узкий экран: дверца дня перед домом; широкий — в колонке панели (до гидратации прячет critical CSS). */}
         {isWide ? null : (
-          <View style={breakpointStyle(ADVENT_SCREEN_LAYOUT, 'todayBar', isWide)} {...breakpointLayoutProps(ADVENT_SCREEN_LAYOUT, 'todayBar')}>
+          <View
+            style={breakpointStyle(ADVENT_SCREEN_LAYOUT, 'todayBar', isWide)}
+            {...breakpointLayoutProps(ADVENT_SCREEN_LAYOUT, 'todayBar', Platform.OS === 'web' && campaign.hydrated
+              ? { dataSet: { adventCalendarReady: 'true' } }
+              : null)}
+          >
             <AdventTodayBar todayDoor={campaign.todayDoor} disabled={disabled} onPressDoor={pressDoor} />
           </View>
         )}

@@ -77,7 +77,8 @@ for (const width of [390, 1440]) {
 
       await page.goto(route, { waitUntil: 'domcontentloaded' })
       const saved = page.getByTestId('offline-save-chip')
-      await expect(saved).toHaveAttribute('aria-label', 'Сохранено офлайн', { timeout: 60_000 })
+      // #4181: the fixture package has includePhotos=false, so the status must say photos are not saved.
+      await expect(saved).toHaveAttribute('aria-label', 'Сохранено офлайн · Фото не сохранены', { timeout: 60_000 })
       if (mobile) await saved.tap()
       else await saved.press('Enter')
       const library = page.getByTestId('offline-save-open-library')
@@ -85,7 +86,7 @@ for (const width of [390, 1440]) {
       if (mobile) await library.tap()
       else await library.press('Enter')
       await expect(page).toHaveURL(/\/offline$/)
-      await expect(page.getByTestId(`offline-item-travel:${FALLBACK_TRAVEL_ID}`)).toContainText('Доступно офлайн')
+      await expect(page.getByTestId(`offline-item-travel:${FALLBACK_TRAVEL_ID}`)).toContainText('Нужна открытая вкладка') // #4104: web copy lives only while the tab stays open
     })
   })
 }

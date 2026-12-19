@@ -59,13 +59,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       // A shared-content door still keeps separate drafts for the user's selected calendar.
       await page.evaluate(() => localStorage.setItem('advent-region-storage', JSON.stringify({ state: { region: 'pl' }, version: 0 })))
       await page.reload()
-      await door.click()
+      // #4076: the history entry keeps ?day=5, so reload restores the open sheet without a new door press.
+      await expect(sheet).toBeVisible()
       await expect(first).toHaveAttribute('aria-checked', 'false')
       await expect(second).toHaveAttribute('aria-checked', 'false')
       await expect(sheet.getByText('Отмечено: 0 из 10')).toBeVisible()
       await page.evaluate(() => localStorage.setItem('advent-region-storage', JSON.stringify({ state: { region: 'by' }, version: 0 })))
       await page.reload()
-      await door.click()
+      // #4076: the history entry keeps ?day=5, so reload restores the open sheet without a new door press.
+      await expect(sheet).toBeVisible()
       await expect(sheet.getByText('Отмечено: 2 из 10')).toBeVisible()
       await sheet.getByTestId('advent-selfcheck-submit').click()
       const result = sheet.getByTestId('advent-selfcheck-result')
@@ -74,7 +76,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const title = await medal.innerText()
       await expect(result.getByTestId('advent-selfcheck-share')).toBeVisible()
       await page.reload()
-      await door.click()
+      // #4076: the history entry keeps ?day=5, so reload restores the open sheet without a new door press.
+      await expect(sheet).toBeVisible()
       await expect(medal).toHaveText(title)
       await expect(result.getByTestId('advent-selfcheck-share')).toBeVisible()
       await expect(result.getByTestId('advent-selfcheck-download')).toBeVisible()

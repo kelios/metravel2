@@ -42,6 +42,16 @@ test('map geometry guard rejects unexplained parent movement, including recent S
   const step = { ...moved, activeCard: { kind: 'step' as const, rect: { ...frame.activeCard.rect!, height: 277 } } }
   expect(parentMovementIsExplained(frame, step, start)).toBe(true)
   expect(parentMovementIsExplained(frame, step, [])).toBe(false)
+  const withHint = { ...frame, introHint: { rect: { x: 0, y: -44, width: 390, height: 36 }, marginBottom: 8 } }
+  const afterHint = { ...step,
+    mapRect: { ...step.mapRect, y: step.mapRect.y - 44 },
+    activeCard: { ...step.activeCard, rect: { ...step.activeCard.rect!, y: -44 } },
+  }
+  expect(parentMovementIsExplained(withHint, afterHint, start)).toBe(true)
+  expect(parentMovementIsExplained(withHint, afterHint, [])).toBe(false)
+  expect(parentMovementIsExplained(frame, afterHint, start)).toBe(false)
+  expect(parentMovementIsExplained(withHint, { ...afterHint, introHint: 'present-unowned' }, start)).toBe(false)
+  expect(parentMovementIsExplained({ ...withHint, introHint: { ...withHint.introHint, marginBottom: 9 } }, afterHint, start)).toBe(false)
   expect(parentMovementIsExplained(frame, { ...step, activeCard: { kind: 'step', rect: null } }, start)).toBe(false)
   expect(parentMovementIsExplained(frame, step, [{ ...start[0], timestamp: 5 }])).toBe(false)
   expect(parentMovementIsExplained(frame, { ...step, mapRect: { ...step.mapRect, y: 298 } }, start)).toBe(false)
@@ -331,8 +341,19 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
                     } }
                   }
                 }
+                const hint = document.querySelector('[data-testid="quest-offline-web-tab-hint"]')
+                const hintStyle = hint ? getComputedStyle(hint) : null
+                const hintFollowedByOwner = !!hint?.nextElementSibling?.contains(card ?? null)
+                  && !!hint?.nextElementSibling?.contains(panel ?? null)
+                const introHint: GeometryFrame['introHint'] = !hint ? null
+                  : hintFollowedByOwner && hintStyle &&
+                    hintStyle.display !== 'none' && hintStyle.visibility === 'visible' &&
+                    hintStyle.position !== 'absolute' && hintStyle.position !== 'fixed' &&
+                    hintStyle.cssFloat === 'none'
+                    ? { rect: rectOf(hint), marginBottom: Number.parseFloat(hintStyle.marginBottom) }
+                    : 'present-unowned'
                 const geometry = {
-                  mapRect, viewportControls, relativeControls, mapFlow,
+                  introHint, mapRect, viewportControls, relativeControls, mapFlow,
                   viewport: { width: innerWidth, height: innerHeight, scrollX, scrollY }, scrollAncestors,
                   activeCard: { kind: marker?.getAttribute('data-testid') === 'quest-intro-start'
                     ? 'intro' as const : marker ? 'step' as const : 'unknown' as const,
@@ -399,6 +420,7 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
               expect(frame.viewportControls, `${label}: viewport controls moved during CSS release`).toEqual(beforeGeometry.viewportControls)
               expect(frame.viewport, `${label}: window scrolled during CSS release`).toEqual(beforeGeometry.viewport)
               expect(frame.scrollAncestors, `${label}: ancestor scrolled/resized during CSS release`).toEqual(beforeGeometry.scrollAncestors)
+              expect(frame.introHint, `${label}: intro hint moved during CSS release`).toEqual(beforeGeometry.introHint)
               expect(frame.activeCard, `${label}: card changed during CSS release`).toEqual(beforeGeometry.activeCard)
               expect(frame.mapFlow, `${label}: map owning flow changed during CSS release`).toEqual(beforeGeometry.mapFlow)
             }

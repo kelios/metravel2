@@ -1,3 +1,5 @@
+import adventSlotCalendar from '@/data/advent/2026.json';
+import { buildAdventTodaySlotScript } from '@/utils/advent/adventTodaySlot';
 // app/_document.tsx
 import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import React from 'react';
@@ -551,6 +553,9 @@ export default function Root({ children }: { children: React.ReactNode }) {
       <style dangerouslySetInnerHTML={{ __html: getLocaleBootCss() }} />
       <script dangerouslySetInnerHTML={{ __html: getLocaleBootScript() }} />
 	      <meta charSet="utf-8" />
+      <script dangerouslySetInnerHTML={{
+        __html: buildAdventTodaySlotScript(adventSlotCalendar.doors.map(({ date }) => date), process.env.NODE_ENV !== 'production'),
+      }} />
 	      <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
 	      <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5" />
 	      <meta id="app-theme-color" name="theme-color" content={DESIGN_COLORS.themeColorLight} />

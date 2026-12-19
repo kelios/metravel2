@@ -8,6 +8,24 @@ const article = '<p><a href="#гора-задзерна">Гора Задзерн
   '<h2 id="unique-anchor"><br></h2>'
 
 describe('public article heading display (#3593)', () => {
+  it.each([true, false])('omits empty visual spacers without altering named sections, sanitized=%s (#4062)', serverSanitized => {
+    const input = '<h2><strong>Усадьба Альбертин в Слониме</strong></h2><h2><br /></h2>' +
+      '<h2>Усадьба Котлубаев в Ястрембеле</h2><h2> &nbsp;<br> </h2>' +
+      '<h2>Дворец Рдултовских начала XIX века</h2><h2><br /></h2><h2>Усадьба Гартингов</h2>'
+    const result = prepareStableContentHtml(input, { serverSanitized })
+    expect(result.match(/<h2\b[^>]*>/g)).toHaveLength(4)
+    expect(result.replace(/<[^>]+>/g, '')).toBe(
+      'Усадьба Альбертин в СлонимеУсадьба Котлубаев в ЯстрембелеДворец Рдултовских начала XIX векаУсадьба Гартингов',
+    )
+  })
+
+  it('only removes whitespace and bare BR, preserving headings with semantic elements or attributes', () => {
+    const keep = '<h2><img src="/image.jpg" alt="Раздел"></h2><h2><a id="bookmark"></a></h2>' +
+      '<h2 role="heading"><br></h2><h2 id="spacer"><br></h2>' +
+      '<h3 aria-label="Раздел"><br></h3><h3><br class="separator"></h3>'
+    expect(normalizeTravelArticleHeadings('<h2> &#160; &#xA0; <br/></h2>' + keep + '<h4></h4>')).toBe(keep)
+  })
+
   it('removes only empty duplicates and preserves links and unique named anchors', () => {
     const result = normalizeTravelArticleHeadings(article)
     expect(result).not.toContain('<h2 id="гора-задзерна"><br>')

@@ -98,8 +98,9 @@ async function observeFirstFrame(page: Page) {
       const panel = document.querySelector<HTMLElement>('[data-testid="filter-scrollview"]');
       if (panel && panel.getBoundingClientRect().height > 0 && document.documentElement.classList.contains('rnw-styles-ready')) {
         probe.firstFrame = {
-          expanded: panel.querySelector('[role="button"]')?.getAttribute('aria-label')?.startsWith('Свернуть') === true,
-          loading: Boolean(panel.querySelector('[data-testid="filter-options-loading-countries"]')),
+          // #3998: «Страны» (поиск по длинному списку) свёрнуты, раскрыта первая обычная группа.
+          expanded: panel.querySelector('[role="button"][aria-label="Свернуть Категории"]') !== null,
+          loading: Boolean(panel.querySelector('[data-testid="filter-options-loading-categories"]')),
           options: panel.querySelectorAll('[role="checkbox"]').length,
         };
       } else {
@@ -128,14 +129,14 @@ test.describe('@smoke /search 1440 — первый кадр фильтров (#
         const sidebar = page.getByTestId('filter-scrollview');
         await expect(sidebar).toBeVisible({ timeout: 30_000 });
         if (scenario.delayed) {
-          await expect(page.getByTestId('filter-options-loading-countries')).toBeVisible();
+          // #3998: searchable «Страны» start collapsed, the first expanded group is «Категории».
+          await expect(page.getByTestId('filter-options-loading-categories')).toBeVisible();
           await expect(page.getByTestId('catalog-quick-filters-pending')).toBeVisible();
           await page.screenshot({ path: testInfo.outputPath('filters-loading.png') });
         }
         releaseOptions();
         await expect(sidebar.getByRole('checkbox', { name: 'Горы', exact: true })).toHaveCount(1, { timeout: 30_000 });
-        await expect(page.getByTestId('filter-options-loading-countries')).toHaveCount(0);
-        await expect(sidebar.getByRole('checkbox', { name: /^Страна / })).toHaveCount(scenario.countryCount);
+        await expect(page.getByTestId('filter-options-loading-categories')).toHaveCount(0);
         const quickFilters = page.getByRole('toolbar').and(page.getByTestId('catalog-quick-filters'));
         await expect(quickFilters.getByTestId('catalog-quick-filter-half_day')).toBeVisible();
         await expect(quickFilters.getByTestId('catalog-quick-filter-day')).toBeVisible();
@@ -158,6 +159,11 @@ test.describe('@smoke /search 1440 — первый кадр фильтров (#
         if (scenario.delayed) expect(probe.firstFrame?.loading).toBe(true);
         expect(probe.sidebarShifts, 'раскрытие или ответ API не сдвигают колонку фильтров').toEqual([]);
         expect(probe.cls).toBeLessThanOrEqual(0.01);
+        // #3998: the long searchable country list opens on demand and still lists every loaded country.
+        await expect(sidebar.getByRole('checkbox', { name: /^Страна / })).toHaveCount(0);
+        await sidebar.getByRole('button', { name: 'Развернуть Страны' }).click();
+        await expect(sidebar.getByRole('checkbox', { name: /^Страна / })).toHaveCount(scenario.countryCount);
+        await expect(page.getByTestId('filter-options-loading-countries')).toHaveCount(0);
       } finally {
         releaseOptions();
       }
