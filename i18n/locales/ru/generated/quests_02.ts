@@ -145,7 +145,6 @@ export const questsGenerated2 = {
   "app.tabs.quests.city.index.helWalking": "Пешком",
   "app.tabs.quests.city.index.helDriving": "На машине, финиш пешком",
   "app.tabs.quests.city.index.helDrivingDetails": "Это автоквест на целый день: между остановками нужна машина. В Хеле оставьте её на парковке и пройдите последние три точки пешком.",
-  "app.tabs.quests.city.index.helHubLead": "В Хеле можно выбрать пеший квест по городу или поездку на целый день с пешим финалом.",
   "app.tabs.quests.city.index.routesStructureTitle": "Как устроены маршруты",
   "app.tabs.quests.city.index.routeSummary": "Квест «{{value1}}»: {{value2}}.",
   "app.tabs.quests.city.index.routeDuration": "примерно {{value1}}",

@@ -191,7 +191,7 @@ function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
     canonical: ORIGIN + path, image: absoluteImage(coverQuest?.cover_url || coverQuest?.coverUrl), tourist_type: '', city_name: name },
   heading: `Городские квесты: ${name}`, kicker: '',
   lead: city.segment === 'hel' && city.quests.some((quest) => questRouteKey(quest)?.questId === 'hel-jurata-amber')
-    ? ssg.t('quests:app.tabs.quests.city.index.helHubLead')
+    ? ssg.t('seoSsg:questCity.helHubLead')
     : ssg.t(city.quests.some((quest) => hasBikeQuestTag(quest.tags)) ? 'seoSsg:questCity.leadWithBike' : 'seoSsg:questCity.leadWalk', { value1: name }),
   paragraphs: [], facts: [], sections };
   const entry = { kind: 'city', locale: 'ru', city_id: Number(city.cityId), city_ids: city.cityIds,

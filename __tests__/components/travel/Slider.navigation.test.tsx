@@ -5,6 +5,7 @@
  * Verifies that arrow buttons, keyboard navigation, and touch interactions work correctly.
  */
 
+import { createRef } from 'react'
 import { within } from '@testing-library/react-native'
 import { render as renderTree, act } from '@testing-library/react-native'
 import type { RenderResult } from '@testing-library/react-native'
@@ -13,7 +14,7 @@ import { render, fireEvent } from '@testing-library/react-native'
 
 import SliderWeb from '@/components/travel/Slider.web'
 import Slider from '@/components/travel/Slider'
-import type { SliderImage } from '@/components/travel/Slider'
+import type { SliderImage, SliderRef } from '@/components/travel/Slider'
 import {
   getTouchGestureAxis,
   shouldHandleMouseDragStart,
@@ -117,6 +118,32 @@ describe('Slider navigation - Web', () => {
 
       // Slide 1 should now be rendered
       expect(within(tree!.container).getByTestId('slider-image-1', { includeHiddenElements: true })).toBeTruthy()
+    })
+
+    it('announces only manually selected frame numbers and available captions (#4088)', async () => {
+      const images = createImages(3)
+      images[1].caption = '  Подземная часовня  '
+      const ref = createRef<SliderRef>()
+      const tree = await renderTree(<SliderWeb ref={ref} images={images} autoPlay={false} blurBackground={false} />)
+      const status = () => tree.getByTestId('travel-slider-manual-status')
+      expect(status()).toHaveProp('aria-live', 'polite')
+      expect(status()).toHaveTextContent(/^$/)
+
+      const next = tree.getByTestId('slider-arrow-next')
+      await fireEvent.press(next)
+      expect(status()).toHaveTextContent('Фото 2 из 3. Подземная часовня')
+      expect(tree.getByText('2/3')).toBeTruthy()
+
+      // The imperative/core path, also used without the manual wrapper, stays quiet.
+      await act(async () => ref.current?.scrollTo(0))
+      expect(status()).toHaveTextContent(/^$/)
+      await fireEvent.press(next)
+      expect(status()).toHaveTextContent('Фото 2 из 3. Подземная часовня')
+      await fireEvent.press(next)
+      expect(status()).toHaveTextContent(/^Фото 3 из 3$/)
+      await fireEvent.press(next)
+      expect(status()).toHaveTextContent(/^Фото 3 из 3$/)
+      await tree.unmount()
     })
 
     it('emits index change once per web arrow navigation', async () => {

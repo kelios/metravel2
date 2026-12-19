@@ -145,7 +145,6 @@ export const questsGenerated2 = {
   "app.tabs.quests.city.index.helWalking": "Pieszo",
   "app.tabs.quests.city.index.helDriving": "Samochodem z pieszym finałem",
   "app.tabs.quests.city.index.helDrivingDetails": "To całodniowy quest samochodowy: między przystankami potrzebujesz auta. W Helu zostaw je na parkingu i przejdź trzy ostatnie punkty pieszo.",
-  "app.tabs.quests.city.index.helHubLead": "W Helu możesz wybrać pieszy quest po mieście albo całodniową trasę samochodową z pieszym finałem.",
   "app.tabs.quests.city.index.routesStructureTitle": "Jak zbudowane są trasy",
   "app.tabs.quests.city.index.routeSummary": "Quest „{{value1}}”: {{value2}}.",
   "app.tabs.quests.city.index.routeDuration": "około {{value1}}",

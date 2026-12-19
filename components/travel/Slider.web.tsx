@@ -28,6 +28,7 @@ import { useSliderTrack } from './sliderParts/useSliderTrack'
 import { useSliderPointerDrag } from './sliderParts/useSliderPointerDrag'
 import { injectSliderGlobalStyles } from './sliderParts/globalStyles'
 import { translate as i18nT } from '@/i18n'
+import { webStyle } from '@/utils/webProps'
 
 
 export type { SliderImage, SliderProps, SliderRef } from './sliderParts/types'
@@ -39,6 +40,9 @@ export type { SliderImage, SliderProps, SliderRef } from './sliderParts/types'
 const RENDER_WINDOW = 2
 
 const POINTER_EVENTS_NONE = { pointerEvents: 'none' as const }
+const MANUAL_STATUS_STYLE = webStyle({
+  position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap',
+})
 const MOBILE_ARROW_VISIBLE_STYLE = {
   opacity: 1,
   backgroundColor: 'rgba(0,0,0,0.42)',
@@ -261,6 +265,14 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
     [fit],
   )
 
+  const [manualAnnouncement, setManualAnnouncement] = useState('')
+  const handleIndexChanged = useCallback((index: number) => {
+    // Programmatic navigation/autoplay must not leave the previous spoken frame visible.
+    // The manual wrapper below supplies fresh text after core updates the index.
+    setManualAnnouncement('')
+    onIndexChanged?.(index)
+  }, [onIndexChanged])
+
   const {
     containerW,
     containerH: containerHeightPx,
@@ -287,7 +299,7 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
     autoPlayInterval,
     preloadCount: effectivePreloadCount,
     mobileHeightPercent,
-    onIndexChanged,
+    onIndexChanged: handleIndexChanged,
     buildUri,
     deferWebPrefetchUntilInteraction: effectivePreloadCount < 1,
     handleAppState: false,
@@ -346,6 +358,16 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
     return Array.from({ length: end - start + 1 }, (_, offset) => start + offset)
   }, [currentIndex, images, imagesLen])
 
+  const scrollToManual = useCallback((target: number, animated?: boolean) => {
+    const moved = target !== indexRef.current
+    scrollTo(target, animated)
+    if (!moved) return
+    const rawCaption = images[target]?.caption
+    const caption = typeof rawCaption === 'string' ? rawCaption.trim() : ''
+    const position = i18nT('sharedStatic:travelGallery.manualFrame', { current: target + 1, total: imagesLen })
+    setManualAnnouncement(caption ? `${position}. ${caption}` : position)
+  }, [images, imagesLen, indexRef, scrollTo])
+
   useSliderPointerDrag({
     viewportRef,
     wrapperRef,
@@ -358,7 +380,7 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
     applyOffset,
     snapOffsetForIndex,
     stopAnimation,
-    scrollTo,
+    scrollTo: scrollToManual,
     pauseAutoplay,
     resumeAutoplay,
     dismissSwipeHint,
@@ -399,9 +421,9 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
     const target = Math.max(0, indexRef.current - 1)
     if (target !== indexRef.current) {
       warmNeighbors(target)
-      scrollTo(target)
+      scrollToManual(target)
     }
-  }, [enablePrefetch, indexRef, onInteractionStart, scrollTo, warmNeighbors])
+  }, [enablePrefetch, indexRef, onInteractionStart, scrollToManual, warmNeighbors])
 
   const onNext = useCallback(() => {
     onInteractionStart?.()
@@ -409,9 +431,9 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
     const target = Math.min(maxIndex, indexRef.current + 1)
     if (target !== indexRef.current) {
       warmNeighbors(target)
-      scrollTo(target)
+      scrollToManual(target)
     }
-  }, [enablePrefetch, indexRef, maxIndex, onInteractionStart, scrollTo, warmNeighbors])
+  }, [enablePrefetch, indexRef, maxIndex, onInteractionStart, scrollToManual, warmNeighbors])
 
   const wrapperMaxStyle = useMemo(() => {
     if (fullBleed) return null
@@ -574,6 +596,17 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
           />
         )}
       </View>
+      {imagesLen > 1 && (
+        <View
+          testID="travel-slider-manual-status"
+          role="status"
+          aria-live="polite"
+          aria-atomic
+          style={MANUAL_STATUS_STYLE}
+        >
+          <Text>{manualAnnouncement}</Text>
+        </View>
+      )}
       {showCaption && <SliderCaption caption={images[currentIndex]?.caption} currentIndex={currentIndex} total={imagesLen} />}
     </View>
   )

@@ -145,7 +145,6 @@ export const questsGenerated2 = {
   "app.tabs.quests.city.index.helWalking": "On foot",
   "app.tabs.quests.city.index.helDriving": "By car, finishing on foot",
   "app.tabs.quests.city.index.helDrivingDetails": "This is a full-day driving quest: you need a car between stops. Park in Hel and walk to the last three stops.",
-  "app.tabs.quests.city.index.helHubLead": "In Hel, choose a walking quest in town or a full-day driving quest that ends on foot.",
   "app.tabs.quests.city.index.routesStructureTitle": "How the routes are built",
   "app.tabs.quests.city.index.routeSummary": "Quest “{{value1}}”: {{value2}}.",
   "app.tabs.quests.city.index.routeDuration": "about {{value1}}",

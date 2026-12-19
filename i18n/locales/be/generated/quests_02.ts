@@ -145,7 +145,6 @@ export const questsGenerated2 = {
   "app.tabs.quests.city.index.helWalking": "Пешшу",
   "app.tabs.quests.city.index.helDriving": "На аўтамабілі, фініш пешшу",
   "app.tabs.quests.city.index.helDrivingDetails": "Гэта аўтамабільны квэст на цэлы дзень: паміж прыпынкамі патрэбны аўтамабіль. У Хэлі пакіньце яго на стаянцы і прайдзіце апошнія тры кропкі пешшу.",
-  "app.tabs.quests.city.index.helHubLead": "У Хэлі можна выбраць пешы квэст па горадзе або паездку на цэлы дзень з пешым фінішам.",
   "app.tabs.quests.city.index.routesStructureTitle": "Як уладкаваны маршруты",
   "app.tabs.quests.city.index.routeSummary": "Квэст «{{value1}}»: {{value2}}.",
   "app.tabs.quests.city.index.routeDuration": "прыблізна {{value1}}",

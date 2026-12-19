@@ -274,4 +274,5 @@ export const sharedStaticResources = {
   "embed.vk": "Wideo VK",
   "catalog.countrySearch": "Znajdź kraj",
   "catalog.countrySearchEmpty": "Nie znaleziono pasujących krajów",
+  "travelGallery.manualFrame": "Zdjęcie {{current}} z {{total}}",
 } as const
