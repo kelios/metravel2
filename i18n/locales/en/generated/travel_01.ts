@@ -35,7 +35,7 @@ export const travelGenerated1 = {
   "components.listTravel.travelCardDecisionMeta.distanceFromCity": "{{city}} — {{value1}}",
   "components.listTravel.travelCardDecisionMeta.taggedMonths": "Months: {{months}}",
   "components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPoint": "Straight-line distance to the first saved stop with coordinates",
-  "components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPointShort": "straight line to first mapped stop",
+  "components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPointShort": "straight line to 1st point on map",
   "components.listTravel.travelCardDecisionMeta.matchedPoint": "On the route: {{name}}",
   "components.travel.WeeklyHighlights.collectionLoading": "Loading the collection…",
   "components.travel.WeeklyHighlights.collectionUnavailable": "Could not load the collection",
