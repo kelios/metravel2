@@ -480,11 +480,16 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         : {},
     });
     const suggestionCity = dogSuggestion?.city;
-    const suggestionLabel = dogSuggestion?.label;
     const suggestionCompanions = dogSuggestion?.companions;
+    const suggestionActionLabel = dogSuggestionResults && suggestionCity && suggestionCompanions
+      ? i18nT('travel:components.listTravel.ListTravelBaseHelpers.tryPlaceWithFilter', {
+          city: suggestionCity,
+          filter: dogSuggestion?.label,
+        })
+      : '';
 
-    const getEmptyStateMessage = useMemo(() => {
-      const message = buildEmptyStateMessage({
+    const baseEmptyStateMessage = useMemo(() => {
+      return buildEmptyStateMessage({
         showEmptyState,
         filter,
         options,
@@ -494,24 +499,24 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         showPopularFallback: isSiteSearch,
         onCreateTravel: () => router.push('/travel/new'),
       });
-      if (message?.variant !== 'search' || !dogSuggestionResults || !suggestionCity || !suggestionCompanions) return message;
-      return {
-        ...message,
-        secondaryAction: {
-          label: i18nT('travel:components.listTravel.ListTravelBaseHelpers.tryPlaceWithFilter', {
-            city: suggestionCity,
-            filter: suggestionLabel,
-          }),
-          onPress: () => {
-            // Commit the suggested query and filter together, without a debounced request for the old text.
-            setSearchEntry({ value: suggestionCity, applyImmediately: true });
-            handleFilterSelect('companions', suggestionCompanions);
-          },
-        },
-      };
     // Options change by group. The message also reads the active locale through translate().
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showEmptyState, filter, options?.countries, options?.categories, options?.transports, options?.categoryTravelAddress, debSearch, isMeTravel, isSiteSearch, router, locale, dogSuggestionResults, suggestionCity, suggestionCompanions, suggestionLabel, handleFilterSelect]);
+    }, [showEmptyState, filter, options?.countries, options?.categories, options?.transports, options?.categoryTravelAddress, debSearch, isMeTravel, isSiteSearch, router, locale]);
+
+    const getEmptyStateMessage = baseEmptyStateMessage?.variant === 'search' &&
+      dogSuggestionResults && suggestionCity && suggestionCompanions
+      ? {
+          ...baseEmptyStateMessage,
+          secondaryAction: {
+            label: suggestionActionLabel,
+            onPress: () => {
+              // Commit the suggested query and filter together, without a debounced request for the old text.
+              setSearchEntry({ value: suggestionCity, applyImmediately: true });
+              handleFilterSelect('companions', suggestionCompanions);
+            },
+          },
+        }
+      : baseEmptyStateMessage;
 
     const filterGroups = useMemo(
       () => buildTravelFilterGroups({

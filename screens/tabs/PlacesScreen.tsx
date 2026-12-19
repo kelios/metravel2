@@ -55,7 +55,7 @@ import PlacesCountryMenu, { PlacesScopeStatus } from './PlacesCountryMenu'
 
 
 const CatalogPlacesMap = React.lazy(() =>
-  import('@/components/MapPage/TravelMap').then(({ TravelMap }) => ({ default: TravelMap })),
+  Promise.resolve(import('@/components/MapPage/TravelMap')).then(({ TravelMap }) => ({ default: TravelMap })),
 )
 
 export default function PlacesScreen() {
