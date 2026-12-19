@@ -317,6 +317,8 @@ export const travelGenerated2 = {
   "components.travel.ImageGalleryComponent.batchDeleteMessage": "Видалити вибрані зображення ({{value1}})? Дію не можна скасувати.",
   "components.travel.ImageGalleryComponent.selectPhoto": "Вибрати фото",
   "components.travel.details.TravelRouteActions.openInNavigator": "Відкрити в навігаторі",
+  "components.travel.details.TravelRouteActions.chooseCollectionPoint": "Вибрати місце",
+  "components.travel.details.TravelRouteActions.pointCollectionHint": "Це добірка місць для різних прогулянок, а не єдиний маршрут. Виберіть окреме місце для навігації.",
   "components.travel.details.TravelRouteActions.openInProvider": "Відкрити маршрут у {{value1}}",
   "components.travel.details.TravelRouteActions.navigatorOpenFailed": "Не вдалося відкрити навігатор",
   "components.travel.details.TravelRouteActions.routeSummary": "Маршрут через {{count}} точок: від «{{value1}}» до «{{value2}}»",

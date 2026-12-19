@@ -448,6 +448,7 @@ export const travelGenerated4 = {
   "components.listTravel.ListTravelBaseHelpers.filterSuggestionSuffix": "{{value1}} Spróbuj usunąć filtry lub zmienić zapytanie.",
   "components.listTravel.ListTravelBaseHelpers.countriesEmptyFilter": "„Kraje: {{value1}}”",
   "components.listTravel.ListTravelBaseHelpers.searchOnlyEmpty": "Brak tras dla zapytania „{{value1}}”.",
+  "components.listTravel.ListTravelBaseHelpers.tryPlaceWithFilter": "Szukaj „{{city}}” z filtrem „{{filter}}”",
   "components.travel.TravelWizardStepDetails.defaultTitle": "Szczegóły trasy",
   "components.travel.TravelWizardStepDetails.defaultNext": "Do publikacji",
   "components.travel.TravelWizardStepPublish.defaultTitle": "Publikacja podróżnicza",

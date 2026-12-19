@@ -317,6 +317,8 @@ export const travelGenerated2 = {
   "components.travel.ImageGalleryComponent.batchDeleteMessage": "Usunąć zaznaczone zdjęcia ({{value1}})? Tej operacji nie można cofnąć.",
   "components.travel.ImageGalleryComponent.selectPhoto": "Zaznacz zdjęcie",
   "components.travel.details.TravelRouteActions.openInNavigator": "Otwórz w nawigatorze",
+  "components.travel.details.TravelRouteActions.chooseCollectionPoint": "Wybierz miejsce",
+  "components.travel.details.TravelRouteActions.pointCollectionHint": "To miejsca z różnych spacerów, a nie jedna trasa. Wybierz jedno miejsce, aby wyznaczyć drogę.",
   "components.travel.details.TravelRouteActions.openInProvider": "Otwórz trasę w {{value1}}",
   "components.travel.details.TravelRouteActions.navigatorOpenFailed": "Nie udało się otworzyć nawigacji",
   "components.travel.details.TravelRouteActions.routeSummary": "Trasa przez {{count}} punktów: od „{{value1}}” do „{{value2}}”",

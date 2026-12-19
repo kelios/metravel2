@@ -448,6 +448,7 @@ export const travelGenerated4 = {
   "components.listTravel.ListTravelBaseHelpers.filterSuggestionSuffix": "{{value1}} Try removing filters or changing your query.",
   "components.listTravel.ListTravelBaseHelpers.countriesEmptyFilter": "“Countries: {{value1}}”",
   "components.listTravel.ListTravelBaseHelpers.searchOnlyEmpty": "No routes match “{{value1}}”.",
+  "components.listTravel.ListTravelBaseHelpers.tryPlaceWithFilter": "Search “{{city}}” with the “{{filter}}” filter",
   "components.travel.TravelWizardStepDetails.defaultTitle": "Route details",
   "components.travel.TravelWizardStepDetails.defaultNext": "For publication",
   "components.travel.TravelWizardStepPublish.defaultTitle": "Travel publication",

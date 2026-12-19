@@ -57,6 +57,7 @@ type PlacesCatalogListParams = {
 type PlacesCatalogQueriesInput = {
   enabled: boolean
   showCollections: boolean
+  mapView?: boolean
   /** False for the implicit starter selection until the user needs facets. */
   scopeRequested?: boolean
   /** Поисковый запрос, уже обрезанный и с паузой ввода: каждое значение — запрос. */
@@ -120,7 +121,7 @@ const primeCatalogProjections = (
   )
 }
 
-export function usePlacesCatalogQueries({ q, categories, country, sort, lang, collections, enabled, showCollections, scopeRequested = true, countryMenuOpen = false }: PlacesCatalogQueriesInput) {
+export function usePlacesCatalogQueries({ q, categories, country, sort, lang, collections, enabled, showCollections, mapView = false, scopeRequested = true, countryMenuOpen = false }: PlacesCatalogQueriesInput) {
   const queryClient = useQueryClient()
   const listParams = useMemo<PlacesCatalogListParams>(() => ({
     q,
@@ -144,7 +145,7 @@ export function usePlacesCatalogQueries({ q, categories, country, sort, lang, co
     },
     initialPageParam: 1,
     getNextPageParam: (lastPage, allPages) => {
-      const loaded = allPages.reduce((sum, page) => sum + page.places.length, 0)
+      const loaded = mapView ? allPages.length * PLACES_PAGE_SIZE : allPages.reduce((sum, page) => sum + page.places.length, 0)
       return loaded < lastPage.count ? allPages.length + 1 : undefined
     },
     placeholderData: (previousData, previousQuery) =>

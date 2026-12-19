@@ -317,6 +317,8 @@ export const travelGenerated2 = {
   "components.travel.ImageGalleryComponent.batchDeleteMessage": "Выдаліць выбраныя выявы ({{value1}})? Дзеянне незваротнае.",
   "components.travel.ImageGalleryComponent.selectPhoto": "Выбраць фота",
   "components.travel.details.TravelRouteActions.openInNavigator": "Адкрыць у навігатары",
+  "components.travel.details.TravelRouteActions.chooseCollectionPoint": "Выбраць месца",
+  "components.travel.details.TravelRouteActions.pointCollectionHint": "Гэта падборка месцаў для розных прагулак, а не адзіны маршрут. Выберыце асобнае месца для навігацыі.",
   "components.travel.details.TravelRouteActions.openInProvider": "Адкрыць маршрут у {{value1}}",
   "components.travel.details.TravelRouteActions.navigatorOpenFailed": "Не атрымалася адкрыць навігатар",
   "components.travel.details.TravelRouteActions.routeSummary": "Маршрут па {{count}} кропках: ад «{{value1}}» да «{{value2}}»",

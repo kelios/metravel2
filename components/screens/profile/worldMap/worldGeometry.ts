@@ -8,7 +8,9 @@
 // Сингапур, Мальта и т.п.) отсутствуют в 110m — для них маркер ставится отдельно.
 // Регенерация: scratchpad build_ee.mjs (d3-geo + topojson-client, build-only).
 
-import rawGeometry from './worldGeometry.json'
+// Only the losslessly encoded JSON enters the app bundle. The expanded file
+// remains the source for scripts/pack-profile-world-geometry.js.
+import packedGeometry from './worldGeometry.compact.json'
 
 export interface WorldCountryGeometry {
   /** SVG path data в координатах viewBox (M…L…Z, multipolygon = несколько подпутей) */
@@ -33,7 +35,35 @@ export const WORLD_MAP_ASPECT = WORLD_MAP_WIDTH / WORLD_MAP_HEIGHT
 export const getWorldMapUnvisitedFill = (isDark: boolean): string =>
   isDark ? '#3a3a3a' : '#dce1e6'
 
-const worldCountryGeometry = rawGeometry as Record<string, WorldCountryGeometry>
+/** Each ring starts with an absolute pair, followed by delta pairs, all in tenths. */
+export function decodeWorldCountryPath(packed: string): string {
+  if (!packed) return ''
+  return packed.split(';').map(ring => {
+    const pairs = ring.split(',')
+    if (!ring || pairs.length % 2 !== 0) throw new Error('Invalid profile SVG ring')
+    const vertices: string[] = []
+    let x = 0
+    let y = 0
+    for (let i = 0; i < pairs.length; i += 2) {
+      const dx = Number(pairs[i])
+      const dy = Number(pairs[i + 1])
+      x += dx
+      y += dy
+      if (String(dx) !== pairs[i] || String(dy) !== pairs[i + 1] ||
+          !Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {
+        throw new Error('Invalid profile SVG coordinate')
+      }
+      vertices.push(x / 10 + ',' + y / 10)
+    }
+    return 'M' + vertices.join('L') + 'Z'
+  }).join('')
+}
+
+const worldCountryGeometry: Record<string, WorldCountryGeometry> = Object.fromEntries(
+  Object.entries(packedGeometry).map(([code, { d, cx, cy, name }]) =>
+    [code, { d: decodeWorldCountryPath(d), cx, cy, name }],
+  ),
+)
 
 type PathBounds = {
   minX: number

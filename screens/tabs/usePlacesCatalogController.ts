@@ -1,3 +1,4 @@
+import { placesCatalogViewParams, validPlacesMapParameters } from '@/utils/placesCatalogView'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 import { Platform } from 'react-native'
@@ -78,9 +79,11 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   const router = useRouter()
   const { i18n } = useTranslation()
   const locale = resolveSupportedLocale([i18n.resolvedLanguage, i18n.language])
-  const params = useLocalSearchParams<{ category?: string; country?: string; q?: string; sort?: string; places_source?: string; discussion?: string }>()
+  const params = useLocalSearchParams<{ category?: string; country?: string; q?: string; sort?: string; places_source?: string; discussion?: string; view?: string }>()
   // #3706: адрес читается один раз здесь, а не в каждой карточке — иначе ввод
   // поиска (`q` в адресе) перерисовывал бы все кнопки обсуждения мимо memo.
+  const mapRequested = Platform.OS === 'web' && params.view === 'map'
+  const invalidMap = mapRequested && !validPlacesMapParameters(params)
   const requestedDiscussionId = readPlaceDiscussionParam(params.discussion)
   const urlParamsKey = JSON.stringify([params.category, params.country, params.q, params.sort])
   const [appliedUrlParamsKey, setAppliedUrlParamsKey] = useState<string | null>(() => Platform.OS !== 'web' ? urlParamsKey : null)
@@ -120,7 +123,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     if (height > 0) setTopBarHeight((current) => (Math.abs(current - height) < 1 ? current : height))
   }, [])
 
-  const showCollections = Platform.OS === 'web' && !isCompact
+  const showCollections = Platform.OS === 'web' && !isCompact && !mapRequested
   // The first web frame matches SSG. Wait for the committed URL state and its
   // debounced search before enabling any list/scope/aggregate request.
   const queryReady = appliedUrlParamsKey === urlParamsKey && appliedQuery === normalizedQuery
@@ -152,10 +155,11 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     sort: sortMode,
     lang: locale,
     collections: interestingCategoryCollections,
-    enabled: queryReady,
+    enabled: queryReady && !invalidMap && (!mapRequested || isFocused),
+    mapView: mapRequested,
     showCollections: showCollections && hasMeasuredWidth,
-    scopeRequested: explicitCategories !== undefined || scopeRequested,
-    countryMenuOpen: countryMenuVisible,
+    scopeRequested: !mapRequested && (explicitCategories !== undefined || scopeRequested),
+    countryMenuOpen: !mapRequested && countryMenuVisible,
   })
 
   const visiblePlaces = useMemo(
@@ -366,7 +370,19 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
         ? 'error'
         : 'empty'
 
+  const viewParams = Platform.OS === 'web' && categoryNavigationSettled &&
+    (mapRequested || (placesQuery.isSuccess && !placesQuery.isFetching && !placesQuery.isPlaceholderData && visiblePlaces.length > 0))
+    ? placesCatalogViewParams(appliedQuery, selectedCountry, selectedCategories, sortMode)
+    : null
+  const mapView = urlParamsApplied && mapRequested
+  const viewHref: Href | null = viewParams && !invalidMap
+    ? { pathname: '/places', params: mapView ? viewParams : { ...viewParams, view: 'map' } }
+    : null
+
   return {
+    mapView,
+    invalidMap,
+    viewHref,
     requestedDiscussionId,
     activeCategoryTitle: getActiveCategoryTitle(selectedCategoryValues, selectedCategoryLabels),
     appliedQuery,

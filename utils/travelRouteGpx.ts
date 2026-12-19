@@ -4,6 +4,7 @@ import { safeFileBaseName } from '@/utils/routeExport/normalize'
 import type { RouteExportResult } from '@/utils/routeExport/types'
 import { buildCanonicalUrl } from '@/utils/seo'
 import { buildTravelPath } from '@/utils/travelSeo'
+import { isTravelPointCollection } from '@/utils/travelPointCollection'
 import { getTravelRouteWaypoints } from '@/utils/travelNavigatorLinks'
 
 type TravelRouteGpxSource = Pick<Travel, 'id' | 'slug' | 'name' | 'travelAddress'> & {
@@ -30,7 +31,7 @@ export const buildTravelRouteGpx = (
     sourceUrl: path ? buildCanonicalUrl(path) : undefined,
     author: normalizeText(travel.userName) || undefined,
     waypoints: getTravelRouteWaypoints(travel.travelAddress),
-    includeRoute: true,
+    includeRoute: !isTravelPointCollection(travel),
     time: options.time,
   })
   const slug = normalizeText(travel.slug)

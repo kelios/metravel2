@@ -22,6 +22,7 @@ import { sendAnalyticsEvent } from '@/utils/analytics'
 import type { RouteWaypoint } from '@/utils/routeExport/types'
 import { showToast } from '@/utils/toast'
 import { getTravelGoogleRouteMode, getTravelRouteWaypoints, hasTravelRouteForNavigation, type GoogleTravelRouteMode } from '@/utils/travelNavigatorLinks'
+import { isTravelPointCollection } from '@/utils/travelPointCollection'
 import { isFallbackTravelPointName } from '@/utils/travelPointsExport'
 import { webViewStyle } from '@/utils/webProps'
 
@@ -66,6 +67,7 @@ type Props = {
     categories?: readonly number[]
   }
   isMobile: boolean
+  onChoosePoint?: () => void
   style?: StyleProp<ViewStyle>
 }
 
@@ -75,7 +77,7 @@ type Props = {
  * ряд не рисуется; гостю доступен без входа. На mobile — иконочные чипы в
  * тач-таргет, как компактный офлайн-чип; на desktop web — чипы с подписью.
  */
-function TravelRouteActions({ travel, isMobile, style }: Props) {
+function TravelRouteActions({ travel, isMobile, onChoosePoint, style }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const waypoints = useMemo(() => getTravelRouteWaypoints(travel.travelAddress), [travel.travelAddress])
@@ -99,12 +101,18 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
   const gpxModulesRef = useRef<ReturnType<typeof loadGpxModules> | null>(null)
 
   const isWeb = Platform.OS === 'web'
+  const pointsOnly = isWeb && isTravelPointCollection(travel)
   const compact = !isWeb || isMobile
   const useDropdown = isWeb && !isMobile
   // Тач-таргет как у OfflineSaveControl: native ≥44 (48 Android), web-десктоп — 36.
   const controlHeight = compact ? (Platform.OS === 'android' ? 48 : 44) : 36
 
-  const navigatorLabel = i18nT('travel:components.travel.details.TravelRouteActions.openInNavigator')
+  const navigatorLabel = pointsOnly
+    ? i18nT('travel:components.travel.details.TravelRouteActions.chooseCollectionPoint')
+    : i18nT('travel:components.travel.details.TravelRouteActions.openInNavigator')
+  const collectionHint = pointsOnly
+    ? i18nT('travel:components.travel.details.TravelRouteActions.pointCollectionHint')
+    : null
   // Куда ведёт навигатор (от первой точки статьи к последней) и что внутри GPX
   // (точки статьи, а не записанный трек) — видно до нажатия, а не после.
   const routeSummary = useMemo(() => buildTravelRouteSummary(waypoints), [waypoints])
@@ -141,6 +149,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
   }, [routeSummary, useDropdown])
 
   const openMenu = useCallback(() => {
+    if (pointsOnly) { onChoosePoint?.(); return }
     if (modeRequestRef.current) return
     if (!Array.isArray(travel.categories) || !travel.categories.length) {
       setGoogleRouteMode('driving')
@@ -167,7 +176,7 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
         modeRequestRef.current = null
         setPendingModeRequest(null)
       })
-  }, [showMenu, travel.categories, travel.id])
+  }, [onChoosePoint, pointsOnly, showMenu, travel.categories, travel.id])
 
   const closeMenu = useCallback(() => setMenuVisible(false), [])
 
@@ -222,36 +231,36 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
 
   return (
     <View style={[styles.row, style]} testID="travel-route-actions">
-      <View collapsable={false}>
+      {(!pointsOnly || onChoosePoint) && <View collapsable={false}>
         <CardActionPressable
           ref={triggerRef}
           accessibilityLabel={navigatorLabel}
-          accessibilityHint={routeSummary ?? undefined}
-          accessibilityState={{ expanded: menuVisible, busy: modePending, disabled: modePending }}
+          accessibilityHint={collectionHint ?? routeSummary ?? undefined}
+          accessibilityState={pointsOnly ? undefined : { expanded: menuVisible, busy: modePending, disabled: modePending }}
           disabled={modePending}
-          aria-haspopup={useDropdown ? 'menu' : undefined}
+          aria-haspopup={useDropdown && !pointsOnly ? 'menu' : undefined}
           aria-controls={useDropdown && menuVisible ? navigatorMenuId : undefined}
-          title={routeSummary ?? navigatorLabel}
+          title={collectionHint ?? routeSummary ?? navigatorLabel}
           onPress={openMenu}
           enableWebClickFallback
           testID="travel-navigator-trigger"
-          style={createChipStyle(compact)}
+          style={createChipStyle(compact && !pointsOnly)}
         >
           <View style={styles.chipContent}>
             {modePending ? (
               <ActivityIndicator size="small" color={colors.primaryText} />
             ) : <Feather name="navigation" size={ICON_SIZE} color={colors.primaryText} />}
-            {compact ? null : (
+            {compact && !pointsOnly ? null : (
               <>
                 <Text style={styles.label} numberOfLines={1}>
                   {navigatorLabel}
                 </Text>
-                <Feather name="chevron-down" size={14} color={colors.primaryText} />
+                {!pointsOnly && <Feather name="chevron-down" size={14} color={colors.primaryText} />}
               </>
             )}
           </View>
         </CardActionPressable>
-      </View>
+      </View>}
 
       <CardActionPressable
         accessibilityLabel={gpxLabel}
@@ -279,7 +288,9 @@ function TravelRouteActions({ travel, isMobile, style }: Props) {
         </View>
       </CardActionPressable>
 
-      {menuMounted ? (
+      {collectionHint && <Text style={styles.collectionHint}>{collectionHint}</Text>}
+
+      {!pointsOnly && menuMounted ? (
         <Suspense fallback={null}>
           <TravelNavigatorMenu
             visible={menuVisible}
@@ -333,6 +344,7 @@ const createStyles = (colors: ThemedColors) =>
       alignItems: 'center',
       gap: DESIGN_TOKENS.spacing.xs,
     },
+    collectionHint: { width: '100%', color: colors.textMuted, fontSize: DESIGN_TOKENS.typography.sizes.xs },
     label: {
       color: colors.primaryText,
       fontSize: 13,

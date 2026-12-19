@@ -10,7 +10,7 @@ import {
   type ViewInstance,
 } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
-import { useIsFocused } from 'expo-router'
+import { Link, useIsFocused } from 'expo-router'
 
 import CatalogFilterPanel from '@/components/layout/CatalogFilterPanel'
 import { CATALOG_FILTER_PANEL, getCatalogFilterPanelGeometry } from '@/components/layout/catalogFilterPanelGeometry'
@@ -50,8 +50,13 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import type { CatalogFacet } from '@/utils/placesCatalog'
 import type { PlacesCatalogSort } from '@/api/places'
 import { usePlacesScreenHeader } from './usePlacesScreenHeader'
+import { toPlacesCatalogMapMarker } from '@/utils/placesCatalogMapMarker'
 import PlacesCountryMenu, { PlacesScopeStatus } from './PlacesCountryMenu'
 
+
+const CatalogPlacesMap = React.lazy(() =>
+  import('@/components/MapPage/TravelMap').then(({ TravelMap }) => ({ default: TravelMap })),
+)
 
 export default function PlacesScreen() {
   const { t } = useTranslation()
@@ -139,8 +144,17 @@ export default function PlacesScreen() {
     sortMode,
     topBarHeight,
     totalCount,
-    visiblePlaces,
+    visiblePlaces, mapView, invalidMap, viewHref,
   } = usePlacesCatalogController({ isCompact: isSingleColumn, isWide, hasMeasuredWidth, isFocused })
+  const markers = useMemo(() => {
+    if (!mapView || invalidMap || !hasResultCount) return []
+    const seen = new Set<string>()
+    return visiblePlaces.filter(({ id }) => {
+      if (seen.has(id)) return false
+      seen.add(id)
+      return true
+    }).map(toPlacesCatalogMapMarker)
+  }, [mapView, invalidMap, hasResultCount, visiblePlaces])
   const clearCategoryQueryId = 'places-category-query-clear'
   const categoryActionPrefix = 'places-category-action-'
   const categoryPanelOf = (trigger: HTMLElement) => trigger.closest<HTMLElement>('[data-testid="places-sidebar"]')
@@ -429,7 +443,7 @@ export default function PlacesScreen() {
   const loadMoreBlock = showLoadMoreFooter ? (
     <LoadMoreFooter
       styles={styles}
-      shown={visiblePlaces.length}
+      shown={mapView ? markers.length : visiblePlaces.length}
       total={totalCount}
       failed={loadMoreFailed}
       loading={placesQuery.isFetching}
@@ -812,6 +826,11 @@ export default function PlacesScreen() {
             </View>
 
             {mobileCompact ? <CatalogEntryLinks current="places" variant="inline" /> : null}
+            {viewHref && !mapView ? (
+              <Link href={viewHref} style={{ color: colors.primary, textDecorationLine: 'underline' }} testID="places-show-results-on-map">
+                {t('map:screens.tabs.PlacesCatalogMap.showResults')}
+              </Link>
+            ) : null}
             {resultsContent}
             {isWeb && matchesPlaceRequestsCountry(selectedCountry) ? <ContributionBanner density="compact" campaign={{ source: 'places' }} /> : null}
           </View>
@@ -938,17 +957,44 @@ export default function PlacesScreen() {
       {Platform.OS === 'web' && !isHeaderMobile
         ? React.createElement('h1', { style: styles.srOnly as any }, seoHeading)
         : null}
-      {compactFixedBar}
+      {mapView ? null : compactFixedBar}
       <PlacesCatalogScrollView
         testID="places-catalog-scroll"
         active={isFocused}
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        onScroll={handleScroll}
+        onScroll={mapView ? undefined : handleScroll}
       >
-        {pageChrome}
-        <ContributionBanner variant="places" />
+        {mapView ? (
+          <View style={styles.main}>
+            <Text accessibilityRole="header" style={styles.resultsTitle}>{t('map:screens.tabs.PlacesCatalogMap.title')}</Text>
+            <Link href={viewHref ?? '/places'} style={{ color: colors.primary }}>{t('map:screens.tabs.PlacesCatalogMap.returnList')}</Link>
+            <Link href="/map" style={{ color: colors.primary }}>{t('map:screens.tabs.PlacesCatalogMap.openStandard')}</Link>
+            {invalidMap ? (
+              <Text role="status">{t('map:screens.tabs.PlacesCatalogMap.invalid')}</Text>
+            ) : <>
+              <Text role="status" testID="places-map-count" style={styles.resultsMeta}>
+                {hasResultCount
+                  ? t('map:screens.tabs.PlacesCatalogMap.count', { shown: markers.length, total: totalCount })
+                  : t(placesQuery.isError
+                    ? 'map:screens.tabs.PlacesScreen.ne_udalos_zagruzit_mesta_b8af7ba1'
+                    : 'map:screens.tabs.PlacesScreen.zagruzhaem_a0cca9ea')}
+              </Text>
+              {markers.length ? (
+                <React.Suspense fallback={<Text role="status">{t('map:screens.tabs.PlacesScreen.zagruzhaem_a0cca9ea')}</Text>}>
+                  <CatalogPlacesMap travelData={markers} height={isCompact ? 340 : 480} compact enableClustering />
+                </React.Suspense>
+              ) : null}
+              {hasResultCount ? loadMoreBlock : placesQuery.isError ? (
+                <Button label={t('map:screens.tabs.PlacesScreen.povtorit_e910f968')} onPress={() => placesQuery.refetch()} />
+              ) : null}
+            </>}
+          </View>
+        ) : <>
+          {pageChrome}
+          <ContributionBanner variant="places" />
+        </>}
       </PlacesCatalogScrollView>
     </View>
   )

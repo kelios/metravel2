@@ -45,11 +45,17 @@ import { resolveAuthIntentCopy } from '@/utils/authIntentCopy';
 import { usePreferAppleSignIn } from '@/hooks/usePreferAppleSignIn';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { webTouchScrollStyle } from '@/utils';
-import { buildRegistrationHref, readAuthEntryRedirect, resolvePostAuthPath } from '@/utils/authNavigation';
+import { buildExplicitLoginHref, buildRegistrationHref, isArticleSaveAuthChoice, readAuthEntryRedirect, resolvePostAuthPath } from '@/utils/authNavigation';
 import { translate as i18nT } from '@/i18n'
 import { getUserFriendlyNetworkError, isNetworkError } from '@/utils/networkErrorHandler';
 import { authFailureText } from '@/utils/authFailure';
 
+
+// A client navigation can show the choice on the first frame; a direct load
+// still matches the generic pre-rendered login shell before hydration.
+const subscribeToAuthChoiceClient = () => () => {};
+const readAuthChoiceClient = () => true;
+const readAuthChoiceServer = () => false;
 
 interface LoginFormValues {
     email: string;
@@ -106,14 +112,17 @@ export default function Login() {
     // #2898: на web согласие даётся действием входа (уведомление рядом с кнопками),
     // native оставляет явную галку #2132 до решения по App Review.
     const terms = useAuthTermsAcceptance({ consentByAction: Platform.OS === 'web' });
-    const { redirect: routerRedirect, intent, subject } = useLocalSearchParams<{ redirect?: string; intent?: string; subject?: string }>();
+    const { redirect: routerRedirect, intent, subject, choose } = useLocalSearchParams<{ redirect?: string; intent?: string; subject?: string; choose?: string }>();
     const redirect = readAuthEntryRedirect('/login', routerRedirect);
     // Статический HTML /login и /registration собран без query: заголовок по намерению —
     // только после гидратации, иначе текст h1 расходится с SSR (#418).
     const hydrationReady = useHydrationReady();
+    const authChoiceClient = React.useSyncExternalStore(subscribeToAuthChoiceClient, readAuthChoiceClient, readAuthChoiceServer);
+    const showArticleChoice = authChoiceClient && Platform.OS === 'web' && choose === '1'
+        && isArticleSaveAuthChoice(intent, redirect);
     const intentCopy = useMemo(
-        () => (hydrationReady ? resolveAuthIntentCopy(intent, subject, redirect) : null),
-        [hydrationReady, intent, subject, redirect],
+        () => (hydrationReady || showArticleChoice ? resolveAuthIntentCopy(intent, subject, redirect) : null),
+        [hydrationReady, showArticleChoice, intent, subject, redirect],
     );
     const preferApple = usePreferAppleSignIn();
 
@@ -308,6 +317,7 @@ export default function Login() {
     const busy = isSubmitting || submitted || googleBusy || facebookBusy || appleBusy;
     // #2132: без согласия с условиями все способы входа видимы, но неактивны.
     const authLocked = busy || !terms.accepted;
+    const authChoiceParams = { redirect, intent, subject };
 
     /* ---------- render ---------- */
     return (
@@ -346,7 +356,31 @@ export default function Login() {
                     <View testID="login-scroll-content" style={styles.bg}>
                         <View style={styles.inner}>
                             <View style={styles.card}>
-                                {showPasswordRecovery && Platform.OS === 'web' ? (
+                                {showArticleChoice ? (
+                                    <View testID="article-auth-choice">
+                                        {React.createElement('h1', {
+                                            style: { margin: 0, marginBottom: 6, color: colors.text },
+                                        }, intentCopy?.title ?? i18nT('authStatic:authScreen.login.title'))}
+                                        {intentCopy?.subtitle ? <Text style={styles.subtitle}>{intentCopy.subtitle}</Text> : null}
+                                        <View style={{ gap: DESIGN_TOKENS.spacing.sm }}>
+                                            <Button
+                                                label={i18nT('authStatic:authScreen.guest.signIn')}
+                                                onPress={() => router.replace(buildExplicitLoginHref(authChoiceParams) as never)}
+                                                testID="article-auth-choice-login"
+                                            />
+                                            <Button
+                                                label={i18nT('authStatic:authScreen.guest.createAccount')}
+                                                variant="outline"
+                                                onPress={() => {
+                                                    trackRegisterCtaClicked({ source: 'article_auth_choice', intent, authState: 'guest' });
+                                                    router.replace(buildRegistrationHref(authChoiceParams) as never);
+                                                }}
+                                                testID="article-auth-choice-register"
+                                            />
+                                        </View>
+                                        <AuthEntryCancel redirect={redirect} />
+                                    </View>
+                                ) : showPasswordRecovery && Platform.OS === 'web' ? (
                                     <PasswordRecoveryForm
                                         initialEmail={values.email}
                                         requestReset={sendPassword}

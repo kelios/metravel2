@@ -87,18 +87,22 @@ describe('authNavigation intent entry (#2898)', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, get: () => originalOS })
   })
 
-  it('sends a guest action to registration on a device that never signed in, with the item title', () => {
+  it('shows an article save auth choice on a device that never signed in, with the item title', () => {
     expect(buildLoginHref({ redirect: '/travels/grodno', intent: 'calendar', subject: '  «Гродно\nза 1 день»  ' })).toBe(
-      '/registration?redirect=%2Ftravels%2Fgrodno&intent=calendar&subject=%D0%93%D1%80%D0%BE%D0%B4%D0%BD%D0%BE+%D0%B7%D0%B0+1+%D0%B4%D0%B5%D0%BD%D1%8C',
+      '/login?redirect=%2Ftravels%2Fgrodno&intent=calendar&subject=%D0%93%D1%80%D0%BE%D0%B4%D0%BD%D0%BE+%D0%B7%D0%B0+1+%D0%B4%D0%B5%D0%BD%D1%8C&choose=1',
     )
   })
 
-  it('keeps sign-in for returning devices and for page-level intents', () => {
+  it('keeps page-level sign-in, and shows article choice even on returning devices', () => {
     expect(buildLoginHref({ redirect: '/profile', intent: 'profile' })).toBe('/login?redirect=%2Fprofile&intent=profile')
     markSignedInBefore()
     expect(hasSignedInBefore()).toBe(true)
+    expect(buildLoginHref({ redirect: '/pl/travels/wieliczka?from=search#map', intent: 'favorite' })).toBe(
+      '/login?redirect=%2Fpl%2Ftravels%2Fwieliczka%3Ffrom%3Dsearch%23map&intent=favorite&choose=1',
+    )
+    expect(buildLoginHref({ redirect: '/calendar', intent: 'calendar' })).toBe('/login?redirect=%2Fcalendar&intent=calendar')
     expect(buildLoginHref({ redirect: '/travels/grodno', intent: 'calendar' })).toBe(
-      '/login?redirect=%2Ftravels%2Fgrodno&intent=calendar',
+      '/login?redirect=%2Ftravels%2Fgrodno&intent=calendar&choose=1',
     )
   })
 

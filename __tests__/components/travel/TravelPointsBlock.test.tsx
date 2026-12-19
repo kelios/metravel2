@@ -157,3 +157,21 @@ describe('TravelPointsBlock', () => {
     );
   });
 });
+
+it('keeps individual points and file exports but removes the all-points Google route from the Kraków guide (#4018)',async()=>{
+  const original=Platform.OS;
+  try{
+    (Platform as {OS:string}).OS='web';
+    const krakow={...travel,id:568,slug:'krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat'};
+    const {getByLabelText,queryByLabelText}=await render(<TravelPointsBlock anchors={{points:createRef()} as any} handlePointCardPress={jest.fn()} styles={styles} travel={krakow}/>);
+    expect(getByLabelText('Скачать все точки в GPX')).toBeTruthy();
+    expect(getByLabelText('Скачать все точки в KML для Organic Maps и MAPS.ME')).toBeTruthy();
+    expect(queryByLabelText('Открыть все точки в Google Maps')).toBeNull();
+    expect(mockPointList).toHaveBeenCalledWith(expect.objectContaining({points:krakow.travelAddress}));
+    await fireEvent.press(getByLabelText('Скачать все точки в KML для Organic Maps и MAPS.ME'));
+    await waitFor(()=>expect(saveRouteExportFile).toHaveBeenCalled());
+    const [file]=saveRouteExportFile.mock.calls.at(-1)!;
+    expect(file.content.match(/<Point>/g)).toHaveLength(krakow.travelAddress.length);
+    expect(file.content).not.toContain('<LineString>');
+  }finally{(Platform as {OS:string}).OS=original;}
+});

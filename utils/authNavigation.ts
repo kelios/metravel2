@@ -266,6 +266,20 @@ const buildAuthQuery = ({
   return params.toString()
 }
 
+export const isArticleSaveAuthChoice = (intent: unknown, redirect: unknown): boolean => {
+  if (intent !== 'favorite' && intent !== 'calendar') return false
+  if (typeof redirect !== 'string') return false
+  const parts = splitSafeInternalUrl(redirect)
+  return Boolean(parts && /^\/(?:[a-z]{2}\/)?travels\/[^/]+\/?$/.test(parts.pathname))
+}
+
+export const buildArticleSaveAuthChoiceHref = (params: BuildLoginHrefParams = {}): string | null => {
+  if (Platform.OS !== 'web') return null
+  const query = buildAuthQuery(params)
+  const redirect = new URLSearchParams(query).get('redirect')
+  return isArticleSaveAuthChoice(params.intent, redirect) ? `/login?${query}&choose=1` : null
+}
+
 const hrefForIntent = (
   query: string,
   intent: string | null | undefined,
@@ -335,5 +349,5 @@ export const buildLoginHref = (params: BuildLoginHrefParams = {}) => {
   if (!params.redirect && params.intent === 'menu' && currentLocationIsAuthEntry()) {
     return buildHeaderLoginHref()
   }
-  return hrefForIntent(buildAuthQuery(params), params.intent, false)
+  return buildArticleSaveAuthChoiceHref(params) ?? hrefForIntent(buildAuthQuery(params), params.intent, false)
 }

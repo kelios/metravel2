@@ -84,6 +84,7 @@ export interface RightColumnProps {
     suggestions?: string[]
     popularFallback?: boolean
     action?: { label: string; onPress: () => void }
+    secondaryAction?: { label: string; onPress: () => void }
   } | null
   travels: Travel[]
   gridColumns: number

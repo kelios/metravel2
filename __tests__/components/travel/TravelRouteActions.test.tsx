@@ -255,3 +255,26 @@ describe('TravelRouteActions (#2902)', () => {
     expect(mockSendAnalyticsEvent).not.toHaveBeenCalledWith('travel_gpx_download', expect.anything())
   })
 })
+
+it.each([true,false])('takes the Kraków point collection to individual selection while preserving GPX (mobile=%s, #4018)',async isMobile=>{
+  jest.clearAllMocks();
+  const original=Platform.OS;
+  try{
+    Platform.OS='web' as any;
+    const choosePoint=jest.fn();
+    const krakow={...travel,id:568,slug:'krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat',
+      categories:[20,19],travelAddress:Array.from({length:48},(_,index)=>({id:index+1,name:'Point '+index,coord:`50.${100+index},19.9`}))};
+    await render(<TravelRouteActions travel={krakow} isMobile={isMobile} onChoosePoint={choosePoint}/>);
+    expect(screen.getByText(/не единый маршрут/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Выбрать точку'));
+    expect(choosePoint).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('travel-navigator-google')).toBeNull();
+    expect(mockOpenExternalUrlInNewTab).not.toHaveBeenCalled();
+    expect(mockFetchFiltersOptimized).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('travel-gpx-download'));
+    await waitFor(()=>expect(mockSaveRouteExportFile).toHaveBeenCalled());
+    const [file]=mockSaveRouteExportFile.mock.calls.at(-1)!;
+    expect(file.content.match(/<wpt /g)).toHaveLength(48);
+    expect(file.content).not.toMatch(/<rte(?:>|pt\b)/);
+  }finally{Platform.OS=original as any;}
+});

@@ -62,6 +62,21 @@ describe('article registration Back (#4179)', () => {
     expect(activate).not.toHaveBeenCalled()
   })
 
+  it.each(['/login', '/registration'])('restores focus after choosing %s in the adjacent entry', (form) => {
+    const move = historyModel(source)
+    article().owner.scrollTop = 500
+    const query = new URLSearchParams({ redirect: SOURCE, intent: 'favorite', subject: 'Route' })
+    const choice = `/login?${query}&choose=1`
+    rememberTravelRegisterBackFocus(choice)
+    move('push', entry(choice, 'choice', 1))
+    move('replace', entry(`${form}?${query}`, 'chosen', 1))
+    const { owner, button } = article()
+    move('traverse', source)
+    jest.advanceTimersByTime(60)
+    expect(owner.scrollTop).toBe(500)
+    expect(document.activeElement).toBe(button)
+  })
+
   it('focuses a partially visible trigger at the maximum feasible scroll offset', () => {
     const move = historyModel(source)
     article().owner.scrollTop = 500

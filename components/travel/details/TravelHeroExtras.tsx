@@ -30,6 +30,7 @@ export const TravelHeroExtras: React.FC<{
   const styles = useTravelDetailsHeroStyles()
   const { quickJumpLinks, showQuickJumps } = useTravelHeroExtrasModel(sectionLinks)
   const router = useRouter()
+  const chooseNavigatorPoint = useCallback(() => onQuickJump('points'), [onQuickJump])
   // Категории точек путешествия (Озеро/Река/Скала…) — это таксономия «Что посмотреть»
   // (categoryTravelAddress), как в фильтре карты, а не активити-категории путешествия.
   const handleCategoryPress = useCallback((category: string) => {
@@ -86,7 +87,7 @@ export const TravelHeroExtras: React.FC<{
             />
           ) : null}
           {/* #2902: навигатор и GPX — тот же уровень действий; без ≥2 точек не рисуются. */}
-          <TravelRouteActions travel={travel} isMobile={isMobile} style={actionStyles.routeActions} />
+          <TravelRouteActions travel={travel} isMobile={isMobile} onChoosePoint={chooseNavigatorPoint} style={actionStyles.routeActions} />
         </View>
       </View>
 

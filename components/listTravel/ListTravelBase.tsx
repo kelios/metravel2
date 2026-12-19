@@ -29,6 +29,7 @@ import { useListTravelDelete } from './hooks/useListTravelDelete'
 import { useListTravelExport } from './hooks/useListTravelExport'
 import { useListTravelInitialFilter } from './hooks/useListTravelInitialFilter'
 import { buildTravelFilterGroups } from './utils/filterGroups'
+import { getDogSearchSuggestion } from './utils/dogSearchSuggestion'
 import {
   buildActiveConditionChips,
   buildEmptyStateMessage,
@@ -176,15 +177,23 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     }));
 
     /* Top-bar state */
-    const [search, setSearch] = useState<string>(normalizedSearchParam);
+    const [searchEntry, setSearchEntry] = useState({ value: normalizedSearchParam, applyImmediately: false });
+    const search = searchEntry.value;
+    const setSearch = useCallback((next: string | ((previous: string) => string)) => {
+      setSearchEntry((previous) => {
+        const value = typeof next === 'function' ? next(previous.value) : next;
+        return previous.value === value ? previous : { value, applyImmediately: false };
+      });
+    }, []);
     const debSearch = useDebouncedValue(
-      search,
+      searchEntry,
       isMobileDevice ? SEARCH_DEBOUNCE.MOBILE : SEARCH_DEBOUNCE.DESKTOP,
-    );
+      (entry) => entry.applyImmediately,
+    ).value;
 
     useEffect(() => {
       setSearch((prev) => (prev === normalizedSearchParam ? prev : normalizedSearchParam));
-    }, [normalizedSearchParam]);
+    }, [normalizedSearchParam, setSearch]);
 
     const lastEndReachedAtRef = useRef<number>(0);
 
@@ -339,7 +348,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const handleClearAll = useCallback(() => {
       setSearch('');
       resetCatalogFilters();
-    }, [resetCatalogFilters]);
+    }, [resetCatalogFilters, setSearch]);
 
     const handleCloseFilters = useCallback(() => setShowFilters(false), []);
     const handleOpenFilters = useCallback(() => setShowFilters(true), []);
@@ -457,8 +466,25 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
 
     const isSiteSearch = !isExport && !isMeTravel && !isTravelBy && !user_id && isSearchPathname(pathname);
 
+    const dogSuggestion = Platform.OS === 'web' && enabled && isSiteSearch && showEmptyState && !isError &&
+      !staleContentMeta && !hasFilterOptionsError
+      ? getDogSearchSuggestion(debSearch, filter, options?.quick_filters)
+      : null;
+
+    const { confirmedTotal: dogSuggestionResults } = useListTravelFacets({
+      enabled: !!dogSuggestion,
+      probeOnly: true,
+      search: dogSuggestion?.city ?? '',
+      queryParams: dogSuggestion
+        ? { ...omitTravelSortQueryParams(queryParams), companions: dogSuggestion.companions }
+        : {},
+    });
+    const suggestionCity = dogSuggestion?.city;
+    const suggestionLabel = dogSuggestion?.label;
+    const suggestionCompanions = dogSuggestion?.companions;
+
     const getEmptyStateMessage = useMemo(() => {
-      return buildEmptyStateMessage({
+      const message = buildEmptyStateMessage({
         showEmptyState,
         filter,
         options,
@@ -468,9 +494,24 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         showPopularFallback: isSiteSearch,
         onCreateTravel: () => router.push('/travel/new'),
       });
+      if (message?.variant !== 'search' || !dogSuggestionResults || !suggestionCity || !suggestionCompanions) return message;
+      return {
+        ...message,
+        secondaryAction: {
+          label: i18nT('travel:components.listTravel.ListTravelBaseHelpers.tryPlaceWithFilter', {
+            city: suggestionCity,
+            filter: suggestionLabel,
+          }),
+          onPress: () => {
+            // Commit the suggested query and filter together, without a debounced request for the old text.
+            setSearchEntry({ value: suggestionCity, applyImmediately: true });
+            handleFilterSelect('companions', suggestionCompanions);
+          },
+        },
+      };
     // Options change by group. The message also reads the active locale through translate().
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showEmptyState, filter, options?.countries, options?.categories, options?.transports, options?.categoryTravelAddress, debSearch, isMeTravel, isSiteSearch, router, locale]);
+    }, [showEmptyState, filter, options?.countries, options?.categories, options?.transports, options?.categoryTravelAddress, debSearch, isMeTravel, isSiteSearch, router, locale, dogSuggestionResults, suggestionCity, suggestionCompanions, suggestionLabel, handleFilterSelect]);
 
     const filterGroups = useMemo(
       () => buildTravelFilterGroups({

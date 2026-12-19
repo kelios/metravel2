@@ -1,3 +1,4 @@
+import { Platform, Text } from 'react-native';
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
@@ -197,6 +198,36 @@ it.each([
     );
   } finally {
     mockSearchParams = {};
+  }
+});
+
+it.each(['favorite', 'calendar'])('#4156: article %s shows only explicit auth choices and carries its return context', async (intent) => {
+  const descriptor = Object.getOwnPropertyDescriptor(Platform, 'OS')!;
+  const previousUrl = window.location.href;
+  const redirect = '/pl/travels/wieliczka?from=search#map';
+  const query = new URLSearchParams({ redirect, intent, subject: 'Wieliczka' }).toString();
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'web' });
+  window.history.replaceState(null, '', `/login?${query}&choose=1`);
+  mockSearchParams = { redirect, intent, subject: 'Wieliczka', choose: '1' };
+  const createElement = React.createElement;
+  const nativeHeading = jest.spyOn(React, 'createElement').mockImplementation((type: any, props: any, ...children: any[]) =>
+    createElement(type === 'h1' ? Text : type, props, ...children));
+  try {
+    const screen = await render(<LoginForm />);
+    expect(await screen.findByTestId('article-auth-choice')).toBeTruthy();
+    expect(screen.queryByTestId('mock-google')).toBeNull();
+    expect(screen.queryByPlaceholderText('Email')).toBeNull();
+    await fireEvent.press(screen.getByTestId('article-auth-choice-login'));
+    expect(mockReplace).toHaveBeenLastCalledWith(`/login?${query}`);
+    await fireEvent.press(screen.getByTestId('article-auth-choice-register'));
+    expect(mockReplace).toHaveBeenLastCalledWith(`/registration?${query}`);
+    expect(authValue.login).not.toHaveBeenCalled();
+    expect(registration).not.toHaveBeenCalled();
+  } finally {
+    nativeHeading.mockRestore();
+    mockSearchParams = {};
+    window.history.replaceState(null, '', previousUrl);
+    Object.defineProperty(Platform, 'OS', descriptor);
   }
 });
 

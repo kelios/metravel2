@@ -49,6 +49,8 @@ export interface UseListTravelFacetsProps {
   enabled: boolean
   search: string
   queryParams: Record<string, unknown>
+  /** A non-essential empty-state suggestion should never retry or refetch in the background. */
+  probeOnly?: boolean
 }
 
 /**
@@ -60,12 +62,15 @@ export interface UseListTravelFacetsReturn {
   /** True only before the first facet payload. A refetch keeps the previous counts. */
   facetCountsPending: boolean
   facetCountsSettled: boolean
+  /** Strict total for exactly this input; retained/error data must not justify suggestions. */
+  confirmedTotal: number | undefined
 }
 
 export function useListTravelFacets({
   enabled,
   search,
   queryParams,
+  probeOnly = false,
 }: UseListTravelFacetsProps): UseListTravelFacetsReturn {
   const owner = useQueryOwner()
   const { data: facetsData, isPending, isSuccess, isPlaceholderData, isFetching } = useQuery({
@@ -74,6 +79,7 @@ export function useListTravelFacets({
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
+    ...(probeOnly ? { retry: false, refetchOnReconnect: false, refetchOnWindowFocus: false } : {}),
   })
 
   const facetCounts = useMemo(() => buildFacetCounts(facetsData?.facets), [facetsData?.facets])
@@ -81,5 +87,10 @@ export function useListTravelFacets({
   // the catalog race: the dictionary may render until the sheet actually asks.
   const facetCountsPending = enabled && isPending
 
-  return { facetCounts, facetCountsPending, facetCountsSettled: enabled && isSuccess && !isPlaceholderData && !isFetching }
+  return {
+    facetCounts,
+    facetCountsPending,
+    facetCountsSettled: enabled && isSuccess && !isPlaceholderData && !isFetching,
+    confirmedTotal: enabled && isSuccess && !isPlaceholderData ? facetsData?.total : undefined,
+  }
 }

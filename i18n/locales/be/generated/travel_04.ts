@@ -448,6 +448,7 @@ export const travelGenerated4 = {
   "components.listTravel.ListTravelBaseHelpers.filterSuggestionSuffix": "{{value1}} Паспрабуйце прыбраць фільтры ці змяніць запыт.",
   "components.listTravel.ListTravelBaseHelpers.countriesEmptyFilter": "«Краіны: {{value1}}»",
   "components.listTravel.ListTravelBaseHelpers.searchOnlyEmpty": "Па запыце «{{value1}}» маршрутаў няма.",
+  "components.listTravel.ListTravelBaseHelpers.tryPlaceWithFilter": "Шукаць «{{city}}» з фільтрам «{{filter}}»",
   "components.travel.TravelWizardStepDetails.defaultTitle": "Дэталі маршруту",
   "components.travel.TravelWizardStepDetails.defaultNext": "Да публікацыі",
   "components.travel.TravelWizardStepPublish.defaultTitle": "Публікацыя падарожжа",

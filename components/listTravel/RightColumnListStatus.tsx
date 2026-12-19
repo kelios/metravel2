@@ -139,6 +139,7 @@ function RightColumnListStatus({
                     : undefined
               }
               suggestions={getEmptyStateMessage.suggestions}
+              secondaryAction={getEmptyStateMessage.secondaryAction}
             />
             {getEmptyStateMessage.variant === 'search' && getEmptyStateMessage.popularFallback ? (
               <Suspense fallback={null}>

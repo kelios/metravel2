@@ -317,6 +317,8 @@ export const travelGenerated2 = {
   "components.travel.ImageGalleryComponent.batchDeleteMessage": "Delete the selected images ({{value1}})? This action cannot be undone.",
   "components.travel.ImageGalleryComponent.selectPhoto": "Select photo",
   "components.travel.details.TravelRouteActions.openInNavigator": "Open in navigator",
+  "components.travel.details.TravelRouteActions.chooseCollectionPoint": "Choose a place",
+  "components.travel.details.TravelRouteActions.pointCollectionHint": "These places belong to different walks, not a single route. Choose one place for directions.",
   "components.travel.details.TravelRouteActions.openInProvider": "Open the route in {{value1}}",
   "components.travel.details.TravelRouteActions.navigatorOpenFailed": "Couldn't open the navigator",
   "components.travel.details.TravelRouteActions.routeSummary": "Route through {{count}} points: from “{{value1}}” to “{{value2}}”",

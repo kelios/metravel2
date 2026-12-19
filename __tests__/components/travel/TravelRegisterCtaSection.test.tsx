@@ -106,9 +106,10 @@ describe('TravelRegisterCtaSection', () => {
       await fireEvent.press(getByLabelText('Сохранить маршрут'))
 
       const registration = new URL(mockPush.mock.calls[0][0], 'https://metravel.by')
-      expect(registration.pathname).toBe('/registration')
+      expect(registration.pathname).toBe('/login')
       expect(Object.fromEntries(registration.searchParams)).toEqual({
         redirect: articlePath,
+        choose: '1',
         intent: 'favorite',
         subject: 'Тестовый маршрут',
       })

@@ -6,7 +6,7 @@ import Button from '@/components/ui/Button'
 import { useAuth } from '@/context/AuthContext'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
-import { buildRegistrationHref } from '@/utils/authNavigation'
+import { buildArticleSaveAuthChoiceHref, buildRegistrationHref } from '@/utils/authNavigation'
 import { saveGuestFavoriteIntent } from '@/utils/guestFavoriteIntent'
 import {
   trackFavoriteIntentGuest,
@@ -65,12 +65,10 @@ export const TravelRegisterCtaSection: React.FC<TravelRegisterCtaSectionProps> =
         source: 'travel_article',
       })
     }
-    trackRegisterCtaClicked({ source: 'travel_article', intent: 'favorite', authState: 'guest' })
-    const href = buildRegistrationHref({
-      fallbackRedirect: redirect,
-      intent: 'favorite',
-      subject: title,
-    })
+    const auth = { fallbackRedirect: redirect, intent: 'favorite', subject: title }
+    const choice = buildArticleSaveAuthChoiceHref(auth)
+    if (!choice) trackRegisterCtaClicked({ source: 'travel_article', intent: 'favorite', authState: 'guest' })
+    const href = choice ?? buildRegistrationHref(auth)
     if (Platform.OS === 'web') rememberTravelRegisterBackFocus(href)
     router.push(href as never)
   }, [imageUrl, redirect, router, title, travelId])

@@ -317,6 +317,8 @@ export const travelGenerated2 = {
   "components.travel.ImageGalleryComponent.batchDeleteMessage": "Удалить выбранные изображения ({{value1}})? Действие необратимо.",
   "components.travel.ImageGalleryComponent.selectPhoto": "Выбрать фото",
   "components.travel.details.TravelRouteActions.openInNavigator": "Открыть в навигаторе",
+  "components.travel.details.TravelRouteActions.chooseCollectionPoint": "Выбрать точку",
+  "components.travel.details.TravelRouteActions.pointCollectionHint": "Это подборка мест для разных прогулок, не единый маршрут. Выберите отдельную точку для навигации.",
   "components.travel.details.TravelRouteActions.openInProvider": "Открыть маршрут в {{value1}}",
   "components.travel.details.TravelRouteActions.navigatorOpenFailed": "Не удалось открыть навигатор",
   "components.travel.details.TravelRouteActions.routeSummary": "Маршрут по {{count}} точкам: от «{{value1}}» до «{{value2}}»",

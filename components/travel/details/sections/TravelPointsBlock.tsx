@@ -12,6 +12,7 @@ import type { TravelMapPointId } from '@/components/MapPage/Map/travelMapSelecti
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
 import { buildKml, saveRouteExportFile } from '@/utils/routeExport'
 import { showToast } from '@/utils/toast'
+import { isTravelPointCollection } from '@/utils/travelPointCollection'
 import { buildTravelRouteGpx } from '@/utils/travelRouteGpx'
 import {
   buildGoogleMapsDirectionsUrl,
@@ -136,6 +137,7 @@ export const TravelPointsBlock: React.FC<{
   )
   const hasTravelAddressPoints = Array.isArray(travel.travelAddress) && travel.travelAddress.length > 0
   const canExportPoints = exportableWaypoints.length > 0
+  const pointsOnly = Platform.OS === 'web' && isTravelPointCollection(travel)
 
   const handleExportPoints = useCallback(async (format: 'gpx' | 'kml') => {
     if (exportingFormat) return
@@ -240,7 +242,7 @@ export const TravelPointsBlock: React.FC<{
                 style={styles.pointsExportButton}
                 labelStyle={styles.pointsExportButtonText}
               />
-              <Button
+              {!pointsOnly && <Button
                 label={i18nT('travel:components.travel.details.sections.TravelPointsBlock.google_ebcfc697')}
                 size="sm"
                 variant="secondary"
@@ -250,7 +252,7 @@ export const TravelPointsBlock: React.FC<{
                 onPress={handleOpenGoogleMaps}
                 style={styles.pointsExportButton}
                 labelStyle={styles.pointsExportButtonText}
-              />
+              />}
             </View>
             <Text
               style={styles.pointsExportHint}

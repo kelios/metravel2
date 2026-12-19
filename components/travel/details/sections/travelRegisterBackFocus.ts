@@ -1,3 +1,4 @@
+import { buildExplicitLoginHref, buildRegistrationHref } from '@/utils/authNavigation'
 import { TRAVEL_REGISTER_SAVE_CTA } from './travelRegisterSaveCta'
 
 export { TRAVEL_REGISTER_SAVE_CTA }
@@ -14,12 +15,22 @@ export function rememberTravelRegisterBackFocus(href: string) {
   const navigation = win.navigation
   const doc = win.document
   const source = navigation.currentEntry
-  const target = new URL(href, win.location.href)
+  let target = new URL(href, win.location.href)
+  const isChoice = target.pathname === '/login' && target.searchParams.get('choose') === '1'
+  const auth = {
+    redirect: target.searchParams.get('redirect'),
+    intent: target.searchParams.get('intent'),
+    subject: target.searchParams.get('subject'),
+  }
+  const chosenFormUrls = isChoice ? new Set([
+    new URL(buildExplicitLoginHref(auth), win.location.href).href,
+    new URL(buildRegistrationHref(auth), win.location.href).href,
+  ]) : new Set<string>()
   const selector = `${OWNER} [data-testid="${BUTTON}"]`
   const button = doc.querySelector<HTMLElement>(selector)
   const owner = button?.closest<HTMLElement>(OWNER)
   if (!source?.url || source.url !== win.location.href || !owner || !button
-    || target.origin !== win.location.origin || target.pathname !== '/registration') return
+    || target.origin !== win.location.origin || (!isChoice && target.pathname !== '/registration')) return
 
   const offset = button.getBoundingClientRect().top - owner.getBoundingClientRect().top
   const controller = new AbortController()
@@ -44,6 +55,13 @@ export function rememberTravelRegisterBackFocus(href: string) {
       registrationKey = current.key
       if (expiry !== undefined) win.clearTimeout(expiry)
       expiry = undefined
+      return
+    }
+    if (event.navigationType === 'replace' && !awaitingBack && event.from.key === registrationKey
+      && source?.index === current.index - 1 && chosenFormUrls.has(current.url ?? '')) {
+      registrationKey = current.key
+      target = new URL(current.url!)
+      chosenFormUrls.clear()
       return
     }
     const sourceUrl = source?.url
@@ -91,6 +109,8 @@ export function rememberTravelRegisterBackFocus(href: string) {
         || current?.key !== source.key || next.url !== target.href) stop()
       return
     }
+    if (!awaitingBack && event.navigationType === 'replace' && next.sameDocument
+      && current?.key === registrationKey && chosenFormUrls.has(next.url)) return
     if (event.navigationType === 'replace' && next.sameDocument && next.url === current?.url
       && (!awaitingBack || (restoring && current?.key === source.key && current.url === source.url))) return
     if (!awaitingBack && event.navigationType === 'traverse' && next.sameDocument
