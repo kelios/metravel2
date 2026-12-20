@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native'
 import { useMapMobilePointSummary } from '@/hooks/map/useMapMobilePointSummary'
+import { i18n } from '@/i18n'
 
 const onFilterChange = jest.fn()
 const onShowAllPlaces = jest.fn()
@@ -12,12 +13,21 @@ const base = {
 
 describe('mobile map point summary and existing radius actions', () => {
   beforeEach(() => jest.clearAllMocks())
+  afterEach(async () => { await i18n.changeLanguage('ru') })
 
   it('reports the backend point total rather than only the loaded page', async () => {
     const { result } = await renderHook(() => useMapMobilePointSummary(base))
     expect(result.current.listBadge).toBe('332')
-    expect(result.current.radiusBadge).toBe('50')
+    expect(result.current.radiusBadge).toBe('50 км')
     expect(result.current.listHeaderSummaryText).toBe('332 точки · 50 км')
+  })
+
+  it.each(['pl', 'en'] as const)('uses localized radius units and preserves the backend total in %s', async (locale) => {
+    await i18n.changeLanguage(locale)
+    const { result } = await renderHook(() => useMapMobilePointSummary(base))
+    expect(result.current.radiusBadge).toBe('50 km')
+    expect(result.current.radiusBadge).not.toContain('км')
+    expect(result.current.listBadge).toBe('332')
   })
 
   it('qualifies locally filtered totals and updates when more loaded results arrive', async () => {
