@@ -9,6 +9,7 @@ import { Heading } from '@/components/ui/Typography'
  * (`GameRoundFrame`) и «не найдено» его рисуют, а загрузка, ошибка, предупреждение водителю и
  * загрузка содержания раунда — нет. Поэтому h1 сам заявляет о себе экрану, пока смонтирован:
  * у скринридера ровно один h1 в любом состоянии страницы, без списка состояний в экране.
+ * Хаб `/games` пользуется тем же механизмом (#4401): его h1 тоже заявляет о себе экрану.
  */
 type ClaimHeading = () => () => void
 
@@ -26,7 +27,7 @@ export function useGamePageHeadingOwner(): { claim: ClaimHeading; inContent: boo
   return { claim, inContent: count > 0 }
 }
 
-/** h1 страницы занятия; вне экрана занятия (без провайдера) — обычный h1. */
+/** h1 страницы раздела игр; без провайдера — обычный h1. */
 export default function GamePageHeading(props: Omit<ComponentProps<typeof Heading>, 'level'>) {
   const claim = useContext(GamePageHeadingContext)
   useEffect(() => claim?.(), [claim])

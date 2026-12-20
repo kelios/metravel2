@@ -34,8 +34,9 @@ async function setup(context: BrowserContext) {
   await context.route('**' + media + '/poland.json', route => route.fulfill({
     json: { schemaVersion: 1, id: 'poland', locale: 'ru', title: 'Польша: викторина', questions: Array.from({ length: 3 }, (_, index) => ({
       id: 'q' + (index + 1), prompt: 'Вопрос о Польше ' + (index + 1),
-      choices: [{ id: 'salt', label: 'Каменная соль' }, { id: 'iron', label: 'Железо' }],
-      correctChoiceId: 'salt', explanation: 'Ответ для проверки игры.',
+      // Содержание проходит `parseRoadQuiz`: 3–4 варианта и ссылка на источник.
+      choices: [{ id: 'salt', label: 'Каменная соль' }, { id: 'iron', label: 'Железо' }, { id: 'gold', label: 'Золото' }],
+      correctChoiceId: 'salt', explanation: 'Ответ для проверки игры.', sourceUrl: 'https://example.test/poland',
     })) },
   }))
 }
@@ -198,6 +199,71 @@ test('@smoke one main heading for a screen reader after moving from the hub to a
     await page.getByRole('button', { name: 'Понятно', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Вопрос о Польше 1', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+  } finally { await context.close() }
+})
+
+// #4401: на хабе один h1 и на телефоне (строка шапки — подпись), и на desktop. Строку шапки
+// дожидаемся явно: до её появления h1 и так один, и проверка прошла бы на раннем кадре.
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`@smoke the games hub has one main heading at ${viewport.width}px (#4401)`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, ...viewportProfile(viewport, viewport.width === 390) })
+    try {
+      await setup(context)
+      const page = await context.newPage()
+      await page.goto('/games', { waitUntil: 'domcontentloaded' })
+      await expect(page.getByRole('link', { name: /Польша/ }).first()).toBeVisible()
+      if (viewport.width === 390) await expect(page.getByTestId('screen-header-title')).toHaveText('Игры и викторины')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Игры и викторины')
+    } finally { await context.close() }
+  })
+}
+
+// #4306, дефект приёмки: список каталога не ответил за 6 с (`GAMES_API_TIMEOUT_MS`), и страница,
+// открытая по детали каталога, получала запись манифеста с другой меткой редакции — начатый
+// раунд возвращался к первому вопросу. Содержание раунда закреплено за показом страницы.
+test('@smoke a started round keeps its question when the catalog list times out after a move from the hub at 390px (#4306)', async ({ browser, baseURL }) => {
+  test.setTimeout(60_000)
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 390, height: 844 }, true) })
+  try {
+    await setup(context)
+    const card = {
+      slug: 'quiz-poland', legacy_id: 'poland', kind: 'quiz', engine: '', edition: 1, title: 'Польша', summary: '',
+      content_locale: 'ru', source_locale: 'ru', available_locales: ['ru'], language_neutral: false, audience: [],
+      age_min: null, age_max: null, players_min: 1, players_max: null, situations: [], minutes_min: null, minutes_max: null,
+      works_offline: false, plays_aloud: false, quiet_mode: false, cover_url: null, cover_origin: '', print_url: null,
+      print_locale: null, country_codes: ['PL'],
+    }
+    const payload = {
+      schemaVersion: 1, id: 'poland', locale: 'ru', title: 'Польша: викторина', questions: Array.from({ length: 3 }, (_, index) => ({
+        id: 'q' + (index + 1), prompt: 'Вопрос каталога ' + (index + 1),
+        choices: [{ id: 'salt', label: 'Каменная соль' }, { id: 'iron', label: 'Железо' }, { id: 'gold', label: 'Золото' }],
+        correctChoiceId: 'salt', explanation: 'Ответ для проверки игры.', sourceUrl: 'https://example.test/poland',
+      })),
+    }
+    // Правила, зарегистрированные позже, проверяются первыми: деталь и медленный список — поверх `setup`.
+    await context.route('**/api/games/activities/quiz-poland/?*', route => route.fulfill({ json: { ...card, payload, bindings: [] } }))
+    await context.route('**/api/games/activities/?*', async route => {
+      await new Promise(resolve => setTimeout(resolve, 7_000))
+      await route.fulfill({ json: { count: 1, results: [card] } }).catch(() => undefined)
+    })
+    const page = await context.newPage()
+    const listGivenUp = page.waitForEvent('requestfailed', { predicate: request => /\/api\/games\/activities\/\?/.test(request.url()), timeout: 15_000 })
+    await page.goto('/games', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('link', { name: /Польша/ }).first().click()
+    await expect(page).toHaveURL(/\/games\/quiz-poland/)
+    await page.getByRole('button', { name: 'Играть онлайн', exact: true }).click()
+    await page.getByRole('button', { name: 'Понятно', exact: true }).click()
+    await page.getByRole('button', { name: 'Железо', exact: true }).click()
+    await page.getByRole('button', { name: 'Следующий вопрос' }).click()
+    await expect(page.getByText('Вопрос каталога 2', { exact: true })).toBeVisible()
+
+    await listGivenUp
+    // Сброс раунда случался в ближайшей отрисовке после обрыва списка: ждём два кадра, не время.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await expect(page.getByText(/Вопрос 1 из 3/)).toHaveCount(0)
+    await expect(page.getByText('Вопрос каталога 2', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Вопрос 2 из 3/)).toBeVisible()
   } finally { await context.close() }
 })
 

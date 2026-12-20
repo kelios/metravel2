@@ -20,6 +20,7 @@ import { selectGameRecord, useGameProgressStore } from '@/stores/gameProgressSto
 import { buildTravelPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
+import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
 import GamesPdfButton from './GamesPdfButton'
 import { GameStamp, GamesSection, gameCardStyles } from './GamesUi'
 import RoadQuizSection from './RoadQuizSection'
@@ -121,7 +122,10 @@ export default function WalkGamesScreen() {
   const hydrationReady = useHydrationReady()
   const redirecting = useLegacyQuizRedirect(quiz, hydrationReady)
   const title = t('gamesStatic:title')
-  useScreenHeader({ title })
+  // #4401: h1 хаба заявляет о себе экрану, как на странице занятия (#4392), — строка шапки на
+  // телефоне становится подписью, и у скринридера один главный заголовок.
+  const heading = useGamePageHeadingOwner()
+  useScreenHeader({ title, titleInContent: heading.inContent })
   const bottom = useScrollBottomPadding(spacing.lg)
   // #4306: на хабе раундов нет (они на `/games/<slug>`), поэтому занятия манифеста видны сразу,
   // а каталог вливается с ответом. «Продолжить игру» сверяет редакцию записи — только по полному
@@ -151,7 +155,9 @@ export default function WalkGamesScreen() {
       )}
       <ResponsiveContainer maxWidth={CATALOG_MAX_WIDTH} style={styles.catalog}>
         <View style={styles.header}>
-          <Heading level={1}>{title}</Heading>
+          <GamePageHeadingProvider value={heading.claim}>
+            <GamePageHeading>{title}</GamePageHeading>
+          </GamePageHeadingProvider>
           <Body muted>{t('gamesStatic:subtitle')}</Body>
         </View>
 

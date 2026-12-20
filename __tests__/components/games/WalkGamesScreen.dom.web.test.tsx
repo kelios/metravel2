@@ -35,7 +35,13 @@ jest.mock('@/components/seo/LazyInstantSEO', () => (props: Record<string, unknow
   mockSeo.push(props)
   return null
 })
-jest.mock('@/components/layout/ScreenHeaderContext', () => ({ useScreenHeader: () => undefined }))
+const mockHeaders: { title: string; titleInContent?: boolean }[] = []
+jest.mock('@/components/layout/ScreenHeaderContext', () => ({
+  useScreenHeader: (config: (typeof mockHeaders)[number]) => {
+    mockHeaders.push(config)
+    return config
+  },
+}))
 jest.mock('@/components/layout/bottomChromeInset', () => ({ useScrollBottomPadding: () => 0, asBottomDimension: (value: number) => value }))
 const mockLinks: string[] = []
 jest.mock('@/components/ui/LinkPressable', () => ({ href, children }: { href: string; children: React.ReactNode }) => {
@@ -79,6 +85,7 @@ beforeEach(() => {
 afterEach(() => {
   testDom.cleanup()
   mockSeo.length = 0
+  mockHeaders.length = 0
   mockLinks.length = 0
   mockQuizSections.length = 0
   mockDeckPanels.length = 0
@@ -86,6 +93,14 @@ afterEach(() => {
   mockLocale = 'ru'
   mockReplace.mockReset()
   progressStore.setState({ byOwner: {} })
+})
+
+// #4401: на телефоне строка шапки — h1, если экран не сказал, что h1 у него в содержании.
+it('keeps one main heading: the hub h1 tells the screen header it is in the content', () => {
+  testDom.render(createElement(WalkGamesScreen))
+  const headings = testDom.screen.getAllByRole('heading', { level: 1 })
+  expect(headings.map(node => node.textContent)).toEqual([translate('gamesStatic:title')])
+  expect(mockHeaders.at(-1)).toMatchObject({ title: translate('gamesStatic:title'), titleInContent: true })
 })
 
 it('sets the games head on client navigation from the same static route entry as SSR (#4296)', () => {

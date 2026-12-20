@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 
-import type { GameActivity } from './gameActivity'
+import { gameEditionKey, type GameActivity } from './gameActivity'
 import { parseGameActivitySlug } from './gameActivityAddress'
 import { isGameActivityNotFound } from './gameActivityNotFound'
 import type { GameActivityLoaderPayload } from './gameActivityRouteLoader'
@@ -47,17 +47,46 @@ export function resolveGameActivityPage({ slug, loader, catalog, detail }: Sourc
   return { status: 'not_found' }
 }
 
+/**
+ * Содержание, которое играет раунд, закреплено за показом страницы (#4306): происхождение,
+ * редакция, файл выпуска, содержание детали и идентификатор манифеста — из первой записи
+ * занятия. Источники отвечают в разное время и по-разному: деталь каталога, loader, список
+ * (при таймауте каталога — только из манифеста). Позже пришедшая запись того же занятия
+ * уточняет карточку (название, условия, привязки), но не меняет `gameEditionKey` и ключ
+ * прогресса: иначе раунд перемонтировался бы и начинался заново. Новая редакция
+ * подхватывается при следующем открытии страницы.
+ */
+export function keepGameContent(pinned: GameActivity | null, next: GameActivity): GameActivity {
+  if (!pinned || pinned.id !== next.id || pinned.kind !== next.kind) return next
+  if (pinned.origin === next.origin && gameEditionKey(pinned) === gameEditionKey(next)) return next
+  return {
+    ...next,
+    origin: pinned.origin,
+    edition: pinned.edition,
+    payloadUrl: pinned.payloadUrl,
+    payload: pinned.payload,
+    legacyId: pinned.legacyId,
+  }
+}
+
 export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoaderPayload) {
   const slug = parseGameActivitySlug(rawSlug)
   const known = Boolean(slug) && !isGameActivityNotFound(loader)
   const catalog = useGameCatalog()
   const detail = useGameActivity(known ? slug ?? undefined : undefined)
-  const state = useMemo(() => resolveGameActivityPage({
-    slug: known ? slug : null,
-    loader,
-    catalog: { data: catalog.data, isPending: catalog.isPending, isError: catalog.isError },
-    // Деталь отвечает 404 занятию только из манифеста: её ошибка не мешает списку решить.
-    detail: { data: detail.data, isPending: known && detail.isPending && !detail.isError },
-  }), [known, slug, loader, catalog.data, catalog.isPending, catalog.isError, detail.data, detail.isPending, detail.isError])
+  const shown = useRef<GameActivity | null>(null)
+  const state = useMemo<GameActivityPageState>(() => {
+    const resolved = resolveGameActivityPage({
+      slug: known ? slug : null,
+      loader,
+      catalog: { data: catalog.data, isPending: catalog.isPending, isError: catalog.isError },
+      // Деталь отвечает 404 занятию только из манифеста: её ошибка не мешает списку решить.
+      detail: { data: detail.data, isPending: known && detail.isPending && !detail.isError },
+    })
+    return resolved.status === 'found' ? { status: 'found', activity: keepGameContent(shown.current, resolved.activity) } : resolved
+  }, [known, slug, loader, catalog.data, catalog.isPending, catalog.isError, detail.data, detail.isPending, detail.isError])
+  useEffect(() => {
+    if (state.status === 'found') shown.current = state.activity
+  }, [state])
   return { state, catalog: catalog.data, refetch: catalog.refetch }
 }
