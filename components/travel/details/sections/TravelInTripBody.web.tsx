@@ -17,27 +17,68 @@ const ARTICLE_SCROLL_OWNER = '[data-testid="travel-details-scroll"]'
 
 const PANEL_WAIT_ATTEMPTS = 20
 const PANEL_WAIT_MS = 100
+/**
+ * Доводки после прыжка. Разделы статьи выше панели дорисовываются, когда прокрутка до них
+ * дошла, и меняют высоту уже после прыжка: на проде панель уезжала на экран ниже через
+ * полсекунды. График повторяет доводки навигации по разделам статьи.
+ */
+const REALIGN_DELAYS_MS = [150, 400, 800, 1300, 2000] as const
+/** Читатель сам начал листать или нажимать — доводка больше не возвращает его к панели (#3709). */
+const READER_INPUT_EVENTS = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const
+
+let stopPendingScroll: (() => void) | null = null
+
+function alignPanel(panel: HTMLElement): void {
+  const owner = panel.closest<HTMLElement>(ARTICLE_SCROLL_OWNER)
+  if (!owner) {
+    panel.scrollIntoView({ block: 'start' })
+    return
+  }
+  const top = panel.getBoundingClientRect().top - owner.getBoundingClientRect().top
+  // RN Web shadows the host's scrollTo with its { y, animated } API.
+  owner.scrollTop = Math.max(0, owner.scrollTop + top - resolveSectionScrollOffset(owner))
+}
 
 /**
  * Прокрутка к панели «В дорогу» под текстом: под липкую шапку, фокус уходит на панель.
  * Рамка панели приходит отложенным чанком виджетов статьи — нажатие в первые мгновения
- * после открытия её дожидается.
+ * после открытия её дожидается. После прыжка панель удерживается под шапкой, пока страница
+ * выше неё дорисовывается; ввод читателя и уход со страницы доводку прекращают.
  */
-export function scrollToInTripPanel(attempt = 0): void {
-  const panel = document.getElementById(ARTICLE_SLOT_PANEL_ID)
-  if (!panel) {
-    if (attempt < PANEL_WAIT_ATTEMPTS) setTimeout(() => scrollToInTripPanel(attempt + 1), PANEL_WAIT_MS)
-    return
+export function scrollToInTripPanel(): void {
+  stopPendingScroll?.()
+  const timers: Array<ReturnType<typeof setTimeout>> = []
+  const page = window.location.pathname
+  const stop = () => {
+    timers.forEach(clearTimeout)
+    timers.length = 0
+    for (const type of READER_INPUT_EVENTS) window.removeEventListener(type, stop, true)
+    if (stopPendingScroll === stop) stopPendingScroll = null
   }
-  const owner = panel.closest<HTMLElement>(ARTICLE_SCROLL_OWNER)
-  if (owner) {
-    const top = panel.getBoundingClientRect().top - owner.getBoundingClientRect().top
-    // RN Web shadows the host's scrollTo with its { y, animated } API.
-    owner.scrollTop = Math.max(0, owner.scrollTop + top - resolveSectionScrollOffset(owner))
-  } else {
-    panel.scrollIntoView({ block: 'start' })
+  stopPendingScroll = stop
+
+  let attempt = 0
+  const start = () => {
+    if (window.location.pathname !== page) return stop()
+    const panel = document.getElementById(ARTICLE_SLOT_PANEL_ID)
+    if (!panel) {
+      attempt += 1
+      if (attempt > PANEL_WAIT_ATTEMPTS) return stop()
+      timers.push(setTimeout(start, PANEL_WAIT_MS))
+      return
+    }
+    alignPanel(panel)
+    panel.focus({ preventScroll: true })
+    REALIGN_DELAYS_MS.forEach((delay, index) => {
+      timers.push(setTimeout(() => {
+        if (panel.isConnected && window.location.pathname === page) alignPanel(panel)
+        if (index === REALIGN_DELAYS_MS.length - 1) stop()
+      }, delay))
+    })
   }
-  panel.focus({ preventScroll: true })
+
+  for (const type of READER_INPUT_EVENTS) window.addEventListener(type, stop, { capture: true, passive: true })
+  start()
 }
 
 /**

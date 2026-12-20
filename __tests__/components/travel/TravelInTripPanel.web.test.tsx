@@ -4,11 +4,13 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import { ARTICLE_SLOT_PANEL_ID } from '@/components/games/slot/articleSlotSource'
 import { ACTIVITY_SLOT_MAX } from '@/components/games/slot/activitySlotRules'
 import { articleSlotSource } from '@/components/games/slot/articleSlotSource'
+import { scrollToInTripPanel } from '@/components/travel/details/sections/TravelInTripBody.web'
 import TravelInTripPanel, {
   IN_TRIP_MAX_ROWS, inTripReservedHeight,
 } from '@/components/travel/details/sections/TravelInTripPanel.web'
 import { TravelLoaderDataContext, type TravelLoaderPayload } from '@/components/travel/details/travelLoaderData'
 import { trackQuestCardClicked } from '@/utils/growthFunnelAnalytics'
+import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 
 jest.mock('@/utils/growthFunnelAnalytics', () => ({ trackQuestCardClicked: jest.fn() }))
 // Содержимое блока проверяет свой набор (`ActivitySlotSection.test.tsx`); здесь — что рамка
@@ -112,5 +114,78 @@ describe('the height the frame keeps for the block before it loads (#4275)', () 
     expect(inTripReservedHeight(both, false) - inTripReservedHeight(sheet, false)).toBe(96)
     expect(inTripReservedHeight(sheet, true)).toBe(inTripReservedHeight(both, false))
     expect(inTripReservedHeight(many, true)).toBe(inTripReservedHeight(both, true))
+  })
+})
+
+// Приёмка на проде: после прыжка разделы выше панели дорисовывались и уводили её из вида.
+describe('the jump from the entry line to the panel (#4275)', () => {
+  const OWNER_TOP = 54
+  let owner: HTMLDivElement
+  let panel: HTMLDivElement
+  /** Расстояние от начала прокручиваемого содержимого до панели: меняется, когда страница дорисовывается. */
+  let panelOffset: number
+  const panelTop = () => Math.round(panel.getBoundingClientRect().top)
+  /** Линия чтения: верх прокручиваемой области плюс часть, закрытая липкой шапкой. */
+  const readingLine = () => OWNER_TOP + resolveSectionScrollOffset(owner)
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    owner = document.createElement('div')
+    owner.setAttribute('data-testid', 'travel-details-scroll')
+    panel = document.createElement('div')
+    panel.id = ARTICLE_SLOT_PANEL_ID
+    panel.tabIndex = -1
+    owner.appendChild(panel)
+    document.body.appendChild(owner)
+    panelOffset = 20_000
+    owner.getBoundingClientRect = () => ({ top: OWNER_TOP, bottom: OWNER_TOP + 790 } as DOMRect)
+    panel.getBoundingClientRect = () => ({ top: OWNER_TOP + panelOffset - owner.scrollTop } as DOMRect)
+  })
+
+  afterEach(() => {
+    jest.runOnlyPendingTimers()
+    jest.useRealTimers()
+    owner.remove()
+  })
+
+  it('puts the panel at the reading line and moves focus to it', () => {
+    scrollToInTripPanel()
+
+    expect(owner.scrollTop).toBeGreaterThan(19_000)
+    expect(panelTop()).toBe(readingLine())
+    expect(document.activeElement).toBe(panel)
+  })
+
+  it('keeps the panel in place while the page above it is still being drawn', () => {
+    scrollToInTripPanel()
+    panelOffset += 1_075
+    expect(panelTop()).toBe(readingLine() + 1_075)
+
+    jest.advanceTimersByTime(200)
+    expect(panelTop()).toBe(readingLine())
+
+    panelOffset -= 147
+    jest.advanceTimersByTime(2_000)
+    expect(panelTop()).toBe(readingLine())
+  })
+
+  it('stops following the panel once the reader scrolls on their own', () => {
+    scrollToInTripPanel()
+    window.dispatchEvent(new Event('wheel'))
+    owner.scrollTop = 500
+    panelOffset += 1_075
+
+    jest.advanceTimersByTime(3_000)
+    expect(owner.scrollTop).toBe(500)
+  })
+
+  it('waits for a frame that has not been mounted yet', () => {
+    owner.removeChild(panel)
+    scrollToInTripPanel()
+    jest.advanceTimersByTime(250)
+    owner.appendChild(panel)
+
+    jest.advanceTimersByTime(100)
+    expect(panelTop()).toBe(readingLine())
   })
 })

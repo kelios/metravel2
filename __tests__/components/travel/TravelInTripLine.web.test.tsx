@@ -81,7 +81,7 @@ describe('the «В дорогу» entry line at the top of an article (#4275)', 
   })
 
   it('scrolls the article to the block and moves focus there', async () => {
-    const panel = { closest: jest.fn(() => null), scrollIntoView: jest.fn(), focus: jest.fn() }
+    const panel = { closest: jest.fn(() => null), scrollIntoView: jest.fn(), focus: jest.fn(), isConnected: true }
     const getElementById = jest.spyOn(document, 'getElementById')
       .mockImplementation((id: string) => (id === ARTICLE_SLOT_PANEL_ID ? panel as unknown as HTMLElement : null))
     try {
