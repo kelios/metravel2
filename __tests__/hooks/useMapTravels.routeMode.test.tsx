@@ -8,6 +8,7 @@
  * корридорный запрос вдоль маршрута.
  */
 import React from 'react'
+import { Platform } from 'react-native'
 import { renderHook, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
@@ -70,6 +71,32 @@ describe('useMapTravels — data source while a route is being built', () => {
     mockFetchTravelsNearRoute.mockReset()
     mockFetchTravelsForMap.mockResolvedValue(RADIUS_POINTS)
     mockFetchTravelsNearRoute.mockResolvedValue(ROUTE_POINTS)
+  })
+
+  it.each([true, false])('distinguishes rejection from successful empty web radius data (%s)', async (failed) => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'web')
+    try {
+      const networkError = new Error('test network refusal')
+      mockFetchTravelsForMap.mockImplementation((_page, _pageSize, _filter, options) => (
+        failed && options?.throwOnError ? Promise.reject(networkError) : Promise.resolve([])
+      ))
+      const { result, unmount } = await renderTravels('radius', [])
+      try {
+        await waitFor(() => {
+          expect(mockFetchTravelsForMap).toHaveBeenCalledWith(
+            0, expect.any(Number), expect.any(Object), expect.objectContaining({ throwOnError: true }),
+          )
+          expect(result.current.isLoading).toBe(false)
+          expect(result.current.isError).toBe(failed)
+        })
+        expect(result.current.total).toBe(0)
+        expect(result.current.error).toBe(failed ? networkError : null)
+      } finally {
+        unmount()
+      }
+    } finally {
+      platform.restore()
+    }
   })
 
   it('radius query identity ignores route geometry edits and retains its dataset', async () => {

@@ -532,9 +532,10 @@ function MapScreenContent() {
   const listSearchCenter = mapPanelProps?.coordinates ?? coordinates
 
   // Desktop data-fetch error replaces the whole screen (separate from the
-  // breakpoint-flip path — it is not part of the remount oscillation). Mobile
-  // keeps the map + chrome and surfaces errors inline.
-  if (mapError && !isMobile) {
+  // breakpoint-flip path — it is not part of the remount oscillation). A
+  // failed first web radius load is not an authoritative empty map, even at
+  // a narrow web viewport. Preserve existing native and route behavior.
+  if (mapError && (!isMobile || (isWeb && currentMode === 'radius' && travelsData.length === 0))) {
     return (
       <MapScreenError
         styles={styles}

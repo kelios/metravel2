@@ -350,7 +350,8 @@ export function useMapTravels({
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
       const page = typeof pageParam === 'number' ? pageParam : 0;
-      const isPlaceSearch = Platform.OS === 'web' && page === 0 && queryParams.query.length > 0;
+      const isInitialWebRadiusPage = Platform.OS === 'web' && page === 0;
+      const isPlaceSearch = isInitialWebRadiusPage && queryParams.query.length > 0;
       const result = await fetchTravelsForMap(
         page,
         MAP_TRAVELS_PER_PAGE,
@@ -361,7 +362,7 @@ export function useMapTravels({
           categoryTravelAddress: parsedFilters.categoryTravelAddress,
           query: queryParams.query,
         },
-        isPlaceSearch ? { signal, throwOnError: true } : { signal },
+        isInitialWebRadiusPage ? { signal, throwOnError: true } : { signal },
       ).catch((error: unknown) => {
         if (!isPlaceSearch || signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
           throw error;
