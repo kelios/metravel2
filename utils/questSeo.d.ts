@@ -31,6 +31,8 @@ export type QuestCityLandingPlace = {
 
 export type QuestCityLandingMetaInput = {
   cityName?: string | null;
+  /** Enable owner-approved RU city walk copy for this canonical segment. */
+  walkIntentSegment?: string;
   /** Только для разведения двух городов с одинаковым именем в разных странах. */
   countryName?: string | null;
   questTitles?: readonly string[];

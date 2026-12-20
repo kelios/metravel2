@@ -1,6 +1,7 @@
 /* global module, require */
 
 const questSeoRu = require('../i18n/locales/ru/questSeo.json');
+const { questCityIntentDescriptionParts } = require('./questCityIntentSeo');
 const { selectPluralCategory } = require('../i18n/pluralRules');
 const { SEO_TITLE_MAX_LENGTH, SEO_TITLE_SUFFIX, buildSeoTitle } = require('./seoText');
 
@@ -336,6 +337,7 @@ function questLandingQuestTitle(title, cityLabel) {
 
 function buildQuestCityLandingMeta({
   cityName,
+  walkIntentSegment,
   countryName,
   questTitles = [],
   places = [],
@@ -353,6 +355,12 @@ function buildQuestCityLandingMeta({
   const cityLabel = country
     ? translate('seo:utils.questSeo.cityLandingWithCountry', { value1: serpLabel, value2: country })
     : serpLabel;
+  if (walkIntentSegment && /^ru(?:-|$)/i.test(locale) && serpLabel) {
+    return {
+      title: buildBrandedSeoTitle(`${cityLabel}: городские квесты-прогулки с заданиями`),
+      description: joinWholeSentences(questCityIntentDescriptionParts(walkIntentSegment, serpLabel, country)),
+    };
+  }
 
   const placeLabels = questCityLandingPlaceLabels(places, cityName).slice(0, CITY_LANDING_TITLE_PLACES);
   const titleCandidates = placeLabels

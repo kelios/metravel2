@@ -32,9 +32,13 @@ import {
 import { buildQuestPath, buildTravelPath } from '@/utils/routePaths'
 import { readWebUrlQuery, replaceWebUrlQuery } from '@/utils/webUrlQuery'
 import QuestEditorialText from './QuestEditorialText'
+import { buildQuestCityFirstChoices, QUEST_CITY_WALK_LEAD,
+  QUEST_CITY_FIRST_CHOICE_HEADING, QUEST_CITY_FIRST_CHOICE_CTA } from '@/utils/questCityIntent'
 
 type Props = {
   city: QuestCityLandingGroup<QuestMeta>
+  showWalkIntent?: boolean
+  showApprovedFirstChoices?: boolean
   /**
    * `formatQuestDuration` из `utils/travelTime.ts` (#3525). Приходит от маршрута
    * города, где модуль уже в чанке: прямой импорт из ленивого чанка выбора
@@ -49,7 +53,7 @@ type Props = {
  * один — строка «возраст, время» с кнопкой старта. Серверный HTML несёт тот же
  * блок из той же модели (`scripts/lib/questWebProjection.js`).
  */
-export default function QuestCityPicker({ city, formatDuration }: Props) {
+export default function QuestCityPicker({ city, formatDuration, showWalkIntent = false, showApprovedFirstChoices = false }: Props) {
   const focused = useIsFocused()
   const colors = useThemedColors()
   const { t } = useTranslation()
@@ -60,6 +64,7 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
 
   const fmt = useMemo<QuestCityPickerFormat>(() => ({ t, tp: translatePlural, formatInteger, duration: formatDuration }), [t, formatDuration])
   const picker = useMemo(() => buildQuestCityPicker(city), [city])
+  const firstChoices = useMemo(() => showApprovedFirstChoices ? buildQuestCityFirstChoices(city) : [], [city, showApprovedFirstChoices])
   // Выбор действует, только пока его переключатель на экране: обновлённый каталог
   // мог убрать вариант, и фильтр без видимого чипа оставил бы строки пустыми без сброса.
   const age = selectedAge && picker.ageOptions.includes(selectedAge) ? selectedAge : null
@@ -99,7 +104,7 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
   const countByAge = (id: QuestPickerAgeId) => filterQuestCityPicker(picker.entries, { age: id, length }).length
   const countByLength = (id: QuestPickerLengthId) => filterQuestCityPicker(picker.entries, { age, length: id }).length
 
-  return (
+  const pickerSection = (
     <QuestLandingSection
       styles={sectionStyles}
       colors={colors}
@@ -216,10 +221,26 @@ export default function QuestCityPicker({ city, formatDuration }: Props) {
       ) : null}
     </QuestLandingSection>
   )
+
+  return (
+    <>
+      {showWalkIntent ? <QuestEditorialText style={styles.intentLead} testID="quest-city-intent-lead">{QUEST_CITY_WALK_LEAD}</QuestEditorialText> : null}
+      {firstChoices.length ? (
+        <QuestLandingSection styles={sectionStyles} colors={colors} testID="quest-city-first-choices"
+          icon="compass" title={QUEST_CITY_FIRST_CHOICE_HEADING}>
+          <QuestLandingCityLinks styles={sectionStyles} colors={colors} links={firstChoices.map(({ path, label }) => ({
+            key: path, href: path as Href, name: label, meta: QUEST_CITY_FIRST_CHOICE_CTA, a11yLabel: `${label} · ${QUEST_CITY_FIRST_CHOICE_CTA}`,
+          }))} />
+        </QuestLandingSection>
+      ) : null}
+      {pickerSection}
+    </>
+  )
 }
 
 function createStyles(colors: ThemedColors) {
   return StyleSheet.create({
+    intentLead: { color: colors.text, lineHeight: 22 },
     chipRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',

@@ -26,6 +26,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { buildQuestPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl, QUESTS_OG_IMAGE_PATH } from '@/utils/seo'
 import { buildQuestCityLandingMeta } from '@/utils/questSeo'
+import { hasQuestCityWalkIntent } from '@/utils/questCityIntentSeo'
 import { formatQuestDuration } from '@/utils/travelTime'
 import { questCityRouteArticle } from '@/utils/questCityRouteArticles'
 import { STORAGE_PENDING_CATALOG_SELECTION } from '@/utils/questCatalogSelection'
@@ -131,6 +132,8 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
     [cityGroups, resolved],
   )
   const cityQuests = useMemo(() => cityGroup?.quests ?? [], [cityGroup])
+  const isRuWeb = Platform.OS === 'web' && (!uiLanguage || uiLanguage === 'ru')
+  const walkIntentSegment = isRuWeb && cityGroup && hasQuestCityWalkIntent(cityGroup) ? cityGroup.segment : undefined
   // Срез каталога — канонический id города в индексе сайдбара, иначе экран
   // нормализовал бы выбор и счёл бы это уходом со страницы.
   const canonicalCityIdById = useMemo(() => buildCanonicalQuestCityIndex(quests).canonicalCityIdById, [quests])
@@ -209,6 +212,7 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
   const fallbackMeta = useMemo(
     () => (projectionMeta ? null : buildQuestCityLandingMeta({
       cityName: cityName || cityParam,
+      walkIntentSegment,
       questTitles: cityQuests.map((quest) => quest.title),
       places: walk?.places ?? [],
       nearbyCityNames: nearbyCities.map((group) => group.cityName || group.segment),
@@ -216,7 +220,7 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
       translatePlural,
       locale: getFormatLocale(),
     })),
-    [cityName, cityParam, cityQuests, nearbyCities, projectionMeta, t, walk],
+    [cityName, cityParam, cityQuests, nearbyCities, projectionMeta, t, walk, walkIntentSegment],
   )
   const seoTitle = projectionMeta?.title ?? fallbackMeta?.title ?? ''
   const seoDescription = projectionMeta?.description ?? fallbackMeta?.description ?? ''
@@ -284,12 +288,13 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
 
   const intro = useMemo(() => (cityGroup ? (
     <>
-      <QuestCityPicker city={cityGroup} formatDuration={formatQuestDuration} />
+      <QuestCityPicker city={cityGroup} formatDuration={formatQuestDuration}
+        showWalkIntent={Boolean(walkIntentSegment)} showApprovedFirstChoices={isRuWeb} />
       <QuestLandingSectionTitle colors={colors}>
         {t('quests:app.tabs.quests.city.index.allCityQuests')}
       </QuestLandingSectionTitle>
     </>
-  ) : null), [cityGroup, colors, t])
+  ) : null), [cityGroup, colors, isRuWeb, t, walkIntentSegment])
 
   const route = useMemo<QuestsCatalogRoute>(
     () => ({ selectionId, onLeave: handleLeave, seo, intro, footer }),

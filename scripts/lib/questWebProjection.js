@@ -2,6 +2,9 @@
 
 const { createHash } = require('node:crypto');
 const { buildQuestCityLandingMeta, buildQuestSeoMetadata, buildBrandedSeoTitle, clampMetaDescription } = require('../../utils/questSeo');
+const { hasQuestCityWalkIntent } = require('../../utils/questCityIntentSeo');
+const { buildQuestCityFirstChoices, QUEST_CITY_WALK_LEAD,
+  QUEST_CITY_FIRST_CHOICE_HEADING, QUEST_CITY_FIRST_CHOICE_CTA } = require('../../utils/questCityIntent');
 const { getQuestIntro, getQuestSteps } = require('../../utils/questStoryText');
 const { buildQuestCityAliasMap, buildQuestCityLandingGroups, findNearbyQuestCityGroups, questRouteKey } = require('../../utils/questCityAlias');
 const { buildQuestCountryLandingGroups, questCountryHubIndexVerdict, questCountryLandingIsLinkable, questIsoCountryCode } = require('../../utils/questCountryLanding');
@@ -148,6 +151,10 @@ function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
   const walk = buildQuestCityWalkModel(city.quests, bundles);
   const path = `/quests/${city.segment}`;
   const sections = [];
+  const walkIntent = hasQuestCityWalkIntent(city);
+  const firstChoices = buildQuestCityFirstChoices(city);
+  if (firstChoices.length) sections.push(section(QUEST_CITY_FIRST_CHOICE_HEADING, [], firstChoices.map(({ path, label }) =>
+    item(`${label} · ${QUEST_CITY_FIRST_CHOICE_CTA}`, path))));
   const picker = buildCityPickerSection(city, travels, ssg);
   if (picker) sections.push(picker);
   if (walk.places.length) sections.push(section(`Что увидите по дороге: ${name}`, [
@@ -183,7 +190,7 @@ function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
     item('Все городские квесты', '/quests'),
   ]));
   const coverQuest = city.quests.find((quest) => quest.cover_url || quest.coverUrl);
-  const metaInput = { cityName: name, questTitles: byTitle(city.quests).map(questTitle), places: walk.places,
+  const metaInput = { cityName: name, walkIntentSegment: walkIntent ? city.segment : undefined, questTitles: byTitle(city.quests).map(questTitle), places: walk.places,
     nearbyCityNames: nearby.map((other) => other.cityName || other.segment),
     translate: ssg.t, translatePlural: ssg.tp, locale: ssg.languageTag };
   const { title, description } = buildQuestCityLandingMeta(metaInput);
@@ -192,6 +199,7 @@ function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
   heading: `Городские квесты: ${name}`, kicker: '',
   lead: city.segment === 'hel' && city.quests.some((quest) => questRouteKey(quest)?.questId === 'hel-jurata-amber')
     ? ssg.t('seoSsg:questCity.helHubLead')
+    : walkIntent ? QUEST_CITY_WALK_LEAD
     : ssg.t(city.quests.some((quest) => hasBikeQuestTag(quest.tags)) ? 'seoSsg:questCity.leadWithBike' : 'seoSsg:questCity.leadWalk', { value1: name }),
   paragraphs: [], facts: [], sections };
   const entry = { kind: 'city', locale: 'ru', city_id: Number(city.cityId), city_ids: city.cityIds,
