@@ -108,6 +108,25 @@ const isOwnScriptError = (event: ErrorEvent) => {
   }
 }
 
+/**
+ * Сообщение самого браузера, а не исключение скрипта: ни объекта ошибки, ни
+ * строки в коде. Так приходит «ResizeObserver loop completed with undelivered
+ * notifications» — браузер отложил уведомления о размере на следующий кадр
+ * (onLayout в react-native-web наблюдает размеры через ResizeObserver). Это не
+ * падение: страница продолжает работать, а отчёт указывал бы на этот слушатель.
+ */
+const isBrowserNotice = (event: ErrorEvent) => event.error == null && !event.lineno
+
+/**
+ * Событие без объекта ошибки, но с местом в скрипте (старые браузеры): кадр
+ * берётся из события, иначе стек отчёта указывал бы на этот слушатель.
+ */
+const errorAtEventLocation = (event: ErrorEvent) => {
+  const error = new Error()
+  error.stack = `Error\n    at ${event.filename}:${event.lineno}:${event.colno}`
+  return error
+}
+
 const loadSender = () => {
   if (loading || readConsent()?.analytics !== true) return
   // Metro может вернуть «голый» thenable без .catch (docs/NATIVE_COMPAT_RULES.md, правило 3).
@@ -134,8 +153,8 @@ export function installCrashReporting(): void {
   restoreBuffer()
 
   window.addEventListener('error', (event: ErrorEvent) => {
-    if (!isOwnScriptError(event) || isChunkLoadError(event.error)) return
-    recordWebError({ kind: 'js_exception', error: event.error ?? new Error(event.message), path: currentPath(), ts: new Date().toISOString() })
+    if (isBrowserNotice(event) || !isOwnScriptError(event) || isChunkLoadError(event.error)) return
+    recordWebError({ kind: 'js_exception', error: event.error ?? errorAtEventLocation(event), path: currentPath(), ts: new Date().toISOString() })
   })
 
   window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {

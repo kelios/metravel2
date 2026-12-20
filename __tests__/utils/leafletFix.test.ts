@@ -106,3 +106,32 @@ describe('applyLeafletFix / safeGetPane', () => {
     expect(map.getPane('popupPane')).toBe(map._mapPane)
   })
 })
+
+describe('applyLeafletFix / safePanBy', () => {
+  const makeInstance = () => {
+    const originalPanBy = jest.fn(function (this: any) { return this })
+    function FakeMap(this: any) {}
+    ;(FakeMap.prototype as any).panBy = originalPanBy
+    return { L: { Map: FakeMap as any }, originalPanBy }
+  }
+
+  it('инерция после удаления карты (нет _mapPane) не зовёт Leaflet panBy и не падает', () => {
+    const { L, originalPanBy } = makeInstance()
+    applyLeafletFix(L)
+    const removed: any = new L.Map()
+
+    expect(removed.panBy([10, 5], { animate: true })).toBe(removed)
+    expect(originalPanBy).not.toHaveBeenCalled()
+  })
+
+  it('на живой карте сдвиг идёт в исходный panBy с теми же аргументами', () => {
+    const { L, originalPanBy } = makeInstance()
+    applyLeafletFix(L)
+    const map: any = new L.Map()
+    map._mapPane = document.createElement('div')
+    const options = { animate: true }
+
+    map.panBy([10, 5], options)
+    expect(originalPanBy).toHaveBeenCalledWith([10, 5], options)
+  })
+})

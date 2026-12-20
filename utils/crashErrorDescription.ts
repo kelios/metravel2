@@ -1,6 +1,9 @@
 // Приватное описание ошибки для отчёта о падении — общее для приложения
 // (#2840) и сайта (#4222). Без зависимостей: модуль сайта грузится лениво.
 
+/** Строка-кадр: V8/Hermes `at …` или JavaScriptCore/Firefox `fn@url:line:col`. */
+const FRAME_LINE = /^\s*at\s|^[^\s@]*@\S*:\d+:\d+\s*$/
+
 const ERROR_NAMES = new Set(['Error', 'TypeError', 'ReferenceError', 'SyntaxError', 'RangeError', 'URIError', 'EvalError', 'AggregateError'])
 
 export const describeError = (error: unknown): { message: string; stack: string; fingerprint: string } => {
@@ -12,7 +15,10 @@ export const describeError = (error: unknown): { message: string; stack: string;
   // JS-кадров с именами функций по строгой грамматике идентификаторов,
   // без текста, аргументов функций, URL query и личных путей.
   const name = ERROR_NAMES.has(error.name) ? error.name : 'Error'
-  const sourceFrames = String(error.stack ?? '').split('\n').slice(1).filter((line) => /^\s*at\s|^[^\s@]*@/.test(line))
+  // V8 и Hermes начинают стек заголовком «Класс: сообщение», JavaScriptCore
+  // (Safari, все браузеры iOS) — сразу верхним кадром: его не отбрасываем.
+  const lines = String(error.stack ?? '').split('\n')
+  const sourceFrames = (FRAME_LINE.test(lines[0] ?? '') ? lines : lines.slice(1)).filter((line) => /^\s*at\s|^[^\s@]*@/.test(line))
   const frames = sourceFrames.flatMap((line) => {
     const location = line.match(/(?:^|[\s(/\\@])([A-Za-z0-9_.-]+\.(?:js|jsx|ts|tsx|mjs|cjs|bundle|hbc))(?:\?[^()\r\n]*)?:(\d+):(\d+)\)?\s*$/)
     if (!location) return []

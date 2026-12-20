@@ -170,6 +170,50 @@ describe('web error reporting', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('skips browser notices without an error object or script line (ResizeObserver loop)', async () => {
+    grantConsent()
+    const { installCrashReporting } = loadReporter()
+    installCrashReporting()
+    // Так Chrome и Safari сообщают об отложенных уведомлениях ResizeObserver на странице статьи.
+    window.dispatchEvent(new ErrorEvent('error', {
+      message: 'ResizeObserver loop completed with undelivered notifications.',
+      filename: `${window.location.origin}/travels/rodniki-yuckovskie`,
+      lineno: 0,
+      colno: 0,
+    }))
+    await flush()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('takes the frame from the event when an own-script error has no error object', async () => {
+    grantConsent()
+    const { installCrashReporting } = loadReporter()
+    installCrashReporting()
+    window.dispatchEvent(new ErrorEvent('error', {
+      message: 'Uncaught secret text',
+      filename: `${window.location.origin}/_expo/static/js/web/entry-abc.js`,
+      lineno: 12,
+      colno: 34,
+    }))
+    await flush()
+    expect(crashBodies()).toMatchObject([{ message: 'Error', stack: 'at entry-abc.js:12:34' }])
+    expect(JSON.stringify(crashBodies())).not.toContain('secret text')
+  })
+
+  it('keeps the top frame of a Safari stack that has no header line', async () => {
+    grantConsent()
+    const { installCrashReporting } = loadReporter()
+    installCrashReporting()
+    const error = new TypeError('secret text')
+    error.stack = 'panBy@https://metravel.by/_expo/static/js/web/leafletVendor-abc.js:24:29846\n@https://metravel.by/_expo/static/js/web/leafletVendor-abc.js:24:139686'
+    raise(error)
+    await flush()
+    expect(crashBodies()).toMatchObject([{
+      message: 'TypeError',
+      stack: 'at panBy (leafletVendor-abc.js:24:29846)\nat leafletVendor-abc.js:24:139686',
+    }])
+  })
+
   it('sends a repeated error once and caps the session at 20 reports', async () => {
     grantConsent()
     const { installCrashReporting } = loadReporter()

@@ -93,6 +93,18 @@ const patchLeafletInstance = (instance: any) => {
     instance.Map.prototype.__metravelPatchedGetPane = true
   }
 
+  if (instance?.Map?.prototype?.panBy && !instance.Map.prototype.__metravelPatchedPanBy) {
+    const originalPanBy = instance.Map.prototype.panBy
+    instance.Map.prototype.panBy = function safePanBy(this: any, ...args: unknown[]) {
+      // Инерция после перетаскивания зовёт panBy в requestAnimationFrame. Если
+      // карту за этот кадр удалили (уход со страницы, remount), у неё уже нет
+      // _mapPane, и Leaflet падает TypeError на addClass(undefined).
+      if (!this._mapPane) return this
+      return originalPanBy.apply(this, args)
+    }
+    instance.Map.prototype.__metravelPatchedPanBy = true
+  }
+
   if (instance?.Map?.prototype?.remove && !instance.Map.prototype.__metravelPatchedRemove) {
     const originalRemove = instance.Map.prototype.remove
     instance.Map.prototype.remove = function safeRemove() {
