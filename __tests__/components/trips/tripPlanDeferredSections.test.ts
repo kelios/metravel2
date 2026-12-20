@@ -10,6 +10,11 @@ import { join, resolve } from 'path'
  * пути прошла бы и ревью, и сборку, и e2e «страница открылась». Поэтому пути
  * проверяются статически, а web- и native-половины сплита обязаны экспортировать
  * один и тот же набор имён — иначе на одной платформе секция тихо исчезает.
+ *
+ * Секция может приходить ленивым модулем-группой (#4282: «Набор в дорогу» — общим модулем
+ * встроек игр `gamesEmbedModules`, один файл сборки на все поверхности): тогда web-половина
+ * берёт из группы именованный реэкспорт (`.then((m) => ({ default: m.X }))`), и проверяется
+ * модуль, на который этот реэкспорт указывает.
  */
 const ROOT = resolve(__dirname, '..', '..', '..')
 const WEB = 'components/trips/planning/tripPlanDeferredSections.web.tsx'
@@ -28,6 +33,21 @@ const resolveAlias = (specifier: string): string | null => {
   return RESOLVE_EXTS.map((ext) => base + ext).find((candidate) => existsSync(candidate)) ?? null
 }
 
+const REEXPORT = /export\s+\{\s*default\s+as\s+([A-Za-z0-9_]+)\s*\}\s+from\s+'([^']+)'/g
+const stripWeb = (specifier: string) => specifier.replace(/\.web$/, '')
+
+/** Специфайеры web-половины: модуль секции или, у секции из группы, цель реэкспорта группы. */
+const webSectionSpecifiers = (web: string): string[] =>
+  [...web.matchAll(/import\(\s*'([^']+)'\s*\)(?:\.then\(\(m\) => \(\{ default: m\.([A-Za-z0-9_]+) \}\)\))?/g)]
+    .map(([, specifier, member]) => {
+      if (!member) return specifier
+      const group = resolveAlias(specifier)
+      const target = group
+        ? [...readFileSync(group, 'utf8').matchAll(REEXPORT)].find(([, name]) => name === member)?.[2]
+        : undefined
+      return target ? stripWeb(target) : `${specifier}#${member} (no such re-export)`
+    })
+
 describe('tripPlanDeferredSections — платформенный сплит (#1543)', () => {
   it('web- и native-половины экспортируют один и тот же набор секций', () => {
     expect(exportedNames(read(WEB))).toEqual(exportedNames(read(NATIVE)))
@@ -35,7 +55,7 @@ describe('tripPlanDeferredSections — платформенный сплит (#1
 
   it('каждый динамический import() web-половины ведёт в существующий модуль с default-экспортом', () => {
     const web = read(WEB)
-    const specifiers = [...web.matchAll(/import\(\s*'([^']+)'\s*\)/g)].map((match) => match[1])
+    const specifiers = webSectionSpecifiers(web)
 
     // Контроль детектора: секции есть, и их столько же, сколько экспортов.
     expect(specifiers.length).toBe(exportedNames(web).length)
@@ -52,7 +72,7 @@ describe('tripPlanDeferredSections — платформенный сплит (#1
   it('native-половина подключает те же модули синхронно', () => {
     const native = read(NATIVE)
     const syncSpecifiers = [...native.matchAll(/^import [A-Za-z0-9_]+ from '([^']+)'$/gm)].map((match) => match[1]).sort()
-    const webSpecifiers = [...read(WEB).matchAll(/import\(\s*'([^']+)'\s*\)/g)].map((match) => match[1]).sort()
+    const webSpecifiers = webSectionSpecifiers(read(WEB)).sort()
 
     expect(syncSpecifiers).toEqual(webSpecifiers)
   })

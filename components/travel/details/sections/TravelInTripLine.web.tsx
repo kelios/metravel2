@@ -27,7 +27,7 @@ const WORD_KEYS: Record<SlotLineWord, string> = {
 function scrollToPanel(event: LinkPressEvent): void {
   if (!shouldHandleLinkClick(event)) return
   event.preventDefault()
-  void Promise.resolve(import('./TravelInTripBody.web')).then(body => body.scrollToInTripPanel(), () => undefined)
+  void Promise.resolve(import('@/components/games/slot/gamesEmbedModules')).then(embeds => embeds.scrollToInTripPanel(), () => undefined)
 }
 
 /**

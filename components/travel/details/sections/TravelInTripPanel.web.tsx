@@ -8,7 +8,9 @@ import ErrorBoundary from '@/components/ui/ErrorBoundary'
 import type { Travel } from '@/types/types'
 import { useTravelQuestTeaser } from './TravelQuestTeaserLine.web'
 
-const TravelInTripBody = lazy(() => import('./TravelInTripBody.web'))
+// Игровой чанк — общий модуль встроек игр (`gamesEmbedModules`), а не свой файл.
+const TravelInTripBody = lazy(() => Promise.resolve(import('@/components/games/slot/gamesEmbedModules'))
+  .then(m => ({ default: m.TravelInTripBody })))
 
 /** Столько элементов показывает блок — то же число, что `ACTIVITY_SLOT_MAX` правил (сверяет тест). */
 export const IN_TRIP_MAX_ROWS = 3

@@ -182,4 +182,11 @@ export const homeStaticResources = {
   "homeInspiration.noIdeas.title": "Brak pomysłów?",
   "homeInspiration.noIdeas.hint": "Niech strona wybierze wycieczkę za ciebie",
   "homeInspiration.noIdeas.a11y": "Otwórz losową trasę",
+  "homeGames.title.default": "Gry w drogę",
+  "homeGames.title.winter": "W drogę na ferie zimowe",
+  "homeGames.title.spring": "W drogę na ferie wiosenne",
+  "homeGames.title.may": "W drogę na majówkę",
+  "homeGames.title.summer": "W drogę na wakacje",
+  "homeGames.title.autumn": "W drogę na jesienne wolne",
+  "homeGames.subtitle": "Quizy, zadania i kolorowanki do auta, na spacer i do kawiarni",
 } as const

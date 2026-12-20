@@ -6,7 +6,7 @@ import type { LazyActivitySlotProps } from './lazyActivitySlotTypes'
 
 export type { LazyActivitySlotProps } from './lazyActivitySlotTypes'
 
-const ActivitySlotBody = lazy(() => import('./ActivitySlotBody'))
+const ActivitySlotBody = lazy(() => Promise.resolve(import('./gamesEmbedModules')).then(m => ({ default: m.ActivitySlotBody })))
 
 /**
  * Рамка блока занятий на чужой поверхности — интро и финал квеста, город квестов, карточка

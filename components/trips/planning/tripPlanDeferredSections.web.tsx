@@ -19,9 +19,10 @@ export const TripGearChecklist = safeLazy(
   'TripGearChecklist',
   { retries: 1 },
 )
-// #4282: «Набор в дорогу» — свой чанк вместе с API игр; на native — заглушка (`TripGamesKit.tsx`).
+// #4282: «Набор в дорогу» с API игр приходит общим модулем встроек игр (`gamesEmbedModules`):
+// один файл на все поверхности. На native — заглушка (`TripGamesKit.tsx`).
 export const TripGamesKit = safeLazy(
-  () => import('@/components/trips/planning/TripGamesKit'),
+  () => import('@/components/games/slot/gamesEmbedModules').then((m) => ({ default: m.TripGamesKit })),
   'TripGamesKit',
   { retries: 1 },
 )

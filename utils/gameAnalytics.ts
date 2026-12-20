@@ -112,10 +112,12 @@ export function trackGamePdfDownload(game: GameRef, asset: GamePdfAsset): void {
 export const GAME_SLOT_ANALYTICS_EVENTS = ['game_slot_impression', 'game_slot_click'] as const
 
 /**
+/**
  * Где стоит блок: панель под текстом статьи (строка-вход в начале статьи событий не шлёт),
- * интро и финал квеста, рельс города квестов, строка карточки места, набор планировщика и
- * строка «Ещё для детей» каталога квестов. Значения — `ActivitySlotPlacement` и
- * `quest_catalog_kids`; словарь — `docs/features/analytics-events.md` → «Игры».
+ * интро и финал квеста, рельс города квестов, строка карточки места, набор планировщика,
+ * строка «Ещё для детей» каталога квестов и секция «Игры в дорогу» на главной (#4283).
+ * Значения — `ActivitySlotPlacement`, `quest_catalog_kids` и `home`; словарь —
+ * `docs/features/analytics-events.md` → «Игры».
  */
 export type GameSlotPlacement =
   | 'article_bottom'
@@ -125,9 +127,13 @@ export type GameSlotPlacement =
   | 'place_card'
   | 'trip_kit'
   | 'quest_catalog_kids'
+  | 'home'
 
-/** Контекст блока: тип контекста запроса `for/`, у строки каталога квестов — срез `slice`. */
-export type GameSlotContextType = 'travel' | 'quest' | 'city' | 'place' | 'trip' | 'slice'
+/**
+ * Контекст блока: тип контекста запроса `for/`, у строки каталога квестов — срез `slice`;
+ * у главной контекста нет — занятия из общего каталога (`catalog`, id пустой).
+ */
+export type GameSlotContextType = 'travel' | 'quest' | 'city' | 'place' | 'trip' | 'slice' | 'catalog'
 
 export type GameSlotRef = {
   placement: GameSlotPlacement

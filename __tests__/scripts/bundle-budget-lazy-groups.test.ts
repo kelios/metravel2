@@ -19,6 +19,7 @@ const GROUP_MODULES = [
   'components/quests/questCityLandingWidgets.ts',
   'screens/tabs/questCatalogNarrowedModules.ts',
   'screens/tabs/questCatalogGeoModules.ts',
+  'components/games/slot/gamesEmbedModules.ts',
 ]
 
 const SOURCE_DIRS = ['app', 'components', 'context', 'hooks', 'screens', 'utils', 'api']
@@ -74,6 +75,20 @@ describe('lazy chunk groups (#3847)', () => {
         const target = resolveSpecifier(match[1], file)
         const group = target ? members.get(target) : undefined
         if (group) offenders.push(`${path.relative(root, file)} → ${match[1]} (load it via ${group})`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('the web-only games embed group is loaded only from web files', () => {
+    // `gamesEmbedModules` re-exports `.web` surfaces (#4282, #4283): an `import()` from a
+    // shared or native file would put them into the native bundle.
+    const group = stripExtension(path.join(root, 'components/games/slot/gamesEmbedModules.ts'))
+    const offenders: string[] = []
+    for (const file of SOURCE_DIRS.flatMap((dir) => walk(path.join(root, dir)))) {
+      if (/\.web\.(ts|tsx)$/.test(file)) continue
+      for (const match of fs.readFileSync(file, 'utf8').matchAll(DYNAMIC_IMPORT)) {
+        if (resolveSpecifier(match[1], file) === group) offenders.push(path.relative(root, file))
       }
     }
     expect(offenders).toEqual([])

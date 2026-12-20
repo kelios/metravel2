@@ -1,27 +1,22 @@
-import Feather from '@expo/vector-icons/Feather'
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
-import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
-import { formatList } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { trackGameSlotClick, trackGameSlotImpression, type GameSlotRef } from '@/utils/gameAnalytics'
 import type { GameActivityKind } from '../gameActivity'
 import ActivitySlotCard from './ActivitySlotCard'
-import { ActivityRow, SlotLink, SlotRow, SlotThumb } from './ActivitySlotRow'
+import { ActivityRow, capitalize, SlotCatalogLink, slotKindList, SlotLink, SlotRow, SlotThumb } from './ActivitySlotRow'
 import { composeSlotEntries, type ActivitySlotEntry } from './activitySlotRules'
 import { SLOT_PLACEMENTS, type ActivitySlotPlacement } from './slotPlacement'
 import { slotContextTarget, useSlotActivities, type ActivitySlotContext } from './useSlotActivities'
 
 export type { ActivitySlotContext } from './useSlotActivities'
 
-const { radii, spacing, touchTarget } = DESIGN_TOKENS
-
-const GAMES_CATALOG_PATH = '/games'
+const { radii, spacing } = DESIGN_TOKENS
 
 /**
  * Вид блока (макет `docs/design/games-in-trip.md` → 1.3 и 3.3): панель со строками (статья,
@@ -43,27 +38,15 @@ const TITLE_KEYS: Record<ActivitySlotPlacement, string> = {
 /** Квест города в блоке — одна строка-переход; подбор и адрес даёт страница. */
 export type ActivitySlotQuest = { label: string; href: string; onPress: () => void }
 
-const WORD_KEYS: Record<GameActivityKind | 'quest', string> = {
-  coloring: 'gamesStatic:slotWordColoring',
-  'route-tasks': 'gamesStatic:slotWordRouteTasks',
-  quiz: 'gamesStatic:slotWordQuiz',
-  deck: 'gamesStatic:slotWordDeck',
-  quest: 'gamesStatic:slotWordQuest',
-}
-
 type Entry = ActivitySlotEntry<ActivitySlotQuest>
 
 function entryKind(entry: Entry): GameActivityKind | 'quest' {
   return entry.type === 'quest' ? 'quest' : entry.activity.kind
 }
 
-function capitalize(text: string): string {
-  return text.charAt(0).toLocaleUpperCase() + text.slice(1)
-}
-
 /** Подпись перечисляет состав словами; у блока из одного вида она повторила бы название. */
 export function slotSummary(kinds: readonly (GameActivityKind | 'quest')[], t: (key: string) => string): string | null {
-  return kinds.length > 1 ? capitalize(formatList(kinds.map(kind => t(WORD_KEYS[kind])))) : null
+  return kinds.length > 1 ? capitalize(slotKindList(kinds, t)) : null
 }
 
 /**
@@ -157,18 +140,10 @@ export default function ActivitySlotSection({
   })
 
   const catalogLink = (
-    <LinkPressable
-      href={GAMES_CATALOG_PATH}
+    <SlotCatalogLink
       onPress={() => trackGameSlotClick(slot, { activityId: '', kind: 'catalog', position: entries.length + 1 })}
-      style={styles.catalog}
-      accessibilityLabel={t('gamesStatic:slotAllGames')}
       testID="travel-in-trip-catalog"
-    >
-      <Text style={[styles.catalogLabel, { color: colors.primaryText }]}>
-        {t('gamesStatic:slotAllGames')}
-      </Text>
-      <Feather name="chevron-right" size={16} color={colors.primaryText} aria-hidden />
-    </LinkPressable>
+    />
   )
 
   if (variant === 'sheet') {
@@ -208,12 +183,4 @@ const styles = StyleSheet.create({
   railTrack: { gap: spacing.md, paddingBottom: spacing.xs },
   sheet: { gap: spacing.md },
   header: { gap: 2 },
-  catalog: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.xs,
-    minHeight: touchTarget.minHeight,
-  },
-  catalogLabel: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
 })

@@ -427,3 +427,6 @@ const createStyles = (colors: ThemedColors) =>
   })
 
 export default memo(TripGearChecklist)
+
+// #4282: кнопка «Набора в дорогу» с API чек-листа — в этом же чанке, см. TripKitChecklistAction.
+export { default as TripKitChecklistAction } from './TripKitChecklistAction'

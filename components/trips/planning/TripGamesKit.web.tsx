@@ -6,31 +6,32 @@
 // Источник — общий блок занятий (`useSlotActivities`, место `trip_kit`): контекст `trip`
 // бэкенд раскрывает в статьи маршрута, их точки, места и страну; читается с сессией.
 // Выдуманных пунктов нет: что не пришло из каталога, того нет в наборе.
-import Feather from '@expo/vector-icons/Feather'
-import { memo, useCallback, useMemo, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 
 import type { PlannedTrip } from '@/api/plannedTrips'
 import type { GameActivity } from '@/components/games/gameActivity'
 import { gameActivityTitle } from '@/components/games/gameActivityText'
-import { ActivityRow } from '@/components/games/slot/ActivitySlotRow'
+import { ActivityRow, SlotCatalogLink } from '@/components/games/slot/ActivitySlotRow'
 import { slotTarget } from '@/components/games/slot/slotPlacement'
 import { buildTripKit, TRIP_KIT_COMPANIES, tripKitKey, type TripKitCompany } from '@/components/games/slot/tripKitRules'
 import { useSlotActivities, type ActivitySlotContext } from '@/components/games/slot/useSlotActivities'
 import Button from '@/components/ui/Button'
 import Chip from '@/components/ui/Chip'
-import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
-import { useAddTripGearItem, useTripGear } from '@/hooks/useTripGearApi'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { formatInteger, translate as i18nT, translatePlural } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { useTripGamesKitChoice, useTripGamesKitStore } from '@/stores/tripGamesKitStore'
 import { trackGameSlotClick, trackGameSlotImpression, type GameSlotRef } from '@/utils/gameAnalytics'
 
-const GAMES_CATALOG_PATH = '/games'
+// Кнопка «в чек-лист» живёт в чанке чек-листа снаряжения (он уже загружен на этой вкладке):
+// API чек-листа не уходит в модуль встроек игр и не выделяется в общую группу сборки.
+// Сбой загрузки убирает только кнопку, не набор.
+const TripKitChecklistAction = lazy(() => import('@/components/trips/planning/TripGearChecklist')
+  .then((m) => ({ default: m.TripKitChecklistAction }), () => ({ default: () => null })))
 
 const COMPANY_KEYS: Record<TripKitCompany, string> = {
   kids: 'gamesStatic:kitWhoKids',
@@ -47,15 +48,14 @@ function TripGamesKit({ trip }: { trip: PlannedTrip }) {
   const context = useMemo<ActivitySlotContext | null>(() => (target ? { kind: 'target', target } : null), [target])
 
   if (!context || !target) return null
-  return <TripGamesKitBody tripKey={tripKey} trip={trip} context={context} styles={styles} colors={colors} />
+  return <TripGamesKitBody tripKey={tripKey} trip={trip} context={context} styles={styles} />
 }
 
-function TripGamesKitBody({ tripKey, trip, context, styles, colors }: {
+function TripGamesKitBody({ tripKey, trip, context, styles }: {
   tripKey: string
   trip: PlannedTrip
   context: ActivitySlotContext
   styles: ReturnType<typeof createStyles>
-  colors: ThemedColors
 }) {
   const result = useSlotActivities(context, 'trip_kit')
   const { company, removed } = useTripGamesKitChoice(tripKey)
@@ -85,16 +85,10 @@ function TripGamesKitBody({ tripKey, trip, context, styles, colors }: {
   if (result.status === 'pending' || result.quiet) return null
 
   const catalogLink = (
-    <LinkPressable
-      href={GAMES_CATALOG_PATH}
+    <SlotCatalogLink
       onPress={() => trackGameSlotClick(slot, { activityId: '', kind: 'catalog', position: listed.length + 1 })}
-      style={styles.catalog}
-      accessibilityLabel={i18nT('gamesStatic:slotAllGames')}
       testID="trip-games-kit-catalog"
-    >
-      <Text style={styles.catalogLabel}>{i18nT('gamesStatic:slotAllGames')}</Text>
-      <Feather name="chevron-right" size={16} color={colors.primaryText} aria-hidden />
-    </LinkPressable>
+    />
   )
 
   const header = (
@@ -194,47 +188,13 @@ function TripGamesKitBody({ tripKey, trip, context, styles, colors }: {
         </Text>
       )}
 
-      {kit.totals.sheets > 0 ? <TripKitChecklistAction trip={trip} styles={styles} colors={colors} /> : null}
+      {kit.totals.sheets > 0 ? (
+        <Suspense fallback={null}>
+          <TripKitChecklistAction trip={trip} />
+        </Suspense>
+      ) : null}
 
       {catalogLink}
-    </View>
-  )
-}
-
-/**
- * Пункт «Распечатать раскраски, взять карандаши» в чек-лист снаряжения — только по нажатию
- * и только у владельца: писать в чек-лист может он один (#1839). Пункт уже есть — кнопки нет.
- */
-function TripKitChecklistAction({ trip, styles, colors }: {
-  trip: PlannedTrip; styles: ReturnType<typeof createStyles>; colors: ThemedColors
-}) {
-  const canWrite = trip.isOwner
-  const gear = useTripGear(trip.id, canWrite)
-  const addItem = useAddTripGearItem()
-  const [failed, setFailed] = useState(false)
-  if (!canWrite || !gear.data) return null
-
-  const item = i18nT('gamesStatic:kitChecklistItem')
-  const added = gear.data.some((entry) => entry.title.trim().toLocaleLowerCase() === item.toLocaleLowerCase())
-  if (added) {
-    return <Body variant="small" muted testID="trip-games-kit-checklist-added">{i18nT('gamesStatic:kitAddedToChecklist', { item })}</Body>
-  }
-  return (
-    <View style={styles.group}>
-      <Button
-        label={i18nT('gamesStatic:kitAddToChecklist', { item })}
-        variant="outline"
-        size="md"
-        loading={addItem.isPending}
-        disabled={addItem.isPending}
-        icon={<Feather name="check-square" size={16} color={colors.primaryText} />}
-        onPress={() => {
-          setFailed(false)
-          addItem.mutate({ tripId: trip.id, title: item, category: 'other' }, { onError: () => setFailed(true) })
-        }}
-        testID="trip-games-kit-add-checklist"
-      />
-      {failed ? <Body variant="small" testID="trip-games-kit-checklist-error">{i18nT('gamesStatic:kitAddError')}</Body> : null}
     </View>
   )
 }
@@ -255,14 +215,6 @@ const createStyles = (colors: ThemedColors) => StyleSheet.create({
   group: { gap: DESIGN_TOKENS.spacing.sm },
   removed: { opacity: 0.55 },
   totals: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.text },
-  catalog: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: DESIGN_TOKENS.spacing.xs,
-    minHeight: DESIGN_TOKENS.touchTarget.minHeight,
-  },
-  catalogLabel: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.primaryText },
 })
 
 export default memo(TripGamesKit)

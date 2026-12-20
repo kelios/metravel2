@@ -182,4 +182,11 @@ export const homeStaticResources = {
   "homeInspiration.noIdeas.title": "Няма ідэй?",
   "homeInspiration.noIdeas.hint": "Хай сайт выбера паездку за вас",
   "homeInspiration.noIdeas.a11y": "Адкрыць выпадковы маршрут",
+  "homeGames.title.default": "Гульні ў дарогу",
+  "homeGames.title.winter": "У дарогу на зімовыя канікулы",
+  "homeGames.title.spring": "У дарогу на вясновыя канікулы",
+  "homeGames.title.may": "У дарогу на майскія святы",
+  "homeGames.title.summer": "У дарогу на летнія канікулы",
+  "homeGames.title.autumn": "У дарогу на восеньскія канікулы",
+  "homeGames.subtitle": "Віктарыны, заданні і размалёўкі для машыны, прагулкі і кавярні",
 } as const

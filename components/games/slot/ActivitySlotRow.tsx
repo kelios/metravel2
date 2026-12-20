@@ -9,6 +9,7 @@ import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
+import { formatList } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import GamesPdfButton from '../GamesPdfButton'
 import type { GameActivity, GameActivityKind } from '../gameActivity'
@@ -24,12 +25,55 @@ const { radii, spacing, touchTarget } = DESIGN_TOKENS
 const THUMB_SIZE = 72
 const SEPARATOR = ' · '
 
-const KIND_ICONS: Record<GameActivityKind | 'quest', GameIconName> = {
+const GAMES_CATALOG_PATH = '/games'
+
+/** Иконка вида: миниатюра строки без обложки, обложка и бейдж карточки. */
+export const SLOT_KIND_ICONS: Record<GameActivityKind | 'quest', GameIconName> = {
   quiz: 'help-circle',
   deck: 'layers',
   coloring: 'edit-3',
   'route-tasks': 'map-pin',
   quest: 'flag',
+}
+
+/** Вид словом: подпись состава блока, линия места и бейдж карточки. */
+export const SLOT_WORD_KEYS: Record<GameActivityKind | 'quest', string> = {
+  coloring: 'gamesStatic:slotWordColoring',
+  'route-tasks': 'gamesStatic:slotWordRouteTasks',
+  quiz: 'gamesStatic:slotWordQuiz',
+  deck: 'gamesStatic:slotWordDeck',
+  quest: 'gamesStatic:slotWordQuest',
+}
+
+export function capitalize(text: string): string {
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1)
+}
+
+/** Состав словами через запятую: «В дорогу: раскраска, викторина», подпись блока. */
+export function slotKindList(kinds: readonly (GameActivityKind | 'quest')[], t: (key: string) => string): string {
+  return formatList(kinds.map(kind => t(SLOT_WORD_KEYS[kind])))
+}
+
+/**
+ * Ссылка «Все игры в дорогу» под блоком: общая для блока занятий, набора планировщика и
+ * секции главной. `center` — у секции главной, где заголовок и карточки по центру.
+ */
+export function SlotCatalogLink({ onPress, testID, center = false }: { onPress: () => void; testID: string; center?: boolean }) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
+  const label = t('gamesStatic:slotAllGames')
+  return (
+    <LinkPressable
+      href={GAMES_CATALOG_PATH as Href}
+      onPress={onPress}
+      style={[styles.catalog, center && styles.catalogCenter]}
+      accessibilityLabel={label}
+      testID={testID}
+    >
+      <Text style={[styles.linkLabel, { color: colors.primaryText }]}>{label}</Text>
+      <Feather name="chevron-right" size={16} color={colors.primaryText} aria-hidden />
+    </LinkPressable>
+  )
 }
 
 /** Ссылка в виде второстепенной кнопки: переход на страницу занятия, квеста или в каталог. */
@@ -74,20 +118,25 @@ export function SlotThumb({ kind, coverUrl }: { kind: GameActivityKind | 'quest'
     <View aria-hidden style={[styles.thumb, { backgroundColor: colors.backgroundSecondary, borderColor: colors.borderLight }]}>
       {coverUrl
         ? <ImageCardMedia src={coverUrl} alt="" width={THUMB_SIZE} height={THUMB_SIZE} fit="contain" loading="lazy" />
-        : <Feather name={KIND_ICONS[kind]} size={28} color={colors.primaryDark} />}
+        : <Feather name={SLOT_KIND_ICONS[kind]} size={28} color={colors.primaryDark} />}
     </View>
   )
 }
 
 /**
  * Строка условий занятия в блоке: вид словом, условия и пометка сгенерированной обложки
- * (макет, 1.3 и 3.4). Общая для строки и карточки рельса.
+ * (макет, 1.3 и 3.4). Общая для строки и карточки; у карточки вид несёт бейдж на обложке
+ * (макет, 1.1), поэтому `withKind = false` оставляет условия и пометку.
  */
-export function slotActivityNote(activity: GameActivity, t: (key: string) => string): string {
+export function slotActivityNote(activity: GameActivity, t: (key: string) => string, withKind = true): string {
   if (activity.kind === 'route-tasks') return t('gamesStatic:routeTasksCardNote')
-  const parts = activity.kind === 'coloring'
-    ? [t('gamesStatic:slotKindColoring')]
-    : [t(activity.kind === 'quiz' ? 'gamesStatic:slotKindQuiz' : 'gamesStatic:slotKindDeck'), gameActivityConditions(activity)]
+  const conditions = activity.kind === 'coloring' ? '' : gameActivityConditions(activity)
+  let kind = ''
+  if (withKind) {
+    if (activity.kind === 'coloring') kind = t('gamesStatic:slotKindColoring')
+    else kind = t(activity.kind === 'quiz' ? 'gamesStatic:slotKindQuiz' : 'gamesStatic:slotKindDeck')
+  }
+  const parts = [kind, conditions]
   if (activity.coverUrl && activity.coverOrigin === 'generated') parts.push(t('gamesStatic:slotGeneratedCover'))
   return parts.filter(Boolean).join(SEPARATOR)
 }
@@ -210,4 +259,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   linkLabel: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  catalog: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    minHeight: touchTarget.minHeight,
+  },
+  catalogCenter: { alignSelf: 'center', paddingHorizontal: spacing.xs },
 })

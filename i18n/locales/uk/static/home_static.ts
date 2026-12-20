@@ -182,4 +182,11 @@ export const homeStaticResources = {
   "homeInspiration.noIdeas.title": "Немає ідей?",
   "homeInspiration.noIdeas.hint": "Нехай сайт обере поїздку за вас",
   "homeInspiration.noIdeas.a11y": "Відкрити випадковий маршрут",
+  "homeGames.title.default": "Ігри в дорогу",
+  "homeGames.title.winter": "У дорогу на зимові канікули",
+  "homeGames.title.spring": "У дорогу на весняні канікули",
+  "homeGames.title.may": "У дорогу на травневі свята",
+  "homeGames.title.summer": "У дорогу на літні канікули",
+  "homeGames.title.autumn": "У дорогу на осінні канікули",
+  "homeGames.subtitle": "Вікторини, завдання й розмальовки для машини, прогулянки та кафе",
 } as const

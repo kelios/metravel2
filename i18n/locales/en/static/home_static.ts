@@ -182,4 +182,11 @@ export const homeStaticResources = {
   "homeInspiration.noIdeas.title": "No ideas?",
   "homeInspiration.noIdeas.hint": "Let the site pick a trip for you",
   "homeInspiration.noIdeas.a11y": "Open a random route",
+  "homeGames.title.default": "Road trip games",
+  "homeGames.title.winter": "Road trip games for the winter holidays",
+  "homeGames.title.spring": "Road trip games for the spring break",
+  "homeGames.title.may": "Road trip games for the May holidays",
+  "homeGames.title.summer": "Road trip games for the summer holidays",
+  "homeGames.title.autumn": "Road trip games for the autumn break",
+  "homeGames.subtitle": "Quizzes, tasks and coloring pages for the car, a walk or a café",
 } as const

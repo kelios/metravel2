@@ -7,10 +7,9 @@ import CardActionPressable from '@/components/ui/CardActionPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
-import { formatList } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { trackGameSlotImpression } from '@/utils/gameAnalytics'
-import type { GameActivityKind } from '../gameActivity'
+import { slotKindList } from './ActivitySlotRow'
 import ActivitySlotSection from './ActivitySlotSection'
 import { ACTIVITY_SLOT_MAX } from './activitySlotRules'
 import type { ActivitySlotPlacement } from './slotPlacement'
@@ -20,13 +19,6 @@ const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
 /** Высота линии по макету (1.3): ровно одна строка 44 px, попап карты не растёт сильнее. */
 export const SLOT_LINE_HEIGHT = touchTarget.minHeight
-
-const WORD_KEYS: Record<GameActivityKind, string> = {
-  coloring: 'gamesStatic:slotWordColoring',
-  'route-tasks': 'gamesStatic:slotWordRouteTasks',
-  quiz: 'gamesStatic:slotWordQuiz',
-  deck: 'gamesStatic:slotWordDeck',
-}
 
 /**
  * Линия «В дорогу: раскраска ›» в карточке места и попапе карты (#4281, макет 3.3): одна
@@ -64,7 +56,7 @@ export default function ActivitySlotLine({ context, placement, onUnavailable }: 
   if (!activities || empty) return null
 
   const title = t('gamesStatic:slotTitle')
-  const label = t('gamesStatic:slotLine', { list: formatList(kinds.map(kind => t(WORD_KEYS[kind]))) })
+  const label = t('gamesStatic:slotLine', { list: slotKindList(kinds, t) })
 
   return (
     <View ref={impression.ref} onLayout={impression.onLayout}>

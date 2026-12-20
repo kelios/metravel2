@@ -11,6 +11,7 @@ import { formatRadiusLabel } from '@/constants/mapConfig'
 import { useDepartureOrigin } from '@/hooks/useDepartureOrigin'
 import { useThemedColors } from '@/hooks/useTheme'
 
+import HomeGamesSlot from './HomeGamesSlot'
 import { HomeInspirationSection } from './HomeInspirationSection'
 import { translate as i18nT } from '@/i18n'
 
@@ -67,6 +68,10 @@ export default function HomeWeekendRoutesSection({ enabled = true }: { enabled?:
         fetchFn={fetchHomeTravelsOfMonth}
         enabled={enabled}
       />
+      {/* #4283: «Игры в дорогу» стоят сразу после маршрутов на выходные. Рамка живёт в этом
+          отложенном чанке, а не в Home.tsx: стартовый чанк главной остаётся байт-в-байт
+          прежним. Сама секция — свой ленивый чанк; в приложениях рамка пустая. */}
+      <HomeGamesSlot />
     </>
   )
 }
