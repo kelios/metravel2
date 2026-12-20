@@ -59,10 +59,10 @@ jest.mock('@/components/travel/TravelDescription', () => {
   }
 })
 
-jest.mock('@/components/travel/details/sections/TravelRouteTasksSlot', () => {
+jest.mock('@/components/travel/details/sections/TravelInTripPanel', () => {
   const { View } = require('react-native')
-  return function MockTravelRouteTasksSlot() {
-    return <View testID="route-tasks-slot" />
+  return function MockTravelInTripPanel() {
+    return <View testID="travel-in-trip-slot" />
   }
 })
 
@@ -197,7 +197,28 @@ describe('TravelDetailsContentSection', () => {
     expect(screen.queryByTestId('collapsible-Тестовый маршрут')).toBeNull()
   })
 
-  it('keeps the route game in the description jump target outside the collapsible article body', async () => {
+  // #4275: блок «В дорогу» стоит сразу после текста статьи, перед призывами; отдельного
+  // игрового блока над текстом больше нет.
+  it('puts the «В дорогу» block right after the article text and nothing game-related above it', async () => {
+    const view = await render(
+      <TravelDetailsContentSection
+        travel={createTravel({ activities_count: 2 })}
+        isMobile
+        forceOpenKey="description"
+        anchors={createAnchors()}
+      />,
+      { wrapper: withQueryClient() },
+    )
+
+    // Рамка блока приходит общим чанком отложенных виджетов статьи.
+    expect(await screen.findAllByTestId('travel-in-trip-slot')).toHaveLength(1)
+    const content = JSON.stringify(view.toJSON())
+    expect(content.indexOf('travel-description-Тестовый маршрут')).toBeLessThan(content.indexOf('travel-in-trip-slot'))
+    expect(content.indexOf('travel-in-trip-slot')).toBeLessThan(content.indexOf('travel-register-cta'))
+    expect(within(screen.getByTestId('collapsible-Описание маршрута')).getByTestId('travel-in-trip-slot')).toBeTruthy()
+  })
+
+  it('keeps the «В дорогу» block out of an article that has no activities', async () => {
     await render(
       <TravelDetailsContentSection
         travel={createTravel()}
@@ -208,8 +229,8 @@ describe('TravelDetailsContentSection', () => {
       { wrapper: withQueryClient() },
     )
 
-    expect(within(screen.getByTestId('travel-details-description')).getByTestId('route-tasks-slot')).toBeTruthy()
-    expect(within(screen.getByTestId('collapsible-Описание маршрута')).queryByTestId('route-tasks-slot')).toBeNull()
+    expect(await screen.findByTestId('travel-register-cta')).toBeTruthy()
+    expect(screen.queryByTestId('travel-in-trip-slot')).toBeNull()
   })
 
   // #2774: the article body comes first; the save CTA with its adjacent share

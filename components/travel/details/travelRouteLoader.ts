@@ -24,7 +24,7 @@ const INITIAL_TRAVEL_FIELDS = [
   'companions', 'coordsMeTravel', 'countryCode', 'user', 'created_at', 'updated_at', 'publish',
   'moderation', 'publication_status', 'engagementStats', 'authorName', 'date_create', 'date_update',
   'datePublished', 'dateModified', 'media', 'content_updated_at', 'content_locale',
-  'published_at', 'published_at_estimated', 'route_track_files_count',
+  'published_at', 'published_at_estimated', 'route_track_files_count', 'activities_count',
 ] as const
 
 export function resolveTravelLoaderSegment(value: string | string[] | undefined): string | null {

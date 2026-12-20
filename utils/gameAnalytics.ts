@@ -93,3 +93,50 @@ export function trackGameComplete(
 export function trackGamePdfDownload(game: GameRef, asset: GamePdfAsset): void {
   emit('game_pdf_download', game, { asset, method: 'download' }, true)
 }
+
+/** События блока «В дорогу» (#4275): показ блока и переход из него. */
+export const GAME_SLOT_ANALYTICS_EVENTS = ['game_slot_impression', 'game_slot_click'] as const
+
+/** Где стоит блок: панель под текстом статьи (строка-вход в начале статьи событий не шлёт). */
+export type GameSlotPlacement = 'article_bottom'
+
+export type GameSlotRef = {
+  placement: GameSlotPlacement
+  contextType: 'travel'
+  contextId: string
+  /** Сколько элементов показано в блоке. */
+  activitiesCount: number
+  /** Виды показанных элементов без повторов, в порядке показа; квест — `quest`. */
+  kinds: readonly string[]
+}
+
+function slotParams({ placement, contextType, contextId, activitiesCount, kinds }: GameSlotRef): Record<string, unknown> {
+  return {
+    event_category: 'games',
+    event_label: placement,
+    placement,
+    context_type: contextType,
+    context_id: contextId,
+    activities_count: activitiesCount,
+    kinds: kinds.join(','),
+  }
+}
+
+/** Показ блока по правилу показа, один раз на ключ (`useTrackedImpression`). */
+export function trackGameSlotImpression(slot: GameSlotRef): void {
+  queueAnalyticsEvent('game_slot_impression', slotParams(slot))
+}
+
+/**
+ * Нажатие на элемент блока. Уходит сразу: за нажатием следует переход на другую
+ * страницу или скачивание. `position` — место элемента в блоке, с единицы; у квеста
+ * города и у ссылки «Все игры в дорогу» `activity_id` пуст, а `kind` — `quest` и `catalog`.
+ */
+export function trackGameSlotClick(slot: GameSlotRef, target: { activityId: string; kind: string; position: number }): void {
+  void sendAnalyticsEvent('game_slot_click', {
+    ...slotParams(slot),
+    activity_id: target.activityId,
+    kind: target.kind,
+    position: target.position,
+  })
+}

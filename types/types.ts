@@ -157,6 +157,8 @@ export type Travel = TravelModerationMetadata & {
     matched_points?: readonly TravelMatchedPoint[]
     /** Detail-only track-file count (#3435); absent in older/SSR-cached payloads. */
     route_track_files_count?: number
+    /** Опубликованных занятий каталога игр, привязанных к статье (#4277); нет у старых и SSR-кэшированных ответов. */
+    activities_count?: number
     // #715: backend media variants manifest; отсутствует на старом payload
     media?: TravelMedia | null
     userIds: string

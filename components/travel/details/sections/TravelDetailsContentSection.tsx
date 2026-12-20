@@ -12,6 +12,7 @@ import { travelMonthLabel } from '@/utils/travelReferenceLabels'
 import { getLocaleDisplayName } from '@/i18n/localeLabels'
 import type { SupportedLocale } from '@/i18n/config'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { articleSlotSource } from '@/components/games/slot/articleSlotSource'
 import TravelDescription from '@/components/travel/TravelDescription'
 import TravelUpdatedLine from '@/components/travel/details/TravelUpdatedLine'
 import { buildArticleBodyMediaIndex } from '@/components/travel/stableContent/articleBodyMedia'
@@ -22,10 +23,8 @@ import { useTravelDetailsContentSectionModel } from '../hooks/useTravelDetailsCo
 import YouTubeSectionSlot from './YouTubeSectionSlot'
 import DeferredQuestForCitySection from './DeferredQuestForCitySection'
 import TravelLinkGraphSection from './TravelLinkGraphSection'
-import TravelQuestTeaserLine from './TravelQuestTeaserLine'
+import TravelInTripLine from './TravelInTripLine'
 import TravelAdventTeaserLine from './TravelAdventTeaserLine'
-import TravelColoringSlot from './TravelColoringSlot'
-import TravelRouteTasksSlot from './TravelRouteTasksSlot'
 import { useTravelLoaderPayload } from '../travelLoaderData'
 import { TravelDetailsDeferredTransition } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import { selectTravelArticleNextAction } from './selectTravelArticleNextAction'
@@ -37,9 +36,13 @@ import { getPublishedTravelAnalyticsId } from '@/utils/travelDetailAnalytics'
 import { ArticleAnswerNativeTargetsContext, useTravelArticleAnswerBody } from '../useTravelArticleAnswer'
 
 // Один async-чанк отложенных виджетов страницы (travelPageDeferredWidgets):
-// медали автора в сайдбаре, плашка peer-badge и ссылка «что дальше» под статьёй.
+// медали автора в сайдбаре, плашка peer-badge, рамка блока «В дорогу» (#4275) и ссылка
+// «что дальше» под статьёй.
 const TravelPeerBadgePrompt = React.lazy(() =>
   Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelPeerBadgePrompt })),
+)
+const TravelInTripPanel = React.lazy(() =>
+  Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelInTripPanel })),
 )
 const TravelArticleNextAction = React.lazy(() =>
   Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelArticleNextAction })),
@@ -112,6 +115,10 @@ export const TravelDetailsContentSection: React.FC<{
   const descriptionContent = answerBody ?? resolveServerRichTextHtml(travel.rich_text?.description, travel.description || '')
   const openRevision = answerBody?.openRevision ?? 0
   const [descriptionOpen, setDescriptionOpen] = useState(true)
+  // Блок «В дорогу» загрузился пустым: строка-вход этой статьи уступает место строке квестов.
+  const [inTripUnavailableFor, setInTripUnavailableFor] = useState<Travel['id'] | null>(null)
+  const travelId = travel.id
+  const handleInTripUnavailable = useCallback(() => setInTripUnavailableFor(travelId), [travelId])
   const [showPeerBadgePrompt, setShowPeerBadgePrompt] = useState(false)
   const travelMonth = travelMonthLabel(travel.monthName, useLocaleRevision())
   useEffect(() => {
@@ -175,7 +182,6 @@ export const TravelDetailsContentSection: React.FC<{
           accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.opisanie_marshruta_98e0c78f')}
           {...(Platform.OS === 'web' ? { dataSet: { sectionKey: 'description' } } : {})}
         >
-          <TravelRouteTasksSlot key={travel.id} travelId={travel.id} points={travel.travelAddress} />
           {/* This disclosure contains the author's description, not a table of contents. */}
           <CollapsibleSection
             title={i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.contentsHeading')}
@@ -195,8 +201,8 @@ export const TravelDetailsContentSection: React.FC<{
                 <TravelUpdatedLine travel={travel} style={styles.descriptionIntroText} />
                 {contentLocale && <TravelContentLocaleNotice locale={contentLocale} style={styles.descriptionIntroText} />}
               </View>
-              {/* #3221: ссылка на квесты города — в начале статьи, полный блок остаётся под текстом. */}
-              <TravelQuestTeaserLine travel={travel} />
+              {/* #3221, #4275: одна строка-вход на квесты города и занятия статьи; полные блоки — под текстом. */}
+              <TravelInTripLine travel={travel} unavailable={inTripUnavailableFor === travel.id} />
               {/* #3563: вход в адвент-календарь — гости приходят на статью из поиска и дальше неё не идут. */}
               <TravelAdventTeaserLine />
               {Platform.OS === 'web' && <h2 style={WEB_SR_ONLY_HEADING_STYLE as any}>{i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.contentsHeading')}</h2>}
@@ -213,12 +219,17 @@ export const TravelDetailsContentSection: React.FC<{
                   noBox
                 />
               </ArticleAnswerNativeTargetsContext.Provider>
+              {/* #4275: «В дорогу» — сразу после текста, перед «следующей статьёй». */}
+              {inTripUnavailableFor !== travel.id && articleSlotSource(travel) ? (
+                <Suspense fallback={null}>
+                  <TravelInTripPanel key={travel.id} travel={travel} onUnavailable={handleInTripUnavailable} />
+                </Suspense>
+              ) : null}
               {nextArticleAction ? (
                 <Suspense fallback={null}>
                   <TravelArticleNextAction action={nextArticleAction} travel={travel} isMobile={isMobile} />
                 </Suspense>
               ) : null}
-              <TravelColoringSlot key={travel.id} travelId={travel.id} />
 
               {!nextArticleAction ? (
                 <Suspense fallback={null}>

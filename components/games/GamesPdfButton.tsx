@@ -11,8 +11,10 @@ import { startGameFileAction } from '@/utils/games/gameFileAction'
 
 type PdfAnalytics = { activityId: string; kind: GameKind; source: GameSource; asset: GamePdfAsset }
 
-export default function GamesPdfButton({ url, label, variant, accessibilityLabel, analytics }: {
+export default function GamesPdfButton({ url, label, variant, accessibilityLabel, analytics, onDownloadStart }: {
   url: string; label: string; accessibilityLabel?: string; variant?: 'primary' | 'outline'; analytics: PdfAnalytics
+  /** Скачивание началось: блок «В дорогу» отмечает нажатие на свой элемент (#4275). */
+  onDownloadStart?: () => void
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -22,6 +24,7 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
   async function download() {
     const started = await startGameFileAction(url)
     if (started) trackGamePdfDownload(analytics, analytics.asset)
+    if (started) onDownloadStart?.()
     setStatus(started ? 'started' : 'failed')
   }
 

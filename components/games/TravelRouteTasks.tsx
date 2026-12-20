@@ -14,7 +14,7 @@ import { type RouteTask, type RouteTaskEdition, useGamesMediaManifest, useRouteT
 import { matchRouteTaskStops } from './routeTaskStops'
 import { useGameProgressOwner } from './useGameProgressOwner'
 
-const { radii, spacing, touchTarget } = DESIGN_TOKENS
+const { spacing, touchTarget } = DESIGN_TOKENS
 
 function StopTask({ task, lang, travelId, owner }: {
   task: RouteTask & { stopName: string }; lang: string; travelId: number; owner: string | null
@@ -42,7 +42,7 @@ function StopTask({ task, lang, travelId, owner }: {
         <Feather name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} aria-hidden />
       </Pressable>
       {open && <View style={styles.task}>
-        <Heading level={3} lang={lang}>{task.title}</Heading>
+        <Heading level={4} lang={lang}>{task.title}</Heading>
         <Body lang={lang}>{task.instruction}</Body>
         <View style={styles.actions}>
           <Button label={t('gamesStatic:routeTaskDone')} variant={status === 'done' ? 'soft' : 'primary'} onPress={() => updateStatus('done')} />
@@ -59,14 +59,14 @@ function StopTask({ task, lang, travelId, owner }: {
 
 function PublishedRouteTasks({ edition, points }: { edition: RouteTaskEdition; points: Travel['travelAddress'] }) {
   const { t } = useTranslation()
-  const colors = useThemedColors()
   const { data, isPending, isError, isFetching, refetch } = useRouteTasks(edition)
   const owner = useGameProgressOwner()
   const stops = data ? matchRouteTaskStops(data, points) : []
 
+  // Задания раскрываются под своей строкой блока «В дорогу» (#4275): заголовок и рамку
+  // даёт строка, второй заголовок «Задания по маршруту» повторил бы её.
   return (
-    <View style={[styles.section, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="travel-route-tasks">
-      <Heading level={2}>{t('gamesStatic:routeTasksTitle')}</Heading>
+    <View style={styles.section} testID="travel-route-tasks">
       {isPending && <Body aria-live="polite">{t('gamesStatic:walkLoading')}</Body>}
       {!data && isError && (
         <View style={styles.error}>
@@ -96,7 +96,7 @@ export default function TravelRouteTasks({ travelId, points }: { travelId: numbe
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.sm, padding: spacing.md, marginBottom: spacing.md, borderWidth: 1, borderRadius: radii.lg },
+  section: { gap: spacing.sm },
   stop: { borderTopWidth: 1 },
   stopHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touchTarget.minHeight, paddingVertical: spacing.sm },
   stopName: { flex: 1 },

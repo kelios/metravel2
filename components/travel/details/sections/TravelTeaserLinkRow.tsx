@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import type { Href } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 
-import LinkPressable from '@/components/ui/LinkPressable'
+import LinkPressable, { type LinkPressEvent } from '@/components/ui/LinkPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 
@@ -14,7 +14,7 @@ type Props = {
   href: Href
   label: string
   icon: ComponentProps<typeof Feather>['name']
-  onPress: () => void
+  onPress: (event: LinkPressEvent) => void
   testID: string
   rowTestID?: string
 }

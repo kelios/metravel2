@@ -295,23 +295,25 @@ export async function loadGamesMediaJson(path: string, signal: AbortSignal): Pro
   return response.json()
 }
 
-export function useGamesMediaManifest() {
+/** `enabled: false` — манифест не запрашивается: блоку статьи без занятий первого выпуска он не нужен (#4275). */
+export function useGamesMediaManifest({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: gameQueryKeys.mediaManifest(),
     queryFn: async ({ signal }) => parseGamesMediaManifest(await loadGamesMediaJson(MANIFEST_URL, signal)),
+    enabled,
     staleTime: 60_000,
     retry: false,
   })
 }
 
-export function useColoringSheets() {
-  const { data: manifest } = useGamesMediaManifest()
+export function useColoringSheets({ enabled = true }: { enabled?: boolean } = {}) {
+  const { data: manifest } = useGamesMediaManifest({ enabled })
   return useQuery({
     queryKey: gameQueryKeys.coloringSheetIndex(manifest?.coloringIndexUrl),
     queryFn: async ({ signal }) => manifest
       ? parseColoringSheets(await loadGamesMediaJson(manifest.coloringIndexUrl, signal), manifest.revision)
       : [],
-    enabled: Boolean(manifest),
+    enabled: enabled && Boolean(manifest),
     staleTime: Infinity,
     retry: false,
   })

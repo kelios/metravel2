@@ -14,6 +14,7 @@ jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ isAu
 import {
   GAME_ANALYTICS_EVENTS,
   GAME_ANALYTICS_PLANNED_EVENTS,
+  GAME_SLOT_ANALYTICS_EVENTS,
   gameDurationBucket,
   gameEntrySource,
   trackGameComplete,
@@ -79,6 +80,7 @@ describe('game analytics (#4265)', () => {
     const rows = [...section.matchAll(/^\| `(game_[a-z_]+)` \| ([^|]+) \|/gm)].map(([, name, state]) => [name, state.trim()])
     expect(rows).toEqual([
       ...GAME_ANALYTICS_EVENTS.map(name => [name, 'отправляется']),
+      ...GAME_SLOT_ANALYTICS_EVENTS.map(name => [name, 'отправляется']),
       ...GAME_ANALYTICS_PLANNED_EVENTS.map(name => [name, 'запланировано']),
     ])
   })
