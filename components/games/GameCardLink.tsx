@@ -75,10 +75,11 @@ function describedByProps(description: GameCardDescription | null | undefined): 
  * Наведение подсвечивает всю карточку: состояние поднято из ссылки в оболочку.
  */
 export default function GameCardLink({
-  href, onPress, accessibilityLabel, description = null, testID, linkTestID, nativeID, variant = 'card', trailing = null,
+  href, documentLink, onPress, accessibilityLabel, description = null, testID, linkTestID, nativeID, variant = 'card', trailing = null,
   trailingPlacement = 'side', style, contentStyle, children,
 }: {
   href: string
+  documentLink?: boolean
   onPress?: () => void
   /** Короткое имя ссылки: действие и название. */
   accessibilityLabel: string
@@ -110,6 +111,7 @@ export default function GameCardLink({
     <View testID={testID} nativeID={nativeID} style={[shell, pressed && card && { backgroundColor: colors.backgroundSecondary }, style]}>
       <LinkPressable
         href={href as Href}
+        documentLink={documentLink}
         onPress={() => onPress?.()}
         onHoverIn={() => setHovered(true)}
         onHoverOut={() => setHovered(false)}

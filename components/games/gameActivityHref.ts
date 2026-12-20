@@ -1,3 +1,4 @@
+import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
 import { parseGameActivitySlug, type GameEntry } from './gameActivityAddress'
 import type { GameActivity } from './gameActivity'
 
@@ -17,4 +18,11 @@ export function gameActivityHref(activity: Pick<GameActivity, 'id'>, entry?: Gam
   if (!entry) return path
   if (entry.source === 'catalog' || entry.source === 'slot') return `${path}?from=${entry.source}`
   return entry.travelSlug ? `${path}?from=article&travel=${encodeURIComponent(entry.travelSlug)}` : `${path}?from=article`
+}
+
+/** Only release manifests can give us a public PDF before Django exposes the game document. */
+export function gameManifestPdfHref(activity: Pick<GameActivity, 'origin' | 'printUrl'>): string | null {
+  return activity.origin === 'manifest' && activity.printUrl
+    ? new URL(activity.printUrl, SITE_CANONICAL_ORIGIN).href
+    : null
 }

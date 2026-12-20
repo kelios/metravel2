@@ -2,7 +2,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import ResponsiveContainer from '@/components/layout/ResponsiveContainer'
@@ -33,7 +33,7 @@ import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
 import { GAME_CATEGORY_SLUGS, legacyQuizAddress } from './gameActivityAddress'
-import { gameActivityHref } from './gameActivityHref'
+import { gameActivityHref, gameManifestPdfHref } from './gameActivityHref'
 import { gameCategoryCopy, gameCategoryPath } from './gameCategory'
 import { useGameCatalog } from './useGameActivities'
 import { useGameProgressOwner } from './useGameProgressOwner'
@@ -129,24 +129,27 @@ function RouteTaskCard({ edition }: { edition: GameActivity }) {
   )
 }
 
-/** Книжка раскраски: карточка ведёт на её страницу (превью листов), пилюля «PDF» качает всю книжку. */
+/** Published booklet opens its preview; a manifest-only booklet still opens its public PDF on web. */
 function ColoringBookCard({ book }: { book: ColoringBook }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const look = GAME_KIND_LOOK.coloring
   const format = t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })
+  const pdf = Platform.OS === 'web' ? gameManifestPdfHref(book) : null
+  const action = pdf ? t('gamesStatic:pdfShort') : t('gamesStatic:slotOpen')
   // Имя ссылки — «Открыть: …»; формат книжки объявляется её описанием.
   const { description, idOf } = useGameCardDescription([format])
 
   return (
     <GameCardLink
       variant="catalog"
-      href={gameActivityHref(book, { source: 'catalog' })}
-      accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:slotOpen'), deck: book.title })}
+      href={pdf ?? gameActivityHref(book, { source: 'catalog' })}
+      documentLink={Boolean(pdf)}
+      accessibilityLabel={t('gamesStatic:deckAction', { action, deck: book.title })}
       description={description}
       style={gameCardStyles.cell}
       trailingPlacement="corner"
-      trailing={(
+      trailing={pdf ? null : (
         <GamesPdfButton
           compact
           url={book.printUrl}
@@ -164,7 +167,7 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
         </View>
       </View>
       <View style={gameCardStyles.footer}>
-        <GameCardCue label={t('gamesStatic:slotOpen')} />
+        <GameCardCue label={action} />
       </View>
     </GameCardLink>
   )

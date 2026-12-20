@@ -28,7 +28,7 @@ const mockManifestActivities = manifestToGameActivities({
     id: 'route', travelId: 7, travelSlug: 'nesvizh', travelPath: '/travels/nesvizh', title: 'Наблюдения', locale: 'ru',
     dataUrl: '/route.json',
   }],
-  collections: [{ id: 'book', title: 'Книжка', sheetCount: 4, pdfUrl: '/book.pdf' }],
+  collections: [{ id: 'book', title: 'Книжка', sheetCount: 4, pdfUrl: '/travel-games-media/test/book.pdf' }],
 }, [{ id: 'sheet', travelId: 7, placeTitle: 'Замок', previewUrl: '/sheet.webp', pdfUrl: '/sheet.pdf' }])
 let mockCatalog: { data: GameActivity[] | undefined; isError: boolean; isPending: boolean; complete?: boolean; refetch: jest.Mock }
 const mockCatalogArgs: unknown[][] = []
@@ -170,19 +170,26 @@ it('lists the playable kinds of the catalog and leaves single colouring sheets t
   expect(mockQuizSections.at(-1)!.quizzes.map(quiz => quiz.id)).toEqual(['quiz-poland'])
   // Экран перерисовывается, когда готов владелец прогресса: важны колоды, а не число рендеров.
   expect([...new Set(mockDeckPanels.map(panel => panel.deck.id))]).toEqual(['gorod-na-dvoih'])
-  // #4272: задания маршрута открываются на своём адресе, со ссылкой на статью; #4410: карточка
-  // книжки — тоже ссылка на её страницу, а PDF качается пилюлей рядом.
-  expect([...new Set(mockLinks.filter(link => link.includes('?from=catalog')))]).toEqual(['/games/route?from=catalog', '/games/book?from=catalog'])
+  // A manifest-only booklet must not link to a game document the gateway will reject.
+  expect([...new Set(mockLinks.filter(link => link.includes('?from=catalog')))]).toEqual(['/games/route?from=catalog'])
+  expect(mockLinks).toContain('https://metravel.by/travel-games-media/test/book.pdf')
   expect(mockLinks.filter(link => !link.includes('?'))).toEqual(expect.arrayContaining([
     '/games/kids', '/games/couples', '/games/friends', '/games/car', '/games/walk', '/games/print',
   ]))
-  expect(mockPdfButtons.find(props => props.accessibilityLabel === translate('gamesStatic:deckAction', {
-    action: translate('gamesStatic:downloadBook'), deck: 'Книжка',
-  }))).toMatchObject({ compact: true })
+  expect(mockPdfButtons.find(props => props.url.endsWith('/book.pdf'))).toBeUndefined()
   // Книжка показана с числом листов; отдельный лист в каталог первого выпуска не попадает.
   expect(testDom.screen.getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toContain('Книжка')
   expect(testDom.screen.queryByText('Замок')).toBeNull()
   expect(testDom.screen.getByText(translate('gamesStatic:bookFormat', { count: '4' }))).toBeTruthy()
+})
+
+it('keeps canonical navigation and the separate PDF for a published booklet', () => {
+  mockCatalog.data = mockManifestActivities.map(activity => activity.legacyId === 'book'
+    ? { ...activity, origin: 'api', id: 'published-book' }
+    : activity)
+  testDom.render(createElement(WalkGamesScreen))
+  expect(mockLinks).toContain('/games/published-book?from=catalog')
+  expect(mockPdfButtons.find(props => props.url.endsWith('/book.pdf'))).toMatchObject({ compact: true })
 })
 
 it('replaces the old quiz address with the address of the quiz (#4272)', () => {

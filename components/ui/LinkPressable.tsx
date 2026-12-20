@@ -13,6 +13,7 @@ export type LinkPressEvent = Parameters<NonNullable<LinkProps['onPress']>>[0]
 
 type LinkPressableProps = Omit<PressableProps, 'onPress' | 'style'> & {
   href: Href
+  documentLink?: boolean
   onPress?: (event: LinkPressEvent) => void
   style?: StyleProp<ViewStyle>
   ref?: React.Ref<React.ComponentRef<typeof Pressable>>
@@ -53,6 +54,7 @@ export function shouldHandleLinkClick(event: LinkPressEvent, allowBlankTarget = 
 // навигация Link ничего не делает. Slot сливает стиль спредом — отдаём плоский объект.
 export default function LinkPressable({
   href,
+  documentLink = false,
   onPress,
   style,
   accessibilityRole = 'link',
@@ -66,13 +68,20 @@ export default function LinkPressable({
     router.push(href)
   }
 
+  const pressableStyle = StyleSheet.flatten(style)
+  // Static files need the browser's real document navigation, not an Expo route.
+  if (Platform.OS === 'web' && documentLink && typeof href === 'string') {
+    const linkProps = { href }
+    return <Pressable {...rest} {...linkProps} accessibilityRole={accessibilityRole} style={pressableStyle}>{children}</Pressable>
+  }
+
   return (
     <Link href={href} asChild>
       <Pressable
         {...rest}
         onPress={Platform.OS === 'web' ? handleWebPress : onPress}
         accessibilityRole={accessibilityRole}
-        style={StyleSheet.flatten(style)}
+        style={pressableStyle}
       >
         {children}
       </Pressable>
