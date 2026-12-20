@@ -2,9 +2,11 @@ import type { ImmutableRequest } from 'expo-server'
 import { useLoaderData, useLocalSearchParams } from 'expo-router'
 
 import GameActivityScreen from '@/components/games/GameActivityScreen'
+import GameCategoryScreen from '@/components/games/GameCategoryScreen'
+import { parseGameCategory } from '@/components/games/gameCategory'
 import { parseGameActivitySlug } from '@/components/games/gameActivityAddress'
 import { gameActivityNotFoundMarker } from '@/components/games/gameActivityNotFound'
-import type { GameActivityLoaderPayload } from '@/components/games/gameActivityRouteLoader'
+import type { GameRouteLoaderPayload } from '@/components/games/gameActivityRouteLoader'
 
 export { default as ErrorBoundary } from '@/components/ui/LoaderScreenErrorBoundary'
 
@@ -14,12 +16,20 @@ export { default as ErrorBoundary } from '@/components/ui/LoaderScreenErrorBound
  * SSR-сборке. `null` — данных у сервера нет: экран читает каталог и манифест сам.
  */
 function LoaderGameActivity({ slug }: { slug: string | string[] | undefined }) {
-  const loaderData = useLoaderData() as GameActivityLoaderPayload | undefined
-  return <GameActivityScreen slug={slug} loaderData={loaderData ?? null} />
+  const loaderData = useLoaderData() as GameRouteLoaderPayload | undefined
+  const category = parseGameCategory(slug)
+  if (category) return <GameCategoryScreen category={category} loaderData={loaderData?.kind === 'category' ? loaderData : undefined} />
+  return <GameActivityScreen slug={slug} loaderData={loaderData?.kind === 'category' ? null : loaderData ?? null} />
 }
 
 export default function GameActivityRoute() {
   const { slug } = useLocalSearchParams<{ slug?: string | string[] }>()
+  const category = parseGameCategory(slug)
+  if (category) {
+    return process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR === 'true'
+      ? <LoaderGameActivity key={category} slug={slug} />
+      : <GameCategoryScreen key={category} category={category} />
+  }
   // #4391: сегмент, который занятием быть не может (`/games/Kids`, `/games/foo_bar`, рубрика), —
   // «не найдено» без запроса loader'а. Шлюз и loader пропускают только `[a-z0-9-]`: такой запрос
   // ушёл бы в общую 404-оболочку, и `useLoaderData` оставил бы пустой экран. То же дерево рисует

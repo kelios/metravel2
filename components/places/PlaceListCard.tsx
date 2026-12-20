@@ -26,6 +26,7 @@ const IS_WEB = Platform.OS === 'web';
 
 const PlaceListCard: React.FC<PlaceListCardProps> = ({
   title,
+  gamesSlot,
   imageUrl,
   placeholderColor,
   placeholderBlurhash,
@@ -262,6 +263,8 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
             compact={compact}
             styles={styles}
           />
+
+          {gamesSlot}
 
           {ratingSlot ? <View style={styles.ratingSlot}>{ratingSlot}</View> : null}
           {/* Без ряда действий ссылка на книгу — отдельная иконка; иначе она действие ряда/листа. */}

@@ -86,6 +86,17 @@ export default function NavigationIcon({
     )
   }
 
+  if (name === 'car') {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" style={style} {...getIconAccessibilityProps()}>
+        <Path d="M3 16.5 V12.5 L5.2 7.6 A2 2 0 0 1 7 6.5 H17 A2 2 0 0 1 18.8 7.6 L21 12.5 V16.5 Z M3.4 12.5 H20.6"
+          fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+        <Circle cx={7.5} cy={16.5} r={1.9} fill={color} />
+        <Circle cx={16.5} cy={16.5} r={1.9} fill={color} />
+      </Svg>
+    )
+  }
+
   if (name === 'bike') {
     return (
       <BikeIcon

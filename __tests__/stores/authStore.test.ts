@@ -965,6 +965,7 @@ describe('authStore', () => {
         expect(await useAuthStore.getState().logout({ serverAlreadyRevoked: true })).toBe(true);
       });
       expect(logoutApi).not.toHaveBeenCalled();
+      expect(mockUnregisterPushBeforeLogout).not.toHaveBeenCalled();
       expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, userId: null });
     });
 
@@ -980,6 +981,7 @@ describe('authStore', () => {
         await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
       });
       expect(logoutApi).toHaveBeenCalledTimes(1);
+      expect(mockUnregisterPushBeforeLogout).not.toHaveBeenCalled();
     });
   });
 

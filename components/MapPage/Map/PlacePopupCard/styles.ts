@@ -56,6 +56,18 @@ export const getStyles = (
   const bottomSheetHeroBasis = bp === 'narrow' ? '58%' : bp === 'compact' ? '62%' : '66%';
   const bottomSheetHeroMinHeight = bp === 'narrow' ? '46%' : bp === 'compact' ? '50%' : '54%';
 
+  const popupHeightCap = 'min(660px, 100dvh - 160px, var(--metravel-popup-max-h, 100dvh))';
+  const popupScrollStyle = (maxHeight: string) => Platform.OS === 'web'
+    ? ({
+        flexShrink: 1,
+        minHeight: 0,
+        maxHeight,
+        overflowY: 'auto',
+        WebkitOverflowScrolling: 'touch',
+        overscrollBehavior: 'contain',
+      } as any)
+    : {};
+
   return StyleSheet.create({
     container: {
       width: '100%',
@@ -139,16 +151,13 @@ export const getStyles = (
     // the photo stays pinned. The cap mirrors the CSS in utils/ensureLeafletCss.ts.
     popupSplitScroll: {
       width: '100%',
-      ...(Platform.OS === 'web'
-        ? ({
-            flexShrink: 1,
-            minHeight: 0,
-            maxHeight: `calc(min(660px, 100dvh - 160px, var(--metravel-popup-max-h, 100dvh)) - ${heroHeight > 0 ? heroHeight : 248}px)`,
-            overflowY: 'auto',
-            WebkitOverflowScrolling: 'touch',
-            overscrollBehavior: 'contain',
-          } as any)
-        : null),
+      ...popupScrollStyle(`calc(${popupHeightCap} - ${heroHeight > 0 ? heroHeight : 248}px)`),
+    },
+    // Without a hero, the entire card scrolls inside the same map-height cap.
+    popupScrollWithoutImage: popupScrollStyle(popupHeightCap),
+    gamesSlotReserve: {
+      height: DESIGN_TOKENS.touchTarget.minHeight,
+      flexShrink: 0,
     },
     splitContentPadding: {
       paddingHorizontal: horizontalPadding,

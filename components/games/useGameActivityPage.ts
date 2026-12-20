@@ -72,7 +72,9 @@ export function keepGameContent(pinned: GameActivity | null, next: GameActivity)
 export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoaderPayload) {
   const slug = parseGameActivitySlug(rawSlug)
   const known = Boolean(slug) && !isGameActivityNotFound(loader)
-  const catalog = useGameCatalog()
+  const catalog = useGameCatalog({
+    includeColoringSheets: known && !loader && slug?.startsWith('raskraska-') === true,
+  })
   const detail = useGameActivity(known ? slug ?? undefined : undefined)
   const shown = useRef<GameActivity | null>(null)
   const state = useMemo<GameActivityPageState>(() => {

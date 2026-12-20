@@ -427,6 +427,10 @@ const AASA_ROUTE_POLICY_CASES = Object.freeze([
   Object.freeze({ id: 'article-detail', path: '/article/123', allowed: true }),
   Object.freeze({ id: 'quest-detail', path: '/quests/warsaw/42', allowed: true }),
   Object.freeze({ id: 'map-root', path: '/map', allowed: true }),
+  Object.freeze({ id: 'games-root', path: '/games', allowed: true }),
+  Object.freeze({ id: 'game-detail', path: '/games/quiz-poland', allowed: true }),
+  Object.freeze({ id: 'game-category', path: '/games/print', allowed: true }),
+  Object.freeze({ id: 'game-deeper', path: '/games/quiz-poland/extra', allowed: false }),
   // SharedWebCredentials normalizes the root route's trailing slash. Requiring
   // /map to allow while /map/ denies is therefore impossible on Apple systems.
   Object.freeze({ id: 'map-root-trailing-slash', path: '/map/', allowed: true }),

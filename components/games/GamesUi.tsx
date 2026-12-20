@@ -21,6 +21,7 @@ export const GAME_KIND_LOOK: Record<GameActivityKind | 'quest', { icon: GameIcon
   deck: { icon: 'layers', tone: 'brand' },
   coloring: { icon: 'edit-3', tone: 'success' },
   'route-tasks': { icon: 'map-pin', tone: 'warning' },
+  bingo: { icon: 'check-square', tone: 'success' },
   quest: { icon: 'flag', tone: 'primary' },
 }
 
@@ -30,6 +31,7 @@ export const GAME_KIND_WORD_KEYS: Record<GameActivityKind | 'quest', string> = {
   'route-tasks': 'gamesStatic:slotWordRouteTasks',
   quiz: 'gamesStatic:slotWordQuiz',
   deck: 'gamesStatic:slotWordDeck',
+  bingo: 'gamesStatic:bingoKind',
   quest: 'gamesStatic:slotWordQuest',
 }
 

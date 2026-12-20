@@ -1,3 +1,5 @@
+import { gameMediaLocation } from '@/utils/games/gameMediaLocation'
+
 import { gameTwinKey, type GameActivity } from './gameActivity'
 
 // Обложки первого выпуска привязаны к той же паре, что и двойники каталога.
@@ -30,7 +32,7 @@ const illustrations: Partial<Record<string, { full: number; thumb: number }>> = 
 }
 
 export function gameCoverMedia(activity: GameActivity, size: 'full' | 'thumb' = 'thumb') {
-  const src = activity.coverUrl
+  const src = activity.coverUrl ? gameMediaLocation(activity.coverUrl) : null
   const source = src ? undefined : illustrations[gameTwinKey(activity)]?.[size]
   return { src, source, generated: src ? activity.coverOrigin === 'generated' : source != null }
 }

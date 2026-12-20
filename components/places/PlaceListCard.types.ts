@@ -23,6 +23,7 @@ export type ActionChip = {
 
 export type PlaceListCardProps = {
   title: string
+  gamesSlot?: React.ReactNode
   imageUrl?: string | null
   /**
    * Поля letterbox под `contain`-снимком заливает `dominant_color` из

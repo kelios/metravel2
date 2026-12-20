@@ -151,7 +151,7 @@ type Props = {
   /**
    * #4281: строка «В дорогу» (44 px) под действиями места — раскраска и задания этого
    * места. Рамку и контекст даёт владелец данных; карточка только ставит её в тело под
-   * фото, поэтому hero не сжимается, а без занятий строки нет вовсе.
+   * фото. Для этого места резерв не зависит от ответа; при пустом результате кнопки нет.
    */
   gamesSlot?: React.ReactNode;
   /**
@@ -980,7 +980,7 @@ const PlacePopupCard: React.FC<Props> = ({
         )}
       </View>
 
-      {gamesSlot}
+      {gamesSlot ? <View style={styles.gamesSlotReserve} testID="place-popup-games-reserve">{gamesSlot}</View> : null}
 
       {placeId != null ? (
         <>
@@ -1273,7 +1273,7 @@ const PlacePopupCard: React.FC<Props> = ({
             {sourcePagerSlot}
             {closeControl}
           </View>
-          <View style={styles.popupSplitScroll}>
+          <View style={styles.popupSplitScroll} testID="place-popup-scroll-body">
             <View style={styles.splitContentPadding}>
               {topInfoSlot}
             </View>
@@ -1308,7 +1308,11 @@ const PlacePopupCard: React.FC<Props> = ({
   const cardBody = (
     <View
       ref={setCardRootNode}
-      style={[styles.container, isBottomCardLayout ? null : { maxWidth: maxPopupWidth }]}
+      style={[
+        styles.container,
+        isBottomCardLayout ? null : { maxWidth: maxPopupWidth },
+        popupSplit && !imageUrl && Platform.OS === 'web' ? styles.popupScrollWithoutImage : null,
+      ]}
       {...(Platform.OS === 'web'
         ? ({
             onClick: stopWebPopupEvent,

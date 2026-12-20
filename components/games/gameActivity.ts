@@ -1,6 +1,7 @@
 import { WALK_DECK_TITLES } from '@/data/walkGames/deckTitles'
 import { ROAD_QUIZ_TITLES } from '@/data/walkGames/quizTitles'
 import { devWarn } from '@/utils/logger'
+import { parseRoadBingo } from './roadBingo'
 import { GAME_SLUG_PATTERN, manifestActivitySlug } from './gameActivityAddress'
 import type { ColoringSheet, GamesMediaManifest, ManifestActivityMeta } from './gamesMedia'
 
@@ -12,10 +13,10 @@ import type { ColoringSheet, GamesMediaManifest, ManifestActivityMeta } from './
  */
 
 /**
- * Виды, которые умеет эта сборка. В контракте их больше (`mini-game`, `bingo`, `hunt`):
+ * Виды, которые умеет эта сборка. В контракте их больше (`mini-game`, `hunt`):
  * вид попадает сюда вместе со своей механикой, до тех пор его занятия пропускаются.
  */
-export const GAME_ACTIVITY_KINDS = ['quiz', 'deck', 'coloring', 'route-tasks'] as const
+export const GAME_ACTIVITY_KINDS = ['quiz', 'deck', 'coloring', 'route-tasks', 'bingo'] as const
 export type GameActivityKind = (typeof GAME_ACTIVITY_KINDS)[number]
 
 export const GAME_AUDIENCES = ['kids', 'family', 'couple', 'friends', 'solo'] as const
@@ -90,7 +91,7 @@ export type GameActivity = {
 
 /** Версии содержания, которые умеет эта сборка. Содержание другой версии делает занятие недоступным. */
 const PAYLOAD_VERSIONS: Record<GameActivityKind, readonly number[]> = {
-  quiz: [1], deck: [1], coloring: [1], 'route-tasks': [1],
+  quiz: [1, 2], deck: [1], coloring: [1], 'route-tasks': [1], bingo: [1],
 }
 
 const LOCALE = /^[a-z]{2}$/
@@ -258,6 +259,7 @@ export function parseGameActivityDetail(value: unknown): GameActivity | null {
   if (payload ? !PAYLOAD_VERSIONS[activity.kind].includes(integer(payload.schemaVersion, 1) ?? 0) : activity.kind !== 'coloring') {
     return null
   }
+  if (activity.kind === 'bingo' && !parseRoadBingo(payload)) return null
   const sheets = payload && activity.kind === 'coloring' && Array.isArray(payload.sheets) ? payload.sheets.length : 0
   return { ...activity, payload, bindings: parseBindings(dto.bindings) ?? [], sheetCount: sheets > 0 ? sheets : null }
 }
@@ -388,13 +390,22 @@ function fromManifest(
   }))
 }
 
+const manifestTravelBinding = (travelId: number, label: string, travelSlug: string | null): GameActivityBinding[] =>
+  [{ targetType: 'travel', targetId: String(travelId), label, travelSlug, questCityId: null }]
+
+export function coloringSheetActivities(sheets: readonly ColoringSheet[]): GameActivity[] {
+  return sheets.map(sheet => fromManifest('coloring', sheet.id, {}, {
+    // Превью листов первого выпуска сгенерированы (решение владелицы 17.12.2026, #4302).
+    title: sheet.placeTitle, coverUrl: sheet.previewUrl, coverOrigin: 'generated',
+    printUrl: sheet.pdfUrl, printLocale: 'ru', bindings: manifestTravelBinding(sheet.travelId, sheet.placeTitle, null),
+  }, { sheet: true })).flatMap(activity => activity ?? [])
+}
+
 /**
  * Занятия из манифеста первого выпуска: викторины, колоды, задания маршрута, книжки и листы
  * раскраски (листы — когда загружен их индекс). Запись без названия пропускается.
  */
 export function manifestToGameActivities(manifest: GamesMediaManifest, sheets: readonly ColoringSheet[] = []): GameActivity[] {
-  const travel = (travelId: number, label: string, travelSlug: string | null): GameActivityBinding[] =>
-    [{ targetType: 'travel', targetId: String(travelId), label, travelSlug, questCityId: null }]
   return [
     ...manifest.quizzes.map(quiz => fromManifest('quiz', quiz.id, quiz.meta, { payloadUrl: quiz.dataUrl })),
     ...manifest.decks.map(deck => fromManifest('deck', deck.id, deck.meta, {
@@ -402,16 +413,12 @@ export function manifestToGameActivities(manifest: GamesMediaManifest, sheets: r
     })),
     ...manifest.routeTasks.map(edition => fromManifest('route-tasks', edition.id, {}, {
       title: edition.title, payloadUrl: edition.dataUrl,
-      bindings: travel(edition.travelId, edition.title, edition.travelSlug),
+      bindings: manifestTravelBinding(edition.travelId, edition.title, edition.travelSlug),
     })),
     ...manifest.collections.map(book => fromManifest('coloring', book.id, {}, {
       title: book.title, printUrl: book.pdfUrl, printLocale: 'ru', sheetCount: book.sheetCount,
     })),
-    ...sheets.map(sheet => fromManifest('coloring', sheet.id, {}, {
-      // Превью листов первого выпуска сгенерированы (решение владелицы 17.12.2026, #4302).
-      title: sheet.placeTitle, coverUrl: sheet.previewUrl, coverOrigin: 'generated',
-      printUrl: sheet.pdfUrl, printLocale: 'ru', bindings: travel(sheet.travelId, sheet.placeTitle, null),
-    }, { sheet: true })),
+    ...coloringSheetActivities(sheets),
   ].flatMap(activity => activity ?? [])
 }
 

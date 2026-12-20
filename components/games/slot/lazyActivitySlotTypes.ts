@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { ActivitySlotBodyVariant } from './ActivitySlotBody'
 import type { ActivitySlotPlacement, SlotTarget } from './slotPlacement'
 
@@ -12,5 +13,7 @@ export type LazyActivitySlotProps = {
    * или в конце карточки, и пустой резерв при «показать нечего» сдвинул бы больше, чем блок.
    */
   reserveHeight?: number
+  pendingFallback?: ReactNode
+  unavailableFallback?: ReactNode
   testID?: string
 }

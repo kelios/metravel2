@@ -41,13 +41,15 @@ export function slotKindList(kinds: readonly (GameActivityKind | 'quest')[], t: 
  * Ссылка «Все игры в дорогу» под блоком: общая для блока занятий, набора планировщика и
  * секции главной. `center` — у секции главной, где заголовок и карточки по центру.
  */
-export function SlotCatalogLink({ onPress, testID, center = false }: { onPress: () => void; testID: string; center?: boolean }) {
+export function SlotCatalogLink({ onPress, testID, center = false, href = GAMES_CATALOG_PATH, label: customLabel }: {
+  onPress?: () => void; testID: string; center?: boolean; href?: string; label?: string
+}) {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const label = t('gamesStatic:slotAllGames')
+  const label = customLabel ?? t('gamesStatic:slotAllGames')
   return (
     <LinkPressable
-      href={GAMES_CATALOG_PATH as Href}
+      href={href as Href}
       onPress={onPress}
       style={[styles.catalog, center && styles.catalogCenter]}
       accessibilityLabel={label}

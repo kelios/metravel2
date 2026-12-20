@@ -20,6 +20,7 @@ const GROUP_MODULES = [
   'screens/tabs/questCatalogNarrowedModules.ts',
   'screens/tabs/questCatalogGeoModules.ts',
   'components/games/slot/gamesEmbedModules.ts',
+  'components/games/gameInteractiveModules.web.ts',
 ]
 
 const SOURCE_DIRS = ['app', 'components', 'context', 'hooks', 'screens', 'utils', 'api']
@@ -80,10 +81,12 @@ describe('lazy chunk groups (#3847)', () => {
     expect(offenders).toEqual([])
   })
 
-  it('the web-only games embed group is loaded only from web files', () => {
-    // `gamesEmbedModules` re-exports `.web` surfaces (#4282, #4283): an `import()` from a
-    // shared or native file would put them into the native bundle.
-    const group = stripExtension(path.join(root, 'components/games/slot/gamesEmbedModules.ts'))
+  it.each([
+    'components/games/slot/gamesEmbedModules.ts',
+    'components/games/gameInteractiveModules.web.ts',
+  ])('%s is loaded only from web files', (groupFile) => {
+    // A shared or native import would put web-only surfaces into the native bundle.
+    const group = stripExtension(path.join(root, groupFile))
     const offenders: string[] = []
     for (const file of SOURCE_DIRS.flatMap((dir) => walk(path.join(root, dir)))) {
       if (/\.web\.(ts|tsx)$/.test(file)) continue

@@ -36,7 +36,7 @@ const TITLE_KEYS: Record<ActivitySlotPlacement, string> = {
 }
 
 /** Квест города в блоке — одна строка-переход; подбор и адрес даёт страница. */
-export type ActivitySlotQuest = { label: string; href: string; onPress: () => void }
+export type ActivitySlotQuest = { label: string; note: string; href: string; onPress: () => void }
 
 type Entry = ActivitySlotEntry<ActivitySlotQuest>
 
@@ -115,7 +115,7 @@ export default function ActivitySlotSection({
           key="quest"
           kind="quest"
           title={item.quest.label}
-          note={t('gamesStatic:slotKindQuest')}
+          note={item.quest.note}
           href={item.quest.href}
           accessibilityLabel={slotOpenLabel(item.quest.label, t)}
           linkTestID="travel-in-trip-quest"
@@ -167,6 +167,9 @@ export default function ActivitySlotSection({
         ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.railTrack}>{items}</ScrollView>
         : items}
       {catalogLink}
+      {placement === 'article_bottom' && kinds.includes('coloring') && (
+        <SlotCatalogLink href="/games/print" label={t('gamesStatic:categories.print.title')} testID="travel-in-trip-print" />
+      )}
     </View>
   )
 }

@@ -151,6 +151,20 @@ describe('PlacePopupCard', () => {
     });
   });
 
+  it('keeps the games row reserve fixed across pending, ready and empty results (#4412)', async () => {
+    const tree = renderer.createRoot();
+    const card = (gamesSlot?: React.ReactNode) => (
+      <PlacePopupCard colors={mockColors} title="Тестовое место" popupSplit gamesSlot={gamesSlot} />
+    );
+    const reserve = () => getOnlyHost(tree.container, (node: any) => node.props?.testID === 'place-popup-games-reserve');
+    for (const result of [null, 'В дорогу: раскраска', null]) {
+      await React.act(async () => tree.render(card(<>{result}</>)));
+      expect(StyleSheet.flatten(reserve().props.style)).toEqual(expect.objectContaining({ height: 44, flexShrink: 0 }));
+    }
+    await React.act(async () => tree.render(card()));
+    expect(tree.container.queryAll((node: any) => node.props?.testID === 'place-popup-games-reserve')).toHaveLength(0);
+  });
+
   it('passes actual popup hero dimensions to ImageCardMedia on web with contain fit and blur backdrop', async () => {
     await React.act(() => {
       renderer.createRoot().render(

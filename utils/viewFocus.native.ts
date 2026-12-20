@@ -14,7 +14,7 @@ export function focusView(ref: ViewRef, _options: { preventScroll?: boolean } = 
 }
 
 /**
- * Прокрутку к узлу на native ведёт владелец `ScrollView` экрана; у игр своего
- * нативного экрана пока нет (#4276), поэтому здесь ничего не делается.
+ * Прокрутку к узлу на native ведёт владелец `ScrollView` экрана, поэтому
+ * этот адаптер меняет только фокус средств доступности.
  */
 export function revealView(_ref: ViewRef, _options: { block: 'start' | 'nearest'; scrollMarginBottom?: string }): void {}

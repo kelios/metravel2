@@ -25,6 +25,22 @@ const ADVENT_OG_IMAGE_PATH = '/og/advent.jpg';
 const SOCIAL_IMAGE_WIDTH = 1200;
 const SOCIAL_IMAGE_HEIGHT = 630;
 
+// SSR owns the document/data for these reserved dynamic segments. Keep their static
+// strings here, but don't ask the shell postprocessor to invent files from '/'.
+const GAME_CATEGORY_SEO = Object.freeze([
+  ['kids', 'gamesStatic:categories.kids.title', 'gamesStatic:categories.kids.description'],
+  ['couples', 'gamesStatic:categories.couples.title', 'gamesStatic:categories.couples.description'],
+  ['friends', 'gamesStatic:categories.friends.title', 'gamesStatic:categories.friends.description'],
+  ['car', 'gamesStatic:categories.car.title', 'gamesStatic:categories.car.description'],
+  ['walk', 'gamesStatic:categories.walk.title', 'gamesStatic:categories.walk.description'],
+  ['print', 'gamesStatic:categories.print.title', 'gamesStatic:categories.print.description'],
+].map(([category, titleKey, descriptionKey]) => ({
+  route: `/games/${category}`,
+  titleKey,
+  descriptionKey,
+  breadcrumbKey: titleKey,
+})));
+
 const STATIC_ROUTE_SEO = Object.freeze([
   {
     route: '/',
@@ -309,7 +325,7 @@ function requireText(value, what) {
  *   `readRequiredRuTranslation`, маршрут — `translate` из `@/i18n`.
  */
 function resolveStaticRouteSeo(route, t) {
-  const entry = STATIC_ROUTE_SEO.find((item) => item.route === route);
+  const entry = STATIC_ROUTE_SEO.find((item) => item.route === route) || GAME_CATEGORY_SEO.find((item) => item.route === route);
   if (!entry) return null;
   const read = (literal, key, what) => (key ? requireText(t(key), `${what} (${key})`) : requireText(literal, what));
   const title = read(entry.title, entry.titleKey, `${route} title`);

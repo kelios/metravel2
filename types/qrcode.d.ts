@@ -12,6 +12,11 @@ declare module 'qrcode' {
     scale?: number;
   }
 
+  export function create(
+    text: string,
+    options?: Pick<QRCodeOptions, 'errorCorrectionLevel'>
+  ): { modules: { size: number; get(row: number, column: number): number } };
+
   export function toDataURL(
     text: string,
     options?: QRCodeOptions

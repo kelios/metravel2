@@ -88,12 +88,16 @@ describe('the «В дорогу» panel frame of an article (#4275)', () => {
     })
   })
 
-  it('adds the city quest as one row and reports its click with the block as the source', async () => {
-    await renderPanel({ id: 201, slug: 'nesvizh-i-mir' }, [quest('nesvizh-castle')])
+  it('puts a long place name and quest count on separate lines, and reports the click source (#4421)', async () => {
+    const cityName = 'урочище Вялое (Налибокская пуща)'
+    const match = quest('nesvizh-castle')
+    await renderPanel({ id: 201, slug: 'nesvizh-i-mir' }, [{ ...match, quest: { ...match.quest, city_name: cityName } }])
 
     await fireEvent.press(await screen.findByTestId('in-trip-quest'))
 
-    expect(mockSection.mock.calls.at(-1)?.[0].quest).toMatchObject({ href: '/quests/11/nesvizh-castle' })
+    expect(mockSection.mock.calls.at(-1)?.[0].quest).toMatchObject({
+      href: '/quests/11/nesvizh-castle', label: cityName, note: 'Квесты: 1',
+    })
     expect(trackQuestCardClicked).toHaveBeenCalledWith({
       source: 'travel_detail_in_trip',
       questId: 'nesvizh-castle',

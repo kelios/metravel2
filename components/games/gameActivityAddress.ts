@@ -1,23 +1,13 @@
 /**
- * Адрес занятия `/games/<slug>` (#4272): чистые правила без импортов — их читают и экран,
+ * Адрес занятия `/games/<slug>` (#4272): чистые правила — их читают и экран,
  * и серверный loader, и хаб.
  */
 
-/** Формат `slug` каталога; тот же шаблон проверяет бэкенд (`games/constants.py`, `SLUG_PATTERN`). */
-export const GAME_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const SLUG_MAX_LENGTH = 100
+import {
+  GAME_CATEGORY_SLUGS, GAME_RESERVED_SLUGS, GAME_SLUG_MAX_LENGTH, GAME_SLUG_PATTERN,
+} from '@/utils/games/gameRoutePath'
 
-/**
- * Слова пространства `/games/<name>`, которые не бывают адресом занятия. Один список с бэкендом:
- * `metravel/games/constants.py` → `RESERVED_SLUGS` (рубрики `CATEGORY_SLUGS`, маршрут API `for` и
- * остальные значения перечислений). Страницы рубрик — #4271/#4273; до них такой адрес — «не найдено».
- */
-export const GAME_CATEGORY_SLUGS = ['kids', 'couples', 'friends', 'car', 'walk', 'print'] as const
-export const GAME_RESERVED_SLUGS: ReadonlySet<string> = new Set([
-  ...GAME_CATEGORY_SLUGS,
-  'for',
-  'family', 'couple', 'solo', 'museum', 'home', 'waiting',
-])
+export { GAME_CATEGORY_SLUGS, GAME_RESERVED_SLUGS, GAME_SLUG_PATTERN }
 
 /**
  * Публичные адреса занятий первого выпуска, пока они живут только в манифесте. Те же значения
@@ -48,7 +38,7 @@ export function manifestActivitySlug(kind: string, legacyId: string, { sheet = f
  */
 export function parseGameActivitySlug(value: unknown): string | null {
   const raw = Array.isArray(value) ? value[0] : value
-  if (typeof raw !== 'string' || raw.length === 0 || raw.length > SLUG_MAX_LENGTH) return null
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > GAME_SLUG_MAX_LENGTH) return null
   if (!GAME_SLUG_PATTERN.test(raw) || GAME_RESERVED_SLUGS.has(raw)) return null
   return raw
 }

@@ -8,3 +8,12 @@ import { startBrowserFileDownload } from '@/utils/externalLinks'
 export async function startGameFileAction(url: string): Promise<boolean> {
   return startBrowserFileDownload(new URL(url, window.location.origin).href)
 }
+
+// Web keeps the existing PDF download; browsers already print from their own PDF viewer.
+export function isGameFilePrintAvailable(): boolean {
+  return false
+}
+
+export async function startGamePrintAction(_url: string): Promise<boolean> {
+  return false
+}

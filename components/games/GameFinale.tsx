@@ -43,7 +43,7 @@ export function GameNextStepRow({ step }: { step: GameNextStep }) {
 }
 
 /** Таблица очков по игрокам; победитель назван словом, а не только цветом. */
-function Scoreboard({ scores }: { scores: readonly number[] }) {
+function Scoreboard({ scores, label }: { scores: readonly number[]; label: 'team' | 'player' }) {
   const { t } = useTranslation()
   const leaders = gameLeaders(scores)
   return (
@@ -51,7 +51,9 @@ function Scoreboard({ scores }: { scores: readonly number[] }) {
       <Heading level={2} style={styles.nextTitle}>{t('gamesStatic:scoreboardTitle')}</Heading>
       {scores.map((score, player) => (
         <View key={player} style={styles.scoreRow}>
-          <GamePlayerBadge player={player} />
+          {label === 'team'
+            ? <Body variant="strong">{t('gamesStatic:quizTeamName', { number: formatInteger(player + 1) })}</Body>
+            : <GamePlayerBadge player={player} />}
           <Body variant="strong">{t('gamesStatic:scorePlayer', { value1: formatInteger(score) })}</Body>
           {leaders.includes(player) && <Body variant="small" muted>{t('gamesStatic:scoreboardLeader')}</Body>}
         </View>
@@ -65,13 +67,14 @@ function Scoreboard({ scores }: { scores: readonly number[] }) {
  * дальше», «Сыграть ещё раз», «Поделиться» и ссылка «Все игры в дорогу». «Сыграть ещё раз» —
  * главное действие, когда шага нет. Тихий режим — без «Поделиться».
  */
-export default function GameFinale({ activity, title, summary, result, scores, nextStep, onReplay, actionsRef }: {
+export default function GameFinale({ activity, title, summary, result, scores, scoreLabel = 'player', nextStep, onReplay, actionsRef }: {
   activity: GameActivity
   title: string
   summary: string
   result: GameResult
   /** Очки по игрокам; `null` — играли одним экраном. */
   scores: readonly number[] | null
+  scoreLabel?: 'team' | 'player'
   nextStep: GameNextStep | null
   onReplay: () => void
   /** Ряд действий — цель прокрутки над нижней панелью (#4295). */
@@ -93,7 +96,7 @@ export default function GameFinale({ activity, title, summary, result, scores, n
           <Body variant="large">{summary}</Body>
         </View>
       </View>
-      {scores && <Scoreboard scores={scores} />}
+      {scores && <Scoreboard scores={scores} label={scoreLabel} />}
       {nextStep && <GameNextStepRow step={nextStep} />}
       <View ref={actionsRef} style={styles.actions}>
         <Button

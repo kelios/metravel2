@@ -15,13 +15,14 @@ const ActivitySlotBody = lazy(() => Promise.resolve(import('./gamesEmbedModules'
  * поверхности есть контекст. Показать нечего, тихий контекст или сбой — рамка исчезает
  * целиком и места не держит.
  */
-function LazyActivitySlot({ target, placement, variant, pageLocale = null, reserveHeight = 0, testID }: LazyActivitySlotProps) {
+function LazyActivitySlot({ target, placement, variant, pageLocale = null, reserveHeight = 0, pendingFallback, unavailableFallback = null, testID }: LazyActivitySlotProps) {
   const key = target ? `${placement}:${target.type}:${target.id}` : null
   const [unavailableKey, setUnavailableKey] = useState<string | null>(null)
   const onUnavailable = useCallback(() => setUnavailableKey(key), [key])
-  if (!target || key === unavailableKey) return null
+  if (!target) return null
+  if (key === unavailableKey) return unavailableFallback
 
-  const reserve = reserveHeight > 0 ? <View style={{ minHeight: reserveHeight }} /> : null
+  const reserve = pendingFallback ?? (reserveHeight > 0 ? <View style={{ minHeight: reserveHeight }} /> : null)
 
   return (
     <View testID={testID ?? `activity-slot-frame-${placement}`}>

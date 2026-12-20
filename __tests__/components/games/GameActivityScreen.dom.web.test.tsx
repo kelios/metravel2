@@ -44,6 +44,7 @@ jest.mock('@/components/layout/bottomChromeInset', () => ({
 }))
 jest.mock('@/components/ui/LinkPressable', () => ({ href, children }: { href: string; children: React.ReactNode }) =>
   require('react').createElement('a', { href }, children))
+jest.mock('@/utils/games/gameMediaLocation', () => jest.requireActual('@/utils/games/gameMediaLocation.web'))
 jest.mock('@/components/ui/ImageCardMedia', () => ({ src, alt }: { src: string; alt: string }) =>
   require('react').createElement('img', { src, alt }))
 jest.mock('@/components/games/GamesPdfButton', () => (props: Record<string, unknown>) => {

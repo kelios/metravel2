@@ -46,6 +46,9 @@ const CORRECTED_COMPONENTS = [
   { '/': '/map', caseSensitive: true },
   { '/': '/user/*/?*', exclude: true, caseSensitive: true },
   { '/': '/user/?*', caseSensitive: true },
+  { '/': '/games/*/?*', exclude: true, caseSensitive: true },
+  { '/': '/games/?*', caseSensitive: true },
+  { '/': '/games', caseSensitive: true },
 ];
 
 function validDocument(overrides = {}) {

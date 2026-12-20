@@ -35,6 +35,7 @@ export type CatalogPlace = TravelCoords & {
   relatedTravelId: number | null
   /** Exact article point supplied by the catalog, distinct from the grouped place id. */
   sourcePointId?: number | null
+  activitiesCount?: number
   title: string
   category: string
   categoryId: number | null
@@ -82,6 +83,7 @@ type RawCatalogItem = {
   id?: unknown
   place_id?: unknown
   source_count?: unknown
+  activities_count?: unknown
   travel_id?: unknown
   primary_source?: { travel_id?: unknown; point_id?: unknown } | null
   urlTravel?: unknown
@@ -345,8 +347,12 @@ const mapCatalogItem = (raw: unknown): CatalogPlace | null => {
   // `thumb_url`, которой в манифесте нет (#1208).
   indexMediaImage(mediaEntry, [thumbUrl, landscapeUrl])
 
+  const count = item.activities_count
+  const activitiesCount = typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined
+
   return {
     ...placeFields,
+    ...(activitiesCount !== undefined ? { activitiesCount } : {}),
     id,
     travelId,
     relatedTravelId: travelId,

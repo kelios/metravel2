@@ -95,6 +95,15 @@ jest.mock('@/components/travel/details/sections/TravelPeerBadgePrompt', () => {
   }
 })
 
+// This suite verifies the article shell, not the separate widgets' renderers.
+// Mock the lazy barrel itself so untouched re-exports (e.g. author's medals)
+// do not cold-load their dependency graph inside the first timed render.
+jest.mock('@/components/travel/details/travelPageDeferredWidgets', () => ({
+  TravelInTripPanel: require('@/components/travel/details/sections/TravelInTripPanel'),
+  TravelPeerBadgePrompt: require('@/components/travel/details/sections/TravelPeerBadgePrompt'),
+  TravelArticleNextAction: () => null,
+}))
+
 jest.mock('@/components/travel/details/sections/LazyYouTubeSection', () => ({
   LazyYouTube: ({ url }: { url: string }) => {
     const { Text } = require('react-native')

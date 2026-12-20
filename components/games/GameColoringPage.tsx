@@ -7,6 +7,7 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import type { GameSource } from '@/utils/gameAnalytics'
 import { GameNextStepRow } from './GameFinale'
 import GameIntro from './GameIntro'
+import GameColoringTool from './GameColoringTool'
 import GamesPdfButton from './GamesPdfButton'
 import type { GameActivity } from './gameActivity'
 import type { GameNextStep } from './gameNextStep'
@@ -26,6 +27,7 @@ export default function GameColoringPage({ activity, source, nextStep }: {
     <View style={styles.page}>
       <GameIntro activity={activity}>
         {book && <Body muted>{t('gamesStatic:bookFormat', { count: formatInteger(activity.sheetCount ?? 0) })}</Body>}
+        {!book && <GameColoringTool legacyId={activity.legacyId} coverUrl={activity.coverUrl} />}
         {activity.printUrl && (
           <GamesPdfButton
             url={activity.printUrl}

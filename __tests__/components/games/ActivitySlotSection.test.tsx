@@ -64,13 +64,13 @@ const card = {
 const json = (body: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => body })
 const firstRelease = () => mockFetch.mockImplementation(async (path: string) => {
   if (path.endsWith('/manifest.json')) return json(manifest)
-  if (path === manifest.coloringIndexUrl) return json(sheets)
+  if (new URL(path).pathname === manifest.coloringIndexUrl) return json(sheets)
   throw new Error(`no file ${path}`)
 })
 
 const onUnavailable = jest.fn()
 const questPress = jest.fn()
-const quest = { label: 'Несвиж: 2 бесплатных квеста-прогулки', href: '/quests/nesvizh', onPress: questPress }
+const quest = { label: 'Несвиж', note: 'Квесты: 2', href: '/quests/nesvizh', onPress: questPress }
 
 function renderSection(travel: { id: number; activities_count?: number }, withQuest = false) {
   const client = new QueryClient()

@@ -18,14 +18,26 @@ const mockEdition = {
   locale: 'ru' as const,
   questions: [{ id: 'one', prompt: mockPrompt, choices: mockChoices, correctChoiceId: 'warsaw' }],
 }
+const mockV2Levels = ['age-8-10', 'age-11-14', 'adult']
+const mockV2Edition = {
+  ...mockEdition,
+  levels: mockV2Levels,
+  questions: mockV2Levels.flatMap(level => Array.from({ length: 11 }, (_, i) => ({
+    ...mockEdition.questions[0], id: `${level}-${i}`, level, prompt: `${level} question ${i}`,
+    followUp: { kind: 'travel', href: '/travels/krakow' },
+  }))),
+}
 let mockQuizNote: string
 
 jest.mock('@/components/games/useGameActivities', () => ({
-  useRoadQuiz: (quiz: { legacyId: string } | undefined) => ({
-    data: !quiz ? undefined : quiz.legacyId === 'world' ? { ...mockEdition, title: 'Мир' } : mockEdition,
+  useRoadQuiz: (quiz: { legacyId: string; payloadUrl?: string } | undefined) => ({
+    data: !quiz ? undefined : quiz.legacyId === 'world' ? { ...mockEdition, title: 'Мир' }
+      : quiz.payloadUrl?.startsWith('/quiz-') ? mockV2Edition : mockEdition,
   }),
 }))
-jest.mock('@/components/ui/LinkPressable', () => () => null)
+jest.mock('@/components/ui/LinkPressable', () => ({ href, children }: { href: string; children: React.ReactNode }) =>
+  require('react').createElement('a', { href }, children),
+)
 // Вход в аккаунт включает синхронизацию с сервером (#4404) — её проверяет свой набор.
 jest.mock('@/utils/games/gameProgressSync', () => ({ acquireGameProgressSync: () => () => undefined }))
 const mockConfirm = jest.fn()
@@ -40,7 +52,8 @@ jest.mock('@/i18n/LocaleProvider', () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, unknown>) => key === 'gamesStatic:quizNote' ? mockQuizNote
       // Строка очков игрока подставляется настоящей: параметр вызова обязан совпасть с её плейсхолдером.
-      : key === 'gamesStatic:scorePlayer' ? mockRu.scorePlayer.replace(/\{\{(\w+)\}\}/g, (raw, name: string) => String(params?.[name] ?? raw))
+      : key === 'gamesStatic:quizTeamName' ? mockRu.quizTeamName.replace('{{number}}', String(params?.number ?? ''))
+        : key === 'gamesStatic:scorePlayer' ? mockRu.scorePlayer.replace(/\{\{(\w+)\}\}/g, (raw, name: string) => String(params?.[name] ?? raw))
         : key,
   }),
 }))
@@ -321,4 +334,48 @@ describe('play modes of the round (#4272, games-round.md → 2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:quizResults' }))
     expect(screen.getByTestId('game-finale').textContent).toContain('gamesStatic:scoreboardLeader')
   })
+})
+
+it('restores a v2 level and its question/choice order without revealing the next step early', () => {
+  progressStore.setState({ byOwner: {} })
+  HTMLElement.prototype.scrollIntoView = () => undefined
+  const { render, screen, fireEvent } = testDom
+  const props = { quiz: quizActivity('poland', '/quiz-test-order.json') }
+  const firstRender = render(createElement(RoadQuizScreen, props))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:quizLevelAdult' }))
+  const prompt = screen.getByRole('heading', { name: /^adult question/ }).textContent
+  const options = () => screen.getAllByRole('button').map(button => button.textContent).filter(text => text === 'Краков' || text === 'Варшава')
+  const order = options()
+  expect(order).toHaveLength(2)
+  expect(screen.queryByRole('link', { name: 'gamesStatic:quizReadArticle' })).toBeNull()
+  firstRender.unmount()
+  render(createElement(RoadQuizScreen, props))
+  expect(screen.getByRole('heading', { name: prompt! })).toBeTruthy()
+  expect(options()).toEqual(order)
+  fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
+  expect(screen.getByRole('link', { name: 'gamesStatic:quizReadArticle' }).getAttribute('href')).toBe('/travels/krakow')
+})
+
+it('allows the passenger to reveal choices and credit multiple teams in a v2 round', () => {
+  progressStore.setState({ byOwner: {} })
+  HTMLElement.prototype.scrollIntoView = () => undefined
+  const { render, screen, fireEvent, within } = testDom
+  render(createElement(RoadQuizScreen, {
+    quiz: quizActivity('poland', '/quiz-team-test.json'),
+    play: { mode: 'aloud', players: 2 },
+  }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:quizLevel8To10' }))
+  expect(screen.queryByText('Варшава')).toBeNull()
+  for (let index = 0; index < 10; index++) {
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:showChoices' }))
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:showAnswer' }))
+    if (index < 2) fireEvent.click(screen.getByRole('button', { name: 'Команда 1' }))
+    if (index === 0) fireEvent.click(screen.getByRole('button', { name: 'Команда 2' }))
+    fireEvent.click(screen.getByRole('button', { name: index === 9 ? 'gamesStatic:quizResults' : 'gamesStatic:quizNext' }))
+  }
+  const result = within(screen.getByTestId('game-scoreboard'))
+  expect(result.getByText('Команда 1')).toBeTruthy()
+  expect(result.getByText('Команда 2')).toBeTruthy()
+  expect(result.getByText('Верных ответов: 2')).toBeTruthy()
+  expect(result.getByText('Верных ответов: 1')).toBeTruthy()
 })

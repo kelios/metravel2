@@ -212,9 +212,19 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const page = await context.newPage()
       await page.goto('/games', { waitUntil: 'domcontentloaded' })
       await expect(page.getByRole('link', { name: /Польша/ }).first()).toBeVisible()
-      if (viewport.width === 390) await expect(page.getByTestId('screen-header-title')).toHaveText('Игры и викторины')
+      if (viewport.width === 390) await expect(page.getByTestId('screen-header-title')).toHaveText('Игры и занятия в поездке')
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Игры и викторины')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Игры и занятия в поездке')
+      await page.getByRole('button', { name: 'В машине', exact: true }).click()
+      await expect(page.getByText('Найдено: 1', { exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Без интернета', exact: true })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Малыши 3–7', exact: true }).click()
+      await expect(page.getByText('Найдено: 0', { exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'На прогулке', exact: true })).toHaveCount(2)
+      await expect(page.getByRole('button', { name: 'Распечатать', exact: true })).toHaveCount(2)
+      await page.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click()
+      await expect(page.getByText('Найдено: 2', { exact: true })).toBeVisible()
+
     } finally { await context.close() }
   })
 }

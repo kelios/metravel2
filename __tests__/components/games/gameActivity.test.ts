@@ -63,7 +63,7 @@ describe('game activity from the catalog API (#4267)', () => {
   })
 
   it.each([
-    ['a kind this build cannot play', { kind: 'bingo' }],
+    ['a kind this build cannot play', { kind: 'hunt' }],
     ['a kind outside the contract', { kind: 'puzzle' }],
     ['a mechanic of a mini-game', { engine: 'memory' }],
     ['a slug that is not an address', { slug: 'Quiz Belarus' }],
@@ -138,7 +138,7 @@ describe('game activity from the catalog API (#4267)', () => {
   })
 
   it('treats an activity with content of an unknown version as unavailable', () => {
-    expect(parseGameActivityDetail({ ...card, payload: { schemaVersion: 2 }, bindings: [] })).toBeNull()
+    expect(parseGameActivityDetail({ ...card, payload: { schemaVersion: 3 }, bindings: [] })).toBeNull()
     expect(parseGameActivityDetail({ ...card, payload: { questions: [] }, bindings: [] })).toBeNull()
     // Викторина без содержания не играется; лист раскраски целиком состоит из файла.
     expect(parseGameActivityDetail({ ...card, payload: null, bindings: [] })).toBeNull()

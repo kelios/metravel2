@@ -10,6 +10,7 @@ import { render } from '@testing-library/react-native'
 
 let mockSlug: string | string[] | undefined
 const mockUseLoaderData = jest.fn()
+const mockCategoryScreens: unknown[] = []
 const mockScreens: { slug: unknown; loaderData: unknown }[] = []
 
 jest.mock('expo-router', () => ({
@@ -25,6 +26,11 @@ jest.mock('@/components/games/GameActivityScreen', () => ({
   },
 }))
 
+jest.mock('@/components/games/GameCategoryScreen', () => ({
+  __esModule: true,
+  default: (props: unknown) => { mockCategoryScreens.push(props); return null },
+}))
+
 const Route = require('@/app/(tabs)/games/[slug].web').default as React.ComponentType
 const previousSsr = process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR
 
@@ -35,13 +41,14 @@ afterAll(() => {
   process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR = previousSsr
 })
 beforeEach(() => {
+  mockCategoryScreens.length = 0
   mockScreens.length = 0
   mockUseLoaderData.mockReset()
   mockUseLoaderData.mockReturnValue(null)
 })
 
 describe('game activity route for a segment that cannot be an activity (#4391)', () => {
-  it.each(['Kids', 'QUIZ-BELARUS', 'Quiz-Belarus', 'foo_bar', 'kids', '[slug]'])(
+  it.each(['Kids', 'QUIZ-BELARUS', 'Quiz-Belarus', 'foo_bar', 'museum', '[slug]'])(
     '%s renders «not found» without asking the loader',
     async (segment) => {
       mockSlug = segment
@@ -50,6 +57,15 @@ describe('game activity route for a segment that cannot be an activity (#4391)',
       expect(mockScreens.at(-1)).toEqual({ slug: segment, loaderData: { kind: 'not_found', slug: segment } })
     },
   )
+
+  it('renders the reserved category without treating it as an activity', async () => {
+    const data = { kind: 'category', activities: [], available: true }
+    mockUseLoaderData.mockReturnValue(data)
+    mockSlug = 'kids'
+    await render(<Route />)
+    expect(mockCategoryScreens).toEqual([{ category: 'kids', loaderData: data }])
+    expect(mockScreens).toEqual([])
+  })
 
   it('cuts an overlong segment in the marker to the slug length', async () => {
     mockSlug = 'A'.repeat(300)

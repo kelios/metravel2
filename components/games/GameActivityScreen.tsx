@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather'
 import { useLocalSearchParams } from 'expo-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
@@ -21,6 +21,7 @@ import GameColoringPage from './GameColoringPage'
 import { GAME_PAGE_MAX_WIDTH } from './GameIntro'
 import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
 import GamePlayPage from './GamePlayPage'
+import GameRoadBingoPage from './GameRoadBingoRuntime'
 import GameRouteTasksPage from './GameRouteTasksPage'
 import type { GameActivity } from './gameActivity'
 import { parseGameEntry, type GameEntry } from './gameActivityAddress'
@@ -53,6 +54,7 @@ function GameActivityBody({ activity, entry, catalog }: {
   activity: GameActivity; entry: GameEntry | null; catalog: GameActivity[] | undefined
 }) {
   // Источник входа: из адреса (каталог, статья), иначе по `referrer` загрузки документа.
+  const { t } = useTranslation()
   const [source] = useState<GameSource>(() => entry?.source ?? gameEntrySource())
   const nextStep = useMemo(() => pickGameNextStep(activity, entry, catalog), [activity, entry, catalog])
   const seo = gameActivitySeo(activity)
@@ -77,7 +79,12 @@ function GameActivityBody({ activity, entry, catalog }: {
       />
       {activity.kind === 'quiz' || activity.kind === 'deck' ? <GamePlayPage activity={activity} source={source} nextStep={nextStep} />
         : activity.kind === 'coloring' ? <GameColoringPage activity={activity} source={source} nextStep={nextStep} />
-          : <GameRouteTasksPage activity={activity} />}
+          : activity.kind === 'bingo' ? (
+            <Suspense fallback={<Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}>
+              <GameRoadBingoPage key={activity.edition} activity={activity} source={source} />
+            </Suspense>
+          )
+            : <GameRouteTasksPage activity={activity} />}
     </>
   )
 }

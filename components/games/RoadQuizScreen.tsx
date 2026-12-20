@@ -1,9 +1,12 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useEffect, useRef, useState } from 'react'
+import type { Href } from 'expo-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewInstance } from 'react-native'
 
 import type { ActionListSheetItem } from '@/components/ui/ActionListSheet'
 import Button from '@/components/ui/Button'
+import ImageCardMedia from '@/components/ui/ImageCardMedia'
+import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -19,8 +22,8 @@ import GameRoundFrame from './GameRoundFrame'
 import { gameEditionKey, gameProgressKey, gameTwinKey, type GameActivity } from './gameActivity'
 import type { GameNextStep } from './gameNextStep'
 import { DEFAULT_GAME_PLAY, playerForQuestion, type GamePlaySettings } from './gamePlayMode'
-import type { QuizQuestion } from './gamesMedia'
-import { advanceQuizRound, answerQuizQuestion, initialQuizRound, restoreQuizRound } from './quizRound'
+import type { QuizLevel, QuizQuestion } from './gamesMedia'
+import { advanceQuizRound, answerQuizQuestion, initialQuizRound, newQuizOrder, orderedQuizQuestions, readQuizOrder, restoreQuizRound, type QuizRoundState } from './quizRound'
 import { useGameProgressOwner } from './useGameProgressOwner'
 import { useGameRunAnalytics } from './useGameRunAnalytics'
 import { useGameSession } from './useGameSession'
@@ -93,23 +96,38 @@ function QuizChoice({ label, size, onPress }: { label: string; size: number; onP
   )
 }
 
-function QuizRound({ quiz, title, questions, locale, source, owner, play, nextStep, onExit, menu, onComplete }: Required<Omit<QuizRoundProps, 'quiz'>> & {
-  quiz: GameActivity; title: string; questions: QuizQuestion[]; locale: string; owner: string
+const LEVEL_LABEL = {
+  'age-8-10': 'gamesStatic:quizLevel8To10',
+  'age-11-14': 'gamesStatic:quizLevel11To14',
+  adult: 'gamesStatic:quizLevelAdult',
+} as const
+
+function QuizRound({ quiz, title, pool, levels, locale, source, owner, play, nextStep, onExit, menu, onComplete }: Required<Omit<QuizRoundProps, 'quiz'>> & {
+  quiz: GameActivity; title: string; pool: QuizQuestion[]; levels: readonly QuizLevel[] | undefined; locale: string; owner: string
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const { width } = useWindowDimensions()
   const edition = gameEditionKey(quiz)
-  const [round, setRound, recordCompletion] = useGameSession(
+  const [round, setRound, recordCompletion] = useGameSession<QuizRoundState>(
     { owner, key: gameProgressKey(quiz), edition },
-    stored => restoreQuizRound(stored, questions),
+    stored => {
+      if (!levels) return restoreQuizRound(stored, pool)
+      const order = readQuizOrder(stored, levels)
+      if (!order) return null
+      const progress = restoreQuizRound(stored, orderedQuizQuestions(pool, order))
+      return progress ? { ...progress, order } : null
+    },
     () => initialQuizRound,
   )
   const questionRef = useRef<ViewInstance>(null)
   const [actionRef, revealAction] = useRevealGameAction()
   const analytics = useGameRunAnalytics({ activityId: quiz.id, kind: 'quiz', source }, edition, round.index > 0 || round.answer !== null)
+  const questions = useMemo(() => round.order ? orderedQuizQuestions(pool, round.order) : pool, [pool, round.order])
+  const teamMode = Boolean(levels && play.mode === 'aloud')
+  const scoreCount = play.players
   // Режимы нескольких игроков живут только в этом раунде на устройстве.
-  const [scores, setScores] = useState<number[]>(() => Array.from({ length: play.players }, () => 0))
+  const [scores, setScores] = useState<number[]>(() => Array.from({ length: scoreCount }, () => 0))
   const [readyFor, setReadyFor] = useState(-1)
   const [choicesShown, setChoicesShown] = useState(false)
   const [marked, setMarked] = useState<number[]>([])
@@ -136,6 +154,7 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
   }
 
   function next() {
+    if (!answered) return
     focusView(questionRef)
     analytics.move()
     if (aloud) setScores(current => current.map((score, index) => (marked.includes(index) ? score + 1 : score)))
@@ -151,27 +170,35 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
     revealAction()
   }
 
-  function replay() {
+  function replay(changeLevel = false) {
     focusView(questionRef)
     analytics.restart()
-    setScores(Array.from({ length: play.players }, () => 0))
+    setScores(Array.from({ length: scoreCount }, () => 0))
     setReadyFor(-1)
-    setRound(() => initialQuizRound)
+    setMarked([])
+    setChoicesShown(false)
+    setRound(previous => previous.order && !changeLevel
+      ? { ...initialQuizRound, order: newQuizOrder(previous.order.level) }
+      : initialQuizRound)
   }
 
   // #4297: сброс начатого раунда стирает прогресс — только после согласия.
-  async function restart() {
+  async function restart(changeLevel = false) {
     const confirmed = await confirmAction({
       title: t('gamesStatic:restartConfirmTitle'),
       message: t('gamesStatic:restartConfirmMessage'),
       confirmText: t('gamesStatic:restartRound'),
     })
-    if (confirmed) replay()
+    if (confirmed) replay(changeLevel)
   }
 
   const roundMenu: ActionListSheetItem[] = [
     ...menu,
     { key: 'text-size', label: t('gamesStatic:textSize'), icon: 'type', onPress: () => setLarge(value => !value) },
+    ...(round.order
+      ? [{ key: 'quiz-level', label: t('gamesStatic:quizChooseLevel'), icon: 'layers' as const,
+        onPress: () => { if (round.index || answered) void restart(true); else replay(true) } }]
+      : []),
     ...(round.index > 0 || answered
       ? [{ key: 'restart', label: t('gamesStatic:restartRound'), icon: 'rotate-ccw' as const, destructive: true, onPress: () => { void restart() } }]
       : []),
@@ -181,6 +208,23 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
     : t('gamesStatic:quizFinished')
   const splash = play.mode === 'pass' && question && !answered && readyFor !== round.index
   const several = play.mode !== 'together'
+
+  if (levels && !round.order) {
+    return (
+      <GameRoundFrame title={title} titleLang={locale} progress={0} progressLabel={t('gamesStatic:quizChooseLevel')}
+        onExit={onExit} menu={roundMenu}>
+        <View style={styles.group}>
+          <Heading level={2}>{t('gamesStatic:quizChooseLevel')}</Heading>
+          <View style={styles.chips}>
+            {levels.map(level => (
+              <Button key={level} label={t(LEVEL_LABEL[level])}
+                onPress={() => setRound(() => ({ ...initialQuizRound, order: newQuizOrder(level) }))} />
+            ))}
+          </View>
+        </View>
+      </GameRoundFrame>
+    )
+  }
 
   return (
     <GameRoundFrame
@@ -201,8 +245,9 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
             summary={aloud ? '' : t('gamesStatic:quizScore', { score: formatInteger(round.score), total: formatInteger(questions.length) })}
             result={{ kind: 'quiz', score: aloud ? Math.max(0, ...scores) : round.score, total: questions.length }}
             scores={several ? scores : null}
+            scoreLabel={teamMode ? 'team' : 'player'}
             nextStep={nextStep}
-            onReplay={replay}
+            onReplay={() => replay()}
             actionsRef={actionRef}
           />
         ) : splash ? (
@@ -215,6 +260,11 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
                 {question.prompt}
               </Heading>
             </View>
+            {question.photo && (
+              <ImageCardMedia src={question.photo.url} alt={question.photo.alt} width="100%"
+                height={Math.min(290, Math.round(width * 0.53))} fit="contain" borderRadius={radii.md}
+                loading="eager" />
+            )}
             {aloud && !answered && !choicesShown ? (
               <Button label={t('gamesStatic:showChoices')} variant="soft" style={action} onPress={() => setChoicesShown(true)} />
             ) : (
@@ -253,6 +303,12 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
                     <Body lang={locale} variant="strong">{question.choices.find(choice => choice.id === question.correctChoiceId)?.label}</Body>
                   </Body>
                   <Body lang={locale} style={{ fontSize: 15 * scale, lineHeight: Math.round(15 * scale * 1.45) }}>{question.explanation}</Body>
+                  {question.followUp && (
+                    <LinkPressable href={question.followUp.href as Href} style={styles.followUp}>
+                      <Body variant="strong" color={colors.primaryText}>{question.followUp.kind === 'quest'
+                        ? t('gamesStatic:quizOpenQuest') : t('gamesStatic:quizReadArticle')}</Body>
+                    </LinkPressable>
+                  )}
                 </View>
               )}
             </View>
@@ -265,12 +321,12 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
                     return (
                       <Button
                         key={index}
-                        label={t('gamesStatic:playerName', { number: formatInteger(index + 1) })}
+                        label={t(teamMode ? 'gamesStatic:quizTeamName' : 'gamesStatic:playerName', { number: formatInteger(index + 1) })}
                         variant={selected ? 'primary' : 'soft'}
                         size="sm"
                         icon={selected ? <Feather name="check" size={16} color={colors.textOnPrimary} aria-hidden /> : undefined}
                         accessibilityHint={selected ? t('gamesStatic:quizRightAnswer') : undefined}
-                        onPress={() => setMarked(current => selected ? current.filter(item => item !== index) : [...current, index])}
+                        onPress={() => setMarked(current => current.includes(index) ? current.filter(item => item !== index) : [...current, index])}
                       />
                     )
                   })}
@@ -308,7 +364,7 @@ export default function RoadQuizScreen({ quiz, source = 'direct', play = DEFAULT
       <QuizRound
         // Новая редакция или другой набор игроков — новый раунд в памяти; прогресс стора остаётся.
         key={`${gameEditionKey(quiz)}:${play.mode}:${play.players}`}
-        quiz={quiz} title={data.title} questions={data.questions} locale={data.locale}
+        quiz={quiz} title={data.title} pool={data.questions} levels={data.levels} locale={data.locale}
         source={source} owner={owner} play={play} nextStep={nextStep} onExit={onExit} menu={menu} onComplete={onComplete}
       />
     )
@@ -339,6 +395,7 @@ const styles = StyleSheet.create({
   },
   choiceMark: { width: 20, height: 20, borderRadius: radii.pill, borderWidth: 2, flexShrink: 0 },
   choiceLabel: { flex: 1, minWidth: 0, textAlign: 'left', fontWeight: '500' },
+  followUp: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   answeredText: { flex: 1, minWidth: 0 },
   answeredLabel: { textAlign: 'left', fontWeight: '500' },

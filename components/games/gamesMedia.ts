@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout'
-import { buildTravelPath } from '@/utils/routePaths'
+import { gameMediaLocation } from '@/utils/games/gameMediaLocation'
+import { buildQuestPath, buildTravelPath, SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
 import { gameQueryKeys } from './gameQueryKeys'
 
 const MEDIA_ROOT = '/travel-games-media'
@@ -29,6 +30,9 @@ export type WalkDeck = { id: string; dataUrl: string; pdfUrl: string; meta: Mani
 export type WalkCard = { title: string; body: string }
 export type RoadQuiz = { id: string; dataUrl: string; meta: ManifestActivityMeta }
 type QuizChoice = { id: string; label: string }
+export const QUIZ_LEVELS = ['age-8-10', 'age-11-14', 'adult'] as const
+export const QUIZ_ROUND_SIZE = 10
+export type QuizLevel = (typeof QUIZ_LEVELS)[number]
 export type QuizQuestion = {
   id: string
   prompt: string
@@ -36,8 +40,11 @@ export type QuizQuestion = {
   correctChoiceId: string
   explanation: string
   sourceUrl: string
+  level?: QuizLevel
+  photo?: { url: string; alt: string }
+  followUp?: { kind: 'travel' | 'quest'; href: string }
 }
-export type QuizEdition = { title: string; locale: string; questions: QuizQuestion[] }
+export type QuizEdition = { title: string; locale: string; questions: QuizQuestion[]; levels?: readonly QuizLevel[] }
 export type RouteTaskEdition = {
   id: string; travelId: number; travelSlug: string; travelPath: string; title: string; locale: 'ru'; dataUrl: string
 }
@@ -222,19 +229,46 @@ function parseQuizChoices(payload: unknown): QuizChoice[] {
   })
 }
 
+function parseQuizPhoto(value: unknown): QuizQuestion['photo'] {
+  const photo = record(value)
+  if (!photo || !label(photo.alt) || typeof photo.url !== 'string') return undefined
+  try {
+    const url = new URL(photo.url, SITE_CANONICAL_ORIGIN)
+    if (url.origin !== SITE_CANONICAL_ORIGIN || url.username || url.password || url.search || url.hash ||
+        !/^\/travel-games-media\/[a-z0-9_-]+\/[a-z0-9_-]+\.webp$/.test(url.pathname)) return undefined
+    return { url: url.href, alt: photo.alt.trim() }
+  } catch {
+    return undefined
+  }
+}
+
+function parseQuizFollowUp(value: unknown): QuizQuestion['followUp'] {
+  const target = record(value)
+  if (target?.kind === 'travel' && id(target.slug)) {
+    const href = buildTravelPath(target.slug)
+    if (href) return { kind: 'travel', href }
+  }
+  if (target?.kind === 'quest' && id(target.city) && id(target.quest)) {
+    const href = buildQuestPath(target.city, target.quest)
+    if (href) return { kind: 'quest', href }
+  }
+  return undefined
+}
+
 /**
  * `expectedId` — идентификатор выпуска, под которым содержание опубликовано в манифесте.
  * У занятия, родившегося в каталоге, его нет: содержание пришло по адресу самого занятия.
  */
 export function parseRoadQuiz(payload: unknown, expectedId?: string): QuizEdition {
   const quiz = record(payload)
-  if (!quiz || quiz.schemaVersion !== 1 || (expectedId !== undefined && quiz.id !== expectedId) ||
+  if (!quiz || (quiz.schemaVersion !== 1 && quiz.schemaVersion !== 2) || (expectedId !== undefined && quiz.id !== expectedId) ||
       typeof quiz.locale !== 'string' || !CONTENT_LOCALE.test(quiz.locale) || !label(quiz.title) ||
       !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
     throw new Error('Invalid road quiz')
   }
+  const versionTwo = quiz.schemaVersion === 2
   const seen = new Set<string>()
-  const questions = quiz.questions.map((entry: unknown) => {
+  const questions: QuizQuestion[] = quiz.questions.map((entry: unknown) => {
     const question = record(entry)
     if (!question || !id(question.id) || seen.has(question.id) || !label(question.prompt) ||
         !id(question.correctChoiceId) || !label(question.explanation) || !isSourceUrl(question.sourceUrl)) {
@@ -245,12 +279,22 @@ export function parseRoadQuiz(payload: unknown, expectedId?: string): QuizEditio
       throw new Error('Correct quiz choice is missing')
     }
     seen.add(question.id)
+    const level = versionTwo ? QUIZ_LEVELS.find(candidate => candidate === question.level) : undefined
+    if (versionTwo && !level) throw new Error('Invalid quiz level')
+    const photo = versionTwo ? parseQuizPhoto(question.photo) : undefined
+    const followUp = versionTwo ? parseQuizFollowUp(question.followUp) : undefined
     return {
+      ...(level ? { level } : {}),
+      ...(photo ? { photo } : {}),
+      ...(followUp ? { followUp } : {}),
       id: question.id, prompt: question.prompt, choices, correctChoiceId: question.correctChoiceId,
       explanation: question.explanation, sourceUrl: question.sourceUrl,
     }
   })
-  return { title: quiz.title, locale: quiz.locale, questions }
+  if (versionTwo && QUIZ_LEVELS.some(level => questions.filter(question => question.level === level).length <= QUIZ_ROUND_SIZE)) {
+    throw new Error('Quiz level pool must exceed the round size')
+  }
+  return { title: quiz.title, locale: quiz.locale, questions, ...(versionTwo ? { levels: QUIZ_LEVELS } : {}) }
 }
 
 /** Последняя карточка — финал, поэтому колоде нужны хотя бы задание и финал. */
@@ -288,7 +332,7 @@ export function parseColoringSheets(payload: unknown, revision: string): Colorin
 }
 
 export async function loadGamesMediaJson(path: string, signal: AbortSignal): Promise<unknown> {
-  const response = await fetchWithTimeout(path, { credentials: 'omit', redirect: 'error', signal })
+  const response = await fetchWithTimeout(gameMediaLocation(path), { credentials: 'omit', redirect: 'error', signal })
   if (!response.ok || !/^application\/json(?:;|$)/i.test(response.headers.get('content-type') ?? '')) {
     throw new Error(`Games media response unavailable (${response.status})`)
   }

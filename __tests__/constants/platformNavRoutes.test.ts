@@ -58,3 +58,9 @@ describe('platformNavRoutes: каталог PDF-книги (#2119)', () => {
     })
   })
 })
+
+it('shows Games in Android and iOS navigation independently of printing (#4276)', () => {
+  expect(WEB_ONLY_NAV_ROUTES).not.toContain('/games')
+  expect(isNavRouteAvailable('/games', 'android')).toBe(true)
+  expect(isNavRouteAvailable('/games', 'ios')).toBe(true)
+})

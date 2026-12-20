@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { setAuthInvalidationHandler, setAuthSessionProbe } from '@/api/authInvalidation';
 import { useAuthStore, type AuthStore } from '@/stores/authStore';
 import { useShallow } from 'zustand/react/shallow';
+import { cancelNativeQuestReturnReminder } from '@/services/nativeLogoutPush';
 import { AuthContext, type AuthContextType } from '@/context/authContextBase';
 import {
     clearQuestFinishRecord,
@@ -39,8 +40,7 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children }) => {
         void (async () => {
             const record = await readQuestFinishRecord(previousOwnerId);
             if (record) {
-                const { cancelQuestReturnReminder } = await import('@/services/notifications');
-                await cancelQuestReturnReminder(previousOwnerId, record.questId);
+                await cancelNativeQuestReturnReminder(previousOwnerId, record.questId);
             }
             await clearQuestFinishRecord(previousOwnerId);
         })();

@@ -31,15 +31,12 @@ import { normalizeProfileName, resolveProfileFullName } from '@/utils/profileNam
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { markSignedInBefore } from '@/utils/authNavigation'
+import { cancelNativeQuestReminders, unregisterNativePushBeforeLogout } from '@/services/nativeLogoutPush'
 
 
 const getAuthApi = async () => import('@/api/auth');
 const getAppleAuthApi = async () => import('@/api/appleAuth');
 const getUserApi = async () => import('@/api/user');
-const getPushRegistration = async () => import('@/services/pushRegistration');
-// PUSH-2: expo-notifications в стор статически не тянем — тот же ленивый
-// паттерн, что и у push-регистрации; на web резолвится пустой `.web.ts`.
-const getNotificationsService = async () => import('@/services/notifications');
 
 // Fetch the current user's profile through the mounted QueryClient so the request
 // dedupes with useUserProfile (shared queryKey) and serves the cache when fresh.
@@ -239,8 +236,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             // exists. The adapter is best-effort: a failed unregister never
             // blocks local logout, and it never reports fake success.
             if (native && !serverAlreadyRevoked) {
-                const { unregisterPushBeforeLogout } = await getPushRegistration();
-                await unregisterPushBeforeLogout();
+                await unregisterNativePushBeforeLogout();
             }
         } catch {
             // Logout must still clear the local session.
@@ -736,9 +732,7 @@ useAuthStore.subscribe((state, previous) => {
     // его локальные квестовые напоминания не должны всплыть у следующего
     // пользователя общего устройства. Best-effort и не зависит от кэша.
     if (previousIdentity !== null && Platform.OS !== 'web') {
-        void getNotificationsService()
-            .then(({ cancelScheduledQuestReminders }) => cancelScheduledQuestReminders())
-            .catch(() => undefined);
+        void cancelNativeQuestReminders().catch(() => undefined);
     }
     const version = ++catalogIdentityVersion;
     const client = getActiveQueryClient();

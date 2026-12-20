@@ -23,6 +23,7 @@ import {
   resolvePlaceSourceCardFields,
   usePlaceSourcePagerState,
 } from '@/components/MapPage/Map/PlacePopupCard/usePlaceSourcePagerState'
+import PlaceGamesBadge from '@/components/places/PlaceGamesBadge'
 import PlaceListCard from '@/components/places/PlaceListCard'
 import PlaceRatingSection from '@/components/places/PlaceRatingSection'
 import PlaceDiscussionButton from '@/components/places/PlaceDiscussionButton'
@@ -300,6 +301,9 @@ export const PlaceCard = React.memo(function PlaceCard({
     <View style={[styles.card, containerStyle]} testID={`places-card-slot-${place.id}`}>
       <PlaceListCard
         title={cardTitle}
+        gamesSlot={place.placeId && place.activitiesCount ? (
+          <PlaceGamesBadge key={place.placeId} id={String(place.placeId)} count={place.activitiesCount} />
+        ) : null}
         imageUrl={imageUrl}
         placeholderColor={pager.isPrimarySourceActive ? place.placeholderColor : undefined}
         placeholderBlurhash={pager.isPrimarySourceActive ? place.placeholderBlurhash : undefined}

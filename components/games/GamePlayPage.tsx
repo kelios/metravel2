@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather'
 import { useEffect, useRef, useState } from 'react'
-import { StyleSheet, View, type ViewInstance } from 'react-native'
+import { Platform, StyleSheet, View, type ViewInstance } from 'react-native'
 
 import type { ActionListSheetItem } from '@/components/ui/ActionListSheet'
 import Button from '@/components/ui/Button'
@@ -96,7 +96,10 @@ export default function GamePlayPage({ activity, source, nextStep }: {
   const menu: ActionListSheetItem[] = [
     ...(isQuiz ? [{ key: 'how', label: t('gamesStatic:howWePlay'), icon: 'users' as const, onPress: () => setSheetOpen(true) }] : []),
     ...(printUrl ? [{
-      key: 'print', label: t('gamesStatic:printAction'), icon: 'printer' as const,
+      // Native print remains on the intro via GamesPdfButton. This action opens Share.
+      key: 'print',
+      label: Platform.OS === 'web' ? t('gamesStatic:printAction') : t('gamesStatic:pdfShareNative'),
+      icon: Platform.OS === 'web' ? 'printer' as const : 'share' as const,
       onPress: () => {
         void startGameFileAction(printUrl).then(started => {
           if (started) trackGamePdfDownload({ activityId: activity.id, kind: activity.kind, source }, 'deck')
@@ -170,16 +173,18 @@ export default function GamePlayPage({ activity, source, nextStep }: {
   )
 }
 
-const HOW_IT_GOES: Record<'quiz' | 'deck', { icon: GameIconName; key: string }[]> = {
+// The web i18n compiler turns label keys into translation tokens (objects).
+// Step identity must not use a label key, or React sees duplicate [object Object] keys.
+const HOW_IT_GOES: Record<'quiz' | 'deck', { id: string; icon: GameIconName; labelKey: string }[]> = {
   quiz: [
-    { icon: 'users', key: 'gamesStatic:quizStepMode' },
-    { icon: 'message-circle', key: 'gamesStatic:quizStepAnswer' },
-    { icon: 'award', key: 'gamesStatic:quizStepScore' },
+    { id: 'mode', icon: 'users', labelKey: 'gamesStatic:quizStepMode' },
+    { id: 'answer', icon: 'message-circle', labelKey: 'gamesStatic:quizStepAnswer' },
+    { id: 'score', icon: 'award', labelKey: 'gamesStatic:quizStepScore' },
   ],
   deck: [
-    { icon: 'layers', key: 'gamesStatic:deckStepCard' },
-    { icon: 'skip-forward', key: 'gamesStatic:deckStepSkip' },
-    { icon: 'flag', key: 'gamesStatic:deckStepFinale' },
+    { id: 'card', icon: 'layers', labelKey: 'gamesStatic:deckStepCard' },
+    { id: 'skip', icon: 'skip-forward', labelKey: 'gamesStatic:deckStepSkip' },
+    { id: 'finale', icon: 'flag', labelKey: 'gamesStatic:deckStepFinale' },
   ],
 }
 
@@ -194,11 +199,11 @@ function GameHowItGoes({ kind }: { kind: 'quiz' | 'deck' }) {
     <View style={styles.how} testID="game-how-it-goes">
       <Heading level={2} style={styles.howTitle}>{t('gamesStatic:howItGoes')}</Heading>
       {HOW_IT_GOES[kind].map(step => (
-        <View key={step.key} style={styles.step}>
+        <View key={step.id} style={styles.step}>
           <View style={[styles.stepIcon, { backgroundColor: colors.primaryLight }]}>
             <Feather name={step.icon} size={16} color={colors.primaryText} aria-hidden />
           </View>
-          <Body style={styles.stepText}>{t(step.key)}</Body>
+          <Body style={styles.stepText}>{t(step.labelKey)}</Body>
         </View>
       ))}
     </View>

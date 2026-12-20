@@ -2,13 +2,12 @@ import { useMemo, type ReactNode } from 'react'
 
 import ActivitySlotSection, { type ActivitySlotQuest } from '@/components/games/slot/ActivitySlotSection'
 import { ARTICLE_SLOT_PANEL_ID, type ArticleSlotSource } from '@/components/games/slot/articleSlotSource'
-import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { useTranslation } from '@/i18n/LocaleProvider'
 import type { Travel } from '@/types/types'
 import { trackQuestCardClicked } from '@/utils/growthFunnelAnalytics'
 import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 import { resolveTravelAuthoredLocale } from '../travelAuthoredLocale'
 import type { TravelQuestTeaser } from './travelQuestTeaser'
-import { travelQuestTeaserLabel } from './TravelQuestTeaserLink'
 
 /** Источник клика по квесту из блока «В дорогу»; у верхней строки — `travel_detail_top`. */
 export const TRAVEL_IN_TRIP_QUEST_SOURCE = 'travel_detail_in_trip'
@@ -95,12 +94,14 @@ export default function TravelInTripBody({ travel, source, teaser, reserve, onUn
   reserve: ReactNode
   onUnavailable: () => void
 }) {
-  const localeRevision = useLocaleRevision()
+  const { t } = useTranslation()
   const contextId = travel.id ?? travel.slug
   const quest = useMemo<ActivitySlotQuest | null>(() => {
-    void localeRevision
     return teaser ? {
-      label: travelQuestTeaserLabel(teaser),
+      label: teaser.cityName,
+      note: teaser.exact
+        ? t('gamesStatic:slotQuestCount', { count: teaser.count })
+        : t('gamesStatic:slotKindQuest'),
       href: teaser.href,
       onPress: () => trackQuestCardClicked({
         source: TRAVEL_IN_TRIP_QUEST_SOURCE,
@@ -109,7 +110,7 @@ export default function TravelInTripBody({ travel, source, teaser, reserve, onUn
         contextId,
       }),
     } : null
-  }, [teaser, contextId, localeRevision])
+  }, [teaser, contextId, t])
   const context = useMemo(() => ({
     kind: 'travel' as const,
     source,

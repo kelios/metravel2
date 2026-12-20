@@ -91,6 +91,16 @@
               "scheme": "https",
               "host": "metravel.by",
               "pathPrefix": "/user/"
+            },
+            {
+              "scheme": "https",
+              "host": "metravel.by",
+              "path": "/games"
+            },
+            {
+              "scheme": "https",
+              "host": "metravel.by",
+              "pathPrefix": "/games/"
             }
           ],
           "category": [

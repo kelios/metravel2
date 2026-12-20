@@ -10,9 +10,11 @@ import { gameActivityConditions, gameActivityTitle } from './gameActivityText'
 export function gameActivitySeo(activity: GameActivity) {
   const title = gameActivityTitle(activity).text
   const summary = activity.summary || gameActivityConditions(activity)
+  const sheet = activity.kind === 'coloring' && activity.sheetCount === null && !!activity.printUrl
   return {
     title: i18nT('gamesStatic:activitySeoTitle', { title }),
-    description: summary ? `${title}. ${summary}` : i18nT('gamesStatic:activitySeoDescription', { title }),
+    description: summary ? `${title}. ${summary}` : sheet ? i18nT('gamesStatic:coloringSheetDescription', { title })
+      : i18nT('gamesStatic:activitySeoDescription', { title }),
     canonical: `/games/${activity.id}`,
     image: activity.coverUrl && activity.coverOrigin !== 'generated' ? activity.coverUrl : null,
     imageAlt: title,

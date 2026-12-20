@@ -4,7 +4,8 @@ import { isClientLoaderDataRequest } from '@/components/quests/runtime/questRout
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
 import { fetchPublicRouteJsonResponse, publicRouteError } from '@/utils/ssr/fetchPublicRouteJson'
 import { memoizePublicRouteData, type PublicRouteRequest } from '@/utils/ssr/publicRouteData'
-import { manifestToGameActivities, parseGameActivityDetail, type GameActivity } from './gameActivity'
+import { manifestToGameActivities, mergeGameActivities, parseGameActivityDetail, parseGameActivityList, type GameActivity } from './gameActivity'
+import { gameCategoryActivities, gameCategoryPath, parseGameCategory, type GameCategory } from './gameCategory'
 import { parseGameActivitySlug } from './gameActivityAddress'
 import { gameActivityNotFoundMarker, type GameActivityNotFound } from './gameActivityNotFound'
 import { parseColoringSheets, parseGamesMediaManifest } from './gamesMedia'
@@ -17,6 +18,9 @@ export type GameActivityLoaderPayload = { kind: 'activity'; activity: GameActivi
 /** Язык содержания у раздела один на адрес: языковых адресов нет, первый выпуск — на русском. */
 const CONTENT_LOCALE = 'ru'
 const MEDIA_TIMEOUT_MS = 6000
+
+export type GameCategoryLoaderPayload = { kind: 'category'; activities: GameActivity[]; available: boolean }
+export type GameRouteLoaderPayload = GameActivityLoaderPayload | GameCategoryLoaderPayload
 
 /** Файл манифеста лежит на адресе сайта (S3 через nginx), а не в API: читается по публичному адресу. */
 async function readMediaJson(request: PublicRouteRequest, path: string): Promise<unknown> {
@@ -72,6 +76,34 @@ export function resolveGameActivityRoute(request: PublicRouteRequest, slug: stri
   })
 }
 
+/** Category documents share the activity route but never request an activity detail by the reserved slug. */
+async function loadGameCategory(request: PublicRouteRequest, category: GameCategory): Promise<GameCategoryLoaderPayload> {
+  const data = await memoizePublicRouteData(request, 'game-category-list', async () => {
+    const [catalog, manifest] = await Promise.allSettled([
+      fetchPublicRouteJsonResponse(request, `games/activities/?lang=${CONTENT_LOCALE}&perPage=100`).then(response => {
+        if (!response.ok) throw new Error('Games catalog unavailable')
+        return parseGameActivityList(response.data).activities
+      }),
+      readMediaJson(request, '/travel-games-media/manifest.json').then(async json => {
+        const manifest = parseGamesMediaManifest(json)
+        // The booklet and other games still work if the separate sheet index is unavailable.
+        const sheets = await readMediaJson(request, manifest.coloringIndexUrl)
+          .then(index => parseColoringSheets(index, manifest.revision))
+          .catch(() => [])
+        return manifestToGameActivities(manifest, sheets)
+      }),
+    ])
+    return {
+      available: catalog.status === 'fulfilled' || manifest.status === 'fulfilled',
+      activities: mergeGameActivities(
+        manifest.status === 'fulfilled' ? manifest.value : [],
+        catalog.status === 'fulfilled' ? catalog.value : [],
+      ),
+    }
+  })
+  return { kind: 'category', available: data.available, activities: gameCategoryActivities(category, data.activities) }
+}
+
 /**
  * Loader маршрута `app/(tabs)/games/[slug]`: на сервере с SSR-рантаймом, иначе `null`.
  * «Не найдено» клиентскому запросу данных (`/_expo/loaders/…`) — маркер: брошенный там 404
@@ -81,8 +113,10 @@ export function resolveGameActivityRoute(request: PublicRouteRequest, slug: stri
 export async function loadGameActivityRoute(
   request: ImmutableRequest | undefined,
   params: Record<string, string | string[]>,
-): Promise<GameActivityLoaderPayload> {
+): Promise<GameRouteLoaderPayload> {
   if (!request || process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR !== 'true') return null
+  const category = parseGameCategory(params.slug)
+  if (category) return loadGameCategory(request, category)
   const slug = parseGameActivitySlug(params.slug)
   // Зарезервированное слово или чужой формат — не занятие: источники не спрашиваем.
   const payload: GameActivityLoaderPayload = slug
@@ -97,10 +131,15 @@ export async function gameActivityRouteMetadata(
   request: ImmutableRequest | undefined,
   params: Record<string, string | string[]>,
 ) {
-  const { notFoundRouteMetadata, routeMetadata, shellRouteMetadata } = await import('@/utils/seoRoutes/routeMetadata')
+  const { notFoundRouteMetadata, routeMetadata, shellRouteMetadata, staticRouteMetadata } = await import('@/utils/seoRoutes/routeMetadata')
   const { gameActivitySeo } = await import('./gameActivitySeo')
   const payload = await loadGameActivityRoute(request, params)
-  if (!payload) return shellRouteMetadata()
+  const category = parseGameCategory(params.slug)
+  if (category) {
+    const hasGames = payload?.kind === 'category' && payload.activities.length > 0
+    return staticRouteMetadata(gameCategoryPath(category), hasGames ? {} : { robots: 'noindex, follow' })
+  }
+  if (!payload || payload.kind === 'category') return shellRouteMetadata()
   if (payload.kind === 'not_found') return notFoundRouteMetadata()
   const seo = gameActivitySeo(payload.activity)
   return routeMetadata({ ...seo, ogType: 'website' })

@@ -1,3 +1,4 @@
+import { normalizeNativeGamePath } from '@/utils/games/gameRoutePath'
 import { getSiteBaseUrl } from '@/utils/seo'
 
 /**
@@ -88,6 +89,7 @@ export const APP_ROUTE_ROOTS: ReadonlySet<string> = new Set([
   'error',
   'export',
   'favorites',
+  'games',
   'history',
   'login',
   'map',
@@ -128,9 +130,8 @@ export const APP_PARAM_ROUTE_ROOTS: ReadonlySet<string> = new Set([
 /**
  * Экраны сайта с пустым native fallback: ссылки на них остаются в системном браузере.
  * `be`/`en`/`pl`/`uk` — корни языковых версий сайта: у приложения нет `/<locale>/…`.
- * `games` — раздел игр есть только на сайте, native-экран — заглушка `NotFoundScreen` (#4264).
  */
-export const APP_WEB_ONLY_ROUTE_ROOTS: ReadonlySet<string> = new Set(['be', 'books', 'en', 'games', 'pl', 'uk'])
+export const APP_WEB_ONLY_ROUTE_ROOTS: ReadonlySet<string> = new Set(['be', 'books', 'en', 'pl', 'uk'])
 
 /** Есть ли у пути сайта экран приложения. `/api/…`, `/media/…`, `/board` — нет. */
 export function isAppRoutePath(path: string): boolean {
@@ -138,6 +139,7 @@ export function isAppRoutePath(path: string): boolean {
   const segments = pathname.split('/').filter(Boolean)
   if (segments.length === 0) return APP_ROUTE_ROOTS.has('')
   const [root] = segments
+  if (root === 'games') return normalizeNativeGamePath(pathname) !== null
   if (APP_ROUTE_ROOTS.has(root)) return true
   return APP_PARAM_ROUTE_ROOTS.has(root) && segments.length >= 2
 }
@@ -151,6 +153,10 @@ export function resolveAppRouteForSiteUrl(href?: string | null): string | null {
   const sitePath = resolveSitePath(href)
   if (!sitePath || !isAppRoutePath(sitePath)) return null
   const [withoutHash] = sitePath.split('#')
+  const queryStart = withoutHash.indexOf('?')
+  const pathname = queryStart === -1 ? withoutHash : withoutHash.slice(0, queryStart)
+  const gamePath = normalizeNativeGamePath(pathname)
+  if (gamePath) return gamePath + (queryStart === -1 ? '' : withoutHash.slice(queryStart))
   return withoutHash || '/'
 }
 

@@ -30,6 +30,14 @@ const rawResponse = (overrides: Partial<RawPlacesCatalogResponse> = {}): RawPlac
 })
 
 describe('mapPlacesCatalogResponse', () => {
+  it.each([[2, 2], [0, 0], [undefined, undefined], [null, undefined], [-1, undefined], [1.5, undefined], ['1', undefined]])(
+    'preserves only valid aggregate activity counts (%p)', (raw, expected) => {
+      const { places } = mapPlacesCatalogResponse(rawResponse({ results: [rawItem({ activities_count: raw })] }))
+      expect(places[0].activitiesCount).toBe(expected)
+      expect(Object.hasOwn(places[0], 'activitiesCount')).toBe(expected !== undefined)
+    },
+  )
+
   it.each([
     { lat: 91, lng: 27 }, { lat: 53, lng: 181 }, { lat: NaN, lng: 27 },
     { lat: null, lng: null, coord: '91,181' },

@@ -6,7 +6,7 @@ import type { ActivitySlotPlacement, SlotTarget } from './slotPlacement'
 import type { ActivitySlotContext } from './useSlotActivities'
 
 /** Вид блока вне статьи: панель (квест), рельс (город квестов) или линия с листом (место). */
-export type ActivitySlotBodyVariant = 'panel' | 'rail' | 'line'
+export type ActivitySlotBodyVariant = 'panel' | 'rail' | 'line' | 'sheet'
 
 export type ActivitySlotBodyProps = {
   target: SlotTarget

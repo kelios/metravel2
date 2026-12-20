@@ -82,6 +82,16 @@ describe('OS link route parity (#3104)', () => {
     },
   );
 
+  it('normalizes game slashes and hands unsupported Android family URLs back to the browser (#4276)', () => {
+    expect(mapIncomingAppLinkToHref(`${SITE}/games/?quiz=poland#top`)).toBe('/games?quiz=poland');
+    expect(mapIncomingAppLinkToHref(`${SITE}/games/print/`)).toBe('/games/print');
+    expect(mapIncomingAppLinkToHref('metravel:///games/quiz-poland/')).toBe('/games/quiz-poland');
+    for (const path of ['/games/quiz-poland/extra', '/games//print', '/games/for', '/games/Upper-case']) {
+      expect(isAndroidAppLinkPath(path)).toBe(true);
+      expect(classifyIncomingAppLink(`${SITE}${path}`)).toEqual({ kind: 'external', url: `${SITE}${path}` });
+    }
+  });
+
   it('routes a family path the policy rejects to the system browser instead of the home tab', () => {
     // Семейство `/trips/` поймано фильтром, но `/trips/plan/create` сознательно
     // не поддерживается — как и в AASA (`exclude`).

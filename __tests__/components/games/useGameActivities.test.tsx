@@ -37,8 +37,9 @@ const quizPayload = (id: string, title: string) => ({
 const page = (results: unknown[]) => ({ count: results.length, next: null, previous: null, results })
 const json = (body: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => body })
 const mediaFiles = (files: Record<string, unknown>) => mockFetch.mockImplementation(async (path: string) => {
-  if (!(path in files)) throw new Error(`no file ${path}`)
-  return json(files[path])
+  const pathname = new URL(path).pathname
+  if (!(pathname in files)) throw new Error(`no file ${path}`)
+  return json(files[pathname])
 })
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -63,6 +64,7 @@ describe('game catalog from the API with the manifest as a fallback (#4267)', ()
 
     await waitFor(() => expect(result.current.isPending).toBe(false))
     expect(result.current.isError).toBe(false)
+    expect(mockFetch).toHaveBeenCalledWith('https://metravel.by/travel-games-media/manifest.json', expect.objectContaining({ credentials: 'omit' }))
     expect(ids(result.current.data)).toEqual(['manifest:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha'])
     // Чтение каталога анонимное, одной страницей, на языке интерфейса.
     expect(mockApiGet).toHaveBeenCalledWith(
@@ -243,7 +245,7 @@ describe('the hub keeps the order of the games it has shown (#4402)', () => {
     const manifestFile = deferred()
     mockApiGet.mockResolvedValue(page(reversed))
     mockFetch.mockImplementation(async (path: string) => {
-      if (path !== '/travel-games-media/manifest.json') throw new Error(`no file ${path}`)
+      if (path !== 'https://metravel.by/travel-games-media/manifest.json') throw new Error(`no file ${path}`)
       return json(await manifestFile.promise)
     })
     const { result } = await renderHook(() => useGameCatalog({ manifestFirst: true }), { wrapper })
@@ -351,9 +353,9 @@ describe('catalog requests (#4267)', () => {
     expect(mockApiGet).not.toHaveBeenCalled()
   })
 
-  it('drops catalog records this build cannot play', async () => {
+  it('accepts bingo and drops catalog records this build cannot play', async () => {
     mockApiGet.mockResolvedValue(page([card, { ...card, slug: 'bingo-doroga', kind: 'bingo' }, { ...card, slug: 'mini', engine: 'memory' }]))
-    expect((await fetchGameActivities('ru')).map(activity => activity.id)).toEqual(['quiz-belarus'])
+    expect((await fetchGameActivities('ru')).map(activity => activity.id)).toEqual(['quiz-belarus', 'bingo-doroga'])
   })
 
   it('asks for the activities of a context only when the context is known', async () => {

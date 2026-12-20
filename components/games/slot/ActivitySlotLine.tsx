@@ -17,14 +17,14 @@ import { slotContextTarget, useSlotActivities, type ActivitySlotContext } from '
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
-/** Высота линии по макету (1.3): ровно одна строка 44 px, попап карты не растёт сильнее. */
-export const SLOT_LINE_HEIGHT = touchTarget.minHeight
+/** Две строки подписи по 20 px помещаются в фиксированную 44 px кнопку. */
+const SLOT_LINE_HEIGHT = touchTarget.minHeight
 
 /**
  * Линия «В дорогу: раскраска ›» в карточке места и попапе карты (#4281, макет 3.3): одна
  * строка 44 px под действиями места; по нажатию — нижний лист с теми же строками, что в
- * статье. Линии нет, пока занятия читаются, и нет совсем, если показать нечего: попап не
- * резервирует под неё место и фото не сжимается. Показ блока засчитывается по линии.
+ * статье. Линии нет до готовности данных или при пустом ответе. Попап карты держит
+ * её место у себя, чтобы поздний ответ не менял размер фото. Показ блока засчитывается по линии.
  */
 export default function ActivitySlotLine({ context, placement, onUnavailable }: {
   context: ActivitySlotContext
@@ -72,7 +72,7 @@ export default function ActivitySlotLine({ context, placement, onUnavailable }: 
         testID={`activity-slot-line-${placement}`}
       >
         <Feather name="edit-3" size={18} color={colors.primaryDark} aria-hidden />
-        <Text style={[styles.label, { color: colors.text }]} numberOfLines={1}>{label}</Text>
+        <Text style={[styles.label, { color: colors.text }]} numberOfLines={2}>{label}</Text>
         <Feather name="chevron-right" size={18} color={colors.textMuted} aria-hidden />
       </CardActionPressable>
       {open ? (

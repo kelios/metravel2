@@ -42,6 +42,7 @@ const json = (body: unknown) => ({ ok: true, status: 200, headers: new Headers({
 
 let settleList: { resolve: (value: unknown) => void; reject: (error: unknown) => void }
 const mockApiGet = jest.fn()
+jest.mock('@/utils/games/gameMediaLocation', () => jest.requireActual('@/utils/games/gameMediaLocation.web'))
 jest.mock('@/api/client', () => ({
   apiClient: { get: (...args: unknown[]) => mockApiGet(...args), post: () => Promise.resolve(null) },
 }))

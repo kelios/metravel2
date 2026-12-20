@@ -10,4 +10,5 @@ export type CustomNavigationIconName =
   | 'quest-route'
   | 'dice'
   | 'bike'
+  | 'car'
 export type NavigationIconName = FeatherIconName | CustomNavigationIconName

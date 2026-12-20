@@ -50,9 +50,12 @@ const CONDITION_ICONS: Record<GameConditionKind, GameIconName> = { age: 'smile',
  * Описание под названием: у колоды — её правила, у викторины без своего описания — общее
  * описание механики (оно верно для любой викторины), у остальных — `summary` занятия.
  */
-function gameIntroLead(activity: GameActivity, t: (key: string) => string): { text: string; lang: string | undefined } {
+function gameIntroLead(activity: GameActivity, t: (key: string, options?: Record<string, string>) => string): { text: string; lang: string | undefined } {
   if (activity.kind === 'deck') return gameActivityRules(activity)
   if (activity.summary) return { text: activity.summary, lang: activity.contentLocale }
+  if (activity.kind === 'coloring' && activity.sheetCount === null && activity.printUrl) {
+    return { text: t('gamesStatic:coloringSheetDescription', { title: gameActivityTitle(activity).text }), lang: undefined }
+  }
   return activity.kind === 'quiz' ? { text: t('gamesStatic:quizLead'), lang: undefined } : { text: '', lang: undefined }
 }
 

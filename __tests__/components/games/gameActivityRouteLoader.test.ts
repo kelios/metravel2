@@ -1,6 +1,6 @@
 import type { ImmutableRequest } from 'expo-server'
 
-import { loadGameActivityRoute } from '@/components/games/gameActivityRouteLoader'
+import { gameActivityRouteMetadata, loadGameActivityRoute } from '@/components/games/gameActivityRouteLoader'
 import { fetchPublicRouteJsonResponse } from '@/utils/ssr/fetchPublicRouteJson'
 
 jest.mock('@/utils/ssr/fetchPublicRouteJson', () => ({
@@ -82,10 +82,38 @@ describe('activity page loader (#4272)', () => {
   })
 
   it('treats a reserved word as not an activity and asks no source', async () => {
-    await expect(loadGameActivityRoute(loaderData(), { slug: 'kids' })).resolves.toEqual({ kind: 'not_found', slug: 'kids' })
-    await expect(loadGameActivityRoute(document(), { slug: 'print' })).rejects.toMatchObject({ httpStatus: 404 })
+    await expect(loadGameActivityRoute(loaderData(), { slug: 'museum' })).resolves.toEqual({ kind: 'not_found', slug: 'museum' })
+    await expect(loadGameActivityRoute(document(), { slug: 'waiting' })).rejects.toMatchObject({ httpStatus: 404 })
     expect(apiMock).not.toHaveBeenCalled()
     expect(mediaFetch).not.toHaveBeenCalled()
+  })
+
+  it('gives category documents unique crawlable head tags and public matches', async () => {
+    apiMock.mockResolvedValue({ status: 200, ok: true, data: { count: 1, results: [detail] } })
+    const request = document()
+    const result = await loadGameActivityRoute(request, { slug: 'car' })
+    expect(result).toMatchObject({ kind: 'category', activities: [{ id: 'viktorina-litva' }, { id: 'quiz-poland' }] })
+    const metadata = await gameActivityRouteMetadata(request, { slug: 'car' })
+    expect(metadata).toMatchObject({
+      title: 'Игры в машине для пассажиров',
+      description: expect.stringContaining('Дорожные викторины'),
+      alternates: { canonical: 'https://metravel.by/games/car' },
+    })
+    expect(metadata.robots).toBeUndefined()
+    expect(apiMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not index empty rubrics and links each printable sheet at its canonical address', async () => {
+    apiMock.mockResolvedValue(notInCatalog)
+    const metadata = await gameActivityRouteMetadata(document(), { slug: 'friends' })
+    expect(metadata).toMatchObject({ robots: 'noindex, follow', alternates: { canonical: 'https://metravel.by/games/friends' } })
+    const print = await loadGameActivityRoute(document(), { slug: 'print' })
+    expect(print).toMatchObject({ kind: 'category', activities: [{ id: 'gorodskie-sledopyty' }, { id: 'raskraska-nesvizh' }] })
+    const sheet = await gameActivityRouteMetadata(document(), { slug: 'raskraska-nesvizh' })
+    expect(sheet).toMatchObject({
+      alternates: { canonical: 'https://metravel.by/games/raskraska-nesvizh' },
+      description: expect.stringContaining('PDF'),
+    })
   })
 
   it('returns an explicit not-found marker to client data requests and a 404 to documents', async () => {

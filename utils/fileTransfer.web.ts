@@ -49,7 +49,7 @@ export async function deleteAsync(
   unsupportedOnWeb();
 }
 
-export async function downloadAsync(_url: string, _fileUri: string): Promise<{ uri: string }> {
+export async function downloadAsync(_url: string, _fileUri: string): Promise<{ uri: string; status?: number }> {
   return unsupportedOnWeb();
 }
 

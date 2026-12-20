@@ -106,11 +106,19 @@ describe('siteLinks', () => {
     }
   })
 
-  it('keeps the games section in the browser on native (#4264)', () => {
-    for (const href of ['/games', '/games/city-deck', '/games?where=car', 'https://metravel.by/games?quiz=poland']) {
-      expect(resolveAppRouteForSiteUrl(href)).toBeNull()
-    }
-    expect(isAppRoutePath('/games')).toBe(false)
+  it('routes game links to the native catalog or the named activity (#4276)', () => {
+    expect(resolveAppRouteForSiteUrl('/games')).toBe('/games')
+    expect(resolveAppRouteForSiteUrl('/games/city-deck')).toBe('/games/city-deck')
+    expect(resolveAppRouteForSiteUrl('/games?where=car')).toBe('/games?where=car')
+    expect(resolveAppRouteForSiteUrl('https://metravel.by/games?quiz=poland')).toBe('/games?quiz=poland')
+    expect(isAppRoutePath('/games')).toBe(true)
+    expect(resolveAppRouteForSiteUrl('/games/?quiz=poland#top')).toBe('/games?quiz=poland')
+    expect(resolveAppRouteForSiteUrl('/games/print/')).toBe('/games/print')
+    expect(resolveAppRouteForSiteUrl('/games/quiz-poland/')).toBe('/games/quiz-poland')
+    expect(resolveAppRouteForSiteUrl('/games/quiz-poland/extra')).toBeNull()
+    expect(resolveAppRouteForSiteUrl('/games//print')).toBeNull()
+    expect(resolveAppRouteForSiteUrl('/games/for')).toBeNull()
+    expect(resolveAppRouteForSiteUrl('/games/Upper-case')).toBeNull()
   })
 
   it('keeps the app route allowlist in sync with the expo-router file tree', () => {

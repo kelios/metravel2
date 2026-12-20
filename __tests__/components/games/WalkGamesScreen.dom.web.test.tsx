@@ -7,12 +7,18 @@ import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
-let WalkGamesScreen: typeof import('@/components/games/WalkGamesScreen.web').default
+let WalkGamesScreen: typeof import('@/components/games/WalkGamesScreen').default
 let progressStore: typeof import('@/stores/gameProgressStore').useGameProgressStore
 
 const mockSeo: Record<string, unknown>[] = []
 let mockParams: Record<string, string> = {}
 let mockLocale = 'ru'
+let mockOnline = true
+const mockQueryData = jest.fn()
+jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'),
+  useQueryClient: () => ({ getQueryData: mockQueryData }),
+}))
+jest.mock('@/hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isConnected: mockOnline }) }))
 const mockManifestActivities = manifestToGameActivities({
   revision: 'test',
   coloringIndexUrl: '/coloring.json',
@@ -76,7 +82,7 @@ beforeAll(() => {
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   ;({ createElement } = require('react'))
   testDom = require('@testing-library/react/pure')
-  WalkGamesScreen = require('@/components/games/WalkGamesScreen.web').default
+  WalkGamesScreen = require('@/components/games/WalkGamesScreen').default
   progressStore = require('@/stores/gameProgressStore').useGameProgressStore
   require('@/stores/authStore').useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null })
 })
@@ -95,6 +101,8 @@ afterEach(() => {
   mockDeckPanels.length = 0
   mockParams = {}
   mockLocale = 'ru'
+  mockOnline = true
+  mockQueryData.mockReset()
   mockReplace.mockReset()
   progressStore.setState({ byOwner: {} })
 })
@@ -103,8 +111,8 @@ afterEach(() => {
 it('keeps one main heading: the hub h1 tells the screen header it is in the content', () => {
   testDom.render(createElement(WalkGamesScreen))
   const headings = testDom.screen.getAllByRole('heading', { level: 1 })
-  expect(headings.map(node => node.textContent)).toEqual([translate('gamesStatic:title')])
-  expect(mockHeaders.at(-1)).toMatchObject({ title: translate('gamesStatic:title'), titleInContent: true })
+  expect(headings.map(node => node.textContent)).toEqual([translate('gamesStatic:catalogTitle')])
+  expect(mockHeaders.at(-1)).toMatchObject({ title: translate('gamesStatic:catalogTitle'), titleInContent: true })
 })
 
 it('sets the games head on client navigation from the same static route entry as SSR (#4296)', () => {
@@ -153,7 +161,7 @@ it('states the Russian content language once, only when the interface is in anot
   expect(screen().getAllByText(translate('gamesStatic:languageNote'))).toHaveLength(1)
   // Русские тексты, которые хаб и статья показывают всегда, о языке не говорят.
   const alwaysShown = Object.entries(ru).filter(([key]) => key !== 'languageNote')
-  expect(alwaysShown.filter(([, text]) => /русск/i.test(text))).toEqual([])
+  expect(alwaysShown.filter(([, text]) => /русск/i.test(typeof text === 'string' ? text : ''))).toEqual([])
 })
 
 it('lists the playable kinds of the catalog and leaves single colouring sheets to their articles (#4267)', () => {
@@ -164,7 +172,10 @@ it('lists the playable kinds of the catalog and leaves single colouring sheets t
   expect([...new Set(mockDeckPanels.map(panel => panel.deck.id))]).toEqual(['gorod-na-dvoih'])
   // #4272: задания маршрута открываются на своём адресе, со ссылкой на статью; #4410: карточка
   // книжки — тоже ссылка на её страницу, а PDF качается пилюлей рядом.
-  expect([...new Set(mockLinks)]).toEqual(['/games/route?from=catalog', '/games/book?from=catalog'])
+  expect([...new Set(mockLinks.filter(link => link.includes('?from=catalog')))]).toEqual(['/games/route?from=catalog', '/games/book?from=catalog'])
+  expect(mockLinks.filter(link => !link.includes('?'))).toEqual(expect.arrayContaining([
+    '/games/kids', '/games/couples', '/games/friends', '/games/car', '/games/walk', '/games/print',
+  ]))
   expect(mockPdfButtons.find(props => props.accessibilityLabel === translate('gamesStatic:deckAction', {
     action: translate('gamesStatic:downloadBook'), deck: 'Книжка',
   }))).toMatchObject({ compact: true })
@@ -225,4 +236,29 @@ it('lists the manifest games without waiting for a slow catalog, and offers «co
   rerender(createElement(WalkGamesScreen))
   expect(testDom.screen.getByRole('link', { name: 'Продолжить игру: Город на двоих' })).toBeTruthy()
   expect(mockDeckPanels.at(-1)).toMatchObject({ resumable: true })
+})
+
+it('offers two real alternatives and resets filters after an empty intersection (#4271)', () => {
+  const { render, screen, fireEvent } = testDom
+  render(createElement(WalkGamesScreen))
+  fireEvent.click(screen.getByRole('button', { name: 'В машине' }))
+  expect(screen.getByText('Найдено: 1')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Без интернета' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Вдвоём' }))
+  expect(screen.getByText('Найдено: 0')).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: 'На прогулке' })).toHaveLength(2)
+  expect(screen.getAllByRole('button', { name: 'Распечатать' })).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
+  expect(screen.getByText('Найдено: 4')).toBeTruthy()
+})
+
+it('does not present an unloaded game as playable offline (#4271)', () => {
+  mockOnline = false
+  mockQueryData.mockImplementation((key: string[]) => key.includes('quiz-poland') ? {} : undefined)
+  testDom.render(createElement(WalkGamesScreen))
+  expect(testDom.screen.getByRole('alert').textContent).toBe(translate('gamesStatic:catalogOffline'))
+  expect(mockQuizSections.at(-1)?.quizzes.map(game => game.id)).toEqual(['quiz-poland'])
+  expect(mockDeckPanels).toHaveLength(0)
+  expect(testDom.screen.getAllByText('Нужен интернет')).toHaveLength(3)
+  expect(testDom.screen.queryByRole('link', { name: /книжка/i })).toBeNull()
 })

@@ -1,4 +1,6 @@
-/* global module */
+/* global module, require */
+
+const { normalizeNativeGamePath } = require('./games/gameRoutePath.js');
 
 // Pure ingress policy shared by native routing, website handoff and Node SSG.
 const TRUSTED_HTTPS_HOST = 'metravel.by';
@@ -151,6 +153,8 @@ const ANDROID_APP_LINK_PATHS = Object.freeze([
   Object.freeze({ pathPrefix: '/travels/' }),
   Object.freeze({ pathPrefix: '/article/' }),
   Object.freeze({ pathPrefix: '/user/' }),
+  Object.freeze({ path: '/games' }),
+  Object.freeze({ pathPrefix: '/games/' }),
 ]);
 
 /** Поймает ли Android-фильтр этот путь (семантика `path` / `pathPrefix` манифеста). */
@@ -270,6 +274,9 @@ function classifyIncomingAppLink(url) {
       return ignore;
     }
 
+    const gamePath = normalizeNativeGamePath(pathname);
+    if (gamePath) return { kind: 'route', href: `${gamePath}${parsed.search}` };
+
     if (isSupportedRoute(pathname, source)) {
       return { kind: 'route', href: `${pathname}${parsed.search}` };
     }
@@ -322,14 +329,15 @@ function mapRelativeNotificationRoute(value) {
 
   try {
     const parsed = new URL(value, `https://${TRUSTED_HTTPS_HOST}`);
+    const gamePath = normalizeNativeGamePath(parsed.pathname);
     if (
       parsed.origin !== `https://${TRUSTED_HTTPS_HOST}` ||
       !isSafePreservedSearch(parsed.search) ||
-      !isSupportedRoute(parsed.pathname, 'notification')
+      (!gamePath && !isSupportedRoute(parsed.pathname, 'notification'))
     ) {
       return null;
     }
-    return `${parsed.pathname}${parsed.search}`;
+    return `${gamePath ?? parsed.pathname}${parsed.search}`;
   } catch {
     return null;
   }

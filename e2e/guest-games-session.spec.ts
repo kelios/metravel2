@@ -215,13 +215,19 @@ test('@smoke games tab title is set after a client-side navigation to /games at 
     await waitForMoreSheetController(page)
     await page.getByTestId('footer-dock-wrapper').getByTestId('footer-item-more').tap()
     await expect(gamesItem).toBeVisible()
+    await expect(gamesItem).toHaveAccessibleName(ruGames.navTitle)
     await gamesItem.tap()
     await expect(page).toHaveURL(/\/games$/)
     // Заголовок есть и в шапке экрана, и в теле страницы: достаточно любого из них.
-    await expect(page.getByRole('heading', { level: 1, name: ruGames.title }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: ruGames.catalogTitle }).first()).toBeVisible()
     await expect.poll(() => page.title(), { timeout: 5_000 }).toBe(expected)
     // Переход клиентский: маркер окна пережил навигацию, документ не перезагружался.
     expect(await page.evaluate(() => (window as unknown as { __clientNavMarker?: boolean }).__clientNavMarker)).toBe(true)
+    const category = page.locator('a[href="/games/car"]').first()
+    await expect(category).toBeVisible()
+    await category.click()
+    await expect(page).toHaveURL(/\/games\/car$/)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://metravel.by/games/car')
   } finally { await context.close() }
 })
 

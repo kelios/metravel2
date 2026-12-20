@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
+import { Platform } from 'react-native'
 
 import HomeGamesSection from '@/components/home/HomeGamesSection'
 import type { GameActivity } from '@/components/games/gameActivity'
@@ -82,11 +83,23 @@ describe('HomeGamesSection (#4283)', () => {
     }
     expect(openLink('quiz-belarus').props.href).toBe('/games/quiz-belarus?from=slot')
     expect(openLink('gorodskie-sledopyty').props.href).toBe('/games/gorodskie-sledopyty?from=slot')
-    expect(screen.getByLabelText(`Скачать PDF · А4: ${gameActivityTitle(activity('raskraska-belarus-polsha')).text}`)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Поделиться PDF' })).toBeTruthy()
     expect(hrefOf('home-games-catalog')).toBe('/games')
     expect(screen.getByText('Викторина')).toBeTruthy()
     expect(screen.getByText('Игра для прогулки')).toBeTruthy()
     expect(screen.getByText('Раскраска')).toBeTruthy()
+  })
+
+  it('keeps a download label with the document title on web', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'web')
+    try {
+      mockCatalog = { data: manifestGames, isPending: false, isError: false }
+      await render(<HomeGamesSection />)
+      const title = gameActivityTitle(activity('raskraska-belarus-polsha')).text
+      expect(screen.getByRole('button', { name: `Скачать PDF · А4: ${title}` })).toBeTruthy()
+    } finally {
+      os.restore()
+    }
   })
 
   it('keeps the kind and the conditions in the hint of the card link, not only «Открыть: …» (#4410)', async () => {

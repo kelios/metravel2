@@ -1,3 +1,4 @@
+import { GAME_CATEGORY_SLUGS } from '@/components/games/gameActivityAddress';
 import { getMapSeoDescription, getMapSeoTitle } from '@/constants/mapSeo';
 import { translate } from '@/i18n';
 import { resources } from '@/i18n/resources';
@@ -27,6 +28,16 @@ describe('utils/seoRoutes/staticRoutes (#2740)', () => {
       '/quests', '/quests/scenario', '/history', '/messages', '/export', '/metravel', '/profile', '/settings',
       '/subscriptions', '/quests/map', '/userpoints', '/app-stats',
     ]);
+  });
+
+  it.each(GAME_CATEGORY_SLUGS)('resolves category %s without creating a root-derived static shell', category => {
+    const route = `/games/${category}`;
+    expect(listStaticRoutes()).not.toContain(route);
+    expect(resolveStaticRouteSeo(route, t)).toMatchObject({
+      title: `[gamesStatic:categories.${category}.title]`,
+      description: `[gamesStatic:categories.${category}.description]`,
+      canonicalRoute: route,
+    });
   });
 
   it('reads i18n keys through the injected translator', () => {

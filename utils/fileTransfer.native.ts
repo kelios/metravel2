@@ -52,7 +52,7 @@ export async function deleteAsync(
   await FileSystem.deleteAsync(uri, options);
 }
 
-export async function downloadAsync(url: string, fileUri: string): Promise<{ uri: string }> {
+export async function downloadAsync(url: string, fileUri: string): Promise<{ uri: string; status: number }> {
   return FileSystem.downloadAsync(url, fileUri);
 }
 

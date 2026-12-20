@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather'
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
 import { Body } from '@/components/ui/Typography'
@@ -8,7 +8,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { trackGamePdfDownload, type GameKind, type GamePdfAsset, type GameSource } from '@/utils/gameAnalytics'
-import { startGameFileAction } from '@/utils/games/gameFileAction'
+import { isGameFilePrintAvailable, startGameFileAction, startGamePrintAction } from '@/utils/games/gameFileAction'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
@@ -30,25 +30,39 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const [status, setStatus] = useState<'idle' | 'started' | 'failed'>('idle')
+  const [status, setStatus] = useState<'idle' | 'busy' | 'started' | 'failed'>('idle')
+  const native = Platform.OS !== 'web'
+  const actionLabel = native ? t('gamesStatic:pdfShareNative') : label
+  const name = native ? t('gamesStatic:pdfShareNative') : accessibilityLabel ?? label
+  const successMessage = native ? '' : t('gamesStatic:pdfStarted')
+  const errorMessage = native ? t('gamesStatic:pdfErrorNative') : t('gamesStatic:pdfError')
+  const canPrint = native && !compact && isGameFilePrintAvailable()
 
-  // Сайт качает файл в этой вкладке, приложение открывает его по адресу сайта (`gameFileAction`).
+  // On native the action opens the share sheet with a cached PDF.
   async function download() {
+    setStatus('busy')
     const started = await startGameFileAction(url)
     if (started) trackGamePdfDownload(analytics, analytics.asset)
     if (started) onDownloadStart?.()
     setStatus(started ? 'started' : 'failed')
   }
 
+  async function print() {
+    setStatus('busy')
+    const started = await startGamePrintAction(url)
+    setStatus(started ? 'started' : 'failed')
+  }
+
   if (compact) {
     const failed = status === 'failed'
-    const icon = status === 'started' ? 'check' : failed ? 'alert-circle' : 'download'
+    const icon = status === 'started' ? 'check' : failed ? 'alert-circle' : native ? 'share' : 'download'
     const ink = failed ? colors.danger : colors.primaryText
     return (
       <View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel ?? label}
+          accessibilityLabel={name}
+          disabled={status === 'busy'}
           onPress={() => { void download() }}
           testID={testID}
           style={styles.hit}
@@ -65,8 +79,8 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
         </Pressable>
         {/* #4297: браузер качает файл без смены экрана — подтверждение объявляется рядом с кнопкой. */}
         {failed
-          ? <Text accessibilityRole="alert" style={styles.srOnly}>{t('gamesStatic:pdfError')}</Text>
-          : <Text aria-live="polite" style={styles.srOnly}>{status === 'started' ? t('gamesStatic:pdfStarted') : ''}</Text>}
+          ? <Text accessibilityRole="alert" style={styles.srOnly}>{errorMessage}</Text>
+          : <Text aria-live="polite" style={styles.srOnly}>{status === 'started' ? successMessage : ''}</Text>}
       </View>
     )
   }
@@ -75,17 +89,22 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
   return (
     <View>
       <Button
-        label={label}
-        accessibilityLabel={accessibilityLabel}
+        label={actionLabel}
+        accessibilityLabel={name}
+        disabled={status === 'busy'}
         variant={variant}
         size="sm"
-        icon={<Feather name="download" size={16} color={ink} />}
+        icon={<Feather name={native ? 'share' : 'download'} size={16} color={ink} />}
         onPress={() => { void download() }}
         testID={testID}
       />
-      {status === 'failed' && <Body accessibilityRole="alert">{t('gamesStatic:pdfError')}</Body>}
+      {canPrint && (
+        <Button label={t('gamesStatic:pdfPrintNative')} variant="soft" size="sm"
+          disabled={status === 'busy'} onPress={() => { void print() }} />
+      )}
+      {status === 'failed' && <Body accessibilityRole="alert">{errorMessage}</Body>}
       {/* #4297: браузер качает файл без смены экрана — подтверждение объявляется рядом с кнопкой. */}
-      <Body variant="small" muted aria-live="polite">{status === 'started' ? t('gamesStatic:pdfStarted') : ''}</Body>
+      <Body variant="small" muted aria-live="polite">{status === 'started' ? successMessage : ''}</Body>
     </View>
   )
 }
