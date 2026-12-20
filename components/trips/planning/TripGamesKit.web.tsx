@@ -30,7 +30,7 @@ import { trackGameSlotClick, trackGameSlotImpression, type GameSlotRef } from '@
 // Кнопка «в чек-лист» живёт в чанке чек-листа снаряжения (он уже загружен на этой вкладке):
 // API чек-листа не уходит в модуль встроек игр и не выделяется в общую группу сборки.
 // Сбой загрузки убирает только кнопку, не набор.
-const TripKitChecklistAction = lazy(() => import('@/components/trips/planning/TripGearChecklist')
+const TripKitChecklistAction = lazy(() => Promise.resolve(import('@/components/trips/planning/TripGearChecklist'))
   .then((m) => ({ default: m.TripKitChecklistAction }), () => ({ default: () => null })))
 
 const COMPANY_KEYS: Record<TripKitCompany, string> = {

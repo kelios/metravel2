@@ -13,7 +13,8 @@ import { join, resolve } from 'path'
  *
  * Секция может приходить ленивым модулем-группой (#4282: «Набор в дорогу» — общим модулем
  * встроек игр `gamesEmbedModules`, один файл сборки на все поверхности): тогда web-половина
- * берёт из группы именованный реэкспорт (`.then((m) => ({ default: m.X }))`), и проверяется
+ * берёт из группы именованный реэкспорт (`Promise.resolve(import(…)).then((m) => ({ default: m.X }))` —
+ * обёртка обязательна по правилу 3 docs/NATIVE_COMPAT_RULES.md), и проверяется
  * модуль, на который этот реэкспорт указывает.
  */
 const ROOT = resolve(__dirname, '..', '..', '..')
@@ -38,7 +39,7 @@ const stripWeb = (specifier: string) => specifier.replace(/\.web$/, '')
 
 /** Специфайеры web-половины: модуль секции или, у секции из группы, цель реэкспорта группы. */
 const webSectionSpecifiers = (web: string): string[] =>
-  [...web.matchAll(/import\(\s*'([^']+)'\s*\)(?:\.then\(\(m\) => \(\{ default: m\.([A-Za-z0-9_]+) \}\)\))?/g)]
+  [...web.matchAll(/import\(\s*'([^']+)'\s*\)\)?(?:\.then\(\(m\) => \(\{ default: m\.([A-Za-z0-9_]+) \}\)\))?/g)]
     .map(([, specifier, member]) => {
       if (!member) return specifier
       const group = resolveAlias(specifier)
