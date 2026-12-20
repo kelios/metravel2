@@ -1,10 +1,16 @@
-// Синхронизация прогресса игр аккаунта с сервером (#4404, бэкенд #4279).
+// Обмен прогрессом игр с сервером (#4404, бэкенд #4279): синхронизация аккаунта
+// и гостевой снимок перед регистрацией. Единственная точка, где прогресс игр
+// уходит в сеть.
 //
-// Движок один на владельца `u<id>` и живёт, пока страница открыта. Его
-// подгружает лениво `useGameProgressOwner` — только для аккаунта, гость сюда не
-// попадает и запросов не делает. Модуль не входит ни в стартовый бандл, ни в
-// чанк статьи (задания маршрута).
+// Размещение в бандле. Модуль статически импортирует `useGameProgressOwner`, то
+// есть он лежит в уже ленивых игровых чанках рядом со `gameProgressStore`
+// (экраны `/games`, встройки `gamesEmbedModules`) и своей ленивой границы не
+// создаёт. Форма регистрации берёт его одним `import()` (`gameGuestHandoff.ts`):
+// граница одна, и стор, снимок и api не расходятся по отдельным файлам.
 //
+// Синхронизация аккаунта. Движок один на владельца `u<id>` и живёт, пока страница
+// открыта; включает его `useGameProgressOwner` только для аккаунта — гость
+// запросов не делает.
 // - Первый захват владельца — `GET /api/games/progress/`: на новом устройстве
 //   прогресс аккаунта приходит с сервера и вливается через `mergeOwner`.
 // - Дальше — `PUT` со снимком фактов (`toGameProgressSnapshot`), когда в нём есть
@@ -20,7 +26,7 @@
 //   смены аккаунта снимок прежнего владельца под чужой cookie не уходит.
 
 import { ApiError } from '@/api/clientErrors'
-import { fetchGameProgress, putGameProgress } from '@/api/gameProgress'
+import { fetchGameProgress, putGameProgress, sendGameGuestHandoff } from '@/api/gameProgress'
 import { useAuthStore } from '@/stores/authStore'
 import { buildGameOwnerKey, GAME_GUEST_OWNER, useGameProgressStore } from '@/stores/gameProgressStore'
 import type { GameProgressRecord } from '@/utils/games/gameProgressMerge'
@@ -188,4 +194,27 @@ export function acquireGameProgressSync(owner: string): () => void {
     active.unsubscribe = null
     // Запись в дебаунсе ещё уйдёт: факт, сделанный перед уходом с экрана, не теряется.
   }
+}
+
+/**
+ * Снимок фактов гостя для переноса при регистрации или `null`, когда переносить
+ * нечего. На native persist читается из AsyncStorage асинхронно — без гидрации
+ * гость выглядит пустым.
+ */
+export async function readGuestGameProgressSnapshot(): Promise<GameProgressSnapshot | null> {
+  const { persist } = useGameProgressStore
+  if (!persist.hasHydrated()) await persist.rehydrate()
+  const guest = useGameProgressStore.getState().byOwner[GAME_GUEST_OWNER]
+  if (!guest) return null
+  const snapshot = toGameProgressSnapshot(guest.activities)
+  return isGameProgressSnapshotEmpty(snapshot) ? null : snapshot
+}
+
+/**
+ * `POST /api/games/progress/guest-handoff/`: снимок гостя под ключом сессии
+ * устройства. Завершается после ответа 204; отказ (400 — ни одного известного
+ * занятия) и сбой сети уходят исключением.
+ */
+export async function storeGuestGameProgressSnapshot(sessionKey: string, progress: GameProgressSnapshot): Promise<void> {
+  await sendGameGuestHandoff({ session_key: sessionKey, progress })
 }

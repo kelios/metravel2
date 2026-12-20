@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { useAuthStore } from '@/stores/authStore'
 import { buildGameOwnerKey, GAME_GUEST_OWNER, useGameProgressStore } from '@/stores/gameProgressStore'
+import { acquireGameProgressSync } from '@/utils/games/gameProgressSync'
 import { takeLegacyGameProgress } from '@/utils/games/legacyGameProgress'
 
 /** Перед первым чтением: старые ключи браузера — гостю, гостевой прогресс — аккаунту. */
@@ -47,21 +48,12 @@ export function useGameProgressOwner(): string | null {
   const owner = authOwner !== null && readyOwner === authOwner ? readyOwner : null
 
   // #4404: прогресс аккаунта синхронизируется с сервером, пока открыт игровой экран.
-  // Движок подгружается лениво и только для аккаунта: гость запросов не делает, а
-  // модуль не попадает ни в стартовый бандл, ни в чанк статьи с заданиями маршрута.
+  // Движок импортирован статически: хук живёт только в ленивых игровых чанках, и
+  // своя ленивая граница дала бы бандлу лишние файлы. Гость его не включает и
+  // запросов не делает.
   useEffect(() => {
     if (!owner || owner === GAME_GUEST_OWNER) return
-    let active = true
-    let release: (() => void) | undefined
-    Promise.resolve(import('@/utils/games/gameProgressSync'))
-      .then(({ acquireGameProgressSync }) => {
-        if (active) release = acquireGameProgressSync(owner)
-      })
-      .catch(() => undefined)
-    return () => {
-      active = false
-      release?.()
-    }
+    return acquireGameProgressSync(owner)
   }, [owner])
 
   return owner

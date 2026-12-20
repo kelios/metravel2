@@ -16,7 +16,10 @@
 // Деградация: 400 (в снимке нет известных занятий), сеть, таймаут — регистрация
 // идёт без ключа, локальная копия остаётся для `adoptGuest` в этом же браузере.
 //
-// Модуль лёгкий: стор, api и ключ сессии подтягиваются лениво.
+// Модуль лёгкий: прогресс игр и ключ сессии подтягиваются лениво. Прогресс —
+// одним `import()` модуля обмена с сервером (`gameProgressSync.ts`, он уже лежит в
+// игровых чанках), а не стором, снимком и api по отдельности: каждая ленивая
+// граница давала бы бандлу свой файл.
 
 /**
  * Отправляет гостевой прогресс игр, если он есть. Возвращает `session_key` для
@@ -25,20 +28,13 @@
  */
 export async function prepareGameGuestHandoff(): Promise<string | null> {
   try {
-    const { GAME_GUEST_OWNER, useGameProgressStore } = await Promise.resolve(import('@/stores/gameProgressStore'))
-    // Native читает persist из AsyncStorage асинхронно — без гидрации гость «пустой».
-    if (!useGameProgressStore.persist.hasHydrated()) await useGameProgressStore.persist.rehydrate()
-    const guest = useGameProgressStore.getState().byOwner[GAME_GUEST_OWNER]
-    if (!guest) return null
-    const { isGameProgressSnapshotEmpty, toGameProgressSnapshot } =
-      await Promise.resolve(import('@/utils/games/gameProgressSnapshot'))
-    const progress = toGameProgressSnapshot(guest.activities)
-    if (isGameProgressSnapshotEmpty(progress)) return null
+    const sync = await Promise.resolve(import('@/utils/games/gameProgressSync'))
+    const progress = await sync.readGuestGameProgressSnapshot()
+    if (!progress) return null
 
     const { getQuestAttemptSessionKey } = await Promise.resolve(import('@/utils/questAnswerTelemetry'))
-    const { sendGameGuestHandoff } = await Promise.resolve(import('@/api/gameProgress'))
     const sessionKey = await getQuestAttemptSessionKey()
-    await sendGameGuestHandoff({ session_key: sessionKey, progress })
+    await sync.storeGuestGameProgressSnapshot(sessionKey, progress)
     return sessionKey
   } catch (error) {
     // Снимок — страховка, а не условие регистрации.
