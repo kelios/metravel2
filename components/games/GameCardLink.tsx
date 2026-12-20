@@ -8,21 +8,23 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { GAME_KIND_LOOK, GameToneTile } from './GamesUi'
 import type { GameActivityKind } from './gameActivity'
+import type { GameCoverMedia } from './gameCoverMedia'
 
 const { radii, spacing } = DESIGN_TOKENS
 
 /**
  * Плитка занятия (#4410): обложка, если она есть, иначе тонированная плитка вида со значком.
- * Пустой серой обложки нет: у занятий без `cover_url` место берёт компактная плитка.
+ * Локальные миниатюры первого выпуска имеют пропорции 3:2.
  */
-export function GameKindTile({ kind, coverUrl = null, size = 48 }: {
-  kind: GameActivityKind | 'quest'; coverUrl?: string | null; size?: number
+export function GameKindTile({ kind, cover, size = 48 }: {
+  kind: GameActivityKind | 'quest'; cover?: GameCoverMedia; size?: number
 }) {
   const colors = useThemedColors()
-  if (!coverUrl) return <GameToneTile icon={GAME_KIND_LOOK[kind].icon} tone={GAME_KIND_LOOK[kind].tone} size={size} />
+  if (!cover?.src && cover?.source == null) return <GameToneTile icon={GAME_KIND_LOOK[kind].icon} tone={GAME_KIND_LOOK[kind].tone} size={size} />
+  const width = cover.source != null ? size * 1.5 : size
   return (
-    <View aria-hidden style={[styles.cover, { width: size, height: size, backgroundColor: colors.backgroundSecondary }]}>
-      <ImageCardMedia src={coverUrl} alt="" width={size} height={size} fit="contain" loading="lazy" />
+    <View aria-hidden style={[styles.cover, { width, height: size, backgroundColor: colors.backgroundSecondary }]}>
+      <ImageCardMedia src={cover.src} source={cover.source} alt="" width={width} height={size} fit="contain" loading="lazy" />
     </View>
   )
 }
@@ -131,8 +133,8 @@ const styles = StyleSheet.create({
   cover: { borderRadius: radii.sm, overflow: 'hidden', flexShrink: 0 },
   card: { flexDirection: 'row', alignItems: 'stretch', borderWidth: 1, borderRadius: radii.lg, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', borderRadius: radii.md },
-  cardLink: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm },
-  rowLink: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs, paddingHorizontal: spacing.xs },
+  cardLink: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', gap: spacing.sm, padding: spacing.sm },
+  rowLink: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs, paddingHorizontal: spacing.xs },
   catalogLink: { flex: 1, minWidth: 0, gap: spacing.xs, padding: spacing.md },
   side: { justifyContent: 'center', paddingRight: spacing.xs },
   corner: { position: 'absolute', right: spacing.xs, bottom: spacing.xs },

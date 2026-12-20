@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import type { Href } from 'expo-router'
 
@@ -14,6 +14,7 @@ import GameCardLink, { GameKindTile, useGameCardDescription } from '../GameCardL
 import GamesPdfButton from '../GamesPdfButton'
 import { GAME_KIND_WORD_KEYS } from '../GamesUi'
 import type { GameActivity, GameActivityKind } from '../gameActivity'
+import { gameCoverMedia, type GameCoverMedia } from '../gameCoverMedia'
 import { gameActivityHref } from '../gameActivityHref'
 import { gameActivityConditions, gameActivityTitle } from '../gameActivityText'
 import TravelRouteTasks from '../TravelRouteTasks'
@@ -59,22 +60,25 @@ export function SlotCatalogLink({ onPress, testID, center = false }: { onPress: 
 }
 
 /** Название и строка условий занятия; `eyebrow` — вид словом над названием у карточки. */
-export function SlotActivityText({ title, titleLang, note, eyebrow, eyebrowColor, level = 4, eyebrowId, noteId }: {
+export function SlotActivityText({ title, titleLang, note, eyebrow, eyebrowColor, level = 4, eyebrowId, noteId, chevron = false }: {
   title: string; titleLang?: string; note: string; eyebrow?: string; eyebrowColor?: string; level?: 3 | 4
   /** `nativeID` строк для описания ссылки-карточки (`useGameCardDescription`). */
-  eyebrowId?: string; noteId?: string
+  eyebrowId?: string; noteId?: string; chevron?: boolean
 }) {
   return (
-    <View style={styles.text}>
-      {eyebrow ? <Text nativeID={eyebrowId} style={[styles.eyebrow, { color: eyebrowColor }]} numberOfLines={1}>{eyebrow}</Text> : null}
-      <Heading level={level} lang={titleLang} numberOfLines={2} style={styles.title}>{title}</Heading>
-      {note ? <Body nativeID={noteId} variant="small" muted numberOfLines={2}>{note}</Body> : null}
+    <View style={styles.details}>
+      <View style={styles.text}>
+        {eyebrow ? <Text nativeID={eyebrowId} style={[styles.eyebrow, { color: eyebrowColor }]} numberOfLines={1}>{eyebrow}</Text> : null}
+        <Heading level={level} lang={titleLang} numberOfLines={2} style={styles.title}>{title}</Heading>
+        {note ? <Body nativeID={noteId} variant="small" muted>{note}</Body> : null}
+      </View>
+      {chevron && <SlotChevron />}
     </View>
   )
 }
 
 /** Шеврон строки-ссылки: вся строка ведёт на страницу занятия или квеста. */
-export function SlotChevron() {
+function SlotChevron() {
   const colors = useThemedColors()
   return <Feather name="chevron-right" size={20} color={colors.textMuted} aria-hidden />
 }
@@ -83,8 +87,8 @@ export function SlotChevron() {
  * Строка-ссылка блока (#4410): плитка вида, название, условия и шеврон; вся строка — одна
  * ссылка. `trailing` — второе действие рядом со ссылкой (PDF, «Убрать» набора).
  */
-export function SlotLinkRow({ kind, coverUrl = null, title, titleLang, note, href, accessibilityLabel, onPress, trailing = null, chevron = true, linkTestID }: {
-  kind: GameActivityKind | 'quest'; coverUrl?: string | null; title: string; titleLang?: string; note: string
+export function SlotLinkRow({ kind, cover, title, titleLang, note, href, accessibilityLabel, onPress, trailing = null, chevron = true, linkTestID }: {
+  kind: GameActivityKind | 'quest'; cover?: GameCoverMedia; title: string; titleLang?: string; note: string
   href: string; accessibilityLabel: string; onPress: () => void
   trailing?: ReactNode; chevron?: boolean; linkTestID?: string
 }) {
@@ -95,9 +99,8 @@ export function SlotLinkRow({ kind, coverUrl = null, title, titleLang, note, hre
       variant="row" href={href} accessibilityLabel={accessibilityLabel} description={description}
       onPress={onPress} trailing={trailing} linkTestID={linkTestID}
     >
-      <GameKindTile kind={kind} coverUrl={coverUrl} size={SLOT_ROW_TILE} />
-      <SlotActivityText title={title} titleLang={titleLang} note={note} noteId={idOf(0)} />
-      {chevron ? <SlotChevron /> : null}
+      <GameKindTile kind={kind} cover={cover} size={SLOT_ROW_TILE} />
+      <SlotActivityText title={title} titleLang={titleLang} note={note} noteId={idOf(0)} chevron={chevron} />
     </GameCardLink>
   )
 }
@@ -107,8 +110,11 @@ export function SlotLinkRow({ kind, coverUrl = null, title, titleLang, note, hre
  * (макет, 1.3 и 3.4). Общая для строки и карточки; у карточки вид стоит отдельной строкой над
  * названием (#4410), поэтому `withKind = false` оставляет условия и пометку.
  */
-export function slotActivityNote(activity: GameActivity, t: (key: string) => string, withKind = true): string {
-  if (activity.kind === 'route-tasks') return t('gamesStatic:routeTasksCardNote')
+export function slotActivityNote(activity: GameActivity, t: (key: string) => string, generated: boolean, withKind = true): string {
+  if (activity.kind === 'route-tasks') {
+    const note = t('gamesStatic:routeTasksCardNote')
+    return generated ? [note, t('gamesStatic:activityGeneratedCover')].join(' ') : note
+  }
   const conditions = activity.kind === 'coloring' ? '' : gameActivityConditions(activity)
   let kind = ''
   if (withKind) {
@@ -116,7 +122,7 @@ export function slotActivityNote(activity: GameActivity, t: (key: string) => str
     else kind = t(activity.kind === 'quiz' ? 'gamesStatic:slotKindQuiz' : 'gamesStatic:slotKindDeck')
   }
   const parts = [kind, conditions]
-  if (activity.coverUrl && activity.coverOrigin === 'generated') parts.push(t('gamesStatic:slotGeneratedCover'))
+  if (generated) parts.push(t('gamesStatic:slotGeneratedCover'))
   return parts.filter(Boolean).join(SEPARATOR)
 }
 
@@ -179,7 +185,8 @@ export function ActivityRow({ activity, context, onClick, entry = 'article', asi
   const title = inlineTasks ? t('gamesStatic:routeTasksTitle') : own.text
   const titleLang = inlineTasks ? undefined : own.lang
 
-  const note = useMemo(() => slotActivityNote(activity, t), [activity, t])
+  const cover = gameCoverMedia(activity)
+  const note = slotActivityNote(activity, t, cover.generated)
 
   if (inlineTasks) {
     const label = t(tasksOpen ? 'gamesStatic:slotHideTasks' : 'gamesStatic:slotOpenTasks')
@@ -187,7 +194,7 @@ export function ActivityRow({ activity, context, onClick, entry = 'article', asi
       <View style={styles.entry}>
         <View style={styles.staticRow}>
           <View style={styles.staticInfo}>
-            <GameKindTile kind={activity.kind} coverUrl={activity.coverUrl} size={SLOT_ROW_TILE} />
+            <GameKindTile kind={activity.kind} cover={cover} size={SLOT_ROW_TILE} />
             <SlotActivityText title={title} titleLang={titleLang} note={note} />
           </View>
           <View style={styles.actions}>
@@ -217,7 +224,7 @@ export function ActivityRow({ activity, context, onClick, entry = 'article', asi
   return (
     <SlotLinkRow
       kind={activity.kind}
-      coverUrl={activity.coverUrl}
+      cover={cover}
       title={title}
       titleLang={titleLang}
       note={note}
@@ -234,7 +241,10 @@ const styles = StyleSheet.create({
   entry: { gap: spacing.sm },
   // Кнопка заданий стоит в ряду с текстом, пока хватает ширины, и уходит под текст на узком экране.
   staticRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xs },
-  staticInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  staticInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  // На узкой карточке (три колонки с 768 px, отдельная кнопка PDF) текст вместе с
+  // шевроном переносится под плитку. После переноса блок занимает всю ширину ссылки.
+  details: { flexGrow: 1, flexShrink: 1, flexBasis: 144, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: 16, lineHeight: 22 },
   eyebrow: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.3 },

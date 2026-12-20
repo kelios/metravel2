@@ -98,6 +98,19 @@ describe('the activities block outside the article (#4278, #4281)', () => {
     ])
   })
 
+  it('keeps the generated cover disclosure alongside the route task instructions', async () => {
+    mockApiGet.mockResolvedValue({
+      count: 1, quiet: false,
+      results: [{
+        ...card, slug: 'minsk-stops', kind: 'route-tasks', title: 'Остановки Минска',
+        match_level: 'quest', match_target_id: 'minsk-1',
+        cover_url: 'https://metravel.by/travel-games-media/r1/minsk.webp', cover_origin: 'generated',
+      }],
+    })
+    await renderBody('quest', 'minsk-1', 'quest_page', 'panel')
+    expect(await screen.findByText('Открывайте остановки в любом порядке. Изображение создано ИИ')).toBeTruthy()
+  })
+
   it('draws nothing for a quest whose context is empty (prod quest=minsk-1 today) and invents nothing', async () => {
     mockApiGet.mockResolvedValue({ count: 0, quiet: false, results: [] })
     const view = await renderBody('quest', 'minsk-1', 'quest_finale', 'panel')

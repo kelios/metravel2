@@ -191,6 +191,21 @@ export function toLetterboxFill(hexColor: string): string {
   return `rgba(${r}, ${g}, ${b}, ${LETTERBOX_FILL_ALPHA})`
 }
 
+/** Читаем уже декодированный кадр для одноцветной заливки или цветов краёв. */
+export function sampleMediaPixels(img: HTMLImageElement, width: number, height: number): Uint8ClampedArray | null {
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d', { willReadFrequently: false })
+    if (!ctx) return null
+    ctx.drawImage(img, 0, 0, width, height)
+    return ctx.getImageData(0, 0, width, height).data
+  } catch {
+    return null
+  }
+}
+
 const toHexChannel = (value: number): string => value.toString(16).padStart(2, '0')
 
 /**
@@ -214,21 +229,11 @@ export function sampleDominantColor(img: HTMLImageElement | null | undefined): s
   const known = index.get(key)
   if (known) return known.dominantColor
 
-  let color: string | null = null
-  try {
-    const canvas = document.createElement('canvas')
-    canvas.width = 1
-    canvas.height = 1
-    const ctx = canvas.getContext('2d', { willReadFrequently: false })
-    if (ctx) {
-      ctx.drawImage(img, 0, 0, 1, 1)
-      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
-      // Полностью прозрачный кадр усредняется в чёрный — это не его цвет.
-      if (a > 0) color = `#${toHexChannel(r)}${toHexChannel(g)}${toHexChannel(b)}`
-    }
-  } catch {
-    color = null
-  }
+  const pixel = sampleMediaPixels(img, 1, 1)
+  // Полностью прозрачный кадр усредняется в чёрный — это не его цвет.
+  const color = pixel && pixel[3] > 0
+    ? `#${toHexChannel(pixel[0])}${toHexChannel(pixel[1])}${toHexChannel(pixel[2])}`
+    : null
 
   remember(img.currentSrc || img.src, { blurhash: null, dominantColor: color })
   return color

@@ -11,6 +11,7 @@ import { GameKindTile } from './GameCardLink'
 import GamePageHeading from './GamePageHeading'
 import { capitalize, GAME_KIND_LOOK, GAME_KIND_WORD_KEYS, gameToneColors, type GameIconName } from './GamesUi'
 import type { GameActivity } from './gameActivity'
+import { gameCoverMedia } from './gameCoverMedia'
 import { gameActivityConditionParts, gameActivityRules, gameActivityTitle, type GameConditionKind } from './gameActivityText'
 
 const { radii, spacing } = DESIGN_TOKENS
@@ -18,23 +19,18 @@ const { radii, spacing } = DESIGN_TOKENS
 export const GAME_PAGE_MAX_WIDTH = 720
 const PAGE_GUTTER = spacing.md * 2
 
-/** Подпись под сгенерированной обложкой — решение владелицы 17.12.2026 (#4302). */
-export function GameGeneratedCoverNote({ activity }: { activity: Pick<GameActivity, 'coverOrigin'> }) {
-  const { t } = useTranslation()
-  return activity.coverOrigin === 'generated'
-    ? <Body variant="small" muted testID="game-generated-cover-note">{t('gamesStatic:activityGeneratedCover')}</Body>
-    : null
-}
-
 /** Обложка 3:2 во всю колонку, `contain`; нет обложки — места под неё нет. */
 export function GameCover({ activity, ratio = 3 / 2 }: { activity: GameActivity; ratio?: number }) {
   const { width } = useWindowDimensions()
-  if (!activity.coverUrl) return null
+  const { t } = useTranslation()
+  const { src, source, generated } = gameCoverMedia(activity, 'full')
+  if (!src && source == null) return null
   const columnWidth = Math.max(240, Math.min(GAME_PAGE_MAX_WIDTH, width) - PAGE_GUTTER)
   return (
     <View style={styles.cover}>
       <ImageCardMedia
-        src={activity.coverUrl}
+        src={src}
+        source={source}
         alt={gameActivityTitle(activity).text}
         height={Math.round(columnWidth / ratio)}
         width="100%"
@@ -43,7 +39,7 @@ export function GameCover({ activity, ratio = 3 / 2 }: { activity: GameActivity;
         loading="eager"
         priority="high"
       />
-      <GameGeneratedCoverNote activity={activity} />
+      {generated && <Body variant="small" muted testID="game-generated-cover-note">{t('gamesStatic:activityGeneratedCover')}</Body>}
     </View>
   )
 }

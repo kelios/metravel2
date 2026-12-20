@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { StyleSheet } from 'react-native'
 
 import { useThemedColors } from '@/hooks/useTheme'
@@ -6,9 +5,10 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import GameCardLink, { GameKindTile, useGameCardDescription } from '../GameCardLink'
 import { GAME_KIND_LOOK, gameToneColors } from '../GamesUi'
 import type { GameActivity } from '../gameActivity'
+import { gameCoverMedia } from '../gameCoverMedia'
 import { gameActivityTitle } from '../gameActivityText'
 import {
-  capitalize, SLOT_WORD_KEYS, SlotActivityText, slotActivityHref, slotActivityNote, SlotChevron, slotHasPdf, slotOpenLabel,
+  capitalize, SLOT_WORD_KEYS, SlotActivityText, slotActivityHref, slotActivityNote, slotHasPdf, slotOpenLabel,
   SlotPdf,
 } from './ActivitySlotRow'
 import type { SlotEntrySource } from './slotPlacement'
@@ -37,7 +37,8 @@ export default function ActivitySlotCard({ activity, entry, onClick, fluid = fal
   const { t } = useTranslation()
   const colors = useThemedColors()
   const own = gameActivityTitle(activity)
-  const note = useMemo(() => capitalize(slotActivityNote(activity, t, false)), [activity, t])
+  const cover = gameCoverMedia(activity)
+  const note = capitalize(slotActivityNote(activity, t, cover.generated, false))
   const hasPdf = slotHasPdf(activity)
   const kindWord = capitalize(t(SLOT_WORD_KEYS[activity.kind]))
   // Имя ссылки — «Открыть: …»; вид и условия объявляются её описанием.
@@ -53,7 +54,7 @@ export default function ActivitySlotCard({ activity, entry, onClick, fluid = fal
       style={fluid ? styles.fluid : styles.fixed}
       trailing={hasPdf ? <SlotPdf activity={activity} title={own.text} entry={entry} onClick={onClick} /> : null}
     >
-      <GameKindTile kind={activity.kind} coverUrl={activity.coverUrl} size={CARD_TILE} />
+      <GameKindTile kind={activity.kind} cover={cover} size={CARD_TILE} />
       <SlotActivityText
         eyebrow={kindWord}
         eyebrowId={idOf(0)}
@@ -63,8 +64,8 @@ export default function ActivitySlotCard({ activity, entry, onClick, fluid = fal
         titleLang={own.lang}
         note={note}
         level={titleLevel}
+        chevron={!hasPdf}
       />
-      {hasPdf ? null : <SlotChevron />}
     </GameCardLink>
   )
 }

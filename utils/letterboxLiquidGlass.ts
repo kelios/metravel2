@@ -13,6 +13,8 @@
  * по `dominant_color` (`letterboxGlassFill` в ImageCardMedia).
  */
 
+import { sampleMediaPixels } from './mediaPlaceholderIndex'
+
 type Rgb = [number, number, number]
 
 const GRID_W = 4
@@ -34,19 +36,8 @@ const saturate = (c: Rgb, factor: number): Rgb => {
  * прозрачные (значок, логотип): тогда остаётся одноцветное стекло.
  */
 export function sampleLetterboxEdges(img: HTMLImageElement): Rgb[] | null {
-  let data: Uint8ClampedArray
-  try {
-    const canvas = document.createElement('canvas')
-    canvas.width = GRID_W
-    canvas.height = GRID_H
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return null
-    ctx.drawImage(img, 0, 0, GRID_W, GRID_H)
-    data = ctx.getImageData(0, 0, GRID_W, GRID_H).data
-  } catch {
-    return null
-  }
-  if (data.length < GRID_W * GRID_H * 4) return null
+  const data = sampleMediaPixels(img, GRID_W, GRID_H)
+  if (!data || data.length < GRID_W * GRID_H * 4) return null
   const band = (column: number, from: number, to: number): Rgb | null => {
     let r = 0
     let g = 0

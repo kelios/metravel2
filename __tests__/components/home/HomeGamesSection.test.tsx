@@ -5,6 +5,9 @@ import type { GameActivity } from '@/components/games/gameActivity'
 import { gameActivityTitle } from '@/components/games/gameActivityText'
 import { apiGame, manifestGames } from './homeGamesFixtures'
 
+jest.mock('@/components/ui/ImageCardMedia', () => (props: Record<string, unknown>) =>
+  require('react').createElement(require('react-native').View, { ...props, testID: 'game-art' }))
+
 type CatalogState = { data: GameActivity[] | undefined; isPending: boolean; isError: boolean }
 let mockCatalog: CatalogState = { data: undefined, isPending: true, isError: false }
 jest.mock('@/components/games/useGameActivities', () => ({
@@ -66,9 +69,14 @@ describe('HomeGamesSection (#4283)', () => {
     const section = screen.getByTestId('home-games')
     expect(section.props.dataSet).toEqual({ homeGames: 'ready', homeGamesSeason: 'winter' })
     expect(screen.getByText('В дорогу на зимние каникулы')).toBeTruthy()
-    // Карточки — общая карточка занятия (`ActivitySlotCard`): бейдж вида на обложке и одно
-    // действие. Викторина и колода ведут на свою страницу с источником `slot`, у книжки
-    // раскраски с PDF главное действие — скачать лист (макет, 1.1).
+    const covers = screen.getAllByTestId('game-art', { includeHiddenElements: true })
+    expect(covers).toHaveLength(3)
+    for (const cover of covers) {
+      expect(cover.props.source).toBeTruthy()
+      expect(cover.props.fit).toBe('contain')
+      expect(cover.props.width / cover.props.height).toBe(1.5)
+    }
+    expect(screen.getAllByText(/изображение создано ИИ/i)).toHaveLength(3)
     for (const id of ['quiz-belarus', 'gorodskie-sledopyty', 'raskraska-belarus-polsha']) {
       expect(screen.getByTestId(`home-games-card-${id}`)).toBeTruthy()
     }
@@ -107,12 +115,12 @@ describe('HomeGamesSection (#4283)', () => {
     }
     await render(<HomeGamesSection />)
     expect(screen.getByText('Изображение создано ИИ')).toBeTruthy()
-    fireEvent.press(screen.getByLabelText('Открыть: quiz-mir'))
+    await fireEvent.press(screen.getByLabelText('Открыть: quiz-mir'))
     expect(mockAnalytics).toHaveBeenCalledWith('game_slot_click', expect.objectContaining({
       event_label: 'home', placement: 'home', context_type: 'catalog', context_id: '',
       activities_count: 1, kinds: 'quiz', activity_id: 'quiz-mir', kind: 'quiz', position: 1,
     }))
-    fireEvent.press(screen.getByTestId('home-games-catalog'))
+    await fireEvent.press(screen.getByTestId('home-games-catalog'))
     expect(mockAnalytics).toHaveBeenLastCalledWith('game_slot_click', expect.objectContaining({
       placement: 'home', activity_id: '', kind: 'catalog', position: 2,
     }))
