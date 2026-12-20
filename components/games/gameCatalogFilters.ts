@@ -52,10 +52,10 @@ export function filterGameCatalog(games: readonly GameActivity[], filters: GameC
 }
 
 export function visibleGameCatalogOptions(games: readonly GameActivity[], filters: GameCatalogFilters): GameCatalogOption[] {
-  // Compare each optional filter against the situation/audience slice. Secondary selections
-  // don't make another selected control disappear, even when their intersection is empty.
-  const candidates = filterGameCatalog(games, { situation: filters.situation, audience: filters.audience })
-  return GAME_CATALOG_OPTIONS.filter(option =>
-    candidates.some(game => matchesOption(game, option)) && candidates.some(game => !matchesOption(game, option)),
+  // Unselected refinements must split the actual results; selected chips stay visible to undo.
+  const selected = filters.options ?? []
+  const candidates = filterGameCatalog(games, filters)
+  return GAME_CATALOG_OPTIONS.filter(option => selected.includes(option) ||
+    (candidates.some(game => matchesOption(game, option)) && candidates.some(game => !matchesOption(game, option))),
   )
 }

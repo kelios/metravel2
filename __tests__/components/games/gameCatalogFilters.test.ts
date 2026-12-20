@@ -32,3 +32,11 @@ it('shows only refinements with two nonempty groups in the current slice', () =>
   expect(visibleGameCatalogOptions([short, kids], {})).toEqual(['offline', 'aloud', 'short'])
   expect(filterGameCatalog([short, kids], { options: ['short', 'aloud'] })).toEqual([short])
 })
+
+it('recalculates prospective refinements after selection without trapping selected chips', () => {
+  const offline = { ...quiz, worksOffline: true, playsAloud: false }
+  const aloud = { ...kids, worksOffline: false, playsAloud: true }
+  expect(visibleGameCatalogOptions([offline, aloud], {})).toContain('aloud')
+  expect(visibleGameCatalogOptions([offline, aloud], { options: ['offline'] })).toEqual(['offline'])
+  expect(visibleGameCatalogOptions([offline, aloud], { options: ['offline', 'aloud'] })).toEqual(['offline', 'aloud'])
+})
