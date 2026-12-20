@@ -2,7 +2,8 @@
 // и серверного острова (`articleBodyIsland.ts`): фасады встраиваний, подписи
 // Instagram, списки, раскладка картинок и якоря заголовков. Подмена острова
 // полным рендером не двигает текст, только если структура совпадает. Модуль
-// без санитайза и адресов картинок: он стоит на стартовом пути страницы статьи.
+// без санитайза и адресов картинок. На клиенте он только в ленивом чанке полного
+// рендера: остров строит сервер (`articleBodyIslandSource.ts`).
 
 import { getActiveLocale, translate as i18nT } from '@/i18n'
 import { layoutArticleBodyImages } from '@/components/travel/stableContent/articleBodyLayout'

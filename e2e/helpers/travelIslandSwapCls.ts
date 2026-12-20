@@ -62,7 +62,8 @@ export async function assertTravelIslandSwapCls(
         const owner = document.querySelector('[data-testid="travel-details-scroll"]');
         if (body && owner) {
           const rect = body.getBoundingClientRect();
-          const island = Boolean(document.querySelector('[data-ssr-html-island="description"]'));
+          // Only the article body's island: the insight blocks have islands of their own.
+          const island = Boolean(body.querySelector('[data-ssr-html-island="description"]'));
           state.frames.push({ time, island, height: rect.height, top: rect.top, scroll: owner.scrollTop });
         }
         requestAnimationFrame(sample);
@@ -93,10 +94,13 @@ export async function assertTravelIslandSwapCls(
       await rendererHeld;
       await route.continue();
     });
+    // The first `travel-description` is the article body; insight blocks follow it.
+    const hasBodyIsland = () => Boolean(document.querySelector('[data-testid="travel-description"]')
+      ?.querySelector('[data-ssr-html-island="description"]'));
     let observation: Observation | null = null, failure: string | null = null, reachedBelowText = false;
     try {
       expect((await page.goto(article.path, { waitUntil: 'load' }))?.ok()).toBe(true);
-      await page.waitForSelector('[data-ssr-html-island="description"]', { state: 'attached', timeout: 30_000 });
+      await page.waitForFunction(hasBodyIsland, undefined, { timeout: 30_000 });
       for (let step = 0; step < 200 && !reachedBelowText; step++) {
         reachedBelowText = await page.evaluate(({ step, below }) => {
           const owner = document.querySelector<HTMLElement>('[data-testid="travel-details-scroll"]')!;
@@ -108,7 +112,8 @@ export async function assertTravelIslandSwapCls(
         if (!reachedBelowText) await observeWindow(FLING_STEP_MS);
       }
       releaseRenderer();
-      await page.waitForFunction(() => !document.querySelector('[data-ssr-html-island="description"]'), undefined, { timeout: 60_000 });
+      await page.waitForFunction(() => !document.querySelector('[data-testid="travel-description"]')
+        ?.querySelector('[data-ssr-html-island="description"]'), undefined, { timeout: 60_000 });
       await observeWindow(1500);
       observation = await page.evaluate(() => (window as ObservedWindow).__travelIslandSwap ?? null);
     } catch (error) {
