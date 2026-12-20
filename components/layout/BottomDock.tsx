@@ -339,6 +339,7 @@ function BottomDock({ onDockHeight, renderDock = true }: BottomDockProps) {
           <View
             style={styles.row}
             testID="footer-dock-row"
+            nativeID={Platform.OS === 'web' ? 'mobile-bottom-navigation' : undefined}
             {...getTabListA11yProps()}
             accessibilityLabel={i18nT('navigation:components.layout.BottomDock.navigatsiya_24d0f434')}
           >

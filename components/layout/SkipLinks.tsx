@@ -47,8 +47,12 @@ export default function SkipLinks({
     if (Platform.OS !== 'web') return;
     stopTabHandoff.current?.();
 
-    const target = document.getElementById(targetId)
+    let target = document.getElementById(targetId)
       ?? (targetId === 'route-main-content' ? document.getElementById('main-content') : null);
+    if (target?.dataset.headerBrand === 'quest-compact-hidden') {
+      const dock = document.getElementById('mobile-bottom-navigation');
+      if (dock?.getClientRects().length) target = dock;
+    }
     if (target) {
       if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
       target.focus();

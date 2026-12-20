@@ -5,7 +5,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsContentPanel.nichego_ne_naydeno_21857ccf": "Nothing found",
   "screens.tabs.QuestsContentPanel.ochistit_poisk_c6fc5f29": "Clear search",
   "screens.tabs.QuestsContentPanel.poisk_kvestov_po_nazvaniyu_gorodu_ili_syuzhe_8ff547ba": "Search quests by title, city or subject",
-  "screens.tabs.QuestsContentPanel.poisk_po_nazvaniyu_gorodu_ili_syuzhetu_cb3eef48": "Search by title, city or subject",
+  "screens.tabs.QuestsContentPanel.poisk_po_nazvaniyu_gorodu_ili_syuzhetu_cb3eef48": "City, title, theme",
   "screens.tabs.QuestsContentPanel.pokazat_kvesty_dlya_detey_dd437d45": "Show quests for children",
   "screens.tabs.QuestsContentPanel.pokazat_kvesty_na_karte_afca9878": "Show quests on the map",
   "screens.tabs.QuestsContentPanel.pokazat_kvesty_ryadom_so_mnoy_d7a7ee55": "Show quests near me",

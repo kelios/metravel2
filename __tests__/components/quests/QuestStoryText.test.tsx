@@ -9,7 +9,7 @@ import { fireEvent, render } from '@testing-library/react-native'
 const mockResponsive = { isMobile: true }
 jest.mock('@/hooks/useResponsive', () => ({ useResponsive: () => mockResponsive }))
 
-import QuestStoryText, { QUEST_STORY_COLLAPSE, shouldCollapseQuestStory } from '@/components/quests/QuestStoryText'
+import QuestStoryText, { QUEST_STORY_COLLAPSE, shouldCollapseQuestStory, questStoryExcerpt } from '@/components/quests/QuestStoryText'
 
 const LONG = 'Коложская церковь стоит над Неманом с 1180-х годов. '.repeat(12)
 const SHORT = 'Короткая история точки.'
@@ -45,6 +45,13 @@ describe('QuestStoryText (#3220)', () => {
     expect(close.props['aria-expanded']).toBe(true)
     await fireEvent.press(close)
     expect(view.queryByTestId('quest-step-story')).toBeNull()
+  })
+
+  it('limits the compact web excerpt to whole words', () => {
+    const excerpt = questStoryExcerpt(LONG)
+    expect(excerpt.endsWith('…')).toBe(true)
+    expect(excerpt.length).toBeLessThan(LONG.length)
+    expect(LONG.startsWith(excerpt.slice(0, -1) + ' ')).toBe(true)
   })
 
   it('keeps a short story whole, without a toggle', async () => {

@@ -93,6 +93,33 @@ describe('SkipLinks in the real React Native Web DOM (#2035)', () => {
     }
   })
 
+  it('focuses the visible dock on compact quest pages, not desktop navigation', async () => {
+    const header = document.createElement('div')
+    header.id = 'main-navigation'
+    header.dataset.headerBrand = 'quest-compact-hidden'
+    header.scrollIntoView = jest.fn()
+    const dock = document.createElement('nav')
+    dock.id = 'mobile-bottom-navigation'
+    dock.scrollIntoView = jest.fn()
+    const dockVisible = jest.spyOn(dock, 'getClientRects')
+    dockVisible.mockReturnValue({ length: 1 } as DOMRectList)
+    document.body.append(header, dock)
+    try {
+      const link = container.querySelector('a[href="#main-navigation"]')!
+      const enter = () => act(async () => {
+        link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      })
+      await enter()
+      expect(document.activeElement).toBe(dock)
+      dockVisible.mockReturnValue({ length: 0 } as DOMRectList)
+      await enter()
+      expect(document.activeElement).toBe(header)
+    } finally {
+      header.remove()
+      dock.remove()
+    }
+  })
+
   it('uses the 404 recovery landmark rather than an absent header (#4004)', async () => {
     const nav = document.createElement('nav')
     const link = document.createElement('a')
