@@ -57,7 +57,11 @@ function StopTask({ task, lang, travelId, owner }: {
   )
 }
 
-function PublishedRouteTasks({ edition, points }: { edition: RouteTaskEdition; points: Travel['travelAddress'] }) {
+function PublishedRouteTasks({ edition, points, note }: {
+  edition: RouteTaskEdition
+  points: Travel['travelAddress']
+  note: boolean
+}) {
   const { t } = useTranslation()
   const { data, isPending, isError, isFetching, refetch } = useRouteTasks(edition)
   const owner = useGameProgressOwner()
@@ -81,7 +85,7 @@ function PublishedRouteTasks({ edition, points }: { edition: RouteTaskEdition; p
       )}
       {data && (stops.length === 0 ? <Body>{t('gamesStatic:routeTasksUnavailable')}</Body> : (
         <>
-          <Body muted>{t('gamesStatic:routeTasksNote')}</Body>
+          {note && <Body muted>{t('gamesStatic:routeTasksNote')}</Body>}
           {stops.map(task => <StopTask key={task.id} task={task} lang={edition.locale} travelId={edition.travelId} owner={owner} />)}
         </>
       ))}
@@ -89,10 +93,20 @@ function PublishedRouteTasks({ edition, points }: { edition: RouteTaskEdition; p
   )
 }
 
-export default function TravelRouteTasks({ travelId, points }: { travelId: number; points: Travel['travelAddress'] }) {
+/**
+ * `note` — подсказка «Открывайте остановки в любом порядке» над списком. Строка блока
+ * «В дорогу» уже показывает её подписью и передаёт `note={false}`.
+ */
+export default function TravelRouteTasks({ travelId, points, note = true }: {
+  travelId: number
+  points: Travel['travelAddress']
+  note?: boolean
+}) {
   const { data } = useGamesMediaManifest()
   const edition = data?.routeTasks.find(item => item.travelId === travelId)
-  return edition ? <PublishedRouteTasks key={`${edition.travelId}:${edition.dataUrl}`} edition={edition} points={points} /> : null
+  return edition
+    ? <PublishedRouteTasks key={`${edition.travelId}:${edition.dataUrl}`} edition={edition} points={points} note={note} />
+    : null
 }
 
 const styles = StyleSheet.create({

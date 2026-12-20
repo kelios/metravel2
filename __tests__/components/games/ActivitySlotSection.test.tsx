@@ -21,8 +21,8 @@ jest.mock('@/components/games/GamesPdfButton', () => {
 })
 jest.mock('@/components/games/TravelRouteTasks', () => {
   const { Text } = require('react-native')
-  return function MockTravelRouteTasks({ travelId }: { travelId: number }) {
-    return <Text testID="route-tasks">{`tasks:${travelId}`}</Text>
+  return function MockTravelRouteTasks({ travelId, note }: { travelId: number; note?: boolean }) {
+    return <Text testID="route-tasks" accessibilityHint={`note:${String(note)}`}>{`tasks:${travelId}`}</Text>
   }
 })
 jest.mock('expo-router', () => {
@@ -126,6 +126,8 @@ describe('the «В дорогу» block of an article (#4275)', () => {
     expect(screen.queryByTestId('route-tasks')).toBeNull()
     await fireEvent.press(toggle)
     expect(screen.getByTestId('route-tasks').props.children).toBe('tasks:201')
+    // Подсказку про порядок остановок строка уже показывает подписью: над списком её нет.
+    expect(screen.getByTestId('route-tasks').props.accessibilityHint).toBe('note:false')
     expect(slotEvents('game_slot_click')).toEqual([expect.objectContaining({
       placement: 'article_bottom', context_type: 'travel', context_id: '201',
       activity_id: 'nesvizh-mir-observations', kind: 'route-tasks', position: 2,

@@ -57,6 +57,16 @@ it('restores completed and skipped stops after remount but not on another articl
   expect(stop('Tower').queryByText('gamesStatic:routeTaskSkippedStatus')).toBeNull()
 })
 
+it('shows the hint about the order of the stops unless the host already shows it (#4275)', () => {
+  const { render, screen } = testDom
+  const view = render(createElement(TravelRouteTasks, { travelId: 1, points }))
+  expect(screen.getByText('gamesStatic:routeTasksNote')).toBeTruthy()
+
+  view.rerender(createElement(TravelRouteTasks, { travelId: 1, points, note: false }))
+  expect(screen.queryByText('gamesStatic:routeTasksNote')).toBeNull()
+  expect(screen.getByText('Gate')).toBeTruthy()
+})
+
 it('keeps the marks a guest made before the store and moves them out of the old keys (#4274)', () => {
   window.localStorage.setItem('metravel:route-tasks:v1:1:one', 'done')
   window.localStorage.setItem('metravel:route-tasks:v1:1:two', 'skipped')

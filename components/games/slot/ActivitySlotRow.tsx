@@ -152,7 +152,7 @@ export function ActivityRow({ activity, context, onClick }: {
       action={action}
     >
       {isRouteTasks && tasksOpen && context.kind === 'travel'
-        ? <TravelRouteTasks travelId={context.source.travelId} points={context.points ?? []} />
+        ? <TravelRouteTasks travelId={context.source.travelId} points={context.points ?? []} note={false} />
         : null}
     </SlotRow>
   )
