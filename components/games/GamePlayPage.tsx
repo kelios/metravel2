@@ -132,6 +132,7 @@ export default function GamePlayPage({ activity, source, nextStep }: {
             {printUrl && (
               <GamesPdfButton
                 url={printUrl}
+                documentTitle={activity.title}
                 label={t('gamesStatic:printAction')}
                 variant="ghost"
                 analytics={{ activityId: activity.id, kind: activity.kind, source, asset: 'deck' }}

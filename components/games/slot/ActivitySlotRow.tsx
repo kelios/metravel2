@@ -156,6 +156,7 @@ export function SlotPdf({ activity, title, entry, onClick }: {
     <GamesPdfButton
       compact
       url={activity.printUrl}
+      documentTitle={title}
       label={t('gamesStatic:pdfShort')}
       accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:pdf'), deck: title })}
       analytics={{ activityId: activity.id, kind: 'coloring', source: entry, asset: 'sheet' }}

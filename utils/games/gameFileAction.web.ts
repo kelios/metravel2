@@ -1,4 +1,5 @@
 import { startBrowserFileDownload } from '@/utils/externalLinks'
+import type { PrintResult } from '@/utils/printHtml.types'
 
 /**
  * Файл игры (PDF колоды, книжки, листа раскраски) на сайте скачивается в этой
@@ -14,6 +15,6 @@ export function isGameFilePrintAvailable(): boolean {
   return false
 }
 
-export async function startGamePrintAction(_url: string): Promise<boolean> {
-  return false
+export async function startGamePrintAction(_url: string): Promise<PrintResult> {
+  return 'unavailable'
 }

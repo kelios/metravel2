@@ -1,3 +1,5 @@
+import { Platform } from 'react-native'
+
 const mockDownload = jest.fn()
 const mockShare = jest.fn()
 const mockDelete = jest.fn()
@@ -46,13 +48,55 @@ describe('gameFileAction platform pair (#4274)', () => {
   it('offers printing only when the native print module exists (#4276)', async () => {
     const { isGameFilePrintAvailable, startGamePrintAction } = require('@/utils/games/gameFileAction.native')
     expect(isGameFilePrintAvailable()).toBe(true)
-    await expect(startGamePrintAction(path)).resolves.toBe(true)
+    await expect(startGamePrintAction(path)).resolves.toBe('printed')
     expect(mockPrint).toHaveBeenCalledWith({ uri: file })
     mockPrinting = false
     mockDownload.mockClear()
     expect(isGameFilePrintAvailable()).toBe(false)
-    await expect(startGamePrintAction(path)).resolves.toBe(false)
+    await expect(startGamePrintAction(path)).resolves.toBe('unavailable')
     expect(mockDownload).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { code: 'ERR_PRINT_INCOMPLETE' },
+    new Error('Printing did not complete'),
+    Object.assign(new Error('Expo function rejected'), { cause: new Error('Printing did not complete') }),
+    new Error("Calling the 'printAsync' function has failed\n→ Caused by: Printing did not complete"),
+  ])('treats normal iOS print dismissal as cancelled and removes the unused cached PDF (%p)', async error => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'ios')
+    try {
+      const { startGamePrintAction } = require('@/utils/games/gameFileAction.native')
+      mockPrint.mockRejectedValueOnce(error)
+      await expect(startGamePrintAction(path)).resolves.toBe('cancelled')
+      expect(mockDelete).toHaveBeenCalledWith(expect.stringMatching(/book\.pdf$/), { idempotent: true })
+      expect(mockShare).not.toHaveBeenCalled()
+    } finally { platform.restore() }
+  })
+
+  it('does not turn a genuine iOS job or download error into cancellation', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'ios')
+    try {
+      const { startGamePrintAction } = require('@/utils/games/gameFileAction.native')
+      mockPrint.mockRejectedValueOnce(Object.assign(
+        new Error("Printing job encountered an error: 'Printing did not complete'"), { code: 'ERR_PRINTING_JOB_FAILED' },
+      ))
+      await expect(startGamePrintAction(path)).resolves.toBe('unavailable')
+      mockPrint.mockClear()
+      mockDownload.mockRejectedValueOnce(new Error('Printing did not complete'))
+      await expect(startGamePrintAction(path)).resolves.toBe('unavailable')
+      expect(mockPrint).not.toHaveBeenCalled()
+    } finally { platform.restore() }
+  })
+
+  it('preserves Android presentation semantics and keeps its PDF for the system reader', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android')
+    try {
+      const { startGamePrintAction } = require('@/utils/games/gameFileAction.native')
+      await expect(startGamePrintAction(path)).resolves.toBe('printed')
+      expect(mockDelete).not.toHaveBeenCalled()
+      mockPrint.mockRejectedValueOnce(new Error('Android print service failed'))
+      await expect(startGamePrintAction(path)).resolves.toBe('unavailable')
+    } finally { platform.restore() }
   })
 
   it('blocks untrusted links and never shares an error response as a file (#4276)', async () => {

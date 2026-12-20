@@ -31,6 +31,7 @@ export default function GameColoringPage({ activity, source, nextStep }: {
         {activity.printUrl && (
           <GamesPdfButton
             url={activity.printUrl}
+            documentTitle={activity.title}
             label={t(book ? 'gamesStatic:downloadBook' : 'gamesStatic:activityDownloadSheet')}
             analytics={{ activityId: activity.id, kind: 'coloring', source, asset: book ? 'book' : 'sheet' }}
           />

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { fireEvent, render, screen, within } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 
 import HomeGamesSection from '@/components/home/HomeGamesSection'
@@ -83,7 +83,8 @@ describe('HomeGamesSection (#4283)', () => {
     }
     expect(openLink('quiz-belarus').props.href).toBe('/games/quiz-belarus?from=slot')
     expect(openLink('gorodskie-sledopyty').props.href).toBe('/games/gorodskie-sledopyty?from=slot')
-    expect(screen.getByRole('button', { name: 'Поделиться PDF' })).toBeTruthy()
+    const coloringPdf = screen.getByRole('button', { name: 'Поделиться PDF: Раскраска в дорогу' })
+    expect(within(coloringPdf).getByText('PDF')).toBeTruthy()
     expect(hrefOf('home-games-catalog')).toBe('/games')
     expect(screen.getByText('Викторина')).toBeTruthy()
     expect(screen.getByText('Игра для прогулки')).toBeTruthy()

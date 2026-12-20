@@ -154,6 +154,7 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
         <GamesPdfButton
           compact
           url={book.printUrl}
+          documentTitle={book.title}
           label={t('gamesStatic:pdfShort')}
           accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:downloadBook'), deck: book.title })}
           analytics={{ activityId: book.id, kind: 'coloring', source: 'catalog', asset: 'book' }}

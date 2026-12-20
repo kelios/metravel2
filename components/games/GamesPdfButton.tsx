@@ -21,8 +21,10 @@ type PdfVariant = 'primary' | 'soft' | 'ghost'
  * 44×44 (#4410): второе действие карточки рядом со ссылкой на занятие. Состояние пилюля
  * показывает значком, а скринридеру объявляет скрытой строкой.
  */
-export default function GamesPdfButton({ url, label, variant, accessibilityLabel, analytics, compact = false, testID, onDownloadStart }: {
+export default function GamesPdfButton({ url, label, variant, accessibilityLabel, documentTitle, analytics, compact = false, testID, onDownloadStart }: {
   url: string; label: string; accessibilityLabel?: string; variant?: PdfVariant; analytics: PdfAnalytics
+  /** Title of the shared/printed PDF, so sibling native buttons don't all have the same name. */
+  documentTitle?: string
   compact?: boolean
   testID?: string
   /** Скачивание началось: блок «В дорогу» отмечает нажатие на свой элемент (#4275). */
@@ -33,7 +35,11 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
   const [status, setStatus] = useState<'idle' | 'busy' | 'started' | 'failed'>('idle')
   const native = Platform.OS !== 'web'
   const actionLabel = native ? t('gamesStatic:pdfShareNative') : label
-  const name = native ? t('gamesStatic:pdfShareNative') : accessibilityLabel ?? label
+  const nativeName = (action: string) => documentTitle
+    ? t('gamesStatic:deckAction', { action, deck: documentTitle })
+    : action
+  const name = native ? nativeName(actionLabel) : accessibilityLabel ?? label
+  const printLabel = t('gamesStatic:pdfPrintNative')
   const successMessage = native ? '' : t('gamesStatic:pdfStarted')
   const errorMessage = native ? t('gamesStatic:pdfErrorNative') : t('gamesStatic:pdfError')
   const canPrint = native && !compact && isGameFilePrintAvailable()
@@ -49,8 +55,8 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
 
   async function print() {
     setStatus('busy')
-    const started = await startGamePrintAction(url)
-    setStatus(started ? 'started' : 'failed')
+    const result = await startGamePrintAction(url)
+    setStatus(result === 'printed' ? 'started' : result === 'cancelled' ? 'idle' : 'failed')
   }
 
   if (compact) {
@@ -99,7 +105,7 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
         testID={testID}
       />
       {canPrint && (
-        <Button label={t('gamesStatic:pdfPrintNative')} variant="soft" size="sm"
+        <Button label={printLabel} accessibilityLabel={nativeName(printLabel)} variant="soft" size="sm"
           disabled={status === 'busy'} onPress={() => { void print() }} />
       )}
       {status === 'failed' && <Body accessibilityRole="alert">{errorMessage}</Body>}

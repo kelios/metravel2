@@ -1,4 +1,8 @@
+import { Platform } from 'react-native'
+
 import { deleteAsync, downloadAsync, isShareAvailable, resolveCacheDirectory, shareAsync } from '@/utils/fileTransfer'
+import { isExpoPrintCancellation } from '@/utils/printCancellation'
+import type { PrintResult } from '@/utils/printHtml.types'
 import { isPrintAvailable } from '@/utils/printAvailability'
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
 import { gameMediaLocation } from './gameMediaLocation'
@@ -8,7 +12,7 @@ let request = 0
 export const isGameFilePrintAvailable = isPrintAvailable
 
 /** Accept only published game PDFs, including relative paths in the v1 manifest. */
-async function withGamePdf(raw: string, operation: (uri: string) => Promise<void>): Promise<boolean> {
+async function withGamePdf(raw: string, operation: (uri: string) => Promise<true | 'cancelled'>): Promise<boolean | 'cancelled'> {
   let target: string | undefined
   try {
     const url = new URL(gameMediaLocation(raw))
@@ -19,9 +23,10 @@ async function withGamePdf(raw: string, operation: (uri: string) => Promise<void
     target = `${base}game-${Date.now()}-${++request}-${file}`
     const download = await downloadAsync(url.href, target)
     if (download.status !== undefined && (download.status < 200 || download.status >= 300)) throw new Error('PDF download failed')
-    await operation(download.uri)
+    const result = await operation(download.uri)
+    if (result === 'cancelled') await deleteAsync(target, { idempotent: true }).catch(() => undefined)
     // Keep the cache file: Android's print service may keep reading after the sheet opens.
-    return true
+    return result
   } catch {
     if (target) await deleteAsync(target, { idempotent: true }).catch(() => undefined)
     return false
@@ -31,16 +36,27 @@ async function withGamePdf(raw: string, operation: (uri: string) => Promise<void
 export async function startGameFileAction(url: string): Promise<boolean> {
   try {
     if (!(await isShareAvailable())) return false
-    return withGamePdf(url, uri => shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' }))
+    return await withGamePdf(url, async (uri) => {
+      await shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' })
+      return true
+    }) === true
   } catch {
     return false
   }
 }
 
-export async function startGamePrintAction(url: string): Promise<boolean> {
-  if (!isGameFilePrintAvailable()) return false
-  return withGamePdf(url, async (uri) => {
+export async function startGamePrintAction(url: string): Promise<PrintResult> {
+  if (!isGameFilePrintAvailable()) return 'unavailable'
+  const result = await withGamePdf(url, async (uri) => {
     const { printAsync } = await import('expo-print')
-    await printAsync({ uri })
+    try {
+      await printAsync({ uri })
+      return true
+    } catch (error) {
+      // Android resolves when the dialog is shown; the normal dismissal reject is specific to iOS.
+      if (Platform.OS === 'ios' && isExpoPrintCancellation(error)) return 'cancelled'
+      throw error
+    }
   })
+  return result === true ? 'printed' : result === 'cancelled' ? 'cancelled' : 'unavailable'
 }

@@ -47,6 +47,7 @@ export default function WalkDeckPanel({ deck, resumable = false }: { deck: GameA
         <GamesPdfButton
           compact
           url={deck.printUrl}
+          documentTitle={deck.title}
           label={t('gamesStatic:pdfShort')}
           accessibilityLabel={actionName(t('gamesStatic:pdf'))}
           analytics={{ activityId: deck.id, kind: 'deck', source: 'catalog', asset: 'deck' }}
