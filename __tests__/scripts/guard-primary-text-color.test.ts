@@ -33,6 +33,13 @@ describe('guard-primary-text-color (#4372)', () => {
     expect(kinds('const css = `.b{border-color: ${c.primary}}`')).toEqual([])
   })
 
+  // Приёмка #4372: ссылки «Рядом можно посмотреть» красились строкой в объекте `style`.
+  it('flags the primary CSS variable as a color value of a style object', () => {
+    expect(kinds("const s = { color: 'var(--color-primary)' }")).toEqual(['style-css-var'])
+    expect(kinds("const s = { color: active ? 'var(--color-primary, #7a9d8f)' : 'var(--color-text)' }")).toEqual(['style-css-var'])
+    expect(kinds("const s = { color: 'var(--color-primaryText)', borderColor: 'var(--color-primary)', backgroundColor: 'var(--color-primary)' }")).toEqual([])
+  })
+
   it('leaves fills, the text token and icon props alone', () => {
     expect(kinds('const s = { backgroundColor: colors.primary, borderColor: colors.primary }')).toEqual([])
     expect(kinds('const s = { color: colors.primaryText }')).toEqual([])

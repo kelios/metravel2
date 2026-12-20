@@ -22,7 +22,7 @@ export function TravelArticleNextAction({ action, travel, isMobile }: {
         </Suspense>
       ) : (
         <Link href={action.href} style={{
-          color: 'var(--color-primary)',
+          color: 'var(--color-primaryText)',
           display: 'flex',
           alignItems: 'center',
           minHeight: DESIGN_TOKENS.touchTarget.minHeight,

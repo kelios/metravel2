@@ -43,7 +43,7 @@ export default function TravelSelectedLinks({ travel, styles, graph }: { travel:
     {graph.related.length ? <nav ref={setNavRef} onClickCapture={(event) => rememberRelatedTravelDeparture(event.nativeEvent)} aria-label={heading} data-travel-related-links style={{ margin: '24px 0', color: 'var(--color-text)' }}>
       <h2 style={{ fontSize: 22, lineHeight: 1.3 }}>{heading}</h2>
       <ul style={{ paddingInlineStart: 22, lineHeight: 1.65 }}>
-        {graph.related.map((link, index) => <li key={link.path}><Link href={link.path as Href} style={{ color: 'var(--color-primary)' }}
+        {graph.related.map((link, index) => <li key={link.path}><Link href={link.path as Href} style={{ color: 'var(--color-primaryText)' }}
           onPress={() => trackRelatedLinksClicked({ travelId: travel.id, position: index + 1, targetPath: link.path })}>{link.name}</Link></li>)}
       </ul>
     </nav> : null}

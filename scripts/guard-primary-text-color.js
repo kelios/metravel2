@@ -10,7 +10,9 @@
  * Нарушение — `primary` как значение свойства `color`:
  * - объектный или инлайн-стиль: `color: colors.primary`, `color: c ? colors.primary : x`,
  *   `color: colors.success ?? colors.primary` (любая ветка выражения);
- * - CSS в строке: `color:var(--color-primary)` и `color: ${colors.primary}`.
+ * - CSS в строке: `color:var(--color-primary)` и `color: ${colors.primary}`;
+ * - CSS-переменная значением свойства: `color: 'var(--color-primary)'` в объекте
+ *   `style` (так красились ссылки «Рядом можно посмотреть» в статье, 3,52:1).
  * `border-color`, `backgroundColor` и проп иконки `color={…}` не считаются: это не текст.
  *
  * Baseline нет: долг закрыт вместе с гвардом. Исключения — только цвет линии на
@@ -35,6 +37,7 @@ const EXEMPTIONS = Object.freeze({
 
 const CSS_VAR_PRIMARY = /(?<![-\w])color\s*:\s*var\(\s*--color-primary\s*[,)]/g
 const CSS_COLOR_BEFORE_INTERPOLATION = /(?<![-\w])color\s*:\s*$/
+const CSS_VAR_PRIMARY_VALUE = /^\s*var\(\s*--color-primary\s*[,)]/
 
 const getScriptKind = (filePath) => {
   switch (path.extname(filePath).toLowerCase()) {
@@ -68,6 +71,22 @@ const valuePrimaryReads = (node) => {
   return []
 }
 
+/** Строковые значения `var(--color-primary…)` в тех же позициях, что и чтения `primary`. */
+const valuePrimaryCssVars = (node) => {
+  if (!node) return []
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return CSS_VAR_PRIMARY_VALUE.test(node.text) ? [node] : []
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)
+      || (ts.isSatisfiesExpression && ts.isSatisfiesExpression(node))) return valuePrimaryCssVars(node.expression)
+  if (ts.isConditionalExpression(node)) return [...valuePrimaryCssVars(node.whenTrue), ...valuePrimaryCssVars(node.whenFalse)]
+  if (ts.isBinaryExpression(node)) {
+    const kind = node.operatorToken.kind
+    if (kind === ts.SyntaxKind.QuestionQuestionToken || kind === ts.SyntaxKind.BarBarToken || kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+      return [...valuePrimaryCssVars(node.left), ...valuePrimaryCssVars(node.right)]
+    }
+  }
+  return []
+}
+
 const lineOf = (sourceFile, node) => sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
 
 const collectPrimaryTextColors = (content, filePath = 'source.tsx') => {
@@ -82,6 +101,7 @@ const collectPrimaryTextColors = (content, filePath = 'source.tsx') => {
   const visit = (node) => {
     if (ts.isPropertyAssignment(node) && propertyName(node.name) === 'color') {
       for (const read of valuePrimaryReads(node.initializer)) push(read, 'style')
+      for (const read of valuePrimaryCssVars(node.initializer)) push(read, 'style-css-var')
     } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       scanCssText(node, node.text)
     } else if (ts.isTemplateExpression(node)) {
