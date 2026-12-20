@@ -9,7 +9,12 @@ let renderToStaticMarkup: typeof import('react-dom/server').renderToStaticMarkup
 let AppDownloadScreen: React.ComponentType
 let identity: typeof import('@/constants/appIdentity')
 
-jest.mock('expo-router', () => ({ useIsFocused: () => true }))
+// `LinkPressable` офлайн-библиотеки берёт `Link` и `router` (#4389).
+jest.mock('expo-router', () => ({
+  useIsFocused: () => true,
+  Link: require('../helpers/expoRouterMock').mockExpoRouterLink,
+  router: require('../helpers/expoRouterMock').mockExpoRouterSingleton,
+}))
 jest.mock('@/components/layout/CustomHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/seo/LazyInstantSEO', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/hooks/useDeviceStorePlatform', () => ({ useDeviceStorePlatform: () => null }))
@@ -57,6 +62,12 @@ it('renders both store buttons as real links in the server HTML', () => {
   }
   expect(identity.APP_STORE_APP_URL).toContain('id6801264369')
   expect(identity.GOOGLE_PLAY_APP_URL).toContain('id=by.metravel.app')
+})
+
+it('renders the offline library as a real /offline link in the server HTML (#4120)', () => {
+  const link = renderPage().querySelector('#offline a[href="/offline"]')
+  expect(link).not.toBeNull()
+  expect(link?.textContent?.trim().length).toBeGreaterThan(0)
 })
 
 it('declares the app as MobileApplication for Android and iOS', () => {

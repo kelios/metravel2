@@ -6,8 +6,11 @@ import { sendAnalyticsEvent } from '@/utils/analytics'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { APP_STORE_APP_URL, GOOGLE_PLAY_APP_URL } from '@/constants/appStore'
 
+// `/app` рендерит `LinkPressable` на офлайн-библиотеку: ему нужны `Link` и `router` (#4389).
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
+  Link: require('../helpers/expoRouterMock').mockExpoRouterLink,
+  router: require('../helpers/expoRouterMock').mockExpoRouterSingleton,
 }))
 
 jest.mock('@/components/seo/LazyInstantSEO', () => () => null)
@@ -67,5 +70,13 @@ describe('AppDownloadScreen', () => {
       platform,
     })
     expect(mockedOpenExternalUrl).toHaveBeenCalledWith(url, expect.anything())
+  })
+
+  it('links the web offline help to the /offline library (#4120)', async () => {
+    const { container } = await render(<AppDownloadScreen />)
+
+    const links = container.queryAll((node) => node.props.href === '/offline')
+    expect(links.length).toBeGreaterThanOrEqual(1)
+    expect(links[0].props.accessibilityRole).toBe('link')
   })
 })

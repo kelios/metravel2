@@ -8,6 +8,9 @@ import { Platform } from 'react-native'
 // heading: the visible hero.
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
+  // `LinkPressable` офлайн-библиотеки (#4389).
+  Link: require('../helpers/expoRouterMock').mockExpoRouterLink,
+  router: require('../helpers/expoRouterMock').mockExpoRouterSingleton,
 }))
 jest.mock('@/components/layout/CustomHeader', () => () => null)
 jest.mock('@/components/seo/LazyInstantSEO', () => () => null)
