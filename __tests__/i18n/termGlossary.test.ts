@@ -35,6 +35,7 @@ const RU_DIFFICULTY_NOUN = /(^|[^а-яё])сложност/i
 // These book controls describe subject matter; their Polish term is «temat», not UI «motyw».
 // `noBooks` («В этой теме…») ушёл в #3619: пустая выдача называет сами условия, без слова «тема».
 const BOOK_THEME_KEYS = /^(theme|fullCatalogLead)$/
+const QUEST_CONTENT_THEME_KEYS = /^screens\.tabs\.QuestsContentPanel\.chipsMore$/
 
 // «Карта» многозначна: географическая, банковская, карта памяти. Глоссарий
 // держит географическую: «карты памяти» отсекает сам шаблон, банковскую
@@ -139,7 +140,7 @@ const TERMS: Term[] = [
     ru: RU_THEME_WORD,
     // Разговор и тематика книги — другие значения слова, не оформление интерфейса; «Ещё по теме» —
     // группа соседних материалов под ответом ассистента (#3290).
-    except: { ru: /не\s+по\s+теме|на\s+другие\s+темы|ещё\s+по\s+теме|тема\s+книги|в\s+этой\s+теме\s+пока\s+нет\s+книг/i, keys: BOOK_THEME_KEYS },
+    except: { ru: /не\s+по\s+теме|на\s+другие\s+темы|ещё\s+по\s+теме|тема\s+книги|в\s+этой\s+теме\s+пока\s+нет\s+книг/i, keys: /^(?:theme|fullCatalogLead|screens\.tabs\.QuestsContentPanel\.chipsMore)$/ },
     minEntries: 8,
     locales: {
       en: { required: /\btheme/i, forbidden: /\b(topic|subject)/i },
@@ -151,6 +152,16 @@ const TERMS: Term[] = [
     ru: RU_THEME_WORD,
     keys: BOOK_THEME_KEYS,
     minEntries: 2,
+    locales: {
+      en: { required: /\b(theme|topic|subject)/i },
+      pl: { required: /temat/i, forbidden: /motyw/i },
+    },
+  },
+  {
+    name: '«темы» каталога квестов — темы маршрутов, не оформление (#4352)',
+    ru: RU_THEME_WORD,
+    keys: QUEST_CONTENT_THEME_KEYS,
+    minEntries: 1,
     locales: {
       en: { required: /\b(theme|topic|subject)/i },
       pl: { required: /temat/i, forbidden: /motyw/i },

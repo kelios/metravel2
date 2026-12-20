@@ -164,7 +164,8 @@ jest.mock('@/i18n/LocaleProvider', () => {
 import QuestsByCityScreen from '@/app/(tabs)/quests/[city]/index'
 
 const GENERIC_DESCRIPTION = 'Generic description'
-const CITY_DESCRIPTION = 'Рим: 1 квест с заданиями — «Форум». Проходите сами в любой день, без записи. Рядом: Неаполь.'
+const CITY_WALK_INTENT_TITLE = 'Рим: городские квесты-прогулки с заданиями | MeTravel'
+const CITY_WALK_INTENT_DESCRIPTION = 'Выберите маршрут с заданиями по городу «Рим». Прогулка на улице, без гида и бронирования, в любой день. Начать можно бесплатно. Смотрите время и точки на карте.'
 const PROJECTION_META = {
   title: 'Опубликованный заголовок Рима | MeTravel',
   description: 'Опубликованное описание Рима из проекции.',
@@ -238,7 +239,7 @@ describe('quest city SEO focus lifecycle', () => {
   it('deduplicates focused city descriptions and restores the generic head across blur/refocus/unmount', async () => {
     const screen = await render(<QuestsByCityScreen />)
 
-    expectSingleDescriptionSet(CITY_DESCRIPTION)
+    expectSingleDescriptionSet(CITY_WALK_INTENT_DESCRIPTION)
 
     mockUseIsFocused.mockReturnValue(false)
     await screen.rerender(<QuestsByCityScreen />)
@@ -246,7 +247,7 @@ describe('quest city SEO focus lifecycle', () => {
 
     mockUseIsFocused.mockReturnValue(true)
     await screen.rerender(<QuestsByCityScreen />)
-    expectSingleDescriptionSet(CITY_DESCRIPTION)
+    expectSingleDescriptionSet(CITY_WALK_INTENT_DESCRIPTION)
 
     await screen.unmount()
     expectSingleDescriptionSet(GENERIC_DESCRIPTION)
@@ -303,16 +304,17 @@ describe('quest city SEO focus lifecycle', () => {
     const props = (mockCatalogRoute?.seo as React.ReactElement<{ title: string; description: string }>).props
     expect(props.title).not.toBe(PROJECTION_META.title)
     expect(props.description).not.toBe(PROJECTION_META.description)
+    expect(props.description).not.toBe(CITY_WALK_INTENT_DESCRIPTION)
     expect(props.title).toBe('Рим: квесты-прогулки — Площадь Кампидольо | MeTravel')
     await screen.unmount()
   })
 
-  it('builds the fallback head from the shared landing builder without the «что посмотреть» formula', async () => {
+  it('builds the approved RU walking intent head without the «что посмотреть» formula (#4362)', async () => {
     await render(<QuestsByCityScreen />)
 
     const props = (mockCatalogRoute?.seo as React.ReactElement<{ title: string; description: string }>).props
-    expect(props.title).toBe('Рим: квесты-прогулки — Площадь Кампидольо | MeTravel')
-    expect(props.description).toBe(CITY_DESCRIPTION)
+    expect(props.title).toBe(CITY_WALK_INTENT_TITLE)
+    expect(props.description).toBe(CITY_WALK_INTENT_DESCRIPTION)
     expect(`${props.title} ${props.description}`).not.toContain('что посмотреть')
   })
 
@@ -320,7 +322,7 @@ describe('quest city SEO focus lifecycle', () => {
     document.head.innerHTML = ''
     const screen = await render(<QuestsByCityScreen />)
 
-    expectSingleDescriptionSet(CITY_DESCRIPTION)
+    expectSingleDescriptionSet(CITY_WALK_INTENT_DESCRIPTION)
 
     mockUseIsFocused.mockReturnValue(false)
     await screen.rerender(<QuestsByCityScreen />)
