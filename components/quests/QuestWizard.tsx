@@ -947,8 +947,10 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             {t('quests:components.quests.QuestWizard.webOfflineTabHint')}
         </Text>
     ) : null;
-    // Keep the reopen advice in view without adding a separate row above the mobile intro.
-    const showHintInIntroCard = headerPlacement.compactNav && stepCardVisible && currentStep?.id === 'intro';
+    // The reopen advice belongs to the intro card on every width: on desktop a
+    // separate row above the columns read as a stray caption over the whole page.
+    // Outside the intro card (guest gate) it keeps the standalone row.
+    const showHintInIntroCard = stepCardVisible && currentStep?.id === 'intro';
     const mainContent = (
         <View key="quest-main-content" ref={headerPlacement.mainContentRef} collapsable={false} testID="quest-main-content-anchor">
           <QuestExcursionsColumns

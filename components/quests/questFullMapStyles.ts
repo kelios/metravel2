@@ -19,6 +19,18 @@ const MAP_TOOLBAR_DESKTOP_BUTTON = 32;
  */
 export const questMapToolbarPaddingY = (isMobile: boolean) => (isMobile ? DESIGN_TOKENS.spacing.xs : 0);
 
+/**
+ * Попап точки на web-карте квеста. Leaflet рисует контролы (zoom, z-index 800)
+ * над попапами (700), а `autoPan` по умолчанию держит лишь 5px от края — попап у
+ * левого края оказывался под кнопками «+/−». Левое поле = отступ контрола 10 +
+ * его ширина 48 (замер на проде) + 10 воздуха.
+ */
+export const QUEST_MAP_POPUP_OPTIONS = {
+    autoPan: true,
+    autoPanPaddingTopLeft: [68, 12] as [number, number],
+    autoPanPaddingBottomRight: [12, 12] as [number, number],
+} as const;
+
 export const createQuestFullMapStyles = (colors: ThemedColors, isMobile: boolean) => StyleSheet.create({
     wrap: {
         width: '100%',
@@ -120,9 +132,14 @@ export const createQuestFullMapStyles = (colors: ThemedColors, isMobile: boolean
         justifyContent: 'center',
         backgroundColor: colors.backgroundSecondary,
     },
+    // Карта забирает остаток высоты под тулбаром и строкой статуса. Прежний
+    // `minHeight: 420` был больше этого остатка (460 − 77 на desktop, 360 − 77 на
+    // телефоне): обёртка с `overflow: hidden` обрезала низ карты, `fitBounds`
+    // ставил точки в невидимую часть, а фокус маркера прокручивал обёртку —
+    // шапка «Карта квеста» уезжала, первый клик по маркеру терялся.
     mapBox: {
         flex: 1,
-        minHeight: 420,
+        minHeight: 0,
     },
     map: {
         width: '100%',

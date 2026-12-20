@@ -43,7 +43,7 @@ import {
     NAVIGATION_ACTION_LABELS,
 } from '@/components/navigation/navigationActionMeta';
 import QuestEditorialText from './QuestEditorialText';
-import { createQuestFullMapStyles, questMapToolbarPaddingY } from './questFullMapStyles';
+import { createQuestFullMapStyles, QUEST_MAP_POPUP_OPTIONS, questMapToolbarPaddingY } from './questFullMapStyles';
 import { MapCanvas, type MapCanvasEngine } from '@/components/MapPage/Map/MapCanvas';
 import { EmbeddedLeafletZoomLabelsInContext } from '@/components/MapPage/Map/EmbeddedLeafletZoomLabels';
 import { translate as i18nT } from '@/i18n'
@@ -862,7 +862,7 @@ function QuestFullMap({
                                     activeStepIndex != null && gp.indexes.includes(activeStepIndex + 1),
                                 )}
                             >
-                                <Popup>
+                                <Popup {...QUEST_MAP_POPUP_OPTIONS}>
                                     <View style={{ minWidth: 200 }}>
                                         <Text style={styles.popupTitle}>
                                             {gp.indexes.join(', ')}.

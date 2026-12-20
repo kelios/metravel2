@@ -728,16 +728,19 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
 
       {step.id === 'intro' && introOfflineHintSlot}
 
+      {/* Кнопка без своего поля упиралась в текст истории ниже: отступ даёт section. */}
       {step.id === 'intro' && onPrintIntro && (
-        <Button
-          label={i18nT('quests:components.quests.questWizardStepCard.printWithoutAccount')}
-          onPress={onPrintIntro}
-          variant="outline"
-          size="md"
-          fullWidth
-          icon={<Feather name="printer" size={16} color={colors.primaryText} />}
-          testID="quest-intro-print"
-        />
+        <View style={styles.section}>
+          <Button
+            label={i18nT('quests:components.quests.questWizardStepCard.printWithoutAccount')}
+            onPress={onPrintIntro}
+            variant="outline"
+            size="md"
+            fullWidth
+            icon={<Feather name="printer" size={16} color={colors.primaryText} />}
+            testID="quest-intro-print"
+          />
+        </View>
       )}
 
       {showApproachNote && approachLeg && (

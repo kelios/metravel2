@@ -108,12 +108,15 @@ describe('quest offline save on web (#3063)', () => {
     const desktopHint = view.getByTestId('quest-offline-web-tab-hint')
     expect(desktopHint.props.children)
       .toBe(i18nT('quests:components.quests.QuestWizard.webOfflineTabHint'))
-    // Large web retains the separate normal-flow notice; compact guest
-    // ownership and visual order are checked on the actual mobile URL.
+    // The intro card owns the notice on every width: on large web a separate
+    // row above the columns read as a stray caption (Krakow quest, 20.12.2026).
+    // Visual order under the start button is checked on the actual URLs (e2e).
     expect(view.getByTestId('quest-intro-start')).toBeTruthy()
+    let insideIntroCard = false
     for (let node = desktopHint.parent; node; node = node.parent) {
-      expect(node.props.dataSet?.screenContent).not.toBe('first')
+      if (node.props.dataSet?.screenContent === 'first') insideIntroCard = true
     }
+    expect(insideIntroCard).toBe(true)
     expect(mockFetchQuest).not.toHaveBeenCalled()
     expect(mockSaveQuest).not.toHaveBeenCalled()
     await act(async () => {
