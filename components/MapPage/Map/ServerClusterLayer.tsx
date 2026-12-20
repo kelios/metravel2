@@ -89,6 +89,7 @@ const bindClusterKeyboard = (marker: any) => {
   if (icon?.getAttribute('role') === 'button' && icon.tabIndex === 0 && icon.getAttribute('aria-label')) {
     return bindLeafletMarkerKeyboard(icon)
   }
+  return undefined
 }
 
 /**
