@@ -21,16 +21,42 @@ describe('ActionListSheet: нижний отступ панели', () => {
     mockInsets.bottom = 0
   })
 
-  const panelStyle = async () => {
+  const sheetStyles = async () => {
     const { getByTestId } = await render(<ActionListSheet visible onClose={jest.fn()} title="Действия" />)
-    return StyleSheet.flatten(getByTestId('bottom-sheet-panel').props.style)
+    return {
+      panel: StyleSheet.flatten(getByTestId('bottom-sheet-panel').props.style),
+      root: StyleSheet.flatten(getByTestId('bottom-sheet-root').props.style),
+    }
   }
+  const panelStyle = async () => (await sheetStyles()).panel
 
   it('web: отступ — CSS-резерв дока и плашек, без литерала высоты дока', async () => {
     Platform.OS = 'web'
-    const style = await panelStyle()
-    expect(style.marginBottom).toBe(WEB_BOTTOM_CHROME_INSET)
-    expect(String(style.marginBottom)).toContain('var(--mt-dock-h, 0px)')
+    const { root } = await sheetStyles()
+    expect(root.paddingBottom).toBe(WEB_BOTTOM_CHROME_INSET)
+    expect(String(root.paddingBottom)).toContain('var(--mt-dock-h, 0px)')
+  })
+
+  // #4387: margin панели не уменьшает базу процентного maxHeight — лист 90% над
+  // cookie-плашкой (390×844) вставал верхом на y=-68 и прятал ✕. Резерв — padding
+  // корня: проценты панели меряются от высоты над доком и плашкой.
+  it('web: процентный maxHeight панели меряется от высоты над резервом, а не от всего экрана', async () => {
+    Platform.OS = 'web'
+    const { root, panel } = await sheetStyles()
+    expect(panel.marginBottom ?? 0).toBe(0)
+    expect(String(panel.maxHeight)).toMatch(/%$/)
+    expect(root.paddingBottom).toBe(WEB_BOTTOM_CHROME_INSET)
+  })
+
+  it('native: верх корня — safe-area выреза, шапка листа не уходит под него', async () => {
+    Platform.OS = 'ios'
+    mockInsets.top = 47
+    try {
+      const { root } = await sheetStyles()
+      expect(root.paddingTop).toBe(47)
+    } finally {
+      mockInsets.top = 0
+    }
   })
 
   it('native: Modal лежит поверх дока — отступа от края нет, низ панели резервирует home indicator', async () => {

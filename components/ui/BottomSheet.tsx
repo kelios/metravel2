@@ -61,9 +61,11 @@ const WEB_ROOT_PROPS = { dataSet: { cardAction: 'true' } }
  *    до `onClick` той же карточки. Корень листа помечен `data-card-action` —
  *    каноническая метка «клик не открывает карточку» (RULES.md).
  * 3. Нижний отступ — из общего резерва, без собственной высоты дока (#2153).
- *    Web: `useBottomChromeInset()` (док и плашки; 0 там, где дока нет). Native:
- *    Modal лежит поверх дока, поэтому отступа от края нет, а низ панели
- *    резервирует home indicator / навигационную панель.
+ *    Web: `useBottomChromeInset()` (док и плашки; 0 там, где дока нет) — padding
+ *    корня, чтобы процентный `maxHeight` панели мерился от свободной высоты и
+ *    шапка с ✕ всегда оставалась в экране (#4387). Native: Modal лежит поверх
+ *    дока, поэтому отступа от края нет, а низ панели резервирует home
+ *    indicator / навигационную панель; верх корня — safe-area выреза.
  * 4. Web: окно — `dialog` с именем из заголовка (`aria-labelledby`). Фокус
  *    встаёт на первый элемент панели, Escape закрывает, фокус возвращается к
  *    кнопке открытия — это делает RNW Modal для активного окна (#4082).
@@ -98,9 +100,16 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
     }).panHandlers
   }, [centered, isWeb])
 
-  const panelBottom = isWeb
-    ? { marginBottom: asBottomDimension(chromeBottom) }
-    : { paddingBottom: Math.max(insets.bottom || 0, PANEL_PADDING_BOTTOM) }
+  // Web-резерв дока и плашек — отступ КОРНЯ, а не margin панели: процентный
+  // `maxHeight` панели считается от content box корня, то есть от высоты над
+  // доком и cookie-плашкой. С margin панели он считался от всего экрана, и лист
+  // `maxHeight: 90%` над плашкой уезжал верхом за экран вместе с ✕ (#4387).
+  // Верхний safe-area — тот же контракт сверху: шапка не уходит под вырез.
+  const sheetRootInsets = {
+    paddingTop: insets.top || 0,
+    ...(isWeb ? { paddingBottom: asBottomDimension(chromeBottom) } : null),
+  }
+  const panelBottom = isWeb ? null : { paddingBottom: Math.max(insets.bottom || 0, PANEL_PADDING_BOTTOM) }
 
   const centeredInsets = {
     paddingTop: Math.max(insets.top, DESIGN_TOKENS.spacing.md),
@@ -153,7 +162,7 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
     >
       {/* Preserve quest-share's viewport compensation (e7794e549): a classic
           scrollbar can narrow the RNW Modal container and offset its contents. */}
-      <View style={[styles.root, isWeb && styles.webFadeIn, isWeb && viewportWidth > 0 && { width: viewportWidth }, centered && styles.centered, centered && centeredInsets]} testID="bottom-sheet-root" {...(isWeb ? WEB_ROOT_PROPS : null)}>
+      <View style={[styles.root, isWeb && styles.webFadeIn, isWeb && viewportWidth > 0 && { width: viewportWidth }, centered ? styles.centered : sheetRootInsets, centered && centeredInsets]} testID="bottom-sheet-root" {...(isWeb ? WEB_ROOT_PROPS : null)}>
         {/* Web: подложка только для указателя. Кнопкой она стала бы первым
             фокусом окна; с клавиатуры закрывают Escape и ✕ (#4082). */}
         {isWeb ? (
