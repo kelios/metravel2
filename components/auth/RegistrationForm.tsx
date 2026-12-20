@@ -538,6 +538,8 @@ export default function RegisterForm() {
                                             onBlur={handleBlur('email')}
                                             keyboardType="email-address"
                                             autoCapitalize="none"
+                                            autoCorrect={false}
+                                            spellCheck={false}
                                             autoComplete="email"
                                             textContentType="emailAddress"
                                             returnKeyType="next"
@@ -584,6 +586,9 @@ export default function RegisterForm() {
                                             onChangeText={handleChange('password')}
                                             onBlur={handleBlur('password')}
                                             secureTextEntry={!showPass}
+                                            autoCapitalize="none"
+                                            autoCorrect={false}
+                                            spellCheck={false}
                                             autoComplete="new-password"
                                             textContentType="newPassword"
                                             returnKeyType="done"

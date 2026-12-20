@@ -111,6 +111,24 @@ describe('login password recovery route', () => {
     expect(sendPassword).not.toHaveBeenCalled()
   })
 
+  it('disables spelling and automatic capitalization when credentials are visible', async () => {
+    await renderForm()
+
+    const email = container.querySelector<HTMLInputElement>('input[autocomplete="email"]')
+    const password = container.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')
+    expect(email?.getAttribute('autocorrect')).toBe('off')
+    expect(email?.getAttribute('spellcheck')).toBe('false')
+    expect(password?.type).toBe('password')
+
+    await act(async () => {
+      within(container).getByRole('button', { name: 'Показать пароль' }).click()
+    })
+    expect(password?.type).toBe('text')
+    expect(password?.getAttribute('autocapitalize')).toBe('none')
+    expect(password?.getAttribute('autocorrect')).toBe('off')
+    expect(password?.getAttribute('spellcheck')).toBe('false')
+  })
+
   it('replaces a direct recovery link with login even when the previous page exists', async () => {
     canGoBack = true
     params.mode = 'recover'

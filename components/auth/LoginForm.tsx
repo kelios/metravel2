@@ -508,6 +508,8 @@ export default function Login() {
                                         onBlur={handleBlur('email')}
                                         keyboardType="email-address"
                                         autoCapitalize="none"
+                                        autoCorrect={false}
+                                        spellCheck={false}
                                         autoComplete="email"
                                         textContentType="emailAddress"
                                         placeholderTextColor={colors.textMuted}
@@ -537,6 +539,9 @@ export default function Login() {
                                             onChangeText={handleChange('password')}
                                             onBlur={handleBlur('password')}
                                             secureTextEntry={!showPassword}
+                                            autoCapitalize="none"
+                                            autoCorrect={false}
+                                            spellCheck={false}
                                             autoComplete="current-password"
                                             textContentType="password"
                                             placeholderTextColor={colors.textMuted}
