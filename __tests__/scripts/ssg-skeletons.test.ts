@@ -1353,6 +1353,25 @@ describe('ssg-skeletons', () => {
       expect(document.getElementById('ssg-skeleton-css')).toBeNull();
     });
 
+    it('releases the map skeleton for a committed terminal error without marking tile readiness', () => {
+      setupMapDom();
+      new Function(buildRemovalScript(true).replace(/^<script>/, '').replace(/<\/script>$/, ''))();
+
+      const root = document.getElementById('root') as HTMLElement;
+      document.documentElement.classList.add('app-hydrated');
+      jest.advanceTimersByTime(1000);
+      expect(skeleton()).not.toBeNull();
+
+      const terminalError = document.createElement('div');
+      terminalError.dataset.mapRouteTerminalError = 'true';
+      root.appendChild(terminalError);
+      jest.advanceTimersByTime(500);
+
+      expect(skeleton()).toBeNull();
+      expect(root.contains(terminalError)).toBe(true);
+      expect(root.getAttribute('data-map-route-ready')).toBeNull();
+    });
+
     it('removes travel skeleton after 20s once app-hydrated is set', () => {
       setupDom();
       runScript();

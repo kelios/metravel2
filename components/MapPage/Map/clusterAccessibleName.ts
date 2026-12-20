@@ -67,7 +67,7 @@ type PoiMarker = {
   getElement?: () => HTMLElement | null
 }
 
-const spaceEnabled = new WeakSet<HTMLElement>()
+const keyboardEnabled = new WeakSet<HTMLElement>()
 
 /** MarkerCluster detaches and recreates divIcons as the viewport changes. */
 export function applyPoiMarkerAccessibility(marker: PoiMarker | undefined, name: string) {
@@ -75,11 +75,19 @@ export function applyPoiMarkerAccessibility(marker: PoiMarker | undefined, name:
   const element = marker?.getElement?.()
   if (!element) return
   element.setAttribute('aria-label', name)
-  if (spaceEnabled.has(element)) return
+  if (keyboardEnabled.has(element)) return
   element.addEventListener('keydown', (event) => {
-    if (event.key !== ' ' || event.repeat || event.defaultPrevented) return
+    if (
+      (event.key !== 'Enter' && event.key !== ' ') ||
+      event.defaultPrevented || event.isComposing ||
+      event.ctrlKey || event.metaKey || event.altKey
+    ) return
+    // Leaflet's Enter keypress only opens a bound popup, but mobile uses
+    // the click handler to show a separate card. Cancel keypress so desktop
+    // also runs that click path exactly once rather than toggling twice.
     event.preventDefault()
-    element.click()
+    event.stopPropagation()
+    if (!event.repeat) element.click()
   })
-  spaceEnabled.add(element)
+  keyboardEnabled.add(element)
 }

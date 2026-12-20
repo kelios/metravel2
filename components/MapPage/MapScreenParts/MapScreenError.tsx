@@ -1,5 +1,6 @@
 import React from 'react'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
+import { webDataSetProps } from '@/utils/webProps'
 
 import ErrorDisplay from '@/components/ui/ErrorDisplay'
 import { getUserFriendlyNetworkError } from '@/utils/networkErrorHandler'
@@ -42,7 +43,11 @@ export function MapScreenError({
     ? offlineMessage
     : friendlyMessage || i18nT('map:components.MapPage.MapScreenParts.MapScreenError.checkConnection')
   return (
-    <View style={styles.container} {...ROOT_MAP_PROPS}>
+    <View
+      style={styles.container}
+      {...ROOT_MAP_PROPS}
+      {...(Platform.OS === 'web' ? webDataSetProps({ mapRouteTerminalError: true }) : {})}
+    >
       {seoBlock}
       {pageHeading}
       <ErrorDisplay

@@ -148,6 +148,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
 
   const openList = useCallback(() => {
     clearSelectedPlace?.()
+    setActivePopover((prev) => (prev === 'radius' ? null : prev))
     setSheetContent('list')
     // Состояние фиксируем синхронно, как в openFiltersSheet: native `onChange`
     // приходит только после анимации снапа, и всё это время FAB «Маршрут» и
@@ -185,9 +186,19 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
   // Радиус/Слои теперь компактные поповеры под иконкой (не шит на 70%): тогглим
   // локальный state; повторный тап по той же иконке закрывает поповер.
   const toggleRadiusPopover = useCallback(() => {
+    if (activePopover === 'radius') {
+      closePopover()
+      return
+    }
     clearSelectedPlace?.()
-    setActivePopover((prev) => (prev === 'radius' ? null : 'radius'))
-  }, [clearSelectedPlace])
+    // The expanded places sheet paints above the toolbar's popover. Return
+    // to the map before opening radius rather than layering two controls.
+    if (sheetContent === 'list' && sheetStateRef.current !== 'collapsed') {
+      handleSheetStateChange('collapsed')
+      bottomSheetRef.current?.snapToCollapsed()
+    }
+    setActivePopover('radius')
+  }, [activePopover, clearSelectedPlace, closePopover, handleSheetStateChange, sheetContent])
 
   const toggleLayersPopover = useCallback(() => {
     clearSelectedPlace?.()

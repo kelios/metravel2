@@ -6,6 +6,7 @@ import {
   getSearchAreaButtonBottom,
 } from '@/components/MapPage/MapMobileLayout.styles'
 import { useMapPanelStore } from '@/stores/mapPanelStore'
+import { useBottomSheetStore } from '@/stores/bottomSheetStore'
 import { useRouteStore } from '@/stores/routeStore'
 
 const mockTravelListPanel = jest.fn((props: any) => {
@@ -290,6 +291,52 @@ describe('MapMobileLayout', () => {
 
     expect(mockSnapToSeventy).toHaveBeenCalledTimes(1)
     expect(mockSnapToHalf).not.toHaveBeenCalled()
+  })
+
+  it('collapses the open places list before opening the mobile radius popover', async () => {
+    const onFilterChange = jest.fn()
+    const screen = await render(
+      <MapMobileLayout
+        mapComponent={<View testID="mock-map" />}
+        travelsData={[{ id: 1 }]}
+        coordinates={{ latitude: 53.9, longitude: 27.56 }}
+        transportMode="car"
+        buildRouteTo={jest.fn()}
+        onCenterOnUser={jest.fn()}
+        onOpenFilters={jest.fn()}
+        filtersPanelProps={{
+          Component: View,
+          props: {
+            mode: 'radius',
+            filterValue: { radius: '50' },
+            filters: { radius: [{ id: '10', name: '10' }, { id: '50', name: '50' }] },
+            onFilterChange,
+          },
+        } as any}
+      />,
+    )
+    mockSnapToCollapsed.mockClear()
+
+    await fireEvent.press(screen.getByTestId('map-mobile-open-list'))
+    expect(useBottomSheetStore.getState().state).toBe('seventy')
+    await fireEvent.press(screen.getByTestId('map-mobile-radius-button'))
+    expect(mockSnapToCollapsed).toHaveBeenCalledTimes(1)
+    expect(useBottomSheetStore.getState().state).toBe('collapsed')
+    await fireEvent.press(screen.getByTestId('map-mobile-radius-option-10'))
+    expect(onFilterChange).toHaveBeenCalledWith('radius', '10')
+    expect(screen.queryByTestId('map-mobile-radius-popover-card')).toBeNull()
+
+    await fireEvent.press(screen.getByTestId('map-mobile-radius-button'))
+    expect(screen.getByTestId('map-mobile-radius-popover-card')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('map-mobile-radius-button'))
+    expect(screen.queryByTestId('map-mobile-radius-popover-card')).toBeNull()
+    expect(mockSnapToCollapsed).toHaveBeenCalledTimes(1)
+
+    await fireEvent.press(screen.getByTestId('map-mobile-radius-button'))
+    expect(screen.getByTestId('map-mobile-radius-popover-card')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('map-mobile-open-list'))
+    expect(useBottomSheetStore.getState().state).toBe('seventy')
+    expect(screen.queryByTestId('map-mobile-radius-popover-card')).toBeNull()
   })
 
   // Регрессия: упавший поиск мест вдоль маршрута выглядел пустой картой без сообщения.
