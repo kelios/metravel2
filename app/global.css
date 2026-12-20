@@ -873,6 +873,20 @@ html.app-hydrated [data-testid="quests-grid-skeleton"] ~ [data-quests-seo-slot="
 @media (hover:hover) and (pointer:fine){[data-quests-directory] a:hover{text-decoration:underline}}
 [data-quests-directory] a:focus-visible{text-decoration:underline}
 
+/* Keep the whole keyboard focus ring inside the horizontal clip, and wrap
+   labels when a magnified layout leaves less than a full chip width. */
+[data-testid="quests-mobile-chips"] { container-type: inline-size; }
+[data-testid="quests-mobile-chips"] :is(button,[role="button"]) { max-inline-size: 100cqi; }
+[data-testid="quests-mobile-chips"] :is(button,[role="button"]):focus-visible {
+  outline: 2px solid var(--color-borderStrong);
+  outline-offset: -2px;
+}
+[data-testid="quests-mobile-chips"] :is(button,[role="button"]) > div > :last-child {
+  min-inline-size: 0;
+  flex-shrink: 1;
+  overflow-wrap: anywhere;
+}
+
 /* Narrow effective viewports, including browser zoom: keep the full search field
    target above the two controls rather than reducing the editable width to zero. */
 @media (max-width: 290px) {

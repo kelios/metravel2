@@ -153,7 +153,8 @@ function QuestsMobileToolbar({
     const [viewportWidth, setViewportWidth] = useState(0);
     const [chipWidth, setChipWidth] = useState(0);
     const [chipOffset, setChipOffset] = useState(0);
-    const hasMoreChips = Platform.OS === 'web' && viewportWidth > 0 && chipWidth > viewportWidth + 1;
+    const web = Platform.OS === 'web';
+    const hasMoreChips = web && viewportWidth > 0 && chipWidth > viewportWidth + 1;
     const atEnd = chipOffset + viewportWidth >= chipWidth - 1;
 
     const kidsActive = (selectedSliceId ?? selectedCityId) === kidsFilterId;
@@ -168,17 +169,23 @@ function QuestsMobileToolbar({
                 <QuestFilterToolbarActions {...{ styles, colors, viewMode, onToggleViewMode, onOpenFilterDrawer }} />
             </View>
 
-            <View style={Platform.OS === 'web' ? styles.mobileChipRow : undefined}>
+            <View style={web ? styles.mobileChipRow : undefined}>
             <ScrollView
                 ref={scroller}
                 horizontal
-                onLayout={Platform.OS === 'web' ? (event) => setViewportWidth(event.nativeEvent.layout.width) : undefined}
-                onContentSizeChange={Platform.OS === 'web' ? (width) => setChipWidth(width) : undefined}
-                onScroll={Platform.OS === 'web' ? (event) => setChipOffset(event.nativeEvent.contentOffset.x) : undefined}
+                onLayout={web ? (event) => setViewportWidth(event.nativeEvent.layout.width) : undefined}
+                onContentSizeChange={web ? (width) => setChipWidth(width) : undefined}
+                onScroll={web ? (event) => setChipOffset(event.nativeEvent.contentOffset.x) : undefined}
+                onFocus={web ? ({ target }) => {
+                    const chip = target as unknown as HTMLElement;
+                    if (chip.matches?.(':focus-visible')) {
+                        chip.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                    }
+                } : undefined}
                 scrollEventThrottle={32}
                 showsHorizontalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
-                style={Platform.OS === 'web' ? styles.mobileChipScroller : styles.mobileChipScrollerNative}
+                style={web ? styles.mobileChipScroller : styles.mobileChipScrollerNative}
                 contentContainerStyle={styles.mobileChipScrollerContent}
                 testID="quests-mobile-chips"
             >
@@ -221,7 +228,7 @@ function QuestsMobileToolbar({
                             label={entry.label}
                             onPress={() => {
                                 // No query, coordinates, or visitor identifiers. Existing analytics consent gate.
-                                if (Platform.OS === 'web' && !active) void sendAnalyticsEvent('quest_catalog_theme_open');
+                                if (web && !active) void sendAnalyticsEvent('quest_catalog_theme_open');
                                 onShowTheme(entry.selectionId);
                             }}
                             accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.themeShowA11y', { value1: entry.label })}
