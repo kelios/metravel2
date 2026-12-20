@@ -12,7 +12,7 @@ import { releaseDeferredRichTextImages } from '@/utils/richTextDeferredImages';
 
 export type { TravelDescriptionHtmlProps } from './TravelDescriptionHtml.types';
 
-export default function TravelDescriptionHtml({ html, fullWidth, lang }: TravelDescriptionHtmlProps) {
+export default function TravelDescriptionHtml({ html, sourceKey, fullWidth, lang }: TravelDescriptionHtmlProps) {
   const colors = useThemedColors();
   const islandRef = useRef<HTMLDivElement | null>(null);
   // Keep server and first client markup identical, independent of browser APIs.
@@ -33,7 +33,11 @@ export default function TravelDescriptionHtml({ html, fullWidth, lang }: TravelD
       <div
         ref={islandRef}
         data-ssr-html-island="description"
+        data-ssr-html-island-source={sourceKey}
         lang={lang}
+        // #4418: клиент гидрирует разметку, которую уже держит документ, — с адресами,
+        // которые оболочка могла выпустить до гидрации.
+        suppressHydrationWarning
         className={className}
         dangerouslySetInnerHTML={inertMarkup(html)}
       />

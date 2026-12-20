@@ -15,7 +15,7 @@ import DeferredStableContent from '@/components/travel/DeferredStableContent';
 import TravelDescriptionHtml from '@/components/travel/TravelDescriptionHtml';
 import { runAfterInteractions } from '@/utils/runAfterInteractions';
 import type { ArticleBodyMediaIndex } from '@/components/travel/stableContent/articleBodyMedia';
-import { buildArticleBodyIslandHtml } from '@/components/travel/stableContent/articleBodyIsland';
+import { articleBodyIslandKey, resolveArticleBodyIsland } from '@/components/travel/stableContent/articleBodyIslandSource';
 import { translate as i18nT } from '@/i18n'
 import { useResponsive } from '@/hooks/useResponsive';
 import { trackTravelDetailAction } from '@/utils/travelDetailAnalytics';
@@ -128,15 +128,20 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
     // первый интерактив (web: гидратация шелла/hero; native: взаимодействия).
     const [revealedHtml, setRevealedHtml] = useState<string | null>(null);
     const canParseHtml = eager || revealedHtml === htmlContent;
+    const islandKey = useMemo(
+        () => (Platform.OS === 'web' && serverSanitized && hasLoaderTravel ? articleBodyIslandKey(htmlContent) : null),
+        [hasLoaderTravel, htmlContent, serverSanitized],
+    );
     const initialDescriptionHtml = useMemo(
-        () => Platform.OS === 'web' && serverSanitized && hasLoaderTravel
+        () => islandKey === null
+            ? null
             // #3237: серверный HTML несёт `alt` у каждой картинки — подпись автора или пустой.
             // #3316: адреса картинок отложены до LCP-фото первого экрана.
             // #3408: адреса — те же ступени, что у полного рендера, а не оригинал без `w`.
             // #3414, #4418: тот же резерв места и та же раскладка — подмена острова не двигает текст.
-            ? buildArticleBodyIslandHtml(htmlContent, articleBodyMedia)
-            : null,
-        [articleBodyMedia, hasLoaderTravel, htmlContent, serverSanitized],
+            // Строит его сервер; клиент берёт отрисованный из документа.
+            : resolveArticleBodyIsland(htmlContent, articleBodyMedia, islandKey),
+        [articleBodyMedia, htmlContent, islandKey],
     );
     const hasInitialDescription = initialDescriptionHtml !== null;
 
@@ -348,7 +353,7 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
       </View>
     );
     const initialContent = initialDescriptionHtml === null ? null : (
-        <TravelDescriptionHtml html={initialDescriptionHtml} fullWidth={noBox} lang={contentLang} />
+        <TravelDescriptionHtml html={initialDescriptionHtml} sourceKey={islandKey ?? undefined} fullWidth={noBox} lang={contentLang} />
     );
 
     const inner = (

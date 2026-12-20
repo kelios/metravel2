@@ -499,14 +499,20 @@ QueryClient cache становятся видимыми после гидрат�
   заголовков строит общий `articleBodyStructure.ts` (раскладка картинок —
   `articleBodyLayout.ts`), обтекание текстом — `groupInlinePhotoFlow`.
   Остров отличается только адресами и резервом картинок. `sizes` по-прежнему
-  считается по разметке автора, до раскладки, как у полного рендера. Подмена острова
+  считается по разметке автора, до раскладки, как у полного рендера. Строит
+  остров только сервер (`articleBodyIslandSource.ts`, ветка
+  `process.env.EXPO_SERVER`); клиент при гидрации берёт отрисованную разметку из
+  документа по ключу тела статьи (`data-ssr-html-island-source`), поэтому
+  структура статьи не входит в стартовый бандл страницы. Переход внутри
+  приложения острова не имеет и идёт через плейсхолдер. Подмена острова
   происходит, когда он касается экрана; читатель, пролиставший сразу к концу
   текста, стоит под всем телом статьи, и любая разница высот сдвигает экран
   целиком: на статье 201 тело росло на 1075 px (CLS 0,89 на 390 px).
-  Сторожа — `articleBodyIsland.structure.test.ts` и
-  `@travel-island-swap-cls390` в `e2e/travel-cls-production-smoke.spec.ts`
-  (остров есть только в SSR-документе, локальный статический экспорт его не
-  рендерит).
+  Сторожа — `articleBodyIsland.structure.test.ts`, `articleBodyIslandSource.test.ts`
+  и `@travel-island-swap-cls390` в `e2e/travel-cls-production-smoke.spec.ts`
+  (остров есть только в SSR-документе; гейт держит чанк `StableContent`, пока
+  бросок не уведёт читателя под тело, и меряет высоту тела и layout-shift только в
+  кадре подмены).
 - Изменения slider/details/media обязаны проходить обе стороны bilateral
   contract: `npm run verify:slider` и `npm run verify:slider-perf`, с запуском
   через общий quality-gate lock по `docs/RULES.md`.

@@ -40,6 +40,13 @@ beforeAll(() => {
   }))
   jest.doMock('@/components/travel/FullscreenGallery', () => ({ __esModule: true, default: () => null }))
   jest.doMock('@/components/travel/DeferredStableContent', () => ({ __esModule: true, default: () => null }))
+  // #4418: в серверном бандле остров строит `buildArticleBodyIslandHtml`; jest не
+  // подставляет `process.env.EXPO_SERVER`, поэтому здесь — серверная ветка.
+  jest.doMock('@/components/travel/stableContent/articleBodyIslandSource', () => ({
+    ...jest.requireActual('@/components/travel/stableContent/articleBodyIslandSource'),
+    resolveArticleBodyIsland: (html: string, media: null) =>
+      jest.requireActual('@/components/travel/stableContent/articleBodyIsland').buildArticleBodyIslandHtml(html, media),
+  }))
   jest.doMock('@/components/travel/TravelDescriptionHtml', () =>
     jest.requireActual('@/components/travel/TravelDescriptionHtml.web'))
   window.IntersectionObserver = class {

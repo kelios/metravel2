@@ -9,6 +9,17 @@ const trackTravelDetailAction = jest.fn()
 let Provider: React.Provider<unknown>
 let rendererImports = 0
 let renderDeferredBody: () => React.ReactElement | null = () => null
+// #4418: в серверном бандле остров строит `buildArticleBodyIslandHtml`, клиент читает его
+// из документа. Jest не подставляет `process.env.EXPO_SERVER`, фазу задаёт тест.
+let serverPhase = false
+const serverRender = <T,>(render: () => T): T => {
+  serverPhase = true
+  try {
+    return render()
+  } finally {
+    serverPhase = false
+  }
+}
 
 beforeAll(() => {
   jest.resetModules()
@@ -20,6 +31,15 @@ beforeAll(() => {
   jest.doMock('@/components/travel/StableContent', () => {
     rendererImports += 1
     return { __esModule: true, default: () => renderDeferredBody() }
+  })
+  jest.doMock('@/components/travel/stableContent/articleBodyIslandSource', () => {
+    const actual = jest.requireActual('@/components/travel/stableContent/articleBodyIslandSource')
+    const { buildArticleBodyIslandHtml } = jest.requireActual('@/components/travel/stableContent/articleBodyIsland')
+    return {
+      ...actual,
+      resolveArticleBodyIsland: (html: string, media: null, key: string) =>
+        serverPhase ? buildArticleBodyIslandHtml(html, media) : actual.resolveArticleBodyIsland(html, media, key),
+    }
   })
   jest.doMock('@/components/travel/TravelDescriptionHtml', () =>
     jest.requireActual('@/components/travel/TravelDescriptionHtml.web'))
@@ -52,7 +72,7 @@ it.each([390, 768, 1440])('hydrates the actual RNW description island at width %
   const tree = createElement(Provider, { value: { travel: { id: 42 } } },
     createElement(Description, { htmlContent: html, serverSanitized: true, noBox: true, contentLang: 'ru' }))
   const container = document.createElement('div')
-  container.innerHTML = renderToString(tree)
+  container.innerHTML = serverRender(() => renderToString(tree))
   document.body.appendChild(container)
   const island = container.querySelector('[data-ssr-html-island="description"]')
   expect(island?.getAttribute('lang')).toBe('ru')
@@ -138,7 +158,7 @@ it('loads the renderer at the readable server body and keeps its links while loa
   const tree = createElement(Provider, { value: { travel: { id: 42 } } },
     createElement(Description, { htmlContent: html, serverSanitized: true, noBox: true, analyticsTravelId: 42 }))
   const container = document.createElement('div')
-  container.innerHTML = renderToString(tree)
+  container.innerHTML = serverRender(() => renderToString(tree))
   document.body.appendChild(container)
 
   let root: ReturnType<typeof hydrateRoot> | undefined
