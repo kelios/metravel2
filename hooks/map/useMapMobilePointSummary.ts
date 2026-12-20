@@ -37,10 +37,8 @@ export function useMapMobilePointSummary({
   routeMode, sheetState, hasSelectedPlace, activePopover,
   activeFilterItems, onRemoveActiveFilter, onShowAllPlaces, hasActiveFilters,
 }: PointSummaryParams) {
-  const radiusBadge = useMemo(() => {
-    const n = Number(activeRadius)
-    return Number.isFinite(n) && n > 0 ? formatRadiusLabel(n) : ''
-  }, [activeRadius])
+  const radiusKm = Number(activeRadius)
+  const radiusBadge = Number.isFinite(radiusKm) && radiusKm > 0 ? formatRadiusLabel(radiusKm) : ''
   const displayCount = totalCount ?? loadedCount
   const listBadge = useMemo(() => {
     if (!displayCount) return ''

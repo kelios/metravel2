@@ -107,7 +107,7 @@ describe('useSearchAlsoFound (#2775)', () => {
     mockFetchPlacesCatalog.mockResolvedValue({ places: [braslavPlace], count: 12 })
   })
 
-  it('reserves the fixed-height row before the sources answer', async () => {
+  it('reserves the shared minimum row height before the sources answer', async () => {
     mockFetchPlacesCatalog.mockReturnValue(new Promise(() => undefined))
     await renderHarness({ query: 'Браслав' })
 

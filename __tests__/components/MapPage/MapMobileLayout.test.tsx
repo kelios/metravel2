@@ -885,7 +885,7 @@ describe('MapMobileLayout', () => {
       expect(layersCardStyle.right).toBe(58)
       expect(layersCardStyle.width).toBe(360)
 
-      await fireEvent.press(screen.getByTestId('map-mobile-layers-popover-backdrop'))
+      await fireEvent.press(screen.getByTestId('map-mobile-layers-popover-backdrop', { includeHiddenElements: true }))
       await fireEvent.press(screen.getByTestId('map-mobile-route-button'))
       await fireEvent.press(screen.getByTestId('map-mobile-transport-button'))
       const transportCardStyle = StyleSheet.flatten(
