@@ -26,6 +26,8 @@ jest.mock('@/components/games/useGameActivities', () => ({
   }),
 }))
 jest.mock('@/components/ui/LinkPressable', () => () => null)
+// Вход в аккаунт включает синхронизацию с сервером (#4404) — её проверяет свой набор.
+jest.mock('@/utils/games/gameProgressSync', () => ({ acquireGameProgressSync: () => () => undefined }))
 const mockConfirm = jest.fn()
 jest.mock('@/utils/confirmAction', () => ({ confirmAction: (...args: unknown[]) => mockConfirm(...args) }))
 const mockAnalytics = jest.fn()

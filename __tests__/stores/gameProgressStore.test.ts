@@ -10,6 +10,12 @@ import {
   useGameProgressStore,
 } from '@/stores/gameProgressStore'
 
+const mockRelease = jest.fn()
+const mockAcquire = jest.fn((_owner: string) => mockRelease)
+jest.mock('@/utils/games/gameProgressSync', () => ({
+  acquireGameProgressSync: (owner: string) => mockAcquire(owner),
+}))
+
 describe('gameProgressStore (#4274)', () => {
   beforeEach(() => {
     useGameProgressStore.setState({ byOwner: {} })
@@ -103,5 +109,31 @@ describe('useGameProgressOwner on native (#4274)', () => {
       hasHydrated.mockRestore()
       onFinish.mockRestore()
     }
+  })
+})
+
+describe('useGameProgressOwner turns on the account sync (#4404)', () => {
+  beforeEach(() => {
+    mockAcquire.mockClear()
+    mockRelease.mockClear()
+    useGameProgressStore.setState({ byOwner: {} })
+  })
+
+  it('a guest never loads the sync; an account acquires it and releases it on sign-out', async () => {
+    useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null })
+    const { result, unmount } = await renderHook(() => useGameProgressOwner())
+    await act(async () => { await Promise.resolve() })
+    expect(result.current).toBe('guest')
+    expect(mockAcquire).not.toHaveBeenCalled()
+
+    await act(async () => { useAuthStore.setState({ isAuthenticated: true, userId: '42' }) })
+    await act(async () => { await Promise.resolve() })
+    expect(result.current).toBe('u42')
+    expect(mockAcquire).toHaveBeenCalledWith('u42')
+
+    await act(async () => { useAuthStore.setState({ isAuthenticated: false, userId: null }) })
+    expect(mockRelease).toHaveBeenCalledTimes(1)
+    expect(mockAcquire).toHaveBeenCalledTimes(1)
+    await unmount()
   })
 })

@@ -380,6 +380,8 @@ export type RegistrationHandoffKeys = {
     questHandoffSessionKey?: string | null;
     /** Адвент-календарь (#2939) → `advent_handoff_session_key`. */
     adventHandoffSessionKey?: string | null;
+    /** Игры (#4404, бэкенд #4279) → `games_handoff_session_key`. */
+    gamesHandoffSessionKey?: string | null;
 };
 
 /**
@@ -440,7 +442,7 @@ export const registration = async (
     termsVersion?: string,
     handoffKeys: RegistrationHandoffKeys = {},
 ): Promise<RegistrationResult> => {
-    const { questHandoffSessionKey, adventHandoffSessionKey } = handoffKeys;
+    const { questHandoffSessionKey, adventHandoffSessionKey, gamesHandoffSessionKey } = handoffKeys;
     try {
         if (values.password) {
             const passwordValidation = validatePassword(values.password);
@@ -460,6 +462,7 @@ export const registration = async (
                 ...withTermsVersion(values, termsVersion),
                 ...(questHandoffSessionKey ? { quest_handoff_session_key: questHandoffSessionKey } : {}),
                 ...(adventHandoffSessionKey ? { advent_handoff_session_key: adventHandoffSessionKey } : {}),
+                ...(gamesHandoffSessionKey ? { games_handoff_session_key: gamesHandoffSessionKey } : {}),
             }),
         }, DEFAULT_TIMEOUT, { retry: false });
 

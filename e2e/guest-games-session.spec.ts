@@ -3,6 +3,7 @@ import { test, expect } from './fixtures'
 import { seedNecessaryConsent } from './helpers/storage'
 import { viewportProfile } from './helpers/mobileProfile'
 import { waitForMoreSheetController } from './helpers/chrome'
+import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth'
 import { gamesStaticResources as ruGames } from '@/i18n/locales/ru/static/games_static'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 
@@ -221,5 +222,56 @@ test('@smoke games tab title is set after a client-side navigation to /games at 
     await expect.poll(() => page.title(), { timeout: 5_000 }).toBe(expected)
     // Переход клиентский: маркер окна пережил навигацию, документ не перезагружался.
     expect(await page.evaluate(() => (window as unknown as { __clientNavMarker?: boolean }).__clientNavMarker)).toBe(true)
+  } finally { await context.close() }
+})
+
+// #4404: вошедший игрок — факт завершения уходит в `PUT /api/games/progress/` (бэкенд #4279)
+// без состояния раунда; на входе — `GET` прогресса аккаунта.
+test('signed-in account sends the finished road quiz to PUT /api/games/progress/ at 1440px (#4404)', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 1440, height: 900 }, false) })
+  try {
+    await setup(context, 'ru')
+    const page = await context.newPage()
+    await ensureAuthedStorageFallback(page, { userId: '4404' })
+    await mockFakeAuthApis(page)
+    let reads = 0
+    const writes: { activities: Record<string, Record<string, unknown>> }[] = []
+    await page.route(url => url.pathname === '/api/games/progress/', async route => {
+      const request = route.request()
+      if (request.method() === 'GET') {
+        reads += 1
+        return route.fulfill({ json: { activities: {} } })
+      }
+      if (request.method() !== 'PUT') return route.fallback()
+      const body = request.postDataJSON() as { activities: Record<string, Record<string, unknown>> }
+      writes.push(body)
+      return route.fulfill({ json: { activities: body.activities, unknown: [], rejected: [] } })
+    })
+
+    const action = (button: Locator) => button.press('Enter')
+    await page.goto('/games/quiz-poland', { waitUntil: 'domcontentloaded' })
+    await action(page.getByRole('button', { name: 'Играть онлайн', exact: true }))
+    await action(page.getByRole('button', { name: 'Понятно', exact: true }))
+    for (let question = 1; question <= 10; question++) {
+      await expect(page.getByText(`Вопрос ${question} из 10`, { exact: true })).toBeVisible()
+      await action(page.getByRole('button', { name: 'Каменная соль', exact: true }))
+      await action(page.getByRole('button', { name: question === 10 ? 'Посмотреть результат' : 'Следующий вопрос' }))
+    }
+    await expect(page.getByText('Правильных ответов: 10 из 10', { exact: true })).toBeVisible()
+
+    await expect.poll(() => reads, { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
+    // Запись с дебаунсом: ждём снимок с завершением.
+    await expect.poll(() => writes.at(-1)?.activities['quiz:poland'], { timeout: 15_000 }).toMatchObject({
+      status: 'completed', bestScore: 10, firstCompletedAt: expect.any(String),
+    })
+    // Только факты занятия: ни раунда, ни места в колоде, ни заданий маршрута.
+    for (const body of writes) {
+      expect(Object.keys(body)).toEqual(['activities'])
+      for (const record of Object.values(body.activities)) {
+        expect(Object.keys(record).sort()).toEqual(['bestScore', 'edition', 'firstCompletedAt', 'status'])
+      }
+    }
+    // Ходы раунда запросов не делают: начало и завершение — не больше двух записей.
+    expect(writes.length).toBeLessThanOrEqual(2)
   } finally { await context.close() }
 })

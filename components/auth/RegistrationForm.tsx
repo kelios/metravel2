@@ -57,6 +57,7 @@ import { translate as i18nT } from '@/i18n'
 import { authFailureFromError, authFailureText } from '@/utils/authFailure';
 import { isQuestHandoffPath, prepareQuestGuestHandoff } from '@/utils/questGuestHandoff';
 import { prepareAdventGuestHandoff } from '@/utils/advent/adventGuestHandoff';
+import { prepareGameGuestHandoff } from '@/utils/games/gameGuestHandoff';
 
 // INV2-07: streamlined form collects only email + password. Username is derived
 // from the email at submit time and the confirm-password field is removed.
@@ -153,14 +154,21 @@ export default function RegisterForm() {
                 password: values.password,
                 confirmPassword: values.password,
             };
-            // #2739/#2939: снимки гостевого квеста и адвента уходят до регистрации —
-            // ссылку из письма часто открывает другой браузер, где локальной копии
-            // нет. Сбой снимка регистрацию не блокирует: помощники отдают `null`.
-            const [questHandoffSessionKey, adventHandoffSessionKey] = await Promise.all([
+            // #2739/#2939/#4404: снимки гостевого квеста, адвента и игр уходят до
+            // регистрации и должны ЗАВЕРШИТЬСЯ до её POST — ссылку из письма часто
+            // открывает другой браузер, где локальной копии нет, а несохранённый
+            // снимок сервер по ключу не найдёт. Сбой снимка регистрацию не
+            // блокирует: помощники отдают `null`.
+            const [questHandoffSessionKey, adventHandoffSessionKey, gamesHandoffSessionKey] = await Promise.all([
                 fromQuest ? prepareQuestGuestHandoff(questPath) : Promise.resolve(null),
                 prepareAdventGuestHandoff(),
+                prepareGameGuestHandoff(),
             ]);
-            const res = await registration(payload, terms.termsVersion, { questHandoffSessionKey, adventHandoffSessionKey });
+            const res = await registration(payload, terms.termsVersion, {
+                questHandoffSessionKey,
+                adventHandoffSessionKey,
+                gamesHandoffSessionKey,
+            });
             if (!res.ok) {
                 trackRegistrationFailed({
                     source: 'registration', intent, redirect, method: 'email', reason: 'api', code: res.reason,

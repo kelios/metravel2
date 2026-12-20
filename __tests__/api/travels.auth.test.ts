@@ -907,8 +907,8 @@ describe('src/api/auth.ts auth/password API', () => {
       });
     });
 
-    // #2739/#2939: ключи снимков гостевого прогресса едут в теле регистрации.
-    it('кладёт ключи снимков квеста и адвента в тело, только когда они есть', async () => {
+    // #2739/#2939/#4404: ключи снимков гостевого прогресса едут в теле регистрации.
+    it('кладёт ключи снимков квеста, адвента и игр в тело, только когда они есть', async () => {
       mockedValidatePassword.mockReturnValue({ valid: true } as any);
       mockedFetchWithTimeout.mockResolvedValue({ ok: true } as any);
       mockedSafeJsonParse.mockResolvedValue({} as any);
@@ -918,12 +918,18 @@ describe('src/api/auth.ts auth/password API', () => {
       await registration({ email: 'e', password: 'p' } as any, undefined, {
         questHandoffSessionKey: 'q-key',
         adventHandoffSessionKey: 'a-key',
+        gamesHandoffSessionKey: 'g-key',
       });
       await registration({ email: 'e', password: 'p' } as any, undefined, { adventHandoffSessionKey: null });
 
-      expect(bodyOf(before)).toMatchObject({ quest_handoff_session_key: 'q-key', advent_handoff_session_key: 'a-key' });
+      expect(bodyOf(before)).toMatchObject({
+        quest_handoff_session_key: 'q-key',
+        advent_handoff_session_key: 'a-key',
+        games_handoff_session_key: 'g-key',
+      });
       expect(bodyOf(before + 1)).not.toHaveProperty('advent_handoff_session_key');
       expect(bodyOf(before + 1)).not.toHaveProperty('quest_handoff_session_key');
+      expect(bodyOf(before + 1)).not.toHaveProperty('games_handoff_session_key');
     });
   });
 

@@ -33,6 +33,10 @@ const mockPrepareAdventGuestHandoff = jest.fn().mockResolvedValue(null);
 jest.mock('@/utils/advent/adventGuestHandoff', () => ({
   prepareAdventGuestHandoff: (...args: unknown[]) => mockPrepareAdventGuestHandoff(...args),
 }));
+const mockPrepareGameGuestHandoff = jest.fn().mockResolvedValue(null);
+jest.mock('@/utils/games/gameGuestHandoff', () => ({
+  prepareGameGuestHandoff: (...args: unknown[]) => mockPrepareGameGuestHandoff(...args),
+}));
 jest.mock('expo-router', () => ({
   Link: ({ children }: any) => {
     const React = require('react')
@@ -137,6 +141,7 @@ it('RegistrationForm: регистрация по email уходит с terms_ve
     expect(registration).toHaveBeenCalledWith(expect.objectContaining({ email: 'new@example.com' }), '1', {
       questHandoffSessionKey: null,
       adventHandoffSessionKey: null,
+      gamesHandoffSessionKey: null,
     }),
   );
   expect(mockPrepareQuestGuestHandoff).not.toHaveBeenCalled();
@@ -156,8 +161,38 @@ it('RegistrationForm: регистрация гостя с прогрессом 
     expect(registration).toHaveBeenCalledWith(expect.objectContaining({ email: 'new@example.com' }), '1', {
       questHandoffSessionKey: null,
       adventHandoffSessionKey: '6a2955c0-0000-4000-8000-000000000002',
+      gamesHandoffSessionKey: null,
     }),
   );
+});
+
+// #4404: гостевой снимок игр должен ЗАВЕРШИТЬСЯ до POST регистрации — иначе
+// сервер не найдёт его по ключу и перенос в аккаунт молча не случится.
+it('RegistrationForm: регистрация ждёт снимок игр и несёт его ключ', async () => {
+  const steps: string[] = [];
+  mockPrepareGameGuestHandoff.mockImplementationOnce(() => {
+    steps.push('handoff:start');
+    return new Promise<string>((resolve) => setTimeout(() => {
+      steps.push('handoff:done');
+      resolve('6a2955c0-0000-4000-8000-000000000003');
+    }, 30));
+  });
+  (registration as jest.Mock).mockImplementationOnce(async () => {
+    steps.push('registration');
+    return { ok: true, message: 'ok' };
+  });
+  const screen = await render(<RegistrationForm />);
+  await fireEvent.press(await screen.findByTestId('auth-terms-gate-checkbox'));
+  await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'new@example.com');
+  await fireEvent.changeText(screen.getAllByPlaceholderText(/Пароль|пароль/)[0], 'Str0ngPass!word');
+  await fireEvent.press(screen.getByRole('button', { name: 'Зарегистрироваться' }));
+
+  await waitFor(() => expect(steps).toEqual(['handoff:start', 'handoff:done', 'registration']));
+  expect(registration).toHaveBeenCalledWith(expect.objectContaining({ email: 'new@example.com' }), '1', {
+    questHandoffSessionKey: null,
+    adventHandoffSessionKey: null,
+    gamesHandoffSessionKey: '6a2955c0-0000-4000-8000-000000000003',
+  });
 });
 
 // #2739: регистрация из гейта квеста несёт ключ серверного снимка гостевых
@@ -176,7 +211,11 @@ it('RegistrationForm: из гейта квеста регистрация ухо
       expect(registration).toHaveBeenCalledWith(
         expect.objectContaining({ email: 'new@example.com' }),
         '1',
-        { questHandoffSessionKey: '6a2955c0-0000-4000-8000-000000000001', adventHandoffSessionKey: null },
+        {
+          questHandoffSessionKey: '6a2955c0-0000-4000-8000-000000000001',
+          adventHandoffSessionKey: null,
+          gamesHandoffSessionKey: null,
+        },
       ),
     );
     expect(mockPrepareQuestGuestHandoff).toHaveBeenCalledWith('/quests/grodno/grodno-royal');
