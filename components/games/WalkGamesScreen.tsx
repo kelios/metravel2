@@ -136,7 +136,8 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
   const look = GAME_KIND_LOOK.coloring
   const format = t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })
   const pdf = Platform.OS === 'web' ? gameManifestPdfHref(book) : null
-  const action = pdf ? t('gamesStatic:pdfShort') : t('gamesStatic:slotOpen')
+  const open = t('gamesStatic:slotOpen')
+  const action = pdf ? `${open} ${t('gamesStatic:pdfShort')}` : open
   // Имя ссылки — «Открыть: …»; формат книжки объявляется её описанием.
   const { description, idOf } = useGameCardDescription([format])
 
@@ -149,7 +150,7 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
       description={description}
       style={gameCardStyles.cell}
       trailingPlacement="corner"
-      trailing={pdf ? null : (
+      trailing={(
         <GamesPdfButton
           compact
           url={book.printUrl}

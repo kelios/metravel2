@@ -176,7 +176,9 @@ it('lists the playable kinds of the catalog and leaves single colouring sheets t
   expect(mockLinks.filter(link => !link.includes('?'))).toEqual(expect.arrayContaining([
     '/games/kids', '/games/couples', '/games/friends', '/games/car', '/games/walk', '/games/print',
   ]))
-  expect(mockPdfButtons.find(props => props.url.endsWith('/book.pdf'))).toBeUndefined()
+  expect(mockPdfButtons.find(props => props.url.endsWith('/book.pdf'))).toMatchObject({ compact: true,
+    analytics: { activityId: 'book', kind: 'coloring', source: 'catalog', asset: 'book' },
+  })
   // Книжка показана с числом листов; отдельный лист в каталог первого выпуска не попадает.
   expect(testDom.screen.getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toContain('Книжка')
   expect(testDom.screen.queryByText('Замок')).toBeNull()

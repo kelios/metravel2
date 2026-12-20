@@ -36,12 +36,16 @@ test('@smoke print rubric exposes public PDFs directly, but lists only published
   await page.goto('/games')
   await expect(page.getByRole('link', { name: /PDF.*Пробный сборник/ })).toHaveAttribute('href', `https://metravel.by${booklet}`)
 
+  await expect(page.getByRole('button', { name: /Скачать всю книжку.*Пробный сборник/ })).toBeVisible()
+
   await page.goto('/games/print')
   const sheet = page.getByRole('link', { name: /PDF.*Пробный лист/ })
   await expect(sheet).toHaveAttribute('href', `https://metravel.by${file}`)
   await expect(page.getByRole('link', { name: /PDF.*Пробный сборник/ })).toHaveAttribute('href', `https://metravel.by${booklet}`)
   await expect(page.getByRole('link', { name: 'Опубликованная игра' })).toHaveAttribute('href', '/games/published-print-game?from=catalog')
-  await expect(page.locator('script[type="application/ld+json"][data-seo-jsonld="game-category"]')).toContainText('https://metravel.by/games/published-print-game')
+  const structuredData = page.locator('script[type="application/ld+json"][data-seo-jsonld="game-category"]')
+  await expect.poll(() => structuredData.textContent()).toContain('https://metravel.by/games/published-print-game')
+  expect(await structuredData.textContent()).not.toContain('test-sheet')
   await expect(page.locator('a[href*="raskraska-test-sheet"]')).toHaveCount(0)
   await sheet.press('Enter')
   await expect(page).toHaveURL(`https://metravel.by${file}`)
