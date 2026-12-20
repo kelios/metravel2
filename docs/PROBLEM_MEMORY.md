@@ -5992,6 +5992,19 @@ guard, падающий в CI на попытке обойти этот конт
   deploy worktree; #2848 отдельно разделяет filesystem/sharing по платформам.
   Полевой INP #2846 и эти будущие границы не подменяют Done gate #2738:
   новый artifact с нулём превышений, штатная публикация и живая web-приёмка.
+- Headroom 20.12.2026 (#4403, Problem key `bundle-total-gzip-headroom`):
+  запас TOTAL исчерпан перед поездом игр. Атрибуция source-map экспорта базы
+  `5f41889b7`: дублей одного модуля между чанками нет (granular merge), поэтому
+  искали вендорный код, ненужный вызывающему. Пропорциональная оценка gzip по
+  модулю врёт для дублей внутри одного чанка: CJS+ESM копии `html-entities`
+  в `pdfCoverVendor` «весили» 11 КБ, а реально давали 0,55 КБ (окно deflate) —
+  кандидата проверять вырезанием строк модуля и пересжатием чанка. Снято без
+  смены поведения: `culori` для `@cantoo/pdf-lib` — заглушка
+  `metro-stubs/pdf-lib-culori.js` (все режимы через `bootstrap/all.js`, экспорт
+  только `converter`, −8,9 КБ gzip); `lodash.isequal`/`lodash.clonedeep` у
+  quill-delta — CommonJS-шимы над lodash-es, которым уже пользуется quill
+  (−5,1 КБ). Controls: `__tests__/scripts/web-vendor-single-copy-stubs.test.ts`
+  (резолвер, полнота экспортов, паритет `converter` и lodash со старыми модулями).
 
 #### Приёмка startup payload и canonical measurement — #3374, 13.11.2026
 

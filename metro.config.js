@@ -144,9 +144,18 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 const RNW_SLIM_ENABLED = process.env.EXPO_PUBLIC_RNW_SLIM === '1'
 const QUILL_SOURCE_DIR_RE = /[\\/]node_modules[\\/]quill[\\/]/
 const SANITIZE_HTML_SOURCE_DIR_RE = /[\\/]node_modules[\\/]sanitize-html[\\/]/
-const WEB_SINGLE_COPY_PACKAGES = new Map(
-  [['@react-native/normalize-colors', require.resolve('@react-native/normalize-colors')]],
-)
+const PDF_LIB_SOURCE_DIR_RE = /[\\/]node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]/
+const PDF_LIB_CULORI_STUB = path.resolve(__dirname, 'metro-stubs/pdf-lib-culori.js')
+const CULORI_DIR = path.dirname(require.resolve('culori/package.json'))
+const WEB_SINGLE_COPY_PACKAGES = new Map([
+  ['@react-native/normalize-colors', require.resolve('@react-native/normalize-colors')],
+  // #4403: quill-delta requires lodash 4's standalone per-method packages, while
+  // quill itself already ships the same functions from lodash-es (#2360). The
+  // CommonJS shims hand quill-delta the lodash-es implementations, so the editor
+  // chunk carries one copy of cloneDeep/isEqual and their shared internals.
+  ['lodash.clonedeep', path.resolve(__dirname, 'metro-stubs/lodash.clonedeep.js')],
+  ['lodash.isequal', path.resolve(__dirname, 'metro-stubs/lodash.isequal.js')],
+])
 // Runtime mock flags reject production use, but Metro still follows fixture
 // imports (including import()) and emits their catalogs. Keep that dev data out
 // of production web artifacts, with a throwing boundary if a caller regresses.
@@ -239,6 +248,27 @@ config.resolver.resolveRequest = ((orig) => {
     ) {
       return {
         filePath: path.resolve(__dirname, 'metro-stubs/quill-lodash-es.js'),
+        type: 'sourceFile',
+      }
+    }
+    // #4403: @cantoo/pdf-lib imports only `converter` from the culori barrel;
+    // the barrel's ~40 KB raw of unused utilities stays out of the PDF chunk.
+    // The stub registers every colour mode exactly as the barrel does.
+    if (
+      platform === 'web' &&
+      moduleName === 'culori' &&
+      PDF_LIB_SOURCE_DIR_RE.test(context.originModulePath || '')
+    ) {
+      return { filePath: PDF_LIB_CULORI_STUB, type: 'sourceFile' }
+    }
+    // The stub's own culori/src/* modules are not in culori's `exports` map.
+    if (
+      platform === 'web' &&
+      moduleName.startsWith('culori/src/') &&
+      context.originModulePath === PDF_LIB_CULORI_STUB
+    ) {
+      return {
+        filePath: path.join(CULORI_DIR, moduleName.slice('culori/'.length)),
         type: 'sourceFile',
       }
     }
