@@ -122,6 +122,8 @@ ${CAPTION}="position"],${CAPTION}="total"]{font:400 13px/21px ${MOBILE_SANS_FONT
 ${CAPTION}="text"]{font:400 15px/21px ${MOBILE_SANS_FONT}!important;font-style:normal!important;color:var(--color-text)!important}
 }
 @media(min-width:${F.desktopMinWidth}){
+[data-testid="travel-details-stale-content-banner"]{order:-2}
+[data-testid="travel-details-hero"]{order:-1}
 ${SCREEN}="heading"]{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:12px 0 4px}
 ${SCREEN}="heading"][data-travel-has-answer="true"]{flex-wrap:wrap}
 ${SCREEN}="title"]{flex:1 1 0;min-width:0;margin:0!important}

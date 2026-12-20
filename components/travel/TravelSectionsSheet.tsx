@@ -68,6 +68,8 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
   const triggerRef = useRef<any>(null)
   const closeRef = useRef<any>(null)
   const wasOpenRef = useRef(false)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
+  const restoreFocusRef = useRef(true)
   const openedAtRef = useRef(0)
 
   // Открываемся только по живому запросу из шапки и сразу его гасим: шит
@@ -77,7 +79,7 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
     if (!pendingOpen) return
     consumeOpen()
     if (Platform.OS === "web" && typeof document !== "undefined") {
-      ;(document.activeElement as HTMLElement | null)?.blur?.()
+      returnFocusRef.current = document.querySelector<HTMLElement>('[data-testid="mobile-sections-open"]')
     }
     openedAtRef.current = Date.now()
     setOpen(true)
@@ -103,6 +105,7 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
   const handleNavigate = useCallback(
     (key: string, event?: PressEvent) => {
       event?.stopPropagation?.()
+      restoreFocusRef.current = false
       setOpen(false)
       requestSectionOpen(key)
       onNavigate(key)
@@ -116,6 +119,7 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
   }, [])
 
   const handleOpen = useCallback(() => {
+    returnFocusRef.current = triggerRef.current
     openedAtRef.current = Date.now()
     setOpen(true)
   }, [])
@@ -137,24 +141,43 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
     }
 
     document.addEventListener("keydown", handleKeydown)
-    requestAnimationFrame(() => {
-      closeRef.current?.focus?.()
+    const root = document.getElementById("root")
+    let madeRootInert = false
+    const frame = requestAnimationFrame(() => {
+      const close = closeRef.current as HTMLElement | null
+      close?.focus?.()
+      // RN Web portals this modal outside the app root. Keep the underlying
+      // page out of sequential focus and accessibility navigation.
+      if (root && close && !root.contains(close) && !root.inert) {
+        root.inert = true
+        madeRootInert = true
+      }
     })
 
-    return () => document.removeEventListener("keydown", handleKeydown)
+    return () => {
+      cancelAnimationFrame(frame)
+      if (root && madeRootInert) root.inert = false
+      document.removeEventListener("keydown", handleKeydown)
+    }
   }, [open])
 
-  useEffect(() => {
-    if (Platform.OS !== "web") return
-    if (open) {
-      wasOpenRef.current = true
-      return
-    }
-    if (!wasOpenRef.current) return
+  const handleDismiss = useCallback(() => {
+    if (Platform.OS !== "web" || !wasOpenRef.current) return
     wasOpenRef.current = false
+    const target = returnFocusRef.current
+    returnFocusRef.current = null
+    if (!restoreFocusRef.current) return
     requestAnimationFrame(() => {
-      triggerRef.current?.focus?.()
+      if (target?.isConnected && !document.activeElement?.closest('[aria-modal="true"]')) {
+        target.focus()
+      }
     })
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    wasOpenRef.current = true
+    restoreFocusRef.current = true
   }, [open])
 
   // ✅ РЕДИЗАЙН: Стили с поддержкой темной темы
@@ -364,7 +387,9 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
         visible={open}
         transparent
         animationType="fade"
+        {...(Platform.OS === "web" ? { accessibilityLabel: i18nT('travel:components.travel.TravelSectionsSheet.razdely_f56d9925') } : {})}
         onRequestClose={() => setOpen(false)}
+        onDismiss={handleDismiss}
       >
         <View style={styles.overlay}>
           <Pressable
@@ -375,7 +400,7 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
           <View
             testID="travel-sections-sheet"
             style={styles.sheet}
-            accessibilityRole="menu"
+            accessibilityViewIsModal={Platform.OS !== "web"}
             accessibilityLabel={i18nT('travel:components.travel.TravelSectionsSheet.spisok_razdelov_2f7bedbe')}
             {...(Platform.OS === 'web' ? { onClick: (e: any) => e.stopPropagation() } : {})}
           >

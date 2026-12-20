@@ -57,7 +57,7 @@ type Props = {
   deferExtras?: boolean
   activeKey?: string
   suppressQuickJumps?: boolean
-  /** Web page heading row: after the gallery + caption, before facts/actions. */
+  /** The web heading precedes the gallery in reading order. */
   titleSlot?: React.ReactNode
 }
 
@@ -271,6 +271,8 @@ function TravelHeroSectionInner({
 
   return (
     <>
+      {titleBoundary}
+
       <View
         testID="travel-details-hero"
         ref={anchors.gallery}
@@ -356,8 +358,6 @@ function TravelHeroSectionInner({
         </View>
         {captionBoundary}
       </View>
-
-      {titleBoundary}
 
       {authorBoundary}
 

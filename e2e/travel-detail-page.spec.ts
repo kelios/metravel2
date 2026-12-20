@@ -62,6 +62,44 @@ test.describe('Travel details — deterministic product contracts', () => {
     expect(overflow, 'travel details must not create horizontal mobile overflow').toBeLessThanOrEqual(1);
   });
 
+  test('opens the mobile article sections as a named modal (#4382)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openStableTravel(page);
+
+    const trigger = page.getByTestId('mobile-sections-open');
+    const dialog = page.getByRole('dialog', { name: 'Разделы', exact: true });
+    const close = dialog.getByTestId('travel-sections-close');
+
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await expect(close).toBeFocused();
+    await expect(page.locator('#root')).toHaveAttribute('inert', '');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await close.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+
+  test('places the article heading ahead of the gallery in DOM order (#4383)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openStableTravel(page);
+
+    const heading = page.getByTestId('travel-details-title');
+    const gallery = page.getByTestId('travel-details-hero');
+    await expect(heading).toBeVisible();
+    await expect(gallery).toBeVisible();
+    expect(await heading.evaluate((node) => {
+      const galleryNode = document.querySelector('[data-testid="travel-details-hero"]');
+      return Boolean(galleryNode && (node.compareDocumentPosition(galleryNode) & Node.DOCUMENT_POSITION_FOLLOWING));
+    })).toBe(true);
+    expect((await heading.boundingBox())!.y).toBeLessThan((await gallery.boundingBox())!.y);
+  });
+
   // #2902: a route with ≥ 2 points offers «Открыть в навигаторе» and GPX to a guest.
   test('route with two points shows the navigator and GPX actions', async ({ page }) => {
     await openStableTravel(page);

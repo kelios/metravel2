@@ -52,12 +52,9 @@ import { TravelCatalogResultsLink } from './TravelCatalogResultsLink';
 import { useCatalogResultsHref } from './useCatalogResultsHref';
 import { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable';
 
-// The travel name is the page's single semantic <h1>. In the DOM its heading row
-// (h1 + mobile meta + «Хочу поехать») follows the gallery and its caption and
-// precedes the facts/actions, so desktop reads in DOM order. #2904: below 768 px
-// the first-screen stylesheet lifts the heading row to the top of the content
-// column via CSS `order`, so mobile reads h1 → meta → gallery without a JS
-// breakpoint branch (width is 0 on SSR/hydration on every viewport).
+// The single semantic <h1> precedes interactive gallery content in DOM order.
+// Desktop retains its gallery-first presentation through the first-screen CSS,
+// without branching on a breakpoint that is not available during hydration.
 // The current SSG shell starts with a visible `.ssg-travel-h1`; on hydration it
 // is demoted to a same-class div until shell teardown. Legacy cached pages may
 // also carry `<h1 data-ssg-travel-h1>`, which the same effect removes.
@@ -325,7 +322,7 @@ export default function TravelDetailsCriticalShell({
   const useNativeStickyNav =
     !!travel && isMobile && Platform.OS !== 'web' && !showDesktopSidebar;
 
-  // Rendered by the hero between the gallery and the facts/actions. Memoized so
+  // Rendered by the hero before the gallery for logical reading order. Memoized so
   // the stable hero element below is not invalidated by unrelated shell renders.
   const pageTitle = useMemo(() => Platform.OS === 'web' && travel ? (
     <div data-travel-first-screen="heading" data-travel-has-answer={answerCard ? "true" : undefined}>
