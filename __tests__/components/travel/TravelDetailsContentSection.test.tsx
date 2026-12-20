@@ -7,7 +7,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createTestQueryClient } from '@/__tests__/helpers/testQueryClient'
 import type { Travel } from '@/types/types'
 import { TravelDetailsContentSection } from '@/components/travel/details/sections/TravelDetailsContentSection'
-import { TravelDetailsDeferredTransition } from '@/components/travel/details/TravelDetailsDeferredTransition'
+import { TravelDetailsDeferredTransition, TravelDetailsMeasuredFlow } from '@/components/travel/details/TravelDetailsDeferredTransition'
 
 let mockProgressiveShouldLoad = true
 let mockTeaserMatches: unknown[] = []
@@ -22,6 +22,7 @@ jest.mock('@/components/travel/details/TravelDetailsDeferredTransition', () => {
   return {
     ...actual,
     TravelDetailsDeferredTransition: jest.fn((props) => React.createElement(actual.TravelDetailsDeferredTransition, props)),
+    TravelDetailsMeasuredFlow: jest.fn((props) => React.createElement(actual.TravelDetailsMeasuredFlow, props)),
   }
 })
 
@@ -315,6 +316,28 @@ describe('TravelDetailsContentSection', () => {
     expect(screen.getByTestId('travel-description-Тестовый маршрут').props.children).toBe('<p>Canonical article</p>')
     const content = JSON.stringify(view.toJSON())
     expect(content.indexOf('travel-description-Тестовый маршрут')).toBeLessThan(content.indexOf('travel-peer-badge-prompt'))
+  })
+
+  // The invitation arrives after the article text, often when a reader has
+  // already jumped to the comments or footer; an unmeasured insertion there
+  // pushed visible content down (nightly footer-transition, 20.12.2026).
+  it('measures the late award invitation in the shared anchor geometry', async () => {
+    jest.mocked(TravelDetailsMeasuredFlow).mockClear()
+    await render(
+      <TravelDetailsContentSection
+        travel={createTravel({ description: '<p>Article text</p>' })}
+        isMobile
+        forceOpenKey={null}
+        anchors={createAnchors()}
+      />,
+      { wrapper: withQueryClient() },
+    )
+    const prompt = await screen.findByTestId('travel-peer-badge-prompt')
+    const call = jest.mocked(TravelDetailsMeasuredFlow).mock.calls
+      .map(([props]) => props)
+      .findLast((props) => props.testID === 'travel-details-peer-badge-transition')
+    expect(call).toMatchObject({ isMobile: true })
+    expect(prompt).toBeTruthy()
   })
 
   it.each(['<p><br></p>', '<p>&nbsp; &#160;</p>', ''])('does not invite an award for empty article markup %s', async description => {

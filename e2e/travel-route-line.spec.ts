@@ -26,11 +26,34 @@ async function installTileMock(page: any) {
   await page.route('**/proxy/tiles/osm/**', routeTile);
 }
 
+// The spec checks how the map draws a route, not the routing provider. The
+// shared local backend throttles /api/routing/route/ (429 under parallel
+// workers) and the stand has no public fallback providers, so the line would
+// depend on what other specs requested in the same minute.
+async function installRoutingMock(page: any) {
+  await page.route('**/api/routing/route/**', async (route: any) => {
+    const payload = route.request().postDataJSON();
+    const points = Array.isArray(payload?.points) ? payload.points : [];
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        geometry: points.map((point: any) => [Number(point.lng), Number(point.lat)]),
+        distance_m: 11_400,
+        duration_s: 1_620,
+        provider: 'e2e',
+        is_optimal: true,
+      }),
+    });
+  });
+}
+
 test.describe('Map Page Route Line Visibility - Visual Test', () => {
   test('линия маршрута должна быть ВИДИМА на карте (с детальной проверкой)', async ({ page }) => {
     test.setTimeout(240_000);
     await preacceptCookies(page);
     await installTileMock(page);
+    await installRoutingMock(page);
 
     // Слушаем все логи консоли
     const consoleLogs: { type: string; text: string }[] = [];

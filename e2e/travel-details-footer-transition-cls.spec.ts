@@ -160,6 +160,10 @@ test.describe('@perf Travel details deferred footer transition CLS', () => {
         timeout: 30_000,
       })
       await expect(page.getByTestId('travel-details-footer-transition-placeholder')).toHaveCount(0)
+      // The guard owns the footer transition. The hero action row replaces its
+      // first-screen skeleton when its own chunk arrives; a bottom jump in that
+      // same frame moves everything below by the skeleton mismatch (#4417).
+      await expect(page.locator('[data-travel-quick-facts-skeleton]')).toHaveCount(0, { timeout: 30_000 })
 
       const initialGeometry = await scrollContainer.evaluate((node: HTMLElement) => {
         const transition = node.querySelector<HTMLElement>(

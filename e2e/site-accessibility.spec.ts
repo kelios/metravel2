@@ -86,8 +86,13 @@ for(const width of [390,1440]){
         await expect(primary).toBeVisible()
         await expect(primary.locator('a[href]').first()).toBeVisible()
 
+        // On client-rendered catalogues #root stays visibility:hidden until the
+        // RNW styles land and the app hydrates; focus() on a hidden skip link
+        // is a silent no-op.
+        await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/)
         const skip = page.locator(`a[href="${skipTarget}"]`)
         await skip.focus()
+        await expect(skip).toBeFocused()
         await page.keyboard.press('Enter')
         await expect(page.locator(skipTarget)).toBeFocused()
         await page.keyboard.press('Tab')

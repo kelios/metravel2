@@ -26,7 +26,7 @@ import TravelLinkGraphSection from './TravelLinkGraphSection'
 import TravelInTripLine from './TravelInTripLine'
 import TravelAdventTeaserLine from './TravelAdventTeaserLine'
 import { useTravelLoaderPayload } from '../travelLoaderData'
-import { TravelDetailsDeferredTransition } from '@/components/travel/details/TravelDetailsDeferredTransition'
+import { TravelDetailsDeferredTransition, TravelDetailsMeasuredFlow } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import { selectTravelArticleNextAction } from './selectTravelArticleNextAction'
 import TravelArticleShareTripCta from './TravelArticleShareTripCta'
 import { translate as i18nT } from '@/i18n'
@@ -249,11 +249,18 @@ export const TravelDetailsContentSection: React.FC<{
         </View>
       )}
 
-      {showPeerBadgePrompt ? (
-        <Suspense fallback={null}>
-          <TravelPeerBadgePrompt travel={travel} isMobile={isMobile} hasArticleText={hasArticleText} />
-        </Suspense>
-      ) : null}
+      {/* The prompt (~120–140 px) mounts after the article text, often when a
+          reader has already jumped to the comments or footer. An unmeasured
+          insertion here pushed that visible content down; the shared anchor
+          geometry keeps it in place, as for the other late article blocks.
+          Native renders the children as they are. */}
+      <TravelDetailsMeasuredFlow isMobile={isMobile} testID="travel-details-peer-badge-transition">
+        {showPeerBadgePrompt ? (
+          <Suspense fallback={null}>
+            <TravelPeerBadgePrompt travel={travel} isMobile={isMobile} hasArticleText={hasArticleText} />
+          </Suspense>
+        ) : null}
+      </TravelDetailsMeasuredFlow>
 
       {!shouldRenderDescriptionSection && (
         <TravelArticleShareTripCta travel={travel} isMobile={isMobile} />
