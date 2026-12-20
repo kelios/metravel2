@@ -112,7 +112,6 @@ export function trackGamePdfDownload(game: GameRef, asset: GamePdfAsset): void {
 export const GAME_SLOT_ANALYTICS_EVENTS = ['game_slot_impression', 'game_slot_click'] as const
 
 /**
-/**
  * Где стоит блок: панель под текстом статьи (строка-вход в начале статьи событий не шлёт),
  * интро и финал квеста, рельс города квестов, строка карточки места, набор планировщика,
  * строка «Ещё для детей» каталога квестов и секция «Игры в дорогу» на главной (#4283).

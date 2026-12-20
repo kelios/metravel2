@@ -125,6 +125,14 @@ describe('the road trip kit in the planner (#4282)', () => {
     expect(screen.getByTestId('trip-games-kit-catalog').props.href).toBe('/games')
   })
 
+  it('shows «unavailable», not an empty kit, when only a country quiz came and no set for any road', async () => {
+    mockApiGet.mockResolvedValue({ count: 1, quiet: false, results: [{ ...card, match_level: 'country', match_target_id: 'PL' }] })
+    await renderKit()
+
+    expect(await screen.findByTestId('trip-games-kit-unavailable')).toBeTruthy()
+    expect(screen.queryByTestId('trip-games-kit-nothing-fits')).toBeNull()
+  })
+
   it('draws no kit at all for a quiet trip context, not «unavailable»', async () => {
     mockApiGet.mockResolvedValue({ count: 1, quiet: true, results: [{ ...sheet, match_level: 'point', match_target_id: '5' }] })
     const client = new QueryClient()

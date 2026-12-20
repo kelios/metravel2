@@ -39,8 +39,21 @@ describe('the road trip kit of the planner (#4282)', () => {
 
   it('gives an empty kit for an empty answer and invents no items', () => {
     expect(buildTripKit([], { company: 'kids', removed: [] })).toEqual({
-      route: [], universal: [], hasRouteMatches: false, totals: { activities: 0, sheets: 0 },
+      route: [], universal: [], hasRouteMatches: false, available: false, totals: { activities: 0, sheets: 0 },
     })
+  })
+
+  it('has nothing to offer when the route has no own activity and there are no sets for any road', () => {
+    const kit = buildTripKit([game('quiz-belarus', 'country')], { company: null, removed: [] })
+
+    expect(kit).toMatchObject({ route: [], universal: [], hasRouteMatches: false, available: false })
+  })
+
+  it('stays available when only the choice of who is going leaves nothing', () => {
+    const kit = buildTripKit([game('couple', 'universal', { audience: ['couple'] })], { company: 'kids', removed: [] })
+
+    expect(kit.available).toBe(true)
+    expect(kit.universal).toEqual([])
   })
 
   it('keeps removed items listed but leaves them out of the totals', () => {

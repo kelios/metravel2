@@ -63,7 +63,7 @@ function TripGamesKitBody({ tripKey, trip, context, styles }: {
   const toggleRemoved = useTripGamesKitStore((state) => state.toggleRemoved)
   const activities = result.status === 'ready' ? result.activities : null
   const kit = useMemo(() => buildTripKit(activities ?? [], { company, removed }), [activities, company, removed])
-  const unavailable = result.status === 'ready' && (result.failed || activities?.length === 0)
+  const unavailable = result.status === 'ready' && (result.failed || !kit.available)
 
   const listed = useMemo(() => [...kit.route, ...kit.universal], [kit])
   const kinds = useMemo(() => [...new Set(listed.map((activity) => activity.kind))], [listed])
@@ -74,11 +74,11 @@ function TripGamesKitBody({ tripKey, trip, context, styles }: {
     activitiesCount: listed.length,
     kinds,
   }), [tripKey, listed.length, kinds])
+  // Показ засчитывается по набору с занятиями: пока выбор «кто едет» оставляет набор пустым,
+  // наблюдатель не взведён, и смена выбора ещё засчитает показ.
   const impression = useTrackedImpression(
     `trip_kit:trip:${tripKey}`,
-    useCallback(() => {
-      if (listed.length > 0) trackGameSlotImpression(slot)
-    }, [listed.length, slot]),
+    useCallback(() => trackGameSlotImpression(slot), [slot]),
   )
 
   // Пока занятия читаются — ничего; тихий контекст (в маршруте мемориал) — набора нет вовсе.
@@ -136,8 +136,8 @@ function TripGamesKitBody({ tripKey, trip, context, styles }: {
 
   return (
     <View
-      ref={impression.ref}
-      onLayout={impression.onLayout}
+      ref={listed.length > 0 ? impression.ref : undefined}
+      onLayout={listed.length > 0 ? impression.onLayout : undefined}
       style={styles.section}
       testID="trip-games-kit"
       role="region"

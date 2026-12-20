@@ -51,6 +51,11 @@ export type TripKit = {
    * викторина страны одна в набор не попадает (макет, 3.1).
    */
   hasRouteMatches: boolean
+  /**
+   * В наборе есть что показать до выбора «кто едет». Нет — набор «пока недоступен»: страна
+   * без своих занятий маршрута и без общих наборов не даёт ни одной группы (макет, 3.1).
+   */
+  available: boolean
   /** Итог по включённым пунктам: занятий и листов для печати. */
   totals: { activities: number; sheets: number }
 }
@@ -64,12 +69,13 @@ export function buildTripKit(
   activities: readonly GameActivity[],
   { company, removed }: { company: TripKitCompany | null; removed: readonly string[] },
 ): TripKit {
-  const fitting = activities.filter(activity => fitsTripCompany(activity, company))
   const hasRouteMatches = activities.some(activity => {
     const tier = activityMatchTier(activity)
     return tier === 'exact' || tier === 'local'
   })
-  const route = hasRouteMatches ? fitting.filter(activity => activityMatchTier(activity) !== 'universal') : []
+  const candidates = hasRouteMatches ? activities : activities.filter(activity => activityMatchTier(activity) === 'universal')
+  const fitting = candidates.filter(activity => fitsTripCompany(activity, company))
+  const route = fitting.filter(activity => activityMatchTier(activity) !== 'universal')
   const universal = fitting.filter(activity => activityMatchTier(activity) === 'universal')
   const removedSet = new Set(removed)
   const included = [...route, ...universal].filter(activity => !removedSet.has(tripKitKey(activity)))
@@ -77,6 +83,7 @@ export function buildTripKit(
     route,
     universal,
     hasRouteMatches,
+    available: candidates.length > 0,
     totals: { activities: included.length, sheets: included.filter(activity => Boolean(activity.printUrl)).length },
   }
 }
