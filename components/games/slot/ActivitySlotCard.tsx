@@ -8,7 +8,8 @@ import { GAME_KIND_LOOK, gameToneColors } from '../GamesUi'
 import type { GameActivity } from '../gameActivity'
 import { gameActivityTitle } from '../gameActivityText'
 import {
-  capitalize, SLOT_WORD_KEYS, SlotActivityText, slotActivityHref, slotActivityNote, SlotChevron, slotOpenLabel, SlotPdf,
+  capitalize, SLOT_WORD_KEYS, SlotActivityText, slotActivityHref, slotActivityNote, SlotChevron, slotHasPdf, slotOpenLabel,
+  SlotPdf,
 } from './ActivitySlotRow'
 import type { SlotEntrySource } from './slotPlacement'
 
@@ -37,7 +38,7 @@ export default function ActivitySlotCard({ activity, entry, onClick, fluid = fal
   const colors = useThemedColors()
   const own = gameActivityTitle(activity)
   const note = useMemo(() => capitalize(slotActivityNote(activity, t, false)), [activity, t])
-  const hasPdf = activity.kind === 'coloring' && Boolean(activity.printUrl)
+  const hasPdf = slotHasPdf(activity)
 
   return (
     <GameCardLink

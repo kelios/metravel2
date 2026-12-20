@@ -62,10 +62,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(section.getByRole('heading', { level: 2 })).toHaveText('В дорогу на зимние каникулы')
       const cards = section.locator('[data-testid^="home-games-card-"]')
       await expect(cards).toHaveCount(3)
-      // Общая карточка занятия: викторина и колода открывают свою страницу с источником
-      // `slot`, у книжки раскраски главное действие — PDF (макет, 1.1).
+      // Общая карточка занятия (#4410): вся карточка — одна ссылка на страницу занятия с
+      // источником `slot`; у книжки раскраски PDF — соседняя пилюля, а не кнопка внутри ссылки.
       const opens = section.getByRole('link', { name: /^Открыть: / })
-      await expect(opens).toHaveCount(2)
+      await expect(opens).toHaveCount(3)
+      await expect(section.getByRole('button', { name: /^Скачать PDF/ })).toHaveCount(1)
+      expect(await section.locator('a a, a button, a [role="button"]').count()).toBe(0)
       for (const href of await opens.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')))) {
         expect(href).toMatch(/^\/games\/[a-z0-9-]+\?from=slot$/)
       }
@@ -73,8 +75,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
       const boxes = await cards.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON() as DOMRect))
       if (mobile) {
-        // Рельс карточек 240 px с прокруткой вбок.
-        for (const box of boxes) expect(Math.round(box.width)).toBe(240)
+        // Компактные карточки списком: один столбец одной ширины, каждая на своей строке.
+        expect(new Set(boxes.map(box => Math.round(box.left))).size).toBe(1)
+        expect(new Set(boxes.map(box => Math.round(box.top))).size).toBe(3)
+        expect(Math.abs(boxes[0].width - boxes[2].width)).toBeLessThanOrEqual(1)
       } else {
         // Три колонки одной ширины в один ряд.
         expect(new Set(boxes.map(box => Math.round(box.top))).size).toBe(1)

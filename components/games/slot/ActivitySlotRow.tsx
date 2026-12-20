@@ -126,12 +126,17 @@ export function slotOpenLabel(title: string, t: (key: string, options?: Record<s
   return t('gamesStatic:deckAction', { action: t('gamesStatic:slotOpen'), deck: title })
 }
 
+/** У раскраски с листом второе действие — пилюля «PDF»; карточка и строка вместо шеврона ставят её. */
+export function slotHasPdf(activity: GameActivity): activity is GameActivity & { printUrl: string } {
+  return activity.kind === 'coloring' && Boolean(activity.printUrl)
+}
+
 /** Второе действие раскраски — компактная пилюля «PDF» рядом со ссылкой на её страницу. */
 export function SlotPdf({ activity, title, entry, onClick }: {
   activity: GameActivity; title: string; entry: SlotEntrySource; onClick: () => void
 }) {
   const { t } = useTranslation()
-  if (activity.kind !== 'coloring' || !activity.printUrl) return null
+  if (!slotHasPdf(activity)) return null
   return (
     <GamesPdfButton
       compact
@@ -201,7 +206,7 @@ export function ActivityRow({ activity, context, onClick, entry = 'article', asi
   }
 
   const pdf = <SlotPdf activity={activity} title={title} entry={entry} onClick={onClick} />
-  const hasPdf = activity.kind === 'coloring' && Boolean(activity.printUrl)
+  const hasPdf = slotHasPdf(activity)
   return (
     <SlotLinkRow
       kind={activity.kind}
