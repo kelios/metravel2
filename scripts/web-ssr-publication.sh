@@ -140,6 +140,20 @@ case "$action" in
   stage)
     candidate="${3:?SSR candidate directory required}"
     [[ -d "$candidate/runtime" && -f "$candidate/.ssr-build.json" ]] || { echo 'Incomplete SSR candidate' >&2; exit 1; }
+    # An uncommon Node/rsync PATH collision is pinned in the build shell.
+    # Its Bash hash doesn't reach this child, so honor the validated handoff.
+    if [[ -n "${METRAVEL_BUILD_RSYNC:-}" ]]; then
+      # shellcheck source=scripts/lib/mkpath-rsync.sh
+      source "$SCRIPT_DIR/lib/mkpath-rsync.sh"
+      [[ "$METRAVEL_BUILD_RSYNC" == /* && -f "$METRAVEL_BUILD_RSYNC" && -x "$METRAVEL_BUILD_RSYNC" ]] &&
+        rsync_has_mkpath "$METRAVEL_BUILD_RSYNC" || {
+        echo 'Pinned build rsync no longer supports --mkpath' >&2
+        exit 1
+      }
+      # Keep the canonical, single upload command below; this function is
+      # local to the already validated stage process and is never exported.
+      rsync() { "$METRAVEL_BUILD_RSYNC" "$@"; }
+    fi
     # Recheck the backend-owned path/checkout gate immediately before writing,
     # not only before the several-minute build in deploy-prod.sh.
     capability="$(remote capability)"

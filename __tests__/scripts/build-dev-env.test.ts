@@ -31,6 +31,27 @@ function writeExecutable(file: string, body: string) {
   fs.chmodSync(file, 0o755)
 }
 
+const shellQuote = (value: string) => "'" + value.replace(/'/g, "'\\''") + "'"
+
+function writeNodeFixture(bin: string, version: string) {
+  const preload = path.join(bin, 'fixture-node-version.cjs')
+  writeTextFile(preload, `Object.defineProperty(process, 'version', { value: ${JSON.stringify(version)} })\n`)
+  writeExecutable(path.join(bin, 'node'), `#!/bin/sh
+if [ "$1" = -v ]; then printf '%s\n' ${shellQuote(version)}; exit; fi
+exec ${shellQuote(process.execPath)} --require ${shellQuote(preload)} "$@"
+`)
+}
+
+function writeRsyncFixture(bin: string, compatible: boolean) {
+  writeExecutable(path.join(bin, 'rsync'), `#!/bin/sh
+case "$1" in
+  --help) echo '${compatible ? 'usage: rsync --mkpath' : 'usage: rsync'}' ;;
+  --version) echo 'rsync version ${compatible ? '3.2.7' : '2.6.9'}' ;;
+  *) exit 99 ;;
+esac
+`)
+}
+
 describe('run-with-env-file (#3857)', () => {
   let work: string
 
@@ -105,6 +126,9 @@ describe('build-dev.sh leaves the shared .env untouched (#3857)', () => {
     }
     writeTextFile(path.join(work, '.env'), 'SHARED_KEY=shared-local\nSHARED_ONLY=only-in-shared\n')
     writeTextFile(path.join(work, '.env.dev'), 'SHARED_KEY=dev-value\nFROM_FILE=dev-only\n')
+    // Never let a Homebrew rsync fallback move real yarn/npx ahead of scratch stubs.
+    writeNodeFixture(path.join(work, 'bin'), 'v22.23.5')
+    writeRsyncFixture(path.join(work, 'bin'), true)
     writeExecutable(path.join(work, 'bin/yarn'), '#!/bin/sh\nexit 0\n')
     // The export stub records what the bundle would have been built with.
     writeExecutable(path.join(work, 'bin/npx'), `#!/bin/sh
@@ -115,6 +139,78 @@ echo "Exported: dist/dev"
   })
 
   afterEach(() => removeDir(work))
+
+  it.each([
+    { crossed: false, alreadySupported: false },
+    { crossed: true, alreadySupported: false },
+    { crossed: true, alreadySupported: true },
+  ])('keeps verified Node and compatible rsync (%j)', ({ crossed, alreadySupported }) => {
+    const original = path.join(work, 'original')
+    const nvm = path.join(work, 'nvm')
+    const nodeBin = path.join(nvm, 'versions/node/v22.23.5/bin')
+    const brew = path.join(work, 'homebrew')
+    writeNodeFixture(original, alreadySupported ? 'v22.23.5' : 'v20.19.0')
+    writeRsyncFixture(original, false)
+    writeNodeFixture(nodeBin, 'v22.23.5')
+    if (crossed) writeRsyncFixture(nodeBin, false)
+    writeNodeFixture(brew, 'v20.19.0')
+    writeRsyncFixture(brew, true)
+    // Model macOS /var -> /private/var even when testing on Linux.
+    const brewAlias = path.join(work, 'brew-alias')
+    fs.symlinkSync(brew, brewAlias, 'dir')
+    const result = runCli('bash', ['-ec', `
+      for attempt in 1 2; do
+        source ./scripts/use-node.sh
+        printf 'node=%s\nnode_version=%s\nrsync=%s\n' "$(command -v node)" "$(node -v)" "$(command -v rsync)"
+        rsync --help
+      done
+      bash -ec '"${'$'}{METRAVEL_BUILD_RSYNC:-rsync}" --help; printf "child_node=%s\n" "$(node -v)"'
+    `], { cwd: work, env: {
+      PATH: [original, '/usr/bin', '/bin'].join(path.delimiter),
+      HOME: work, NVM_DIR: nvm, DEPLOY_RSYNC_CANDIDATES: path.join(brewAlias, 'rsync'),
+    } })
+    expect(result.stderr).toBe('')
+    expect(result.status).toBe(0)
+    const outputLines = result.stdout.split('\n')
+    expect(outputLines.filter(line => line === `node=${path.join(alreadySupported ? original : nodeBin, 'node')}`)).toHaveLength(2)
+    expect(outputLines.filter(line => line === 'node_version=v22.23.5')).toHaveLength(2)
+    const rsyncPath = path.join(brewAlias, 'rsync')
+    const expectedRsync = crossed ? fs.realpathSync(rsyncPath) : rsyncPath
+    expect(outputLines.filter(line => line === `rsync=${expectedRsync}`)).toHaveLength(2)
+    expect(outputLines.filter(line => line === 'usage: rsync --mkpath')).toHaveLength(3)
+    expect(result.stdout).toContain('child_node=v22.23.5')
+  })
+
+  it.each([true, false])('discards an old pin when PATH changes (compatible replacement: %s)', replacementCompatible => {
+    const original = path.join(work, 'original')
+    const brew = path.join(work, 'homebrew')
+    const replacement = path.join(work, 'replacement')
+    writeNodeFixture(original, 'v22.23.5')
+    writeRsyncFixture(original, false)
+    writeNodeFixture(brew, 'v20.19.0')
+    writeRsyncFixture(brew, true)
+    writeNodeFixture(replacement, 'v22.23.5')
+    writeRsyncFixture(replacement, replacementCompatible)
+    const result = runCli('bash', ['-ec', `
+      source ./scripts/use-node.sh
+      test "$METRAVEL_BUILD_RSYNC" = "$OLD_RSYNC"
+      test "$(command -v rsync)" = "$OLD_RSYNC"
+      PATH="$REPLACEMENT:/usr/bin:/bin"
+      DEPLOY_RSYNC_CANDIDATES="$MISSING"
+      source ./scripts/use-node.sh
+      test -z "${'$'}{METRAVEL_BUILD_RSYNC+x}"
+      test "$(command -v rsync)" = "$REPLACEMENT/rsync"
+      test "$(node -v)" = v22.23.5
+      rsync --help
+    `], { cwd: work, env: {
+      PATH: [original, '/usr/bin', '/bin'].join(path.delimiter),
+      HOME: work, DEPLOY_RSYNC_CANDIDATES: path.join(brew, 'rsync'),
+      OLD_RSYNC: fs.realpathSync(path.join(brew, 'rsync')), REPLACEMENT: replacement, MISSING: path.join(work, 'missing'),
+    } })
+    expect(result.stderr).toBe('')
+    expect(result.status).toBe(0)
+    expect(result.stdout.includes('usage: rsync --mkpath')).toBe(replacementCompatible)
+  })
 
   it('builds dev from .env.dev without rewriting .env', () => {
     const before = fs.readFileSync(path.join(work, '.env'))

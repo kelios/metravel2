@@ -2,6 +2,7 @@ const path = require('node:path');
 const { assertDistinctCityLandingMeta, assertPublicPageWithinBound, buildQuestWebProjection, MAX_PUBLIC_PAGE_BYTES, publicPageText } = require('@/scripts/lib/questWebProjection');
 const { loadSsgCatalogs } = require('@/i18n/babel-inline-plugin');
 const { scoreQuestPageLevel } = require('@/scripts/lib/questPageDepth');
+const { buildQuestCityLandingMeta } = require('@/utils/questSeo');
 import { questPrivateSnapshot, questPublicLocales } from '../fixtures/questPublicProjection';
 
 const catalogs = loadSsgCatalogs(path.resolve(__dirname, '../..')).catalogs;
@@ -280,15 +281,15 @@ describe('immutable public quest projection', () => {
   // из одного шаблона на все города; формулу «что посмотреть» держат статьи.
   it('builds the city landing head from the shared landing builder', () => {
     const city = buildQuestWebProjection(questPrivateSnapshot(), catalogs).pages.find((page: { kind: string }) => page.kind === 'city');
-    expect(city.page.meta.title).toBe('Город: квесты-прогулки с заданиями | MeTravel');
-    expect(city.page.meta.description).toBe('Город: 1 квест с заданиями — «Квест по городу». Проходите сами в любой день, без записи.');
+    expect(city.page.meta.title).toBe('Город: городские квесты-прогулки с заданиями | MeTravel');
+    expect(city.page.meta.description).toBe('Выберите маршрут с заданиями по городу «Город». Прогулка на улице, без гида и бронирования, в любой день. Начать можно бесплатно.');
   });
 
   it('uses the walking city lead unless a quest in the city is cycled (#3375)', () => {
     const leadOf = (page: { page: { meta: { city_name: string }; lead: string } }, key: string) =>
       String(catalogs.get('ru').get(key)).replaceAll('{{value1}}', page.page.meta.city_name);
     const walking = buildQuestWebProjection(questPrivateSnapshot(), catalogs).pages.find((page: { kind: string }) => page.kind === 'city');
-    expect(walking.page.lead).toBe(leadOf(walking, 'seoSsg:questCity.leadWalk'));
+    expect(walking.page.lead).toBe('Это самостоятельная прогулка по городу, а не квест-комната. Выберите маршрут по времени и возрасту. Начать можно бесплатно; в карточке квеста видно, что доступно гостю.');
     const source = questPrivateSnapshot();
     Object.assign(source.catalog[0], { tags: ['bike'] });
     const cycling = buildQuestWebProjection(source, catalogs).pages.find((page: { kind: string }) => page.kind === 'city');
@@ -310,11 +311,28 @@ describe('immutable public quest projection', () => {
     const cities = buildQuestWebProjection(source, catalogs).pages.filter((page: { kind: string }) => page.kind === 'city');
     expect(cities).toHaveLength(2);
     const metas = cities.map((page: { page: { meta: { title: string; description: string } } }) => page.page.meta);
-    expect(metas.map((meta: { title: string }) => meta.title).sort()).toEqual([
-      'Город, Беларусь: квесты-прогулки с заданиями | MeTravel',
-      'Город, Польша: квесты-прогулки с заданиями | MeTravel',
-    ]);
-    expect(new Set(metas.map((meta: { description: string }) => meta.description)).size).toBe(2);
+    expect(metas.map(({ title, description }: { title: string; description: string }) => ({ title, description }))).toEqual(
+      expect.arrayContaining([
+        {
+          title: 'Город, Беларусь: городские квесты-прогулки с заданиями',
+          description: 'Выберите маршрут с заданиями по городу «Город» (Беларусь). Прогулка на улице, без гида и бронирования, в любой день. Начать можно бесплатно.',
+        },
+        {
+          title: 'Город, Польша: городские квесты-прогулки с заданиями',
+          description: 'Выберите маршрут с заданиями по городу «Город» (Польша). Прогулка на улице, без гида и бронирования, в любой день. Начать можно бесплатно.',
+        },
+      ]),
+    );
+  });
+
+  it('keeps MeTravel if it fits exactly and drops only the brand when the country-qualified title exceeds 60 characters', () => {
+    const options = { walkIntentSegment: 'synthetic-city', countryName: 'Чад' };
+    const exact = buildQuestCityLandingMeta({ ...options, cityName: 'Город' });
+    expect(exact.title).toBe('Город, Чад: городские квесты-прогулки с заданиями | MeTravel');
+    expect(exact.title).toHaveLength(60);
+    const over = buildQuestCityLandingMeta({ ...options, cityName: 'Городо' });
+    expect(over.title).toBe('Городо, Чад: городские квесты-прогулки с заданиями');
+    expect((over.title + ' | MeTravel')).toHaveLength(61);
   });
 
   it('rejects a city landing head that stays duplicated after the country is added (#3236)', () => {

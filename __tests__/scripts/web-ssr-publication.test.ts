@@ -129,6 +129,29 @@ describe('SSR publication pre-transfer checkout gate', () => {
     expect(commands[chunks]).toContain(`bash -s -- chunks /owned/repository/web-ssr/releases/${'b'.repeat(40)}/client 4 256 700`)
   })
 
+  it.each(['supported', 'unsupported', 'relative'])('uses only a validated absolute pinned rsync (%s)', pinKind => {
+    const pinned = path.join(fixture, 'pinned-rsync')
+    fs.writeFileSync(pinned, `#!/bin/sh
+if [ "$1" = --help ]; then echo '${pinKind === 'unsupported' ? 'usage: rsync' : 'usage: rsync --mkpath'}'; exit; fi
+printf 'pinned-rsync %s\n' "$*" >> "$SSR_TEST_CALLS"
+`, { mode: 0o755 })
+    const { result, commands } = publication('stage', {
+      METRAVEL_BUILD_RSYNC: pinKind === 'relative' ? path.relative(process.cwd(), pinned) : pinned,
+      EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR: 'false',
+      SSR_TEST_CAPABILITY: '{"schema_version":1,"available":true,"enabled":true}',
+    }, [path.join(fixture, 'candidate')])
+    if (pinKind !== 'supported') {
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('Pinned build rsync no longer supports --mkpath')
+      expect(commands).toEqual([])
+      return
+    }
+    expect(result.status).toBe(0)
+    expect(commands.filter(command => command.startsWith('pinned-rsync '))).toHaveLength(1)
+    expect(commands.some(command => command.startsWith('pinned-rsync -azHhe ssh --delete --mkpath --protect-args '))).toBe(true)
+    expect(commands.some(command => command.startsWith('rsync '))).toBe(false)
+  })
+
   // #2980: the disk line of the deploy report lived in the static publisher and
   // was lost with it; the SSR publication prints it after finalize, when the
   // release retention has already freed the previous generation.
