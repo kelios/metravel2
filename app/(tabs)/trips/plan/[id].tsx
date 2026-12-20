@@ -21,6 +21,7 @@ import PlannerPageScrollView from '@/components/trips/planning/PlannerPageScroll
 // подключает их синхронно).
 import {
   PhotoUploadWithPreview,
+  TripGamesKit,
   TripGearChecklist,
   TripPlanDescriptionEditor,
   TripPlanPeoplePanel,
@@ -1015,6 +1016,7 @@ export default function PlannedTripScreen() {
                   <TripReportForm trip={trip} />
                   {trip.status === 'completed' ? <TripRatingPanel trip={trip} /> : null}
                   <TripGearChecklist trip={trip} />
+                  <TripGamesKit trip={trip} />
                 </Suspense>
               </View>
             ) : null}

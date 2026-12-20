@@ -149,6 +149,12 @@ type Props = {
   onPrevSource?: () => void;
   onNextSource?: () => void;
   /**
+   * #4281: строка «В дорогу» (44 px) под действиями места — раскраска и задания этого
+   * места. Рамку и контекст даёт владелец данных; карточка только ставит её в тело под
+   * фото, поэтому hero не сжимается, а без занятий строки нет вовсе.
+   */
+  gamesSlot?: React.ReactNode;
+  /**
    * Suppress the card's own top-right ✕. Set by wrappers that already draw their
    * own close affordance (e.g. `MapPlaceBottomCard`'s sheet header ✕) so the same
    * corner doesn't show two stacked crosses. `onClose` still fires from the wrapper.
@@ -226,6 +232,7 @@ const PlacePopupCard: React.FC<Props> = ({
   activeSourceTitle,
   onPrevSource,
   onNextSource,
+  gamesSlot,
 }) => {
   const popupTooltips = useMemo(getPopupTooltips, []);
   const setCardRootNode = usePopupDomGuard();
@@ -973,6 +980,8 @@ const PlacePopupCard: React.FC<Props> = ({
         )}
       </View>
 
+      {gamesSlot}
+
       {placeId != null ? (
         <>
           <View style={styles.blockDivider} />
@@ -987,6 +996,7 @@ const PlacePopupCard: React.FC<Props> = ({
       ) : null}
     </View>
   ), [
+    gamesSlot,
     placeDescription,
     placeId,
     initialRating,

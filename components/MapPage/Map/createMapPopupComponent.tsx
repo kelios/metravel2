@@ -2,7 +2,9 @@ import { renderQuestEditorialText } from '@/components/quests/QuestEditorialText
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchExactMapPointSource } from '@/api/map/placeSources';
-import { resolveMapPointDescription, resolveMapPointSourceId } from '@/api/mapPlaces';
+import { readMapPlaceId, resolveMapPointDescription, resolveMapPointSourceId } from '@/api/mapPlaces';
+import LazyActivitySlot from '@/components/games/slot/LazyActivitySlot';
+import { slotTarget } from '@/components/games/slot/slotPlacement';
 import { queryKeys } from '@/api/queryKeys';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
@@ -143,6 +145,14 @@ export const createMapPopupComponent = ({
     // материалов места, поэтому source-pager к ней не применяется.
     const questMeta = point.questMeta;
     const isQuest = !!questMeta;
+    // #4281: канонический `place_id` места (UUID) — контекст строки «В дорогу». Точка без
+    // него (legacy, квест) строки не получает и за играми не ходит.
+    const mapPlaceId = isQuest ? null : readMapPlaceId(pointRecord);
+    // Элемент стабилен между рендерами попапа: тело карточки мемоизировано по своим пропсам.
+    const gamesSlot = useMemo(() => {
+      const target = slotTarget('place', mapPlaceId);
+      return target ? <LazyActivitySlot target={target} placement="place_card" variant="line" /> : null;
+    }, [mapPlaceId]);
     const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
     const authReady = useAuthStore((s) => s.authReady);
 
@@ -700,6 +710,8 @@ export const createMapPopupComponent = ({
           // `point_id`; its equality with the `/places/{id}/rating/` id-space is
           // unverified until BE #986 ships, hence the flag. `null` → section hidden.
           placeId={!isQuest && PLACE_RATING_ENABLED ? (point.id ?? null) : null}
+          // #4281: занятия этого места — только точное совпадение, запрос при открытии.
+          gamesSlot={gamesSlot}
           onClose={handlePress}
         />
       </ThemeContext.Provider>

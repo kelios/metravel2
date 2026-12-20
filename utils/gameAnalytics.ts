@@ -10,8 +10,12 @@ import { readConsent } from '@/utils/consent'
  */
 
 export type GameKind = 'quiz' | 'deck' | 'coloring' | 'route-tasks'
-/** Откуда игрок пришёл: известно сегодня только каталог, статья и прямой заход. */
-export type GameSource = 'catalog' | 'article' | 'direct'
+/**
+ * Откуда игрок пришёл: каталог, статья, блок занятий другой поверхности (квест, город
+ * квестов, место, планировщик — `slot`) или прямой заход. Тот же словарь, что `SOURCES`
+ * серверного счётчика (`games/constants.py`).
+ */
+export type GameSource = 'catalog' | 'article' | 'slot' | 'direct'
 export type GamePdfAsset = 'sheet' | 'book' | 'deck'
 
 /** События, которые код отправляет. */
@@ -104,15 +108,30 @@ export function trackGamePdfDownload(game: GameRef, asset: GamePdfAsset): void {
   emit('game_pdf_download', game, { asset, method: 'download' }, true)
 }
 
-/** События блока «В дорогу» (#4275): показ блока и переход из него. */
+/** События блока занятий (#4275, #4278, #4281, #4282): показ блока и переход из него. */
 export const GAME_SLOT_ANALYTICS_EVENTS = ['game_slot_impression', 'game_slot_click'] as const
 
-/** Где стоит блок: панель под текстом статьи (строка-вход в начале статьи событий не шлёт). */
-export type GameSlotPlacement = 'article_bottom'
+/**
+ * Где стоит блок: панель под текстом статьи (строка-вход в начале статьи событий не шлёт),
+ * интро и финал квеста, рельс города квестов, строка карточки места, набор планировщика и
+ * строка «Ещё для детей» каталога квестов. Значения — `ActivitySlotPlacement` и
+ * `quest_catalog_kids`; словарь — `docs/features/analytics-events.md` → «Игры».
+ */
+export type GameSlotPlacement =
+  | 'article_bottom'
+  | 'quest_page'
+  | 'quest_finale'
+  | 'city_landing'
+  | 'place_card'
+  | 'trip_kit'
+  | 'quest_catalog_kids'
+
+/** Контекст блока: тип контекста запроса `for/`, у строки каталога квестов — срез `slice`. */
+export type GameSlotContextType = 'travel' | 'quest' | 'city' | 'place' | 'trip' | 'slice'
 
 export type GameSlotRef = {
   placement: GameSlotPlacement
-  contextType: 'travel'
+  contextType: GameSlotContextType
   contextId: string
   /** Сколько элементов показано в блоке. */
   activitiesCount: number

@@ -57,6 +57,8 @@ import {
 import { exportQuestOfflineMap, getQuestOfflineMapPoints, openQuestOfflineMapInApp } from './questOfflineMapExport';
 import { buildQuestFarStepModel, questMedianLegMeters } from './questStepDistance';
 import QuestIntroSummary from './QuestIntroSummary';
+import QuestGamesSlot from './QuestGamesSlot';
+import { questSlotPlacement } from '@/components/games/slot/slotPlacement';
 import QuestIntroCover from './QuestIntroCover';
 import { QUEST_INTRO_COVER_HEIGHT } from './questCoverMedia';
 import { useQuestRouteGeometry } from './useQuestRouteGeometry';
@@ -1032,6 +1034,9 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}
                                 guestFreeSteps={Platform.OS === 'web' && guestMode ? guestFreeSteps : undefined}
                                 introSlot={introTrustBar}
+                                introGamesSlot={questSlotPlacement({ stepId: currentStep.id, finaleShown: showFinaleOnly, questCompleted }) === 'quest_page' ? (
+                                    <QuestGamesSlot questId={questId} placement="quest_page" />
+                                ) : undefined}
                                 introStoryLinkSlot={Platform.OS === 'web' && currentStep.id === 'intro' && (questId === 'brest-lantern' || questId === 'hel-fishermen') ? (
                                     <QuestIntroRelatedLink questId={questId} />
                                 ) : undefined}

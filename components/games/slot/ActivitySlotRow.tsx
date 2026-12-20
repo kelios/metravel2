@@ -16,7 +16,8 @@ import { gameActivityHref } from '../gameActivityHref'
 import { gameActivityConditions, gameActivityTitle } from '../gameActivityText'
 import type { GameIconName } from '../GamesUi'
 import TravelRouteTasks from '../TravelRouteTasks'
-import type { ActivitySlotContext } from './ActivitySlotSection'
+import type { SlotEntrySource } from './slotPlacement'
+import type { ActivitySlotContext } from './useSlotActivities'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
@@ -79,31 +80,77 @@ export function SlotThumb({ kind, coverUrl }: { kind: GameActivityKind | 'quest'
 }
 
 /**
+ * Строка условий занятия в блоке: вид словом, условия и пометка сгенерированной обложки
+ * (макет, 1.3 и 3.4). Общая для строки и карточки рельса.
+ */
+export function slotActivityNote(activity: GameActivity, t: (key: string) => string): string {
+  if (activity.kind === 'route-tasks') return t('gamesStatic:routeTasksCardNote')
+  const parts = activity.kind === 'coloring'
+    ? [t('gamesStatic:slotKindColoring')]
+    : [t(activity.kind === 'quiz' ? 'gamesStatic:slotKindQuiz' : 'gamesStatic:slotKindDeck'), gameActivityConditions(activity)]
+  if (activity.coverUrl && activity.coverOrigin === 'generated') parts.push(t('gamesStatic:slotGeneratedCover'))
+  return parts.filter(Boolean).join(SEPARATOR)
+}
+
+/**
+ * Одно действие занятия вне раскрытых заданий статьи: скачать лист раскраски или перейти на
+ * страницу занятия. Общее для строки и карточки рельса.
+ */
+export function SlotActivityAction({ activity, title, entry, onClick }: {
+  activity: GameActivity; title: string; entry: SlotEntrySource; onClick: () => void
+}) {
+  const { t } = useTranslation()
+  if (activity.kind === 'coloring' && activity.printUrl) {
+    const label = t('gamesStatic:pdf')
+    return (
+      <GamesPdfButton
+        url={activity.printUrl}
+        label={label}
+        accessibilityLabel={t('gamesStatic:deckAction', { action: label, deck: title })}
+        analytics={{ activityId: activity.id, kind: 'coloring', source: entry, asset: 'sheet' }}
+        onDownloadStart={onClick}
+      />
+    )
+  }
+  const label = t('gamesStatic:slotOpen')
+  return (
+    <SlotLink
+      // «Пришли из статьи»: по этой метке страница игры считает источник и в финале
+      // предлагает вернуться к статье привязки (#4272). Блок другой поверхности — `slot`.
+      href={gameActivityHref(activity, entry === 'article' ? { source: 'article', travelSlug: null } : { source: 'slot' })}
+      label={label}
+      accessibilityLabel={t('gamesStatic:deckAction', { action: label, deck: title })}
+      onPress={onClick}
+    />
+  )
+}
+
+/**
  * Строка одного занятия: миниатюра 72×72, название, строка условий и одно действие —
  * скачать лист, открыть задания маршрута или перейти к игре. Годится для любого списка занятий.
  */
-export function ActivityRow({ activity, context, onClick }: {
+export function ActivityRow({ activity, context, onClick, entry = 'article', aside }: {
   activity: GameActivity; context: ActivitySlotContext; onClick: () => void
+  /** Метка источника для страницы занятия и счётчика скачиваний: статья или блок другой поверхности. */
+  entry?: SlotEntrySource
+  /** Второе действие рядом с главным (снять занятие из набора планировщика). */
+  aside?: ReactNode
 }) {
   const { t } = useTranslation()
   const [tasksOpen, setTasksOpen] = useState(false)
   const own = gameActivityTitle(activity)
   const isRouteTasks = activity.kind === 'route-tasks'
+  // Задания раскрываются тут же только в своей статье: они привязаны к её точкам. На других
+  // поверхностях это обычная ссылка на страницу заданий.
+  const inlineTasks = isRouteTasks && context.kind === 'travel'
   // Название набора заданий — название самой статьи: в её же блоке оно ничего не сообщает.
-  const title = isRouteTasks ? t('gamesStatic:routeTasksTitle') : own.text
-  const titleLang = isRouteTasks ? undefined : own.lang
+  const title = inlineTasks ? t('gamesStatic:routeTasksTitle') : own.text
+  const titleLang = inlineTasks ? undefined : own.lang
 
-  const note = useMemo(() => {
-    if (isRouteTasks) return t('gamesStatic:routeTasksCardNote')
-    const parts = activity.kind === 'coloring'
-      ? [t('gamesStatic:slotKindColoring')]
-      : [t(activity.kind === 'quiz' ? 'gamesStatic:slotKindQuiz' : 'gamesStatic:slotKindDeck'), gameActivityConditions(activity)]
-    if (activity.coverUrl && activity.coverOrigin === 'generated') parts.push(t('gamesStatic:slotGeneratedCover'))
-    return parts.filter(Boolean).join(SEPARATOR)
-  }, [activity, isRouteTasks, t])
+  const note = useMemo(() => slotActivityNote(activity, t), [activity, t])
 
   let action: ReactElement
-  if (isRouteTasks) {
+  if (inlineTasks) {
     const label = t(tasksOpen ? 'gamesStatic:slotHideTasks' : 'gamesStatic:slotOpenTasks')
     action = (
       <Button
@@ -118,29 +165,8 @@ export function ActivityRow({ activity, context, onClick }: {
         }}
       />
     )
-  } else if (activity.kind === 'coloring' && activity.printUrl) {
-    const label = t('gamesStatic:pdf')
-    action = (
-      <GamesPdfButton
-        url={activity.printUrl}
-        label={label}
-        accessibilityLabel={t('gamesStatic:deckAction', { action: label, deck: title })}
-        analytics={{ activityId: activity.id, kind: 'coloring', source: 'article', asset: 'sheet' }}
-        onDownloadStart={onClick}
-      />
-    )
   } else {
-    const label = t('gamesStatic:slotOpen')
-    action = (
-      <SlotLink
-        // «Пришли из статьи»: по этой метке страница игры считает источник и в финале
-        // предлагает вернуться к статье привязки (#4272).
-        href={gameActivityHref(activity, { source: 'article', travelSlug: null })}
-        label={label}
-        accessibilityLabel={t('gamesStatic:deckAction', { action: label, deck: title })}
-        onPress={onClick}
-      />
-    )
+    action = <SlotActivityAction activity={activity} title={title} entry={entry} onClick={onClick} />
   }
 
   return (
@@ -149,9 +175,9 @@ export function ActivityRow({ activity, context, onClick }: {
       title={title}
       titleLang={titleLang}
       note={note}
-      action={action}
+      action={aside ? <View style={styles.actions}>{action}{aside}</View> : action}
     >
-      {isRouteTasks && tasksOpen && context.kind === 'travel'
+      {inlineTasks && tasksOpen && context.kind === 'travel'
         ? <TravelRouteTasks travelId={context.source.travelId} points={context.points ?? []} note={false} />
         : null}
     </SlotRow>
@@ -174,6 +200,7 @@ const styles = StyleSheet.create({
   },
   text: { flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0, gap: 2 },
   action: { marginLeft: 'auto', alignItems: 'flex-end' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   link: {
     minHeight: touchTarget.minHeight,
     paddingHorizontal: spacing.md,

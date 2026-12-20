@@ -12,6 +12,8 @@ it('carries the entry source in the address, not in the canonical path', () => {
   expect(gameActivityHref({ id: 'raskraska-nesvizh' }, { source: 'article', travelSlug: 'nesvizh' }))
     .toBe('/games/raskraska-nesvizh?from=article&travel=nesvizh')
   expect(gameActivityHref({ id: 'raskraska-nesvizh' }, { source: 'article', travelSlug: null })).toBe('/games/raskraska-nesvizh?from=article')
+  // Блок занятий другой поверхности: источник `slot` серверного счётчика.
+  expect(gameActivityHref({ id: 'quiz-poland' }, { source: 'slot' })).toBe('/games/quiz-poland?from=slot')
 })
 
 it('gives no own page to an activity whose id is not an address: the link leads to the catalog', () => {

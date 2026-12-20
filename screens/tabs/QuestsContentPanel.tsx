@@ -43,6 +43,8 @@ const QuestsCatalogEmptyStates = lazyWithRetry(() => import('./QuestsCatalogEmpt
 // (questCatalogNarrowedModules), сообщение — с запросом позиции (questCatalogGeoModules).
 const QuestsActiveConditions = lazyWithRetry(() =>
     Promise.resolve(import('./questCatalogNarrowedModules')).then((m) => ({ default: m.QuestsActiveConditions })));
+const QuestsKidsGamesLine = lazyWithRetry(() =>
+    Promise.resolve(import('./questCatalogNarrowedModules')).then((m) => ({ default: m.QuestsKidsGamesLine })));
 const QuestsGeoMessage = lazyWithRetry(() =>
     Promise.resolve(import('./questCatalogGeoModules')).then((m) => ({ default: m.QuestsGeoMessage })));
 // #4371: «Показать ещё» живёт под первой порцией сетки и нужна после действия
@@ -645,6 +647,13 @@ function QuestsContentPanel({
                                 />
                             </Suspense>
                         )}
+
+                        {/* #4278: под выдачей среза «С детьми» — вход в игры в дорогу (только web). */}
+                        {Platform.OS === 'web' && dataLoaded && !searchActive && selectedCityId === kidsFilterId ? (
+                            <Suspense fallback={null}>
+                                <QuestsKidsGamesLine />
+                            </Suspense>
+                        ) : null}
 
                         {seoFaqSlot}
 

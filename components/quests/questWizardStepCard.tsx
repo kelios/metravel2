@@ -163,6 +163,8 @@ type StepCardProps = {
   /** Метаданные маршрута и раскрытие об ИИ в футере стартовой карточки (#1480). */
   introSlot?: React.ReactNode
   introStoryLinkSlot?: React.ReactNode
+  /** Игры по квесту «Пока едете к старту» (#4278): только на интро, после истории квеста. */
+  introGamesSlot?: React.ReactNode
   introTitle?: string
   /** Обложка квеста над стартовой карточкой (#4369); на шагах и финале не передаётся. */
   introCoverSlot?: React.ReactNode
@@ -290,6 +292,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     showLocationControls = true,
     introSlot,
     introStoryLinkSlot,
+    introGamesSlot,
     introTitle,
     introCoverSlot,
     introSummarySlot,
@@ -785,6 +788,8 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
       {step.id === 'intro' && introStoryLinkSlot && (
         <View style={styles.section}>{introStoryLinkSlot}</View>
       )}
+
+      {step.id === 'intro' && introGamesSlot}
 
       {showVisitorInfo && (
         <View style={[styles.section, styles.visitorInfoCard]} testID="quest-step-visitor-info">

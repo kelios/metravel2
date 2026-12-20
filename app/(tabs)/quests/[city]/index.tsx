@@ -270,7 +270,7 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
   const footer = useMemo(() => (cityGroup && Platform.OS === 'web' && walkSettled ? (
     <Suspense fallback={null}>
       <View style={CITY_FOOTER_STYLE}>
-        <QuestCityLandingSections city={cityGroup} nearbyCities={nearbyCities} walk={walk} />
+        <QuestCityLandingSections city={cityGroup} nearbyCities={nearbyCities} walk={walk} cityId={selectionId} />
         <TravelsForQuestSection
           cityName={cityGroup.cityName}
           countryName={cityGroup.countryName}
@@ -280,7 +280,7 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
         />
       </View>
     </Suspense>
-  ) : null), [cityCoords, cityGroup, nearbyCities, walk, walkSettled])
+  ) : null), [cityCoords, cityGroup, nearbyCities, selectionId, walk, walkSettled])
 
   const intro = useMemo(() => (cityGroup ? (
     <>

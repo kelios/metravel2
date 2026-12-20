@@ -14,6 +14,8 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { useQuestCompletionMeta } from '@/hooks/useQuestCompletionMeta'
 import QuestFinaleInviteAction from './QuestFinaleInviteAction'
 import QuestNextStepSection from './QuestNextStepSection'
+import QuestGamesSlot from './QuestGamesSlot'
+import { questSlotPlacement } from '@/components/games/slot/slotPlacement'
 import QuestPioneerBlock from './QuestPioneerBlock'
 import QuestProgressPendingNotice from './QuestProgressPendingNotice'
 import QuestReviewSection from './QuestReviewSection'
@@ -708,6 +710,12 @@ export function QuestFinalePanel({
               completionFinishedAt={completionFinishedAt}
             />
           )}
+
+          {/* «Продолжить день» (#4278): игры по квесту, его городу и стране. Тот же гейт,
+              что у следующего квеста: за засчитанное прохождение. */}
+          {questSlotPlacement({ stepId: null, finaleShown: true, questCompleted }) === 'quest_finale' ? (
+            <QuestGamesSlot questId={questId} placement="quest_finale" />
+          ) : null}
 
           {/* Путь назад к пропущенным точкам: порог перестанет быть недобранным,
               как только на них появятся ответы. */}

@@ -14,6 +14,8 @@ import { formatDistance } from '@/utils/distanceCalculator'
 import { formatTravelTime } from '@/utils/travelTime'
 import { questCityTransportText } from '@/utils/questCityPicker'
 import QuestEditorialText from './QuestEditorialText'
+import LazyActivitySlot from '@/components/games/slot/LazyActivitySlot'
+import { slotTarget } from '@/components/games/slot/slotPlacement'
 import type { QuestMeta } from '@/utils/questAdapters'
 import type {
   NearbyQuestCityLandingGroup,
@@ -26,6 +28,8 @@ type Props = {
   nearbyCities: NearbyQuestCityLandingGroup<QuestMeta>[]
   /** Заметки о местах города; `null`, пока бандлы квестов не загружены. */
   walk: QuestCityWalkModel | null
+  /** Канонический id города каталога: контекст рельса игр (#4278). */
+  cityId?: string | null
 }
 
 const DIFFICULTY_KEYS: Record<string, string> = {
@@ -43,7 +47,7 @@ const DIFFICULTY_KEYS: Record<string, string> = {
  * sees after hydration; template filler («самостоятельная прогулка», «как
  * спланировать») is gone from both.
  */
-export default function QuestCityLandingSections({ city, nearbyCities, walk }: Props) {
+export default function QuestCityLandingSections({ city, nearbyCities, walk, cityId = null }: Props) {
   const colors = useThemedColors()
   const { t } = useTranslation()
   const styles = useQuestLandingSectionStyles(colors)
@@ -103,9 +107,13 @@ export default function QuestCityLandingSections({ city, nearbyCities, walk }: P
   }, [walk, t])
 
   const walkPlaces = walk?.places ?? []
+  const gamesTarget = useMemo(() => slotTarget('city', cityId), [cityId])
 
   return (
     <>
+      {/* #4278: рельс «Ещё в этом городе: игры и раскраски» сразу после списка квестов.
+          Только при занятиях города; викторина страны одна блока не даёт (макет, 3.2). */}
+      <LazyActivitySlot target={gamesTarget} placement="city_landing" variant="rail" />
       {walkPlaces.length > 0 ? (
         <QuestLandingSection
           styles={styles}

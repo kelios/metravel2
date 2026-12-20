@@ -6,6 +6,7 @@
 // отдельным async-чанком (см. ./tripPlanDeferredSections.web.tsx).
 // Канон тот же, что у главной (`components/home/homeDeferredSections*`).
 import PhotoUploadWithPreviewDefault from '@/components/travel/PhotoUploadWithPreview'
+import TripGamesKitDefault from '@/components/trips/planning/TripGamesKit'
 import TripGearChecklistDefault from '@/components/trips/planning/TripGearChecklist'
 import TripPlanDescriptionEditorDefault from '@/components/trips/planning/TripPlanDescriptionEditor'
 import TripPlanPeoplePanelDefault from '@/components/trips/planning/TripPlanPeoplePanel'
@@ -14,6 +15,7 @@ import TripReportFormDefault from '@/components/trips/planning/TripReportForm'
 import TripRouteExportMenuDefault from '@/components/trips/planning/TripRouteExportMenu'
 
 export const PhotoUploadWithPreview = PhotoUploadWithPreviewDefault
+export const TripGamesKit = TripGamesKitDefault
 export const TripGearChecklist = TripGearChecklistDefault
 export const TripPlanDescriptionEditor = TripPlanDescriptionEditorDefault
 export const TripPlanPeoplePanel = TripPlanPeoplePanelDefault

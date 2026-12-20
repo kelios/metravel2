@@ -56,7 +56,10 @@ describe('activity address (#4272)', () => {
     expect(parseGameEntry('catalog')).toEqual({ source: 'catalog' })
     expect(parseGameEntry('article', 'nesvizh-mir')).toEqual({ source: 'article', travelSlug: 'nesvizh-mir' })
     expect(parseGameEntry('article', '<script>')).toEqual({ source: 'article', travelSlug: null })
-    expect(parseGameEntry('slot')).toBeNull()
+    // Блок занятий квеста, города квестов, места и планировщика (#4278, #4281, #4282).
+    expect(parseGameEntry('slot')).toEqual({ source: 'slot' })
+    expect(parseGameEntry(['slot', 'catalog'])).toEqual({ source: 'slot' })
+    expect(parseGameEntry('qr')).toBeNull()
     expect(parseGameEntry(undefined)).toBeNull()
   })
 })

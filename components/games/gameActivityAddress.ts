@@ -64,12 +64,16 @@ export function legacyQuizAddress(quiz: unknown): string {
   return slug ? `/games/${slug}` : '/games'
 }
 
-/** Откуда пришли на страницу занятия: каталог или статья (`from` в адресе, ставит `gameActivityHref`). */
-export type GameEntry = { source: 'catalog' } | { source: 'article'; travelSlug: string | null }
+/**
+ * Откуда пришли на страницу занятия: каталог, статья или блок занятий другой поверхности —
+ * квест, город квестов, место, планировщик (`from` в адресе, ставит `gameActivityHref`).
+ */
+export type GameEntry = { source: 'catalog' } | { source: 'slot' } | { source: 'article'; travelSlug: string | null }
 
 export function parseGameEntry(from: unknown, travel?: unknown): GameEntry | null {
   const value = Array.isArray(from) ? from[0] : from
   if (value === 'catalog') return { source: 'catalog' }
+  if (value === 'slot') return { source: 'slot' }
   if (value !== 'article') return null
   const slug = Array.isArray(travel) ? travel[0] : travel
   return { source: 'article', travelSlug: typeof slug === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(slug) ? slug : null }
