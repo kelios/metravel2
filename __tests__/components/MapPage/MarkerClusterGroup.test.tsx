@@ -731,6 +731,73 @@ describe('MarkerClusterGroup', () => {
       }
     }
 
+    it('activates only named /map client cluster icons, once per plain key, and releases stale bindings', async () => {
+      const icon = () => {
+        const element = document.createElement('div')
+        element.setAttribute('role', 'button')
+        element.tabIndex = 0
+        return element
+      }
+      const press = (element: HTMLElement, key: string, extra: KeyboardEventInit = {}) => {
+        const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true, ...extra })
+        element.dispatchEvent(event)
+        return event.defaultPrevented
+      }
+      const first = icon()
+      const bootstrap = new FakeMarkerCluster(first, 30)
+      const serverIcon = icon()
+      const neverClient = { _icon: serverIcon }
+      const handlers = new Map<string, (event: { layer: unknown }) => void>()
+      const group = { addLayers: jest.fn(), addLayer: jest.fn(), clearLayers: jest.fn(), on: jest.fn(), off: jest.fn() }
+      const map = {
+        addLayer: jest.fn(), removeLayer: jest.fn(),
+        on: jest.fn((name, handler) => handlers.set(name, handler)),
+        off: jest.fn((name) => handlers.delete(name)),
+        eachLayer: jest.fn((apply) => { apply(bootstrap); apply(neverClient) }),
+      }
+      const marker = {} as TestMarker
+      marker.bindPopup = jest.fn()
+      marker.bindTooltip = jest.fn()
+      marker.on = jest.fn(() => marker)
+      const L = {
+        markerClusterGroup: jest.fn(() => group), marker: jest.fn(() => marker),
+        divIcon: jest.fn(), MarkerCluster: FakeMarkerCluster,
+      }
+      const view = await renderWithClient(
+        <MarkerClusterGroup
+          L={L} useMap={() => map} points={[{ id: 1, coord: '53.9,27.56', address: 'Минск' } as any]}
+          enableClusterKeyboard markerIcon={{}} PopupContent={() => null} Popup={() => null}
+        />,
+      )
+      const clicked = jest.fn()
+      first.addEventListener('click', clicked)
+      expect(first.getAttribute('aria-label')).toBe('Кластер: 30 точек')
+      expect(press(first, 'Enter')).toBe(true)
+      expect(press(first, ' ', { repeat: true })).toBe(true)
+      expect(clicked).toHaveBeenCalledTimes(1)
+      handlers.get('layeradd')?.({ layer: bootstrap })
+      expect(press(first, ' ')).toBe(true)
+      for (const flags of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }, { isComposing: true }]) {
+        expect(press(first, 'Enter', flags)).toBe(false)
+      }
+      expect(press(serverIcon, 'Enter')).toBe(false)
+      expect(press(first, 'Tab')).toBe(false)
+      first.click()
+      expect(clicked).toHaveBeenCalledTimes(3)
+      handlers.get('layerremove')?.({ layer: bootstrap })
+      expect(press(first, 'Enter')).toBe(false)
+      const replacement = icon()
+      const replacementClick = jest.fn()
+      replacement.addEventListener('click', replacementClick)
+      bootstrap._icon = replacement
+      handlers.get('layeradd')?.({ layer: bootstrap })
+      expect(press(replacement, 'Enter')).toBe(true)
+      expect(replacementClick).toHaveBeenCalledTimes(1)
+      await view.unmount()
+      expect(press(replacement, ' ')).toBe(false)
+      expect(handlers.has('layerremove')).toBe(false)
+    })
+
     it('labels existing clusters across locale changes without recreating the map/markers (#2442)', async () => {
       const clusterIcon = makeIcon()
       const fakeCluster = new FakeMarkerCluster(clusterIcon, 5)

@@ -36,6 +36,8 @@ interface MarkerClusterGroupProps {
   markerIcon: any
   /** Opacity for markers (reduced in route mode) */
   markerOpacity?: number
+  /** Enable keyboard parity for the /map client cluster (including bootstrap). */
+  enableClusterKeyboard?: boolean
   /** Popup React component */
   PopupContent: React.ComponentType<PopupContentProps>
   /** react-leaflet Popup component */
@@ -127,6 +129,7 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
   points,
   markerIcon,
   markerOpacity = 1,
+  enableClusterKeyboard = false,
   PopupContent,
   Popup: _Popup,
   Tooltip: _Tooltip,
@@ -348,7 +351,7 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
   // Accessible name for leaflet.markercluster's own cluster bubbles — logic
   // and rationale live in `clusterAccessibleName.ts` (#1624; split out to keep
   // this file under the push-gate's 800-LOC threshold).
-  const applyClusterAccessibleName = useApplyClusterAccessibleName(L)
+  const applyClusterAccessibleName = useApplyClusterAccessibleName(L, undefined, enableClusterKeyboard ? map : undefined)
 
   useEffect(() => {
     // Translate existing marker accessibility without rebuilding markers/popups.

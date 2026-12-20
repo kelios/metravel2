@@ -98,6 +98,7 @@ const MapWebPlacesLayer: React.FC<MapWebPlacesLayerProps> = ({
         onClusterTap={onClusterTap}
       />
       <MarkerClusterGroup
+        enableClusterKeyboard
         L={L}
         useMap={useMap}
         points={markers}

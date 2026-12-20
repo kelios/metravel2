@@ -6,7 +6,7 @@
 // Kept as a dedicated module rather than trimmed comments so the "why" isn't
 // lost — same accessible-name contract is described where it is used from
 // `ClusterLayer.tsx` (its own `applyAccessibleName` helper).
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { translate as i18nT } from '@/i18n'
 import { formatMapPoints } from '@/utils/mapPointCount'
 
@@ -34,7 +34,28 @@ export function useApplyClusterAccessibleName(
    * конструктора поездки — точки маршрута («Кластер: 12 точек»).
    */
   formatCount: (count: number) => string = formatMapPoints,
+  keyboardMap?: {
+    on: (type: 'layerremove', listener: (event: { layer?: unknown }) => void) => void
+    off: (type: 'layerremove', listener: (event: { layer?: unknown }) => void) => void
+  },
 ): (layer: any) => void {
+  const keyboardIcons = useRef(new Map<unknown, { icon: HTMLElement; unbind: () => void }>())
+
+  useEffect(() => {
+    if (!keyboardMap) return
+    const bindings = keyboardIcons.current
+    const remove = ({ layer }: { layer?: unknown }) => {
+      bindings.get(layer)?.unbind()
+      bindings.delete(layer)
+    }
+    keyboardMap.on('layerremove', remove)
+    return () => {
+      keyboardMap.off('layerremove', remove)
+      for (const { unbind } of bindings.values()) unbind()
+      bindings.clear()
+    }
+  }, [keyboardMap])
+
   return useCallback(
     (layer: any) => {
       // `L.MarkerCluster` only exists once leaflet.markercluster has augmented
@@ -54,11 +75,19 @@ export function useApplyClusterAccessibleName(
           { value1: formatCount(count) },
         )
         el.setAttribute('aria-label', label)
+        if (!keyboardMap || el.getAttribute('role') !== 'button' || el.tabIndex !== 0 || !label) return
+        const bindings = keyboardIcons.current
+        const previous = bindings.get(layer)
+        if (previous?.icon === el) return
+        previous?.unbind()
+        bindings.delete(layer)
+        const unbind = bindLeafletMarkerKeyboard(el)
+        if (unbind) bindings.set(layer, { icon: el, unbind })
       } catch {
         // noop
       }
     },
-    [L, formatCount],
+    [L, formatCount, keyboardMap],
   )
 }
 
