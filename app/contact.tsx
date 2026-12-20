@@ -6,6 +6,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { AboutHeader } from '@/components/about/AboutHeader'
 import { AboutIntroCard } from '@/components/about/AboutIntroCard'
+import Button from '@/components/ui/Button'
 import { ContactForm } from '@/components/about/ContactForm'
 import { SocialSection } from '@/components/about/SocialSection'
 import { useIsScreenHeaderMobile, useScreenHeader } from '@/components/layout/ScreenHeaderContext'
@@ -173,6 +174,13 @@ function ContactScreen() {
     })
   }, [])
 
+  const focusContactForm = useCallback(() => {
+    if (typeof document === 'undefined') return
+    const section = document.getElementById('contact-page-form')
+    section?.focus({ preventScroll: true })
+    section?.scrollIntoView({ block: 'center' })
+  }, [])
+
   const invalidName = useMemo(() => !!touched.name && !name.trim(), [name, touched.name])
   const invalidEmail = useMemo(
     () => !!touched.email && (!email.trim() || !isEmailValid(email)),
@@ -220,6 +228,12 @@ function ContactScreen() {
                   </View>
                 )}
 
+                {isWeb && isHeaderMobile && (
+                  <Button
+                    label={i18nT('home:components.about.ContactForm.svyazatsya_s_nami_6710884b')}
+                    onPress={focusContactForm}
+                  />
+                )}
                 <View
                   style={isWeb ? styles.contactWebColumns : isWide ? styles.twoColumns : styles.oneColumn}
                   {...SCREEN_CONTENT_FIRST_PROPS}
@@ -246,7 +260,12 @@ function ContactScreen() {
                       ...(Platform.OS === 'web' ? { webBuildVersion } : {}),
                     }}
                   />
-                  <View style={isWeb ? styles.contactWebColumn : isWide ? styles.column : undefined}>
+                  <View
+                    style={isWeb ? styles.contactWebColumn : isWide ? styles.column : undefined}
+                    nativeID={isWeb ? 'contact-page-form' : undefined}
+                    tabIndex={isWeb ? -1 : undefined}
+                    accessibilityLabel={i18nT('home:components.about.ContactForm.svyazatsya_s_nami_6710884b')}
+                  >
                     <ContactForm
                       formId="contact-page"
                       response={response}
