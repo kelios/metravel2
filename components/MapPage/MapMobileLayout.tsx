@@ -523,7 +523,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
     nextRadiusOption, showEmptyStateToast, handleExpandRadiusFromToast,
     showAllPlacesButton, routeSearchRetry,
   } = useMapMobilePointSummary({
-    activeRadius, totalCount, loadedCount: travelsData.length, filtersContextProps,
+    activeRadius, radiusSummary, totalCount, loadedCount: travelsData.length, filtersContextProps,
     routeMode, sheetState, hasSelectedPlace, activePopover, activeFilterItems,
     onRemoveActiveFilter, onShowAllPlaces, hasActiveFilters,
   })
@@ -564,7 +564,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
               <RNText style={styles.sheetListTitle} numberOfLines={1}>
                 {i18nT('map:components.MapPage.MapMobileLayout.mesta_ryadom_ef2216b7')}
               </RNText>
-              <RNText style={styles.sheetListSummaryText} numberOfLines={1}>
+              <RNText style={styles.sheetListSummaryText} numberOfLines={2}>
                 {listHeaderSummaryText}
               </RNText>
             </View>

@@ -122,6 +122,7 @@ describe('map keyboard a11y (web DOM)', () => {
                   setOpen(false);
                 },
                 testID: 'layers',
+                accessibleRegionName: 'Map layers',
               },
               createElement(SwitchPressable, { onToggle: () => undefined, testID: 'satellite' }),
             )
@@ -135,6 +136,9 @@ describe('map keyboard a11y (web DOM)', () => {
       const opener = container.querySelector<HTMLElement>('[data-testid="opener"]')!;
       opener.focus();
       await act(async () => opener.click());
+      expect(container.querySelector('[data-testid="layers-card"]')?.getAttribute('role')).toBe('region');
+      expect(container.querySelector('[data-testid="layers-card"]')?.getAttribute('aria-label')).toBe('Map layers');
+      expect(container.querySelector('[data-testid="layers-backdrop"]')?.getAttribute('aria-hidden')).toBe('true');
       const layer = container.querySelector<HTMLElement>('[data-testid="satellite"]')!;
       layer.focus();
       const event = await key(layer, 'Escape');

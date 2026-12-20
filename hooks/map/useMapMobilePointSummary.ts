@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { DEFAULT_RADIUS_KM, formatRadiusValue } from '@/constants/mapConfig'
+import { DEFAULT_RADIUS_KM, formatRadiusLabel, formatRadiusValue } from '@/constants/mapConfig'
 import { translate as i18nT } from '@/i18n'
 import { formatPlaceCountBadge, getPlacesLabel } from '@/components/MapPage/TravelListPanel/helpers'
 import { getNextRadiusOption, shouldShowMapEmptyState } from '@/components/MapPage/mapEmptyState'
@@ -8,6 +8,7 @@ import { qualifyMapPointCount, type MapPointCountScope } from '@/utils/mapPointC
 
 interface PointSummaryParams {
   activeRadius: string
+  radiusSummary?: string
   totalCount?: number
   loadedCount: number
   filtersContextProps?: {
@@ -32,13 +33,13 @@ interface PointSummaryParams {
 
 /** Existing mobile summary/chip model, shared by every map engine. */
 export function useMapMobilePointSummary({
-  activeRadius, totalCount, loadedCount, filtersContextProps,
+  activeRadius, radiusSummary, totalCount, loadedCount, filtersContextProps,
   routeMode, sheetState, hasSelectedPlace, activePopover,
   activeFilterItems, onRemoveActiveFilter, onShowAllPlaces, hasActiveFilters,
 }: PointSummaryParams) {
   const radiusBadge = useMemo(() => {
     const n = Number(activeRadius)
-    return Number.isFinite(n) && n > 0 ? String(n) : ''
+    return Number.isFinite(n) && n > 0 ? formatRadiusLabel(n) : ''
   }, [activeRadius])
   const displayCount = totalCount ?? loadedCount
   const listBadge = useMemo(() => {
@@ -50,13 +51,15 @@ export function useMapMobilePointSummary({
   const listHeaderSummaryText = useMemo(() => {
     const countLabel = formatPlaceCountBadge(displayCount)
     const hasRadiusContext = currentRadiusKm != null && String(currentRadiusKm).trim() !== ''
-    const summary = hasRadiusContext
+    const summary = radiusSummary && hasRadiusContext
+      ? `${countLabel} ${getPlacesLabel(displayCount)} · ${radiusSummary}`
+      : hasRadiusContext
       ? i18nT('map:components.MapPage.MapMobileLayout.value1_km_9e970651', {
           value1: countLabel, value2: getPlacesLabel(displayCount), value3: formatRadiusValue(currentRadiusKm),
         })
       : `${countLabel} ${getPlacesLabel(displayCount)}`
     return qualifyMapPointCount(summary, totalScope)
-  }, [currentRadiusKm, displayCount, totalScope])
+  }, [currentRadiusKm, displayCount, radiusSummary, totalScope])
 
   const onFilterChange = filtersContextProps?.onFilterChange
   const handleRadiusSelect = useCallback(

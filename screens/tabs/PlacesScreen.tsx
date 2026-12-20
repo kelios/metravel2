@@ -140,6 +140,7 @@ export default function PlacesScreen() {
     setSortMenuVisible,
     showCollections,
     showCategoryScope,
+    hasExplicitCategories,
     showLoadedCounts,
     sortMenuVisible,
     requestedDiscussionId,
@@ -451,7 +452,8 @@ export default function PlacesScreen() {
 
   const FilterPanel = isWeb ? CatalogFilterPanel : View
   const filterTitle = i18nT('map:screens.tabs.PlacesScreen.kategorii_7e54cc5b')
-  const selectedCountBadge = selectedCategories.length > 0 ? (
+  const hasSelectionBadge = hasExplicitCategories && selectedCategories.length > 0
+  const selectedCountBadge = hasSelectionBadge ? (
     <View style={styles.selectedBadge}>
       <Text style={styles.selectedBadgeText}>{selectedCategories.length}</Text>
     </View>
@@ -846,19 +848,19 @@ export default function PlacesScreen() {
           accessibilityState={{ expanded: filtersOpen }}
           style={({ pressed }) => [
             styles.compactFilterToggle,
-            selectedCategories.length > 0 && styles.compactFilterToggleActive,
+            hasSelectionBadge && styles.compactFilterToggleActive,
             pressed && PRESSED_OPACITY,
           ]}
         >
           <View style={styles.iconSlot16}>
-            <Feather name="sliders" size={16} color={selectedCategories.length > 0 ? colors.primary : colors.text} />
+            <Feather name="sliders" size={16} color={hasSelectionBadge ? colors.primary : colors.text} />
           </View>
           <Text
             numberOfLines={1}
-            style={[styles.mobileFilterToggleText, selectedCategories.length > 0 && styles.mobileFilterToggleTextActive]}
+            style={[styles.mobileFilterToggleText, hasSelectionBadge && styles.mobileFilterToggleTextActive]}
           >
             {i18nT('map:screens.tabs.PlacesScreen.kategorii_7e54cc5b')}</Text>
-          {selectedCategories.length > 0 ? (
+          {hasSelectionBadge ? (
             <View style={styles.filterBadge}>
               <Text style={styles.filterBadgeText}>{selectedCategories.length}</Text>
             </View>

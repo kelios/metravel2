@@ -492,6 +492,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     setFiltersOpen,
     setSortMenuVisible,
     showCollections,
+    hasExplicitCategories: explicitCategories !== undefined,
     showCategoryScope: explicitCategories !== undefined || Boolean(normalizedQuery),
     sortMenuVisible,
     sortMode,
