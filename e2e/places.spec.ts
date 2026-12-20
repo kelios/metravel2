@@ -138,7 +138,16 @@ test.describe('@smoke Places catalog', () => {
     await expect(page.getByTestId('places-card-101')).toHaveCount(0);
   });
 
-  test('opens a catalog place on the map with focus parameters', async ({ page }) => {
+  // Гость открывает публичное место канонической ссылкой `/map?placeId=<id>`
+  // (#4119, docs/features/places.md): координаты и фокус карта берёт из
+  // публичного Places API без cookie, а не из длинного адреса.
+  test('opens a catalog place on the map by its canonical link (#4119)', async ({ page }) => {
+    const markerRequests: Array<{ lang: string | null; viewer: string | null; cookie: string | undefined }> = [];
+    await page.route('**/places/101/**', async (route) => {
+      const url = new URL(route.request().url());
+      markerRequests.push({ lang: url.searchParams.get('lang'), viewer: url.searchParams.get('viewer'), cookie: route.request().headers().cookie });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(castle) });
+    });
     await page.goto('/places', { waitUntil: 'domcontentloaded' });
     const card = page.getByTestId('places-card-101');
     await expect(card).toBeVisible();
@@ -147,9 +156,11 @@ test.describe('@smoke Places catalog', () => {
 
     await expect(page).toHaveURL(/\/map\?.*placeId=101/);
     const target = new URL(page.url());
-    expect(target.searchParams.get('focusPlace')).toBe('1');
-    expect(target.searchParams.get('lat')).toBe('53.451');
-    expect(target.searchParams.get('lng')).toBe('26.473');
+    for (const longParam of ['focusPlace', 'lat', 'lng', 'placeTitle', 'placeTravelUrl']) {
+      expect(target.searchParams.get(longParam)).toBeNull();
+    }
+    await expect.poll(() => markerRequests.length).toBeGreaterThan(0);
+    expect(markerRequests[0]).toEqual({ lang: 'ru', viewer: null, cookie: undefined });
   });
 });
 
@@ -229,7 +240,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const beforeNavigation = await scroller.evaluate(el => el.scrollTop);
       expect(beforeNavigation).toBeGreaterThan(5000);
       await card.getByRole('button', { name: /^Открыть место на карте: / }).click();
-      await expect(page).toHaveURL(/\/map\?.*focusPlace=1/);
+      // Гость, публичное место — каноническая ссылка (#4119).
+      await expect(page).toHaveURL(/\/map\?(?:.*&)?placeId=\d+/);
       await page.goBack();
       await expect(card).toBeInViewport();
       await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeCloseTo(beforeNavigation, 0);

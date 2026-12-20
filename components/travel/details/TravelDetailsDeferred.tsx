@@ -240,7 +240,20 @@ export const TravelDeferredSections: React.FC<{
           ref={setAuthorSectionRef}
           collapsable={false}
         >
-          {shouldLoadAuthor ? (
+          {Platform.OS === 'web' ? (
+            // Карточка автора, «Поделиться» и бейджи (~650 px на 390) приходят по
+            // наблюдателю, когда читатель уже может стоять у футера после быстрого
+            // прыжка вниз. Без общей геометрии якоря они сталкивали видимый футер
+            // на сотни пикселей (CLS 0.54 на 390); на десктопе так же с #4304.
+            <TravelDetailsMeasuredFlow
+              isMobile
+              testID="travel-details-mobile-author-transition"
+              pending={!shouldLoadAuthor}
+              placeholder={AUTHOR_PLACEHOLDER}
+            >
+              {shouldLoadAuthor ? <TravelDeferredAuthorSection travel={travel} isMobile={isMobile} /> : null}
+            </TravelDetailsMeasuredFlow>
+          ) : shouldLoadAuthor ? (
             <TravelDeferredAuthorSection travel={travel} isMobile={isMobile} />
           ) : (
             AUTHOR_PLACEHOLDER
@@ -267,9 +280,9 @@ export const TravelDeferredSections: React.FC<{
         collapsable={false}
         {...(Platform.OS === 'web' ? { nativeID: 'rating', dataSet: { sectionKey: 'rating' } } : {})}
       >
-        {Platform.OS === 'web' && !isMobile ? (
+        {Platform.OS === 'web' ? (
           <TravelDetailsMeasuredFlow
-            isMobile={false}
+            isMobile={isMobile}
             testID="travel-details-rating-transition"
             pending={!shouldLoadRatingSection}
             placeholder={RATING_PLACEHOLDER}

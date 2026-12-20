@@ -272,6 +272,29 @@ describe('TravelDeferredSections (web author defer)', () => {
     }
   })
 
+  it('measures the late mobile author and rating blocks instead of pushing a visible footer', async () => {
+    const { TravelDeferredSections } = require('@/components/travel/details/TravelDetailsDeferred.tsx')
+    const anchors: any = Object.fromEntries(['comments', 'description', 'excursions', 'gallery', 'map', 'minus',
+      'near', 'plus', 'points', 'popular', 'recommendation', 'video'].map(key => [key, { current: null }]))
+    const transitions = new Map<string, CapturedProps>()
+    const tree = await renderTree(
+      <mockTransitionScope.Provider value={transitions}><Suspense fallback={null}>
+        <TravelDeferredSections travel={{ id: 51, gallery: [] }} isMobile
+          forceOpenKey={null} anchors={anchors} scrollToMapSection={() => {}} />
+      </Suspense></mockTransitionScope.Provider>,
+    )
+    try {
+      // Оба блока стоят выше футера; без резерва они приходят по наблюдателю
+      // и должны входить в общую геометрию якоря, как на десктопе.
+      expect(transitions.get('travel-details-mobile-author-transition')).toMatchObject({ isMobile: true, pending: true })
+      expect(transitions.get('travel-details-mobile-author-transition')?.reserveHeight).toBeUndefined()
+      expect(transitions.get('travel-details-rating-transition')).toMatchObject({ isMobile: true, pending: true })
+      expect(transitions.has('travel-details-inline-author-transition')).toBe(false)
+    } finally {
+      await tree.unmount()
+    }
+  })
+
   it('keeps heavy sections deferred while resolving the footer in the post-LCP tree', async () => {
     const {
       TravelDeferredSections,

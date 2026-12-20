@@ -142,6 +142,26 @@ describe('nightly e2e result', () => {
     expect(splitEnvironmentRed(red, ENVIRONMENT_ONLY, { catalog: true }).real).toHaveLength(red.length);
   });
 
+  it('forgives the quest media transfer only on a stand without production media', () => {
+    const red = [
+      { file: 'e2e/quest-detail-media-loading.spec.ts', failedTests: [
+        'chromium › quest detail media mobile › defers only the below-fold intro map, then reveals it without shifting its slot @perf',
+        'chromium › quest detail media desktop › defers only the below-fold intro map, then reveals it without shifting its slot @perf',
+      ] },
+    ];
+
+    const local = splitEnvironmentRed(red, ENVIRONMENT_ONLY, { catalog: true, prodMedia: false });
+    expect(local.real).toEqual([]);
+    expect(local.environment[0].why).toContain('404');
+    expect(splitEnvironmentRed(red, ENVIRONMENT_ONLY, { catalog: true, prodMedia: true }).real).toHaveLength(1);
+
+    // Юнит-проверки того же файла от медиа не зависят: их падение остаётся красным.
+    const unit = [{ file: 'e2e/quest-detail-media-loading.spec.ts', failedTests: [
+      'chromium › read-only boundary permits only the exact public quest4 routing compute',
+    ] }];
+    expect(splitEnvironmentRed(unit, ENVIRONMENT_ONLY, { catalog: true, prodMedia: false }).real).toHaveLength(1);
+  });
+
   it('keeps a file red when a failed test outside the stand-data tests shares it', () => {
     const red = [
       { file: 'e2e/auth-header-login-return.spec.ts', failedTests: [

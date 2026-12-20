@@ -116,6 +116,11 @@ const ENVIRONMENT_ONLY = Object.freeze([
   Object.freeze({ pattern: /^e2e\/cls-audit\.spec\.ts$/, tests: /› @map-mobile-cls390 [^›]*$/, needs: 'catalog', why: `${CATALOG_WHY}; с одной точкой в радиусе второй фит карты обрывает запрос /api/map/clusters/ первого вьюпорта` }),
   // #2179: прокрутка интро проверяется по приходу второго ряда каталога `travel-row-1`.
   Object.freeze({ pattern: /^e2e\/travelsby-intro-scroll-survives-results\.spec\.ts$/, needs: 'catalog', why: `${CATALOG_WHY}; спек ждёт второй ряд каталога \`travel-row-1\`` }),
+  // Медиа квеста — только с прод-бакета: «Real data only: no route/media mocks», спек
+  // принимает перенос байтов обложки на проверенной прод-сборке. Бакет локального стенда
+  // (metravellocal) хранит лишь локальные загрузки: обложка квеста 96 отвечает 404, на проде
+  // тот же адрес — 200 image/webp (замер 2026-12-20). Юнит-тесты файла стенд не прощает.
+  Object.freeze({ pattern: /^e2e\/quest-detail-media-loading\.spec\.ts$/, tests: /› quest detail media [^›]* › [^›]*@perf$/, needs: 'prodMedia', why: 'спек меряет перенос настоящих медиа квеста, а бакет локального стенда их не хранит (обложки отвечают 404); приёмка спека — на проверенной прод-сборке' }),
 ])
 
 const defaultWorkers = () => Math.max(2, Math.min(4, Math.floor(os.cpus().length / 2)))
@@ -505,7 +510,8 @@ const main = async () => {
 
     const previous = readPrevious(reportDir, LATEST_FILE)
     const red = summary.specs.filter((spec) => spec.failedTests.length > 0)
-    const split = splitByRules(red, ENVIRONMENT_ONLY, { catalog: catalog.ready })
+    // Прод-медиа есть только у стенда вне локальной копии базы (её бакет — локальные загрузки).
+    const split = splitByRules(red, ENVIRONMENT_ONLY, { catalog: catalog.ready, prodMedia: !isLocalStand(apiUrl) })
     // Без сборки спеки не шли: прежний список красных остаётся базой для следующего прогона.
     const redFiles = distBuilt ? split.real.map((item) => item.file) : (previous?.redFiles || [])
     const diff = distBuilt ? compareWithPrevious(redFiles, previous) : { baseline: false, newRed: [], fixed: [], stillRed: redFiles }
