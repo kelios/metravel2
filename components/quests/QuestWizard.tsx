@@ -76,7 +76,7 @@ import { useQuestFontScaleStore } from '@/stores/questFontScaleStore';
 import { useQuestHeaderPlacement, useQuestWizardResponsiveModel } from './hooks/useQuestWizardResponsiveModel';
 import { useQuestKeyboardReveal } from './hooks/useQuestKeyboardReveal';
 import { asBottomDimension, useBottomChromeReservePx, useScrollBottomPadding } from '@/components/layout/bottomChromeInset';
-import { useQuestWizardAnalytics } from './hooks/useQuestWizardAnalytics';
+import { trackAuthenticatedQuestServerAnswer, useQuestWizardAnalytics } from './hooks/useQuestWizardAnalytics';
 import { createQuestWizardStyles } from './questWizardStyles';
 import { useTranslation } from '@/i18n/LocaleProvider';
 import { buildQuestCountModel, type QuestCountModel } from '@/utils/questCountModel';
@@ -327,6 +327,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         passedCount: completedSteps.length,
         stepsCount: requiredCount,
         guestGateActive,
+        guestMode,
         guestAnsweredCount,
         onGuestGate,
     });
@@ -431,6 +432,13 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         draftSession.current = { storageKey, drafts: new Map<string, string>() };
     }
     const answerDrafts = draftSession.current.drafts;
+    // The marker is claimed before React batches the progress render. The
+    // account-scoped storage key and reset epoch invalidate old callbacks.
+    const serverAnswerScope = useRef({ storageKey, progressResetEpoch, steps: new Set<string>() });
+    if (serverAnswerScope.current.storageKey !== storageKey || serverAnswerScope.current.progressResetEpoch !== progressResetEpoch) {
+        serverAnswerScope.current = { storageKey, progressResetEpoch, steps: new Set<string>() };
+    }
+    const serverAnswerRun = serverAnswerScope.current;
 
     // #3720: переход между точками на одном экземпляре карточки уносит из DOM
     // нажатый контрол, и фокус падает в body. Возвращаем его на заголовок новой
@@ -487,7 +495,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     // versioned key can restore an explicitly opened hint for the dragon quest.
     const currentHintKey = taskFirst ? '1-lions:explicit-hint-v1' : currentStep?.id;
 
-    const handleCurrentStepAnswer = useCallback((answer: string) => {
+    const handleCurrentStepAnswer = useCallback((answer: string, confirmedByServer?: true) => {
         if (draftSession.current.drafts !== answerDrafts || !currentStep || !answer.trim() || Array.from(answer).length > 512) return;
         setAnswers(prev => ({ ...prev, [currentStep.id]: answer }));
         setAttempts(prev => ({ ...prev, [currentStep.id]: 0 }));
@@ -495,13 +503,18 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         // Intro не точка маршрута: он уходил со `step_index: -1` и завышал
         // «пройдено точек на старт» ровно на один старт (#1498).
         if (currentRealIndex >= 0) {
+            if (confirmedByServer && !guestMode && !answers[currentStep.id]
+                && serverAnswerScope.current === serverAnswerRun && !serverAnswerRun.steps.has(currentStep.id)) {
+                serverAnswerRun.steps.add(currentStep.id);
+                trackAuthenticatedQuestServerAnswer(questId);
+            }
             queueAnalyticsEvent('quest_point_done', {
                 quest_id: questId,
                 step_index: currentRealIndex,
             });
         }
         continueFromCurrentStep();
-    }, [answerDrafts, continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, questId, setAnswers, setAttempts, setHints]);
+    }, [answerDrafts, answers, continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, guestMode, questId, serverAnswerRun, setAnswers, setAttempts, setHints]);
 
     // Мягкий старт (#2905): первая обязательная точка — вход в игру. 55 % стартовавших
     // уходили, не ответив ни разу: строгий отказ на первой же загадке читался как

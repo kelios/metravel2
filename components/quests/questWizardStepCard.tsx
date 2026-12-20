@@ -122,7 +122,7 @@ type StepCardProps = {
   savedAnswer?: string
   continueLabel: string
   onContinue: () => void
-  onSubmit: (v: string) => void
+  onSubmit: (v: string, confirmedByServer?: true) => void
   resumePointReport?: boolean
   onCancelPointReport?: () => void
   onWrongAttempt: () => void
@@ -631,7 +631,9 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
       if (!isPause) triggerFlip()
       if (step.answerInput) {
         Keyboard.dismiss()
-        onSubmit(trimmed)
+        // The server also confirms a no-answer visit, which is not an answer milestone.
+        if (isPause) onSubmit(trimmed)
+        else onSubmit(trimmed, true)
       } else {
         setTimeout(() => {
           onSubmit(trimmed)

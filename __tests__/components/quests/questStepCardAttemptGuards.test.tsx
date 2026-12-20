@@ -354,7 +354,7 @@ describe('#4238 — проверка публичного шага', () => {
     expect(recordQuestAnswerAttempt).not.toHaveBeenCalled()
     expect(drafts.get(`${screen.props.questNumericId}:step-1`)).toBe('  Три  ')
     await fireEvent.press(screen.getByTestId('quest-step-check'))
-    expect(screen.props.onSubmit).toHaveBeenCalledWith('Три')
+    expect(screen.props.onSubmit).toHaveBeenCalledWith('Три', true)
     expect(drafts.size).toBe(0)
     expect(recordQuestAnswerAttempt).toHaveBeenCalledWith(expect.objectContaining({
       stepId: 'step-1', verdict: 'accepted', isFreeText: false,
@@ -457,7 +457,7 @@ describe('#4238 — проверка публичного шага', () => {
       expect(screen.getByTestId('quest-step-retry-after')).toBeTruthy()
       await act(() => { jest.advanceTimersByTime(1000) })
       await fireEvent.press(screen.getByTestId('quest-step-check'))
-      expect(screen.props.onSubmit).toHaveBeenCalledWith('7')
+      expect(screen.props.onSubmit).toHaveBeenCalledWith('7', true)
     } finally {
       jest.useRealTimers()
     }

@@ -207,7 +207,7 @@ export const trackQuestView = (params: QuestFunnelParams & { source?: string }) 
  * ещё не прочитан. Вызывающий по этому признаку не защёлкивает «старт
  * отправлен», и следующая точка пробует снова.
  */
-export const trackQuestStart = (params: QuestFunnelParams): boolean => {
+export const trackQuestStart = (params: QuestFunnelParams, onFresh?: () => void): boolean => {
   if (!isAnalyticsAllowed()) return false
 
   const existing = readRun(params.questId)
@@ -230,6 +230,8 @@ export const trackQuestStart = (params: QuestFunnelParams): boolean => {
     ...baseParams(params, run),
     is_resumed: Boolean(existing) || run.backfilled === true,
   })
+  // Consumers may observe a newly persisted run without duplicating storage or analytics policy.
+  if (onFresh && !existing && !run.backfilled && readRun(params.questId)?.runId === run.runId) onFresh()
   return true
 }
 

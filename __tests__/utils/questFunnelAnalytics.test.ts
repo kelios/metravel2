@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { trackAuthenticatedQuestServerAnswer } from '@/components/quests/hooks/useQuestWizardAnalytics'
 import { Platform } from 'react-native'
 
 import { queueAnalyticsEvent } from '@/utils/analytics'
@@ -25,11 +26,13 @@ jest.mock('expo-device', () => ({ modelName: 'Pixel', modelId: 'pixel' }))
 jest.mock('@/i18n/format', () => ({ getActiveLocale: () => 'ru' }))
 jest.mock('@/utils/analytics', () => ({ queueAnalyticsEvent: jest.fn() }))
 jest.mock('@/utils/consent', () => ({ readConsent: jest.fn() }))
+let mockAuthState: 'guest' | 'authenticated' = 'guest'
 jest.mock('@/utils/analyticsContext', () => ({
+  getAnalyticsAuthState: () => mockAuthState,
   getAnalyticsContext: () => ({
     client_id: 'cid-1',
     session_id: 'sid-1',
-    auth_state: 'guest',
+    auth_state: mockAuthState,
     device: 'mobile',
     traffic_source: 'google',
     platform: 'web',
@@ -55,6 +58,7 @@ describe('questFunnelAnalytics', () => {
   beforeEach(() => {
     ;(Platform as { OS: string }).OS = 'web'
     mockedQueue.mockClear()
+    mockAuthState = 'guest'
     window.localStorage.clear()
     allowAnalytics()
   })
@@ -72,6 +76,46 @@ describe('questFunnelAnalytics', () => {
 
     expect(mockedQueue).not.toHaveBeenCalled()
     expect(window.localStorage.length).toBe(0)
+  })
+
+  it('отмечает только первый согласованный старт гостя с сохранённой записью, не восстановление (#4337)', () => {
+    const observeFresh = jest.fn()
+    trackQuestStart({ ...QUEST, passedCount: 0 }, observeFresh)
+    trackQuestStart({ ...QUEST, passedCount: 0 }, observeFresh)
+    trackQuestStart({ questId: 'other', passedCount: 1 }, observeFresh)
+
+    expect(observeFresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('не сообщает свежий старт, если сохранить браузерную запись не удалось (#4337)', () => {
+    const observeFresh = jest.fn()
+    const persist = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('test storage unavailable') })
+    try {
+      expect(trackQuestStart({ ...QUEST, passedCount: 0 }, observeFresh)).toBe(true)
+      expect(observeFresh).not.toHaveBeenCalled()
+    } finally {
+      persist.mockRestore()
+    }
+  })
+
+  it('новые события не уходят без согласия, а авторизованный ответ не засчитывается гостю (#4337)', () => {
+    mockedConsent.mockReturnValue({ necessary: true, analytics: false, date: '2026-09-19' })
+    const observeFresh = jest.fn()
+    trackQuestStart({ ...QUEST, passedCount: 0 }, observeFresh)
+    expect(observeFresh).not.toHaveBeenCalled()
+    mockAuthState = 'authenticated'
+    trackAuthenticatedQuestServerAnswer(QUEST.questId)
+    expect(mockedQueue).not.toHaveBeenCalled()
+
+    allowAnalytics()
+    mockAuthState = 'guest'
+    trackAuthenticatedQuestServerAnswer(QUEST.questId)
+    mockAuthState = 'authenticated'
+    trackAuthenticatedQuestServerAnswer(undefined)
+    trackAuthenticatedQuestServerAnswer(QUEST.questId)
+    expect(mockedQueue.mock.calls).toEqual([
+      ['quest_auth_server_answer_accepted', { quest_id: QUEST.questId }],
+    ])
   })
 
   it('проходит все семь шагов воронки по порядку', () => {

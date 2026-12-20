@@ -11,8 +11,37 @@
  */
 import React from 'react'
 import { act, fireEvent, render, renderHook } from '@testing-library/react-native'
+import { Platform } from 'react-native'
 
 const mockQueueAnalyticsEvent = jest.fn()
+const mockAuthenticatedServerAnswer = jest.fn()
+const mockQuestStartArguments = jest.fn()
+let mockCurrentStepSubmit: ((answer: string, confirmedByServer?: true) => void) | undefined
+jest.mock('@/utils/questFunnelAnalytics', () => {
+  const actual = jest.requireActual<typeof import('@/utils/questFunnelAnalytics')>('@/utils/questFunnelAnalytics')
+  return {
+    ...actual,
+    trackQuestStart: (...args: Parameters<typeof actual.trackQuestStart>) => {
+      mockQuestStartArguments(...args)
+      return actual.trackQuestStart(...args)
+    },
+  }
+})
+jest.mock('@/components/quests/hooks/useQuestWizardAnalytics', () => ({
+  ...jest.requireActual('@/components/quests/hooks/useQuestWizardAnalytics'),
+  trackAuthenticatedQuestServerAnswer: (questId: string) => mockAuthenticatedServerAnswer(questId),
+}))
+jest.mock('@/components/quests/questWizardStepCard', () => {
+  const actual = jest.requireActual<typeof import('@/components/quests/questWizardStepCard')>('@/components/quests/questWizardStepCard')
+  const react = require('react') as typeof import('react')
+  return {
+    ...actual,
+    QuestStepCard: (props: React.ComponentProps<typeof actual.QuestStepCard>) => {
+      mockCurrentStepSubmit = props.onSubmit
+      return react.createElement(actual.QuestStepCard, props)
+    },
+  }
+})
 const mockQuestWizardResponsiveModel = {
   screenW: 390,
   screenH: 844,
@@ -75,6 +104,7 @@ import { QuestWizard } from '@/components/quests/QuestWizard'
 import { useQuestWizardAnalytics } from '@/components/quests/hooks/useQuestWizardAnalytics'
 import { __resetAppTelemetry, setAppTelemetryEnabled } from '@/utils/appTelemetry'
 import { buildAnswerChecker } from '@/utils/questAdapters'
+import { buildQuestProgressStorageKey } from '@/utils/questProgressStorage'
 
 const autoPass = () => true
 
@@ -201,6 +231,34 @@ describe('quest funnel events (#1498)', () => {
     ])
   })
 
+  it('claims a confirmed step synchronously and drops an old account callback (#4337)', async () => {
+    const props = { title: 'Тест-квест', steps, finale, intro, questId: 'test-quest' }
+    const key = `funnel_owner_${storageKeySeq}`
+    const a = buildQuestProgressStorageKey(key, { isAuthenticated: true, userId: 101 })
+    const b = buildQuestProgressStorageKey(key, { isAuthenticated: true, userId: 102 })
+    const screen = await render(<QuestWizard {...props} storageKey={a} />)
+    await act(async () => { await Promise.resolve() })
+    await fireEvent.press(screen.getByText('Начать квест'))
+    expect(screen.getByTestId('quest-step-check')).toBeTruthy()
+    const first = mockCurrentStepSubmit!
+    await act(() => {
+      first('test-fixture', true)
+      first('test-fixture', true)
+    })
+    expect(mockAuthenticatedServerAnswer.mock.calls).toEqual([['test-quest']])
+
+    const oldAccountNextStep = mockCurrentStepSubmit!
+    await screen.rerender(<QuestWizard {...props} storageKey={b} />)
+    await act(async () => { await Promise.resolve() })
+    await act(() => oldAccountNextStep('stale-test-fixture', true))
+    expect(mockAuthenticatedServerAnswer).toHaveBeenCalledTimes(1)
+
+    await fireEvent.press(screen.getByText('Начать квест'))
+    expect(screen.getByTestId('quest-step-check')).toBeTruthy()
+    await act(() => mockCurrentStepSubmit!('other-owner-fixture', true))
+    expect(mockAuthenticatedServerAnswer.mock.calls).toEqual([['test-quest'], ['test-quest']])
+  })
+
   // Гость, упёршийся в гейт регистрации, стоит на следующей точке, но видит
   // вместо неё гейт. Просмотр этой точке не засчитывается — иначе провал на
   // гейте стал бы неотличим от провала на самом вопросе.
@@ -292,6 +350,29 @@ describe('useQuestWizardAnalytics (#1498)', () => {
       { quest_id: 'test-quest', step_index: 0 },
       { quest_id: 'test-quest', step_index: 1 },
     ])
+  })
+
+  it.each([
+    [false, false, false],
+    [true, true, false],
+    [true, false, true],
+  ])('fresh guest requires actual visible step (%s, gate %s)', async (stepVisible, guestGateActive, freshGuest) => {
+    await renderHook(() => useQuestWizardAnalytics({ ...baseParams, guestMode: true, stepVisible, guestGateActive }))
+    expect(mockQuestStartArguments).toHaveBeenCalledWith(
+      expect.objectContaining({ questId: baseParams.questId }),
+      freshGuest ? expect.any(Function) : undefined,
+    )
+  })
+
+  it('reports the fresh web boundary with only the quest identity (#4337)', async () => {
+    const originalOS = Platform.OS
+    try {
+      ;(Platform as { OS: string }).OS = 'web'
+      await renderHook(() => useQuestWizardAnalytics({ ...baseParams, guestMode: true }))
+      expect(eventsNamed('quest_guest_fresh_start')).toEqual([{ quest_id: baseParams.questId }])
+    } finally {
+      ;(Platform as { OS: string }).OS = originalOS
+    }
   })
 
   it('keeps intro out of the funnel', async () => {

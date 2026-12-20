@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { Platform } from 'react-native'
 
 import { queueAnalyticsEvent } from '@/utils/analytics'
+import { getAnalyticsAuthState } from '@/utils/analyticsContext'
+import { readConsent } from '@/utils/consent'
 import { emitAppInstallSignal } from '@/utils/appInstallSignal'
 import { flushQuestAnswerAttempts } from '@/utils/questAnswerTelemetry'
 import {
@@ -10,6 +13,20 @@ import {
   trackQuestProgress,
   trackQuestStart,
 } from '@/utils/questFunnelAnalytics'
+
+const trackWebGuestHandoff = (
+  event: 'quest_guest_fresh_start' | 'quest_auth_server_answer_accepted',
+  questId: string | undefined,
+  authState: 'guest' | 'authenticated',
+) => {
+  if (Platform.OS === 'web' && questId && readConsent()?.analytics === true && getAnalyticsAuthState() === authState) {
+    queueAnalyticsEvent(event, { quest_id: questId })
+  }
+}
+
+// Called only after the current wizard scope accepts a real server answer.
+export const trackAuthenticatedQuestServerAnswer = (questId: string | undefined) =>
+  trackWebGuestHandoff('quest_auth_server_answer_accepted', questId, 'authenticated')
 
 type QuestWizardAnalyticsParams = {
   questId?: string
@@ -32,6 +49,7 @@ type QuestWizardAnalyticsParams = {
   stepsCount: number
   /** Гость упёрся в лимит бесплатных точек. */
   guestGateActive: boolean
+  guestMode?: boolean
   guestAnsweredCount: number
   onGuestGate?: (passedCount: number) => void
 }
@@ -63,6 +81,7 @@ export function useQuestWizardAnalytics({
   passedCount,
   stepsCount,
   guestGateActive,
+  guestMode = false,
   guestAnsweredCount,
   onGuestGate,
 }: QuestWizardAnalyticsParams): QuestWizardAnalyticsApi {
@@ -73,8 +92,11 @@ export function useQuestWizardAnalytics({
     if (startTrackedRef.current || !onRealStep) return
     // Защёлкиваем только состоявшийся старт: без согласия на аналитику
     // прохождение не заводится, и следующая попытка должна пройти заново.
-    startTrackedRef.current = trackQuestStart({ questId, cityId, passedCount, stepsCount })
-  }, [cityId, onRealStep, passedCount, questId, stepsCount])
+    const observeFreshGuest = guestMode && stepVisible && !guestGateActive && stepIndex === 0 && guestAnsweredCount === 0
+      ? () => trackWebGuestHandoff('quest_guest_fresh_start', questId, 'guest')
+      : undefined
+    startTrackedRef.current = trackQuestStart({ questId, cityId, passedCount, stepsCount }, observeFreshGuest)
+  }, [cityId, guestAnsweredCount, guestGateActive, guestMode, onRealStep, passedCount, questId, stepIndex, stepVisible, stepsCount])
 
   // #2907: старт квеста — сигнал намерения для плашки приложения на mobile web.
   // Не зависит от согласия на аналитику: это показ подсказки, а не событие.
