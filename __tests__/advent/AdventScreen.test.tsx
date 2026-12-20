@@ -43,6 +43,12 @@ jest.mock('@/hooks/useReduceMotion', () => ({
   ...jest.requireActual('@/hooks/useReduceMotion'),
   useReduceMotion: () => mockReduceMotion,
 }))
+// #4397: экран сообщает высоту полосы «Подробнее», и плашки встают над ней.
+const mockScreenBarPublisher = jest.fn()
+jest.mock('@/components/layout/bottomChromeInset', () => ({
+  ...jest.requireActual('@/components/layout/bottomChromeInset'),
+  useWebScreenBottomBarPublisher: (...args: unknown[]) => mockScreenBarPublisher(...args),
+}))
 let mockWidth = 1280
 jest.mock('@/hooks/useResponsive', () => ({
   useResponsive: () => ({ isPhone: false, isLargePhone: false, width: 1280, height: 800 }),
@@ -103,6 +109,17 @@ describe('AdventScreen (#2861)', () => {
     await fireEvent.press(phone.getByTestId('advent-dock-open'))
     expect(phone.getAllByTestId('advent-today-action', { includeHiddenElements: true })).toHaveLength(1)
     expect(phone.getAllByTestId('advent-bonus-doors', { includeHiddenElements: true })).toHaveLength(1)
+  })
+
+  it.each([[390, true], [1280, false]] as const)('lifts floating notices above the phone dock bar at %ipx: %s (#4397)', async (width, enabled) => {
+    mockWidth = width
+    mockScreenBarPublisher.mockClear()
+    const screen = await renderAt(new Date(2026, 11, 3, 12))
+    const [ref, lastEnabled] = mockScreenBarPublisher.mock.calls.at(-1) as [{ current: unknown }, boolean]
+    expect(lastEnabled).toBe(enabled)
+    // Ref — хост-узел обёртки полосы: на web его высоту меряет ResizeObserver.
+    expect(Boolean(ref.current)).toBe(enabled)
+    expect(Boolean(screen.queryByTestId('advent-dock-bar'))).toBe(enabled)
   })
 
   it('closes the phone dock sheet before opening the door sheet (no stacked Modals on iOS)', async () => {

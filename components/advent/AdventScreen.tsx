@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import { useIsFocused, useLocalSearchParams } from 'expo-router'
 
 import Button from '@/components/ui/Button'
 import { useAdventAdminPreview } from '@/hooks/useAdventAdminPreview'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
-import { asBottomDimension, useViewportScreenBottomInset } from '@/components/layout/bottomChromeInset'
+import { asBottomDimension, useViewportScreenBottomInset, useWebScreenBottomBarPublisher } from '@/components/layout/bottomChromeInset'
 import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { ADVENT_MAIN_DOORS, ADVENT_ROUTE } from '@/constants/advent'
@@ -72,6 +72,9 @@ export default function AdventScreen() {
   const widthKnown = width > 0
   // Экран на всю высоту окна: только док, плашки поверх (#3509, иначе баннер согласия сжимает дом).
   const bottomInset = useViewportScreenBottomInset().bottom
+  // Плашки (cookie, «в приложении», сеть) встают над полосой «Подробнее», а не на неё (#4397).
+  const dockBarRef = useRef<ViewInstance>(null)
+  useWebScreenBottomBarPublisher(dockBarRef, isFocused && !isWide)
   const params = useLocalSearchParams<{ day?: string }>()
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
   const handledDayParam = useRef<string | null>(null)
@@ -272,7 +275,7 @@ export default function AdventScreen() {
         ) : null}
         {/* Широкий экран после гидратации — только колонка; до неё полосу прячет critical CSS. */}
         {isWide ? null : (
-          <View style={breakpointStyle(ADVENT_SCREEN_LAYOUT, 'dockBar', isWide)} {...breakpointLayoutProps(ADVENT_SCREEN_LAYOUT, 'dockBar')}>
+          <View ref={dockBarRef} style={breakpointStyle(ADVENT_SCREEN_LAYOUT, 'dockBar', isWide)} {...breakpointLayoutProps(ADVENT_SCREEN_LAYOUT, 'dockBar')}>
             <AdventDockBar
               openedCount={campaign.openedCount}
               nextDoor={campaign.nextDoor}

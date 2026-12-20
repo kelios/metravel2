@@ -16,6 +16,7 @@ import {
   webDockReserve,
   webFloatingAnchor,
   useWebFooterHeightPublisher,
+  useWebScreenBottomBarPublisher,
 } from '@/components/layout/bottomChromeInset'
 import { releaseBottomChromeReserve, resetBottomChromeReserve, setBottomChromeReserve } from '@/utils/bottomChromeReserve'
 
@@ -88,10 +89,48 @@ describe('bottomChromeInset', () => {
   })
 
   it('anchors floating notices above the dock or the desktop footer, never into scroll reserves (#2788)', () => {
-    expect(webFloatingAnchor(8)).toBe('calc(max(var(--mt-dock-h, 0px), var(--mt-footer-h, 0px)) + 8px)')
-    expect(webFloatingAnchor(8, 120)).toBe('calc(max(var(--mt-dock-h, 0px), var(--mt-footer-h, 0px), 120px) + 8px)')
+    expect(webFloatingAnchor(8)).toBe('calc(max(var(--mt-dock-h, 0px) + var(--mt-screen-bar-h, 0px), var(--mt-footer-h, 0px)) + 8px)')
+    expect(webFloatingAnchor(8, 120)).toBe('calc(max(var(--mt-dock-h, 0px) + var(--mt-screen-bar-h, 0px), var(--mt-footer-h, 0px), 120px) + 8px)')
     expect(webDockReserve(8)).not.toContain('--mt-footer-h')
     expect(WEB_BOTTOM_CHROME_INSET).not.toContain('--mt-footer-h')
+  })
+
+  // #4397: полоса экрана над доком поднимает плашки, но не резервы скроллеров и
+  // не нижний отступ экрана на всю высоту окна (#3509 — без CLS).
+  it('stacks a screen bottom bar onto the dock for floating notices only (#4397)', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+    expect(webFloatingAnchor()).toContain('var(--mt-dock-h, 0px) + var(--mt-screen-bar-h, 0px)')
+    expect(webDockReserve()).not.toContain('--mt-screen-bar-h')
+    expect(WEB_BOTTOM_CHROME_INSET).not.toContain('--mt-screen-bar-h')
+    expect(webBottomChromeInset(8)).not.toContain('--mt-screen-bar-h')
+    const { result } = await renderHook(() => useViewportScreenBottomInset())
+    expect(String(result.current.bottom)).not.toContain('--mt-screen-bar-h')
+  })
+
+  it('publishes the screen bottom bar only while enabled and clears it on blur or unmount (#4397)', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+    const originalObserver = (global as any).ResizeObserver
+    ;(global as any).ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    }
+    const node = document.createElement('div')
+    jest.spyOn(node, 'getBoundingClientRect').mockImplementation(() => ({ height: 61 } as DOMRect))
+    const root = document.documentElement
+    const ref = { current: node }
+    try {
+      const hook = await renderHook(({ enabled }) => useWebScreenBottomBarPublisher(ref, enabled), { initialProps: { enabled: true } })
+      expect(root.style.getPropertyValue('--mt-screen-bar-h')).toBe('61px')
+      await hook.rerender({ enabled: false }) // Screen lost focus: another route must not inherit the lift.
+      expect(root.style.getPropertyValue('--mt-screen-bar-h')).toBe('')
+      await hook.rerender({ enabled: true })
+      expect(root.style.getPropertyValue('--mt-screen-bar-h')).toBe('61px')
+      await hook.unmount()
+      expect(root.style.getPropertyValue('--mt-screen-bar-h')).toBe('')
+    } finally {
+      ;(global as any).ResizeObserver = originalObserver
+      root.style.removeProperty('--mt-screen-bar-h')
+    }
   })
 
   it('publishes the rendered desktop footer height and clears it when hidden or unmounted (#2788)', async () => {

@@ -54,33 +54,55 @@ export { webDockReserve } from './webBottomChromeCss'
  * `webDockReserve` и резервы скроллеров — только в якорь плашек.
  */
 const WEB_FOOTER_HEIGHT_VAR = '--mt-footer-h'
-const WEB_FLOATING_ANCHOR = `max(var(--mt-dock-h, 0px), var(${WEB_FOOTER_HEIGHT_VAR}, 0px))`
+/**
+ * #4397: постоянная нижняя полоса самого экрана, стоящая прямо над доком
+ * (адвент: прогресс и «Подробнее»). Экран на всю высоту окна не резервирует
+ * плашки (#3509, иначе CLS), поэтому плашки встают над полосой, а не на неё:
+ * полоса прибавляется к доку в якоре. Как и подвал, в резервы скроллеров
+ * (`webDockReserve`, `WEB_BOTTOM_CHROME_INSET`) она не входит.
+ */
+const WEB_SCREEN_BAR_HEIGHT_VAR = '--mt-screen-bar-h'
+const WEB_DOCK_STACK = `var(--mt-dock-h, 0px) + var(${WEB_SCREEN_BAR_HEIGHT_VAR}, 0px)`
+const WEB_FLOATING_ANCHOR = `max(${WEB_DOCK_STACK}, var(${WEB_FOOTER_HEIGHT_VAR}, 0px))`
 
 export function webFloatingAnchor(extra = 0, minimum = 0): string {
-  if (minimum > 0) return `calc(max(var(--mt-dock-h, 0px), var(${WEB_FOOTER_HEIGHT_VAR}, 0px), ${minimum}px) + ${extra}px)`
+  if (minimum > 0) return `calc(max(${WEB_DOCK_STACK}, var(${WEB_FOOTER_HEIGHT_VAR}, 0px), ${minimum}px) + ${extra}px)`
   return `calc(${WEB_FLOATING_ANCHOR} + ${extra}px)`
 }
 
-/** Desktop footer publishes its rendered height; display:none below the breakpoint gives 0. */
-export function useWebFooterHeightPublisher(ref: RefObject<unknown>): void {
+/** Publishes a node's rendered height into a root CSS variable; display:none gives 0 and removes it. */
+function useWebHeightVarPublisher(ref: RefObject<unknown>, variable: string, enabled: boolean): void {
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined' || typeof ResizeObserver === 'undefined') return
+    if (!enabled || Platform.OS !== 'web' || typeof document === 'undefined' || typeof ResizeObserver === 'undefined') return
     const node = ref.current
     if (!(node instanceof HTMLElement)) return
     const root = document.documentElement
     const publish = () => {
       const height = Math.round(node.getBoundingClientRect().height)
-      if (height > 0) root.style.setProperty(WEB_FOOTER_HEIGHT_VAR, `${height}px`)
-      else root.style.removeProperty(WEB_FOOTER_HEIGHT_VAR)
+      if (height > 0) root.style.setProperty(variable, `${height}px`)
+      else root.style.removeProperty(variable)
     }
     const observer = new ResizeObserver(publish)
     observer.observe(node)
     publish()
     return () => {
       observer.disconnect()
-      root.style.removeProperty(WEB_FOOTER_HEIGHT_VAR)
+      root.style.removeProperty(variable)
     }
-  }, [ref])
+  }, [enabled, ref, variable])
+}
+
+/** Desktop footer publishes its rendered height; display:none below the breakpoint gives 0. */
+export function useWebFooterHeightPublisher(ref: RefObject<unknown>): void {
+  useWebHeightVarPublisher(ref, WEB_FOOTER_HEIGHT_VAR, true)
+}
+
+/**
+ * Экран публикует свою нижнюю полосу над доком, пока он в фокусе: скрытый
+ * экран стека не должен поднимать плашки на других маршрутах (#4397).
+ */
+export function useWebScreenBottomBarPublisher(ref: RefObject<unknown>, enabled: boolean): void {
+  useWebHeightVarPublisher(ref, WEB_SCREEN_BAR_HEIGHT_VAR, enabled)
 }
 
 type WebHeightStore = { subscribe: (listener: () => void) => () => void; getSnapshot: () => number }
@@ -213,7 +235,7 @@ export function useDockReservePx(): number {
 
 /**
  * Числовой якорь плавающих плашек: на web — измеренный `webFloatingAnchor()`
- * (док или desktop-подвал), на native — высота дока.
+ * (док с полосой экрана или desktop-подвал), на native — высота дока.
  */
 export function useFloatingAnchorPx(): number {
   const dock = useDockReservePx()
