@@ -33,6 +33,16 @@ it('reserves the complete left-page scroll and real promo/media geometry before 
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('grid-column:1/-1!important;grid-row:2!important');
 });
 
+it('keeps the PDF next to the thumbnail and gives the title a full row in narrow three-column cards', () => {
+  const tablet = HOME_RESPONSIVE_WEB_CSS.split('@media(min-width:768px) and (max-width:1179.98px){')[1]?.split('\n}')[0];
+  expect(tablet).toContain('[data-home-runtime-layout]{--home-height-games:330px}');
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain('@media(min-width:1180px) and (max-width:1279.98px){[data-home-runtime-layout]{--home-height-games:260px}}');
+  expect(HOME_RESPONSIVE_WEB_CSS).not.toMatch(/@media\(min-width:768px\)\{\[data-home-runtime-layout\]\{[^}]*--home-height-games:/);
+  expect(tablet).toContain('[data-home-games-rail]>*>a>:last-child{flex-basis:100%!important}');
+  expect(tablet).toContain('[data-home-games-rail]>*>a+*{position:absolute!important');
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain('[data-home-games-slot]:has([data-home-games]){min-height:0!important}');
+});
+
 it('ships exactly the canonical generated region in the root stylesheet', () => {
   const stylesheet = fs.readFileSync(path.resolve(__dirname, '../../../app/global.css'), 'utf8');
   expect(stylesheet.split(START_MARKER)).toHaveLength(2);

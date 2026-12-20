@@ -1921,7 +1921,7 @@ html[data-season] [data-header-logo-travel] {
 }
 
 /* generated:home-responsive:start */
-[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-height-faq:748px;--home-height-games:430px;--home-scroll-end:calc(max(96px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
+[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-height-faq:748px;--home-height-games:610px;--home-scroll-end:calc(max(96px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]{min-height:var(--home-height-faq)!important}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]:not(:has([data-testid="home-faq"]))>*{display:none!important}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]:not(:has([data-testid="home-faq"]))::before{content:"";display:block;width:calc(100% - 32px);max-width:680px;min-height:var(--home-height-faq);margin:0 auto;background:linear-gradient(var(--color-surfaceMuted) 0 0) center 48px/48% 28px no-repeat,repeating-linear-gradient(to bottom,var(--color-surfaceMuted) 0 64px,transparent 64px 80px) center 128px/100% calc(100% - 184px) no-repeat}
@@ -1980,6 +1980,14 @@ html[data-season] [data-header-logo-travel] {
 [data-home-games-slot]:has([data-home-games="empty"]){margin-top:0!important}
 [data-home-games-rail]{display:grid!important;grid-template-columns:minmax(0,1fr);gap:12px!important}
 [data-home-games-rail]>*{min-width:0!important}
+@media(min-width:380px) and (max-width:767.98px){[data-home-runtime-layout]{--home-height-games:500px}}
+@media(min-width:768px) and (max-width:1179.98px){
+[data-home-runtime-layout]{--home-height-games:330px}
+[data-home-games-rail]>*>a{align-content:flex-start!important}
+[data-home-games-rail]>*>a>:last-child{flex-basis:100%!important}
+[data-home-games-rail]>*>a+*{position:absolute!important;right:4px;top:18px}
+}
+@media(min-width:1180px) and (max-width:1279.98px){[data-home-runtime-layout]{--home-height-games:260px}}
 [data-home-quest-promo]{padding:12px 0!important}
 [data-home-quest-container]{padding:16px!important;max-width:1200px!important}
 [data-home-quest-header]{gap:6px!important;margin-bottom:20px!important}
@@ -1993,7 +2001,7 @@ html[data-season] [data-header-logo-travel] {
 [data-home-quest-scenario]{gap:12px!important;margin-top:16px!important;padding:12px 14px!important}
 @media(max-width:479.98px){[data-home-quest-promo] [data-quest-card-media]{width:96px!important;height:96px!important}}
 @media(max-width:374px){[data-home-responsive-hero="true"] [data-home-book-title]{font-size:28px!important;line-height:34px!important}}
-@media(min-width:768px){[data-home-runtime-layout]{--home-gap-hero:48px;--home-gap-weekends:64px;--home-gap-sections:72px;--home-gap-faq:80px;--home-gap-final:40px;--home-height-weekends:560px;--home-height-feed:540px;--home-height-games:256px;--home-scroll-end:calc(max(120px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
+@media(min-width:768px){[data-home-runtime-layout]{--home-gap-hero:48px;--home-gap-weekends:64px;--home-gap-sections:72px;--home-gap-faq:80px;--home-gap-final:40px;--home-height-weekends:560px;--home-height-feed:540px;--home-scroll-end:calc(max(120px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
 [data-home-games-rail]{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}
 [data-home-quest-promo]{padding:24px 0!important}
 [data-home-quest-container]{padding:32px 48px!important}
@@ -2023,7 +2031,7 @@ html[data-season] [data-header-logo-travel] {
 [data-home-responsive-hero="true"] [data-home-responsive-popular]{display:none!important}
 }
 @media(min-width:1280px){
-[data-home-runtime-layout]{--home-height-games:224px}
+[data-home-runtime-layout]{--home-height-games:244px}
 [data-home-responsive-hero="true"]{padding-top:20px!important;padding-bottom:24px!important}
 [data-home-responsive-hero="true"] [data-home-hero-container]{padding:32px 40px!important;max-width:none!important}
 [data-home-responsive-hero="true"] [data-home-book-wrapper]{display:grid!important;gap:0!important;background-image:var(--image-homeHeroBook)!important;background-size:100% 100%!important;background-repeat:no-repeat!important;border-radius:0!important;overflow:hidden!important}

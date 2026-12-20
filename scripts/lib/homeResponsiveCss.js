@@ -19,7 +19,8 @@ const faqPendingSlot = `${faqSlot}:not(:has(${faq}))`;
 // секция (`data-home-games="ready"`) занимает свою высоту, пустой каталог (`"empty"`)
 // снимает и резерв, и отступ — места под секцию нет. #4410: карточки — компактные строки «плитка +
 // текст», на телефоне списком в один столбец, с 768 px — три колонки. Резерв — замер готовой
-// секции с тремя карточками (20.12.2026): 427 px на 390, 262/237 px на 768/1024, 222 px с 1280.
+// секции с миниатюрами и указанием авторства: около 610 px на узком телефоне, 500 px на 390–430,
+// 310–350 px при обложке над названием и 244–259 px при обложке слева.
 const gamesSlot = '[data-home-games-slot]';
 const gamesRail = '[data-home-games-rail]';
 
@@ -29,7 +30,7 @@ const gamesRail = '[data-home-games-rail]';
 // получает многоточие. Правка живёт здесь, а не в JS-чанке главной: тот упирается в eager-бюджет.
 function buildHomeResponsiveCss() {
   return `
-[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-height-faq:748px;--home-height-games:430px;--home-scroll-end:${homeWebScrollEndPadding(96)}}
+[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-height-faq:748px;--home-height-games:610px;--home-scroll-end:${homeWebScrollEndPadding(96)}}
 ${faqSlot}{min-height:var(--home-height-faq)!important}
 ${faqPendingSlot}>*{display:none!important}
 ${faqPendingSlot}::before{content:"";display:block;width:calc(100% - 32px);max-width:680px;min-height:var(--home-height-faq);margin:0 auto;background:linear-gradient(var(--color-surfaceMuted) 0 0) center 48px/48% 28px no-repeat,repeating-linear-gradient(to bottom,var(--color-surfaceMuted) 0 64px,transparent 64px 80px) center 128px/100% calc(100% - 184px) no-repeat}
@@ -88,6 +89,14 @@ ${gamesSlot}:has([data-home-games]){min-height:0!important}
 ${gamesSlot}:has([data-home-games="empty"]){margin-top:0!important}
 ${gamesRail}{display:grid!important;grid-template-columns:minmax(0,1fr);gap:12px!important}
 ${gamesRail}>*{min-width:0!important}
+@media(min-width:380px) and (max-width:767.98px){[data-home-runtime-layout]{--home-height-games:500px}}
+@media(min-width:768px) and (max-width:1179.98px){
+[data-home-runtime-layout]{--home-height-games:330px}
+${gamesRail}>*>a{align-content:flex-start!important}
+${gamesRail}>*>a>:last-child{flex-basis:100%!important}
+${gamesRail}>*>a+*{position:absolute!important;right:4px;top:18px}
+}
+@media(min-width:1180px) and (max-width:1279.98px){[data-home-runtime-layout]{--home-height-games:260px}}
 [data-home-quest-promo]{padding:12px 0!important}
 [data-home-quest-container]{padding:16px!important;max-width:1200px!important}
 [data-home-quest-header]{gap:6px!important;margin-bottom:20px!important}
@@ -101,7 +110,7 @@ ${gamesRail}>*{min-width:0!important}
 [data-home-quest-scenario]{gap:12px!important;margin-top:16px!important;padding:12px 14px!important}
 @media(max-width:479.98px){[data-home-quest-promo] [data-quest-card-media]{width:${QUEST_TILE_MEDIA_SIZE_COMPACT}px!important;height:${QUEST_TILE_MEDIA_SIZE_COMPACT}px!important}}
 @media(max-width:374px){${hero} [data-home-book-title]{font-size:28px!important;line-height:34px!important}}
-@media(min-width:768px){[data-home-runtime-layout]{--home-gap-hero:48px;--home-gap-weekends:64px;--home-gap-sections:72px;--home-gap-faq:80px;--home-gap-final:40px;--home-height-weekends:560px;--home-height-feed:540px;--home-height-games:256px;--home-scroll-end:${homeWebScrollEndPadding(120)}}
+@media(min-width:768px){[data-home-runtime-layout]{--home-gap-hero:48px;--home-gap-weekends:64px;--home-gap-sections:72px;--home-gap-faq:80px;--home-gap-final:40px;--home-height-weekends:560px;--home-height-feed:540px;--home-scroll-end:${homeWebScrollEndPadding(120)}}
 ${gamesRail}{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}
 [data-home-quest-promo]{padding:24px 0!important}
 [data-home-quest-container]{padding:32px 48px!important}
@@ -131,7 +140,7 @@ ${media} [data-home-primary-eyebrow]{font-family:Baskerville,Georgia,serif!impor
 ${hero} [data-home-responsive-popular]{display:none!important}
 }
 @media(min-width:1280px){
-[data-home-runtime-layout]{--home-height-games:224px}
+[data-home-runtime-layout]{--home-height-games:244px}
 ${hero}{padding-top:20px!important;padding-bottom:24px!important}
 ${hero} [data-home-hero-container]{padding:32px 40px!important;max-width:none!important}
 ${book}{display:grid!important;gap:0!important;background-image:var(--image-homeHeroBook)!important;background-size:100% 100%!important;background-repeat:no-repeat!important;border-radius:0!important;overflow:hidden!important}
