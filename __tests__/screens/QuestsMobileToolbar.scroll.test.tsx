@@ -1,10 +1,12 @@
 import React from 'react'
 import { fireEvent, render } from '@testing-library/react-native'
 import { Platform } from 'react-native'
+import { sendAnalyticsEvent } from '@/utils/analytics'
 import QuestsMobileToolbar from '@/screens/tabs/QuestsMobileToolbar'
 
 jest.mock('@expo/vector-icons/Feather', () => 'Feather')
 jest.mock('@/components/layout/NavigationIcon', () => 'NavigationIcon')
+jest.mock('@/utils/analytics', () => ({ sendAnalyticsEvent: jest.fn() }))
 
 it('offers a visible web stepper only on overflow and a return at the end (#4352)', async () => {
   const platform = Platform.OS
@@ -14,7 +16,8 @@ it('offers a visible web stepper only on overflow and a return at the end (#4352
     const view = await render(<QuestsMobileToolbar
       styles={{}} colors={{}} searchField={null} sortChips={null} viewMode="list"
       onToggleViewMode={onAction} onOpenFilterDrawer={onAction}
-      selectedCityId={null} kidsFilterId="kids" bikeFilterId="bike" nearbyId="nearby"
+      selectedCityId={null} themeChips={[{ id: 'mystic', selectionId: '__theme__:mystic', label: 'Мистика', icon: 'map' }]}
+      onShowTheme={onAction} kidsFilterId="kids" bikeFilterId="bike" nearbyId="nearby"
       onShowKids={onAction} onShowBike={onAction} onShowNearby={onAction}
       geoRequesting={false} showResetChip={false} onResetFilters={onAction}
     />)
@@ -23,9 +26,14 @@ it('offers a visible web stepper only on overflow and a return at the end (#4352
     await fireEvent(scroller, 'contentSizeChange', 230, 44)
     expect(view.queryByTestId('quests-mobile-chips-step')).toBeNull()
     await fireEvent(scroller, 'contentSizeChange', 500, 44)
-    expect(view.getByRole('button', { name: 'Ещё темы и фильтры' })).toBeTruthy()
+    await fireEvent.press(view.getByRole('button', { name: 'Ещё темы и фильтры' }))
+    expect(sendAnalyticsEvent).toHaveBeenNthCalledWith(1, 'quest_catalog_theme_reveal')
+    await fireEvent.press(view.getByTestId('quests-show-theme-mystic'))
+    expect(sendAnalyticsEvent).toHaveBeenNthCalledWith(2, 'quest_catalog_theme_open')
+    expect(onAction).toHaveBeenCalledWith('__theme__:mystic')
     await fireEvent.scroll(scroller, { nativeEvent: { contentOffset: { x: 250, y: 0 } } })
-    expect(view.getByRole('button', { name: 'К началу списка тем' })).toBeTruthy()
+    await fireEvent.press(view.getByRole('button', { name: 'К началу списка тем' }))
+    expect(sendAnalyticsEvent).toHaveBeenCalledTimes(2)
   } finally {
     (Platform as { OS: string }).OS = platform
   }

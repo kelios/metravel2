@@ -6,6 +6,7 @@ import NavigationIcon from '@/components/layout/NavigationIcon';
 import { QUEST_PUBLIC_NAV_LAYOUT } from '@/components/quests/questPageColumnsLayout';
 import { translate as i18nT } from '@/i18n';
 import { breakpointLayoutProps } from '@/utils/breakpointLayout';
+import { sendAnalyticsEvent } from '@/utils/analytics';
 import type { QuestThemeEntry } from './questsShared';
 
 const EMPTY_THEMES: QuestThemeEntry[] = [];
@@ -218,7 +219,11 @@ function QuestsMobileToolbar({
                             active={active}
                             icon={<NavigationIcon name={entry.icon} size={13} color={chipIconColor(active)} />}
                             label={entry.label}
-                            onPress={() => onShowTheme(entry.selectionId)}
+                            onPress={() => {
+                                // No query, coordinates, or visitor identifiers. Existing analytics consent gate.
+                                if (Platform.OS === 'web' && !active) void sendAnalyticsEvent('quest_catalog_theme_open');
+                                onShowTheme(entry.selectionId);
+                            }}
                             accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.themeShowA11y', { value1: entry.label })}
                             testID={`quests-show-theme-${entry.id}`}
                         />
@@ -240,7 +245,10 @@ function QuestsMobileToolbar({
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={i18nT(atEnd ? 'quests:screens.tabs.QuestsContentPanel.chipsBack' : 'quests:screens.tabs.QuestsContentPanel.chipsMore')}
-                    onPress={() => scroller.current?.scrollTo({ x: atEnd ? 0 : chipOffset + Math.max(1, viewportWidth - 44), animated: true })}
+                    onPress={() => {
+                        if (!atEnd) void sendAnalyticsEvent('quest_catalog_theme_reveal');
+                        scroller.current?.scrollTo({ x: atEnd ? 0 : chipOffset + Math.max(1, viewportWidth - 44), animated: true });
+                    }}
                     style={styles.mobileChipStepper}
                     testID="quests-mobile-chips-step"
                 >
