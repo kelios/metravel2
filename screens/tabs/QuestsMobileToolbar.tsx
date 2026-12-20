@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import NavigationIcon from '@/components/layout/NavigationIcon';
@@ -148,7 +148,7 @@ function QuestsMobileToolbar({
     showResetChip,
     onResetFilters,
 }: QuestsMobileToolbarProps) {
-    const scroller = useRef<ScrollView>(null);
+    const scroller = useRef<ScrollViewInstance>(null);
     const [viewportWidth, setViewportWidth] = useState(0);
     const [chipWidth, setChipWidth] = useState(0);
     const [chipOffset, setChipOffset] = useState(0);
