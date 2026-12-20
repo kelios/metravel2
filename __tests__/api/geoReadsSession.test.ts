@@ -110,10 +110,15 @@ describe('geo reads carry the session (#2165)', () => {
 describe('geo modules never read anonymously by accident', () => {
   // Регресс-контроль карточки: прямой `fetchWithTimeout` в этих модулях снова
   // отправил бы вошедшего как гостя. Исключения поимённо: справочник фильтров
-  // карты и офлайн-точки (публичный пакет офлайн-региона, см. api/mapOffline.ts).
+  // карты, офлайн-точки (публичный пакет офлайн-региона, см. api/mapOffline.ts)
+  // и гостевая ветка fetchPublicCatalogMarker в api/places.ts (#4119): гость
+  // проверяет маркер намеренно без cookie (`credentials: 'omit'`), чтобы
+  // пережившая logout cookie не подмешала чужую сессию; вошедший идёт через
+  // fetchPublicWithSession. Контракт гостевой ветки — __tests__/api/places.test.ts.
   const ALLOWED_RAW = {
     'api/map/filters.ts': ['GET_FILTER_FOR_MAP'],
     'api/mapOffline.ts': ['url'],
+    'api/places.ts': ['url'],
   } as Record<string, string[]>
 
   const mapLeaves = fs.readdirSync(path.join(process.cwd(), 'api/map'))
