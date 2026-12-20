@@ -8,6 +8,14 @@ for (const width of [390, 1440]) {
 
     test('@smoke chooses a departure city on home and reuses it on search and map (#3599)', async ({ page }) => {
       await preacceptCookies(page)
+      // Спек проверяет перенос города отправления, а не данные карты: без API стенда
+      // (набор smoke) поиск точек отвечает 502 и /map уходит в экран ошибки без сводки радиуса.
+      await page.route('**/api/travels/search_travels_for_map/**', route => route.fulfill({
+        json: { results: [], total: 0 },
+      }))
+      await page.route('**/api/map/clusters/**', route => route.fulfill({
+        json: { clusters: [], markers: [], total_count: 0, source: 'travel_addresses' },
+      }))
       await page.route('https://nominatim.openstreetmap.org/search?*', async route => {
         expect(new URL(route.request().url()).searchParams.get('q')).toBe('Kraków')
         await route.fulfill({

@@ -560,6 +560,10 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
   });
 
   test('desktop: map tiles are visible (screenshot)', async ({ page }) => {
+    // Тест про подложку, а не про данные: без API стенда (набор smoke на стенде C)
+    // search_travels_for_map отвечает 502, и карта честно уходит в экран ошибки.
+    await installMobileFiltersPanelMocks(page, []);
+    await mockEmptyServerClusters(page);
     await gotoMapWithRecovery(page);
 
     const mapWrapper = page.getByTestId('map-leaflet-wrapper');
