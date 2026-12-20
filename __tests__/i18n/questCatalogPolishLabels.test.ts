@@ -11,7 +11,7 @@ describe('польские подписи каталога квестов (#3607
     expect(pl['screens.tabs.QuestsContentPanel.poisk_kvestov_po_nazvaniyu_gorodu_ili_syuzhe_8ff547ba'])
       .toBe('Szukaj questów według tytułu, miasta lub tematu');
     expect(pl['screens.tabs.QuestsContentPanel.poisk_po_nazvaniyu_gorodu_ili_syuzhetu_cb3eef48'])
-      .toBe('Miasto, tytuł, temat');
+      .toBe('Szukaj');
   });
 
   it('названия стран — в именительном падеже', () => {

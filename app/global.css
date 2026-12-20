@@ -873,6 +873,13 @@ html.app-hydrated [data-testid="quests-grid-skeleton"] ~ [data-quests-seo-slot="
 @media (hover:hover) and (pointer:fine){[data-quests-directory] a:hover{text-decoration:underline}}
 [data-quests-directory] a:focus-visible{text-decoration:underline}
 
+/* Narrow effective viewports, including browser zoom: keep the full search field
+   target above the two controls rather than reducing the editable width to zero. */
+@media (max-width: 290px) {
+  [data-testid="quests-mobile-toolbar-row"] { flex-wrap: wrap; row-gap: 0; }
+  [data-testid="quests-mobile-toolbar-row"] > :first-child { flex-basis: 100%; }
+}
+
 @media (min-width: 768px) {
   /* Desktop-шапка каталога — один ряд высотой 36px: заголовок со счётчиком и
      чипами слева, поиск фиксированной ширины справа (QuestsScreen.styles.ts). */

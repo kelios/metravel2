@@ -47,6 +47,7 @@ describe('persistent real SSR dock (#2216)', () => {
   it('prerenders exactly5 ordinary hrefs and the fallback route has real destinations', () => {
     const html = renderToString(createElement(Dock)), doc = new DOMParser().parseFromString(html, 'text/html')
     expect([...doc.querySelectorAll('[data-testid="footer-dock-row"] a')].map(a => a.getAttribute('href'))).toEqual(['/search', '/map', '/quests', '/profile', '/more'])
+    expect(doc.querySelectorAll('#mobile-bottom-navigation[data-testid="footer-dock-row"][role="tablist"]')).toHaveLength(1)
     expect(doc.querySelectorAll('[role="tablist"] [role="tab"]')).toHaveLength(5)
     expect(doc.querySelectorAll('[aria-selected="true"]')).toHaveLength(1)
     const more = new DOMParser().parseFromString(renderToString(createElement(More)), 'text/html')
@@ -66,7 +67,7 @@ describe('persistent real SSR dock (#2216)', () => {
     container.innerHTML = renderToString(createElement(Dock))
     const row = container.querySelector('[data-testid="footer-dock-row"]'), errors: unknown[] = []
     await act(async () => { root = hydrateRoot(container, createElement(Dock), { onRecoverableError: e => errors.push(e) }) })
-    expect(errors).toEqual([]); expect(container.querySelector('[data-testid="footer-dock-row"]')).toBe(row)
+    expect(errors).toEqual([]); expect(container.querySelector('#mobile-bottom-navigation')).toBe(row)
     const map = container.querySelector<HTMLAnchorElement>('[data-testid="footer-item-map"]')!
     await act(async () => { map.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })) }); expect(mockNavigate).not.toHaveBeenCalled()
     await act(async () => { map.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) }); expect(mockNavigate).toHaveBeenCalledWith('/map')
@@ -85,6 +86,7 @@ describe('persistent real SSR dock (#2216)', () => {
     expect(container.querySelector('[data-testid="footer-more-sheet"]')).not.toBeNull()
     expect(mockNavigate).not.toHaveBeenCalledWith('/more')
     expect(container.querySelectorAll('[data-testid="footer-dock-row"]')).toHaveLength(1)
+    expect(container.querySelectorAll('#mobile-bottom-navigation')).toHaveLength(1)
   })
 })
 

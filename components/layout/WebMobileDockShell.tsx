@@ -41,7 +41,7 @@ export default function WebMobileDockShell() {
     >
       <View testID="footer-dock-wrapper" style={styles.wrapper}>
         <View testID="footer-dock-measure" style={styles.measure}>
-          <View testID="footer-dock-row" style={styles.row} {...getTabListA11yProps()} accessibilityLabel={navigationLabel}>
+          <View testID="footer-dock-row" nativeID="mobile-bottom-navigation" style={styles.row} {...getTabListA11yProps()} accessibilityLabel={navigationLabel}>
             {BOTTOM_DOCK_ITEM_DEFS.map(item => {
               const active = activePath === String(item.route)
               const tabProps = getTabA11yProps(active)

@@ -163,7 +163,7 @@ function QuestsMobileToolbar({
 
     return (
         <View style={styles.contentHeader} testID="quests-content-header">
-            <View style={styles.mobileToolbarRow}>
+            <View style={styles.mobileToolbarRow} testID="quests-mobile-toolbar-row">
                 <View style={styles.mobileSearchSlot}>{searchField}</View>
                 <QuestFilterToolbarActions {...{ styles, colors, viewMode, onToggleViewMode, onOpenFilterDrawer }} />
             </View>
