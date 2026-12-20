@@ -13,9 +13,12 @@ const root = path.resolve(__dirname, '../..')
 const GROUP_MODULES = [
   'components/layout/rootIdleRuntimeModules.ts',
   'components/layout/rootIdleChromeModules.ts',
+  'components/layout/rootFirstChromeModules.ts',
   'components/travel/details/travelPageDeferredWidgets.ts',
   'components/home/homeRouteRailSections.ts',
   'components/quests/questCityLandingWidgets.ts',
+  'screens/tabs/questCatalogNarrowedModules.ts',
+  'screens/tabs/questCatalogGeoModules.ts',
 ]
 
 const SOURCE_DIRS = ['app', 'components', 'context', 'hooks', 'screens', 'utils', 'api']

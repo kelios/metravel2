@@ -592,8 +592,8 @@ function injectMapStartupPreloads(baseHtml, distDir) {
   };
   const chunks = [
     findRuntimeChunk(/^\/_expo\/static\/js\/web\/leafletVendor-[a-f0-9]+\.js$/i),
+    // utils/leafletFix is a static part of this chunk, not a file of its own.
     findRuntimeChunk(/^\/_expo\/static\/js\/web\/loadLeafletRuntime-[a-f0-9]+\.js$/i),
-    findRuntimeChunk(/^\/_expo\/static\/js\/web\/leafletFix-[a-f0-9]+\.js$/i),
   ];
 
   const routeScripts = scripts.filter((href) => /\/map-[a-f0-9]+\.js$/i.test(href));

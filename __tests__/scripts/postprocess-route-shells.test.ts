@@ -1068,11 +1068,10 @@ describe('home hero LCP preload', () => {
       const eager = `${prefix}__shared-eager-123abc.js`;
       const asyncScreen = `${prefix}__shared-screen-123abc.js`;
       const load = `${prefix}loadLeafletRuntime-123abc.js`;
-      const fix = `${prefix}leafletFix-123abc.js`;
       const unrelated = `${prefix}MapMobileLayout-123abc.js`;
       const missing = `${prefix}__shared-missing-123abc.js`;
-      writeRuntime(dist, [vendor, route, eager, asyncScreen, load, fix, unrelated, missing]);
-      for (const file of [vendor, eager, asyncScreen, load, fix, unrelated]) {
+      writeRuntime(dist, [vendor, route, eager, asyncScreen, load, unrelated, missing]);
+      for (const file of [vendor, eager, asyncScreen, load, unrelated]) {
         fs.writeFileSync(path.join(dist, file.slice(1)), '');
       }
       fs.writeFileSync(
@@ -1083,7 +1082,7 @@ describe('home hero LCP preload', () => {
       const output = injectMapStartupPreloads(routeHtml, dist);
 
       expect([...output.matchAll(/data-map-startup-preload="true"[^>]*href="([^"]+)"/g)].map((match) => match[1]))
-        .toEqual([vendor, load, fix, asyncScreen]);
+        .toEqual([vendor, load, asyncScreen]);
       expect(injectMapStartupPreloads(output, dist)).toBe(output);
     });
 

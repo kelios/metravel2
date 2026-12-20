@@ -1,3 +1,7 @@
+// The patch has no static Leaflet import and is applied on every load, so it rides in
+// this async chunk instead of being its own release file and request.
+import { applyLeafletFix } from '@/utils/leafletFix'
+
 type LeafletRuntime = typeof import('leaflet')
 type ReactLeafletRuntime = typeof import('react-leaflet')
 export type ReactLeafletCoreRuntime = typeof import('@react-leaflet/core')
@@ -13,9 +17,8 @@ export async function loadLeafletRuntime(): Promise<{
   // #2324: движок отдаётся только после применения leaflet.css — иначе первый
   // кадр карты рисует тайлы/SVG в обычном потоке, и приход CSS даёт layout shift.
   // Ожидание идёт параллельно с JS-чанком и никогда не роняет загрузку движка.
-  const [vendorModule, leafletFixModule] = await Promise.all([
+  const [vendorModule] = await Promise.all([
     import('@/utils/leafletVendor'),
-    import('@/utils/leafletFix'),
     Promise.resolve(import('@/utils/ensureLeafletCss'))
       .then((m) => m.whenLeafletCssReady())
       .catch(() => undefined),
@@ -26,7 +29,7 @@ export async function loadLeafletRuntime(): Promise<{
   const RL = ((reactLeafletModule as any).default ?? reactLeafletModule) as ReactLeafletRuntime
 
   try {
-    ;(leafletFixModule as any).applyLeafletFix?.(L)
+    applyLeafletFix(L)
   } catch {
     // noop
   }

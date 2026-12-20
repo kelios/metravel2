@@ -38,7 +38,7 @@ export function useQuestCatalogUrlSync(state: {
             // Ответ чанка после ухода со страницы или нового состояния не пишется:
             // адрес к тому времени принадлежит другому экрану или следующей записи.
             // Отказ чанка после повторов `importWithRetry` оставляет адрес прежним.
-            importWithRetry(() => import('@/utils/questCatalogUrlWrite')).then(({ buildQuestCatalogUrlParams, writeQuestCatalogUrl }) => {
+            importWithRetry(() => import('./questCatalogNarrowedModules')).then(({ buildQuestCatalogUrlParams, writeQuestCatalogUrl }) => {
                 if (cancelled) return;
                 const params = buildQuestCatalogUrlParams({ selectionId, search, viewMode });
                 rememberWrittenQuestCatalogUrl(params);

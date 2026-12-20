@@ -39,8 +39,12 @@ import { lazyWithRetry } from '@/utils/chunkReload'
 const QuestsCatalogEmptyStates = lazyWithRetry(() => import('./QuestsCatalogEmptyStates'));
 // Ряд условий и сообщение о местоположении появляются только после действия
 // посетителя (ссылки с условиями, запроса геолокации) — тоже ленивыми чанками.
-const QuestsActiveConditions = lazyWithRetry(() => import('./QuestsActiveConditions'));
-const QuestsGeoMessage = lazyWithRetry(() => import('./QuestsGeoMessage'));
+// Ряд условий грузится одним чанком с заголовком и записью адреса суженного каталога
+// (questCatalogNarrowedModules), сообщение — с запросом позиции (questCatalogGeoModules).
+const QuestsActiveConditions = lazyWithRetry(() =>
+    Promise.resolve(import('./questCatalogNarrowedModules')).then((m) => ({ default: m.QuestsActiveConditions })));
+const QuestsGeoMessage = lazyWithRetry(() =>
+    Promise.resolve(import('./questCatalogGeoModules')).then((m) => ({ default: m.QuestsGeoMessage })));
 // #4371: «Показать ещё» живёт под первой порцией сетки и нужна после действия
 // посетителя — кнопка, событие аналитики и перенос фокуса едут ленивым чанком. Чанк
 // общий с пустыми состояниями: отдельный файл вышел бы за потолок `total.maxFiles`.

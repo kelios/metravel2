@@ -1,6 +1,5 @@
 import React from 'react';
 import { useIsFocused } from 'expo-router';
-import { useTranslation } from 'react-i18next';
 
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { translate as i18nT } from '@/i18n';
@@ -59,7 +58,6 @@ export default function TripsPageSeo({
   label,
 }: TripsPageSeoProps) {
   const isFocused = useTripsRouteFocus();
-  useTranslation();
 
   if (!isFocused) return null;
 

@@ -37,7 +37,7 @@ export function useQuestCatalogHead(input: QuestCatalogHeadInput, enabled: boole
     useEffect(() => {
         if (!narrowed || builder) return undefined;
         let cancelled = false;
-        importWithRetry(() => import('./questCatalogHead')).then(({ buildQuestCatalogHead }) => {
+        importWithRetry(() => import('./questCatalogNarrowedModules')).then(({ buildQuestCatalogHead }) => {
             loadedBuilder = buildQuestCatalogHead;
             if (!cancelled) setBuilder(() => buildQuestCatalogHead);
         }, () => {});

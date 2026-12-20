@@ -321,7 +321,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             try {
                 // Оба чанка — параллельно: expo-location не ждёт загрузки модуля запроса.
                 const [{ requestQuestCatalogLocation, describeQuestLocationQuality }] = await Promise.all([
-                    import('./questCatalogLocation'),
+                    import('./questCatalogGeoModules'),
                     loadExpoLocation(),
                 ]);
                 setDescribeLocation(() => describeQuestLocationQuality);

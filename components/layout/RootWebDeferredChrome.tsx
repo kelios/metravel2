@@ -4,10 +4,12 @@ import { safeLazy } from '@/components/layout/safeLazy'
 import { getPhoneStorePlatform } from '@/utils/appInstallHint'
 import { getAppInstallSignal, subscribeAppInstallSignal } from '@/utils/appInstallSignal'
 
+// The chrome mounted on the first render shares one async chunk (rootFirstChromeModules.ts).
+const loadFirstChrome = () => Promise.resolve(import('@/components/layout/rootFirstChromeModules'))
 const NetworkStatusLazy = safeLazy(
   () =>
-    Promise.resolve(import('@/components/ui/NetworkStatus')).then((m) => {
-      const Component = m.NetworkStatus ?? (m as any).default
+    loadFirstChrome().then((m) => {
+      const Component = m.NetworkStatus
       if (!Component) throw new Error('NetworkStatus export not found')
       return { default: Component }
     }),
@@ -16,7 +18,7 @@ const NetworkStatusLazy = safeLazy(
 const FooterLazy = safeLazy(() => import('@/components/layout/Footer'), 'Footer')
 const ConsentBannerLazy = safeLazy(() => import('@/components/layout/ConsentBanner'), 'ConsentBanner')
 const WebAppRuntimeEffectsLazy = safeLazy(
-  () => import('@/components/layout/WebAppRuntimeEffects'),
+  () => loadFirstChrome().then((m) => ({ default: m.WebAppRuntimeEffects })),
   'WebAppRuntimeEffects'
 )
 // #3847: the idle chrome shares one async chunk (rootIdleChromeModules.ts).
