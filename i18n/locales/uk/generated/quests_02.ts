@@ -6,6 +6,8 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsContentPanel.ochistit_poisk_c6fc5f29": "Очистити пошук",
   "screens.tabs.QuestsContentPanel.poisk_kvestov_po_nazvaniyu_gorodu_ili_syuzhe_8ff547ba": "Пошук квестів за назвою, містом або сюжетом",
   "screens.tabs.QuestsContentPanel.poisk_po_nazvaniyu_gorodu_ili_syuzhetu_cb3eef48": "Місто, назва, сюжет",
+  "screens.tabs.QuestsContentPanel.chipsMore": "Ще теми й фільтри",
+  "screens.tabs.QuestsContentPanel.chipsBack": "На початок списку тем",
   "screens.tabs.QuestsContentPanel.pokazat_kvesty_dlya_detey_dd437d45": "Показати квести для дітей",
   "screens.tabs.QuestsContentPanel.pokazat_kvesty_na_karte_afca9878": "Показати квести на карті",
   "screens.tabs.QuestsContentPanel.pokazat_kvesty_ryadom_so_mnoy_d7a7ee55": "Показати квести поруч зі мною",

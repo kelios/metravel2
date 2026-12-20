@@ -259,7 +259,21 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
         },
         // Лента чипов уходит под край экрана (отрицательный отступ = паддинг
         // шапки): обрезанный крайний чип подсказывает, что ленту можно листать.
+        mobileChipRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+        },
+        mobileChipStepper: {
+            width: 44,
+            minHeight: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
         mobileChipScroller: {
+            flex: 1,
+            minWidth: 0,
+        },
+        mobileChipScrollerNative: {
             flexGrow: 0,
             marginHorizontal: -headerPadding,
         },

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import NavigationIcon from '@/components/layout/NavigationIcon';
@@ -148,6 +148,13 @@ function QuestsMobileToolbar({
     showResetChip,
     onResetFilters,
 }: QuestsMobileToolbarProps) {
+    const scroller = useRef<ScrollView>(null);
+    const [viewportWidth, setViewportWidth] = useState(0);
+    const [chipWidth, setChipWidth] = useState(0);
+    const [chipOffset, setChipOffset] = useState(0);
+    const hasMoreChips = Platform.OS === 'web' && viewportWidth > 0 && chipWidth > viewportWidth + 1;
+    const atEnd = chipOffset + viewportWidth >= chipWidth - 1;
+
     const kidsActive = (selectedSliceId ?? selectedCityId) === kidsFilterId;
     const bikeActive = (selectedSliceId ?? selectedCityId) === bikeFilterId;
     const nearbyActive = selectedCityId === nearbyId;
@@ -160,11 +167,17 @@ function QuestsMobileToolbar({
                 <QuestFilterToolbarActions {...{ styles, colors, viewMode, onToggleViewMode, onOpenFilterDrawer }} />
             </View>
 
+            <View style={Platform.OS === 'web' ? styles.mobileChipRow : undefined}>
             <ScrollView
+                ref={scroller}
                 horizontal
+                onLayout={Platform.OS === 'web' ? (event) => setViewportWidth(event.nativeEvent.layout.width) : undefined}
+                onContentSizeChange={Platform.OS === 'web' ? (width) => setChipWidth(width) : undefined}
+                onScroll={Platform.OS === 'web' ? (event) => setChipOffset(event.nativeEvent.contentOffset.x) : undefined}
+                scrollEventThrottle={32}
                 showsHorizontalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
-                style={styles.mobileChipScroller}
+                style={Platform.OS === 'web' ? styles.mobileChipScroller : styles.mobileChipScrollerNative}
                 contentContainerStyle={styles.mobileChipScrollerContent}
                 testID="quests-mobile-chips"
             >
@@ -223,6 +236,18 @@ function QuestsMobileToolbar({
                 />
                 {sortChips}
             </ScrollView>
+            {hasMoreChips && (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={i18nT(atEnd ? 'quests:screens.tabs.QuestsContentPanel.chipsBack' : 'quests:screens.tabs.QuestsContentPanel.chipsMore')}
+                    onPress={() => scroller.current?.scrollTo({ x: atEnd ? 0 : chipOffset + Math.max(1, viewportWidth - 44), animated: true })}
+                    style={styles.mobileChipStepper}
+                    testID="quests-mobile-chips-step"
+                >
+                    <Feather name={atEnd ? 'chevrons-left' : 'chevron-right'} size={18} color={colors.text} />
+                </Pressable>
+            )}
+            </View>
         </View>
     );
 }
