@@ -24,7 +24,8 @@ const mockManifestActivities = manifestToGameActivities({
   }],
   collections: [{ id: 'book', title: 'Книжка', sheetCount: 4, pdfUrl: '/book.pdf' }],
 }, [{ id: 'sheet', travelId: 7, placeTitle: 'Замок', previewUrl: '/sheet.webp', pdfUrl: '/sheet.pdf' }])
-let mockCatalog: { data: GameActivity[] | undefined; isError: boolean; isPending: boolean; refetch: jest.Mock }
+let mockCatalog: { data: GameActivity[] | undefined; isError: boolean; isPending: boolean; complete?: boolean; refetch: jest.Mock }
+const mockCatalogArgs: unknown[][] = []
 
 jest.mock('@/i18n/format', () => ({ ...jest.requireActual('@/i18n/format'), getActiveLocale: () => mockLocale }))
 
@@ -42,7 +43,12 @@ jest.mock('@/components/ui/LinkPressable', () => ({ href, children }: { href: st
   return require('react').createElement('a', { href }, children)
 })
 jest.mock('@/hooks/useHydrationReady', () => ({ useHydrationReady: () => true }))
-jest.mock('@/components/games/useGameActivities', () => ({ useGameCatalog: () => mockCatalog }))
+jest.mock('@/components/games/useGameActivities', () => ({
+  useGameCatalog: (...args: unknown[]) => {
+    mockCatalogArgs.push(args)
+    return mockCatalog
+  },
+}))
 jest.doMock('@/components/games/GamesPdfButton', () => () => null)
 const mockQuizSections: { quizzes: GameActivity[] }[] = []
 jest.doMock('@/components/games/RoadQuizSection', () => (props: (typeof mockQuizSections)[number]) => {
@@ -66,7 +72,8 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
-  mockCatalog = { data: mockManifestActivities, isError: false, isPending: false, refetch: jest.fn() }
+  mockCatalog = { data: mockManifestActivities, isError: false, isPending: false, complete: true, refetch: jest.fn() }
+  mockCatalogArgs.length = 0
 })
 
 afterEach(() => {
@@ -177,4 +184,22 @@ it('shows the loading line and no sections while the catalog is being read (#426
   expect(testDom.screen.getByText(translate('gamesStatic:loading'))).toBeTruthy()
   expect(testDom.screen.queryByRole('alert')).toBeNull()
   expect(mockQuizSections).toHaveLength(0)
+})
+
+it('lists the manifest games without waiting for a slow catalog, and offers «continue» only on the full list (#4306)', () => {
+  progressStore.getState().saveDeckView('guest', 'deck:adults', '/adults.json', 'round')
+  mockCatalog = { data: mockManifestActivities, isError: false, isPending: false, complete: false, refetch: jest.fn() }
+  const { rerender } = testDom.render(createElement(WalkGamesScreen))
+
+  expect(mockCatalogArgs.at(-1)).toEqual([{ manifestFirst: true }])
+  expect(testDom.screen.queryByText(translate('gamesStatic:loading'))).toBeNull()
+  expect(mockQuizSections.at(-1)!.quizzes.map(quiz => quiz.id)).toEqual(['quiz-poland'])
+  // Редакция записи ещё может смениться с приходом каталога: метки «Продолжить» пока нет.
+  expect(testDom.screen.queryByRole('link', { name: /Продолжить игру/ })).toBeNull()
+  expect(mockDeckPanels.at(-1)).toMatchObject({ resumable: false })
+
+  mockCatalog = { ...mockCatalog, complete: true }
+  rerender(createElement(WalkGamesScreen))
+  expect(testDom.screen.getByRole('link', { name: 'Продолжить игру: Город на двоих' })).toBeTruthy()
+  expect(mockDeckPanels.at(-1)).toMatchObject({ resumable: true })
 })

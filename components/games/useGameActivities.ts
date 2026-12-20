@@ -28,8 +28,15 @@ function useContentLanguage(): string {
  * Каталог занятий: записи каталога `GET /api/games/activities/` и манифест первого выпуска
  * одним списком. Каталог недоступен или пуст — остаются занятия манифеста; недоступен
  * манифест — занятия каталога. Ошибка — только когда показать нечего.
+ *
+ * `manifestFirst` (#4306) — для списка без раундов (хаб `/games`): занятия манифеста видны,
+ * как только прочитан манифест, а записи каталога вливаются с его ответом. Двойник встаёт на
+ * место записи манифеста под тем же адресом (`id`), поэтому карточки и ссылки не меняются.
+ * Без флага список ждёт оба источника: страница занятия держит на нём раунд, и подмена записи
+ * манифеста записью каталога сменила бы редакцию (`gameEditionKey`) и сбросила начатый раунд.
+ * `complete` — оба источника ответили; до этого список предварительный.
  */
-export function useGameCatalog() {
+export function useGameCatalog({ manifestFirst = false }: { manifestFirst?: boolean } = {}) {
   const lang = useContentLanguage()
   const manifest = useGamesMediaManifest()
   const catalog = useQuery({
@@ -46,19 +53,21 @@ export function useGameCatalog() {
   const settled = !manifest.isPending && !catalog.isPending
   const manifestData = manifest.data
   const catalogData = catalog.data
+  // Манифест прочитан, каталог ещё в пути: предварительный список из одного манифеста.
+  const early = manifestFirst && !settled && !manifest.isPending && !!manifestData
   // Пустой каталог без манифеста — не «игр нет», а сбой: манифест первого выпуска не прочитан.
   const isError = settled && !manifestData && !catalogData?.length
   const data = useMemo(() => {
-    if (!settled || isError) return undefined
-    return mergeGameActivities(manifestData ? manifestToGameActivities(manifestData) : [], catalogData ?? [])
-  }, [settled, isError, manifestData, catalogData])
+    if ((!settled && !early) || isError) return undefined
+    return mergeGameActivities(manifestData ? manifestToGameActivities(manifestData) : [], settled ? catalogData ?? [] : [])
+  }, [settled, early, isError, manifestData, catalogData])
   const refetchManifest = manifest.refetch
   const refetchCatalog = catalog.refetch
   const refetch = useCallback(() => {
     void refetchManifest()
     void refetchCatalog()
   }, [refetchManifest, refetchCatalog])
-  return { data, isPending: !settled, isError, refetch }
+  return { data, isPending: !settled && !early, isError, complete: settled, refetch }
 }
 
 /** Занятие с содержанием и привязками по его адресу. `data: null` — занятие этой сборке недоступно. */

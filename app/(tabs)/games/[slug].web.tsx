@@ -2,6 +2,8 @@ import type { ImmutableRequest } from 'expo-server'
 import { useLoaderData, useLocalSearchParams } from 'expo-router'
 
 import GameActivityScreen from '@/components/games/GameActivityScreen'
+import { parseGameActivitySlug } from '@/components/games/gameActivityAddress'
+import { gameActivityNotFoundMarker } from '@/components/games/gameActivityNotFound'
 import type { GameActivityLoaderPayload } from '@/components/games/gameActivityRouteLoader'
 
 export { default as ErrorBoundary } from '@/components/ui/LoaderScreenErrorBoundary'
@@ -18,6 +20,13 @@ function LoaderGameActivity({ slug }: { slug: string | string[] | undefined }) {
 
 export default function GameActivityRoute() {
   const { slug } = useLocalSearchParams<{ slug?: string | string[] }>()
+  // #4391: сегмент, который занятием быть не может (`/games/Kids`, `/games/foo_bar`, рубрика), —
+  // «не найдено» без запроса loader'а. Шлюз и loader пропускают только `[a-z0-9-]`: такой запрос
+  // ушёл бы в общую 404-оболочку, и `useLoaderData` оставил бы пустой экран. То же дерево рисует
+  // оболочка `games/[slug].html` (её `slug` — «[slug]», тоже не занятие).
+  if (!parseGameActivitySlug(slug)) {
+    return <GameActivityScreen key={String(slug)} slug={slug} loaderData={gameActivityNotFoundMarker(slug)} />
+  }
   return process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR === 'true'
     ? <LoaderGameActivity key={String(slug)} slug={slug} />
     : <GameActivityScreen key={String(slug)} slug={slug} loaderData={null} />

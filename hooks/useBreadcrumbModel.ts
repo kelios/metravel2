@@ -6,6 +6,7 @@ import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Travel } from '@/types/types';
 import { HEADER_NAV_ITEMS } from '@/constants/headerNavigation';
 import { COLLECTION_PATHS, hasListFilterQuery, needsGlobalBackAffordance } from '@/components/layout/topLevelSections';
+import { useActiveScreenHeader } from '@/components/layout/ScreenHeaderContext';
 import { articleQueryOptions } from '@/api/articleQueries';
 import { consumePreloadedTravel } from '@/hooks/useTravelDetails';
 // #1552: крошки живут в шапке КАЖДОГО маршрута, поэтому статический импорт
@@ -402,6 +403,19 @@ export function useBreadcrumbModel(): BreadcrumbModel {
     })?.countryName || '';
   }, [activeLocale, questCountryAlias, questsForLocationCrumb]);
 
+  // #4392: название занятия на `/games/<slug>` — заголовок, который объявил экран занятия
+  // (`GameActivityScreen` → `useScreenHeader`, тот же текст, что в его h1). Экран собирает его
+  // из загруженного `GameActivity` на языке интерфейса, а крошка игровой код и каталог в чанк
+  // шапки не тянет. Сервер и первый клиентский рендер видят `null` (`getServerSnapshot`), поэтому
+  // до объявления крошка — нейтральный раздел «Игры и викторины» (`gamesStatic:title`), как и
+  // пока данных нет или занятие не найдено.
+  const activeScreenHeader = useActiveScreenHeader();
+  const isGameActivityPath = useMemo(() => {
+    const parts = resolvedPathname ? resolvedPathname.split('/').filter(Boolean) : [];
+    return parts.length === 2 && parts[0] === 'games';
+  }, [resolvedPathname]);
+  const gameActivityTitle = isGameActivityPath ? activeScreenHeader?.title ?? '' : '';
+
   // Article title from API (for header/breadcrumbs on /article/[id] pages — F-19)
   const articleParamForBreadcrumb = useMemo(() => {
     const p = resolvedPathname;
@@ -768,6 +782,26 @@ export function useBreadcrumbModel(): BreadcrumbModel {
       };
     }
 
+    // #4392: страница занятия — «Игры и викторины › <название>»; название не угадывается из
+    // slug («Quiz Belarus»). Пока экран его не объявил (загрузка, «не найдено», серверный HTML),
+    // остаётся одна крошка раздела.
+    if (isGameActivityPath) {
+      const gamesLabel = i18nT('gamesStatic:title');
+      const title = gameActivityTitle && gameActivityTitle !== gamesLabel ? truncateLabel(gameActivityTitle) : '';
+      const items: BreadcrumbModelItem[] = [
+        { label: gamesLabel, path: '/games' },
+        ...(title ? [{ label: title, path: p }] : []),
+      ];
+      return {
+        items,
+        depth: items.length + 1,
+        currentTitle: title || gamesLabel,
+        pageContextTitle: gamesLabel,
+        backToPath: '/games',
+        showBreadcrumbs: true,
+      };
+    }
+
     // Static /quests/<segment> landings that are not cities — without this the
     // city branch below titleizes the raw segment into «Scenario».
     if (p === '/quests/scenario') {
@@ -918,7 +952,7 @@ export function useBreadcrumbModel(): BreadcrumbModel {
       backToPath,
       showBreadcrumbs: computed.length >= 1,
     };
-  }, [activeLocale, t, booksBackHref, bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData, recoveryShellReady, loginRedirectParam, loginIntentParam, loginSubjectParam, loginChooseParam, loginModeParam, loginRawRecoverySearch]);
+  }, [activeLocale, t, booksBackHref, bookJobTitle, exportNavigationTitle, profileNavigationTitle, resolvedPathname, hasFilterQuery, normalizedReturnToParam, travelData, travelSlug, questApiTitle, questDetailRoute, questCityName, isGameActivityPath, gameActivityTitle, questCountryName, userProfileName, articleTitle, plannedTripData, publicTripData, recoveryShellReady, loginRedirectParam, loginIntentParam, loginSubjectParam, loginChooseParam, loginModeParam, loginRawRecoverySearch]);
 }
 
 export default useBreadcrumbModel;

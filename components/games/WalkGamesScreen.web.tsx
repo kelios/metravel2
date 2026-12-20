@@ -123,9 +123,12 @@ export default function WalkGamesScreen() {
   const title = t('gamesStatic:title')
   useScreenHeader({ title })
   const bottom = useScrollBottomPadding(spacing.lg)
-  const { data: activities, isError, isPending, refetch } = useGameCatalog()
+  // #4306: на хабе раундов нет (они на `/games/<slug>`), поэтому занятия манифеста видны сразу,
+  // а каталог вливается с ответом. «Продолжить игру» сверяет редакцию записи — только по полному
+  // списку, иначе метка мигнула бы у колоды, чей двойник ещё в пути.
+  const { data: activities, isError, isPending, complete, refetch } = useGameCatalog({ manifestFirst: true })
   const data = useMemo(() => activities && groupCatalog(activities), [activities])
-  const resumable = useResumableDecks(data?.decks)
+  const resumable = useResumableDecks(complete ? data?.decks : undefined)
   const resumableDeck = data?.decks.find(deck => resumable.includes(deck.id))
   const showContentLanguageNote = getActiveLocale() !== GAMES_CONTENT_LOCALE
   // #4296: SSR-заголовок `/games` не переживает клиентский переход — head ставит экран из той же записи.

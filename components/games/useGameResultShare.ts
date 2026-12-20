@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Platform } from 'react-native'
 
 import { translate as i18nT } from '@/i18n'
 import {
@@ -22,8 +23,18 @@ export function gameStampMark(activity: Pick<GameActivity, 'countryCodes' | 'tit
   return activity.countryCodes[0] ?? activity.title.split(/\s+/)[0]?.slice(0, 6) ?? ''
 }
 
+/**
+ * `utm_source` ссылки «Поделиться результатом» (#4392). В приложениях — `native`: системный лист
+ * шаринга, как у достижений и адвента. На сайте конечный канал неизвестен (Web Share API или
+ * копирование, `shareOrCopy`) — `share`, как у результата квеста (`QUEST_RESULT_UTM_SOURCE`,
+ * `utils/questResultShare.ts`); `utm_medium` у обоих — `referral` (`getShareUtmMedium`).
+ */
+export function gameShareChannel(os: string = Platform.OS): 'native' | 'share' {
+  return os === 'web' ? 'share' : 'native'
+}
+
 /** Адрес занятия с UTM шаринга: `utm_campaign=game_<slug>`. */
-export function gameShareUrl(activity: Pick<GameActivity, 'id'>, channel = 'native'): string {
+export function gameShareUrl(activity: Pick<GameActivity, 'id'>, channel: string = gameShareChannel()): string {
   let url = buildCanonicalUrl(`/games/${activity.id}`)
   url = appendQueryParam(url, 'utm_source', channel)
   url = appendQueryParam(url, 'utm_medium', getShareUtmMedium(channel))

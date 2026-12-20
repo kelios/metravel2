@@ -117,3 +117,117 @@ test('@smoke the old quiz address replaces itself with the quiz address at 390px
     await expect(page).not.toHaveURL(/quiz=poland/)
   } finally { await context.close() }
 })
+
+/**
+ * #4391: адрес с заглавными буквами или чужими символами — «Такой игры нет», а не пустой экран.
+ * Маршрут ставит маркер «не найдено» сам и loader не зовёт. Ошибку гидрации #418 проверяем, только
+ * когда документ — оболочка страницы игры (`games/[slug].html`: локальный сервер, а на проде — после
+ * выката бэкенд-карточки #4395). Пока прод-шлюз отдаёт на такой адрес общую оболочку «Страница не
+ * найдена», клиент перерисовывает чужое дерево, и #418 там от фронта не зависит: тест это отмечает.
+ */
+const HYDRATION_ERROR = /Minified React error #418\b|Hydration failed|did not match/i
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  const mobile = viewport.width === 390
+  for (const address of ['/games/Kids', '/games/QUIZ-BELARUS']) {
+    test(`@smoke ${address} shows «no such game» instead of an empty screen at ${viewport.width}px (#4391)`, async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ baseURL, ...viewportProfile(viewport, mobile) })
+      try {
+        await setup(context)
+        const page = await context.newPage()
+        const hydrationErrors: string[] = []
+        page.on('console', message => { if (message.type() === 'error' && HYDRATION_ERROR.test(message.text())) hydrationErrors.push(message.text()) })
+        page.on('pageerror', error => { if (HYDRATION_ERROR.test(error.message)) hydrationErrors.push(error.message) })
+        const loaderRequests: string[] = []
+        page.on('request', request => { if (request.url().includes('/_expo/loaders/')) loaderRequests.push(request.url()) })
+
+        const response = await page.goto(address, { waitUntil: 'domcontentloaded' })
+        const documentHtml = (await response?.text()) ?? ''
+        const notFound = page.getByTestId('game-not-found')
+        await expect(notFound).toBeVisible()
+        await expect(notFound.getByRole('heading', { level: 1, name: 'Такой игры нет' })).toBeVisible()
+        await expect(notFound.getByRole('link', { name: 'Все игры в дорогу' })).toHaveAttribute('href', '/games')
+        await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute('content', /noindex/)
+        // Сегмент вне формата адреса loader'а не спрашивает: шлюз отдал бы на него чужую 404.
+        expect(loaderRequests.filter(url => url.includes('/games/'))).toEqual([])
+        // Шапка и крошка не повторяют сырой адрес (на проде шапка показывала «Kids»).
+        await expect(page.getByText(address.split('/').at(-1)!, { exact: true })).toHaveCount(0)
+
+        if (documentHtml.includes('data-testid="game-not-found"')) {
+          expect(hydrationErrors, hydrationErrors.join('\n')).toEqual([])
+        } else {
+          test.info().annotations.push({
+            type: 'depends-on',
+            description: '#4395: документ — общая оболочка «Страница не найдена», а не games/[slug].html; проверка #418 пропущена',
+          })
+        }
+      } finally { await context.close() }
+    })
+  }
+}
+
+// #4392: крошка — название игры, а не slug по словам («Quiz Poland»).
+test('@smoke the breadcrumb of a game page names the game, not its address, at 1440px (#4392)', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 1440, height: 900 }, false) })
+  try {
+    await setup(context)
+    const page = await context.newPage()
+    await page.goto('/games/quiz-poland', { waitUntil: 'domcontentloaded' })
+    const bar = page.getByTestId('header-context-bar')
+    await expect(bar).toContainText('Польша')
+    await expect(bar).toContainText('Игры и викторины')
+    await expect(bar).not.toContainText(/Quiz Poland/i)
+  } finally { await context.close() }
+})
+
+// #4392: после перехода хаб → игра скринридер видит ровно один h1 (хаб скрыт, строка шапки — не h1).
+test('@smoke one main heading for a screen reader after moving from the hub to a game at 390px (#4392)', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 390, height: 844 }, true) })
+  try {
+    await setup(context)
+    const page = await context.newPage()
+    await page.goto('/games', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+    await page.getByRole('link', { name: /Польша/ }).first().click()
+    await expect(page).toHaveURL(/\/games\/quiz-poland/)
+    await expect(page.getByRole('button', { name: 'Играть онлайн', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Польша')
+    // Раунд: h1 — строка раунда; строка шапки остаётся подписью.
+    await page.getByRole('button', { name: 'Играть онлайн', exact: true }).click()
+    await page.getByRole('button', { name: 'Понятно', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Вопрос о Польше 1', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+  } finally { await context.close() }
+})
+
+// #4392: «Поделиться результатом» на сайте — без метки приложения `utm_source=native`.
+test('@smoke the result share link on the site carries utm_source=share, not native, at 390px (#4392)', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 390, height: 844 }, true) })
+  try {
+    await setup(context)
+    await context.addInitScript(() => {
+      const shared: unknown[] = []
+      Object.defineProperty(window, '__gameShares', { value: shared })
+      // Файл картинки «не поддерживается»: ссылка уходит в `navigator.share` текстом и адресом.
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: (data?: { files?: unknown }) => !data?.files })
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async (data: unknown) => { shared.push(data) } })
+    })
+    const page = await context.newPage()
+    await page.goto('/games/quiz-poland', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Играть онлайн', exact: true }).click()
+    await page.getByRole('button', { name: 'Понятно', exact: true }).click()
+    for (let question = 1; question <= 3; question++) {
+      await page.getByRole('button', { name: 'Каменная соль', exact: true }).click()
+      await page.getByRole('button', { name: question === 3 ? 'Посмотреть результат' : 'Следующий вопрос' }).click()
+    }
+    await page.getByRole('button', { name: 'Поделиться результатом' }).click()
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __gameShares: unknown[] }).__gameShares.length)).toBe(1)
+    const shared = await page.evaluate(() => (window as unknown as { __gameShares: { url?: string; text?: string }[] }).__gameShares[0])
+    const url = new URL(shared.url ?? String(shared.text).split('\n').at(-1) ?? '')
+    expect(url.pathname).toBe('/games/quiz-poland')
+    expect(url.searchParams.get('utm_source')).toBe('share')
+    expect(url.searchParams.get('utm_medium')).toBe('referral')
+    expect(url.searchParams.get('utm_campaign')).toBe('game_quiz-poland')
+  } finally { await context.close() }
+})

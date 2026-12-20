@@ -22,7 +22,9 @@ const mockSeo: Record<string, unknown>[] = []
 const mockPdf: Record<string, unknown>[] = []
 const mockRouteTasks: { travelId: number; points: unknown }[] = []
 const mockReport = jest.fn()
+const mockHeaders: { title: string; titleInContent?: boolean }[] = []
 let mockParams: Record<string, string> = {}
+const mockCatalogArgs: unknown[][] = []
 let mockCatalog: { data: GameActivity[] | undefined; isPending: boolean; isError: boolean; refetch: jest.Mock }
 
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, router: { push: jest.fn(), replace: jest.fn() } }))
@@ -30,7 +32,12 @@ jest.mock('@/components/seo/LazyInstantSEO', () => (props: Record<string, unknow
   mockSeo.push(props)
   return null
 })
-jest.mock('@/components/layout/ScreenHeaderContext', () => ({ useScreenHeader: () => undefined }))
+jest.mock('@/components/layout/ScreenHeaderContext', () => ({
+  useScreenHeader: (config: { title: string; titleInContent?: boolean }) => {
+    mockHeaders.push(config)
+    return config
+  },
+}))
 jest.mock('@/components/layout/bottomChromeInset', () => ({
   ...jest.requireActual('@/components/layout/bottomChromeInset'),
   useScrollBottomPadding: () => 0, asBottomDimension: (value: number) => value,
@@ -59,7 +66,10 @@ jest.mock('@/components/games/gameActivityApi', () => ({
   reportGameActivityEvent: (...args: unknown[]) => mockReport(...args),
 }))
 jest.mock('@/components/games/useGameActivities', () => ({
-  useGameCatalog: () => mockCatalog,
+  useGameCatalog: (...args: unknown[]) => {
+    mockCatalogArgs.push(args)
+    return mockCatalog
+  },
   useGameActivity: () => ({ data: undefined, isPending: false, isError: true }),
   useRoadQuiz: () => ({ data: { title: 'Польша', locale: 'ru', questions: [{ id: 'one', prompt: 'Столица?', choices: [{ id: 'a', label: 'Варшава' }, { id: 'b', label: 'Краков' }], correctChoiceId: 'a' }] } }),
   useWalkCards: () => ({ data: [{ title: 'Первая', body: 'Найдите дверь' }, { title: 'Финал', body: 'Расскажите' }], isError: false, isFetching: false, refetch: jest.fn() }),
@@ -93,6 +103,8 @@ afterEach(() => {
   mockPdf.length = 0
   mockRouteTasks.length = 0
   mockReport.mockReset()
+  mockHeaders.length = 0
+  mockCatalogArgs.length = 0
 })
 
 const show = (slug: string, loaderData: import('@/components/games/gameActivityRouteLoader').GameActivityLoaderPayload = null) => {
@@ -179,4 +191,104 @@ it('shows a visible «not found» marker with noindex and a way to all games', (
 it('treats a reserved word as «not found» on the client too', () => {
   show('kids')
   expect(testDom.screen.getByTestId('game-not-found')).toBeTruthy()
+})
+
+it.each(['Kids', 'QUIZ-BELARUS', 'foo_bar'])('shows «not found» for %s with a header that does not echo the address (#4391)', (segment) => {
+  const { container } = show(segment, { kind: 'not_found', slug: segment })
+  expect(testDom.screen.getByTestId('game-not-found')).toBeTruthy()
+  // Заголовок шапки (и крошка, которая его читает) — «Игры», как в оболочке `games/[slug].html`.
+  expect(mockHeaders.at(-1)?.title).toBe('gamesStatic:title')
+  expect(container.textContent).not.toContain(segment)
+})
+
+// #4392: на телефоне строка шапки — h1, только если h1 нет в содержании страницы (`titleInContent`).
+describe('one main heading for a screen reader in every page state (#4392)', () => {
+  const h1Count = () => testDom.screen.queryAllByRole('heading', { level: 1 }).length
+
+  it('leaves the main heading to the header row while the page has none', () => {
+    mockCatalog = { data: undefined, isPending: true, isError: false, refetch: jest.fn() }
+    show('quiz-poland')
+    expect(h1Count()).toBe(0)
+    expect(mockHeaders.at(-1)).toMatchObject({ title: 'gamesStatic:title', titleInContent: false })
+  })
+
+  it('moves it into the page for the description, the driver notice gap and the round', () => {
+    const { screen, fireEvent } = testDom
+    show('quiz-poland')
+    expect(h1Count()).toBe(1)
+    expect(mockHeaders.at(-1)).toMatchObject({ titleInContent: true })
+
+    // Предупреждение водителю h1 не рисует — строка шапки снова главный заголовок.
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:play' }))
+    expect(screen.getByTestId('game-driver-notice')).toBeTruthy()
+    expect(h1Count()).toBe(0)
+    expect(mockHeaders.at(-1)).toMatchObject({ titleInContent: false })
+
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:safetyOk' }))
+    expect(screen.getByTestId('game-round')).toBeTruthy()
+    expect(h1Count()).toBe(1)
+    expect(mockHeaders.at(-1)).toMatchObject({ titleInContent: true })
+  })
+
+  it('keeps it in the page on «not found»', () => {
+    show('no-such-game', { kind: 'not_found', slug: 'no-such-game' })
+    expect(h1Count()).toBe(1)
+    expect(mockHeaders.at(-1)).toMatchObject({ titleInContent: true })
+  })
+})
+
+// #4306: каталог отвечает через несколько секунд после того, как раунд уже открыт по данным
+// loader'а. Страница ждёт оба источника (без `manifestFirst`) и держит раунд на той же записи:
+// ни перемонтирования, ни сброса начатого раунда.
+describe('an open round survives a catalog that answers seconds later (#4306)', () => {
+  const pending = () => ({ data: undefined, isPending: true, isError: false, refetch: jest.fn() })
+  const fromCatalog = (id: string): GameActivity => ({ ...byId(id), origin: 'api', edition: 3 })
+
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
+  const arrive = (rerender: (ui: React.ReactElement) => void, activity: GameActivity, client: InstanceType<typeof QueryClient>) => {
+    testDom.act(() => { jest.advanceTimersByTime(3_000) })
+    mockCatalog = { data: [...catalog.filter(item => item.id !== activity.id), { ...activity }], isPending: false, isError: false, refetch: jest.fn() }
+    rerender(createElement(QueryClientProvider, { client }, createElement(GameActivityScreen, { slug: activity.id, loaderData: { kind: 'activity', activity } })))
+  }
+
+  it('keeps an answered quiz question', () => {
+    const quiz = fromCatalog('quiz-poland')
+    mockCatalog = pending()
+    const { screen, fireEvent } = testDom
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { rerender } = testDom.render(createElement(QueryClientProvider, { client },
+      createElement(GameActivityScreen, { slug: quiz.id, loaderData: { kind: 'activity', activity: quiz } })))
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:play' }))
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:safetyOk' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
+    const round = screen.getByTestId('game-round')
+    expect(screen.queryByRole('button', { name: 'Варшава' })).toBeNull()
+
+    arrive(rerender, quiz, client)
+
+    expect(screen.getByTestId('game-round')).toBe(round)
+    expect(screen.queryByRole('button', { name: 'Варшава' })).toBeNull()
+    expect(mockReport.mock.calls.filter(([, event]) => event === 'open')).toHaveLength(1)
+    // Страница не берёт предварительный список хаба: запись манифеста сменила бы редакцию.
+    expect(mockCatalogArgs.every(args => !(args[0] as { manifestFirst?: boolean } | undefined)?.manifestFirst)).toBe(true)
+  })
+
+  it('keeps the card of an open deck', () => {
+    const deck = fromCatalog('gorodskie-sledopyty')
+    mockCatalog = pending()
+    const { screen, fireEvent } = testDom
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { rerender } = testDom.render(createElement(QueryClientProvider, { client },
+      createElement(GameActivityScreen, { slug: deck.id, loaderData: { kind: 'activity', activity: deck } })))
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:play' }))
+    const card = screen.getByTestId('walk-game-active-card')
+    const text = card.textContent
+
+    arrive(rerender, deck, client)
+
+    expect(screen.getByTestId('walk-game-active-card')).toBe(card)
+    expect(screen.getByTestId('walk-game-active-card').textContent).toBe(text)
+  })
 })

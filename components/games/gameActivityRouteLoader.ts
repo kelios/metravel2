@@ -6,7 +6,7 @@ import { fetchPublicRouteJsonResponse, publicRouteError } from '@/utils/ssr/fetc
 import { memoizePublicRouteData, type PublicRouteRequest } from '@/utils/ssr/publicRouteData'
 import { manifestToGameActivities, parseGameActivityDetail, type GameActivity } from './gameActivity'
 import { parseGameActivitySlug } from './gameActivityAddress'
-import type { GameActivityNotFound } from './gameActivityNotFound'
+import { gameActivityNotFoundMarker, type GameActivityNotFound } from './gameActivityNotFound'
 import { parseColoringSheets, parseGamesMediaManifest } from './gamesMedia'
 
 export { isGameActivityNotFound, type GameActivityNotFound } from './gameActivityNotFound'
@@ -84,11 +84,10 @@ export async function loadGameActivityRoute(
 ): Promise<GameActivityLoaderPayload> {
   if (!request || process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR !== 'true') return null
   const slug = parseGameActivitySlug(params.slug)
-  const raw = Array.isArray(params.slug) ? params.slug[0] : params.slug
   // Зарезервированное слово или чужой формат — не занятие: источники не спрашиваем.
   const payload: GameActivityLoaderPayload = slug
     ? await resolveGameActivityRoute(request, slug)
-    : { kind: 'not_found', slug: typeof raw === 'string' ? raw.slice(0, 100) : '' }
+    : gameActivityNotFoundMarker(params.slug)
   if (payload?.kind === 'not_found' && !isClientLoaderDataRequest(request)) throw publicRouteError(404)
   return payload
 }

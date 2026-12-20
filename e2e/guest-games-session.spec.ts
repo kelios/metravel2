@@ -110,7 +110,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(progress(0)).toBeVisible()
       const first = await title.innerText()
       await click('Przejdź do finału')
-      await expect(deck.getByRole('button', { name: 'Zakończ grę', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Zakończ grę', exact: true })).toBeVisible()
       await click('Wróć do zadań')
       await expect(title).toHaveText(first)
       await expect(progress(0)).toBeVisible()

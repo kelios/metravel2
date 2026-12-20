@@ -8,10 +8,13 @@ import { queryKeys } from '@/api/queryKeys';
 import { questsListQueryOptions } from '@/hooks/questsListQuery';
 import { i18n } from '@/i18n';
 import { restoreWindowStubs, stubWindowProperty } from '../helpers/windowStubs';
+import { resetScreenHeaderForTests, useScreenHeader } from '@/components/layout/ScreenHeaderContext';
 
 jest.mock('expo-router', () => ({
   usePathname: jest.fn(),
   useLocalSearchParams: jest.fn(),
+  // Экран объявляет шапку в фокусе (`useScreenHeader`); в тесте фокус — монтирование.
+  useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual('react').useEffect(effect, [effect]),
 }));
 
 jest.mock('@/api/travelDetailsQueries', () => ({
@@ -61,6 +64,7 @@ describe('useBreadcrumbModel', () => {
 
   afterEach(() => {
     restoreWindowStubs();
+    resetScreenHeaderForTests();
   });
 
   beforeEach(() => {
@@ -901,6 +905,48 @@ describe('useBreadcrumbModel', () => {
     });
 
     expect(result.current.currentTitle).not.toBe('Offline');
+  });
+
+  // #4392: крошка страницы занятия — название, которое объявил экран занятия, а не slug по словам.
+  it('names a game page after the title its screen declares and stays on the neutral games crumb until then', async () => {
+    const games = i18n.t('gamesStatic:title');
+    usePathname.mockReturnValue('/games/quiz-belarus');
+    useLocalSearchParams.mockReturnValue({ slug: 'quiz-belarus' });
+    // Загрузка, серверный HTML и первый клиентский рендер: шапку ещё никто не объявил.
+    const before = await renderHook(() => useBreadcrumbModel(), { wrapper });
+    expect(before.result.current.items).toEqual([{ label: games, path: '/games' }]);
+    expect(before.result.current.currentTitle).toBe(games);
+    expect(before.result.current.backToPath).toBe('/games');
+    expect(JSON.stringify(before.result.current)).not.toMatch(/Quiz Belarus/i);
+    await before.unmount();
+
+    const { result } = await renderHook(() => {
+      useScreenHeader({ title: 'Беларусь', titleInContent: true });
+      return useBreadcrumbModel();
+    }, { wrapper });
+    await waitFor(() => {
+      expect(result.current.items).toEqual([
+        { label: games, path: '/games' },
+        { label: 'Беларусь', path: '/games/quiz-belarus' },
+      ]);
+    });
+    expect(result.current.currentTitle).toBe('Беларусь');
+    expect(result.current.backToPath).toBe('/games');
+  });
+
+  it('keeps one neutral games crumb on a game page that is not found', async () => {
+    const games = i18n.t('gamesStatic:title');
+    usePathname.mockReturnValue('/games/QUIZ-BELARUS');
+    useLocalSearchParams.mockReturnValue({ slug: 'QUIZ-BELARUS' });
+    const { result } = await renderHook(() => {
+      // «Не найдено» объявляет шапкой название раздела.
+      useScreenHeader({ title: games, titleInContent: true });
+      return useBreadcrumbModel();
+    }, { wrapper });
+
+    await waitFor(() => expect(result.current.currentTitle).toBe(games));
+    expect(result.current.items).toEqual([{ label: games, path: '/games' }]);
+    expect(JSON.stringify(result.current)).not.toMatch(/QUIZ|Quiz/);
   });
 
   it('exports default hook alias for module interop stability', () => {

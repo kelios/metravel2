@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
-import { Body, Heading } from '@/components/ui/Typography'
+import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import GamePageHeading from './GamePageHeading'
 import type { GameActivity } from './gameActivity'
 import { gameActivityConditions, gameActivityRules, gameActivityTitle } from './gameActivityText'
 
@@ -55,7 +56,7 @@ export default function GameIntro({ activity, children }: { activity: GameActivi
   return (
     <View style={styles.intro} testID="game-intro">
       <GameCover activity={activity} />
-      <Heading level={1} lang={title.lang}>{title.text}</Heading>
+      <GamePageHeading lang={title.lang}>{title.text}</GamePageHeading>
       {conditions !== '' && <Body muted>{conditions}</Body>}
       {about.text !== '' && <Body lang={about.lang}>{about.text}</Body>}
       {children ? <View style={styles.actions}>{children}</View> : null}

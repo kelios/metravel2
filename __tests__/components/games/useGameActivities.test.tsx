@@ -141,6 +141,59 @@ describe('game catalog from the API with the manifest as a fallback (#4267)', ()
   })
 })
 
+// #4306: на хабе раундов нет — список манифеста виден, не дожидаясь медленного каталога.
+describe('manifest first on the hub, the catalog merged when it answers (#4306)', () => {
+  const slowCatalog = () => {
+    let answer: (value: unknown) => void = () => undefined
+    mockApiGet.mockReturnValue(new Promise(resolve => { answer = resolve }))
+    return (body: unknown) => answer(body)
+  }
+
+  it('shows the manifest games before a slow catalog and keeps their addresses after it', async () => {
+    const answer = slowCatalog()
+    mediaFiles({ '/travel-games-media/manifest.json': manifest })
+    const { result } = await renderHook(() => useGameCatalog({ manifestFirst: true }), { wrapper })
+
+    await waitFor(() => expect(result.current.data).toBeDefined())
+    expect(result.current).toMatchObject({ isPending: false, isError: false, complete: false })
+    expect(ids(result.current.data)).toEqual(['manifest:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha'])
+
+    answer(page([born, card]))
+    await waitFor(() => expect(result.current.complete).toBe(true))
+    // Двойник встал на место записи манифеста под тем же адресом; новая игра каталога — в списке.
+    expect(ids(result.current.data)).toEqual([
+      'api:viktorina-litva', 'api:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha',
+    ])
+  })
+
+  it('still waits for both sources without the flag: a page keeps its round on the final record', async () => {
+    const answer = slowCatalog()
+    mediaFiles({ '/travel-games-media/manifest.json': manifest })
+    const { result } = await renderHook(() => useGameCatalog(), { wrapper })
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled())
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(result.current).toMatchObject({ data: undefined, isPending: true, complete: false })
+
+    answer(page([card]))
+    await waitFor(() => expect(result.current.complete).toBe(true))
+    expect(ids(result.current.data)?.[0]).toBe('api:quiz-belarus')
+  })
+
+  it('waits for the catalog when the manifest is unavailable', async () => {
+    const answer = slowCatalog()
+    mockFetch.mockRejectedValue(new Error('offline'))
+    const { result } = await renderHook(() => useGameCatalog({ manifestFirst: true }), { wrapper })
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled())
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(result.current).toMatchObject({ data: undefined, isPending: true })
+
+    answer(page([born]))
+    await waitFor(() => expect(ids(result.current.data)).toEqual(['api:viktorina-litva']))
+  })
+})
+
 describe('content of a game activity (#4267)', () => {
   const [manifestQuiz, manifestDeck] = manifestToGameActivities({
     revision, coloringIndexUrl: `${root}/coloring-index.json`, collections: [], routeTasks: [],

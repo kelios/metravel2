@@ -4,10 +4,11 @@ import { StyleSheet, View } from 'react-native'
 
 import ActionListSheet, { type ActionListSheetItem } from '@/components/ui/ActionListSheet'
 import IconButton from '@/components/ui/IconButton'
-import { Body, Heading } from '@/components/ui/Typography'
+import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import GamePageHeading from './GamePageHeading'
 
 const { radii, spacing } = DESIGN_TOKENS
 
@@ -45,7 +46,7 @@ export default function GameRoundFrame({ title, titleLang, progress, progressLab
           onPress={onExit}
           testID="game-round-exit"
         />
-        <Heading level={1} lang={titleLang} numberOfLines={1} style={styles.title}>{title}</Heading>
+        <GamePageHeading lang={titleLang} numberOfLines={1} style={styles.title}>{title}</GamePageHeading>
         <IconButton
           icon={<Feather name="more-horizontal" size={24} color={colors.text} />}
           label={t('gamesStatic:roundMenu')}

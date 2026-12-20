@@ -9,7 +9,7 @@ import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import Button from '@/components/ui/Button'
 import LinkPressable from '@/components/ui/LinkPressable'
-import { Body, Heading } from '@/components/ui/Typography'
+import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { getActiveLocale } from '@/i18n/format'
@@ -19,6 +19,7 @@ import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { DEFAULT_OG_IMAGE_PATH } from '@/utils/seoRoutes/staticRoutes'
 import GameColoringPage from './GameColoringPage'
 import { GAME_PAGE_MAX_WIDTH } from './GameIntro'
+import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
 import GamePlayPage from './GamePlayPage'
 import GameRouteTasksPage from './GameRouteTasksPage'
 import type { GameActivity } from './gameActivity'
@@ -39,7 +40,7 @@ function GameNotFound() {
     <View style={styles.group} testID="game-not-found">
       <InstantSEO headKey="game-activity" title={t('gamesStatic:notFoundSeoTitle')} description={t('gamesStatic:notFoundText')}
         robots="noindex, nofollow" />
-      <Heading level={1}>{t('gamesStatic:notFoundTitle')}</Heading>
+      <GamePageHeading>{t('gamesStatic:notFoundTitle')}</GamePageHeading>
       <Body muted>{t('gamesStatic:notFoundText')}</Body>
       <LinkPressable href="/games" style={styles.allGames}>
         <Body variant="strong">{t('gamesStatic:allGames')}</Body>
@@ -93,29 +94,34 @@ export default function GameActivityScreen({ slug, loaderData }: { slug: unknown
   const entry = useMemo(() => parseGameEntry(from, travel), [from, travel])
   const { state, catalog, refetch } = useGameActivityPage(slug, loaderData)
   const activity = state.status === 'found' ? state.activity : null
-  useScreenHeader({ title: activity ? gameActivityTitle(activity).text : t('gamesStatic:title') })
+  // Заголовок шапки не зависит от сырого сегмента адреса: оболочка `games/[slug].html` и клиент
+  // рисуют одно и то же (#4391). Крошка «Игры › <название>» читает его же (#4392).
+  const heading = useGamePageHeadingOwner()
+  useScreenHeader({ title: activity ? gameActivityTitle(activity).text : t('gamesStatic:title'), titleInContent: heading.inContent })
   const bottom = useScrollBottomPadding(spacing.lg)
   const showContentLanguageNote = activity !== null && getActiveLocale() !== activity.contentLocale
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: asBottomDimension(bottom) }}>
-      <ResponsiveContainer maxWidth={GAME_PAGE_MAX_WIDTH} style={styles.content}>
-        <LinkPressable href="/games" style={styles.crumb}>
-          <Feather name="chevron-left" size={18} color={colors.primaryText} aria-hidden />
-          <Body variant="small" color={colors.primaryText}>{t('gamesStatic:allGames')}</Body>
-        </LinkPressable>
-        {state.status === 'loading' && <Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}
-        {state.status === 'error' && (
-          <View style={styles.group}>
-            <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
-            <Button label={t('gamesStatic:retry')} variant="outline" onPress={refetch} />
-          </View>
-        )}
-        {state.status === 'not_found' && <GameNotFound />}
-        {activity && <GameActivityBody key={activity.id} activity={activity} entry={entry} catalog={catalog} />}
-        {showContentLanguageNote && <Body variant="small" muted>{t('gamesStatic:languageNote')}</Body>}
-      </ResponsiveContainer>
-    </ScrollView>
+    <GamePageHeadingProvider value={heading.claim}>
+      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: asBottomDimension(bottom) }}>
+        <ResponsiveContainer maxWidth={GAME_PAGE_MAX_WIDTH} style={styles.content}>
+          <LinkPressable href="/games" style={styles.crumb}>
+            <Feather name="chevron-left" size={18} color={colors.primaryText} aria-hidden />
+            <Body variant="small" color={colors.primaryText}>{t('gamesStatic:allGames')}</Body>
+          </LinkPressable>
+          {state.status === 'loading' && <Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}
+          {state.status === 'error' && (
+            <View style={styles.group}>
+              <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
+              <Button label={t('gamesStatic:retry')} variant="outline" onPress={refetch} />
+            </View>
+          )}
+          {state.status === 'not_found' && <GameNotFound />}
+          {activity && <GameActivityBody key={activity.id} activity={activity} entry={entry} catalog={catalog} />}
+          {showContentLanguageNote && <Body variant="small" muted>{t('gamesStatic:languageNote')}</Body>}
+        </ResponsiveContainer>
+      </ScrollView>
+    </GamePageHeadingProvider>
   )
 }
 
