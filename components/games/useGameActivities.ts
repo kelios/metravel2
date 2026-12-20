@@ -1,10 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { getActiveLocale } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import {
-  gameEditionKey, manifestToGameActivities, mergeGameActivities, type GameActivity,
+  gameEditionKey, gameProgressKey, keepShownGameOrder, manifestToGameActivities, mergeGameActivities, type GameActivity,
 } from './gameActivity'
 import {
   fetchGameActivities, fetchGameActivitiesFor, fetchGameActivity, type GameActivityContext,
@@ -32,6 +32,11 @@ function useContentLanguage(): string {
  * `manifestFirst` (#4306) — для списка без раундов (хаб `/games`): занятия манифеста видны,
  * как только прочитан манифест, а записи каталога вливаются с его ответом. Двойник встаёт на
  * место записи манифеста под тем же адресом (`id`), поэтому карточки и ссылки не меняются.
+ * Порядок показанных карточек тоже не меняется (#4402): у каталога свой редакционный порядок,
+ * и без этого ответ каталога переставлял бы карточки под пальцем. Список держит порядок своего
+ * первого показа (`keepShownGameOrder`), новые записи каталога идут следом; смена языка и
+ * повторный запрос его тоже не перемешивают. Если первым показан уже полный список (каталог в
+ * кэше), это порядок каталога. Порядок живёт, пока смонтирован экран.
  * Без флага список ждёт оба источника: страница занятия держит на нём раунд, и подмена записи
  * манифеста записью каталога сменила бы редакцию (`gameEditionKey`) и сбросила начатый раунд.
  * `complete` — оба источника ответили; до этого список предварительный.
@@ -57,10 +62,16 @@ export function useGameCatalog({ manifestFirst = false }: { manifestFirst?: bool
   const early = manifestFirst && !settled && !manifest.isPending && !!manifestData
   // Пустой каталог без манифеста — не «игр нет», а сбой: манифест первого выпуска не прочитан.
   const isError = settled && !manifestData && !catalogData?.length
+  // Ключи списка, который уже на экране: пишутся после отрисовки, читаются при следующем слиянии.
+  const shownOrder = useRef<readonly string[]>([])
   const data = useMemo(() => {
     if ((!settled && !early) || isError) return undefined
-    return mergeGameActivities(manifestData ? manifestToGameActivities(manifestData) : [], settled ? catalogData ?? [] : [])
-  }, [settled, early, isError, manifestData, catalogData])
+    const merged = mergeGameActivities(manifestData ? manifestToGameActivities(manifestData) : [], settled ? catalogData ?? [] : [])
+    return manifestFirst ? keepShownGameOrder(merged, shownOrder.current) : merged
+  }, [manifestFirst, settled, early, isError, manifestData, catalogData])
+  useEffect(() => {
+    if (manifestFirst && data) shownOrder.current = data.map(gameProgressKey)
+  }, [manifestFirst, data])
   const refetchManifest = manifest.refetch
   const refetchCatalog = catalog.refetch
   const refetch = useCallback(() => {

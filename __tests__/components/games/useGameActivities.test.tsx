@@ -160,9 +160,10 @@ describe('manifest first on the hub, the catalog merged when it answers (#4306)'
 
     answer(page([born, card]))
     await waitFor(() => expect(result.current.complete).toBe(true))
-    // Двойник встал на место записи манифеста под тем же адресом; новая игра каталога — в списке.
+    // Двойник встал на место записи манифеста под тем же адресом; новая игра каталога — следом
+    // за показанными (#4402), а не перед ними, как в порядке каталога.
     expect(ids(result.current.data)).toEqual([
-      'api:viktorina-litva', 'api:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha',
+      'api:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha', 'api:viktorina-litva',
     ])
   })
 
@@ -191,6 +192,68 @@ describe('manifest first on the hub, the catalog merged when it answers (#4306)'
 
     answer(page([born]))
     await waitFor(() => expect(ids(result.current.data)).toEqual(['api:viktorina-litva']))
+  })
+})
+
+// #4402: на проде манифест — belarus, poland, world, а каталог отвечает позже в порядке world,
+// poland, belarus. Карточки хаба не меняются местами: список держит порядок первого показа.
+describe('the hub keeps the order of the games it has shown (#4402)', () => {
+  const quizzes = {
+    ...manifest, collections: [], decks: [],
+    quizzes: ['belarus', 'poland', 'world'].map(id => ({ id, dataUrl: `${root}/${id}.json` })),
+  }
+  const quiz = (id: string, title: string) => ({ ...card, slug: `quiz-${id}`, legacy_id: id, title })
+  const reversed = [quiz('world', 'Мир'), quiz('poland', 'Польша'), quiz('belarus', 'Беларусь')]
+  const deferred = () => {
+    let answer: (value: unknown) => void = () => undefined
+    const promise = new Promise(resolve => { answer = resolve })
+    return { promise, answer: (body: unknown) => answer(body) }
+  }
+
+  it('does not reorder the manifest games when the catalog answers later in its own order', async () => {
+    const catalog = deferred()
+    mockApiGet.mockReturnValue(catalog.promise)
+    mediaFiles({ '/travel-games-media/manifest.json': quizzes })
+    const { result } = await renderHook(() => useGameCatalog({ manifestFirst: true }), { wrapper })
+
+    await waitFor(() => expect(ids(result.current.data)).toEqual(['manifest:quiz-belarus', 'manifest:quiz-poland', 'manifest:quiz-world']))
+
+    catalog.answer(page([...reversed, born]))
+    await waitFor(() => expect(result.current.complete).toBe(true))
+    expect(ids(result.current.data)).toEqual(['api:quiz-belarus', 'api:quiz-poland', 'api:quiz-world', 'api:viktorina-litva'])
+  })
+
+  it('keeps the shown order through a change of the interface language', async () => {
+    const catalog = deferred()
+    mockApiGet.mockReturnValue(catalog.promise)
+    mediaFiles({ '/travel-games-media/manifest.json': quizzes })
+    const { result, rerender } = await renderHook(() => useGameCatalog({ manifestFirst: true }), { wrapper })
+    await waitFor(() => expect(result.current.data).toHaveLength(3))
+    catalog.answer(page(reversed))
+    await waitFor(() => expect(result.current.complete).toBe(true))
+
+    mockApiGet.mockResolvedValue(page([quiz('poland', 'Poland'), born, quiz('world', 'World'), quiz('belarus', 'Belarus')]))
+    await i18n.changeLanguage('en')
+    await rerender({})
+
+    await waitFor(() => expect(result.current.data?.map(activity => activity.title)).toEqual(['Belarus', 'Poland', 'World', 'Литва']))
+  })
+
+  it('shows the catalog order when the full list is the first one shown', async () => {
+    const manifestFile = deferred()
+    mockApiGet.mockResolvedValue(page(reversed))
+    mockFetch.mockImplementation(async (path: string) => {
+      if (path !== '/travel-games-media/manifest.json') throw new Error(`no file ${path}`)
+      return json(await manifestFile.promise)
+    })
+    const { result } = await renderHook(() => useGameCatalog({ manifestFirst: true }), { wrapper })
+
+    await waitFor(() => expect(mockApiGet).toHaveBeenCalled())
+    // Каталог ответил, манифест ещё в пути: предварительного списка без манифеста нет.
+    expect(result.current.data).toBeUndefined()
+    manifestFile.answer(quizzes)
+    await waitFor(() => expect(result.current.complete).toBe(true))
+    expect(ids(result.current.data)).toEqual(['api:quiz-world', 'api:quiz-poland', 'api:quiz-belarus'])
   })
 })
 

@@ -1,5 +1,6 @@
 import {
-  gameEditionKey, gameSessionId, manifestToGameActivities, mergeGameActivities, parseGameActivitiesFor,
+  gameEditionKey, gameProgressKey, gameSessionId, keepShownGameOrder, manifestToGameActivities, mergeGameActivities,
+  parseGameActivitiesFor,
   parseGameActivityCard, parseGameActivityDetail, parseGameActivityList, walkDeckGoal,
 } from '@/components/games/gameActivity'
 import { parseGamesMediaManifest } from '@/components/games/gamesMedia'
@@ -271,6 +272,41 @@ describe('one list from the catalog and the manifest (#4267)', () => {
     ))
     expect(merged[0].bindings?.[0]).toMatchObject({ targetType: 'travel', travelSlug: 'nesvizh-i-mir' })
     expect(merged[1]).toMatchObject({ sheetCount: 9, printUrl: `${media}/book.pdf` })
+  })
+})
+
+// #4402: каталог отвечает позже манифеста и в своём порядке — показанные карточки не переставляются.
+describe('a list already on screen keeps its order (#4402)', () => {
+  const fromManifest = manifestToGameActivities(manifest)
+  const catalog = (...cards: unknown[]) => parseGameActivityList({ count: cards.length, results: cards }).activities
+  const quiz = (id: string, title: string) => ({ ...card, slug: `quiz-${id}`, legacy_id: id, title })
+  const reversed = catalog(quiz('world', 'Мир'), quiz('poland', 'Польша'), quiz('belarus', 'Беларусь'))
+  const shown = fromManifest.map(gameProgressKey)
+  const keys = (list: { kind: string; id: string; origin: string }[]) => list.map(activity => `${activity.origin}:${activity.id}`)
+
+  it('keeps manifest positions when the catalog answers in the reverse order, its twins in their places', () => {
+    const kept = keepShownGameOrder(mergeGameActivities(fromManifest, reversed), shown)
+    expect(keys(kept)).toEqual([
+      'api:quiz-belarus', 'api:quiz-poland', 'api:quiz-world', 'manifest:gorodskie-sledopyty', 'manifest:gorod-na-dvoih',
+      'manifest:nesvizh-mir-observations', 'manifest:raskraska-belarus-polsha',
+    ])
+  })
+
+  it('appends a new catalog game after the games already shown, without moving them', () => {
+    const kept = keepShownGameOrder(mergeGameActivities(fromManifest, [...catalog(born), ...reversed]), shown)
+    expect(kept.slice(0, fromManifest.length).map(gameProgressKey)).toEqual(shown)
+    expect(keys(kept.slice(fromManifest.length))).toEqual(['api:viktorina-litva'])
+  })
+
+  it('leaves the catalog order when nothing has been shown yet', () => {
+    const merged = mergeGameActivities(fromManifest, reversed)
+    expect(keepShownGameOrder(merged, [])).toEqual(merged)
+    expect(keys(merged).slice(0, 3)).toEqual(['api:quiz-world', 'api:quiz-poland', 'api:quiz-belarus'])
+  })
+
+  it('drops a shown game the catalog no longer has and keeps the rest in place', () => {
+    const kept = keepShownGameOrder(catalog(quiz('world', 'Мир'), quiz('belarus', 'Беларусь')), shown)
+    expect(keys(kept)).toEqual(['api:quiz-belarus', 'api:quiz-world'])
   })
 })
 

@@ -420,6 +420,7 @@ export function manifestToGameActivities(manifest: GamesMediaManifest, sheets: r
  * Запись манифеста с той же парой (вид, идентификатор манифеста) не показывается второй раз,
  * но дополняет запись каталога тем, чего карточка списка не несёт: файлом содержания,
  * привязками, числом листов. Занятия, которых в каталоге нет, идут следом в порядке манифеста.
+ * Список, уже показанный на экране, этот порядок не перестраивает — `keepShownGameOrder` (#4402).
  */
 export function mergeGameActivities(manifest: readonly GameActivity[], catalog: readonly GameActivity[]): GameActivity[] {
   const twins = new Map(manifest.map(activity => [gameTwinKey(activity), activity]))
@@ -432,6 +433,23 @@ export function mergeGameActivities(manifest: readonly GameActivity[], catalog: 
     return fillUnknown(activity, twin)
   })
   return [...merged, ...manifest.filter(activity => !taken.has(gameTwinKey(activity)))]
+}
+
+/**
+ * Список в порядке уже показанных карточек (#4402). `shown` — ключи (`gameProgressKey`) списка,
+ * который был на экране: эти занятия остаются на своих местах, а двойник каталога встаёт на
+ * место записи манифеста — ключ у них общий (`kind:legacyId`). Занятий, которых на экране не
+ * было, порядок не касается: они идут следом в порядке `activities`, а в разделах хаба — в
+ * конце своего раздела. Пустой `shown` (ничего ещё не показано) оставляет порядок `activities`.
+ */
+export function keepShownGameOrder(activities: readonly GameActivity[], shown: readonly string[]): GameActivity[] {
+  if (shown.length === 0) return [...activities]
+  const position = new Map(shown.map((key, index) => [key, index]))
+  return activities
+    .map((activity, index) => ({ activity, index, rank: position.get(gameProgressKey(activity)) ?? shown.length }))
+    // Новые занятия делят один ранг и сохраняют порядок источника.
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(entry => entry.activity)
 }
 
 /**

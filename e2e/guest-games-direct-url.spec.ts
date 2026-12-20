@@ -297,3 +297,46 @@ test('@smoke the result share link on the site carries utm_source=share, not nat
     expect(url.searchParams.get('utm_campaign')).toBe('game_quiz-poland')
   } finally { await context.close() }
 })
+
+// #4402: хаб показывает викторины манифеста сразу, а каталог отвечает позже и в своём порядке
+// (на проде 20.12.2026: world, poland, belarus против belarus, poland, world у манифеста).
+// Показанные карточки не меняются местами; новая игра каталога встаёт после них.
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`@smoke hub cards keep their order when the catalog answers after the manifest at ${viewport.width}px (#4402)`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, ...viewportProfile(viewport, viewport.width === 390) })
+    try {
+      await setup(context)
+      const quizzes = { ...manifest, decks: [], quizzes: ['belarus', 'poland', 'world'].map(id => ({ id, dataUrl: media + '/' + id + '.json' })) }
+      const card = (slug: string, legacyId: string, title: string) => ({
+        slug, legacy_id: legacyId, kind: 'quiz', engine: '', edition: 1, title, summary: '', content_locale: 'ru',
+        source_locale: 'ru', available_locales: ['ru'], language_neutral: false, audience: [], age_min: null, age_max: null,
+        players_min: 1, players_max: null, situations: [], minutes_min: null, minutes_max: null, works_offline: false,
+        plays_aloud: false, quiet_mode: false, cover_url: null, cover_origin: '', print_url: null, print_locale: null, country_codes: [],
+      })
+      const catalog = [card('quiz-world', 'world', 'Мир'), card('quiz-poland', 'poland', 'Польша'), card('quiz-belarus', 'belarus', 'Беларусь'), card('viktorina-litva', '', 'Литва')]
+      // Ответ каталога держим, пока тест не снимет порядок предварительного списка: ждём условие, не время.
+      let release: () => void = () => undefined
+      const released = new Promise<void>(resolve => { release = resolve })
+      let requested: () => void = () => undefined
+      const catalogRequested = new Promise<void>(resolve => { requested = resolve })
+      await context.route('**/travel-games-media/manifest.json', route => route.fulfill({ json: quizzes }))
+      await context.route('**/api/games/activities/?*', async route => {
+        requested()
+        await released
+        await route.fulfill({ json: { count: catalog.length, next: null, previous: null, results: catalog } }).catch(() => undefined)
+      })
+      const page = await context.newPage()
+      // Заголовки карточек хаба по порядку; глифы иконок Feather (частная область Unicode) — не текст.
+      const cardTitles = () => page.locator('a[href*="?from=catalog"]')
+        .evaluateAll(links => links.map(link => (link.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim()))
+
+      await page.goto('/games', { waitUntil: 'domcontentloaded' })
+      await catalogRequested
+      await expect.poll(cardTitles).toEqual(['Беларусь', 'Польша', 'Мир'])
+
+      release()
+      await expect(page.locator('a[href*="/games/viktorina-litva"]').first()).toBeVisible()
+      expect(await cardTitles()).toEqual(['Беларусь', 'Польша', 'Мир', 'Литва'])
+    } finally { await context.close() }
+  })
+}
