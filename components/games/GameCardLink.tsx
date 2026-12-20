@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router'
-import { useState, type ReactNode } from 'react'
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { useId, useState, type ReactNode } from 'react'
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import LinkPressable from '@/components/ui/LinkPressable'
@@ -28,7 +28,42 @@ export function GameKindTile({ kind, coverUrl = null, size = 48 }: {
 }
 
 /**
- * Карточка-ссылка занятия (#4410): вся карточка — одна ссылка с подписью для скринридера, без
+ * Описание карточки для вспомогательных технологий: `ids` — видимые строки внутри ссылки (web,
+ * `aria-describedby`), `text` — те же строки текстом (native, `accessibilityHint`).
+ */
+export type GameCardDescription = { ids: readonly string[]; text: string }
+
+/**
+ * Связь видимых строк карточки с её ссылкой (#4410, ревью): короткое имя ссылки
+ * («Открыть: …») подменяет для скринридера всё содержимое, поэтому вид, условия и описание
+ * объявляются описанием. `parts` — строки в порядке показа; пустая строка не попадает ни в
+ * описание, ни в разметку. `idOf(i)` — `nativeID` для строки `i` (на web это `id`).
+ */
+export function useGameCardDescription(parts: readonly (string | null | undefined)[]): {
+  description: GameCardDescription | null; idOf: (index: number) => string | undefined
+} {
+  const base = useId()
+  const idOf = (index: number) => (parts[index] ? `${base}-d${index}` : undefined)
+  const shown = parts.map((part, index) => [part, idOf(index)] as const).filter(([part]) => !!part)
+  return {
+    description: shown.length > 0
+      ? { ids: shown.map(([, id]) => id as string), text: shown.map(([part]) => part).join('. ') }
+      : null,
+    idOf,
+  }
+}
+
+/** Пропсы ссылки под описание: web — `aria-describedby`, native — `accessibilityHint`. */
+function describedByProps(description: GameCardDescription | null | undefined): object | null {
+  if (!description || description.ids.length === 0) return null
+  return Platform.OS === 'web'
+    ? { 'aria-describedby': description.ids.join(' ') }
+    : { accessibilityHint: description.text }
+}
+
+/**
+ * Карточка-ссылка занятия (#4410): вся карточка — одна ссылка с коротким именем для
+ * скринридера и описанием из её видимых строк (`description`), без
  * отдельной кнопки «Открыть». Второе действие (PDF, «Убрать» набора) — соседний элемент, а не
  * кнопка внутри ссылки: `trailing` справа в ряд (`side`) или в правом нижнем углу поверх поля
  * карточки (`corner`, карточка каталога с подписью-переходом слева внизу).
@@ -38,12 +73,15 @@ export function GameKindTile({ kind, coverUrl = null, size = 48 }: {
  * Наведение подсвечивает всю карточку: состояние поднято из ссылки в оболочку.
  */
 export default function GameCardLink({
-  href, onPress, accessibilityLabel, testID, linkTestID, nativeID, variant = 'card', trailing = null, trailingPlacement = 'side',
-  style, contentStyle, children,
+  href, onPress, accessibilityLabel, description = null, testID, linkTestID, nativeID, variant = 'card', trailing = null,
+  trailingPlacement = 'side', style, contentStyle, children,
 }: {
   href: string
   onPress?: () => void
+  /** Короткое имя ссылки: действие и название. */
   accessibilityLabel: string
+  /** Остальные видимые строки карточки — из `useGameCardDescription`. */
+  description?: GameCardDescription | null
   /** Оболочка карточки. */
   testID?: string
   /** Сама ссылка. */
@@ -76,6 +114,7 @@ export default function GameCardLink({
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         accessibilityLabel={accessibilityLabel}
+        {...describedByProps(description)}
         testID={linkTestID}
         style={[linkStyle, contentStyle]}
       >

@@ -1891,6 +1891,15 @@ html[data-season] [data-header-logo-travel] {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
+/* #4410: резерв панели «В дорогу» статьи до загрузки блока (TravelInTripPanel.web.tsx,
+   IN_TRIP_RESERVE — значения сверяет тест): служебная часть + строки × высота строки. */
+[data-in-trip-reserve]{--in-trip-chrome:196px;--in-trip-row:96px;--in-trip-rows:1;min-height:calc(var(--in-trip-chrome) + var(--in-trip-rows) * var(--in-trip-row))}
+[data-in-trip-reserve="2"]{--in-trip-rows:2}
+[data-in-trip-reserve="3"]{--in-trip-rows:3}
+@media (min-width: 768px) {
+  [data-in-trip-reserve]{--in-trip-chrome:178px;--in-trip-row:64px}
+}
+
 /* generated:home-responsive:start */
 [data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-height-faq:748px;--home-height-games:430px;--home-scroll-end:calc(max(96px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]{min-height:var(--home-height-faq)!important}

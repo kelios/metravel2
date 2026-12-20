@@ -6,6 +6,7 @@ import {
 } from '@/components/games/slot/articleSlotSource'
 import ErrorBoundary from '@/components/ui/ErrorBoundary'
 import type { Travel } from '@/types/types'
+import { webDataSetProps } from '@/utils/webProps'
 import { useTravelQuestTeaser } from './TravelQuestTeaserLine.web'
 
 // Игровой чанк — общий модуль встроек игр (`gamesEmbedModules`), а не свой файл.
@@ -15,24 +16,33 @@ const TravelInTripBody = lazy(() => Promise.resolve(import('@/components/games/s
 /** Столько элементов показывает блок — то же число, что `ACTIVITY_SLOT_MAX` правил (сверяет тест). */
 export const IN_TRIP_MAX_ROWS = 3
 /**
- * Высота одного элемента в резерве (#4410): строка-ссылка с плиткой 48 px — 64–80 px, строка
- * заданий маршрута на телефоне с кнопкой под текстом — 120 px; в среднем с зазором ~96 px.
+ * Резерв по ширине (#4410): служебная часть панели (заголовок, подзаголовок, ссылка в каталог,
+ * поля) и высота строки. На телефоне строка-ссылка с плиткой 48 px — 64–80 px, а строка
+ * заданий маршрута с кнопкой под текстом — 120 px; с 768 px кнопка встаёт в ряд, строки
+ * 48–64 px. Замер 20.12.2026, статья 201 (раскраска + задания маршрута): панель 389 px на
+ * 390 и 306 px на 1440. Значения живут в `app/global.css` (`[data-in-trip-reserve]`, сверяет
+ * тест): ширину знает CSS, поэтому серверная разметка и гидратация совпадают.
  */
-const RESERVED_ROW_HEIGHT = 96
-/**
- * Заголовок, подзаголовок, ссылка в каталог, поля и внешние отступы панели. Замер 20.12.2026,
- * статья 201 (раскраска + задания маршрута): панель 389 px на 390 и 306 px на 1440.
- */
-const RESERVED_CHROME_HEIGHT = 196
+export const IN_TRIP_RESERVE = {
+  phone: { chrome: 196, row: 96 },
+  wide: { chrome: 178, row: 64 },
+} as const
+/** С этой ширины действует `IN_TRIP_RESERVE.wide`. */
+export const IN_TRIP_RESERVE_WIDE_MIN = 768
+
+/** Сколько строк держит резерв: занятия статьи и квест, не больше лимита блока. */
+export function inTripReservedRows(source: ArticleSlotSource, withQuest: boolean): number {
+  return Math.min(IN_TRIP_MAX_ROWS, (source.firstRelease.length || source.catalogCount) + (withQuest ? 1 : 0))
+}
 
 /**
  * Высота, которую рамка держит под блок до ответа: блоки ниже не прыгают, когда занятия
  * загрузились. Правила блока сюда не подключаются: они живут в игровом чанке, а рамка —
- * в общем чанке отложенных виджетов статьи.
+ * в общем чанке отложенных виджетов статьи. На странице её задаёт CSS по `data-in-trip-reserve`.
  */
-export function inTripReservedHeight(source: ArticleSlotSource, withQuest: boolean): number {
-  const rows = Math.min(IN_TRIP_MAX_ROWS, (source.firstRelease.length || source.catalogCount) + (withQuest ? 1 : 0))
-  return RESERVED_CHROME_HEIGHT + rows * RESERVED_ROW_HEIGHT
+export function inTripReservedHeight(source: ArticleSlotSource, withQuest: boolean, tier: keyof typeof IN_TRIP_RESERVE = 'phone'): number {
+  const { chrome, row } = IN_TRIP_RESERVE[tier]
+  return chrome + inTripReservedRows(source, withQuest) * row
 }
 
 /**
@@ -52,7 +62,8 @@ function TravelInTripPanel({ travel, onUnavailable }: { travel: Travel; onUnavai
   const source = useMemo(() => articleSlotSource(travel), [travel])
   if (!source) return null
 
-  const reserve = <View style={{ minHeight: inTripReservedHeight(source, teaser !== null) }} />
+  // Высоту резерва по ширине задаёт `app/global.css`: строк — в атрибуте, служебная часть и строка — в CSS.
+  const reserve = <View testID="travel-in-trip-reserve" {...webDataSetProps({ inTripReserve: String(inTripReservedRows(source, teaser !== null)) })} />
 
   return (
     <View nativeID={ARTICLE_SLOT_PANEL_ID} testID="travel-in-trip" tabIndex={-1}>

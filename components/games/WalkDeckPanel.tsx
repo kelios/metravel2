@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { Body, Heading } from '@/components/ui/Typography'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import GameCardLink from './GameCardLink'
+import GameCardLink, { useGameCardDescription } from './GameCardLink'
 import GamesPdfButton from './GamesPdfButton'
 import { GameCardCue, GameToneTile, gameCardStyles, gameToneColors } from './GamesUi'
 import { gameSessionId, type GameActivity } from './gameActivity'
@@ -30,12 +30,15 @@ export default function WalkDeckPanel({ deck, resumable = false }: { deck: GameA
   const actionName = (action: string) => t('gamesStatic:deckAction', { action, deck: deck.title })
 
   const tone = kids ? 'brand' : 'info'
+  // Имя ссылки — «Играть онлайн: …»; для кого, условия и правила объявляются её описанием.
+  const { description, idOf } = useGameCardDescription([audienceLabel, conditions, rules.text])
 
   return (
     <GameCardLink
       variant="catalog"
       href={gameActivityHref(deck, { source: 'catalog' })}
       accessibilityLabel={actionName(playLabel)}
+      description={description}
       testID={`walk-game-deck-${id}`}
       nativeID={`walk-game-deck-${id}`}
       style={gameCardStyles.cell}
@@ -54,13 +57,13 @@ export default function WalkDeckPanel({ deck, resumable = false }: { deck: GameA
         <GameToneTile icon={kids ? 'smile' : 'users'} tone={tone} size={48} />
         <View style={gameCardStyles.headText}>
           {audienceLabel !== null && (
-            <Body variant="small" color={gameToneColors(colors, tone).ink} style={styles.eyebrow}>{audienceLabel}</Body>
+            <Body nativeID={idOf(0)} variant="small" color={gameToneColors(colors, tone).ink} style={styles.eyebrow}>{audienceLabel}</Body>
           )}
           <Heading level={3} lang={deck.contentLocale} style={gameCardStyles.title}>{deck.title}</Heading>
         </View>
       </View>
-      {conditions !== '' && <Body variant="small" muted>{conditions}</Body>}
-      {rules.text !== '' && <Body variant="small" lang={rules.lang}>{rules.text}</Body>}
+      {conditions !== '' && <Body nativeID={idOf(1)} variant="small" muted>{conditions}</Body>}
+      {rules.text !== '' && <Body nativeID={idOf(2)} variant="small" lang={rules.lang}>{rules.text}</Body>}
       <View style={gameCardStyles.footer}>
         <GameCardCue label={playLabel} />
       </View>

@@ -21,7 +21,7 @@ import { buildTravelPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
-import GameCardLink from './GameCardLink'
+import GameCardLink, { useGameCardDescription } from './GameCardLink'
 import GamesPdfButton from './GamesPdfButton'
 import { GAME_KIND_LOOK, GameCardCue, GameToneTile, GamesSection, gameCardStyles, gameToneColors } from './GamesUi'
 import RoadQuizSection from './RoadQuizSection'
@@ -95,22 +95,27 @@ function RouteTaskCard({ edition }: { edition: GameActivity }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const look = GAME_KIND_LOOK['route-tasks']
+  const kindLabel = t('gamesStatic:routeTasksTitle')
+  const note = t('gamesStatic:routeTasksCardNote')
+  // Имя ссылки — «Открыть маршрут: …»; вид и примечание объявляются её описанием.
+  const { description, idOf } = useGameCardDescription([kindLabel, note])
 
   return (
     <GameCardLink
       variant="catalog"
       href={gameActivityHref(edition, { source: 'catalog' })}
       accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:routeOpen'), deck: edition.title })}
+      description={description}
       style={gameCardStyles.cell}
     >
       <View style={gameCardStyles.head}>
         <GameToneTile icon={look.icon} tone={look.tone} size={48} />
         <View style={gameCardStyles.headText}>
-          <Body variant="small" color={gameToneColors(colors, look.tone).ink} style={styles.eyebrow}>{t('gamesStatic:routeTasksTitle')}</Body>
+          <Body nativeID={idOf(0)} variant="small" color={gameToneColors(colors, look.tone).ink} style={styles.eyebrow}>{kindLabel}</Body>
           <Heading level={3} lang={edition.contentLocale} style={gameCardStyles.title}>{edition.title}</Heading>
         </View>
       </View>
-      <Body variant="small">{t('gamesStatic:routeTasksCardNote')}</Body>
+      <Body nativeID={idOf(1)} variant="small">{note}</Body>
       <View style={gameCardStyles.footer}>
         <GameCardCue label={t('gamesStatic:routeOpen')} />
       </View>
@@ -123,12 +128,16 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const look = GAME_KIND_LOOK.coloring
+  const format = t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })
+  // Имя ссылки — «Открыть: …»; формат книжки объявляется её описанием.
+  const { description, idOf } = useGameCardDescription([format])
 
   return (
     <GameCardLink
       variant="catalog"
       href={gameActivityHref(book, { source: 'catalog' })}
       accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:slotOpen'), deck: book.title })}
+      description={description}
       style={gameCardStyles.cell}
       trailingPlacement="corner"
       trailing={(
@@ -144,9 +153,7 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
       <View style={gameCardStyles.head}>
         <GameToneTile icon={look.icon} tone={look.tone} size={48} />
         <View style={gameCardStyles.headText}>
-          <Body variant="small" color={gameToneColors(colors, look.tone).ink} style={styles.eyebrow}>
-            {t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })}
-          </Body>
+          <Body nativeID={idOf(0)} variant="small" color={gameToneColors(colors, look.tone).ink} style={styles.eyebrow}>{format}</Body>
           <Heading level={3} lang={book.contentLocale} style={gameCardStyles.title}>{book.title}</Heading>
         </View>
       </View>

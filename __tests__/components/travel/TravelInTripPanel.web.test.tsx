@@ -5,8 +5,10 @@ import { ARTICLE_SLOT_PANEL_ID } from '@/components/games/slot/articleSlotSource
 import { ACTIVITY_SLOT_MAX } from '@/components/games/slot/activitySlotRules'
 import { articleSlotSource } from '@/components/games/slot/articleSlotSource'
 import { scrollToInTripPanel } from '@/components/travel/details/sections/TravelInTripBody.web'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import TravelInTripPanel, {
-  IN_TRIP_MAX_ROWS, inTripReservedHeight,
+  IN_TRIP_MAX_ROWS, IN_TRIP_RESERVE, IN_TRIP_RESERVE_WIDE_MIN, inTripReservedHeight, inTripReservedRows,
 } from '@/components/travel/details/sections/TravelInTripPanel.web'
 import { TravelLoaderDataContext, type TravelLoaderPayload } from '@/components/travel/details/travelLoaderData'
 import { trackQuestCardClicked } from '@/utils/growthFunnelAnalytics'
@@ -114,6 +116,25 @@ describe('the height the frame keeps for the block before it loads (#4275)', () 
     expect(inTripReservedHeight(both, false) - inTripReservedHeight(sheet, false)).toBe(96)
     expect(inTripReservedHeight(sheet, true)).toBe(inTripReservedHeight(both, false))
     expect(inTripReservedHeight(many, true)).toBe(inTripReservedHeight(both, true))
+    expect(inTripReservedRows(many, true)).toBe(IN_TRIP_MAX_ROWS)
+  })
+
+  // #4410: замер статьи 201 — панель 389 px на 390 и 306 px на 1440; резерв с 768 px ниже.
+  it('keeps a lower reserve from 768 px, close to the measured panel at both widths', () => {
+    const both = articleSlotSource({ id: 201 })!
+    expect(Math.abs(inTripReservedHeight(both, false, 'phone') - 389)).toBeLessThanOrEqual(8)
+    expect(Math.abs(inTripReservedHeight(both, false, 'wide') - 306)).toBeLessThanOrEqual(8)
+  })
+
+  it('takes the heights from app/global.css by width, so the server markup and the hydration agree', () => {
+    const css = readFileSync(join(__dirname, '../../../app/global.css'), 'utf8')
+    const px = (block: string, name: string) => Number(new RegExp(`--in-trip-${name}:(\\d+)px`).exec(block)?.[1])
+    const base = /\[data-in-trip-reserve\]\{([^}]*)\}/.exec(css)![1]
+    expect(base).toContain('min-height:calc(var(--in-trip-chrome) + var(--in-trip-rows) * var(--in-trip-row))')
+    expect([px(base, 'chrome'), px(base, 'row')]).toEqual([IN_TRIP_RESERVE.phone.chrome, IN_TRIP_RESERVE.phone.row])
+    const wide = new RegExp(`@media \\(min-width: ${IN_TRIP_RESERVE_WIDE_MIN}px\\) \\{\\s*\\[data-in-trip-reserve\\]\\{([^}]*)\\}`).exec(css)![1]
+    expect([px(wide, 'chrome'), px(wide, 'row')]).toEqual([IN_TRIP_RESERVE.wide.chrome, IN_TRIP_RESERVE.wide.row])
+    for (const rows of [2, IN_TRIP_MAX_ROWS]) expect(css).toContain(`[data-in-trip-reserve="${rows}"]{--in-trip-rows:${rows}}`)
   })
 })
 

@@ -81,6 +81,16 @@ describe('HomeGamesSection (#4283)', () => {
     expect(screen.getByText('Раскраска')).toBeTruthy()
   })
 
+  it('keeps the kind and the conditions in the hint of the card link, not only «Открыть: …» (#4410)', async () => {
+    mockCatalog = { data: manifestGames, isPending: false, isError: false }
+    await render(<HomeGamesSection />)
+    // На native короткое имя ссылки сворачивает дочерний текст: вид и условия идут подсказкой.
+    const hint = openLink('gorodskie-sledopyty').props.accessibilityHint as string
+    expect(hint).toContain('Игра для прогулки')
+    expect(hint).toMatch(/От \d+ лет/)
+    expect(openLink('quiz-belarus').props.accessibilityHint).toContain('Викторина')
+  })
+
   it('keeps the general title outside the holiday windows', async () => {
     mockToday = new Date(2027, 1, 14, 12)
     mockCatalog = { data: manifestGames, isPending: false, isError: false }

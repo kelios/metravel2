@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native'
 
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import GameCardLink, { GameKindTile } from '../GameCardLink'
+import GameCardLink, { GameKindTile, useGameCardDescription } from '../GameCardLink'
 import { GAME_KIND_LOOK, gameToneColors } from '../GamesUi'
 import type { GameActivity } from '../gameActivity'
 import { gameActivityTitle } from '../gameActivityText'
@@ -39,11 +39,15 @@ export default function ActivitySlotCard({ activity, entry, onClick, fluid = fal
   const own = gameActivityTitle(activity)
   const note = useMemo(() => capitalize(slotActivityNote(activity, t, false)), [activity, t])
   const hasPdf = slotHasPdf(activity)
+  const kindWord = capitalize(t(SLOT_WORD_KEYS[activity.kind]))
+  // Имя ссылки — «Открыть: …»; вид и условия объявляются её описанием.
+  const { description, idOf } = useGameCardDescription([kindWord, note])
 
   return (
     <GameCardLink
       href={slotActivityHref(activity, entry)}
       accessibilityLabel={slotOpenLabel(own.text, t)}
+      description={description}
       onPress={onClick}
       testID={testID ?? `activity-slot-card-${activity.id}`}
       style={fluid ? styles.fluid : styles.fixed}
@@ -51,7 +55,9 @@ export default function ActivitySlotCard({ activity, entry, onClick, fluid = fal
     >
       <GameKindTile kind={activity.kind} coverUrl={activity.coverUrl} size={CARD_TILE} />
       <SlotActivityText
-        eyebrow={capitalize(t(SLOT_WORD_KEYS[activity.kind]))}
+        eyebrow={kindWord}
+        eyebrowId={idOf(0)}
+        noteId={idOf(1)}
         eyebrowColor={gameToneColors(colors, GAME_KIND_LOOK[activity.kind].tone).ink}
         title={own.text}
         titleLang={own.lang}

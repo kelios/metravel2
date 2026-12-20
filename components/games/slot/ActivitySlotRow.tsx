@@ -10,7 +10,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatList } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import GameCardLink, { GameKindTile } from '../GameCardLink'
+import GameCardLink, { GameKindTile, useGameCardDescription } from '../GameCardLink'
 import GamesPdfButton from '../GamesPdfButton'
 import { GAME_KIND_WORD_KEYS } from '../GamesUi'
 import type { GameActivity, GameActivityKind } from '../gameActivity'
@@ -59,14 +59,16 @@ export function SlotCatalogLink({ onPress, testID, center = false }: { onPress: 
 }
 
 /** Название и строка условий занятия; `eyebrow` — вид словом над названием у карточки. */
-export function SlotActivityText({ title, titleLang, note, eyebrow, eyebrowColor, level = 4 }: {
+export function SlotActivityText({ title, titleLang, note, eyebrow, eyebrowColor, level = 4, eyebrowId, noteId }: {
   title: string; titleLang?: string; note: string; eyebrow?: string; eyebrowColor?: string; level?: 3 | 4
+  /** `nativeID` строк для описания ссылки-карточки (`useGameCardDescription`). */
+  eyebrowId?: string; noteId?: string
 }) {
   return (
     <View style={styles.text}>
-      {eyebrow ? <Text style={[styles.eyebrow, { color: eyebrowColor }]} numberOfLines={1}>{eyebrow}</Text> : null}
+      {eyebrow ? <Text nativeID={eyebrowId} style={[styles.eyebrow, { color: eyebrowColor }]} numberOfLines={1}>{eyebrow}</Text> : null}
       <Heading level={level} lang={titleLang} numberOfLines={2} style={styles.title}>{title}</Heading>
-      {note ? <Body variant="small" muted numberOfLines={2}>{note}</Body> : null}
+      {note ? <Body nativeID={noteId} variant="small" muted numberOfLines={2}>{note}</Body> : null}
     </View>
   )
 }
@@ -86,10 +88,15 @@ export function SlotLinkRow({ kind, coverUrl = null, title, titleLang, note, hre
   href: string; accessibilityLabel: string; onPress: () => void
   trailing?: ReactNode; chevron?: boolean; linkTestID?: string
 }) {
+  // Имя ссылки — «Открыть: …»; вид и условия объявляются её описанием.
+  const { description, idOf } = useGameCardDescription([note])
   return (
-    <GameCardLink variant="row" href={href} accessibilityLabel={accessibilityLabel} onPress={onPress} trailing={trailing} linkTestID={linkTestID}>
+    <GameCardLink
+      variant="row" href={href} accessibilityLabel={accessibilityLabel} description={description}
+      onPress={onPress} trailing={trailing} linkTestID={linkTestID}
+    >
       <GameKindTile kind={kind} coverUrl={coverUrl} size={SLOT_ROW_TILE} />
-      <SlotActivityText title={title} titleLang={titleLang} note={note} />
+      <SlotActivityText title={title} titleLang={titleLang} note={note} noteId={idOf(0)} />
       {chevron ? <SlotChevron /> : null}
     </GameCardLink>
   )
