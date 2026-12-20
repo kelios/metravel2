@@ -47,6 +47,7 @@ interface MapMobilePopoverProps {
   onRequestClose: () => void
   children: React.ReactNode
   testID?: string
+  accessibleRegionName?: string
 }
 
 const shadowWeb = {
@@ -71,6 +72,7 @@ const MapMobilePopoverInner: React.FC<MapMobilePopoverProps> = ({
   onRequestClose,
   children,
   testID,
+  accessibleRegionName,
 }) => {
   const cardRef = useRef<React.ElementRef<typeof View>>(null)
   const onRequestCloseRef = useRef(onRequestClose)
@@ -112,13 +114,17 @@ const MapMobilePopoverInner: React.FC<MapMobilePopoverProps> = ({
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onRequestClose}
-        accessibilityRole="button"
-        accessibilityLabel={i18nT('common:action.close')}
+        {...(accessibleRegionName
+          ? { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true, tabIndex: -1 as const }
+          : { accessibilityRole: 'button' as const, accessibilityLabel: i18nT('common:action.close') })}
         testID={testID ? `${testID}-backdrop` : undefined}
       />
 
       <View
         ref={cardRef}
+        {...(accessibleRegionName && Platform.OS === 'web'
+          ? { role: 'region' as const, accessibilityLabel: accessibleRegionName }
+          : {})}
         testID={testID ? `${testID}-card` : undefined}
         style={[
           styles.card,

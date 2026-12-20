@@ -61,3 +61,25 @@ export function useApplyClusterAccessibleName(
     [L, formatCount],
   )
 }
+
+type PoiMarker = {
+  options?: { alt?: string }
+  getElement?: () => HTMLElement | null
+}
+
+const spaceEnabled = new WeakSet<HTMLElement>()
+
+/** MarkerCluster detaches and recreates divIcons as the viewport changes. */
+export function applyPoiMarkerAccessibility(marker: PoiMarker | undefined, name: string) {
+  if (marker?.options) marker.options.alt = name
+  const element = marker?.getElement?.()
+  if (!element) return
+  element.setAttribute('aria-label', name)
+  if (spaceEnabled.has(element)) return
+  element.addEventListener('keydown', (event) => {
+    if (event.key !== ' ' || event.repeat || event.defaultPrevented) return
+    event.preventDefault()
+    element.click()
+  })
+  spaceEnabled.add(element)
+}

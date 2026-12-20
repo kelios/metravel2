@@ -98,6 +98,8 @@ const MapMobileLayersPopoverInner: React.FC<MapMobileLayersPopoverProps> = ({
     [colors, dockPx, width],
   )
 
+  const layersTitle = i18nT('map:components.MapPage.MapMobile.MapMobileLayersPopover.sloi_karty_61711812')
+
   return (
     <MapMobilePopover
       colors={colors}
@@ -108,10 +110,11 @@ const MapMobileLayersPopoverInner: React.FC<MapMobileLayersPopoverProps> = ({
       maxHeight={maxHeight}
       onRequestClose={onRequestClose}
       testID="map-mobile-layers-popover"
+      accessibleRegionName={layersTitle}
     >
       <View style={styles.header}>
         <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
-          {i18nT('map:components.MapPage.MapMobile.MapMobileLayersPopover.sloi_karty_61711812')}</Text>
+          {layersTitle}</Text>
         <Pressable
           testID="map-mobile-layers-popover-close"
           onPress={onRequestClose}

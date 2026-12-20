@@ -93,7 +93,7 @@ async function renderHarness(props: HarnessProps) {
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
-const rowHeight = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).height
+const rowHeight = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).minHeight
 
 describe('useSearchAlsoFound (#2775)', () => {
   beforeEach(() => {

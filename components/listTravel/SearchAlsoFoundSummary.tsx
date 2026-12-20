@@ -6,11 +6,11 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 
 /**
- * Высота строки-сводки одна во всех состояниях («ищем», «нашлось», «ничего»):
+ * Минимальная высота строки-сводки резервирует две строки во всех состояниях:
  * строка занимает место над карточками с первого кадра активного запроса, и
- * ответ источников меняет только её текст, а не положение карточек (CLS).
+ * обычный ответ источников меняет только текст, а при крупном шрифте строка растёт.
  */
-export const SEARCH_ALSO_FOUND_ROW_HEIGHT = 48
+export const SEARCH_ALSO_FOUND_ROW_HEIGHT = 56
 
 export type SearchAlsoFoundStatus = 'loading' | 'empty' | 'found'
 
@@ -35,7 +35,7 @@ function SearchAlsoFoundSummary({ status, label, expanded, onToggle, children }:
       ) : (
         <Feather name="compass" size={18} color={found ? colors.primaryText : colors.textMuted} />
       )}
-      <Text style={[styles.label, !found && styles.labelMuted]} numberOfLines={1}>
+      <Text style={[styles.label, !found && styles.labelMuted]}>
         {label}
       </Text>
       {found ? (
@@ -82,7 +82,7 @@ function createStyles(colors: ThemedColors) {
       overflow: 'hidden',
     },
     row: {
-      height: SEARCH_ALSO_FOUND_ROW_HEIGHT,
+      minHeight: SEARCH_ALSO_FOUND_ROW_HEIGHT,
       flexDirection: 'row',
       alignItems: 'center',
       gap: DESIGN_TOKENS.spacing.xs,

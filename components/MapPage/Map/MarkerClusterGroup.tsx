@@ -17,7 +17,7 @@ import { translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 
 import { buildClusterIconHtml } from './mapMarkerStyles'
-import { useApplyClusterAccessibleName } from './clusterAccessibleName'
+import { applyPoiMarkerAccessibility, useApplyClusterAccessibleName } from './clusterAccessibleName'
 import { isSelectedTravelMapPoint, type TravelMapPointId, type TravelMapPointSelectionProps } from './travelMapSelection'
 
 interface PopupContentProps {
@@ -355,8 +355,7 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
     for (const { point, key } of validPoints) {
       const marker = markerMapRef.current.get(key)?.marker
       const alt = point.address || i18nT('map:components.MapPage.Map.MarkerClusterGroup.tochka_na_karte_13493b1e')
-      if (marker?.options) marker.options.alt = alt
-      marker?.getElement?.()?.setAttribute('alt', alt)
+      applyPoiMarkerAccessibility(marker, alt)
     }
     map?.eachLayer?.(applyClusterAccessibleName)
   }, [localeRevision, validPoints, map, applyClusterAccessibleName])
@@ -455,6 +454,7 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
         alt: point.address || i18nT('map:components.MapPage.Map.MarkerClusterGroup.tochka_na_karte_13493b1e'),
         title: point.address || '',
       })
+      marker.on('add', () => applyPoiMarkerAccessibility(marker, marker.options.alt))
       const entry: MarkerEntry = {
         lookupKeys: point.urlPopupKey ? [point.coord, point.urlPopupKey] : [point.coord],
         pointId: point.id,
