@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react'
 import { Link, type Href } from 'expo-router'
 
-import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { translate as i18nT } from '@/i18n'
 import { buildQuestPath } from '@/utils/routePaths'
 import { buildQuestLocalePath } from '@/utils/questLocaleRouting'
@@ -13,26 +12,6 @@ export type QuestDirectoryLink = { title: string; path: string }
 /** Квесты первой страницы каталога: столько карточек отдаёт первый экран сетки. */
 export const QUEST_DIRECTORY_QUEST_LIMIT = 24
 
-const { spacing, typography, touchTarget } = DESIGN_TOKENS
-
-// Ссылки идут сплошным текстом через разделитель: в каталоге сотни городов, и
-// список построчно занял бы на телефоне несколько экранов. Раскладка — чистый CSS:
-// блок не меряет ширину и одинаков на сервере и после гидратации (сетка карточек
-// каталога ждёт гидратации именно из-за замера). Между `</li><li>` в серверном HTML
-// нет пробела, поэтому единственная точка переноса строки — пробел после
-// разделителя: без него браузер рвал названия посреди слова («Ген/т»).
-const DIRECTORY_CSS = `
-[data-quests-directory]{margin:${spacing.xl}px 0 ${spacing.xs}px;color:var(--color-text)}
-[data-quests-directory] summary{min-height:${touchTarget.minHeight}px;padding:${spacing.xs}px 0;box-sizing:border-box;cursor:pointer}
-[data-quests-directory] summary h2{display:inline;font-size:${typography.sizes.lg}px;line-height:1.3;margin:0}
-[data-quests-directory] ul{list-style:none;margin:0;padding:0;font-size:15px;line-height:2.2}
-[data-quests-directory] li{display:inline}
-[data-quests-directory] li:not(:last-child)::after{content:"· ";margin-left:10px;word-spacing:6px;color:var(--color-textMuted)}
-[data-quests-directory] a{color:var(--color-primaryText);text-decoration:none}
-@media (hover:hover) and (pointer:fine){[data-quests-directory] a:hover{text-decoration:underline}}
-[data-quests-directory] a:focus-visible{text-decoration:underline}
-`
-
 type Props = {
   countries: readonly QuestDirectoryLink[]
   cities: readonly QuestDirectoryLink[]
@@ -41,7 +20,7 @@ type Props = {
   localeHub?: Exclude<SupportedLocale, 'ru'> | null
 }
 
-function DirectoryGroup({ title, links }: { title: string; links: QuestDirectoryLink[] }) {
+function DirectoryGroup({ title, links }: { title: string; links: readonly QuestDirectoryLink[] }) {
   if (!links.length) return null
   return (
     <details>
@@ -85,9 +64,8 @@ export default function QuestsCatalogDirectory({ countries, cities, quests, loca
       data-quests-directory
       data-testid="quests-catalog-directory"
     >
-      <style>{DIRECTORY_CSS}</style>
-      <DirectoryGroup title={i18nT('quests:screens.tabs.QuestsCatalogDirectory.countriesTitle')} links={[...countries]} />
-      <DirectoryGroup title={i18nT('quests:screens.tabs.QuestsCatalogDirectory.citiesTitle')} links={[...cities]} />
+      <DirectoryGroup title={i18nT('quests:screens.tabs.QuestsCatalogDirectory.countriesTitle')} links={countries} />
+      <DirectoryGroup title={i18nT('quests:screens.tabs.QuestsCatalogDirectory.citiesTitle')} links={cities} />
       <DirectoryGroup title={i18nT('quests:screens.tabs.QuestsCatalogDirectory.questsTitle')} links={questLinks} />
     </nav>
   )
