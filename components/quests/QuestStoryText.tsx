@@ -22,8 +22,10 @@ export function shouldCollapseQuestStory(story: string | null | undefined, compa
 }
 
 export function questStoryExcerpt(story: string): string {
-  const preview = story.trim().slice(0, 180).replace(/\s+\S*$/, '')
-  return `${preview || story.trim().slice(0, 180)}…`
+  const maxPreviewChars = 140
+  const head = Array.from(story.trim()).slice(0, maxPreviewChars).join('')
+  const preview = head.replace(/\s+\S*$/, '')
+  return `${preview || head}…`
 }
 
 type Props = { story: string | null | undefined; style: StyleProp<TextStyle>; collapsible: boolean; optional?: boolean }
@@ -35,12 +37,14 @@ export default function QuestStoryText({ story, style, collapsible, optional = f
   const storyId = useId()
   const [expanded, setExpanded] = useState(false)
   const collapses = optional || (collapsible && shouldCollapseQuestStory(story, isMobile))
+  const compact = collapses && !expanded
+  const webExcerpt = Platform.OS === 'web' && compact && story ? questStoryExcerpt(story) : null
   const toggleLabel = expanded ? t('quests:components.quests.QuestStoryText.less') : (optional ? t('quests:components.quests.QuestStoryText.showStory') : t('quests:components.quests.QuestStoryText.more'))
   return (
     <>
       {!optional && (
-        <QuestContentText nativeID={storyId} style={style} numberOfLines={collapses && !expanded ? QUEST_STORY_COLLAPSE.lines : undefined} testID="quest-step-story">
-          {Platform.OS === 'web' && collapses && !expanded && story ? questStoryExcerpt(story) : story}
+        <QuestContentText nativeID={storyId} style={style} numberOfLines={Platform.OS !== 'web' && compact ? QUEST_STORY_COLLAPSE.lines : undefined} testID="quest-step-story">
+          {webExcerpt ?? story}
         </QuestContentText>
       )}
       {collapses && (
