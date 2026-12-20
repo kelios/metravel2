@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { type QuestColors, SPACING, QUEST_DESIGN } from './shared';
+import { QUEST_INTRO_COVER_ROW } from '../questCoverMedia';
 
 export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screenW: number, fontScale = 1) => ({
     card: {
@@ -53,7 +54,28 @@ export const createCardStyles = (colors: QuestColors, isMobile: boolean, _screen
     },
     stepNumberText: { fontSize: isMobile ? 14 : 15, fontWeight: '800', color: colors.brandText },
     headerContent: { flex: 1 },
-    introCover: { marginBottom: isMobile ? SPACING.sm : SPACING.md },
+    // Телефон: обложка над названием. Компьютер: обложка слева, название и адрес
+    // справа; колонка текста не уже minTextWidth, обложка сжимается первой.
+    introHero: isMobile ? {} : {
+        flexDirection: 'row' as const,
+        alignItems: 'center' as const,
+        gap: SPACING.md,
+        marginBottom: SPACING.ms,
+    },
+    introHeroText: isMobile ? {} : {
+        flexGrow: 1,
+        flexShrink: 0,
+        flexBasis: QUEST_INTRO_COVER_ROW.minTextWidth,
+        minWidth: QUEST_INTRO_COVER_ROW.minTextWidth,
+    },
+    cardHeaderInHero: isMobile ? {} : { marginBottom: 0 },
+    introCover: isMobile ? { marginBottom: SPACING.sm } : {
+        flexBasis: QUEST_INTRO_COVER_ROW.maxWidth,
+        flexShrink: 1,
+        maxWidth: QUEST_INTRO_COVER_ROW.maxWidth,
+        minWidth: QUEST_INTRO_COVER_ROW.minWidth,
+        aspectRatio: QUEST_INTRO_COVER_ROW.aspectRatio,
+    },
     introTitle: {
         fontSize: Math.round(22 * fontScale),
         lineHeight: Math.round(28 * fontScale),

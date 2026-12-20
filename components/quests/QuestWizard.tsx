@@ -1040,7 +1040,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 introTitle={titleInContent ? title : undefined}
                                 introCoverSlot={coverUrl ? (
                                     <QuestIntroCover key={coverUrl} src={coverUrl} style={styles.introCover}
-                                        height={isMobile ? QUEST_INTRO_COVER_HEIGHT.mobile : QUEST_INTRO_COVER_HEIGHT.desktop} />
+                                        height={isMobile ? QUEST_INTRO_COVER_HEIGHT.mobile : undefined} />
                                 ) : undefined}
                                 introSummarySlot={Platform.OS === 'web' ? (
                                     <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} ticketRequired={isTicketRequiredQuest(tags)} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />

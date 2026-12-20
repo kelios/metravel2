@@ -7,8 +7,9 @@ import { act, cleanup, render } from '@testing-library/react-native'
 
 import { QuestStepCard } from '@/components/quests/questWizardStepCard'
 import QuestIntroCover from '@/components/quests/QuestIntroCover'
-import { QUEST_COVER_MEDIA_PROPS, QUEST_INTRO_COVER_HEIGHT } from '@/components/quests/questCoverMedia'
+import { QUEST_COVER_MEDIA_PROPS, QUEST_INTRO_COVER_HEIGHT, QUEST_INTRO_COVER_ROW } from '@/components/quests/questCoverMedia'
 import { createQuestWizardStyles } from '@/components/quests/questWizardStyles'
+import { SPACING } from '@/components/quests/questWizardStyles/shared'
 import { headingTypography } from '@/components/ui/headingLayout'
 import { getThemedColors } from '@/constants/designSystem'
 import { buildAnswerChecker } from '@/utils/questAdapters'
@@ -27,8 +28,8 @@ jest.mock('@/utils/questAnswerTelemetry', () => ({ recordQuestAnswerAttempt: jes
 const colors = getThemedColors(false) as any
 const COVER = 'https://metravel.by/quest-cover/minsk-cipher.webp'
 
-const renderCard = (stepId: string, introCoverSlot?: React.ReactNode) => {
-  const styles = createQuestWizardStyles(colors, true, 390)
+const renderCard = (stepId: string, introCoverSlot?: React.ReactNode, isMobile = true) => {
+  const styles = createQuestWizardStyles(colors, isMobile, isMobile ? 390 : 1440)
   return render(
     <QuestStepCard
       {...({
@@ -44,6 +45,7 @@ const renderCard = (stepId: string, introCoverSlot?: React.ReactNode) => {
 }
 
 afterEach(async () => {
+  jest.restoreAllMocks()
   mediaProps.length = 0
   await cleanup()
 })
@@ -75,16 +77,60 @@ it('резервирует высоту до загрузки и убирает 
   expect(screen.queryByTestId('quest-intro-cover')).toBeNull()
 })
 
-it('высоты обложки укладываются в макет: телефон 132–160, desktop 220–280', () => {
+it('высота обложки телефона укладывается в макет 132–160', () => {
   expect(QUEST_INTRO_COVER_HEIGHT.mobile).toBeGreaterThanOrEqual(132)
   expect(QUEST_INTRO_COVER_HEIGHT.mobile).toBeLessThanOrEqual(160)
-  expect(QUEST_INTRO_COVER_HEIGHT.desktop).toBeGreaterThanOrEqual(220)
-  expect(QUEST_INTRO_COVER_HEIGHT.desktop).toBeLessThanOrEqual(280)
 })
 
 it('адрес кадра собирается из тех же пропсов, что у серверного документа', async () => {
-  await render(<QuestIntroCover src={COVER} height={QUEST_INTRO_COVER_HEIGHT.desktop} />)
+  jest.replaceProperty(require('react-native').Platform, 'OS', 'web')
+  await render(<QuestIntroCover src={COVER} />)
   expect(mediaProps[mediaProps.length - 1]).toMatchObject({ src: COVER, ...QUEST_COVER_MEDIA_PROPS })
+})
+
+// Слот 3:1 над текстом оставлял по бокам кадра 3:2 пустые поля в половину ширины.
+it('на компьютере обложка стоит слева от названия в пропорции кадра 3:2', async () => {
+  jest.replaceProperty(require('react-native').Platform, 'OS', 'web')
+  const styles = createQuestWizardStyles(colors, false, 1440) as any
+  expect(styles.introHero).toMatchObject({ flexDirection: 'row' })
+  expect(styles.introCover).toMatchObject({ aspectRatio: 3 / 2, maxWidth: QUEST_INTRO_COVER_ROW.maxWidth })
+  expect(styles.introCover.height).toBeUndefined()
+  // Карточка 495 px (экран 1280): обложка не уже 240, текст не уже 200 — влезают рядом.
+  expect(QUEST_INTRO_COVER_ROW.minWidth + SPACING.md + QUEST_INTRO_COVER_ROW.minTextWidth).toBeLessThanOrEqual(495)
+  expect(styles.introHeroText).toMatchObject({ minWidth: QUEST_INTRO_COVER_ROW.minTextWidth, flexShrink: 0 })
+
+  const screen = await render(<QuestIntroCover src={COVER} style={styles.introCover} />)
+  const media = mediaProps[mediaProps.length - 1] as { height?: number; style: unknown }
+  expect(media.height).toBeUndefined()
+  expect(media.style).toMatchObject({ position: 'absolute' })
+  expect(screen.getByTestId('quest-intro-cover').props.style).toEqual(
+    expect.arrayContaining([expect.objectContaining({ aspectRatio: 3 / 2 })]),
+  )
+  await cleanup()
+
+  const intro = await renderCard('intro', <QuestIntroCover src={COVER} style={styles.introCover} />, false)
+  const hero = intro.getByTestId('quest-intro-hero')
+  expect(hero).toContainElement(intro.getByTestId('quest-intro-cover'))
+  expect(hero).toContainElement(intro.getByText('Вокзал'))
+  expect(hero).not.toContainElement(intro.getByTestId('quest-intro-start'))
+})
+
+// #1103: без числового размера native грузил бы мастер обложки, а не вариант с w=.
+it('native-планшет ставит кадр после замера бокса и передаёт его размер', async () => {
+  jest.replaceProperty(require('react-native').Platform, 'OS', 'ios')
+  const styles = createQuestWizardStyles(colors, false, 1024) as any
+  const screen = await render(<QuestIntroCover src={COVER} style={styles.introCover} />)
+  expect(screen.queryByTestId('cover-media')).toBeNull()
+  await act(async () => {
+    screen.getByTestId('quest-intro-cover').props.onLayout({ nativeEvent: { layout: { width: 360, height: 240 } } })
+  })
+  expect(mediaProps[mediaProps.length - 1]).toMatchObject({ src: COVER, width: 360, height: 240 })
+})
+
+it('на телефоне обложка остаётся над названием', () => {
+  const styles = createQuestWizardStyles(colors, true, 390) as any
+  expect(styles.introHero.flexDirection).toBeUndefined()
+  expect(styles.introCover.aspectRatio).toBeUndefined()
 })
 
 it.each([

@@ -15,5 +15,16 @@ export const QUEST_COVER_MEDIA_PROPS = {
   borderRadius: DESIGN_TOKENS.radii.md,
 } as const
 
-/** Высота обложки на стартовой карточке: телефон держит «Начать квест» в первом экране. */
-export const QUEST_INTRO_COVER_HEIGHT = { mobile: 144, desktop: 240 } as const
+/**
+ * Высота обложки на стартовой карточке телефона: «Начать квест» остаётся в первом
+ * экране. Кадр 3:2 во всю ширину (≈207 px на 375×667) уводит кнопку за край.
+ */
+export const QUEST_INTRO_COVER_HEIGHT = { mobile: 144 } as const
+
+/**
+ * Компьютер: обложка стоит слева от названия и адреса в пропорции кадра 3:2, поэтому
+ * у неё нет пустых полей. В слоте 3:1 над текстом поля занимали половину ширины.
+ * Карточка на 1280–1920 px шириной 495–680 px: обложка сжимается от 360 до 240 px,
+ * чтобы колонке текста оставалось не меньше 200 px. Кадры на бэкенде не меняются.
+ */
+export const QUEST_INTRO_COVER_ROW = { maxWidth: 360, minWidth: 240, minTextWidth: 200, aspectRatio: 3 / 2 } as const

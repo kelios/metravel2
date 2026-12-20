@@ -670,44 +670,54 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     }
   }
 
+  // Обложка и шапка intro стоят в одном ряду на компьютере (см. introHero).
+  const introHero = step.id === 'intro' && !!introCoverSlot
+  const cardHeader = (
+    <View style={[styles.cardHeader, introHero && styles.cardHeaderInHero]}>
+      {step.id !== 'intro' && (
+        <View style={[styles.stepNumber, isPassed && styles.stepNumberCompleted]}>
+          <Text style={styles.stepNumberText}>{index}</Text>
+        </View>
+      )}
+      <View style={styles.headerContent}>
+        {introTitle ? <QuestContentText style={styles.introTitle} {...headingLevel1Props()}>{introTitle}</QuestContentText> : null}
+        <QuestContentText ref={titleFocusRef} style={styles.stepTitle} {...WEB_PROGRAMMATIC_FOCUS_PROPS}>{step.title}</QuestContentText>
+        {pointRoleAnnotation ? (
+          <Text style={styles.pointRoleLabel}>
+            {pointRoleAnnotation}
+          </Text>
+        ) : null}
+        <Pressable
+          onPress={openDefaultMap}
+          accessibilityRole="button"
+          accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.otkryt_v_kartah_value1_6472f175', { value1: step.location })}
+          // Высота строки адреса зависит от длины названия (одна строка или
+          // две), поэтому она не объявлена нигде и статический гард её не
+          // видит — на устройстве вышло 42,3dp. Задаём таргет явно (#1274).
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }}
+          hitSlop={6}
+        >
+          <Feather name="map-pin" size={13} color={colors.brandText} />
+          <QuestContentText style={[styles.location, { flexShrink: 1 }]} numberOfLines={2}>{step.location}</QuestContentText>
+          <Feather name="external-link" size={12} color={colors.brandText} />
+        </Pressable>
+        {showPointNavigator && (
+          <QuestPointNavigator targetLat={step.lat} targetLng={step.lng} colors={colors} />
+        )}
+      </View>
+      {isPassed && (<View style={styles.completedBadge}><Text style={styles.completedText}>✓</Text></View>)}
+    </View>
+  )
+
   return (
     // Метка первого содержимого — замер мобильного бюджета (#2147).
     <Animated.View {...SCREEN_CONTENT_FIRST_PROPS} style={[styles.card, isFlipping && { transform: [{ perspective: 800 }, { rotateY: rotation }] }]}>
-      {step.id === 'intro' && introCoverSlot}
-      <View style={styles.cardHeader}>
-        {step.id !== 'intro' && (
-          <View style={[styles.stepNumber, isPassed && styles.stepNumberCompleted]}>
-            <Text style={styles.stepNumberText}>{index}</Text>
-          </View>
-        )}
-        <View style={styles.headerContent}>
-          {introTitle ? <QuestContentText style={styles.introTitle} {...headingLevel1Props()}>{introTitle}</QuestContentText> : null}
-          <QuestContentText ref={titleFocusRef} style={styles.stepTitle} {...WEB_PROGRAMMATIC_FOCUS_PROPS}>{step.title}</QuestContentText>
-          {pointRoleAnnotation ? (
-            <Text style={styles.pointRoleLabel}>
-              {pointRoleAnnotation}
-            </Text>
-          ) : null}
-          <Pressable
-            onPress={openDefaultMap}
-            accessibilityRole="button"
-            accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.otkryt_v_kartah_value1_6472f175', { value1: step.location })}
-            // Высота строки адреса зависит от длины названия (одна строка или
-            // две), поэтому она не объявлена нигде и статический гард её не
-            // видит — на устройстве вышло 42,3dp. Задаём таргет явно (#1274).
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }}
-            hitSlop={6}
-          >
-            <Feather name="map-pin" size={13} color={colors.brandText} />
-            <QuestContentText style={[styles.location, { flexShrink: 1 }]} numberOfLines={2}>{step.location}</QuestContentText>
-            <Feather name="external-link" size={12} color={colors.brandText} />
-          </Pressable>
-          {showPointNavigator && (
-            <QuestPointNavigator targetLat={step.lat} targetLng={step.lng} colors={colors} />
-          )}
+      {introHero ? (
+        <View style={styles.introHero} testID="quest-intro-hero">
+          {introCoverSlot}
+          <View style={styles.introHeroText}>{cardHeader}</View>
         </View>
-        {isPassed && (<View style={styles.completedBadge}><Text style={styles.completedText}>✓</Text></View>)}
-      </View>
+      ) : cardHeader}
 
       {step.id === 'intro' && introSummarySlot}
       {step.id === 'intro' && (
