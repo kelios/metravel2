@@ -9,7 +9,7 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import { trackGameSlotClick, trackGameSlotImpression, type GameSlotRef } from '@/utils/gameAnalytics'
 import type { GameActivityKind } from '../gameActivity'
 import ActivitySlotCard from './ActivitySlotCard'
-import { ActivityRow, capitalize, SlotCatalogLink, slotKindList, SlotLink, SlotRow, SlotThumb } from './ActivitySlotRow'
+import { ActivityRow, capitalize, SlotCatalogLink, slotKindList, SlotLinkRow, slotOpenLabel } from './ActivitySlotRow'
 import { composeSlotEntries, type ActivitySlotEntry } from './activitySlotRules'
 import { SLOT_PLACEMENTS, type ActivitySlotPlacement } from './slotPlacement'
 import { slotContextTarget, useSlotActivities, type ActivitySlotContext } from './useSlotActivities'
@@ -19,8 +19,8 @@ export type { ActivitySlotContext } from './useSlotActivities'
 const { radii, spacing } = DESIGN_TOKENS
 
 /**
- * Вид блока (макет `docs/design/games-in-trip.md` → 1.3 и 3.3): панель со строками (статья,
- * интро и финал квеста), рельс карточек 240 px (город квестов) или строки без рамки и
+ * Вид блока (макет `docs/design/games-in-trip.md` → 1.3 и 3.3): панель со строками-ссылками (статья,
+ * интро и финал квеста), рельс компактных карточек (город квестов) или строки без рамки и
  * заголовка внутри нижнего листа (карточка места — заголовок несёт сам лист).
  */
 export type ActivitySlotVariant = 'panel' | 'rail' | 'sheet'
@@ -110,25 +110,19 @@ export default function ActivitySlotSection({
   const items = entries.map((item, index) => {
     const position = index + 1
     if (item.type === 'quest') {
-      const label = t('gamesStatic:slotOpen')
       return (
-        <SlotRow
+        <SlotLinkRow
           key="quest"
-          thumb={<SlotThumb kind="quest" coverUrl={null} />}
+          kind="quest"
           title={item.quest.label}
           note={t('gamesStatic:slotKindQuest')}
-          action={(
-            <SlotLink
-              href={item.quest.href}
-              label={label}
-              accessibilityLabel={t('gamesStatic:deckAction', { action: label, deck: item.quest.label })}
-              testID="travel-in-trip-quest"
-              onPress={() => {
-                trackGameSlotClick(slot, { activityId: '', kind: 'quest', position })
-                item.quest.onPress()
-              }}
-            />
-          )}
+          href={item.quest.href}
+          accessibilityLabel={slotOpenLabel(item.quest.label, t)}
+          linkTestID="travel-in-trip-quest"
+          onPress={() => {
+            trackGameSlotClick(slot, { activityId: '', kind: 'quest', position })
+            item.quest.onPress()
+          }}
         />
       )
     }
@@ -178,9 +172,9 @@ export default function ActivitySlotSection({
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: spacing.md, marginVertical: spacing.md, padding: spacing.md, borderWidth: 1, borderRadius: radii.lg },
-  rail: { gap: spacing.md, marginVertical: spacing.md },
-  railTrack: { gap: spacing.md, paddingBottom: spacing.xs },
-  sheet: { gap: spacing.md },
+  panel: { gap: spacing.sm, marginVertical: spacing.md, padding: spacing.md, borderWidth: 1, borderRadius: radii.lg },
+  rail: { gap: spacing.sm, marginVertical: spacing.md },
+  railTrack: { gap: spacing.sm, paddingBottom: spacing.xs },
+  sheet: { gap: spacing.xs },
   header: { gap: 2 },
 })

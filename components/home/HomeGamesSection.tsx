@@ -28,8 +28,8 @@ const TITLE_KEYS = {
 
 /**
  * Секция «Игры в дорогу» на главной (#4283): сезонный заголовок, до трёх карточек общего
- * каталога и ссылка «Все игры в дорогу». Карточка — общая карточка занятия
- * (`ActivitySlotCard`, во всю колонку сетки). Приходит общим ленивым модулем встроек игр
+ * каталога и ссылка «Все игры в дорогу». Карточка — общая компактная карточка занятия
+ * (`ActivitySlotCard`, во всю колонку сетки, #4410). Приходит общим ленивым модулем встроек игр
  * (`gamesEmbedModules`) за рамкой `HomeGamesSlot`; в стартовый чанк главной из неё не
  * попадает ни строки.
  *
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   header: { alignItems: 'center', gap: spacing.xxs },
   subtitle: { textAlign: 'center' },
-  // Раскладку задаёт CSS (`homeResponsiveCss.js`, `[data-home-games-rail]`): рельс карточек
-  // 240 px на телефоне и три колонки с 768 px. Здесь — запасной ряд без CSS.
-  rail: { flexDirection: 'row', gap: spacing.md },
+  // Раскладку задаёт CSS (`homeResponsiveCss.js`, `[data-home-games-rail]`): компактные карточки
+  // списком на телефоне и три колонки с 768 px. Здесь — запасной столбец без CSS.
+  rail: { gap: spacing.sm },
 })

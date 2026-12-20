@@ -45,8 +45,8 @@ function StopTask({ task, lang, travelId, owner }: {
         <Heading level={4} lang={lang}>{task.title}</Heading>
         <Body lang={lang}>{task.instruction}</Body>
         <View style={styles.actions}>
-          <Button label={t('gamesStatic:routeTaskDone')} variant={status === 'done' ? 'soft' : 'primary'} onPress={() => updateStatus('done')} />
-          <Button label={t('gamesStatic:skip')} variant={status === 'skipped' ? 'soft' : 'outline'} onPress={() => updateStatus('skipped')} />
+          <Button label={t('gamesStatic:routeTaskDone')} variant={status === 'done' ? 'soft' : 'primary'} size="sm" onPress={() => updateStatus('done')} />
+          <Button label={t('gamesStatic:skip')} variant={status === 'skipped' ? 'soft' : 'tonal'} size="sm" onPress={() => updateStatus('skipped')} />
         </View>
         <Body muted aria-live="polite">
           {status === 'done' && t('gamesStatic:routeTaskDoneStatus')}
@@ -77,7 +77,8 @@ function PublishedRouteTasks({ edition, points, note }: {
           <Body accessibilityRole="alert">{t('gamesStatic:walkLoadError')}</Body>
           <Button
             label={t('gamesStatic:retry')}
-            variant="outline"
+            variant="soft"
+            size="sm"
             loading={isFetching}
             onPress={() => { void refetch() }}
           />

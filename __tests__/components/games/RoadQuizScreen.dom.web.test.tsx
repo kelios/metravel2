@@ -88,6 +88,18 @@ it.each([['pl', pl.quizNote], ['en', en.quizNote]])(
   },
 )
 
+it('draws answer options as full-width rows no lower than 48 px and the next action no lower than 44 px (#4410)', () => {
+  mockQuizNote = mockRu.quizNote
+  const { render, screen, fireEvent } = testDom
+  render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland.json') }))
+  for (const name of ['Варшава', 'Краков']) {
+    expect(parseFloat(window.getComputedStyle(screen.getByRole('button', { name })).minHeight)).toBeGreaterThanOrEqual(48)
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
+  const next = screen.getByRole('button', { name: 'gamesStatic:quizResults' })
+  expect(parseFloat(window.getComputedStyle(next).minHeight)).toBeGreaterThanOrEqual(44)
+})
+
 it('keeps the neighboring World round without the Poland notice', () => {
   mockQuizNote = en.quizNote
   const { render, screen } = testDom

@@ -58,3 +58,18 @@ it('reports a failed start as an alert without the confirmation', async () => {
   expect(screen.queryByText('gamesStatic:pdfStarted')).toBeNull()
   expect(mockAnalytics).not.toHaveBeenCalled()
 })
+
+it('keeps a 44×44 hit area around the compact 32 px pill and announces the start (#4410)', async () => {
+  mockStartDownload.mockReturnValue(true)
+  const { render, screen, fireEvent, act } = testDom
+  render(createElement(GamesPdfButton, {
+    url: '/sheet.pdf', label: 'PDF', accessibilityLabel: 'Скачать PDF · А4: Несвиж', compact: true, analytics,
+  }))
+  const button = screen.getByRole('button', { name: 'Скачать PDF · А4: Несвиж' })
+  const hit = window.getComputedStyle(button)
+  expect(parseFloat(hit.minHeight)).toBeGreaterThanOrEqual(44)
+  expect(parseFloat(hit.minWidth)).toBeGreaterThanOrEqual(44)
+
+  await act(async () => { fireEvent.click(button) })
+  expect(screen.getByText('gamesStatic:pdfStarted').getAttribute('aria-live')).toBe('polite')
+})

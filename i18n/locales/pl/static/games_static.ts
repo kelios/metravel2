@@ -204,4 +204,12 @@ export const gamesStaticResources = {
   activityDownloadSheet: "Pobierz arkusz A4 · PDF",
   activityRouteStopsTitle: "Przystanki trasy",
   activityRouteUnavailable: "Zadania tej trasy można na razie wykonać tylko w artykule. Otwórz artykuł albo wybierz inną grę.",
+  quizLead: "Pytania z odpowiedziami do wyboru. Po każdym — poprawna odpowiedź i krótkie wyjaśnienie.",
+  howItGoes: "Jak przebiega gra",
+  quizStepMode: "Grajcie razem na jednym ekranie, podawajcie sobie telefon po kolei albo czytajcie pytania na głos.",
+  quizStepAnswer: "Odpowiadajcie bez pośpiechu: nie ma limitu czasu, po odpowiedzi widać wyjaśnienie.",
+  quizStepScore: "Na koniec — liczba poprawnych odpowiedzi, a przy kilku graczach — tabela punktów.",
+  deckStepCard: "Otwórzcie kartę z zadaniem i wykonajcie je razem.",
+  deckStepSkip: "Zadanie nie pasuje — pomińcie je i weźcie następne.",
+  deckStepFinale: "Gdy wykonacie potrzebną liczbę zadań, otworzy się karta finałowa.",
 } as const

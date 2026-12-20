@@ -204,4 +204,12 @@ export const gamesStaticResources = {
   activityDownloadSheet: "Download the A4 sheet · PDF",
   activityRouteStopsTitle: "Route stops",
   activityRouteUnavailable: "For now, the tasks of this route can only be done in the article. Open the article or choose another game.",
+  quizLead: "Multiple-choice questions. After each one you see the right answer and a short explanation.",
+  howItGoes: "How the game goes",
+  quizStepMode: "Play together on one screen, pass the phone in turns, or read the questions aloud.",
+  quizStepAnswer: "Take your time: there is no timer, and each answer comes with an explanation.",
+  quizStepScore: "At the end you see your score; with several players, a scoreboard.",
+  deckStepCard: "Open a card with a task and do it together.",
+  deckStepSkip: "If a task does not fit, skip it and take the next one.",
+  deckStepFinale: "Once you complete the required number of tasks, the final card opens.",
 } as const

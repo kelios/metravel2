@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather'
 import { useEffect, useRef, useState } from 'react'
-import { StyleSheet, View, useWindowDimensions, type ViewInstance } from 'react-native'
+import { Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewInstance } from 'react-native'
 
 import type { ActionListSheetItem } from '@/components/ui/ActionListSheet'
 import Button from '@/components/ui/Button'
@@ -28,10 +28,12 @@ import { useRoadQuiz } from './useGameActivities'
 import { useRevealGameAction } from './useRevealGameAction'
 
 const { radii, spacing } = DESIGN_TOKENS
-/** Вариант ответа и главное действие — не ниже 56 px (`games-round.md` → 8). */
-const TOUCH = 56
+/** Вариант ответа — строка-карточка не ниже 48 px (`games-round.md` → 8, #4410). */
+const CHOICE_MIN_HEIGHT = 48
 /** Ширина, с которой вопрос набирается 28 px вместо 24 px. */
 const WIDE_PHONE = 430
+/** С этой ширины действия раунда — компактные кнопки слева, а не во всю ширину колонки. */
+const WIDE_LAYOUT = 768
 const TEXT_STEP = 1.2
 
 export type QuizRoundProps = {
@@ -58,15 +60,36 @@ function AnsweredChoice({ label, locale, correct, chosen, size }: {
   const marks = [chosen && t('gamesStatic:quizYourAnswer'), correct && t('gamesStatic:quizRightAnswer')].filter(Boolean).join(' · ')
 
   return (
-    <View {...webAccessibilityProps({ role: 'listitem' })} style={[styles.answered, tone]}>
-      {(correct || chosen) && (
-        <Feather name={correct ? 'check' : 'x'} size={20} color={correct ? colors.success : colors.danger} aria-hidden />
-      )}
+    <View {...webAccessibilityProps({ role: 'listitem' })} style={[styles.choice, tone]}>
+      {correct || chosen
+        ? <Feather name={correct ? 'check-circle' : 'x-circle'} size={20} color={correct ? colors.success : colors.danger} aria-hidden />
+        : <View aria-hidden style={[styles.choiceMark, { borderColor: colors.borderStrong }]} />}
       <View style={styles.answeredText}>
-        <Body variant="strong" color={colors.text} lang={locale} style={{ fontSize: size, lineHeight: Math.round(size * 1.35) }}>{label}</Body>
+        <Body color={colors.text} lang={locale} style={[styles.answeredLabel, { fontSize: size, lineHeight: Math.round(size * 1.35) }]}>{label}</Body>
         {marks ? <Body variant="small" color={colors.text}>{marks}</Body> : null}
       </View>
     </View>
+  )
+}
+
+/** Вариант ответа до ответа: строка-карточка во всю ширину, текст слева (#4410). */
+function QuizChoice({ label, size, onPress }: { label: string; size: number; onPress: () => void }) {
+  const colors = useThemedColors()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+        styles.choice,
+        {
+          borderColor: hovered || pressed ? colors.primary : colors.border,
+          backgroundColor: pressed ? colors.primaryLight : colors.surface,
+        },
+      ]}
+    >
+      <View aria-hidden style={[styles.choiceMark, { borderColor: colors.borderStrong }]} />
+      <Text style={[styles.choiceLabel, { color: colors.text, fontSize: size, lineHeight: Math.round(size * 1.35) }]}>{label}</Text>
+    </Pressable>
   )
 }
 
@@ -98,6 +121,8 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
   const scale = large ? TEXT_STEP : 1
   const promptSize = (aloud ? 32 : width >= WIDE_PHONE ? 28 : 24) * scale
   const player = playerForQuestion(round.index, play.players)
+  // Главное действие на телефоне — во всю ширину под пальцем, на широком экране — компактное слева.
+  const action = width >= WIDE_LAYOUT ? styles.actionWide : null
 
   function answer(choiceId: string) {
     if (!question || answered) return
@@ -191,9 +216,9 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
               </Heading>
             </View>
             {aloud && !answered && !choicesShown ? (
-              <Button label={t('gamesStatic:showChoices')} variant="outline" style={styles.touch} onPress={() => setChoicesShown(true)} />
+              <Button label={t('gamesStatic:showChoices')} variant="soft" style={action} onPress={() => setChoicesShown(true)} />
             ) : (
-              <View {...webAccessibilityProps(answered || aloud ? { role: 'list' } : { lang: locale, role: 'group' })} style={styles.group}>
+              <View {...webAccessibilityProps(answered || aloud ? { role: 'list' } : { lang: locale, role: 'group' })} style={styles.choices}>
                 {question.choices.map(choice => answered || aloud ? (
                   // #4297: после ответа варианты — подписанный итог, а не выключенные кнопки.
                   <AnsweredChoice
@@ -205,19 +230,12 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
                     size={17 * scale}
                   />
                 ) : (
-                  <Button
-                    key={choice.id}
-                    label={choice.label}
-                    variant="outline"
-                    style={[styles.choice, styles.touch]}
-                    labelStyle={[styles.choiceLabel, { fontSize: 17 * scale }]}
-                    onPress={() => answer(choice.id)}
-                  />
+                  <QuizChoice key={choice.id} label={choice.label} size={17 * scale} onPress={() => answer(choice.id)} />
                 ))}
               </View>
             )}
             {aloud && !answered && choicesShown && (
-              <Button label={t('gamesStatic:showAnswer')} style={styles.touch} onPress={() => answer(question.correctChoiceId)} />
+              <Button label={t('gamesStatic:showAnswer')} style={action} onPress={() => answer(question.correctChoiceId)} />
             )}
             <View aria-live="polite">
               {answered && (
@@ -248,9 +266,10 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
                       <Button
                         key={index}
                         label={t('gamesStatic:playerName', { number: formatInteger(index + 1) })}
-                        variant={selected ? 'primary' : 'outline'}
+                        variant={selected ? 'primary' : 'soft'}
+                        size="sm"
+                        icon={selected ? <Feather name="check" size={16} color={colors.textOnPrimary} aria-hidden /> : undefined}
                         accessibilityHint={selected ? t('gamesStatic:quizRightAnswer') : undefined}
-                        style={styles.touch}
                         onPress={() => setMarked(current => selected ? current.filter(item => item !== index) : [...current, index])}
                       />
                     )
@@ -263,7 +282,7 @@ function QuizRound({ quiz, title, questions, locale, source, owner, play, nextSt
                 <Button
                   label={round.index + 1 === questions.length ? t('gamesStatic:quizResults') : t('gamesStatic:quizNext')}
                   onPress={next}
-                  style={styles.touch}
+                  style={action}
                 />
               </View>
             )}
@@ -298,7 +317,7 @@ export default function RoadQuizScreen({ quiz, source = 'direct', play = DEFAULT
   return isError && !data ? (
     <View style={styles.group}>
       <Body accessibilityRole="alert">{t('gamesStatic:quizLoadError')}</Body>
-      <Button label={t('gamesStatic:retry')} loading={isFetching} onPress={() => { void refetch() }} />
+      <Button label={t('gamesStatic:retry')} variant="soft" size="sm" loading={isFetching} onPress={() => { void refetch() }} style={styles.start} />
     </View>
   ) : <Body aria-live="polite">{t('gamesStatic:quizLoading')}</Body>
 }
@@ -306,21 +325,24 @@ export default function RoadQuizScreen({ quiz, source = 'direct', play = DEFAULT
 const styles = StyleSheet.create({
   group: { gap: spacing.xs },
   round: { gap: spacing.md },
-  touch: { minHeight: TOUCH },
-  choice: { justifyContent: 'flex-start', paddingHorizontal: spacing.md },
-  choiceLabel: { textAlign: 'left' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  answered: {
+  start: { alignSelf: 'flex-start' },
+  actionWide: { alignSelf: 'flex-start', minWidth: 220 },
+  choice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: TOUCH,
+    minHeight: CHOICE_MIN_HEIGHT,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radii.md,
     borderWidth: 1,
   },
-  answeredText: { flexShrink: 1, minWidth: 0 },
+  choiceMark: { width: 20, height: 20, borderRadius: radii.pill, borderWidth: 2, flexShrink: 0 },
+  choiceLabel: { flex: 1, minWidth: 0, textAlign: 'left', fontWeight: '500' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  answeredText: { flex: 1, minWidth: 0 },
+  answeredLabel: { textAlign: 'left', fontWeight: '500' },
+  choices: { gap: spacing.sm },
   feedback: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.md },
   feedbackHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   flexText: { flexShrink: 1 },

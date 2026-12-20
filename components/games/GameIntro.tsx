@@ -1,13 +1,17 @@
+import Feather from '@expo/vector-icons/Feather'
 import type { ReactNode } from 'react'
-import { StyleSheet, View, useWindowDimensions } from 'react-native'
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { GameKindTile } from './GameCardLink'
 import GamePageHeading from './GamePageHeading'
+import { capitalize, GAME_KIND_LOOK, GAME_KIND_WORD_KEYS, gameToneColors, type GameIconName } from './GamesUi'
 import type { GameActivity } from './gameActivity'
-import { gameActivityConditions, gameActivityRules, gameActivityTitle } from './gameActivityText'
+import { gameActivityConditionParts, gameActivityRules, gameActivityTitle, type GameConditionKind } from './gameActivityText'
 
 const { radii, spacing } = DESIGN_TOKENS
 /** Колонка страницы занятия (`games-round.md` → 7). */
@@ -44,22 +48,53 @@ export function GameCover({ activity, ratio = 3 / 2 }: { activity: GameActivity;
   )
 }
 
+const CONDITION_ICONS: Record<GameConditionKind, GameIconName> = { age: 'smile', players: 'users', minutes: 'clock' }
+
 /**
- * Страница занятия до старта (`games-round.md` → 1.1): обложка с подписью, название, условия,
- * описание и действия. Обложка стоит только здесь — на экранах раунда её нет.
+ * Описание под названием: у колоды — её правила, у викторины без своего описания — общее
+ * описание механики (оно верно для любой викторины), у остальных — `summary` занятия.
+ */
+function gameIntroLead(activity: GameActivity, t: (key: string) => string): { text: string; lang: string | undefined } {
+  if (activity.kind === 'deck') return gameActivityRules(activity)
+  if (activity.summary) return { text: activity.summary, lang: activity.contentLocale }
+  return activity.kind === 'quiz' ? { text: t('gamesStatic:quizLead'), lang: undefined } : { text: '', lang: undefined }
+}
+
+/**
+ * Страница занятия до старта (`games-round.md` → 1.1, #4410): обложка с подписью, если есть, и
+ * шапка-карточка — вид занятия, название, описание, условия со значками и действия. Обложка
+ * стоит только здесь — на экранах раунда её нет.
  */
 export default function GameIntro({ activity, children }: { activity: GameActivity; children?: ReactNode }) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
   const title = gameActivityTitle(activity)
-  const conditions = gameActivityConditions(activity)
-  const about = activity.kind === 'deck' ? gameActivityRules(activity) : { text: activity.summary, lang: activity.contentLocale }
+  const conditions = gameActivityConditionParts(activity)
+  const about = gameIntroLead(activity, t)
+  const ink = gameToneColors(colors, GAME_KIND_LOOK[activity.kind].tone).ink
 
   return (
     <View style={styles.intro} testID="game-intro">
       <GameCover activity={activity} />
-      <GamePageHeading lang={title.lang}>{title.text}</GamePageHeading>
-      {conditions !== '' && <Body muted>{conditions}</Body>}
-      {about.text !== '' && <Body lang={about.lang}>{about.text}</Body>}
-      {children ? <View style={styles.actions}>{children}</View> : null}
+      <View style={[styles.hero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={styles.kind}>
+          <GameKindTile kind={activity.kind} size={36} />
+          <Text style={[styles.kindLabel, { color: ink }]}>{capitalize(t(GAME_KIND_WORD_KEYS[activity.kind]))}</Text>
+        </View>
+        <GamePageHeading lang={title.lang}>{title.text}</GamePageHeading>
+        {about.text !== '' && <Body lang={about.lang} style={styles.lead}>{about.text}</Body>}
+        {conditions.length > 0 && (
+          <View style={styles.facts}>
+            {conditions.map(part => (
+              <View key={part.kind} style={[styles.fact, { backgroundColor: colors.backgroundSecondary }]}>
+                <Feather name={CONDITION_ICONS[part.kind]} size={14} color={colors.textMuted} aria-hidden />
+                <Body variant="small" muted>{part.text}</Body>
+              </View>
+            ))}
+          </View>
+        )}
+        {children ? <View style={styles.actions}>{children}</View> : null}
+      </View>
     </View>
   )
 }
@@ -67,5 +102,14 @@ export default function GameIntro({ activity, children }: { activity: GameActivi
 const styles = StyleSheet.create({
   intro: { gap: spacing.sm },
   cover: { gap: spacing.xs },
-  actions: { gap: spacing.sm, marginTop: spacing.sm },
+  hero: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderRadius: radii.lg },
+  kind: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  kindLabel: { fontSize: 13, lineHeight: 18, fontWeight: '700', letterSpacing: 0.2 },
+  lead: { fontSize: 16, lineHeight: 24, maxWidth: 600 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  fact: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.xxs,
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radii.pill,
+  },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.xs },
 })

@@ -1,19 +1,14 @@
-import Feather from '@expo/vector-icons/Feather'
-import type { Href } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 
-import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
-import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import GameCardLink from './GameCardLink'
 import GamesPdfButton from './GamesPdfButton'
-import { GameStamp, gameCardStyles } from './GamesUi'
+import { GameCardCue, GameToneTile, gameCardStyles, gameToneColors } from './GamesUi'
 import { gameSessionId, type GameActivity } from './gameActivity'
 import { gameActivityHref } from './gameActivityHref'
 import { gameActivityConditions, gameActivityRules } from './gameActivityText'
-
-const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
 /**
  * Колода в каталоге `/games` (#4272): описание, ссылка на страницу колоды и PDF. Раунд идёт
@@ -34,47 +29,45 @@ export default function WalkDeckPanel({ deck, resumable = false }: { deck: GameA
   const playLabel = t(resumable ? 'gamesStatic:resumeRound' : 'gamesStatic:play')
   const actionName = (action: string) => t('gamesStatic:deckAction', { action, deck: deck.title })
 
+  const tone = kids ? 'brand' : 'info'
+
   return (
-    <View
+    <GameCardLink
+      variant="catalog"
+      href={gameActivityHref(deck, { source: 'catalog' })}
+      accessibilityLabel={actionName(playLabel)}
       testID={`walk-game-deck-${id}`}
       nativeID={`walk-game-deck-${id}`}
-      style={[gameCardStyles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      style={gameCardStyles.cell}
+      trailingPlacement="corner"
+      trailing={deck.printUrl ? (
+        <GamesPdfButton
+          compact
+          url={deck.printUrl}
+          label={t('gamesStatic:pdfShort')}
+          accessibilityLabel={actionName(t('gamesStatic:pdf'))}
+          analytics={{ activityId: deck.id, kind: 'deck', source: 'catalog', asset: 'deck' }}
+        />
+      ) : null}
     >
       <View style={gameCardStyles.head}>
-        <GameStamp icon={kids ? 'smile' : 'users'} tone={kids ? 'warning' : 'accent'} />
+        <GameToneTile icon={kids ? 'smile' : 'users'} tone={tone} size={48} />
         <View style={gameCardStyles.headText}>
-          {audienceLabel !== null && <Body variant="small" muted>{audienceLabel}</Body>}
+          {audienceLabel !== null && (
+            <Body variant="small" color={gameToneColors(colors, tone).ink} style={styles.eyebrow}>{audienceLabel}</Body>
+          )}
           <Heading level={3} lang={deck.contentLocale} style={gameCardStyles.title}>{deck.title}</Heading>
         </View>
       </View>
       {conditions !== '' && <Body variant="small" muted>{conditions}</Body>}
       {rules.text !== '' && <Body variant="small" lang={rules.lang}>{rules.text}</Body>}
       <View style={gameCardStyles.footer}>
-        <LinkPressable
-          href={gameActivityHref(deck, { source: 'catalog' }) as Href}
-          accessibilityLabel={actionName(playLabel)}
-          style={[styles.play, { backgroundColor: colors.primary }]}
-        >
-          <Feather name="play" size={16} color={colors.textOnPrimary} aria-hidden />
-          <Body variant="strong" color={colors.textOnPrimary}>{playLabel}</Body>
-        </LinkPressable>
-        {deck.printUrl && (
-          <GamesPdfButton
-            url={deck.printUrl}
-            label={t('gamesStatic:pdfShort')}
-            accessibilityLabel={actionName(t('gamesStatic:pdf'))}
-            variant="outline"
-            analytics={{ activityId: deck.id, kind: 'deck', source: 'catalog', asset: 'deck' }}
-          />
-        )}
+        <GameCardCue label={playLabel} />
       </View>
-    </View>
+    </GameCardLink>
   )
 }
 
 const styles = StyleSheet.create({
-  play: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touchTarget.minHeight,
-    paddingHorizontal: spacing.md, borderRadius: radii.md,
-  },
+  eyebrow: { fontWeight: '600' },
 })

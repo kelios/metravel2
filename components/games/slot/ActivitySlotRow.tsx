@@ -1,57 +1,39 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import type { Href } from 'expo-router'
 
 import Button from '@/components/ui/Button'
-import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatList } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import GameCardLink, { GameKindTile } from '../GameCardLink'
 import GamesPdfButton from '../GamesPdfButton'
+import { GAME_KIND_WORD_KEYS } from '../GamesUi'
 import type { GameActivity, GameActivityKind } from '../gameActivity'
 import { gameActivityHref } from '../gameActivityHref'
 import { gameActivityConditions, gameActivityTitle } from '../gameActivityText'
-import type { GameIconName } from '../GamesUi'
 import TravelRouteTasks from '../TravelRouteTasks'
 import type { SlotEntrySource } from './slotPlacement'
 import type { ActivitySlotContext } from './useSlotActivities'
 
-const { radii, spacing, touchTarget } = DESIGN_TOKENS
+const { spacing, touchTarget } = DESIGN_TOKENS
 
-const THUMB_SIZE = 72
+/** Плитка вида в строке блока (#4410): компактнее прежней миниатюры 72 px. */
+export const SLOT_ROW_TILE = 48
 const SEPARATOR = ' · '
 
 const GAMES_CATALOG_PATH = '/games'
 
-/** Иконка вида: миниатюра строки без обложки, обложка и бейдж карточки. */
-export const SLOT_KIND_ICONS: Record<GameActivityKind | 'quest', GameIconName> = {
-  quiz: 'help-circle',
-  deck: 'layers',
-  coloring: 'edit-3',
-  'route-tasks': 'map-pin',
-  quest: 'flag',
-}
-
-/** Вид словом: подпись состава блока, линия места и бейдж карточки. */
-export const SLOT_WORD_KEYS: Record<GameActivityKind | 'quest', string> = {
-  coloring: 'gamesStatic:slotWordColoring',
-  'route-tasks': 'gamesStatic:slotWordRouteTasks',
-  quiz: 'gamesStatic:slotWordQuiz',
-  deck: 'gamesStatic:slotWordDeck',
-  quest: 'gamesStatic:slotWordQuest',
-}
-
-export function capitalize(text: string): string {
-  return text.charAt(0).toLocaleUpperCase() + text.slice(1)
-}
+// Вид словом и заглавная буква живут в `GamesUi` (их читает и страница занятия); здесь — реэкспорт.
+export { capitalize, GAME_KIND_WORD_KEYS as SLOT_WORD_KEYS } from '../GamesUi'
 
 /** Состав словами через запятую: «В дорогу: раскраска, викторина», подпись блока. */
 export function slotKindList(kinds: readonly (GameActivityKind | 'quest')[], t: (key: string) => string): string {
-  return formatList(kinds.map(kind => t(SLOT_WORD_KEYS[kind])))
+  return formatList(kinds.map(kind => t(GAME_KIND_WORD_KEYS[kind])))
 }
 
 /**
@@ -76,57 +58,47 @@ export function SlotCatalogLink({ onPress, testID, center = false }: { onPress: 
   )
 }
 
-/** Ссылка в виде второстепенной кнопки: переход на страницу занятия, квеста или в каталог. */
-export function SlotLink({ href, label, accessibilityLabel, onPress, testID }: {
-  href: string; label: string; accessibilityLabel: string; onPress: () => void; testID?: string
-}) {
-  const colors = useThemedColors()
-  return (
-    <LinkPressable
-      href={href as Href}
-      onPress={onPress}
-      accessibilityLabel={accessibilityLabel}
-      testID={testID}
-      style={[styles.link, { borderColor: colors.primary, backgroundColor: colors.surface }]}
-    >
-      <Text style={[styles.linkLabel, { color: colors.primaryText }]}>{label}</Text>
-    </LinkPressable>
-  )
-}
-
-export function SlotRow({ thumb, title, titleLang, note, action, children }: {
-  thumb: ReactNode; title: string; titleLang?: string; note: string; action: ReactNode; children?: ReactNode
+/** Название и строка условий занятия; `eyebrow` — вид словом над названием у карточки. */
+export function SlotActivityText({ title, titleLang, note, eyebrow, eyebrowColor, level = 4 }: {
+  title: string; titleLang?: string; note: string; eyebrow?: string; eyebrowColor?: string; level?: 3 | 4
 }) {
   return (
-    <View style={styles.entry}>
-      <View style={styles.row}>
-        {thumb}
-        <View style={styles.text}>
-          <Heading level={4} lang={titleLang} numberOfLines={2}>{title}</Heading>
-          {note ? <Body variant="small" muted>{note}</Body> : null}
-        </View>
-        <View style={styles.action}>{action}</View>
-      </View>
-      {children}
+    <View style={styles.text}>
+      {eyebrow ? <Text style={[styles.eyebrow, { color: eyebrowColor }]} numberOfLines={1}>{eyebrow}</Text> : null}
+      <Heading level={level} lang={titleLang} numberOfLines={2} style={styles.title}>{title}</Heading>
+      {note ? <Body variant="small" muted numberOfLines={2}>{note}</Body> : null}
     </View>
   )
 }
 
-export function SlotThumb({ kind, coverUrl }: { kind: GameActivityKind | 'quest'; coverUrl: string | null }) {
+/** Шеврон строки-ссылки: вся строка ведёт на страницу занятия или квеста. */
+export function SlotChevron() {
   const colors = useThemedColors()
+  return <Feather name="chevron-right" size={20} color={colors.textMuted} aria-hidden />
+}
+
+/**
+ * Строка-ссылка блока (#4410): плитка вида, название, условия и шеврон; вся строка — одна
+ * ссылка. `trailing` — второе действие рядом со ссылкой (PDF, «Убрать» набора).
+ */
+export function SlotLinkRow({ kind, coverUrl = null, title, titleLang, note, href, accessibilityLabel, onPress, trailing = null, chevron = true, linkTestID }: {
+  kind: GameActivityKind | 'quest'; coverUrl?: string | null; title: string; titleLang?: string; note: string
+  href: string; accessibilityLabel: string; onPress: () => void
+  trailing?: ReactNode; chevron?: boolean; linkTestID?: string
+}) {
   return (
-    <View aria-hidden style={[styles.thumb, { backgroundColor: colors.backgroundSecondary, borderColor: colors.borderLight }]}>
-      {coverUrl
-        ? <ImageCardMedia src={coverUrl} alt="" width={THUMB_SIZE} height={THUMB_SIZE} fit="contain" loading="lazy" />
-        : <Feather name={SLOT_KIND_ICONS[kind]} size={28} color={colors.primaryDark} />}
-    </View>
+    <GameCardLink variant="row" href={href} accessibilityLabel={accessibilityLabel} onPress={onPress} trailing={trailing} linkTestID={linkTestID}>
+      <GameKindTile kind={kind} coverUrl={coverUrl} size={SLOT_ROW_TILE} />
+      <SlotActivityText title={title} titleLang={titleLang} note={note} />
+      {chevron ? <SlotChevron /> : null}
+    </GameCardLink>
   )
 }
 
 /**
  * Строка условий занятия в блоке: вид словом, условия и пометка сгенерированной обложки
- * (макет, 1.3 и 3.4). Общая для строки и карточки; у карточки вид несёт бейдж на обложке
- * (макет, 1.1), поэтому `withKind = false` оставляет условия и пометку.
+ * (макет, 1.3 и 3.4). Общая для строки и карточки; у карточки вид стоит отдельной строкой над
+ * названием (#4410), поэтому `withKind = false` оставляет условия и пометку.
  */
 export function slotActivityNote(activity: GameActivity, t: (key: string) => string, withKind = true): string {
   if (activity.kind === 'route-tasks') return t('gamesStatic:routeTasksCardNote')
@@ -142,41 +114,40 @@ export function slotActivityNote(activity: GameActivity, t: (key: string) => str
 }
 
 /**
- * Одно действие занятия вне раскрытых заданий статьи: скачать лист раскраски или перейти на
- * страницу занятия. Общее для строки и карточки рельса.
+ * Адрес занятия из блока: «пришли из статьи» — по этой метке страница игры считает источник и
+ * в финале предлагает вернуться к статье привязки (#4272). Блок другой поверхности — `slot`.
  */
-export function SlotActivityAction({ activity, title, entry, onClick }: {
+export function slotActivityHref(activity: GameActivity, entry: SlotEntrySource): string {
+  return gameActivityHref(activity, entry === 'article' ? { source: 'article', travelSlug: null } : { source: 'slot' })
+}
+
+/** Подпись ссылки занятия для скринридера: «Открыть: Замки Беларуси». */
+export function slotOpenLabel(title: string, t: (key: string, options?: Record<string, string>) => string): string {
+  return t('gamesStatic:deckAction', { action: t('gamesStatic:slotOpen'), deck: title })
+}
+
+/** Второе действие раскраски — компактная пилюля «PDF» рядом со ссылкой на её страницу. */
+export function SlotPdf({ activity, title, entry, onClick }: {
   activity: GameActivity; title: string; entry: SlotEntrySource; onClick: () => void
 }) {
   const { t } = useTranslation()
-  if (activity.kind === 'coloring' && activity.printUrl) {
-    const label = t('gamesStatic:pdf')
-    return (
-      <GamesPdfButton
-        url={activity.printUrl}
-        label={label}
-        accessibilityLabel={t('gamesStatic:deckAction', { action: label, deck: title })}
-        analytics={{ activityId: activity.id, kind: 'coloring', source: entry, asset: 'sheet' }}
-        onDownloadStart={onClick}
-      />
-    )
-  }
-  const label = t('gamesStatic:slotOpen')
+  if (activity.kind !== 'coloring' || !activity.printUrl) return null
   return (
-    <SlotLink
-      // «Пришли из статьи»: по этой метке страница игры считает источник и в финале
-      // предлагает вернуться к статье привязки (#4272). Блок другой поверхности — `slot`.
-      href={gameActivityHref(activity, entry === 'article' ? { source: 'article', travelSlug: null } : { source: 'slot' })}
-      label={label}
-      accessibilityLabel={t('gamesStatic:deckAction', { action: label, deck: title })}
-      onPress={onClick}
+    <GamesPdfButton
+      compact
+      url={activity.printUrl}
+      label={t('gamesStatic:pdfShort')}
+      accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:pdf'), deck: title })}
+      analytics={{ activityId: activity.id, kind: 'coloring', source: entry, asset: 'sheet' }}
+      onDownloadStart={onClick}
     />
   )
 }
 
 /**
- * Строка одного занятия: миниатюра 72×72, название, строка условий и одно действие —
- * скачать лист, открыть задания маршрута или перейти к игре. Годится для любого списка занятий.
+ * Строка одного занятия (#4410): плитка вида, название, строка условий. Вся строка — ссылка на
+ * страницу занятия; у раскраски рядом пилюля «PDF». Задания маршрута в своей статье
+ * раскрываются тут же по кнопке «Открыть задания». Годится для любого списка занятий.
  */
 export function ActivityRow({ activity, context, onClick, entry = 'article', aside }: {
   activity: GameActivity; context: ActivitySlotContext; onClick: () => void
@@ -198,66 +169,64 @@ export function ActivityRow({ activity, context, onClick, entry = 'article', asi
 
   const note = useMemo(() => slotActivityNote(activity, t), [activity, t])
 
-  let action: ReactElement
   if (inlineTasks) {
     const label = t(tasksOpen ? 'gamesStatic:slotHideTasks' : 'gamesStatic:slotOpenTasks')
-    action = (
-      <Button
-        label={label}
-        variant="outline"
-        size="sm"
-        expanded={tasksOpen}
-        testID="travel-in-trip-tasks-toggle"
-        onPress={() => {
-          if (!tasksOpen) onClick()
-          setTasksOpen(open => !open)
-        }}
-      />
+    return (
+      <View style={styles.entry}>
+        <View style={styles.staticRow}>
+          <View style={styles.staticInfo}>
+            <GameKindTile kind={activity.kind} coverUrl={activity.coverUrl} size={SLOT_ROW_TILE} />
+            <SlotActivityText title={title} titleLang={titleLang} note={note} />
+          </View>
+          <View style={styles.actions}>
+            <Button
+              label={label}
+              variant="soft"
+              size="sm"
+              expanded={tasksOpen}
+              testID="travel-in-trip-tasks-toggle"
+              onPress={() => {
+                if (!tasksOpen) onClick()
+                setTasksOpen(open => !open)
+              }}
+            />
+            {aside}
+          </View>
+        </View>
+        {tasksOpen && context.kind === 'travel'
+          ? <TravelRouteTasks travelId={context.source.travelId} points={context.points ?? []} note={false} />
+          : null}
+      </View>
     )
-  } else {
-    action = <SlotActivityAction activity={activity} title={title} entry={entry} onClick={onClick} />
   }
 
+  const pdf = <SlotPdf activity={activity} title={title} entry={entry} onClick={onClick} />
+  const hasPdf = activity.kind === 'coloring' && Boolean(activity.printUrl)
   return (
-    <SlotRow
-      thumb={<SlotThumb kind={activity.kind} coverUrl={activity.coverUrl} />}
+    <SlotLinkRow
+      kind={activity.kind}
+      coverUrl={activity.coverUrl}
       title={title}
       titleLang={titleLang}
       note={note}
-      action={aside ? <View style={styles.actions}>{action}{aside}</View> : action}
-    >
-      {inlineTasks && tasksOpen && context.kind === 'travel'
-        ? <TravelRouteTasks travelId={context.source.travelId} points={context.points ?? []} note={false} />
-        : null}
-    </SlotRow>
+      href={slotActivityHref(activity, entry)}
+      accessibilityLabel={slotOpenLabel(title, t)}
+      onPress={onClick}
+      chevron={!hasPdf}
+      trailing={hasPdf || aside ? <View style={styles.actions}>{hasPdf ? pdf : null}{aside}</View> : null}
+    />
   )
 }
 
 const styles = StyleSheet.create({
   entry: { gap: spacing.sm },
-  // Действие стоит в ряду с текстом, пока хватает ширины, и уходит под текст на узком экране.
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  thumb: {
-    width: THUMB_SIZE,
-    height: THUMB_SIZE,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  text: { flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0, gap: 2 },
-  action: { marginLeft: 'auto', alignItems: 'flex-end' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  link: {
-    minHeight: touchTarget.minHeight,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // Кнопка заданий стоит в ряду с текстом, пока хватает ширины, и уходит под текст на узком экране.
+  staticRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xs },
+  staticInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontSize: 16, lineHeight: 22 },
+  eyebrow: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.3 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginLeft: 'auto' },
   linkLabel: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   catalog: {
     flexDirection: 'row',

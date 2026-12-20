@@ -113,7 +113,7 @@ export default function GameActivityScreen({ slug, loaderData }: { slug: unknown
           {state.status === 'error' && (
             <View style={styles.group}>
               <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
-              <Button label={t('gamesStatic:retry')} variant="outline" onPress={refetch} />
+              <Button label={t('gamesStatic:retry')} variant="soft" size="sm" onPress={refetch} />
             </View>
           )}
           {state.status === 'not_found' && <GameNotFound />}

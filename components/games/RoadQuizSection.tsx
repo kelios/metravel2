@@ -11,7 +11,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
-import { GameStamp, GamesSection, type GameIconName } from './GamesUi'
+import { GAME_KIND_LOOK, GameStamp, GamesSection, type GameIconName } from './GamesUi'
 import { gameTwinKey, type GameActivity } from './gameActivity'
 import { gameActivityHref } from './gameActivityHref'
 import { gameActivityTitle } from './gameActivityText'
@@ -57,9 +57,9 @@ export default function RoadQuizSection({ quizzes }: { quizzes: GameActivity[] }
             return (
               <QuizLink key={quiz.id} href={gameActivityHref(quiz, { source: 'catalog' })}>
                 <View style={[styles.topic, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                  <GameStamp icon={TOPIC_ICONS[gameTwinKey(quiz)] ?? 'help-circle'} small />
+                  <GameStamp icon={TOPIC_ICONS[gameTwinKey(quiz)] ?? 'help-circle'} tone={GAME_KIND_LOOK.quiz.tone} small />
                   <Body variant="strong" lang={title.lang} style={styles.topicName}>{title.text}</Body>
-                  <Feather name="arrow-right" size={18} color={colors.primaryDark} aria-hidden />
+                  <Feather name="chevron-right" size={20} color={colors.textMuted} aria-hidden />
                 </View>
               </QuizLink>
             )
@@ -82,7 +82,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: 1,
     paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
+    paddingLeft: spacing.xs,
+    paddingRight: spacing.sm,
   },
   topicName: { flex: 1, minWidth: 0 },
 })

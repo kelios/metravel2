@@ -18,8 +18,7 @@ import type { GameNextStep } from './gameNextStep'
 import { gameStampMark, useGameResultShare, type GameResult } from './useGameResultShare'
 
 const { radii, spacing } = DESIGN_TOKENS
-const STAMP_SIZE = 120
-const ACTION_HEIGHT = 56
+const STAMP_SIZE = 96
 
 const NEXT_ACTIONS: Record<GameNextStep['kind'], string> = {
   article: 'gamesStatic:nextArticle',
@@ -97,15 +96,19 @@ export default function GameFinale({ activity, title, summary, result, scores, n
       {scores && <Scoreboard scores={scores} />}
       {nextStep && <GameNextStepRow step={nextStep} />}
       <View ref={actionsRef} style={styles.actions}>
-        <Button label={t('gamesStatic:replay')} variant={nextStep ? 'outline' : 'primary'} onPress={onReplay} style={styles.action} />
+        <Button
+          label={t('gamesStatic:replay')}
+          variant={nextStep ? 'soft' : 'primary'}
+          icon={<Feather name="rotate-ccw" size={16} color={nextStep ? colors.primaryText : colors.textOnPrimary} aria-hidden />}
+          onPress={onReplay}
+        />
         {!activity.quietMode && (
           <Button
             label={t('gamesStatic:shareResult')}
-            variant="outline"
+            variant="soft"
             loading={status === 'busy'}
-            icon={<Feather name="share-2" size={18} color={colors.text} />}
+            icon={<Feather name="share-2" size={16} color={colors.primaryText} />}
             onPress={() => { void share() }}
-            style={styles.action}
           />
         )}
       </View>
@@ -125,7 +128,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
   headText: { flexGrow: 1, flexBasis: 220, minWidth: 0, gap: spacing.xs },
   stamp: {
-    width: STAMP_SIZE, height: STAMP_SIZE, borderRadius: STAMP_SIZE / 2, borderWidth: 4,
+    width: STAMP_SIZE, height: STAMP_SIZE, borderRadius: STAMP_SIZE / 2, borderWidth: 3,
     alignItems: 'center', justifyContent: 'center', gap: 2,
   },
   next: { gap: spacing.xs, padding: spacing.md, borderWidth: 1, borderRadius: radii.lg },
@@ -133,5 +136,4 @@ const styles = StyleSheet.create({
   nextLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 44 },
   scoreRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  action: { minHeight: ACTION_HEIGHT, flexGrow: 1 },
 })

@@ -33,11 +33,21 @@ function minutesCondition({ minutes: { min, max } }: GameActivity): string | nul
   return null
 }
 
+export type GameConditionKind = 'age' | 'players' | 'minutes'
+
+/** Условия по отдельности — для строки с значками на странице занятия; неизвестное пропускается. */
+export function gameActivityConditionParts(activity: GameActivity): { kind: GameConditionKind; text: string }[] {
+  const parts: { kind: GameConditionKind; text: string | null }[] = [
+    { kind: 'age', text: ageCondition(activity) },
+    { kind: 'players', text: playersCondition(activity) },
+    { kind: 'minutes', text: minutesCondition(activity) },
+  ]
+  return parts.filter((part): part is { kind: GameConditionKind; text: string } => part.text !== null)
+}
+
 /** «От 6 лет · 2 игрока · 25–45 минут»; неизвестное условие пропускается, пустая строка — условий нет. */
 export function gameActivityConditions(activity: GameActivity): string {
-  return [ageCondition(activity), playersCondition(activity), minutesCondition(activity)]
-    .filter((part): part is string => part !== null)
-    .join(SEPARATOR)
+  return gameActivityConditionParts(activity).map(part => part.text).join(SEPARATOR)
 }
 
 /**

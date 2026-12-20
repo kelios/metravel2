@@ -21,8 +21,9 @@ import { buildTravelPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
+import GameCardLink from './GameCardLink'
 import GamesPdfButton from './GamesPdfButton'
-import { GameStamp, GamesSection, gameCardStyles } from './GamesUi'
+import { GAME_KIND_LOOK, GameCardCue, GameToneTile, GamesSection, gameCardStyles, gameToneColors } from './GamesUi'
 import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
@@ -93,25 +94,66 @@ function groupCatalog(activities: GameActivity[]) {
 function RouteTaskCard({ edition }: { edition: GameActivity }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
+  const look = GAME_KIND_LOOK['route-tasks']
 
   return (
-    <LinkPressable
-      href={gameActivityHref(edition, { source: 'catalog' }) as Href}
-      style={[gameCardStyles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+    <GameCardLink
+      variant="catalog"
+      href={gameActivityHref(edition, { source: 'catalog' })}
+      accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:routeOpen'), deck: edition.title })}
+      style={gameCardStyles.cell}
     >
       <View style={gameCardStyles.head}>
-        <GameStamp icon="flag" tone="info" />
+        <GameToneTile icon={look.icon} tone={look.tone} size={48} />
         <View style={gameCardStyles.headText}>
-          <Body variant="small" muted>{t('gamesStatic:routeTasksTitle')}</Body>
+          <Body variant="small" color={gameToneColors(colors, look.tone).ink} style={styles.eyebrow}>{t('gamesStatic:routeTasksTitle')}</Body>
           <Heading level={3} lang={edition.contentLocale} style={gameCardStyles.title}>{edition.title}</Heading>
         </View>
       </View>
       <Body variant="small">{t('gamesStatic:routeTasksCardNote')}</Body>
-      <View style={[gameCardStyles.footer, styles.linkRow]}>
-        <Body variant="strong" color={colors.primaryText}>{t('gamesStatic:routeOpen')}</Body>
-        <Feather name="arrow-right" size={18} color={colors.primaryText} aria-hidden />
+      <View style={gameCardStyles.footer}>
+        <GameCardCue label={t('gamesStatic:routeOpen')} />
       </View>
-    </LinkPressable>
+    </GameCardLink>
+  )
+}
+
+/** Книжка раскраски: карточка ведёт на её страницу (превью листов), пилюля «PDF» качает всю книжку. */
+function ColoringBookCard({ book }: { book: ColoringBook }) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
+  const look = GAME_KIND_LOOK.coloring
+
+  return (
+    <GameCardLink
+      variant="catalog"
+      href={gameActivityHref(book, { source: 'catalog' })}
+      accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:slotOpen'), deck: book.title })}
+      style={gameCardStyles.cell}
+      trailingPlacement="corner"
+      trailing={(
+        <GamesPdfButton
+          compact
+          url={book.printUrl}
+          label={t('gamesStatic:pdfShort')}
+          accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:downloadBook'), deck: book.title })}
+          analytics={{ activityId: book.id, kind: 'coloring', source: 'catalog', asset: 'book' }}
+        />
+      )}
+    >
+      <View style={gameCardStyles.head}>
+        <GameToneTile icon={look.icon} tone={look.tone} size={48} />
+        <View style={gameCardStyles.headText}>
+          <Body variant="small" color={gameToneColors(colors, look.tone).ink} style={styles.eyebrow}>
+            {t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })}
+          </Body>
+          <Heading level={3} lang={book.contentLocale} style={gameCardStyles.title}>{book.title}</Heading>
+        </View>
+      </View>
+      <View style={gameCardStyles.footer}>
+        <GameCardCue label={t('gamesStatic:slotOpen')} />
+      </View>
+    </GameCardLink>
   )
 }
 
@@ -165,7 +207,7 @@ export default function WalkGamesScreen() {
         {!data && isError && (
           <View style={styles.error}>
             <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
-            <Button label={t('gamesStatic:retry')} variant="outline" onPress={refetch} />
+            <Button label={t('gamesStatic:retry')} variant="soft" size="sm" onPress={refetch} />
           </View>
         )}
 
@@ -202,25 +244,7 @@ export default function WalkGamesScreen() {
             <GamesSection icon="printer" title={t('gamesStatic:printTitle')} hint={t('gamesStatic:printNote')}>
               {data.books.length === 0 ? <Body muted>{t('gamesStatic:empty')}</Body> : (
                 <View style={gameCardStyles.grid}>
-                  {data.books.map(book => (
-                    <View
-                      key={book.id}
-                      style={[gameCardStyles.card, styles.book, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                    >
-                      <View style={[gameCardStyles.head, styles.bookInfo]}>
-                        <GameStamp icon="edit-3" tone="success" />
-                        <View style={gameCardStyles.headText}>
-                          <Heading level={3} lang={book.contentLocale} style={gameCardStyles.title}>{book.title}</Heading>
-                          <Body variant="small" muted>{t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })}</Body>
-                        </View>
-                      </View>
-                      <GamesPdfButton
-                        url={book.printUrl}
-                        label={t('gamesStatic:downloadBook')}
-                        analytics={{ activityId: book.id, kind: 'coloring', source: 'catalog', asset: 'book' }}
-                      />
-                    </View>
-                  ))}
+                  {data.books.map(book => <ColoringBookCard key={book.id} book={book} />)}
                 </View>
               )}
             </GamesSection>
@@ -240,9 +264,7 @@ const styles = StyleSheet.create({
   error: { gap: spacing.sm, alignItems: 'flex-start' },
   action: {
     flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs,
-    minHeight: DESIGN_TOKENS.touchTarget.minHeight, paddingHorizontal: spacing.md, borderRadius: DESIGN_TOKENS.radii.md,
+    minHeight: DESIGN_TOKENS.touchTarget.minHeight, paddingHorizontal: spacing.md, borderRadius: DESIGN_TOKENS.radii.pill,
   },
-  linkRow: { gap: spacing.xs },
-  book: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
-  bookInfo: { flexGrow: 1, flexBasis: 240 },
+  eyebrow: { fontWeight: '600' },
 })

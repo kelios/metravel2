@@ -4,7 +4,7 @@ import { StyleSheet, View, type ViewInstance } from 'react-native'
 
 import type { ActionListSheetItem } from '@/components/ui/ActionListSheet'
 import Button from '@/components/ui/Button'
-import { Body } from '@/components/ui/Typography'
+import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n'
@@ -16,6 +16,7 @@ import { focusView, revealView } from '@/utils/viewFocus'
 import GameIntro from './GameIntro'
 import { GameDriverNotice, GamePlayModeSheet } from './GamePlayModeSheet'
 import GamesPdfButton from './GamesPdfButton'
+import type { GameIconName } from './GamesUi'
 import RoadQuizScreen from './RoadQuizScreen'
 import WalkDeckRound from './WalkDeckRound'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
@@ -24,8 +25,7 @@ import type { GameNextStep } from './gameNextStep'
 import { DEFAULT_GAME_PLAY, type GamePlaySettings } from './gamePlayMode'
 import { useGameProgressOwner } from './useGameProgressOwner'
 
-const { spacing } = DESIGN_TOKENS
-const TOUCH = 56
+const { radii, spacing } = DESIGN_TOKENS
 /** «Продолжаем с вопроса N» видна 4 секунды (`games-round.md` → 6). */
 const RESUME_NOTE_MS = 4000
 
@@ -109,23 +109,34 @@ export default function GamePlayPage({ activity, source, nextStep }: {
   return (
     <View ref={topRef} tabIndex={-1} style={styles.page}>
       {view === 'intro' ? (
-        <GameIntro activity={activity}>
-          <Button
-            label={t('gamesStatic:play')}
-            icon={<Feather name="play" size={18} color={colors.textOnPrimary} aria-hidden />}
-            onPress={() => show('round')}
-            style={styles.touch}
-          />
-          {isQuiz && <Button label={t('gamesStatic:howWePlay')} variant="outline" onPress={() => setSheetOpen(true)} style={styles.touch} />}
-          {printUrl && (
-            <GamesPdfButton
-              url={printUrl}
-              label={t('gamesStatic:printAction')}
-              variant="outline"
-              analytics={{ activityId: activity.id, kind: activity.kind, source, asset: 'deck' }}
+        <>
+          <GameIntro activity={activity}>
+            <Button
+              label={t('gamesStatic:play')}
+              size="sm"
+              icon={<Feather name="play" size={16} color={colors.textOnPrimary} aria-hidden />}
+              onPress={() => show('round')}
             />
-          )}
-        </GameIntro>
+            {isQuiz && (
+              <Button
+                label={t('gamesStatic:howWePlay')}
+                variant="soft"
+                size="sm"
+                icon={<Feather name="sliders" size={16} color={colors.primaryText} aria-hidden />}
+                onPress={() => setSheetOpen(true)}
+              />
+            )}
+            {printUrl && (
+              <GamesPdfButton
+                url={printUrl}
+                label={t('gamesStatic:printAction')}
+                variant="ghost"
+                analytics={{ activityId: activity.id, kind: activity.kind, source, asset: 'deck' }}
+              />
+            )}
+          </GameIntro>
+          <GameHowItGoes kind={isQuiz ? 'quiz' : 'deck'} />
+        </>
       ) : (
         <>
           {resumeQuestion !== null && (
@@ -159,7 +170,46 @@ export default function GamePlayPage({ activity, source, nextStep }: {
   )
 }
 
+const HOW_IT_GOES: Record<'quiz' | 'deck', { icon: GameIconName; key: string }[]> = {
+  quiz: [
+    { icon: 'users', key: 'gamesStatic:quizStepMode' },
+    { icon: 'message-circle', key: 'gamesStatic:quizStepAnswer' },
+    { icon: 'award', key: 'gamesStatic:quizStepScore' },
+  ],
+  deck: [
+    { icon: 'layers', key: 'gamesStatic:deckStepCard' },
+    { icon: 'skip-forward', key: 'gamesStatic:deckStepSkip' },
+    { icon: 'flag', key: 'gamesStatic:deckStepFinale' },
+  ],
+}
+
+/**
+ * «Как проходит игра» под шапкой (#4410): три шага механики раунда, чтобы страница до старта
+ * объясняла игру, а не стояла пустой. Тексты — про механику сайта, верные для любой игры вида.
+ */
+function GameHowItGoes({ kind }: { kind: 'quiz' | 'deck' }) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
+  return (
+    <View style={styles.how} testID="game-how-it-goes">
+      <Heading level={2} style={styles.howTitle}>{t('gamesStatic:howItGoes')}</Heading>
+      {HOW_IT_GOES[kind].map(step => (
+        <View key={step.key} style={styles.step}>
+          <View style={[styles.stepIcon, { backgroundColor: colors.primaryLight }]}>
+            <Feather name={step.icon} size={16} color={colors.primaryText} aria-hidden />
+          </View>
+          <Body style={styles.stepText}>{t(step.key)}</Body>
+        </View>
+      ))}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   page: { gap: spacing.md },
-  touch: { minHeight: TOUCH },
+  how: { gap: spacing.sm, paddingHorizontal: spacing.xs },
+  howTitle: { fontSize: 17, lineHeight: 22 },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  stepIcon: { width: 32, height: 32, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  stepText: { flex: 1, minWidth: 0, paddingTop: 4 },
 })

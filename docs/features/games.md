@@ -67,7 +67,8 @@ specs, tasks). Действующие требования первого вып
 | `components/games/slot/useSlotActivities.ts` | единственный источник занятий блока для любого контекста (статья, квест, город, место, поездка) |
 | `components/games/slot/LazyActivitySlot(.web).tsx` | рамка блока вне статьи: ленивый `ActivitySlotBody` из `gamesEmbedModules`, граница ошибок, исчезает без занятий; native — `null` |
 | `components/games/slot/ActivitySlotBody.tsx` | содержимое блока квеста, города квестов и места: панель, рельс карточек или линия с листом |
-| `components/games/slot/ActivitySlotCard.tsx` | карточка занятия (макет 1.1): обложка 3:2 с бейджем вида, название, условия, одно действие; рельс города квестов (240 px) и секция главной (`fluid`, во всю колонку) |
+| `components/games/slot/ActivitySlotCard.tsx` | карточка занятия (макет 1.1, #4410): вся карточка — ссылка `GameCardLink`, плитка вида 56 px, слово вида, название, условия, шеврон или пилюля PDF; рельс города квестов (272 px) и секция главной (`fluid`, во всю колонку) |
+| `components/games/GameCardLink.tsx` | общая карточка-ссылка игр (`card` / `catalog` / `row`) и плитка вида `GameKindTile`; второе действие — соседний элемент, не вложенный в ссылку |
 | `components/games/slot/ActivitySlotLine.tsx` | линия «В дорогу: …» 44 px в попапе места и нижний лист с блоком (#4281) |
 | `components/quests/QuestGamesSlot.tsx` | блок на интро квеста («Пока едете к старту») и засчитанном финале («Продолжить день») (#4278) |
 | `screens/tabs/QuestsKidsGamesLine.tsx` | строка «Ещё для детей: игры в дорогу» в конце среза «Для детей» каталога квестов (#4278) |

@@ -17,8 +17,8 @@ import {
 } from './gamePlayMode'
 
 const { radii, spacing } = DESIGN_TOKENS
-/** Переключатель режима и счётчик игроков — 56 px (`games-round.md` → 8). */
-const ROW_HEIGHT = 56
+/** Переключатель режима и счётчик игроков — строка 48 px (`games-round.md` → 8, #4410). */
+const ROW_HEIGHT = 48
 /** На десктопе лист — центральное окно (`games-round.md` → 7). */
 const DESKTOP_MIN_WIDTH = 768
 
@@ -45,7 +45,7 @@ export function GamePlayModeSheet({ visible, value, onClose, onApply }: {
       onClose={onClose}
       title={t('gamesStatic:howWePlay')}
       placement={width >= DESKTOP_MIN_WIDTH ? 'center' : 'bottom'}
-      footer={<Button label={t('gamesStatic:startRound')} onPress={() => onApply(draft)} style={styles.tall} />}
+      footer={<Button label={t('gamesStatic:startRound')} onPress={() => onApply(draft)} />}
     >
       <View accessibilityRole="radiogroup" style={styles.group}>
         {GAME_PLAY_MODES.map(mode => {
@@ -104,7 +104,7 @@ export function GamePassPhoneSplash({ player, onReady }: { player: number; onRea
       <Heading level={2} align="center" style={styles.splashTitle}>
         {t('gamesStatic:passTo', { number: formatInteger(player + 1) })}
       </Heading>
-      <Button label={t('gamesStatic:ready')} onPress={onReady} style={styles.tall} />
+      <Button label={t('gamesStatic:ready')} onPress={onReady} style={styles.splashAction} />
     </View>
   )
 }
@@ -115,14 +115,15 @@ export function GameDriverNotice({ onConfirm }: { onConfirm: () => void }) {
   return (
     <View style={styles.group} testID="game-driver-notice">
       <SafetyNotice text={t('gamesStatic:safetyDriver')} dismissible={false} testID="game-driver-safety" />
-      <Button label={t('gamesStatic:safetyOk')} variant="outline" onPress={onConfirm} style={styles.tall} />
+      <Button label={t('gamesStatic:safetyOk')} onPress={onConfirm} style={styles.inline} />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   group: { gap: spacing.sm },
-  tall: { minHeight: ROW_HEIGHT },
+  inline: { alignSelf: 'flex-start', minWidth: 160 },
+  splashAction: { minWidth: 160 },
   option: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: ROW_HEIGHT,
     paddingHorizontal: spacing.md, borderWidth: 1, borderRadius: radii.md,

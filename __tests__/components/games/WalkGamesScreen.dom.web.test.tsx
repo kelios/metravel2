@@ -55,7 +55,11 @@ jest.mock('@/components/games/useGameActivities', () => ({
     return mockCatalog
   },
 }))
-jest.doMock('@/components/games/GamesPdfButton', () => () => null)
+const mockPdfButtons: { url: string; compact?: boolean; accessibilityLabel?: string }[] = []
+jest.doMock('@/components/games/GamesPdfButton', () => (props: (typeof mockPdfButtons)[number]) => {
+  mockPdfButtons.push(props)
+  return null
+})
 const mockQuizSections: { quizzes: GameActivity[] }[] = []
 jest.doMock('@/components/games/RoadQuizSection', () => (props: (typeof mockQuizSections)[number]) => {
   mockQuizSections.push(props)
@@ -158,8 +162,12 @@ it('lists the playable kinds of the catalog and leaves single colouring sheets t
   expect(mockQuizSections.at(-1)!.quizzes.map(quiz => quiz.id)).toEqual(['quiz-poland'])
   // Экран перерисовывается, когда готов владелец прогресса: важны колоды, а не число рендеров.
   expect([...new Set(mockDeckPanels.map(panel => panel.deck.id))]).toEqual(['gorod-na-dvoih'])
-  // #4272: задания маршрута открываются на своём адресе, со ссылкой на статью.
-  expect([...new Set(mockLinks)]).toEqual(['/games/route?from=catalog'])
+  // #4272: задания маршрута открываются на своём адресе, со ссылкой на статью; #4410: карточка
+  // книжки — тоже ссылка на её страницу, а PDF качается пилюлей рядом.
+  expect([...new Set(mockLinks)]).toEqual(['/games/route?from=catalog', '/games/book?from=catalog'])
+  expect(mockPdfButtons.find(props => props.accessibilityLabel === translate('gamesStatic:deckAction', {
+    action: translate('gamesStatic:downloadBook'), deck: 'Книжка',
+  }))).toMatchObject({ compact: true })
   // Книжка показана с числом листов; отдельный лист в каталог первого выпуска не попадает.
   expect(testDom.screen.getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toContain('Книжка')
   expect(testDom.screen.queryByText('Замок')).toBeNull()
