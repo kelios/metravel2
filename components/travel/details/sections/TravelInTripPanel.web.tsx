@@ -15,24 +15,50 @@ const TravelInTripBody = lazy(() => Promise.resolve(import('@/components/games/s
 
 /** Столько элементов показывает блок — то же число, что `ACTIVITY_SLOT_MAX` правил (сверяет тест). */
 export const IN_TRIP_MAX_ROWS = 3
+
 /**
- * Резерв по ширине (#4410): служебная часть панели (заголовок, подзаголовок, ссылка в каталог,
- * поля) и высота строки. На телефоне строка-ссылка с плиткой 48 px — 64–80 px, а строка
- * заданий маршрута с кнопкой под текстом — 120 px; с 768 px кнопка встаёт в ряд, строки
- * 48–64 px. Замер 20.12.2026, статья 201 (раскраска + задания маршрута): панель 389 px на
- * 390 и 306 px на 1440. Значения живут в `app/global.css` (`[data-in-trip-reserve]`, сверяет
- * тест): ширину знает CSS, поэтому серверная разметка и гидратация совпадают.
+ * Резерв по видам строк и ширине (#4410). Служебная часть — поля, рамка, заголовок и ссылка
+ * «Все игры в дорогу»; подпись состава («Раскраска и квест») — ещё одна строка, когда видов
+ * больше одного. Строки с зазором 12 px: строка-ссылка (раскраска, игра каталога, квест) и
+ * строка заданий маршрута — на телефоне её кнопка уходит под текст. Замер прода 20.12.2026
+ * (статьи 133, 200, 201; 390, 768 и 1440 px): строка-ссылка 80–82 px на телефоне и 64 px с
+ * 768, строка заданий 120 и 48 px, заголовок 21 и 25–26 px. Значения живут в
+ * `app/global.css` (`[data-in-trip-reserve]`, сверяет тест): ширину знает CSS, поэтому
+ * серверная разметка и гидратация совпадают.
  */
 export const IN_TRIP_RESERVE = {
-  phone: { chrome: 196, row: 96 },
-  wide: { chrome: 178, row: 64 },
+  phone: { chrome: 143, summary: 22, link: 93, tasks: 132 },
+  wide: { chrome: 148, summary: 22, link: 76, tasks: 60 },
 } as const
 /** С этой ширины действует `IN_TRIP_RESERVE.wide`. */
 export const IN_TRIP_RESERVE_WIDE_MIN = 768
 
-/** Сколько строк держит резерв: занятия статьи и квест, не больше лимита блока. */
-export function inTripReservedRows(source: ArticleSlotSource, withQuest: boolean): number {
-  return Math.min(IN_TRIP_MAX_ROWS, (source.firstRelease.length || source.catalogCount) + (withQuest ? 1 : 0))
+/** Состав резерва: строки-ссылки, строки заданий маршрута и подпись состава. */
+export type InTripReserveLayout = { links: number; tasks: number; summary: boolean }
+
+/**
+ * Какие строки покажет блок — по тем же данным, по которым его состав выбирают правила
+ * (`composeSlotEntries`): занятия первого выпуска в порядке манифеста (раскраска первой),
+ * занятия каталога сверх них, квест города — место ему гарантировано, лишними отбрасываются
+ * занятия. Задания маршрута в своей статье — строка с кнопкой; виды занятий каталога до
+ * ответа неизвестны — они считаются строками-ссылками, а подпись состава ставится, если строк
+ * больше одной.
+ */
+export function inTripReserveLayout(source: ArticleSlotSource, withQuest: boolean): InTripReserveLayout {
+  const extra = Math.max(0, source.catalogCount - source.firstRelease.length)
+  const room = withQuest ? IN_TRIP_MAX_ROWS - 1 : IN_TRIP_MAX_ROWS
+  const kinds: (string | null)[] = [...source.firstRelease, ...Array<null>(extra).fill(null)].slice(0, room)
+  const tasks = kinds.filter(kind => kind === 'route-tasks').length
+  const links = kinds.length - tasks + (withQuest ? 1 : 0)
+  const known = new Set(kinds.filter(Boolean))
+  if (withQuest) known.add('quest')
+  const summary = kinds.includes(null) ? links + tasks > 1 : known.size > 1
+  return { links, tasks, summary }
+}
+
+/** Значение `data-in-trip-reserve`: слова, по которым CSS складывает высоту («links-2 tasks-1 summary»). */
+export function inTripReserveTokens({ links, tasks, summary }: InTripReserveLayout): string {
+  return [`links-${links}`, `tasks-${tasks}`, ...(summary ? ['summary'] : [])].join(' ')
 }
 
 /**
@@ -41,8 +67,9 @@ export function inTripReservedRows(source: ArticleSlotSource, withQuest: boolean
  * в общем чанке отложенных виджетов статьи. На странице её задаёт CSS по `data-in-trip-reserve`.
  */
 export function inTripReservedHeight(source: ArticleSlotSource, withQuest: boolean, tier: keyof typeof IN_TRIP_RESERVE = 'phone'): number {
-  const { chrome, row } = IN_TRIP_RESERVE[tier]
-  return chrome + inTripReservedRows(source, withQuest) * row
+  const { chrome, summary, link, tasks } = IN_TRIP_RESERVE[tier]
+  const layout = inTripReserveLayout(source, withQuest)
+  return chrome + (layout.summary ? summary : 0) + layout.links * link + layout.tasks * tasks
 }
 
 /**
@@ -62,8 +89,8 @@ function TravelInTripPanel({ travel, onUnavailable }: { travel: Travel; onUnavai
   const source = useMemo(() => articleSlotSource(travel), [travel])
   if (!source) return null
 
-  // Высоту резерва по ширине задаёт `app/global.css`: строк — в атрибуте, служебная часть и строка — в CSS.
-  const reserve = <View testID="travel-in-trip-reserve" {...webDataSetProps({ inTripReserve: String(inTripReservedRows(source, teaser !== null)) })} />
+  // Высоту резерва по ширине задаёт `app/global.css`: состав строк — в атрибуте, их высоты — в CSS.
+  const reserve = <View testID="travel-in-trip-reserve" {...webDataSetProps({ inTripReserve: inTripReserveTokens(inTripReserveLayout(source, teaser !== null)) })} />
 
   return (
     <View nativeID={ARTICLE_SLOT_PANEL_ID} testID="travel-in-trip" tabIndex={-1}>

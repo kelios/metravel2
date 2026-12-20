@@ -8,7 +8,7 @@ import { scrollToInTripPanel } from '@/components/travel/details/sections/Travel
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import TravelInTripPanel, {
-  IN_TRIP_MAX_ROWS, IN_TRIP_RESERVE, IN_TRIP_RESERVE_WIDE_MIN, inTripReservedHeight, inTripReservedRows,
+  IN_TRIP_MAX_ROWS, IN_TRIP_RESERVE, IN_TRIP_RESERVE_WIDE_MIN, inTripReservedHeight, inTripReserveLayout, inTripReserveTokens,
 } from '@/components/travel/details/sections/TravelInTripPanel.web'
 import { TravelLoaderDataContext, type TravelLoaderPayload } from '@/components/travel/details/travelLoaderData'
 import { trackQuestCardClicked } from '@/utils/growthFunnelAnalytics'
@@ -108,33 +108,57 @@ describe('the height the frame keeps for the block before it loads (#4275)', () 
     expect(IN_TRIP_MAX_ROWS).toBe(ACTIVITY_SLOT_MAX)
   })
 
-  it('grows with the rows and stops at the limit of the block', () => {
+  it('counts link rows and route-task rows the way the block composes them', () => {
     const sheet = articleSlotSource({ id: 133 })!
     const both = articleSlotSource({ id: 201 })!
-    const many = articleSlotSource({ id: 42, activities_count: 7 })!
+    const catalog = articleSlotSource({ id: 42, activities_count: 7 })!
+    const single = articleSlotSource({ id: 42, activities_count: 1 })!
 
-    expect(inTripReservedHeight(both, false) - inTripReservedHeight(sheet, false)).toBe(96)
-    expect(inTripReservedHeight(sheet, true)).toBe(inTripReservedHeight(both, false))
-    expect(inTripReservedHeight(many, true)).toBe(inTripReservedHeight(both, true))
-    expect(inTripReservedRows(many, true)).toBe(IN_TRIP_MAX_ROWS)
+    expect(inTripReserveLayout(sheet, false)).toEqual({ links: 1, tasks: 0, summary: false })
+    expect(inTripReserveLayout(sheet, true)).toEqual({ links: 2, tasks: 0, summary: true })
+    expect(inTripReserveLayout(both, false)).toEqual({ links: 1, tasks: 1, summary: true })
+    expect(inTripReserveLayout(both, true)).toEqual({ links: 2, tasks: 1, summary: true })
+    // Квесту место гарантировано: лишними отбрасываются занятия.
+    expect(inTripReserveLayout(catalog, true)).toEqual({ links: IN_TRIP_MAX_ROWS, tasks: 0, summary: true })
+    expect(inTripReserveLayout(catalog, false)).toEqual({ links: IN_TRIP_MAX_ROWS, tasks: 0, summary: true })
+    expect(inTripReserveLayout(single, false)).toEqual({ links: 1, tasks: 0, summary: false })
+    // Занятия каталога сверх первого выпуска добавляются после его видов.
+    expect(inTripReserveLayout({ ...both, catalogCount: 4 }, false)).toEqual({ links: 2, tasks: 1, summary: true })
+    expect(inTripReserveTokens(inTripReserveLayout(both, true))).toBe('links-2 tasks-1 summary')
+    expect(inTripReserveTokens(inTripReserveLayout(sheet, false))).toBe('links-1 tasks-0')
   })
 
-  // #4410: замер статьи 201 — панель 389 px на 390 и 306 px на 1440; резерв с 768 px ниже.
-  it('keeps a lower reserve from 768 px, close to the measured panel at both widths', () => {
-    const both = articleSlotSource({ id: 201 })!
-    expect(Math.abs(inTripReservedHeight(both, false, 'phone') - 389)).toBeLessThanOrEqual(8)
-    expect(Math.abs(inTripReservedHeight(both, false, 'wide') - 306)).toBeLessThanOrEqual(8)
+  // #4410: замер прода 20.12.2026 — готовая панель (с полями) по статьям и ширинам.
+  it.each([
+    ['coloring + quest (133, 200)', 133, true, { phone: 351, wide: [321, 322] }],
+    ['coloring + route tasks + quest (201)', 201, true, { phone: 483, wide: [381, 382] }],
+  ])('keeps the reserve within 8 px of the measured panel: %s', (_name, id, withQuest, measured) => {
+    const source = articleSlotSource({ id })!
+    expect(Math.abs(inTripReservedHeight(source, withQuest, 'phone') - measured.phone)).toBeLessThanOrEqual(8)
+    for (const height of measured.wide) expect(Math.abs(inTripReservedHeight(source, withQuest, 'wide') - height)).toBeLessThanOrEqual(8)
   })
 
   it('takes the heights from app/global.css by width, so the server markup and the hydration agree', () => {
     const css = readFileSync(join(__dirname, '../../../app/global.css'), 'utf8')
     const px = (block: string, name: string) => Number(new RegExp(`--in-trip-${name}:(\\d+)px`).exec(block)?.[1])
+    const heights = (block: string) => ({ chrome: px(block, 'chrome'), summary: px(block, 'summary'), link: px(block, 'link'), tasks: px(block, 'tasks') })
     const base = /\[data-in-trip-reserve\]\{([^}]*)\}/.exec(css)![1]
-    expect(base).toContain('min-height:calc(var(--in-trip-chrome) + var(--in-trip-rows) * var(--in-trip-row))')
-    expect([px(base, 'chrome'), px(base, 'row')]).toEqual([IN_TRIP_RESERVE.phone.chrome, IN_TRIP_RESERVE.phone.row])
+    expect(base).toContain('min-height:calc(var(--in-trip-chrome) + var(--in-trip-has-summary) * var(--in-trip-summary) + var(--in-trip-links) * var(--in-trip-link) + var(--in-trip-task-rows) * var(--in-trip-tasks))')
+    expect(heights(base)).toEqual(IN_TRIP_RESERVE.phone)
     const wide = new RegExp(`@media \\(min-width: ${IN_TRIP_RESERVE_WIDE_MIN}px\\) \\{\\s*\\[data-in-trip-reserve\\]\\{([^}]*)\\}`).exec(css)![1]
-    expect([px(wide, 'chrome'), px(wide, 'row')]).toEqual([IN_TRIP_RESERVE.wide.chrome, IN_TRIP_RESERVE.wide.row])
-    for (const rows of [2, IN_TRIP_MAX_ROWS]) expect(css).toContain(`[data-in-trip-reserve="${rows}"]{--in-trip-rows:${rows}}`)
+    expect(heights(wide)).toEqual(IN_TRIP_RESERVE.wide)
+    expect(css).toContain('[data-in-trip-reserve~="summary"]{--in-trip-has-summary:1}')
+    for (let rows = 1; rows <= IN_TRIP_MAX_ROWS; rows += 1) {
+      expect(css).toContain(`[data-in-trip-reserve~="links-${rows}"]{--in-trip-links:${rows}}`)
+      expect(css).toContain(`[data-in-trip-reserve~="tasks-${rows}"]{--in-trip-task-rows:${rows}}`)
+    }
+  })
+
+  it('marks the placeholder with the composition the server already knows', async () => {
+    await renderPanel({ id: 201, slug: 'nesvizh-i-mir' }, [quest('nesvizh-castle')])
+    await screen.findByTestId('in-trip-quest')
+    const { reserve } = mockSection.mock.calls.at(-1)![0]
+    expect(reserve.props).toMatchObject({ testID: 'travel-in-trip-reserve', dataSet: { inTripReserve: 'links-2 tasks-1 summary' } })
   })
 })
 

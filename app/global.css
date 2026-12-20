@@ -1892,12 +1892,18 @@ html[data-season] [data-header-logo-travel] {
 }
 
 /* #4410: резерв панели «В дорогу» статьи до загрузки блока (TravelInTripPanel.web.tsx,
-   IN_TRIP_RESERVE — значения сверяет тест): служебная часть + строки × высота строки. */
-[data-in-trip-reserve]{--in-trip-chrome:196px;--in-trip-row:96px;--in-trip-rows:1;min-height:calc(var(--in-trip-chrome) + var(--in-trip-rows) * var(--in-trip-row))}
-[data-in-trip-reserve="2"]{--in-trip-rows:2}
-[data-in-trip-reserve="3"]{--in-trip-rows:3}
+   IN_TRIP_RESERVE — значения сверяет тест): служебная часть + подпись состава + строки-ссылки
+   и строки заданий маршрута, каждая своей высоты. Состав — словами в атрибуте. */
+[data-in-trip-reserve]{--in-trip-chrome:143px;--in-trip-summary:22px;--in-trip-link:93px;--in-trip-tasks:132px;--in-trip-has-summary:0;--in-trip-links:0;--in-trip-task-rows:0;min-height:calc(var(--in-trip-chrome) + var(--in-trip-has-summary) * var(--in-trip-summary) + var(--in-trip-links) * var(--in-trip-link) + var(--in-trip-task-rows) * var(--in-trip-tasks))}
+[data-in-trip-reserve~="summary"]{--in-trip-has-summary:1}
+[data-in-trip-reserve~="links-1"]{--in-trip-links:1}
+[data-in-trip-reserve~="links-2"]{--in-trip-links:2}
+[data-in-trip-reserve~="links-3"]{--in-trip-links:3}
+[data-in-trip-reserve~="tasks-1"]{--in-trip-task-rows:1}
+[data-in-trip-reserve~="tasks-2"]{--in-trip-task-rows:2}
+[data-in-trip-reserve~="tasks-3"]{--in-trip-task-rows:3}
 @media (min-width: 768px) {
-  [data-in-trip-reserve]{--in-trip-chrome:178px;--in-trip-row:64px}
+  [data-in-trip-reserve]{--in-trip-chrome:148px;--in-trip-summary:22px;--in-trip-link:76px;--in-trip-tasks:60px}
 }
 
 /* generated:home-responsive:start */
