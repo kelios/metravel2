@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type React from 'react'
 
 /**
@@ -143,8 +145,12 @@ describe('/quests: указатель каталога', () => {
     const html = renderToString(createElement(Directory, { countries, cities, quests }))
 
     expect(html).not.toMatch(/<\/li>\s+<li/)
-    expect(html).toContain('li:not(:last-child)::after{content:"· "')
-    expect(html).not.toContain('li+li::before')
+    expect(html).not.toContain('<style>')
+    const globalCss = readFileSync(resolve(__dirname, '../../app/global.css'), 'utf8')
+    expect(globalCss).toContain('[data-quests-directory] li:not(:last-child)::after{content:"· "')
+    expect(globalCss).not.toMatch(/\[data-quests-directory\]\s+li\s*\+\s*li::before/)
+    expect(globalCss).toContain('[data-quests-directory] summary{min-height:44px;')
+    expect(globalCss).toContain('[data-quests-directory] a:focus-visible{text-decoration:underline}')
   })
 
   it('renders nothing without data and skips a quest that has no address', () => {
