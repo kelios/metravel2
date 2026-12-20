@@ -1,9 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { assertTravelMobileCls } from './helpers/travelMobileCls';
+import { assertTravelIslandSwapCls } from './helpers/travelIslandSwapCls';
 
 // Public mobile CLS and initial article data are production-smoke eligible.
 // The complete cls-audit spec remains in the default local regression suite.
 test('@perf @travel-mobile-cls390 five complete guest traversals stay <=0.1', assertTravelMobileCls);
+
+// #4418: серверный остров тела статьи есть только в SSR-документе — локальный
+// статический экспорт его не рендерит. Бросок к концу текста до подмены острова.
+test('@perf @travel-island-swap-cls390 the article body keeps its height when the island is replaced',
+  ({ browser, baseURL }, testInfo) => assertTravelIslandSwapCls({ browser, baseURL }, testInfo));
 
 type RouteCountTravel = { id?: unknown; slug?: unknown; route_track_files_count?: unknown };
 

@@ -1,6 +1,5 @@
 // #3414: резерв места под картинку тела статьи — один расчёт на полный рендер
-// (`htmlTransform.normalizeImgTags`) и на серверный остров (`TravelDescription` →
-// `toInertHtml`). Пока картинка не загружена, её коробку держат `width`/`height`
+// (`htmlTransform.normalizeImgTags`) и на серверный остров (`articleBodyIsland.ts`). Пока картинка не загружена, её коробку держат `width`/`height`
 // и `aspect-ratio`; у острова и полного рендера они обязаны совпасть, иначе
 // подмена острова двигает текст. Модуль без санитайза и трансформаций HTML:
 // остров стоит на eager-пути страницы статьи.
@@ -81,13 +80,4 @@ export const applyRichTextImageReserveSize = (attrs: HtmlAttribute[], reserve: R
   for (const name of ['width', 'height', RICH_TEXT_IMAGE_FALLBACK_MARKER]) removeAttribute(attrs, name)
   attrs.push({ name: 'width', value: reserve.width }, { name: 'height', value: reserve.height })
   if (!reserve.declared) attrs.push({ name: RICH_TEXT_IMAGE_FALLBACK_MARKER, value: '1' })
-}
-
-/** Атрибуты `<img>` серверного острова с резервом полного рендера. */
-export const reserveRichTextIslandImage = (source: readonly HtmlAttribute[], trustedReserve?: RichTextImageReserve): HtmlAttribute[] => {
-  const attrs = [...source]
-  const reserve = trustedReserve ?? resolveRichTextImageReserve(attrs)
-  applyRichTextImageReserveStyle(attrs, reserve, { naturalRatioAfterLoad: true })
-  applyRichTextImageReserveSize(attrs, reserve)
-  return attrs
 }

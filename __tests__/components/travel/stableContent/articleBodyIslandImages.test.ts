@@ -4,10 +4,8 @@
 // реализации выпуска и сам полный рендер — без подмены ни одного из них.
 import { Platform } from 'react-native'
 
-import {
-  articleBodyIslandDeferredImages,
-  buildArticleBodyIslandImageSources,
-} from '@/components/travel/stableContent/articleBodyImageUrls'
+import { buildArticleBodyIslandImageSources } from '@/components/travel/stableContent/articleBodyImageUrls'
+import { buildArticleBodyIslandHtml } from '@/components/travel/stableContent/articleBodyIsland'
 import { buildArticleBodyMediaIndex, type ArticleBodyMediaIndex } from '@/components/travel/stableContent/articleBodyMedia'
 import { prepareStableContentHtml } from '@/components/travel/stableContent/htmlTransform'
 import { projectArticleBodyAddresses } from '@/components/travel/details/travelRouteLoader'
@@ -58,9 +56,9 @@ const attrsOf = (img: Element | null | undefined): ImageAttrs => ({
   sizes: img?.getAttribute('sizes') ?? null,
 })
 
-// Тот же набор, что берёт `TravelDescription`: адреса ступеней и резерв места.
+// Тот же остров, что строит `TravelDescription` (#4418): адреса ступеней, резерв места и раскладка полного рендера.
 const islandOf = (html: string, media: ArticleBodyMediaIndex | null = MEDIA) =>
-  toInertHtml(html, { deferImages: articleBodyIslandDeferredImages(media) })
+  buildArticleBodyIslandHtml(html, media)
 
 const island = (src: string, media: ArticleBodyMediaIndex | null = MEDIA) =>
   islandOf(`<p>Текст</p><p><img src="${src}" alt=""></p>`, media)

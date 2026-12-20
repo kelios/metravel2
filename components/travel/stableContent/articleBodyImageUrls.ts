@@ -30,8 +30,8 @@ import {
   isPrivateOrLocalHost,
   toLegacyResizePath,
 } from '@/utils/mediaUrl'
-import type { DeferredImageReserve, DeferredImageSources, DeferredImageSourcesResolver } from '@/utils/inertHtmlDeferredImages'
-import { reserveRichTextIslandImage, resolveRichTextImageReserve, type RichTextImageReserve } from '@/utils/richTextImageReserve'
+import type { DeferredImageSources } from '@/utils/inertHtmlDeferredImages'
+import { resolveRichTextImageReserve, type RichTextImageReserve } from '@/utils/richTextImageReserve'
 import { getAttribute, type HtmlAttribute } from '@/utils/htmlTokens'
 import { pickWidthCandidate } from '@/utils/travelMediaVariants'
 import { isWeservImageUrl, unwrapWeservImageUrl } from '@/utils/weservImageUrl'
@@ -391,17 +391,6 @@ export const buildArticleBodyIslandImageSources = (
   return { ...desktop, sizes: desktop.srcSet ? articleBodySizesForClasses(context?.ancestorClasses, context?.inImageParagraphRun) : '',
     mobileSrcSet: mobileSrcSet === desktop.srcSet ? null : mobileSrcSet }
 }
-
-/**
- * #3414: всё, что серверный остров тела статьи берёт у полного рендера, — адреса
- * ступеней и резерв места. Передаётся в `toInertHtml(html, { deferImages })`.
- */
-export const articleBodyIslandDeferredImages = (
-  media: ArticleBodyMediaIndex | null,
-): { sources: DeferredImageSourcesResolver; reserve: DeferredImageReserve } => ({
-  sources: (src, context) => buildArticleBodyIslandImageSources(src, media, context),
-  reserve: (attrs, context) => reserveRichTextIslandImage(attrs, bodyManifestImageReserve(attrs, media, context)),
-})
 
 /** Intrinsic geometry is for un-sized, single-source matched body photos only. */
 export function bodyManifestImageReserve(

@@ -1,16 +1,13 @@
 import {
   escapeHtmlText,
-  createImageContext,
   HTML_VOID_ELEMENTS as VOID_ELEMENTS,
   serializeStartTag,
   tokenizeHtml,
   type HtmlAttribute,
-  type HtmlImageContext,
 } from '@/utils/htmlTokens'
 import {
   serializeDeferredImage,
   serializeDeferredSource,
-  type DeferredImageReserve,
   type DeferredImageSourcesResolver,
 } from '@/utils/inertHtmlDeferredImages'
 import { filterEmbedIframeAllow, normalizeEmbedIframeSrc } from '@/utils/richTextEmbedPolicy'
@@ -171,10 +168,8 @@ export type InertHtmlOptions = {
    * #3316: `<img>` откладываются до LCP-фото с `noscript`-двойником (`utils/inertHtmlDeferredImages.ts`).
    * #3408: `sources` подменяет адреса картинки нашими (`src`/`srcset`/`sizes` и мобильная
    * лестница) — по санитизированному `src`; `null` от него оставляет картинку как есть.
-   * #3414: `reserve` ставит картинке резерв места по атрибутам из разметки автора;
-   * его результат проходит общий санитайз.
    */
-  deferImages?: boolean | { sources: DeferredImageSourcesResolver; reserve?: DeferredImageReserve }
+  deferImages?: boolean | { sources: DeferredImageSourcesResolver }
 }
 
 // Значение атрибута в разметке: `&` в URL построителя — ссылкой, как у полного рендера.
@@ -184,10 +179,9 @@ const toAttributeValue = (value: string): string => value.replace(/&/g, '&amp;')
 const withOwnImageSources = (
   attrs: HtmlAttribute[],
   resolve: DeferredImageSourcesResolver | null,
-  context?: HtmlImageContext,
 ): { attrs: HtmlAttribute[]; mobileSrcset: string | null } => {
   const src = resolve ? attrs.find((attr) => attr.name === 'src')?.value : null
-  const own = src && resolve ? resolve(src, context) : null
+  const own = src && resolve ? resolve(src, attrs) : null
   if (!own) return { attrs, mobileSrcset: null }
   const sources: HtmlAttribute[] = [{ name: 'src', value: toAttributeValue(own.src) }]
   if (own.srcSet) {
@@ -212,9 +206,7 @@ export function toInertHtml(html: string | null | undefined, options?: InertHtml
   const deferImages = Boolean(options?.deferImages)
   const ownImages = typeof options?.deferImages === 'object' ? options.deferImages : null
   const resolveSources = ownImages?.sources ?? null
-  const reserveImage = ownImages?.reserve ?? null
   const tokens = tokenizeHtml(source)
-  const imageContext = resolveSources ? createImageContext(source, tokens) : null
   let pictureDepth = 0
 
   for (let index = 0; index < tokens.length; index += 1) {
@@ -240,15 +232,14 @@ export function toInertHtml(html: string | null | undefined, options?: InertHtml
           break
         }
         if (!VALID_TAG_NAME_RE.test(name) || DROP_TAG_ONLY.has(name)) break
-        const context = imageContext?.(token, index)
-        const attrs = sanitizeAttributes(name, name === 'img' && reserveImage ? reserveImage(token.attrs, context) : token.attrs)
+        const attrs = sanitizeAttributes(name, token.attrs)
         if (name === 'iframe') {
           const embedAttrs = toEmbedIframeAttributes(attrs)
           if (embedAttrs) out += `${serializeStartTag(name, embedAttrs)}</iframe>`
           break
         }
         if (name === 'img' && deferImages) {
-          const own = withOwnImageSources(attrs, resolveSources, context)
+          const own = withOwnImageSources(attrs, resolveSources)
           out += serializeDeferredImage(own.attrs, own.mobileSrcset)
         } else if (name === 'source' && pictureDepth > 0 && deferImages) {
           out += serializeDeferredSource(attrs)
@@ -260,7 +251,6 @@ export function toInertHtml(html: string | null | undefined, options?: InertHtml
       }
       case 'end':
         if (token.name === 'picture' && pictureDepth > 0) pictureDepth -= 1
-        imageContext?.(token, index)
         // `</iframe>` уже выведен вместе с открывающим тегом.
         if (token.closesRawText || token.name === 'iframe') break
         if (INERT_HTML_DROP_WITH_CONTENT.has(token.name) || DROP_TAG_ONLY.has(token.name)) break

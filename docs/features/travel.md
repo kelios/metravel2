@@ -482,7 +482,7 @@ QueryClient cache становятся видимыми после гидрат�
   (объявленные редактором, из имени файла либо запасные 800×450 с
   `data-aspect-fallback`) и `aspect-ratio` в `style`. Расчёт один —
   `utils/richTextImageReserve.ts`, его берут и `normalizeImgTags`, и остров
-  (`articleBodyIslandDeferredImages` → `toInertHtml(…, { deferImages })`). У
+  (`buildArticleBodyIslandHtml`, `articleBodyIsland.ts`). У
   запасного резерва остров пишет `aspect-ratio:auto 800/450`: после загрузки кадр
   принимает пропорцию файла средствами CSS, как полный рендер делает скриптом.
   Выпуск адресов сначала снимает заглушку (`src`), затем выдаёт `sizes`,
@@ -493,6 +493,20 @@ QueryClient cache становятся видимыми после гидрат�
   `articleBodyIslandImages.test.ts`, порядок правок в
   `richTextDeferredImages.test.ts`, отказ `scripts/verify-live-web-ssr.js` на
   отложенном кадре без резерва.
+- Остров и полный рендер имеют одну блочную структуру (#4418): фасады
+  YouTube/Instagram вместо живых `iframe`, деление абзаца «фото + подпись»,
+  группы и обтекание фото, рамки кадра, подписи Instagram, списки и якоря
+  заголовков строит общий `articleBodyStructure.ts` (раскладка картинок —
+  `articleBodyLayout.ts`), обтекание текстом — `groupInlinePhotoFlow`.
+  Остров отличается только адресами и резервом картинок. `sizes` по-прежнему
+  считается по разметке автора, до раскладки, как у полного рендера. Подмена острова
+  происходит, когда он касается экрана; читатель, пролиставший сразу к концу
+  текста, стоит под всем телом статьи, и любая разница высот сдвигает экран
+  целиком: на статье 201 тело росло на 1075 px (CLS 0,89 на 390 px).
+  Сторожа — `articleBodyIsland.structure.test.ts` и
+  `@travel-island-swap-cls390` в `e2e/travel-cls-production-smoke.spec.ts`
+  (остров есть только в SSR-документе, локальный статический экспорт его не
+  рендерит).
 - Изменения slider/details/media обязаны проходить обе стороны bilateral
   contract: `npm run verify:slider` и `npm run verify:slider-perf`, с запуском
   через общий quality-gate lock по `docs/RULES.md`.

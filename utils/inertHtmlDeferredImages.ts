@@ -16,7 +16,7 @@
  * `utils/richTextDeferredImages.ts`.
  */
 
-import { getAttribute, serializeStartTag, type HtmlAttribute, type HtmlImageContext } from '@/utils/htmlTokens'
+import { getAttribute, serializeStartTag, type HtmlAttribute } from '@/utils/htmlTokens'
 
 /**
  * Живой атрибут → отложенный. Порядок выдачи: `sizes`, `srcset`, затем `src` —
@@ -26,7 +26,7 @@ import { getAttribute, serializeStartTag, type HtmlAttribute, type HtmlImageCont
  * выбирает уже загруженную заглушку, Chrome считает ленивую картинку показанной
  * и следующий `srcset` запрашивает сразу, мимо `loading="lazy"`: статья с 251
  * фото уходила в сеть 251 запросом (прод 14.11.2026). Без заглушки коробку
- * держит резерв места (`DeferredImageReserve`).
+ * держит резерв места, поставленный до инертного прохода.
  */
 export const DEFERRED_IMAGE_ATTRIBUTES = [
   ['sizes', 'data-deferred-sizes'],
@@ -50,15 +50,13 @@ export const DEFERRED_MOBILE_SRCSET_ATTRIBUTE = 'data-deferred-srcset-mobile'
  * `mobileSrcSet: null` — мобильный набор совпал с десктопным.
  */
 export type DeferredImageSources = { src: string; srcSet: string; sizes: string; mobileSrcSet: string | null }
-export type DeferredImageSourcesResolver = (src: string, context?: HtmlImageContext) => DeferredImageSources | null
-
 /**
- * #3414: резерв места картинки — `width`/`height` и `aspect-ratio` по атрибутам
- * из разметки автора (тело статьи — `reserveRichTextIslandImage`). От выпуска
- * адреса до загрузки файла у картинки нет ни заглушки, ни пикселей: коробку
- * держит только он.
+ * Вход — санитизированный `src` и атрибуты картинки. #3414/#4418: резерв места
+ * и `sizes` по разметке автора ставит сам остров до раскладки
+ * (`components/travel/stableContent/articleBodyIsland.ts`): после неё классы
+ * предков уже не авторские. Без заглушки коробку кадра держит этот резерв.
  */
-export type DeferredImageReserve = (attrs: readonly HtmlAttribute[], context?: HtmlImageContext) => HtmlAttribute[]
+export type DeferredImageSourcesResolver = (src: string, attrs: readonly HtmlAttribute[]) => DeferredImageSources | null
 
 const NOSCRIPT_IMAGE_ATTRIBUTES = ['src', 'srcset', 'sizes', 'alt', 'width', 'height'] as const
 

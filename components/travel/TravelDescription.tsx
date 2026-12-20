@@ -15,13 +15,9 @@ import DeferredStableContent from '@/components/travel/DeferredStableContent';
 import TravelDescriptionHtml from '@/components/travel/TravelDescriptionHtml';
 import { runAfterInteractions } from '@/utils/runAfterInteractions';
 import type { ArticleBodyMediaIndex } from '@/components/travel/stableContent/articleBodyMedia';
-import { articleBodyIslandDeferredImages } from '@/components/travel/stableContent/articleBodyImageUrls';
+import { buildArticleBodyIslandHtml } from '@/components/travel/stableContent/articleBodyIsland';
 import { translate as i18nT } from '@/i18n'
 import { useResponsive } from '@/hooks/useResponsive';
-import { toInertHtml } from '@/utils/inertHtml';
-import { normalizeTravelArticleHeadings } from '@/utils/richTextHeadings';
-import { ensureRichTextImageAlt } from '@/utils/richTextImageAlt';
-import { ensureEmbeddedFrameTitles } from '@/utils/embeddedFrameTitle';
 import { trackTravelDetailAction } from '@/utils/travelDetailAnalytics';
 import { useTravelLoaderPayload } from '@/components/travel/details/travelLoaderData';
 
@@ -137,10 +133,8 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
             // #3237: серверный HTML несёт `alt` у каждой картинки — подпись автора или пустой.
             // #3316: адреса картинок отложены до LCP-фото первого экрана.
             // #3408: адреса — те же ступени, что у полного рендера, а не оригинал без `w`.
-            // #3414: и тот же резерв места — подмена острова не двигает текст.
-            ? toInertHtml(ensureEmbeddedFrameTitles(ensureRichTextImageAlt(normalizeTravelArticleHeadings(htmlContent))), {
-                deferImages: articleBodyIslandDeferredImages(articleBodyMedia),
-            })
+            // #3414, #4418: тот же резерв места и та же раскладка — подмена острова не двигает текст.
+            ? buildArticleBodyIslandHtml(htmlContent, articleBodyMedia)
             : null,
         [articleBodyMedia, hasLoaderTravel, htmlContent, serverSanitized],
     );
