@@ -124,9 +124,10 @@ describe('language rule (#4275)', () => {
 describe('first-release activities of an article (#4275)', () => {
   it('takes the manifest records bound to the article and marks them as an exact match', () => {
     const found = manifestActivitiesForTravel(manifest, 201)
-    expect(ids(found)).toEqual(['mir', 'nesvizh-mir'])
+    // #4272: id занятия манифеста — адрес каталога (`raskraska-<лист>`), прежний id листа — в `legacyId`.
+    expect(ids(found)).toEqual(['raskraska-mir', 'nesvizh-mir'])
     expect(found.every(activity => activity.match?.level === 'travel' && activity.match.targetId === '201')).toBe(true)
-    expect(ids(selectSlotActivities(found, { surface: 'article', uiLocale: 'ru' }).items)).toEqual(['mir', 'nesvizh-mir'])
+    expect(ids(selectSlotActivities(found, { surface: 'article', uiLocale: 'ru' }).items)).toEqual(['raskraska-mir', 'nesvizh-mir'])
   })
 
   it('an article without bound records gets nothing', () => {

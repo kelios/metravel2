@@ -1,12 +1,21 @@
 import { gameActivityHref } from '@/components/games/gameActivityHref'
 
-it('opens a quiz by the id of the first release, or by its catalog id when it has none', () => {
-  expect(gameActivityHref({ kind: 'quiz', id: 'quiz-poland', legacyId: 'poland' })).toBe('/games?quiz=poland')
-  expect(gameActivityHref({ kind: 'quiz', id: 'new-quiz', legacyId: '' })).toBe('/games?quiz=new-quiz')
+it('builds the own address /games/<slug> for every kind (#4272)', () => {
+  expect(gameActivityHref({ id: 'quiz-poland' })).toBe('/games/quiz-poland')
+  expect(gameActivityHref({ id: 'gorodskie-sledopyty' })).toBe('/games/gorodskie-sledopyty')
+  expect(gameActivityHref({ id: 'raskraska-belarus-polsha' })).toBe('/games/raskraska-belarus-polsha')
+  expect(gameActivityHref({ id: 'nesvizh-mir-observations' })).toBe('/games/nesvizh-mir-observations')
 })
 
-it('sends every other kind to the catalog until activities have their own pages (#4272)', () => {
-  expect(gameActivityHref({ kind: 'deck', id: 'gorodskie-sledopyty', legacyId: 'kids' })).toBe('/games')
-  expect(gameActivityHref({ kind: 'coloring', id: 'book', legacyId: 'book' })).toBe('/games')
-  expect(gameActivityHref({ kind: 'route-tasks', id: 'route', legacyId: 'route' })).toBe('/games')
+it('carries the entry source in the address, not in the canonical path', () => {
+  expect(gameActivityHref({ id: 'quiz-world' }, { source: 'catalog' })).toBe('/games/quiz-world?from=catalog')
+  expect(gameActivityHref({ id: 'raskraska-nesvizh' }, { source: 'article', travelSlug: 'nesvizh' }))
+    .toBe('/games/raskraska-nesvizh?from=article&travel=nesvizh')
+  expect(gameActivityHref({ id: 'raskraska-nesvizh' }, { source: 'article', travelSlug: null })).toBe('/games/raskraska-nesvizh?from=article')
+})
+
+it('gives no own page to an activity whose id is not an address: the link leads to the catalog', () => {
+  // Будущая игра манифеста без строки в таблице первого выпуска и с зарезервированным id.
+  expect(gameActivityHref({ id: 'family' })).toBe('/games')
+  expect(gameActivityHref({ id: 'Bad_Id' }, { source: 'catalog' })).toBe('/games')
 })

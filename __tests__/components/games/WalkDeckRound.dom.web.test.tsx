@@ -4,6 +4,7 @@ import { manifestToGameActivities, type GameActivity } from '@/components/games/
 
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
+let WalkDeckRound: typeof import('@/components/games/WalkDeckRound').default
 let WalkDeckPanel: typeof import('@/components/games/WalkDeckPanel').default
 let progressStore: typeof import('@/stores/gameProgressStore').useGameProgressStore
 
@@ -23,6 +24,10 @@ const mockPdfButtons: { url: string }[] = []
 jest.mock('@/components/games/GamesPdfButton', () => (props: { url: string }) => {
   mockPdfButtons.push(props)
   return null
+})
+jest.mock('@/components/ui/LinkPressable', () => {
+  const ReactLib = require('react')
+  return ({ href, children }: { href: string; children: React.ReactNode }) => ReactLib.createElement('a', { href }, children)
 })
 const mockConfirm = jest.fn()
 jest.mock('@/utils/confirmAction', () => ({ confirmAction: (...args: unknown[]) => mockConfirm(...args) }))
@@ -54,6 +59,7 @@ beforeAll(() => {
   testDom = require('@testing-library/react/pure')
   // Фокус и прокрутка — web-файл пары `viewFocus`; Jest по умолчанию берёт native.
   jest.doMock('@/utils/viewFocus', () => jest.requireActual('@/utils/viewFocus.web'))
+  WalkDeckRound = require('@/components/games/WalkDeckRound').default
   WalkDeckPanel = require('@/components/games/WalkDeckPanel').default
   progressStore = require('@/stores/gameProgressStore').useGameProgressStore
   require('@/stores/authStore').useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null })
@@ -75,12 +81,20 @@ afterEach(() => {
   mockPdfButtons.length = 0
 })
 
-it('keeps the deck actions in view when the round opens and after every move (#4295)', () => {
+type RoundProps = Partial<import('react').ComponentProps<typeof WalkDeckRound>>
+const onExit = jest.fn()
+const onComplete = jest.fn()
+const round = (props: RoundProps = {}) => createElement(WalkDeckRound, {
+  deck, source: 'catalog', nextStep: null, onExit, menu: [], onComplete, ...props,
+})
+
+it('keeps the deck actions in view after every move, the finale included (#4295)', () => {
   const { render, screen, fireEvent } = testDom
-  render(createElement(WalkDeckPanel, { deck }))
+  render(round())
+  // Раунд открывается на странице занятия: сохранённое место не прокручивает страницу.
   expect(scrolled).toEqual([])
 
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
   expect(scrolled).toHaveLength(1)
   expect(scrolled[0]).toContain('gamesStatic:complete')
 
@@ -91,115 +105,115 @@ it('keeps the deck actions in view when the round opens and after every move (#4
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
   expect(scrolled).toHaveLength(3)
   expect(scrolled[2]).toContain('gamesStatic:replay')
+  expect(onComplete).toHaveBeenCalledTimes(1)
 })
 
-it('does not scroll the page when a saved round is restored on load', () => {
-  progressStore.getState().saveDeckView('guest', 'deck:kids', deck.payloadUrl!, 'round')
-  const { render, screen } = testDom
-  render(createElement(WalkDeckPanel, { deck }))
-  expect(screen.getByRole('button', { name: 'gamesStatic:complete' })).toBeTruthy()
-  expect(scrolled).toEqual([])
-})
-
-it('asks before restarting a started deck round (#4297)', async () => {
+it('asks before restarting a started deck round from the round menu (#4297)', async () => {
   const { render, screen, fireEvent, act } = testDom
-  render(createElement(WalkDeckPanel, { deck }))
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
+  render(round())
+  // До первого хода в меню нечего начинать заново.
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:roundMenu' }))
+  expect(screen.queryByRole('button', { name: 'gamesStatic:restartRound' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
-  const progress = () => screen.getByTestId('walk-game-active-card').textContent
+  const progress = () => screen.getByTestId('game-round').textContent
+  const restartFromMenu = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:roundMenu' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:restartRound' })) })
+  }
 
   const before = progress()
   mockConfirm.mockResolvedValueOnce(false)
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:restartRound' })) })
+  await restartFromMenu()
   expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'gamesStatic:restartConfirmMessage' }))
   expect(progress()).toBe(before)
-  expect(screen.getByRole('button', { name: 'gamesStatic:restartRound' })).toBeTruthy()
 
   mockConfirm.mockResolvedValueOnce(true)
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:restartRound' })) })
-  expect(screen.queryByRole('button', { name: 'gamesStatic:restartRound' })).toBeNull()
+  await restartFromMenu()
+  expect(progressStore.getState().byOwner.guest.activities['deck:kids'].round).toMatchObject({ cursor: 0, completed: 0 })
 })
 
-it('reports the deck funnel from the catalog (#4265)', () => {
+it('reports the deck round funnel with the entry source (#4265)', () => {
   mockAnalytics.mockReset()
   const { render, screen, fireEvent } = testDom
-  render(createElement(WalkDeckPanel, { deck }))
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
+  render(round())
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:earlyFinish' }))
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
 
-  expect(mockAnalytics.mock.calls.map(([name]) => name)).toEqual(['game_open', 'game_start', 'game_complete'])
-  const shared = { activity_id: 'kids', kind: 'deck', source: 'catalog' }
-  expect(mockAnalytics.mock.calls[1][1]).toMatchObject({ ...shared, edition: '/kids-reveal.json', resumed: false })
-  expect(mockAnalytics.mock.calls[2][1]).toMatchObject({ ...shared, score: 1, total: 5, replay: false })
+  // `game_open` колоды шлёт страница занятия при старте раунда, не сам раунд.
+  expect(mockAnalytics.mock.calls.map(([name]) => name)).toEqual(['game_start', 'game_complete'])
+  const shared = { activity_id: 'gorodskie-sledopyty', kind: 'deck', source: 'catalog' }
+  expect(mockAnalytics.mock.calls[0][1]).toMatchObject({ ...shared, edition: '/kids-reveal.json', resumed: false })
+  expect(mockAnalytics.mock.calls[1][1]).toMatchObject({ ...shared, score: 1, total: 5, replay: false })
 })
 
-it('tells the hub when the player leaves the round for the description (#4297, #3731)', () => {
-  const onLeaveRound = jest.fn()
+it('leaves the round for the description on the exit button without a question', () => {
+  onExit.mockReset()
+  mockConfirm.mockReset()
   const { render, screen, fireEvent } = testDom
-  render(createElement(WalkDeckPanel, { deck, onLeaveRound }))
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
-  expect(onLeaveRound).not.toHaveBeenCalled()
+  render(round())
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:back' }))
-  expect(onLeaveRound).toHaveBeenCalledWith('kids')
+  expect(onExit).toHaveBeenCalledTimes(1)
+  expect(mockConfirm).not.toHaveBeenCalled()
 })
 
-it('keeps the round and the funnel of a catalog deck on the ids of the first release (#4267)', () => {
+it('keeps the round of a catalog deck on the id of the first release (#4267)', () => {
   mockAnalytics.mockReset()
-  const fromApi: GameActivity = { ...deck, id: 'gorodskie-sledopyty', origin: 'api', edition: 3 }
+  const fromApi: GameActivity = { ...deck, origin: 'api', edition: 3 }
   const { render, screen, fireEvent } = testDom
-  const { container } = render(createElement(WalkDeckPanel, { deck: fromApi }))
-  // Якорь и раунд вкладки остаются на прежнем id: игрок не теряет начатую игру при смене источника.
-  expect(container.querySelector('#walk-game-deck-kids')).toBeTruthy()
-
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
-  expect(progressStore.getState().byOwner.guest.activities['deck:kids']).toMatchObject({ edition: '3', view: 'round' })
+  render(round({ deck: fromApi }))
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
-  expect(mockAnalytics.mock.calls[1][1]).toMatchObject({ activity_id: 'gorodskie-sledopyty', kind: 'deck', edition: '3' })
-})
-
-it('offers the PDF only when the deck has a print file (#4267)', () => {
-  const { render, cleanup } = testDom
-  render(createElement(WalkDeckPanel, { deck }))
-  expect(mockPdfButtons.at(-1)).toMatchObject({ url: '/kids.pdf' })
-  cleanup()
-  mockPdfButtons.length = 0
-
-  render(createElement(WalkDeckPanel, { deck: { ...deck, printUrl: null, situations: ['walk'] } }))
-  expect(mockPdfButtons).toEqual([])
+  expect(Object.keys(progressStore.getState().byOwner.guest.activities)).toEqual(['deck:kids'])
+  expect(mockAnalytics.mock.calls[0][1]).toMatchObject({ activity_id: 'gorodskie-sledopyty', kind: 'deck', edition: '3' })
 })
 
 it('ends a short deck on its last ordinary card instead of an unreachable goal (#4267)', () => {
   mockAnalytics.mockReset()
   const { render, screen, fireEvent } = testDom
   // Колода не из первого выпуска: цель по умолчанию шесть, обычных карточек в ней пять.
-  render(createElement(WalkDeckPanel, { deck: { ...deck, id: 'short', legacyId: 'short' } }))
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
+  render(round({ deck: { ...deck, id: 'short', legacyId: 'short' } }))
   for (let step = 0; step < 5; step += 1) fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
 
   expect(mockAnalytics.mock.calls.at(-1)![1]).toMatchObject({ activity_id: 'short', score: 5, total: 5 })
 })
 
-it('scrolls to the deck and focuses it when the hub asks to continue (#4297)', () => {
-  const starts: unknown[] = []
-  HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: unknown) { starts.push(options) }
-  const view = testDom.render(createElement(WalkDeckPanel, { deck, focusRequest: 0 }))
-  expect(starts).toEqual([])
-  view.rerender(createElement(WalkDeckPanel, { deck, focusRequest: 1 }))
-  expect(starts).toEqual([{ block: 'start' }])
-  expect(document.activeElement).toBe(view.container.querySelector('#walk-game-deck-kids'))
-})
-
-it('records the finished deck with its best score (#4274)', () => {
+it('records the finished deck with its best score and shows the finale (#4274, #4272)', () => {
   const { render, screen, fireEvent } = testDom
-  render(createElement(WalkDeckPanel, { deck }))
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:deckAction' }))
+  render(round())
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:earlyFinish' }))
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
   expect(progressStore.getState().byOwner.guest.activities['deck:kids']).toMatchObject({
-    edition: deck.payloadUrl, status: 'completed', bestScore: 1, view: 'round',
+    edition: deck.payloadUrl, status: 'completed', bestScore: 1,
+  })
+  expect(screen.getByTestId('game-finale')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'gamesStatic:allGames' }).getAttribute('href')).toBe('/games')
+})
+
+describe('deck card on the hub (#4272)', () => {
+  it('leads to the deck address instead of opening the round in place', () => {
+    const { container } = testDom.render(createElement(WalkDeckPanel, { deck }))
+    const link = container.querySelector('a')
+    expect(link?.getAttribute('href')).toBe('/games/gorodskie-sledopyty?from=catalog')
+    expect(link?.textContent).toContain('gamesStatic:play')
+    expect(container.querySelector('#walk-game-deck-kids')).toBeTruthy()
+    expect(testDom.screen.queryByRole('button', { name: 'gamesStatic:complete' })).toBeNull()
+  })
+
+  it('names the link «resume» when a round is waiting on the device', () => {
+    const { container } = testDom.render(createElement(WalkDeckPanel, { deck, resumable: true }))
+    expect(container.querySelector('a')?.textContent).toContain('gamesStatic:resumeRound')
+  })
+
+  it('offers the PDF only when the deck has a print file (#4267)', () => {
+    const { render, cleanup } = testDom
+    render(createElement(WalkDeckPanel, { deck }))
+    expect(mockPdfButtons.at(-1)).toMatchObject({ url: '/kids.pdf' })
+    cleanup()
+    mockPdfButtons.length = 0
+
+    render(createElement(WalkDeckPanel, { deck: { ...deck, printUrl: null, situations: ['walk'] } }))
+    expect(mockPdfButtons).toEqual([])
   })
 })

@@ -63,7 +63,7 @@ describe('game catalog from the API with the manifest as a fallback (#4267)', ()
 
     await waitFor(() => expect(result.current.isPending).toBe(false))
     expect(result.current.isError).toBe(false)
-    expect(ids(result.current.data)).toEqual(['manifest:belarus', 'manifest:kids', 'manifest:belarus-poland-01'])
+    expect(ids(result.current.data)).toEqual(['manifest:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha'])
     // Чтение каталога анонимное, одной страницей, на языке интерфейса.
     expect(mockApiGet).toHaveBeenCalledWith(
       '/games/activities/?lang=ru&perPage=100', 6000, expect.objectContaining({ skipAuth: true }),
@@ -77,7 +77,7 @@ describe('game catalog from the API with the manifest as a fallback (#4267)', ()
 
     await waitFor(() => expect(result.current.isPending).toBe(false))
     expect(result.current.isError).toBe(false)
-    expect(ids(result.current.data)).toEqual(['manifest:belarus', 'manifest:kids', 'manifest:belarus-poland-01'])
+    expect(ids(result.current.data)).toEqual(['manifest:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha'])
   })
 
   it('shows an activity of both sources once and a game added in the catalog without a rebuild', async () => {
@@ -87,7 +87,7 @@ describe('game catalog from the API with the manifest as a fallback (#4267)', ()
 
     await waitFor(() => expect(result.current.isPending).toBe(false))
     expect(ids(result.current.data)).toEqual([
-      'api:viktorina-litva', 'api:quiz-belarus', 'manifest:kids', 'manifest:belarus-poland-01',
+      'api:viktorina-litva', 'api:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha',
     ])
     // Запись каталога знает файл выпуска своего двойника: раунд играется и без детали.
     expect(result.current.data![1]).toMatchObject({ legacyId: 'belarus', payloadUrl: `${root}/belarus.json` })
@@ -118,7 +118,7 @@ describe('game catalog from the API with the manifest as a fallback (#4267)', ()
     ))
     // Экран загрузки размонтировал бы открытые колоду и викторину.
     expect(result.current.isPending).toBe(false)
-    expect(ids(result.current.data)).toEqual(['api:viktorina-litva', 'manifest:belarus', 'manifest:kids', 'manifest:belarus-poland-01'])
+    expect(ids(result.current.data)).toEqual(['api:viktorina-litva', 'manifest:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha'])
   })
 
   it.each([
@@ -137,7 +137,7 @@ describe('game catalog from the API with the manifest as a fallback (#4267)', ()
     result.current.refetch()
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(result.current.isError).toBe(false)
-    expect(ids(result.current.data)).toEqual(['manifest:belarus', 'manifest:kids', 'manifest:belarus-poland-01'])
+    expect(ids(result.current.data)).toEqual(['manifest:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha'])
   })
 })
 

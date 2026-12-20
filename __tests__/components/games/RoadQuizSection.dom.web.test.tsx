@@ -2,10 +2,10 @@ import type React from 'react'
 
 import { manifestToGameActivities, type GameActivity } from '@/components/games/gameActivity'
 
-// #4308: тема викторины — ссылка в новую вкладку. `<Link asChild>` с нативным `<a>`
-// отдавал `<a>` обработчик `onPress`, и React предупреждал «Unknown event handler
-// property `onPress`». Мок `Link` повторяет Slot expo-router: ребёнку уходят `href`,
-// роль и `onPress` перехода.
+// #4272: тема викторины — ссылка на адрес занятия в той же вкладке. #4308: `<Link asChild>`
+// с нативным `<a>` отдавал `<a>` обработчик `onPress`, и React предупреждал «Unknown event
+// handler property `onPress`»; `LinkPressable` держит обработчик на `Pressable`. Мок `Link`
+// повторяет Slot expo-router: ребёнку уходят `href`, роль и `onPress` перехода.
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
 let RoadQuizSection: typeof import('@/components/games/RoadQuizSection').default
@@ -49,7 +49,7 @@ beforeAll(() => {
 
 afterEach(() => testDom.cleanup())
 
-it('renders each topic as a keyboard-reachable new-tab link without a leaked onPress (#4308)', () => {
+it('renders each topic as a keyboard-reachable same-tab link to its address without a leaked onPress (#4272, #4308)', () => {
   const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined)
   try {
     const { render, screen } = testDom
@@ -57,17 +57,15 @@ it('renders each topic as a keyboard-reachable new-tab link without a leaked onP
 
     const anchors = Array.from(container.querySelectorAll('a'))
     expect(anchors).toHaveLength(2)
-    const hint = container.querySelector('#games-quiz-hint')
-    expect(hint?.textContent).toBe('gamesStatic:quizCatalogNote')
+    expect(screen.getByText('gamesStatic:quizCatalogNote')).toBeTruthy()
 
     quizzes.forEach((quiz, index) => {
       const anchor = anchors[index]
       const name = gameActivityTitle(quiz).text
       expect(screen.getByRole('link', { name })).toBe(anchor)
-      expect(anchor.getAttribute('href')).toBe(`/games?quiz=${quiz.legacyId}`)
-      expect(anchor.getAttribute('target')).toBe('_blank')
-      expect(anchor.getAttribute('rel')).toBe('noopener')
-      expect(anchor.getAttribute('aria-describedby')).toBe('games-quiz-hint')
+      expect(anchor.getAttribute('href')).toBe(`/games/quiz-${quiz.legacyId}?from=catalog`)
+      expect(anchor.hasAttribute('target')).toBe(false)
+      expect(anchor.hasAttribute('aria-describedby')).toBe(false)
       expect(anchor.getAttributeNames().filter(attribute => /^on/i.test(attribute))).toEqual([])
       anchor.focus()
       expect(document.activeElement).toBe(anchor)

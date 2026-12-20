@@ -153,30 +153,34 @@ describe('game activity from the first-release manifest (#4267)', () => {
 
   it('turns every published game into the same entity', () => {
     expect(activities.map(activity => `${activity.kind}:${activity.id}`)).toEqual([
-      'quiz:belarus', 'quiz:poland', 'quiz:world', 'deck:kids', 'deck:adults',
-      'route-tasks:nesvizh-mir-observations', 'coloring:belarus-poland-01',
+      'quiz:quiz-belarus', 'quiz:quiz-poland', 'quiz:quiz-world', 'deck:gorodskie-sledopyty', 'deck:gorod-na-dvoih',
+      'route-tasks:nesvizh-mir-observations', 'coloring:raskraska-belarus-polsha',
     ])
-    expect(activities.every(activity => activity.origin === 'manifest' && activity.legacyId === activity.id)).toBe(true)
+    // #4272: адрес — slug импорта каталога; идентификатор манифеста остаётся ключом прогресса.
+    expect(activities.map(activity => activity.legacyId)).toEqual([
+      'belarus', 'poland', 'world', 'kids', 'adults', 'nesvizh-mir-observations', 'belarus-poland-01',
+    ])
+    expect(activities.every(activity => activity.origin === 'manifest')).toBe(true)
   })
 
   it('carries the conditions that used to be interface text as data', () => {
-    expect(byId('kids')).toMatchObject({
+    expect(byId('gorodskie-sledopyty')).toMatchObject({
       title: 'Городские следопыты', audience: ['kids'], ageMin: 6, ageMax: null, players: { min: 2, max: 2 },
       minutes: { min: 25, max: 45 }, situations: ['walk', 'print'],
       payloadUrl: `${root}/kids.json`, printUrl: `${root}/kids.pdf`, printLocale: 'ru',
     })
-    expect(byId('adults')).toMatchObject({
+    expect(byId('gorod-na-dvoih')).toMatchObject({
       title: 'Город на двоих', audience: ['couple', 'friends'], ageMin: null, players: { min: 2, max: 2 },
       minutes: { min: 35, max: 60 },
     })
-    expect(byId('belarus')).toMatchObject({ title: 'Беларусь', worksOffline: true, countryCodes: ['BY'], situations: ['car'] })
+    expect(byId('quiz-belarus')).toMatchObject({ title: 'Беларусь', worksOffline: true, countryCodes: ['BY'], situations: ['car'] })
   })
 
   it('binds route tasks to their article and counts the sheets of a book', () => {
     expect(byId('nesvizh-mir-observations')?.bindings).toEqual([
       { targetType: 'travel', targetId: '201', label: 'Несвиж и Мир', travelSlug: 'nesvizh-i-mir', questCityId: null },
     ])
-    expect(byId('belarus-poland-01')).toMatchObject({ sheetCount: 9, printUrl: `${root}/book.pdf`, situations: ['print'] })
+    expect(byId('raskraska-belarus-polsha')).toMatchObject({ sheetCount: 9, printUrl: `${root}/book.pdf`, situations: ['print'] })
   })
 
   it('adds coloring sheets as activities of their articles when the sheet index is loaded', () => {
@@ -185,7 +189,7 @@ describe('game activity from the first-release manifest (#4267)', () => {
       previewUrl: `${root}/nesvizh.webp`, pdfUrl: `${root}/nesvizh-a4.pdf`,
     }])
     expect(sheets.at(-1)).toMatchObject({
-      id: 'nesvizh', kind: 'coloring', title: 'Несвижский замок', coverUrl: `${root}/nesvizh.webp`, coverOrigin: 'generated',
+      id: 'raskraska-nesvizh', legacyId: 'nesvizh', kind: 'coloring', title: 'Несвижский замок', coverUrl: `${root}/nesvizh.webp`, coverOrigin: 'generated',
       bindings: [{ targetType: 'travel', targetId: '201', label: 'Несвижский замок', travelSlug: null, questCityId: null }],
     })
   })
@@ -199,7 +203,7 @@ describe('game activity from the first-release manifest (#4267)', () => {
         title: 'Семейная прогулка', audience: ['family'], ageMin: 4, playersMin: 2, playersMax: 6, minutesMin: 20, minutesMax: 40,
       }],
     }))
-    expect(added.map(activity => activity.id)).toEqual(['belarus', 'lithuania', 'family-walk'])
+    expect(added.map(activity => activity.id)).toEqual(['quiz-belarus', 'lithuania', 'family-walk'])
     expect(added[1]).toMatchObject({ kind: 'quiz', title: 'Литва', payloadUrl: `${root}/lithuania.json`, worksOffline: false })
     expect(added[2]).toMatchObject({
       title: 'Семейная прогулка', audience: ['family'], ageMin: 4, players: { min: 2, max: 6 }, minutes: { min: 20, max: 40 },
@@ -211,7 +215,7 @@ describe('game activity from the first-release manifest (#4267)', () => {
       schemaVersion: 1, revision, coloringIndexUrl: `${root}/coloring-index.json`, collections: [],
       quizzes: [{ id: 'nameless', dataUrl: `${root}/nameless.json` }, { id: 'world', dataUrl: `${root}/world.json` }],
     }))
-    expect(partial.map(activity => activity.id)).toEqual(['world'])
+    expect(partial.map(activity => activity.id)).toEqual(['quiz-world'])
   })
 })
 
@@ -226,7 +230,7 @@ describe('one list from the catalog and the manifest (#4267)', () => {
   it('shows an activity present in both sources once, under its catalog record', () => {
     const merged = mergeGameActivities(fromManifest, catalog(card))
     expect(merged.filter(activity => activity.kind === 'quiz').map(activity => activity.id))
-      .toEqual(['quiz-belarus', 'poland', 'world'])
+      .toEqual(['quiz-belarus', 'quiz-poland', 'quiz-world'])
     expect(merged).toHaveLength(fromManifest.length)
     // Запись каталога — источник истины; файл выпуска манифеста остаётся запасным.
     expect(merged[0]).toMatchObject({
@@ -236,14 +240,14 @@ describe('one list from the catalog and the manifest (#4267)', () => {
 
   it('puts catalog records first and appends the manifest games the catalog does not have', () => {
     const merged = mergeGameActivities(fromManifest, catalog(born, { ...card, slug: 'quiz-world', legacy_id: 'world', title: 'Мир' }))
-    expect(merged.map(activity => activity.id).slice(0, 4)).toEqual(['viktorina-litva', 'quiz-world', 'belarus', 'poland'])
+    expect(merged.map(activity => activity.id).slice(0, 4)).toEqual(['viktorina-litva', 'quiz-world', 'quiz-belarus', 'quiz-poland'])
   })
 
   it('matches by kind and manifest identifier together: the identifier is unique only inside a kind', () => {
     // Колода «kids» и лист раскраски с тем же идентификатором манифеста — разные занятия.
     const merged = mergeGameActivities(fromManifest, catalog({ ...sheet, slug: 'raskraska-kids', legacy_id: 'kids' }))
     expect(merged).toHaveLength(fromManifest.length + 1)
-    expect(merged.find(activity => activity.id === 'kids')?.kind).toBe('deck')
+    expect(merged.find(activity => activity.legacyId === 'kids' && activity.origin === 'manifest')?.kind).toBe('deck')
   })
 
   it('fills what an imported catalog record does not know yet from the first release', () => {

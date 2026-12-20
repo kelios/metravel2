@@ -348,6 +348,7 @@ export default function TabLayout() {
                 <Tabs.Screen name="article/[id]" options={HIDDEN} />
                 <Tabs.Screen name="book-exports/[job_id]" options={HIDDEN} />
                 <Tabs.Screen name="books/[slug]" options={HIDDEN} />
+                <Tabs.Screen name="games/[slug]" options={HIDDEN} />
                 <Tabs.Screen name="quests/[city]/index" options={HIDDEN} />
                 <Tabs.Screen name="quests/country/[country]/index" options={HIDDEN} />
                 <Tabs.Screen name="quests/theme/[theme]" options={HIDDEN} />

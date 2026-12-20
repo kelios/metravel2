@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/stores/authStore'
 import { queueAnalyticsEvent, sendAnalyticsEvent } from '@/utils/analytics'
+import { readConsent } from '@/utils/consent'
 
 /**
  * Воронка раздела игр (#4265): открытие → старт → финал, плюс скачивание PDF.
@@ -26,8 +27,9 @@ const ARTICLE_PATH = /^\/(?:travels?|articles?)\/[^/]/
 
 /**
  * Источник входа на страницу игры по `document.referrer`: каталог `/games`,
- * статья или прямой заход (закладка, поиск, другой сайт). Викторина открывается
- * из каталога в новой вкладке, и referrer — единственное, что о входе известно.
+ * статья или прямой заход (закладка, поиск, другой сайт). Переход внутри сайта
+ * `referrer` не меняет: ссылки каталога и статьи несут источник в адресе (`from`,
+ * `gameActivityHref`), а `referrer` остаётся для входа загрузкой документа.
  */
 export function gameEntrySource(referrer: string = typeof document === 'undefined' ? '' : document.referrer): GameSource {
   if (!referrer || typeof window === 'undefined') return 'direct'
@@ -39,6 +41,14 @@ export function gameEntrySource(referrer: string = typeof document === 'undefine
   } catch {
     return 'direct'
   }
+}
+
+/**
+ * Согласие на анонимный счётчик игр (`reportGameActivityEvent`): пока владелица не решила
+ * иначе — то же согласие на аналитику (design D2). В приложениях согласия пока нет — `false`.
+ */
+export function hasGameCounterConsent(): boolean {
+  return readConsent()?.analytics === true
 }
 
 /** Длительность раунда корзиной, без точного времени. */

@@ -4,6 +4,7 @@ import { manifestToGameActivities, type GameActivity } from '@/components/games/
 
 import { gamesStaticResources as en } from '@/i18n/locales/en/static/games_static'
 import { gamesStaticResources as pl } from '@/i18n/locales/pl/static/games_static'
+import { gamesStaticResources as mockRu } from '@/i18n/locales/ru/static/games_static'
 
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
@@ -34,7 +35,12 @@ jest.mock('@/utils/analytics', () => ({
 }))
 jest.mock('@/i18n/LocaleProvider', () => ({
   ...jest.requireActual('@/i18n/LocaleProvider'),
-  useTranslation: () => ({ t: (key: string) => key === 'gamesStatic:quizNote' ? mockQuizNote : key }),
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, unknown>) => key === 'gamesStatic:quizNote' ? mockQuizNote
+      // Строка очков игрока подставляется настоящей: параметр вызова обязан совпасть с её плейсхолдером.
+      : key === 'gamesStatic:scorePlayer' ? mockRu.scorePlayer.replace(/\{\{(\w+)\}\}/g, (raw, name: string) => String(params?.[name] ?? raw))
+        : key,
+  }),
 }))
 
 const quizActivity = (id: string, dataUrl: string): GameActivity => manifestToGameActivities({
@@ -82,17 +88,11 @@ it.each([['pl', pl.quizNote], ['en', en.quizNote]])(
   },
 )
 
-it('keeps the neighboring World round and unknown quiz fallback unchanged', () => {
+it('keeps the neighboring World round without the Poland notice', () => {
   mockQuizNote = en.quizNote
   const { render, screen } = testDom
-  const view = render(createElement(RoadQuizScreen, {
-    quiz: quizActivity('world', '/world.json'),
-  }))
+  render(createElement(RoadQuizScreen, { quiz: quizActivity('world', '/world.json') }))
   expect(screen.getByRole('heading', { level: 1, name: 'Мир' }).getAttribute('lang')).toBe('ru')
-  expect(screen.queryByText(mockQuizNote)).toBeNull()
-
-  view.rerender(createElement(RoadQuizScreen, { quiz: undefined }))
-  expect(screen.getByRole('alert').textContent).toBe('gamesStatic:quizLoadError')
   expect(screen.queryByText(mockQuizNote)).toBeNull()
 })
 
@@ -118,7 +118,8 @@ it('brings the next action above the bottom dock after an answer (#4295)', () =>
 
     fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:quizResults' }))
     expect(scrolled).toHaveLength(2)
-    expect(scrolled[1].text).toBe('gamesStatic:replay')
+    // Финал (#4272): «Сыграть ещё раз» в ряду действий, который поднимается над доком.
+    expect(scrolled[1].text).toContain('gamesStatic:replay')
   } finally {
     HTMLElement.prototype.scrollIntoView = original
   }
@@ -155,13 +156,18 @@ it('asks before restarting a started round and keeps it on cancel (#4297)', asyn
   render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-restart.json') }))
   fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
 
+  // «Начать заново» живёт в меню «⋯» раунда (`games-round.md` → 1.2).
+  const restartFromMenu = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:roundMenu' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:restartRound' })) })
+  }
   mockConfirm.mockResolvedValueOnce(false)
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:restartRound' })) })
+  await restartFromMenu()
   expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'gamesStatic:restartConfirmTitle' }))
   expect(screen.queryByRole('button', { name: 'Варшава' })).toBeNull()
 
   mockConfirm.mockResolvedValueOnce(true)
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:restartRound' })) })
+  await restartFromMenu()
   expect(screen.getByRole('button', { name: 'Варшава' })).toBeTruthy()
 })
 
@@ -176,7 +182,8 @@ it('reports the quiz funnel: open, first move, completion (#4265)', () => {
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:quizResults' }))
 
   expect(mockAnalytics.mock.calls.map(([name]) => name)).toEqual(['game_open', 'game_start', 'game_complete'])
-  const shared = { activity_id: 'poland', kind: 'quiz', source: 'direct', event_category: 'games' }
+  // #4272: занятие манифеста отчитывается адресом страницы — тем же slug, что у записи каталога.
+  const shared = { activity_id: 'quiz-poland', kind: 'quiz', source: 'direct', event_category: 'games' }
   expect(mockAnalytics.mock.calls[0][1]).toMatchObject({ ...shared, content_locale: 'ru', auth_state: 'guest' })
   expect(mockAnalytics.mock.calls[1][1]).toMatchObject({ ...shared, edition: '/poland-funnel.json', resumed: false })
   expect(mockAnalytics.mock.calls[2][1]).toMatchObject({ ...shared, score: 1, total: 1, replay: false, duration_bucket: 'lt_2m' })
@@ -261,5 +268,43 @@ describe('progress that outlives the tab (#4274)', () => {
     expect(screen.getByRole('button', { name: 'gamesStatic:quizResults' })).toBeTruthy()
     expect(progressStore.getState().byOwner.guest).toBeUndefined()
     expect(progressStore.getState().byOwner.u7.activities['quiz:poland'].round).toEqual({ index: 0, score: 1, answer: 'warsaw' })
+  })
+})
+
+describe('play modes of the round (#4272, games-round.md → 2)', () => {
+  beforeEach(() => {
+    mockQuizNote = en.quizNote
+    progressStore.setState({ byOwner: {} })
+    HTMLElement.prototype.scrollIntoView = () => undefined
+  })
+
+  it('hands the phone over before the question and counts the point of the player who answered', () => {
+    const { render, screen, fireEvent } = testDom
+    render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-pass.json'), play: { mode: 'pass', players: 2 } }))
+    expect(screen.getByTestId('game-pass-phone').textContent).toContain('gamesStatic:passTo')
+    // Вопрос скрыт, пока игрок не взял телефон.
+    expect(screen.queryByRole('button', { name: 'Варшава' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:ready' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Варшава' }))
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:quizResults' }))
+    const finale = screen.getByTestId('game-finale').textContent ?? ''
+    expect(finale).toContain('gamesStatic:scoreboardTitle')
+    expect(finale).toContain('Верных ответов: 1')
+    expect(finale).toContain('Верных ответов: 0')
+    expect(finale).not.toContain('{{')
+  })
+
+  it('lets the host reveal the options and the answer, then mark who was right', () => {
+    const { render, screen, fireEvent } = testDom
+    render(createElement(RoadQuizScreen, { quiz: quizActivity('poland', '/poland-aloud.json'), play: { mode: 'aloud', players: 3 } }))
+    expect(screen.queryByText('Варшава')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:showChoices' }))
+    expect(screen.getByText('Варшава')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:showAnswer' }))
+    expect(screen.getAllByRole('button', { name: 'gamesStatic:playerName' })).toHaveLength(3)
+    fireEvent.click(screen.getAllByRole('button', { name: 'gamesStatic:playerName' })[1])
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:quizResults' }))
+    expect(screen.getByTestId('game-finale').textContent).toContain('gamesStatic:scoreboardLeader')
   })
 })

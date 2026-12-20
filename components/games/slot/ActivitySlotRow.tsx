@@ -133,7 +133,9 @@ export function ActivityRow({ activity, context, onClick }: {
     const label = t('gamesStatic:slotOpen')
     action = (
       <SlotLink
-        href={gameActivityHref(activity)}
+        // «Пришли из статьи»: по этой метке страница игры считает источник и в финале
+        // предлагает вернуться к статье привязки (#4272).
+        href={gameActivityHref(activity, { source: 'article', travelSlug: null })}
         label={label}
         accessibilityLabel={t('gamesStatic:deckAction', { action: label, deck: title })}
         onPress={onClick}

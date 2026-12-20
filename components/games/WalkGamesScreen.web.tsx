@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useLocalSearchParams, type Href } from 'expo-router'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { router, useLocalSearchParams, type Href } from 'expo-router'
+import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
@@ -22,10 +22,11 @@ import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 import GamesPdfButton from './GamesPdfButton'
 import { GameStamp, GamesSection, gameCardStyles } from './GamesUi'
-import RoadQuizScreen from './RoadQuizScreen'
 import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
-import { gameEditionKey, gameProgressKey, gameSessionId, type GameActivity } from './gameActivity'
+import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
+import { legacyQuizAddress } from './gameActivityAddress'
+import { gameActivityHref } from './gameActivityHref'
 import { useGameCatalog } from './useGameActivities'
 import { useGameProgressOwner } from './useGameProgressOwner'
 
@@ -36,25 +37,33 @@ const CATALOG_MAX_WIDTH = 1200
 const GAMES_CONTENT_LOCALE = 'ru'
 
 /**
- * Колода, которую игрок оставил в раунде: «Продолжить» ведёт к ней с верха хаба (#4297).
- * Когда игрок уходит из раунда к описанию, «Продолжить игру: <колода>» есть у самой колоды —
- * кнопка хаба с тем же именем исчезает (#3731: различимые имена действий).
+ * Колоды, которые игрок оставил в раунде (#4297): «Продолжить игру» сверху хаба ведёт на
+ * страницу первой из них, а у каждой такой колоды «Играть» становится «Продолжить игру».
+ * Читается после гидрации стора: SSR и первый рендер видят каталог без прогресса.
  */
-function useResumableDeck(decks: GameActivity[] | undefined) {
+function useResumableDecks(decks: GameActivity[] | undefined) {
   const owner = useGameProgressOwner()
-  const [deck, setDeck] = useState<GameActivity | null>(null)
+  const [ids, setIds] = useState<string[]>([])
   useEffect(() => {
     const progress = useGameProgressStore.getState()
-    setDeck(decks?.find(item => {
+    setIds((decks ?? []).filter(item => {
       const record = selectGameRecord(owner, gameProgressKey(item))(progress)
       return record?.edition === gameEditionKey(item) && record.view === 'round'
-    }) ?? null)
+    }).map(item => item.id))
   }, [decks, owner])
-  const leaveRound = useCallback((id: string) => setDeck(current => current && gameSessionId(current) === id ? null : current), [])
-  return [deck, leaveRound] as const
+  return ids
 }
 
-/** Статья, к которой привязаны задания маршрута: задания открываются на её странице. */
+/** Старый адрес викторины `/games?quiz=<тема>` уводит на адрес занятия без записи в историю (#4272). */
+function useLegacyQuizRedirect(quiz: string | string[] | undefined, ready: boolean): boolean {
+  const target = ready && quiz !== undefined ? legacyQuizAddress(quiz) : null
+  useEffect(() => {
+    if (target) router.replace(target as Href)
+  }, [target])
+  return target !== null
+}
+
+/** Статья, к которой привязаны задания маршрута: без неё задания показать негде. */
 function routeTaskTravelPath(activity: GameActivity): string | null {
   const slug = activity.bindings?.find(binding => binding.targetType === 'travel' && binding.travelSlug)?.travelSlug
   return slug ? buildTravelPath(slug) : null
@@ -86,7 +95,7 @@ function RouteTaskCard({ edition }: { edition: GameActivity }) {
 
   return (
     <LinkPressable
-      href={`${routeTaskTravelPath(edition)}#description` as Href}
+      href={gameActivityHref(edition, { source: 'catalog' }) as Href}
       style={[gameCardStyles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
       <View style={gameCardStyles.head}>
@@ -108,17 +117,16 @@ function RouteTaskCard({ edition }: { edition: GameActivity }) {
 export default function WalkGamesScreen() {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const { quiz } = useLocalSearchParams<{ quiz?: string }>()
+  const { quiz } = useLocalSearchParams<{ quiz?: string | string[] }>()
   const hydrationReady = useHydrationReady()
-  const isQuiz = hydrationReady && typeof quiz === 'string' && quiz.length > 0
+  const redirecting = useLegacyQuizRedirect(quiz, hydrationReady)
   const title = t('gamesStatic:title')
-  useScreenHeader({ title: isQuiz ? t('gamesStatic:quizTitle') : title })
+  useScreenHeader({ title })
   const bottom = useScrollBottomPadding(spacing.lg)
   const { data: activities, isError, isPending, refetch } = useGameCatalog()
   const data = useMemo(() => activities && groupCatalog(activities), [activities])
-  const [resumableDeck, leaveDeckRound] = useResumableDeck(isQuiz ? undefined : data?.decks)
-  // «Продолжить игру» просит колоду показаться и принять фокус; счётчик повторяет просьбу.
-  const [deckFocus, setDeckFocus] = useState({ id: '', request: 0 })
+  const resumable = useResumableDecks(data?.decks)
+  const resumableDeck = data?.decks.find(deck => resumable.includes(deck.id))
   const showContentLanguageNote = getActiveLocale() !== GAMES_CONTENT_LOCALE
   // #4296: SSR-заголовок `/games` не переживает клиентский переход — head ставит экран из той же записи.
   const seo = resolveStaticRouteSeo('/games', t)
@@ -138,15 +146,13 @@ export default function WalkGamesScreen() {
           ogType="website"
         />
       )}
-      <ResponsiveContainer maxWidth={isQuiz ? 800 : CATALOG_MAX_WIDTH} style={isQuiz ? styles.content : styles.catalog}>
-        {!isQuiz && (
-          <View style={styles.header}>
-            <Heading level={1}>{title}</Heading>
-            <Body muted>{t('gamesStatic:subtitle')}</Body>
-          </View>
-        )}
+      <ResponsiveContainer maxWidth={CATALOG_MAX_WIDTH} style={styles.catalog}>
+        <View style={styles.header}>
+          <Heading level={1}>{title}</Heading>
+          <Body muted>{t('gamesStatic:subtitle')}</Body>
+        </View>
 
-        {isPending && <Body aria-live="polite">{isQuiz ? t('gamesStatic:quizLoading') : t('gamesStatic:loading')}</Body>}
+        {(isPending || redirecting) && <Body aria-live="polite">{t('gamesStatic:loading')}</Body>}
         {!data && isError && (
           <View style={styles.error}>
             <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
@@ -154,16 +160,18 @@ export default function WalkGamesScreen() {
           </View>
         )}
 
-        {data && (isQuiz ? <RoadQuizScreen quiz={data.quizzes.find(topic => gameSessionId(topic) === quiz || topic.id === quiz)} /> : (
+        {data && !redirecting && (
           <>
             {resumableDeck && (
-              <View style={styles.action}>
-                <Button
-                  label={t('gamesStatic:deckAction', { action: t('gamesStatic:resumeRound'), deck: resumableDeck.title })}
-                  icon={<Feather name="play" size={18} color={colors.textOnPrimary} aria-hidden />}
-                  onPress={() => setDeckFocus(current => ({ id: gameSessionId(resumableDeck), request: current.request + 1 }))}
-                />
-              </View>
+              <LinkPressable
+                href={gameActivityHref(resumableDeck, { source: 'catalog' }) as Href}
+                style={[styles.action, { backgroundColor: colors.primary }]}
+              >
+                <Feather name="play" size={18} color={colors.textOnPrimary} aria-hidden />
+                <Body variant="strong" color={colors.textOnPrimary}>
+                  {t('gamesStatic:deckAction', { action: t('gamesStatic:resumeRound'), deck: resumableDeck.title })}
+                </Body>
+              </LinkPressable>
             )}
             <RoadQuizSection quizzes={data.quizzes} />
 
@@ -176,14 +184,7 @@ export default function WalkGamesScreen() {
                 ? <Body muted>{t('gamesStatic:walkEmpty')}</Body>
                 : (
                   <View style={gameCardStyles.grid}>
-                    {data.decks.map(deck => (
-                      <WalkDeckPanel
-                        key={deck.id}
-                        deck={deck}
-                        onLeaveRound={leaveDeckRound}
-                        focusRequest={deckFocus.id === gameSessionId(deck) ? deckFocus.request : 0}
-                      />
-                    ))}
+                    {data.decks.map(deck => <WalkDeckPanel key={deck.id} deck={deck} resumable={resumable.includes(deck.id)} />)}
                     {data.routeTasks.map(edition => <RouteTaskCard key={edition.id} edition={edition} />)}
                   </View>
                 )}
@@ -218,18 +219,20 @@ export default function WalkGamesScreen() {
             {/* Одна оговорка о языке содержания вместо подписи в каждом разделе (#4297). */}
             {showContentLanguageNote && <Body variant="small" muted>{t('gamesStatic:languageNote')}</Body>}
           </>
-        ))}
+        )}
       </ResponsiveContainer>
     </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.xl, paddingTop: spacing.md },
   catalog: { gap: spacing.lg, paddingTop: spacing.md },
   header: { gap: spacing.xs },
   error: { gap: spacing.sm, alignItems: 'flex-start' },
-  action: { alignSelf: 'flex-start' },
+  action: {
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs,
+    minHeight: DESIGN_TOKENS.touchTarget.minHeight, paddingHorizontal: spacing.md, borderRadius: DESIGN_TOKENS.radii.md,
+  },
   linkRow: { gap: spacing.xs },
   book: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   bookInfo: { flexGrow: 1, flexBasis: 240 },

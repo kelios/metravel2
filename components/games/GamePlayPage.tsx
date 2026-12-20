@@ -1,0 +1,165 @@
+import Feather from '@expo/vector-icons/Feather'
+import { useEffect, useRef, useState } from 'react'
+import { StyleSheet, View, type ViewInstance } from 'react-native'
+
+import type { ActionListSheetItem } from '@/components/ui/ActionListSheet'
+import Button from '@/components/ui/Button'
+import { Body } from '@/components/ui/Typography'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { useThemedColors } from '@/hooks/useTheme'
+import { formatInteger } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
+import { selectGameRecord, useGameProgressStore } from '@/stores/gameProgressStore'
+import { trackGameOpen, trackGamePdfDownload, type GameSource } from '@/utils/gameAnalytics'
+import { startGameFileAction } from '@/utils/games/gameFileAction'
+import { focusView, revealView } from '@/utils/viewFocus'
+import GameIntro from './GameIntro'
+import { GameDriverNotice, GamePlayModeSheet } from './GamePlayModeSheet'
+import GamesPdfButton from './GamesPdfButton'
+import RoadQuizScreen from './RoadQuizScreen'
+import WalkDeckRound from './WalkDeckRound'
+import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
+import { reportGameActivityEvent } from './gameActivityApi'
+import type { GameNextStep } from './gameNextStep'
+import { DEFAULT_GAME_PLAY, type GamePlaySettings } from './gamePlayMode'
+import { useGameProgressOwner } from './useGameProgressOwner'
+
+const { spacing } = DESIGN_TOKENS
+const TOUCH = 56
+/** «Продолжаем с вопроса N» видна 4 секунды (`games-round.md` → 6). */
+const RESUME_NOTE_MS = 4000
+
+/**
+ * Сохранённый раунд этой редакции: викторина — номер вопроса, колода — что раунд открыт.
+ * `null` — начинать с описания занятия.
+ */
+export function savedGameRound(activity: GameActivity, record: { edition: string; round?: unknown; view?: string } | undefined) {
+  if (!record || record.edition !== gameEditionKey(activity)) return null
+  if (activity.kind === 'deck') return record.view === 'round' ? { question: null } : null
+  const index = (record.round as { index?: unknown } | undefined)?.index
+  return typeof index === 'number' && Number.isInteger(index) && index >= 0 ? { question: index + 1 } : null
+}
+
+/**
+ * Викторина или колода на странице занятия (#4272): описание до старта и раунд. Начатый раунд
+ * открывается сразу на сохранённом месте; «✕» возвращает к описанию без подтверждения.
+ */
+export default function GamePlayPage({ activity, source, nextStep }: {
+  activity: GameActivity; source: GameSource; nextStep: GameNextStep | null
+}) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
+  const owner = useGameProgressOwner()
+  const [view, setView] = useState<'intro' | 'round'>('intro')
+  const [resumeQuestion, setResumeQuestion] = useState<number | null>(null)
+  const [play, setPlay] = useState<GamePlaySettings>(DEFAULT_GAME_PLAY)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [noticeShown, setNoticeShown] = useState(false)
+  const topRef = useRef<ViewInstance>(null)
+  const isQuiz = activity.kind === 'quiz'
+  const progressKey = gameProgressKey(activity)
+  const edition = gameEditionKey(activity)
+  // Игру в машине ведёт пассажир; «Ведущий читает вслух» — тоже с предупреждением (`games-round.md` → 2).
+  const needsNotice = activity.situations.includes('car') || play.mode === 'aloud'
+
+  // Место в раунде читается после гидрации стора: сервер и первый рендер видят описание.
+  // Один раз на показ страницы: уточнение записи каталогом не возвращает в раунд того, кто ушёл к описанию.
+  const restored = useRef(false)
+  useEffect(() => {
+    if (!owner || restored.current) return
+    restored.current = true
+    const saved = savedGameRound(activity, selectGameRecord(owner, progressKey)(useGameProgressStore.getState()))
+    if (!saved) return
+    setView('round')
+    // Предупреждение водителю — одно на раунд: начатый раунд его уже показал.
+    setNoticeShown(true)
+    setResumeQuestion(saved.question)
+  }, [owner, activity, progressKey])
+
+  useEffect(() => {
+    if (resumeQuestion === null) return
+    const timer = setTimeout(() => setResumeQuestion(null), RESUME_NOTE_MS)
+    return () => clearTimeout(timer)
+  }, [resumeQuestion])
+
+  function show(next: 'intro' | 'round') {
+    if (activity.kind === 'deck' && owner) useGameProgressStore.getState().saveDeckView(owner, progressKey, edition, next === 'round' ? 'round' : 'description')
+    if (next === 'round' && activity.kind === 'deck') trackGameOpen({ activityId: activity.id, kind: 'deck', source }, activity.contentLocale)
+    if (next === 'intro') setNoticeShown(false)
+    setResumeQuestion(null)
+    setView(next)
+    revealView(topRef, { block: 'start' })
+    focusView(topRef, { preventScroll: true })
+  }
+
+  const printUrl = activity.printUrl
+  const menu: ActionListSheetItem[] = [
+    ...(isQuiz ? [{ key: 'how', label: t('gamesStatic:howWePlay'), icon: 'users' as const, onPress: () => setSheetOpen(true) }] : []),
+    ...(printUrl ? [{
+      key: 'print', label: t('gamesStatic:printAction'), icon: 'printer' as const,
+      onPress: () => {
+        void startGameFileAction(printUrl).then(started => {
+          if (started) trackGamePdfDownload({ activityId: activity.id, kind: activity.kind, source }, 'deck')
+        })
+      },
+    }] : []),
+  ]
+  const onComplete = () => reportGameActivityEvent(activity, 'complete', source)
+
+  return (
+    <View ref={topRef} tabIndex={-1} style={styles.page}>
+      {view === 'intro' ? (
+        <GameIntro activity={activity}>
+          <Button
+            label={t('gamesStatic:play')}
+            icon={<Feather name="play" size={18} color={colors.textOnPrimary} aria-hidden />}
+            onPress={() => show('round')}
+            style={styles.touch}
+          />
+          {isQuiz && <Button label={t('gamesStatic:howWePlay')} variant="outline" onPress={() => setSheetOpen(true)} style={styles.touch} />}
+          {printUrl && (
+            <GamesPdfButton
+              url={printUrl}
+              label={t('gamesStatic:printAction')}
+              variant="outline"
+              analytics={{ activityId: activity.id, kind: activity.kind, source, asset: 'deck' }}
+            />
+          )}
+        </GameIntro>
+      ) : (
+        <>
+          {resumeQuestion !== null && (
+            <Body variant="small" muted aria-live="polite">
+              {t('gamesStatic:resumeFrom', { number: formatInteger(resumeQuestion) })}
+            </Body>
+          )}
+          {needsNotice && !noticeShown ? <GameDriverNotice onConfirm={() => setNoticeShown(true)} /> : isQuiz ? (
+            <RoadQuizScreen quiz={activity} source={source} play={play} nextStep={nextStep}
+              onExit={() => show('intro')} menu={menu} onComplete={onComplete} />
+          ) : (
+            <WalkDeckRound deck={activity} source={source} nextStep={nextStep}
+              onExit={() => show('intro')} menu={menu} onComplete={onComplete} />
+          )}
+        </>
+      )}
+      {sheetOpen && (
+        <GamePlayModeSheet
+          visible
+          value={play}
+          onClose={() => setSheetOpen(false)}
+          onApply={next => {
+            setSheetOpen(false)
+            setPlay(next)
+            setNoticeShown(false)
+            if (view === 'intro') show('round')
+          }}
+        />
+      )}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  page: { gap: spacing.md },
+  touch: { minHeight: TOUCH },
+})

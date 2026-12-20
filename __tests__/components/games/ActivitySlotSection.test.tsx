@@ -146,7 +146,7 @@ describe('the «В дорогу» block of an article (#4275)', () => {
 
     expect(slotEvents('game_slot_click').map(({ activity_id, kind, position, kinds, activities_count }) =>
       ({ activity_id, kind, position, kinds, activities_count }))).toEqual([
-      { activity_id: 'nesvizh', kind: 'coloring', position: 1, kinds: 'coloring,route-tasks,quest', activities_count: 3 },
+      { activity_id: 'raskraska-nesvizh', kind: 'coloring', position: 1, kinds: 'coloring,route-tasks,quest', activities_count: 3 },
       { activity_id: '', kind: 'quest', position: 3, kinds: 'coloring,route-tasks,quest', activities_count: 3 },
       { activity_id: '', kind: 'catalog', position: 4, kinds: 'coloring,route-tasks,quest', activities_count: 3 },
     ])
@@ -165,6 +165,8 @@ describe('the «В дорогу» block of an article (#4275)', () => {
 
     expect(await screen.findByText('Замки Беларуси')).toBeTruthy()
     expect(screen.getByText('Беларусь')).toBeTruthy()
+    // Ссылка на игру помечена «из статьи»: финал игры предложит вернуться к статье (#4272).
+    expect(screen.getByLabelText(/Замки Беларуси/).props.href).toBe('/games/viktorina-zamki?from=article')
     expect(mockApiGet).toHaveBeenCalledTimes(1)
     expect(String(mockApiGet.mock.calls[0][0])).toContain('/games/activities/for/?travel=42')
     expect(mockFetch).not.toHaveBeenCalled()

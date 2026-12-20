@@ -1,6 +1,7 @@
 import { WALK_DECK_TITLES } from '@/data/walkGames/deckTitles'
 import { ROAD_QUIZ_TITLES } from '@/data/walkGames/quizTitles'
 import { devWarn } from '@/utils/logger'
+import { GAME_SLUG_PATTERN, manifestActivitySlug } from './gameActivityAddress'
 import type { ColoringSheet, GamesMediaManifest, ManifestActivityMeta } from './gamesMedia'
 
 /**
@@ -43,7 +44,10 @@ export type GameActivityBinding = {
 }
 
 export type GameActivity = {
-  /** `slug` каталога — адрес занятия. У занятия только из манифеста — его идентификатор манифеста. */
+  /**
+   * `slug` каталога — адрес занятия. У занятия только из манифеста — адрес, под которым его
+   * опубликует импорт каталога (`manifestActivitySlug`): адрес не меняется при публикации.
+   */
   id: string
   /** Идентификатор манифеста v1; пустой у занятия, родившегося в каталоге. Уникален только внутри вида. */
   legacyId: string
@@ -89,7 +93,6 @@ const PAYLOAD_VERSIONS: Record<GameActivityKind, readonly number[]> = {
   quiz: [1], deck: [1], coloring: [1], 'route-tasks': [1],
 }
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const LOCALE = /^[a-z]{2}$/
 const COUNTRY = /^[A-Za-z]{2}$/
 const MEDIA_PATH = '/travel-games-media/'
@@ -164,7 +167,7 @@ function parseBindings(value: unknown): GameActivityBinding[] | null {
  */
 export function parseGameActivityCard(value: unknown): GameActivity | null {
   const dto = record(value)
-  if (!dto || typeof dto.slug !== 'string' || dto.slug.length > 100 || !SLUG.test(dto.slug)) return null
+  if (!dto || typeof dto.slug !== 'string' || dto.slug.length > 100 || !GAME_SLUG_PATTERN.test(dto.slug)) return null
   // Механика есть только у вида `mini-game`, которого эта сборка не знает.
   if (!known(GAME_ACTIVITY_KINDS, dto.kind) || text(dto.engine)) return null
   const edition = integer(dto.edition, 1)
@@ -341,6 +344,7 @@ function fromManifest(
   legacyId: string,
   meta: ManifestActivityMeta,
   rest: Partial<GameActivity>,
+  { sheet = false }: { sheet?: boolean } = {},
 ): GameActivity | null {
   const title = meta.title ?? rest.title ?? FIRST_RELEASE[`${kind}:${legacyId}`]?.title
   if (!title) {
@@ -350,7 +354,7 @@ function fromManifest(
   const age = range(meta.ageMin, meta.ageMax, 0)
   const playersMin = meta.playersMin ?? 1
   return withPrintSituation(withFirstReleaseDefaults({
-    id: legacyId,
+    id: manifestActivitySlug(kind, legacyId, { sheet }),
     legacyId,
     kind,
     edition: 1,
@@ -407,7 +411,7 @@ export function manifestToGameActivities(manifest: GamesMediaManifest, sheets: r
       // Превью листов первого выпуска сгенерированы (решение владелицы 17.12.2026, #4302).
       title: sheet.placeTitle, coverUrl: sheet.previewUrl, coverOrigin: 'generated',
       printUrl: sheet.pdfUrl, printLocale: 'ru', bindings: travel(sheet.travelId, sheet.placeTitle, null),
-    })),
+    }, { sheet: true })),
   ].flatMap(activity => activity ?? [])
 }
 
@@ -431,7 +435,7 @@ export function mergeGameActivities(manifest: readonly GameActivity[], catalog: 
 }
 
 /**
- * Идентификатор для прогресса на устройстве, адреса `?quiz=` и якоря в разметке. У занятия
+ * Идентификатор для прогресса на устройстве и якоря в разметке (адрес — `id`). У занятия
  * первого выпуска это идентификатор манифеста: прогресс и якорь не меняются, когда занятие
  * появляется в каталоге под `slug`. Метка редакции при этом меняется (`gameEditionKey`), и
  * незавершённый раунд один раз начинается заново.
