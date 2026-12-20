@@ -27,6 +27,7 @@ import { translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { formatMapPoints } from '@/utils/mapPointCount'
 
+import { bindLeafletMarkerKeyboard } from './clusterAccessibleName'
 import { getServerClusterIcon, getServerClusterIconKey } from './serverClusterIcons'
 import type { ClusterData, Point } from './types'
 
@@ -45,7 +46,7 @@ type ServerClusterLayerProps = {
   onClusterTap?: () => void
 }
 
-type Entry = { marker: any; cluster: ClusterData; iconKey: string }
+type Entry = { marker: any; cluster: ClusterData; iconKey: string; unbindKeyboard?: () => void }
 
 type Handlers = Pick<ServerClusterLayerProps, 'onClusterZoom' | 'onClusterTap'>
 
@@ -83,6 +84,13 @@ const applyAccessibleName = (marker: any, name: string) => {
   }
 }
 
+const bindClusterKeyboard = (marker: any) => {
+  const icon = marker?.getElement?.() ?? marker?._icon
+  if (icon?.getAttribute('role') === 'button' && icon.tabIndex === 0 && icon.getAttribute('aria-label')) {
+    return bindLeafletMarkerKeyboard(icon)
+  }
+}
+
 /**
  * Pure keyed diff of the layer — exported for unit tests. Mutates `entries`.
  */
@@ -110,6 +118,7 @@ export function syncServerClusterLayer({
 
   for (const [key, entry] of entries) {
     if (next.has(key)) continue
+    entry.unbindKeyboard?.()
     try {
       group.removeLayer(entry.marker)
       entry.marker.off?.()
@@ -135,9 +144,11 @@ export function syncServerClusterLayer({
       }
       if (existing.iconKey !== iconKey) {
         existing.iconKey = iconKey
+        existing.unbindKeyboard?.()
         existing.marker.setIcon?.(getServerClusterIcon(L, cluster.count, isDark))
         // setIcon replaces the icon element — label the new one.
         applyAccessibleName(existing.marker, getServerClusterAccessibleName(cluster.count))
+        existing.unbindKeyboard = bindClusterKeyboard(existing.marker)
         touched = true
       }
       if (touched) stats.updated += 1
@@ -174,13 +185,15 @@ export function syncServerClusterLayer({
         items: current.items,
       })
     })
-    entries.set(key, { marker, cluster, iconKey })
+    const entry: Entry = { marker, cluster, iconKey }
+    entries.set(key, entry)
     try {
       group.addLayer(marker)
     } catch {
       // noop
     }
     applyAccessibleName(marker, name)
+    entry.unbindKeyboard = bindClusterKeyboard(marker)
     stats.added += 1
   }
 
@@ -221,6 +234,7 @@ const ServerClusterLayer: React.FC<ServerClusterLayerProps> = ({
     const entries = entriesRef.current
     setGroupVersion((v) => v + 1)
     return () => {
+      for (const entry of entries.values()) entry.unbindKeyboard?.()
       try {
         for (const entry of entries.values()) entry.marker.off?.()
         group.clearLayers?.()

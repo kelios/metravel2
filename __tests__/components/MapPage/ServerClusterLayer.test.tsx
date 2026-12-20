@@ -35,11 +35,17 @@ const makeLeaflet = () => {
     divIcon: jest.fn((options: any) => ({ options })),
     DomEvent: { stopPropagation: jest.fn() },
     marker: jest.fn((latlng: [number, number], options: any) => {
-      const el = document.createElement('div')
+      const makeIcon = () => {
+        const el = document.createElement('div')
+        el.setAttribute('role', 'button')
+        el.tabIndex = 0
+        el.addEventListener('click', (originalEvent) => marker.handlers.click?.({ originalEvent }))
+        return el
+      }
       const marker: FakeMarker = {
         latlng,
         options,
-        el,
+        get el() { return el },
         handlers: {},
         on: jest.fn((name: string, handler: (event: any) => void) => {
           marker.handlers[name] = handler
@@ -47,9 +53,10 @@ const makeLeaflet = () => {
         }),
         off: jest.fn(),
         setLatLng: jest.fn(),
-        setIcon: jest.fn(),
+        setIcon: jest.fn(() => { el = makeIcon() }),
         getElement: () => el,
       }
+      let el = makeIcon()
       markers.push(marker)
       return marker
     }),
@@ -170,11 +177,73 @@ describe('ServerClusterLayer', () => {
   })
 
   it('removes the whole group only on unmount', async () => {
-    const { L, group } = makeLeaflet()
+    const { L, group, markers } = makeLeaflet()
     const view = await renderLayer(L, [cluster(53.9, 27.5, 12)])
+    const press = () => {
+      const keyDown = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
+      markers[0].el.dispatchEvent(keyDown)
+      return keyDown.defaultPrevented
+    }
     expect(group.remove).not.toHaveBeenCalled()
+    expect(press()).toBe(true)
     await view.unmount()
     expect(group.remove).toHaveBeenCalledTimes(1)
+    expect(press()).toBe(false)
+  })
+})
+
+describe('server-cluster keyboard activation', () => {
+  const keyDown = (el: HTMLElement, key: string, extra: KeyboardEventInit = {}) => {
+    const nativeEvent = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra })
+    el.dispatchEvent(nativeEvent)
+    return nativeEvent
+  }
+
+  it('uses the ordinary Leaflet click exactly once for Enter or Space, never for modified keys/IME', () => {
+    const { L, group, markers } = makeLeaflet()
+    const onClusterTap = jest.fn()
+    const onClusterZoom = jest.fn()
+    const clusterData = cluster(53.9, 27.5, 6)
+    syncServerClusterLayer({
+      L, group, entries: new Map(), clusters: [clusterData], isDark: false,
+      handlersRef: { current: { onClusterTap, onClusterZoom } },
+    })
+    const { el } = markers[0]
+    expect(el.getAttribute('aria-label')).toContain('6')
+    expect(keyDown(el, 'Enter').defaultPrevented).toBe(true)
+    expect(keyDown(el, ' ', { repeat: true }).defaultPrevented).toBe(true)
+    expect(onClusterZoom).toHaveBeenCalledTimes(1)
+    expect(keyDown(el, ' ').defaultPrevented).toBe(true)
+    for (const modifiers of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { shiftKey: true }, { isComposing: true }]) {
+      expect(keyDown(el, 'Enter', modifiers).defaultPrevented).toBe(false)
+    }
+    expect(keyDown(el, 'ArrowDown').defaultPrevented).toBe(false)
+    expect(onClusterZoom).toHaveBeenCalledTimes(2)
+    el.click()
+    expect(onClusterTap).toHaveBeenCalledTimes(3)
+    expect(onClusterZoom).toHaveBeenCalledTimes(3)
+    expect(onClusterZoom).toHaveBeenLastCalledWith({
+      center: clusterData.center, bounds: clusterData.bounds, key: clusterData.key, items: [],
+    })
+  })
+
+  it('removes the old listener on icon replacement or removal and binds the replacement only once', () => {
+    const { L, group, markers } = makeLeaflet()
+    const onClusterTap = jest.fn()
+    const base = { L, group, entries: new Map(), handlersRef: { current: { onClusterTap } } }
+    const a = cluster(53.9, 27.5, 6)
+    syncServerClusterLayer({ ...base, clusters: [a], isDark: false })
+    const old = markers[0].el
+    syncServerClusterLayer({ ...base, clusters: [a], isDark: true })
+    const replacement = markers[0].el
+    expect(replacement).not.toBe(old)
+    expect(keyDown(old, 'Enter').defaultPrevented).toBe(false)
+    syncServerClusterLayer({ ...base, clusters: [a], isDark: true })
+    expect(keyDown(replacement, 'Enter').defaultPrevented).toBe(true)
+    expect(onClusterTap).toHaveBeenCalledTimes(1)
+    syncServerClusterLayer({ ...base, clusters: [], isDark: true })
+    expect(keyDown(replacement, ' ').defaultPrevented).toBe(false)
+    expect(onClusterTap).toHaveBeenCalledTimes(1)
   })
 })
 
