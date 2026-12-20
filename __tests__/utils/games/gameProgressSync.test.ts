@@ -252,6 +252,60 @@ describe('gameProgressSync (#4404)', () => {
     expect(mockPutGameProgress).not.toHaveBeenCalled()
   })
 
+  it('a 400 (broken body shape) is not retried; the next fact sends a new snapshot', async () => {
+    const owner = signIn()
+    acquire(owner)
+    await flush()
+    mockPutGameProgress.mockRejectedValueOnce(new ApiError(400, 'activities: At most 500 records.'))
+
+    completeGame(owner)
+    await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS)
+    expect(mockPutGameProgress).toHaveBeenCalledTimes(1)
+    await flush(GAME_PROGRESS_SYNC_RETRY_BASE_MS * 20)
+    expect(mockPutGameProgress).toHaveBeenCalledTimes(1)
+
+    useGameProgressStore.getState().saveRound(owner, 'quiz:world', '1', { index: 0 })
+    await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS)
+    expect(mockPutGameProgress).toHaveBeenCalledTimes(2)
+  })
+
+  it('a fact made while a PUT is in flight goes in one follow-up PUT', async () => {
+    const owner = signIn()
+    acquire(owner)
+    await flush()
+    let answer: (state: GameProgressServerState) => void = () => undefined
+    mockPutGameProgress.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+
+    useGameProgressStore.getState().saveRound(owner, 'quiz:poland', '3', { index: 0 })
+    await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS)
+    expect(mockPutGameProgress).toHaveBeenCalledTimes(1)
+    completeGame(owner)
+    // Дебаунс истекает, пока первый запрос ещё в пути: второго параллельного нет.
+    await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS)
+    expect(mockPutGameProgress).toHaveBeenCalledTimes(1)
+
+    answer(serverState({ 'quiz:poland': { edition: '3', status: 'started', bestScore: null, firstCompletedAt: null } }))
+    await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS)
+    expect(mockPutGameProgress).toHaveBeenCalledTimes(2)
+    expect(mockPutGameProgress.mock.calls[1][0].activities['quiz:poland']).toMatchObject({ status: 'completed' })
+    await flush(GAME_PROGRESS_SYNC_RETRY_BASE_MS * 20)
+    expect(mockPutGameProgress).toHaveBeenCalledTimes(2)
+  })
+
+  it('a sign-out between the first GET and the PUT sends nothing under the new session', async () => {
+    const owner = signIn()
+    completeGame(owner)
+    let answer: (state: GameProgressServerState) => void = () => undefined
+    mockFetchGameProgress.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+
+    acquire(owner)
+    await flush()
+    useAuthStore.setState({ isAuthenticated: false, userId: null })
+    answer(serverState())
+    await flush(GAME_PROGRESS_SYNC_RETRY_BASE_MS * 4)
+    expect(mockPutGameProgress).not.toHaveBeenCalled()
+  })
+
   it('401 stops the engine until the next acquire', async () => {
     const owner = signIn()
     mockFetchGameProgress.mockRejectedValue(new ApiError(401, 'auth'))
