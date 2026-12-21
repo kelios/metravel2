@@ -28,3 +28,34 @@ describe('countryDisplayName', () => {
     expect(localizeCountryNameList('Польша', [poland], 'ru')).toBe('Польша')
   })
 })
+
+describe('regionDisplayName (#4449)', () => {
+  // Кэш движка — на модуль, поэтому каждый случай грузит модуль заново.
+  const load = () => {
+    let mod!: typeof import('@/utils/countryDisplayName')
+    jest.isolateModules(() => {
+      mod = require('@/utils/countryDisplayName')
+    })
+    return mod
+  }
+
+  it('names the region in the given locale', () => {
+    expect(load().regionDisplayName('PL', 'en')).toBe('Poland')
+    expect(load().regionDisplayName('PL', 'pl')).toBe('Polska')
+  })
+
+  it('returns null instead of the bare code without Intl.DisplayNames (Android Hermes)', () => {
+    const intl = Intl as { DisplayNames?: typeof Intl.DisplayNames }
+    const displayNames = intl.DisplayNames
+    delete intl.DisplayNames
+    try {
+      expect(load().regionDisplayName('PL', 'pl')).toBeNull()
+    } finally {
+      intl.DisplayNames = displayNames
+    }
+  })
+
+  it('returns null when the engine only echoes the code back', () => {
+    expect(load().regionDisplayName('XQ', 'en')).toBeNull()
+  })
+})

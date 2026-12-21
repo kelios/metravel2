@@ -66,7 +66,6 @@ export const travelGenerated3 = {
   "components.travel.InstagramPublishPanel.tekst_publikatsii_b42f5ff0": "Tekst publikacji",
   "components.travel.LocationSearchInput.nichego_ne_naydeno_bb50273b": "Nic nie znaleziono",
   "components.travel.LocationSearchInput.ochistit_pole_poiska_2b82d7d3": "Wyczyść pole wyszukiwania",
-  "components.travel.LocationSearchInput.oshibka_poiska_poprobuyte_esche_raz_649dc9ce": "Błąd wyszukiwania. Spróbuj ponownie.",
   "components.travel.LocationSearchInput.poisk_mesta_na_karte_3bddba6d": "Znajdowanie miejsca na mapie...",
   "components.travel.LocationSearchInput.poprobuyte_izmenit_zapros_0f704303": "Spróbuj zmienić swoją prośbę",
   "components.travel.LocationSearchInput.vvedite_minimum_3_simvola_dlya_poiska_acf04c20": "Wpisz co najmniej 3 znaki, aby wyszukać",

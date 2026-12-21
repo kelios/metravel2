@@ -15,16 +15,24 @@ import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { useLocationSearchQuery, type LocationSearchResult } from '@/api/geoQueries';
+import { ADDRESS_SEARCH_MIN_LENGTH, type AddressSearchResult } from '@/api/addressSearch';
+import type { LocationSearchResult } from '@/api/geoQueries';
+import { useAddressLookup } from '@/hooks/useAddressLookup';
+import {
+    ADDRESS_SEARCH_OSM_ATTRIBUTION,
+    addressSearchFailureMessage,
+    addressSearchResultDetails,
+    addressSearchSubmitHint,
+} from '@/components/MapPage/addressSearchPresentation';
+import { addressSearchKindLabel } from '@/components/MapPage/addressSearchKind';
 import { translate as i18nT } from '@/i18n'
+import { resolveLocationSearchPlace } from './locationSearchPlace';
 
 
 const isWeb = Platform.OS === 'web' || typeof document !== 'undefined';
 
-type SearchResult = LocationSearchResult;
-
 interface LocationSearchInputProps {
-    onLocationSelect: (result: SearchResult) => void;
+    onLocationSelect: (result: LocationSearchResult) => void;
     placeholder?: string;
     autoFocus?: boolean;
     // Native-only: ссылка на родительский ScrollView. На фокусе инпута/появлении
@@ -38,8 +46,16 @@ interface LocationSearchInputProps {
 }
 
 /**
- * ✅ ФАЗА 2: Компонент поиска мест на карте через Nominatim API
- * Позволяет пользователям искать места по названию вместо ручного клика
+ * Поиск места по названию вместо ручного клика (мастер статьи, заметка).
+ *
+ * #4449: поиск — только свой шлюз `POST /api/routing/address-search/` (общий
+ * кэш с планировщиком #4118); публичный Nominatim автодополнение запрещает,
+ * запасного пути на него нет. Правила те же, что у планировщика
+ * (`useAddressLookup`): подсказки на лету — только без кириллицы, Enter или
+ * «Найти» — один явный поиск для любой письменности. Отказ шлюза — ошибка с
+ * «Повторить», не «ничего не найдено». Страну выбранной точки дорисовывает обратный геокод по
+ * выбору (`resolveLocationSearchPlace`), потребитель получает прежнюю форму
+ * `LocationSearchResult`.
  */
 const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
     onLocationSelect,
@@ -53,6 +69,10 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
 
     const [query, setQuery] = useState('');
     const [showResults, setShowResults] = useState(false);
+    const [resolving, setResolving] = useState(false);
+    const resolvingRef = useRef(false);
+    const mountedRef = useRef(true);
+    useEffect(() => () => { mountedRef.current = false; }, []);
     const debouncedQuery = useDebouncedValue(query, 500);
 
     const containerRef = useRef<ViewInstance>(null);
@@ -115,22 +135,30 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
         isFocusedRef.current = false;
     }, []);
 
-    const {
-        data: results = [],
-        isFetching: isLoading,
-        isError,
-    } = useLocationSearchQuery({ query: debouncedQuery });
+    const lookup = useAddressLookup({
+        query,
+        liveQuery: debouncedQuery,
+        liveEnabled: true,
+    });
+    const { results, isError } = lookup;
+    const isLoading = lookup.loading || resolving;
 
-    const error = isError ? i18nT('travel:components.travel.LocationSearchInput.oshibka_poiska_poprobuyte_esche_raz_649dc9ce') : null;
+    const error = isError ? addressSearchFailureMessage(lookup.error) : null;
 
-    // Показываем выпадашку, как только пришёл задебаунсенный результат.
+    // Показываем выпадашку, как только дебаунс догнал ввод. Ответ явного
+    // поиска показывает `handleSubmit`, и догнавший ввод дебаунс его не прячет
+    // (Enter на «Ош» до конца паузы ввода); выбор и очистка закрывают список
+    // сами, и прежний задебаунсенный текст его снова не открывает.
+    const searchShown = lookup.mode === 'search';
     useEffect(() => {
-        if (debouncedQuery.trim().length >= 3) {
-            setShowResults(true);
-        } else {
-            setShowResults(false);
-        }
-    }, [debouncedQuery]);
+        if (searchShown || debouncedQuery !== query) return;
+        setShowResults(debouncedQuery.trim().length >= ADDRESS_SEARCH_MIN_LENGTH);
+    }, [debouncedQuery, query, searchShown]);
+
+    const submitLookup = lookup.submit;
+    const handleSubmit = useCallback(() => {
+        if (submitLookup()) setShowResults(true);
+    }, [submitLookup]);
 
     // Инпут подтягиваем к верху видимой области ОДИН раз — на фокусе (см. handleFocus).
     // Повторный scrollInputIntoView на приход каждого результата раньше складывался
@@ -151,30 +179,27 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
         }
     }, [showResults, scrollInputIntoView]);
 
-    const handleResultSelect = useCallback((result: SearchResult) => {
-        onLocationSelect(result);
-        setQuery('');
+    // Один выбор — одна попытка: повторное нажатие во время обратного геокода
+    // не добавляет вторую точку.
+    const handleResultSelect = useCallback(async (result: AddressSearchResult) => {
+        if (resolvingRef.current) return;
+        resolvingRef.current = true;
+        setResolving(true);
         setShowResults(false);
+        try {
+            const place = await resolveLocationSearchPlace(result);
+            if (!mountedRef.current) return;
+            onLocationSelect(place);
+            setQuery('');
+        } finally {
+            resolvingRef.current = false;
+            if (mountedRef.current) setResolving(false);
+        }
     }, [onLocationSelect]);
 
     const handleClear = useCallback(() => {
         setQuery('');
         setShowResults(false);
-    }, []);
-
-    // Форматирование адреса для отображения
-    const formatAddress = useCallback((result: SearchResult) => {
-        const parts: string[] = [];
-
-        if (result.address) {
-            const { city, town, village, state, country } = result.address;
-            const locality = city || town || village;
-            if (locality) parts.push(locality);
-            if (state && state !== locality) parts.push(state);
-            if (country) parts.push(country);
-        }
-
-        return parts.length > 0 ? parts.join(', ') : result.display_name;
     }, []);
 
     return (
@@ -192,7 +217,21 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
                     autoFocus={autoFocus}
                     autoCapitalize="none"
                     autoCorrect={false}
+                    onSubmitEditing={handleSubmit}
+                    returnKeyType="search"
+                    {...(isWeb ? { blurOnSubmit: false } : null)}
                 />
+                {lookup.canSubmit && !isLoading && lookup.mode === 'suggest' && (
+                    <Pressable
+                        testID="location-search-submit"
+                        onPress={handleSubmit}
+                        style={styles.clearButton}
+                        accessibilityRole="button"
+                        accessibilityLabel={i18nT('map:addressSearch.submit.action')}
+                    >
+                        <Feather name="search" size={18} color={colors.primaryDark} />
+                    </Pressable>
+                )}
                 {isLoading && (
                     <ActivityIndicator size="small" color={colors.primaryDark} style={styles.spinner} />
                 )}
@@ -209,55 +248,84 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
                 )}
             </View>
 
-            {query.trim().length > 0 && query.trim().length < 3 && !isLoading && !error && (
+            {query.trim().length > 0 && query.trim().length < ADDRESS_SEARCH_MIN_LENGTH && !isLoading && !error
+                && !lookup.awaitingSubmit && lookup.mode === 'suggest' && (
                 <Text style={styles.minCharsHint}>{i18nT('travel:components.travel.LocationSearchInput.vvedite_minimum_3_simvola_dlya_poiska_acf04c20')}</Text>
             )}
 
-            {!!error && (
-                <View style={styles.errorContainer}>
+            {!!error && showResults && !isLoading && (
+                <View style={styles.errorContainer} testID="location-search-error">
                     <Feather name="alert-circle" size={16} color={colors.danger} />
                     <Text style={styles.errorText}>{error}</Text>
+                    <Pressable
+                        testID="location-search-retry"
+                        onPress={lookup.retry}
+                        disabled={lookup.coolingDown}
+                        style={[styles.retryButton, lookup.coolingDown && styles.retryButtonDisabled]}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: lookup.coolingDown }}
+                        accessibilityLabel={i18nT('map:components.MapPage.AddressSearch.povtorit_poisk_6e2f285c')}
+                    >
+                        <Feather name="refresh-cw" size={14} color={colors.primaryDark} />
+                        <Text style={styles.retryText}>{i18nT('map:components.MapPage.AddressSearch.povtorit_0281f28d')}</Text>
+                    </Pressable>
                 </View>
             )}
 
-            {showResults && results.length > 0 && (
+            {showResults && !isError && results.length > 0 && (
                 <ScrollView
                     testID="location-results"
                     style={styles.resultsContainer}
                     nestedScrollEnabled
                 >
-                    {results.map((result) => (
-                        <Pressable
-                            key={result.place_id}
-                            testID={`location-result-${result.place_id}`}
-                            accessibilityRole="button"
-                            accessibilityLabel={result.display_name}
-                            style={({ pressed }) => [
-                                styles.resultItem,
-                                pressed && styles.resultItemPressed,
-                            ]}
-                            onPress={() => handleResultSelect(result)}
-                        >
-                            <Feather name="map-pin" size={16} color={colors.primaryDark} style={styles.resultIcon} />
-                            <View style={styles.resultTextContainer}>
-                                <Text style={styles.resultTitle} numberOfLines={1}>
-                                    {result.display_name.split(',')[0]}
-                                </Text>
-                                <Text style={styles.resultAddress} numberOfLines={1}>
-                                    {formatAddress(result)}
-                                </Text>
-                            </View>
-                            <Feather name="chevron-right" size={16} color={colors.textMuted} />
-                        </Pressable>
-                    ))}
+                    {results.map((result, index) => {
+                        const kind = addressSearchKindLabel(result);
+                        const details = addressSearchResultDetails(result);
+                        return (
+                            <Pressable
+                                key={result.id}
+                                testID={`location-result-${index}`}
+                                accessibilityRole="button"
+                                accessibilityLabel={[result.name, kind, details].filter(Boolean).join(', ')}
+                                style={({ pressed }) => [
+                                    styles.resultItem,
+                                    pressed && styles.resultItemPressed,
+                                ]}
+                                onPress={() => { void handleResultSelect(result); }}
+                            >
+                                <Feather name="map-pin" size={16} color={colors.primaryDark} style={styles.resultIcon} />
+                                <View style={styles.resultTextContainer}>
+                                    <Text style={styles.resultTitle} numberOfLines={1}>
+                                        {result.name}
+                                        {kind ? <Text style={styles.resultKind}>{` · ${kind}`}</Text> : null}
+                                    </Text>
+                                    {details ? (
+                                        <Text style={styles.resultAddress} numberOfLines={1}>
+                                            {details}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                                <Feather name="chevron-right" size={16} color={colors.textMuted} />
+                            </Pressable>
+                        );
+                    })}
+                    <Text style={styles.attribution}>{ADDRESS_SEARCH_OSM_ATTRIBUTION}</Text>
                 </ScrollView>
             )}
 
-            {showResults && results.length === 0 && !isLoading && query.length >= 3 && (
+            {lookup.awaitingSubmit && !isLoading && !error && (
+                <Text style={styles.minCharsHint} testID="location-search-submit-hint">{addressSearchSubmitHint()}</Text>
+            )}
+
+            {showResults && lookup.settled && results.length === 0 && !isLoading && (
                 <View style={styles.emptyContainer}>
                     <Feather name="search" size={24} color={colors.textMuted} />
                     <Text style={styles.emptyText}>{i18nT('travel:components.travel.LocationSearchInput.nichego_ne_naydeno_bb50273b')}</Text>
-                    <Text style={styles.emptyHint}>{i18nT('travel:components.travel.LocationSearchInput.poprobuyte_izmenit_zapros_0f704303')}</Text>
+                    <Text style={styles.emptyHint}>
+                        {lookup.mode === 'search'
+                            ? i18nT('travel:components.travel.LocationSearchInput.poprobuyte_izmenit_zapros_0f704303')
+                            : addressSearchSubmitHint()}
+                    </Text>
                 </View>
             )}
         </View>
@@ -314,6 +382,27 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         fontSize: DESIGN_TOKENS.typography.sizes.xs,
         color: colors.danger,
     },
+    retryButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: DESIGN_TOKENS.spacing.xxs,
+        minHeight: 44,
+        paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+    },
+    retryButtonDisabled: {
+        opacity: 0.5,
+    },
+    attribution: {
+        fontSize: 10,
+        color: colors.textMuted,
+        paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+        paddingVertical: DESIGN_TOKENS.spacing.xxs,
+    },
+    retryText: {
+        fontSize: DESIGN_TOKENS.typography.sizes.xs,
+        fontWeight: '600',
+        color: colors.primaryDark,
+    },
     resultsContainer: {
         marginTop: DESIGN_TOKENS.spacing.xs,
         maxHeight: 300,
@@ -347,6 +436,10 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         fontWeight: '600',
         color: colors.text,
         marginBottom: 2,
+    },
+    resultKind: {
+        fontWeight: '400',
+        color: colors.textMuted,
     },
     resultAddress: {
         fontSize: DESIGN_TOKENS.typography.sizes.xs,

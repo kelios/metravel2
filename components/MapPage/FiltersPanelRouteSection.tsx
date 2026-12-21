@@ -218,6 +218,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
             onClear={onClearRoute}
             addressDrafts={addressDrafts}
             inlineAddressResults={Platform.OS === 'web'}
+            searchFocus={routePoints[0]?.coordinates ?? null}
             compact
           />
         )}

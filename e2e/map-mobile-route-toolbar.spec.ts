@@ -13,12 +13,17 @@ const gatewayAddress = (label: string, lat: number, lng: number) => ({
 const STATION = gatewayAddress('Брест-Центральный', 52.09762, 23.68443)
 const FORTRESS = gatewayAddress('Брестская крепость', 52.08252, 23.66165)
 
+// #4449: кириллица ищется только явным поиском (`mode: "search"`, Enter или
+// «Найти»); живой запрос подсказок с кириллицей — нарушение контракта.
 async function mockRouteAddresses(page: Page) {
+  const liveCyrillicRequests: string[] = []
   await page.route('**/api/routing/address-search/', async route => {
-    const { text } = route.request().postDataJSON() as { text?: string }
+    const { text, mode } = route.request().postDataJSON() as { text?: string; mode?: string }
+    if (text && /[\u0400-\u052F]/.test(text) && mode !== 'search') liveCyrillicRequests.push(text)
     const result = text ? [STATION, FORTRESS].find(address => address.label.startsWith(text)) : undefined
     await route.fulfill({ json: { results: result ? [result] : [] } })
   })
+  return liveCyrillicRequests
 }
 
 async function expectUncoveredOption(option: Locator) {
@@ -171,7 +176,7 @@ test.describe('@smoke mobile web route address selection (#3647)', () => {
     await installMapApiMocks(page)
 
     const [station, fortress] = [STATION, FORTRESS]
-    await mockRouteAddresses(page)
+    const liveCyrillicRequests = await mockRouteAddresses(page)
 
     await gotoMobileMap(page)
     await byTid(page, 'map-mobile-filters-button').tap()
@@ -191,12 +196,14 @@ test.describe('@smoke mobile web route address selection (#3647)', () => {
     }
 
     await start.fill(station.label)
+    await byTid(page, 'route-start-address-submit').tap()
     await tapSuggestion(station.label)
     await expect(start).toHaveValue(station.label)
     await expect(finish).toBeVisible()
     await expect(finish).toBeEmpty()
 
     await finish.fill(fortress.label)
+    await byTid(page, 'route-end-address-submit').tap()
     const routeRequest = page.waitForRequest(request =>
       request.method() === 'POST' && new URL(request.url()).pathname === '/api/routing/route/',
     )
@@ -214,6 +221,7 @@ test.describe('@smoke mobile web route address selection (#3647)', () => {
     await expect(start).toBeEmpty()
     await expect(finish).toHaveCount(0)
     await expect(byTid(page, 'route-hint-start')).toBeVisible()
+    expect(liveCyrillicRequests).toEqual([])
   })
 })
 
@@ -226,7 +234,7 @@ test.describe('@smoke desktop web route address selection (#3647)', () => {
       await seedDeniedLocation(page)
       await installTileMock(page)
       await installMapApiMocks(page)
-      await mockRouteAddresses(page)
+      const liveCyrillicRequests = await mockRouteAddresses(page)
 
       await gotoWithRetry(page, '/map')
       await expect(byTid(page, 'filters-panel')).toBeVisible({ timeout: 60_000 })
@@ -245,13 +253,18 @@ test.describe('@smoke desktop web route address selection (#3647)', () => {
         }
         await expect(target).toBeFocused()
       }
-      const chooseAddress = async (input: Locator, address: typeof STATION, draft: string) => {
+      const chooseAddress = async (input: Locator, submit: Locator, address: typeof STATION, draft: string) => {
+        // #4449: кириллица без Enter подсказок не получает — поле подсказывает Enter.
         if (inputMethod === 'keyboard') {
           await tabTo(input)
           await page.keyboard.type(draft)
+          await expect(byTid(page, 'address-search-submit-hint')).toBeVisible()
+          await page.keyboard.press('Enter')
+          await expect(input).toBeFocused()
         } else {
           await input.click()
           await input.fill(draft)
+          await submit.click()
         }
         await expect(byTid(page, 'route-address-draft')).toBeVisible()
         const option = page.getByRole('option', { name: address.label, exact: true })
@@ -269,14 +282,14 @@ test.describe('@smoke desktop web route address selection (#3647)', () => {
       }
 
       if (inputMethod === 'keyboard') await routeTab.focus()
-      await chooseAddress(start, FORTRESS, 'Брестская')
+      await chooseAddress(start, byTid(page, 'route-start-address-submit'), FORTRESS, 'Брестская')
       await expect(finish).toBeEmpty()
 
       const routeResponse = page.waitForResponse(response =>
         response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/routing/route/',
       )
       if (inputMethod === 'keyboard') await start.focus()
-      await chooseAddress(finish, STATION, 'Брест-Центр')
+      await chooseAddress(finish, byTid(page, 'route-end-address-submit'), STATION, 'Брест-Центр')
       const response = await routeResponse
       expect(response.status()).toBe(200)
       expect(response.request().postDataJSON().points).toEqual([
@@ -297,6 +310,7 @@ test.describe('@smoke desktop web route address selection (#3647)', () => {
       await expect(start).toBeEmpty()
       await expect(finish).toHaveCount(0)
       await expect(byTid(page, 'route-hint-start')).toBeVisible()
+      expect(liveCyrillicRequests).toEqual([])
     })
   }
 })

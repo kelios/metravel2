@@ -119,10 +119,17 @@ export const queryKeys = {
   // Язык ответа геокодера зависит от локали интерфейса (#1742/#1782), поэтому
   // локаль входит в ключ: иначе кэш отдал бы чужой язык подсказок. Общий для
   // поиска места статьи и города карты (#1819).
-  locationSearch: (query: string, locale: string) => ['location-search', locale, query] as const,
   // #4118: подсказки адресов планировщика идут через свой шлюз
   // `POST /api/routing/address-search/` (#4320), а не через Nominatim.
-  routingAddressSearch: (text: string, locale: string) => ['routing-address-search', locale, text] as const,
+  // #4449: режим (`suggest` — Photon на лету, `search` — Nominatim по Enter) и
+  // округлённый центр смещения выдачи входят в ключ: ответы разных режимов и
+  // центров разные. Повтор того же текста в том же режиме отдаёт кэш.
+  routingAddressSearch: (
+    text: string,
+    locale: string,
+    mode: 'suggest' | 'search' = 'suggest',
+    focus: { lat: number; lng: number } | null = null,
+  ) => ['routing-address-search', locale, mode, text, focus ? `${focus.lat},${focus.lng}` : null] as const,
   reverseGeocode: (lat: number, lng: number, locale: string) =>
     ['reverse-geocode', locale, lat, lng] as const,
   // #2132: `terms_accepted_current` из `/user/me/` для экрана повторного согласия.

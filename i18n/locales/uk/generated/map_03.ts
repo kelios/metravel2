@@ -321,4 +321,10 @@ export const mapGenerated3 = {
   "addressSearch.kind.county": "Район",
   "addressSearch.kind.region": "Регіон",
   "addressSearch.kind.country": "Країна",
+  "addressSearch.submit.action": "Знайти",
+  "addressSearch.submit.hintKeyboard": "Натисніть Enter, щоб знайти",
+  "addressSearch.submit.hintTouch": "Натисніть «Знайти», щоб знайти місце",
+  "addressSearch.mapLookup.action": "Знайти «{{query}}» на карті",
+  "addressSearch.mapLookup.pending": "Шукаємо «{{query}}» на карті…",
+  "addressSearch.mapLookup.empty": "На карті не знайшли «{{query}}». Змініть запит.",
 } as const

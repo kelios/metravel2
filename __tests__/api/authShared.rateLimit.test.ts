@@ -69,13 +69,16 @@ describe('rate limit helpers', () => {
     expect(isRateLimitedError(new Error('x'))).toBe(false)
   })
 
-  it('клиент API: сырой Retry-After несёт только ошибка 429', async () => {
+  it('клиент API: сырой Retry-After несёт любая ошибка, статус проверяет потребитель', async () => {
     const throttled = await throwDetailedError(response(429, '{"detail":"throttled"}', { 'retry-after': '90' }))
       .catch((caught: unknown) => caught)
     expect(throttled).toBeInstanceOf(ApiError)
     expect((throttled as ApiError).retryAfterHeader).toBe('90')
-    const other = await throwDetailedError(response(503, '', { 'retry-after': '30' })).catch((caught: unknown) => caught)
-    expect((other as ApiError).retryAfterHeader).toBeUndefined()
+    // #4449: 503 адресного поиска (`address_search_busy`) тоже называет паузу.
+    const busy = await throwDetailedError(response(503, '', { 'retry-after': '30' })).catch((caught: unknown) => caught)
+    expect((busy as ApiError).retryAfterHeader).toBe('30')
+    const plain = await throwDetailedError(response(502, '')).catch((caught: unknown) => caught)
+    expect((plain as ApiError).retryAfterHeader ?? null).toBeNull()
   })
 
   it('текст: секунды, минуты, часы и общий текст без времени', () => {

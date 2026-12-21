@@ -94,53 +94,46 @@ const maybeMockTravelFilters = async (
   return counts;
 };
 
-const maybeMockNominatimSearch = async (page: Page) => {
-  await page.route('https://nominatim.openstreetmap.org/search**', async (route) => {
+// #4449: подсказки мастера и заметки идут в свой шлюз адресного поиска
+// (`POST /api/routing/address-search/`), а страну выбранной точки даёт один
+// обратный геокод — справочник `/api/countries/` сопоставляется по имени.
+const MOCK_PLACES = [
+  { keys: ['тбилиси', 'tbilisi'], name: 'Тбилиси', country: 'Грузия', code: 'ge', lat: 41.7151377, lng: 44.827096 },
+  { keys: ['казбеги', 'kazbegi'], name: 'Казбеги', country: 'Грузия', code: 'ge', lat: 42.658, lng: 44.643 },
+  { keys: ['париж', 'paris', 'эйф', 'eiffel'], name: 'Париж', country: 'Франция', code: 'fr', lat: 48.8566, lng: 2.3522 },
+  { keys: ['москва', 'moscow'], name: 'Москва', country: 'Россия', code: 'ru', lat: 55.7558, lng: 37.6173 },
+];
+
+const maybeMockAddressSearch = async (page: Page) => {
+  await page.route('**/api/routing/address-search/**', async (route) => {
+    const text = String((route.request().postDataJSON() as { text?: string } | null)?.text ?? '').toLowerCase();
+    const results = MOCK_PLACES.filter((place) => place.keys.some((key) => text.includes(key))).map((place) => ({
+      label: `${place.name}, ${place.country}`,
+      name: place.name,
+      street: null,
+      locality: null,
+      country_code: place.code.toUpperCase(),
+      layer: 'city',
+      category: 'place=city',
+      lat: place.lat,
+      lng: place.lng,
+    }));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
+  });
+  await page.route('https://nominatim.openstreetmap.org/reverse**', async (route) => {
     const url = new URL(route.request().url());
-    const q = (url.searchParams.get('q') || '').toLowerCase();
-
-    const results: any[] = [];
-    if (q.includes('тбилиси') || q.includes('tbilisi')) {
-      results.push({
-        place_id: 'e2e-tbilisi',
-        display_name: 'Тбилиси, Грузия',
-        lat: '41.7151377',
-        lon: '44.827096',
-        address: { city: 'Тбилиси', country: 'Грузия', country_code: 'ge' },
-      });
-    }
-    if (q.includes('казбеги') || q.includes('kazbegi')) {
-      results.push({
-        place_id: 'e2e-kazbegi',
-        display_name: 'Казбеги, Грузия',
-        lat: '42.658',
-        lon: '44.643',
-        address: { town: 'Казбеги', country: 'Грузия', country_code: 'ge' },
-      });
-    }
-    if (q.includes('париж') || q.includes('paris') || q.includes('эйф') || q.includes('eiffel')) {
-      results.push({
-        place_id: 'e2e-paris',
-        display_name: 'Париж, Франция',
-        lat: '48.8566',
-        lon: '2.3522',
-        address: { city: 'Париж', country: 'Франция', country_code: 'fr' },
-      });
-    }
-    if (q.includes('москва') || q.includes('moscow')) {
-      results.push({
-        place_id: 'e2e-moscow',
-        display_name: 'Москва, Россия',
-        lat: '55.7558',
-        lon: '37.6173',
-        address: { city: 'Москва', country: 'Россия', country_code: 'ru' },
-      });
-    }
-
+    const lat = Number(url.searchParams.get('lat'));
+    const lng = Number(url.searchParams.get('lon'));
+    const place = MOCK_PLACES.find((item) => Math.abs(item.lat - lat) < 0.01 && Math.abs(item.lng - lng) < 0.01);
+    if (!place) return route.fallback();
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(results),
+      body: JSON.stringify({
+        name: place.name,
+        display_name: `${place.name}, ${place.country}`,
+        address: { city: place.name, country: place.country, country_code: place.code },
+      }),
     });
   });
 };
@@ -649,6 +642,8 @@ const verifyPointCategoryEditorStability = async (page: Page) => {
   await maybeDismissRouteCoachmark(page);
 
   await page.fill('[placeholder*="Поиск места"]', 'Эйф');
+  // #4449: кириллица ищется явным поиском по Enter, подсказок на лету нет.
+  await page.press('[placeholder*="Поиск места"]', 'Enter');
   const firstResult = page.locator('text=/Париж|Эйф|Франция/i').first();
   await firstResult.waitFor({ state: 'visible', timeout: 10_000 });
   await firstResult.click();
@@ -880,7 +875,7 @@ test.describe('Создание путешествия - Полный flow', () 
     await installDraftRecoveryAutoDismiss(page);
     await maybeMockTravelUpsert(page);
     dictionaryRequests = await maybeMockTravelFilters(page);
-    await maybeMockNominatimSearch(page);
+    await maybeMockAddressSearch(page);
     await maybeMockImageUpload(page);
     await maybeMockExifGps(page);
     await maybeLogin(page);
@@ -1230,7 +1225,7 @@ test.describe('Создание путешествия - Полный flow', () 
 
     await page.getByTestId('travel-note.next').click();
     await page.getByPlaceholder('Например, Мирский замок').fill('Париж');
-    await page.getByTestId('location-result-e2e-paris').click();
+    await page.getByTestId('location-result-0').click();
     await expect(page.getByText('Страна: Франция', { exact: true })).toBeVisible();
     await expect(page.getByTestId('travel-note.name')).toHaveValue(/Париж/);
 
@@ -1272,7 +1267,7 @@ test.describe('Создание путешествия - Полный flow', () 
   });
 
   test('должен создать быстрый черновик (Quick Mode)', async ({ page }) => {
-    await maybeMockNominatimSearch(page)
+    await maybeMockAddressSearch(page)
     const mockDraftId = 999_101
     const fulfillDraftSave = async (route: any) => {
       const method = route.request().method()
@@ -1917,7 +1912,7 @@ test.describe('Валидация и ошибки', () => {
     await installDraftRecoveryAutoDismiss(page);
     await maybeMockTravelUpsert(page);
     await maybeMockTravelFilters(page);
-    await maybeMockNominatimSearch(page);
+    await maybeMockAddressSearch(page);
     await maybeLogin(page);
     await page.goto('/');
   });
@@ -1981,6 +1976,8 @@ test.describe('Валидация и ошибки', () => {
 
     // Добавляем точку без фото через поиск
     await page.fill('[placeholder*="Поиск места"]', 'Тбилиси');
+    // #4449: кириллица ищется явным поиском по Enter, подсказок на лету нет.
+    await page.press('[placeholder*="Поиск места"]', 'Enter');
     await page.waitForSelector('text=Тбилиси', { timeout: 5000 });
     await page.click('text=Тбилиси >> nth=0');
 
@@ -2053,7 +2050,7 @@ test.describe('Регрессии: web стабильность wizard', () => {
     await installDraftRecoveryAutoDismiss(page);
     await maybeMockTravelUpsert(page);
     await maybeMockTravelFilters(page);
-    await maybeMockNominatimSearch(page);
+    await maybeMockAddressSearch(page);
     await maybeLogin(page);
   });
 
@@ -2070,6 +2067,8 @@ test.describe('Регрессии: web стабильность wizard', () => {
     await maybeDismissRouteCoachmark(page);
 
     await page.fill('[placeholder*="Поиск места"]', 'Париж');
+    // #4449: кириллица ищется явным поиском по Enter, подсказок на лету нет.
+    await page.press('[placeholder*="Поиск места"]', 'Enter');
     const paris = page.locator('text=/Париж/i').first();
     await paris.waitFor({ state: 'visible', timeout: 10_000 });
     await paris.click();

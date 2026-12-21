@@ -6,8 +6,12 @@
 import { API_BASE_URL } from '@/api/apiConfig'
 import {
   AddressSearchResponseError,
+  addressSearchAllowsLiveSuggest,
+  addressSearchCooldownMs,
   addressSearchFailureKind,
+  normalizeAddressSearchFocus,
   normalizeAddressSearchText,
+  resetAddressSearchCooldownsForTests,
   parseAddressSearchResponse,
   searchAddresses,
 } from '@/api/addressSearch'
@@ -40,6 +44,7 @@ const wieliczka = (category: string | null, street: string | null, layer: string
 
 describe('address search gateway', () => {
   beforeEach(() => {
+    resetAddressSearchCooldownsForTests()
     fetchMock.mockReset()
     global.fetch = fetchMock
   })
@@ -140,5 +145,106 @@ describe('address search kind label', () => {
     ['constructor', 'toString'],
   ])('does not guess a kind for %s / %s', (category, layer) => {
     expect(addressSearchKindKey({ category, layer })).toBeNull()
+  })
+})
+
+// #4449/#4450: режимы шлюза — подсказки на лету (Photon) только без кириллицы,
+// явный поиск (`mode: "search"`, Nominatim) по действию; один тихий повтор
+// занятого слота и пауза после отказа с Retry-After.
+describe('address search gateway modes (#4449)', () => {
+  beforeEach(() => {
+    fetchMock.mockReset()
+    global.fetch = fetchMock
+    resetAddressSearchCooldownsForTests()
+  })
+
+  afterEach(() => {
+    global.fetch = originalFetch
+  })
+
+  const body = (call: number) => JSON.parse(String(fetchMock.mock.calls[call][1].body))
+
+  it.each([
+    ['Kraków Główny', true],
+    ['Łódź Fabryczna', true],
+    ['Wieliczka 12', true],
+    ['Минск', false],
+    ['Мінск-Пасажырскі', false],
+    ['Київ', false],
+    ['Узда, вул. Ўзнёслая', false],
+    ['Ґорґани', false],
+    ['Єнакієве', false],
+    ['Minsk Мінск', false],
+  ])('live suggestions for %s: %s', (text, allowed) => {
+    expect(addressSearchAllowsLiveSuggest(text)).toBe(allowed)
+  })
+
+  it('rounds the focus and drops an invalid one', () => {
+    expect(normalizeAddressSearchFocus({ lat: 53.90454, lng: 27.561524 })).toEqual({ lat: 53.9, lng: 27.56 })
+    expect(normalizeAddressSearchFocus({ lat: Number.NaN, lng: 1 })).toBeNull()
+    expect(normalizeAddressSearchFocus({ lat: 91, lng: 1 })).toBeNull()
+    expect(normalizeAddressSearchFocus(null)).toBeNull()
+  })
+
+  it('sends `mode: "search"` and the focus only for the explicit search', async () => {
+    fetchMock.mockResolvedValue(response(200, { results: [] }))
+    await searchAddresses('Минск', 'ru', { mode: 'search', focus: { lat: 52.09, lng: 23.68 } })
+    await searchAddresses('Kraków', 'pl')
+    expect(body(0)).toEqual({ text: 'Минск', lang: 'ru', mode: 'search', focus: { lat: 52.09, lng: 23.68 } })
+    expect(body(1)).toEqual({ text: 'Kraków', lang: 'pl' })
+  })
+
+  it('suggest mode never retries a busy slot by itself', async () => {
+    fetchMock.mockResolvedValue(response(503, { code: 'address_search_busy', message: 'x' }, { 'retry-after': '1' }))
+    await expect(searchAddresses('Kraków', 'pl')).rejects.toMatchObject({ status: 503 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('caps the busy retry wait and cancels it with the signal', async () => {
+    jest.useFakeTimers()
+    try {
+      fetchMock.mockResolvedValue(response(503, { code: 'address_search_busy', message: 'x' }, { 'retry-after': '30' }))
+      const controller = new AbortController()
+      const pending = searchAddresses('Брест', 'ru', { mode: 'search', signal: controller.signal })
+      const outcome = pending.catch((error: unknown) => error)
+      await jest.advanceTimersByTimeAsync(0)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      controller.abort()
+      await jest.advanceTimersByTimeAsync(3000)
+      expect(await outcome).toMatchObject({ name: 'AbortError' })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      // Без отмены: пауза Retry-After 30 с ограничена 3 с, затем ровно один повтор.
+      fetchMock.mockClear()
+      const capped = searchAddresses('Брест', 'ru', { mode: 'search' }).catch((error: unknown) => error)
+      await jest.advanceTimersByTimeAsync(2999)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      await jest.advanceTimersByTimeAsync(1)
+      expect(await capped).toMatchObject({ status: 503 })
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('remembers the Retry-After pause per mode', async () => {
+    fetchMock.mockResolvedValue(response(429, { code: 'address_search_rate_limited', message: 'x' }, { 'retry-after': '10' }))
+    await expect(searchAddresses('Минск', 'ru', { mode: 'search' })).rejects.toMatchObject({ status: 429 })
+    expect(addressSearchCooldownMs('search')).toBeGreaterThan(9000)
+    expect(addressSearchCooldownMs('suggest')).toBe(0)
+
+    // В паузе запрос того же режима отказывает «лимитом» без сети, другой режим идёт.
+    const refused = await searchAddresses('Брест', 'ru', { mode: 'search' }).catch((error: unknown) => error)
+    expect(addressSearchFailureKind(refused)).toBe('limited')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(addressSearchCooldownMs('search')).toBeLessThanOrEqual(10_000)
+    fetchMock.mockResolvedValue(response(200, { results: [] }))
+    await expect(searchAddresses('Warsaw', 'ru')).resolves.toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    fetchMock.mockResolvedValue(response(502, { code: 'provider_unavailable', message: 'x' }))
+    resetAddressSearchCooldownsForTests()
+    await expect(searchAddresses('Минск', 'ru', { mode: 'search' })).rejects.toMatchObject({ status: 502 })
+    expect(addressSearchCooldownMs('search')).toBe(0)
   })
 })

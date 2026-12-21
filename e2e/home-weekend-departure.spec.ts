@@ -16,13 +16,18 @@ for (const width of [390, 1440]) {
       await page.route('**/api/map/clusters/**', route => route.fulfill({
         json: { clusters: [], markers: [], total_count: 0, source: 'travel_addresses' },
       }))
-      await page.route('https://nominatim.openstreetmap.org/search?*', async route => {
-        expect(new URL(route.request().url()).searchParams.get('q')).toBe('Kraków')
+      // #4449: поиск города — свой шлюз адресного поиска, не публичный Nominatim.
+      await page.route('**/api/routing/address-search/**', async route => {
+        expect(route.request().method()).toBe('POST')
+        // «Найти среди всех городов» — действие, поэтому сразу явный поиск (#4449).
+        expect(route.request().postDataJSON()).toEqual({ text: 'Kraków', lang: 'ru', mode: 'search' })
         await route.fulfill({
-          json: [{
-            place_id: '3599', name: 'Kraków', lat: '50.0647', lon: '19.945',
-            display_name: 'Kraków, Polska', type: 'city', address: { city: 'Kraków' },
-          }],
+          json: {
+            results: [{
+              label: 'Kraków, Polska', name: 'Kraków', street: null, locality: null, country_code: 'PL',
+              layer: 'city', category: 'place=city', lat: 50.0647, lng: 19.945,
+            }],
+          },
         })
       })
       const activate = (control: ReturnType<typeof page.getByTestId>) =>

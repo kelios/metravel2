@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { AI_MAP_INTENT_MAX_QUERY_CHARS, AI_MAP_INTENT_MIN_QUERY_CHARS, fetchMapIntent, isAiMapIntentError, normalizeMapIntentQuery } from '@/api/aiMapIntent'
-import { useLocationSearchQuery } from '@/api/geoQueries'
+import { useAddressSearchQuery } from '@/api/addressSearch'
 import { OSM_POI_CATEGORIES, OSM_POI_DEFAULT_CATEGORIES } from '@/components/MapPage/FiltersPanelMapSettings'
 import Button from '@/components/ui/Button'
 import IconButton from '@/components/ui/IconButton'
@@ -62,7 +62,8 @@ export const focusZoomForRadius = (radius: string | null): number =>
  * Строка «Опишите, что ищете» в панели фильтров `/map` (#2887, под флагом
  * `EXPO_PUBLIC_AI_PICKS`): описание → `POST /ai/intent` → JSON-фильтр → карта.
  * Категории ответа — слой POI (`mapUiApi.setOsmPoiCategories`, слой включается),
- * радиус — фильтр `radius`, центр — геокод Nominatim (`useLocationSearchQuery`) и
+ * радиус — фильтр `radius`, центр — первый ответ явного поиска своего шлюза
+ * (`useAddressSearchQuery` с `mode: 'search'`, #4449; не публичный Nominatim) и
  * кадр `mapUiApi.focusOnCoord` плюс фильтр `address`. Чипы «Понял так» показывают,
  * что применено; «Сбросить» возвращает значения до запроса. Пожелания без фильтра
  * на карте (`constraints`) названы подсказкой, а не потеряны. Отказ службы —
@@ -75,6 +76,9 @@ export default function MapIntentRow({ filterValue, onFilterChange, mapUiApi, en
   const [status, setStatus] = useState<Status>('idle')
   const [applied, setApplied] = useState<AppliedIntent | null>(null)
   const [centerQuery, setCenterQuery] = useState('')
+  // Язык, на котором пришёл ответ ИИ: смена языка после ответа не шлёт второй
+  // явный поиск того же центра (карта уже сдвинута).
+  const [centerLocale, setCenterLocale] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const focusedForRef = useRef<string | null>(null)
   const latestRef = useRef({ filterValue, enabledOverlays })
@@ -109,13 +113,16 @@ export default function MapIntentRow({ filterValue, onFilterChange, mapUiApi, en
     [mapUiApi],
   )
 
-  const geocode = useLocationSearchQuery({ query: centerQuery, enabled: enabled && Boolean(centerQuery), limit: 1 })
+  // Центр приходит из ответа ИИ на отправленное описание — действие
+  // пользователя, поэтому явный режим `search` (кириллица находится, #4449).
+  const geocode = useAddressSearchQuery({
+    query: centerQuery,
+    enabled: enabled && Boolean(centerQuery) && centerLocale === getActiveLocale(),
+    mode: 'search',
+  })
   useEffect(() => {
     if (!centerQuery || !geocode.data?.length || focusedForRef.current === centerQuery) return
-    const hit = geocode.data[0]
-    const lat = Number(hit.lat)
-    const lng = Number(hit.lon)
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+    const { lat, lng } = geocode.data[0]
     focusedForRef.current = centerQuery
     try {
       mapUiApi?.focusOnCoord?.(`${lat},${lng}`, { zoom: focusZoomForRadius(applied?.filters.radius ?? null) })
@@ -152,6 +159,7 @@ export default function MapIntentRow({ filterValue, onFilterChange, mapUiApi, en
       if (filters.centerName) {
         onFilterChange('address', filters.centerName)
         setCenterQuery(filters.centerName)
+        setCenterLocale(getActiveLocale())
       } else {
         setCenterQuery('')
       }

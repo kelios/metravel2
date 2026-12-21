@@ -19,9 +19,14 @@ jest.mock('@/api/aiMapIntent', () => ({
 }))
 jest.mock('@/utils/aiPicksConfig', () => ({ ...jest.requireActual('@/utils/aiPicksConfig'), isAiPicksEnabled: () => true }))
 
+let mockLocale = 'ru'
+jest.mock('@/i18n/format', () => ({ ...jest.requireActual('@/i18n/format'), getActiveLocale: () => mockLocale }))
+
 const mockGeocode = jest.fn()
-jest.mock('@/api/geoQueries', () => ({
-  useLocationSearchQuery: (args: { query: string; enabled?: boolean }) => mockGeocode(args),
+// #4449: центр интента геокодит свой шлюз адресного поиска, не Nominatim.
+jest.mock('@/api/addressSearch', () => ({
+  ...jest.requireActual('@/api/addressSearch'),
+  useAddressSearchQuery: (args: { query: string; enabled: boolean }) => mockGeocode(args),
 }))
 
 const GOOD_INTENT = { categories: ['viewpoints', 'history'], radius_km: 60, center: { name: 'Несвиж' }, constraints: { camper: true, kids: true } }
@@ -73,10 +78,14 @@ const submit = async (utils: Awaited<ReturnType<typeof renderRow>>, text = 'см
 }
 
 beforeEach(() => {
+  mockLocale = 'ru'
   mockFetchMapIntent.mockReset()
   mockGeocode.mockReset()
   mockGeocode.mockImplementation(({ query, enabled }) => ({
-    data: enabled && query ? [{ place_id: '1', display_name: 'Нясвіж', lat: '53.2226', lon: '26.6833' }] : undefined,
+    data: enabled && query ? [{
+      id: '0', label: 'Нясвіж, Беларусь', name: 'Нясвіж', street: null, locality: null, countryCode: 'BY',
+      layer: 'city', category: 'place=town', lat: 53.2226, lng: 26.6833,
+    }] : undefined,
   }))
 })
 
@@ -151,6 +160,17 @@ describe('MapIntentRow', () => {
     expect(utils.mapUiApi.setOverlayEnabled).toHaveBeenCalledWith('osm-poi', true)
     expect(utils.mapUiApi.focusOnCoord).not.toHaveBeenCalled()
     expect(utils.queryByTestId('map-intent-constraints')).toBeNull()
+  })
+
+  it('центр ищется явным поиском один раз: смена языка после ответа его не повторяет', async () => {
+    mockFetchMapIntent.mockResolvedValue(GOOD_INTENT)
+    const utils = await renderRow()
+    await submit(utils)
+    expect(mockGeocode).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'Несвиж', mode: 'search', enabled: true }))
+
+    mockLocale = 'en'
+    await fireEvent.changeText(utils.getByTestId('map-intent-input'), 'смотровые у Несвижа')
+    expect(mockGeocode).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'Несвиж', enabled: false }))
   })
 
   it('Enter в поле отправляет запрос', async () => {

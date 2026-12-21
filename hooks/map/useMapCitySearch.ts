@@ -1,28 +1,39 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocationSearchQuery, type LocationSearchResult } from '@/api/geoQueries'
+import {
+  ADDRESS_SEARCH_MIN_LENGTH,
+  addressSearchCooldownMs,
+  addressSearchFailureKind,
+  useAddressSearchQuery,
+  type AddressSearchFailure,
+  type AddressSearchResult,
+} from '@/api/addressSearch'
 import { isValidCoordinate } from '@/utils/coordinateValidator'
 import type { MapCitySearchResult, MapCitySelection } from '@/types/mapUi'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 
-const SETTLEMENT_TYPES = new Set(['city', 'town', 'village', 'hamlet', 'municipality', 'administrative'])
-const normalizeName = (value: string) => value.trim().normalize('NFKC').toLowerCase()
+/**
+ * Населённый пункт — сам объект ответа, а не адрес внутри него: `category`
+ * провайдера (`osm_key=osm_value`) называет класс именно этого объекта. Граница
+ * на уровне города (`boundary=administrative` в слое `city`) — тоже город.
+ */
+const SETTLEMENT_CATEGORIES = new Set(['place=city', 'place=town', 'place=village', 'place=hamlet', 'place=municipality'])
+const isSettlement = (result: AddressSearchResult) =>
+  (result.category !== null && SETTLEMENT_CATEGORIES.has(result.category))
+  || (result.layer === 'city' && (result.category === null || result.category === 'boundary=administrative'))
 // Only this consumer, in this JS context. This is not an application-wide SLA.
 let lastCityRequestAt = -Infinity
 const CITY_REQUEST_INTERVAL_MS = 1000
 
-/** An address containing a city does not make its POI a city search result. */
-export function resolveMapCity(result: LocationSearchResult): MapCitySearchResult | null {
-  if (!result || !SETTLEMENT_TYPES.has(result.type ?? '')) return null
-  const objectName = result.name ?? result.display_name?.split(',')[0]
-  const name = typeof objectName === 'string' ? normalizeName(objectName) : ''
-  const settlements = [result.address?.city, result.address?.town, result.address?.village, result.address?.municipality]
-  if (!name || !settlements.some(value => typeof value === 'string' && normalizeName(value) === name)) return null
-  if (typeof result.lat !== 'string' || !result.lat.trim() || typeof result.lon !== 'string' || !result.lon.trim()) return null
-  const lat = Number(result.lat)
-  const lng = Number(result.lon)
-  const label = typeof result.display_name === 'string' ? result.display_name.trim() : ''
+/**
+ * #4449: ответ шлюза `POST /api/routing/address-search/` → город для карты.
+ * Улица, музей или остановка с тем же именем городом не становятся.
+ */
+export function resolveMapCity(result: AddressSearchResult): MapCitySearchResult | null {
+  if (!result || !isSettlement(result)) return null
+  const { lat, lng } = result
+  const label = result.label.trim()
   if (!label || !isValidCoordinate(lat, lng)) return null
-  return { id: `${result.place_id}:${lat},${lng}`, label, lat, lng }
+  return { id: `${result.id}:${lat},${lng}`, label, lat, lng }
 }
 
 export function useMapCitySearch({
@@ -37,7 +48,7 @@ export function useMapCitySearch({
   const trimmed = query.trim()
   const locale = useLocaleRevision()
   const requestKey = JSON.stringify([trimmed, locale])
-  const eligible = enabled && trimmed.length >= 3
+  const eligible = enabled && trimmed.length >= ADDRESS_SEARCH_MIN_LENGTH
   const [requestedKey, setRequestedKey] = useState<string | null>(null)
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null)
   const active = eligible && requestedKey === requestKey
@@ -51,7 +62,9 @@ export function useMapCitySearch({
   }, [cooldownUntil])
   const takeRequestSlot = useCallback(() => {
     const now = Date.now()
-    const nextAllowedAt = lastCityRequestAt + CITY_REQUEST_INTERVAL_MS
+    // Пауза после отказа шлюза с `Retry-After` (лимит, бюджет) — общая для всех
+    // полей явного поиска: раньше неё ни «Найти», ни «Повторить» не шлют запрос.
+    const nextAllowedAt = Math.max(lastCityRequestAt + CITY_REQUEST_INTERVAL_MS, now + addressSearchCooldownMs('search', now))
     if (now < nextAllowedAt) {
       setCooldownUntil(nextAllowedAt)
       return false
@@ -60,10 +73,20 @@ export function useMapCitySearch({
     setCooldownUntil(now + CITY_REQUEST_INTERVAL_MS)
     return true
   }, [])
-  // Keep the default result limit: it is deliberately not a cache-key dimension.
-  const { data, isFetching, isPending, isError, refetch } = useLocationSearchQuery({ query: trimmed, enabled: active, userInitiatedOnly: true })
+  // #4449: свой шлюз, а не публичный Nominatim (OSMF запрещает автодополнение с
+  // клиента). Поиск города уже запускается действием («Найти город вне
+  // области», «Найти среди всех городов»), поэтому сразу явный режим `search`
+  // (серверный Nominatim, находит кириллицу); повтор только по кнопке.
+  const { data, error, isFetching, isPending, isError, refetch } = useAddressSearchQuery({ query: trimmed, enabled: active, mode: 'search' })
   const status = !eligible ? null : !active ? 'idle' : isFetching || isPending
     ? 'pending' : isError ? 'error' : 'settled'
+  const failure: AddressSearchFailure | null = status === 'error' ? addressSearchFailureKind(error) : null
+  // Отказ назвал паузу: «Повторить» недоступен до её конца.
+  useEffect(() => {
+    if (status !== 'error') return
+    const blockedMs = addressSearchCooldownMs('search')
+    if (blockedMs > 0) setCooldownUntil((until) => Math.max(until ?? 0, Date.now() + blockedMs))
+  }, [status])
   const results = useMemo(() => {
     if (status !== 'settled') return []
     return (data ?? []).map(resolveMapCity).filter((city): city is MapCitySearchResult => city !== null)
@@ -87,5 +110,5 @@ export function useMapCitySearch({
     void live.refetch()
     return true
   }, [takeRequestSlot])
-  return { status, results, select, retry, request, coolingDown: cooldownUntil !== null }
+  return { status, failure, results, select, retry, request, coolingDown: cooldownUntil !== null }
 }

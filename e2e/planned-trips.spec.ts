@@ -740,6 +740,12 @@ test.describe('Trip planner — map points and address search', () => {
     const search = addForm.getByPlaceholder('Найти место по названию или адресу')
     await expect(search).toBeVisible()
     await search.fill('Острава')
+    // #4449: кириллица ищется явным поиском по Enter (Nominatim), не на лету.
+    const explicitSearch = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/api/routing/address-search/' && request.postDataJSON()?.mode === 'search',
+    )
+    await search.press('Enter')
+    await explicitSearch
     const suggestion = page.getByRole('option', { name: 'Острава, Населённый пункт', exact: true })
     await expect(suggestion).toBeVisible({ timeout: 10_000 })
     await suggestion.click()

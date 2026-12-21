@@ -5,15 +5,17 @@ import { onlineManager } from '@tanstack/react-query'
 
 import AddressSearch from '@/components/MapPage/AddressSearch'
 import { API_BASE_URL } from '@/api/apiConfig'
-import { nominatimSearch } from '@/api/external/nominatim'
+import { resetAddressSearchCooldownsForTests } from '@/api/addressSearch'
 import type { SupportedLocale } from '@/i18n/config'
 import { createQueryWrapper } from '../../helpers/testQueryClient'
 
 let mockLocale: SupportedLocale = 'ru'
 
-// #4118: автодополнение планировщика не имеет права звать публичный Nominatim
-// ни основным, ни запасным путём — только свой шлюз (#4320) через apiClient.
-jest.mock('@/api/external/nominatim', () => ({ nominatimSearch: jest.fn() }))
+// #4118/#4449: автодополнение планировщика не имеет права звать публичный
+// Nominatim ни основным, ни запасным путём — только свой шлюз (#4320) через
+// apiClient. Прямого поиска в клиенте больше нет совсем (страж
+// `__tests__/config/address-search-nominatim-governance.test.ts`), а здесь
+// проверяется, что каждый сетевой вызов уходит именно в шлюз.
 // Проверяется реальный React Query cache и UI состояний; ожидание debounce
 // остаётся обязанностью useDebouncedValue и не замедляет эти регрессии.
 jest.mock('@/hooks/useDebouncedValue', () => ({ useDebouncedValue: (value: string) => value }))
@@ -27,7 +29,6 @@ jest.mock('@/i18n', () => {
   }
 })
 
-const mockNominatim = jest.mocked(nominatimSearch)
 const fetchMock = jest.fn()
 const originalFetch = global.fetch
 const GATEWAY_URL = `${API_BASE_URL}/routing/address-search/`
@@ -55,24 +56,25 @@ const result = (name: string, extra: Partial<GatewayItem> = {}): GatewayItem => 
   lng: 18.2625,
   ...extra,
 })
-const httpResponse = (status: number, body: unknown) => ({
+const httpResponse = (status: number, body: unknown, headers: Record<string, string> = {}) => ({
   ok: status >= 200 && status < 300,
   status,
   statusText: '',
-  headers: { get: () => null },
+  headers: { get: (name: string) => headers[name.toLowerCase()] ?? null },
   json: async () => body,
   text: async () => JSON.stringify(body),
 }) as unknown as Response
 const response = (results: GatewayItem[]) => httpResponse(200, { results })
-const requestBody = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body) as { text: string; lang: string }
+const requestBody = (call: number) =>
+  JSON.parse(fetchMock.mock.calls[call][1].body) as { text: string; lang: string; mode?: string; focus?: unknown }
 
 describe('AddressSearch: результаты поиска точки маршрута', () => {
   let query: ReturnType<typeof createQueryWrapper>
 
   beforeEach(() => {
     mockLocale = 'ru'
+    resetAddressSearchCooldownsForTests()
     fetchMock.mockReset()
-    mockNominatim.mockReset()
     global.fetch = fetchMock
     query = createQueryWrapper()
   })
@@ -82,7 +84,6 @@ describe('AddressSearch: результаты поиска точки маршр
   afterEach(() => {
     query.queryClient.clear()
     for (const [url] of fetchMock.mock.calls) expect(url).toBe(GATEWAY_URL)
-    expect(mockNominatim).not.toHaveBeenCalled()
     global.fetch = originalFetch
   })
 
@@ -97,14 +98,14 @@ describe('AddressSearch: результаты поиска точки маршр
       const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
         wrapper: query.Wrapper,
       })
-      await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Острава')
+      await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Ostrava')
       await waitFor(() => expect(view.getByText(`Ostrava (${locale})`)).toBeTruthy())
       await view.unmount()
     }
 
     expect(fetchMock).toHaveBeenCalledTimes(5)
     expect([0, 1, 2, 3, 4].map(requestBody)).toEqual(
-      ['ru', 'be', 'uk', 'pl', 'en'].map((lang) => ({ text: 'Острава', lang })),
+      ['ru', 'be', 'uk', 'pl', 'en'].map((lang) => ({ text: 'Ostrava', lang })),
     )
     for (const [, init] of fetchMock.mock.calls) {
       expect(init).toEqual(expect.objectContaining({ method: 'POST', signal: expect.anything() }))
@@ -138,6 +139,33 @@ describe('AddressSearch: результаты поиска точки маршр
     expect(requestBody(0)).toEqual({ text: 'Wieliczka Rynek', lang: 'ru' })
   })
 
+  // #4449: в Android-сборке (Hermes) нет `Intl.DisplayNames`; страна без
+  // названия не показывается вовсе, а не кодом «PL».
+  it('без названия страны (Android без Intl.DisplayNames) не показывает код страны во второй строке', async () => {
+    const intl = Intl as { DisplayNames?: typeof Intl.DisplayNames }
+    const displayNames = intl.DisplayNames
+    mockLocale = 'pl'
+    delete intl.DisplayNames
+    try {
+      fetchMock.mockResolvedValue(response([
+        result('Trakt Solny', { locality: 'Wieliczka', country_code: 'PL' }),
+        result('Rynek', { country_code: 'PL' }),
+      ]))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+
+      await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Trakt Solny')
+      await waitFor(() => expect(view.getByText('Trakt Solny')).toBeTruthy())
+      expect(view.getByText('Wieliczka')).toBeTruthy()
+      expect(view.queryByText(/\bPL\b/)).toBeNull()
+      // Без улицы, места и названия страны второй строки нет совсем.
+      expect(view.getByText('Rynek')).toBeTruthy()
+    } finally {
+      intl.DisplayNames = displayNames
+    }
+  })
+
   it('показывает пустой результат после предыдущего успешного поиска', async () => {
     fetchMock
       .mockResolvedValueOnce(response([result('Острава, Чехия')]))
@@ -146,9 +174,9 @@ describe('AddressSearch: результаты поиска точки маршр
       wrapper: query.Wrapper,
     })
 
-    await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Острава')
+    await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Ostrava')
     await waitFor(() => expect(view.getByText('Острава, Чехия')).toBeTruthy())
-    await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Неттакогоместа')
+    await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Nonexistentplace')
 
     await waitFor(() => expect(view.getByText(/nichego_ne_naydeno_po_zaprosu/)).toBeTruthy())
     expect(view.queryByText('Острава, Чехия')).toBeNull()
@@ -164,7 +192,7 @@ describe('AddressSearch: результаты поиска точки маршр
       wrapper: query.Wrapper,
     })
 
-    await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Острава')
+    await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Ostrava')
 
     await waitFor(() => expect(view.getByText(message)).toBeTruthy())
     expect(view.getByLabelText('map:components.MapPage.AddressSearch.povtorit_poisk_6e2f285c')).toBeTruthy()
@@ -180,7 +208,7 @@ describe('AddressSearch: результаты поиска точки маршр
         wrapper: query.Wrapper,
       })
 
-      await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Острава')
+      await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Ostrava')
 
       await waitFor(() => expect(view.getByText(
         'map:components.MapPage.AddressSearch.ne_udalos_vypolnit_poisk_proverte_soedinenie_d006a955',
@@ -200,7 +228,7 @@ describe('AddressSearch: результаты поиска точки маршр
       wrapper: query.Wrapper,
     })
 
-    await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Острава')
+    await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Ostrava')
     await waitFor(() => expect(view.getByText(
       'map:components.MapPage.AddressSearch.ne_udalos_vypolnit_poisk_proverte_soedinenie_d006a955',
     )).toBeTruthy())
@@ -234,7 +262,7 @@ describe('AddressSearch: результаты поиска точки маршр
         return preventDefault
       }
 
-      await fireEvent.changeText(input(), 'Брест')
+      await fireEvent.changeText(input(), 'Brest')
       await waitFor(() => expect(input().props['aria-expanded']).toBe(true))
       const listbox = view.getByLabelText('map:components.MapPage.AddressSearch.rezultaty_poiska_adresa_cf35a8de')
       expect(listbox.props.accessibilityRole).toBe('listbox')
@@ -270,11 +298,11 @@ describe('AddressSearch: результаты поиска точки маршр
     }
     try {
       const view = await render(<DraftInput />, { wrapper: query.Wrapper })
-      await fireEvent.changeText(view.getByPlaceholderText('Финиш'), 'Адрес рядом')
+      await fireEvent.changeText(view.getByPlaceholderText('Финиш'), 'Adres obok')
       await fireEvent.press(await view.findByText('Точка рядом со стартом'))
 
       expect(select).toHaveBeenCalledTimes(1)
-      expect(view.getByPlaceholderText('Финиш')).toHaveDisplayValue('Адрес рядом')
+      expect(view.getByPlaceholderText('Финиш')).toHaveDisplayValue('Adres obok')
       expect(view.getByText('Точка рядом со стартом')).toBeTruthy()
     } finally {
       Platform.OS = originalPlatform
@@ -292,7 +320,7 @@ describe('AddressSearch: результаты поиска точки маршр
         <AddressSearch value="Подтверждённый финиш" placeholder="Финиш" onAddressSelect={select} draft={{ text: 'Текст веб-черновика', onChange: onDraftChange }} />,
         { wrapper: query.Wrapper },
       )
-      await fireEvent.changeText(view.getByPlaceholderText('Финиш'), 'Адрес рядом')
+      await fireEvent.changeText(view.getByPlaceholderText('Финиш'), 'Adres obok')
       await fireEvent.press(await view.findByText('Точка рядом со стартом'))
       const input = view.getByPlaceholderText('Финиш')
 
@@ -318,12 +346,283 @@ describe('AddressSearch: результаты поиска точки маршр
       { wrapper: query.Wrapper },
     )
 
-    await fireEvent.changeText(view.getByPlaceholderText('Старт'), 'Острава')
+    await fireEvent.changeText(view.getByPlaceholderText('Старт'), 'Ostrava')
     await waitFor(() => expect(view.getAllByText('Острава, Чехия')).toHaveLength(1))
 
-    await fireEvent.changeText(view.getByPlaceholderText('Финиш'), '  Острава ')
+    await fireEvent.changeText(view.getByPlaceholderText('Финиш'), '  Ostrava ')
     await waitFor(() => expect(view.getAllByText('Острава, Чехия')).toHaveLength(2))
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  describe('#4449: кириллица — только по Enter, явный поиск `search`', () => {
+    it('при кириллице не шлёт подсказок, подсказывает Enter и показывает «Найти»', async () => {
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+
+      await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Минск-Пассажирский')
+
+      expect(view.getByTestId('address-search-submit-hint')).toBeTruthy()
+      expect(view.getByLabelText('map:addressSearch.submit.action')).toBeTruthy()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('латиница остаётся подсказкой на лету: тело без `mode`, как в #4118', async () => {
+      fetchMock.mockResolvedValue(response([result('Kraków Główny', { category: 'railway=station' })]))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+
+      await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Kraków Główny')
+
+      await waitFor(() => expect(view.getByText(/^Kraków Główny/)).toBeTruthy())
+      expect(requestBody(0)).toEqual({ text: 'Kraków Główny', lang: 'ru' })
+    })
+
+    it('Enter шлёт один `mode: search` с центром, показывает тот же список с атрибуцией; повторный Enter — из кэша', async () => {
+      fetchMock.mockResolvedValue(response([
+        result('Минск-Пассажирский', { category: 'railway=station', street: 'Привокзальная площадь', locality: 'Минск' }),
+      ]))
+      const select = jest.fn()
+      const view = await render(
+        <AddressSearch placeholder="Search" onAddressSelect={select} focus={{ lat: 53.90454, lng: 27.561524 }} />,
+        { wrapper: query.Wrapper },
+      )
+      const input = view.getByPlaceholderText('Search')
+
+      await fireEvent.changeText(input, 'Минск-Пассажирский')
+      await fireEvent(input, 'submitEditing')
+
+      await waitFor(() => expect(view.getByText(/^Минск-Пассажирский/)).toBeTruthy())
+      expect(view.getByText(' · map:addressSearch.kind.railwayStation')).toBeTruthy()
+      expect(view.getByText('Привокзальная площадь, Минск')).toBeTruthy()
+      expect(view.getByText('© OpenStreetMap contributors')).toBeTruthy()
+      expect(view.queryByTestId('address-search-submit-hint')).toBeNull()
+      expect(requestBody(0)).toEqual({
+        text: 'Минск-Пассажирский',
+        lang: 'ru',
+        mode: 'search',
+        focus: { lat: 53.9, lng: 27.56 },
+      })
+
+      await fireEvent(input, 'submitEditing')
+      await fireEvent(input, 'submitEditing')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      await fireEvent.press(view.getByText(/^Минск-Пассажирский/))
+      expect(select).toHaveBeenCalledWith('Минск-Пассажирский', { lat: 49.8209, lng: 18.2625 })
+    })
+
+    it('кнопка «Найти» ищет и латиницу явным поиском', async () => {
+      fetchMock
+        .mockResolvedValueOnce(response([]))
+        .mockResolvedValueOnce(response([result('Brest')]))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+
+      await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Brest')
+      // Пустые подсказки на лету — не тупик: поле предлагает явный поиск.
+      await waitFor(() => expect(view.getByTestId('address-search-submit-hint')).toBeTruthy())
+      await fireEvent.press(view.getByLabelText('map:addressSearch.submit.action'))
+
+      await waitFor(() => expect(view.getByText('Brest')).toBeTruthy())
+      expect(requestBody(0)).toEqual({ text: 'Brest', lang: 'ru' })
+      expect(requestBody(1)).toEqual({ text: 'Brest', lang: 'ru', mode: 'search' })
+    })
+
+    it('web: Enter при активном варианте выбирает его и не ищет; без активного — не перехвачен', async () => {
+      const originalPlatform = Platform.OS
+      Platform.OS = 'web'
+      const inputNode = document.createElement('input')
+      document.body.append(inputNode)
+      try {
+        const select = jest.fn()
+        fetchMock.mockResolvedValue(response([result('Brest Centralny')]))
+        const view = await render(<AddressSearch placeholder="Старт" onAddressSelect={select} />, {
+          wrapper: query.Wrapper,
+        })
+        const input = () => view.getByPlaceholderText('Старт')
+        inputNode.id = input().props.nativeID
+        const pressKey = async (key: string) => {
+          const preventDefault = jest.fn()
+          await fireEvent(input(), 'keyDownCapture', { key, preventDefault, target: inputNode, nativeEvent: {} })
+          return preventDefault
+        }
+
+        await fireEvent.changeText(input(), 'Brest')
+        await waitFor(() => expect(input().props['aria-expanded']).toBe(true))
+        // Без активного варианта Enter не перехвачен: его получает submit поля.
+        expect(await pressKey('Enter')).not.toHaveBeenCalled()
+        expect(input().props.blurOnSubmit).toBe(false)
+        await pressKey('ArrowDown')
+        expect(await pressKey('Enter')).toHaveBeenCalledTimes(1)
+        expect(select).toHaveBeenCalledWith('Brest Centralny', { lat: 49.8209, lng: 18.2625 })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(requestBody(0).mode).toBeUndefined()
+      } finally {
+        inputNode.remove()
+        Platform.OS = originalPlatform
+      }
+    })
+
+    it('пустой ответ явного поиска — «ничего не найдено», а не подсказка нажать Enter', async () => {
+      fetchMock.mockResolvedValue(response([]))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+      const input = view.getByPlaceholderText('Search')
+
+      await fireEvent.changeText(input, 'Нетакогоместа')
+      await fireEvent(input, 'submitEditing')
+
+      await waitFor(() => expect(view.getByText(/nichego_ne_naydeno_po_zaprosu/)).toBeTruthy())
+      expect(view.queryByTestId('address-search-submit-hint')).toBeNull()
+      expect(view.queryByLabelText('map:addressSearch.submit.action')).toBeNull()
+    })
+
+    it('занятый слот (503 address_search_busy) повторяется один раз через Retry-After и находит', async () => {
+      fetchMock
+        .mockResolvedValueOnce(httpResponse(503, { code: 'address_search_busy', message: 'x' }, { 'retry-after': '1' }))
+        .mockResolvedValueOnce(response([result('Брест')]))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+      const input = view.getByPlaceholderText('Search')
+
+      await fireEvent.changeText(input, 'Брест')
+      await fireEvent(input, 'submitEditing')
+
+      await waitFor(() => expect(view.getByText('Брест')).toBeTruthy(), { timeout: 3000 })
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(requestBody(1)).toEqual(requestBody(0))
+      expect(view.queryByText('map:addressSearch.failure.limited')).toBeNull()
+    })
+
+    it('повтор тоже busy — честный отказ с «Повторить», третьего запроса нет', async () => {
+      fetchMock.mockResolvedValue(httpResponse(503, { code: 'address_search_busy', message: 'x' }))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+      const input = view.getByPlaceholderText('Search')
+
+      await fireEvent.changeText(input, 'Краков')
+      await fireEvent(input, 'submitEditing')
+
+      await waitFor(() => expect(view.getByText('map:addressSearch.failure.limited')).toBeTruthy(), { timeout: 3000 })
+      expect(view.getByLabelText('map:components.MapPage.AddressSearch.povtorit_poisk_6e2f285c')).toBeTruthy()
+      expect(view.queryByText(/nichego_ne_naydeno_po_zaprosu/)).toBeNull()
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+      [503, 'address_search_budget_exhausted'],
+      [503, 'provider_rate_limited'],
+      [429, 'address_search_rate_limited'],
+      [502, 'provider_unavailable'],
+    ])('отказ %i %s не повторяется сам; Retry-After держит «Повторить» и Enter', async (status, code) => {
+      fetchMock.mockResolvedValue(httpResponse(status, { code, message: 'x' }, { 'retry-after': '60' }))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+      const input = view.getByPlaceholderText('Search')
+
+      await fireEvent.changeText(input, 'Брест')
+      await fireEvent(input, 'submitEditing')
+
+      const message = status === 502 ? 'map:addressSearch.failure.unavailable' : 'map:addressSearch.failure.limited'
+      await waitFor(() => expect(view.getByText(message)).toBeTruthy())
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      await fireEvent.press(view.getByLabelText('map:components.MapPage.AddressSearch.povtorit_poisk_6e2f285c'))
+      if (status === 502) {
+        // 502 паузы не называет — повтор по кнопке уходит, один.
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+        return
+      }
+      // Лимит ждёт Retry-After: ни «Повторить», ни Enter запрос не шлют.
+      await fireEvent(input, 'submitEditing')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('возврат к тексту после отказа не ищет сам: явный поиск — только новым Enter', async () => {
+      fetchMock.mockResolvedValue(httpResponse(502, { code: 'provider_unavailable', message: 'x' }))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+      const input = view.getByPlaceholderText('Search')
+
+      await fireEvent.changeText(input, 'Брест')
+      await fireEvent(input, 'submitEditing')
+      await waitFor(() => expect(view.getByText('map:addressSearch.failure.unavailable')).toBeTruthy())
+
+      await fireEvent.changeText(input, 'Брестс')
+      await fireEvent.changeText(input, 'Брест')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(view.getByTestId('address-search-submit-hint')).toBeTruthy()
+
+      fetchMock.mockResolvedValue(response([result('Брест')]))
+      await fireEvent(input, 'submitEditing')
+      await waitFor(() => expect(view.getByText('Брест')).toBeTruthy())
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('смена языка после явного поиска не шлёт его заново', async () => {
+      fetchMock.mockResolvedValue(response([result('Брест')]))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+      const input = view.getByPlaceholderText('Search')
+
+      await fireEvent.changeText(input, 'Брест')
+      await fireEvent(input, 'submitEditing')
+      await waitFor(() => expect(view.getByText('Брест')).toBeTruthy())
+
+      mockLocale = 'en'
+      await view.rerender(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(view.getByTestId('address-search-submit-hint')).toBeTruthy()
+    })
+
+    it('Enter на новом тексте в паузе лимита — честный отказ без сети, а не молчание', async () => {
+      fetchMock.mockResolvedValue(httpResponse(429, { code: 'address_search_rate_limited', message: 'x' }, { 'retry-after': '60' }))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+      const input = view.getByPlaceholderText('Search')
+
+      await fireEvent.changeText(input, 'Брест')
+      await fireEvent(input, 'submitEditing')
+      await waitFor(() => expect(view.getByText('map:addressSearch.failure.limited')).toBeTruthy())
+
+      await fireEvent.changeText(input, 'Гродно')
+      expect(view.queryByText('map:addressSearch.failure.limited')).toBeNull()
+      await fireEvent(input, 'submitEditing')
+
+      await waitFor(() => expect(view.getByText('map:addressSearch.failure.limited')).toBeTruthy())
+      expect(view.getByLabelText('map:components.MapPage.AddressSearch.povtorit_poisk_6e2f285c').props.accessibilityState)
+        .toMatchObject({ disabled: true })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('отказ подсказки не повторяется сам и после конца паузы Retry-After', async () => {
+      fetchMock.mockResolvedValue(httpResponse(429, { code: 'address_search_rate_limited', message: 'x' }, { 'retry-after': '1' }))
+      const view = await render(<AddressSearch placeholder="Search" onAddressSelect={jest.fn()} />, {
+        wrapper: query.Wrapper,
+      })
+
+      await fireEvent.changeText(view.getByPlaceholderText('Search'), 'Warsaw')
+      await waitFor(() => expect(view.getByText('map:addressSearch.failure.limited')).toBeTruthy())
+      await new Promise((resolve) => setTimeout(resolve, 1300))
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(view.getByLabelText('map:components.MapPage.AddressSearch.povtorit_poisk_6e2f285c').props.accessibilityState)
+        .toMatchObject({ disabled: false })
+    })
   })
 })

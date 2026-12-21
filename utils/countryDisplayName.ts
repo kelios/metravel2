@@ -57,15 +57,20 @@ export const countryDisplayName = (
   return fallback
 }
 
-/** Name of an ISO 3166-1 alpha-2 region in the given locale; the code itself without `Intl.DisplayNames`. */
-export const regionDisplayName = (code: string, locale: SupportedLocale): string => {
+/**
+ * Name of an ISO 3166-1 alpha-2 region in the given locale, or `null` when there
+ * is no name: the engine lacks `Intl.DisplayNames` (Hermes in the Android build,
+ * #4449) or only echoes the code back. Callers omit the country then; a bare
+ * code such as «PL» reads as noise in a place label.
+ */
+export const regionDisplayName = (code: string, locale: SupportedLocale): string | null => {
   try {
     const label = regionNames(locale)?.of(code)
-    if (label) return label
+    if (label && label.toUpperCase() !== code.trim().toUpperCase()) return label
   } catch {
-    // An invalid code keeps the code itself.
+    // An invalid code has no name either.
   }
-  return code
+  return null
 }
 
 /** Localize a comma-separated `countryName` using the already loaded dictionary. */

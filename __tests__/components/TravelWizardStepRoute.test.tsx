@@ -5,6 +5,15 @@ import TravelWizardStepRoute from '@/components/travel/TravelWizardStepRoute';
 import { EXIF_IMAGE_INPUT_ACCEPT } from '@/utils/exifGps';
 import { getPendingImageFile, removePendingImageFile } from '@/utils/pendingImageFiles';
 import { Platform } from 'react-native';
+import { apiClient } from '@/api/client';
+
+// #4449: поиск места мастера идёт в свой шлюз `POST /api/routing/address-search/`.
+const PARIS = {
+    label: 'Париж, Франция', name: 'Париж', street: null, locality: null, country_code: 'FR',
+    layer: 'city', category: 'place=city', lat: 48.8566, lng: 2.3522,
+};
+const mockGatewayOnce = (results: unknown[]) =>
+    jest.spyOn(apiClient, 'request').mockResolvedValueOnce({ results } as never);
 
 // LocationSearchInput (внутри шага маршрута) использует React Query — оборачиваем рендер
 // в свежий QueryClientProvider на каждый вызов для изоляции кэша между тестами.
@@ -217,57 +226,29 @@ describe('TravelWizardStepRoute (Шаг 2)', () => {
     });
 
     describe('✅ Поиск мест', () => {
-        it('должен искать места через Nominatim API', async () => {
-            const mockResults = [{
-                place_id: '1',
-                display_name: 'Эйфелева башня, Париж, Франция',
-                lat: '48.8582599',
-                lon: '2.2945006',
-                address: {
-                    city: 'Париж',
-                    country: 'Франция',
-                    country_code: 'fr',
-                },
-            }];
+        it('ищет места через свой шлюз адресного поиска, а не Nominatim', async () => {
+            const request = mockGatewayOnce([{ ...PARIS, name: 'Эйфелева башня', label: 'Эйфелева башня, Париж, Франция', lat: 48.8582599, lng: 2.2945006 }]);
 
-            (global.fetch as jest.Mock).mockResolvedValueOnce({
-                ok: true,
-                json: async () => mockResults,
-            });
-
-            const { getByPlaceholderText } = await render(<TravelWizardStepRoute {...defaultProps} />);
+            const { getByPlaceholderText, getByText } = await render(<TravelWizardStepRoute {...defaultProps} />);
 
             const searchInput = getByPlaceholderText(/Поиск места/);
             await fireEvent.changeText(searchInput, 'Эйфелева башня');
+            // #4449: кириллица ищется по Enter (явный поиск), не на лету.
+            await fireEvent(searchInput, 'submitEditing');
 
-            await waitFor(() => {
-                expect(global.fetch).toHaveBeenCalledWith(
-                    expect.stringContaining('nominatim.openstreetmap.org/search'),
-                    expect.any(Object)
-                );
-            });
+            await waitFor(() => expect(getByText(/^Эйфелева башня/)).toBeTruthy());
+            expect(request).toHaveBeenCalledWith('/routing/address-search/', expect.objectContaining({ method: 'POST' }));
+            expect(global.fetch).not.toHaveBeenCalledWith(
+                expect.stringContaining('nominatim.openstreetmap.org/search'),
+                expect.anything(),
+            );
         });
 
         it('должен добавить точку при выборе из результатов поиска', async () => {
             const mockSetMarkers = jest.fn();
             const mockOnCountrySelect = jest.fn();
 
-            const mockResults = [{
-                place_id: '1',
-                display_name: 'Париж, Франция',
-                lat: '48.8566',
-                lon: '2.3522',
-                address: {
-                    city: 'Париж',
-                    country: 'Франция',
-                    country_code: 'fr',
-                },
-            }];
-
-            (global.fetch as jest.Mock).mockResolvedValueOnce({
-                ok: true,
-                json: async () => mockResults,
-            });
+            mockGatewayOnce([PARIS]);
 
             const { getByPlaceholderText, getByText } = await render(
                 <TravelWizardStepRoute
@@ -279,12 +260,13 @@ describe('TravelWizardStepRoute (Шаг 2)', () => {
 
             const searchInput = getByPlaceholderText(/Поиск места/);
             await fireEvent.changeText(searchInput, 'Париж');
+            await fireEvent(searchInput, 'submitEditing');
 
             await waitFor(() => {
-                expect(getByText('Париж, Франция')).toBeTruthy();
+                expect(getByText(/^Париж/)).toBeTruthy();
             });
 
-            const result = getByText('Париж, Франция');
+            const result = getByText(/^Париж/);
             await fireEvent.press(result);
 
             await waitFor(() => {
@@ -293,31 +275,19 @@ describe('TravelWizardStepRoute (Шаг 2)', () => {
                         expect.objectContaining({
                             lat: 48.8566,
                             lng: 2.3522,
+                            country: 1,
                         })
                     ])
                 );
             });
+            // Страна точки — по коду выбранной подсказки шлюза.
+            expect(mockOnCountrySelect).toHaveBeenCalledWith('1');
         });
 
         it('должен сразу сохранить путешествие при добавлении точки из поиска (тикет #505)', async () => {
             const mockOnManualSave = jest.fn().mockResolvedValue(undefined);
 
-            const mockResults = [{
-                place_id: '1',
-                display_name: 'Париж, Франция',
-                lat: '48.8566',
-                lon: '2.3522',
-                address: {
-                    city: 'Париж',
-                    country: 'Франция',
-                    country_code: 'fr',
-                },
-            }];
-
-            (global.fetch as jest.Mock).mockResolvedValueOnce({
-                ok: true,
-                json: async () => mockResults,
-            });
+            mockGatewayOnce([PARIS]);
 
             const { getByPlaceholderText, getByText } = await render(
                 <TravelWizardStepRoute
@@ -327,12 +297,13 @@ describe('TravelWizardStepRoute (Шаг 2)', () => {
             );
 
             await fireEvent.changeText(getByPlaceholderText(/Поиск места/), 'Париж');
+            await fireEvent(getByPlaceholderText(/Поиск места/), 'submitEditing');
 
             await waitFor(() => {
-                expect(getByText('Париж, Франция')).toBeTruthy();
+                expect(getByText(/^Париж/)).toBeTruthy();
             });
 
-            await fireEvent.press(getByText('Париж, Франция'));
+            await fireEvent.press(getByText(/^Париж/));
 
             await waitFor(() => {
                 expect(mockOnManualSave).toHaveBeenCalledWith(
@@ -565,16 +536,7 @@ describe('TravelWizardStepRoute (Шаг 2)', () => {
             // нужен сразу, чтобы точка получила server-id → в окне точки можно добавить фото.
             const mockOnManualSave = jest.fn().mockResolvedValue(undefined);
 
-            (global.fetch as jest.Mock).mockResolvedValueOnce({
-                ok: true,
-                json: async () => [{
-                    place_id: '1',
-                    display_name: 'Париж, Франция',
-                    lat: '48.8566',
-                    lon: '2.3522',
-                    address: { city: 'Париж', country: 'Франция', country_code: 'fr' },
-                }],
-            });
+            mockGatewayOnce([PARIS]);
 
             const { getByPlaceholderText, getByText } = await render(
                 <TravelWizardStepRoute
@@ -585,8 +547,9 @@ describe('TravelWizardStepRoute (Шаг 2)', () => {
             );
 
             await fireEvent.changeText(getByPlaceholderText(/Поиск места/), 'Париж');
-            await waitFor(() => expect(getByText('Париж, Франция')).toBeTruthy());
-            await fireEvent.press(getByText('Париж, Франция'));
+            await fireEvent(getByPlaceholderText(/Поиск места/), 'submitEditing');
+            await waitFor(() => expect(getByText(/^Париж/)).toBeTruthy());
+            await fireEvent.press(getByText(/^Париж/));
 
             await waitFor(() => {
                 expect(mockOnManualSave).toHaveBeenCalledWith(
@@ -605,16 +568,7 @@ describe('TravelWizardStepRoute (Шаг 2)', () => {
         it('у черновика (publish=false) точка без категории тоже сохраняется сразу', async () => {
             const mockOnManualSave = jest.fn().mockResolvedValue(undefined);
 
-            (global.fetch as jest.Mock).mockResolvedValueOnce({
-                ok: true,
-                json: async () => [{
-                    place_id: '1',
-                    display_name: 'Париж, Франция',
-                    lat: '48.8566',
-                    lon: '2.3522',
-                    address: { city: 'Париж', country: 'Франция', country_code: 'fr' },
-                }],
-            });
+            mockGatewayOnce([PARIS]);
 
             const { getByPlaceholderText, getByText } = await render(
                 <TravelWizardStepRoute
@@ -625,8 +579,9 @@ describe('TravelWizardStepRoute (Шаг 2)', () => {
             );
 
             await fireEvent.changeText(getByPlaceholderText(/Поиск места/), 'Париж');
-            await waitFor(() => expect(getByText('Париж, Франция')).toBeTruthy());
-            await fireEvent.press(getByText('Париж, Франция'));
+            await fireEvent(getByPlaceholderText(/Поиск места/), 'submitEditing');
+            await waitFor(() => expect(getByText(/^Париж/)).toBeTruthy());
+            await fireEvent.press(getByText(/^Париж/));
 
             await waitFor(() => {
                 expect(mockOnManualSave).toHaveBeenCalledWith(

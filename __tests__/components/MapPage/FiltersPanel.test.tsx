@@ -6,7 +6,7 @@ import { getThemedColors, ThemeProvider } from '@/hooks/useTheme'
 import { FiltersProvider } from '@/context/MapFiltersContext'
 import type { RoutePoint } from '@/types/route'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useLocationSearchQuery } from '@/api/geoQueries'
+import { useAddressSearchQuery } from '@/api/addressSearch'
 import { useDepartureOriginStore } from '@/stores/departureOriginStore'
 import * as webFocusRecovery from '@/utils/webFocusRecovery'
 
@@ -22,8 +22,15 @@ jest.mock('expo-router', () => {
   }
 })
 
-jest.mock('@/api/geoQueries', () => ({ useLocationSearchQuery: jest.fn() }))
-const mockGeocode = jest.mocked(useLocationSearchQuery)
+// #4449: поиск города в панели идёт в свой шлюз адресного поиска.
+jest.mock('@/api/addressSearch', () => ({
+  ...jest.requireActual('@/api/addressSearch'),
+  useAddressSearchQuery: jest.fn(),
+}))
+const mockGeocode = jest.mocked(useAddressSearchQuery)
+const gatewayCity = (name: string, label: string, lat: number, lng: number, category = 'place=town') => ({
+  id: '0', label, name, street: null, locality: null, countryCode: null, layer: 'city', category, lat, lng,
+})
 
 jest.mock('react-native', () => {
   const RN = jest.requireActual('react-native')
@@ -154,7 +161,7 @@ describe('FiltersPanel', () => {
     const select = jest.fn()
     const recoverFocus = jest.spyOn(webFocusRecovery, 'recoverWebFocus')
     mockGeocode.mockReturnValue({
-      data: [{ place_id: 'nesvizh', name: 'Несвиж', display_name: 'Несвиж, Беларусь', type: 'town', lat: '53.218', lon: '26.677', address: { town: 'Несвиж' } }],
+      data: [gatewayCity('Несвиж', 'Несвиж, Беларусь', 53.218, 26.677)],
       isFetching: false, isPending: false, isError: false, refetch: jest.fn(),
     } as any)
     const { getByTestId, queryByTestId } = await renderWithTheme(<FiltersPanel />, {
@@ -207,7 +214,7 @@ describe('FiltersPanel', () => {
   it('hands a city chosen in «Откуда едем» to the screen, not to the text filter', async () => {
     const select = jest.fn()
     mockGeocode.mockReturnValue({
-      data: [{ place_id: 'krakow', name: 'Kraków', display_name: 'Kraków, Polska', type: 'city', lat: '50.06', lon: '19.94', address: { city: 'Kraków' } }],
+      data: [gatewayCity('Kraków', 'Kraków, Polska', 50.06, 19.94, 'place=city')],
       isFetching: false, isPending: false, isError: false, refetch: jest.fn(),
     } as any)
     const { getByTestId } = await renderWithTheme(<FiltersPanel />, {

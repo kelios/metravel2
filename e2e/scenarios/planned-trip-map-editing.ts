@@ -118,11 +118,17 @@ async function saveRoute(page: Page, planner: PlannerFixture) {
 }
 
 // #4118: подсказки идут только через свой шлюз (#4320), публичный Nominatim не зовётся.
+// #4449: латиница — подсказки на лету (`suggest`), кириллица — явный поиск по
+// Enter (`mode: "search"`), живого запроса с кириллицей нет.
 async function selectRealAddress(page: Page, form: Locator, query: string) {
+  const explicit = /[\u0400-\u052F]/.test(query)
   const responsePromise = page.waitForResponse(response =>
     new URL(response.url()).pathname === '/api/routing/address-search/' &&
-    response.request().postDataJSON()?.text === query)
-  await form.getByPlaceholder('Найти место по названию или адресу').fill(query)
+    response.request().postDataJSON()?.text === query &&
+    (response.request().postDataJSON()?.mode === 'search') === explicit)
+  const input = form.getByPlaceholder('Найти место по названию или адресу')
+  await input.fill(query)
+  if (explicit) await input.press('Enter')
   const response = await responsePromise
   expect(response.ok(), 'Address search gateway must return a successful response').toBe(true)
   const { results } = await response.json() as { results: Array<{ lat: number; lng: number }> }

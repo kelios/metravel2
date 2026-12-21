@@ -12,7 +12,6 @@ import { getActiveLocale } from '@/i18n'
 
 jest.mock('@/api/external/nominatim', () => ({
   nominatimReverse: jest.fn(),
-  nominatimSearch: jest.fn(),
 }))
 jest.mock('@/api/external/bigdatacloud', () => ({
   bigDataCloudReverse: jest.fn(),

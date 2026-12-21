@@ -66,7 +66,6 @@ export const travelGenerated3 = {
   "components.travel.InstagramPublishPanel.tekst_publikatsii_b42f5ff0": "Текст публікації",
   "components.travel.LocationSearchInput.nichego_ne_naydeno_bb50273b": "Нічого не знайдено",
   "components.travel.LocationSearchInput.ochistit_pole_poiska_2b82d7d3": "Очистити поле пошуку",
-  "components.travel.LocationSearchInput.oshibka_poiska_poprobuyte_esche_raz_649dc9ce": "Помилка пошуку. Спробуйте ще раз.",
   "components.travel.LocationSearchInput.poisk_mesta_na_karte_3bddba6d": "Пошук місця на карті...",
   "components.travel.LocationSearchInput.poprobuyte_izmenit_zapros_0f704303": "Спробуйте змінити запит",
   "components.travel.LocationSearchInput.vvedite_minimum_3_simvola_dlya_poiska_acf04c20": "Введіть мінімум 3 символи для пошуку",

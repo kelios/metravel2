@@ -18,6 +18,7 @@ import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useDepartureOrigin } from '@/hooks/useDepartureOrigin'
 import { useMapCitySearch } from '@/hooks/map/useMapCitySearch'
+import { addressSearchFailureText } from '@/components/MapPage/addressSearchPresentation'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import { useDepartureOriginStore } from '@/stores/departureOriginStore'
@@ -243,7 +244,10 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled, 
   if (citySearch.status === 'error') {
     strip.push(
       <Text key="error" style={styles.status} accessibilityLiveRegion="polite">
-        {i18nT('travel:components.listTravel.DepartureOriginPicker.error')}
+        {/* #4449: лимит шлюза называется прямо, а не «город не найден». */}
+        {citySearch.failure === 'limited'
+          ? addressSearchFailureText('limited')
+          : i18nT('travel:components.listTravel.DepartureOriginPicker.error')}
       </Text>,
       <Button key="retry" testID="departure-origin-retry" label={i18nT('travel:components.listTravel.DepartureOriginPicker.retry')} variant="ghost" size="sm" onPress={citySearch.retry} disabled={citySearch.coolingDown} />,
     )

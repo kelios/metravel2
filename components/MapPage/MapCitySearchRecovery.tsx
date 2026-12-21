@@ -6,6 +6,7 @@ import { useMapCitySearch } from '@/hooks/map/useMapCitySearch'
 import { translate as i18nT } from '@/i18n'
 import { openExternalUrl } from '@/utils/externalLinks'
 import type { MapCitySelection } from '@/types/mapUi'
+import { addressSearchFailureText } from './addressSearchPresentation'
 
 export default function MapCitySearchRecovery({ query, enabled, onSelect, onSearchStarted, hintStyle }: {
   query: string
@@ -29,7 +30,10 @@ export default function MapCitySearchRecovery({ query, enabled, onSelect, onSear
       )}
       {citySearch.status === 'error' && (
         <>
-          <Text style={hintStyle} accessibilityLiveRegion="polite">{i18nT('map:placeSearch.cityError')}</Text>
+          {/* #4449: лимит шлюза называется прямо, а не «город не найден». */}
+          <Text style={hintStyle} accessibilityLiveRegion="polite">
+            {citySearch.failure === 'limited' ? addressSearchFailureText('limited') : i18nT('map:placeSearch.cityError')}
+          </Text>
           <Chip testID="map-city-search-retry" label={i18nT('map:placeSearch.cityRetry')} onPress={() => runLookup(citySearch.retry)} disabled={citySearch.coolingDown} />
         </>
       )}

@@ -6,17 +6,30 @@ import { getActiveLocale } from '@/i18n'
 import type { SupportedLocale } from '@/i18n/config'
 
 /**
- * #4118: подсказки адресов планировщика маршрута (поля «Старт/Финиш» на /map и
- * формы точек поездки) идут только через свой шлюз `POST /api/routing/address-search/`
- * (#4320, HeiGIT Photon). Публичный Nominatim автодополнение запрещает, поэтому
- * запасного пути на него или на демо Photon нет: отказ шлюза — честная ошибка.
+ * #4118/#4449: прямой поиск адресов идёт только через свой шлюз
+ * `POST /api/routing/address-search/` (#4320, #4450). Публичный Nominatim
+ * клиентское автодополнение запрещает, поэтому запасного пути на него или на
+ * демо Photon нет: отказ шлюза — честная ошибка.
  *
- * Бюджет шлюза общий (30 запросов в минуту на клиента и суточный лимит), поэтому
- * запрос уходит только после паузы ввода (дебаунс у поля), не короче
- * `ADDRESS_SEARCH_MIN_LENGTH`, без автоповторов; устаревший запрос отменяет
- * React Query через `signal`, когда ключ сменился.
+ * Два режима шлюза (#4450):
+ * - `suggest` — подсказки на лету (HeiGIT Photon). Photon не находит русские
+ *   названия («Минск», «Брест»), поэтому при кириллице во вводе живых запросов
+ *   нет вовсе (`addressSearchAllowsLiveSuggest`); запрос уходит после паузы
+ *   ввода (дебаунс у поля), не короче `ADDRESS_SEARCH_MIN_LENGTH`.
+ * - `search` — явный поиск (Enter, кнопка «Найти», поиск по действию) через
+ *   серверный Nominatim: находит любую письменность, но глобально один запрос в
+ *   секунду и 10 в минуту на клиента. Уходит только по действию пользователя;
+ *   повтор того же текста отдаёт кэш React Query по ключу.
+ *
+ * Автоповторов нет, кроме одного: `address_search_busy` в `search` — штатный
+ * ответ, когда двое ищут одновременно; он повторяется один раз через
+ * `Retry-After` (не дольше `BUSY_RETRY_MAX_MS`). Устаревший запрос отменяет
+ * React Query через `signal`, когда ключ сменился или поле ушло со страницы, —
+ * вместе с ожиданием повтора.
  */
 export const ADDRESS_SEARCH_MIN_LENGTH = 3
+/** Явный поиск принимает и короткие названия («Ош»): нижняя граница шлюза — 2. */
+export const ADDRESS_SEARCH_SUBMIT_MIN_LENGTH = 2
 const ADDRESS_SEARCH_MAX_LENGTH = 200
 const ADDRESS_SEARCH_STALE_TIME_MS = 10 * 60 * 1000
 const ADDRESS_SEARCH_GC_TIME_MS = 30 * 60 * 1000
@@ -34,6 +47,28 @@ export interface AddressSearchResult {
   category: string | null
   lat: number
   lng: number
+}
+
+export type AddressSearchMode = 'suggest' | 'search'
+export type AddressSearchFocus = { lat: number; lng: number }
+
+// Кириллица (основной блок и дополнение): Photon по ней не находит (#4450).
+const CYRILLIC = /[\u0400-\u052F]/
+
+/** Подсказки на лету допустимы только без кириллицы во вводе (#4449). */
+export const addressSearchAllowsLiveSuggest = (text: string): boolean => !CYRILLIC.test(text)
+
+/**
+ * `focus` смещает выдачу явного поиска к центру (viewbox, не фильтр). Точность
+ * до сотых (~1 км) смещению не нужна, а ключ кэша от неё не дробится при
+ * каждом сдвиге карты.
+ */
+export const normalizeAddressSearchFocus = (
+  focus: AddressSearchFocus | null | undefined,
+): AddressSearchFocus | null => {
+  if (!focus || !Number.isFinite(focus.lat) || !Number.isFinite(focus.lng)) return null
+  if (Math.abs(focus.lat) > 90 || Math.abs(focus.lng) > 180) return null
+  return { lat: Math.round(focus.lat * 100) / 100, lng: Math.round(focus.lng * 100) / 100 }
 }
 
 /** Пробелы схлопываются так же, как на шлюзе; длина — в пределах контракта. */
@@ -85,19 +120,117 @@ export const parseAddressSearchResponse = (payload: unknown): AddressSearchResul
     .filter((result): result is AddressSearchResult => result !== null)
 }
 
-export async function searchAddresses(
+export type SearchAddressesOptions = {
+  mode?: AddressSearchMode
+  focus?: AddressSearchFocus | null
+  signal?: AbortSignal
+}
+
+// Один автоповтор `address_search_busy`: пауза из `Retry-After`, но не дольше.
+const BUSY_RETRY_DEFAULT_MS = 1000
+const BUSY_RETRY_MAX_MS = 3000
+
+const errorCode = (error: unknown): unknown =>
+  ((error as { data?: { code?: unknown } | null } | null)?.data ?? null)?.code
+
+/** Секунды `Retry-After` отказа (шлюз и DRF отдают целые секунды); иначе `null`. */
+export const addressSearchRetryAfterMs = (error: unknown): number | null => {
+  const seconds = Number((error as { retryAfterHeader?: unknown } | null)?.retryAfterHeader)
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) * 1000 : null
+}
+
+const waitUnlessAborted = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const abortError = () => Object.assign(new Error('Aborted'), { name: 'AbortError' })
+    if (signal?.aborted) {
+      reject(abortError())
+      return
+    }
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(abortError())
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener?.('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener?.('abort', onAbort, { once: true })
+  })
+
+// Пауза после отказа с `Retry-After` (лимит, бюджет, занятый слот) — на режим и
+// на весь JS-контекст: лимит шлюза общий для всех полей, и пока он не истёк,
+// ни ввод, ни Enter, ни «Повторить» не шлют запрос впустую.
+const blockedUntil: Record<AddressSearchMode, number> = { suggest: 0, search: 0 }
+
+export const addressSearchCooldownMs = (mode: AddressSearchMode, now: number = Date.now()): number =>
+  Math.max(0, blockedUntil[mode] - now)
+
+const noteFailure = (mode: AddressSearchMode, error: unknown) => {
+  const status = (error as { status?: unknown } | null)?.status
+  const retryAfterMs = status === 429 || status === 503 ? addressSearchRetryAfterMs(error) : null
+  if (retryAfterMs !== null) blockedUntil[mode] = Math.max(blockedUntil[mode], Date.now() + retryAfterMs)
+}
+
+/**
+ * Запрос в паузу лимита отказывает сразу, без сети, тем же «лимитом» (429), что
+ * назвал паузу: поле честно показывает отказ с «Повторить», а не молчит. Пауза
+ * соблюдается здесь, а не выключением запроса (`enabled`): React Query сам
+ * перезапросил бы ошибку при обратном включении, то есть повторил бы отказ без
+ * действия пользователя.
+ */
+const cooldownRefusal = () =>
+  Object.assign(new Error('address_search_cooldown'), { status: 429, data: { code: 'address_search_cooldown' } })
+
+/** Только для тестов: сбросить паузы после отказов. */
+export const resetAddressSearchCooldownsForTests = () => {
+  blockedUntil.suggest = 0
+  blockedUntil.search = 0
+}
+
+const requestAddresses = async (
   text: string,
   lang: SupportedLocale,
+  mode: AddressSearchMode,
+  focus: AddressSearchFocus | null,
   signal?: AbortSignal,
-): Promise<AddressSearchResult[]> {
+) => {
+  const body: Record<string, unknown> = { text, lang }
+  // `suggest` — значение шлюза по умолчанию: тело подсказок прежнее (#4118).
+  if (mode === 'search') body.mode = 'search'
+  if (focus) body.focus = focus
   const payload = await apiClient.request<unknown>('/routing/address-search/', {
     method: 'POST',
-    body: JSON.stringify({ text, lang }),
+    body: JSON.stringify(body),
     // Шлюз анонимный: сессия и токен ему не нужны.
     skipAuth: true,
     signal,
   })
   return parseAddressSearchResponse(payload)
+}
+
+export async function searchAddresses(
+  text: string,
+  lang: SupportedLocale,
+  { mode = 'suggest', focus = null, signal }: SearchAddressesOptions = {},
+): Promise<AddressSearchResult[]> {
+  const normalizedFocus = normalizeAddressSearchFocus(focus)
+  if (addressSearchCooldownMs(mode) > 0) throw cooldownRefusal()
+  try {
+    return await requestAddresses(text, lang, mode, normalizedFocus, signal)
+  } catch (error) {
+    if (mode !== 'search' || errorCode(error) !== 'address_search_busy' || signal?.aborted) {
+      noteFailure(mode, error)
+      throw error
+    }
+    // Занятый слот Nominatim — не лимит: один тихий повтор, затем честный отказ.
+    await waitUnlessAborted(Math.min(addressSearchRetryAfterMs(error) ?? BUSY_RETRY_DEFAULT_MS, BUSY_RETRY_MAX_MS), signal)
+    try {
+      return await requestAddresses(text, lang, mode, normalizedFocus, signal)
+    } catch (retryError) {
+      noteFailure(mode, retryError)
+      throw retryError
+    }
+  }
 }
 
 export type AddressSearchFailure = 'connection' | 'limited' | 'unavailable'
@@ -114,22 +247,38 @@ export const addressSearchFailureKind = (error: unknown): AddressSearchFailure =
   return status === 429 || status === 503 ? 'limited' : 'unavailable'
 }
 
-export function useAddressSearchQuery({ query, enabled }: { query: string; enabled: boolean }) {
+export function useAddressSearchQuery({
+  query,
+  enabled,
+  mode = 'suggest',
+  focus = null,
+}: {
+  query: string
+  enabled: boolean
+  mode?: AddressSearchMode
+  /** Только для `search`: центр, к которому смещается выдача. */
+  focus?: AddressSearchFocus | null
+}) {
   const text = normalizeAddressSearchText(query)
   const locale = getActiveLocale()
+  const searchFocus = mode === 'search' ? normalizeAddressSearchFocus(focus) : null
+  const minLength = mode === 'search' ? ADDRESS_SEARCH_SUBMIT_MIN_LENGTH : ADDRESS_SEARCH_MIN_LENGTH
   return useQuery<AddressSearchResult[]>({
-    queryKey: queryKeys.routingAddressSearch(text, locale),
-    enabled: enabled && text.length >= ADDRESS_SEARCH_MIN_LENGTH,
-    // Повтор только по кнопке: автоповтор тратит общий бюджет и упирается в тот же лимит.
+    queryKey: queryKeys.routingAddressSearch(text, locale, mode, searchFocus),
+    enabled: enabled && text.length >= minLength,
+    // Повтор только по кнопке: автоповтор тратит общий бюджет и упирается в тот
+    // же лимит (единственный тихий повтор занятого слота — в `searchAddresses`).
     retry: false,
     // Офлайн запрос не встаёт на паузу (`online` молча оставил бы поле в
-    // «ничего не найдено»), а честно падает отказом сети. Фокус и возврат сети
-    // не перезапрашивают: запрос уходит только по вводу или кнопке.
+    // «ничего не найдено»), а честно падает отказом сети. Фокус, возврат сети и
+    // повторный монтаж не перезапрашивают: запрос уходит только по вводу,
+    // Enter или кнопке.
     networkMode: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+    refetchOnMount: false,
     staleTime: ADDRESS_SEARCH_STALE_TIME_MS,
     gcTime: ADDRESS_SEARCH_GC_TIME_MS,
-    queryFn: ({ signal }) => searchAddresses(text, locale, signal),
+    queryFn: ({ signal }) => searchAddresses(text, locale, { mode, focus: searchFocus, signal }),
   })
 }

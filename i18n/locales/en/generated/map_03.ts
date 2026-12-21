@@ -321,4 +321,10 @@ export const mapGenerated3 = {
   "addressSearch.kind.county": "County",
   "addressSearch.kind.region": "Region",
   "addressSearch.kind.country": "Country",
+  "addressSearch.submit.action": "Search",
+  "addressSearch.submit.hintKeyboard": "Press Enter to search",
+  "addressSearch.submit.hintTouch": "Tap “Search” to find the place",
+  "addressSearch.mapLookup.action": "Find “{{query}}” on the map",
+  "addressSearch.mapLookup.pending": "Looking for “{{query}}” on the map…",
+  "addressSearch.mapLookup.empty": "“{{query}}” was not found on the map. Change the query.",
 } as const

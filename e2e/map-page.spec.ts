@@ -623,11 +623,14 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
       });
       Object.defineProperty(window, 'qaMapLocationRequests', { get: () => requests });
     });
-    await page.route('https://nominatim.openstreetmap.org/search?*', (route) => route.fulfill({
-      json: [{
-        place_id: '3903', name: 'Kraków', lat: '50.0647', lon: '19.945',
-        display_name: 'Kraków, Polska', type: 'city', address: { city: 'Kraków' },
-      }],
+    // #4449: поиск города — свой шлюз адресного поиска, не публичный Nominatim.
+    await page.route('**/api/routing/address-search/**', (route) => route.fulfill({
+      json: {
+        results: [{
+          label: 'Kraków, Polska', name: 'Kraków', street: null, locality: null, country_code: 'PL',
+          layer: 'city', category: 'place=city', lat: 50.0647, lng: 19.945,
+        }],
+      },
     }));
 
     await gotoMapWithRecovery(page);

@@ -18,7 +18,11 @@ jest.mock('@/components/UserPoints/UserPointsMap', () => {
   return { UserPointsMap: () => <View testID="mock-userpoints-map" /> };
 });
 
-jest.mock('@/api/external/nominatim', () => ({ nominatimSearch: jest.fn() }));
+// #4449: геокод поиска идёт в свой шлюз; сеть в этих тестах не нужна.
+jest.mock('@/api/addressSearch', () => ({
+  ...jest.requireActual('@/api/addressSearch'),
+  searchAddresses: jest.fn(),
+}));
 
 const { PointsListGrid } = require('@/components/UserPoints/PointsListGrid');
 

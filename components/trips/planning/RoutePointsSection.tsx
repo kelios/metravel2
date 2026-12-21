@@ -110,6 +110,12 @@ export default function RoutePointsSection({
   onOpenAddPoint,
   onCancelAddPoint,
 }: Props) {
+  // #4449: явный поиск смещается к последней точке маршрута с координатами.
+  // Домен поездки хранит `[lng, lat]`, поиск ждёт `{ lat, lng }`.
+  const searchFocus = React.useMemo(() => {
+    const last = [...route].reverse().find((point) => point.coordinates)?.coordinates
+    return last ? { lat: last[1], lng: last[0] } : null
+  }, [route])
   const renderRoutePointList = (withEditorSlot: boolean) => (
     <RouteDayGroups
       route={route}
@@ -142,6 +148,7 @@ export default function RoutePointsSection({
           placeholder={i18nT('trips:components.trips.planning.RouteBuilder.nayti_mesto_po_nazvaniyu_ili_adresu_fa7745e0')}
           enableCoordinateInput
           dense
+          focus={searchFocus}
         />
       }
       colors={colors}

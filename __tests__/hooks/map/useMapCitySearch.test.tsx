@@ -1,25 +1,37 @@
 import React from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query'
-import { nominatimSearch } from '@/api/external/nominatim'
+import { apiClient } from '@/api/client'
+import type { AddressSearchResult } from '@/api/addressSearch'
 import { resolveMapCity, useMapCitySearch } from '@/hooks/map/useMapCitySearch'
 import { useMapDataController } from '@/hooks/map/useMapDataController'
-import { useLocationSearchQuery, type LocationSearchResult } from '@/api/geoQueries'
 import type { MapFilterValues } from '@/utils/mapFiltersStorage'
 import { i18n } from '@/i18n'
 
-jest.mock('@/api/external/nominatim', () => ({ nominatimSearch: jest.fn() }))
+// #4449: поиск города идёт в свой шлюз `POST /api/routing/address-search/`.
+jest.mock('@/api/client', () => ({ apiClient: { request: jest.fn() } }))
 jest.mock('@/utils/mapAnalytics', () => ({ trackMapPlaceSearch: jest.fn() }))
 jest.mock('@/hooks/map/useMapTravels', () => ({
   useMapTravels: () => ({ radiusSearchStatus: 'empty', refetch: jest.fn() }),
 }))
 
-const search = jest.mocked(nominatimSearch)
-const city: LocationSearchResult = {
-  place_id: 'nesvizh', name: 'Несвиж', display_name: 'Несвиж, Минская область, Беларусь',
-  type: 'town', lat: '53.218', lon: '26.677', address: { town: 'Несвиж', country: 'Беларусь' },
+type GatewayItem = {
+  label: string; name: string; street: string | null; locality: string | null; country_code: string | null
+  layer: string | null; category: string | null; lat: number; lng: number
 }
-const response = (data: LocationSearchResult[]) => ({ ok: true, json: async () => data }) as Response
+const search = jest.mocked(apiClient.request)
+const city: GatewayItem = {
+  label: 'Несвиж, Беларусь', name: 'Несвиж', street: null, locality: null, country_code: 'BY',
+  layer: 'city', category: 'place=town', lat: 53.218, lng: 26.677,
+}
+const response = (results: GatewayItem[]) => ({ results })
+const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), { status })
+const parsed = (item: GatewayItem, id = '0'): AddressSearchResult => ({
+  id, label: item.label, name: item.name, street: item.street, locality: item.locality,
+  countryCode: item.country_code, layer: item.layer, category: item.category, lat: item.lat, lng: item.lng,
+})
+const requestBody = (call: number) => JSON.parse(String((search.mock.calls[call][1] as RequestInit).body))
+const requestSignal = (call: number) => (search.mock.calls[call][1] as RequestInit | undefined)?.signal
 const wrapper = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
   return ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -34,16 +46,16 @@ afterEach(() => jest.restoreAllMocks())
 
 describe('verified city recovery', () => {
 
-  it('accepts a settlement and an administrative settlement with matching locality metadata', () => {
-    expect(resolveMapCity(city)).toEqual(expect.objectContaining({ lat: 53.218, lng: 26.677, label: city.display_name }))
-    expect(resolveMapCity({ ...city, type: 'administrative', address: { city: 'Несвиж' } })).not.toBeNull()
-  })
+  it.each(['place=city', 'place=town', 'place=village', 'place=hamlet', 'place=municipality'])(
+    'accepts the settlement object itself (%s)', category => {
+      expect(resolveMapCity(parsed({ ...city, category, layer: 'house' })))
+        .toEqual(expect.objectContaining({ lat: 53.218, lng: 26.677, label: 'Несвиж, Беларусь' }))
+    },
+  )
 
-  it('accepts official legacy JSON settlement output without a name field', () => {
-    expect(resolveMapCity({
-      place_id: 'london', display_name: 'London, Greater London, England, United Kingdom',
-      type: 'city', lat: '51.5073219', lon: '-0.1276474', address: { city: 'London' },
-    })).toEqual(expect.objectContaining({ lat: 51.5073219, lng: -0.1276474 }))
+  it('accepts a city-level administrative boundary and a city layer without a category', () => {
+    expect(resolveMapCity(parsed({ ...city, category: 'boundary=administrative', layer: 'city' }))).not.toBeNull()
+    expect(resolveMapCity(parsed({ ...city, category: null, layer: 'city' }))).not.toBeNull()
   })
 
   it('requires an explicit lookup before contacting the external geocoder', async () => {
@@ -68,7 +80,7 @@ describe('verified city recovery', () => {
   })
 
   it('does not restart a failed request when connectivity returns', async () => {
-    search.mockResolvedValue({ ok: false } as Response)
+    search.mockRejectedValue(httpError(502))
     const { result } = await renderHook(() => useMapCitySearch({ query: 'Несвиж', enabled: true, onSelect: jest.fn() }), { wrapper: wrapper() })
     await act(() => result.current.request())
     await waitFor(() => expect(result.current.status).toBe('error'))
@@ -103,34 +115,6 @@ describe('verified city recovery', () => {
     }
   })
 
-  it('preserves background reconnect defaults for existing canonical geocoder consumers', async () => {
-    search.mockResolvedValue(response([city]))
-    const { result } = await renderHook(() => useLocationSearchQuery({ query: 'Несвиж' }), { wrapper: wrapper() })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    clock += 11 * 60 * 1000
-    await act(async () => {
-      onlineManager.setOnline(false)
-      onlineManager.setOnline(true)
-      await new Promise(resolve => setTimeout(resolve, 0))
-    })
-    await waitFor(() => expect(search).toHaveBeenCalledTimes(2))
-  })
-
-  it('preserves the default canonical offline queue for callers without the opt-in', async () => {
-    onlineManager.setOnline(false)
-    search.mockResolvedValue(response([city]))
-    try {
-      const { result } = await renderHook(() => useLocationSearchQuery({ query: 'Несвиж' }), { wrapper: wrapper() })
-      await waitFor(() => expect(result.current.fetchStatus).toBe('paused'))
-      expect(search).not.toHaveBeenCalled()
-      await act(() => onlineManager.setOnline(true))
-      await waitFor(() => expect(result.current.isSuccess).toBe(true))
-      expect(search).toHaveBeenCalledTimes(1)
-    } finally {
-      onlineManager.setOnline(true)
-    }
-  })
-
   it('reacts to a locale change by disarming without requesting the new language', async () => {
     search.mockResolvedValue(response([city]))
     const { result } = await renderHook(() => useMapCitySearch({ query: 'Несвиж', enabled: true, onSelect: jest.fn() }), { wrapper: wrapper() })
@@ -144,32 +128,33 @@ describe('verified city recovery', () => {
       clock += 1000
       await act(() => result.current.request())
       await waitFor(() => expect(search).toHaveBeenCalledTimes(2))
-      expect(search.mock.calls[1][0].acceptLanguage).toBe('en')
+      expect(requestBody(1)).toEqual({ text: 'Несвиж', lang: 'en', mode: 'search' })
     } finally {
       await act(async () => { await i18n.changeLanguage('ru') })
     }
   })
 
   it.each([
-    { lat: '' }, { lat: ' ' }, { lat: 'NaN' }, { lat: '91' }, { lon: '181' }, { lon: '26wrong' },
-    { type: 'castle', name: 'Замок' }, { name: 'Замок' }, { address: {} }, { display_name: '' },
+    { lat: Number.NaN }, { lat: 91 }, { lng: 181 },
+    { category: 'tourism=museum', layer: 'house' }, { category: 'highway=residential', layer: 'street' },
+    { category: 'boundary=administrative', layer: 'county' }, { category: null, layer: null }, { label: ' ' },
   ])('rejects invalid coordinates, POI or absent settlement identity: %o', change => {
-    expect(resolveMapCity({ ...city, ...change })).toBeNull()
+    expect(resolveMapCity(parsed({ ...city, ...change }))).toBeNull()
   })
 
-  it('uses canonical locale-aware transport/default limit and moves only on explicit selection', async () => {
+  it('posts the query to the own gateway in the active locale and moves only on explicit selection', async () => {
     search.mockResolvedValue(response([city]))
     const onSelect = jest.fn()
     const { result } = await renderHook(() => useMapCitySearch({ query: ' Несвиж ', enabled: true, onSelect }), { wrapper: wrapper() })
     await act(() => result.current.request())
     await waitFor(() => expect(result.current.results).toHaveLength(1))
-    expect(search).toHaveBeenCalledWith(
-      expect.objectContaining({ q: 'Несвиж', limit: 7, addressdetails: 1, acceptLanguage: 'ru' }),
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    )
+    expect(search).toHaveBeenCalledWith('/routing/address-search/', expect.objectContaining({
+      method: 'POST', skipAuth: true, signal: expect.any(AbortSignal),
+    }))
+    expect(requestBody(0)).toEqual({ text: 'Несвиж', lang: 'ru', mode: 'search' })
     expect(onSelect).not.toHaveBeenCalled()
     await act(() => result.current.select(result.current.results[0]))
-    expect(onSelect).toHaveBeenCalledWith({ lat: 53.218, lng: 26.677, label: 'Несвиж, Минская область, Беларусь' })
+    expect(onSelect).toHaveBeenCalledWith({ lat: 53.218, lng: 26.677, label: 'Несвиж, Беларусь' })
   })
 
   it.each([['Несвиж', false], ['Не', true]])('does not query outside current empty recovery (%s, %s)', async (query, enabled) => {
@@ -179,8 +164,19 @@ describe('verified city recovery', () => {
     expect(search).not.toHaveBeenCalled()
   })
 
+  it.each([[429, 'limited'], [503, 'limited'], [502, 'unavailable']] as const)(
+    'reports gateway %s as a %s failure, not as an empty result', async (status, failure) => {
+      search.mockRejectedValueOnce(httpError(status))
+      const { result } = await renderHook(() => useMapCitySearch({ query: 'Несвиж', enabled: true, onSelect: jest.fn() }), { wrapper: wrapper() })
+      await act(() => result.current.request())
+      await waitFor(() => expect(result.current.status).toBe('error'))
+      expect(result.current.failure).toBe(failure)
+      expect(result.current.results).toEqual([])
+    },
+  )
+
   it('retains no-city as settled absence and offers retry after a real geocoder failure', async () => {
-    search.mockResolvedValueOnce({ ok: false } as Response).mockResolvedValueOnce(response([]))
+    search.mockRejectedValueOnce(httpError(502)).mockResolvedValueOnce(response([]))
     const { result } = await renderHook(() => useMapCitySearch({ query: 'Несвиж', enabled: true, onSelect: jest.fn() }), { wrapper: wrapper() })
     await act(() => result.current.request())
     await waitFor(() => expect(result.current.status).toBe('error'))
@@ -217,7 +213,7 @@ describe('verified city recovery', () => {
   })
 
   it('ignores a late previous-query response after an edit', async () => {
-    let finishPrevious!: (value: Response) => void
+    let finishPrevious!: (value: unknown) => void
     search.mockImplementationOnce(() => new Promise(resolve => { finishPrevious = resolve }))
       .mockResolvedValueOnce(response([]))
     const { result, rerender } = await renderHook(props => useMapCitySearch({ ...props, onSelect: jest.fn() }), {
@@ -226,7 +222,7 @@ describe('verified city recovery', () => {
     await act(() => result.current.request())
     await waitFor(() => expect(search).toHaveBeenCalledTimes(1))
     expect(result.current.status).toBe('pending')
-    const signal = search.mock.calls[0][1]?.signal
+    const signal = requestSignal(0)
     await rerender({ query: 'Гродно', enabled: true })
     expect(result.current.status).toBe('idle')
     expect(signal?.aborted).toBe(true)

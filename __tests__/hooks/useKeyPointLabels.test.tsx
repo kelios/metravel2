@@ -7,7 +7,7 @@ import { renderHook, waitFor } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 
 jest.mock('@/api/geoQueries', () => ({ reverseGeocodePoint: jest.fn() }))
-jest.mock('@/api/external/nominatim', () => ({ nominatimReverse: jest.fn(), nominatimSearch: jest.fn() }))
+jest.mock('@/api/external/nominatim', () => ({ nominatimReverse: jest.fn() }))
 jest.mock('@/api/external/bigdatacloud', () => ({ bigDataCloudReverse: jest.fn() }))
 jest.mock('@/api/external/overpass', () => ({ overpassQuery: jest.fn(async () => ({ ok: false })) }))
 

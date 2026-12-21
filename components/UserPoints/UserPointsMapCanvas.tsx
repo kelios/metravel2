@@ -10,7 +10,8 @@ import type { ImportedPoint } from '@/types/userPoints'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 
 import type { PointsListStyles } from './types'
-import type { UserPointsSearchMarker } from './useUserPointsGeocode'
+import type { UserPointsGeocodeState, UserPointsSearchMarker } from './useUserPointsGeocode'
+import { UserPointsGeocodeNotice } from './UserPointsGeocodeNotice'
 
 type Props = {
   styles: PointsListStyles
@@ -18,6 +19,8 @@ type Props = {
   points: ImportedPoint[]
   currentLocation: { lat: number; lng: number } | null
   searchMarker: UserPointsSearchMarker | null
+  /** Поиск места на карте по явному действию и его отказ (#4449). */
+  geocode?: UserPointsGeocodeState
   routeLines: Array<{ id: number; line: Array<[number, number]> }>
   activePointId?: number | null
   pendingMarker: { lat: number; lng: number } | null
@@ -38,6 +41,7 @@ export const UserPointsMapCanvas: React.FC<Props> = ({
   points,
   currentLocation,
   searchMarker,
+  geocode,
   routeLines,
   activePointId,
   pendingMarker,
@@ -73,5 +77,7 @@ export const UserPointsMapCanvas: React.FC<Props> = ({
       disabled={isLocating}
       style={[styles.locateFab, isLocating && styles.locateFabDisabled]}
     />
+
+    {geocode ? <UserPointsGeocodeNotice geocode={geocode} /> : null}
   </View>
 )

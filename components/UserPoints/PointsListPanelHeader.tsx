@@ -15,6 +15,8 @@ type Props = {
   themedColors: { text: string; textMuted: string; textOnPrimary: string }
   searchQuery: string
   onSearch: (text: string) => void
+  /** Enter в поле: найти запрос на карте, если в коллекции его нет (#4449). */
+  onSearchSubmit?: () => void
   onOpenActions?: () => void
   hasFilters: boolean
   onResetFilters: () => void
@@ -38,6 +40,7 @@ export const PointsListPanelHeader: React.FC<Props> = ({
   themedColors,
   searchQuery,
   onSearch,
+  onSearchSubmit,
   onOpenActions,
   hasFilters,
   onResetFilters,
@@ -55,6 +58,8 @@ export const PointsListPanelHeader: React.FC<Props> = ({
         style={localStyles.listSearchInput}
         value={searchQuery}
         onChangeText={onSearch}
+        onSubmitEditing={onSearchSubmit}
+        returnKeyType="search"
         placeholder={i18nT('map:components.UserPoints.PointsListGrid.poisk_po_nazvaniyu_adresu_opisaniyu_i_kategorii_bd6ebf74')}
         placeholderTextColor={themedColors.textMuted}
         accessibilityLabel={i18nT('map:components.UserPoints.PointsListGrid.poisk_po_nazvaniyu_adresu_opisaniyu_i_kategorii_bd6ebf74')}

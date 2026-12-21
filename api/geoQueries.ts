@@ -4,10 +4,10 @@ import { getActiveQueryClient } from '@/api/activeQueryClient'
 import { queryKeys } from '@/api/queryKeys'
 import { createOptimizedQueryClient } from '@/utils/reactQueryConfig'
 import { bigDataCloudReverse } from '@/api/external/bigdatacloud'
-import { nominatimReverse, nominatimSearch } from '@/api/external/nominatim'
+import { nominatimReverse } from '@/api/external/nominatim'
 import { overpassQuery } from '@/api/external/overpass'
 import { buildGeocodeParts } from '@/utils/geocodeHelpers'
-import { getActiveLocale, getActiveLocaleDefinition, translate as i18nT } from '@/i18n'
+import { getActiveLocale, getActiveLocaleDefinition } from '@/i18n'
 
 // Geo data changes rarely — keep results warm for 10 minutes.
 const GEO_STALE_TIME_MS = 10 * 60 * 1000
@@ -22,10 +22,12 @@ const getNominatimLocaleOptions = () => {
 }
 
 /**
- * Ответ Nominatim `/search?addressdetails=1`. Помимо страны и населённого
- * пункта отдаёт имя объекта (`name`) и ключи объекта в `address` — именно на
- * них держится имя точки в `buildGeocodeParts` (#1736; форма снята пробой
- * живого API 03.09.2026).
+ * Место, выбранное в поиске мастера статьи и заметки (`LocationSearchInput`).
+ * Форма исторически повторяет ответ Nominatim `/search?addressdetails=1`
+ * (#1736): `buildGeocodeParts` берёт имя точки из `name`, а `matchCountryId` —
+ * страну из `address`. С #4449 прямого поиска Nominatim нет: место собирает
+ * адаптер `components/travel/locationSearchPlace.ts` из подсказки шлюза
+ * `POST /api/routing/address-search/` и обратного геокода выбранной точки.
  */
 export interface LocationSearchResult {
   place_id: string
@@ -97,54 +99,10 @@ export interface BigDataCloudReverseResult {
  */
 export type ReverseGeocodePointResult = ReverseGeocodeResult & BigDataCloudReverseResult
 
-interface UseLocationSearchQueryArgs {
-  query: string
-  enabled?: boolean
-  limit?: number
-  /** Keep explicit search intent from being repeated by observer lifecycle events. */
-  userInitiatedOnly?: boolean
-}
-
 interface UseReverseGeocodeQueryArgs {
   lat: number | null | undefined
   lng: number | null | undefined
   enabled?: boolean
-}
-
-/**
- * Location search via Nominatim. The query passed here should already be the
- * debounced value — debounce belongs to the input component, not the cache key.
- */
-export function useLocationSearchQuery({ query, enabled = true, limit = 7, userInitiatedOnly = false }: UseLocationSearchQueryArgs) {
-  const trimmed = query.trim()
-  const locale = getActiveLocale()
-
-  return useQuery<LocationSearchResult[]>({
-    queryKey: queryKeys.locationSearch(trimmed, locale),
-    enabled: enabled && trimmed.length >= 3,
-    retry: false,
-    ...(userInitiatedOnly ? {
-      networkMode: 'always' as const,
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-    } : {}),
-    staleTime: GEO_STALE_TIME_MS,
-    gcTime: GEO_GC_TIME_MS,
-    queryFn: async ({ signal }) => {
-      const locale = getNominatimLocaleOptions()
-      const response = await nominatimSearch(
-        { q: trimmed, limit, addressdetails: 1, acceptLanguage: locale.language },
-        { signal, headers: locale.headers },
-      )
-      if (!response.ok) throw new Error(i18nT('errorsStatic:api.geo.searchFailed'))
-      const data: unknown = await response.json()
-      if (!Array.isArray(data)) return []
-      return (data as LocationSearchResult[]).filter(
-        (item): item is LocationSearchResult => !!item && typeof item.display_name === 'string',
-      )
-    },
-  })
 }
 
 type ReverseGeocodeKey = ReturnType<typeof queryKeys.reverseGeocode>

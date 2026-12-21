@@ -72,24 +72,34 @@ test.describe('User points', () => {
     await page.route('**/proxy/tiles/osm/**', routeTile);
   }
 
-  async function installNominatimMock(page: any, result?: { lat: number; lon: number; display_name?: string }) {
-    const payload = result
+  // #4449: геокод поиска «Моих точек» — свой шлюз адресного поиска, не Nominatim.
+  async function installAddressSearchMock(page: any, result?: { lat: number; lng: number; label?: string }) {
+    const results = result
       ? [
           {
-            lat: String(result.lat),
-            lon: String(result.lon),
-            display_name: String(result.display_name ?? 'Search result'),
+            label: String(result.label ?? 'Search result'),
+            name: String(result.label ?? 'Search result').split(',')[0],
+            street: null,
+            locality: null,
+            country_code: null,
+            layer: 'city',
+            category: 'place=city',
+            lat: result.lat,
+            lng: result.lng,
           },
         ]
       : [];
 
-    await page.route('**://nominatim.openstreetmap.org/search**', async (route: any) => {
+    const bodies: Array<Record<string, unknown>> = [];
+    await page.route('**/api/routing/address-search/**', async (route: any) => {
+      bodies.push(route.request().postDataJSON());
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ results }),
       });
     });
+    return bodies;
   }
 
   test('renders map tiles on /userpoints and shows search + recommendations in list panel', async ({ page }) => {
@@ -360,7 +370,7 @@ test.describe('User points', () => {
     });
 
     await installTileMock(page);
-    await installNominatimMock(page, { lat: 52.2297, lon: 21.0122, display_name: 'Warsaw, Poland' });
+    const searchBodies = await installAddressSearchMock(page, { lat: 52.2297, lng: 21.0122, label: 'Warsaw, Poland' });
     await installUserPointsApiMock(page);
 
     await openUserPoints(page);
@@ -371,11 +381,14 @@ test.describe('User points', () => {
     const searchBox = page.getByTestId('userpoints-list-search');
     await searchBox.fill('Warsaw');
 
-    // Wait for debounce + fetch.
+    // #4449: по вводу место на карте не ищется — только по явному действию.
     await page.waitForTimeout(900);
+    expect(searchBodies).toEqual([]);
+    await searchBox.press('Enter');
 
     // Search marker should appear even though points list is empty.
     await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1, { timeout: 30_000 });
+    expect(searchBodies).toEqual([expect.objectContaining({ text: 'Warsaw', mode: 'search' })]);
   });
 
   async function installUserPointsApiMock(page: any) {

@@ -147,8 +147,9 @@ export const PointsListGrid: React.FC<{
   const [mobileTab, setMobileTab] = React.useState<'map' | 'list' | 'filters'>('map')
   const [mapUiApi, setMapUiApi] = React.useState<MapUiApi | null>(null)
   const didInitialFitRef = React.useRef(false)
-  const searchMarker = useUserPointsGeocode({
+  const geocode = useUserPointsGeocode({
     appliedSearchQuery,
+    searchQuery,
     filteredPoints,
     isSearching,
     mapUiApi,
@@ -199,7 +200,8 @@ export const PointsListGrid: React.FC<{
       colors={colors}
       points={filteredPoints}
       currentLocation={currentLocation}
-      searchMarker={searchMarker}
+      searchMarker={geocode.marker}
+      geocode={geocode}
       routeLines={recommendedRouteLines}
       activePointId={activePointId}
       pendingMarker={showManualAdd ? manualCoords : null}
@@ -262,6 +264,7 @@ export const PointsListGrid: React.FC<{
         themedColors={themedColors}
         searchQuery={searchQuery}
         onSearch={onSearch}
+        onSearchSubmit={geocode.request}
         onOpenActions={onOpenActions}
         hasFilters={hasFilters}
         onResetFilters={onResetFilters}
@@ -284,6 +287,7 @@ export const PointsListGrid: React.FC<{
       onRefreshRecommendations,
       onResetFilters,
       onSearch,
+      geocode.request,
       searchQuery,
       showingRecommendations,
       themedColors,

@@ -10,8 +10,9 @@ import { makeFiltersContext } from '@/__tests__/utils/makeFiltersContext';
 
 // All mocks must be at the top
 // #3567: «Откуда едем» в панели ищет город через геокодер; здесь он не нужен.
-jest.mock('@/api/geoQueries', () => ({
-  useLocationSearchQuery: () => ({ data: [], isFetching: false, isPending: false, isError: false, refetch: jest.fn() }),
+jest.mock('@/api/addressSearch', () => ({
+  ...jest.requireActual('@/api/addressSearch'),
+  useAddressSearchQuery: () => ({ data: [], error: null, isFetching: false, isPending: false, isError: false, refetch: jest.fn() }),
 }))
 
 jest.mock('@/hooks/useTheme', () => ({

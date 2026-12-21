@@ -64,7 +64,6 @@ export const errorsStaticResources = {
   "api.client.fileUploadFailed": "File download error",
   "api.client.uploadNetworkError": "Network error while loading",
   "api.client.uploadTimeout": "Load time exceeded",
-  "api.geo.searchFailed": "Search error",
   "api.messages.deletedUser": "Remote user",
   "api.messages.userFallback": "User",
   "api.messages.authRequired": "You must be logged in to send messages.",

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import AddressSearch, { ADDRESS_SEARCH_FIELD_HEIGHT, type AddressDraft } from '@/components/MapPage/AddressSearch';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import type { MapRouteAddressSelect } from '@/context/MapFiltersContext';
+import type { LatLng } from '@/types/coordinates';
 import MapIcon from './MapIcon';
 import IconButton, { ICON_BUTTON_TOUCH_TARGET_BY_SIZE } from '@/components/ui/IconButton';
 import { translate as i18nT } from '@/i18n'
@@ -24,6 +25,8 @@ interface RouteBuilderProps {
   compact?: boolean;
   addressDrafts?: RouteAddressDrafts;
   inlineAddressResults?: boolean;
+  /** #4449: центр смещения явного поиска — уже выбранная точка маршрута. */
+  searchFocus?: LatLng | null;
 }
 
 const RouteBuilder: React.FC<RouteBuilderProps> = ({
@@ -37,6 +40,7 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
   compact = false,
   addressDrafts,
   inlineAddressResults = false,
+  searchFocus = null,
 }) => {
   const colors = useThemedColors();
   const styles = useMemo(() => getStyles(colors, compact), [colors, compact]);
@@ -92,6 +96,7 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
               onClear={() => onAddressClear?.(true)}
               dense={compact}
               inlineResults={inlineAddressResults}
+              focus={searchFocus}
             />
           </View>
         </View>
@@ -116,6 +121,7 @@ const RouteBuilder: React.FC<RouteBuilderProps> = ({
                   onClear={() => onAddressClear?.(false)}
                   dense={compact}
                   inlineResults={inlineAddressResults}
+                  focus={searchFocus}
                 />
               </View>
             </View>

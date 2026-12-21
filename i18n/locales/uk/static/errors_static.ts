@@ -64,7 +64,6 @@ export const errorsStaticResources = {
   "api.client.fileUploadFailed": "Помилка завантаження файлу",
   "api.client.uploadNetworkError": "Помилка мережі під час завантаження",
   "api.client.uploadTimeout": "Перевищено час завантаження",
-  "api.geo.searchFailed": "Помилка пошуку",
   "api.messages.deletedUser": "Віддалений користувач",
   "api.messages.userFallback": "Користувач",
   "api.messages.authRequired": "Для відправки повідомлень необхідно авторизуватись",

@@ -1,12 +1,9 @@
 const BASE = 'https://nominatim.openstreetmap.org';
 
-export interface NominatimSearchParams {
-  q: string;
-  limit?: number;
-  addressdetails?: 0 | 1;
-  acceptLanguage?: string;
-  countrycodes?: string;
-}
+// #4449: прямого поиска (`/search`) здесь нет и быть не должно. Правила OSMF
+// запрещают клиентское автодополнение на публичном экземпляре; поиск по вводу
+// идёт через свой шлюз `api/addressSearch.ts` (`POST /api/routing/address-search/`).
+// Обратный геокод по действию пользователя правилами разрешён и остаётся.
 
 export interface NominatimReverseParams {
   lat: number;
@@ -25,21 +22,6 @@ export interface NominatimRequestInit {
 
 function applyDefaultHeaders(headers?: HeadersInit): HeadersInit {
   return { Accept: 'application/json', ...(headers ?? {}) };
-}
-
-export function nominatimSearch(
-  params: NominatimSearchParams,
-  init: NominatimRequestInit = {},
-): Promise<Response> {
-  const search = new URLSearchParams({ format: 'json', q: params.q });
-  if (params.limit != null) search.set('limit', String(params.limit));
-  if (params.addressdetails != null) search.set('addressdetails', String(params.addressdetails));
-  if (params.countrycodes) search.set('countrycodes', params.countrycodes);
-  if (params.acceptLanguage) search.set('accept-language', params.acceptLanguage);
-  return fetch(`${BASE}/search?${search.toString()}`, {
-    headers: applyDefaultHeaders(init.headers),
-    signal: init.signal,
-  });
 }
 
 export function nominatimReverse(

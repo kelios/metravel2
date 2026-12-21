@@ -13,19 +13,20 @@ import {
 
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import {
-  ADDRESS_SEARCH_MIN_LENGTH,
-  addressSearchFailureKind,
-  useAddressSearchQuery,
-  type AddressSearchResult,
-} from '@/api/addressSearch'
+import { ADDRESS_SEARCH_MIN_LENGTH, type AddressSearchResult } from '@/api/addressSearch'
+import { useAddressLookup } from '@/hooks/useAddressLookup'
 import type { LatLng } from '@/types/coordinates'
 import { CoordinateConverter } from '@/utils/coordinateConverter'
 import MapIcon from './MapIcon'
 import IconButton from '@/components/ui/IconButton'
-import { getActiveLocale, translatePlural, translate as i18nT } from '@/i18n'
-import { regionDisplayName } from '@/utils/countryDisplayName'
+import { translatePlural, translate as i18nT } from '@/i18n'
 import { addressSearchKindLabel } from './addressSearchKind'
+import {
+  addressSearchFailureMessage,
+  addressSearchResultDetails,
+  addressSearchSubmitHint,
+  ADDRESS_SEARCH_OSM_ATTRIBUTION,
+} from './addressSearchPresentation'
 import { searchInputAccessibilityProps, webAccessibilityProps, webViewKeyboardProps } from '@/utils/webProps'
 
 
@@ -35,21 +36,6 @@ const MIN_QUERY_LENGTH = ADDRESS_SEARCH_MIN_LENGTH
 const SEARCH_DEBOUNCE_MS = 500
 const RESULTS_MAX_HEIGHT = 200
 export const ADDRESS_SEARCH_FIELD_HEIGHT = 44
-// Данные подсказок — OpenStreetMap (ODbL): подпись правообладателя у списка,
-// формулировка провайдера и потому не переводится.
-const OSM_ATTRIBUTION_TEXT = '© OpenStreetMap contributors'
-
-const FAILURE_MESSAGE_KEYS = {
-  connection: 'map:components.MapPage.AddressSearch.ne_udalos_vypolnit_poisk_proverte_soedinenie_d006a955',
-  limited: 'map:addressSearch.failure.limited',
-  unavailable: 'map:addressSearch.failure.unavailable',
-} as const
-
-/** Вторая строка подсказки: улица отдельно от названия, затем место и страна. */
-function resultDetails(result: AddressSearchResult): string {
-  const country = result.countryCode ? regionDisplayName(result.countryCode, getActiveLocale()) : null
-  return [result.street, result.locality, country].filter(Boolean).join(', ')
-}
 
 const BELARUS_BBOX = { latMin: 50, latMax: 57.5, lngMin: 22, lngMax: 33.5 }
 
@@ -107,6 +93,8 @@ interface AddressSearchProps {
   draft?: AddressDraft
   inlineResults?: boolean
   testID?: string
+  /** Центр, к которому смещается выдача явного поиска (`search`, #4449). */
+  focus?: LatLng | null
 }
 
 export type AddressDraft = {
@@ -126,6 +114,7 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
   draft: webDraft,
   inlineResults = false,
   testID,
+  focus = null,
 }) => {
   const isWeb = Platform.OS === 'web'
   const draft = isWeb ? webDraft : undefined
@@ -144,18 +133,22 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
   const colors = useThemedColors()
   const styles = useMemo(() => getStyles(colors, dense), [colors, dense])
 
-  // #4118: подсказки «Старт/Финиш» карты и форм точки поездки — только свой
-  // шлюз `POST /api/routing/address-search/` (#4320); публичный Nominatim для
-  // автодополнения запрещён, запасного пути на него нет. Ключ кэша общий для
-  // всех полей и держит локаль интерфейса, так что одинаковый запрос из двух
-  // полей уходит один раз, а смена языка не отдаёт чужие подписи.
-  const {
-    data: results = [],
-    isFetching: loading,
-    isError,
-    error,
-    refetch,
-  } = useAddressSearchQuery({ query: debouncedQuery, enabled: searchEnabled && (!isWeb || isCurrentQuery) })
+  // #4118/#4449: подсказки «Старт/Финиш» карты и форм точки поездки — только
+  // свой шлюз `POST /api/routing/address-search/`; публичный Nominatim для
+  // автодополнения запрещён, запасного пути на него нет. На лету — Photon и
+  // только без кириллицы; Enter без активного варианта и «Найти» — один явный
+  // поиск (`search`, Nominatim) для любой письменности (`useAddressLookup`).
+  // Ключ кэша общий для всех полей и держит локаль интерфейса.
+  const lookup = useAddressLookup({
+    query,
+    liveQuery: debouncedQuery,
+    liveEnabled: searchEnabled && (!isWeb || isCurrentQuery),
+    // Native держит прежний список, пока дебаунс не догнал ввод (без мигания).
+    requireCurrentLive: isWeb,
+    focus,
+  })
+  const { results, loading, isError, error } = lookup
+  const searchShown = lookup.mode === 'search'
 
   const handleQueryChange = useCallback((text: string) => {
     if (draft) draft.onChange(text === value ? null : text)
@@ -206,14 +199,25 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
     return true
   }, [closeResults, confirmAddress, enableCoordinateInput, isWeb, onAddressSelect, query])
 
+  const submitLookup = lookup.submit
+  const handleSubmit = useCallback(() => {
+    if (trySubmitCoords()) return
+    if (!submitLookup()) return
+    setLookupRequested(true)
+    setShowResults(true)
+    setActiveResultId(undefined)
+  }, [submitLookup, trySubmitCoords])
+
   useEffect(() => {
     setLocalQuery(value)
     setLookupRequested(false)
     closeResults()
   }, [closeResults, value])
 
-  const hasResults = searchEnabled && isCurrentQuery && !isError && results.length > 0
-  const nativeResultsAvailable = searchEnabled && trimmedQuery.length >= MIN_QUERY_LENGTH && results.length > 0
+  // Ответ явного поиска относится к тексту поля, а не к задебаунсенному вводу.
+  const isShownQuery = searchShown || isCurrentQuery
+  const hasResults = searchEnabled && isShownQuery && !isError && results.length > 0
+  const nativeResultsAvailable = searchEnabled && results.length > 0
   const expanded = showResults && (isWeb ? hasResults : results.length > 0)
   const activeIndex = isWeb && expanded ? results.findIndex(item => item.id === activeResultId) : -1
   const activeOptionId = activeIndex < 0 ? undefined : `${listId}-${activeResultId}`
@@ -258,24 +262,27 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
     }
   }
 
-  const showErrorState =
-    (!isWeb || (showResults && isCurrentQuery)) &&
-    !loading &&
-    isError &&
-    searchEnabled &&
-    trimmedQuery.length >= MIN_QUERY_LENGTH
+  const showErrorState = (!isWeb || showResults) && !loading && isError && searchEnabled
   const showEmptyState =
-    (!isWeb || (showResults && isCurrentQuery)) &&
+    (!isWeb || (showResults && isShownQuery)) &&
     !loading &&
-    !isError &&
     searchEnabled &&
-    trimmedQuery.length >= MIN_QUERY_LENGTH &&
+    lookup.settled &&
     results.length === 0
+  // Кириллица без Enter (подсказок на лету нет) или пустые подсказки на
+  // латинице: явный поиск может найти то, чего нет в подсказках.
+  const showSubmitHint =
+    !loading && !isError && searchEnabled &&
+    (lookup.awaitingSubmit || (showEmptyState && !searchShown))
   const showMinCharsHint =
     !loading &&
     searchEnabled &&
+    !lookup.awaitingSubmit &&
+    !searchShown &&
     query.trim().length > 0 &&
     query.trim().length < MIN_QUERY_LENGTH
+  // Только пока пользователь правит поле: подтверждённый адрес искать нечего.
+  const showSubmitButton = searchEnabled && lookup.canSubmit && !loading && !searchShown
 
   return (
     <View
@@ -302,7 +309,9 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
           onFocus={() => { if (isWeb || nativeResultsAvailable) setShowResults(true) }}
-          onSubmitEditing={trySubmitCoords}
+          onSubmitEditing={handleSubmit}
+          // Web: фокус остаётся в поле, чтобы стрелки шли по ответу поиска.
+          {...(isWeb ? { blurOnSubmit: false } : null)}
           accessibilityLabel={placeholder}
           {...searchInputAccessibilityProps({ expanded, listId, activeOptionId })}
           returnKeyType="search"
@@ -310,6 +319,17 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
 
         {loading && (
           <ActivityIndicator size="small" color={colors.primaryDark} style={styles.loader} />
+        )}
+
+        {showSubmitButton && (
+          <IconButton
+            testID={testID ? `${testID}-submit` : 'address-search-submit'}
+            icon={<MapIcon name="search" size={18} color={colors.primaryDark} />}
+            label={i18nT('map:addressSearch.submit.action')}
+            size="sm"
+            onPress={handleSubmit}
+            style={styles.clearButton}
+          />
         )}
 
         {query.length > 0 && !loading && (
@@ -335,7 +355,7 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => {
                 const kind = addressSearchKindLabel(item)
-                const details = resultDetails(item)
+                const details = addressSearchResultDetails(item)
                 return (
                   <Pressable
                     style={({ pressed }) => [
@@ -368,18 +388,23 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
               keyboardShouldPersistTaps="handled"
             />
           </View>
-          <Text style={styles.attribution}>{OSM_ATTRIBUTION_TEXT}</Text>
+          <Text style={styles.attribution}>{ADDRESS_SEARCH_OSM_ATTRIBUTION}</Text>
         </View>
       )}
 
       {showErrorState && (
         <View style={styles.errorResults}>
           <Text style={styles.errorResultsText}>
-            {i18nT(FAILURE_MESSAGE_KEYS[addressSearchFailureKind(error)])}</Text>
+            {addressSearchFailureMessage(error)}</Text>
           <Pressable
-            onPress={() => refetch()}
-            style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
+            onPress={lookup.retry}
+            disabled={lookup.coolingDown}
+            style={({ pressed }) => [
+              styles.retryButton,
+              (pressed || lookup.coolingDown) && styles.retryButtonPressed,
+            ]}
             accessibilityRole="button"
+            accessibilityState={{ disabled: lookup.coolingDown }}
             accessibilityLabel={i18nT('map:components.MapPage.AddressSearch.povtorit_poisk_6e2f285c')}
           >
             <MapIcon name="refresh" size={14} color={colors.primaryDark} />
@@ -391,9 +416,13 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
       {showEmptyState && (
         <View style={styles.emptyResults}>
           <Text style={styles.emptyResultsText}>
-            {i18nT('map:components.MapPage.AddressSearch.nichego_ne_naydeno_po_zaprosu_965e0048')}{trimmedQuery}»
+            {i18nT('map:components.MapPage.AddressSearch.nichego_ne_naydeno_po_zaprosu_965e0048')}{query.trim()}»
           </Text>
         </View>
+      )}
+
+      {showSubmitHint && (
+        <Text style={styles.minCharsHint} testID="address-search-submit-hint">{addressSearchSubmitHint()}</Text>
       )}
 
       {showMinCharsHint && (

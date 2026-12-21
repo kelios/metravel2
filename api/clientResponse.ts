@@ -95,8 +95,9 @@ export const throwDetailedError = async (response: Response): Promise<never> => 
     const errorText = await response.text().catch(() => 'Unknown error');
     const error = buildDetailedApiError(response.status, response.statusText, errorText);
     // #4237: сырой `Retry-After` берём, пока ответ под рукой, — дальше его не
-    // достать. Разбирают его там, где отказ показывают (экспорт книги).
-    if (response.status === 429) error.retryAfterHeader = response.headers?.get?.('retry-after');
+    // достать. Разбирают его там, где отказ показывают (экспорт книги — 429,
+    // адресный поиск #4449 — 429 и 503); статус проверяет потребитель.
+    error.retryAfterHeader = response.headers?.get?.('retry-after');
     throw error;
 };
 
