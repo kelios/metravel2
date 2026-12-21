@@ -202,6 +202,14 @@ it('opens a colouring book with its preview, the AI note and the PDF', () => {
   expect(screen.getByRole('img').getAttribute('src')).toBe('/book.webp')
   expect(screen.getByTestId('game-generated-cover-note').textContent).toBe('gamesStatic:activityGeneratedCover')
   expect(mockPdf.at(-1)).toMatchObject({ url: '/book.pdf', label: 'gamesStatic:downloadBook' })
+  const store = require('@/stores/gameProgressStore').useGameProgressStore
+  expect(store.getState().byOwner.guest).toBeUndefined()
+  testDom.fireEvent.click(screen.getByTestId('passport-complete'))
+  expect(store.getState().byOwner.guest.activities['coloring:belarus-poland-01']).toMatchObject({
+    status: 'completed', firstCompletedAt: expect.any(String), bestScore: null,
+  })
+  expect(screen.queryByTestId('passport-complete')).toBeNull()
+  expect(screen.getByRole('link', { name: /passportOpen/ }).getAttribute('href')).toBe('/profile?tab=overview')
   // Сгенерированная обложка не становится картинкой предпросмотра ссылки.
   expect(mockSeo.at(-1)!.image).not.toBe('/book.webp')
 })
@@ -319,4 +327,27 @@ describe('an open round survives a catalog that answers seconds later (#4306)', 
     expect(screen.getByTestId('walk-game-active-card')).toBe(card)
     expect(screen.getByTestId('walk-game-active-card').textContent).toBe(text)
   })
+})
+
+it('records bingo only on a winning line and preserves the first win on replay', () => {
+  const bingo: GameActivity = {
+    ...byId('quiz-poland'), id: 'road-bingo', legacyId: '', kind: 'bingo', origin: 'api',
+    payload: { schemaVersion: 1, cards: [{
+      id: 'card', title: 'В дороге', age: 'all',
+      cells: Array.from({ length: 16 }, (_, index) => ({ text: 'Cell ' + index, symbol: 'tree' })),
+    }] },
+  }
+  mockCatalog = { ...mockCatalog, data: [bingo] }
+  const store = require('@/stores/gameProgressStore').useGameProgressStore
+  const completion = () => store.getState().byOwner.guest?.activities['bingo:road-bingo']?.firstCompletedAt
+  show(bingo.id)
+  const toggle = (index: number) => testDom.fireEvent.click(testDom.screen.getByRole('button', { name: 'Cell ' + index }))
+  ;[0, 1, 2].forEach(toggle)
+  expect(completion()).toBeUndefined()
+  toggle(3)
+  const first = completion()
+  expect(first).toEqual(expect.any(String))
+  toggle(3)
+  toggle(3)
+  expect(completion()).toBe(first)
 })

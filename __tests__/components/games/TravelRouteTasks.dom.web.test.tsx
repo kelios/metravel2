@@ -46,6 +46,9 @@ it('restores completed and skipped stops after remount but not on another articl
   const { fireEvent, render } = testDom
   const view = render(createElement(TravelRouteTasks, { travelId: 1, points }))
   fireEvent.click(stop('Gate').getByRole('button', { name: 'gamesStatic:routeTaskDone' }))
+  expect(progressStore.getState().byOwner.guest.activities['route-tasks:edition']).toMatchObject({
+    status: 'completed', firstCompletedAt: expect.any(String),
+  })
   fireEvent.click(stop('Tower').getByRole('button', { name: 'gamesStatic:skip' }))
   view.unmount()
 

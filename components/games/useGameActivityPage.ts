@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react'
 
-import { gameEditionKey, type GameActivity } from './gameActivity'
+import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
 import { parseGameActivitySlug } from './gameActivityAddress'
 import { isGameActivityNotFound } from './gameActivityNotFound'
 import type { GameActivityLoaderPayload } from './gameActivityRouteLoader'
+import { passportEntry } from './passport/passport'
+import { rememberEntry } from './passport/passportCache'
 import { useGameActivity, useGameCatalog } from './useGameActivities'
 
 export type GameActivityPageState =
@@ -90,5 +92,14 @@ export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoader
   useEffect(() => {
     if (state.status === 'found') shown.current = state.activity
   }, [state])
+  // До ответа клиента и без сети сохраняем данные loader или манифеста.
+  // Ранее полученная деталь API сильнее обоих источников.
+  useEffect(() => {
+    if (detail.data || state.status !== 'found') return
+    const activity = loader?.kind === 'activity' && loader.activity.id === slug ? loader.activity : state.activity
+    if (!activity.bindings) return
+    const entry = passportEntry(activity)
+    if (activity.kind !== 'route-tasks' || entry.stops.length) rememberEntry(gameProgressKey(activity), entry)
+  }, [detail.data, loader, slug, state])
   return { state, catalog: catalog.data, refetch: catalog.refetch }
 }

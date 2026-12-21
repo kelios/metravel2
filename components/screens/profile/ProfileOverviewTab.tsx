@@ -6,6 +6,7 @@ import RankProgressCard from '@/components/profile/RankProgressCard';
 import { AdventProgressCard } from '@/components/profile/profileDeferredCards';
 import ProfileFirstStepsCard from '@/components/profile/ProfileFirstStepsCard';
 import ProfileSectionHeader from '@/components/profile/ProfileSectionHeader';
+import GamePassportSlot from '@/components/games/passport/GamePassportSlot';
 import AwardsHub from '@/components/achievements/AwardsHub';
 import GamificationOnboarding from '@/components/achievements/GamificationOnboarding';
 import PlaceFirstBadgesSection from '@/components/achievements/PlaceFirstBadgesSection';
@@ -88,6 +89,7 @@ export function ProfileOverviewTab({
         subtitle={i18nT('profile:components.screens.profile.ProfileOverviewTab.uroven_znachki_i_dostizheniya_fe5cfa32')}
       />
       <AwardsHub requestedTab={awardsTab} />
+      <GamePassportSlot />
       <PlaceFirstBadgesSection />
       <ProfileQuestCollections />
       <ProfileCompletedQuests />

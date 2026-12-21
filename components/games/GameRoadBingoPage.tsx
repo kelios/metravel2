@@ -12,7 +12,9 @@ import { globalFocusStyles } from '@/styles/globalFocus'
 import type { GameSource } from '@/utils/gameAnalytics'
 import { printHtml } from '@/utils/printHtml'
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
-import type { GameActivity } from './gameActivity'
+import { useGameProgressStore } from '@/stores/gameProgressStore'
+import { useGameProgressOwner } from './useGameProgressOwner'
+import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
 import GameIntro from './GameIntro'
 import GamesPdfButton from './GamesPdfButton'
 import { hasRoadBingoLine, parseRoadBingo, ROAD_BINGO_WIDTH } from './roadBingo'
@@ -24,6 +26,7 @@ const { radii, spacing, touchTarget } = DESIGN_TOKENS
 export default function GameRoadBingoPage({ activity, source }: { activity: GameActivity; source: GameSource }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
+  const owner = useGameProgressOwner()
   const cards = useMemo(() => parseRoadBingo(activity.payload), [activity.payload])
   const [selectedId, setSelectedId] = useState<string>()
   const [marks, setMarks] = useState<Record<string, ReadonlySet<number>>>({})
@@ -36,12 +39,13 @@ export default function GameRoadBingoPage({ activity, source }: { activity: Game
   const safety = t('gamesStatic:bingoSafety')
 
   function toggle(id: string, index: number) {
-    setMarks(previous => {
-      const updated = new Set(previous[id])
-      if (updated.has(index)) updated.delete(index)
-      else updated.add(index)
-      return { ...previous, [id]: updated }
-    })
+    const updated = new Set(marks[id])
+    if (updated.has(index)) updated.delete(index)
+    else updated.add(index)
+    setMarks({ ...marks, [id]: updated })
+    if (owner && !won && hasRoadBingoLine(updated)) {
+      useGameProgressStore.getState().completeGame(owner, gameProgressKey(activity), gameEditionKey(activity), null, new Date().toISOString())
+    }
   }
 
   return (

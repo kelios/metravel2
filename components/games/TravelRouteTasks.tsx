@@ -9,20 +9,26 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { selectRouteTaskStatus, useGameProgressStore } from '@/stores/gameProgressStore'
 import type { Travel } from '@/types/types'
-import type { RouteTaskStatus } from '@/utils/games/gameProgressMerge'
+import { routeTaskProgressKey, type RouteTaskStatus } from '@/utils/games/gameProgressMerge'
 import { type RouteTask, type RouteTaskEdition, useGamesMediaManifest, useRouteTasks } from './gamesMedia'
+import { gameProgressKey } from './gameActivity'
+import { routeStampReady } from './passport/passport'
+import { rememberEntry } from './passport/passportCache'
 import { matchRouteTaskStops } from './routeTaskStops'
 import { useGameProgressOwner } from './useGameProgressOwner'
 
 const { spacing, touchTarget } = DESIGN_TOKENS
 
-function StopTask({ task, lang, travelId, owner }: {
+function StopTask({ task, lang, travelId, owner, onDone }: {
+  onDone: () => void
   task: RouteTask & { stopName: string }; lang: string; travelId: number; owner: string | null
 }) {
   // Отметка читается, когда готов владелец прогресса: SSR и первый рендер статьи видят задание без отметки.
   const status = useGameProgressStore(useMemo(() => selectRouteTaskStatus(owner, travelId, task.id), [owner, travelId, task.id]))
   const updateStatus = (next: RouteTaskStatus) => {
-    if (owner) useGameProgressStore.getState().setRouteTask(owner, travelId, task.id, next)
+    if (!owner) return
+    useGameProgressStore.getState().setRouteTask(owner, travelId, task.id, next)
+    if (next === 'done') onDone()
   }
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -67,6 +73,17 @@ function PublishedRouteTasks({ edition, points, note }: {
   const owner = useGameProgressOwner()
   const stops = data ? matchRouteTaskStops(data, points) : []
 
+  const checkCompletion = () => {
+    if (!owner || !data) return
+    const store = useGameProgressStore.getState()
+    const { travelId, id, title, dataUrl } = edition
+    const keys = data.map(task => routeTaskProgressKey(travelId, task.id))
+    if (!routeStampReady(keys, store.byOwner[owner].routeTasks)) return
+    const key = gameProgressKey({ kind: 'route-tasks', id, legacyId: id })
+    rememberEntry(key, { places: [{ key: 'travel:' + travelId, label: title }], stops: keys })
+    store.completeGame(owner, key, dataUrl, null, new Date().toISOString())
+  }
+
   // Задания раскрываются под своей строкой блока «В дорогу» (#4275): заголовок и рамку
   // даёт строка, второй заголовок «Задания по маршруту» повторил бы её.
   return (
@@ -87,7 +104,7 @@ function PublishedRouteTasks({ edition, points, note }: {
       {data && (stops.length === 0 ? <Body>{t('gamesStatic:routeTasksUnavailable')}</Body> : (
         <>
           {note && <Body muted>{t('gamesStatic:routeTasksNote')}</Body>}
-          {stops.map(task => <StopTask key={task.id} task={task} lang={edition.locale} travelId={edition.travelId} owner={owner} />)}
+          {stops.map(task => <StopTask key={task.id} task={task} lang={edition.locale} travelId={edition.travelId} owner={owner} onDone={checkCompletion} />)}
         </>
       ))}
     </View>

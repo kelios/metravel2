@@ -1,5 +1,6 @@
 // Страница профиля пользователя
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { GuestPassportLayout } from '@/components/games/passport/GamePassportSlot';
 import GuestAccountPrompt from '@/components/auth/GuestAccountPrompt';
 import {
   View,
@@ -821,12 +822,13 @@ export default function ProfileScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         {seo}
-        {/* #2898: выгоды аккаунта и две кнопки вместо «Войдите» + «Войти». */}
-        <GuestAccountPrompt
-          redirect="/profile"
-          intent="profile"
-          title={i18nT('authStatic:authScreen.guest.profile.title')}
-        />
+        <GuestPassportLayout overview={isOverview} paddingBottom={asBottomDimension(contentPaddingBottom)}>
+          <GuestAccountPrompt
+            redirect={isOverview ? '/profile?tab=overview' : '/profile'}
+            intent="profile"
+            title={i18nT('authStatic:authScreen.guest.profile.title')}
+          />
+        </GuestPassportLayout>
       </SafeAreaView>
     );
   }

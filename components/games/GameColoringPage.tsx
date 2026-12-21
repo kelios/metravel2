@@ -8,6 +8,7 @@ import type { GameSource } from '@/utils/gameAnalytics'
 import { GameNextStepRow } from './GameFinale'
 import GameIntro from './GameIntro'
 import GameColoringTool from './GameColoringTool'
+import ColoringCompletion from './passport/ColoringCompletion'
 import GamesPdfButton from './GamesPdfButton'
 import type { GameActivity } from './gameActivity'
 import type { GameNextStep } from './gameNextStep'
@@ -36,6 +37,7 @@ export default function GameColoringPage({ activity, source, nextStep }: {
             analytics={{ activityId: activity.id, kind: 'coloring', source, asset: book ? 'book' : 'sheet' }}
           />
         )}
+        <ColoringCompletion activity={activity} />
       </GameIntro>
       {nextStep && <GameNextStepRow step={nextStep} />}
     </View>

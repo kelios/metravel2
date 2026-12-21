@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { getActiveLocale } from '@/i18n/format'
@@ -10,13 +10,14 @@ import {
   fetchGameActivities, fetchGameActivitiesFor, fetchGameActivity, type GameActivityContext,
 } from './gameActivityApi'
 import { gameQueryKeys } from './gameQueryKeys'
+import { rememberDetail } from './passport/passportCache'
 import { loadGamesMediaJson, parseRoadQuiz, parseWalkCards, useColoringSheets, useGamesMediaManifest } from './gamesMedia'
 
 /**
  * nginx отдаёт на `/api/` заголовок `no-store`, поэтому свежесть каталога держит кэш запросов:
  * пять минут, как и серверный кэш чтений (design D2 → «Cache headers»).
  */
-const CATALOG_STALE_MS = 5 * 60_000
+export const CATALOG_STALE_MS = 5 * 60_000
 
 /** Язык содержания запрашивается по языку интерфейса; смена языка перечитывает каталог. */
 function useContentLanguage(): string {
@@ -95,16 +96,25 @@ export function useGameCatalog({ manifestFirst = false, includeColoringSheets = 
   }
 }
 
-/** Занятие с содержанием и привязками по его адресу. `data: null` — занятие этой сборке недоступно. */
-export function useGameActivity(slug: string | undefined) {
-  const lang = useContentLanguage()
-  return useQuery({
-    queryKey: gameQueryKeys.activity(slug ?? '', lang),
-    queryFn: ({ signal }) => fetchGameActivity(slug ?? '', lang, signal),
+/** Одна деталь и один кэш для страницы игры и паспорта в профиле. */
+export function gameActivityQueryOptions(slug: string, lang: string) {
+  return queryOptions({
+    queryKey: gameQueryKeys.activity(slug, lang),
+    queryFn: async ({ signal }) => {
+      const activity = await fetchGameActivity(slug, lang, signal)
+      if (activity && !signal.aborted) rememberDetail(activity, lang)
+      return activity
+    },
     enabled: Boolean(slug),
     staleTime: CATALOG_STALE_MS,
     retry: false,
   })
+}
+
+/** Занятие с содержанием и привязками по его адресу. `data: null` — занятие этой сборке недоступно. */
+export function useGameActivity(slug: string | undefined) {
+  const lang = useContentLanguage()
+  return useQuery(gameActivityQueryOptions(slug ?? '', lang))
 }
 
 /** Занятия для статьи, точки, места, квеста, города или поездки; `universal` добавляет наборы без привязки. */
