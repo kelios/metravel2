@@ -1,14 +1,16 @@
 import Feather from '@expo/vector-icons/Feather'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 
+import { isKitKind } from '@/components/gameKit/types'
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import ResponsiveContainer from '@/components/layout/ResponsiveContainer'
 import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import Button from '@/components/ui/Button'
+import ErrorBoundary from '@/components/ui/ErrorBoundary'
 import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -24,6 +26,7 @@ import { buildTravelPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
 import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
+import CatalogReplay from './CatalogReplayRuntime'
 import GameCatalogControls from './GameCatalogControls'
 import { filterGameCatalog, type GameCatalogFilters } from './gameCatalogFilters'
 import { hasCachedGameRound } from './cachedGameRound'
@@ -181,7 +184,7 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
 export default function WalkGamesScreen() {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const { quiz } = useLocalSearchParams<{ quiz?: string | string[] }>()
+  const { quiz, replay } = useLocalSearchParams<{ quiz?: string | string[]; replay?: string | string[] }>()
   const hydrationReady = useHydrationReady()
   const redirecting = useLegacyQuizRedirect(quiz, hydrationReady)
   const title = t('gamesStatic:catalogTitle')
@@ -261,6 +264,14 @@ export default function WalkGamesScreen() {
           {saved.offline && !saved.pending && saved.activities.length > 0 && <Body muted>{t('offline:gamesSaved')}</Body>}
           {saved.offline && !saved.pending && !games?.length && <Body muted>{t('offline:gamesNeedNetwork')}</Body>}
         </View>
+
+        {hydrationReady && !redirecting && isKitKind(replay) && (
+          <ErrorBoundary key={replay} fallback={<Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>}>
+            <Suspense fallback={<Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}>
+              <CatalogReplay kind={replay} />
+            </Suspense>
+          </ErrorBoundary>
+        )}
 
         {(isPending || redirecting) && <Body aria-live="polite">{t('gamesStatic:loading')}</Body>}
         {!data && isError && (

@@ -394,8 +394,21 @@ function inlineLocalizedTranslations(api, options = {}) {
             throw programPath.buildCodeFrameError(`Unexpected deferred catalog module shape: ${locale}`)
           }
           const resources = loadRuntimeResources(projectRoot, locale, state.opts.catalogRevision)
-          const entries = [...compileLocaleCatalog(resources)]
-          programPath.node.body = [t.exportNamedDeclaration(t.variableDeclaration('const', [t.variableDeclarator(t.identifier(`${locale}Catalog`), t.newExpression(t.identifier('Map'), [t.valueToNode(entries)]))]))]
+          // Emit the pair and object syntax once for hundreds of simple game labels.
+          // Keep the compiled order, plural records and a fresh object per key.
+          const { adventStatic = {}, gameKitStatic = {}, gamesStatic = {}, ...other } = resources
+          const keys = new Set(compileLocaleCatalog({ adventStatic, gameKitStatic, gamesStatic }).keys())
+          for (const hash of compileLocaleCatalog(other).keys()) keys.delete(hash)
+          const entries = [...compileLocaleCatalog(resources)].map(([hash, entry]) =>
+            keys.has(hash) && !entry.plurals
+              ? t.callExpression(t.identifier('gameEntry'), [t.numericLiteral(hash), t.stringLiteral(entry.value)])
+              : t.valueToNode([hash, entry]))
+          programPath.node.body = [
+            ...(keys.size ? [api.template.statement.ast`const gameEntry = (hash, value) => [hash, { value }]`] : []),
+            t.exportNamedDeclaration(t.variableDeclaration('const', [t.variableDeclarator(
+              t.identifier(`${locale}Catalog`), t.newExpression(t.identifier('Map'), [t.arrayExpression(entries)]),
+            )])),
+          ]
           return
         }
 

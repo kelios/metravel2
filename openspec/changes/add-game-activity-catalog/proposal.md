@@ -48,7 +48,7 @@ This change is the contract and the plan. Implementation belongs to the sprint-4
 
 - Application code, API code, migrations, nginx configuration or content in this change.
 - Monetisation, paid sets, child accounts, leaderboards, upload of children's drawings, hosted LLM APIs, RuStore, outbound e-mail.
-- Touching the advent mechanics (`components/advent/tasks/*`) before 08.01.2027; their reuse as a game kit is planned in #4284 only.
+- Extracting Advent mechanics (`components/advent/tasks/*`). The owner authorized this separately under #4284 on 21.12.2026.
 - Server-side progress sync and guest handoff (#4279), the traveller passport and badge criteria (#4291, #4280), the offline package (#4290): they get their own contracts on top of this one.
 - A driver mode: the leader of a car game is always a passenger.
 
