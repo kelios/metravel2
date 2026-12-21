@@ -11,6 +11,7 @@ const {
   validateDescription,
   validateHomeAssets,
   validateLlmsResponse,
+  validateLlmsFullResponse,
   validatePageResult,
   validateRobots,
   validateSitemapResponse,
@@ -45,6 +46,47 @@ describe('post-deploy SEO check helpers', () => {
       expect(validateLlmsResponse({ ...response, ...override }).issues).toEqual(
         expect.arrayContaining([expect.objectContaining({ severity: 'error', code })]),
       )
+    })
+  })
+
+  // #4376: каталог /llms-full.txt строит бэкенд из того же источника, что sitemap.
+  describe('/llms-full.txt', () => {
+    const url = 'https://metravel.by/llms-full.txt'
+    const body = [
+      '# MeTravel', '', '> Путеводитель.', '', '## Статьи', '',
+      '- [Красный \\[Берег\\]](https://metravel.by/travels/krasnyy-bereg): Усадьба; Беларусь',
+      '- [Наш Вьетнам](https://metravel.by/travels/ourvietnam)',
+      '', '## Квесты', '',
+      '- [Хавис Аманда](https://metravel.by/quests/256/helsinki-havis-amanda): Финляндия, Хельсинки', '',
+    ].join('\n')
+    const sitemap = (paths: string[]) => `<urlset>${paths.map((p) => `<url><loc>https://metravel.by${p}</loc></url>`).join('')}</urlset>`
+    const listed = sitemap(['/', '/travels/krasnyy-bereg', '/travels/ourvietnam', '/quests/256/helsinki-havis-amanda'])
+    const response = { url, finalUrl: url, status: 200, headers: { 'content-type': 'text/plain; charset=utf-8' }, body }
+    const codes = (result: { issues: { code: string }[] }) => result.issues.map((issue) => issue.code)
+
+    it('accepts the sitemap articles in sitemap order', () => {
+      expect(validateLlmsFullResponse(response, listed).issues).toEqual([])
+    })
+
+    it.each([
+      [['/travels/ourvietnam', '/travels/krasnyy-bereg']],
+      [['/travels/krasnyy-bereg']],
+      [['/travels/krasnyy-bereg', '/travels/ourvietnam', '/travels/new-article']],
+    ])('reports articles that differ from the sitemap (%j)', (paths) => {
+      expect(codes(validateLlmsFullResponse(response, sitemap(paths)))).toEqual(['llms_full.sitemap_parity'])
+    })
+
+    it('does not compare against a sitemap index', () => {
+      expect(validateLlmsFullResponse(response, '<sitemapindex><sitemap><loc>https://metravel.by/s.xml</loc></sitemap></sitemapindex>').issues).toEqual([])
+    })
+
+    it.each([
+      [{ status: 404 }, 'llms_full.status'],
+      [{ status: 503, body: '' }, 'llms_full.status'],
+      [{ headers: { 'content-type': 'text/html' } }, 'llms_full.content_type'],
+      [{ body: body.replace('## Квесты', '## Quests') }, 'llms_full.body.sections'],
+    ])('rejects an incorrect response (%j)', (override, code) => {
+      expect(codes(validateLlmsFullResponse({ ...response, ...override }, listed))).toContain(code)
     })
   })
 

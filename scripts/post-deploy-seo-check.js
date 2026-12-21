@@ -10,6 +10,7 @@
  * - travel page SSR markers (H1 + Article JSON-LD)
  * - mobile icon / manifest presence on home
  * - plain-text discovery index at /llms.txt
+ * - backend catalog index at /llms-full.txt: every sitemap article, in sitemap order (#4376)
  *
  * `--help` prints USAGE below; every flag goes through the shared SEO CLI
  * contract (#1391). The hand-rolled `args.indexOf('--url')` this replaced answered
@@ -553,6 +554,44 @@ function validateLlmsResponse({ url, finalUrl, status, headers, body }) {
   return { url, finalUrl, pageType: 'llms', title: '', issues }
 }
 
+const LLMS_FULL_ARTICLE_LINK = /^- \[(?:\\.|[^\]\\\r\n])+\]\((https:\/\/[^\s)]+)\)/gm
+
+/**
+ * #4376: the backend builds /llms-full.txt from the sitemap's own article source,
+ * so its article links are exactly the sitemap's /travels/ URLs, in the same order.
+ * The parity holds only for a single-page <urlset>; a sitemap index is not compared.
+ */
+function validateLlmsFullResponse(response, sitemapXml = '') {
+  const result = validateLlmsResponse(response)
+  const issues = result.issues.map((issue) => ({ ...issue, code: issue.code.replace(/^llms\./, 'llms_full.') }))
+  const body = response.body || ''
+  if (response.status === 200 && response.finalUrl === response.url) {
+    if (!/\n## Статьи\n/.test(body) || !/\n## Квесты\n/.test(body)) {
+      issues.push({
+        severity: 'error',
+        code: 'llms_full.body.sections',
+        message: 'Expected the «Статьи» and «Квесты» sections',
+      })
+    }
+    if (/<urlset\b/i.test(sitemapXml)) {
+      const articlesSection = body.split(/\n## Квесты\n/)[0]
+      const indexed = [...articlesSection.matchAll(LLMS_FULL_ARTICLE_LINK)]
+        .map((match) => normalizeComparableUrl(match[1]))
+      const listed = parseSitemapUrls(sitemapXml)
+        .filter((url) => /\/travels\/[^/]+$/.test(pathnameOf(url)))
+        .map(normalizeComparableUrl)
+      if (indexed.length !== listed.length || indexed.some((url, i) => url !== listed[i])) {
+        issues.push({
+          severity: 'error',
+          code: 'llms_full.sitemap_parity',
+          message: `Expected the sitemap's ${listed.length} articles in order, got ${indexed.length}`,
+        })
+      }
+    }
+  }
+  return { ...result, pageType: 'llms-full', issues }
+}
+
 function getTravelSsgH1Tag(html) {
   const tags = String(html || '').match(/<h1\b[^>]*>/gi) || []
   return tags.find((tag) => {
@@ -879,9 +918,15 @@ async function main() {
   }
 
   const { sitemapResponse, urls } = await loadTargetUrls()
+  // Right after the sitemap: both read the live catalog, so a publication during the
+  // page pass would otherwise show up as a false parity error.
+  const llmsFullUrl = `${SITE}/llms-full.txt`
+  const llmsFullCheck = await fetchUrl(llmsFullUrl)
+    .then((response) => validateLlmsFullResponse(response, sitemapResponse.body || ''),
+      (error) => fetchFailedResult(llmsFullUrl, 'llms-full', error))
   if (!JSON_OUTPUT) {
     console.log(`🌐 Post-deploy SEO check against ${SITE}`)
-    console.log(`📄 Queue: ${urls.length + NOT_FOUND_PROBE_PATHS.length + 2} pages`)
+    console.log(`📄 Queue: ${urls.length + NOT_FOUND_PROBE_PATHS.length + 3} pages`)
   }
 
   const pageChecks = await checkPagesWithOverloadRetry(urls, {
@@ -910,7 +955,9 @@ async function main() {
   const llmsUrl = `${SITE}/llms.txt`
   const llmsCheck = await fetchUrl(llmsUrl)
     .then(validateLlmsResponse, (error) => fetchFailedResult(llmsUrl, 'llms', error))
-  const checked = [validateSitemapResponse(sitemapResponse), llmsCheck, ...pageChecks, ...notFoundChecks]
+  const checked = [
+    validateSitemapResponse(sitemapResponse), llmsCheck, llmsFullCheck, ...pageChecks, ...notFoundChecks,
+  ]
 
   const summary = {
     site: SITE,
@@ -940,6 +987,7 @@ if (typeof module !== 'undefined' && module.exports) {
     detectPageType,
     hasCatalogDecidedIndexability,
     validateLlmsResponse,
+    validateLlmsFullResponse,
     extractTitle,
     extractCanonical,
     extractMetaContents,
