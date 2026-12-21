@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather'
 import type { ReactNode } from 'react'
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { Platform, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native'
 
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { Body } from '@/components/ui/Typography'
@@ -18,21 +18,47 @@ const { radii, spacing } = DESIGN_TOKENS
 /** Колонка страницы занятия (`games-round.md` → 7). */
 export const GAME_PAGE_MAX_WIDTH = 720
 const PAGE_GUTTER = spacing.md * 2
+/**
+ * Доля высоты окна под обложку: «Играть онлайн» под ней остаётся на первом экране (#4272, #4295).
+ * Во всю колонку 3:2 обложка на desktop занимала 459 px и уводила кнопку под край окна 1440×900.
+ */
+const COVER_MAX_VIEWPORT_SHARE = 0.35
+const COVER_MIN_HEIGHT = 160
+/**
+ * Web: рамку задаёт CSS — ширина колонки, 3:2 и потолок по высоте окна. SSR не знает размеров
+ * окна (рендер шёл с шириной 0 и отдавал рамку 160 px, которую гидрация не исправляла), поэтому
+ * числовая высота на web остаётся только подсказкой для размера картинки.
+ */
+function webCoverFrame(ratio: number): ViewStyle {
+  return {
+    height: 'auto',
+    aspectRatio: ratio,
+    maxHeight: `max(${COVER_MIN_HEIGHT}px, ${COVER_MAX_VIEWPORT_SHARE * 100}vh)`,
+  } as unknown as ViewStyle
+}
+
+/** Высота обложки: 3:2 по ширине колонки; на native ещё и не выше доли окна. */
+export function gameCoverHeight(windowWidth: number, windowHeight: number, ratio = 3 / 2): number {
+  const columnWidth = Math.max(240, Math.min(GAME_PAGE_MAX_WIDTH, windowWidth) - PAGE_GUTTER)
+  const byWidth = Math.round(columnWidth / ratio)
+  if (Platform.OS === 'web' || windowHeight <= 0) return byWidth
+  return Math.min(byWidth, Math.max(COVER_MIN_HEIGHT, Math.round(windowHeight * COVER_MAX_VIEWPORT_SHARE)))
+}
 
 /** Обложка 3:2 во всю колонку, `contain`; нет обложки — места под неё нет. */
 export function GameCover({ activity, ratio = 3 / 2 }: { activity: GameActivity; ratio?: number }) {
-  const { width } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
   const { t } = useTranslation()
   const { src, source, generated } = gameCoverMedia(activity, 'full')
   if (!src && source == null) return null
-  const columnWidth = Math.max(240, Math.min(GAME_PAGE_MAX_WIDTH, width) - PAGE_GUTTER)
   return (
     <View style={styles.cover}>
       <ImageCardMedia
         src={src}
         source={source}
         alt={gameActivityTitle(activity).text}
-        height={Math.round(columnWidth / ratio)}
+        height={gameCoverHeight(width, height, ratio)}
+        style={Platform.OS === 'web' ? webCoverFrame(ratio) : undefined}
         width="100%"
         fit="contain"
         borderRadius={radii.md}
