@@ -2,6 +2,7 @@ import { WALK_DECK_TITLES } from '@/data/walkGames/deckTitles'
 import { ROAD_QUIZ_TITLES } from '@/data/walkGames/quizTitles'
 import { devWarn } from '@/utils/logger'
 import { parseRoadBingo } from './roadBingo'
+import { parseHunt } from './huntActivity'
 import { GAME_SLUG_PATTERN, manifestActivitySlug } from './gameActivityAddress'
 import type { ColoringSheet, GamesMediaManifest, ManifestActivityMeta } from './gamesMedia'
 
@@ -13,10 +14,10 @@ import type { ColoringSheet, GamesMediaManifest, ManifestActivityMeta } from './
  */
 
 /**
- * Виды, которые умеет эта сборка. В контракте их больше (`mini-game`, `hunt`):
+ * Виды, которые умеет эта сборка. В контракте их больше (`mini-game`):
  * вид попадает сюда вместе со своей механикой, до тех пор его занятия пропускаются.
  */
-export const GAME_ACTIVITY_KINDS = ['quiz', 'deck', 'coloring', 'route-tasks', 'bingo'] as const
+export const GAME_ACTIVITY_KINDS = ['quiz', 'deck', 'coloring', 'route-tasks', 'bingo', 'hunt'] as const
 export type GameActivityKind = (typeof GAME_ACTIVITY_KINDS)[number]
 
 export const GAME_AUDIENCES = ['kids', 'family', 'couple', 'friends', 'solo'] as const
@@ -91,7 +92,7 @@ export type GameActivity = {
 
 /** Версии содержания, которые умеет эта сборка. Содержание другой версии делает занятие недоступным. */
 const PAYLOAD_VERSIONS: Record<GameActivityKind, readonly number[]> = {
-  quiz: [1, 2], deck: [1], coloring: [1], 'route-tasks': [1], bingo: [1],
+  quiz: [1, 2], deck: [1], coloring: [1], 'route-tasks': [1], bingo: [1], hunt: [1],
 }
 
 const LOCALE = /^[a-z]{2}$/
@@ -262,6 +263,7 @@ export function parseGameActivityDetail(value: unknown): GameActivity | null {
     return null
   }
   if (activity.kind === 'bingo' && !parseRoadBingo(payload)) return null
+  if (activity.kind === 'hunt' && !parseHunt(payload)) return null
   const sheets = payload && activity.kind === 'coloring' && Array.isArray(payload.sheets) ? payload.sheets.length : 0
   return { ...activity, payload, bindings: parseBindings(dto.bindings) ?? [], sheetCount: sheets > 0 ? sheets : null }
 }
