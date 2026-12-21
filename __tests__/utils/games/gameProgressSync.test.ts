@@ -31,6 +31,7 @@ const acceptExcept = (refused: { unknown?: string[]; rejected?: string[] } = {})
     const out = new Set([...(refused.unknown ?? []), ...(refused.rejected ?? [])])
     const activities = Object.fromEntries(Object.entries(snapshot.activities).filter(([key]) => !out.has(key)))
     return serverState(activities, {
+      progress: { activities, routeTasks: snapshot.routeTasks ?? {} },
       unknown: refused.unknown ?? [],
       rejected: (refused.rejected ?? []).map((key) => ({ key, reason: 'invalid_record' })),
     })
@@ -86,6 +87,7 @@ describe('gameProgressSync (#4404)', () => {
     mockFetchGameProgress.mockResolvedValue(serverState({
       'quiz:poland': { edition: '3', status: 'completed', bestScore: 6, firstCompletedAt: DONE_AT },
     }))
+    const originalMergeOwner = useGameProgressStore.getState().mergeOwner
     const mergeOwner = jest.spyOn(useGameProgressStore.getState(), 'mergeOwner')
 
     const release = acquire(owner)
@@ -106,6 +108,7 @@ describe('gameProgressSync (#4404)', () => {
     await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS)
     expect(mockFetchGameProgress).toHaveBeenCalledTimes(1)
     mergeOwner.mockRestore()
+    useGameProgressStore.setState({ mergeOwner: originalMergeOwner })
   })
 
   it('on sign-in sends the local facts (without round and view) and keeps the local round', async () => {
@@ -128,6 +131,7 @@ describe('gameProgressSync (#4404)', () => {
     expect(mockFetchGameProgress).toHaveBeenCalledTimes(1)
     expect(mockPutGameProgress).toHaveBeenCalledTimes(1)
     expect(mockPutGameProgress).toHaveBeenCalledWith({
+      routeTasks: { '201:mir': 'done' },
       activities: {
         'deck:kids': { edition: '/kids.json', status: 'started', bestScore: null, firstCompletedAt: null },
         'quiz:poland': { edition: '/poland-v2.json', status: 'completed', bestScore: 4, firstCompletedAt: DONE_AT },
@@ -324,3 +328,32 @@ describe('gameProgressSync (#4404)', () => {
 function completeGame(owner: string) {
   useGameProgressStore.getState().completeGame(owner, 'quiz:poland', '3', 5, DONE_AT)
 }
+
+
+describe('route task sync #4432', () => {
+  it('receives and merges marks, debounces local marks and does not resend remote marks', async () => {
+    const owner = signIn()
+    mockFetchGameProgress.mockResolvedValue(serverState({}, { progress: { activities: {}, routeTasks: { '201:mir': 'done' } } }))
+    acquire(owner)
+    await flush()
+    expect(useGameProgressStore.getState().byOwner[owner].routeTasks['201:mir']).toBe('done')
+    useGameProgressStore.getState().setRouteTask(owner, 201, 'nesvizh', 'skipped')
+    await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS - 1)
+    expect(mockPutGameProgress).not.toHaveBeenCalled()
+    await flush(1)
+    expect(mockPutGameProgress.mock.calls[0][0].routeTasks).toEqual({ '201:nesvizh': 'skipped' })
+  })
+  it('parks marks refused by the server, preserving them locally until changed', async () => {
+    const owner = signIn()
+    mockPutGameProgress.mockResolvedValue(serverState({}, { unknownRouteTasks: ['201:mir'] }))
+    acquire(owner)
+    await flush()
+    useGameProgressStore.getState().setRouteTask(owner, 201, 'mir', 'skipped')
+    await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS * 3)
+    expect(mockPutGameProgress).toHaveBeenCalledTimes(1)
+    expect(useGameProgressStore.getState().byOwner[owner].routeTasks['201:mir']).toBe('skipped')
+    useGameProgressStore.getState().setRouteTask(owner, 201, 'mir', 'done')
+    await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS * 2)
+    expect(mockPutGameProgress).toHaveBeenCalledTimes(2)
+  })
+})

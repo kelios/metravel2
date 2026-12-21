@@ -94,3 +94,12 @@ describe('parseGameProgressServerState', () => {
     expect(parseGameProgressServerState(null).progress.activities).toEqual({})
   })
 })
+
+
+it('syncs account route-task marks without weakening done to skipped', () => {
+  const snapshot = toGameProgressSnapshot({}, undefined, { '201:mir': 'done' })
+  expect(snapshot.routeTasks).toEqual({ '201:mir': 'done' })
+  expect(hasUnsyncedGameProgress(snapshot, {}, { '201:mir': 'skipped' })).toBe(true)
+  expect(hasUnsyncedGameProgress(snapshot, {}, { '201:mir': 'done' })).toBe(false)
+  expect(parseGameProgressServerState({ routeTasks: { '201:mir': 'done', invalid: 'bad' }, unknownRouteTasks: ['201:x'] }).progress.routeTasks).toEqual({ '201:mir': 'done' })
+})

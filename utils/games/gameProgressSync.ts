@@ -29,12 +29,13 @@ import { ApiError } from '@/api/clientErrors'
 import { fetchGameProgress, putGameProgress, sendGameGuestHandoff } from '@/api/gameProgress'
 import { useAuthStore } from '@/stores/authStore'
 import { buildGameOwnerKey, GAME_GUEST_OWNER, useGameProgressStore } from '@/stores/gameProgressStore'
-import type { GameProgressRecord } from '@/utils/games/gameProgressMerge'
+import type { GameOwnerProgress, RouteTaskStatus } from '@/utils/games/gameProgressMerge'
 import {
   gameProgressSnapshotSignature,
   gameSyncRecordFingerprint,
   hasUnsyncedGameProgress,
   isGameProgressSnapshotEmpty,
+  isUnsyncedRouteTask,
   toGameProgressSnapshot,
   type GameProgressServerState,
   type GameProgressSnapshot,
@@ -56,11 +57,12 @@ type OwnerSync = {
   halted: boolean
   failures: number
   /** Прогресс аккаунта по последнему ответу сервера; `null` — сервер ещё не прочитан. */
-  server: Record<string, GameProgressRecord> | null
+  server: GameOwnerProgress | null
   /** Подпись снимка, на который сервер уже ответил (или отверг форму), — не повторяется. */
   settled: string | null
   /** Ключ → отпечаток записи, которую сервер не принял (`unknown`, `rejected`). */
   parked: Map<string, string>
+  parkedMarks: Map<string, RouteTaskStatus>
   /** Подпись локальных фактов, по которой подписка отличает ход раунда от факта. */
   seen: string
   unsubscribe: (() => void) | null
@@ -74,18 +76,25 @@ const localSnapshot = (sync: OwnerSync): GameProgressSnapshot =>
   toGameProgressSnapshot(
     useGameProgressStore.getState().byOwner[sync.owner]?.activities ?? {},
     (key, record) => sync.parked.get(key) === gameSyncRecordFingerprint(record),
+    useGameProgressStore.getState().byOwner[sync.owner]?.routeTasks,
+    (key, mark) => sync.parkedMarks.get(key) === mark,
   )
 
 /** Снимок к отправке или `null`, если серверу сообщать нечего. */
 function pendingSnapshot(sync: OwnerSync): { snapshot: GameProgressSnapshot; signature: string } | null {
   const snapshot = localSnapshot(sync)
-  if (isGameProgressSnapshotEmpty(snapshot) || !hasUnsyncedGameProgress(snapshot, sync.server ?? {})) return null
+  if (isGameProgressSnapshotEmpty(snapshot) || !hasUnsyncedGameProgress(snapshot, sync.server?.activities ?? {}, sync.server?.routeTasks)) return null
+  // #4280 accepts at most 500 marks per request. Send only unsynced marks in batches.
+  const marks = Object.entries(snapshot.routeTasks ?? {})
+    .filter(([key, mark]) => isUnsyncedRouteTask(mark, sync.server?.routeTasks[key])).slice(0, 500)
+  if (marks.length) snapshot.routeTasks = Object.fromEntries(marks)
+  else delete snapshot.routeTasks
   const signature = gameProgressSnapshotSignature(snapshot)
   return signature === sync.settled ? null : { snapshot, signature }
 }
 
 function absorb(sync: OwnerSync, state: GameProgressServerState): void {
-  sync.server = state.progress.activities
+  sync.server = state.progress
   useGameProgressStore.getState().mergeOwner(sync.owner, state.progress)
 }
 
@@ -94,6 +103,11 @@ function park(sync: OwnerSync, snapshot: GameProgressSnapshot, state: GameProgre
   refused.forEach((key) => {
     const record = snapshot.activities[key]
     if (record) sync.parked.set(key, gameSyncRecordFingerprint(record))
+  })
+  const refusedMarks = [...(state.unknownRouteTasks ?? []), ...(state.rejectedRouteTasks ?? []).map(item => item.key)]
+  refusedMarks.forEach(key => {
+    const mark = snapshot.routeTasks?.[key]
+    if (mark) sync.parkedMarks.set(key, mark)
   })
 }
 
@@ -128,6 +142,7 @@ async function run(sync: OwnerSync): Promise<void> {
       park(sync, pending.snapshot, state)
       sync.settled = pending.signature
       absorb(sync, state)
+      if (pendingSnapshot(sync)) sync.rerun = true
     }
     sync.failures = 0
   } catch (error) {
@@ -154,7 +169,7 @@ async function run(sync: OwnerSync): Promise<void> {
 function subscribe(sync: OwnerSync): () => void {
   sync.seen = gameProgressSnapshotSignature(localSnapshot(sync))
   return useGameProgressStore.subscribe((state, previous) => {
-    if (state.byOwner[sync.owner]?.activities === previous.byOwner[sync.owner]?.activities) return
+    if (state.byOwner[sync.owner] === previous.byOwner[sync.owner]) return
     const seen = gameProgressSnapshotSignature(localSnapshot(sync))
     if (seen === sync.seen) return
     sync.seen = seen
@@ -172,7 +187,7 @@ export function acquireGameProgressSync(owner: string): () => void {
   if (!sync) {
     sync = {
       owner, refs: 0, timer: null, inFlight: false, rerun: false, halted: false, failures: 0,
-      server: null, settled: null, parked: new Map(), seen: '', unsubscribe: null,
+      server: null, settled: null, parked: new Map(), parkedMarks: new Map(), seen: '', unsubscribe: null,
     }
     syncs.set(owner, sync)
   }
