@@ -1,5 +1,5 @@
 import React, { memo } from 'react'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 
 import AuthorCard, { hasResolvableAuthor } from '@/components/travel/AuthorCard'
 import ShareButtons from '@/components/travel/ShareButtons'
@@ -7,6 +7,7 @@ import { useResponsiveWidth } from '@/hooks/useResponsive'
 import type { Travel } from '@/types/types'
 
 import TravelPeerBadgesSection from './TravelPeerBadgesSection'
+import { TravelDetailsMeasuredFlow } from './TravelDetailsDeferredTransition'
 import { useTravelDetailsStyles } from './TravelDetailsStyles'
 import { shouldShowTravelDetailsDesktopSidebar } from './travelDetailsCriticalShellModel'
 import { translate as i18nT } from '@/i18n'
@@ -18,7 +19,15 @@ const DesktopAuthorSection: React.FC<{ travel: Travel }> = memo(function Desktop
   // На десктопе автор уже показан в сайдбаре (CompactSideBarTravel),
   // а ShareButtons — в TravelDetailsFooterSection. Не дублируем ни то, ни другое.
   // Peer-награды (§10) — отдельная фича, показываем и на десктопе.
-  return <TravelPeerBadgesSection travel={travel} />
+  if (Platform.OS !== 'web') return <TravelPeerBadgesSection travel={travel} />
+
+  // Public badges can first arrive after the outer reading frame settled.
+  // This optional leaf may stay empty and must own the later pre-paint growth.
+  return (
+    <TravelDetailsMeasuredFlow testID="travel-details-peer-badges-section-transition" isMobile={false}>
+      <TravelPeerBadgesSection travel={travel} />
+    </TravelDetailsMeasuredFlow>
+  )
 })
 
 const InlineAuthorSection: React.FC<{

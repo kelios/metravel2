@@ -1975,6 +1975,37 @@ html[data-season] [data-header-logo-travel] {
 [data-home-responsive-hero="true"] [data-home-popular-see-all]{display:flex!important;min-height:44px!important}
 }
 
+
+[data-home-runtime-layout] [data-home-showcase]{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:center!important;align-items:stretch!important;gap:12px!important}
+[data-home-runtime-layout] [data-home-showcase]>*{flex:0 0 100%!important}
+[data-home-runtime-layout] [data-home-rail-skeleton]{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+@media(max-width:599.98px){[data-home-runtime-layout] [data-home-showcase]>*:nth-child(n+4){display:none!important}}
+@media(max-width:767.98px){[data-home-runtime-layout] [data-home-rail-skeleton]>*:nth-child(n+3){display:none!important}[data-home-runtime-layout] [data-home-rail-skeleton]>*>*{height:260px!important}}
+@media(min-width:600px) and (max-width:1023.98px){
+[data-home-runtime-layout] [data-home-showcase]{gap:16px!important}
+[data-home-runtime-layout] [data-home-showcase]>*{flex-basis:calc((100% - 16px)/2)!important}
+[data-home-runtime-layout] [data-home-showcase]>*:nth-child(n+5),[data-home-runtime-layout] [data-home-showcase]>*:nth-child(3):last-child{display:none!important}
+}
+@media(min-width:768px){
+[data-home-runtime-layout] [data-home-deferred-container],[data-home-runtime-layout] [data-home-deferred-skeleton]{box-sizing:border-box!important;max-width:1280px!important;padding-inline:32px!important;padding-block:24px!important}
+[data-home-runtime-layout] [data-home-deferred-skeleton]>div>:last-child{flex-direction:row!important}
+[data-home-runtime-layout] [data-home-inspiration-heading]{padding-block:12px 0!important;gap:14px!important;margin-bottom:32px!important}
+[data-home-runtime-layout] [data-home-inspiration-title]{gap:10px!important}
+[data-home-runtime-layout] [data-home-inspiration-title]>*{font-size:40px!important;line-height:48px!important;letter-spacing:-1.2px!important}
+[data-home-runtime-layout] [data-home-inspiration-actions]{margin-top:20px!important}
+[data-home-runtime-layout] [data-home-inspiration-cta]{width:auto!important;max-width:none!important;padding-inline:28px!important;padding-block:16px!important}
+[data-home-runtime-layout] [data-home-rail-skeleton]{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important}
+[data-home-runtime-layout] [data-home-rail-skeleton]>*:first-child,[data-home-runtime-layout] [data-home-rail-skeleton]>*:last-child{grid-column:span 2}
+}
+@media(min-width:1024px){
+[data-home-runtime-layout] [data-home-deferred-container],[data-home-runtime-layout] [data-home-deferred-skeleton]{padding-inline:40px!important;padding-block:32px!important}
+[data-home-runtime-layout] [data-home-showcase]{gap:16px!important}
+[data-home-runtime-layout] [data-home-showcase]>*{flex-basis:calc((100% - 32px)/3)!important}
+[data-home-runtime-layout] [data-home-showcase]:not(:has(>:nth-child(6)))>*:nth-child(n+4){display:none!important}
+}
+
+@media(min-width:1920px){[data-home-runtime-layout] [data-home-deferred-container],[data-home-runtime-layout] [data-home-deferred-skeleton]{max-width:1536px!important}}
+
 [data-home-games-slot]{margin-top:var(--home-gap-weekends)!important;min-height:var(--home-height-games)}
 [data-home-games-slot]:has([data-home-games]){min-height:0!important}
 [data-home-games-slot]:has([data-home-games="empty"]){margin-top:0!important}

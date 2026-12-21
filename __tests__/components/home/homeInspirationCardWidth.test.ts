@@ -5,7 +5,7 @@
 // ResponsiveContainer (16/32/40) + рамка витрины (16/32) + border 1, сетка не
 // шире 1136, gap 16.
 
-import { getShowcaseCardWidth, getShowcaseColumns } from '@/components/home/homeShowcaseGrid'
+import { getShowcaseCardWidth, getShowcaseColumns, getShowcaseRenderCount } from '@/components/home/homeShowcaseGrid'
 import { COVER_WIDTH_LADDER } from '@/components/listTravel/travelListItemHelpers'
 
 // Ширина карточки по фактическим полям секции при узкой полосе скроллбара 0.
@@ -64,5 +64,16 @@ describe('#2289 оценка ширины карточки ровной сетк
   it('узкие вьюпорты не дают отрицательных и нулевых оценок', () => {
     expect(getShowcaseCardWidth(3, 0)).toBeGreaterThan(0)
     expect(getShowcaseCardWidth(2, 320)).toBeGreaterThan(0)
+  })
+})
+
+describe('weekend showcase first-frame render count', () => {
+  it.each([
+    [0, true, 9, 6], [0, true, 4, 4], [0, false, 6, 3],
+    [390, true, 6, 3], [599, true, 6, 3], [600, true, 6, 4],
+    [768, true, 5, 4], [1023, true, 3, 2], [1024, true, 5, 3], [1280, true, 6, 6],
+    [390, false, 6, 3], [0, true, 0, 0],
+  ])('width %i, responsive web %s, available %i → %i', (viewport, web, available, count) => {
+    expect(getShowcaseRenderCount(available, viewport, web)).toBe(count)
   })
 })

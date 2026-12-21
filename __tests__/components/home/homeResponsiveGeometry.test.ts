@@ -87,3 +87,25 @@ it('keeps every mobile popular route in one scrollable row with its existing cat
   expect(mobileShelfCss).toContain('[data-home-popular-grid] [data-home-popular-card]:focus-visible{scroll-snap-align:start}');
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('[data-home-popular-see-all]{display:flex!important;min-height:44px!important}');
 });
+
+it('sets showcase and loading-rail geometry before the viewport hook hydrates', () => {
+  const showcase = '[data-home-runtime-layout] [data-home-showcase]'
+  const rail = '[data-home-runtime-layout] [data-home-rail-skeleton]'
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${showcase}>*:nth-child(n+4){display:none!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${showcase}>*{flex-basis:calc((100% - 16px)/2)!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${showcase}>*{flex-basis:calc((100% - 32px)/3)!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${showcase}:not(:has(>:nth-child(6)))>*:nth-child(n+4){display:none!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${rail}>*:nth-child(n+3){display:none!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${rail}>*:first-child,${rail}>*:last-child{grid-column:span 2}`)
+})
+
+it('sets deferred desktop containers, placeholder row and heading/CTA geometry from CSS', () => {
+  const within = (name: string) => `[data-home-runtime-layout] [data-home-${name}]`
+  const container = within('deferred-container')
+  const skeleton = within('deferred-skeleton')
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${container},${skeleton}{box-sizing:border-box!important;max-width:1280px!important;padding-inline:32px!important;padding-block:24px!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${skeleton}>div>:last-child{flex-direction:row!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${container},${skeleton}{padding-inline:40px!important;padding-block:32px!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${within('inspiration-heading')}{padding-block:12px 0!important;gap:14px!important;margin-bottom:32px!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${within('inspiration-cta')}{width:auto!important;max-width:none!important;padding-inline:28px!important;padding-block:16px!important}`)
+})

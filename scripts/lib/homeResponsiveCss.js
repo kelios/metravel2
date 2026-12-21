@@ -23,6 +23,15 @@ const faqPendingSlot = `${faqSlot}:not(:has(${faq}))`;
 // 310–350 px при обложке над названием и 244–259 px при обложке слева.
 const gamesSlot = '[data-home-games-slot]';
 const gamesRail = '[data-home-games-rail]';
+const runtime = '[data-home-runtime-layout]';
+const deferredContainer = `${runtime} [data-home-deferred-container]`;
+const deferredSkeleton = `${runtime} [data-home-deferred-skeleton]`;
+const inspirationHeading = `${runtime} [data-home-inspiration-heading]`;
+const inspirationTitle = `${runtime} [data-home-inspiration-title]`;
+const inspirationActions = `${runtime} [data-home-inspiration-actions]`;
+const inspirationCta = `${runtime} [data-home-inspiration-cta]`;
+const showcase = '[data-home-runtime-layout] [data-home-showcase]';
+const railSkeleton = '[data-home-runtime-layout] [data-home-rail-skeleton]';
 
 
 // #3591: в сетке популярных маршрутов рамку фото задаёт ширина и инлайн aspectRatio 3:2
@@ -83,6 +92,37 @@ ${hero} [data-home-popular-grid]:focus-within{scroll-snap-type:x mandatory}
 ${hero} [data-home-popular-grid] [data-home-popular-card]:focus-visible{scroll-snap-align:start}
 ${hero} [data-home-popular-see-all]{display:flex!important;min-height:44px!important}
 }
+
+
+${showcase}{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:center!important;align-items:stretch!important;gap:12px!important}
+${showcase}>*{flex:0 0 100%!important}
+${railSkeleton}{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+@media(max-width:599.98px){${showcase}>*:nth-child(n+4){display:none!important}}
+@media(max-width:767.98px){${railSkeleton}>*:nth-child(n+3){display:none!important}${railSkeleton}>*>*{height:260px!important}}
+@media(min-width:600px) and (max-width:1023.98px){
+${showcase}{gap:16px!important}
+${showcase}>*{flex-basis:calc((100% - 16px)/2)!important}
+${showcase}>*:nth-child(n+5),${showcase}>*:nth-child(3):last-child{display:none!important}
+}
+@media(min-width:768px){
+${deferredContainer},${deferredSkeleton}{box-sizing:border-box!important;max-width:1280px!important;padding-inline:32px!important;padding-block:24px!important}
+${deferredSkeleton}>div>:last-child{flex-direction:row!important}
+${inspirationHeading}{padding-block:12px 0!important;gap:14px!important;margin-bottom:32px!important}
+${inspirationTitle}{gap:10px!important}
+${inspirationTitle}>*{font-size:40px!important;line-height:48px!important;letter-spacing:-1.2px!important}
+${inspirationActions}{margin-top:20px!important}
+${inspirationCta}{width:auto!important;max-width:none!important;padding-inline:28px!important;padding-block:16px!important}
+${railSkeleton}{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important}
+${railSkeleton}>*:first-child,${railSkeleton}>*:last-child{grid-column:span 2}
+}
+@media(min-width:1024px){
+${deferredContainer},${deferredSkeleton}{padding-inline:40px!important;padding-block:32px!important}
+${showcase}{gap:16px!important}
+${showcase}>*{flex-basis:calc((100% - 32px)/3)!important}
+${showcase}:not(:has(>:nth-child(6)))>*:nth-child(n+4){display:none!important}
+}
+
+@media(min-width:1920px){${deferredContainer},${deferredSkeleton}{max-width:1536px!important}}
 
 ${gamesSlot}{margin-top:var(--home-gap-weekends)!important;min-height:var(--home-height-games)}
 ${gamesSlot}:has([data-home-games]){min-height:0!important}

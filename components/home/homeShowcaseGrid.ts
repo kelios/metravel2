@@ -35,6 +35,15 @@ export function getShowcaseCardCount(available: number, columns: number): number
   return available
 }
 
+/** Unknown web viewport: keep the full capped list so CSS can select the first-frame columns.
+ * Once the real width is available, retain the previous item limits, including on mobile.
+ */
+export function getShowcaseRenderCount(available: number, viewportWidth: number, responsiveWeb: boolean): number {
+  return responsiveWeb && viewportWidth === 0
+    ? Math.min(available, SHOWCASE_EXPECTED_ITEMS)
+    : getShowcaseCardCount(available, getShowcaseColumns(viewportWidth))
+}
+
 /**
  * #1487/#1285: оценка ширины карточки СВЕРХУ для `sizes`/srcSet обложки.
  * Фактическая ширина на 768/1024/1280/1440/1920 ≈ 303/277/362/367/368.

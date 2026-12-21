@@ -98,7 +98,11 @@ function DeferredSection({
   })
   const content = forceLoad || shouldLoad ? <Suspense fallback={fallback}>{children}</Suspense> : fallback
   const wrapped = container ? (
-    <ResponsiveContainer maxWidth={container.maxWidth ?? 'xl'} padding={container.padding ?? true}>
+    <ResponsiveContainer
+      maxWidth={container.maxWidth ?? 'xl'}
+      padding={container.padding ?? true}
+      dataSet={container.maxWidth == null && container.padding !== false ? { homeDeferredContainer: true } : undefined}
+    >
       {content}
     </ResponsiveContainer>
   ) : (
@@ -118,7 +122,7 @@ function DeferredSection({
 
 const SectionSkeleton = memo(function SectionSkeleton() {
   return (
-    <ResponsiveContainer padding>
+    <ResponsiveContainer padding dataSet={{ homeDeferredSkeleton: true }}>
       <ResponsiveStack direction="vertical" gap={24}>
         <SkeletonLoader width={300} height={40} borderRadius={8} />
         <ResponsiveStack direction="responsive" gap={20} wrap>

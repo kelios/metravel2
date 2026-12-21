@@ -19,13 +19,14 @@ import { createSectionStyles } from './homeInspirationStyles'
 import {
   SHOWCASE_EXPECTED_ITEMS,
   chunkArray,
-  getShowcaseCardCount,
+  getShowcaseRenderCount,
   getShowcaseCardWidth,
   getShowcaseColumns,
 } from './homeShowcaseGrid'
 import { translate as i18nT } from '@/i18n'
 import { getUserFriendlyError } from '@/utils/userFriendlyErrors'
 import { isPhoneLayout } from '@/utils/phoneLayout'
+import { webDataSetProps } from '@/utils/webProps'
 
 
 type Styles = ReturnType<typeof createSectionStyles>
@@ -149,6 +150,9 @@ export function HomeInspirationSection({
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const isWeekendShowcase = queryKey === 'home-travels-of-month'
+  const responsiveShowcase = IS_WEB && surface === 'home' && isWeekendShowcase
+  const responsiveRail = IS_WEB && surface === 'home' && isRail
+  const responsiveGeometry = responsiveShowcase || responsiveRail
 
   const {
     data: travelData = {},
@@ -179,8 +183,8 @@ export function HomeInspirationSection({
         : RAIL_COUNT_DESKTOP
       return arr.slice(0, railCount)
     }
-    return arr.slice(0, getShowcaseCardCount(arr.length, showcaseColumns))
-  }, [travelData, isMobile, isRail, fixedCount, queryKey, showcaseColumns])
+    return arr.slice(0, getShowcaseRenderCount(arr.length, viewportWidth, responsiveShowcase))
+  }, [travelData, isMobile, isRail, fixedCount, queryKey, viewportWidth, responsiveShowcase])
 
   useEffect(() => {
     return () => {
@@ -209,6 +213,7 @@ export function HomeInspirationSection({
   const renderViewMoreButton = (extraStyle?: any) => (
     <Button
       label={viewMoreLabel}
+      dataSet={responsiveGeometry ? { homeInspirationCta: true } : undefined}
       onPress={handleViewMore}
       accessibilityLabel={i18nT('home:components.home.HomeInspirationSection.otkryt_katalog_marshrutov_dlya_sektsii_value_43809a8e', { value1: title })}
       loading={openingCatalog}
@@ -237,6 +242,9 @@ export function HomeInspirationSection({
             isMobile={isMobile}
             isRail={isRail}
             columns={showcaseColumns}
+            viewportWidth={viewportWidth}
+            responsiveShowcase={responsiveShowcase}
+            responsiveRail={responsiveRail}
           />
         </View>
       </View>
@@ -283,7 +291,10 @@ export function HomeInspirationSection({
   return (
     <View style={[styles.section, isMobile && styles.sectionMobile]}>
       <View style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]}>
-        <View style={[styles.heroHeader, { marginBottom: isMobile ? 20 : 32 }]}>
+        <View
+          style={[styles.heroHeader, { marginBottom: isMobile ? 20 : 32 }]}
+          {...(responsiveGeometry ? webDataSetProps({ homeInspirationHeading: true }) : {})}
+        >
           {/* На мобиле бейдж дублировал заголовок слово в слово («НОВИНКИ» над
               «Новые маршруты», «ПОПУЛЯРНОЕ» над «Популярное у путешественников»)
               и вместе с крупным заголовком съедал экран до первой карточки —
@@ -303,6 +314,7 @@ export function HomeInspirationSection({
             style={{ alignItems: 'center', gap: isMobile ? 6 : 10 }}
             accessibilityRole="header"
             {...({ 'aria-level': 2 } as any)}
+            {...(responsiveGeometry ? webDataSetProps({ homeInspirationTitle: true }) : {})}
           >
             <Text style={styles.heroTitle}>{title}</Text>
             {titleAccent && <Text style={styles.heroTitleAccent}>{titleAccent}</Text>}
@@ -334,6 +346,7 @@ export function HomeInspirationSection({
             styles={styles}
             items={travelsList}
             columns={showcaseColumns}
+            responsiveWeb={responsiveShowcase}
             getKey={(item, index) => getItemKey(item, queryKey, index)}
             renderItem={(item, index) => (
               <RenderTravelItem
@@ -357,7 +370,10 @@ export function HomeInspirationSection({
         )}
 
         {travelsList.length > 0 && !isSearchEmptySurface && (
-          <View style={[styles.headerActions, { marginTop: isMobile ? 14 : 20 }]}>
+          <View
+            style={[styles.headerActions, { marginTop: isMobile ? 14 : 20 }]}
+            {...(responsiveGeometry ? webDataSetProps({ homeInspirationActions: true }) : {})}
+          >
             {renderViewMoreButton()}
           </View>
         )}
@@ -371,11 +387,17 @@ function LoadingSkeleton({
   isMobile,
   isRail,
   columns,
+  viewportWidth,
+  responsiveShowcase,
+  responsiveRail,
 }: {
   styles: Styles
   isMobile: boolean
   isRail: boolean
   columns: number
+  viewportWidth: number
+  responsiveShowcase: boolean
+  responsiveRail: boolean
 }) {
   return (
     <>
@@ -401,15 +423,16 @@ function LoadingSkeleton({
         </View>
       </View>
       {isRail ? (
-        <RailSkeleton styles={styles} isMobile={isMobile} />
+        <RailSkeleton styles={styles} isMobile={isMobile} responsiveWeb={responsiveRail} />
       ) : (
         <ShowcaseGrid
           styles={styles}
           items={Array.from(
-            { length: getShowcaseCardCount(SHOWCASE_EXPECTED_ITEMS, columns) },
+            { length: getShowcaseRenderCount(SHOWCASE_EXPECTED_ITEMS, viewportWidth, responsiveShowcase) },
             (_, i) => i,
           )}
           columns={columns}
+          responsiveWeb={responsiveShowcase}
           getKey={(slot) => `skeleton-${slot}`}
           renderItem={() => (
             <View testID="home-showcase-skeleton-slot">
@@ -425,7 +448,16 @@ function LoadingSkeleton({
   )
 }
 
-function RailSkeleton({ styles, isMobile }: { styles: Styles; isMobile: boolean }) {
+function RailSkeleton({ styles, isMobile, responsiveWeb }: { styles: Styles; isMobile: boolean; responsiveWeb: boolean }) {
+  if (responsiveWeb) {
+    return (
+      <View style={styles.bentoGrid} {...webDataSetProps({ homeRailSkeleton: true })}>
+        {[0, 1, 2, 3].map((slot) => (
+          <View key={slot}><SkeletonLoader width="100%" height={340} borderRadius={12} /></View>
+        ))}
+      </View>
+    )
+  }
   return (
     <View style={styles.bentoGrid}>
       {isMobile
@@ -456,16 +488,29 @@ function ShowcaseGrid<T>({
   styles,
   items,
   columns,
+  responsiveWeb = false,
   getKey,
   renderItem,
 }: {
   styles: Styles
   items: T[]
   columns: number
+  responsiveWeb?: boolean
   getKey: (item: T, index: number) => string
   renderItem: (item: T, index: number) => React.ReactNode
 }) {
   const cellBasis = useMemo(() => ({ flexBasis: `${100 / columns}%` as const }), [columns])
+  if (responsiveWeb) {
+    return (
+      <View testID="home-showcase-grid" style={styles.showcaseGrid} {...webDataSetProps({ homeShowcase: true })}>
+        {items.map((item, index) => (
+          <View key={getKey(item, index)} testID="home-showcase-cell" style={styles.showcaseCardWrapper}>
+            {renderItem(item, index)}
+          </View>
+        ))}
+      </View>
+    )
+  }
   return (
     <View
       testID="home-showcase-grid"
