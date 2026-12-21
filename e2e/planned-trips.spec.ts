@@ -146,30 +146,23 @@ const buildTransportTrip = (
   }
 }
 
-async function mockNominatimOstrava(page: import('@playwright/test').Page) {
-  await page.route('**/nominatim.openstreetmap.org/**', async (route) => {
-    if (route.request().method() === 'OPTIONS') {
-      await route.fulfill({
-        status: 204,
-        headers: {
-          'access-control-allow-origin': '*',
-          'access-control-allow-headers': '*',
-        },
-      })
-      return
-    }
+// #4118: подсказки точки маршрута идут только через свой шлюз (#4320).
+async function mockAddressSearchOstrava(page: import('@playwright/test').Page) {
+  await page.route('**/api/routing/address-search/', async (route) => {
     await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify([
-        {
-          place_id: 1782,
-          display_name: 'Острава, Моравскосилезский край, Чехия',
-          lat: '49.8209',
-          lon: '18.2625',
-        },
-      ]),
+      json: {
+        results: [{
+          label: 'Острава, Чехия',
+          name: 'Острава',
+          street: null,
+          locality: null,
+          country_code: null,
+          layer: 'city',
+          category: 'place=city',
+          lat: 49.8209,
+          lng: 18.2625,
+        }],
+      },
     })
   })
 }
@@ -658,7 +651,7 @@ test.describe('Trip planner — map points and address search', () => {
   ) => {
     await setupFakeAuth(page)
     await seedConsent(page)
-    await mockNominatimOstrava(page)
+    await mockAddressSearchOstrava(page)
     const networkEvidence = await mockTransportTrip(page, options)
     await page.setViewportSize(viewport)
     await page.goto('/trips/plan/99002', { waitUntil: 'domcontentloaded' })
@@ -747,7 +740,7 @@ test.describe('Trip planner — map points and address search', () => {
     const search = addForm.getByPlaceholder('Найти место по названию или адресу')
     await expect(search).toBeVisible()
     await search.fill('Острава')
-    const suggestion = page.getByRole('option', { name: 'Острава, Моравскосилезский край, Чехия' })
+    const suggestion = page.getByRole('option', { name: 'Острава, Населённый пункт', exact: true })
     await expect(suggestion).toBeVisible({ timeout: 10_000 })
     await suggestion.click()
 

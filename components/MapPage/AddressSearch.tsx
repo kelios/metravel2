@@ -13,21 +13,43 @@ import {
 
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useLocationSearchQuery, type LocationSearchResult } from '@/api/geoQueries'
+import {
+  ADDRESS_SEARCH_MIN_LENGTH,
+  addressSearchFailureKind,
+  useAddressSearchQuery,
+  type AddressSearchResult,
+} from '@/api/addressSearch'
 import type { LatLng } from '@/types/coordinates'
 import { CoordinateConverter } from '@/utils/coordinateConverter'
 import MapIcon from './MapIcon'
 import IconButton from '@/components/ui/IconButton'
-import { translatePlural, translate as i18nT } from '@/i18n'
+import { getActiveLocale, translatePlural, translate as i18nT } from '@/i18n'
+import { regionDisplayName } from '@/utils/countryDisplayName'
+import { addressSearchKindLabel } from './addressSearchKind'
 import { searchInputAccessibilityProps, webAccessibilityProps, webViewKeyboardProps } from '@/utils/webProps'
 
 
-// Совпадает с порогом внутри `useLocationSearchQuery` (#1819): здесь он нужен
-// только для подсказки «введите минимум N символов» и состояний выпадашки.
-const MIN_QUERY_LENGTH = 3
+// Совпадает с порогом внутри `useAddressSearchQuery`: здесь он нужен только для
+// подсказки «введите минимум N символов» и состояний выпадашки.
+const MIN_QUERY_LENGTH = ADDRESS_SEARCH_MIN_LENGTH
 const SEARCH_DEBOUNCE_MS = 500
 const RESULTS_MAX_HEIGHT = 200
 export const ADDRESS_SEARCH_FIELD_HEIGHT = 44
+// Данные подсказок — OpenStreetMap (ODbL): подпись правообладателя у списка,
+// формулировка провайдера и потому не переводится.
+const OSM_ATTRIBUTION_TEXT = '© OpenStreetMap contributors'
+
+const FAILURE_MESSAGE_KEYS = {
+  connection: 'map:components.MapPage.AddressSearch.ne_udalos_vypolnit_poisk_proverte_soedinenie_d006a955',
+  limited: 'map:addressSearch.failure.limited',
+  unavailable: 'map:addressSearch.failure.unavailable',
+} as const
+
+/** Вторая строка подсказки: улица отдельно от названия, затем место и страна. */
+function resultDetails(result: AddressSearchResult): string {
+  const country = result.countryCode ? regionDisplayName(result.countryCode, getActiveLocale()) : null
+  return [result.street, result.locality, country].filter(Boolean).join(', ')
+}
 
 const BELARUS_BBOX = { latMin: 50, latMax: 57.5, lngMin: 22, lngMax: 33.5 }
 
@@ -122,27 +144,18 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
   const colors = useThemedColors()
   const styles = useMemo(() => getStyles(colors, dense), [colors, dense])
 
-  // Слой поиска у формы точки статьи и у форм точки маршрута ОДИН (#1819):
-  // тот же ключ кэша, та же локаль, тот же `staleTime`. Поэтому один и тот же
-  // запрос из двух форм уходит в rate-limited Nominatim ровно один раз.
-  //
-  // Расхождения, снятые при переезде с инлайнового `useQuery`:
-  // - ключ кэша держит локаль интерфейса (`getActiveLocale()`), а запрос —
-  //   `geocoderLanguage` той же локали; в реестре локалей это 1:1
-  //   (`i18n/config.ts`), так что переключение языка по-прежнему меняет ключ и
-  //   подсказки не приходят из кэша чужого языка (#1742/#1782);
-  // - окно кэша — каноническое 10 мин/30 мин вместо прежних 10 с/60 с: ради
-  //   него переезд и делался. С 10 с вторая форма, открытая через минуту,
-  //   ходила бы к геокодеру заново, и общий кэш не давал бы ничего;
-  // - `limit` НЕ переопределяем на прежние 5: он не входит в ключ кэша, и с
-  //   разными лимитами у двух потребителей размер общего ответа зависел бы от
-  //   того, кто спросил первым. Выпадашка и так скроллится (RESULTS_MAX_HEIGHT).
+  // #4118: подсказки «Старт/Финиш» карты и форм точки поездки — только свой
+  // шлюз `POST /api/routing/address-search/` (#4320); публичный Nominatim для
+  // автодополнения запрещён, запасного пути на него нет. Ключ кэша общий для
+  // всех полей и держит локаль интерфейса, так что одинаковый запрос из двух
+  // полей уходит один раз, а смена языка не отдаёт чужие подписи.
   const {
     data: results = [],
     isFetching: loading,
     isError,
+    error,
     refetch,
-  } = useLocationSearchQuery({ query: debouncedQuery, enabled: searchEnabled && (!isWeb || isCurrentQuery) })
+  } = useAddressSearchQuery({ query: debouncedQuery, enabled: searchEnabled && (!isWeb || isCurrentQuery) })
 
   const handleQueryChange = useCallback((text: string) => {
     if (draft) draft.onChange(text === value ? null : text)
@@ -168,10 +181,8 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
     [closeResults, draft, isWeb, onAddressSelect],
   )
 
-  const handleSelectResult = (result: LocationSearchResult) => {
-    const lat = parseFloat(result.lat)
-    const lng = parseFloat(result.lon)
-    if (Number.isFinite(lat) && Number.isFinite(lng)) confirmAddress(result.display_name, { lat, lng })
+  const handleSelectResult = (result: AddressSearchResult) => {
+    confirmAddress(result.label, { lat: result.lat, lng: result.lng })
   }
 
   const handleClear = useCallback(() => {
@@ -204,7 +215,7 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
   const hasResults = searchEnabled && isCurrentQuery && !isError && results.length > 0
   const nativeResultsAvailable = searchEnabled && trimmedQuery.length >= MIN_QUERY_LENGTH && results.length > 0
   const expanded = showResults && (isWeb ? hasResults : results.length > 0)
-  const activeIndex = isWeb && expanded ? results.findIndex(item => item.place_id === activeResultId) : -1
+  const activeIndex = isWeb && expanded ? results.findIndex(item => item.id === activeResultId) : -1
   const activeOptionId = activeIndex < 0 ? undefined : `${listId}-${activeResultId}`
 
   useEffect(() => {
@@ -236,7 +247,7 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
         const from = activeIndex < 0 && step < 0 ? 0 : activeIndex
         const nextIndex = (from + step + results.length) % results.length
         setShowResults(true)
-        setActiveResultId(results[nextIndex].place_id)
+        setActiveResultId(results[nextIndex].id)
         break
       }
       case 'Enter':
@@ -313,46 +324,58 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
       </View>
 
       {expanded && (
-        <View
-          style={[styles.resultsContainer, !inlineResults && styles.resultsOverlay]}
-          nativeID={isWeb ? listId : undefined}
-          accessibilityRole={isWeb ? 'listbox' : 'list'}
-          accessibilityLabel={i18nT('map:components.MapPage.AddressSearch.rezultaty_poiska_adresa_cf35a8de')}
-        >
-          <FlatList
-            data={results}
-            keyExtractor={(item) => item.place_id}
-            renderItem={({ item }) => (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.resultItem,
-                  (pressed || (isWeb && activeResultId === item.place_id)) && styles.resultItemPressed,
-                ]}
-                onPress={() => handleSelectResult(item)}
-                {...(isWeb ? webAccessibilityProps({
-                  role: 'option',
-                  id: `${listId}-${item.place_id}`,
-                  tabIndex: -1,
-                  'aria-selected': activeResultId === item.place_id,
-                }) : { accessibilityRole: 'button' as const })}
-                accessibilityLabel={item.display_name}
-              >
-                <MapIcon name="place" size={18} color={colors.primaryDark} />
-                <Text style={styles.resultText} numberOfLines={2}>
-                  {item.display_name}
-                </Text>
-              </Pressable>
-            )}
-            style={styles.resultsList}
-            keyboardShouldPersistTaps="handled"
-          />
+        <View style={[styles.resultsContainer, !inlineResults && styles.resultsOverlay]}>
+          <View
+            nativeID={isWeb ? listId : undefined}
+            accessibilityRole={isWeb ? 'listbox' : 'list'}
+            accessibilityLabel={i18nT('map:components.MapPage.AddressSearch.rezultaty_poiska_adresa_cf35a8de')}
+          >
+            <FlatList
+              data={results}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => {
+                const kind = addressSearchKindLabel(item)
+                const details = resultDetails(item)
+                return (
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.resultItem,
+                      (pressed || (isWeb && activeResultId === item.id)) && styles.resultItemPressed,
+                    ]}
+                    onPress={() => handleSelectResult(item)}
+                    {...(isWeb ? webAccessibilityProps({
+                      role: 'option',
+                      id: `${listId}-${item.id}`,
+                      tabIndex: -1,
+                      'aria-selected': activeResultId === item.id,
+                    }) : { accessibilityRole: 'button' as const })}
+                    accessibilityLabel={[item.name, kind, details].filter(Boolean).join(', ')}
+                  >
+                    <MapIcon name="place" size={18} color={colors.primaryDark} />
+                    <View style={styles.resultBody}>
+                      <Text style={styles.resultText} numberOfLines={2}>
+                        {item.name}
+                        {kind ? <Text style={styles.resultKind}>{` · ${kind}`}</Text> : null}
+                      </Text>
+                      {details ? (
+                        <Text style={styles.resultDetails} numberOfLines={1}>{details}</Text>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                )
+              }}
+              style={styles.resultsList}
+              keyboardShouldPersistTaps="handled"
+            />
+          </View>
+          <Text style={styles.attribution}>{OSM_ATTRIBUTION_TEXT}</Text>
         </View>
       )}
 
       {showErrorState && (
         <View style={styles.errorResults}>
           <Text style={styles.errorResultsText}>
-            {i18nT('map:components.MapPage.AddressSearch.ne_udalos_vypolnit_poisk_proverte_soedinenie_d006a955')}</Text>
+            {i18nT(FAILURE_MESSAGE_KEYS[addressSearchFailureKind(error)])}</Text>
           <Pressable
             onPress={() => refetch()}
             style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
@@ -425,7 +448,6 @@ const getStyles = (colors: ThemedColors, dense: boolean) =>
       borderRadius: 12,
       borderWidth: 1,
       borderColor: colors.border,
-      maxHeight: RESULTS_MAX_HEIGHT,
       ...colors.shadows.medium,
     },
     resultsOverlay: {
@@ -445,7 +467,18 @@ const getStyles = (colors: ThemedColors, dense: boolean) =>
       borderBottomColor: colors.border,
     },
     resultItemPressed: { backgroundColor: colors.mutedBackground },
-    resultText: { flex: 1, fontSize: 13, color: colors.text },
+    resultBody: { flex: 1, gap: 2 },
+    resultText: { fontSize: 13, color: colors.text },
+    resultKind: { color: colors.textMuted },
+    resultDetails: { fontSize: 12, color: colors.textMuted },
+    attribution: {
+      fontSize: 10,
+      color: colors.textMuted,
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
     emptyResults: { marginTop: 6, paddingHorizontal: 4 },
     emptyResultsText: { fontSize: 12, color: colors.textMuted, fontStyle: 'italic' },
     errorResults: {

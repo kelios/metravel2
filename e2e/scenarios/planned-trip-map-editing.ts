@@ -117,20 +117,19 @@ async function saveRoute(page: Page, planner: PlannerFixture) {
   return response.request().postDataJSON() as { points: Point[] }
 }
 
+// #4118: подсказки идут только через свой шлюз (#4320), публичный Nominatim не зовётся.
 async function selectRealAddress(page: Page, form: Locator, query: string) {
-  const responsePromise = page.waitForResponse(response => {
-    const url = new URL(response.url())
-    return url.hostname === 'nominatim.openstreetmap.org' && url.pathname === '/search' &&
-      url.searchParams.get('q') === query
-  })
+  const responsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/routing/address-search/' &&
+    response.request().postDataJSON()?.text === query)
   await form.getByPlaceholder('Найти место по названию или адресу').fill(query)
   const response = await responsePromise
-  expect(response.ok(), 'Live geocoder must return a successful response').toBe(true)
-  const results = await response.json() as Array<{ display_name: string; lat: string; lon: string }>
-  expect(results.length, 'Live geocoder must return an address suggestion').toBeGreaterThan(0)
+  expect(response.ok(), 'Address search gateway must return a successful response').toBe(true)
+  const { results } = await response.json() as { results: Array<{ lat: number; lng: number }> }
+  expect(results.length, 'Address search gateway must return an address suggestion').toBeGreaterThan(0)
   const first = results[0]
-  await form.getByRole('option', { name: first.display_name, exact: true }).first().click()
-  return { lat: Number(first.lat), lng: Number(first.lon) }
+  await form.getByRole('option').first().click()
+  return { lat: first.lat, lng: first.lng }
 }
 
 async function expectCoordinates(page: Page, prefix: string, point: { lat: number; lng: number }) {

@@ -6,17 +6,18 @@ import { mobileProfile } from './helpers/mobileProfile'
 const MOBILE_VIEWPORT = { width: 390, height: 844 }
 
 const DESKTOP_VIEWPORT = { width: 1440, height: 900 }
-const STATION = { place_id: 'station', display_name: 'Брест-Центральный', lat: '52.09762', lon: '23.68443' }
-const FORTRESS = { place_id: 'fortress', display_name: 'Брестская крепость', lat: '52.08252', lon: '23.66165' }
+// #4118: подсказки «Старт/Финиш» идут только через свой шлюз (#4320).
+const gatewayAddress = (label: string, lat: number, lng: number) => ({
+  label, name: label, street: null, locality: null, country_code: null, layer: null, category: null, lat, lng,
+})
+const STATION = gatewayAddress('Брест-Центральный', 52.09762, 23.68443)
+const FORTRESS = gatewayAddress('Брестская крепость', 52.08252, 23.66165)
 
 async function mockRouteAddresses(page: Page) {
-  await page.route('https://nominatim.openstreetmap.org/search?*', async route => {
-    const query = new URL(route.request().url()).searchParams.get('q')
-    const result = query ? [STATION, FORTRESS].find(address => address.display_name.startsWith(query)) : undefined
-    await route.fulfill({
-      json: result ? [result] : [],
-      headers: { 'access-control-allow-origin': '*' },
-    })
+  await page.route('**/api/routing/address-search/', async route => {
+    const { text } = route.request().postDataJSON() as { text?: string }
+    const result = text ? [STATION, FORTRESS].find(address => address.label.startsWith(text)) : undefined
+    await route.fulfill({ json: { results: result ? [result] : [] } })
   })
 }
 
@@ -189,24 +190,24 @@ test.describe('@smoke mobile web route address selection (#3647)', () => {
       await option.tap()
     }
 
-    await start.fill(station.display_name)
-    await tapSuggestion(station.display_name)
-    await expect(start).toHaveValue(station.display_name)
+    await start.fill(station.label)
+    await tapSuggestion(station.label)
+    await expect(start).toHaveValue(station.label)
     await expect(finish).toBeVisible()
     await expect(finish).toBeEmpty()
 
-    await finish.fill(fortress.display_name)
+    await finish.fill(fortress.label)
     const routeRequest = page.waitForRequest(request =>
       request.method() === 'POST' && new URL(request.url()).pathname === '/api/routing/route/',
     )
-    await tapSuggestion(fortress.display_name)
+    await tapSuggestion(fortress.label)
     const request = await routeRequest
     expect(request.postDataJSON().points).toEqual([
-      { lat: Number(station.lat), lng: Number(station.lon) },
-      { lat: Number(fortress.lat), lng: Number(fortress.lon) },
+      { lat: station.lat, lng: station.lng },
+      { lat: fortress.lat, lng: fortress.lng },
     ])
-    await expect(start).toHaveValue(station.display_name)
-    await expect(finish).toHaveValue(fortress.display_name)
+    await expect(start).toHaveValue(station.label)
+    await expect(finish).toHaveValue(fortress.label)
     await expect(byTid(page, 'route-address-draft')).toHaveCount(0)
 
     await byTid(page, 'route-clear').tap()
@@ -253,7 +254,7 @@ test.describe('@smoke desktop web route address selection (#3647)', () => {
           await input.fill(draft)
         }
         await expect(byTid(page, 'route-address-draft')).toBeVisible()
-        const option = page.getByRole('option', { name: address.display_name, exact: true })
+        const option = page.getByRole('option', { name: address.label, exact: true })
         await expect(option).toBeVisible()
         if (inputMethod === 'keyboard') {
           await page.keyboard.press('ArrowDown')
@@ -263,7 +264,7 @@ test.describe('@smoke desktop web route address selection (#3647)', () => {
           await expectUncoveredOption(option)
           await option.click()
         }
-        await expect(input).toHaveValue(address.display_name)
+        await expect(input).toHaveValue(address.label)
         await expect(byTid(page, 'route-address-draft')).toHaveCount(0)
       }
 
@@ -279,10 +280,10 @@ test.describe('@smoke desktop web route address selection (#3647)', () => {
       const response = await routeResponse
       expect(response.status()).toBe(200)
       expect(response.request().postDataJSON().points).toEqual([
-        { lat: Number(FORTRESS.lat), lng: Number(FORTRESS.lon) },
-        { lat: Number(STATION.lat), lng: Number(STATION.lon) },
+        { lat: FORTRESS.lat, lng: FORTRESS.lng },
+        { lat: STATION.lat, lng: STATION.lng },
       ])
-      await expect(start).toHaveValue(FORTRESS.display_name)
+      await expect(start).toHaveValue(FORTRESS.label)
       await expect(byTid(page, 'route-stats-block')).toBeVisible()
 
       const clear = byTid(page, 'route-clear')

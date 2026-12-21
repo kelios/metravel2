@@ -124,6 +124,7 @@ export const BLOCK_EXEMPT_ROOTS: Readonly<Record<string, string>> = {
   questUserReview: 'свой отзыв',
   'location-search': 'геокодер',
   'reverse-geocode': 'геокодер',
+  'routing-address-search': 'геокодер: подсказки адресов планировщика через свой шлюз (#4118), без авторского контента',
   'terms-accepted-current': 'своё согласие',
   'user-profile': 'патчится напрямую: is_blocked_by_me',
   'user-country-progress': 'агрегат профиля, экран профиля скрыт при блоке',

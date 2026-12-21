@@ -57,6 +57,17 @@ export const countryDisplayName = (
   return fallback
 }
 
+/** Name of an ISO 3166-1 alpha-2 region in the given locale; the code itself without `Intl.DisplayNames`. */
+export const regionDisplayName = (code: string, locale: SupportedLocale): string => {
+  try {
+    const label = regionNames(locale)?.of(code)
+    if (label) return label
+  } catch {
+    // An invalid code keeps the code itself.
+  }
+  return code
+}
+
 /** Localize a comma-separated `countryName` using the already loaded dictionary. */
 export const localizeCountryNameList = (
   countryName: string,

@@ -774,12 +774,12 @@ sequenceDiagram
   `AddressSearch` только подставляет координаты выбранного места
   (`handleEditAddressSelect`) и заполняет имя, если оно пустое, — имя
   принадлежит пользователю, а поля широты и долготы остаются ручным путём.
-  Подсказки геокодера приходят на языке интерфейса
-  (`getActiveLocaleDefinition().geocoderLanguage` в параметре и заголовке
-  `Accept-Language`), и этот же язык входит в ключ
-  `queryKeys.locationSearch(query, locale)`, чтобы кэш не отдал чужой язык.
-  Сам запрос идёт общим `useLocationSearchQuery` (`api/geoQueries.ts`, #1819) —
-  тем же слоем, что и форма точки маршрута статьи;
+  Подсказки идут через свой шлюз `POST /api/routing/address-search/`
+  (`useAddressSearchQuery`, `api/addressSearch.ts`, #4118/#4320), тем же
+  слоем, что и поля «Старт/Финиш» карты; публичный Nominatim для
+  автодополнения не используется. Язык интерфейса уходит в `lang` и входит в
+  ключ `queryKeys.routingAddressSearch(text, locale)`; контракт строки и
+  состояний отказа — `docs/features/map.md` → «Клавиатура и адреса маршрута»;
 - раскладки две и выбирает их экран (`layout`): `stack` — две колонки на
   desktop, форма правки отдельной секцией панели; `mapFirst` — мобильная
   (#1691): карта блоком 42% высоты вьюпорта, ниже строка «транспорт · итог»,
