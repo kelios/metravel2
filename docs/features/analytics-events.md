@@ -437,3 +437,7 @@ Session storage используется только при согласии н
 `context_type=catalog`, а `context_id` пуст. Её ссылки ведут на страницу занятия с
 `?from=slot`, и события занятия (`game_open` и дальше, серверный счётчик) несут источник
 `slot` — значение словаря `SOURCES` бэкенда.
+
+### Выбор города в статье 816 (#4445)
+
+События web-only, через тот же consent-aware `queueAnalyticsEvent`: `article_city_nav_impression` (`travel_id=816`, по общему правилу видимости, один раз за просмотр) и `article_city_nav_click` (`travel_id=816`, `city` — один из `wroclaw-2026`, `katowice-2026`, `krakow-2026`, `warszawa-2026`, `gdansk-2026`, `poznan-2026`, `other-cities-2026`). Не передаются идентификаторы посетителя, произвольный текст, URL/referrer из приложения. GA4-разрезы device/source — стандартные dimensions, 28 полных дней после согласованной публикации. До реального появления авторского блока событий нет; не имитировать показы и клики для отчёта.

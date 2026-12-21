@@ -36,6 +36,7 @@ import TravelHeroStickyNavNative from './TravelHeroStickyNavNative';
 import { getActiveHeroQuickJumpKey, useTravelHeroExtrasModel } from './hooks/useTravelHeroExtrasModel';
 import { TravelHeroFavoriteToggleSlot } from './TravelHeroSlots';
 import { TravelArticleAnswer } from './TravelArticleAnswer';
+import { ArticleCityNavigation } from './ArticleCityNavigation';
 import {
   TravelArticleAnswerBodyContext,
   type ArticleChoiceTarget,
@@ -200,7 +201,7 @@ export default function TravelDetailsCriticalShell({
   const loaderPayload = useTravelLoaderPayload();
   const isRouterSsrTravel = Platform.OS === 'web' && Boolean(loaderPayload?.travel);
   const hasWebLayout = Platform.OS === 'web' && Boolean(travel);
-  const { answer, body: articleBody, onChoice } = useTravelArticleAnswer(travel, onArticleChoice);
+  const { answer, cityNavigation, body: articleBody, onChoice } = useTravelArticleAnswer(travel, onArticleChoice);
   const practicalDetails = Platform.OS === 'web' && loaderPayload?.travel.id === travel?.id
     ? loaderPayload?.articlePracticalDetails
     : undefined;
@@ -208,9 +209,9 @@ export default function TravelDetailsCriticalShell({
   const answerCard = useMemo(() => {
     const visibleAnswer = answer ?? (practicalDetails && { kind: 'practical' as const, ...practicalDetails });
     return visibleAnswer && travelId != null
-      ? <TravelArticleAnswer travelId={travelId} answer={visibleAnswer} onChoice={onChoice} />
+      ? <>{cityNavigation ? <ArticleCityNavigation navigation={cityNavigation} onChoice={onChoice} /> : null}<TravelArticleAnswer travelId={travelId} answer={visibleAnswer} onChoice={onChoice} /></>
       : null;
-  }, [answer, onChoice, practicalDetails, travelId]);
+  }, [answer, cityNavigation, onChoice, practicalDetails, travelId]);
 
   // Drop legacy sr-only headings once the real React H1 has mounted. The current
   // SSG title is a visible normal-flow H1, so demote it to a same-class div

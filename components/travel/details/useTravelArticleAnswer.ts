@@ -7,6 +7,7 @@ import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 import { resolveServerRichTextHtml, type ResolvedRichTextHtml } from '@/utils/serverSafeHtml'
 
 import { splitTravelArticleAnswer } from './travelArticleAnswerMarkup'
+import { splitArticleCityNavigation } from './travelArticleCityNavigation'
 
 export type ArticleChoiceTarget = RefObject<ViewInstance | null>
 type ArticleBody = ResolvedRichTextHtml & {
@@ -70,25 +71,28 @@ export function useTravelArticleAnswer(
   const richDescription = travel?.rich_text?.description
   const parsed = useMemo(() => {
     const source = resolveServerRichTextHtml(richDescription, description)
-    const result = splitTravelArticleAnswer(source.html)
-    return result ? { ...result, serverSanitized: source.serverSanitized } : null
-  }, [description, richDescription])
+    const city = splitArticleCityNavigation(source.html, travel?.id)
+    const result = splitTravelArticleAnswer(city?.body ?? source.html)
+    return result ? { ...result, cityNavigation: city?.navigation, serverSanitized: source.serverSanitized } : null
+  }, [description, richDescription, travel?.id])
 
   const answer = parsed?.answer
+  const cityNavigation = parsed?.cityNavigation
+  const choices = useMemo(() => cityNavigation?.choices ?? (answer?.kind === 'collection' ? answer.choices : []), [answer, cityNavigation])
   const nativeTargets = useMemo(() => {
     const targets = new Map<string, ArticleChoiceTarget>()
-    if (Platform.OS !== 'web' && answer?.kind === 'collection') {
-      answer.choices.forEach(({ id }) => targets.set(id, createRef<ViewInstance>()))
+    if (Platform.OS !== 'web') {
+      choices.forEach(({ id }) => targets.set(id, createRef<ViewInstance>()))
     }
     return targets
-  }, [answer])
+  }, [choices])
 
   const [request, setRequest] = useState<{ travelId: Travel['id']; revision: number }>()
   const pendingDeparture = useRef<AnswerDeparture | null>(null)
   const departuresByArrival = useRef(new Map<string, AnswerDeparture>())
   const travelId = travel?.id
   const onChoice = useCallback((id: string, link?: HTMLAnchorElement) => {
-    if (travelId == null || answer?.kind !== 'collection' || !answer.choices.some((choice) => choice.id === id)) return
+    if (travelId == null || !choices.some((choice) => choice.id === id)) return
     if (link && window.location.hash !== link.hash) {
       const owner = link.closest<HTMLElement>(ARTICLE_SCROLL_OWNER)
       const fromEntry = readHistoryEntryKey()
@@ -109,10 +113,10 @@ export function useTravelArticleAnswer(
 
     const target = nativeTargets.get(id)
     if (target) scrollToNativeChoice(id, target)
-  }, [answer, nativeTargets, scrollToNativeChoice, travelId])
+  }, [choices, nativeTargets, scrollToNativeChoice, travelId])
 
   useEffect(() => {
-    if (Platform.OS !== 'web' || answer?.kind !== 'collection' || typeof window === 'undefined') return
+    if (Platform.OS !== 'web' || !choices.length || typeof window === 'undefined') return
     let frame: number | undefined
     let retry: number | undefined
     let activeEntry = readHistoryEntryKey()
@@ -144,7 +148,7 @@ export function useTravelArticleAnswer(
       const [previousPage, previousChoice] = oldURL.split('#')
       const returningToLink = sourceTop !== undefined || (!hash && previousPage === href.split('#')[0])
       const id = returningToLink ? previousChoice : hash.slice(1)
-      if (!answer.choices.some((choice) => choice.id === id)) return
+      if (!choices.some((choice) => choice.id === id)) return
 
       if (!returningToLink) {
         const heading = findChoiceHeading(id)
@@ -162,7 +166,7 @@ export function useTravelArticleAnswer(
           if (!recorded) recorded = rememberArrival()
           if (!positioned) {
             const target = returningToLink
-              ? document.querySelector<HTMLElement>(`${ARTICLE_SCROLL_OWNER} [data-testid="travel-article-answer"] a[href="#${id}"]`)
+              ? document.querySelector<HTMLElement>(`${ARTICLE_SCROLL_OWNER} [data-testid="${cityNavigation ? 'travel-article-city-navigation' : 'travel-article-answer'}"] a[href="#${id}"]`)
               : findChoiceHeading(id)
             positioned = restoreAnswerPosition(target, returningToLink, sourceTop)
           }
@@ -186,7 +190,7 @@ export function useTravelArticleAnswer(
       window.removeEventListener('hashchange', handleHash)
       intentEvents.forEach((event) => window.removeEventListener(event, cancelRestore, true))
     }
-  }, [answer, onChoice])
+  }, [choices, cityNavigation, onChoice])
 
   const openRevision = request && request.travelId === travelId ? request.revision : 0
   const body = useMemo<ArticleBody | null>(() => parsed && ({
@@ -196,5 +200,5 @@ export function useTravelArticleAnswer(
     openRevision,
   }), [nativeTargets, openRevision, parsed])
 
-  return { answer, body, onChoice }
+  return { answer, cityNavigation, body, onChoice }
 }

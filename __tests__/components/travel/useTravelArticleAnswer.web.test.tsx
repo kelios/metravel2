@@ -291,3 +291,15 @@ it('does not retry a target already at the bottom of its scroll container', asyn
   expect(owner.scrollTo).not.toHaveBeenCalled()
   expect(queuedFrame).toBeUndefined()
 })
+
+it('uses the same fragment restoration for authored city navigation while keeping the facts answer', async () => {
+  const ids = ['wroclaw-2026','katowice-2026','krakow-2026','warszawa-2026','gdansk-2026','poznan-2026','other-cities-2026']
+  const source = {id:816,description:'<div class="travel-article-answer"><p>Выбрать город</p><p>Проверено 17 декабря 2026.</p><ul>'+ids.map(id=>`<li><a href="#${id}">${id}</a></li>`).join('')+'</ul></div><div class="travel-article-answer"><table><tbody><tr><th>One</th><td>A</td></tr><tr><th>Two</th><td>B</td></tr></tbody></table></div>'+ids.map(id=>`<h3 id="${id}">${id}</h3>`).join('')} as Travel
+  const owner=publishedHeading(ids[2],1000,0)
+  const {result}=await renderHook(()=>useTravelArticleAnswer(source,scrollToNativeChoice))
+  expect(result.current.answer?.kind).toBe('facts')
+  expect(result.current.cityNavigation?.choices.map(x=>x.id)).toEqual(ids)
+  expect(result.current.body?.html).not.toContain('Выбрать город')
+  await act(()=>{navigateFragment(ids[2]);window.dispatchEvent(new HashChangeEvent('hashchange'));runNextFrame()})
+  expect(owner.scrollTop).toBeGreaterThan(0)
+})
