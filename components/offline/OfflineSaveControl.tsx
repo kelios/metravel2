@@ -143,7 +143,12 @@ export default function OfflineSaveControl({
   }, [manifest, remove, t]);
 
   const actions = useMemo<ActionListSheetItem[]>(() => {
-    const saveActions: ActionListSheetItem[] = [
+    const saveActions: ActionListSheetItem[] = type === 'game' ? [{
+      key: 'game',
+      label: t(state === 'saved' ? 'offline:update' : 'offline:saveRoadKit'),
+      icon: 'download-cloud',
+      onPress: () => { void save(false); },
+    }] : [
       {
         key: 'content',
         label: t(type === 'travel' && state === 'saved' ? 'offline:updateWithoutPhotos' : 'offline:textAndRoute'),
@@ -190,7 +195,7 @@ export default function OfflineSaveControl({
         ? t('offline:retry')
         : state === 'saved'
           ? [t('offline:savedOffline'), photoSummary].filter(Boolean).join(' · ')
-          : t('offline:saveOffline');
+          : t(type === 'game' ? 'offline:saveRoadKit' : 'offline:saveOffline');
   const iconName = state === 'failed'
     ? 'refresh-cw'
     : state === 'saved'

@@ -18,6 +18,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n'
 import { getActiveLocale } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
+import { useOfflineGames } from '@/services/offline/useOfflineGames'
 import { useGameProgressStore } from '@/stores/gameProgressStore'
 import { buildTravelPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
@@ -26,9 +27,11 @@ import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } fro
 import GameCatalogControls from './GameCatalogControls'
 import { filterGameCatalog, type GameCatalogFilters } from './gameCatalogFilters'
 import { gameQueryKeys } from './gameQueryKeys'
+import { hasCachedGameRound } from './cachedGameRound'
 import GameCardLink, { GameKindTile, useGameCardDescription } from './GameCardLink'
 import GamesPdfButton from './GamesPdfButton'
 import { GAME_KIND_LOOK, GAME_KIND_WORD_KEYS, GameCardCue, GameToneTile, GamesSection, gameCardStyles, gameToneColors } from './GamesUi'
+import RoadKitSave from './RoadKitSave'
 import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
@@ -111,7 +114,7 @@ function groupCatalog(activities: GameActivity[]) {
   }
 }
 
-function RouteTaskCard({ edition, completion }: { edition: GameActivity; completion?: string }) {
+function RouteTaskCard({ edition, completion, offline }: { edition: GameActivity; completion?: string; offline: boolean }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const look = GAME_KIND_LOOK['route-tasks']
@@ -123,7 +126,7 @@ function RouteTaskCard({ edition, completion }: { edition: GameActivity; complet
   return (
     <GameCardLink
       variant="catalog"
-      href={gameActivityHref(edition, { source: 'catalog' })}
+      href={(offline ? routeTaskTravelPath(edition) : null) ?? gameActivityHref(edition, { source: 'catalog' })}
       accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:routeOpen'), deck: edition.title })}
       description={description}
       style={gameCardStyles.cell}
@@ -223,7 +226,8 @@ export default function WalkGamesScreen() {
   const title = t('gamesStatic:catalogTitle')
   const [filters, setFilters] = useState<GameCatalogFilters>({})
   const { isConnected, isInternetReachable } = useNetworkStatus()
-  const offline = !isConnected || isInternetReachable === false
+  const saved = useOfflineGames()
+  const offline = Platform.OS === 'web' ? !isConnected || isInternetReachable === false : saved.offline
   const queryClient = useQueryClient()
   // #4401: h1 хаба заявляет о себе экрану, как на странице занятия (#4392), — строка шапки на
   // телефоне становится подписью, и у скринридера один главный заголовок.
@@ -233,24 +237,32 @@ export default function WalkGamesScreen() {
   // #4306: на хабе раундов нет (они на `/games/<slug>`), поэтому занятия манифеста видны сразу,
   // а каталог вливается с ответом. «Продолжить игру» сверяет редакцию записи — только по полному
   // списку, иначе метка мигнула бы у колоды, чей двойник ещё в пути.
-  const { data: activities, isError, isPending, complete, refetch } = useGameCatalog({ manifestFirst: true })
+  const catalog = useGameCatalog({ manifestFirst: true, ...(saved.offline ? { enabled: false } : {}) })
+  const { complete, refetch } = catalog
+  const isPending = saved.offline ? saved.pending : catalog.isPending
+  const isError = !saved.offline && catalog.isError
+  const activities = useMemo(() => {
+    if (!saved.offline) return catalog.data
+    if (saved.pending) return undefined
+    const local = new Map(saved.activities.map(game => [game.id, game]))
+    for (const game of catalog.data ?? []) if (!local.has(game.id)) local.set(game.id, game)
+    return [...local.values()]
+  }, [saved.offline, saved.pending, saved.activities, catalog.data])
   const games = useMemo(() => activities?.filter(isCatalogActivity), [activities])
   const matches = games && filterGameCatalog(games, filters)
   const locale = getActiveLocale()
   // worksOffline describes a game's rules, not whether its playable payload is on this device.
   const available = offline ? matches?.filter(game => {
+    if (game.kind === 'hunt') return false
     if (game.kind === 'bingo') {
-      // Bingo's playable payload is in the locale-specific activity detail, not
-      // the deck/quiz payload query. Require the exact cached edition and valid
-      // content; worksOffline alone never means the card is available here.
+      // A web Bingo round needs the exact cached detail edition and valid payload.
+      // Native saved packages do not yet include this format.
+      if (saved.offline) return false
       const cached = queryClient.getQueryData<GameActivity>(gameQueryKeys.activity(game.id, locale))
       return cached?.id === game.id && cached.kind === 'bingo' &&
         gameEditionKey(cached) === gameEditionKey(game) && parseRoadBingo(cached.payload) !== null
     }
-    return (game.kind === 'quiz' || game.kind === 'deck') &&
-      queryClient.getQueryData(gameQueryKeys.payload(
-        game.kind, game.id, gameEditionKey(game), game.origin === 'api' ? locale : '',
-      )) !== undefined
+    return saved.activities.includes(game) || hasCachedGameRound(queryClient, game, locale)
   }) : matches
   const unavailable = offline ? matches?.filter(game => !available?.includes(game)) : undefined
   const data = available && groupCatalog(available)
@@ -290,6 +302,9 @@ export default function WalkGamesScreen() {
             <GamePageHeading>{title}</GamePageHeading>
           </GamePageHeadingProvider>
           <Body muted>{t('gamesStatic:subtitle')}</Body>
+          {Platform.OS !== 'web' && !offline && complete && games && <RoadKitSave games={games} />}
+          {saved.offline && !saved.pending && saved.activities.length > 0 && <Body muted>{t('offline:gamesSaved')}</Body>}
+          {saved.offline && !saved.pending && !games?.length && <Body muted>{t('offline:gamesNeedNetwork')}</Body>}
         </View>
 
         {(isPending || redirecting) && <Body aria-live="polite">{t('gamesStatic:loading')}</Body>}
@@ -324,7 +339,7 @@ export default function WalkGamesScreen() {
             >
               <View style={gameCardStyles.grid}>
                 {data.decks.map(deck => <WalkDeckPanel key={deck.id} deck={deck} resumable={resumable.includes(deck.id)} completion={completionLabel(deck)} />)}
-                {data.routeTasks.map(edition => <RouteTaskCard key={edition.id} edition={edition} completion={completionLabel(edition)} />)}
+                {data.routeTasks.map(edition => <RouteTaskCard offline={saved.offline} key={edition.id} edition={edition} completion={completionLabel(edition)} />)}
               </View>
             </GamesSection>}
 

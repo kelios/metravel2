@@ -217,9 +217,14 @@ export function ActivityRow({ activity, context, onClick, entry = 'article', asi
             {aside}
           </View>
         </View>
-        {tasksOpen && context.kind === 'travel'
-          ? <TravelRouteTasks travelId={context.source.travelId} points={context.points ?? []} note={false} />
-          : null}
+        {tasksOpen && context.kind === 'travel' && (
+          <TravelRouteTasks
+            travelId={context.source.travelId}
+            points={context.points ?? []}
+            note={false}
+            saved={context.savedActivities ? activity : undefined}
+          />
+        )}
       </View>
     )
   }

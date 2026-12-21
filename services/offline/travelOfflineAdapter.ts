@@ -1,3 +1,4 @@
+import type { GameActivity } from '@/components/games/gameActivity';
 import type { Travel } from '@/types/types';
 import { sanitizeRichText } from '@/utils/sanitizeRichText';
 import { resolveMediaVariantUrl } from '@/utils/travelMediaVariants';
@@ -31,6 +32,7 @@ type PublicTravelAddress = {
 export type TravelOfflineSnapshot = Travel & {
   schemaVersion: 1;
   descriptionHtml: string;
+  activities: GameActivity[];
   routePoints: Array<{
     id: string;
     lat?: number;
@@ -104,6 +106,8 @@ export function buildTravelOfflineSnapshot(travel: Travel): TravelOfflineSnapsho
 
   return {
     schemaVersion: 1,
+    activities: [],
+    ...(source.activities_count != null ? { activities_count: source.activities_count } : {}),
     id: source.id,
     slug: source.slug,
     name: source.name,
@@ -190,17 +194,18 @@ export async function saveTravelOffline(
     signal: AbortSignal | undefined,
     onProgress: ((done: number, total: number) => void) | undefined,
   ) => {
-    onProgress?.(0, options.includePhotos ? Math.max(1, buildTravelAssetSources(publicSnapshot).length) : 1);
-    const packaged = options.includePhotos
-      ? await downloadAndRewriteOfflineAssetSources(
-        key,
-        publicSnapshot,
-        buildTravelAssetSources(publicSnapshot),
-        { signal, onProgress },
-      )
-      : { snapshot: publicSnapshot, assets: [] };
-
+    const photos = options.includePhotos ? buildTravelAssetSources(publicSnapshot) : [];
+    onProgress?.(0, Math.max(1, photos.length));
+    const games = options.pinned
+      ? await (await import('./gameOfflineAdapter')).downloadTravelGames(key, travel, { signal, onProgress })
+      : { activities: [], assets: [] };
+    const assets = [...games.assets];
     try {
+      const packaged = photos.length ? await downloadAndRewriteOfflineAssetSources(key, publicSnapshot, photos, {
+        signal,
+        onProgress: (done, total) => onProgress?.(games.assets.length + done, games.assets.length + total),
+      }) : { snapshot: publicSnapshot, assets: [] };
+      assets.push(...packaged.assets);
       if (signal?.aborted) {
         throw Object.assign(new Error('OFFLINE_OPERATION_ABORTED'), { name: 'AbortError' });
       }
@@ -213,18 +218,23 @@ export async function saveTravelOffline(
         title: travel.name,
         pinned: options.pinned,
         includePhotos: options.includePhotos,
-        snapshot: packaged.snapshot,
-        assets: packaged.assets,
+        preservePinnedReady: !options.pinned && !options.includePhotos,
+        snapshot: {
+          ...packaged.snapshot,
+          activities: games.activities,
+          ...(games.activities.length ? { activities_count: games.activities.length } : {}),
+        },
+        assets,
+        activityIds: options.pinned ? games.activities.map(game => game.id) : undefined,
+        gameAssetCount: games.assets.length,
       });
-      onProgress?.(
-        options.includePhotos ? Math.max(1, packaged.assets.length) : 1,
-        options.includePhotos ? Math.max(1, packaged.assets.length) : 1,
-      );
+      const total = Math.max(1, assets.length);
+      onProgress?.(total, total);
       return manifest;
     } catch (error) {
-      if (packaged.assets.length) {
+      if (assets.length) {
         const { default: offlineAssets } = await import('./offlineAssets');
-        await offlineAssets.remove(packaged.assets);
+        await offlineAssets.remove(assets);
       }
       throw error;
     }
