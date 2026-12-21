@@ -1634,3 +1634,134 @@ it('publishes a delayed natural desktop peer leaf through its outer registry bef
     else Reflect.deleteProperty(document, 'timeline')
   }
 })
+
+// Real desktop failure: 113 px of prior outer held slack was consumed by a
+// 155 px natural peer growth. The inner follower moved 155 while the owner's
+// maximum increased only 42. Preserve the existing gap, not an estimate.
+it('conserves a measured held tail through natural peer growth at the scroll end, then releases it away from view', () => {
+  const host = document.createElement('div')
+  const owner = document.createElement('div')
+  const mount = document.createElement('div')
+  const following = document.createElement('div')
+  owner.style.overflowY = 'auto'
+  owner.append(mount, following)
+  host.append(owner)
+  document.body.append(host)
+  const node = (id: string) => mount.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+  const height = (id: string) => Number.parseFloat(node(id)?.style.height || '0')
+  const base = 5371
+  const growth = 155
+  const gap = 113
+  const ownerHeight = 770
+  const restHeight = 32461
+  const initialTop = base + restHeight - ownerHeight
+  let scrollTop = initialTop
+  let runtimeShrink = 0
+  const writes: number[] = []
+  const maxScroll = () => restHeight + height('held-peer-outer') - ownerHeight
+  Object.defineProperties(owner, {
+    clientHeight: { configurable: true, value: ownerHeight },
+    clientWidth: { configurable: true, value: 966 },
+    scrollHeight: { configurable: true, get: () => restHeight + height('held-peer-outer') },
+    scrollTop: { configurable: true, get: () => scrollTop, set: v => { scrollTop = Math.max(0, Math.min(maxScroll(), v)); writes.push(scrollTop) } },
+  })
+  owner.getBoundingClientRect = () => rect(54, ownerHeight, 966)
+  following.getBoundingClientRect = () => rect(740 + height('held-peer-outer') - base - (scrollTop - initialTop), 40, 966)
+  const originalTimeline = Object.getOwnPropertyDescriptor(document, 'timeline')
+  Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: performance.now() - 1 } })
+  const originalRect = HTMLElement.prototype.getBoundingClientRect
+  const originalRaf = window.requestAnimationFrame
+  const originalCancel = window.cancelAnimationFrame
+  const frames = new Map<number, FrameRequestCallback>()
+  let frameId = 0
+  window.requestAnimationFrame = callback => { const id = ++frameId; frames.set(id, callback); return id }
+  window.cancelAnimationFrame = id => { frames.delete(id) }
+  const step = () => {
+    const callbacks = [...frames.values()]
+    frames.clear()
+    act(() => { for (const callback of callbacks) callback(performance.now() + 100) })
+  }
+  HTMLElement.prototype.getBoundingClientRect = function () {
+    const top = -4685 - (scrollTop - initialTop)
+    switch (this.dataset.testid) {
+      case 'held-peer-outer-runtime': return rect(top, base - runtimeShrink + height('held-peer-content'), 966)
+      case 'held-peer-outer': return rect(top, height('held-peer-outer'), 966)
+      case 'held-peer-leaf': return rect(top, height('held-peer-content'), 966)
+      case 'held-peer-footer': return rect(200 + height('held-peer-content') - (scrollTop - initialTop), 493, 966)
+      default: return originalRect.call(this)
+    }
+  }
+  const root = createRoot(mount)
+  const resizeOuter = () => {
+    const runtime = node('held-peer-outer-runtime')
+    act(() => {
+      for (const observer of MeasuredResizeObserver.instances.filter(o => o.targets.has(runtime))) {
+        observer.callback([{ target: runtime } as ResizeObserverEntry], observer as unknown as ResizeObserver)
+      }
+    })
+  }
+  try {
+    act(() => root.render(createElement(Transition, {
+      isMobile: false, pending: false, placeholder: null, runtimeFrameReady: true,
+      testID: 'held-peer-outer',
+      children: createElement('div', null,
+        createElement('div', { 'data-testid': 'held-peer-leaf' }, createElement('div', { 'data-testid': 'held-peer-content', style: { height: 0 } })),
+        createElement('div', { 'data-testid': 'held-peer-footer' }),
+      ),
+    })))
+    expect(height('held-peer-outer')).toBe(base)
+    expect(owner.scrollTop).toBe(maxScroll())
+    const before = node('held-peer-footer').getBoundingClientRect().top
+    // Establish the real held gap through the production RO shrink path in
+    // a scrolled frame. No private ref or fabricated spacer is injected.
+    runtimeShrink = gap
+    owner.dispatchEvent(new Event('scroll'))
+    resizeOuter()
+    expect(node('held-peer-outer-runtime').getBoundingClientRect().height).toBe(base - gap)
+    expect(height('held-peer-outer')).toBe(base)
+    expect(maxScroll()).toBe(initialTop)
+    expect(writes).toEqual([])
+
+    const leaf = node('held-peer-leaf')
+    const content = node('held-peer-content')
+    const commit = jest.fn(() => { content.style.height = `${growth}px` })
+    act(() => expect(publishNaturalDeferredGrowth(leaf, performance.now() + 100, commit)).toBe(true))
+    expect(commit).toHaveBeenCalledTimes(1)
+    expect(height('held-peer-content')).toBe(growth)
+    expect(node('held-peer-outer-runtime').getBoundingClientRect().height).toBe(base - gap + growth)
+    // Old 531 path absorbed 113 and published only +42. Current owner must
+    // receive exactly the real +155 while keeping only the existing 113 gap.
+    expect(height('held-peer-outer')).toBe(base + growth)
+    expect(maxScroll()).toBe(initialTop + growth)
+    expect(owner.scrollTop).toBe(maxScroll())
+    expect(node('held-peer-footer').getBoundingClientRect().top).toBe(before)
+    expect(writes).toEqual([initialTop + growth])
+    resizeOuter()
+    for (let i = 0; i < 4; i++) step()
+    // A visible tail at the scroll end cannot be removed by clamping the
+    // reader's visible content, even after the publication frame is quiet.
+    expect(height('held-peer-outer')).toBe(base + growth)
+    expect(node('held-peer-footer').getBoundingClientRect().top).toBe(before)
+    expect(writes).toEqual([initialTop + growth])
+
+    // Move upward far enough that the authentic tail is below the viewport.
+    // The existing listener releases it with no extra correction or gap.
+    scrollTop -= 300
+    owner.dispatchEvent(new Event('scroll'))
+    const away = owner.scrollTop
+    for (let i = 0; i < 4; i++) step()
+    expect(height('held-peer-outer')).toBe(base - gap + growth)
+    expect(owner.scrollTop).toBe(away)
+    expect(writes).toEqual([initialTop + growth])
+    resizeOuter()
+    expect(writes).toEqual([initialTop + growth])
+  } finally {
+    act(() => root.unmount())
+    host.remove()
+    HTMLElement.prototype.getBoundingClientRect = originalRect
+    window.requestAnimationFrame = originalRaf
+    window.cancelAnimationFrame = originalCancel
+    if (originalTimeline) Object.defineProperty(document, 'timeline', originalTimeline)
+    else Reflect.deleteProperty(document, 'timeline')
+  }
+})

@@ -132,6 +132,7 @@ const measuredTransitions = new WeakMap<HTMLElement, {
   hasResponsiveWidthChange: () => boolean
   payloadState: () => 'settled' | 'pending' | 'unknown'
   captureReserveSlack: () => void
+  captureNaturalHeldGap: () => (() => void) | null
 }>()
 
 // #3855: a fresh ancestor payload (the map section swapping its loading frame
@@ -151,10 +152,11 @@ function pinFreshPayload(ancestor: HTMLElement) {
   queueMicrotask(() => freshPayloadAncestors.delete(ancestor))
 }
 
-function measureAncestorTransitions(node: HTMLElement, initialMeasurement = false) {
+function measureAncestorTransitions(node: HTMLElement, initialMeasurement = false, beforeMeasure?: ReadonlyMap<HTMLElement, () => void>) {
   const owner = findMeasuredScrollOwner(node)
   let ancestor = node.parentElement
   while (ancestor && ancestor !== owner) {
+    beforeMeasure?.get(ancestor)?.()
     measuredTransitions.get(ancestor)?.measure(initialMeasurement && freshPayloadAncestors.has(ancestor))
     ancestor = ancestor.parentElement
   }
@@ -254,9 +256,19 @@ export function publishNaturalDeferredGrowth(node: HTMLElement, frameTime: numbe
   const capture = findMeasuredTransactionAnchor(node)
   if (capture && (ownerScrolledInFrame(owner, frameTime) || !claimOwnerRelease(owner, node))) return false
   captureAncestorReserveSlack(node)
+  // At the scroll end, consuming an already drawn held gap can make the new
+  // scroll range smaller than the visible follower's actual movement. Conserve
+  // only verified prior held geometry for this natural growth transaction.
+  const heldGaps = new Map<HTMLElement, () => void>()
+  if (capture) {
+    for (let ancestor = node.parentElement; ancestor && ancestor !== owner; ancestor = ancestor.parentElement) {
+      const preserve = measuredTransitions.get(ancestor)?.captureNaturalHeldGap()
+      if (preserve) heldGaps.set(ancestor, preserve)
+    }
+  }
   commit()
   if (node.isConnected && findMeasuredScrollOwner(node) === owner) {
-    measureAncestorTransitions(node)
+    measureAncestorTransitions(node, false, heldGaps)
     correctMeasuredAnchor(capture, node)
   }
   return true
@@ -339,6 +351,9 @@ export function TravelDetailsDeferredTransition({
   // below the viewport, or under the anchor in a frame without an owner scroll
   // once the section settled — never as a free move of drawn content.
   const heldFlowRef = useRef<number | null>(null)
+  // Marks a preexisting held gap conserved during one natural growth. Its
+  // release must not force a scroll-end clamp of already drawn content.
+  const naturalHeldGapRef = useRef(false)
   const measuredHeightRef = useRef<number | null>(null)
   // Offset in the published frame, independent of scrolling while the file loads.
   const emptyTailTopRef = useRef<number | undefined>(undefined)
@@ -403,6 +418,38 @@ export function TravelDetailsDeferredTransition({
         return Math.abs(next.height - height) > RUNTIME_SETTLE_HEIGHT_EPSILON_PX ? 'pending' : 'settled'
       },
       captureReserveSlack: () => currentReserveSlackCaptureRef.current?.(),
+      captureNaturalHeldGap: () => {
+        const runtime = connectedDOMView(runtimeRef.current)
+        const owner = findMeasuredScrollOwner(node)
+        const measured = measuredHeightRef.current
+        const width = measuredWidthRef.current
+        const held = heldFlowRef.current
+        const generation = observerGenerationRef.current
+        if (!runtime || !owner || measured == null || width == null || held == null || reserveSlackRef.current ||
+            !node.contains(runtime) || node.dataset.reserveReleaseState === 'reserved') return null
+        const gap = held - measured
+        const frame = runtime.getBoundingClientRect()
+        const ownerWidth = owner.clientWidth
+        const ownerHeight = owner.clientHeight
+        if (gap <= RUNTIME_SETTLE_HEIGHT_EPSILON_PX ||
+            owner.scrollHeight - ownerHeight - owner.scrollTop >= gap - RUNTIME_SETTLE_HEIGHT_EPSILON_PX ||
+            Math.abs(frame.height - measured) > RUNTIME_SETTLE_HEIGHT_EPSILON_PX ||
+            Math.abs(frame.width - width) > RUNTIME_SETTLE_HEIGHT_EPSILON_PX ||
+            Math.abs(node.getBoundingClientRect().height - held) > RUNTIME_SETTLE_HEIGHT_EPSILON_PX) return null
+        return () => {
+          if (!node.isConnected || connectedDOMView(runtimeRef.current) !== runtime || !node.contains(runtime) ||
+              observerGenerationRef.current !== generation || findMeasuredScrollOwner(node) !== owner ||
+              owner.clientWidth !== ownerWidth || owner.clientHeight !== ownerHeight ||
+              measuredHeightRef.current !== measured || heldFlowRef.current !== held ||
+              reserveSlackRef.current || node.dataset.reserveReleaseState === 'reserved') return
+          const next = runtime.getBoundingClientRect()
+          if (!Number.isFinite(next.height) || next.height <= measured + RUNTIME_SETTLE_HEIGHT_EPSILON_PX ||
+              Math.abs(next.width - width) > RUNTIME_SETTLE_HEIGHT_EPSILON_PX ||
+              Math.abs(node.getBoundingClientRect().height - held) > RUNTIME_SETTLE_HEIGHT_EPSILON_PX) return
+          heldFlowRef.current = next.height + gap
+          naturalHeldGapRef.current = true
+        }
+      },
     }
     measuredTransitions.set(node, transition)
     return () => {
@@ -431,6 +478,7 @@ export function TravelDetailsDeferredTransition({
       measuredWidthRef.current = null
       reserveSlackRef.current = null
       heldFlowRef.current = null
+      naturalHeldGapRef.current = false
       if (node) node.style.height = ''
       if (runtimeMeasured) setRuntimeMeasured(false)
       if (reserveReleaseState !== 'reserved') setReserveReleaseState('reserved')
@@ -457,6 +505,10 @@ export function TravelDetailsDeferredTransition({
       const occupiedHeight = Math.max(measuredHeightRef.current ?? placeholder?.getBoundingClientRect().height ?? 0, heldFlowRef.current ?? 0)
       // A responsive reflow belongs to browser anchoring, never to a held frame.
       const sameWidth = measuredWidthRef.current == null || Math.abs(width - measuredWidthRef.current) <= RUNTIME_SETTLE_HEIGHT_EPSILON_PX
+      if (!sameWidth && naturalHeldGapRef.current) {
+        heldFlowRef.current = null
+        naturalHeldGapRef.current = false
+      }
       if (shrinkAnchor !== undefined && sameWidth && height < occupiedHeight - RUNTIME_SETTLE_HEIGHT_EPSILON_PX) {
         const placement = heldSlackPlacement(node, height, occupiedHeight)
         const owner = findMeasuredScrollOwner(node)
@@ -471,7 +523,10 @@ export function TravelDetailsDeferredTransition({
           heldFlowRef.current = occupiedHeight
         }
       }
-      if (heldFlowRef.current != null && heldFlowRef.current <= height + RUNTIME_SETTLE_HEIGHT_EPSILON_PX) heldFlowRef.current = null
+      if (heldFlowRef.current != null && heldFlowRef.current <= height + RUNTIME_SETTLE_HEIGHT_EPSILON_PX) {
+        heldFlowRef.current = null
+        naturalHeldGapRef.current = false
+      }
       const flowHeight = Math.max(height, heldFlowRef.current ?? 0) + (node.dataset.reserveReleaseState === 'reserved' ? reserveSlackRef.current?.height ?? 0 : 0)
       measuredWidthRef.current = width
       if (measuredHeightRef.current != null && Math.abs(measuredHeightRef.current - height) <= RUNTIME_SETTLE_HEIGHT_EPSILON_PX && Math.abs(Number.parseFloat(node.style.height) - flowHeight) <= RUNTIME_SETTLE_HEIGHT_EPSILON_PX) return false
@@ -542,10 +597,16 @@ export function TravelDetailsDeferredTransition({
     const releaseHeldFlow = () => {
       const held = heldFlowRef.current
       if (held == null || !runtimeFrameReady || generationRef.current !== generation || !node?.isConnected || !runtime?.isConnected || !node.contains(runtime)) return
-      const placement = heldSlackPlacement(node, runtime.getBoundingClientRect().height, held)
+      const runtimeHeight = runtime.getBoundingClientRect().height
+      const placement = heldSlackPlacement(node, runtimeHeight, held)
       const capture = placement === 'below' ? null : findMeasuredTransactionAnchor(node)
       if (placement !== 'below' && !capture) return
       const owner = findMeasuredScrollOwner(node)
+      // A visible tail gap cannot be removed while it would clamp the owner
+      // at the end and expose the same movement this transaction prevented.
+      // The existing scroll/resize listener retries when the reader moves.
+      if (naturalHeldGapRef.current && owner && placement === 'visible' &&
+          owner.scrollTop > owner.scrollHeight - owner.clientHeight - (held - runtimeHeight) + RUNTIME_SETTLE_HEIGHT_EPSILON_PX) return
       if (owner && !claimOwnerRelease(owner, node)) {
         // Another release owns this painted frame: retry after it (the claim
         // lapses two frames later), through the tracked frame of this generation.
@@ -558,6 +619,7 @@ export function TravelDetailsDeferredTransition({
         return
       }
       heldFlowRef.current = null
+      naturalHeldGapRef.current = false
       if (!measureRuntimeHeight(generation)) return
       measureAncestorTransitions(node)
       recordCorrection(correctMeasuredAnchor(capture, node))
