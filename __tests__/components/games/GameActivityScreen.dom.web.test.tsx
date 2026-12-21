@@ -1,6 +1,6 @@
 import type React from 'react'
 
-import { manifestToGameActivities, type GameActivity } from '@/components/games/gameActivity'
+import { gameEditionKey, gameProgressKey, manifestToGameActivities, type GameActivity } from '@/components/games/gameActivity'
 
 // #4272: страница `/games/<slug>` открывает каждый вид занятия и честно говорит «такой игры нет».
 let createElement: typeof React.createElement
@@ -22,6 +22,8 @@ const mockSeo: Record<string, unknown>[] = []
 const mockPdf: Record<string, unknown>[] = []
 const mockRouteTasks: { travelId: number; points: unknown }[] = []
 const mockReport = jest.fn()
+const mockTrackOpen = jest.fn()
+const mockTrackStart = jest.fn()
 const mockHeaders: { title: string; titleInContent?: boolean }[] = []
 let mockParams: Record<string, string> = {}
 const mockCatalogArgs: unknown[][] = []
@@ -61,6 +63,11 @@ jest.mock('@/api/travelDetailsQueries', () => ({
 jest.mock('@/components/games/gamesMedia', () => ({
   ...jest.requireActual('@/components/games/gamesMedia'),
   useGamesMediaManifest: () => ({ data: { routeTasks: [{ travelId: 201 }] }, isError: false }),
+}))
+jest.mock('@/utils/gameAnalytics', () => ({
+  ...jest.requireActual('@/utils/gameAnalytics'),
+  trackGameOpen: (...args: unknown[]) => mockTrackOpen(...args),
+  trackGameStart: (...args: unknown[]) => mockTrackStart(...args),
 }))
 jest.mock('@/components/games/gameActivityApi', () => ({
   ...jest.requireActual('@/components/games/gameActivityApi'),
@@ -104,6 +111,8 @@ afterEach(() => {
   mockPdf.length = 0
   mockRouteTasks.length = 0
   mockReport.mockReset()
+  mockTrackOpen.mockReset()
+  mockTrackStart.mockReset()
   mockHeaders.length = 0
   mockCatalogArgs.length = 0
 })
@@ -168,6 +177,48 @@ it('opens a deck as a playable round on its address', () => {
   expect(screen.getByTestId('walk-game-active-card').textContent).toContain('Первая')
   expect(screen.getByRole('button', { name: 'gamesStatic:complete' })).toBeTruthy()
 })
+
+it.each(['dva-fakta-i-vydumka', 'ili-ili-v-doroge', 'pravda-ili-mif-o-gorode', 'voprosy-v-dorogu'])(
+  'gates published road deck %s before the first shuffled card and again after reopening (#4293)', async id => {
+    const { screen, fireEvent } = testDom
+    const activity: GameActivity = {
+      ...byId('gorodskie-sledopyty'), id, legacyId: '', origin: 'api', edition: 1,
+      situations: ['car', 'waiting'], playsAloud: true, payloadUrl: null,
+    }
+    mockCatalog.data = [activity]
+    const store = require('@/stores/gameProgressStore').useGameProgressStore
+    const record = () => store.getState().byOwner.guest?.activities[gameProgressKey(activity)]
+    const fresh = show(id)
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:play' }))
+    expect(screen.getByTestId('game-driver-safety').textContent).toContain('gamesStatic:safetyPassengerOnly')
+    expect(screen.queryByTestId('walk-game-active-card')).toBeNull()
+    expect(record()?.view).not.toBe('round')
+    expect(mockTrackOpen).not.toHaveBeenCalled()
+    expect(mockTrackStart).not.toHaveBeenCalled()
+    fresh.unmount()
+
+    const reopened = show(id)
+    expect(await screen.findByTestId('game-intro')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:play' }))
+    expect(screen.getByTestId('game-driver-notice')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:safetyOk' }))
+    expect(screen.getByTestId('walk-game-active-card')).toBeTruthy()
+    expect(record()).toMatchObject({ view: 'round', edition: gameEditionKey(activity) })
+    expect(mockTrackOpen).toHaveBeenCalledTimes(1)
+    expect(mockTrackStart).not.toHaveBeenCalled()
+    reopened.unmount()
+
+    show(id)
+    expect(await screen.findByTestId('game-driver-notice')).toBeTruthy()
+    expect(screen.queryByTestId('walk-game-active-card')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:safetyOk' }))
+    expect(screen.getByTestId('walk-game-active-card')).toBeTruthy()
+    expect(mockTrackOpen).toHaveBeenCalledTimes(1)
+    expect(mockTrackStart).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
+    expect(mockTrackStart).toHaveBeenCalledTimes(1)
+  },
+)
 
 it('opens route tasks with the stops of their article and a link to it', async () => {
   const { screen } = testDom

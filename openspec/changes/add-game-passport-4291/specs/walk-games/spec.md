@@ -11,6 +11,14 @@ The private profile SHALL show a device passport for guests and merged progress 
 - **WHEN** a player downloads an activity and later marks it complete twice
 - **THEN** only the first completion can stamp each bound article or place, dated by UTC day
 
+#### Scenario: Badge progress
+- **WHEN** a player completes their first eligible activity, even without a place binding
+- **THEN** the first goal shows 1/1, the other goals require three distinct stamped targets and three distinct activity formats, and only the server grants badges
+
+#### Scenario: Printable worksheet
+- **WHEN** a player completes an activity of kind `worksheet`
+- **THEN** no stamp is added and all three badge counters stay unchanged
+
 #### Scenario: Daily limit
 - **WHEN** four distinct places qualify on the same UTC day
 - **THEN** only the first three receive stamps

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { transformSync } from '@babel/core'
+import { transformSync, transformFromAstSync, types as t } from '@babel/core'
 import ts from 'typescript'
 
 import { compileLocaleCatalog, hashTranslationKey } from '@/i18n/catalogCompiler'
@@ -12,6 +12,7 @@ const plugin = require('@/i18n/babel-inline-plugin') as {
   getCatalogRevision: (root: string) => string
   loadRuntimeResources: (root: string, locale: string, revision: string) => Record<string, Record<string, string>>
   loadCatalogs: (root: string, revision: string) => { catalogs: Map<string, Map<string, string>> }
+  buildDeferredCatalogBody: (types: typeof t, locale: string, resources: Record<string, Record<string, string>>) => t.Statement[]
 }
 const locales = ['be', 'uk', 'pl', 'en'] as const
 const rootSource = (locale: string) => fs.readFileSync(path.join(ROOT, `i18n/deferred/locale-${locale}.ts`), 'utf8')
@@ -58,6 +59,31 @@ describe('production web locale catalog compilation', () => {
         }
       }
     }
+  })
+
+  const emit = (locale: string, source: Record<string, Record<string, string>>) =>
+    transformFromAstSync(t.file(t.program(plugin.buildDeferredCatalogBody(t, locale, source))), undefined, {
+      configFile: false, babelrc: false,
+    })!.code!
+
+  it.each(['ru', ...locales] as const)('pools only identical game copy while preserving every %s entry', locale => {
+    const source = resources[locale] as unknown as Record<string, Record<string, string>>
+    const code = emit(locale, source)
+    expect(code).toContain('const gameText = [')
+    expect(code).not.toContain('compileLocaleCatalog')
+    expect([...evaluateRoot(code, locale)]).toEqual([...compileLocaleCatalog(source)])
+    expect(emit(locale, source)).toBe(code)
+  })
+
+  it('does not pool unrelated namespaces even if they contain the same long string', () => {
+    const value = 'A long repeated string with exact copy in both namespaces.'
+    const source = { common: { a: value, b: value }, gamesStatic: { a: value, b: value } }
+    const code = emit('en', source)
+    expect(code.split(value)).toHaveLength(4) // two common strings, one game pool value
+    expect([...evaluateRoot(code, 'en')]).toEqual([...compileLocaleCatalog(source)])
+    const onlyCommon = emit('en', { common: source.common })
+    expect(onlyCommon).not.toContain('gameText')
+    expect(onlyCommon.split(value)).toHaveLength(3)
   })
 
   it.each([

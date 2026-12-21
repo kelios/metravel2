@@ -44,6 +44,15 @@ it('requires a completion, a valid timestamp and an article or place binding', (
   expect(buildPassport(progress, entries, now)).toEqual({ activities: 2, formats: 1, stamps: [] })
 })
 
+it('counts one unbound game for the first badge but never counts a printable worksheet', () => {
+  const progress = emptyGameOwnerProgress()
+  progress.activities['worksheet:mir'] = completed('2026-12-20T00:00:00Z')
+  const entries = new Map([['worksheet:mir', entry('place:mir')]])
+  expect(buildPassport(progress, entries, now)).toEqual({ activities: 0, formats: 0, stamps: [] })
+  progress.activities['quiz:world'] = completed('2026-12-20T01:00:00Z')
+  expect(buildPassport(progress, entries, now)).toEqual({ activities: 1, formats: 1, stamps: [] })
+})
+
 it('labels a coloring sheet with the actual place but counts its bound article once', () => {
   const sheet = passportEntry({
     kind: 'coloring', title: 'Раскраска', payload: { placeTitle: 'Несвиж' },

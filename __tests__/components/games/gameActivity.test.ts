@@ -63,7 +63,7 @@ describe('game activity from the catalog API (#4267)', () => {
   })
 
   it.each([
-    ['a kind this build cannot play', { kind: 'hunt' }],
+    ['a kind this build cannot play', { kind: 'mini-game' }],
     ['a kind outside the contract', { kind: 'puzzle' }],
     ['a mechanic of a mini-game', { engine: 'memory' }],
     ['a slug that is not an address', { slug: 'Quiz Belarus' }],
@@ -100,7 +100,7 @@ describe('game activity from the catalog API (#4267)', () => {
 
   it('does not let one broken record hide the rest of the list', () => {
     const { count, activities } = parseGameActivityList({
-      count: 4, next: null, previous: null, results: [card, { ...card, kind: 'hunt', slug: 'hunt-mir' }, null, sheet],
+      count: 4, next: null, previous: null, results: [card, { ...card, kind: 'mini-game', slug: 'unknown-game' }, null, sheet],
     })
     expect(count).toBe(4)
     expect(activities.map(activity => activity.id)).toEqual(['quiz-belarus', 'raskraska-nesvizh'])

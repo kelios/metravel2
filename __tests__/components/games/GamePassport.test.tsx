@@ -26,6 +26,7 @@ it('offers a guest three empty slots and a blank booklet without a sign-in', asy
   await render(<GamePassport />)
   expect(screen.getAllByTestId('game-passport-slot', { includeHiddenElements: true })).toHaveLength(3)
   expect(screen.getByTestId('game-passport-first')).toBeTruthy()
+  expect(screen.getByText('0/1')).toBeTruthy()
   expect(screen.getByTestId('game-passport-guest')).toBeTruthy()
   await fireEvent.press(screen.getByTestId('game-passport-pdf'))
   expect(startGameFileAction).toHaveBeenCalledWith('/game-passport/ru.pdf')
@@ -41,6 +42,7 @@ it('dates the owner stamp in UTC and shares only the count and public games link
   await render(<GamePassport />)
   expect(screen.getByText('Несвиж')).toBeTruthy()
   expect(screen.getByText('21.12.2026')).toBeTruthy()
+  expect(screen.getByText('1/1')).toBeTruthy()
   expect(screen.queryByTestId('game-passport-first')).toBeNull()
   expect(screen.queryByTestId('game-passport-guest')).toBeNull()
   await fireEvent.press(screen.getByTestId('game-passport-share'))
@@ -56,7 +58,7 @@ it('displays the three badge thresholds without awarding extra progress above th
     stamps: [{ key: 'travel:1', label: 'Мир', day: '2026-12-21' }],
   })
   await render(<GamePassport />)
-  for (const text of ['Пять игр', '5/5', 'Три штампа', '1/3', 'Три формата', '3/3']) {
+  for (const text of ['Первая игра', '1/1', 'Три штампа', '1/3', 'Три формата', '3/3']) {
     expect(screen.getByText(text)).toBeTruthy()
   }
 })

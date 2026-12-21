@@ -31,6 +31,8 @@ export function routeStampReady(stops: string[], marks: GameOwnerProgress['route
 // относится к дате первого завершения в UTC, даже при синхронизации через несколько дней.
 export function buildPassport(progress: GameOwnerProgress, entries: Map<string, PassportEntry>, now = Date.now()) {
   const completions = Object.entries(progress.activities).flatMap(([key, record]) => {
+    // Printable worksheets are excluded from all three badge criteria by GamePassport (#4294).
+    if (key.startsWith('worksheet:')) return []
     const time = Date.parse(record.firstCompletedAt ?? '')
     return record.status === 'completed' && time <= now ? [{ key, time }] : []
   }).sort((a, b) => a.time - b.time || a.key.localeCompare(b.key))

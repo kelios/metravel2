@@ -23,6 +23,7 @@ const card = {
 
 async function openPopup(page: Page, placeId: string | null, activities: unknown, options: {
   photo?: boolean
+  description?: string
   beforeResponse?: Promise<void>
 } = {}) {
   await preacceptCookies(page)
@@ -39,6 +40,12 @@ async function openPopup(page: Page, placeId: string | null, activities: unknown
     travelImageThumbUrl: options.photo ? 'https://metravel.by/map-test-place.png' : '',
     travel_image_thumb_url: options.photo ? 'https://metravel.by/map-test-place.png' : '', urlTravel: '', articleUrl: '',
     ...(placeId ? { place_id: placeId } : {}),
+    ...(options.description ? { source_count: 1, primary_source: {
+      source_id: 'travel-address:94281', point_id: 94281, travel_id: 7,
+      article_title: 'E2E Мирский замок', article_url: '/travels/e2e-mir',
+      thumbnail_url: 'https://metravel.by/map-test-place.png', thumbnail_width: 400, thumbnail_height: 300,
+      place_description: options.description,
+    } } : {}),
   }
   await page.route(/\/api\/travels\/search_travels_for_map(?:_lite)?\//, route =>
     route.fulfill({ json: [marker] }))
@@ -162,4 +169,50 @@ test('scrolls a desktop popup to its games line when the map height is capped (#
   await expect(line).toBeInViewport()
   await expect.poll(() => body.evaluate(node => node.scrollTop)).toBeGreaterThan(0)
   expect(await heroOffset()).toBe(before)
+})
+
+
+// #4412 actual embedded map safe-area regression. Unlike the synthetic-cap test
+// above, no test changes the live CSS variable or the popup's position.
+test('fits a tall desktop popup and its full games row within the real map bounds', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const description = 'Описание места для проверки прокрутки. '.repeat(7).trim()
+  await openPopup(page, PLACE_ID, {
+    count: 1, quiet: false, results: [{ ...card, match_level: 'place', match_target_id: PLACE_ID }],
+  }, { photo: true, description })
+  const popup = page.locator('.leaflet-popup')
+  const body = popup.getByTestId('place-popup-scroll-body')
+  const hero = popup.getByRole('button', { name: 'Открыть фото на весь экран', exact: true })
+  const line = body.getByTestId('activity-slot-line-place_card')
+  await expect(body.getByTestId('map-place-description')).toHaveText(description)
+  await expect(line).toBeVisible()
+  const geometry = () => popup.evaluate(node => {
+    const map = node.closest('.leaflet-container')!.getBoundingClientRect()
+    const reserve = node.querySelector('[data-testid="activity-slot-line-place_card"]')!.getBoundingClientRect()
+    const scroll = node.querySelector('[data-testid="place-popup-scroll-body"]')!.getBoundingClientRect()
+    return {
+      actualCap: parseFloat(node.style.getPropertyValue('--metravel-popup-max-h')),
+      expectedCap: Math.max(0, Math.floor(map.height - 76 - 24 - 20)),
+      wholeRowInMap: reserve.top >= map.top - 1 && reserve.bottom <= map.bottom + 1,
+      wholeRowInBody: reserve.top >= scroll.top - 1 && reserve.bottom <= scroll.bottom + 1,
+    }
+  })
+  const before = await hero.boundingBox()
+  await expect.poll(async () => {
+    const { actualCap, expectedCap } = await geometry()
+    return actualCap === expectedCap
+  }).toBe(true)
+  await body.evaluate(node => { node.scrollTop = node.scrollHeight })
+  await expect.poll(async () => {
+    const { wholeRowInMap, wholeRowInBody } = await geometry()
+    return wholeRowInMap && wholeRowInBody
+  }).toBe(true)
+  const after = await hero.boundingBox()
+  expect(before).not.toBeNull()
+  expect(after).not.toBeNull()
+  // Initial Leaflet pan may finish after the first DOM paint, but scrolling
+  // the body itself must never change the hero's natural height.
+  expect(after!.height).toBeCloseTo(before!.height, 1)
+  await line.click()
+  await expect(page.getByTestId('activity-slot-place_card')).toBeVisible()
 })

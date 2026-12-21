@@ -358,6 +358,45 @@ describe('catalog requests (#4267)', () => {
     expect((await fetchGameActivities('ru')).map(activity => activity.id)).toEqual(['quiz-belarus', 'bingo-doroga'])
   })
 
+  it('reads 101+ raw rows across pages despite unsupported kinds, preserving first order and deduplicating', async () => {
+    const first = Array.from({ length: 100 }, (_, index) => ({ ...card, slug: `game-${index}` }))
+    mockApiGet.mockResolvedValueOnce({ count: 103, results: [...first.slice(0, 99), { ...first[99], kind: 'mini-game', engine: 'memory' }] })
+      .mockResolvedValueOnce({ count: 103, results: [first[98], { ...card, slug: 'road-bingo', kind: 'bingo' }, { ...card, slug: 'game-102' }] })
+    const signal = new AbortController().signal
+    const result = await fetchGameActivities('pl', signal)
+    expect(result.map(item => item.id)).toEqual([...first.slice(0, 99).map(item => item.slug), 'road-bingo', 'game-102'])
+    expect(mockApiGet.mock.calls).toEqual([
+      ['/games/activities/?lang=pl&perPage=100', 6000, expect.objectContaining({ signal, skipAuth: true })],
+      ['/games/activities/?lang=pl&perPage=100&page=2', 6000, expect.objectContaining({ signal, skipAuth: true })],
+    ])
+  })
+
+  it('uses 100 raw rows, not 75 supported rows, to fetch exactly two pages of a 155-item catalog', async () => {
+    const first = Array.from({ length: 100 }, (_, index) => ({
+      ...card, slug: `game-${index}`, ...(index >= 75 ? { kind: 'mini-game', engine: 'unavailable' } : {}),
+    }))
+    const second = Array.from({ length: 55 }, (_, index) => ({ ...card, slug: `game-${index + 100}` }))
+    second[54] = { ...card, slug: 'published-tail-sentinel' }
+    mockApiGet.mockResolvedValueOnce({ count: 155, results: first })
+      .mockResolvedValueOnce({ count: 155, results: second })
+      .mockRejectedValueOnce(new Error('404 page 3 does not exist'))
+    const actual = await fetchGameActivities('ru')
+    expect(actual).toHaveLength(130)
+    expect(actual.at(-1)?.id).toBe('published-tail-sentinel')
+    expect(mockApiGet.mock.calls.map(([path]) => path)).toEqual([
+      '/games/activities/?lang=ru&perPage=100',
+      '/games/activities/?lang=ru&perPage=100&page=2',
+    ])
+  })
+
+  it('rejects a failed or incomplete subsequent page instead of returning a truncated successful catalog', async () => {
+    const first = Array.from({ length: 100 }, (_, index) => ({ ...card, slug: `game-${index}` }))
+    mockApiGet.mockResolvedValueOnce({ count: 101, results: first }).mockRejectedValueOnce(new Error('offline'))
+    await expect(fetchGameActivities('ru')).rejects.toThrow('offline')
+    mockApiGet.mockResolvedValueOnce({ count: 101, results: first }).mockResolvedValueOnce({ count: 101, results: [] })
+    await expect(fetchGameActivities('ru')).rejects.toThrow('Games catalog page unavailable')
+  })
+
   it('asks for the activities of a context only when the context is known', async () => {
     mockApiGet.mockResolvedValue({ count: 0, quiet: false, results: [] })
     const { result } = await renderHook(() => useGameActivitiesFor(null), { wrapper })

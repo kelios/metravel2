@@ -5,6 +5,7 @@ import { useLocaleRevision } from '@/i18n/useLocaleRevision';
 import { translate as i18nT } from '@/i18n';
 
 import type { Point as MapPoint } from '@/components/MapPage/Map/types';
+import { readMapPlaceId } from '@/api/mapPlaces';
 import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent';
 import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig';
 import { getMapLinkPopupKey } from '@/utils/mapPopupIdentity';
@@ -72,7 +73,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
     ? pointId : null;
   const lookup = useMemo(() => lookupId && hasResolvedViewer ? { id: lookupId, viewer, userId } : null,
     [hasResolvedViewer, lookupId, userId, viewer]);
-  const [resolved, setResolved] = useState<{ lookup: NonNullable<typeof lookup>; locale: typeof locale; params: Record<string, string> } | null>(null);
+  const [resolved, setResolved] = useState<{ lookup: NonNullable<typeof lookup>; locale: typeof locale; params: Record<string, string>; placeId: MapPoint['placeId'] | null } | null>(null);
   const rewrittenAlias = useRef<{ from: string; to: string } | null>(null);
 
   useEffect(() => {
@@ -91,7 +92,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
       .then(async (place) => {
         const { buildCatalogPlaceMapParams } = await import('@/utils/catalogPlaceNavigation');
         if (!isCurrent()) return;
-        setResolved({ lookup, locale, params: buildCatalogPlaceMapParams(place) });
+        setResolved({ lookup, locale, params: buildCatalogPlaceMapParams(place), placeId: place.placeId ?? null });
         if (Platform.OS === 'web' && place.id !== lookup.id) {
           rewrittenAlias.current = { from: lookup.id, to: place.id };
           replaceWebUrlQuery({ placeId: place.id });
@@ -106,6 +107,9 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   }, [locale, lookup]);
 
   const hasCurrentResolution = resolved !== null && resolved.lookup === lookup && resolved.locale === locale;
+  // A grouped place ID belongs to the validated marker response, not the numeric
+  // URL point ID or any user-supplied query field (#4412).
+  const resolvedPlaceId = readMapPlaceId(hasCurrentResolution ? resolved : null);
   const params: typeof routeParams = hasCurrentResolution
     ? { ...routeParams, ...resolved.params, radius: routeParams.radius ?? resolved.params.radius }
     : routeParams;
@@ -149,6 +153,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
 
     return {
       id,
+      ...(resolvedPlaceId != null ? { placeId: resolvedPlaceId } : {}),
       coord,
       address: address || title || category || coord,
       categoryName: category || undefined,
@@ -170,6 +175,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
     params.placeSourcePointId,
     params.placeTravelId,
     params.placeTravelUrl,
+    resolvedPlaceId,
     urlCoordinates,
   ]);
 

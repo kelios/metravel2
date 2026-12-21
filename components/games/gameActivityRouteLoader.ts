@@ -4,11 +4,12 @@ import { isClientLoaderDataRequest } from '@/components/quests/runtime/questRout
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
 import { fetchPublicRouteJsonResponse, publicRouteError } from '@/utils/ssr/fetchPublicRouteJson'
 import { memoizePublicRouteData, type PublicRouteRequest } from '@/utils/ssr/publicRouteData'
-import { manifestToGameActivities, mergeGameActivities, parseGameActivityDetail, parseGameActivityList, type GameActivity } from './gameActivity'
+import { manifestToGameActivities, mergeGameActivities, parseGameActivityDetail, type GameActivity } from './gameActivity'
 import { gameCategoryActivities, gameCategoryPath, parseGameCategory, type GameCategory } from './gameCategory'
 import { parseGameActivitySlug } from './gameActivityAddress'
 import { gameActivityNotFoundMarker, type GameActivityNotFound } from './gameActivityNotFound'
 import { parseColoringSheets, parseGamesMediaManifest } from './gamesMedia'
+import { fetchGameCatalogPages, gameCatalogPath } from './gameCatalogPages'
 
 export { isGameActivityNotFound, type GameActivityNotFound } from './gameActivityNotFound'
 
@@ -80,9 +81,10 @@ export function resolveGameActivityRoute(request: PublicRouteRequest, slug: stri
 async function loadGameCategory(request: PublicRouteRequest, category: GameCategory): Promise<GameCategoryLoaderPayload> {
   const data = await memoizePublicRouteData(request, 'game-category-list', async () => {
     const [catalog, manifest] = await Promise.allSettled([
-      fetchPublicRouteJsonResponse(request, `games/activities/?lang=${CONTENT_LOCALE}&perPage=100`).then(response => {
+      fetchGameCatalogPages(async page => {
+        const response = await fetchPublicRouteJsonResponse(request, gameCatalogPath(CONTENT_LOCALE, page))
         if (!response.ok) throw new Error('Games catalog unavailable')
-        return parseGameActivityList(response.data).activities
+        return response.data
       }),
       readMediaJson(request, '/travel-games-media/manifest.json').then(async json => {
         const manifest = parseGamesMediaManifest(json)
