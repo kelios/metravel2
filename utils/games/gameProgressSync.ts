@@ -135,6 +135,16 @@ async function run(sync: OwnerSync): Promise<void> {
     if (currentOwner() !== sync.owner) return
     if (!sync.server) absorb(sync, await fetchGameProgress())
     if (currentOwner() !== sync.owner) return
+    // A user may tap «skip» after a completed stop has already been saved to the
+    // account. The server's stronger fact needs no PUT, but must win locally too.
+    const localMarks = useGameProgressStore.getState().byOwner[sync.owner]?.routeTasks ?? {}
+    const strongerMarks: Record<string, RouteTaskStatus> = {}
+    Object.entries(localMarks).forEach(([key, mark]) => {
+      if (mark === 'skipped' && sync.server?.routeTasks[key] === 'done') strongerMarks[key] = 'done'
+    })
+    if (Object.keys(strongerMarks).length) {
+      useGameProgressStore.getState().mergeOwner(sync.owner, { activities: {}, routeTasks: strongerMarks })
+    }
     const pending = pendingSnapshot(sync)
     if (pending) {
       attempted = pending.signature

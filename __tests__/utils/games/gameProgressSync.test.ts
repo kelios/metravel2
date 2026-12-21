@@ -343,6 +343,17 @@ describe('route task sync #4432', () => {
     await flush(1)
     expect(mockPutGameProgress.mock.calls[0][0].routeTasks).toEqual({ '201:nesvizh': 'skipped' })
   })
+  it('restores a known stronger server mark without sending or echoing a weaker local edit', async () => {
+    const owner = signIn()
+    mockFetchGameProgress.mockResolvedValue(serverState({}, { progress: { activities: {}, routeTasks: { '201:mir': 'done' } } }))
+    acquire(owner)
+    await flush()
+    useGameProgressStore.getState().setRouteTask(owner, 201, 'mir', 'skipped')
+    expect(useGameProgressStore.getState().byOwner[owner].routeTasks['201:mir']).toBe('skipped')
+    await flush(GAME_PROGRESS_SYNC_DEBOUNCE_MS * 3)
+    expect(useGameProgressStore.getState().byOwner[owner].routeTasks['201:mir']).toBe('done')
+    expect(mockPutGameProgress).not.toHaveBeenCalled()
+  })
   it('parks marks refused by the server, preserving them locally until changed', async () => {
     const owner = signIn()
     mockPutGameProgress.mockResolvedValue(serverState({}, { unknownRouteTasks: ['201:mir'] }))
