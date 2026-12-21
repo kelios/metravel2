@@ -184,17 +184,17 @@ flowchart TD
   Policy --> Catalog["OfflineCatalog"]
   Catalog --> Manifest["Versioned manifest"]
   Catalog --> Package["Offline package store"]
-  Package --> Native["Android: documentDirectory"]
+  Package --> Native["Android/iOS: documentDirectory"]
   Package --> Web["Web: IndexedDB, no Service Worker"]
-  Catalog --> Adapters["travel · article · quest · map adapters"]
-  Adapters --> Assets["durable thumbnails / quest images / map tiles"]
+  Catalog --> Adapters["travel · game · article · quest · map adapters"]
+  Adapters --> Assets["thumbnails / game PDFs and JSON / quest images / map tiles"]
 ```
 
 `OfflineCatalog` — единственный публичный контракт фичи. Экраны не читают
 AsyncStorage/FileSystem напрямую и не знают, где лежит конкретный package.
 
 ```ts
-type OfflineContentType = 'travel' | 'article' | 'quest' | 'map-region'
+type OfflineContentType = 'travel' | 'article' | 'quest' | 'game' | 'map-region'
 
 type OfflinePackageManifest = {
   schemaVersion: 1
@@ -213,14 +213,40 @@ type OfflinePackageManifest = {
   etag: string | null
   bytes: number
   assetCount: number
+  gameAssetCount?: number
+  activityIds?: string[]
 }
 ```
 
-Manifest остаётся маленьким и хранится в AsyncStorage. Android хранит snapshot
+Manifest остаётся маленьким и хранится в AsyncStorage. Android и iOS хранят snapshot
 JSON в `documentDirectory/offline-content/v1/<key>.json`, а durable assets — в
 `documentDirectory/offline-content/v1/assets/<key>/<version>/`; map tiles
 продолжают использовать существующий `map-tiles/`. Web adapter использует
 IndexedDB и не кэширует JS/HTML shell.
+
+### Игры в дорогу на Android и iOS (#4290)
+
+При явном сохранении маршрута оба варианта загрузки включают блок «В дорогу».
+Адаптер отбирает занятия по тем же правилам языка, места и тихого режима,
+что и статья. Просмотр страницы сам по себе игры не загружает. Для старого
+пакета без игр нужно обновить копию с подключением к сети.
+
+- В снимке маршрута поле `activities` содержит список `GameActivity`.
+  Данные раунда приходят из детали каталога либо из проверенного JSON
+  выпуска. Исходный `payloadUrl` остаётся ключом редакции прогресса.
+  В игре читается уже сохранённое `payload`. Ссылки на обложки и PDF ведут
+  к файлам пакета. Задания раскрываются в статье у сохранённых точек.
+- На экране «Игры» можно сохранить викторины и колоды отдельным пакетом
+  `game:road`. Он открывается из фильтра «Игры» в библиотеке по пути
+  `/games`. Без сети приложение ищет игры по `activityIds` в готовых пакетах.
+  Для несохранённого занятия показывается «Нужен интернет».
+- Передача в меню «Поделиться» и печать используют локальный PDF.
+  После закрытия меню файл остаётся в пакете. Его удаляет библиотека
+  вместе с пакетом либо при успешной замене версии.
+- `bytes` складывается из размера JSON-снимка и размеров файлов на диске.
+  `assetCount` включает все вложения, `gameAssetCount` исключается при
+  подсчёте фотографий маршрута. Для закреплённых пакетов действует
+  ограничение свободного места на устройстве.
 
 ### Транзакция download/update
 

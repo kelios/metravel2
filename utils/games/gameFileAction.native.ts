@@ -1,3 +1,5 @@
+import { getInfoAsync } from 'expo-file-system/legacy'
+import { isOfflineGamePdf } from '@/services/offline/offlineAssets.native'
 import { Platform } from 'react-native'
 
 import { deleteAsync, downloadAsync, isShareAvailable, resolveCacheDirectory, shareAsync } from '@/utils/fileTransfer'
@@ -15,6 +17,10 @@ export const isGameFilePrintAvailable = isPrintAvailable
 async function withGamePdf(raw: string, operation: (uri: string) => Promise<true | 'cancelled'>): Promise<boolean | 'cancelled'> {
   let target: string | undefined
   try {
+    if (isOfflineGamePdf(raw)) {
+      const file = await getInfoAsync(raw)
+      return file.exists && !file.isDirectory && file.size > 0 ? await operation(raw) : false
+    }
     const url = new URL(gameMediaLocation(raw))
     const file = /^\/travel-games-media\/[a-z0-9_-]+\/([a-z0-9_-]+\.pdf)$/i.exec(url.pathname)?.[1]
     if (url.origin !== SITE_CANONICAL_ORIGIN || url.username || url.password || url.search || url.hash || !file) return false

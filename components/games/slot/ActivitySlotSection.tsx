@@ -1,3 +1,4 @@
+import Feather from '@expo/vector-icons/Feather'
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
@@ -106,6 +107,7 @@ export default function ActivitySlotSection({
 
   const summary = slotSummary(kinds, t)
   const title = t(TITLE_KEYS[placement])
+  const saved = context.kind === 'travel' && !!context.savedActivities
 
   const items = entries.map((item, index) => {
     const position = index + 1
@@ -162,12 +164,18 @@ export default function ActivitySlotSection({
       <View style={styles.header}>
         <Heading level={3}>{title}</Heading>
         {summary ? <Body variant="small" muted>{summary}</Body> : null}
+        {saved && (
+          <View style={styles.saved}>
+            <Feather name="download-cloud" size={16} color={colors.textMuted} aria-hidden />
+            <Body variant="small" muted>{t('offline:gamesSaved')}</Body>
+          </View>
+        )}
       </View>
       {variant === 'rail'
         ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.railTrack}>{items}</ScrollView>
         : items}
       {catalogLink}
-      {placement === 'article_bottom' && kinds.includes('coloring') && (
+      {!saved && placement === 'article_bottom' && kinds.includes('coloring') && (
         <SlotCatalogLink href="/games/print" label={t('gamesStatic:categories.print.title')} testID="travel-in-trip-print" />
       )}
     </View>
@@ -180,4 +188,5 @@ const styles = StyleSheet.create({
   railTrack: { gap: spacing.sm, paddingBottom: spacing.xs },
   sheet: { gap: spacing.xs },
   header: { gap: 2 },
+  saved: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
 })

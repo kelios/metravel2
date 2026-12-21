@@ -1,4 +1,4 @@
-export type OfflineContentType = 'travel' | 'article' | 'quest' | 'map-region';
+export type OfflineContentType = 'travel' | 'article' | 'quest' | 'game' | 'map-region';
 
 export type OfflineAuthScope = 'public' | `user:${string}`;
 
@@ -33,6 +33,9 @@ export interface OfflinePackageManifest {
   etag: string | null;
   bytes: number;
   assetCount: number;
+  /** Old travel assets are all photos. An empty index means the slot was explicitly filtered. */
+  gameAssetCount?: number;
+  activityIds?: string[];
 }
 
 export interface SaveOfflinePackageInput<T = unknown> {
@@ -48,6 +51,8 @@ export interface SaveOfflinePackageInput<T = unknown> {
   includePhotos?: boolean;
   snapshot: T;
   assets?: OfflineStoredAsset[];
+  gameAssetCount?: number;
+  activityIds?: string[];
   etag?: string | null;
   /** Bytes stored by a domain outside packageStore (for example native map tiles). */
   additionalBytes?: number;

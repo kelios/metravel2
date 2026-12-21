@@ -25,7 +25,7 @@ const isValidManifest = (value: unknown): value is OfflinePackageManifest => {
     && typeof item.sourceId === 'string'
     && typeof item.route === 'string'
     && typeof item.title === 'string'
-    && ['travel', 'article', 'quest', 'map-region'].includes(String(item.type))
+    && ['travel', 'article', 'quest', 'game', 'map-region'].includes(String(item.type))
     && ['downloading', 'ready', 'failed'].includes(String(item.status));
 };
 
@@ -188,6 +188,10 @@ class OfflineCatalog {
             + (stored.includesAssetBytes ? 0 : assetBytes)
             + Math.max(0, input.additionalBytes ?? 0),
           assetCount: payload.assets.length,
+          ...(input.activityIds ? {
+            activityIds: input.activityIds,
+            gameAssetCount: input.gameAssetCount ?? 0,
+          } : {}),
         };
         const latest = await this.readManifest();
         await this.writeManifest([...latest.filter((item) => item.key !== input.key), ready]);
@@ -295,8 +299,7 @@ class OfflineCatalog {
   }
 }
 
-/** The travel package's assets are images. The requested includePhotos flag
- * does not say how many downloads actually succeeded. */
+/** Exclude game covers and documents from the travel photo counter. */
 export function getSavedTravelPhotoCount(manifest?: OfflinePackageManifest): number | undefined {
   if (
     manifest?.type !== 'travel'
@@ -304,7 +307,7 @@ export function getSavedTravelPhotoCount(manifest?: OfflinePackageManifest): num
     || !Number.isSafeInteger(manifest.assetCount)
     || manifest.assetCount < 0
   ) return undefined;
-  return manifest.assetCount;
+  return manifest.assetCount - (manifest.gameAssetCount ?? 0);
 }
 
 export const offlineCatalog = new OfflineCatalog();
