@@ -254,7 +254,12 @@ export function buildCriticalCSS(): string {
     '[data-testid="map-container"],[data-testid="map-leaflet-wrapper"],.leaflet-container,.leaflet-control-container{contain:none !important}',
     '[data-testid="search-container"]{min-height:100vh;contain:layout style}',
     '[data-testid="travel-card"]{contain:layout style paint;will-change:auto}',
-    '[data-testid="travel-details-description"]{content-visibility:auto;contain-intrinsic-size:auto 400px}',
+    // #4435: the description already contains a complete server HTML island.
+    // Skipping its outer layout replaces the article's real height with an
+    // intrinsic guess; early scrolling then expands tens of thousands of px
+    // even though the island and its images have not changed. Keep real flow.
+    // The separate offline reader keeps its existing client-only optimization.
+    '[data-testid="travel-offline-reader"] [data-testid="travel-details-description"]{content-visibility:auto;contain-intrinsic-size:auto 400px}',
     // #3430: `travel-details-author` здесь не пропускается — на desktop это карточка
     // автора в сайдбаре первого экрана (y≈94); первый кадр клиента рисовал заглушку
     // 200 px вместо реальных ~100 и сдвигал пункты меню на 100 px (CLS 0,010 в 17/17).

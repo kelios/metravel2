@@ -81,3 +81,45 @@ test.describe('@perf Travel Details — article body images across the server is
   }
 });
 
+
+// #4435: on an actual long SSR article the complete island was already ~29k
+// px high, yet the outer description occupied just 400px before any reader
+// scroll. This compares real offscreen flow, without hydration or image bytes.
+test.describe('@perf Travel details — initial SSR description flow', () => {
+  const ARTICLE = '/travels/zabroshennye-usadby-i-zamki-belarusi-38-mest';
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) {
+    test(`reserves the actual article island instead of a CSS intrinsic estimate @ ${viewport.width}`, async ({ browser, baseURL }, testInfo) => {
+      const context = await browser.newContext({ ...viewportProfile(viewport, viewport.width < 768), baseURL,
+        javaScriptEnabled: false, storageState: { cookies: [], origins: [] } });
+      try {
+        // Preserve the actual SSR markup and styles, but do not require any
+        // image decode to establish the already-rendered island's dimensions.
+        await context.route('**/*', route => route.request().resourceType() === 'image' ? route.abort() : route.continue());
+        const page = await context.newPage();
+        const expected = process.env.ARTICLE_BODY_EXPECTED_SOURCE_SHA;
+        expect(fetchLiveSha(new URL(baseURL!).origin).sha).toBe(expected);
+        expect((await page.goto(ARTICLE, { waitUntil: 'load' }))?.ok()).toBe(true);
+        const result = await page.evaluate(async () => {
+          await document.fonts.ready;
+          const owner = document.querySelector<HTMLElement>('[data-testid="travel-details-scroll"]');
+          const description = document.querySelector<HTMLElement>('[data-testid="travel-details-description"]');
+          const island = description?.querySelector<HTMLElement>('[data-ssr-html-island="description"]');
+          if (!owner || !description || !island) throw new Error('Expected the actual canonical article SSR island');
+          const style = getComputedStyle(description);
+          const outer = description.getBoundingClientRect();
+          const body = island.getBoundingClientRect();
+          return { outer: outer.height, body: body.height, images: island.querySelectorAll('img').length,
+            contentVisibility: style.contentVisibility, intrinsic: style.containIntrinsicSize, scrollTop: owner.scrollTop };
+        });
+        await testInfo.attach('ssr-description-flow', { body: JSON.stringify(result), contentType: 'application/json' });
+        expect(result.scrollTop).toBe(0);
+        expect(result.images).toBeGreaterThan(10);
+        expect(result.body).toBeGreaterThan(1000);
+        expect(result.contentVisibility).not.toBe('auto');
+        expect(result.intrinsic).not.toContain('400px');
+        expect(result.outer).toBeGreaterThanOrEqual(result.body - 1);
+        expect(fetchLiveSha(new URL(baseURL!).origin).sha).toBe(expected);
+      } finally { await context.close(); }
+    });
+  }
+});

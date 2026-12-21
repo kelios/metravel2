@@ -421,7 +421,7 @@ describe('buildCriticalCSS: первый экран travel-detail не проп�
       .join(' ')
 
   // #3430: `author` — карточка автора в desktop-сайдбаре первого экрана.
-  it.each(['quick-facts', 'author'])('не вешает content-visibility на %s', (section) => {
+  it.each(['quick-facts', 'author', 'description'])('не вешает content-visibility на %s', (section) => {
     const rule = declarationsFor(`[data-testid="travel-details-${section}"]`)
 
     expect(rule).not.toMatch(/content-visibility/)
@@ -438,11 +438,15 @@ describe('buildCriticalCSS: первый экран travel-detail не проп�
     // должен попасть сюда осознанно, а не приехать вместе с чужой правкой.
     expect(skipped).toEqual(
       expect.arrayContaining([
-        '[data-testid="travel-details-description"]',
+        '[data-testid="travel-details-author-mobile"]',
+        '[data-testid="travel-offline-reader"] [data-testid="travel-details-description"]',
       ]),
     )
     expect(skipped).not.toContain('[data-testid="travel-details-quick-facts"]')
     expect(skipped).not.toContain('[data-testid="travel-details-author"]')
+    // #4435: a full server-rendered description must reserve its actual flow,
+    // never a CSS intrinsic estimate before the reader reaches it.
+    expect(skipped).not.toContain('[data-testid="travel-details-description"]')
   })
 
   it.each(['map', 'points'])('leaves the mounted %s geometry to its deferred section instead of a duplicated critical guess', section => {
