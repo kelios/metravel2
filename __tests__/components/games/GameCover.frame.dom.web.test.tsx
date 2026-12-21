@@ -52,7 +52,7 @@ it('caps the web cover frame by the window height with CSS, the same for any win
     testDom.cleanup()
     return props.style
   })
-  expect(frames[0]).toEqual({ height: 'auto', aspectRatio: 1.5, maxHeight: 'max(160px, 35vh)' })
+  expect(frames[0]).toEqual({ height: 'auto', aspectRatio: 1.5, maxHeight: 'max(160px, min(35vh, 100vh - 540px))' })
   expect(frames[1]).toEqual(frames[0])
   expect(frames[2]).toEqual(frames[0])
 })

@@ -25,6 +25,12 @@ const PAGE_GUTTER = spacing.md * 2
 const COVER_MAX_VIEWPORT_SHARE = 0.35
 const COVER_MIN_HEIGHT = 160
 /**
+ * Web: то, что делит первый экран с обложкой, — шапка с крошками и «Все игры» над ней (~216),
+ * карточка от подписи обложки до низа «Играть онлайн» (~250 у колоды) и нижняя полоса футера
+ * desktop (52), плюс запас. На ноутбуке 1366×768 одной доли окна мало: кнопка уходила под футер.
+ */
+const WEB_FIRST_SCREEN_RESERVE = 540
+/**
  * Web: рамку задаёт CSS — ширина колонки, 3:2 и потолок по высоте окна. SSR не знает размеров
  * окна (рендер шёл с шириной 0 и отдавал рамку 160 px, которую гидрация не исправляла), поэтому
  * числовая высота на web остаётся только подсказкой для размера картинки.
@@ -33,7 +39,7 @@ function webCoverFrame(ratio: number): ViewStyle {
   return {
     height: 'auto',
     aspectRatio: ratio,
-    maxHeight: `max(${COVER_MIN_HEIGHT}px, ${COVER_MAX_VIEWPORT_SHARE * 100}vh)`,
+    maxHeight: `max(${COVER_MIN_HEIGHT}px, min(${COVER_MAX_VIEWPORT_SHARE * 100}vh, 100vh - ${WEB_FIRST_SCREEN_RESERVE}px))`,
   } as unknown as ViewStyle
 }
 
@@ -87,10 +93,18 @@ function gameIntroLead(activity: GameActivity, t: (key: string, options?: Record
 
 /**
  * Страница занятия до старта (`games-round.md` → 1.1, #4410): обложка с подписью, если есть, и
- * шапка-карточка — вид занятия, название, описание, условия со значками и действия. Обложка
- * стоит только здесь — на экранах раунда её нет.
+ * шапка-карточка — вид занятия, название, условия со значками, действия (`actions`), описание
+ * и содержимое страницы (`children`). Действия стоят до описания: длина описания (у колоды — ещё и правила, #4393) не уводит «Играть онлайн»
+ * за первый экран ни на телефоне, ни на ноутбуке (#4272, #4295). Обложка стоит только здесь —
+ * на экранах раунда её нет.
  */
-export default function GameIntro({ activity, children }: { activity: GameActivity; children?: ReactNode }) {
+export default function GameIntro({ activity, actions, children }: {
+  activity: GameActivity
+  /** Кнопки занятия («Играть онлайн», «Как играем», «Распечатать»): стоят до описания. */
+  actions?: ReactNode
+  /** Содержимое страницы под описанием (инструкция бинго, холст раскраски, ссылка маршрута). */
+  children?: ReactNode
+}) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const title = gameActivityTitle(activity)
@@ -110,8 +124,6 @@ export default function GameIntro({ activity, children }: { activity: GameActivi
           <Text style={[styles.kindLabel, { color: ink }]}>{capitalize(t(GAME_KIND_WORD_KEYS[activity.kind]))}</Text>
         </View>
         <GamePageHeading lang={title.lang}>{title.text}</GamePageHeading>
-        {about.text !== '' && <Body lang={about.lang} style={styles.lead}>{about.text}</Body>}
-        {rules && rules.text !== '' && rules.text !== about.text && <Body lang={rules.lang} style={styles.lead}>{rules.text}</Body>}
         {conditions.length > 0 && (
           <View style={styles.facts}>
             {conditions.map(part => (
@@ -122,6 +134,9 @@ export default function GameIntro({ activity, children }: { activity: GameActivi
             ))}
           </View>
         )}
+        {actions ? <View style={styles.actions}>{actions}</View> : null}
+        {about.text !== '' && <Body lang={about.lang} style={styles.lead}>{about.text}</Body>}
+        {rules && rules.text !== '' && rules.text !== about.text && <Body lang={rules.lang} style={styles.lead}>{rules.text}</Body>}
         {children ? <View style={styles.actions}>{children}</View> : null}
       </View>
     </View>

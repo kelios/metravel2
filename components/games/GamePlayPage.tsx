@@ -113,32 +113,34 @@ export default function GamePlayPage({ activity, source, nextStep }: {
     <View ref={topRef} tabIndex={-1} style={styles.page}>
       {view === 'intro' ? (
         <>
-          <GameIntro activity={activity}>
-            <Button
-              label={t('gamesStatic:play')}
-              size="sm"
-              icon={<Feather name="play" size={16} color={colors.textOnPrimary} aria-hidden />}
-              onPress={() => show('round')}
-            />
-            {isQuiz && (
+          <GameIntro activity={activity} actions={(
+            <>
               <Button
-                label={t('gamesStatic:howWePlay')}
-                variant="soft"
+                label={t('gamesStatic:play')}
                 size="sm"
-                icon={<Feather name="sliders" size={16} color={colors.primaryText} aria-hidden />}
-                onPress={() => setSheetOpen(true)}
+                icon={<Feather name="play" size={16} color={colors.textOnPrimary} aria-hidden />}
+                onPress={() => show('round')}
               />
-            )}
-            {printUrl && (
-              <GamesPdfButton
-                url={printUrl}
-                documentTitle={activity.title}
-                label={t('gamesStatic:printAction')}
-                variant="ghost"
-                analytics={{ activityId: activity.id, kind: activity.kind, source, asset: 'deck' }}
-              />
-            )}
-          </GameIntro>
+              {isQuiz && (
+                <Button
+                  label={t('gamesStatic:howWePlay')}
+                  variant="soft"
+                  size="sm"
+                  icon={<Feather name="sliders" size={16} color={colors.primaryText} aria-hidden />}
+                  onPress={() => setSheetOpen(true)}
+                />
+              )}
+              {printUrl && (
+                <GamesPdfButton
+                  url={printUrl}
+                  documentTitle={activity.title}
+                  label={t('gamesStatic:printAction')}
+                  variant="ghost"
+                  analytics={{ activityId: activity.id, kind: activity.kind, source, asset: 'deck' }}
+                />
+              )}
+            </>
+          )} />
           <GameHowItGoes kind={isQuiz ? 'quiz' : 'deck'} />
         </>
       ) : (
