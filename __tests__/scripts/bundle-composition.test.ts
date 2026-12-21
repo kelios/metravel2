@@ -139,6 +139,12 @@ const LAZY_ONLY_MODULES: Array<{ file: string; allowedSyncImporters: string[]; t
     allowedSyncImporters: [],
     ticket: '#1552',
   },
+  // #4290: keep the no-op web game package adapter inside the existing lazy travel adapter.
+  {
+    file: 'services/offline/gameOfflineAdapter.ts',
+    allowedSyncImporters: ['services/offline/travelOfflineAdapter.ts'],
+    ticket: '#4290',
+  },
   // #2082: разбор бандлов квестов для заметок о местах города (~11 KB вместе с
   // `utils/questStoryText.js`) исполняется только после простоя, когда бандлы уже
   // пришли. Синхронным импортом он ехал в стартовом чанке `quests/[city]`, и

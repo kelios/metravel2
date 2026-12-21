@@ -83,6 +83,12 @@ describe('typed public offline content snapshots', () => {
     await AsyncStorage.clear();
   });
 
+  it('keeps a pinned web travel package without game assets or payload downloads', async () => {
+    const manifest = await saveTravelOffline(travelFixture, { pinned: true });
+    expect(manifest).toMatchObject({ status: 'ready', activityIds: [], gameAssetCount: 0 });
+    expect(await readTravelOffline(travelFixture.slug!)).toMatchObject({ activities: [] });
+  });
+
   describe.each([
     {
       type: 'travel' as const,
