@@ -43,6 +43,8 @@ describe('production web locale catalog compilation', () => {
     expect(Object.entries(ordered).map(([namespace, entries]) => [namespace, Object.entries(entries)]))
       .toEqual(Object.entries(actualResources).map(([namespace, entries]) => [namespace, Object.entries(entries)]))
     const code = transformRoot(locale)
+    expect(code).toContain('const gameEntry =')
+    expect(code).toContain(`gameEntry(${hashTranslationKey('gameKitStatic:game.match.lead')},`)
     const emittedAst = ts.createSourceFile('catalog.ts', code, ts.ScriptTarget.Latest, true)
     expect(emittedAst.statements.some(ts.isImportDeclaration)).toBe(false)
     expect(code).not.toContain('compileLocaleCatalog')
@@ -85,6 +87,24 @@ describe('production web locale catalog compilation', () => {
     const onlyCommon = emit('en', { common: source.common })
     expect(onlyCommon).not.toContain('sharedText')
     expect(onlyCommon.split(value)).toHaveLength(3)
+  })
+
+  it('combines the game entry factory with pooled primitive arguments without sharing records or expanding either scope', () => {
+    const value = 'A long repeated primitive for actual game and map labels.'
+    const source = { gamesStatic: { first: value, second: value, noun: value, noun_other: 'many' },
+      gameKitStatic: { first: value }, adventStatic: { first: value }, map: { first: value }, common: { first: value } }
+    const code = emit('en', source)
+    const map = evaluateRoot(code, 'en')
+    expect([...map]).toEqual([...compileLocaleCatalog(source)])
+    expect(code).toContain(`gameEntry(${hashTranslationKey('gamesStatic:first')}, sharedText[0])`)
+    expect(code).toContain(`gameEntry(${hashTranslationKey('gameKitStatic:first')}, "${value}")`)
+    expect(code).not.toContain(`gameEntry(${hashTranslationKey('map:first')},`)
+    const first = map.get(hashTranslationKey('gamesStatic:first'))!
+    const second = map.get(hashTranslationKey('gamesStatic:second'))!
+    expect(first).not.toBe(second)
+    first.value = 'changed'
+    expect(second.value).toBe(value)
+    expect(map.get(hashTranslationKey('gamesStatic:noun'))?.plurals).toEqual({ other: 'many' })
   })
 
   it('keeps an unscoped colliding hash in its original literal form', () => {

@@ -5,6 +5,7 @@ import { appStatsStaticResources } from './app_stats_static'
 import { authStaticResources } from './auth_static'
 import { calendarStaticResources } from './calendar_static'
 import { errorsStaticResources } from './errors_static'
+import { gameKitResources } from './game_kit'
 import { gamesStaticResources } from './games_static'
 import { homeStaticResources } from './home_static'
 import { legalStaticResources } from './legal_static'
@@ -22,6 +23,7 @@ export const staticResources = {
   authStatic: authStaticResources,
   calendarStatic: calendarStaticResources,
   errorsStatic: errorsStaticResources,
+  gameKitStatic: gameKitResources,
   gamesStatic: gamesStaticResources,
   homeStatic: homeStaticResources,
   legalStatic: legalStaticResources,

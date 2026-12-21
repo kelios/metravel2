@@ -375,13 +375,19 @@ const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash) =>
 // while preserving the exact Map order and every independent plural object.
 const buildDeferredCatalogBody = (t, locale, resources) => {
   const entries = [...compileLocaleCatalog(resources)]
-  const scopedNamespaces = new Set(['gamesStatic', 'quests', 'map'])
-  const scopedResources = Object.fromEntries(Object.entries(resources).filter(([namespace]) => scopedNamespaces.has(namespace)))
-  const sharedKeys = new Set(compileLocaleCatalog(scopedResources).keys())
-  // In case of a colliding hash, preserve the unscoped entry's literal
-  // representation rather than touching any other namespace.
-  const unscoped = Object.fromEntries(Object.entries(resources).filter(([namespace]) => !scopedNamespaces.has(namespace)))
-  for (const hash of compileLocaleCatalog(unscoped).keys()) sharedKeys.delete(hash)
+  const scopedKeys = (namespaces) => {
+    const scope = new Set(namespaces)
+    const selected = Object.fromEntries(Object.entries(resources).filter(([namespace]) => scope.has(namespace)))
+    const keys = new Set(compileLocaleCatalog(selected).keys())
+    // Any colliding hash with an unscoped namespace stays in original form.
+    const other = Object.fromEntries(Object.entries(resources).filter(([namespace]) => !scope.has(namespace)))
+    for (const hash of compileLocaleCatalog(other).keys()) keys.delete(hash)
+    return keys
+  }
+  const sharedKeys = scopedKeys(['gamesStatic', 'quests', 'map'])
+  // #4284 shares the pair/object shape for simple game labels, while the
+  // independent string pool can also supply a primitive argument to the factory.
+  const factoryKeys = scopedKeys(['adventStatic', 'gameKitStatic', 'gamesStatic'])
   const frequency = new Map()
   for (const [hash, entry] of entries) {
     if (!sharedKeys.has(hash)) continue
@@ -398,7 +404,12 @@ const buildDeferredCatalogBody = (t, locale, resources) => {
   const literal = (value) => indices.has(value)
     ? t.memberExpression(t.cloneNode(pool), t.numericLiteral(indices.get(value)), true)
     : t.valueToNode(value)
+  const factory = t.identifier('gameEntry')
   const emit = ([hash, entry]) => {
+    if (factoryKeys.has(hash) && !entry.plurals) {
+      return t.callExpression(t.cloneNode(factory), [t.numericLiteral(hash),
+        sharedKeys.has(hash) ? literal(entry.value) : t.valueToNode(entry.value)])
+    }
     if (!sharedKeys.has(hash) || ![entry.value, ...Object.values(entry.plurals || {})].some(value => indices.has(value))) {
       return t.valueToNode([hash, entry])
     }
@@ -411,6 +422,12 @@ const buildDeferredCatalogBody = (t, locale, resources) => {
   const body = values.length
     ? [t.variableDeclaration('const', [t.variableDeclarator(pool, t.valueToNode(values))])]
     : []
+  if (entries.some(([hash, entry]) => factoryKeys.has(hash) && !entry.plurals)) {
+    const hash = t.identifier('hash'), value = t.identifier('value')
+    body.push(t.variableDeclaration('const', [t.variableDeclarator(factory, t.arrowFunctionExpression(
+      [hash, value], t.arrayExpression([t.cloneNode(hash), t.objectExpression([t.objectProperty(t.identifier('value'), t.cloneNode(value), false, true)])]),
+    ))]))
+  }
   body.push(t.exportNamedDeclaration(t.variableDeclaration('const', [t.variableDeclarator(
     t.identifier(`${locale}Catalog`), t.newExpression(t.identifier('Map'), [t.arrayExpression(entries.map(emit))]),
   )])))
