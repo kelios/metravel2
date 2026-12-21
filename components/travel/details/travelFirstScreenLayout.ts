@@ -137,6 +137,8 @@ ${SCREEN}="heading"]{order:-1}
 ${SCREEN}="meta"] [data-travel-author-link]{display:inline-block;min-width:${DESIGN_TOKENS.touchTarget.minWidth}px;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top;outline-offset:-2px}
 [${TRAVEL_QUICK_JUMPS_ATTR}="true"] [role="button"]{padding-inline:${DESIGN_TOKENS.spacing.xs}px;margin-inline-end:${DESIGN_TOKENS.spacing.xxs}px}
 [${TRAVEL_QUICK_JUMPS_ATTR}="true"] [data-travel-quick-jump-icon]{display:none}
+[data-travel-quick-jumps-placeholder]{min-height:${F.quickJumpsStickyPx}px;margin-top:0!important;margin-bottom:${DESIGN_TOKENS.spacing.sm}px!important;overflow:hidden}
+[data-travel-quick-jumps-placeholder]>div{flex-wrap:nowrap!important}
 ${CAPTION}="root"]{padding:6px 4px 8px!important;gap:8px!important;align-items:baseline!important}
 ${CAPTION}="counter"]{flex-direction:row!important;align-items:baseline!important;gap:4px!important;padding-right:8px!important}
 ${CAPTION}="position"],${CAPTION}="total"]{font:400 13px/21px ${MOBILE_SANS_FONT}!important;font-style:normal!important;color:var(--color-textMuted)!important}

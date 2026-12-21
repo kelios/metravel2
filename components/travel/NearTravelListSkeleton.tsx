@@ -332,7 +332,9 @@ export const SidebarSectionSkeleton = ({ travel }: NearTravelSkeletonProps) => {
 export function TravelDetailsDeferredSectionsSkeleton({ isMobile, travel }: { isMobile: boolean } & NearTravelSkeletonProps) {
   return (
     <>
-      <View>{isMobile ? <AuthorSectionSkeleton /> : null}</View>
+      <View {...(Platform.OS === 'web' ? { dataSet: { travelMobileAuthor: 'true' } } : {})}>
+        {isMobile ? <AuthorSectionSkeleton /> : null}
+      </View>
       <View>
         <RatingSectionSkeleton />
       </View>

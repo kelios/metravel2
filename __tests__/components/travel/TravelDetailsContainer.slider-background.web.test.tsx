@@ -30,6 +30,8 @@ jest.mock('@/components/travel/Slider.web', () => ({
 jest.mock('@/components/travel/details/TravelHeroExtras', () => ({
   __esModule: true,
   TravelHeroExtras: (props: any) => mockHeroExtrasSpy(props),
+  TravelHeroFacts: (props: any) => mockHeroExtrasSpy(props),
+  TravelHeroJumps: () => null,
   default: (props: any) => mockHeroExtrasSpy(props),
 }))
 

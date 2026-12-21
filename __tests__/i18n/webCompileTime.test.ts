@@ -139,7 +139,10 @@ describe('web compile-time localization', () => {
     }
     const legacy = compile(false)
     const compact = compile(true)
-    expect(compact).toEqual(legacy.map((entry) => ({ ...entry, h: entry.h.toString(36) })))
+    // #4442: compact keeps only the plural forms that change `p[category] ?? p.other ?? v`;
+    // the rendered text for every count is compared below.
+    expect(compact.map(({ h, v }) => ({ h, v }))).toEqual(legacy.map((entry) => ({ h: entry.h.toString(36), v: entry.v })))
+    expect(compact.every((entry, index) => Object.keys(entry.p ?? {}).length <= Object.keys(legacy[index].p ?? {}).length)).toBe(true)
     expect(compact.map((entry) => decodeTranslationHash(entry.h))).toEqual(legacy.map((entry) => entry.h))
     await loadWebLocale(locale)
     const fixed = getFixedTranslator(locale)

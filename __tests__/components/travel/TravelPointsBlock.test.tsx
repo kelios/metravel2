@@ -18,6 +18,20 @@ jest.mock('@/components/travel/PointList', () => ({
   default: (props: { points: unknown[] }) => mockPointList(props),
 }));
 
+// #4357: хозяин сообщения о доступе грузится из отложенного чанка; здесь — заглушка,
+// которая отдаёт построитель пункта меню точки, только когда capability включена.
+const mockAccessActions = jest.fn(() => []);
+let mockAccessEnabled = false;
+jest.mock('@/components/travel/details/travelPageDeferredWidgets', () => ({
+  TravelPointAccessReportHost: ({ onReady }: { onReady: (builder: unknown) => void }) => {
+    const { useEffect } = require('react');
+    useEffect(() => {
+      onReady(mockAccessEnabled ? mockAccessActions : null);
+    }, [onReady]);
+    return null;
+  },
+}));
+
 jest.mock('@/components/travel/TravelDetailSkeletons', () => ({
   PointListSkeleton: () => {
     const { View } = require('react-native');
@@ -138,6 +152,28 @@ describe('TravelPointsBlock', () => {
         travelName: travel.name,
       }),
     );
+  });
+
+  it('gives point cards the access-report action only once the lazy host enables it (#4357)', async () => {
+    mockAccessEnabled = false;
+    const props = {
+      anchors: { points: createRef() } as any,
+      handlePointCardPress: jest.fn(),
+      styles,
+      travel,
+    };
+    const view = await render(<TravelPointsBlock {...props} />);
+    await waitFor(() => expect(mockPointList).toHaveBeenCalled());
+    expect(mockPointList).toHaveBeenLastCalledWith(expect.objectContaining({ getPointMenuActions: undefined }));
+
+    mockAccessEnabled = true;
+    await view.unmount();
+    mockPointList.mockClear();
+    await render(<TravelPointsBlock {...props} />);
+    await waitFor(() =>
+      expect(mockPointList).toHaveBeenLastCalledWith(expect.objectContaining({ getPointMenuActions: mockAccessActions })),
+    );
+    mockAccessEnabled = false;
   });
 
   it('opens all exportable points in Google Maps on native', async () => {

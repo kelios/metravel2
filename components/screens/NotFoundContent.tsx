@@ -1,7 +1,7 @@
 import { goBackOrReplace } from '@/utils/backNavigation'
 import { Stack, router } from 'expo-router'
 import type { Href } from 'expo-router'
-import { Platform, StyleSheet } from 'react-native'
+import { Platform, ScrollView, StyleSheet } from 'react-native'
 import { Suspense, useEffect, useMemo } from 'react'
 
 import InstantSEO from '@/components/seo/LazyInstantSEO'
@@ -107,6 +107,10 @@ export function NotFoundContent() {
         description={i18nT('shared:app.missing.stranitsa_ne_naydena_pereydite_na_glavnuyu_i_0cfdec3b')}
         robots="noindex, nofollow"
       />
+      {/* #4374: с поиском и карточками блок бывает выше экрана. Центрирование
+          в неподвижном контейнере выталкивало заголовок за верх без прокрутки;
+          прокрутка с flexGrow центрирует, пока влезает, и листается, когда нет. */}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         <View
           nativeID={UNKNOWN_CITY_NOT_FOUND_ELEMENT_ID}
           testID={UNKNOWN_CITY_NOT_FOUND_ELEMENT_ID}
@@ -156,13 +160,20 @@ export function NotFoundContent() {
             onPress={() => goBackOrReplace(router, '/')}
           />
         </View>
+      </ScrollView>
     </>
   )
 }
 
 const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  container: {
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: DESIGN_TOKENS.spacing.xs,

@@ -304,9 +304,11 @@ describe('intentional404 uses the actual root Stack before route SceneView (#270
     const errors: unknown[] = []
     await ReactModule.act(async () => { root = hydrateRoot(host, ReactModule.createElement(EntryRoot, { context: routes, location: new URL(window.location.href) }), { onRecoverableError: error => errors.push(error) }) })
     expect(mockEditorMount).not.toHaveBeenCalled()
-    const buttons = host.querySelectorAll('#static-not-found [role="button"]')
-    expect(buttons).toHaveLength(2)
-    await ReactModule.act(async () => { buttons[0].dispatchEvent(new MouseEvent('click', { bubbles: true })); jest.advanceTimersByTime(50) })
+    // #4374: the 404 also carries the search submit; pick the actions by name, not position.
+    const homeButton = host.querySelector('#static-not-found [role="button"][aria-label="На главную"]')
+    expect(homeButton).not.toBeNull()
+    expect(host.querySelector('#static-not-found [role="button"][aria-label="Назад"]')).not.toBeNull()
+    await ReactModule.act(async () => { homeButton!.dispatchEvent(new MouseEvent('click', { bubbles: true })); jest.advanceTimersByTime(50) })
     expect({ home: host.querySelector('[data-testid="home"]') !== null, navigation: navigationSnapshot() }).toMatchObject({ home: true })
     await ReactModule.act(async () => { router.push('/travel/42'); jest.advanceTimersByTime(50) })
     expect(host.querySelector('[data-testid="editor"]')).not.toBeNull()

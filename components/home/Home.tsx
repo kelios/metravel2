@@ -1,4 +1,4 @@
-import React, { Suspense, memo, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react'
 import { Platform, RefreshControl, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -90,8 +90,13 @@ function DeferredSection({
   rootMargin = '600px 0px',
   forceLoad = false,
 }: DeferredSectionProps) {
+  // These sections are already present in SSR. Attaching the observer ref
+  // schedules an urgent state update before their lazy boundaries hydrate,
+  // discarding visible server HTML. Only genuinely deferred web sections
+  // need the observer/timer; forceLoad already renders its contents.
+  const eagerWeb = IS_WEB && (forceLoad || priority === 'immediate')
   const { shouldLoad, setElementRef } = useProgressiveLoad({
-    priority,
+    priority: eagerWeb ? 'immediate' : priority,
     rootMargin,
     threshold: 0,
     disableFallbackOnWeb: priority !== 'immediate' && priority !== 'high',
@@ -111,7 +116,7 @@ function DeferredSection({
 
   return (
     <View
-      ref={setElementRef}
+      ref={eagerWeb ? undefined : setElementRef}
       style={{ marginTop: marginTop as DimensionValue,
         ...(Platform.OS === 'web' && minHeight ? { minHeight: minHeight as DimensionValue } : {}) }}
     >
@@ -142,7 +147,10 @@ function Home() {
   // #2866, #3481: анонс и окно адвента — после гидратации, чтобы статический HTML и первый клиентский рендер совпали.
   const [homeMounted, setHomeMounted] = useState(false)
   useEffect(() => {
-    setHomeMounted(true)
+    // The server-rendered lazy sections may still be hydrating. An urgent
+    // update here replaces their already-visible HTML with fallback skeletons.
+    if (IS_WEB) startTransition(() => setHomeMounted(true))
+    else setHomeMounted(true)
   }, [])
   const adventNow = useLocalCalendarDate({ readNow: getAdventNow })
   const adventActive = homeMounted && isAdventEntryVisible(adventNow)

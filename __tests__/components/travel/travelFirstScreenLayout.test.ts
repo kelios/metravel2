@@ -73,6 +73,13 @@ describe('travel mobile first screen contract (#2904)', () => {
     expect(desktop).toContain('[data-travel-quick-facts-skeleton="category-target"] [data-travel-quick-facts-skeleton-meta]{min-height:44px!important}')
   })
 
+  it('reserves one mobile navigation row instead of wrapping placeholder chips (#4417)', () => {
+    const mobile = TRAVEL_FIRST_SCREEN_STYLES.split(`@media(min-width:${F.desktopMinWidth})`)[0]
+    expect(mobile).toContain(`[data-travel-quick-jumps-placeholder]{min-height:${F.quickJumpsStickyPx}px;margin-top:0!important;margin-bottom:12px!important;overflow:hidden}`)
+    expect(mobile).toContain('[data-travel-quick-jumps-placeholder]>div{flex-wrap:nowrap!important}')
+    expect(TRAVEL_FIRST_SCREEN_STYLES.slice(mobile.length)).not.toContain('data-travel-quick-jumps-placeholder')
+  })
+
   it('only reserves a clickable row for confirmed category IDs with a public label', () => {
     const travel = {
       travelAddress: [{ id: 8, categoryName: 'Родник' }],

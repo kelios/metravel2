@@ -187,4 +187,33 @@ describe('web vendor single-copy stubs (#4403)', () => {
       expect(result.clones).toEqual(result.clones.map(() => [true, true]))
     })
   })
+
+  // #4442: pdf-lib's ESM import and node-html-better-parser's require() picked the
+  // two flavours of html-entities' conditional exports, so pdfCoverVendor carried
+  // both entity tables. Web resolves every request to the one CommonJS build.
+  describe('html-entities single copy (#4442)', () => {
+    const cjsEntry = require.resolve('html-entities')
+    const parserEntry = path.join(NODE_MODULES, 'node-html-better-parser', 'dist', 'src', 'index.js')
+    const pdfLibImporters = listJsFiles(path.join(PDF_LIB_DIR, 'es'))
+      .filter((file) => /from ['"]html-entities['"]/.test(fs.readFileSync(file, 'utf8')))
+
+    it('routes the ESM and the CommonJS importer to the same CommonJS entry on web only', () => {
+      expect(cjsEntry).toMatch(/html-entities[\\/]dist[\\/]commonjs[\\/]index\.js$/)
+      expect(pdfLibImporters.length).toBeGreaterThan(0)
+      for (const origin of [...pdfLibImporters, parserEntry]) {
+        expect(resolveRequest(ctxFrom(origin), 'html-entities', 'web').filePath).toBe(cjsEntry)
+        expect(resolveRequest(ctxFrom(origin), 'html-entities', 'android').filePath).toBe('ORIG:html-entities')
+      }
+    })
+
+    it('exports from the CommonJS build every name the ESM importers use', () => {
+      const names = new Set(pdfLibImporters.flatMap((file) => [
+        ...fs.readFileSync(file, 'utf8').matchAll(/import\s*\{([^}]*)\}\s*from ['"]html-entities['"]/g),
+      ].flatMap((match) => match[1].split(',').map((name) => name.trim().split(/\s+as\s+/)[0]).filter(Boolean))))
+      expect(names.size).toBeGreaterThan(0)
+      const cjs = require(cjsEntry)
+      for (const name of names) expect(typeof cjs[name]).toBe('function')
+      expect(cjs.encode('<a & b>')).toBe('&lt;a &amp; b&gt;')
+    })
+  })
 })

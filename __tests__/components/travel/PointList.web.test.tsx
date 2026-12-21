@@ -38,6 +38,11 @@ jest.mock('@/context/AuthContext', () => ({
   }),
 }));
 
+// #4357: хозяин сообщения о доступе к точке — отдельный сценарий (TravelPointAccessReportHost.test).
+jest.mock('@/components/travel/details/travelPageDeferredWidgets', () => ({
+  TravelPointAccessReportHost: () => null,
+}));
+
 const mockInvalidate = jest.fn();
 jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(() => ({

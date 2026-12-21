@@ -17,6 +17,12 @@ jest.mock('@/api/appTelemetryStats', () => {
   }
 })
 
+// #4357: очередь сообщений о доступе — своя панель экрана; здесь приём выключен.
+jest.mock('@/api/travelPointAccessReportQueue', () => ({
+  ...jest.requireActual('@/api/travelPointAccessReportQueue'),
+  fetchTravelPointAccessQueue: () => Promise.resolve({ access: 'disabled' }),
+}))
+
 jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace, push: jest.fn() }),
   useIsFocused: () => true,

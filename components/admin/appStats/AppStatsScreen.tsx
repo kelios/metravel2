@@ -10,6 +10,7 @@ import {
   type AppTelemetryStats,
   type AppTelemetryStatsPlatform,
 } from '@/api/appTelemetryStats'
+import TravelPointAccessQueuePanel from '@/components/admin/TravelPointAccessQueuePanel'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import EmptyState from '@/components/ui/EmptyState'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -95,6 +96,7 @@ export default function AppStatsScreen() {
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {i18nT('appStatsStatic:screen.title')}
         </Text>
+        <TravelPointAccessQueuePanel />
         <AppStatsFilters
           period={period}
           platform={platform}

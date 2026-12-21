@@ -15,7 +15,9 @@
 //
 // Полноту реестра держит `__tests__/api/blockSensitiveQueries.test.ts`: каждый
 // корень `queryKeys`/`commentKeys`/`gameQueryKeys` и каждый ad-hoc ключ в исходниках обязан быть
-// либо в реестре, либо в `BLOCK_EXEMPT_ROOTS` с причиной.
+// либо в реестре, либо в `BLOCK_EXEMPT_ROOTS` с причиной. Корни ленивых модулей
+// классифицируются рядом со своими ключами, чтобы не тянуть причины в `_layout`:
+// `travelPointAccessBlockExemption` в `api/travelPointAccessReports.ts` (#4357).
 
 import { InfiniteQueryObserver, type Query, type QueryClient, type QueryKey } from '@tanstack/react-query'
 

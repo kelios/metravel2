@@ -24,7 +24,7 @@ beforeAll(() => {
     isPending: pending, isLoading: pending, isError: false, refetch: jest.fn(),
   }) }))
   jest.doMock('@/utils/analytics', () => ({ sendAnalyticsEvent: jest.fn() }))
-  jest.doMock('@/components/ui/CardRail', () => () => null)
+  jest.doMock('@/components/ui/CardRail', () => ({ children }: any) => require('react').createElement('div', { 'data-testid': 'actual-rail' }, children))
   jest.doMock('@/components/ui/SkeletonLoader', () => ({ SkeletonLoader: () => null }))
   jest.doMock('@/components/ui/ErrorDisplay', () => () => null)
   jest.doMock('@/components/ui/Button', () => ({ __esModule: true, default: ({ label, onPress, dataSet }: any) =>
@@ -38,12 +38,12 @@ beforeAll(() => {
   Section = require('@/components/home/HomeInspirationSection').HomeInspirationSection
 })
 
-function renderPhase(width: number, loading: boolean, surface = 'home') {
+function renderPhase(width: number, loading: boolean, surface = 'home', layout = 'editorial') {
   viewportWidth = width
   pending = loading
   const dom = document.createElement('div')
   dom.innerHTML = renderToString(createElement(Section, {
-    title: 'Weekend ideas', subtitle: 'Real routes', queryKey: 'home-travels-of-month', fetchFn: jest.fn(), surface,
+    title: 'Weekend ideas', subtitle: 'Real routes', queryKey: layout === 'rail' ? 'home-popular-travels' : 'home-travels-of-month', fetchFn: jest.fn(), surface, layout,
   }))
   return dom
 }
@@ -72,4 +72,25 @@ it('does not add the Home-only pending header/action or reserve policy to non-Ho
   expect(ssr.querySelector('[data-home-inspiration-heading]')).toBeNull()
   expect(ssr.querySelector('button')).toBeNull()
   expect(ssr.querySelector('[data-reserved="true"]')).toBeNull()
+})
+
+it('reserves the actual horizontal desktop rail and its header and action, without changing the mobile ready metadata', () => {
+  const unknown = renderPhase(0, true, 'home', 'rail')
+  const desktop = renderPhase(1280, false, 'home', 'rail')
+  const mobile = renderPhase(390, false, 'home', 'rail')
+  for (const dom of [unknown, desktop, mobile]) {
+    expect(dom.querySelector('[data-home-rail-frame]')).not.toBeNull()
+    expect(dom.querySelector('[data-home-inspiration-title]')?.textContent).toBe('Weekend ideas')
+    expect(dom.querySelectorAll('button')).toHaveLength(1)
+  }
+  expect(unknown.querySelectorAll('[data-home-rail-skeleton] [data-testid="home-rail-skeleton-card"][data-reserved="true"][aria-hidden="true"]')).toHaveLength(4)
+  expect(unknown.querySelectorAll('[data-home-rail-skeleton] [data-home-rail-mobile-only]')).toHaveLength(4)
+  expect(unknown.querySelector('[data-home-rail-desktop-only] [data-home-inspiration-heading]')).not.toBeNull()
+  expect(unknown.querySelector('[data-home-rail-desktop-only] [data-home-inspiration-actions]')).not.toBeNull()
+  expect(desktop.querySelectorAll('[data-testid="actual-rail"] [data-testid="actual-card"][data-reserved="true"]')).toHaveLength(6)
+  expect(mobile.querySelectorAll('[data-testid="actual-rail"] [data-testid="actual-card"][data-reserved="false"]')).toHaveLength(5)
+  const search = renderPhase(1280, true, 'search_empty', 'rail')
+  expect(search.querySelector('[data-home-rail-frame]')).toBeNull()
+  expect(search.querySelector('[data-home-rail-skeleton]')).toBeNull()
+  expect(search.querySelector('button')).toBeNull()
 })

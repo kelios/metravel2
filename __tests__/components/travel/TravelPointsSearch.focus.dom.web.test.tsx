@@ -3,6 +3,7 @@ import '@testing-library/jest-dom'
 
 jest.mock('@expo/vector-icons/Feather', () => () => null)
 jest.mock('@/components/travel/TravelDetailSkeletons', () => ({ PointListSkeleton: () => null }))
+jest.mock('@/components/travel/details/travelPageDeferredWidgets', () => ({ TravelPointAccessReportHost: () => null }))
 jest.mock('@/components/travel/PointList', () => ({
   __esModule: true,
   default: ({ search }: { search?: { render: (found: number, total: number) => ReturnType<typeof import('react').createElement> } }) =>

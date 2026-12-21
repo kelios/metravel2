@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Animated, Platform } from 'react-native'
 
-import { useTdTrace } from '@/hooks/useTdTrace'
 import { runAfterInteractions } from '@/utils/runAfterInteractions'
 
 type IdleCapableWindow = Window & {
@@ -105,7 +104,6 @@ export const TRAVEL_DEFERRED_SECTION_LOAD_CONFIGS = {
     priority: 'high' as const,
     rootMargin: '200px',
     threshold: 0.1,
-    traceKey: 'deferred:author:visible',
   },
   comments: {
     fallbackDelay: null,
@@ -114,37 +112,33 @@ export const TRAVEL_DEFERRED_SECTION_LOAD_CONFIGS = {
     // the growth of their real frame lands while they are still below the fold.
     rootMargin: TRAVEL_DEFERRED_RESERVED_SECTION_ROOT_MARGIN,
     threshold: 0.1,
-    traceKey: 'deferred:comments:visible',
   },
-  // Read only for the trace: native stages the footer by scroll depth and web
-  // never observes it (see `WEB_OBSERVED_SECTION_KEYS`).
+  // Kept so every section key has a config (the key type and the config
+  // contract test): native stages the footer by scroll depth and web never
+  // observes it (see `WEB_OBSERVED_SECTION_KEYS`).
   footer: {
     fallbackDelay: null,
     priority: 'low' as const,
     rootMargin: '200px',
     threshold: 0.1,
-    traceKey: 'deferred:footer:visible',
   },
   map: {
     fallbackDelay: null,
     priority: 'low' as const,
     rootMargin: '200px',
     threshold: 0.1,
-    traceKey: 'deferred:map:visible',
   },
   rating: {
     fallbackDelay: 600,
     priority: 'high' as const,
     rootMargin: '200px',
     threshold: 0.1,
-    traceKey: 'deferred:rating:visible',
   },
   sidebar: {
     fallbackDelay: null,
     priority: 'low' as const,
     rootMargin: TRAVEL_DEFERRED_RESERVED_SECTION_ROOT_MARGIN,
     threshold: 0.1,
-    traceKey: 'deferred:sidebar:visible',
   },
 } as const
 
@@ -204,7 +198,6 @@ export function useTravelDeferredSectionsModel({
     setPrevTravelId(travelId)
     if (Platform.OS === 'web') setCanRenderHeavy(false)
   }
-  const tdTrace = useTdTrace()
   // Native no longer mounts every heavy section on the first frame: start all
   // sections unloaded and reveal them in stages (see native effects below) so the
   // hero + description paint first and the Leaflet WebView map / related lists do
@@ -215,7 +208,6 @@ export function useTravelDeferredSectionsModel({
   const [sectionElements, setSectionElements] = useState<TravelDeferredElementState>(() =>
     createElementState(),
   )
-  const tracedSectionsRef = useRef<Set<TravelDeferredSectionKey>>(new Set())
 
   const markSectionLoaded = useCallback((sectionKey: TravelDeferredSectionKey) => {
     setLoadedSections((current) => {
@@ -240,11 +232,6 @@ export function useTravelDeferredSectionsModel({
   const setRatingRef = useCallback((node: unknown) => setSectionRef('rating', node), [setSectionRef])
 
   useEffect(() => {
-    tdTrace('deferred:mount', { travelId })
-    return () => tdTrace('deferred:unmount', { travelId })
-  }, [tdTrace, travelId])
-
-  useEffect(() => {
     if (Platform.OS === 'web') return
     const task = runAfterInteractions(() => setCanRenderHeavy(true))
     return () => task.cancel()
@@ -254,12 +241,10 @@ export function useTravelDeferredSectionsModel({
     if (Platform.OS !== 'web') {
       // Native: reset to fully unloaded so a reused hook instance (SPA-style travel
       // swap) behaves like a fresh mount and re-stages from scratch.
-      tracedSectionsRef.current.clear()
       setLoadedSections(createLoadState(false))
       return
     }
     if (!canRenderHeavy) {
-      tracedSectionsRef.current.clear()
       setLoadedSections(createLoadState(false))
     }
   }, [canRenderHeavy, travelId])
@@ -310,10 +295,6 @@ export function useTravelDeferredSectionsModel({
     const cleanup = runWhenBrowserIdle(() => setCanRenderHeavy(true), 250)
     return cleanup
   }, [canRenderHeavy, travelId])
-
-  useEffect(() => {
-    if (canRenderHeavy) tdTrace('deferred:heavy:enabled')
-  }, [canRenderHeavy, tdTrace])
 
   const shouldFallbackAuthor = !loadedSections.author
   const shouldFallbackRating = !loadedSections.rating
@@ -408,15 +389,6 @@ export function useTravelDeferredSectionsModel({
       for (const observer of observersByRootMargin.values()) observer.disconnect()
     }
   }, [canRenderHeavy, markSectionLoaded, sectionElements])
-
-  useEffect(() => {
-    for (const sectionKey of TRAVEL_DEFERRED_SECTION_KEYS) {
-      if (!loadedSections[sectionKey]) continue
-      if (tracedSectionsRef.current.has(sectionKey)) continue
-      tracedSectionsRef.current.add(sectionKey)
-      tdTrace(TRAVEL_DEFERRED_SECTION_LOAD_CONFIGS[sectionKey].traceKey)
-    }
-  }, [loadedSections, tdTrace])
 
   return {
     canRenderHeavy,

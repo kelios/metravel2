@@ -118,7 +118,11 @@ describe('Metro transform cache inputs', () => {
     )
   })
 
-  it.each(['scripts/lib/webExpoManifestTransformer.js', 'scripts/lib/artifactDirectories.js'])(
+  it.each([
+    'scripts/lib/webExpoManifestTransformer.js',
+    'scripts/lib/artifactDirectories.js',
+    'scripts/lib/babelMarkupLiteralWhitespace.js',
+  ])(
     'invalidates the production cache when %s changes', (file) => {
       const before = parts(root)
       write(root, file, '// changed')

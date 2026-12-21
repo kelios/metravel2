@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import PointListRow from '@/components/travel/PointListRow';
+import type { ActionChip } from '@/components/places/PlaceListCard.types';
 import { formatInteger, translatePlural, translate as i18nT } from '@/i18n'
 import {
   getMediaPlaceholderData,
@@ -245,6 +246,7 @@ type WebPointListRowProps = {
   placeholder?: MediaPlaceholderData;
   getCategoryLabel: (item: PointLike) => string;
   getImageUrl: (url?: string, updatedAt?: string) => string | undefined;
+  getPointMenuActions?: (point: PointLike) => ActionChip[];
   onCopy: (coordStr: string) => void | Promise<void>;
   onShare: (coordStr: string) => void | Promise<void>;
   onOpenMap: (coordStr: string) => void | Promise<void>;
@@ -262,6 +264,7 @@ const WebPointListRow = React.memo(function WebPointListRow({
   placeholder,
   getCategoryLabel,
   getImageUrl,
+  getPointMenuActions,
   onCopy,
   onShare,
   onOpenMap,
@@ -291,6 +294,7 @@ const WebPointListRow = React.memo(function WebPointListRow({
       selected={selected}
       addButtonDisabled={false}
       onCardPress={onPointCardPress ? () => onPointCardPress(item) : undefined}
+      extraActions={getPointMenuActions?.(item)}
       colors={colors}
       styles={styles}
     />
@@ -325,6 +329,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
   colors,
   getCategoryLabel,
   getImageUrl,
+  getPointMenuActions,
   handleAddPoint,
   isWebGrid,
   keyExtractor,
@@ -351,6 +356,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
   };
   getCategoryLabel: (item: PointLike) => string;
   getImageUrl: (url?: string, updatedAt?: string) => string | undefined;
+  getPointMenuActions?: (point: PointLike) => ActionChip[];
   handleAddPoint: (point: PointLike) => void | Promise<void>;
   isWebGrid?: boolean;
   keyExtractor: (item: PointLike) => string;
@@ -444,6 +450,7 @@ export const PointListExpandedContent = React.memo(function PointListExpandedCon
             placeholder={getMediaPlaceholderData(addressImages?.[String(item.id)])}
             getCategoryLabel={getCategoryLabel}
             getImageUrl={getImageUrl}
+            getPointMenuActions={getPointMenuActions}
             onCopy={onCopy}
             onShare={onShare}
             onOpenMap={onOpenMap}

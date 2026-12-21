@@ -55,9 +55,20 @@ export const notFoundRecoveryLayout = StyleSheet.create({
     borderWidth: 1,
     borderRadius: DESIGN_TOKENS.radii.md,
   },
+  // RN Web Image applies the local asset's intrinsic height even with an
+  // aspectRatio. Reserve the frame on an ordinary View; the image fills it.
   popularImage: {
     width: '100%',
     aspectRatio: 3 / 2,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  popularImageContent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   // Две строки названия зарезервированы всегда: короткое название и резерв
   // без текста дают ту же высоту карточки.

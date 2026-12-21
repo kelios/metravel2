@@ -21,6 +21,7 @@ let createElement: typeof import('react').createElement
 let renderToStaticMarkup: typeof import('react-dom/server').renderToStaticMarkup
 let StyleSheet: { getSheet: () => { textContent: string } }
 let SidebarSectionSkeleton: React.ComponentType<{ travel?: { coordsMeTravel?: unknown } }>
+let TravelDetailsDeferredSectionsSkeleton: React.ComponentType<{ isMobile: boolean; travel?: { coordsMeTravel?: unknown } }>
 let TravelDetailsSidebarSection: React.ComponentType<any>
 
 type NearState = { travels: { id: number; name: string }[]; isLoading: boolean }
@@ -98,7 +99,7 @@ beforeAll(() => {
   ;({ createElement } = require('react'))
   ;({ renderToStaticMarkup } = require('react-dom/server.node'))
   ;({ StyleSheet } = require('react-native'))
-  ;({ SidebarSectionSkeleton } = require('@/components/travel/NearTravelListSkeleton'))
+  ;({ SidebarSectionSkeleton, TravelDetailsDeferredSectionsSkeleton } = require('@/components/travel/NearTravelListSkeleton'))
   ;({ TravelDetailsSidebarSection } = require('@/components/travel/details/sections/TravelDetailsSidebarSection'))
 })
 
@@ -276,4 +277,16 @@ it('страницы для пиксельного замера в Chromium (MT_
     }
   }
   expect(fs.existsSync(path.join(outDir, '1280-skeleton.html'))).toBe(true)
+})
+
+it('marks the actual early author skeleton for desktop CSS before client width is known', () => {
+  // SSR deliberately reports mobile while width is unknown; the author placeholder
+  // is present in HTML but must not occupy desktop flow before hydration.
+  viewportWidth = 0
+  const initial = toHost(createElement(TravelDetailsDeferredSectionsSkeleton, { travel: TRAVEL, isMobile: true }))
+  const initialAuthor = initial.querySelector('[data-travel-mobile-author="true"]')
+  expect(initialAuthor?.firstElementChild).not.toBeNull()
+  viewportWidth = 1366
+  const hydrated = toHost(createElement(TravelDetailsDeferredSectionsSkeleton, { travel: TRAVEL, isMobile: false }))
+  expect(hydrated.querySelector('[data-travel-mobile-author="true"]')?.firstElementChild).toBeNull()
 })

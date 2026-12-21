@@ -1,7 +1,7 @@
 // __tests__/hooks/useOfflineTravelCache.test.ts
-// AND-10: Tests for offline travel caching hook
+// AND-10: background "recent" caching of an opened travel. Reads go through the
+// travel offline adapter and the catalog, as in the app (#4442).
 
-import { renderHook, act } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
@@ -21,16 +21,17 @@ jest.mock('@/services/offline/packageStore', () => ({
   },
 }));
 
-import {
-  cacheTravelOffline,
-  getOfflineTravelCached,
-  useOfflineTravelCache,
-} from '@/hooks/useOfflineTravelCache';
+import { cacheTravelOffline } from '@/hooks/useOfflineTravelCache';
 import { offlineCatalog } from '@/services/offline/offlineCatalog';
-import { saveTravelOffline } from '@/services/offline/travelOfflineAdapter';
+import { readTravelOffline, saveTravelOffline } from '@/services/offline/travelOfflineAdapter';
 import type { Travel } from '@/types/types';
 
-describe('useOfflineTravelCache', () => {
+const readyTravelIds = async () => (await offlineCatalog.list())
+  .filter((item) => item.type === 'travel' && item.status === 'ready')
+  .sort((left, right) => left.lastOpenedAt - right.lastOpenedAt)
+  .map((item) => item.sourceId);
+
+describe('cacheTravelOffline', () => {
   beforeEach(async () => {
     mockOfflinePackages.clear();
     await AsyncStorage.clear();
@@ -44,35 +45,22 @@ describe('useOfflineTravelCache', () => {
   });
 
   it('caches a travel and retrieves it', async () => {
-    const { result } = await renderHook(() => useOfflineTravelCache());
-
     const mockTravel = { id: 42, name: 'Test Travel', description: 'A test' };
+    await cacheTravelOffline(42, mockTravel);
 
-    await act(async () => {
-      await result.current.cacheTravel(42, mockTravel);
-    });
-
-    let cached: unknown = null;
-    await act(async () => {
-      cached = await result.current.getCachedTravel(42);
-    });
-
-    expect(cached).toEqual(expect.objectContaining({
+    expect(await readTravelOffline(42)).toEqual(expect.objectContaining({
       ...mockTravel,
       schemaVersion: 1,
       descriptionHtml: 'A test',
     }));
   });
 
-  it('returns null for non-cached travel', async () => {
-    const { result } = await renderHook(() => useOfflineTravelCache());
+  it('ignores empty input and leaves uncached travels absent', async () => {
+    await cacheTravelOffline(0, { id: 0 });
+    await cacheTravelOffline(5, null);
 
-    let cached: unknown = null;
-    await act(async () => {
-      cached = await result.current.getCachedTravel(999);
-    });
-
-    expect(cached).toBeNull();
+    expect(await readTravelOffline(999)).toBeNull();
+    expect(await readyTravelIds()).toEqual([]);
   });
 
   it('does not downgrade a pinned package during background recent caching', async () => {
@@ -87,9 +75,9 @@ describe('useOfflineTravelCache', () => {
       ...pinnedTravel,
       name: 'Background refresh',
       description: 'Lightweight recent snapshot',
-    }, true);
+    });
 
-    const cached = await getOfflineTravelCached(77, true);
+    const cached = await readTravelOffline(77);
     const manifest = await offlineCatalog.get('travel:77');
     expect(cached).toEqual(expect.objectContaining({
       name: 'Pinned travel',
@@ -101,73 +89,27 @@ describe('useOfflineTravelCache', () => {
     }));
   });
 
-  it('maintains index of cached IDs', async () => {
-    const { result } = await renderHook(() => useOfflineTravelCache());
+  it('keeps one catalog entry per travel, most recently opened last', async () => {
+    await cacheTravelOffline(1, { id: 1, name: 'First' });
+    await cacheTravelOffline(2, { id: 2, name: 'Second' });
+    expect(await readyTravelIds()).toEqual(['1', '2']);
 
-    await act(async () => {
-      await result.current.cacheTravel(1, { id: 1, name: 'First' });
-      await result.current.cacheTravel(2, { id: 2, name: 'Second' });
-    });
-
-    let ids: string[] = [];
-    await act(async () => {
-      ids = await result.current.getCachedIds();
-    });
-
-    expect(ids).toEqual(['1', '2']);
-  });
-
-  it('deduplicates IDs in index when same travel cached again', async () => {
-    const { result } = await renderHook(() => useOfflineTravelCache());
-
-    await act(async () => {
-      await result.current.cacheTravel(1, { id: 1, name: 'First' });
-      await result.current.cacheTravel(2, { id: 2, name: 'Second' });
-      await result.current.cacheTravel(1, { id: 1, name: 'First Updated' });
-    });
-
-    let ids: string[] = [];
-    await act(async () => {
-      ids = await result.current.getCachedIds();
-    });
-
-    // 1 should be moved to the end
-    expect(ids).toEqual(['2', '1']);
-
-    // Updated data should be returned
-    let cached: any = null;
-    await act(async () => {
-      cached = await result.current.getCachedTravel(1);
-    });
-    expect(cached?.name).toBe('First Updated');
+    await cacheTravelOffline(1, { id: 1, name: 'First Updated' });
+    expect(await readyTravelIds()).toEqual(['2', '1']);
+    expect(await readTravelOffline(1)).toEqual(expect.objectContaining({ name: 'First Updated' }));
   });
 
   it('uses the same catalog contract on mobile web', async () => {
-    // @ts-ignore -- override Platform.OS to test web no-op behavior
+    // @ts-ignore -- override Platform.OS to test web behavior
     Platform.OS = 'web';
 
-    const { result } = await renderHook(() => useOfflineTravelCache());
+    await cacheTravelOffline(1, { id: 1, name: 'Web travel' });
 
-    await act(async () => {
-      await result.current.cacheTravel(1, { id: 1, name: 'Web travel' });
-    });
-
-    let cached: unknown = null;
-    await act(async () => {
-      cached = await result.current.getCachedTravel(1);
-    });
-
-    expect(cached).toEqual(expect.objectContaining({
+    expect(await readTravelOffline(1)).toEqual(expect.objectContaining({
       id: 1,
       name: 'Web travel',
       schemaVersion: 1,
     }));
-
-    let ids: string[] = [];
-    await act(async () => {
-      ids = await result.current.getCachedIds();
-    });
-
-    expect(ids).toEqual(['1']);
+    expect(await readyTravelIds()).toEqual(['1']);
   });
 });

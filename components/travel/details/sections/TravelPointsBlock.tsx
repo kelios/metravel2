@@ -22,7 +22,14 @@ import {
 
 import type { AnchorsMap } from '../TravelDetailsTypes'
 import { useTravelDetailsStyles } from '../TravelDetailsStyles'
+import type { PointAccessActionsBuilder } from './TravelPointAccessReportHost'
 import { translate as i18nT } from '@/i18n'
+
+// #4357: действие «Сообщить об изменении доступа» и его диалог — в общем
+// отложенном чанке статьи; сюда приходит только построитель пункта меню точки.
+const TravelPointAccessReportHost = React.lazy(() =>
+  Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelPointAccessReportHost })),
+)
 
 
 const SECTION_CONTENT_MARGIN_STYLE = { marginTop: 12 } as const
@@ -130,6 +137,11 @@ export const TravelPointsBlock: React.FC<{
   const colors = useThemedColors()
   const search = useWatersideCollectionSearch(Platform.OS === 'web' && String(travel.id) === '638', colors)
   const [exportingFormat, setExportingFormat] = useState<'gpx' | 'kml' | null>(null)
+  const [pointMenuActions, setPointMenuActions] = useState<PointAccessActionsBuilder | null>(null)
+  const handleAccessReportReady = useCallback(
+    (builder: PointAccessActionsBuilder | null) => setPointMenuActions(() => builder),
+    [],
+  )
 
   const exportableWaypoints = useMemo(
     () => getExportableTravelPointWaypoints(travel.travelAddress),
@@ -275,6 +287,14 @@ export const TravelPointsBlock: React.FC<{
             onPointCardPress={handlePointCardPress}
             selectedPointId={selectedPointId}
             addressImages={travel.media?.address_images}
+            getPointMenuActions={pointMenuActions ?? undefined}
+          />
+        </Suspense>
+        <Suspense fallback={null}>
+          <TravelPointAccessReportHost
+            travel={travel}
+            points={travel.travelAddress}
+            onReady={handleAccessReportReady}
           />
         </Suspense>
       </View>

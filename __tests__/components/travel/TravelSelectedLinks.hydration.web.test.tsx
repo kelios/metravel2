@@ -6,6 +6,11 @@ let act: typeof import('react').act
 let renderToString: typeof import('react-dom/server').renderToString
 let hydrateRoot: typeof import('react-dom/client').hydrateRoot
 let SelectedLinks: React.ComponentType<any>
+let GraphSection: React.ComponentType<any>
+let GraphContext: React.Context<any>
+let Suspense: typeof import('react').Suspense
+let finishGraphImport: (module: { default: React.ComponentType<any> }) => void
+let graphImport: Promise<{ default: React.ComponentType<any> }>
 let graph: Record<string, unknown>
 let width = 1440
 const sentEvents: unknown[][] = []
@@ -44,10 +49,23 @@ beforeAll(() => {
   })
   jest.doMock('@/components/ui/ImageCardMedia', () => ({ source, loading, alt }: { source: { uri: string }; loading: string; alt: string }) =>
     require('react').createElement('img', { src: source?.uri, loading, alt }))
-  ;({ createElement, act } = require('react'))
+  graphImport = new Promise(resolve => { finishGraphImport = resolve })
+  jest.doMock('@/utils/chunkReload', () => {
+    const actual = jest.requireActual('@/utils/chunkReload')
+    return {
+      ...actual,
+      lazyWithRetry: (factory: () => Promise<unknown>, options: { name?: string }) =>
+        options?.name === 'TravelSelectedLinks'
+          ? require('react').lazy(() => graphImport)
+          : actual.lazyWithRetry(factory, options),
+    }
+  })
+  ;({ createElement, act, Suspense } = require('react'))
   ;({ renderToString } = require('react-dom/server.node'))
   ;({ hydrateRoot } = require('react-dom/client'))
   SelectedLinks = require('@/components/travel/details/sections/TravelSelectedLinks.web').default
+  GraphSection = require('@/components/travel/details/sections/TravelLinkGraphSection.web').default
+  GraphContext = require('@/components/travel/details/travelLoaderData').TravelLoaderDataContext
   const source = questPrivateSnapshot()
   const { buildTravelLinkGraphs } = require('@/utils/travelLinkGraph')
   graph = buildTravelLinkGraphs([
@@ -104,6 +122,65 @@ it('measures the related list impression and a link click with its position', as
     expect(sentEvents).toEqual([['related_links_click', { travel_id: '42', position: 1, target_path: '/travels/related' }]])
   } finally {
     await act(async () => root.unmount())
+    container.remove()
+  }
+})
+
+it('retains the available SSR graph through a parent update while its real selected-links module is unresolved', async () => {
+  const travel = { id: 42, slug: 'article', name: 'Initial title' }
+  const styles = {}
+  const payload = { travel, linkGraph: {
+    ...graph, schema_version: 2, state: 'available', locale: 'ru', view: 'travel', travel_id: 42,
+    publication_id: 'p', corpus_revision: 'c', source_revision: 's', content_revision: 'r',
+  } }
+  const serverTree = createElement('section', { 'data-travel-link-graph': 'available', 'aria-busy': false },
+    createElement(Suspense, { fallback: null }, createElement(SelectedLinks, { travel, styles, graph })))
+  const page = (nextTravel = travel, nextStyles = styles, nextPayload: any = payload) =>
+    createElement(GraphContext.Provider, { value: nextPayload }, createElement(GraphSection, { travel: nextTravel, styles: nextStyles }))
+  const container = document.createElement('div')
+  container.innerHTML = renderToString(serverTree)
+  document.body.appendChild(container)
+  const section = container.querySelector('[data-travel-link-graph]')
+  const card = container.querySelector('[data-testid="quest-for-city-section"]')
+  const nav = container.querySelector('nav[data-travel-related-links]')
+  const anchors = [...container.querySelectorAll('a')]
+  const hrefs = anchors.map(a => a.getAttribute('href'))
+  const errors: unknown[] = []
+  let root: ReturnType<typeof hydrateRoot> | undefined
+  try {
+    expect(hrefs).toEqual(['/quests/7/fixture-city-walk', '/travels/related'])
+    await act(async () => { root = hydrateRoot(container, page(), { onRecoverableError: e => errors.push(e) }) })
+    expect(container.querySelector('nav')).toBe(nav)
+    // An urgent parent takes responsive ownership / refreshes the travel object
+    // while SelectedTravelLinks is still genuinely unresolved.
+    await act(async () => root!.render(page({ ...travel, name: 'Refreshed title' }, {})))
+    expect(container.querySelector('[data-travel-link-graph]')).toBe(section)
+    expect(container.querySelector('[data-testid="quest-for-city-section"]')).toBe(card)
+    expect(container.querySelector('nav[data-travel-related-links]')).toBe(nav)
+    expect([...container.querySelectorAll('a')]).toEqual(anchors)
+    expect((card as HTMLElement).style.display).not.toBe('none')
+    expect((nav as HTMLElement).style.display).not.toBe('none')
+    await act(async () => { finishGraphImport({ default: SelectedLinks }); await graphImport })
+    expect(container.querySelector('nav[data-travel-related-links]')).toBe(nav)
+    expect(container.querySelector('[data-testid="quest-for-city-section"]')).toBe(card)
+    expect([...container.querySelectorAll('a')]).toEqual(anchors)
+    expect(errors).toEqual([])
+    // A current valid graph refresh is not delayed along with presentation:
+    // keep the quest anchor and replace the old related link with the new public path.
+    const refreshedPayload = { ...payload, linkGraph: { ...payload.linkGraph, content_revision: 'r2', related: [{ path: '/travels/replacement', name: 'New related article' }] } }
+    await act(async () => root!.render(page(travel, styles, refreshedPayload)))
+    expect([...container.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(['/quests/7/fixture-city-walk', '/travels/replacement'])
+    // The old article's valid graph must not be shown during a different route.
+    await act(async () => root!.render(page({ ...travel, id: 43, slug: 'other' }, styles, refreshedPayload)))
+    expect(container.querySelector('[data-travel-link-graph]')).toBeNull()
+    await act(async () => root!.render(page(travel, styles, refreshedPayload)))
+    expect(container.querySelectorAll('a')).toHaveLength(2)
+    // Previous public links must not survive an explicit unavailable/withdrawn graph.
+    await act(async () => root!.render(page(travel, styles, { ...payload, linkGraph: { state: 'error', errorCode: 'not_found', retryAfterSeconds: 5, sourceCheckedAt: null, sourceAgeSeconds: null } })))
+    expect(container.querySelectorAll('a')).toHaveLength(0)
+    expect(container.querySelector('[data-travel-link-graph]')?.getAttribute('data-travel-link-graph')).toBe('error')
+  } finally {
+    await act(async () => { finishGraphImport({ default: SelectedLinks }); await graphImport; root?.unmount() })
     container.remove()
   }
 })

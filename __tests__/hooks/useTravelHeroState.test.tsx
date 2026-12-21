@@ -5,10 +5,6 @@ import { useLayoutEffect } from 'react'
 
 import { __testables, useTravelHeroState } from '@/hooks/useTravelHeroState'
 
-jest.mock('@/hooks/useTdTrace', () => ({
-  useTdTrace: () => jest.fn(),
-}))
-
 describe('useWebHeroSliderUpgradeGate', () => {
   const originalPlatformOS = Platform.OS
 

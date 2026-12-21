@@ -10,6 +10,8 @@ const cache = new Map()
 const runtimeResourceCache = new Map()
 const TRANSLATE_IMPORTS = new Set(['translate', 'translatePlural'])
 const PLURAL_SUFFIXES = ['one', 'few', 'many', 'other', 'zero', 'two']
+// Scope of the Russian plural forms inlined into production web call sites (#4442).
+const INLINE_PLURAL_SCOPE = 'inline'
 
 // These catalogs are data modules, not executable build plugins. Resolve their
 // real import/spread order without evaluating arbitrary TypeScript expressions.
@@ -345,10 +347,18 @@ const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash) =>
   if (values.some(([, value]) => value === undefined)) return null
 
   const sourceCatalog = catalogs.get('ru')
-  const pluralForms = PLURAL_SUFFIXES.flatMap((suffix) => {
+  const sourceForms = PLURAL_SUFFIXES.flatMap((suffix) => {
     const value = sourceCatalog.get(`${key}_${suffix}`)
     return value === undefined ? [] : [[suffix, value]]
   })
+  // #4442: production web inlines `p` into every call site (release total). The
+  // runtime reads it as `p[category] ?? p.other ?? v` for any locale whose loaded
+  // catalog has no forms, so only forms that change that result are kept.
+  const pluralForms = compactHash && sourceForms.length
+    ? Object.entries(pruneUnreachablePlurals(INLINE_PLURAL_SCOPE, {
+      value: sourceCatalog.get(key), plurals: Object.fromEntries(sourceForms),
+    }).plurals)
+    : sourceForms
 
   return t.objectExpression([
     t.objectProperty(t.identifier('h'), compactHash
@@ -370,11 +380,40 @@ const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash) =>
   ])
 }
 
+// #4442: categories the web runtime can select for a deferred locale. Intl.PluralRules
+// and the i18n/pluralRules.js fallbacks agree on them (guarded by a test); English
+// never selects `few`/`many`, which the locale files still carry for every plural.
+const REACHABLE_PLURAL_CATEGORIES = Object.freeze({
+  en: ['one', 'other'],
+  be: ['one', 'few', 'many', 'other'],
+  uk: ['one', 'few', 'many', 'other'],
+  pl: ['one', 'few', 'many', 'other'],
+  // Inlined Russian `p` serves every locale (its own or a missing deferred form):
+  // the union of all their categories, Russian included.
+  [INLINE_PLURAL_SCOPE]: ['one', 'few', 'many', 'other'],
+})
+
+// translate.web.ts selects `forms[category] ?? forms.other ?? value`. Keep only the
+// forms that change that result: unreachable categories and copies of the fallback
+// go. The plurals object itself stays (even empty): without it the runtime would
+// fall back to the inlined Russian forms of the call site.
+const pruneUnreachablePlurals = (locale, entry) => {
+  const reachable = REACHABLE_PLURAL_CATEGORIES[locale]
+  if (!reachable || !entry.plurals) return entry
+  const fallback = entry.plurals.other ?? entry.value
+  const plurals = {}
+  for (const category of reachable) {
+    const selected = category === 'other' ? fallback : entry.plurals[category] ?? fallback
+    if (selected !== (category === 'other' ? entry.value : fallback)) plurals[category] = selected
+  }
+  return { value: entry.value, plurals }
+}
+
 // Game, quest and map labels (including explicit plural suffixes) often carry
 // identical copy. Share immutable repeated strings in the deferred module
 // while preserving the exact Map order and every independent plural object.
 const buildDeferredCatalogBody = (t, locale, resources) => {
-  const entries = [...compileLocaleCatalog(resources)]
+  const entries = [...compileLocaleCatalog(resources)].map(([hash, entry]) => [hash, pruneUnreachablePlurals(locale, entry)])
   const scopedKeys = (namespaces) => {
     const scope = new Set(namespaces)
     const selected = Object.fromEntries(Object.entries(resources).filter(([namespace]) => scope.has(namespace)))

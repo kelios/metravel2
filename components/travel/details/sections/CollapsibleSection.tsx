@@ -4,7 +4,7 @@
  */
 
 import React, { memo, useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useThemedColors } from '@/hooks/useTheme';
 import { getAccessibilityLabel } from '@/utils/a11y';
 import { useTravelDetailsStyles } from '../TravelDetailsStyles';
@@ -68,7 +68,13 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = memo(
     const styles = useTravelDetailsStyles();
     const colors = useThemedColors();
     const isControlled = typeof controlledOpen === 'boolean';
-    const [internalOpen, setInternalOpen] = useState(initiallyOpen);
+    // Mobile insight panels are controlled before web hydration knows the viewport.
+    // Seed and mirror their visible state so taking desktop ownership does not
+    // collapse an already painted disclosure merely by dropping its controller.
+    const [internalOpen, setInternalOpen] = useState(Platform.OS === 'web' && isControlled ? controlledOpen : initiallyOpen);
+    useEffect(() => {
+      if (Platform.OS === 'web' && typeof controlledOpen === 'boolean') setInternalOpen(controlledOpen);
+    }, [controlledOpen]);
     const open = isControlled ? (controlledOpen as boolean) : internalOpen;
     const safeChildren = normalizeViewChildren(children);
 

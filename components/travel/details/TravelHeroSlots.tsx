@@ -1,4 +1,4 @@
-import TravelHeroExtras from './TravelHeroExtras'
+import TravelHeroExtras, { TravelHeroFacts, TravelHeroJumps } from './TravelHeroExtras'
 import TravelHeroInteractiveSlider from './TravelHeroInteractiveSlider'
 import { TravelHeroFavoriteToggle } from './TravelHeroFavoriteToggle'
 
@@ -6,5 +6,7 @@ import { TravelHeroFavoriteToggle } from './TravelHeroFavoriteToggle'
 // прямыми ре-экспортами, поведение ровно то же, что до выделения пары.
 // Web-половина живёт в `TravelHeroSlots.web.tsx`.
 export const TravelHeroExtrasSlot = TravelHeroExtras
+export const TravelHeroFactsSlot = TravelHeroFacts
+export const TravelHeroJumpsSlot = TravelHeroJumps
 export const TravelHeroInteractiveSliderSlot = TravelHeroInteractiveSlider
 export const TravelHeroFavoriteToggleSlot = TravelHeroFavoriteToggle

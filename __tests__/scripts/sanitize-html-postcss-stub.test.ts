@@ -47,6 +47,22 @@ describe('sanitize-html postcss web stub (#2389)', () => {
     expect(resolveRequest(ctxFrom(sanitizeHtmlOrigin), 'htmlparser2', 'web').filePath).toBe('ORIG:htmlparser2')
   })
 
+  it('gives sanitize-html’s dom-serializer the entities escape module only (#4442)', () => {
+    const serializerDir = path.join(ROOT, 'node_modules', 'sanitize-html', 'node_modules', 'dom-serializer')
+    const serializer = path.join(serializerDir, 'dist', 'index.js')
+    const escape = resolveRequest(ctxFrom(serializer), 'entities', 'web').filePath.replace(/\\/g, '/')
+    expect(escape).toMatch(/\/node_modules\/entities\/dist\/escape\.js$/)
+    expect(resolveRequest(ctxFrom(serializer), 'entities', 'ios').filePath).toBe('ORIG:entities')
+    expect(resolveRequest(ctxFrom(path.join(ROOT, 'utils', 'any.ts')), 'entities', 'web').filePath).toBe('ORIG:entities')
+    // Every name the serializer takes from `entities` must exist in the escape module.
+    const imports = fs.readFileSync(serializer, 'utf8').match(/import\s*\{([^}]*)\}\s*from\s*"entities"/g) ?? []
+    expect(imports).toHaveLength(1)
+    const names = imports[0].replace(/^import\s*\{|\}.*$/g, '').split(',').map((name) => name.trim()).filter(Boolean)
+    const escapeModule = require(escape) as Record<string, unknown>
+    expect(names.length).toBeGreaterThan(0)
+    for (const name of names) expect(typeof escapeModule[name]).toBe('function')
+  })
+
   it('stub stays the only thing sanitize-html takes from postcss', () => {
     const source = fs.readFileSync(path.join(ROOT, 'node_modules', 'sanitize-html', 'index.js'), 'utf8')
     expect(source.match(/require\(['"]postcss['"]\)/g)).toEqual(["require('postcss')"])

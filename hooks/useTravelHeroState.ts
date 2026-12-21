@@ -8,7 +8,6 @@ import {
 import { Platform, useWindowDimensions } from 'react-native'
 
 import { useSafeAreaInsetsSafe as useSafeAreaInsets } from '@/hooks/useSafeAreaInsetsSafe'
-import { useTdTrace } from '@/hooks/useTdTrace'
 import { isIOSWebKit } from '@/components/ui/ImageCardMediaWebHelpers'
 import { toContentId } from '@/types/contentSafety'
 import type { Travel, TravelMediaImage } from '@/types/types'
@@ -68,7 +67,6 @@ function useHeroMediaModel(
 ) {
   const { height: winH } = useWindowDimensions()
   const insets = useSafeAreaInsets()
-  const tdTrace = useTdTrace()
 
   const galleryImages = useMemo(() => {
     const gallery = Array.isArray(travel.gallery) ? travel.gallery : []
@@ -143,14 +141,6 @@ function useHeroMediaModel(
   const lastTravelIdRef = useRef<number | string | null>(travel?.id ?? null)
 
   useEffect(() => {
-    tdTrace('hero:mount', { travelId: travel?.id })
-    return () => tdTrace('hero:unmount', { travelId: travel?.id })
-  }, [tdTrace, travel?.id])
-  useEffect(() => {
-    if (firstImg?.url) tdTrace('hero:firstImgReady')
-  }, [firstImg?.url, tdTrace])
-
-  useEffect(() => {
     if (Platform.OS !== 'web') return
     const nextId = travel?.id ?? null
     const prevId = lastTravelIdRef.current
@@ -161,10 +151,9 @@ function useHeroMediaModel(
       setSliderImageReady(false)
       webHeroLoadNotifiedRef.current = false
       sliderLoadNotifiedRef.current = false
-      tdTrace('hero:swapReset')
     }
     lastTravelIdRef.current = nextId
-  }, [travel?.id, tdTrace])
+  }, [travel?.id])
 
   useEffect(() => {
     if (!webHeroLoaded || Platform.OS !== 'web') return
@@ -189,7 +178,6 @@ function useHeroMediaModel(
     if (sliderImageReady || overlayUnmounted) return
     const timer = setTimeout(() => {
       setSliderImageReady(true)
-      tdTrace('hero:sliderImgLoad:fallback')
     }, OVERLAY_FALLBACK_UNMOUNT_MS)
     return () => clearTimeout(timer)
   }, [
@@ -197,15 +185,7 @@ function useHeroMediaModel(
     allowSliderUpgrade,
     sliderImageReady,
     overlayUnmounted,
-    tdTrace,
   ])
-
-  useEffect(() => {
-    if (Platform.OS === 'web' && webHeroLoaded) tdTrace('hero:webHeroLoaded')
-  }, [webHeroLoaded, tdTrace])
-  useEffect(() => {
-    if (Platform.OS === 'web' && overlayUnmounted) tdTrace('hero:overlayHidden')
-  }, [overlayUnmounted, tdTrace])
 
   useEffect(() => {
     if (Platform.OS !== 'web') return
@@ -217,26 +197,23 @@ function useHeroMediaModel(
       if (webHeroLoadNotifiedRef.current) return
       webHeroLoadNotifiedRef.current = true
       setWebHeroLoaded(true)
-      tdTrace('hero:lcpImg:onLoad:backstop')
     }, WEB_HERO_LOAD_BACKSTOP_MS)
 
     return () => clearTimeout(timer)
-  }, [firstImg?.url, isMobile, tdTrace, webHeroLoaded])
+  }, [firstImg?.url, isMobile, webHeroLoaded])
 
   const handleWebHeroLoad = useCallback(() => {
     if (webHeroLoadNotifiedRef.current) return
     webHeroLoadNotifiedRef.current = true
     if (Platform.OS === 'web') setWebHeroLoaded(true)
-    tdTrace('hero:lcpImg:onLoad')
     onFirstImageLoad()
-  }, [onFirstImageLoad, tdTrace])
+  }, [onFirstImageLoad])
 
   const handleSliderImageLoad = useCallback(() => {
     if (sliderLoadNotifiedRef.current) return
     sliderLoadNotifiedRef.current = true
     setSliderImageReady(true)
-    tdTrace('hero:sliderImgLoaded')
-  }, [tdTrace])
+  }, [])
 
   return {
     firstImg,

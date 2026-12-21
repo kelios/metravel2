@@ -34,6 +34,7 @@ import {
 import { createPointListStyles } from '@/components/travel/PointList.styles';
 import { isPhoneLayout } from '@/utils/phoneLayout';
 import { isSelectedTravelMapPoint, type TravelMapPointId } from '@/components/MapPage/Map/travelMapSelection';
+import type { ActionChip } from '@/components/places/PlaceListCard.types';
 
 type Point = {
   id: string;
@@ -70,6 +71,8 @@ type PointListProps = {
    * снимком заливались цветом кадра, а не оставались пустыми (#1208).
    */
   addressImages?: Record<string, TravelMediaImage> | null;
+  /** Действия над точкой сверх навигации: пункты «⋯» карточки и кнопки строки (#4357). */
+  getPointMenuActions?: (point: Point) => ActionChip[];
 };
 
 /* ---------------- helpers ---------------- */
@@ -189,6 +192,7 @@ const openExternal = async (url: string) => {
 
 const PointList: React.FC<PointListProps> = ({
   points, baseUrl, baseTravelId, travelName, onPointCardPress, selectedPointId, addressImages, search,
+  getPointMenuActions,
 }) => {
   const colors = useThemedColors(); // ✅ РЕДИЗАЙН: Темная тема
   const safePoints = useMemo(() => (Array.isArray(points) ? points : []), [points]);
@@ -302,6 +306,7 @@ const PointList: React.FC<PointListProps> = ({
           isWebGrid={isWebGrid}
           item={item}
           itemModel={itemModel}
+          menuActions={getPointMenuActions?.(item)}
           selected={isSelectedTravelMapPoint(item.id, selectedPointId)}
           numColumns={numColumns}
           onCopy={onCopy}
@@ -321,6 +326,7 @@ const PointList: React.FC<PointListProps> = ({
       addressImages,
       baseUrl,
       colors,
+      getPointMenuActions,
       handleAddPoint,
       getCategoryLabel,
       isMobile,
@@ -395,6 +401,7 @@ const PointList: React.FC<PointListProps> = ({
           colors={colors}
           getCategoryLabel={getCategoryLabel}
           getImageUrl={getOptimizedImageUrl}
+          getPointMenuActions={getPointMenuActions}
           handleAddPoint={handleAddPoint}
           isWebGrid={isWebGrid}
           keyExtractor={keyExtractor}

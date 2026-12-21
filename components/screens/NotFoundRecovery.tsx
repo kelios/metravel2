@@ -56,12 +56,14 @@ function NotFoundPopularRoutes() {
             accessibilityLabel={route.title}
             style={[layout.popularCard, { borderColor: colors.border, backgroundColor: colors.surface }]}
           >
-            <Image
-              source={route.compactSource ?? route.source}
-              accessibilityLabel={route.alt}
-              resizeMode="cover"
-              style={[layout.popularImage, { backgroundColor: route.dominantColor ?? colors.surfaceMuted }]}
-            />
+            <View testID="not-found-popular-image" style={[layout.popularImage, { backgroundColor: route.dominantColor ?? colors.surfaceMuted }]}>
+              <Image
+                source={route.compactSource ?? route.source}
+                accessibilityLabel={route.alt}
+                resizeMode="cover"
+                style={layout.popularImageContent}
+              />
+            </View>
             <Text style={[layout.popularCardTitle, { color: colors.text }]} numberOfLines={2}>
               {route.title}
             </Text>

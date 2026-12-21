@@ -255,6 +255,7 @@ export const TravelDeferredSections: React.FC<{
         <View
           ref={setAuthorSectionRef}
           collapsable={false}
+          {...(Platform.OS === 'web' ? { dataSet: { travelMobileAuthor: 'true' } } : {})}
         >
           {Platform.OS === 'web' ? (
             // Карточка автора, «Поделиться» и бейджи (~650 px на 390) приходят по

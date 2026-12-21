@@ -101,7 +101,13 @@ it('sets showcase and loading-rail geometry before the viewport hook hydrates', 
   expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${showcase}>*{flex-basis:calc((100% - 32px)/3)!important}`)
   expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${showcase}:not(:has(>:nth-child(6)))>*:nth-child(n+4){display:none!important}`)
   expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${rail}>*:nth-child(n+3){display:none!important}`)
-  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${rail}>*:first-child,${rail}>*:last-child{grid-column:span 2}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${rail}{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:16px!important;padding:4px 2px!important;overflow:hidden!important}`)
+  const { HOME_RAIL_DESKTOP_CARD_WIDTH } = require('@/components/home/homeRailGeometry')
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${rail}>*{flex:0 0 ${HOME_RAIL_DESKTOP_CARD_WIDTH}px!important;min-width:0!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain('[data-home-rail-desktop-only]{display:none!important}')
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain('[data-home-rail-desktop-only]{display:contents!important}')
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain('[data-home-rail-mobile-only]{display:none!important}')
+  expect(HOME_RESPONSIVE_WEB_CSS).not.toContain(`${rail}>*:first-child,${rail}>*:last-child{grid-column:span 2}`)
 })
 
 it('sets deferred desktop containers, placeholder row and heading/CTA geometry from CSS', () => {
