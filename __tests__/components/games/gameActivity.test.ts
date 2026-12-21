@@ -1,8 +1,9 @@
 import {
   gameEditionKey, gameProgressKey, gameSessionId, keepShownGameOrder, manifestToGameActivities, mergeGameActivities,
   parseGameActivitiesFor,
-  parseGameActivityCard, parseGameActivityDetail, parseGameActivityList, walkDeckGoal,
+  parseGameActivityCard, parseGameActivityList, walkDeckGoal,
 } from '@/components/games/gameActivity'
+import { parseGameActivityDetail } from '@/components/games/gameActivityDetail'
 import { parseGamesMediaManifest } from '@/components/games/gamesMedia'
 
 const revision = 'route-tasks-01-ac2549851e0c'

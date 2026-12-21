@@ -38,9 +38,27 @@ const NativeBottomChromeContext = createContext<NativeBottomChrome>({
   release: () => {},
 })
 
-/** Native overlays use window coordinates; scroll padding still reserves only the dock. */
+/** Sticky native chrome uses window coordinates to anchor floating overlays, not scroll padding. */
 export function useNativeBottomChromeOcclusion(): NativeBottomChrome {
   return useContext(NativeBottomChromeContext)
+}
+
+type NativeScrollNotice = {
+  reserve: number
+  register: (owner: string, reserve: number) => void
+  release: (owner: string) => void
+}
+
+// A notice reserves the whole span from its visible top to the root's bottom,
+// including the dock and system inset below it. Never feed this back into its anchor.
+const NativeScrollNoticeContext = createContext<NativeScrollNotice>({
+  reserve: 0,
+  register: () => {},
+  release: () => {},
+})
+
+export function useNativeScrollNoticeReserve(): NativeScrollNotice {
+  return useContext(NativeScrollNoticeContext)
 }
 
 /** The dock itself must not include the banners' own --mt-consent-h reserve. */
@@ -205,10 +223,33 @@ export function BottomChromeInsetProvider({
     register,
     release,
   }), [tops, register, release])
+  const [noticeReserves, setNoticeReserves] = useState<ReadonlyMap<string, number>>(() => new Map())
+  const registerNotice = useCallback((owner: string, reserve: number) => {
+    if (Platform.OS === 'web' || !Number.isFinite(reserve) || reserve < 0) return
+    setNoticeReserves((current) => {
+      if (current.get(owner) === reserve) return current
+      return new Map(current).set(owner, reserve)
+    })
+  }, [])
+  const releaseNotice = useCallback((owner: string) => {
+    setNoticeReserves((current) => {
+      if (!current.has(owner)) return current
+      const next = new Map(current)
+      next.delete(owner)
+      return next
+    })
+  }, [])
+  const notices = useMemo(() => ({
+    reserve: Math.max(0, ...noticeReserves.values()),
+    register: registerNotice,
+    release: releaseNotice,
+  }), [noticeReserves, registerNotice, releaseNotice])
   return (
     <BottomChromeInsetContext.Provider value={value}>
       <NativeBottomChromeContext.Provider value={occlusion}>
-        {children}
+        <NativeScrollNoticeContext.Provider value={notices}>
+          {children}
+        </NativeScrollNoticeContext.Provider>
       </NativeBottomChromeContext.Provider>
     </BottomChromeInsetContext.Provider>
   )
@@ -254,21 +295,18 @@ export function useBottomChromeReservePx(): number {
   return Math.max(dock, banners)
 }
 
-export function useBottomChromeInset(): { bottom: number | string } {
+function useNativeDockInset(): number {
   const measuredHeight = useContext(BottomChromeInsetContext)
   const insets = useSafeAreaInsetsSafe()
+  return measuredHeight ?? (BOTTOM_DOCK_HEIGHT + Math.max(0, insets.bottom || 0))
+}
 
-  if (Platform.OS === 'web') {
-    return { bottom: WEB_BOTTOM_CHROME_INSET }
-  }
-
-  if (measuredHeight === 0) return { bottom: 0 }
-
-  const bottom = measuredHeight == null
-    ? BOTTOM_DOCK_HEIGHT + Math.max(0, insets.bottom || 0)
-    : measuredHeight
-
-  return { bottom }
+export function useBottomChromeInset(): { bottom: number | string } {
+  const dock = useNativeDockInset()
+  const { reserve } = useNativeScrollNoticeReserve()
+  if (Platform.OS === 'web') return { bottom: WEB_BOTTOM_CHROME_INSET }
+  // Both are distances to the same bottom edge; adding them counts the dock twice.
+  return { bottom: Math.max(dock, reserve) }
 }
 
 /**
@@ -281,12 +319,13 @@ export function useBottomChromeInset(): { bottom: number | string } {
  * всю высоту тот же рост сжимает раскладку: баннер согласия появлялся после
  * гидратации, отступ рос 56 → 170px, и нижняя полоса прыгала вверх (CLS 0.11).
  * `--mt-dock-h` задан статическим CSS, поэтому первый кадр совпадает с
- * гидратированным. На native скролл-резерв и так содержит только док.
+ * гидратированным. На native измеренные плашки тоже резервируются только
+ * скроллом, но не раскладкой экрана на всю высоту окна.
  */
 export function useViewportScreenBottomInset(): { bottom: number | string } {
-  const inset = useBottomChromeInset()
+  const dock = useNativeDockInset()
   if (Platform.OS === 'web') return { bottom: webDockReserve() }
-  return inset
+  return { bottom: dock }
 }
 
 /**

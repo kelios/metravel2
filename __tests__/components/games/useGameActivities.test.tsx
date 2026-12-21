@@ -360,7 +360,7 @@ describe('catalog requests (#4267)', () => {
 
   it('reads 101+ raw rows across pages despite unsupported kinds, preserving first order and deduplicating', async () => {
     const first = Array.from({ length: 100 }, (_, index) => ({ ...card, slug: `game-${index}` }))
-    mockApiGet.mockResolvedValueOnce({ count: 103, results: [...first.slice(0, 99), { ...first[99], kind: 'mini-game', engine: 'memory' }] })
+    mockApiGet.mockResolvedValueOnce({ count: 103, results: [...first.slice(0, 99), { ...first[99], kind: 'mini-game', engine: 'unknown-engine' }] })
       .mockResolvedValueOnce({ count: 103, results: [first[98], { ...card, slug: 'road-bingo', kind: 'bingo' }, { ...card, slug: 'game-102' }] })
     const signal = new AbortController().signal
     const result = await fetchGameActivities('pl', signal)

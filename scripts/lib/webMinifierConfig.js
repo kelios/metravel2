@@ -8,10 +8,16 @@ function applyWebBuildMinifier(transformer, env = process.env) {
   const next = transformer || {}
   if (env.EXPO_WEB_BUILD_MINIFY !== 'true') return next
   const minifierConfig = next.minifierConfig || {}
+  const stockTerser = next.minifierPath === 'metro-minify-terser'
+  // Expo export sets NODE_ENV=production even for build-dev.sh (EXPO_ENV=dev).
+  const production = env.NODE_ENV === 'production' && env.EXPO_ENV !== 'dev'
   return {
     ...next,
+    ...(stockTerser ? { minifierPath: require.resolve('./webStableMinifier') } : {}),
     minifierConfig: {
       ...minifierConfig,
+      ...(stockTerser && production && minifierConfig.compress !== false
+        ? { compress: { passes: 2, ...minifierConfig.compress } } : {}),
       output: {
         ...(minifierConfig.output || {}),
         ascii_only: false,

@@ -6,7 +6,7 @@ import Button from '@/components/ui/Button'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { formatInteger } from '@/i18n/format'
 import type { TrueFalseGame } from '../types'
-import { GameResult, useGameKit } from '../GameProvider'
+import { GameResult, HostPrompt, ShowAnswerButton, useGameKit, useGameTurn } from '../GameProvider'
 
 type Props = {
   game: TrueFalseGame
@@ -20,6 +20,7 @@ type Props = {
 function TrueFalse({ game, onComplete }: Props) {
   const { styles, t, prefix, paper } = useGameKit()
   const [index, setIndex] = useState(0)
+  const { host, locked, answer: accept, advance } = useGameTurn(index)
   const [answer, setAnswer] = useState<boolean | null>(null)
   const [score, setScore] = useState(0)
   const [finished, setFinished] = useState(false)
@@ -28,15 +29,17 @@ function TrueFalse({ game, onComplete }: Props) {
 
   const reply = useCallback(
     (value: boolean) => {
-      if (!item || answer !== null) return
+      if (!item || answer !== null || !accept(value === item.isTrue)) return
       setAnswer(value)
       if (value === item.isTrue) setScore((previous) => previous + 1)
     },
-    [answer, item],
+    [accept, answer, item],
   )
 
   const next = useCallback(() => {
+    if (locked || answer === null) return
     if (index + 1 < game.items.length) {
+      if (!advance()) return
       setIndex(index + 1)
       setAnswer(null)
       return
@@ -46,14 +49,14 @@ function TrueFalse({ game, onComplete }: Props) {
       completed.current = true
       onComplete()
     }
-  }, [game.items.length, index, onComplete])
+  }, [advance, answer, game.items.length, index, locked, onComplete])
 
   if (finished) {
     return (
       <View style={styles.wrap} testID={`${prefix}-truefalse-result`}>
-        <Text style={[styles.softText, local.score]} accessibilityRole="header">
+        {!host && <Text style={[styles.softText, local.score]} accessibilityRole="header">
           {t('game.truefalse.score', { value1: formatInteger(score), value2: formatInteger(game.items.length) })}
-        </Text>
+        </Text>}
         <GameResult kind="truefalse" />
       </View>
     )
@@ -68,11 +71,13 @@ function TrueFalse({ game, onComplete }: Props) {
         {t('game.truefalse.counter', { value1: formatInteger(index + 1), value2: formatInteger(game.items.length) })}
       </Text>
       <View style={[styles.soft, local.card]} accessibilityLiveRegion="polite" testID={`${prefix}-truefalse-card-${index}`}>
-        <Text style={[styles.softText, local.statement]}>{item.statement}</Text>
+        {host ? <HostPrompt>{item.statement}</HostPrompt> : <Text style={[styles.softText, local.statement]}>{item.statement}</Text>}
       </View>
-      {answer === null ? (
+      {answer === null && host && <ShowAnswerButton onPress={() => reply(item.isTrue)} />}
+      {answer === null && !host && (
         <View style={styles.columns}>
           <Button
+            disabled={locked}
             style={local.choice}
             labelNumberOfLines={2}
             label={t('game.truefalse.true')}
@@ -81,6 +86,7 @@ function TrueFalse({ game, onComplete }: Props) {
             testID={`${prefix}-truefalse-true`}
           />
           <Button
+            disabled={locked}
             style={local.choice}
             labelNumberOfLines={2}
             label={t('game.truefalse.false')}
@@ -89,13 +95,14 @@ function TrueFalse({ game, onComplete }: Props) {
             testID={`${prefix}-truefalse-false`}
           />
         </View>
-      ) : (
+      )}
+      {answer !== null && (
         <>
           <View style={styles.soft} accessibilityLiveRegion="polite" testID={`${prefix}-truefalse-verdict`}>
             <View style={local.verdictRow}>
               <Feather name={right ? 'check-circle' : 'info'} size={16} color={right ? paper.success : paper.gold} />
               <Text style={styles.softTitle}>
-                {right
+                {host ? t(item.isTrue ? 'game.truefalse.true' : 'game.truefalse.false') : right
                   ? t('game.truefalse.right')
                   : item.isTrue
                     ? t('game.truefalse.wasTrue')
@@ -105,6 +112,7 @@ function TrueFalse({ game, onComplete }: Props) {
             <Text style={styles.softText}>{item.explain}</Text>
           </View>
           <Button
+            disabled={locked}
             labelNumberOfLines={2}
             style={styles.button}
             label={index + 1 < game.items.length ? t('game.truefalse.next') : t('game.truefalse.finish')}

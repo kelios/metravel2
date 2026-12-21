@@ -4,20 +4,22 @@ import path from 'path'
 const mockQueue = jest.fn()
 const mockSend = jest.fn()
 let mockAuthenticated = false
+let mockAnalyticsConsent = false
 
 jest.mock('@/utils/analytics', () => ({
   queueAnalyticsEvent: (...args: unknown[]) => mockQueue(...args),
   sendAnalyticsEvent: (...args: unknown[]) => mockSend(...args),
 }))
 jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ isAuthenticated: mockAuthenticated }) } }))
+jest.mock('@/utils/consent', () => ({ readConsent: () => ({ analytics: mockAnalyticsConsent }) }))
 
 import {
   GAME_ANALYTICS_EVENTS,
-  GAME_ANALYTICS_PLANNED_EVENTS,
   GAME_SLOT_ANALYTICS_EVENTS,
   gameDurationBucket,
   gameEntrySource,
   trackGameComplete,
+  trackGameCatalogFilter,
   trackGameOpen,
   trackGamePdfDownload,
   trackGameStart,
@@ -30,6 +32,7 @@ beforeEach(() => {
   mockQueue.mockReset()
   mockSend.mockReset()
   mockAuthenticated = false
+  mockAnalyticsConsent = false
 })
 
 describe('game analytics (#4265)', () => {
@@ -57,6 +60,25 @@ describe('game analytics (#4265)', () => {
     expect(mockQueue.mock.calls[0][1]).toMatchObject({ duration_bucket: 'lt_2m', replay: true, guest: true })
   })
 
+  it('queues catalog filters only after consent and never transmits an age value or activity identity', () => {
+    trackGameCatalogFilter({ filter: 'situation', value: 'walk' }, 4)
+    expect(mockQueue).not.toHaveBeenCalled()
+    mockAnalyticsConsent = true
+    trackGameCatalogFilter({ filter: 'situation', value: 'walk' }, 4)
+    // Runtime defence as well as the typed input: an unchecked caller must not leak age.
+    trackGameCatalogFilter({ filter: 'age', value: 'age-5-7' } as unknown as Parameters<typeof trackGameCatalogFilter>[0], 0)
+    trackGameCatalogFilter({ filter: 'audience', value: 'age-5-7' } as unknown as Parameters<typeof trackGameCatalogFilter>[0], 0)
+    trackGameCatalogFilter({ filter: 'offline', value: 'on' }, -1)
+    expect(mockQueue.mock.calls).toEqual([
+      ['game_catalog_filter', { event_category: 'games', event_label: 'catalog', source: 'catalog', filter: 'situation', value: 'walk', results_count: 4 }],
+      ['game_catalog_filter', { event_category: 'games', event_label: 'catalog', source: 'catalog', filter: 'age', results_count: 0 }],
+    ])
+    expect(mockSend).not.toHaveBeenCalled()
+    mockAnalyticsConsent = false
+    trackGameCatalogFilter({ filter: 'reset', value: 'all' }, 10)
+    expect(mockQueue).toHaveBeenCalledTimes(2)
+  })
+
   const own = window.location.origin
   it.each([
     [`${own}/games`, 'catalog'],
@@ -81,7 +103,6 @@ describe('game analytics (#4265)', () => {
     expect(rows).toEqual([
       ...GAME_ANALYTICS_EVENTS.map(name => [name, 'отправляется']),
       ...GAME_SLOT_ANALYTICS_EVENTS.map(name => [name, 'отправляется']),
-      ...GAME_ANALYTICS_PLANNED_EVENTS.map(name => [name, 'запланировано']),
     ])
   })
 })

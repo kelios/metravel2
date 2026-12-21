@@ -72,6 +72,26 @@ describe('activity page loader (#4272)', () => {
     expect(mediaFetch).not.toHaveBeenCalled()
   })
 
+  it('resolves a worksheet QR document and rejects it if the public source binding disappears', async () => {
+    const a4 = { url: `https://metravel.by${root}/navigator-a4.pdf`, pageCount: 2 }
+    const a5 = { url: `https://metravel.by${root}/navigator-a5.pdf`, pageCount: 4 }
+    const worksheet = { ...detail, slug: 'worksheet-navigator', kind: 'worksheet', title: 'Штурманский лист',
+      print_url: a4.url, print_locale: 'ru', payload: { schemaVersion: 1, worksheetType: 'navigator', contentLocale: 'ru', printVariants: { a4, a5 } },
+      bindings: [{ target_type: 'travel', target_id: '201', travel_slug: 'nesvizh-i-mir' }],
+    }
+    apiMock.mockResolvedValue({ status: 200, ok: true, data: worksheet })
+    const request = document()
+    await expect(loadGameActivityRoute(request, { slug: worksheet.slug })).resolves.toMatchObject({
+      kind: 'activity', activity: { id: worksheet.slug, kind: 'worksheet', payload: worksheet.payload, worksOffline: false },
+    })
+    await expect(gameActivityRouteMetadata(request, { slug: worksheet.slug })).resolves.toMatchObject({
+      alternates: { canonical: 'https://metravel.by/games/worksheet-navigator' },
+    })
+    expect(mediaFetch).not.toHaveBeenCalled()
+    apiMock.mockResolvedValue({ status: 200, ok: true, data: { ...worksheet, bindings: [] } })
+    await expect(loadGameActivityRoute(document(), { slug: worksheet.slug })).rejects.toMatchObject({ httpStatus: 404 })
+  })
+
   it('serves a manifest-only activity when the catalog does not know the address', async () => {
     apiMock.mockResolvedValue(notInCatalog)
     await expect(loadGameActivityRoute(document(), { slug: 'quiz-poland' }))

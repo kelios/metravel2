@@ -1,11 +1,11 @@
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 
-import { Body, Heading } from '@/components/ui/Typography'
-import { useThemedColors } from '@/hooks/useTheme'
+import { Body } from '@/components/ui/Typography'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import GameCardLink, { useGameCardDescription } from './GameCardLink'
 import GamesPdfButton from './GamesPdfButton'
-import { GameCardCue, GameToneTile, gameCardStyles, gameToneColors } from './GamesUi'
+import { GameToneTile, gameCardStyles } from './GamesUi'
+import { GameCatalogCardHead, GameCatalogCardCue } from './GameCatalogCardParts'
 import { gameSessionId, type GameActivity } from './gameActivity'
 import { gameActivityHref } from './gameActivityHref'
 import { gameActivityConditions, gameActivityRules } from './gameActivityText'
@@ -16,7 +16,6 @@ import { gameActivityConditions, gameActivityRules } from './gameActivityText'
  */
 export default function WalkDeckPanel({ deck, resumable = false, completion }: { deck: GameActivity; resumable?: boolean; completion?: string }) {
   const { t } = useTranslation()
-  const colors = useThemedColors()
   // Якорь в разметке держится за идентификатор, который не меняется с источником записи.
   const id = gameSessionId(deck)
   const kids = deck.audience.includes('kids')
@@ -54,26 +53,16 @@ export default function WalkDeckPanel({ deck, resumable = false, completion }: {
         />
       ) : null}
     >
-      <View style={gameCardStyles.head}>
-        <GameToneTile icon={kids ? 'smile' : 'users'} tone={tone} size={48} />
-        <View style={gameCardStyles.headText}>
-          {audienceLabel !== null && (
-            <Body nativeID={idOf(0)} variant="small" color={gameToneColors(colors, tone).ink} style={styles.eyebrow}>{audienceLabel}</Body>
-          )}
-          <Heading level={3} lang={deck.contentLocale} style={gameCardStyles.title}>{deck.title}</Heading>
-        </View>
-      </View>
+      <GameCatalogCardHead tile={<GameToneTile icon={kids ? 'smile' : 'users'} tone={tone} size={48} />}
+        title={deck.title} lang={deck.contentLocale} eyebrow={audienceLabel} eyebrowId={idOf(0)} tone={tone} />
       {conditions !== '' && <Body nativeID={idOf(1)} variant="small" muted>{conditions}</Body>}
       {rules.text !== '' && <Body nativeID={idOf(2)} variant="small" lang={rules.lang}>{rules.text}</Body>}
       <Body nativeID={idOf(3)} variant="small" numberOfLines={1} style={styles.completion}>{completion || " "}</Body>
-      <View style={gameCardStyles.footer}>
-        <GameCardCue label={playLabel} />
-      </View>
+      <GameCatalogCardCue label={playLabel} />
     </GameCardLink>
   )
 }
 
 const styles = StyleSheet.create({
   completion: { minHeight: 20, lineHeight: 20 },
-  eyebrow: { fontWeight: '600' },
 })

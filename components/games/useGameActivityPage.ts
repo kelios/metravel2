@@ -1,13 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 
+import { isNotFoundError } from '@/api/clientErrors'
 import { getActiveLocale } from '@/i18n/format'
 import { useOfflineGames } from '@/services/offline/useOfflineGames'
+import { subscribeWorksheetOnline, worksheetOnline } from '@/utils/games/worksheetOnline'
 import { hasCachedGameRound } from './cachedGameRound'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
 import { parseGameActivitySlug } from './gameActivityAddress'
+import { gameQueryKeys } from './gameQueryKeys'
 import { isGameActivityNotFound } from './gameActivityNotFound'
 import type { GameActivityLoaderPayload } from './gameActivityRouteLoader'
+import { parseMiniGameEdition } from './gameQuestionData'
 import { passportEntry } from './passport/passport'
 import { rememberEntry } from './passport/passportCache'
 import { useGameActivity, useGameCatalog } from './useGameActivities'
@@ -23,7 +27,8 @@ type Sources = {
   slug: string | null
   loader: GameActivityLoaderPayload
   catalog: { data: GameActivity[] | undefined; isPending: boolean; isError: boolean }
-  detail: { data: GameActivity | null | undefined; isPending: boolean }
+  allowWorksheetLoader?: boolean
+  detail: { data: GameActivity | null | undefined; isPending: boolean; isFetching?: boolean; isPaused?: boolean; error?: unknown }
 }
 
 /**
@@ -42,15 +47,34 @@ function withDetail(listed: GameActivity | undefined, detail: GameActivity | nul
  * сильнее данных loader'а; пока их нет, страница стоит на занятии из loader'а — так же, как
  * в серверном HTML. «Не найдено» — когда оба источника ответили и занятия нет ни в одном.
  */
-export function resolveGameActivityPage({ slug, loader, catalog, detail }: Sources): GameActivityPageState {
+export function resolveGameActivityPage({ slug, loader, catalog, detail, allowWorksheetLoader = true }: Sources): GameActivityPageState {
   if (!slug || isGameActivityNotFound(loader)) return { status: 'not_found' }
   const listed = catalog.data?.find(activity => activity.id === slug)
   const fromLoader = loader?.kind === 'activity' && loader.activity.id === slug ? loader.activity : null
+  // A worksheet is a print document tied to a public source, not a pinned round.
+  // A stale list card or previous release must never restore a withdrawn PDF.
+  if ([listed, fromLoader, detail.data].some(activity => activity?.kind === 'worksheet')) {
+    if (detail.error) return { status: isNotFoundError(detail.error) ? 'not_found' : 'error' }
+    if (detail.isPaused) return { status: 'error' }
+    if (detail.isPending || detail.isFetching) return allowWorksheetLoader && !detail.data && fromLoader?.kind === 'worksheet'
+      ? { status: 'found', activity: fromLoader } : { status: 'loading' }
+    return detail.data?.kind === 'worksheet' ? { status: 'found', activity: detail.data } : { status: 'not_found' }
+  }
+  const missing = isNotFoundError(detail.error) || (detail.error as { status?: number } | null)?.status === 410
+  // У мини-игры нет запасного файла. Механика, привязки и редакция берутся из одной детали.
+  if (listed?.kind === 'mini-game' || detail.data?.kind === 'mini-game' || fromLoader?.kind === 'mini-game') {
+    if (detail.data === null || missing) return { status: 'not_found' }
+    const edition = detail.data ?? fromLoader
+    if (edition?.id === slug && parseMiniGameEdition(edition)) return { status: 'found', activity: edition }
+    if (detail.isPaused) return { status: 'error' }
+    if (detail.isPending) return { status: 'loading' }
+    return { status: detail.error ? 'error' : 'not_found' }
+  }
   const activity = withDetail(listed, detail.data ?? null) ?? fromLoader
   if (activity) return { status: 'found', activity }
   if (catalog.isPending || detail.isPending) return { status: 'loading' }
   // Список не собрался ни из каталога, ни из манифеста — это сбой сети, а не «такой игры нет».
-  if (catalog.isError) return { status: 'error' }
+  if (catalog.isError || (detail.error && !missing)) return { status: 'error' }
   return { status: 'not_found' }
 }
 
@@ -64,7 +88,9 @@ export function resolveGameActivityPage({ slug, loader, catalog, detail }: Sourc
  * подхватывается при следующем открытии страницы.
  */
 export function keepGameContent(pinned: GameActivity | null, next: GameActivity): GameActivity {
+  if (next.kind === 'worksheet') return next
   if (!pinned || pinned.id !== next.id || pinned.kind !== next.kind) return next
+  if (pinned.kind === 'mini-game' && (pinned.engine !== next.engine || pinned.edition !== next.edition)) return pinned
   if (pinned.origin === next.origin && gameEditionKey(pinned) === gameEditionKey(next)) return next
   return {
     ...next,
@@ -76,6 +102,8 @@ export function keepGameContent(pinned: GameActivity | null, next: GameActivity)
   }
 }
 
+const worksheetServerOnline = () => true
+
 export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoaderPayload) {
   const slug = parseGameActivitySlug(rawSlug)
   const client = useQueryClient()
@@ -86,11 +114,34 @@ export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoader
     enabled: !saved.offline,
     includeColoringSheets: known && !loader && slug?.startsWith('raskraska-') === true,
   })
-  const detail = useGameActivity(known && !saved.offline ? slug ?? undefined : undefined)
   const shown = useRef<{ activity: GameActivity; saved: boolean } | null>(null)
+  const worksheetOffline = useRef<{ slug: string; updatedAt: number } | null>(null)
+  const webOnline = useSyncExternalStore(subscribeWorksheetOnline, worksheetOnline, worksheetServerOnline)
+  const cached = slug ? client.getQueryState<GameActivity | null>(gameQueryKeys.activity(slug, locale)) : undefined
+  if (worksheetOffline.current && worksheetOffline.current.slug !== slug) worksheetOffline.current = null
+  const knownWorksheet = !!slug && (worksheetOffline.current?.slug === slug ||
+    (loader?.kind === 'activity' && loader.activity.id === slug && loader.activity.kind === 'worksheet') ||
+    (shown.current?.activity.id === slug && shown.current.activity.kind === 'worksheet') ||
+    cached?.data?.kind === 'worksheet' || catalog.data?.some(game => game.id === slug && game.kind === 'worksheet'))
+  const webWorksheetOffline = !webOnline && knownWorksheet
+  if (webWorksheetOffline && slug) worksheetOffline.current = { slug, updatedAt: cached?.dataUpdatedAt ?? 0 }
+  const detail = useGameActivity(known && !saved.offline && !webWorksheetOffline ? slug ?? undefined : undefined)
+  // Re-enabling the exact detail query refetches (worksheet staleTime=0). Do not
+  // expose the previous PDF during the reconnect render before that fetch settles.
+  const offlineWorksheet = worksheetOffline.current
+  const awaitingWorksheetReconnect = offlineWorksheet !== null && offlineWorksheet.slug === slug &&
+    detail.dataUpdatedAt <= offlineWorksheet.updatedAt && !detail.error
+  const seenOffline = useRef(false)
+  useEffect(() => { if (saved.offline) seenOffline.current = true }, [saved.offline])
   const state = useMemo<GameActivityPageState>(() => {
     const previous = shown.current?.activity.id === slug ? shown.current : null
+    if (webWorksheetOffline) return { status: 'needs_network' }
+    if (awaitingWorksheetReconnect) return { status: 'loading' }
     if (saved.offline && slug) {
+      // A printed worksheet is never a saved game or an active offline round.
+      const fromLoader = loader?.kind === 'activity' && loader.activity.id === slug ? loader.activity : null
+      if (previous?.activity.kind === 'worksheet' || fromLoader?.kind === 'worksheet' ||
+        catalog.data?.some(game => game.id === slug && game.kind === 'worksheet')) return { status: 'needs_network' }
       if (saved.pending) return previous ? { status: 'found', activity: previous.activity } : { status: 'loading' }
       const activity = saved.activities.find(game => game.id === slug)
       const active = previous?.activity ?? catalog.data?.find(game => game.id === slug)
@@ -102,16 +153,18 @@ export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoader
     const resolved = resolveGameActivityPage({
       slug: known ? slug : null,
       loader,
+      allowWorksheetLoader: !seenOffline.current && worksheetOffline.current?.slug !== slug,
       catalog: { data: catalog.data, isPending: catalog.isPending, isError: catalog.isError },
       // Деталь отвечает 404 занятию только из манифеста: её ошибка не мешает списку решить.
-      detail: { data: detail.data, isPending: known && detail.isPending && !detail.isError },
+      detail: { data: detail.data, isPending: known && detail.isPending && !detail.isError,
+        isFetching: detail.isFetching, isPaused: detail.fetchStatus === 'paused', error: detail.error },
     })
     // Keep an active saved round mounted through reconnect while the catalog is still loading.
-    if (previous?.saved && (resolved.status === 'loading' || resolved.status === 'error')) {
+    if (previous?.saved && previous.activity.kind !== 'worksheet' && (resolved.status === 'loading' || resolved.status === 'error')) {
       return { status: 'found', activity: previous.activity }
     }
     return resolved.status === 'found' ? { status: 'found', activity: keepGameContent(previous?.activity ?? null, resolved.activity) } : resolved
-  }, [client, locale, saved.offline, saved.pending, saved.activities, known, slug, loader, catalog.data, catalog.isPending, catalog.isError, detail.data, detail.isPending, detail.isError])
+  }, [client, locale, webWorksheetOffline, awaitingWorksheetReconnect, saved.offline, saved.pending, saved.activities, known, slug, loader, catalog.data, catalog.isPending, catalog.isError, detail.data, detail.isPending, detail.isError, detail.isFetching, detail.fetchStatus, detail.error])
   useEffect(() => {
     if (state.status === 'found') {
       if (shown.current?.activity !== state.activity) shown.current = { activity: state.activity, saved: saved.offline }
@@ -124,9 +177,11 @@ export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoader
   useEffect(() => {
     if (detail.data || state.status !== 'found') return
     const activity = loader?.kind === 'activity' && loader.activity.id === slug ? loader.activity : state.activity
-    if (!activity.bindings) return
+    if (!activity.bindings || activity.kind === 'worksheet') return
     const entry = passportEntry(activity)
     if (activity.kind !== 'route-tasks' || entry.stops.length) rememberEntry(gameProgressKey(activity), entry)
   }, [detail.data, loader, slug, state])
-  return { state, catalog: saved.offline ? saved.activities : catalog.data, refetch: catalog.refetch }
+  return { state, catalog: saved.offline ? saved.activities : catalog.data,
+    refetch: !saved.offline && (detail.isError || detail.fetchStatus === 'paused')
+      ? () => { void detail.refetch?.(); catalog.refetch() } : catalog.refetch }
 }

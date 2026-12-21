@@ -105,9 +105,16 @@ it('lets the browser follow all recovery links after hydration',async()=>{
     const routeCards=host.querySelectorAll<HTMLAnchorElement>(`${routesSelector} a`);
     expect(routeCards).toHaveLength(3);
     const consoleError=jest.spyOn(console,'error').mockImplementation(()=>undefined);
-    const followed=Array.from(routeCards,(card)=>card.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,button:0})));
-    consoleError.mockRestore();
-    expect(followed).toEqual([true,true,true]);
+    try{
+      const followed=Array.from(routeCards,(card)=>card.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,button:0})));
+      // jsdom queues default hyperlink navigation on a later timer. Drain it
+      // before restoring the spy so it cannot be counted by the search test.
+      await client.act(async()=>{await new Promise<void>(resolve=>setTimeout(resolve,0));});
+      expect(followed).toEqual([true,true,true]);
+      expect(consoleError.mock.calls.filter((call)=>/Not implemented: navigation/.test(String(call[0])))).toHaveLength(3);
+    }finally{
+      consoleError.mockRestore();
+    }
     expect(onRecoverableError).not.toHaveBeenCalled();
   }finally{
     document.removeEventListener('click',preventActualNavigation);

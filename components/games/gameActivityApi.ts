@@ -3,9 +3,10 @@ import { Platform } from 'react-native'
 import { apiClient } from '@/api/client'
 import { hasGameCounterConsent, type GameSource } from '@/utils/gameAnalytics'
 import {
-  parseGameActivitiesFor, parseGameActivityDetail, type GameActivity,
+  parseGameActivitiesFor, type GameActivity,
 } from './gameActivity'
 import { GAME_SLUG_PATTERN } from './gameActivityAddress'
+import { parseGameActivityDetail } from './gameActivityDetail'
 import { fetchGameCatalogPages, gameCatalogPath } from './gameCatalogPages'
 
 /**
@@ -33,7 +34,8 @@ export async function fetchGameActivity(slug: string, lang: string, signal?: Abo
   if (!GAME_SLUG_PATTERN.test(slug)) throw new Error('Invalid game activity slug')
   const query = new URLSearchParams({ lang })
   const detail = await apiClient.get<unknown>(`/games/activities/${slug}/?${query}`, GAMES_API_TIMEOUT_MS, { skipAuth: true, signal })
-  return parseGameActivityDetail(detail)
+  const activity = parseGameActivityDetail(detail)
+  return activity?.id === slug ? activity : null
 }
 
 /**

@@ -1,6 +1,6 @@
 import type React from 'react'
 
-import { manifestToGameActivities, type GameActivity } from '@/components/games/gameActivity'
+import { manifestToGameActivities, parseGameActivityCard, type GameActivity } from '@/components/games/gameActivity'
 import { translate } from '@/i18n'
 import { gamesStaticResources as ru } from '@/i18n/locales/ru/static/games_static'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
@@ -115,6 +115,17 @@ it('keeps one main heading: the hub h1 tells the screen header it is in the cont
   expect(mockHeaders.at(-1)).toMatchObject({ title: translate('gamesStatic:catalogTitle'), titleInContent: true })
 })
 
+it('shows a mini-game section only when the catalog offers a playable kind', () => {
+  const { screen, render } = testDom
+  const view = render(createElement(WalkGamesScreen))
+  const section = { level: 2, name: translate('gamesStatic:miniTitle') }
+  expect(screen.queryByRole('heading', section)).toBeNull()
+  mockCatalog.data = [{ ...mockManifestActivities[0], origin: 'api', kind: 'mini-game', engine: 'truefalse', id: 'short-game', legacyId: '', title: 'Short game' }]
+  view.rerender(createElement(WalkGamesScreen))
+  expect(screen.getByRole('heading', section)).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 3, name: 'Short game' }).closest('a')?.getAttribute('href')).toBe('/games/short-game?from=catalog')
+})
+
 it('sets the games head on client navigation from the same static route entry as SSR (#4296)', () => {
   const expected = resolveStaticRouteSeo('/games', translate)!
   testDom.render(createElement(WalkGamesScreen))
@@ -207,6 +218,21 @@ it('keeps canonical navigation and the separate PDF for a published booklet', ()
   testDom.render(createElement(WalkGamesScreen))
   expect(mockLinks).toContain('/games/published-book?from=catalog')
   expect(mockPdfButtons.find(props => props.url.endsWith('/book.pdf'))).toMatchObject({ compact: true })
+})
+
+it('lists a published print worksheet by its canonical detail, not by an unchecked card PDF or playable action', () => {
+  const url = 'https://metravel.by/travel-games-media/worksheet-release-0123456789ab/navigator-a4.pdf'
+  const worksheet = parseGameActivityCard({ slug: 'worksheet-navigator', kind: 'worksheet', edition: 1,
+    title: 'Штурманский лист', content_locale: 'ru', print_locale: 'ru', print_url: url })!
+  mockCatalog.data = [...mockManifestActivities, worksheet]
+  const { render, screen, fireEvent } = testDom
+  render(createElement(WalkGamesScreen))
+  expect(screen.getByRole('heading', { level: 3, name: 'Штурманский лист' })).toBeTruthy()
+  expect(mockLinks).toContain('/games/worksheet-navigator?from=catalog')
+  expect(mockLinks).not.toContain(url)
+  expect(mockPdfButtons.find(props => props.url === url)).toBeUndefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Распечатать' }))
+  expect(screen.getByRole('heading', { level: 3, name: 'Штурманский лист' })).toBeTruthy()
 })
 
 it('replaces the old quiz address with the address of the quiz (#4272)', () => {

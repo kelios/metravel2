@@ -2,12 +2,14 @@ import { memo, useCallback, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
+import Button from '@/components/ui/Button'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { translate } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
 import type { RevealGame } from '../types'
 import { REVEAL_ORDER, REVEAL_TILES, gameRevealPenalty, gameRevealStars } from '../rules'
-import { GameResult, useGameKit } from '../GameProvider'
+import { GameResult, HostPrompt, ShowAnswerButton, useGameKit, useGameTurn } from '../GameProvider'
 
 type Props = {
   game: RevealGame
@@ -27,23 +29,26 @@ function Reveal({ game, onComplete }: Props) {
   const { styles, t, prefix, paper, cover } = useGameKit()
   const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set([REVEAL_ORDER[0]]))
   const [wrong, setWrong] = useState<ReadonlySet<number>>(() => new Set())
+  const { locked, host, answer } = useGameTurn(wrong.size)
   const [solvedWith, setSolvedWith] = useState<number | null>(null)
+  const [choicesShown, setChoicesShown] = useState(false)
   const [imageFailed, setImageFailed] = useState(false)
   const completed = useRef(false)
   const solved = solvedWith !== null
 
   const melt = useCallback((tile: number) => {
+    if (locked) return
     setOpened((previous) => {
       if (previous.has(tile)) return previous
       const next = new Set(previous)
       next.add(tile)
       return next
     })
-  }, [])
+  }, [locked])
 
   const guess = useCallback(
     (index: number) => {
-      if (solved || wrong.has(index)) return
+      if (solved || wrong.has(index) || !answer(index === game.answer)) return
       if (index === game.answer) {
         setSolvedWith(opened.size)
         if (!completed.current) {
@@ -55,14 +60,15 @@ function Reveal({ game, onComplete }: Props) {
       setWrong((previous) => new Set(previous).add(index))
       setOpened((previous) => gameRevealPenalty(previous))
     },
-    [game.answer, onComplete, opened.size, solved, wrong],
+    [answer, game.answer, onComplete, opened.size, solved, wrong],
   )
 
   const stars = solvedWith === null ? 0 : gameRevealStars(solvedWith)
 
   return (
     <View style={styles.wrap} testID={`${prefix}-reveal`}>
-      <Text style={styles.lead}>{t('game.reveal.lead')}</Text>
+      {host ? <HostPrompt>{translate('gamesStatic:miniRevealPrompt')}</HostPrompt>
+        : <Text style={styles.lead}>{t('game.reveal.lead')}</Text>}
       {imageFailed ? null : (
         <View style={local.frame} testID={`${prefix}-reveal-frame`}>
           <ImageCardMedia
@@ -83,6 +89,8 @@ function Reveal({ game, onComplete }: Props) {
                 return (
                   <Pressable
                     key={tile}
+                    disabled={locked}
+                    accessibilityState={{ disabled: locked }}
                     onPress={() => melt(tile)}
                     accessibilityRole="button"
                     accessibilityLabel={t('game.reveal.tileA11y', { value1: formatInteger(tile + 1) })}
@@ -110,27 +118,45 @@ function Reveal({ game, onComplete }: Props) {
           {t('game.reveal.counter', { value1: formatInteger(opened.size), value2: formatInteger(REVEAL_TILES) })}
         </Text>
       )}
-      <View style={styles.grid}>
-        {game.options.map((option, index) => {
-          const isWrong = wrong.has(index)
-          const isAnswer = solved && index === game.answer
-          return (
-            <Pressable
-              key={index}
-              disabled={solved || isWrong}
-              onPress={() => guess(index)}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: solved || isWrong }}
-              accessibilityLabel={option}
-              style={[styles.card, isWrong && local.wrong, isAnswer && styles.cardDone]}
-              testID={`${prefix}-reveal-option-${index}`}
-            >
-              <Feather name={isAnswer ? 'check-circle' : isWrong ? 'x-circle' : 'map-pin'} size={18} color={isAnswer ? paper.success : paper.inkMuted} />
-              <Text style={styles.cardText}>{option}</Text>
-            </Pressable>
+      {host ? (
+        solved
+          ? <Text style={styles.softTitle} accessibilityLiveRegion="polite" testID={`${prefix}-reveal-answer`}>{game.options[game.answer]}</Text>
+          : (
+            <>
+              {choicesShown ? (
+                <View style={styles.grid} accessibilityLiveRegion="polite">
+                  {game.options.map((option, index) => <Text key={index} style={styles.cardText}>{option}</Text>)}
+                </View>
+              ) : (
+                <Button label={translate('gamesStatic:showChoices')} style={styles.button} variant="soft"
+                  onPress={() => setChoicesShown(true)} testID={`${prefix}-show-choices`} />
+              )}
+              <ShowAnswerButton onPress={() => guess(game.answer)} />
+            </>
           )
-        })}
-      </View>
+      ) : (
+        <View style={styles.grid}>
+          {game.options.map((option, index) => {
+            const isWrong = wrong.has(index)
+            const isAnswer = solved && index === game.answer
+            return (
+              <Pressable
+                key={index}
+                disabled={locked || solved || isWrong}
+                onPress={() => guess(index)}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: locked || solved || isWrong }}
+                accessibilityLabel={option}
+                style={[styles.card, isWrong && local.wrong, isAnswer && styles.cardDone]}
+                testID={`${prefix}-reveal-option-${index}`}
+              >
+                <Feather name={isAnswer ? 'check-circle' : isWrong ? 'x-circle' : 'map-pin'} size={18} color={isAnswer ? paper.success : paper.inkMuted} />
+                <Text style={styles.cardText}>{option}</Text>
+              </Pressable>
+            )
+          })}
+        </View>
+      )}
       {wrong.size > 0 && !solved ? (
         <View style={styles.soft} accessibilityLiveRegion="polite" testID={`${prefix}-reveal-miss`}>
           <Text style={styles.softText}>{t('game.reveal.miss')}</Text>
@@ -138,12 +164,12 @@ function Reveal({ game, onComplete }: Props) {
       ) : null}
       {solved ? (
         <>
-          <View style={local.stars} accessibilityRole="text" accessibilityLabel={t('game.reveal.stars', { value1: formatInteger(stars), value2: formatInteger(STARS.length) })} testID={`${prefix}-reveal-stars`}>
+          {!host && <View style={local.stars} accessibilityRole="text" accessibilityLabel={t('game.reveal.stars', { value1: formatInteger(stars), value2: formatInteger(STARS.length) })} testID={`${prefix}-reveal-stars`}>
             {STARS.map((value) => (
               <Feather key={value} name="star" size={22} color={value <= stars ? paper.gold : paper.edge} />
             ))}
             <Text style={styles.meta}>{t('game.reveal.stars', { value1: formatInteger(stars), value2: formatInteger(STARS.length) })}</Text>
-          </View>
+          </View>}
           {game.fact ? (
             <View style={styles.soft} testID={`${prefix}-reveal-fact`}>
               <Text style={styles.softTitle}>{t('game.match.factTitle')}</Text>

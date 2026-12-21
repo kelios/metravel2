@@ -4,7 +4,8 @@ import { isClientLoaderDataRequest } from '@/components/quests/runtime/questRout
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
 import { fetchPublicRouteJsonResponse, publicRouteError } from '@/utils/ssr/fetchPublicRouteJson'
 import { memoizePublicRouteData, type PublicRouteRequest } from '@/utils/ssr/publicRouteData'
-import { manifestToGameActivities, mergeGameActivities, parseGameActivityDetail, type GameActivity } from './gameActivity'
+import { manifestToGameActivities, mergeGameActivities, type GameActivity } from './gameActivity'
+import { parseGameActivityDetail } from './gameActivityDetail'
 import { gameCategoryActivities, gameCategoryPath, parseGameCategory, type GameCategory } from './gameCategory'
 import { parseGameActivitySlug } from './gameActivityAddress'
 import { gameActivityNotFoundMarker, type GameActivityNotFound } from './gameActivityNotFound'
@@ -65,7 +66,7 @@ export function resolveGameActivityRoute(request: PublicRouteRequest, slug: stri
     try {
       const response = await fetchPublicRouteJsonResponse(request, `games/activities/${slug}/?lang=${CONTENT_LOCALE}`)
       const activity = response.ok ? parseGameActivityDetail(response.data) : null
-      if (activity) return { kind: 'activity', activity }
+      if (activity?.id === slug) return { kind: 'activity', activity }
       // Деталь, которую эта сборка не умеет показать, для страницы равна отсутствию занятия.
       catalogMissing = response.ok || response.status === 404 || response.status === 410
     } catch {

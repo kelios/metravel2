@@ -11,6 +11,7 @@ let createElement: typeof import('react').createElement
 let createRoot: typeof import('react-dom/client').createRoot
 let SkipLinks: React.ComponentType<any>
 let SkipToContentLink: typeof import('@/components/accessibility/SkipToContentLink').default
+let TravelDetailsAccessibilityChrome: typeof import('@/components/travel/details/TravelDetailsAccessibilityChrome').default
 
 beforeAll(() => {
   jest.resetModules()
@@ -19,6 +20,7 @@ beforeAll(() => {
   ;({ createRoot } = require('react-dom/client'))
   SkipLinks = require('@/components/layout/SkipLinks').default
   SkipToContentLink = require('@/components/accessibility/SkipToContentLink').default
+  TravelDetailsAccessibilityChrome = require('@/components/travel/details/TravelDetailsAccessibilityChrome').default
 })
 
 it.each([true, false])('autofocuses a delayed article skip link only when focus is lost (%s)', async (hasActiveControl) => {
@@ -36,6 +38,39 @@ it.each([true, false])('autofocuses a delayed article skip link only when focus 
     await act(async () => root.unmount())
     container.remove()
     currentPoint.remove()
+  }
+})
+
+it('loads the article accessibility group without mounting inactive announcements or skip links', async () => {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const renderChrome = (show: boolean, announcement: string, priority: 'polite' | 'assertive' = 'polite') =>
+    act(async () => root.render(createElement(TravelDetailsAccessibilityChrome, {
+      showSkipToContentLink: show, announcement, announcementPriority: priority,
+    })))
+  try {
+    await renderChrome(false, '')
+    expect(container.querySelector('a')).toBeNull()
+    expect(container.querySelector('[role="status"]')).toBeNull()
+    await renderChrome(true, '')
+    await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())) })
+    const skip = container.querySelector<HTMLAnchorElement>('a[href="#travel-main-content"]')
+    expect(skip).not.toBeNull()
+    expect(document.activeElement).toBe(skip)
+    expect(container.querySelector('[role="status"]')).toBeNull()
+    await renderChrome(true, 'Loaded', 'assertive')
+    const status = container.querySelector('[role="status"]')
+    expect(status?.textContent).toBe('Loaded')
+    expect(status?.getAttribute('aria-live')).toBe('assertive')
+    expect(container.querySelector('a[href="#travel-main-content"]')).toBe(skip)
+    await renderChrome(false, 'Updated')
+    expect(container.querySelector('a')).toBeNull()
+    expect(container.querySelector('[role="status"]')?.getAttribute('aria-live')).toBe('polite')
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Updated')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
   }
 })
 

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { Text, StyleSheet, Platform, ActivityIndicator, Pressable, View } from 'react-native';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Text, StyleSheet, Platform, ActivityIndicator, Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { useRouter } from 'expo-router';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { useNativeScrollNoticeReserve } from '@/components/layout/bottomChromeInset';
 import { useNativeBottomOverlayInset } from '@/components/layout/useNativeBottomOverlayInset';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -24,9 +25,6 @@ export function SyncIndicator() {
 }
 
 function SyncIndicatorNative() {
-  const router = useRouter();
-  const { layerRef, measureLayer, reserve } = useNativeBottomOverlayInset();
-  const colors = useThemedColors();
   const { isConnected } = useNetworkStatus();
   const [visible, setVisible] = useState(false);
   const wasOfflineRef = useRef(false);
@@ -60,22 +58,57 @@ function SyncIndicatorNative() {
     }
   }, [isConnected, translateY]);
 
+  if (!visible) return null;
+
+  return <SyncIndicatorBanner isConnected={isConnected} translateY={translateY} />;
+}
+
+function SyncIndicatorBanner({ isConnected, translateY }: {
+  isConnected: boolean;
+  translateY: SharedValue<number>;
+}) {
+  const router = useRouter();
+  const { layerRef, measureLayer, reserve } = useNativeBottomOverlayInset();
+  const colors = useThemedColors();
+  const owner = useId();
+  const { register, release } = useNativeScrollNoticeReserve();
+  const [layerHeight, setLayerHeight] = useState<number | null>(null);
+  const [bannerTop, setBannerTop] = useState<number | null>(null);
+  const onLayerLayout = useCallback((event: LayoutChangeEvent) => {
+    measureLayer();
+    setLayerHeight(event.nativeEvent.layout.height);
+  }, [measureLayer]);
+  const onBannerLayout = useCallback((event: LayoutChangeEvent) => {
+    const { y, height } = event.nativeEvent.layout;
+    setBannerTop(height > 0 ? y : null);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (layerHeight === null || bannerTop === null || layerHeight <= 0) {
+      release(owner);
+      return;
+    }
+    // Yoga's layout is in the host layer's coordinates and ignores the slide
+    // transform. Reserve the fully shown position through the hide animation.
+    register(owner, Math.max(0, layerHeight - bannerTop));
+  }, [bannerTop, layerHeight, owner, register, release]);
+  useLayoutEffect(() => () => release(owner), [owner, release]);
+
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
   }));
-
-  if (!visible) return null;
 
   return (
     <View
       ref={layerRef}
       collapsable={false}
-      onLayout={measureLayer}
+      onLayout={onLayerLayout}
       pointerEvents="box-none"
       style={styles.layer}
       testID="sync-indicator-layer"
     >
     <Animated.View
+      onLayout={onBannerLayout}
       pointerEvents="box-none"
       style={[
         styles.container,

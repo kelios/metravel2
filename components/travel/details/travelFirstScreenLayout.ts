@@ -5,8 +5,6 @@ import type { Travel } from '@/types/types'
 import type { SupportedLocale } from '@/i18n/config'
 import { travelCountryLabel, travelMonthLabel } from '@/utils/travelReferenceLabels'
 import { formatDays } from '@/utils/pluralize'
-import { DEFAULT_STICKY_HEADER_HEIGHT } from '@/utils/sectionScrollOffset'
-import { ANSWER_ANCHOR_PREFIX } from './travelArticleAnswerMarkup'
 
 /**
  * #2904: первый экран статьи на mobile web (< 768 px) — h1 и строка меты над
@@ -59,6 +57,20 @@ export const TRAVEL_FIRST_SCREEN = {
   desktopMinWidth: `${METRICS.breakpoints.tablet}px`,
   /** С этой ширины открыт левый сайдбар (`shouldShowTravelDetailsDesktopSidebar`). */
   sidebarMinWidth: `${METRICS.breakpoints.desktop}px`,
+  /**
+   * Якоря в тексте статьи (#4339): заголовок после перехода по `#id` встаёт
+   * на этот зазор ниже верха области чтения `travel-details-scroll`. Шапка сайта
+   * стоит вне этой области, поэтому на desktop и tablet внутри неё ничего не
+   * закреплено.
+   */
+  anchorGapPx: DESIGN_TOKENS.spacing.xs,
+  /**
+   * На телефоне вверху области чтения закреплена полоса быстрых переходов
+   * (`quickJumpStickyMobile` в `TravelDetailsHeroStyles.ts`): отступы `xxs`
+   * сверху и снизу, чип высотой `touchTarget` и граница 1 px. Без этой высоты
+   * в отступе якоря заголовок уходит под полосу.
+   */
+  quickJumpsStickyPx: DESIGN_TOKENS.spacing.xxs * 2 + DESIGN_TOKENS.touchTarget.minHeight + 1,
   /** Резерв ширины кнопки «Хочу поехать» в строке заголовка. */
   favoriteReserveWidthPx: 176,
 } as const
@@ -99,14 +111,23 @@ const MOBILE_SANS_FONT =
 const F = TRAVEL_FIRST_SCREEN
 const CAPTION = `[${TRAVEL_SLIDER_CAPTION_ATTR}`
 const SCREEN = `[${TRAVEL_FIRST_SCREEN_ATTR}`
+/**
+ * Цели якорей в тексте статьи: заголовки с id и `span[id]` внутри заголовка —
+ * пустой span у пунктов сводки «Коротко» и span вокруг текста, которым якорь
+ * ставит редактор статьи (`articleEditorQuillHelpers.ts`). Отступ читает и
+ * `restoreAnswerPosition` (`useTravelArticleAnswer.ts`), поэтому правило одно
+ * для браузерного перехода по `#id` и для программной прокрутки.
+ */
+const DESCRIPTION = '[data-testid="travel-details-description"]'
+const ANCHOR_TARGETS = `${DESCRIPTION} :is(h2,h3,h4)[id],${DESCRIPTION} :is(h2,h3,h4) span[id]`
 
 export const TRAVEL_FIRST_SCREEN_STYLES = `
 ${SCREEN}="meta"]{display:none}
 ${SCREEN}="answer"]{flex:0 0 100%;min-width:0;overflow-wrap:anywhere}
-[data-testid="travel-details-description"] :is(h2,h3)[id^="${ANSWER_ANCHOR_PREFIX}"],
-[data-testid="travel-details-description"] :is(h2,h3)[id^="${ANSWER_ANCHOR_PREFIX}"]>span[id]:empty{scroll-margin-top:${DEFAULT_STICKY_HEADER_HEIGHT}px}
+${ANCHOR_TARGETS}{scroll-margin-top:${F.anchorGapPx}px}
 ${SCREEN}="favorite"]{min-height:${F.favoriteReservePx}px;margin-bottom:12px}
 @media(max-width:${F.mobileMaxWidth}){
+${ANCHOR_TARGETS}{scroll-margin-top:${F.anchorGapPx + F.quickJumpsStickyPx}px}
 [data-testid="travel-details-stale-content-banner"]{order:-2}
 ${SCREEN}="heading"]{order:-1}
 [data-testid="travel-details-desktop-related-nav-reserve"]{display:none!important}
