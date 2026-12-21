@@ -276,6 +276,7 @@ export const gamesStaticResources = {
   startRound: "Начать",
   passTo: "Телефон — Игроку {{number}}",
   ready: "Я готов",
+  safetyPassengerOnly: "Игра только для пассажиров. Водитель за рулём не участвует и не смотрит на экран.",
   safetyDriver: "Водитель не смотрит на экран. Читает пассажир.",
   safetyOk: "Понятно",
   showChoices: "Показать варианты",

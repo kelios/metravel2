@@ -110,11 +110,11 @@ export function GamePassPhoneSplash({ player, onReady }: { player: number; onRea
 }
 
 /** «Водитель не смотрит на экран»: один раз за раунд, закрывается кнопкой «Понятно». */
-export function GameDriverNotice({ onConfirm }: { onConfirm: () => void }) {
+export function GameDriverNotice({ onConfirm, passengerOnly = false }: { onConfirm: () => void; passengerOnly?: boolean }) {
   const { t } = useTranslation()
   return (
     <View style={styles.group} testID="game-driver-notice">
-      <SafetyNotice text={t('gamesStatic:safetyDriver')} dismissible={false} testID="game-driver-safety" />
+      <SafetyNotice text={t(passengerOnly ? 'gamesStatic:safetyPassengerOnly' : 'gamesStatic:safetyDriver')} dismissible={false} testID="game-driver-safety" />
       <Button label={t('gamesStatic:safetyOk')} onPress={onConfirm} style={styles.inline} />
     </View>
   )

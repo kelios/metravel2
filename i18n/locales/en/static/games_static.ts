@@ -276,6 +276,7 @@ export const gamesStaticResources = {
   startRound: "Start",
   passTo: "Phone to Player {{number}}",
   ready: "I'm ready",
+  safetyPassengerOnly: "Passengers only. The driver must not play or look at the screen while driving.",
   safetyDriver: "The driver does not look at the screen. A passenger reads.",
   safetyOk: "Got it",
   showChoices: "Show the options",
