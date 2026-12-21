@@ -36,6 +36,34 @@ describe('HTML chunk reload build guard', () => {
     removeDir(distDir);
   });
 
+  const receiverPath = 'map-share-v1/receiver.html';
+  const receiver = fs.readFileSync(path.join(__dirname, '../../public', receiverPath), 'utf8');
+
+  it('preserves only the exact standalone receiver and still guards nested lookalikes', () => {
+    const file = write(receiverPath, receiver);
+    const other = write('copy/' + receiverPath, receiver);
+    expect(ensureHtmlChunkReloadGuards(distDir)).toEqual({ checked: 2, injected: 1 });
+    expect(fs.readFileSync(file, 'utf8')).toBe(receiver);
+    expect(fs.readFileSync(other, 'utf8')).toContain(guard());
+    write(receiverPath, receiver.replace('</head>', '<meta name="build-version" content="v1"></head>'));
+    expect(assertHtmlChunkReloadGuards(distDir)).toEqual({ checked: 2 });
+  });
+
+  it.each([
+    ['extra bootstrap', () => receiver.replace('<head>', '<head>' + guard())],
+    ['external script', () => receiver.replace('<script>', external + '<script>')],
+    ['altered script', () => receiver.replace('<script>', '<script>void 0;')],
+    ['inert script', () => receiver.replace('<script>', '<template><script>').replace('</script>', '</script></template>')],
+    ['script attributes', () => receiver.replace('<script>', '<script type="module">')],
+    ['altered style', () => receiver.replace('<style>', '<style>body{}')],
+    ['missing style', () => receiver.replace(/<style>[\s\S]*?<\/style>/, '')],
+  ] as const)('rejects a receiver with %s in both build and verification', (_label, change) => {
+    const file = write(receiverPath, change());
+    expect(() => ensureHtmlChunkReloadGuards(distDir)).toThrow(/isolated receiver/);
+    expect(() => assertHtmlChunkReloadGuards(distDir)).toThrow(/isolated receiver/);
+    expect(fs.readFileSync(file, 'utf8')).toBe(change());
+  });
+
   it('checks every nested HTML variant, including fallback templates and unguarded documents', () => {
     write('index.html', shell());
     write('travels/slug.html', shell());
