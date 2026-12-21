@@ -19,6 +19,8 @@ import {
 import { blockHiddenCount, servedPageLength, stripCollection, stripCommentTree, travelAuthorIds } from '@/api/blockSensitiveShapes'
 import { queryKeys } from '@/api/queryKeys'
 import { gameQueryKeys } from '@/components/games/gameQueryKeys'
+import { travelPointAccessBlockExemption, travelPointAccessReportKeys } from '@/api/travelPointAccessReports'
+import { travelPointAccessQueueKeys } from '@/api/travelPointAccessReportQueue'
 import { commentKeys } from '@/hooks/comments/commentKeys'
 
 const BLOCKED = 7
@@ -273,7 +275,9 @@ const collectSourceRoots = (): Map<string, string> => {
 
 describe('registry completeness', () => {
   const registryRoots = BLOCK_SENSITIVE_ENTRIES.map((entry) => String(entry.key[0]))
-  const isClassified = (root: string) => registryRoots.includes(root) || root in BLOCK_EXEMPT_ROOTS
+  // #4357: корни ленивых модулей классифицируются рядом с их ключами, не в стартовом реестре.
+  const exemptRoots: Readonly<Record<string, string>> = { ...BLOCK_EXEMPT_ROOTS, ...travelPointAccessBlockExemption }
+  const isClassified = (root: string) => registryRoots.includes(root) || root in exemptRoots
 
   it('exports the registry keys (Task Contract)', () => {
     expect(BLOCK_SENSITIVE_QUERIES).toHaveLength(BLOCK_SENSITIVE_ENTRIES.length)
@@ -285,6 +289,9 @@ describe('registry completeness', () => {
     roots.push(String(commentKeys.all[0]))
     // #4267: ключи игр живут в игровом чанке, но классифицируются тем же реестром.
     roots.push(...Object.values(gameQueryKeys).map((factory) => rootOf(factory as any)))
+    // #4357: ключи сообщений о доступе живут в отложенном чанке статьи и экране администратора.
+    roots.push(...Object.values(travelPointAccessReportKeys).map((factory) => rootOf(factory as any)))
+    roots.push(...Object.values(travelPointAccessQueueKeys).map((factory) => rootOf(factory as any)))
     expect(roots.filter((root) => !isClassified(root))).toEqual([])
   })
 
@@ -296,8 +303,8 @@ describe('registry completeness', () => {
   })
 
   it('never lists a root both as sensitive and exempt, and every exemption has a reason', () => {
-    expect(registryRoots.filter((root) => root in BLOCK_EXEMPT_ROOTS)).toEqual([])
-    Object.values(BLOCK_EXEMPT_ROOTS).forEach((reason) => expect(reason.trim()).not.toBe(''))
+    expect(registryRoots.filter((root) => root in exemptRoots)).toEqual([])
+    Object.values(exemptRoots).forEach((reason) => expect(reason.trim()).not.toBe(''))
   })
 
   it('refetches the places catalog and place sources after a block (#2165)', () => {

@@ -821,6 +821,19 @@ fallback. Backend blockers оформляются как `area=back` задач�
 - Navigation set: Google Maps, Apple Maps, Organic Maps, Waze, Яндекс Карты,
   Яндекс Навигатор, OpenStreetMap.
 - Travel status виден текстом: `Был здесь`, `Хочу поехать`, `Планирую`.
+- Сообщение о закрытом или неясном доступе к точке (#4357, бэкенд #4415):
+  пункт «Сообщить об изменении доступа» в «⋯» карточки точки и кнопка строки в
+  режиме списка. Пункт есть только у точек из `point_ids` ответа
+  `GET /api/travel-point-access-reports/capability/?travel_id=`; 404 или ответ не
+  по контракту скрывают его. Хозяин действия и диалог грузятся из
+  `travelPageDeferredWidgets`. Тело POST — только `schema_version`, `travel_id`,
+  `point_id`, `issue` и одно из `observed_on`/`observed_month`. Ссылку-источник
+  сервер не принимает. Отправка только после шага подтверждения; отмена не
+  делает запрос и возвращает фокус на действие точки. Гость уходит на вход с
+  `?accessReport=<id точки>` и после входа видит диалог этой точки. В аналитику
+  уходит `travel_point_access_report_sent` только с `issue`. Очередь
+  `pending_review` разбирает администратор на `/app-stats`: панель скрывается
+  при 401/403/404, решение `reviewed`/`dismissed` статью не меняет.
 
 Канонические UI-правила находятся в [docs/RULES.md](../RULES.md), map ownership —
 в [map feature map](./map.md).

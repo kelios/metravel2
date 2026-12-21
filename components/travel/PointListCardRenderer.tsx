@@ -3,6 +3,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { Platform, View } from 'react-native'
 
 import PlaceListCard from '@/components/places/PlaceListCard'
+import type { ActionChip } from '@/components/places/PlaceListCard.types'
 import { useRichMediaVisibility } from '@/components/ui/richMediaViewport'
 import { translate as i18nT } from '@/i18n'
 import { resolveTravelPointLabel } from '@/utils/travelDisplayLocation';
@@ -50,6 +51,8 @@ type PointListCardRendererProps = {
   isWebGrid?: boolean
   item: PointLike
   itemModel: ItemModel
+  /** Действия над точкой (сообщение о доступе, #4357) — пункты «⋯». */
+  menuActions?: ActionChip[]
   numColumns: number
   onCopy: (coordStr: string) => void | Promise<void>
   onOpenMap: (coordStr: string) => void | Promise<void>
@@ -80,6 +83,7 @@ const PointListCardRenderer = React.memo(function PointListCardRenderer({
   isWebGrid = false,
   item,
   itemModel,
+  menuActions,
   numColumns,
   onCopy,
   onShare,
@@ -138,6 +142,7 @@ const PointListCardRenderer = React.memo(function PointListCardRenderer({
         onShare={itemModel.onShareCoord ?? (() => onShare(item.coord))}
         mapActions={itemModel.mapActions}
         inlineActions={itemModel.inlineActions}
+        menuActions={menuActions}
         onAddPoint={itemModel.handleAddPointClick}
         addDisabled={itemModel.addDisabled}
         isAdding={itemModel.isAdding}

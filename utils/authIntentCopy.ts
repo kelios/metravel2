@@ -24,6 +24,7 @@ const INTENT_GROUPS: Record<string, AuthIntentGroup> = {
   quest: 'quest',
   'message-author': 'message-author',
   'quest-point-report': 'report',
+  'travel-point-report': 'report',
 }
 
 // Ключи — литералами: веб-компиляция переводов не принимает ключи из шаблонных строк.

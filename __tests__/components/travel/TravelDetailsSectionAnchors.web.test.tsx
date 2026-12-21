@@ -61,6 +61,11 @@ jest.mock('@/components/belkraj/belkrajAvailability', () => ({ canRenderBelkrajW
 jest.mock('@/components/belkraj/BelkrajWidget', () => () => null)
 jest.mock('@/components/travel/TravelDescription', () => () => null)
 jest.mock('@/components/travel/PointList', () => () => null)
+// #4357: the point access report host needs a QueryClient; anchors do not depend on it.
+jest.mock('@/components/travel/details/travelPageDeferredWidgets', () => ({
+  ...jest.requireActual('@/components/travel/details/travelPageDeferredWidgets'),
+  TravelPointAccessReportHost: () => null,
+}))
 jest.mock('@/components/travel/NearTravelList', () => () => null)
 jest.mock('@/components/travel/PopularTravelList', () => () => null)
 jest.mock('@/components/travel/NavigationArrows', () => () => null)

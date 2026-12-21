@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import CardActionPressable from '@/components/ui/CardActionPressable';
+import type { ActionChip } from '@/components/places/PlaceListCard.types';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import PointNavigationMenu from '@/components/navigation/PointNavigationMenu';
 import { globalFocusStyles } from '@/styles/globalFocus';
@@ -38,6 +39,8 @@ type PointListRowProps = {
   };
   imageUrl?: string;
   index: number;
+  /** Действия над точкой сверх утилит (сообщение о доступе, #4357): иконка с подписью-подсказкой. */
+  extraActions?: ActionChip[];
   /**
    * dominant_color/blurhash кадра из `media.address_images`: поля letterbox под
    * `contain`-снимком заливает цвет, а не пустой фон карточки (#1208).
@@ -59,6 +62,7 @@ const PointListRow = React.memo(function PointListRow({
   addButtonLoading,
   categoryLabel,
   colors,
+  extraActions,
   imageUrl,
   index,
   onAddPoint,
@@ -192,6 +196,21 @@ const PointListRow = React.memo(function PointListRow({
               </CardActionPressable>
             </>
           ) : null}
+
+          {extraActions?.map((action) => (
+            <CardActionPressable
+              key={action.key}
+              accessibilityLabel={action.accessibilityLabel ?? action.label}
+              onPress={action.onPress}
+              title={action.title ?? action.label}
+              style={styles.listRowIconTouchFrame}
+              testID={`travel-point-${action.key}-${point.id}`}
+            >
+              <View style={styles.listRowIconBtn} {...POINT_LIST_ICON_MARKER}>
+                <Feather name={action.icon} size={14} color={colors.textMuted} />
+              </View>
+            </CardActionPressable>
+          ))}
 
           {/* «Мои точки» — до «Навигации»: на узкой карточке переносится на вторую
               строку именно растущая «Навигация» (целиком на ширину), а не одинокая
