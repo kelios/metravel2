@@ -1,4 +1,4 @@
-import React, { Suspense, memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, RefreshControl, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -64,6 +64,12 @@ type DeferredSectionProps = {
   priority?: ProgressiveLoadConfig['priority']
   rootMargin?: string
   forceLoad?: boolean
+  preserveSsrGeometry?: 'quest' | 'weekend'
+}
+
+function ResolvedSsrSection({ children, onReady }: { children: React.ReactNode; onReady: () => void }) {
+  useEffect(onReady, [onReady])
+  return <>{children}</>
 }
 
 // The first content feed remains eager. Everything below it is mounted when it
@@ -89,6 +95,7 @@ function DeferredSection({
   priority = 'immediate',
   rootMargin = '600px 0px',
   forceLoad = false,
+  preserveSsrGeometry,
 }: DeferredSectionProps) {
   // These sections are already present in SSR. Attaching the observer ref
   // schedules an urgent state update before their lazy boundaries hydrate,
@@ -101,7 +108,24 @@ function DeferredSection({
     threshold: 0,
     disableFallbackOnWeb: priority !== 'immediate' && priority !== 'high',
   })
-  const content = forceLoad || shouldLoad ? <Suspense fallback={fallback}>{children}</Suspense> : fallback
+  // In selective hydration an unrelated urgent context update may still make
+  // React replace a ready SSR boundary with its fallback. Hold the actual
+  // server-rendered slot's height only while that fallback is present. Neither
+  // the empty/error result nor later ordinary refetches keep this boot reserve.
+  const ssrSlot = useRef<HTMLElement | null>(null)
+  const measureSsr = useCallback((node: unknown) => {
+    if (!(node instanceof HTMLElement)) { ssrSlot.current = null; return }
+    ssrSlot.current = node
+    const marker = preserveSsrGeometry === 'quest' ? '[data-home-quest-promo]' : '[data-home-showcase]'
+    if (!node.querySelector(marker)) return
+    const height = node.getBoundingClientRect().height
+    if (height > 0) node.style.setProperty('--home-ssr-measured-height', `${height}px`)
+  }, [preserveSsrGeometry])
+  const clearSsr = useCallback(() => { ssrSlot.current?.style.removeProperty('--home-ssr-measured-height') }, [])
+  const preserve = IS_WEB && eagerWeb && !!preserveSsrGeometry
+  const pendingContent = preserve ? <View {...webDataSetProps({ homeSsrFallback: true })}>{fallback}</View> : fallback
+  const resolvedContent = preserve ? <ResolvedSsrSection onReady={clearSsr}>{children}</ResolvedSsrSection> : children
+  const content = forceLoad || shouldLoad ? <Suspense fallback={pendingContent}>{resolvedContent}</Suspense> : pendingContent
   const wrapped = container ? (
     <ResponsiveContainer
       maxWidth={container.maxWidth ?? 'xl'}
@@ -116,7 +140,7 @@ function DeferredSection({
 
   return (
     <View
-      ref={eagerWeb ? undefined : setElementRef}
+      ref={preserve ? measureSsr : eagerWeb ? undefined : setElementRef}
       style={{ marginTop: marginTop as DimensionValue,
         ...(Platform.OS === 'web' && minHeight ? { minHeight: minHeight as DimensionValue } : {}) }}
     >
@@ -282,11 +306,12 @@ function Home() {
         fallback={null}
         priority="high"
         forceLoad={responsiveHome}
+        preserveSsrGeometry={responsiveHome ? 'quest' : undefined}
       >
         <HomeQuestsPromoSection enabled={isFocused} />
       </DeferredSection>
 
-      <DeferredSection marginTop={sectionGap('weekends')} minHeight={sectionHeight('weekends', 520, 560)} container={{}} fallback={<SectionSkeleton />}>
+      <DeferredSection marginTop={sectionGap('weekends')} minHeight={sectionHeight('weekends', 520, 560)} container={{}} fallback={<SectionSkeleton />} preserveSsrGeometry={responsiveHome ? 'weekend' : undefined}>
         <HomeWeekendRoutesSection enabled={isFocused} />
       </DeferredSection>
 

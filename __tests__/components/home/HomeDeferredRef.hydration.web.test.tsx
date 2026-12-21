@@ -8,6 +8,7 @@ let Home: React.ComponentType
 let clientPending = false
 let chunk: Promise<void>
 let setAuthReady: (ready: boolean) => void
+let bumpTheme: () => void
 
 beforeAll(() => {
   jest.resetModules()
@@ -21,7 +22,12 @@ beforeAll(() => {
     setAuthReady = (authReady) => store.setState({ authReady });
     return { useAuth: (selector = (state: unknown) => state) => store(useShallow(selector)) };
   })
-  jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => require('@/constants/designSystem').getThemedColors(false) }))
+  jest.doMock('@/hooks/useTheme', () => {
+    const { create } = require('zustand');
+    const store = create(() => ({ revision: 0 }));
+    bumpTheme = () => store.setState((s: { revision: number }) => ({ revision: s.revision + 1 }));
+    return { useThemedColors: () => { store(); return require('@/constants/designSystem').getThemedColors(false) } };
+  })
   jest.doMock('@/components/ui/SkeletonLoader', () => ({ SkeletonLoader: () => null }))
   jest.doMock('@/components/layout', () => ({ ResponsiveContainer: ({ children }: { children: React.ReactNode }) => createElement('div', null, children), ResponsiveStack: ({ children }: { children: React.ReactNode }) => createElement('div', null, children) }))
   jest.doMock('@/components/common/ContributionBanner', () => () => null)
@@ -39,7 +45,7 @@ beforeAll(() => {
   jest.doMock('@/components/home/homeDeferredSections', () => {
     const section = (name: string) => () => {
       if (clientPending) throw chunk
-      return createElement('div', { 'data-testid': name }, 'Ready')
+      return createElement('div', { 'data-testid': name, [name === 'quests-ready' ? 'data-home-quest-promo' : 'data-home-showcase']: true }, 'Ready')
     }
     const empty = () => null
     return {
@@ -81,6 +87,38 @@ it('keeps already-loaded weekend and forced SSR quest DOM during selective hydra
     expect(container.querySelector('[data-testid="quests-ready"]')).toBe(quest)
   } finally {
     if (root) await act(async () => root.unmount())
+    container.remove()
+    clientPending = false
+  }
+})
+
+
+it('holds the measured SSR geometry only during a fallback and releases on resolved content', async () => {
+  clientPending = false
+  let resolve!: () => void
+  chunk = new Promise<void>(r => { resolve = r })
+  const container = document.createElement('div')
+  container.innerHTML = renderToString(createElement(Home))
+  document.body.appendChild(container)
+  const quest = container.querySelector('[data-testid="quests-ready"]')!
+  const weekend = container.querySelector('[data-testid="weekends-ready"]')!
+  const slots = [quest, weekend].map(node => node.closest<HTMLElement>('[style*="min-height"]')!)
+  const rects = slots.map((slot, index) => jest.spyOn(slot, 'getBoundingClientRect').mockReturnValue({ height: index ? 1761.7 : 876 } as DOMRect))
+  clientPending = true
+  let root!: ReturnType<typeof hydrateRoot>
+  try {
+    await act(async () => { root = hydrateRoot(container, createElement(Home)) })
+    expect(slots.map(slot => slot.style.getPropertyValue('--home-ssr-measured-height'))).toEqual(['876px', '1761.7px'])
+    // Force an unrelated urgent ancestor update, even after guest-auth is stable.
+    await act(async () => { bumpTheme() })
+    expect(slots.map(slot => !!slot.querySelector('[data-home-ssr-fallback]'))).toEqual([true, true])
+    expect(slots.map(slot => slot.style.getPropertyValue('--home-ssr-measured-height'))).toEqual(['876px', '1761.7px'])
+    await act(async () => { clientPending = false; resolve(); await chunk })
+    expect(slots.map(slot => !!slot.querySelector('[data-home-ssr-fallback]'))).toEqual([false, false])
+    expect(slots.map(slot => slot.style.getPropertyValue('--home-ssr-measured-height'))).toEqual(['', ''])
+  } finally {
+    if (root) await act(async () => root.unmount())
+    rects.forEach(spy => spy.mockRestore())
     container.remove()
     clientPending = false
   }

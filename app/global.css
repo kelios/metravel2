@@ -1979,6 +1979,8 @@ html[data-season] [data-header-logo-travel] {
 }
 
 
+/* Only an actual measured SSR slot during its selective-hydration fallback. */
+[data-home-runtime-layout] [style*="--home-ssr-measured-height"]:has([data-home-ssr-fallback]){min-height:var(--home-ssr-measured-height)!important}
 /* ResponsiveContainer tokens and HomeInspirationSection styles before hydration. */
 @media(max-width:359.98px){[data-home-runtime-layout] [data-home-deferred-container],[data-home-runtime-layout] [data-home-deferred-skeleton]{box-sizing:border-box!important;padding-inline:8px!important;padding-block:4px!important}}
 @media(min-width:360px) and (max-width:767.98px){[data-home-runtime-layout] [data-home-deferred-container],[data-home-runtime-layout] [data-home-deferred-skeleton]{box-sizing:border-box!important;padding-inline:16px!important;padding-block:8px!important}}

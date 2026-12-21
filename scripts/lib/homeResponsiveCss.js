@@ -101,6 +101,8 @@ ${hero} [data-home-popular-see-all]{display:flex!important;min-height:44px!impor
 }
 
 
+/* Only an actual measured SSR slot during its selective-hydration fallback. */
+${runtime} [style*="--home-ssr-measured-height"]:has([data-home-ssr-fallback]){min-height:var(--home-ssr-measured-height)!important}
 /* ResponsiveContainer tokens and HomeInspirationSection styles before hydration. */
 @media(max-width:359.98px){${deferredContainer},${deferredSkeleton}{box-sizing:border-box!important;padding-inline:8px!important;padding-block:4px!important}}
 @media(min-width:360px) and (max-width:767.98px){${deferredContainer},${deferredSkeleton}{box-sizing:border-box!important;padding-inline:16px!important;padding-block:8px!important}}
