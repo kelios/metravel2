@@ -22,6 +22,7 @@ export interface UseTravelDetailsNavigationReturn {
   scrollRef: RefObject<unknown>
   activeSection: string
   setActiveSection: (section: string) => void
+  cancelNativeScroll: () => void
   forceOpenKey: string | null
 }
 
@@ -57,7 +58,7 @@ export function useTravelDetailsNavigation({
   slug,
   startTransition: _startTransition,
 }: UseTravelDetailsNavigationArgs): UseTravelDetailsNavigationReturn {
-  const { anchors: rawAnchors, scrollTo, scrollRef } = useScrollNavigation()
+  const { anchors: rawAnchors, scrollTo, scrollRef, cancelNativeScroll } = useScrollNavigation()
   const anchors = rawAnchors as AnchorsMap
 
   const [scrollRootEl, setScrollRootEl] = useState<HTMLElement | null>(null)
@@ -304,8 +305,9 @@ export function useTravelDetailsNavigation({
       // Wrapping this update in a transition can retain the previous skeleton
       // while the newly requested chunk suspends, leaving the section stranded.
       setForceOpenKey(key)
+      if (Platform.OS !== 'web') scrollTo(key)
     },
-    []
+    [scrollTo]
   )
 
   useEffect(() => () => stopPermalink.current?.(), [slug])
@@ -342,7 +344,7 @@ export function useTravelDetailsNavigation({
   }, [findScrollableContainer, readScrollNode])
 
   useEffect(() => {
-    if (!forceOpenKey || permalinkSkip.current === forceOpenKey) return
+    if (Platform.OS !== 'web' || !forceOpenKey || permalinkSkip.current === forceOpenKey) return
 
     // When sections mount lazily, the first scrollTo can miss.
     // Retry with small intervals until DOM/layout is ready.
@@ -435,6 +437,7 @@ export function useTravelDetailsNavigation({
     // transaction: availability retries must never undo subsequent input.
     setActiveSection('gallery')
     if (Platform.OS !== 'web') {
+      cancelNativeScroll?.()
       scrollRef.current?.scrollTo({ y: 0, animated: false })
       return undefined
     }
@@ -494,7 +497,7 @@ export function useTravelDetailsNavigation({
       })
     }
     return cancel
-  }, [readScrollNode, resetWebScrollTop, scrollRef, setActiveSection, slug])
+  }, [readScrollNode, resetWebScrollTop, scrollRef, setActiveSection, slug, cancelNativeScroll])
 
   const scrollToArticleChoice = useCallback((id: string, target: RefObject<ViewInstance | null>) => {
     setForceOpenKey(null)
@@ -510,5 +513,6 @@ export function useTravelDetailsNavigation({
     activeSection,
     setActiveSection,
     forceOpenKey,
-  }), [anchors, scrollTo, scrollToArticleChoice, handleSectionOpen, scrollRef, activeSection, setActiveSection, forceOpenKey])
+    cancelNativeScroll,
+  }), [anchors, scrollTo, scrollToArticleChoice, handleSectionOpen, scrollRef, activeSection, setActiveSection, forceOpenKey, cancelNativeScroll])
 }

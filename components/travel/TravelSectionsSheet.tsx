@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { DeviceEventEmitter, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 import Feather from '@expo/vector-icons/Feather';
 import type { TravelSectionLink } from "@/components/travel/sectionLinks"
 import { useThemedColors } from "@/hooks/useTheme" // ✅ РЕДИЗАЙН: Темная тема
@@ -52,10 +52,8 @@ const getGroupKey = (key: string): GroupKey => {
 const requestSectionOpen = (key: string) => {
   if (Platform.OS === "web" && typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("open-section", { detail: { key } }))
-    return
   }
-
-  DeviceEventEmitter.emit("open-section", key)
+  // Native onNavigate already owns the section transaction.
 }
 
 const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate, testID }) => {

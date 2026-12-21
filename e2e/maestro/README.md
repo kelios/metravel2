@@ -64,10 +64,13 @@ add `--dev-client` deliberately; Android also needs an already configured
 | `recommendations` | Android | Seeded signed-in test account with favorites/history; both shelf headings visible |
 
 Selectors currently require RU. Production data ordering is not a fixture:
-quest-regression needs the named Gomel review quest and Krakow dragon route
-(9 points / 6 tasks) on the selected API. Seed equivalent local fixture data
-before the run. Missing fixture data is a failed precondition, not permission
-to switch silently to production or to remove an assertion.
+quest-regression requires at least one publicly reviewed quest (selected by a
+visible review-chip testID, independently of catalogue rank) and the currently
+published Krakow Dragon route with 11 map points, 8 required tasks, 2 optional
+points, one start and one finish (#4453, verified 2026-12-21). Seed equivalent
+local fixture data before the run. Missing or changed fixture data is a failed
+precondition: verify the current publication contract before changing the exact
+assertions, never silently switch APIs or remove an assertion.
 
 ## Budgets, evidence and coverage
 

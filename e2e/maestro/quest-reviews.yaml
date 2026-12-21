@@ -2,10 +2,9 @@
 # Регрессия, которую ловит: кнопка отзывов вела на старт квеста (web-хеш на native).
 #
 # После сортировки «Популярные» (#1790) квесты с отзывами не попадают на первый
-# экран, а чип рисуется только при ratingCount > 0 (#1792). Сценарий адресует
-# конкретный квест через срез «Квесты с отзывами» (лист «Выбрать город»), а не
-# первую карточку каталога. Поиск по названию не используется: Maestro на Android
-# не вводит кириллицу (`inputText` → «Unicode character input is not supported»).
+# экран, а чип рисуется только при ratingCount > 0 (#1792). Сценарий выбирает
+# доступный чип отзыва по testID внутри среза «Квесты с отзывами», не утверждая
+# фиксированный заголовок или порядок живых опубликованных карточек (#4453).
 # Гостевой прогон: вкладка «Профиль» показывает гостевой prompt (guest-account-prompt-login) до любого
 # действия (на главной у гостя кнопки «Войти» нет — только «Открыть меню»),
 # прогресс аккаунта не трогаем.
@@ -23,10 +22,14 @@ appId: by.metravel.app
 # accessibilityLabel строки среза: «Квесты с отзывами, N квестов»
 - tapOn:
     text: "Квесты с отзывами.*"
-- assertVisible: "Квест по Гомелю: дворец Румянцевых и Паскевичей"
-# Компактный чип отзывов (accessibilityLabel "Посмотреть отзывы: N отзыв")
+- extendedWaitUntil:
+    visible:
+      id: "^quest-card-reviews-.+$"
+    timeout: 15000
+# Только настоящий видимый чип отзыва, независимо от ранга карточки.
 - tapOn:
-    text: "Посмотреть отзывы.*"
+    id: "^quest-card-reviews-.+$"
+    index: 0
 - assertVisible: "Отзывы о квесте"
 - extendedWaitUntil:
     notVisible:
@@ -34,15 +37,26 @@ appId: by.metravel.app
     timeout: 15000
 - assertNotVisible:
     id: "quest-reviews-error"
+- assertVisible:
+    id: "^quest-review-item-.+$"
 # Закрыть модалку крестиком (testID quest-reviews-close), затем убедиться, что закрылась
 - tapOn:
     id: "quest-reviews-close"
 - assertNotVisible: "Отзывы о квесте"
 # Reopening catches stale native Modal/backdrop state after the first dismissal.
 - tapOn:
-    text: "Посмотреть отзывы.*"
+    id: "^quest-card-reviews-.+$"
+    index: 0
 - assertVisible:
     id: "quest-reviews-modal"
+- extendedWaitUntil:
+    notVisible:
+      id: "quest-reviews-loading"
+    timeout: 15000
+- assertNotVisible:
+    id: "quest-reviews-error"
+- assertVisible:
+    id: "^quest-review-item-.+$"
 - tapOn:
     id: "quest-reviews-close"
 - assertNotVisible:

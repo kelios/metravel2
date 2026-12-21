@@ -139,6 +139,7 @@ type TravelDetailsCriticalShellProps = {
   scrollViewStyle: StyleProp<ViewStyle>;
   scrollEventHandler: ScrollViewProps['onScroll'];
   nativeScrollDepthHandler?: ScrollViewProps['onMomentumScrollEnd'];
+  cancelNativeScroll?: () => void;
   handleContentSizeChange: (width: number, height: number) => void;
   handleLayout: (event: LayoutChangeEvent) => void;
   contentHorizontalPadding: number;
@@ -174,6 +175,7 @@ export default function TravelDetailsCriticalShell({
   scrollViewStyle,
   scrollEventHandler,
   nativeScrollDepthHandler,
+  cancelNativeScroll,
   handleContentSizeChange,
   handleLayout,
   contentHorizontalPadding,
@@ -478,6 +480,8 @@ export default function TravelDetailsCriticalShell({
             contentContainerStyle={scrollContentStyle}
             keyboardShouldPersistTaps="handled"
             onScroll={scrollEventHandler}
+            onTouchStart={Platform.OS !== 'web' ? cancelNativeScroll : undefined}
+            onScrollBeginDrag={Platform.OS !== 'web' ? cancelNativeScroll : undefined}
             onScrollEndDrag={nativeScrollDepthHandler}
             onMomentumScrollEnd={nativeScrollDepthHandler}
             scrollEventThrottle={Platform.OS === 'web' ? 64 : 48}

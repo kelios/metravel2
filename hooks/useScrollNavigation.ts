@@ -52,6 +52,7 @@ export interface UseScrollNavigationReturn {
   anchors: Record<string, React.RefObject<ViewInstance | null>>;
   scrollTo: (key: string, nativeTarget?: React.RefObject<ViewInstance | null>) => void;
   scrollRef: React.RefObject<ScrollViewInstance | null>;
+  cancelNativeScroll: () => void;
 }
 
 const SECTION_KEYS = [
@@ -95,6 +96,13 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
       latestNativeRequest.current += 1;
       Object.values(pending).forEach((timers) => timers.forEach(clearTimeout));
     };
+  }, []);
+
+  const cancelNativeScroll = useCallback(() => {
+    if (Platform.OS === 'web') return;
+    latestNativeRequest.current += 1;
+    Object.values(pendingRetriesRef.current).forEach((timers) => timers.forEach(clearTimeout));
+    Object.keys(pendingRetriesRef.current).forEach((key) => delete pendingRetriesRef.current[key]);
   }, []);
 
   // ✅ АРХИТЕКТУРА: Создаем anchors объект из списка ключей
@@ -298,7 +306,7 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
         return;
       }
 
-      const tryScrollNative = (k: string, onMeasured: () => boolean): boolean => {
+      const tryScrollNative = (k: string, onMeasured: (y: number) => boolean): boolean => {
         const anchor = nativeTarget ?? anchors[k];
         const scrollTarget = scrollRef.current as
           | (ScrollViewInstance & { getNativeScrollRef?: () => unknown })
@@ -325,9 +333,10 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
           anchorNode.measureLayout(
             relativeRef as never,
             (_x: number, y: number) => {
-              if (!onMeasured()) return;
+              const offset = Math.max(0, Math.round(y - NATIVE_STICKY_SECTION_OFFSET));
+              if (!onMeasured(offset)) return;
               scrollRef.current?.scrollTo({
-                y: Math.max(0, Math.round(y - NATIVE_STICKY_SECTION_OFFSET)),
+                y: offset,
                 animated: true,
               });
             },
@@ -347,32 +356,44 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
       // одноразовый scrollTo молча ничего не делает. Ретраим, пока секция не
       // смонтируется и не измерится — иначе тап по липкой навигации к «Точкам»/
       // «Карте маршрута» не приводит к скроллу.
-      const MAX_ATTEMPTS = 20;
-      const INTERVAL_MS = 120;
       const request = ++latestNativeRequest.current;
-      let didMeasure = false;
-      const markMeasured = () => {
-        if (didMeasure || request !== latestNativeRequest.current) return false;
-        didMeasure = true;
-        clearPending(key);
-        return true;
+      // A lazy map/points anchor can measure successfully BEFORE excursions or
+      // preceding content finishes expanding. Recheck that particular target
+      // for a bounded window, but never scroll again if its offset is unchanged.
+      const recheckLayout = ['map', 'points', 'excursions'].includes(key);
+      const deadline = Date.now() + (recheckLayout ? 6100 : 2500);
+      let lastOffset: number | null = null;
+      let measurement = 0;
+      let latestCompletedMeasurement = 0;
+      const attempt = () => {
+        const seq = ++measurement;
+        tryScrollNative(key, (offset) => {
+          if (request !== latestNativeRequest.current || Date.now() > deadline || seq < latestCompletedMeasurement) return false;
+          // Ordinary sections retain the old first-success contract, including
+          // measurements already queued when the first success clears timers.
+          if (!recheckLayout && lastOffset !== null) return false;
+          latestCompletedMeasurement = seq;
+          if (lastOffset === offset) return false;
+          lastOffset = offset;
+          if (!recheckLayout) clearPending(key);
+          return true;
+        });
       };
 
       Object.keys(pendingRetriesRef.current).forEach(clearPending);
       pendingRetriesRef.current[key] = [];
-      tryScrollNative(key, markMeasured);
-      if (didMeasure) return;
+      attempt();
+      if (lastOffset !== null && !recheckLayout) return;
 
-      for (let i = 1; i <= MAX_ATTEMPTS; i += 1) {
+      const delays = Array.from({ length: 20 }, (_, i) => (i + 1) * 120);
+      if (recheckLayout) delays.push(3000, 3600, 4800, 6000);
+      delays.forEach((delay, i) => {
         const t = setTimeout(() => {
-          if (didMeasure) return;
-          tryScrollNative(key, markMeasured);
-          if (didMeasure || i === MAX_ATTEMPTS) {
-            clearPending(key);
-          }
-        }, i * INTERVAL_MS);
+          if (lastOffset === null || (recheckLayout && delay % 600 === 0)) attempt();
+          if (i === delays.length - 1) clearPending(key);
+        }, delay);
         pendingRetriesRef.current[key]!.push(t);
-      }
+      });
     },
     [anchors]
   );
@@ -381,5 +402,6 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
     anchors,
     scrollTo,
     scrollRef,
-  }), [anchors, scrollTo, scrollRef]);
+    cancelNativeScroll,
+  }), [anchors, scrollTo, scrollRef, cancelNativeScroll]);
 }

@@ -122,6 +122,31 @@ describe('useTravelDetailsNavigation', () => {
     expect(scrollTo).toHaveBeenCalledWith('comments')
   })
 
+  it('starts one native transaction per section request and cancels it when the article changes', async () => {
+    Platform.OS = 'android'
+    const scrollTo = jest.fn()
+    const cancelNativeScroll = jest.fn()
+    const scrollRef = { current: { scrollTo: jest.fn() } }
+    useScrollNavigation.mockReturnValue({ anchors: { map: { current: null } }, scrollTo, scrollRef, cancelNativeScroll })
+    const setActiveSection = jest.fn()
+    useActiveSection.mockReturnValue({ activeSection: 'gallery', setActiveSection })
+    const startTransition = (callback: () => void) => callback()
+    const { result, rerender } = await renderHook(
+      ({ slug }) => useTravelDetailsNavigation({ headerOffset: 72, slug, startTransition }),
+      { initialProps: { slug: 'krakow' } },
+    )
+    await act(() => result.current.openSection('map'))
+    expect(result.current.forceOpenKey).toBe('map')
+    await act(() => jest.advanceTimersByTime(1000))
+    expect(scrollTo.mock.calls).toEqual([['map']])
+    await act(() => result.current.openSection('map'))
+    expect(scrollTo.mock.calls).toEqual([['map'], ['map']])
+    const before = cancelNativeScroll.mock.calls.length
+    await rerender({ slug: 'other-article' })
+    expect(cancelNativeScroll.mock.calls.length).toBeGreaterThan(before)
+    expect(scrollRef.current.scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false })
+  })
+
   it('uses scrollRef node as scrollRoot when it can scroll by size (regression)', async () => {
     const scrollNode: any = {
       scrollHeight: 1000,

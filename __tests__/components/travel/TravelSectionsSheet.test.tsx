@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
+import { DeviceEventEmitter, Platform } from 'react-native'
 
 import TravelSectionsSheet from '@/components/travel/TravelSectionsSheet'
 import { useTravelSectionsStore } from '@/stores/travelSectionsStore'
@@ -33,6 +34,25 @@ describe('TravelSectionsSheet', () => {
       expect(onNavigate).toHaveBeenCalledWith('map')
       expect(queryByTestId('travel-sections-sheet')).toBeNull()
     })
+  })
+
+  it('delegates native section navigation exactly once without an event bridge duplicate', async () => {
+    const oldPlatform = Platform.OS
+    Platform.OS = 'android'
+    const emit = jest.spyOn(DeviceEventEmitter, 'emit')
+    const onNavigate = jest.fn()
+    try {
+      const { getByTestId } = await render(
+        <TravelSectionsSheet links={links} activeSection="gallery" onNavigate={onNavigate} />
+      )
+      await fireEvent.press(getByTestId('travel-sections-trigger'))
+      await fireEvent.press(getByTestId('travel-sections-item-map'))
+      expect(onNavigate.mock.calls).toEqual([['map']])
+      expect(emit).not.toHaveBeenCalledWith('open-section', 'map')
+    } finally {
+      emit.mockRestore()
+      Platform.OS = oldPlatform
+    }
   })
 
   it('opens on a header request and does not re-open itself on a later mount', async () => {

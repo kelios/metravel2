@@ -185,6 +185,26 @@ describe('CompactSideBarTravel', () => {
     expect(onNavigate).toHaveBeenCalledWith('gallery');
   });
 
+  it('delegates native section navigation once without another open-section event', async () => {
+    const RN = require('react-native');
+    const prevOS = RN.Platform.OS;
+    RN.Platform.OS = 'android';
+    const emit = jest.spyOn(RN.DeviceEventEmitter, 'emit');
+    const onNavigate = jest.fn();
+    try {
+      const travel = createMockTravel({ gallery: [{ id: 1, url: 'test.jpg' }] } as any);
+      const { getByText } = await render(
+        <CompactSideBarTravel {...defaultProps} travel={travel} onNavigate={onNavigate} />
+      );
+      await fireEvent.press(getByText('Галерея'));
+      expect(onNavigate.mock.calls).toEqual([['gallery']]);
+      expect(emit).not.toHaveBeenCalledWith('open-section', 'gallery');
+    } finally {
+      emit.mockRestore();
+      RN.Platform.OS = prevOS;
+    }
+  });
+
   it('dispatches open-section event on web and calls onNavigate', async () => {
     const RN = require('react-native');
     const prevOS = RN.Platform.OS;

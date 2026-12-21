@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Animated, DeviceEventEmitter, Platform } from 'react-native'
+import { Animated, Platform } from 'react-native'
 
 import { buildTravelSectionLinks } from '@/components/travel/sectionLinks'
 import { useAiSimilarAvailability } from '@/hooks/useAiSimilarAvailability'
@@ -167,20 +167,14 @@ export function useTravelDetailsContainerViewModel({
       }
       setActiveSection(key)
       openSection(key)
-      // Lazy sections (map/points/excursions/near/popular/comments) may not be
-      // mounted yet when the sticky sub-nav is tapped. A one-shot scrollTo then
-      // silently no-ops — on native the anchor ref is still null, on web the
-      // `[data-section-key]` element does not exist for the retry DOM lookup to
-      // find. Emitting `open-section` forces the section to mount (forceOpenKey)
-      // so the mount-aware scroll retry can land on it.
+      // Native openSection owns mounting and its one cancellable scroll request.
+      // Web retains the event bridge and explicit scroll for DOM/hash navigation.
       if (Platform.OS === 'web') {
         if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
           window.dispatchEvent(new CustomEvent('open-section', { detail: { key } }))
         }
-      } else {
-        DeviceEventEmitter.emit('open-section', key)
+        scrollTo(key)
       }
-      scrollTo(key)
       if (isMobile) closeMenu()
     },
     [analyticsTravelId, scrollTo, isMobile, closeMenu, openSection, setActiveSection]

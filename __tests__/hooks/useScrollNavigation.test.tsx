@@ -228,6 +228,91 @@ describe('useScrollNavigation', () => {
     expect(result.current.anchors['travel-answer-river']).toBeUndefined()
   })
 
+  it('re-aligns a measured map after the preceding lazy layout grows, without repeat jumps', async () => {
+    jest.useFakeTimers();
+    const { result } = await renderHook(() => useScrollNavigation());
+    const scrollTo = jest.fn();
+    const nativeScrollRef = {};
+    Object.assign(result.current.scrollRef, { current: { scrollTo, getNativeScrollRef: () => nativeScrollRef } });
+    let targetY = 360;
+    Object.assign(result.current.anchors.map, { current: {
+      measureLayout: (_relativeTo: unknown, finish: (x: number, y: number) => void) => finish(0, targetY),
+    } });
+
+    await act(() => result.current.scrollTo('map'));
+    expect(scrollTo.mock.calls).toEqual([[{ y: 204, animated: true }]]);
+    await act(() => jest.advanceTimersByTime(1800));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    targetY = 960;
+    await act(() => jest.advanceTimersByTime(600));
+    expect(scrollTo.mock.calls).toEqual([[{ y: 204, animated: true }], [{ y: 804, animated: true }]]);
+    await act(() => jest.advanceTimersByTime(3600));
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    targetY = 1080;
+    await act(() => jest.advanceTimersByTime(6000));
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    jest.useRealTimers();
+  });
+
+  it('cancels a pending native map correction on reader input, including a queued native measurement', async () => {
+    jest.useFakeTimers();
+    const { result } = await renderHook(() => useScrollNavigation());
+    const scrollTo = jest.fn();
+    Object.assign(result.current.scrollRef, { current: { scrollTo } });
+    let finishMeasure: (x: number, y: number) => void = () => {};
+    Object.assign(result.current.anchors.map, { current: {
+      measureLayout: (_relativeTo: unknown, finish: typeof finishMeasure) => { finishMeasure = finish; },
+    } });
+    await act(() => result.current.scrollTo('map'));
+    await act(() => finishMeasure(0, 360));
+    await act(() => jest.advanceTimersByTime(600));
+    await act(() => {
+      result.current.cancelNativeScroll();
+      finishMeasure(0, 960);
+      jest.advanceTimersByTime(6000);
+    });
+    expect(scrollTo.mock.calls).toEqual([[{ y: 204, animated: true }]]);
+    jest.useRealTimers();
+  });
+
+  it('accepts only the first successful queued native measurement for ordinary sections', async () => {
+    jest.useFakeTimers();
+    const { result } = await renderHook(() => useScrollNavigation());
+    const scrollTo = jest.fn();
+    Object.assign(result.current.scrollRef, { current: { scrollTo } });
+    const measurements: Array<(x: number, y: number) => void> = [];
+    Object.assign(result.current.anchors.description, { current: {
+      measureLayout: (_relativeTo: unknown, finish: (x: number, y: number) => void) => measurements.push(finish),
+    } });
+    await act(() => result.current.scrollTo('description'));
+    await act(() => jest.advanceTimersByTime(120));
+    expect(measurements).toHaveLength(2);
+    await act(() => measurements[0](0, 360));
+    await act(() => measurements[1](0, 960));
+    expect(scrollTo.mock.calls).toEqual([[{ y: 204, animated: true }]]);
+    jest.useRealTimers();
+  });
+
+  it('lets a newer native jump supersede all delayed layout corrections', async () => {
+    jest.useFakeTimers();
+    const { result } = await renderHook(() => useScrollNavigation());
+    const scrollTo = jest.fn();
+    Object.assign(result.current.scrollRef, { current: { scrollTo } });
+    let mapY = 360;
+    Object.assign(result.current.anchors.map, { current: {
+      measureLayout: (_relativeTo: unknown, finish: (x: number, y: number) => void) => finish(0, mapY),
+    } });
+    Object.assign(result.current.anchors.description, { current: {
+      measureLayout: (_relativeTo: unknown, finish: (x: number, y: number) => void) => finish(0, 200),
+    } });
+    await act(() => result.current.scrollTo('map'));
+    await act(() => result.current.scrollTo('description'));
+    mapY = 960;
+    await act(() => jest.advanceTimersByTime(6000));
+    expect(scrollTo.mock.calls).toEqual([[{ y: 204, animated: true }], [{ y: 44, animated: true }]]);
+    jest.useRealTimers();
+  });
+
   it('does nothing when anchor or scrollRef is missing', async () => {
     jest.useFakeTimers();
     const { result } = await renderHook(() => useScrollNavigation());

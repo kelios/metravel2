@@ -163,7 +163,7 @@ export default function TravelDetailsContainer() {
     travel,
   } = data
   const { contentHorizontalPadding, sideMenuPlatformStyles } = layout
-  const { activeSection, anchors, forceOpenKey, openSection, scrollRef, scrollTo, scrollToArticleChoice, setActiveSection } =
+  const { activeSection, anchors, cancelNativeScroll, forceOpenKey, openSection, scrollRef, scrollTo, scrollToArticleChoice, setActiveSection } =
     travelNavigation
   const {
     lcpLoaded,
@@ -458,6 +458,7 @@ export default function TravelDetailsContainer() {
           scrollViewStyle={scrollViewStyle}
           scrollEventHandler={scrollEventHandler}
           nativeScrollDepthHandler={nativeScrollDepthHandler}
+          cancelNativeScroll={cancelNativeScroll}
           handleContentSizeChange={handleContentSizeChange}
           handleLayout={handleLayout}
           contentHorizontalPadding={contentHorizontalPadding}

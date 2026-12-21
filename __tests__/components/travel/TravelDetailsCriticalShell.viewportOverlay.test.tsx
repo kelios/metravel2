@@ -6,7 +6,7 @@
  */
 import React from 'react'
 import { Animated, Platform, Text } from 'react-native'
-import { render, screen, within } from '@testing-library/react-native'
+import { fireEvent, render, screen, within } from '@testing-library/react-native'
 
 jest.mock('@/components/travel/CompactSideBarTravel', () => () => null)
 jest.mock('@/components/travel/details/TravelDetailsSkeletonOverlay', () => () => null)
@@ -34,6 +34,7 @@ describe('TravelDetailsCriticalShell viewport overlay (#2118)', () => {
   })
 
   it('mounts the viewport chrome outside the scroll content and passes touches through', async () => {
+    const cancelNativeScroll = jest.fn()
     await render(
       <TravelDetailsCriticalShell
         travel={{ id: 1, name: 'Тропа ведьм' } as any}
@@ -46,6 +47,7 @@ describe('TravelDetailsCriticalShell viewport overlay (#2118)', () => {
         scrollRef={{ current: null }}
         scrollViewStyle={{}}
         scrollEventHandler={() => {}}
+        cancelNativeScroll={cancelNativeScroll}
         handleContentSizeChange={() => {}}
         handleLayout={() => {}}
         contentHorizontalPadding={16}
@@ -68,6 +70,9 @@ describe('TravelDetailsCriticalShell viewport overlay (#2118)', () => {
     )
 
     const scroll = screen.getByTestId('travel-details-scroll')
+    await fireEvent(scroll, 'touchStart')
+    await fireEvent(scroll, 'scrollBeginDrag')
+    expect(cancelNativeScroll).toHaveBeenCalledTimes(2)
     expect(within(scroll).getByTestId('scroll-layer')).toBeTruthy()
     expect(within(scroll).queryByTestId('viewport-layer')).toBeNull()
 

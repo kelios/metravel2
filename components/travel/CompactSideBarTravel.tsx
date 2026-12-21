@@ -197,7 +197,8 @@ function CompactSideBarTravel({
           window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
         } catch { /* The section stays reachable when history is unavailable. */ }
       }
-      emitOpenSection(key, Boolean(permalink))
+      // Preserve the web permalink bridge; native onNavigate owns the scroll.
+      if (Platform.OS === 'web') emitOpenSection(key, Boolean(permalink))
       try {
         onNavigate(key)
       } catch {
