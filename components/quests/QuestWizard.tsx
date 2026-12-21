@@ -972,6 +972,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             city={city}
             title={title}
             enabled={!showFinaleOnly && Boolean(currentStep)}
+            introActive={stepCardVisible && introActive}
           >
             {/* Левая колонка: шаги + карта + финал */}
             <View>

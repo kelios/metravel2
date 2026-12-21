@@ -18,7 +18,7 @@ import { useQuestPlayersCount } from '@/hooks/useQuestPlayersCount';
 
 import QuestCard from './QuestCard';
 import { QuestsCountPlaceholder, QuestsGridSkeleton } from './QuestsCatalogPlaceholders';
-import { ALL_QUESTS_ID, COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, REVIEWED_FILTER_ID, UNCOMPLETED_FILTER_ID, countQuestCompletions, parseThemeSelectionId } from './QuestsScreen.helpers';
+import { ALL_QUESTS_ID, COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, countQuestCompletions, getQuestCatalogHeading, parseThemeSelectionId } from './QuestsScreen.helpers';
 import { getQuestLocationQuality, type QuestCatalogLocation } from './QuestsScreen.helpers';
 import { getQuestThemeById } from '@/utils/questThemes';
 import QuestsMobileToolbar, { QuestFilterToolbarActions } from './QuestsMobileToolbar';
@@ -336,31 +336,10 @@ function QuestsContentPanel({
     );
 
     const selectedTheme = getQuestThemeById(parseThemeSelectionId(selectedCityId));
-    const contentTitleText = searchActive
-            ? searchApproximate
-                ? i18nT('quests:screens.tabs.QuestsContentPanel.searchApproximateTitle')
-                : i18nT('quests:screens.tabs.QuestsContentPanel.rezultaty_poiska_5ebb750c')
-            : isMapAreaActive
-                ? i18nT('quests:screens.tabs.QuestsContentPanel.kvesty_v_etoy_oblasti_f59f59da')
-                : selectedCityId === nearbyId
-                    ? i18nT('quests:screens.tabs.QuestsContentPanel.kvesty_poblizosti_02dcd1cf')
-                    : selectedCityId === kidsFilterId
-                        ? i18nT('quests:screens.tabs.QuestsContentPanel.kvesty_dlya_detey_fbda5ab0')
-                        : selectedCityId === bikeFilterId
-                            ? i18nT('quests:screens.tabs.QuestsContentPanel.veloTitle')
-                        : selectedTheme
-                            ? selectedTheme.label
-                            : selectedCityId === REVIEWED_FILTER_ID
-                                ? i18nT('quests:screens.tabs.QuestsScreen.reviewedTitle')
-                                : selectedCityId === COMPLETED_FILTER_ID
-                                    ? i18nT('quests:screens.tabs.QuestsContentPanel.completedTitle')
-                                    : selectedCityId === COMPLETED_BY_OTHERS_FILTER_ID
-                                        ? i18nT('quests:screens.tabs.QuestsContentPanel.completedByOthersTitle')
-                                        : selectedCityId === UNCOMPLETED_FILTER_ID
-                                            ? i18nT('quests:screens.tabs.QuestsContentPanel.uncompletedTitle')
-                                            : selectedCityName
-                                                ? i18nT('quests:screens.tabs.QuestsContentPanel.locationTitle', { value1: selectedCityName })
-                                                : i18nT('quests:screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd');
+    const contentTitleText = getQuestCatalogHeading({
+        selectedCityId, selectedCityName, nearbyId, kidsFilterId, bikeFilterId,
+        searchActive, searchApproximate, isMapAreaActive, themeLabel: selectedTheme?.label,
+    });
 
     // Рядом с числом квестов — число прохождений: оно растёт с каждым новым
     // прохождением, тогда как число квестов среза повторное прохождение уже

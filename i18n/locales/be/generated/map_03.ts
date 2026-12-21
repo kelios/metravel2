@@ -296,4 +296,8 @@ export const mapGenerated3 = {
   "radiusSummary.minskArea": "{{distance}} · ваколіцы Мінска",
   "radiusSummary.origin": "{{distance}} · {{city}}",
   "radiusSummary.invitation": "Прагляд запрашэння",
+  "walkShare.copy": "Скапіяваць спасылку на маршрут",
+  "walkShare.notice": "Па спасылцы бачныя схема шляху і дакладныя каардынаты старту і фінішу. Дзяліцеся толькі з тымі, каму давяраеце.",
+  "walkShare.copied": "Спасылка скапіявана",
+  "walkShare.failed": "Не ўдалося скапіяваць спасылку. Паспрабуйце яшчэ раз.",
 } as const

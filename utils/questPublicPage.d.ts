@@ -4,11 +4,13 @@ export type QuestPublicRoute = {
   kind: 'detail' | 'city' | 'country'; locale: SupportedLocale; path: string;
   city?: string; slug?: string; country?: string;
 };
-export type QuestPublicItem = { title: string; text: string; facts: string; path: string | null; lang: SupportedLocale | null };
+export type QuestPublicSectionKind = 'route' | 'quest-links' | 'nearby-cities' | 'travels' | 'back';
+export type QuestNextLinkKind = 'city-quests' | 'city-quest' | 'nearby-city-quest';
+export type QuestPublicItem = { linkKind?: QuestNextLinkKind; title: string; text: string; facts: string; path: string | null; lang: SupportedLocale | null };
 export type QuestPublicPage = {
   meta: { title: string; description: string; canonical: string; image: string | null; tourist_type?: string | null; city_name?: string | null };
   heading: string; kicker: string; lead: string; paragraphs: string[]; facts: string[];
-  sections: { heading: string; paragraphs: string[]; items: QuestPublicItem[] }[];
+  sections: { kind?: QuestPublicSectionKind; heading: string; paragraphs: string[]; items: QuestPublicItem[] }[];
 };
 /** Backend route facts of a published detail (#3317); `null` on landings and unknown details. */
 export type QuestTripFacts = {

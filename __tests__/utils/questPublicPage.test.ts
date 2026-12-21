@@ -17,6 +17,25 @@ describe('public quest route and selected projection', () => {
   it.each(['/quests', '/quests/scenario', '/quests/offline', '/en/quests/minsk', '/login', '/garbage', '/quests/7/../secret'])(
     'leaves other routes to their existing owners: %s', (route) => expect(parseQuestPublicRoute(route)).toBeNull());
 
+  it.each(questPublicLocales)('retains the %s published groups and derives only valid navigation categories', (locale) => {
+    const raw = projection(locale);
+    const route = parseQuestPublicRoute(raw.canonical_path)!;
+    const sections = validateQuestPublicProjection(raw, route)!.page.sections;
+    expect(sections.map(({ kind }) => kind)).toEqual(['route', 'quest-links', 'back']);
+    const hub = sections[1].items[0];
+    expect(hub.linkKind).toBe('city-quests');
+    const sibling = { ...hub, path: (locale === 'ru' ? '' : '/' + locale) + '/quests/7/other' };
+    const nearby = { ...hub, path: '/quests/nearby' };
+    const custom = (kind?: string) => validateQuestPublicProjection({ ...raw, page: { ...raw.page, sections: [
+      { ...sections[1], kind, items: [sibling, nearby, { ...hub, path: '/travels/place' }] },
+    ] } }, route)?.page.sections[0].items.map((item) => item.linkKind);
+    expect(custom('quest-links')).toEqual(['city-quest', 'city-quests', undefined]);
+    expect(custom('nearby-cities')).toEqual([undefined, 'nearby-city-quest', undefined]);
+    expect(custom('travels')).toEqual([undefined, undefined, undefined]);
+    expect(custom()).toEqual([undefined, undefined, undefined]);
+    expect(custom('mystery')).toBeUndefined();
+  });
+
   it('whitelists only public fields from a matching revisioned response', () => {
     const raw = projection('pl');
     raw.page = { ...raw.page, task: 'PRIVATE', hints: ['PRIVATE'] };

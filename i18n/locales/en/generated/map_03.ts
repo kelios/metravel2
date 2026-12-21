@@ -296,4 +296,8 @@ export const mapGenerated3 = {
   "radiusSummary.minskArea": "{{distance}} · Minsk area",
   "radiusSummary.origin": "{{distance}} · {{city}}",
   "radiusSummary.invitation": "Viewing an invitation",
+  "walkShare.copy": "Copy route link",
+  "walkShare.notice": "The link shows a route sketch and exact start and finish coordinates. Share it only with people you trust.",
+  "walkShare.copied": "Link copied",
+  "walkShare.failed": "Could not copy the link. Try again.",
 } as const

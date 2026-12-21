@@ -67,6 +67,7 @@ const PUBLIC_FILES = Object.freeze({
   'game-passport/uk.pdf': 'Blank A5 traveller passport, uk (#4291)',
   'icon.svg': 'SVG app icon',
   'manifest.json': 'Web app manifest',
+  'map-share-v1/receiver.html': 'Isolated walking route preview with pinned CSP (#4050)',
   'og-default.png': 'Default social preview',
   'og-home.jpg': 'Home social preview',
   'og-map.png': 'Map social preview',

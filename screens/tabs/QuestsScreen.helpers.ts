@@ -3,6 +3,7 @@
 import { haversineKm } from '@/utils/geo';
 import { isBikeQuest, isQuestForChildrenOrTeens } from '@/utils/questAudience';
 import { buildCanonicalQuestCityIndex } from '@/utils/questCityCanonical';
+import { COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, REVIEWED_FILTER_ID, UNCOMPLETED_FILTER_ID } from '@/utils/questCatalogSelection';
 import { translate as i18nT, type TranslationKey } from '@/i18n';
 
 // Русские названия стран для заголовков групп в каталоге квестов. Ключи —
@@ -103,6 +104,36 @@ export const getQuestCountryName = (
     const key = COUNTRY_NAME_KEYS[code];
     return key ? translateCountry(key) : code;
 };
+
+/** Заголовок текущей выдачи. Применённый поиск и область карты имеют приоритет над подборкой и местом. */
+export function getQuestCatalogHeading(input: {
+    selectedCityId: string | null;
+    selectedCityName: string | null;
+    nearbyId: string;
+    kidsFilterId: string;
+    bikeFilterId: string;
+    searchActive: boolean;
+    searchApproximate: boolean;
+    isMapAreaActive: boolean;
+    themeLabel?: string;
+}): string {
+    if (input.searchActive) return input.searchApproximate
+        ? i18nT('quests:screens.tabs.QuestsContentPanel.searchApproximateTitle')
+        : i18nT('quests:screens.tabs.QuestsContentPanel.rezultaty_poiska_5ebb750c');
+    if (input.isMapAreaActive) return i18nT('quests:screens.tabs.QuestsContentPanel.kvesty_v_etoy_oblasti_f59f59da');
+    const id = input.selectedCityId;
+    if (id === input.nearbyId) return i18nT('quests:screens.tabs.QuestsContentPanel.kvesty_poblizosti_02dcd1cf');
+    if (id === input.kidsFilterId) return i18nT('quests:screens.tabs.QuestsContentPanel.kvesty_dlya_detey_fbda5ab0');
+    if (id === input.bikeFilterId) return i18nT('quests:screens.tabs.QuestsContentPanel.veloTitle');
+    if (input.themeLabel !== undefined) return input.themeLabel;
+    if (id === REVIEWED_FILTER_ID) return i18nT('quests:screens.tabs.QuestsScreen.reviewedTitle');
+    if (id === COMPLETED_FILTER_ID) return i18nT('quests:screens.tabs.QuestsContentPanel.completedTitle');
+    if (id === COMPLETED_BY_OTHERS_FILTER_ID) return i18nT('quests:screens.tabs.QuestsContentPanel.completedByOthersTitle');
+    if (id === UNCOMPLETED_FILTER_ID) return i18nT('quests:screens.tabs.QuestsContentPanel.uncompletedTitle');
+    return input.selectedCityName
+        ? i18nT('quests:screens.tabs.QuestsContentPanel.locationTitle', { value1: input.selectedCityName })
+        : i18nT('quests:screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd');
+}
 
 // Ключ хранилища, id виртуальных срезов и предикат личных срезов живут в
 // листовом `utils/questCatalogSelection.ts`: их читает не только этот экран, но и

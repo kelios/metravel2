@@ -753,6 +753,29 @@ describe('useRouting - shared bounded Valhalla fallback', () => {
     await unmount();
   });
 
+  it('does not publish or cache a driving route as a walk when pedestrian routing fails', async () => {
+    const points = makePoints(2);
+    jest.mocked(global.fetch).mockImplementation(async (url) => {
+      if (String(url).includes('/route/v1/driving/')) {
+        return { ok: true, json: async () => ({
+          routes: [{ distance: 5400, duration: 720, geometry: { coordinates: points } }],
+        }) } as Response;
+      }
+      return { ok: false, status: 503, text: async () => 'unavailable' } as Response;
+    });
+    const { result, unmount } = await renderHook(() => useRouting(points, 'foot', undefined));
+    try {
+      await waitFor(() => expect(result.current.error).toBeTruthy());
+      expect(result.current.isOptimal).toBe(false);
+      expect(routeCache.get(points, 'foot')).toBeNull();
+      const urls = jest.mocked(global.fetch).mock.calls.map(([url]) => String(url));
+      expect(urls.some(url => url.includes('valhalla1.openstreetmap.de'))).toBe(true);
+      expect(urls.some(url => url.includes('/route/v1/driving/'))).toBe(false);
+    } finally {
+      await unmount();
+    }
+  });
+
   it('never caches a partial route when a later Valhalla chunk fails', async () => {
     const points = makePoints(20);
     let valhallaRequests = 0;

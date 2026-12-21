@@ -296,4 +296,8 @@ export const mapGenerated3 = {
   "radiusSummary.minskArea": "{{distance}} · окрестности Минска",
   "radiusSummary.origin": "{{distance}} · {{city}}",
   "radiusSummary.invitation": "Просмотр приглашения",
+  "walkShare.copy": "Копировать ссылку на маршрут",
+  "walkShare.notice": "По ссылке видны схема пути и точные координаты старта и финиша. Делитесь только с теми, кому доверяете.",
+  "walkShare.copied": "Ссылка скопирована",
+  "walkShare.failed": "Не удалось скопировать ссылку. Попробуйте ещё раз.",
 } as const

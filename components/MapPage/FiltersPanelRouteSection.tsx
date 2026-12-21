@@ -7,6 +7,7 @@ import Chip from '@/components/ui/Chip'
 import IconButton from '@/components/ui/IconButton'
 import RouteBuilder, { type RouteAddressDrafts } from '@/components/MapPage/RouteBuilder'
 import RoutingStatus from '@/components/MapPage/RoutingStatus'
+import WalkShare from './WalkShare'
 import RouteStepBlock from '@/components/MapPage/RouteStepBlock'
 import SegmentedControl from '@/components/MapPage/SegmentedControl'
 import ValidationMessage from '@/components/MapPage/ValidationMessage'
@@ -293,6 +294,8 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
               compact
             />
           </View>
+          {transportMode === 'foot' && routePoints.length === 2 && !routingLoading && !routingError &&
+            !isEstimated && validation.valid && <WalkShare points={routePoints} />}
         </RouteStepBlock>
       )}
 

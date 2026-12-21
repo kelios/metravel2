@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<title>MeTravel</title>
+<style>
+:root { color-scheme: light dark; --page:#f3f6f1; --card:#fff; --ink:#19392e; --muted:#496357; --accent:#176647; --end:#a44323 }
+@media (prefers-color-scheme:dark) {
+  :root { --page:#10221c; --card:#19362c; --ink:#edf8ef; --muted:#c0d6ca; --accent:#8adcae; --end:#ffa989 }
+}
+body { margin:0; background:var(--page); color:var(--ink); font:1rem/1.5 system-ui,sans-serif }
+main { margin:6vh auto; width:min(30rem,80%); padding:clamp(1rem,4vw,2rem); background:var(--card); border-radius:1.5rem }
+strong { color:var(--accent); letter-spacing:.03em }
+h1 { margin:.6rem 0; font-size:clamp(1.35rem,5vw,2rem); line-height:1.2 }
+p,small { color:var(--muted) }
+button { min-height:48px; padding:.75rem 1rem; border:0; border-radius:.8rem; background:var(--accent); color:var(--card); font:inherit; font-weight:650; cursor:pointer }
+button:focus-visible { outline:3px solid var(--ink); outline-offset:3px }
+svg { display:block; width:100%; background:var(--page); border-radius:.8rem }
+polyline { fill:none; stroke:var(--accent); stroke-width:4; stroke-linecap:round; stroke-linejoin:round }
+circle { fill:var(--accent) }
+#end circle { fill:var(--end) }
+text { fill:var(--card); text-anchor:middle; font:bold 13px system-ui }
+dl { font-variant-numeric:tabular-nums }
+dt { font-weight:650; margin-top:.5rem }
+dd { margin:0; overflow-wrap:anywhere }
+</style>
+</head>
+<body>
+<main>
+  <strong>MeTravel</strong>
+  <h1 id="heading"></h1>
+  <p id="message"></p>
+  <button type="button" id="show" hidden></button>
+  <section id="walk" hidden>
+    <h2 tabindex="-1" id="stats"></h2>
+    <svg viewBox="-16 -16 352 232" aria-hidden="true">
+      <polyline id="line"></polyline>
+      <g id="start"><circle r="12"></circle><text y="4.5">A</text></g>
+      <g id="end"><circle r="12"></circle><text y="4.5">B</text></g>
+    </svg>
+    <dl><dt id="from"></dt><dd id="a"></dd><dt id="to"></dt><dd id="b"></dd></dl>
+    <small>© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors · CC BY-SA 4.0 · creativecommons.org/licenses/by-sa/4.0/</small>
+  </section>
+</main>
+<script>
+(() => {
+  'use strict'
+  const path = '/map-share-v1'
+  const el = id => document.getElementById(id)
+  // The receiver cannot load the application, its stored locale or any network resource.
+  const messages = {
+    ru: ['Пеший маршрут', 'Показать схему', 'Все данные останутся на этой странице. Ваш маршрут на карте не изменится.', 'Схема из ссылки может быть неточной. Для навигации сверьтесь с картой.', 'Ссылка неполная или повреждена. Попросите отправителя скопировать её заново.', 'Старт', 'Финиш'],
+    be: ['Пешы маршрут', 'Паказаць схему', 'Усе даныя застануцца на гэтай старонцы. Ваш маршрут на карце не зменіцца.', 'Схема са спасылкі можа быць недакладнай. Для навігацыі спраўдзіце маршрут на карце.', 'Спасылка няпоўная або пашкоджаная. Папрасіце адпраўніка скапіяваць яе нанова.', 'Старт', 'Фініш'],
+    uk: ['Піший маршрут', 'Показати схему', 'Усі дані залишаться на цій сторінці. Ваш маршрут на карті не зміниться.', 'Схема з посилання може бути неточною. Для навігації звіртеся з картою.', 'Посилання неповне або пошкоджене. Попросіть відправника скопіювати його ще раз.', 'Старт', 'Фініш'],
+    pl: ['Trasa piesza', 'Pokaż schemat', 'Dane pozostaną na tej stronie. Twoja trasa na mapie się nie zmieni.', 'Schemat z linku może być niedokładny. Przed wyruszeniem sprawdź trasę na mapie.', 'Link jest niepełny lub uszkodzony. Poproś nadawcę o ponowne skopiowanie linku.', 'Start', 'Meta'],
+    en: ['Walking route', 'Show route sketch', 'The data stays on this page. Your route on the map will not change.', 'This shared sketch may be inaccurate. Check a map before setting out.', 'This link is incomplete or damaged. Ask the sender to copy it again.', 'Start', 'Finish']
+  }
+  const language = navigator.language.toLowerCase().split('-')[0]
+  const locale = Object.prototype.hasOwnProperty.call(messages, language) ? language : 'ru'
+  const [title, show, prompt, caution, invalid, start, end] = messages[locale]
+  document.documentElement.lang = locale
+  document.title = title + ' · MeTravel'
+  el('heading').textContent = title
+  const button = el('show')
+  function clearWalk() {
+    button.hidden = true
+    button.onclick = null
+    el('walk').hidden = true
+    el('message').textContent = invalid
+    for (const id of ['a','b','stats']) el(id).textContent = ''
+    el('line').removeAttribute('points')
+    for (const id of ['start','end']) el(id).removeAttribute('transform')
+  }
+
+  function receive() {
+    clearWalk()
+    const hash = location.hash
+    const exact = location.href === 'https://metravel.by' + path + hash
+    history.replaceState(null, '', path)
+    if (!exact || window !== window.top || location.hash || hash.length > 2000) return
+
+    // Coordinates use integer microdegrees. The drawing is already projected, north up.
+    const fields = hash.split('.')
+    if (fields.length !== 9 || fields[0] !== '#foot' ||
+        !fields.slice(1,8).every(s => /^-?(0|[1-9][0-9]{0,8})$/.test(s))) return
+    const [latA, lngA, latB, lngB, metres, seconds, count] = fields.slice(1,8).map(Number)
+    const data = fields[8]
+    if (Math.max(Math.abs(latA),Math.abs(latB)) > 90000000 ||
+        Math.max(Math.abs(lngA),Math.abs(lngB)) > 180000000 ||
+        (latA === latB && lngA === lngB) || metres < 1 || metres > 2000000 ||
+        seconds < 1 || seconds > 6048000 || count < 2 || count > 480 || data.length !== count * 4 ||
+        !/^[A-Za-z0-9_-]+$/.test(data)) return
+
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    const value = i => alphabet.indexOf(data[i]) * 64 + alphabet.indexOf(data[i+1])
+    const points = []
+    for (let i = 0; i < data.length; i += 4) {
+      const x = value(i), y = value(i+2)
+      if (x > 320 || y > 200) return
+      points.push(x + ',' + y)
+    }
+    if (new Set(points).size < 2) return
+    el('message').textContent = prompt
+    button.textContent = show
+    button.hidden = false
+    button.onclick = () => {
+      const unit = (value, unit, maximumFractionDigits) =>
+        new Intl.NumberFormat(locale, { style:'unit', unit, maximumFractionDigits }).format(value)
+      el('line').setAttribute('points', points.join(' '))
+      el('start').setAttribute('transform', 'translate(' + points[0] + ')')
+      el('end').setAttribute('transform', 'translate(' + points[count-1] + ')')
+      el('from').textContent = 'A · ' + start
+      el('to').textContent = 'B · ' + end
+      const pair = (lat,lng) => (lat/1e6).toFixed(6) + ', ' + (lng/1e6).toFixed(6)
+      el('a').textContent = pair(latA,lngA)
+      el('b').textContent = pair(latB,lngB)
+      el('stats').textContent = (metres < 1000 ? unit(metres,'meter',0) : unit(metres/1000,'kilometer',2))
+        + ' · ' + unit(Math.max(1,Math.round(seconds/60)),'minute',0)
+      el('message').textContent = caution
+      button.hidden = true
+      el('walk').hidden = false
+      el('stats').focus()
+    }
+  }
+  window.addEventListener('pagehide', clearWalk)
+  window.addEventListener('hashchange', receive)
+  receive()
+})()
+</script>
+</body>
+</html>
