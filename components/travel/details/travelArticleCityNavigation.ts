@@ -30,9 +30,11 @@ export function splitArticleCityNavigation(html: string, travelId: number | unde
   const wrapper = start('div')
   if (!wrapper || getAttribute(wrapper.attrs, 'class') !== 'travel-article-answer' || !start('p')) return null
   const heading = text('p')
-  if (heading !== 'Выбрать город' || !start('p')) return null
+  // Both labels are editorial content, not UI copy: accept the explicit
+  // authored structure and exact seven city destinations, not one date/phrase.
+  if (!heading || !start('p')) return null
   const note = text('p')
-  if (note !== 'Проверено 17 декабря 2026.' || !start('ul')) return null
+  if (!note || !start('ul')) return null
   const choices: ArticleCityNavigation['choices'] = []
   for (const id of CITY_NAV_IDS) {
     if (!start('li')) return null

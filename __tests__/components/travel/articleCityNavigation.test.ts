@@ -15,7 +15,12 @@ it('only authored article 816 with all seven unique heading targets enables city
 })
 it.each([
  nav.replace('#wroclaw-2026','#bad'),
- nav.replace('Проверено 17 декабря 2026.','today'),
- nav.replace('Выбрать город','other'),
+ nav.replace('Проверено 17 декабря 2026.',''),
+ nav.replace('Выбрать город',''),
  nav+ '<h2 id="wroclaw-2026">duplicate</h2>',
 ])('rejects invalid authored menu %s', invalid=>expect(splitArticleCityNavigation(invalid+original,816)).toBeNull())
+
+it('keeps revised authored heading and date verbatim, not a hardcoded UI label', () => {
+ const revised = nav.replace('Выбрать город','Города ярмарок').replace('Проверено 17 декабря 2026.','Проверено 28 декабря 2026.')
+ expect(splitArticleCityNavigation(revised+original,816)?.navigation).toMatchObject({heading:'Города ярмарок',note:'Проверено 28 декабря 2026.'})
+})
