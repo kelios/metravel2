@@ -1,0 +1,2717 @@
+{
+  "format": 1,
+  "activity": {
+    "slug": "quiz-belarus",
+    "legacy_id": "belarus",
+    "kind": "quiz",
+    "title": "Беларусь",
+    "payload": {
+      "schemaVersion": 2,
+      "id": "belarus",
+      "title": "Беларусь",
+      "locale": "ru",
+      "questions": [
+        {
+          "id": "nesvizh-courtyard-shape",
+          "level": "age-8-10",
+          "prompt": "Сколько сторон у внутреннего двора Несвижского замка?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "4"
+            },
+            {
+              "id": "b",
+              "label": "5"
+            },
+            {
+              "id": "c",
+              "label": "6"
+            },
+            {
+              "id": "d",
+              "label": "8"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Двор в Несвиже шестиугольный. Вокруг него стоят соединённые между собой здания замка.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1196/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "nesvizh-landscape-water",
+          "level": "age-8-10",
+          "prompt": "Что тянется вокруг старых стен и бастионов Несвижского замка?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Каменная колоннада"
+            },
+            {
+              "id": "b",
+              "label": "Ров"
+            },
+            {
+              "id": "c",
+              "label": "Садовая терраса"
+            },
+            {
+              "id": "d",
+              "label": "Деревянная галерея"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Возле укреплений сохранился ров. Его видно на плане ансамбля вокруг бастионов и стен.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1196/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "grodno-kolozha-river",
+          "level": "age-8-10",
+          "prompt": "Над какой рекой стоит Коложская церковь в Гродно?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Днепр"
+            },
+            {
+              "id": "b",
+              "label": "Западная Двина"
+            },
+            {
+              "id": "c",
+              "label": "Неман"
+            },
+            {
+              "id": "d",
+              "label": "Припять"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Коложская церковь стоит на берегу Немана. Неподалёку находится Замковая гора.",
+          "sourceUrl": "https://www.prlib.ru/item/1880606",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "grodno-kolozha-dedication",
+          "level": "age-8-10",
+          "prompt": "Именами каких двух святых называют Коложскую церковь?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Кирилла и Мефодия"
+            },
+            {
+              "id": "b",
+              "label": "Петра и Павла"
+            },
+            {
+              "id": "c",
+              "label": "Космы и Дамиана"
+            },
+            {
+              "id": "d",
+              "label": "Бориса и Глеба"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Храм назван в честь Бориса и Глеба. Поэтому на карте его можно найти и под именем Борисоглебской церкви.",
+          "sourceUrl": "https://www.prlib.ru/item/1880606",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "grodno-new-gate-creatures",
+          "level": "age-8-10",
+          "prompt": "Какие сказочные существа украшают въездные ворота Нового замка в Гродно?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Драконы"
+            },
+            {
+              "id": "b",
+              "label": "Сфинксы"
+            },
+            {
+              "id": "c",
+              "label": "Грифоны"
+            },
+            {
+              "id": "d",
+              "label": "Пегасы"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "На столбах ворот стоят сфинксы. По данным музея, сами ворота сохранились в первоначальном виде.",
+          "sourceUrl": "https://grodno-museum.by/ru/novyj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "grodno-new-palace-plan",
+          "level": "age-8-10",
+          "prompt": "Какую букву напоминал план главного корпуса Нового замка в Гродно?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Г"
+            },
+            {
+              "id": "b",
+              "label": "Н"
+            },
+            {
+              "id": "c",
+              "label": "П"
+            },
+            {
+              "id": "d",
+              "label": "Т"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Главный корпус имел П-образный план. Его крылья обрамляли парадный двор.",
+          "sourceUrl": "https://grodno-museum.by/ru/novyj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "lida-plan",
+          "level": "age-8-10",
+          "prompt": "На какую фигуру больше всего похож двор Лидского замка?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Квадрат"
+            },
+            {
+              "id": "b",
+              "label": "Полукруг"
+            },
+            {
+              "id": "c",
+              "label": "Круг"
+            },
+            {
+              "id": "d",
+              "label": "Треугольник"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Двор почти квадратный. Если присмотреться к плану, видно, что стены немного отличаются по длине.",
+          "sourceUrl": "https://autc.lt/en/architecture-object/?id=185",
+          "followUp": {
+            "kind": "travel",
+            "slug": "lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+          }
+        },
+        {
+          "id": "lida-mound",
+          "level": "age-8-10",
+          "prompt": "Как строители Лидского замка подняли крепость над болотистой низиной?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Поставили её на сваи"
+            },
+            {
+              "id": "b",
+              "label": "Сложили помост из брёвен"
+            },
+            {
+              "id": "c",
+              "label": "Возвели каменные арки"
+            },
+            {
+              "id": "d",
+              "label": "Насыпали невысокий холм"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Замок поставили на искусственном холме высотой примерно пять-шесть метров. Такой холм поднимал крепость над болотистой местностью.",
+          "sourceUrl": "https://autc.lt/en/architecture-object/?id=185",
+          "followUp": {
+            "kind": "travel",
+            "slug": "lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+          }
+        },
+        {
+          "id": "lida-tower-placement",
+          "level": "age-8-10",
+          "prompt": "Как расположены две башни на историческом плане Лидского замка?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "В противоположных углах"
+            },
+            {
+              "id": "b",
+              "label": "Перед воротами вне стен"
+            },
+            {
+              "id": "c",
+              "label": "Рядом вдоль западной стены"
+            },
+            {
+              "id": "d",
+              "label": "По центру двора"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Одна башня была в юго-западном углу, а другая — в северо-восточном. Они стоят по диагонали друг от друга.",
+          "sourceUrl": "https://autc.lt/en/architecture-object/?id=185",
+          "followUp": {
+            "kind": "travel",
+            "slug": "lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+          }
+        },
+        {
+          "id": "yelnia-wetland",
+          "level": "age-8-10",
+          "prompt": "Какой статус Ельня получила по Рамсарской конвенции?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Национальный парк"
+            },
+            {
+              "id": "b",
+              "label": "Биосферный заповедник"
+            },
+            {
+              "id": "c",
+              "label": "Водно-болотное угодье"
+            },
+            {
+              "id": "d",
+              "label": "Памятник природы"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Ельня входит в международный список водно-болотных угодий. Здесь среди мха и сосен прячутся десятки озёр.",
+          "sourceUrl": "https://rsis.ramsar.org/RISapp/files/RISrep/BY1218RIS_1611_en.pdf",
+          "followUp": {
+            "kind": "travel",
+            "slug": "ekotropa-elnia-i-usadby-za-den-belarus"
+          }
+        },
+        {
+          "id": "kossovo-family",
+          "level": "age-8-10",
+          "prompt": "Какую фамилию носили хозяева, построившие дворец в Коссово?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Тышкевичи"
+            },
+            {
+              "id": "b",
+              "label": "Радзивиллы"
+            },
+            {
+              "id": "c",
+              "label": "Сапеги"
+            },
+            {
+              "id": "d",
+              "label": "Пусловские"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Коссовский дворец известен как дворец Пусловских. Поблизости есть другой музей, связанный с Тадеушем Костюшко.",
+          "sourceUrl": "https://brestobl.com/poi/museum/kossovo-palace/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "kossovo-shape",
+          "level": "age-8-10",
+          "prompt": "Сколько углов у башен дворца в Коссово, если смотреть на их план?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "8"
+            },
+            {
+              "id": "b",
+              "label": "10"
+            },
+            {
+              "id": "c",
+              "label": "4"
+            },
+            {
+              "id": "d",
+              "label": "6"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Башни Коссовского дворца восьмиугольные. Их повторяющиеся грани помогают узнать силуэт дворца.",
+          "sourceUrl": "https://bestbelarus.by/objects/all/kossovo-dvorets-puslovskikh-muzey-usadba-kostyushko-i-kostyel-svyatoy-troitsy/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "kosciuszko-neighbour",
+          "level": "age-8-10",
+          "prompt": "Чей дом-музей находится рядом со дворцом Пусловских в Коссово?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Михаила Огинского"
+            },
+            {
+              "id": "b",
+              "label": "Адама Мицкевича"
+            },
+            {
+              "id": "c",
+              "label": "Янки Купалы"
+            },
+            {
+              "id": "d",
+              "label": "Тадеуша Костюшко"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Соседняя усадьба посвящена Тадеушу Костюшко. Этот музей находится в Меречёвщине.",
+          "sourceUrl": "https://brestobl.com/poi/museum/kosciuszko-estate/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "ruzhany-family",
+          "level": "age-8-10",
+          "prompt": "Какая семья дала имя дворцовому комплексу в Ружанах?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Огинские"
+            },
+            {
+              "id": "b",
+              "label": "Пусловские"
+            },
+            {
+              "id": "c",
+              "label": "Козел-Поклевские"
+            },
+            {
+              "id": "d",
+              "label": "Сапеги"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "В Ружанах находится дворцовый комплекс Сапегов. Историю этой резиденции рассказывает местный музей.",
+          "sourceUrl": "https://brestobl.com/poi/museum/ruzhany-sapieha-palace/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "ruzhany-visit-combination",
+          "level": "age-8-10",
+          "prompt": "Что можно увидеть рядом с руинами дворца в Ружанах?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Оранжерею и зимний сад"
+            },
+            {
+              "id": "b",
+              "label": "Ветряную мельницу и амбар"
+            },
+            {
+              "id": "c",
+              "label": "Водяную мельницу и плотину"
+            },
+            {
+              "id": "d",
+              "label": "Восстановленные корпуса и музей"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "В Ружанах сохранились руины, а часть ансамбля восстановили. В комплексе работает музей, где можно узнать историю дворца.",
+          "sourceUrl": "https://brestobl.com/poi/museum/ruzhany-sapieha-palace/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "krasny-bereg-wall-material",
+          "level": "age-8-10",
+          "prompt": "Из чего построен главный дом усадьбы в Красном Береге?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Из бетона"
+            },
+            {
+              "id": "b",
+              "label": "Из кирпича"
+            },
+            {
+              "id": "c",
+              "label": "Из дерева"
+            },
+            {
+              "id": "d",
+              "label": "Из гранита"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Стены дома сложены из красного кирпича. На его фоне особенно хорошо видны белые украшения фасада.",
+          "sourceUrl": "https://spadchyna.info/ru/belarus/homiel-region/zlobin-district/krasny-bierah/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "usadba-gatovskikh-v-krasnom-berege-sudby-voiny-i-pamiat"
+          }
+        },
+        {
+          "id": "krasny-bereg-park",
+          "level": "age-8-10",
+          "prompt": "Как называют парк у дворца в Красном Береге?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Английским"
+            },
+            {
+              "id": "b",
+              "label": "Японским"
+            },
+            {
+              "id": "c",
+              "label": "Итальянским"
+            },
+            {
+              "id": "d",
+              "label": "Французским"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "У дворца разбили английский парк. В нём сохранились деревья, которые посадили ещё в конце XIX века.",
+          "sourceUrl": "https://krbereg.museum.by/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "usadba-gatovskikh-v-krasnom-berege-sudby-voiny-i-pamiat"
+          }
+        },
+        {
+          "id": "krasny-bereg-river",
+          "level": "age-8-10",
+          "prompt": "На какой реке расположена усадьба Красного Берега?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Свислочь"
+            },
+            {
+              "id": "b",
+              "label": "Сож"
+            },
+            {
+              "id": "c",
+              "label": "Добысна"
+            },
+            {
+              "id": "d",
+              "label": "Березина"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Вдоль парка течёт Добысна. С трёх других сторон парк обнесён кирпичной оградой.",
+          "sourceUrl": "https://krbereg.museum.by/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "usadba-gatovskikh-v-krasnom-berege-sudby-voiny-i-pamiat"
+          }
+        },
+        {
+          "id": "smoliany-old-name",
+          "level": "age-8-10",
+          "prompt": "Как называется замок в Смолянах, известный сохранившейся башней?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Синий Камень"
+            },
+            {
+              "id": "b",
+              "label": "Красная Брама"
+            },
+            {
+              "id": "c",
+              "label": "Белый Ковель"
+            },
+            {
+              "id": "d",
+              "label": "Чёрный Замок"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Его называют Белым Ковелем. Остатки башни — самая заметная часть руин.",
+          "sourceUrl": "https://archivarta.by/properties/smaljanski-zamak/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "smoliany-belarus-ruiny-legendy-i-starinnye-khramy"
+          }
+        },
+        {
+          "id": "mir-historical-purpose-park",
+          "level": "age-8-10",
+          "prompt": "Что устроили вокруг Мирского замка при восстановлении в конце XIX века?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Искусственный остров"
+            },
+            {
+              "id": "b",
+              "label": "Ботаническую оранжерею"
+            },
+            {
+              "id": "c",
+              "label": "Городскую площадь"
+            },
+            {
+              "id": "d",
+              "label": "Парк"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Окрестности замка преобразовали в парк. В это же время восстанавливали и само здание.",
+          "sourceUrl": "https://whc.unesco.org/en/list/625/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "grodno-new-castle-purpose",
+          "level": "age-8-10",
+          "prompt": "Для чего построили Новый замок в Гродно?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Для короля и заседаний сейма"
+            },
+            {
+              "id": "b",
+              "label": "Для монастыря и школы"
+            },
+            {
+              "id": "c",
+              "label": "Для арсенала и казарм"
+            },
+            {
+              "id": "d",
+              "label": "Для театра и картинной галереи"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Дворец задумывали для короля и заседаний сейма. Поэтому в нём предусматривали жилые покои и парадные залы.",
+          "sourceUrl": "https://grodno-museum.by/ru/novyj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "grodno-old-castle-floor",
+          "level": "age-8-10",
+          "prompt": "Где во дворце Стефана Батория в Гродно находились королевские покои?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "На втором этаже"
+            },
+            {
+              "id": "b",
+              "label": "В подвальном этаже"
+            },
+            {
+              "id": "c",
+              "label": "В отдельной башне"
+            },
+            {
+              "id": "d",
+              "label": "На первом этаже"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Парадные и жилые покои занимали второй этаж. Первый этаж предназначался для разных дворцовых служб.",
+          "sourceUrl": "https://grodno-museum.by/ru/staryj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "nesvizh-keep-documents",
+          "level": "age-8-10",
+          "prompt": "Что было в Несвижском замке помимо дворца и арсенала?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Родовой архив"
+            },
+            {
+              "id": "b",
+              "label": "Монетный двор"
+            },
+            {
+              "id": "c",
+              "label": "Городская ратуша"
+            },
+            {
+              "id": "d",
+              "label": "Здание городского суда"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "В замке хранили документы семьи Радзивиллов. Для родового архива отвели целое здание.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1196/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "kossovo-towers",
+          "level": "age-8-10",
+          "prompt": "Сколько башен у Коссовского дворца?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "8"
+            },
+            {
+              "id": "b",
+              "label": "12"
+            },
+            {
+              "id": "c",
+              "label": "16"
+            },
+            {
+              "id": "d",
+              "label": "4"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Дворец имеет двенадцать башен. Туристическое описание связывает их число с двенадцатью месяцами.",
+          "sourceUrl": "https://bestbelarus.by/objects/all/kossovo-dvorets-puslovskikh-muzey-usadba-kostyushko-i-kostyel-svyatoy-troitsy/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "smoliany-wall-ingredients",
+          "level": "age-8-10",
+          "prompt": "Что, кроме кирпича, можно увидеть в кладке Белого Ковеля?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Дубовые доски"
+            },
+            {
+              "id": "b",
+              "label": "Обломки изразцов"
+            },
+            {
+              "id": "c",
+              "label": "Небольшие камни"
+            },
+            {
+              "id": "d",
+              "label": "Куски мрамора"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "В кладке использовали кирпич и камень. На сохранившихся стенах заметны оба материала.",
+          "sourceUrl": "https://archivarta.by/properties/smaljanski-zamak/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "smoliany-belarus-ruiny-legendy-i-starinnye-khramy"
+          }
+        },
+        {
+          "id": "krasny-bereg-outbuildings",
+          "level": "age-8-10",
+          "prompt": "Какая хозяйственная постройка упоминается в описании усадьбы Красного Берега?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Конюшня"
+            },
+            {
+              "id": "b",
+              "label": "Ветряная мельница"
+            },
+            {
+              "id": "c",
+              "label": "Солеварня"
+            },
+            {
+              "id": "d",
+              "label": "Стеклодувная мастерская"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "В усадьбе была конюшня. Среди других хозяйственных построек в описании упоминаются винодельня и кладовая.",
+          "sourceUrl": "https://spadchyna.info/ru/belarus/homiel-region/zlobin-district/krasny-bierah/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "usadba-gatovskikh-v-krasnom-berege-sudby-voiny-i-pamiat"
+          }
+        },
+        {
+          "id": "grodno-new-castle-wing",
+          "level": "age-8-10",
+          "prompt": "В каком крыле Нового замка в Гродно располагались личные комнаты короля?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Личных комнат во дворце не было"
+            },
+            {
+              "id": "b",
+              "label": "В правом"
+            },
+            {
+              "id": "c",
+              "label": "В левом"
+            },
+            {
+              "id": "d",
+              "label": "В обоих поровну"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Музей помещает королевские комнаты в правом крыле. По описанию дворца, комнаты для придворных и охраны были в другом крыле.",
+          "sourceUrl": "https://grodno-museum.by/ru/novyj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "nesvizh-unesco-province",
+          "level": "age-8-10",
+          "prompt": "В какой области Беларуси находится Несвижский замок?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "В Минской"
+            },
+            {
+              "id": "b",
+              "label": "В Брестской"
+            },
+            {
+              "id": "c",
+              "label": "В Гродненской"
+            },
+            {
+              "id": "d",
+              "label": "В Могилёвской"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Несвиж находится в Минской области. Расположенный в городе замковый ансамбль входит в Список всемирного наследия.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1196/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "brest-fortress-confluence",
+          "level": "age-8-10",
+          "prompt": "Какие две реки встречаются у Брестской крепости?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Неман и Городничанка"
+            },
+            {
+              "id": "b",
+              "label": "Сож и Ипуть"
+            },
+            {
+              "id": "c",
+              "label": "Западный Буг и Мухавец"
+            },
+            {
+              "id": "d",
+              "label": "Припять и Пина"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Здесь Мухавец впадает в Западный Буг. Именно это место выбрали для крепости в XIX веке.",
+          "sourceUrl": "https://whc.unesco.org/en/tentativelists/6771/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "brest-putevoditel-po-kreposti-fonarshchiku-i-staromu-gorodu"
+          }
+        },
+        {
+          "id": "gomel-palace-river",
+          "level": "age-8-10",
+          "prompt": "На берегу какой реки разбит дворцовый парк Гомеля?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Днепр"
+            },
+            {
+              "id": "b",
+              "label": "Сож"
+            },
+            {
+              "id": "c",
+              "label": "Припять"
+            },
+            {
+              "id": "d",
+              "label": "Березина"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "У дворцового парка в Гомеле открывается вид на Сож. Река помогает сориентироваться в прогулке от дворца к набережной.",
+          "sourceUrl": "https://virtualrm.spb.ru/ru/virtual/culture/gomel_palas",
+          "followUp": {
+            "kind": "travel",
+            "slug": "gomel-chto-posmotret-za-odin-den"
+          }
+        },
+        {
+          "id": "mir-style-after-gothic",
+          "level": "age-11-14",
+          "prompt": "Мирский замок начинали строить в готическом стиле. Какой стиль появился при следующей перестройке?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Барокко"
+            },
+            {
+              "id": "b",
+              "label": "Ренессанс"
+            },
+            {
+              "id": "c",
+              "label": "Рококо"
+            },
+            {
+              "id": "d",
+              "label": "Классицизм"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Мирский замок начинали строить в готическом стиле. Следующим этапом стал Ренессанс, а барочные черты появились позже.",
+          "sourceUrl": "https://whc.unesco.org/en/list/625/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "nesvizh-castle-buildings",
+          "level": "age-11-14",
+          "prompt": "Сколько зданий соединено в одно целое вокруг двора Несвижского замка по описанию ЮНЕСКО?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "6"
+            },
+            {
+              "id": "b",
+              "label": "8"
+            },
+            {
+              "id": "c",
+              "label": "9"
+            },
+            {
+              "id": "d",
+              "label": "10"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "В замке десять таких зданий. Среди них дворец, галереи и арсенал.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1196/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "nesvizh-connects-church",
+          "level": "age-11-14",
+          "prompt": "К какому зданию в Несвиже ведёт от замка насыпь с каменным мостом?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Ратуша"
+            },
+            {
+              "id": "b",
+              "label": "Фарный костёл Божьего Тела"
+            },
+            {
+              "id": "c",
+              "label": "Театр Радзивиллов"
+            },
+            {
+              "id": "d",
+              "label": "Слуцкая брама"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "По описанию ЮНЕСКО, насыпь с мостом ведёт в сторону Фарного костёла. Замок и костёл входят в один охраняемый ансамбль.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1196/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "grodno-old-palace-monarch",
+          "level": "age-11-14",
+          "prompt": "Для кого в Старом замке Гродно построили дворец в стиле Ренессанса?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Августа III"
+            },
+            {
+              "id": "b",
+              "label": "Станислава Августа Понятовского"
+            },
+            {
+              "id": "c",
+              "label": "Стефана Батория"
+            },
+            {
+              "id": "d",
+              "label": "Яна III Собеского"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Дворец возвели для Стефана Батория в конце XVI века. Строители использовали части более ранних укреплений.",
+          "sourceUrl": "https://grodno-museum.by/ru/staryj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "lida-builder",
+          "level": "age-11-14",
+          "prompt": "Какой князь правил, когда строили Лидский замок?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Александр"
+            },
+            {
+              "id": "b",
+              "label": "Свидригайло"
+            },
+            {
+              "id": "c",
+              "label": "Гедимин"
+            },
+            {
+              "id": "d",
+              "label": "Витовт"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Лидский замок построили при Гедимине. Он был частью обороны Великого княжества Литовского.",
+          "sourceUrl": "https://lad.lt/data/com_ladlibrary/798/76-82.pdf",
+          "followUp": {
+            "kind": "travel",
+            "slug": "lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+          }
+        },
+        {
+          "id": "lida-rivers-confluence",
+          "level": "age-11-14",
+          "prompt": "У слияния каких рек, по данным Центра архитектуры и урбанистики, построили Лидский замок?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Лида и Каменка"
+            },
+            {
+              "id": "b",
+              "label": "Добысна и Сож"
+            },
+            {
+              "id": "c",
+              "label": "Свислочь и Птичь"
+            },
+            {
+              "id": "d",
+              "label": "Уша и Неман"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Площадку замка разместили у слияния Лиды и Каменки. С северной стороны их соединял ров.",
+          "sourceUrl": "https://autc.lt/en/architecture-object/?id=185",
+          "followUp": {
+            "kind": "travel",
+            "slug": "lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+          }
+        },
+        {
+          "id": "lida-taller-tower",
+          "level": "age-11-14",
+          "prompt": "Какая башня Лидского замка была выше, по описанию Центра архитектуры и урбанистики?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Юго-западная"
+            },
+            {
+              "id": "b",
+              "label": "Обе одинаковые"
+            },
+            {
+              "id": "c",
+              "label": "Высота обеих в описании не сравнивается"
+            },
+            {
+              "id": "d",
+              "label": "Северо-восточная"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Выше была северо-восточная башня. Вторая башня стояла на другом конце диагонали замкового двора.",
+          "sourceUrl": "https://autc.lt/en/architecture-object/?id=185",
+          "followUp": {
+            "kind": "travel",
+            "slug": "lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+          }
+        },
+        {
+          "id": "lida-century-disambiguation",
+          "level": "age-11-14",
+          "prompt": "В каком веке заложили Лидский замок по статье археолога Олега Трусова?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "XIV"
+            },
+            {
+              "id": "b",
+              "label": "XV"
+            },
+            {
+              "id": "c",
+              "label": "XII"
+            },
+            {
+              "id": "d",
+              "label": "XIII"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Археолог относит постройку к началу XIV века. Это время княжения Гедимина.",
+          "sourceUrl": "https://lad.lt/data/com_ladlibrary/798/76-82.pdf",
+          "followUp": {
+            "kind": "travel",
+            "slug": "lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+          }
+        },
+        {
+          "id": "lida-walls-thickness",
+          "level": "age-11-14",
+          "prompt": "Какой толщины были стены Лидского замка по описанию Центра архитектуры и урбанистики?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Четыре метра"
+            },
+            {
+              "id": "b",
+              "label": "Полметра"
+            },
+            {
+              "id": "c",
+              "label": "Один метр"
+            },
+            {
+              "id": "d",
+              "label": "Два метра"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Толщина стен доходила примерно до двух метров. В высоту они достигали около двенадцати метров.",
+          "sourceUrl": "https://autc.lt/en/architecture-object/?id=185",
+          "followUp": {
+            "kind": "travel",
+            "slug": "lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+          }
+        },
+        {
+          "id": "lida-castle-type",
+          "level": "age-11-14",
+          "prompt": "К какому типу архитектурный центр относит Лидский замок?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Дворец с курдонёром"
+            },
+            {
+              "id": "b",
+              "label": "Пещерная крепость"
+            },
+            {
+              "id": "c",
+              "label": "Ранний замок-ограда"
+            },
+            {
+              "id": "d",
+              "label": "Концентрический замок с тремя кольцами"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Это ранний замок с ограждённым стенами двором. В исследовании его сопоставляют с Крево, Каунасом и Медининкаем.",
+          "sourceUrl": "https://autc.lt/en/architecture-object/?id=185",
+          "followUp": {
+            "kind": "travel",
+            "slug": "lidskii-zamok-istoriia-chto-posmotret-i-kak-dobratsia"
+          }
+        },
+        {
+          "id": "yelnia-lake-acidic",
+          "level": "age-11-14",
+          "prompt": "Какая среда характерна для воды озера Ельня?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Нейтральная"
+            },
+            {
+              "id": "b",
+              "label": "Слабощелочная"
+            },
+            {
+              "id": "c",
+              "label": "Кислая"
+            },
+            {
+              "id": "d",
+              "label": "Сильнощелочная"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Вода в озере Ельня кислая. В озеро она попадает с окружающего торфяного болота.",
+          "sourceUrl": "https://rsis.ramsar.org/RISapp/files/RISrep/BY1218RIS_1611_en.pdf",
+          "followUp": {
+            "kind": "travel",
+            "slug": "ekotropa-elnia-i-usadby-za-den-belarus"
+          }
+        },
+        {
+          "id": "yelnia-canals-century",
+          "level": "age-11-14",
+          "prompt": "В каком веке на болоте Ельня проложили сеть осушительных каналов?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "XVIII"
+            },
+            {
+              "id": "b",
+              "label": "XIX"
+            },
+            {
+              "id": "c",
+              "label": "XX"
+            },
+            {
+              "id": "d",
+              "label": "XXI"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Каналы проложили в XX веке. По ним уходила вода, и болото стало пересыхать.",
+          "sourceUrl": "https://rsis.ramsar.org/RISapp/files/RISrep/BY1218RIS_1611_en.pdf",
+          "followUp": {
+            "kind": "travel",
+            "slug": "ekotropa-elnia-i-usadby-za-den-belarus"
+          }
+        },
+        {
+          "id": "yelnia-poor-transparency",
+          "level": "age-11-14",
+          "prompt": "Как в Рамсарском досье описывают воду озера Ельня?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Бесцветная и прозрачная"
+            },
+            {
+              "id": "b",
+              "label": "Окрашенная и прозрачная"
+            },
+            {
+              "id": "c",
+              "label": "Окрашенная, с низкой прозрачностью"
+            },
+            {
+              "id": "d",
+              "label": "Бесцветная, с низкой прозрачностью"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "У воды заметная окраска, и сквозь неё плохо видно. Оба свойства связаны с тем, что озеро питается болотной водой.",
+          "sourceUrl": "https://rsis.ramsar.org/RISapp/files/RISrep/BY1218RIS_1611_en.pdf",
+          "followUp": {
+            "kind": "travel",
+            "slug": "ekotropa-elnia-i-usadby-za-den-belarus"
+          }
+        },
+        {
+          "id": "kossovo-style",
+          "level": "age-11-14",
+          "prompt": "В каком стиле выполнен Коссовский дворец по описанию туристического каталога?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Модернизм"
+            },
+            {
+              "id": "b",
+              "label": "Раннее барокко"
+            },
+            {
+              "id": "c",
+              "label": "Ампир"
+            },
+            {
+              "id": "d",
+              "label": "Ретроготика"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Коссовский дворец описывают как ретроготический. Вид средневекового замка здесь относится к гораздо более поздней эпохе.",
+          "sourceUrl": "https://bestbelarus.by/objects/all/kossovo-dvorets-puslovskikh-muzey-usadba-kostyushko-i-kostyel-svyatoy-troitsy/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "kosciuszko-house-opening",
+          "level": "age-11-14",
+          "prompt": "В каком году открыли восстановленный мемориальный дом Костюшко в Меречёвщине?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "2014"
+            },
+            {
+              "id": "b",
+              "label": "1994"
+            },
+            {
+              "id": "c",
+              "label": "1999"
+            },
+            {
+              "id": "d",
+              "label": "2004"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Дом-музей открылся в сентябре 2004 года. Его восстановили на месте усадьбы в Меречёвщине.",
+          "sourceUrl": "https://brestobl.com/events/20040934_museum_kosrushko/index.html",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "ruzhany-museum-room",
+          "level": "age-11-14",
+          "prompt": "Чью гостиную воссоздали в музее Ружанского дворца?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Канцлера"
+            },
+            {
+              "id": "b",
+              "label": "Посла"
+            },
+            {
+              "id": "c",
+              "label": "Придворного врача"
+            },
+            {
+              "id": "d",
+              "label": "Капельмейстера"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Один из сюжетов музейного показа — гостиная канцлера. Такой интерьер связан с историей резиденции Сапегов.",
+          "sourceUrl": "https://bestbelarus.by/objects/all/ruzhanskiy-zamok-dvorets-sapeg/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "krevo-sides",
+          "level": "age-11-14",
+          "prompt": "Какие две стороны связала Кревская уния?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Королевство Польское и Великое княжество Литовское"
+            },
+            {
+              "id": "b",
+              "label": "Великое княжество Литовское и Тевтонский орден"
+            },
+            {
+              "id": "c",
+              "label": "Королевство Польское и Шведское королевство"
+            },
+            {
+              "id": "d",
+              "label": "Княжество Мазовецкое и Чешское королевство"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Уния связала Польское королевство и Великое княжество Литовское. Её связывают с договорённостями о браке польской королевы Ядвиги и Ягайло.",
+          "sourceUrl": "https://agad.gov.pl/Unia%20Lubelska/ULENA5.pdf#page=7",
+          "followUp": {
+            "kind": "travel",
+            "slug": "velomarshrut-za-den-krevskii-zamok-i-golshany"
+          }
+        },
+        {
+          "id": "krevo-union-date",
+          "level": "age-11-14",
+          "prompt": "В каком году заключили Кревскую унию?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "1362"
+            },
+            {
+              "id": "b",
+              "label": "1385"
+            },
+            {
+              "id": "c",
+              "label": "1410"
+            },
+            {
+              "id": "d",
+              "label": "1569"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Соглашение в Крево заключили в 1385 году. Почти два века спустя, в 1569 году, подписали Люблинскую унию.",
+          "sourceUrl": "https://agad.gov.pl/Unia%20Lubelska/ULENA5.pdf#page=7",
+          "followUp": {
+            "kind": "travel",
+            "slug": "velomarshrut-za-den-krevskii-zamok-i-golshany"
+          }
+        },
+        {
+          "id": "krasny-bereg-architect",
+          "level": "age-11-14",
+          "prompt": "Кто спроектировал усадебный дом в Красном Береге?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Пёппельман"
+            },
+            {
+              "id": "b",
+              "label": "Гуччи"
+            },
+            {
+              "id": "c",
+              "label": "Шрётер"
+            },
+            {
+              "id": "d",
+              "label": "Сакко"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Усадебный дом спроектировал Виктор Шрётер. Его построили в начале 1890-х годов.",
+          "sourceUrl": "https://spadchyna.info/ru/belarus/homiel-region/zlobin-district/krasny-bierah/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "usadba-gatovskikh-v-krasnom-berege-sudby-voiny-i-pamiat"
+          }
+        },
+        {
+          "id": "krasny-bereg-room-count",
+          "level": "age-11-14",
+          "prompt": "Сколько комнат насчитывает главный усадебный дом Красного Берега по экскурсионному описанию?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "36"
+            },
+            {
+              "id": "b",
+              "label": "48"
+            },
+            {
+              "id": "c",
+              "label": "18"
+            },
+            {
+              "id": "d",
+              "label": "24"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Автор экскурсии указывает тридцать шесть комнат. Это число относится к главному дому, а не ко всем зданиям усадьбы.",
+          "sourceUrl": "https://marshryt.by/program/ekskursiya-v-usadbu-v-krasnom-berege-s-veronikoj-danilenko/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "usadba-gatovskikh-v-krasnom-berege-sudby-voiny-i-pamiat"
+          }
+        },
+        {
+          "id": "krasny-bereg-style-mix",
+          "level": "age-11-14",
+          "prompt": "Каким термином описывают смешение готики, ренессанса, ампира и модерна в главном доме усадьбы Красного Берега?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Брутализм"
+            },
+            {
+              "id": "b",
+              "label": "Историзм"
+            },
+            {
+              "id": "c",
+              "label": "Функционализм"
+            },
+            {
+              "id": "d",
+              "label": "Минимализм"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Этот стиль называют историзмом. Архитектор соединил в одном доме детали из разных эпох.",
+          "sourceUrl": "https://spadchyna.info/ru/belarus/homiel-region/zlobin-district/krasny-bierah/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "usadba-gatovskikh-v-krasnom-berege-sudby-voiny-i-pamiat"
+          }
+        },
+        {
+          "id": "smoliany-builder-family",
+          "level": "age-11-14",
+          "prompt": "Кто, по данным портала наследия, построил Белый Ковель в Смолянах?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Князь Гедимин"
+            },
+            {
+              "id": "b",
+              "label": "Князь Сангушко-Ковельский"
+            },
+            {
+              "id": "c",
+              "label": "Князь Радзивилл"
+            },
+            {
+              "id": "d",
+              "label": "Канцлер Лев Сапега"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Замок связывают с князем из рода Сангушко-Ковельских. Его относят к первой четверти XVII века.",
+          "sourceUrl": "https://archivarta.by/properties/smaljanski-zamak/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "smoliany-belarus-ruiny-legendy-i-starinnye-khramy"
+          }
+        },
+        {
+          "id": "smoliany-interior-staircase",
+          "level": "age-11-14",
+          "prompt": "От чего внутри башни Белого Ковеля сохранились следы?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "От печи"
+            },
+            {
+              "id": "b",
+              "label": "От камина"
+            },
+            {
+              "id": "c",
+              "label": "От балкона"
+            },
+            {
+              "id": "d",
+              "label": "От винтовой лестницы"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Внутри башни заметны следы винтового подъёма. Лестница шла по её внутреннему периметру.",
+          "sourceUrl": "https://archivarta.by/properties/smaljanski-zamak/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "smoliany-belarus-ruiny-legendy-i-starinnye-khramy"
+          }
+        },
+        {
+          "id": "mir-war-damage",
+          "level": "age-11-14",
+          "prompt": "Какой период ЮНЕСКО упоминает в связи с серьёзным повреждением Мирского замка перед реставрацией XIX века?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Первая мировая война"
+            },
+            {
+              "id": "b",
+              "label": "Наполеоновский период"
+            },
+            {
+              "id": "c",
+              "label": "Северная война"
+            },
+            {
+              "id": "d",
+              "label": "Крымская война"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "ЮНЕСКО отмечает серьёзный ущерб в наполеоновское время. Восстановительные работы относятся к концу XIX века.",
+          "sourceUrl": "https://whc.unesco.org/en/list/625/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "nesvizh-bastions",
+          "level": "age-11-14",
+          "prompt": "Сколько бастионов сохранившихся укреплений Несвижского замка названо в описании ЮНЕСКО?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "6"
+            },
+            {
+              "id": "b",
+              "label": "3"
+            },
+            {
+              "id": "c",
+              "label": "4"
+            },
+            {
+              "id": "d",
+              "label": "5"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "ЮНЕСКО называет четыре бастиона. Вместе с соединяющими стенами они образовывали прямоугольный контур.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1196/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "grodno-new-started-under",
+          "level": "age-11-14",
+          "prompt": "Кто правил, когда в Гродно начали строить Новый замок?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Стефан Баторий"
+            },
+            {
+              "id": "b",
+              "label": "Август II"
+            },
+            {
+              "id": "c",
+              "label": "Август III"
+            },
+            {
+              "id": "d",
+              "label": "Станислав Август Понятовский"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Строительство началось при Августе III. Идею нового дворца музей связывает с его предшественником Августом II.",
+          "sourceUrl": "https://grodno-museum.by/ru/novyj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "grodno-kolozha-floor-tiles",
+          "level": "age-11-14",
+          "prompt": "Какие фрагменты прежнего пола нашли при изучении Коложской церкви?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Деревянные плашки паркета"
+            },
+            {
+              "id": "b",
+              "label": "Поливные майоликовые плитки"
+            },
+            {
+              "id": "c",
+              "label": "Плиты из серого гранита"
+            },
+            {
+              "id": "d",
+              "label": "Листы чеканной меди"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Исследователи нашли разноцветные поливные плитки. Подобная техника встречается и в украшении фасада, но эти находки относились именно к полу.",
+          "sourceUrl": "https://www.pravenc.ru/text/168167.html?mode=research&reader=1",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "grodno-old-castle-archaeology",
+          "level": "age-11-14",
+          "prompt": "Руины какого сооружения XII века находятся на территории Старого замка Гродно?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Верхней церкви"
+            },
+            {
+              "id": "b",
+              "label": "Коложской церкви"
+            },
+            {
+              "id": "c",
+              "label": "Фарного костёла"
+            },
+            {
+              "id": "d",
+              "label": "Нижней церкви"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "На территории замка сохранились руины Нижней церкви XII века. Верхняя церковь относится к более позднему времени.",
+          "sourceUrl": "https://grodno-museum.by/ru/staryj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "nesvizh-unesco-inscription",
+          "level": "age-11-14",
+          "prompt": "В каком году ЮНЕСКО включило Несвижский ансамбль в Список всемирного наследия?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "1992"
+            },
+            {
+              "id": "b",
+              "label": "2000"
+            },
+            {
+              "id": "c",
+              "label": "2005"
+            },
+            {
+              "id": "d",
+              "label": "2015"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Несвижский ансамбль внесли в список в 2005 году. Мирский замок получил этот статус раньше, в 2000 году.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1196/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "grodno-new-castle-style",
+          "level": "age-11-14",
+          "prompt": "В каком стиле изначально построили Новый замок в Гродно?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Ампир"
+            },
+            {
+              "id": "b",
+              "label": "Готика"
+            },
+            {
+              "id": "c",
+              "label": "Рококо"
+            },
+            {
+              "id": "d",
+              "label": "Романский стиль"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Первоначальный облик музей описывает как рококо. Позже некоторые интерьеры изменили в духе классицизма.",
+          "sourceUrl": "https://grodno-museum.by/ru/novyj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "mir-unesco-area",
+          "level": "adult",
+          "prompt": "Какую площадь занимает комплекс Мирского замка в границах объекта Всемирного наследия?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "17 га"
+            },
+            {
+              "id": "b",
+              "label": "27 га"
+            },
+            {
+              "id": "c",
+              "label": "72 га"
+            },
+            {
+              "id": "d",
+              "label": "120 га"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "ЮНЕСКО указывает площадь в 27 гектаров. В эти границы входит и территория вокруг замка.",
+          "sourceUrl": "https://whc.unesco.org/en/list/625/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "nesvizh-unesco-water-system",
+          "level": "adult",
+          "prompt": "Воды какой реки питают каналы Несвижского дворцового ансамбля?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Уша"
+            },
+            {
+              "id": "b",
+              "label": "Случь"
+            },
+            {
+              "id": "c",
+              "label": "Лань"
+            },
+            {
+              "id": "d",
+              "label": "Свислочь"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Ландшафт ансамбля пересекают каналы реки Уши. Вместе с искусственными водоёмами они входят в парковую композицию вокруг замка.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1196/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia"
+          }
+        },
+        {
+          "id": "grodno-1793-partition",
+          "level": "adult",
+          "prompt": "Какой раздел Речи Посполитой утвердил последний сейм в Новом замке Гродно в 1793 году?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Первый"
+            },
+            {
+              "id": "b",
+              "label": "Второй"
+            },
+            {
+              "id": "c",
+              "label": "Третий"
+            },
+            {
+              "id": "d",
+              "label": "Ни одного"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "В Гродно утвердили второй раздел Речи Посполитой. Это был последний сейм в её истории.",
+          "sourceUrl": "https://grodno-museum.by/ru/novyj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "grodno-architect-new-castle",
+          "level": "adult",
+          "prompt": "Кто разработал первоначальный проект дворцового комплекса Нового замка в Гродно?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Джузеппе Сакко"
+            },
+            {
+              "id": "b",
+              "label": "Лаврентий Гучевич"
+            },
+            {
+              "id": "c",
+              "label": "Карл Фридрих Пёппельман"
+            },
+            {
+              "id": "d",
+              "label": "Доменико Мерлини"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Проект подготовил дрезденский придворный архитектор Карл Фридрих Пёппельман. Джузеппе Сакко работал там уже позднее, во время переделки интерьеров.",
+          "sourceUrl": "https://grodno-museum.by/ru/novyj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "grodno-old-sgraffito",
+          "level": "adult",
+          "prompt": "Какой приём, по описанию музея, использовали для двухцветного орнамента фасадов дворца Стефана Батория в Гродно?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Сграффито"
+            },
+            {
+              "id": "b",
+              "label": "Мозаика"
+            },
+            {
+              "id": "c",
+              "label": "Инкрустация"
+            },
+            {
+              "id": "d",
+              "label": "Роспись по сырой штукатурке"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Музей описывает серо-белое сграффито на фасадах и фронтонах. Орнамент сочетал растительные и геометрические формы с геральдическими мотивами.",
+          "sourceUrl": "https://grodno-museum.by/ru/staryj-zamok/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "grodno-za-1-den-chto-posmotret-i-kak-doekhat"
+          }
+        },
+        {
+          "id": "yelnia-moss",
+          "level": "adult",
+          "prompt": "Какой мох стал разрастаться на Ельне после того, как перекрыли осушительные каналы?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Сфагнум"
+            },
+            {
+              "id": "b",
+              "label": "Фонтиналис"
+            },
+            {
+              "id": "c",
+              "label": "Риччия"
+            },
+            {
+              "id": "d",
+              "label": "Кукушкин лён"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Когда на болоте задержалось больше воды, разросся сфагнум. А зарослей вереска стало меньше.",
+          "sourceUrl": "https://rsis.ramsar.org/RISapp/files/RISrep/BY1218RIS_1611_en.pdf",
+          "followUp": {
+            "kind": "travel",
+            "slug": "ekotropa-elnia-i-usadby-za-den-belarus"
+          }
+        },
+        {
+          "id": "smoliany-river",
+          "level": "adult",
+          "prompt": "На берегу какой реки стоят руины Белого Ковеля?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Дерновка"
+            },
+            {
+              "id": "b",
+              "label": "Лоша"
+            },
+            {
+              "id": "c",
+              "label": "Уша"
+            },
+            {
+              "id": "d",
+              "label": "Неман"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Руины Белого Ковеля стоят у Дерновки. Дерновка протекает рядом со Смолянами в Оршанском районе.",
+          "sourceUrl": "https://archivarta.by/properties/smaljanski-zamak/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "smoliany-belarus-ruiny-legendy-i-starinnye-khramy"
+          }
+        },
+        {
+          "id": "polotsk-sophia-apse",
+          "level": "adult",
+          "prompt": "Какая часть Софийского собора в Полоцке видна как фрагмент постройки XI века?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Часть апсиды"
+            },
+            {
+              "id": "b",
+              "label": "Западный парадный фасад"
+            },
+            {
+              "id": "c",
+              "label": "Южная башня"
+            },
+            {
+              "id": "d",
+              "label": "Органная галерея"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "От первого собора сохранилась часть апсиды, выступающей алтарной части храма. Уцелели и фрагменты фресок XI века.",
+          "sourceUrl": "https://sofiski-sobor.relax.by/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "chto-posmotret-v-polotske-1"
+          }
+        },
+        {
+          "id": "polotsk-sophia-baroque",
+          "level": "adult",
+          "prompt": "К какой архитектурной традиции относят нынешний облик Софийского собора в Полоцке?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Неоготика"
+            },
+            {
+              "id": "b",
+              "label": "Виленское барокко"
+            },
+            {
+              "id": "c",
+              "label": "Ранний классицизм"
+            },
+            {
+              "id": "d",
+              "label": "Романская архитектура"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "В XVIII веке собор перестроили в стиле виленского барокко. Внутри сохранились фрагменты стен гораздо более древнего здания.",
+          "sourceUrl": "https://sofiski-sobor.relax.by/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "chto-posmotret-v-polotske-1"
+          }
+        },
+        {
+          "id": "polotsk-epiphany-architect",
+          "level": "adult",
+          "prompt": "Какой архитектор подготовил проект расширения Богоявленского монастыря в Полоцке в конце XVIII века?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Доменико Трезини"
+            },
+            {
+              "id": "b",
+              "label": "Бартоломео Растрелли"
+            },
+            {
+              "id": "c",
+              "label": "Джакомо Кваренги"
+            },
+            {
+              "id": "d",
+              "label": "Антонио Ринальди"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "В 1780-х годах монастырь расширили по проекту Джакомо Кваренги. В бывшем жилом корпусе впоследствии разместились музеи книги и Симеона Полоцкого.",
+          "sourceUrl": "https://lpr.gov.lv/wp-content/uploads/2012/bella-dvina-2/LATGALE2013-RUS-FINAL.pdf#page=238",
+          "followUp": {
+            "kind": "travel",
+            "slug": "chto-posmotret-v-polotske-1"
+          }
+        },
+        {
+          "id": "polotsk-euphrosyne-cross",
+          "level": "adult",
+          "prompt": "Как звали мастера, изготовившего первоначальный крест Евфросинии Полоцкой?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Николай Кузьмич"
+            },
+            {
+              "id": "b",
+              "label": "Симеон Полоцкий"
+            },
+            {
+              "id": "c",
+              "label": "Франциск Скорина"
+            },
+            {
+              "id": "d",
+              "label": "Лазарь Богша"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Крест изготовил Лазарь Богша около 1161 года. Имя мастера известно благодаря надписи на самом кресте.",
+          "sourceUrl": "https://epigrafika.ru/epigraphy/inscription/show/999",
+          "followUp": {
+            "kind": "travel",
+            "slug": "chto-posmotret-v-polotske-1"
+          }
+        },
+        {
+          "id": "polotsk-local-museum-building",
+          "level": "adult",
+          "prompt": "Для какой общины изначально построили здание, где разместился Полоцкий краеведческий музей?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Для лютеранской"
+            },
+            {
+              "id": "b",
+              "label": "Для доминиканской"
+            },
+            {
+              "id": "c",
+              "label": "Для старообрядческой"
+            },
+            {
+              "id": "d",
+              "label": "Для греко-католической"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Музей занимает здание бывшей лютеранской кирхи. Среди его экспонатов есть старинные весы и гирьки.",
+          "sourceUrl": "https://polotsk.retropc.org/Kraevedcheskij_muzej_s_216.html",
+          "followUp": {
+            "kind": "travel",
+            "slug": "chto-posmotret-v-polotske-1"
+          }
+        },
+        {
+          "id": "polotsk-epiphany-teacher",
+          "level": "adult",
+          "prompt": "Какой просветитель преподавал в братской школе при Богоявленском монастыре в Полоцке?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Франциск Скорина"
+            },
+            {
+              "id": "b",
+              "label": "Симеон Полоцкий"
+            },
+            {
+              "id": "c",
+              "label": "Лев Сапега"
+            },
+            {
+              "id": "d",
+              "label": "Ян Барщевский"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "В XVII веке в братской школе преподавал Симеон Полоцкий. Сегодня рядом с собором о нём рассказывает музей-библиотека.",
+          "sourceUrl": "https://lpr.gov.lv/wp-content/uploads/2012/bella-dvina-2/LATGALE2013-RUS-FINAL.pdf#page=238",
+          "followUp": {
+            "kind": "travel",
+            "slug": "chto-posmotret-v-polotske-1"
+          }
+        },
+        {
+          "id": "brest-memorial-designer",
+          "level": "adult",
+          "prompt": "Кто руководил созданием архитектурно-художественного ансамбля мемориала «Брестская крепость-герой» в 1969–1971 годах?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Евгений Вучетич"
+            },
+            {
+              "id": "b",
+              "label": "Сергей Конёнков"
+            },
+            {
+              "id": "c",
+              "label": "Михаил Аникушин"
+            },
+            {
+              "id": "d",
+              "label": "Александр Кибальников"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Созданием ансамбля руководил скульптор Александр Кибальников. Центральную часть мемориала разместили на территории Цитадели.",
+          "sourceUrl": "https://whc.unesco.org/en/tentativelists/6771/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "brest-putevoditel-po-kreposti-fonarshchiku-i-staromu-gorodu"
+          }
+        },
+        {
+          "id": "brest-archaeology-leader",
+          "level": "adult",
+          "prompt": "Какой археолог руководил раскопками древнего Берестья с 1969 по 1981 год?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Пётр Лысенко"
+            },
+            {
+              "id": "b",
+              "label": "Валентин Седов"
+            },
+            {
+              "id": "c",
+              "label": "Борис Рыбаков"
+            },
+            {
+              "id": "d",
+              "label": "Александр Медведев"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Раскопки вёл Пётр Лысенко. На месте изученного средневекового городища позже открыли археологический музей.",
+          "sourceUrl": "https://brokm.by/berestye/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "brest-putevoditel-po-kreposti-fonarshchiku-i-staromu-gorodu"
+          }
+        },
+        {
+          "id": "brest-museum-in-situ",
+          "level": "adult",
+          "prompt": "Как в музее «Берестье» показывают раскопанные средневековые улицы?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Дома перевезли из разных деревень в скансен"
+            },
+            {
+              "id": "b",
+              "label": "Павильон построен над находками, оставленными на месте"
+            },
+            {
+              "id": "c",
+              "label": "Уличную сеть собрали заново из современных брёвен"
+            },
+            {
+              "id": "d",
+              "label": "Посетителям показывают только макет городища"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Над раскопом возвели павильон. Под его крышей можно увидеть, как располагались улицы и дворы средневекового города.",
+          "sourceUrl": "https://brokm.by/berestye/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "brest-putevoditel-po-kreposti-fonarshchiku-i-staromu-gorodu"
+          }
+        },
+        {
+          "id": "brest-construction-century",
+          "level": "adult",
+          "prompt": "К какому десятилетию относится начало строительства Брестской крепости?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "К 1780-м"
+            },
+            {
+              "id": "b",
+              "label": "К 1810-м"
+            },
+            {
+              "id": "c",
+              "label": "К 1830-м"
+            },
+            {
+              "id": "d",
+              "label": "К 1860-м"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "В описании ЮНЕСКО указаны годы строительства с 1836 по 1842. Для крепости выбрали место у слияния Мухавца и Западного Буга.",
+          "sourceUrl": "https://whc.unesco.org/en/tentativelists/6771/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "brest-putevoditel-po-kreposti-fonarshchiku-i-staromu-gorodu"
+          }
+        },
+        {
+          "id": "vitebsk-art-school-founder",
+          "level": "adult",
+          "prompt": "Кто выступил инициатором создания Витебского народного художественного училища в 1918 году?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Эль Лисицкий"
+            },
+            {
+              "id": "b",
+              "label": "Казимир Малевич"
+            },
+            {
+              "id": "c",
+              "label": "Николай Суэтин"
+            },
+            {
+              "id": "d",
+              "label": "Марк Шагал"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Инициатива открытия училища принадлежала Марку Шагалу. Позднее он пригласил туда преподавателей с самостоятельными художественными программами.",
+          "sourceUrl": "https://www.centrepompidou.fr/en/program/calendar/event/c8rApMx",
+          "followUp": {
+            "kind": "travel",
+            "slug": "vitebsk-za-1-den-chto-posmotret-i-kuda-skhodit"
+          }
+        },
+        {
+          "id": "vitebsk-graphic-workshops",
+          "level": "adult",
+          "prompt": "Какой художник в Витебском народном художественном училище отвечал за мастерские печати, графики и архитектуры?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Эль Лисицкий"
+            },
+            {
+              "id": "b",
+              "label": "Казимир Малевич"
+            },
+            {
+              "id": "c",
+              "label": "Вера Ермолаева"
+            },
+            {
+              "id": "d",
+              "label": "Илья Чашник"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "По материалам выставки Еврейского музея в Нью-Йорке эти мастерские возглавлял Эль Лисицкий. Так в школе соседствовали живопись, работа с книгой и проектирование.",
+          "sourceUrl": "https://thejewishmuseum.org/exhibitions/chagall-lissitzky-malevich-the-russian-avant-garde-in-vitebsk-1918-1922/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "vitebsk-za-1-den-chto-posmotret-i-kuda-skhodit"
+          }
+        },
+        {
+          "id": "vitebsk-malevich-movement",
+          "level": "adult",
+          "prompt": "Какое направление связывает экспозиция о витебском авангарде с Казимиром Малевичем?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Конструктивизм"
+            },
+            {
+              "id": "b",
+              "label": "Супрематизм"
+            },
+            {
+              "id": "c",
+              "label": "Символизм"
+            },
+            {
+              "id": "d",
+              "label": "Фовизм"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Малевич сформулировал принципы супрематизма. В Витебске он обсуждал абстрактное искусство и преподавал в художественном училище.",
+          "sourceUrl": "https://thejewishmuseum.org/exhibitions/chagall-lissitzky-malevich-the-russian-avant-garde-in-vitebsk-1918-1922/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "vitebsk-za-1-den-chto-posmotret-i-kuda-skhodit"
+          }
+        },
+        {
+          "id": "vitebsk-annunciation-masonry",
+          "level": "adult",
+          "prompt": "Как устроена необычная древняя кладка Благовещенской церкви в Витебске?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Мелкий булыжник скреплён деревянными балками"
+            },
+            {
+              "id": "b",
+              "label": "Блоки из песчаника уложены без раствора"
+            },
+            {
+              "id": "c",
+              "label": "Тёсаные каменные блоки чередуются с рядами плоского кирпича"
+            },
+            {
+              "id": "d",
+              "label": "Кирпичные стены выложены только узорными рядами глазури"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Каменщики чередовали ряды тёсаного камня и плинфы. Так называли широкий плоский кирпич.",
+          "sourceUrl": "https://sciup.org/materialy-po-arhitekture-cerkvi-blagoveshhenija-v-vitebske-143167130",
+          "followUp": {
+            "kind": "travel",
+            "slug": "vitebsk-za-1-den-chto-posmotret-i-kuda-skhodit"
+          }
+        },
+        {
+          "id": "vitebsk-annunciation-window",
+          "level": "adult",
+          "prompt": "Как были устроены древние оконные проёмы алтарной апсиды Благовещенской церкви в Витебске?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Расширялись только внутрь"
+            },
+            {
+              "id": "b",
+              "label": "Расширялись только наружу"
+            },
+            {
+              "id": "c",
+              "label": "Были шире в середине стены"
+            },
+            {
+              "id": "d",
+              "label": "Расширялись в обе стороны"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Двухраструбная форма означает, что проём расширяется в обе стороны от узкой части. На обмерах эта форма особенно хорошо видна у окон алтарной апсиды.",
+          "sourceUrl": "https://sciup.org/materialy-po-arhitekture-cerkvi-blagoveshhenija-v-vitebske-143167130",
+          "followUp": {
+            "kind": "travel",
+            "slug": "vitebsk-za-1-den-chto-posmotret-i-kuda-skhodit"
+          }
+        },
+        {
+          "id": "vitebsk-annunciation-restoration",
+          "level": "adult",
+          "prompt": "К облику какого столетия стремились при восстановлении Благовещенской церкви в Витебске?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "XII века"
+            },
+            {
+              "id": "b",
+              "label": "XIV века"
+            },
+            {
+              "id": "c",
+              "label": "XVII века"
+            },
+            {
+              "id": "d",
+              "label": "XIX века"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Епархиальное описание указывает на восстановление в облике XII века. Это реконструкция утраченного объёма с сохранением уцелевших более ранних фрагментов.",
+          "sourceUrl": "https://vitprav.by/3318.html",
+          "followUp": {
+            "kind": "travel",
+            "slug": "vitebsk-za-1-den-chto-posmotret-i-kuda-skhodit"
+          }
+        },
+        {
+          "id": "gomel-palace-style",
+          "level": "adult",
+          "prompt": "В каком стиле построен дворец Румянцевых и Паскевичей в Гомеле?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Неоготика"
+            },
+            {
+              "id": "b",
+              "label": "Классицизм"
+            },
+            {
+              "id": "c",
+              "label": "Виленское барокко"
+            },
+            {
+              "id": "d",
+              "label": "Модерн"
+            }
+          ],
+          "correctChoiceId": "b",
+          "explanation": "Гомельский дворец построили в стиле классицизма. На главном фасаде хорошо виден один из его признаков — портик с колоннами.",
+          "sourceUrl": "https://virtualrm.spb.ru/ru/virtual/culture/gomel_palas",
+          "followUp": {
+            "kind": "travel",
+            "slug": "gomel-chto-posmotret-za-odin-den"
+          }
+        },
+        {
+          "id": "gomel-estate-transfer",
+          "level": "adult",
+          "prompt": "К какому роду в XIX веке перешло Гомельское имение после Румянцевых?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "К Пусловским"
+            },
+            {
+              "id": "b",
+              "label": "К Потёмкиным"
+            },
+            {
+              "id": "c",
+              "label": "К Паскевичам"
+            },
+            {
+              "id": "d",
+              "label": "К Тышкевичам"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Владельцем имения в 1834 году стал Иван Паскевич. В составном названии дворца остались фамилии обеих семей.",
+          "sourceUrl": "https://virtualrm.spb.ru/ru/virtual/culture/gomel_palas",
+          "followUp": {
+            "kind": "travel",
+            "slug": "gomel-chto-posmotret-za-odin-den"
+          }
+        },
+        {
+          "id": "gomel-museum-foundation",
+          "level": "adult",
+          "prompt": "В каком году в Гомельском дворце открылся музей?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "В 1881 году"
+            },
+            {
+              "id": "b",
+              "label": "В 1905 году"
+            },
+            {
+              "id": "c",
+              "label": "В 1936 году"
+            },
+            {
+              "id": "d",
+              "label": "В 1919 году"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "Музей во дворце появился в 1919 году. Сами коллекции владельцы усадьбы начали собирать гораздо раньше.",
+          "sourceUrl": "https://virtualrm.spb.ru/ru/virtual/culture/gomel_palas",
+          "followUp": {
+            "kind": "travel",
+            "slug": "gomel-chto-posmotret-za-odin-den"
+          }
+        },
+        {
+          "id": "gomel-palace-cathedral",
+          "level": "adult",
+          "prompt": "Какой собор входит в ансамбль главного дворцового парка Гомеля?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Петропавловский"
+            },
+            {
+              "id": "b",
+              "label": "Софийский"
+            },
+            {
+              "id": "c",
+              "label": "Свято-Духов"
+            },
+            {
+              "id": "d",
+              "label": "Богоявленский"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Ансамбль включает собор Петра и Павла. Его следует отличать от расположенной рядом небольшой часовни.",
+          "sourceUrl": "https://virtualrm.spb.ru/ru/virtual/culture/gomel_palas",
+          "followUp": {
+            "kind": "travel",
+            "slug": "gomel-chto-posmotret-za-odin-den"
+          }
+        },
+        {
+          "id": "ruzhany-rebuild-architect",
+          "level": "adult",
+          "prompt": "Кто создал проект перестройки дворца Сапег в Ружанах в конце XVIII века?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Франтишек Ящолд"
+            },
+            {
+              "id": "b",
+              "label": "Джакомо Кваренги"
+            },
+            {
+              "id": "c",
+              "label": "Ян Самуэль Беккер"
+            },
+            {
+              "id": "d",
+              "label": "Джузеппе де Сакко"
+            }
+          ],
+          "correctChoiceId": "c",
+          "explanation": "Историко-архитектурный каталог называет автором проекта Яна Самуэля Беккера. Он преобразовал более раннюю резиденцию, поэтому у старой и новой частей разная строительная история.",
+          "sourceUrl": "https://archivarta.by/properties/ruzhanski-palac/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "ruzhany-private-stage",
+          "level": "adult",
+          "prompt": "Что устроили Сапеги в Ружанской резиденции во второй половине XVIII века?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "Городскую консерваторию"
+            },
+            {
+              "id": "b",
+              "label": "Академию изящных искусств"
+            },
+            {
+              "id": "c",
+              "label": "Музыкальное училище"
+            },
+            {
+              "id": "d",
+              "label": "Частный театр"
+            }
+          ],
+          "correctChoiceId": "d",
+          "explanation": "У Сапегов был свой театр. Представления шли прямо в дворцовой резиденции в Ружанах.",
+          "sourceUrl": "https://my-places.by/places/ruzhany-dvorec-sapeg",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        },
+        {
+          "id": "ruzhany-old-acquisition",
+          "level": "adult",
+          "prompt": "Когда канцлер Лев Сапега приобрёл Ружаны, ещё до известной перестройки дворца?",
+          "choices": [
+            {
+              "id": "a",
+              "label": "В 1598 году"
+            },
+            {
+              "id": "b",
+              "label": "В 1558 году"
+            },
+            {
+              "id": "c",
+              "label": "В 1628 году"
+            },
+            {
+              "id": "d",
+              "label": "В 1688 году"
+            }
+          ],
+          "correctChoiceId": "a",
+          "explanation": "Туристический реестр указывает покупку имения в 1598 году. Перестройка дворца в конце XVIII века произошла намного позже.",
+          "sourceUrl": "https://my-places.by/places/ruzhany-dvorec-sapeg",
+          "followUp": {
+            "kind": "travel",
+            "slug": "baranovichi-kossovo-i-ruzhany-marshrut-na-2-dnia"
+          }
+        }
+      ]
+    }
+  }
+}

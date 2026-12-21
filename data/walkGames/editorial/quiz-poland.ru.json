@@ -1,0 +1,2717 @@
+{
+  "format": 1,
+  "activity": {
+    "slug": "quiz-poland",
+    "legacy_id": "poland",
+    "kind": "quiz",
+    "title": "Польша",
+    "payload": {
+      "schemaVersion": 2,
+      "id": "poland",
+      "locale": "ru",
+      "title": "Польша",
+      "questions": [
+        {
+          "id": "pl-vistula",
+          "level": "age-8-10",
+          "prompt": "Какая река течёт у подножия Вавеля?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Висла"
+            },
+            {
+              "id": "choice-2",
+              "label": "Одра"
+            },
+            {
+              "id": "choice-3",
+              "label": "Варта"
+            },
+            {
+              "id": "choice-4",
+              "label": "Дунаец"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Вавельский холм стоит у Вислы. Из Старого города можно продолжить прогулку по набережной прямо под замком.",
+          "sourceUrl": "https://whc.unesco.org/en/list/29/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-goats",
+          "level": "age-8-10",
+          "prompt": "Какие звери появляются у часов познанской ратуши?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Два льва"
+            },
+            {
+              "id": "choice-2",
+              "label": "Два петуха"
+            },
+            {
+              "id": "choice-3",
+              "label": "Два орла"
+            },
+            {
+              "id": "choice-4",
+              "label": "Два козлика"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Это механические козлики. Их придумали для часов ратуши, и теперь они стали символом Познани.",
+          "sourceUrl": "https://kultura.poznan.pl/mim/kultura/en/news/culture%2Cc%2C101/the-town-hall-museum-of-poznan-history%2C223760.html",
+          "followUp": {
+            "kind": "travel",
+            "slug": "berlin-i-poznan-za-2-dnia-chto-posmotret"
+          }
+        },
+        {
+          "id": "pl-neptune",
+          "level": "age-8-10",
+          "prompt": "У фонтана на Длугом Тарге в Гданьске стоит фигура с трезубцем. Кто это?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Геркулес"
+            },
+            {
+              "id": "choice-2",
+              "label": "Меркурий"
+            },
+            {
+              "id": "choice-3",
+              "label": "Нептун"
+            },
+            {
+              "id": "choice-4",
+              "label": "Юпитер"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Это Нептун, древнеримский бог моря. В руке он держит трезубец.",
+          "sourceUrl": "https://visitgdansk.com/en/top-historycznych-miejsc-w-gdansku",
+          "followUp": {
+            "kind": "travel",
+            "slug": "polsha-za-4-dnia-marshrut-iz-minska-v-gdansk"
+          }
+        },
+        {
+          "id": "pl-salt",
+          "level": "age-8-10",
+          "prompt": "Что раньше добывали в шахте Величка?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Серебро"
+            },
+            {
+              "id": "choice-2",
+              "label": "Каменную соль"
+            },
+            {
+              "id": "choice-3",
+              "label": "Каменный уголь"
+            },
+            {
+              "id": "choice-4",
+              "label": "Железную руду"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "В Величке добывали каменную соль. Некоторые скульптуры под землёй сделаны из той же породы.",
+          "sourceUrl": "https://whc.unesco.org/en/list/32/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "solianaia-shakhta-velichka-podzemnaia-chasovnia-i-poezdka-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-chopin",
+          "level": "age-8-10",
+          "prompt": "У памятника какому композитору в варшавских Лазенках устраивают концерты?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Фридерику Шопену"
+            },
+            {
+              "id": "choice-2",
+              "label": "Станиславу Монюшко"
+            },
+            {
+              "id": "choice-3",
+              "label": "Вольфгангу Амадею Моцарту"
+            },
+            {
+              "id": "choice-4",
+              "label": "Антонину Дворжаку"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Концерты проходят у памятника Шопену. Здесь слушают музыку под открытым небом среди парковых аллей.",
+          "sourceUrl": "https://lazienki-krolewskie.pl/en/poznaj-lazienki",
+          "followUp": {
+            "kind": "travel",
+            "slug": "varshavskie-lazenki"
+          }
+        },
+        {
+          "id": "pl-tower",
+          "level": "age-8-10",
+          "prompt": "Что стоит на вершине горы Модынь?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Станция канатной дороги"
+            },
+            {
+              "id": "choice-2",
+              "label": "Обсерватория"
+            },
+            {
+              "id": "choice-3",
+              "label": "Каменная часовня"
+            },
+            {
+              "id": "choice-4",
+              "label": "Смотровая башня"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "На вершине стоит смотровая башня. С неё видно дальше, чем с тропы у подножия.",
+          "sourceUrl": "https://powiat.limanowski.pl/blog/zimowy-wypoczynek-w-powiecie-limanowskim/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "modyn-odna-iz-samykh-vysokikh-vershin-beskidov-1029"
+          }
+        },
+        {
+          "id": "pl-crocus",
+          "level": "age-8-10",
+          "prompt": "Весной поляны Хохоловской долины покрываются сиреневыми цветами. Как они называются?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Ирисы"
+            },
+            {
+              "id": "choice-2",
+              "label": "Фиалки"
+            },
+            {
+              "id": "choice-3",
+              "label": "Крокусы"
+            },
+            {
+              "id": "choice-4",
+              "label": "Колокольчики"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "На этих полянах цветут крокусы. На фоне снега цветущий луг выглядит особенно ярко.",
+          "sourceUrl": "https://www.krakow.lasy.gov.pl/aktualnosci/-/asset_publisher/1M8a/content/zbliza-sie-czas-krokusow/pop_up",
+          "followUp": {
+            "kind": "travel",
+            "slug": "khokholovskaia-dolina-vesnoi-krokusy-i-marshrut"
+          }
+        },
+        {
+          "id": "pl-lake",
+          "level": "age-8-10",
+          "prompt": "Над каким озером стоит замок в Недзице?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Рожновским"
+            },
+            {
+              "id": "choice-2",
+              "label": "Чорштынским"
+            },
+            {
+              "id": "choice-3",
+              "label": "Солинским"
+            },
+            {
+              "id": "choice-4",
+              "label": "Живецким"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Замок стоит над Чорштынским озером. С его стен видны вода и берег напротив.",
+          "sourceUrl": "https://www.malopolska.pl/publikacje/malopolska-zamki-wiecznie-zywe",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-dunaets-i-gora-liuban-den-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-club",
+          "level": "age-8-10",
+          "prompt": "Как называется скала с узкой ножкой и широкой верхушкой у замка Пескова-Скала?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Палица Геркулеса"
+            },
+            {
+              "id": "choice-2",
+              "label": "Перо Жар-птицы"
+            },
+            {
+              "id": "choice-3",
+              "label": "Молот Тора"
+            },
+            {
+              "id": "choice-4",
+              "label": "Копьё Ахилла"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Скалу называют Палицей Геркулеса. У высокого каменного столба верх шире основания.",
+          "sourceUrl": "https://wawel.krakow.pl/zakonczenie-wielkiego-projektu-modernizacji-wielokulturowa-rzeczpospolita-zamek-pieskowa-skala",
+          "followUp": {
+            "kind": "travel",
+            "slug": "oitsovskii-park-na-velosipede-iz-krakova-ili-legkii-marshrut-po-doline-prandnika"
+          }
+        },
+        {
+          "id": "pl-mountains",
+          "level": "age-8-10",
+          "prompt": "В каких горах искать массив Три Короны?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "В Татрах"
+            },
+            {
+              "id": "choice-2",
+              "label": "В Бещадах"
+            },
+            {
+              "id": "choice-3",
+              "label": "В Карконоше"
+            },
+            {
+              "id": "choice-4",
+              "label": "В Пенинах"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Три Короны находятся в Пенинах. Маршрут из Сромовце-Нижне ведёт к вершинам этого массива.",
+          "sourceUrl": "https://life.pieninypn.pl/en/1148/0/about-pieniny.html",
+          "followUp": {
+            "kind": "travel",
+            "slug": "tri-korony-v-peninakh-marshrut-iz-sromovtse"
+          }
+        },
+        {
+          "id": "pl-dunes",
+          "level": "age-8-10",
+          "prompt": "Какой парк возле Лебы известен подвижными песчаными дюнами?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Бебжанский"
+            },
+            {
+              "id": "choice-2",
+              "label": "Беловежский"
+            },
+            {
+              "id": "choice-3",
+              "label": "Словинский"
+            },
+            {
+              "id": "choice-4",
+              "label": "Волинский"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Это Словинский национальный парк. Ветер переносит песок, и открытые дюны постепенно перемещаются.",
+          "sourceUrl": "https://spn.gov.pl/english-version",
+          "followUp": {
+            "kind": "travel",
+            "slug": "polsha-za-4-dnia-marshrut-iz-minska-v-gdansk"
+          }
+        },
+        {
+          "id": "pl-copernicus-house",
+          "level": "age-8-10",
+          "prompt": "Какому астроному посвящён дом-музей в городе Торунь?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Тихо Браге"
+            },
+            {
+              "id": "choice-2",
+              "label": "Николаю Копернику"
+            },
+            {
+              "id": "choice-3",
+              "label": "Галилео Галилею"
+            },
+            {
+              "id": "choice-4",
+              "label": "Иоганну Кеплеру"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Торунь — родной город Николая Коперника. Музей астронома занимает два старых дома его семьи.",
+          "sourceUrl": "https://muzeum.torun.pl/en/the-nicolaus-copernicus-house/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "torun-staryi-gorod-i-muzei-prianika-polsha"
+          }
+        },
+        {
+          "id": "pl-torun-sweets",
+          "level": "age-8-10",
+          "prompt": "Какое лакомство пекут на занятиях в торуньском музее сладостей?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Пряники"
+            },
+            {
+              "id": "choice-2",
+              "label": "Вафли"
+            },
+            {
+              "id": "choice-3",
+              "label": "Пончики"
+            },
+            {
+              "id": "choice-4",
+              "label": "Бисквиты"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Музей посвящён торуньским пряникам. Там можно не только увидеть старинные формы, но и сделать свой пряник.",
+          "sourceUrl": "https://muzeum.torun.pl/en/the-museum-of-torun-gingerbread/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "torun-staryi-gorod-i-muzei-prianika-polsha"
+          }
+        },
+        {
+          "id": "pl-malbork-material",
+          "level": "age-8-10",
+          "prompt": "Из чего построены стены замка Мальборк?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Из гранитных плит"
+            },
+            {
+              "id": "choice-2",
+              "label": "Из дубовых брёвен"
+            },
+            {
+              "id": "choice-3",
+              "label": "Из известняка"
+            },
+            {
+              "id": "choice-4",
+              "label": "Из кирпича"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Мальборк построен из кирпича. ЮНЕСКО считает его выдающимся образцом кирпичной готики.",
+          "sourceUrl": "https://whc.unesco.org/en/list/847/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-malbork-krupneishii-kirpichnyi-zamok-mira"
+          }
+        },
+        {
+          "id": "pl-malbork-amber",
+          "level": "age-8-10",
+          "prompt": "Из какого материала сделаны изделия в знаменитой коллекции замка Мальборк, связанной с Балтикой?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Из малахита"
+            },
+            {
+              "id": "choice-2",
+              "label": "Из лазурита"
+            },
+            {
+              "id": "choice-3",
+              "label": "Из янтаря"
+            },
+            {
+              "id": "choice-4",
+              "label": "Из бирюзы"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Музей Мальборка собирает изделия из янтаря. С этим материалом издавна работали мастера региона.",
+          "sourceUrl": "https://zamek.malbork.pl/en/collections/amber-collection/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-malbork-krupneishii-kirpichnyi-zamok-mira"
+          }
+        },
+        {
+          "id": "pl-gliwice-purpose",
+          "level": "age-8-10",
+          "prompt": "Зачем на станции в Гливице построили высокую башню?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Для запаса воды"
+            },
+            {
+              "id": "choice-2",
+              "label": "Для радиоантенны"
+            },
+            {
+              "id": "choice-3",
+              "label": "Для городских часов"
+            },
+            {
+              "id": "choice-4",
+              "label": "Для подъёма вагонов"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Башня служила опорой для радиоантенны. Высота деревянной конструкции — 111 метров.",
+          "sourceUrl": "https://muzeum.gliwice.pl/pl/zwiedzaj/radiostacja-gliwice",
+          "followUp": {
+            "kind": "travel",
+            "slug": "tenchinek-i-glivitse-za-odin-den-iz-krakova-pivovarnia-staryi-gorod-i-glivitskaia-radiobashnia"
+          }
+        },
+        {
+          "id": "pl-chabowka-steam",
+          "level": "age-8-10",
+          "prompt": "Какие локомотивы из Хабувки водили ретропоезда и снимались в кино?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Паровозы"
+            },
+            {
+              "id": "choice-2",
+              "label": "Тепловозы"
+            },
+            {
+              "id": "choice-3",
+              "label": "Электровозы"
+            },
+            {
+              "id": "choice-4",
+              "label": "Мотовозы"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "В Хабувке сохранились рабочие паровозы. Они даже попали в кадр на съёмках фильма «Список Шиндлера».",
+          "sourceUrl": "https://www.pkpcargo.com/skansen-w-chabowce-obchodzi-25-lecie/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "muzei-parovozov-v-khabuvke-i-termy-gorce-ideia-poezdki-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-wroclaw-dwarfs",
+          "level": "age-8-10",
+          "prompt": "Кого изображают маленькие фигурки, которые во Вроцлаве ищут по специальной карте?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Лягушек"
+            },
+            {
+              "id": "choice-2",
+              "label": "Котов"
+            },
+            {
+              "id": "choice-3",
+              "label": "Драконов"
+            },
+            {
+              "id": "choice-4",
+              "label": "Гномов"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Во Вроцлаве по всему городу расставлены фигурки гномов. У многих есть имя или занятие, которое можно угадать по самой фигурке.",
+          "sourceUrl": "https://visitwroclaw.eu/en/wroclaw-dwarves/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nizhniaia-sileziia-za-nedeliu-stolovye-gory-vrotslav-klodzko"
+          }
+        },
+        {
+          "id": "pl-bledne-maze",
+          "level": "age-8-10",
+          "prompt": "Что напоминает тропа между скалами в Блуждающих скалах?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Каменный мост"
+            },
+            {
+              "id": "choice-2",
+              "label": "Широкую аллею"
+            },
+            {
+              "id": "choice-3",
+              "label": "Лабиринт"
+            },
+            {
+              "id": "choice-4",
+              "label": "Спиральную лестницу"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Тропа петляет в узких проходах между скальными блоками. Отсюда и сравнение с лабиринтом.",
+          "sourceUrl": "https://ekoportal.gov.pl/informacja-o-srodowisku/polskie-parki-narodowe/park-narodowy-gor-stolowych",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nizhniaia-sileziia-za-nedeliu-stolovye-gory-vrotslav-klodzko"
+          }
+        },
+        {
+          "id": "pl-morskie-lake",
+          "level": "age-8-10",
+          "prompt": "Какое из этих озёр находится в польских Татрах?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Солина"
+            },
+            {
+              "id": "choice-2",
+              "label": "Морское Око"
+            },
+            {
+              "id": "choice-3",
+              "label": "Езёрак"
+            },
+            {
+              "id": "choice-4",
+              "label": "Снярдвы"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Морское Око находится в Татрах, далеко от моря. С морем его связывает старинная легенда, а не настоящий подземный ход.",
+          "sourceUrl": "https://tpn.gov.pl/szlaki-turystyczne/palenica-bialczanska-morskie-oko-i-spacer-wokol-morskiego-oka",
+          "followUp": {
+            "kind": "travel",
+            "slug": "morskoe-oko-v-mae-ozero-v-tatrakh-polsha"
+          }
+        },
+        {
+          "id": "pl-wawel-dragon",
+          "level": "age-8-10",
+          "prompt": "Кто, по легенде, жил в пещере под Вавелем?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Дракон"
+            },
+            {
+              "id": "choice-2",
+              "label": "Великан"
+            },
+            {
+              "id": "choice-3",
+              "label": "Грифон"
+            },
+            {
+              "id": "choice-4",
+              "label": "Единорог"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "По краковской легенде, это была пещера дракона. Рядом с её выходом сегодня стоит его скульптура.",
+          "sourceUrl": "https://wawel.krakow.pl/en/wystawa/smocza-jama",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-mariacki-hejnal",
+          "level": "age-8-10",
+          "prompt": "С какой башни в Кракове звучит хейнал — сигнал, который слышно на Главном рынке?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "С башни ратуши"
+            },
+            {
+              "id": "choice-2",
+              "label": "С башни Барбакана"
+            },
+            {
+              "id": "choice-3",
+              "label": "С башни Флорианских ворот"
+            },
+            {
+              "id": "choice-4",
+              "label": "С башни Мариацкого костёла"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Хейнал исполняют на башне Мариацкого костёла. Сам костёл стоит у Главного рынка, поэтому сигнал слышат люди на площади.",
+          "sourceUrl": "https://www.muzeumkrakowa.pl/aktualnosci/ceremonial-otwierania-bram-miasta-w-krakowskim-barbakanie",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-giewont-cross",
+          "level": "age-8-10",
+          "prompt": "Что установлено на вершине Гевонта и заметно с окрестных троп?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Каменный обелиск"
+            },
+            {
+              "id": "choice-2",
+              "label": "Флагшток"
+            },
+            {
+              "id": "choice-3",
+              "label": "Металлический крест"
+            },
+            {
+              "id": "choice-4",
+              "label": "Деревянная башня"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "На вершине Гевонта установлен металлический крест. Его видно и с некоторых троп внизу, так что подниматься к нему не обязательно.",
+          "sourceUrl": "https://tpn.gov.pl/szlaki-turystyczne/dolina-strazyska-polana-strazyska-siklawica-strazyska-sarnia-skala-dolina-bialego-wielka-krokiew",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zakopane-4-dnya-gevont-nosal-hoholovskie-termy"
+          }
+        },
+        {
+          "id": "pl-gorce-top",
+          "level": "age-8-10",
+          "prompt": "Какая вершина самая высокая в горах Горце?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Кудлонь"
+            },
+            {
+              "id": "choice-2",
+              "label": "Турбач"
+            },
+            {
+              "id": "choice-3",
+              "label": "Любань"
+            },
+            {
+              "id": "choice-4",
+              "label": "Горц"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Турбач выше остальных вершин Горце. Недалеко от его вершины расположен горный приют.",
+          "sourceUrl": "https://visitmalopolska.pl/obiekt/-/poi/turbacz-1314-metry-nad-poziomem-morza-gorce",
+          "followUp": {
+            "kind": "travel",
+            "slug": "gora-turbach-1310-m-pokhod-v-gortse-polsha"
+          }
+        },
+        {
+          "id": "pl-gorce-emblem",
+          "level": "age-8-10",
+          "prompt": "Какое пятнистое земноводное изображено на эмблеме Горчанского национального парка?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Саламандра"
+            },
+            {
+              "id": "choice-2",
+              "label": "Тритон"
+            },
+            {
+              "id": "choice-3",
+              "label": "Жаба"
+            },
+            {
+              "id": "choice-4",
+              "label": "Лягушка"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Символ парка — пятнистая саламандра. Её хорошо узнают по ярким пятнам на тёмном теле.",
+          "sourceUrl": "https://gpn.gov.pl/ogrod-roslin-gorczanskich",
+          "followUp": {
+            "kind": "travel",
+            "slug": "gora-turbach-1310-m-pokhod-v-gortse-polsha"
+          }
+        },
+        {
+          "id": "pl-hel-beacons",
+          "level": "age-8-10",
+          "prompt": "Какой из этих городков расположен на Хельской косе и имеет свой морской маяк?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Устка"
+            },
+            {
+              "id": "choice-2",
+              "label": "Колобжег"
+            },
+            {
+              "id": "choice-3",
+              "label": "Крыница-Морска"
+            },
+            {
+              "id": "choice-4",
+              "label": "Ястарня"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Ястарня находится на Хельской косе. Другие города из списка тоже стоят у моря, но не на этой косе.",
+          "sourceUrl": "https://www.umgdy.gov.pl/en/contact/lighthouses/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "khelskaia-kosa-tri-maiaka-i-nedelia-na-baltike"
+          }
+        },
+        {
+          "id": "pl-klodzko-tunnels",
+          "level": "age-8-10",
+          "prompt": "Что скрывается под крепостью в Клодзко?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Подземная часовня"
+            },
+            {
+              "id": "choice-2",
+              "label": "Винные погреба"
+            },
+            {
+              "id": "choice-3",
+              "label": "Лабиринт туннелей"
+            },
+            {
+              "id": "choice-4",
+              "label": "Старинная шахта"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Часть крепости находится под землёй. Там проложены узкие проходы, которые сегодня показывают на экскурсиях.",
+          "sourceUrl": "https://twierdza.klodzko.pl/zwiedzanie/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nizhniaia-sileziia-za-nedeliu-stolovye-gory-vrotslav-klodzko"
+          }
+        },
+        {
+          "id": "pl-warsaw-terrace",
+          "level": "age-8-10",
+          "prompt": "В каком здании Варшавы на тридцатом этаже есть открытая для туристов смотровая площадка?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "В небоскрёбе «Варсо»"
+            },
+            {
+              "id": "choice-2",
+              "label": "Во Дворце культуры и науки"
+            },
+            {
+              "id": "choice-3",
+              "label": "В небоскрёбе «Космополитан»"
+            },
+            {
+              "id": "choice-4",
+              "label": "В небоскрёбе «Злота 44»"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Площадка находится во Дворце культуры и науки. С неё видно кварталы Варшавы далеко за центральной площадью.",
+          "sourceUrl": "https://pkin.pl/en/viewing-terrace/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "polsha-varshava-zakopane-morskoe-oko-krakov"
+          }
+        },
+        {
+          "id": "pl-koscieliska-cave",
+          "level": "age-8-10",
+          "prompt": "Какую из этих пещер можно найти в долине Костелиска?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Раптавицкая"
+            },
+            {
+              "id": "choice-2",
+              "label": "Пещера Локетка"
+            },
+            {
+              "id": "choice-3",
+              "label": "Медвежья пещера в Клетно"
+            },
+            {
+              "id": "choice-4",
+              "label": "Пещера Рай"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Раптавицкая пещера находится в долине Костелиска в Татрах. Это одна из нескольких пещер долины.",
+          "sourceUrl": "https://tpn.gov.pl/turystyka-piesza",
+          "followUp": {
+            "kind": "travel",
+            "slug": "dolina-kosteliska-marshrut-po-tatram-za-den"
+          }
+        },
+        {
+          "id": "pl-zakrzowek-quarry",
+          "level": "age-8-10",
+          "prompt": "Что было на месте краковского водоёма Закшувек до того, как он наполнился водой?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Рыбный пруд"
+            },
+            {
+              "id": "choice-2",
+              "label": "Речной порт"
+            },
+            {
+              "id": "choice-3",
+              "label": "Болото"
+            },
+            {
+              "id": "choice-4",
+              "label": "Известняковый карьер"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Здесь добывали известняк. После прекращения добычи карьер наполнился водой, а вокруг остались светлые скальные стены.",
+          "sourceUrl": "https://w.zzm.krakow.pl/pl/zielen/parki/zakrzowek",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zakshuvek-biriuzovyi-karer-dlia-kupaniia-v-krakove"
+          }
+        },
+        {
+          "id": "pl-kazimierz",
+          "level": "age-11-14",
+          "prompt": "Какой из этих районов ЮНЕСКО включает в исторический ансамбль Кракова вместе со Старым городом и Вавелем?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Кроводжа"
+            },
+            {
+              "id": "choice-2",
+              "label": "Казимеж"
+            },
+            {
+              "id": "choice-3",
+              "label": "Нова-Хута"
+            },
+            {
+              "id": "choice-4",
+              "label": "Дембники"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Казимеж входит в исторический ансамбль уже как бывший отдельный город. В его зданиях сохранились следы католической и еврейской культур.",
+          "sourceUrl": "https://whc.unesco.org/en/list/29/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-cathedral",
+          "level": "age-11-14",
+          "prompt": "Где в Познани находятся кафедральный собор и следы княжеской резиденции Пястов?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "На Тумском острове"
+            },
+            {
+              "id": "choice-2",
+              "label": "На Старом рынке"
+            },
+            {
+              "id": "choice-3",
+              "label": "У Императорского замка"
+            },
+            {
+              "id": "choice-4",
+              "label": "На берегу Мальтанского озера"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Кафедральный собор стоит на Тумском острове. На острове сохранились и следы княжеской резиденции ранних Пястов.",
+          "sourceUrl": "https://trakt.poznan.pl/piastowski-ostrow-tumski-1",
+          "followUp": {
+            "kind": "travel",
+            "slug": "berlin-i-poznan-za-2-dnia-chto-posmotret"
+          }
+        },
+        {
+          "id": "pl-harbour",
+          "level": "age-11-14",
+          "prompt": "Для чего служила подъёмная часть гданьского Журава над Мотлавой?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Перекачивать воду между каналами"
+            },
+            {
+              "id": "choice-2",
+              "label": "Управлять шлюзовыми воротами"
+            },
+            {
+              "id": "choice-3",
+              "label": "Поднимать цепь поперёк реки"
+            },
+            {
+              "id": "choice-4",
+              "label": "Поднимать грузы"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Журав был портовым краном, который поднимал грузы. Его механизм приводили в движение люди.",
+          "sourceUrl": "https://nmm.pl/en/crane/historia-obiektu/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "polsha-za-4-dnia-marshrut-iz-minska-v-gdansk"
+          }
+        },
+        {
+          "id": "pl-kinga",
+          "level": "age-11-14",
+          "prompt": "Чьё имя носит известная подземная часовня с резьбой в Величке?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Святой Ядвиги"
+            },
+            {
+              "id": "choice-2",
+              "label": "Святого Флориана"
+            },
+            {
+              "id": "choice-3",
+              "label": "Святой Кинги"
+            },
+            {
+              "id": "choice-4",
+              "label": "Святой Варвары"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Часовня названа в честь святой Кинги. Её интерьер создавали горняки-резчики прямо под землёй.",
+          "sourceUrl": "https://api.kopalnia.pl/panoramy/Wieliczka_EN/Wieliczka.html",
+          "followUp": {
+            "kind": "travel",
+            "slug": "solianaia-shakhta-velichka-podzemnaia-chasovnia-i-poezdka-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-stage",
+          "level": "age-11-14",
+          "prompt": "Чем необычно расположение сцены амфитеатра в варшавских Лазенках?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Она на плавучем плоту"
+            },
+            {
+              "id": "choice-2",
+              "label": "Она на острове, отдельно от зрителей"
+            },
+            {
+              "id": "choice-3",
+              "label": "Она на крыше дворца"
+            },
+            {
+              "id": "choice-4",
+              "label": "Она на ступенях у воды"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Актёры выступают на острове. Вода отделяет сцену от зрительских мест.",
+          "sourceUrl": "https://www.lazienki-krolewskie.pl/en/architektura/amfiteatr",
+          "followUp": {
+            "kind": "travel",
+            "slug": "varshavskie-lazenki"
+          }
+        },
+        {
+          "id": "pl-beskid",
+          "level": "age-11-14",
+          "prompt": "К какому горному району относится Модынь?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Бескид Высповый"
+            },
+            {
+              "id": "choice-2",
+              "label": "Бескид Сондецкий"
+            },
+            {
+              "id": "choice-3",
+              "label": "Горце"
+            },
+            {
+              "id": "choice-4",
+              "label": "Пенины"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Модынь находится в Бескиде Высповом. На некоторых его вершинах, в том числе на Модыни, устроены смотровые башни.",
+          "sourceUrl": "https://powiat.limanowski.pl/blog/zimowy-wypoczynek-w-powiecie-limanowskim/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "modyn-odna-iz-samykh-vysokikh-vershin-beskidov-1029"
+          }
+        },
+        {
+          "id": "pl-siwa",
+          "level": "age-11-14",
+          "prompt": "Где начинается зелёная тропа, которая ведёт через Хуциска к приюту на Хохоловской поляне?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "В Кирах"
+            },
+            {
+              "id": "choice-2",
+              "label": "В Кузницах"
+            },
+            {
+              "id": "choice-3",
+              "label": "На Паленице-Бялчанской"
+            },
+            {
+              "id": "choice-4",
+              "label": "На Сивой Поляне"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Зелёная тропа начинается на Сивой Поляне. По пути к приюту она проходит через поляну Хуциска.",
+          "sourceUrl": "https://tpn.gov.pl/turystyka-rowerowa",
+          "followUp": {
+            "kind": "travel",
+            "slug": "khokholovskaia-dolina-vesnoi-krokusy-i-marshrut"
+          }
+        },
+        {
+          "id": "pl-opposite",
+          "level": "age-11-14",
+          "prompt": "Руины какого замка видны на другом берегу озера напротив Недзицы?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Тенчин"
+            },
+            {
+              "id": "choice-2",
+              "label": "Липовец"
+            },
+            {
+              "id": "choice-3",
+              "label": "Чорштын"
+            },
+            {
+              "id": "choice-4",
+              "label": "Дембно"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "На противоположном берегу находятся руины замка Чорштын. Это соседняя, но отдельная крепость.",
+          "sourceUrl": "https://www.malopolska.pl/publikacje/malopolska-zamki-wiecznie-zywe",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-dunaets-i-gora-liuban-den-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-valley",
+          "level": "age-11-14",
+          "prompt": "Над долиной какой реки стоит замок Пескова-Скала?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Рабы"
+            },
+            {
+              "id": "choice-2",
+              "label": "Прондника"
+            },
+            {
+              "id": "choice-3",
+              "label": "Длубни"
+            },
+            {
+              "id": "choice-4",
+              "label": "Рудавы"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Пескова-Скала возвышается над долиной Прондника в Ойцовском национальном парке. Сегодня замок — филиал Королевского замка на Вавеле.",
+          "sourceUrl": "https://wawel.krakow.pl/zakonczenie-wielkiego-projektu-modernizacji-wielokulturowa-rzeczpospolita-zamek-pieskowa-skala",
+          "followUp": {
+            "kind": "travel",
+            "slug": "oitsovskii-park-na-velosipede-iz-krakova-ili-legkii-marshrut-po-doline-prandnika"
+          }
+        },
+        {
+          "id": "pl-summit",
+          "level": "age-11-14",
+          "prompt": "Как называется высшая вершина массива Три Короны?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Окронглица"
+            },
+            {
+              "id": "choice-2",
+              "label": "Соколица"
+            },
+            {
+              "id": "choice-3",
+              "label": "Чертеже"
+            },
+            {
+              "id": "choice-4",
+              "label": "Шафранувка"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Высшая точка массива — Окронглица. На неё выходят тропы к смотровой площадке.",
+          "sourceUrl": "https://life.pieninypn.pl/en/1148/0/about-pieniny.html",
+          "followUp": {
+            "kind": "travel",
+            "slug": "tri-korony-v-peninakh-marshrut-iz-sromovtse"
+          }
+        },
+        {
+          "id": "pl-movement",
+          "level": "age-11-14",
+          "prompt": "Почему в Словинском национальном парке дюны меняют положение?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Прибой размывает склоны"
+            },
+            {
+              "id": "choice-2",
+              "label": "Песок сдвигают корни растений"
+            },
+            {
+              "id": "choice-3",
+              "label": "Дожди смывают песок вниз"
+            },
+            {
+              "id": "choice-4",
+              "label": "Ветер переносит песок"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Дюна движется, когда ветер переносит песчинки с одного склона на другой. Перемещаются зёрна, а не весь холм разом.",
+          "sourceUrl": "https://spn.gov.pl/english-version",
+          "followUp": {
+            "kind": "travel",
+            "slug": "polsha-za-4-dnia-marshrut-iz-minska-v-gdansk"
+          }
+        },
+        {
+          "id": "pl-torun-gingerbread-forms",
+          "level": "age-11-14",
+          "prompt": "Чем пекари придавали торуньским пряникам рельефный узор?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Металлическими кольцами"
+            },
+            {
+              "id": "choice-2",
+              "label": "Каменными валиками"
+            },
+            {
+              "id": "choice-3",
+              "label": "Деревянными формами"
+            },
+            {
+              "id": "choice-4",
+              "label": "Глиняными чашами"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "В музее хранятся деревянные формы для пряников. Вырезанный на дереве рисунок отпечатывался на тесте.",
+          "sourceUrl": "https://muzeum.torun.pl/en/the-museum-of-torun-gingerbread/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "torun-staryi-gorod-i-muzei-prianika-polsha"
+          }
+        },
+        {
+          "id": "pl-torun-town-hall",
+          "level": "age-11-14",
+          "prompt": "Что находилось на первом этаже старой ратуши в городе Торунь?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Королевские покои"
+            },
+            {
+              "id": "choice-2",
+              "label": "Хлебные лавки и торговые ряды"
+            },
+            {
+              "id": "choice-3",
+              "label": "Зал городского совета"
+            },
+            {
+              "id": "choice-4",
+              "label": "Винные погреба"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "На первом этаже ратуши работали торговые ряды. В одном здании здесь сочетались городское управление и торговля.",
+          "sourceUrl": "https://muzeum.torun.pl/blog/ratusz-staromiejski-najwazniejszy-zabytek-torunia/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "torun-staryi-gorod-i-muzei-prianika-polsha"
+          }
+        },
+        {
+          "id": "pl-malbork-river",
+          "level": "age-11-14",
+          "prompt": "На какой реке стоит замок Мальборк?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "На Ногате"
+            },
+            {
+              "id": "choice-2",
+              "label": "На Мотлаве"
+            },
+            {
+              "id": "choice-3",
+              "label": "На Вислоке"
+            },
+            {
+              "id": "choice-4",
+              "label": "На Бжуре"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Замок стоит на восточном берегу Ногата. С противоположного берега виден кирпичный комплекс целиком.",
+          "sourceUrl": "https://whc.unesco.org/en/list/847/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-malbork-krupneishii-kirpichnyi-zamok-mira"
+          }
+        },
+        {
+          "id": "pl-malbork-order",
+          "level": "age-11-14",
+          "prompt": "Какому рыцарскому ордену изначально принадлежал замок в Мальборке?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Ливонскому"
+            },
+            {
+              "id": "choice-2",
+              "label": "Мальтийскому"
+            },
+            {
+              "id": "choice-3",
+              "label": "Ордену тамплиеров"
+            },
+            {
+              "id": "choice-4",
+              "label": "Тевтонскому"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Мальборк возник как укреплённый монастырь Тевтонского ордена. Позже он стал одним из главных центров ордена.",
+          "sourceUrl": "https://whc.unesco.org/en/list/847/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-malbork-krupneishii-kirpichnyi-zamok-mira"
+          }
+        },
+        {
+          "id": "pl-gliwice-larch",
+          "level": "age-11-14",
+          "prompt": "Какую древесину использовали для высокой антенной башни в Гливице?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Бук"
+            },
+            {
+              "id": "choice-2",
+              "label": "Дуб"
+            },
+            {
+              "id": "choice-3",
+              "label": "Лиственницу"
+            },
+            {
+              "id": "choice-4",
+              "label": "Берёзу"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Музей называет башню лиственничной. Деревянный каркас может показаться металлическим, если смотреть издали.",
+          "sourceUrl": "https://muzeum.gliwice.pl/pl/wydarzenia/90-lat-radiostacji-gliwice",
+          "followUp": {
+            "kind": "travel",
+            "slug": "tenchinek-i-glivitse-za-odin-den-iz-krakova-pivovarnia-staryi-gorod-i-glivitskaia-radiobashnia"
+          }
+        },
+        {
+          "id": "pl-gliwice-fasteners",
+          "level": "age-11-14",
+          "prompt": "Из какого сплава были сделаны крепёжные детали, соединяющие деревянные части Гливицкой радиобашни?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Из дюралюминия"
+            },
+            {
+              "id": "choice-2",
+              "label": "Из латуни"
+            },
+            {
+              "id": "choice-3",
+              "label": "Из чугуна"
+            },
+            {
+              "id": "choice-4",
+              "label": "Из нержавеющей стали"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Деревянные элементы собирали с помощью латунных болтов. Музей приводит башню как необычный пример инженерной конструкции.",
+          "sourceUrl": "https://muzeum.gliwice.pl/pl/wydarzenia/82-rocznica-prowokacji-gliwickiej",
+          "followUp": {
+            "kind": "travel",
+            "slug": "tenchinek-i-glivitse-za-odin-den-iz-krakova-pivovarnia-staryi-gorod-i-glivitskaia-radiobashnia"
+          }
+        },
+        {
+          "id": "pl-chabowka-depot",
+          "level": "age-11-14",
+          "prompt": "Чем был участок, где устроен музей поездов в Хабувке?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Паровозным депо"
+            },
+            {
+              "id": "choice-2",
+              "label": "Заводом по изготовлению рельсов"
+            },
+            {
+              "id": "choice-3",
+              "label": "Складом угля"
+            },
+            {
+              "id": "choice-4",
+              "label": "Трамвайным парком"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Скансен находится на территории бывшего паровозного депо. Рельсы на площадке напоминают о первоначальном назначении этого места.",
+          "sourceUrl": "https://visitmalopolska.pl/en/obiekt/-/poi/skansen-taboru-kolejowego-w-chabowce",
+          "followUp": {
+            "kind": "travel",
+            "slug": "muzei-parovozov-v-khabuvke-i-termy-gorce-ideia-poezdki-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-wroclaw-sisyphuses",
+          "level": "age-11-14",
+          "prompt": "Какой предмет толкает пара вроцлавских гномов по имени Сизифики?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Бочку"
+            },
+            {
+              "id": "choice-2",
+              "label": "Колесо телеги"
+            },
+            {
+              "id": "choice-3",
+              "label": "Каменный куб"
+            },
+            {
+              "id": "choice-4",
+              "label": "Шар"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Гномы толкают гранитный шар с разных сторон. Каждый старается изо всех сил, а шар остаётся на месте.",
+          "sourceUrl": "https://visitwroclaw.eu/poznaj-i-zwiedzaj/krasnale/syzyfki",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nizhniaia-sileziia-za-nedeliu-stolovye-gory-vrotslav-klodzko"
+          }
+        },
+        {
+          "id": "pl-stolowe-top",
+          "level": "age-11-14",
+          "prompt": "Какая вершина считается самой высокой в Столовых горах?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Скальняк"
+            },
+            {
+              "id": "choice-2",
+              "label": "Нарожник"
+            },
+            {
+              "id": "choice-3",
+              "label": "Щелинец-Вельки"
+            },
+            {
+              "id": "choice-4",
+              "label": "Щелинец-Малы"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Щелинец-Вельки — высшая вершина Столовых гор. На нём находится каменный город со скальными блоками причудливой формы.",
+          "sourceUrl": "https://ekoportal.gov.pl/informacja-o-srodowisku/polskie-parki-narodowe/park-narodowy-gor-stolowych",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nizhniaia-sileziia-za-nedeliu-stolovye-gory-vrotslav-klodzko"
+          }
+        },
+        {
+          "id": "pl-stolowe-sandstone",
+          "level": "age-11-14",
+          "prompt": "Какая порода образует характерные скальные блоки Блуждающих скал?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Гранит"
+            },
+            {
+              "id": "choice-2",
+              "label": "Песчаник"
+            },
+            {
+              "id": "choice-3",
+              "label": "Базальт"
+            },
+            {
+              "id": "choice-4",
+              "label": "Мрамор"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Каменные лабиринты сформировались в песчаниковых пластах Столовых гор. Пустоты между блоками расширялись при выветривании.",
+          "sourceUrl": "https://www.pgi.gov.pl/docman-tree-all/wystawy/8486-2020-szlakiem-geologii/file.html#page=11",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nizhniaia-sileziia-za-nedeliu-stolovye-gory-vrotslav-klodzko"
+          }
+        },
+        {
+          "id": "pl-morskie-old-name",
+          "level": "age-11-14",
+          "prompt": "Почему Морское Око прежде называли Рыбьим озером?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "В нём издавна водилась рыба"
+            },
+            {
+              "id": "choice-2",
+              "label": "Сверху оно похоже на рыбу"
+            },
+            {
+              "id": "choice-3",
+              "label": "У берега был рыбный рынок"
+            },
+            {
+              "id": "choice-4",
+              "label": "Здесь разводили рыбу для продажи"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "В Морском Оке рыбы появились естественным путём. Поэтому старое название указывало на его обитателей.",
+          "sourceUrl": "https://tpn.gov.pl/szlaki-turystyczne/palenica-bialczanska-morskie-oko-i-spacer-wokol-morskiego-oka",
+          "followUp": {
+            "kind": "travel",
+            "slug": "morskoe-oko-v-mae-ozero-v-tatrakh-polsha"
+          }
+        },
+        {
+          "id": "pl-czarny-staw-lake",
+          "level": "age-11-14",
+          "prompt": "К какому озеру ведёт красная тропа вверх от дальнего берега Морского Ока?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Чёрный Став Гонсеницовый"
+            },
+            {
+              "id": "choice-2",
+              "label": "Вельки-Став-Польски"
+            },
+            {
+              "id": "choice-3",
+              "label": "Смречинский Став"
+            },
+            {
+              "id": "choice-4",
+              "label": "Чёрный Став под Рысями"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Тропа к Рысям от Морского Ока проходит мимо Чёрного Става под Рысями. Чёрный Став Гонсеницовый — другое озеро в Татрах.",
+          "sourceUrl": "https://tpn.gov.pl/pliki-do-pobrania/otworz/efe16ec6-b3ca-4f89-834d-adc8f0e6f6ef.pdf#page=5",
+          "followUp": {
+            "kind": "travel",
+            "slug": "morskoe-oko-v-mae-ozero-v-tatrakh-polsha"
+          }
+        },
+        {
+          "id": "pl-barbican-gate",
+          "level": "age-11-14",
+          "prompt": "Укреплением каких городских ворот был краковский Барбакан?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Вислинских"
+            },
+            {
+              "id": "choice-2",
+              "label": "Шевских"
+            },
+            {
+              "id": "choice-3",
+              "label": "Флорианских"
+            },
+            {
+              "id": "choice-4",
+              "label": "Гродских"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Барбакан составлял часть укреплений Флорианских ворот. Вместе они защищали северный вход в средневековый город.",
+          "sourceUrl": "https://muzeumkrakowa.pl/trasy-muzealne/krakow-sredniowieczny",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-underground-market",
+          "level": "age-11-14",
+          "prompt": "Фундаменты какого здания можно увидеть в подземном музее под Главным рынком Кракова?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Мариацкого костёла"
+            },
+            {
+              "id": "choice-2",
+              "label": "Суконных рядов"
+            },
+            {
+              "id": "choice-3",
+              "label": "Барбакана"
+            },
+            {
+              "id": "choice-4",
+              "label": "Вавельского собора"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Под рыночной площадью сохранились фрагменты средневековой застройки. Экспозиция показывает в том числе фундаменты краковских Суконных рядов.",
+          "sourceUrl": "https://muzeumkrakowa.pl/trasy-muzealne/krakow-sredniowieczny",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-giewont-wooden-test",
+          "level": "age-11-14",
+          "prompt": "Зачем на Гевонте сначала поставили деревянный крест перед установкой металлического?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Проверить, виден ли он из Закопане"
+            },
+            {
+              "id": "choice-2",
+              "label": "Обозначить границу парка"
+            },
+            {
+              "id": "choice-3",
+              "label": "Закрепить измерительную антенну"
+            },
+            {
+              "id": "choice-4",
+              "label": "Проверить свойства камня"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Деревянный крест был пробным. Организаторы хотели убедиться, что его силуэт можно различить из Закопане.",
+          "sourceUrl": "https://tpn.gov.pl/obiekty-sakralne",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zakopane-4-dnya-gevont-nosal-hoholovskie-termy"
+          }
+        },
+        {
+          "id": "pl-rozewie-pair",
+          "level": "age-11-14",
+          "prompt": "Какой световой рисунок отличал мыс Розеве после появления там второго маяка?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Один красный мигающий огонь"
+            },
+            {
+              "id": "choice-2",
+              "label": "Два попеременно мигающих огня"
+            },
+            {
+              "id": "choice-3",
+              "label": "Четыре белых огня, зажигавшихся по кругу"
+            },
+            {
+              "id": "choice-4",
+              "label": "Два постоянных огня рядом"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "На мысе одновременно горели два постоянных огня. По этой связке моряки могли узнать Розеве среди других ориентиров побережья.",
+          "sourceUrl": "https://www.umgdy.gov.pl/aktualnosc/49535/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "khelskaia-kosa-tri-maiaka-i-nedelia-na-baltike"
+          }
+        },
+        {
+          "id": "pl-warsaw-reconstruction",
+          "level": "age-11-14",
+          "prompt": "Что ЮНЕСКО особо отмечает в судьбе Старого города Варшавы?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Его перенесли на другой берег Вислы"
+            },
+            {
+              "id": "choice-2",
+              "label": "На месте рынка разбили парк"
+            },
+            {
+              "id": "choice-3",
+              "label": "Его почти целиком воссоздали после войны"
+            },
+            {
+              "id": "choice-4",
+              "label": "Он уцелел в годы войны без разрушений"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "При восстановлении воссоздали не только фасады, но и историческую планировку. В ансамбль вновь вошли площадь, стены и Королевский замок.",
+          "sourceUrl": "https://whc.unesco.org/en/list/30/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "polsha-varshava-zakopane-morskoe-oko-krakov"
+          }
+        },
+        {
+          "id": "pl-koscieliska-kiry",
+          "level": "age-11-14",
+          "prompt": "Из какого пункта начинается маршрут парка в долину Костелиска к приюту Орнак?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "С Паленицы-Бялчанской"
+            },
+            {
+              "id": "choice-2",
+              "label": "Из Кир"
+            },
+            {
+              "id": "choice-3",
+              "label": "Из Кузниц"
+            },
+            {
+              "id": "choice-4",
+              "label": "С Сивой Поляны"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Маршрут начинается в Кирах у входа в долину. Он продолжается мимо поляны Писана к приюту Орнак.",
+          "sourceUrl": "https://tpn.gov.pl/trasy-turystyczne",
+          "followUp": {
+            "kind": "travel",
+            "slug": "dolina-kosteliska-marshrut-po-tatram-za-den"
+          }
+        },
+        {
+          "id": "pl-turbacz-shelter-patron",
+          "level": "age-11-14",
+          "prompt": "Чьё имя носит горный приют под Турбачем?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Владислава Оркана"
+            },
+            {
+              "id": "choice-2",
+              "label": "Тадеуша Костюшко"
+            },
+            {
+              "id": "choice-3",
+              "label": "Адама Мицкевича"
+            },
+            {
+              "id": "choice-4",
+              "label": "Стефана Жеромского"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Приют назван в честь Владислава Оркана. Здание стоит у поляны Вольница, к востоку от вершины Турбача.",
+          "sourceUrl": "https://malopolska.szlaki.pttk.pl/1689-pttk-malopolska-schronisko-gorskie-pttk-im-wladyslawa-orkana-na-turbaczu",
+          "followUp": {
+            "kind": "travel",
+            "slug": "gora-turbach-1310-m-pokhod-v-gortse-polsha"
+          }
+        },
+        {
+          "id": "pl-wawel-function",
+          "level": "adult",
+          "prompt": "Какую роль играл Вавельский холм в жизни польских монархов?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Здесь хранили соль и чеканили монеты"
+            },
+            {
+              "id": "choice-2",
+              "label": "Здесь собирали пошлины и строили корабли"
+            },
+            {
+              "id": "choice-3",
+              "label": "Здесь жили и были похоронены короли"
+            },
+            {
+              "id": "choice-4",
+              "label": "Здесь проходили выборы короля и ярмарки"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "На Вавельском холме находилась резиденция монархов. Его собор служил местом королевских погребений.",
+          "sourceUrl": "https://whc.unesco.org/en/list/29/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-piast-burial",
+          "level": "adult",
+          "prompt": "С каким зданием в Познани связывают захоронения первых польских правителей?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "С приходским костёлом у Старого рынка"
+            },
+            {
+              "id": "choice-2",
+              "label": "С кафедральным собором"
+            },
+            {
+              "id": "choice-3",
+              "label": "Со старой ратушей"
+            },
+            {
+              "id": "choice-4",
+              "label": "С Императорским замком"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Погребения ранних правителей связывают с кафедральным собором. Он стоит на Тумском острове, рядом с местом древней княжеской резиденции.",
+          "sourceUrl": "https://trakt.poznan.pl/piastowski-ostrow-tumski-2",
+          "followUp": {
+            "kind": "travel",
+            "slug": "berlin-i-poznan-za-2-dnia-chto-posmotret"
+          }
+        },
+        {
+          "id": "pl-grain-trade",
+          "level": "adult",
+          "prompt": "Торговля каким товаром принесла Гданьску богатство на рубеже XVI и XVII веков, по данным Национального морского музея?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Зерно"
+            },
+            {
+              "id": "choice-2",
+              "label": "Вино"
+            },
+            {
+              "id": "choice-3",
+              "label": "Уголь"
+            },
+            {
+              "id": "choice-4",
+              "label": "Янтарь"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Через порт Гданьска вывозили зерно. Этой торговле посвящена выставка в старинном портовом кране Жураве.",
+          "sourceUrl": "https://nmm.pl/en/2025/03/24/gold-for-grain-maritime-power-of-gdansk/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "polsha-za-4-dnia-marshrut-iz-minska-v-gdansk"
+          }
+        },
+        {
+          "id": "pl-administration",
+          "level": "adult",
+          "prompt": "Откуда в прошлом управляли добычей и сбытом соли на шахтах Велички и Бохни?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Из Суконных рядов в Кракове"
+            },
+            {
+              "id": "choice-2",
+              "label": "Из ратуши Бохни"
+            },
+            {
+              "id": "choice-3",
+              "label": "Из замка Пескова-Скала"
+            },
+            {
+              "id": "choice-4",
+              "label": "Из Жупного замка в Величке"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Жупный замок был административным центром Краковских солеварен. ЮНЕСКО рассматривает его вместе с обеими шахтами как части одного исторического предприятия.",
+          "sourceUrl": "https://whc.unesco.org/en/list/32/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "solianaia-shakhta-velichka-podzemnaia-chasovnia-i-poezdka-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-bathhouse",
+          "level": "adult",
+          "prompt": "Во что Станислав Август превратил барочную купальню в варшавских Лазенках?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "В Белый домик"
+            },
+            {
+              "id": "choice-2",
+              "label": "В Мыслевицкий дворец"
+            },
+            {
+              "id": "choice-3",
+              "label": "Во Дворец на острове"
+            },
+            {
+              "id": "choice-4",
+              "label": "В Старую оранжерею"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Дворец на острове вырос из более раннего павильона-купальни. При Станиславе Августе его перестроили в классицистическую резиденцию.",
+          "sourceUrl": "https://www.lazienki-krolewskie.pl/en/architektura/palac-na-wyspie",
+          "followUp": {
+            "kind": "travel",
+            "slug": "varshavskie-lazenki"
+          }
+        },
+        {
+          "id": "pl-frontier",
+          "level": "adult",
+          "prompt": "Какую историческую границу охранял замок Дунаец в Недзице?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Между Чехией и Австрией"
+            },
+            {
+              "id": "choice-2",
+              "label": "Между Польшей и Венгрией"
+            },
+            {
+              "id": "choice-3",
+              "label": "Между Польшей и Пруссией"
+            },
+            {
+              "id": "choice-4",
+              "label": "Между Венгрией и Валахией"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Недзицкая крепость охраняла границу Польши и Венгрии. По другую сторону реки стояла польская крепость Чорштын.",
+          "sourceUrl": "https://www.malopolska.pl/_userfiles/publications/na_weekend_2017_int_pl.pdf#page=15",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-dunaets-i-gora-liuban-den-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-trade-road",
+          "level": "adult",
+          "prompt": "Какой торговый путь охраняла крепость Пескова-Скала в составе цепочки укреплений?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Из Кракова в Силезию"
+            },
+            {
+              "id": "choice-2",
+              "label": "Из Кракова во Львов"
+            },
+            {
+              "id": "choice-3",
+              "label": "Из Познани в Гданьск"
+            },
+            {
+              "id": "choice-4",
+              "label": "Из Велички в Новы-Сонч"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Крепость охраняла торговую дорогу из Кракова в Силезию. Позднее замок перестроили под резиденцию.",
+          "sourceUrl": "https://ojcow.malopolska.pl/zamek-w-pieskowej-skale/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "oitsovskii-park-na-velosipede-iz-krakova-ili-legkii-marshrut-po-doline-prandnika"
+          }
+        },
+        {
+          "id": "pl-geology",
+          "level": "adult",
+          "prompt": "Каково происхождение известняков, сформировавших многие скалы Пенин?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Застывшие потоки лавы"
+            },
+            {
+              "id": "choice-2",
+              "label": "Уплотнённый песок пустынных дюн"
+            },
+            {
+              "id": "choice-3",
+              "label": "Скопления речной гальки"
+            },
+            {
+              "id": "choice-4",
+              "label": "Морские отложения"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Известняк образовался из морских осадков. Позднее движения земной коры подняли и смяли эти пласты.",
+          "sourceUrl": "https://life.pieninypn.pl/pl/896/0/geologia.html",
+          "followUp": {
+            "kind": "travel",
+            "slug": "tri-korony-v-peninakh-marshrut-iz-sromovtse"
+          }
+        },
+        {
+          "id": "pl-reservoir",
+          "level": "adult",
+          "prompt": "Как возникло Чорштынское озеро в долине Дунайца?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Горные ледники оставили здесь котловину"
+            },
+            {
+              "id": "choice-2",
+              "label": "В долину отвели воду из Вислы"
+            },
+            {
+              "id": "choice-3",
+              "label": "На Дунайце построили плотину"
+            },
+            {
+              "id": "choice-4",
+              "label": "После обвала река ушла в подземный карст"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Это водохранилище, образовавшееся после строительства плотины на Дунайце. Замки Недзица и Чорштын стояли в долине задолго до его появления.",
+          "sourceUrl": "https://www.malopolska.pl/_userfiles/publications/na_weekend_2017_int_pl.pdf#page=15",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-dunaets-i-gora-liuban-den-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-deposit",
+          "level": "adult",
+          "prompt": "Почему ЮНЕСКО описывает Величку и Бохню как геологически связанные шахты?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Шахты заложены на двух берегах одного подземного озера"
+            },
+            {
+              "id": "choice-2",
+              "label": "Они разрабатывали одно месторождение каменной соли"
+            },
+            {
+              "id": "choice-3",
+              "label": "Обе добывали соль выпариванием морской воды"
+            },
+            {
+              "id": "choice-4",
+              "label": "Одна шахта снабжала другую углём"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Обе шахты расположены на одном месторождении каменной соли. Их разработка началась в Средние века и шла параллельно.",
+          "sourceUrl": "https://whc.unesco.org/en/list/32/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "solianaia-shakhta-velichka-podzemnaia-chasovnia-i-poezdka-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-architects",
+          "level": "adult",
+          "prompt": "Какая пара архитекторов, по данным музея, преобразила купальню в варшавский Дворец на острове?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Мерлини и Камзетцер"
+            },
+            {
+              "id": "choice-2",
+              "label": "Тильман ван Гамерен и Лонгель"
+            },
+            {
+              "id": "choice-3",
+              "label": "Береччи и Фьораванти"
+            },
+            {
+              "id": "choice-4",
+              "label": "Фонтана и Беллотто"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Доменико Мерлини и Иоганн Кристиан Камзетцер перестроили павильон при Станиславе Августе. Тогда он приобрёл облик классицистического дворца.",
+          "sourceUrl": "https://www.lazienki-krolewskie.pl/en/architektura/palac-na-wyspie",
+          "followUp": {
+            "kind": "travel",
+            "slug": "varshavskie-lazenki"
+          }
+        },
+        {
+          "id": "pl-wawel-bell",
+          "level": "adult",
+          "prompt": "Кто заказал колокол «Сигизмунд» для Вавеля?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Сигизмунд III Ваза"
+            },
+            {
+              "id": "choice-2",
+              "label": "Станислав Август Понятовский"
+            },
+            {
+              "id": "choice-3",
+              "label": "Сигизмунд I Старый"
+            },
+            {
+              "id": "choice-4",
+              "label": "Сигизмунд II Август"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Колокол заказал Сигизмунд I Старый. В 1520 году его отлил в Кракове мастер из Нюрнберга Ханс Бехем.",
+          "sourceUrl": "https://www.katedra-wawelska.pl/en/katedra-wawelska/dzwony-i-wieze-katedralne/krolewski-dzwon-zygmunt/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-wawel-heads",
+          "level": "adult",
+          "prompt": "Что украшает углубления в потолке Посольского зала на Вавеле?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Резные деревянные головы"
+            },
+            {
+              "id": "choice-2",
+              "label": "Бронзовые маски"
+            },
+            {
+              "id": "choice-3",
+              "label": "Эмалевые гербы"
+            },
+            {
+              "id": "choice-4",
+              "label": "Лепные фигуры ангелов"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Деревянные головы помещены в углубления потолка. Из первоначальных 193 фигур сохранилось 30.",
+          "sourceUrl": "https://wawel.krakow.pl/en/wystawa/state-rooms",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-wawel-chapel",
+          "level": "adult",
+          "prompt": "Кто спроектировал капеллу Сигизмунда при Вавельском соборе?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Бартоломео Береччи"
+            },
+            {
+              "id": "choice-2",
+              "label": "Тильман ван Гамерен"
+            },
+            {
+              "id": "choice-3",
+              "label": "Доменико Мерлини"
+            },
+            {
+              "id": "choice-4",
+              "label": "Джованни Баттиста Квадро"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Капеллу спроектировал итальянский мастер Бартоломео Береччи. Её построили и украсили в 1519–1533 годах.",
+          "sourceUrl": "https://www.katedra-wawelska.pl/en/historia-katedry/katedra-krolewska/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-malbork-seat",
+          "level": "adult",
+          "prompt": "Что изменилось в статусе Мальборка в 1309 году?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Город сделали столицей Королевской Пруссии"
+            },
+            {
+              "id": "choice-2",
+              "label": "Замок стал резиденцией епископа Вармии"
+            },
+            {
+              "id": "choice-3",
+              "label": "Там учредили польский королевский двор"
+            },
+            {
+              "id": "choice-4",
+              "label": "Туда перенесли резиденцию великого магистра Тевтонского ордена"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "В Мальборк перенёс свою резиденцию великий магистр Зигфрид фон Фейхтванген. Замок стал центром управления государством Тевтонского ордена.",
+          "sourceUrl": "https://zamek.malbork.pl/en/home/visit/history-of-the-castle/years-1280-1457/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-malbork-krupneishii-kirpichnyi-zamok-mira"
+          }
+        },
+        {
+          "id": "pl-malbork-transition",
+          "level": "adult",
+          "prompt": "Во время какой войны Мальборк перешёл под управление польской короны в 1457 году?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Тринадцатилетней войны"
+            },
+            {
+              "id": "choice-2",
+              "label": "Ливонской войны"
+            },
+            {
+              "id": "choice-3",
+              "label": "Войны за польское наследство"
+            },
+            {
+              "id": "choice-4",
+              "label": "Северной войны"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Это случилось во время Тринадцатилетней войны. В июне 1457 года управление замком поручили королевскому наместнику.",
+          "sourceUrl": "https://zamek.malbork.pl/en/museum/history-of-the-museum/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-malbork-krupneishii-kirpichnyi-zamok-mira"
+          }
+        },
+        {
+          "id": "pl-malbork-refectory",
+          "level": "adult",
+          "prompt": "Как назывался самый просторный зал средневекового Мальборкского замка?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Большая трапезная"
+            },
+            {
+              "id": "choice-2",
+              "label": "Летняя трапезная"
+            },
+            {
+              "id": "choice-3",
+              "label": "Зимняя трапезная"
+            },
+            {
+              "id": "choice-4",
+              "label": "Капитульный зал"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Самым большим залом была Большая трапезная. Её перекрывает свод, рёбра которого расходятся наподобие пальмовых ветвей.",
+          "sourceUrl": "https://zamek.malbork.pl/en/home/visit/history-of-the-castle/years-1280-1457/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "zamok-malbork-krupneishii-kirpichnyi-zamok-mira"
+          }
+        },
+        {
+          "id": "pl-artus-stove",
+          "level": "adult",
+          "prompt": "Какой предмет убранства двора Артуса в Гданьске достигает 10,64 метра в высоту?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Деревянная кафедра"
+            },
+            {
+              "id": "choice-2",
+              "label": "Мраморная лестница"
+            },
+            {
+              "id": "choice-3",
+              "label": "Изразцовая печь"
+            },
+            {
+              "id": "choice-4",
+              "label": "Камин из песчаника"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Это изразцовая печь. Музей насчитывает в её облицовке 530 богато украшенных изразцов.",
+          "sourceUrl": "https://muzeumgdansk.pl/en/oddzialy-muzeum/artus-court/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "polsha-za-4-dnia-marshrut-iz-minska-v-gdansk"
+          }
+        },
+        {
+          "id": "pl-gdansk-red-room",
+          "level": "adult",
+          "prompt": "В каком зале гданьской ратуши находится «Апофеоз Гданьска» Изаака ван ден Блоке?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "В Малом зале совета"
+            },
+            {
+              "id": "choice-2",
+              "label": "В Белом зале"
+            },
+            {
+              "id": "choice-3",
+              "label": "В Красном зале"
+            },
+            {
+              "id": "choice-4",
+              "label": "В Зимнем зале"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Картина находится в Красном зале. Она написана в XVII веке и украшает потолок ратуши.",
+          "sourceUrl": "https://muzeumgdansk.pl/wydarzenia/szczegoly/news/wirtualne-muzeum/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "polsha-za-4-dnia-marshrut-iz-minska-v-gdansk"
+          }
+        },
+        {
+          "id": "pl-salt-tour-origin",
+          "level": "adult",
+          "prompt": "С какого времени ЮНЕСКО отсчитывает историю подземного туристического маршрута на объекте «Величка и Бохня»?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "С середины XVII века"
+            },
+            {
+              "id": "choice-2",
+              "label": "С начала XX века"
+            },
+            {
+              "id": "choice-3",
+              "label": "С начала XIX века"
+            },
+            {
+              "id": "choice-4",
+              "label": "Только после Второй мировой войны"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "ЮНЕСКО отсчитывает историю подземного туристического маршрута с начала XIX века. Выработки этих шахт использовали не только для добычи, но и для часовен и мастерских.",
+          "sourceUrl": "https://whc.unesco.org/en/list/32/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "solianaia-shakhta-velichka-podzemnaia-chasovnia-i-poezdka-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-salt-extension",
+          "level": "adult",
+          "prompt": "Что добавили к объекту Всемирного наследия Велички при расширении 2013 года?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Шахту Гвидо и башню в Забже"
+            },
+            {
+              "id": "choice-2",
+              "label": "Шахту в Бохне и Жупный замок в Величке"
+            },
+            {
+              "id": "choice-3",
+              "label": "Солеварни в Цехоцинке и шахту в Клодаве"
+            },
+            {
+              "id": "choice-4",
+              "label": "Вавель и Старый город Кракова"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "В 2013 году в состав объекта включили Бохню и Жупный замок. Величку впервые внесли в список Всемирного наследия в 1978 году.",
+          "sourceUrl": "https://whc.unesco.org/en/decisions/5171",
+          "followUp": {
+            "kind": "travel",
+            "slug": "solianaia-shakhta-velichka-podzemnaia-chasovnia-i-poezdka-iz-krakova"
+          }
+        },
+        {
+          "id": "pl-lazienki-court-theatre",
+          "level": "adult",
+          "prompt": "В каком здании варшавских Лазенок сохранился придворный театр XVIII века?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Во Дворце на острове"
+            },
+            {
+              "id": "choice-2",
+              "label": "В Новой оранжерее"
+            },
+            {
+              "id": "choice-3",
+              "label": "В Старой оранжерее"
+            },
+            {
+              "id": "choice-4",
+              "label": "В Белом домике"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Королевский театр находится в восточном крыле Старой оранжереи. Это один из немногих сохранившихся придворных театров XVIII века в Европе.",
+          "sourceUrl": "https://www.lazienki-krolewskie.pl/en/architektura/teatr-krolewski-i-stara-oranzeria",
+          "followUp": {
+            "kind": "travel",
+            "slug": "varshavskie-lazenki"
+          }
+        },
+        {
+          "id": "pl-myslewicki-paintings",
+          "level": "adult",
+          "prompt": "В каком дворце варшавских Лазенок сохранились росписи Яна Богумила Плерша с видами Рима и Венеции?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Во дворце Бельведер"
+            },
+            {
+              "id": "choice-2",
+              "label": "Во Дворце на острове"
+            },
+            {
+              "id": "choice-3",
+              "label": "В Мыслевицком дворце"
+            },
+            {
+              "id": "choice-4",
+              "label": "В Уяздовском замке"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Эти росписи сохранились в Мыслевицком дворце. Виды Рима и Венеции входят в его оригинальное живописное убранство.",
+          "sourceUrl": "https://lazienki-krolewskie.pl/en/poznaj-lazienki",
+          "followUp": {
+            "kind": "travel",
+            "slug": "varshavskie-lazenki"
+          }
+        },
+        {
+          "id": "pl-pieskowa-rebuild",
+          "level": "adult",
+          "prompt": "Кто во второй половине XVI века превратил Пескову-Скалу в ренессансную резиденцию с аркадным двором?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Станислав Любомирский"
+            },
+            {
+              "id": "choice-2",
+              "label": "Михал Зебжидовский"
+            },
+            {
+              "id": "choice-3",
+              "label": "Ежи Оссолинский"
+            },
+            {
+              "id": "choice-4",
+              "label": "Станислав Шафранец"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "Замок перестроил и расширил Станислав Шафранец. Тогда замок получил ренессансный двор с аркадами и лоджией.",
+          "sourceUrl": "https://pieskowaskala.eu/architektura-zamku",
+          "followUp": {
+            "kind": "travel",
+            "slug": "oitsovskii-park-na-velosipede-iz-krakova-ili-legkii-marshrut-po-doline-prandnika"
+          }
+        },
+        {
+          "id": "pl-pieniny-protection",
+          "level": "adult",
+          "prompt": "С какой страной Польша сотрудничала при создании трансграничной охраняемой территории в Пенинах в 1932 году?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "С Венгрией"
+            },
+            {
+              "id": "choice-2",
+              "label": "С Чехословакией"
+            },
+            {
+              "id": "choice-3",
+              "label": "С Австрией"
+            },
+            {
+              "id": "choice-4",
+              "label": "С Германией"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "explanation": "Польша сотрудничала с Чехословакией. Пенинский национальный парк относит провозглашение трансграничного парка к июлю 1932 года.",
+          "sourceUrl": "https://archiwum.pieninypn.pl/en/1122/0/history-of-establishing-the-pnp.html",
+          "followUp": {
+            "kind": "travel",
+            "slug": "tri-korony-v-peninakh-marshrut-iz-sromovtse"
+          }
+        },
+        {
+          "id": "pl-mocak-site",
+          "level": "adult",
+          "prompt": "Какое бывшее предприятие дало площадку для краковского музея современного искусства MOCAK?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Табачная фабрика на Дольных Млынув"
+            },
+            {
+              "id": "choice-2",
+              "label": "Сталелитейный комбинат в Новой Хуте"
+            },
+            {
+              "id": "choice-3",
+              "label": "Фабрика Оскара Шиндлера"
+            },
+            {
+              "id": "choice-4",
+              "label": "Солеварня в Величке"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "Музей занял часть территории бывшей фабрики Шиндлера. В её бывшем офисном здании разместился отдельный филиал Музея Кракова.",
+          "sourceUrl": "https://en.mocak.pl/history-and-oskar-schindler",
+          "followUp": {
+            "kind": "travel",
+            "slug": "cricoteka-v-krakove-muzei-tadeusha-kantora-vystavka-filippa-kena-i-kafe-s-vidom-na-vislu"
+          }
+        },
+        {
+          "id": "pl-czartoryski-rembrandt",
+          "level": "adult",
+          "prompt": "Какое полотно Рембрандта хранится в Музее князей Чарторыйских в Кракове?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "«Вид Делфта»"
+            },
+            {
+              "id": "choice-2",
+              "label": "«Пейзаж с падением Икара»"
+            },
+            {
+              "id": "choice-3",
+              "label": "«Пейзаж с добрым самаритянином»"
+            },
+            {
+              "id": "choice-4",
+              "label": "«Охотники на снегу»"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "В собрании Чарторыйских хранится «Пейзаж с добрым самаритянином». Второе особенно известное полотно этого музея — «Дама с горностаем» Леонардо да Винчи.",
+          "sourceUrl": "https://mnk.pl/en/branches/czartoryski-museum/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "krakov-putevoditel-po-mestam-chto-posmotret-v-gorode-i-gde-guliat"
+          }
+        },
+        {
+          "id": "pl-torun-heritage",
+          "level": "adult",
+          "prompt": "Что входит в объект Всемирного наследия «Средневековый город Торунь» помимо Старого и Нового города?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Форт IV Торуньской крепости"
+            },
+            {
+              "id": "choice-2",
+              "label": "Руины Дыбовского замка"
+            },
+            {
+              "id": "choice-3",
+              "label": "Предместье Быдгощское"
+            },
+            {
+              "id": "choice-4",
+              "label": "Руины замка Тевтонского ордена"
+            }
+          ],
+          "correctChoiceId": "choice-4",
+          "explanation": "В ансамбль входят руины замка Тевтонского ордена. Именно с этой крепости началась история средневекового города.",
+          "sourceUrl": "https://whc.unesco.org/en/list/835/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "torun-staryi-gorod-i-muzei-prianika-polsha"
+          }
+        },
+        {
+          "id": "pl-torun-house",
+          "level": "adult",
+          "prompt": "Какие здания занимает музей «Дом Николая Коперника» в городе Торунь?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Два старинных дома семьи Коперников"
+            },
+            {
+              "id": "choice-2",
+              "label": "Две башни бывшего замка"
+            },
+            {
+              "id": "choice-3",
+              "label": "Два павильона городского монастыря"
+            },
+            {
+              "id": "choice-4",
+              "label": "Два корпуса бывшей ратуши"
+            }
+          ],
+          "correctChoiceId": "choice-1",
+          "explanation": "Музей занимает два исторических дома, принадлежавших семье Коперников. Архитектура готического дома помогает представить быт горожан позднего Средневековья.",
+          "sourceUrl": "https://muzeum.torun.pl/en/the-nicolaus-copernicus-house/",
+          "followUp": {
+            "kind": "travel",
+            "slug": "torun-staryi-gorod-i-muzei-prianika-polsha"
+          }
+        },
+        {
+          "id": "pl-wroclaw-concrete",
+          "level": "adult",
+          "prompt": "Какой материал в конструкции Зала Столетия во Вроцлаве особенно отмечает ЮНЕСКО?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "label": "Клеёную древесину"
+            },
+            {
+              "id": "choice-2",
+              "label": "Клёпаную сталь"
+            },
+            {
+              "id": "choice-3",
+              "label": "Железобетон"
+            },
+            {
+              "id": "choice-4",
+              "label": "Гранитные блоки"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "explanation": "ЮНЕСКО относит здание к вехам железобетонной архитектуры. По проекту Макса Берга зал построили в 1911–1913 годах.",
+          "sourceUrl": "https://whc.unesco.org/en/list/1165",
+          "followUp": {
+            "kind": "travel",
+            "slug": "nizhniaia-sileziia-za-nedeliu-stolovye-gory-vrotslav-klodzko"
+          }
+        }
+      ]
+    }
+  }
+}
