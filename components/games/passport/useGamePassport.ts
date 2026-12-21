@@ -1,12 +1,13 @@
 import { useQueries, type UseQueryResult } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
+import { useNetworkStatus } from '@/hooks/useNetworkStatus'
 import { getActiveLocale } from '@/i18n/format'
 import { GAME_GUEST_OWNER, useGameProgressStore } from '@/stores/gameProgressStore'
 import { emptyGameOwnerProgress } from '@/utils/games/gameProgressMerge'
 import { gameProgressKey, type GameActivity } from '../gameActivity'
 import { gameActivityHref } from '../gameActivityHref'
-import { CATALOG_STALE_MS, gameActivityQueryOptions, useGameCatalog } from '../useGameActivities'
+import { CATALOG_STALE_MS, gameActivityQueryOptions, useGameActivity, useGameCatalog } from '../useGameActivities'
 import { useGameProgressOwner } from '../useGameProgressOwner'
 import { buildPassport, passportEntry, type PassportEntry } from './passport'
 import { isFreshDetail, readEntry } from './passportCache'
@@ -18,9 +19,10 @@ const combineDetails = (results: UseQueryResult<GameActivity | null>[]) =>
 export function useGamePassport() {
   const owner = useGameProgressOwner()
   const progress = useGameProgressStore(state => (owner && state.byOwner[owner]) || empty)
-  const { data: catalog } = useGameCatalog({ includeColoringSheets: true })
+  const { data: catalog, isPending } = useGameCatalog({ includeColoringSheets: true })
+  const { isConnected, isInternetReachable } = useNetworkStatus()
   const lang = getActiveLocale()
-  // The list lacks bindings. Read only completed activities, reusing the game's detail cache.
+  // The list lacks bindings. Reuse the game's detail cache for completed activities.
   const completed = catalog?.filter(item => progress.activities[gameProgressKey(item)]?.status === 'completed') ?? []
   const cached = useMemo(() => {
     const entries = new Map<string, NonNullable<ReturnType<typeof readEntry>>>()
@@ -43,11 +45,21 @@ export function useGamePassport() {
     if (item.bindings && !entries.has(key)) entries.set(key, passportEntry(item))
   }
   for (const item of details) entries.set(gameProgressKey(item), passportEntry(item))
+  const passport = buildPassport(progress, entries)
+  // Only published activities are guaranteed to sync. Check one sheet, reusing its page query.
+  const sheets = owner && !passport.stamps.length ? catalog?.filter(item =>
+    item.kind === 'coloring' && item.printUrl && !item.sheetCount &&
+    progress.activities[gameProgressKey(item)]?.status !== 'completed') : undefined
+  const published = sheets?.filter(item => item.origin === 'api')
+  const candidate = published?.find(item => passportEntry(item).places.length) ?? published?.[0]
+  const { data: sheet, isFetching } = useGameActivity(candidate?.id)
+  const checking = isConnected && isInternetReachable !== false && (isPending || (isFetching && !sheet))
+  const first = sheet && passportEntry(sheet).places.length ? sheet
+    : sheets?.find(item => item.origin === 'manifest' && passportEntry(item).places.length)
   if (!owner) return null
-  const first = catalog?.find(item => item.kind === 'coloring' && item.bindings?.some(b => b.targetType === 'travel'))
   return {
-    ...buildPassport(progress, entries),
+    ...passport,
     guest: owner === GAME_GUEST_OWNER,
-    firstHref: first ? gameActivityHref(first) : '/games/print',
+    firstHref: checking ? null : first ? gameActivityHref(first) : '/games/print',
   }
 }

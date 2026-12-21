@@ -3,7 +3,7 @@ export const gamesStaticResources = {
   passportHint: "Собирайте штампы за игры, связанные с местами. До трёх новых мест в день.",
   passportFirst: "Получить первый штамп",
   passportGuest: "Сохраните паспорт в аккаунте",
-  passportActivities: "Пять игр",
+  passportActivities: "Первая игра",
   passportPlaces: "Три штампа",
   passportFormats: "Три формата",
   passportBooklet: "Буклет A5 · PDF",

@@ -3,7 +3,7 @@ export const gamesStaticResources = {
   passportHint: "Zbieraj pieczątki za gry związane z miejscami. Do trzech nowych miejsc dziennie.",
   passportFirst: "Zdobądź pierwszą pieczątkę",
   passportGuest: "Zapisz paszport na swoim koncie",
-  passportActivities: "Pięć gier",
+  passportActivities: "Pierwsza gra",
   passportPlaces: "Trzy pieczątki",
   passportFormats: "Trzy formaty",
   passportBooklet: "Broszura A5 · PDF",

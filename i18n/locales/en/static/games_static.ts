@@ -3,7 +3,7 @@ export const gamesStaticResources = {
   passportHint: "Collect stamps by completing games linked to places. Up to three new places a day.",
   passportFirst: "Get your first stamp",
   passportGuest: "Save your passport to your account",
-  passportActivities: "Five games",
+  passportActivities: "First game",
   passportPlaces: "Three stamps",
   passportFormats: "Three formats",
   passportBooklet: "A5 booklet · PDF",

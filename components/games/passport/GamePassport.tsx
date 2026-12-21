@@ -74,9 +74,9 @@ export default function GamePassport() {
 
   const { guest, stamps, activities, formats, firstHref } = passport
   const ink = colors.warningDark
-  // Пороги #4438. Клиент показывает только прогресс, значки выдаёт сервер.
+  // Пороги паспорта #4291. Клиент показывает только прогресс, значки выдаёт сервер.
   const metrics = [
-    { icon: 'check-circle', label: t('gamesStatic:passportActivities'), count: activities, goal: 5 },
+    { icon: 'check-circle', label: t('gamesStatic:passportActivities'), count: activities, goal: 1 },
     { icon: 'map-pin', label: t('gamesStatic:passportPlaces'), count: stamps.length, goal: 3 },
     { icon: 'grid', label: t('gamesStatic:passportFormats'), count: formats, goal: 3 },
   ] as const
@@ -105,12 +105,14 @@ export default function GamePassport() {
           <View key={index} testID="game-passport-slot" aria-hidden style={[styles.circle, styles.empty, { borderColor: ink }]} />
         ))}
       </View>
-      {!stamps.length && (
+      {!stamps.length && (firstHref ? (
         <LinkPressable testID="game-passport-first" href={firstHref as Href} style={styles.link}>
           <Body variant="strong" color={colors.primaryText} style={styles.label}>{t('gamesStatic:passportFirst')}</Body>
           <Feather name="arrow-right" size={18} color={colors.primaryText} aria-hidden />
         </LinkPressable>
-      )}
+      ) : (
+        <View style={styles.link}><Body muted aria-live="polite">{t('gamesStatic:activityLoading')}</Body></View>
+      ))}
       <View style={styles.metrics}>
         {metrics.map(({ icon, label, count, goal }) => (
           <View key={icon} style={styles.metric}>
@@ -141,7 +143,7 @@ const styles = StyleSheet.create({
   guest: { alignSelf: 'center', width: '94%', maxWidth: 480, marginVertical: spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   page: { alignItems: 'flex-start', justifyContent: 'center', paddingVertical: spacing.md, borderRadius: radii.md },
-  entry: { width: STAMP_SIZE, alignItems: 'center', gap: spacing.xs },
+  entry: { width: '30%', minWidth: STAMP_SIZE, maxWidth: 136, alignItems: 'center', gap: spacing.xs },
   circle: { width: STAMP_SIZE, height: STAMP_SIZE, borderRadius: STAMP_SIZE / 2 },
   empty: { borderWidth: 1, borderStyle: 'dashed', opacity: 0.6 },
   seal: { borderWidth: 2, padding: 2, transform: [{ rotate: '-6deg' }] },
