@@ -3,6 +3,7 @@
 const { QUEST_LOCALES, buildQuestLocalePath, parseQuestLocaleRoute } = require('./questLocaleRouting');
 const { normalizeRouteSegment } = require('./routeSegment');
 
+const DETAIL_SECTIONS = new Set(['route', 'quest-links', 'nearby-cities', 'travels', 'back']);
 const HASH = /^[a-f0-9]{64}$/;
 const SEGMENT = /^[a-z0-9][a-z0-9_-]{0,159}$/;
 const validHash = (value) => typeof value === 'string' && HASH.test(value);
@@ -19,6 +20,14 @@ function parseQuestPublicRoute(pathname) {
   match = /^\/quests\/([a-z0-9][a-z0-9_-]{0,159})$/.exec(path);
   if (match && !['scenario', 'country', 'offline', 'progress', 'create'].includes(match[1])) return { kind: 'city', locale: 'ru', city: match[1], path };
   return null;
+}
+
+// Derive the category on the server, where the path is already parsed. Never trust a wire linkKind.
+function nextLinkKind(section, route) {
+  if (section === 'nearby-cities' && route === 'city') return 'nearby-city-quest';
+  if (section === 'quest-links' && route === 'city') return 'city-quests';
+  if (section === 'quest-links' && route === 'detail') return 'city-quest';
+  return undefined;
 }
 
 function safePublicPath(value) {
@@ -115,7 +124,8 @@ function validateQuestPublicProjection(raw, route) {
       || (route.kind === 'detail' && (!safePublicText(page.meta.tourist_type, 500) || !safePublicText(page.meta.city_name, 500)))) return null;
   const sections = [];
   for (const section of page.sections) {
-    if (!section || !safePublicText(section.heading, 500) || !Array.isArray(section.paragraphs)
+    if (!section || (section.kind !== undefined && !DETAIL_SECTIONS.has(section.kind))
+        || !safePublicText(section.heading, 500) || !Array.isArray(section.paragraphs)
         || section.paragraphs.length > 100 || !section.paragraphs.every((value) => safePublicText(value))
         || !Array.isArray(section.items) || section.items.length > 500) return null;
     const items = [];
@@ -126,9 +136,10 @@ function validateQuestPublicProjection(raw, route) {
       const itemRoute = item.path && parseQuestPublicRoute(item.path);
       const path = itemRoute?.kind === 'detail' && (!normalizeRouteSegment(itemRoute.city) || !normalizeRouteSegment(itemRoute.slug))
         ? null : item.path;
-      items.push({ title: item.title, text: item.text, facts: item.facts, path, lang: item.lang });
+      const linkKind = path && route.kind === 'detail' && nextLinkKind(section.kind, itemRoute?.kind);
+      items.push({ ...(linkKind && { linkKind }), title: item.title, text: item.text, facts: item.facts, path, lang: item.lang });
     }
-    sections.push({ heading: section.heading, paragraphs: section.paragraphs.slice(), items });
+    sections.push({ ...(section.kind && { kind: section.kind }), heading: section.heading, paragraphs: section.paragraphs.slice(), items });
   }
   // JSON-LD is rebuilt from known page fields by the loader, not arbitrary API scripts.
   return { schema_version: 2, state: 'available', kind: route.kind, locale: route.locale,

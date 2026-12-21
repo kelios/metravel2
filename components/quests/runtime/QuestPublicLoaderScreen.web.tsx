@@ -11,6 +11,7 @@ import { quotedCyrillicSegments } from '@/utils/cyrillicLanguage';
 import { buildQuestPublicStructuredData, questPublicAlternates, type QuestPublicStructuredData } from './questPublicStructuredData';
 // Только тип из серверного loader'а: значение — из лёгкого модуля, граница #2738.
 import type { QuestRouteLoaderPayload } from './questRouteLoader';
+import { QuestIntroLinksContext, questIntroLinks } from './questIntroLinks';
 import { isQuestRouteNotFound } from './questRouteNotFound';
 
 const PUBLIC_STYLES = `
@@ -60,7 +61,7 @@ function QuestPublicDocument({ data }: { data: QuestPublicProjection }) {
         height={320} {...QUEST_COVER_MEDIA_PROPS} /> : null}
       {page.paragraphs.map((value, index) => <p key={index}>{text(value)}</p>)}
       {page.facts.length ? <ul className="quest-public-facts">{page.facts.map((value, index) => <li key={index}>{text(value)}</li>)}</ul> : null}
-      {page.sections.map((section, sectionIndex) => <section key={sectionIndex}>
+      {page.sections.map((section, sectionIndex) => <section key={sectionIndex} data-quest-section={section.kind}>
         {section.heading ? <h2>{text(section.heading)}</h2> : null}
         {section.paragraphs.map((value, index) => <p key={index}>{text(value)}</p>)}
         {section.items.length ? <ul>{section.items.map((item, index) => <li key={index} lang={item.lang ?? undefined}>
@@ -89,6 +90,7 @@ export type QuestPublicLoaderState = {
    * граф, чтобы краулер с JS видел тот же `TouristTrip`, что и в серверном HTML.
    */
   structuredData: QuestPublicStructuredData | null;
+  nextSteps: ReturnType<typeof questIntroLinks>;
 };
 
 /**
@@ -120,6 +122,9 @@ export default function QuestPublicLoaderScreen({ children }: {
     meta: metaTitle && metaDescription && metaLocale
       ? { title: metaTitle, description: metaDescription, locale: metaLocale } : null,
     structuredData,
-  }), [metaDescription, metaLocale, metaTitle, notFound, structuredData]);
-  return data && serverMarkup ? <QuestPublicDocument key={data.canonical_path} data={data} /> : <>{children(projection, state)}</>;
+    nextSteps: questIntroLinks(data),
+  }), [data, metaDescription, metaLocale, metaTitle, notFound, structuredData]);
+  return data && serverMarkup ? <QuestPublicDocument key={data.canonical_path} data={data} /> : (
+    <QuestIntroLinksContext.Provider value={state.nextSteps}>{children(projection, state)}</QuestIntroLinksContext.Provider>
+  );
 }

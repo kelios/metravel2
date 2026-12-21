@@ -539,8 +539,8 @@ export const useRouting = (
                     )
                 }
 
-                // 3) Fallback: OSRM driving (CORS-friendly). Last resort for bike/foot on web.
-                if (!result && (transportMode === 'car' || isWeb)) {
+                // A driving route must never be cached or shared as a walk (#4050).
+                if (!result && (transportMode === 'car' || (isWeb && transportMode === 'bike'))) {
                     result = await attempt('OSRM', () =>
                         fetchOSRM(currentPoints, 'car', abortController.signal)
                     )

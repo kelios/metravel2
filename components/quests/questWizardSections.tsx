@@ -13,6 +13,7 @@ import { BadgeUnlockToast } from '@/components/achievements'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useQuestCompletionMeta } from '@/hooks/useQuestCompletionMeta'
 import QuestFinaleInviteAction from './QuestFinaleInviteAction'
+import QuestIntroLinks from './QuestIntroLinks'
 import QuestNextStepSection from './QuestNextStepSection'
 import QuestGamesSlot from './QuestGamesSlot'
 import { questSlotPlacement } from '@/components/games/slot/slotPlacement'
@@ -235,9 +236,10 @@ type ExcursionsColumnsProps = SharedProps & {
   city?: CityLike
   title: string
   enabled: boolean
+  introActive?: boolean
 }
 
-function QuestWebExcursionsColumns({ children, styles, city, title, enabled }: ExcursionsColumnsProps) {
+function QuestWebExcursionsColumns({ children, styles, city, title, enabled, introActive }: ExcursionsColumnsProps) {
   const slots = useQuestExcursionSlots(city, title)
   const hasPromotion = enabled && slots.showWidget
   return (
@@ -250,6 +252,7 @@ function QuestWebExcursionsColumns({ children, styles, city, title, enabled }: E
       ) : null}
     >
       {children}
+      {introActive && <QuestIntroLinks />}
     </QuestPageColumns>
   )
 }

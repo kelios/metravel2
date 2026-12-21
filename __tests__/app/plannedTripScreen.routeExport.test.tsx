@@ -165,6 +165,18 @@ const trip: PlannedTrip = {
 };
 
 describe('PlannedTripScreen route export section', () => {
+  let PlannedTripScreen: typeof import('@/app/(tabs)/trips/plan/[id]').default;
+
+  beforeAll(() => {
+    // Load the native sections once with the same platform as the first render.
+    setPlatformOS('android');
+    try {
+      PlannedTripScreen = require('@/app/(tabs)/trips/plan/[id]').default;
+    } finally {
+      setPlatformOS(originalOS);
+    }
+  });
+
   beforeEach(() => {
     mockUsePlannedTrip.mockReturnValue({
       data: trip,
@@ -181,7 +193,6 @@ describe('PlannedTripScreen route export section', () => {
   it('keeps the route export section on Android with supported actions', async () => {
     setPlatformOS('android');
 
-    const PlannedTripScreen = require('@/app/(tabs)/trips/plan/[id]').default;
     const { queryByTestId, getByTestId } = await render(<PlannedTripScreen />);
 
     // Route builder is the default tab; export lives under the "Экспорт" tab.
@@ -194,7 +205,6 @@ describe('PlannedTripScreen route export section', () => {
   it('keeps the route export section outside Android', async () => {
     setPlatformOS('web');
 
-    const PlannedTripScreen = require('@/app/(tabs)/trips/plan/[id]').default;
     const { getByTestId } = await render(<PlannedTripScreen />);
 
     await fireEvent.press(getByTestId('trip-plan-tab-export'));

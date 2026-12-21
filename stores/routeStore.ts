@@ -98,6 +98,11 @@ const currentRouteKey = (state: Pick<RouteState, 'points' | 'transportMode'>) =>
     ? `${state.transportMode}-${state.points.map(p => `${p.coordinates.lng},${p.coordinates.lat}`).join('|')}`
     : '';
 
+export const selectBuiltWalk = (state: RouteState): RouteData | null =>
+  state.mode === 'route' && state.transportMode === 'foot' && state.points.length === 2 &&
+  !state.error && !state.isBuilding && state.route?.isOptimal && !state.route.error &&
+  state.routeKey === currentRouteKey(state) ? state.route : null;
+
 export const useRouteStore = create<RouteState>()(
   persist(
     (set, get) => ({

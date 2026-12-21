@@ -2,6 +2,7 @@ import type React from 'react';
 import { questPrivateSnapshot, questPublicApiResponse } from '../../fixtures/questPublicProjection';
 
 const snapshot = questPrivateSnapshot();
+const sendAnalyticsEvent = jest.fn();
 
 let createElement: typeof import('react').createElement;
 let act: typeof import('react').act;
@@ -17,6 +18,12 @@ beforeAll(() => {
   jest.doMock('react-native', () => jest.requireActual('react-native-web'));
   jest.doMock('expo-router', () => ({ useIsFocused: () => true, useLoaderData: () => payload,
     Link: ({ href, children }: { href: string; children: React.ReactNode }) => require('react').createElement('a', { href }, children) }));
+  jest.doMock('@expo/vector-icons/Feather', () => () => null);
+  jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => ({}) }));
+  jest.doMock('@/utils/analytics', () => ({ sendAnalyticsEvent }));
+  jest.doMock('@/components/ui/LinkPressable', () => ({ href, onPress, children }: {
+    href: string; onPress: () => void; children: React.ReactNode
+  }) => createElement('a', { href, onClick: (event: React.MouseEvent) => { event.preventDefault(); onPress(); } }, children));
   jest.doMock('@/components/seo/LazyInstantSEO', () => () => null);
   jest.doMock('@/components/quests/QuestVersionLinks', () => () => null);
   jest.doMock('@/components/ui/ImageCardMedia', () => ({ src, alt }: { src: string; alt: string }) => require('react').createElement('img', { src, alt }));
@@ -109,11 +116,11 @@ it('hands the published landing head to the app screen and none on a not-found a
     payload = { ...city, schema_version: 2, state: 'available', publication_id: 'b'.repeat(64), corpus_revision: 'c'.repeat(64),
       ru_source_path: city.canonical_path, versions: [] };
     await act(async () => { root.render(createElement(LoaderScreen, null, (_projection, state) => { seen.push(state); return null; })); });
-    expect(seen.at(-1)).toEqual({ notFound: false, meta: { title: meta.title, description: meta.description, locale: 'ru' }, structuredData: null });
+    expect(seen.at(-1)).toEqual({ notFound: false, meta: { title: meta.title, description: meta.description, locale: 'ru' }, structuredData: null, nextSteps: [] });
 
     payload = { kind: 'not_found', path: '/quests/missing', httpStatus: 404 };
     await act(async () => { root.render(createElement(LoaderScreen, null, (_projection, state) => { seen.push(state); return null; })); });
-    expect(seen.at(-1)).toEqual({ notFound: true, meta: null, structuredData: null });
+    expect(seen.at(-1)).toEqual({ notFound: true, meta: null, structuredData: null, nextSteps: [] });
   } finally {
     await act(async () => root.unmount());
     container.remove();
@@ -141,5 +148,44 @@ it('hands the app screen exactly the quest graph of the server document', async 
     expect(JSON.parse(JSON.stringify(seen.at(-1)?.structuredData))).toEqual(serverGraph);
   } finally {
     await act(async () => root.unmount());
+  }
+});
+
+it('keeps the published ordered intro anchors and reports only their categories after hydration', async () => {
+  const IntroLinks = require('@/components/quests/QuestIntroLinks').default;
+  const { parseQuestPublicRoute, validateQuestPublicProjection } = require('@/utils/questPublicPage');
+  const raw = questPublicApiResponse(pages, snapshot, 'pl');
+  const page = raw.page as import('@/utils/questPublicPage').QuestPublicPage;
+  const group = page.sections.find(({ kind }) => kind === 'quest-links')!;
+  const hub = group.items[0];
+  const sections = [
+    { ...group, items: [hub, { ...hub, title: 'Inny quest', path: '/pl/quests/7/other', lang: null }] },
+    { ...group, kind: 'nearby-cities', heading: 'Miasta', items: [{ ...hub, title: 'Miasto', path: '/quests/nearby' }] },
+    { ...group, kind: 'travels', items: [{ ...hub, path: '/travels/trip' }] },
+  ];
+  const route = parseQuestPublicRoute(raw.canonical_path);
+  payload = validateQuestPublicProjection({ ...raw, page: { ...page, sections } }, route);
+  const tree = createElement(Screen, null, () => createElement(IntroLinks));
+  const container = document.body.appendChild(document.createElement('div'));
+  container.innerHTML = renderToString(tree);
+  const published = [...container.querySelectorAll('[data-quest-section="quest-links"] a, [data-quest-section="nearby-cities"] a')];
+  expect(published).toHaveLength(3);
+  let root: ReturnType<typeof hydrateRoot> | undefined;
+  try {
+    await act(async () => { root = hydrateRoot(container, tree); });
+    const links = [...container.querySelectorAll<HTMLAnchorElement>('[data-testid="quest-intro-links"] a')];
+    const destination = (node: Element) => [node.getAttribute('href'), node.textContent];
+    expect(links.map(destination)).toEqual(published.map(destination));
+    links.forEach((link) => link.click());
+    expect(sendAnalyticsEvent.mock.calls).toEqual(['city-quests', 'city-quest', 'nearby-city-quest']
+      .map((kind) => ['quest_next_step_click', { link_kind: kind }]));
+
+    payload = validateQuestPublicProjection({ ...raw, page: { ...page, sections: [{ ...group, kind: undefined }] } }, route);
+    await act(async () => { root?.render(createElement(Screen, null, () => createElement(IntroLinks))); });
+    expect(container.querySelector('[data-testid="quest-intro-links"]')).toBeNull();
+    expect(container.querySelector('a')).toBeNull();
+  } finally {
+    await act(async () => root?.unmount());
+    container.remove();
   }
 });

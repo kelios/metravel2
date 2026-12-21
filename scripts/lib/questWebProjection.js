@@ -29,6 +29,7 @@ const hash = (value) => createHash('sha256').update(JSON.stringify(value)).diges
 const paragraphList = (text) => String(text || '').split(/\n{2,}/).map((value) => value.replace(/\s+/g, ' ').trim()).filter(Boolean);
 const item = (title, path = null, text = '', facts = '', lang = null) => ({ title: String(title || ''), path, text, facts, lang });
 const section = (heading, paragraphs = [], items = []) => ({ heading, paragraphs, items });
+const detailSection = (kind, heading, paragraphs, items) => ({ kind, ...section(heading, paragraphs, items) });
 // The city's quest list and a detail's sibling links read in title order, as the
 // static pages did (#2817); catalog order would pick other siblings for the six slots.
 const questTitle = (quest) => String(quest?.title || 'Городской квест').trim();
@@ -75,7 +76,7 @@ function buildDetail(quest, bundle, route, record, locale, city, snapshot, ssg) 
   const digest = buildQuestRouteDigest(bundle, (kind, value) => ssg.t(
     kind === 'hours' ? 'quests:app.tabs.quests.city.index.walkOpeningHours' : 'quests:app.tabs.quests.city.index.walkTicket', { value1: value }));
   const sections = [];
-  if (digest.length) sections.push(section(ssg.t('seoSsg:questDetail.routeHeading'), [ssg.t('seoSsg:questDetail.routeLead')],
+  if (digest.length) sections.push(detailSection('route', ssg.t('seoSsg:questDetail.routeHeading'), [ssg.t('seoSsg:questDetail.routeLead')],
     digest.map((point) => item(point.location ? `${point.title} — ${point.location}` : point.title,
       null, point.sentences.join(' '), point.facts.join(' · ')))));
   if (city) {
@@ -95,16 +96,16 @@ function buildDetail(quest, bundle, route, record, locale, city, snapshot, ssg) 
         '', '', hasTranslation ? null : targetLang);
     });
     const linkCityName = translated ? bundle.city?.name_localized || city.cityName : city.cityName;
-    sections.push(section(ssg.t('seoSsg:questDetail.linksHeading'), [ssg.t('seoSsg:questDetail.linksLead')], [
+    sections.push(detailSection('quest-links', ssg.t('seoSsg:questDetail.linksHeading'), [ssg.t('seoSsg:questDetail.linksLead')], [
       item(ssg.t('seoSsg:questDetail.cityQuests', { value1: linkCityName }), `/quests/${city.segment}`, '', '', targetLang), ...siblings,
     ]));
     const nearby = findNearbyQuestCityGroups(city, snapshot.cityGroups, { limit: 4 });
-    if (nearby.length) sections.push(section(ssg.t('quests:app.tabs.quests.city.index.nearbyTitle'), [], nearby.map((other) =>
+    if (nearby.length) sections.push(detailSection('nearby-cities', ssg.t('quests:app.tabs.quests.city.index.nearbyTitle'), [], nearby.map((other) =>
       item(other.cityName || other.segment, `/quests/${other.segment}`, '', ssg.tp('seoSsg:questDetail.nearbyCity', other.quests.length, { value1: Math.round(other.distanceKm) }), targetLang))));
     const travels = findQuestCityTravelLinks({ name: city.cityName, ...city }, snapshot.travel_links, 4);
-    if (travels.length) sections.push(section(ssg.t('seoSsg:questDetail.travelsHeading', { value1: linkCityName }),
+    if (travels.length) sections.push(detailSection('travels', ssg.t('seoSsg:questDetail.travelsHeading', { value1: linkCityName }),
       [ssg.t('seoSsg:questDetail.travelsLead')], travels.map((travel) => item(travel.title, travel.path, '', '', targetLang))));
-    sections.push(section('', [], [item(ssg.t('quests:app.tabs.quests.city.index.back'), '/quests', '', '', targetLang)]));
+    sections.push(detailSection('back', '', [], [item(ssg.t('quests:app.tabs.quests.city.index.back'), '/quests', '', '', targetLang)]));
   }
   const page = { meta: { title: seo.title, description: seo.description, canonical: ORIGIN + path,
     image: absoluteImage(quest.cover_url || quest.coverUrl), tourist_type: ssg.t(hasBikeQuestTag(quest.tags) ? 'seoSsg:questDetail.touristTypeBike' : 'seoSsg:questDetail.touristType'),
