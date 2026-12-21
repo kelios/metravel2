@@ -11,7 +11,7 @@ let mockFocused = true
 const mockFocusListeners = new Set<() => void>()
 jest.mock('@/components/travel/CompactSideBarTravel', () => () => null)
 jest.mock('@/components/travel/details/TravelDetailsSkeletonOverlay', () => () => null)
-jest.mock('@/components/travel/details/TravelHeroStickyNavNative', () => () => null)
+jest.mock('@/components/travel/details/TravelHeroStickyNavNative', () => () => <div data-testid="native-sticky-nav" />)
 jest.mock('@/components/travel/details/TravelHeroSlots', () => ({ TravelHeroFavoriteToggleSlot: () => null }))
 jest.mock('@/components/travel/details/TravelDetailsSections', () => ({ TravelHeroSection: () => null }))
 jest.mock('@/components/travel/details/sections/TravelDetailsContentSection', () => ({
@@ -87,11 +87,14 @@ it.each(['web', 'android', 'ios'])('keeps one view when the real %s shell change
   )
   try {
     const view = render(shell(true))
+    expect(Boolean(screen.queryByTestId('native-sticky-nav'))).toBe(platform !== 'web')
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     view.rerender(shell(false))
+    expect(screen.queryByTestId('native-sticky-nav')).toBeNull()
     await act(async () => { await Promise.resolve() })
     expect(fetchMock).toHaveBeenCalledTimes(1)
     view.rerender(shell(true))
+    expect(Boolean(screen.queryByTestId('native-sticky-nav'))).toBe(platform !== 'web')
     await act(async () => { await Promise.resolve() })
     expect(fetchMock).toHaveBeenCalledTimes(1)
     act(() => { mockFocused = false; mockFocusListeners.forEach(listener => listener()) })

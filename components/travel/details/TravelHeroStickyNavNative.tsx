@@ -7,7 +7,7 @@ import TravelHeroQuickJumps from './TravelHeroQuickJumps'
 import { useTravelDetailsHeroStyles } from './TravelDetailsHeroStyles'
 import { useTravelHeroExtrasModel } from './hooks/useTravelHeroExtrasModel'
 
-type TravelHeroStickyNavNativeProps = {
+export type TravelHeroStickyNavNativeProps = {
   sectionLinks: TravelSectionLink[]
   onQuickJump: (key: string) => void
   contentHorizontalPadding: number
