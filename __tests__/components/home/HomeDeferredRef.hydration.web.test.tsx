@@ -7,13 +7,20 @@ let renderToString: typeof import('react-dom/server').renderToString
 let Home: React.ComponentType
 let clientPending = false
 let chunk: Promise<void>
+let setAuthReady: (ready: boolean) => void
 
 beforeAll(() => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   jest.doMock('expo-router', () => ({ useIsFocused: () => true }))
   jest.doMock('@tanstack/react-query', () => ({ useQuery: () => ({}), useQueryClient: () => ({}) }))
-  jest.doMock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, userId: null }) }))
+  jest.doMock('@/context/AuthContext', () => {
+    const { create } = require('zustand');
+    const { useShallow } = require('zustand/react/shallow');
+    const store = create(() => ({ isAuthenticated: false, userId: null, authReady: false }));
+    setAuthReady = (authReady) => store.setState({ authReady });
+    return { useAuth: (selector = (state: unknown) => state) => store(useShallow(selector)) };
+  })
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => require('@/constants/designSystem').getThemedColors(false) }))
   jest.doMock('@/components/ui/SkeletonLoader', () => ({ SkeletonLoader: () => null }))
   jest.doMock('@/components/layout', () => ({ ResponsiveContainer: ({ children }: { children: React.ReactNode }) => createElement('div', null, children), ResponsiveStack: ({ children }: { children: React.ReactNode }) => createElement('div', null, children) }))
@@ -49,6 +56,7 @@ beforeAll(() => {
 
 it('keeps already-loaded weekend and forced SSR quest DOM during selective hydration before chunks resolve', async () => {
   clientPending = false
+  setAuthReady(false)
   let resolve!: () => void
   chunk = new Promise<void>(r => { resolve = r })
   const container = document.createElement('div')
@@ -62,6 +70,10 @@ it('keeps already-loaded weekend and forced SSR quest DOM during selective hydra
   let root!: ReturnType<typeof hydrateRoot>
   try {
     await act(async () => { root = hydrateRoot(container, createElement(Home)) })
+    expect(container.querySelector('[data-testid="weekends-ready"]')).toBe(weekend)
+    expect(container.querySelector('[data-testid="quests-ready"]')).toBe(quest)
+    // Guest identity is unchanged, only the async auth readiness flag updates.
+    await act(async () => { setAuthReady(true) })
     expect(container.querySelector('[data-testid="weekends-ready"]')).toBe(weekend)
     expect(container.querySelector('[data-testid="quests-ready"]')).toBe(quest)
     await act(async () => { clientPending = false; resolve(); await chunk })

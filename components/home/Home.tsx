@@ -154,7 +154,11 @@ function Home() {
   }, [])
   const adventNow = useLocalCalendarDate({ readNow: getAdventNow })
   const adventActive = homeMounted && isAdventEntryVisible(adventNow)
-  const { isAuthenticated, userId } = useAuth()
+  // The guest authReady update must not re-render unresolved SSR boundaries.
+  // Subscribe only to the identity that Home actually uses.
+  const { isAuthenticated, userId } = useAuth((state) => ({
+    isAuthenticated: state.isAuthenticated, userId: state.userId,
+  }))
   const colors = useThemedColors()
   const queryClient = useQueryClient()
   const { isSmallPhone, isPhone } = useHomeViewport({ clientOnly: !responsiveHome })
