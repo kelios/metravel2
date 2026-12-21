@@ -7,7 +7,6 @@ import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 import { resolveServerRichTextHtml, type ResolvedRichTextHtml } from '@/utils/serverSafeHtml'
 
 import { splitTravelArticleAnswer } from './travelArticleAnswerMarkup'
-import { splitArticleCityNavigation } from './travelArticleCityNavigation'
 
 export type ArticleChoiceTarget = RefObject<ViewInstance | null>
 type ArticleBody = ResolvedRichTextHtml & {
@@ -71,9 +70,10 @@ export function useTravelArticleAnswer(
   const richDescription = travel?.rich_text?.description
   const parsed = useMemo(() => {
     const source = resolveServerRichTextHtml(richDescription, description)
-    const city = splitArticleCityNavigation(source.html, travel?.id)
-    const result = splitTravelArticleAnswer(city?.body ?? source.html)
-    return result ? { ...result, cityNavigation: city?.navigation, serverSanitized: source.serverSanitized } : null
+    const first = splitTravelArticleAnswer(source.html, travel?.id)
+    const cityNavigation = first?.answer.kind === 'city-navigation' ? first.answer : undefined
+    const result = cityNavigation && first ? splitTravelArticleAnswer(first.body) : first
+    return result ? { ...result, cityNavigation, serverSanitized: source.serverSanitized } : null
   }, [description, richDescription, travel?.id])
 
   const answer = parsed?.answer

@@ -3,9 +3,12 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import { TravelArticleAnswer } from '@/components/travel/details/TravelArticleAnswer'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { trackArticleAnswerImpression } from '@/utils/growthFunnelAnalytics'
+import { queueAnalyticsEvent } from '@/utils/analytics'
+import { CITY_NAV_IDS } from '@/components/travel/details/travelArticleAnswerMarkup'
 
 jest.mock('@/utils/externalLinks', () => ({ openExternalUrl: jest.fn(() => Promise.resolve(true)) }))
 jest.mock('@/utils/growthFunnelAnalytics', () => ({ trackArticleAnswerImpression: jest.fn() }))
+jest.mock('@/utils/analytics', () => ({ queueAnalyticsEvent: jest.fn() }))
 
 describe('TravelArticleAnswer (native)', () => {
   it('renders four translated labels beside the supplied text', async () => {
@@ -50,6 +53,17 @@ describe('TravelArticleAnswer (native)', () => {
     expect(screen.getByText('Расстояния по дороге.')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'Река' }))
     expect(onChoice).toHaveBeenCalledWith('travel-answer-river')
+  })
+
+  it('renders all city targets as native accessible buttons without web analytics', async () => {
+    const onChoice = jest.fn()
+    await render(<TravelArticleAnswer travelId={816} answer={{ kind: 'city-navigation', heading: 'Выбрать город',
+      note: 'Проверено 17 декабря 2026.', choices: CITY_NAV_IDS.map(id => ({ id, text: id })) }} onChoice={onChoice} />)
+    expect(screen.getAllByRole('button')).toHaveLength(7)
+    expect(screen.getByText('Проверено 17 декабря 2026.')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'krakow-2026' }))
+    expect(onChoice).toHaveBeenCalledWith('krakow-2026')
+    expect(queueAnalyticsEvent).not.toHaveBeenCalled()
   })
 
   it('renders a facts row as its label and one text with the source link inline', async () => {

@@ -1,5 +1,9 @@
-import { CITY_NAV_IDS, splitArticleCityNavigation } from '@/components/travel/details/travelArticleCityNavigation'
-import { splitTravelArticleAnswer } from '@/components/travel/details/travelArticleAnswerMarkup'
+import { CITY_NAV_IDS, splitTravelArticleAnswer } from '@/components/travel/details/travelArticleAnswerMarkup'
+
+const splitArticleCityNavigation = (html: string, id: number) => {
+ const result = splitTravelArticleAnswer(html,id)
+ return result?.answer.kind === 'city-navigation' ? { navigation: result.answer, body: result.body } : null
+}
 import { guardServerSafeHtml } from '@/utils/serverSafeHtml'
 
 const nav = '<div class="travel-article-answer"><p>Выбрать город</p><p>Проверено 17 декабря 2026.</p><ul>' + CITY_NAV_IDS.map(id=>`<li><a href="#${id}">${id}</a></li>`).join('') + '</ul></div>'

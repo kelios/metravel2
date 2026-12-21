@@ -3,6 +3,9 @@ import { htmlToPlainText } from '@/utils/seoText'
 
 const ANSWER_CLASS = 'travel-article-answer'
 export const ANSWER_ANCHOR_PREFIX = 'travel-answer-'
+export const CITY_NAV_TRAVEL_ID = 816
+export const CITY_NAV_IDS = ['wroclaw-2026', 'katowice-2026', 'krakow-2026', 'warszawa-2026', 'gdansk-2026', 'poznan-2026', 'other-cities-2026'] as const
+
 const WALK_FIELDS = ['time', 'distance', 'start', 'dog'] as const
 
 export type TravelArticleAnswerField = typeof WALK_FIELDS[number]
@@ -11,6 +14,7 @@ export type TravelArticleChoice = { id: string; text: string }
 export type TravelArticleAnswerSegment = { text: string; href?: string }
 export type TravelArticleAnswerRow = { label: string; value: TravelArticleAnswerSegment[] }
 export type TravelArticleAnswer =
+  | { kind: 'city-navigation'; heading: string; note: string; choices: TravelArticleChoice[] }
   | { kind: 'walk'; facts: { field: TravelArticleAnswerField; text: string }[] }
   | { kind: 'collection'; choices: TravelArticleChoice[]; note?: string }
   | { kind: 'facts'; rows: TravelArticleAnswerRow[] }
@@ -25,7 +29,7 @@ const FACT_LINK_RE = /^(?:https?:\/\/[^\s/?#]+\.[^\s/?#]+\S*|tel:\+?[\d()\s-]{5,
 const EDGE_SPACE_START_RE = /^(?:\s|&nbsp;|&#160;)/i
 const EDGE_SPACE_END_RE = /(?:\s|&nbsp;|&#160;)$/i
 
-export function splitTravelArticleAnswer(html: string): {
+export function splitTravelArticleAnswer(html: string, travelId?: number): {
   answer: TravelArticleAnswer
   body: string
 } | null {
@@ -103,6 +107,21 @@ export function splitTravelArticleAnswer(html: string): {
     return cell.some(({ text }) => text.trim()) ? cell : null
   }
 
+  const readChoices = (ids?: readonly string[]): TravelArticleChoice[] | null => {
+    const choices: TravelArticleChoice[] = []
+    for (let choiceIndex = 0; choiceIndex < (ids?.length ?? 3); choiceIndex += 1) {
+      if (!start('li')) return null
+      const link = start('a')
+      const href = link && getAttribute(link.attrs, 'href')
+      const id = href?.slice(1)
+      if (!id || !href?.startsWith('#') || (ids ? id !== ids[choiceIndex] : !/^travel-answer-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id))) return null
+      const text = readText('a')
+      if (!text || !end('li') || choices.some((choice) => choice.id === id)) return null
+      choices.push({ id, text })
+    }
+    return end('ul') ? choices : null
+  }
+
   const wrapper = start('div', ANSWER_CLASS)
   if (!wrapper) return null
 
@@ -122,18 +141,8 @@ export function splitTravelArticleAnswer(html: string): {
     if (!end('table') || rows.length < FACT_ROWS_MIN || rows.length > FACT_ROWS_MAX) return null
     answer = { kind: 'facts', rows }
   } else if (start('ul')) {
-    const choices: TravelArticleChoice[] = []
-    for (let choiceIndex = 0; choiceIndex < 3; choiceIndex += 1) {
-      if (!start('li')) return null
-      const link = start('a')
-      const href = link && getAttribute(link.attrs, 'href')
-      const id = href?.slice(1)
-      if (!id || !href?.startsWith('#') || !/^travel-answer-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return null
-      const text = readText('a')
-      if (!text || !end('li') || choices.some((choice) => choice.id === id)) return null
-      choices.push({ id, text })
-    }
-    if (!end('ul')) return null
+    const choices = readChoices()
+    if (!choices) return null
     if (start('p', `${ANSWER_CLASS}-note`)) {
       const note = readText('p')
       if (!note) return null
@@ -142,20 +151,37 @@ export function splitTravelArticleAnswer(html: string): {
       answer = { kind: 'collection', choices }
     }
   } else {
-    const facts = []
-    for (const field of WALK_FIELDS) {
-      if (!start('p', `${ANSWER_CLASS}-${field}`)) return null
-      const text = readText('p')
-      if (!text) return null
-      facts.push({ field, text })
+    // #4445: the explicit article identity, exact first wrapper and all seven
+    // ordered authored links identify the city block; labels remain authored.
+    const savedIndex = index
+    const city = () => {
+      if (travelId !== CITY_NAV_TRAVEL_ID || getAttribute(wrapper.attrs, 'class') !== ANSWER_CLASS || !start('p')) return null
+      const heading = readText('p')
+      if (!heading || !start('p')) return null
+      const note = readText('p')
+      if (!note || !start('ul')) return null
+      const choices = readChoices(CITY_NAV_IDS)
+      return choices ? { kind: 'city-navigation' as const, heading, note, choices } : null
     }
-    answer = { kind: 'walk', facts }
+    const navigation = city()
+    if (navigation) answer = navigation
+    else {
+      index = savedIndex
+      const facts = []
+      for (const field of WALK_FIELDS) {
+        if (!start('p', `${ANSWER_CLASS}-${field}`)) return null
+        const text = readText('p')
+        if (!text) return null
+        facts.push({ field, text })
+      }
+      answer = { kind: 'walk', facts }
+    }
   }
 
   const wrapperEnd = end('div')
   if (!wrapperEnd || index === tokens.length) return null
 
-  if (answer.kind === 'collection' && !answer.choices.every(({ id }) => {
+  if ((answer.kind === 'collection' || answer.kind === 'city-navigation') && !answer.choices.every(({ id }) => {
     const matches = tokens.slice(index).filter(
       (token) => token.kind === 'start' && getAttribute(token.attrs, 'id') === id,
     )

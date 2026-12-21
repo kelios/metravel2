@@ -36,7 +36,6 @@ import TravelHeroStickyNavNative from './TravelHeroStickyNavNative';
 import { getActiveHeroQuickJumpKey, useTravelHeroExtrasModel } from './hooks/useTravelHeroExtrasModel';
 import { TravelHeroFavoriteToggleSlot } from './TravelHeroSlots';
 import { TravelArticleAnswer } from './TravelArticleAnswer';
-import { ArticleCityNavigation } from './ArticleCityNavigation';
 import {
   TravelArticleAnswerBodyContext,
   type ArticleChoiceTarget,
@@ -209,7 +208,7 @@ export default function TravelDetailsCriticalShell({
   const answerCard = useMemo(() => {
     const visibleAnswer = answer ?? (practicalDetails && { kind: 'practical' as const, ...practicalDetails });
     return visibleAnswer && travelId != null
-      ? <>{cityNavigation ? <ArticleCityNavigation navigation={cityNavigation} onChoice={onChoice} /> : null}<TravelArticleAnswer travelId={travelId} answer={visibleAnswer} onChoice={onChoice} /></>
+      ? <>{cityNavigation ? <TravelArticleAnswer travelId={travelId} answer={cityNavigation} onChoice={onChoice} /> : null}<TravelArticleAnswer travelId={travelId} answer={visibleAnswer} onChoice={onChoice} /></>
       : null;
   }, [answer, cityNavigation, onChoice, practicalDetails, travelId]);
 
