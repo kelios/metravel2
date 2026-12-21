@@ -468,6 +468,11 @@ describe('buildCriticalCSS: шрифт иконок (#2170)', () => {
     expect(css).toContain('[data-bp-layout="advent-screen-dockBar"]{display:none !important}')
   })
 
+  it('widens the /games hub by the filter column from the first wide frame', () => {
+    // Heading lives in static HTML: hydration must not move it when filters become a side column.
+    expect(buildCriticalCSS()).toMatch(/@media \(min-width:1024px\)\{\n\s*\[data-bp-layout="games-catalog-container"\]\{max-width:1504px !important\}/)
+  })
+
   it('прячет иконку до загрузки её шрифта — иначе запасной шрифт рисует код иконки «квадратом»', () => {
     const { getIconFontGuardCss } = require('@/utils/iconFontShell')
     const css = require('@/utils/criticalCSSBuilder').buildCriticalCSS()

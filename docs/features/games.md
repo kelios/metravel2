@@ -116,7 +116,8 @@ TravelDetailsContentSection
 | `components/games/GameRoundFrame.tsx`, `GamePlayModeSheet.tsx`, `gamePlayMode.ts` | каркас раунда, лист «Как играем», заставка передачи телефона, предупреждение водителю |
 | `components/games/GameFinale.tsx`, `useGameResultShare.ts`, `utils/games/gameResultShare(.web).ts` | финал и карточка результата 1080×1350 |
 | `components/games/RoadQuizScreen.tsx` | раунд викторины, режимы, итог, восстановление |
-| `components/games/WalkGamesScreen.web.tsx` | хаб, head страницы, «Продолжить игру» (ссылка на адрес колоды) |
+| `components/games/WalkGamesScreen.tsx` | хаб, head страницы, «Продолжить игру» (ссылка на адрес колоды) |
+| `components/games/GameCatalogControls.tsx`, `gameCatalogFilters.ts`, `gamesCatalogLayout.ts` | фильтры хаба: на web от 1024 px колонка слева (контейнер шире на неё с первого кадра), уже — одна прокручиваемая строка |
 | `components/games/WalkDeckPanel.tsx`, `WalkDeckRound.tsx` | карточка колоды на хабе; раунд колоды на её странице |
 | `components/games/GamesUi.tsx` | общие элементы каталога: раздел с иконкой (`GamesSection`), значок (`GameStamp`), стили единой карточки |
 | `components/games/quizRound.ts`, `walkRound.ts`, `routeTaskStops.ts` | чистая логика раунда и остановок |
@@ -829,7 +830,7 @@ bindings. Редактор сверяет факты и происхождени
 
 - Два игровых запроса на каждую статью (#4275).
 - Раздела нет в приложениях (#4276); экраны от DOM и `window.*` отвязаны в #4274.
-- На хабе нет рубрик и фильтров (#4271); в поиске раздел не кликают (#4273).
+- В поиске раздел не кликают (#4273).
 - Детский режим (#4287), печатный предпросмотр (#4294)
   на странице занятия не сделаны.
 - Из макета `docs/design/games-round.md` в #4272 не сделаны: альбомная

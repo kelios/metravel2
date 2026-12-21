@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 
 import { isKitKind } from '@/components/gameKit/types'
+import { CATALOG_FILTER_PANEL } from '@/components/layout/catalogFilterPanelGeometry'
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import ResponsiveContainer from '@/components/layout/ResponsiveContainer'
 import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
@@ -16,6 +17,7 @@ import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useHydrationReady } from '@/hooks/useHydrationReady'
 import { useNetworkStatus } from '@/hooks/useNetworkStatus'
+import { useResponsive } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n'
 import { getActiveLocale } from '@/i18n/format'
@@ -25,10 +27,13 @@ import { useGameProgressStore } from '@/stores/gameProgressStore'
 import { buildTravelPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
+import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
+import { webViewStyle } from '@/utils/webProps'
 import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
 import CatalogReplay from './CatalogReplayRuntime'
 import GameCatalogControls from './GameCatalogControls'
 import { filterGameCatalog, type GameCatalogFilters } from './gameCatalogFilters'
+import { GAMES_CATALOG_LAYOUT } from './gamesCatalogLayout'
 import { gameQueryKeys } from './gameQueryKeys'
 import { hasCachedGameRound } from './cachedGameRound'
 import GameCardLink, { GameKindTile, useGameCardDescription } from './GameCardLink'
@@ -51,8 +56,6 @@ import { useGameProgressOwner } from './useGameProgressOwner'
 import { parseRoadBingo } from './roadBingo'
 
 const { spacing } = DESIGN_TOKENS
-// Три карточки в ряд с кнопками «Играть» и «PDF» в одну строку.
-const CATALOG_MAX_WIDTH = 1200
 /** Язык содержания игр; оговорку о нём показываем, только когда интерфейс на другом языке (#4297). */
 const GAMES_CONTENT_LOCALE = 'ru'
 
@@ -218,6 +221,11 @@ export default function WalkGamesScreen() {
   const heading = useGamePageHeadingOwner()
   useScreenHeader({ title, titleInContent: heading.inContent })
   const bottom = useScrollBottomPadding(spacing.lg)
+  // Фильтры колонкой слева — с той же ширины, что у каталогов квестов и мест. Каталог
+  // рисуется только на клиенте (в статическом HTML его нет); ширину контейнера с
+  // заголовком до гидратации держит critical CSS `GAMES_CATALOG_LAYOUT`.
+  const { width } = useResponsive()
+  const sidebar = Platform.OS === 'web' && width >= GAMES_CATALOG_LAYOUT.minWidth
   // #4306: на хабе раундов нет (они на `/games/<slug>`), поэтому занятия манифеста видны сразу,
   // а каталог вливается с ответом. «Продолжить игру» сверяет редакцию записи — только по полному
   // списку, иначе метка мигнула бы у колоды, чей двойник ещё в пути.
@@ -280,7 +288,11 @@ export default function WalkGamesScreen() {
           ogType="website"
         />
       )}
-      <ResponsiveContainer maxWidth={CATALOG_MAX_WIDTH} style={styles.catalog}>
+      <ResponsiveContainer
+        maxWidth={breakpointStyle(GAMES_CATALOG_LAYOUT, 'container', sidebar).maxWidth as number}
+        style={styles.catalog}
+        {...breakpointLayoutProps(GAMES_CATALOG_LAYOUT, 'container')}
+      >
         <View style={styles.header}>
           <GamePageHeadingProvider value={heading.claim}>
             <GamePageHeading>{title}</GamePageHeading>
@@ -320,7 +332,14 @@ export default function WalkGamesScreen() {
                 </Body>
               </LinkPressable>
             )}</View>}
-            <GameCatalogControls games={games} filters={filters} count={matches.length} onChange={setFilters} />
+            <View style={[styles.body, sidebar && styles.bodyWithSidebar]}>
+            {sidebar && (
+              <View style={styles.aside}>
+                <GameCatalogControls layout="sidebar" games={games} filters={filters} count={matches.length} onChange={setFilters} />
+              </View>
+            )}
+            <View style={styles.results}>
+            {!sidebar && <GameCatalogControls layout="row" games={games} filters={filters} count={matches.length} onChange={setFilters} />}
             {offline && <Body accessibilityRole="alert">{t('gamesStatic:catalogOffline')}</Body>}
             {data.quizzes.length > 0 && <RoadQuizSection quizzes={data.quizzes} completionLabel={completionLabel} />}
 
@@ -379,6 +398,8 @@ export default function WalkGamesScreen() {
 
             {/* Одна оговорка о языке содержания вместо подписи в каждом разделе (#4297). */}
             {showContentLanguageNote && <Body variant="small" muted>{t('gamesStatic:languageNote')}</Body>}
+            </View>
+            </View>
           </>
         )}
         <View style={styles.categoryBlock}>
@@ -400,6 +421,15 @@ const styles = StyleSheet.create({
   catalog: { gap: spacing.lg, paddingTop: spacing.md },
   header: { gap: spacing.xs },
   error: { gap: spacing.sm, alignItems: 'flex-start' },
+  body: { gap: spacing.lg },
+  bodyWithSidebar: { flexDirection: 'row', alignItems: 'flex-start', gap: CATALOG_FILTER_PANEL.wideGap },
+  aside: {
+    width: CATALOG_FILTER_PANEL.regularWidth,
+    flexShrink: 0,
+    // Фильтры остаются под рукой, пока листается каталог.
+    ...Platform.select({ web: webViewStyle({ position: 'sticky', top: spacing.md }) }),
+  },
+  results: { flex: 1, minWidth: 0, gap: spacing.lg },
   action: {
     flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs,
     minHeight: DESIGN_TOKENS.touchTarget.minHeight, paddingHorizontal: spacing.md, borderRadius: DESIGN_TOKENS.radii.pill,

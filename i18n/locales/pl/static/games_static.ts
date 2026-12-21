@@ -124,6 +124,7 @@ export const gamesStaticResources = {
   catalogTitle: "Gry i zabawy w podróży",
   catalogSituation: "Gdzie gramy?",
   catalogAudience: "Kto gra?",
+  catalogFormat: "Format",
   catalogFound: "Wyniki: {{count}}",
   catalogNoMatches: "Brak gier pasujących do tych filtrów. Wybierz inną sytuację.",
   catalogReset: "Wyczyść filtry",

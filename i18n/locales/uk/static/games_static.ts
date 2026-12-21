@@ -124,6 +124,7 @@ export const gamesStaticResources = {
   catalogTitle: "Ігри й заняття в подорожі",
   catalogSituation: "Де граємо?",
   catalogAudience: "Хто грає?",
+  catalogFormat: "Формат",
   catalogFound: "Знайдено: {{count}}",
   catalogNoMatches: "Для такого поєднання ігор немає. Спробуйте іншу ситуацію.",
   catalogReset: "Скинути фільтри",

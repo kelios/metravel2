@@ -124,6 +124,7 @@ export const gamesStaticResources = {
   catalogTitle: "Games and activities for trips",
   catalogSituation: "Where are you playing?",
   catalogAudience: "Who’s playing?",
+  catalogFormat: "Format",
   catalogFound: "Found: {{count}}",
   catalogNoMatches: "No games match those filters. Try a different setting.",
   catalogReset: "Reset filters",

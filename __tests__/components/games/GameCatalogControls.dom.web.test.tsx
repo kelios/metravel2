@@ -96,3 +96,16 @@ it('does not queue an analytics event for a declined click; the filter still wor
   fireEvent.click(screen.getByRole('button', { name: 'В машине' }))
   expect(mockQueue.mock.calls).toEqual([payload('situation', 3, 'none')])
 })
+
+it('keeps one filter set: labelled groups in the mobile row, headed groups in the desktop column', () => {
+  const { render, screen } = testDom
+  const props = { games, filters: {}, count: games.length, onChange: jest.fn() }
+  const { unmount } = render(createElement(GameCatalogControls, { ...props, layout: 'row' }))
+  expect(screen.getAllByRole('group').map(group => group.getAttribute('aria-label'))).toEqual(['Где играем?', 'Кто играет?', 'Формат'])
+  expect(screen.queryByRole('heading')).toBeNull()
+  unmount()
+
+  render(createElement(GameCatalogControls, { ...props, layout: 'sidebar' }))
+  expect(screen.getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Где играем?', 'Кто играет?', 'Формат'])
+  expect(screen.getByRole('button', { name: 'Без интернета' })).toBeTruthy()
+})

@@ -23,6 +23,7 @@ import {
 } from '@/components/quests/questPageColumnsLayout';
 import { ADVENT_TODAY_SLOT_CSS } from '@/utils/advent/adventTodaySlot';
 import { ADVENT_SCREEN_LAYOUT } from '@/components/advent/adventScreenLayout';
+import { GAMES_CATALOG_LAYOUT } from '@/components/games/gamesCatalogLayout';
 import { buildBreakpointLayoutCss } from '@/utils/breakpointLayout';
 import { getIconFontGuardCss } from '@/utils/iconFontShell';
 import { QUEST_HEADER_PRESENTATION } from '@/components/layout/questHeaderPresentation';
@@ -304,6 +305,8 @@ export function buildCriticalCSS(): string {
     buildBreakpointLayoutCss(QUEST_FILTER_FRAME_WIDE_LAYOUT),
     // /advent: док-панель справа от дома с брейкпоинта шапки (768 px) уже в статическом кадре.
     buildBreakpointLayoutCss(ADVENT_SCREEN_LAYOUT),
+    // /games: контейнер хаба шире на колонку фильтров с первого кадра.
+    buildBreakpointLayoutCss(GAMES_CATALOG_LAYOUT),
     ADVENT_TODAY_SLOT_CSS,
     buildBreakpointLayoutCss(WEB_MOBILE_DOCK_LAYOUT),
     WEB_MOBILE_DOCK_RESERVE_CSS,
