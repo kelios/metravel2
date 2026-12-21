@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, TextInput, View, type ViewInstance } from 'react-native'
 
-import { checkQuestStepAnswer } from '@/api/questAnswerCheck'
+import { checkQuestStepAnswer, QuestAnswerCheckError } from '@/api/questAnswerCheck'
 import Button from '@/components/ui/Button'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { Body, Heading } from '@/components/ui/Typography'
@@ -12,12 +12,17 @@ import type { GameSource } from '@/utils/gameAnalytics'
 import { focusView, revealView } from '@/utils/viewFocus'
 import GameIntro from './GameIntro'
 import GamesPdfButton from './GamesPdfButton'
-import type { GameActivity } from './gameActivity'
+import { gameEditionKey, type GameActivity } from './gameActivity'
 import { reportGameActivityEvent } from './gameActivityApi'
 import { parseHunt } from './huntActivity'
+import { useGameRunAnalytics } from './useGameRunAnalytics'
 
 const { radii, spacing } = DESIGN_TOKENS
 type Verdict = 'idle' | 'pending' | 'correct' | 'incorrect' | 'error'
+
+// The server throttles all quest-step checks, not just one hunt or one detail.
+let huntRetryAt = 0
+const retrySeconds = () => Math.max(0, Math.ceil((huntRetryAt - Date.now()) / 1000))
 
 /** On-site observation, without scoring, timers, audio or local answer guessing. */
 export default function GameHuntPage({ activity, source }: { activity: GameActivity; source: GameSource }) {
@@ -29,10 +34,19 @@ export default function GameHuntPage({ activity, source }: { activity: GameActiv
   const [answer, setAnswer] = useState('')
   const [verdict, setVerdict] = useState<Verdict>('idle')
   const [finished, setFinished] = useState(false)
+  const [secondsLeft, setSecondsLeft] = useState(retrySeconds)
+  const coolingDown = secondsLeft > 0
+  const startedOnce = useRef(false)
+  const analytics = useGameRunAnalytics({ activityId: activity.id, kind: 'hunt', source }, gameEditionKey(activity), false)
   const completed = useRef(false)
   const pending = useRef<AbortController | null>(null)
   const panelRef = useRef<ViewInstance>(null)
   useEffect(() => () => { pending.current?.abort(); pending.current = null }, [])
+  useEffect(() => {
+    if (!coolingDown) return
+    const timer = setInterval(() => setSecondsLeft(retrySeconds()), 1000)
+    return () => clearInterval(timer)
+  }, [coolingDown])
   useEffect(() => {
     if (!started) return
     revealView(panelRef, { block: 'start' })
@@ -41,7 +55,16 @@ export default function GameHuntPage({ activity, source }: { activity: GameActiv
   if (!details) return <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
   const detail = details[index]
 
+  function start() {
+    if (startedOnce.current) return
+    startedOnce.current = true
+    analytics.move()
+    setStarted(true)
+  }
+
   async function check() {
+    const wait = retrySeconds()
+    if (wait) { setSecondsLeft(wait); return }
     if (pending.current || !answer.trim() || verdict === 'correct' || finished) return
     const controller = new AbortController()
     pending.current = controller
@@ -49,8 +72,16 @@ export default function GameHuntPage({ activity, source }: { activity: GameActiv
     try {
       const ok = await checkQuestStepAnswer(detail.questStepId, answer.trim(), controller.signal)
       if (!controller.signal.aborted) setVerdict(ok ? 'correct' : 'incorrect')
-    } catch {
-      if (!controller.signal.aborted) setVerdict('error')
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        if (error instanceof QuestAnswerCheckError && error.status === 429) {
+          huntRetryAt = Date.now() + (error.retryAfterSeconds ?? 60) * 1000
+          setSecondsLeft(retrySeconds())
+          setVerdict('idle')
+        } else {
+          setVerdict('error')
+        }
+      }
     } finally {
       if (pending.current === controller) pending.current = null
     }
@@ -61,6 +92,7 @@ export default function GameHuntPage({ activity, source }: { activity: GameActiv
     if (index + 1 >= details!.length) {
       completed.current = true
       setFinished(true)
+      analytics.complete({})
       reportGameActivityEvent(activity, 'complete', source)
       return
     }
@@ -72,7 +104,7 @@ export default function GameHuntPage({ activity, source }: { activity: GameActiv
   const printUrl = activity.printUrl
   return <View style={styles.page} testID="game-hunt">
     <GameIntro activity={activity}>
-      {!started && <Button label={t('gamesStatic:huntStart')} onPress={() => setStarted(true)} />}
+      {!started && <Button label={t('gamesStatic:huntStart')} onPress={start} />}
       {printUrl && <GamesPdfButton
         url={printUrl} documentTitle={activity.title} label={t('gamesStatic:printAction')}
         analytics={{ activityId: activity.id, kind: 'hunt', source, asset: 'sheet' }}
@@ -96,7 +128,8 @@ export default function GameHuntPage({ activity, source }: { activity: GameActiv
         testID="game-hunt-answer"
       />
       <Button label={t('gamesStatic:huntCheck')} onPress={check}
-        disabled={!answer.trim() || verdict === 'pending' || verdict === 'correct'} testID="game-hunt-check" />
+        disabled={!answer.trim() || !!secondsLeft || verdict === 'pending' || verdict === 'correct'} testID="game-hunt-check" />
+      {!!secondsLeft && <Body aria-live="polite" testID="game-hunt-retry-after">{t('gamesStatic:huntRetryAfter', { value1: secondsLeft })}</Body>}
       {verdict === 'pending' && <Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}
       {verdict === 'correct' && <>
         <Body aria-live="polite">{t('gamesStatic:quizCorrect')}</Body>

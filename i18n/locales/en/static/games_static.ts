@@ -153,6 +153,7 @@ export const gamesStaticResources = {
   huntAnswer: "Your answer",
   huntCheck: "Check answer",
   huntNext: "Next",
+  huntRetryAfter: "Try again in {{value1}} s.",
   huntCheckError: "Could not check the answer. Check your connection and try again.",
   huntFinished: "All details found.",
   bingoSafety: "The driver must not look at the screen. A passenger reads aloud.",

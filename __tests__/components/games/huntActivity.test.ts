@@ -20,3 +20,9 @@ it.each([
   wrap({ ...detail, imageUrl: detail.imageUrl + '?token=private' }),
   wrap({ ...detail, correctAnswer: 'secret' }),
 ])('rejects unusable or answer-leaking pack %j', payload => expect(parseHunt(payload)).toBeNull())
+
+it('counts trimmed Unicode code points exactly like the publishing validator', () => {
+  const prompt = '𐍈'.repeat(1200)
+  expect(parseHunt(wrap({ ...detail, prompt: '  ' + prompt + '  ' }))).toEqual([{ ...detail, prompt }])
+  expect(parseHunt(wrap({ ...detail, prompt: prompt + 'а' }))).toBeNull()
+})

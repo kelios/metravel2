@@ -39,7 +39,7 @@ export function parseHunt(payload: unknown): HuntDetail[] | null {
     const image = contour(imageUrl)
     if (typeof id !== 'string' || !ID.test(id) || ids.has(id) || typeof questStepId !== 'number' ||
         !Number.isSafeInteger(questStepId) || questStepId < 1 || steps.has(questStepId) ||
-        typeof prompt !== 'string' || !prompt.trim() || Array.from(prompt).length > 1200 || !image) return null
+        typeof prompt !== 'string' || !prompt.trim() || Array.from(prompt.trim()).length > 1200 || !image) return null
     ids.add(id)
     steps.add(questStepId)
     result.push({ id, questStepId, prompt: prompt.trim(), imageUrl: image })
