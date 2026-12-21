@@ -303,8 +303,12 @@ export const FooterSectionSkeleton: React.FC<{ isMobile?: boolean }> = ({
       <SkeletonLoader width={260} height={44} borderRadius={DESIGN_TOKENS.radii.pill} />
     </View>
 
-    {!isMobile && (
-      <View style={staticStyles.footerSection}>
+    {/* SSR has no viewport yet. Keep the desktop-only decorative group in the
+        first web frame; the same breakpoint as the article owns visibility. */}
+    {(Platform.OS === 'web' || !isMobile) && (
+      <View style={staticStyles.footerSection}
+        {...(Platform.OS === 'web' ? { dataSet: { travelDesktopFooterSkeleton: 'true' } } : {})}
+      >
         <SkeletonLoader width={180} height={24} borderRadius={8} />
         <View style={staticStyles.footerButtonRow}>
           <SkeletonLoader width={160} height={44} borderRadius={DESIGN_TOKENS.radii.pill} />

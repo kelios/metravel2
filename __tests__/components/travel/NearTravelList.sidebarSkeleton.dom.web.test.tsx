@@ -21,6 +21,8 @@ let createElement: typeof import('react').createElement
 let renderToStaticMarkup: typeof import('react-dom/server').renderToStaticMarkup
 let StyleSheet: { getSheet: () => { textContent: string } }
 let SidebarSectionSkeleton: React.ComponentType<{ travel?: { coordsMeTravel?: unknown } }>
+let FooterSectionSkeleton: React.ComponentType<{ isMobile?: boolean }>
+let webLayoutStyles: string
 let TravelDetailsDeferredSectionsSkeleton: React.ComponentType<{ isMobile: boolean; travel?: { coordsMeTravel?: unknown } }>
 let TravelDetailsSidebarSection: React.ComponentType<any>
 
@@ -100,6 +102,8 @@ beforeAll(() => {
   ;({ renderToStaticMarkup } = require('react-dom/server.node'))
   ;({ StyleSheet } = require('react-native'))
   ;({ SidebarSectionSkeleton, TravelDetailsDeferredSectionsSkeleton } = require('@/components/travel/NearTravelListSkeleton'))
+  ;({ FooterSectionSkeleton } = require('@/components/travel/TravelDetailSkeletons'))
+  webLayoutStyles = require('@/components/travel/details/travelRouterSsrStyles').TRAVEL_WEB_LAYOUT_STYLES
   ;({ TravelDetailsSidebarSection } = require('@/components/travel/details/sections/TravelDetailsSidebarSection'))
 })
 
@@ -289,4 +293,22 @@ it('marks the actual early author skeleton for desktop CSS before client width i
   viewportWidth = 1366
   const hydrated = toHost(createElement(TravelDetailsDeferredSectionsSkeleton, { travel: TRAVEL, isMobile: false }))
   expect(hydrated.querySelector('[data-travel-mobile-author="true"]')?.firstElementChild).toBeNull()
+})
+
+it('retains the real web footer skeleton markup across the width handoff', () => {
+  const unknownWidth = toHost(createElement(FooterSectionSkeleton, { isMobile: true }))
+  const desktop = toHost(createElement(FooterSectionSkeleton, { isMobile: false }))
+  expect(unknownWidth.innerHTML).toBe(desktop.innerHTML)
+  expect(unknownWidth.querySelectorAll('[data-travel-desktop-footer-skeleton="true"]')).toHaveLength(1)
+  expect(unknownWidth.querySelector('[data-travel-desktop-footer-skeleton="true"]')?.children).toHaveLength(2)
+  expect(unknownWidth.querySelector('[role], button, a, [tabindex]')).toBeNull()
+
+  // Optional actual-pixel fixture from the same RNW SSR markup and CSS, no app export.
+  const outDir = process.env.MT_FOOTER_SKELETON_OUT
+  if (outDir) {
+    fs.mkdirSync(outDir, { recursive: true })
+    const css = StyleSheet.getSheet().textContent
+    fs.writeFileSync(path.join(outDir, 'footer.html'), `<!doctype html><html><head><meta charset="utf-8"><style>${css}
+${webLayoutStyles}</style></head><body style="margin:0"><div data-travel-web-layout="true">${unknownWidth.innerHTML}</div></body></html>`)
+  }
 })

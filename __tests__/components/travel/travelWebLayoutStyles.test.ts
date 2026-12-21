@@ -16,6 +16,7 @@ it('retains the current desktop viewport height, gutters and CSS-controlled memb
   ${root}{--mt-travel-hero-height:70vh;`)
   expect(TRAVEL_WEB_LAYOUT_STYLES).toContain(`${root} [data-travel-mobile-author="true"]{display:none!important}`)
   expect(TRAVEL_WEB_LAYOUT_STYLES).toContain(`${root} [data-travel-mobile-insights="true"]{display:none!important}`)
+  expect(TRAVEL_WEB_LAYOUT_STYLES).toContain(`@media(max-width:767.98px){${root} [data-travel-desktop-footer-skeleton="true"]{display:none!important}}`)
   expect(TRAVEL_WEB_LAYOUT_STYLES).toContain(`@media(min-width:1024px){${root}{--mt-travel-content-gutter:28px}}`)
   expect(TRAVEL_WEB_LAYOUT_STYLES).toContain(`@media(min-width:1280px){${root} [data-travel-web-sidebar="true"]{display:flex!important;width:var(--mt-travel-sidebar-width)!important}}`)
 })

@@ -4,13 +4,14 @@ import { render } from '@testing-library/react-native';
 
 import {
   DescriptionSkeleton,
+  FooterSectionSkeleton,
   MapSkeleton,
   PointListSkeleton,
   SectionSkeleton,
   VideoSkeleton,
 } from '@/components/travel/TravelDetailSkeletons';
 import { SidebarSectionSkeleton } from '@/components/travel/NearTravelListSkeleton';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import TravelTmlRound from '@/components/travel/TravelTmlRound';
 import { createTravelTmlRoundStyles, TRAVEL_TML_ROUND_IMAGE_HEIGHT } from '@/components/travel/TravelTmlRound.styles';
 import { getThemedColors } from '@/constants/designSystem';
@@ -78,6 +79,19 @@ describe('TravelDetailSkeletons', () => {
     }
     expect(TRAVEL_TML_ROUND_IMAGE_HEIGHT).toBe(170);
   });
+
+  it.each(['ios', 'android'] as const)('preserves the native %s mobile/desktop footer placeholder groups', async platform => {
+    const descriptor = Object.getOwnPropertyDescriptor(Platform, 'OS')!
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: platform })
+    try {
+      const mobile = await render(<FooterSectionSkeleton isMobile />)
+      expect(mobile.getAllByTestId('skeleton-loader')).toHaveLength(6)
+      const desktop = await render(<FooterSectionSkeleton isMobile={false} />)
+      expect(desktop.getAllByTestId('skeleton-loader')).toHaveLength(9)
+    } finally {
+      Object.defineProperty(Platform, 'OS', descriptor)
+    }
+  })
 
   it('VideoSkeleton renders exactly one block', async () => {
     const { getAllByTestId } = await render(<VideoSkeleton />);
