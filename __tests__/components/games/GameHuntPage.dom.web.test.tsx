@@ -52,7 +52,7 @@ it('uses only the existing server verdict, preserves the draft on errors and nev
   fireEvent.click(screen.getByText('gamesStatic:huntStart'))
   expect(mockStart).toHaveBeenCalledTimes(1)
   expect(mockStart).toHaveBeenCalledWith({ activityId: activity.id, kind: 'hunt', source: 'direct' }, '1', false)
-  const input = screen.getByLabelText('gamesStatic:huntAnswer') as HTMLTextAreaElement
+  const input = screen.getByLabelText('gamesStatic:quizYourAnswer') as HTMLTextAreaElement
   const check = screen.getByTestId('game-hunt-check')
   fireEvent.change(input, { target: { value: 'Описание кладки' } })
   await act(async () => fireEvent.click(check))
@@ -83,7 +83,7 @@ it.each([[3, 3], [undefined, 60]])('honors server 429 retry delay %s (fallback %
   mockCheck.mockRejectedValueOnce(new QuestAnswerCheckError(429, delay)).mockResolvedValueOnce(true)
   render(createElement(GameHuntPage, { activity, source: 'direct' }))
   fireEvent.click(screen.getByText('gamesStatic:huntStart'))
-  const input = screen.getByLabelText('gamesStatic:huntAnswer') as HTMLTextAreaElement
+  const input = screen.getByLabelText('gamesStatic:quizYourAnswer') as HTMLTextAreaElement
   const check = screen.getByTestId('game-hunt-check')
   fireEvent.change(input, { target: { value: 'Описание кладки' } })
   await act(async () => fireEvent.click(check))
