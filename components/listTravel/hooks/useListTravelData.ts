@@ -26,6 +26,8 @@ export interface UseListTravelDataProps {
   relaxCatalog?: boolean;
   /** 1-based page from the validated web catalogue document, never a filter. */
   numberedCatalogPage?: number;
+  /** Keep page 1 SSR query/window, but allow continuation on mobile web (#4373). */
+  continueFirstCatalogPage?: boolean;
 }
 
 type TravelListPage = Awaited<ReturnType<typeof fetchTravels>>;
@@ -35,6 +37,8 @@ export interface UseListTravelDataReturn {
   total: number;
   relaxation?: TravelListPage['relaxation'];
   hasMore: boolean;
+  loadedPageCount: number;
+  nextPageFailed: boolean;
   isLoading: boolean;
   isFetching: boolean;
   isError: boolean;
@@ -88,7 +92,7 @@ interface BaseTravelDataConfig {
 }
 
 function useBaseTravelData(
-  { queryParams, search, isQueryEnabled, relaxCatalog = false, numberedCatalogPage }: UseListTravelDataProps,
+  { queryParams, search, isQueryEnabled, relaxCatalog = false, numberedCatalogPage, continueFirstCatalogPage = false }: UseListTravelDataProps,
   { queryKeyPrefix, fetchFn }: BaseTravelDataConfig,
 ): UseListTravelDataReturn {
   const queryClient = useQueryClient();
@@ -137,6 +141,7 @@ function useBaseTravelData(
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
   } = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam, signal }) => {
@@ -146,7 +151,9 @@ function useBaseTravelData(
     },
     enabled: isQueryEnabled,
     initialPageParam: ((numberedCatalogPage ?? 1) - 1) as TravelPageParam,
-    getNextPageParam: isNumbered ? () => undefined : getNextTravelPage,
+    getNextPageParam: isNumbered && !(numberedCatalogPage === 1 && continueFirstCatalogPage)
+      ? () => undefined
+      : getNextTravelPage,
     staleTime: STALE_TIME.TRAVELS,
     gcTime: GC_TIME.TRAVELS,
     refetchOnMount: QUERY_CONFIG.REFETCH_ON_MOUNT,
@@ -218,8 +225,8 @@ function useBaseTravelData(
     if (!hasMore) return;
     if (isFetchingNextPage) return;
     if (isFetching && !hasAnyItems) return;
-    fetchNextPage();
-  }, [hasMore, isFetchingNextPage, fetchNextPage, isFetching, hasAnyItems]);
+    void fetchNextPage(continueFirstCatalogPage ? { cancelRefetch: false } : undefined);
+  }, [hasMore, isFetchingNextPage, fetchNextPage, isFetching, hasAnyItems, continueFirstCatalogPage]);
 
   // Рулетка запускает выключенный запрос вручную. Guard не догружает фоновые
   // ленты, поэтому ручной вызов сам ждёт замену вырезанных страниц перед тем,
@@ -248,6 +255,8 @@ function useBaseTravelData(
     total,
     relaxation: data?.pages[0]?.relaxation,
     hasMore,
+    loadedPageCount: data?.pages.length ?? 0,
+    nextPageFailed: isFetchNextPageError,
     isLoading,
     isFetching,
     isError: status === 'error' || isLoadPaused,

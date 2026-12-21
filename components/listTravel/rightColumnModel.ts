@@ -7,6 +7,12 @@ export const RECOMMENDATIONS_TOTAL_HEIGHT = 376
 export const STABLE_PLACEHOLDER_HEIGHT = 1200
 export const TOP_SCROLL_PADDING = 8
 
+// Initial page plus two automatic continuations (#4373).
+export const CATALOG_AUTO_PAGE_LIMIT = 3
+export function shouldAutoContinueCatalog(hasMore: boolean, loadedPageCount: number, nextPageFailed: boolean) {
+  return hasMore && loadedPageCount < CATALOG_AUTO_PAGE_LIMIT && !nextPageFailed
+}
+
 /**
  * Заявленная высота строки ленты. Один источник правды и для
  * `content-visibility` (`contain-intrinsic-size`), и для расчёта запаса
@@ -159,6 +165,11 @@ type RightColumnComparableProps = {
   showEmptyState: boolean
   showInitialLoading: boolean
   showNextPageLoading: boolean
+  boundedMobileCatalog?: boolean
+  hasMore?: boolean
+  loadedPageCount?: number
+  nextPageFailed?: boolean
+  onLoadMore?: unknown
   showStatusModeToggle?: boolean
   statusMode?: string
   onStatusModeChange?: unknown
@@ -216,6 +227,11 @@ export function areRightColumnPropsEqual(
     prev.onFiltersPress === next.onFiltersPress &&
     prev.showEmptyState === next.showEmptyState &&
     prev.showNextPageLoading === next.showNextPageLoading &&
+    prev.boundedMobileCatalog === next.boundedMobileCatalog &&
+    prev.hasMore === next.hasMore &&
+    prev.loadedPageCount === next.loadedPageCount &&
+    prev.nextPageFailed === next.nextPageFailed &&
+    prev.onLoadMore === next.onLoadMore &&
     prev.activeFiltersCount === next.activeFiltersCount &&
     prev.isRecommendationsVisible === next.isRecommendationsVisible &&
     prev.getEmptyStateMessage === next.getEmptyStateMessage &&

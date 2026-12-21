@@ -172,6 +172,7 @@ export const travelGenerated1 = {
   "components.listTravel.RightColumn.oshibka_zagruzki_3d856d87": "Błąd ładowania",
   "components.listTravel.RightColumn.povtorit_340c3e03": "Powtórz",
   "components.listTravel.RightColumn.proverte_internet_soedinenie_i_poprobuyte_sn_99ebb55e": "Sprawdź swoje połączenie internetowe i spróbuj ponownie.",
+  "components.listTravel.RightColumn.showMoreRoutes": "Pokaż więcej tras",
   "components.listTravel.RightColumn.sbrosit_usloviya_60d7d2cf": "Zresetuj warunki",
   "components.listTravel.RightColumn.ubrat_uslovie_value1_0b9ee9b1": "Usuń warunek: {{value1}}",
   "components.listTravel.RightColumn.zagruzhaem_esche_3a0d6373": "Ładowanie więcej...",

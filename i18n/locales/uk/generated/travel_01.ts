@@ -172,6 +172,7 @@ export const travelGenerated1 = {
   "components.listTravel.RightColumn.oshibka_zagruzki_3d856d87": "Помилка завантаження",
   "components.listTravel.RightColumn.povtorit_340c3e03": "Повторити",
   "components.listTravel.RightColumn.proverte_internet_soedinenie_i_poprobuyte_sn_99ebb55e": "Перевірте інтернет-з'єднання та спробуйте знову.",
+  "components.listTravel.RightColumn.showMoreRoutes": "Показати ще маршрути",
   "components.listTravel.RightColumn.sbrosit_usloviya_60d7d2cf": "Скинути умови",
   "components.listTravel.RightColumn.ubrat_uslovie_value1_0b9ee9b1": "Прибрати умову: {{value1}}",
   "components.listTravel.RightColumn.zagruzhaem_esche_3a0d6373": "Завантажуємо ще...",

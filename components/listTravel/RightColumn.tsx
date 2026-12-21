@@ -29,6 +29,8 @@ import {
   getRightColumnVirtualizationConfig,
   RECOMMENDATIONS_TOTAL_HEIGHT,
   TOP_SCROLL_PADDING,
+  shouldAutoContinueCatalog,
+  CATALOG_AUTO_PAGE_LIMIT,
 } from '@/components/listTravel/rightColumnModel'
 import {
   RecommendationsPlaceholder,
@@ -94,6 +96,11 @@ export interface RightColumnProps {
   isCompactToolbar?: boolean
   isMobile: boolean
   showNextPageLoading: boolean
+  boundedMobileCatalog?: boolean
+  hasMore?: boolean
+  loadedPageCount?: number
+  nextPageFailed?: boolean
+  onLoadMore?: () => void
   refetch: () => void
   onEndReached?: () => void
   onEndReachedThreshold?: number
@@ -165,6 +172,11 @@ const RightColumn: React.FC<RightColumnProps> = (
      isCompactToolbar: isCompactToolbarProp,
      isMobile,
      showNextPageLoading,
+     boundedMobileCatalog = false,
+     hasMore = false,
+     loadedPageCount = 0,
+     nextPageFailed = false,
+     onLoadMore,
      refetch,
      onEndReached,
      onEndReachedThreshold = 0.5,
@@ -365,9 +377,12 @@ const RightColumn: React.FC<RightColumnProps> = (
       [rowSeparatorStyle],
     )
 
+    const autoContinue = shouldAutoContinueCatalog(hasMore, loadedPageCount, nextPageFailed)
+    const hideAutoFooter = hasMore && loadedPageCount < CATALOG_AUTO_PAGE_LIMIT
+
     // Web: infinite scroll via onScroll instead of FlashList's onEndReached
     const evaluateEndReached = useCallback((contentHeight: number, viewportHeight: number, offsetY: number) => {
-      if (!onEndReached) return
+      if (!onEndReached || (boundedMobileCatalog && (!autoContinue || showNextPageLoading))) return
       if (!viewportHeight) return
       const distanceFromEnd = contentHeight - viewportHeight - offsetY
       const threshold = (onEndReachedThreshold ?? 0.5) * viewportHeight
@@ -382,7 +397,7 @@ const RightColumn: React.FC<RightColumnProps> = (
       lastEndReachedAtRef.current = now
       lastEndReachedHeightRef.current = contentHeight
       onEndReached()
-    }, [onEndReached, onEndReachedThreshold])
+    }, [onEndReached, onEndReachedThreshold, boundedMobileCatalog, autoContinue, showNextPageLoading])
 
     const webScrollHandler = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent
@@ -549,7 +564,38 @@ const RightColumn: React.FC<RightColumnProps> = (
     // #3335: указатель страницы каталога /search?page=N — последним в подвале.
     const catalogPageFooter = useContext(SearchCatalogPageContext)?.footer ?? null
     const listFooter = useMemo(
-      () => (
+      () => boundedMobileCatalog ? (
+        <>
+          {hasMore ? (
+            <View
+              testID="catalog-pagination-slot"
+              style={{ height: 64, justifyContent: 'center', alignItems: 'center' }}
+            >
+              {showNextPageLoading ? (
+                <ActivityIndicator size="small" accessibilityLabel={i18nT('travel:components.listTravel.RightColumn.zagruzhaem_esche_marshruty_bcf67a00')} />
+              ) : !autoContinue ? (
+                <Pressable
+                  testID="catalog-show-more-routes"
+                  accessibilityRole="button"
+                  onPress={onLoadMore}
+                  style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 8, backgroundColor: colors.primary }}
+                >
+                  <Text style={{ color: colors.textOnPrimary, fontWeight: '600' }}>
+                    {i18nT(nextPageFailed ? 'travel:components.listTravel.RightColumn.povtorit_340c3e03' : 'travel:components.listTravel.RightColumn.showMoreRoutes')}
+                  </Text>
+                </Pressable>
+              ) : <View testID="catalog-auto-footer-placeholder" />}
+            </View>
+          ) : null}
+          {!hideAutoFooter ? (
+            <>
+              {listAfterContent}
+              <ContributionBanner variant={contributionBannerVariant} />
+              {catalogPageFooter}
+            </>
+          ) : null}
+        </>
+      ) : (
         <>
           {showNextPageLoading ? (
             <View
@@ -569,7 +615,7 @@ const RightColumn: React.FC<RightColumnProps> = (
           {catalogPageFooter}
         </>
       ),
-      [showNextPageLoading, footerLoaderStyle, colors.textMuted, contributionBannerVariant, catalogPageFooter, listAfterContent]
+      [boundedMobileCatalog, hasMore, autoContinue, hideAutoFooter, nextPageFailed, onLoadMore, showNextPageLoading, footerLoaderStyle, colors.textMuted, colors.primary, colors.textOnPrimary, contributionBannerVariant, catalogPageFooter, listAfterContent]
     )
     const restingFooter = useMemo(
       () => (listAfterContent || catalogPageFooter ? (

@@ -223,6 +223,40 @@ describe('RightColumn web row paint optimization', () => {
     })
   })
 
+  it('holds the footer while automatic pages are pending and requires a click after page three or on retry', async () => {
+    const onEndReached = jest.fn()
+    const onLoadMore = jest.fn()
+    const { Text } = require('react-native')
+    const props = {
+      gridColumns: 1, isMobile: true, isMobileViewport: true, boundedMobileCatalog: true,
+      hasMore: true, loadedPageCount: 1, onEndReached, onLoadMore,
+      listAfterContent: <Text testID="catalog-end-content">end</Text>,
+    }
+    const { rerenderWithProviders } = await renderWithProviders(createRightColumn(props))
+    const scrollToEnd = () => fireEvent.scroll(screen.getByTestId('right-column-scrollview'), {
+      nativeEvent: { layoutMeasurement: { height: 844 }, contentOffset: { y: 1800 }, contentSize: { height: 2400 } },
+    })
+    expect(screen.getByTestId('catalog-auto-footer-placeholder')).toBeTruthy()
+    expect(screen.queryByTestId('catalog-end-content')).toBeNull()
+    await scrollToEnd()
+    expect(onEndReached).toHaveBeenCalledTimes(1)
+    await rerenderWithProviders(createRightColumn({ ...props, loadedPageCount: 2, showNextPageLoading: true }))
+    expect(screen.queryByTestId('catalog-end-content')).toBeNull()
+    await rerenderWithProviders(createRightColumn({ ...props, loadedPageCount: 3 }))
+    expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
+    await scrollToEnd()
+    expect(onEndReached).toHaveBeenCalledTimes(1)
+    await fireEvent.press(screen.getByTestId('catalog-show-more-routes'))
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+    await rerenderWithProviders(createRightColumn({ ...props, loadedPageCount: 2, nextPageFailed: true }))
+    expect(screen.queryByTestId('catalog-end-content')).toBeNull()
+    await fireEvent.press(screen.getByTestId('catalog-show-more-routes'))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+    await rerenderWithProviders(createRightColumn({ ...props, loadedPageCount: 4, hasMore: false }))
+    expect(screen.queryByTestId('catalog-pagination-slot')).toBeNull()
+    expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
+  })
+
   it('updates compact toolbar status props through the memo boundary', async () => {
     const onDensityChange = jest.fn()
     const onStatusModeChange = jest.fn()

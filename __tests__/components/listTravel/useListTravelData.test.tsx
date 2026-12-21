@@ -23,16 +23,18 @@ type HarnessProps = {
   isQueryEnabled?: boolean;
   relaxCatalog?: boolean;
   numberedCatalogPage?: number;
+  continueFirstCatalogPage?: boolean;
 };
 
 const TestHarness = forwardRef<any, HarnessProps>(
-  ({ queryParams, search = '', isQueryEnabled = true, relaxCatalog, numberedCatalogPage }, ref) => {
+  ({ queryParams, search = '', isQueryEnabled = true, relaxCatalog, numberedCatalogPage, continueFirstCatalogPage }, ref) => {
     const hook = useListTravelData({
       queryParams,
       search,
       isQueryEnabled,
       relaxCatalog,
       numberedCatalogPage,
+      continueFirstCatalogPage,
     });
 
     useImperativeHandle(ref, () => hook);
@@ -131,6 +133,33 @@ describe('useListTravelData with infinite query', () => {
       await h.rerender({ queryParams: { countries: [3] }, relaxCatalog: true });
       await waitFor(() => expect(h.ref.current?.data[0]?.id).toBe('filtered-0'));
       expect(fetchCatalog).toHaveBeenNthCalledWith(3, 0, 20, '', { countries: [3] }, expect.anything());
+    } finally {
+      await h.unmount();
+      h.queryClient.clear();
+    }
+  });
+
+  it('continues only the numbered first mobile catalog window in its original 12-route pages', async () => {
+    jest.mocked(fetchTravels)
+      .mockResolvedValueOnce({ data: createTravels('first', 12), total: 36 })
+      .mockResolvedValueOnce({ data: createTravels('second', 12), total: 36 })
+      .mockRejectedValueOnce(new Error('503'))
+      .mockResolvedValueOnce({ data: createTravels('third', 12), total: 36 });
+    const h = await renderWithClient({ queryParams: {}, numberedCatalogPage: 1, continueFirstCatalogPage: true });
+    try {
+      await waitFor(() => expect(h.ref.current?.loadedPageCount).toBe(1));
+      await act(async () => h.ref.current?.handleEndReached());
+      await waitFor(() => expect(h.ref.current?.loadedPageCount).toBe(2));
+      await act(async () => h.ref.current?.handleEndReached());
+      await waitFor(() => expect(h.ref.current?.nextPageFailed).toBe(true));
+      expect(h.ref.current.data).toHaveLength(24);
+      expect(h.ref.current.hasMore).toBe(true);
+      await act(async () => h.ref.current?.handleEndReached());
+      await waitFor(() => expect(h.ref.current?.loadedPageCount).toBe(3));
+      expect(h.ref.current.data).toHaveLength(36);
+      expect(h.ref.current.nextPageFailed).toBe(false);
+      expect(h.ref.current.hasMore).toBe(false);
+      expect(jest.mocked(fetchTravels).mock.calls.map(call => call.slice(0, 2))).toEqual([[0, 12], [1, 12], [2, 12], [2, 12]]);
     } finally {
       await h.unmount();
       h.queryClient.clear();

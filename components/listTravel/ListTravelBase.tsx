@@ -238,6 +238,8 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     });
 
     const numberedCatalogPage = useUntouchedSearchCatalogPage(hasListTravelLeftCleanCatalog(filter, search));
+    const boundedMobileCatalog = Platform.OS === 'web' && viewportState.isCardsSingleColumn &&
+      isPublicCatalog && (isTravelBy || isSearchPathname(pathname));
     const resultsReturnPath = useMemo(
       () => buildCatalogResultsReturnPath({
         pathname,
@@ -286,7 +288,10 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         total,
         relaxation,
         isFetching,
-        isError,
+        isError: isCatalogError,
+        hasMore,
+        loadedPageCount,
+        nextPageFailed,
         isInitialLoading: isCatalogLoading,
         isNextPageLoading,
         isEmpty,
@@ -299,7 +304,10 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         isQueryEnabled,
         relaxCatalog: isPublicCatalog,
         numberedCatalogPage,
+        continueFirstCatalogPage: boundedMobileCatalog,
     });
+    // Preserve loaded results on a failed continuation, with explicit same-page retry.
+    const isError = isCatalogError && !(boundedMobileCatalog && nextPageFailed && travels.length > 0);
     const isInitialLoading = isCatalogLoading || isWaitingForNamedFilters;
 
     /* Delete flow (state + race-guarded mutation + native confirm) lives in the hook. */
@@ -906,6 +914,11 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         isCompactToolbar: usesOverlaySidebar,
         isMobile: isCardsSingleColumn,
         showNextPageLoading: isNextPageLoading,
+        boundedMobileCatalog,
+        hasMore,
+        loadedPageCount,
+        nextPageFailed,
+        onLoadMore: handleEndReached,
         refetch,
         onEndReached: handleListEndReached,
         onEndReachedThreshold: 0.5,
