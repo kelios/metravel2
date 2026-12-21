@@ -1,7 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { runCli } from './cli-test-utils'
+import { makeTempDir, removeDir, runCli, writeTextFile } from './cli-test-utils'
 
 const {
   collectMissingWidthCalls,
@@ -136,21 +136,22 @@ describe('check-image-architecture — правило обязательной �
   // иначе он не остановит CI.
   it('падает ненулевым кодом на искусственно внесённом регрессе', () => {
     const root = resolve(__dirname, '..', '..')
-    // Проба обязана лежать внутри сканируемого дерева, поэтому временный каталог тут
-    // не подходит — файл кладётся в `components/` и удаляется в finally.
-    const probe = join(root, 'components', '__image_width_guard_probe__.tsx')
-
+    // Копируем реальный CLI в изолированное дерево: его ROOT вычисляется от
+    // __dirname, а параллельные проверки настоящего репозитория не увидят пробу.
+    const fixture = makeTempDir('image-width-guard-')
+    const script = 'scripts/check-image-architecture.js'
     try {
-      writeFileSync(
-        probe,
+      writeTextFile(join(fixture, script), readFileSync(join(root, script), 'utf8'))
+      writeTextFile(
+        join(fixture, 'components', '__image_width_guard_probe__.tsx'),
         `import { optimizeImageUrl } from '@/utils/imageOptimization'\nexport const bad = (u: string) => optimizeImageUrl(u, { quality: 70 })\n`,
       )
-      const result = runCli(process.execPath, ['scripts/check-image-architecture.js'], { cwd: root })
+      const result = runCli(process.execPath, [script], { cwd: fixture })
 
       expect(result.status).not.toBe(0)
       expect(`${result.stdout}${result.stderr}`).toContain('__image_width_guard_probe__')
     } finally {
-      rmSync(probe, { force: true })
+      removeDir(fixture)
     }
   })
 })

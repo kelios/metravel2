@@ -1,7 +1,7 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { runCli } from './cli-test-utils'
+import { makeTempDir, removeDir, runCli, writeTextFile } from './cli-test-utils'
 
 const { findCanvasSamplingLine } = require('../../scripts/check-image-architecture.js')
 const root = resolve(__dirname, '..', '..')
@@ -45,15 +45,20 @@ describe('image architecture contour read (#4441)', () => {
   })
 
   it('real guard still fails with file and line for a game calculating photo color', () => {
-    const probe = join(root, 'components/games/__image_contour_guard_probe__.tsx')
+    const fixture = makeTempDir('image-contour-guard-')
     try {
-      writeFileSync(probe, '// #4441 negative probe\nconst photo = context.getImageData(0, 0, 1, 1)\n')
-      const result = runCli(process.execPath, ['scripts/check-image-architecture.js'], { cwd: root })
+      const script = 'scripts/check-image-architecture.js'
+      writeTextFile(join(fixture, script), readFileSync(join(root, script), 'utf8'))
+      writeTextFile(join(fixture, 'components/games/GameColoringCanvas.web.tsx'), original)
+      writeTextFile(join(fixture, 'components/games/__image_contour_guard_probe__.tsx'),
+        '// #4441 negative probe\nconst photo = context.getImageData(0, 0, 1, 1)\n')
+      const result = runCli(process.execPath, [script], { cwd: fixture })
       expect(result.status).not.toBe(0)
       expect(result.stderr).toContain('components/games/__image_contour_guard_probe__.tsx:2')
       expect(result.stderr).toContain('#1264')
+      expect(result.stderr).not.toContain('GameColoringCanvas.web.tsx:')
     } finally {
-      rmSync(probe, { force: true })
+      removeDir(fixture)
     }
   })
 })
