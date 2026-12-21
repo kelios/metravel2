@@ -26,6 +26,7 @@
  *     меньше GALLERY_MIN кадров — предупреждение; у подборки галерею собирает
  *     `scripts/compilation-gallery-photos.js` из галерей статей-источников;
  *   - якоря ссылок на статьи: название, а не «здесь»/«нашей статье» (#3528);
+ *   - ссылки #fragment в теле имеют реальную цель id (включая авто-id из safe_html, #4448);
  *   - тексты: запрещённые по Беларуси источники (`scan-content-sources`),
  *     `sid=`/`checkin=` в ссылках (`aid=`/`label=` — партнёрка, норма),
  *     `[уточнить]`, `__draft_placeholder__`, U+FFFD, `utm_source=chatgpt.com`,
@@ -44,6 +45,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { parseDocument, DomUtils } = require('htmlparser2');
 const { loadPatterns, scanText } = require('./scan-content-sources');
 const { isBareMediaEndpointUrl } = require('../utils/travelSeoImage');
 const { readTravelDetail } = require('./lib/travel-detail-read');
@@ -338,6 +340,50 @@ function checkLinkAnchors(html) {
   return problems;
 }
 
+// #4448: проверяем тот же источник, который читатель действительно получает:
+// canonical rich_text.description.safe_html уже содержит серверные авто-id,
+// нормализованные авторские id, суффиксы дублей и переписанные href. Изобретать
+// второй алгоритм slugify по исходному description здесь нельзя. Только при
+// отсутствии canonical HTML работает legacy-правило нумерованных заголовков
+// (см. injectAutoHeadingAnchors в articleBodyStructure.ts).
+function checkInPageAnchors(description, richTextDescription) {
+  const canonical = richTextDescription?.safe_html;
+  const hasCanonical = typeof canonical === 'string' && Boolean(canonical.trim());
+  const source = hasCanonical ? canonical : String(description || '');
+  const links = [];
+  const targets = new Set();
+  const numberedHeadings = [];
+  const skip = new Set(['script', 'style', 'iframe', 'object', 'embed', 'applet', 'base', 'link', 'meta',
+    'textarea', 'title', 'xmp', 'noembed', 'noframes', 'noscript', 'plaintext', 'svg', 'math', 'template',
+    'frameset', 'frame', 'portal']);
+  const visit = (nodes) => {
+    for (const node of nodes) {
+      if (!node.name || skip.has(node.name)) continue;
+      const attrs = node.attribs || {};
+      if (attrs.id) targets.add(attrs.id);
+      if (node.name === 'a' && attrs.href?.trim().startsWith('#') && attrs.href.trim().length > 1) {
+        links.push(attrs.href.trim());
+      }
+      if (!attrs.id && /^h[1-3]$/.test(node.name)) {
+        const match = DomUtils.textContent(node).trim().match(/^(\d{1,3})[.)]\s+/);
+        if (match) numberedHeadings.push(match[1]);
+      }
+      if (node.children) visit(node.children);
+    }
+  };
+  visit(parseDocument(source).children);
+
+  // Правило структурирования применяется и к canonical HTML, но реальные
+  // canonical-заголовки уже имеют id; добавляем только отсутствующие.
+  const orderedIds = [...new Set(links.map((href) => href.match(/^#([^"'#?]+)$/)?.[1]?.trim()).filter(Boolean))];
+  for (const ordinal of numberedHeadings) targets.add(orderedIds[Number(ordinal) - 1] || `part${ordinal}`);
+  return [...new Set(links)].flatMap((href) => {
+    let id;
+    try { id = decodeURIComponent(href.slice(1)); } catch { return [`${href}: некорректный escape в якоре`]; }
+    return targets.has(id) ? [] : [`${href}: в теле нет цели id="${id}"`];
+  });
+}
+
 // Старый created_at — время создания записи; точная дата поездки стала
 // доступна позже (#1995). year/month независимы, источник точности API не отдаёт.
 function checkCreatedAt(detail, { now = Date.now() } = {}) {
@@ -610,6 +656,8 @@ async function runChecks({ id, origin = 'https://metravel.by', fetchImpl = fetch
   results.push(check('point-names', 'имена точек — места, без адресов и дублей', checkPointNames(detail.coordsMeTravel || detail.travelAddress)));
   results.push(check('point-photos', 'у каждой точки есть фото', checkPointPhotos(detail.travelAddress)));
   results.push(check('link-anchors', 'якорь ссылки на статью или квест — название, а не «здесь»', checkLinkAnchors(body)));
+  results.push(check('in-page-anchors', 'у каждой ссылки #fragment в теле есть цель id',
+    checkInPageAnchors(fields.description, detail.rich_text?.description)));
 
   const patterns = loadPatterns();
   const sourceHits = scanText([name, ...RICH_TEXT_FIELDS.map((f) => fields[f])].join('\n'), patterns, `travel ${id}`);
@@ -681,6 +729,7 @@ module.exports = {
   checkGalleryFilled,
   checkGenreHeadings,
   checkLinkAnchors,
+  checkInPageAnchors,
   checkPointPhotos,
   checkPointNames,
   checkQuestLinks,

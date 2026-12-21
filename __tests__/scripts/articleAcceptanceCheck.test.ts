@@ -9,6 +9,7 @@ const {
   checkBodyStructure,
   checkGenreHeadings,
   checkLinkAnchors,
+  checkInPageAnchors,
   checkPointNames,
   checkPointPhotos,
   checkQuestLinks,
@@ -48,6 +49,33 @@ const stubFetch = (routes: Record<string, Stub>) => async (url: string) => {
 };
 
 describe('article-acceptance-check: правила по отдельности', () => {
+  it('отклоняет мёртвые #ссылки и принимает существующие явные id, включая percent-encoding', () => {
+    const html = '<a href="#missing">Нет</a><a href="#%D1%91%D0%B6">Ёж</a>'
+      + '<a href="#x">Да</a><span id="ёж"></span><h2 id="x">Место</h2>'
+      + '<a href="/travels/other#q">Другой материал</a><a href="#">В начало</a>';
+    expect(checkInPageAnchors(html)).toEqual(['#missing: в теле нет цели id="missing"']);
+  });
+
+  it('canonical HTML содержит реальный авто-id и нормализованную ссылку, а не догадку по заголовку', () => {
+    const raw = '<a href="#Kraków">Город</a><h2>Kraków</h2>';
+    expect(checkInPageAnchors(raw, { safe_html: '<a href="#kraków">Город</a><h2 id="kraków">Kraków</h2>' })).toEqual([]);
+    expect(checkInPageAnchors(raw, { safe_html: '<a href="#missing">Город</a><h2 id="kraków">Kraków</h2>' }))
+      .toEqual(['#missing: в теле нет цели id="missing"']);
+  });
+
+  it('принимает только соответствующий порядковый legacy-авто-id, не подменяет явный id', () => {
+    const links = '<a href="#first">1</a><a href="#first">1</a><a href="#second">2</a>';
+    expect(checkInPageAnchors(links + '<h2>1. <strong>Первый</strong></h2><h3>2) Второй</h3>')).toEqual([]);
+    expect(checkInPageAnchors(links + '<h2 id="other">1. Первый</h2><h3>2) Второй</h3>'))
+      .toEqual(['#first: в теле нет цели id="first"']);
+  });
+
+  it('не считает id из комментария, инертных шаблонов и атрибутов текста; malformed escape — ошибка', () => {
+    expect(checkInPageAnchors('<a href="#x">Нет</a><a href="#%zz">Нет</a><!-- <h2 id="x">x</h2> -->'
+      + `<template><span id="x">x</span></template><p title='id="x"'>x</p>`))
+      .toEqual(['#x: в теле нет цели id="x"', '#%zz: некорректный escape в якоре']);
+  });
+
   it('ловит людей в подписях только целым словом, кириллические границы', () => {
     expect(findPeopleInCaption('Селфи Юли с мужем у карьера')).toBe('Селфи');
     expect(findPeopleInCaption('Портрет Юли у карьера')).toBe('Юли');
@@ -405,6 +433,13 @@ describe('article-acceptance-check: прогон по статье', () => {
     };
     const report = await runChecks({ id: 42, images: false, fetchImpl: stubFetch(routes(detail, {}, [{ id: 5, user: 120 }])) });
     expect(fail(report)).toEqual(['point-photos', 'link-anchors']);
+  });
+
+  it('интеграция: мёртвая ссылка не проходит приёмку статьи (#4448)', async () => {
+    const detail = { ...baseDetail, description: `${baseDetail.description}<a href="#x">Место</a>` };
+    const report = await runChecks({ id: 42, images: false, fetchImpl: stubFetch(routes(detail, {}, [{ id: 5, user: 120 }])) });
+    expect(fail(report)).toEqual(['in-page-anchors']);
+    expect(formatReport(report)).toContain('#x: в теле нет цели id="x"');
   });
 
   it('пустая галерея — ✗ gallery-filled, меньше десяти кадров — только предупреждение (14.12.2026)', async () => {
