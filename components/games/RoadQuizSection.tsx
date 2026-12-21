@@ -10,15 +10,15 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import { GAME_KIND_LOOK, GameStamp, GamesSection, type GameIconName } from './GamesUi'
 import { gameTwinKey, type GameActivity } from './gameActivity'
 import { gameActivityHref } from './gameActivityHref'
+import { useGameCardDescription } from './GameCardLink'
 import { gameActivityTitle } from './gameActivityText'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 /** Значки тем первого выпуска; у новой викторины — общий значок раздела. */
 const TOPIC_ICONS: Record<string, GameIconName> = { 'quiz:belarus': 'map-pin', 'quiz:poland': 'map', 'quiz:world': 'globe' }
 
-export default function RoadQuizSection({ quizzes }: { quizzes: GameActivity[] }) {
+export default function RoadQuizSection({ quizzes, completionLabel }: { quizzes: GameActivity[]; completionLabel?: (activity: GameActivity) => string | undefined }) {
   const { t } = useTranslation()
-  const colors = useThemedColors()
   const hasQuizzes = quizzes.length > 0
 
   return (
@@ -29,21 +29,29 @@ export default function RoadQuizSection({ quizzes }: { quizzes: GameActivity[] }
     >
       {hasQuizzes ? (
         <View style={styles.topics}>
-          {quizzes.map(quiz => {
-            const title = gameActivityTitle(quiz)
-            return (
-              <LinkPressable key={quiz.id} href={gameActivityHref(quiz, { source: 'catalog' }) as Href} style={styles.topicLink}>
-                <View style={[styles.topic, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                  <GameStamp icon={TOPIC_ICONS[gameTwinKey(quiz)] ?? 'help-circle'} tone={GAME_KIND_LOOK.quiz.tone} small />
-                  <Body variant="strong" lang={title.lang} style={styles.topicName}>{title.text}</Body>
-                  <Feather name="chevron-right" size={20} color={colors.textMuted} aria-hidden />
-                </View>
-              </LinkPressable>
-            )
-          })}
+          {quizzes.map(quiz => <QuizCatalogLink key={quiz.id} quiz={quiz} completion={completionLabel?.(quiz)} />)}
         </View>
       ) : <Body muted>{t('gamesStatic:roadEmpty')}</Body>}
     </GamesSection>
+  )
+}
+
+function QuizCatalogLink({ quiz, completion }: { quiz: GameActivity; completion?: string }) {
+  const colors = useThemedColors()
+  const title = gameActivityTitle(quiz)
+  const { description, idOf } = useGameCardDescription([completion])
+  return (
+    <LinkPressable href={gameActivityHref(quiz, { source: 'catalog' }) as Href} style={styles.topicLink}
+      accessibilityLabel={title.text} aria-describedby={description?.ids.join(' ')} accessibilityHint={description?.text}>
+      <View style={[styles.topic, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+        <GameStamp icon={TOPIC_ICONS[gameTwinKey(quiz)] ?? 'help-circle'} tone={GAME_KIND_LOOK.quiz.tone} small />
+        <View style={styles.topicName}>
+          <Body variant="strong" lang={title.lang}>{title.text}</Body>
+          <Body nativeID={idOf(0)} variant="small" numberOfLines={1} style={styles.completion}>{completion || " "}</Body>
+        </View>
+        <Feather name="chevron-right" size={20} color={colors.textMuted} aria-hidden />
+      </View>
+    </LinkPressable>
   )
 }
 
@@ -62,5 +70,6 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.xs,
     paddingRight: spacing.sm,
   },
+  completion: { minHeight: 20, lineHeight: 20 },
   topicName: { flex: 1, minWidth: 0 },
 })

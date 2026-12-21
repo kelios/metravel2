@@ -281,3 +281,25 @@ test('signed-in account sends the finished road quiz to PUT /api/games/progress/
     expect(writes.length).toBeLessThanOrEqual(2)
   } finally { await context.close() }
 })
+
+
+test('@smoke guest sees quiz completion and best score in catalog after finale (#4428)', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 390, height: 844 }, true) })
+  try {
+    await setup(context, 'ru')
+    const page = await context.newPage()
+    await page.goto('/games/quiz-poland', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Играть онлайн', exact: true }).tap()
+    await page.getByRole('button', { name: 'Понятно', exact: true }).tap()
+    for (let question = 1; question <= 10; question++) {
+      await expect(page.getByText(`Вопрос ${question} из 10`, { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Каменная соль', exact: true }).tap()
+      await page.getByRole('button', { name: question === 10 ? 'Посмотреть результат' : 'Следующий вопрос' }).tap()
+    }
+    await expect(page.getByText('Правильных ответов: 10 из 10', { exact: true })).toBeVisible()
+    await page.goto('/games', { waitUntil: 'domcontentloaded' })
+    const link = page.getByRole('link', { name: 'Польша', exact: true })
+    await expect(link).toHaveAccessibleDescription('Пройдено · 10/10')
+    await expect(link.getByText('Пройдено · 10/10', { exact: true })).toBeVisible()
+  } finally { await context.close() }
+})

@@ -106,6 +106,8 @@ export const gamesStaticResources = {
   pdfErrorNative: "Could not open the PDF. Try again.",
   navTitle: "Travel games",
   catalogCategories: "Game categories",
+  catalogCompleted: "Completed",
+  catalogCompletedScore: "Completed · {{score}}/{{total}}",
   catalogTitle: "Games and activities for trips",
   catalogSituation: "Where are you playing?",
   catalogAudience: "Who’s playing?",

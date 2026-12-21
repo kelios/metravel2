@@ -14,7 +14,7 @@ import { gameActivityConditions, gameActivityRules } from './gameActivityText'
  * Колода в каталоге `/games` (#4272): описание, ссылка на страницу колоды и PDF. Раунд идёт
  * на странице занятия (`WalkDeckRound`); начатый раунд превращает «Играть» в «Продолжить игру».
  */
-export default function WalkDeckPanel({ deck, resumable = false }: { deck: GameActivity; resumable?: boolean }) {
+export default function WalkDeckPanel({ deck, resumable = false, completion }: { deck: GameActivity; resumable?: boolean; completion?: string }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   // Якорь в разметке держится за идентификатор, который не меняется с источником записи.
@@ -31,7 +31,7 @@ export default function WalkDeckPanel({ deck, resumable = false }: { deck: GameA
 
   const tone = kids ? 'brand' : 'info'
   // Имя ссылки — «Играть онлайн: …»; для кого, условия и правила объявляются её описанием.
-  const { description, idOf } = useGameCardDescription([audienceLabel, conditions, rules.text])
+  const { description, idOf } = useGameCardDescription([audienceLabel, conditions, rules.text, completion])
 
   return (
     <GameCardLink
@@ -65,6 +65,7 @@ export default function WalkDeckPanel({ deck, resumable = false }: { deck: GameA
       </View>
       {conditions !== '' && <Body nativeID={idOf(1)} variant="small" muted>{conditions}</Body>}
       {rules.text !== '' && <Body nativeID={idOf(2)} variant="small" lang={rules.lang}>{rules.text}</Body>}
+      <Body nativeID={idOf(3)} variant="small" numberOfLines={1} style={styles.completion}>{completion || " "}</Body>
       <View style={gameCardStyles.footer}>
         <GameCardCue label={playLabel} />
       </View>
@@ -73,5 +74,6 @@ export default function WalkDeckPanel({ deck, resumable = false }: { deck: GameA
 }
 
 const styles = StyleSheet.create({
+  completion: { minHeight: 20, lineHeight: 20 },
   eyebrow: { fontWeight: '600' },
 })

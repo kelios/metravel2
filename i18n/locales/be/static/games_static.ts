@@ -106,6 +106,8 @@ export const gamesStaticResources = {
   pdfErrorNative: "Не ўдалося адкрыць PDF. Паспрабуйце яшчэ раз.",
   navTitle: "Гульні ў дарогу",
   catalogCategories: "Рубрыкі гульняў",
+  catalogCompleted: "Пройдзена",
+  catalogCompletedScore: "Пройдзена · {{score}}/{{total}}",
   catalogTitle: "Гульні і заняткі ў падарожжы",
   catalogSituation: "Дзе гуляем?",
   catalogAudience: "Хто гуляе?",

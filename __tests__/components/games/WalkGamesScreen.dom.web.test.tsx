@@ -66,12 +66,12 @@ jest.doMock('@/components/games/GamesPdfButton', () => (props: (typeof mockPdfBu
   mockPdfButtons.push(props)
   return null
 })
-const mockQuizSections: { quizzes: GameActivity[] }[] = []
+const mockQuizSections: { quizzes: GameActivity[]; completionLabel?: (activity: GameActivity) => string | undefined }[] = []
 jest.doMock('@/components/games/RoadQuizSection', () => (props: (typeof mockQuizSections)[number]) => {
   mockQuizSections.push(props)
   return null
 })
-const mockDeckPanels: { deck: GameActivity; resumable?: boolean }[] = []
+const mockDeckPanels: { deck: GameActivity; resumable?: boolean; completion?: string }[] = []
 jest.doMock('@/components/games/WalkDeckPanel', () => (props: (typeof mockDeckPanels)[number]) => {
   mockDeckPanels.push(props)
   return null
@@ -270,4 +270,18 @@ it('does not present an unloaded game as playable offline (#4271)', () => {
   expect(mockDeckPanels).toHaveLength(0)
   expect(testDom.screen.getAllByText('Нужен интернет')).toHaveLength(3)
   expect(testDom.screen.queryByRole('link', { name: /книжка/i })).toBeNull()
+})
+
+
+it('reacts to merged progress without remounting and only marks a matching edition (#4428)', () => {
+  const { render, act } = testDom
+  render(createElement(WalkGamesScreen))
+  const quiz = mockQuizSections.at(-1)!.quizzes[0]
+  expect(mockQuizSections.at(-1)!.completionLabel?.(quiz)).toBeUndefined()
+  act(() => progressStore.getState().completeGame('guest', 'quiz:poland', 'old', 4, '2026-12-20T10:00:00Z'))
+  expect(mockQuizSections.at(-1)!.completionLabel?.(quiz)).toBeUndefined()
+  act(() => progressStore.getState().completeGame('guest', 'quiz:poland', '/poland.json', 8, '2026-12-20T10:00:00Z'))
+  expect(mockQuizSections.at(-1)!.completionLabel?.(quiz)).toBe('Пройдено · 8/10')
+  act(() => progressStore.getState().saveDeckView('guest', 'deck:adults', '/adults.json', 'round'))
+  expect(mockDeckPanels.at(-1)?.resumable).toBe(true)
 })

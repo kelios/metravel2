@@ -18,7 +18,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n'
 import { getActiveLocale } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import { selectGameRecord, useGameProgressStore } from '@/stores/gameProgressStore'
+import { useGameProgressStore } from '@/stores/gameProgressStore'
 import { buildTravelPath } from '@/utils/routePaths'
 import { buildCanonicalUrl, buildOgImageUrl } from '@/utils/seo'
 import { resolveStaticRouteSeo } from '@/utils/seoRoutes/staticRoutes'
@@ -32,6 +32,8 @@ import { GAME_KIND_LOOK, GameCardCue, GameToneTile, GamesSection, gameCardStyles
 import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
+import { QUIZ_ROUND_SIZE } from './gamesMedia'
+import type { GameProgressRecord } from '@/utils/games/gameProgressMerge'
 import { GAME_CATEGORY_SLUGS, legacyQuizAddress } from './gameActivityAddress'
 import { gameActivityHref, gameManifestPdfHref } from './gameActivityHref'
 import { gameCategoryCopy, gameCategoryPath } from './gameCategory'
@@ -49,17 +51,15 @@ const GAMES_CONTENT_LOCALE = 'ru'
  * страницу первой из них, а у каждой такой колоды «Играть» становится «Продолжить игру».
  * Читается после гидрации стора: SSR и первый рендер видят каталог без прогресса.
  */
-function useResumableDecks(decks: GameActivity[] | undefined) {
+export function catalogGameProgress(activity: GameActivity, records: Record<string, GameProgressRecord> | undefined): GameProgressRecord | undefined {
+  const record = records?.[gameProgressKey(activity)]
+  return record?.edition === gameEditionKey(activity) ? record : undefined
+}
+
+function useCatalogProgress() {
   const owner = useGameProgressOwner()
-  const [ids, setIds] = useState<string[]>([])
-  useEffect(() => {
-    const progress = useGameProgressStore.getState()
-    setIds((decks ?? []).filter(item => {
-      const record = selectGameRecord(owner, gameProgressKey(item))(progress)
-      return record?.edition === gameEditionKey(item) && record.view === 'round'
-    }).map(item => item.id))
-  }, [decks, owner])
-  return ids
+  // owner is null until hydration. Subscribe to the owner slice so a later server response updates cards.
+  return useGameProgressStore(state => owner ? state.byOwner[owner]?.activities : undefined)
 }
 
 /** Старый адрес викторины `/games?quiz=<тема>` уводит на адрес занятия без записи в историю (#4272). */
@@ -97,14 +97,14 @@ function groupCatalog(activities: GameActivity[]) {
   }
 }
 
-function RouteTaskCard({ edition }: { edition: GameActivity }) {
+function RouteTaskCard({ edition, completion }: { edition: GameActivity; completion?: string }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const look = GAME_KIND_LOOK['route-tasks']
   const kindLabel = t('gamesStatic:routeTasksTitle')
   const note = t('gamesStatic:routeTasksCardNote')
   // Имя ссылки — «Открыть маршрут: …»; вид и примечание объявляются её описанием.
-  const { description, idOf } = useGameCardDescription([kindLabel, note])
+  const { description, idOf } = useGameCardDescription([kindLabel, note, completion])
 
   return (
     <GameCardLink
@@ -122,6 +122,7 @@ function RouteTaskCard({ edition }: { edition: GameActivity }) {
         </View>
       </View>
       <Body nativeID={idOf(1)} variant="small">{note}</Body>
+      <Body nativeID={idOf(2)} variant="small" numberOfLines={1} style={styles.completion}>{completion || " "}</Body>
       <View style={gameCardStyles.footer}>
         <GameCardCue label={t('gamesStatic:routeOpen')} />
       </View>
@@ -211,7 +212,15 @@ export default function WalkGamesScreen() {
   const unavailable = offline ? matches?.filter(game => !available?.includes(game)) : undefined
   const data = available && groupCatalog(available)
   const allDecks = useMemo(() => activities?.filter(game => game.kind === 'deck'), [activities])
-  const resumable = useResumableDecks(complete && !offline ? allDecks : undefined)
+  const records = useCatalogProgress()
+  const resumable = (complete && !offline ? allDecks ?? [] : []).filter(deck => catalogGameProgress(deck, records)?.view === 'round').map(deck => deck.id)
+  const completionLabel = (activity: GameActivity): string | undefined => {
+    const record = catalogGameProgress(activity, records)
+    if (record?.status !== 'completed') return undefined
+    return activity.kind === 'quiz' && record.bestScore !== null
+      ? t('gamesStatic:catalogCompletedScore', { score: formatInteger(record.bestScore), total: formatInteger(QUIZ_ROUND_SIZE) })
+      : t('gamesStatic:catalogCompleted')
+  }
   const resumableDeck = data?.decks.find(deck => resumable.includes(deck.id))
   const showContentLanguageNote = getActiveLocale() !== GAMES_CONTENT_LOCALE
   // #4296: SSR-заголовок `/games` не переживает клиентский переход — head ставит экран из той же записи.
@@ -250,7 +259,7 @@ export default function WalkGamesScreen() {
 
         {games && matches && data && !redirecting && (
           <>
-            {resumableDeck && (
+            {(allDecks ?? []).length > 0 && <View style={styles.resumeReserve}>{resumableDeck && (
               <LinkPressable
                 href={gameActivityHref(resumableDeck, { source: 'catalog' }) as Href}
                 style={[styles.action, { backgroundColor: colors.primary }]}
@@ -260,10 +269,10 @@ export default function WalkGamesScreen() {
                   {t('gamesStatic:deckAction', { action: t('gamesStatic:resumeRound'), deck: resumableDeck.title })}
                 </Body>
               </LinkPressable>
-            )}
+            )}</View>}
             <GameCatalogControls games={games} filters={filters} count={matches.length} onChange={setFilters} />
             {offline && <Body accessibilityRole="alert">{t('gamesStatic:catalogOffline')}</Body>}
-            {data.quizzes.length > 0 && <RoadQuizSection quizzes={data.quizzes} />}
+            {data.quizzes.length > 0 && <RoadQuizSection quizzes={data.quizzes} completionLabel={completionLabel} />}
 
             {(data.decks.length > 0 || data.routeTasks.length > 0) && <GamesSection
               icon="map"
@@ -271,8 +280,8 @@ export default function WalkGamesScreen() {
               hint={data.decks.length > 0 ? t('gamesStatic:walkNote') : undefined}
             >
               <View style={gameCardStyles.grid}>
-                {data.decks.map(deck => <WalkDeckPanel key={deck.id} deck={deck} resumable={resumable.includes(deck.id)} />)}
-                {data.routeTasks.map(edition => <RouteTaskCard key={edition.id} edition={edition} />)}
+                {data.decks.map(deck => <WalkDeckPanel key={deck.id} deck={deck} resumable={resumable.includes(deck.id)} completion={completionLabel(deck)} />)}
+                {data.routeTasks.map(edition => <RouteTaskCard key={edition.id} edition={edition} completion={completionLabel(edition)} />)}
               </View>
             </GamesSection>}
 
@@ -325,5 +334,7 @@ const styles = StyleSheet.create({
   categoryBlock: { gap: spacing.sm },
   categoryLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   categoryLink: { minHeight: DESIGN_TOKENS.touchTarget.minHeight, justifyContent: 'center' },
+  completion: { lineHeight: 20, minHeight: 20 },
+  resumeReserve: { minHeight: DESIGN_TOKENS.touchTarget.minHeight },
   eyebrow: { fontWeight: '600' },
 })
