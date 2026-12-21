@@ -2,23 +2,26 @@ import React, { useLayoutEffect } from 'react'
 import { Platform, Text } from 'react-native'
 import { act, render } from '@testing-library/react-native'
 import { DocumentViewProvider, getDocumentPresentation, hasPostHeaderSkipTarget, hasRouteOwnedMainLandmark, isBookHydrationScreen, isDeniedEditorScreen, isNotFoundRoute, isNotFoundScreen, useRootDocumentView, type DocumentView } from '@/components/layout/documentView'
-import RootDocumentStack from '@/components/layout/RootDocumentStack'
+import RootDocumentStack, { WebRootDocumentStack } from '@/components/layout/RootDocumentStack'
 
 type TestRoute = { key: string; name: string; params?: object; state?: { index?: number; routes: TestRoute[] } }
 let mockRootRoute: TestRoute
 let mockRootFocused = true
 let mockRegistrationFrames: boolean[] = []
+let mockStackInputs: { screenOptions?: unknown; screenLayout?: unknown; children?: unknown }[] = []
 const mockRootNotFound = jest.fn()
 
 jest.mock('expo-router', () => {
   const ReactActual = jest.requireActual('react') as typeof React
   const { Text: NativeText } = jest.requireActual('react-native')
-  const Stack = ({ children, screenLayout }: { children: React.ReactNode; screenLayout?: (props: object) => React.ReactNode }) => screenLayout
-    ? screenLayout({
+  const Stack = ({ children, screenLayout, screenOptions }: { children: React.ReactNode; screenLayout?: (props: object) => React.ReactNode; screenOptions?: unknown }) => {
+    mockStackInputs.push({ children, screenLayout, screenOptions })
+    return screenLayout ? screenLayout({
       children,
       route: { key: mockRootRoute.key, name: mockRootRoute.name },
       navigation: { getState: () => ({ routes: [mockRootRoute] }) },
     }) : children
+  }
   function Screen() {
     const registrationOnly = require('@/components/layout/documentView').useDocumentRouteRegistration() as boolean
     ReactActual.useLayoutEffect(() => { mockRegistrationFrames.push(registrationOnly) })
@@ -55,6 +58,7 @@ describe('delivered document ownership (#2701)', () => {
     mockRootRoute = { key: 'tabs', name: '(tabs)', state: { index: 0, routes: [{ key: 'book', name: 'books/[slug]', params: { slug: 'unknown' } }] } }
     mockRootFocused = true
     mockRegistrationFrames = []
+    mockStackInputs = []
     mockRootNotFound.mockClear()
     marker = document.createElement('div'); marker.id = 'static-not-found'; document.body.appendChild(marker)
   })
@@ -223,6 +227,34 @@ describe('delivered document ownership (#2701)', () => {
     expect(screen.getByTestId('book-leaf')).toBeTruthy()
   })
 
+  it('keeps web root navigator inputs through parent-only renders and updates only real registration hints', async () => {
+    const view: DocumentView = { kind: 'route', pathname: '/travels/article' }
+    const screen = await render(<DocumentViewProvider value={view}><WebRootDocumentStack /></DocumentViewProvider>)
+    const first = mockStackInputs.at(-1)!
+    const renders = mockStackInputs.length
+    expect(first.screenOptions).toEqual({ headerShown: false })
+    expect(first.screenLayout).toEqual(expect.any(Function))
+    await screen.rerender(<DocumentViewProvider value={view}><WebRootDocumentStack /></DocumentViewProvider>)
+    expect(mockStackInputs).toHaveLength(renders)
+    // Real document navigation may render again, without manufacturing new
+    // options/layout definitions if the registration hints did not change.
+    await screen.rerender(<DocumentViewProvider value={{ ...view, pathname: '/travelsby' }}><WebRootDocumentStack /></DocumentViewProvider>)
+    const routeChange = mockStackInputs.at(-1)!
+    expect(routeChange.screenOptions).toBe(first.screenOptions)
+    expect(routeChange.screenLayout).toBe(first.screenLayout)
+    expect(routeChange.children).toBe(first.children)
+    mockRootRoute.state!.routes = [{ key: 'editor', name: 'travel/[id]', params: { id: '42' } }]
+    const denied: DocumentView = { kind: 'not-found', pathname: '/travel/42', deniedEditorPathname: '/travel/42' }
+    await screen.rerender(<DocumentViewProvider value={denied}><WebRootDocumentStack /></DocumentViewProvider>)
+    const deniedChange = mockStackInputs.at(-1)!
+    expect(deniedChange.screenOptions).toBe(first.screenOptions)
+    expect(deniedChange.screenLayout).not.toBe(first.screenLayout)
+    expect(screen.getByTestId('root-not-found')).toBeTruthy()
+    expect(screen.getByTestId('tabs-registration')).toBeTruthy()
+    await screen.rerender(<DocumentViewProvider value={view}><WebRootDocumentStack /></DocumentViewProvider>)
+    expect(screen.queryByTestId('root-not-found')).toBeNull()
+  })
+
   it('binds root bootstrap to screen focus and its active leaf rather than the global document kind', async () => {
     const view: DocumentView = { kind: 'not-found', pathname: '/books/unknown', bookHydrationPathname: '/books/unknown' }
     mockRootFocused = false
@@ -260,5 +292,7 @@ describe('delivered document ownership (#2701)', () => {
     const screen = await render(<DocumentViewProvider value={view}><RootDocumentStack /></DocumentViewProvider>)
     expect(screen.queryByTestId('root-not-found')).toBeNull()
     expect(screen.getByTestId('book-leaf')).toBeTruthy()
+    expect(mockStackInputs.at(-1)?.screenLayout).toBeUndefined()
+    expect(mockStackInputs.at(-1)?.screenOptions).toEqual({ headerShown: false })
   })
 })
