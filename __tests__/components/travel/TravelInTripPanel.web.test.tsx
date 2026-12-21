@@ -118,24 +118,24 @@ describe('the height the frame keeps for the block before it loads (#4275)', () 
     const catalog = articleSlotSource({ id: 42, activities_count: 7 })!
     const single = articleSlotSource({ id: 42, activities_count: 1 })!
 
-    expect(inTripReserveLayout(sheet, false)).toEqual({ links: 1, tasks: 0, summary: false })
-    expect(inTripReserveLayout(sheet, true)).toEqual({ links: 2, tasks: 0, summary: true })
-    expect(inTripReserveLayout(both, false)).toEqual({ links: 1, tasks: 1, summary: true })
-    expect(inTripReserveLayout(both, true)).toEqual({ links: 2, tasks: 1, summary: true })
+    expect(inTripReserveLayout(sheet, false)).toEqual({ links: 1, tasks: 0, summary: false, print: true })
+    expect(inTripReserveLayout(sheet, true)).toEqual({ links: 2, tasks: 0, summary: true, print: true })
+    expect(inTripReserveLayout(both, false)).toEqual({ links: 1, tasks: 1, summary: true, print: true })
+    expect(inTripReserveLayout(both, true)).toEqual({ links: 2, tasks: 1, summary: true, print: true })
     // Квесту место гарантировано: лишними отбрасываются занятия.
     expect(inTripReserveLayout(catalog, true)).toEqual({ links: IN_TRIP_MAX_ROWS, tasks: 0, summary: true })
     expect(inTripReserveLayout(catalog, false)).toEqual({ links: IN_TRIP_MAX_ROWS, tasks: 0, summary: true })
     expect(inTripReserveLayout(single, false)).toEqual({ links: 1, tasks: 0, summary: false })
     // Занятия каталога сверх первого выпуска добавляются после его видов.
-    expect(inTripReserveLayout({ ...both, catalogCount: 4 }, false)).toEqual({ links: 2, tasks: 1, summary: true })
-    expect(inTripReserveTokens(inTripReserveLayout(both, true))).toBe('links-2 tasks-1 summary')
-    expect(inTripReserveTokens(inTripReserveLayout(sheet, false))).toBe('links-1 tasks-0')
+    expect(inTripReserveLayout({ ...both, catalogCount: 4 }, false)).toEqual({ links: 2, tasks: 1, summary: true, print: true })
+    expect(inTripReserveTokens(inTripReserveLayout(both, true))).toBe('links-2 tasks-1 summary print')
+    expect(inTripReserveTokens(inTripReserveLayout(sheet, false))).toBe('links-1 tasks-0 print')
   })
 
   // #4410: замер прода 20.12.2026 — готовая панель (с полями) по статьям и ширинам.
   it.each([
-    ['coloring + quest (133, 200)', 133, true, { phone: 351, wide: [321, 322] }],
-    ['coloring + route tasks + quest (201)', 201, true, { phone: 483, wide: [381, 382] }],
+    ['coloring + quest (133, 200)', 133, true, { phone: 375, wide: [345, 346] }],
+    ['coloring + route tasks + quest (201)', 201, true, { phone: 507, wide: [405, 406] }],
   ])('keeps the reserve within 8 px of the measured panel: %s', (_name, id, withQuest, measured) => {
     const source = articleSlotSource({ id })!
     expect(Math.abs(inTripReservedHeight(source, withQuest, 'phone') - measured.phone)).toBeLessThanOrEqual(8)
@@ -145,9 +145,9 @@ describe('the height the frame keeps for the block before it loads (#4275)', () 
   it('takes the heights from app/global.css by width, so the server markup and the hydration agree', () => {
     const css = readFileSync(join(__dirname, '../../../app/global.css'), 'utf8')
     const px = (block: string, name: string) => Number(new RegExp(`--in-trip-${name}:(\\d+)px`).exec(block)?.[1])
-    const heights = (block: string) => ({ chrome: px(block, 'chrome'), summary: px(block, 'summary'), link: px(block, 'link'), tasks: px(block, 'tasks') })
+    const heights = (block: string) => ({ chrome: px(block, 'chrome'), summary: px(block, 'summary'), link: px(block, 'link'), tasks: px(block, 'tasks'), print: px(block, 'print') })
     const base = /\[data-in-trip-reserve\]\{([^}]*)\}/.exec(css)![1]
-    expect(base).toContain('min-height:calc(var(--in-trip-chrome) + var(--in-trip-has-summary) * var(--in-trip-summary) + var(--in-trip-links) * var(--in-trip-link) + var(--in-trip-task-rows) * var(--in-trip-tasks))')
+    expect(base).toContain('min-height:calc(var(--in-trip-chrome) + var(--in-trip-has-summary) * var(--in-trip-summary) + var(--in-trip-links) * var(--in-trip-link) + var(--in-trip-task-rows) * var(--in-trip-tasks) + var(--in-trip-has-print) * var(--in-trip-print))')
     expect(heights(base)).toEqual(IN_TRIP_RESERVE.phone)
     const wide = new RegExp(`@media \\(min-width: ${IN_TRIP_RESERVE_WIDE_MIN}px\\) \\{\\s*\\[data-in-trip-reserve\\]\\{([^}]*)\\}`).exec(css)![1]
     expect(heights(wide)).toEqual(IN_TRIP_RESERVE.wide)
@@ -162,7 +162,7 @@ describe('the height the frame keeps for the block before it loads (#4275)', () 
     await renderPanel({ id: 201, slug: 'nesvizh-i-mir' }, [quest('nesvizh-castle')])
     await screen.findByTestId('in-trip-quest')
     const { reserve } = mockSection.mock.calls.at(-1)![0]
-    expect(reserve.props).toMatchObject({ testID: 'travel-in-trip-reserve', dataSet: { inTripReserve: 'links-2 tasks-1 summary' } })
+    expect(reserve.props).toMatchObject({ testID: 'travel-in-trip-reserve', dataSet: { inTripReserve: 'links-2 tasks-1 summary print' } })
   })
 })
 

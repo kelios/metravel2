@@ -27,14 +27,14 @@ export const IN_TRIP_MAX_ROWS = 3
  * серверная разметка и гидратация совпадают.
  */
 export const IN_TRIP_RESERVE = {
-  phone: { chrome: 143, summary: 22, link: 93, tasks: 132 },
-  wide: { chrome: 148, summary: 22, link: 76, tasks: 60 },
+  phone: { chrome: 143, summary: 22, link: 93, tasks: 132, print: 24 },
+  wide: { chrome: 148, summary: 22, link: 76, tasks: 60, print: 24 },
 } as const
 /** С этой ширины действует `IN_TRIP_RESERVE.wide`. */
 export const IN_TRIP_RESERVE_WIDE_MIN = 768
 
 /** Состав резерва: строки-ссылки, строки заданий маршрута и подпись состава. */
-export type InTripReserveLayout = { links: number; tasks: number; summary: boolean }
+export type InTripReserveLayout = { links: number; tasks: number; summary: boolean; print?: true }
 
 /**
  * Какие строки покажет блок — по тем же данным, по которым его состав выбирают правила
@@ -53,12 +53,12 @@ export function inTripReserveLayout(source: ArticleSlotSource, withQuest: boolea
   const known = new Set(kinds.filter(Boolean))
   if (withQuest) known.add('quest')
   const summary = kinds.includes(null) ? links + tasks > 1 : known.size > 1
-  return { links, tasks, summary }
+  return { links, tasks, summary, ...(kinds.includes('coloring') ? { print: true as const } : {}) }
 }
 
 /** Значение `data-in-trip-reserve`: слова, по которым CSS складывает высоту («links-2 tasks-1 summary»). */
-export function inTripReserveTokens({ links, tasks, summary }: InTripReserveLayout): string {
-  return [`links-${links}`, `tasks-${tasks}`, ...(summary ? ['summary'] : [])].join(' ')
+export function inTripReserveTokens({ links, tasks, summary, print }: InTripReserveLayout): string {
+  return [`links-${links}`, `tasks-${tasks}`, ...(summary ? ['summary'] : []), ...(print ? ['print'] : [])].join(' ')
 }
 
 /**
@@ -67,9 +67,9 @@ export function inTripReserveTokens({ links, tasks, summary }: InTripReserveLayo
  * в общем чанке отложенных виджетов статьи. На странице её задаёт CSS по `data-in-trip-reserve`.
  */
 export function inTripReservedHeight(source: ArticleSlotSource, withQuest: boolean, tier: keyof typeof IN_TRIP_RESERVE = 'phone'): number {
-  const { chrome, summary, link, tasks } = IN_TRIP_RESERVE[tier]
+  const { chrome, summary, link, tasks, print } = IN_TRIP_RESERVE[tier]
   const layout = inTripReserveLayout(source, withQuest)
-  return chrome + (layout.summary ? summary : 0) + layout.links * link + layout.tasks * tasks
+  return chrome + (layout.summary ? summary : 0) + layout.links * link + layout.tasks * tasks + (layout.print ? print : 0)
 }
 
 /**
