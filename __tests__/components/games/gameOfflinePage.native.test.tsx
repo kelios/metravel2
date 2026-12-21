@@ -54,6 +54,32 @@ it('opens a kit and starts a round offline after a cold start with an empty quer
   }
 })
 
+it('ignores a stale native snapshot that contains server-only hunt or nonvalidated bingo', async () => {
+  const client = new QueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  const online = onlineManager.isOnline()
+  const unsupported = ['hunt', 'bingo'].map(kind => parseGameActivityCard({ slug: kind + '-test', kind, title: kind, edition: 1 })!)
+  expect(unsupported.map(game => game.kind)).toEqual(['hunt', 'bingo'])
+  const activities = [deck, ...unsupported]
+  await offlineCatalog.save({ key: 'game:road', type: 'game', sourceId: 'road', route: '/games', title: 'Игры',
+    pinned: true, snapshot: { activities }, activityIds: activities.map(game => game.id) })
+  onlineManager.setOnline(false)
+  try {
+    const hub = await renderHook(() => useOfflineGames(), { wrapper })
+    await waitFor(() => expect(hub.result.current.activities).toEqual([deck]))
+    for (const activity of unsupported) {
+      const page = await renderHook(() => useGameActivityPage(activity.id, null), { wrapper })
+      await waitFor(() => expect(page.result.current.state.status).toBe('needs_network'))
+      await page.unmount()
+    }
+    await hub.unmount()
+  } finally {
+    onlineManager.setOnline(online)
+    client.clear()
+    await offlineCatalog.remove('game:road')
+  }
+})
+
 it.each(['1', '2'])('keeps only a warm round of the current edition when the network drops (cache %s)', async edition => {
   const client = new QueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>

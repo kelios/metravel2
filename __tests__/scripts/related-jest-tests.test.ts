@@ -23,6 +23,7 @@ const {
   findDocContractTests,
   findTreeScannerTests,
   findPatchContractTests,
+  findExecutableScriptReferences,
   patchedPackageOf,
   listTestFiles,
   moduleKey,
@@ -438,5 +439,89 @@ describe('contract tests of a changed dependency patch (#3929)', () => {
       '__tests__/navigation/ExpoLoaderClientRetryBackoff.test.ts',
     ]));
     expect(selection.selected).toContain('__tests__/navigation/ExpoWebBrowserHistory.test.ts');
+  }, 60_000);
+});
+
+/**
+ * 21.12.2026 (`6d8ed9c48`): правка `githooks/pre-push` сломала
+ * `install-git-hooks.test.ts`, а шаг до push выбрал 5 тестов, и ни один хук не
+ * запускал. У хука нет расширения: граф Jest его не знает, поиск по пути документа
+ * брал только `.md/.json/.sh/...`, а тест строит путь не к файлу, а к каталогу —
+ * через `HOOKS_DIR` из `scripts/install-git-hooks.js`.
+ */
+describe('tests of a changed extensionless executable (githooks)', () => {
+  const INSTALL_TEST = '__tests__/scripts/installHooks.test.js';
+  const SCOPE_TEST = '__tests__/scripts/preCommitScope.test.js';
+  const DIR_TEST = '__tests__/scripts/hooksDir.test.js';
+  const SKIP_LIST_TEST = '__tests__/utils/skipList.test.js';
+  const DOCKER_TEST = '__tests__/scripts/docker.test.js';
+
+  const hooksFixture = (): string => {
+    const root = fixtureProject({ authGateBody: GREEN_BODY });
+    const write = (relativePath: string, content: string, mode?: number) => {
+      writeTextFile(path.join(root, relativePath), content);
+      if (mode) fs.chmodSync(path.join(root, relativePath), mode);
+    };
+    write('githooks/pre-push', '#!/bin/sh\nnpm run check:preflight\n', 0o755);
+    // Без бита исполнения: исполняемым файл делает shebang (как после checkout без core.fileMode).
+    write('githooks/pre-commit', '#!/bin/sh\nnpm run guard:pre-commit\n', 0o644);
+    write('services/api/Dockerfile', 'FROM node:22\n');
+    // Загрузчик строит путь к каталогу хуков; тест берёт его отсюда и литерала каталога не держит.
+    write('scripts/install-hooks.js', "const path = require('path');\nexports.HOOKS_DIR = path.join(process.cwd(), 'githooks');\n");
+    // Второй загрузчик называет сам хук сегментами, без пути к каталогу.
+    write('scripts/run-pre-push.js', "const path = require('path');\nexports.HOOK = path.join(process.cwd(), 'githooks', 'pre-push');\n");
+    // Упоминание в комментарии загрузчиком не делает.
+    write('scripts/notes.js', '// хуки лежат в `githooks/`, см. `path.join(ROOT, githooks)`\nexports.notes = 1;\n');
+    write(INSTALL_TEST, "const { HOOKS_DIR } = require('@/scripts/install-hooks');\ntest('hooks dir', () => { expect(HOOKS_DIR).toBeTruthy(); });\n");
+    write(SCOPE_TEST, "const path = require('path');\nconst hook = path.join(process.cwd(), 'githooks/pre-commit');\ntest('hook', () => { expect(hook).toBeTruthy(); });\n");
+    write(DIR_TEST, "const path = require('path');\nconst dir = path.join(process.cwd(), 'githooks');\ntest('dir', () => { expect(dir).toBeTruthy(); });\n");
+    write(SKIP_LIST_TEST, "const SKIPPED = ['githooks', 'docs'];\ntest('skip', () => { expect(SKIPPED).toHaveLength(2); });\n");
+    write(DOCKER_TEST, "const text = require('fs').readFileSync('services/api/Dockerfile', 'utf8');\ntest('image', () => { expect(text).toContain('node'); });\n");
+    return root;
+  };
+
+  it('selects the test that runs the hook through the loader of its directory, for pre-push', () => {
+    const root = hooksFixture();
+    const selection = selectRelatedTests({ changedFiles: ['githooks/pre-push'], root });
+
+    expect(selection.scriptLoaders).toEqual(['scripts/install-hooks.js', 'scripts/run-pre-push.js']);
+    expect(selection.scriptContracts).toEqual([DIR_TEST, INSTALL_TEST]);
+    expect(selection.selected).toEqual([DIR_TEST, INSTALL_TEST]);
+    // Голое имя каталога в списке исключений — не путь к хукам.
+    expect(selection.selected).not.toContain(SKIP_LIST_TEST);
+    expect(formatRelatedSelection(selection)[0]).toContain('исполняемые файлы 2 (загрузчиков 2)');
+  }, 60_000);
+
+  it('selects the test that names pre-commit by path, and keeps hook tests above the ceiling', () => {
+    const root = hooksFixture();
+    const selection = selectRelatedTests({ changedFiles: ['githooks/pre-commit', 'utils/links.js'], root, ceiling: 0 });
+
+    expect(selection.docContracts).toEqual([SCOPE_TEST]);
+    expect(selection.overCeiling).toBe(true);
+    expect(selection.selected).toEqual(expect.arrayContaining([DIR_TEST, INSTALL_TEST, SCOPE_TEST]));
+    expect(selection.selected).not.toContain(SKIP_LIST_TEST);
+  }, 60_000);
+
+  it('counts a deleted hook next to live hooks and reads a non-executable extensionless file only by path', () => {
+    const root = hooksFixture();
+    expect(findExecutableScriptReferences(['githooks/post-merge'], root)).toEqual({ tests: [DIR_TEST], loaders: ['scripts/install-hooks.js'] });
+    // Удалённый файл без расширения там, где исполняемых нет, обхода каталога не запускает.
+    expect(findExecutableScriptReferences(['scripts/old-bin', 'docs/README'], root)).toEqual({ tests: [], loaders: [] });
+    expect(findExecutableScriptReferences(['services/api/Dockerfile', 'githooks/README.md', '.gitignore'], root)).toEqual({ tests: [], loaders: [] });
+    expect(findDocContractTests(['services/api/Dockerfile'], root)).toEqual([DOCKER_TEST]);
+  });
+
+  it('selects install-git-hooks.test.ts for pre-push and pre-commit-scope.test.ts for pre-commit in this repository', () => {
+    const prePush = selectRelatedTests({ changedFiles: ['githooks/pre-push'], root: repoRoot });
+    expect(prePush.scriptLoaders).toEqual(['scripts/install-git-hooks.js']);
+    expect(prePush.selected).toContain('__tests__/scripts/install-git-hooks.test.ts');
+
+    const preCommit = selectRelatedTests({ changedFiles: ['githooks/pre-commit'], root: repoRoot });
+    expect(preCommit.selected).toEqual(expect.arrayContaining([
+      '__tests__/scripts/install-git-hooks.test.ts',
+      '__tests__/scripts/pre-commit-scope.test.ts',
+    ]));
+    // Выборка не раздувается: каталог хуков называют только их собственные тесты.
+    expect(preCommit.selected.length).toBeLessThanOrEqual(5);
   }, 60_000);
 });

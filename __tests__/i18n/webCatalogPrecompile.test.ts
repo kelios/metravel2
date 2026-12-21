@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { transformSync } from '@babel/core'
+import { transformSync, transformFromAstSync, types as t } from '@babel/core'
 import ts from 'typescript'
 
 import { compileLocaleCatalog, hashTranslationKey } from '@/i18n/catalogCompiler'
@@ -12,6 +12,7 @@ const plugin = require('@/i18n/babel-inline-plugin') as {
   getCatalogRevision: (root: string) => string
   loadRuntimeResources: (root: string, locale: string, revision: string) => Record<string, Record<string, string>>
   loadCatalogs: (root: string, revision: string) => { catalogs: Map<string, Map<string, string>> }
+  buildDeferredCatalogBody: (types: typeof t, locale: string, resources: Record<string, Record<string, string>>) => t.Statement[]
 }
 const locales = ['be', 'uk', 'pl', 'en'] as const
 const rootSource = (locale: string) => fs.readFileSync(path.join(ROOT, `i18n/deferred/locale-${locale}.ts`), 'utf8')
@@ -60,6 +61,59 @@ describe('production web locale catalog compilation', () => {
         }
       }
     }
+  })
+
+  const emit = (locale: string, source: Record<string, Record<string, string>>) =>
+    transformFromAstSync(t.file(t.program(plugin.buildDeferredCatalogBody(t, locale, source))), undefined, {
+      configFile: false, babelrc: false,
+    })!.code!
+
+  it.each(['ru', ...locales] as const)('pools only identical games/quests/map copy while preserving every %s entry', locale => {
+    const source = resources[locale] as unknown as Record<string, Record<string, string>>
+    const code = emit(locale, source)
+    expect(code).toContain('const sharedText = [')
+    expect(code).not.toContain('compileLocaleCatalog')
+    expect([...evaluateRoot(code, locale)]).toEqual([...compileLocaleCatalog(source)])
+    expect(emit(locale, source)).toBe(code)
+  })
+
+  it('pools games, quests and map but not unrelated namespaces with the same string', () => {
+    const value = 'A long repeated string with exact copy in both namespaces.'
+    const source = { common: { a: value, b: value }, travel: { a: value, b: value },
+      gamesStatic: { a: value, b: value }, quests: { a: value, b: value }, map: { a: value, b: value } }
+    const code = emit('en', source)
+    expect(code.split(value)).toHaveLength(6) // four unrelated literals, one scoped pool value
+    expect([...evaluateRoot(code, 'en')]).toEqual([...compileLocaleCatalog(source)])
+    const onlyCommon = emit('en', { common: source.common })
+    expect(onlyCommon).not.toContain('sharedText')
+    expect(onlyCommon.split(value)).toHaveLength(3)
+  })
+
+  it('combines the game entry factory with pooled primitive arguments without sharing records or expanding either scope', () => {
+    const value = 'A long repeated primitive for actual game and map labels.'
+    const source = { gamesStatic: { first: value, second: value, noun: value, noun_other: 'many' },
+      gameKitStatic: { first: value }, adventStatic: { first: value }, map: { first: value }, common: { first: value } }
+    const code = emit('en', source)
+    const map = evaluateRoot(code, 'en')
+    expect([...map]).toEqual([...compileLocaleCatalog(source)])
+    expect(code).toContain(`gameEntry(${hashTranslationKey('gamesStatic:first')}, sharedText[0])`)
+    expect(code).toContain(`gameEntry(${hashTranslationKey('gameKitStatic:first')}, "${value}")`)
+    expect(code).not.toContain(`gameEntry(${hashTranslationKey('map:first')},`)
+    const first = map.get(hashTranslationKey('gamesStatic:first'))!
+    const second = map.get(hashTranslationKey('gamesStatic:second'))!
+    expect(first).not.toBe(second)
+    first.value = 'changed'
+    expect(second.value).toBe(value)
+    expect(map.get(hashTranslationKey('gamesStatic:noun'))?.plurals).toEqual({ other: 'many' })
+  })
+
+  it('keeps an unscoped colliding hash in its original literal form', () => {
+    const value = 'A rather long string shared by two actual game entries and a collision.'
+    const source = { gamesStatic: { first: value, second: value, 'other:key': value },
+      'gamesStatic:other': { key: value } }
+    const code = emit('en', source)
+    expect(code.split(value)).toHaveLength(3) // scoped shared copy + unscoped colliding entry
+    expect([...evaluateRoot(code, 'en')]).toEqual([...compileLocaleCatalog(source)])
   })
 
   it.each([

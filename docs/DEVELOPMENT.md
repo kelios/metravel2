@@ -21,6 +21,13 @@ cp .env.dev .env
 остановит install/quality-gate/build/env entrypoint с подсказкой выполнить
 `nvm use` в корне проекта.
 
+На всех машинах стоит одна и та же **официальная** сборка из `.node-version`
+(`nvm install`), не Homebrew. Бюджет бандла меряет gzip/Brotli рантаймом Node, а
+Homebrew-Node линкует системный zlib 1.2.12 вместо встроенного: 20.12.2026 один
+коммит дал 4 081 543 B gzip на одном Mac и 4 066 306 B на другом. Если рантайм
+отличается от закреплённого, `ensure-node-version.js` и `guard:bundle-budget`
+печатают предупреждение — такой вердикт бюджета не сравнивают с другой машиной.
+
 ## Start
 
 The default verification target of this machine is the local stack: local Django
@@ -131,7 +138,7 @@ Apple mobile QA rule:
 - `npm run check:changed` — локально прогоняет selective schema/validator checks по текущим изменённым файлам в git working tree.
 - `npm run check:changed:dry` — показывает, какие selective checks сработают, без запуска самих тестов.
 - `npm run hooks:install` — включает репозиторные git hooks (`pre-commit` -> `check:fast`, `pre-push` -> `check:preflight`) через `core.hooksPath=githooks`.
-- `githooks/pre-push` передаёт в `check:preflight` текущий upstream branch как `--base-ref`, поэтому push проверяет именно diff коммитов, которые отправляются, а не пустой working tree после commit.
+- `githooks/pre-push` берёт scope из строк, которые git передаёт хуку на stdin (`<local ref> <local sha> <remote ref> <remote sha>`): по каждому пушимому ref — файлы коммитов `base...local`, где base — remote sha этого ref, а для нового ref или remote sha, которого нет локально, — `<remote>/main`, затем `origin/main`. Push из одних удалений preflight не запускает. Объединение уходит в `check:preflight -- --changed-files-file`, поэтому `git push origin HEAD:main` из worktree-ветки без upstream проверяет отправляемые коммиты, а не пустой working tree (21.12.2026 такой push `43ecd1bc5` прошёл с `changed-files=0`). Upstream (`--base-ref`) и working tree — только запасной путь, когда диапазон не определить.
 - `npm run governance:verify` — runs external-link guards and governance test suite.
 - `npm run guard:external-links` — runs both external-link guards.
 - Canonical governance command reference: `docs/TESTING.md#governance-commands`.

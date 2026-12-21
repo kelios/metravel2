@@ -378,6 +378,44 @@ describe('useMapPopupAutoPan', () => {
     })
   })
 
+  it('caps desktop content to the actual map safe area including the external tip', async () => {
+    const style = popupStyle()
+    const panBy = jest.fn()
+    const mapRef = {
+      current: {
+        getContainer: () => ({
+          getBoundingClientRect: () => ({
+            left: 0, top: 91, right: 1280, bottom: 735, width: 1280, height: 644,
+          }),
+        }),
+        panBy,
+        on: jest.fn(),
+        off: jest.fn(),
+      },
+    }
+    const popupEl = {
+      style,
+      getBoundingClientRect: () => ({
+        left: 400, top: 168, right: 760, bottom: 711, width: 360, height: 543,
+      }),
+      querySelector: jest.fn(() => null),
+    }
+    const { result } = await renderHook(() =>
+      useMapPopupAutoPan({ mapRef, mapPaneWidth: 1280, popupBottomOffset: 0 })
+    )
+    result.current.popupAutoPanPadding.eventHandlers.popupopen({
+      popup: { getElement: () => popupEl },
+    })
+    expect(style.setProperty).toHaveBeenCalledWith('--metravel-popup-max-h', '524px')
+    expect(panBy).not.toHaveBeenCalled()
+    await act(() => {
+      resizeObserverInstances[0]?.trigger({ width: 360, height: 543 })
+      jest.advanceTimersByTime(120)
+    })
+    expect(style.setProperty).toHaveBeenCalledTimes(1)
+    expect(panBy).not.toHaveBeenCalled()
+  })
+
   // #2451 — the sheet height is read lazily: a sheet snap must not hand the
   // marker layer a new popupProps object (nor re-render the map).
   it('keeps popupProps identity when the bottom-sheet getter value changes', async () => {

@@ -1,6 +1,25 @@
 #!/bin/sh
 set -eu
 
+# Хук исполняется из дерева, где запущен git, а не из каталога core.hooksPath.
+# Claude Desktop пишет в config.worktree каждого harness-worktree core.hooksPath
+# основного чекаута абсолютным путём (относительный резолвит от корня базового
+# репозитория и сам же восстанавливает), поэтому без этой передачи commit и push
+# из worktree запускали хук из рабочего дерева основного чекаута (21.12.2026:
+# `ba2735838` проверен старым pre-push, `changed-files=0`). Новая версия этого
+# блока начинает действовать только после обновления основного чекаута — меняй
+# его лишь при поломке самой передачи. Хуки — POSIX sh: запуск через `sh` не
+# зависит от бита исполнения; `exec` сохраняет stdin (ref'ы pre-push) и код выхода.
+# CDPATH заставил бы `cd` к относительному $(dirname "$0") печатать путь в сравнение.
+unset CDPATH
+hook_tree=$(git rev-parse --show-toplevel 2>/dev/null || :)
+hook_name=$(basename "$0")
+if [ -n "$hook_tree" ] && [ -f "$hook_tree/githooks/$hook_name" ] \
+  && [ "$(cd "$hook_tree/githooks" && pwd -P)" != "$(cd "$(dirname "$0")" && pwd -P)" ]; then
+  echo "githook($hook_name): running $hook_tree/githooks/$hook_name"
+  exec sh "$hook_tree/githooks/$hook_name" "$@"
+fi
+
 # Node 22 из проекта, а не первый попавшийся в PATH оболочки, запустившей
 # коммит (см. scripts/lib/select-node.sh). Путь — от самого хука: тесты
 # запускают его в чужом репозитории-фикстуре.

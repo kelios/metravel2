@@ -22,6 +22,7 @@ import { GAME_PAGE_MAX_WIDTH } from './GameIntro'
 import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
 import GamePlayPage from './GamePlayPage'
 import GameRoadBingoPage from './GameRoadBingoRuntime'
+import GameHuntPage from './GameHuntRuntime'
 import GameRouteTasksPage from './GameRouteTasksPage'
 import type { GameActivity } from './gameActivity'
 import { parseGameEntry, type GameEntry } from './gameActivityAddress'
@@ -84,7 +85,11 @@ function GameActivityBody({ activity, entry, catalog }: {
               <GameRoadBingoPage key={activity.edition} activity={activity} source={source} />
             </Suspense>
           )
-            : <GameRouteTasksPage activity={activity} />}
+            : activity.kind === 'hunt' ? (
+              <Suspense fallback={<Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}>
+                <GameHuntPage key={activity.edition} activity={activity} source={source} />
+              </Suspense>
+            ) : <GameRouteTasksPage activity={activity} />}
     </>
   )
 }

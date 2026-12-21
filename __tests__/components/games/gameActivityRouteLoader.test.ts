@@ -103,6 +103,17 @@ describe('activity page loader (#4272)', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
   })
 
+  it('includes the second catalog page in category SSR instead of dropping published games', async () => {
+    apiMock.mockResolvedValueOnce({ status: 200, ok: true, data: {
+      count: 101, results: Array.from({ length: 100 }, (_, index) => ({ ...detail, slug: `game-${index}` })),
+    } }).mockResolvedValueOnce({ status: 200, ok: true, data: {
+      count: 101, results: [{ ...detail, slug: 'road-bingo', kind: 'bingo' }],
+    } })
+    const payload = await loadGameActivityRoute(document(), { slug: 'car' })
+    expect(payload).toMatchObject({ kind: 'category', activities: expect.arrayContaining([expect.objectContaining({ id: 'road-bingo', kind: 'bingo' })]) })
+    expect(apiMock.mock.calls[1][1]).toBe('games/activities/?lang=ru&perPage=100&page=2')
+  })
+
   it('does not index empty rubrics and links each printable sheet at its canonical address', async () => {
     apiMock.mockResolvedValue(notInCatalog)
     const metadata = await gameActivityRouteMetadata(document(), { slug: 'friends' })

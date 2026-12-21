@@ -41,22 +41,30 @@ async function setup(context: BrowserContext) {
   }))
 }
 
-/** Кнопка целиком в окне и не под нижним доком телефона (#4295). */
+/**
+ * Кнопка целиком в окне и ничем не закрыта (#4295): ни нижним доком телефона, ни нижней полосой
+ * футера на desktop. Проверка попаданием — верх и низ кнопки отдают клик ей самой.
+ */
 async function expectClearOfDock(page: import('@playwright/test').Page, name: string) {
   const button = page.getByRole('button', { name, exact: true })
   await expect(button).toBeVisible()
-  const dock = page.getByTestId('footer-dock-wrapper')
-  await expect.poll(async () => {
-    const box = await button.boundingBox()
-    if (!box) return 'no-box'
-    const height = page.viewportSize()!.height
-    const panel = await dock.isVisible() ? await dock.boundingBox() : null
-    const bottom = panel ? panel.y : height
-    return box.y >= 0 && box.y + box.height <= bottom ? 'clear' : `button=${box.y}-${box.y + box.height} limit=${bottom}`
-  }, { timeout: 5_000 }).toBe('clear')
+  await expect.poll(() => button.evaluate(element => {
+    const box = element.getBoundingClientRect()
+    if (box.top < 0 || box.bottom > window.innerHeight) return `button=${box.top}-${box.bottom} limit=${window.innerHeight}`
+    const x = box.left + box.width / 2
+    for (const y of [box.top + 2, box.bottom - 2]) {
+      const hit = document.elementFromPoint(x, y)
+      if (!hit || !element.contains(hit)) {
+        const cover = hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? hit?.tagName ?? 'nothing'
+        return `button=${box.top}-${box.bottom} covered at ${Math.round(y)} by ${cover}`
+      }
+    }
+    return 'clear'
+  }), { timeout: 5_000 }).toBe('clear')
 }
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+// 1366×768 — частый ноутбук: первый экран ниже, чем у 1440×900 (#4272).
+for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }, { width: 1440, height: 900 }]) {
   const mobile = viewport.width === 390
 
   test(`@smoke a direct link opens a manifest quiz with its round action in view at ${viewport.width}px (#4272)`, async ({ browser, baseURL }) => {
@@ -83,6 +91,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await setup(context)
       const page = await context.newPage()
       await page.goto('/games/gorodskie-sledopyty', { waitUntil: 'domcontentloaded' })
+      // У колоды описание и правила длиннее, чем у викторины: кнопка всё равно на первом экране.
+      await expectClearOfDock(page, 'Играть онлайн')
       await page.getByRole('button', { name: 'Играть онлайн', exact: true }).click()
       await expect(page.getByTestId('walk-game-active-card')).toBeVisible()
       await expectClearOfDock(page, 'Выполнили')

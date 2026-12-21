@@ -25,6 +25,8 @@ type PopupSafeArea = {
 // top: 16 + кнопка 44 + небольшой запас на тень/safe-area. Используется как
 // topPadding, чтобы popup после автоцентрирования не прижимался к верхней кромке.
 const TOP_QUICK_FILTERS_BAR_HEIGHT = 76
+// Leaflet tip container is outside the capped popup content (20px).
+const POPUP_TIP_HEIGHT = 20
 
 const getPopupSafeArea = ({
   mapWidth,
@@ -71,11 +73,22 @@ export function useMapPopupAutoPan({
     const mapEl: HTMLElement | null = map?.getContainer ? map.getContainer() : null
     if (!popupEl || !mapEl || typeof window === 'undefined') return
 
-    // Cap the popup to the map container's own height (consistent with TravelMap.web;
-    // на /map карта обычно полноэкранная, переменная ≈ окно — безвредно).
-    const mapBoxHeight = mapEl.getBoundingClientRect().height
-    if (mapBoxHeight > 0) {
-      popupEl.style.setProperty('--metravel-popup-max-h', `${Math.max(240, Math.round(mapBoxHeight - 32))}px`)
+    // Desktop content must fit the SAME safe area used by the initial pan,
+    // including the tip outside its CSS max-height. Capping it at mapHeight - 32
+    // made it taller than the safe region, so neither the initial pan nor the
+    // inner scroll could expose the final actions. Keep the cap stable during
+    // content/hero decode; the async ResizeObserver only corrects X overflow.
+    const mapBox = mapEl.getBoundingClientRect()
+    if (mapBox.height > 0) {
+      const safeArea = getPopupSafeArea({
+        mapWidth: mapBox.width,
+        mapHeight: mapBox.height,
+        popupBottomOffset: resolveOffset(popupBottomOffset),
+      })
+      const contentHeight = mapBox.width <= 640
+        ? Math.max(240, Math.round(mapBox.height - 32))
+        : Math.max(0, Math.floor(mapBox.height - safeArea.topPadding - safeArea.bottomPadding - POPUP_TIP_HEIGHT))
+      popupEl.style.setProperty('--metravel-popup-max-h', `${contentHeight}px`)
     }
 
     // `horizontalOnly` is set for ResizeObserver-driven re-pans: the popup growing

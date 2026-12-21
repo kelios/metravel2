@@ -59,6 +59,18 @@ it('selects only the article sheets, retains the matched route edition, and dedu
     .map(id => ({ id, url: origin + id })))
 })
 
+it('never offers unvalidated bingo or the server-checked hunt as saved native activities', async () => {
+  const hunt = { ...quiz, slug: 'hunt', kind: 'hunt' }
+  const bingo = { ...quiz, slug: 'bingo', kind: 'bingo' }
+  mockApiGet.mockResolvedValueOnce({ results: [hunt, bingo, { ...quiz, match_level: 'travel' }] })
+  const cards = await collectTravelActivities({ id: 1234, activities_count: 3 } as Travel, signal)
+  expect(cards.map(game => game.id)).toEqual(['quiz-road'])
+  const unsupported = [hunt, bingo].map(entry => parseGameActivityCard(entry)!)
+  expect(unsupported.map(game => game.kind)).toEqual(['hunt', 'bingo'])
+  await expect(prepareGameActivities(unsupported, signal)).resolves.toEqual([])
+  expect(mockApiGet).toHaveBeenCalledTimes(1)
+})
+
 it('reads the API payload for a standalone game and preserves an absolute PDF id', async () => {
   const payload = { schemaVersion: 1, questions: [] }
   const url = origin + '/travel-games-media/v1/cards.pdf'

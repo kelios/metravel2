@@ -4,6 +4,7 @@ import { isAuthoredByBlocked } from '@/api/blockSensitiveQueries'
 import type { GameActivity } from '@/components/games/gameActivity'
 import { onlineManager } from '@tanstack/react-query'
 import { offlineCatalog } from './offlineCatalog'
+import { isPersistableGame } from './gameOfflineKinds'
 
 const EMPTY: GameActivity[] = []
 const subscribe = (listener: () => void) => onlineManager.subscribe(listener)
@@ -24,7 +25,7 @@ export async function readOfflineGames(travelId?: number | string, slug?: string
     const snapshot = await offlineCatalog.read<{ activities?: GameActivity[] }>(item.key, undefined, { markOpened: false })
     if (!snapshot || (item.type === 'travel' && isAuthoredByBlocked(snapshot))) continue
     for (const game of snapshot.activities ?? []) {
-      if (!games.has(game.id)) games.set(game.id, game)
+      if (isPersistableGame(game) && !games.has(game.id)) games.set(game.id, game)
     }
     if (slug && games.has(slug)) break
   }

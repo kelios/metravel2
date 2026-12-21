@@ -105,15 +105,46 @@ function probeNodeVersion(binDir, exec = execFileSync) {
  */
 function findSupportedNodeHint(options = {}) {
   const { env = process.env, homeDir = os.homedir(), exec = execFileSync } = options
+  const pinned = readPinnedVersion()
+  let fallback = null
   try {
     for (const binDir of candidateBinDirs(env, homeDir)) {
       const version = probeNodeVersion(binDir, exec)
-      if (version && isSupportedVersion(version)) return { version, binDir }
+      if (!version || !isSupportedVersion(version)) continue
+      // The pinned build wins over any other Node 22: only it measures
+      // gzip/Brotli sizes the same way on every machine.
+      if (version.replace(/^v/, '') === pinned) return { version, binDir }
+      fallback ??= { version, binDir }
     }
   } catch {
-    return null
+    return fallback
   }
-  return null
+  return fallback
+}
+
+/**
+ * Why the current runtime would measure compressed sizes differently from the
+ * pinned toolchain, or null when it matches.
+ *
+ * The bundle budget sums `zlib.gzipSync`/Brotli output of every chunk, so the
+ * compressor is part of the measurement. Official Node builds bundle Chromium's
+ * zlib (`1.3.0.1-motley-…`, `1.4-02826db`); Homebrew links the system libz
+ * (`1.2.12`) and its own brotli. On 20.12.2026 the same commit measured
+ * 4 081 543 B gzip on one Mac and 4 066 306 B on the other: one budget, two
+ * verdicts.
+ */
+function describeRuntimeDrift(versions = process.versions, pinned = readPinnedVersion()) {
+  const issues = []
+  if (versions.node !== pinned) issues.push(`Node ${versions.node} is not the pinned ${pinned}`)
+  if (!String(versions.zlib || '').includes('-')) {
+    issues.push(`zlib ${versions.zlib} is a system library, not the one bundled with the official Node build (Homebrew Node?)`)
+  }
+  if (!issues.length) return null
+  return [
+    `Node runtime differs from the pinned toolchain: ${issues.join('; ')}.`,
+    'gzip/Brotli sizes and the bundle budget verdict will not match other machines.',
+    `Install the official build: nvm install ${pinned} && nvm alias default ${pinned}`,
+  ].join('\n')
 }
 
 function buildUnsupportedMessage(currentVersion, hint) {
@@ -165,12 +196,15 @@ if (require.main === module) {
     console.error(error.message)
     process.exit(1)
   }
+  const drift = describeRuntimeDrift()
+  if (drift) console.warn(drift)
 }
 
 module.exports = {
   assertSupportedNode,
   buildUnsupportedMessage,
   candidateBinDirs,
+  describeRuntimeDrift,
   findSupportedNodeHint,
   isSupportedVersion,
 }

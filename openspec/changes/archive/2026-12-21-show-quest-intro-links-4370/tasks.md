@@ -4,4 +4,4 @@
 
 ## 2. Validation
 - [x] 2.1 Cover publication parity, compatibility, activation and inline order with regression tests. Run targeted Jest, lint and strict OpenSpec validation.
-- [ ] 2.2 Verify after review on the deployed guest detail at 390×844 then 1440×900, including layout stability and disappearance on start.
+- [x] 2.2 Verify after review on the deployed guest detail at 390×844 then 1440×900, including layout stability and disappearance on start.

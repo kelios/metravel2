@@ -5,6 +5,9 @@ import { resolveMediaVariantUrl } from '@/utils/travelMediaVariants';
 import { isAuthoredByBlocked } from '@/api/blockSensitiveQueries';
 import { offlineCatalog } from './offlineCatalog';
 import { offlineOperations } from './offlineOperations';
+// The only web implementation is an empty result; this adapter is already behind
+// loadTravelOfflineAdapter, so it needs no separate runtime chunk.
+import { downloadTravelGames } from './gameOfflineAdapter';
 import {
   downloadAndRewriteOfflineAssetSources,
 } from './offlineAssetHelpers';
@@ -197,7 +200,7 @@ export async function saveTravelOffline(
     const photos = options.includePhotos ? buildTravelAssetSources(publicSnapshot) : [];
     onProgress?.(0, Math.max(1, photos.length));
     const games = options.pinned
-      ? await (await import('./gameOfflineAdapter')).downloadTravelGames(key, travel, { signal, onProgress })
+      ? await downloadTravelGames(key, travel, { signal, onProgress })
       : { activities: [], assets: [] };
     const assets = [...games.assets];
     try {

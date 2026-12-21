@@ -61,6 +61,8 @@ export default function GamePlayPage({ activity, source, nextStep }: {
   const edition = gameEditionKey(activity)
   // Игру в машине ведёт пассажир; «Ведущий читает вслух» — тоже с предупреждением (`games-round.md` → 2).
   const needsNotice = activity.situations.includes('car') || play.mode === 'aloud'
+  const isRoadDeck = activity.kind === 'deck' && activity.situations.includes('car')
+  const pendingDeckStart = useRef(false)
 
   // Место в раунде читается после гидрации стора: сервер и первый рендер видят описание.
   // Один раз на показ страницы: уточнение записи каталогом не возвращает в раунд того, кто ушёл к описанию.
@@ -71,10 +73,12 @@ export default function GamePlayPage({ activity, source, nextStep }: {
     const saved = savedGameRound(activity, selectGameRecord(owner, progressKey)(useGameProgressStore.getState()))
     if (!saved) return
     setView('round')
-    // Предупреждение водителю — одно на раунд: начатый раунд его уже показал.
-    setNoticeShown(true)
+    // Existing quiz resume semantics are unchanged. A road deck can be reopened
+    // after navigation or a prior app version that persisted the round before
+    // acknowledgement: always ask before showing a shuffled passenger card.
+    setNoticeShown(!isRoadDeck)
     setResumeQuestion(saved.question)
-  }, [owner, activity, progressKey])
+  }, [owner, activity, progressKey, isRoadDeck])
 
   useEffect(() => {
     if (resumeQuestion === null) return
@@ -82,9 +86,31 @@ export default function GamePlayPage({ activity, source, nextStep }: {
     return () => clearTimeout(timer)
   }, [resumeQuestion])
 
+  function recordDeckStart() {
+    if (owner) useGameProgressStore.getState().saveDeckView(owner, progressKey, edition, 'round')
+    trackGameOpen({ activityId: activity.id, kind: 'deck', source }, activity.contentLocale)
+  }
+
+  function confirmNotice() {
+    if (pendingDeckStart.current) {
+      pendingDeckStart.current = false
+      recordDeckStart()
+    }
+    setNoticeShown(true)
+  }
+
   function show(next: 'intro' | 'round') {
-    if (activity.kind === 'deck' && owner) useGameProgressStore.getState().saveDeckView(owner, progressKey, edition, next === 'round' ? 'round' : 'description')
-    if (next === 'round' && activity.kind === 'deck') trackGameOpen({ activityId: activity.id, kind: 'deck', source }, activity.contentLocale)
+    if (activity.kind === 'deck') {
+      if (next === 'intro') {
+        pendingDeckStart.current = false
+        if (owner) useGameProgressStore.getState().saveDeckView(owner, progressKey, edition, 'description')
+      } else if (isRoadDeck && !noticeShown) {
+        // Do not persist a started round before the passenger safety gate.
+        pendingDeckStart.current = true
+      } else {
+        recordDeckStart()
+      }
+    }
     if (next === 'intro') setNoticeShown(false)
     setResumeQuestion(null)
     setView(next)
@@ -113,32 +139,34 @@ export default function GamePlayPage({ activity, source, nextStep }: {
     <View ref={topRef} tabIndex={-1} style={styles.page}>
       {view === 'intro' ? (
         <>
-          <GameIntro activity={activity}>
-            <Button
-              label={t('gamesStatic:play')}
-              size="sm"
-              icon={<Feather name="play" size={16} color={colors.textOnPrimary} aria-hidden />}
-              onPress={() => show('round')}
-            />
-            {isQuiz && (
+          <GameIntro activity={activity} actions={(
+            <>
               <Button
-                label={t('gamesStatic:howWePlay')}
-                variant="soft"
+                label={t('gamesStatic:play')}
                 size="sm"
-                icon={<Feather name="sliders" size={16} color={colors.primaryText} aria-hidden />}
-                onPress={() => setSheetOpen(true)}
+                icon={<Feather name="play" size={16} color={colors.textOnPrimary} aria-hidden />}
+                onPress={() => show('round')}
               />
-            )}
-            {printUrl && (
-              <GamesPdfButton
-                url={printUrl}
-                documentTitle={activity.title}
-                label={t('gamesStatic:printAction')}
-                variant="ghost"
-                analytics={{ activityId: activity.id, kind: activity.kind, source, asset: 'deck' }}
-              />
-            )}
-          </GameIntro>
+              {isQuiz && (
+                <Button
+                  label={t('gamesStatic:howWePlay')}
+                  variant="soft"
+                  size="sm"
+                  icon={<Feather name="sliders" size={16} color={colors.primaryText} aria-hidden />}
+                  onPress={() => setSheetOpen(true)}
+                />
+              )}
+              {printUrl && (
+                <GamesPdfButton
+                  url={printUrl}
+                  documentTitle={activity.title}
+                  label={t('gamesStatic:printAction')}
+                  variant="ghost"
+                  analytics={{ activityId: activity.id, kind: activity.kind, source, asset: 'deck' }}
+                />
+              )}
+            </>
+          )} />
           <GameHowItGoes kind={isQuiz ? 'quiz' : 'deck'} />
         </>
       ) : (
@@ -148,7 +176,7 @@ export default function GamePlayPage({ activity, source, nextStep }: {
               {t('gamesStatic:resumeFrom', { number: formatInteger(resumeQuestion) })}
             </Body>
           )}
-          {needsNotice && !noticeShown ? <GameDriverNotice onConfirm={() => setNoticeShown(true)} /> : isQuiz ? (
+          {needsNotice && !noticeShown ? <GameDriverNotice onConfirm={confirmNotice} passengerOnly={isRoadDeck} /> : isQuiz ? (
             <RoadQuizScreen quiz={activity} source={source} play={play} nextStep={nextStep}
               onExit={() => show('intro')} menu={menu} onComplete={onComplete} />
           ) : (

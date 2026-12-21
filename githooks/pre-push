@@ -1,6 +1,25 @@
 #!/bin/sh
 set -eu
 
+# Хук исполняется из дерева, где запущен git, а не из каталога core.hooksPath.
+# Claude Desktop пишет в config.worktree каждого harness-worktree core.hooksPath
+# основного чекаута абсолютным путём (относительный резолвит от корня базового
+# репозитория и сам же восстанавливает), поэтому без этой передачи commit и push
+# из worktree запускали хук из рабочего дерева основного чекаута (21.12.2026:
+# `ba2735838` проверен старым pre-push, `changed-files=0`). Новая версия этого
+# блока начинает действовать только после обновления основного чекаута — меняй
+# его лишь при поломке самой передачи. Хуки — POSIX sh: запуск через `sh` не
+# зависит от бита исполнения; `exec` сохраняет stdin (ref'ы pre-push) и код выхода.
+# CDPATH заставил бы `cd` к относительному $(dirname "$0") печатать путь в сравнение.
+unset CDPATH
+hook_tree=$(git rev-parse --show-toplevel 2>/dev/null || :)
+hook_name=$(basename "$0")
+if [ -n "$hook_tree" ] && [ -f "$hook_tree/githooks/$hook_name" ] \
+  && [ "$(cd "$hook_tree/githooks" && pwd -P)" != "$(cd "$(dirname "$0")" && pwd -P)" ]; then
+  echo "githook($hook_name): running $hook_tree/githooks/$hook_name"
+  exec sh "$hook_tree/githooks/$hook_name" "$@"
+fi
+
 # Escape hatch: `SKIP_PREFLIGHT=1 git push` bypasses the hook entirely.
 # Documented path for headless/CI pushes where the full preflight cannot run.
 if [ "${SKIP_PREFLIGHT:-0}" = "1" ]; then
@@ -8,9 +27,17 @@ if [ "${SKIP_PREFLIGHT:-0}" = "1" ]; then
   exit 0
 fi
 
+# Строки пушимых ref'ов (см. выбор scope ниже) забираем до любых дочерних
+# процессов, чтобы ни один из них не прочитал stdin хука. Ручной запуск с
+# терминала stdin не передаёт.
+push_refs=""
+if [ ! -t 0 ]; then
+  push_refs=$(cat)
+fi
+
 # Node 22 из проекта, а не первый попавшийся в PATH (scripts/lib/select-node.sh).
-# Путь — от самого хука: при абсолютном core.hooksPath linked worktree может не
-# содержать хелпер.
+# Путь — от самого хука: если дерево, где вызван git, своего хука не несёт (блок
+# передачи выше не сработал), хелпер в нём может отсутствовать.
 hook_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$hook_root/scripts/lib/select-node.sh"
 metravel_select_node "$hook_root" || exit 1
@@ -33,7 +60,76 @@ if [ ! -t 1 ] || [ -n "${CI:-}" ] || { [ "$(uname -s)" = "Linux" ] && [ -z "${DI
   PREFLIGHT_ENV="PREFLIGHT_SKIP_E2E=1"
 fi
 
-if upstream=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null); then
+# Scope = коммиты, которые этот push отправляет, а не upstream текущей ветки.
+# Git передаёт хуку на stdin по строке на ref: `<local ref> <local sha> <remote
+# ref> <remote sha>`. Worktree-сессии пушат `git push origin HEAD:main` из ветки
+# `claude/*` без upstream; раньше хук тогда брал working tree, и при чистом
+# дереве preflight проверял пустой scope (21.12.2026: `43ecd1bc5` ушёл в main с
+# `changed-files=0`, `related tests: 0`). База ref'а — его remote sha, если
+# коммит есть локально; для нового ref'а (или неизвестного remote sha) —
+# `<remote>/main`, затем `origin/main`. Diff `base...local` = коммиты local,
+# которых нет в base; по всем ref'ам — объединение. Upstream/working tree —
+# только запасной путь, когда диапазон не определить (пустой stdin, ручной запуск).
+# Push из одних удалений коммитов не отправляет, и preflight не нужен.
+remote_name="${1:-origin}"
+scope_file=$(mktemp "${TMPDIR:-/tmp}/metravel-pre-push-scope.XXXXXX")
+trap 'rm -f "$scope_file"' EXIT
+pushed_refs=0
+ranges=0
+unresolved=0
+
+is_zero_sha() {
+  case "$1" in
+    *[!0]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+has_commit() {
+  git cat-file -e "$1^{commit}" 2>/dev/null
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "${local_sha:-}" ] || continue
+  pushed_refs=$((pushed_refs + 1))
+  # Удаление ref'а не отправляет коммитов.
+  is_zero_sha "$local_sha" && continue
+  base=""
+  if [ -n "${remote_sha:-}" ] && ! is_zero_sha "$remote_sha" && has_commit "$remote_sha"; then
+    base="$remote_sha"
+  else
+    for candidate in "refs/remotes/$remote_name/main" refs/remotes/origin/main; do
+      if has_commit "$candidate"; then
+        base="$candidate"
+        break
+      fi
+    done
+  fi
+  if [ -z "$base" ]; then
+    echo "githook(pre-push): no base for $local_ref -> $remote_ref (remote sha unknown, no origin/main)"
+    unresolved=1
+    continue
+  fi
+  if ! git -c core.quotepath=off diff --name-only --no-renames "$base...$local_sha" >> "$scope_file"; then
+    echo "githook(pre-push): git diff $base...$local_sha failed for $local_ref -> $remote_ref"
+    unresolved=1
+    continue
+  fi
+  ranges=$((ranges + 1))
+  echo "githook(pre-push): scope $local_ref -> $remote_ref: $base...$local_sha"
+done <<REFS
+$push_refs
+REFS
+
+if [ "$pushed_refs" -gt 0 ] && [ "$ranges" -eq 0 ] && [ "$unresolved" -eq 0 ]; then
+  echo "githook(pre-push): push only deletes refs — no commits to check"
+  exit 0
+fi
+
+if [ "$ranges" -gt 0 ] && [ "$unresolved" -eq 0 ]; then
+  echo "githook(pre-push): npm run check:preflight -- --changed-files-file <pushed commits>"
+  env $PREFLIGHT_ENV npm run check:preflight -- --changed-files-file "$scope_file"
+elif upstream=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null); then
   echo "githook(pre-push): npm run check:preflight -- --base-ref $upstream"
   env $PREFLIGHT_ENV npm run check:preflight -- --base-ref "$upstream"
 else

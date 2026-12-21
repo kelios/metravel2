@@ -9,6 +9,7 @@ import { getActiveLocale } from '@/i18n/format'
 import type { Travel } from '@/types/types'
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
 import type { OfflineAssetSource } from './offlineAssets.types'
+import { isPersistableGame } from './gameOfflineKinds'
 
 export function checkCancelled(signal: AbortSignal) {
   if (signal.aborted) throw Object.assign(new Error('OFFLINE_OPERATION_ABORTED'), { name: 'AbortError' })
@@ -41,7 +42,7 @@ export async function collectTravelActivities(travel: Travel, signal: AbortSigna
     if (catalog.status === 'rejected') throw catalog.reason
     if (manifest.status === 'rejected') throw manifest.reason
   }
-  return selectSlotActivities(cards, {
+  return selectSlotActivities(cards.filter(isPersistableGame), {
     surface, uiLocale: lang, max: Infinity,
     pageLocale: resolveTravelAuthoredLocale(travel) ?? (travel.content_locale == null ? 'ru' : null),
   }).items
@@ -75,11 +76,12 @@ export async function prepareGameActivities(activities: GameActivity[], signal: 
     }
   }
   // The catalog can contain up to 100 games. Bound concurrent detail requests on mobile.
+  const eligible = activities.filter(isPersistableGame)
   const prepared: GameActivity[] = []
   const batchSize = 4
-  for (let i = 0; i < activities.length; i += batchSize) {
+  for (let i = 0; i < eligible.length; i += batchSize) {
     checkCancelled(signal)
-    prepared.push(...await Promise.all(activities.slice(i, i + batchSize).map(prepare)))
+    prepared.push(...await Promise.all(eligible.slice(i, i + batchSize).map(prepare)))
   }
   return prepared
 }

@@ -3,9 +3,10 @@ import { Platform } from 'react-native'
 import { apiClient } from '@/api/client'
 import { hasGameCounterConsent, type GameSource } from '@/utils/gameAnalytics'
 import {
-  parseGameActivitiesFor, parseGameActivityDetail, parseGameActivityList, type GameActivity,
+  parseGameActivitiesFor, parseGameActivityDetail, type GameActivity,
 } from './gameActivity'
 import { GAME_SLUG_PATTERN } from './gameActivityAddress'
+import { fetchGameCatalogPages, gameCatalogPath } from './gameCatalogPages'
 
 /**
  * Чтение каталога занятий (`/api/games/activities/…`, бэкенд #4277). Чтение анонимное и
@@ -15,8 +16,6 @@ import { GAME_SLUG_PATTERN } from './gameActivityAddress'
 
 /** Каталог не должен держать экран: при молчащем сервере занятия берутся из манифеста. */
 const GAMES_API_TIMEOUT_MS = 6000
-/** Каталог помещается в одну страницу; серверный максимум `perPage` — 100. */
-const CATALOG_PAGE_SIZE = 100
 
 export type GameActivityContext = {
   type: 'travel' | 'point' | 'place' | 'quest' | 'city' | 'trip'
@@ -24,9 +23,9 @@ export type GameActivityContext = {
 }
 
 export async function fetchGameActivities(lang: string, signal?: AbortSignal): Promise<GameActivity[]> {
-  const query = new URLSearchParams({ lang, perPage: String(CATALOG_PAGE_SIZE) })
-  const page = await apiClient.get<unknown>(`/games/activities/?${query}`, GAMES_API_TIMEOUT_MS, { skipAuth: true, signal })
-  return parseGameActivityList(page).activities
+  return fetchGameCatalogPages(page => apiClient.get<unknown>(
+    `/${gameCatalogPath(lang, page)}`, GAMES_API_TIMEOUT_MS, { skipAuth: true, signal },
+  ))
 }
 
 /** `null` — занятие этой сборке недоступно; неизвестный или снятый `slug` приходит ошибкой 404. */

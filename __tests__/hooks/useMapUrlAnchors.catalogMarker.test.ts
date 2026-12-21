@@ -44,6 +44,31 @@ it('opens the compact marker and leaves an explicitly selected source link compl
   expect(result.current.urlSelectedPlace?.urlTravel).toBe('/travels/source')
 })
 
+it('preserves the canonical grouped UUID from the verified compact marker, not the URL anchor (#4412)', async () => {
+  const canonicalUuid = 'ccbf4e73-c59d-518f-92e7-2a234c1ff131'
+  const lysaya = mapPlacesCatalogResponse({ results: [{
+    id: 14553, place_id: canonicalUuid, title: 'Лысая гора', address: 'Лысая гора', lat: 54.1666751, lng: 27.5317318,
+    primary_source: { point_id: 14553, travel_id: 47, article_url: '/travels/source' },
+  }] }).places[0]
+  setParams({ placeId: '14553', radius: '5', canonicalPlaceId: '00000000-0000-0000-0000-000000000001' })
+  fetchMarker.mockResolvedValueOnce(lysaya)
+  const { result } = await renderHook(useMapUrlAnchors)
+  await waitFor(() => expect(result.current.urlSelectedPlace?.id).toBe('14553'))
+  expect(result.current.urlSelectedPlace?.placeId).toBe(canonicalUuid)
+  expect(result.current.initialRadius).toBe('5')
+})
+
+it('does not manufacture a canonical place ID from a legacy URL or a numeric point ID (#4412)', async () => {
+  setParams({ placeId: '2913', canonicalPlaceId: 'ccbf4e73-c59d-518f-92e7-2a234c1ff131' })
+  fetchMarker.mockResolvedValueOnce(place)
+  const { result, rerender } = await renderHook(useMapUrlAnchors)
+  await waitFor(() => expect(result.current.urlSelectedPlace?.id).toBe('2913'))
+  expect(result.current.urlSelectedPlace?.placeId).toBeUndefined()
+  setParams({ placeId: '2913', lat: '53.42', lng: '29.69', placeAddress: 'Легаси', canonicalPlaceId: 'ccbf4e73-c59d-518f-92e7-2a234c1ff131' })
+  await rerender()
+  expect(result.current.urlSelectedPlace?.placeId).toBeUndefined()
+})
+
 it('preserves selected sources and ignores a pending response after entering a complete legacy link', async () => {
   let complete!: (value: typeof place) => void
   fetchMarker.mockImplementationOnce(() => new Promise(resolve => { complete = resolve }))
