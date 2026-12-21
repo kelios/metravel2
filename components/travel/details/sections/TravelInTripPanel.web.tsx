@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useMemo } from 'react'
+import { lazy, memo, Suspense, useEffect, useMemo } from 'react'
 import { View } from 'react-native'
 
 import {
@@ -84,7 +84,8 @@ export function inTripReservedHeight(source: ArticleSlotSource, withQuest: boole
  * (`articleSlotSource`). Если показать нечего или блок упал, страница убирает рамку целиком
  * (`onUnavailable`).
  */
-function TravelInTripPanel({ travel, onUnavailable }: { travel: Travel; onUnavailable: () => void }) {
+function TravelInTripPanel({ travel, onUnavailable, onHydrated }: { travel: Travel; onUnavailable: () => void; onHydrated?: () => void }) {
+  useEffect(() => { onHydrated?.() }, [onHydrated])
   const teaser = useTravelQuestTeaser()
   const source = useMemo(() => articleSlotSource(travel), [travel])
   if (!source) return null

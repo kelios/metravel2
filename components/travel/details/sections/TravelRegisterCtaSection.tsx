@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react'
+import React, { useCallback, useEffect } from 'react'
 import { Platform, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 
@@ -21,6 +21,7 @@ type TravelRegisterCtaSectionProps = {
   travelId?: string | number
   title?: string
   imageUrl?: string
+  onHydrated?: () => void
 }
 
 export const TravelRegisterCtaSection: React.FC<TravelRegisterCtaSectionProps> = ({
@@ -28,7 +29,9 @@ export const TravelRegisterCtaSection: React.FC<TravelRegisterCtaSectionProps> =
   travelId,
   title,
   imageUrl,
+  onHydrated,
 }) => {
+  useEffect(() => { onHydrated?.() }, [onHydrated])
   const { isAuthenticated } = useAuth()
   const colors = useThemedColors()
   const router = useRouter()

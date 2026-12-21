@@ -24,6 +24,7 @@ import YouTubeSectionSlot from './YouTubeSectionSlot'
 import DeferredQuestForCitySection from './DeferredQuestForCitySection'
 import TravelLinkGraphSection from './TravelLinkGraphSection'
 import TravelInTripLine from './TravelInTripLine'
+import TravelArticleEndHydrationBoundary from './TravelArticleEndHydrationBoundary'
 import TravelAdventTeaserLine from './TravelAdventTeaserLine'
 import { useTravelLoaderPayload } from '../travelLoaderData'
 import { TravelDetailsDeferredTransition, TravelDetailsMeasuredFlow } from '@/components/travel/details/TravelDetailsDeferredTransition'
@@ -223,9 +224,11 @@ export const TravelDetailsContentSection: React.FC<{
               </ArticleAnswerNativeTargetsContext.Provider>
               {/* #4275: «В дорогу» — сразу после текста, перед «следующей статьёй». */}
               {inTripUnavailableFor !== travel.id && articleSlotSource(travel) ? (
-                <Suspense fallback={null}>
-                  <TravelInTripPanel key={travel.id} travel={travel} onUnavailable={handleInTripUnavailable} />
-                </Suspense>
+                <TravelArticleEndHydrationBoundary
+                  key={`in-trip:${travel.id}`}
+                  component={TravelInTripPanel}
+                  props={{ travel, onUnavailable: handleInTripUnavailable }}
+                />
               ) : null}
               {nextArticleAction ? (
                 <Suspense fallback={null}>
@@ -234,14 +237,16 @@ export const TravelDetailsContentSection: React.FC<{
               ) : null}
 
               {!nextArticleAction ? (
-                <Suspense fallback={null}>
-                  <TravelRegisterCtaSection
-                    redirect={buildTravelPath(travel.slug, { encode: false }) ?? undefined}
-                    travelId={travel.id}
-                    title={travel.name}
-                    imageUrl={travel.travel_image_thumb_url || travel.travel_image_thumb_small_url}
-                  />
-                </Suspense>
+                <TravelArticleEndHydrationBoundary
+                  key={`register:${travel.id}`}
+                  component={TravelRegisterCtaSection}
+                  props={{
+                    redirect: buildTravelPath(travel.slug, { encode: false }) ?? undefined,
+                    travelId: travel.id,
+                    title: travel.name,
+                    imageUrl: travel.travel_image_thumb_url || travel.travel_image_thumb_small_url,
+                  }}
+                />
               ) : null}
               {/* The invitation arrives with the deferred widgets chunk, after SSR:
                   measured like the peer-badge prompt below, so a reader already

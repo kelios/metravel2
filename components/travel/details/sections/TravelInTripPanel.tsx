@@ -9,7 +9,7 @@ import { useOfflineGames } from '@/services/offline/useOfflineGames'
 import type { Travel } from '@/types/types'
 
 /** В приложениях игры берём из пакета этой статьи, в том числе сразу после сохранения. */
-export default function TravelInTripPanel({ travel, onUnavailable }: { travel: Travel; onUnavailable: () => void }) {
+export default function TravelInTripPanel({ travel, onUnavailable }: { travel: Travel; onUnavailable: () => void; onHydrated?: () => void }) {
   const { t } = useTranslation()
   const { activities, offline, pending, hidden } = useOfflineGames(travel.id)
   const source = articleSlotSource(travel)
