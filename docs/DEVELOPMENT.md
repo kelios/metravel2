@@ -131,7 +131,7 @@ Apple mobile QA rule:
 - `npm run check:changed` — локально прогоняет selective schema/validator checks по текущим изменённым файлам в git working tree.
 - `npm run check:changed:dry` — показывает, какие selective checks сработают, без запуска самих тестов.
 - `npm run hooks:install` — включает репозиторные git hooks (`pre-commit` -> `check:fast`, `pre-push` -> `check:preflight`) через `core.hooksPath=githooks`.
-- `githooks/pre-push` передаёт в `check:preflight` текущий upstream branch как `--base-ref`, поэтому push проверяет именно diff коммитов, которые отправляются, а не пустой working tree после commit.
+- `githooks/pre-push` берёт scope из строк, которые git передаёт хуку на stdin (`<local ref> <local sha> <remote ref> <remote sha>`): по каждому пушимому ref — файлы коммитов `base...local`, где base — remote sha этого ref, а для нового ref или remote sha, которого нет локально, — `<remote>/main`, затем `origin/main`. Push из одних удалений preflight не запускает. Объединение уходит в `check:preflight -- --changed-files-file`, поэтому `git push origin HEAD:main` из worktree-ветки без upstream проверяет отправляемые коммиты, а не пустой working tree (21.12.2026 такой push `43ecd1bc5` прошёл с `changed-files=0`). Upstream (`--base-ref`) и working tree — только запасной путь, когда диапазон не определить.
 - `npm run governance:verify` — runs external-link guards and governance test suite.
 - `npm run guard:external-links` — runs both external-link guards.
 - Canonical governance command reference: `docs/TESTING.md#governance-commands`.
