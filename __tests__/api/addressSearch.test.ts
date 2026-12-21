@@ -128,6 +128,7 @@ describe('address search kind label', () => {
     ['railway=stop', 'house', 'map:addressSearch.kind.railwayStop'],
     ['railway=platform', 'house', 'map:addressSearch.kind.railwayPlatform'],
     ['railway=station', 'house', 'map:addressSearch.kind.railwayStation'],
+    ['building=train_station', 'house', 'map:addressSearch.kind.railwayStation'],
     ['highway=bus_stop', 'house', 'map:addressSearch.kind.busStop'],
     ['highway=pedestrian', 'street', 'map:addressSearch.kind.pedestrianStreet'],
     // Неизвестная категория уступает известному слою.

@@ -10,6 +10,8 @@ import { translate as i18nT, type TranslationKey } from '@/i18n'
  */
 const CATEGORY_KIND_KEYS: ReadonlyMap<string, TranslationKey> = new Map<string, TranslationKey>([
   ['railway=station', 'map:addressSearch.kind.railwayStation'],
+  // #4449: Nominatim отдаёт здание вокзала как `building=train_station` первым результатом.
+  ['building=train_station', 'map:addressSearch.kind.railwayStation'],
   ['railway=halt', 'map:addressSearch.kind.railwayHalt'],
   ['railway=platform', 'map:addressSearch.kind.railwayPlatform'],
   ['railway=stop', 'map:addressSearch.kind.railwayStop'],
