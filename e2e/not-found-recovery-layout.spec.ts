@@ -29,3 +29,18 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId('not-found-search')).toBeVisible()
   })
 }
+
+// #4374: with search and cards the block can be taller than a short phone
+// screen. Centring it in a fixed container pushed the heading above the top
+// with nothing to scroll; the screen must start at the heading and scroll down.
+test('@smoke not-found heading stays reachable on a short phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await preacceptCookies(page)
+  await page.goto('/abracadabra-not-found-short-4374', { waitUntil: 'domcontentloaded' })
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toBeVisible()
+  await expect.poll(() => heading.evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0)
+  const back = page.getByRole('button', { name: 'Назад' })
+  await back.scrollIntoViewIfNeeded()
+  await expect(back).toBeInViewport()
+})
