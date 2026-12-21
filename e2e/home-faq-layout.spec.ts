@@ -6,7 +6,7 @@ const slotSelector = '[data-home-runtime-layout] [style*="var(--home-gap-faq)"]'
 
 declare global {
   interface Window {
-    homeFaqShifts?: { time: number; value: number; attributed: boolean }[]
+    homeFaqShifts?: { time: number; value: number; attributed: boolean; sources: (string | null)[] }[]
   }
 }
 
