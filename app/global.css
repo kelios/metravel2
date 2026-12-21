@@ -1976,6 +1976,19 @@ html[data-season] [data-header-logo-travel] {
 }
 
 
+/* ResponsiveContainer tokens and HomeInspirationSection styles before hydration. */
+@media(max-width:359.98px){[data-home-runtime-layout] [data-home-deferred-container],[data-home-runtime-layout] [data-home-deferred-skeleton]{box-sizing:border-box!important;padding-inline:8px!important;padding-block:4px!important}}
+@media(min-width:360px) and (max-width:767.98px){[data-home-runtime-layout] [data-home-deferred-container],[data-home-runtime-layout] [data-home-deferred-skeleton]{box-sizing:border-box!important;padding-inline:16px!important;padding-block:8px!important}}
+@media(max-width:767.98px){
+[data-home-runtime-layout] [data-home-showcase-frame]{padding-inline:16px!important;padding-block:24px 16px!important}
+[data-home-runtime-layout] [data-home-showcase-badge]{display:none!important}
+[data-home-runtime-layout] [data-home-showcase-frame] [data-home-inspiration-heading]{padding-block:8px 16px!important;gap:8px!important;margin-bottom:20px!important}
+[data-home-runtime-layout] [data-home-showcase-frame] [data-home-inspiration-title]{gap:6px!important}
+[data-home-runtime-layout] [data-home-showcase-frame] [data-home-inspiration-title]>*{font-size:28px!important;line-height:34px!important;letter-spacing:-.7px!important}
+[data-home-runtime-layout] [data-home-showcase-subtitle]{font-size:15px!important;line-height:23px!important}
+[data-home-runtime-layout] [data-home-showcase-frame] [data-home-inspiration-actions]{margin-top:14px!important}
+[data-home-runtime-layout] [data-home-showcase-frame] [data-home-inspiration-cta]{width:100%!important;max-width:320px!important;padding-inline:20px!important;padding-block:13px!important}
+}
 [data-home-runtime-layout] [data-home-showcase]{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:center!important;align-items:stretch!important;gap:12px!important}
 [data-home-runtime-layout] [data-home-showcase]>*{flex:0 0 100%!important}
 [data-home-runtime-layout] [data-home-rail-skeleton]{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}

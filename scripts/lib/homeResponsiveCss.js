@@ -31,6 +31,9 @@ const inspirationTitle = `${runtime} [data-home-inspiration-title]`;
 const inspirationActions = `${runtime} [data-home-inspiration-actions]`;
 const inspirationCta = `${runtime} [data-home-inspiration-cta]`;
 const showcase = '[data-home-runtime-layout] [data-home-showcase]';
+const showcaseFrame = `${runtime} [data-home-showcase-frame]`;
+const showcaseBadge = `${runtime} [data-home-showcase-badge]`;
+const showcaseSubtitle = `${runtime} [data-home-showcase-subtitle]`;
 const railSkeleton = '[data-home-runtime-layout] [data-home-rail-skeleton]';
 
 
@@ -94,6 +97,19 @@ ${hero} [data-home-popular-see-all]{display:flex!important;min-height:44px!impor
 }
 
 
+/* ResponsiveContainer tokens and HomeInspirationSection styles before hydration. */
+@media(max-width:359.98px){${deferredContainer},${deferredSkeleton}{box-sizing:border-box!important;padding-inline:8px!important;padding-block:4px!important}}
+@media(min-width:360px) and (max-width:767.98px){${deferredContainer},${deferredSkeleton}{box-sizing:border-box!important;padding-inline:16px!important;padding-block:8px!important}}
+@media(max-width:767.98px){
+${showcaseFrame}{padding-inline:16px!important;padding-block:24px 16px!important}
+${showcaseBadge}{display:none!important}
+${showcaseFrame} [data-home-inspiration-heading]{padding-block:8px 16px!important;gap:8px!important;margin-bottom:20px!important}
+${showcaseFrame} [data-home-inspiration-title]{gap:6px!important}
+${showcaseFrame} [data-home-inspiration-title]>*{font-size:28px!important;line-height:34px!important;letter-spacing:-.7px!important}
+${showcaseSubtitle}{font-size:15px!important;line-height:23px!important}
+${showcaseFrame} [data-home-inspiration-actions]{margin-top:14px!important}
+${showcaseFrame} [data-home-inspiration-cta]{width:100%!important;max-width:320px!important;padding-inline:20px!important;padding-block:13px!important}
+}
 ${showcase}{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:center!important;align-items:stretch!important;gap:12px!important}
 ${showcase}>*{flex:0 0 100%!important}
 ${railSkeleton}{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}

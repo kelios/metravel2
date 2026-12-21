@@ -92,6 +92,7 @@ type RenderTravelItemProps = {
     viewportWidth?: number;
     gridColumns?: number;
     hideAuthor?: boolean;
+    reserveMetadata?: boolean;
     visualVariant?: 'default' | 'home-featured';
     isDeleting?: boolean;
     /** См. `TravelListItem.mediaLoading` — экраны без виртуализации передают `lazy` (#1285). */
@@ -127,6 +128,7 @@ function RenderTravelItem({
                               viewportWidth = 0,
                               gridColumns,
                               hideAuthor = false,
+                              reserveMetadata = false,
                               visualVariant = 'default',
                                isDeleting = false,
                                mediaLoading,
@@ -188,6 +190,7 @@ function RenderTravelItem({
                 nameCardActions={nameCardActions}
                 gridColumns={gridColumns}
                 hideAuthor={hideAuthor}
+                reserveMetadata={reserveMetadata}
                 visualVariant={visualVariant}
                 isDeleting={isDeleting}
                 mediaLoading={mediaLoading}
@@ -221,6 +224,7 @@ function areEqual(prev: RenderTravelItemProps, next: RenderTravelItemProps) {
     if (prev.isFirst !== next.isFirst) return false;
     if (prev.isSingle !== next.isSingle) return false;
     if (prev.hideAuthor !== next.hideAuthor) return false;
+    if (prev.reserveMetadata !== next.reserveMetadata) return false;
     if (prev.cardWidth !== next.cardWidth) return false;
     if (prev.viewportWidth !== next.viewportWidth) return false;
     if (prev.gridColumns !== next.gridColumns) return false;

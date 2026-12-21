@@ -109,3 +109,18 @@ it('sets deferred desktop containers, placeholder row and heading/CTA geometry f
   expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${within('inspiration-heading')}{padding-block:12px 0!important;gap:14px!important;margin-bottom:32px!important}`)
   expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${within('inspiration-cta')}{width:auto!important;max-width:none!important;padding-inline:28px!important;padding-block:16px!important}`)
 })
+
+
+it('matches mobile deferred tokens and weekend frame/header/CTA before viewport hydration', () => {
+  const within = (name: string) => `[data-home-runtime-layout] [data-home-${name}]`
+  const container = within('deferred-container')
+  const skeleton = within('deferred-skeleton')
+  const frame = within('showcase-frame')
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`@media(max-width:359.98px){${container},${skeleton}{box-sizing:border-box!important;padding-inline:8px!important;padding-block:4px!important}}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`@media(min-width:360px) and (max-width:767.98px){${container},${skeleton}{box-sizing:border-box!important;padding-inline:16px!important;padding-block:8px!important}}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${frame}{padding-inline:16px!important;padding-block:24px 16px!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${within('showcase-badge')}{display:none!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${frame} [data-home-inspiration-heading]{padding-block:8px 16px!important;gap:8px!important;margin-bottom:20px!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${within('showcase-subtitle')}{font-size:15px!important;line-height:23px!important}`)
+  expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${frame} [data-home-inspiration-cta]{width:100%!important;max-width:320px!important;padding-inline:20px!important;padding-block:13px!important}`)
+})

@@ -9,6 +9,7 @@ import { useQueryOwner } from '@/hooks/useQueryOwner'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import RenderTravelItem from '@/components/listTravel/RenderTravelItem'
+import TravelListItemSkeleton from '@/components/listTravel/TravelListItemSkeleton'
 import CardRail from '@/components/ui/CardRail'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
 import Button from '@/components/ui/Button'
@@ -200,7 +201,7 @@ export function HomeInspirationSection({
     router.push('/search' as any)
   }, [title, router])
 
-  const viewMoreLabel = isMobile ? i18nT('home:components.home.HomeInspirationSection.vse_marshruty_b0e98d06') : i18nT('home:components.home.HomeInspirationSection.smotret_vse_marshruty_b50a25b9')
+  const viewMoreLabel = (responsiveShowcase || isMobile) ? i18nT('home:components.home.HomeInspirationSection.vse_marshruty_b0e98d06') : i18nT('home:components.home.HomeInspirationSection.smotret_vse_marshruty_b50a25b9')
   const emptyState = EMPTY_STATE_TEXT[queryKey] ?? {
     title: i18nT('home:components.home.HomeInspirationSection.poka_zdes_pusto_79cbcf37'),
     subtitle: i18nT('home:components.home.HomeInspirationSection.poprobuyte_otkryt_katalog_marshrutov_053c11a6'),
@@ -221,11 +222,53 @@ export function HomeInspirationSection({
       iconPosition="right"
       variant="secondary"
       style={[styles.viewMoreButton, isMobile && styles.viewMoreButtonMobile, extraStyle]}
-      labelStyle={styles.viewMoreText}
+      labelStyle={[styles.viewMoreText, responsiveShowcase && { fontSize: 14 }]}
       hoverStyle={styles.viewMoreButtonHover}
       pressedStyle={styles.viewMoreButtonHover}
     />
   )
+
+  const renderHeader = () => (
+    <View
+      style={[styles.heroHeader, { marginBottom: isMobile ? 20 : 32 }]}
+      {...(responsiveGeometry ? webDataSetProps({ homeInspirationHeading: true }) : {})}
+    >
+      {/* На мобиле бейдж дублировал заголовок слово в слово («НОВИНКИ» над
+          «Новые маршруты», «ПОПУЛЯРНОЕ» над «Популярное у путешественников»)
+          и вместе с крупным заголовком съедал экран до первой карточки —
+          отзыв TestFlight 1.0.5 (8). На десктопе места хватает, бейдж остаётся. */}
+      {sectionBadge && (responsiveShowcase || !isMobile) && (
+        <View style={styles.sectionBadge} {...(responsiveShowcase ? webDataSetProps({ homeShowcaseBadge: true }) : {})}>
+          <Feather
+            name="star"
+            size={12}
+            color={colors.textMuted}
+            {...({ 'aria-hidden': true, focusable: false } as any)}
+          />
+          <Text style={styles.sectionBadgeText}>{sectionBadge}</Text>
+        </View>
+      )}
+      <View
+        style={{ alignItems: 'center', gap: isMobile ? 6 : 10 }}
+        accessibilityRole="header"
+        {...({ 'aria-level': 2 } as any)}
+        {...(responsiveGeometry ? webDataSetProps({ homeInspirationTitle: true }) : {})}
+      >
+        <Text style={styles.heroTitle}>{title}</Text>
+        {titleAccent && <Text style={styles.heroTitleAccent}>{titleAccent}</Text>}
+      </View>
+      {subtitle && <Text style={styles.heroSubtitle} {...(responsiveShowcase ? webDataSetProps({ homeShowcaseSubtitle: true }) : {})}>{subtitle}</Text>}
+    </View>
+  )
+  const renderActions = () => (
+    <View
+      style={[styles.headerActions, { marginTop: isMobile ? 14 : 20 }]}
+      {...(responsiveGeometry ? webDataSetProps({ homeInspirationActions: true }) : {})}
+    >
+      {renderViewMoreButton()}
+    </View>
+  )
+  const frameProps = responsiveShowcase ? webDataSetProps({ homeShowcaseFrame: true }) : {}
 
   // Запрос выходных не успевает завершиться в синхронном SSR, и первый кадр
   // раньше рисовал «Пока без совпадений». Пока ответа нет — скелетон, не пустое
@@ -236,7 +279,9 @@ export function HomeInspirationSection({
       <View style={[styles.section, isMobile && styles.sectionMobile]}>
         <View
           style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]}
+          {...frameProps}
         >
+          {responsiveShowcase && renderHeader()}
           <LoadingSkeleton
             styles={styles}
             isMobile={isMobile}
@@ -246,6 +291,7 @@ export function HomeInspirationSection({
             responsiveShowcase={responsiveShowcase}
             responsiveRail={responsiveRail}
           />
+          {responsiveShowcase && renderActions()}
         </View>
       </View>
     )
@@ -259,7 +305,7 @@ export function HomeInspirationSection({
   if (isError) {
     return (
       <View style={[styles.section, isMobile && styles.sectionMobile]}>
-        <View style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]}>
+        <View style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]} {...frameProps}>
           <ErrorDisplay
             title={i18nT('home:components.home.HomeInspirationSection.ne_udalos_zagruzit_podborku_520d6c7c')}
             message={getUserFriendlyError(error)}
@@ -290,37 +336,8 @@ export function HomeInspirationSection({
 
   return (
     <View style={[styles.section, isMobile && styles.sectionMobile]}>
-      <View style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]}>
-        <View
-          style={[styles.heroHeader, { marginBottom: isMobile ? 20 : 32 }]}
-          {...(responsiveGeometry ? webDataSetProps({ homeInspirationHeading: true }) : {})}
-        >
-          {/* На мобиле бейдж дублировал заголовок слово в слово («НОВИНКИ» над
-              «Новые маршруты», «ПОПУЛЯРНОЕ» над «Популярное у путешественников»)
-              и вместе с крупным заголовком съедал экран до первой карточки —
-              отзыв TestFlight 1.0.5 (8). На десктопе места хватает, бейдж остаётся. */}
-          {sectionBadge && !isMobile && (
-            <View style={styles.sectionBadge}>
-              <Feather
-                name="star"
-                size={12}
-                color={colors.textMuted}
-                {...({ 'aria-hidden': true, focusable: false } as any)}
-              />
-              <Text style={styles.sectionBadgeText}>{sectionBadge}</Text>
-            </View>
-          )}
-          <View
-            style={{ alignItems: 'center', gap: isMobile ? 6 : 10 }}
-            accessibilityRole="header"
-            {...({ 'aria-level': 2 } as any)}
-            {...(responsiveGeometry ? webDataSetProps({ homeInspirationTitle: true }) : {})}
-          >
-            <Text style={styles.heroTitle}>{title}</Text>
-            {titleAccent && <Text style={styles.heroTitleAccent}>{titleAccent}</Text>}
-          </View>
-          {subtitle && <Text style={styles.heroSubtitle}>{subtitle}</Text>}
-        </View>
+      <View style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]} {...frameProps}>
+        {renderHeader()}
 
         {travelsList.length === 0 ? (
           <EmptyState
@@ -363,20 +380,14 @@ export function HomeInspirationSection({
                 hideAuthor={hideAuthor}
                 viewportWidth={viewportWidth}
                 visualVariant="home-featured"
+                reserveMetadata={responsiveShowcase}
                 mediaLoading="lazy"
               />
             )}
           />
         )}
 
-        {travelsList.length > 0 && !isSearchEmptySurface && (
-          <View
-            style={[styles.headerActions, { marginTop: isMobile ? 14 : 20 }]}
-            {...(responsiveGeometry ? webDataSetProps({ homeInspirationActions: true }) : {})}
-          >
-            {renderViewMoreButton()}
-          </View>
-        )}
+        {travelsList.length > 0 && !isSearchEmptySurface && renderActions()}
       </View>
     </View>
   )
@@ -401,27 +412,29 @@ function LoadingSkeleton({
 }) {
   return (
     <>
-      <View style={[styles.showcaseHeader]}>
-        <View style={styles.titleContainer}>
-          <SkeletonLoader
-            width={isMobile ? 80 : 110}
-            height={28}
-            borderRadius={14}
-            style={{ marginBottom: 4 }}
-          />
-          <SkeletonLoader
-            width={isMobile ? 200 : 320}
-            height={isMobile ? 28 : 40}
-            borderRadius={8}
-            style={{ marginBottom: 6 }}
-          />
-          <SkeletonLoader
-            width={isMobile ? 160 : 260}
-            height={isMobile ? 14 : 16}
-            borderRadius={4}
-          />
+      {!responsiveShowcase && (
+        <View style={[styles.showcaseHeader]}>
+          <View style={styles.titleContainer}>
+            <SkeletonLoader
+              width={isMobile ? 80 : 110}
+              height={28}
+              borderRadius={14}
+              style={{ marginBottom: 4 }}
+            />
+            <SkeletonLoader
+              width={isMobile ? 200 : 320}
+              height={isMobile ? 28 : 40}
+              borderRadius={8}
+              style={{ marginBottom: 6 }}
+            />
+            <SkeletonLoader
+              width={isMobile ? 160 : 260}
+              height={isMobile ? 14 : 16}
+              borderRadius={4}
+            />
+          </View>
         </View>
-      </View>
+      )}
       {isRail ? (
         <RailSkeleton styles={styles} isMobile={isMobile} responsiveWeb={responsiveRail} />
       ) : (
@@ -435,12 +448,16 @@ function LoadingSkeleton({
           responsiveWeb={responsiveShowcase}
           getKey={(slot) => `skeleton-${slot}`}
           renderItem={() => (
-            <View testID="home-showcase-skeleton-slot">
-              <View style={styles.showcaseSkeletonMedia}>
-                <SkeletonLoader width="100%" height="100%" borderRadius={12} />
+            responsiveShowcase ? (
+              <TravelListItemSkeleton testID="home-showcase-skeleton-slot" reserveMetadata />
+            ) : (
+              <View testID="home-showcase-skeleton-slot">
+                <View style={styles.showcaseSkeletonMedia}>
+                  <SkeletonLoader width="100%" height="100%" borderRadius={12} />
+                </View>
+                <SkeletonLoader width="100%" height={77} borderRadius={8} style={{ marginTop: 8 }} />
               </View>
-              <SkeletonLoader width="100%" height={77} borderRadius={8} style={{ marginTop: 8 }} />
-            </View>
+            )
           )}
         />
       )}
