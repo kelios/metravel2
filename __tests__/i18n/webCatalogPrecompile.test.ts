@@ -42,6 +42,8 @@ describe('production web locale catalog compilation', () => {
     expect(Object.entries(ordered).map(([namespace, entries]) => [namespace, Object.entries(entries)]))
       .toEqual(Object.entries(actualResources).map(([namespace, entries]) => [namespace, Object.entries(entries)]))
     const code = transformRoot(locale)
+    expect(code).toContain('const gameEntry =')
+    expect(code).toContain(`gameEntry(${hashTranslationKey('gameKitStatic:game.match.lead')},`)
     const emittedAst = ts.createSourceFile('catalog.ts', code, ts.ScriptTarget.Latest, true)
     expect(emittedAst.statements.some(ts.isImportDeclaration)).toBe(false)
     expect(code).not.toContain('compileLocaleCatalog')
