@@ -232,11 +232,13 @@ JobPosting/BroadcastEvent), поэтому действие выполняетс
 В отчёт вынеси, сколько URL реально приняты и какие отвалились с причиной.
 
 ## Шаг 3 — бэкап-подача в IndexNow
-Запусти `npm run indexnow` (Bing + Yandex). Ожидаемо: api.indexnow.org → 200, yandex → 202.
-Пачку очереди подавай только через проверенный список:
-`node scripts/seo-index-queue-check.js --batch <n> --out batch.txt && node scripts/indexnow-submit.js --urls-file batch.txt`
-— файл создаётся, только если все адреса пачки живые.
-Это дубль прод-крона 9:30 — безвредно. Если HTTP не 200/202 — сообщи код и тело.
+Сервер сверяет sitemap каждые 10 минут и сообщает об изменениях по одному URL
+через api.indexnow.org. `npm run indexnow` показывает страницы с сегодняшним
+lastmod (UTC) без отправки. Отметь просмотр как dry-run, без кодов приёма.
+Только при явном поручении на резервную подачу изменённых URL проверь список
+и передай его через `node scripts/indexnow-submit.js --urls-file <путь>`.
+Для очереди сначала используй `node scripts/seo-index-queue-check.js --batch <n> --out <путь>`.
+При отказе остановись и укажи код и последний URL. Не повторяй весь сайт.
 
 ## Шаг 4 — мёртвые адреса статей
 

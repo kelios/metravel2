@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * IndexNow batch submit — metravel.by
+ * IndexNow single-URL submit — metravel.by
  *
  * `--help` prints USAGE below; a unit test asserts that every flag in CLI_SPEC is
  * documented there, so the help cannot quietly fall behind the parser.
@@ -10,11 +10,11 @@
  * whole site", which on 2026-08-10 pushed 544 URLs by accident (#1389). The strict
  * parse behind that now lives in the shared SEO CLI contract (#1391).
  *
- * Submits to: api.indexnow.org (→ Bing/Yandex/etc.) + yandex.com/indexnow separately
+ * Submits to: api.indexnow.org (→ Bing/Yandex/etc.)
  */
 
 const https = require('https')
-const http = require('http')
+const { setTimeout: delay } = require('node:timers/promises')
 const fs = require('fs')
 const { readResponseText, withAcceptEncoding } = require('./lib/httpText')
 
@@ -27,15 +27,14 @@ const {
 } = require('./lib/cli-contract')
 
 const KEY = 'eb1c0d4b6f120c68a79525b7fe86581b'
-const HOST = 'metravel.by'
 const SITE = 'https://metravel.by'
-const KEY_LOCATION = `${SITE}/${KEY}.txt`
+const ENDPOINT = 'https://api.indexnow.org/indexnow'
 const API_BASE = 'https://metravel.by'
 const DEFAULT_PAGE_SIZE = 100
 
 const STATIC_ROUTES = ['/', '/search', '/map', '/travelsby', '/about', '/contact', '/roulette']
 
-const USAGE = `IndexNow batch submit — metravel.by
+const USAGE = `IndexNow single-URL submit — metravel.by
 
 Usage:
   node scripts/indexnow-submit.js <mode> [options]
@@ -51,9 +50,9 @@ Options:
   --help, -h            print this help and exit
 
 Examples:
-  node scripts/indexnow-submit.js --all
-  node scripts/indexnow-submit.js --sitemap --recent-days 2
-  node scripts/indexnow-submit.js --urls-file batch.txt --dry-run`
+  node scripts/indexnow-submit.js --all --dry-run
+  node scripts/indexnow-submit.js --sitemap --recent-days 2 --dry-run
+  node scripts/indexnow-submit.js --urls-file changed.txt`
 
 /**
  * Every flag this script accepts. The shared contract refuses anything else, so
@@ -87,9 +86,8 @@ const parseArgs = (argv) => parseCliArgs(argv, CLI_SPEC)
 
 /**
  * URLs from a plain-text batch file: one URL per line, `#` comments and blank
- * lines ignored. Everything must live on this host — a foreign URL in an
- * IndexNow payload gets the whole batch rejected, so fail on it instead of
- * silently submitting a partial list.
+ * lines ignored. Everything must live on this host — reject the entire
+ * selection before sending the first URL.
  */
 function parseUrlsFileContent(text, site = SITE) {
   const urls = String(text || '')
@@ -112,12 +110,15 @@ function readUrlsFile(filePath) {
 
 function fetchText(url) {
   return new Promise((resolve, reject) => {
-    const mod = url.startsWith('https') ? https : http
-    const opts = { timeout: 30000, rejectUnauthorized: false, headers: withAcceptEncoding() }
-    const req = mod.get(url, opts, (res) => {
+    const opts = { timeout: 30000, headers: withAcceptEncoding() }
+    const req = https.get(url, opts, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume()
         return fetchText(res.headers.location).then(resolve, reject)
+      }
+      if (res.statusCode !== 200) {
+        res.resume()
+        return reject(new Error(`IndexNow source returned HTTP ${res.statusCode}`))
       }
       // #1649: whole body buffered, then decoded once.
       readResponseText(res).then(resolve, reject)
@@ -131,31 +132,14 @@ function fetchJson(url) {
   return fetchText(url).then(JSON.parse)
 }
 
-function postJson(host, path, body) {
+function requestStatus(url) {
   return new Promise((resolve, reject) => {
-    const payload = JSON.stringify(body)
-    const opts = {
-      hostname: host,
-      path,
-      method: 'POST',
-      headers: withAcceptEncoding({
-        'Content-Type': 'application/json; charset=utf-8',
-        'Content-Length': Buffer.byteLength(payload),
-      }),
-      timeout: 30000,
-    }
-    const req = https.request(opts, (res) => {
-      // #1649: this one had no StringDecoder at all — `data += chunk` decoded
-      // every transport chunk on its own.
-      readResponseText(res).then(
-        (body) => resolve({ status: res.statusCode, body }),
-        reject,
-      )
+    const req = https.get(url, { timeout: 30000 }, (res) => {
+      res.resume()
+      resolve(res.statusCode)
     })
-    req.on('error', reject)
-    req.on('timeout', () => { req.destroy(); reject(new Error(`Timeout POST ${host}${path}`)) })
-    req.write(payload)
-    req.end()
+    req.on('error', () => reject(new Error('IndexNow request failed')))
+    req.on('timeout', () => req.destroy(new Error('IndexNow timeout')))
   })
 }
 
@@ -208,7 +192,7 @@ async function collectFromApi() {
 }
 
 function parseSitemapEntries(xml) {
-  return [...String(xml).matchAll(/<url>([\s\S]*?)<\/url>/g)]
+  const entries = [...String(xml).matchAll(/<url>([\s\S]*?)<\/url>/g)]
     .map((match) => {
       const block = match[1]
       const loc = block.match(/<loc>([\s\S]*?)<\/loc>/)?.[1]?.trim() || ''
@@ -216,6 +200,9 @@ function parseSitemapEntries(xml) {
       return { loc, lastmod }
     })
     .filter((entry) => entry.loc)
+  // Only a valid, non-empty source can legitimately have no recent changes.
+  requireNonEmptySelection(entries, { what: 'URLs', source: 'sitemap.xml' })
+  return entries
 }
 
 function filterRecentSitemapEntries(entries, recentDays, now = new Date()) {
@@ -243,27 +230,22 @@ async function collectFromSitemap({ recentDays = null, now = new Date() } = {}) 
 
 // `dryRun` has no default on purpose: a call site that forgets it must fail
 // loudly, not quietly turn a rehearsal into a real submission (#1389).
-async function submit(endpoint, urlList, { dryRun, post = postJson } = {}) {
+async function submit(url, { dryRun, request = requestStatus } = {}) {
   if (typeof dryRun !== 'boolean') {
     throw new Error('submit() requires an explicit dryRun flag')
   }
-  const body = { host: HOST, key: KEY, keyLocation: KEY_LOCATION, urlList }
   if (dryRun) {
-    console.log(`[dry-run] POST https://${endpoint} — ${urlList.length} URLs`)
+    console.log(`[dry-run] GET ${ENDPOINT} — ${url}`)
     return true
   }
-  const [host, ...pathParts] = endpoint.split('/')
-  const path = '/' + pathParts.join('/')
-  const res = await post(host, path, body)
-  const ok = res.status >= 200 && res.status < 300
-  console.log(`[indexnow] ${endpoint} → HTTP ${res.status} ${ok ? 'OK' : 'ERROR'} (${urlList.length} URLs)`)
-  if (!ok) console.error('  body:', res.body.slice(0, 300))
-  return ok
+  const status = await request(`${ENDPOINT}?${new URLSearchParams({ url, key: KEY })}`)
+  console.log(`[indexnow] ${url} → HTTP ${status}`)
+  return status === 200 || status === 202
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-const DEFAULT_DEPS = { collectFromApi, collectFromSitemap, readUrlsFile, submit }
+const DEFAULT_DEPS = { collectFromApi, collectFromSitemap, readUrlsFile, submit, delay }
 
 async function main(argv = process.argv, deps = {}) {
   const collectors = { ...DEFAULT_DEPS, ...deps }
@@ -271,18 +253,18 @@ async function main(argv = process.argv, deps = {}) {
   const args = parseArgs(argv)
 
   console.log('[indexnow] Collecting URLs…')
-  const urls = args.mode === 'urls-file'
+  const selected = args.mode === 'urls-file'
     ? collectors.readUrlsFile(args.urlsFile)
     : args.mode === 'sitemap'
       ? await collectors.collectFromSitemap({ recentDays: args.recentDays })
       : await collectors.collectFromApi()
+  const urls = [...new Set(selected)]
+  if (urls.some((url) => !url.startsWith(`${SITE}/`) || url.includes('#'))) {
+    throw new Error('Invalid URL in IndexNow selection')
+  }
   console.log(`[indexnow] ${urls.length} URLs collected${args.urlsFile ? ` from ${args.urlsFile}` : ''}`)
   if (args.recentDays) {
     console.log(`[indexnow] Filter: sitemap lastmod within ${args.recentDays} day(s)`)
-  }
-
-  if (args.dryRun) {
-    urls.forEach((u) => console.log(' ', u))
   }
 
   if (urls.length === 0) {
@@ -300,27 +282,24 @@ async function main(argv = process.argv, deps = {}) {
     })
   }
 
-  // IndexNow batch limit = 10 000, chunk just in case
-  const CHUNK = 9000
+  // Stop on rejection (including rate limits). The shared endpoint forwards
+  // notifications to participating engines, so a second request is redundant.
   let submitted = 0
   let failed = 0
-  for (let i = 0; i < urls.length; i += CHUNK) {
-    const chunk = urls.slice(i, i + CHUNK)
-    // api.indexnow.org propagates to all participating engines (Bing, Yandex, etc.)
-    const sharedResult = await collectors.submit('api.indexnow.org/indexnow', chunk, { dryRun: args.dryRun })
+  for (const url of urls) {
+    if (submitted && !args.dryRun) await collectors.delay(2000)
     submitted++
-    if (sharedResult !== true) failed++
-    // Yandex also accepts directly (belt + suspenders)
-    const yandexResult = await collectors.submit('yandex.com/indexnow', chunk, { dryRun: args.dryRun })
-    submitted++
-    if (yandexResult !== true) failed++
+    if (await collectors.submit(url, { dryRun: args.dryRun }) !== true) {
+      failed++
+      break
+    }
   }
 
-  console.log('[indexnow] Done.')
+  console.log(`[indexnow] ${args.dryRun ? 'Previewed' : 'Attempted'} ${submitted} of ${urls.length} URLs.`)
   requireNoBatchFailures(failed, {
     total: submitted,
     what: 'IndexNow submissions',
-    message: `${failed} of ${submitted} IndexNow submissions did not report success — see the endpoint reports above`,
+    message: `${failed} of ${submitted} IndexNow submissions did not report success — stopped before remaining URLs`,
   })
 }
 

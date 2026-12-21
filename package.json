@@ -260,7 +260,7 @@
     "stats:index:all": "node scripts/index-status.js --section all",
     "seo:queue": "node scripts/seo-index-queue-check.js",
     "seo:queue:fix": "node scripts/seo-index-queue-check.js --fix",
-    "indexnow": "node scripts/indexnow-submit.js --all",
+    "indexnow": "node scripts/indexnow-submit.js --sitemap --recent-days 1 --dry-run",
     "guard:metravel-token": "node scripts/guard-metravel-token.js",
     "clean:temp": "node scripts/clean-temp.js"
   },

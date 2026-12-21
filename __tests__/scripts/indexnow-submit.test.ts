@@ -43,6 +43,11 @@ describe('IndexNow sitemap freshness filter', () => {
     ])
   })
 
+  it('distinguishes a broken source from a valid sitemap with no recent URLs', () => {
+    expect(() => parseSitemapEntries('<html>Unavailable</html>')).toThrow('sitemap.xml returned 0 URLs')
+    expect(filterRecentSitemapEntries(parseSitemapEntries(xml), 1, new Date('2026-07-16'))).toEqual([])
+  })
+
   it('keeps only URLs changed during the requested UTC date window', () => {
     const entries = parseSitemapEntries(xml)
     expect(
@@ -223,56 +228,49 @@ describe('IndexNow submission is never reached without a mode', () => {
     await main(argvOf('--all', '--dry-run'), spies)
 
     expect(spies.collectFromApi).toHaveBeenCalledTimes(1)
-    expect(spies.submit).toHaveBeenCalledWith(
-      'api.indexnow.org/indexnow',
-      ['https://metravel.by/'],
-      { dryRun: true },
-    )
+    expect(spies.submit).toHaveBeenCalledWith('https://metravel.by/', { dryRun: true })
   })
 
-  it('refuses a submit call that forgot the dryRun flag instead of posting for real', async () => {
-    await expect(submit('api.indexnow.org/indexnow', ['https://metravel.by/'])).rejects.toThrow(
-      'requires an explicit dryRun flag',
-    )
+  it('refuses to submit without an explicit dryRun flag', async () => {
+    await expect(submit('https://metravel.by/')).rejects.toThrow('requires an explicit dryRun flag')
   })
 
-  it('returns a failed outcome for a non-2xx endpoint response', async () => {
-    const post = jest.fn().mockResolvedValue({ status: 500, body: 'upstream failed' })
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
-
-    try {
-      await expect(
-        submit('api.indexnow.org/indexnow', ['https://metravel.by/'], {
-          dryRun: false,
-          post,
-        }),
-      ).resolves.toBe(false)
-      expect(post).toHaveBeenCalledTimes(1)
-    } finally {
-      errorSpy.mockRestore()
-    }
+  it.each([200, 202, 429, 500])('sends one encoded URL and checks HTTP %s', async (status) => {
+    const request = jest.fn().mockResolvedValue(status)
+    const url = 'https://metravel.by/travels/a?x=1&y=ю'
+    await expect(submit(url, { dryRun: false, request })).resolves.toBe([200, 202].includes(status))
+    expect(request).toHaveBeenCalledTimes(1)
+    const target = new URL(request.mock.calls[0][0])
+    expect(target.origin + target.pathname).toBe('https://api.indexnow.org/indexnow')
+    expect(target.searchParams.getAll('url')).toEqual([url])
+    expect(target.searchParams.has('key')).toBe(true)
   })
 
-  it('reports every endpoint, then fails the batch when one returns non-2xx', async () => {
+  it('paces distinct URLs across the shared endpoint', async () => {
     const spies = makeSpies()
-    spies.submit.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-
-    await expect(main(argvOf('--all'), spies)).rejects.toThrow(
-      '1 of 2 IndexNow submissions did not report success',
-    )
-    expect(spies.submit).toHaveBeenCalledTimes(2)
-    expect(logSpy).toHaveBeenCalledWith('[indexnow] Done.')
+    const delay = jest.fn()
+    const [a, b] = ['https://metravel.by/a', 'https://metravel.by/b']
+    spies.readUrlsFile.mockReturnValue([a, b, a])
+    await main(argvOf('--urls-file', 'list.txt'), { ...spies, delay })
+    expect(spies.submit.mock.calls).toEqual([[a, { dryRun: false }], [b, { dryRun: false }]])
+    expect(delay).toHaveBeenCalledTimes(1)
+    expect(delay).toHaveBeenCalledWith(2000)
   })
 
-  it('fails closed when a submission adapter returns no outcome', async () => {
+  it.each([false, undefined])('stops on rejection or missing outcome (%s)', async (result) => {
     const spies = makeSpies()
-    spies.submit.mockResolvedValueOnce(undefined).mockResolvedValueOnce(true)
-
+    spies.collectFromApi.mockResolvedValue(['https://metravel.by/a', 'https://metravel.by/b'])
+    spies.submit.mockResolvedValueOnce(result)
     await expect(main(argvOf('--all'), spies)).rejects.toThrow(
-      '1 of 2 IndexNow submissions did not report success',
+      '1 of 1 IndexNow submissions did not report success',
     )
-    expect(spies.submit).toHaveBeenCalledTimes(2)
-    expect(logSpy).toHaveBeenCalledWith('[indexnow] Done.')
+    expect(spies.submit).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the daily shortcut preview-only', () => {
+    expect(require('../../package.json').scripts.indexnow).toBe(
+      'node scripts/indexnow-submit.js --sitemap --recent-days 1 --dry-run',
+    )
   })
 
   it('passes the sitemap freshness window through to the collector', async () => {
@@ -313,7 +311,7 @@ describe('IndexNow CLI exit codes', () => {
 
   // The real submit() path, end to end, with no network reachable from the run:
   // --urls-file reads from disk, so a lost dryRun flag would show up here as a
-  // live POST rather than a `[dry-run]` line.
+  // live GET rather than a `[dry-run]` line.
   it('goes through the real submit path under --dry-run without sending anything', () => {
     const dir = makeTempDir('indexnow-batch-')
     const batch = path.join(dir, 'batch.txt')
@@ -323,8 +321,9 @@ describe('IndexNow CLI exit codes', () => {
       const result = runNodeCli([SCRIPT, '--urls-file', batch, '--dry-run'])
 
       expect(result.status).toBe(0)
-      expect(result.stdout).toContain('[dry-run] POST https://api.indexnow.org/indexnow — 2 URLs')
-      expect(result.stdout).toContain('[dry-run] POST https://yandex.com/indexnow — 2 URLs')
+      expect(result.stdout.match(/\[dry-run\] GET https:\/\/api.indexnow.org\/indexnow/g)).toHaveLength(2)
+      expect(result.stdout).not.toContain('yandex.com')
+      expect(result.stdout).not.toContain('key=')
       expect(result.stdout).not.toContain('→ HTTP')
     } finally {
       removeDir(dir)
