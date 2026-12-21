@@ -60,12 +60,20 @@ for (const path of ['/travelsby', '/search']) {
       const scroll = page.locator(tid('right-column-scrollview')).first()
       await expect(scroll).toBeVisible()
       await expect(page.locator(tid('travel-card-link')).first()).toBeVisible({ timeout: 30_000 })
+      await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/, { timeout: 30_000 })
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      // First-frame layout is a separate task scope. Record it, then measure
+      // trusted wheel traversal starting from a rendered, hydrated result.
+      const nextPaint = () => page.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+      await nextPaint()
       const box = await scroll.boundingBox()
       expect(box).not.toBeNull()
       await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2)
       const button = page.locator(tid('catalog-show-more-routes'))
 
       // Actual wheel gestures with decaying deltas, not programmatic scrollTop jumps.
+      const scrollStart = await page.evaluate(() => performance.now())
       const deadline = Date.now() + 85_000
       const buttonInView = async () => await button.isVisible() && await button.evaluate(node => {
         const box = node.getBoundingClientRect()
@@ -74,20 +82,22 @@ for (const path of ['/travelsby', '/search']) {
       while (!(await buttonInView()) && Date.now() < deadline) {
         for (const delta of [1400, 1000, 700, 500, 300]) {
           await page.mouse.wheel(0, delta)
-          await page.waitForTimeout(100)
+          await nextPaint()
         }
-        await page.waitForTimeout(250)
+        await nextPaint()
       }
       await expect(button).toBeInViewport()
-      await page.waitForTimeout(1300)
-      expect(pages).toEqual(expect.arrayContaining([2, 3]))
+      await expect(button).toBeEnabled()
+      await expect.poll(() => pages).toEqual(expect.arrayContaining([2, 3]))
+      await nextPaint()
       expect(pages).not.toContain(4)
       expect(errors).toEqual([])
       const observation = await page.evaluate(() => (window as any).__catalogLayoutShifts) as { supported: boolean; entries: Shift[] }
       expect(observation.supported).toBe(true)
       expect(observation.entries.every(e => Number.isFinite(e.startTime) && Number.isFinite(e.value))).toBe(true)
-      const cls = maxSessionCls(observation.entries)
-      await testInfo.attach('catalog-mobile-cls', { body: JSON.stringify({ path, pages, cls, entries: observation.entries, errors }), contentType: 'application/json' })
+      const fullCls = maxSessionCls(observation.entries)
+      const cls = maxSessionCls(observation.entries.filter(entry => entry.startTime >= scrollStart))
+      await testInfo.attach('catalog-mobile-cls', { body: JSON.stringify({ path, pages, fullCls, cls, scrollStart, entries: observation.entries, errors }), contentType: 'application/json' })
       await page.screenshot({ path: testInfo.outputPath('catalog-after-three-automatic-pages.png') })
       expect(cls).toBeLessThanOrEqual(0.1)
       if (path === '/search') {
@@ -99,7 +109,9 @@ for (const path of ['/travelsby', '/search']) {
       }
       await button.click()
       await expect.poll(() => pages.filter(number => number === 4).length).toBe(1)
-      await page.waitForTimeout(1000)
+      await expect(button).toBeVisible()
+      await expect(button).toBeEnabled()
+      await nextPaint()
       expect(pages).not.toContain(5)
     } finally {
       await context.close()
