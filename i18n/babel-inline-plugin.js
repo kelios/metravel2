@@ -370,15 +370,21 @@ const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash) =>
   ])
 }
 
-// Game plural variants and explicit suffixes often carry identical copy.
-// Share immutable repeated strings in the deferred module while preserving the
-// exact compiled Map, including order and every independent plural object.
+// Game, quest and map labels (including explicit plural suffixes) often carry
+// identical copy. Share immutable repeated strings in the deferred module
+// while preserving the exact Map order and every independent plural object.
 const buildDeferredCatalogBody = (t, locale, resources) => {
   const entries = [...compileLocaleCatalog(resources)]
-  const gameKeys = new Set(compileLocaleCatalog({ gamesStatic: resources.gamesStatic || {} }).keys())
+  const scopedNamespaces = new Set(['gamesStatic', 'quests', 'map'])
+  const scopedResources = Object.fromEntries(Object.entries(resources).filter(([namespace]) => scopedNamespaces.has(namespace)))
+  const sharedKeys = new Set(compileLocaleCatalog(scopedResources).keys())
+  // In case of a colliding hash, preserve the unscoped entry's literal
+  // representation rather than touching any other namespace.
+  const unscoped = Object.fromEntries(Object.entries(resources).filter(([namespace]) => !scopedNamespaces.has(namespace)))
+  for (const hash of compileLocaleCatalog(unscoped).keys()) sharedKeys.delete(hash)
   const frequency = new Map()
   for (const [hash, entry] of entries) {
-    if (!gameKeys.has(hash)) continue
+    if (!sharedKeys.has(hash)) continue
     for (const value of [entry.value, ...Object.values(entry.plurals || {})]) {
       frequency.set(value, (frequency.get(value) || 0) + 1)
     }
@@ -388,12 +394,12 @@ const buildDeferredCatalogBody = (t, locale, resources) => {
     count > 1 && Buffer.byteLength(JSON.stringify(value)) * (count - 1) > count * 5 + 12
   ).map(([value]) => value)
   const indices = new Map(values.map((value, index) => [value, index]))
-  const pool = t.identifier('gameText')
+  const pool = t.identifier('sharedText')
   const literal = (value) => indices.has(value)
     ? t.memberExpression(t.cloneNode(pool), t.numericLiteral(indices.get(value)), true)
     : t.valueToNode(value)
   const emit = ([hash, entry]) => {
-    if (!gameKeys.has(hash) || ![entry.value, ...Object.values(entry.plurals || {})].some(value => indices.has(value))) {
+    if (!sharedKeys.has(hash) || ![entry.value, ...Object.values(entry.plurals || {})].some(value => indices.has(value))) {
       return t.valueToNode([hash, entry])
     }
     const fields = [t.objectProperty(t.identifier('value'), literal(entry.value))]

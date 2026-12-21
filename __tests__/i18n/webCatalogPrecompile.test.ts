@@ -66,24 +66,34 @@ describe('production web locale catalog compilation', () => {
       configFile: false, babelrc: false,
     })!.code!
 
-  it.each(['ru', ...locales] as const)('pools only identical game copy while preserving every %s entry', locale => {
+  it.each(['ru', ...locales] as const)('pools only identical games/quests/map copy while preserving every %s entry', locale => {
     const source = resources[locale] as unknown as Record<string, Record<string, string>>
     const code = emit(locale, source)
-    expect(code).toContain('const gameText = [')
+    expect(code).toContain('const sharedText = [')
     expect(code).not.toContain('compileLocaleCatalog')
     expect([...evaluateRoot(code, locale)]).toEqual([...compileLocaleCatalog(source)])
     expect(emit(locale, source)).toBe(code)
   })
 
-  it('does not pool unrelated namespaces even if they contain the same long string', () => {
+  it('pools games, quests and map but not unrelated namespaces with the same string', () => {
     const value = 'A long repeated string with exact copy in both namespaces.'
-    const source = { common: { a: value, b: value }, gamesStatic: { a: value, b: value } }
+    const source = { common: { a: value, b: value }, travel: { a: value, b: value },
+      gamesStatic: { a: value, b: value }, quests: { a: value, b: value }, map: { a: value, b: value } }
     const code = emit('en', source)
-    expect(code.split(value)).toHaveLength(4) // two common strings, one game pool value
+    expect(code.split(value)).toHaveLength(6) // four unrelated literals, one scoped pool value
     expect([...evaluateRoot(code, 'en')]).toEqual([...compileLocaleCatalog(source)])
     const onlyCommon = emit('en', { common: source.common })
-    expect(onlyCommon).not.toContain('gameText')
+    expect(onlyCommon).not.toContain('sharedText')
     expect(onlyCommon.split(value)).toHaveLength(3)
+  })
+
+  it('keeps an unscoped colliding hash in its original literal form', () => {
+    const value = 'A rather long string shared by two actual game entries and a collision.'
+    const source = { gamesStatic: { first: value, second: value, 'other:key': value },
+      'gamesStatic:other': { key: value } }
+    const code = emit('en', source)
+    expect(code.split(value)).toHaveLength(3) // scoped shared copy + unscoped colliding entry
+    expect([...evaluateRoot(code, 'en')]).toEqual([...compileLocaleCatalog(source)])
   })
 
   it.each([
