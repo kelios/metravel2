@@ -494,6 +494,7 @@ function QuestsContentPanel({
             onShowNearby={onShowNearby}
             geoRequesting={geoRequesting}
             showResetChip={showResetChip}
+            showPrintableScenario={showSeoContent}
             onResetFilters={onResetFilters}
         />
     ) : (
@@ -591,8 +592,6 @@ function QuestsContentPanel({
                     <>
                         {searchActive ? null : introSlot}
 
-                        {seoIntroSlot}
-
                         {listEmptyContent}
 
                         {dataLoaded && questsAll.length > 0 && (
@@ -634,6 +633,9 @@ function QuestsContentPanel({
                             </Suspense>
                         ) : null}
 
+                        {/* Keep the complete catalog guide in HTML, but let
+                            visitors choose a quest before reading the guide. */}
+                        {seoIntroSlot}
                         {seoFaqSlot}
 
                         {searchActive ? null : footerSlot}
@@ -662,10 +664,9 @@ function QuestsContentPanel({
                             {conditionsRow}
                             {geoMessageBlock}
                             {searchActive ? null : introSlot}
-                            {seoIntroSlot}
                         </>
                     }
-                    footer={<>{seoFaqSlot}{searchActive ? null : footerSlot}</>}
+                    footer={<>{seoIntroSlot}{seoFaqSlot}{searchActive ? null : footerSlot}</>}
                     empty={listEmptyContent}
                 />
             </View>

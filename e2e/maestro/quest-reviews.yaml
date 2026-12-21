@@ -18,7 +18,8 @@ appId: by.metravel.app
     timeout: 15000
 - tapOn: "Квесты"
 - assertVisible: "Все квесты"
-- tapOn: "Выбрать город"
+- tapOn:
+    id: "quests-open-filters"
 # accessibilityLabel строки среза: «Квесты с отзывами, N квестов»
 - tapOn:
     text: "Квесты с отзывами.*"

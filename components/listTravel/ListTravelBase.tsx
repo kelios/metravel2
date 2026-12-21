@@ -699,10 +699,17 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
 
     // #2459: строка смыслового подбора только на /search (не «мои», не экспорт) и под флагом.
     const showAiSearchPanel = isAiPicksEnabled() && isSiteSearch;
+    const compactSiteSearch = isSiteSearch && viewportState.isCardsSingleColumn;
+    // The text field already displays the query and has a clear action. Keep
+    // real filter chips, but do not spend a second mobile row on the same text.
+    const visibleConditionChips = useMemo(() => compactSiteSearch
+      ? activeConditionChips.filter(({ key }) => key !== 'search')
+      : activeConditionChips, [activeConditionChips, compactSiteSearch]);
     // #2775: строка «Ещё по запросу» (квесты и места) — над карточками, фиксированной высоты.
     const searchAlsoFoundHeader = useSearchAlsoFound({
       query: debSearch,
       enabled: isSiteSearch,
+      compact: compactSiteSearch,
       authReady,
       userId: userId ?? null,
     });
@@ -720,9 +727,10 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           onSelect={handleFilterSelect}
           pending={filterOptionsLoading}
           inline={isSiteSearch}
+          trailing={compactSiteSearch && isWebSiteSearch ? <CatalogEntryLinks current="routes" variant="inline" /> : null}
         />
       ) : null),
-      [filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, isSiteSearch, quickFilterPresets],
+      [compactSiteSearch, filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, isSiteSearch, isWebSiteSearch, quickFilterPresets],
     );
     const handleDepartureOriginChange = useCallback((action: 'choose' | 'clear') => {
       const rememberedSort = readRememberedCatalogSort();
@@ -761,7 +769,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
                 filters={quickFilterChips}
                 // Ссылки только на web: на native их нет, а пустой элемент ряда
                 // переносился бы на свою строку и добавлял `rowGap`.
-                links={isWebSiteSearch ? <CatalogEntryLinks current="routes" variant="inline" /> : null}
+                links={isWebSiteSearch && !compactSiteSearch ? <CatalogEntryLinks current="routes" variant="inline" /> : null}
               />
             ) : (<>
               {headerCatalogIntro}
@@ -780,7 +788,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           </DepartureOriginChoiceContext.Provider>
         );
       },
-      [departureOriginChoice, headerCatalogIntro, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
+      [compactSiteSearch, departureOriginChoice, headerCatalogIntro, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {
@@ -892,7 +900,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         search,
         setSearch,
         onClearAll: handleClearAll,
-        activeConditionChips,
+        activeConditionChips: visibleConditionChips,
         topContent,
         relaxationNotice,
         preserveIntroScroll: isTravelBy && Boolean(headerCatalogIntro),
@@ -902,7 +910,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         handleRecommendationsVisibilityChange,
         activeFiltersCount,
         total: visibleResultCount,
-        searchCountInToolbar: isWebSiteSearch,
+        searchCountInToolbar: isSiteSearch,
         contentPadding,
         showInitialLoading: isInitialLoading,
         isSearchPending: isSearchPending || areSearchResultsPending,

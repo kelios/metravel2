@@ -2,9 +2,11 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
+import LinkPressable from '@/components/ui/LinkPressable';
 import NavigationIcon from '@/components/layout/NavigationIcon';
 import { QUEST_PUBLIC_NAV_LAYOUT } from '@/components/quests/questPageColumnsLayout';
 import { translate as i18nT } from '@/i18n';
+import { webTitleRef } from '@/utils/webProps';
 import { breakpointLayoutProps } from '@/utils/breakpointLayout';
 import { sendAnalyticsEvent } from '@/utils/analytics';
 import type { QuestThemeEntry } from './questsShared';
@@ -53,6 +55,7 @@ type QuestsMobileToolbarProps = {
     onShowNearby: () => void;
     geoRequesting: boolean;
     showResetChip: boolean;
+    showPrintableScenario?: boolean;
     onResetFilters: () => void;
 };
 
@@ -70,13 +73,18 @@ type ToolbarChipProps = {
 export function QuestFilterToolbarActions({ styles, colors, viewMode, onToggleViewMode, onOpenFilterDrawer }: Pick<
     QuestsMobileToolbarProps, 'styles' | 'colors' | 'viewMode' | 'onToggleViewMode' | 'onOpenFilterDrawer'
 >) {
+    const viewLabel = viewMode === 'map'
+        ? i18nT('quests:screens.tabs.QuestsContentPanel.pokazat_spisok_kvestov_a0806030')
+        : i18nT('quests:screens.tabs.QuestsContentPanel.pokazat_kvesty_na_karte_afca9878');
+    const filtersLabel = i18nT('home:components.mainPage.StickySearchBar.otkryt_filtry_8dcfd76a');
     return (
         <View {...breakpointLayoutProps(QUEST_PUBLIC_NAV_LAYOUT, 'catalogToolbar')} style={styles.headerToggleRow} testID="quests-mobile-controls">
             <Pressable
                 style={[styles.headerIconBtn, viewMode === 'map' && styles.headerIconBtnActive]}
                 onPress={onToggleViewMode}
                 accessibilityRole="button"
-                accessibilityLabel={viewMode === 'map' ? i18nT('quests:screens.tabs.QuestsContentPanel.pokazat_spisok_kvestov_a0806030') : i18nT('quests:screens.tabs.QuestsContentPanel.pokazat_kvesty_na_karte_afca9878')}
+                accessibilityLabel={viewLabel}
+                ref={webTitleRef(viewLabel)}
                 testID="quests-toggle-view-mode"
             >
                 <Feather name={viewMode === 'map' ? 'list' : 'map'} size={17} color={viewMode === 'map' ? colors.textOnPrimary : colors.text} />
@@ -85,7 +93,8 @@ export function QuestFilterToolbarActions({ styles, colors, viewMode, onToggleVi
                 style={styles.headerIconBtn}
                 onPress={onOpenFilterDrawer}
                 accessibilityRole="button"
-                accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.vybrat_gorod_0bc4253e')}
+                accessibilityLabel={filtersLabel}
+                ref={webTitleRef(filtersLabel)}
                 testID="quests-open-filters"
             >
                 <Feather name="filter" size={17} color={colors.text} />
@@ -147,6 +156,7 @@ function QuestsMobileToolbar({
     onShowNearby,
     geoRequesting,
     showResetChip,
+    showPrintableScenario = false,
     onResetFilters,
 }: QuestsMobileToolbarProps) {
     const scroller = useRef<ScrollViewInstance>(null);
@@ -217,6 +227,21 @@ function QuestsMobileToolbar({
                     accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.veloShowA11y')}
                     testID="quests-show-bike"
                 />
+                {showPrintableScenario && (
+                    <LinkPressable
+                        href="/quests/scenario"
+                        style={styles.mobileChipHit}
+                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSeoIntroFaq.scenarioLink')}
+                        testID="quests-print-scenario-shortcut"
+                    >
+                        <View style={styles.sortChip}>
+                            <Feather name="printer" size={13} color={colors.primary} />
+                            <Text style={styles.sortChipText}>
+                                {i18nT('quests:components.quests.questWizardShell.pechat_76bdeffe')}
+                            </Text>
+                        </View>
+                    </LinkPressable>
+                )}
                 {themeChips.map((entry) => {
                     const active = (selectedSliceId ?? selectedCityId) === entry.selectionId;
                     return (

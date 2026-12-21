@@ -49,8 +49,8 @@ it('fits and centers the world with readable quest clusters, restores sparse fil
     const layers = [L.layerGroup(), L.layerGroup(), L.layerGroup()];
     layers.forEach((layer) => layer.addTo(map));
     new Function('L', 'map', 'window', 'markersLayer', 'clustersLayer', 'routeLayer', 'markerIcon', 'makeClusterIcon', 'disposeRoutePointClusterGroup', buildNativeMapLayersScript())(
-      L, map, window, ...layers, L.divIcon({ html: '', iconSize: [48, 58] }),
-      (count: number) => L.divIcon({ html: `<span>${count}</span>` }), () => undefined,
+      L, map, window, ...layers, L.divIcon({ html: '', iconSize: [48, 58], iconAnchor: [24, 54], className: 'metravel-marker' }),
+      (count: number) => L.divIcon({ html: `<span>${count}</span>`, iconSize: [44, 44], iconAnchor: [22, 22] }), () => undefined,
     );
     const images = () => Array.from(container.querySelectorAll<HTMLImageElement>('.leaflet-tile-pane img.leaflet-tile'));
     function settleCurrentTiles() {
@@ -85,6 +85,60 @@ it('fits and centers the world with readable quest clusters, restores sparse fil
       return group;
     };
     const group = await assertGlobal();
+    // #4454: the GPS point remains at its actual coordinate. Move the cluster
+    // DIV (including its click target), not the Leaflet marker/LatLng.
+    let large: any;
+    map.eachLayer((layer: any) => {
+      if (typeof layer.getChildCount === 'function' && layer.getChildCount() > 100 && layer.getElement()) large = layer;
+    });
+    expect(large).toBeDefined();
+    const label = large.getElement().getAttribute('aria-label');
+    const original = large.getLatLng();
+    const originalMargin = [large.getElement().style.marginLeft, large.getElement().style.marginTop];
+    const originalOther = Array.from(container.querySelectorAll<HTMLElement>('.metravel-catalog-cluster-icon'))
+      .filter(node => node !== large.getElement())
+      .map(node => [node, node.style.marginLeft, node.style.marginTop] as const);
+    (map as any).__realUserLocation = [original.lat, original.lng];
+    bridge.__metravelScheduleCatalogClusterLayout();
+    await drainFrames();
+    const moved = large.getElement() as HTMLElement;
+    const dx = parseFloat(moved.style.marginLeft) - parseFloat(originalMargin[0]);
+    const dy = parseFloat(moved.style.marginTop) - parseFloat(originalMargin[1]);
+    expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(45);
+    expect(large.getLatLng().equals(original)).toBe(true);
+    expect((map as any).__realUserLocation).toEqual([original.lat, original.lng]);
+    expect(moved.getAttribute('aria-label')).toBe(label);
+    originalOther.forEach(([node, left, top]) => {
+      expect(node.style.marginLeft).toBe(left);
+      expect(node.style.marginTop).toBe(top);
+    });
+    // Pan a collision to the edge, then entirely outside the viewport.
+    // Markercluster retains expanded bounds; invisible icons must not be pulled
+    // on screen and the GPS/cluster coordinates must remain exact.
+    const center = map.getCenter();
+    const point = map.latLngToContainerPoint(original);
+    map.panBy([point.x - 8, 0], { animate: false });
+    await drainFrames();
+    const edgePoint = map.latLngToContainerPoint(original);
+    const edgeNode = large.getElement() as HTMLElement;
+    expect(edgePoint.x).toBeCloseTo(8, 0);
+    expect(edgePoint.x + parseFloat(edgeNode.style.marginLeft)).toBeGreaterThanOrEqual(0);
+    expect(edgePoint.x + parseFloat(edgeNode.style.marginLeft) + 44).toBeLessThanOrEqual(width);
+    map.panBy([64, 0], { animate: false });
+    await drainFrames();
+    const offscreenNode = large.getElement() as HTMLElement | null;
+    if (offscreenNode) expect([offscreenNode.style.marginLeft, offscreenNode.style.marginTop]).toEqual(originalMargin);
+    map.panTo(center, { animate: false });
+    await drainFrames();
+    // The dot disappears when denied/cleared; displaced cluster goes back to
+    // the original anchor, including when its last icon instance is retained.
+    (map as any).__realUserLocation = null;
+    bridge.__metravelScheduleCatalogClusterLayout();
+    await drainFrames();
+    expect([large.getElement().style.marginLeft, large.getElement().style.marginTop]).toEqual(originalMargin);
+    // A real click on the displaced DOM element is verified in browser visual
+    // replay; Leaflet's cluster data/click contract remains intact here.
+    expect(large.getChildCount()).toBeGreaterThan(100);
     // Subsequent real filter → zoom/floor change → all is the physical failure
     // path; verify cluster tree membership and a selectable individual identity.
     const filtered = [points[2], points[3], points[4]];
@@ -102,12 +156,15 @@ it('fits and centers the world with readable quest clusters, restores sparse fil
     height = 900;
     map.invalidateSize({ animate: false, pan: false });
     expect(points.every(({ coord }) => map.getBounds().contains(coord.split(',').map(Number) as [number, number]))).toBe(true);
+    (map as any).__realUserLocation = [lat, lng];
     bridge.__metravelSetMarkers({ replace: filtered, pointsOnly: true, questCatalog: false });
     await drainFrames();
     expect(map.hasLayer(group)).toBe(false);
     expect(layers[0].getLayers()).toHaveLength(filtered.length);
     expect(map.options.zoomSnap).toBe(1);
     expect(map.getMinZoom()).toBe(resolveBaseMinZoom(width, height));
+    expect(container.querySelectorAll('.metravel-catalog-cluster-icon')).toHaveLength(0);
+    (map as any).__realUserLocation = null;
     const catalogAgain = await assertGlobal();
     // Route mode owns the camera before its later marker-channel update. The
     // old catalog camera must not resume on resize.
@@ -125,5 +182,6 @@ it('fits and centers the world with readable quest clusters, restores sparse fil
     container.remove();
     (L.Browser as { any3d: boolean }).any3d = previousAny3d;
     delete bridge.ReactNativeWebView;
+    delete bridge.__metravelScheduleCatalogClusterLayout;
   }
 });

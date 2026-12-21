@@ -1,6 +1,6 @@
 import React from 'react'
-import { StyleSheet } from 'react-native'
-import { fireEvent, render } from '@testing-library/react-native'
+import { StyleSheet, Text } from 'react-native'
+import { fireEvent, render, within } from '@testing-library/react-native'
 
 import QuickFilterChips from '@/components/listTravel/QuickFilterChips'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -29,6 +29,19 @@ describe('QuickFilterChips (#3576)', () => {
     )
     expect(loaded.queryByTestId('catalog-quick-filters')).toBeNull()
     expect(loaded.queryByTestId('catalog-quick-filters-pending', { includeHiddenElements: true })).toBeNull()
+  })
+
+  it('keeps catalog links in the same rail before and after the presets arrive', async () => {
+    const link = <Text accessibilityRole="link">Места</Text>
+    const onSelect = jest.fn()
+    const screen = await render(<QuickFilterChips presets={undefined} filter={{}} onSelect={onSelect} pending trailing={link} />)
+    const rail = screen.getByTestId('catalog-quick-filters')
+    expect(within(rail).getByRole('link', { name: 'Места' })).toBeTruthy()
+
+    await screen.rerender(<QuickFilterChips presets={presets} filter={{}} onSelect={onSelect} trailing={link} />)
+    expect(within(screen.getByTestId('catalog-quick-filters')).getByRole('link', { name: 'Места' })).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('catalog-quick-filter-with_dog'))
+    expect(onSelect).toHaveBeenLastCalledWith('companions', [9])
   })
 
   it('показывает каждый пресет справочника и использует состояние полного фильтра', async () => {

@@ -18,12 +18,13 @@ type Props = {
   status: SearchAlsoFoundStatus
   label: string
   expanded: boolean
+  compact?: boolean
   onToggle: () => void
   /** Раскрытый список; появляется только по тапу пользователя. */
   children?: ReactNode
 }
 
-function SearchAlsoFoundSummary({ status, label, expanded, onToggle, children }: Props) {
+function SearchAlsoFoundSummary({ status, label, expanded, compact = false, onToggle, children }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const found = status === 'found'
@@ -35,7 +36,7 @@ function SearchAlsoFoundSummary({ status, label, expanded, onToggle, children }:
       ) : (
         <Feather name="compass" size={18} color={found ? colors.primaryText : colors.textMuted} />
       )}
-      <Text style={[styles.label, !found && styles.labelMuted]}>
+      <Text style={[styles.label, compact && styles.labelCompact, !found && styles.labelMuted]}>
         {label}
       </Text>
       {found ? (
@@ -45,20 +46,20 @@ function SearchAlsoFoundSummary({ status, label, expanded, onToggle, children }:
   )
 
   return (
-    <View style={styles.root} testID="search-also-found">
+    <View style={[styles.root, compact && styles.rootCompact]} testID="search-also-found">
       {found ? (
         <Pressable
           onPress={onToggle}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
-          style={[styles.row, styles.rowPressable]}
+          style={[styles.row, compact && styles.rowCompact, styles.rowPressable]}
           testID="search-also-found-toggle"
         >
           {rowContent}
         </Pressable>
       ) : (
         <View
-          style={styles.row}
+          style={[styles.row, compact && styles.rowCompact]}
           testID={`search-also-found-${status}`}
           accessibilityLiveRegion="polite"
         >
@@ -88,6 +89,15 @@ function createStyles(colors: ThemedColors) {
       gap: DESIGN_TOKENS.spacing.xs,
       paddingHorizontal: DESIGN_TOKENS.spacing.md,
     },
+    rootCompact: {
+      marginBottom: DESIGN_TOKENS.spacing.xs,
+    },
+    rowCompact: {
+      minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+      paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+      paddingVertical: DESIGN_TOKENS.spacing.xxs,
+    },
+    labelCompact: type.bodySmall,
     rowPressable: Platform.OS === 'web' ? ({ cursor: 'pointer' } as const) : {},
     label: { ...type.bodyStrong, flex: 1, minWidth: 0, color: colors.primaryText },
     labelMuted: { ...type.bodySmall, color: colors.textMuted },

@@ -34,6 +34,7 @@ type Input = {
   query: string
   /** Только для экрана `/search`. */
   enabled: boolean
+  compact?: boolean
   authReady: boolean
   userId: string | null
 }
@@ -60,7 +61,7 @@ function buildSummaryLabel(status: SearchAlsoFoundStatus, questsTotal: number, p
  * «N квестов · M мест» или «ничего не нашлось». Ответ источников меняет только
  * текст строки; список раскрывается по тапу, то есть действием пользователя.
  */
-export function useSearchAlsoFound({ query, enabled, authReady, userId }: Input): ReactNode {
+export function useSearchAlsoFound({ query, enabled, compact = false, authReady, userId }: Input): ReactNode {
   const locale = useQuestContentLocale()
   const trimmedQuery = query.trim()
   const normalizedQuery = normalizeSiteSearchText(trimmedQuery)
@@ -118,6 +119,7 @@ export function useSearchAlsoFound({ query, enabled, authReady, userId }: Input)
     return (
       <SearchAlsoFoundSummary
         status={status}
+        compact={compact}
         label={label}
         expanded={expanded}
         onToggle={handleToggle}
@@ -135,5 +137,5 @@ export function useSearchAlsoFound({ query, enabled, authReady, userId }: Input)
         </Suspense>
       </SearchAlsoFoundSummary>
     )
-  }, [active, cityQuests, expanded, handleToggle, label, placeItems, placesTotal, quests, questsTotal, status, trimmedQuery])
+  }, [active, cityQuests, compact, expanded, handleToggle, label, placeItems, placesTotal, quests, questsTotal, status, trimmedQuery])
 }

@@ -299,6 +299,7 @@ ${buildInvalidateSchedulerScript({
             if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
               userLayer.clearLayers();
               map.__realUserLocation = null;
+              if (window.__metravelScheduleCatalogClusterLayout) window.__metravelScheduleCatalogClusterLayout();
               return false;
             }
             const accuracy = L.circle([lat, lng], {
@@ -326,10 +327,12 @@ ${buildInvalidateSchedulerScript({
             accuracy.addTo(userLayer);
             dot.addTo(userLayer);
             map.__realUserLocation = [lat, lng];
+            if (window.__metravelScheduleCatalogClusterLayout) window.__metravelScheduleCatalogClusterLayout();
             return true;
           } catch (e) {
             try { userLayer.clearLayers(); } catch (clearError) {}
             map.__realUserLocation = null;
+            if (window.__metravelScheduleCatalogClusterLayout) window.__metravelScheduleCatalogClusterLayout();
             return false;
           }
         };
@@ -337,6 +340,7 @@ ${buildInvalidateSchedulerScript({
         window.__metravelClearUserLocation = function() {
           map.__realUserLocation = null;
           try { userLayer.clearLayers(); } catch (e) {}
+          if (window.__metravelScheduleCatalogClusterLayout) window.__metravelScheduleCatalogClusterLayout();
         };
 
         // #843 — shared brand «bird» divIcon. Inline HTML renders reliably in Android

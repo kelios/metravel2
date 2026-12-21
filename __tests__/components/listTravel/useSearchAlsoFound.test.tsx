@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 
+import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useSearchAlsoFound } from '@/components/listTravel/hooks/useSearchAlsoFound'
 import { SEARCH_ALSO_FOUND_ROW_HEIGHT } from '@/components/listTravel/SearchAlsoFoundSummary'
 
@@ -69,12 +70,13 @@ const braslavPlace = {
 type HarnessProps = {
   query: string
   enabled?: boolean
+  compact?: boolean
   authReady?: boolean
   userId?: string | null
 }
 
-function Harness({ query, enabled = true, authReady = true, userId = null }: HarnessProps) {
-  const header = useSearchAlsoFound({ query, enabled, authReady, userId })
+function Harness({ query, enabled = true, compact, authReady = true, userId = null }: HarnessProps) {
+  const header = useSearchAlsoFound({ query, enabled, compact, authReady, userId })
   return (
     <View>
       {header}
@@ -114,6 +116,14 @@ describe('useSearchAlsoFound (#2775)', () => {
     expect(screen.getByTestId('search-also-found-loading')).toBeTruthy()
     expect(rowHeight('search-also-found-loading')).toBe(SEARCH_ALSO_FOUND_ROW_HEIGHT)
     expect(screen.queryByTestId('search-also-found-list')).toBeNull()
+  })
+
+  it('keeps compact results in a single 44dp-minimum row and opens the same details', async () => {
+    await renderHarness({ query: 'Браслав', compact: true })
+    const toggle = await screen.findByTestId('search-also-found-toggle')
+    expect(rowHeight('search-also-found-toggle')).toBe(DESIGN_TOKENS.touchTarget.minHeight)
+    await fireEvent.press(toggle)
+    expect(await screen.findByTestId('search-also-found-quests-all')).toBeTruthy()
   })
 
   it('summarizes the city quest and places for «Браслав» in a row of the same height', async () => {

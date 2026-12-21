@@ -522,7 +522,7 @@ describe('QuestsContentPanel', () => {
         expect(heading.props['aria-level']).toBe(1);
     });
 
-    it('opens the city drawer from the mobile city button', async () => {
+    it('opens the filter drawer from the mobile filters button', async () => {
         mockIsMobile = true;
         (Platform as { OS: string }).OS = 'android';
         const onOpenFilterDrawer = jest.fn();
@@ -552,7 +552,7 @@ describe('QuestsContentPanel', () => {
             />
         );
 
-        await fireEvent.press(getByLabelText('Выбрать город'));
+        await fireEvent.press(getByLabelText('Открыть фильтры'));
 
         expect(onOpenFilterDrawer).toHaveBeenCalledTimes(1);
     });
@@ -1091,7 +1091,7 @@ describe('QuestsContentPanel', () => {
             onToggleViewMode: () => {},
         };
 
-        const { getByText, getByTestId, queryAllByTestId, rerender } = await render(
+        const { getByText, getByTestId, queryAllByTestId, rerender, toJSON } = await render(
             <QuestsContentPanel
                 {...baseProps}
                 selectedCityId="__all__"
@@ -1103,6 +1103,13 @@ describe('QuestsContentPanel', () => {
         expect(getByText('Все квесты')).toBeTruthy();
         expect(getByTestId('quest-card-quest-0').props.accessibilityState?.selected).toBe(false);
         expect(queryAllByTestId('quests-seo-intro-faq')).toHaveLength(2);
+        // The guide and print link remain in the document, after the grid.
+        const tree = JSON.stringify(toJSON());
+        const gridPosition = tree.indexOf('"testID":"quests-grid"');
+        const guidePosition = tree.indexOf('"testID":"quests-seo-intro-faq"');
+        expect(gridPosition).toBeGreaterThan(-1);
+        expect(guidePosition).toBeGreaterThan(gridPosition);
+
 
         await rerender(
             <QuestsContentPanel
@@ -1309,7 +1316,7 @@ describe('QuestsContentPanel', () => {
         await fireEvent.press(getByTestId('quests-toggle-view-mode'));
         expect(onToggleViewMode).toHaveBeenCalledTimes(1);
 
-        await fireEvent.press(getByLabelText('Выбрать город'));
+        await fireEvent.press(getByLabelText('Открыть фильтры'));
         expect(onOpenFilterDrawer).toHaveBeenCalledTimes(1);
 
         await fireEvent.press(getByTestId('quests-show-nearby'));

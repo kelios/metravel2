@@ -354,14 +354,16 @@ test.describe('кадр до гидратации (#2170)', () => {
  */
 type IntroFrame = Record<'intro' | 'lead' | 'toggle' | 'link', number[]>
 
-/** Вертикальная геометрия ряда: верх и высота интро и каждого его элемента. */
+/** Вертикальная геометрия ряда относительно интро. Ряд следует за сеткой,
+ * поэтому абсолютная координата может меняться с количеством загруженных карточек. */
 const readIntroFrame = (page: Page): Promise<IntroFrame> =>
   page.evaluate(() => {
+    const intro = document.querySelector('[data-testid="quests-seo-intro"]')?.getBoundingClientRect()
     const rows = (testId: string) => {
       const box = document
         .querySelector(`[data-testid="${testId}"]`)
         ?.getBoundingClientRect()
-      return box ? [Math.round(box.y), Math.round(box.height)] : []
+      return box && intro ? [Math.round(box.y - intro.y), Math.round(box.height)] : []
     }
     return {
       intro: rows('quests-seo-intro'),
@@ -408,7 +410,11 @@ test.describe('интро каталога квестов в одну строк
       await expect(page.getByTestId('quests-grid')).toBeVisible({
         timeout: 30_000,
       })
-      // Шапка над интро может доуложиться кадром позже сетки — сравнение с ожиданием.
+      await expect.poll(() => page.evaluate(() => {
+        const grid = document.querySelector('[data-testid="quests-grid"]')
+        const intro = document.querySelector('[data-testid="quests-seo-intro"]')
+        return !!(grid && intro && (grid.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING))
+      })).toBe(true)
       await expect
         .poll(() => readIntroFrame(page), {
           message: 'ряд интро после гидратации и ответа каталога',
