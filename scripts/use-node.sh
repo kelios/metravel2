@@ -42,18 +42,14 @@ _use_node_prepend() {
 }
 
 # --- Node -------------------------------------------------------------------
+# Выбор общий с git-хуками: scripts/lib/select-node.sh.
+# shellcheck source=scripts/lib/select-node.sh
+source "$_use_node_root/scripts/lib/select-node.sh"
 _use_node_selected=""
-if node "$_use_node_root/scripts/ensure-node-version.js" >/dev/null 2>&1; then
+if metravel_select_node "$_use_node_root"; then
   _use_node_selected="$(command -v node)"
 else
-  _use_node_bin="$(node "$_use_node_root/scripts/ensure-node-version.js" --print-bin-dir 2>/dev/null || true)"
-  if [[ -n "$_use_node_bin" && -x "$_use_node_bin/node" ]]; then
-    _use_node_prepend "$_use_node_bin"
-    _use_node_selected="$(command -v node)"
-    echo "use-node: Node $(node -v) из $_use_node_bin"
-  else
-    echo "use-node: подходящий Node не найден — запусти ensure-node-version.js и следуй подсказке" >&2
-  fi
+  echo "use-node: подходящий Node не найден — запусти ensure-node-version.js и следуй подсказке" >&2
 fi
 
 # --- rsync ------------------------------------------------------------------
@@ -87,4 +83,4 @@ if _use_node_rsync="$(find_mkpath_rsync)" && [[ "$_use_node_rsync" != "$(command
   echo "use-node: rsync $("$_use_node_rsync" --version 2>/dev/null | awk 'NR == 1 { print $3 }') из $(dirname "$_use_node_rsync")"
 fi
 
-unset _use_node_root _use_node_bin _use_node_rsync _use_node_selected
+unset _use_node_root _use_node_rsync _use_node_selected

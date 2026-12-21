@@ -39,7 +39,7 @@ describe('pre-commit scope isolation', () => {
     git('init', '-q');
     git('config', 'user.name', 'Hook fixture');
     git('config', 'user.email', 'hook@example.invalid');
-    writeTextFile(path.join(fixture, '.gitignore'), '.codex-temp/\nbin/\nhooks/\nprobe/\ninvocation.json\n');
+    writeTextFile(path.join(fixture, '.gitignore'), '.codex-temp/\nbin/\nhooks/\nprobe/\nscripts/\ninvocation.json\n');
     writeTextFile(path.join(fixture, 'eslint.config.js'), 'module.exports = [{ignores: []}];\n');
     for (const file of ['owned.ts', 'foreign.ts', 'deleted.ts', 'old name.ts']) {
       writeTextFile(path.join(fixture, file), 'before\n');
@@ -142,6 +142,11 @@ if (process.env.HOOK_TEST_RUN_FAST === 'true') {
       fs.mkdirSync(path.join(fixture, 'hooks'), { recursive: true });
       fs.copyFileSync(hook, path.join(fixture, 'hooks/pre-commit'));
       fs.chmodSync(path.join(fixture, 'hooks/pre-commit'), 0o755);
+      // The hook selects Node 22 through helpers next to it, as in githooks/.
+      for (const file of ['scripts/lib/select-node.sh', 'scripts/ensure-node-version.js']) {
+        fs.mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true });
+        fs.copyFileSync(path.join(repositoryRoot, file), path.join(fixture, file));
+      }
       return runCli('git', ['-c', `core.hooksPath=${path.join(fixture, 'hooks')}`, 'commit', '-q', ...args], {
         cwd,
         env: {

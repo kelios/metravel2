@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+# Node 22 из проекта, а не первый попавшийся в PATH оболочки, запустившей
+# коммит (см. scripts/lib/select-node.sh). Путь — от самого хука: тесты
+# запускают его в чужом репозитории-фикстуре.
+repo_root=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo_root/scripts/lib/select-node.sh"
+metravel_select_node "$repo_root" || exit 1
+
 # Commit scope is the index, not other sessions' unfinished working-tree edits.
 # Keep the regular check:fast runner and its global guards; only select its input.
 mkdir -p .codex-temp/ops

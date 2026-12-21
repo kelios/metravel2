@@ -119,7 +119,7 @@ describe('build-dev.sh leaves the shared .env untouched (#3857)', () => {
 
   beforeEach(() => {
     work = makeTempDir('build-dev-env-')
-    for (const file of ['build-dev.sh', 'scripts/use-node.sh', 'scripts/lib/mkpath-rsync.sh', 'scripts/ensure-node-version.js', 'scripts/run-with-env-file.js', '.node-version', '.nvmrc', 'package.json']) {
+    for (const file of ['build-dev.sh', 'scripts/use-node.sh', 'scripts/lib/mkpath-rsync.sh', 'scripts/lib/select-node.sh', 'scripts/ensure-node-version.js', 'scripts/run-with-env-file.js', '.node-version', '.nvmrc', 'package.json']) {
       if (!fs.existsSync(path.join(ROOT, file))) continue
       fs.mkdirSync(path.dirname(path.join(work, file)), { recursive: true })
       fs.copyFileSync(path.join(ROOT, file), path.join(work, file))

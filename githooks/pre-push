@@ -8,6 +8,13 @@ if [ "${SKIP_PREFLIGHT:-0}" = "1" ]; then
   exit 0
 fi
 
+# Node 22 из проекта, а не первый попавшийся в PATH (scripts/lib/select-node.sh).
+# Путь — от самого хука: при абсолютном core.hooksPath linked worktree может не
+# содержать хелпер.
+hook_root=$(cd "$(dirname "$0")/.." && pwd)
+. "$hook_root/scripts/lib/select-node.sh"
+metravel_select_node "$hook_root" || exit 1
+
 # Git exports repository-local variables to hooks. In a linked checkout GIT_DIR
 # otherwise redirects temporary repositories created by preflight into the live one.
 worktree=$(git rev-parse --show-toplevel)
